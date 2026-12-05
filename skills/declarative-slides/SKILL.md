@@ -1,40 +1,39 @@
 ---
 name: declarative-slides
 description: >-
-  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", or when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」.
+  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」.
 ---
 
 # Building slides from declarative JSON (kumu)
 
 Write each page as JSON, then render it locally with `kumu` to check it. kumu decides positions, sizes, line breaks and colors, so the JSON only says what to show and with which component.
 
-This skill covers two separate tasks:
+This skill covers three separate tasks:
 
 - **Build the slides**: write the JSON, then finish it with lint and by looking at the WebP images rendered from SVG. The steps under "Build the slides" below are all this task needs.
 - **Publish to Google Slides**: only when the user asks, build the finished deck.json into Google Slides and check the images Google draws. See [references/google-slides.md](references/google-slides.md).
+- **Show decks in a web page or app**: only when the user is building one, use the frontend library (`@mats16/kumu/viewer` and `@mats16/kumu/compile`) instead of the CLI. See [references/frontend.md](references/frontend.md).
 
-## Setup: find the CLI
+## Setup: install kumu
 
 ```sh
 kumu --version
 ```
 
-Release assets through `v0.2.0` still contain `dslides` (through `v0.1.0-rc.2`, `d2slides`); a repository rename does not change their filenames, package names or executable names. The runner table and archive fallback below require a release published as `kumu`. Until the first such release, use Bun 1.4.5 in a checkout containing the rename: run `bun install --frozen-lockfile` and `bun run build:bin`, then read `kumu` below as `./dist/kumu` from that checkout (or its absolute path).
+If it prints 0.2.1 or later, go on. Otherwise install it once with whichever tool the environment has. Each one puts the same `kumu` command on PATH, and every command in this skill is written as `kumu`.
 
-For a `kumu` release, if it is not on PATH, run it with whatever runner the environment has (read `kumu` below as that command). They all run the same CLI.
+| Tool | Install | Notes |
+|---|---|---|
+| uv | `uv tool install kumu` | The PyPI wheel holds the standalone binary, so it needs neither Node nor Bun. macOS arm64 and Linux x64/arm64 (glibc) |
+| pip | `pipx install kumu`, or `pip install kumu` inside a venv | The same wheel as uv |
+| npm | `npm install -g @mats16/kumu` | Node 24 or later. The npm package is `@mats16/kumu`; the command is `kumu` |
+| Bun | `bun add -g @mats16/kumu` | Works with Bun alone |
+| None of these | Download `kumu-darwin-arm64`, `kumu-linux-x64` or `kumu-linux-arm64` from [GitHub Releases](https://github.com/mats16/kumu/releases) with `curl -LO`, `chmod +x` it, and move it onto PATH as `kumu` (for example `~/.local/bin/kumu`) | No runtime needed |
 
-| Runner available | Command |
-|---|---|
-| uv | `uvx --from <matching release wheel URL or local .whl> kumu` |
-| Node 24 or later | `npx -y -p @mats16/kumu kumu` |
-| Bun | `bunx --bun -p @mats16/kumu kumu` |
-| None | Download the standalone binary (`kumu-darwin-arm64`, `-linux-x64`, `-linux-arm64`) from [GitHub Releases](https://github.com/mats16/kumu/releases) with `curl -LO`, then `chmod +x` it |
-
-Get release assets from [GitHub Releases](https://github.com/mats16/kumu/releases). For uv, choose the wheel matching the host: `macosx_13_0_arm64` for Apple Silicon macOS, `manylinux_2_28_x86_64` for glibc Linux x64, or `manylinux_2_28_aarch64` for glibc Linux ARM64. For example, the Apple Silicon macOS wheel of a `kumu` release is `kumu-<PEP 440 version>-py3-none-macosx_13_0_arm64.whl`. Use `uvx kumu` only when the configured PyPI index actually provides the package.
-
-If npm cannot resolve the package, use the release's `.tgz` URL with `npx -y -p <tgz URL> kumu` or `bunx --bun -p '@mats16/kumu@<tgz URL>' kumu`. Bun requires the package name before the URL. If no asset supports the host, report that rather than choosing another platform's asset.
-
-To keep a deck looking the same when it is rendered again later, reuse its release-specific asset URL or pin a version that the registry actually lists (`npx -y -p @mats16/kumu@<published-version> kumu`, `bunx --bun -p @mats16/kumu@<published-version> kumu`). Record the CLI version with the deck.
+- If `kumu` is still not found, the tool's bin folder is not on PATH: run `uv tool update-shell`, or add `~/.local/bin` (pipx), `$(npm prefix -g)/bin` (npm) or `~/.bun/bin` (Bun) to PATH, then check `kumu --version` again.
+- Pick the asset for the host. If no wheel or binary supports it, say so rather than using another platform's file.
+- To keep a deck looking the same when it is rendered again later, pin the version (`uv tool install kumu==<version>`, `pipx install kumu==<version>`, `npm install -g @mats16/kumu@<version>`, `bun add -g @mats16/kumu@<version>`) and record `kumu --version` with the deck. Upgrade with `uv tool upgrade kumu`, `pipx upgrade kumu`, or by installing `@mats16/kumu@latest` again.
+- Only when nothing may be installed (a locked-down sandbox), run it without installing (`uvx kumu`, `npx -y -p @mats16/kumu kumu`, `bunx --bun -p @mats16/kumu kumu`) and read `kumu` in this skill as that command.
 
 The first render downloads fonts (Noto Sans JP and others) from Google Fonts into `~/.cache/d2slides/fonts`. Without network access it stops.
 
@@ -103,6 +102,8 @@ kumu render deck.json --copyright "…" --pages 2 --size large --out render   # 
 After a fix, go back to step 3 and repeat until both lint and the images pass.
 
 If the user wants to page through the deck themselves, give them `kumu html deck.json --copyright "…" --out view` (a single `view/index.html` that opens on its own) or `kumu serve deck.json --copyright "…"` (re-renders each time the JSON is saved; http://localhost:8080 by default).
+
+To put the deck inside the user's own web page or app instead, see [references/frontend.md](references/frontend.md).
 
 ## Rules
 

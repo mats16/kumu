@@ -10,13 +10,23 @@ Write the content in `doc.md` (Markdown with a front matter), then let `kumu` bu
 
 **doc.md is the source of truth.** Fix doc.md and rebuild; never fix the built document by hand. A rebuild replaces the whole body, so edits made in Google Docs are lost.
 
-## Setup: find the CLI
+## Setup: install kumu
 
 ```sh
 kumu --version
 ```
 
-Documents need `kumu` 0.2.0 or later. `npx -y -p @mats16/kumu kumu` (0.2.1 or later), `bunx --bun -p @mats16/kumu kumu`, `uvx kumu` and the standalone binary all run the same CLI (see the declarative-slides skill for choosing one).
+If it prints 0.2.1 or later, go on. Otherwise install it once with whichever tool the environment has; each puts the same `kumu` command on PATH, and every command below is written as `kumu`.
+
+| Tool | Install |
+|---|---|
+| uv | `uv tool install kumu` (needs neither Node nor Bun) |
+| pip | `pipx install kumu`, or `pip install kumu` inside a venv |
+| npm | `npm install -g @mats16/kumu` (Node 24 or later) |
+| Bun | `bun add -g @mats16/kumu` |
+| None of these | The standalone binary `kumu-<os>-<arch>` from [GitHub Releases](https://github.com/mats16/kumu/releases): `curl -LO`, `chmod +x`, and move it onto PATH as `kumu` |
+
+The PATH fixes, version pinning and running without installing are in the "Setup" of the declarative-slides skill.
 
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.

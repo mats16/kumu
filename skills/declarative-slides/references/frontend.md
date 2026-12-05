@@ -71,6 +71,7 @@ const viewer = mountViewer(root, c.presentation, { renderer, diagnostics: c.diag
 // After an edit, compile again and hand over the result. Pages whose content did not change are not redrawn
 const next = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files: editedFiles });
 if (next.presentation) viewer.update(next.presentation, next.diagnostics);
+else showErrors(next.diagnostics);
 ```
 
 - `compileDeck` also takes the JSON value itself (a page, a list of pages, or a deck) instead of a path.

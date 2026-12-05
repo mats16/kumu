@@ -13,6 +13,8 @@ The npm package `@mats16/kumu` also has a frontend library. It draws the same SV
 
 ## Entry points
 
+This reference targets the upcoming release. Use the install and CDN examples below after that release is published.
+
 | Import | Exports | Use when |
 |---|---|---|
 | `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 54 KB minified) |

@@ -1,0 +1,114 @@
+# Showing decks in a web page or app
+
+The npm package `@mats16/kumu` also has a frontend library. It draws the same SVG as `kumu render` and `kumu html`, so a page or app can show a deck without the CLI. Write and check the JSON with the CLI first (lint and the WebP images, as in SKILL.md); the library has no lint.
+
+## Contents
+
+- Entry points
+- Show a deck compiled ahead of time (lightest)
+- Compile JSON in the browser
+- Images
+- Viewer and renderer
+- Fonts and CSP
+
+## Entry points
+
+| Import | Exports | Use when |
+|---|---|---|
+| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 54 KB minified) |
+| `@mats16/kumu/compile` | `compileDeck` | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
+| `@mats16/kumu` (Node 24 or later) | `compileDeck`, `htmlSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
+
+Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`).
+
+## Show a deck compiled ahead of time (lightest)
+
+Compile once on Node and save the result as JSON. The page then loads only `/viewer`.
+
+```js
+// build.mjs (node build.mjs)
+import { writeFileSync } from "node:fs";
+import { compileDeck } from "@mats16/kumu";
+
+const c = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc. All rights reserved." });
+if (!c.presentation) throw new Error(c.diagnostics.map((d) => d.message).join("\n"));
+writeFileSync("deck.presentation.json", JSON.stringify(c.presentation));
+```
+
+```html
+<div style="height: 100vh"><div id="deck"></div></div>
+<script type="module">
+  import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
+  const presentation = await (await fetch("deck.presentation.json")).json();
+  mountViewer(document.getElementById("deck"), presentation);
+</script>
+```
+
+`mountViewer` fills its parent, so give the parent a height.
+
+## Compile JSON in the browser
+
+In the browser, `compileDeck` reads only what is in `files` (page JSON, local images, theme files, saved templates, assets); relative paths resolve from `/`. Pass the same options as the CLI: `copyright`, `company`, `theme`, `themeFiles`, `assetsDirs`, `template`.
+
+```ts
+import { compileDeck } from "@mats16/kumu/compile";
+import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
+
+const files = {
+  "deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "例", pages: ["01-cover.json"] }),
+  "01-cover.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", kicker: "勉強会", title: "データ基盤の見直し" }),
+  "img/logo.png": logoBytes, // Uint8Array
+};
+const c = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files });
+if (!c.presentation) {
+  showErrors(c.diagnostics); // json/spec: the JSON is wrong. compileDeck returns them instead of throwing
+  throw new Error("デッキを組めませんでした");
+}
+
+const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : null) }); // local images: see "Images"
+const viewer = mountViewer(root, c.presentation, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => showErrors(ds) });
+
+// After an edit, compile again and hand over the result. Pages whose content did not change are not redrawn
+const next = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files: editedFiles });
+if (next.presentation) viewer.update(next.presentation, next.diagnostics);
+```
+
+- `compileDeck` also takes the JSON value itself (a page, a list of pages, or a deck) instead of a path.
+- Each diagnostic has `rule`, `severity`, `message`, `page`, and, when known, `file` and `path` (a JSON Pointer into that file), so an editor can point at the place to fix.
+- Element IDs are given per page (`p3`, `p3_1`, …), and the SVG carries `data-od-id`, `data-od-path` and `data-od-file`. Editing one page does not change the IDs or SVG of the others.
+- Line breaks can differ by one word at the edge from the CLI, because the browser measures its own fonts. Check the final look with `kumu render` or `kumu html`.
+
+## Images
+
+Every image, icons included, is drawn through `resolveImage`. Without it, or when it returns `null`, the image is drawn as a dashed box and the renderer warns. Local images stay as their paths in the compiled deck (absolute paths when compiled on Node, paths from `/` in the browser), so serve the files and map each path to a URL. URL images and icons (`https://…`) can be returned as they are.
+
+```js
+import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
+
+const urls = { "/img/logo.png": "/assets/logo.png" };
+const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : urls[ref] ?? null) });
+mountViewer(document.getElementById("deck"), presentation, { renderer });
+```
+
+## Viewer and renderer
+
+`mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
+
+To draw pages yourself without the viewer, use the renderer directly. Wait for `ready` first; drawing before the fonts load decides lines from estimated widths and says so in `warnings`.
+
+```ts
+const renderer = createRenderer();
+await renderer.ready(presentation);
+for (let i = 0; i < renderer.pageCount(presentation); i++) {
+  const { svg, notes, warnings } = renderer.renderPage(presentation, i);
+}
+```
+
+`createRenderer` options: `resolveImage`, `masters` and `layouts` (when the deck passed in has none), `webFonts`.
+
+## Fonts and CSP
+
+- The page needs no font `<link>`: the library loads the deck's fonts from Google Fonts, sending only family and weight. Pages are shown only after the fonts are ready.
+- To serve fonts yourself, write `@font-face` for them and pass `createRenderer({ webFonts: false })`, or pass a URL that answers like Google Fonts' css2 (`webFonts: "https://fonts.example.com/css2"`).
+- A font that cannot be loaded is reported to `onDiagnostics` as `layout/font-missing`, with the reason and the fix.
+- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` returns in `img-src`.

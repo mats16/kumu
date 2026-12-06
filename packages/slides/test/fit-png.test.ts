@@ -1,27 +1,27 @@
 // fit: cover の仮の画像。Google は壊れた PNG を読まないので、チャンクの長さ・CRC と画素を解いて確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { fitImage } from "../src/fit-png.ts";
 import { fitName } from "../src/layouts.ts";
 
-const realTmp = process.env.TMPDIR;
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "kumu-fit-test-"));
-  process.env.TMPDIR = dir;
 });
 afterEach(() => {
-  if (realTmp === undefined) delete process.env.TMPDIR;
-  else process.env.TMPDIR = realTmp;
   rmSync(dir, { recursive: true, force: true });
 });
 
 test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合い、灰色 1 色の画素になる。2 度目は書かずに同じパスを返す", () => {
   const [pw, ph, name] = fitName(7, 3);
-  const f = fitImage(7, 3);
+  // Linux の Bun でも保存先を切り替えるため、TMPDIR は起動前に渡す。
+  const fit = () => execFileSync(process.execPath, ["--eval", `import { fitImage } from ${JSON.stringify(new URL("../src/fit-png.ts", import.meta.url).href)}; process.stdout.write(fitImage(7, 3));`], {
+    env: { ...process.env, TMPDIR: dir }, encoding: "utf8",
+  });
+  const f = fit();
   expect(f).toBe(join(dir, "kumu-slides-fit", name));
   const png = readFileSync(f);
   expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -42,6 +42,6 @@ test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合
     expect(new Set(raw.subarray(y * (pw + 1) + 1, (y + 1) * (pw + 1)))).toEqual(new Set([0xc0]));
   }
   const mtime = Bun.file(f).lastModified;
-  expect(fitImage(7, 3)).toBe(f);
+  expect(fit()).toBe(f);
   expect(Bun.file(f).lastModified).toBe(mtime);
 });

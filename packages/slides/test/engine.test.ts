@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { segment } from "@od/core/budoux";
 import { state } from "@od/core/text";
 import { loadDeck, presentationOf } from "../src/engine.ts";
+import { compileDeck } from "../src/compile-deck.ts";
 import { specimen, theme } from "../src/create.ts";
 import { useBrand } from "../src/theme.ts";
 
@@ -110,4 +111,14 @@ describe("矢印の自動の配置", () => {
       `[p1] ${at}[15]: 矢印の線が ${at}[13]（tag）の上を通る。部品か矢印の端を動かす`,
     ]);
   });
+});
+
+test("themeFromDeck に渡したデッキの masters・layouts から、テーマのファイルで組んだときと同じ要求を組む", async () => {
+  state.phrases.clear();
+  const file = join(root, "fixtures/samples/deck.json"), o = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: [join(root, "fixtures/assets")] };
+  const own = await loadDeck(file, { ...o, theme: "navy" });
+  const themeFromDeck = { masters: own.pages.masters, layouts: own.pages.layouts };
+  expect((await loadDeck(file, { ...o, theme: "no-such-theme", themeFromDeck })).requests).toEqual(own.requests);
+  expect(await compileDeck(file, { ...o, theme: "no-such-theme", themeFromDeck })).toEqual(await compileDeck(file, { ...o, theme: "navy" }));
+  await expect(loadDeck(file, { ...o, deck: themeFromDeck } as never)).rejects.toThrow("themeFromDeck");
 });

@@ -348,7 +348,7 @@ document.body.append(out);
     const other = themePages("navy", { ...loadTheme("navy")!, mono: "Roboto Mono" });
     const [html] = await Promise.all([
       htmlSlides(input, { ...B, fontsDir: join(ROOT, "tmp/fonts") }),
-      loadDeck({ ...input, body: [] }, { ...B, deck: other }),
+      loadDeck({ ...input, body: [] }, { ...B, themeFromDeck: other }),
     ]);
     expect(html).toContain("font-family:'Cascadia Mono'");
     expect(html).not.toContain("font-family:'Roboto Mono'");

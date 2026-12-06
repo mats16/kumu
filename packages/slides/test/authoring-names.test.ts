@@ -48,7 +48,7 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
   expect(themeFrom(p).pageLayouts).toEqual(t.pageLayouts);
   const input = { apiVersion: "slides/v1", kind: "page", type: "divider", num: "01", title: "扉" };
   const a = await loadDeck(input, { ...opts, theme: "t", themeFiles: [file] });
-  const saved = await loadDeck(input, { ...opts, theme: "t", deck: p });
+  const saved = await loadDeck(input, { ...opts, theme: "t", themeFromDeck: p });
   expect(saved.requests).toEqual(a.requests);
   for (const bad of [{ section: [] }, { pageLayouts: { section: {} } }, { pageLayouts: { x: { extends: "section" } } }, { divider: [{ pageLayout: "section" }] }]) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));

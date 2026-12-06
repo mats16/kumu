@@ -189,7 +189,7 @@ async function remote(a: Args, pid: string, file: string, fields: string) {
   const { mark, o } = targetOpts(a, p, file);
   const t = loadTheme(mark, o.themeFiles);
   // テーマのファイルがないデッキ（ほかの人のテーマ）は、デッキが持つ値で組み、マスターは書き換えない
-  const l = await loadDeck(file, t ? o : { ...o, deck: { masters: p.masters, layouts: p.layouts } });
+  const l = await loadDeck(file, t ? o : { ...o, themeFromDeck: { masters: p.masters, layouts: p.layouts } });
   await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
   return { p, mark, own: t ? ([mark!, t] as [string, Dict]) : null, l, o };
 }

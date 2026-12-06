@@ -26,7 +26,7 @@ export type LoadOpts = {
   /** ID の先頭（既定は時刻から作る） */
   run?: string;
   /** 組む先の Google のデッキの masters・layouts。テーマのファイルの代わりに、その値（themeFrom）で組む（ほかの人のテーマのデッキ） */
-  deck?: Pick<Pages, "masters" | "layouts">;
+  themeFromDeck?: Pick<Pages, "masters" | "layouts">;
   /** パス → 中身。ページの JSON・手元の画像・テーマ（とその画像）・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
   files?: Record<string, string | Uint8Array>;
   /** 組み方（custom components）。プリセットの名前か defineComponents で作ったもの。書かなければ default（docs/custom-components.md） */
@@ -40,13 +40,14 @@ export type DeckInput = string | Dict | (string | Dict)[];
  * input はファイルのパスか、JSON の値そのもの（ページ・ページの並び・デッキ）。値で渡したときは、中のパスと assetsDirs をカレントディレクトリから解く */
 export async function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
   return compile(async () => {
+    if ("deck" in o) throw new OdError("LoadOpts の deck は themeFromDeck に改めた。{ themeFromDeck: { masters, layouts } } と書く");
     useFiles(o.files); // 組み終わると compile が空にする
     const file = typeof input === "string" ? resolve(input) : null;
     const data = file ? readJson(file) : input;
     const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";
     const theme = o.theme ?? (data?.kind === "deck" && typeof data.theme === "string" ? data.theme : "navy");
     useBrand(o.copyright, o.company ?? "");
-    const [, , pages] = deckContext(theme, { themeFiles: o.themeFiles, deck: o.deck });
+    const [, , pages] = deckContext(theme, { themeFiles: o.themeFiles, themeFromDeck: o.themeFromDeck });
     env.hexOf = hexOf;
     env.asset = (p: string) => {
       for (const d of o.assetsDirs ?? []) {

@@ -238,7 +238,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
     const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
     await fetchFonts(fonts);
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["first.json", "second.json"] }));
-    for (const [name, title, text] of [["first", "前のページ", "元の本文"], ["second", "後のページ", "別の本文"]])
+    for (const [name, title, text] of [["first", "長い見出し".repeat(20), "元の本文"], ["second", "後のページ", "別の本文"]])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text }] }));
     for (const theme of ["blue", "navy"] as const) {
       const l = await loadDeck(file, { ...OPTS, theme, run: "saved" });
@@ -272,6 +272,16 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       expect(edits.map((d) => [d.page, d.objectId, d.sourcePage, d.where])).toEqual([[2, changed.objectId, 1, "first.json.body[0]"]]);
       expect(edits[0]!.sourceObjectId).toBeTruthy();
       expect(ds.find((d) => d.rule === "json/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
+      const build = ds.find((d) => d.rule === "json/build" && d.message.startsWith("見出しを"));
+      expect(build).toBeDefined();
+      expect([build!.page, build!.sourcePage, build!.where]).toEqual([2, 1, "first.json.title"]);
+      for (const page of [1, 2]) {
+        logs.length = 0;
+        console.log = (s: string) => { logs.push(s); };
+        await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"]);
+        console.log = print;
+        expect(logs.join("\n").includes(build!.message)).toBe(page === 2);
+      }
       if (theme === "navy") {
         // build できない保存先も、読み取りだけの点検は続ける。
         for (const m of google.masters) for (const e of m.pageElements ?? []) delete e.description;
@@ -297,6 +307,16 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);
+
+test("保存先の複製には各ページの組版警告を出し、対応先のない警告は出典を保ってデッキ全体に出す", async () => {
+  const local = { deck: { slides: [{ objectId: "first", pageElements: [] }] }, hashes: { first: "0123456789abcdef" } };
+  const warnings = ["[p1] 元ページの警告", "デッキ全体の警告"];
+  const google = { slides: [{ objectId: "a_h0123456789abcdef", pageElements: [] }, { objectId: "b_h0123456789abcdef", pageElements: [] }] };
+  const builds = async (p: typeof google) => (await lint(p, { local, warnings })).filter((d) => d.rule === "json/build");
+  expect((await builds(google)).map((d) => [d.page, d.sourcePage])).toEqual([[1, 1], [2, 1], [0, undefined]]);
+  expect((await builds({ slides: [] })).map((d) => [d.page, d.sourcePage])).toEqual([[0, 1], [0, undefined]]);
+  expect((await lint(local.deck, { warnings })).filter((d) => d.rule === "json/build").map((d) => [d.page, d.sourcePage])).toEqual([[1, undefined], [0, undefined]]);
+});
 
 test("同じ中身でもファイル名キーで元ページを区別し、一意でなければ元の場所を推測しない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-lint-identity-"));

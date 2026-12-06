@@ -429,7 +429,7 @@ export function resolved(deck: { reqs: Dict[] }, p: Dict): Dict[] {
   }
   const ls = p.layouts.filter((l: Dict) => isBlank(l) && !kinds.has(l.objectId));
   const layout = ls.find((l: Dict) => l.layoutProperties.displayName === BLANK)?.objectId ?? (p.layouts.length === kinds.size + 1 && ls.length ? ls[0].objectId : null);
-  if (!layout) throw new OdError(`レイアウト「${BLANK}」がない。kumu template で作ったテンプレートから複製したプレゼンではない（kumu new で作る）`);
+  if (!layout) throw new OdError(`レイアウト「${BLANK}」がない。kumu new で作ったデッキではない（kumu new で作り直す）`);
   const lay: Record<string, string> = { "@LAYOUT": layout };
   for (const [i, k] of kinds) lay[k] = i;
   const raw = JSON.stringify(deck.reqs);

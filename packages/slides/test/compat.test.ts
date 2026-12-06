@@ -7,7 +7,7 @@ import { setToken } from "../src/google/auth.ts";
 import { checkIcons, iconsOk, pagesOf } from "../src/google/build.ts";
 import { net } from "../src/google/net.ts";
 import { pageKey } from "../src/google/notes.ts";
-import { DRIVE, SLIDES } from "../src/google/request.ts";
+import { DRIVE, SLIDES, UPLOAD } from "../src/google/request.ts";
 import { main } from "../src/cli.ts";
 import { renderIcon } from "../src/deck.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -69,7 +69,7 @@ test("plan: テーマのファイルがなければデッキの値で組み、�
   expect(heads.length).toBe(2); // 確かめた名前は、もう問い合わせない
 });
 
-test("plan・build は残すページのアイコンを確かめず、new は複製前に全ページを確かめる", async () => {
+test("plan・build は残すページのアイコンを確かめず、new は作る前に全ページを確かめる", async () => {
   const file = join(dir, "partial.json");
   const first = join(dir, "first.json"), second = join(dir, "second.json");
   const page = (path: string, title: string, icon: string) => writeFileSync(path, JSON.stringify({
@@ -125,8 +125,8 @@ test("plan・build は残すページのアイコンを確かめず、new は複
   await expect(command("build", "pid", file, first)).rejects.toThrow("アイコンがない: nope:missing"); // 作り直す先へのリンクを持つページも確かめる
   absent.pageElements = [];
   expect(writes).toEqual([]);
-  await expect(command("new", "pid", "folder", "20261203_test", file)).rejects.toThrow("アイコンがない: nope:missing");
-  expect(writes).toEqual([]); // copy は上の fetch が断るので、404 より先ならテストが失敗する
+  await expect(command("new", "folder", "20261203_test", file)).rejects.toThrow("アイコンがない: nope:missing");
+  expect(writes).toEqual([]); // 上げる呼び出しは上の fetch が断るので、404 より先ならテストが失敗する
 });
 
 test("checkIcons: ない名前は止め、確かめられない名前は警告して組む", async () => {
@@ -147,17 +147,20 @@ test("checkIcons: ない名前は止め、確かめられない名前は警告�
   expect(() => readFileSync(iconsOk.file)).toThrow(); // 確かめられなかった名前は覚えない
 });
 
-test("new: 複製前に確認できなかったアイコンは同じ実行では取り直さず、次の実行で取り直す", async () => {
+test("new: 作る前に確認できなかったアイコンは同じ実行では取り直さず、次の実行で取り直す", async () => {
   const file = join(dir, "new-once.json");
   writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "一度だけ確かめる", body: [{ type: "list", icon: "tabler:database", items: ["本文"] }] }));
   const deck = themePages("navy", readTheme(join(BUILTIN_THEMES, "navy.json")));
-  let heads = 0, copies = 0, batches = 0, trashed = 0;
+  const box = { magnitude: 3000000, unit: "EMU" }; // 白紙のデッキのページ番号の枠（styles が置き直す）
+  for (const pg of [...deck.masters, ...deck.layouts]) for (const e of pg.pageElements) e.size = { width: box, height: box };
+  let heads = 0, uploads = 0, batches = 0, trashed = 0;
   const warnings: string[] = [];
   net.err = (s) => void warnings.push(s);
   net.fetch = async (url, init) => {
     if (init.method === "HEAD") return new Response(null, { status: ++heads === 1 ? 503 : 404 });
-    if (init.method === "GET" && url.startsWith(SLIDES)) return Response.json({ ...deck, slides: [] });
-    if (url.includes("/copy?")) { copies++; return Response.json({ id: "created" }); }
+    if (init.method === "GET" && url.startsWith(SLIDES)) // strip は、足したページにページ番号の枠ができたかを読み直す
+      return Response.json({ ...deck, slides: url.includes("placeholder.type") ? [{ objectId: "keep_slide", pageElements: [{ shape: { placeholder: { type: "SLIDE_NUMBER" } } }] }] : [] });
+    if (url.startsWith(`${UPLOAD}?uploadType=multipart`)) { uploads++; return Response.json({ id: "created" }); }
     if (url.endsWith(":batchUpdate")) { batches++; return Response.json({}); }
     if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
     if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} }); // 前に組んだ design（複製したばかりなのでない）
@@ -171,14 +174,14 @@ test("new: 複製前に確認できなかったアイコンは同じ実行では
   setToken("test");
   iconsOk.file = join(dir, "icons_once");
   console.log = () => {};
-  const command = () => main(["new", "pid", "folder", "20261203_test", file, "--copyright", "© Example", "--company", "Example"]);
+  const command = () => main(["new", "folder", "20261203_test", file, "--copyright", "© Example", "--company", "Example"]);
   await command();
-  expect({ heads, copies, trashed }).toEqual({ heads: 1, copies: 1, trashed: 0 });
+  expect({ heads, uploads, trashed }).toEqual({ heads: 1, uploads: 1, trashed: 0 });
   expect(batches).toBeGreaterThan(0);
   expect(warnings.filter((s) => s.includes("アイコンの名前を確かめられなかった")).length).toBe(1);
   expect(() => readFileSync(iconsOk.file)).toThrow(); // 回線の失敗を成功のキャッシュに残さない
   await expect(command()).rejects.toThrow("アイコンがない: tabler:database");
-  expect({ heads, copies, trashed }).toEqual({ heads: 2, copies: 1, trashed: 0 });
+  expect({ heads, uploads, trashed }).toEqual({ heads: 2, uploads: 1, trashed: 0 });
 });
 
 test("react-icons の名前: 理由と Iconify の名前の候補を返して止める", () => {

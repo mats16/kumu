@@ -13,15 +13,15 @@ import { PRESETS, resolveDesign, type Design } from "./design.ts";
 import { pathToFileURL } from "node:url";
 import { ApiError } from "./google/auth.ts";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "./google/build.ts";
-import { fileId, folderId, trash } from "./google/drive.ts";
+import { fileId } from "./google/drive.ts";
 import { DECK_FIELDS } from "./google/notes.ts";
-import { CLOCK, DRIVE, request, SLIDES } from "./google/request.ts";
+import { CLOCK, request, SLIDES } from "./google/request.ts";
 import { saveTemplate } from "./google/pages.ts";
 import { thumbnails } from "./google/thumbs.ts";
 import { compare, googleReference, readReference } from "./compare.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlSlides, imageResolver } from "./html.ts";
-import { audit, template } from "./template.ts";
+import { audit, createDeck, template } from "./template.ts";
 import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
 import { readFont } from "@od/core/font";
@@ -29,7 +29,7 @@ import { specFiles } from "./spec/files.ts";
 import { specBrief, specSchema } from "./spec/schema.ts";
 import { upgradeRaw } from "./upgrade.ts";
 import type { Presentation } from "./svg.ts";
-import { deckTheme, loadTheme, useBrand, wsTheme, type Dict } from "./theme.ts";
+import { deckTheme, loadTheme, themeNames, useBrand, wsTheme, type Dict } from "./theme.ts";
 
 const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
@@ -43,7 +43,7 @@ const USAGE = `usage: kumu <コマンド> [引数]
     serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
     upgrade <ファイル>…                       raw を形のキーに書き換える（組む要求が変わらなければ保存）
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
-    new <テンプレート> <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>   テンプレートを複製して組む
+    new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
     plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）
     build <デッキ> <deck.json> [<ページのファイル>…] [--force]           変わったページだけを組む
     thumbnails <デッキ> [--size …] [--pages 3,5] [--lossless] (--out <フォルダ> | --base64)
@@ -251,20 +251,16 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       need(a, 2);
       return out(`${await upgradeRaw(a.pos.slice(1), loadOpts(a), (s) => console.error(s))} か所を書き換えた`);
     case "new": {
-      need(a, 5);
-      const [, tpl, folder, name, file] = a.pos as [string, string, string, string, string];
+      need(a, 4);
+      const [, folder, name, file] = a.pos as [string, string, string, string];
       if (!/^\d{8}_/.test(name)) throw new OdError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
-      const { own, l } = await remote(a, fileId(tpl), file, DECK_FIELDS); // テンプレートのテーマで組む（複製は同じ目印を持つ）
-      const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]));
-      deckThemeTools.needBrand(); // 複製する前に止める
-      const pid = (await request("POST", `${DRIVE}/files/${fileId(tpl)}/copy?supportsAllDrives=true&fields=id`, { name, parents: [folderId(folder)] })).id as string;
-      try {
-        return out(await build(pid, l.deck as never, deckThemeTools, { force: true, theme: own, checkedIcons })); // 複製したばかりなので、画面での修正もコメントもない
-      } catch (e) {
-        await trash(pid);
-        console.error(`組めなかったので、作った複製 ${pid} をゴミ箱に移した`);
-        throw e;
-      }
+      const want = (JSON.parse(readFileSync(file, "utf8")).theme as string | undefined) ?? "navy"; // loadDeck と同じ既定
+      const o = loadOpts(a, want), t = loadTheme(want, o.themeFiles);
+      if (!t) throw new OdError(`テーマ ${want} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${want}.json を書いて --theme-file で渡す）`);
+      const l = await loadDeck(file, o);
+      await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
+      const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names])); // 作る前に止める
+      return out(await createDeck(folder, name, l.deck, [want, t], { checkedIcons }));
     }
     case "plan":
     case "build": {

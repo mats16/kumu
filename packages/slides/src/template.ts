@@ -16,9 +16,9 @@ import {
   BG, BLANK, CARD, CARD_DOWN, DECOR, EMU, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, LAYOUT_MARK, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
   RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, THEME_PROP, THEMES_DIR, TONES, W, X,
 } from "./consts.ts";
-import { LEAD_GAP, snap } from "./layouts.ts";
+import { LEAD_GAP, layoutDefs, snap } from "./layouts.ts";
 import { Deck, makeDeck } from "./deck.ts";
-import { build } from "./google/build.ts";
+import { build, type BuildResult } from "./google/build.ts";
 import { fileId, folderId, trash, upload } from "./google/drive.ts";
 import { net } from "./google/net.ts";
 import { flatten, paras, pyQuote } from "./google/notes.ts";
@@ -542,7 +542,7 @@ export function styles(name: string, t: Theme, master: Dict, blank: Dict, extras
     for (const e of pg?.pageElements ?? []) {
       if (!isDeepStrictEqual(placeholders({ pageElements: [e] }), ["SLIDE_NUMBER"])) continue;
       if (!reqs.some((r) => r.updatePageElementAltText?.objectId === e.objectId)) continue; // 目印を書いた枠（表紙・扉の 2 つ目の枠は strip が消した）
-      reqs.push(numberTransform(e, state.layouts.footer),
+      reqs.push(numberTransform(e, layoutDefs(t).footer),
       { updateShapeProperties: { objectId: e.objectId, shapeProperties: { contentAlignment: "TOP" }, fields: "contentAlignment" } },
       ...numberStyle(e.objectId));
     }
@@ -571,6 +571,33 @@ export async function publish(pid: string, name: string, t: Theme): Promise<void
   for (const k of Object.keys(old)) if (k.startsWith("adf.")) properties[k] = null;
   properties[THEME_PROP] = name;
   await request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { description: t.description ?? "", properties });
+}
+
+/** 白紙の pptx（BLANK_PPTX）を、Drive のフォルダ parent に title で上げる。Google Slides に変換して上げる（変換しないと Office のファイルのままで、Slides API が使えない。
+ * presentations.create はページの大きさを選べず、作ったあとにも変えられないので、13.333 × 7.5 in のページはこの変換でしか作れない）。戻りは ID。 */
+async function uploadBlank(title: string, parent: string): Promise<string> {
+  return (await upload(new Uint8Array(readFileSync(BLANK_PPTX)), PPTX, { name: title, parent, convert: GSLIDES })).id;
+}
+
+/** Drive のフォルダ folder（URL か ID）に、title の Google のデッキを作って deck を組む（kumu new）。テーマ theme（[名前, テーマの表]）の配色・書体・目印にしてから組む。
+ * 組めなければ、作ったデッキをゴミ箱に移す。deck は loadDeck で同じテーマで組み、fixLines で行の切れ目を入れたもの。checkedIcons は確かめ済みのアイコンの名前。 */
+export async function createDeck(folder: string, title: string, deck: Deck, theme: [string, Theme], o: { checkedIcons?: ReadonlySet<string> } = {}): Promise<BuildResult> {
+  const [name, t] = theme;
+  const laid = ["cover", "section"].filter((k) => (t[k] ?? []).some((l: Dict) => l.layout));
+  if (laid.length) throw new OdError(`テーマ ${name} の ${laid.map((k) => (k === "section" ? "divider" : k)).join("・")} にレイアウト（layout）がある。kumu new は白紙から作るので、会社のテンプレートのレイアウトは使えない`);
+  deckThemeTools.needBrand(); // 作る前に止める
+  const pid = await uploadBlank(title, folderId(folder));
+  try {
+    const p = await request("GET", `${SLIDES}/${pid}`);
+    const [master, blank] = pick(p);
+    await strip(pid, p, master, blank);
+    await batch(pid, styles(name, t, master, blank));
+    return await build(pid, deck as never, deckThemeTools, { force: true, theme, checkedIcons: o.checkedIcons }); // 作ったばかりなので、画面での修正もコメントもない
+  } catch (e) {
+    await trash(pid);
+    net.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
+    throw e;
+  }
 }
 
 export type TemplateOpts = SpecimenOpts & {
@@ -608,10 +635,8 @@ export async function template(name: string, o: TemplateOpts = {}): Promise<Temp
     if (fromBase) {
       const title = `テンプレート（${name}）`;
       origin = src ? ["ページの大きさとマスターは", ["元のテンプレート", { link: base }]] : ["ページの大きさとマスターは白紙の pptx（kumu の assets/blank.pptx）"];
-      if (!src) { // Google Slides に変換して上げる（変換しないと Office のファイルのままで、Slides API が使えない）
-        const data = new Uint8Array(readFileSync(BLANK_PPTX));
-        pid = (await upload(data, PPTX, { name: title, parent: await themesFolder(o.desk), convert: GSLIDES })).id;
-      } else if (!pageOk((await request("GET", `${SLIDES}/${src}?fields=pageSize`)).pageSize)) {
+      if (!src) pid = await uploadBlank(title, await themesFolder(o.desk));
+      else if (!pageOk((await request("GET", `${SLIDES}/${src}?fields=pageSize`)).pageSize)) {
         throw new OdError(`元のテンプレートのページが ${f2(PAGE[0])} × ${PAGE[1]} in でない。kumu template audit ${base} の指示どおりに直す`);
       } else {
         pid = (await request("POST", `${DRIVE}/files/${src}/copy?supportsAllDrives=true&fields=id`, { name: title, parents: [await themesFolder(o.desk)] })).id;

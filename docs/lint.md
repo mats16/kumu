@@ -65,7 +65,7 @@ type Diagnostic = { rule: RuleId; layer: "json" | "layout" | "google"; severity:
 | 1 枚目が表紙でない・12 枚を超えるのに章の扉がない・扉のあとが 1 枚だけの章 | json | `json/no-cover` `json/no-divider` `json/short-chapter` | TS |
 | 組むときの警告 | json | `json/build` | TS |
 | （lint でない）組めない JSON・描けなかったもの・ブラウザーの書体と行の幅 | json・layout | `json/spec` `layout/render` `layout/font-missing` `layout/width-drift` | TS（`compileDeck` とビューアー） |
-| Google に渡した改行で行がそろうと確かめていない形（確かめていない書体、ほかの書体で描く字、切れる所のない字が枠より広い） | layout | `layout/wrap-unverified` | TS（書体のファイルで測ったときだけ。表のセルはまだ見ない） |
+| Google に渡した改行で行がそろうと確かめていない形（確かめていない書体、ほかの書体で描く字、切れる所のない字が枠より広い） | layout | `layout/wrap-unverified` | TS（書体のファイルで測ったときだけ。表のセルも見る） |
 | 11pt 未満の文字・9pt 未満の著作権フッター（要修正） | layout | `layout/min-size` `layout/copyright-size` | TS |
 | コントラストが基準に届かない色の組 | layout | `layout/contrast` | TS（ページと色の組ごとに指摘する） |
 | 塗りの箱の端と文字の間が 1 字分より狭い | layout | `layout/pad` | TS |

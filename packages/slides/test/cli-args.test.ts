@@ -34,6 +34,8 @@ test.each([
   [["new", "folder", "2026_名前", "deck.json"], "YYYYMMDD_ で始める"],
   [["compare", "deck.json"], "--presentation か --google のどちらか 1 つ"],
   [["compare", "deck.json", "--presentation", "pid", "--google", "dir"], "--presentation か --google のどちらか 1 つ"],
+  [["render", "deck.json", "--changed", "--base64"], "--changed は --base64 と一緒に書けない"],
+  [["thumbnails", "pid", "--changed", "--out", "dir"], "--changed は render だけのオプション"],
   [["thumbnails", "pid", "--pages", "0"], "--pages は 1 から始まる番号"],
   [["thumbnails", "pid", "--pages", "3,x"], "--pages は 1 から始まる番号"],
   [["thumbnails", "pid", "--size", "huge"], "--size は large・medium・small"],

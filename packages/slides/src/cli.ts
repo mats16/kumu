@@ -369,7 +369,8 @@ async function serve(a: Args): Promise<void> {
       if (r.startsWith(".." + sep) || isAbsolute(r)) {
         const dir = dirname(p);
         look(dir, false);
-        look(dirname(dir), false); // 生成物のフォルダ自体が入れ替わったら、次の組版で監視を付け直す
+        // フォルダ入れ替え用の補助監視に権限がなくても、読める src の表示・監視は続ける
+        try { look(dirname(dir), false); } catch { /* 補助監視は任意 */ }
       }
     }
   };

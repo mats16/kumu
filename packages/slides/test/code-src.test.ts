@@ -1,6 +1,6 @@
 // code の中身の渡し方（code・src と lines・json）。src は image の src と同じく、ページの JSON のフォルダから解く。
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileDeck } from "../src/compile-deck.ts";
@@ -129,10 +129,10 @@ test("読込先の収集は組版の失敗でも残り、並行する別のコ�
   expect([...attempted]).toEqual(["/outside/long.ts", "/outside/a.ts"]);
 }));
 
-test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink", "directory"])("serve は src の %s の変更を追い、失敗しても参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
+test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink", "directory", "permission"])("serve は src の %s の変更を追い、失敗しても参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
   mkdirSync(join(dir, "deck"));
   const file = join(dir, "deck", "p.json");
-  const src = mode === "lines" || mode === "symlink" ? "a.ts" : mode === "new-folder" ? "../new/sub/a.ts" : mode === "directory" ? "../shared/a.ts" : "../a.ts";
+  const src = mode === "lines" || mode === "symlink" ? "a.ts" : mode === "new-folder" ? "../new/sub/a.ts" : mode === "directory" ? "../shared/a.ts" : mode === "permission" ? "../restricted/shared/a.ts" : "../a.ts";
   const source = join(dir, "deck", src);
   const element = mode === "theme" ? { type: "code", code: "body" }
     : mode === "layout" ? { type: "frame", h: 1, items: [{ type: "code", src, x: 0, y: 0, w: 3 }] }
@@ -150,8 +150,13 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
   if (mode === "utf8") writeFileSync(source, new Uint8Array([0xff]));
   if (mode === "lines") writeFileSync(source, "one\n");
   if (mode === "layout") writeFileSync(source, "line\n".repeat(20));
-  const live = mode === "symlink" || mode === "directory";
-  if (live) {
+  if (mode === "permission") {
+    mkdirSync(join(dir, "restricted", "shared"), { recursive: true });
+    writeFileSync(source, "initial\n");
+    chmodSync(join(dir, "restricted"), 0o111);
+  }
+  const live = mode === "symlink" || mode === "directory" || mode === "permission";
+  if (mode === "symlink" || mode === "directory") {
     mkdirSync(join(dir, "shared"));
     writeFileSync(join(dir, "shared", "a.ts"), "initial\n");
     if (mode === "symlink") symlinkSync(join(dir, "shared", "a.ts"), source);
@@ -214,5 +219,6 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
   } finally {
     child.kill();
     await child.exited;
+    if (mode === "permission") chmodSync(join(dir, "restricted"), 0o700);
   }
 }), 40_000);

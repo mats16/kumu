@@ -1,4 +1,4 @@
-// 組んだデッキ（kumu/compile か CLI の結果）を描いて並べて見せる（ページ送り、画面に合わせた拡大縮小、全画面、ノート）。配置は決めない。操作はページの左下に重ね、ホバーのときだけ見せる。
+// 組んだデッキ（kumu/compile か CLI の結果）を描いて並べて見せる（ページ送り、画面に合わせた拡大縮小、全画面、ノート）。配置は決めない。操作は表示領域の左下に重ね、ホバーのとき（タッチでは中央を叩いたとき）だけ見せる。
 // kumu/viewer の入口。描くのに要るものはここから出し、組む部品（engine・spec・theme）は読まない（見せるだけのページが軽く済む。browser.test.ts が見る）。
 // 厳しい CSP（script-src 'self'）で動くように、eval も new Function もインラインのハンドラーも使わない。見た目は CSSOM（el.style）で書き、style 属性の文字列を書かない。
 import type { Diagnostic } from "./lint.ts";
@@ -37,9 +37,9 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
 
   Object.assign(root.style, { display: "flex", flexDirection: "column", background: "#202124", color: "#e8eaed", font: "13px system-ui, sans-serif", height: "100%", outline: "none" });
   root.tabIndex = 0;
-  // 100cqw・100cqh（stage の中身の幅・高さ）で、ページの比のまま stage に収まる大きさにする。操作パネルをページの左下に重ねるため、SVG の外の枠をページの大きさにそろえる
+  // 100cqw・100cqh（stage の中身の幅・高さ）で、ページの比のまま stage に収まる大きさにする
   const stage = el("div", { flex: "1", minHeight: "0", display: "flex", alignItems: "center", justifyContent: "center", padding: "12px", position: "relative", containerType: "size" });
-  const frame = el("div", { position: "relative", maxWidth: "100%", maxHeight: "100%", containerType: "inline-size" });
+  const frame = el("div", { position: "relative", maxWidth: "100%", maxHeight: "100%" });
   const pages = el("div", { position: "absolute", inset: "0", overflow: "hidden" }); // ページだけを切り、上に開くメニューや色の窓は切らない
   const mark = el("div", { position: "absolute", top: "16px", right: "16px", background: "#d93025", color: "#fff", padding: "2px 8px", borderRadius: "4px", display: "none" });
   const notes = el("aside", { display: "none", maxHeight: "30%", overflow: "auto", padding: "8px 16px", background: "#2d2e30", whiteSpace: "pre-wrap" });
@@ -49,10 +49,10 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const fullscreen = (): void => void (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.());
 
   // 操作パネル（Google Slides の発表者の画面の左下と同じ形）。マウスがパネルの上にあるときと、キーボードでパネルに来たときだけ見せる。
-  // 大きさはページの幅に合わせる（--u はページの幅 1000 px で 0.6 px。小さく埋め込んでも押せるよう 0.4 px より小さくしない）
+  // 置くのはページでなく表示領域（stage）の左下（縦長の画面でページの下に浮かせない）。大きさはページの幅に合わせる（--u はページの幅 1000 px で 0.6 px。小さく埋め込んでも押せるよう 0.4 px より小さくしない）
   const u = (n: number): string => `calc(${n} * var(--u))`;
-  const ui = el("div", { position: "absolute", left: u(16), bottom: u(16), opacity: "0", transition: "opacity .15s", color: "#3c4043", font: "14px system-ui, sans-serif" });
-  ui.style.setProperty("--u", "max(.4px, .06cqw)");
+  const ui = el("div", { position: "absolute", left: u(16), bottom: u(16), opacity: "0", pointerEvents: "none", transition: "opacity .15s", color: "#3c4043", font: "14px system-ui, sans-serif" });
+  ui.style.setProperty("--u", "max(.4px, .06cqw)"); // ページがないとき（paint が呼ばれない）の大きさ
   const pill = el("div", { display: "flex", alignItems: "center", gap: u(4), height: u(48), padding: `0 ${u(6)}`, background: "#fff", borderRadius: u(24), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)" });
   const menu = el("div", { display: "none", position: "absolute", left: "0", bottom: u(56), padding: `${u(8)} 0`, background: "#fff", borderRadius: u(8), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)", font: `max(11px, ${u(14)}) system-ui, sans-serif` }); // 字は読めるよう 11 px より小さくしない
   menu.setAttribute("role", "menu");
@@ -196,6 +196,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const sync = (): void => {
     const on = hover || focused || menuOpen || palOpen || mode === "pen"; // ペンの間は色と消しゴムを使うので出したままにする
     ui.style.opacity = on ? "1" : "0";
+    ui.style.pointerEvents = on || mode === "laser" ? "auto" : "none"; // レーザー中はページを送らないので、隠れたパネルを叩いて停止メニューへ戻れるようにする
     menu.style.display = menuOpen ? "block" : "none";
     palette.style.display = palOpen ? "block" : "none";
     more.setAttribute("aria-expanded", String(menuOpen));
@@ -210,18 +211,24 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   }
   ui.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; sync(); } });
   ui.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hover = false; sync(); } });
-  // タッチにはホバーがないので、見えないパネルを叩いたら押さずに出すだけにし、ページのほかの所を叩いたら隠す
+  // 隠れたパネルはタッチを通すので pointerenter が来ない。マウスだけ位置からホバーを始める
+  stage.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || ui.style.opacity !== "0") return;
+    const b = ui.getBoundingClientRect();
+    if (e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom) { hover = true; sync(); }
+  });
+  // レーザー中の隠れたパネルは、叩いても押さずに出すだけにする。中央の叩きは下の pointerup で出し入れする
   ui.addEventListener("click", (e) => { if (ui.style.opacity === "0") { e.stopPropagation(); e.preventDefault(); hover = true; sync(); } }, true);
-  frame.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !ui.contains(e.target as Node)) { hover = false; setMenu(false); setPalette(false); } });
+  stage.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !ui.contains(e.target as Node)) { hover = false; setMenu(false); setPalette(false); } });
   // マウスで押したボタンにもフォーカスは残るので、キーボードで動かしたフォーカス（:focus-visible）のときだけ見せる
   ui.addEventListener("focusin", (e) => { focused = (e.target as Element).matches(":focus-visible"); sync(); });
   ui.addEventListener("focusout", (e) => { focused = ui.contains(e.relatedTarget as Node | null); sync(); });
   const onOutside = (e: PointerEvent): void => { if ((menuOpen || palOpen) && !ui.contains(e.target as Node)) { setMenu(false); setPalette(false); } };
   document.addEventListener("pointerdown", onOutside);
-  // 左右に払うか、左右 30% を叩く・押すとページを送る。縦長の画面ではページの上下の余白も叩けるよう、ページの外の stage で受ける。
+  // 左右に払うか、左右 30% を叩く・押すとページを送る。タッチで中央を叩くとパネルを出し入れする。縦長の画面ではページの上下の余白も叩けるよう、ページの外の stage で受ける。
   // パネルの上、メニューを閉じる叩き、レーザー・ペンの間、2 本目の指では送らない。マウスで引くのは字を選ぶ操作なので払いにしない
   stage.style.touchAction = "pan-y pinch-zoom"; // 横の払いをブラウザーのスクロールに取られない（取られると pointercancel になる）
-  let touch: { id: number; x: number; y: number; moved: boolean; direction: number; samples: { x: number; t: number }[] } | null = null, drag = 0;
+  let touch: { id: number; x: number; y: number; moved: boolean; direction: number; samples: { x: number; t: number }[]; panel: boolean } | null = null, drag = 0;
   const pointers = new Set<number>();
   const interactive = (target: EventTarget | null): boolean => target instanceof Element && (ui.contains(target) || !!target.closest("a[href]"));
   // 払う間はページを指について動かす（動かないと、払いを受けているか分からない）。離したら元に戻し、ずれを返す
@@ -232,7 +239,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const press = (e: PointerEvent): void => { pointers.add(e.pointerId); back(letGo()); };
   document.addEventListener("pointerdown", press, true);
   stage.addEventListener("pointerdown", (e) => {
-    touch = pointers.size === 1 && e.button === 0 && !mode && !menuOpen && !palOpen && !interactive(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, direction: 0, samples: [{ x: e.clientX, t: e.timeStamp }] } : null;
+    touch = pointers.size === 1 && e.button === 0 && !mode && !menuOpen && !palOpen && !interactive(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, direction: 0, samples: [{ x: e.clientX, t: e.timeStamp }], panel: hover } : null; // panel: 上の pointerup が隠す前に、出ていたか
     if (touch) stopTurn(); // 滑っている途中のページをつかんだら、動きを終えてから指につける
   });
   // 全体の平均では、途中で止めたり引き返した操作にも最初の勢いが残る。直近 100ms の同じ向きの動きだけで予測する
@@ -268,14 +275,14 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   document.addEventListener("pointercancel", release);
   stage.addEventListener("pointerup", (e) => {
     if (touch?.id !== e.pointerId) return;
-    const v = velocity(e), dx = e.clientX - touch.x, dy = e.clientY - touch.y, tapped = !touch.moved;
+    const v = velocity(e), dx = e.clientX - touch.x, dy = e.clientY - touch.y, tapped = !touch.moved && Math.hypot(dx, dy) < 10, panel = touch.panel;
     const b = stage.getBoundingClientRect(), r = (e.clientX - b.left) / b.width, width = frame.getBoundingClientRect().width, moved = letGo();
     // Apple の予測停止位置と同じ考え方で、止めて離せば半幅、払えば直近の速度を加える。200ms はこのビューアーの調整値
     const projected = dx + v * 200;
     if (mode || interactive(e.target) || (e.pointerType === "mouse" && document.getSelection()?.isCollapsed === false)) return back(moved);
     if (e.pointerType !== "mouse" && width > 0 && Math.abs(dx) >= Math.max(40, width * 0.1) && projected * Math.sign(dx) >= width / 2 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1, moved);
-    else if (tapped && Math.hypot(dx, dy) < 10 && (r < 0.3 || r > 0.7)) turn(r > 0.7 ? 1 : -1, moved);
-    else back(moved);
+    else if (tapped && (r < 0.3 || r > 0.7)) turn(r > 0.7 ? 1 : -1, moved);
+    else { back(moved); if (tapped && e.pointerType !== "mouse") { hover = !panel; sync(); } }
   });
   // 払い・叩きで送るときは、前のページを押し出して次のページを横から入れる（瞬時に替わると、どちらへ送ったか分からない）。キーとボタンは Google の発表と同じく瞬時に替える
   let outgoing: HTMLDivElement | null = null, motions: Animation[] = [];
@@ -319,8 +326,8 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   }
 
   pages.append(ink);
-  frame.append(pages, ui);
-  stage.append(frame, mark);
+  frame.append(pages);
+  stage.append(frame, ui, mark);
   root.replaceChildren(stage, notes, checks);
 
   let slide: SVGSVGElement | null = null, shown = "", settled = false, generation = 0;
@@ -357,6 +364,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
       if (ready) { peek = null; ready.layer.remove(); svg.style.transform = svg.style.pointerEvents = ""; }
       const vb = svg.viewBox.baseVal, ratio = vb && vb.width && vb.height ? vb.width / vb.height : 16 / 9;
       Object.assign(frame.style, { aspectRatio: String(ratio), width: `min(100cqw, calc(100cqh * ${ratio}))` });
+      ui.style.setProperty("--u", `max(.4px, min(.06cqw, calc(.06cqh * ${ratio})))`); // 枠と同じ式でページの幅を出す（ui は枠の外にある）
       if (touch) svg.style.transform = `translateX(${drag}px)`;
       slide?.remove();
       pages.prepend(svg);

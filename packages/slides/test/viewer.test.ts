@@ -9,7 +9,7 @@ import type { mountViewer } from "../src/viewer.ts";
 
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-async function inBrowser(run: (mount: typeof mountViewer) => void | Promise<void>): Promise<void> {
+async function inBrowser(run: (mount: typeof mountViewer) => void | Promise<void>, chromeArgs: string[] = []): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "kumu-viewer-"));
   try {
     const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "../src/viewer.ts")], target: "browser", format: "esm" });
@@ -24,7 +24,7 @@ catch (e) { result.textContent = String(e); }
 document.body.append(result);
 </script>`);
     const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
-      "--virtual-time-budget=1000", "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 4 << 20 });
+      "--virtual-time-budget=1000", ...chromeArgs, "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 4 << 20 });
     expect(/<pre id="viewer-result">([^]*?)<\/pre>/.exec(stdout)?.[1]).toBe("pass");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -188,7 +188,47 @@ test.skipIf(!existsSync(CHROME))("同じページへの移動は線を残し、�
   });
 }, 60_000);
 
-test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・クリックでページを送り、マウスで引く・中央・パネル・ペンの間は送らない", async () => {
+test.skipIf(!existsSync(CHROME))("縦長の画面で隠れたパネルはタッチを遮らず、マウス・表示中・レーザーの操作は残す", async () => {
+  await inBrowser((mount) => {
+    document.body.style.cssText = "margin:0;width:390px;height:800px";
+    const root = document.getElementById("root")!;
+    const viewer = mount(root, { slides: [{}, {}] }, { start: 1, renderer: {
+      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+      renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
+    } });
+    const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
+    const more = root.querySelector<HTMLButtonElement>("[aria-haspopup=menu]")!, panel = more.parentElement!.parentElement!;
+    const hit = (x: number, y: number) => document.elementFromPoint(x, y)!;
+    const tap = (x: number, y: number) => {
+      const target = hit(x, y);
+      for (const type of ["pointerdown", "pointerup"]) target.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "touch", clientX: x, clientY: y, bubbles: true }));
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    };
+    check(panel.style.opacity === "0" && !panel.contains(hit(43, 780)), "隠れたパネルの場所でもページがタッチを受ける");
+    tap(43, 780);
+    check(viewer.page === 0 && panel.style.opacity === "0", "左下の隠れたパネルを貫いて前のページへ送る");
+    tap(195, 400);
+    check(panel.style.opacity === "1", "中央のタッチで出す");
+    const next = root.querySelector<HTMLButtonElement>('[aria-label="次のページ（→）"]')!.getBoundingClientRect();
+    tap(next.x + next.width / 2, next.y + next.height / 2);
+    check(viewer.page === 1, "見えるパネルの次へボタンは押せる");
+    tap(195, 400);
+    hit(43, 780).dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", clientX: 43, clientY: 780, bubbles: true }));
+    check(panel.style.opacity === "1" && panel.contains(hit(43, 780)), "マウスを隠れたパネルの場所に動かすと出して押せる");
+    panel.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "l", bubbles: true }));
+    tap(43, 780);
+    check(panel.style.opacity === "1" && viewer.page === 1, "レーザー中は隠れたパネルをタッチで出せる");
+    const b = more.getBoundingClientRect();
+    tap(b.x + b.width / 2, b.y + b.height / 2);
+    const laser = root.querySelector<HTMLButtonElement>('[role="menuitem"]:nth-child(2)')!, r = laser.getBoundingClientRect();
+    tap(r.x + r.width / 2, r.y + r.height / 2);
+    check(laser.textContent!.includes("レーザーポインター") && !laser.textContent!.includes("止める"), "メニューからレーザーを止められる");
+    viewer.destroy();
+  }, ["--window-size=390,1000"]);
+}, 60_000);
+
+test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・クリックでページを送り、マウスで引く・中央・パネル・ペンの間は送らない（中央の叩きはパネルを出し入れする）", async () => {
   await inBrowser(async (mount) => {
     const root = document.getElementById("root")!;
     document.body.style.height = "540px"; // mount は root の高さを 100% にするので、親の高さがないとページが 0 × 0 になる
@@ -210,6 +250,10 @@ test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・�
     touch(at(0.9), at(0.9)); check(viewer.page === 1, "右 30% を叩くと次へ");
     touch(at(0.1), at(0.1)); check(viewer.page === 0, "左 30% を叩くと前へ");
     touch(at(0.5), at(0.5)); check(viewer.page === 0, "中央を叩いても送らない");
+    const panel = root.querySelector("[aria-haspopup=menu]")!.parentElement!.parentElement!;
+    check(panel.parentElement === root.firstElementChild && panel.style.opacity === "1", "パネルはページでなく表示領域に置き、タッチで中央を叩くと出す");
+    touch(at(0.5), at(0.5)); check(panel.style.opacity === "0", "もう一度中央を叩くと隠す");
+    touch(at(0.5), at(0.5), "mouse"); check(panel.style.opacity === "0", "マウスで中央を押してもパネルは出さない");
     touch(at(0.9), at(0.9), "mouse"); check(viewer.page === 1, "マウスで右 30% を押すと次へ");
     touch(at(0.6), at(0.3), "mouse"); check(viewer.page === 1, "マウスで引いても送らない");
     touch(at(0.1), at(0.1), "mouse"); check(viewer.page === 0, "マウスで左 30% を押すと前へ");
@@ -342,7 +386,7 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
     const p0 = root.querySelector<SVGSVGElement>("#p0")!;
     const ink = p0.nextElementSibling as SVGSVGElement, strokes = ink.firstElementChild!;
     strokes.append(document.createElementNS("http://www.w3.org/2000/svg", "polyline"));
-    const controls = frame.nextElementSibling as HTMLElement, controlsX = controls.getBoundingClientRect().left;
+    const controls = root.querySelector("[aria-haspopup=menu]")!.parentElement!.parentElement as HTMLElement, controlsX = controls.getBoundingClientRect().left;
     const near = (t: string | null | undefined, px: number) => !!t?.startsWith("translateX(") && Math.abs(parseFloat(t.slice(11)) - px) < 0.5;
     let time = 0;
     const ev = (type: string, r: number, pointerType = "touch") => {

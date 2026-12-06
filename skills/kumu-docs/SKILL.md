@@ -16,17 +16,7 @@ Write the content in `doc.md` (Markdown with a front matter), then let `kumu` bu
 kumu --version
 ```
 
-If it prints 0.2.1 or later, go on. Otherwise install it once with whichever tool the environment has; each puts the same `kumu` command on PATH, and every command below is written as `kumu`.
-
-| Tool | Install |
-|---|---|
-| uv | `uv tool install kumu` (needs neither Node nor Bun) |
-| pip | `pipx install kumu`, or `pip install kumu` inside a venv |
-| npm | `npm install -g @mats16/kumu` (Node 24 or later) |
-| Bun | `bun add -g @mats16/kumu` |
-| None of these | The standalone binary `kumu-<os>-<arch>` from [GitHub Releases](https://github.com/mats16/kumu/releases): `curl -LO`, `chmod +x`, and move it onto PATH as `kumu` |
-
-The PATH fixes, version pinning and running without installing are in the "Setup" of the kumu-slides skill.
+If the command is not found, install it by following [references/install.md](references/install.md) (also covers PATH fixes, version pinning and running without installing). Every command below is written as `kumu`.
 
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.

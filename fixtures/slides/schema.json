@@ -3804,6 +3804,13 @@
           "h": {
            "type": "number",
            "exclusiveMinimum": 0
+          },
+          "content": {
+           "type": "array",
+           "items": {
+            "$ref": "#/$defs/element"
+           },
+           "description": "この領域の既定の中身（ロゴ・装飾の画像や図形）。ページが同じ名前の領域を書けば替わり、[] で消える。画像のパスはテーマのファイルから"
           }
          },
          "required": [

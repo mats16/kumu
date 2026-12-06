@@ -4,14 +4,16 @@ import { INSET } from "./consts.ts";
 
 /** かたまり（タイトル・出典・会社名・話す人）。x は見えている文字の左端、y は文字の枠の上端（in）。w がなければ、表紙と扉はパターンの幅 */
 export type Block = { x: number; y: number; w?: number };
-export type Area = { x: number; y: number; w: number; h: number };
+/** 版面の領域。content はテーマに書いた既定の中身（部品の並び。ページが同じ名前の領域を書けば、ページのものに替わる） */
+export type Area = { x: number; y: number; w: number; h: number; content?: unknown[] };
 /** 本文の領域。下端は bottom で持つ（JSON の h は y + h にする） */
 export type Body = { x: number; y: number; w: number; bottom: number };
 export type Family = "page" | "cover" | "section";
 export type PageLayout = { extends: Family; title: Block; body?: Body; source?: Block; company?: Block; speaker?: Block; areas: Record<string, Area> };
 export type Spot = { x: number; y: number; w: number };
 export type Footer = { copyright: Spot; pageNumber: Spot };
-export type LayoutDefs = { pageLayouts: Record<string, PageLayout>; footer: Footer };
+/** themeFile は、領域の content の画像のパスを解くテーマのファイル（デッキの目印から読んだテーマにはない） */
+export type LayoutDefs = { pageLayouts: Record<string, PageLayout>; footer: Footer; themeFile?: string };
 
 /** 描くフッターの枠。ページ番号だけは内側の余白がないため、上端をそろえる。 */
 export function footerFrames(f: Footer): Record<keyof Footer, [number, number, number, number]> {
@@ -93,7 +95,12 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string): Pag
     for (const [n, a] of Object.entries(raw.areas)) {
       if (!NAME.test(n)) throw new OdError(`${where}.areas: 領域の名前「${n}」は英小文字・数字・- だけにする`);
       if (ALL_BLOCKS.includes(n)) throw new OdError(`${where}.areas.${n}: かたまりの名前（${ALL_BLOCKS.join("・")}）と同じ名前は付けられない`);
-      out.areas[n] = rect(a, `${where}.areas.${n}`, ["x", "y", "w", "h"], ["x", "y", "w", "h"]) as Area;
+      const plain = !!a && typeof a === "object" && !Array.isArray(a);
+      const { content, ...box } = plain ? (a as Record<string, unknown>) : {};
+      out.areas[n] = rect(plain ? box : a, `${where}.areas.${n}`, ["x", "y", "w", "h"], ["x", "y", "w", "h"]) as unknown as Area;
+      if (content === undefined) continue;
+      if (!Array.isArray(content)) throw new OdError(`${where}.areas.${n}.content: 部品の並び（[{"type": "image", …}]）で書く`);
+      out.areas[n].content = content; // 部品は、組むときにページの部品と同じく確かめる
     }
   }
   // 部分上書きで省略した座標と幅も、継承した値と合わせてから境界を確かめる
@@ -132,7 +139,8 @@ export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown }, where
   };
   for (const [k, [x, y, w, h]] of Object.entries(footerFrames(footer)))
     rect({ x, y, w, h }, `${where}.footer.${k}`, ["x", "y", "w", "h"], []);
-  return { pageLayouts: ls, footer };
+  const file = (t as { $file?: unknown }).$file;
+  return { pageLayouts: ls, footer, ...(typeof file === "string" ? { themeFile: file } : {}) };
 }
 
 /** 表紙・扉のパターンが選んだ版面の名前を確かめる。 */

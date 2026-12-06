@@ -223,7 +223,9 @@ export function readTheme(path: string): Theme {
   return inputFile(path, () => {
     const stem = basename(path).replace(/\.[^.]*$/, "");
     if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new OdError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
-    return themeOf(readJson(path), path);
+    const t = themeOf(readJson(path), path);
+    t.$file = path; // 版面の領域の content の画像を、このファイルから解く（目印には書かない）
+    return t;
   });
 }
 

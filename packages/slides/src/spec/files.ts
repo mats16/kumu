@@ -214,7 +214,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   // 組み込みの本文の下端と出典の行は同じ高さなので、既存の警告の文を残す
   const edge = limit === bandLimit ? "結論バンド" : limit === srcLimit || Math.abs(limit - (srcY - 0.08)) <= 0.005 ? "出典の行" : "版面の本文の下端";
   [sp.body, sp.room] = [`${loc}.body`, limit];
-  const areaBottoms = flowAreas(sp, p, lay, kind, loc);
+  const areaBottoms = flowAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc);
   const bottom = sp.flow(p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`);
   sp.loneText();
   // U 字は狭いものから引き、広いものがその外を回る（ほかの矢印は書いた順のまま先に）
@@ -227,7 +227,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   for (const w of sp.warns) d.warn(user(w), null); // 場所は警告が持つ。ページの位置で上書きしない
   const m = d.mark(sid);
   drawEls(d, sid, sp.out, user);
-  if (!paged && p.areas) d.toBack(sid, m); // 表紙と扉の領域の部品は、タイトルより下（背景はさらに下）
+  if (!paged && Object.keys(areaBottoms).length) d.toBack(sid, m); // 表紙と扉の領域の部品（テーマの既定の中身も）は、タイトルより下（背景はさらに下）
   if (band) {
     d.at = `${loc}.takeaway`;
     d.band(sid, b!.text, b!.subtitle ?? null);
@@ -254,18 +254,26 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   return sid;
 }
 
-/** ページの areas を、選んだ版面の領域ごとに、本文と同じ決まりで左上から積む。戻りは領域の名前 → [中身の下端, 領域]。
- * 領域の中の画像で w・h を書かなければ、領域の大きさにする（縦横の比は要らない）。 */
-function flowAreas(sp: SpecPage, p: Obj, lay: PageLayout, kind: string, loc: string): Record<string, [number, Area]> {
+/** ページの areas を、選んだ版面の領域ごとに、本文と同じ決まりで左上から積む。ページが書かない領域は、テーマに書いた既定の中身（content）を積む。
+ * 戻りは領域の名前 → [中身の下端, 領域]。領域の中の画像で w・h を書かなければ、領域の大きさにする（縦横の比は要らない）。 */
+function flowAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs: LayoutDefs, kind: string, loc: string): Record<string, [number, Area]> {
   const out: Record<string, [number, Area]> = {};
-  if (p.areas === undefined) return out;
   const have = Object.keys(lay.areas);
   const name = (p.pageLayout as string | undefined) ?? (kind === "page" || kind === "blank" ? "page" : kind === "cover" ? "表紙のパターンの版面" : "扉のパターンの版面");
-  for (const [n, items] of Object.entries(p.areas as Record<string, Obj[]>)) {
+  const fill = (items: Obj[], a: Area) => items.map((e) => (isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h") ? { ...e, h: a.h } : e));
+  for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
     if (!a) throw new OdError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`);
-    const fill = items.map((e) => (isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h") ? { ...e, h: a.h } : e));
-    out[n] = [sp.flow(fill, a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
+    out[n] = [sp.flow(fill(items, a), a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
+  }
+  const file = defs.themeFile, base = sp.base;
+  for (const [n, a] of Object.entries(lay.areas)) {
+    if (!a.content || has(p.areas ?? {}, n)) continue;
+    const where = `${file ?? "デッキのテーマ"}（theme）.pageLayouts.${layName === "section" ? "divider" : layName}.areas.${n}.content`;
+    sp.base = file ? dirname(file) : null; // テーマの画像はテーマのファイルから。ファイルがなければ（デッキの目印のテーマ）手元の画像は読めない
+    try {
+      out[n] = [sp.flow(fill(fromRoleColors(structuredClone(a.content) as Obj[], where), a), a.x, a.y, a.w, GAP_BODY, where), a];
+    } finally { sp.base = base; }
   }
   return out;
 }

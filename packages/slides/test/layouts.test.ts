@@ -476,3 +476,71 @@ describe("画像の fit とページの背景", () => {
     expect(thin.map((d) => [d.rule, /\w{6} \/ \w{6} {2}[\d.]+（基準 [\d.]+）/u.exec(d.message)?.[0]])).toEqual([["layout/contrast", "FFFFFF / 828E92  3.37（基準 4.5）"]]); // docs/slides-layouts.md の例と同じ値
   });
 });
+
+describe("テーマの領域の既定の中身（areas の content）", () => {
+  const logoTheme = (content: Dict[]) => ({ pageLayouts: { cover: { title: { w: 8 }, areas: { logo: { x: 10, y: 0.5, w: 2.5, h: 1, content } } } } });
+  const logo = join(dir, "logo.png");
+  writeFileSync(logo, readFileSync(fitPng(2, 1)));
+  const box = { type: "box", w: 2.5, h: 0.2, fill: "ACCENT" };
+
+  test("ページが書かなければテーマの中身を置く。パスはテーマのファイルから。ページの同じ名前の領域が替え、[] で消す", async () => {
+    const theme = logoTheme([{ type: "image", src: "logo.png", h: 0.5, fit: "contain" }, box]);
+    const l = await load([COVER, { ...COVER, areas: { logo: [{ type: "text", text: "ページの中身" }] } }, { ...COVER, areas: { logo: [] } }], theme);
+    const [s1, s2, s3] = l.deck.slides as [string, string, string];
+    const on = (k: string, sid: string) => kinds(l.requests, k).filter((v) => v.elementProperties?.pageObjectId === sid);
+    expect(l.deck.images).toContain(logo);
+    expect(on("createImage", s1).map((v) => v.elementProperties.transform.translateX / EMU)).toEqual([10]);
+    expect(on("createShape", s1).some((v) => v.shapeType === "RECTANGLE" && Math.abs(v.elementProperties.transform.translateX / EMU - 10) < 0.001)).toBe(true);
+    expect(on("createImage", s2)).toEqual([]);
+    expect(at(l.requests, "ページの中身")[0]).toBeCloseTo(10 - INSET, 3);
+    expect([...on("createImage", s3), ...on("createShape", s3).filter((v) => v.shapeType === "RECTANGLE" && v.elementProperties.transform.translateX / EMU > 9)]).toEqual([]);
+    const ids = presentationOf(l).slides[0].pageElements.map((e: Dict) => e.objectId);
+    const title = kinds(l.requests, "insertText").find((v) => v.text === COVER.title)!.objectId, img = on("createImage", s1)[0].objectId;
+    expect(ids.indexOf(img)).toBeLessThan(ids.indexOf(title)); // 置き物はタイトルより下
+    expect(toSvg(presentationOf(l) as never, 0)).toContain(`data-kumu-id="${img}"`); // 手元の描画にも出る
+  });
+
+  test("中身を書かなければ、要求は変わらない", async () => {
+    const theme = { pageLayouts: { cover: { areas: { logo: { x: 10, y: 0.5, w: 2.5, h: 1 } } } } };
+    expect((await load([COVER], theme)).requests).toEqual((await load([COVER], { pageLayouts: {} })).requests);
+  });
+
+  test("同じパスの画像の中身を替えると、そのページのハッシュが変わる", async () => {
+    const theme = logoTheme([{ type: "image", src: "logo.png" }]);
+    const hash = async () => { const l = await load([COVER], theme); return Object.values(pagesOf(l.deck, l.requests)[1]); };
+    const before = await hash();
+    writeFileSync(logo, readFileSync(fitPng(1, 2)));
+    try {
+      expect(await hash()).not.toEqual(before);
+    } finally { writeFileSync(logo, readFileSync(fitPng(2, 1))); }
+  });
+
+  test("目印には書いたとおりに入れ、目印から読んだテーマ（ファイルなし）は手元の画像で止め、URL の画像なら組む", async () => {
+    const theme = logoTheme([{ type: "image", src: "logo.png" }]);
+    const t = readTheme(themeFile(theme, "acme"));
+    const pages = themePages("acme", t);
+    expect(themeFrom(pages).pageLayouts.cover.areas.logo.content).toEqual([{ type: "image", src: "logo.png" }]);
+    await expect(loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", deck: pages })).rejects.toThrow("テーマのファイル（--theme-file）と画像を置いて組み直す");
+    const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme")));
+    const l = await loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", deck: url });
+    expect(kinds(l.requests, "createImage").map((v) => v.url)).toEqual(["https://example.com/logo.png"]);
+  });
+
+  test("止める: content が並びでない・知らない部品", async () => {
+    expect(() => layoutDefs({ pageLayouts: { cover: { areas: { logo: { x: 0, y: 0, w: 1, h: 1, content: {} } } } } })).toThrow("areas.logo.content: 部品の並び");
+    await expect(load([COVER], logoTheme([{ type: "nope" }]))).rejects.toThrow("pageLayouts.cover.areas.logo.content[0]");
+  });
+
+  test("compileDeck: テーマのファイルと画像を files で渡す。画像がなければ、テーマのファイルの場所を付けて止める", async () => {
+    const { compileDeck } = await import("../src/compile-deck.ts");
+    const theme = JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...logoTheme([{ type: "image", src: "logo.png" }]) });
+    const o = { copyright: "©", theme: "acme", themeFiles: ["/w/acme.json"] };
+    const ok = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme, "/w/logo.png": new Uint8Array(readFileSync(logo)) } });
+    expect(ok.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(JSON.stringify(ok.presentation)).toContain("/w/logo.png");
+    const bad = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme } });
+    expect(bad.presentation).toBeNull();
+    expect(bad.diagnostics[0]).toMatchObject({ rule: "json/spec", file: "/w/acme.json" });
+    expect(bad.diagnostics[0]!.message).toContain("画像がない: /w/logo.png");
+  });
+});

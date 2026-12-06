@@ -4,7 +4,7 @@
  "lead": "位置・大きさ・改行・色の値は kumu が決める",
  "body": [
   {"type": "row", "itemRatios": [1.1, 1], "items": [
-    {"type": "code", "title": "02-flow.json", "fontSize": 11, "text": "{\"apiVersion\": \"slides/v1\", \"kind\": \"page\",\n \"title\": \"取り込みを 1 本の流れにする\",\n \"body\": [{\"type\": \"row\", \"arrows\": true,\n   \"items\": [\n     {\"type\": \"card\", \"num\": 1, \"title\": \"取り込む\"},\n     {\"type\": \"card\", \"num\": 2, \"title\": \"整える\"}]}]}"},
+    {"type": "code", "title": "02-flow.json", "fontSize": 11, "code": "{\"apiVersion\": \"slides/v1\", \"kind\": \"page\",\n \"title\": \"取り込みを 1 本の流れにする\",\n \"body\": [{\"type\": \"row\", \"arrows\": true,\n   \"items\": [\n     {\"type\": \"card\", \"num\": 1, \"title\": \"取り込む\"},\n     {\"type\": \"card\", \"num\": 2, \"title\": \"整える\"}]}]}"},
     {"type": "stack", "items": [
       {"type": "card", "icon": "tabler:pencil", "title": "書く人が決めること", "text": "- ページの順と、各ページの結論\n- 部品（card・table・arrow など）と並べ方\n- 色は役割の名前（ACCENT・PANEL）"},
       {"type": "card", "icon": "tabler:cpu", "title": "kumu が決めること", "text": "- 部品の位置と大きさ（in）\n- 和文の改行と禁則\n- テーマの色の値と、地に合う文字の色"}]}]}],

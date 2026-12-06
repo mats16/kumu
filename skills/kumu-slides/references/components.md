@@ -223,11 +223,20 @@ Keys: `rows` (required; cells are markup strings or `{"text", "colspan", "rowspa
 Code or a terminal session. Same page as `table` above.
 
 ```json
-{"type": "code", "text": "cd slides\nkumu lint deck.json", "highlightLines": [2]}
-{"type": "code", "title": "ターミナル", "text": "$ kumu --version\n0.1.0"}
+{"type": "code", "code": "cd slides\nkumu lint deck.json", "highlightLines": [2]}
+{"type": "code", "title": "ターミナル", "code": "$ kumu --version\n0.1.0"}
 ```
 
-Keys: `text` (required), `highlightLines` (1-based lines in accent bold), `fontSize`, `title` (draws a terminal window; lines starting with `$ ` are commands, others output).
+Show a file or a JSON value instead of escaping it into a string:
+
+```json
+{"type": "code", "src": "examples/components.ts", "lines": [5, 20], "title": "components.ts"}
+{"type": "code", "json": {"type": "row", "arrows": true, "items": [{"type": "card", "text": "- 型をそろえる"}]}}
+```
+
+Keys: exactly one of `code` (the code as is, no markup), `src` (a UTF-8 file, resolved from the folder of the page's JSON file like an image `src`), or `json` (any JSON value, shown with 2-space indent); `lines` (`[first, last]`, 1-based and inclusive, only with `src`; default the whole file), `highlightLines` (1-based lines in accent bold, counted from the first shown line), `fontSize`, `title` (draws a terminal window; lines starting with `$ ` are commands, others output).
+
+A `src` file is read on every build: editing it changes the page, so the next `build` rebuilds that page, and `serve` redraws when it changes. The final newline of the file is dropped.
 
 ## Charts and schedules
 

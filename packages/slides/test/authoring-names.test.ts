@@ -20,7 +20,7 @@ test("旧キーは入れ子でも移行先を案内し、表の見出し行は�
     [{ type: "row", items: [{ type: "text", text: "a" }], widths: [1] }, "widths: itemRatios に変わった"],
     [{ type: "table", rows: [["a"]], widths: [1] }, "widths: columnRatios に変わった"],
     [{ type: "table", rows: [["a"]], align: ["left"] }, "align: columnAlign に変わった"],
-    [{ type: "code", text: "a", highlight: [1] }, "highlight: highlightLines に変わった"],
+    [{ type: "code", code: "a", highlight: [1] }, "highlight: highlightLines に変わった"],
     [{ type: "card", borderLeftColor: "ACCENT" }, "accentBar（side: left）"],
     [{ type: "card", borderTopColor: "INVERSE" }, "accentBar（side: top）"],
     [{ type: "card", items: [{ head: "a", text: "b" }] }, "head: title に変わった"],

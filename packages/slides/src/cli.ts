@@ -4,7 +4,7 @@ import { existsSync, readFileSync, watch, writeFileSync, mkdirSync } from "node:
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "kumu-core/errors";
@@ -20,7 +20,7 @@ import { inspect } from "./google/pages.ts";
 import { thumbnails } from "./google/thumbs.ts";
 import { compare, googleReference, readReference } from "./compare.ts";
 import { deckThemeTools } from "./google/tools.ts";
-import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlSlides, imageResolver } from "./html.ts";
+import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlLoaded, htmlSlides, imageResolver } from "./html.ts";
 import { createDeck } from "./create.ts";
 import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
@@ -315,29 +315,40 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
 }
 
-/** deck.json のフォルダの JSON が変わったら描き直し、開いているページに SSE で知らせる。 */
+/** deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直し、開いているページに SSE で知らせる。 */
 async function serve(a: Args): Promise<void> {
   need(a, 2);
-  const file = resolve(a.pos[1]!);
-  let page = "", error = "";
+  const file = resolve(a.pos[1]!), root = dirname(file);
+  let page = "", error = "", read = new Set<string>();
   const clients = new Set<import("node:http").ServerResponse>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const watching = new Set<string>();
+  const look = (dir: string, recursive: boolean): void => {
+    if (watching.has(dir)) return;
+    watching.add(dir);
+    // 保存で入れ替わるファイルは見張りが外れるので、フォルダを見張ってパスで選ぶ
+    watch(dir, { recursive }, (_, f) => {
+      const p = f ? join(dir, String(f)) : "";
+      if (!(recursive && p.endsWith(".json")) && !read.has(p)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(make, 150);
+    });
+  };
   const make = serializedRebuild(async () => {
     try {
+      const l = await loadDeck(file, loadOpts(a));
+      read = new Set(l.deck.readFiles.map((p) => resolve(p)));
+      for (const p of read) if (relative(root, p).startsWith("..")) look(dirname(p), false);
       // 描き直しを知らせる小さなスクリプトを、CSP のハッシュに載せずに足せないので、別の URL（/events）を読むだけの script を外のファイルにする
-      page = (await htmlSlides(file, { ...loadOpts(a), fontsDir: fontsDir(a) })).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
+      page = (await htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) })).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
       error = "";
     } catch (e) {
       error = (e as Error).message;
     }
     for (const c of clients) c.write("data: reload\n\n");
   });
+  look(root, true);
   await make();
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  watch(dirname(file), { recursive: true }, (_, f) => {
-    if (!f || !String(f).endsWith(".json")) return;
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(make, 150);
-  });
   const port = Number(one(a, "--port") ?? 8080);
   const server = createServer((req, res) => {
     if (req.url === "/events") {

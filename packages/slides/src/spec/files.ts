@@ -45,7 +45,7 @@ export interface SpecDeck {
   specIndex: Record<string, [string, string][]>;
   /** 形の外の書き方（ページ, 場所, キー） */
   specEsc: [string, string, string][];
-  /** spec が読んだ JSON のファイル */
+  /** spec が読んだファイル（ページの JSON と、code の src） */
   readFiles: string[];
   /** ページの ID → そのページを書いた JSON のファイル */
   pageFiles: Record<string, string>;
@@ -251,6 +251,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   d.at = null;
   if (p.speakerNotes) d.note(sid, p.speakerNotes);
   d.specIndex[sid] = sp.index.map(([l, t]) => [user(l), t]);
+  d.readFiles.push(...sp.read);
   d.specEsc.push(...sp.esc.map(([l, k]) => [sid, user(l), k] as [string, string, string]));
   // 解いた形は Deck の名前（Python と同じ）で持つ
   const deckBand = typeof band === "string" ? band : band && { text: b!.text, ...(has(b!, "subtitle") ? { sub: b!.subtitle } : {}) };

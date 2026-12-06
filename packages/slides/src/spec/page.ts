@@ -1,7 +1,7 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。
 import { resolve } from "#host";
 import { OdError } from "kumu-core/errors";
-import { isFile, readBytes } from "../read.ts";
+import { FileInputError, isFile, readBytes } from "../read.ts";
 import { fsum, pyRound, strip, sum } from "kumu-core/py";
 import { emWidth, estLines, type Part, type Parts } from "kumu-core/text";
 import {
@@ -83,7 +83,7 @@ const OLD_KEYS: [string, string[], string][] = [
     ["n", ["num"], "num"], ["fill", ["list"], "markFill"], ["color", ["list"], "markColor"], ["cols", ["gantt"], "periods"], ["cols", ["grid"], "columns"], ["line", ["bars"], "lineChart"],
     ["stack", ["bars"], "stacked"], ["head", ["card"], "title"], ["headFontSize", ["card"], "titleFontSize"],
     ["itemGap", ["card"], "itemPitch"], ["paragraphGap", ["text"], "paragraphSpacing"], ["widths", ["table"], "columnRatios"],
-    ["widths", ["row"], "itemRatios"], ["align", ["table"], "columnAlign"], ["highlight", ["code"], "highlightLines"],
+    ["widths", ["row"], "itemRatios"], ["align", ["table"], "columnAlign"], ["highlight", ["code"], "highlightLines"], ["text", ["code"], "code"],
     ["borderLeftColor", ["card"], "accentBar（side: left）"], ["borderTopColor", ["card"], "accentBar（side: top）"],
   ] as const).map(([k, kinds, to]): [string, string[], string] => [k, [...kinds], `${to} に変わった`]),
   ...(["hot", "highlight", "tentative"] as const).map((k): [string, string[], string] => [k, ["bars"], `強調と見込みは items の項目に書く（{"name": …, "value": …, "${k === "tentative" ? "tentative" : "highlight"}": true}）`]),
@@ -147,6 +147,9 @@ export class SpecPage {
   /** custom components が止めた、組み込みの決まりの警告の ID（custom-components.ts の QUIET_RULES） */
   quiet: ReadonlySet<string> = new Set();
 
+  /** code の src で読んだファイル（serve が見張る） */
+  read: string[] = [];
+
   /** 手元の画像を解くフォルダ。null なら手元の画像は読めない（デッキの目印から読んだテーマの領域の中身） */
   base: string | null;
   bg: string | null; // ページの地（slide の bg）。塗りのない文字の色を地から決める
@@ -182,6 +185,7 @@ export class SpecPage {
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
     if (!isDict(e)) throw new OdError(`${loc}: {…} で書く`);
     if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, { ...geo, ...((NO_ESC as readonly string[]).includes(kind) ? {} : _ESC) });
+    if (kind === "code") this.codeSrc(e, loc);
     if (kind === "card" || kind === "bars") this.inItems(e, kind, loc);
     if (kind === "table") this.tableCheck(e, loc);
     if (kind === "gantt") this.ganttCheck(e, loc);
@@ -720,7 +724,7 @@ export class SpecPage {
       return cardH(w, { head: e.title ?? null, body, bullets: bul, size, least, hs: e.titleFontSize ?? null });
     }
     if (kind === "code") {
-      const lines = (e.text as string).split("\n");
+      const lines = (e.code as string).split("\n");
       const term = has(e, "title") ? TERM_BAR + (lines.slice(1).filter((ln) => ln.startsWith("$ ")).length * TERM_GAP) / 72 : 0;
       return (sum(lines.map((ln) => estLines(ln, w - 0.4, size, true))) * size * 1.2 * 1.1) / 72 + 0.28 + term;
     }
@@ -932,6 +936,35 @@ export class SpecPage {
     return path;
   }
 
+  /** code の src のファイルか json の値を、code の文字に置き換える（その後は code に書いたときと同じ道を通る）。 */
+  codeSrc(e: Obj, loc: string): void {
+    const l = `${loc}（code）`, given = ["code", "src", "json"].filter((k) => has(e, k));
+    if (given.length !== 1) throw new OdError(given.length ? `${l}: ${given.join("・")} は 1 つだけ書く（見せる中身は code・src・json のどれか 1 つ）` : `${l}: code（コード）・src（コードのファイルのパス）・json（JSON の値）のどれかを書く`);
+    if (has(e, "lines") && !has(e, "src")) throw new OdError(`${l}.lines: src のファイルから見せる行なので、src と一緒に書く`);
+    if (has(e, "json")) {
+      e.code = JSON.stringify(e.json, null, 2);
+      delete e.json;
+      return;
+    }
+    if (!has(e, "src")) return;
+    if (this.base === null) throw new OdError(`${l}.src: コードのファイル ${e.src} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）とコードのファイルを置いて組み直す`);
+    const path = resolve(this.base, e.src); // 画像の src と同じく、JSON のファイルのあるフォルダから
+    let s: string;
+    try {
+      s = new TextDecoder("utf-8", { fatal: true }).decode(readBytes(path));
+    } catch (err) {
+      const why = (err as NodeJS.ErrnoException).code === "ENOENT" ? "ファイルがない" : err instanceof TypeError ? "UTF-8 で読めない" : (err as Error).message;
+      throw new FileInputError(`${l}.src: 読めない（${why}: ${path}）`, path, loc);
+    }
+    const all = s.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
+    const [a, b] = (e.lines ?? [1, all.length]) as [number, number];
+    if (b > all.length) throw new OdError(`${l}.lines: [${a}, ${b}] はファイルの外（${path} は ${all.length} 行）`);
+    this.read.push(path);
+    e.code = all.slice(a - 1, b).join("\n");
+    delete e.src;
+    delete e.lines;
+  }
+
   // ---- 置く ----
   /** items を上から順に gap を空けて並べ、下端を返す。frame を渡すと、部品の x・y を (x, y) からの位置にする。 */
   flow(items: Obj[], x: number, y: number, w: number, gap: number, loc: string, frame: number | null = null): number {
@@ -1086,8 +1119,8 @@ export class SpecPage {
       return this.emit("card", loc, e, { x, y, w, h, head: e.title ?? null, body, bullets: bul, ...colors, ...sizes });
     }
     if (kind === "code") {
-      this.index.push([loc, (e.title ?? "") + e.text]);
-      return this.emit("code", loc, e, { x, y, w, h, lines: e.text.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}) });
+      this.index.push([loc, (e.title ?? "") + e.code]);
+      return this.emit("code", loc, e, { x, y, w, h, lines: e.code.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}) });
     }
     if (kind === "table") {
       const [ws, rows] = this.tableCells(e, w, loc);

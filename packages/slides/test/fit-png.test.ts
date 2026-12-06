@@ -1,16 +1,28 @@
 // fit: cover の仮の画像。Google は壊れた PNG を読まないので、チャンクの長さ・CRC と画素を解いて確かめる。
-import { expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { fitImage } from "../src/fit-png.ts";
 import { fitName } from "../src/layouts.ts";
 
+const realTmp = process.env.TMPDIR;
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "kumu-fit-test-"));
+  process.env.TMPDIR = dir;
+});
+afterEach(() => {
+  if (realTmp === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = realTmp;
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合い、灰色 1 色の画素になる。2 度目は書かずに同じパスを返す", () => {
-  const [pw, ph, name] = fitName(7, 3); // ほかの試験が使わない比（一時フォルダに残っていても消してから書く）
-  const first = fitImage(7, 3);
-  expect(first.endsWith(name)).toBe(true);
-  rmSync(first);
+  const [pw, ph, name] = fitName(7, 3);
   const f = fitImage(7, 3);
+  expect(f).toBe(join(dir, "od-slides-fit", name));
   const png = readFileSync(f);
   expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
   const chunks: [string, Buffer][] = [];

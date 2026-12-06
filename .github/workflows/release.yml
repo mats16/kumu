@@ -40,7 +40,7 @@ jobs:
         include:
           - { node: 24, artifact: true }
           - { node: 26 }
-          # 利用者の新しい Bun での bunx を早めに知るため。Bun の版で生成物が変わりうるので、落ちてもリリースは止めない
+          # 利用者の新しい Bun での bunx を早めに知るため。落ちてもリリースは止めない
           - { node: 26, bun: latest }
     runs-on: ubuntu-24.04
     continue-on-error: ${{ matrix.bun == 'latest' }}
@@ -48,14 +48,19 @@ jobs:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: ${{ matrix.bun || '' }}
-          bun-version-file: ${{ !matrix.bun && '.bun-version' || '' }}
+          bun-version-file: .bun-version
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
-      - run: bun install ${{ !matrix.bun && '--frozen-lockfile' || '' }}
-      - name: npm の tarball を組み、空のフォルダに入れて Node・npx・bunx で動かす
-        run: bun run build:npm && node tools/smoke_node.mjs dist/release
+      - run: bun install --frozen-lockfile
+      - run: bun run build:npm
+      # 組む Bun は公開時とそろえ、利用者の実行環境だけを替える
+      - uses: oven-sh/setup-bun@v2
+        if: matrix.bun
+        with:
+          bun-version: ${{ matrix.bun }}
+      - name: npm の tarball を空のフォルダに入れて Node・npx・bunx で動かす
+        run: node tools/smoke_node.mjs dist/release
       - name: JSON Schema
         if: matrix.artifact
         run: bun packages/slides/src/cli.ts schema > dist/release/slides-v1.schema.json

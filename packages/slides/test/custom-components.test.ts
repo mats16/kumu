@@ -257,6 +257,12 @@ test("schema の型は読める名前で書き、0 を書けるかは数の型�
   } } });
   const el = { type: "pad", text: "**x**", items: [{ type: "text", text: "y" }], label: "l", pad: 0, size: 1, tilt: -1, count: -2, step: 1, bold: true, fill: "ACCENT", tags: ["a"] };
   expect((await els([el], d))[0]!.call).toBe("text");
+  expect((await els([{ ...el, tilt: 0 }], d))[0]!.call).toBe("text");
+  const { specBrief } = await import("../src/spec/schema.ts");
+  const { resolveComponents } = await import("../src/custom-components.ts");
+  const brief = specBrief(resolveComponents(d).schemas);
+  expect(brief).toContain("tilt（数（0・負も書ける））");
+  expect(brief).toContain("pad（0 以上の数）");
   await expect(load([{ ...el, size: 0 }], d)).rejects.toThrow("spec[0].body[0]（pad）.size: 0 は書けない（0 より大きい数）");
   await expect(load([{ ...el, pad: -0.1 }], d)).rejects.toThrow("spec[0].body[0]（pad）.pad: -0.1 は書けない（0 以上の数）");
   await expect(load([{ ...el, fill: "RED" }], d)).rejects.toThrow("spec[0].body[0]（pad）.fill");

@@ -528,7 +528,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
         if (why) hit("layout/wrap-unverified", i, `Google に渡した改行で、行がそろうと確かめていない: ${where}${why}「${cut(text, 20)}」。Google の画像で行を見る`, e.objectId);
       };
       if (e.shape) unverified(L.unverified(e.shape.text, shapeTextFrame(e.shape.shapeType, { x: 0, y: 0, w: b[2]! / 12700, h: 0 }).w), "", shapeText(e));
-      if (e.table) for (const x of tableCells(e.table, b[2]! / 12700).cells)
+      if (e.table) for (const x of tableCells(e).cells)
         unverified(L.unverified(x.cell.text, x.w, true), `表の ${x.r + 1} 行 ${x.c + 1} 列目の`, strip(paras(x.cell.text).map(ptext).join("")));
     }
     for (const [e, b] of els) {

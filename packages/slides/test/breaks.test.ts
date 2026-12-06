@@ -156,6 +156,20 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     expect(await warnings(table(20, false))).toEqual([expect.stringMatching(/表の 1 行 1 列目の切れる所のない「字」が枠より広い/)]);
     expect(await warnings(table(20, true))).toEqual([expect.stringContaining("表の 1 行 1 列目の")]);
     expect(await warnings(table(40, true))).toEqual([]);
+    // 列幅がなければ要素の幅、要素の幅もなければ SVG と同じ 300 pt で見る
+    for (const merged of [false, true]) {
+      const e = table(100, merged);
+      delete e.table.tableColumns;
+      expect(await warnings(e)).toEqual([]);
+      e.table.tableColumns = [{}, {}];
+      expect(await warnings(e)).toEqual([]);
+      delete e.size;
+      expect(await warnings(e)).toEqual([]);
+      e.size = { width: { magnitude: 0, unit: "PT" } };
+      expect(await warnings(e)).toEqual([]);
+      e.size.width.magnitude = 50;
+      expect(await warnings(e)).toEqual([expect.stringContaining("表の 1 行 1 列目の切れる所のない「字」が枠より広い")]);
+    }
   });
 
   test("すべての書体にない字と、代わりの書体で描く字は、改行を入れた後も未検証と知らせる", async () => {

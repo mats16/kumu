@@ -331,7 +331,7 @@ function drawTable(ctx: Ctx, e: Obj, m: M): string {
   const nr: number = t.rows ?? t.tableRows?.length ?? 0, nc: number = t.columns ?? t.tableColumns?.length ?? 0;
   if (!nr || !nc) return "";
   const [x0, y0] = ap(m, 0, 0);
-  const { cw, cells } = tableCells(t, pt(e.size?.width) || 300);
+  const { cw, cells } = tableCells(e);
   // 行の高さ: Google は描くときに行を字に合わせて伸ばし、API の rowHeight は伸ばす前の値のまま返す。どちらも最小の高さとして扱う
   const rh = Array.from({ length: nr }, (_, i) => pt(t.tableRows?.[i]?.rowHeight) || pt(t.tableRows?.[i]?.tableRowProperties?.minRowHeight));
   // 字のないセルも、Google は既定の大きさ（14 pt）の 1 行として数える

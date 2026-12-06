@@ -23,7 +23,8 @@ export const CELL_X = TEXT_X, CELL_Y = 7.2;
 
 export type TableCell = { r: number; c: number; rs: number; cs: number; cell: Obj; w: number };
 /** 表の列の幅（pt）と、結合で覆われたものを除いたセル（w は字に使える幅 pt。結合したセルは列の幅の和）。SVG と lint が同じ幅で行を決めるため */
-export function tableCells(t: Obj, tw: number): { cw: number[]; cells: TableCell[] } {
+export function tableCells(e: Obj): { cw: number[]; cells: TableCell[] } {
+  const t = e.table, tw = pt(e.size?.width) || 300;
   const nc: number = t.columns ?? t.tableColumns?.length ?? 0;
   const cw = Array.from({ length: nc }, (_, j) => pt(t.tableColumns?.[j]?.columnWidth) || tw / nc);
   const cells: TableCell[] = [], covered = new Set<string>();

@@ -60,7 +60,30 @@ assert.ok(JSON.stringify(d.presentation).includes("Node smoke components"));
   writeFileSync(join(d, "types.ts"), `import { loadDeck, htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComponents, type CustomComponents } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type Presentation } from "@mats16/kumu/viewer";\nexport const components: CustomComponents = defineComponents({ name: "typed", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } });\nexport const f: [typeof loadDeck, typeof createRenderer, typeof mountViewer] = [loadDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: Presentation | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).presentation; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([loadDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([loadDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
   // 型付きの components.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
   writeFileSync(join(d, "components.ts"), `import { defineComponents, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComponents({ name: "smoke-ts", quiet: ["slides-visual-018"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
-  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "components.ts"]);
+  // 配布する宣言でも、組み込みの選択肢が任意の文字列に広がらない。
+  writeFileSync(join(d, "builtin-types.ts"), `
+import type { BuiltinElementJson as RootElement } from "@mats16/kumu";
+import type { BuiltinElementJson as CompileElement } from "@mats16/kumu/compile";
+type BuiltinElementJson = RootElement & CompileElement;
+({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", fill: "ACCENT" }) satisfies BuiltinElementJson;
+({ type: "num", num: 1, size: "medium", shape: "round-rectangle" }) satisfies BuiltinElementJson;
+({ type: "tag", text: "a", w: "fit" }) satisfies BuiltinElementJson;
+// @ts-expect-error 横の寄せの書き間違い
+({ type: "text", text: "a", align: "centre" }) satisfies BuiltinElementJson;
+// @ts-expect-error 縦の寄せの書き間違い
+({ type: "text", text: "a", valign: "center" }) satisfies BuiltinElementJson;
+// @ts-expect-error 番号にない大きさ
+({ type: "num", num: 1, size: "huge" }) satisfies BuiltinElementJson;
+// @ts-expect-error 輪郭は JSON の名前で書く
+({ type: "box", shape: "round_rectangle" }) satisfies BuiltinElementJson;
+// @ts-expect-error 番号の輪郭は JSON の名前で書く
+({ type: "num", num: 1, shape: "round_rectangle" }) satisfies BuiltinElementJson;
+// @ts-expect-error 色の役割の書き間違い
+({ type: "text", text: "a", fill: "ACENT" }) satisfies BuiltinElementJson;
+// @ts-expect-error fit は tag の幅だけ
+({ type: "box", w: "fit" }) satisfies BuiltinElementJson;
+`);
+  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "components.ts", "builtin-types.ts"]);
 
   // CLI（npx と bunx。wasm を読む render と、書体を埋め込む html も通す）
   const version = run("npx", ["--no-install", "kumu", "--version"]).trim();

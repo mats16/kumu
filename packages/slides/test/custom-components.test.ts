@@ -204,6 +204,23 @@ test("型の名前と組み込みの部品のキーは tsc でも確かめ、継
   expect(Object.keys(typed.components)).toEqual(["callout", "oops", "legacy"]);
   ({ type: "text", text: "a", fontSize: 12, w: 2, raw: { zebra: false } }) satisfies BuiltinElementJson;
   ({ type: "frame", items: [], h: 1 }) satisfies BuiltinElementJson;
+  ({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", fill: "ACCENT" }) satisfies BuiltinElementJson;
+  ({ type: "num", num: 1, size: "xsmall", shape: "round-rectangle" }) satisfies BuiltinElementJson;
+  ({ type: "tag", text: "a", w: "fit" }) satisfies BuiltinElementJson;
+  // @ts-expect-error 横の寄せの書き間違い
+  ({ type: "text", text: "a", align: "centre" }) satisfies BuiltinElementJson;
+  // @ts-expect-error 縦の寄せの書き間違い
+  ({ type: "text", text: "a", valign: "center" }) satisfies BuiltinElementJson;
+  // @ts-expect-error 輪郭は JSON の名前で書く
+  ({ type: "box", shape: "round_rectangle" }) satisfies BuiltinElementJson;
+  // @ts-expect-error 番号の輪郭は JSON の名前で書く
+  ({ type: "num", num: 1, shape: "round_rectangle" }) satisfies BuiltinElementJson;
+  // @ts-expect-error 番号にない大きさ
+  ({ type: "num", num: 1, size: "huge" }) satisfies BuiltinElementJson;
+  // @ts-expect-error 色の役割の書き間違い
+  ({ type: "text", text: "a", fill: "ACENT" }) satisfies BuiltinElementJson;
+  // @ts-expect-error fit は tag の幅だけ
+  ({ type: "box", w: "fit" }) satisfies BuiltinElementJson;
   // @ts-expect-error 書き間違えたキー
   ({ type: "text", text: "a", fontSzie: 12 }) satisfies BuiltinElementJson;
   // @ts-expect-error 要るキーがない

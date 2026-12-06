@@ -61,10 +61,9 @@ assert.ok(JSON.stringify(d.presentation).includes("Node smoke components"));
   // 型付きの components.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
   writeFileSync(join(d, "components.ts"), `import { defineComponents, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComponents({ name: "smoke-ts", quiet: ["slides-visual-018"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
   // 配布する宣言でも、組み込みの選択肢が任意の文字列に広がらない。
-  writeFileSync(join(d, "builtin-types.ts"), `
-import type { BuiltinElementJson as RootElement } from "@mats16/kumu";
-import type { BuiltinElementJson as CompileElement } from "@mats16/kumu/compile";
-type BuiltinElementJson = RootElement & CompileElement;
+  for (const entry of ["@mats16/kumu", "@mats16/kumu/compile"]) {
+    writeFileSync(join(d, "builtin-types.ts"), `
+import type { BuiltinElementJson } from "${entry}";
 ({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", fill: "ACCENT" }) satisfies BuiltinElementJson;
 ({ type: "num", num: 1, size: "medium", shape: "round-rectangle" }) satisfies BuiltinElementJson;
 ({ type: "tag", text: "a", w: "fit" }) satisfies BuiltinElementJson;
@@ -83,7 +82,8 @@ type BuiltinElementJson = RootElement & CompileElement;
 // @ts-expect-error fit は tag の幅だけ
 ({ type: "box", w: "fit" }) satisfies BuiltinElementJson;
 `);
-  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "components.ts", "builtin-types.ts"]);
+    run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "components.ts", "builtin-types.ts"]);
+  }
 
   // CLI（npx と bunx。wasm を読む render と、書体を埋め込む html も通す）
   const version = run("npx", ["--no-install", "kumu", "--version"]).trim();

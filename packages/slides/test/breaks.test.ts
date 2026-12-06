@@ -127,6 +127,37 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     expect(ds.filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message)).toEqual([expect.stringContaining("枠より広い")]);
   });
 
+  test("表のセルも、確かめていない書体・どの書体にもない字・代わりの書体で描く字を、改行を入れる前も後も layout/wrap-unverified で知らせる", async () => {
+    for (const [font, text, reason] of [["Other Face", "Tableau, AWS, and Azure keep data in the lakehouse while governance stays with the team", "書体 Other Face の行"], ["Noto Sans JP", "😀".repeat(40), "字幅を見積もっている"], ["Cascadia Mono", "和文の見本".repeat(12), "ほかの書体"]]) {
+      const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "表", body: [{ type: "table", rows: [["項目", "値"], ["a", text]] }] }, B);
+      const metrics = fontMetrics(fonts.map((f) => ({ ...f, family: f.family === "Noto Sans JP" && font === "Other Face" ? font : f.family })));
+      // Other Face は同じ書体のファイルの名前だけを替える。ほかは本文の書体を font にする
+      const as = () => JSON.parse(JSON.stringify(presentationOf(l)).replaceAll('"Noto Sans JP"', JSON.stringify(font)));
+      const warnings = async () => (await lint(as(), { copyright: B.copyright, metrics })).filter((d) => d.rule === "layout/wrap-unverified" && d.message.includes("表の")).map((d) => d.message);
+      const before = await warnings();
+      expect(before.find((m) => m.includes("表の 2 行 2 列目の"))).toContain(reason!);
+      breakLines(l, fontMetrics(fonts));
+      expect(await warnings()).toEqual(before);
+    }
+  });
+
+  test("表のセルの 1 字が字に使える幅より広ければ知らせる。結合したセルは列の幅の和で見て、覆われたセルは数えない", async () => {
+    const run = (content: string, size = 48) => ({ textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content, style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: size, unit: "PT" } } } }] });
+    const table = (colW: number, span: boolean): Obj => ({ objectId: "t", size: { width: { magnitude: colW * 2, unit: "PT" }, height: { magnitude: 100, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
+      table: { rows: 1, columns: 2, tableColumns: [0, 1].map(() => ({ columnWidth: { magnitude: colW, unit: "PT" } })),
+        tableRows: [{ tableCells: span ? [{ location: { rowIndex: 0, columnIndex: 0 }, columnSpan: 2, text: run("字") }, { location: { rowIndex: 0, columnIndex: 1 } }] : [{ text: run("字") }, { text: run("a", 10) }] }] } });
+    const warnings = async (e: Obj) => {
+      const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "字", body: [] }, B);
+      const p = presentationOf(l) as Presentation;
+      p.slides![0]!.pageElements!.push(e as never);
+      return (await lint(p, { copyright: B.copyright, metrics: fontMetrics(fonts) })).filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message);
+    };
+    // 1 列 20 pt では 48 pt の字が入らない。結合すれば 40 pt − 余白でもまだ入らない。1 列 40 pt を結合すれば入る
+    expect(await warnings(table(20, false))).toEqual([expect.stringMatching(/表の 1 行 1 列目の切れる所のない「字」が枠より広い/)]);
+    expect(await warnings(table(20, true))).toEqual([expect.stringContaining("表の 1 行 1 列目の")]);
+    expect(await warnings(table(40, true))).toEqual([]);
+  });
+
   test("すべての書体にない字と、代わりの書体で描く字は、改行を入れた後も未検証と知らせる", async () => {
     for (const [font, text, reason] of [["Noto Sans JP", "😀".repeat(40), "字幅を見積もっている"], ["Cascadia Mono", "和文の見本".repeat(12), "ほかの書体"]]) {
       const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "字", body: [{ type: "text", text, w: 2 }] }, B);

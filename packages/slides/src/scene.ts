@@ -18,6 +18,24 @@ export function shapeTextFrame(type: string | undefined, b: { x: number; y: numb
 /** 文字の枠と表のセルの、字の左右の余白（pt）。API の値は 7.2 pt（0.1 in）だが、Google は左ぞろえの字を左に、右ぞろえの字を右に 0.4 pt ほど寄せて描く。
  * Google の large の画像（6 つの見本の 89 ページ）で 6.6〜7.2 を振り、6.79 がいちばん差が少なかった（2026-12-03。docs/rendering.md） */
 export const TEXT_X = 6.79;
+// 表のセルの余白。上下は Google の large の画像で測った（行の高さ = 字の行の高さ + 14.4 pt）。shortcut: 左右は見積もりのまま。Google の画像で測る
+export const CELL_X = TEXT_X, CELL_Y = 7.2;
+
+export type TableCell = { r: number; c: number; rs: number; cs: number; cell: Obj; w: number };
+/** 表の列の幅（pt）と、結合で覆われたものを除いたセル（w は字に使える幅 pt。結合したセルは列の幅の和）。SVG と lint が同じ幅で行を決めるため */
+export function tableCells(t: Obj, tw: number): { cw: number[]; cells: TableCell[] } {
+  const nc: number = t.columns ?? t.tableColumns?.length ?? 0;
+  const cw = Array.from({ length: nc }, (_, j) => pt(t.tableColumns?.[j]?.columnWidth) || tw / nc);
+  const cells: TableCell[] = [], covered = new Set<string>();
+  (t.tableRows ?? []).forEach((row: Obj, r0: number) => (row.tableCells ?? []).forEach((cell: Obj, c0: number) => {
+    const r = cell.location?.rowIndex ?? r0, c = cell.location?.columnIndex ?? c0;
+    if (covered.has(`${r},${c}`)) return;
+    const rs = cell.rowSpan ?? 1, cs = cell.columnSpan ?? 1;
+    for (let i = r; i < r + rs; i++) for (let j = c; j < c + cs; j++) if (i !== r || j !== c) covered.add(`${i},${j}`);
+    cells.push({ r, c, rs, cs, cell, w: cw.slice(c, c + cs).reduce((a, b) => a + b, 0) - 2 * CELL_X });
+  }));
+  return { cw, cells };
+}
 
 export const LINE = 1.2; // 行の高さ（字の大きさに対する倍率。measure.ts の specTextH と同じ）
 // 行頭に置かない字。Google は小書きのかなと長音も行頭に置かない（parity p19 の Google の画像。Chrome の既定より厳しい）

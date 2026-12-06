@@ -13,7 +13,7 @@ import { PAGE_HASH } from "./google/build.ts";
 import { compile } from "./compile.ts";
 import { flatten, mag, noteText, PAGE_KEY, pageKey, paras, ptext } from "./google/notes.ts";
 import { boxes as elementBoxes, matchBoxes } from "./geometry.ts";
-import { Faces, family, layoutText, shapeTextFrame } from "./scene.ts";
+import { Faces, family, layoutText, shapeTextFrame, tableCells } from "./scene.ts";
 import { specWhere } from "./spec/files.ts";
 import { cells, hexof, solid } from "./create.ts";
 import { deckFont, deckMark, isBlank, markValues, type Dict } from "./theme.ts";
@@ -226,11 +226,11 @@ class Lines {
     return { n: lines.length, h: (height / 72) * EMU };
   }
   /** Google と行がそろうと確かめていない形の理由。なければ null。
+   * avail は字に使える幅（pt）。cell は表のセル（svg.ts と同じ行にする）。
    * 確かめたのは、Noto Sans JP と Cascadia Mono の書体のファイルで測り、行の字がすべて書式の書体にあり、切れる所のない 1 字だけで枠より広い行がないもの */
-  unverified(sh: Dict, width: number): string | null {
-    if (!this.measured || !sh.text) return null;
-    const avail = shapeTextFrame(sh.shapeType, { x: 0, y: 0, w: width / 12700, h: 0 }).w;
-    const { lines } = layoutText(this.faces, sh.text, avail);
+  unverified(text: Dict | undefined, avail: number, cell = false): string | null {
+    if (!this.measured || !text) return null;
+    const { lines } = layoutText(this.faces, text, avail, cell);
     for (const l of lines) for (const q of l.pieces) {
       if (!q.text.trim()) continue;
       if (q.family !== family(q.st)) return `「${cut(q.text, 10)}」を ${family(q.st)} にない字としてほかの書体（${q.family}）で描く`;
@@ -523,10 +523,13 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
       const over = bot - (box[1]! + box[3]!);
       if (over > INSET * EMU) hit("layout/text-overflow", i, `文字が塗りの箱の下から ${f2(over / EMU)} in はみ出す見込み「${cut(shapeText(e), 20)}」。言葉を削るか、row の itemRatios で箱を広げる`, e.objectId);
     }
-    // shortcut: 表のセルの行は見ない。表のセルで Google と行がずれる例が出たら足す
     for (const [e, b] of els) {
-      const why = e.shape && L.unverified(e.shape, b[2]!);
-      if (why) hit("layout/wrap-unverified", i, `Google に渡した改行で、行がそろうと確かめていない: ${why}「${cut(shapeText(e), 20)}」。Google の画像で行を見る`, e.objectId);
+      const unverified = (why: string | null, where: string, text: string) => {
+        if (why) hit("layout/wrap-unverified", i, `Google に渡した改行で、行がそろうと確かめていない: ${where}${why}「${cut(text, 20)}」。Google の画像で行を見る`, e.objectId);
+      };
+      if (e.shape) unverified(L.unverified(e.shape.text, shapeTextFrame(e.shape.shapeType, { x: 0, y: 0, w: b[2]! / 12700, h: 0 }).w), "", shapeText(e));
+      if (e.table) for (const x of tableCells(e.table, b[2]! / 12700).cells)
+        unverified(L.unverified(x.cell.text, x.w, true), `表の ${x.r + 1} 行 ${x.c + 1} 列目の`, strip(paras(x.cell.text).map(ptext).join("")));
     }
     for (const [e, b] of els) {
       const tol = 0.01 * EMU;

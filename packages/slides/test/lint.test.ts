@@ -352,3 +352,51 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("CLI の lint --pages は全ページを点検して出すものだけを絞り、--brief は 1 件 1 行で出す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-pages-"));
+  const print = console.log, printErr = console.error, exitCode = process.exitCode;
+  const run = async (...args: string[]) => {
+    const logs: string[] = [], errs: string[] = [];
+    console.log = (s: string) => { logs.push(s); };
+    console.error = (s: string) => { errs.push(s); };
+    process.exitCode = 0;
+    try { await main(["lint", file, "--fonts", fonts, "--copyright", "© Example Confidential", ...args]); } finally { console.log = print; console.error = printErr; }
+    return { out: logs.join("\n"), err: errs.join("\n"), code: process.exitCode };
+  };
+  const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
+  try {
+    await fetchFonts(fonts);
+    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["a.json", "b.json", "c.json"] }));
+    for (const [name, title] of [["a", "句点のある見出し。"], ["b", "直したページ"], ["c", "もう一つの見出し。"]])
+      writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text: "本文" }] }));
+    const all = await run();
+    const ds: Diagnostic[] = JSON.parse(all.out).diagnostics;
+    expect(ds.filter((d) => d.rule === "json/head-period").map((d) => d.page)).toEqual([1, 3]);
+    expect(JSON.parse(all.out).pages).toBeUndefined();
+    expect(all.code).toBe(1);
+
+    const two = await run("--pages", "2");
+    const shown: Diagnostic[] = JSON.parse(two.out).diagnostics;
+    expect(JSON.parse(two.out).pages).toEqual([2]);
+    expect(shown).toEqual(ds.filter((d) => d.page === 0 || d.page === 2));
+    expect(shown.some((d) => d.page === 0)).toBe(true); // デッキ全体の指摘（フッターの社外秘）は絞っても出す
+    expect(two.err).toBe("ほかのページに error が 2 件（p1, p3）。--pages を外すと出る");
+    expect(two.code).toBe(0);
+
+    const one = await run("--pages", "1", "--brief");
+    expect(one.code).toBe(1);
+    expect(one.err).toBe("ほかのページに error が 1 件（p3）。--pages を外すと出る");
+    const lines = one.out.split("\n");
+    expect(lines.map((s) => s.split(/ {2,}/)[0])).toEqual([...ds.filter((d) => d.page === 0).map(() => "deck"), ...ds.filter((d) => d.page === 1).map(() => "p1")]);
+    const p1 = lines.filter((s) => s.startsWith("p1"));
+    expect(p1[0]!.split(/ +/).slice(0, 3)).toEqual(["p1", "error", "json/head-period"]);
+    expect(p1[0]).toContain("a.json.title");
+    expect(new Set(lines.map((s) => s.indexOf(s.split(/ {2,}/)[4]!))).size).toBe(1); // where のない指摘も - で列をそろえる
+
+    await expect(run("--pages", "4")).rejects.toThrow("--pages 4: デッキは 3 ページ");
+  } finally {
+    process.exitCode = exitCode;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);

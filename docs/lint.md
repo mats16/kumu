@@ -7,7 +7,7 @@ kumu lint deck.json --copyright …                                   # json・l
 kumu lint deck.json --copyright … --presentation <Google Slides の URL>   # 保存したデッキに 3 層をかける
 ```
 
-要修正（`severity: "error"`）が 1 つでもあれば 1 で終わる。`html`・`serve` の `index.html` は、同じ結果をページごとに「点検」の欄に出す（⋮ のメニューか C キー）。
+要修正（`severity: "error"`）が 1 つでもあれば 1 で終わる。`--pages` で出すものを絞っても点検はデッキ全体で行い（見出しの数・表紙・扉・章の規則はほかのページがないと数えられない）、終了コードは出した指摘で決める。ほかのページの error は stderr に 1 行で数える。`html`・`serve` の `index.html` は、同じ結果をページごとに「点検」の欄に出す（⋮ のメニューか C キー）。
 
 ## 3 つの層
 

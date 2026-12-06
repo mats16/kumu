@@ -35,8 +35,9 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   手元（Google を呼ばない）:
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
-    lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（docs/lint.md）。--presentation は保存したデッキに
-                                                 Google 固有の点検も足す。要修正（error）があれば 1 で終わる
+    lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief]   JSON・配置の点検と組むときの警告（docs/lint.md）。--presentation は保存したデッキに
+                                                 Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
+                                                 --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> | --base64)
     html <deck.json> [--out <フォルダ>]       JSON・JS・書体を埋め込んだ index.html を 1 つ書く
@@ -210,6 +211,15 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string>
   });
 }
 
+/** lint --brief の 1 件 1 行。ページの順、同じページは error を先に。where のない指摘は - にして列をそろえる */
+export function lintLines(ds: Diagnostic[]): string {
+  if (!ds.length) return "指摘なし";
+  const rows = [...ds].sort((x, y) => x.page - y.page || +(x.severity !== "error") - +(y.severity !== "error"))
+    .map((d) => [d.page ? `p${d.page}` : "deck", d.severity, d.rule, d.where ?? "-", d.message.replace(/\r?\n/g, "\\n")]);
+  const w = [0, 1, 2, 3].map((c) => Math.max(...rows.map((r) => r[c]!.length)));
+  return rows.map((r) => r.map((x, c) => (c < 4 ? x.padEnd(w[c]!) : x)).join("  ")).join("\n");
+}
+
 const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringify(o, null, 1));
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
@@ -244,8 +254,17 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       const opts = google && theme ? targetOpts(a, google, a.pos[1]!).o : loadOpts(a);
       const l = await loadDeck(a.pos[1]!, opts), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
       const ds = await deckLint(a, l, p, google, fonts, theme ? [mark!, theme] : undefined);
-      out({ file: a.pos[1], slides: l.deck.slides.length, diagnostics: ds });
-      if (ds.some((d) => d.severity === "error")) process.exitCode = 1;
+      const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
+      const over = sel?.filter((x) => x > n) ?? [];
+      if (over.length) throw new OdError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
+      // デッキ全体を見る規則（見出しの数・表紙・扉・章）のため、点検は全ページで行い、出すものだけを絞る
+      const shown = sel ? ds.filter((d) => d.page === 0 || sel.includes(d.page)) : ds;
+      if (a.bools.has("--brief")) out(lintLines(shown));
+      else out({ file: a.pos[1], slides: l.deck.slides.length, ...(sel ? { pages: sel } : {}), diagnostics: shown });
+      // 黙って 0 で終わると、デッキ全体が直ったと読み違えるため
+      const hidden = ds.filter((d) => d.severity === "error" && !shown.includes(d));
+      if (hidden.length) console.error(`ほかのページに error が ${hidden.length} 件（${[...new Set(hidden.map((d) => `p${d.page}`))].join(", ")}）。--pages を外すと出る`);
+      if (shown.some((d) => d.severity === "error")) process.exitCode = 1;
       return;
     }
     case "requests":

@@ -1,4 +1,4 @@
-// 利用者向けのスキル（skills/declarative-slides）の見本とリファレンスが、今の JSON の書き方からずれていないかを見る。
+// 利用者向けのスキル（skills/kumu-slides）の見本とリファレンスが、今の JSON の書き方からずれていないかを見る。
 import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { loadDeck, presentationOf } from "../src/engine.ts";
 import { lint } from "../src/lint.ts";
 import { specSchema } from "../src/spec/schema.ts";
 
-const SKILL = join(import.meta.dir, "../../../skills/declarative-slides");
+const SKILL = join(import.meta.dir, "../../../skills/kumu-slides");
 const GALLERY = join(SKILL, "examples/gallery");
 const REF = readFileSync(join(SKILL, "references/components.md"), "utf8");
 const OPTS = { copyright: "© Example", company: "Example" };
@@ -65,6 +65,26 @@ test("リファレンスの JSON の例は、そのまま組める", async () =>
     writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "例", pages }));
     expect(pages.length).toBeGreaterThan(20);
     expect(await errors(join(dir, "deck.json"))).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("design のスキルの見本は、design を付けて lint の error なしに組め、足した部品をどれも使う", async () => {
+  const src = join(import.meta.dir, "../../../skills/kumu-slides-design/examples/acme");
+  const dir = mkdtempSync(join(tmpdir(), "od-skill-design-"));
+  try {
+    for (const f of readdirSync(src)) writeFileSync(join(dir, f), readFileSync(join(src, f)));
+    // 利用者のフォルダでは入れた @mats16/kumu を読む。ここではリポジトリの入口を読む
+    writeFileSync(join(dir, "design.ts"), readFileSync(join(src, "design.ts"), "utf8").replace('"@mats16/kumu/compile"', JSON.stringify(join(import.meta.dir, "../src/compile-deck.ts"))));
+    const design = (await import(join(dir, "design.ts"))).default;
+    const l = await loadDeck(join(dir, "deck.json"), { ...OPTS, design });
+    const ds = await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warnings });
+    expect(ds).toEqual([]); // warn も出さない（表紙を置き、quiet で止めた決まりのほかは当てはまらない）
+    const used = readdirSync(dir).filter((f) => /^\d+-.*\.json$/u.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+    for (const t of Object.keys(design.elements)) expect(used, t).toContain(`"type": "${t}"`);
+    const skill = readFileSync(join(src, "../../SKILL.md"), "utf8");
+    for (const [, path] of skill.matchAll(/\]\(((?:examples|references)\/[^)]+)\)/gu)) expect(existsSync(join(src, "../..", path!)), path).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

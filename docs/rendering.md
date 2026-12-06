@@ -71,7 +71,7 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 | `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`、型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
 | `kumu/compile` | `compileDeck`、型（`Compiled`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
 
-組んだデッキ（`compileDeck` の `presentation`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。0.2.1 までの `kumu/browser` は `kumu/compile` に替わり、`createRenderer` は `kumu/viewer` から出す。
+組んだデッキ（`compileDeck` の `presentation`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
 
 ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`@od/core/font`）を入れない（`browser.test.ts` が見る）。lint は CLI だけが行う。人がアプリの中で JSON を組むことはないため。
 

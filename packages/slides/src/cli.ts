@@ -9,6 +9,8 @@ import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "@od/core/errors";
 import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
+import { PRESETS, resolveDesign, type Design } from "./design.ts";
+import { pathToFileURL } from "node:url";
 import { ApiError } from "./google/auth.ts";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "./google/build.ts";
 import { fileId, folderId, trash } from "./google/drive.ts";
@@ -32,7 +34,7 @@ import { deckTheme, loadTheme, useBrand, wsTheme, type Dict } from "./theme.ts";
 const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   手元（Google を呼ばない）:
-    schema [--brief]                          JSON のページの書く形（JSON Schema か早見表）
+    schema [--brief] [--design <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--design の部品と足したキーも入れる
     lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（docs/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
@@ -62,9 +64,11 @@ const USAGE = `usage: kumu <コマンド> [引数]
     --assets <フォルダ>  asset() で探すフォルダ（何度でも）
     --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/d2slides/fonts）
     --template <フォルダ>  template save で保存したテンプレート。その masters・layouts で組み、表紙・扉の装飾も手元で描く
+    --design <名前|パス>   組み方（design）。プリセットの名前か、defineDesign で作った design を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
+                           書かなければ default。Google のデッキに名前を残し、違う design で組み直すときは --force で全ページを組む（docs/designs.md）
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
 
-type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
+type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; design?: string | Design };
 const BOOLS = new Set(["--brief", "--base64", "--lossless", "--force", "--text", "--no-open"]);
 const OPTIONAL = new Set(["--from-base"]);
 
@@ -99,7 +103,29 @@ const size = (a: Args): Size => {
 
 function loadOpts(a: Args, theme?: string): LoadOpts {
   const copyright = one(a, "--copyright") ?? process.env.OD_COPYRIGHT ?? "";
-  return { copyright, company: one(a, "--company") ?? process.env.OD_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template") };
+  return { copyright, company: one(a, "--company") ?? process.env.OD_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template"),
+    ...(a.design === undefined ? {} : { design: a.design }) };
+}
+
+/** --design の値。プリセットの名前でなければ、モジュールのパスとして読む（default か design を export したもの） */
+export async function designArg(v: string): Promise<string | Design> {
+  if (Object.hasOwn(PRESETS, v)) return v;
+  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--design ${v}: プリセットにない（${Object.keys(PRESETS).join("・")}）。自分の design はモジュールのパス（./design.mjs）で渡す`);
+  const f = resolve(v);
+  if (!existsSync(f)) throw new OdError(`--design ${v}: ファイルがない（${f}）`);
+  let m: Record<string, unknown>;
+  try {
+    m = await import(pathToFileURL(f).href);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? "。Node は .ts の型を消すだけで読むので、enum・namespace・引数のプロパティは書けない（union の型か as const にする）"
+      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。design のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { Design } と satisfies Design で書く（型だけなら入れなくても動く）" : "";
+    throw new OdError(`--design ${v}: 読めない（${msg}）${hint}`);
+  }
+  const d = m.default ?? m.design;
+  if (d === undefined) throw new OdError(`--design ${v}: design を export していない（export default defineDesign({ name: …, elements: {…} })）`);
+  resolveDesign(d as Design); // 組む前に、場所を付けて確かめる
+  return d as Design;
 }
 
 const need = (a: Args, n: number): void => {
@@ -174,6 +200,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   if (argv[0] === "--version") return out(version);
   const a = parse(argv);
   const cmd = a.pos[0];
+  const dv = one(a, "--design");
+  if (dv !== undefined) a.design = await designArg(dv);
   let md: string | undefined;
   if (cmd === "new" && a.pos.length === 4) md = a.pos[3];
   if ((cmd === "build" || cmd === "check") && a.pos.length === 3) md = a.pos[2];
@@ -186,7 +214,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
   switch (cmd) {
     case "schema":
-      return out(a.bools.has("--brief") ? specBrief() : specSchema());
+      return out(a.bools.has("--brief") ? specBrief(resolveDesign(a.design).schemas) : specSchema(resolveDesign(a.design).schemas));
     case "lint": {
       need(a, 2);
       const pid = one(a, "--presentation");

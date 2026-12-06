@@ -51,6 +51,7 @@ kumu thumbnails <Google Slides の URL> --size large --lossless --out img
 kumu compare deck.json --presentation <Google Slides の URL> --copyright … --out cmp   # Google の画像の大きさで手元を描いて比べる（cmp/google に保存）
 kumu compare deck.json --google cmp/google/medium --copyright … --out cmp             # 保存した画像で比べ直す（Google を呼ばない）
 kumu schema --brief                                           # JSON（slides/v1）の早見表
+kumu render deck.json --copyright … --design ./acme.ts --out render   # 自分の組み方（design）で組む（既定の形、会社の部品。docs/designs.md）
 ```
 
 ライブラリからは、JSON のファイルのパスか JSON の値をそのまま渡すと、1 つで開ける `index.html` の中身が返る（書体・画像・lint の結果を埋め込む。値で渡したときは、中のパスと `assetsDirs` をカレントディレクトリから解く）。
@@ -65,9 +66,11 @@ const html2 = await htmlSlides({ apiVersion: "slides/v1", kind: "page", title: "
 
 タイトルの位置や本文の領域、フッターの位置はテーマの `pageLayouts`・`footer` で変え、ページは `pageLayout` で版面を選ぶ（組み込みは `page`・`image-left`・`image-right` と、表紙の `cover`・扉の `divider`）。表紙や扉の装飾の画像は、版面の領域（`areas`）か、ページの背景（`background`。半透明の色を `overlay` で重ねる）に置き、画像は `"fit": "cover"` で枠を埋めて中央で切れる。書き方と見本は [docs/slides-layouts.md](docs/slides-layouts.md) と `fixtures/parity/deck_layouts.json`。
 
+このリポジトリを変えずに JSON の解釈を変えるには（塗りの箱を既定で四角にする、会社の `callout` の部品を足す、など）、呼ぶ側で design を渡す。`loadDeck`・`compileDeck` の `design`、CLI の `--design <パス>`。design は部品をレイアウトの前に今の部品へ書き換えるので、自動レイアウトと、Google Slides と手元の SVG の一致は変わらない。書き方は [docs/designs.md](docs/designs.md)。
+
 全部のコマンドは `kumu` を引数なしで動かすと出る。Google のトークンは `GOOGLE_OAUTH_ACCESS_TOKEN`、なければ `GOOGLE_APPLICATION_CREDENTIALS` か gcloud の ADC から取る。
 
-AI エージェント（Claude Code など）にスライドを組ませるときは、利用者向けのスキル [skills/declarative-slides](skills/declarative-slides/SKILL.md) を入れる（JSON を書き、lint と WebP で確かめ、頼まれたら Google Slides に公開する）。文書は [skills/declarative-docs](skills/declarative-docs/SKILL.md)（doc.md を書き、Google Docs に組んで check で確かめる）。
+AI エージェント（Claude Code など）にスライドを組ませるときは、利用者向けのスキル [skills/kumu-slides](skills/kumu-slides/SKILL.md) を入れる（JSON を書き、lint と WebP で確かめ、頼まれたら Google Slides に公開する）。文書は [skills/kumu-docs](skills/kumu-docs/SKILL.md)（doc.md を書き、Google Docs に組んで check で確かめる）。design（チームの既定や会社の部品）を作る・直すときは [skills/kumu-slides-design](skills/kumu-slides-design/SKILL.md)（型付きの design.ts を書き、tsc と見本のデッキで確かめ、ページを書く人に渡す）。
 
 ## 開発
 

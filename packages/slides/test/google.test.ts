@@ -779,6 +779,33 @@ describe("build", () => {
     expect(e.message).toContain("ページに名前のあるデッキだけ");
   });
 
+  test("組んだ design の名前を残し、違う design は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
+    const g = new FakeGoogle();
+    net.fetch = g.fetch;
+    const d = deckOf((x) => { x.page("原稿"); });
+    await run(g, d);
+    expect(g.props.dslides_design).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
+    expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
+    const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { design: "acme-square" });
+    expect((await cmdPlan(PID, sq, tools, null, null)).design).toEqual({ from: "default", to: "acme-square" });
+    expect((await cmdPlan(PID, d, tools, null, null)).design).toBeUndefined();
+    g.clear();
+    g.stamps.length = 0;
+    await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
+    await expect(run(g, sq, { force: true, only: new Set(["p1"]) })).rejects.toThrow("ページを選んで組もうとした");
+    expect(g.sent).toEqual([]);
+    expect(g.stamps).toEqual([]);
+    g.failBatch = () => true;
+    expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
+    g.failBatch = null;
+    expect(g.props.dslides_design).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
+    await expect(run(g, d)).rejects.toThrow("design「acme-square」への組み替えが途中で止まったデッキ");
+    await run(g, sq, { force: true });
+    expect(g.props.dslides_design).toBe("acme-square");
+    g.clear();
+    await run(g, sq); // 同じ design なら今までどおり
+  });
+
   test("旧記録だけのデッキは plan に理由を出し、force で移行するまで書かない", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;

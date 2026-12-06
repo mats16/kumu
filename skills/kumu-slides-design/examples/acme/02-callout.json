@@ -1,0 +1,5 @@
+{"apiVersion": "slides/v1", "kind": "page", "title": "注意書きは callout で書く",
+ "body": [
+   {"type": "row", "arrows": true, "items": [
+     {"type": "callout", "id": "plan", "text": "**計画**を共有する"},
+     {"type": "callout", "id": "risk", "text": "**期限**は 3 月末", "tone": "warn"}]}]}

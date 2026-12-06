@@ -2,7 +2,7 @@
 // node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。依存を持たないので、レジストリに繋がなくても入る。
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +36,7 @@ try {
 import assert from "node:assert/strict";
 import { lint, loadDeck, presentationOf } from "@mats16/kumu";
 import { readFileSync } from "node:fs";
-import { compileDeck } from "@mats16/kumu/compile";
+import { compileDeck, defineDesign } from "@mats16/kumu/compile";
 import { createRenderer } from "@mats16/kumu/viewer";
 const deck = await loadDeck(${JSON.stringify(cover)}, { copyright: "Node smoke", run: "node" });
 assert.ok(JSON.stringify(deck.requests).includes("Node smoke"));
@@ -50,10 +50,16 @@ assert.ok(createRenderer().renderPage(c.presentation, 0).svg.includes('data-od-i
 const missing = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" });
 assert.equal(missing.presentation, null);
 assert.equal(missing.diagnostics[0].rule, "json/spec");
+// design は呼ぶ側でその場で渡す
+const design = defineDesign({ name: "smoke", elements: { callout: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "text", text: e.text, fill: "PANEL" }) } } });
+const d = await compileDeck({ title: "design", body: [{ type: "callout", text: "Node smoke design" }] }, { copyright: "Node smoke", design });
+assert.ok(JSON.stringify(d.presentation).includes("Node smoke design"));
 `);
   run("node", ["lib.mjs"]);
-  writeFileSync(join(d, "types.ts"), `import { loadDeck, htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type Presentation } from "@mats16/kumu/viewer";\nexport const f: [typeof loadDeck, typeof createRenderer, typeof mountViewer] = [loadDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: Presentation | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).presentation; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([loadDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([loadDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
-  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts"]);
+  writeFileSync(join(d, "types.ts"), `import { loadDeck, htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineDesign, type Design } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type Presentation } from "@mats16/kumu/viewer";\nexport const design: Design = defineDesign({ name: "typed", elements: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } });\nexport const f: [typeof loadDeck, typeof createRenderer, typeof mountViewer] = [loadDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: Presentation | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).presentation; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([loadDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([loadDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
+  // 型付きの design.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
+  writeFileSync(join(d, "design.ts"), `import { defineDesign, type DesignNode } from "@mats16/kumu/compile";\nconst square = (e: DesignNode): DesignNode => ({ shape: "rectangle", ...e });\nexport default defineDesign({ name: "smoke-ts", quiet: ["slides-visual-018"], elements: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
+  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "design.ts"]);
 
   // CLI（npx と bunx。wasm を読む render と、書体を埋め込む html も通す）
   const version = run("npx", ["--no-install", "kumu", "--version"]).trim();
@@ -63,6 +69,15 @@ assert.equal(missing.diagnostics[0].rule, "json/spec");
   assert.deepEqual(readdirSync(join(d, "render")), ["p-01.webp"]);
   run("npx", ["--no-install", "kumu", "html", cover, "--copyright", "Node smoke", "--out", join(d, "html")]);
   assert.ok(readdirSync(join(d, "html")).includes("index.html"));
+  // スキルの見本の design は、型を確かめてから、見本のデッキを lint の error なしに組む
+  cpSync(join(root, "skills/kumu-slides-design/examples/acme"), join(d, "acme"), { recursive: true });
+  run(join(root, "node_modules/.bin/tsc"), ["-p", "acme/tsconfig.json"]);
+  run("npx", ["--no-install", "kumu", "lint", "acme/deck.json", "--copyright", "Node smoke", "--design", "./acme/design.ts"]);
+  writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "design", body: [{ type: "box", fill: "PANEL", h: 1 }] }));
+  const shapes = (...a) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", ...a])).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
+  assert.ok(shapes().includes("ELLIPSE") && !shapes("--design", "./design.ts").includes("ELLIPSE"), "--design design.ts で角丸が四角にならない");
+  writeFileSync(join(d, "enum.ts"), "enum Tone { Info }\nexport default { name: \"enum\", elements: {} };\n");
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./enum.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("enum・namespace"));
   // --bun がないと、bunx は cli.js の #!/usr/bin/env node に従い PATH の node で動かすので、Bun では確かめられない
   assert.equal(run("bunx", ["--bun", "kumu", "--version"]).trim(), version);
   run("bunx", ["--bun", "kumu", "render", cover, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);

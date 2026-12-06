@@ -7,7 +7,7 @@ kumu lint deck.json --copyright "…"                                   # the js
 kumu lint deck.json --copyright "…" --presentation <Google Slides URL>   # also the google layer, against the saved deck
 ```
 
-It exits with 1 when any finding has `severity: "error"`. `kumu html` and `kumu serve` show the same findings for each page in the viewer's checks panel (the ⋮ menu or the C key).
+It exits with 1 when any displayed finding has `severity: "error"`. With `--pages`, it still checks the whole deck (cover, divider, chapter and title-count rules need every page), but displays only the selected pages and whole-deck findings (`page: 0`). Errors on other pages are counted in one line on stderr. The JSON adds `pages` only when a selection is given; `--brief` prints one finding per line. Run once without `--pages` before handing the deck back. `kumu html` and `kumu serve` show the same findings for each page in the viewer's checks panel (the ⋮ menu or the C key).
 
 ## The three layers
 
@@ -28,7 +28,7 @@ It exits with 1 when any finding has `severity: "error"`. `kumu html` and `kumu 
  "where": "02-flow.json.title"}
 ```
 
-- `page` counts from 1; `0` is a finding about the whole deck.
+- `page` counts from 1; `0` is a finding about the whole deck. With `--presentation`, page numbers follow the saved deck, including build warnings for reordered or duplicated pages. A build warning whose source page has no unique match is shown as a whole-deck finding, with its local `sourcePage` preserved.
 - `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON.
 - `where` is the place to fix in the page JSON (`02-flow.json.body[1].items[0]`). For a deck in Google it points at the local element the saved page matched. `path` is the same place as a JSON Pointer (`/body/1/items/0`), and `file` is the page file it came from.
 - `estimate: true` means the finding comes from predicted glyph widths and line heights. Confirm it in the rendered image.

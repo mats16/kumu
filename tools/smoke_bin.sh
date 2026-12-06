@@ -1,7 +1,7 @@
 #!/bin/sh
 # 単体バイナリを、PATH に Node も Bun もない環境で動かす（sh tools/smoke_bin.sh <バイナリ> [版]）。
 # 組み込みのテーマ（lint・requests）、wasm（render の resvg・WebP）、書体の埋め込み（html）を通し、大きさと時間を出す。
-# 白紙の pptx は Google に上げる template --from-base でしか読まないので、ここでは通らない。
+# 白紙の pptx は Google に上げる new でしか読まないので、ここでは通らない。
 set -eu
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 want=${2:-}

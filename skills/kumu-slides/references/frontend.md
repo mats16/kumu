@@ -50,7 +50,7 @@ writeFileSync("deck.presentation.json", JSON.stringify(c.presentation));
 
 ## Compile JSON in the browser
 
-In the browser, `compileDeck` reads only what is in `files` (page JSON, local images, theme files, saved templates, assets); relative paths resolve from `/`. Pass the same options as the CLI: `copyright`, `company`, `theme`, `themeFiles`, `assetsDirs`, `template`.
+In the browser, `compileDeck` reads only what is in `files` (page JSON, local images, theme files and the images they use, assets); relative paths resolve from `/`. Pass the same options as the CLI: `copyright`, `company`, `theme`, `themeFiles`, `assetsDirs`, `template`.
 
 ```ts
 import { compileDeck } from "@mats16/kumu/compile";

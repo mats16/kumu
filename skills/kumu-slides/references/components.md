@@ -56,7 +56,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
  "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
 ```
 
-Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required), `subtitle`, `speaker`, `variant` (pattern number in a company template; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`.
+Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required), `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`.
 
 ### `divider`
 

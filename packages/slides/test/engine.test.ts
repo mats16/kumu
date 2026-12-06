@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { segment } from "@od/core/budoux";
 import { state } from "@od/core/text";
 import { loadDeck, presentationOf } from "../src/engine.ts";
-import { specimen, theme } from "../src/template.ts";
+import { specimen, theme } from "../src/create.ts";
 import { useBrand } from "../src/theme.ts";
 
 const root = join(import.meta.dir, "../../..");

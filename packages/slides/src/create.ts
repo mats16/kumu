@@ -1,35 +1,32 @@
 import { compile } from "./compile.ts";
-// kumu のテンプレートを作る・合わせ直す（kumu template）。テーマはテーマのファイル（kind theme）。色は役割の名前で書く。
-// 作ったテンプレートのマスターには、テーマの値をすべて書く（THEME_MARK）。Drive の説明に description を、プロパティにテーマの名前を書く。
-// 設定のファイルは読まない: テンプレートの ID・作る先のフォルダ・テーマのファイルは呼ぶ側が渡し、作ったテンプレートの URL を残すのも呼ぶ側（record）。
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+// Google のデッキを白紙から作る（kumu new）。白紙の pptx を変換して上げ、マスター・Blank・ページ番号の枠をテーマ（テーマのファイル、kind theme）の値にする。
+// テーマの色の組のコントラストの点検（check）と、テーマの見本のデッキ（specimen。テストが組み込みのテーマで組む）もここに置く。
+// 設定のファイルは読まない: 作る先のフォルダ・テーマのファイルは呼ぶ側が渡す。
+import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { FONT_EM, JA, JP_FONTS, RULE, TEXT, themeFont, WHITE } from "@od/core/brand";
+import { RULE, TEXT, themeFont, WHITE } from "@od/core/brand";
 import { segment as budoux } from "@od/core/budoux";
 import { contrast, lum } from "@od/core/color";
 import { OdError } from "@od/core/errors";
 import { pyRound, strip as pyStrip } from "@od/core/py";
 import { phrasePrefetch, useFont, type Part } from "@od/core/text";
 import {
-  BG, BLANK, CARD, CARD_DOWN, DECOR, EMU, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, LAYOUT_MARK, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
-  RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, THEME_PROP, THEMES_DIR, TONES, W, X,
+  BG, BLANK, CARD, CARD_DOWN, DECOR, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
+  RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, TONES, W, X,
 } from "./consts.ts";
 import { LEAD_GAP, layoutDefs, snap } from "./layouts.ts";
 import { Deck, makeDeck } from "./deck.ts";
 import { build, type BuildResult } from "./google/build.ts";
-import { fileId, folderId, trash, upload } from "./google/drive.ts";
+import { folderId, trash, upload } from "./google/drive.ts";
 import { net } from "./google/net.ts";
-import { flatten, paras, pyQuote } from "./google/notes.ts";
-import { DRIVE, FOLDER, GSLIDES, PPTX, SLIDES, batch, request } from "./google/request.ts";
+import { GSLIDES, PPTX, SLIDES, batch, request } from "./google/request.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { cols } from "./measure.ts";
 import {
-  isBlank, loadTheme, needBrand, numberStyle, numberTransform, placeholders, pyIn, state, themeFile, themeFixed, themeNames, themeReqs, themeSlots, useLayouts, useTheme, type Dict, type Theme,
+  isBlank, loadTheme, numberStyle, numberTransform, placeholders, state, themeFixed, themeNames, themeReqs, themeSlots, useTheme, type Dict, type Theme,
 } from "./theme.ts";
 
-/** 元の URL を渡さないときの元（白紙の pptx）。 */
+/** kumu new が上げる白紙の pptx（13.333 × 7.5 in）。 */
 export { BLANK_PPTX } from "./assets.ts";
 import { BLANK_PPTX } from "./assets.ts";
 export type Pair = [string, string, number, string];
@@ -62,16 +59,10 @@ export function themePairs(t: Theme): Pair[] {
   const tones = new Set(["dark", ...(t.section ?? []).filter((s: unknown) => !!s && typeof s === "object" && !Array.isArray(s)).map((s: Dict) => s.tone ?? "dark")]);
   return [...PAIRS, ...Object.keys(DIVIDER).filter((k) => tones.has(k)).map((k) => DIVIDER[k]!)];
 }
-export const NO_RENDER = new Set(["Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic"]); // API は受け付けるが、描くと明朝と欧文のセリフ体になる
-export const PAGE = [13.333, 7.5] as const; // 版面（in）。違う大きさのテンプレートには組めない
-
-/** presentations の pageSize が PAGE か。 */
-export const pageOk = (size: Dict): boolean => (["width", "height"] as const).every((k, i) => Math.abs(size[k].magnitude / EMU - PAGE[i]!) < 0.02);
-
 /** テーマ name の表。ファイルがなければ止める。themeFiles はワークスペースのテーマのファイル。 */
 export function theme(name: string, themeFiles: string[] = []): Theme {
   const t = loadTheme(name, themeFiles);
-  if (t === null) throw new OdError(`テーマ ${name} のファイルがない（ある: ${themeNames(themeFiles).join(", ")}）。ワークスペースの themes/slides/${name}.json に書く（../template.md）`);
+  if (t === null) throw new OdError(`テーマ ${name} のファイルがない（ある: ${themeNames(themeFiles).join(", ")}）。テーマのファイル ${name}.json を書いて themeFiles で渡す`);
   return t;
 }
 
@@ -216,79 +207,13 @@ export function cells(e: Dict, scheme: Record<string, string> = {}): [Dict | und
   return (e.table?.tableRows ?? []).flatMap((row: Dict) => (row.tableCells ?? []).map((c: Dict) => [c.text, solid(c.tableCellProperties?.tableCellBackgroundFill, scheme)]));
 }
 
-/** ページの [要素, 文字, 書式] を、グループと表の中までたどって返す。empty なら空の連なりも（マスターのプレースホルダーは改行だけ）。 */
-export function* runs(page: Dict, empty = false): Generator<[Dict, string, Dict]> {
-  for (const [e] of flatten(page.pageElements ?? []))
-    for (const [text] of cells(e))
-      for (const [, rs] of paras(text))
-        for (const [t, st] of rs) if (empty || pyStrip(t)) yield [e, t, st];
-}
-
-const counter = () => {
-  const m = new Map<unknown, number>();
-  return { add: (k: unknown) => m.set(k, (m.get(k) ?? 0) + 1), get: (k: unknown) => m.get(k) ?? 0, mostCommon: () => [...m.entries()].sort((a, b) => b[1] - a[1]) };
-};
-const usedMasters = (p: Dict) => {
-  const used = counter();
-  for (const s of p.slides ?? []) used.add(s.slideProperties?.masterObjectId);
-  return used;
-};
-const JA_RE = new RegExp(`[${JA}]`, "u");
-
-/** 元にするテンプレートを読み、テーマを決める材料を Markdown で返す（変えない）。 */
-export async function audit(url: string): Promise<string> {
-  const p = await request("GET", `${SLIDES}/${fileId(url)}`);
-  const [w, h] = (["width", "height"] as const).map((k) => p.pageSize[k].magnitude / EMU) as [number, number];
-  const out = [`# ${p.title ?? ""}`, "", `- ページの大きさ: ${f2(w)} × ${f2(h)} in` + (pageOk(p.pageSize) ? ""
-    : `。kumu は ${f2(PAGE[0])} × ${PAGE[1]} in でしか組めない。複製を画面の「ファイル → ページ設定 → カスタム」で ${f2(PAGE[0])} × ${PAGE[1]} インチにし、その URL で audit し直す`)];
-  const used = usedMasters(p);
-  out.push(`- ページ: ${(p.slides ?? []).length} 枚。マスター ${p.masters.length} 個、レイアウト ${p.layouts.length} 個`);
-  for (const m of p.masters) {
-    const sch: Record<string, string> = {};
-    for (const c of m.pageProperties?.colorScheme?.colors ?? []) sch[c.type] = ["red", "green", "blue"].map((k) => hex2((c.color[k] ?? 0) * 255)).join("");
-    out.push("", `## マスター「${m.masterProperties.displayName}」（${used.get(m.objectId)} 枚が使う）`, "", "| 枠 | 色 | 白の上 | LIGHT1 の上 | DARK1 の上 |", "|---|---|---|---|---|");
-    for (const k of SLOTS) {
-      const c = sch[k];
-      if (c) out.push(`| ${k} | \`${c}\` | ` + ["FFFFFF", sch.LIGHT1 ?? "FFFFFF", sch.DARK1 ?? "000000"].map((g) => f2(contrast(c, g))).join(" | ") + " |");
-    }
-    out.push("", "| レイアウト | プレースホルダー |", "|---|---|"); // kumu が使えるのは、ページ番号の枠だけのもの（isBlank）
-    for (const l of p.layouts.filter((l: Dict) => l.layoutProperties.masterObjectId === m.objectId)) {
-      const ph = placeholders(l);
-      out.push(`| ${l.layoutProperties.displayName} | ${ph.join(", ") || "なし"}` + (isBlank(l) ? "（kumu が使える Blank）" : "") + " |");
-    }
-  }
-  const fonts = counter(), sizes = new Map<string, Set<number>>();
-  let ja = 0, latin = 0;
-  for (const pg of [...p.masters, ...p.layouts])
-    for (const [e, , st] of runs(pg, true)) {
-      const ph = e.shape?.placeholder?.type;
-      if (st.fontFamily) fonts.add(st.fontFamily);
-      const sz = st.fontSize?.magnitude;
-      if (ph && sz) (sizes.get(ph) ?? sizes.set(ph, new Set()).get(ph)!).add(sz);
-    }
-  for (const s of p.slides ?? [])
-    for (const [, t, st] of runs(s)) {
-      fonts.add(st.fontFamily ?? "（継承）");
-      if (JA_RE.test(t)) ja += 1;
-      else latin += 1;
-    }
-  const kind = (f: string) => JP_FONTS.has(f) ? "和文あり（Google Fonts）" : f in FONT_EM ? "欧文（和文は別のゴシック。字幅を測ってあり、font に書ける）"
-    : NO_RENDER.has(f) ? "描けない（別の書体になる）" : "和文がない欧文の書体か、確かめていない書体";
-  out.push("", "## 書体", "", "| 書体 | 使っている文字の連なり | 和文 |", "|---|---|---|");
-  out.push(...fonts.mostCommon().map(([f, n]) => `| ${f} | ${n} | ${f !== "（継承）" ? kind(f as string) : ""} |`));
-  out.push("", "## プレースホルダーの文字の大きさ（マスターとレイアウト）", "",
-    ...[...sizes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([k, vs]) => `- ${k}: ${[...vs].sort((a, b) => a - b).map((v) => `${v}pt`).join(", ")}`));
-  out.push("", "## 和文の有無", "", `- ページの文字の連なり: 和文を含む ${ja}、含まない ${latin}` + (latin && !ja ? "。英語だけのテンプレート（テーマの font・mono を欧文の書体にする）" : ""));
-  return out.join("\n");
-}
-
 export type SpecimenOpts = {
   /** 表紙の日付（YYYY-MM-DD）。既定は今日 */
   today?: string;
   /** Deck の ID の先頭（テストが r0 に固める） */
   run?: string;
   /** 文節の切れ目（既定は @od/core/budoux）。
-   * 外側のコンパイルが完了する前に、このコールバックから loadDeck()・template()・specimen() を呼ぶと OdError で拒否する。
+   * 外側のコンパイルが完了する前に、このコールバックから loadDeck()・specimen() を呼ぶと OdError で拒否する。
    * 必要なデッキは先に組むか、外側の Promise が完了してから組む。 */
   segment?: (texts: string[]) => Promise<Map<string, Set<number>> | null>;
 };
@@ -298,13 +223,12 @@ const localDate = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
-/** テンプレートの見本のページ。テーマの色と部品を一通り、決まりどおりの使い方で置く。
- * origin は、色の早見表の出典の行に足す元のテンプレートの部品（template が作る）。表紙・扉のパターンは state.variants（useLayouts）から。 */
+/** テーマの見本のページ。テーマの色と部品を一通り、決まりどおりの使い方で置く。表紙・扉のパターン（テーマの cover・divider）も 1 枚ずつ。
+ * origin は、色の早見表の出典の行に足す部品。 */
 export function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOpts = {}): Promise<Deck> {
   return compile(() => specimenIn(name, t, origin, o));
 }
 
-// template の内側から、すでに占有している設定のまま組む。
 async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: SpecimenOpts = {}): Promise<Deck> {
   const T = palette(t);
   useTheme(t); // 固定の色と著作権表示はテーマの値
@@ -319,7 +243,7 @@ async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: Specim
   const B = { bold: true };
 
   const make = (d: Deck) => {
-    let s = d.cover({ title: `テーマ「${name}」の見本`, kicker: `社内｜${today}`, sub: "kumu のテンプレート" });
+    let s = d.cover({ title: `テーマ「${name}」の見本`, kicker: `社内｜${today}`, sub: "kumu のテーマ" });
     d.note(s, "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。");
 
     s = d.divider({ num: "01", title: "色と部品", sub: "テーマの色の役割と、本文ページの部品" });
@@ -405,10 +329,10 @@ async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: Specim
   const makeAll = (d: Deck) => {
     make(d);
     for (const [kind, vs] of Object.entries(state.variants)) { // 表紙・扉のパターンを 1 枚ずつ。1 は make の表紙・扉
-      for (const [i, [, tn]] of [...vs.entries()].sort((a, b) => a[0] - b[0]).slice(1)) {
+      for (const [i, { tone: tn }] of vs.map((v, k) => [k + 1, v] as const).slice(1)) {
         const s = kind === "cover" ? d.cover({ title: `表紙のパターン ${i}`, kicker: `d.cover(…, variant=${i})`, sub: `地: ${tn}`, variant: i })
           : d.divider({ num: String(i).padStart(2, "0"), title: `扉のパターン ${i}`, sub: `d.divider(…, variant=${i})。地: ${tn}`, variant: i });
-        d.note(s, `${kind === "cover" ? "表紙" : "章の扉"}のパターン ${i} です（地の明るさ ${tn}）。会社のテンプレートの図形と写真を残し、文字の色は地に合わせます。`);
+        d.note(s, `${kind === "cover" ? "表紙" : "章の扉"}のパターン ${i} です（地の明るさ ${tn}）。置き物は版面の領域の中身で、文字の色は地に合わせます。`);
       }
     }
   };
@@ -418,88 +342,25 @@ async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: Specim
   return makeDeck(makeAll, title, { run: o.run, radius: state.radius });
 }
 
-const ln = (l: Dict): string => l.layoutProperties.displayName;
+const counter = () => {
+  const m = new Map<unknown, number>();
+  return { add: (k: unknown) => m.set(k, (m.get(k) ?? 0) + 1), get: (k: unknown) => m.get(k) ?? 0 };
+};
 
 /** 残すマスター（いちばん多くのページが使うもの。同じなら先のもの）と、build が使うレイアウト（そのマスターの、プレースホルダーがページ番号の枠だけのもの。
- * 名前が BLANK のもの、型が BLANK のものの順に先）。names（{"cover"・"section": レイアウトの名前の並び}）があれば、その表紙・扉のパターンも選ぶ。 */
-export function pick(p: Dict, names0: Record<string, unknown> | null = null): [Dict, Dict, Record<string, Dict[]>] {
-  const used = usedMasters(p);
+ * 名前が BLANK のもの、型が BLANK のものの順に先）。 */
+export function pick(p: Dict): [Dict, Dict] {
+  const used = counter();
+  for (const s of p.slides ?? []) used.add(s.slideProperties?.masterObjectId);
   const master = p.masters.reduce((a: Dict, m: Dict) => (used.get(m.objectId) > used.get(a.objectId) ? m : a));
-  const ls: Dict[] = p.layouts.filter((l: Dict) => l.layoutProperties.masterObjectId === master.objectId);
-  const names: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(names0 ?? {})) names[k] = typeof v === "string" ? [v] : v;
-  let bad: string[] = Object.keys(names).filter((k) => !Array.isArray(names[k]) || !(names[k] as unknown[]).every((n) => typeof n === "string"));
-  if (bad.length) throw new OdError(`テーマの ${bad.join("・")} は、レイアウトの名前の文字列か、その並びで書く（例: "cover": ["Title Slide 1", "Title Slide 2"]）`);
-  const nm = names as Record<string, string[]>;
-  const both = [...new Set(nm.cover ?? [])].filter((n) => (nm.section ?? []).includes(n)).sort(); // 目印はレイアウトに 1 つなので、両方に書くと後のものだけが残る
-  if (both.length) throw new OdError(`レイアウト「${both.join("」「")}」が、テーマの cover と section の両方にある。どちらか一方に書く`);
-  bad = Object.values(nm).flatMap((v) => v.filter((n) => !ls.some((l) => ln(l) === n)));
-  if (bad.length) throw new OdError(`マスター「${master.masterProperties.displayName}」に、テーマの cover・section のレイアウト「${bad.join("」「")}」がない`
-    + "（名前は kumu template audit の表のとおりに書く。合わせ直しなら --from-base で作り直す）");
-  const extras: Record<string, Dict[]> = {};
-  for (const [k, v] of Object.entries(nm)) extras[k] = uniq(v).flatMap((n) => ls.filter((l) => ln(l) === n));
-  const kept = Object.values(extras).flat();
-  const stale = ls.filter((l) => !pyIn(l, kept) && (l.pageElements ?? []).some((e: Dict) => LAYOUT_MARK.test(e.description ?? ""))).map(ln);
-  // 前に表紙・扉として残し、テーマの cover・section から外したパターン。目印が残ると build が使い続け、Blank に選ぶこともある
-  if (stale.length) throw new OdError(`テーマの cover・section にない表紙・扉のパターン「${stale.join("」「")}」が、テンプレートに残っている。パターンを減らすときは --from-base で作り直す`);
-  bad = uniq(kept.filter((l) => !placeholders(l).includes("SLIDE_NUMBER")).map(ln)); // 目印はページ番号の枠に書き、build の createSlide もこの枠を対応づける
-  if (bad.length) throw new OdError(`テーマの cover・section のレイアウト「${bad.join("」「")}」に、ページ番号の枠がない。元のテンプレートを複製し、`
-    + "画面のテーマビルダーでそのレイアウトにスライド番号のプレースホルダーを足して、その URL を --from-base に渡す");
-  const key = (l: Dict) => Number(ln(l) !== BLANK) * 2 + Number(l.layoutProperties.name !== "BLANK");
-  const cands = ls.filter((l) => isBlank(l) && !pyIn(l, kept)).sort((a, b) => key(a) - key(b));
-  if (!cands.length) throw new OdError(`マスター「${master.masterProperties.displayName}」に、プレースホルダーがページ番号の枠だけのレイアウトがない。元のテンプレートを複製し、`
-    + "画面のテーマビルダーで Blank のレイアウトを作るか、Blank のレイアウトにスライド番号のプレースホルダーを足して、その URL を --from-base に渡す");
-  return [master, cands[0]!, extras];
+  const key = (l: Dict) => Number(l.layoutProperties.displayName !== BLANK) * 2 + Number(l.layoutProperties.name !== "BLANK");
+  const cands = p.layouts.filter((l: Dict) => l.layoutProperties.masterObjectId === master.objectId && isBlank(l)).sort((a: Dict, b: Dict) => key(a) - key(b));
+  if (!cands.length) throw new OdError(`マスター「${master.masterProperties.displayName}」に、プレースホルダーがページ番号の枠だけのレイアウトがない（白紙の pptx が壊れている）`);
+  return [master, cands[0]!];
 }
 
-/** 表紙・扉のレイアウトに残す置き物（図形・画像・ロゴ・線）。プレースホルダーと、文字の入った枠（著作権の行など）は残さない。 */
-export function decor(layout: Dict): Dict[] {
-  const text = (e: Dict) => pyStrip((e.shape?.text?.textElements ?? []).map((t: Dict) => t.textRun?.content ?? "").join(""));
-  return (layout.pageElements ?? []).filter((e: Dict) => !has(e.shape ?? {}, "placeholder") && !text(e));
-}
-
-const isTitle = (e: Dict) => ["TITLE", "CENTERED_TITLE"].includes(e.shape?.placeholder?.type);
-
-/** 表紙・扉の置き物のうち、元のタイトルの枠と左端がそろっていたもの（ロゴ、短い線など）を、文字の左端 X に寄せる要求。ページの右端まで届くものは寄せない。 */
-export function alignDecor(layout: Dict): Dict[] {
-  const lefts: number[] = (layout.pageElements ?? []).filter(isTitle).map((e: Dict) => (e.transform?.translateX ?? 0) / EMU); // API の JSON は 0 の値を省く
-  const right = (e: Dict) => { const t = e.transform ?? {}; return ((t.translateX ?? 0) + (e.size?.width?.magnitude ?? 0) * (t.scaleX ?? 1)) / EMU; };
-  return decor(layout).filter((e) => lefts.length && Math.abs((e.transform?.translateX ?? 0) / EMU - lefts[0]!) < 0.05 && Math.abs(lefts[0]! - X) >= 0.05 && right(e) < 2 * X + W - 0.05)
-    .map((e) => ({ updatePageElementTransform: { objectId: e.objectId, applyMode: "RELATIVE", transform: { scaleX: 1, scaleY: 1, translateX: pyRound((X - lefts[0]!) * EMU), translateY: 0, unit: "EMU" } } }));
-}
-
-/** 表紙・扉の文字の幅（in）。元のタイトルの枠の右端まで。枠がなければ前に書いた目印の幅。どちらもなければ null。 */
-export function textW(layout: Dict): number | null {
-  for (const e of layout.pageElements ?? []) {
-    if (isTitle(e)) {
-      const t = e.transform;
-      return pyRound(((t.translateX ?? 0) + e.size.width.magnitude * (t.scaleX ?? 0)) / EMU - (X - INSET), 2);
-    }
-  }
-  for (const e of layout.pageElements ?? []) {
-    const m = (e.description ?? "").match(LAYOUT_MARK);
-    if (m && m[3]) return parseFloat(m[3]);
-  }
-  return null;
-}
-
-/** 表紙・扉のパターンの地の明るさ（TONES）。地は、ページ全面を覆う塗りの四角（上にあるもの）、なければレイアウトの塗り、なければマスターの塗り。
- * 白の文字が 4.5:1 に届けば dark、3:1 なら accent、届かなければ light。ponytail: 全面の写真や絵の明るさは見ない（塗りだけ）。 */
-export function bgTone(t: Theme, master: Dict, layout: Dict): string {
-  const scheme = themeSlots(t);
-  const full = (e: Dict) => { // ページ全面（13.33 × 7.5 in）を覆う図形か
-    const tr = e.transform ?? {}, s = e.size ?? {};
-    return (tr.translateX ?? 0) <= 0 && (tr.translateY ?? 0) <= 0 && ((s.width?.magnitude ?? 0) * (tr.scaleX ?? 1)) / EMU >= 2 * X + W - 0.05
-      && ((s.height?.magnitude ?? 0) * (tr.scaleY ?? 1)) / EMU >= 7.45;
-  };
-  const rects = decor(layout).filter(full).map((e) => solid(e.shape?.shapeProperties?.shapeBackgroundFill, scheme));
-  const page = (pg: Dict) => solid(pg.pageProperties?.pageBackgroundFill, scheme);
-  const r = contrast(WHITE, [...rects].reverse().find((c) => c) || page(layout) || page(master) || "FFFFFF");
-  return r >= 4.5 ? "dark" : r >= 3 ? "accent" : "light";
-}
-
-/** 元のテンプレートの複製から、残すマスターとレイアウト（pick）のほかを消す。表紙・扉のレイアウト（extras）は、置き物（decor）だけを残す。 */
-export async function strip(pid: string, p: Dict, master: Dict, blank: Dict, extras: Record<string, Dict[]> = {}): Promise<void> {
+/** 上げた白紙のデッキから、残すマスターとレイアウト（pick）のほかを消す。 */
+export async function strip(pid: string, p: Dict, master: Dict, blank: Dict): Promise<void> {
   // 見本のページを消す前に 1 枚作っておく（0 枚になると、使われていないマスターごと消える）。残すマスターのページの直後に足す（末尾が別のマスターだと 400）
   const i = (p.slides ?? []).findIndex((s: Dict) => s.slideProperties?.masterObjectId === master.objectId);
   await batch(pid, [{ createSlide: { objectId: "keep_slide", slideLayoutReference: { layoutId: blank.objectId }, ...(i >= 0 ? { insertionIndex: i + 1 } : {}) } },
@@ -508,69 +369,25 @@ export async function strip(pid: string, p: Dict, master: Dict, blank: Dict, ext
   const now = await request("GET", `${SLIDES}/${pid}?fields=masters.objectId,layouts.objectId,slides(objectId,pageElements.shape.placeholder.type)`);
   const slide = now.slides.find((s: Dict) => s.objectId === "keep_slide");
   if (!(slide.pageElements ?? []).some((e: Dict) => e.shape?.placeholder?.type === "SLIDE_NUMBER"))
-    // 元のファイルの「スライド番号」の設定がオフだと、API で足したページにページ番号の枠ができない。API では変えられない
-    throw new OdError("元のテンプレートは、足したページにページ番号の枠ができない（ファイルの「スライド番号」の設定がオフ）。元を複製し、複製の画面の"
-      + "「挿入 → スライド番号」で「オン」にして「すべてに適用」を押し、その URL を --from-base に渡す");
-  const kept = Object.values(extras).flat();
-  const keep = new Set([blank.objectId, ...kept.map((l) => l.objectId)]);
-  const dels: string[] = [...now.layouts.filter((l: Dict) => !keep.has(l.objectId)).map((l: Dict) => l.objectId),
+    // ファイルの「スライド番号」の設定がオフだと、API で足したページにページ番号の枠ができない。API では変えられない
+    throw new OdError("白紙のデッキに足したページにページ番号の枠ができない（白紙の pptx の「スライド番号」の設定がオフ）");
+  const dels: string[] = [...now.layouts.filter((l: Dict) => l.objectId !== blank.objectId).map((l: Dict) => l.objectId),
     ...now.masters.filter((m: Dict) => m.objectId !== master.objectId).map((m: Dict) => m.objectId)];
-  // マスターの著作権の行とロゴ、Blank の全面の四角など、プレースホルダーでないもの。フッターは build が書く
-  for (const pg of [master, blank]) for (const e of pg.pageElements ?? []) if (!has(e.shape ?? {}, "placeholder")) dels.push(e.objectId);
-  for (const l of kept) { // 置き物とページ番号の枠（2 つあれば先の 1 つ）のほかを消す
-    const nums = (l.pageElements ?? []).filter((e: Dict) => isDeepStrictEqual(placeholders({ pageElements: [e] }), ["SLIDE_NUMBER"]));
-    const dec = decor(l);
-    for (const e of l.pageElements ?? []) if (!pyIn(e, dec) && !pyIn(e, nums.slice(0, 1))) dels.push(e.objectId);
-  }
+  for (const pg of [master, blank]) for (const e of pg.pageElements ?? []) if (!has(e.shape ?? {}, "placeholder")) dels.push(e.objectId); // フッターは build が書く
   await batch(pid, dels.map((o) => ({ deleteObject: { objectId: o } })));
 }
 
-/** テーマの表 t の cover・section に、テンプレートのレイアウト（extras）で測った文字の幅（textW）と地の明るさ（bgTone）を入れたもの。 */
-export function measured(t0: Theme, master: Dict, extras: Record<string, Dict[]> | null): Theme {
-  const t: Theme = { ...t0 };
-  for (const [k, ls] of Object.entries(extras ?? {})) // テーマのパターンのほかのキー（pageLayout）は残し、測った w・tone だけを書く
-    t[k] = ls.map((l, i) => { const w = textW(l); const { w: _w, tone: _t, ...rest } = (t0[k]?.[i] ?? {}) as Dict; return { ...rest, layout: ln(l), ...(w ? { w } : {}), tone: bgTone(t, master, l) }; });
-  return t;
-}
-
-/** 配色・プレースホルダーの書体・目印（themeReqs。t は measured のもの）と、表紙・扉の置き物の左端、ページ番号の枠（文字は numberStyle。
- * 右端を本文の右端に、上端を著作権表示の文字にそろえる。この枠は内側の余白が 0）。 */
-export function styles(name: string, t: Theme, master: Dict, blank: Dict, extras: Record<string, Dict[]> | null = null): Dict[] {
-  const kept = Object.values(extras ?? {}).flat();
-  const reqs = [...themeReqs(name, t, master, blank, extras ?? {}), ...kept.flatMap(alignDecor)];
-  for (const pg of [master, blank, ...kept])
+/** 配色・プレースホルダーの書体・目印（themeReqs）と、ページ番号の枠（文字は numberStyle。右端を本文の右端に、上端を著作権表示の文字にそろえる。この枠は内側の余白が 0）。 */
+export function styles(name: string, t: Theme, master: Dict, blank: Dict): Dict[] {
+  const reqs = themeReqs(name, t, master, blank);
+  for (const pg of [master, blank])
     for (const e of pg?.pageElements ?? []) {
       if (!isDeepStrictEqual(placeholders({ pageElements: [e] }), ["SLIDE_NUMBER"])) continue;
-      if (!reqs.some((r) => r.updatePageElementAltText?.objectId === e.objectId)) continue; // 目印を書いた枠（表紙・扉の 2 つ目の枠は strip が消した）
       reqs.push(numberTransform(e, layoutDefs(t).footer),
       { updateShapeProperties: { objectId: e.objectId, shapeProperties: { contentAlignment: "TOP" }, fields: "contentAlignment" } },
       ...numberStyle(e.objectId));
     }
   return reqs;
-}
-
-/** root（フォルダの URL か ID）の下の name のフォルダの ID。なければ null（create なら作る）。2 つあれば古いほう（subfolder）。 */
-export async function subfolder(root: string, name: string, create = false): Promise<string | null> {
-  const q = pyQuote(`name = '${name}' and '${folderId(root)}' in parents and mimeType = '${FOLDER}' and trashed = false`);
-  const found = (await request("GET", `${DRIVE}/files?q=${q}&orderBy=createdTime&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`)).files;
-  if (found.length) return found[0].id;
-  if (!create) return null;
-  return (await request("POST", `${DRIVE}/files?supportsAllDrives=true&fields=id`, { name, mimeType: FOLDER, parents: [folderId(root)] })).id;
-}
-
-/** root（Drive のフォルダ）の下の Themes フォルダの ID。なければ作る。 */
-export async function themesFolder(root: string | null | undefined): Promise<string> {
-  if (!root) throw new OdError(`テンプレートを作る Drive のフォルダがない（--folder で渡す。その下の ${THEMES_DIR} に作る）`);
-  return (await subfolder(root, THEMES_DIR, true))!;
-}
-
-/** テンプレートの Drive の説明（テーマの description）とプロパティ（テーマの名前）を書く。前のバージョンが書いた adf. の値は消す。 */
-export async function publish(pid: string, name: string, t: Theme): Promise<void> {
-  const old: Record<string, unknown> = (await request("GET", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=properties`)).properties || {};
-  const properties: Record<string, unknown> = {};
-  for (const k of Object.keys(old)) if (k.startsWith("adf.")) properties[k] = null;
-  properties[THEME_PROP] = name;
-  await request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { description: t.description ?? "", properties });
 }
 
 /** 白紙の pptx（BLANK_PPTX）を、Drive のフォルダ parent に title で上げる。Google Slides に変換して上げる（変換しないと Office のファイルのままで、Slides API が使えない。
@@ -583,8 +400,6 @@ async function uploadBlank(title: string, parent: string): Promise<string> {
  * 組めなければ、作ったデッキをゴミ箱に移す。deck は loadDeck で同じテーマで組み、fixLines で行の切れ目を入れたもの。checkedIcons は確かめ済みのアイコンの名前。 */
 export async function createDeck(folder: string, title: string, deck: Deck, theme: [string, Theme], o: { checkedIcons?: ReadonlySet<string> } = {}): Promise<BuildResult> {
   const [name, t] = theme;
-  const laid = ["cover", "section"].filter((k) => (t[k] ?? []).some((l: Dict) => l.layout));
-  if (laid.length) throw new OdError(`テーマ ${name} の ${laid.map((k) => (k === "section" ? "divider" : k)).join("・")} にレイアウト（layout）がある。kumu new は白紙から作るので、会社のテンプレートのレイアウトは使えない`);
   deckThemeTools.needBrand(); // 作る前に止める
   const pid = await uploadBlank(title, folderId(folder));
   try {
@@ -598,76 +413,4 @@ export async function createDeck(folder: string, title: string, deck: Deck, them
     net.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
     throw e;
   }
-}
-
-export type TemplateOpts = SpecimenOpts & {
-  /** 作る（元は base の URL、空なら BLANK_PPTX）。false なら pid のテンプレートを合わせ直す */
-  fromBase?: boolean;
-  base?: string;
-  /** 合わせ直すテンプレートの ID */
-  pid?: string | null;
-  /** 作るときに、その下の Themes に置く Drive のフォルダ */
-  desk?: string | null;
-  /** ワークスペースのテーマのファイル（組み込みに勝つ） */
-  themeFiles?: string[];
-  /** 測った値が変わったときに、テーマのファイルを書くフォルダ。なければ書かない（戻りの theme を呼ぶ側が書く） */
-  wsThemes?: string | null;
-  /** 作るとき、作ったテンプレートを呼ぶ側の設定に残す。先頭で null（書けるかだけ確かめる）、組んだあとで ID を渡して呼ぶ。
-   * 投げると複製をゴミ箱に移す。
-   * 外側のコンパイルが完了する前に、このコールバックから loadDeck()・template()・specimen() を呼ぶと OdError で拒否する。
-   * 必要なデッキは先に組むか、外側の Promise が完了してから組む。 */
-  record?: (pid: string | null) => unknown;
-};
-
-export type TemplateResult = { id: string; theme: Theme; changed: boolean };
-
-/** テンプレートを作る（fromBase）か、合わせ直す。Drive に複製する・テンプレートを書き換える前に、要るものを全部確かめる（テーマのファイル、著作権表示、record）。
- * 表紙・扉の文字の幅と地の明るさを測る（theme。changed なら wsThemes に書く）。複製したあとで止まったら、複製をゴミ箱に移す。著作権表示は先に useBrand で渡す。 */
-export async function template(name: string, o: TemplateOpts = {}): Promise<TemplateResult> {
-  return compile(async () => {
-    const { fromBase = false, base = "" } = o;
-    const t = theme(name, o.themeFiles); // 知らないテーマ・書けない値なら止まる
-    useTheme(t);
-    needBrand(); // 見本のページに著作権表示を書く
-    if (fromBase) await o.record?.(null); // 残せるか（残せないのに複製を残さない）
-    const src = fileId(base);
-    let origin: Part[] = [], pid: string;
-    if (fromBase) {
-      const title = `テンプレート（${name}）`;
-      origin = src ? ["ページの大きさとマスターは", ["元のテンプレート", { link: base }]] : ["ページの大きさとマスターは白紙の pptx（kumu の assets/blank.pptx）"];
-      if (!src) pid = await uploadBlank(title, await themesFolder(o.desk));
-      else if (!pageOk((await request("GET", `${SLIDES}/${src}?fields=pageSize`)).pageSize)) {
-        throw new OdError(`元のテンプレートのページが ${f2(PAGE[0])} × ${PAGE[1]} in でない。kumu template audit ${base} の指示どおりに直す`);
-      } else {
-        pid = (await request("POST", `${DRIVE}/files/${src}/copy?supportsAllDrives=true&fields=id`, { name: title, parents: [await themesFolder(o.desk)] })).id;
-      }
-    } else if (!o.pid) {
-      throw new OdError(`合わせ直すテンプレートがない（--presentation <テンプレート> で渡す。なければ kumu template ${name} --from-base --folder <フォルダ> で作る）`);
-    } else pid = o.pid;
-    try {
-      const p = await request("GET", `${SLIDES}/${pid}`);
-      const names: Record<string, string[]> = {};
-      for (const k of ["cover", "section"]) if (t[k]?.length) names[k] = t[k].map((l: Dict) => l.layout);
-      const [master, blank, extras] = pick(p, names);
-      if (fromBase) await strip(pid, p, master, blank, extras);
-      const m = measured(t, master, extras);
-      await batch(pid, styles(name, m, master, blank, extras));
-      useLayouts(await request("GET", `${SLIDES}/${pid}?fields=layouts(objectId,pageElements(description))`)); // 見本の表紙・扉を、置き物に重ならない幅で組む
-      await build(pid, await specimenIn(name, m, origin, o), deckThemeTools, { force: true }); // 直前に配色を変えているので、リビジョンの確認はしない
-      await publish(pid, name, m);
-      const changed = !isDeepStrictEqual(m, t);
-      if (changed && o.wsThemes) { // 測った文字の幅と地の明るさ。組み込みのファイルは書き換えず、いつもワークスペースのファイルに書く
-        mkdirSync(o.wsThemes, { recursive: true });
-        writeFileSync(join(o.wsThemes, `${name}.json`), JSON.stringify(themeFile(m), null, 1) + "\n");
-      }
-      if (fromBase) await o.record?.(pid); // 書けずに止まったときも、下で複製を片付ける
-      return { id: pid, theme: m, changed };
-    } catch (e) {
-      if (fromBase) { // 作りかけの複製を残さない（record にも残していない）
-        await trash(pid);
-        net.err(`作れなかったので、複製 ${pid} をゴミ箱に移した`);
-      }
-      throw e;
-    }
-  });
 }

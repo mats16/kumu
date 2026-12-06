@@ -1,4 +1,4 @@
-// 既存のデッキとの互換（#11）: テーマのファイルがないデッキ、アイコンの名前、テーマのファイルの確かめ、目印の数の表記。
+// 既存のデッキとの互換（#11）: テーマのファイルがないデッキ、アイコンの名前、テーマのファイルの確かめ。
 import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -198,15 +198,9 @@ test("テーマのファイル: spec と同じ形の確かめ（v2 の色の名�
     return () => readTheme(f);
   };
   expect(bad({ fonts: "x" })).toThrow("（theme）: 知らないキー fonts（近いもの: font。書けるもの: description・font・mono・copyright・company・cornerRadius・colors・footer・pageLayouts・cover・divider。");
-  expect(bad({ cover: [{ layout: "Title", tone: "dim" }] })).toThrow("（theme）.cover: ");
+  expect(bad({ cover: [{ tone: "dim" }] })).toThrow("（theme）.cover: ");
+  expect(bad({ cover: [{ layout: "Title" }] })).toThrow("（theme）.cover: "); // 会社のテンプレートのレイアウトの名前は書けない
   expect(bad({ colors: { INVERSE: "12345" } })).toThrow("（theme）.colors: ");
-});
-
-test("目印の数の表記: Python が書いた w=9.0 は 9 と同じ値で、テーマの違いにも作り直しにもならない", () => {
-  const t = { ...readTheme(join(BUILTIN_THEMES, "navy.json")), cover: [{ layout: "Title", w: 9, tone: "dark" }] };
-  const p = JSON.parse(JSON.stringify(themePages("navy", t)).replace("w=9 ", "w=9.0 "));
-  expect(JSON.stringify(p)).toContain("layout=cover:1 w=9.0 tone=dark");
-  expect(themeDiff("navy", t, p)).toEqual([]);
 });
 
 process.on("exit", () => rmSync(dir, { recursive: true, force: true }));

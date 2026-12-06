@@ -45,8 +45,6 @@ export function themeColorsFromRoles(colors: Record<string, string>, where: stri
   }));
 }
 
-export const themeColorsToRoles = (colors: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(colors).map(([k, v]) => [TO_ROLE[k] ?? k, v]));
-
 /** schema の色の enum とテーマの colors のキーを、役割の名前にする。 */
 export function schemaRoleColors<T>(o: T): T {
   const internal = JSON.stringify([...COLOR_NAMES]);

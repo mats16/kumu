@@ -1,5 +1,0 @@
-{"apiVersion": "slides/v1", "kind": "deck",
- "name": "会社のテンプレートの表紙・扉を Google と比べる見本｜Internal Only",
- "theme": "white",
- "authorNotes": ["装飾のある表紙・扉（2 つずつ）を持つテンプレートで組む。fixtures/compare/parity-template/tpl に template save で保存したものと、そのテーマのファイルを置いた（#18）"],
- "pages": ["cover.json", "cover_v2.json", "divider.json", "divider_v2.json", "metrics.json"]}

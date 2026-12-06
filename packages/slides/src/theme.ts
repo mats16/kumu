@@ -10,12 +10,16 @@ import { OdError } from "@od/core/errors";
 import { pyRound } from "@od/core/py";
 import { useFont, useMono } from "@od/core/text";
 import { SPEC_THEME, specCheck } from "./spec/schema.ts";
-import { themeColorsFromRoles, themeColorsToRoles } from "./spec/colors.ts";
-import { API_VERSION, BG, BLANK, CORNER_RADIUS, EMU, FIXED, INSET, LAYOUT_MARK, NAMED, NAVY, RED, ROLE, SLOTS, SUB, THEME_KEYS, VISUAL } from "./consts.ts";
+import { specColor } from "./spec/md.ts";
+import { fromRoleColors, themeColorsFromRoles } from "./spec/colors.ts";
+import { API_VERSION, BLANK, CORNER_RADIUS, EMU, FIXED, INSET, NAMED, NAVY, ROLE, SLOTS, SUB, VISUAL } from "./consts.ts";
 import { checkPattern, footerFrames, layoutDefs, layoutWarnings, type Footer, type LayoutDefs } from "./layouts.ts";
 
 export type Dict = Record<string, any>;
-export type Layout = { layout: string; w?: number; tone?: string; pageLayout?: string };
+/** 表紙・扉のパターン（テーマの cover・divider の 1 つ）。backgroundColor は内部の色の名前（読むときに直す） */
+export type Pattern = { pageLayout?: string; tone?: string; backgroundColor?: string };
+/** 組むときのパターン（書かない値を既定にしたもの） */
+export type Variant = { tone: string; pageLayout: string | null; bg: string };
 /** テーマの表（colors を開いた平らな dict。read_theme の形）。 */
 export type Theme = Dict;
 /** presentations.get の形の masters・layouts（と title）。 */
@@ -42,8 +46,8 @@ export const state = {
   named: {} as Record<string, string>,
   /** 組むデッキの配色（枠 → 6 桁） */
   palette: { ...VISUAL } as Record<string, string>,
-  /** {"cover"・"section": 番号 → [文字の幅 in か null, tone, 版面の名前か null]} */
-  variants: {} as Record<string, Map<number, [number | null, string, string | null]>>,
+  /** {"cover"・"section": パターンの並び（1 番から）}。テーマが書かなければ空（1 番だけの既定のパターン） */
+  variants: {} as Record<string, Variant[]>,
   /** 組み込みとテーマの pageLayouts・footer を合わせた値（useTheme） */
   layouts: layoutDefs({}) as LayoutDefs,
   /** 版面とフッターの重なり（組むときに警告する） */
@@ -187,34 +191,6 @@ export function markValues(p: Dict): Theme {
 export const placeholders = (page: Dict): string[] => (page.pageElements ?? []).filter((e: Dict) => "placeholder" in (e.shape ?? {})).map((e: Dict) => e.shape.placeholder.type);
 export const isBlank = (layout: Dict): boolean => { const ph = placeholders(layout); return ph.length === 1 && ph[0] === "SLIDE_NUMBER"; };
 
-export function layoutMarks(p: Dict): [Dict, RegExpMatchArray][] {
-  const out: [Dict, RegExpMatchArray][] = [];
-  for (const l of p.layouts ?? [])
-    for (const e of l.pageElements ?? []) {
-      const m = (e.description ?? "").match(LAYOUT_MARK);
-      if (m) out.push([l, m]);
-    }
-  return out;
-}
-
-export function layoutMark(kind: string, n: number, l: Layout): string {
-  // w=9.0 と書いた目印も 9 と書き直す。読めば同じ値なので、themeDiff もページのハッシュも変わらない（test: 目印の数の表記）
-  return `ai-deck-factory layout=${kind}:${n}` + (l.w ? ` w=${l.w}` : "") + (l.tone ? ` tone=${l.tone}` : "") + (l.pageLayout ? ` pageLayout=${l.pageLayout}` : "");
-}
-
-/** {"cover:1": レイアウト} の形の {(種類, 番号): レイアウト}。 */
-export function deckLayouts(p: Dict): Map<string, Dict> {
-  const out = new Map<string, Dict>();
-  for (const [l, m] of layoutMarks(p)) out.set(`${m[1]}:${parseInt(m[2]!, 10)}`, l);
-  return out;
-}
-
-/** 表紙・扉のパターン（文字の幅と地の明るさ）を、デッキの目印から決める。 */
-export function useLayouts(p: Dict): void {
-  state.variants = {};
-  for (const [, m] of layoutMarks(p)) (state.variants[m[1]!] ??= new Map()).set(parseInt(m[2]!, 10), [m[3] ? parseFloat(m[3]) : null, m[4] ?? "dark", m[5] ?? null]);
-}
-
 // ---- テーマのファイル ----
 const COLOR_KEYS = [...Object.keys(ROLE), ...Object.keys(FIXED), ...Object.keys(NAMED)];
 
@@ -247,6 +223,7 @@ function themeOf(o: any, path: string): Theme {
     throw new OdError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
   const { apiVersion: _v, kind: _k, $schema: _s, ...rest } = o;
   if (rest.colors && typeof rest.colors === "object") rest.colors = themeColorsFromRoles(rest.colors, `${path}（theme）`); // 中では 内部の名前で持つ
+  for (const k of ["cover", "divider"]) if (Array.isArray(rest[k])) rest[k] = fromRoleColors(rest[k], `${path}（theme）.${k}`); // パターンの地の色も
   specCheck(rest, SPEC_THEME, `${path}（theme）`);
   for (const [n, l] of Object.entries(rest.pageLayouts ?? {}) as [string, any][])
     if (n === "section" || l?.extends === "section") throw new OdError(`${path}（theme）.pageLayouts.${n}: section は divider に変わった`);
@@ -256,15 +233,12 @@ function themeOf(o: any, path: string): Theme {
   const t: Theme = {};
   for (const [k, v] of Object.entries(input)) if (k !== "colors") t[k] = v;
   for (const [k, v] of Object.entries((rest.colors ?? {}) as Record<string, string>)) t[k] = v.toUpperCase();
-  for (const k of ["cover", "section"]) if (k in t) t[k] = t[k].map((l: unknown) => (typeof l === "string" ? { layout: l } : l));
-  const covers = new Set((t.cover ?? []).map((l: Layout) => l.layout));
-  const both = [...new Set((t.section ?? []).map((l: Layout) => l.layout))].filter((l) => covers.has(l)).sort();
-  if (both.length) throw new OdError(`${path}: レイアウト「${both.join("」「")}」が cover と divider の両方にある。どちらか一方に書く`);
+  for (const k of ["cover", "section"]) if (k in t) t[k] = t[k].map((l: Pattern) => (l.backgroundColor ? { ...l, backgroundColor: specColor(l.backgroundColor) } : l)); // Deck が塗る名前にする
   themeValues(t);
   themeFont(t);
   const defs = layoutDefs(t, `${path}（theme）`);
   for (const k of ["cover", "section"] as const)
-    (t[k] ?? []).forEach((l: Layout, i: number) => { if (l.pageLayout !== undefined) checkPattern(defs, k, l.pageLayout, `${path}（theme）.${k === "section" ? "divider" : k}[${i}]`); });
+    (t[k] ?? []).forEach((l: Pattern, i: number) => { if (l.pageLayout !== undefined) checkPattern(defs, k, l.pageLayout, `${path}（theme）.${k === "section" ? "divider" : k}[${i}]`); });
   return t;
 }
 
@@ -290,14 +264,14 @@ export function themeSlots(t: Theme): Record<string, string> {
   return out;
 }
 
-/** マスターの配色・書体・表紙と扉の目印に入らない値（テーマの目印の JSON）。 */
+/** マスターの配色・書体に入らない値（テーマの目印の JSON）。 */
 export function themeExtras(t: Theme): Dict {
   const c: Dict = {};
   for (const k of [...Object.keys(FIXED), ...Object.keys(NAMED)]) if (k in t) c[k] = t[k];
   const out: Dict = {};
   for (const k of ["description", "mono", "copyright", "company", "cornerRadius"]) if (k in t) out[k] = t[k];
   if (Object.keys(c).length) out.colors = c;
-  for (const k of ["footer", "pageLayouts"]) if (k in t) out[k] = t[k]; // 書いたとおりに（組み込みと合わせない。書いたかどうかで動きが変わる項目がある）
+  for (const k of ["footer", "pageLayouts", "cover", "section"]) if (k in t) out[k] = t[k]; // 書いたとおりに（組み込みと合わせない。書いたかどうかで動きが変わる項目がある）
   return out;
 }
 
@@ -308,25 +282,16 @@ export function themeFrom(p: Dict): Theme {
   const sch = scheme(p), t = markValues(p);
   t.font = deckFont(p);
   for (const [r, s] of Object.entries(ROLE)) if (s in sch) t[r] = sch[s];
-  const marks = layoutMarks(p).sort((a, b) => (a[1][1]! < b[1][1]! ? -1 : a[1][1]! > b[1][1]! ? 1 : parseInt(a[1][2]!, 10) - parseInt(b[1][2]!, 10)));
-  for (const [l, m] of marks)
-    (t[m[1]!] ??= []).push({ layout: l.layoutProperties?.displayName ?? "", ...(m[3] ? { w: parseFloat(m[3]) } : {}), tone: m[4] ?? "dark", ...(m[5] ? { pageLayout: m[5] } : {}) });
   return t;
 }
 
-/** テーマ t を当てたテンプレートの masters・layouts（presentations.get の形）。lint・dry が Google を読まずに見る。 */
+/** テーマ t を当てたデッキの masters・layouts（presentations.get の形。kumu new が作るもの）。lint・dry が Google を読まずに見る。 */
 export function themePages(name: string, t: Theme): Pages {
   const font = themeFont(t);
   const num = (oid: string, desc: string) => ({ objectId: oid, description: desc, shape: { placeholder: { type: "SLIDE_NUMBER" }, text: { textElements: [{ textRun: { content: "\n", style: { fontFamily: font } } }] } } });
-  const lay = (oid: string, title: string, desc: string, fill: string | null = null) => ({
-    objectId: oid, layoutProperties: { displayName: title, masterObjectId: "theme_m" }, pageElements: [num(oid + "_n", desc)],
-    ...(fill ? { pageProperties: { pageBackgroundFill: { solidFill: { color: { themeColor: fill } } } } } : {}),
-  });
-  // ponytail: 表紙・扉の地は、地の明るさの代表の色で塗る（写真や図形の地は見ない）
-  const tone: Record<string, string> = { dark: NAVY, accent: RED, light: BG };
   return {
     masters: [{ objectId: "theme_m", pageProperties: { colorScheme: { colors: Object.entries(themeSlots(t)).map(([k, v]) => ({ type: k, color: rgb(v) })) } }, pageElements: [num("theme_m_n", themeMark(name, t))] }],
-    layouts: [lay("theme_blank", BLANK, themeMark(name, t)), ...["cover", "section"].flatMap((k) => (t[k] ?? []).map((l: Layout, i: number) => lay(`theme_${k}${i + 1}`, l.layout, layoutMark(k, i + 1, l), tone[l.tone ?? "dark"]!)))],
+    layouts: [{ objectId: "theme_blank", layoutProperties: { displayName: BLANK, masterObjectId: "theme_m" }, pageElements: [num("theme_blank_n", themeMark(name, t))] }],
   };
 }
 
@@ -361,13 +326,12 @@ export function useTheme(t: Theme): void {
   state.radius = t.cornerRadius ?? CORNER_RADIUS;
   state.layouts = layoutDefs(t);
   state.layoutWarns = layoutWarnings(state.layouts);
-  for (const k of ["cover", "section"]) { // パターンの版面は、テーマに書いた値が勝つ（保存したテンプレートの目印は、作ったときの値）
-    const vs = state.variants[k];
-    if (vs && Array.isArray(t[k])) (t[k] as Layout[]).forEach((l, i) => { const v = vs.get(i + 1); if (v) vs.set(i + 1, [v[0], v[1], l.pageLayout ?? null]); });
-  }
+  state.variants = {};
+  for (const k of ["cover", "section"])
+    if (Array.isArray(t[k]) && t[k].length) state.variants[k] = (t[k] as Pattern[]).map((l) => ({ tone: l.tone ?? "dark", pageLayout: l.pageLayout ?? null, bg: l.backgroundColor ?? NAVY }));
 }
 
-/** ページ番号の枠の [左, 上, 幅, 高さ]（in）。枠の内側の余白が 0 なので、上端を INSET 下げて著作権表示の文字の上端にそろえる。template の styles と build の確かめが使う。 */
+/** ページ番号の枠の [左, 上, 幅, 高さ]（in）。枠の内側の余白が 0 なので、上端を INSET 下げて著作権表示の文字の上端にそろえる。new の styles と build の確かめが使う。 */
 export function numberPlace(f: Footer): [number, number, number, number] {
   return footerFrames(f).pageNumber;
 }
@@ -379,14 +343,12 @@ export function numberTransform(e: Dict, f: Footer): Dict {
     scaleX: (w * EMU) / size.width.magnitude, scaleY: (h * EMU) / size.height.magnitude, translateX: pyRound(x * EMU), translateY: pyRound(y * EMU), unit: "EMU" } } };
 }
 
-/** テーマ t が footer.pageNumber を書いていれば、デッキ p のマスター・Blank・表紙と扉のレイアウトのページ番号の枠のうち、位置が違うものを置き直す要求。
- * テーマの目印と別に、枠の実際の位置（transform と size。DECK_FIELDS で読む）と比べる。書いていなければ []（テンプレートの位置のまま）。 */
+/** テーマ t が footer.pageNumber を書いていれば、デッキ p のマスター・Blank のページ番号の枠のうち、位置が違うものを置き直す要求。
+ * テーマの目印と別に、枠の実際の位置（transform と size。DECK_FIELDS で読む）と比べる。書いていなければ []（作ったときの位置のまま）。 */
 export function numberReqs(t: Theme, p: Dict): Dict[] {
   if (!t.footer || typeof t.footer !== "object" || !("pageNumber" in t.footer)) return [];
   const f = layoutDefs(t).footer, [x, y, w, h] = numberPlace(f).map((v) => pyRound(v * EMU));
-  const [master, blank, extras] = deckParts(p);
-  const els = [master, blank].flatMap((pg) => (pg?.pageElements ?? []).filter(isNum));
-  for (const l of Object.values(extras).flat()) { const e = (l.pageElements ?? []).find(isNum); if (e) els.push(e); }
+  const els = deckParts(p).flatMap((pg) => (pg?.pageElements ?? []).filter(isNum));
   const near = (a: number, b: number) => Math.abs(a - b) <= 0.0005 * EMU; // Google は 3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めて返す（高さ 256032 EMU が 255900 になる。2026-12-03）
   return els.filter((e) => e.size).flatMap((e) => {
     const tr = e.transform ?? {}, sw = e.size.width.magnitude * (tr.scaleX ?? 1), sh = e.size.height.magnitude * (tr.scaleY ?? 1);
@@ -396,20 +358,18 @@ export function numberReqs(t: Theme, p: Dict): Dict[] {
 }
 
 export function usePages(p: Dict): void {
-  useLayouts(p);
   usePalette(p);
   useFont(deckFont(p));
 }
 
-export type ContextOpts = { themeFiles?: string[]; title?: string; pages?: Pick<Pages, "masters" | "layouts">; deck?: Pick<Pages, "masters" | "layouts"> };
+export type ContextOpts = { themeFiles?: string[]; title?: string; deck?: Pick<Pages, "masters" | "layouts"> };
 
 /** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。deck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts]。 */
 export function deckContext(name = "navy", o: ContextOpts = {}): [string, Theme, Pages] {
   const t = o.deck ? themeFrom(o.deck) : loadTheme(name, o.themeFiles);
   if (t === null)
     throw new OdError(`テーマ ${name} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${name}.json を書いて --theme-file で渡す）`);
-  // pages は保存したテンプレートの masters・layouts（手元で装飾まで描く）。なければテーマから作る
-  const p: Pages = { title: o.title ?? "", ...(o.deck ?? o.pages ?? themePages(name, t)) };
+  const p: Pages = { title: o.title ?? "", ...(o.deck ?? themePages(name, t)) };
   usePages(p);
   useTheme(t);
   return [name, t, p];
@@ -422,22 +382,12 @@ export function refont(o: any, font: string): any {
   return o;
 }
 
-/** deck の要求に、デッキ p の書体と、Blank・表紙・扉のレイアウトの ID を入れたもの）。 */
+/** deck の要求に、デッキ p の書体と、Blank のレイアウトの ID を入れたもの。 */
 export function resolved(deck: { reqs: Dict[] }, p: Dict): Dict[] {
-  const kinds = new Map<string, string>();
-  for (const [k, l] of deckLayouts(p)) {
-    const [kind, n] = k.split(":");
-    kinds.set(l.objectId, `@${kind!.toUpperCase()}${n}`);
-  }
-  const ls = p.layouts.filter((l: Dict) => isBlank(l) && !kinds.has(l.objectId));
-  const layout = ls.find((l: Dict) => l.layoutProperties.displayName === BLANK)?.objectId ?? (p.layouts.length === kinds.size + 1 && ls.length ? ls[0].objectId : null);
+  const ls = p.layouts.filter(isBlank);
+  const layout = ls.find((l: Dict) => l.layoutProperties.displayName === BLANK)?.objectId ?? (p.layouts.length === 1 && ls.length ? ls[0].objectId : null);
   if (!layout) throw new OdError(`レイアウト「${BLANK}」がない。kumu new で作ったデッキではない（kumu new で作り直す）`);
-  const lay: Record<string, string> = { "@LAYOUT": layout };
-  for (const [i, k] of kinds) lay[k] = i;
-  const raw = JSON.stringify(deck.reqs);
-  const miss = [...new Set([...raw.matchAll(/"(@(?:COVER|SECTION)\d+)"/g)].map((m) => m[1]!))].filter((k) => !(k in lay)).sort();
-  if (miss.length) throw new OdError(`デッキに表紙・扉のパターン ${miss.join(", ")} のレイアウトがない（テンプレートを作り直す前に複製したデッキ）。番号を変えるか、kumu new で作り直す`);
-  return JSON.parse(JSON.stringify(refont(deck.reqs, deckFont(p))).replace(/"(@LAYOUT|@COVER\d+|@SECTION\d+)"/g, (_, k: string) => JSON.stringify(lay[k])));
+  return JSON.parse(JSON.stringify(refont(deck.reqs, deckFont(p))).replaceAll('"@LAYOUT"', JSON.stringify(layout)));
 }
 
 // ---- テーマを当てる ----
@@ -445,71 +395,30 @@ export function resolved(deck: { reqs: Dict[] }, p: Dict): Dict[] {
 /** xs に x があるか（dict は値で比べる）。 */
 export const pyIn = (x: unknown, xs: readonly unknown[]): boolean => xs.some((y) => y === x || isDeepStrictEqual(y, x));
 
-/** テーマの表 t を、テーマのファイルの形（apiVersion・kind と colors の入れ子）にする（read_theme の逆）。 */
-export function themeFile(t: Theme): Dict {
-  if (t.pageLayouts && Object.hasOwn(t.pageLayouts, "divider"))
-    throw new OdError("テーマの書き出し: 保存済みのカスタム版面 divider は、公開 JSON の組み込み名 divider と衝突する。カスタム版面とその参照先を別名へ移行してから書き出す（保存済みテンプレートの読み戻しはできる）");
-  const out: Dict = { apiVersion: API_VERSION, kind: "theme" };
-  for (const k of THEME_KEYS) {
-    if (k === "colors") {
-      const colors: Dict = {};
-      for (const c of COLOR_KEYS) if (c in t) colors[c] = t[c];
-      if (Object.keys(colors).length) out[k] = themeColorsToRoles(colors);
-    } else if (k in t) out[k] = t[k];
-  }
-  return themeLayoutNames(out, "section", "divider");
-}
-
-const markNum = (m: RegExpMatchArray) => parseInt(m[2]!, 10);
-
-/** デッキ p の [マスター, Blank のレイアウト, {"cover"・"section": [レイアウト, …]}（番号の順）]。テーマを当てる枠（themeReqs）。Blank がなければ null。 */
-export function deckParts(p: Dict): [Dict, Dict | null, Record<string, Dict[]>] {
-  const marks = layoutMarks(p);
-  const marked = new Set(marks.map(([l]) => l.objectId));
-  const ls = (p.layouts ?? []).filter((l: Dict) => isBlank(l) && !marked.has(l.objectId));
-  const blank = ls.find((l: Dict) => l.layoutProperties?.displayName === BLANK) ?? ls[0] ?? null;
-  const extras: Record<string, Dict[]> = {};
-  for (const [l, m] of [...marks].sort((a, b) => markNum(a[1]) - markNum(b[1]))) (extras[m[1]!] ??= []).push(l);
-  return [p.masters[0], blank, extras];
+/** デッキ p の [マスター, Blank のレイアウト]。テーマを当てる枠（themeReqs）。Blank がなければ null。 */
+export function deckParts(p: Dict): [Dict, Dict | null] {
+  const ls = (p.layouts ?? []).filter(isBlank);
+  return [p.masters[0], ls.find((l: Dict) => l.layoutProperties?.displayName === BLANK) ?? ls[0] ?? null];
 }
 
 const isNum = (e: Dict) => { const ph = placeholders({ pageElements: [e] }); return ph.length === 1 && ph[0] === "SLIDE_NUMBER"; };
 
-/** マスター master と、レイアウト blank・表紙と扉のパターン extras を、テーマ t の配色・書体・目印にする要求。目印はページ番号の枠の代替テキストに書く。template と build が送る。 */
-export function themeReqs(name: string, t: Theme, master: Dict, blank: Dict | null, extras: Record<string, Dict[]>): Dict[] {
+/** マスター master とレイアウト blank を、テーマ t の配色・書体・目印にする要求。目印はページ番号の枠の代替テキストに書く。new と build が送る。 */
+export function themeReqs(name: string, t: Theme, master: Dict, blank: Dict | null): Dict[] {
   const font = themeFont(t);
   const reqs: Dict[] = [{ updatePageProperties: { objectId: master.objectId, pageProperties: { colorScheme: { colors: Object.entries(themeSlots(t)).map(([k, v]) => ({ type: k, color: rgb(v) })) } }, fields: "colorScheme.colors" } }];
-  const marks: Record<string, string> = {};
-  for (const pg of [master, blank]) for (const e of pg?.pageElements ?? []) if (isNum(e)) marks[e.objectId] = themeMark(name, t);
-  for (const [k, ls] of Object.entries(extras)) {
-    const vs: Layout[] = t[k] ?? [];
-    ls.slice(0, vs.length).forEach((l, i) => { // 目印はページ番号の枠に書く（2 つ目は template の strip が消した）
-      const e = (l.pageElements ?? []).find(isNum);
-      if (e) marks[e.objectId] = layoutMark(k, i + 1, vs[i]!);
-    });
-  }
-  const mb = [master, blank];
-  for (const pg of [master, blank, ...Object.values(extras).flat()]) {
+  for (const pg of [master, blank])
     for (const e of pg?.pageElements ?? []) {
       const ph = e.shape?.placeholder?.type;
-      if (!ph || (!pyIn(pg, mb) && !(e.objectId in marks))) continue; // 表紙・扉のほかの枠は template の strip が消した
+      if (!ph) continue;
       reqs.push({ updateTextStyle: { objectId: e.objectId, textRange: { type: "ALL" }, style: { fontFamily: font }, fields: "fontFamily" } });
-      if (ph === "SLIDE_NUMBER") reqs.push({ updatePageElementAltText: { objectId: e.objectId, description: marks[e.objectId] } });
+      if (isNum(e)) reqs.push({ updatePageElementAltText: { objectId: e.objectId, description: themeMark(name, t) } });
     }
-  }
   return reqs;
 }
 
-/** [slides-component-020] デッキ p のマスターとテーマのファイルの値 t の違い（値の違うキーの並び。同じなら []）。build がマスターをそろえる（themeReqs）。
- * 表紙・扉のパターンが違えば止める（図形やロゴはテンプレートのレイアウトにしかない）。 */
+/** [slides-component-020] デッキ p のマスターとテーマのファイルの値 t の違い（値の違うキーの並び。同じなら []）。build がマスターをそろえる（themeReqs）。 */
 export function themeDiff(name: string, t: Theme, p: Dict): string[] {
   const want = themeFrom(themePages(name, t)), have = themeFrom(p);
-  if (isDeepStrictEqual(want, have)) return [];
-  const pats = (x: Theme) => Object.fromEntries(["cover", "section"].map((k) => [k, (x[k] ?? []).map((l: Layout) => l.layout)]));
-  if (!isDeepStrictEqual(pats(want), pats(have)))
-    throw new OdError(`テーマ ${name} の表紙・扉のパターン ${JSON.stringify(pats(want))} が、デッキのもの ${JSON.stringify(pats(have))} と違う。マスターの色と書体だけでは合わせられないので、`
-      + `kumu template ${name} --presentation <テンプレート> でテンプレートを合わせ直し、kumu new で作り直す`);
-  const bare = ["cover", "section"].flatMap((k) => (t[k] ?? []).filter((l: Layout) => !("tone" in l)).map((l: Layout) => l.layout));
-  if (bare.length) throw new OdError(`テーマ ${name} のファイルの表紙・扉「${bare.join("」「")}」に地の明るさ（tone）がない。kumu template ${name} --presentation <テンプレート> --write-theme <フォルダ> で測って書き込んでから組む`);
   return [...new Set([...Object.keys(want), ...Object.keys(have)])].filter((k) => !isDeepStrictEqual(want[k], have[k]));
 }

@@ -220,25 +220,25 @@ export class Deck {
   }
 
   /** 表紙・扉のパターン n のページを作る。戻り: [ページ, 文字の幅, 文字の色 TONES, 版面]。
-   * 文字の枠の幅は、テーマの版面に書いた title.w、パターンの w（テンプレートの置き物の手前まで）、W の順。 */
+   * パターンはテーマの cover・divider（state.variants）。書いていなければ 1 番だけ（地は INVERSE、tone は dark）。文字の枠の幅は、版面の title.w か W。 */
   variant(kind: "cover" | "section", n: number, background: Background | null = null): [string, number, [string, string, string, string], PageLayout] {
-    const vs = state.variants[kind] ?? new Map<number, [number | null, string, string | null]>();
-    if (!(vs.size ? vs.has(n) : n === 1)) {
-      const have = [...vs.keys()].sort((a, b) => a - b).map((i) => `${i}（地: ${vs.get(i)![1]}）`).join(", ") || "1";
-      throw new OdError(`${kind === "cover" ? "表紙" : "扉"}のパターン ${n} がない（テンプレートにあるのは ${have}。見本のページで番号を見る）`);
+    const vs = state.variants[kind] ?? [];
+    const v = vs.length ? vs[n - 1] : n === 1 ? { tone: "dark", pageLayout: null, bg: NAVY } : undefined;
+    const what = kind === "cover" ? "表紙" : "扉";
+    if (!v) {
+      const have = vs.map((x, i) => `${i + 1}（地: ${x.tone}）`).join(", ") || "1";
+      throw new OdError(`${what}のパターン ${n} がない（テーマの ${kind === "cover" ? "cover" : "divider"} にあるのは ${have}）`);
     }
-    const [pw, tone0, name] = vs.size ? vs.get(n)! : [null, "dark", null];
-    const l = this.layoutDefs.pageLayouts[name ?? kind] ?? BUILTIN[kind]!;
-    const s = vs.size ? this.slide({ bg: null, layout: `@${kind.toUpperCase()}${n}`, pageLayout: name ?? kind, background }) : this.slide({ bg: NAVY, pageLayout: name ?? kind, background });
-    const tone = this.tones[s] ?? tone0; // 背景の地の明るさが、パターンの地に勝つ
-    if (vs.size && !this.tones[s]) {
+    const name = v.pageLayout ?? kind;
+    const l = this.layoutDefs.pageLayouts[name] ?? BUILTIN[kind]!;
+    const s = this.slide({ bg: v.bg, pageLayout: name, background });
+    const tone = this.tones[s] ?? v.tone; // 背景の地の明るさが、パターンの地に勝つ
+    if (vs.length && !this.tones[s]) {
       this.footc[s] = TONES[tone]![3];
       if (tone === "dark") this.dark.add(s);
+      else this.dark.delete(s);
     }
-    const fallback = Math.min(pw || W + 2 * INSET, PAGE_W - (X - INSET));
-    const tw = blockWidth(l.title, fallback - (l.title.x - X), `${kind === "cover" ? "表紙" : "扉"}のタイトル（版面 ${name ?? kind} の title）`, "title");
-    if (l.title.w !== undefined && pw && l.title.x + l.title.w + INSET > X - INSET + pw + 0.01)
-      this.warn(`${kind === "cover" ? "表紙" : "扉"}のタイトル（版面 ${name ?? kind} の title）が、テンプレートの置き物に重なる見込み（右端 ${snap(l.title.x + l.title.w + INSET)} in > パターンの幅の右端 ${snap(X - INSET + pw)} in）`);
+    const tw = blockWidth(l.title, Math.min(W + 2 * INSET, PAGE_W - (X - INSET)) - (l.title.x - X), `${what}のタイトル（版面 ${name} の title）`, "title");
     return [s, tw, TONES[tone]!, l];
   }
 

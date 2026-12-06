@@ -314,7 +314,7 @@ const tools: DeckTheme = {
   themeDiff: (_name, t) => (t.NAVY === "000000" ? ["colors"] : []),
   themePages: () => ({ masters: [{ objectId: "M", font: "M PLUS 2" }], layouts: P.layouts }),
   themeReqs: (_n, _t, master) => [{ updatePageProperties: { objectId: master.objectId, pageProperties: {}, fields: "colorScheme.colors" } }],
-  deckParts: (p) => [p.masters[0], p.layouts[0], {}],
+  deckParts: (p) => [p.masters[0], p.layouts[0]],
 };
 const resolvedReqs = (d: BuildDeck): Req[] => JSON.parse(tools.resolved(d, P) as string);
 

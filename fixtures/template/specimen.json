@@ -77548,31 +77548,21 @@
    "RED": "FF3621",
    "cover": [
     {
-     "layout": "Title A",
-     "w": 7.08,
-     "tone": "light"
+     "tone": "light",
+     "backgroundColor": "LIGHT1"
     },
     {
-     "layout": "Title B",
      "tone": "dark"
     }
    ],
    "section": [
     {
-     "layout": "Sec A",
-     "tone": "accent"
+     "tone": "accent",
+     "backgroundColor": "HYPERLINK"
     }
    ]
   },
-  "origin": [
-   "ページの大きさとマスターは",
-   [
-    "元のテンプレート",
-    {
-     "link": "https://docs.google.com/presentation/d/BASE/edit"
-    }
-   ]
-  ],
+  "origin": [],
   "reqs": [
    {
     "createSlide": {

@@ -16,12 +16,12 @@ import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS 
 import { fileId } from "./google/drive.ts";
 import { DECK_FIELDS } from "./google/notes.ts";
 import { CLOCK, request, SLIDES } from "./google/request.ts";
-import { saveTemplate } from "./google/pages.ts";
+import { inspect } from "./google/pages.ts";
 import { thumbnails } from "./google/thumbs.ts";
 import { compare, googleReference, readReference } from "./compare.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlSlides, imageResolver } from "./html.ts";
-import { audit, createDeck, template } from "./template.ts";
+import { createDeck } from "./create.ts";
 import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
 import { readFont } from "@od/core/font";
@@ -29,7 +29,7 @@ import { specFiles } from "./spec/files.ts";
 import { specBrief, specSchema } from "./spec/schema.ts";
 import { upgradeRaw } from "./upgrade.ts";
 import type { Presentation } from "./svg.ts";
-import { deckTheme, loadTheme, themeNames, useBrand, wsTheme, type Dict } from "./theme.ts";
+import { deckTheme, loadTheme, themeNames, wsTheme, type Dict } from "./theme.ts";
 
 const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
@@ -52,32 +52,26 @@ const USAGE = `usage: kumu <コマンド> [引数]
                                                  デッキのリビジョンが同じなら次から取り直さない。--google は保存したもの（thumbnails --out の
                                                  p-NN.png・webp と presentation.json）を読む（Google を呼ばない）。--text は文字を行の単位（改行・位置・字の比）で比べ、
                                                  文字の外の画素の割合も出す（large だけ）
-    template audit <テンプレート>                                       元にするテンプレートを読んで確かめる
-    template save <テンプレート> --out <フォルダ>                        masters・layouts と装飾の画像を保存する（--template で手元に描く）
-    template <テーマ> --presentation <テンプレート>                     テーマに合わせ直す（ID は変わらない）
-    template <テーマ> --from-base [<元のテンプレート>] --folder <Drive のフォルダ（その下の Themes に作る）> [--write-theme <フォルダ>]
-                                                 複製して作り直す（元を渡さなければ白紙の pptx）。ID を出す
+    inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
+                                                 ページの文や画像も書くので、書いたフォルダを共有しない
   組むときの値:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT でも渡せる）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
     --theme-file <パス>  ワークスペースのテーマのファイル（何度でも）
     --assets <フォルダ>  asset() で探すフォルダ（何度でも）
     --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts）
-    --template <フォルダ>  template save で保存したテンプレート。その masters・layouts で組み、表紙・扉の装飾も手元で描く
     --design <名前|パス>   組み方（design）。プリセットの名前か、defineDesign で作った design を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う design で組み直すときは --force で全ページを組む（docs/designs.md）
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; design?: string | Design };
 const BOOLS = new Set(["--brief", "--base64", "--lossless", "--force", "--text", "--no-open"]);
-const OPTIONAL = new Set(["--from-base"]);
 
 function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i]!;
     if (BOOLS.has(x)) a.bools.add(x);
-    else if (OPTIONAL.has(x) && (argv[i + 1] === undefined || argv[i + 1]!.startsWith("--"))) a.bools.add(x); // 値を省ける（--from-base）
     else if (x.startsWith("--")) {
       const v = argv[++i];
       if (v === undefined) throw new OdError(`${x} の値がない`);
@@ -103,7 +97,7 @@ const size = (a: Args): Size => {
 
 function loadOpts(a: Args, theme?: string): LoadOpts {
   const copyright = one(a, "--copyright") ?? process.env.KUMU_COPYRIGHT ?? "";
-  return { copyright, company: one(a, "--company") ?? process.env.KUMU_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template"),
+  return { copyright, company: one(a, "--company") ?? process.env.KUMU_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme,
     ...(a.design === undefined ? {} : { design: a.design }) };
 }
 
@@ -288,25 +282,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new OdError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
       return out(await compare(p, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(p, l.deck.images), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
-    case "template": {
+    case "inspect": {
       need(a, 2);
-      if (a.pos[1] === "audit") {
-        need(a, 3);
-        return out(await audit(a.pos[2]!));
-      }
-      if (a.pos[1] === "save") {
-        need(a, 3);
-        if (!one(a, "--out")) throw new OdError("template save は --out <フォルダ> に保存する");
-        return out({ file: await saveTemplate(fileId(a.pos[2]!), one(a, "--out")!) });
-      }
-      const o = loadOpts(a);
-      useBrand(o.copyright, o.company ?? "");
-      const fromBase = a.flags.has("--from-base") || a.bools.has("--from-base");
-      const r = await template(a.pos[1]!, {
-        fromBase, base: one(a, "--from-base") ?? "", pid: one(a, "--presentation") ? fileId(one(a, "--presentation")!) : null,
-        desk: one(a, "--folder") ?? null, themeFiles: o.themeFiles, wsThemes: one(a, "--write-theme") ?? null,
-      });
-      return out({ presentationId: r.id, url: `https://docs.google.com/presentation/d/${r.id}/edit`, changed: r.changed, theme: r.theme });
+      if (!one(a, "--out")) throw new OdError("inspect は --out <フォルダ> に書く");
+      return out({ file: await inspect(fileId(a.pos[1]!), one(a, "--out")!) });
     }
     default:
       throw new OdError(USAGE);

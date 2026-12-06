@@ -188,17 +188,13 @@ test("別の入れ子のデッキに同名の部品があっても、各ペー�
   ]);
 });
 
-test("先頭の JSON・参照したページ・テーマ・テンプレートが壊れていても、診断を返して次の入力を組める", async () => {
+test("先頭の JSON・参照したページ・テーマが壊れていても、診断を返して次の入力を組める", async () => {
   for (const text of ["{", "null", "42", '"文字列"']) {
     const c = await compileDeck("bad.json", { ...B, files: { "bad.json": text } });
     expect(c.presentation).toBeNull();
     expect(c.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve("bad.json"), path: "" }]);
   }
   const badOptions: Partial<CompileOptions>[] = [
-    { template: "tpl", files: { "tpl/pages.json": "{" } },
-    { template: "tpl", files: { "tpl/pages.json": "null" } },
-    { template: "tpl", files: { "tpl/pages.json": '{"masters":[null],"layouts":[]}' } },
-    { template: "tpl", files: { "tpl/pages.json": '{"masters":[{"pageElements":42}],"layouts":[]}' } },
     { theme: "bad", themeFiles: ["bad.json"], files: { "bad.json": "{" } },
   ];
   for (const o of badOptions) {
@@ -249,14 +245,6 @@ test("読めないファイルの名前は、JSON を読める前でも文字か
     expect(root.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve(file), path: "" }]);
     const child = await compileDeck({ name: "参照", pages: [file] }, { ...B, files });
     expect(child.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve(file), path: "" }]);
-  }
-  const template = await compileDeck({ title: "本文", body: [] }, { ...B, template: "保存（改）", files: { "保存（改）/pages.json": "{" } });
-  expect(template.diagnostics).toMatchObject([{ file: "保存（改）/pages.json", path: "" }]);
-  for (const text of [null, "null", '{"masters":[null],"layouts":[]}', '{"masters":[{"pageElements":42}],"layouts":[]}', '{"masters":[{}],"layouts":[]}', '{"masters":[{"pageElements":[{"image":{"contentUrl":"outside.png"}}]}],"layouts":[]}']) {
-    const files: Record<string, string> = text === null ? {} : { "保存（改）/pages.json": text };
-    const invalid = await compileDeck({ title: "本文", body: [] }, { ...B, template: "保存（改）", files });
-    expect(invalid.presentation).toBeNull();
-    expect(invalid.diagnostics).toMatchObject([{ rule: "json/spec", file: "保存（改）/pages.json", path: "" }]);
   }
   const theme = await compileDeck({ title: "本文", body: [] }, { ...B, theme: "bad", themeFiles: ["配色（改）/bad.json"], files: { "配色（改）/bad.json": "{" } });
   expect(theme.diagnostics).toMatchObject([{ file: "配色（改）/bad.json", path: "" }]);

@@ -2994,7 +2994,7 @@
     "variant": {
      "type": "integer",
      "minimum": 1,
-     "description": "会社のテンプレートの表紙・扉のパターンの番号（テンプレートの見本のページにある。テンプレートがなければ 1 だけ）"
+     "description": "表紙・扉のパターンの番号（テーマの cover・divider の並びの順。書いていなければ 1 だけ）"
     },
     "speakerNotes": {
      "type": "string"
@@ -3126,7 +3126,7 @@
     "variant": {
      "type": "integer",
      "minimum": 1,
-     "description": "会社のテンプレートの表紙・扉のパターンの番号（テンプレートの見本のページにある。テンプレートがなければ 1 だけ）"
+     "description": "表紙・扉のパターンの番号（テーマの cover・divider の並びの順。書いていなければ 1 だけ）"
     },
     "speakerNotes": {
      "type": "string"
@@ -3830,84 +3830,106 @@
     "cover": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "object",
-        "properties": {
-         "layout": {
-          "type": "string"
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         },
-         "tone": {
-          "enum": [
-           "dark",
-           "accent",
-           "light"
-          ]
-         },
-         "pageLayout": {
-          "type": "string",
-          "not": {
-           "const": "section"
-          },
-          "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）"
-         }
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
         },
-        "required": [
-         "layout"
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
         ],
-        "additionalProperties": false
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
        }
-      ]
+      },
+      "additionalProperties": false
      },
-     "description": "会社のテンプレートから残す表紙・扉のレイアウトの名前（並びの順が variant の番号）。w（文字の幅）と tone（地の明るさ）は kumu template が書き込む"
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
     },
     "divider": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "object",
-        "properties": {
-         "layout": {
-          "type": "string"
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         },
-         "tone": {
-          "enum": [
-           "dark",
-           "accent",
-           "light"
-          ]
-         },
-         "pageLayout": {
-          "type": "string",
-          "not": {
-           "const": "section"
-          },
-          "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）"
-         }
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
         },
-        "required": [
-         "layout"
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
         ],
-        "additionalProperties": false
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
        }
-      ]
+      },
+      "additionalProperties": false
      },
-     "description": "会社のテンプレートから残す表紙・扉のレイアウトの名前（並びの順が variant の番号）。w（文字の幅）と tone（地の明るさ）は kumu template が書き込む"
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
     }
    },
    "required": [],

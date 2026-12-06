@@ -217,8 +217,6 @@ CLI は、Google に送る要求を組むとき、書体のファイルで行を
 - 利用許諾: Noto Sans JP・Noto Sans Mono は SIL OFL 1.1。Noto Sans JP の予約名は「Source」で、書体の名前（Noto Sans JP）に含まないので、名前を保ったまま字を絞れる。Cascadia Mono も OFL だが、Microsoft は「Cascadia Code」を予約名にしているので、字を絞らず中身を変えないまま WOFF2 にする（形式を変えるだけなら名前を保てる。OFL-FAQ）。字を絞るのは名前が Noto Sans・Noto Serif の書体だけ（html.ts の shortcut）。ほかのテーマの書体は、許諾を読んでから足す。
 - 太さ: 書体は名前と太さ（400・700）ごとに 1 つずつ埋め込み、SVG の `font-weight` と同じ組を使う。
 
-## テンプレートの装飾
+## 表紙と扉の置き物
 
-`kumu template save <テンプレート> --out <フォルダ>`（`saveTemplate`）が、Google のテンプレートの masters・layouts を `pages.json` に、装飾の画像を `img-N.png` などに保存する。画像の一時 URL は残さない。`--template <フォルダ>`（`LoadOpts.template`）を付けて組むと、そのテンプレートの masters・layouts と ID で組み、表紙・扉のレイアウトの写真や図形も手元で描く。テンプレートにテーマの目印があれば、そのテーマで組む（違うテーマを指定すると止める）。`pages.json` の画像はフォルダの中の `img-N.png`・`jpg`・`gif` しか読まない。
-
-組み込みのテーマ（navy・white・blue）は白紙の pptx から作るので装飾がなく、`--template` なしで同じに描ける。会社のテンプレートの表紙・扉の Google の画像との比べは、そのテンプレートで live の見本を組んだときに `fixtures/compare` に足す。
+テンプレートの masters・layouts を保存して手元で描く道（`template save`・`--template`）は、2026-12-06 に消した。表紙と扉の置き物は、テーマの版面の領域の中身（`areas` の `content`、[slides-layouts.md](slides-layouts.md)）に書くので、ページの部品と同じ要求になり、`--template` なしで Google と同じに描ける。

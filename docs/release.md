@@ -2,6 +2,10 @@
 
 ## 次回のリリースノート
 
+- 非互換: `kumu new` はテンプレートを複製せず、白紙の pptx（13.333 × 7.5 in）を Google Slides に変換して上げ、deck.json のテーマ（`theme`、なければ navy）の配色・書体・目印にしてから組む。引数は `kumu new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>`（kumu-docs の `new` と同じ並び）になり、前の `new <テンプレート> …` は受け付けない。Slides API ではページの大きさを決められないため（`presentations.create` は `pageSize` を無視し、作ったあとにも変えられない）。
+- 非互換: `kumu template`（`--from-base`・`--presentation`・`audit`・`save`）と、`--template <フォルダ>`（`LoadOpts.template`）を消した。既存のデッキを読むのは `kumu inspect <デッキ> --out <フォルダ>`（presentation.json に pageSize・masters・layouts・slides、画像、ページの画像）。公開 API の `template`・`audit` を消し、`saveTemplate` を `inspect` にした。Google のデッキを作る関数は `createDeck`。
+- 非互換: テーマの `cover`・`divider` は、会社のテンプレートのレイアウトの名前でなく、表紙・扉のパターンの定義（`pageLayout`・`tone`・`backgroundColor`）の並びになった。`layout`・`w`・文字列の形は書けない。どのパターンも Blank のレイアウトで作り、地の色を塗る。レイアウトの目印（`ai-deck-factory layout=…`）は書かず、読まない。
+- テーマの版面の領域に既定の中身（`areas` の `content`。どの表紙にも出るロゴなど）を書ける。画像のパスはテーマのファイルから。書かなければ出力は変わらない。組み込みのテーマのデッキは、要求もページのハッシュも変わらない。
 - design: CLI の `--design` と API の `design` で、JSON の部品の既定や組み方を利用者側で拡張できる。Google のデッキには新しい appProperties キー `kumu_design` に名前を記録する。キーのないデッキは `default` として扱い、異なる design への切り替えには `--force` で全ページを組み直す。既定の出力・ページのハッシュは変わらない。
 - npm のパッケージ名を `@mats16/kumu` にする（`kumu` は既存のパッケージと似すぎるとして npm に拒まれ、0.2.0 は npm に出ていない）。CLI のコマンド名は `kumu` のまま。PyPI・単体バイナリは `kumu` のまま。
 - 非互換: ブラウザーの入口 `@mats16/kumu/browser` を `@mats16/kumu/compile`（`compileDeck`）に改めた。`createRenderer` と描く型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`）は `@mats16/kumu/viewer` から出す。組んだデッキを見せるだけのページは `@mats16/kumu/viewer` だけを読めばよく、組む部品を読み込まない。

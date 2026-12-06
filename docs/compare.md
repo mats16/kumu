@@ -67,13 +67,16 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 
 `fixtures/compare/` に、次の見本の Google の画像（small・medium・large、lossless の PNG）と形（`medium/presentation.json`。画像の一時 URL は消してある）を置いた。`packages/slides/test/compare.test.ts` が Google を呼ばずに全ページを比べ、`fixtures/compare/expected.json` の値と照らす。
 
-| 名前 | 組んだもの | テンプレート |
+Google の画像は、2026-12-03 に、そのときの `template <テーマ> --from-base`（白紙の pptx から作ったテンプレート）の複製に組んで取った。今の `new` は同じ白紙の pptx から作るので、同じものを組める（2026-12-06 に `template` を消した）。
+
+| 名前 | 組んだもの | テーマ |
 |---|---|---|
-| `parity` | `fixtures/parity/deck.json`（21 ページ） | `template navy --from-base` |
-| `samples` | `fixtures/samples/deck.json`（22 ページ） | `template navy --from-base` |
-| `parity-white`・`parity-blue` | `fixtures/parity/deck_themes.json`（8 ページ。テーマを書かない） | `template white --from-base`・`template blue --from-base` |
-| `parity-layouts` | `fixtures/parity/deck_layouts.json`（10 ページ。版面・フッター・領域・背景・画像の fit。テーマは `fixtures/parity/themes/layouts.json`） | `template layouts --from-base`。2026-12-03 に組んだ |
-| `parity-template` | `fixtures/parity/deck_template.json`（表紙・扉 2 つずつと本文 1 ページ） | 装飾のある会社のテンプレート（white）。`template save` で `parity-template/tpl` に保存し、そのテーマのファイル（`white.json`）も置いた |
+| `parity` | `fixtures/parity/deck.json`（21 ページ） | navy |
+| `samples` | `fixtures/samples/deck.json`（22 ページ） | navy |
+| `parity-white`・`parity-blue` | `fixtures/parity/deck_themes.json`（8 ページ。テーマを書かない） | white・blue |
+| `parity-layouts` | `fixtures/parity/deck_layouts.json`（10 ページ。版面・フッター・領域・背景・画像の fit） | `fixtures/parity/themes/layouts.json` |
+
+会社のテンプレートの表紙・扉の装飾まで比べた `parity-template`（5 ページ）は、2026-12-06 に外した（テンプレートから組む道をなくしたため）。
 
 2026-12-03 に、箱の背景と文字の枠をグループにした今の構造（[slides-text-shape-grouping.md](slides-text-shape-grouping.md)）で 5 つとも組み直し、3 つの大きさを取り直した。前の構造と画像が変わったのは、円柱のあるページ（parity p4・p14〜16、white・blue p4）と矢羽根（CHEVRON・HOME_PLATE）のある samples p3 だけだった。前は字をこれらの図形の中に書いていて、Google は字を図形ごとの文字の枠（円柱ならふたの下）に置いていた。今は字を重ねた四角の枠に書くので、手元と同じ位置になる。ほかのページはファイルまで同じ。
 
@@ -89,7 +92,6 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 | samples（22 ページ） | 0.20–9.80%（中央 2.40%） | 0.26–3.08%（中央 1.50%） | 0.05–0.63%（中央 0.30%） |
 | parity-white（8 ページ） | 0.92–7.72%（中央 3.35%） | 0.55–3.01%（中央 1.61%） | 0.08–0.48%（中央 0.42%） |
 | parity-blue（8 ページ） | 0.60–5.66%（中央 2.83%） | 0.25–1.59%（中央 1.28%） | 0.08–0.51%（中央 0.33%） |
-| parity-template（5 ページ） | 0.46–1.01%（中央 0.51%） | 0.29–1.40%（中央 0.46%） | 0.06–0.40%（中央 0.08%） |
 | parity-layouts（10 ページ） | 0.75–5.21%（中央 2.96%） | 0.49–2.14%（中央 1.14%） | 0.09–0.53%（中央 0.21%） |
 
 （2026-12-04 に、表のセルの高さから最後の行の行間の増分を除いたあとの値。large の合計は 6 つの見本で 23.05% → 22.34%、medium は 108.90% → 108.75%、small は 245.38% → 245.31%。変わったのは parity・samples の p10 だけで、どの大きさでも減った。その前の 2026-12-03 に、字の左右の余白を large に合わせたときの値（[rendering.md](rendering.md) の「字の左右の余白」）。large の合計は 6 つの見本で 27.67% → 23.05%、medium は 116.24% → 108.90%。small は 243.28% → 245.38% で、29 ページが 0.14% 以内で増えた。その前に、表の行の伸び・箇条書きの印・円柱のふた・行間の配り方を large に合わせた）

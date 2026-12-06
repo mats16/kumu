@@ -381,3 +381,57 @@ test("展開で止まっても一度だけ呼び、次のコンパイルでや�
   expect(calls).toBe(2);
   expect(good.presentation).not.toBeNull();
 });
+
+test("テーマの既定の領域も部品を一度だけ展開し、ページの上書き・空の領域は展開しない", async () => {
+  let calls = 0;
+  const components = defineComponents({ name: "theme-parts", extends: square, components: {
+    callout: { schema: { required: { text: "md" } }, expand: (e, ctx) => {
+      calls++;
+      ctx.warn("テーマの注意");
+      return { type: "stack", items: [{ type: "text", text: e.text }, { type: "box", h: 0.2, fill: "ACCENT" }] };
+    } },
+  } });
+  const content = [{ type: "callout", text: "既定の中身" }];
+  const theme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
+    logo: { x: 1, y: 2, w: 3, h: 2, content },
+  } } } };
+  const opts = { ...o, theme: "acme", themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(theme) }, components };
+  const input = [{ title: "一" }, { title: "二" }, { title: "三", areas: { logo: [{ type: "text", text: "置換" }] } }, { title: "四", areas: { logo: [] } }];
+  const l = await loadDeck(input, opts);
+  expect(calls).toBe(1); // 文節の収集・本組版と、同じ版面の別ページで使い回す
+  const resolved = l.deck.resolved.map((p) => p.els);
+  expect(resolved[0]).toEqual(resolved[1]);
+  expect(resolved[0].find((e: any) => e.call === "box").kind).toBe("RECTANGLE");
+  expect(resolved[2].filter((e: any) => e.call === "text").map((e: any) => e.text)).toHaveLength(1);
+  expect(resolved[3]).toEqual([]);
+  expect(l.deck.warnings.filter((w) => w.includes("テーマの注意"))).toHaveLength(2);
+  expect(l.deck.warnings.join()).toContain("/w/acme.json（theme）.pageLayouts.page.areas.logo.content[0]（callout）");
+  const { themeFrom } = await import("../src/theme.ts");
+  expect(themeFrom(l.pages).pageLayouts.page.areas.logo.content).toEqual(content);
+  calls = 0;
+  await loadDeck(input.slice(2), opts);
+  expect(calls).toBe(0);
+  await loadDeck(input.slice(0, 1), opts);
+  expect(calls).toBe(1); // 次のコンパイルには古い展開を残さない
+});
+
+test("テーマの部品が生む画像もテーマからパスを解き、生成した部品のエラーは元の場所を指す", async () => {
+  const { readFileSync } = await import("node:fs");
+  const png = new Uint8Array(readFileSync("fixtures/parity/img/light.png"));
+  const components = defineComponents({ name: "theme-images", components: {
+    logo: { schema: { required: { src: "s" } }, expand: (e) => ({ type: "stack", items: [{ type: "image", src: e.src }] }) },
+    bad: { schema: {}, expand: () => ({ type: "text", text: "本文", fontSize: "誤り" }) },
+  } });
+  const options = (item: unknown) => ({ ...o, theme: "acme", themeFiles: ["/w/acme.json"], components, files: {
+    "/w/logo.png": png,
+    "/w/acme.json": JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
+      logo: { x: 1, y: 2, w: 3, h: 2, content: [item] },
+    } } } }),
+  } });
+  const a = await compileDeck({ title: "一" }, options({ type: "logo", src: "logo.png" }));
+  expect(a.presentation).not.toBeNull();
+  expect(JSON.stringify(a.presentation)).toContain("/w/logo.png");
+  const b = await compileDeck({ title: "一" }, options({ type: "bad" }));
+  expect(b.presentation).toBeNull();
+  expect(b.diagnostics[0]!.message).toContain("/w/acme.json（theme）.pageLayouts.page.areas.logo.content[0]（bad を書き換えた部品");
+});

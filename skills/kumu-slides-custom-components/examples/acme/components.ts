@@ -1,6 +1,6 @@
 // Acme's custom components: square boxes by default, and two company components (callout, panel).
 // Check it with: npx tsc --noEmit && npx kumu lint deck.json --copyright "…" --components ./components.ts
-import { defineComponents } from "@mats16/kumu/compile";
+import { defineComponents, type BuiltinElementJson } from "@mats16/kumu/compile";
 
 export default defineComponents({
   name: "acme",
@@ -21,9 +21,10 @@ export default defineComponents({
     },
 
     // A container. The page's own items are kept as written (and are rewritten by these custom components too).
+    // satisfies BuiltinElementJson makes tsc stop a misspelled built-in key in the parts written here.
     panel: {
       schema: { required: { title: "string", items: "elements" } },
-      expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.title, fontSize: 14, bold: true }, ...e.items] }),
+      expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.title, fontSize: 14, bold: true } satisfies BuiltinElementJson, ...e.items] }),
     },
   },
 });

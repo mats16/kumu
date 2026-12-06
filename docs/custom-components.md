@@ -74,6 +74,7 @@ export default defineComponents({
 ## expand の決まり
 
 - 受け取るのも返すのも、JSON に書く形の部品。色は役割の名前（`ACCENT`・`PANEL`）、キーは camelCase。返した部品は、今の schema（`kumu schema`）で確かめる。
+- expand が新しく書く部品に `satisfies BuiltinElementJson` を付けると、組み込みの部品のキーの書き間違い（`fontSzie`）や値の型を `tsc` が止める（`({ type: "text", text: e.text, fontSize: 12 }) satisfies BuiltinElementJson`）。継いだ custom components が使うキーを付けて返す部品には付けない（返り値の型が開いているのはそのため）。
 - 同じ部品には同じ結果を返す（純粋な関数にする）。1 つの部品につき 1 度だけ呼ばれ、高さを測るのも置くのも、書き換えた後の同じ部品を見る。字を大きくするような、高さの変わる既定も安全に変えられる。
 - 返した部品の木は、もう一度 custom components を通す（中に置いた `text` にも、この custom components の `text` の既定がかかる）。ただし、同じ部品から始めた書き換えの中では、同じ種類の expand は 1 度しか使わない。同じ種類を返すと、継いだ custom components の expand、最後は組み込みの部品が受け取る（上の `box` は、組み込みの box として組まれる）。そのため、書き換えが回り続けることはない。
 - `x`・`y`・`w`・`h`: 返した木の頂上に書いていなければ、元の部品から移す。頂上に書いた値が勝つ。frame の中の `x`・`y`、row の中の `w`、stack の中の `h` は、書き換えても同じに働く。
@@ -113,7 +114,7 @@ note: {
 | `elements` | 1 つ以上の部品の並び（中の部品も書き換える。下の例） |
 | `strings` | 文字列の並び |
 
-型の名前は `packages/slides/src/custom-components.ts` の `SCHEMA_TYPES`。custom components の部品は `kumu schema --components …`（JSON Schema）と `kumu schema --brief --components …`（早見表）に載る。エディターの補完も、AI に渡す書き方の説明も、そのまま使える。
+型の名前は `packages/slides/src/custom-components.ts` の `SCHEMA_TYPES`。知らない型の名前は `tsc` でも止まる。custom components の部品は `kumu schema --components …`（JSON Schema）と `kumu schema --brief --components …`（早見表）に載る。エディターの補完も、AI に渡す書き方の説明も、そのまま使える。
 
 ```ts
 // 見出しを足して、利用者が書いた items を並べる。items の中の部品も、この custom components で書き換える

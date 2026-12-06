@@ -1,13 +1,23 @@
 // 利用者が足せる組み方（custom components）。JSON の部品を、組む前に今の JSON の部品へ書き換える（docs/custom-components.md）。
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は custom components によらない。
 import { OdError } from "@od/core/errors";
-import { ROLE_COLOR_NAMES, ROLE_COLORS } from "./consts.ts";
-import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type Ty, type Types } from "./spec/schema.ts";
+import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS } from "./consts.ts";
+import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type SpecEl, type Ty, type Types } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { hexOf, state } from "./theme.ts";
 
 /** JSON に書く形の部品（{"type": …, …}）。色は役割の名前（ACCENT など）で書く */
 export type ElementJson = { type: string; [key: string]: any };
+
+// 値の型は TS で書けるものだけ。ほかは unknown にして、組むときの検証に任せる。
+type Value<T> = T extends "s" | "md" | "c" ? string : T extends "n" | "f" | "p" | "i" | "pi" | "hn" ? number : T extends "b" ? boolean
+  : T extends "sn" | "ns" ? string | number : T extends "w" ? number | "fit" : T extends readonly (infer U)[] ? U : unknown;
+type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO_SIZE)[number] ? {} : { w?: number | "fit" } & (K extends (typeof NO_H)[number] ? {} : { h?: number }))
+  & (K extends (typeof NO_ESC)[number] ? {} : { raw?: Record<string, unknown> });
+type Builtin<K extends keyof SpecEl> = { type: K } & { -readonly [k in keyof SpecEl[K][0]]: Value<SpecEl[K][0][k]> } & { -readonly [k in keyof SpecEl[K][1]]?: Value<SpecEl[K][1][k]> } & Common<K>;
+/** 組み込みの部品だけの ElementJson。expand が新しく書く部品に satisfies で付けると、キーの書き間違い（fontSzie）を tsc が止める。
+ * 返り値の型にはしない: 継いだ custom components が使うキーを付けて返すこともあるため */
+export type BuiltinElementJson = { [K in keyof SpecEl]: Builtin<K> }[keyof SpecEl];
 
 /** expand が読めるもの。テーマの値は読むだけ */
 export type ExpandContext = {

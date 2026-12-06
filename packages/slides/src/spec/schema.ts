@@ -18,7 +18,8 @@ export const isDict = (v: unknown): v is Obj => v !== null && typeof v === "obje
 
 export const _GEO: Types = { "id": "s", "w": "w", "h": "p", "x": "n", "y": "n" };
 export const _ESC: Types = { "raw": "raw" };
-export const SPEC_EL: Record<string, Schema> = {
+// 型は custom components の BuiltinElementJson がキーと型を読むため、値のままの形で持つ。
+const EL = {
   text: [{ "text": "md" }, { "fontSize": "p", "color": "c", "bold": "b", "align": ALIGN_KEYS, "mono": "b", "padding": "n", "lineSpacing": "p", "paragraphSpacing": "n", "fill": "c", "borderColor": "c", "dash": "b", "borderWidth": "p", "shape": SHAPE_KEYS, "valign": VALIGN_KEYS }],
   tag: [{ "text": "md" }, { "fontSize": "p", "color": "c", "bold": "b", "align": ALIGN_KEYS, "mono": "b", "padding": "n", "fill": "c", "shape": BOX_SHAPES }],
   card: [{  }, { "title": "s", "text": "md", "items": "items", "fill": "c", "borderColor": "c", "itemPitch": "p", "fontSize": "p", "titleFontSize": "p", "icon": "s", "num": "ns", "image": "s", "numShape": NUM_SHAPE_KEYS, "align": ["left", "center"] as const, "valign": ["top", "middle"] as const, "shape": BOX_SHAPES, "accentBar": "accent" }],
@@ -37,7 +38,9 @@ export const SPEC_EL: Record<string, Schema> = {
   stack: [{ "items": "kids" }, { "gap": "n" }],
   grid: [{ "items": "kids", "columns": "pi" }, { "gap": "n" }],
   frame: [{ "items": "kids", "h": "p" }, {  }],
-};
+} as const satisfies Record<string, Schema>;
+export type SpecEl = typeof EL;
+export const SPEC_EL: Record<string, Schema> = EL;
 export const LIST_ITEM: Schema = [{  }, { "text": "md", "title": "s", "icon": "s", "num": "ns", "image": "s" }];
 export const TABLE_CELL: Schema = [{ "text": "md" }, { "colspan": "pi", "rowspan": "pi", "fill": "c", "color": "c", "align": ALIGN_KEYS, "valign": VALIGN_KEYS }];
 export const GANTT_ROW: Schema = [{ "name": "s" }, { "bars": "gbars", "marks": "gmarks", "note": "s" }];

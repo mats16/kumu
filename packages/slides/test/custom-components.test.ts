@@ -1,7 +1,7 @@
 // custom components（利用者が足す組み方）。JSON の部品を今の部品に書き換えてから、今と同じ道で組む（docs/custom-components.md）。
 import { expect, spyOn, test } from "bun:test";
 import { compileDeck } from "../src/compile-deck.ts";
-import { defineComponents, SCHEMA_TYPES, type CustomComponents } from "../src/custom-components.ts";
+import { defineComponents, SCHEMA_TYPES, type BuiltinElementJson, type CustomComponents } from "../src/custom-components.ts";
 import { loadDeck } from "../src/engine.ts";
 
 const o = { copyright: "c", run: "r0" };
@@ -187,6 +187,35 @@ test("継承先で必須キーを使い切ってから、継いだ部品に渡�
     notice: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "callout", text: e.text }) },
   } });
   await expect(load([{ type: "notice", text: "注意" }], redirected)).rejects.toThrow("tone がない");
+});
+
+test("型の名前と組み込みの部品のキーは tsc でも確かめ、継いだ側が使うキーを付けた返り値は通す", async () => {
+  const typed = {
+    name: "typed",
+    components: {
+      // 型の名前と、選ぶ値の並び（as const でも、ただの配列でも）
+      callout: { schema: { required: { text: "markup" }, optional: { tone: ["info", "warn"] as const, size: "positiveNumber", kind: ["a", "b"] } }, expand: (e) => ({ type: "text", text: e.text, fontSize: 12 }) satisfies BuiltinElementJson },
+      // @ts-expect-error 知らない型の名前
+      oops: { schema: { required: { text: "string!" } }, expand: (e) => e },
+      // @ts-expect-error slides/v1 の中の名前
+      legacy: { schema: { required: { text: "md" } }, expand: (e) => e },
+    },
+  } satisfies CustomComponents;
+  expect(Object.keys(typed.components)).toEqual(["callout", "oops", "legacy"]);
+  ({ type: "text", text: "a", fontSize: 12, w: 2, raw: { zebra: false } }) satisfies BuiltinElementJson;
+  ({ type: "frame", items: [], h: 1 }) satisfies BuiltinElementJson;
+  // @ts-expect-error 書き間違えたキー
+  ({ type: "text", text: "a", fontSzie: 12 }) satisfies BuiltinElementJson;
+  // @ts-expect-error 要るキーがない
+  ({ type: "text" }) satisfies BuiltinElementJson;
+  // @ts-expect-error icon に w はない
+  ({ type: "icon", icon: "x", w: 1 }) satisfies BuiltinElementJson;
+  // @ts-expect-error 組み込みにない種類
+  ({ type: "callout", text: "a" }) satisfies BuiltinElementJson;
+  // 継いだ custom components が text に足した tone を付けて返す（satisfies を付けなければ通る）
+  const base = defineComponents({ name: "tone-text", components: { text: { schema: { optional: { tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, ...(tone === "warn" ? { fill: "ACCENT_SOFT" } : {}) }) } } });
+  const child = defineComponents({ name: "tone-note", extends: base, components: { note: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, tone: "warn" }) } } });
+  expect(await els([{ type: "note", text: "注意" }], child)).toEqual(await els([{ type: "text", text: "注意", fill: "ACCENT_SOFT" }]));
 });
 
 test("ctx は元の場所とテーマの値を渡し、warn は場所を付けて組むときの警告に出す", async () => {

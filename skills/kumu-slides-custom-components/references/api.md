@@ -1,10 +1,11 @@
 # The custom components API
 
-`import { defineComponents, QUIET_RULES, type CustomComponents, type Component, type ElementJson, type ExpandContext } from "@mats16/kumu/compile";`
+`import { defineComponents, QUIET_RULES, type CustomComponents, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext } from "@mats16/kumu/compile";`
 
 - `CustomComponents`: the whole module (`name`, `extends`, `quiet`, `components`).
 - `Component`: one entry of `components` (`schema`, `expand`).
 - `ElementJson`: one element as written in the page JSON (`{ type: string, … }`). `expand` receives one and returns one.
+- `BuiltinElementJson`: an `ElementJson` made of built-in components only, with their keys and value types. Add `satisfies BuiltinElementJson` to an element that `expand` writes new, so `tsc` stops a misspelled key (`fontSzie`) or a wrong value. Leave it off an element that keeps keys for the custom components it extends.
 
 ```ts
 defineComponents({
@@ -13,7 +14,7 @@ defineComponents({
   quiet: ["slides-visual-018"],       // built-in warnings these custom components reverse on purpose
   components: {
     box: { expand: (e, ctx) => ({ shape: "rectangle", ...e }) },                      // change a built-in component
-    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ ...e, type: "text", fill: "PANEL" }) }, // a new one
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, fill: "PANEL" }) satisfies BuiltinElementJson }, // a new one
   },
 });
 ```

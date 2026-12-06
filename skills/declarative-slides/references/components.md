@@ -335,6 +335,20 @@ A picture or logo. In a body ([diagram.json](../examples/gallery/diagram.json)),
 
 Keys: `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center).
 
+The image keeps its aspect ratio; it is never stretched. The size follows from what you write:
+
+| Written | Result |
+|---|---|
+| `w` and `h` | The frame. `contain`: the whole image, its long side fitted to the frame, centered. `cover`: the frame filled, the overflow cut off evenly on both sides (the center stays; another part cannot be chosen, so crop the file itself for that) |
+| `w` only | `h` from the image's ratio |
+| `h` only | The frame is the available width × `h`; the image is fitted inside it and centered (`contain`) |
+| Neither, in the body | The body width, `h` from the ratio |
+| Neither, in `areas` | The whole area (use `fit: "cover"` to fill it) |
+
+When positive height remains in the body, its last image without `h` is capped to that remaining height. This also applies when only `w` is written; with `contain`, the visible image becomes narrower to keep its aspect ratio. If earlier content has filled the body, the image keeps its inferred height and produces an overflow warning; move content to another slide.
+
+Local files can be PNG, JPEG, GIF or SVG. For `https://` images the ratio is unknown: write `w` and `h`, and `cover` is drawn locally with the overflow cut but without exact crop values. Card and list marks (`image` key) are drawn at a fixed square size.
+
 ## Component files
 
 A file with `"kind": "component"` holds one component, to render it alone while trying it out. [component.json](../examples/gallery/component.json)

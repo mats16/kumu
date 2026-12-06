@@ -435,3 +435,28 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
   expect(b.presentation).toBeNull();
   expect(b.diagnostics[0]!.message).toContain("/w/acme.json（theme）.pageLayouts.page.areas.logo.content[0]（bad を書き換えた部品");
 });
+
+test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元で一度だけ展開し、上書きした領域は別に扱う", async (kind) => {
+  const seen: string[] = [];
+  const components = defineComponents({ name: "inherited", components: {
+    callout: { schema: { required: { text: "md" } }, expand: (e, ctx) => {
+      seen.push(ctx.loc);
+      ctx.warn("定義元の注意");
+      return { type: "text", text: e.text };
+    } },
+  } });
+  const area = (text: string) => ({ x: 1, y: 4, w: 3, h: 1, content: [{ type: "callout", text }] });
+  const theme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: {
+    alternate: { extends: kind }, own: { extends: kind, areas: { logo: area("別") } },
+    [kind]: { areas: { logo: area("共通") } },
+  }, ...(kind === "page" ? {} : { [kind]: [{ pageLayout: kind }, { pageLayout: "alternate" }, { pageLayout: "own" }] }) };
+  const page = (i: number) => ({ type: kind, title: "表題", ...(kind === "cover" ? { kicker: "案内" } : {}), ...(kind === "divider" ? { num: "1" } : {}),
+    ...(kind === "page" ? { pageLayout: [kind, "alternate", "own"][i] } : { variant: i + 1 }) });
+  const l = await loadDeck([page(1), page(0), page(2)], { ...o, theme: "acme", components,
+    themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(theme) } });
+  const root = "/w/acme.json（theme）.pageLayouts.";
+  expect(seen).toEqual([`${root}${kind}.areas.logo.content[0]`, `${root}own.areas.logo.content[0]`]);
+  const warnings = l.deck.warnings.filter((w) => w.includes("定義元の注意"));
+  expect(warnings).toHaveLength(3);
+  expect(warnings.join()).not.toContain("pageLayouts.alternate");
+});

@@ -273,7 +273,9 @@ function flowAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs:
   const file = defs.themeFile, base = sp.base;
   for (const [n, a] of Object.entries(lay.areas)) {
     if (!a.content || has(p.areas ?? {}, n)) continue;
-    const area = `${file ?? "デッキのテーマ"}（theme）.pageLayouts.${layName === "section" ? "divider" : layName}.areas.${n}`;
+    // 継承した領域は元の Area を共有する。展開と参照位置も、選んだ版面でなく定義した版面に結ぶ。
+    const owner = defs.pageLayouts[lay.extends]?.areas[n] === a ? lay.extends : layName;
+    const area = `${file ?? "デッキのテーマ"}（theme）.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${n}`;
     const where = `${area}.content`;
     const prepared = prepareContent?.(a.content, area);
     if (prepared) origins.push(prepared.origins);

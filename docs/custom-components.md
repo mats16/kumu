@@ -27,7 +27,7 @@ const acme = defineComponents({
     box: { expand: (e) => ({ shape: "rectangle", ...e }) },
     // 新しい部品: 今の部品で組む
     callout: {
-      schema: { required: { text: "md" }, optional: { tone: ["info", "warn"] } },
+      schema: { required: { text: "markup" }, optional: { tone: ["info", "warn"] } },
       expand: (e) => ({ type: "text", text: e.text, fill: e.tone === "warn" ? "ACCENT_SOFT" : "PANEL" }),
     },
   },
@@ -84,7 +84,7 @@ export default defineComponents({
 ```ts
 // 箱と文字を重ね、矢印は箱につなぐ。frame は h が要るので、書いていなければ 1 in にする
 note: {
-  schema: { required: { text: "md" } },
+  schema: { required: { text: "markup" } },
   expand: (e) => ({ type: "frame", h: e.h ?? 1, items: [
     { type: "box", id: e.id, x: 0, y: 0, w: 4, h: 1, fill: "PANEL" },
     { type: "icon", icon: "tabler:info-circle", x: 0.2, y: 0.3, size: 0.4 },
@@ -97,25 +97,28 @@ note: {
 
 新しい部品は `schema` を書く（`required` は要るキー、`optional` は書けるキー）。`id`・`x`・`y`・`w`・`h` は共通の側が足す。`raw` は書けない。今の部品に `schema.optional` を書くと、その部品にキーを足せる。足したキーは型を確かめてから expand に渡し、expand の中で使い切る（書き換えた後に残れば止める）。
 
-型は slides/v1 の型の名前か、選ぶ値の並び（`["info", "warn"]`）。よく使うもの:
+型は下の名前か、選ぶ値の並び（`["info", "warn"]`）。数は 0 を書けるかで選ぶ（余白のように 0 もある値は `nonNegativeNumber`。`positiveNumber` は 0 で止まる）。
 
 | 型 | 値 |
 |---|---|
-| `s` | 文字列 |
-| `md` | 記法つきの文字列（`**太字**` など） |
-| `n`・`p`・`f` | 0 以上の数・0 より大きい数・負も書ける数 |
-| `i`・`pi` | 整数・1 以上の整数 |
-| `b` | true か false |
-| `c` | 色の役割の名前（`ACCENT` など） |
-| `kids` | 1 つ以上の部品の並び（中の部品も書き換える。下の例） |
-| `strs` | 文字列の並び |
+| `string` | 文字列 |
+| `markup` | 記法つきの文字列（`**太字**` など） |
+| `nonNegativeNumber` | 0 以上の数 |
+| `positiveNumber` | 0 より大きい数 |
+| `number` | 数（負も書ける） |
+| `integer` | 整数 |
+| `positiveInteger` | 1 以上の整数 |
+| `boolean` | true か false |
+| `color` | 色の役割の名前（`ACCENT` など） |
+| `elements` | 1 つ以上の部品の並び（中の部品も書き換える。下の例） |
+| `strings` | 文字列の並び |
 
-全部の型の名前と説明は `packages/slides/src/spec/schema.ts` の `SPEC_TYPES`。custom components の部品は `kumu schema --components …`（JSON Schema）と `kumu schema --brief --components …`（早見表）に載る。エディターの補完も、AI に渡す書き方の説明も、そのまま使える。
+型の名前は `packages/slides/src/custom-components.ts` の `SCHEMA_TYPES`。custom components の部品は `kumu schema --components …`（JSON Schema）と `kumu schema --brief --components …`（早見表）に載る。エディターの補完も、AI に渡す書き方の説明も、そのまま使える。
 
 ```ts
 // 見出しを足して、利用者が書いた items を並べる。items の中の部品も、この custom components で書き換える
 panel: {
-  schema: { required: { title: "s", items: "kids" } },
+  schema: { required: { title: "string", items: "elements" } },
   expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.title, fontSize: 14, bold: true }, ...e.items] }),
 },
 ```

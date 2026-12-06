@@ -2,10 +2,9 @@
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は custom components によらない。
 import { OdError } from "@od/core/errors";
 import { ROLE_COLOR_NAMES, ROLE_COLORS } from "./consts.ts";
-import { _GEO, has, isDict, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type Ty, type Types } from "./spec/schema.ts";
+import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type Ty, type Types } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { hexOf, state } from "./theme.ts";
-import { fromRoleColors, themeColorsFromRoles } from "./spec/colors.ts";
 
 /** JSON に書く形の部品（{"type": …, …}）。色は役割の名前（ACCENT など）で書く */
 export type ElementJson = { type: string; [key: string]: any };
@@ -25,9 +24,9 @@ export type ExpandContext = {
 };
 
 export type Component = {
-  /** 書けるキー。required は要るキー、optional は書けるキー。型は slides/v1 の型の名前（"s"・"md"・"p"・"c" など。docs/custom-components.md）か、選ぶ値の並び。
+  /** 書けるキー。required は要るキー、optional は書けるキー。型は SCHEMA_TYPES の名前（"string"・"markup"・"nonNegativeNumber"・"color" など。docs/custom-components.md）か、選ぶ値の並び。
    * 新しい部品には id・x・y・w・h を共通の側が足す。今の部品に書くと、足したキーになる（expand の中で使い切る） */
-  schema?: { required?: Types; optional?: Types };
+  schema?: { required?: Readonly<Record<string, SchemaType>>; optional?: Readonly<Record<string, SchemaType>> };
   /** 部品を、今の JSON の部品（の木）に書き換える。同じ部品に同じ結果を返す。同じ種類を返すと、継いだ custom components か組み込みの部品が受け取る */
   expand: (e: ElementJson, ctx: ExpandContext) => ElementJson;
 };
@@ -50,17 +49,18 @@ const DEFAULT: CustomComponents = Object.freeze({ name: "default", components: O
 /** プリセット（このリポジトリの custom components）。2 つ目を足すときは src/custom-components/<名前>.ts に置いてここに並べる */
 export const PRESETS: Readonly<Record<string, CustomComponents>> = Object.freeze({ default: DEFAULT });
 
+/** schema に書ける型の名前 → 中の型の名前（spec/schema.ts の SPEC_TYPES） */
+export const SCHEMA_TYPES = Object.freeze({
+  string: "s", markup: "md", number: "f", nonNegativeNumber: "n", positiveNumber: "p", integer: "i", positiveInteger: "pi", boolean: "b", color: "c", elements: "kids", strings: "strs",
+} as const);
+/** schema のキーの型: SCHEMA_TYPES の名前か、選ぶ値の並び */
+export type SchemaType = keyof typeof SCHEMA_TYPES | readonly string[];
+const specTypes = (o: Readonly<Record<string, SchemaType>> | undefined): Types =>
+  Object.fromEntries(Object.entries(o ?? {}).map(([k, ty]) => [k, typeof ty === "string" ? SCHEMA_TYPES[ty] : ty]));
+
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const CONTAINER = new Set(["row", "stack", "grid", "frame"]);
 const GEO = ["x", "y", "w", "h"] as const;
-
-// 検証だけ中の色名に直し、expand には利用者が書いた役割名を渡す。
-function checkValue(value: unknown, type: Ty, loc: string): unknown {
-  if (type === "accent" || type === "bgimg") return fromRoleColors(value, loc);
-  if (type === "fills") return fromRoleColors({ fills: value }, loc).fills;
-  if (type === "colors" && isDict(value)) return themeColorsFromRoles(value, loc);
-  return value;
-}
 
 /** 組むときに使う形: 継ぐ順（自分が先）に並べた部品の書き換え */
 export type ResolvedComponents = { name: string; layers: Readonly<Record<string, Component>>[]; quiet: ReadonlySet<string>; schemas: Record<string, Schema> };
@@ -104,8 +104,10 @@ function check(d: unknown, seen: Set<unknown>): asserts d is CustomComponents {
     }
     if (!isDict(el.schema) || Object.keys(el.schema).some((k) => k !== "required" && k !== "optional")) fail(name, `${at}.schema は {required: {キー: 型}, optional: {キー: 型}}`);
     for (const [k, ty] of Object.entries({ ...(el.schema.required ?? {}), ...(el.schema.optional ?? {}) } as Obj)) {
-      if (!(typeof ty === "string" ? has(SPEC_TYPES, ty) : Array.isArray(ty) && ty.length > 0))
-        fail(name, `${at}.schema の ${k}: 型は slides/v1 の型の名前（${Object.keys(SPEC_TYPES).slice(0, 12).join("・")} など）か、選ぶ値の並び: ${JSON.stringify(ty)}`);
+      if (!(typeof ty === "string" ? has(SCHEMA_TYPES, ty) : Array.isArray(ty) && ty.length > 0)) {
+        const near = typeof ty === "string" ? Object.entries(SCHEMA_TYPES).find(([, v]) => v === ty)?.[0] ?? nearKey(ty, Object.keys(SCHEMA_TYPES)) : undefined;
+        fail(name, `${at}.schema の ${k}: ${JSON.stringify(ty)} は型の名前ではない（${near ? `近いもの: ${near}。` : ""}型は ${Object.keys(SCHEMA_TYPES).join("・")} か、選ぶ値の並び（["info", "warn"]））`);
+      }
       if (k === "type" || has(_GEO, k) || k === "raw") fail(name, `${at}.schema の ${k}: type・id・x・y・w・h・raw は共通の側が決めるので書かない`);
       if (has(SPEC_EL, t) && (has(SPEC_EL[t]![0], k) || has(SPEC_EL[t]![1], k))) fail(name, `${at}.schema の ${k}: ${t} にもとからあるキーは書かない`);
     }
@@ -131,8 +133,8 @@ export function resolveComponents(d: string | CustomComponents | undefined): Res
       if (!el.schema) continue;
       if (has(schemas, t)) {
         // 組み込みへの追加キーは合成する。新しい部品の schema は自分の定義が勝つ。
-        if (has(SPEC_EL, t)) schemas[t] = [{}, { ...(el.schema.optional ?? {}), ...schemas[t]![1] }];
-      } else schemas[t] = [{ ...(el.schema.required ?? {}) }, { ...(el.schema.optional ?? {}) }];
+        if (has(SPEC_EL, t)) schemas[t] = [{}, { ...specTypes(el.schema.optional), ...schemas[t]![1] }];
+      } else schemas[t] = [specTypes(el.schema.required), specTypes(el.schema.optional)];
     }
   }
   return { name: d.name, layers, quiet, schemas };
@@ -231,12 +233,10 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
           for (const [k, ty] of Object.entries(opt)) {
             if (!has(cur, k)) continue;
             added.add(k);
-            if (!specOk(checkValue(cur[k], ty, `${shown()}（${t}）.${k}`), roles(ty))) throw new OdError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。custom components「${d.name}」が足したキー）`);
+            if (!specOk(cur[k], roles(ty))) throw new OdError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。custom components「${d.name}」が足したキー）`);
           }
         } else {
-          const values = Object.fromEntries(Object.entries({ ...need, ...opt }).filter(([k]) => has(cur, k))
-            .map(([k, ty]) => [k, checkValue(cur[k], ty, `${shown()}（${t}）.${k}`)]));
-          specCheck({ ...cur, ...values }, [Object.fromEntries(Object.entries(need).map(([k, ty]) => [k, roles(ty)])), Object.fromEntries(Object.entries(opt).map(([k, ty]) => [k, roles(ty)]))],
+          specCheck(cur, [Object.fromEntries(Object.entries(need).map(([k, ty]) => [k, roles(ty)])), Object.fromEntries(Object.entries(opt).map(([k, ty]) => [k, roles(ty)]))],
             `${shown()}（${t}）`, _GEO);
         }
       }

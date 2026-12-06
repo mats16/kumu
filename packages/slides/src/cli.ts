@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
-import { existsSync, readFileSync, watch, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, watch, writeFileSync, mkdirSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { basename, delimiter, dirname, join, relative, resolve } from "node:path";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "kumu-core/errors";
@@ -214,12 +214,13 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string>
 
 /** 書体・画像・custom components を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
 export function deckPages(file: string) {
-  const root = dirname(resolve(file)), s = (v: unknown) => (typeof v === "string" ? v : null);
+  const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
   // 展開前の部品には、組み込みの色名ではない color なども書けるので、本文を色の変換に渡さない。
   const metadata = (p: Dict, _where: string, element: boolean) => element ? {} : Object.fromEntries(
     ["type", "kicker", "num", "title", "lead", "takeaway"].map((k) => [k, p[k]]));
-  return [...specFiles(resolve(file), null, null, false, null, undefined, undefined, metadata)].map(([p, base, where], i) => ({
-    page: i + 1, type: s(p.type) ?? "page", file: relative(root, join(base, basename(where))), kicker: s(p.kicker), num: s(p.num), title: s(p.title), lead: s(p.lead),
+  // realpathSync は symlink/.. を先に正規化するので、OS と同じ順で解く native を使う。
+  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, metadata), ([p], i) => ({
+    page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(read.at(-1)!)), kicker: s(p.kicker), num: s(p.num), title: s(p.title), lead: s(p.lead),
     takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) }));
 }
 

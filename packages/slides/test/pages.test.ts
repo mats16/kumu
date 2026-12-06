@@ -1,6 +1,6 @@
 // kumu pages: lint・render と同じ番号で、ページのファイルと見出しを並べる。
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli.ts";
@@ -66,6 +66,29 @@ test("独自の色名を受け取る部品があっても、展開せずにペ�
       { page: 2, type: "blank", file: "element.json", kicker: null, title: null },
     ]);
     expect((await run(["pages", deck, "--brief"])).split("\n")).toHaveLength(2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("symlink の後に .. がある参照も、実際に読んだファイルを示す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    mkdirSync(join(dir, "real", "sub"), { recursive: true });
+    symlinkSync(join(dir, "real", "sub"), join(dir, "link"), "dir");
+    const w = (f: string, title: string) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title }));
+    w("page.json", "別のページ");
+    w("real/page.json", "読んだページ");
+    symlinkSync(join(dir, "real", "page.json"), join(dir, "alias.json"));
+    const deck = join(dir, "deck.json");
+    writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", pages: [`${dir}/link/../page.json`, "alias.json"] }));
+    const listed = JSON.parse(await run(["pages", deck]));
+    expect(listed.map((p: { file: string }) => p.file)).toEqual([join("real", "page.json"), join("real", "page.json")]);
+    for (const p of listed) expect(JSON.parse(readFileSync(join(dir, p.file), "utf8")).title).toBe(p.title);
+    symlinkSync(dir, join(dir, "root-link"), "dir");
+    expect(JSON.parse(await run(["pages", join(dir, "root-link", "deck.json")]))).toEqual(listed);
+    await expect(run(["pages", join(dir, "missing", "deck.json")])).rejects.toThrow("ファイルがない");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -10,6 +10,7 @@ import { SpecSourceError, type SpecSources } from "./spec/files.ts";
 import type { Presentation, ResolveImage } from "./svg.ts";
 
 export type { DeckInput, Diagnostic, Presentation, ResolveImage };
+export { defineDesign, QUIET_RULES, type Design, type DesignElement, type DesignNode, type ExpandContext } from "./design.ts";
 
 export type CompileOptions = Omit<LoadOpts, "run">;
 export type Compiled = {

@@ -1,11 +1,11 @@
-// 利用者向けのスキル（skills/declarative-docs）の見本とリンクが、今の kumu-docs からずれていないかを見る。
+// 利用者向けのスキル（skills/kumu-docs）の見本とリンクが、今の kumu-docs からずれていないかを見る。
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isDoc } from "../src/cli.ts";
 import { fromMd } from "../src/md.ts";
 
-const SKILL = join(import.meta.dir, "../../../skills/declarative-docs");
+const SKILL = join(import.meta.dir, "../../../skills/kumu-docs");
 
 test("見本の doc.md は kumu が文書として扱い、警告なしに読める", () => {
   const f = join(SKILL, "examples/doc.md");

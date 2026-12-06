@@ -1,0 +1,9 @@
+{"apiVersion": "slides/v1", "kind": "page", "title": "塗りの箱は、書かなければ四角になる",
+ "body": [
+   {"type": "row", "items": [
+     {"type": "card", "title": "カード", "text": "shape を書かないカード"},
+     {"type": "text", "text": "塗りのある文字", "fill": "PANEL"},
+     {"type": "tag", "text": "札"}]},
+   {"type": "row", "items": [
+     {"type": "card", "title": "書いた値が勝つ", "text": "shape: round-rectangle と書いたカード", "shape": "round-rectangle"},
+     {"type": "box", "fill": "ACCENT_SOFT", "h": 1}]}]}

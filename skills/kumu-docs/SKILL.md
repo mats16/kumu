@@ -1,12 +1,12 @@
 ---
-name: declarative-docs
+name: kumu-docs
 description: >-
   Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.md with apiVersion docs/v1), build them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.md and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, or when a folder has a doc.md whose front matter says apiVersion: docs/v1.
 ---
 
 # Building Google Docs from Markdown (kumu)
 
-Write the content in `doc.md` (Markdown with a front matter), then let `kumu` build it in Google Docs. kumu decides fonts, sizes, colors and spacing from named styles and the theme, so doc.md only says what to write. Slides are a separate skill (declarative-slides).
+Write the content in `doc.md` (Markdown with a front matter), then let `kumu` build it in Google Docs. kumu decides fonts, sizes, colors and spacing from named styles and the theme, so doc.md only says what to write. Slides are a separate skill (kumu-slides).
 
 **doc.md is the source of truth.** Fix doc.md and rebuild; never fix the built document by hand. A rebuild replaces the whole body, so edits made in Google Docs are lost.
 
@@ -26,7 +26,7 @@ If it prints 0.2.1 or later, go on. Otherwise install it once with whichever too
 | Bun | `bun add -g @mats16/kumu` |
 | None of these | The standalone binary `kumu-<os>-<arch>` from [GitHub Releases](https://github.com/mats16/kumu/releases): `curl -LO`, `chmod +x`, and move it onto PATH as `kumu` |
 
-The PATH fixes, version pinning and running without installing are in the "Setup" of the declarative-slides skill.
+The PATH fixes, version pinning and running without installing are in the "Setup" of the kumu-slides skill.
 
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.

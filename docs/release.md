@@ -2,14 +2,13 @@
 
 ## 次回のリリースノート
 
+- design: CLI の `--design` と API の `design` で、JSON の部品の既定や組み方を利用者側で拡張できる。Google のデッキには新しい appProperties キー `dslides_design` に名前を記録する。キーのないデッキは `default` として扱い、異なる design への切り替えには `--force` で全ページを組み直す。既存のキーと、既定の出力・ページのハッシュは変わらない。
 - npm のパッケージ名を `@mats16/kumu` にする（`kumu` は既存のパッケージと似すぎるとして npm に拒まれ、0.2.0 は npm に出ていない）。CLI のコマンド名は `kumu` のまま。PyPI・単体バイナリは `kumu` のまま。
 - 非互換: ブラウザーの入口 `@mats16/kumu/browser` を `@mats16/kumu/compile`（`compileDeck`）に改めた。`createRenderer` と描く型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`）は `@mats16/kumu/viewer` から出す。組んだデッキを見せるだけのページは `@mats16/kumu/viewer` だけを読めばよく、組む部品を読み込まない。
 
 同じタグから、単体バイナリ（GitHub Releases）と npm の `@mats16/kumu`、PyPI の `kumu`（wheel）を出す。バイナリはスキルにも git にも入れない。
 
-以下の配布物名と公開手順は、新名称 `kumu` 向け。`v0.1.1` までの配布物は `dslides`（`v0.1.0-rc.2` までは `d2slides`）のままで、リポジトリを改名してもファイル名やコマンド名は変わらない。新名称の最初の版は `v0.2.0`。dslides 0.2.0 は npm・PyPI に出す前だったので、そのタグを消して付け直した。npm は `v0.2.0` で `kumu` の名前を拒んだので、`v0.2.1` から `@mats16/kumu` で出す。
-
-GitHub のリポジトリは `mats16/kumu`（`mats16/declarative-slides` から改名した）。リンク・npm の repository・Trusted Publisher のリポジトリ指定にはこの名前を使う。npm の provenance は repository と公開元のリポジトリが一致しないと止まる。
+GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Trusted Publisher のリポジトリ指定にはこの名前を使う。npm の provenance は repository と公開元のリポジトリが一致しないと止まる。
 
 ## 出すもの
 

@@ -1,4 +1,4 @@
-// スキルの見本（skills/declarative-slides/examples/gallery）を描いた画像を images/<ページのファイル名>.webp に書く。見本か描画を直したら回す:
+// スキルの見本（skills/kumu-slides/examples/gallery）を描いた画像を images/<ページのファイル名>.webp に書く。見本か描画を直したら回す:
 //   bun packages/slides/tools/gen_skill_gallery.ts
 // ファイル名にするのは、ページを足しても並べ替えても、リファレンスの画像の参照がずれないようにするため。
 import { mkdtempSync, readFileSync, renameSync, rmSync, mkdirSync } from "node:fs";
@@ -7,7 +7,7 @@ import { loadDeck, presentationOf } from "../src/engine.ts";
 import { deckFonts, FONTS_DIR, imageResolver } from "../src/html.ts";
 import { renderImages } from "../src/raster.ts";
 
-const dir = join(import.meta.dir, "../../../skills/declarative-slides/examples/gallery");
+const dir = join(import.meta.dir, "../../../skills/kumu-slides/examples/gallery");
 const deck = join(dir, "deck.json");
 const out = join(dir, "images");
 const tmp = mkdtempSync(join(dir, ".gallery-"));

@@ -1,0 +1,88 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "図",
+ "title": "frame に箱を置き、id でつなぐ図",
+ "lead": "座標を書くのは frame の中だけ。線の経路と札の位置は kumu が決める",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    1.15,
+    1
+   ],
+   "valign": "middle",
+   "items": [
+    {
+     "type": "code",
+     "title": "frame の JSON",
+     "fontSize": 10,
+     "text": "{\"type\": \"frame\", \"h\": 2.4, \"items\": [\n {\"type\": \"tag\", \"id\": \"a\", \"text\": \"原稿\",\n  \"x\": 0, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"b\", \"text\": \"kumu\",\n  \"x\": 1.9, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6,\n  \"fill\": \"INVERSE\"},\n {\"type\": \"tag\", \"id\": \"c\", \"text\": \"Google\",\n  \"x\": 3.8, \"y\": 0, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"d\", \"text\": \"SVG\",\n  \"x\": 3.8, \"y\": 1.8, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"arrow\", \"from\": \"a\", \"to\": \"b\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"c\",\n  \"route\": \"bent\", \"label\": \"build\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"d\",\n  \"route\": \"bent\", \"label\": \"render\"}]}"
+    },
+    {
+     "type": "frame",
+     "h": 2.4,
+     "items": [
+      {
+       "type": "tag",
+       "id": "a",
+       "text": "原稿",
+       "x": 0,
+       "y": 0.9,
+       "w": 1.3,
+       "h": 0.6
+      },
+      {
+       "type": "tag",
+       "id": "b",
+       "text": "kumu",
+       "x": 1.9,
+       "y": 0.9,
+       "w": 1.3,
+       "h": 0.6,
+       "fill": "INVERSE"
+      },
+      {
+       "type": "tag",
+       "id": "c",
+       "text": "Google",
+       "x": 3.8,
+       "y": 0,
+       "w": 1.4,
+       "h": 0.6
+      },
+      {
+       "type": "tag",
+       "id": "d",
+       "text": "SVG",
+       "x": 3.8,
+       "y": 1.8,
+       "w": 1.4,
+       "h": 0.6
+      },
+      {
+       "type": "arrow",
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "type": "arrow",
+       "from": "b",
+       "to": "c",
+       "route": "bent",
+       "label": "build"
+      },
+      {
+       "type": "arrow",
+       "from": "b",
+       "to": "d",
+       "route": "bent",
+       "label": "render"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "speakerNotes": "矢印は箱の辺につながり、bent は折れ線になる。from を \"b.right\" のように書くと、出る辺を選べる。"
+}

@@ -29,7 +29,7 @@ export type LoadOpts = {
   themeFromDeck?: Pick<Pages, "masters" | "layouts">;
   /** パス → 中身。ページの JSON・手元の画像・テーマ（とその画像）・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
   files?: Record<string, string | Uint8Array>;
-  /** 組み方（custom components）。プリセットの名前か defineComponents で作ったもの。書かなければ default（docs/custom-components.md） */
+  /** 組み方（custom components）。プリセットの名前か defineComponents で作ったもの。書かなければ default（skills/kumu-slides-custom-components/references/api.md） */
   components?: string | CustomComponents;
 };
 

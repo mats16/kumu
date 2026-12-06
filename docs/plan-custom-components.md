@@ -1,6 +1,6 @@
 # 計画: design を custom components に、kind: component を element に改名する
 
-状態: 実装した（2026-12-06）。エージェントでの確かめ（下の「エージェントで確かめるもの」）は、まだ流していない。使い方は [custom-components.md](custom-components.md)、エージェントが使う前提の決まりは [agent-first.md](agent-first.md) に移した。
+状態: 実装した（2026-12-06）。エージェントでの確かめ（下の「エージェントで確かめるもの」）は、まだ流していない。使い方は [kumu-slides-custom-components](../skills/kumu-slides-custom-components/SKILL.md)、エージェントが使う前提の決まりは [agent-first.md](agent-first.md) に移した。
 
 経緯（同じ日）: はじめは design を components に改める案だった。レビューを受けて、次の 4 点を直した。
 

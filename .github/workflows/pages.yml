@@ -1,4 +1,4 @@
-# 仕組みを説明するデッキ（docs/architecture）を、main の kumu 自身で index.html に組み、GitHub Pages に載せる。描画を直したときも組み直すため、packages の変更でも動かす。
+# 使い方と仕組みを説明するデッキ（docs/architecture）を、main の kumu 自身で index.html に組み、GitHub Pages に載せる。描画を直したときも組み直すため、packages の変更でも動かす。
 name: Pages
 on:
   push:

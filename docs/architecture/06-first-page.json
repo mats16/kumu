@@ -1,0 +1,51 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "1 ページの JSON",
+ "title": "部品と並べ方だけを書いた 1 ページの JSON",
+ "lead": "左の JSON を、このページはそのまま右に描いている",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    0.8,
+    1.6
+   ],
+   "valign": "middle",
+   "items": [
+    {
+     "type": "code",
+     "title": "02-flow.json の body[0]",
+     "fontSize": 10,
+     "code": "{\"type\": \"row\", \"arrows\": true,\n \"items\": [\n  {\"type\": \"card\", \"num\": 1,\n   \"title\": \"取り込む\",\n   \"text\": \"元の形のまま残す\"},\n  {\"type\": \"card\", \"num\": 2,\n   \"title\": \"整える\",\n   \"text\": \"- 型をそろえる\\n- 重複を外す\"},\n  {\"type\": \"card\", \"num\": 3,\n   \"title\": \"集計する\",\n   \"text\": \"毎朝 6 時に更新\"}]}"
+    },
+    {
+     "type": "row",
+     "arrows": true,
+     "items": [
+      {
+       "type": "card",
+       "num": 1,
+       "title": "取り込む",
+       "text": "元の形のまま残す"
+      },
+      {
+       "type": "card",
+       "num": 2,
+       "title": "整える",
+       "text": "- 型をそろえる\n- 重複を外す"
+      },
+      {
+       "type": "card",
+       "num": 3,
+       "title": "集計する",
+       "text": "毎朝 6 時に更新"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "takeaway": "座標も幅も書かないので、文字を直しても並びは崩れない",
+ "speakerNotes": "row は items を横に、幅を等分して並べ、arrows で間に矢印を置く。カードの高さは、いちばん高いカードにそろう。"
+}

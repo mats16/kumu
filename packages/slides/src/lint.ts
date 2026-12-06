@@ -1,4 +1,4 @@
-// 組んだデッキ（presentations.get の形）の点検。規則の一覧は docs/lint.md。
+// 組んだデッキ（presentations.get の形）の点検。規則の一覧は skills/kumu-slides/references/lint.md、作りは docs/lint.md。
 // 規則は 3 層に分ける: json（JSON の文と組み方で決まる）、layout（scene の行と位置で決まる。描く形式によらない）、google（保存したデッキの状態）。
 // 手元のデッキ（localJson）には json・layout を、Google のデッキには 3 層ともかける。結果はデータ（Diagnostic）で返し、CLI と viewer が同じものを見せる。
 import { CLASSIFICATION, COPYRIGHT_PT, FONT, MONO_DEFAULT } from "kumu-core/brand";

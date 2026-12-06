@@ -1,6 +1,6 @@
 # Making a theme from an existing Google Slides deck
 
-Use this when the user wants decks that look like an existing company deck or template (its colors, fonts, and the logo or shapes on its cover and section pages). kumu does not copy that deck. You read it once and write a theme file (`kind: theme`); every deck built with that theme then carries the look, both locally and in Google Slides.
+Use this when the user wants decks that look like an existing company deck or template (its colors, fonts, and the logo or shapes on its cover and section pages). kumu does not copy that deck. You read it once and write a theme file (`kind: theme`); every deck built with that theme then carries the look, both locally and in Google Slides. Every key a theme file takes is in [themes.md](themes.md).
 
 Copy this checklist and check off each step as you go.
 

@@ -1,0 +1,100 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "流れ",
+ "title": "書く・点検する・描く・見るを手元で回す流れ",
+ "lead": "Google を呼ばないので、直すたびにすぐ確かめられる",
+ "body": [
+  {
+   "type": "frame",
+   "h": 2.6,
+   "items": [
+    {
+     "type": "tag",
+     "id": "a",
+     "text": "① JSON を書く<br>1 ページ 1 ファイル",
+     "x": 0,
+     "y": 0.6,
+     "w": 2.5,
+     "h": 0.9,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "b",
+     "text": "② lint<br>JSON・行・位置を点検",
+     "x": 3.2,
+     "y": 0.6,
+     "w": 2.5,
+     "h": 0.9,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "c",
+     "text": "③ render<br>WebP に描く",
+     "x": 6.4,
+     "y": 0.6,
+     "w": 2.5,
+     "h": 0.9,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "d",
+     "text": "④ 画像を見る<br>余白・密度・伝わるか",
+     "x": 9.6,
+     "y": 0.6,
+     "w": 2.5,
+     "h": 0.9,
+     "fill": "INVERSE"
+    },
+    {
+     "type": "tag",
+     "id": "e",
+     "text": "⑤ build<br>Google Slides に組む",
+     "x": 9.6,
+     "y": 1.9,
+     "w": 2.5,
+     "h": 0.7,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "arrow",
+     "from": "a",
+     "to": "b"
+    },
+    {
+     "type": "arrow",
+     "from": "b",
+     "to": "c"
+    },
+    {
+     "type": "arrow",
+     "from": "c",
+     "to": "d"
+    },
+    {
+     "type": "arrow",
+     "from": "d.top",
+     "to": "a.top",
+     "color": "ACCENT",
+     "label": "直したら ① へ"
+    },
+    {
+     "type": "arrow",
+     "from": "d",
+     "to": "e",
+     "dash": true,
+     "label": "仕上がったら"
+    }
+   ]
+  },
+  {
+   "type": "code",
+   "title": "ターミナル",
+   "code": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n$ kumu render deck.json --copyright \"© 2026 Example\" --out render\nrender/p-01.webp … p-12.webp"
+  }
+ ],
+ "speakerNotes": "画像で読めてから、頼まれたときだけ Google に組む。"
+}

@@ -1,0 +1,51 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "解く",
+ "title": "組む前に、場所と直し方を返して止める spec",
+ "lead": "spec/ が JSON を確かめ、内部で使う形に解いてから置く層へ渡す",
+ "body": [
+  {
+   "type": "row",
+   "arrows": true,
+   "items": [
+    {
+     "type": "card",
+     "num": 1,
+     "title": "キーと型",
+     "text": "知らないキーは近い名前を添えて止める"
+    },
+    {
+     "type": "card",
+     "num": 2,
+     "title": "色の役割",
+     "text": "役割の名前を内部の名前にする"
+    },
+    {
+     "type": "card",
+     "num": 3,
+     "title": "既定値",
+     "text": "書いていないキーを埋める"
+    },
+    {
+     "type": "card",
+     "num": 4,
+     "title": "置く層へ",
+     "text": "解いた形を design に渡す",
+     "fill": "ACCENT_SOFT"
+    }
+   ]
+  },
+  {
+   "type": "code",
+   "title": "ターミナル",
+   "fontSize": 11,
+   "code": "$ kumu lint deck.json --copyright …\n02-flow.json.body[0].items[0]（card）: 知らないキー txt（近いもの: text。書けるもの: …）"
+  }
+ ],
+ "takeaway": {
+  "text": "止まる場所は、いつも元の JSON の場所",
+  "subtitle": "custom components が生んだ部品でも、生んだ元の部品を指す"
+ },
+ "source": "[fixtures/slides/schema.json](https://github.com/mats16/kumu/blob/main/fixtures/slides/schema.json)"
+}

@@ -1,0 +1,104 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "ファイル",
+ "title": "deck.json はページのファイルを順に並べるだけ",
+ "lead": "1 ページを 1 ファイルに書き、pages の順がページの順になる",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    1.1,
+    1
+   ],
+   "items": [
+    {
+     "type": "frame",
+     "h": 3.2,
+     "items": [
+      {
+       "type": "tag",
+       "id": "deck",
+       "text": "deck.json",
+       "x": 0,
+       "y": 1.25,
+       "w": 1.8,
+       "h": 0.7,
+       "fill": "INVERSE"
+      },
+      {
+       "type": "tag",
+       "id": "p1",
+       "text": "01-cover.json",
+       "x": 2.9,
+       "y": 0,
+       "w": 3.2,
+       "h": 0.55,
+       "fill": "CARD"
+      },
+      {
+       "type": "tag",
+       "id": "p2",
+       "text": "02-flow.json",
+       "x": 2.9,
+       "y": 0.85,
+       "w": 3.2,
+       "h": 0.55,
+       "fill": "CARD"
+      },
+      {
+       "type": "tag",
+       "id": "p3",
+       "text": "03-plan.json",
+       "x": 2.9,
+       "y": 1.7,
+       "w": 3.2,
+       "h": 0.55,
+       "fill": "CARD"
+      },
+      {
+       "type": "tag",
+       "id": "p4",
+       "text": "appendix/deck.json<br>デッキも入れ子にできる",
+       "x": 2.9,
+       "y": 2.45,
+       "w": 3.2,
+       "h": 0.75,
+       "fill": "ACCENT_SOFT"
+      },
+      {
+       "type": "arrow",
+       "from": "deck.right",
+       "to": "p1.left"
+      },
+      {
+       "type": "arrow",
+       "from": "deck.right",
+       "to": "p2.left"
+      },
+      {
+       "type": "arrow",
+       "from": "deck.right",
+       "to": "p3.left"
+      },
+      {
+       "type": "arrow",
+       "from": "deck.right",
+       "to": "p4.left"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "title": "deck.json",
+     "fontSize": 11,
+     "code": "{\"apiVersion\": \"slides/v1\", \"kind\": \"deck\",\n \"name\": \"データ基盤の見直し\",\n \"theme\": \"navy\",\n \"pages\": [\n  \"01-cover.json\",\n  \"02-flow.json\",\n  \"03-plan.json\",\n  \"appendix/deck.json\"]}"
+    }
+   ]
+  }
+ ],
+ "takeaway": {
+  "text": "ページを足す・入れ替えるのは pages の 1 行",
+  "subtitle": "直したページだけが、Google でも組み直される"
+ }
+}

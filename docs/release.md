@@ -7,7 +7,7 @@
 - 非互換: `LoadOpts.deck`（`CompileOptions.deck`）を `themeFromDeck` に改めた。Google のデッキの masters・layouts からテーマを取り出して組む値で、ページの中身は `loadDeck`・`compileDeck` の第 1 引数のまま。`{ deck: { masters, layouts } }` は `{ themeFromDeck: { masters, layouts } }` と書く（`deck` を渡すと止まる）。
 - 非互換: テーマの `cover`・`divider` は、会社のテンプレートのレイアウトの名前でなく、表紙・扉のパターンの定義（`pageLayout`・`tone`・`backgroundColor`）の並びになった。`layout`・`w`・文字列の形は書けない。どのパターンも Blank のレイアウトで作り、地の色を塗る。レイアウトの目印（`ai-deck-factory layout=…`）は書かず、読まない。
 - テーマの版面の領域に既定の中身（`areas` の `content`。どの表紙にも出るロゴなど）を書ける。画像のパスはテーマのファイルから。書かなければ出力は変わらない。組み込みのテーマのデッキは、要求もページのハッシュも変わらない。
-- custom components: CLI の `--components` と API の `components`（`defineComponents`）で、組み込みの部品の既定を変えたり、部品を足したりできる（docs/custom-components.md、スキルは skills/kumu-slides-custom-components）。Google のデッキには新しい appProperties キー `kumu_components` に名前を記録する。キーのないデッキは `default` として扱い、異なる custom components への切り替えには `--force` で全ページを組み直す。既定の出力・ページのハッシュは変わらない。
+- custom components: CLI の `--components` と API の `components`（`defineComponents`）で、組み込みの部品の既定を変えたり、部品を足したりできる（skills/kumu-slides-custom-components）。Google のデッキには新しい appProperties キー `kumu_components` に名前を記録する。キーのないデッキは `default` として扱い、異なる custom components への切り替えには `--force` で全ページを組み直す。既定の出力・ページのハッシュは変わらない。
 - 非互換: 要素 1 つのファイルの `"kind": "component"` を `"kind": "element"` に改めた。ファイルでは kind が要るので、v0.2.1 までに書いた要素 1 つのファイルは、どれも kind を直す（`apiVersion`・`kind` のないオブジェクトを API に直接渡すときは変わらない）。
 - 非互換: CLI は知らないオプションで止まる（`知らないオプション: --x`。近い名前があれば示す）。今までは黙って捨てていたので、書き損じたオプションのまま組んでいた。
 - CLI の組むときの値を環境変数でも渡せる（`KUMU_THEME_FILE`・`KUMU_ASSETS`・`KUMU_FONTS`・`KUMU_COMPONENTS`・`KUMU_BROWSER`、文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が勝つ。

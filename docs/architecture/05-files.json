@@ -92,7 +92,7 @@
      "type": "code",
      "title": "deck.json",
      "fontSize": 11,
-     "text": "{\"apiVersion\": \"slides/v1\", \"kind\": \"deck\",\n \"name\": \"データ基盤の見直し\",\n \"theme\": \"navy\",\n \"pages\": [\n  \"01-cover.json\",\n  \"02-flow.json\",\n  \"03-plan.json\",\n  \"appendix/deck.json\"]}"
+     "code": "{\"apiVersion\": \"slides/v1\", \"kind\": \"deck\",\n \"name\": \"データ基盤の見直し\",\n \"theme\": \"navy\",\n \"pages\": [\n  \"01-cover.json\",\n  \"02-flow.json\",\n  \"03-plan.json\",\n  \"appendix/deck.json\"]}"
     }
    ]
   }

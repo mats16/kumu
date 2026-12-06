@@ -49,7 +49,7 @@
      "type": "code",
      "title": "ターミナル",
      "fontSize": 11,
-     "text": "$ kumu render deck.json --copyright … --out render\n  全ページを 800×450 の WebP に\n$ kumu render deck.json … --pages 3 --size large\n  細部を 1600×900 で\n$ kumu render deck.json … --pages 3,5 --base64\n  画像を JSON で受け取る（エージェント向け）\n$ kumu serve deck.json --copyright …\n  JSON を保存するたびにブラウザーで描き直す"
+     "code": "$ kumu render deck.json --copyright … --out render\n  全ページを 800×450 の WebP に\n$ kumu render deck.json … --pages 3 --size large\n  細部を 1600×900 で\n$ kumu render deck.json … --pages 3,5 --base64\n  画像を JSON で受け取る（エージェント向け）\n$ kumu serve deck.json --copyright …\n  JSON を保存するたびにブラウザーで描き直す"
     }
    ]
   }

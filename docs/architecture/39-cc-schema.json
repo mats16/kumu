@@ -20,7 +20,7 @@
        "type": "code",
        "title": "ターミナル",
        "fontSize": 10,
-       "text": "$ kumu schema --brief --components ./components.ts\n…\ncallout: text*（記法） tone（info|warn）\npanel: title*（文字） items*（部品の並び）"
+       "code": "$ kumu schema --brief --components ./components.ts\n…\ncallout: text*（記法） tone（info|warn）\npanel: title*（文字） items*（部品の並び）"
       }
      ]
     },
@@ -36,7 +36,7 @@
        "type": "code",
        "title": "ターミナル",
        "fontSize": 10,
-       "text": "$ kumu lint deck.json … --components ./components.ts\n02-callout.json.body[0].items[1]（callout）\n  .tone: \"danger\" は書けない（info・warn）"
+       "code": "$ kumu lint deck.json … --components ./components.ts\n02-callout.json.body[0].items[1]（callout）\n  .tone: \"danger\" は書けない（info・warn）"
       }
      ]
     }

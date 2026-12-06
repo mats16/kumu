@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
-import { existsSync, readFileSync, realpathSync, watch, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, watch, writeFileSync, mkdirSync, type FSWatcher } from "node:fs";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { delimiter, dirname, join, relative, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "kumu-core/errors";
-import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
+import { loadDeck, loadDeckWithReads, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
 import { PRESETS, resolveComponents, type CustomComponents } from "./custom-components.ts";
 import { pathToFileURL } from "node:url";
 import { ApiError } from "./google/auth.ts";
@@ -20,7 +20,7 @@ import { inspect } from "./google/pages.ts";
 import { thumbnails } from "./google/thumbs.ts";
 import { compare, googleReference, readReference } from "./compare.ts";
 import { deckThemeTools } from "./google/tools.ts";
-import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlSlides, imageResolver } from "./html.ts";
+import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlLoaded, htmlSlides, imageResolver } from "./html.ts";
 import { createDeck } from "./create.ts";
 import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
@@ -336,29 +336,61 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
 }
 
-/** deck.json のフォルダの JSON が変わったら描き直し、開いているページに SSE で知らせる。 */
+/** deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直し、開いているページに SSE で知らせる。 */
 async function serve(a: Args): Promise<void> {
   need(a, 2);
-  const file = resolve(a.pos[1]!);
-  let page = "", error = "";
+  const file = resolve(a.pos[1]!), root = dirname(file);
+  let page = "", error = "", read = new Set<string>();
   const clients = new Set<import("node:http").ServerResponse>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const watching = new Map<string, { watcher: FSWatcher; id: string; recursive: boolean }>();
+  const look = (dir: string, recursive: boolean): void => {
+    // まだないフォルダの作成も拾い、src を直すだけでエラーから復帰する
+    while (!existsSync(dir)) { dir = dirname(dir); recursive = true; }
+    const st = statSync(dir, { bigint: true }), id = `${st.dev}:${st.ino}`, previous = watching.get(dir);
+    if (previous?.id === id && (previous.recursive || !recursive)) return;
+    previous?.watcher.close();
+    // 保存で入れ替わるファイルは見張りが外れるので、フォルダを見張ってパスで選ぶ
+    const watcher = watch(dir, { recursive }, (_, f) => {
+      const p = f ? join(dir, String(f)) : "";
+      if (f && !(recursive && p.endsWith(".json")) && ![...read].some((src) => src === p || src.startsWith(p + sep))) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(make, 150);
+    });
+    watching.set(dir, { watcher, id, recursive });
+  };
+  const dependencies = (): void => {
+    // リンクの付け替えと実体の編集の両方を拾う。まだない参照先は、書いたパスのまま見張る。
+    for (const p of [...read]) {
+      try { read.add(realpathSync.native(p)); } catch { /* 欠落・不正な参照先も修復を待つ */ }
+    }
+    for (const p of read) {
+      const r = relative(root, p);
+      if (r.startsWith(".." + sep) || isAbsolute(r)) {
+        const dir = dirname(p);
+        look(dir, false);
+        look(dirname(dir), false); // 生成物のフォルダ自体が入れ替わったら、次の組版で監視を付け直す
+      }
+    }
+  };
   const make = serializedRebuild(async () => {
+    const attempted = new Set<string>();
     try {
+      const l = await loadDeckWithReads(file, loadOpts(a), attempted);
+      read = attempted;
+      dependencies();
       // 描き直しを知らせる小さなスクリプトを、CSP のハッシュに載せずに足せないので、別の URL（/events）を読むだけの script を外のファイルにする
-      page = (await htmlSlides(file, { ...loadOpts(a), fontsDir: fontsDir(a) })).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
+      page = (await htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) })).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
       error = "";
     } catch (e) {
+      for (const p of attempted) read.add(p);
+      dependencies();
       error = (e as Error).message;
     }
     for (const c of clients) c.write("data: reload\n\n");
   });
+  look(root, true);
   await make();
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  watch(dirname(file), { recursive: true }, (_, f) => {
-    if (!f || !String(f).endsWith(".json")) return;
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(make, 150);
-  });
   const port = Number(one(a, "--port") ?? 8080);
   const server = createServer((req, res) => {
     if (req.url === "/events") {

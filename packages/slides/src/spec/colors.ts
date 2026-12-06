@@ -17,7 +17,7 @@ function walk(o: unknown, f: (c: string, key: string, loc: string) => string, lo
   // fromEntries は __proto__ のキーも自身のキーとして残す（代入だとプロトタイプになり、知らないキーとして止められない）
   const out: Obj = Object.fromEntries(Object.entries(o as Obj).map(([k, v]) => {
     const at = `${loc}.${k}`;
-    if (k === "raw") return [k, v];
+    if (k === "raw" || (k === "json" && (o as Obj).type === "code")) return [k, v];
     if (COLOR_KEYS.has(k) && typeof v === "string") return [k, f(v, k, at)];
     if (k === "fills" && Array.isArray(v)) return [k, v.map((x, i) => (Array.isArray(x) && typeof x[2] === "string" ? x.map((c, j) => j === 2 ? f(c, "fills", `${at}[${i}][2]`) : c) : x))];
     return [k, walk(v, f, at)];

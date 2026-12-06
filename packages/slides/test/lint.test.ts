@@ -91,7 +91,7 @@ test("出典のリンクは指摘された本文に付けるか、本文から s
 
 test("和文を含む code は本文の行数に数えず、8 行を超える本文は数える（手元と保存済みの Google）", async () => {
   const lines = (n: number, s: string) => Array.from({ length: n }, (_, k) => `${s}${k}`).join("\n");
-  const body = [{ type: "code", text: lines(12, "{\"title\": \"見出し") }, { type: "code", text: lines(12, "和文だけの行") }];
+  const body = [{ type: "code", code: lines(12, "{\"title\": \"見出し") }, { type: "code", code: lines(12, "和文だけの行") }];
   const pages = [{ type: "page", title: "コード", body }, { type: "page", title: "本文", lead: "リード", body: [{ type: "text", text: lines(12, "本文の行") }] }];
   const load = (run: string) => loadDeck(pages, { ...OPTS, run });
   const l = await load("r0"), p = presentationOf(l), g = presentationOf(await load("r1"));

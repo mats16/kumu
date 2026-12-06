@@ -113,8 +113,12 @@ export async function fixLines(dir: string, l: Loaded): Promise<FontFile[]> {
 /** JSON のページ（ファイルのパスか値）から、そのまま開ける index.html の中身を作る（組む・書体・画像・lint をまとめて行う）。
  * fontsDir は書体を置くフォルダ（既定 ~/.cache/kumu/fonts。なければ Google Fonts から取る） */
 export async function htmlSlides(input: DeckInput, o: Partial<LoadOpts> & { fontsDir?: string; title?: string } = {}): Promise<string> {
+  return htmlLoaded(await loadDeck(input, { ...o, copyright: o.copyright ?? "" }), o);
+}
+
+/** 組んだデッキ l の index.html の中身（serve は l.deck.readFiles を見張るので、組むのと分ける） */
+export async function htmlLoaded(l: Loaded, o: Partial<LoadOpts> & { fontsDir?: string; title?: string } = {}): Promise<string> {
   const opts = { ...o, copyright: o.copyright ?? "" };
-  const l = await loadDeck(input, opts);
   // CLI の行（Google と同じ行）の切れ目に \v を入れて渡す。ブラウザーは \v で改行し、自分の字幅で収まらないときだけさらに折り返す
   const fonts = await fixLines(o.fontsDir ?? FONTS_DIR, l);
   const p0 = presentationOf(l) as Presentation;

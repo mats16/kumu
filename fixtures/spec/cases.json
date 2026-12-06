@@ -13451,7 +13451,7 @@
      "items": [
       {
        "type": "code",
-       "text": "$ uv run a.py\n出力\n$ ls",
+       "code": "$ uv run a.py\n出力\n$ ls",
        "title": "zsh",
        "highlightLines": [
         2
@@ -14475,7 +14475,7 @@
    "body": [
     {
      "type": "code",
-     "text": "a",
+     "code": "a",
      "highlightLines": [
       1,
       2

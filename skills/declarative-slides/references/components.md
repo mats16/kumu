@@ -345,7 +345,7 @@ The image keeps its aspect ratio; it is never stretched. The size follows from w
 | Neither, in the body | The body width, `h` from the ratio |
 | Neither, in `areas` | The whole area (use `fit: "cover"` to fill it) |
 
-As the last item of the body, an image without `h` shrinks to the height left in the body instead of running off the page. This also applies when only `w` is written; with `contain`, the visible image becomes narrower to keep its aspect ratio.
+When positive height remains in the body, its last image without `h` is capped to that remaining height. This also applies when only `w` is written; with `contain`, the visible image becomes narrower to keep its aspect ratio. If earlier content has filled the body, the image keeps its inferred height and produces an overflow warning; move content to another slide.
 
 Local files can be PNG, JPEG, GIF or SVG. For `https://` images the ratio is unknown: write `w` and `h`, and `cover` is drawn locally with the overflow cut but without exact crop values. Card and list marks (`image` key) are drawn at a fixed square size.
 

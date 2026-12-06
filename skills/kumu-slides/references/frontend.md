@@ -23,6 +23,8 @@ This reference targets the upcoming release. Use the install and CDN examples be
 
 On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kumu`) returns the contents of one self-contained `index.html`, the same as `kumu html`: fonts, images and lint results embedded. It also takes the JSON value itself; paths inside it and `assetsDirs` then resolve from the current directory.
 
+In the next release after 0.3.1, `loadDeck`, `compileDeck` and `htmlSlides` accept `logWarnings: false` to collect build warnings without also printing them to stderr. Warnings remain in `loadDeck`'s `deck.warnings` and `deck.warningSources`, or in the compiled/viewer diagnostics. The default is `true`.
+
 Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`).
 
 ## Show a deck compiled ahead of time (lightest)

@@ -252,7 +252,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       const mark = google ? deckTheme(google) : null;
       const theme = loadTheme(mark, loadOpts(a).themeFiles);
       const opts = google && theme ? targetOpts(a, google, a.pos[1]!).o : loadOpts(a);
-      const l = await loadDeck(a.pos[1]!, opts), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
+      const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
       const ds = await deckLint(a, l, p, google, fonts, theme ? [mark!, theme] : undefined);
       const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
       const over = sel?.filter((x) => x > n) ?? [];
@@ -260,7 +260,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       // デッキ全体を見る規則（見出しの数・表紙・扉・章）のため、点検は全ページで行い、出すものだけを絞る
       const shown = sel ? ds.filter((d) => d.page === 0 || sel.includes(d.page)) : ds;
       if (a.bools.has("--brief")) out(lintLines(shown));
-      else out({ file: a.pos[1], slides: l.deck.slides.length, ...(sel ? { pages: sel } : {}), diagnostics: shown });
+      else out({ file: a.pos[1], slides: sel ? n : l.deck.slides.length, ...(sel ? { pages: sel } : {}), diagnostics: shown });
       // 黙って 0 で終わると、デッキ全体が直ったと読み違えるため
       const hidden = ds.filter((d) => d.severity === "error" && !shown.includes(d));
       if (hidden.length) console.error(`ほかのページに error が ${hidden.length} 件（${[...new Set(hidden.map((d) => `p${d.page}`))].join(", ")}）。--pages を外すと出る`);

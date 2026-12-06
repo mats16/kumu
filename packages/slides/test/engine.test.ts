@@ -5,12 +5,30 @@ import { join } from "node:path";
 import { segment } from "kumu-core/budoux";
 import { state } from "kumu-core/text";
 import { loadDeck, presentationOf } from "../src/engine.ts";
+
 import { compileDeck } from "../src/compile-deck.ts";
 import { specimen, theme } from "../src/create.ts";
 import { useBrand } from "../src/theme.ts";
 
 const root = join(import.meta.dir, "../../..");
 const read = (theme: string, f: string) => JSON.parse(readFileSync(join(root, "fixtures/slides", theme, f), "utf8"));
+
+
+test("警告を stderr に出さなくても記録と組む要求を保ち、別の組版の出力を止めない", async () => {
+  const print = console.error, logs: string[] = [];
+  console.error = (...args: unknown[]) => { logs.push(args.join(" ")); };
+  try {
+    const input = { apiVersion: "slides/v1", kind: "page", type: "page", title: "長い見出し".repeat(20), body: [] };
+    const [silent, normal] = await Promise.all([false, undefined].map((logWarnings) => loadDeck(input, { copyright: "© Example", run: "warn", logWarnings })));
+    expect(silent!.deck.warnings.length).toBeGreaterThan(0);
+    expect(silent!.deck.warnings).toEqual(normal!.deck.warnings);
+    expect(silent!.deck.warningSources).toEqual(normal!.deck.warningSources);
+    expect(silent!.requests).toEqual(normal!.requests);
+    expect(logs).toEqual(normal!.deck.warnings.map((w) => `警告: ${w}`));
+  } finally {
+    console.error = print;
+  }
+});
 
 for (const theme of ["navy", "white", "blue"])
   test(`deck.json → requests（${theme}）`, async () => {

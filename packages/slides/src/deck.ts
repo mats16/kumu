@@ -156,10 +156,13 @@ export class Deck {
   /** 組んだ custom components の名前（Google のデッキの appProperties の kumu_components に残す） */
   components = "default";
 
-  constructor(name: string, o: { run?: string; radius?: number } = {}) {
+  private logWarnings: boolean;
+
+  constructor(name: string, o: { run?: string; radius?: number; logWarnings?: boolean } = {}) {
     this.name = name;
     this.run = o.run ?? newRun();
     this.radius = o.radius ?? CORNER_RADIUS;
+    this.logWarnings = o.logWarnings ?? true;
   }
 
   oid(): string {
@@ -173,7 +176,7 @@ export class Deck {
     this.warningSources.push({ page: this.slides.length, message: msg, where });
     msg = `[p${this.slides.length}] ${msg}`;
     this.warnings.push(msg);
-    console.error("警告:", msg);
+    if (this.logWarnings) console.error("警告:", msg);
   }
 
   // ---- ページ ----
@@ -730,7 +733,7 @@ export class Deck {
 }
 
 /** make でデッキを組み、finish まで済ませる。文節の切れ目は kumu-core/text の state.phrases にあるものを使う（phrasePrefetch は呼ぶ側が先に回す）。 */
-export function makeDeck(make: (d: Deck) => void, name: string, o: { run?: string; radius?: number } = {}): Deck {
+export function makeDeck(make: (d: Deck) => void, name: string, o: { run?: string; radius?: number; logWarnings?: boolean } = {}): Deck {
   const d = new Deck(name, o);
   for (const w of state.layoutWarns) d.warn(w);
   make(d);

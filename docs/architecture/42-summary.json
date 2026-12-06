@@ -1,0 +1,34 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "まとめ",
+ "title": "書くのは中身だけ、そろえるのは仕組みの側",
+ "body": [
+  {
+   "type": "list",
+   "items": [
+    {
+     "title": "宣言的な JSON",
+     "text": "何をどの部品で見せるかだけを書き、位置と色の値はテーマと kumu が決める"
+    },
+    {
+     "title": "手元で速く確かめる",
+     "text": "lint と WebP の画像で、Google を呼ばずに直して見る周回を回す"
+    },
+    {
+     "title": "1 つの設計の層",
+     "text": "Google への要求と手元の描画が、同じ配置の値と同じ行から分かれる"
+    },
+    {
+     "title": "測って決めた値",
+     "text": "描き方の値は Google の画像との画素の比べで選び、fixtures で固定する"
+    },
+    {
+     "title": "足せる部品",
+     "text": "custom components が組む前に JSON を書き換え、レイアウトと一致はそのまま効く"
+    }
+   ]
+  }
+ ],
+ "source": "[github.com/mats16/kumu](https://github.com/mats16/kumu)"
+}

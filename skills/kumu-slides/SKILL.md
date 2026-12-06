@@ -75,7 +75,7 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
   |---|---|
   | Change this page or this deck only (「このページの箱を四角に」「このページのデザインを整えて」) | This skill: write the keys on those pages |
   | Change the default for every deck from now on, or add a team or company component (「うちの資料は箱をいつも四角に」「会社の callout を足したい」) | kumu-slides-custom-components |
-  | Colors, fonts, template (「ブランドの色にしたい」) | The theme file (`--theme-file`) |
+  | Colors, fonts, template (「ブランドの色にしたい」) | The theme file (`--theme-file`, [references/themes.md](references/themes.md)) |
   | Says what (「箱を四角にしたい」) but not for whom | Ask: this page only, or every deck from now on? |
   | Which components exist (「使える部品を教えて」) | `kumu schema --brief` and [references/components.md](references/components.md) |
 - A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).
@@ -86,7 +86,7 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 kumu lint deck.json --copyright "…"
 ```
 
-- Read `diagnostics` in the output. If there is any `severity: "error"`, the exit code is 1. Always fix errors. A warn may stay if there is a reason, but tell the user which ones you left.
+- Read `diagnostics` in the output. If there is any `severity: "error"`, the exit code is 1. What each rule checks and every field of a finding: [references/lint.md](references/lint.md). Always fix errors. A warn may stay if there is a reason, but tell the user which ones you left.
 - `where` (for example `02-flow.json.body[0].items[1]`) is the place to fix. `estimate: true` means a prediction, so confirm it in the images of step 4.
 - After fixing one page, look at that page only: `kumu lint deck.json --copyright "…" --pages 3 --brief`. `--pages` (1-based, comma-separated, as in render) still checks the whole deck but prints only those pages plus deck-wide diagnostics (`page: 0`, shown as `deck`); the exit code is 1 only if an error remains among them, and errors on other pages are counted in one line on stderr (`ほかのページに error が 2 件（p7, p12）`). `--brief` prints one diagnostic per line (`page severity rule where message`, `-` for no `where`) instead of JSON. Run lint once without `--pages` before handing the deck back.
 - If the JSON itself is wrong, the command stops with a Japanese error before any diagnostics (`<file>.body[0]（row）: 知らないキー h（書けるもの: …）`; for a near miss it adds `近いもの: <key>`). It names the place and the allowed values; fix it to match.

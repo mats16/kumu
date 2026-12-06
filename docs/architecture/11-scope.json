@@ -1,0 +1,76 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "宣言できる範囲",
+ "title": "JSON に書くこと、kumu が決めること、外から渡すこと",
+ "body": [
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "card",
+     "icon": "tabler:pencil",
+     "title": "JSON に書く",
+     "items": [
+      {
+       "title": "中身",
+       "text": "ページの順、各ページの結論、言葉と数"
+      },
+      {
+       "title": "部品と並べ方",
+       "text": "card・table・row など"
+      },
+      {
+       "title": "色",
+       "text": "役割の名前（ACCENT・PANEL）"
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "icon": "tabler:cpu",
+     "title": "kumu が決める",
+     "fill": "ACCENT_SOFT",
+     "items": [
+      {
+       "title": "位置と大きさ",
+       "text": "部品と矢印の置き場所を中身から"
+      },
+      {
+       "title": "改行",
+       "text": "文節で切り、禁則を守る"
+      },
+      {
+       "title": "色の値",
+       "text": "テーマから。文字の色は地から"
+      }
+     ]
+    },
+    {
+     "type": "card",
+     "icon": "tabler:plug",
+     "title": "外から渡す",
+     "items": [
+      {
+       "title": "テーマ",
+       "text": "色・書体・版面・表紙の装飾"
+      },
+      {
+       "title": "custom components",
+       "text": "部品の既定と、会社の部品"
+      },
+      {
+       "title": "組むときの値",
+       "text": "著作権表示・社名・Google のトークン"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "fill": "PANEL",
+   "text": "JSON で書けない形（code の地、新しい線の種類）は kumu 本体に足す。raw は最後の手段で、lint が指摘に出す"
+  }
+ ]
+}

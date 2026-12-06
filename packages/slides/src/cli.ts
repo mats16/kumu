@@ -35,7 +35,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   手元（Google を呼ばない）:
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
-    lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief]   JSON・配置の点検と組むときの警告（docs/lint.md）。--presentation は保存したデッキに
+    lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
@@ -63,7 +63,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts。KUMU_FONTS）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --components <名前|パス>   組み方（custom components。KUMU_COMPONENTS）。プリセットの名前か、defineComponents で作った custom components を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
-                           書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（docs/custom-components.md）
+                           書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（skills/kumu-slides-custom-components/references/api.md）
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; components?: string | CustomComponents };

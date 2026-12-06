@@ -1,0 +1,65 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "できること",
+ "title": "既定を変える・部品を足す・入れ物を作る",
+ "lead": "どれも、要素を受け取って組み込みの部品の要素を返す expand で書く",
+ "body": [
+  {
+   "type": "grid",
+   "columns": 3,
+   "gap": 0.16,
+   "items": [
+    {
+     "type": "text",
+     "text": "**① 既定を変える**",
+     "fontSize": 14
+    },
+    {
+     "type": "text",
+     "text": "**② 部品を足す**",
+     "fontSize": 14
+    },
+    {
+     "type": "text",
+     "text": "**③ 入れ物を作る**",
+     "fontSize": 14
+    },
+    {
+     "type": "text",
+     "text": "書いていないキーを埋める。ページに書いた値が勝つ",
+     "fontSize": 11,
+     "color": "MUTED"
+    },
+    {
+     "type": "text",
+     "text": "足したキー（tone）は expand の中で使い切る",
+     "fontSize": 11,
+     "color": "MUTED"
+    },
+    {
+     "type": "text",
+     "text": "中に書いた部品も、同じ custom components で書き換える",
+     "fontSize": 11,
+     "color": "MUTED"
+    },
+    {
+     "type": "code",
+     "fontSize": 10,
+     "text": "box: {\n  expand: (e) => ({\n    shape: \"rectangle\",\n    ...e })}"
+    },
+    {
+     "type": "code",
+     "fontSize": 10,
+     "text": "callout: {\n  schema: {\n    required: { text: \"markup\" },\n    optional: { tone: [\"info\", \"warn\"] }},\n  expand: ({ tone, ...e }) => ({\n    ...e, type: \"text\",\n    fill: tone === \"warn\"\n      ? \"ACCENT_SOFT\" : \"PANEL\" })}"
+    },
+    {
+     "type": "code",
+     "fontSize": 10,
+     "text": "panel: {\n  schema: { required: {\n    title: \"string\",\n    items: \"elements\" }},\n  expand: (e) => ({\n    type: \"stack\", items: [\n      { type: \"text\", text: e.title,\n        bold: true },\n      ...e.items ]})}"
+    }
+   ]
+  }
+ ],
+ "takeaway": "幅も座標も知らずに書けるので、どのページに置いても崩れない"
+}

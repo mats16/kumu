@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli.ts";
+import { defineComponents } from "../src/compile-deck.ts";
+import { loadDeck } from "../src/engine.ts";
 
 const print = console.log;
 afterEach(() => { console.log = print; });
@@ -39,6 +41,31 @@ test("入れ子のデッキを展開し、起点の deck.json からのファイ
       `p3  blank    ${join("appendix", "x.json")}  ${"  "}`,
       "p4  page     04-page.json     効果  半分になった",
     ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("独自の色名を受け取る部品があっても、展開せずにページ情報を読む", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    const status = { type: "status", color: "success" };
+    const deck = join(dir, "deck.json");
+    writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "独自の色名", pages: ["page.json", "element.json"] }));
+    writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", kicker: "分類", title: "見出し", body: [{ type: "row", items: [status] }] }));
+    writeFileSync(join(dir, "element.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "element", ...status }));
+    const components = defineComponents({ name: "status", components: {
+      status: { schema: { required: { color: ["success", "error"] } }, expand: () => ({ type: "text", text: "正常", fill: "PANEL" }) },
+    } });
+    const compiled = await loadDeck(deck, { copyright: "", components });
+    expect(compiled.deck.slides).toHaveLength(2);
+    const listed = JSON.parse(await run(["pages", deck, "--components", join(dir, "missing.ts")]));
+    expect(listed.map(({ page, type, file, kicker, title }: Record<string, unknown>) => ({ page, type, file, kicker, title }))).toEqual([
+      { page: 1, type: "page", file: "page.json", kicker: "分類", title: "見出し" },
+      { page: 2, type: "blank", file: "element.json", kicker: null, title: null },
+    ]);
+    expect((await run(["pages", deck, "--brief"])).split("\n")).toHaveLength(2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -215,7 +215,10 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string>
 /** 書体・画像・custom components を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
 export function deckPages(file: string) {
   const root = dirname(resolve(file)), s = (v: unknown) => (typeof v === "string" ? v : null);
-  return [...specFiles(resolve(file))].map(([p, base, where], i) => ({
+  // 展開前の部品には、組み込みの色名ではない color なども書けるので、本文を色の変換に渡さない。
+  const metadata = (p: Dict, _where: string, element: boolean) => element ? {} : Object.fromEntries(
+    ["type", "kicker", "num", "title", "lead", "takeaway"].map((k) => [k, p[k]]));
+  return [...specFiles(resolve(file), null, null, false, null, undefined, undefined, metadata)].map(([p, base, where], i) => ({
     page: i + 1, type: s(p.type) ?? "page", file: relative(root, join(base, basename(where))), kicker: s(p.kicker), num: s(p.num), title: s(p.title), lead: s(p.lead),
     takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) }));
 }

@@ -1,0 +1,115 @@
+// kumu pages: lint・render と同じ番号で、ページのファイルと見出しを並べる。
+import { afterEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { main } from "../src/cli.ts";
+import { defineComponents } from "../src/compile-deck.ts";
+import { loadDeck } from "../src/engine.ts";
+
+const print = console.log;
+afterEach(() => { console.log = print; });
+
+async function run(argv: string[]): Promise<string> {
+  const out: string[] = [];
+  console.log = (s: string) => out.push(s);
+  await main(argv);
+  return out.join("\n");
+}
+
+test("入れ子のデッキを展開し、起点の deck.json からのファイルと各列を出す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    const w = (f: string, o: object) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", ...o }));
+    mkdirSync(join(dir, "appendix"));
+    w("deck.json", { kind: "deck", name: "見本", theme: "white", pages: ["01-cover.json", "02-divider.json", "appendix/deck.json", "04-page.json"] });
+    w("01-cover.json", { kind: "page", type: "cover", kicker: "勉強会", title: "表紙の\n見出し" });
+    w("02-divider.json", { kind: "page", type: "divider", num: "01", title: "章" });
+    w("appendix/deck.json", { kind: "deck", name: "付録", pages: ["x.json"] });
+    w("appendix/x.json", { kind: "element", type: "text", text: "要素だけ" });
+    w("04-page.json", { kind: "page", kicker: "効果", title: "半分になった", lead: "前置き", takeaway: { text: "まとめ", subtitle: "補足" }, body: [] });
+    const deck = join(dir, "deck.json");
+    expect(JSON.parse(await run(["pages", deck]))).toEqual([
+      { page: 1, type: "cover", file: "01-cover.json", kicker: "勉強会", num: null, title: "表紙の\n見出し", lead: null, takeaway: null },
+      { page: 2, type: "divider", file: "02-divider.json", kicker: null, num: "01", title: "章", lead: null, takeaway: null },
+      { page: 3, type: "blank", file: join("appendix", "x.json"), kicker: null, num: null, title: null, lead: null, takeaway: null },
+      { page: 4, type: "page", file: "04-page.json", kicker: "効果", num: null, title: "半分になった", lead: "前置き", takeaway: "まとめ" },
+    ]);
+    expect((await run(["pages", deck, "--brief"])).split("\n")).toEqual([
+      "p1  cover    01-cover.json    勉強会  表紙の 見出し",
+      "p2  divider  02-divider.json  01  章",
+      `p3  blank    ${join("appendix", "x.json")}  ${"  "}`,
+      "p4  page     04-page.json     効果  半分になった",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("独自の色名を受け取る部品があっても、展開せずにページ情報を読む", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    const status = { type: "status", color: "success" };
+    const deck = join(dir, "deck.json");
+    writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "独自の色名", pages: ["page.json", "element.json"] }));
+    writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", kicker: "分類", title: "見出し", body: [{ type: "row", items: [status] }] }));
+    writeFileSync(join(dir, "element.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "element", ...status }));
+    const components = defineComponents({ name: "status", components: {
+      status: { schema: { required: { color: ["success", "error"] } }, expand: () => ({ type: "text", text: "正常", fill: "PANEL" }) },
+    } });
+    const compiled = await loadDeck(deck, { copyright: "", components });
+    expect(compiled.deck.slides).toHaveLength(2);
+    const listed = JSON.parse(await run(["pages", deck, "--components", join(dir, "missing.ts")]));
+    expect(listed.map(({ page, type, file, kicker, title }: Record<string, unknown>) => ({ page, type, file, kicker, title }))).toEqual([
+      { page: 1, type: "page", file: "page.json", kicker: "分類", title: "見出し" },
+      { page: 2, type: "blank", file: "element.json", kicker: null, title: null },
+    ]);
+    expect((await run(["pages", deck, "--brief"])).split("\n")).toHaveLength(2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("symlink の後に .. がある参照も、実際に読んだファイルを示す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    mkdirSync(join(dir, "real", "sub"), { recursive: true });
+    symlinkSync(join(dir, "real", "sub"), join(dir, "link"), "dir");
+    const w = (f: string, title: string) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title }));
+    w("page.json", "別のページ");
+    w("real/page.json", "読んだページ");
+    symlinkSync(join(dir, "real", "page.json"), join(dir, "alias.json"));
+    const deck = join(dir, "deck.json");
+    writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", pages: [`${dir}/link/../page.json`, "alias.json"] }));
+    const listed = JSON.parse(await run(["pages", deck]));
+    expect(listed.map((p: { file: string }) => p.file)).toEqual([join("real", "page.json"), join("real", "page.json")]);
+    for (const p of listed) expect(JSON.parse(readFileSync(join(dir, p.file), "utf8")).title).toBe(p.title);
+    symlinkSync(dir, join(dir, "root-link"), "dir");
+    expect(JSON.parse(await run(["pages", join(dir, "root-link", "deck.json")]))).toEqual(listed);
+    await expect(run(["pages", join(dir, "missing", "deck.json")])).rejects.toThrow("ファイルがない");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("デッキのディレクトリがリンクでも、実ディレクトリから file を解けば元のページを読める", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    mkdirSync(join(dir, "actual", "deck"), { recursive: true });
+    symlinkSync(join(dir, "actual", "deck"), join(dir, "alias"), "dir");
+    const page = (title: string) => JSON.stringify({ apiVersion: "slides/v1", kind: "page", title });
+    writeFileSync(join(dir, "page.json"), page("読んだページ"));
+    writeFileSync(join(dir, "actual", "page.json"), page("別のページ"));
+    writeFileSync(join(dir, "actual", "deck", "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", pages: ["../page.json"] }));
+    const [listed] = JSON.parse(await run(["pages", join(dir, "alias", "deck.json")]));
+    expect(listed.title).toBe("読んだページ");
+    expect(listed.file).toBe(join("..", "..", "page.json"));
+    const base = realpathSync.native(join(dir, "alias"));
+    expect(JSON.parse(readFileSync(resolve(base, listed.file), "utf8")).title).toBe(listed.title);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
-import { existsSync, readFileSync, watch, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, watch, writeFileSync, mkdirSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "kumu-core/errors";
@@ -35,6 +35,8 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   手元（Google を呼ばない）:
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
+    pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリを基準とするファイル・kicker・num・title・lead・takeaway）。
+                                                 入れ子のデッキも展開する。相対にできないファイルは絶対パス。--brief は 1 ページ 1 行の表（番号・type・ファイル・kicker か num・title）
     lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
@@ -210,6 +212,18 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string>
   });
 }
 
+/** 書体・画像・custom components を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
+export function deckPages(file: string) {
+  const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
+  // 展開前の部品には、組み込みの色名ではない color なども書けるので、本文を色の変換に渡さない。
+  const metadata = (p: Dict, _where: string, element: boolean) => element ? {} : Object.fromEntries(
+    ["type", "kicker", "num", "title", "lead", "takeaway"].map((k) => [k, p[k]]));
+  // realpathSync は symlink/.. を先に正規化するので、OS と同じ順で解く native を使う。
+  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, metadata), ([p], i) => ({
+    page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(read.at(-1)!)), kicker: s(p.kicker), num: s(p.num), title: s(p.title), lead: s(p.lead),
+    takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) }));
+}
+
 const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringify(o, null, 1));
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
@@ -235,6 +249,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   switch (cmd) {
     case "schema":
       return out(a.bools.has("--brief") ? specBrief(resolveComponents(a.components).schemas) : specSchema(resolveComponents(a.components).schemas));
+    case "pages": {
+      need(a, 2);
+      const ps = deckPages(a.pos[1]!);
+      if (!a.bools.has("--brief")) return out(ps);
+      const w = (k: "type" | "file") => Math.max(...ps.map((p) => p[k].length));
+      return out(ps.map((p) => [`p${p.page}`.padEnd(`p${ps.length}`.length), p.type.padEnd(w("type")), p.file.padEnd(w("file")), p.kicker ?? p.num ?? "", p.title ?? ""].join("  ").replace(/\s*[\n\v]\s*/g, " ")).join("\n")); // 1 ページを 1 行に保つ
+    }
     case "lint": {
       need(a, 2);
       const pid = one(a, "--presentation");

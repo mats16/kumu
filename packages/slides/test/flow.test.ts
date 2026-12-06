@@ -139,6 +139,21 @@ test("自動で上を回る辺も、辺と同名のノードへ取り違えな�
   expect(lines[2]!.y2).toBeCloseTo(c.y, 3);
 });
 
+test.each(["top", "bottom"])("明示した辺は、flow の前後の部品の id に取り違えない: %s", async (side) => {
+  const { at } = await build([
+    { type: "tag", id: `a.${side}`, text: "前の部品" },
+    { type: "flow", nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }], edges: [{ from: `a.${side}`, to: `b.${side}` }] },
+    { type: "tag", id: `b.${side}`, text: "後の部品" },
+  ]);
+  const prefix = `p${n}.json.body[1]`, a = at(`${prefix}.nodes[0]`)[0]!, b = at(`${prefix}.nodes[1]`)[0]!;
+  const lines = at(`${prefix}.edges[0]`);
+  expect(lines).toHaveLength(3);
+  expect(lines[0]!.x1).toBeCloseTo(a.x + a.w / 2, 3);
+  expect(lines[0]!.y1).toBeCloseTo(a.y + (side === "bottom" ? a.h : 0), 3);
+  expect(lines[2]!.x2).toBeCloseTo(b.x + b.w / 2, 3);
+  expect(lines[2]!.y2).toBeCloseTo(b.y + (side === "bottom" ? b.h : 0), 3);
+});
+
 test.each([
   [{ nodes: [{ id: "a", text: "A" }, { id: "a", text: "B" }], edges: [{ from: "a", to: "a" }] }, "nodes[1].id: 「a」は nodes[0] と同じ"],
   [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "x" }] }, "edges[0].to: 「x」は nodes の id にない（nodes の id: a。"],

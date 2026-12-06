@@ -47,6 +47,7 @@ Copy this checklist and check off each step as you go.
 - Each page says one thing. The title is a short sentence stating that page's conclusion (not 「現状」 but 「集計を待つ時間が半分になった」).
 - The first page is a cover (`type: "cover"`). Past 12 pages, add a divider (`type: "divider"`) for each chapter.
 - You may show the page order to the user before writing JSON (the longer the deck, the more it pays to agree first).
+- To review the flow of a deck that already exists (where the dividers fall, whether every title states a conclusion, whether kickers use the same words), run `kumu pages deck.json --brief`: one line per page with the number, type, file, kicker (`num` for a divider) and title. It reads only the JSON (no fonts, images or Google), so it is fast. Without `--brief` it prints JSON with `lead` and `takeaway` too.
 
 ### 2. Write the JSON
 
@@ -87,7 +88,7 @@ kumu lint deck.json --copyright "…"
 ```
 
 - Read `diagnostics` in the output. If there is any `severity: "error"`, the exit code is 1. What each rule checks and every field of a finding: [references/lint.md](references/lint.md). Always fix errors. A warn may stay if there is a reason, but tell the user which ones you left.
-- `where` (for example `02-flow.json.body[0].items[1]`) is the place to fix. `estimate: true` means a prediction, so confirm it in the images of step 4.
+- `where` (for example `02-flow.json.body[0].items[1]`) is the place to fix. A diagnostic about the whole deck may list only page numbers (`p2, p4, …`); `kumu pages deck.json` maps each `page` to its `file` (relative to the real directory containing deck.json when possible, otherwise absolute (for example, across Windows drives); nested decks expanded) and `title`. In Node, resolve a listed file with `resolve(realpathSync.native(dirname(resolve(deckPath))), page.file)`, which handles both relative and absolute paths. `estimate: true` means a prediction, so confirm it in the images of step 4.
 - If the JSON itself is wrong, the command stops with a Japanese error before any diagnostics (`<file>.body[0]（row）: 知らないキー h（書けるもの: …）`; for a near miss it adds `近いもの: <key>`). It names the place and the allowed values; fix it to match.
 
 ### 4. Render to WebP and look

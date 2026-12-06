@@ -89,6 +89,20 @@ test("出典のリンクは指摘された本文に付けるか、本文から s
   expect(await check(null, link)).toEqual([]);
 });
 
+test("和文を含む code は本文の行数に数えず、8 行を超える本文は数える（手元と保存済みの Google）", async () => {
+  const lines = (n: number, s: string) => Array.from({ length: n }, (_, k) => `${s}${k}`).join("\n");
+  const body = [{ type: "code", code: lines(12, "{\"title\": \"見出し") }, { type: "code", code: lines(12, "和文だけの行") }];
+  const pages = [{ type: "page", title: "コード", body }, { type: "page", title: "本文", lead: "リード", body: [{ type: "text", text: lines(12, "本文の行") }] }];
+  const load = (run: string) => loadDeck(pages, { ...OPTS, run });
+  const l = await load("r0"), p = presentationOf(l), g = presentationOf(await load("r1"));
+  const hashes = Object.fromEntries(p.slides.map((s: { objectId: string }, k: number) => [s.objectId, `${k}123456789abcdef`]));
+  g.slides.forEach((s: { objectId: string }, k: number) => { s.objectId += `h${k}123456789abcdef`; });
+  const pagesOf = (ds: Diagnostic[]) => ds.filter((d) => d.rule === "layout/body-lines").map((d) => d.page);
+  expect(pagesOf(await lint(p, { codeIds: l.deck.codeIds }))).toEqual([2]);
+  expect(pagesOf(await lint(g, { codeIds: l.deck.codeIds, local: { deck: p, hashes } }))).toEqual([2]);
+  expect(pagesOf(await lint(p))).toEqual([1, 1, 2]); // 印がなければ書体で見分ける（和文を含む code は本文に見える）
+});
+
 test("フッターの社外秘表示はデッキ名の末尾と著作権表示の両方を案内する", async () => {
   const check = async (name: string, copyright = "© Example") => {
     const file = join(ROOT, "lint-footer.json");

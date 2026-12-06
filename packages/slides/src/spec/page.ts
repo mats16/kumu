@@ -367,7 +367,7 @@ export class SpecPage {
   }
 
   /** flow の段: ノードを左から順の段に分け、ノードの (tag, x, y, w, h) を flow の左上から、矢印を arrow の形で、全体の高さを返す。
-   * 戻る矢印（書いた順に辿って、辿っている途中のノードへ戻るもの）は段の計算から外し、下を回る U 字にする。2 段以上先へ飛ぶ矢印は上を回る U 字にする。 */
+   * 戻る矢印（書いた順に辿って、辿っている途中のノードへ戻るもの）は段の計算から外す。戻り・飛び越しは、同じ段のノードをよけて外を回る。 */
   flowLayout(e: Obj, w: number, loc: string): { h: number; nodes: [Obj, number, number, number, number][]; edges: Obj[] } {
     const nodes = e.nodes as Obj[], edges = e.edges as Obj[], at = new Map(nodes.map((n, i) => [n.id as string, i]));
     const end = (v: string): [number, string | null] => (at.has(v) ? [at.get(v)!, null] : [at.get(v.slice(0, v.lastIndexOf(".")))!, v.slice(v.lastIndexOf(".") + 1)]);
@@ -385,13 +385,22 @@ export class SpecPage {
     const nr = Math.max(...rank) + 1;
     const cols = Array.from({ length: nr }, (_, r) => nodes.flatMap((_, i) => (rank[i] === r ? [i] : [])));
     const labelW = (g: Obj): number => specTextW(specMd(g.label, RED_TEXT, loc)) + 0.06;
-    const route = ends.map(([[a, sa], [b, sb]], k): string => (sa || sb ? sa === sb ? sa! : "sided" : back.has(k) ? "bottom" : rank[b]! - rank[a]! > 1 ? "top" : "next"));
+    const route = ends.map(([[a, sa], [b, sb]], k): string => {
+      if (sa || sb) return sa === sb ? sa! : "sided";
+      if (!back.has(k) && rank[b]! - rank[a]! === 1) return "next";
+      const side = back.has(k) ? "bottom" : "top", other = side === "bottom" ? "top" : "bottom";
+      const clear = (s: string): boolean => [a, b].every((i) => cols[rank[i]!]!.at(s === "top" ? 0 : -1) === i);
+      if (clear(side)) return side;
+      if (clear(other)) return other;
+      return Math.abs(rank[b]! - rank[a]!) === 1 ? "next" : `around-${side}`;
+    });
     const gaps = Array.from({ length: nr - 1 }, (_, r) => Math.max(GAP_ARROW, ...edges.flatMap((g, k) => {
-      const [[a], [b]] = ends[k]!;
-      if (route[k] !== "next" || rank[a] !== r) return [];
+      const [[a, sa], [b, sb]] = ends[k]!;
+      const facing = rank[a]! < rank[b]! ? sa === "right" && sb === "left" : sa === "left" && sb === "right";
+      if (Math.abs(rank[b]! - rank[a]!) !== 1 || Math.min(rank[a]!, rank[b]!) !== r || !(route[k] === "next" || facing)) return [];
       const straight = cols[r]!.length === 1 && cols[r + 1]!.length === 1; // 1 つだけの段どうしは中央がそろう
       const tip = (g.arrowhead ?? true) ? HEAD_IN * (g.lineWidth ?? 1.25) : 0;
-      return [...(has(g, "label") ? [straight ? labelW(g) + 2 * ARROW_PAD + 0.1 : 2 * (labelW(g) + 2 * LABEL_GAP) + 0.1] : []),
+      return [...(has(g, "label") ? [straight ? labelW(g) + 2 * ARROW_PAD + 0.1 : 2 * (labelW(g) + 2 * LABEL_GAP + (has(g, "num") ? NUM.xsmall![0] / 2 : 0)) + 0.1] : []),
         ...(has(g, "num") ? [2 * (NUM.xsmall![0] / 2 + NUM_END) + tip + 0.05] : [])];
     })));
     const rad = NUM.xsmall![0] / 2;
@@ -425,6 +434,15 @@ export class SpecPage {
       const a: Obj = { type: "arrow", ...g, _ends: [[nodes[ai]!.id, sa], [nodes[bi]!.id, sb]] };
       if (!sa && !sb && (route[k] === "bottom" || route[k] === "top")) a._ends.forEach((p: [string, string | null]) => p[1] = route[k]!);
       else if (route[k] === "next") a.route = "bent"; // 中央がそろえば link がまっすぐ引く
+      else if (route[k]!.startsWith("around-")) {
+        // 上下のどちらも同じ段のノードに遮られる端は、列間へ出てから外を回る。
+        const [, ax, ay, aw, ah] = out[ai]!, [, bx, by, bw, bh] = out[bi]!;
+        const forward = rank[ai]! < rank[bi]!, sx = forward ? ax + aw : ax, tx = forward ? bx : bx + bw;
+        const gx = sx + (forward ? gaps[rank[ai]!]! / 2 : -gaps[rank[ai]! - 1]! / 2);
+        const hx = tx + (forward ? -gaps[rank[bi]! - 1]! / 2 : gaps[rank[bi]!]! / 2);
+        const y = route[k] === "around-bottom" ? body + U_GAP : -U_GAP;
+        a._path = [[sx, ay + ah / 2], [gx, ay + ah / 2], [gx, y], [hx, y], [hx, by + bh / 2], [tx, by + bh / 2]];
+      }
       return a;
     });
     // 札・番号・U 字の範囲は、実際に引く処理で測る。後続の部品をよけて U 字が伸びないよう、深さもここで確定する。
@@ -451,6 +469,7 @@ export class SpecPage {
     const bottom = Math.max(...rects.map(([, ry, , rh]) => ry + rh), ...points.map(([, py]) => py));
     if (right - left > w + 0.01) throw new OdError(`${loc}（flow）: 矢印と札を含む幅 ${fixed(right - left)} in が ${fixed(w)} in に収まらない。札を短くするか、辺を変えるか、flow を 2 つに分ける`);
     out.forEach((n) => { n[1] -= left; n[2] -= top; });
+    arrows.forEach((a) => { if (a._path) a._path = a._path.map(([px, py]: Pt) => [px - left, py - top]); });
     return { h: bottom - top, nodes: out, edges: arrows };
   }
 
@@ -1307,6 +1326,10 @@ export class SpecPage {
     };
     const [fa, sa] = split(e.from, "from"), [fb, sb] = split(e.to, "to");
     const [ax, ay, aw, ah] = end(fa, "from"), [bx, by, bw, bh] = end(fb, "to");
+    if (e._path) {
+      this.arrowPath(e, loc, e._path.map(([px, py]: Pt) => [origin[0] + px, origin[1] + py]), fa, fb);
+      return;
+    }
     let [a, b] = [fa, fb].map((v) => (typeof v === "string" ? (this.anchors.get(v) ?? null) : null)) as [string | null, string | null];
     const route = e.route ?? "straight", off = e.offset ?? 0, sided = Boolean(sa || sb);
     let bent = route === "bent", elbow = false;
@@ -1379,6 +1402,13 @@ export class SpecPage {
       const m = LR.includes(sites![0]) ? (x1 + x2) / 2 : (y1 + y2) / 2;
       pts.splice(1, 0, ...((LR.includes(sites![0]) ? [[m, y1], [m, y2]] : [[x1, m], [x2, m]]) as Pt[]));
     }
+    this.lineMarks(e, loc, pts, fa, fb, color);
+  }
+
+  arrowPath(e: Obj, loc: string, pts: Pt[], fa: unknown, fb: unknown): void {
+    const color = e.color ?? "SUB";
+    pairs(pts).forEach(([p, q], n) => this.emit("arrow", loc, e, { x1: p[0], y1: p[1], x2: q[0], y2: q[1], color: specColor(color), head: (e.arrowhead ?? true) && n === pts.length - 2,
+      dash: e.dash ?? false, weight: e.lineWidth ?? 1.25 }));
     this.lineMarks(e, loc, pts, fa, fb, color);
   }
 
@@ -1522,14 +1552,11 @@ export class SpecPage {
           + `${l === "frame" ? "frame を広げて図を内に寄せる" : "囲みを広げるか、中の部品を辺から離す"}か、`
           + (has(e, "depth") ? "depth を小さくする" : lab ? "札を U 字の内に置く（labelSide）" : "両端の箱を縁から離す"));
     }
-    const color = e.color ?? "SUB";
     const pts: Pt[] = [p1, q1, q2, p2];
     for (const [l, ps] of this.lines)
       if (pairs(pts).some(([p, q]) => pairs(ps).some(([a, b]) => segCross(p, q, a, b))))
         this.warns.push(`${loc}: U 字の矢印の線が ${l} の線と交わるか重なる。U 字の両端の辺か箱の位置を変える（U 字どうしなら、一方の両端の間にもう一方を収める）`);
-    pairs(pts).forEach(([p, q], n) => this.emit("arrow", loc, e, { x1: p[0], y1: p[1], x2: q[0], y2: q[1], color: specColor(color), head: (e.arrowhead ?? true) && n === 2,
-      dash: e.dash ?? false, weight: e.lineWidth ?? 1.25 }));
-    this.lineMarks(e, loc, pts, fa, fb, color);
+    this.arrowPath(e, loc, pts, fa, fb);
   }
 
   /** 矢印の札を、区間の (mx, my) の横に置き、札の四角 (x, y, w, h) を返す。put=false は置かずに四角だけを返す。 */

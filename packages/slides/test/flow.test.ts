@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDeck } from "../src/engine.ts";
 import { NUM } from "../src/consts.ts";
+import { rectCross, segHits } from "../src/spec/geometry.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-flow-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -74,6 +75,35 @@ test("flow の外の arrow から、flow のノードを id で指せる", async
 });
 
 test.each([
+  { nodes: ["start", "retry", "finish"], edges: [["start", "retry"], ["start", "finish"], ["retry", "start"]] },
+  { nodes: ["start", "mid", "upper", "lower"], edges: [["start", "mid"], ["mid", "upper"], ["mid", "lower"], ["start", "lower"]] },
+  { nodes: ["s1", "s2", "s3", "t1", "t2", "t3"], edges: [["s1", "t1"], ["s2", "t2"], ["s3", "t3"], ["t2", "s2"]] },
+  ...[false, true].map((skip) => ({ nodes: ["s1", "s2", "s3", "m1", "m2", "m3", "t1", "t2", "t3"],
+    edges: [["s1", "m1"], ["m1", "t1"], ["s2", "m2"], ["m2", "t2"], ["s3", "m3"], ["m3", "t3"], skip ? ["s2", "t2"] : ["t2", "s2"]] })),
+])("自動の戻り・飛び越しは、縦の区間も同じ段の別ノードをよける: %#", async ({ nodes, edges }) => {
+  const { at } = await build([{ type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges: edges.map(([from, to]) => ({ from, to })) }]);
+  const prefix = `p${n}.json.body[0]`;
+  const k = edges.length - 1, [from, to] = edges[k]!;
+  for (const line of at(`${prefix}.edges[${k}]`)) for (const [i, id] of nodes.entries()) {
+    if (id === from || id === to) continue;
+    const r = box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number];
+    expect(segHits([line.x1, line.y1], [line.x2, line.y2], r)).toBe(false);
+  }
+});
+
+test.each([
+  { numbered: false, branch: false, reverse: false }, { numbered: true, branch: false, reverse: false },
+  { numbered: true, branch: true, reverse: false }, { numbered: true, branch: false, reverse: true },
+])("辺を書いた隣の段への矢印にも札と番号の幅を確保する: %#", async ({ numbered, branch, reverse }) => {
+  const nodes = branch ? ["a", "b", "c"] : ["a", "b"];
+  const edge = { from: reverse ? "b.left" : "a.right", to: reverse ? "a.right" : branch ? "c.left" : "b.left", label: "Approval pending", ...(numbered ? { num: 1 } : {}) };
+  const edges = branch || reverse ? [{ from: "a", to: "b" }, edge] : [edge];
+  const { at } = await build([{ type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges }]);
+  const prefix = `p${n}.json.body[0]`, label = box(at(`${prefix}.edges[${edges.length - 1}].label`)[0]!) as [number, number, number, number];
+  for (const i of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
+});
+
+test.each([
   { from: "a.bottom", to: "b.bottom", label: "L" },
   { from: "a.top", to: "b.top", label: "L", num: 1 },
   { from: "a", to: "b", label: "one<br>two<br>three<br>four" },
@@ -121,9 +151,9 @@ test.each([false, true])("自動の戻る辺と同名のノードがあっても
   const lines = at(`${prefix}.edges[1]`);
   expect(lines).toHaveLength(3);
   expect(lines[0]!.x1).toBeCloseTo(b.x + b.w / 2, 3);
-  expect(lines[0]!.y1).toBeCloseTo(b.y + b.h, 3);
+  expect(Math.min(Math.abs(lines[0]!.y1 - b.y), Math.abs(lines[0]!.y1 - b.y - b.h))).toBeLessThan(0.001);
   expect(lines[2]!.x2).toBeCloseTo(a.x + a.w / 2, 3);
-  expect(lines[2]!.y2).toBeCloseTo(a.y + a.h, 3);
+  expect(Math.min(Math.abs(lines[2]!.y2 - a.y), Math.abs(lines[2]!.y2 - a.y - a.h))).toBeLessThan(0.001);
 });
 
 test("自動で上を回る辺も、辺と同名のノードへ取り違えない", async () => {

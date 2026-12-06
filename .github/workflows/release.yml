@@ -31,11 +31,36 @@ jobs:
           test -x "$OD_CHROME"
           bun test
       - run: bunx tsc --noEmit -p .
+
+  # engines の下限の Node 24 と、現行 LTS の Node 26 で動かす。リリースに上げる tarball は Node 24 の行で組む
+  node:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { node: 24, artifact: true }
+          - { node: 26 }
+          # 利用者の新しい Bun での bunx を早めに知るため。Bun の版で生成物が変わりうるので、落ちてもリリースは止めない
+          - { node: 26, bun: latest }
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.bun == 'latest' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ matrix.bun || '' }}
+          bun-version-file: ${{ !matrix.bun && '.bun-version' || '' }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - run: bun install ${{ !matrix.bun && '--frozen-lockfile' || '' }}
       - name: npm の tarball を組み、空のフォルダに入れて Node・npx・bunx で動かす
         run: bun run build:npm && node tools/smoke_node.mjs dist/release
       - name: JSON Schema
+        if: matrix.artifact
         run: bun packages/slides/src/cli.ts schema > dist/release/slides-v1.schema.json
       - uses: actions/upload-artifact@v6
+        if: matrix.artifact
         with:
           name: npm
           path: dist/release
@@ -101,7 +126,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check, binary]
+    needs: [check, node, binary]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

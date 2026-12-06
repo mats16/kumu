@@ -1,0 +1,5 @@
+{"apiVersion": "slides/v1", "kind": "page", "title": "見出しのある段は panel で書く",
+ "body": [
+   {"type": "row", "items": [
+     {"type": "panel", "title": "今", "items": [{"type": "text", "text": "- 手で集計する\n- 週に 1 度だけ更新する"}]},
+     {"type": "panel", "title": "これから", "items": [{"type": "callout", "text": "毎朝、自動で更新する"}]}]}]}

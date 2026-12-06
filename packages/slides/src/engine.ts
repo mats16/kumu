@@ -5,9 +5,10 @@ import { segment } from "@od/core/budoux";
 import { OdError } from "@od/core/errors";
 import { phrasePrefetch } from "@od/core/text";
 import { Deck, makeDeck } from "./deck.ts";
+import { resolveDesign, type Design } from "./design.ts";
 import { localJson } from "./local.ts";
 import { inputFile, isFile, readJson, useFiles } from "./read.ts";
-import { specDeck } from "./spec/files.ts";
+import { prepareSpec } from "./spec/files.ts";
 import { env } from "./spec/page.ts";
 import { deckContext, deckTheme, hexOf, resolved, state, useBrand, type Dict, type Pages } from "./theme.ts";
 
@@ -30,6 +31,8 @@ export type LoadOpts = {
   deck?: Pick<Pages, "masters" | "layouts">;
   /** パス → 中身。ページの JSON・手元の画像・テーマ・テンプレート・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
   files?: Record<string, string | Uint8Array>;
+  /** 組み方（design）。プリセットの名前か defineDesign で作ったもの。書かなければ default（docs/designs.md） */
+  design?: string | Design;
 };
 
 export const PAGES_FILE = "pages.json";
@@ -80,9 +83,13 @@ export async function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
       }
       throw new OdError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
     };
-    const make = (d: Deck) => void specDeck(d, file ?? data);
-    await phrasePrefetch(() => make(new Deck(name, { radius: state.radius })), segment);
+    const design = resolveDesign(o.design);
+    const make = prepareSpec(file ?? data, design);
+    const prefetch = new Deck(name, { radius: state.radius });
+    prefetch.warn = () => {}; // 収集用の組版の警告は、本組版で一度だけ出す。
+    await phrasePrefetch(() => { make(prefetch); }, segment);
     const deck = makeDeck(make, name, { run: o.run, radius: state.radius });
+    deck.design = design.name;
     for (const [node, f] of tpl?.images ?? []) { // テンプレートの画像も、ページの画像と同じく @IMG<番号> で引く
       deck.images.push(f);
       node.contentUrl = `@IMG${deck.images.length - 1}`;

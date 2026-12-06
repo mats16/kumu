@@ -151,6 +151,9 @@ export class Deck {
 
   radius: number;
 
+  /** 組んだ design の名前（Google のデッキの appProperties の kumu_design に残す） */
+  design = "default";
+
   constructor(name: string, o: { run?: string; radius?: number } = {}) {
     this.name = name;
     this.run = o.run ?? newRun();

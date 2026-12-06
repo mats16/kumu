@@ -144,6 +144,9 @@ export class SpecPage {
   lines: Line[] = [];
   numbered: [Obj, string, Pt[], string][] = [];
 
+  /** design が止めた、組み込みの決まりの警告の ID（design.ts の QUIET_RULES） */
+  quiet: ReadonlySet<string> = new Set();
+
   base: string;
   bg: string | null; // ページの地（slide の bg）。塗りのない文字の色を地から決める
 
@@ -1034,7 +1037,7 @@ export class SpecPage {
           + "背の高いカードと同じ行に置かない、文字を減らす、shape を外すのどれかにする"
           : `${loc}（card）: 角丸の丸み（テーマの cornerRadius ${fixed(diameter / 2)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
     }
-    if (e.shape === "rectangle" && kind !== "card" && (truth(fill) || kind === "tag"))
+    if (e.shape === "rectangle" && kind !== "card" && (truth(fill) || kind === "tag") && !this.quiet.has("slides-visual-018"))
       this.warns.push(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す`);
     if (kind === "text" || kind === "tag") {
       const [s, bul] = kind === "text" ? specBullets(e.text, `${loc}（text）`) : [e.text as string, false];
@@ -1115,7 +1118,7 @@ export class SpecPage {
     if (this.rowsOf(e).some((r) => r.some((c) => c.type === "num" || c.type === "icon") && r.some((c) => c.type === "text" && !(truth(c.fill) || truth(c.borderColor)))))
       this.warns.push(`${loc}（${kind}）: 番号かアイコンと文字を同じ行に並べた（${kind} は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする`);
     const [ws, gap] = this.widths(e, w, loc);
-    if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01) { // 同じ形の列（slides-visual-024）
+    if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !this.quiet.has("slides-visual-024")) { // 同じ形の列（slides-visual-024）
       const cols = (e.items as Obj[]).filter((c) => c.type === "stack").map((c) => (c.items as Obj[]).filter((t) => t.type !== "arrow"));
       const shapes = cols.map((c) => c.map((t) => t.type as string));
       if (cols.length === ws.length && ws.length > 1 && shapes[0]!.length > 1 && shapes.every((s) => s.join("\0") === shapes[0]!.join("\0"))) {

@@ -779,6 +779,60 @@ describe("build", () => {
     expect(e.message).toContain("ページに名前のあるデッキだけ");
   });
 
+  test("組んだ design の名前を残し、違う design は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
+    const g = new FakeGoogle();
+    net.fetch = g.fetch;
+    const d = deckOf((x) => { x.page("原稿"); });
+    await run(g, d);
+    expect(g.props.kumu_design).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
+    expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
+    const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { design: "acme-square" });
+    expect((await cmdPlan(PID, sq, tools, null, null)).design).toEqual({ from: "default", to: "acme-square" });
+    expect((await cmdPlan(PID, d, tools, null, null)).design).toBeUndefined();
+    g.clear();
+    g.stamps.length = 0;
+    await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
+    await expect(run(g, sq, { force: true, only: new Set(["p1"]) })).rejects.toThrow("ページを選んで組もうとした");
+    expect(g.sent).toEqual([]);
+    expect(g.stamps).toEqual([]);
+    g.failBatch = () => true;
+    expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
+    g.failBatch = null;
+    expect(g.props.kumu_design).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
+    await expect(run(g, d)).rejects.toThrow("design「acme-square」への組み替えが途中で止まったデッキ");
+    await run(g, sq, { force: true });
+    expect(g.props.kumu_design).toBe("acme-square");
+    g.clear();
+    await run(g, sq); // 同じ design なら今までどおり
+  });
+
+  test("design 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
+    const g = new FakeGoogle();
+    net.fetch = g.fetch;
+    const d = deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); });
+    await run(g, d);
+    const before = [...g.live];
+    const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { design: "acme-square" });
+    const normal = await cmdPlan(PID, d, tools, null, null);
+    expect(normal.kept).toBe(2);
+    expect(normal.rebuild).toEqual([]);
+    for (const last of ["default", "!acme-square"]) {
+      g.props.kumu_design = last;
+      const plan = await cmdPlan(PID, sq, tools, null, null);
+      expect(plan.design).toEqual({ from: last, to: "acme-square" });
+      expect(plan.kept).toBe(0);
+      expect(plan.rebuild).toEqual([1, 2]);
+      expect(plan.remove).toBe(2);
+      const selected = await cmdPlan(PID, sq, tools, null, new Set(["p1"]));
+      expect(selected.rebuild).toEqual([1, 2]);
+      expect(selected.frozen).toEqual([]);
+      expect(selected.screen.join()).toContain("ページを選んで組もうとした");
+    }
+    expect(g.live).toEqual(before);
+    await run(g, sq, { force: true });
+    expect(g.live.every((id, i) => id !== before[i])).toBe(true);
+  });
+
   test("画面での修正とコメントがあれば止まり、--force なら止まらない", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;

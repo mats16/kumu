@@ -144,7 +144,7 @@ export class SpecPage {
   lines: Line[] = [];
   numbered: [Obj, string, Pt[], string][] = [];
 
-  /** design が止めた、組み込みの決まりの警告の ID（design.ts の QUIET_RULES） */
+  /** custom components が止めた、組み込みの決まりの警告の ID（custom-components.ts の QUIET_RULES） */
   quiet: ReadonlySet<string> = new Set();
 
   base: string;

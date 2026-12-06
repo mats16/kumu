@@ -21,17 +21,17 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 |---|---|
 | `deck` | `name` (the deck's name), `theme`, `pages` (paths of page files in order; another deck.json can go in too) |
 | `page` | One page. `type` picks the page type (omit it for a body page) |
-| `component` | A file with a single component. Use it to try rendering one component |
+| `element` | A file with a single element (one component written as JSON). Use it to try rendering one component |
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); old color names (`NAVY`, `RED`) and old keys or types (`size`, `cols`, `"type": "label"`) stop with a message naming the new one.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with a design (`--design <path>`, docs/designs.md in the kumu repository), pass the same `--design` to every command, and read its components with `kumu schema --brief --design <path>`. Components the design adds are written like any other `type`.
+- If the workspace builds with custom components (`--components <path>`, docs/custom-components.md in the kumu repository), pass the same `--components` to every command, and read the components they add with `kumu schema --brief --components <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 
 ### Promoting `raw`
 
-`kumu upgrade <file>…` promotes supported `raw` arguments only after compiling the original and proposed files and confirming identical requests and image references. If compilation fails or the output changes (for example, promoting a card fill would remove its default border), the command stops without saving any input file. Supply the same `--theme-file`, `--assets`, `--template`, and `--design` options used to build the material. If a symlink followed by `..` makes path normalization select a different file, the command refuses the path and reports the actual file to use.
+`kumu upgrade <file>…` promotes supported `raw` arguments only after compiling the original and proposed files and confirming identical requests and image references. If compilation fails or the output changes (for example, promoting a card fill would remove its default border), the command stops without saving any input file. Supply the same `--theme-file`, `--assets`, `--template`, and `--components` options used to build the material. If a symlink followed by `..` makes path normalization select a different file, the command refuses the path and reports the actual file to use.
 
 References through symlinks and hard links share the proposed contents of their target, while each reference keeps its own folder for relative paths. Supplying several aliases of the same file rewrites and counts that file once. If a reference changes its target during validation, the command stops before saving.
 

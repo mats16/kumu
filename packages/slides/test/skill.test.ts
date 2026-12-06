@@ -53,7 +53,7 @@ test("リファレンスの JSON の例は、そのまま組める", async () =>
       const src = block!.replaceAll(/img\/\w+\.png/gu, "photo.png");
       // 1 つのブロックに例を並べるときは、どの例も行の頭の { から書く（続きの行は字下げする）
       for (const o of src.trim().split(/\n(?=\{)/u).map((s): Record<string, any> => JSON.parse(s))) {
-        if (o.kind === "component") continue;
+        if (o.kind === "element") continue;
         if (o.apiVersion) page(o);
         else if (!o.type) page(o);
         else if (o.type === "arrow") {
@@ -70,19 +70,19 @@ test("リファレンスの JSON の例は、そのまま組める", async () =>
   }
 });
 
-test("design のスキルの見本は、design を付けて lint の error なしに組め、足した部品をどれも使う", async () => {
-  const src = join(import.meta.dir, "../../../skills/kumu-slides-design/examples/acme");
-  const dir = mkdtempSync(join(tmpdir(), "od-skill-design-"));
+test("custom components のスキルの見本は、custom components を付けて lint の error なしに組め、足した部品をどれも使う", async () => {
+  const src = join(import.meta.dir, "../../../skills/kumu-slides-custom-components/examples/acme");
+  const dir = mkdtempSync(join(tmpdir(), "od-skill-components-"));
   try {
     for (const f of readdirSync(src)) writeFileSync(join(dir, f), readFileSync(join(src, f)));
     // 利用者のフォルダでは入れた @mats16/kumu を読む。ここではリポジトリの入口を読む
-    writeFileSync(join(dir, "design.ts"), readFileSync(join(src, "design.ts"), "utf8").replace('"@mats16/kumu/compile"', JSON.stringify(join(import.meta.dir, "../src/compile-deck.ts"))));
-    const design = (await import(join(dir, "design.ts"))).default;
-    const l = await loadDeck(join(dir, "deck.json"), { ...OPTS, design });
+    writeFileSync(join(dir, "components.ts"), readFileSync(join(src, "components.ts"), "utf8").replace('"@mats16/kumu/compile"', JSON.stringify(join(import.meta.dir, "../src/compile-deck.ts"))));
+    const components = (await import(join(dir, "components.ts"))).default;
+    const l = await loadDeck(join(dir, "deck.json"), { ...OPTS, components });
     const ds = await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warnings });
     expect(ds).toEqual([]); // warn も出さない（表紙を置き、quiet で止めた決まりのほかは当てはまらない）
     const used = readdirSync(dir).filter((f) => /^\d+-.*\.json$/u.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
-    for (const t of Object.keys(design.elements)) expect(used, t).toContain(`"type": "${t}"`);
+    for (const t of Object.keys(components.components)) expect(used, t).toContain(`"type": "${t}"`);
     const skill = readFileSync(join(src, "../../SKILL.md"), "utf8");
     for (const [, path] of skill.matchAll(/\]\(((?:examples|references)\/[^)]+)\)/gu)) expect(existsSync(join(src, "../..", path!)), path).toBe(true);
   } finally {

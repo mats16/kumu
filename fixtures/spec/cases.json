@@ -44,7 +44,7 @@
    3
   ],
   "ok": false,
-  "error": "spec[0]: ファイルの先頭は {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\"・\"page\"・\"component\", …}",
+  "error": "spec[0]: ファイルの先頭は {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\"・\"page\"・\"element\", …}",
   "warnings": []
  },
  {
@@ -14122,10 +14122,10 @@
   "page_names": []
  },
  {
-  "name": "component file",
+  "name": "element file",
   "src": {
    "apiVersion": "slides/v1",
-   "kind": "component",
+   "kind": "element",
    "type": "card",
    "title": "部品",
    "text": "1 つ",
@@ -14195,7 +14195,7 @@
    "title": "t"
   },
   "ok": false,
-  "error": "spec: kind \"slide\" はない（deck・page・component・theme）",
+  "error": "spec: kind \"slide\" はない（deck・page・element・theme）",
   "warnings": []
  },
  {
@@ -14219,7 +14219,7 @@
   "name": "file top list",
   "src": "list.json",
   "ok": false,
-  "error": "list.json: ファイルの先頭は {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\"・\"page\"・\"component\", …}",
+  "error": "list.json: ファイルの先頭は {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\"・\"page\"・\"element\", …}",
   "warnings": []
  },
  {

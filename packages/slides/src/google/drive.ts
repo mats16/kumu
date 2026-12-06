@@ -76,26 +76,26 @@ export async function guard(fid: string, rev: string | null | (() => Promise<str
   return null;
 }
 
-/** 組んだときのリビジョンを、Drive のファイルの appProperties に残す（guard が比べる）。extra も同じ書き込みで残す（組んだ design の名前など） */
+/** 組んだときのリビジョンを、Drive のファイルの appProperties に残す（guard が比べる）。extra も同じ書き込みで残す（組んだ custom components の名前など） */
 export async function stamp(fid: string, rev: string | null, key: string, extra: Record<string, string> = {}): Promise<void> {
   await request("PATCH", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=id`, { appProperties: { [key]: rev, ...extra } });
 }
 
-/** 組んだ design の名前を残すキー（今のキーと同じ kumu の接頭辞）。キーのないデッキは default で組んだもの */
-export const DESIGN_KEY = "kumu_design";
+/** 組んだ custom components の名前を残すキー（今のキーと同じ kumu の接頭辞）。キーのないデッキは default で組んだもの */
+export const COMPONENTS_KEY = "kumu_components";
 
-/** 前に組んだ design の名前。組み替えの途中で止まったデッキは「!<組み替え先>」（どの design の名前とも一致しない） */
-export const lastDesign = async (fid: string): Promise<string> =>
-  (await request("GET", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=appProperties`)).appProperties?.[DESIGN_KEY] ?? "default";
+/** 前に組んだ custom components の名前。組み替えの途中で止まったデッキは「!<組み替え先>」（どの custom components の名前とも一致しない） */
+export const lastComponents = async (fid: string): Promise<string> =>
+  (await request("GET", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=appProperties`)).appProperties?.[COMPONENTS_KEY] ?? "default";
 
-/** 前と違う design で組むなら true。違うときは --force と、全ページを組むこと（only なし）を求める。
- * ページを選ぶと、選ばなかったページが前の design のまま残り、デッキに 2 つの design が混ざるため */
-export function designChange(last: string, want: string, o: { force: boolean; only: boolean }): boolean {
+/** 前と違う custom components で組むなら true。違うときは --force と、全ページを組むこと（only なし）を求める。
+ * ページを選ぶと、選ばなかったページが前の custom components のまま残り、デッキに 2 つの custom components が混ざるため */
+export function componentsChange(last: string, want: string, o: { force: boolean; only: boolean }): boolean {
   if (last === want) return false;
-  const was = last.startsWith("!") ? `design「${last.slice(1)}」への組み替えが途中で止まったデッキ` : `design「${last}」で組んだデッキ`;
-  if (!o.force) throw new OdError(`${was}を、design「${want}」で組もうとした。design を変えると全ページを組み直し、コメントは付け先を失う。`
-    + `その design で組むなら --force を付けて全ページを組む（前の design に戻すなら --design ${last.startsWith("!") ? "<前の design>" : last}）`);
-  if (o.only) throw new OdError(`${was}を、design「${want}」でページを選んで組もうとした。選ばなかったページが前の design のまま残るので、ページのファイルを渡さずに全ページを組む`);
+  const was = last.startsWith("!") ? `custom components「${last.slice(1)}」への組み替えが途中で止まったデッキ` : `custom components「${last}」で組んだデッキ`;
+  if (!o.force) throw new OdError(`${was}を、custom components「${want}」で組もうとした。custom components を変えると全ページを組み直し、コメントは付け先を失う。`
+    + `その custom components で組むなら --force を付けて全ページを組む（前の custom components に戻すなら --components ${last.startsWith("!") ? "<前の名前>" : last}）`);
+  if (o.only) throw new OdError(`${was}を、custom components「${want}」でページを選んで組もうとした。選ばなかったページが前の custom components のまま残るので、ページのファイルを渡さずに全ページを組む`);
   return true;
 }
 

@@ -14,9 +14,9 @@ import { FileInputError, textSource } from "../read.ts";
 import { asciiDigits, fixed, PY_SPACE, show, showText } from "./py.ts";
 import { fromRoleColors } from "./colors.ts";
 import { has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
-import { expandBody, Origins, resolveDesign, type ResolvedDesign } from "../design.ts";
+import { expandBody, Origins, resolveComponents, type ResolvedComponents } from "../custom-components.ts";
 
-export type SpecSources = Record<string, { json: Obj; component: boolean; file?: string }>;
+export type SpecSources = Record<string, { json: Obj; element: boolean; file?: string }>;
 export class SpecSourceError extends OdError {
   readonly sources: SpecSources;
   constructor(error: OdError, sources: SpecSources) {
@@ -93,7 +93,7 @@ function osError(e: NodeJS.ErrnoException, path: string): string {
 
 /** src（ファイルのパス、dict、そのどちらかの並び）から (ページ, 画像のパスの起点, 場所, 名前) を順に出す。 */
 export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string,
-  prepare?: (body: Obj, where: string, component: boolean) => Obj): Generator<SpecFile> {
+  prepare?: (body: Obj, where: string, element: boolean) => Obj): Generator<SpecFile> {
   base = base || cwd();
   if (typeof src === "string") {
     const path = isAbsolute(src) ? src : join(base, src);
@@ -122,10 +122,10 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     return;
   }
   if (!isDict(src)) {
-    const message = `${where}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"component", …}`;
+    const message = `${where}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element", …}`;
     throw file ? new FileInputError(message, sourceFile ?? where, where) : new OdError(message);
   }
-  source?.(where, { json: src, component: src.kind === "component" || (!has(src, "kind") && has(SPEC_EL, src.type)), file: sourceFile });
+  source?.(where, { json: src, element: src.kind === "element" || (!has(src, "kind") && has(SPEC_EL, src.type)), file: sourceFile });
   let kind: unknown;
   if (file || has(src, "apiVersion") || has(src, "kind")) {
     const v = src.apiVersion ?? null;
@@ -134,16 +134,16 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
         : `apiVersion ${show(v)} は読めない（kumu が読むのは ${API_VERSION}）`));
     kind = src.kind ?? null;
     if (!(KINDS as readonly unknown[]).includes(kind)) throw new OdError(`${where}: kind ${show(kind)} はない（${KINDS.join("・")}）`);
-  } else kind = has(src, "pages") ? "deck" : has(SPEC_EL, src.type) ? "component" : "page";
+  } else kind = has(src, "pages") ? "deck" : has(SPEC_EL, src.type) ? "element" : "page";
   let body: Obj = Object.fromEntries(Object.entries(src).filter(([k]) => k !== "apiVersion" && k !== "kind" && k !== "$schema"));
-  if (prepare && kind !== "deck" && kind !== "theme") body = prepare(body, where, kind === "component"); // design の書き換えは、役割の色の名前のまま
+  if (prepare && kind !== "deck" && kind !== "theme") body = prepare(body, where, kind === "element"); // custom components の書き換えは、役割の色の名前のまま
   body = fromRoleColors(body, where); // 中では 内部の色の名前で解く
   if (kind === "deck") {
     specCheck(body, SPEC_DECK, `${where}（deck）`);
     for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, prepare);
   } else if (kind === "theme")
     throw new OdError(`${where}: テーマのファイルはページに並べない（deck.json の theme に名前を書く。テーマのファイルは --theme-file で渡す）`);
-  else if (kind === "component") yield [{ type: "blank", body: [body] }, base, where, null]; // 部品 1 つだけのファイルは、型のないページに置く
+  else if (kind === "element") yield [{ type: "blank", body: [body] }, base, where, null]; // 要素 1 つだけのファイルは、型のないページに置く
   else yield [body, base, where, file ? stem(where) : null];
 }
 
@@ -163,7 +163,7 @@ export function drawEls(d: SpecDeck, sid: string, els: Obj[], user: (loc: string
       ckw.link = [made.get(a), sa, made.get(z), sz];
     }
     if (c.call === "card") card = [c.loc, d.mark(sid)];
-    d.at = user(c.loc); // 図形の ID には元の JSON の場所を結ぶ（design が書き換えた部品も）
+    d.at = user(c.loc); // 図形の ID には元の JSON の場所を結ぶ（custom components が書き換えた部品も）
     d.anchor = null; // 矢印・表・画像はつなぎ先を入れないので、前の部品の値を残さない
     (d[c.call as "text"] as (sid: string, kw: Obj) => unknown).call(d, sid, ckw);
     if (!made.has(c.loc)) made.set(c.loc, d.anchor);
@@ -177,7 +177,7 @@ const PAGE_ARGS: Record<string, string> = { subtitle: "sub", backgroundColor: "b
 const PAGE_OLD: [string, string[], string][] = [["band", ["page"], "takeaway"], ["sub", ["cover", "divider"], "subtitle"], ["bg", ["blank"], "backgroundColor"], ["foot", ["blank"], "footer"]];
 
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
-export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, design: { origins: Origins; quiet: ReadonlySet<string> } | null = null): string {
+export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, components: { origins: Origins; quiet: ReadonlySet<string> } | null = null): string {
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
   if (kind === "slide") throw new OdError(`${loc}: type slide は blank に変わった`);
   const old = isDict(p) ? PAGE_OLD.find(([k, kinds]) => kinds.includes(kind as string) && has(p, k)) : undefined;
@@ -189,8 +189,8 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const paged = kind === "page" || kind === "blank";
   if (paged) pageLayoutOf(d.layoutDefs, p.pageLayout, loc); // ない版面・本文のページに使えない版面なら、場所を付けて止める
   const sp = new SpecPage(base, p.backgroundColor ?? null);
-  const user = design && design.origins.size ? (s: string) => design.origins.user(s) : (s: string) => s;
-  if (design) sp.quiet = design.quiet;
+  const user = components && components.origins.size ? (s: string) => components.origins.user(s) : (s: string) => s;
+  if (components) sp.quiet = components.quiet;
   if (p.background) { // 画像は部品の image の src と同じ書き方
     const { overlay, src, ...rest } = p.background;
     kw.background = { ...rest, image: sp.src({ src }, `${loc}.background`), ...(overlay ? { overlay: { ...overlay, color: specColor(overlay.color) } } : {}) };
@@ -223,7 +223,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   for (const [[e, l, origin, bounds]] of order) sp.link(e, l, origin, bounds);
   sp.marks();
   sp.tangles();
-  for (const w of design?.origins.warns ?? []) d.warn(w, null); // expand の ctx.warn は、元の場所を付けてある
+  for (const w of components?.origins.warns ?? []) d.warn(w, null); // expand の ctx.warn は、元の場所を付けてある
   for (const w of sp.warns) d.warn(user(w), null); // 場所は警告が持つ。ページの位置で上書きしない
   const m = d.mark(sid);
   drawEls(d, sid, sp.out, user);
@@ -271,7 +271,7 @@ function flowAreas(sp: SpecPage, p: Obj, lay: PageLayout, kind: string, loc: str
 }
 
 /** 元の入力・書き換えたページ・場所の対応を、文節の収集と本組版で共有する。 */
-export function prepareSpec(src: unknown, design: ResolvedDesign = resolveDesign(undefined)): (d: SpecDeck) => string[] {
+export function prepareSpec(src: unknown, components: ResolvedComponents = resolveComponents(undefined)): (d: SpecDeck) => string[] {
   const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file: string | null }[] = [];
   const readFiles: string[] = [];
   let sources: SpecSources = {};
@@ -281,9 +281,9 @@ export function prepareSpec(src: unknown, design: ResolvedDesign = resolveDesign
     if (e instanceof OdError) throw new SpecSourceError(origins ? new OdError(origins.user(e.message)) : e, sources);
     throw e;
   };
-  const prepare = design.layers.length || Object.keys(design.schemas).length
-    ? (body: Obj, where: string, component: boolean): Obj => {
-      const r = expandBody(body, where, component, design);
+  const prepare = components.layers.length || Object.keys(components.schemas).length
+    ? (body: Obj, where: string, element: boolean): Obj => {
+      const r = expandBody(body, where, element, components);
       origins = r.origins;
       return r.body;
     }
@@ -302,7 +302,7 @@ export function prepareSpec(src: unknown, design: ResolvedDesign = resolveDesign
       const [p, base, loc, name] = page.spec;
       try {
         // 組版は card の items などを内部形へ変えるので、準備した入力を各パスで保つ。
-        const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: design.quiet } : design.quiet.size ? { origins: new Origins(loc), quiet: design.quiet } : null);
+        const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: components.quiet } : components.quiet.size ? { origins: new Origins(loc), quiet: components.quiet } : null);
         pageSources[sid] = sources;
         out.push(sid);
         if (page.file !== null) d.pageFiles[sid] = page.file;
@@ -313,8 +313,8 @@ export function prepareSpec(src: unknown, design: ResolvedDesign = resolveDesign
 }
 
 /** Deck.spec: JSON で書いたページを解いて組み、ページの ID の並びを返す。 */
-export function specDeck(d: SpecDeck, src: unknown, design: ResolvedDesign = resolveDesign(undefined)): string[] {
-  return prepareSpec(src, design)(d);
+export function specDeck(d: SpecDeck, src: unknown, components: ResolvedComponents = resolveComponents(undefined)): string[] {
+  return prepareSpec(src, components)(d);
 }
 
 const SPACE = new RegExp(`[${PY_SPACE}\\v⏎]`, "gu");

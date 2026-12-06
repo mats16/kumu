@@ -80,6 +80,10 @@ Google の画像は、2026-12-03 に、そのときの `template <テーマ> --f
 
 2026-12-03 に、箱の背景と文字の枠をグループにした今の構造（[slides-text-shape-grouping.md](slides-text-shape-grouping.md)）で 5 つとも組み直し、3 つの大きさを取り直した。前の構造と画像が変わったのは、円柱のあるページ（parity p4・p14〜16、white・blue p4）と矢羽根（CHEVRON・HOME_PLATE）のある samples p3 だけだった。前は字をこれらの図形の中に書いていて、Google は字を図形ごとの文字の枠（円柱ならふたの下）に置いていた。今は字を重ねた四角の枠に書くので、手元と同じ位置になる。ほかのページはファイルまで同じ。
 
+2026-12-06 に、ガントのページ（parity p13、samples p15・p19）だけを `new` で組んだデッキから取り直し、3 つの大きさの画像と `medium/presentation.json` のそのページを差し替えた（#29。空のセルの見出し行の高さを見込むようにして、バー・節目・今日の線が下がった）。ほかのページの画像と形はそのまま。
+
+同日に、折り返す英単語とセルの最終行の高さも計測に合わせ、parity-blue p6 の表を Google で組み直して 3 サイズとそのページの形を取り直した。折り返すガントの見出し・本文も別の 2 ページで Google と比べ、表とオーバーレイの位置がそろうことを確かめた（#29）。
+
 - 違う画素の割合が、ページ・大きさごとの期待値 + 0.2% を超えたら落ちる。描画を直して減ったら `KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts` で数を書き直す（`notes` は残る）。
 - 形の差は、期待値と同じでなければ落ちる（減っても落ちるので、直したら書き直す）。
 - `notes` に、目で見た差を直す場所（`svg`・`google`・`engine`）ごとに書いた。全ページ・見本全体に共通するものは最上位の `notes`。
@@ -160,4 +164,3 @@ seed 4〜6 の行の差 18 件を目で見て、17 件は本当の差、1 件は
 
 - 見本を組み直したり、テーマを替えたりしたら、Google の画像を取り直す（`googleReference(pid, { size, out: "fixtures/compare/<名前>/<size>" })`。small・large の `presentation.json` は medium と同じなので消す）。
 - resvg がアイコン（512 px の PNG）を縮めるときの粗さ。手元の画像と compare にだけ出る（ブラウザーでは出ない）。
-- ガントの見出し行は、空のセルの既定の字の大きさで伸び、バー・節目・今日の線とずれる（samples p15）。保存した Google の画像にも同じずれがあり、SVG だけを直すと両者が離れる。配置計算を両方で直す作業は [#29](https://github.com/mats16/kumu/issues/29) で扱う。

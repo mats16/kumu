@@ -1,8 +1,14 @@
 import { expect, test } from "bun:test";
-import { emWidth, estLines, lineBreaks, phraseParts, state, useFont, useMono, wrapLines } from "../src/text.ts";
+import { emWidth, estLines, flow, lineBreaks, phraseParts, state, useFont, useMono, wrapLines } from "../src/text.ts";
 import { FONT, MONO_DEFAULT, themeFont, themeMono } from "../src/brand.ts";
 import { chars, fsum, pyRound } from "../src/py.ts";
 import fx from "../../../fixtures/text.json";
+
+test("行より長い英単語は、前の語と別の行から字で折り返す", () => {
+  const text = [..."Next quarter"];
+  expect(flow(text, text.map(() => 1), 5)).toEqual([2, 2]);
+  expect(flow([..."quarter"], Array(7).fill(1), 5)).toEqual([1, 2]);
+});
 
 test("pyRound は偶数へ丸める（2 進の値で）", () => {
   expect([pyRound(0.5), pyRound(1.5), pyRound(2.5), pyRound(-0.5), pyRound(2.675, 2), pyRound(1.0005, 3), pyRound(0.125, 2), pyRound(1234.5678, -2)]).toEqual([0, 2, 2, -0, 2.67, 1, 0.12, 1200]);

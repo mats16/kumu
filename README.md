@@ -9,7 +9,7 @@ A library that compiles declarative slide JSON into both local SVG and Google Sl
 | Package | Contents |
 |---|---|
 | `kumu` | Resolves and lays out JSON pages (`slides/v1`), then draws them as SVG, WebP and `index.html`, or builds them in Google Slides. The CLI is `kumu` |
-| `@od/core` | Shared internals, not published (glyph width tables, Japanese line breaking, BudouX, color contrast, shared text lint rules, round-half-even rounding) |
+| `kumu-core` | Shared internals, not published (glyph width tables, Japanese line breaking, BudouX, color contrast, shared text lint rules, round-half-even rounding) |
 
 `kumu-docs` compiles Markdown documents (`doc.md`) into Google Docs, checks the built document, and compares it with the source. Its CLI is `kumu-docs`; it is not yet published to npm. `kumu` runs the same commands (`new`, `build`, `check`, `init`) when the `doc.md` passed to it has `apiVersion: docs/v1` in its front matter ([packages/docs/README.md](https://github.com/mats16/kumu/blob/main/packages/docs/README.md)).
 
@@ -67,7 +67,7 @@ bun test
 bunx tsc --noEmit -p .
 KUMU_WRITE_FIXTURES=1 bun test   # rewrite the expected values in fixtures/ after an intended change (explain why in the PR)
 bun run build:bin   # standalone binary dist/kumu (needs neither Node nor Bun); run it with sh tools/smoke_bin.sh dist/kumu
-bun run build:npm   # the public npm package dist/npm (JS bundling the dependencies and @od/core, types, wasm and themes)
+bun run build:npm   # the public npm package dist/npm (JS bundling the dependencies and kumu-core, types, wasm and themes)
 bun run test:node   # install the packed tarball of dist/npm in an empty folder and run it with Node, npx and bunx
 KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/slides/test/live.test.ts   # build in real Google (opt-in only; docs/live-check.md)
 KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts   # after improving rendering and narrowing the gap with Google, rewrite the expected values (docs/compare.md)

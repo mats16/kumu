@@ -1,8 +1,8 @@
 // 本文の塊を貯める。Google の API は build まで呼ばない（塊の期待値は fixtures/docs/expected）。
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { OdError } from "@od/core/errors";
-import { pyRound } from "@od/core/py";
+import { OdError } from "kumu-core/errors";
+import { pyRound } from "kumu-core/py";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 
 export type RunStyle = { bold?: true; red?: true; code?: true; link?: { url: string } };

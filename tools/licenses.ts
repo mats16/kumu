@@ -59,7 +59,7 @@ function supplementOf(file: string): { text: string; spdx: Map<string, string> }
 // 書いたファイルの式を返す（npm は ""、バイナリは target ごと）
 export function writeLicenses(output: string, binary = false): Map<string, string> {
   const seen = new Set<string>(), notices = new Map<string, string>(), exprs: string[] = ["MIT"], book = new NoticeBook("N");
-  const deps = (p: { dependencies?: Record<string, string> }) => Object.keys(p.dependencies ?? {}).filter((d) => !d.startsWith("@od/") && !isBuiltin(d));
+  const deps = (p: { dependencies?: Record<string, string> }) => Object.keys(p.dependencies ?? {}).filter((d) => d !== "kumu-core" && !isBuiltin(d));
   function walk(name: string, from: string): void {
     let dir = from;
     while (!existsSync(join(dir, "node_modules", name, "package.json"))) {

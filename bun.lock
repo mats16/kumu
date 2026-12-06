@@ -10,7 +10,7 @@
       },
     },
     "packages/core": {
-      "name": "@od/core",
+      "name": "kumu-core",
       "dependencies": {
         "budoux": "0.9.3",
       },
@@ -22,19 +22,19 @@
         "kumu-docs": "./src/cli.ts",
       },
       "dependencies": {
-        "@od/core": "workspace:*",
+        "kumu-core": "workspace:*",
         "kumu": "workspace:*",
       },
     },
     "packages/slides": {
       "name": "kumu",
-      "version": "0.2.1",
+      "version": "0.3.1",
       "bin": {
         "kumu": "./src/cli.ts",
       },
       "dependencies": {
         "@jsquash/webp": "^1.5.0",
-        "@od/core": "workspace:*",
+        "kumu-core": "workspace:*",
         "@resvg/resvg-wasm": "^2.6.2",
         "pptxgenjs": "4.0.1",
       },
@@ -43,7 +43,7 @@
   "packages": {
     "@jsquash/webp": ["@jsquash/webp@1.5.0", "", { "dependencies": { "wasm-feature-detect": "^1.2.11" } }, "sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw=="],
 
-    "@od/core": ["@od/core@workspace:packages/core"],
+    "kumu-core": ["kumu-core@workspace:packages/core"],
 
     "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
 

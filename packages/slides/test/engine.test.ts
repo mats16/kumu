@@ -2,8 +2,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { segment } from "@od/core/budoux";
-import { state } from "@od/core/text";
+import { segment } from "kumu-core/budoux";
+import { state } from "kumu-core/text";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { compileDeck } from "../src/compile-deck.ts";
 import { specimen, theme } from "../src/create.ts";

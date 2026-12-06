@@ -1,7 +1,7 @@
 // 記法つきの文字（spec_md）、いちばん広い行の幅（widest_em）、箇条書き（spec_bullets）、色の名前（spec_color）。
-import { OdError } from "@od/core/errors";
-import { strip } from "@od/core/py";
-import { emWidth, type Part, type Parts, type Style } from "@od/core/text";
+import { OdError } from "kumu-core/errors";
+import { strip } from "kumu-core/py";
+import { emWidth, type Part, type Parts, type Style } from "kumu-core/text";
 import { COLOR_VALUE, RED_TEXT } from "../consts.ts";
 import { asciiDigits, PY_SPACE } from "./py.ts";
 

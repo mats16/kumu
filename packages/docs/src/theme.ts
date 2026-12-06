@@ -1,9 +1,9 @@
 // 版面・名前付きスタイル・色・書体。モジュールの値は書き換えず、Theme の値を作って Doc に持たせる。
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
-import { FONT, MONO_DEFAULT, RULE, TEXT, WHITE, themeFont, themeMono } from "@od/core/brand";
-import { OdError } from "@od/core/errors";
-import { pyRound } from "@od/core/py";
+import { FONT, MONO_DEFAULT, RULE, TEXT, WHITE, themeFont, themeMono } from "kumu-core/brand";
+import { OdError } from "kumu-core/errors";
+import { pyRound } from "kumu-core/py";
 
 export const NAVY = "1B3139", SUB = "5A6F77", PANEL = "EEEDE9"; // テーマ navy の DARK1・ACCENT5・LIGHT2。Docs にはテーマの色がない
 export const RED_TEXT = "CC2B17"; // ***赤の太字***。白の地で 4.5:1 に届く

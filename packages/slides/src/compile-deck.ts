@@ -2,7 +2,7 @@
 // 描くのは kumu/viewer（createRenderer・mountViewer）。組んだデッキを見せるだけのページは、組む部品を読まずに済む。
 // wasm（resvg・WebP）と Google の認証・API は入れない。webview ではブラウザ自身が SVG を描くため（計画の「アプリに組み込む（webview）」）。
 // lint は入れない（CLI だけ）。人がアプリの中で JSON を組むことはないため。
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { loadDeck, presentationOf, type DeckInput, type Loaded, type LoadOpts } from "./engine.ts";
 import type { Diagnostic } from "./lint.ts";
 import { FileInputError } from "./read.ts";

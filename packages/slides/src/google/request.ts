@@ -3,7 +3,7 @@
 import { closeSync, constants, ftruncateSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
-import { pyRound } from "@od/core/py";
+import { pyRound } from "kumu-core/py";
 import { ApiError, quotaProject, token } from "./auth.ts";
 import { net, SLOW, TIMEOUT } from "./net.ts";
 

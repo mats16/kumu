@@ -1,5 +1,5 @@
 // 塊を Docs API の要求にする。位置は UTF-16 の単位（JS の length）。
-import { pyRound } from "@od/core/py";
+import { pyRound } from "kumu-core/py";
 import type { Block, Run } from "./doc.ts";
 import { CODE_LS, CODE_PT, COVER_PT, SMALL_PT, TIGHT, type StyleName, type Theme } from "./theme.ts";
 

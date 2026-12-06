@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FONT } from "@od/core/brand";
+import { FONT } from "kumu-core/brand";
 import { canonDoc, canonJson, compareSkeleton, conform, fidelity, mdText, ptr, render, skeleton, textOf, unifiedDiff } from "../src/check.ts";
 import { Doc, runs } from "../src/doc.ts";
 import { lintDoc, RULES } from "../src/lint.ts";

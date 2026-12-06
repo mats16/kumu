@@ -1,5 +1,5 @@
 {
-  "name": "@od/core",
+  "name": "kumu-core",
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts", "./*": "./src/*.ts" },

@@ -1,9 +1,9 @@
 import { compile } from "./compile.ts";
 // JSON のデッキを解いて組む要求にする。
 import { cwd, dirname, isAbsolute, join, resolve } from "#host";
-import { segment } from "@od/core/budoux";
-import { OdError } from "@od/core/errors";
-import { phrasePrefetch } from "@od/core/text";
+import { segment } from "kumu-core/budoux";
+import { OdError } from "kumu-core/errors";
+import { phrasePrefetch } from "kumu-core/text";
 import { Deck, makeDeck } from "./deck.ts";
 import { resolveComponents, type CustomComponents } from "./custom-components.ts";
 import { localJson } from "./local.ts";

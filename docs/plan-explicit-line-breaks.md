@@ -121,7 +121,7 @@ F で測るときの決まり:
 
 - **縦の値:** `fonts.gen.ts` に足す（上の「字幅の部品」）。テーマに書ける書体は、`fonts.gen.ts` の一覧に限られる。そのため、ほかの書体の値は要らない。
 - **`index.html`:** 今と同じく、使う字だけの WOFF2 を `@font-face` で埋め込む（`file://` で、ネットなしで開くため）。使う側の書体として扱われるので、Google Fonts には繋がない。行は F の部品で測る。`metrics` は埋め込まない。
-  - WOFF2 は、字形の番号と hmtx を変えずに絞る（`@od/core/subset`）。そのため、送り幅は元の TTF と同じになる。
+  - WOFF2 は、字形の番号と hmtx を変えずに絞る（`kumu-core/subset`）。そのため、送り幅は元の TTF と同じになる。
 - **公開の API:** `createRenderer` の `fonts`・`metrics` はなくす。アプリは、書体のバイト列も `metrics` も渡さない（0.x の非互換の変更として、リリースノートに書く）。
 
 ### G: Google と行をそろえる
@@ -301,7 +301,7 @@ Chrome 158 では、6 つの文字列と 11 の組で確かめた（上の「ブ
    - `webFonts: false` で止められるようにする
 4. `createRenderer` から `fonts`・`metrics` をなくす。ページの SVG の覚えのキーに、書体の世代を入れる。`mountViewer` は `renderer` を省けるようにし、`ready` を待ってから描き、世代が変わったら描き直す。
 5. `index.html` は、`metrics` を埋め込まず、埋め込んだ WOFF2 をブラウザーの部品で測る。
-6. ブラウザー向けのまとめから、書体のファイルを読む処理（`@od/core/font` の `readFont`・`gposKern` など）を外す。`browser.test.ts` で、入っていないことを見る。
+6. ブラウザー向けのまとめから、書体のファイルを読む処理（`kumu-core/font` の `readFont`・`gposKern` など）を外す。`browser.test.ts` で、入っていないことを見る。
 7. `gen_viewer.ts` を回し、docs/rendering.md の「3 つの経路の行」「アプリに組み込む」「index.html の書体」を書き直す。
 
 ### F の実装の記録（2026-12-05）
@@ -320,7 +320,7 @@ Chrome 158 では、6 つの文字列と 11 の組で確かめた（上の「ブ
 - parity（21 ページ）・samples（22 ページ）の全行が、CLI の行と同じ（`index.html` と同じ WOFF2 を測った。`scene.test.ts`）。初めて描くときの測りは 35〜65 ms。
 - 同時に起動した 2 つの viewer（別の URL から読んだ 2 つのコピー）で、CSS を 2 秒遅らせても `<link>` は 1 つ、CSS の要求も 1 つで、どちらも書体が届いてから測った（描いた行の幅と測った幅の差が 0.05 pt 未満）。字が増えたら字の範囲の CSS を 1 度だけ足した。CSS が 500 を返したら 1 度だけ足し直して理由を返し、直ったあとの `ready` で取れた。ページの `@font-face` の書体は取りに行かず、太さが足りなければ理由を返した（`webfonts.test.ts`）。
 - CSP で Google Fonts を止めた HTML で、`layout/font-missing` が許可する URL と `@font-face` の書き方を示した（`browser.test.ts`）。
-- ブラウザー向けのまとめに、書体のファイルを読む処理（`@od/core/font`）が入っていない（`browser.test.ts`）。`index.html` は字幅の JSON を埋め込まない。
+- ブラウザー向けのまとめに、書体のファイルを読む処理（`kumu-core/font`）が入っていない（`browser.test.ts`）。`index.html` は字幅の JSON を埋め込まない。
 
 あとから確かめたこと（2026-12-05、本物の Google Fonts）:
 

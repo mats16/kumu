@@ -1,6 +1,6 @@
 // 組んだ文書を確かめる。
 // doc.md（組む前の Doc）と組んだ文書（documents.get の JSON）を、1 行 1 要素の同じ形にして比べる。
-import { pyRound, strip } from "@od/core/py";
+import { pyRound, strip } from "kumu-core/py";
 import type { Doc, Run, RunStyle } from "./doc.ts";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 import { mm } from "./write.ts";

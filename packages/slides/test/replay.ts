@@ -1,5 +1,5 @@
 // fixtures/slides/<theme>/resolved.json（spec が解いた形。spec.test が書く）を、specPage と同じ呼び出し（drawEls）で Deck に流す。
-import { state as text } from "@od/core/text";
+import { state as text } from "kumu-core/text";
 import { SUB } from "../src/consts.ts";
 import { Deck } from "../src/deck.ts";
 import { localJson } from "../src/local.ts";

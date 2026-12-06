@@ -37,7 +37,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
     pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json からのファイル・kicker・num・title・lead・takeaway）。
                                                  入れ子のデッキも展開する。--brief は 1 ページ 1 行の表（番号・type・ファイル・kicker か num・title）
-    lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（docs/lint.md）。--presentation は保存したデッキに
+    lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> | --base64)
@@ -64,7 +64,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts。KUMU_FONTS）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --components <名前|パス>   組み方（custom components。KUMU_COMPONENTS）。プリセットの名前か、defineComponents で作った custom components を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
-                           書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（docs/custom-components.md）
+                           書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（skills/kumu-slides-custom-components/references/api.md）
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; components?: string | CustomComponents };
@@ -166,7 +166,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
   return locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warnings, local,
-    pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs }), l.deck);
+    pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, codeIds: l.deck.codeIds }), l.deck);
 }
 
 /** fix なら、Google に送る要求と同じく行の切れ目に \v を入れる（手元で描くだけなら要らない。\v の有無で行は変わらない） */

@@ -1,0 +1,102 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "AI エージェント",
+ "title": "エージェントがこの流れを回すためのスキル",
+ "lead": "名前・誤り・直し方を、エージェントが読み違えない形にしてある",
+ "body": [
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "card",
+     "icon": "tabler:presentation",
+     "title": "kumu-slides",
+     "text": "JSON を書き、lint と WebP で確かめる。頼まれたら Google Slides に公開する"
+    },
+    {
+     "type": "card",
+     "icon": "tabler:puzzle",
+     "title": "kumu-slides-custom-components",
+     "text": "チームの既定や会社の部品を components.ts に書き、見本のデッキで確かめる"
+    },
+    {
+     "type": "card",
+     "icon": "tabler:file-text",
+     "title": "kumu-docs",
+     "text": "doc.md を書き、Google Docs に組んで check で確かめる"
+    }
+   ]
+  },
+  {
+   "type": "frame",
+   "h": 1.6,
+   "items": [
+    {
+     "type": "tag",
+     "id": "q",
+     "text": "依頼",
+     "x": 0,
+     "y": 0.1,
+     "w": 1.6,
+     "h": 0.7,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "ag",
+     "text": "エージェント<br>スキルを読む",
+     "x": 2.4,
+     "y": 0,
+     "w": 2.6,
+     "h": 0.9,
+     "fill": "INVERSE"
+    },
+    {
+     "type": "tag",
+     "id": "cli",
+     "text": "kumu lint・render",
+     "x": 5.9,
+     "y": 0.1,
+     "w": 2.6,
+     "h": 0.7,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "im",
+     "text": "diagnostics と画像",
+     "x": 9.4,
+     "y": 0.1,
+     "w": 2.7,
+     "h": 0.7,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "arrow",
+     "from": "q",
+     "to": "ag"
+    },
+    {
+     "type": "arrow",
+     "from": "ag",
+     "to": "cli"
+    },
+    {
+     "type": "arrow",
+     "from": "cli",
+     "to": "im"
+    },
+    {
+     "type": "arrow",
+     "from": "im.bottom",
+     "to": "ag.bottom",
+     "color": "ACCENT",
+     "label": "読んで直す"
+    }
+   ]
+  }
+ ],
+ "speakerNotes": "知らない名前は、いちばん近い名前を添えて止める。誤りの文は場所（where）と直し方を日本語で書く。画像は --base64 で受け取り、ページごとに読んで直す。",
+ "source": "[skills/](https://github.com/mats16/kumu/tree/main/skills)・[docs/agent-first.md](https://github.com/mats16/kumu/blob/main/docs/agent-first.md)"
+}

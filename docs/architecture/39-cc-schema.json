@@ -1,0 +1,72 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "schema",
+ "title": "schema で決める書けるキーと、元の場所を指す誤り",
+ "lead": "足した部品も早見表に載り、書けない値は組む前に止まる",
+ "body": [
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "stack",
+     "items": [
+      {
+       "type": "text",
+       "text": "**早見表に、足した部品が載る**",
+       "fontSize": 12
+      },
+      {
+       "type": "code",
+       "title": "ターミナル",
+       "fontSize": 10,
+       "text": "$ kumu schema --brief --components ./components.ts\n…\ncallout: text*（記法） tone（info|warn）\npanel: title*（文字） items*（部品の並び）"
+      }
+     ]
+    },
+    {
+     "type": "stack",
+     "items": [
+      {
+       "type": "text",
+       "text": "**書けない値は、ページの場所で止まる**",
+       "fontSize": 12
+      },
+      {
+       "type": "code",
+       "title": "ターミナル",
+       "fontSize": 10,
+       "text": "$ kumu lint deck.json … --components ./components.ts\n02-callout.json.body[0].items[1]（callout）\n  .tone: \"danger\" は書けない（info・warn）"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "card",
+     "fill": "PANEL",
+     "icon": "tabler:list-check",
+     "title": "型の名前",
+     "text": "markup・string・positiveNumber・color・elements など。知らない名前は tsc でも止まる"
+    },
+    {
+     "type": "card",
+     "fill": "PANEL",
+     "icon": "tabler:code",
+     "title": "tsc で確かめる",
+     "text": "返す部品に satisfies BuiltinElementJson を付けると、キーの書き間違いが止まる"
+    },
+    {
+     "type": "card",
+     "fill": "PANEL",
+     "icon": "tabler:robot",
+     "title": "エージェントに渡す",
+     "text": "早見表と JSON Schema（kumu schema --components）がそのまま書き方の説明になる"
+    }
+   ]
+  }
+ ]
+}

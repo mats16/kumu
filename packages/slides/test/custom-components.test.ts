@@ -1,4 +1,4 @@
-// custom components（利用者が足す組み方）。JSON の部品を今の部品に書き換えてから、今と同じ道で組む（docs/custom-components.md）。
+// custom components（利用者が足す組み方）。JSON の部品を今の部品に書き換えてから、今と同じ道で組む（skills/kumu-slides-custom-components/references/api.md）。
 import { expect, spyOn, test } from "bun:test";
 import { compileDeck } from "../src/compile-deck.ts";
 import { defineComponents, SCHEMA_TYPES, type BuiltinElementJson, type CustomComponents } from "../src/custom-components.ts";

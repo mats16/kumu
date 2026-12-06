@@ -9,4 +9,4 @@
      ["layout", "scene が決めた行と要素の位置", "はみ出し、重なり、行の数、コントラスト"],
      ["google", "保存したデッキの状態", "画面で直した文字、画面で足したページ"]]},
   {"type": "code", "title": "ターミナル", "text": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n{\"rule\": \"layout/text-over\", \"severity\": \"warn\", \"where\": \"02-flow.json.body[0].items[1]\"}"}],
- "source": "[docs/lint.md](https://github.com/mats16/kumu/blob/main/docs/lint.md)"}
+ "source": "[スキル kumu-slides の lint の規則](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)"}

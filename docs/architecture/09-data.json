@@ -1,0 +1,50 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "データ",
+ "title": "数の並びだけで書くグラフ",
+ "lead": "bars・table・gantt は数と言葉だけを書き、目盛りと色は部品が決める",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    1,
+    1.2
+   ],
+   "items": [
+    {
+     "type": "code",
+     "title": "bars の JSON",
+     "fontSize": 11,
+     "text": "{\"type\": \"bars\", \"unit\": \"ページ\",\n \"caption\": \"Google の画像と比べる見本\",\n \"items\": [\n  {\"name\": \"parity\", \"value\": 21},\n  {\"name\": \"corpus\", \"value\": 126,\n   \"highlight\": true},\n  {\"name\": \"fit\", \"value\": 27}]}"
+    },
+    {
+     "type": "bars",
+     "unit": "ページ",
+     "caption": "Google の画像と比べる見本",
+     "items": [
+      {
+       "name": "parity",
+       "value": 21
+      },
+      {
+       "name": "corpus",
+       "value": 126,
+       "highlight": true
+      },
+      {
+       "name": "fit",
+       "value": 27
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "fill": "PANEL",
+   "text": "highlight を書いた棒だけが強調の色になり、ほかの棒は灰色になる。series で系列を、lineChart で折れ線を足せる"
+  }
+ ],
+ "source": "[docs/rendering.md の「Google に改行を渡す」](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（2026-12-05 に測った値）"
+}

@@ -25,7 +25,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); old color names (`NAVY`, `RED`) and old keys or types (`size`, `cols`, `"type": "label"`) stop with a message naming the new one.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with custom components (`--components <path>`, docs/custom-components.md in the kumu repository), pass the same `--components` to every command, and read the components they add with `kumu schema --brief --components <path>`. Elements of those components are written like any other `type`.
+- If the workspace builds with custom components (`--components <path>`, made with the kumu-slides-custom-components skill), pass the same `--components` to every command, and read the components they add with `kumu schema --brief --components <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 
@@ -96,6 +96,7 @@ Works in text keys (`text`, table cells, `source`, etc.).
 
 - Write colors by role: `TEXT`, `MUTED`, `ACCENT`, `ACCENT_TEXT`, `PANEL`, `CARD`, `INVERSE`, `RULE`, and so on (the full list is at the top of `schema --brief`). The theme decides the values.
 - Text color follows automatically from the fill and the background. Do not add a text color on dark fills.
+- Every key of a theme file (colors, fonts, page layouts, footer, cover and divider patterns): [themes.md](themes.md).
 - Pick a built-in theme with `theme` in `deck.json`:
   - `navy` (default): dark navy cover and dividers, light body pages, red accent. Study sessions, technical explanations, proposals
   - `white`: white body pages, near-black cover and dividers. Decks unrelated to a company, or when you want a white look

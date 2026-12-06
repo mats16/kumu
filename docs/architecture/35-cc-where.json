@@ -1,0 +1,127 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "custom components",
+ "title": "組む前に JSON を書き換えるだけの custom components",
+ "lead": "expand が足した部品を組み込みの部品に書き換え、そこから先は同じ道を通る",
+ "body": [
+  {
+   "type": "frame",
+   "h": 3,
+   "items": [
+    {
+     "type": "tag",
+     "id": "j",
+     "text": "ページの JSON<br>callout・panel",
+     "x": 0,
+     "y": 1.05,
+     "w": 2,
+     "h": 0.9,
+     "fill": "CARD"
+    },
+    {
+     "type": "box",
+     "x": 2.45,
+     "y": 0.45,
+     "w": 2.3,
+     "h": 2.1,
+     "borderColor": "ACCENT",
+     "dash": true,
+     "borderWidth": 1
+    },
+    {
+     "type": "text",
+     "text": "***ここだけ足す***",
+     "x": 2.45,
+     "y": 0,
+     "w": 2.3,
+     "align": "center",
+     "fontSize": 11
+    },
+    {
+     "type": "tag",
+     "id": "x",
+     "text": "expand<br>components.ts",
+     "x": 2.6,
+     "y": 1.05,
+     "w": 2,
+     "h": 0.9,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "tag",
+     "id": "b",
+     "text": "組み込みの部品<br>text・stack・box",
+     "x": 5.3,
+     "y": 1.05,
+     "w": 2,
+     "h": 0.9,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "d",
+     "text": "spec → design<br>測る・置く・lint",
+     "x": 8,
+     "y": 1.05,
+     "w": 2,
+     "h": 0.9,
+     "fill": "INVERSE"
+    },
+    {
+     "type": "tag",
+     "id": "g",
+     "text": "Google Slides",
+     "x": 10.6,
+     "y": 0.3,
+     "w": 1.5,
+     "h": 0.7,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "s",
+     "text": "SVG・HTML",
+     "x": 10.6,
+     "y": 2,
+     "w": 1.5,
+     "h": 0.7,
+     "fill": "CARD"
+    },
+    {
+     "type": "arrow",
+     "from": "j",
+     "to": "x"
+    },
+    {
+     "type": "arrow",
+     "from": "x",
+     "to": "b"
+    },
+    {
+     "type": "arrow",
+     "from": "b",
+     "to": "d"
+    },
+    {
+     "type": "arrow",
+     "from": "d",
+     "to": "g",
+     "route": "bent"
+    },
+    {
+     "type": "arrow",
+     "from": "d",
+     "to": "s",
+     "route": "bent"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "fill": "PANEL",
+   "text": "自動レイアウト（高さの見積もり・列の幅・矢印の経路）、Google と SVG の一致、lint は、custom components によらず同じに働く"
+  }
+ ],
+ "source": "[スキル kumu-slides-custom-components](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-custom-components/SKILL.md)"
+}

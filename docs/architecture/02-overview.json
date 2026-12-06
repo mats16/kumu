@@ -1,0 +1,114 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "kumu とは",
+ "title": "1 つの JSON から組む、Google Slides と手元の画像",
+ "lead": "書くのは何を見せるかだけ。位置・大きさ・改行・色の値は kumu が決める",
+ "body": [
+  {
+   "type": "frame",
+   "h": 3.1,
+   "items": [
+    {
+     "type": "tag",
+     "id": "src",
+     "text": "deck.json<br>ページの JSON",
+     "x": 0,
+     "y": 1.1,
+     "w": 2.3,
+     "h": 0.9,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "k",
+     "text": "kumu<br>解く・置く・行を決める",
+     "x": 3.3,
+     "y": 1.05,
+     "w": 3,
+     "h": 1,
+     "fill": "INVERSE"
+    },
+    {
+     "type": "tag",
+     "id": "g",
+     "text": "Google Slides<br>new・build",
+     "x": 8.6,
+     "y": 0,
+     "w": 3.5,
+     "h": 0.8,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "tag",
+     "id": "w",
+     "text": "WebP の画像<br>render",
+     "x": 8.6,
+     "y": 1.15,
+     "w": 3.5,
+     "h": 0.8,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "tag",
+     "id": "h",
+     "text": "1 つで開ける index.html<br>html・serve",
+     "x": 8.6,
+     "y": 2.3,
+     "w": 3.5,
+     "h": 0.8,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "arrow",
+     "from": "src",
+     "to": "k"
+    },
+    {
+     "type": "arrow",
+     "from": "k",
+     "to": "g",
+     "route": "bent"
+    },
+    {
+     "type": "arrow",
+     "from": "k",
+     "to": "w"
+    },
+    {
+     "type": "arrow",
+     "from": "k",
+     "to": "h",
+     "route": "bent"
+    }
+   ]
+  },
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "card",
+     "fill": "PANEL",
+     "icon": "tabler:pencil",
+     "title": "書く人",
+     "text": "ページの順と結論、部品と並べ方、色の役割"
+    },
+    {
+     "type": "card",
+     "fill": "PANEL",
+     "icon": "tabler:cpu",
+     "title": "kumu",
+     "text": "部品の位置と大きさ、和文の改行、色の値"
+    },
+    {
+     "type": "card",
+     "fill": "PANEL",
+     "icon": "tabler:eye",
+     "title": "確かめる",
+     "text": "lint が行と位置を点検し、画像を目で見る"
+    }
+   ]
+  }
+ ],
+ "speakerNotes": "Google を呼ばずに手元で画像まで描けるので、書いて確かめる周回が速い。Google には仕上がってから組む。"
+}

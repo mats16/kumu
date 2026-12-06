@@ -1,0 +1,8 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "type": "divider",
+ "num": "01",
+ "title": "スライドを作る",
+ "subtitle": "JSON で組み、画像で速く確かめる"
+}

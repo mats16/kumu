@@ -1,0 +1,44 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "Google に組む",
+ "title": "Google Slides への公開と、変わったページだけの組み直し",
+ "body": [
+  {
+   "type": "row",
+   "arrows": true,
+   "items": [
+    {
+     "type": "card",
+     "num": 1,
+     "title": "kumu new",
+     "text": "Drive のフォルダに白紙のデッキを作り、deck.json を組む"
+    },
+    {
+     "type": "card",
+     "num": 2,
+     "title": "kumu build",
+     "text": "ページの要求のハッシュが変わったページだけを組み直す"
+    },
+    {
+     "type": "card",
+     "num": 3,
+     "title": "kumu compare",
+     "text": "Google が描いた画像と、手元の画像を画素で比べる"
+    }
+   ]
+  },
+  {
+   "type": "code",
+   "title": "ターミナル",
+   "fontSize": 11,
+   "text": "$ kumu new <Drive のフォルダ> 20261206_見直し deck.json --copyright …\n$ kumu build <Google Slides の URL> deck.json --copyright …"
+  },
+  {
+   "type": "text",
+   "fill": "PANEL",
+   "text": "画面で直したページは build が見つけて止める。原稿に戻すか、--force で作り直す"
+  }
+ ],
+ "takeaway": "直していないページのコメントは、付け先を失わない"
+}

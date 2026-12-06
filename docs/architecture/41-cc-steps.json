@@ -1,0 +1,46 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "手順",
+ "title": "作ってから渡すまでの 4 段",
+ "lead": "スキル kumu-slides-custom-components が、この順で進める",
+ "body": [
+  {
+   "type": "row",
+   "arrows": true,
+   "items": [
+    {
+     "type": "card",
+     "num": 1,
+     "title": "決める",
+     "text": "- 名前\n- 変える既定\n- 足す部品とキー"
+    },
+    {
+     "type": "card",
+     "num": 2,
+     "title": "書く",
+     "text": "- acme の見本から\n- npx tsc --noEmit"
+    },
+    {
+     "type": "card",
+     "num": 3,
+     "title": "見本で確かめる",
+     "text": "- 見本のデッキ\n- schema --brief\n- lint と render"
+    },
+    {
+     "type": "card",
+     "num": 4,
+     "title": "渡す",
+     "fill": "ACCENT_SOFT",
+     "text": "- components.ts\n- 見本のデッキ"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "fill": "PANEL",
+   "text": "名前は組んだ Google のデッキに残るので変えない。既存のデッキの見た目が変わる既定は、先に使う人に聞く"
+  }
+ ],
+ "source": "[skills/kumu-slides-custom-components](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-custom-components/SKILL.md)"
+}

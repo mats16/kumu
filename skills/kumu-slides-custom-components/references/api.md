@@ -21,6 +21,13 @@ defineComponents({
 
 `defineComponents` checks the custom components and returns them unchanged. A plain object works too; kumu checks it when it loads.
 
+## Loading
+
+- CLI: `--components <name|path>` (or `KUMU_COMPONENTS`) on every command that compiles (`schema`, `lint`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`). It takes a preset name (only `default` today) or the path of a module that has the custom components as `export default` (or `export const components`). A typed `.ts` file works as is (Node 24 strips the types, Bun reads it directly); `.mjs` and `.js` work too. Without it, decks build with `default`.
+- Library: `compileDeck(deckJson, { copyright, components })` (`@mats16/kumu/compile`) and `loadDeck(path, { components })` (`@mats16/kumu`) take the same value.
+- `deck.json` cannot name custom components. They are chosen only by the caller (CLI or API), so opening a deck never runs code that came with it.
+- An element file (`"kind": "element"`) is JSON to draw: pass it where `deck.json` goes (`kumu render part.json --components ./components.ts`), never as `--components`.
+
 ## How expand runs
 
 - `expand(e, ctx)` receives an element as written in the page JSON (color roles, camelCase keys) and returns an element, or a tree of them, made of built-in components. What it returns is checked against the built-in schema.

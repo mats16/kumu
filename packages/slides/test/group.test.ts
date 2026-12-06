@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { state as text } from "@od/core/text";
+import { state as text } from "kumu-core/text";
 import { EMU, NUM } from "../src/consts.ts";
 import { Deck } from "../src/deck.ts";
 import { loadDeck } from "../src/engine.ts";

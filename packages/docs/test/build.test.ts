@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { net } from "kumu/google";
 import { Doc, runs } from "../src/doc.ts";
 import { bodyHash, build, builtFonts, FONTS, STAMP } from "../src/google.ts";

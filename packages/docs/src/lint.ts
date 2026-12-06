@@ -1,8 +1,8 @@
-// 組んだ文書（documents.get の JSON）の点検。表記の決まりはスライドと同じ @od/core/textlint。
+// 組んだ文書（documents.get の JSON）の点検。表記の決まりはスライドと同じ kumu-core/textlint。
 // 言い回し（yomiyasu）・出典の表にない数字・ワークスペースの点検（checks.py）・記録（lint_runs.jsonl）は ai-desktools に残す（docs/lint.md）。
-import { FONT, JA, MONO_DEFAULT } from "@od/core/brand";
-import { chars, pyRound } from "@od/core/py";
-import { FEED, NUM, POLITE_END, scan, TEXT_RULES } from "@od/core/textlint";
+import { FONT, JA, MONO_DEFAULT } from "kumu-core/brand";
+import { chars, pyRound } from "kumu-core/py";
+import { FEED, NUM, POLITE_END, scan, TEXT_RULES } from "kumu-core/textlint";
 
 type J = Record<string, any>;
 

@@ -2,12 +2,12 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { ApiError } from "./auth.ts";
 import { carry, del, COMPONENTS_KEY, componentsChange, guard, lastComponents, stamp } from "./drive.ts";
 import { net } from "./net.ts";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
-import { canonJson } from "@od/core/json";
+import { canonJson } from "kumu-core/json";
 import { CLOCK, DRIVE, SLIDES, batch, request, tempDir, user } from "./request.ts";
 import { colorToRole } from "../spec/colors.ts";
 

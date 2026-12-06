@@ -1,5 +1,5 @@
 // 版面・色の役割・部品の定数。
-import { RULE, TEXT, WHITE } from "@od/core/brand";
+import { RULE, TEXT, WHITE } from "kumu-core/brand";
 import navy from "../themes/navy.json" with { type: "json" };
 
 export const BLANK = "Content E - Blank";

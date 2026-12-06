@@ -5,12 +5,12 @@ import type { Loaded } from "./engine.ts";
 // 設定のファイルは読まない: 作る先のフォルダ・テーマのファイルは呼ぶ側が渡す。
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { RULE, TEXT, themeFont, WHITE } from "@od/core/brand";
-import { segment as budoux } from "@od/core/budoux";
-import { contrast, lum } from "@od/core/color";
-import { OdError } from "@od/core/errors";
-import { pyRound, strip as pyStrip } from "@od/core/py";
-import { phrasePrefetch, useFont, type Part } from "@od/core/text";
+import { RULE, TEXT, themeFont, WHITE } from "kumu-core/brand";
+import { segment as budoux } from "kumu-core/budoux";
+import { contrast, lum } from "kumu-core/color";
+import { OdError } from "kumu-core/errors";
+import { pyRound, strip as pyStrip } from "kumu-core/py";
+import { phrasePrefetch, useFont, type Part } from "kumu-core/text";
 import {
   BG, BLANK, CARD, CARD_DOWN, DECOR, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
   RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, TONES, W, X,
@@ -213,7 +213,7 @@ export type SpecimenOpts = {
   today?: string;
   /** Deck の ID の先頭（テストが r0 に固める） */
   run?: string;
-  /** 文節の切れ目（既定は @od/core/budoux）。
+  /** 文節の切れ目（既定は kumu-core/budoux）。
    * 外側のコンパイルが完了する前に、このコールバックから loadDeck()・specimen() を呼ぶと OdError で拒否する。
    * 必要なデッキは先に組むか、外側の Promise が完了してから組む。 */
   segment?: (texts: string[]) => Promise<Map<string, Set<number>> | null>;

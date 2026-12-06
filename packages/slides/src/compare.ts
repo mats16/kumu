@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { checkFonts, fontMetrics, imagePixels, pixelsToWebp, rasterPixels, sizeSvg, SIZES, type FontFile, type Pixels, type Size } from "./raster.ts";
 import { pt, toSvg, type Presentation, type ResolveImage, type TextFrame } from "./svg.ts";
 import { boxes, matchBoxes, type Box } from "./geometry.ts";

@@ -1,7 +1,7 @@
 // 部品の高さと幅の見込み。Deck と SpecPage が使う。
-import { OdError } from "@od/core/errors";
-import { chars, strip, sum } from "@od/core/py";
-import { emWidth, estLines, runLines, type Part, type Parts } from "@od/core/text";
+import { OdError } from "kumu-core/errors";
+import { chars, strip, sum } from "kumu-core/py";
+import { emWidth, estLines, runLines, type Part, type Parts } from "kumu-core/text";
 import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEAD_PT, INSET, NUM, PAD, W, X } from "./consts.ts";
 
 const list = (parts: Parts): Part[] => (typeof parts === "string" ? [parts] : parts);

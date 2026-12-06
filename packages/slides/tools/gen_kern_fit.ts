@@ -5,7 +5,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "../src/raster.ts";
 import { Faces, TEXT_X, layoutText } from "../src/scene.ts";

@@ -1,6 +1,6 @@
 // テーマ・字幅・asset の共有設定を、段落を先読みしてから組み終わるまで別のコンパイルに渡さない。
 import { AsyncLocalStorage } from "#host";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { useFiles } from "./read.ts";
 
 // 組んでいる途中かどうか。コールバックに受け継がれた値は、組み終わると open が落ちる。

@@ -1,5 +1,5 @@
 // 名前つきの版面（テーマの pageLayouts）とデッキ全体のフッター（footer）。組み込みの値は、今までの定数（X・W・Y_KICK など）と同じ（docs/slides-layouts.md）。
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { INSET } from "./consts.ts";
 
 /** かたまり（タイトル・出典・会社名・話す人）。x は見えている文字の左端、y は文字の枠の上端（in）。w がなければ、表紙と扉はパターンの幅 */

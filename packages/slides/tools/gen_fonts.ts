@@ -2,8 +2,8 @@
 // 書体を足すときは TEXT か MONO に名前を足して回す（bun packages/slides/tools/gen_fonts.ts）。
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cmap, readFont, sfnt, type Metrics } from "@od/core/font";
-import { pyRound } from "@od/core/py";
+import { cmap, readFont, sfnt, type Metrics } from "kumu-core/font";
+import { pyRound } from "kumu-core/py";
 import { FONTS_DIR } from "../src/html.ts";
 import { fetchFonts } from "../src/raster.ts";
 

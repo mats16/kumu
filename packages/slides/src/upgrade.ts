@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { loadDeck, type LoadOpts } from "./engine.ts";
 import { parseJson } from "./spec/json.ts";
 import { isDict, specPromoteRaw } from "./spec/schema.ts";

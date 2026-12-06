@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { main, OPTIONS, USAGE } from "../src/cli.ts";
 import { setToken } from "../src/google/auth.ts";
 import { net } from "../src/google/net.ts";

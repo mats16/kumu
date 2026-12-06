@@ -4,7 +4,7 @@
 // 表の直前の「表: 題 {widths: 30 80 40}」、| の表、![題](画像){width=150}、``` はコード、```mermaid は図（直前の「図: 題 {width: 120}」）、\newpage、<br>、<!-- -->
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { Doc, type DocOpts } from "./doc.ts";
 import { mermaidPng } from "./mermaid.ts";
 import { defaultTheme, themeIndex, themeNamed } from "./theme.ts";

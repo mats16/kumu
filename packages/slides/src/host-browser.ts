@@ -1,6 +1,6 @@
 // host.ts のブラウザー版（#host の browser）。ホストのファイルは読まない（read.ts が、呼ぶ側の渡したファイルだけを読む）。
 // パスは / を起点にした POSIX の形。
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { fitName } from "./layouts.ts";
 
 const noFile = (p: string): never => {

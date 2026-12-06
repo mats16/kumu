@@ -1,6 +1,6 @@
 // 組む要求を、Google を呼ばずに presentations.get の JSON の形にする。lint と描画が読む。
-import { canonJson as canon } from "@od/core/json";
-import { pyRound } from "@od/core/py";
+import { canonJson as canon } from "kumu-core/json";
+import { pyRound } from "kumu-core/py";
 import type { Dict } from "./theme.ts";
 
 type Ch = [string, Dict, Dict]; // [文字（UTF-16 の 1 単位に 1 つ。サロゲートの 2 つ目は ""）, 文字の書式, 段落の書式]

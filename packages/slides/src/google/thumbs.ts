@@ -1,7 +1,7 @@
 // Google が描いたページの画像を取る（getThumbnail）。大きさは LARGE・MEDIUM・SMALL。既定は WebP の品質 80、lossless なら Google の PNG をそのまま書く。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { pngToWebp, type Size } from "../raster.ts";
 import { slideIds } from "./drive.ts";
 import { request, SLIDES } from "./request.ts";

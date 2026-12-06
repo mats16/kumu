@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { ApiError, refresh, setToken, token } from "../src/google/auth.ts";
 import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
 import { componentsChange, fileId, folderId } from "../src/google/drive.ts";

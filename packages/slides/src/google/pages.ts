@@ -1,7 +1,7 @@
 // 既存の Google のデッキを手元に読み出す（kumu inspect）。テーマを書くエージェントが、配色・書体・表紙と扉の置き物を見て theme.json に写すため。
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { net, TIMEOUT } from "./net.ts";
 import { SLIDES, request } from "./request.ts";
 import { thumbnails } from "./thumbs.ts";

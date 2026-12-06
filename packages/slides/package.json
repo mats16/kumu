@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@jsquash/webp": "^1.5.0",
-    "@od/core": "workspace:*",
+    "kumu-core": "workspace:*",
     "@resvg/resvg-wasm": "^2.6.2",
     "pptxgenjs": "4.0.1"
   }

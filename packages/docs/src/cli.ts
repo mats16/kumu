@@ -3,9 +3,9 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
-import { FONT, MONO_DEFAULT, needBrand } from "@od/core/brand";
-import { OdError } from "@od/core/errors";
-import { pyRound } from "@od/core/py";
+import { FONT, MONO_DEFAULT, needBrand } from "kumu-core/brand";
+import { OdError } from "kumu-core/errors";
+import { pyRound } from "kumu-core/py";
 import { ApiError, DOCS, fileId, request, tempDir, trash } from "kumu/google";
 import { version } from "../package.json";
 import { compareSkeleton, conform, fidelity, skeleton, textOf } from "./check.ts";

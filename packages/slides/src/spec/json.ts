@@ -1,5 +1,5 @@
 // deck.json とテーマのファイルを読む。JSON.parse は誤りの文と位置が実行環境（V8・JavaScriptCore）で違うので、行と列を日本語で出すために自分で読む。
-import { chars } from "@od/core/py";
+import { chars } from "kumu-core/py";
 
 export class JsonError extends Error {}
 

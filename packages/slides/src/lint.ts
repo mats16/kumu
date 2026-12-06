@@ -1,12 +1,12 @@
 // 組んだデッキ（presentations.get の形）の点検。規則の一覧は docs/lint.md。
 // 規則は 3 層に分ける: json（JSON の文と組み方で決まる）、layout（scene の行と位置で決まる。描く形式によらない）、google（保存したデッキの状態）。
 // 手元のデッキ（localJson）には json・layout を、Google のデッキには 3 層ともかける。結果はデータ（Diagnostic）で返し、CLI と viewer が同じものを見せる。
-import { CLASSIFICATION, COPYRIGHT_PT, FONT, MONO_DEFAULT } from "@od/core/brand";
-import { contrast, lum } from "@od/core/color";
-import type { Metrics } from "@od/core/font";
-import { chars, pyRound, strip } from "@od/core/py";
-import { useFont, useMono } from "@od/core/text";
-import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "@od/core/textlint";
+import { CLASSIFICATION, COPYRIGHT_PT, FONT, MONO_DEFAULT } from "kumu-core/brand";
+import { contrast, lum } from "kumu-core/color";
+import type { Metrics } from "kumu-core/font";
+import { chars, pyRound, strip } from "kumu-core/py";
+import { useFont, useMono } from "kumu-core/text";
+import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "kumu-core/textlint";
 import { EMU, INSET } from "./consts.ts";
 import { BUILTIN, COVER_TITLE_GAP, FOOTER, footerFrames, LEAD_AT, SECTION_TITLE_GAP, TITLE_GAP, layoutDefs, snap, type LayoutDefs } from "./layouts.ts";
 import { PAGE_HASH } from "./google/build.ts";
@@ -122,7 +122,7 @@ export type LintOpts = {
   layoutDefs?: LayoutDefs;
 };
 
-// ---- 表記の決まり（@od/core/textlint。Docs と同じもの） ----
+// ---- 表記の決まり（kumu-core/textlint。Docs と同じもの） ----
 const TEXT_RULES = CORE_RULES.filter((r) => r.hard).map((r): [RuleId, RegExp] => [`json/${r.id}` as RuleId, r.rx]);
 const WARN_RULES: [RuleId, RegExp][] = [...CORE_RULES.filter((r) => !r.hard).map((r): [RuleId, RegExp] => [`json/${r.id}` as RuleId, r.rx]),
   ["json/desu-masu", /(です|ます|でした|ました|ません|ください)(。|$|」)/u]];

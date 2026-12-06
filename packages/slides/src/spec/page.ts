@@ -1,9 +1,9 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。
 import { resolve } from "#host";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { isFile, readBytes } from "../read.ts";
-import { fsum, pyRound, strip, sum } from "@od/core/py";
-import { emWidth, estLines, type Part, type Parts } from "@od/core/text";
+import { fsum, pyRound, strip, sum } from "kumu-core/py";
+import { emWidth, estLines, type Part, type Parts } from "kumu-core/text";
 import {
   ALIGN, ARROW_PAD, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_BAR, B_SEG, B_SERIES, B_VMAX, BAR_MARK,
   BOX_IN, CONNECT, CONTAINERS, EDGED, G_BAR, G_COL, G_COL_MIN, G_GROW, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, GAP, GAP_ARROW,

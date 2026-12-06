@@ -31,6 +31,8 @@ defineDesign({
 
 New components need `schema: { required: {key: type}, optional: {key: type} }`. `id`, `x`, `y`, `w`, `h` are added for you; `raw` is not allowed. On a built-in component, `schema.optional` adds keys; `expand` must remove them (a key left after rewriting stops with an error). A design that extends another may wrap that design's component without repeating its schema.
 
+For built-in components, inherited `schema.optional` keys are combined; the child wins when a key appears in both. A custom component schema supplied by the child replaces the entire inherited schema.
+
 | Type | Value |
 |---|---|
 | `s` | string |

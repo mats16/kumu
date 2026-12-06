@@ -270,12 +270,17 @@ function flowAreas(sp: SpecPage, p: Obj, lay: PageLayout, kind: string, loc: str
   return out;
 }
 
-/** Deck.spec: JSON で書いたページ（ファイルのパス、dict、その並び、deck.json、部品 1 つ）を解いて組み、ページの ID の並びを返す。 */
-export function specDeck(d: SpecDeck, src: unknown, design: ResolvedDesign = resolveDesign(undefined)): string[] {
-  const out: string[] = [];
+/** 元の入力・書き換えたページ・場所の対応を、文節の収集と本組版で共有する。 */
+export function prepareSpec(src: unknown, design: ResolvedDesign = resolveDesign(undefined)): (d: SpecDeck) => string[] {
+  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file: string | null }[] = [];
+  const readFiles: string[] = [];
   let sources: SpecSources = {};
-  let origins: Origins | null = null; // 今のページの、書き換えた部品の元の場所
-  const pageSources = d.specSources ??= {};
+  let origins: Origins | null = null;
+  const rethrow = (e: unknown): never => {
+    if (e instanceof FileInputError) throw e;
+    if (e instanceof OdError) throw new SpecSourceError(origins ? new OdError(origins.user(e.message)) : e, sources);
+    throw e;
+  };
   const prepare = design.layers.length || Object.keys(design.schemas).length
     ? (body: Obj, where: string, component: boolean): Obj => {
       const r = expandBody(body, where, component, design);
@@ -284,19 +289,32 @@ export function specDeck(d: SpecDeck, src: unknown, design: ResolvedDesign = res
     }
     : undefined;
   try {
-    for (const [p, base, loc, name] of specFiles(src, null, null, false, d.readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, prepare)) {
-      const sid = specPage(d, p, base, loc, name, origins ? { origins, quiet: design.quiet } : design.quiet.size ? { origins: new Origins(loc), quiet: design.quiet } : null);
-      pageSources[sid] = sources;
-      out.push(sid);
-      const f = join(base, basename(loc));
-      if (d.readFiles.length && f === d.readFiles.at(-1)) d.pageFiles[sid] = relative(cwd(), f); // ページを書いたファイル
+    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, prepare)) {
+      const [, base, loc] = spec, f = join(base, basename(loc));
+      pages.push({ spec, sources, origins, file: readFiles.length && f === readFiles.at(-1) ? relative(cwd(), f) : null });
     }
-  } catch (e) {
-    if (e instanceof FileInputError) throw e;
-    if (e instanceof OdError) throw new SpecSourceError(origins ? new OdError((origins as Origins).user(e.message)) : e, sources);
-    throw e;
-  }
-  return out;
+  } catch (e) { rethrow(e); }
+  return (d) => {
+    const out: string[] = [], pageSources = d.specSources ??= {};
+    d.readFiles.push(...readFiles);
+    for (const page of pages) {
+      ({ sources, origins } = page);
+      const [p, base, loc, name] = page.spec;
+      try {
+        // 組版は card の items などを内部形へ変えるので、準備した入力を各パスで保つ。
+        const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: design.quiet } : design.quiet.size ? { origins: new Origins(loc), quiet: design.quiet } : null);
+        pageSources[sid] = sources;
+        out.push(sid);
+        if (page.file !== null) d.pageFiles[sid] = page.file;
+      } catch (e) { rethrow(e); }
+    }
+    return out;
+  };
+}
+
+/** Deck.spec: JSON で書いたページを解いて組み、ページの ID の並びを返す。 */
+export function specDeck(d: SpecDeck, src: unknown, design: ResolvedDesign = resolveDesign(undefined)): string[] {
+  return prepareSpec(src, design)(d);
 }
 
 const SPACE = new RegExp(`[${PY_SPACE}\\v⏎]`, "gu");

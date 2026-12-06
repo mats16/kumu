@@ -806,6 +806,33 @@ describe("build", () => {
     await run(g, sq); // 同じ design なら今までどおり
   });
 
+  test("design 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
+    const g = new FakeGoogle();
+    net.fetch = g.fetch;
+    const d = deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); });
+    await run(g, d);
+    const before = [...g.live];
+    const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { design: "acme-square" });
+    const normal = await cmdPlan(PID, d, tools, null, null);
+    expect(normal.kept).toBe(2);
+    expect(normal.rebuild).toEqual([]);
+    for (const last of ["default", "!acme-square"]) {
+      g.props.dslides_design = last;
+      const plan = await cmdPlan(PID, sq, tools, null, null);
+      expect(plan.design).toEqual({ from: last, to: "acme-square" });
+      expect(plan.kept).toBe(0);
+      expect(plan.rebuild).toEqual([1, 2]);
+      expect(plan.remove).toBe(2);
+      const selected = await cmdPlan(PID, sq, tools, null, new Set(["p1"]));
+      expect(selected.rebuild).toEqual([1, 2]);
+      expect(selected.frozen).toEqual([]);
+      expect(selected.screen.join()).toContain("ページを選んで組もうとした");
+    }
+    expect(g.live).toEqual(before);
+    await run(g, sq, { force: true });
+    expect(g.live.every((id, i) => id !== before[i])).toBe(true);
+  });
+
   test("旧記録だけのデッキは plan に理由を出し、force で移行するまで書かない", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;

@@ -128,8 +128,11 @@ export function resolveDesign(d: string | Design | undefined): ResolvedDesign {
     if (Object.keys(els).length) layers.push(els);
     for (const q of o.quiet ?? []) quiet.add(q);
     for (const [t, el] of Object.entries(els)) {
-      if (!el.schema || has(schemas, t)) continue; // 継いだ側より自分の schema が勝つ
-      schemas[t] = [{ ...(el.schema.required ?? {}) }, { ...(el.schema.optional ?? {}) }];
+      if (!el.schema) continue;
+      if (has(schemas, t)) {
+        // 組み込みへの追加キーは合成する。新しい部品の schema は自分の定義が勝つ。
+        if (has(SPEC_EL, t)) schemas[t] = [{}, { ...(el.schema.optional ?? {}), ...schemas[t]![1] }];
+      } else schemas[t] = [{ ...(el.schema.required ?? {}) }, { ...(el.schema.optional ?? {}) }];
     }
   }
   return { name: d.name, layers, quiet, schemas };

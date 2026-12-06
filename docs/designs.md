@@ -125,7 +125,7 @@ expand の 2 つ目の引数。
 
 ## extends と quiet
 
-- `extends` は、継ぐ design（プリセットの名前か design）。書かなければ `default`。継いだ design が schema を書いた新しい部品は、包むだけなら schema を書かなくてよい。
+- `extends` は、継ぐ design（プリセットの名前か design）。書かなければ `default`。継いだ design が schema を書いた新しい部品は、包むだけなら schema を書かなくてよい。新しい部品の schema を子で書くと、全体を置き換える。今の部品に足す `optional` は継いだものと合わせ、同じキーの型は子が勝つ。
 - `quiet` は、この design では当てはまらない組み込みの決まりの警告を止める。書けるのは `QUIET_RULES`（`slides-visual-018`: 塗りの箱を四角にした、`slides-visual-024`: 同じ形の stack の段がそろわない）。ほかの警告と lint の指摘は止めない。
 
 ## 誤りの場所
@@ -143,7 +143,7 @@ spec[0].body[0]（panel を書き換えた部品の items[0]）（text）.fontSi
 `build` は、組んだ design の `name` を Drive の appProperties の `dslides_design` に残す（キーのないデッキは `default` で組んだもの）。
 
 - 前と違う design で組むと止める。design を変えると全ページを組み直し、コメントは付け先を失うため。組むなら `--force` を付け、ページのファイルを渡さずに全ページを組む（ページを選ぶと、前の design のページが残って混ざる）。
-- `plan` は、design が変わるとき `design: {from, to}` を出す。
+- `plan` は、design が変わるとき `design: {from, to}` と全ページを組み直す計画を出す。ページを選んでいれば、全ページを組む必要があることを `screen` に出す。
 - design を変える組み直しの途中で止まると、`dslides_design` は「!<組み替え先>」の印のまま残る。`--force` で全ページを組み直すまで、どの design でも止まる。
 - 名前だけを残すので、同じ名前のまま design の中身を変えても止まらない（変わったページは、今までどおり組み直す）。中身を大きく変えたら、名前を変える。
 

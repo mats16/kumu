@@ -551,8 +551,13 @@ export async function notesChanged(pid: string, deck: BuildDeck): Promise<number
  * rebuild は作り直す・作るページ、frozen は中身が変わったが選んでいないので前のまま残すページ（番号はデッキの何枚目）。戻りは CLI が標準出力に書く JSON の中身。 */
 export async function cmdPlan(pid: string, deck: BuildDeck, tools: DeckTheme, theme: Theme | null, only: Set<string> | null, p?: any, workspace?: string) {
   const [screen, last] = await Promise.all([guard(pid, () => revision(pid), STAMP, GUARD_SRC, { stop: false, workspace }).then((s) => s ?? []), lastDesign(pid)]);
-  const x = await buildPlan(pid, deck, tools, { theme, only, p });
   const want = deck.design ?? "default";
+  const force = designChange(last, want, { force: true, only: false });
+  if (force && only !== null) {
+    try { designChange(last, want, { force: true, only: true }); }
+    catch (e) { if (e instanceof OdError) screen.push(e.message); else throw e; }
+  }
+  const x = await buildPlan(pid, deck, tools, { force, theme, only: force ? null : only, p });
   return { presentationId: pid, ...(last === want ? {} : { design: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
     kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck), screen };
 }

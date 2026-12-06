@@ -1,5 +1,5 @@
 // design（利用者が足す組み方）。JSON の部品を今の部品に書き換えてから、今と同じ道で組む（docs/designs.md）。
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { compileDeck } from "../src/compile-deck.ts";
 import { defineDesign, type Design } from "../src/design.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -300,4 +300,84 @@ test("CLI の --design は、プリセットの名前かモジュールのパス
   await expect(shapes("--design", join(dir, "none.mjs"))).rejects.toThrow("ファイルがない");
   writeFileSync(join(dir, "empty.mjs"), "export const x = 1;\n");
   await expect(shapes("--design", join(dir, "empty.mjs"))).rejects.toThrow("design を export していない");
+});
+
+
+test("書き換えは入力を一度だけ読み、文節収集と本組版で共有する。警告も一度だけ出す", async () => {
+  const seen: string[] = [];
+  const design = defineDesign({ name: "once", elements: { text: { expand: (e, ctx) => {
+    seen.push(ctx.loc);
+    ctx.warn("一度だけの警告");
+    return e;
+  } } } });
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    for (const file of [false, true]) {
+      seen.length = 0;
+      error.mockClear();
+      const input = page([{ type: "stack", items: [{ type: "text", text: "日本語の段落を一度だけ書き換える" }] }]);
+      const l = await loadDeck(file ? "once.json" : input, { ...o, design, files: { "once.json": JSON.stringify(input) } });
+      expect(seen).toEqual([`${file ? `${process.cwd()}/once.json` : "spec"}.body[0].items[0]`]);
+      expect(l.deck.warnings.filter((w) => w.includes("一度だけの警告"))).toHaveLength(1);
+      expect(error.mock.calls.filter((args) => args.join().includes("一度だけの警告"))).toHaveLength(1);
+      if (file) {
+        expect(l.deck.readFiles).toHaveLength(1);
+        expect(l.deck.pageFiles[l.deck.slides[0]!]).toBe("once.json");
+      }
+    }
+    seen.length = 0;
+    await loadDeck({ apiVersion: "slides/v1", kind: "component", type: "text", text: "再実行" }, { ...o, design });
+    expect(seen).toEqual(["spec.body[0]"]);
+  } finally { error.mockRestore(); }
+});
+
+test("組み込みの追加キーは継承を通じて合成し、重なった型は子が勝つ", async () => {
+  const { resolveDesign } = await import("../src/design.ts");
+  const { specSchema, specBrief } = await import("../src/spec/schema.ts");
+  const seen: string[] = [];
+  const base = defineDesign({ name: "optional-base", elements: { text: {
+    schema: { optional: { tone: ["info", "warn"], emphasis: ["weak"] } },
+    expand: ({ tone, emphasis, ...e }) => { seen.push("base"); return { ...e, text: `${tone}/${emphasis}: ${e.text}` }; },
+  } } });
+  const child = defineDesign({ name: "optional-child", extends: base, elements: { text: {
+    schema: { optional: { weight: "p", emphasis: ["strong"] } },
+    expand: ({ weight, ...e }) => { seen.push("child"); return { ...e, fontSize: weight ?? 18 }; },
+  } } });
+  const leaf = defineDesign({ name: "optional-leaf", extends: child, elements: { text: {
+    schema: { optional: { italicNote: "s" } }, expand: ({ italicNote, ...e }) => e,
+  } } });
+  const body = { type: "text", text: "注意", tone: "warn", weight: 19, emphasis: "strong", italicNote: "注" };
+  const actual = await els([body], leaf);
+  expect(actual[0]!.parts).toBe("warn/strong: 注意");
+  expect(actual[0]!.size).toBe(19);
+  expect(seen).toEqual(["child", "base"]);
+  for (const bad of [{ tone: "invalid" }, { emphasis: "weak" }, { weight: -1 }, { italicNote: 1 }]) {
+    seen.length = 0;
+    await expect(load([{ ...body, ...bad }], leaf)).rejects.toThrow("design「optional-leaf」が足したキー");
+    expect(seen).toEqual([]);
+  }
+  const schemas = resolveDesign(leaf).schemas;
+  const props = specSchema(schemas).$defs.el_text.properties;
+  expect(props.tone.enum).toEqual(["info", "warn"]);
+  expect(props.emphasis.enum).toEqual(["strong"]);
+  expect(props.weight).toBeDefined();
+  expect(props.italicNote).toBeDefined();
+  expect(specBrief(schemas)).toContain("tone");
+});
+
+
+test("展開で止まっても一度だけ呼び、次のコンパイルでやり直せる", async () => {
+  let calls = 0;
+  const design = defineDesign({ name: "retry-expand", elements: { text: { expand: (e) => {
+    calls++;
+    if (e.text === "失敗") throw new Error("展開できない");
+    return e;
+  } } } });
+  const bad = await compileDeck(page([{ type: "text", text: "失敗" }]), { copyright: "c", design });
+  expect(calls).toBe(1);
+  expect(bad.diagnostics[0]!.path).toBe("/body/0");
+  expect(bad.diagnostics[0]!.message).toContain("展開できない");
+  const good = await compileDeck(page([{ type: "text", text: "成功" }]), { copyright: "c", design });
+  expect(calls).toBe(2);
+  expect(good.presentation).not.toBeNull();
 });

@@ -8,7 +8,7 @@ import { Deck, makeDeck } from "./deck.ts";
 import { resolveDesign, type Design } from "./design.ts";
 import { localJson } from "./local.ts";
 import { inputFile, isFile, readJson, useFiles } from "./read.ts";
-import { specDeck } from "./spec/files.ts";
+import { prepareSpec } from "./spec/files.ts";
 import { env } from "./spec/page.ts";
 import { deckContext, deckTheme, hexOf, resolved, state, useBrand, type Dict, type Pages } from "./theme.ts";
 
@@ -84,8 +84,10 @@ export async function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
       throw new OdError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
     };
     const design = resolveDesign(o.design);
-    const make = (d: Deck) => void specDeck(d, file ?? data, design);
-    await phrasePrefetch(() => make(new Deck(name, { radius: state.radius })), segment);
+    const make = prepareSpec(file ?? data, design);
+    const prefetch = new Deck(name, { radius: state.radius });
+    prefetch.warn = () => {}; // 収集用の組版の警告は、本組版で一度だけ出す。
+    await phrasePrefetch(() => { make(prefetch); }, segment);
     const deck = makeDeck(make, name, { run: o.run, radius: state.radius });
     deck.design = design.name;
     for (const [node, f] of tpl?.images ?? []) { // テンプレートの画像も、ページの画像と同じく @IMG<番号> で引く

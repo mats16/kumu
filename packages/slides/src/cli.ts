@@ -164,7 +164,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
   return locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warnings, local,
-    pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs }), l.deck);
+    pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, codeIds: l.deck.codeIds }), l.deck);
 }
 
 /** fix なら、Google に送る要求と同じく行の切れ目に \v を入れる（手元で描くだけなら要らない。\v の有無で行は変わらない） */

@@ -387,21 +387,24 @@ export class SpecPage {
     const labelW = (g: Obj): number => specTextW(specMd(g.label, RED_TEXT, loc)) + 0.06;
     const route = ends.map(([[a, sa], [b, sb]], k): string => {
       if (sa || sb) return sa === sb ? sa! : "sided";
-      if (!back.has(k) && rank[b]! - rank[a]! === 1) return "next";
+      const horizontalLabel = has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide);
+      if (!back.has(k) && rank[b]! - rank[a]! === 1)
+        return horizontalLabel && [a, b].some((i) => cols[rank[i]!]!.length > 1) ? "around-top" : "next";
       const side = back.has(k) ? "bottom" : "top", other = side === "bottom" ? "top" : "bottom";
       const clear = (s: string): boolean => [a, b].every((i) => cols[rank[i]!]!.at(s === "top" ? 0 : -1) === i);
       if (clear(side)) return side;
       if (clear(other)) return other;
-      return Math.abs(rank[b]! - rank[a]!) === 1 ? "next" : `around-${side}`;
+      return Math.abs(rank[b]! - rank[a]!) === 1 && !horizontalLabel ? "next" : `around-${side}`;
     });
     const gaps = Array.from({ length: nr - 1 }, (_, r) => Math.max(GAP_ARROW, ...edges.flatMap((g, k) => {
       const [[a, sa], [b, sb]] = ends[k]!;
       const facing = rank[a]! < rank[b]! ? sa === "right" && sb === "left" : sa === "left" && sb === "right";
-      if (Math.abs(rank[b]! - rank[a]!) !== 1 || Math.min(rank[a]!, rank[b]!) !== r || !(route[k] === "next" || facing)) return [];
+      const around = route[k]!.startsWith("around-");
+      if (Math.abs(rank[b]! - rank[a]!) !== 1 || Math.min(rank[a]!, rank[b]!) !== r || !(route[k] === "next" || facing || around)) return [];
       const straight = cols[r]!.length === 1 && cols[r + 1]!.length === 1; // 1 つだけの段どうしは中央がそろう
       const tip = (g.arrowhead ?? true) ? HEAD_IN * (g.lineWidth ?? 1.25) : 0;
       return [...(has(g, "label") ? [straight ? labelW(g) + 2 * ARROW_PAD + 0.1 : 2 * (labelW(g) + 2 * LABEL_GAP + (has(g, "num") ? NUM.xsmall![0] / 2 : 0)) + 0.1] : []),
-        ...(has(g, "num") ? [2 * (NUM.xsmall![0] / 2 + NUM_END) + tip + 0.05] : [])];
+        ...(has(g, "num") ? [(around ? 2 : 1) * (2 * (NUM.xsmall![0] / 2 + NUM_END) + tip + 0.05)] : [])];
     })));
     const rad = NUM.xsmall![0] / 2;
     const room = (side: string): number => sum(edges.map((g, k) => (route[k] === side ? U_GAP + (has(g, "num") ? rad : 0)
@@ -435,12 +438,18 @@ export class SpecPage {
       if (!sa && !sb && (route[k] === "bottom" || route[k] === "top")) a._ends.forEach((p: [string, string | null]) => p[1] = route[k]!);
       else if (route[k] === "next") a.route = "bent"; // 中央がそろえば link がまっすぐ引く
       else if (route[k]!.startsWith("around-")) {
-        // 上下のどちらも同じ段のノードに遮られる端は、列間へ出てから外を回る。
+        // 外側の横区間へは列間から出て、同じ列のノードをよける。
         const [, ax, ay, aw, ah] = out[ai]!, [, bx, by, bw, bh] = out[bi]!;
         const forward = rank[ai]! < rank[bi]!, sx = forward ? ax + aw : ax, tx = forward ? bx : bx + bw;
-        const gx = sx + (forward ? gaps[rank[ai]!]! / 2 : -gaps[rank[ai]! - 1]! / 2);
-        const hx = tx + (forward ? -gaps[rank[bi]! - 1]! / 2 : gaps[rank[bi]!]! / 2);
-        const y = route[k] === "around-bottom" ? body + U_GAP : -U_GAP;
+        // 隣り合う列でも外側に横の区間を残し、上下の札を置けるようにする。
+        const lane = Math.abs(rank[bi]! - rank[ai]!) === 1 ? 4 : 2;
+        const gx = sx + (forward ? gaps[rank[ai]!]! / lane : -gaps[rank[ai]! - 1]! / lane);
+        const hx = tx + (forward ? -gaps[rank[bi]! - 1]! / lane : gaps[rank[bi]!]! / lane);
+        const side = route[k] === "around-bottom" ? "bottom" : "top", radius = has(g, "num") ? rad : 0;
+        if (has(g, "label")) a.labelSide = g.labelSide ?? side;
+        const lab = has(g, "label") ? this.arrowLabel(a, `${loc}.edges[${k}]`, 0, 0, true, radius, false) : null;
+        const clearance = U_GAP + Math.max(radius, lab ? side === "bottom" ? -lab[1] : lab[1] + lab[3] : 0);
+        const y = side === "bottom" ? body + clearance : -clearance;
         a._path = [[sx, ay + ah / 2], [gx, ay + ah / 2], [gx, y], [hx, y], [hx, by + bh / 2], [tx, by + bh / 2]];
       }
       return a;

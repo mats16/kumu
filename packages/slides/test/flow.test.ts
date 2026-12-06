@@ -103,6 +103,46 @@ test.each([
   for (const i of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
 });
 
+test.each(["top", "bottom"].flatMap((labelSide) => [false, true].flatMap((numbered) => [false, true].map((forwardLabel) => ({ labelSide, numbered, forwardLabel })))))(
+  "隣の段への戻りと枝分かれも、上下の札を横の区間に置く: %#", async ({ labelSide, numbered, forwardLabel }) => {
+    const nodes = ["s1", "s2", "t1", "t2"];
+    const edges = [{ from: "s1", to: "t2", ...(forwardLabel ? { label: "Forward", labelSide } : {}) }, { from: "s2", to: "t1" },
+      { from: "t1", to: "s2", label: "Retry<br>approval", labelSide, ...(numbered ? { num: 1 } : {}) }];
+    const { at } = await build([{ type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges }]);
+    const prefix = `p${n}.json.body[0]`;
+    for (const k of forwardLabel ? [0, 2] : [2]) {
+      const label = box(at(`${prefix}.edges[${k}].label`)[0]!) as [number, number, number, number];
+      for (const i of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
+      for (const line of at(`${prefix}.edges[${k}]`)) for (const [i, id] of nodes.entries()) {
+        if (id === edges[k]!.from || id === edges[k]!.to) continue;
+        expect(segHits([line.x1, line.y1], [line.x2, line.y2], box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
+      }
+    }
+  });
+
+test.each([false, true].flatMap((skip) => [undefined, "top", "bottom"].flatMap((labelSide) => [false, true].map((numbered) => ({ skip, labelSide, numbered })))))(
+  "列間を通る外回りは、複数行の札の内外も測って前後の部品と全ノードをよける: %#", async ({ skip, labelSide, numbered }) => {
+    const nodes = ["s1", "s2", "m1", "m2", "t1", "t2"];
+    const edges = [{ from: "s1", to: "m2" }, { from: "m2", to: "t2" }, { from: "s2", to: "m1" }, { from: "m1", to: "t1" },
+      { from: skip ? "s2" : "t1", to: skip ? "t1" : "s2", label: "Retry<br>approval<br>required", ...(labelSide ? { labelSide } : {}), ...(numbered ? { num: 1 } : {}) }];
+    const { at, els } = await build([{ type: "stack", gap: 0, items: [{ type: "tag", text: "前" },
+      { type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges }, { type: "tag", text: "後" }] }]);
+    const prefix = `p${n}.json.body[0].items`, flow = `${prefix}[1]`;
+    const label = at(`${flow}.edges[4].label`)[0]!;
+    for (const i of nodes.keys()) expect(rectCross(box(label) as [number, number, number, number], box(at(`${flow}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
+    if (!labelSide) {
+      const ns = nodes.map((_, i) => at(`${flow}.nodes[${i}]`)[0]!);
+      if (skip) expect(label.y + label.h).toBeLessThanOrEqual(Math.min(...ns.map((o) => o.y)));
+      else expect(label.y).toBeGreaterThanOrEqual(Math.max(...ns.map((o) => o.y + o.h)));
+    }
+    const before = at(`${prefix}[0]`)[0]!, after = at(`${prefix}[2]`)[0]!;
+    for (const o of els.filter((o) => o.loc.startsWith(`${flow}.`))) {
+      const [, top, , bottom] = bounds(o);
+      expect(top).toBeGreaterThanOrEqual(before.y + before.h - 0.001);
+      expect(bottom).toBeLessThanOrEqual(after.y + 0.001);
+    }
+  });
+
 test.each([
   { from: "a.bottom", to: "b.bottom", label: "L" },
   { from: "a.top", to: "b.top", label: "L", num: 1 },

@@ -19,7 +19,7 @@
 
 ## 今の段階
 
-`kumu` は ai-desktools の Python の実装（`build_slides.py`）を移して始めたが、もう Python には合わせない。解いた形・止める文・組む要求・presentations.get の形は、このリポジトリの期待値（`fixtures/`。`OD_WRITE_FIXTURES=1 bun test` で書き直す）と比べる。旧キーだけを持つデッキ・文書は画面での修正を確かめられないので、通常の build は止まる。画面での修正を原稿に戻し、初回だけ `build --force` で移行する（0.1.1 より後の版で、ページのハッシュと appProperties のキーを変えた）。そのとき全スライドを作り直し、コメントは付け先を失うことがある。残りの作業は issue #12。
+`kumu` は ai-desktools の Python の実装（`build_slides.py`）を移して始めたが、もう Python には合わせない。解いた形・止める文・組む要求・presentations.get の形は、このリポジトリの期待値（`fixtures/`。`KUMU_WRITE_FIXTURES=1 bun test` で書き直す）と比べる。正式リリースまでは、ページのハッシュと appProperties のキーを変えても古い形を読まない。古いキーだけのデッキ・文書の次の build は画面での修正を確かめないので、画面で直したものは先に原稿へ戻す。残りの作業は issue #12。
 
 ## 入れ方
 
@@ -53,6 +53,8 @@ kumu compare deck.json --google cmp/google/medium --copyright … --out cmp     
 kumu schema --brief                                           # JSON（slides/v1）の早見表
 ```
 
+著作権表示（`--copyright`・`KUMU_COPYRIGHT`）と表紙の社名（`--company`・`KUMU_COMPANY`）は、組むたびに外から渡す。組み込みのテーマ（`blue`・`navy`・`white`）はどの会社でも使うので、どちらも持たない。テーマのファイルの `copyright`・`company` は任意で、そのテーマで組むデッキに決まった表示が要るとき（1 社のためのテーマなど）だけ書く。書いたときは、外から渡した値より優先する。
+
 ライブラリからは、JSON のファイルのパスか JSON の値をそのまま渡すと、1 つで開ける `index.html` の中身が返る（書体・画像・lint の結果を埋め込む。値で渡したときは、中のパスと `assetsDirs` をカレントディレクトリから解く）。
 
 ```ts
@@ -79,10 +81,10 @@ Bun は TypeScript の入口を直接使う。Node 向けの公開パッケー�
 bun install
 bun test
 bunx tsc --noEmit -p .
-OD_WRITE_FIXTURES=1 bun test   # 意図して出力を変えたら fixtures/ の期待値を書き直す（PR に理由を書く）
+KUMU_WRITE_FIXTURES=1 bun test   # 意図して出力を変えたら fixtures/ の期待値を書き直す（PR に理由を書く）
 bun run build:bin   # 単体バイナリ dist/kumu（Node も Bun も要らない）。sh tools/smoke_bin.sh dist/kumu で動かす
 bun run build:npm   # 公開する npm パッケージ dist/npm（依存と @od/core をまとめた JS、型、wasm・テーマ）
 bun run test:node   # dist/npm を pack した tarball を空のフォルダに入れ、Node・npx・bunx で動かす
-OD_LIVE_FOLDER=<Drive のフォルダの ID> bun test packages/slides/test/live.test.ts   # 本物の Google で組む（渡したときだけ。docs/live-check.md）
-OD_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts   # 描画を直して Google との差が減ったら、期待値を書き直す（docs/compare.md）
+KUMU_LIVE_FOLDER=<Drive のフォルダの ID> bun test packages/slides/test/live.test.ts   # 本物の Google で組む（渡したときだけ。docs/live-check.md）
+KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts   # 描画を直して Google との差が減ったら、期待値を書き直す（docs/compare.md）
 ```

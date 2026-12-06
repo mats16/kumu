@@ -779,26 +779,6 @@ describe("build", () => {
     expect(e.message).toContain("ページに名前のあるデッキだけ");
   });
 
-  test("旧記録だけのデッキは plan に理由を出し、force で移行するまで書かない", async () => {
-    const g = new FakeGoogle();
-    net.fetch = g.fetch;
-    const d = deckOf((x) => { x.page("原稿"); });
-    await run(g, d);
-    delete g.props[STAMP];
-    g.props.slides_py_revision = "前のリビジョン";
-    g.clear();
-    g.stamps.length = 0;
-    expect((await cmdPlan(PID, d, tools, null, null)).screen).toContain("旧形式の記録があるため、画面での修正を確かめられない");
-    await expect(run(g, d)).rejects.toThrow("旧形式の記録");
-    expect(g.sent).toEqual([]);
-    expect(g.stamps).toEqual([]);
-    await run(g, d, { force: true });
-    expect(g.props[STAMP]).toBe("rev");
-    g.clear();
-    await run(g, d);
-    expect(g.sent).toEqual([]);
-  });
-
   test("画面での修正とコメントがあれば止まり、--force なら止まらない", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;

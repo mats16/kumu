@@ -9,7 +9,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cover=$root/fixtures/samples/cover.json
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
-fonts=${OD_FONTS:-$HOME/.cache/d2slides/fonts}
+fonts=${KUMU_FONTS:-$HOME/.cache/kumu/fonts}
 bare() { env -i HOME="$HOME" PATH=/usr/bin:/bin "$@"; }
 if bare sh -c 'command -v node || command -v bun' >/dev/null; then echo "注意: /usr/bin か /bin に node か bun がある" >&2; fi
 

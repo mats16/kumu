@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const cover = join(root, "fixtures/samples/cover.json");
-const d = mkdtempSync(join(tmpdir(), "od-npm-smoke-"));
+const d = mkdtempSync(join(tmpdir(), "kumu-npm-smoke-"));
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { cwd: d, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...o });
 try {
   const dest = process.argv[2] ? resolve(process.argv[2]) : d;
@@ -46,7 +46,7 @@ assert.ok(createRenderer().renderPage(p, 0).svg.startsWith("<svg"));
 // kumu/compile は、渡したファイルだけを読む。kumu/viewer の createRenderer は DOM がなくても描く
 const files = { ${JSON.stringify(cover)}: readFileSync(${JSON.stringify(cover)}) };
 const c = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke", files });
-assert.ok(createRenderer().renderPage(c.presentation, 0).svg.includes('data-od-id="p1"'));
+assert.ok(createRenderer().renderPage(c.presentation, 0).svg.includes('data-kumu-id="p1"'));
 const missing = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" });
 assert.equal(missing.presentation, null);
 assert.equal(missing.diagnostics[0].rule, "json/spec");

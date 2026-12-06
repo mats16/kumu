@@ -6,7 +6,7 @@
 
 ## 実装の状態（2026-12-03）
 
-下の計画の第 1〜6 段を、1 つの変更でまとめて実装した。新しいキーを書かないデッキでは、`fixtures/slides/` の要求・`local.json`・ページのハッシュは変わっていない（`OD_WRITE_FIXTURES` を使わずに `bun test` が通る）。
+下の計画の第 1〜6 段を、1 つの変更でまとめて実装した。新しいキーを書かないデッキでは、`fixtures/slides/` の要求・`local.json`・ページのハッシュは変わっていない（`KUMU_WRITE_FIXTURES` を使わずに `bun test` が通る）。
 変わったのは、書けるキーの一覧を並べるエラーの文（`fixtures/spec/cases.json` の 1 件、`misc.json` の早見表、テーマの知らないキーの文）と、`fixtures/slides/schema.json`（Python 版の `schema.json` から移した比較先）。
 
 - コード: [layouts.ts](../packages/slides/src/layouts.ts)（組み込みの版面とフッター、合わせ方、検証、警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`deck.ts`（版面・`fit`・背景）、`spec/files.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`local.ts`・`svg.ts`、`google/build.ts`。
@@ -453,7 +453,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 
 issue #12 に段を足し、1 段を 1 issue・1 PR にする。どの段も、新しいキーを書かないデッキで `fixtures/slides/` が変わらないことを確かめる。変わってよいのは、新しいテストの fixture と、第 3 段で足す見本のページだけ。
 
-1. **定数を版面とフッターに移す（出力は変えない）。** 内部名の `page`・`cover`・`section` を `state.pageLayouts` に、フッターの既定を `state.footer` に置く。`deck.ts`・`spec/files.ts`・`lint.ts`・`template.ts` がそこから読むようにする。JSON の形は変えない。`OD_WRITE_FIXTURES` は使わず、`bun test` がそのまま通ることを確かめる。
+1. **定数を版面とフッターに移す（出力は変えない）。** 内部名の `page`・`cover`・`section` を `state.pageLayouts` に、フッターの既定を `state.footer` に置く。`deck.ts`・`spec/files.ts`・`lint.ts`・`template.ts` がそこから読むようにする。JSON の形は変えない。`KUMU_WRITE_FIXTURES` は使わず、`bun test` がそのまま通ることを確かめる。
 2. **テーマで全体のフッターと組み込みの版面を上書きする。** テーマの `footer`、`pageLayouts`（組み込みの名前の上書きと、`extends` つきの表紙と扉の版面）、表紙と扉のパターンの `pageLayout` を足す。テンプレートの目印に書いて読み戻す。schema の比較先を移し、AGENTS.md・PORTING.md を書き換える。テスト:
    - 上書きしたテーマで、タイトルの要求の `translateY` が動く。著作権表示も全ページで動く。
    - `footer.pageNumber` を書いたテーマで組むと、番号の枠の位置が違えば置き直す要求が出る。書かなければ出ない（枠が動いていても、テンプレートの位置を正とする）。

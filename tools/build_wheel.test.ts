@@ -16,7 +16,7 @@ function run(...args: string[]) {
 }
 
 test("バイナリを .data/scripts に実行の権限で置き、RECORD に sha256 と大きさを書く", () => {
-  const d = mkdtempSync(join(tmpdir(), "od-wheel-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-wheel-"));
   const binary = join(d, "kumu-linux-x64"), bytes = "\x7fELF fake";
   writeFileSync(binary, bytes);
   writeFileSync(join(d, "THIRD_PARTY_LICENSES.md"), `# 同梱した依存の許諾\n\n${notices}\n`);
@@ -42,7 +42,7 @@ test("バイナリを .data/scripts に実行の権限で置き、RECORD に sha
 });
 
 test("表にない target と、書き換えられない版では止める", () => {
-  const d = mkdtempSync(join(tmpdir(), "od-wheel-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-wheel-"));
   const binary = join(d, "kumu");
   writeFileSync(binary, "");
   writeFileSync(join(d, "THIRD_PARTY_LICENSES.md"), "");
@@ -53,7 +53,7 @@ test("表にない target と、書き換えられない版では止める", () 
 });
 
 function inspect(target: string, commands: Record<string, string>) {
-  const d = mkdtempSync(join(tmpdir(), "od-wheel-check-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-wheel-check-"));
   try {
     const binary = join(d, "kumu");
     writeFileSync(binary, "not a binary");
@@ -113,7 +113,7 @@ test("検査が成功して要求を満たす出力なら、両プラットフ�
 });
 
 test("公開の前に、wheel 3 つの名前・版・SHA256SUMS と prerelease の印を確かめる", () => {
-  const d = mkdtempSync(join(tmpdir(), "od-release-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-release-"));
   try {
     const rel = join(d, "rel"), binary = join(d, "kumu");
     writeFileSync(binary, "bin");
@@ -144,7 +144,7 @@ test("公開の environment に入るのは opt-in が小文字の true のと�
   const body = gate.split("        run: |\n")[1]!;
   expect(gate).not.toContain("    environment:");
   expect(workflow.split("  pypi:\n")[1]).toContain("    needs: pypi-gate\n    if: needs.pypi-gate.outputs.enabled == 'true'");
-  const d = mkdtempSync(join(tmpdir(), "od-publish-gate-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-publish-gate-"));
   try {
     for (const value of [undefined, "", "false", "TRUE", "True", "true"]) {
       const output = join(d, "output");
@@ -167,7 +167,7 @@ test("公開 workflow は wheel の検証に失敗したら、出力や後続処
   const workflow = readFileSync(join(import.meta.dir, "../.github/workflows/publish.yml"), "utf8");
   const body = workflow.split("  pypi:\n")[1]!.match(/          gh release download[^]*?(?=      - uses: pypa\/)/)![0];
   for (const status of [0, 17]) {
-    const d = mkdtempSync(join(tmpdir(), "od-publish-"));
+    const d = mkdtempSync(join(tmpdir(), "kumu-publish-"));
     try {
       mkdirSync(join(d, "rel"));
       writeFileSync(join(d, "rel/SHA256SUMS"), "");

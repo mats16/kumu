@@ -187,7 +187,7 @@ describe("Deck", () => {
 
 describe("spec", () => {
   const load = async (body: unknown[]) => {
-    const dir = mkdtempSync(join(tmpdir(), "od-group-"));
+    const dir = mkdtempSync(join(tmpdir(), "kumu-group-"));
     writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "t", body }));
     const l = await loadDeck(join(dir, "p.json"), { copyright: "© Example", company: "Example", run: "r0", assetsDirs: [join(root, "fixtures/assets")] });
     return { reqs: l.requests, g: shapes(l.requests), warnings: l.deck.warnings };

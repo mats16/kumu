@@ -15,14 +15,14 @@ import { upgradeRaw } from "../src/upgrade.ts";
 const root = join(import.meta.dir, "../../..");
 const opts = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: [join(root, "fixtures/assets")] };
 const copy = () => {
-  const d = mkdtempSync(join(tmpdir(), "od-roles-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-roles-"));
   cpSync(join(root, "fixtures/samples"), d, { recursive: true });
   return d;
 };
 const internalOnly = COLOR_NAMES.filter((n) => !ROLE_COLOR_NAMES.includes(n));
 
 test("帯の raw 引数は upgrade で書き換えず、要求を保つ", async () => {
-  const d = mkdtempSync(join(tmpdir(), "od-edge-upgrade-")), file = join(d, "page.json");
+  const d = mkdtempSync(join(tmpdir(), "kumu-edge-upgrade-")), file = join(d, "page.json");
   for (const edge of ["left", "top"]) {
     const raw = { edge, edge_color: "RED" }; // raw の中は Deck の引数なので、中の名前のまま
     const page = { apiVersion: "slides/v1", kind: "page", title: "帯", body: [
@@ -39,7 +39,7 @@ test("帯の raw 引数は upgrade で書き換えず、要求を保つ", async 
 });
 
 test("raw の色を昇格すると、使い方の名前で書く", async () => {
-  const d = mkdtempSync(join(tmpdir(), "od-shared-upgrade-")), file = join(d, "page.json");
+  const d = mkdtempSync(join(tmpdir(), "kumu-shared-upgrade-")), file = join(d, "page.json");
   writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "既存の色", body: [
     { type: "card", text: "本文", raw: { fill: "PANEL", line: "RULE" } },
     { type: "text", text: "文字", raw: { color: "RED" } },
@@ -70,7 +70,7 @@ test("古い色の名前や知らない名前を書くと止める", async () =>
 });
 
 test("slides/v2 のファイルは読まない", async () => {
-  const d = mkdtempSync(join(tmpdir(), "od-v1-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-v1-"));
   writeFileSync(join(d, "p.json"), JSON.stringify({ apiVersion: "slides/v2", kind: "page", title: "t" }));
   await expect(loadDeck(join(d, "p.json"), opts)).rejects.toThrow('apiVersion "slides/v2" は読めない（kumu が読むのは slides/v1）');
   writeFileSync(join(d, "old.json"), JSON.stringify({ apiVersion: "slides/v2", kind: "theme", colors: { NAVY: "112233" } }));
@@ -95,7 +95,7 @@ test("schema は色を使い方の名前で並べる", () => {
 });
 
 test("テーマの pageLayouts・footer とページの pageLayout・areas・background を読み、背景の overlay の色を使い方の名前で書ける", async () => {
-  const d = mkdtempSync(join(tmpdir(), "od-roles-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-roles-"));
   writeFileSync(join(d, "lay.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "theme", footer: { pageNumber: { x: 11.5 } }, pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 6, h: 6 } } } } }));
   const img = join(root, "fixtures/assets/gcp/bigquery.png");
   const page = (color: string) => ({ apiVersion: "slides/v1", kind: "page", type: "page", title: "見出し", pageLayout: "photo", areas: { a: [{ type: "image", src: img }] },
@@ -136,7 +136,7 @@ test("改名する前のキーと型は、新しい名前を添えて止める",
 test("$schema を書いてもよく、知らないキーには近い書けるキーを添える", async () => {
   const page = (o: object) => loadDeck([{ $schema: "https://example.com/slides-v1.schema.json", apiVersion: "slides/v1", kind: "page", title: "t", ...o }], opts);
   expect((await page({})).requests.length).toBeGreaterThan(0);
-  const d = mkdtempSync(join(tmpdir(), "od-schema-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-schema-"));
   writeFileSync(join(d, "t.json"), JSON.stringify({ $schema: "x", apiVersion: "slides/v1", kind: "theme", colors: { ACCENT: "112233" } }));
   expect(readTheme(join(d, "t.json")).RED).toBe("112233");
   for (const [el, near] of [[{ type: "card", header: "a" }, "近いもの: title"], [{ type: "bars", items: [{ name: "a", value: 1 }], title: "x" }, "近いもの: caption"],

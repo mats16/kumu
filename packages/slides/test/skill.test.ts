@@ -39,7 +39,7 @@ test("見本のデッキは lint の error なしに組め、どのページに�
 });
 
 test("リファレンスの JSON の例は、そのまま組める", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "od-skill-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-skill-"));
   try {
     const pages: string[] = [];
     const page = (o: object) => {

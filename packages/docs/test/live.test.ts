@@ -1,5 +1,5 @@
-// Google の実環境での確認。OD_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
-// 組んだ文書は、終わりにゴミ箱に移す。動かし方: OD_LIVE_FOLDER=<フォルダの ID> bun test packages/docs/test/live.test.ts
+// Google の実環境での確認。KUMU_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
+// 組んだ文書は、終わりにゴミ箱に移す。動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/docs/test/live.test.ts
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { trash } from "kumu/google";
 import { main } from "../src/cli.ts";
 
-const FOLDER = process.env.OD_LIVE_FOLDER;
+const FOLDER = process.env.KUMU_LIVE_FOLDER;
 const SAMPLES = join(import.meta.dir, "..", "..", "..", "fixtures", "docs", "samples");
 const work = mkdtempSync(join(tmpdir(), "kumu-docs-live-"));
 // 見本の画像の URL は実在しないので、手元の画像にする（手元の画像を Google に運ぶ carry も通る）

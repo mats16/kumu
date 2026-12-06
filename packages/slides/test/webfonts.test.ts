@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { fetchFonts } from "../src/raster.ts";
 
 const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../src");
-const CHROME = process.env.OD_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 type Lib = typeof import("../src/renderer.ts") & typeof import("../src/viewer.ts") & Pick<typeof import("../src/webfonts.ts"), "DomGlyphs">;
 
@@ -19,9 +19,9 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   const log = async (): Promise<string[]> => (await (await fetch("/log")).json()) as string[];
   const box = (text: string, style: object) => ({ slides: [{ objectId: "p1", pageElements: [{ objectId: "t", size: { width: { magnitude: 600, unit: "PT" }, height: { magnitude: 100, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
     shape: { shapeType: "TEXT_BOX", text: { textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content: text, style: { fontSize: { magnitude: 24, unit: "PT" }, ...style } } }] } } }] }] });
-  const links = (key: string) => Array.from(document.querySelectorAll<HTMLLinkElement>("link[data-od-font]")).filter((l) => l.dataset.odFont === key);
-  // 描いた行の幅（ブラウザー）と、測って決めた行の幅（data-od-w）の差。代わりの書体で測っていれば大きくなる
-  const drift = (root: Element) => Math.max(...Array.from(root.querySelectorAll<SVGTextElement>("text[data-od-w]")).map((t) => Math.abs(t.getComputedTextLength() - Number(t.dataset.odW))));
+  const links = (key: string) => Array.from(document.querySelectorAll<HTMLLinkElement>("link[data-kumu-font]")).filter((l) => l.dataset.kumuFont === key);
+  // 描いた行の幅（ブラウザー）と、測って決めた行の幅（data-kumu-w）の差。代わりの書体で測っていれば大きくなる
+  const drift = (root: Element) => Math.max(...Array.from(root.querySelectorAll<SVGTextElement>("text[data-kumu-w]")).map((t) => Math.abs(t.getComputedTextLength() - Number(t.dataset.kumuW))));
   const mount = (lib: Lib, root: HTMLElement, deck: Parameters<Lib["mountViewer"]>[1], webFonts: string | false = base) => {
     const seen: ((ds: { rule: string; message: string }[]) => void)[] = [];
     const next = () => new Promise<{ rule: string; message: string }[]>((r) => seen.push(r));
@@ -53,7 +53,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   a.viewer.update(box("Tableau バンバン (j 見本。新しい字", { fontFamily: "Noto Sans JP" }));
   check((await more).length === 0, "増えた字の指摘なし");
   const ls = links("Noto Sans JP:400");
-  check(ls.length === 1 && ls[0]!.dataset.odText === undefined, "字が増えても CSS を足さない");
+  check(ls.length === 1 && ls[0]!.dataset.kumuText === undefined, "字が増えても CSS を足さない");
   check((await log()).filter((l) => l === "Noto Sans JP:400 range").length === 1, "字の範囲の CSS は 1 度だけ取る");
   check(drift(roots[0]!) < 0.05, `足した字も書体で測る（幅の差 ${drift(roots[0]!)} pt）`);
 
@@ -69,7 +69,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   await control("fail=");
   const again = await r.ready(bold);
   check(Object.keys(again).length === 0, `直ったら取れる: ${JSON.stringify(again)}`);
-  check(links("Noto Sans JP:700").length === 1 && links("Noto Sans JP:700")[0]!.dataset.odState === "loaded", "足し直した <link> だけが残る");
+  check(links("Noto Sans JP:700").length === 1 && links("Noto Sans JP:700")[0]!.dataset.kumuState === "loaded", "足し直した <link> だけが残る");
   const drawn = r.renderPage(bold, 0);
   check(drawn.warnings.length === 0 && drawn.svg !== draft.svg, "書体の行で描き直す");
 
@@ -80,8 +80,8 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   host.innerHTML = r.renderPage(kana, 0).svg;
   (host.firstElementChild as SVGSVGElement).style.setProperty("text-spacing-trim", "space-all");
   document.body.append(host);
-  const over = Math.max(...Array.from(host.querySelectorAll<SVGTextElement>("text[data-od-max]")).map((t) => t.getComputedTextLength() - Number(t.dataset.odMax)));
-  check(host.querySelectorAll("text[data-od-max]").length > 2 && over <= 0.05, `正の kern の行が枠からはみ出さない（${over} pt）`);
+  const over = Math.max(...Array.from(host.querySelectorAll<SVGTextElement>("text[data-kumu-max]")).map((t) => t.getComputedTextLength() - Number(t.dataset.kumuMax)));
+  check(host.querySelectorAll("text[data-kumu-max]").length > 2 && over <= 0.05, `正の kern の行が枠からはみ出さない（${over} pt）`);
   host.remove();
 
   // 和文の後ろでは省かれた正の kern が、折り返し後の行頭では戻る。候補の行の並びで測り直し、幅にも反映する
@@ -93,11 +93,11 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
     node.innerHTML = r.renderPage(narrow, 0).svg;
     (node.firstElementChild as SVGSVGElement).style.setProperty("text-spacing-trim", "space-all");
     document.body.append(node);
-    const ts = Array.from(node.querySelectorAll<SVGTextElement>("text[data-od-max]"));
+    const ts = Array.from(node.querySelectorAll<SVGTextElement>("text[data-kumu-max]"));
     check(ts.length > 2, "狭い枠で折り返す");
     for (const t of ts) {
-      check(t.getComputedTextLength() <= Number(t.dataset.odMax) + 0.05, `改行後の並びでも収まる: ${t.textContent}`);
-      check(Math.abs(t.getComputedTextLength() - Number(t.dataset.odW)) < 0.05, `確定した行の幅も測り直す: ${t.textContent}`);
+      check(t.getComputedTextLength() <= Number(t.dataset.kumuMax) + 0.05, `改行後の並びでも収まる: ${t.textContent}`);
+      check(Math.abs(t.getComputedTextLength() - Number(t.dataset.kumuW)) < 0.05, `確定した行の幅も測り直す: ${t.textContent}`);
     }
     node.remove();
   }
@@ -119,13 +119,13 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   let first = shown();
   const v = A.mountViewer(late, box("あとから届く書体 Tableau WAVE", { fontFamily: "Late Face" }), { renderer: A.createRenderer({ webFonts: false }), onDiagnostics: () => seen.shift()?.() });
   await first;
-  const before = late.querySelector("svg[data-od-id]");
+  const before = late.querySelector("svg[data-kumu-id]");
   first = shown();
   const face = new FontFace("Late Face", "url(/font/NotoSansJP-400.ttf)");
   (document.fonts as unknown as Set<FontFace>).add(face);
   await face.load();
   await first;
-  check(late.querySelector("svg[data-od-id]") !== before, "書体が届いたら描き直す");
+  check(late.querySelector("svg[data-kumu-id]") !== before, "書体が届いたら描き直す");
   check(drift(late) < 0.05, `届いた書体で測る（幅の差 ${drift(late)} pt）`);
   v.destroy();
 
@@ -173,7 +173,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   check(performance.now() - started < 10_500, "書体本体と ready の待ちは 10 秒以内");
   timeoutDs.forEach((ds, i) => {
     check(ds.some((d) => d.rule === "layout/font-missing" && d.message.includes("10 秒")), `期限切れの理由: ${JSON.stringify(ds)}`);
-    check(roots[i]!.querySelector<SVGSVGElement>("svg[data-od-id]")!.style.visibility !== "hidden", "期限が過ぎたらページを見せる");
+    check(roots[i]!.querySelector<SVGSVGElement>("svg[data-kumu-id]")!.style.visibility !== "hidden", "期限が過ぎたらページを見せる");
   });
   document.fonts.load = load;
   delete (document.fonts as unknown as { ready?: unknown }).ready;
@@ -188,7 +188,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
 test.skipIf(!existsSync(CHROME))("書体をそろえる: 同時に起動した viewer で <link> を分け合い、CSS の遅れ・失敗・字の追加・ページの書体を扱う", async () => {
   const fonts = await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP"]);
   const file = Object.fromEntries(fonts.map((f) => [`${f.family.replace(/ /g, "")}-${f.weight}.ttf`, f.data]));
-  const entry = join(mkdtempSync(join(tmpdir(), "od-webfonts-")), "entry.ts");
+  const entry = join(mkdtempSync(join(tmpdir(), "kumu-webfonts-")), "entry.ts");
   writeFileSync(entry, `export { createRenderer } from ${JSON.stringify(join(SRC, "renderer.ts"))};\nexport { mountViewer } from ${JSON.stringify(join(SRC, "viewer.ts"))};\nexport { DomGlyphs } from ${JSON.stringify(join(SRC, "webfonts.ts"))};\n`);
   const r = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm" });
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
@@ -219,7 +219,7 @@ const out = document.createElement("pre"); out.id = "result";
     }
     return new Response("", { status: 404 });
   } });
-  const dir = mkdtempSync(join(tmpdir(), "od-webfonts-chrome-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-webfonts-chrome-"));
   try {
     const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
       "--virtual-time-budget=60000", "--dump-dom", `http://127.0.0.1:${server.port}/`], { timeout: 120_000, maxBuffer: 8 << 20 });

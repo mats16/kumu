@@ -20,7 +20,7 @@ test("パッケージの root export からライブラリを読み込める", (
 });
 
 test("画像を運ぶ PPTX は PATH に Node/npm がなくても作れる（PNG・SVG）", async () => {
-  const d = mkdtempSync(join(tmpdir(), "od-carrier-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-carrier-"));
   const path = process.env.PATH;
   try {
     const png = join(d, "a.png"), svg = join(d, "b.svg");
@@ -43,7 +43,7 @@ test("画像を運ぶ PPTX は PATH に Node/npm がなくても作れる（PNG�
 });
 
 test("REST の quota project は明示設定、環境変数、ADC の順で選ぶ", async () => {
-  const d = mkdtempSync(join(tmpdir(), "od-quota-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-quota-"));
   const env = { ...process.env }, fetch = net.fetch, project = config.quotaProject;
   try {
     const f = join(d, "adc.json");

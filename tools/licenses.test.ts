@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { spdxAnd, writeLicenses } from "./licenses.ts";
 
 test("組み込みコードの補いがない版は、npm 自体に LICENSE があっても止める", () => {
-  const d = mkdtempSync(join(tmpdir(), "od-missing-notices-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-missing-notices-"));
   try {
     for (const path of ["tools/licenses", "packages/slides", "packages/core", "node_modules/@jsquash/webp"]) mkdirSync(join(d, path), { recursive: true });
     for (const f of ["licenses.ts", "source_notices.ts"]) cpSync(join(import.meta.dir, f), join(d, "tools", f));
@@ -35,7 +35,7 @@ test("SPDX の式を平らにして、同じ項と OR の並びが違うだけ�
 });
 
 test("npm の式に Bun は入らず、バイナリの式は target ごとに Bun の LGPL を含む", () => {
-  const d = mkdtempSync(join(tmpdir(), "od-licenses-"));
+  const d = mkdtempSync(join(tmpdir(), "kumu-licenses-"));
   const npm = writeLicenses(join(d, "npm.md")), bin = writeLicenses(join(d, "bin.md"), true);
   expect([...npm.keys()]).toEqual([""]);
   expect(npm.get("")).toContain("MPL-2.0");

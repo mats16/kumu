@@ -3,7 +3,7 @@ import type { Diagnostic } from "./lint.ts";
 import { createRenderer } from "./renderer.ts";
 import { mountViewer } from "./viewer.ts";
 
-const data = JSON.parse(document.getElementById("od-data")!.textContent!) as { deck: Parameters<typeof mountViewer>[1]; images: Record<string, string>; diagnostics: Diagnostic[] };
+const data = JSON.parse(document.getElementById("kumu-data")!.textContent!) as { deck: Parameters<typeof mountViewer>[1]; images: Record<string, string>; diagnostics: Diagnostic[] };
 // 書体は html.ts が @font-face で埋め込む（file:// でもネットなしで開く）。Google Fonts には繋がない
 const renderer = createRenderer({ resolveImage: (u) => data.images[u] ?? null, webFonts: false });
-mountViewer(document.getElementById("od-root")!, data.deck, { renderer, diagnostics: data.diagnostics });
+mountViewer(document.getElementById("kumu-root")!, data.deck, { renderer, diagnostics: data.diagnostics });

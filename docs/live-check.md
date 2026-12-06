@@ -17,14 +17,14 @@
 ### Google を呼ぶテスト（自動。明示したときだけ）
 
 ```sh
-OD_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/slides/test/live.test.ts
+KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/slides/test/live.test.ts
 ```
 
-`OD_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。テンプレートを作り、見本を `new` で組み、終わりに作ったテンプレートとデッキをゴミ箱に移す（フォルダの下に `Themes` が残る）。90 秒ほど。確かめること:
+`KUMU_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。テンプレートを作り、見本を `new` で組み、終わりに作ったテンプレートとデッキをゴミ箱に移す（フォルダの下に `Themes` が残る）。90 秒ほど。確かめること:
 
 1. `template navy --from-base` と `new` で 21 ページを組み、画像を運ぶ仮のファイル（My Drive の直下の `tmp_images`）が残らない
 2. 変えていなければ `plan` が何も作り直さない
-3. 1 ページの中身と別のページのノートを変えると、そのページだけを作り直し、ほかのページの ID・ノートが残り、Drive の目印（appProperties の `slides_py_revision`）が新しいリビジョンになる
+3. 1 ページの中身と別のページのノートを変えると、そのページだけを作り直し、ほかのページの ID・ノートが残り、Drive の目印（appProperties の `kumu_slide_revision`）が新しいリビジョンになる
 4. 未解決のコメントがあれば、何も書かずに止まる
 5. 組んだあとの編集（API で図形を足す）で止まり、`plan` の `screen` に出て、`--force` で組み直せる
 6. テーマ・ページ・ノートの 3 回の batchUpdate が、前の応答の `writeControl.requiredRevisionId` を条件に送られる
@@ -75,7 +75,7 @@ bun packages/slides/src/cli.ts plan <Python のデッキ> fixtures/parity/deck.j
 ```sh
 PY_DECK="<Python のテスト用デッキの ID>"
 PY_BUILD="<Python のテスト用 build フォルダの絶対パス>"
-CHECK=$(mktemp -d /tmp/od-parity-update.XXXXXX)
+CHECK=$(mktemp -d /tmp/kumu-parity-update.XXXXXX)
 cp -R fixtures/parity/. "$CHECK/"
 
 snapshot() {

@@ -8,7 +8,7 @@ const ROOT = join(import.meta.dir, "../../..");
 
 for (const tool of ["gen_corpus.ts", "gen_fit.ts"]) {
   test(`${tool} は現在の記法で組める見本と測定結果を生成する`, () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-specimen-success-"));
+    const dir = mkdtempSync(join(tmpdir(), "kumu-specimen-success-"));
     try {
       const result = spawnSync(process.execPath, [join(ROOT, "packages/slides/tools", tool), "--out", relative(ROOT, dir),
         ...(tool === "gen_corpus.ts" ? ["--pages", "1"] : [])], { cwd: ROOT, encoding: "utf8", timeout: 60_000 });
@@ -27,7 +27,7 @@ for (const tool of ["gen_corpus.ts", "gen_fit.ts"]) {
     }
   });
   test(`${tool} は既存のファイルとフォルダとリンクを消さずに止まる`, () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-specimen-")), out = join(dir, "out");
+    const dir = mkdtempSync(join(tmpdir(), "kumu-specimen-")), out = join(dir, "out");
     try {
       mkdirSync(join(out, "unrelated"), { recursive: true });
       writeFileSync(join(out, "keep.txt"), "keep");

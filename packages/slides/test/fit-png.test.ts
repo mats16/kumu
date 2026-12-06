@@ -22,7 +22,7 @@ afterEach(() => {
 test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合い、灰色 1 色の画素になる。2 度目は書かずに同じパスを返す", () => {
   const [pw, ph, name] = fitName(7, 3);
   const f = fitImage(7, 3);
-  expect(f).toBe(join(dir, "od-slides-fit", name));
+  expect(f).toBe(join(dir, "kumu-slides-fit", name));
   const png = readFileSync(f);
   expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
   const chunks: [string, Buffer][] = [];

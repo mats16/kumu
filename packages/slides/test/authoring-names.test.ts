@@ -8,7 +8,7 @@ import { specPromoteRaw } from "../src/spec/schema.ts";
 
 const opts = { copyright: "c", run: "r0" };
 const page = (body: object[]) => loadDeck({ apiVersion: "slides/v1", kind: "page", title: "t", body }, opts);
-const dir = mkdtempSync(join(tmpdir(), "od-names-"));
+const dir = mkdtempSync(join(tmpdir(), "kumu-names-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test("旧キーは入れ子でも移行先を案内し、表の見出し行は整数だけ受け入れる", async () => {

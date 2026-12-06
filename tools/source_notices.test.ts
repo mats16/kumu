@@ -36,7 +36,7 @@ test("原文を完全に残し、完全一致する塊と表示が同じ部品�
 });
 
 test("拡張子に依らずハッシュコメント・README の許諾・コメントの外の著作権の行を拾い、バイナリを除く", () => {
-  const dir = mkdtempSync(join(tmpdir(), "od-source-data-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-source-data-"));
   try {
     writeFileSync(join(dir, "certdata.txt"), "# This Source Code Form is subject to the terms\n# of the Mozilla Public License\n\nDATA\n");
     writeFileSync(join(dir, "README.md"), "# 説明\n\n## License\n\nCopyright readme owner 2020\nPermission is hereby granted\n");
@@ -79,7 +79,7 @@ test("URL・住所・記号・雛形が異なる原文を同一視しない", ()
 });
 
 test("長い許諾コメントとコメント外の複数行の表示を、拡張子や行数によらず全部残す", () => {
-  const dir = mkdtempSync(join(tmpdir(), "od-source-whole-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-source-whole-"));
   try {
     const comment = `/* Copyright 2020 A\n${"condition\n".repeat(301)}Last condition. */`;
     const data = "DATA\n\nCopyright (C) 2000, 2001,\n 2002 Free Software Foundation, Inc.\nThis notice must remain.\n";

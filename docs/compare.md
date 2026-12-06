@@ -77,7 +77,7 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 
 2026-12-03 に、箱の背景と文字の枠をグループにした今の構造（[slides-text-shape-grouping.md](slides-text-shape-grouping.md)）で 5 つとも組み直し、3 つの大きさを取り直した。前の構造と画像が変わったのは、円柱のあるページ（parity p4・p14〜16、white・blue p4）と矢羽根（CHEVRON・HOME_PLATE）のある samples p3 だけだった。前は字をこれらの図形の中に書いていて、Google は字を図形ごとの文字の枠（円柱ならふたの下）に置いていた。今は字を重ねた四角の枠に書くので、手元と同じ位置になる。ほかのページはファイルまで同じ。
 
-- 違う画素の割合が、ページ・大きさごとの期待値 + 0.2% を超えたら落ちる。描画を直して減ったら `OD_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts` で数を書き直す（`notes` は残る）。
+- 違う画素の割合が、ページ・大きさごとの期待値 + 0.2% を超えたら落ちる。描画を直して減ったら `KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts` で数を書き直す（`notes` は残る）。
 - 形の差は、期待値と同じでなければ落ちる（減っても落ちるので、直したら書き直す）。
 - `notes` に、目で見た差を直す場所（`svg`・`google`・`engine`）ごとに書いた。全ページ・見本全体に共通するものは最上位の `notes`。
 
@@ -103,7 +103,7 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 - 作り方: `bun packages/slides/tools/gen_corpus.ts --seed <N> --out fixtures/corpus/<N>`（1 つ 21 ページ・336 枠）。1 ページは 4 × 4 の枠。字の大きさ 9〜24 pt、太字・そろえ方・行間・塗り・等幅、英字・カタカナ・和文・和英混植・数字を乱数で選ぶ。英字・カタカナ・和英混植の枠の 6 割は、engine の行の切れ目から ±1.5 pt の幅に置く。枠ごとの条件と、行の切れ目が変わるまでの幅（`margin`、pt。負は狭めると、正は広げると変わる。現在の engine で測り直した値（2026-12-04。同文の枠も出現順で対応づける））は `frames.json`。
 - 21 ページずつに分けた: 63 ページを 1 つのデッキで `new` すると、ページを書く batchUpdate（5.4 MB）が 8 秒ほどで TimeoutError になった（2026-12-04、2 回とも）。21 ページ（1.8 MB）は組めた。
 - Google の画像: 2026-12-04 に `template navy --from-base` で組み、large と形を `fixtures/compare/corpus/<N>/large` に置いた。seed 1〜3 は下の 4 つの差を見つけるのに使った。seed 4〜6 は直したあとの engine で作った控え。
-- テスト: `compare.test.ts` が `--text` で比べ、`moved` のほかの指摘と測れない枠の一覧（ページ・枠の番号・種類・枠の先頭の文字）が `fixtures/compare/corpus/expected.json` と同じかを見る（増えても減っても落ちる。engine を直して消えたら `OD_UPDATE_COMPARE=1` で書き直す）。行に収める余裕を決めた見本（`fixtures/fit`、[rendering.md](rendering.md)）も `fixtures/compare/fit` で同じに見る。合わせて約 50 秒。
+- テスト: `compare.test.ts` が `--text` で比べ、`moved` のほかの指摘と測れない枠の一覧（ページ・枠の番号・種類・枠の先頭の文字）が `fixtures/compare/corpus/expected.json` と同じかを見る（増えても減っても落ちる。engine を直して消えたら `KUMU_UPDATE_COMPARE=1` で書き直す）。行に収める余裕を決めた見本（`fixtures/fit`、[rendering.md](rendering.md)）も `fixtures/compare/fit` で同じに見る。合わせて約 50 秒。
 
 seed 1〜3 で見つけて直した差（2026-12-04）: 生成した 1,008 枠のうち測れた 992 枠で、行の差（`wrap`・`wrap?`・`width`）が 25 件。画像を目で見て 22 件が本当の差、3 件が測り方の誤りだった。
 

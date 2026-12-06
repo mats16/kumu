@@ -1,6 +1,6 @@
 // compare（#5）。保存した Google の画像（fixtures/compare）と手元の描画を、Google を呼ばずに比べる。
 // 期待値（fixtures/compare/expected.json）は見本・ページ・大きさごとの違う画素の割合の上限と、形の差。描画を直して差が減ったら
-// OD_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts で数を書き直す（notes は残る）。
+// KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts で数を書き直す（notes は残る）。
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ import { toSvg, type Presentation, type TextFrame } from "../src/svg.ts";
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const EXPECTED = join(ROOT, "fixtures/compare/expected.json");
 const SLACK = 0.002; // 書体の版の揺れ
-const UPDATE = !!process.env.OD_UPDATE_COMPARE;
+const UPDATE = !!process.env.KUMU_UPDATE_COMPARE;
 
 const box = (id: string, x: number, y: number, w = 100, h = 50, more: object = {}) => ({
   objectId: id, size: { width: { magnitude: w, unit: "PT" }, height: { magnitude: h, unit: "PT" } },
@@ -115,7 +115,7 @@ describe("形の差", () => {
 
 describe("保存した比較画像", () => {
   test("参照と同じフォルダに比較画像を書いても、参照を上書きせず次の入力にも混ぜない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-same-dir-"));
+    const dir = mkdtempSync(join(tmpdir(), "kumu-same-dir-"));
     try {
       const p = { slides: [{ pageElements: [] }] }, original = await rasterize(toSvg(p, 0), { fonts: [], size: "small" });
       const file = join(dir, "p-01.webp");
@@ -132,7 +132,7 @@ describe("保存した比較画像", () => {
   });
 
   test("指定ページが欠けたら止め、PNG と WebP があれば PNG を一度だけ読む", () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-ref-"));
+    const dir = mkdtempSync(join(tmpdir(), "kumu-ref-"));
     try {
       writeFileSync(join(dir, "p-01.png"), "PNG");
       writeFileSync(join(dir, "p-01.webp"), "WebP");
@@ -144,7 +144,7 @@ describe("保存した比較画像", () => {
   });
 
   test("部分取得でもリビジョン・デッキ・大きさを混ぜず、変わらないページは再取得しない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-cache-")), realNet = { ...net }, log = thumbs.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-cache-")), realNet = { ...net }, log = thumbs.log;
     let rev: string | undefined = "A", changed = false, viewerVersion: string | undefined = "1";
     const fetched: string[] = [];
     const text = (ref: Awaited<ReturnType<typeof googleReference>>) => ref.images.map((r) => Buffer.from(r.data).toString());
@@ -229,7 +229,7 @@ describe("画素の差", () => {
     expect(mismatch(a, b, 1, 1).reduce((s, v) => s + v, 0) / (800 * 450)).toBeLessThan(0.005); // 品質 80 の揺れ
   });
   test("保存した画像がないフォルダは止める", () => {
-    expect(() => readReference(mkdtempSync(join(tmpdir(), "od-ref-")))).toThrow("Google の画像（p-NN.png か p-NN.webp）がない");
+    expect(() => readReference(mkdtempSync(join(tmpdir(), "kumu-ref-")))).toThrow("Google の画像（p-NN.png か p-NN.webp）がない");
   });
 });
 
@@ -266,7 +266,7 @@ const load = async (name: string) => {
 
 describe.skipIf(!fonts.length)("compare のテーマ", () => {
   test("live は build と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-compare-theme-")), realNet = { ...net }, log = thumbs.log, print = console.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), realNet = { ...net }, log = thumbs.log, print = console.log;
     const file = join(dir, "deck.json"), lines: string[] = [];
     const flags = ["--copyright", "© Example", "--company", "Example", "--fonts", join(ROOT, "tmp/fonts"), "--size", "small"];
     try {
@@ -335,7 +335,7 @@ describe.skipIf(!fonts.length)("全見本を保存した Google の画像と比�
 
 // 行の切れ目を Google の画像と比べる見本。corpus は合わせ込みに使わない控え（packages/slides/tools/gen_corpus.ts）、
 // fit は行に収める余裕を決めた見本（gen_fit.ts）。行の差の一覧が変わらないことを見る。
-// engine を直して差が消えたら OD_UPDATE_COMPARE=1 で一覧を書き直す（docs/compare.md の「差分テストの見本」）
+// engine を直して差が消えたら KUMU_UPDATE_COMPARE=1 で一覧を書き直す（docs/compare.md の「差分テストの見本」）
 for (const set of ["corpus", "fit"]) {
   const file = join(ROOT, "fixtures/compare", set, "expected.json");
   describe.skipIf(!fonts.length)(`${set} の見本を保存した Google の画像と行で比べる`, () => {
@@ -360,7 +360,7 @@ for (const set of ["corpus", "fit"]) {
   });
 }
 
-const CHROME = process.env.OD_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの画素", () => {
   test("半分だけ黒いページを同じ大きさ・画素で撮る", async () => {
     const p = { slides: [{ pageElements: [box("half", 0, 0, 480, 540, { shape: { shapeType: "RECTANGLE", shapeProperties: {
@@ -375,7 +375,7 @@ describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの
 
 describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー", () => {
   test("同じ SVG を Google の画像の大きさで撮り、並べた画像に足す", async () => {
-    const p = await load("parity"), out = mkdtempSync(join(tmpdir(), "od-cmp-"));
+    const p = await load("parity"), out = mkdtempSync(join(tmpdir(), "kumu-cmp-"));
     const [r] = await compare(p, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imageResolver(p, p.images), browser: CHROME, out });
     expect(r!.pixels.browser!).toBeGreaterThanOrEqual(0);
     expect(r!.pixels.browser!).toBeLessThanOrEqual(1);

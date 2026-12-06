@@ -88,7 +88,7 @@ describe("html", () => {
     expect(html).not.toContain("unsafe-inline");
     expect(html.match(/<script/g)!.length).toBe(2); // JSON と JS だけ
     expect(html).not.toContain("<script>x</script>");
-    const json = /<script type="application\/json" id="od-data">([^]*?)<\/script>/.exec(html)![1]!;
+    const json = /<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!;
     expect(JSON.parse(json).deck.slides.length).toBe(22);
   });
 });

@@ -212,14 +212,14 @@ function drawText(ctx: Ctx, text: Obj | undefined, x: number, y: number, w: numb
       const st = l.para.runs[0]?.st ?? {};
       bul = `<circle cx="${num(x + pt(ps.indentFirstLine) - l.big * 0.32)}" cy="${num(by - l.big * 0.3)}" r="${num(l.big * 0.22)}" fill="${ctx.color(st.foregroundColor?.opaqueColor) ?? dflt}"/>`;
     }
-    // data-od-w は engine が決めた行の幅（compare の drift）、data-od-max は行に使える幅。ブラウザーが描いた幅と比べる（viewer の layout/width-drift）
-    return `${bul}<text x="${num(lx)}" y="${num(by)}" text-anchor="${anchor}" xml:space="preserve"${l.pieces.some((q) => q.text.trim()) ? ` data-od-w="${num(l.w)}" data-od-max="${num(x + w - left)}"` : ""}>${l.pieces.map((q) => tspan(ctx, q, dflt)).join("")}</text>`;
+    // data-kumu-w は engine が決めた行の幅（compare の drift）、data-kumu-max は行に使える幅。ブラウザーが描いた幅と比べる（viewer の layout/width-drift）
+    return `${bul}<text x="${num(lx)}" y="${num(by)}" text-anchor="${anchor}" xml:space="preserve"${l.pieces.some((q) => q.text.trim()) ? ` data-kumu-w="${num(l.w)}" data-kumu-max="${num(x + w - left)}"` : ""}>${l.pieces.map((q) => tspan(ctx, q, dflt)).join("")}</text>`;
   }).join("");
 }
 
 // ---- 要素 ----
-// data-od-path は元の JSON の場所（compileDeck の odPath）。アプリが SVG の要素から JSON に戻るため
-const idAttr = (e: Obj): string => (typeof e.objectId === "string" ? ` data-od-id="${esc(e.objectId)}"` : "") + (typeof e.odPath === "string" ? ` data-od-path="${esc(e.odPath)}"` : "");
+// data-kumu-path は元の JSON の場所（compileDeck の odPath）。アプリが SVG の要素から JSON に戻るため
+const idAttr = (e: Obj): string => (typeof e.objectId === "string" ? ` data-kumu-id="${esc(e.objectId)}"` : "") + (typeof e.odPath === "string" ? ` data-kumu-path="${esc(e.odPath)}"` : "");
 
 function drawShape(ctx: Ctx, e: Obj, m: M): string {
   const w = pt(e.size?.width), h = pt(e.size?.height);
@@ -428,7 +428,7 @@ export function toSvg(deck: Presentation, pageIndex: number, opts: SvgOptions = 
   // マスターとレイアウトの、プレースホルダーでない要素も下に描く（会社のロゴなど）
   const under = [master, layout].flatMap((pg) => (pg?.pageElements ?? []).filter((e: Obj) => !e.shape?.placeholder));
   const body = [...under, ...(slide.pageElements ?? [])].map((e: Obj) => drawElement(ctx, e, ID)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(vw)} ${num(vh)}" width="${num(vw)}" height="${num(vh)}"${idAttr(slide)}${typeof slide.odFile === "string" ? ` data-od-file="${esc(slide.odFile)}"` : ""}>${background(ctx, [slide, layout, master])}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(vw)} ${num(vh)}" width="${num(vw)}" height="${num(vh)}"${idAttr(slide)}${typeof slide.odFile === "string" ? ` data-kumu-file="${esc(slide.odFile)}"` : ""}>${background(ctx, [slide, layout, master])}${body}</svg>`;
 }
 
 /** ページのノートの文字（なければ空） */

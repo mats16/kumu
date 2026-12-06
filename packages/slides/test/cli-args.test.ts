@@ -43,7 +43,7 @@ test.each([
 });
 
 test("頭に apiVersion: docs/v1 がない .md は、文書として組まずに止める", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "od-cli-args-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-"));
   try {
     const md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 文書\n---\n本文\n");

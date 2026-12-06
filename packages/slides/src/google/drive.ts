@@ -53,9 +53,6 @@ async function listComments(fid: string): Promise<any[]> {
   return comments;
 }
 
-// 旧形式の指紋は比べず、移行前に原稿への反映と --force を求める。
-const PREVIOUS_STAMPS: Record<string, string> = { dslides_slide_revision: "slides_py_revision", dslides_doc_body: "docs_py_body" };
-
 /** 前に組んだあとに画面で直されていたら（rev が key に残したリビジョンと違う）、または未解決のコメントがあれば、止める（OdError）。
  * 組み直すと画面での修正は消え、コメントは付け先を失う。src は直しを入れる先。stop=false なら止めずに理由の並びを返す（plan）。
  * rev は値か、引数のない関数（リビジョンの取得を、ほかの 2 つの読み取りと並べる）。workspace を渡すと、見張りの知らせ（.desk/comments.json の notice）を数えない。 */
@@ -67,12 +64,10 @@ export async function guard(fid: string, rev: string | null | (() => Promise<str
     request("GET", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=appProperties`),
     listComments(fid)]);
   const last = props.appProperties?.[key];
-  const previous = PREVIOUS_STAMPS[key];
-  const migration = last == null && previous !== undefined && props.appProperties?.[previous] != null;
   const comments = listed.filter((c) => !c.resolved && !c.deleted && !notice.has(c.id));
   const cut = (s: string, n: number) => Array.from(s).slice(0, n).join("");
   for (const c of comments.slice(0, 5)) net.err(`コメント: 「${cut(c.quotedFileContent?.value ?? "", 30)}」に「${cut(c.content ?? "", 60)}」`); // どの文に付いた、どんなコメントか
-  const why = [...(migration ? ["旧形式の記録があるため、画面での修正を確かめられない"] : []), ...(last && last !== r ? ["前に組んだあとに画面で直されている"] : []), ...(comments.length ? [`未解決のコメントが ${comments.length} 件ある`] : [])];
+  const why = [...(last && last !== r ? ["前に組んだあとに画面で直されている"] : []), ...(comments.length ? [`未解決のコメントが ${comments.length} 件ある`] : [])];
   if (why.length && !stop) return why;
   if (why.length) {
     throw new OdError("組み直すと、画面での修正が消え、コメントは付け先を失う: " + why.join("、")

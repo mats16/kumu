@@ -113,7 +113,7 @@ export class Deck {
   /** ページへのリンク（要求, ページ番号か {page}）。すべてのページを作ってから付ける */
   links: [Dict, number | { page: string }][] = [];
   nofoot = new Set<string>();
-  /** ページの地。背景画像の明るさがあれば、その文字色を選ぶ地に置き換える */
+  /** 文字色を選ぶ地。パターンや背景画像では、塗りの色名ではなく確定した tone に従う */
   pageBackgrounds: Record<string, string | null> = {};
   /** ページごとの、一番上の階層の要素の ID（作った順。グループにした子はグループの ID に置き換える） */
   top: Record<string, string[]> = {};
@@ -143,7 +143,7 @@ export class Deck {
   /** ページの ID → 版面（結論バンドと出典の行の位置） */
   private lay: Record<string, PageLayout> = {};
   /** ページの ID → 背景の地の明るさ（文字とフッターの色） */
-  private tones: Record<string, "dark" | "light"> = {};
+  private tones: Record<string, "dark" | "light" | undefined> = {};
   /** ページの ID → いちばん下に送る背景の要素（finish で送る。表紙と扉の領域の部品より下にする） */
   private backs: Record<string, string[]> = {};
   /** グループが finish で作られてから下に送る領域の要素 */
@@ -237,6 +237,7 @@ export class Deck {
     const l = this.layoutDefs.pageLayouts[name] ?? BUILTIN[kind]!;
     const s = this.slide({ bg: v.bg, pageLayout: name, background });
     const tone = this.tones[s] ?? v.tone; // 背景の地の明るさが、パターンの地に勝つ
+    this.pageBackgrounds[s] = tone === "dark" ? NAVY : tone === "accent" ? RED : BG;
     if (vs.length && !this.tones[s]) {
       this.footc[s] = TONES[tone]![3];
       if (tone === "dark") this.dark.add(s);

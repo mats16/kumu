@@ -570,17 +570,21 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
   });
 });
 
-test.each(["cover", "divider"])("%s の領域の文字は選んだパターンと背景画像の地に従い、塗りの文字は自分の地に従う", async (kind) => {
+test.each(["cover", "divider"].flatMap((kind) => [
+  { kind, backgrounds: ["INVERSE", "BACKGROUND", "ACCENT"] },
+  { kind, backgrounds: ["PANEL", "INVERSE", "PANEL"] },
+]))("%o の領域の文字は塗りの色名によらず tone に従い、塗りの文字は自分の地に従う", async ({ kind, backgrounds }) => {
   const area = [{ type: "text", text: "既定" }, { type: "text", text: "自分の地", fill: "CARD" }];
-  const theme = { [kind]: [
-    { tone: "dark", backgroundColor: "INVERSE" },
-    { tone: "light", backgroundColor: "BACKGROUND" },
-    { tone: "accent", backgroundColor: "ACCENT" },
+  const theme = { colors: { PANEL: "1B3139" }, [kind]: [
+    { tone: "dark", backgroundColor: backgrounds[0] },
+    { tone: "light", backgroundColor: backgrounds[1] },
+    { tone: "accent", backgroundColor: backgrounds[2] },
   ], pageLayouts: { [kind]: { areas: { label: { x: 1, y: 4.5, w: 3, h: 1.5, content: area } } } } };
   const page = { type: kind, title: "表題", ...(kind === "cover" ? { kicker: "案内" } : { num: "1" }) };
   const l = await load([page, { ...page, variant: 2 }, { ...page, variant: 3 },
     { ...page, background: { src: fitPng(2, 1), tone: "light" } },
     { ...page, variant: 2, background: { src: fitPng(2, 1), tone: "dark" }, areas: { label: [{ type: "text", text: "ページの中身" }] } },
+    ...[1, 2, 3].map((variant) => ({ ...page, variant, areas: { label: [{ type: "text", text: "明示した中身" }] } })),
   ], theme);
   const colors = (text: string) => kinds(l.requests, "insertText").filter((r) => r.text === text).map((r) =>
     kinds(l.requests, "updateTextStyle").find((s) => s.objectId === r.objectId && s.style.foregroundColor)!.style.foregroundColor);
@@ -590,5 +594,6 @@ test.each(["cover", "divider"])("%s の領域の文字は選んだパターン�
   expect(colors("既定")[2]).toEqual(white);
   expect(colors("既定")[3]).toEqual(colors("既定")[1]);
   expect(colors("ページの中身")).toEqual([white]);
+  expect(colors("明示した中身")).toEqual(colors("既定").slice(0, 3));
   expect(colors("自分の地").every((c) => JSON.stringify(c) === JSON.stringify(colors("既定")[1]))).toBe(true);
 });

@@ -29,8 +29,14 @@ const fails = async (f: () => Promise<unknown>): Promise<Error> => {
 
 test.each(["default", "acme-square", "!acme-square"])("custom components の復旧案内は、記録した名前 %s をモジュールのパスと取り違えない", (last) => {
   const change = () => componentsChange(last, "other", { force: false, only: false });
-  expect(change).toThrow("--components に前に使ったモジュールのパスかプリセット名を渡す");
+  expect(change).toThrow("--components にモジュールのパスかプリセット名を渡し、--force を付けて全ページを組む");
   expect(change).not.toThrow(`--components ${last}`);
+});
+
+test.each(["default", "acme-square", "other"])("中断した組み替えから %s に戻す・進める場合は、どれも全ページの強制再構築が要る", (want) => {
+  expect(() => componentsChange("!acme-square", want, { force: false, only: false })).toThrow("--force を付けて全ページを組む");
+  expect(() => componentsChange("!acme-square", want, { force: true, only: true })).toThrow("ページを選んで組もうとした");
+  expect(componentsChange("!acme-square", want, { force: true, only: false })).toBe(true);
 });
 
 beforeEach(() => {

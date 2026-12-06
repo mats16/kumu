@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { main } from "../src/cli.ts";
 import { defineComponents } from "../src/compile-deck.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -108,7 +108,7 @@ test("デッキのディレクトリがリンクでも、実ディレクトリ�
     expect(listed.title).toBe("読んだページ");
     expect(listed.file).toBe(join("..", "..", "page.json"));
     const base = realpathSync.native(join(dir, "alias"));
-    expect(JSON.parse(readFileSync(join(base, listed.file), "utf8")).title).toBe(listed.title);
+    expect(JSON.parse(readFileSync(resolve(base, listed.file), "utf8")).title).toBe(listed.title);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

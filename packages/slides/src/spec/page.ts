@@ -958,7 +958,7 @@ export class SpecPage {
     }
     const all = s.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
     const [a, b] = (e.lines ?? [1, all.length]) as [number, number];
-    if (b > all.length) throw new FileInputError(`${l}.lines: [${a}, ${b}] はファイルの外（${path} は ${all.length} 行）`, path, loc);
+    if (b > all.length) throw new OdError(`${l}.lines: [${a}, ${b}] はファイルの外（${path} は ${all.length} 行）`);
     this.read.push(path);
     e.code = all.slice(a - 1, b).join("\n");
     delete e.src;

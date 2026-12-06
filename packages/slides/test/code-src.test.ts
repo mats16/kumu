@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileDeck } from "../src/compile-deck.ts";
-import { loadDeck } from "../src/engine.ts";
+import { loadDeck, loadDeckWithReads } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
-import { FileInputError } from "../src/read.ts";
+import { FileInputError, readBytes } from "../src/read.ts";
 import { defineComponents } from "../src/custom-components.ts";
 
 const O = { copyright: "© Example", run: "r0" };
@@ -110,12 +110,34 @@ test("src のファイルを直すと、そのページのハッシュが変わ�
   expect(await hash()).not.toBe(before);
 }));
 
-test.each(["missing", "utf8", "lines", "new-folder", "theme"])("serve は src の %s エラーから、参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
+test("読込先の収集は組版の失敗でも残り、並行する別のコンパイルや終了後の読込と混ざらない", () => withDir(async (dir) => {
+  const attempted = new Set<string>();
+  const frame = page({ type: "frame", h: 1, items: [{ type: "code", src: "/outside/long.ts", x: 0, y: 0, w: 3 }] });
+  await expect(loadDeckWithReads(frame, { ...O, files: { "/outside/long.ts": "line\n".repeat(20) } }, attempted)).rejects.toThrow();
+  expect(() => readBytes(join(dir, "after-failure.ts"))).toThrow();
+  expect([...attempted]).toEqual(["/outside/long.ts"]);
+  const other = new Set<string>();
+  await Promise.all([
+    loadDeckWithReads(page({ type: "code", src: "/outside/a.ts" }), { ...O, files: { "/outside/a.ts": "a" } }, attempted),
+    loadDeckWithReads(page({ type: "code", src: "/outside/b.ts" }), { ...O, files: { "/outside/b.ts": "b" } }, other),
+  ]);
+  expect([...attempted]).toEqual(["/outside/long.ts", "/outside/a.ts"]);
+  expect([...other]).toEqual(["/outside/b.ts"]);
+  expect(() => readBytes(join(dir, "after-success.ts"))).toThrow();
+  await loadDeck(page({ type: "code", src: "/outside/c.ts" }), { ...O, files: { "/outside/c.ts": "c" } });
+  expect([...other]).toEqual(["/outside/b.ts"]);
+  expect([...attempted]).toEqual(["/outside/long.ts", "/outside/a.ts"]);
+}));
+
+test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout"])("serve は src の %s エラーから、参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
   mkdirSync(join(dir, "deck"));
   const file = join(dir, "deck", "p.json");
   const src = mode === "lines" ? "a.ts" : mode === "new-folder" ? "../new/sub/a.ts" : "../a.ts";
   const source = join(dir, "deck", src);
-  writeFileSync(file, JSON.stringify(page(mode === "theme" ? { type: "code", code: "body" } : { type: "code", src, ...(mode === "lines" ? { lines: [1, 2] } : {}) })));
+  const element = mode === "theme" ? { type: "code", code: "body" }
+    : mode === "layout" ? { type: "frame", h: 1, items: [{ type: "code", src, x: 0, y: 0, w: 3 }] }
+    : { type: "code", src, ...(mode === "lines" ? { lines: [1, 2] } : {}) };
+  writeFileSync(file, JSON.stringify(page(element)));
   const theme: string[] = [];
   let input = file;
   if (mode === "theme") {
@@ -127,6 +149,7 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme"])("serve は src �
   }
   if (mode === "utf8") writeFileSync(source, new Uint8Array([0xff]));
   if (mode === "lines") writeFileSync(source, "one\n");
+  if (mode === "layout") writeFileSync(source, "line\n".repeat(20));
   const child = Bun.spawn([process.execPath, new URL("../src/cli.ts", import.meta.url).pathname, "serve", input, "--port", "0", "--no-open", ...theme], { stdout: "ignore", stderr: "pipe" });
   try {
     const reader = child.stderr.getReader();

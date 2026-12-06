@@ -7,9 +7,8 @@ import type { AddressInfo } from "node:net";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
-import { FileInputError } from "./read.ts";
 import { OdError } from "kumu-core/errors";
-import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
+import { loadDeck, loadDeckWithReads, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
 import { PRESETS, resolveComponents, type CustomComponents } from "./custom-components.ts";
 import { pathToFileURL } from "node:url";
 import { ApiError } from "./google/auth.ts";
@@ -344,15 +343,17 @@ async function serve(a: Args): Promise<void> {
     }
   };
   const make = serializedRebuild(async () => {
+    const attempted = new Set<string>();
     try {
-      const l = await loadDeck(file, loadOpts(a));
-      read = new Set(l.deck.readFiles.map((p) => resolve(p)));
+      const l = await loadDeckWithReads(file, loadOpts(a), attempted);
+      read = attempted;
       dependencies();
       // 描き直しを知らせる小さなスクリプトを、CSP のハッシュに載せずに足せないので、別の URL（/events）を読むだけの script を外のファイルにする
       page = (await htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) })).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
       error = "";
     } catch (e) {
-      if (e instanceof FileInputError) { read.add(resolve(e.file)); dependencies(); }
+      for (const p of attempted) read.add(p);
+      dependencies();
       error = (e as Error).message;
     }
     for (const c of clients) c.write("data: reload\n\n");

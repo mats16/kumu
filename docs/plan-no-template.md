@@ -115,3 +115,13 @@ kumu new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json> --copyright "…"
 5. `new` で組んで確かめる。
 
 今の部品で書けない置き物（グループ、グラデーション、画像の切り抜きなど）の扱いも書く。書く前に、実物の会社のテンプレートで、どこまで置き換えられるかを確かめる。
+
+## 実装の記録（2026-12-06）
+
+4 つの段を、この順のコミットで入れた（`bun test`・`bunx tsc --noEmit -p .`・`bun run test:node` が通る）。計画と違うところ:
+
+- `create.ts`（前の `template.ts`）には、`pick`・`strip`・`styles`・`createDeck` のほかに、テーマの色の組の点検（`check`・`fix`・`shift`）と見本のデッキ（`specimen`）も残した。見本は `fixtures/slides/specimen` の期待値で、組み込みのテーマの部品を一通り確かめているため。表紙の副題の文言（「kumu のテーマ」）とパターンのページ（Blank に地を塗る）の分だけ、見本の期待値が変わった。
+- パターンの `tone` は、書かなければ `dark`。`backgroundColor` は役割の名前で書き、読むときに Deck の名前（`LIGHT1` など）にして目印に入れる。
+- 比較の見本 `parity-template`（会社のテンプレートの装飾を Google で描いた画像）は、テンプレートなしでは組めないので外した。テンプレートにしかない書体を埋め込むテストも消した。
+- `fixtures/template/` のフォルダの名前は変えていない。
+- 確かめていない: Google の実環境（`live.test.ts`）と、変換して上げる方法と前の複製の秒数の差。ADC が切れている（`invalid_grant`）。取り直してから流す。

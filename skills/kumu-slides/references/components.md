@@ -1,6 +1,6 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 24-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 26-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
 
 The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
 
@@ -14,13 +14,13 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - Tables and code: `table`, `code`
 - Charts and schedules: `bars`, `gantt`
 - Layout: `row`, `stack`, `grid`, `frame`
-- Diagrams: `box`, `arrow`, `image`
+- Diagrams: `flow`, `box`, `arrow`, `image`
 
 ## Keys every component takes
 
 - `id`: a name that `arrow` `from`/`to` points at.
 - `w`: width in inches. Usually leave it out; components size themselves. Inside a `frame`, write `w` except on `icon`, `num` and `arrow`. `tag` also takes `"fit"` (as wide as its text).
-- `h`: height in inches. Never on `row`, `stack`, `grid`, `gantt`, `list`, `icon`, `num`, `arrow`; required on `frame`.
+- `h`: height in inches. Never on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`; required on `frame`.
 - `x`, `y`: position in inches from the top left of the enclosing `frame`. Only inside a `frame`.
 - `raw`: writing outside the defined shapes. Last resort; lint flags it for review.
 
@@ -311,6 +311,34 @@ Components placed by `x`/`y` for diagrams that `row`, `stack` and `grid` cannot 
 Keys: `items` (required), `h` (required). Every child except `arrow` requires `x` and `y`, in inches from the frame's top left. Write `w` too, except on `icon` and `num`, whose sizes come from `size`. Arrows use `from`/`to` instead.
 
 ## Diagrams
+
+### `flow`
+
+Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the arrows between them (`edges`). kumu works out the columns from the arrow directions ([flow.json](../examples/gallery/flow.json)). Use it for a flow that branches, merges or loops back. A straight chain is a `row` with `arrows: true`. Use a `frame` only for layouts that are not a left-to-right flow.
+
+![flow](../examples/gallery/images/flow.webp)
+
+```json
+{"type": "flow",
+ "nodes": [
+  {"id": "src", "text": "deck.json<br>ページの JSON"},
+  {"id": "k", "text": "kumu", "fill": "INVERSE"},
+  {"id": "g", "text": "Google Slides", "fill": "ACCENT_SOFT"},
+  {"id": "w", "text": "WebP の画像", "fill": "ACCENT_SOFT"}],
+ "edges": [
+  {"from": "src", "to": "k"},
+  {"from": "k", "to": "g"},
+  {"from": "k", "to": "w", "label": "確かめる"},
+  {"from": "w", "to": "src", "label": "直す"}]}
+```
+
+- Columns: each node goes one column right of the furthest node that points to it. Nodes in the same column are stacked top to bottom, in the order you wrote them, and get the same width and height. Every column gets an equal share of the width, so lengthening one node's text never moves the others sideways.
+- Arrows: an arrow between neighbouring columns is straight when both ends are centered on the same line, and bent otherwise. An arrow back to an earlier node (it closes a loop: follow the arrows in written order and you return to a node you came from) starts with a U underneath; an arrow that skips a column starts above. If stacked nodes obstruct the stems, kumu chooses the other side, or routes through the gaps between columns when both sides are blocked. Labels on outside routes default to the outside; an inward `labelSide` reserves extra clearance. For automatic edges, `labelSide: "top"` or `"bottom"` uses a horizontal segment; branches may route outside the node columns to provide it. Outside routes reserve bands based on their path and label bounds; routes that do not overlap horizontally can share the same height. Numbered `left`/`right` labels use a vertical segment. To choose the sides yourself, write `"id.side"` on both ends (`"w.right"`, `"src.left"`).
+- Text: each line of a node (lines are split with `<br>`) must fit on one line in its column. Otherwise the build stops and names the node. Shorten the text, break it with `<br>`, or split the diagram into two `flow`s.
+- Node ids share the page's id space. An `arrow` outside the `flow` can point at a node, but `edges` connect only the nodes of their own `flow`.
+- On a merge or branch with an odd number of arrows, the middle arrow is straight and crosses the bends of the others. Put a `label` on an outer arrow, not the middle one.
+
+Keys: `nodes` (required; each node takes `id` and `text` (both required) and the `tag` keys `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `fill`, `shape`), `edges` (required; each edge takes `from`, `to` (both required, a node `id` or `"id.side"`) and the `arrow` keys `color`, `arrowhead`, `dash`, `lineWidth`, `label`, `labelSide`, `num`). The layout decides the route, so `route`, `offset` and `depth` are not accepted.
 
 ### `box`
 

@@ -303,13 +303,20 @@ export const lint = (p: Dict, o: LintOpts = {}): Promise<Diagnostic[]> => compil
 
 function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   const out: Diagnostic[] = [];
+  const matched = o.local ? localPages(p, o.local) : new Map<number, [Dict, number]>();
   const hit = (rule: RuleId, page: number, message: string, objectId?: string) => {
     const r: Rule = RULES[rule];
     out.push({ rule, layer: r.layer, severity: r.severity, page, message, ...(objectId ? { objectId } : {}), ...(r.estimate ? { estimate: true } : {}) });
   };
   for (const w of o.warnings ?? []) {
-    const m = /^\[p(\d+)\] ([^]*)$/u.exec(w);
-    hit("json/build", m ? Number(m[1]) : 0, m ? m[2]! : w);
+    const m = /^\[p(\d+)\] ([^]*)$/u.exec(w), sourcePage = m ? Number(m[1]) : 0;
+    // 保存先の順序・複製を反映し、対応先のない警告には別ページの番号を借りない。
+    const targets = o.local && sourcePage
+      ? [...matched].filter(([, [, source]]) => source === sourcePage).map(([page]) => page) : [sourcePage];
+    for (const page of targets.length ? targets : [0]) {
+      hit("json/build", page, m ? m[2]! : w);
+      if (o.local && sourcePage) out.at(-1)!.sourcePage = sourcePage;
+    }
   }
   const reuse = String(p.title ?? "").includes("差し替え用"); // 社内資料の差し替え用は元の大きさのまま
   const font = deckFont(p), t = markValues(p);
@@ -325,7 +332,6 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   const [copyrightX, copyrightY] = footerFrames(defs.footer).copyright;
   // 版面の目印がない古いデッキだけは、既定のフッター行で見る。
   const legacyFooter = !o.layoutDefs && t.footer === undefined && t.pageLayouts === undefined;
-  const matched = o.local ? localPages(p, o.local) : new Map<number, [Dict, number]>();
   /** k 枚目の版面（手元のデッキはページの ID、Google のデッキは対応づけた手元のページの ID で引く） */
   const layoutOf = (s: Dict, k: number) => {
     const id = matched.get(k + 1)?.[0].objectId ?? s.objectId;
@@ -626,7 +632,7 @@ function googleLayer(g: Dict, local: NonNullable<LintOpts["local"]>, out: Diagno
     }
   });
   for (const d of out) {
-    if (d.rule === "json/build") continue; // 組む警告は、もともと手元のページ番号
+    if (d.rule === "json/build") continue; // 組む警告の出典は取り込み時に付けた手元のページ番号
     d.sourcePage = sourcePages.get(d.page) ?? 0;
     const id = d.objectId && sourceIds.get(d.objectId);
     if (id) d.sourceObjectId = id;

@@ -89,18 +89,20 @@ kumu lint deck.json --copyright "…"
 
 - Read `diagnostics` in the output. If there is any `severity: "error"`, the exit code is 1. What each rule checks and every field of a finding: [references/lint.md](references/lint.md). Always fix errors. A warn may stay if there is a reason, but tell the user which ones you left.
 - `where` (for example `02-flow.json.body[0].items[1]`) is the place to fix. A diagnostic about the whole deck may list only page numbers (`p2, p4, …`); `kumu pages deck.json` maps each `page` to its `file` (relative to the real directory containing deck.json when possible, otherwise absolute (for example, across Windows drives); nested decks expanded) and `title`. In Node, resolve a listed file with `resolve(realpathSync.native(dirname(resolve(deckPath))), page.file)`, which handles both relative and absolute paths. `estimate: true` means a prediction, so confirm it in the images of step 4.
+- After fixing one page, look at that page only: `kumu lint deck.json --copyright "…" --pages 3 --brief`. `--pages` (1-based, comma-separated, as in render) still checks the whole deck but prints only those pages plus deck-wide diagnostics (`page: 0`, shown as `deck`); the exit code is 1 only if an error remains among them, and errors on other pages are counted in one line on stderr (`ほかのページに error が 2 件（p7, p12）`). `--brief` prints one diagnostic per line (`page severity rule where message`, `-` for no `where`) instead of JSON. Run lint once without `--pages` before handing the deck back.
 - If the JSON itself is wrong, the command stops with a Japanese error before any diagnostics (`<file>.body[0]（row）: 知らないキー h（書けるもの: …）`; for a near miss it adds `近いもの: <key>`). It names the place and the allowed values; fix it to match.
 
 ### 4. Render to WebP and look
 
 ```sh
-kumu render deck.json --copyright "…" --out render              # render/p-01.webp … drawn from SVG (800×450)
-kumu render deck.json --copyright "…" --pages 2 --size large --out render   # details at 1600×900
+kumu render deck.json --copyright "…" --out render --changed     # render/p-01.webp … drawn from SVG (800×450)
+# {"rendered": ["render/p-01.webp", …], "unchanged": [], "removed": []}
+kumu render deck.json --copyright "…" --pages 2 --size large --out render-large   # details at 1600×900
 ```
 
-**Open the images one page at a time and look at them.** lint only reads positions and lines, so problems such as too much space, crowding, or a page that does not get its point across show only in the images. The checklist for what to look at is in [references/visual-review.md](references/visual-review.md).
+**On the initial visual review, open every page in `rendered` and `unchanged` one at a time and look at it.** The cache records rendering, not inspection; an existing folder may return every page in `unchanged`. lint only reads positions and lines, so problems such as too much space, crowding, or a page that does not get its point across show only in the images. The checklist for what to look at is in [references/visual-review.md](references/visual-review.md).
 
-After a fix, go back to step 3 and repeat until both lint and the images pass.
+After checking every baseline page, fix the JSON, go back to step 3 and repeat until both lint and the images pass. Run the same `render … --out render --changed` again and inspect the images in `rendered`. Use this shorter pass only when the other pages' current images have already been inspected; otherwise include those pages from `unchanged` too. A page that moved to a new number (you added or removed a page before it) is drawn again under its new name and listed in `rendered`. When the deck has fewer pages, the leftover images kumu drew are deleted and listed in `removed`. With `--pages`, an unselected page keeps its old filename if padding changes, until that page is rendered under its new name. kumu keeps what it drew in `render/.kumu-render.json` (every `--out` render writes it); if that file is missing or broken, every page is drawn. Changing `--size`, the fonts or the kumu version also draws every page, so render other sizes into another folder. `--changed` cannot be combined with `--base64`; with `--pages`, only the chosen pages that changed are drawn.
 
 If the user wants to page through the deck themselves, give them `kumu html deck.json --copyright "…" --out view` (a single `view/index.html` that opens on its own) or `kumu serve deck.json --copyright "…"` (re-renders each time the JSON is saved; http://localhost:8080 by default).
 

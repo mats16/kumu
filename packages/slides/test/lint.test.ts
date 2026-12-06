@@ -247,12 +247,12 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
 
 test("CLI の Google lint は保存先のテーマ・レイアウトで照合し、並べ替えと全文置換のあとも元の場所を返す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-lint-target-"));
-  const originalFetch = net.fetch, print = console.log, exitCode = process.exitCode;
+  const originalFetch = net.fetch, print = console.log, printErr = console.error, exitCode = process.exitCode;
   try {
     const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
     await fetchFonts(fonts);
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["first.json", "second.json"] }));
-    for (const [name, title, text] of [["first", "前のページ", "元の本文"], ["second", "後のページ", "別の本文"]])
+    for (const [name, title, text] of [["first", "長い見出し".repeat(20), "元の本文"], ["second", "後のページ", "別の本文"]])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text }] }));
     for (const theme of ["blue", "navy"] as const) {
       const l = await loadDeck(file, { ...OPTS, theme, run: "saved" });
@@ -270,7 +270,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       expect(changed).toBeDefined();
       changed.shape.text.textElements.find((t: any) => t.textRun).textRun.content = "要確認 全面的に書き換えた文章\n";
       google.slides.reverse();
-      const calls: string[] = [], logs: string[] = [];
+      const calls: string[] = [], logs: string[] = [], errs: string[] = [];
       net.fetch = async (url, init) => {
         calls.push(url);
         expect(init.method).toBe("GET");
@@ -278,14 +278,37 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       };
       setToken("test");
       console.log = (s: string) => { logs.push(s); };
+      console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
       await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"]);
       console.log = print;
       expect(calls).toEqual(["https://slides.googleapis.com/v1/presentations/target_deck"]);
       const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
+      expect(errs).toEqual([]);
       const edits = ds.filter((d) => d.rule === "google/edited-text");
       expect(edits.map((d) => [d.page, d.objectId, d.sourcePage, d.where])).toEqual([[2, changed.objectId, 1, "first.json.body[0]"]]);
       expect(edits[0]!.sourceObjectId).toBeTruthy();
       expect(ds.find((d) => d.rule === "json/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
+      const build = ds.find((d) => d.rule === "json/build" && d.message.startsWith("見出しを"));
+      expect(build).toBeDefined();
+      expect([build!.page, build!.sourcePage, build!.where]).toEqual([2, 1, "first.json.title"]);
+      for (const page of [1, 2]) {
+        logs.length = 0;
+        errs.length = 0;
+        console.log = (s: string) => { logs.push(s); };
+        await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"]);
+        console.log = print;
+        expect(logs.join("\n").includes(build!.message)).toBe(page === 2);
+        expect(errs.join("\n")).not.toContain("警告:");
+      }
+      google.slides.push({ objectId: "added_page", pageElements: [] });
+      logs.length = 0;
+      console.log = (s: string) => { logs.push(s); };
+      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", "3"]);
+      console.log = print;
+      const selected = JSON.parse(logs.join("\n"));
+      expect([selected.slides, selected.pages]).toEqual([3, [3]]);
+      expect(selected.diagnostics.some((d: Diagnostic) => d.rule === "google/added-page" && d.page === 3)).toBe(true);
+      google.slides.pop();
       if (theme === "navy") {
         // build できない保存先も、読み取りだけの点検は続ける。
         for (const m of google.masters) for (const e of m.pageElements ?? []) delete e.description;
@@ -305,12 +328,23 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
     }
   } finally {
     console.log = print;
+    console.error = printErr;
     process.exitCode = exitCode;
     net.fetch = originalFetch;
     setToken(null);
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);
+
+test("保存先の複製には各ページの組版警告を出し、対応先のない警告は出典を保ってデッキ全体に出す", async () => {
+  const local = { deck: { slides: [{ objectId: "first", pageElements: [] }] }, hashes: { first: "0123456789abcdef" } };
+  const warnings = ["[p1] 元ページの警告", "デッキ全体の警告"];
+  const google = { slides: [{ objectId: "a_h0123456789abcdef", pageElements: [] }, { objectId: "b_h0123456789abcdef", pageElements: [] }] };
+  const builds = async (p: typeof google) => (await lint(p, { local, warnings })).filter((d) => d.rule === "json/build");
+  expect((await builds(google)).map((d) => [d.page, d.sourcePage])).toEqual([[1, 1], [2, 1], [0, undefined]]);
+  expect((await builds({ slides: [] })).map((d) => [d.page, d.sourcePage])).toEqual([[0, 1], [0, undefined]]);
+  expect((await lint(local.deck, { warnings })).filter((d) => d.rule === "json/build").map((d) => [d.page, d.sourcePage])).toEqual([[1, undefined], [0, undefined]]);
+});
 
 test("同じ中身でもファイル名キーで元ページを区別し、一意でなければ元の場所を推測しない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-lint-identity-"));
@@ -366,3 +400,53 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("CLI の lint --pages は全ページを点検して出すものだけを絞り、--brief は 1 件 1 行で出す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-pages-"));
+  const print = console.log, printErr = console.error, exitCode = process.exitCode;
+  const run = async (...args: string[]) => {
+    const logs: string[] = [], errs: string[] = [];
+    console.log = (s: string) => { logs.push(s); };
+    console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
+    process.exitCode = 0;
+    try { await main(["lint", file, "--fonts", fonts, "--copyright", "© Example Confidential", ...args]); } finally { console.log = print; console.error = printErr; }
+    return { out: logs.join("\n"), err: errs.join("\n"), code: process.exitCode };
+  };
+  const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
+  try {
+    await fetchFonts(fonts);
+    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["a.json", "b.json", "c.json"] }));
+    for (const [name, title] of [["a", "長い見出し".repeat(20) + "。"], ["b", "直したページ"], ["c", "もう一つの見出し。"]])
+      writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text: "本文" }] }));
+    const all = await run();
+    const ds: Diagnostic[] = JSON.parse(all.out).diagnostics;
+    expect(ds.filter((d) => d.rule === "json/head-period").map((d) => d.page)).toEqual([1, 3]);
+    expect(JSON.parse(all.out).pages).toBeUndefined();
+    expect(all.code).toBe(1);
+    expect(all.err).toBe("");
+    expect(ds.some((d) => d.rule === "json/build" && d.page === 1)).toBe(true);
+
+    const two = await run("--pages", "2");
+    const shown: Diagnostic[] = JSON.parse(two.out).diagnostics;
+    expect(JSON.parse(two.out).pages).toEqual([2]);
+    expect(shown).toEqual(ds.filter((d) => d.page === 0 || d.page === 2));
+    expect(shown.some((d) => d.page === 0)).toBe(true); // デッキ全体の指摘（フッターの社外秘）は絞っても出す
+    expect(two.err).toBe("ほかのページに error が 2 件（p1, p3）。--pages を外すと出る");
+    expect(two.code).toBe(0);
+
+    const one = await run("--pages", "1", "--brief");
+    expect(one.code).toBe(1);
+    expect(one.err).toBe("ほかのページに error が 1 件（p3）。--pages を外すと出る");
+    const lines = one.out.split("\n");
+    expect(lines.map((s) => s.split(/ {2,}/)[0])).toEqual([...ds.filter((d) => d.page === 0).map(() => "deck"), ...ds.filter((d) => d.page === 1).map(() => "p1")]);
+    const p1 = lines.filter((s) => s.startsWith("p1"));
+    expect(p1[0]!.split(/ +/).slice(0, 3)).toEqual(["p1", "error", "json/head-period"]);
+    expect(p1[0]).toContain("a.json.title");
+    expect(new Set(lines.map((s) => s.indexOf(s.split(/ {2,}/)[4]!))).size).toBe(1); // where のない指摘も - で列をそろえる
+
+    await expect(run("--pages", "4")).rejects.toThrow("--pages 4: デッキは 3 ページ");
+  } finally {
+    process.exitCode = exitCode;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRenderer } from "../src/viewer.ts";
 import { toHtml } from "../src/html.ts";
-import { fetchFonts, rasterize, renderImages, SIZES, type FontFile } from "../src/raster.ts";
+import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES, type FontFile } from "../src/raster.ts";
 import { toSvg, type Presentation } from "../src/svg.ts";
 import { VIEWER_JS } from "../src/viewer.gen.ts";
 import { bundleViewer } from "../tools/gen_viewer.ts";
@@ -131,6 +132,76 @@ describe.skipIf(!fonts.length)("raster", () => {
   });
   test("書体が足りなければ止める", async () => {
     await expect(renderImages(deck, { pages: [1], fonts: fonts.filter((f) => f.weight !== 700) })).rejects.toThrow("書体のファイルがない: Noto Sans JP:700");
+  });
+  test("--changed: 変わったページだけを描き、番号がずれたら描き直し、余った画像は kumu が描いたものだけを消す", async () => {
+    const out = mkdtempSync(join(tmpdir(), "kumu-changed-"));
+    const at = (...ps: number[]) => ps.map((p) => join(out, `p-${String(p).padStart(2, "0")}.webp`));
+    const of = (slides: unknown[]): Presentation => ({ ...deck, slides } as Presentation);
+    const [s1, s2, s3, s4] = deck.slides!;
+    const run = (d: Presentation, o: { version?: string; size?: "small"; pages?: number[]; fonts?: FontFile[]; all?: boolean } = {}) =>
+      renderChanged(d, { fonts, resolveImage, out, version: "1", size: "small", ...o });
+    try {
+      // 印がなければ全部描き、次は描かない
+      expect(await run(of([s1, s2, s3]))).toEqual({ rendered: at(1, 2, 3), unchanged: [], removed: [] });
+      expect(await run(of([s1, s2, s3]))).toEqual({ rendered: [], unchanged: at(1, 2, 3), removed: [] });
+      // 組むたびに変わる objectId（SVG の data-kumu-id）では描き直さない
+      const renamed = JSON.parse(JSON.stringify([s1, s2, s3]).replace(/"objectId":"([^"]*)"/g, '"objectId":"x$1"'));
+      expect(await run(of(renamed))).toEqual({ rendered: [], unchanged: at(1, 2, 3), removed: [] });
+      // 1 ページを差し替えると、そのページだけ。--pages なら選んだうちの変わったものだけ
+      expect(await run(of([s1, s4, s3]))).toEqual({ rendered: at(2), unchanged: at(1, 3), removed: [] });
+      expect(await run(of([s2, s4, s1]), { pages: [2, 3] })).toEqual({ rendered: at(3), unchanged: at(2), removed: [] });
+      expect(await run(of([s1, s4, s3]))).toEqual({ rendered: at(3), unchanged: at(1, 2), removed: [] });
+      // 前に 1 ページ足すと、中身が同じでも番号の変わったページは描き直す
+      expect(await run(of([s2, s1, s4, s3]))).toEqual({ rendered: at(1, 2, 3, 4), unchanged: [], removed: [] });
+      // 減ったら余った画像を消す。利用者が書き換えた画像と、印にない画像は残す
+      writeFileSync(at(3)[0]!, "利用者の画像");
+      writeFileSync(join(out, "p-09.webp"), "利用者の画像");
+      expect(await run(of([s2, s1]))).toEqual({ rendered: [], unchanged: at(1, 2), removed: at(4) });
+      expect(existsSync(at(3)[0]!) && existsSync(join(out, "p-09.webp"))).toBe(true);
+      expect(Object.keys(JSON.parse(readFileSync(join(out, RENDER_MARK), "utf8")).pages)).toEqual(["p-01.webp", "p-02.webp"]);
+      // 版・大きさ・書体のファイルが変わると全部描く。印が読めなくても全部描く
+      expect((await run(of([s2, s1]), { version: "2" })).rendered).toEqual(at(1, 2));
+      expect((await run(of([s2, s1]), { version: "2", size: undefined })).rendered).toEqual(at(1, 2));
+      const other = fonts.map((f) => ({ ...f, data: new Uint8Array([...f.data, 0]) }));
+      expect((await run(of([s2, s1]), { version: "2", size: undefined, fonts: other })).rendered).toEqual(at(1, 2));
+      const outside = join(out, "..", `${out.split(/[\\/]/).pop()}-outside.webp`);
+      writeFileSync(outside, readFileSync(at(1)[0]!));
+      const forged = JSON.parse(readFileSync(join(out, RENDER_MARK), "utf8"));
+      forged.pages[`../${outside.split(/[\\/]/).pop()}`] = forged.pages["p-01.webp"];
+      writeFileSync(join(out, RENDER_MARK), JSON.stringify(forged));
+      expect((await run(of([s2, s1]))).removed).toEqual([]); // 書き換えた印は読まず、out の外を消さない
+      expect(existsSync(outside)).toBe(true);
+      rmSync(outside);
+      writeFileSync(join(out, RENDER_MARK), "{");
+      expect((await run(of([s2, s1]))).rendered).toEqual(at(1, 2));
+      // --changed なしの render（all）は全部描いて印だけを残し、余った画像は次の --changed まで消さない
+      expect(await run(of([s2]), { all: true })).toEqual({ rendered: at(1), unchanged: [], removed: [] });
+      expect(await run(of([s2]))).toEqual({ rendered: [], unchanged: at(1), removed: at(2) });
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 60_000);
+  test("--changed: 桁数が変わっても、選ばなかったページの旧画像は描き直すまで残す", async () => {
+    const out = mkdtempSync(join(tmpdir(), "kumu-changed-padding-"));
+    const at = (...names: string[]) => names.map((name) => join(out, `p-${name}.webp`));
+    const run = (n: number, pages: number[]) => renderChanged({ ...deck, slides: Array.from({ length: n }, () => deck.slides![0]!) }, { fonts, resolveImage, out, version: "1", size: "small", pages });
+    const marked = () => Object.keys(JSON.parse(readFileSync(join(out, RENDER_MARK), "utf8")).pages).sort();
+    try {
+      await run(100, [1, 2, 100]);
+      expect(await run(99, [1])).toEqual({ rendered: at("01"), unchanged: [], removed: at("001", "100") });
+      expect(existsSync(at("002")[0]!)).toBe(true);
+      expect(marked()).toEqual(["p-002.webp", "p-01.webp"]);
+      expect(await run(99, [1])).toEqual({ rendered: [], unchanged: at("01"), removed: [] });
+      expect(await run(99, [2])).toEqual({ rendered: at("02"), unchanged: [], removed: at("002") });
+      expect(marked()).toEqual(["p-01.webp", "p-02.webp"]);
+      expect(await run(100, [1])).toEqual({ rendered: at("001"), unchanged: [], removed: at("01") });
+      expect(existsSync(at("02")[0]!)).toBe(true);
+      expect(marked()).toEqual(["p-001.webp", "p-02.webp"]);
+      expect(await run(100, [2])).toEqual({ rendered: at("002"), unchanged: [], removed: at("02") });
+      expect(marked()).toEqual(["p-001.webp", "p-002.webp"]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
   test("navy の 22 ページを tmp/render/navy に書く（medium）", async () => {
     const files = await renderImages(deck, { fonts, resolveImage, out: join(ROOT, "tmp/render/navy") });

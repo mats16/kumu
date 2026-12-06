@@ -22,7 +22,7 @@ import { compare, googleReference, readReference } from "./compare.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlLoaded, htmlSlides, imageResolver } from "./html.ts";
 import { createDeck } from "./create.ts";
-import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
+import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
 import { readFont } from "kumu-core/font";
 import { specFiles } from "./spec/files.ts";
@@ -37,10 +37,13 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
     pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリを基準とするファイル・kicker・num・title・lead・takeaway）。
                                                  入れ子のデッキも展開する。相対にできないファイルは絶対パス。--brief は 1 ページ 1 行の表（番号・type・ファイル・kicker か num・title）
-    lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
-                                                 Google 固有の点検も足す。要修正（error）があれば 1 で終わる
+    lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
+                                                 Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
+                                                 --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
-    render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> | --base64)
+    render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
+                                                 --changed は、前に --out に描いたときから変わったページだけを描き、{rendered, unchanged, removed} を返す
+                                                 （印は <out>/.kumu-render.json。--out の render が書く。ページが減って余った画像は、kumu が描いたものだけを消す）
     html <deck.json> [--out <フォルダ>]       JSON・JS・書体を埋め込んだ index.html を 1 つ書く
     serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
     upgrade <ファイル>…                       raw を形のキーに書き換える（組む要求が変わらなければ保存）
@@ -68,7 +71,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; components?: string | CustomComponents };
-const BOOLS = new Set(["--brief", "--base64", "--lossless", "--force", "--text", "--no-open"]);
+const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--copyright", "--company", "--theme-file", "--assets", "--fonts", "--components"]);
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-file": "KUMU_THEME_FILE", "--assets": "KUMU_ASSETS",
@@ -212,6 +215,15 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string>
   });
 }
 
+/** lint --brief の 1 件 1 行。ページの順、同じページは error を先に。where のない指摘は - にして列をそろえる */
+export function lintLines(ds: Diagnostic[]): string {
+  if (!ds.length) return "指摘なし";
+  const rows = [...ds].sort((x, y) => x.page - y.page || +(x.severity !== "error") - +(y.severity !== "error"))
+    .map((d) => [d.page ? `p${d.page}` : "deck", d.severity, d.rule, d.where ?? "-", d.message.replace(/\r?\n/g, "\\n")]);
+  const w = [0, 1, 2, 3].map((c) => Math.max(...rows.map((r) => r[c]!.length)));
+  return rows.map((r) => r.map((x, c) => (c < 4 ? x.padEnd(w[c]!) : x)).join("  ")).join("\n");
+}
+
 /** 書体・画像・custom components を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
 export function deckPages(file: string) {
   const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
@@ -241,6 +253,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   checkFlags(a); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
+  if (a.bools.has("--changed") && cmd !== "render") throw new OdError(`--changed は render だけのオプション（${cmd} では使えない）。前に描いたときから変わったページだけを描くなら kumu render <deck.json> --out <フォルダ> --changed`);
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
   if (["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"].includes(cmd ?? "")) {
     const dv = one(a, "--components");
@@ -263,19 +276,31 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       const mark = google ? deckTheme(google) : null;
       const theme = loadTheme(mark, loadOpts(a).themeFiles);
       const opts = google && theme ? targetOpts(a, google, a.pos[1]!).o : loadOpts(a);
-      const l = await loadDeck(a.pos[1]!, opts), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
+      const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
       const ds = await deckLint(a, l, p, google, fonts, theme ? [mark!, theme] : undefined);
-      out({ file: a.pos[1], slides: l.deck.slides.length, diagnostics: ds });
-      if (ds.some((d) => d.severity === "error")) process.exitCode = 1;
+      const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
+      const over = sel?.filter((x) => x > n) ?? [];
+      if (over.length) throw new OdError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
+      // デッキ全体を見る規則（見出しの数・表紙・扉・章）のため、点検は全ページで行い、出すものだけを絞る
+      const shown = sel ? ds.filter((d) => d.page === 0 || sel.includes(d.page)) : ds;
+      if (a.bools.has("--brief")) out(lintLines(shown));
+      else out({ file: a.pos[1], slides: sel ? n : l.deck.slides.length, ...(sel ? { pages: sel } : {}), diagnostics: shown });
+      // 黙って 0 で終わると、デッキ全体が直ったと読み違えるため
+      const hidden = ds.filter((d) => d.severity === "error" && !shown.includes(d));
+      if (hidden.length) console.error(`ほかのページに error が ${hidden.length} 件（${[...new Set(hidden.map((d) => `p${d.page}`))].join(", ")}）。--pages を外すと出る`);
+      if (shown.some((d) => d.severity === "error")) process.exitCode = 1;
       return;
     }
     case "requests":
       return out((await local(a, true))[0].requests);
     case "render": {
+      if (a.bools.has("--changed") && a.bools.has("--base64")) throw new OdError("--changed は --base64 と一緒に書けない（前に描いた画像と印を残すフォルダがない）。--changed --out <フォルダ> にするか、--changed を外す");
       const [l, p] = await local(a);
       const selected = pages(a);
-      const r = await renderImages(p, { size: size(a), pages: selected, fonts: await deckFonts(a, l, p, selected), resolveImage: await imageResolver(p, l.deck.images), out: a.bools.has("--base64") ? undefined : (one(a, "--out") ?? "render") } as never);
-      return out(r);
+      const o = { size: size(a), pages: selected, fonts: await deckFonts(a, l, p, selected), resolveImage: await imageResolver(p, l.deck.images) };
+      if (a.bools.has("--base64")) return out(await renderImages(p, o));
+      const r = await renderChanged(p, { ...o, out: one(a, "--out") ?? "render", version, all: !a.bools.has("--changed") });
+      return out(a.bools.has("--changed") ? r : r.rendered);
     }
     case "html": {
       need(a, 2);

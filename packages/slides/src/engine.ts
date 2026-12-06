@@ -25,6 +25,8 @@ export type LoadOpts = {
   theme?: string;
   /** ID の先頭（既定は時刻から作る） */
   run?: string;
+  /** false なら組む警告を stderr に出さず、deck.warnings・warningSources への記録だけ行う（既定 true） */
+  logWarnings?: boolean;
   /** 組む先の Google のデッキの masters・layouts。テーマのファイルの代わりに、その値（themeFrom）で組む（ほかの人のテーマのデッキ） */
   themeFromDeck?: Pick<Pages, "masters" | "layouts">;
   /** パス → 中身。ページの JSON・手元の画像・テーマ（とその画像）・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
@@ -66,7 +68,7 @@ export async function loadDeckWithReads(input: DeckInput, o: LoadOpts, attempted
     const prefetch = new Deck(name, { radius: state.radius });
     prefetch.warn = () => {}; // 収集用の組版の警告は、本組版で一度だけ出す。
     await phrasePrefetch(() => { make(prefetch); }, segment);
-    const deck = makeDeck(make, name, { run: o.run, radius: state.radius });
+    const deck = makeDeck(make, name, { run: o.run, radius: state.radius, logWarnings: o.logWarnings });
     deck.components = components.name;
     const requests = resolved(deck, pages);
     return { deck, pages, requests, theme };

@@ -435,7 +435,6 @@ export class SpecPage {
       if (route[k] === "next" && has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide)
         && Math.abs(out[a]![2] + out[a]![4] / 2 - out[b]![2] - out[b]![4] / 2) > 0.01) route[k] = "around-top";
     });
-    let outerTop = 0, outerBottom = body;
     const arrows = edges.map((g, k) => {
       const [[ai, sa], [bi, sb]] = ends[k]!;
       // flow の外の id で辺の意味が変わらないよう、解いた両端をそのまま渡す。
@@ -450,14 +449,9 @@ export class SpecPage {
         const lane = Math.abs(rank[bi]! - rank[ai]!) === 1 ? 4 : 2;
         const gx = sx + (forward ? gaps[rank[ai]!]! / lane : -gaps[rank[ai]! - 1]! / lane);
         const hx = tx + (forward ? -gaps[rank[bi]! - 1]! / lane : gaps[rank[bi]!]! / lane);
-        const side = route[k] === "around-bottom" ? "bottom" : "top", radius = has(g, "num") ? rad : 0;
+        const side = route[k] === "around-bottom" ? "bottom" : "top";
         if (has(g, "label")) a.labelSide = g.labelSide ?? side;
-        const lab = has(g, "label") ? this.arrowLabel(a, `${loc}.edges[${k}]`, 0, 0, TB.includes(a.labelSide), radius, false) : null;
-        const low = Math.min(-radius, lab?.[1] ?? 0), high = Math.max(radius, lab ? lab[1] + lab[3] : 0);
-        const verticalRoom = lab && has(g, "num") && !TB.includes(a.labelSide) ? 2 * (radius + NUM_END) + lab[3] + 2 * MARK_CLEAR : 0;
-        // 札の実寸を含む帯を共有して確保し、別の外回りの札と同じ場所を使わない。
-        const y = side === "bottom" ? outerBottom + U_GAP + Math.max(-low, verticalRoom) : outerTop - U_GAP - Math.max(high, verticalRoom);
-        if (side === "bottom") outerBottom = y + high; else outerTop = y + low;
+        const y = side === "bottom" ? body + U_GAP : -U_GAP;
         a._path = [[sx, ay + ah / 2], [gx, ay + ah / 2], [gx, y], [hx, y], [hx, by + bh / 2], [tx, by + bh / 2]];
       }
       return a;
@@ -471,12 +465,28 @@ export class SpecPage {
       return p;
     };
     if (arrows.some((a) => a._path)) {
-      // 自然な経路の札を実際に置き、外回りの帯をその外へ確保する。
+      // 横に重なる経路と札だけをよけ、別の列間では同じ高さの帯を使う。
       const natural = probeArrows(false);
-      const top = Math.min(0, ...natural.placed.map(([, , [, y]]) => y));
-      const bottom = Math.max(body, ...natural.placed.map(([, , [, y, , h]]) => y + h));
-      arrows.forEach((a) => {
-        if (a._path) for (const i of [2, 3]) a._path[i][1] += a._path[i][1] < 0 ? top : bottom - body;
+      const occupied = natural.placed.map(([, , r]) => r);
+      arrows.forEach((a, k) => {
+        if (!a._path) return;
+        const path = a._path as Pt[], down = path[2]![1] > body, radius = has(a, "num") ? rad : 0;
+        const lab = has(a, "label") ? this.arrowLabel(a, `${loc}.edges[${k}]`, 0, 0, TB.includes(a.labelSide), radius, false) : null;
+        const low = Math.min(-radius, lab?.[1] ?? 0), high = Math.max(radius, lab ? lab[1] + lab[3] : 0);
+        const verticalRoom = lab && has(a, "num") && !TB.includes(a.labelSide) ? 2 * (radius + NUM_END) + lab[3] + 2 * MARK_CLEAR : 0;
+        const xs = path.map(([px]) => px), mids = has(a, "num") ? [path[2]![0], path[3]![0]] : [(path[2]![0] + path[3]![0]) / 2];
+        const left = Math.min(...xs, ...(lab ? mids.map((mx) => mx + lab[0]) : []));
+        const right = Math.max(...xs, ...(lab ? mids.map((mx) => mx + lab[0] + lab[2]) : []));
+        const hits = occupied.filter(([x, , w]) => x < right && left < x + w);
+        let y = down ? body + U_GAP + Math.max(-low, verticalRoom) : -U_GAP - Math.max(high, verticalRoom);
+        for (;;) {
+          const clashes = hits.filter(([, ry, , rh]) => y + low < ry + rh + U_GAP - 1e-9 && ry < y + high + U_GAP - 1e-9);
+          if (!clashes.length) break;
+          y = down ? Math.max(...clashes.map(([, ry, , rh]) => ry + rh)) + U_GAP + Math.max(-low, verticalRoom)
+            : Math.min(...clashes.map(([, ry]) => ry)) - U_GAP - Math.max(high, verticalRoom);
+        }
+        for (const i of [2, 3]) path[i] = [path[i]![0], y];
+        occupied.push([left, y + low, right - left, high - low]);
       });
     }
     const probe = probeArrows(true);

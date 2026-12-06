@@ -180,6 +180,29 @@ test("外回りの札は、同じ列間の直線の複数行の札もよける",
   expect(rectCross(labels[0]!, labels[1]!)).toBe(false);
 });
 
+test.each(["top", "bottom"].flatMap((labelSide) => [1, 3].map((stages) => ({ labelSide, stages }))))(
+  "別の列間の外回りは高さを共有して、連続する分岐も本文と低い枠に収まる: %#", async ({ labelSide, stages }) => {
+    const nodes = [{ id: "s0", text: "S" }], edges: Record<string, any>[] = [];
+    for (let i = 0; i < stages; i++) {
+      nodes.push({ id: `a${i}`, text: "A" }, { id: `b${i}`, text: "B" }, { id: `s${i + 1}`, text: "S" });
+      const label = stages === 1 ? "Y" : "Y<br>Y";
+      edges.push({ from: `s${i}`, to: `a${i}`, label, labelSide }, { from: `s${i}`, to: `b${i}` },
+        { from: `a${i}`, to: `s${i + 1}`, label, labelSide }, { from: `b${i}`, to: `s${i + 1}` });
+    }
+    const flow = { type: "flow", nodes, edges };
+    const { at, els, warnings } = await build(stages === 1 ? [{ type: "frame", h: 2, w: 12, items: [{ ...flow, x: 0, y: 0, w: 12 }] }] : [flow]);
+    const prefix = `p${n}.json.body[0]${stages === 1 ? ".items[0]" : ""}`;
+    const labels = edges.flatMap((g, k) => g.label ? [box(at(`${prefix}.edges[${k}].label`)[0]!) as [number, number, number, number]] : []);
+    expect(Math.max(...labels.map((r) => r[1])) - Math.min(...labels.map((r) => r[1]))).toBeLessThan(0.001);
+    for (const [i, label] of labels.entries()) {
+      for (const other of labels.slice(i + 1)) expect(rectCross(label, other)).toBe(false);
+      for (const j of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${j}]`)[0]!) as [number, number, number, number])).toBe(false);
+    }
+    expect(warnings.some((w) => w.includes("本文が出典の行に重なる"))).toBe(false);
+    const content = els.filter((o) => o.loc.startsWith(`${prefix}.`));
+    expect(Math.max(...content.map((o) => bounds(o)[3]!)) - Math.min(...content.map((o) => bounds(o)[1]!))).toBeLessThan(stages === 1 ? 2.001 : 4);
+  });
+
 test.each([
   { from: "a.bottom", to: "b.bottom", label: "L" },
   { from: "a.top", to: "b.top", label: "L", num: 1 },

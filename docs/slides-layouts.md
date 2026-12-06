@@ -207,7 +207,7 @@ Google で確かめたこと（2026-12-03。テスト用の一時フォルダで
 ```
 
 - `pageLayout` は `page`・`blank` に書ける。書かなければ `page`。`page` 系の版面だけを選べる。表紙と扉の版面は、パターン（`variant`）がテーマで選ぶ。
-- `areas` の部品は、その領域の左上から、本文と同じ決まり（`SpecPage.flow`）で積む。領域の下端を越えたら、本文と同じように警告する。
+- `areas` の部品は、その領域の左上から、本文と同じ決まり（`SpecPage.placeItems`）で積む。領域の下端を越えたら、本文と同じように警告する。
 - 矢印は、本文と `areas` の部品のあいだもつなげる（同じ `SpecPage` で解く）。
 - ない版面や、版面にない `areas` の名前を書いたら止める。メッセージには選べる名前を並べる。
 - 解いた形（`resolved`）には、書いたときだけ `pageLayout`・`areas` が入る。
@@ -425,7 +425,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `spec/colors.ts` | v2 のテーマとページにも同じキーを通す。色はないので変換は要らないが、[role-colors.test.ts](../packages/slides/test/role-colors.test.ts) で通ることを確かめる |
 | `deck.ts` | `page()`・`band()`・`source()`・`cover()`・`divider()` が、選んだ版面の値を読む。`finish()` は `state.footer.copyright` を読む。`page()` と `slide()` に `pageLayout` を渡し、`Deck.pageLayouts` に記録する。組んだときの版面とフッターの値を `Deck.layoutDefs` に残す（lint に渡す）。タイトルを 24pt から縮める判定と、リードが 2 行になる見込みの警告は、`W` ではなく `title.w` で測る。`cover()`・`divider()` のタイトルの幅は、「表紙と扉のタイトルの幅」の順で決め、パターンの `w` より右に出れば警告する。`band()` は、版面の `body.x`・`body.w`・下端で描き、高さは `bandH(…, body.w)` で決める（`spec/files.ts` の下端の限りと同じ値）。版面の定数を直接読むところ（今は `page()`・`cover()`・`divider()`・`band()`・`source()`・`finish()` と `variant()` の既定の幅）を残さない |
 | `measure.ts` | `bandH(head, sub)` は、結論バンドの文字の幅を `W − 2·BAND_PAD_X` に決めて行数を見積もる。版面の `body.w` を渡せるようにする（`bandH(head, sub, w = W)`）。幅 5.8 in の版面では、今の式の 0.65 in に対して 0.90 in が要る文がある（レビューで確かめた）。`cols()` の既定の `X`・`W` は、版面を使うところから呼ばない（今の呼び出しは `template.ts` だけで、幅を渡している） |
-| `spec/files.ts` | `specPage()` の本文の上端と下端の限りを版面から取る。結論バンドがあるときの下端の限り（164 行あたり）は、`bandH` に `body.w` を渡す。`areas` を領域ごとに `flow` する |
+| `spec/files.ts` | `specPage()` の本文の上端と下端の限りを版面から取る。結論バンドがあるときの下端の限り（164 行あたり）は、`bandH` に `body.w` を渡す。`areas` を領域ごとに `placeItems` で積む |
 | `template.ts` | `measured()` が、パターンの `w`・`tone` だけを書き換え、`pageLayout` などほかのキーを残す。`styles()` のページ番号の枠を `state.footer.pageNumber` で置く（`themeReqs` と同じ関数を使う）。見本のページが版面の値を読む。第 3 段で、テーマの版面ごとに見本のページを足す |
 | `lint.ts` | `BODY_TOP`・`BODY_BOTTOM` を、ページの版面の値にする。`FOOT_TOP` は `footer` から取る。`LintOpts` に `pageLayouts`（ページの ID → 版面の名前）と `layoutDefs`（組んだときの版面とフッターの値）を足す。`cli.ts`・`html.ts` が `l.deck` から渡す。手元のデッキはページの ID で、Google のデッキは対応づけた手元のページの ID で版面を引く。`layoutDefs` がなければ `markValues(p)`、それもなければ組み込みの値を使う（上の「lint がページの版面を知る方法」） |
 | `google/notes.ts`（第 2 段） | `DECK_FIELDS` のマスターとレイアウトの `pageElements` に `transform,size` を足す（ページ番号の枠の実際の位置を読むため。`PLAN_FIELDS` と CLI の `remote()` も、これで読むようになる） |

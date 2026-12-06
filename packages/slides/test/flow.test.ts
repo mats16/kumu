@@ -1,0 +1,124 @@
+// flow（座標を書かずにノードと矢印を置く部品）の段の決め方・矢印の経路・止める場面。
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadDeck } from "../src/engine.ts";
+import { NUM } from "../src/consts.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "kumu-flow-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+let n = 0;
+const build = async (body: object[]) => {
+  const f = `p${++n}.json`;
+  writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "流れ", body }));
+  writeFileSync(join(dir, `d${n}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "t", pages: [f] }));
+  const l = await loadDeck(join(dir, `d${n}.json`), { copyright: "© Example", company: "Example" });
+  const els = l.deck.resolved[0].els as Record<string, any>[];
+  const at = (loc: string) => els.filter((o) => o.loc === loc);
+  return { at, warnings: l.deck.warnings as string[], els };
+};
+const box = (o: Record<string, any>) => [o.x, o.y, o.w, o.h] as number[];
+const bounds = (o: Record<string, any>): number[] => {
+  if ("x1" in o) return [Math.min(o.x1, o.x2), Math.min(o.y1, o.y2), Math.max(o.x1, o.x2), Math.max(o.y1, o.y2)];
+  if ("cx" in o) {
+    const r = NUM[o.size]![0] / 2;
+    return [o.cx - r, o.cy - r, o.cx + r, o.cy + r];
+  }
+  return [o.x, o.y, o.x + o.w, o.y + o.h];
+};
+const BRANCH = {
+  type: "flow",
+  nodes: [{ id: "src", text: "deck.json<br>ページの JSON" }, { id: "k", text: "kumu", fill: "INVERSE" }, { id: "g", text: "Google Slides" }, { id: "w", text: "WebP の画像" }],
+  edges: [{ from: "src", to: "k" }, { from: "k", to: "g" }, { from: "k", to: "w", label: "確かめる" }, { from: "w", to: "src", label: "直す" }],
+};
+
+test("分かれる・戻る流れ: 段を左から並べ、同じ段は縦に積んで幅をそろえ、戻る矢印は下を回る U 字にする", async () => {
+  const { at, warnings } = await build([BRANCH, { type: "text", text: "下の部品" }]);
+  const [src, k, g, w] = [0, 1, 2, 3].map((i) => box(at(`p${n}.json.body[0].nodes[${i}]`)[0]!));
+  expect(warnings).toEqual([]);
+  expect(src[1]! + src[3]! / 2).toBeCloseTo(k[1]! + k[3]! / 2, 3); // 1 つだけの段どうしは中央がそろう
+  expect([g[0], g[2]]).toEqual([w[0], w[2]]);
+  expect(g[1]! + g[3]!).toBeLessThan(w[1]!);
+  expect(src[0]! + src[2]!).toBeLessThan(k[0]!);
+  expect(at(`p${n}.json.body[0].edges[3]`)).toHaveLength(3); // U 字は 3 本の線
+  const label = box(at(`p${n}.json.body[0].edges[3].label`)[0]!);
+  expect(at(`p${n}.json.body[1]`)[0]!.y).toBeGreaterThan(label[1]! + label[3]!); // 次の部品は U 字の札の下
+});
+
+test("ノードの文を長くしても、どのノードの x と幅も変わらない", async () => {
+  const before = await build([BRANCH]);
+  const long = structuredClone(BRANCH);
+  long.nodes[2]!.text = "Google Slides<br>の本番のデッキ<br>（共有する）";
+  const after = await build([long]);
+  for (const i of [0, 1, 2, 3]) {
+    const [a, b] = [before, after].map((r) => box(r.at(`p${n - (r === before ? 1 : 0)}.json.body[0].nodes[${i}]`)[0]!));
+    expect([b![0], b![2]]).toEqual([a![0], a![2]]);
+  }
+});
+
+test("2 段以上先へ飛ぶ矢印は上を回る U 字、合流の矢じりの重なりは警告しない", async () => {
+  const { at, warnings } = await build([{ type: "flow",
+    nodes: [{ id: "a", text: "DB" }, { id: "b", text: "ログ" }, { id: "c", text: "API" }, { id: "lake", text: "データレイク" }, { id: "bi", text: "画面" }],
+    edges: [{ from: "a", to: "lake" }, { from: "b", to: "lake" }, { from: "c", to: "lake" }, { from: "lake", to: "bi" }, { from: "a", to: "bi" }] }]);
+  expect(warnings).toEqual([]);
+  const skip = at(`p${n}.json.body[0].edges[4]`);
+  expect(skip).toHaveLength(3);
+  expect(Math.min(...skip.map((s) => Math.min(s.y1, s.y2)))).toBeLessThan(box(at(`p${n}.json.body[0].nodes[0]`)[0]!)[1]!);
+});
+
+test("flow の外の arrow から、flow のノードを id で指せる", async () => {
+  const { at } = await build([{ type: "flow", nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }], edges: [{ from: "a", to: "b" }] },
+    { type: "tag", id: "z", text: "Z" }, { type: "arrow", from: "z", to: "b" }]);
+  expect(at(`p${n}.json.body[2]`)).toHaveLength(1);
+});
+
+test.each([
+  { from: "a.bottom", to: "b.bottom", label: "L" },
+  { from: "a.top", to: "b.top", label: "L", num: 1 },
+  { from: "a", to: "b", label: "one<br>two<br>three<br>four" },
+  { from: "a", to: "b", label: "one<br>two<br>three<br>four", labelSide: "bottom" },
+  { from: "b", to: "a", label: "L", num: 1 },
+  { from: "b", to: "a", num: 1 },
+])("矢印の札・番号・U 字も、上下に隙間なく置いた部品の間に収める: %#", async (edge) => {
+  const { at, els } = await build([{ type: "stack", gap: 0, items: [
+    { type: "tag", text: "前の部品" },
+    { type: "flow", nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }], edges: [{ from: "a", to: "b" }, edge] },
+    { type: "tag", text: "次の部品" },
+  ] }]);
+  const prefix = `p${n}.json.body[0].items`;
+  const before = at(`${prefix}[0]`)[0]!, after = at(`${prefix}[2]`)[0]!;
+  for (const o of els.filter((o) => o.loc.startsWith(`${prefix}[1].`))) {
+    const [, top, , bottom] = bounds(o);
+    expect(top).toBeGreaterThanOrEqual(before.y + before.h - 0.001);
+    expect(bottom).toBeLessThanOrEqual(after.y + 0.001);
+  }
+});
+
+test.each(["left", "right"])("辺を指定した U 字は、横にも flow の幅の中に収める: %s", async (side) => {
+  const { els } = await build([{ type: "flow", w: 6,
+    nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }, { id: "c", text: "C" }],
+    edges: [{ from: "a", to: "b" }, { from: "a", to: "c" }, { from: `c.${side}`, to: `a.${side}`, label: "L", num: 1 }] }]);
+  const xs = els.flatMap((o) => { const [left, , right] = bounds(o); return [left!, right!]; });
+  expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(6.001);
+});
+
+test.each([
+  { text: "{48:LONGWORD}" },
+  { text: "LONGWORD", align: "left", padding: 0.8 },
+])("ノードの run の文字サイズと左右の余白も、列の幅に入らなければ止める: %#", async (node) => {
+  await expect(build([{ type: "flow", w: 4, nodes: [{ id: "a", ...node }, { id: "b", text: "B" }], edges: [{ from: "a", to: "b" }] }]))
+    .rejects.toThrow("の 1 行が、1 段の幅");
+});
+
+test.each([
+  [{ nodes: [{ id: "a", text: "A" }, { id: "a", text: "B" }], edges: [{ from: "a", to: "a" }] }, "nodes[1].id: 「a」は nodes[0] と同じ"],
+  [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "x" }] }, "edges[0].to: 「x」は nodes の id にない（nodes の id: a。"],
+  [{ nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }], edges: [{ from: "a.middle", to: "b.left" }] }, "の辺「middle」はない"],
+  [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "a" }] }, "from と to が同じノード「a」"],
+  [{ nodes: [{ id: "a", text: "A", x: 1 }], edges: [{ from: "a", to: "a" }] }, "知らないキー x"],
+  [{ nodes: Array.from({ length: 7 }, (_, i) => ({ id: `n${i}`, text: "とても長いノードの名前を書く" })), edges: Array.from({ length: 6 }, (_, i) => ({ from: `n${i}`, to: `n${i + 1}` })) },
+    "の 1 行が、1 段の幅"],
+])("止める: %#", async (flow, msg) => {
+  await expect(build([{ type: "flow", ...flow }])).rejects.toThrow(msg);
+});

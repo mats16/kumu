@@ -16,7 +16,7 @@ import { barTicks, commaNum, decFixed, places } from "./decimal.ts";
 import { partly, pointIn, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
 import { MD, specBullets, specColor, specMd, specPlain } from "./md.ts";
 import { dist, fixed, show, showText, splitlines } from "./py.ts";
-import { _ESC, _GEO, BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, GANTT_BAR, GANTT_MARK, GANTT_ROW, has, isDict, LIST_ITEM, SPEC_EL, specCheck, TABLE_CELL, type Obj, type Types } from "./schema.ts";
+import { _ESC, _GEO, BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, has, isDict, LIST_ITEM, SPEC_EL, specCheck, TABLE_CELL, type Obj, type Types } from "./schema.ts";
 
 /** 組む環境から借りるもの。 */
 // shortcut: 組む環境から借りるものをモジュールの値に持つ（compile() で 1 つずつ組む）。並べて組むなら、文脈のオブジェクトに移す
@@ -186,6 +186,7 @@ export class SpecPage {
     if (kind === "table") this.tableCheck(e, loc);
     if (kind === "gantt") this.ganttCheck(e, loc);
     if (kind === "bars") this.barsCheck(e, loc);
+    if (kind === "flow") this.flowCheck(e, loc);
     if (kind === "stat") {
       const bad = ["value", "unit", "caption", "subtitle"].find((k) => MD1.test(showText(e[k] ?? "")));
       if (bad) throw new OdError(`${loc}（stat）.${bad}: 記法（{48:…}・**・リンク・<br>・\`）は書けない。数字の大きさは fontSize で決める`);
@@ -340,6 +341,125 @@ export class SpecPage {
     const lines = splitlines(e.caption ?? "");
     if (!(lines.length === 0 || (lines.length === 1 && lines[0] === e.caption))) throw new OdError(`${loc}（bars）.caption: 何の数かは 1 行に書く（改行しない）: ${show(e.caption)}`);
   }
+
+  /** flow のノードと矢印を確かめる。矢印の両端は、同じ flow のノード。 */
+  flowCheck(e: Obj, loc: string): void {
+    const ids = new Map<string, number>();
+    (e.nodes as Obj[]).forEach((n, i) => {
+      const l = `${loc}（flow）.nodes[${i}]`;
+      specCheck(n, FLOW_NODE, l);
+      if (ids.has(n.id)) throw new OdError(`${l}.id: 「${n.id}」は nodes[${ids.get(n.id)}] と同じ（ノードの id は 1 つずつ違う名前にする）`);
+      ids.set(n.id, i);
+    });
+    const names = [...ids.keys()].join("・");
+    (e.edges as Obj[]).forEach((g, i) => {
+      const l = `${loc}（flow）.edges[${i}]`;
+      specCheck(g, FLOW_EDGE, l);
+      const [a, b] = (["from", "to"] as const).map((k) => {
+        const v: string = g[k], at = v.lastIndexOf(".");
+        const [id, side] = ids.has(v) || at < 0 ? [v, null] : [v.slice(0, at), v.slice(at + 1)];
+        if (!ids.has(id)) throw new OdError(`${l}.${k}: 「${v}」は nodes の id にない（nodes の id: ${names}。flow の外の部品とつなぐなら、flow の外に arrow を書く）`);
+        if (side !== null && !has(SITE, side)) throw new OdError(`${l}.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`);
+        return id;
+      });
+      if (a === b) throw new OdError(`${l}: from と to が同じノード「${a}」（自分へ戻る矢印は引けない）`);
+    });
+  }
+
+  /** flow の段: ノードを左から順の段に分け、ノードの (tag, x, y, w, h) を flow の左上から、矢印を arrow の形で、全体の高さを返す。
+   * 戻る矢印（書いた順に辿って、辿っている途中のノードへ戻るもの）は段の計算から外し、下を回る U 字にする。2 段以上先へ飛ぶ矢印は上を回る U 字にする。 */
+  flowLayout(e: Obj, w: number, loc: string): { h: number; nodes: [Obj, number, number, number, number][]; edges: Obj[] } {
+    const nodes = e.nodes as Obj[], edges = e.edges as Obj[], at = new Map(nodes.map((n, i) => [n.id as string, i]));
+    const end = (v: string): [number, string | null] => (at.has(v) ? [at.get(v)!, null] : [at.get(v.slice(0, v.lastIndexOf(".")))!, v.slice(v.lastIndexOf(".") + 1)]);
+    const ends = edges.map((g) => [end(g.from), end(g.to)] as const);
+    const outs = nodes.map((_, i) => ends.flatMap(([[a], [b]], k) => (a === i ? [[k, b] as const] : [])));
+    const seen = nodes.map(() => 0), back = new Set<number>();
+    const visit = (u: number): void => {
+      seen[u] = 1;
+      for (const [k, v] of outs[u]!) if (seen[v] === 1) back.add(k); else if (!seen[v]) visit(v);
+      seen[u] = 2;
+    };
+    nodes.forEach((_, u) => { if (!seen[u]) visit(u); });
+    const rank = nodes.map(() => 0); // 戻る矢印を除けば循環はないので、ノードの数だけ回せば最長の道の段に決まる
+    for (let n = 0; n < nodes.length; n++) ends.forEach(([[a], [b]], k) => { if (!back.has(k)) rank[b] = Math.max(rank[b]!, rank[a]! + 1); });
+    const nr = Math.max(...rank) + 1;
+    const cols = Array.from({ length: nr }, (_, r) => nodes.flatMap((_, i) => (rank[i] === r ? [i] : [])));
+    const labelW = (g: Obj): number => specTextW(specMd(g.label, RED_TEXT, loc)) + 0.06;
+    const route = ends.map(([[a, sa], [b, sb]], k): string => (sa || sb ? sa === sb ? sa! : "sided" : back.has(k) ? "bottom" : rank[b]! - rank[a]! > 1 ? "top" : "next"));
+    const gaps = Array.from({ length: nr - 1 }, (_, r) => Math.max(GAP_ARROW, ...edges.flatMap((g, k) => {
+      const [[a], [b]] = ends[k]!;
+      if (route[k] !== "next" || rank[a] !== r) return [];
+      const straight = cols[r]!.length === 1 && cols[r + 1]!.length === 1; // 1 つだけの段どうしは中央がそろう
+      const tip = (g.arrowhead ?? true) ? HEAD_IN * (g.lineWidth ?? 1.25) : 0;
+      return [...(has(g, "label") ? [straight ? labelW(g) + 2 * ARROW_PAD + 0.1 : 2 * (labelW(g) + 2 * LABEL_GAP) + 0.1] : []),
+        ...(has(g, "num") ? [2 * (NUM.xsmall![0] / 2 + NUM_END) + tip + 0.05] : [])];
+    })));
+    const rad = NUM.xsmall![0] / 2;
+    const room = (side: string): number => sum(edges.map((g, k) => (route[k] === side ? U_GAP + (has(g, "num") ? rad : 0)
+      + (has(g, "label") ? labelW(g) + 2 * LABEL_GAP : 0) : 0)));
+    const cw = (w - sum(gaps) - room("left") - room("right")) / nr;
+    const tags: Obj[] = nodes.map((n) => ({ type: "tag", ...n }));
+    tags.forEach((t, i) => {
+      const size = t.fontSize ?? 11, parts = specMd(t.text, RED_TEXT, `${loc}.nodes[${i}]`);
+      const center = (t.align ?? "center") === "center";
+      const pad = center || t.shape === "ellipse" ? INSET : Math.max(t.padding ?? size / 72, INSET);
+      const need = specTextW(parts, size, t.mono ?? false, t.bold ?? true) + 2 * pad;
+      if (need > cw + 0.01)
+        throw new OdError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
+          + "文を短くするか、<br> で行を分けるか、flow を 2 つに分ける");
+    });
+    const rh = cols.map((c) => Math.max(...c.map((i) => this.measure(tags[i]!, cw, `${loc}.nodes[${i}]`))));
+    const ch = cols.map((c, r) => c.length * rh[r]! + GAP * (c.length - 1));
+    const body = Math.max(...ch);
+    const out: [Obj, number, number, number, number][] = [];
+    let x = 0;
+    cols.forEach((c, r) => {
+      c.forEach((i, j) => out[i] = [tags[i]!, x, (body - ch[r]!) / 2 + j * (rh[r]! + GAP), cw, rh[r]!]);
+      x += cw + (gaps[r] ?? 0);
+    });
+    const arrows = edges.map((g, k) => {
+      const a: Obj = { type: "arrow", ...g };
+      if (!ends[k]![0][1] && !ends[k]![1][1] && (route[k] === "bottom" || route[k] === "top")) Object.assign(a, { from: `${g.from}.${route[k]}`, to: `${g.to}.${route[k]}` });
+      else if (route[k] === "next") a.route = "bent"; // 中央がそろえば link がまっすぐ引く
+      return a;
+    });
+    // 札・番号・U 字の範囲は、実際に引く処理で測る。後続の部品をよけて U 字が伸びないよう、深さもここで確定する。
+    const probe = new SpecPage(this.base ?? "", this.bg);
+    out.forEach(([t, nx, ny, nw, nh], i) => probe.place(t, nx, ny, nw, nh, `${loc}.nodes[${i}]`));
+    arrows.forEach((a, i) => probe.arrows.push([a, `${loc}.edges[${i}]`, [0, 0], null]));
+    probe.connectArrows();
+    arrows.forEach((a, i) => {
+      const u = probe.uEnds(a);
+      if (!u) return;
+      const side = u[0]![1], flat = TB.includes(side), sign = side === "bottom" || side === "right" ? 1 : -1;
+      const base = Math.max(...u.map(([id]) => {
+        const [nx, ny, nw, nh] = probe.ids.get(id)!;
+        return sign * (flat ? ny + (sign > 0 ? nh : 0) : nx + (sign > 0 ? nw : 0));
+      }));
+      const pts = probe.lines.find(([l]) => l === `${loc}.edges[${i}]`)![1];
+      a.depth = sign * pts[1]![flat ? 1 : 0] - base;
+    });
+    const rects = probe.placed.map(([, , r]) => r);
+    const points = probe.lines.flatMap(([, ps]) => ps);
+    const left = Math.min(0, ...rects.map(([rx]) => rx), ...points.map(([px]) => px));
+    const right = Math.max(...rects.map(([rx, , rw]) => rx + rw), ...points.map(([px]) => px));
+    const top = Math.min(0, ...rects.map(([, ry]) => ry), ...points.map(([, py]) => py));
+    const bottom = Math.max(...rects.map(([, ry, , rh]) => ry + rh), ...points.map(([, py]) => py));
+    if (right - left > w + 0.01) throw new OdError(`${loc}（flow）: 矢印と札を含む幅 ${fixed(right - left)} in が ${fixed(w)} in に収まらない。札を短くするか、辺を変えるか、flow を 2 つに分ける`);
+    out.forEach((n) => { n[1] -= left; n[2] -= top; });
+    return { h: bottom - top, nodes: out, edges: arrows };
+  }
+
+  connectArrows(): void {
+    // U 字は狭いものから引き、広いものがその外を回る（ほかの矢印は書いた順のまま先に）
+    const order = this.arrows.map((a) => [a, Boolean(this.uEnds(a[0])), this.uSpan(a[0])] as const);
+    order.sort((x, y) => Number(x[1]) - Number(y[1]) || x[2] - y[2]);
+    for (const [[e, l, origin, bounds]] of order) this.link(e, l, origin, bounds);
+    this.marks();
+  }
+
+  /** flow が引く矢印の場所。座標を書かないので、置き直しを勧める警告を出さない */
+  private flowEdges = new Set<string>();
 
   ganttCheck(e: Obj, loc: string): void {
     const n = e.periods.length;
@@ -749,6 +869,7 @@ export class SpecPage {
       return sum(rows.map((r) => r[9])) + (e.gap ?? LIST_GAP) * (rows.length - 1);
     }
     if (kind === "box") return 0;
+    if (kind === "flow") return this.flowLayout(e, w, loc).h;
     if (kind === "stack") {
       const hs = (e.items as Obj[]).map((c, i) => [c, i] as const).filter(([c]) => c.type !== "arrow").map(([c, i]) => this.measure(c, this.slotW(c, w), `${loc}.items[${i}]`));
       return sum(hs) + (e.gap ?? GAP) * Math.max(hs.length - 1, 0);
@@ -934,7 +1055,7 @@ export class SpecPage {
 
   // ---- 置く ----
   /** items を上から順に gap を空けて並べ、下端を返す。frame を渡すと、部品の x・y を (x, y) からの位置にする。 */
-  flow(items: Obj[], x: number, y: number, w: number, gap: number, loc: string, frame: number | null = null): number {
+  placeItems(items: Obj[], x: number, y: number, w: number, gap: number, loc: string, frame: number | null = null): number {
     const origin: Pt = [x, y], spans: [number, number][] = [], first = this.placed.length;
     let bottom = y, arrows = false;
     items.forEach((e, i) => {
@@ -1109,11 +1230,20 @@ export class SpecPage {
     if (kind === "list") return this.list(e, x, y, w, loc);
     if (kind === "bars") return this.bars(e, x, y, w, h, loc);
     if (kind === "frame") {
-      this.flow(e.items, x, y, w, 0, `${loc}.items`, h);
+      this.placeItems(e.items, x, y, w, 0, `${loc}.items`, h);
       return;
     }
     if (kind === "stack") {
-      this.flow(e.items, x, y, w, e.gap ?? GAP, `${loc}.items`);
+      this.placeItems(e.items, x, y, w, e.gap ?? GAP, `${loc}.items`);
+      return;
+    }
+    if (kind === "flow") {
+      const { nodes, edges } = this.flowLayout(e, w, loc);
+      nodes.forEach(([t, nx, ny, nw, nh], i) => this.place(t, x + nx, y + ny, nw, nh, `${loc}.nodes[${i}]`));
+      edges.forEach((a, i) => {
+        this.flowEdges.add(`${loc}.edges[${i}]`);
+        this.arrows.push([a, `${loc}.edges[${i}]`, [x, y], null]);
+      });
       return;
     }
     // row・grid: 列の幅を決め、行ごとに高さをそろえる
@@ -1230,7 +1360,7 @@ export class SpecPage {
         if (typeof a2.from === "string" && eid(a2.from) === fa) nFrom++;
         if (typeof a2.to === "string" && eid(a2.to) === fb) nTo++;
       }
-      if (nFrom === 1 && nTo === 1)
+      if (nFrom === 1 && nTo === 1 && !this.flowEdges.has(loc))
         this.warns.push(`${loc}: 枝分かれでも合流でもない 1 本の流れを折れ線（bent）にした。つなぐ 2 つの箱を同じ行か同じ列に置き直し、まっすぐ引く（slides-visual-043、deck-design）`);
     }
     if (boxed && route === "straight" && !sided && Math.abs(x1 - x2) > 0.01 && Math.abs(y1 - y2) > 0.01)
@@ -1541,7 +1671,8 @@ export class SpecPage {
             : `${loc}: 矢印の線が ${l2}（${k2}）の上を通る。部品か矢印の端を動かす`);
     const heads = this.lines.filter(([, , head]) => head).map(([loc, pts]) => [loc, pts.at(-1)!] as const);
     heads.forEach(([l1, p], i) => {
-      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1) this.warns.push(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`);
+      // flow の合流の矢じりは同じ点に重なり、1 つに見える
+      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warns.push(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`);
     });
   }
 }

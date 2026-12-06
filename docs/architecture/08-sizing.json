@@ -179,5 +179,5 @@
   }
  ],
  "takeaway": "座標を書かないので、文字を直しても並びは崩れない",
- "speakerNotes": "measure（spec/page.ts）が部品ごとの高さを返し、flow が上から gap を空けて積む。"
+ "speakerNotes": "measure（spec/page.ts）が部品ごとの高さを返し、placeItems が上から gap を空けて積む。"
 }

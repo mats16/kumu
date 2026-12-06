@@ -22,8 +22,8 @@ bun install
 bun test                      # every *.test.ts
 bunx tsc --noEmit -p .        # must pass
 bun run test:node             # build dist/npm, pack it, install the tarball in an empty folder, run Node, types, npx, bunx
-OD_LIVE_FOLDER=<Drive folder ID> bun test packages/slides/test/live.test.ts   # real Google; opt-in only, see docs/live-check.md
-OD_LIVE_FOLDER=<Drive folder ID> bun test packages/docs/test/live.test.ts     # the same for kumu-docs
+KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/slides/test/live.test.ts   # real Google; opt-in only, see docs/live-check.md
+KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/docs/test/live.test.ts     # the same for kumu-docs
 bun packages/slides/tools/gen_viewer.ts   # rerun after editing renderer.ts, viewer.ts, svg.ts, scene.ts, webfonts.ts, html-entry.ts
 bun packages/slides/tools/gen_skill_gallery.ts   # rerun after editing skills/kumu-slides/examples/gallery or the local rendering
 bun packages/slides/tools/gen_fonts.ts   # rerun after adding a font to TEXT or MONO (the fonts a theme's font and mono accept)
@@ -37,8 +37,8 @@ Before handing off a change, `bun test` and `bunx tsc --noEmit -p .` must pass. 
 - The compile modules (`engine.ts`, `theme.ts`, `deck.ts`, `spec/`, `compile.ts`) also go into the browser bundle (`kumu/compile`): they import Node APIs from `#host` and read files through `read.ts`, never from `node:` directly.
 - The page JSON is `slides/v1` only, with role-based colors converted to internal names by `spec/colors.ts`. The schema is compared with `fixtures/slides/schema.json`.
 - kumu no longer follows the Python implementation in ai-desktools. Do not narrow a design or keep a quirk to match Python.
-- Decks and documents built by a released kumu carry two things: the page hashes at the end of slide IDs (`pagesOf`: `canonJson` of the page's requests after normalizing IDs, images and links; `fixtures/slides/parity.json` pins them) and the appProperties keys (`dslides_slide_revision`, `dslides_doc_body`, `dslides_doc_fonts`, `dslides_design`). Changing the hash rebuilds every page of those decks once (comments lose their anchors); renaming a key requires explicit migration: `guard` must stop on legacy-only metadata when edits cannot be verified. Do it only on purpose and say so in the release notes.
-- Expected values live in `fixtures/` (above). If a change alters them, rewrite them with `OD_WRITE_FIXTURES=1 bun test`, then run `bun test` again, and explain why in the PR.
+- Decks and documents built by a released kumu carry two things: the page hashes at the end of slide IDs (`pagesOf`: `canonJson` of the page's requests after normalizing IDs, images and links; `fixtures/slides/parity.json` pins them) and the appProperties keys (`kumu_slide_revision`, `kumu_doc_body`, `kumu_doc_fonts`, `kumu_design`). Changing the hash rebuilds every page of those decks once (comments lose their anchors); renaming a key makes the next build of those decks skip the on-screen edit check. Until the first official release, old keys are not read (no migration code). Do it only on purpose and say so in the release notes.
+- Expected values live in `fixtures/` (above). If a change alters them, rewrite them with `KUMU_WRITE_FIXTURES=1 bun test`, then run `bun test` again, and explain why in the PR.
 - Count and index characters by code point with `chars()` from `@od/core/py`; Slides API indexes stay UTF-16. Round with `pyRound` (half-even on the binary value).
 - User-facing errors are `OdError` (`@od/core/errors`) with Japanese messages.
 - Theme, glyph widths, assets, etc. live in module state and are guarded by `compile()` (`packages/slides/src/compile.ts`), one compilation at a time. New shared state must be set inside that guard.

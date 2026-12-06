@@ -1,6 +1,6 @@
-// Google の実環境での確認（docs/live-check.md）。OD_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
+// Google の実環境での確認（docs/live-check.md）。KUMU_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
 // トークンは CLI と同じ（GOOGLE_OAUTH_ACCESS_TOKEN、なければ GOOGLE_APPLICATION_CREDENTIALS か gcloud の ADC）。作ったテンプレートとデッキは、終わりにゴミ箱に移す。
-// 動かし方: OD_LIVE_FOLDER=<フォルダの ID> bun test packages/slides/test/live.test.ts
+// 動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/slides/test/live.test.ts
 import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,14 +11,14 @@ import { type FetchInit, net } from "../src/google/net.ts";
 import { STAMP, noteText, revision } from "../src/google/notes.ts";
 import { DRIVE, request, SLIDES } from "../src/google/request.ts";
 
-const FOLDER = process.env.OD_LIVE_FOLDER;
+const FOLDER = process.env.KUMU_LIVE_FOLDER;
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const BRAND = ["--copyright", "© Example", "--company", "Example", "--assets", join(ROOT, "fixtures", "assets")];
 const LONG = 600_000;
 const started = new Date().toISOString();
 const day = started.slice(0, 10).replaceAll("-", "");
 const made: string[] = [];
-const work = mkdtempSync(join(tmpdir(), "od-live-"));
+const work = mkdtempSync(join(tmpdir(), "kumu-live-"));
 const deck = join(work, "deck.json");
 const theme = join(work, "navy.json");
 cpSync(join(ROOT, "fixtures", "parity"), work, { recursive: true });

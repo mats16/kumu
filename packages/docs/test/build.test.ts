@@ -1,4 +1,4 @@
-// doc.md の読み取りと組む要求を、期待値（fixtures/docs/expected。OD_WRITE_FIXTURES=1 bun test で書き直す）と比べる。
+// doc.md の読み取りと組む要求を、期待値（fixtures/docs/expected。KUMU_WRITE_FIXTURES=1 bun test で書き直す）と比べる。
 import { afterEach, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,7 +41,7 @@ describe("見本", () => {
       const api = fakeApi({ images });
       const r = await build("doc1", d, { copyright: "© Example", force: true });
       const got = plain({ meta: d.meta, blocks: d.blocks, warnings: d.warnings, batches: api.batches });
-      if (process.env.OD_WRITE_FIXTURES) writeFileSync(file, JSON.stringify(got, null, 1) + "\n");
+      if (process.env.KUMU_WRITE_FIXTURES) writeFileSync(file, JSON.stringify(got, null, 1) + "\n");
       const want = JSON.parse(readFileSync(file, "utf8"));
       expect(got.meta).toEqual(want.meta);
       expect(got.blocks).toEqual(want.blocks);
@@ -333,41 +333,15 @@ describe("テーマ", () => {
 });
 
 
-describe("旧形式の記録の移行", () => {
-  test("旧指紋だけなら本文を消さず、force で移行した後は通常の照合に戻る", async () => {
-    const d = new Doc("t", { theme: defaultTheme() });
-    d.p("原稿");
-    const props: Record<string, string> = { docs_py_body: "旧形式の本文の指紋" };
-    const api = fakeApi({
-      get: (u) => u.includes("appProperties") ? { appProperties: props } : u.includes("/comments?") ? { comments: [] } : undefined,
-      before: (c) => { if (c.method === "PATCH" && c.body?.appProperties) Object.assign(props, c.body.appProperties); },
-    });
-    await expect(build("doc1", d, { copyright: "© X" })).rejects.toThrow("旧形式の記録");
-    expect(api.batches).toEqual([]);
-    expect(api.calls.every((c) => c.method === "GET")).toBe(true);
-    await build("doc1", d, { copyright: "© X", force: true });
-    expect(api.batches.some((rs) => rs.some((r) => r.deleteContentRange))).toBe(true);
-    expect(props[STAMP]).toBe(bodyHash({ content: [] }));
-    await build("doc1", d, { copyright: "© X" });
-    props[STAMP] = "画面で変えた";
-    api.batches.length = 0;
-    await expect(build("doc1", d, { copyright: "© X" })).rejects.toThrow("画面で直されている");
-    expect(api.batches).toEqual([]);
-  });
-
-  test("書体は新しい記録、旧記録、既定の順で読む", async () => {
-    const fallback: [string, string] = ["Noto Sans JP", "Cascadia Mono"];
-    const props: Record<string, string> = { docs_py_fonts: "BIZ UDPGothic\tIBM Plex Mono" };
-    fakeApi({ get: () => ({ appProperties: props }) });
-    expect(await builtFonts("doc1", fallback)).toEqual(["BIZ UDPGothic", "IBM Plex Mono"]);
-    props[FONTS] = "Noto Sans JP\tCascadia Mono";
-    expect(await builtFonts("doc1", fallback)).toEqual(fallback);
-    delete props[FONTS];
-    props.docs_py_fonts = "不正な書体の記録";
-    expect(await builtFonts("doc1", fallback)).toEqual(fallback);
-    delete props.docs_py_fonts;
-    expect(await builtFonts("doc1", fallback)).toEqual(fallback);
-  });
+test("書体は記録から読み、不正な記録やなければ既定にする", async () => {
+  const fallback: [string, string] = ["Noto Sans JP", "Cascadia Mono"];
+  const props: Record<string, string> = { [FONTS]: "BIZ UDPGothic\tIBM Plex Mono" };
+  fakeApi({ get: () => ({ appProperties: props }) });
+  expect(await builtFonts("doc1", fallback)).toEqual(["BIZ UDPGothic", "IBM Plex Mono"]);
+  props[FONTS] = "不正な書体の記録";
+  expect(await builtFonts("doc1", fallback)).toEqual(fallback);
+  delete props[FONTS];
+  expect(await builtFonts("doc1", fallback)).toEqual(fallback);
 });
 
 describe("組む途中の共同編集", () => {

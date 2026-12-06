@@ -140,11 +140,11 @@ spec[0].body[0]（panel を書き換えた部品の items[0]）（text）.fontSi
 
 ## Google のデッキに残す名前
 
-`build` は、組んだ design の `name` を Drive の appProperties の `dslides_design` に残す（キーのないデッキは `default` で組んだもの）。
+`build` は、組んだ design の `name` を Drive の appProperties の `kumu_design` に残す（キーのないデッキは `default` で組んだもの）。
 
 - 前と違う design で組むと止める。design を変えると全ページを組み直し、コメントは付け先を失うため。組むなら `--force` を付け、ページのファイルを渡さずに全ページを組む（ページを選ぶと、前の design のページが残って混ざる）。
 - `plan` は、design が変わるとき `design: {from, to}` と全ページを組み直す計画を出す。ページを選んでいれば、全ページを組む必要があることを `screen` に出す。
-- design を変える組み直しの途中で止まると、`dslides_design` は「!<組み替え先>」の印のまま残る。`--force` で全ページを組み直すまで、どの design でも止まる。
+- design を変える組み直しの途中で止まると、`kumu_design` は「!<組み替え先>」の印のまま残る。`--force` で全ページを組み直すまで、どの design でも止まる。
 - 名前だけを残すので、同じ名前のまま design の中身を変えても止まらない（変わったページは、今までどおり組み直す）。中身を大きく変えたら、名前を変える。
 
 ## できないこと

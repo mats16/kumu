@@ -19,7 +19,7 @@ try {
 } catch {
   // 書体を取れない環境（ネットなし）では飛ばす
 }
-const lines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-od-w[^>]*>([^]*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ""));
+const lines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-kumu-w[^>]*>([^]*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ""));
 const key = (v: Obj): string => v.objectId + JSON.stringify(v.cellLocation ?? "");
 
 describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
@@ -141,7 +141,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
   });
 
   test("書体を取れなければ、Google に送る要求を組まずに止める", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-nofonts-")), realFetch = globalThis.fetch, print = console.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-nofonts-")), realFetch = globalThis.fetch, print = console.log;
     try {
       globalThis.fetch = Object.assign(async () => { throw new Error("ネットなし"); }, { preconnect: realFetch.preconnect });
       console.log = () => {};

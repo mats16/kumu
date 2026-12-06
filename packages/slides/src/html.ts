@@ -47,7 +47,7 @@ export function toHtml(deck: Presentation, opts: { fonts: FontFile[]; resolveIma
     const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
     const src = Buffer.from(toWoff2(ts)).toString("base64");
     return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
-  }).join("") + "html,body{margin:0;height:100%}#od-root{height:100%}";
+  }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
   const data = JSON.stringify({ deck, images, diagnostics: opts.diagnostics ?? [] }).replace(/</g, "\\u003c"); // </script> で JSON が切れないように
   const csp = [`default-src 'none'`, `script-src ${sha(js)}`, `style-src ${sha(css)}`, `font-src data:`, `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
@@ -57,8 +57,8 @@ export function toHtml(deck: Presentation, opts: { fonts: FontFile[]; resolveIma
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(opts.title ?? String(deck.title ?? "slides"))}</title>
 <style>${css}</style></head>
-<body><div id="od-root"></div>
-<script type="application/json" id="od-data">${data}</script>
+<body><div id="kumu-root"></div>
+<script type="application/json" id="kumu-data">${data}</script>
 <script>${js}</script>
 </body></html>
 `;
@@ -89,8 +89,7 @@ export async function imageResolver(p: Presentation, images: string[], files: Lo
   return (u) => map.get(u) ?? null;
 }
 
-// 改名前に取得した書体をオフラインでも使えるよう、保存先は変えない。
-export const FONTS_DIR = join(homedir(), ".cache", "d2slides", "fonts");
+export const FONTS_DIR = join(homedir(), ".cache", "kumu", "fonts");
 
 /** 本文の代替書体と、テンプレートの装飾も含めて使う書体をそろえる（dir に置き、なければ Google Fonts から取る） */
 export function deckFonts(dir: string, l: Loaded, p: Presentation, selection?: number[]): Promise<FontFile[]> {
@@ -112,7 +111,7 @@ export async function fixLines(dir: string, l: Loaded): Promise<FontFile[]> {
 }
 
 /** JSON のページ（ファイルのパスか値）から、そのまま開ける index.html の中身を作る（組む・書体・画像・lint をまとめて行う）。
- * fontsDir は書体を置くフォルダ（既定 ~/.cache/d2slides/fonts。なければ Google Fonts から取る） */
+ * fontsDir は書体を置くフォルダ（既定 ~/.cache/kumu/fonts。なければ Google Fonts から取る） */
 export async function htmlSlides(input: DeckInput, o: Partial<LoadOpts> & { fontsDir?: string; title?: string } = {}): Promise<string> {
   const opts = { ...o, copyright: o.copyright ?? "" };
   const l = await loadDeck(input, opts);

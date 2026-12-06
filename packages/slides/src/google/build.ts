@@ -22,7 +22,7 @@ export interface BuildDeck {
   pageNames: Record<string, string>; // JSON のページのファイル名（拡張子なし）→ ページの ID
   warnings: unknown[];
   icons?: Record<string, Set<string>>; // 元のページの ID → 使う Iconify の名前
-  design?: string; // 組んだ design の名前（appProperties の dslides_design に残す。書かなければ default）
+  design?: string; // 組んだ design の名前（appProperties の kumu_design に残す。書かなければ default）
 }
 
 /** build が使う、テーマとデッキの部品（theme.ts が持つもの）。 */

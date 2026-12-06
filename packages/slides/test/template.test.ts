@@ -1,4 +1,4 @@
-// template のテスト。期待値は fixtures/template/ と fixtures/slides/specimen（OD_WRITE_FIXTURES=1 で書き直す）。Google は呼ばない（fetch を差し替える）。
+// template のテスト。期待値は fixtures/template/ と fixtures/slides/specimen（KUMU_WRITE_FIXTURES=1 で書き直す）。Google は呼ばない（fetch を差し替える）。
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

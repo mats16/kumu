@@ -354,7 +354,7 @@ Firefox・Safari（2026-12-05、macOS。F の関門 1・2）:
 - `\v` を入れるのは、Google に送る要求を作る所（`new`・`build`・`plan`・`requests`、保存したデッキと比べる `lint`）と、`index.html` を作る所（`html`・`serve`。ブラウザーが CLI の行で描くため）。`render`・`compare` は入れない（入れても行は変わらないと確かめた）。
 - G の判定に替えたあと、ブラウザーだけで組んだ行（`\v` なし、余白 0）は、CLI（余白 0.1 pt）と境目でずれた（corpus 1 で 790 行のうち 6 行、fit 1 で 692 行のうち 2 行）。`index.html` は `\v` 入りなので、CLI と同じ行になった（parity・samples・corpus 1）。
 - ページのハッシュは、`\v` を入れた要素のあるページだけ変わる（parity は 2 ページ）。計画の「全ページを作り直す」より少ない。
-- `layout/width-drift` は ID を変えず（docs/lint.md の決まり）、中身を「ブラウザーが描いた行が、行に使える幅（`data-od-max`）を 0.5 pt 超える」にした。
+- `layout/width-drift` は ID を変えず（docs/lint.md の決まり）、中身を「ブラウザーが描いた行が、行に使える幅（`data-kumu-max`）を 0.5 pt 超える」にした。
 - `layout/wrap-unverified` は文字の枠だけを見る（表のセルは shortcut）。
 
 確かめたこと（`\v` 入りで Google に組み、large を `compare --text` で比べた）:
@@ -393,7 +393,7 @@ Firefox・Safari（2026-12-05、macOS。F の関門 1・2）:
 5. **ページのハッシュの変更を扱う。**
    - 要求が変わるので、ページのハッシュ（`pagesOf`、`fixtures/slides/parity.json`）が変わる。組んであるデッキは、次の build で一度だけ全ページを作り直す（コメントは anchor を失う）。リリースノートに書く（AGENTS.md の Rules）。
    - 書体の版が変わって行が変わったときも、そのページを作り直す。
-6. `OD_WRITE_FIXTURES=1 bun test` で期待値を書き直す。`fixtures/compare/corpus`・`fit` の見本は、新しい要求で組み直して、Google の画像を取り直す。
+6. `KUMU_WRITE_FIXTURES=1 bun test` で期待値を書き直す。`fixtures/compare/corpus`・`fit` の見本は、新しい要求で組み直して、Google の画像を取り直す。
 7. docs/rendering.md の「禁則・kern・行に収める余裕」と「決めたこと」（すべての行を明示の改行で送る形を、今は取らない）を書き直す。docs/lint.md に、新しい警告を足す。
 
 ## 合格条件

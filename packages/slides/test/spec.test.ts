@@ -1,5 +1,5 @@
 // spec（JSON のページを解く層）の解いた形・止める文・警告を、期待値（fixtures/slides/<テーマ>/resolved.json と fixtures/spec）と比べる。
-// OD_WRITE_FIXTURES=1 bun test で、比べずに今の出力を書く（変えたら PR に理由を書く）。
+// KUMU_WRITE_FIXTURES=1 bun test で、比べずに今の出力を書く（変えたら PR に理由を書く）。
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +23,7 @@ const root = join(import.meta.dir, "../../..");
 const NON_FINITE: Record<string, number> = { "@NaN": NaN, "@Infinity": Infinity };
 const fx = (...p: string[]): any =>
   JSON.parse(readFileSync(join(root, "fixtures", ...p), "utf8").replace(/: (NaN|Infinity)(?=[,\n\r}\]])/g, ': "@$1"'), (_, v) => NON_FINITE[v] ?? v);
-const WRITE = !!process.env.OD_WRITE_FIXTURES;
+const WRITE = !!process.env.KUMU_WRITE_FIXTURES;
 const writeFx = (o: unknown, ...p: string[]): void => writeFileSync(join(root, "fixtures", ...p),
   JSON.stringify(o, (_, v) => (Number.isNaN(v) ? "@NaN" : v === Infinity ? "@Infinity" : v), 1).replace(/"@(NaN|Infinity)"/g, "$1") + "\n");
 const ASSETS = join(root, "fixtures", "assets");

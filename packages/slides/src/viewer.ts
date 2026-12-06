@@ -410,8 +410,8 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
       mark.style.display = bad.length ? "block" : "none";
       const found = [...rendered, ...bad.map((f): Diagnostic => ({ rule: "layout/font-missing", layer: "layout", severity: "warn", page: at + 1, message: `書体 ${f} が使えない（代わりの書体で描いている。${reasons[f] ?? "ページの @font-face か Google Fonts に、この書体・太さがない"}）` }))];
       let worst: [number, string] = [0, ""];
-      for (const t of Array.from(svg.querySelectorAll<SVGTextElement>("text[data-od-max]"))) {
-        const d = t.getComputedTextLength() - Number(t.dataset.odMax);
+      for (const t of Array.from(svg.querySelectorAll<SVGTextElement>("text[data-kumu-max]"))) {
+        const d = t.getComputedTextLength() - Number(t.dataset.kumuMax);
         if (d > worst[0]) worst = [d, t.textContent ?? ""];
       }
       if (worst[0] > OVER_PT) found.push({ rule: "layout/width-drift", layer: "layout", severity: "warn", page: at + 1, message: `「${[...worst[1].trim()].slice(0, 20).join("")}」の行が、ブラウザーで枠から ${worst[0].toFixed(1)} pt はみ出す（切れる所のない語か、ブラウザーの字幅のずれ）` });

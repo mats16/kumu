@@ -31,7 +31,7 @@ The PATH fixes, version pinning and running without installing are in the "Setup
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.
 
-Every build takes the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `OD_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it.
+Every build takes the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it. Unlike slide themes, document theme files cannot set it.
 
 **kumu treats a `.md` file as a document only when its front matter has `apiVersion: docs/v1`.** Without it, the command stops with `… の頭に apiVersion: docs/v1 がない`.
 
@@ -127,7 +127,7 @@ If the output says `照合をしなかった`, validation is incomplete even whe
 |---|---|
 | `… 画面で直されている` / `未解決のコメントが N 件ある` | Someone edited the document in Google Docs, or comments are open. Read the edits and every comment thread, put what should stay into doc.md, tell the user that rebuilding erases the edits and detaches the comments, and with their consent rebuild with `build … --force`. Leave resolving comments to the user |
 | `テーマを選んでから組む …` | Theme files were passed but doc.md has no `theme:`. The list printed above it shows each theme's description; write `theme: <name>` (or `theme: standard`) in the front matter |
-| `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `OD_COPYRIGHT` |
+| `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `KUMU_COPYRIGHT` |
 | `Drive 上の名前は YYYYMMDD_ で始める` | Start the name with a date and `_` |
 | `assets にない: <path>` | The image is not in the folder of doc.md or in any `--assets` folder |
 | `mermaid の図を描くには Node.js が要る` | Install Node.js, or turn the diagram into an image and place it with `![title](image)` |

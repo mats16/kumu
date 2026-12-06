@@ -18,7 +18,7 @@ const ROOT = join(import.meta.dir, "..", "..", "..");
 const PAGE = join(ROOT, "fixtures/samples/list.json"); // Iconify のアイコンを使うページ
 const ASSETS = join(ROOT, "fixtures/assets");
 const realNet = { ...net }, realOk = iconsOk.file, print = console.log;
-const dir = mkdtempSync(join(tmpdir(), "od-compat-"));
+const dir = mkdtempSync(join(tmpdir(), "kumu-compat-"));
 
 afterEach(() => {
   Object.assign(net, realNet);

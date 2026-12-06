@@ -58,11 +58,11 @@ const USAGE = `usage: kumu <コマンド> [引数]
     template <テーマ> --from-base [<元のテンプレート>] --folder <Drive のフォルダ（その下の Themes に作る）> [--write-theme <フォルダ>]
                                                  複製して作り直す（元を渡さなければ白紙の pptx）。ID を出す
   組むときの値:
-    --copyright <文>   全ページの左下の著作権表示（OD_COPYRIGHT でも渡せる）
-    --company <名前>   表紙の左下の社名（OD_COMPANY）
+    --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT でも渡せる）
+    --company <名前>   表紙の左下の社名（KUMU_COMPANY）
     --theme-file <パス>  ワークスペースのテーマのファイル（何度でも）
     --assets <フォルダ>  asset() で探すフォルダ（何度でも）
-    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/d2slides/fonts）
+    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts）
     --template <フォルダ>  template save で保存したテンプレート。その masters・layouts で組み、表紙・扉の装飾も手元で描く
     --design <名前|パス>   組み方（design）。プリセットの名前か、defineDesign で作った design を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う design で組み直すときは --force で全ページを組む（docs/designs.md）
@@ -102,8 +102,8 @@ const size = (a: Args): Size => {
 };
 
 function loadOpts(a: Args, theme?: string): LoadOpts {
-  const copyright = one(a, "--copyright") ?? process.env.OD_COPYRIGHT ?? "";
-  return { copyright, company: one(a, "--company") ?? process.env.OD_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template"),
+  const copyright = one(a, "--copyright") ?? process.env.KUMU_COPYRIGHT ?? "";
+  return { copyright, company: one(a, "--company") ?? process.env.KUMU_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template"),
     ...(a.design === undefined ? {} : { design: a.design }) };
 }
 

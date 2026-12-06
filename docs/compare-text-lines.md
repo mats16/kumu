@@ -76,7 +76,7 @@ Google の画像と手元の画像を、同じ方法で測って比べる。engi
 - `packages/slides/src/cli.ts`: `compare --text`。
 - `.agents/skills/tune-svg-google/compare_pages.ts`: `--text`。
 - `packages/slides/test/compare.test.ts`: 下の 1・3。
-- `fixtures/compare/expected.json`: large のページごとに `text`（`TextFinding` の文字列。`structure` と同じく、期待値と同じでなければ落ちる）と `outsideText`（`pixels` と同じく、期待値 + 0.2% まで）。`OD_UPDATE_COMPARE=1` で書き直す。
+- `fixtures/compare/expected.json`: large のページごとに `text`（`TextFinding` の文字列。`structure` と同じく、期待値と同じでなければ落ちる）と `outsideText`（`pixels` と同じく、期待値 + 0.2% まで）。`KUMU_UPDATE_COMPARE=1` で書き直す。
 - `docs/compare.md`（使い方と何を見るか）、`SKILL.md`（1・2 で `--text` を使い、`wrap`・`wrap?`・`moved` から層を決める。図形の差は `outsideText` で見る）。
 
 ## 確かめ方

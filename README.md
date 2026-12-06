@@ -19,7 +19,7 @@ A slide deck that explains the architecture (layout, line breaking, and how SVG 
 
 ## Status
 
-`kumu` started as a port of the Python implementation in ai-desktools (`build_slides.py`) and no longer follows it: the resolved form, error messages, build requests and the presentations.get shape are checked against this repository's own expected values in `fixtures/` (rewrite them with `OD_WRITE_FIXTURES=1 bun test`). For decks and documents with only the old metadata keys, ordinary builds stop because on-screen edits cannot be verified. Preserve those edits in source, then use `build --force` once to migrate (the page hashes and appProperties keys changed after 0.1.1). That rebuild recreates every slide and comments can lose their anchors. The remaining work is tracked in issue #12.
+`kumu` started as a port of the Python implementation in ai-desktools (`build_slides.py`) and no longer follows it: the resolved form, error messages, build requests and the presentations.get shape are checked against this repository's own expected values in `fixtures/` (rewrite them with `KUMU_WRITE_FIXTURES=1 bun test`). Until the first official release, changes to the page hashes and appProperties keys do not read the old forms. The next build of a deck or document with only old keys does not check for on-screen edits, so move those edits into the source first. The remaining work is tracked in issue #12.
 
 ## Install
 
@@ -54,6 +54,8 @@ kumu schema --brief                                           # quick reference 
 kumu render deck.json --copyright … --design ./acme.ts --out render   # build with your own design (default shapes, company components; docs/designs.md)
 ```
 
+Pass the copyright notice (`--copyright`, `KUMU_COPYRIGHT`) and the company name on the cover (`--company`, `KUMU_COMPANY`) from outside on every build. The built-in themes (`blue`, `navy`, `white`) are shared by every company, so they carry neither. A theme file's `copyright` and `company` are optional: write them only when decks built with that theme need a fixed value (for example, a theme made for one company). When written, they take precedence over the values passed from outside.
+
 From the library, pass a JSON file path or a JSON value and get back the contents of a self-contained `index.html` (fonts, images and lint results embedded). When you pass a value, paths inside it and `assetsDirs` resolve from the current directory.
 
 ```ts
@@ -82,10 +84,10 @@ Bun runs the TypeScript entry points directly. The public package for Node is bu
 bun install
 bun test
 bunx tsc --noEmit -p .
-OD_WRITE_FIXTURES=1 bun test   # rewrite the expected values in fixtures/ after an intended change (explain why in the PR)
+KUMU_WRITE_FIXTURES=1 bun test   # rewrite the expected values in fixtures/ after an intended change (explain why in the PR)
 bun run build:bin   # standalone binary dist/kumu (needs neither Node nor Bun); run it with sh tools/smoke_bin.sh dist/kumu
 bun run build:npm   # the public npm package dist/npm (JS bundling the dependencies and @od/core, types, wasm and themes)
 bun run test:node   # install the packed tarball of dist/npm in an empty folder and run it with Node, npx and bunx
-OD_LIVE_FOLDER=<Drive folder ID> bun test packages/slides/test/live.test.ts   # build in real Google (opt-in only; docs/live-check.md)
-OD_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts   # after improving rendering and narrowing the gap with Google, rewrite the expected values (docs/compare.md)
+KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/slides/test/live.test.ts   # build in real Google (opt-in only; docs/live-check.md)
+KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts   # after improving rendering and narrowing the gap with Google, rewrite the expected values (docs/compare.md)
 ```

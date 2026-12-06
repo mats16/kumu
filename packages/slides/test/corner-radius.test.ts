@@ -9,7 +9,7 @@ import { EMU } from "../src/consts.ts";
 import { loadDeck } from "../src/engine.ts";
 import { readTheme, themePages } from "../src/theme.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "od-radius-"));
+const dir = mkdtempSync(join(tmpdir(), "kumu-radius-"));
 /** navy に cornerRadius を足したテーマのファイル */
 const theme = (radius: unknown): string => {
   const f = join(dir, "rounded.json");

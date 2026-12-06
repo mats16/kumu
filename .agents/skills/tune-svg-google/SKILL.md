@@ -48,7 +48,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 
 1. 変更前の `expected.json` を、未コミットの編集や `notes` も含めて退避する。同じシェルで作業する。
    ```sh
-   tuning_baseline=$(mktemp "${TMPDIR:-/tmp}/od-compare-baseline.XXXXXX")
+   tuning_baseline=$(mktemp "${TMPDIR:-/tmp}/kumu-compare-baseline.XXXXXX")
    cp fixtures/compare/expected.json "$tuning_baseline"
    ```
 2. 直す値を 1 つだけ変える。候補が数値なら 3〜5 個の値を試す（rendering.md の行の高さとベースラインの表のように）。試すたびに全見本の large を測る（字の位置・行を直すときは `--text` も付け、`dx`・`dy` の中央値と行の差の数を記録する）。試行中は `expected.json` を書き換えない。
@@ -69,7 +69,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
    ```
 5. 採用する候補の比較と回帰確認が済んでから、初めて期待値を更新する。
    ```sh
-   OD_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts
+   KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts
    diff -u "$tuning_baseline" fixtures/compare/expected.json
    bun test packages/slides/test/compare.test.ts
    ```
@@ -85,7 +85,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 
 design の層を直したり、見本を足したりすると、Google への要求（`fixtures/slides/`）と保存した Google の画像の両方が古くなる。
 
-1. `OD_WRITE_FIXTURES=1 bun test` で `fixtures/slides/` を書き直し、もう一度 `bun test`。PR に理由を書く。
+1. `KUMU_WRITE_FIXTURES=1 bun test` で `fixtures/slides/` を書き直し、もう一度 `bun test`。PR に理由を書く。
 2. 見本を Google で組み直し、画像を取り直す（[docs/live-check.md](../../../docs/live-check.md)、compare.md の「残ること」）。Drive に書き、外に出る操作なので、**ユーザーに確かめ、テスト専用のフォルダを教えてもらってから**行う。
    ```sh
    kumu compare fixtures/parity/deck.json --presentation <デッキ> --size large --out cmp …   # cmp/google/large に保存
@@ -94,7 +94,7 @@ design の層を直したり、見本を足したりすると、Google への要
 
 ## 6. 残す
 
-- `expected.json` の `notes` に、直したことと残る差を、直す場所（`svg`・`google`・`engine`）ごとに書く（`OD_UPDATE_COMPARE` は数だけを書き、`notes` は残す）。
+- `expected.json` の `notes` に、直したことと残る差を、直す場所（`svg`・`google`・`engine`）ごとに書く（`KUMU_UPDATE_COMPARE` は数だけを書き、`notes` は残す）。
 - 決めた値と、試した値ごとの差を docs/rendering.md に、測った値の表（見本ごとの範囲・中央）を docs/compare.md に書く。日付と、large で測ったことも書く。
 - 測った値はコードのコメントに理由として 1 行で書く（例: 「Google の large の画像で 0.02 がいちばん差が少なかった」）。
 - 最後に `bun test` と `bunx tsc --noEmit -p .` を通す。

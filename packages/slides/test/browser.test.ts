@@ -13,11 +13,11 @@ import { createRenderer } from "../src/renderer.ts";
 import type { mountViewer } from "../src/viewer.ts";
 
 const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../src");
-const CHROME = process.env.OD_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const B = { copyright: "© Example" };
 
 async function withDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
-  const dir = mkdtempSync(join(tmpdir(), "od-browser-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-browser-"));
   try {
     return await run(dir);
   } finally {
@@ -80,8 +80,8 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
   expect(miss.presentation).toBeNull();
   expect(miss.diagnostics).toMatchObject([{ rule: "json/spec", severity: "error", file: "/cover.json", path: "" }]);
 
-  const source = "/od-source/page.json";
-  for (const compile of [web.compileDeck, compileDeck]) for (const ref of ["/od-source/chapters/../page.json", "/od-source//./page.json"]) {
+  const source = "/kumu-source/page.json";
+  for (const compile of [web.compileDeck, compileDeck]) for (const ref of ["/kumu-source/chapters/../page.json", "/kumu-source//./page.json"]) {
     const input = { name: "パスの正規化", pages: [ref] };
     const page = { apiVersion: "slides/v1", kind: "page", title: "あ".repeat(80), body: [] };
     const c = await compile(input, { ...B, files: { [source]: JSON.stringify(page) } });
@@ -142,7 +142,7 @@ test("ページ・表紙・章扉の文字は各フィールドを指し、ペ�
       expect(e).toBeDefined();
       const text = e.shape.text.textElements.map((t: any) => t.textRun?.content ?? "").join("").trimEnd();
       expect(text).toBe(at(input, `/${key}`));
-      expect(svg).toContain(`data-od-path="${path}"`);
+      expect(svg).toContain(`data-kumu-path="${path}"`);
     }
   }
   expect(find(c.presentation!.slides![0]!.pageElements, "/0/body/0")).toBeDefined();
@@ -154,7 +154,7 @@ test("入れ子のデッキは、読めない場合も表示名とは別に解�
   const page = { apiVersion: "slides/v1", kind: "page", title: "あ".repeat(80), body: [] };
   const c = await compileDeck(root, { ...B, files: { [root]: deck, [file]: JSON.stringify(page) } });
   expect(c.presentation!.slides![0]).toMatchObject({ odFile: resolve(file), odPath: "" });
-  expect(createRenderer().renderPage(c.presentation!, 0).svg).toContain(`data-od-file="${resolve(file)}"`);
+  expect(createRenderer().renderPage(c.presentation!, 0).svg).toContain(`data-kumu-file="${resolve(file)}"`);
   expect(c.diagnostics).toMatchObject([{ file: resolve(file), path: "/title" }]);
   for (const text of [null, "{", "null", JSON.stringify({ ...page, body: "配列でない" })]) {
     const bad = await compileDeck(root, { ...B, files: { [root]: deck, ...(text === null ? {} : { [file]: text }) } });
@@ -206,7 +206,7 @@ test("先頭の JSON・参照したページ・テーマ・テンプレートが
     expect(c.presentation).toBeNull();
   }
   expect((await compileDeck(["bad.json"], { ...B, files: { "bad.json": "{" } })).presentation).toBeNull();
-  expect((await compileDeck("/od-missing.json", B)).presentation).toBeNull();
+  expect((await compileDeck("/kumu-missing.json", B)).presentation).toBeNull();
   expect((await compileDeck({ title: "次の入力", body: [] }, B)).presentation).not.toBeNull();
 });
 
@@ -342,8 +342,8 @@ test("1 ページを直しても、ほかのページの ID と SVG は変わら
   const added = find(b.slides![1]!.pageElements!, "/1/body/1");
   expect(JSON.stringify(added.shape.text)).toContain("足した段落");
   expect(at(after, added.odPath).text).toBe("足した段落");
-  expect(rb[1]!.svg).toContain(`data-od-id="${added.objectId}" data-od-path="/1/body/1"`);
-  expect(rb[1]!.svg).toMatch(/^<svg [^>]*data-od-id="p2" data-od-path="\/1"/);
+  expect(rb[1]!.svg).toContain(`data-kumu-id="${added.objectId}" data-kumu-path="/1/body/1"`);
+  expect(rb[1]!.svg).toMatch(/^<svg [^>]*data-kumu-id="p2" data-kumu-path="\/1"/);
 
   const bad = await compileDeck([before[0], { title: "二", body: [{ type: "text", txt: "x" }] }], B);
   expect(bad.presentation).toBeNull();
@@ -370,30 +370,30 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
     const opts = { copyright: "© Example", files: { "img/logo.png": new Uint8Array(png) } };
     const c1 = await od.compileDeck(deck("直す前"), opts);
     check(c1.presentation, `組めない: ${JSON.stringify(c1.diagnostics)}`);
-    const renderer = od.createRenderer({ resolveImage: (u) => (u === "/img/logo.png" ? "od-asset://img/logo.png" : null) });
+    const renderer = od.createRenderer({ resolveImage: (u) => (u === "/img/logo.png" ? "kumu-asset://img/logo.png" : null) });
     const root = document.getElementById("root")!;
     root.style.height = "540px";
     let seen = (_: string[]) => {}, hint = "";
     const found = new Promise<string[]>((r) => { seen = r; });
     const viewer = od.mountViewer(root, c1.presentation as Presentation, { renderer, diagnostics: c1.diagnostics, onDiagnostics: (_p, ds) => { hint = ds.find((d) => d.rule === "layout/font-missing")?.message ?? ""; seen(ds.map((d) => d.rule)); } });
-    const draft = root.querySelector<SVGSVGElement>("svg[data-od-id]")!;
+    const draft = root.querySelector<SVGSVGElement>("svg[data-kumu-id]")!;
     check(draft.style.visibility === "hidden", "書体がそろうまではページを見せない");
     const ds = await found;
     check(ds.includes("layout/font-missing"), "書体がないことをデータで返す");
     check(hint.includes("fonts.googleapis.com") && hint.includes("@font-face"), `取れなかった書体に、許可する URL と @font-face の書き方を示す: ${hint}`);
-    const svg = root.querySelector<SVGSVGElement>("svg[data-od-id]")!;
+    const svg = root.querySelector<SVGSVGElement>("svg[data-kumu-id]")!;
     check(svg.style.visibility === "", "書体を待ったあとはページを見せる");
-    check(svg.querySelector('image[href="od-asset://img/logo.png"]'), "独自の scheme の画像を描く");
+    check(svg.querySelector('image[href="kumu-asset://img/logo.png"]'), "独自の scheme の画像を描く");
     check(!document.querySelector("svg script") && !svg.querySelector('a[href^="javascript"]') && !(window as any).bad, "スクリプトも javascript: のリンクも描かない");
     check(svg.querySelector('a[href="https://example.com/"]'), "https のリンクは残す");
     check(svg.textContent!.includes("</text><script>window.bad=1</script> &"), "文字はそのまま見せる");
-    check(svg.querySelector('[data-od-path="/0/body/0"]')?.textContent?.includes("危ない"), "要素から元の JSON の場所に戻れる");
+    check(svg.querySelector('[data-kumu-path="/0/body/0"]')?.textContent?.includes("危ない"), "要素から元の JSON の場所に戻れる");
 
     const c2 = await od.compileDeck(deck("直した"), opts);
     viewer.update(c2.presentation!, c2.diagnostics);
-    check(root.querySelector("svg[data-od-id]") === svg, "見ているページが変わらなければ SVG を差し替えない");
+    check(root.querySelector("svg[data-kumu-id]") === svg, "見ているページが変わらなければ SVG を差し替えない");
     viewer.next();
-    check(root.querySelector('svg[data-od-id="p2"] [data-od-path="/1/body/0"]')?.textContent?.includes("直した"), "直したページを描く");
+    check(root.querySelector('svg[data-kumu-id="p2"] [data-kumu-path="/1/body/0"]')?.textContent?.includes("直した"), "直したページを描く");
     viewer.destroy();
     return "pass";
   }
@@ -407,7 +407,7 @@ const out = document.createElement("pre"); out.id = "result";
   .then((r) => { out.textContent = violations.length ? "CSP: " + violations.join(", ") : r; }, (e) => { out.textContent = String(e); })
   .finally(() => document.body.append(out));`.replace(/<\/script/gi, "<\\/script");
   const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
-  const csp = `default-src 'none'; script-src ${sha(bundle)} ${sha(test)}; img-src od-asset: data:`;
+  const csp = `default-src 'none'; script-src ${sha(bundle)} ${sha(test)}; img-src kumu-asset: data:`;
   const html = join(dir, "index.html");
   writeFileSync(html, `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><div id="root"></div><script>${bundle}</script><script>${test}</script>`);
   const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,

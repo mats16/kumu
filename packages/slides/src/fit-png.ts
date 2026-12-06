@@ -18,7 +18,7 @@ const crc32 = (b: Uint8Array): number => {
 
 export function fitImage(w: number, h: number): string {
   const [pw, ph, name] = fitName(w, h);
-  const dir = join(tmpdir(), "od-slides-fit"), f = join(dir, name);
+  const dir = join(tmpdir(), "kumu-slides-fit"), f = join(dir, name);
   if (existsSync(f)) return f;
   const chunk = (type: string, data: Buffer) => {
     const td = Buffer.concat([Buffer.from(type, "latin1"), data]), out = Buffer.alloc(4 + td.length + 4); // 長さ、種類と中身、CRC

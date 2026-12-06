@@ -30,7 +30,7 @@ const USAGE = `usage: kumu-docs <コマンド> [引数]
                                                       テンプレートとの照合、元の文書との骨組みの比較。要修正があれば 1 で終わる
     export <文書> <出力.docx か .pdf>                 Word か PDF で書き出す（相手が Word を求めたときだけ）
   doc.md を省くと ./doc.md。組むときの値:
-    --copyright <文>     フッターの著作権表示（OD_COPYRIGHT でも渡せる）
+    --copyright <文>     フッターの著作権表示（KUMU_COPYRIGHT でも渡せる）
     --theme-file <パス>  テーマのファイル（何度でも。ファイルの名前がテーマの名前）
     --default-theme <名前>  doc.md に theme: がないときのテーマ
     --assets <フォルダ>  doc.md のフォルダにない画像を探すフォルダ（何度でも）
@@ -53,7 +53,7 @@ function parse(argv: string[]): Args {
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
 const mdOpts = (a: Args): MdOpts => ({ themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
-const copyright = (a: Args) => one(a, "--copyright") ?? process.env.OD_COPYRIGHT ?? "";
+const copyright = (a: Args) => one(a, "--copyright") ?? process.env.KUMU_COPYRIGHT ?? "";
 const say = (s: string) => process.stdout.write(s + "\n");
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w}\n`));
 

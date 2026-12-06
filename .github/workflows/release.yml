@@ -26,9 +26,9 @@ jobs:
         run: test "v$(jq -r .version packages/slides/package.json)" = "$GITHUB_REF_NAME"
       - name: Chrome の回帰も含めてテスト
         env:
-          OD_CHROME: /usr/bin/google-chrome
+          KUMU_CHROME: /usr/bin/google-chrome
         run: |
-          test -x "$OD_CHROME"
+          test -x "$KUMU_CHROME"
           bun test
       - run: bunx tsc --noEmit -p .
 
@@ -107,7 +107,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           tag=$(basename dist/release/kumu-*.whl .whl)
-          docker run --rm -v "$PWD:/w:ro" -v "$HOME/.cache/d2slides:/root/.cache/d2slides" -w /w \
+          docker run --rm -v "$PWD:/w:ro" -v "$HOME/.cache/kumu:/root/.cache/kumu" -w /w \
             -e V="$(jq -r .version packages/slides/package.json)" "quay.io/pypa/${tag##*-}" \
             sh -c '/opt/python/cp312-cp312/bin/python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/release/kumu-*.whl && sh tools/smoke_bin.sh /tmp/venv/bin/kumu "$V"'
       - uses: astral-sh/setup-uv@v7

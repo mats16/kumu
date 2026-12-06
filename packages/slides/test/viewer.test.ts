@@ -7,10 +7,10 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { mountViewer } from "../src/viewer.ts";
 
-const CHROME = process.env.OD_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 async function inBrowser(run: (mount: typeof mountViewer) => void | Promise<void>): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), "od-viewer-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-viewer-"));
   try {
     const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "../src/viewer.ts")], target: "browser", format: "esm" });
     if (!bundle.success) throw new Error(bundle.logs.map(String).join("\n"));

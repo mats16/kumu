@@ -35,11 +35,13 @@ If it prints 0.2.1 or later, go on. Otherwise install it once with whichever too
 - To keep a deck looking the same when it is rendered again later, pin the version (`uv tool install kumu==<version>`, `pipx install kumu==<version>`, `npm install -g @mats16/kumu@<version>`, `bun add -g @mats16/kumu@<version>`) and record `kumu --version` with the deck. Upgrade with `uv tool upgrade kumu`, `pipx upgrade kumu`, or by installing `@mats16/kumu@latest` again.
 - Only when nothing may be installed (a locked-down sandbox), run it without installing (`uvx kumu`, `npx -y -p @mats16/kumu kumu`, `bunx --bun -p @mats16/kumu kumu`) and read `kumu` in this skill as that command.
 
-The first render downloads fonts (Noto Sans JP and others) from Google Fonts into `~/.cache/d2slides/fonts`. Without network access it stops.
+The first render downloads fonts (Noto Sans JP and others) from Google Fonts into `~/.cache/kumu/fonts`. Without network access it stops.
 
-Every render command takes the copyright notice shown at the bottom left of each page (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `OD_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it.
+Every render command takes the copyright notice shown at the bottom left of each page (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it.
 
-If the cover should show a company name, set `export OD_COMPANY="<company name>"` in the shell used for the workflow. Keep the same value for local lint/render and Google new/plan/build/compare; the CLI defaults it to empty on each invocation and does not read it back from an existing deck. You can instead pass `--company "<company name>"` to every compiling command.
+If the cover should show a company name, set `export KUMU_COMPANY="<company name>"` in the shell used for the workflow. Keep the same value for local lint/render and Google new/plan/build/compare; the CLI defaults it to empty on each invocation and does not read it back from an existing deck. You can instead pass `--company "<company name>"` to every compiling command.
+
+A theme file can also set `"copyright"` and `"company"`. Both are optional. Write them only when every deck built with that theme must show a fixed notice or company name, such as a theme made for one company. They override `--copyright`/`KUMU_COPYRIGHT` and `--company`/`KUMU_COMPANY`. The built-in themes (`blue`, `navy`, `white`) set neither, so pass the values on the command line as above. When the theme file in use sets `copyright`, you do not need to ask the user for it.
 
 ## Build the slides
 

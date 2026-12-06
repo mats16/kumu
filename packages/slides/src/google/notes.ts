@@ -6,7 +6,7 @@ import { DRIVE, request } from "./request.ts";
 export const DECK_FIELDS = "masters(objectId,pageProperties,pageElements(objectId,description,shape,transform,size)),"
   + "layouts(objectId,layoutProperties,pageElements(objectId,description,shape(placeholder),transform,size))"; // テーマを読む・当てるのに要るもの（theme_from・theme_reqs）と、ページ番号の枠の位置（numberReqs）
 
-export const STAMP = "dslides_slide_revision"; // 組んだときのリビジョン（revision）を、Drive のファイルの appProperties に残す（guard が比べる）
+export const STAMP = "kumu_slide_revision"; // 組んだときのリビジョン（revision）を、Drive のファイルの appProperties に残す（guard が比べる）
 
 /** URL のクエリの値にする（"/" は残す）。 */
 export const pyQuote = (s: string): string =>

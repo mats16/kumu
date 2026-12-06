@@ -23,13 +23,13 @@ import { toSvg, type Presentation } from "../src/svg.ts";
 import { loadTheme, themePages } from "../src/theme.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
-const CHROME = process.env.OD_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const B = { copyright: "© Example", company: "Example", assetsDirs: [join(ROOT, "fixtures/assets")] };
 const pt = (v: number) => ({ magnitude: v, unit: "PT" });
 const textOf = (runs: [string, object?][], ps: object = {}) => ({ textElements: [{ paragraphMarker: { style: ps } }, ...runs.map(([content, style]) => ({ textRun: { content, style: style ?? {} } }))] });
 const box = (id: string, w: number, text: object, more: object = {}) => ({ objectId: id, size: { width: pt(w), height: pt(100) }, transform: { scaleX: 1, scaleY: 1, unit: "PT" }, shape: { shapeType: "TEXT_BOX", text }, ...more });
 /** SVG の行（engine が幅を書いた text）の文字 */
-const svgLines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-od-w[^>]*>([^]*?)<\/text>/g)]
+const svgLines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-kumu-w[^>]*>([^]*?)<\/text>/g)]
   .map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))));
 
 describe("行を決める（書体なし）", () => {
@@ -144,11 +144,11 @@ await import(${JSON.stringify(join(ROOT, "packages/slides/tools/gen_fonts.ts"))}
   expect(result.stderr.toString()).toContain("bold-download-failed");
   expect(readFileSync(generated)).toEqual(before);
 });
-test.skipIf(!fonts.length)("改名前のキャッシュだけで CLI とライブラリをオフラインで描ける", () => {
+test.skipIf(!fonts.length)("書体のキャッシュだけで CLI とライブラリをオフラインで描ける", () => {
   const root = join(import.meta.dir, "../../..");
-  const dir = mkdtempSync(join(tmpdir(), "od-font-cache-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-font-cache-"));
   try {
-    cpSync(join(root, "tmp/fonts"), join(dir, ".cache/d2slides/fonts"), { recursive: true });
+    cpSync(join(root, "tmp/fonts"), join(dir, ".cache/kumu/fonts"), { recursive: true });
     // homedir の差し替えとネット禁止を、ほかのテストに持ち込まない。
     const code = `
 import { mock } from "bun:test";
@@ -163,7 +163,6 @@ const file = ${JSON.stringify(join(root, "fixtures/parity/arch_dark.json"))};
 assert.ok((await htmlSlides(file)).includes("data:font/woff2;base64,"));
 await main(["render", file, "--out", ${JSON.stringify(join(dir, "render"))}, "--size", "small"]);
 assert.ok(existsSync(${JSON.stringify(join(dir, "render/p-01.webp"))}));
-assert.equal(existsSync(${JSON.stringify(join(dir, ".cache/kumu"))}), false);
 `;
     const result = Bun.spawnSync([process.execPath, "--eval", code], { cwd: root });
     expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
@@ -240,7 +239,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
   });
 
   test("CLI は保存したテンプレートの装飾だけにある書体もキャッシュから HTML に埋め込む", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-tpl-font-")), print = console.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-tpl-font-")), print = console.log;
     try {
       const cache = join(dir, "fonts");
       mkdirSync(cache);
@@ -252,7 +251,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       console.log = () => {};
       await main(["html", join(ROOT, "fixtures/parity/deck.json"), "--template", dir, "--fonts", cache, "--out", join(dir, "view"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!]);
       const html = readFileSync(join(dir, "view/index.html"), "utf8");
-      const data = JSON.parse(/<script type="application\/json" id="od-data">([^]*?)<\/script>/.exec(html)![1]!);
+      const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!);
       expect(data.metrics).toBeUndefined(); // 字幅はブラウザーが埋め込んだ書体を測る
       expect([...html.matchAll(/@font-face\{font-family:'Template Face';font-weight:(\d+)/g)].map((m) => m[1])).toEqual(["400", "700"]);
     } finally {
@@ -262,7 +261,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
   }, 120_000);
 
   test("CLI の render と compare は選ばなかったページだけの書体を読まない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-tpl-selection-")), print = console.log, realFetch = globalThis.fetch;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-tpl-selection-")), print = console.log, realFetch = globalThis.fetch;
     try {
       const tpl = themePages("navy", { ...loadTheme("navy")!, cover: [{ layout: "Title", tone: "dark" }] });
       tpl.layouts.find((l) => l.objectId === "theme_cover1")!.pageElements.push(box("brand", 200, textOf([["Brand", { fontFamily: "Unavailable Cover Face" }]])));
@@ -319,7 +318,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
   });
 
   test.skipIf(!existsSync(CHROME))("ブラウザーが index.html の書体を測って決めた行が、CLI の行と同じ（parity・samples・corpus 1 の全ページ）", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-web-lines-"));
+    const dir = mkdtempSync(join(tmpdir(), "kumu-web-lines-"));
     try {
       const r = await Bun.build({ entrypoints: [join(import.meta.dir, "../src/renderer.ts")], target: "browser", format: "esm" });
       if (!r.success) throw new Error(r.logs.map(String).join("\n"));
@@ -379,7 +378,7 @@ document.body.append(out);
   }, 120_000);
 
   test("HTML は渡した画像を優先して埋め込み、別の呼び出しやディスクの画像と混ざらない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-html-files-"));
+    const dir = mkdtempSync(join(tmpdir(), "kumu-html-files-"));
     try {
       const png = readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png"));
       const only = join(dir, "virtual.png"), override = join(dir, "override.png"), disk = join(dir, "disk.png");
@@ -391,7 +390,7 @@ document.body.append(out);
         htmlSlides(input, { ...o, files: { [only]: png, [override]: png } }),
         loadDeck({ title: "別の呼び出し", body: [] }, { ...B, files: { [only]: "別の中身" } }),
       ]);
-      const data = JSON.parse(/<script type="application\/json" id="od-data">([^]*?)<\/script>/.exec(html)![1]!);
+      const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!);
       for (const path of [only, override, disk]) expect(data.images[path]).toBe(`data:image/png;base64,${png.toString("base64")}`);
       const resolve = await imageResolver(data.deck, [disk]);
       expect(resolve(only)).toBeNull();
@@ -422,7 +421,7 @@ document.body.append(out);
 
 describe("保存したテンプレートで組む", () => {
   test("template save が masters・layouts と装飾の画像を保存し、--template で表紙の装飾まで描く", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "od-tpl-")), real = { ...net };
+    const dir = mkdtempSync(join(tmpdir(), "kumu-tpl-")), real = { ...net };
     const png = new Uint8Array(readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png")));
     const pages = themePages("navy", { ...loadTheme("navy")!, cover: [{ layout: "Title", tone: "dark" }] }); // 表紙のパターンを 1 つ持つ会社のテンプレート
     const cover = pages.layouts.find((l) => l.objectId === "theme_cover1")!;

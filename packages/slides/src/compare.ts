@@ -199,13 +199,13 @@ async function browserPixels(chrome: string, dir: string, svg: string, [w, h]: [
   return p;
 }
 
-/** headless の Chrome で SVG の行（data-od-w のある text）の幅を測り、engine の幅との差がいちばん大きい行を返す */
+/** headless の Chrome で SVG の行（data-kumu-w のある text）の幅を測り、engine の幅との差がいちばん大きい行を返す */
 async function browserDrift(chrome: string, dir: string, svg: string): Promise<{ pt: number; text: string }> {
   const html = join(dir, "drift.html");
-  const js = `document.fonts.ready.then(()=>{const r=[...document.querySelectorAll("text[data-od-w]")].map(t=>[t.textContent,t.getComputedTextLength()-Number(t.dataset.odW)]);const p=document.createElement("pre");p.id="od-drift";p.textContent=JSON.stringify(r);document.body.append(p)})`;
+  const js = `document.fonts.ready.then(()=>{const r=[...document.querySelectorAll("text[data-kumu-w]")].map(t=>[t.textContent,t.getComputedTextLength()-Number(t.dataset.kumuW)]);const p=document.createElement("pre");p.id="kumu-drift";p.textContent=JSON.stringify(r);document.body.append(p)})`;
   writeFileSync(html, `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>svg{text-spacing-trim:space-all}</style>${svg}<script>${js}</script>`);
   const { stdout } = await promisify(execFile)(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--virtual-time-budget=5000", "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 64 << 20 });
-  const m = /<pre id="od-drift">([^<]*)<\/pre>/.exec(stdout);
+  const m = /<pre id="kumu-drift">([^<]*)<\/pre>/.exec(stdout);
   if (!m) throw new OdError("ブラウザーで行の幅を測れなかった");
   const rows: [string, number][] = JSON.parse(m[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, "\u00a0").replace(/&amp;/g, "&"));
   const [text, d] = rows.reduce((a, r) => (Math.abs(r[1]) > Math.abs(a[1]) ? r : a), ["", 0] as [string, number]);
@@ -230,7 +230,7 @@ export async function compare(deck: Presentation, ref: Reference, o: { fonts: Fo
   });
   const vw = pt(deck.pageSize?.width) || 960, vh = pt(deck.pageSize?.height) || 540;
   const page: [number, number] = [pt(ref.presentation?.pageSize?.width) || 960, pt(ref.presentation?.pageSize?.height) || 540];
-  const dir = o.browser ? mkdtempSync(join(tmpdir(), "od-compare-")) : "";
+  const dir = o.browser ? mkdtempSync(join(tmpdir(), "kumu-compare-")) : "";
   if (o.browser) writeFileSync(join(dir, "fonts.css"), o.fonts.map((f) => `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/ttf;base64,${Buffer.from(f.data).toString("base64")})}`).join(""));
   if (o.out !== undefined) mkdirSync(o.out, { recursive: true });
   try {

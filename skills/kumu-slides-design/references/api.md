@@ -4,7 +4,7 @@
 
 ```ts
 defineDesign({
-  name: "acme",                       // recorded on Google decks (appProperties dslides_design)
+  name: "acme",                       // recorded on Google decks (appProperties kumu_design)
   extends: "default",                 // a preset name or another design; omitted means "default"
   quiet: ["slides-visual-018"],       // built-in warnings this design reverses on purpose
   elements: {
@@ -71,7 +71,7 @@ Loading `--design` explains the two common failures: TypeScript syntax Node cann
 
 ## Google Slides
 
-`build` records the design name in the deck's appProperties (`dslides_design`; a deck without it was built with `default`).
+`build` records the design name in the deck's appProperties (`kumu_design`; a deck without it was built with `default`).
 
 - Building with a different design stops unless `--force` is given, and with `--force` it must build every page (no page files), so old and new pages are never mixed.
 - `plan` prints `design: {from, to}` when the design would change.

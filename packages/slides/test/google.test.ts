@@ -784,7 +784,7 @@ describe("build", () => {
     net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
-    expect(g.props.dslides_design).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
+    expect(g.props.kumu_design).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
     const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { design: "acme-square" });
     expect((await cmdPlan(PID, sq, tools, null, null)).design).toEqual({ from: "default", to: "acme-square" });
@@ -798,10 +798,10 @@ describe("build", () => {
     g.failBatch = () => true;
     expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
-    expect(g.props.dslides_design).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
+    expect(g.props.kumu_design).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
     await expect(run(g, d)).rejects.toThrow("design「acme-square」への組み替えが途中で止まったデッキ");
     await run(g, sq, { force: true });
-    expect(g.props.dslides_design).toBe("acme-square");
+    expect(g.props.kumu_design).toBe("acme-square");
     g.clear();
     await run(g, sq); // 同じ design なら今までどおり
   });
@@ -817,7 +817,7 @@ describe("build", () => {
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
-      g.props.dslides_design = last;
+      g.props.kumu_design = last;
       const plan = await cmdPlan(PID, sq, tools, null, null);
       expect(plan.design).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);
@@ -831,26 +831,6 @@ describe("build", () => {
     expect(g.live).toEqual(before);
     await run(g, sq, { force: true });
     expect(g.live.every((id, i) => id !== before[i])).toBe(true);
-  });
-
-  test("旧記録だけのデッキは plan に理由を出し、force で移行するまで書かない", async () => {
-    const g = new FakeGoogle();
-    net.fetch = g.fetch;
-    const d = deckOf((x) => { x.page("原稿"); });
-    await run(g, d);
-    delete g.props[STAMP];
-    g.props.slides_py_revision = "前のリビジョン";
-    g.clear();
-    g.stamps.length = 0;
-    expect((await cmdPlan(PID, d, tools, null, null)).screen).toContain("旧形式の記録があるため、画面での修正を確かめられない");
-    await expect(run(g, d)).rejects.toThrow("旧形式の記録");
-    expect(g.sent).toEqual([]);
-    expect(g.stamps).toEqual([]);
-    await run(g, d, { force: true });
-    expect(g.props[STAMP]).toBe("rev");
-    g.clear();
-    await run(g, d);
-    expect(g.sent).toEqual([]);
   });
 
   test("画面での修正とコメントがあれば止まり、--force なら止まらない", async () => {

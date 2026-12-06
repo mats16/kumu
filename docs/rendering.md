@@ -59,7 +59,7 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 - CLI とブラウザー: 同じ scene で、同じ書体を測る。`index.html` は字幅を埋め込まず、埋め込んだ WOFF2 をブラウザーが測る。CLI は `index.html` に、行の切れ目に `\v` を入れた presentation を渡すので（下の「Google に改行を渡す」）、ブラウザーは CLI の行で改行し、自分の字幅で収まらないときだけさらに折り返す（`scene.test.ts` が headless Chrome で、parity・samples・corpus 1 の全ページの行が CLI と同じことを見る）。
   - ブラウザーだけで組むとき（`compileDeck`。`\v` なし）は、ブラウザーの判定（余白 0）で行を決めるので、CLI（余白 0.1 pt）と境目の行が 1 語ずれうる（2026-12-05、corpus 1 で 790 行のうち 6 行、fit 1 で 692 行のうち 2 行）。和文に続く英字の kern の組では、Chrome が文字の種類の分かれ目で kern を当てないぶん、もっと離れうる（48 pt の長い行で 1 行 8 pt）。
 - Google: CLI が行の切れ目に `\v` を入れて渡すので、Google の行も手元の行になる（下の「Google に改行を渡す」）。parity p19・p20 の行を、`\v` 入りで組んだ Google の画像と目で比べ、`scene.test.ts` が固定する。
-- ブラウザーの実際の幅: SVG の行に engine の幅（`data-od-w`）を書き、`compare --browser` が Chrome の幅との差がいちばん大きい行を `drift` に出す。parity では 0.04 pt 以下、samples では書式が混ざる 1 行（p3）だけ Chrome が 0.97 pt 狭い（kern を入れる前は、どちらも 0.6〜2.3 pt 狭かった）。
+- ブラウザーの実際の幅: SVG の行に engine の幅（`data-kumu-w`）を書き、`compare --browser` が Chrome の幅との差がいちばん大きい行を `drift` に出す。parity では 0.04 pt 以下、samples では書式が混ざる 1 行（p3）だけ Chrome が 0.97 pt 狭い（kern を入れる前は、どちらも 0.6〜2.3 pt 狭かった）。
 - Chrome は既定で続く約物（「）、」「）。」）を字の半分詰める（`text-spacing-trim`）。Google は詰めないので、ビューアーと compare のページでは詰めを止める。止めないと、約物が続く行で 6 pt ずれた。
 
 ## アプリに組み込む（webview・CDN）
@@ -126,7 +126,7 @@ if (next.presentation) viewer.update(next.presentation, next.diagnostics);
 - `compileDeck` は組めない JSON で例外を投げず、`presentation: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
 - ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。`#host`（`package.json` の `imports`）が、まとめるときに `host.ts` を `host-browser.ts` に替える。
 - ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。
-- SVG のページと要素は `data-od-id` と `data-od-path`（元の JSON の JSON Pointer）を持ち、ファイルから読んだページは `data-od-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
+- SVG のページと要素は `data-kumu-id` と `data-kumu-path`（元の JSON の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
 - 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。
 - `createRenderer` を直接使って描くときは、先に `await renderer.ready(presentation)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
 
@@ -153,7 +153,7 @@ if (next.presentation) viewer.update(next.presentation, next.diagnostics);
 1. デッキで使う「書体・太さ」と、それぞれで描く字を集める。
 2. 書体の名前ごとに、誰の書体かを決める。ライブラリが足していない `@font-face` が `document.fonts` にあれば、ページの書体（`index.html` が埋め込む WOFF2、自前の配信）として使い、取りに行かない。なければ Google Fonts から取る。
 3. Google Fonts へは「書体・太さ」だけを送り、デッキの字を `text=` などの URL の引数に含めない。ブラウザーが CSS の `unicode-range` から必要な書体のファイルを選ぶ。編集で字が増えても、同じ CSS を使う。太字のない書体（`SINGLE_WEIGHT`）は 400 を取り、ブラウザーが太字を合成する。
-4. 足した `<link>` の `data-od-font`（書体:太さ）・`data-od-state`（`loading`・`loaded`・`error`）で、取ったものと状態を document の中で分け合う。同じ document の別の viewer も、別の URL から読んだライブラリの別のコピーも、同じ `<link>` を待つ（`webfonts.test.ts`）。
+4. 足した `<link>` の `data-kumu-font`（書体:太さ）・`data-kumu-state`（`loading`・`loaded`・`error`）で、取ったものと状態を document の中で分け合う。同じ document の別の viewer も、別の URL から読んだライブラリの別のコピーも、同じ `<link>` を待つ（`webfonts.test.ts`）。
 5. CSS の `load` を待ってから（読み込む前は `@font-face` がなく、書体を待てない）、その書体の `@font-face` が `document.fonts` に載るのを待ち（Chrome・Safari は `load` のあと少し遅れて載せる）、`document.fonts.load()` で書体を待つ。そろったかは `load()` が返した書体と読み込み済みの書体で決める（Safari は読み込んだ直後の `check()` がまだ false を返す）。`error` の `<link>` は外して 1 度だけ足し直し、次の `ready` でもまた 1 度だけ足し直す。10 秒待っても届かなければ描く（あとから届けば描き直す）。
 6. そろわない書体は `layout/font-missing` に理由を書く（CSP なら許可する URL か、`@font-face` を書いて `webFonts: false` にする方法）。ページの書体に太さがなければ取りに行かずに知らせる（ブラウザーは太字を合成し、その幅で測る）。
 7. 読み込んだ書体が増えたら（`document.fonts` の `loadingdone` も含む）、覚えた字幅とページの SVG を捨てて描き直す。

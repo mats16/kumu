@@ -33,7 +33,7 @@ This creates files in Drive and rewrites decks. Ask the following and wait for a
 
 When updating an existing deck with `build`, also confirm which deck will be rewritten.
 
-Keep the copyright and company values used for local review throughout publishing and rebuilding. For a company-branded cover, set `export OD_COMPANY="<company name>"` in the shell used for every command below, or repeat `--company "<company name>"` on each compiling command. The company name is not recovered from the existing deck when the option is omitted.
+Keep the copyright and company values used for local review throughout publishing and rebuilding. For a company-branded cover, set `export KUMU_COMPANY="<company name>"` in the shell used for every command below, or repeat `--company "<company name>"` on each compiling command. The company name is not recovered from the existing deck when the option is omitted.
 
 ## Authentication
 
@@ -134,7 +134,7 @@ The messages are what the CLI prints (in Japanese).
 | `組み直すと、画面での修正が消え、コメントは付け先を失う: 前に組んだあとに画面で直されている` | Someone edited the deck in Google's editor. See what changed in `google/edited-text`, `google/added-element`, `google/added-page` from `lint deck.json --presentation <deck>`, and copy the edits worth keeping into the JSON. Then follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent |
 | `… 未解決のコメントが N 件ある` | Read every unresolved thread in full in Google Slides, or fetch the complete threads through the Drive API, then reflect the feedback in the JSON. stderr shows only excerpts from up to five comments. Follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent. Leave resolving comments to the user |
 | `組んでいる間に共同編集されたため…止める` | Someone edited the deck during the build. Wait a little and start again from `plan` |
-| `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `OD_COPYRIGHT` |
+| `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `KUMU_COPYRIGHT` |
 | `アイコンがない: <name>` | Find the right name on [Iconify](https://icon-sets.iconify.design/) and fix it |
 | `Drive 上の名前は YYYYMMDD_ で始める` | Start the name with a date and `_` |
 | HTTP 401, 403 | Credentials expired, or no write access to the folder or deck. Recheck "Authentication", and confirm access with the user |

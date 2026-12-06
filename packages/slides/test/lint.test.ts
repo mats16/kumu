@@ -1,4 +1,4 @@
-// lint（#7）。規則ごとに指摘のページを期待値（fixtures/lint/expected。OD_WRITE_FIXTURES=1 で書き直す）と比べる。
+// lint（#7）。規則ごとに指摘のページを期待値（fixtures/lint/expected。KUMU_WRITE_FIXTURES=1 で書き直す）と比べる。
 // 見本は正常（fixtures/python/<テーマ>/local.json）と異常（fixtures/lint/cases.json・chapters.json）。字幅の見積もり（metrics なし）で見る。
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -131,7 +131,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
       rmSync(dir, { recursive: true, force: true });
     }
     const html = toHtml(presentationOf(l), { fonts: [], diagnostics: ds });
-    const data = JSON.parse(/<script type="application\/json" id="od-data">([^]*?)<\/script>/u.exec(html)![1]!);
+    const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/u.exec(html)![1]!);
     expect(data.diagnostics).toEqual(JSON.parse(JSON.stringify(ds)));
   });
 
@@ -222,7 +222,7 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
   });
   const p = { slides: [{ objectId: "page", pageElements: [ellipse("top", "TOP"), ellipse("middle", "MIDDLE")] }] };
   const svg = toSvg(p, 0);
-  expect((svg.match(/data-od-w=/g) ?? []).length).toBe(6);
+  expect((svg.match(/data-kumu-w=/g) ?? []).length).toBe(6);
   const ds = (await lint(p)).filter((d) => d.rule === "layout/text-overflow");
   expect(ds.map((d) => d.objectId)).toEqual(["top"]);
   const rect = ellipse("rectangle", "TOP");
@@ -232,7 +232,7 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
 
 
 test("CLI の Google lint は保存先のテーマ・レイアウトで照合し、並べ替えと全文置換のあとも元の場所を返す", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "od-lint-target-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-target-"));
   const originalFetch = net.fetch, print = console.log, exitCode = process.exitCode;
   try {
     const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
@@ -299,7 +299,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
 }, 120_000);
 
 test("同じ中身でもファイル名キーで元ページを区別し、一意でなければ元の場所を推測しない", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "od-lint-identity-"));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-identity-"));
   try {
     const file = join(dir, "deck.json");
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["first.json", "second.json"] }));

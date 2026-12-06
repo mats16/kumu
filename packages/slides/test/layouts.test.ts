@@ -15,7 +15,7 @@ import { imageRatio } from "../src/spec/page.ts";
 import { toSvg } from "../src/svg.ts";
 import { numberReqs, readTheme, themeFrom, themePages, type Dict } from "../src/theme.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "od-layouts-"));
+const dir = mkdtempSync(join(tmpdir(), "kumu-layouts-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 let n = 0;
 const themeFile = (o: Dict, name = `t${++n}`): string => {

@@ -33,7 +33,7 @@ export type DesignElement = {
 };
 
 export type Design = {
-  /** Google のデッキ（appProperties の dslides_design）に残す名前。英数字と . _ - */
+  /** Google のデッキ（appProperties の kumu_design）に残す名前。英数字と . _ - */
   name: string;
   /** 継ぐ design（プリセットの名前か design）。書かなければ default */
   extends?: string | Design;

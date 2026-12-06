@@ -2,9 +2,13 @@
 
 ## 次回のリリースノート
 
-- design: CLI の `--design` と API の `design` で、JSON の部品の既定や組み方を利用者側で拡張できる。Google のデッキには新しい appProperties キー `dslides_design` に名前を記録する。キーのないデッキは `default` として扱い、異なる design への切り替えには `--force` で全ページを組み直す。既存のキーと、既定の出力・ページのハッシュは変わらない。
+- design: CLI の `--design` と API の `design` で、JSON の部品の既定や組み方を利用者側で拡張できる。Google のデッキには新しい appProperties キー `kumu_design` に名前を記録する。キーのないデッキは `default` として扱い、異なる design への切り替えには `--force` で全ページを組み直す。既定の出力・ページのハッシュは変わらない。
 - npm のパッケージ名を `@mats16/kumu` にする（`kumu` は既存のパッケージと似すぎるとして npm に拒まれ、0.2.0 は npm に出ていない）。CLI のコマンド名は `kumu` のまま。PyPI・単体バイナリは `kumu` のまま。
 - 非互換: ブラウザーの入口 `@mats16/kumu/browser` を `@mats16/kumu/compile`（`compileDeck`）に改めた。`createRenderer` と描く型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`）は `@mats16/kumu/viewer` から出す。組んだデッキを見せるだけのページは `@mats16/kumu/viewer` だけを読めばよく、組む部品を読み込まない。
+- 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_LIVE_FOLDER`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。
+- 非互換: appProperties のキーを `dslides_slide_revision`・`dslides_doc_body`・`dslides_doc_fonts`・`dslides_design` から `kumu_slide_revision`・`kumu_doc_body`・`kumu_doc_fonts`・`kumu_design` に改めた。古いキーは読まないので、0.2 までに組んだデッキ・文書の次の build は、画面での修正を確かめない（画面で直したものは先に原稿へ戻す）。旧 design キーだけのデッキは `default` で組んだものとして扱う。Python 版のキー（`slides_py_revision`・`docs_py_body`・`docs_py_fonts`）を見て止める処理と、それを読む処理も外した。
+- 非互換: SVG の属性 `data-od-*`（`data-od-id`・`data-od-path`・`data-od-file`・`data-od-w`・`data-od-max`・`data-od-font`・`data-od-state`）を `data-kumu-*` に改めた。SVG の要素から JSON に戻るアプリは、読む属性の名前を変える。`kumu html` のページの `#od-root`・`#od-data` も `#kumu-root`・`#kumu-data` に、ブラウザーで組むときの `fit: cover` の仮の画像のパス `/od-slides-fit/` も `/kumu-slides-fit/` に変わった。
+- 書体を置く既定のフォルダを `~/.cache/d2slides/fonts` から `~/.cache/kumu/fonts` に移した。古いフォルダは読まないので、初めの描画で書体を取り直す（古いフォルダは消してよい）。
 
 同じタグから、単体バイナリ（GitHub Releases）と npm の `@mats16/kumu`、PyPI の `kumu`（wheel）を出す。バイナリはスキルにも git にも入れない。
 
@@ -39,7 +43,7 @@ sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl
 uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA か（twine を取るのでネットワークが要る）
 ```
 
-どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。render は書体を `~/.cache/d2slides/fonts` から読み、なければ Google Fonts から取る。
+どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。render は書体を `~/.cache/kumu/fonts` から読み、なければ Google Fonts から取る。
 
 ## 出す手順
 

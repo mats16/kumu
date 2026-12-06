@@ -9,8 +9,8 @@ import type { Block, Doc } from "./doc.ts";
 import type { Theme } from "./theme.ts";
 import { cellReqs, color, font, pt, styleReqs, T_FIELDS, P_FIELDS, tableReqs, Writer, footerText, type Req } from "./write.ts";
 
-export const STAMP = "dslides_doc_body"; // 組んだ直後の本文の指紋（guard が比べる）。revisionId は 24 時間しか有効でなく、直していないのに変わるので使わない
-export const FONTS = "dslides_doc_fonts"; // 組んだときの本文と等幅の書体（タブで区切る）。check はこれと比べる
+export const STAMP = "kumu_doc_body"; // 組んだ直後の本文の指紋（guard が比べる）。revisionId は 24 時間しか有効でなく、直していないのに変わるので使わない
+export const FONTS = "kumu_doc_fonts"; // 組んだときの本文と等幅の書体（タブで区切る）。check はこれと比べる
 const URLISH = /^https?:\/\//;
 
 /** documents.batchUpdate。まとめて送った要求は、どれか 1 つが失敗すると全部が入らない。 */
@@ -113,7 +113,7 @@ export async function newDoc(folder: string, name: string): Promise<string> {
 /** build が文書に残した (本文, 等幅) の書体。残していない文書は、テーマで書体を変えられる前の版で組んだものなので、既定の書体。 */
 export async function builtFonts(did: string, fallback: [string, string]): Promise<[string, string]> {
   const props = (await request("GET", `${DRIVE}/files/${did}?supportsAllDrives=true&fields=appProperties`)).appProperties;
-  const v: string = props?.[FONTS] ?? props?.docs_py_fonts ?? "";
+  const v: string = props?.[FONTS] ?? "";
   return v.split("\t").length === 2 ? (v.split("\t") as [string, string]) : fallback;
 }
 

@@ -90,7 +90,9 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(version, JSON.parse(run("npm", ["pkg", "get", "version"], { cwd: join(d, "node_modules/@mats16/kumu") })));
   run("npx", ["--no-install", "kumu", "lint", cover, "--copyright", "Node smoke"]);
   run("npx", ["--no-install", "kumu", "render", cover, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render")]);
-  assert.deepEqual(readdirSync(join(d, "render")), ["p-01.webp"]);
+  assert.deepEqual(readdirSync(join(d, "render")).sort(), [".kumu-render.json", "p-01.webp"]);
+  const again = JSON.parse(run("npx", ["--no-install", "kumu", "render", cover, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render"), "--changed"]));
+  assert.deepEqual([again.rendered, again.unchanged.length], [[], 1]);
   run("npx", ["--no-install", "kumu", "html", cover, "--copyright", "Node smoke", "--out", join(d, "html")]);
   assert.ok(readdirSync(join(d, "html")).includes("index.html"));
   // スキルの見本の custom components は、型を確かめてから、見本のデッキを lint の error なしに組む
@@ -107,7 +109,7 @@ import type { BuiltinElementJson } from "${entry}";
   // --bun がないと、bunx は cli.js の #!/usr/bin/env node に従い PATH の node で動かすので、Bun では確かめられない
   assert.equal(run("bunx", ["--bun", "kumu", "--version"]).trim(), version);
   run("bunx", ["--bun", "kumu", "render", cover, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);
-  assert.deepEqual(readdirSync(join(d, "render-bun")), ["p-01.webp"]);
+  assert.deepEqual(readdirSync(join(d, "render-bun")).sort(), [".kumu-render.json", "p-01.webp"]);
   console.log(`kumu@${version}: Node のライブラリ・型、npx・bunx の CLI が動いた`);
 } finally {
   rmSync(d, { recursive: true, force: true });

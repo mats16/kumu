@@ -197,8 +197,9 @@ function readMark(file: string): Mark {
 }
 
 /** 前に out に描いたときから変わったページだけを描く。鍵は、描く SVG（画像は data URL で中に入る）・大きさ・kumu の版・ページが使う書体のファイル。
+ * all なら全ページを描き、余った画像も消さない（--changed なしの render が印だけを残し、次の --changed が使えるようにする）。
  * 番号がずれたページは描き直す（中身が同じでも、新しい名前を rendered に載せる）。ページが減って余った画像は、印にあり、kumu が書いたままのものだけを消す */
-export async function renderChanged(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[]; version: string }): Promise<{ rendered: string[]; unchanged: string[]; removed: string[] }> {
+export async function renderChanged(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[]; version: string; all?: boolean }): Promise<{ rendered: string[]; unchanged: string[]; removed: string[] }> {
   const { n, pages, svgs, used } = pageSvgs(deck, opts);
   const markFile = join(opts.out, RENDER_MARK), mark = readMark(markFile);
   const imageHash = (f: string): string | null => (existsSync(f) ? sha(readFileSync(f)) : null);
@@ -213,7 +214,7 @@ export async function renderChanged(deck: Presentation, opts: { size?: Size; pag
     });
     const key = sha(opts.version, opts.size ?? "medium", svgs[i]!.replace(/ data-kumu-id="[^"]*"/g, ""), ...fonts); // data-kumu-id は組むたびに変わり、描く画素には効かない
     const name = pageFile(n, p), f = join(opts.out, name), prev = mark[name];
-    if (prev?.key === key && imageHash(f) === prev.image) {
+    if (!opts.all && prev?.key === key && imageHash(f) === prev.image) {
       unchanged.push(f);
       continue;
     }
@@ -224,7 +225,7 @@ export async function renderChanged(deck: Presentation, opts: { size?: Size; pag
   }
   const names = new Set(Array.from({ length: n }, (_, i) => pageFile(n, i + 1)));
   for (const [name, m] of Object.entries(mark)) {
-    if (names.has(name)) continue;
+    if (names.has(name) || opts.all) continue;
     const f = join(opts.out, name);
     if (imageHash(f) === m.image) {
       rmSync(f);

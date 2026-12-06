@@ -138,7 +138,7 @@ describe.skipIf(!fonts.length)("raster", () => {
     const at = (...ps: number[]) => ps.map((p) => join(out, `p-${String(p).padStart(2, "0")}.webp`));
     const of = (slides: unknown[]): Presentation => ({ ...deck, slides } as Presentation);
     const [s1, s2, s3, s4] = deck.slides!;
-    const run = (d: Presentation, o: { version?: string; size?: "small"; pages?: number[]; fonts?: FontFile[] } = {}) =>
+    const run = (d: Presentation, o: { version?: string; size?: "small"; pages?: number[]; fonts?: FontFile[]; all?: boolean } = {}) =>
       renderChanged(d, { fonts, resolveImage, out, version: "1", size: "small", ...o });
     try {
       // 印がなければ全部描き、次は描かない
@@ -174,6 +174,9 @@ describe.skipIf(!fonts.length)("raster", () => {
       rmSync(outside);
       writeFileSync(join(out, RENDER_MARK), "{");
       expect((await run(of([s2, s1]))).rendered).toEqual(at(1, 2));
+      // --changed なしの render（all）は全部描いて印だけを残し、余った画像は次の --changed まで消さない
+      expect(await run(of([s2]), { all: true })).toEqual({ rendered: at(1), unchanged: [], removed: [] });
+      expect(await run(of([s2]))).toEqual({ rendered: [], unchanged: at(1), removed: at(2) });
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

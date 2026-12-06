@@ -40,7 +40,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
                                                  --changed は、前に --out に描いたときから変わったページだけを描き、{rendered, unchanged, removed} を返す
-                                                 （印は <out>/.kumu-render.json。ページが減って余った画像は、kumu が描いたものだけを消す）
+                                                 （印は <out>/.kumu-render.json。--out の render が書く。ページが減って余った画像は、kumu が描いたものだけを消す）
     html <deck.json> [--out <フォルダ>]       JSON・JS・書体を埋め込んだ index.html を 1 つ書く
     serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
     upgrade <ファイル>…                       raw を形のキーに書き換える（組む要求が変わらなければ保存）
@@ -229,6 +229,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   checkFlags(a); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
+  if (a.bools.has("--changed") && cmd !== "render") throw new OdError(`--changed は render だけのオプション（${cmd} では使えない）。前に描いたときから変わったページだけを描くなら kumu render <deck.json> --out <フォルダ> --changed`);
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
   if (["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"].includes(cmd ?? "")) {
     const dv = one(a, "--components");
@@ -257,8 +258,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       const [l, p] = await local(a);
       const selected = pages(a);
       const o = { size: size(a), pages: selected, fonts: await deckFonts(a, l, p, selected), resolveImage: await imageResolver(p, l.deck.images) };
-      if (a.bools.has("--changed")) return out(await renderChanged(p, { ...o, out: one(a, "--out") ?? "render", version }));
-      return out(await renderImages(p, { ...o, out: a.bools.has("--base64") ? undefined : (one(a, "--out") ?? "render") } as never));
+      if (a.bools.has("--base64")) return out(await renderImages(p, o));
+      const r = await renderChanged(p, { ...o, out: one(a, "--out") ?? "render", version, all: !a.bools.has("--changed") });
+      return out(a.bools.has("--changed") ? r : r.rendered);
     }
     case "html": {
       need(a, 2);

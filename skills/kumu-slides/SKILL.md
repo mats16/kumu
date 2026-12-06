@@ -93,20 +93,14 @@ kumu lint deck.json --copyright "…"
 ### 4. Render to WebP and look
 
 ```sh
-kumu render deck.json --copyright "…" --out render              # render/p-01.webp … drawn from SVG (800×450)
-kumu render deck.json --copyright "…" --pages 2 --size large --out render   # details at 1600×900
+kumu render deck.json --copyright "…" --out render --changed     # render/p-01.webp … drawn from SVG (800×450)
+# {"rendered": ["render/p-01.webp", …], "unchanged": [], "removed": []}
+kumu render deck.json --copyright "…" --pages 2 --size large --out render-large   # details at 1600×900
 ```
 
-**Open the images one page at a time and look at them.** lint only reads positions and lines, so problems such as too much space, crowding, or a page that does not get its point across show only in the images. The checklist for what to look at is in [references/visual-review.md](references/visual-review.md).
+**Open the images in `rendered` one page at a time and look at them.** lint only reads positions and lines, so problems such as too much space, crowding, or a page that does not get its point across show only in the images. The checklist for what to look at is in [references/visual-review.md](references/visual-review.md).
 
-After a fix, go back to step 3 and repeat until both lint and the images pass. When you render again after a fix, add `--changed` so that only the pages that changed since the last render into that `--out` folder are drawn:
-
-```sh
-kumu render deck.json --copyright "…" --out render --changed
-# {"rendered": ["render/p-06.webp"], "unchanged": ["render/p-01.webp", …], "removed": ["render/p-23.webp"]}
-```
-
-Open only the images in `rendered`. A page that moved to a new number (you added or removed a page before it) is drawn again under its new name and listed in `rendered`. When the deck has fewer pages, the leftover images kumu drew are deleted and listed in `removed`. kumu keeps what it drew in `render/.kumu-render.json`; if that file is missing or broken, every page is drawn. Changing `--size`, the fonts or the kumu version also draws every page. `--changed` cannot be combined with `--base64`; with `--pages`, only the chosen pages that changed are drawn.
+After a fix, go back to step 3 and repeat until both lint and the images pass. Run the same `render … --out render --changed` again: it draws only the pages that changed since the last render into that folder and lists them in `rendered`, so open only those (`unchanged` images are the ones you already looked at). A page that moved to a new number (you added or removed a page before it) is drawn again under its new name and listed in `rendered`. When the deck has fewer pages, the leftover images kumu drew are deleted and listed in `removed`. kumu keeps what it drew in `render/.kumu-render.json` (every `--out` render writes it); if that file is missing or broken, every page is drawn. Changing `--size`, the fonts or the kumu version also draws every page, so render other sizes into another folder. `--changed` cannot be combined with `--base64`; with `--pages`, only the chosen pages that changed are drawn.
 
 If the user wants to page through the deck themselves, give them `kumu html deck.json --copyright "…" --out view` (a single `view/index.html` that opens on its own) or `kumu serve deck.json --copyright "…"` (re-renders each time the JSON is saved; http://localhost:8080 by default).
 

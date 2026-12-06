@@ -419,7 +419,8 @@ export class SpecPage {
     });
     const arrows = edges.map((g, k) => {
       const a: Obj = { type: "arrow", ...g };
-      if (!ends[k]![0][1] && !ends[k]![1][1] && (route[k] === "bottom" || route[k] === "top")) Object.assign(a, { from: `${g.from}.${route[k]}`, to: `${g.to}.${route[k]}` });
+      // 自動経路の辺は id と分け、実在する「a.bottom」などとの衝突を避ける。
+      if (!ends[k]![0][1] && !ends[k]![1][1] && (route[k] === "bottom" || route[k] === "top")) a._side = route[k];
       else if (route[k] === "next") a.route = "bent"; // 中央がそろえば link がまっすぐ引く
       return a;
     });
@@ -1282,6 +1283,7 @@ export class SpecPage {
   /** ID か [x, y] の両端から矢印を引く。 */
   link(e: Obj, loc: string, origin: Pt, bounds: [number, number] | null = null): void {
     const split = (v: unknown, k: string): [unknown, string | null] => { // "<id>.<辺>" を id と辺に分ける
+      if (e._side) return this.uEnd(v, e._side)!;
       if (typeof v !== "string" || this.ids.has(v) || !v.includes(".")) return [v, null];
       const at = v.lastIndexOf(".");
       const i = v.slice(0, at), side = v.slice(at + 1);
@@ -1397,16 +1399,17 @@ export class SpecPage {
   }
 
   /** "<id>.<辺>" なら (id, 辺)、ほかは null。 */
-  uEnd(v: unknown): [string, string] | null {
+  uEnd(v: unknown, side: string | null = null): [string, string] | null {
+    if (side && typeof v === "string" && this.ids.has(v)) return [v, side];
     if (typeof v !== "string" || this.ids.has(v) || !v.includes(".")) return null;
     const at = v.lastIndexOf(".");
-    const i = v.slice(0, at), side = v.slice(at + 1);
-    return this.ids.has(i) && has(SITE, side) ? [i, side] : null;
+    const i = v.slice(0, at), s = v.slice(at + 1);
+    return this.ids.has(i) && has(SITE, s) ? [i, s] : null;
   }
 
   /** U 字の矢印なら、両端の (id, 辺, 辺の中央の辺に沿った座標)。ほかは null。 */
   uEnds(e: Obj): [string, string, number][] | null {
-    const ends = [this.uEnd(e.from), this.uEnd(e.to)];
+    const ends = [this.uEnd(e.from, e._side), this.uEnd(e.to, e._side)];
     if (!ends[0] || !ends[1] || ends[0][1] !== ends[1][1]) return null;
     return (ends as [string, string][]).map(([i, side]) => {
       const [x, y, w, h] = this.ids.get(i)!;

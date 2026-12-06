@@ -111,6 +111,32 @@ test.each([
     .rejects.toThrow("の 1 行が、1 段の幅");
 });
 
+test.each([false, true])("自動の戻る辺と同名のノードがあっても、元のノードにつなぐ: %s", async (both) => {
+  const { at } = await build([{ type: "flow",
+    nodes: ["a", "b", "a.bottom", ...(both ? ["b.bottom"] : [])].map((id) => ({ id, text: id })),
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "a" }] }]);
+  const prefix = `p${n}.json.body[0]`, a = at(`${prefix}.nodes[0]`)[0]!, b = at(`${prefix}.nodes[1]`)[0]!;
+  const lines = at(`${prefix}.edges[1]`);
+  expect(lines).toHaveLength(3);
+  expect(lines[0]!.x1).toBeCloseTo(b.x + b.w / 2, 3);
+  expect(lines[0]!.y1).toBeCloseTo(b.y + b.h, 3);
+  expect(lines[2]!.x2).toBeCloseTo(a.x + a.w / 2, 3);
+  expect(lines[2]!.y2).toBeCloseTo(a.y + a.h, 3);
+});
+
+test("自動で上を回る辺も、辺と同名のノードへ取り違えない", async () => {
+  const { at } = await build([{ type: "flow",
+    nodes: ["a", "b", "c", "a.top", "c.top"].map((id) => ({ id, text: id })),
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "a", to: "c" }] }]);
+  const prefix = `p${n}.json.body[0]`, a = at(`${prefix}.nodes[0]`)[0]!, c = at(`${prefix}.nodes[2]`)[0]!;
+  const lines = at(`${prefix}.edges[2]`);
+  expect(lines).toHaveLength(3);
+  expect(lines[0]!.x1).toBeCloseTo(a.x + a.w / 2, 3);
+  expect(lines[0]!.y1).toBeCloseTo(a.y, 3);
+  expect(lines[2]!.x2).toBeCloseTo(c.x + c.w / 2, 3);
+  expect(lines[2]!.y2).toBeCloseTo(c.y, 3);
+});
+
 test.each([
   [{ nodes: [{ id: "a", text: "A" }, { id: "a", text: "B" }], edges: [{ from: "a", to: "a" }] }, "nodes[1].id: 「a」は nodes[0] と同じ"],
   [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "x" }] }, "edges[0].to: 「x」は nodes の id にない（nodes の id: a。"],

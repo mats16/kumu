@@ -14,7 +14,7 @@ test("見本の doc.md は kumu が文書として扱い、警告なしに読め
 });
 
 test("スキルの中のリンクの先がある", () => {
-  for (const md of ["SKILL.md", "references/doc-md.md", "references/themes.md"]) {
+  for (const md of ["SKILL.md", "references/doc-md.md", "references/themes.md", "references/install.md"]) {
     const f = join(SKILL, md);
     for (const [, path] of readFileSync(f, "utf8").matchAll(/\]\(([^)#:]+\.md)\)/gu)) expect(existsSync(join(dirname(f), path!)), `${md}: ${path}`).toBe(true);
   }

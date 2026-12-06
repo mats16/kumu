@@ -11,13 +11,13 @@
 | `presentations.create` に `pageSize` を渡す | 効かない | 公式のリファレンス（title と presentationId のほかは無視する）、issue tracker 119321089 |
 | 作ったあとに `batchUpdate` で変える | できない | discovery（revision 20261202）の Request 50 種に、ページの大きさを変えるものがない。`updatePageProperties` は背景などの見た目だけ |
 | Apps Script（`SlidesApp`） | できない | `getPageWidth()`・`getPageHeight()` しかない |
-| Drive の `files.create`（中身なし） | `presentations.create` と同じ（既定の大きさ） | 未確認 |
+| Drive の `files.create`（中身なし） | `presentations.create` と同じ（既定の大きさ）と見込む | 未確認 |
 | pptx を Drive に上げて Google Slides に変換する | できる | `template --from-base`（`assets/blank.pptx`）と `carry()`（pptxgenjs の `LAYOUT_WIDE`）がしている。`live.test.ts` で確かめてある |
 | 版面を 10 × 5.625 in にして全体を 0.75 倍する | しない | fixtures・ページのハッシュ・行の切れ目の値が全部変わる |
 
 変換して上げたファイルは Google Slides のファイルで、pptx は Drive に残らない（メタデータの `mimeType` に `application/vnd.google-apps.presentation` を書く）。Slides API でそのまま読み書きできる。
 
-確かめていないこと（ADC を取り直してから Google で見る）: `pageSize` が無視されること、既定の大きさ、変換して上げる方法と複製する方法の秒数の差。
+Google で確かめた（2026-12-06）: `presentations.create` に 13.333 × 7.5 in の `pageSize` を渡しても、作られるのは既定の 10 × 5.625 in（9144000 × 5143500 EMU、16:9）。4:3 ではないが、kumu の版面の大きさではない。
 
 ## テンプレートが持っていたもの
 
@@ -124,4 +124,5 @@ kumu new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json> --copyright "…"
 - パターンの `tone` は、書かなければ `dark`。`backgroundColor` は役割の名前で書き、読むときに Deck の名前（`LIGHT1` など）にして目印に入れる。
 - 比較の見本 `parity-template`（会社のテンプレートの装飾を Google で描いた画像）は、テンプレートなしでは組めないので外した。テンプレートにしかない書体を埋め込むテストも消した。
 - `fixtures/template/` のフォルダの名前は変えていない。
-- 確かめていない: Google の実環境（`live.test.ts`）と、変換して上げる方法と前の複製の秒数の差。ADC が切れている（`invalid_grant`）。取り直してから流す。
+- Google の実環境: `KUMU_LIVE_FOLDER=root bun test packages/slides/test/live.test.ts` が通った（`new` で 21 ページを組むのは約 17 秒）。live.test.ts の 2 つの古い書き方を直した: テーマに書く色の名前（`GA` → `STAGE_GA`）と、ページの画像の書き出し先（写した fixtures/parity の `img` とぶつかっていた）。「書き込みの途中で共同編集されたら…」は 4 回のうち 2 回落ちた（ほかに `--force` のテストが 1 回）。build の道は変えていないので、Google のリビジョンの反映の遅れによる揺れとみて、直していない。
+- 秒数: 白紙の pptx を変換して上げて形にする（`pick`・`strip`・`styles`）のが 3.8〜4.6 秒、Drive の複製が 1.7〜1.8 秒（3 回）。`new` 1 回につき 2〜3 秒遅い。

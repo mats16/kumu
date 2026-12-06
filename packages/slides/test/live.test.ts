@@ -42,7 +42,7 @@ const edit = (file: string, f: (p: any) => void) => {
 };
 const ga = (hex: string) => {
   const t = JSON.parse(readFileSync(join(ROOT, "packages", "slides", "themes", "navy.json"), "utf8"));
-  t.colors.GA = hex;
+  t.colors.STAGE_GA = hex;
   writeFileSync(theme, JSON.stringify(t));
 };
 ga("00A972"); // 組み込みと同じ値
@@ -202,7 +202,7 @@ describe.skipIf(!FOLDER)("Google の実環境", () => {
   }, LONG);
 
   test("thumbnails --size large --lossless: Google の PNG を 1600×900 で書く", async () => {
-    const out = join(work, "img");
+    const out = join(work, "thumbs"); // fixtures/parity の img と分ける
     await cli("thumbnails", pid, "--size", "large", "--lossless", "--pages", "1,17", "--out", out);
     const files = readdirSync(out).sort();
     expect(files).toEqual(["p-01.png", "p-17.png"]);

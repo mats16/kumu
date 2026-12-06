@@ -15,7 +15,7 @@
      "type": "code",
      "title": "components.ts",
      "fontSize": 10,
-     "text": "import type { CustomComponents }\n  from \"@mats16/kumu/compile\";\n\nexport default {\n  name: \"acme\",\n  components: {\n    box: { expand: (e) =>\n      ({ shape: \"rectangle\", ...e }) },\n    callout: {\n      schema: { required: { text: \"markup\" },\n        optional: { tone: [\"info\", \"warn\"] } },\n      expand: ({ tone, ...e }) => ({ ...e,\n        type: \"text\",\n        fill: tone === \"warn\" ? \"ACCENT_SOFT\" : \"PANEL\" }),\n    },\n  },\n} satisfies CustomComponents;"
+     "code": "import type { CustomComponents }\n  from \"@mats16/kumu/compile\";\n\nexport default {\n  name: \"acme\",\n  components: {\n    box: { expand: (e) =>\n      ({ shape: \"rectangle\", ...e }) },\n    callout: {\n      schema: { required: { text: \"markup\" },\n        optional: { tone: [\"info\", \"warn\"] } },\n      expand: ({ tone, ...e }) => ({ ...e,\n        type: \"text\",\n        fill: tone === \"warn\" ? \"ACCENT_SOFT\" : \"PANEL\" }),\n    },\n  },\n} satisfies CustomComponents;"
     },
     {
      "type": "stack",
@@ -28,7 +28,7 @@
       {
        "type": "code",
        "fontSize": 10,
-       "text": "{\"type\": \"callout\", \"id\": \"risk\", \"text\": \"**期限**は 3 月末\", \"tone\": \"warn\"}"
+       "code": "{\"type\": \"callout\", \"id\": \"risk\", \"text\": \"**期限**は 3 月末\", \"tone\": \"warn\"}"
       },
       {
        "type": "text",
@@ -45,7 +45,7 @@
        "type": "code",
        "title": "ターミナル",
        "fontSize": 10,
-       "text": "$ kumu render deck.json --copyright … \\\n    --components ./components.ts --out render"
+       "code": "$ kumu render deck.json --copyright … \\\n    --components ./components.ts --out render"
       }
      ]
     }

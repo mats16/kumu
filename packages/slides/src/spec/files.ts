@@ -45,7 +45,7 @@ export interface SpecDeck {
   specIndex: Record<string, [string, string][]>;
   /** 形の外の書き方（ページ, 場所, キー） */
   specEsc: [string, string, string][];
-  /** spec が読んだ JSON のファイル */
+  /** spec が読んだファイル（ページの JSON と、code の src） */
   readFiles: string[];
   /** ページの ID → そのページを書いた JSON のファイル */
   pageFiles: Record<string, string>;
@@ -247,6 +247,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   d.at = null;
   if (p.speakerNotes) d.note(sid, p.speakerNotes);
   d.specIndex[sid] = sp.index.map(([l, t]) => [user(l), t]);
+  d.readFiles.push(...sp.read);
   d.specEsc.push(...sp.esc.map(([l, k]) => [sid, user(l), k] as [string, string, string]));
   // 解いた形は Deck の名前（Python と同じ）で持つ
   const deckBand = typeof band === "string" ? band : band && { text: b!.text, ...(has(b!, "subtitle") ? { sub: b!.subtitle } : {}) };
@@ -280,7 +281,10 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
     try {
       out[n] = [sp.placeItems(fill(fromRoleColors(structuredClone(prepared?.items ?? a.content) as Obj[], where), a), a.x, a.y, a.w, GAP_BODY, where), a];
     } catch (e) {
-      if (prepared && e instanceof OdError) throw new OdError(prepared.origins.user(e.message));
+      if (prepared && e instanceof OdError) {
+        const message = prepared.origins.user(e.message);
+        throw e instanceof FileInputError ? new FileInputError(message, e.file, prepared.origins.user(e.where)) : new OdError(message);
+      }
       throw e;
     } finally { sp.base = base; }
   }

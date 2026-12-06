@@ -32,7 +32,7 @@
    "type": "code",
    "title": "ターミナル",
    "fontSize": 11,
-   "text": "$ kumu new <Drive のフォルダ> 20261206_見直し deck.json --copyright …\n$ kumu build <Google Slides の URL> deck.json --copyright …"
+   "code": "$ kumu new <Drive のフォルダ> 20261206_見直し deck.json --copyright …\n$ kumu build <Google Slides の URL> deck.json --copyright …"
   },
   {
    "type": "text",

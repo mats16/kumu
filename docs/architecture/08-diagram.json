@@ -17,7 +17,7 @@
      "type": "code",
      "title": "frame の JSON",
      "fontSize": 10,
-     "text": "{\"type\": \"frame\", \"h\": 2.4, \"items\": [\n {\"type\": \"tag\", \"id\": \"a\", \"text\": \"原稿\",\n  \"x\": 0, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"b\", \"text\": \"kumu\",\n  \"x\": 1.9, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6,\n  \"fill\": \"INVERSE\"},\n {\"type\": \"tag\", \"id\": \"c\", \"text\": \"Google\",\n  \"x\": 3.8, \"y\": 0, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"d\", \"text\": \"SVG\",\n  \"x\": 3.8, \"y\": 1.8, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"arrow\", \"from\": \"a\", \"to\": \"b\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"c\",\n  \"route\": \"bent\", \"label\": \"build\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"d\",\n  \"route\": \"bent\", \"label\": \"render\"}]}"
+     "code": "{\"type\": \"frame\", \"h\": 2.4, \"items\": [\n {\"type\": \"tag\", \"id\": \"a\", \"text\": \"原稿\",\n  \"x\": 0, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"b\", \"text\": \"kumu\",\n  \"x\": 1.9, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6,\n  \"fill\": \"INVERSE\"},\n {\"type\": \"tag\", \"id\": \"c\", \"text\": \"Google\",\n  \"x\": 3.8, \"y\": 0, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"d\", \"text\": \"SVG\",\n  \"x\": 3.8, \"y\": 1.8, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"arrow\", \"from\": \"a\", \"to\": \"b\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"c\",\n  \"route\": \"bent\", \"label\": \"build\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"d\",\n  \"route\": \"bent\", \"label\": \"render\"}]}"
     },
     {
      "type": "frame",

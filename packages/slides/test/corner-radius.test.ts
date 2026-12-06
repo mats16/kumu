@@ -33,7 +33,7 @@ test("角丸の半径はテーマの cornerRadius。書かなければ 0.1 in、
 
 test("cornerRadius 0 は角丸を四角 1 つで描き、コードの窓も組める", async () => {
   expect(await circles({ type: "card", title: "h", text: "b" }, 0)).toEqual([]);
-  const kinds = ((await page({ type: "code", text: "$ ls", title: "zsh" }, 0)).requests as any[]).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
+  const kinds = ((await page({ type: "code", code: "$ ls", title: "zsh" }, 0)).requests as any[]).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
   expect(kinds).not.toContain("ROUND_RECTANGLE");
 });
 
@@ -84,7 +84,7 @@ test("テーマの半径は単独の Deck と makeDeck、および先に作っ�
 });
 
 test("タイトル付きコード窓は帯の半分を半径の上限にして各背景の輪郭をそろえる", async () => {
-  const code = { type: "code", w: 3, text: "$ ls\na\nb\nc\nd\ne", title: "zsh" };
+  const code = { type: "code", w: 3, code: "$ ls\na\nb\nc\nd\ne", title: "zsh" };
   const large = await page(code, 0.6);
   const capped = await page(code, 0.15);
   expect(large.requests).toEqual(capped.requests);

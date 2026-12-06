@@ -209,4 +209,43 @@ describe.skipIf(!FOLDER)("Google の実環境", () => {
     const png = readFileSync(join(out, files[0]!));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1600, 900]);
   }, LONG);
+
+  test("code・src と lines・json が Google に届き、選んだソースの行を変えたページだけを作り直す", async () => {
+    const input = join(work, "code-deck.json"), source = join(work, "example.ts");
+    const values = [
+      { type: "code", src: "example.ts", lines: [2, 3], highlightLines: [2] },
+      { type: "code", json: { id: "example", color: "blue", items: [1, 2] } },
+      { type: "code", code: "inline-example" },
+    ];
+    values.forEach((el, i) => writeFileSync(join(work, `code-${i}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `コード ${i + 1}`, body: [el] })));
+    writeFileSync(source, "omitted-before\r\nselected-first\r\nselected-second\r\nomitted-after\r\n");
+    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "code", theme: "navy", pages: values.map((_, i) => `code-${i}.json`) }));
+    const r = await cli("new", FOLDER!, `${day}_kumu-code-live`, input);
+    const id = r.presentationId;
+    made.push(id);
+    const slides = async () => (await request("GET", `${SLIDES}/${id}?fields=slides(objectId,pageElements)`)).slides;
+    const text = (v: any): string => {
+      if (Array.isArray(v)) return v.map(text).join("");
+      if (!v || typeof v !== "object") return "";
+      return v.textRun?.content ?? Object.values(v).map(text).join("");
+    };
+    const before = await slides();
+    expect(before).toHaveLength(3);
+    expect(text(before[0])).toContain("selected-first");
+    expect(text(before[0])).toContain("selected-second");
+    expect(text(before[0])).not.toContain("omitted-");
+    expect(text(before[1])).toContain(JSON.stringify(values[1]!.json, null, 2));
+    expect(text(before[2])).toContain("inline-example");
+    expect((await cli("plan", id, input)).rebuild).toEqual([]);
+    writeFileSync(source, "changed-outside\nselected-first\nselected-second\nomitted-after\n");
+    expect((await cli("plan", id, input)).rebuild).toEqual([]);
+    writeFileSync(source, "changed-outside\nupdated-first\nselected-second\nomitted-after\n");
+    expect((await cli("plan", id, input)).rebuild).toEqual([1]);
+    expect((await cli("build", id, input)).rebuilt).toEqual([1]);
+    const after = await slides();
+    expect(after[0].objectId).not.toBe(before[0].objectId);
+    expect(after.slice(1).map((s: any) => s.objectId)).toEqual(before.slice(1).map((s: any) => s.objectId));
+    expect(text(after[0])).toContain("updated-first");
+    expect(text(after[0])).not.toContain("selected-first");
+  }, LONG);
 });

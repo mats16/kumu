@@ -203,7 +203,7 @@ function paths(v: unknown, at: string, out: Map<object, string>): void {
 }
 
 const countId = (v: unknown, id: unknown): number =>
-  Array.isArray(v) ? v.reduce((n: number, x) => n + countId(x, id), 0) : isDict(v) ? (v.id === id ? 1 : 0) + Object.values(v).reduce((n: number, x) => n + countId(x, id), 0) : 0;
+  Array.isArray(v) ? v.reduce((n: number, x) => n + countId(x, id), 0) : isDict(v) ? (v.id === id ? 1 : 0) + Object.entries(v).reduce((n, [k, x]) => n + (v.type === "code" && k === "json" ? 0 : countId(x, id)), 0) : 0;
 
 /** ページ・テーマの領域（か部品 1 つのファイル）の部品を custom components で書き換える。色は役割の名前のまま（fromRoleColors の前）。
  * 場所は SpecPage と同じに数える（body[i]・areas.<名前>[i]・items[i]）。部品 1 つのファイルは、型のないページの body[0] に置かれる */

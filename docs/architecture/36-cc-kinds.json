@@ -46,17 +46,17 @@
     {
      "type": "code",
      "fontSize": 10,
-     "text": "box: {\n  expand: (e) => ({\n    shape: \"rectangle\",\n    ...e })}"
+     "code": "box: {\n  expand: (e) => ({\n    shape: \"rectangle\",\n    ...e })}"
     },
     {
      "type": "code",
      "fontSize": 10,
-     "text": "callout: {\n  schema: {\n    required: { text: \"markup\" },\n    optional: { tone: [\"info\", \"warn\"] }},\n  expand: ({ tone, ...e }) => ({\n    ...e, type: \"text\",\n    fill: tone === \"warn\"\n      ? \"ACCENT_SOFT\" : \"PANEL\" })}"
+     "code": "callout: {\n  schema: {\n    required: { text: \"markup\" },\n    optional: { tone: [\"info\", \"warn\"] }},\n  expand: ({ tone, ...e }) => ({\n    ...e, type: \"text\",\n    fill: tone === \"warn\"\n      ? \"ACCENT_SOFT\" : \"PANEL\" })}"
     },
     {
      "type": "code",
      "fontSize": 10,
-     "text": "panel: {\n  schema: { required: {\n    title: \"string\",\n    items: \"elements\" }},\n  expand: (e) => ({\n    type: \"stack\", items: [\n      { type: \"text\", text: e.title,\n        bold: true },\n      ...e.items ]})}"
+     "code": "panel: {\n  schema: { required: {\n    title: \"string\",\n    items: \"elements\" }},\n  expand: (e) => ({\n    type: \"stack\", items: [\n      { type: \"text\", text: e.title,\n        bold: true },\n      ...e.items ]})}"
     }
    ]
   }

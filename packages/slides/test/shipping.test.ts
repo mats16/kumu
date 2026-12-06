@@ -148,3 +148,14 @@ test("viewer は未登録・読み込み失敗・太さ不足の書体を欠落�
   expect(missingFonts(["Variable:700"], faces, () => false)).toEqual(["Variable:700"]);
 });
 
+test("fontNeeds は textRun・autoText の書体・太さごとに描く字を集め、改行とノートの字は入れない", async () => {
+  const { fontNeeds } = await import("../src/webfonts.ts");
+  const run = (content: string, style: object) => ({ textRun: { content, style } });
+  const need = fontNeeds({
+    slides: [{
+      pageElements: [{ shape: { text: { textElements: [run("あい\n", { fontFamily: "Noto Sans JP" }), run("A\vB", { fontFamily: "'Roboto'", bold: true }), { autoText: { content: "12", style: { weightedFontFamily: { fontFamily: "Roboto", weight: 700 } } } }] } } }],
+      slideProperties: { notesPage: { pageElements: [run("ノート", { fontFamily: "Noto Sans JP" })] } },
+    }],
+  });
+  expect(Object.fromEntries([...need].map(([k, v]) => [k, [...v].sort().join("")]))).toEqual({ "Noto Sans JP:400": "あい", "Roboto:700": "12AB" });
+});

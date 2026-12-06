@@ -1,0 +1,47 @@
+// fit: cover の仮の画像。Google は壊れた PNG を読まないので、チャンクの長さ・CRC と画素を解いて確かめる。
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inflateSync } from "node:zlib";
+import { fitImage } from "../src/fit-png.ts";
+import { fitName } from "../src/layouts.ts";
+
+const realTmp = process.env.TMPDIR;
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "kumu-fit-test-"));
+  process.env.TMPDIR = dir;
+});
+afterEach(() => {
+  if (realTmp === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = realTmp;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合い、灰色 1 色の画素になる。2 度目は書かずに同じパスを返す", () => {
+  const [pw, ph, name] = fitName(7, 3);
+  const f = fitImage(7, 3);
+  expect(f).toBe(join(dir, "od-slides-fit", name));
+  const png = readFileSync(f);
+  expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks: [string, Buffer][] = [];
+  for (let at = 8; at < png.length;) {
+    const len = png.readUInt32BE(at), type = png.toString("latin1", at + 4, at + 8), body = png.subarray(at + 8, at + 8 + len);
+    expect(png.readUInt32BE(at + 8 + len)).toBe(Bun.hash.crc32(png.subarray(at + 4, at + 8 + len)));
+    chunks.push([type, body]);
+    at += 12 + len;
+  }
+  expect(chunks.map((c) => c[0])).toEqual(["IHDR", "IDAT", "IEND"]);
+  const ihdr = chunks[0]![1];
+  expect([ihdr.readUInt32BE(0), ihdr.readUInt32BE(4), ...ihdr.subarray(8)]).toEqual([pw, ph, 8, 0, 0, 0, 0]);
+  const raw = inflateSync(chunks[1]![1]);
+  expect(raw.length).toBe((pw + 1) * ph);
+  for (let y = 0; y < ph; y += ph - 1) {
+    expect(raw[y * (pw + 1)]).toBe(0);
+    expect(new Set(raw.subarray(y * (pw + 1) + 1, (y + 1) * (pw + 1)))).toEqual(new Set([0xc0]));
+  }
+  const mtime = Bun.file(f).lastModified;
+  expect(fitImage(7, 3)).toBe(f);
+  expect(Bun.file(f).lastModified).toBe(mtime);
+});

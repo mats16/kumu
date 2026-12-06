@@ -362,14 +362,14 @@ export function usePages(p: Dict): void {
   useFont(deckFont(p));
 }
 
-export type ContextOpts = { themeFiles?: string[]; title?: string; deck?: Pick<Pages, "masters" | "layouts"> };
+export type ContextOpts = { themeFiles?: string[]; title?: string; themeFromDeck?: Pick<Pages, "masters" | "layouts"> };
 
-/** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。deck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts]。 */
+/** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。themeFromDeck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts]。 */
 export function deckContext(name = "navy", o: ContextOpts = {}): [string, Theme, Pages] {
-  const t = o.deck ? themeFrom(o.deck) : loadTheme(name, o.themeFiles);
+  const t = o.themeFromDeck ? themeFrom(o.themeFromDeck) : loadTheme(name, o.themeFiles);
   if (t === null)
     throw new OdError(`テーマ ${name} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${name}.json を書いて --theme-file で渡す）`);
-  const p: Pages = { title: o.title ?? "", ...(o.deck ?? themePages(name, t)) };
+  const p: Pages = { title: o.title ?? "", ...(o.themeFromDeck ?? themePages(name, t)) };
   usePages(p);
   useTheme(t);
   return [name, t, p];

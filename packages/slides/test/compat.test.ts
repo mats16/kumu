@@ -38,7 +38,7 @@ test("テーマのファイルがないデッキ: デッキが持つ値で組み
   const [file, t] = acme();
   const o = { copyright: "© Example", company: "Example", theme: "acme", run: "r0", assetsDirs: [ASSETS] };
   const byFile = await loadDeck(PAGE, { ...o, themeFiles: [file] });
-  const byDeck = await loadDeck(PAGE, { ...o, deck: themePages("acme", t) });
+  const byDeck = await loadDeck(PAGE, { ...o, themeFromDeck: themePages("acme", t) });
   expect(byDeck.requests).toEqual(byFile.requests);
 });
 

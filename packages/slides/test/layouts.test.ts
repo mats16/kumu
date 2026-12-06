@@ -164,7 +164,7 @@ describe("版面とフッター", () => {
     expect(isDeepStrictEqual(back.footer, t.footer)).toBe(true);
     expect(back.cover).toEqual(t.cover);
     const a = await loadDeck([COVER, PAGE], { copyright: "©", theme: "marked", themeFiles: [f], run: "r0" });
-    const b = await loadDeck([COVER, PAGE], { copyright: "©", deck: themePages("marked", t), run: "r0" });
+    const b = await loadDeck([COVER, PAGE], { copyright: "©", themeFromDeck: themePages("marked", t), run: "r0" });
     expect(b.requests).toEqual(a.requests);
   });
 
@@ -204,7 +204,7 @@ describe("版面とフッター", () => {
     expect(l.deck.dark.has(s2)).toBe(false);
     const f = themeFile(theme, "pat"), t = readTheme(f);
     const a = await loadDeck(pages, { copyright: "©", theme: "pat", themeFiles: [f], run: "r0" });
-    const b = await loadDeck(pages, { copyright: "©", theme: "pat", deck: themePages("pat", t), run: "r0" });
+    const b = await loadDeck(pages, { copyright: "©", theme: "pat", themeFromDeck: themePages("pat", t), run: "r0" });
     expect(b.requests).toEqual(a.requests);
     const light = await load([{ ...COVER, variant: 2 }], theme);
     const ds = await lint(presentationOf(light), { pageLayouts: light.deck.pageLayouts, layoutDefs: light.deck.layoutDefs });
@@ -545,9 +545,9 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     const t = readTheme(themeFile(theme, "acme"));
     const pages = themePages("acme", t);
     expect(themeFrom(pages).pageLayouts.cover.areas.logo.content).toEqual([{ type: "image", src: "logo.png" }]);
-    await expect(loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", deck: pages })).rejects.toThrow("テーマのファイル（--theme-file）と画像を置いて組み直す");
+    await expect(loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", themeFromDeck: pages })).rejects.toThrow("テーマのファイル（--theme-file）と画像を置いて組み直す");
     const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme")));
-    const l = await loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", deck: url });
+    const l = await loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", themeFromDeck: url });
     expect(kinds(l.requests, "createImage").map((v) => v.url)).toEqual(["https://example.com/logo.png"]);
   });
 

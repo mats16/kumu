@@ -46,7 +46,7 @@ test("cornerRadius はデッキの目印に残り、テーマのファイルが�
   const el = [{ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "card", title: "h", text: "b" }] }];
   const o = { copyright: "c", run: "r0", theme: "rounded" };
   const byFile = await loadDeck(el, { ...o, themeFiles: [theme(0.25)] });
-  const byDeck = await loadDeck(el, { ...o, deck: themePages("rounded", readTheme(theme(0.25))) });
+  const byDeck = await loadDeck(el, { ...o, themeFromDeck: themePages("rounded", readTheme(theme(0.25))) });
   expect(byDeck.requests).toEqual(byFile.requests);
 });
 

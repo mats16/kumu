@@ -175,7 +175,7 @@ function pageFill(p: Dict, s: Dict, scheme: Record<string, string>): Dict | null
   return null;
 }
 
-/** 表紙・扉か。地の色の値でなくテーマの枠（DARK1）で見る */
+/** 表紙・扉か。地の色の値でなくテーマの枠（DARK1）で見る。shortcut: 版面を渡さない lint では、明るい地・赤の地のパターンを本文のページと見る。直すなら Google のページに版面の名前を残す */
 function isDark(p: Dict, s: Dict, scheme: Record<string, string>): boolean {
   const c = pageFill(p, s, scheme) ?? {};
   return "themeColor" in c ? c.themeColor === "DARK1" : (hexof(c, scheme) ?? "FFFFFF") === (scheme.DARK1 ?? "1B3139");
@@ -344,7 +344,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
     const TITLE_Y = snap(selected.title.y + (selected.extends === "cover" ? COVER_TITLE_GAP : selected.extends === "section" ? SECTION_TITLE_GAP : TITLE_GAP));
     const scheme = schemeOf(p, s.slideProperties?.masterObjectId);
     const bg = hexof(pageFill(p, s, scheme), scheme) ?? "FFFFFF";
-    dark.push(isDark(p, s, scheme));
+    dark.push(selected.extends !== "page" || isDark(p, s, scheme)); // 表紙・扉のパターンの地は明るいこともあるので、版面の系統を先に見る
     const els: [Dict, Box][] = [...elementBoxes(s).values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
     const ups = new Map(ancestry(s.pageElements ?? []));
     const parts = new Set(groupLines(s.pageElements ?? []));

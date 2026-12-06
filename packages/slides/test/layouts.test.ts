@@ -206,6 +206,9 @@ describe("版面とフッター", () => {
     const a = await loadDeck(pages, { copyright: "©", theme: "pat", themeFiles: [f], run: "r0" });
     const b = await loadDeck(pages, { copyright: "©", theme: "pat", deck: themePages("pat", t), run: "r0" });
     expect(b.requests).toEqual(a.requests);
+    const light = await load([{ ...COVER, variant: 2 }], theme);
+    const ds = await lint(presentationOf(light), { pageLayouts: light.deck.pageLayouts, layoutDefs: light.deck.layoutDefs });
+    expect(ds.filter((d) => d.rule === "json/no-cover")).toEqual([]); // 明るい地の表紙も表紙と見る
     await expect(load([{ ...COVER, variant: 3 }], theme)).rejects.toThrow("表紙のパターン 3 がない（テーマの cover にあるのは 1（地: dark）, 2（地: light））");
     await expect(load([{ ...COVER, variant: 2 }])).rejects.toThrow("表紙のパターン 2 がない（テーマの cover にあるのは 1）");
   });

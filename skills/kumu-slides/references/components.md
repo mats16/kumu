@@ -349,10 +349,10 @@ When positive height remains in the body, its last image without `h` is capped t
 
 Local files can be PNG, JPEG, GIF or SVG. For `https://` images the ratio is unknown: write `w` and `h`, and `cover` is drawn locally with the overflow cut but without exact crop values. Card and list marks (`image` key) are drawn at a fixed square size.
 
-## Component files
+## Element files
 
-A file with `"kind": "component"` holds one component, to render it alone while trying it out. [component.json](../examples/gallery/component.json)
+A file with `"kind": "element"` holds one element (one component written as JSON), to render it alone while trying it out. [element.json](../examples/gallery/element.json)
 
 ```json
-{"apiVersion": "slides/v1", "kind": "component", "type": "card", "icon": "tabler:database", "title": "部品 1 つ", "text": "部品だけを確かめる", "w": 4}
+{"apiVersion": "slides/v1", "kind": "element", "type": "card", "icon": "tabler:database", "title": "部品 1 つ", "text": "要素だけを確かめる", "w": 4}
 ```

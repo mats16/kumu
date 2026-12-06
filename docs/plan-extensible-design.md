@@ -1,6 +1,8 @@
 # 計画: JSON の解釈と組み方を利用者が足せるようにする（design）
 
-状態: 段階 1〜4 を実装した（2026-12-06。下の「実装の記録」）。使い方は [designs.md](designs.md) に移した。「決めたこと」の 4 つは 2026-12-06 に決め、同じ日のレビュー（下の「レビューで直したこと」）を受けて、design の形を「JSON を JSON に書き換える段」に改めた。
+改名: design は custom components に、`kind: "component"` は `kind: "element"` に改めた（2026-12-06、[plan-custom-components.md](plan-custom-components.md)）。この文書の本文は経緯の記録なので、古い名前のまま残す。
+
+状態: 段階 1〜4 を実装した（2026-12-06。下の「実装の記録」）。使い方は [custom-components.md](custom-components.md) に移した。「決めたこと」の 4 つは 2026-12-06 に決め、同じ日のレビュー（下の「レビューで直したこと」）を受けて、design の形を「JSON を JSON に書き換える段」に改めた。
 
 ## 目的
 

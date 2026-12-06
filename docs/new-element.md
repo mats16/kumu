@@ -8,7 +8,7 @@ JSON に新しい部品や設定を足すときの流れ。Google Slides を正�
 
 ネイティブの部品の中身（表の行の伸び、破線の間隔、文字の実際の折り返し、Sheets のグラフ）は Google が決める。座標にせず、種類と内容だけを渡す。SVG は Google の描き方を真似て描く。
 
-このリポジトリに足す前に、利用者の design（[designs.md](designs.md)）で足せないかを見る。今の部品の組み合わせや既定の値の違いなら、design の部品で足せ、Google での確認も要らない。JSON にない設定、今まで使っていない Slides の属性、置く幅で組み方が変わる部品は、以下の手順でここに足す。
+このリポジトリに足す前に、利用者の custom components（[custom-components.md](custom-components.md)）で足せないかを見る。今の部品の組み合わせや既定の値の違いなら、custom components で足せ、Google での確認も要らない。JSON にない設定、今まで使っていない Slides の属性、置く幅で組み方が変わる部品は、以下の手順でここに足す。
 
 足す前に、記述がどれにあたるかを決める。
 

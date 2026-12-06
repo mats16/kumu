@@ -4,12 +4,12 @@ import { existsSync, readFileSync, watch, writeFileSync, mkdirSync } from "node:
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "@od/core/errors";
 import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
-import { PRESETS, resolveDesign, type Design } from "./design.ts";
+import { PRESETS, resolveComponents, type CustomComponents } from "./custom-components.ts";
 import { pathToFileURL } from "node:url";
 import { ApiError } from "./google/auth.ts";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "./google/build.ts";
@@ -26,15 +26,15 @@ import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
 import { readFont } from "@od/core/font";
 import { specFiles } from "./spec/files.ts";
-import { specBrief, specSchema } from "./spec/schema.ts";
+import { nearKey, specBrief, specSchema } from "./spec/schema.ts";
 import { upgradeRaw } from "./upgrade.ts";
 import type { Presentation } from "./svg.ts";
 import { deckTheme, loadTheme, useBrand, wsTheme, type Dict } from "./theme.ts";
 
-const USAGE = `usage: kumu <コマンド> [引数]
+export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   手元（Google を呼ばない）:
-    schema [--brief] [--design <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--design の部品と足したキーも入れる
+    schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
     lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（docs/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
@@ -57,20 +57,26 @@ const USAGE = `usage: kumu <コマンド> [引数]
     template <テーマ> --presentation <テンプレート>                     テーマに合わせ直す（ID は変わらない）
     template <テーマ> --from-base [<元のテンプレート>] --folder <Drive のフォルダ（その下の Themes に作る）> [--write-theme <フォルダ>]
                                                  複製して作り直す（元を渡さなければ白紙の pptx）。ID を出す
-  組むときの値:
-    --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT でも渡せる）
+  組むときの値（括弧の環境変数でも渡せる。引数が勝つ。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
+    --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
-    --theme-file <パス>  ワークスペースのテーマのファイル（何度でも）
-    --assets <フォルダ>  asset() で探すフォルダ（何度でも）
-    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts）
-    --template <フォルダ>  template save で保存したテンプレート。その masters・layouts で組み、表紙・扉の装飾も手元で描く
-    --design <名前|パス>   組み方（design）。プリセットの名前か、defineDesign で作った design を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
-                           書かなければ default。Google のデッキに名前を残し、違う design で組み直すときは --force で全ページを組む（docs/designs.md）
+    --theme-file <パス>  ワークスペースのテーマのファイル（何度でも。KUMU_THEME_FILE）
+    --assets <フォルダ>  asset() で探すフォルダ（何度でも。KUMU_ASSETS）
+    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts。KUMU_FONTS）
+    --template <フォルダ>  template save で保存したテンプレート。その masters・layouts で組み、表紙・扉の装飾も手元で描く（KUMU_TEMPLATE）
+    --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
+    --components <名前|パス>   組み方（custom components。KUMU_COMPONENTS）。プリセットの名前か、defineComponents で作った custom components を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
+                           書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（docs/custom-components.md）
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
 
-type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; design?: string | Design };
+type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; components?: string | CustomComponents };
 const BOOLS = new Set(["--brief", "--base64", "--lossless", "--force", "--text", "--no-open"]);
 const OPTIONAL = new Set(["--from-base"]);
+const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser", "--folder", "--write-theme",
+  "--copyright", "--company", "--theme-file", "--assets", "--fonts", "--template", "--components"]);
+const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-file": "KUMU_THEME_FILE", "--assets": "KUMU_ASSETS",
+  "--fonts": "KUMU_FONTS", "--template": "KUMU_TEMPLATE", "--browser": "KUMU_BROWSER", "--components": "KUMU_COMPONENTS" };
+const MANY = new Set(["--theme-file", "--assets"]);
 
 function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
@@ -80,11 +86,27 @@ function parse(argv: string[]): Args {
     else if (OPTIONAL.has(x) && (argv[i + 1] === undefined || argv[i + 1]!.startsWith("--"))) a.bools.add(x); // 値を省ける（--from-base）
     else if (x.startsWith("--")) {
       const v = argv[++i];
-      if (v === undefined) throw new OdError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new OdError(`${x} の値がない`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
+  for (const [k, e] of Object.entries(ENV)) { // 引数で渡していない値を環境変数から埋める（docs/cli.ts も同じ）
+    const v = process.env[e];
+    if (v && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
+  }
   return a;
+}
+
+/** 知らないオプションで止める（書き損じで、足した部品のないデッキを黙って組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。
+ * shortcut: コマンドに関係ないオプションは止めない。誤って渡したことで組み間違いが起きたら、コマンドごとの一覧にする。 */
+export const OPTIONS: readonly string[] = [...BOOLS, ...OPTIONAL, ...VALUES];
+function checkFlags(a: Args): void {
+  const known = [...OPTIONS];
+  for (const k of [...a.flags.keys(), ...a.bools]) {
+    if (known.includes(k)) continue;
+    const near = nearKey(k, known);
+    throw new OdError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。使えるものは引数なしの kumu で出る`);
+  }
 }
 
 const one = (a: Args, k: string): string | undefined => a.flags.get(k)?.at(-1);
@@ -102,30 +124,30 @@ const size = (a: Args): Size => {
 };
 
 function loadOpts(a: Args, theme?: string): LoadOpts {
-  const copyright = one(a, "--copyright") ?? process.env.KUMU_COPYRIGHT ?? "";
-  return { copyright, company: one(a, "--company") ?? process.env.KUMU_COMPANY ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template"),
-    ...(a.design === undefined ? {} : { design: a.design }) };
+  return { copyright: one(a, "--copyright") ?? "", company: one(a, "--company") ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme, template: one(a, "--template"),
+    ...(a.components === undefined ? {} : { components: a.components }) };
 }
 
-/** --design の値。プリセットの名前でなければ、モジュールのパスとして読む（default か design を export したもの） */
-export async function designArg(v: string): Promise<string | Design> {
+/** --components の値。プリセットの名前でなければ、モジュールのパスとして読む（default か custom components を export したもの） */
+export async function componentsArg(v: string): Promise<string | CustomComponents> {
   if (Object.hasOwn(PRESETS, v)) return v;
-  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--design ${v}: プリセットにない（${Object.keys(PRESETS).join("・")}）。自分の design はモジュールのパス（./design.mjs）で渡す`);
+  if (/\.json$/i.test(v)) throw new OdError(`--components ${v}: --components に渡すのは、defineComponents で作った .ts・.mjs・.js。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json。足した部品を使う JSON なら kumu render part.json --components ./components.ts）`);
+  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--components ${v}: プリセットにない（${Object.keys(PRESETS).join("・")}）。自分の custom components はモジュールのパス（./components.mjs）で渡す`);
   const f = resolve(v);
-  if (!existsSync(f)) throw new OdError(`--design ${v}: ファイルがない（${f}）`);
+  if (!existsSync(f)) throw new OdError(`--components ${v}: ファイルがない（${f}）`);
   let m: Record<string, unknown>;
   try {
     m = await import(pathToFileURL(f).href);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? "。Node は .ts の型を消すだけで読むので、enum・namespace・引数のプロパティは書けない（union の型か as const にする）"
-      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。design のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { Design } と satisfies Design で書く（型だけなら入れなくても動く）" : "";
-    throw new OdError(`--design ${v}: 読めない（${msg}）${hint}`);
+      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。custom components のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { CustomComponents } と satisfies CustomComponents で書く（型だけなら入れなくても動く）" : "";
+    throw new OdError(`--components ${v}: 読めない（${msg}）${hint}`);
   }
-  const d = m.default ?? m.design;
-  if (d === undefined) throw new OdError(`--design ${v}: design を export していない（export default defineDesign({ name: …, elements: {…} })）`);
-  resolveDesign(d as Design); // 組む前に、場所を付けて確かめる
-  return d as Design;
+  const d = m.default ?? m.components;
+  if (d === undefined) throw new OdError(`--components ${v}: custom components を export していない（export default defineComponents({ name: …, components: {…} })）`);
+  resolveComponents(d as CustomComponents); // 組む前に、場所を付けて確かめる
+  return d as CustomComponents;
 }
 
 const need = (a: Args, n: number): void => {
@@ -200,8 +222,6 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   if (argv[0] === "--version") return out(version);
   const a = parse(argv);
   const cmd = a.pos[0];
-  const dv = one(a, "--design");
-  if (dv !== undefined) a.design = await designArg(dv);
   let md: string | undefined;
   if (cmd === "new" && a.pos.length === 4) md = a.pos[3];
   if ((cmd === "build" || cmd === "check") && a.pos.length === 3) md = a.pos[2];
@@ -212,9 +232,15 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     process.exitCode = await docs.main(argv);
     return;
   }
+  checkFlags(a); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
+  // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
+  if (["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"].includes(cmd ?? "")) {
+    const dv = one(a, "--components");
+    if (dv !== undefined) a.components = await componentsArg(dv);
+  }
   switch (cmd) {
     case "schema":
-      return out(a.bools.has("--brief") ? specBrief(resolveDesign(a.design).schemas) : specSchema(resolveDesign(a.design).schemas));
+      return out(a.bools.has("--brief") ? specBrief(resolveComponents(a.components).schemas) : specSchema(resolveComponents(a.components).schemas));
     case "lint": {
       need(a, 2);
       const pid = one(a, "--presentation");

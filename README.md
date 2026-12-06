@@ -51,10 +51,12 @@ kumu thumbnails <Google Slides URL> --size large --lossless --out img
 kumu compare deck.json --presentation <Google Slides URL> --copyright … --out cmp   # draw locally at the size of Google's images and compare (saved in cmp/google)
 kumu compare deck.json --google cmp/google/medium --copyright … --out cmp           # compare again with the saved images (no Google calls)
 kumu schema --brief                                           # quick reference for the JSON (slides/v1)
-kumu render deck.json --copyright … --design ./acme.ts --out render   # build with your own design (default shapes, company components; docs/designs.md)
+kumu render deck.json --copyright … --components ./components.ts --out render   # build with your custom components (default shapes, company components; docs/custom-components.md)
 ```
 
 Pass the copyright notice (`--copyright`, `KUMU_COPYRIGHT`) and the company name on the cover (`--company`, `KUMU_COMPANY`) from outside on every build. The built-in themes (`blue`, `navy`, `white`) are shared by every company, so they carry neither. A theme file's `copyright` and `company` are optional: write them only when decks built with that theme need a fixed value (for example, a theme made for one company). When written, they take precedence over the values passed from outside.
+
+The other build options can also come from environment variables (`--theme-file` → `KUMU_THEME_FILE`, `--assets` → `KUMU_ASSETS`, `--fonts` → `KUMU_FONTS`, `--template` → `KUMU_TEMPLATE`, `--components` → `KUMU_COMPONENTS`, `--browser` → `KUMU_BROWSER`; documents use `KUMU_DOCS_THEME_FILE`, `KUMU_DOCS_DEFAULT_THEME`, `KUMU_DOCS_LOGO`, `KUMU_DOCS_LANG`). An argument wins over the variable. Options that can repeat take a list separated by the path delimiter (`:`, or `;` on Windows). `kumu` without arguments lists them.
 
 From the library, pass a JSON file path or a JSON value and get back the contents of a self-contained `index.html` (fonts, images and lint results embedded). When you pass a value, paths inside it and `assetsDirs` resolve from the current directory.
 
@@ -68,11 +70,11 @@ The viewer shows its controls (previous, page number, next, and the ⋮ menu) ov
 
 Change the title position, body area and footer position with the theme's `pageLayouts` and `footer`, and pick a page layout per page with `pageLayout` (built in: `page`, `image-left`, `image-right`, plus `cover` for covers and `divider` for section pages). Place cover and section decoration images in the layout's areas (`areas`) or the page background (`background`, with a translucent color laid over it by `overlay`); `"fit": "cover"` fills the frame with the image and crops it at the center. See [docs/slides-layouts.md](docs/slides-layouts.md) and `fixtures/parity/deck_layouts.json` for how to write them and examples.
 
-To change how the JSON is interpreted without changing this repository (for example, square boxes by default, or a company `callout` component), pass a design from the caller: `design` in `loadDeck`/`compileDeck`, or `--design <path>` in the CLI. A design rewrites components into the existing ones before layout, so automatic layout and the match between Google Slides and the local SVG stay the same. See [docs/designs.md](docs/designs.md) (Japanese).
+To change how the JSON is interpreted without changing this repository (for example, square boxes by default, or a company `callout` component), pass custom components from the caller: `components` in `loadDeck`/`compileDeck`, or `--components <path>` in the CLI. Custom components rewrite elements into built-in components before layout, so automatic layout and the match between Google Slides and the local SVG stay the same. See [docs/custom-components.md](docs/custom-components.md) (Japanese).
 
 Run `kumu` with no arguments to list every command. The Google token comes from `GOOGLE_OAUTH_ACCESS_TOKEN`, or else from `GOOGLE_APPLICATION_CREDENTIALS` or gcloud ADC.
 
-To have an AI agent (such as Claude Code) build slides, install the user skill [skills/kumu-slides](skills/kumu-slides/SKILL.md) (it writes the JSON, checks it with lint and WebP, and publishes to Google Slides when asked). For documents, install [skills/kumu-docs](skills/kumu-docs/SKILL.md) (it writes doc.md, builds it in Google Docs and checks it with `check`). To create or change a design (team-wide defaults and company components), install [skills/kumu-slides-design](skills/kumu-slides-design/SKILL.md) (it writes a typed design.ts, checks it with tsc and a specimen deck, and hands it to the page writers).
+To have an AI agent (such as Claude Code) build slides, install the user skill [skills/kumu-slides](skills/kumu-slides/SKILL.md) (it writes the JSON, checks it with lint and WebP, and publishes to Google Slides when asked). For documents, install [skills/kumu-docs](skills/kumu-docs/SKILL.md) (it writes doc.md, builds it in Google Docs and checks it with `check`). To create or change custom components (team-wide defaults and company components), install [skills/kumu-slides-custom-components](skills/kumu-slides-custom-components/SKILL.md) (it writes a typed components.ts, checks it with tsc and a specimen deck, and hands it to the page writers).
 
 ## Development
 

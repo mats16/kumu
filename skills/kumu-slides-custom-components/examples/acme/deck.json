@@ -1,0 +1,2 @@
+{"apiVersion": "slides/v1", "kind": "deck", "name": "acme の custom components の見本",
+ "pages": ["00-cover.json", "01-defaults.json", "02-callout.json", "03-panel.json"]}

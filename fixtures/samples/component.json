@@ -1,2 +1,0 @@
-{"apiVersion": "slides/v1", "kind": "component", "type": "card", "icon": "tabler:database", "title": "部品 1 つ",
- "text": "kind component のファイルは、型のないページに置いて部品だけを確かめる", "w": 4}

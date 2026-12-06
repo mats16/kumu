@@ -2,7 +2,7 @@
 // kumu-docs の CLI。doc.md（markdown）を Google Docs に組み、組んだ文書を確かめる。
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { FONT, MONO_DEFAULT, needBrand } from "@od/core/brand";
 import { OdError } from "@od/core/errors";
 import { pyRound } from "@od/core/py";
@@ -15,7 +15,7 @@ import { lintDoc, RULES, type Diagnostic } from "./lint.ts";
 import { fromMd, omitMeta, readMd, type MdOpts } from "./md.ts";
 import { API_VERSION, DEFAULT_NOTE, readTheme, STANDARD, themeIndex } from "./theme.ts";
 
-const USAGE = `usage: kumu-docs <コマンド> [引数]
+export const USAGE = `usage: kumu-docs <コマンド> [引数]
   kumu-docs --version
   手元（Google を呼ばない）:
     themes                                    テーマの名前と説明（--theme-file で渡したものと standard）
@@ -29,31 +29,44 @@ const USAGE = `usage: kumu-docs <コマンド> [引数]
                                                       JSON・テキスト・lint・PDF（pdftoppm があればページの画像も）、doc.md と組んだ文書の照合、
                                                       テンプレートとの照合、元の文書との骨組みの比較。要修正があれば 1 で終わる
     export <文書> <出力.docx か .pdf>                 Word か PDF で書き出す（相手が Word を求めたときだけ）
-  doc.md を省くと ./doc.md。組むときの値:
-    --copyright <文>     フッターの著作権表示（KUMU_COPYRIGHT でも渡せる）
-    --theme-file <パス>  テーマのファイル（何度でも。ファイルの名前がテーマの名前）
-    --default-theme <名前>  doc.md に theme: がないときのテーマ
-    --assets <フォルダ>  doc.md のフォルダにない画像を探すフォルダ（何度でも）
-    --logo <URL かパス>  表紙のロゴ
-    --lang <言語>        図表の題と出典の言語（既定 ja）`;
+  doc.md を省くと ./doc.md。組むときの値（括弧の環境変数でも渡せる。引数が勝つ。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
+    --copyright <文>     フッターの著作権表示（KUMU_COPYRIGHT）
+    --theme-file <パス>  テーマのファイル（何度でも。ファイルの名前がテーマの名前。KUMU_DOCS_THEME_FILE）
+    --default-theme <名前>  doc.md に theme: がないときのテーマ（KUMU_DOCS_DEFAULT_THEME）
+    --assets <フォルダ>  doc.md のフォルダにない画像を探すフォルダ（何度でも。KUMU_ASSETS）
+    --logo <URL かパス>  表紙のロゴ（KUMU_DOCS_LOGO）
+    --lang <言語>        図表の題と出典の言語（既定 ja。KUMU_DOCS_LANG）`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
+// テーマのファイルはスライドと形が違うので、文書だけの値は KUMU_DOCS_ にする
+const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--theme-file": "KUMU_DOCS_THEME_FILE", "--default-theme": "KUMU_DOCS_DEFAULT_THEME",
+  "--assets": "KUMU_ASSETS", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG" };
+const MANY = new Set(["--theme-file", "--assets"]);
+const BOOLS = new Set(["--force", "--version"]);
+const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out"]);
+export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i]!;
-    if (x === "--force" || x === "--version") a.bools.add(x);
+    if (BOOLS.has(x)) a.bools.add(x);
     else if (x.startsWith("--")) {
+      // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
+      if (!VALUES.has(x)) throw new OdError(`知らないオプション: ${x}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);
       const v = argv[++i];
-      if (v === undefined) throw new OdError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new OdError(`${x} の値がない`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
+  }
+  for (const [k, e] of Object.entries(ENV)) { // 引数で渡していない値を環境変数から埋める（slides/src/cli.ts も同じ）
+    const v = process.env[e];
+    if (v && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
   }
   return a;
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
 const mdOpts = (a: Args): MdOpts => ({ themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
-const copyright = (a: Args) => one(a, "--copyright") ?? process.env.KUMU_COPYRIGHT ?? "";
+const copyright = (a: Args) => one(a, "--copyright") ?? "";
 const say = (s: string) => process.stdout.write(s + "\n");
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w}\n`));
 

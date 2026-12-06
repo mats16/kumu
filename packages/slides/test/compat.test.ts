@@ -160,7 +160,7 @@ test("new: 複製前に確認できなかったアイコンは同じ実行では
     if (url.includes("/copy?")) { copies++; return Response.json({ id: "created" }); }
     if (url.endsWith(":batchUpdate")) { batches++; return Response.json({}); }
     if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
-    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} }); // 前に組んだ design（複製したばかりなのでない）
+    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} }); // 前に組んだ custom components（複製したばかりなのでない）
     if (init.method === "PATCH") {
       if (JSON.parse(String(init.body)).trashed) trashed++;
       return Response.json({});

@@ -4,10 +4,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COPYRIGHT_PT, RULE, TEXT, WHITE } from "@od/core/brand";
-import { contrast, lum } from "@od/core/color";
-import { OdError } from "@od/core/errors";
-import { state as text } from "@od/core/text";
+import { COPYRIGHT_PT, RULE, TEXT, WHITE } from "kumu-core/brand";
+import { contrast, lum } from "kumu-core/color";
+import { OdError } from "kumu-core/errors";
+import { state as text } from "kumu-core/text";
 import { BG, BLANK, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
 import { type FetchInit, net } from "../src/google/net.ts";
 import { DRIVE, GSLIDES, SLIDES, UPLOAD } from "../src/google/request.ts";
@@ -160,7 +160,7 @@ describe("期待値と同じ", () => {
   for (const name of ["blue", "navy", "white", "navy+variants"])
     test(`specimen ${name}`, async () => {
       const c = spec[name];
-      text.phrases.clear(); // 文節は @od/core/budoux で分ける
+      text.phrases.clear(); // 文節は kumu-core/budoux で分ける
       let d;
       if (c.theme) d = await specimen("navy", c.theme, c.origin, { run: "r0", today: "2026-01-01" }); // 表紙・扉のパターンはテーマから
       else d = await specimen(name, theme(name), [], { run: "r0", today: "2026-01-01" });

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { state } from "@od/core/text";
+import { state } from "kumu-core/text";
 import { COLOR_NAMES } from "../src/consts.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { toSvg, type TextFrame } from "../src/svg.ts";

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as slides from "kumu";
-import * as core from "@od/core";
+import * as core from "kumu-core";
 import { guard, pptxOf } from "../src/google/drive.ts";
 import { setToken } from "../src/google/auth.ts";
 import { config, request } from "../src/google/request.ts";

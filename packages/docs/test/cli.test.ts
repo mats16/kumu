@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { net } from "kumu/google";
 import { main as kumu } from "../../slides/src/cli.ts";
 import { isDoc, main, OPTIONS, USAGE } from "../src/cli.ts";

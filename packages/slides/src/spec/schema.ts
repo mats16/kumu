@@ -1,6 +1,6 @@
 // JSON のページの形（slides/v1）: 部品・ページ・デッキのキーと型、型を確かめる spec_check、JSON Schema（spec_schema）、早見表（spec_brief）、raw の書き換え（spec_upgrade）。
 // build_slides.py の SPEC_EL〜SPEC_TYPES・spec_ok・spec_check・SPEC_UNIT・spec_brief・spec_schema・spec_promoted・spec_from_deck・spec_out_hits・spec_upgrade を写した。
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_NAMES, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM_KEYS, NUM_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
 import { show } from "./py.ts";
 import { briefRoleColors, colorToRole, COLOR_KEYS, schemaRoleColors, ROLE_COLOR_NAMES } from "./colors.ts";

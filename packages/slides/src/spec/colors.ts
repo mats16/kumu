@@ -1,5 +1,5 @@
 // slides/v1: 色を使い方の名前で書く。Deck・テーマの枠では内部の名前を使うので、読むときに直す。
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { COLOR_NAMES, ROLE_COLORS, ROLE_COLOR_NAMES } from "../consts.ts";
 
 export { ROLE_COLORS, ROLE_COLOR_NAMES };

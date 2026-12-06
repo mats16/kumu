@@ -1,5 +1,5 @@
 // 公開する npm パッケージを dist/npm に組む（bun tools/build_npm.ts）。npm publish はこのフォルダか、npm pack の tarball から行う。
-// 依存（非公開の @od/core も）はまとめて JS に入れ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。入れたものの許諾は THIRD_PARTY_LICENSES.md に書く。
+// 依存（非公開の kumu-core も）はまとめて JS に入れ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。入れたものの許諾は THIRD_PARTY_LICENSES.md に書く。
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeLicenses } from "./licenses.ts";
@@ -16,7 +16,7 @@ async function bundle(entrypoints: string[], target: "node" | "browser"): Promis
 await bundle(["index.ts", "cli.ts"], "node");
 await bundle(["compile-deck.ts", "viewer.ts"], "browser");
 
-// 型は tsc で書き、@od/core と .ts の import を、パッケージの中の .js に向け直す
+// 型は tsc で書き、kumu-core と .ts の import を、パッケージの中の .js に向け直す
 const tsconfig = join(root, "tmp/tsconfig.npm.json");
 writeFileSync(tsconfig, JSON.stringify({
   extends: "../tsconfig.json",
@@ -30,11 +30,11 @@ const unresolved: string[] = [];
 for (const f of readdirSync(types, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".d.ts"))) {
   const p = join(types, f), up = "../".repeat(f.split("/").length - 1);
   const declaration = readFileSync(p, "utf8")
-    .replace(/(["'])@od\/core\/([\w-]+)\1/g, `$1${up}core/src/$2.js$1`)
-    .replace(/(["'])@od\/core\1/g, `$1${up}core/src/index.js$1`)
+    .replace(/(["'])kumu-core\/([\w-]+)\1/g, `$1${up}core/src/$2.js$1`)
+    .replace(/(["'])kumu-core\1/g, `$1${up}core/src/index.js$1`)
     .replace(/(["'])(\.\.?\/[^"']+)\.ts\1/g, "$1$2.js$1");
   writeFileSync(p, declaration);
-  if (/(from |import\()["'](@od\/core|[^"']*\.ts["'])/.test(declaration)) unresolved.push(p);
+  if (/(from |import\()["'](kumu-core|[^"']*\.ts["'])/.test(declaration)) unresolved.push(p);
 }
 if (unresolved.length) throw new Error(`向け直していない import がある:\n${unresolved.join("\n")}`);
 

@@ -1,7 +1,7 @@
 // presentations.get の形のデッキを、1 ページずつ SVG にする（DOM もファイルもネットも使わない。node でもブラウザでも同じに動く）。
 // 行・ベースライン・字の書体は scene.ts が決め、ここは描くだけ（CLI の画像とブラウザーが同じ行になる）。
-import type { Metrics } from "@od/core/font";
-import { chars } from "@od/core/py";
+import type { Metrics } from "kumu-core/font";
+import { chars } from "kumu-core/py";
 import { CELL_X, CELL_Y, Faces, type Glyphs, LINE, drawSize, layoutText, paragraphs, pt, shapeTextFrame, size, tableCells, type Piece } from "./scene.ts";
 
 export { pt };

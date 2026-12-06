@@ -1,8 +1,8 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
 import { basename, cwd, dirname, isAbsolute, join, relative } from "#host";
-import { OdError } from "@od/core/errors";
-import { chars } from "@od/core/py";
-import type { Part, Parts } from "@od/core/text";
+import { OdError } from "kumu-core/errors";
+import { chars } from "kumu-core/py";
+import type { Part, Parts } from "kumu-core/text";
 import { API_VERSION, GAP_BODY, KINDS, ROLE, SUB } from "../consts.ts";
 import { BUILTIN, LEAD_GAP, pageLayoutOf, snap, type Area, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";

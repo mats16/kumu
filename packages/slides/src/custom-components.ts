@@ -1,6 +1,6 @@
 // 利用者が足せる組み方（custom components）。JSON の部品を、組む前に今の JSON の部品へ書き換える（docs/custom-components.md）。
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は custom components によらない。
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
 import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type SpecEl, type Ty, type Types } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";

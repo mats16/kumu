@@ -1,11 +1,11 @@
 // ページを組む要求（batchUpdate）を貯める Deck。Google の API は呼ばない。
 // 部品のメソッドは (ページ, 引数の dict) で呼ぶ。引数の名前は解いた形の els の call と同じ（spec が d[call](sid, kw) で呼ぶ）。
 import { fitImage, resolve } from "#host";
-import { lum } from "@od/core/color";
-import { COPYRIGHT_PT, FONT, TEXT, WHITE } from "@od/core/brand";
-import { OdError } from "@od/core/errors";
-import { strip, sum } from "@od/core/py";
-import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "@od/core/text";
+import { lum } from "kumu-core/color";
+import { COPYRIGHT_PT, FONT, TEXT, WHITE } from "kumu-core/brand";
+import { OdError } from "kumu-core/errors";
+import { strip, sum } from "kumu-core/py";
+import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "kumu-core/text";
 import {
   ALIGN, BAND_PAD_X, BG, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNER_RADIUS, CORNERS, EMPH_PT, HEAD, INSET, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY,
   RED_TEXT, RULE, SHAPES, SITE, SUB, SUB_ON_NAVY, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
@@ -729,7 +729,7 @@ export class Deck {
   }
 }
 
-/** make でデッキを組み、finish まで済ませる。文節の切れ目は @od/core/text の state.phrases にあるものを使う（phrasePrefetch は呼ぶ側が先に回す）。 */
+/** make でデッキを組み、finish まで済ませる。文節の切れ目は kumu-core/text の state.phrases にあるものを使う（phrasePrefetch は呼ぶ側が先に回す）。 */
 export function makeDeck(make: (d: Deck) => void, name: string, o: { run?: string; radius?: number } = {}): Deck {
   const d = new Deck(name, o);
   for (const w of state.layoutWarns) d.warn(w);

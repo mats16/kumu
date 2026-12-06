@@ -35,7 +35,7 @@ GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Tr
 | `THIRD_PARTY_LICENSES.md` | 単体バイナリに同梱した依存と Bun の許諾、target ごとの SPDX の式、LGPL の部品を組み直す手順（wheel にも入れる。npm の tarball には Bun を除いた版を入れる。[licenses.md](licenses.md)） |
 | `bun-runtime-<target>.txt` | バイナリに埋め込んだ Bun の `--revision` と SHA-256 |
 
-npm の tarball は依存を持たない。非公開の `@od/core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/slides/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
+npm の tarball は依存を持たない。非公開の `kumu-core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/slides/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
 
 Windows は、使う人が出てから足す。
 
@@ -96,7 +96,7 @@ PyPI・TestPyPI は同じファイル名を上書きできない。単にジョ�
 3. 公開済みのファイルと SHA が一致していれば、未公開の wheel **だけ**を別の空フォルダへコピーする。対象プロジェクトのアップロード権限を持つ人が、`uvx twine upload --repository-url <URL> <未公開フォルダ>/*.whl` で残りを出す。URL は TestPyPI が `https://test.pypi.org/legacy/`、PyPI が `https://upload.pypi.org/legacy/`。これはローカルからの手動復旧なので、GitHub の Trusted Publisher では認証できず、対象索引の API トークンなどの認証が別途必要。
 4. 版別 JSON に 3 つとも同じ SHA で揃ったことを再確認する。`pypi-install` は失敗した `pypi` に依存してスキップされるので、workflow と同じ `uvx`・空の venv の `pip` の点検を 3 つの OS・CPU で行い、対象タグの版が動くことを確認して復旧を記録する。
 
-`kumu-docs`（`packages/docs`）は `private: true` で、パッケージとしては公開しない。中身は、kumu の CLI が頭に `apiVersion: docs/v1` と書いた doc.md を受けたときに読むので、kumu の npm（別のチャンク）・単体バイナリ・wheel に入る。kumu-docs を単独で公開するときは、kumu-docs が読む kumu の `google`（認証・取り直し・Drive）を `@od/core` に移し、まとめ方（`tools/build_npm.ts`）・公開手順・Trusted Publisher を設定する。
+`kumu-docs`（`packages/docs`）は `private: true` で、パッケージとしては公開しない。中身は、kumu の CLI が頭に `apiVersion: docs/v1` と書いた doc.md を受けたときに読むので、kumu の npm（別のチャンク）・単体バイナリ・wheel に入る。kumu-docs を単独で公開するときは、kumu-docs が読む kumu の `google`（認証・取り直し・Drive）を `kumu-core` に移し、まとめ方（`tools/build_npm.ts`）・公開手順・Trusted Publisher を設定する。
 
 ## macOS でのダウンロード
 

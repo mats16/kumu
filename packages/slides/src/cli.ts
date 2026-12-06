@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
-import { OdError } from "@od/core/errors";
+import { OdError } from "kumu-core/errors";
 import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
 import { PRESETS, resolveComponents, type CustomComponents } from "./custom-components.ts";
 import { pathToFileURL } from "node:url";
@@ -24,7 +24,7 @@ import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlSlides, imageResolver }
 import { createDeck } from "./create.ts";
 import { renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
-import { readFont } from "@od/core/font";
+import { readFont } from "kumu-core/font";
 import { specFiles } from "./spec/files.ts";
 import { nearKey, specBrief, specSchema } from "./spec/schema.ts";
 import { upgradeRaw } from "./upgrade.ts";

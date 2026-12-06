@@ -3,9 +3,9 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { FONT, MONO_DEFAULT } from "@od/core/brand";
-import { OdError } from "@od/core/errors";
-import { readFont, type Metrics } from "@od/core/font";
+import { FONT, MONO_DEFAULT } from "kumu-core/brand";
+import { OdError } from "kumu-core/errors";
+import { readFont, type Metrics } from "kumu-core/font";
 import { toSvg, type Presentation, type ResolveImage } from "./svg.ts";
 import { RESVG_WASM, WEBP_DEC_WASM, WEBP_WASM } from "./assets.ts";
 

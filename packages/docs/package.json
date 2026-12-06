@@ -9,7 +9,7 @@
   "bin": { "kumu-docs": "./src/cli.ts" },
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
-    "@od/core": "workspace:*",
+    "kumu-core": "workspace:*",
     "kumu": "workspace:*"
   }
 }

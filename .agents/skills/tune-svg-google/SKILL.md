@@ -36,7 +36,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 | 層 | 差の例 | 直す場所 | Google の画像 |
 |---|---|---|---|
 | svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `svg.ts` | 取り直さない |
-| engine | 行の切れ目、ベースライン、行間、表の行の伸び、禁則・kern | `scene.ts`（字幅は `@od/core/font`） | 取り直さない |
+| engine | 行の切れ目、ベースライン、行間、表の行の伸び、禁則・kern | `scene.ts`（字幅は `kumu-core/font`） | 取り直さない |
 | design | 要素の位置・大きさ自体が違う（両方に同じずれがあれば、差には出ない） | `spec/`・`deck.ts`・`theme.ts` | 取り直す（下の 5） |
 | google | Google だけが足すもの（ページ番号の枠など） | 直さない。`notes` に書く | — |
 

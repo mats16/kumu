@@ -2800,6 +2800,241 @@
    ],
    "additionalProperties": false
   },
+  "el_flow": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "flow"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "nodes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "edges の from・to と、flow の外の arrow で指す名前（ページの中の id と重ねない）"
+       },
+       "text": {
+        "type": "string",
+        "description": "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       "fontSize": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "文字の大きさ（pt）"
+       },
+       "color": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "bold": {
+        "type": "boolean"
+       },
+       "align": {
+        "enum": [
+         "left",
+         "center",
+         "right"
+        ]
+       },
+       "mono": {
+        "type": "boolean"
+       },
+       "padding": {
+        "type": "number",
+        "minimum": 0,
+        "description": "箱の端と文字の間（in）"
+       },
+       "fill": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "shape": {
+        "enum": [
+         "rectangle",
+         "round-rectangle",
+         "pill"
+        ]
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "箱（tag）。座標は書かず、edges の向きから左から右へ段に分けて置く（段の中は書いた順に上から）。幅は本文の幅を段の数で分け、文字の 1 行（<br> で分けた行）が 1 段の幅に収まらなければ止まる"
+    },
+    "edges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "from",
+       "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "type": "string",
+        "description": "出るノードの id。\"<id>.<辺>\" で出る辺を選べる（to にも辺を書く。辺は top・bottom・left・right）"
+       },
+       "to": {
+        "type": "string",
+        "description": "入るノードの id（from に辺を書いたら、こちらにも \"<id>.<辺>\" で書く）"
+       },
+       "color": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "arrowhead": {
+        "type": "boolean",
+        "description": "矢じり（既定 true）"
+       },
+       "dash": {
+        "type": "boolean"
+       },
+       "lineWidth": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "label": {
+        "type": "string",
+        "description": "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       "labelSide": {
+        "enum": [
+         "top",
+         "bottom",
+         "left",
+         "right"
+        ],
+        "description": "札の置き場所。横の線は top（既定）か bottom、縦の線は right（既定）か left"
+       },
+       "num": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ノードをつなぐ矢印。経路は flow が決める（隣の段はまっすぐか折れ線、戻る矢印と段を飛ばす矢印は、同じ段のノードをよけて外を回る）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "nodes",
+    "edges"
+   ],
+   "additionalProperties": false
+  },
   "page_page": {
    "type": "object",
    "properties": {
@@ -3444,6 +3679,9 @@
     },
     {
      "$ref": "#/$defs/el_frame"
+    },
+    {
+     "$ref": "#/$defs/el_flow"
     }
    ]
   },

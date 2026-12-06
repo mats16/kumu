@@ -16,7 +16,7 @@
 - 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_LIVE_FOLDER`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。
 - 非互換: appProperties のキーを `dslides_slide_revision`・`dslides_doc_body`・`dslides_doc_fonts` から `kumu_slide_revision`・`kumu_doc_body`・`kumu_doc_fonts` に改めた。古いキーは読まないので、0.2 までに組んだデッキ・文書の次の build は、画面での修正を確かめない（画面で直したものは先に原稿へ戻す）。Python 版のキー（`slides_py_revision`・`docs_py_body`・`docs_py_fonts`）を見て止める処理と、それを読む処理も外した。
 - 非互換: SVG の属性 `data-od-*`（`data-od-id`・`data-od-path`・`data-od-file`・`data-od-w`・`data-od-max`・`data-od-font`・`data-od-state`）を `data-kumu-*` に改めた。SVG の要素から JSON に戻るアプリは、読む属性の名前を変える。`kumu html` のページの `#od-root`・`#od-data` も `#kumu-root`・`#kumu-data` に、ブラウザーで組むときの `fit: cover` の仮の画像のパス `/od-slides-fit/` も `/kumu-slides-fit/` に変わった。
-- 表の空のセルの高さを、Google と同じく既定の 14 pt の 1 行として見込む（#29）。ガントの見出し行が見込みより伸び、バー・節目・今日の線が表の行とずれていた。空のセルのある表とガントのページは、ページのハッシュが変わり、次の build で 1 度組み直す（コメントの位置は外れる）。
+- 表の空のセルの高さを、Google と同じく既定の 14 pt の 1 行として見込む（#29）。行より長い英単語は新しい行から折り返し、セルの上下の余白と最終行の高さも描画に合わせる。ガントの見出し行が見込みより伸び、バー・節目・今日の線が表の行とずれていた。影響する表とガントのページは、ページのハッシュが変わり、次の build で 1 度組み直す（コメントの位置は外れる）。
 - 書体を置く既定のフォルダを `~/.cache/d2slides/fonts` から `~/.cache/kumu/fonts` に移した。古いフォルダは読まないので、初めの描画で書体を取り直す（古いフォルダは消してよい）。
 
 同じタグから、単体バイナリ（GitHub Releases）と npm の `@mats16/kumu`、PyPI の `kumu`（wheel）を出す。バイナリはスキルにも git にも入れない。

@@ -62,7 +62,13 @@ export function flow(t: string[], ws: number[], avail: number, cur = 0.0, forced
       cur = 0.0;
       if (t[a] === "\n" || t[a] === "\v") continue;
     }
-    const parts: [number, number][] = sumRange(ws, a, z) > avail + 1e-9 ? Array.from({ length: z - a }, (_, i) => [a + i, a + i + 1]) : [[a, z]];
+    const split = sumRange(ws, a, z) > avail + 1e-9;
+    // 行より長い語も、描画と同じく次の行の頭に送ってから字で切る
+    if (split && cur > 0 && !isSpace(t[a]!)) {
+      n += 1;
+      cur = 0.0;
+    }
+    const parts: [number, number][] = split ? Array.from({ length: z - a }, (_, i) => [a + i, a + i + 1]) : [[a, z]];
     for (const [k, e] of parts) {
       const w = sumRange(ws, k, e);
       if (cur + w > avail + 1e-9 && cur > 0) {

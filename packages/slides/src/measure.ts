@@ -160,7 +160,7 @@ export function tableH(widths: number[], rows: unknown[][], size = 11, rowH: num
     const avail = sum(widths.slice(c, c + cs)) - 2 * INSET - (d.bullets ? (size * 1.3) / 72 : 0);
     const parts = cellParts(d);
     // 空セルは Deck.table が書式を付けないので、drawTable と同じく既定の 14 pt と上下 7.2 pt の余白で測る
-    const h = specPlain(parts) ? 0.16 + specTextH(parts, avail, size, 120, 0, monoCols.includes(c) && !head, head || (firstCol && c === 0)) : (14 * 1.2 + 2 * 7.2) / 72;
+    const h = specPlain(parts) ? 0.2 + specTextH(parts, avail, size, 120, 0, monoCols.includes(c) && !head, head || (firstCol && c === 0), true) : (14 * 1.2 + 2 * 7.2) / 72;
     hs[r + rs - 1]! += Math.max(h - sum(hs.slice(r, r + rs)), 0);
   }
   return sum(hs);
@@ -182,7 +182,7 @@ export const specPlain = (parts: Parts): string => (typeof parts === "string" ? 
 const stripNl = (s: string): string => s.replace(/^\n+|\n+$/g, "");
 
 /** parts の文字の高さの見込み（in）。 */
-export function specTextH(parts: Parts, avail: number, size: number, spacing: number | null = null, gap = 0, mono = false, bold = false): number {
+export function specTextH(parts: Parts, avail: number, size: number, spacing: number | null = null, gap = 0, mono = false, bold = false, cell = false): number {
   const paras: [string, number, boolean][][] = [[]];
   for (const p of list(parts)) {
     const [t, sz, b] = typeof p === "string" ? [p, size, bold] : [p[0], p[1].size ?? size, p[1].bold ?? bold];
@@ -193,7 +193,7 @@ export function specTextH(parts: Parts, avail: number, size: number, spacing: nu
   }
   const full = paras.map((q) => q.map(([t]) => t).join("")).join("\n");
   const sp = spacing || (estLines(stripNl(full), avail, size, mono, allBold(parts, bold)) > 1 ? 125 : 100);
-  let h = 0;
+  let h = 0, lastExtra = 0;
   for (const q of paras) {
     const sizes = q.filter(([t]) => t).map(([, sz]) => sz);
     const big = Math.max(...(sizes.length ? sizes : [size]));
@@ -202,8 +202,10 @@ export function specTextH(parts: Parts, avail: number, size: number, spacing: nu
       ? runLines(q, avail, mono)
       : estLines(q.map(([t]) => t).join("") || " ", avail, big, mono, pb);
     h += (((n * big * 1.2 * (big >= 2 * size ? 100 : sp)) / 100) / 72);
+    lastExtra = big >= 2 * size ? 0 : big * 1.2 * (sp / 100 - 1) / 72;
   }
-  return h + (gap / 72) * (paras.length - 1);
+  // 表では描画と同じく、最後の行の行間による増分を高さに数えない
+  return h + (gap / 72) * (paras.length - 1) - (cell ? lastExtra : 0);
 }
 
 const isAscii = (c: string | undefined): boolean => c !== undefined && c >= "!" && c <= "~";

@@ -402,7 +402,9 @@ export class SpecPage {
     tags.forEach((t, i) => {
       const size = t.fontSize ?? 11, parts = specMd(t.text, RED_TEXT, `${loc}.nodes[${i}]`);
       const center = (t.align ?? "center") === "center";
-      const pad = center || t.shape === "ellipse" ? INSET : Math.max(t.padding ?? size / 72, INSET);
+      const pad = center || t.shape === "ellipse" ? INSET : boxTextPad(parts, size, t.padding ?? null);
+      // 見積もりと描画が、run の文字サイズから決まる同じ余白を使う。
+      if (!center && t.shape !== "ellipse") t.padding = pad;
       const need = specTextW(parts, size, t.mono ?? false, t.bold ?? true) + 2 * pad;
       if (need > cw + 0.01)
         throw new OdError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`

@@ -106,6 +106,8 @@ test.each(["left", "right"])("辺を指定した U 字は、横にも flow の�
 test.each([
   { text: "{48:LONGWORD}" },
   { text: "LONGWORD", align: "left", padding: 0.8 },
+  { text: "{48:A}", align: "left" },
+  { text: "{48:A}", align: "right" },
 ])("ノードの run の文字サイズと左右の余白も、列の幅に入らなければ止める: %#", async (node) => {
   await expect(build([{ type: "flow", w: 4, nodes: [{ id: "a", ...node }, { id: "b", text: "B" }], edges: [{ from: "a", to: "b" }] }]))
     .rejects.toThrow("の 1 行が、1 段の幅");

@@ -388,8 +388,7 @@ export class SpecPage {
     const route = ends.map(([[a, sa], [b, sb]], k): string => {
       if (sa || sb) return sa === sb ? sa! : "sided";
       const horizontalLabel = has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide);
-      if (!back.has(k) && rank[b]! - rank[a]! === 1)
-        return horizontalLabel && [a, b].some((i) => cols[rank[i]!]!.length > 1) ? "around-top" : "next";
+      if (!back.has(k) && rank[b]! - rank[a]! === 1) return "next";
       const side = back.has(k) ? "bottom" : "top", other = side === "bottom" ? "top" : "bottom";
       const clear = (s: string): boolean => [a, b].every((i) => cols[rank[i]!]!.at(s === "top" ? 0 : -1) === i);
       if (clear(side)) return side;
@@ -399,7 +398,7 @@ export class SpecPage {
     const gaps = Array.from({ length: nr - 1 }, (_, r) => Math.max(GAP_ARROW, ...edges.flatMap((g, k) => {
       const [[a, sa], [b, sb]] = ends[k]!;
       const facing = rank[a]! < rank[b]! ? sa === "right" && sb === "left" : sa === "left" && sb === "right";
-      const around = route[k]!.startsWith("around-");
+      const around = route[k]!.startsWith("around-") || (route[k] === "next" && has(g, "label") && TB.includes(g.labelSide) && [a, b].some((i) => cols[rank[i]!]!.length > 1));
       if (Math.abs(rank[b]! - rank[a]!) !== 1 || Math.min(rank[a]!, rank[b]!) !== r || !(route[k] === "next" || facing || around)) return [];
       const straight = cols[r]!.length === 1 && cols[r + 1]!.length === 1; // 1 つだけの段どうしは中央がそろう
       const tip = (g.arrowhead ?? true) ? HEAD_IN * (g.lineWidth ?? 1.25) : 0;
@@ -431,6 +430,12 @@ export class SpecPage {
       c.forEach((i, j) => out[i] = [tags[i]!, x, (body - ch[r]!) / 2 + j * (rh[r]! + GAP), cw, rh[r]!]);
       x += cw + (gaps[r] ?? 0);
     });
+    ends.forEach(([[a], [b]], k) => {
+      // 横の区間が既にあれば直線を保ち、実際に折れる辺だけ外側へ回す。
+      if (route[k] === "next" && has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide)
+        && Math.abs(out[a]![2] + out[a]![4] / 2 - out[b]![2] - out[b]![4] / 2) > 0.01) route[k] = "around-top";
+    });
+    let outerTop = 0, outerBottom = body;
     const arrows = edges.map((g, k) => {
       const [[ai, sa], [bi, sb]] = ends[k]!;
       // flow の外の id で辺の意味が変わらないよう、解いた両端をそのまま渡す。
@@ -447,18 +452,34 @@ export class SpecPage {
         const hx = tx + (forward ? -gaps[rank[bi]! - 1]! / lane : gaps[rank[bi]!]! / lane);
         const side = route[k] === "around-bottom" ? "bottom" : "top", radius = has(g, "num") ? rad : 0;
         if (has(g, "label")) a.labelSide = g.labelSide ?? side;
-        const lab = has(g, "label") ? this.arrowLabel(a, `${loc}.edges[${k}]`, 0, 0, true, radius, false) : null;
-        const clearance = U_GAP + Math.max(radius, lab ? side === "bottom" ? -lab[1] : lab[1] + lab[3] : 0);
-        const y = side === "bottom" ? body + clearance : -clearance;
+        const lab = has(g, "label") ? this.arrowLabel(a, `${loc}.edges[${k}]`, 0, 0, TB.includes(a.labelSide), radius, false) : null;
+        const low = Math.min(-radius, lab?.[1] ?? 0), high = Math.max(radius, lab ? lab[1] + lab[3] : 0);
+        const verticalRoom = lab && has(g, "num") && !TB.includes(a.labelSide) ? 2 * (radius + NUM_END) + lab[3] + 2 * MARK_CLEAR : 0;
+        // 札の実寸を含む帯を共有して確保し、別の外回りの札と同じ場所を使わない。
+        const y = side === "bottom" ? outerBottom + U_GAP + Math.max(-low, verticalRoom) : outerTop - U_GAP - Math.max(high, verticalRoom);
+        if (side === "bottom") outerBottom = y + high; else outerTop = y + low;
         a._path = [[sx, ay + ah / 2], [gx, ay + ah / 2], [gx, y], [hx, y], [hx, by + bh / 2], [tx, by + bh / 2]];
       }
       return a;
     });
     // 札・番号・U 字の範囲は、実際に引く処理で測る。後続の部品をよけて U 字が伸びないよう、深さもここで確定する。
-    const probe = new SpecPage(this.base ?? "", this.bg);
-    out.forEach(([t, nx, ny, nw, nh], i) => probe.place(t, nx, ny, nw, nh, `${loc}.nodes[${i}]`));
-    arrows.forEach((a, i) => probe.arrows.push([a, `${loc}.edges[${i}]`, [0, 0], null]));
-    probe.connectArrows();
+    const probeArrows = (outside: boolean): SpecPage => {
+      const p = new SpecPage(this.base ?? "", this.bg);
+      out.forEach(([t, nx, ny, nw, nh], i) => p.place(t, nx, ny, nw, nh, `${loc}.nodes[${i}]`));
+      arrows.forEach((a, i) => { if (outside || !a._path) p.arrows.push([a, `${loc}.edges[${i}]`, [0, 0], null]); });
+      p.connectArrows();
+      return p;
+    };
+    if (arrows.some((a) => a._path)) {
+      // 自然な経路の札を実際に置き、外回りの帯をその外へ確保する。
+      const natural = probeArrows(false);
+      const top = Math.min(0, ...natural.placed.map(([, , [, y]]) => y));
+      const bottom = Math.max(body, ...natural.placed.map(([, , [, y, , h]]) => y + h));
+      arrows.forEach((a) => {
+        if (a._path) for (const i of [2, 3]) a._path[i][1] += a._path[i][1] < 0 ? top : bottom - body;
+      });
+    }
+    const probe = probeArrows(true);
     arrows.forEach((a, i) => {
       const u = probe.uEnds(a);
       if (!u) return;

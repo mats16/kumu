@@ -143,6 +143,43 @@ test.each([false, true].flatMap((skip) => [undefined, "top", "bottom"].flatMap((
     }
   });
 
+test.each(["left", "right"].flatMap((labelSide) => [false, true].map((skip) => ({ labelSide, skip }))))(
+  "番号付きの外回りの左右の札は、縦の区間に置ける: %#", async ({ labelSide, skip }) => {
+    const nodes = ["s1", "s2", "m1", "m2", "t1", "t2"];
+    const edges = [{ from: "s1", to: "m2" }, { from: "m2", to: "t2" }, { from: "s2", to: "m1" }, { from: "m1", to: "t1" },
+      { from: skip ? "s2" : "t1", to: skip ? "t1" : "s2", label: "Retry", labelSide, num: 1 }];
+    const { at } = await build([{ type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges }]);
+    const prefix = `p${n}.json.body[0]`, label = box(at(`${prefix}.edges[4].label`)[0]!) as [number, number, number, number];
+    for (const i of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
+  });
+
+test.each(["top", "bottom"].flatMap((labelSide) => [false, true].flatMap((numbered) => [false, true].map((split) => ({ labelSide, numbered, split })))))(
+  "上下の札が複数あっても、直線は保ち、外回りの札は別々に置く: %#", async ({ labelSide, numbered, split }) => {
+    const nodes = split ? ["s1", "t1", "t2"] : ["s1", "s2", "t1", "t2"];
+    const edges = [{ from: "s1", to: "t1", label: "Yes", labelSide, ...(numbered ? { num: 1 } : {}) },
+      { from: split ? "s1" : "s2", to: "t2", label: "No", labelSide, ...(numbered ? { num: 2 } : {}) }];
+    const { at } = await build([{ type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges }]);
+    const prefix = `p${n}.json.body[0]`;
+    const labels = edges.map((_, k) => box(at(`${prefix}.edges[${k}].label`)[0]!) as [number, number, number, number]);
+    expect(rectCross(labels[0]!, labels[1]!)).toBe(false);
+    for (const label of labels) for (const i of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${i}]`)[0]!) as [number, number, number, number])).toBe(false);
+    if (!split) for (const k of edges.keys()) {
+      const lines = at(`${prefix}.edges[${k}]`);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.y1).toBeCloseTo(lines[0]!.y2, 3);
+    }
+  });
+
+test("外回りの札は、同じ列間の直線の複数行の札もよける", async () => {
+  const nodes = ["s1", "s2", "s3", "t1", "t2", "t3"];
+  const { at } = await build([{ type: "flow", nodes: nodes.map((id) => ({ id, text: id })), edges: [
+    { from: "s1", to: "t1", label: "one<br>two<br>three<br>four<br>five", labelSide: "top" },
+    { from: "s2", to: "t2" }, { from: "s3", to: "t3" }, { from: "s2", to: "t3", label: "No", labelSide: "top" },
+  ] }]);
+  const prefix = `p${n}.json.body[0]`, labels = [0, 3].map((i) => box(at(`${prefix}.edges[${i}].label`)[0]!) as [number, number, number, number]);
+  expect(rectCross(labels[0]!, labels[1]!)).toBe(false);
+});
+
 test.each([
   { from: "a.bottom", to: "b.bottom", label: "L" },
   { from: "a.top", to: "b.top", label: "L", num: 1 },

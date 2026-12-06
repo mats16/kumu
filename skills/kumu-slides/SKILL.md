@@ -88,7 +88,7 @@ kumu lint deck.json --copyright "…"
 ```
 
 - Read `diagnostics` in the output. If there is any `severity: "error"`, the exit code is 1. What each rule checks and every field of a finding: [references/lint.md](references/lint.md). Always fix errors. A warn may stay if there is a reason, but tell the user which ones you left.
-- `where` (for example `02-flow.json.body[0].items[1]`) is the place to fix. A diagnostic about the whole deck may list only page numbers (`p2, p4, …`); `kumu pages deck.json` maps each `page` to its `file` (relative to deck.json, nested decks expanded) and `title`. `estimate: true` means a prediction, so confirm it in the images of step 4.
+- `where` (for example `02-flow.json.body[0].items[1]`) is the place to fix. A diagnostic about the whole deck may list only page numbers (`p2, p4, …`); `kumu pages deck.json` maps each `page` to its `file` (relative to the real directory containing deck.json, nested decks expanded) and `title`. Resolve directory symlinks before joining a listed file: in Node, use `join(realpathSync.native(dirname(resolve(deckPath))), page.file)`. `estimate: true` means a prediction, so confirm it in the images of step 4.
 - If the JSON itself is wrong, the command stops with a Japanese error before any diagnostics (`<file>.body[0]（row）: 知らないキー h（書けるもの: …）`; for a near miss it adds `近いもの: <key>`). It names the place and the allowed values; fix it to match.
 
 ### 4. Render to WebP and look

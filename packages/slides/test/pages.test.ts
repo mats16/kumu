@@ -1,6 +1,6 @@
 // kumu pages: lint・render と同じ番号で、ページのファイルと見出しを並べる。
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli.ts";
@@ -89,6 +89,26 @@ test("symlink の後に .. がある参照も、実際に読んだファイル�
     symlinkSync(dir, join(dir, "root-link"), "dir");
     expect(JSON.parse(await run(["pages", join(dir, "root-link", "deck.json")]))).toEqual(listed);
     await expect(run(["pages", join(dir, "missing", "deck.json")])).rejects.toThrow("ファイルがない");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("デッキのディレクトリがリンクでも、実ディレクトリから file を解けば元のページを読める", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    mkdirSync(join(dir, "actual", "deck"), { recursive: true });
+    symlinkSync(join(dir, "actual", "deck"), join(dir, "alias"), "dir");
+    const page = (title: string) => JSON.stringify({ apiVersion: "slides/v1", kind: "page", title });
+    writeFileSync(join(dir, "page.json"), page("読んだページ"));
+    writeFileSync(join(dir, "actual", "page.json"), page("別のページ"));
+    writeFileSync(join(dir, "actual", "deck", "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", pages: ["../page.json"] }));
+    const [listed] = JSON.parse(await run(["pages", join(dir, "alias", "deck.json")]));
+    expect(listed.title).toBe("読んだページ");
+    expect(listed.file).toBe(join("..", "..", "page.json"));
+    const base = realpathSync.native(join(dir, "alias"));
+    expect(JSON.parse(readFileSync(join(base, listed.file), "utf8")).title).toBe(listed.title);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

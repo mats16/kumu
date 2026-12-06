@@ -35,7 +35,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   手元（Google を呼ばない）:
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
-    pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json からのファイル・kicker・num・title・lead・takeaway）。
+    pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリからの相対ファイル・kicker・num・title・lead・takeaway）。
                                                  入れ子のデッキも展開する。--brief は 1 ページ 1 行の表（番号・type・ファイル・kicker か num・title）
     lint <deck.json> [--presentation <デッキ>]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。要修正（error）があれば 1 で終わる

@@ -396,6 +396,17 @@ describe("画像の fit とページの背景", () => {
     expect(u.slides[0].pageElements[0].image).toEqual({ contentUrl: "https://example.com/a.png", imageReplaceMethod: "CENTER_CROP" });
   });
 
+  test("大きさを書かない本文の最後の縦長の画像は、本文の残りの高さに収める。収まる横長の画像は本文の幅で比のまま", async () => {
+    const size = async (src: string) => {
+      const e = kinds((await load([{ type: "page", title: "見出し", body: [{ type: "image", src }] }])).requests, "createImage").at(-1)!.elementProperties;
+      return [e.transform.translateY / EMU + e.size.height.magnitude / EMU, e.size.width.magnitude / e.size.height.magnitude];
+    };
+    const [bottom] = await size(fitPng(1, 2));
+    expect(bottom).toBeLessThanOrEqual(6.6 + 0.001); // 組み込みの page の本文の下端
+    const [, r] = await size(fitPng(4, 1));
+    expect(Math.abs(r - 4)).toBeLessThan(0.001);
+  });
+
   test("背景: 全面の画像と半透明の四角を、ページのいちばん下に送る。地の明るさは overlay の色から（文字とフッターの色）", async () => {
     const bg = { src: photo, overlay: { color: "INVERSE", opacity: 0.55 } };
     const l = await load([{ ...PAGE, background: bg }, { type: "blank", background: { ...bg, tone: "light" }, body: [{ type: "text", text: "淡い" }] }]);

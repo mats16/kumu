@@ -104,7 +104,8 @@ Works in text keys (`text`, table cells, `source`, etc.).
   - A path relative to the page JSON (`img/arch.png`)
   - `asset:gcp/bigquery.png`: looked up in the folders passed with `--assets <folder>` (repeatable). For images reused across decks, such as logos
   - `https://…`: used as is (SVG is converted to PNG). The aspect ratio is unknown, so write `w` and `h`
-- Put what the image shows in `alt`. To fill the frame, use `"fit": "cover"` (the overflow is cropped around the center).
+- Put what the image shows in `alt`.
+- The aspect ratio is always kept. Usually write only `w` (or nothing) and let the ratio give the height. Write both `w` and `h` when the frame is decided by the layout: `contain` (default) shows the whole image, `cover` fills the frame and crops around the center. The sizing rules are in the `image` section of [components.md](components.md).
 - Icons are [Iconify](https://icon-sets.iconify.design/) names (`tabler:database`, `tabler:cloud`). Within one deck, stick to one set (such as `tabler:`).
 
 ## Notes

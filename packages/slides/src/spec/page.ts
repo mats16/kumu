@@ -943,6 +943,8 @@ export class SpecPage {
       let eh = this.measure(e, ew, l);
       const last = loc === this.body && items.slice(i + 1).every((c) => isDict(c) && c.type === "arrow"); // 本文の最後の部品
       if (e.type === "gantt" && last && this.room) eh += Math.min(G_GROW * e.rows.length, Math.max(this.room - y - eh, 0));
+      // 幅から求めた画像の高さが本文からはみ出す場合は、残りの高さに収める。
+      if (e.type === "image" && !has(e, "h") && last && this.room && this.room - y > 0) eh = Math.min(eh, this.room - y);
       if (e.type === "row" && e.valign === "middle") {
         if (!last) throw new OdError(`${l}（row）: ${VALIGN_LAST}`);
         y += Math.max(this.room! - y - eh, 0) / 2;

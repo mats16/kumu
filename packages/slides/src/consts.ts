@@ -77,7 +77,7 @@ export const VISUAL: Record<string, string> = {
 
 // ---- JSON のページの形（slides/v1） ----
 export const API_VERSION = "slides/v1";
-export const KINDS = ["deck", "page", "component", "theme"] as const;
+export const KINDS = ["deck", "page", "element", "theme"] as const;
 export const COLOR_NAMES = ["NAVY", "BG", "RED_ON_NAVY", "PANEL", "NAVY_BLOCK", "GA", "RED_TEXT", "PREVIEW", "SUB", "OSS", "RED", "WHITE", "PUBLIC_PREVIEW",
   "TEXT", "RULE", "RED_SOFT", "STAGE_TEXT", "DECOR", "HEAD", "CARD", "SUB_ON_NAVY", "ON_RED"] as const;
 /** 色の名前 → 値（spec_color）。 */

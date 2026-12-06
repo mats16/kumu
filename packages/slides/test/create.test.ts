@@ -271,7 +271,7 @@ class FakeGoogle {
     if (m === "POST" && url.includes("/copy?")) return ok({ id: this.newId });
     if (m === "GET" && url.includes("/revisions?")) return ok({ revisions: [{ id: "rev" }] });
     if (m === "GET" && url.includes("fields=properties")) return ok({ properties: { "adf.old": "1", other: "x" } });
-    if (m === "GET" && url.includes("fields=appProperties")) return ok({ appProperties: {} }); // build が前に組んだ design を読む
+    if (m === "GET" && url.includes("fields=appProperties")) return ok({ appProperties: {} }); // build が前に組んだ custom components を読む
     if (m === "PATCH" && url.startsWith(`${DRIVE}/files/`)) return ok({ id: "x" });
     if (m === "GET" && url.includes("fields=pageSize")) return ok({ pageSize: this.pageSize });
     if (m === "POST" && url.endsWith(":batchUpdate")) {

@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { dirname, join, resolve } from "node:path";
 import { OdError } from "@od/core/errors";
 import { ApiError } from "./auth.ts";
-import { carry, del, DESIGN_KEY, designChange, guard, lastDesign, stamp } from "./drive.ts";
+import { carry, del, COMPONENTS_KEY, componentsChange, guard, lastComponents, stamp } from "./drive.ts";
 import { net } from "./net.ts";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
 import { canonJson } from "@od/core/json";
@@ -22,7 +22,7 @@ export interface BuildDeck {
   pageNames: Record<string, string>; // JSON のページのファイル名（拡張子なし）→ ページの ID
   warnings: unknown[];
   icons?: Record<string, Set<string>>; // 元のページの ID → 使う Iconify の名前
-  design?: string; // 組んだ design の名前（appProperties の kumu_design に残す。書かなければ default）
+  components?: string; // 組んだ custom components の名前（appProperties の kumu_components に残す。書かなければ default）
 }
 
 /** build が使う、テーマとデッキの部品（theme.ts が持つもの）。 */
@@ -351,14 +351,14 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
   const carriers: string[] = [], fresh: number[] = [];
   let reused: number[] = [];
   const guarded = o.guarded ?? (force ? null : quiet(guard(pid, () => revision(pid), STAMP, GUARD_SRC, { workspace: o.workspace })));
-  const design = deck.design ?? "default", last = quiet(lastDesign(pid));
-  let changing = false; // design を変える組み直し。最初に書く前に、組み替え中の印を残す（途中で止まっても、混ざったデッキを一方の名前で記録しない）
+  const components = deck.components ?? "default", last = quiet(lastComponents(pid));
+  let changing = false; // custom components を変える組み直し。最初に書く前に、組み替え中の印を残す（途中で止まっても、混ざったデッキを一方の名前で記録しない）
   let expected: string | undefined;
   // Slides のリビジョンは batch の応答だけで進める。読み直した値で共同編集を追認しない。
   const write = async (reqs: Req[]): Promise<void> => {
     if (!reqs.length) return;
     if (changing) {
-      await request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { appProperties: { [DESIGN_KEY]: `!${design}` } });
+      await request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { appProperties: { [COMPONENTS_KEY]: `!${components}` } });
       changing = false;
     }
     const r = await batch(pid, reqs, force ? undefined : expected);
@@ -375,11 +375,11 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       if (current.revisionId !== expected) throw new OdError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
     }
     // Drive を先に読む。照合後に編集されても古い値だけを残し、次の guard が検出する。
-    await stamp(pid, driveRevision, STAMP, done ? { [DESIGN_KEY]: design } : {});
+    await stamp(pid, driveRevision, STAMP, done ? { [COMPONENTS_KEY]: components } : {});
   };
   let x: Plan, ids: Record<string, string>, keep: Record<string, string>, old: Req[], send: Req[], used: number[];
   try {
-    changing = designChange(await last, design, { force, only: only !== null });
+    changing = componentsChange(await last, components, { force, only: only !== null });
     if (guarded) await guarded;
     // 呼ぶ側の snapshot は guard より古い場合がある。通常の書き込みは必ずここで読み直す。
     const p = force ? o.p : await request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
@@ -550,14 +550,14 @@ export async function notesChanged(pid: string, deck: BuildDeck): Promise<number
 /** [slides-component-023] plan: build が送るもの（buildPlan）と、画面での修正・コメント（あれば build は止まる）。Google には書かない。
  * rebuild は作り直す・作るページ、frozen は中身が変わったが選んでいないので前のまま残すページ（番号はデッキの何枚目）。戻りは CLI が標準出力に書く JSON の中身。 */
 export async function cmdPlan(pid: string, deck: BuildDeck, tools: DeckTheme, theme: Theme | null, only: Set<string> | null, p?: any, workspace?: string) {
-  const [screen, last] = await Promise.all([guard(pid, () => revision(pid), STAMP, GUARD_SRC, { stop: false, workspace }).then((s) => s ?? []), lastDesign(pid)]);
-  const want = deck.design ?? "default";
-  const force = designChange(last, want, { force: true, only: false });
+  const [screen, last] = await Promise.all([guard(pid, () => revision(pid), STAMP, GUARD_SRC, { stop: false, workspace }).then((s) => s ?? []), lastComponents(pid)]);
+  const want = deck.components ?? "default";
+  const force = componentsChange(last, want, { force: true, only: false });
   if (force && only !== null) {
-    try { designChange(last, want, { force: true, only: true }); }
+    try { componentsChange(last, want, { force: true, only: true }); }
     catch (e) { if (e instanceof OdError) screen.push(e.message); else throw e; }
   }
   const x = await buildPlan(pid, deck, tools, { force, theme, only: force ? null : only, p });
-  return { presentationId: pid, ...(last === want ? {} : { design: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
+  return { presentationId: pid, ...(last === want ? {} : { components: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
     kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck), screen };
 }

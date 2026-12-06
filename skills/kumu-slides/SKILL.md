@@ -81,7 +81,16 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 - Choosing components, markup, images and icons, and common mistakes: [references/authoring.md](references/authoring.md).
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
-- If the workspace has a design (a `design.ts` passed as `--design`), pass the same `--design` to every command and read its extra components with `kumu schema --brief --design <path>`. Creating or changing the design itself is the kumu-slides-design skill, not this one.
+- If the workspace has custom components (a `components.ts` passed as `--components`), pass the same `--components` to every command (or set `KUMU_COMPONENTS` once) and read the components they add with `kumu schema --brief --components <path>`. `--components` takes that module, never a JSON file.
+- Which skill a request belongs to depends on its scope, not its words:
+
+  | The request | Where it goes |
+  |---|---|
+  | Change this page or this deck only (「このページの箱を四角に」「このページのデザインを整えて」) | This skill: write the keys on those pages |
+  | Change the default for every deck from now on, or add a team or company component (「うちの資料は箱をいつも四角に」「会社の callout を足したい」) | kumu-slides-custom-components |
+  | Colors, fonts, template (「ブランドの色にしたい」) | The theme file (`--theme-file`) |
+  | Says what (「箱を四角にしたい」) but not for whom | Ask: this page only, or every deck from now on? |
+  | Which components exist (「使える部品を教えて」) | `kumu schema --brief` and [references/components.md](references/components.md) |
 - A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).
 
 ### 3. Fix what lint reports

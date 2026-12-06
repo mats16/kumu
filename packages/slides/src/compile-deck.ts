@@ -10,7 +10,7 @@ import { SpecSourceError, type SpecSources } from "./spec/files.ts";
 import type { Presentation, ResolveImage } from "./svg.ts";
 
 export type { DeckInput, Diagnostic, Presentation, ResolveImage };
-export { defineDesign, QUIET_RULES, type Design, type DesignElement, type DesignNode, type ExpandContext } from "./design.ts";
+export { defineComponents, QUIET_RULES, type CustomComponents, type Component, type ElementJson, type ExpandContext } from "./custom-components.ts";
 
 export type CompileOptions = Omit<LoadOpts, "run">;
 export type Compiled = {
@@ -36,7 +36,7 @@ function sourceOf(loc: string, sources: SpecSources = {}): { path: string; file?
   if (!root || !source) return s;
   const base = source.file ? { path: "" } : sourceOf(root)!;
   let suffix = path.slice(base.path.length);
-  if (source.component) suffix = suffix.replace(/^\/body\/0(?=\/|$)/, "");
+  if (source.element) suffix = suffix.replace(/^\/body\/0(?=\/|$)/, "");
   let value: unknown = source.json, original = base.path;
   for (const token of suffix.split("/").slice(1)) {
     const key = token.replace(/~1/g, "/").replace(/~0/g, "~");

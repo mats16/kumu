@@ -166,7 +166,7 @@ export function specCheck(o: unknown, schema: Schema, loc: string, extra: Types 
 /** キー k の説明（型ごとのものがあれば、そちら）。 */
 export const specUnit = (kind: string, k: string): string | undefined => SPEC_UNIT[`${kind}.${k}`] || SPEC_UNIT[k] || undefined;
 
-/** 書く形の早見表（kumu schema --brief）。extra は design の部品（新しい部品と、今の部品に足したキー） */
+/** 書く形の早見表（kumu schema --brief）。extra は custom components の部品（新しい部品と、今の部品に足したキー） */
 export function specBrief(extra: Record<string, Schema> = {}): string {
   const short: Record<string, string> = { s: "文字", sn: "文字か数", md: "記法", n: "数", f: "正か負の数", p: "正の数", i: "整数", pi: "1 以上", b: "真偽", c: "色", els: "部品の並び", kids: "部品の並び",
     w: '正の数か "fit"', nh: "正の数か行ごとの並び", ints: "1 からの番号の並び", nums: "比の並び", ns: "文字か整数", hn: "0 以上の行の数", rows: "行の並び。セルは記法か {…}", strs: "文字の並び", litems: "項目の並び。記法か {…}", pt: "id（id.辺）か [x, y]" };
@@ -179,7 +179,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
     }).join(" ");
   };
   const lines = [`# ${API_VERSION} の早見表（全部は kumu schema。* は要るキー）`,
-    `ファイルの先頭: {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"component"}。deck は 1 ページ 1 ファイルを pages に並べる`,
+    `ファイルの先頭: {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element"}。deck は 1 ページ 1 ファイルを pages に並べる`,
     `色: ${COLOR_NAMES.join("・")}（役割の名前だけ。値はテーマが決める。文字の色は塗りと地から決まる）`,
     "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12)（p12.json のページ） <br>（段落の中の改行）。\\n で段落、どの段落も「- 」で始めると箇条書き", "",
     "## デッキ", "deck: " + keys(SPEC_DECK), "", "## ページ（type。省くと page）"];
@@ -191,7 +191,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
     "  gantt の bars: " + keys(GANTT_BAR), "  gantt の marks: " + keys(GANTT_MARK), "  bars の items の項目: " + keys(BARS_ITEM, "bitem"), "  bars の lineChart: " + keys(BARS_LINE), "  bars の threshold: " + keys(BARS_THRESHOLD),
     "  card の items の項目: " + keys(CARD_ITEM));
   if (Object.keys(extra).length) {
-    lines.push("", "## design の部品（type。id・w・h と、frame の中の x・y も書ける）");
+    lines.push("", "## custom components の部品（type。id・w・h と、frame の中の x・y も書ける）");
     lines.push(...Object.entries(extra).map(([k, v]) => (has(SPEC_EL, k) ? `${k} に足したキー: ${keys(v, k)}` : `${k}: ${keys(v, k)}`)));
   }
   return briefRoleColors(lines.join("\n"));
@@ -199,7 +199,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
 
 const NO_SIZE_ = ["icon", "num", "arrow"], NO_H_ = ["row", "stack", "grid", "gantt", "list"], NO_ESC_ = ["row", "stack", "grid", "frame", "list"];
 
-/** 書く形の JSON Schema（kumu schema が出す）。extra は design の部品（新しい部品と、今の部品に足したキー） */
+/** 書く形の JSON Schema（kumu schema が出す）。extra は custom components の部品（新しい部品と、今の部品に足したキー） */
 export function specSchema(extra: Record<string, Schema> = {}): Obj {
   const md = "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。"
     + "\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま";
@@ -285,7 +285,7 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
     marks: t.gmarks, note: { type: "string", description: "補足（右の列。記法なし）" } },
   required: ["name"], additionalProperties: false } };
   const head = { $schema: { type: "string", description: "この JSON Schema の場所（エディターの補完用。組むときは読まない）" }, apiVersion: { const: API_VERSION } };
-  const obj = (kind: string, schema: Schema, extra: Types | null = null, needType = true, k8s = "component"): Obj => {
+  const obj = (kind: string, schema: Schema, extra: Types | null = null, needType = true, k8s = "element"): Obj => {
     const [need, opt] = schema;
     const props: Obj = { type: { const: kind }, ...head, kind: { const: k8s } };
     for (const [k, v] of Object.entries({ ...need, ...opt, ...(extra ?? {}) })) {
@@ -319,7 +319,7 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
   delete defs.theme.properties.type;
   const root = (ref: string, k8s: string): Obj => ({ allOf: [{ $ref: `#/$defs/${ref}` }], properties: { kind: { const: k8s } }, required: ["apiVersion", "kind"] });
   return schemaRoleColors({ $schema: "https://json-schema.org/draft/2020-12/schema", $id: `https://github.com/mats16/kumu/${API_VERSION}`, title: `kumu のページ（${API_VERSION}）`,
-    anyOf: [root("deck", "deck"), root("page", "page"), root("element", "component"), root("theme", "theme")], $defs: defs });
+    anyOf: [root("deck", "deck"), root("page", "page"), root("element", "element"), root("theme", "theme")], $defs: defs });
 }
 
 export const SPEC_OUT = "JSON の形の外の書き方（raw）";

@@ -1,5 +1,5 @@
-// 利用者が足せる組み方（design）。JSON の部品を、組む前に今の JSON の部品へ書き換える（docs/designs.md）。
-// 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は design によらない。
+// 利用者が足せる組み方（custom components）。JSON の部品を、組む前に今の JSON の部品へ書き換える（docs/custom-components.md）。
+// 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は custom components によらない。
 import { OdError } from "@od/core/errors";
 import { ROLE_COLOR_NAMES, ROLE_COLORS } from "./consts.ts";
 import { _GEO, has, isDict, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type Ty, type Types } from "./spec/schema.ts";
@@ -8,7 +8,7 @@ import { hexOf, state } from "./theme.ts";
 import { fromRoleColors, themeColorsFromRoles } from "./spec/colors.ts";
 
 /** JSON に書く形の部品（{"type": …, …}）。色は役割の名前（ACCENT など）で書く */
-export type DesignNode = { type: string; [key: string]: any };
+export type ElementJson = { type: string; [key: string]: any };
 
 /** expand が読めるもの。テーマの値は読むだけ */
 export type ExpandContext = {
@@ -24,31 +24,31 @@ export type ExpandContext = {
   warn(message: string): void;
 };
 
-export type DesignElement = {
-  /** 書けるキー。required は要るキー、optional は書けるキー。型は slides/v1 の型の名前（"s"・"md"・"p"・"c" など。docs/designs.md）か、選ぶ値の並び。
+export type Component = {
+  /** 書けるキー。required は要るキー、optional は書けるキー。型は slides/v1 の型の名前（"s"・"md"・"p"・"c" など。docs/custom-components.md）か、選ぶ値の並び。
    * 新しい部品には id・x・y・w・h を共通の側が足す。今の部品に書くと、足したキーになる（expand の中で使い切る） */
   schema?: { required?: Types; optional?: Types };
-  /** 部品を、今の JSON の部品（の木）に書き換える。同じ部品に同じ結果を返す。同じ種類を返すと、継いだ design か組み込みの部品が受け取る */
-  expand: (e: DesignNode, ctx: ExpandContext) => DesignNode;
+  /** 部品を、今の JSON の部品（の木）に書き換える。同じ部品に同じ結果を返す。同じ種類を返すと、継いだ custom components か組み込みの部品が受け取る */
+  expand: (e: ElementJson, ctx: ExpandContext) => ElementJson;
 };
 
-export type Design = {
-  /** Google のデッキ（appProperties の kumu_design）に残す名前。英数字と . _ - */
+export type CustomComponents = {
+  /** Google のデッキ（appProperties の kumu_components）に残す名前。英数字と . _ - */
   name: string;
-  /** 継ぐ design（プリセットの名前か design）。書かなければ default */
-  extends?: string | Design;
-  /** この design では当てはまらない、組み込みの決まりの警告を止める（QUIET_RULES） */
+  /** 継ぐ custom components（プリセットの名前か custom components）。書かなければ default */
+  extends?: string | CustomComponents;
+  /** この custom components では当てはまらない、組み込みの決まりの警告を止める（QUIET_RULES） */
   quiet?: readonly string[];
   /** 部品の種類 → 書き換え */
-  elements?: Readonly<Record<string, DesignElement>>;
+  components?: Readonly<Record<string, Component>>;
 };
 
 /** quiet に書ける、組み込みの決まりの警告の ID（deck-design の決まり） */
 export const QUIET_RULES = ["slides-visual-018", "slides-visual-024"] as const;
 
-const DEFAULT: Design = Object.freeze({ name: "default", elements: Object.freeze({}) });
-/** プリセット（このリポジトリの design）。2 つ目を足すときは src/designs/<名前>.ts に置いてここに並べる */
-export const PRESETS: Readonly<Record<string, Design>> = Object.freeze({ default: DEFAULT });
+const DEFAULT: CustomComponents = Object.freeze({ name: "default", components: Object.freeze({}) });
+/** プリセット（このリポジトリの custom components）。2 つ目を足すときは src/custom-components/<名前>.ts に置いてここに並べる */
+export const PRESETS: Readonly<Record<string, CustomComponents>> = Object.freeze({ default: DEFAULT });
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const CONTAINER = new Set(["row", "stack", "grid", "frame"]);
@@ -63,37 +63,37 @@ function checkValue(value: unknown, type: Ty, loc: string): unknown {
 }
 
 /** 組むときに使う形: 継ぐ順（自分が先）に並べた部品の書き換え */
-export type ResolvedDesign = { name: string; layers: Readonly<Record<string, DesignElement>>[]; quiet: ReadonlySet<string>; schemas: Record<string, Schema> };
+export type ResolvedComponents = { name: string; layers: Readonly<Record<string, Component>>[]; quiet: ReadonlySet<string>; schemas: Record<string, Schema> };
 
 const fail = (d: string, msg: string): never => {
-  throw new OdError(`design「${d}」: ${msg}`);
+  throw new OdError(`custom components「${d}」: ${msg}`);
 };
 
-/** design を確かめて返す（型のある書き方の入口。渡さなくても loadDeck・compileDeck が確かめる） */
-export function defineDesign<T extends Design>(d: T): T {
+/** custom components を確かめて返す（型のある書き方の入口。渡さなくても loadDeck・compileDeck が確かめる） */
+export function defineComponents<T extends CustomComponents>(d: T): T {
   check(d, new Set());
   return d;
 }
 
-function check(d: unknown, seen: Set<unknown>): asserts d is Design {
-  if (!isDict(d)) throw new OdError(`design は {"name": …, "elements": {…}} のオブジェクトで渡す（${typeof d}）`);
+function check(d: unknown, seen: Set<unknown>): asserts d is CustomComponents {
+  if (!isDict(d)) throw new OdError(`custom components は {"name": …, "components": {…}} のオブジェクトで渡す（${typeof d}）`);
   const name = typeof d.name === "string" ? d.name : "";
   if (!NAME.test(name)) fail(name || "?", `name は英数字で始まる 64 字までの英数字と . _ -（Google のデッキに残す）: ${JSON.stringify(d.name)}`);
   if (has(PRESETS, name) && PRESETS[name] !== d) fail(name, `name はプリセットの名前と同じにできない（${Object.keys(PRESETS).join("・")}）。プリセットを変えるなら extends: "${name}" で継いで別の名前を付ける`);
   if (seen.has(d)) fail(name, "extends が自分に戻る");
   seen.add(d);
-  const bad = Object.keys(d).filter((k) => !["name", "extends", "quiet", "elements"].includes(k));
-  if (bad.length) fail(name, `知らないキー ${bad.join(", ")}（書けるもの: name・extends・quiet・elements）`);
+  const bad = Object.keys(d).filter((k) => !["name", "extends", "quiet", "components"].includes(k));
+  if (bad.length) fail(name, `知らないキー ${bad.join(", ")}（書けるもの: name・extends・quiet・components）`);
   if (d.extends !== undefined && typeof d.extends !== "string") check(d.extends, seen);
   if (typeof d.extends === "string" && !has(PRESETS, d.extends)) fail(name, `extends のプリセット「${d.extends}」はない（${Object.keys(PRESETS).join("・")}）`);
-  const inherited = new Set<string>(); // 継いだ design が schema を書いた新しい部品（包むだけなら schema は要らない）
+  const inherited = new Set<string>(); // 継いだ custom components が schema を書いた新しい部品（包むだけなら schema は要らない）
   for (let x = d.extends; x !== undefined; x = typeof x === "string" ? PRESETS[x]?.extends : x.extends)
-    for (const [t, el] of Object.entries((typeof x === "string" ? PRESETS[x]?.elements : (x as Design).elements) ?? {})) if (isDict(el) && el.schema) inherited.add(t);
+    for (const [t, el] of Object.entries((typeof x === "string" ? PRESETS[x]?.components : (x as CustomComponents).components) ?? {})) if (isDict(el) && el.schema) inherited.add(t);
   for (const q of (d.quiet ?? []) as unknown[])
     if (!(QUIET_RULES as readonly unknown[]).includes(q)) fail(name, `quiet に書けるのは ${QUIET_RULES.join("・")}: ${JSON.stringify(q)}`);
-  if (d.elements !== undefined && !isDict(d.elements)) fail(name, "elements は 部品の種類 → {expand, schema} のオブジェクト");
-  for (const [t, el] of Object.entries((d.elements ?? {}) as Obj)) {
-    const at = `elements.${t}`;
+  if (d.components !== undefined && !isDict(d.components)) fail(name, "components は 部品の種類 → {expand, schema} のオブジェクト");
+  for (const [t, el] of Object.entries((d.components ?? {}) as Obj)) {
+    const at = `components.${t}`;
     if (!/^[a-z][a-zA-Z0-9-]*$/.test(t)) fail(name, `${at}: 部品の種類は英小文字で始まる英数字と -`);
     if (!isDict(el) || typeof el.expand !== "function") fail(name, `${at}: expand(e, ctx) を書く（部品を今の部品に書き換える関数）`);
     const extra = Object.keys(el).filter((k) => k !== "expand" && k !== "schema");
@@ -113,18 +113,18 @@ function check(d: unknown, seen: Set<unknown>): asserts d is Design {
   }
 }
 
-/** 名前か design を、組む形にする。書かなければ default */
-export function resolveDesign(d: string | Design | undefined): ResolvedDesign {
+/** 名前か custom components を、組む形にする。書かなければ default */
+export function resolveComponents(d: string | CustomComponents | undefined): ResolvedComponents {
   if (d === undefined) d = DEFAULT;
   if (typeof d === "string") {
-    if (!has(PRESETS, d)) throw new OdError(`design「${d}」はない（プリセット: ${Object.keys(PRESETS).join("・")}）。自分の design は、API なら defineDesign で作ったオブジェクトを、CLI なら --design にモジュールのパスを渡す`);
+    if (!has(PRESETS, d)) throw new OdError(`custom components「${d}」はない（プリセット: ${Object.keys(PRESETS).join("・")}）。自分の custom components は、API なら defineComponents で作ったオブジェクトを、CLI なら --components にモジュールのパスを渡す`);
     d = PRESETS[d]!;
   }
   check(d, new Set());
-  const layers: Readonly<Record<string, DesignElement>>[] = [], quiet = new Set<string>(), schemas: Record<string, Schema> = {};
-  for (let x: string | Design | undefined = d; x !== undefined; x = typeof x === "string" ? PRESETS[x]!.extends : x.extends) {
-    const o: Design = typeof x === "string" ? PRESETS[x]! : x;
-    const els = o.elements ?? {};
+  const layers: Readonly<Record<string, Component>>[] = [], quiet = new Set<string>(), schemas: Record<string, Schema> = {};
+  for (let x: string | CustomComponents | undefined = d; x !== undefined; x = typeof x === "string" ? PRESETS[x]!.extends : x.extends) {
+    const o: CustomComponents = typeof x === "string" ? PRESETS[x]! : x;
+    const els = o.components ?? {};
     if (Object.keys(els).length) layers.push(els);
     for (const q of o.quiet ?? []) quiet.add(q);
     for (const [t, el] of Object.entries(els)) {
@@ -193,13 +193,13 @@ function paths(v: unknown, at: string, out: Map<object, string>): void {
 const countId = (v: unknown, id: unknown): number =>
   Array.isArray(v) ? v.reduce((n: number, x) => n + countId(x, id), 0) : isDict(v) ? (v.id === id ? 1 : 0) + Object.values(v).reduce((n: number, x) => n + countId(x, id), 0) : 0;
 
-/** ページ（か部品 1 つのファイル）の部品を design で書き換える。色は役割の名前のまま（fromRoleColors の前）。
+/** ページ（か部品 1 つのファイル）の部品を custom components で書き換える。色は役割の名前のまま（fromRoleColors の前）。
  * 場所は SpecPage と同じに数える（body[i]・areas.<名前>[i]・items[i]）。部品 1 つのファイルは、型のないページの body[0] に置かれる */
-export function expandBody(body: Obj, where: string, component: boolean, d: ResolvedDesign): { body: Obj; origins: Origins } {
+export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComponents): { body: Obj; origins: Origins } {
   const origins = new Origins(where);
   if (!d.layers.length && !Object.keys(d.schemas).length) return { body, origins };
   const orig = new Map<object, string>();
-  if (component) paths(body, `${where}.body[0]`, orig);
+  if (element) paths(body, `${where}.body[0]`, orig);
   else paths(body, where, orig);
   const theme = { cornerRadius: state.radius, colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(ROLE_COLORS[r]![0]))]))) };
 
@@ -224,14 +224,14 @@ export function expandBody(body: Obj, where: string, component: boolean, d: Reso
       if (typeof t !== "string") break;
       const checked = `schema\0${t}`;
       if (has(d.schemas, t) && !used.has(checked)) {
-        used.add(checked); // 継いだ design に渡すときは、消費済みの必須キーを求めない。
+        used.add(checked); // 継いだ custom components に渡すときは、消費済みの必須キーを求めない。
         const [need, opt] = d.schemas[t]!;
         const roles = (ty: Ty): Ty => (ty === "c" ? ROLE_COLOR_NAMES : ty);
         if (has(SPEC_EL, t)) { // 今の部品に足したキーだけを確かめる（ほかは組み込みの解釈が確かめる）
           for (const [k, ty] of Object.entries(opt)) {
             if (!has(cur, k)) continue;
             added.add(k);
-            if (!specOk(checkValue(cur[k], ty, `${shown()}（${t}）.${k}`), roles(ty))) throw new OdError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。design「${d.name}」が足したキー）`);
+            if (!specOk(checkValue(cur[k], ty, `${shown()}（${t}）.${k}`), roles(ty))) throw new OdError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。custom components「${d.name}」が足したキー）`);
           }
         } else {
           const values = Object.fromEntries(Object.entries({ ...need, ...opt }).filter(([k]) => has(cur, k))
@@ -246,19 +246,19 @@ export function expandBody(body: Obj, where: string, component: boolean, d: Reso
       const here = shown();
       let out: unknown;
       try {
-        out = d.layers[i]![t]!.expand(cur as DesignNode, { loc: here, theme, warn: (m: string) => void origins.warns.push(`${here}（${t}）: ${m}`) });
+        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, warn: (m: string) => void origins.warns.push(`${here}（${t}）: ${m}`) });
       } catch (x) {
         if (x instanceof OdError) throw new OdError(`${here}（${t}）: ${x.message}`);
-        throw new OdError(`${here}（${t}）: design「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
+        throw new OdError(`${here}（${t}）: custom components「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
       }
       if (!isDict(out) || typeof out.type !== "string")
-        throw new OdError(`${here}（${t}）: design「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
+        throw new OdError(`${here}（${t}）: custom components「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
       if (out === cur) continue;
       const carried: Obj = { ...out };
       for (const k of GEO) if (has(cur, k) && !has(out, k)) carried[k] = cur[k];
       if (has(cur, "id")) {
         const n = countId(out, cur.id);
-        if (n > 1) throw new OdError(`${here}（${t}）: design「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`);
+        if (n > 1) throw new OdError(`${here}（${t}）: custom components「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`);
         if (n === 0) carried.id = cur.id;
       }
       if (!gen) gen = { loc: mine ?? at, from: e.type as string, at };
@@ -267,10 +267,10 @@ export function expandBody(body: Obj, where: string, component: boolean, d: Reso
     }
     const t = cur.type;
     if (typeof t === "string" && !has(SPEC_EL, t))
-      throw new OdError(`${shown()}（${t}）: ` + (d.layers.some((l) => has(l, t)) ? `design「${d.name}」の書き換えが、また ${t} を返した（expand は今の部品 ${Object.keys(SPEC_EL).join("・")} を返す）`
-        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。design「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`));
+      throw new OdError(`${shown()}（${t}）: ` + (d.layers.some((l) => has(l, t)) ? `custom components「${d.name}」の書き換えが、また ${t} を返した（expand は今の部品 ${Object.keys(SPEC_EL).join("・")} を返す）`
+        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。custom components「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`));
     const left = [...added].filter((k) => has(cur, k));
-    if (left.length) throw new OdError(`${shown()}（${t}）: design「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`);
+    if (left.length) throw new OdError(`${shown()}（${t}）: custom components「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`);
     if (typeof t === "string" && CONTAINER.has(t) && Array.isArray(cur.items)) {
       const items = cur.items.map((c: unknown, k: number) => node(c, `${at}.items[${k}]`, new Set(used), gen, ancestors));
       if (items.some((c: unknown, k: number) => c !== cur.items[k])) cur = { ...cur, items };
@@ -278,7 +278,7 @@ export function expandBody(body: Obj, where: string, component: boolean, d: Reso
     return cur;
   };
   const list = (xs: unknown, at: string): unknown => (Array.isArray(xs) ? xs.map((e, i) => node(e, `${at}[${i}]`, new Set(), null)) : xs);
-  if (component) return { body: node(body, `${where}.body[0]`, new Set(), null) as Obj, origins };
+  if (element) return { body: node(body, `${where}.body[0]`, new Set(), null) as Obj, origins };
   const out: Obj = { ...body };
   if (has(body, "body")) out.body = list(body.body, `${where}.body`);
   if (isDict(body.areas)) out.areas = Object.fromEntries(Object.entries(body.areas).map(([n, xs]) => [n, list(xs, `${where}.areas.${n}`)]));

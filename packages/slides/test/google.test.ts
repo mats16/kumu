@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { OdError } from "@od/core/errors";
 import { ApiError, refresh, setToken, token } from "../src/google/auth.ts";
 import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
-import { fileId, folderId } from "../src/google/drive.ts";
+import { componentsChange, fileId, folderId } from "../src/google/drive.ts";
 import { type FetchInit, net, SLOW, TIMEOUT } from "../src/google/net.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -26,6 +26,18 @@ const fails = async (f: () => Promise<unknown>): Promise<Error> => {
   }
   throw new Error("通した");
 };
+
+test.each(["default", "acme-square", "!acme-square"])("custom components の復旧案内は、記録した名前 %s をモジュールのパスと取り違えない", (last) => {
+  const change = () => componentsChange(last, "other", { force: false, only: false });
+  expect(change).toThrow("--components にモジュールのパスかプリセット名を渡し、--force を付けて全ページを組む");
+  expect(change).not.toThrow(`--components ${last}`);
+});
+
+test.each(["default", "acme-square", "other"])("中断した組み替えから %s に戻す・進める場合は、どれも全ページの強制再構築が要る", (want) => {
+  expect(() => componentsChange("!acme-square", want, { force: false, only: false })).toThrow("--force を付けて全ページを組む");
+  expect(() => componentsChange("!acme-square", want, { force: true, only: true })).toThrow("ページを選んで組もうとした");
+  expect(componentsChange("!acme-square", want, { force: true, only: false })).toBe(true);
+});
 
 beforeEach(() => {
   Object.assign(net, realNet, { err: () => {} });
@@ -779,16 +791,16 @@ describe("build", () => {
     expect(e.message).toContain("ページに名前のあるデッキだけ");
   });
 
-  test("組んだ design の名前を残し、違う design は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
+  test("組んだ custom components の名前を残し、違う custom components は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
-    expect(g.props.kumu_design).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
+    expect(g.props.kumu_components).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
-    const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { design: "acme-square" });
-    expect((await cmdPlan(PID, sq, tools, null, null)).design).toEqual({ from: "default", to: "acme-square" });
-    expect((await cmdPlan(PID, d, tools, null, null)).design).toBeUndefined();
+    const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { components: "acme-square" });
+    expect((await cmdPlan(PID, sq, tools, null, null)).components).toEqual({ from: "default", to: "acme-square" });
+    expect((await cmdPlan(PID, d, tools, null, null)).components).toBeUndefined();
     g.clear();
     g.stamps.length = 0;
     await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
@@ -798,28 +810,28 @@ describe("build", () => {
     g.failBatch = () => true;
     expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
-    expect(g.props.kumu_design).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
-    await expect(run(g, d)).rejects.toThrow("design「acme-square」への組み替えが途中で止まったデッキ");
+    expect(g.props.kumu_components).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
+    await expect(run(g, d)).rejects.toThrow("custom components「acme-square」への組み替えが途中で止まったデッキ");
     await run(g, sq, { force: true });
-    expect(g.props.kumu_design).toBe("acme-square");
+    expect(g.props.kumu_components).toBe("acme-square");
     g.clear();
-    await run(g, sq); // 同じ design なら今までどおり
+    await run(g, sq); // 同じ custom components なら今までどおり
   });
 
-  test("design 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
+  test("custom components 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); });
     await run(g, d);
     const before = [...g.live];
-    const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { design: "acme-square" });
+    const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { components: "acme-square" });
     const normal = await cmdPlan(PID, d, tools, null, null);
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
-      g.props.kumu_design = last;
+      g.props.kumu_components = last;
       const plan = await cmdPlan(PID, sq, tools, null, null);
-      expect(plan.design).toEqual({ from: last, to: "acme-square" });
+      expect(plan.components).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);
       expect(plan.rebuild).toEqual([1, 2]);
       expect(plan.remove).toBe(2);

@@ -120,6 +120,8 @@ export type LintOpts = {
   pageLayouts?: Record<string, string>;
   /** 組んだときの版面とフッター（Deck.layoutDefs）。なければデッキのテーマの目印の値、それもなければ組み込みの値 */
   layoutDefs?: LayoutDefs;
+  /** code の本文の図形の ID（Deck.codeIds）。Google のデッキは local で対応づけた手元のページで引く。なければ書体が全部等幅の枠をコードとみなす */
+  codeIds?: string[];
 };
 
 // ---- 表記の決まり（kumu-core/textlint。Docs と同じもの） ----
@@ -340,6 +342,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   useFont(font); // 字幅の見積もりはデッキの書体のもの（metrics がないとき）
   useMono(mono);
   const L = new Lines(o.metrics ?? []);
+  const codeIds = new Set(o.codeIds ?? []);
   const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [];
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;
 
@@ -351,7 +354,11 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
     const scheme = schemeOf(p, s.slideProperties?.masterObjectId);
     const bg = hexof(pageFill(p, s, scheme), scheme) ?? "FFFFFF";
     dark.push(selected.extends !== "page" || isDark(p, s, scheme)); // 表紙・扉のパターンの地は明るいこともあるので、版面の系統を先に見る
-    const els: [Dict, Box][] = [...elementBoxes(s).values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
+    const bs = elementBoxes(s);
+    const els: [Dict, Box][] = [...bs.values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
+    // 要素のキーはページの中の番号なので、Google のページでも対応づけた手元のページのキーで引ける
+    const codeKeys = new Set([...elementBoxes(matched.get(i)?.[0] ?? s)].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
+    const code = new Set([...bs].filter(([key]) => codeKeys.has(key)).map(([, b]) => b.e));
     const ups = new Map(ancestry(s.pageElements ?? []));
     const parts = new Set(groupLines(s.pageElements ?? []));
     const gbox = new Map<string, number[]>();
@@ -513,7 +520,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
     }
     for (const [e, b] of els) { // 本文の領域の文字の枠の行数（見出し・出典・フッター・表・コードは数えない）
       const sh = e.shape;
-      if (!sh || e === best[1] || b[1]! < BODY_TOP || b[1]! >= BODY_BOTTOM || isMono(sh, mono)) continue;
+      if (!sh || e === best[1] || b[1]! < BODY_TOP || b[1]! >= BODY_BOTTOM || code.has(e) || isMono(sh, mono)) continue;
       const text = strip(paras(sh.text).map(ptext).join("\n"));
       if (!text || SOURCE_HEAD.test(text)) continue;
       const n = L.of(sh, b[2]!)?.n;

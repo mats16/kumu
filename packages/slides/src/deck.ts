@@ -138,6 +138,8 @@ export class Deck {
   anchor: string | null = null;
   /** ページの ID → 版面の名前（lint が本文の領域を引く） */
   pageLayouts: Record<string, string> = {};
+  /** code の本文の図形の ID（lint が本文の行数から外す。和文の run は本文の書体なので、書体では見分けられない） */
+  codeIds: string[] = [];
   /** 組んだときの版面とフッターの値（組み込みとテーマを合わせたもの。lint に渡す） */
   layoutDefs: LayoutDefs = state.layouts;
   /** ページの ID → 版面（結論バンドと出典の行の位置） */
@@ -481,6 +483,7 @@ export class Deck {
     const cmd = lines.map((ln) => title !== null && ln.startsWith("$ "));
     const parts: Part[] = lines.map((ln, i) => [ln + (i < lines.length - 1 ? "\n" : ""), hot.includes(i) ? { color: RED_ON_NAVY, bold: true } : cmd[i] ? { color: WHITE, bold: true } : {}]);
     const e = this.text(sid, { x: x + 0.22, y: y + top + 0.14, w: w - 0.4, h: h - top - 0.24, parts, size, color: title === null ? WHITE : SUB_ON_NAVY, spacing: 110, edge: true, mono: true })!;
+    this.codeIds.push(e);
     let at = 0;
     lines.forEach((ln, i) => {
       if (i && cmd[i])

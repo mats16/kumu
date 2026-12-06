@@ -1,7 +1,7 @@
 // JSON のページの形（slides/v1）: 部品・ページ・デッキのキーと型、型を確かめる spec_check、JSON Schema（spec_schema）、早見表（spec_brief）、raw の書き換え（spec_upgrade）。
 // build_slides.py の SPEC_EL〜SPEC_TYPES・spec_ok・spec_check・SPEC_UNIT・spec_brief・spec_schema・spec_promoted・spec_from_deck・spec_out_hits・spec_upgrade を写した。
 import { OdError } from "@od/core/errors";
-import { ALIGN, API_VERSION, B_SERIES, B_VMAX, COLOR_NAMES, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM, NUM_SHAPES, ROLE, SHAPES, TABLE_BORDERS, TONES, VALIGN } from "../consts.ts";
+import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_NAMES, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM_KEYS, NUM_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
 import { show } from "./py.ts";
 import { briefRoleColors, colorToRole, COLOR_KEYS, schemaRoleColors, ROLE_COLOR_NAMES } from "./colors.ts";
 
@@ -12,13 +12,14 @@ export type Types = Record<string, Ty>;
 export type Schema = readonly [Types, Types];
 export type Obj = Record<string, any>;
 
-const SHAPE_KEYS = [...Object.keys(SHAPES).map(kebab), "pill"], NUM_SHAPE_KEYS = NUM_SHAPES.map(kebab), ALIGN_KEYS = Object.keys(ALIGN), VALIGN_KEYS = Object.keys(VALIGN), NUM_KEYS = Object.keys(NUM), GANTT_KEYS = Object.keys(GANTT_STATUS);
+const SHAPE_KEYS = [...DECK_SHAPE_KEYS.map(kebab), "pill"] as const, NUM_SHAPE_KEYS = NUM_SHAPES.map(kebab), GANTT_KEYS = Object.keys(GANTT_STATUS);
 export const has = (o: object, k: unknown): boolean => typeof k === "string" && Object.hasOwn(o, k);
 export const isDict = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
 
 export const _GEO: Types = { "id": "s", "w": "w", "h": "p", "x": "n", "y": "n" };
 export const _ESC: Types = { "raw": "raw" };
-export const SPEC_EL: Record<string, Schema> = {
+// 型は custom components の BuiltinElementJson がキーと型を読むため、値のままの形で持つ。
+const EL = {
   text: [{ "text": "md" }, { "fontSize": "p", "color": "c", "bold": "b", "align": ALIGN_KEYS, "mono": "b", "padding": "n", "lineSpacing": "p", "paragraphSpacing": "n", "fill": "c", "borderColor": "c", "dash": "b", "borderWidth": "p", "shape": SHAPE_KEYS, "valign": VALIGN_KEYS }],
   tag: [{ "text": "md" }, { "fontSize": "p", "color": "c", "bold": "b", "align": ALIGN_KEYS, "mono": "b", "padding": "n", "fill": "c", "shape": BOX_SHAPES }],
   card: [{  }, { "title": "s", "text": "md", "items": "items", "fill": "c", "borderColor": "c", "itemPitch": "p", "fontSize": "p", "titleFontSize": "p", "icon": "s", "num": "ns", "image": "s", "numShape": NUM_SHAPE_KEYS, "align": ["left", "center"] as const, "valign": ["top", "middle"] as const, "shape": BOX_SHAPES, "accentBar": "accent" }],
@@ -37,7 +38,9 @@ export const SPEC_EL: Record<string, Schema> = {
   stack: [{ "items": "kids" }, { "gap": "n" }],
   grid: [{ "items": "kids", "columns": "pi" }, { "gap": "n" }],
   frame: [{ "items": "kids", "h": "p" }, {  }],
-};
+} as const satisfies Record<string, Schema>;
+export type SpecEl = typeof EL;
+export const SPEC_EL: Record<string, Schema> = EL;
 export const LIST_ITEM: Schema = [{  }, { "text": "md", "title": "s", "icon": "s", "num": "ns", "image": "s" }];
 export const TABLE_CELL: Schema = [{ "text": "md" }, { "colspan": "pi", "rowspan": "pi", "fill": "c", "color": "c", "align": ALIGN_KEYS, "valign": VALIGN_KEYS }];
 export const GANTT_ROW: Schema = [{ "name": "s" }, { "bars": "gbars", "marks": "gmarks", "note": "s" }];

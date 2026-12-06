@@ -11,7 +11,9 @@ export const TERM_BAR = 0.3, TERM_GAP = 6;
 export const TERM_LIGHTS = ["FF5F57", "FEBC2E", "28C840"] as const;
 export const X = 0.6, W = 12.13; // 版面のほかの位置は layouts.ts（テーマの pageLayouts・footer で変わる）
 export const BAND_PAD_X = 0.25, BAND_PAD_Y = 0.2;
-export const NUM: Record<string, [number, number]> = { xsmall: [0.22, 9], small: [0.3, 11], medium: [0.36, 14], large: [0.48, 18] };
+const NUM_VALUES = { xsmall: [0.22, 9], small: [0.3, 11], medium: [0.36, 14], large: [0.48, 18] } satisfies Record<string, [number, number]>;
+export const NUM: Record<string, [number, number]> = NUM_VALUES;
+export const NUM_KEYS = Object.keys(NUM_VALUES) as (keyof typeof NUM_VALUES)[];
 export const NUM_SHAPES = ["ellipse", "round_rectangle"] as const;
 export const CORNERS = ["round", "square", "pill"] as const;
 /** カードの帯（edge）を置ける辺と、帯の太さ（in）。 */
@@ -43,7 +45,7 @@ export const SLOTS = ["DARK1", "LIGHT1", "DARK2", "LIGHT2", "ACCENT1", "ACCENT2"
 export const ROLE: Record<string, string> = { NAVY, BG, RED_ON_NAVY, PANEL, NAVY_BLOCK, GA, RED_TEXT, PREVIEW, SUB, OSS, RED };
 export const FOLLOWED = "954F72";
 /** 役割の名前 → [内部の名前, 何に使うか]。encoder が入れる Google の枠は 内部の名前のまま（consts.ts の ROLE）。 */
-export const ROLE_COLORS: Record<string, [string, string]> = {
+const ROLE_COLOR_VALUES = {
   TEXT: ["TEXT", "本文の文字"],
   BACKGROUND: ["BG", "本文のページの地"],
   INVERSE: ["NAVY", "濃い地（表紙と扉の地、結論のバンド、表の見出しの行、コードの箱）"],
@@ -66,8 +68,10 @@ export const ROLE_COLORS: Record<string, [string, string]> = {
   ON_INVERSE_MUTED: ["SUB_ON_NAVY", "濃い地の上の補足、表紙と扉のフッター"],
   ON_INVERSE: ["WHITE", "濃い地の上の文字"],
   DECORATION: ["DECOR", "章番号（飾り）"],
-};
-export const ROLE_COLOR_NAMES = Object.keys(ROLE_COLORS);
+} satisfies Record<string, [string, string]>;
+export const ROLE_COLORS: Record<string, [string, string]> = ROLE_COLOR_VALUES;
+export type RoleColor = keyof typeof ROLE_COLOR_VALUES;
+export const ROLE_COLOR_NAMES = Object.keys(ROLE_COLOR_VALUES);
 const INTERNAL_TO_ROLE: Record<string, string> = Object.fromEntries(Object.entries(ROLE_COLORS).map(([k, [internal]]) => [internal, k]));
 /** 組み込みの navy の 12 の枠。テーマが書かない役割はこの色。 */
 export const VISUAL: Record<string, string> = {
@@ -86,12 +90,18 @@ export const COLOR_VALUE: Record<string, string> = {
   TEXT, RULE, RED_SOFT, STAGE_TEXT, DECOR, HEAD, CARD, SUB_ON_NAVY, ON_RED,
 };
 export const ON_FILL: Record<string, [string, string]> = { NAVY: ["WHITE", "RED_ON_NAVY"], NAVY_BLOCK: ["WHITE", "RED_ON_NAVY"], RED: ["ON_RED", "ON_RED"], OSS: ["WHITE", "WHITE"] };
-export const ALIGN: Record<string, string> = { left: "START", center: "CENTER", right: "END" };
-export const VALIGN: Record<string, string> = { top: "TOP", middle: "MIDDLE", bottom: "BOTTOM" };
-export const SHAPES: Record<string, string> = Object.fromEntries(["RECTANGLE", "ROUND_RECTANGLE", "ELLIPSE", "CHEVRON", "HOME_PLATE", "FOLDED_CORNER", "CAN"].map((k) => [k.toLowerCase(), k]));
+const ALIGN_VALUES = { left: "START", center: "CENTER", right: "END" }, VALIGN_VALUES = { top: "TOP", middle: "MIDDLE", bottom: "BOTTOM" };
+export const ALIGN: Record<string, string> = ALIGN_VALUES;
+export const VALIGN: Record<string, string> = VALIGN_VALUES;
+export const ALIGN_KEYS = Object.keys(ALIGN_VALUES) as (keyof typeof ALIGN_VALUES)[];
+export const VALIGN_KEYS = Object.keys(VALIGN_VALUES) as (keyof typeof VALIGN_VALUES)[];
+const SHAPE_NAMES = ["RECTANGLE", "ROUND_RECTANGLE", "ELLIPSE", "CHEVRON", "HOME_PLATE", "FOLDED_CORNER", "CAN"] as const;
+export const SHAPES: Record<string, string> = Object.fromEntries(SHAPE_NAMES.map((k) => [k.toLowerCase(), k]));
+export const SHAPE_KEYS = Object.keys(SHAPES) as Lowercase<(typeof SHAPE_NAMES)[number]>[];
 /** JSON の shape の値（kebab-case）を、Deck の引数（Python から写した snake_case）にする。 */
 export const deckShape = (s: string): string => s.replaceAll("-", "_");
-export const kebab = (s: string): string => s.replaceAll("_", "-");
+type Kebab<S extends string> = S extends `${infer A}_${infer B}` ? `${A}-${Kebab<B>}` : S;
+export const kebab = <S extends string>(s: S): Kebab<S> => s.replaceAll("_", "-") as Kebab<S>;
 export const GAP_BODY = 0.3, GAP = 0.24, GAP_ARROW = 0.6, ARROW_PAD = 0.08;
 export const BOX_IN = 0.08;
 export const EDGED = ["card", "box", "tag", "code", "stat", "table"] as const;

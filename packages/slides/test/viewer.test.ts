@@ -188,7 +188,7 @@ test.skipIf(!existsSync(CHROME))("同じページへの移動は線を残し、�
   });
 }, 60_000);
 
-test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・クリックでページを送り、マウスで引く・中央・パネル・ペンの間は送らない", async () => {
+test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・クリックでページを送り、マウスで引く・中央・パネル・ペンの間は送らない（中央の叩きはパネルを出し入れする）", async () => {
   await inBrowser(async (mount) => {
     const root = document.getElementById("root")!;
     document.body.style.height = "540px"; // mount は root の高さを 100% にするので、親の高さがないとページが 0 × 0 になる
@@ -210,6 +210,10 @@ test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・�
     touch(at(0.9), at(0.9)); check(viewer.page === 1, "右 30% を叩くと次へ");
     touch(at(0.1), at(0.1)); check(viewer.page === 0, "左 30% を叩くと前へ");
     touch(at(0.5), at(0.5)); check(viewer.page === 0, "中央を叩いても送らない");
+    const panel = root.querySelector("[aria-haspopup=menu]")!.parentElement!.parentElement!;
+    check(panel.parentElement === root.firstElementChild && panel.style.opacity === "1", "パネルはページでなく表示領域に置き、タッチで中央を叩くと出す");
+    touch(at(0.5), at(0.5)); check(panel.style.opacity === "0", "もう一度中央を叩くと隠す");
+    touch(at(0.5), at(0.5), "mouse"); check(panel.style.opacity === "0", "マウスで中央を押してもパネルは出さない");
     touch(at(0.9), at(0.9), "mouse"); check(viewer.page === 1, "マウスで右 30% を押すと次へ");
     touch(at(0.6), at(0.3), "mouse"); check(viewer.page === 1, "マウスで引いても送らない");
     touch(at(0.1), at(0.1), "mouse"); check(viewer.page === 0, "マウスで左 30% を押すと前へ");
@@ -342,7 +346,7 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
     const p0 = root.querySelector<SVGSVGElement>("#p0")!;
     const ink = p0.nextElementSibling as SVGSVGElement, strokes = ink.firstElementChild!;
     strokes.append(document.createElementNS("http://www.w3.org/2000/svg", "polyline"));
-    const controls = frame.nextElementSibling as HTMLElement, controlsX = controls.getBoundingClientRect().left;
+    const controls = root.querySelector("[aria-haspopup=menu]")!.parentElement!.parentElement as HTMLElement, controlsX = controls.getBoundingClientRect().left;
     const near = (t: string | null | undefined, px: number) => !!t?.startsWith("translateX(") && Math.abs(parseFloat(t.slice(11)) - px) < 0.5;
     let time = 0;
     const ev = (type: string, r: number, pointerType = "touch") => {

@@ -54,7 +54,7 @@ function parse(argv: string[]): Args {
       // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
       if (!VALUES.has(x)) throw new OdError(`知らないオプション: ${x}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);
       const v = argv[++i];
-      if (v === undefined) throw new OdError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new OdError(`${x} の値がない`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }

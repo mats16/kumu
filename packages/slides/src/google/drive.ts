@@ -94,7 +94,7 @@ export function componentsChange(last: string, want: string, o: { force: boolean
   if (last === want) return false;
   const was = last.startsWith("!") ? `custom components「${last.slice(1)}」への組み替えが途中で止まったデッキ` : `custom components「${last}」で組んだデッキ`;
   if (!o.force) throw new OdError(`${was}を、custom components「${want}」で組もうとした。custom components を変えると全ページを組み直し、コメントは付け先を失う。`
-    + `その custom components で組むなら --force を付けて全ページを組む（前の custom components に戻すなら --components ${last.startsWith("!") ? "<前の名前>" : last}）`);
+    + "その custom components で組むなら --force を付けて全ページを組む（前の custom components に戻すなら --components に前に使ったモジュールのパスかプリセット名を渡す）");
   if (o.only) throw new OdError(`${was}を、custom components「${want}」でページを選んで組もうとした。選ばなかったページが前の custom components のまま残るので、ページのファイルを渡さずに全ページを組む`);
   return true;
 }

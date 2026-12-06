@@ -86,7 +86,7 @@ function parse(argv: string[]): Args {
     else if (OPTIONAL.has(x) && (argv[i + 1] === undefined || argv[i + 1]!.startsWith("--"))) a.bools.add(x); // 値を省ける（--from-base）
     else if (x.startsWith("--")) {
       const v = argv[++i];
-      if (v === undefined) throw new OdError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new OdError(`${x} の値がない`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
@@ -233,8 +233,11 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     return;
   }
   checkFlags(a); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
-  const dv = one(a, "--components"); // 文書のコマンドは custom components を使わないので、KUMU_COMPONENTS が壊れていても止めない
-  if (dv !== undefined) a.components = await componentsArg(dv);
+  // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
+  if (["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"].includes(cmd ?? "")) {
+    const dv = one(a, "--components");
+    if (dv !== undefined) a.components = await componentsArg(dv);
+  }
   switch (cmd) {
     case "schema":
       return out(a.bools.has("--brief") ? specBrief(resolveComponents(a.components).schemas) : specSchema(resolveComponents(a.components).schemas));

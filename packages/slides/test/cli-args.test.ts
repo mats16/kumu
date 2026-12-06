@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OdError } from "@od/core/errors";
 import { main, OPTIONS, USAGE } from "../src/cli.ts";
+import { setToken } from "../src/google/auth.ts";
 import { net } from "../src/google/net.ts";
 import pkg from "../package.json";
 
@@ -36,6 +37,8 @@ test.each([
   [["thumbnails", "pid", "--pages", "3,x"], "--pages は 1 から始まる番号"],
   [["thumbnails", "pid", "--size", "huge"], "--size は large・medium・small"],
   [["lint", "deck.json", "--copyright"], "--copyright の値がない"],
+  [["requests", "deck.json", "--copyright", "--componets", "./acme.ts"], "--copyright の値がない"],
+  [["schema", "--components", "--brief"], "--components の値がない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
   const e = await main(argv).catch((x: unknown) => x);
   expect(e).toBeInstanceOf(OdError);
@@ -74,6 +77,45 @@ test("文書のコマンドは KUMU_COMPONENTS を読まない（壊れたパス
   } finally {
     delete process.env.KUMU_COMPONENTS;
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  [[], "usage: kumu"],
+  [["unknown"], "usage: kumu"],
+  [["thumbnails", "pid"], "Google を呼んだ"],
+  [["template", "audit", "pid"], "Google を呼んだ"],
+  [["template", "save", "pid"], "--out <フォルダ>"],
+  [["template", "blue", "--copyright", "c"], "合わせ直すテンプレートがない"],
+  [["template", "blue", "--presentation", "pid", "--copyright", "c"], "Google を呼んだ"],
+  [["template", "blue", "--from-base", "pid", "--folder", "folder", "--copyright", "c"], "Google を呼んだ"],
+] as [string[], string][])("%j: custom components を使わないので、モジュールを読まない", async (argv, message) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-unused-")), previous = process.env.KUMU_COMPONENTS;
+  const module = join(dir, "components.mjs"), marker = join(dir, "loaded");
+  writeFileSync(module, `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "loaded"); export default { name: "unused" };`);
+  setToken("t");
+  net.fetch = async () => new Response("Google を呼んだ", { status: 400 });
+  try {
+    for (const value of [join(dir, "missing.mjs"), module]) {
+      process.env.KUMU_COMPONENTS = value;
+      await expect(main(argv)).rejects.toThrow(message);
+      expect(existsSync(marker)).toBe(false);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.KUMU_COMPONENTS;
+    else process.env.KUMU_COMPONENTS = previous;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"])("%s: custom components を使うので、壊れた設定で止める", async (cmd) => {
+  const previous = process.env.KUMU_COMPONENTS;
+  process.env.KUMU_COMPONENTS = "./missing-components.mjs";
+  try {
+    await expect(main([cmd])).rejects.toThrow("--components ./missing-components.mjs: ファイルがない");
+  } finally {
+    if (previous === undefined) delete process.env.KUMU_COMPONENTS;
+    else process.env.KUMU_COMPONENTS = previous;
   }
 });
 

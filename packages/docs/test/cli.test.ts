@@ -38,6 +38,11 @@ const minimal = (title: string, content: object[]) => ({
 const p = (t: string, style = "NORMAL_TEXT") => ({ paragraph: { elements: [{ textRun: { content: t + "\n", textStyle: {} } }], paragraphStyle: { namedStyleType: style } } });
 
 describe("CLI", () => {
+  test("値が要るオプションは、次のオプションを値として飲み込まない", async () => {
+    await expect(main(["build", "doc1", "--copyright", "--componets", "./acme.ts"])).rejects.toThrow("--copyright の値がない");
+    await expect(kumu(["build", "doc1", "--lang", "--force"])).rejects.toThrow("--lang の値がない");
+  });
+
   test("知らないオプションで止める。USAGE に載せたものは、どれも受け取る", async () => {
     await expect(main(["themes", "--components", "./acme.ts"])).rejects.toThrow("知らないオプション: --components");
     expect([...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].sort()).toEqual([...OPTIONS].sort());

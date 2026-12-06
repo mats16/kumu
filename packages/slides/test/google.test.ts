@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { OdError } from "@od/core/errors";
 import { ApiError, refresh, setToken, token } from "../src/google/auth.ts";
 import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
-import { fileId, folderId } from "../src/google/drive.ts";
+import { componentsChange, fileId, folderId } from "../src/google/drive.ts";
 import { type FetchInit, net, SLOW, TIMEOUT } from "../src/google/net.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -26,6 +26,12 @@ const fails = async (f: () => Promise<unknown>): Promise<Error> => {
   }
   throw new Error("通した");
 };
+
+test.each(["default", "acme-square", "!acme-square"])("custom components の復旧案内は、記録した名前 %s をモジュールのパスと取り違えない", (last) => {
+  const change = () => componentsChange(last, "other", { force: false, only: false });
+  expect(change).toThrow("--components に前に使ったモジュールのパスかプリセット名を渡す");
+  expect(change).not.toThrow(`--components ${last}`);
+});
 
 beforeEach(() => {
   Object.assign(net, realNet, { err: () => {} });

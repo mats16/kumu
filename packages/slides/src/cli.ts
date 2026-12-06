@@ -29,7 +29,7 @@ import { specFiles } from "./spec/files.ts";
 import { nearKey, specBrief, specSchema } from "./spec/schema.ts";
 import { upgradeRaw } from "./upgrade.ts";
 import type { Presentation } from "./svg.ts";
-import { deckTheme, loadTheme, themeNames, wsTheme, type Dict } from "./theme.ts";
+import { deckTheme, loadTheme, wsTheme, type Dict } from "./theme.ts";
 
 export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
@@ -274,13 +274,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       need(a, 4);
       const [, folder, name, file] = a.pos as [string, string, string, string];
       if (!/^\d{8}_/.test(name)) throw new OdError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
-      const want = (JSON.parse(readFileSync(file, "utf8")).theme as string | undefined) ?? "navy"; // loadDeck と同じ既定
-      const o = loadOpts(a, want), t = loadTheme(want, o.themeFiles);
-      if (!t) throw new OdError(`テーマ ${want} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${want}.json を書いて --theme-file で渡す）`);
-      const l = await loadDeck(file, o);
+      const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
       const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names])); // 作る前に止める
-      return out(await createDeck(folder, name, l.deck, [want, t], { checkedIcons }));
+      return out(await createDeck(folder, name, l, { checkedIcons }));
     }
     case "plan":
     case "build": {

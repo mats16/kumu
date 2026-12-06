@@ -1,4 +1,5 @@
 import { compile } from "./compile.ts";
+import type { Loaded } from "./engine.ts";
 // Google のデッキを白紙から作る（kumu new）。白紙の pptx を変換して上げ、マスター・Blank・ページ番号の枠をテーマ（テーマのファイル、kind theme）の値にする。
 // テーマの色の組のコントラストの点検（check）と、テーマの見本のデッキ（specimen。テストが組み込みのテーマで組む）もここに置く。
 // 設定のファイルは読まない: 作る先のフォルダ・テーマのファイルは呼ぶ側が渡す。
@@ -23,7 +24,7 @@ import { GSLIDES, PPTX, SLIDES, batch, request } from "./google/request.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { cols } from "./measure.ts";
 import {
-  isBlank, loadTheme, numberStyle, numberTransform, placeholders, state, themeFixed, themeNames, themeReqs, themeSlots, useTheme, type Dict, type Theme,
+  isBlank, loadTheme, numberStyle, numberTransform, placeholders, state, themeFixed, themeFrom, themeNames, themeReqs, themeSlots, useTheme, type Dict, type Theme,
 } from "./theme.ts";
 
 /** kumu new が上げる白紙の pptx（13.333 × 7.5 in）。 */
@@ -396,10 +397,11 @@ async function uploadBlank(title: string, parent: string): Promise<string> {
   return (await upload(new Uint8Array(readFileSync(BLANK_PPTX)), PPTX, { name: title, parent, convert: GSLIDES })).id;
 }
 
-/** Drive のフォルダ folder（URL か ID）に、title の Google のデッキを作って deck を組む（kumu new）。テーマ theme（[名前, テーマの表]）の配色・書体・目印にしてから組む。
- * 組めなければ、作ったデッキをゴミ箱に移す。deck は loadDeck で同じテーマで組み、fixLines で行の切れ目を入れたもの。checkedIcons は確かめ済みのアイコンの名前。 */
-export async function createDeck(folder: string, title: string, deck: Deck, theme: [string, Theme], o: { checkedIcons?: ReadonlySet<string> } = {}): Promise<BuildResult> {
-  const [name, t] = theme;
+/** Drive のフォルダ folder（URL か ID）に、title の Google のデッキを作って loaded を組む（kumu new）。loadDeck が確かめた同じテーマの配色・書体・目印にしてから組む。
+ * 組めなければ、作ったデッキをゴミ箱に移す。loaded は loadDeck の戻りを fixLines で行の切れ目を入れたもの。checkedIcons は確かめ済みのアイコンの名前。 */
+export async function createDeck(folder: string, title: string, loaded: Loaded, o: { checkedIcons?: ReadonlySet<string> } = {}): Promise<BuildResult> {
+  const { deck, theme: name, pages } = loaded;
+  const t = themeFrom(pages), theme: [string, Theme] = [name, t];
   deckThemeTools.needBrand(); // 作る前に止める
   const pid = await uploadBlank(title, folderId(folder));
   try {
@@ -409,8 +411,12 @@ export async function createDeck(folder: string, title: string, deck: Deck, them
     await batch(pid, styles(name, t, master, blank));
     return await build(pid, deck as never, deckThemeTools, { force: true, theme, checkedIcons: o.checkedIcons }); // 作ったばかりなので、画面での修正もコメントもない
   } catch (e) {
-    await trash(pid);
-    net.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
+    try {
+      await trash(pid);
+      net.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
+    } catch (cleanup) {
+      net.err(`組めなかったデッキ ${pid} をゴミ箱に移せなかった。Drive で確認して片付ける（${cleanup instanceof Error ? cleanup.message : String(cleanup)}）`);
+    }
     throw e;
   }
 }

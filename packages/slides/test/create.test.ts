@@ -296,9 +296,9 @@ describe("createDeck", () => {
   afterAll(() => rmSync(ws, { recursive: true, force: true }));
   const run = async (g: FakeGoogle) => {
     setToken("t");
-    const t = readTheme(file), l = await loadDeck(page, { copyright: "© Example", themeFiles: [file], run: "r0" });
+    const l = await loadDeck(page, { copyright: "© Example", themeFiles: [file], run: "r0" });
     net.fetch = g.fetch;
-    return createDeck("https://drive.google.com/drive/folders/ROOT", "20260101_見本", l.deck, ["acme", t]);
+    return createDeck("https://drive.google.com/drive/folders/ROOT", "20260101_見本", l);
   };
 
   test("白紙の pptx を変換して上げ、要らないものを消して、テーマの配色・目印・ページ番号の枠にしてから組む", async () => {
@@ -320,6 +320,36 @@ describe("createDeck", () => {
     expect(made.every((x) => x.createSlide.slideLayoutReference.layoutId === "lb")).toBe(true); // 表紙も Blank に組む
     expect(g.pres.slides.map((s: Dict) => s.objectId)).not.toContain("keep_slide");
     expect(g.calls.some(([m, , b]) => m === "PATCH" && b?.trashed)).toBe(false);
+  });
+
+  test("公開の入口の loadDeck の戻りを作成にも使い、同じカスタム配色をマスターに書く", async () => {
+    const api = await import("../src/index.ts");
+    const raw = { ...acme, colors: { INVERSE: "112233" } };
+    const l = await api.loadDeck({ type: "cover", kicker: "社内", title: "表紙" }, {
+      copyright: "© Example", theme: "acme", themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(raw) }, run: "r0",
+    });
+    const g = new FakeGoogle();
+    setToken("t");
+    net.fetch = g.fetch;
+    await api.createDeck("ROOT", "20260101_見本", l);
+    const schemes = g.reqs("updatePageProperties").map((r) => r.updatePageProperties).filter((r) => r.objectId === "m1");
+    const inverse = schemes.flatMap((r) => r.pageProperties.colorScheme?.colors ?? []).find((c) => c.type === "DARK1")!.color;
+    expect([inverse.red, inverse.green, inverse.blue].map((v) => Math.round(v * 255))).toEqual([0x11, 0x22, 0x33]);
+  });
+
+  test("ゴミ箱への移動に失敗しても、元の組めない理由と残ったデッキの ID を伝える", async () => {
+    const g = new FakeGoogle();
+    g.slideNumbers = false;
+    const fetch = g.fetch, errors: string[] = [], err = net.err;
+    g.fetch = async (url, init) => init.method === "PATCH" ? new Response('{"error":{"message":"trash denied"}}', { status: 403 }) : fetch(url, init);
+    net.err = (line) => { errors.push(line); };
+    try {
+      const e = await thrown(() => run(g));
+      expect(e.message).toContain("ページ番号の枠ができない");
+      expect(errors.join()).toContain("newpid");
+      expect(errors.join()).toContain("trash denied");
+      expect(errors.join()).toContain("Drive で確認して片付ける");
+    } finally { net.err = err; }
   });
 
   test("ページ番号の枠は footer.pageNumber に置く", async () => {

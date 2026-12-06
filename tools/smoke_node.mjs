@@ -34,12 +34,13 @@ try {
   // ライブラリ（Node の入口、ブラウザの入口、型）
   writeFileSync(join(d, "lib.mjs"), `
 import assert from "node:assert/strict";
-import { lint, loadDeck, presentationOf } from "@mats16/kumu";
+import { createDeck, lint, loadDeck, presentationOf } from "@mats16/kumu";
 import { readFileSync } from "node:fs";
 import { compileDeck, defineComponents } from "@mats16/kumu/compile";
 import { createRenderer } from "@mats16/kumu/viewer";
 const deck = await loadDeck(${JSON.stringify(cover)}, { copyright: "Node smoke", run: "node" });
 assert.ok(JSON.stringify(deck.requests).includes("Node smoke"));
+assert.equal(typeof createDeck, "function");
 const p = presentationOf(deck);
 assert.ok((await lint(p, { copyright: "Node smoke" })).every((d) => d.rule && d.layer));
 assert.ok(createRenderer().renderPage(p, 0).svg.startsWith("<svg"));

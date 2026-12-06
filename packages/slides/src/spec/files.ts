@@ -3,10 +3,9 @@ import { basename, cwd, dirname, isAbsolute, join, relative } from "#host";
 import { OdError } from "@od/core/errors";
 import { chars } from "@od/core/py";
 import type { Part, Parts } from "@od/core/text";
-import { API_VERSION, GAP_BODY, KINDS, SUB } from "../consts.ts";
+import { API_VERSION, GAP_BODY, KINDS, ROLE, SUB } from "../consts.ts";
 import { BUILTIN, LEAD_GAP, pageLayoutOf, snap, type Area, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
-import { backgroundTone } from "../deck.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage } from "./page.ts";
 import { JsonError, parseJson } from "./json.ts";
@@ -28,6 +27,8 @@ export class SpecSourceError extends OdError {
 /** spec_page が Deck に求めるもの。メソッドは引数を 1 つの dict で受ける（解いた形の els の call と同じ）。 */
 export interface SpecDeck {
   slides: string[];
+  /** パターンと背景画像を適用した、ページの文字色を選ぶ地 */
+  pageBackgrounds: Record<string, string | null>;
   /** JSON のページのファイル名（拡張子なし）→ ページの ID */
   pageNames: Record<string, string>;
   /** 最後に戻った部品の、矢印をつなぐ図形の ID */
@@ -198,11 +199,11 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (p.background) { // 画像は部品の image の src と同じ書き方
     const { overlay, src, ...rest } = p.background;
     kw.background = { ...rest, image: sp.src({ src }, `${loc}.background`), ...(overlay ? { overlay: { ...overlay, color: specColor(overlay.color) } } : {}) };
-    const tone = backgroundTone(kw.background);
-    if (tone) sp.bg = tone === "dark" ? "NAVY" : null; // 背景の画像の明るさが地に勝つ（タイトルとフッターと同じ）。塗りのない本文の文字の色もそれで決める
   }
   d.at = loc;
   const sid = (d[(kind === "blank" ? "slide" : kind) as "page"] as (kw: Obj) => string).call(d, kw);
+  const ground = d.pageBackgrounds[sid];
+  sp.bg = ground == null ? null : Object.keys(ROLE).find((k) => ROLE[k] === ground) ?? ground;
   const lay: PageLayout = d.layoutDefs.pageLayouts[d.pageLayouts[sid] ?? "page"] ?? BUILTIN.page!;
   if (name) {
     if (has(d.pageNames, name)) throw new OdError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`);

@@ -569,3 +569,26 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     expect(bad.diagnostics[0]!.message).toContain("画像がない: /w/logo.png");
   });
 });
+
+test.each(["cover", "divider"])("%s の領域の文字は選んだパターンと背景画像の地に従い、塗りの文字は自分の地に従う", async (kind) => {
+  const area = [{ type: "text", text: "既定" }, { type: "text", text: "自分の地", fill: "CARD" }];
+  const theme = { [kind]: [
+    { tone: "dark", backgroundColor: "INVERSE" },
+    { tone: "light", backgroundColor: "BACKGROUND" },
+    { tone: "accent", backgroundColor: "ACCENT" },
+  ], pageLayouts: { [kind]: { areas: { label: { x: 1, y: 4.5, w: 3, h: 1.5, content: area } } } } };
+  const page = { type: kind, title: "表題", ...(kind === "cover" ? { kicker: "案内" } : { num: "1" }) };
+  const l = await load([page, { ...page, variant: 2 }, { ...page, variant: 3 },
+    { ...page, background: { src: fitPng(2, 1), tone: "light" } },
+    { ...page, variant: 2, background: { src: fitPng(2, 1), tone: "dark" }, areas: { label: [{ type: "text", text: "ページの中身" }] } },
+  ], theme);
+  const colors = (text: string) => kinds(l.requests, "insertText").filter((r) => r.text === text).map((r) =>
+    kinds(l.requests, "updateTextStyle").find((s) => s.objectId === r.objectId && s.style.foregroundColor)!.style.foregroundColor);
+  const white = { opaqueColor: { rgbColor: { red: 1, green: 1, blue: 1 } } };
+  expect(colors("既定")[0]).toEqual(white);
+  expect(colors("既定")[1]).not.toEqual(white);
+  expect(colors("既定")[2]).toEqual(white);
+  expect(colors("既定")[3]).toEqual(colors("既定")[1]);
+  expect(colors("ページの中身")).toEqual([white]);
+  expect(colors("自分の地").every((c) => JSON.stringify(c) === JSON.stringify(colors("既定")[1]))).toBe(true);
+});

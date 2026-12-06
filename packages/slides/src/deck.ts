@@ -113,6 +113,8 @@ export class Deck {
   /** ページへのリンク（要求, ページ番号か {page}）。すべてのページを作ってから付ける */
   links: [Dict, number | { page: string }][] = [];
   nofoot = new Set<string>();
+  /** ページの地。背景画像の明るさがあれば、その文字色を選ぶ地に置き換える */
+  pageBackgrounds: Record<string, string | null> = {};
   /** ページごとの、一番上の階層の要素の ID（作った順。グループにした子はグループの ID に置き換える） */
   top: Record<string, string[]> = {};
   /** グループの要求。文字を書き終わってから finish で、作った順（子のグループが先）に送る */
@@ -178,6 +180,7 @@ export class Deck {
   slide({ bg = BG as Color | null, foot = true, layout = "@LAYOUT", pageLayout = null, background = null }: { bg?: Color | null; foot?: boolean; layout?: string; pageLayout?: string | null; background?: Background | null } = {}): string {
     const sid = this.oid();
     this.slides.push(sid);
+    this.pageBackgrounds[sid] = bg;
     const name = pageLayout ?? "page";
     this.pageLayouts[sid] = name;
     this.lay[sid] = this.layoutDefs.pageLayouts[name] ?? BUILTIN.page!;
@@ -207,6 +210,7 @@ export class Deck {
     const tone = backgroundTone(b);
     if (tone) { // 地の明るさでフッターとページ番号の色を決める
       this.tones[sid] = tone;
+      this.pageBackgrounds[sid] = tone === "dark" ? NAVY : null;
       this.footc[sid] = TONES[tone]![3];
       if (tone === "dark") this.dark.add(sid);
       else this.dark.delete(sid);

@@ -355,7 +355,7 @@ Firefox・Safari（2026-12-05、macOS。F の関門 1・2）:
 - G の判定に替えたあと、ブラウザーだけで組んだ行（`\v` なし、余白 0）は、CLI（余白 0.1 pt）と境目でずれた（corpus 1 で 790 行のうち 6 行、fit 1 で 692 行のうち 2 行）。`index.html` は `\v` 入りなので、CLI と同じ行になった（parity・samples・corpus 1）。
 - ページのハッシュは、`\v` を入れた要素のあるページだけ変わる（parity は 2 ページ）。計画の「全ページを作り直す」より少ない。
 - `layout/width-drift` は ID を変えず（docs/lint.md の決まり）、中身を「ブラウザーが描いた行が、行に使える幅（`data-kumu-max`）を 0.5 pt 超える」にした。
-- `layout/wrap-unverified` は文字の枠だけを見る（表のセルは shortcut）。
+- `layout/wrap-unverified` は文字の枠だけを見る（表のセルは shortcut）。2026-12-06 に表のセルも見るようにした（#65。字に使える幅は svg.ts と同じ `tableCells` で決め、結合したセルは列の幅の和）。Google で組んだ見本（Noto Sans JP の表 4 ページと BIZ UDPGothic の表 2 ページ、large を `compare --text`）では、行の数の差は 0 件。警告を出したセルのうち、どの書体にもない字（絵文字）のセルは Google が 2 行に折り返し、手元は 1 行だった（墨を測れず `unmeasured`。画像で見た）。BIZ UDPGothic のセルと、枠より広い 1 字のセル（結合したセルも）は、この見本では行がそろった。
 
 確かめたこと（`\v` 入りで Google に組み、large を `compare --text` で比べた）:
 

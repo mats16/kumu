@@ -2,7 +2,7 @@
 // 行・ベースライン・字の書体は scene.ts が決め、ここは描くだけ（CLI の画像とブラウザーが同じ行になる）。
 import type { Metrics } from "@od/core/font";
 import { chars } from "@od/core/py";
-import { Faces, type Glyphs, LINE, TEXT_X, drawSize, layoutText, paragraphs, pt, shapeTextFrame, size, type Piece } from "./scene.ts";
+import { CELL_X, CELL_Y, Faces, type Glyphs, LINE, drawSize, layoutText, paragraphs, pt, shapeTextFrame, size, tableCells, type Piece } from "./scene.ts";
 
 export { pt };
 
@@ -36,8 +36,6 @@ export interface SvgOptions {
 }
 
 const EMU_PT = 12700;
-// 表のセルの余白。上下は Google の large の画像で測った（行の高さ = 字の行の高さ + 14.4 pt）。shortcut: 左右は見積もりのまま。Google の画像で測る
-const CELL_X = TEXT_X, CELL_Y = 7.2;
 const KAPPA = 0.5522847498;
 
 /** XML に書けない字（\v などの制御文字）を除いてエスケープする */
@@ -333,21 +331,11 @@ function drawTable(ctx: Ctx, e: Obj, m: M): string {
   const nr: number = t.rows ?? t.tableRows?.length ?? 0, nc: number = t.columns ?? t.tableColumns?.length ?? 0;
   if (!nr || !nc) return "";
   const [x0, y0] = ap(m, 0, 0);
-  const tw = pt(e.size?.width) || 300;
-  const cw = Array.from({ length: nc }, (_, j) => pt(t.tableColumns?.[j]?.columnWidth) || tw / nc);
-  const cells: { r: number; c: number; rs: number; cs: number; cell: Obj }[] = [];
-  const covered = new Set<string>();
-  (t.tableRows ?? []).forEach((row: Obj, r: number) => (row.tableCells ?? []).forEach((cell: Obj, c0: number) => {
-    const r1 = cell.location?.rowIndex ?? r, c = cell.location?.columnIndex ?? c0;
-    if (covered.has(`${r1},${c}`)) return;
-    const rs = cell.rowSpan ?? 1, cs = cell.columnSpan ?? 1;
-    for (let i = r1; i < r1 + rs; i++) for (let j = c; j < c + cs; j++) if (i !== r1 || j !== c) covered.add(`${i},${j}`);
-    cells.push({ r: r1, c, rs, cs, cell });
-  }));
+  const { cw, cells } = tableCells(e);
   // 行の高さ: Google は描くときに行を字に合わせて伸ばし、API の rowHeight は伸ばす前の値のまま返す。どちらも最小の高さとして扱う
   const rh = Array.from({ length: nr }, (_, i) => pt(t.tableRows?.[i]?.rowHeight) || pt(t.tableRows?.[i]?.tableRowProperties?.minRowHeight));
   // 字のないセルも、Google は既定の大きさ（14 pt）の 1 行として数える
-  const need = (x: (typeof cells)[number]): number => (layoutText(ctx.faces, x.cell.text, cw.slice(x.c, x.c + x.cs).reduce((a, b) => a + b, 0) - 2 * CELL_X, true).height || size({}) * LINE) + 2 * CELL_Y;
+  const need = (x: (typeof cells)[number]): number => (layoutText(ctx.faces, x.cell.text, x.w, true).height || size({}) * LINE) + 2 * CELL_Y;
   for (const x of [...cells].sort((a, b) => a.rs - b.rs)) {
     const have = rh.slice(x.r, x.r + x.rs).reduce((a, b) => a + b, 0);
     rh[x.r + x.rs - 1]! += Math.max(need(x) - have, 0);

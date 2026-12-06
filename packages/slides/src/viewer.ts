@@ -51,7 +51,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   // 操作パネル（Google Slides の発表者の画面の左下と同じ形）。マウスがパネルの上にあるときと、キーボードでパネルに来たときだけ見せる。
   // 置くのはページでなく表示領域（stage）の左下（縦長の画面でページの下に浮かせない）。大きさはページの幅に合わせる（--u はページの幅 1000 px で 0.6 px。小さく埋め込んでも押せるよう 0.4 px より小さくしない）
   const u = (n: number): string => `calc(${n} * var(--u))`;
-  const ui = el("div", { position: "absolute", left: u(16), bottom: u(16), opacity: "0", transition: "opacity .15s", color: "#3c4043", font: "14px system-ui, sans-serif" });
+  const ui = el("div", { position: "absolute", left: u(16), bottom: u(16), opacity: "0", pointerEvents: "none", transition: "opacity .15s", color: "#3c4043", font: "14px system-ui, sans-serif" });
   ui.style.setProperty("--u", "max(.4px, .06cqw)"); // ページがないとき（paint が呼ばれない）の大きさ
   const pill = el("div", { display: "flex", alignItems: "center", gap: u(4), height: u(48), padding: `0 ${u(6)}`, background: "#fff", borderRadius: u(24), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)" });
   const menu = el("div", { display: "none", position: "absolute", left: "0", bottom: u(56), padding: `${u(8)} 0`, background: "#fff", borderRadius: u(8), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)", font: `max(11px, ${u(14)}) system-ui, sans-serif` }); // 字は読めるよう 11 px より小さくしない
@@ -196,6 +196,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const sync = (): void => {
     const on = hover || focused || menuOpen || palOpen || mode === "pen"; // ペンの間は色と消しゴムを使うので出したままにする
     ui.style.opacity = on ? "1" : "0";
+    ui.style.pointerEvents = on || mode === "laser" ? "auto" : "none"; // レーザー中はページを送らないので、隠れたパネルを叩いて停止メニューへ戻れるようにする
     menu.style.display = menuOpen ? "block" : "none";
     palette.style.display = palOpen ? "block" : "none";
     more.setAttribute("aria-expanded", String(menuOpen));
@@ -210,7 +211,13 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   }
   ui.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; sync(); } });
   ui.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hover = false; sync(); } });
-  // タッチにはホバーがないので、見えないパネルを叩いたら押さずに出すだけにし、ほかの所を叩いたら隠す（中央の叩きは下の pointerup で出し入れする）
+  // 隠れたパネルはタッチを通すので pointerenter が来ない。マウスだけ位置からホバーを始める
+  stage.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || ui.style.opacity !== "0") return;
+    const b = ui.getBoundingClientRect();
+    if (e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom) { hover = true; sync(); }
+  });
+  // レーザー中の隠れたパネルは、叩いても押さずに出すだけにする。中央の叩きは下の pointerup で出し入れする
   ui.addEventListener("click", (e) => { if (ui.style.opacity === "0") { e.stopPropagation(); e.preventDefault(); hover = true; sync(); } }, true);
   stage.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !ui.contains(e.target as Node)) { hover = false; setMenu(false); setPalette(false); } });
   // マウスで押したボタンにもフォーカスは残るので、キーボードで動かしたフォーカス（:focus-visible）のときだけ見せる

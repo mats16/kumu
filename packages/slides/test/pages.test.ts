@@ -1,0 +1,45 @@
+// kumu pages: lint・render と同じ番号で、ページのファイルと見出しを並べる。
+import { afterEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { main } from "../src/cli.ts";
+
+const print = console.log;
+afterEach(() => { console.log = print; });
+
+async function run(argv: string[]): Promise<string> {
+  const out: string[] = [];
+  console.log = (s: string) => out.push(s);
+  await main(argv);
+  return out.join("\n");
+}
+
+test("入れ子のデッキを展開し、起点の deck.json からのファイルと各列を出す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-"));
+  try {
+    const w = (f: string, o: object) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", ...o }));
+    mkdirSync(join(dir, "appendix"));
+    w("deck.json", { kind: "deck", name: "見本", theme: "white", pages: ["01-cover.json", "02-divider.json", "appendix/deck.json", "04-page.json"] });
+    w("01-cover.json", { kind: "page", type: "cover", kicker: "勉強会", title: "表紙の\n見出し" });
+    w("02-divider.json", { kind: "page", type: "divider", num: "01", title: "章" });
+    w("appendix/deck.json", { kind: "deck", name: "付録", pages: ["x.json"] });
+    w("appendix/x.json", { kind: "element", type: "text", text: "要素だけ" });
+    w("04-page.json", { kind: "page", kicker: "効果", title: "半分になった", lead: "前置き", takeaway: { text: "まとめ", subtitle: "補足" }, body: [] });
+    const deck = join(dir, "deck.json");
+    expect(JSON.parse(await run(["pages", deck]))).toEqual([
+      { page: 1, type: "cover", file: "01-cover.json", kicker: "勉強会", num: null, title: "表紙の\n見出し", lead: null, takeaway: null },
+      { page: 2, type: "divider", file: "02-divider.json", kicker: null, num: "01", title: "章", lead: null, takeaway: null },
+      { page: 3, type: "blank", file: join("appendix", "x.json"), kicker: null, num: null, title: null, lead: null, takeaway: null },
+      { page: 4, type: "page", file: "04-page.json", kicker: "効果", num: null, title: "半分になった", lead: "前置き", takeaway: "まとめ" },
+    ]);
+    expect((await run(["pages", deck, "--brief"])).split("\n")).toEqual([
+      "p1  cover    01-cover.json    勉強会  表紙の 見出し",
+      "p2  divider  02-divider.json  01  章",
+      `p3  blank    ${join("appendix", "x.json")}  ${"  "}`,
+      "p4  page     04-page.json     効果  半分になった",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

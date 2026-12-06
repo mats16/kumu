@@ -26,7 +26,7 @@ kumu inspect <deck URL or ID> --out src
 
 It writes:
 
-- `src/presentation.json`: `pageSize`, `masters`, `layouts`, and `slides` as the Slides API returns them. Image references (`contentUrl`) are rewritten to the saved file names; the temporary URLs are not kept.
+- `src/presentation.json`: `pageSize`, `masters`, `layouts`, and `slides` as the Slides API returns them. Image references (`contentUrl`) are rewritten to the saved file names; the temporary URLs are not kept. `sourceUrl`, where an image was first inserted from, stays as Google returns it; use the saved file, not that URL.
 - `src/img-N.png` (or `.jpg`, `.gif`): every image used on the masters, layouts, and pages.
 - `src/p-NN.png`: Google's image of every page (1600 × 900).
 
@@ -81,7 +81,7 @@ Decorations live in the theme's page layouts as default area content (`pageLayou
 ```
 
 - Images: copy the `img-N` file next to the theme file under a descriptive name (`acme-logo.png`) and write that name in `src`; paths resolve from the theme file. An `https://` URL is used as it is.
-- Shapes: a filled shape becomes a `box` with `fill` (a color role; add `shape` only when the deck's shape is not a rounded rectangle); a thin line becomes a narrow box. Write the area at the element's position and size. Keep areas above the footer row (7.08 in); lint warns when an area overlaps it.
+- Shapes: a filled shape becomes a `box` with `fill` (a color role; add `shape` only when the deck's shape is not a rounded rectangle); a thin line becomes a narrow box. Write the area at the element's position and size. Keep areas above the footer row (7.08 in); lint warns when an area overlaps it. If the deck's own band sits along the bottom edge, either move the footer with the theme's `footer` or keep the band and tell the user that the footer text sits on it.
 - Title width: set `title.w` so the title stops before the decorations on the right.
 - Patterns: if the deck has several kinds of cover or section page, give each its own layout and list them in the theme's `cover` and `divider` in the order the user should number them (`variant: 1`, `2`, …). Each pattern takes `pageLayout`, `tone` (`dark`, `accent`, or `light`: how bright its background is, which sets the text and footer colors; default `dark`), and `backgroundColor` (a color role; default `INVERSE`). A layout that `extends` another inherits its areas and their content; write the area again with `"content": []` to drop it.
 - A page can replace a theme decoration by writing an area of the same name, or hide it with an empty list (`"areas": {"logo": []}`).

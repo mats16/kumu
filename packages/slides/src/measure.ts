@@ -158,7 +158,9 @@ export function tableH(widths: number[], rows: unknown[][], size = 11, rowH: num
   for (const [r, c, d] of grid) {
     const head = r < nh, cs = d.colspan ?? 1, rs = d.rowspan ?? 1;
     const avail = sum(widths.slice(c, c + cs)) - 2 * INSET - (d.bullets ? (size * 1.3) / 72 : 0);
-    const h = 0.16 + specTextH(cellParts(d), avail, size, 120, 0, monoCols.includes(c) && !head, head || (firstCol && c === 0));
+    const parts = cellParts(d);
+    // 空セルは Deck.table が書式を付けないので、drawTable と同じく既定の 14 pt と上下 7.2 pt の余白で測る
+    const h = specPlain(parts) ? 0.16 + specTextH(parts, avail, size, 120, 0, monoCols.includes(c) && !head, head || (firstCol && c === 0)) : (14 * 1.2 + 2 * 7.2) / 72;
     hs[r + rs - 1]! += Math.max(h - sum(hs.slice(r, r + rs)), 0);
   }
   return sum(hs);

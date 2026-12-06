@@ -1,0 +1,44 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "座標を書かずにノードと矢印を置く（flow）",
+ "lead": "分かれる・戻る流れと、集まる・飛ぶ流れ。段と位置は矢印の向きから決まる",
+ "kicker": "flow",
+ "body": [
+  {
+   "type": "flow",
+   "nodes": [
+    {"id": "f_src", "text": "deck.json<br>ページの JSON"},
+    {"id": "f_k", "text": "kumu", "fill": "INVERSE"},
+    {"id": "f_g", "text": "Google Slides", "fill": "ACCENT_SOFT"},
+    {"id": "f_w", "text": "WebP の画像", "fill": "ACCENT_SOFT"}
+   ],
+   "edges": [
+    {"from": "f_src", "to": "f_k", "num": 1},
+    {"from": "f_k", "to": "f_g"},
+    {"from": "f_k", "to": "f_w", "label": "確かめる"},
+    {"from": "f_w", "to": "f_src", "label": "直す", "color": "ACCENT"}
+   ]
+  },
+  {
+   "type": "flow",
+   "nodes": [
+    {"id": "m_db", "text": "業務の DB"},
+    {"id": "m_log", "text": "ログ"},
+    {"id": "m_api", "text": "外部の API"},
+    {"id": "m_lake", "text": "データレイク", "fill": "INVERSE"},
+    {"id": "m_bi", "text": "画面と報告"}
+   ],
+   "edges": [
+    {"from": "m_db", "to": "m_lake", "label": "毎晩"},
+    {"from": "m_log", "to": "m_lake"},
+    {"from": "m_api", "to": "m_lake"},
+    {"from": "m_lake", "to": "m_bi"},
+    {"from": "m_db", "to": "m_bi", "dash": true}
+   ]
+  }
+ ],
+ "authorNotes": [
+  "spec/page.ts の flowLayout が段と位置を決め、矢印は arrow と同じ link・uTurn で引く。分かれる・集まる矢印は折れ線、戻る矢印は下の U 字、段を飛ばす矢印は上の U 字（#96）"
+ ]
+}

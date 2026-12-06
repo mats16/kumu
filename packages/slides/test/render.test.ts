@@ -181,6 +181,28 @@ describe.skipIf(!fonts.length)("raster", () => {
       rmSync(out, { recursive: true, force: true });
     }
   }, 60_000);
+  test("--changed: 桁数が変わっても、選ばなかったページの旧画像は描き直すまで残す", async () => {
+    const out = mkdtempSync(join(tmpdir(), "kumu-changed-padding-"));
+    const at = (...names: string[]) => names.map((name) => join(out, `p-${name}.webp`));
+    const run = (n: number, pages: number[]) => renderChanged({ ...deck, slides: Array.from({ length: n }, () => deck.slides![0]!) }, { fonts, resolveImage, out, version: "1", size: "small", pages });
+    const marked = () => Object.keys(JSON.parse(readFileSync(join(out, RENDER_MARK), "utf8")).pages).sort();
+    try {
+      await run(100, [1, 2, 100]);
+      expect(await run(99, [1])).toEqual({ rendered: at("01"), unchanged: [], removed: at("001", "100") });
+      expect(existsSync(at("002")[0]!)).toBe(true);
+      expect(marked()).toEqual(["p-002.webp", "p-01.webp"]);
+      expect(await run(99, [1])).toEqual({ rendered: [], unchanged: at("01"), removed: [] });
+      expect(await run(99, [2])).toEqual({ rendered: at("02"), unchanged: [], removed: at("002") });
+      expect(marked()).toEqual(["p-01.webp", "p-02.webp"]);
+      expect(await run(100, [1])).toEqual({ rendered: at("001"), unchanged: [], removed: at("01") });
+      expect(existsSync(at("02")[0]!)).toBe(true);
+      expect(marked()).toEqual(["p-001.webp", "p-02.webp"]);
+      expect(await run(100, [2])).toEqual({ rendered: at("002"), unchanged: [], removed: at("02") });
+      expect(marked()).toEqual(["p-001.webp", "p-002.webp"]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
   test("navy の 22 ページを tmp/render/navy に書く（medium）", async () => {
     const files = await renderImages(deck, { fonts, resolveImage, out: join(ROOT, "tmp/render/navy") });
     expect(files.length).toBe(22);

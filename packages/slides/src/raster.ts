@@ -226,6 +226,8 @@ export async function renderChanged(deck: Presentation, opts: { size?: Size; pag
   const names = new Set(Array.from({ length: n }, (_, i) => pageFile(n, i + 1)));
   for (const [name, m] of Object.entries(mark)) {
     if (names.has(name) || opts.all) continue;
+    const p = Number(name.slice(2, -5));
+    if (p >= 1 && p <= n && !pages.includes(p)) continue; // 桁数が変わっても、選ばなかったページは新しい名前で描くまで残す
     const f = join(opts.out, name);
     if (imageHash(f) === m.image) {
       rmSync(f);

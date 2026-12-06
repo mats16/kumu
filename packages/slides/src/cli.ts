@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
-import { existsSync, readFileSync, realpathSync, watch, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, watch, writeFileSync, mkdirSync, type FSWatcher } from "node:fs";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -343,24 +343,34 @@ async function serve(a: Args): Promise<void> {
   let page = "", error = "", read = new Set<string>();
   const clients = new Set<import("node:http").ServerResponse>();
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const watching = new Set<string>();
+  const watching = new Map<string, { watcher: FSWatcher; id: string; recursive: boolean }>();
   const look = (dir: string, recursive: boolean): void => {
     // まだないフォルダの作成も拾い、src を直すだけでエラーから復帰する
     while (!existsSync(dir)) { dir = dirname(dir); recursive = true; }
-    if (watching.has(dir)) return;
-    watching.add(dir);
+    const st = statSync(dir, { bigint: true }), id = `${st.dev}:${st.ino}`, previous = watching.get(dir);
+    if (previous?.id === id && (previous.recursive || !recursive)) return;
+    previous?.watcher.close();
     // 保存で入れ替わるファイルは見張りが外れるので、フォルダを見張ってパスで選ぶ
-    watch(dir, { recursive }, (_, f) => {
+    const watcher = watch(dir, { recursive }, (_, f) => {
       const p = f ? join(dir, String(f)) : "";
       if (f && !(recursive && p.endsWith(".json")) && ![...read].some((src) => src === p || src.startsWith(p + sep))) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(make, 150);
     });
+    watching.set(dir, { watcher, id, recursive });
   };
   const dependencies = (): void => {
+    // リンクの付け替えと実体の編集の両方を拾う。まだない参照先は、書いたパスのまま見張る。
+    for (const p of [...read]) {
+      try { read.add(realpathSync.native(p)); } catch { /* 欠落・不正な参照先も修復を待つ */ }
+    }
     for (const p of read) {
       const r = relative(root, p);
-      if (r.startsWith(".." + sep) || isAbsolute(r)) look(dirname(p), false);
+      if (r.startsWith(".." + sep) || isAbsolute(r)) {
+        const dir = dirname(p);
+        look(dir, false);
+        look(dirname(dir), false); // 生成物のフォルダ自体が入れ替わったら、次の組版で監視を付け直す
+      }
     }
   };
   const make = serializedRebuild(async () => {

@@ -1,4 +1,4 @@
-// 利用者が足せる組み方（custom components）。JSON の部品を、組む前に今の JSON の部品へ書き換える（docs/custom-components.md）。
+// 利用者が足せる組み方（custom components）。JSON の部品を、組む前に今の JSON の部品へ書き換える（skills/kumu-slides-custom-components/references/api.md）。
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は custom components によらない。
 import { OdError } from "kumu-core/errors";
 import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
@@ -34,7 +34,7 @@ export type ExpandContext = {
 };
 
 export type Component = {
-  /** 書けるキー。required は要るキー、optional は書けるキー。型は SCHEMA_TYPES の名前（"string"・"markup"・"nonNegativeNumber"・"color" など。docs/custom-components.md）か、選ぶ値の並び。
+  /** 書けるキー。required は要るキー、optional は書けるキー。型は SCHEMA_TYPES の名前（"string"・"markup"・"nonNegativeNumber"・"color" など。skills/kumu-slides-custom-components/references/api.md）か、選ぶ値の並び。
    * 新しい部品には id・x・y・w・h を共通の側が足す。今の部品に書くと、足したキーになる（expand の中で使い切る） */
   schema?: { required?: Readonly<Record<string, SchemaType>>; optional?: Readonly<Record<string, SchemaType>> };
   /** 部品を、今の JSON の部品（の木）に書き換える。同じ部品に同じ結果を返す。同じ種類を返すと、継いだ custom components か組み込みの部品が受け取る */

@@ -1,5 +1,7 @@
 # 名前つきの版面（pageLayouts）でページの配置を決める
 
+設計と実装の記録（開発者向け）。テーマとページの書き方は、利用者向けのスキルの [skills/kumu-slides/references/themes.md](../skills/kumu-slides/references/themes.md) と [components.md](../skills/kumu-slides/references/components.md) に書く。キーや既定の値を変えたら、そちらを直す。
+
 公開 JSON では扉を `divider` と書く。内部の名前とテーマの目印では `section` のまま持ち、テーマのファイルを読むときに名前を変換する（`themeLayoutNames`）。
 
 2026-12-06 に、Google のテンプレートから組む道をなくした（[plan-no-template.md](plan-no-template.md)）。`kumu new` は白紙の pptx から作り、表紙と扉の置き物はテーマの版面の領域の中身（`areas` の `content`）に書く。テーマの `cover`・`divider` は、レイアウトの名前でなく、パターンの定義（`pageLayout`・`tone`・`backgroundColor`）の並びになった。レイアウトの目印（`ai-deck-factory layout=…`）、パターンの `w`、`measured()`・`alignDecor` はなくなった。下の計画のうちそれらに触れるところは、当時の記録として残す。

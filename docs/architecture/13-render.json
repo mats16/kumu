@@ -1,0 +1,59 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "画像で確かめる",
+ "title": "2 秒かからずに出る、全ページの画像",
+ "lead": "lint は行と位置しか見ないので、余白や伝わり方は画像で見る",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    1,
+    1.7
+   ],
+   "items": [
+    {
+     "type": "stack",
+     "items": [
+      {
+       "type": "stat",
+       "value": "1.6",
+       "unit": "秒",
+       "caption": "このデッキ 42 ページの render",
+       "subtitle": "WebP 800×450",
+       "fill": "INVERSE"
+      },
+      {
+       "type": "row",
+       "items": [
+        {
+         "type": "stat",
+         "value": "0.4",
+         "unit": "秒",
+         "caption": "1 ページだけ",
+         "subtitle": "--pages 6",
+         "fill": "PANEL"
+        },
+        {
+         "type": "stat",
+         "value": "0.5",
+         "unit": "秒",
+         "caption": "42 ページの lint",
+         "fill": "PANEL"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "title": "ターミナル",
+     "fontSize": 11,
+     "text": "$ kumu render deck.json --copyright … --out render\n  全ページを 800×450 の WebP に\n$ kumu render deck.json … --pages 3 --size large\n  細部を 1600×900 で\n$ kumu render deck.json … --pages 3,5 --base64\n  画像を JSON で受け取る（エージェント向け）\n$ kumu serve deck.json --copyright …\n  JSON を保存するたびにブラウザーで描き直す"
+    }
+   ]
+  }
+ ],
+ "takeaway": "直して見る 1 周が短いほど、ページは良くなる",
+ "source": "[このデッキ](https://github.com/mats16/kumu/blob/main/docs/architecture/deck.json)を Apple M4 Pro で render・lint した経過時間の中央値（2026-12-06、書体を取ったあと）"
+}

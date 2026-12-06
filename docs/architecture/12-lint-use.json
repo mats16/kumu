@@ -1,0 +1,72 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "点検",
+ "title": "直す場所と直し方を添えて返る誤り",
+ "lead": "JSON の誤りは組む前に止め、崩れは lint の diagnostics に出る",
+ "body": [
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "stack",
+     "items": [
+      {
+       "type": "text",
+       "text": "**知らないキーは、近い名前を添えて止める**",
+       "fontSize": 12
+      },
+      {
+       "type": "code",
+       "fontSize": 10,
+       "text": "02-flow.json.body[0].items[0]（card）:\n知らないキー txt（近いもの: text。\n書けるもの: type・title・text・items・…）"
+      }
+     ]
+    },
+    {
+     "type": "stack",
+     "items": [
+      {
+       "type": "text",
+       "text": "**lint は規則・場所・直し方を JSON で出す**",
+       "fontSize": 12
+      },
+      {
+       "type": "code",
+       "fontSize": 10,
+       "text": "{\"rule\": \"json/head-period\",\n \"severity\": \"error\",\n \"message\": \"見出しに句点がある「…」。句点を消す\",\n \"where\": \"02-flow.json.title\"}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "row",
+   "items": [
+    {
+     "type": "stat",
+     "value": "json",
+     "caption": "書いた文と組み方",
+     "subtitle": "見出しの句点、出典、表記",
+     "fill": "PANEL"
+    },
+    {
+     "type": "stat",
+     "value": "layout",
+     "caption": "決めた行と位置",
+     "subtitle": "はみ出し、重なり、コントラスト",
+     "fill": "PANEL"
+    },
+    {
+     "type": "stat",
+     "value": "google",
+     "caption": "保存したデッキ",
+     "subtitle": "画面で直した文字とページ",
+     "fill": "PANEL"
+    }
+   ]
+  }
+ ],
+ "source": "[スキル kumu-slides の lint の規則](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)",
+ "speakerNotes": "error が 1 つでもあれば終了コードは 1。where がそのまま直す場所になるので、エージェントも読んで直せる。"
+}

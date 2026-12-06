@@ -1,0 +1,141 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "配る",
+ "title": "書体まで入れて 1 つで開ける index.html",
+ "lead": "kumu html が、ビューアーとページと書体を 1 つにまとめる",
+ "body": [
+  {
+   "type": "frame",
+   "h": 3,
+   "items": [
+    {
+     "type": "tag",
+     "id": "d",
+     "text": "deck.json",
+     "x": 0,
+     "y": 1.15,
+     "w": 2,
+     "h": 0.7,
+     "fill": "CARD"
+    },
+    {
+     "type": "tag",
+     "id": "c",
+     "text": "compile<br>行まで決めたページ",
+     "x": 2.8,
+     "y": 1.05,
+     "w": 2.6,
+     "h": 0.9,
+     "fill": "INVERSE"
+    },
+    {
+     "type": "box",
+     "id": "f",
+     "x": 6.2,
+     "y": 0,
+     "w": 3.2,
+     "h": 3,
+     "borderColor": "ACCENT",
+     "dash": true,
+     "borderWidth": 1
+    },
+    {
+     "type": "text",
+     "text": "**index.html**",
+     "x": 6.4,
+     "y": 0.1,
+     "w": 2.8
+    },
+    {
+     "type": "tag",
+     "id": "v",
+     "text": "ビューアー（kumu/viewer）",
+     "x": 6.4,
+     "y": 0.6,
+     "w": 2.8,
+     "h": 0.5,
+     "fill": "PANEL"
+    },
+    {
+     "type": "tag",
+     "id": "s",
+     "text": "ページの JSON と \\v の改行",
+     "x": 6.4,
+     "y": 1.2,
+     "w": 2.8,
+     "h": 0.5,
+     "fill": "PANEL"
+    },
+    {
+     "type": "tag",
+     "id": "w",
+     "text": "使う字だけの WOFF2・画像",
+     "x": 6.4,
+     "y": 1.8,
+     "w": 2.8,
+     "h": 0.5,
+     "fill": "PANEL"
+    },
+    {
+     "type": "tag",
+     "id": "l",
+     "text": "lint の結果（C で開く）",
+     "x": 6.4,
+     "y": 2.4,
+     "w": 2.8,
+     "h": 0.5,
+     "fill": "PANEL"
+    },
+    {
+     "type": "tag",
+     "id": "o1",
+     "text": "file:// で開く",
+     "x": 10.2,
+     "y": 0.4,
+     "w": 1.9,
+     "h": 0.7,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "tag",
+     "id": "o2",
+     "text": "GitHub Pages",
+     "x": 10.2,
+     "y": 1.9,
+     "w": 1.9,
+     "h": 0.7,
+     "fill": "ACCENT_SOFT"
+    },
+    {
+     "type": "arrow",
+     "from": "d",
+     "to": "c"
+    },
+    {
+     "type": "arrow",
+     "from": "c",
+     "to": "f"
+    },
+    {
+     "type": "arrow",
+     "from": "f",
+     "to": "o1",
+     "route": "bent"
+    },
+    {
+     "type": "arrow",
+     "from": "f",
+     "to": "o2",
+     "route": "bent"
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "fill": "PANEL",
+   "text": "外へ取りに行かないので、生成したあとはネットワークなしで読める。このページも Pages ワークフローが同じコマンドで組んでいる"
+  }
+ ],
+ "source": "[.github/workflows/pages.yml](https://github.com/mats16/kumu/blob/main/.github/workflows/pages.yml)"
+}

@@ -1,5 +1,9 @@
-{"apiVersion": "slides/v1", "kind": "page", "type": "cover",
- "title": "kumu の仕組み",
- "kicker": "kumu｜アーキテクチャ",
- "subtitle": "宣言的な JSON から、SVG と Google Slides を同じ形に組む",
- "speakerNotes": "このスライド自体も kumu で JSON から組み、html の出力を GitHub Pages に載せている。"}
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "type": "cover",
+ "kicker": "kumu｜使い方と仕組み",
+ "title": "JSON で書いて、画像で確かめるスライド",
+ "subtitle": "宣言的な JSON から、手元の画像と Google Slides を同じ形に組む",
+ "speakerNotes": "このスライド自体も kumu で JSON から組み、html の出力を GitHub Pages に載せている。前半は作り方、後半は仕組みと部品の足し方。"
+}

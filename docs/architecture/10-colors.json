@@ -1,0 +1,97 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "kicker": "色とテーマ",
+ "title": "役割の名前で書く色と、値を決めるテーマ",
+ "lead": "文字の色は書かなくても、地の色から読める色が選ばれる",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    1,
+    1.1
+   ],
+   "items": [
+    {
+     "type": "list",
+     "size": "small",
+     "icon": "tabler:palette",
+     "markColor": "ACCENT_TEXT",
+     "items": [
+      {
+       "title": "役割",
+       "text": "ACCENT・PANEL・INVERSE など。#FF0000 のような値は書かない"
+      },
+      {
+       "title": "テーマ",
+       "text": "組み込みの navy・blue・white か、テーマのファイル（--theme-file）"
+      },
+      {
+       "title": "テーマが持つもの",
+       "text": "色・書体・版面（pageLayouts）・表紙と扉のパターン・フッター"
+      },
+      {
+       "title": "文字の色",
+       "text": "地とのコントラストで、TEXT・ON_INVERSE・ON_ACCENT から決まる"
+      }
+     ]
+    },
+    {
+     "type": "stack",
+     "items": [
+      {
+       "type": "text",
+       "text": "**右の札は、塗りの役割だけを書いた tag**",
+       "fontSize": 11
+      },
+      {
+       "type": "grid",
+       "columns": 3,
+       "gap": 0.16,
+       "items": [
+        {
+         "type": "tag",
+         "text": "INVERSE の地",
+         "fill": "INVERSE",
+         "h": 0.7
+        },
+        {
+         "type": "tag",
+         "text": "ACCENT の地",
+         "fill": "ACCENT",
+         "h": 0.7
+        },
+        {
+         "type": "tag",
+         "text": "ACCENT_SOFT の地",
+         "fill": "ACCENT_SOFT",
+         "h": 0.7
+        },
+        {
+         "type": "tag",
+         "text": "PANEL の地",
+         "fill": "PANEL",
+         "h": 0.7
+        },
+        {
+         "type": "tag",
+         "text": "CARD の地",
+         "fill": "CARD",
+         "h": 0.7
+        },
+        {
+         "type": "tag",
+         "text": "INVERSE_BLOCK の地",
+         "fill": "INVERSE_BLOCK",
+         "h": 0.7
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "takeaway": "テーマを替えても、ページの JSON は書き直さない",
+ "source": "[スキル kumu-slides のテーマのファイル](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/themes.md)"
+}

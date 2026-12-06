@@ -21,6 +21,8 @@ This reference targets the upcoming release. Use the install and CDN examples be
 | `@mats16/kumu/compile` | `compileDeck` | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
 | `@mats16/kumu` (Node 24 or later) | `compileDeck`, `htmlSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
 
+On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kumu`) returns the contents of one self-contained `index.html`, the same as `kumu html`: fonts, images and lint results embedded. It also takes the JSON value itself; paths inside it and `assetsDirs` then resolve from the current directory.
+
 Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`).
 
 ## Show a deck compiled ahead of time (lightest)
@@ -95,7 +97,7 @@ mountViewer(document.getElementById("deck"), presentation, { renderer });
 
 ## Viewer and renderer
 
-`mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
+`mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
 
 To draw pages yourself without the viewer, use the renderer directly. Wait for `ready` first; drawing before the fonts load decides lines from estimated widths and says so in `warnings`.
 

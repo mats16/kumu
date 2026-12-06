@@ -285,7 +285,10 @@ function flowAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs:
     try {
       out[n] = [sp.flow(fill(fromRoleColors(structuredClone(prepared?.items ?? a.content) as Obj[], where), a), a.x, a.y, a.w, GAP_BODY, where), a];
     } catch (e) {
-      if (prepared && e instanceof OdError) throw new OdError(prepared.origins.user(e.message));
+      if (prepared && e instanceof OdError) {
+        const message = prepared.origins.user(e.message);
+        throw e instanceof FileInputError ? new FileInputError(message, e.file, prepared.origins.user(e.where)) : new OdError(message);
+      }
       throw e;
     } finally { sp.base = base; }
   }

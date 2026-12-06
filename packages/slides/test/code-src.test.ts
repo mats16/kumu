@@ -7,6 +7,7 @@ import { compileDeck } from "../src/compile-deck.ts";
 import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { FileInputError } from "../src/read.ts";
+import { defineComponents } from "../src/custom-components.ts";
 
 const O = { copyright: "© Example", run: "r0" };
 const page = (el: Record<string, unknown>) => ({ apiVersion: "slides/v1", kind: "page", title: "コード", body: [el] });
@@ -53,6 +54,19 @@ test("json の値は 2 字下げの JSON にして見せる", async () => {
   expect(shown(l).lines).toEqual(["{", '  "type": "row",', '  "items": [', "    1", "  ]", "}"]);
 });
 
+test("表示する json の色・id・部品は、デッキの設定として解釈しない", async () => {
+  const json = { id: "sample", type: "text", color: "blue", fill: "INVERSE", fills: [[1, 1, "red"]], items: [{ type: "unknown", id: "sample" }] };
+  const components = defineComponents({ name: "code-style", components: { code: { expand: (e) => ({ ...e, fontSize: 12 }) } } });
+  for (const opts of [O, { ...O, components }]) {
+    const l = await loadDeck([page({ type: "code", id: "sample", json })], opts);
+    expect(shown(l).lines.join("\n")).toBe(JSON.stringify(json, null, 2));
+  }
+  const wrapped = defineComponents({ name: "code-wrap", components: { code: { expand: (e) => ({ type: "stack", items: [{ ...e, fontSize: 12 }] }) } } });
+  expect(shown(await loadDeck([page({ type: "code", id: "sample", json })], { ...O, components: wrapped })).lines.join("\n")).toBe(JSON.stringify(json, null, 2));
+  const c = await compileDeck(page({ type: "code", json }), { copyright: O.copyright, components });
+  expect(c.presentation).not.toBeNull();
+});
+
 test("中身は code・src・json のどれか 1 つ。lines は src と書き、範囲はファイルの中", () => withDir(async (dir) => {
   const f = join(dir, "a.txt");
   writeFileSync(f, "1\n2\n");
@@ -95,3 +109,56 @@ test("src のファイルを直すと、そのページのハッシュが変わ�
   writeFileSync(join(dir, "a.ts"), "b\n");
   expect(await hash()).not.toBe(before);
 }));
+
+test.each(["missing", "utf8", "lines", "new-folder", "theme"])("serve は src の %s エラーから、参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
+  mkdirSync(join(dir, "deck"));
+  const file = join(dir, "deck", "p.json");
+  const src = mode === "lines" ? "a.ts" : mode === "new-folder" ? "../new/sub/a.ts" : "../a.ts";
+  const source = join(dir, "deck", src);
+  writeFileSync(file, JSON.stringify(page(mode === "theme" ? { type: "code", code: "body" } : { type: "code", src, ...(mode === "lines" ? { lines: [1, 2] } : {}) })));
+  const theme: string[] = [];
+  let input = file;
+  if (mode === "theme") {
+    const path = join(dir, "deck", "theme.json");
+    writeFileSync(path, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: { example: { x: 10, y: 5, w: 2, h: 1, content: [{ type: "code", src }] } } } } }));
+    theme.push("--theme-file", path);
+    input = join(dir, "deck", "deck.json");
+    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "theme", theme: "theme", pages: ["p.json"] }));
+  }
+  if (mode === "utf8") writeFileSync(source, new Uint8Array([0xff]));
+  if (mode === "lines") writeFileSync(source, "one\n");
+  const child = Bun.spawn([process.execPath, new URL("../src/cli.ts", import.meta.url).pathname, "serve", input, "--port", "0", "--no-open", ...theme], { stdout: "ignore", stderr: "pipe" });
+  try {
+    const reader = child.stderr.getReader();
+    let log = "", url = "";
+    try {
+      while (!url) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error(log);
+        log += new TextDecoder().decode(value);
+        url = /http:\/\/127\.0\.0\.1:\d+\//.exec(log)?.[0] ?? "";
+      }
+    } finally { reader.releaseLock(); }
+    expect((await fetch(url)).status).toBe(500);
+    if (mode === "new-folder") mkdirSync(join(dir, "new", "sub"), { recursive: true });
+    writeFileSync(source, "recovered\nsecond\n");
+    const wait = async (status: number, text: string) => {
+      const until = Date.now() + 10_000;
+      do {
+        const r = await fetch(url), body = await r.text();
+        if (r.status === status && body.includes(text)) return;
+        await Bun.sleep(40);
+      } while (Date.now() < until);
+      throw new Error(`${status}: ${text}`);
+    };
+    await wait(200, "recovered");
+    // 正常表示の後に参照先を替え、読み込みに失敗しても新しいファイルを見張る
+    writeFileSync(file, JSON.stringify(page({ type: "code", src: "../next.ts" })));
+    await wait(500, "next.ts");
+    writeFileSync(join(dir, "next.ts"), "switched\n");
+    await wait(200, "switched");
+  } finally {
+    child.kill();
+    await child.exited;
+  }
+}), 20_000);

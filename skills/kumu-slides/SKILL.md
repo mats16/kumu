@@ -8,11 +8,12 @@ description: >-
 
 Write each page as JSON, then render it locally with `kumu` to check it. kumu decides positions, sizes, line breaks and colors, so the JSON only says what to show and with which component.
 
-This skill covers three separate tasks:
+This skill covers four separate tasks:
 
 - **Build the slides**: write the JSON, then finish it with lint and by looking at the WebP images rendered from SVG. The steps under "Build the slides" below are all this task needs.
 - **Publish to Google Slides**: only when the user asks, build the finished deck.json into Google Slides and check the images Google draws. See [references/google-slides.md](references/google-slides.md).
 - **Show decks in a web page or app**: only when the user is building one, use the frontend library (`@mats16/kumu/viewer` and `@mats16/kumu/compile`) instead of the CLI. See [references/frontend.md](references/frontend.md).
+- **Make a theme from an existing Google Slides deck**: only when the user wants decks that look like a company deck, read it with `kumu inspect` and write a theme file (colors, font, cover and section decorations). See [references/theme-from-deck.md](references/theme-from-deck.md).
 
 ## Setup: install kumu
 

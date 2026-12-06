@@ -32,8 +32,8 @@ export interface DeckTheme {
   needBrand(): void;
   themeDiff?(name: string, t: any, p: any): string[];
   themePages?(name: string, t: any): { masters: any[]; layouts: any[] };
-  themeReqs?(name: string, t: any, master: any, blank: any, extras: Record<string, any[]>): Req[];
-  deckParts?(p: any): [any, any, Record<string, any[]>];
+  themeReqs?(name: string, t: any, master: any, blank: any): Req[];
+  deckParts?(p: any): [any, any];
   /** テーマが footer.pageNumber を書いていれば、位置の違うページ番号の枠を置き直す要求（テーマの目印の違いと別に確かめる） */
   numberReqs?(t: any, p: any): Req[];
 }

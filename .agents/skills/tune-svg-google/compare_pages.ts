@@ -1,6 +1,6 @@
 // 保存した Google の画像と手元の描画を、compare.test.ts と同じ読み方（見本ごとのテーマ・テンプレート）で比べる。Google を呼ばない。
 // usage: bun .agents/skills/tune-svg-google/compare_pages.ts <見本> [--size large] [--pages 3,5] [--out tmp/cmp] [--text]
-//   見本: parity・samples・parity-white・parity-blue・parity-template・parity-layouts。--out に Google・手元・差を並べた compare-p-NN.webp を書く。
+//   見本: parity・samples・parity-white・parity-blue・parity-layouts。--out に Google・手元・差を並べた compare-p-NN.webp を書く。
 //   --text は行（改行・位置・字の比）と文字の外の画素も比べる（large だけ。docs/compare.md）。
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -11,14 +11,12 @@ import { fetchFonts } from "../../../packages/slides/src/raster.ts";
 import type { Presentation } from "../../../packages/slides/src/svg.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
-const TPL = join(ROOT, "fixtures/compare/parity-template/tpl");
 // compare.test.ts の SOURCES と同じ
 const SOURCES: Record<string, [string, object]> = {
   parity: ["parity/deck.json", {}],
   samples: ["samples/deck.json", {}],
   "parity-white": ["parity/deck_themes.json", { theme: "white" }],
   "parity-blue": ["parity/deck_themes.json", { theme: "blue" }],
-  "parity-template": ["parity/deck_template.json", { template: TPL, themeFiles: [join(TPL, "white.json")] }],
   "parity-layouts": ["parity/deck_layouts.json", { themeFiles: [join(ROOT, "fixtures/parity/themes/layouts.json")] }],
 };
 

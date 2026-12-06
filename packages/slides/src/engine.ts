@@ -7,10 +7,10 @@ import { phrasePrefetch } from "@od/core/text";
 import { Deck, makeDeck } from "./deck.ts";
 import { resolveComponents, type CustomComponents } from "./custom-components.ts";
 import { localJson } from "./local.ts";
-import { inputFile, isFile, readJson, useFiles } from "./read.ts";
+import { isFile, readJson, useFiles } from "./read.ts";
 import { prepareSpec } from "./spec/files.ts";
 import { env } from "./spec/page.ts";
-import { deckContext, deckTheme, hexOf, resolved, state, useBrand, type Dict, type Pages } from "./theme.ts";
+import { deckContext, hexOf, resolved, state, useBrand, type Dict, type Pages } from "./theme.ts";
 
 export type LoadOpts = {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
@@ -25,38 +25,13 @@ export type LoadOpts = {
   theme?: string;
   /** ID の先頭（既定は時刻から作る） */
   run?: string;
-  /** 保存したテンプレートのフォルダ（saveTemplate の pages.json と画像）。その masters・layouts で組み、表紙・扉の装飾も描く */
-  template?: string;
   /** 組む先の Google のデッキの masters・layouts。テーマのファイルの代わりに、その値（themeFrom）で組む（ほかの人のテーマのデッキ） */
   deck?: Pick<Pages, "masters" | "layouts">;
-  /** パス → 中身。ページの JSON・手元の画像・テーマ・テンプレート・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
+  /** パス → 中身。ページの JSON・手元の画像・テーマ（とその画像）・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
   files?: Record<string, string | Uint8Array>;
   /** 組み方（custom components）。プリセットの名前か defineComponents で作ったもの。書かなければ default（docs/custom-components.md） */
   components?: string | CustomComponents;
 };
-
-export const PAGES_FILE = "pages.json";
-
-/** 保存したテンプレートの masters・layouts。画像はフォルダの中のファイルだけを読む */
-function templatePages(dir: string): { masters: Dict[]; layouts: Dict[]; images: [Dict, string][] } {
-  const file = join(dir, PAGES_FILE);
-  return inputFile(file, () => {
-    if (!isFile(file)) throw new OdError(`${file} がない。template save <テンプレート> --out ${dir} で保存する`);
-    const p = readJson(file);
-    if (!Array.isArray(p?.masters) || !Array.isArray(p?.layouts) || !p.masters.length) throw new OdError(`${file} に masters・layouts がない`);
-    const images: [Dict, string][] = [];
-    const walk = (v: unknown): void => {
-      if (Array.isArray(v)) v.forEach(walk);
-      else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) {
-        if (k !== "contentUrl") walk(x);
-        else if (typeof x === "string" && /^img-\d+\.(png|jpg|gif)$/.test(x) && isFile(join(dir, x))) images.push([v as Dict, join(dir, x)]);
-        else throw new OdError(`${file} の画像 ${JSON.stringify(x)} が、フォルダの中の img-N.png・jpg・gif でない`);
-      }
-    };
-    walk([p.masters, p.layouts]);
-    return { masters: p.masters, layouts: p.layouts, images };
-  });
-}
 
 export type Loaded = { deck: Deck; pages: Dict; requests: Dict[]; theme: string };
 export type DeckInput = string | Dict | (string | Dict)[];
@@ -69,12 +44,9 @@ export async function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
     const file = typeof input === "string" ? resolve(input) : null;
     const data = file ? readJson(file) : input;
     const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";
-    const tpl = o.template ? templatePages(o.template) : null;
-    const mark = tpl && inputFile(join(o.template!, PAGES_FILE), () => deckTheme(tpl));
-    const theme = o.theme ?? (data?.kind === "deck" && typeof data.theme === "string" ? data.theme : mark ?? "navy");
-    if (mark && mark !== theme) throw new OdError(`テーマは ${theme} だが、テンプレートのテーマは ${mark}。2 つをそろえる`);
+    const theme = o.theme ?? (data?.kind === "deck" && typeof data.theme === "string" ? data.theme : "navy");
     useBrand(o.copyright, o.company ?? "");
-    const [, , pages] = deckContext(theme, { themeFiles: o.themeFiles, pages: tpl ?? undefined, deck: o.deck });
+    const [, , pages] = deckContext(theme, { themeFiles: o.themeFiles, deck: o.deck });
     env.hexOf = hexOf;
     env.asset = (p: string) => {
       for (const d of o.assetsDirs ?? []) {
@@ -90,11 +62,7 @@ export async function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
     await phrasePrefetch(() => { make(prefetch); }, segment);
     const deck = makeDeck(make, name, { run: o.run, radius: state.radius });
     deck.components = components.name;
-    for (const [node, f] of tpl?.images ?? []) { // テンプレートの画像も、ページの画像と同じく @IMG<番号> で引く
-      deck.images.push(f);
-      node.contentUrl = `@IMG${deck.images.length - 1}`;
-    }
-    const requests = tpl && !o.deck ? inputFile(join(o.template!, PAGES_FILE), () => resolved(deck, pages)) : resolved(deck, pages);
+    const requests = resolved(deck, pages);
     return { deck, pages, requests, theme };
   });
 }

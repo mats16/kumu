@@ -1,5 +1,5 @@
 // Google の実環境での確認（docs/live-check.md）。KUMU_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
-// トークンは CLI と同じ（GOOGLE_OAUTH_ACCESS_TOKEN、なければ GOOGLE_APPLICATION_CREDENTIALS か gcloud の ADC）。作ったテンプレートとデッキは、終わりにゴミ箱に移す。
+// トークンは CLI と同じ（GOOGLE_OAUTH_ACCESS_TOKEN、なければ GOOGLE_APPLICATION_CREDENTIALS か gcloud の ADC）。作ったデッキは、終わりにゴミ箱に移す。
 // 動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/slides/test/live.test.ts
 import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -42,7 +42,7 @@ const edit = (file: string, f: (p: any) => void) => {
 };
 const ga = (hex: string) => {
   const t = JSON.parse(readFileSync(join(ROOT, "packages", "slides", "themes", "navy.json"), "utf8"));
-  t.colors.GA = hex;
+  t.colors.STAGE_GA = hex;
   writeFileSync(theme, JSON.stringify(t));
 };
 ga("00A972"); // 組み込みと同じ値
@@ -108,12 +108,10 @@ test("後片付けは失敗しても全ファイルを試し、失敗した ID �
 });
 
 describe.skipIf(!FOLDER)("Google の実環境", () => {
-  let tpl = "", pid = "";
+  let pid = "";
 
-  test("template --from-base と new: 見本の 21 ページを組み、画像を運ぶ仮のファイルを残さない", async () => {
-    tpl = (await cli("template", "navy", "--from-base", "--folder", FOLDER!)).presentationId;
-    made.push(tpl);
-    const r = await cli("new", tpl, FOLDER!, `${day}_od-live`, deck);
+  test("new: 白紙から作って見本の 21 ページを組み、画像を運ぶ仮のファイルを残さない", async () => {
+    const r = await cli("new", FOLDER!, `${day}_od-live`, deck, "--theme-file", theme);
     pid = r.presentationId;
     made.push(pid);
     expect(r.slides).toBe(21);
@@ -191,20 +189,20 @@ describe.skipIf(!FOLDER)("Google の実環境", () => {
     expect((await build(pid, "--force")).rebuilt).toHaveLength(21);
   }, LONG);
 
-  test("組めなければ、new は作った複製をゴミ箱に移し、仮のファイルを残さない", async () => {
+  test("組めなければ、new は作ったデッキをゴミ箱に移し、仮のファイルを残さない", async () => {
     const bad = join(work, "bad.json"), failing = join(work, "fail.json");
     writeFileSync(bad, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "読めない画像の URL", body: [{ type: "frame", h: 2, items: [
       { type: "image", src: "asset:gcp/bigquery.png", x: 0, y: 0, w: 1, h: 1, alt: "運ぶ画像" },
       { type: "image", src: "https://example.invalid/missing.png", x: 2, y: 0, w: 1, h: 1, alt: "読めない画像" }] }] }));
     writeFileSync(failing, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "失敗の確認", theme: "navy", pages: ["cover.json", "bad.json"] }));
-    await expect(cli("new", tpl, FOLDER!, `${day}_od-live-fail`, failing)).rejects.toThrow("createImage");
+    await expect(cli("new", FOLDER!, `${day}_od-live-fail`, failing)).rejects.toThrow("createImage");
     const q = encodeURIComponent(`name = '${day}_od-live-fail' and '${FOLDER}' in parents and trashed = false`);
     expect((await request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files).toEqual([]);
     expect(await tmpImages()).toEqual([]);
   }, LONG);
 
   test("thumbnails --size large --lossless: Google の PNG を 1600×900 で書く", async () => {
-    const out = join(work, "img");
+    const out = join(work, "thumbs"); // fixtures/parity の img と分ける
     await cli("thumbnails", pid, "--size", "large", "--lossless", "--pages", "1,17", "--out", out);
     const files = readdirSync(out).sort();
     expect(files).toEqual(["p-01.png", "p-17.png"]);

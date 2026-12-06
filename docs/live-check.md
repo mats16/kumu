@@ -20,16 +20,16 @@
 KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/slides/test/live.test.ts
 ```
 
-`KUMU_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。テンプレートを作り、見本を `new` で組み、終わりに作ったテンプレートとデッキをゴミ箱に移す（フォルダの下に `Themes` が残る）。90 秒ほど。確かめること:
+`KUMU_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:
 
-1. `template navy --from-base` と `new` で 21 ページを組み、画像を運ぶ仮のファイル（My Drive の直下の `tmp_images`）が残らない
+1. `new` で白紙のデッキを作って 21 ページを組み、画像を運ぶ仮のファイル（My Drive の直下の `tmp_images`）が残らない
 2. 変えていなければ `plan` が何も作り直さない
 3. 1 ページの中身と別のページのノートを変えると、そのページだけを作り直し、ほかのページの ID・ノートが残り、Drive の目印（appProperties の `kumu_slide_revision`）が新しいリビジョンになる
 4. 未解決のコメントがあれば、何も書かずに止まる
 5. 組んだあとの編集（API で図形を足す）で止まり、`plan` の `screen` に出て、`--force` で組み直せる
 6. テーマ・ページ・ノートの 3 回の batchUpdate が、前の応答の `writeControl.requiredRevisionId` を条件に送られる
 7. テーマを書いたあと、ページを書く前に共同編集が入ると、ページの書き込みが `does not match the latest revision` で止まり、ノートは書かず、次の `build` も止まる
-8. `new` が組めなければ（読めない画像の URL）、作った複製をゴミ箱に移し、仮のファイルを残さない
+8. `new` が組めなければ（読めない画像の URL）、作ったデッキをゴミ箱に移し、仮のファイルを残さない
 9. `thumbnails --size large --lossless` が 1600×900 の PNG を書く
 
 ### Python との比べ方（手で。2026-12-03 の記録）

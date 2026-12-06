@@ -1,4 +1,4 @@
-// 組むときに読むファイル（ページの JSON、手元の画像、テーマ、テンプレート、asset）。
+// 組むときに読むファイル（ページの JSON、手元の画像、テーマ（とその画像）、asset）。
 // 呼ぶ側が中身を渡せば（useFiles）、ホストのファイルより先にそれを読む。ブラウザーでは渡したものしか読まない（host-browser.ts）。
 import { readFilePath, readFileSync, resolve, statSync } from "#host";
 import { OdError } from "@od/core/errors";

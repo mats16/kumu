@@ -39,21 +39,6 @@
   "blank": {
    "pageElements": []
   },
-  "extras": null,
-  "measured": {
-   "description": "既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue",
-   "NAVY": "1B3139",
-   "BG": "F9F7F4",
-   "RED_ON_NAVY": "FF5F46",
-   "PANEL": "EEEDE9",
-   "NAVY_BLOCK": "303F47",
-   "GA": "00A972",
-   "RED_TEXT": "CC2B17",
-   "PREVIEW": "FFAB00",
-   "SUB": "5A6F77",
-   "OSS": "2272B4",
-   "RED": "FF3621"
-  },
   "out": [
    {
     "updatePageProperties": {
@@ -80,7 +65,7 @@
         {
          "type": "DARK2",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.37254901960784315,
           "blue": 0.27450980392156865
          }
@@ -104,7 +89,7 @@
         {
          "type": "ACCENT2",
          "color": {
-          "red": 0.0,
+          "red": 0,
           "green": 0.6627450980392157,
           "blue": 0.4470588235294118
          }
@@ -120,9 +105,9 @@
         {
          "type": "ACCENT4",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.6705882352941176,
-          "blue": 0.0
+          "blue": 0
          }
         },
         {
@@ -144,7 +129,7 @@
         {
          "type": "HYPERLINK",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.21176470588235294,
           "blue": 0.12941176470588237
          }
@@ -186,7 +171,7 @@
      "objectId": "n",
      "applyMode": "ABSOLUTE",
      "transform": {
-      "scaleX": 1.0,
+      "scaleX": 1,
       "scaleY": 0.28,
       "translateX": 10725912,
       "translateY": 6565392,
@@ -262,12 +247,9 @@
    "RED": "FF3621",
    "cover": [
     {
-     "layout": "w",
      "tone": "light"
     },
     {
-     "layout": "c",
-     "w": 7.08,
      "tone": "accent"
     }
    ]
@@ -309,192 +291,6 @@
   "blank": {
    "pageElements": []
   },
-  "extras": {
-   "cover": [
-    {
-     "objectId": "w",
-     "layoutProperties": {
-      "masterObjectId": "b",
-      "displayName": "w",
-      "name": ""
-     },
-     "pageElements": [
-      {
-       "shape": {
-        "placeholder": {
-         "type": "SLIDE_NUMBER"
-        }
-       },
-       "objectId": "e12.17",
-       "transform": {
-        "translateX": 11064240.0,
-        "translateY": 6400800,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 914400
-        },
-        "height": {
-         "magnitude": 274320.0
-        }
-       }
-      }
-     ]
-    },
-    {
-     "objectId": "c",
-     "layoutProperties": {
-      "masterObjectId": "b",
-      "displayName": "c",
-      "name": ""
-     },
-     "pageElements": [
-      {
-       "shape": {
-        "placeholder": {
-         "type": "SLIDE_NUMBER"
-        }
-       },
-       "objectId": "e127",
-       "transform": {
-        "translateX": 10972800,
-        "translateY": 6400800,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 914400
-        },
-        "height": {
-         "magnitude": 274320.0
-        }
-       }
-      },
-      {
-       "objectId": "t",
-       "transform": {
-        "translateX": 758952.0,
-        "translateY": 1188720.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 6172200.0
-        },
-        "height": {
-         "magnitude": 2377440.0
-        }
-       },
-       "shape": {
-        "placeholder": {
-         "type": "CENTERED_TITLE"
-        }
-       }
-      },
-      {
-       "objectId": "e00",
-       "transform": {
-        "translateX": 0,
-        "translateY": 0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 12188952.0
-        },
-        "height": {
-         "magnitude": 6858000.0
-        }
-       }
-      },
-      {
-       "objectId": "e10.63.15",
-       "transform": {
-        "translateX": 9692640.0,
-        "translateY": 2880360.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 1737360.0
-        },
-        "height": {
-         "magnitude": 1554480.0
-        }
-       }
-      },
-      {
-       "objectId": "e0.87.0",
-       "transform": {
-        "translateX": 731520.0,
-        "translateY": 6400800.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 3657600
-        },
-        "height": {
-         "magnitude": 182880.0
-        }
-       },
-       "shape": {
-        "text": {
-         "textElements": [
-          {
-           "textRun": {
-            "content": "© 2026"
-           }
-          }
-         ]
-        }
-       }
-      }
-     ],
-     "pageProperties": {
-      "pageBackgroundFill": {
-       "solidFill": {
-        "color": {
-         "themeColor": "DARK2"
-        }
-       }
-      }
-     }
-    }
-   ]
-  },
-  "measured": {
-   "description": "company",
-   "NAVY": "1B3139",
-   "BG": "FFFFFF",
-   "RED_ON_NAVY": "FF5F46",
-   "PANEL": "EEEDE9",
-   "NAVY_BLOCK": "1B5162",
-   "GA": "00A972",
-   "RED_TEXT": "D61400",
-   "PREVIEW": "FFAB00",
-   "SUB": "506F7A",
-   "OSS": "4359FF",
-   "RED": "FF3621",
-   "cover": [
-    {
-     "layout": "w",
-     "tone": "light"
-    },
-    {
-     "layout": "c",
-     "w": 7.08,
-     "tone": "accent"
-    }
-   ]
-  },
   "out": [
    {
     "updatePageProperties": {
@@ -513,15 +309,15 @@
         {
          "type": "LIGHT1",
          "color": {
-          "red": 1.0,
-          "green": 1.0,
-          "blue": 1.0
+          "red": 1,
+          "green": 1,
+          "blue": 1
          }
         },
         {
          "type": "DARK2",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.37254901960784315,
           "blue": 0.27450980392156865
          }
@@ -545,7 +341,7 @@
         {
          "type": "ACCENT2",
          "color": {
-          "red": 0.0,
+          "red": 0,
           "green": 0.6627450980392157,
           "blue": 0.4470588235294118
          }
@@ -555,15 +351,15 @@
          "color": {
           "red": 0.8392156862745098,
           "green": 0.0784313725490196,
-          "blue": 0.0
+          "blue": 0
          }
         },
         {
          "type": "ACCENT4",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.6705882352941176,
-          "blue": 0.0
+          "blue": 0
          }
         },
         {
@@ -579,13 +375,13 @@
          "color": {
           "red": 0.2627450980392157,
           "green": 0.34901960784313724,
-          "blue": 1.0
+          "blue": 1
          }
         },
         {
          "type": "HYPERLINK",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.21176470588235294,
           "blue": 0.12941176470588237
          }
@@ -619,43 +415,7 @@
    {
     "updatePageElementAltText": {
      "objectId": "n",
-     "description": "ai-deck-factory theme=company {\"description\":\"company\"}"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e12.17",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontFamily": "Noto Sans JP"
-     },
-     "fields": "fontFamily"
-    }
-   },
-   {
-    "updatePageElementAltText": {
-     "objectId": "e12.17",
-     "description": "ai-deck-factory layout=cover:1 tone=light"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e127",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontFamily": "Noto Sans JP"
-     },
-     "fields": "fontFamily"
-    }
-   },
-   {
-    "updatePageElementAltText": {
-     "objectId": "e127",
-     "description": "ai-deck-factory layout=cover:2 w=7.08 tone=accent"
+     "description": "ai-deck-factory theme=company {\"description\":\"company\",\"cover\":[{\"tone\":\"light\"},{\"tone\":\"accent\"}]}"
     }
    },
    {
@@ -663,7 +423,7 @@
      "objectId": "n",
      "applyMode": "ABSOLUTE",
      "transform": {
-      "scaleX": 1.0,
+      "scaleX": 1,
       "scaleY": 0.28,
       "translateX": 10725912,
       "translateY": 6565392,
@@ -703,130 +463,6 @@
    {
     "updateParagraphStyle": {
      "objectId": "n",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "lineSpacing": 100,
-      "spaceAbove": {
-       "magnitude": 0,
-       "unit": "PT"
-      },
-      "spaceBelow": {
-       "magnitude": 0,
-       "unit": "PT"
-      }
-     },
-     "fields": "lineSpacing,spaceAbove,spaceBelow"
-    }
-   },
-   {
-    "updatePageElementTransform": {
-     "objectId": "e12.17",
-     "applyMode": "ABSOLUTE",
-     "transform": {
-      "scaleX": 1.0,
-      "scaleY": 0.9333333333333335,
-      "translateX": 10725912,
-      "translateY": 6565392,
-      "unit": "EMU"
-     }
-    }
-   },
-   {
-    "updateShapeProperties": {
-     "objectId": "e12.17",
-     "shapeProperties": {
-      "contentAlignment": "TOP"
-     },
-     "fields": "contentAlignment"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e12.17",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontSize": {
-       "magnitude": 9,
-       "unit": "PT"
-      },
-      "foregroundColor": {
-       "opaqueColor": {
-        "themeColor": "ACCENT5"
-       }
-      }
-     },
-     "fields": "fontSize,foregroundColor"
-    }
-   },
-   {
-    "updateParagraphStyle": {
-     "objectId": "e12.17",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "lineSpacing": 100,
-      "spaceAbove": {
-       "magnitude": 0,
-       "unit": "PT"
-      },
-      "spaceBelow": {
-       "magnitude": 0,
-       "unit": "PT"
-      }
-     },
-     "fields": "lineSpacing,spaceAbove,spaceBelow"
-    }
-   },
-   {
-    "updatePageElementTransform": {
-     "objectId": "e127",
-     "applyMode": "ABSOLUTE",
-     "transform": {
-      "scaleX": 1.0,
-      "scaleY": 0.9333333333333335,
-      "translateX": 10725912,
-      "translateY": 6565392,
-      "unit": "EMU"
-     }
-    }
-   },
-   {
-    "updateShapeProperties": {
-     "objectId": "e127",
-     "shapeProperties": {
-      "contentAlignment": "TOP"
-     },
-     "fields": "contentAlignment"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e127",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontSize": {
-       "magnitude": 9,
-       "unit": "PT"
-      },
-      "foregroundColor": {
-       "opaqueColor": {
-        "themeColor": "ACCENT5"
-       }
-      }
-     },
-     "fields": "fontSize,foregroundColor"
-    }
-   },
-   {
-    "updateParagraphStyle": {
-     "objectId": "e127",
      "textRange": {
       "type": "ALL"
      },
@@ -885,21 +521,6 @@
     }
    ]
   },
-  "extras": null,
-  "measured": {
-   "description": "既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue",
-   "NAVY": "1B3139",
-   "BG": "F9F7F4",
-   "RED_ON_NAVY": "FF5F46",
-   "PANEL": "EEEDE9",
-   "NAVY_BLOCK": "303F47",
-   "GA": "00A972",
-   "RED_TEXT": "CC2B17",
-   "PREVIEW": "FFAB00",
-   "SUB": "5A6F77",
-   "OSS": "2272B4",
-   "RED": "FF3621"
-  },
   "out": [
    {
     "updatePageProperties": {
@@ -926,7 +547,7 @@
         {
          "type": "DARK2",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.37254901960784315,
           "blue": 0.27450980392156865
          }
@@ -950,7 +571,7 @@
         {
          "type": "ACCENT2",
          "color": {
-          "red": 0.0,
+          "red": 0,
           "green": 0.6627450980392157,
           "blue": 0.4470588235294118
          }
@@ -966,9 +587,9 @@
         {
          "type": "ACCENT4",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.6705882352941176,
-          "blue": 0.0
+          "blue": 0
          }
         },
         {
@@ -990,7 +611,7 @@
         {
          "type": "HYPERLINK",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.21176470588235294,
           "blue": 0.12941176470588237
          }
@@ -1032,7 +653,7 @@
      "objectId": "n",
      "applyMode": "ABSOLUTE",
      "transform": {
-      "scaleX": 1.0,
+      "scaleX": 1,
       "scaleY": 0.28,
       "translateX": 10725912,
       "translateY": 6565392,
@@ -1108,19 +729,14 @@
    "RED": "FF3621",
    "cover": [
     {
-     "layout": "w",
      "tone": "light"
     },
     {
-     "layout": "c",
-     "w": 7.08,
      "tone": "accent"
     }
    ],
    "section": [
     {
-     "layout": "s",
-     "w": 7.08,
      "tone": "light"
     }
    ]
@@ -1175,319 +791,19 @@
      },
      "objectId": "bn",
      "transform": {
-      "translateX": 11247120.0,
+      "translateX": 11247120,
       "translateY": 6400800,
       "scaleX": 1,
       "scaleY": 1
      },
      "size": {
       "width": {
-       "magnitude": 731520.0
+       "magnitude": 731520
       },
       "height": {
-       "magnitude": 274320.0
+       "magnitude": 274320
       }
      }
-    }
-   ]
-  },
-  "extras": {
-   "cover": [
-    {
-     "objectId": "w",
-     "layoutProperties": {
-      "masterObjectId": "b",
-      "displayName": "w",
-      "name": ""
-     },
-     "pageElements": [
-      {
-       "shape": {
-        "placeholder": {
-         "type": "SLIDE_NUMBER"
-        }
-       },
-       "objectId": "e12.17",
-       "transform": {
-        "translateX": 11064240.0,
-        "translateY": 6400800,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 914400
-        },
-        "height": {
-         "magnitude": 274320.0
-        }
-       }
-      }
-     ]
-    },
-    {
-     "objectId": "c",
-     "layoutProperties": {
-      "masterObjectId": "b",
-      "displayName": "c",
-      "name": ""
-     },
-     "pageElements": [
-      {
-       "shape": {
-        "placeholder": {
-         "type": "SLIDE_NUMBER"
-        }
-       },
-       "objectId": "e127",
-       "transform": {
-        "translateX": 10972800,
-        "translateY": 6400800,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 914400
-        },
-        "height": {
-         "magnitude": 274320.0
-        }
-       }
-      },
-      {
-       "objectId": "t",
-       "transform": {
-        "translateX": 758952.0,
-        "translateY": 1188720.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 6172200.0
-        },
-        "height": {
-         "magnitude": 2377440.0
-        }
-       },
-       "shape": {
-        "placeholder": {
-         "type": "CENTERED_TITLE"
-        }
-       }
-      },
-      {
-       "objectId": "e00",
-       "transform": {
-        "translateX": 0,
-        "translateY": 0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 12188952.0
-        },
-        "height": {
-         "magnitude": 6858000.0
-        }
-       }
-      },
-      {
-       "objectId": "e10.63.15",
-       "transform": {
-        "translateX": 9692640.0,
-        "translateY": 2880360.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 1737360.0
-        },
-        "height": {
-         "magnitude": 1554480.0
-        }
-       }
-      },
-      {
-       "objectId": "e0.87.0",
-       "transform": {
-        "translateX": 731520.0,
-        "translateY": 6400800.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 3657600
-        },
-        "height": {
-         "magnitude": 182880.0
-        }
-       },
-       "shape": {
-        "text": {
-         "textElements": [
-          {
-           "textRun": {
-            "content": "© 2026"
-           }
-          }
-         ]
-        }
-       }
-      }
-     ],
-     "pageProperties": {
-      "pageBackgroundFill": {
-       "solidFill": {
-        "color": {
-         "themeColor": "DARK2"
-        }
-       }
-      }
-     }
-    }
-   ],
-   "section": [
-    {
-     "objectId": "s",
-     "layoutProperties": {
-      "masterObjectId": "b",
-      "displayName": "s",
-      "name": ""
-     },
-     "pageElements": [
-      {
-       "shape": {
-        "placeholder": {
-         "type": "SLIDE_NUMBER"
-        }
-       },
-       "objectId": "sn2",
-       "transform": {
-        "translateX": 10972800,
-        "translateY": 6400800,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 914400
-        },
-        "height": {
-         "magnitude": 274320.0
-        }
-       }
-      },
-      {
-       "objectId": "t",
-       "transform": {
-        "translateX": 758952.0,
-        "translateY": 1188720.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 6172200.0
-        },
-        "height": {
-         "magnitude": 2377440.0
-        }
-       },
-       "shape": {
-        "placeholder": {
-         "type": "CENTERED_TITLE"
-        }
-       }
-      },
-      {
-       "objectId": "e0.830.67",
-       "transform": {
-        "translateX": 758952.0,
-        "translateY": 612648.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 2560320.0
-        },
-        "height": {
-         "magnitude": 402336.0
-        }
-       }
-      },
-      {
-       "objectId": "e10.63.15",
-       "transform": {
-        "translateX": 9692640.0,
-        "translateY": 2880360.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 1737360.0
-        },
-        "height": {
-         "magnitude": 1554480.0
-        }
-       }
-      },
-      {
-       "objectId": "e0.835.2",
-       "transform": {
-        "translateX": 758952.0,
-        "translateY": 4754880.0,
-        "scaleX": 1,
-        "scaleY": 1
-       },
-       "size": {
-        "width": {
-         "magnitude": 11430000.0
-        },
-        "height": {
-         "magnitude": 2103120.0
-        }
-       }
-      }
-     ]
-    }
-   ]
-  },
-  "measured": {
-   "description": "company",
-   "NAVY": "1B3139",
-   "BG": "FFFFFF",
-   "RED_ON_NAVY": "FF5F46",
-   "PANEL": "EEEDE9",
-   "NAVY_BLOCK": "1B5162",
-   "GA": "00A972",
-   "RED_TEXT": "D61400",
-   "PREVIEW": "FFAB00",
-   "SUB": "506F7A",
-   "OSS": "4359FF",
-   "RED": "FF3621",
-   "cover": [
-    {
-     "layout": "w",
-     "tone": "light"
-    },
-    {
-     "layout": "c",
-     "w": 7.08,
-     "tone": "accent"
-    }
-   ],
-   "section": [
-    {
-     "layout": "s",
-     "w": 7.08,
-     "tone": "light"
     }
    ]
   },
@@ -1509,15 +825,15 @@
         {
          "type": "LIGHT1",
          "color": {
-          "red": 1.0,
-          "green": 1.0,
-          "blue": 1.0
+          "red": 1,
+          "green": 1,
+          "blue": 1
          }
         },
         {
          "type": "DARK2",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.37254901960784315,
           "blue": 0.27450980392156865
          }
@@ -1541,7 +857,7 @@
         {
          "type": "ACCENT2",
          "color": {
-          "red": 0.0,
+          "red": 0,
           "green": 0.6627450980392157,
           "blue": 0.4470588235294118
          }
@@ -1551,15 +867,15 @@
          "color": {
           "red": 0.8392156862745098,
           "green": 0.0784313725490196,
-          "blue": 0.0
+          "blue": 0
          }
         },
         {
          "type": "ACCENT4",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.6705882352941176,
-          "blue": 0.0
+          "blue": 0
          }
         },
         {
@@ -1575,13 +891,13 @@
          "color": {
           "red": 0.2627450980392157,
           "green": 0.34901960784313724,
-          "blue": 1.0
+          "blue": 1
          }
         },
         {
          "type": "HYPERLINK",
          "color": {
-          "red": 1.0,
+          "red": 1,
           "green": 0.21176470588235294,
           "blue": 0.12941176470588237
          }
@@ -1615,7 +931,7 @@
    {
     "updatePageElementAltText": {
      "objectId": "n",
-     "description": "ai-deck-factory theme=company {\"description\":\"company\"}"
+     "description": "ai-deck-factory theme=company {\"description\":\"company\",\"cover\":[{\"tone\":\"light\"},{\"tone\":\"accent\"}],\"section\":[{\"tone\":\"light\"}]}"
     }
    },
    {
@@ -1633,74 +949,7 @@
    {
     "updatePageElementAltText": {
      "objectId": "bn",
-     "description": "ai-deck-factory theme=company {\"description\":\"company\"}"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e12.17",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontFamily": "Noto Sans JP"
-     },
-     "fields": "fontFamily"
-    }
-   },
-   {
-    "updatePageElementAltText": {
-     "objectId": "e12.17",
-     "description": "ai-deck-factory layout=cover:1 tone=light"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e127",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontFamily": "Noto Sans JP"
-     },
-     "fields": "fontFamily"
-    }
-   },
-   {
-    "updatePageElementAltText": {
-     "objectId": "e127",
-     "description": "ai-deck-factory layout=cover:2 w=7.08 tone=accent"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "sn2",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontFamily": "Noto Sans JP"
-     },
-     "fields": "fontFamily"
-    }
-   },
-   {
-    "updatePageElementAltText": {
-     "objectId": "sn2",
-     "description": "ai-deck-factory layout=section:1 w=7.08 tone=light"
-    }
-   },
-   {
-    "updatePageElementTransform": {
-     "objectId": "e0.830.67",
-     "applyMode": "RELATIVE",
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": -210312,
-      "translateY": 0,
-      "unit": "EMU"
-     }
+     "description": "ai-deck-factory theme=company {\"description\":\"company\",\"cover\":[{\"tone\":\"light\"},{\"tone\":\"accent\"}],\"section\":[{\"tone\":\"light\"}]}"
     }
    },
    {
@@ -1708,7 +957,7 @@
      "objectId": "n",
      "applyMode": "ABSOLUTE",
      "transform": {
-      "scaleX": 1.0,
+      "scaleX": 1,
       "scaleY": 0.28,
       "translateX": 10725912,
       "translateY": 6565392,
@@ -1810,192 +1059,6 @@
    {
     "updateParagraphStyle": {
      "objectId": "bn",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "lineSpacing": 100,
-      "spaceAbove": {
-       "magnitude": 0,
-       "unit": "PT"
-      },
-      "spaceBelow": {
-       "magnitude": 0,
-       "unit": "PT"
-      }
-     },
-     "fields": "lineSpacing,spaceAbove,spaceBelow"
-    }
-   },
-   {
-    "updatePageElementTransform": {
-     "objectId": "e12.17",
-     "applyMode": "ABSOLUTE",
-     "transform": {
-      "scaleX": 1.0,
-      "scaleY": 0.9333333333333335,
-      "translateX": 10725912,
-      "translateY": 6565392,
-      "unit": "EMU"
-     }
-    }
-   },
-   {
-    "updateShapeProperties": {
-     "objectId": "e12.17",
-     "shapeProperties": {
-      "contentAlignment": "TOP"
-     },
-     "fields": "contentAlignment"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e12.17",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontSize": {
-       "magnitude": 9,
-       "unit": "PT"
-      },
-      "foregroundColor": {
-       "opaqueColor": {
-        "themeColor": "ACCENT5"
-       }
-      }
-     },
-     "fields": "fontSize,foregroundColor"
-    }
-   },
-   {
-    "updateParagraphStyle": {
-     "objectId": "e12.17",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "lineSpacing": 100,
-      "spaceAbove": {
-       "magnitude": 0,
-       "unit": "PT"
-      },
-      "spaceBelow": {
-       "magnitude": 0,
-       "unit": "PT"
-      }
-     },
-     "fields": "lineSpacing,spaceAbove,spaceBelow"
-    }
-   },
-   {
-    "updatePageElementTransform": {
-     "objectId": "e127",
-     "applyMode": "ABSOLUTE",
-     "transform": {
-      "scaleX": 1.0,
-      "scaleY": 0.9333333333333335,
-      "translateX": 10725912,
-      "translateY": 6565392,
-      "unit": "EMU"
-     }
-    }
-   },
-   {
-    "updateShapeProperties": {
-     "objectId": "e127",
-     "shapeProperties": {
-      "contentAlignment": "TOP"
-     },
-     "fields": "contentAlignment"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "e127",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontSize": {
-       "magnitude": 9,
-       "unit": "PT"
-      },
-      "foregroundColor": {
-       "opaqueColor": {
-        "themeColor": "ACCENT5"
-       }
-      }
-     },
-     "fields": "fontSize,foregroundColor"
-    }
-   },
-   {
-    "updateParagraphStyle": {
-     "objectId": "e127",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "lineSpacing": 100,
-      "spaceAbove": {
-       "magnitude": 0,
-       "unit": "PT"
-      },
-      "spaceBelow": {
-       "magnitude": 0,
-       "unit": "PT"
-      }
-     },
-     "fields": "lineSpacing,spaceAbove,spaceBelow"
-    }
-   },
-   {
-    "updatePageElementTransform": {
-     "objectId": "sn2",
-     "applyMode": "ABSOLUTE",
-     "transform": {
-      "scaleX": 1.0,
-      "scaleY": 0.9333333333333335,
-      "translateX": 10725912,
-      "translateY": 6565392,
-      "unit": "EMU"
-     }
-    }
-   },
-   {
-    "updateShapeProperties": {
-     "objectId": "sn2",
-     "shapeProperties": {
-      "contentAlignment": "TOP"
-     },
-     "fields": "contentAlignment"
-    }
-   },
-   {
-    "updateTextStyle": {
-     "objectId": "sn2",
-     "textRange": {
-      "type": "ALL"
-     },
-     "style": {
-      "fontSize": {
-       "magnitude": 9,
-       "unit": "PT"
-      },
-      "foregroundColor": {
-       "opaqueColor": {
-        "themeColor": "ACCENT5"
-       }
-      }
-     },
-     "fields": "fontSize,foregroundColor"
-    }
-   },
-   {
-    "updateParagraphStyle": {
-     "objectId": "sn2",
      "textRange": {
       "type": "ALL"
      },

@@ -43,10 +43,10 @@ kumu lint deck.json --copyright "© 2026 Example, Inc. All rights reserved."   #
 kumu render deck.json --copyright … --out render              # p-01.webp …（既定は medium の 800×450、品質 80）
 kumu render deck.json --copyright … --pages 3,5 --base64      # [{"page", "mimeType", "data"}]
 kumu html deck.json --copyright … --out view                  # 1 つの index.html（file:// で開ける。書体は使う字だけの WOFF2）
-kumu template save <テンプレートの URL> --out tpl                # masters・layouts と装飾の画像を保存する
-kumu render deck.json --copyright … --template tpl --out render  # 保存したテンプレートで、表紙・扉の装飾まで手元で描く
 kumu serve deck.json --copyright …                            # ブラウザーで開き、JSON を直すたびに描き直す（--no-open は URL を出すだけ）
+kumu new <Drive のフォルダ> 20261204_名前 deck.json --copyright …  # deck.json のテーマで白紙の Google Slides を作って組む
 kumu build <Google Slides の URL> deck.json --copyright …     # 変わったページだけを組む
+kumu inspect <Google Slides の URL> --out src                 # 既存のデッキを読み出す（presentation.json・画像・ページの画像。テーマを書く材料）
 kumu thumbnails <Google Slides の URL> --size large --lossless --out img
 kumu compare deck.json --presentation <Google Slides の URL> --copyright … --out cmp   # Google の画像の大きさで手元を描いて比べる（cmp/google に保存）
 kumu compare deck.json --google cmp/google/medium --copyright … --out cmp             # 保存した画像で比べ直す（Google を呼ばない）
@@ -56,7 +56,7 @@ kumu render deck.json --copyright … --components ./components.ts --out render 
 
 著作権表示（`--copyright`・`KUMU_COPYRIGHT`）と表紙の社名（`--company`・`KUMU_COMPANY`）は、組むたびに外から渡す。組み込みのテーマ（`blue`・`navy`・`white`）はどの会社でも使うので、どちらも持たない。テーマのファイルの `copyright`・`company` は任意で、そのテーマで組むデッキに決まった表示が要るとき（1 社のためのテーマなど）だけ書く。書いたときは、外から渡した値より優先する。
 
-ほかの組むときの値も環境変数で渡せる（`--theme-file` → `KUMU_THEME_FILE`、`--assets` → `KUMU_ASSETS`、`--fonts` → `KUMU_FONTS`、`--template` → `KUMU_TEMPLATE`、`--components` → `KUMU_COMPONENTS`、`--browser` → `KUMU_BROWSER`。文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が環境変数に勝つ。何度でも渡せるものは、パスの区切り（`:`、Windows は `;`）で並べる。一覧は引数なしの `kumu` で出る。
+ほかの組むときの値も環境変数で渡せる（`--theme-file` → `KUMU_THEME_FILE`、`--assets` → `KUMU_ASSETS`、`--fonts` → `KUMU_FONTS`、`--components` → `KUMU_COMPONENTS`、`--browser` → `KUMU_BROWSER`。文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が環境変数に勝つ。何度でも渡せるものは、パスの区切り（`:`、Windows は `;`）で並べる。一覧は引数なしの `kumu` で出る。
 
 ライブラリからは、JSON のファイルのパスか JSON の値をそのまま渡すと、1 つで開ける `index.html` の中身が返る（書体・画像・lint の結果を埋め込む。値で渡したときは、中のパスと `assetsDirs` をカレントディレクトリから解く）。
 
@@ -68,7 +68,7 @@ const html2 = await htmlSlides({ apiVersion: "slides/v1", kind: "page", title: "
 
 ビューアーは、ページの左下に重ねた操作（前へ・ページ番号・次へ・⋮ のメニュー）を、マウスがその上にあるときだけ見せる。キーは ← →・Home・End（ページ）、N（ノート）、L（レーザーポインター）、Shift+L（ペン。ペンの間はパネルにペンと消しゴムが出て、ペンを押すと赤・黒・青・緑から色を選べる）、E（書いた線を消す。ページを替えても消える）、C（点検）、F（全画面）、Esc（レーザー・ペンを止める）。タッチ画面で左右に払うか、ビューアーの左右 30% を叩く・クリックするとページを送り、払う間はページが指について動き、次のページが横から滑り込む（キーとボタンでは瞬時に替わる）。`#p12` でそのページを開く。
 
-タイトルの位置や本文の領域、フッターの位置はテーマの `pageLayouts`・`footer` で変え、ページは `pageLayout` で版面を選ぶ（組み込みは `page`・`image-left`・`image-right` と、表紙の `cover`・扉の `divider`）。表紙や扉の装飾の画像は、版面の領域（`areas`）か、ページの背景（`background`。半透明の色を `overlay` で重ねる）に置き、画像は `"fit": "cover"` で枠を埋めて中央で切れる。書き方と見本は [docs/slides-layouts.md](docs/slides-layouts.md) と `fixtures/parity/deck_layouts.json`。
+タイトルの位置や本文の領域、フッターの位置はテーマの `pageLayouts`・`footer` で変え、ページは `pageLayout` で版面を選ぶ（組み込みは `page`・`image-left`・`image-right` と、表紙の `cover`・扉の `divider`）。表紙や扉の装飾の画像は、版面の領域（`areas`）か、ページの背景（`background`。半透明の色を `overlay` で重ねる）に置き、画像は `"fit": "cover"` で枠を埋めて中央で切れる。テーマは領域に既定の中身（`content`。どの表紙にも出るロゴなど）を書け、表紙と扉のパターン（`cover`・`divider`）で版面・地の色・地の明るさを選べる。書き方と見本は [docs/slides-layouts.md](docs/slides-layouts.md) と `fixtures/parity/deck_layouts.json`。
 
 このリポジトリを変えずに JSON の解釈を変えるには（塗りの箱を既定で四角にする、会社の `callout` の部品を足す、など）、呼ぶ側で custom components を渡す。`loadDeck`・`compileDeck` の `components`、CLI の `--components <パス>`。custom components は要素をレイアウトの前に組み込みの部品へ書き換えるので、自動レイアウトと、Google Slides と手元の SVG の一致は変わらない。書き方は [docs/custom-components.md](docs/custom-components.md)。
 

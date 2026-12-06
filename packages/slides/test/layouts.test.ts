@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { EMU, INSET } from "../src/consts.ts";
 import { fitPng } from "../src/deck.ts";
-import { loadDeck, PAGES_FILE, presentationOf } from "../src/engine.ts";
+import { loadDeck, presentationOf } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { layoutDefs } from "../src/layouts.ts";
 import { lint } from "../src/lint.ts";
@@ -78,8 +78,8 @@ describe("版面とフッター", () => {
     expect(bad({ pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 1 } } } } })).toThrow("photo.areas.a: h がない");
     expect(bad({ pageLayouts: { page: { company: { x: 1, y: 1 } } } })).toThrow("page.company: page の版面には書けない");
     expect(bad({ pageLayouts: { cover: { body: { y: 1 } } } })).toThrow("cover.body: cover の版面には書けない");
-    expect(bad({ cover: [{ layout: "A", pageLayout: "nothing" }] })).toThrow("cover[0].pageLayout: 版面「nothing」がない（cover 系の版面: cover）");
-    expect(bad({ cover: [{ layout: "A", pageLayout: "image-left" }] })).toThrow("cover[0].pageLayout: 版面「image-left」は page 系");
+    expect(bad({ cover: [{ pageLayout: "nothing" }] })).toThrow("cover[0].pageLayout: 版面「nothing」がない（cover 系の版面: cover）");
+    expect(bad({ cover: [{ pageLayout: "image-left" }] })).toThrow("cover[0].pageLayout: 版面「image-left」は page 系");
     expect(bad({ footer: { number: {} } })).toThrow("footer: 知らないキー number");
   });
 
@@ -157,7 +157,7 @@ describe("版面とフッター", () => {
 
   test("目印に書いて読み戻すと、書いたとおりの値（組み込みと同じ値を明示したものも残る）。読み戻したテーマで組んでも同じ要求", async () => {
     const o = { footer: { pageNumber: { x: 11.73, y: 7.08, w: 1.0 } }, pageLayouts: { page: { title: { w: 12.13 } }, "cover-right": { extends: "cover", title: { x: 7, y: 2.3, w: 5.5 } } },
-      cover: [{ layout: "Title Slide", w: 7.08, tone: "light", pageLayout: "cover-right" }] };
+      cover: [{ tone: "light", pageLayout: "cover-right", backgroundColor: "BACKGROUND" }] };
     const f = themeFile(o, "marked");
     const t = readTheme(f), back = themeFrom(themePages("marked", t));
     expect(isDeepStrictEqual(back.pageLayouts, t.pageLayouts)).toBe(true);
@@ -168,30 +168,61 @@ describe("版面とフッター", () => {
     expect(b.requests).toEqual(a.requests);
   });
 
-  test("表紙のタイトルの幅: テーマの title.w がパターンの w に勝つ。書かなければパターンの w。パターンより右に出れば警告", async () => {
-    const pat = { cover: [{ layout: "Title Slide", w: 7.08, tone: "light" }] };
+  test("表紙のタイトルの幅: テーマの title.w。書かなければ W", async () => {
+    const pat = { cover: [{ tone: "light" }] };
     const width = (l: Awaited<ReturnType<typeof load>>) => at(l.requests, "表紙")[2];
-    close([width(await load([COVER], pat))], [7.08]);
+    close([width(await load([COVER], pat))], [12.33]);
     const narrow = await load([COVER], { ...pat, pageLayouts: { cover: { title: { w: 5 } } } });
     close([width(narrow)], [5.2]);
     expect(narrow.deck.warnings).toEqual([]);
-    const wide = await load([COVER], { ...pat, pageLayouts: { cover: { title: { w: 9 } } } });
-    close([width(wide)], [9.2]);
-    expect(wide.deck.warnings).toEqual(["[p1] 表紙のタイトル（版面 cover の title）が、テンプレートの置き物に重なる見込み（右端 9.7 in > パターンの幅の右端 7.58 in）"]);
-    close([width(await load([COVER]))], [12.33]); // パターンがなければ W
+    close([width(await load([COVER]))], [12.33]);
+  });
+
+  test("表紙のパターン: 版面・地の色・地の明るさ・置き物をパターンごとに選ぶ。目印から読んでも同じ要求。ない番号は止める", async () => {
+    const theme = {
+      cover: [{}, { pageLayout: "cover-light", tone: "light", backgroundColor: "BACKGROUND" }],
+      pageLayouts: {
+        cover: { areas: { band: { x: 0, y: 7.2, w: 13.333, h: 0.3, content: [{ type: "box", h: 0.3, fill: "ACCENT" }] } } },
+        "cover-light": { extends: "cover", title: { x: 1.5, w: 8 }, areas: { band: { x: 0, y: 7.2, w: 13.333, h: 0.3, content: [] }, // 受け継いだ中身を消す
+          mark: { x: 11, y: 0.5, w: 1.5, h: 1.5, content: [{ type: "box", w: 1.5, h: 1.5, fill: "INVERSE" }] } } },
+      },
+    };
+    const pages = [COVER, { ...COVER, title: "明るい表紙", variant: 2 }];
+    const l = await load(pages, theme);
+    const [s1, s2] = l.deck.slides as [string, string];
+    const fill = (sid: string) => kinds(l.requests, "updatePageProperties").find((v) => v.objectId === sid)?.pageProperties.pageBackgroundFill.solidFill.color;
+    expect([fill(s1), fill(s2)]).toEqual([{ themeColor: "DARK1" }, { themeColor: "LIGHT1" }]);
+    expect(kinds(l.requests, "createSlide").map((v) => v.slideLayoutReference.layoutId)).toEqual(["theme_blank", "theme_blank"]); // どちらも Blank に組む
+    expect(Object.values(l.deck.pageLayouts)).toEqual(["cover", "cover-light"]);
+    close(at(l.requests, "明るい表紙").slice(0, 1), [1.4]);
+    const boxes = (sid: string) => kinds(l.requests, "createShape").filter((v) => v.elementProperties.pageObjectId === sid && [13.333, 1.5].some((w) => Math.abs(v.elementProperties.size.width.magnitude / EMU - w) < 0.01))
+      .map((v) => Math.round(v.elementProperties.transform.translateX / EMU * 100) / 100);
+    expect([new Set(boxes(s1)), new Set(boxes(s2))]).toEqual([new Set([0]), new Set([11])]); // 置き物はパターンの版面のもの
+    const color = (s: string) => kinds(l.requests, "updateTextStyle").find((v) => v.objectId === kinds(l.requests, "insertText").find((x) => x.text === s)!.objectId && v.style.foregroundColor)?.style.foregroundColor.opaqueColor;
+    expect(color("明るい表紙")).not.toEqual(color("表紙")); // 地が明るければ、タイトルは見出しの色
+    expect(l.deck.dark.has(s1)).toBe(true);
+    expect(l.deck.dark.has(s2)).toBe(false);
+    const f = themeFile(theme, "pat"), t = readTheme(f);
+    const a = await loadDeck(pages, { copyright: "©", theme: "pat", themeFiles: [f], run: "r0" });
+    const b = await loadDeck(pages, { copyright: "©", theme: "pat", deck: themePages("pat", t), run: "r0" });
+    expect(b.requests).toEqual(a.requests);
+    const light = await load([{ ...COVER, variant: 2 }], theme);
+    const ds = await lint(presentationOf(light), { pageLayouts: light.deck.pageLayouts, layoutDefs: light.deck.layoutDefs });
+    expect(ds.filter((d) => d.rule === "json/no-cover")).toEqual([]); // 明るい地の表紙も表紙と見る
+    await expect(load([{ ...COVER, variant: 3 }], theme)).rejects.toThrow("表紙のパターン 3 がない（テーマの cover にあるのは 1（地: dark）, 2（地: light））");
+    await expect(load([{ ...COVER, variant: 2 }])).rejects.toThrow("表紙のパターン 2 がない（テーマの cover にあるのは 1）");
   });
 
   test("表紙と扉の x だけを動かすと、元の右端までの幅を使う。文字の幅が残らなければ止める", async () => {
     for (const [type, family] of [["cover", "cover"], ["divider", "divider"]] as const) {
       const page = type === "cover" ? COVER : { type, num: "01", title: "扉" };
-      for (const measured of [false, true]) {
-        const pattern = measured ? { [family]: [{ layout: family, w: 7.08, tone: "dark", pageLayout: "shifted" }] } : {};
-        const layout = measured ? "shifted" : family;
-        const theme = { ...pattern, pageLayouts: { [layout]: { ...(measured ? { extends: family } : {}), title: { x: 7 } } } };
+      for (const pattern of [false, true]) {
+        const layout = pattern ? "shifted" : family;
+        const pat = pattern ? { [family]: [{ tone: "dark", pageLayout: "shifted" }] } : {};
+        const theme = { ...pat, pageLayouts: { [layout]: { ...(pattern ? { extends: family } : {}), title: { x: 7 } } } };
         const l = await load([page], theme), [x, , w] = at(l.requests, page.title);
-        close([x, w, x + w], measured ? [6.9, 0.68, 7.58] : [6.9, 5.93, 12.83]);
-        expect(l.deck.warnings.filter((w) => w.includes("テンプレートの置き物"))).toEqual([]);
-        const bad = { ...pattern, pageLayouts: { [layout]: { ...(measured ? { extends: family } : {}), title: { x: measured ? 7.5 : 12.8 } } } };
+        close([x, w, x + w], [6.9, 5.93, 12.83]);
+        const bad = { ...pat, pageLayouts: { [layout]: { ...(pattern ? { extends: family } : {}), title: { x: 12.8 } } } };
         expect(load([page], bad)).rejects.toThrow("title.x から右端まで文字の幅がない");
         expect(load([page], { pageLayouts: { [family]: { title: { x: 12, w: 1.333 } } } })).rejects.toThrow("文字の枠がページの右端を越える");
       }
@@ -199,13 +230,13 @@ describe("版面とフッター", () => {
   });
 
   test("会社名と話す人の継承幅は、それぞれの x からページの右端までに収める", async () => {
-    const pattern = { cover: [{ layout: "Title Slide", w: 12.5, tone: "dark" }] };
+    const pattern = { cover: [{ tone: "dark" }] };
     for (const blocks of [{}, { company: { x: 7 }, speaker: { x: 12 } }]) {
       const l = await load([{ ...COVER, speaker: "山田" }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, ...blocks } } });
-      close(at(l.requests, "表紙"), [0, 2.7, 13]);
+      close(at(l.requests, "表紙"), [0, 2.7, 12.83]);
       for (const text of ["Example", "山田"]) {
         const [x, , w] = at(l.requests, text);
-        close([x + w], [13.333]);
+        close([x + w], [Object.keys(blocks).length ? 13.333 : 13.33]); // タイトルの幅を受け継ぎ、x が右なら右端で切る
       }
     }
     for (const field of ["company", "speaker"]) {
@@ -215,7 +246,7 @@ describe("版面とフッター", () => {
 
   test("表紙と扉のパターンが選んだ版面で組み、話す人（speaker）を置く", async () => {
     const l = await load([{ ...COVER, speaker: "山田" }, { type: "divider", num: "01", title: "扉", variant: 1 }], {
-      cover: [{ layout: "Title Slide", w: 7.08, tone: "dark", pageLayout: "cover-right" }], divider: [{ layout: "Section", tone: "dark", pageLayout: "section-low" }],
+      cover: [{ tone: "dark", pageLayout: "cover-right" }], divider: [{ tone: "dark", pageLayout: "section-low" }],
       pageLayouts: { "cover-right": { extends: "cover", title: { x: 7, y: 2, w: 5.5 }, speaker: { y: 5.8 } }, "section-low": { extends: "divider", title: { y: 2.5 } } } });
     close(at(l.requests, "社内"), [6.9, 2, 5.7]);
     close(at(l.requests, "表紙"), [6.9, 2.4, 5.7]);
@@ -345,19 +376,13 @@ describe("本文のページの名前つきの版面と areas", () => {
     }
   });
 
-  test("lint: 版面のリードの位置で 2 行の見込みを見る。保存したテンプレートとテーマのファイルを一緒に使うと、組んだときの版面で見る", async () => {
+  test("lint: 版面のリードの位置で 2 行の見込みを見る", async () => {
     const lead = "とても長いリードの文で、版面の幅の中では 1 行に収まらず、2 行に折り返す見込みになる長さにして、版面を変えたときに lint がリードを見つけるかを確かめる。".repeat(2);
     const page = { type: "page", title: "見出し", lead, body: [{ type: "text", text: "本文" }] };
-    const old = themeFile({}, "tpl"), tdir = join(dir, "tpl");
-    mkdirSync(tdir, { recursive: true });
-    writeFileSync(join(tdir, PAGES_FILE), JSON.stringify(themePages("tpl", readTheme(old)))); // 版面を書く前に保存したテンプレート
     const now = themeFile({ pageLayouts: { page: { title: { y: 1.0 } } } }, "tpl");
-    const l = await loadDeck([page], { copyright: "©", theme: "tpl", themeFiles: [now], template: tdir, run: "r0" });
-    const p = presentationOf(l);
-    const two = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("リード")).length;
-    expect(two(await lint(p, { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs }))).toBe(1);
-    expect(two(await lint(p, {}))).toBe(0); // 値を渡さなければ、テンプレートの目印の版面（リードは 1.2 in）
     const m = await loadDeck([page], { copyright: "©", theme: "tpl", themeFiles: [now], run: "r0" });
+    const two = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("リード")).length;
+    expect(two(await lint(presentationOf(m), { pageLayouts: m.deck.pageLayouts, layoutDefs: m.deck.layoutDefs }))).toBe(1);
     expect(two(await lint(presentationOf(m), {}))).toBe(1); // 目印に版面があれば、目印の値
   });
 });
@@ -475,4 +500,100 @@ describe("画像の fit とページの背景", () => {
     const thin = await run(0.55, white(11));
     expect(thin.map((d) => [d.rule, /\w{6} \/ \w{6} {2}[\d.]+（基準 [\d.]+）/u.exec(d.message)?.[0]])).toEqual([["layout/contrast", "FFFFFF / 828E92  3.37（基準 4.5）"]]); // docs/slides-layouts.md の例と同じ値
   });
+});
+
+describe("テーマの領域の既定の中身（areas の content）", () => {
+  const logoTheme = (content: Dict[]) => ({ pageLayouts: { cover: { title: { w: 8 }, areas: { logo: { x: 10, y: 0.5, w: 2.5, h: 1, content } } } } });
+  const logo = join(dir, "logo.png");
+  writeFileSync(logo, readFileSync(fitPng(2, 1)));
+  const box = { type: "box", w: 2.5, h: 0.2, fill: "ACCENT" };
+
+  test("ページが書かなければテーマの中身を置く。パスはテーマのファイルから。ページの同じ名前の領域が替え、[] で消す", async () => {
+    const theme = logoTheme([{ type: "image", src: "logo.png", h: 0.5, fit: "contain" }, box]);
+    const l = await load([COVER, { ...COVER, areas: { logo: [{ type: "text", text: "ページの中身" }] } }, { ...COVER, areas: { logo: [] } }], theme);
+    const [s1, s2, s3] = l.deck.slides as [string, string, string];
+    const on = (k: string, sid: string) => kinds(l.requests, k).filter((v) => v.elementProperties?.pageObjectId === sid);
+    expect(l.deck.images).toContain(logo);
+    expect(on("createImage", s1).map((v) => v.elementProperties.transform.translateX / EMU)).toEqual([10]);
+    expect(on("createShape", s1).some((v) => v.shapeType === "RECTANGLE" && Math.abs(v.elementProperties.transform.translateX / EMU - 10) < 0.001)).toBe(true);
+    expect(on("createImage", s2)).toEqual([]);
+    expect(at(l.requests, "ページの中身")[0]).toBeCloseTo(10 - INSET, 3);
+    expect([...on("createImage", s3), ...on("createShape", s3).filter((v) => v.shapeType === "RECTANGLE" && v.elementProperties.transform.translateX / EMU > 9)]).toEqual([]);
+    const ids = presentationOf(l).slides[0].pageElements.map((e: Dict) => e.objectId);
+    const title = kinds(l.requests, "insertText").find((v) => v.text === COVER.title)!.objectId, img = on("createImage", s1)[0].objectId;
+    expect(ids.indexOf(img)).toBeLessThan(ids.indexOf(title)); // 置き物はタイトルより下
+    expect(toSvg(presentationOf(l) as never, 0)).toContain(`data-kumu-id="${img}"`); // 手元の描画にも出る
+  });
+
+  test("中身を書かなければ、要求は変わらない", async () => {
+    const theme = { pageLayouts: { cover: { areas: { logo: { x: 10, y: 0.5, w: 2.5, h: 1 } } } } };
+    expect((await load([COVER], theme)).requests).toEqual((await load([COVER], { pageLayouts: {} })).requests);
+  });
+
+  test("同じパスの画像の中身を替えると、そのページのハッシュが変わる", async () => {
+    const theme = logoTheme([{ type: "image", src: "logo.png" }]);
+    const hash = async () => { const l = await load([COVER], theme); return Object.values(pagesOf(l.deck, l.requests)[1]); };
+    const before = await hash();
+    writeFileSync(logo, readFileSync(fitPng(1, 2)));
+    try {
+      expect(await hash()).not.toEqual(before);
+    } finally { writeFileSync(logo, readFileSync(fitPng(2, 1))); }
+  });
+
+  test("目印には書いたとおりに入れ、目印から読んだテーマ（ファイルなし）は手元の画像で止め、URL の画像なら組む", async () => {
+    const theme = logoTheme([{ type: "image", src: "logo.png" }]);
+    const t = readTheme(themeFile(theme, "acme"));
+    const pages = themePages("acme", t);
+    expect(themeFrom(pages).pageLayouts.cover.areas.logo.content).toEqual([{ type: "image", src: "logo.png" }]);
+    await expect(loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", deck: pages })).rejects.toThrow("テーマのファイル（--theme-file）と画像を置いて組み直す");
+    const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme")));
+    const l = await loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", deck: url });
+    expect(kinds(l.requests, "createImage").map((v) => v.url)).toEqual(["https://example.com/logo.png"]);
+  });
+
+  test("止める: content が並びでない・知らない部品", async () => {
+    expect(() => layoutDefs({ pageLayouts: { cover: { areas: { logo: { x: 0, y: 0, w: 1, h: 1, content: {} } } } } })).toThrow("areas.logo.content: 部品の並び");
+    await expect(load([COVER], logoTheme([{ type: "nope" }]))).rejects.toThrow("pageLayouts.cover.areas.logo.content[0]");
+  });
+
+  test("compileDeck: テーマのファイルと画像を files で渡す。画像がなければ、テーマのファイルの場所を付けて止める", async () => {
+    const { compileDeck } = await import("../src/compile-deck.ts");
+    const theme = JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...logoTheme([{ type: "image", src: "logo.png" }]) });
+    const o = { copyright: "©", theme: "acme", themeFiles: ["/w/acme.json"] };
+    const ok = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme, "/w/logo.png": new Uint8Array(readFileSync(logo)) } });
+    expect(ok.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(JSON.stringify(ok.presentation)).toContain("/w/logo.png");
+    const bad = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme } });
+    expect(bad.presentation).toBeNull();
+    expect(bad.diagnostics[0]).toMatchObject({ rule: "json/spec", file: "/w/acme.json" });
+    expect(bad.diagnostics[0]!.message).toContain("画像がない: /w/logo.png");
+  });
+});
+
+test.each(["cover", "divider"].flatMap((kind) => [
+  { kind, backgrounds: ["INVERSE", "BACKGROUND", "ACCENT"] },
+  { kind, backgrounds: ["PANEL", "INVERSE", "PANEL"] },
+]))("%o の領域の文字は塗りの色名によらず tone に従い、塗りの文字は自分の地に従う", async ({ kind, backgrounds }) => {
+  const area = [{ type: "text", text: "既定" }, { type: "text", text: "自分の地", fill: "CARD" }];
+  const theme = { colors: { PANEL: "1B3139" }, [kind]: [
+    { tone: "dark", backgroundColor: backgrounds[0] },
+    { tone: "light", backgroundColor: backgrounds[1] },
+    { tone: "accent", backgroundColor: backgrounds[2] },
+  ], pageLayouts: { [kind]: { areas: { label: { x: 1, y: 4.5, w: 3, h: 1.5, content: area } } } } };
+  const page = { type: kind, title: "表題", ...(kind === "cover" ? { kicker: "案内" } : { num: "1" }) };
+  const l = await load([page, { ...page, variant: 2 }, { ...page, variant: 3 },
+    { ...page, background: { src: fitPng(2, 1), tone: "light" } },
+    { ...page, variant: 2, background: { src: fitPng(2, 1), tone: "dark" }, areas: { label: [{ type: "text", text: "ページの中身" }] } },
+    ...[1, 2, 3].map((variant) => ({ ...page, variant, areas: { label: [{ type: "text", text: "明示した中身" }] } })),
+  ], theme);
+  const colors = (text: string) => kinds(l.requests, "insertText").filter((r) => r.text === text).map((r) =>
+    kinds(l.requests, "updateTextStyle").find((s) => s.objectId === r.objectId && s.style.foregroundColor)!.style.foregroundColor);
+  const white = { opaqueColor: { rgbColor: { red: 1, green: 1, blue: 1 } } };
+  expect(colors("既定")[0]).toEqual(white);
+  expect(colors("既定")[1]).not.toEqual(white);
+  expect(colors("既定")[2]).toEqual(white);
+  expect(colors("既定")[3]).toEqual(colors("既定")[1]);
+  expect(colors("ページの中身")).toEqual([white]);
+  expect(colors("明示した中身")).toEqual(colors("既定").slice(0, 3));
+  expect(colors("自分の地").every((c) => JSON.stringify(c) === JSON.stringify(colors("既定")[1]))).toBe(true);
 });

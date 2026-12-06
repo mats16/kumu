@@ -9,7 +9,7 @@ description: Tune the local rendering (scene.ts, svg.ts) so the SVG matches the 
 
 ## 前提
 
-- 比べる相手は `fixtures/compare/<見本>/{small,medium,large}` に保存した Google の画像。Google を呼ばずに何度でも測れる。見本は parity・samples・parity-white・parity-blue・parity-template の 5 つ（組み方は compare.md の表）。
+- 比べる相手は `fixtures/compare/<見本>/{small,medium,large}` に保存した Google の画像。Google を呼ばずに何度でも測れる。見本は parity・samples・parity-white・parity-blue・parity-layouts の 5 つ（組み方は compare.md の表）。
 - 合わせ込みは **large（1600×900）で見る**。medium には Google の縮小のシャープ化が入り、手元では直せない差が残る。small・medium は、悪くなっていないことを確かめるだけに使う。
 - 先に `bun install` する（worktree では `node_modules` がないことがある）。Bun は 1.4.5。
 
@@ -53,7 +53,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
    ```
 2. 直す値を 1 つだけ変える。候補が数値なら 3〜5 個の値を試す（rendering.md の行の高さとベースラインの表のように）。試すたびに全見本の large を測る（字の位置・行を直すときは `--text` も付け、`dx`・`dy` の中央値と行の差の数を記録する）。試行中は `expected.json` を書き換えない。
    ```sh
-   for sample in parity samples parity-white parity-blue parity-template; do
+   for sample in parity samples parity-white parity-blue parity-layouts; do
      bun .agents/skills/tune-svg-google/compare_pages.ts "$sample"
    done
    ```

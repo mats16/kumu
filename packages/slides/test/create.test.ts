@@ -1,4 +1,4 @@
-// template のテスト。期待値は fixtures/template/ と fixtures/slides/specimen（KUMU_WRITE_FIXTURES=1 で書き直す）。Google は呼ばない（fetch を差し替える）。
+// create（kumu new・テーマの色の点検・見本）のテスト。期待値は fixtures/template/ と fixtures/slides/specimen（KUMU_WRITE_FIXTURES=1 で書き直す）。Google は呼ばない（fetch を差し替える）。
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,16 +8,14 @@ import { COPYRIGHT_PT, RULE, TEXT, WHITE } from "@od/core/brand";
 import { contrast, lum } from "@od/core/color";
 import { OdError } from "@od/core/errors";
 import { state as text } from "@od/core/text";
-import { BG, BLANK, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY, X } from "../src/consts.ts";
+import { BG, BLANK, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
 import { type FetchInit, net } from "../src/google/net.ts";
 import { DRIVE, GSLIDES, SLIDES, UPLOAD } from "../src/google/request.ts";
+import { loadDeck } from "../src/engine.ts";
 import { setToken } from "../src/google/auth.ts";
 import { matchFx, WRITE, writeFx } from "./fixtures.ts";
-import {
-  BLANK_PPTX, DIVIDER, PAIRS, alias, alignDecor, audit, bgTone, check, decor, fix, measured, pageOk, palette, pick, shift, specimen, styles, template, textW, theme,
-  themePairs, tone,
-} from "../src/template.ts";
-import { THEME_MARK, deckParts, readTheme, state, themeDiff, themeFrom, themeNames, themePages, themeReqs, useBrand, useLayouts, type Dict } from "../src/theme.ts";
+import { BLANK_PPTX, DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
+import { THEME_MARK, deckParts, readTheme, state, themeDiff, themeFrom, themeNames, themeReqs, useBrand, type Dict } from "../src/theme.ts";
 import { BUILTIN_THEMES } from "../src/assets.ts";
 
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/template/${f}`, import.meta.url), "utf8"));
@@ -127,54 +125,13 @@ describe("selftest", () => {
     layouts: [lay("a1", "a", sn), lay(BLANK, "b", sn, { shape: { placeholder: { type: "TITLE" } } }), lay("b1", "b", sn), layN("b2", "b", "BLANK", sn)] };
 
   test("pick", async () => {
-    expect(pick(p).slice(0, 2).map((x) => (x as Dict).objectId)).toEqual(["b", "b2"]);
-    expect(pick(p, { cover: "b2" }).slice(1)).toEqual([p.layouts[2], { cover: [p.layouts[3]] }]); // 表紙に残すレイアウトは Blank に選ばない
-    let e = await thrown(() => pick({ ...p, layouts: [...p.layouts, lay("c0", "b", { shape: { placeholder: { type: "TITLE" } } })] }, { cover: "c0" }));
+    expect(pick(p).map((x) => (x as Dict).objectId)).toEqual(["b", "b2"]);
+    const e = await thrown(() => pick({ ...p, masters: [{ objectId: "b", masterProperties: { displayName: "B" } }], layouts: [lay("b3", "b", { shape: { placeholder: { type: "TITLE" } } })] }));
     expect(e).toBeInstanceOf(OdError);
-    expect(e.message).toContain("c0");
-    expect(e.message).toContain("ページ番号の枠がない");
-    const marked = lay("c1", "b", { ...sn, description: "ai-deck-factory layout=cover:1 tone=dark" });
-    for (const [names, want] of [[{ cover: 1 }, "文字列"], [{ cover: "b2", section: ["b2"] }, "両方"], [{}, "c1"]] as const) {
-      e = await thrown(() => pick({ ...p, layouts: [...p.layouts, marked] }, names as Dict));
-      expect(e).toBeInstanceOf(OdError);
-      expect(e.message).toContain(want);
-    }
-    expect(pick({ ...p, layouts: [...p.layouts, marked] }, { cover: ["c1"] })[2]).toEqual({ cover: [marked] }); // 合わせ直しは通る
+    expect(e.message).toContain("ページ番号の枠だけのレイアウトがない");
   });
 
-  const copy = box(0.8, 7.0, 4, 0.2, { shape: { text: { textElements: [{ textRun: { content: "© 2026" } }] } } });
-  const head = { ...box(0.83, 1.3, 6.75, 2.6), objectId: "t", shape: { placeholder: { type: "CENTERED_TITLE" } } };
-  const bg = (c: Dict) => ({ pageProperties: { pageBackgroundFill: { solidFill: { color: c } } } });
-  const cov = { ...lay("c", "b", { ...sn, ...box(12, 7, 1, 0.3) }, head, box(0, 0, 13.33, 7.5), box(10.6, 3.15, 1.9, 1.7), copy), ...bg({ themeColor: "DARK2" }) };
-  const white = { objectId: "m", ...bg({ rgbColor: { red: 1, green: 1, blue: 1 } }) };
-
-  test("decor・text_w・bg_tone・measured・styles の表紙の目印", () => {
-    expect(decor(cov)).not.toContainEqual(copy);
-    expect(decor(cov)).not.toContainEqual(head);
-    expect(decor(cov).length).toBe(2);
-    expect(textW(cov)).toBe(7.08); // 元のタイトルの枠の右端まで
-    expect(textW(lay("c3", "b", { description: "ai-deck-factory layout=cover:1 w=7.08 tone=dark" }))).toBe(7.08); // 合わせ直しは前の目印の幅
-    expect([cov, lay("w", "b"), { ...lay("n", "b"), ...bg({ themeColor: "DARK1" }) }].map((x) => bgTone(company, white, x))).toEqual(["accent", "light", "dark"]);
-    const navyRect = box(0, 0, 13.33, 7.5, { shape: { shapeProperties: { shapeBackgroundFill: { solidFill: { color: { themeColor: "DARK1" } } } } } });
-    expect(bgTone(company, white, lay("r", "b", navyRect))).toBe("dark"); // 地を全面の四角で描いたレイアウトは、四角の色で見る
-    expect(bgTone(company, white, { ...lay("r2", "b", navyRect, box(0, 0, 13.33, 7.5, { shape: { shapeProperties: { shapeBackgroundFill: {
-      solidFill: { color: { rgbColor: { red: 1, green: 1, blue: 1 } } } } } } })), ...bg({ themeColor: "DARK1" }) })).toBe("light"); // 上の四角が先
-    const ext = { cover: [lay("w", "b", { ...sn, ...box(12.1, 7, 1, 0.3) }), cov] };
-    const mc = measured({ ...company, cover: [{ layout: "w" }, { layout: "c" }] }, { ...master, ...white }, ext);
-    expect(mc.cover).toEqual([{ layout: "w", tone: "light" }, { layout: "c", w: 7.08, tone: "accent" }]);
-    const alt = styles("company", mc, { ...master, ...white }, { pageElements: [] }, ext).filter((r) => "updatePageElementAltText" in r).map((r) => r.updatePageElementAltText.description);
-    expect(alt[0].match(THEME_MARK)[1]).toBe("company");
-    expect(alt.slice(1)).toEqual(["ai-deck-factory layout=cover:1 tone=light", "ai-deck-factory layout=cover:2 w=7.08 tone=accent"]);
-  });
-
-  test("align_decor と、ページ番号の文字の大きさ", () => {
-    const logo = box(0.83, 0.67, 2.8, 0.44), shapes = box(10.6, 3.15, 1.9, 1.7), band = box(0.83, 5.2, 12.5, 2.3);
-    const moved = alignDecor(lay("c2", "b", head, logo, shapes, band)); // 元のタイトルと左端がそろうロゴだけを寄せる（右端まで届く帯は寄せない）
-    const t0: Dict = { ...head, ...box(0, 1.3, 6, 2.6), objectId: "t0" };
-    delete t0.transform.translateX; // API は 0 の translateX を省く
-    expect(alignDecor(lay("c4", "b", t0, box(0, 0, 13.33, 7.5)))).toEqual([]);
-    expect(moved.map((r) => r.updatePageElementTransform.objectId)).toEqual([logo.objectId]);
-    expect(moved[0]!.updatePageElementTransform.transform.translateX).toBe(Math.round((X - 0.83) * EMU));
+  test("ページ番号の文字の大きさ", () => {
     const num = { ...sn, objectId: "n", size: { width: { magnitude: EMU }, height: { magnitude: EMU } } };
     const st = styles("visual", visual, { objectId: "b" }, { pageElements: [num] }).map((r) => r.updateTextStyle?.style).filter((s) => s && "fontSize" in s);
     expect(st.map((s) => s.fontSize.magnitude)).toEqual([COPYRIGHT_PT]);
@@ -192,13 +149,8 @@ describe("selftest", () => {
     expect(nums.every((m) => ["lIns", "tIns", "rIns", "bIns"].every((k) => m.includes(`${k}="0"`)))).toBe(true);
   });
 
-  test("page_ok", () => {
-    expect(pageOk({ width: { magnitude: 12192000 }, height: { magnitude: 6858000 } })).toBe(true);
-    expect(pageOk({ width: { magnitude: 9144000 }, height: { magnitude: 5143500 } })).toBe(false);
-  });
-
   test("知らないテーマは止める", async () => {
-    expect((await thrown(() => theme("nope"))).message).toBe("テーマ nope のファイルがない（ある: blue, navy, white）。ワークスペースの themes/slides/nope.json に書く（../template.md）");
+    expect((await thrown(() => theme("nope"))).message).toBe("テーマ nope のファイルがない（ある: blue, navy, white）。テーマのファイル nope.json を書いて themeFiles で渡す");
   });
 });
 
@@ -210,10 +162,8 @@ describe("期待値と同じ", () => {
       const c = spec[name];
       text.phrases.clear(); // 文節は @od/core/budoux で分ける
       let d;
-      if (c.theme) {
-        useLayouts(themePages("navy", c.theme));
-        d = await specimen("navy", c.theme, c.origin, { run: "r0", today: "2026-01-01" });
-      } else d = await specimen(name, theme(name), [], { run: "r0", today: "2026-01-01" });
+      if (c.theme) d = await specimen("navy", c.theme, c.origin, { run: "r0", today: "2026-01-01" }); // 表紙・扉のパターンはテーマから
+      else d = await specimen(name, theme(name), [], { run: "r0", today: "2026-01-01" });
       matchFx(`slides/specimen/${name}.json`, { reqs: d.reqs, notes: d.notes, slides: d.slides, images: d.images, warnings: d.warnings });
     });
 
@@ -222,7 +172,8 @@ describe("期待値と同じ", () => {
     test(`theme_reqs・theme_diff・deck_parts ${name}`, () => {
       for (const [k, c] of Object.entries(cs) as [string, Dict][]) {
         const parts = deckParts(c.p);
-        expect([parts[0].objectId, parts[1]?.objectId ?? null, Object.fromEntries(Object.entries(parts[2]).map(([kk, v]) => [kk, v.map((l) => l.objectId)]))]).toEqual(c.parts);
+        if (WRITE) [c.parts, c.reqs] = [[parts[0].objectId, parts[1]?.objectId ?? null], plain(themeReqs(name, c.t, ...parts))];
+        expect([parts[0].objectId, parts[1]?.objectId ?? null]).toEqual(c.parts);
         expect(plain(themeReqs(name, c.t, ...parts))).toEqual(c.reqs);
         let got: Dict;
         try {
@@ -237,11 +188,13 @@ describe("期待値と同じ", () => {
       if (WRITE) writeFx("template/masters.json", masters);
     });
 
-  test("styles・measured", () => {
-    for (const c of fx("styles.json")) {
-      expect(measured(c.t, c.master, c.extras)).toEqual(c.measured);
-      expect(plain(styles(c.name, c.t, c.master, c.blank, c.extras))).toEqual(c.out);
+  test("styles", () => {
+    const cs = fx("styles.json");
+    for (const c of cs) {
+      if (WRITE) c.out = plain(styles(c.name, c.t, c.master, c.blank));
+      expect(plain(styles(c.name, c.t, c.master, c.blank))).toEqual(c.out);
     }
+    if (WRITE) writeFx("template/styles.json", cs);
   });
 
   const colors = fx("colors.json");
@@ -255,20 +208,9 @@ describe("期待値と同じ", () => {
       expect(plain(fix(c.T, ps))).toEqual([c.F, c.out]);
     }
   });
-
-  test("audit", async () => {
-    const a = fx("audit.json");
-    setToken("t");
-    const urls: string[] = [];
-    net.fetch = async (url: string) => { urls.push(url); return new Response(JSON.stringify(a.p)); };
-    const out = await audit("https://docs.google.com/presentation/d/AUDIT/edit");
-    if (WRITE) writeFx("template/audit.json", { ...a, out: out + "\n" });
-    else expect(out).toBe(a.out.replace(/\n$/, ""));
-    expect(urls).toEqual([`${SLIDES}/AUDIT`]);
-  });
 });
 
-// ---- template（作る・合わせ直す）。Slides と Drive の代わり ----
+// ---- createDeck（kumu new）。Slides と Drive の代わり ----
 const PSIZE = { width: { magnitude: 12192000, unit: "EMU" }, height: { magnitude: 6858000, unit: "EMU" } };
 const SN = (o: string) => ({ objectId: o, size: { width: { magnitude: 914400 }, height: { magnitude: 914400 } }, transform: { scaleX: 1, scaleY: 1, translateX: 0, translateY: 0 },
   shape: { placeholder: { type: "SLIDE_NUMBER" }, text: { textElements: [{ textRun: { content: "\n", style: { fontFamily: "Arial" } } }] } } });
@@ -343,115 +285,90 @@ class FakeGoogle {
   reqs = (k: string) => this.sent.flat().filter((r) => k in r);
 }
 
-describe("template", () => {
-  const ws = mkdtempSync(join(tmpdir(), "tmpl_"));
-  const themes = join(ws, "themes");
-  const file = join(ws, "acme.json");
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", description: "acme の色", colors: { INVERSE: "1B3139" }, cover: ["Title Slide"] }));
-  afterAll(() => {
-    rmSync(ws, { recursive: true, force: true });
-    rmSync("/tmp/slides_newpid", { recursive: true, force: true });
-    rmSync("/tmp/slides_tmplpid", { recursive: true, force: true });
-  });
-  const run = (g: FakeGoogle, o: Parameters<typeof template>[1]) => {
+describe("createDeck", () => {
+  const ws = mkdtempSync(join(tmpdir(), "create_"));
+  const file = join(ws, "acme.json"), page = join(ws, "deck.json");
+  const acme = { apiVersion: "slides/v1", kind: "theme", description: "acme の色", colors: { INVERSE: "1B3139" } };
+  writeFileSync(file, JSON.stringify(acme));
+  writeFileSync(join(ws, "cover.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", kicker: "社内", title: "表紙" }));
+  writeFileSync(join(ws, "body.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文", body: [] }));
+  writeFileSync(page, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "見本", theme: "acme", pages: ["cover.json", "body.json"] }));
+  afterAll(() => rmSync(ws, { recursive: true, force: true }));
+  const run = async (g: FakeGoogle) => {
     setToken("t");
+    const l = await loadDeck(page, { copyright: "© Example", themeFiles: [file], run: "r0" });
     net.fetch = g.fetch;
-    return template("acme", { themeFiles: [file], wsThemes: themes, desk: "https://drive.google.com/drive/folders/ROOT", run: "r0", today: "2026-01-01", ...o });
+    return createDeck("https://drive.google.com/drive/folders/ROOT", "20260101_見本", l);
   };
 
-  test("白紙の pptx から作る: Themes を作り、変換して上げ、要らないものを消して組み、測った値を書く", async () => {
-    const g = new FakeGoogle(), rec: (string | null)[] = [];
-    const r = await run(g, { fromBase: true, record: (pid) => { rec.push(pid); } });
-    expect(r.id).toBe("newpid");
-    expect(rec).toEqual([null, "newpid"]);
+  test("白紙の pptx を変換して上げ、要らないものを消して、テーマの配色・目印・ページ番号の枠にしてから組む", async () => {
+    const g = new FakeGoogle();
+    const r = await run(g);
+    expect(r.presentationId).toBe("newpid");
     const up = g.calls.find(([m, u]) => m === "POST" && u.startsWith(UPLOAD))!;
     expect(up[2]).toContain(`"mimeType":"${GSLIDES}"`);
-    expect(up[2]).toContain('"parents":["themes"]');
-    expect(up[2]).toContain(`"name":"テンプレート（acme）"`);
-    expect(g.calls.some(([m, u]) => m === "POST" && u.includes("/copy?"))).toBe(false);
-    // strip: 残すマスターのページの直後に 1 枚足し、元のページ・ほかのマスターとレイアウト・置き物でないもの・2 つ目のページ番号の枠を消す
+    expect(up[2]).toContain('"parents":["ROOT"]');
+    expect(up[2]).toContain('"name":"20260101_見本"');
+    expect(g.calls.some(([, u]) => u.includes("/copy?"))).toBe(false);
+    // strip: 残すマスターのページの直後に 1 枚足し、元のページ・ほかのマスターとレイアウト・プレースホルダーでないものを消す
     expect(g.sent[0]![0]).toEqual({ createSlide: { objectId: "keep_slide", slideLayoutReference: { layoutId: "lb" }, insertionIndex: 1 } });
-    const dels = g.sent[1]!.map((x) => x.deleteObject.objectId);
-    expect(dels).toEqual(["lx", "m2", "m1_logo", "lb_bg", "lc_n2", "lc_t"]);
-    expect(r.changed).toBe(true);
-    expect(r.theme.cover).toEqual([{ layout: "Title Slide", w: 7.08, tone: "light" }]);
-    expect(JSON.parse(readFileSync(join(themes, "acme.json"), "utf8")).cover).toEqual([{ layout: "Title Slide", w: 7.08, tone: "light" }]);
-    expect(g.els().find((e) => e.objectId === "lc_n")!.description).toBe("ai-deck-factory layout=cover:1 w=7.08 tone=light");
-    expect(g.reqs("updatePageElementTransform").map((x) => x.updatePageElementTransform.objectId)).toEqual(["lc_logo", "m1_n", "lb_n", "lc_n"]);
-    // 見本のページを組んだ（表紙は表紙のレイアウト）。keep_slide は消えた
+    expect(g.sent[1]!.map((x) => x.deleteObject.objectId)).toEqual(["lc", "lx", "m2", "m1_logo", "lb_bg"]);
+    expect(g.els().find((e) => e.objectId === "m1_n")!.description.match(THEME_MARK)[1]).toBe("acme");
+    expect(g.reqs("updatePageElementTransform").map((x) => x.updatePageElementTransform.objectId)).toEqual(["m1_n", "lb_n"]);
     const made = g.reqs("createSlide").slice(1);
-    expect(made.length).toBe(7);
-    expect(made[0]!.createSlide.slideLayoutReference.layoutId).toBe("lc");
-    expect(made.slice(1).every((x) => x.createSlide.slideLayoutReference.layoutId === "lb")).toBe(true);
+    expect(made.length).toBe(2);
+    expect(made.every((x) => x.createSlide.slideLayoutReference.layoutId === "lb")).toBe(true); // 表紙も Blank に組む
     expect(g.pres.slides.map((s: Dict) => s.objectId)).not.toContain("keep_slide");
-    const pub = g.calls.filter(([m, u]) => m === "PATCH" && u.includes("fields=id") && !u.includes("revisions")).map((c) => c[2]).find((b) => "properties" in b);
-    expect(pub).toEqual({ description: "acme の色", properties: { "adf.old": null, "adf.theme": "acme" } });
+    expect(g.calls.some(([m, , b]) => m === "PATCH" && b?.trashed)).toBe(false);
   });
 
-  test("版面: パターンの pageLayout は測り直しても残り（measured・書き戻すテーマのファイル・目印）、ページ番号の枠は footer.pageNumber に置く", async () => {
-    const t0 = JSON.parse(readFileSync(file, "utf8"));
-    const lay = { ...t0, cover: [{ layout: "Title Slide", pageLayout: "cover-right" }], footer: { pageNumber: { x: 11.5, y: 7.0, w: 1.2 } },
-      pageLayouts: { page: { title: { y: 0.3 } }, "cover-right": { extends: "cover", title: { x: 7.0, y: 2.3, w: 5.5 } } } };
-    writeFileSync(file, JSON.stringify(lay));
+  test("公開の入口の loadDeck の戻りを作成にも使い、同じカスタム配色をマスターに書く", async () => {
+    const api = await import("../src/index.ts");
+    const raw = { ...acme, colors: { INVERSE: "112233" } };
+    const l = await api.loadDeck({ type: "cover", kicker: "社内", title: "表紙" }, {
+      copyright: "© Example", theme: "acme", themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(raw) }, run: "r0",
+    });
+    const g = new FakeGoogle();
+    setToken("t");
+    net.fetch = g.fetch;
+    await api.createDeck("ROOT", "20260101_見本", l);
+    const schemes = g.reqs("updatePageProperties").map((r) => r.updatePageProperties).filter((r) => r.objectId === "m1");
+    const inverse = schemes.flatMap((r) => r.pageProperties.colorScheme?.colors ?? []).find((c) => c.type === "DARK1")!.color;
+    expect([inverse.red, inverse.green, inverse.blue].map((v) => Math.round(v * 255))).toEqual([0x11, 0x22, 0x33]);
+  });
+
+  test("ゴミ箱への移動に失敗しても、元の組めない理由と残ったデッキの ID を伝える", async () => {
+    const g = new FakeGoogle();
+    g.slideNumbers = false;
+    const fetch = g.fetch, errors: string[] = [], err = net.err;
+    g.fetch = async (url, init) => init.method === "PATCH" ? new Response('{"error":{"message":"trash denied"}}', { status: 403 }) : fetch(url, init);
+    net.err = (line) => { errors.push(line); };
+    try {
+      const e = await thrown(() => run(g));
+      expect(e.message).toContain("ページ番号の枠ができない");
+      expect(errors.join()).toContain("newpid");
+      expect(errors.join()).toContain("trash denied");
+      expect(errors.join()).toContain("Drive で確認して片付ける");
+    } finally { net.err = err; }
+  });
+
+  test("ページ番号の枠は footer.pageNumber に置く", async () => {
+    writeFileSync(file, JSON.stringify({ ...acme, footer: { pageNumber: { x: 11.5, y: 7.0, w: 1.2 } } }));
     try {
       const g = new FakeGoogle();
-      const r = await run(g, { fromBase: true });
-      expect(r.theme.cover).toEqual([{ layout: "Title Slide", pageLayout: "cover-right", w: 7.08, tone: "light" }]);
-      const back = JSON.parse(readFileSync(join(themes, "acme.json"), "utf8"));
-      expect([back.cover, back.pageLayouts, back.footer]).toEqual([r.theme.cover, lay.pageLayouts, lay.footer]);
-      expect(g.els().find((e) => e.objectId === "lc_n")!.description).toBe("ai-deck-factory layout=cover:1 w=7.08 tone=light pageLayout=cover-right");
-      const tf = themeFrom({ masters: g.pres.masters, layouts: g.pres.layouts });
-      expect([tf.cover[0].pageLayout, tf.pageLayouts, tf.footer]).toEqual(["cover-right", lay.pageLayouts, lay.footer]);
+      await run(g);
       const num = g.reqs("updatePageElementTransform").find((x) => x.updatePageElementTransform.objectId === "m1_n")!.updatePageElementTransform.transform;
       expect([num.translateX, num.translateY, num.scaleX]).toEqual([Math.round(11.5 * EMU), Math.round(7.1 * EMU), 1.2]);
     } finally {
-      writeFileSync(file, JSON.stringify(t0));
+      writeFileSync(file, JSON.stringify(acme));
     }
   });
 
-  test("元のテンプレートから作る: ページの大きさを確かめて複製する。大きさが違えば何も作らない", async () => {
-    let g = new FakeGoogle();
-    g.folders.push("themes");
-    await run(g, { fromBase: true, base: "https://docs.google.com/presentation/d/BASE1/edit" });
-    expect(g.calls.find(([m, u]) => m === "POST" && u.includes("/copy?"))).toEqual(["POST", `${DRIVE}/files/BASE1/copy?supportsAllDrives=true&fields=id`,
-      { name: "テンプレート（acme）", parents: ["themes"] }]);
-    expect(g.calls.some(([m, u]) => m === "POST" && u === `${DRIVE}/files?supportsAllDrives=true&fields=id`)).toBe(false); // Themes はもうある
-    g = new FakeGoogle();
-    g.pageSize = { width: { magnitude: 9144000 }, height: { magnitude: 5143500 } };
-    const e = await thrown(() => run(g, { fromBase: true, base: "https://docs.google.com/presentation/d/BASE1/edit" }));
-    expect(e.message).toBe("元のテンプレートのページが 13.33 × 7.5 in でない。kumu template audit https://docs.google.com/presentation/d/BASE1/edit の指示どおりに直す");
-    expect(g.calls.some(([m, u]) => u.includes("/copy?") || (m === "PATCH" && u.startsWith(DRIVE)))).toBe(false);
-  });
-
-  test("止まったら複製をゴミ箱に移す（スライド番号がオフ、record が残せない）", async () => {
-    let g = new FakeGoogle();
+  test("止まったら作ったデッキをゴミ箱に移す（スライド番号がオフ）", async () => {
+    const g = new FakeGoogle();
     g.slideNumbers = false;
-    let e = await thrown(() => run(g, { fromBase: true }));
+    const e = await thrown(() => run(g));
     expect(e.message).toContain("ページ番号の枠ができない");
     expect(g.calls.filter(([m]) => m === "PATCH").map((c) => [c[1], c[2]])).toEqual([[`${DRIVE}/files/newpid?supportsAllDrives=true`, { trashed: true }]]);
-    g = new FakeGoogle();
-    e = await thrown(() => run(g, { fromBase: true, record: (pid) => { if (pid) throw new OdError("書けない"); } }));
-    expect(e.message).toBe("書けない");
-    expect(g.calls.at(-1)).toEqual(["PATCH", `${DRIVE}/files/newpid?supportsAllDrives=true`, { trashed: true }]);
-    g = new FakeGoogle(); // 先に書けないと分かれば、何も作らない
-    e = await thrown(() => run(g, { fromBase: true, record: () => { throw new OdError("書けない"); } }));
-    expect(g.calls).toEqual([]);
-  });
-
-  test("合わせ直す: 消さずに配色と見本を組み直す。失敗してもゴミ箱に移さない", async () => {
-    const g = new FakeGoogle();
-    g.newId = "x";
-    g.pres.layouts = g.pres.layouts.slice(0, 2);
-    g.pres.layouts[1]!.pageElements = g.pres.layouts[1]!.pageElements.filter((e: Dict) => e.objectId !== "lc_n2");
-    const r = await run(g, { pid: "tmplpid", wsThemes: null });
-    expect(r.id).toBe("tmplpid");
-    expect(g.reqs("deleteObject").map((x) => x.deleteObject.objectId).filter((o) => !o.startsWith("r0_"))).toEqual(["s1", "s2"]); // build が前のページを消すだけ
-    expect(g.reqs("createSlide").some((x) => x.createSlide.objectId === "keep_slide")).toBe(false);
-    expect(g.calls.some(([m, u]) => u.startsWith(UPLOAD) || u.includes("/copy?"))).toBe(false);
-    expect((await thrown(() => run(g, {}))).message).toBe("合わせ直すテンプレートがない（--presentation <テンプレート> で渡す。なければ kumu template acme --from-base --folder <フォルダ> で作る）");
-    const h = new FakeGoogle();
-    h.pres.layouts = h.pres.layouts.filter((l: Dict) => l.objectId !== "lc"); // テーマの cover のレイアウトがない
-    expect((await thrown(() => run(h, { pid: "tmplpid" }))).message).toContain("テーマの cover・section のレイアウト「Title Slide」がない");
-    expect(h.calls.some(([m]) => m === "PATCH")).toBe(false);
   });
 });

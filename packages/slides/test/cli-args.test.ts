@@ -28,9 +28,10 @@ test.each([
   [["unknown"], "usage: kumu"],
   [["lint"], "usage: kumu"],
   [["build", "pid"], "usage: kumu"],
-  [["new", "tpl", "folder", "deck"], "usage: kumu"],
-  [["template", "save", "tpl"], "--out <フォルダ>"],
-  [["new", "tpl", "folder", "2026_名前", "deck.json"], "YYYYMMDD_ で始める"],
+  [["new", "folder", "deck"], "usage: kumu"],
+  [["inspect", "pid"], "--out <フォルダ>"],
+  [["template", "navy"], "usage: kumu"],
+  [["new", "folder", "2026_名前", "deck.json"], "YYYYMMDD_ で始める"],
   [["compare", "deck.json"], "--presentation か --google のどちらか 1 つ"],
   [["compare", "deck.json", "--presentation", "pid", "--google", "dir"], "--presentation か --google のどちらか 1 つ"],
   [["thumbnails", "pid", "--pages", "0"], "--pages は 1 から始まる番号"],
@@ -84,11 +85,8 @@ test.each([
   [[], "usage: kumu"],
   [["unknown"], "usage: kumu"],
   [["thumbnails", "pid"], "Google を呼んだ"],
-  [["template", "audit", "pid"], "Google を呼んだ"],
-  [["template", "save", "pid"], "--out <フォルダ>"],
-  [["template", "blue", "--copyright", "c"], "合わせ直すテンプレートがない"],
-  [["template", "blue", "--presentation", "pid", "--copyright", "c"], "Google を呼んだ"],
-  [["template", "blue", "--from-base", "pid", "--folder", "folder", "--copyright", "c"], "Google を呼んだ"],
+  [["inspect", "pid"], "--out <フォルダ>"],
+  [["inspect", "pid", "--out", "unused-inspect"], "Google を呼んだ"],
 ] as [string[], string][])("%j: custom components を使わないので、モジュールを読まない", async (argv, message) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-unused-")), previous = process.env.KUMU_COMPONENTS;
   const module = join(dir, "components.mjs"), marker = join(dir, "loaded");

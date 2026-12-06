@@ -2,10 +2,14 @@
 
 ## 次回のリリースノート
 
+- 非互換: `kumu new` はテンプレートを複製せず、白紙の pptx（13.333 × 7.5 in）を Google Slides に変換して上げ、deck.json のテーマ（`theme`、なければ navy）の配色・書体・目印にしてから組む。引数は `kumu new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>`（kumu-docs の `new` と同じ並び）になり、前の `new <テンプレート> …` は受け付けない。Slides API ではページの大きさを決められないため（`presentations.create` は `pageSize` を無視し、作ったあとにも変えられない）。
+- 非互換: `kumu template`（`--from-base`・`--presentation`・`audit`・`save`）と、`--template <フォルダ>`（`LoadOpts.template`）を消した。既存のデッキを読むのは `kumu inspect <デッキ> --out <フォルダ>`（presentation.json に pageSize・masters・layouts・slides、画像、ページの画像）。公開 API の `template`・`audit` を消し、`saveTemplate` を `inspect` にした。Google のデッキを作る関数は `createDeck(folder, title, loaded)`（`loaded` は `loadDeck` の戻りを `fixLines` に渡したもの）。配色は、そのデッキを組んだときのテーマから取り、別のテーマの値は受け取らない。
+- 非互換: テーマの `cover`・`divider` は、会社のテンプレートのレイアウトの名前でなく、表紙・扉のパターンの定義（`pageLayout`・`tone`・`backgroundColor`）の並びになった。`layout`・`w`・文字列の形は書けない。どのパターンも Blank のレイアウトで作り、地の色を塗る。レイアウトの目印（`ai-deck-factory layout=…`）は書かず、読まない。
+- テーマの版面の領域に既定の中身（`areas` の `content`。どの表紙にも出るロゴなど）を書ける。画像のパスはテーマのファイルから。書かなければ出力は変わらない。組み込みのテーマのデッキは、要求もページのハッシュも変わらない。
 - custom components: CLI の `--components` と API の `components`（`defineComponents`）で、組み込みの部品の既定を変えたり、部品を足したりできる（docs/custom-components.md、スキルは skills/kumu-slides-custom-components）。Google のデッキには新しい appProperties キー `kumu_components` に名前を記録する。キーのないデッキは `default` として扱い、異なる custom components への切り替えには `--force` で全ページを組み直す。既定の出力・ページのハッシュは変わらない。
 - 非互換: 要素 1 つのファイルの `"kind": "component"` を `"kind": "element"` に改めた。ファイルでは kind が要るので、v0.2.1 までに書いた要素 1 つのファイルは、どれも kind を直す（`apiVersion`・`kind` のないオブジェクトを API に直接渡すときは変わらない）。
 - 非互換: CLI は知らないオプションで止まる（`知らないオプション: --x`。近い名前があれば示す）。今までは黙って捨てていたので、書き損じたオプションのまま組んでいた。
-- CLI の組むときの値を環境変数でも渡せる（`KUMU_THEME_FILE`・`KUMU_ASSETS`・`KUMU_FONTS`・`KUMU_TEMPLATE`・`KUMU_COMPONENTS`・`KUMU_BROWSER`、文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が勝つ。
+- CLI の組むときの値を環境変数でも渡せる（`KUMU_THEME_FILE`・`KUMU_ASSETS`・`KUMU_FONTS`・`KUMU_COMPONENTS`・`KUMU_BROWSER`、文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が勝つ。
 - npm のパッケージ名を `@mats16/kumu` にする（`kumu` は既存のパッケージと似すぎるとして npm に拒まれ、0.2.0 は npm に出ていない）。CLI のコマンド名は `kumu` のまま。PyPI・単体バイナリは `kumu` のまま。
 - 非互換: ブラウザーの入口 `@mats16/kumu/browser` を `@mats16/kumu/compile`（`compileDeck`）に改めた。`createRenderer` と描く型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`）は `@mats16/kumu/viewer` から出す。組んだデッキを見せるだけのページは `@mats16/kumu/viewer` だけを読めばよく、組む部品を読み込まない。
 - 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_LIVE_FOLDER`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。

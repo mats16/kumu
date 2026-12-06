@@ -31,6 +31,7 @@ const ASSETS = join(root, "fixtures", "assets");
 /** 記録する Deck。ID は本物と同じ形（r0_0001 …）で、card・code は箱の ID を anchor に残す。 */
 class FakeDeck implements SpecDeck {
   slides: string[] = [];
+  pageBackgrounds: Record<string, string | null> = {};
   pageNames: Record<string, string> = {};
   anchor: string | null = null;
   resolved: Obj[] = [];
@@ -52,6 +53,7 @@ class FakeDeck implements SpecDeck {
   private newPage(kind: string, kw: Obj): string {
     const s = this.oid();
     this.slides.push(s);
+    this.pageBackgrounds[s] = kw.bg ?? null;
     this.pageLayouts[s] = kw.pageLayout ?? "page";
     this.calls.push([kind, s, kw]);
     return s;

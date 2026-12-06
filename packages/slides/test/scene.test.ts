@@ -14,8 +14,8 @@ import { main } from "../src/cli.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { setToken } from "../src/google/auth.ts";
 import { net } from "../src/google/net.ts";
-import { saveTemplate } from "../src/google/pages.ts";
-import { htmlSlides, imageResolver, toHtml } from "../src/html.ts";
+import { inspect } from "../src/google/pages.ts";
+import { deckFonts, htmlSlides, imageResolver, toHtml } from "../src/html.ts";
 import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "../src/raster.ts";
 import { Faces, layoutText, weight } from "../src/scene.ts";
 import { breakLines } from "../src/breaks.ts";
@@ -238,35 +238,10 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
     expect(bul).toContain(`r="3.08"`); // 字の 0.44 倍の直径（14 pt）
   });
 
-  test("CLI は保存したテンプレートの装飾だけにある書体もキャッシュから HTML に埋め込む", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-tpl-font-")), print = console.log;
-    try {
-      const cache = join(dir, "fonts");
-      mkdirSync(cache);
-      for (const f of [...fonts, ...fonts.filter((f) => f.family === "Noto Sans JP").map((f) => ({ ...f, family: "Template Face" }))])
-        writeFileSync(join(cache, `${f.family.replace(/[^A-Za-z0-9]/g, "")}-${f.weight}.ttf`), f.data);
-      const pages = themePages("navy", loadTheme("navy")!);
-      pages.masters[0]!.pageElements.push(box("brand", 200, textOf([["Brand", { fontFamily: "Template Face" }]])));
-      writeFileSync(join(dir, "pages.json"), JSON.stringify(pages));
-      console.log = () => {};
-      await main(["html", join(ROOT, "fixtures/parity/deck.json"), "--template", dir, "--fonts", cache, "--out", join(dir, "view"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!]);
-      const html = readFileSync(join(dir, "view/index.html"), "utf8");
-      const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!);
-      expect(data.metrics).toBeUndefined(); // 字幅はブラウザーが埋め込んだ書体を測る
-      expect([...html.matchAll(/@font-face\{font-family:'Template Face';font-weight:(\d+)/g)].map((m) => m[1])).toEqual(["400", "700"]);
-    } finally {
-      console.log = print;
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }, 120_000);
-
   test("CLI の render と compare は選ばなかったページだけの書体を読まない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-tpl-selection-")), print = console.log, realFetch = globalThis.fetch;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-selection-")), print = console.log, realFetch = globalThis.fetch;
     try {
-      const tpl = themePages("navy", { ...loadTheme("navy")!, cover: [{ layout: "Title", tone: "dark" }] });
-      tpl.layouts.find((l) => l.objectId === "theme_cover1")!.pageElements.push(box("brand", 200, textOf([["Brand", { fontFamily: "Unavailable Cover Face" }]])));
-      writeFileSync(join(dir, "pages.json"), JSON.stringify(tpl));
-      const flags = ["--template", dir, "--fonts", join(ROOT, "tmp/fonts"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!];
+      const flags = ["--fonts", join(ROOT, "tmp/fonts"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!];
       const file = join(ROOT, "fixtures/parity/deck.json"), logs: string[] = [];
       console.log = (s: string) => { logs.push(s); };
       globalThis.fetch = Object.assign(async () => { throw new Error("このテストではネットを使わない"); }, { preconnect: realFetch.preconnect });
@@ -280,8 +255,10 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       const png = readFileSync(join(ROOT, "fixtures/compare/parity/medium/p-03.png"));
       for (const page of [999, 1000]) writeFileSync(join(refs, `p-${page}.png`), png);
       await expect(main(["compare", file, "--google", refs, ...flags])).rejects.toThrow("ページ 999, 1000 は手元のデッキにない（21 ページ）");
-      await expect(main(["render", file, "--pages", "1", ...flags])).rejects.toThrow("Unavailable Cover Face");
-      await expect(main(["html", file, "--out", join(dir, "html"), ...flags])).rejects.toThrow("Unavailable Cover Face");
+      const l = await loadDeck(file, B), p = presentationOf(l) as Presentation; // 表紙だけが読めない書体を使う
+      p.slides![0]!.pageElements!.push(box("brand", 200, textOf([["Brand", { fontFamily: "Unavailable Cover Face" }]])) as never);
+      expect((await deckFonts(join(ROOT, "tmp/fonts"), l, p, [3])).length).toBeGreaterThan(0);
+      await expect(deckFonts(join(ROOT, "tmp/fonts"), l, p, [1])).rejects.toThrow("Unavailable Cover Face");
     } finally {
       console.log = print;
       globalThis.fetch = realFetch;
@@ -419,40 +396,27 @@ document.body.append(out);
   }, 120_000);
 });
 
-describe("保存したテンプレートで組む", () => {
-  test("template save が masters・layouts と装飾の画像を保存し、--template で表紙の装飾まで描く", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-tpl-")), real = { ...net };
+describe("inspect", () => {
+  test("pageSize・masters・layouts・slides と画像・ページの画像を書き、一時 URL を残さない", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kumu-inspect-")), real = { ...net };
     const png = new Uint8Array(readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png")));
-    const pages = themePages("navy", { ...loadTheme("navy")!, cover: [{ layout: "Title", tone: "dark" }] }); // 表紙のパターンを 1 つ持つ会社のテンプレート
-    const cover = pages.layouts.find((l) => l.objectId === "theme_cover1")!;
-    cover.objectId = "g_cover"; // Google のレイアウトの ID
-    cover.pageElements.push({ objectId: "deco", size: { width: pt(200), height: pt(100) }, transform: { scaleX: 1, scaleY: 1, translateX: 700, translateY: 20, unit: "PT" },
-      image: { contentUrl: "https://image.invalid/deco?token=secret" } });
+    const pages = themePages("navy", loadTheme("navy")!);
+    pages.layouts[0]!.pageElements.push({ objectId: "deco", image: { contentUrl: "https://image.invalid/deco?token=secret" } });
+    const slides = [{ objectId: "s1", pageElements: [{ objectId: "logo", image: { contentUrl: "https://image.invalid/logo?token=secret" } }] }]; // ページに直接置いたロゴ
     try {
       setToken("test");
       net.fetch = async (url) => {
         if (url.startsWith("https://image.invalid/")) return new Response(png.slice().buffer, { headers: { "content-type": "image/png" } });
-        expect(url).toContain("fields=presentationId,revisionId,pageSize,masters,layouts");
-        return Response.json({ presentationId: "tpl", revisionId: "A", ...pages });
+        if (url.includes("/thumbnail?")) return Response.json({ contentUrl: "https://image.invalid/thumb" });
+        return Response.json({ presentationId: "src", revisionId: "A", title: "会社の資料", pageSize: { width: { magnitude: 12192000, unit: "EMU" } }, ...pages, slides });
       };
-      const file = await saveTemplate("tpl", dir);
+      const file = await inspect("src", dir);
       const saved = readFileSync(file, "utf8");
       expect(saved).not.toContain("image.invalid"); // 一時 URL は残さない
-      expect(saved).toContain('"contentUrl": "img-1.png"');
-      expect(new Uint8Array(readFileSync(join(dir, "img-1.png")))).toEqual(png);
-
-      const l = await loadDeck(join(ROOT, "fixtures/parity/deck.json"), { ...B, template: dir });
-      const p = presentationOf(l) as Presentation;
-      expect(p.slides![0]!.slideProperties.layoutObjectId).toBe("g_cover");
-      const svg = toSvg(p, 0, { resolveImage: await imageResolver(p, l.deck.images) });
-      expect(svg).toContain(`<image x="700" y="20" width="200" height="100" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,${Buffer.from(png).toString("base64")}"/>`);
-      expect(toSvg(p, 2, { resolveImage: await imageResolver(p, l.deck.images) })).not.toContain("<image x=\"700\""); // 表紙のレイアウトだけ
-
-      await expect(loadDeck(join(ROOT, "fixtures/parity/deck.json"), { ...B, template: dir, theme: "white" })).rejects.toThrow("テンプレートのテーマは navy");
-      const bad = JSON.parse(saved);
-      bad.layouts[0].pageElements.push({ image: { contentUrl: "../../secret.png" } });
-      await Bun.write(file, JSON.stringify(bad));
-      await expect(loadDeck(join(ROOT, "fixtures/parity/deck.json"), { ...B, template: dir })).rejects.toThrow("フォルダの中の img-N.png");
+      const p = JSON.parse(saved);
+      expect([p.layouts[0].pageElements.at(-1).image.contentUrl, p.slides[0].pageElements[0].image.contentUrl]).toEqual(["img-1.png", "img-2.png"]);
+      expect([p.title, p.pageSize.width.magnitude]).toEqual(["会社の資料", 12192000]);
+      for (const f of ["img-1.png", "img-2.png", "p-01.png"]) expect(new Uint8Array(readFileSync(join(dir, f)))).toEqual(png);
     } finally {
       Object.assign(net, real);
       setToken(null);

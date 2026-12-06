@@ -15,7 +15,7 @@ Checklist before starting (copy it):
 
 - Confirm with the user first
 - Authentication
-- Template (once)
+- Theme
 - First build (new)
 - Rebuilding after changes (plan, build)
 - Forced rebuilds
@@ -29,7 +29,7 @@ This creates files in Drive and rewrites decks. Ask the following and wait for a
 - The Drive folder to put it in (URL or ID)
 - The deck name (`YYYYMMDD_name`; it stops if the name does not start with a date)
 - The copyright notice (`--copyright`) and the company name shown at the bottom left of the cover (`--company`; omit if none)
-- The template to use (if there is none, whether you may create one as in "Template" below)
+- The theme to use (`theme` in deck.json; a custom theme file if the user has one)
 
 When updating an existing deck with `build`, also confirm which deck will be rewritten.
 
@@ -51,38 +51,22 @@ gcloud auth application-default login --scopes="https://www.googleapis.com/auth/
 
 If Drive returns 403, pass a quota project (`GOOGLE_CLOUD_QUOTA_PROJECT=<project>`, or `quota_project_id` in the ADC file).
 
-## Template (once)
+## Theme
 
-`new` copies a template deck and builds into the copy. A template is a Google Slides deck holding the theme's colors, fonts, and cover and divider layouts. Create one per theme, note its ID, and reuse it.
+`new` creates a blank Google Slides deck (13.333 × 7.5 in) and applies the theme in `deck.json` (`theme`; `navy` if omitted) to it: colors, fonts and the theme mark. There is no template to create or copy first.
 
-```sh
-# From a built-in theme (navy, white, blue). Created under <folder>/Themes
-kumu template white --from-base --folder <Drive folder> --copyright "…"
-# → {"presentationId": "…", "url": "https://docs.google.com/presentation/d/…/edit", …}
-```
+When the deck uses a custom theme file, pass `--theme-file <file>` to every compiling command, including local review, `new`, `plan`, `build`, and `compare`. Images that the theme's areas show (`content`) are read relative to the theme file, so keep them next to it. To make a theme that looks like an existing company deck, follow [theme-from-deck.md](theme-from-deck.md).
 
-Match `theme` in `deck.json` to the template's theme (otherwise it stops with `deck.json の theme は … だが、デッキのテーマは …`).
-
-To use a company template already prepared for kumu, use its matching theme and any theme files supplied by its owner. Save it for local review:
-
-```sh
-kumu template audit <prepared company template URL>    # inspect layouts and check the 13.333 × 7.5 in page size
-kumu template save <prepared company template URL> --out tpl  # save cover and divider decorations for local rendering
-kumu render deck.json --template tpl --copyright "…" --out render
-```
-
-When the owner supplies a custom theme file, pass `--theme-file <file>` to every compiling command, including local review, `new`, `plan`, `build`, and `compare`. Converting an arbitrary company deck requires a custom theme that declares the layouts to retain; use a built-in template or obtain a prepared company template for this workflow.
-
-If the template has several cover or divider patterns, pick one with the page's `variant` (from 1). The numbers are shown on the template's sample pages.
+If the theme lists several cover or divider patterns (`cover`, `divider`), pick one with the page's `variant` (from 1, in the order the theme lists them).
 
 ## First build (new)
 
 ```sh
-kumu new <template URL or ID> <Drive folder> 20261204_データ基盤の見直し deck.json --copyright "…" [--company "…"] [--assets <folder>]
+kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyright "…" [--company "…"] [--assets <folder>] [--theme-file <file>]
 ```
 
 - Local images are uploaded through temporary files in Drive, which are deleted when the build finishes.
-- If the build fails, the copy it created is moved to the trash before it stops.
+- If the build fails, the deck it created is moved to the trash before it stops.
 - Make the URL (`https://docs.google.com/presentation/d/<ID>/edit`) from `presentationId` in the output and give it to the user.
 
 ## Rebuilding after changes (plan, build)

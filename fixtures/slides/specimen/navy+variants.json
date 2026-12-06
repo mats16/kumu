@@ -4,7 +4,7 @@
    "createSlide": {
     "objectId": "r0_0001",
     "slideLayoutReference": {
-     "layoutId": "@COVER1"
+     "layoutId": "@LAYOUT"
     },
     "placeholderIdMappings": [
      {
@@ -17,6 +17,21 @@
    }
   },
   {
+   "updatePageProperties": {
+    "objectId": "r0_0001",
+    "pageProperties": {
+     "pageBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "LIGHT1"
+       }
+      }
+     }
+    },
+    "fields": "pageBackgroundFill"
+   }
+  },
+  {
    "createShape": {
     "objectId": "r0_0002",
     "shapeType": "RECTANGLE",
@@ -24,7 +39,7 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 6473952,
+       "magnitude": 11274552,
        "unit": "EMU"
       },
       "height": {
@@ -123,7 +138,7 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 6473952,
+       "magnitude": 11274552,
        "unit": "EMU"
       },
       "height": {
@@ -222,7 +237,7 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 6473952,
+       "magnitude": 11274552,
        "unit": "EMU"
       },
       "height": {
@@ -267,7 +282,7 @@
    "insertText": {
     "objectId": "r0_0004",
     "insertionIndex": 0,
-    "text": "kumu のテンプレート"
+    "text": "kumu のテーマ"
    }
   },
   {
@@ -321,7 +336,7 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 6473952,
+       "magnitude": 11274552,
        "unit": "EMU"
       },
       "height": {
@@ -416,7 +431,7 @@
    "createSlide": {
     "objectId": "r0_0006",
     "slideLayoutReference": {
-     "layoutId": "@SECTION1"
+     "layoutId": "@LAYOUT"
     },
     "placeholderIdMappings": [
      {
@@ -426,6 +441,21 @@
       "objectId": "r0_0006_n"
      }
     ]
+   }
+  },
+  {
+   "updatePageProperties": {
+    "objectId": "r0_0006",
+    "pageProperties": {
+     "pageBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "HYPERLINK"
+       }
+      }
+     }
+    },
+    "fields": "pageBackgroundFill"
    }
   },
   {
@@ -6602,7 +6632,7 @@
    "insertText": {
     "objectId": "r0_0142",
     "insertionIndex": 0,
-    "text": "出典: テーマ「navy」のファイル。ページの大きさとマスターは元のテンプレート"
+    "text": "出典: テーマ「navy」のファイル。"
    }
   },
   {
@@ -6646,28 +6676,6 @@
      }
     },
     "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0142",
-    "textRange": {
-     "type": "FIXED_RANGE",
-     "startIndex": 32,
-     "endIndex": 40
-    },
-    "style": {
-     "link": {
-      "url": "https://docs.google.com/presentation/d/BASE/edit"
-     },
-     "underline": true,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "link,underline,foregroundColor"
    }
   },
   {
@@ -12341,7 +12349,7 @@
    "insertText": {
     "objectId": "r0_0265",
     "insertionIndex": 0,
-    "text": "出典: テーマ「navy」のファイル。ページの大きさとマスターは元のテンプレート"
+    "text": "出典: テーマ「navy」のファイル。"
    }
   },
   {
@@ -12385,28 +12393,6 @@
      }
     },
     "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0265",
-    "textRange": {
-     "type": "FIXED_RANGE",
-     "startIndex": 32,
-     "endIndex": 40
-    },
-    "style": {
-     "link": {
-      "url": "https://docs.google.com/presentation/d/BASE/edit"
-     },
-     "underline": true,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "link,underline,foregroundColor"
    }
   },
   {
@@ -26605,7 +26591,7 @@
    "createSlide": {
     "objectId": "r0_0552",
     "slideLayoutReference": {
-     "layoutId": "@COVER2"
+     "layoutId": "@LAYOUT"
     },
     "placeholderIdMappings": [
      {
@@ -26615,6 +26601,21 @@
       "objectId": "r0_0552_n"
      }
     ]
+   }
+  },
+  {
+   "updatePageProperties": {
+    "objectId": "r0_0552",
+    "pageProperties": {
+     "pageBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "DARK1"
+       }
+      }
+     }
+    },
+    "fields": "pageBackgroundFill"
    }
   },
   {
@@ -29265,7 +29266,7 @@
   "r0_0266": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
   "r0_0398": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。",
   "r0_0496": "書体の見本です。左は本文の書体で、和文、英文、太字の英文を並べています。右は等幅の書体で、=>・!==・>= が矢印や記号 1 字にならず、2・3 字のまま並ぶ（リガチャが出ない）かを見ます。下の大きな英文で、本文の書体の欧文の字形と幅を見ます。",
-  "r0_0552": "表紙のパターン 2 です（地の明るさ dark）。会社のテンプレートの図形と写真を残し、文字の色は地に合わせます。"
+  "r0_0552": "表紙のパターン 2 です（地の明るさ dark）。置き物は版面の領域の中身で、文字の色は地に合わせます。"
  },
  "slides": [
   "r0_0001",

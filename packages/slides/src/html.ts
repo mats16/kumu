@@ -91,7 +91,7 @@ export async function imageResolver(p: Presentation, images: string[], files: Lo
 
 export const FONTS_DIR = join(homedir(), ".cache", "kumu", "fonts");
 
-/** 本文の代替書体と、テンプレートの装飾も含めて使う書体をそろえる（dir に置き、なければ Google Fonts から取る） */
+/** 本文の代替書体と、デッキが使う書体をそろえる（dir に置き、なければ Google Fonts から取る） */
 export function deckFonts(dir: string, l: Loaded, p: Presentation, selection?: number[]): Promise<FontFile[]> {
   const used = new Set<string>();
   const n = p.slides?.length ?? 0;

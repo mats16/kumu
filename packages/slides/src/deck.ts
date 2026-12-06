@@ -113,6 +113,8 @@ export class Deck {
   /** ページへのリンク（要求, ページ番号か {page}）。すべてのページを作ってから付ける */
   links: [Dict, number | { page: string }][] = [];
   nofoot = new Set<string>();
+  /** 文字色を選ぶ地。パターンや背景画像では、塗りの色名ではなく確定した tone に従う */
+  pageBackgrounds: Record<string, string | null> = {};
   /** ページごとの、一番上の階層の要素の ID（作った順。グループにした子はグループの ID に置き換える） */
   top: Record<string, string[]> = {};
   /** グループの要求。文字を書き終わってから finish で、作った順（子のグループが先）に送る */
@@ -141,7 +143,7 @@ export class Deck {
   /** ページの ID → 版面（結論バンドと出典の行の位置） */
   private lay: Record<string, PageLayout> = {};
   /** ページの ID → 背景の地の明るさ（文字とフッターの色） */
-  private tones: Record<string, "dark" | "light"> = {};
+  private tones: Record<string, "dark" | "light" | undefined> = {};
   /** ページの ID → いちばん下に送る背景の要素（finish で送る。表紙と扉の領域の部品より下にする） */
   private backs: Record<string, string[]> = {};
   /** グループが finish で作られてから下に送る領域の要素 */
@@ -178,6 +180,7 @@ export class Deck {
   slide({ bg = BG as Color | null, foot = true, layout = "@LAYOUT", pageLayout = null, background = null }: { bg?: Color | null; foot?: boolean; layout?: string; pageLayout?: string | null; background?: Background | null } = {}): string {
     const sid = this.oid();
     this.slides.push(sid);
+    this.pageBackgrounds[sid] = bg;
     const name = pageLayout ?? "page";
     this.pageLayouts[sid] = name;
     this.lay[sid] = this.layoutDefs.pageLayouts[name] ?? BUILTIN.page!;
@@ -207,6 +210,7 @@ export class Deck {
     const tone = backgroundTone(b);
     if (tone) { // 地の明るさでフッターとページ番号の色を決める
       this.tones[sid] = tone;
+      this.pageBackgrounds[sid] = tone === "dark" ? NAVY : null;
       this.footc[sid] = TONES[tone]![3];
       if (tone === "dark") this.dark.add(sid);
       else this.dark.delete(sid);
@@ -220,25 +224,26 @@ export class Deck {
   }
 
   /** 表紙・扉のパターン n のページを作る。戻り: [ページ, 文字の幅, 文字の色 TONES, 版面]。
-   * 文字の枠の幅は、テーマの版面に書いた title.w、パターンの w（テンプレートの置き物の手前まで）、W の順。 */
+   * パターンはテーマの cover・divider（state.variants）。書いていなければ 1 番だけ（地は INVERSE、tone は dark）。文字の枠の幅は、版面の title.w か W。 */
   variant(kind: "cover" | "section", n: number, background: Background | null = null): [string, number, [string, string, string, string], PageLayout] {
-    const vs = state.variants[kind] ?? new Map<number, [number | null, string, string | null]>();
-    if (!(vs.size ? vs.has(n) : n === 1)) {
-      const have = [...vs.keys()].sort((a, b) => a - b).map((i) => `${i}（地: ${vs.get(i)![1]}）`).join(", ") || "1";
-      throw new OdError(`${kind === "cover" ? "表紙" : "扉"}のパターン ${n} がない（テンプレートにあるのは ${have}。見本のページで番号を見る）`);
+    const vs = state.variants[kind] ?? [];
+    const v = vs.length ? vs[n - 1] : n === 1 ? { tone: "dark", pageLayout: null, bg: NAVY } : undefined;
+    const what = kind === "cover" ? "表紙" : "扉";
+    if (!v) {
+      const have = vs.map((x, i) => `${i + 1}（地: ${x.tone}）`).join(", ") || "1";
+      throw new OdError(`${what}のパターン ${n} がない（テーマの ${kind === "cover" ? "cover" : "divider"} にあるのは ${have}）`);
     }
-    const [pw, tone0, name] = vs.size ? vs.get(n)! : [null, "dark", null];
-    const l = this.layoutDefs.pageLayouts[name ?? kind] ?? BUILTIN[kind]!;
-    const s = vs.size ? this.slide({ bg: null, layout: `@${kind.toUpperCase()}${n}`, pageLayout: name ?? kind, background }) : this.slide({ bg: NAVY, pageLayout: name ?? kind, background });
-    const tone = this.tones[s] ?? tone0; // 背景の地の明るさが、パターンの地に勝つ
-    if (vs.size && !this.tones[s]) {
+    const name = v.pageLayout ?? kind;
+    const l = this.layoutDefs.pageLayouts[name] ?? BUILTIN[kind]!;
+    const s = this.slide({ bg: v.bg, pageLayout: name, background });
+    const tone = this.tones[s] ?? v.tone; // 背景の地の明るさが、パターンの地に勝つ
+    this.pageBackgrounds[s] = tone === "dark" ? NAVY : tone === "accent" ? RED : BG;
+    if (vs.length && !this.tones[s]) {
       this.footc[s] = TONES[tone]![3];
       if (tone === "dark") this.dark.add(s);
+      else this.dark.delete(s);
     }
-    const fallback = Math.min(pw || W + 2 * INSET, PAGE_W - (X - INSET));
-    const tw = blockWidth(l.title, fallback - (l.title.x - X), `${kind === "cover" ? "表紙" : "扉"}のタイトル（版面 ${name ?? kind} の title）`, "title");
-    if (l.title.w !== undefined && pw && l.title.x + l.title.w + INSET > X - INSET + pw + 0.01)
-      this.warn(`${kind === "cover" ? "表紙" : "扉"}のタイトル（版面 ${name ?? kind} の title）が、テンプレートの置き物に重なる見込み（右端 ${snap(l.title.x + l.title.w + INSET)} in > パターンの幅の右端 ${snap(X - INSET + pw)} in）`);
+    const tw = blockWidth(l.title, Math.min(W + 2 * INSET, PAGE_W - (X - INSET)) - (l.title.x - X), `${what}のタイトル（版面 ${name} の title）`, "title");
     return [s, tw, TONES[tone]!, l];
   }
 

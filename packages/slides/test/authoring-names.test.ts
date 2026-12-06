@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { loadDeck } from "../src/engine.ts";
-import { themeFile, themeFrom, themePages, readTheme } from "../src/theme.ts";
+import { themeFrom, themePages, readTheme } from "../src/theme.ts";
 import { specPromoteRaw } from "../src/spec/schema.ts";
 
 const opts = { copyright: "c", run: "r0" };
@@ -38,26 +38,19 @@ test("旧キーは入れ子でも移行先を案内し、表の見出し行は�
 
 test("扉の公開名だけを変え、保存する目印・復元・組む要求を維持する", async () => {
   const file = join(dir, "t.json");
-  const source = { apiVersion: "slides/v1", kind: "theme", divider: [{ layout: "Section", tone: "dark", pageLayout: "divider" }],
+  const source = { apiVersion: "slides/v1", kind: "theme", divider: [{ tone: "dark", pageLayout: "divider" }],
     pageLayouts: { divider: { title: { y: 2 } }, low: { extends: "divider", title: { y: 2.5 } } } };
   writeFileSync(file, JSON.stringify(source));
   const t = readTheme(file), p = themePages("t", t);
   expect(t.section[0].pageLayout).toBe("section");
   expect(t.pageLayouts.low.extends).toBe("section");
-  expect(JSON.stringify(p)).toContain("ai-deck-factory layout=section:1");
-  expect(JSON.stringify(p)).not.toContain("layout=divider:");
-  const publicTheme = themeFile(themeFrom(p));
-  expect(publicTheme.divider[0].pageLayout).toBe("divider");
-  expect(publicTheme.pageLayouts.low.extends).toBe("divider");
-  expect(publicTheme).not.toHaveProperty("section");
+  expect(themeFrom(p).section).toEqual(t.section); // 目印は内部の名前で持つ
+  expect(themeFrom(p).pageLayouts).toEqual(t.pageLayouts);
   const input = { apiVersion: "slides/v1", kind: "page", type: "divider", num: "01", title: "扉" };
   const a = await loadDeck(input, { ...opts, theme: "t", themeFiles: [file] });
   const saved = await loadDeck(input, { ...opts, theme: "t", deck: p });
   expect(saved.requests).toEqual(a.requests);
-  writeFileSync(file, JSON.stringify(publicTheme));
-  expect(themePages("t", readTheme(file))).toEqual(p);
-  expect((await loadDeck(input, { ...opts, theme: "t", themeFiles: [file] })).requests).toEqual(a.requests);
-  for (const bad of [{ section: [] }, { pageLayouts: { section: {} } }, { pageLayouts: { x: { extends: "section" } } }, { divider: [{ layout: "A", pageLayout: "section" }] }]) {
+  for (const bad of [{ section: [] }, { pageLayouts: { section: {} } }, { pageLayouts: { x: { extends: "section" } } }, { divider: [{ pageLayout: "section" }] }]) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
     expect(() => readTheme(file)).toThrow("divider に変わった");
   }
@@ -65,26 +58,10 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
     [{ pageLayouts: { divider: null } }, "（theme）.pageLayouts:"],
     [{ pageLayouts: { divider: [] } }, "（theme）.pageLayouts:"],
     [{ pageLayouts: { divider: { body: {} } } }, "pageLayouts.divider.body: divider の版面には書けない"],
-    [{ divider: [{ layout: "A", pageLayout: "nothing" }] }, "divider[0].pageLayout: 版面「nothing」がない（divider 系の版面: divider）"],
+    [{ divider: [{ pageLayout: "nothing" }] }, "divider[0].pageLayout: 版面「nothing」がない（divider 系の版面: divider）"],
   ] as const) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
     expect(() => readTheme(file)).toThrow(error);
-  }
-});
-
-test("保存済みのカスタム版面 divider は読み戻せるが、公開名と衝突する書き出しは止める", async () => {
-  for (const pageLayouts of [
-    { divider: { extends: "section", title: { y: 3 } } },
-    { section: { title: { y: 2 } }, divider: { extends: "section", title: { y: 3 } } },
-  ]) {
-    const legacy = { pageLayouts, section: [{ layout: "Section", pageLayout: "divider" }] };
-    const saved = themePages("t", legacy), restored = themeFrom(saved);
-    expect(restored.pageLayouts).toEqual(pageLayouts);
-    const input = { apiVersion: "slides/v1", kind: "page", type: "divider", num: "01", title: "扉" };
-    const before = await loadDeck(input, { ...opts, theme: "t", deck: saved });
-    expect(() => themeFile(restored)).toThrow("カスタム版面 divider は、公開 JSON の組み込み名 divider と衝突する");
-    expect(restored.pageLayouts).toEqual(pageLayouts);
-    expect((await loadDeck(input, { ...opts, theme: "t", deck: saved })).requests).toEqual(before.requests);
   }
 });
 

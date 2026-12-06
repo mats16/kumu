@@ -243,14 +243,12 @@ try {
 // notes の cause: svg は手元の SVG、google は Google の挙動への合わせ込み、engine は共通の engine
 type Page = { small: number; medium: number; large: number; structure: string[]; notes?: { cause: string; note: string }[] };
 const expected: { tolerance: number; [deck: string]: unknown } = JSON.parse(readFileSync(EXPECTED, "utf8"));
-// 見本の名前 → 組む deck.json と、テーマ・テンプレート（fixtures/compare/<名前> に Google の画像）
-const TPL = join(ROOT, "fixtures/compare/parity-template/tpl");
+// 見本の名前 → 組む deck.json と、テーマ（fixtures/compare/<名前> に Google の画像）
 const SOURCES: Record<string, [string, object]> = {
   parity: ["parity/deck.json", {}],
   samples: ["samples/deck.json", {}],
   "parity-white": ["parity/deck_themes.json", { theme: "white" }],
   "parity-blue": ["parity/deck_themes.json", { theme: "blue" }],
-  "parity-template": ["parity/deck_template.json", { template: TPL, themeFiles: [join(TPL, "white.json")] }],
   "parity-layouts": ["parity/deck_layouts.json", { themeFiles: [join(ROOT, "fixtures/parity/themes/layouts.json")] }], // 版面・装飾の画像（docs/slides-layouts.md）
 };
 const decks: Record<string, Presentation & { images: string[] }> = {};

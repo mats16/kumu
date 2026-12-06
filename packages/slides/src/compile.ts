@@ -8,7 +8,6 @@ const active = new AsyncLocalStorage<{ open: boolean }>();
 let tail: Promise<unknown> = Promise.resolve();
 export function compile<T>(run: () => Promise<T>): Promise<T> {
   // 組んでいる途中のコールバックから組むと、待てば親が終わらずに止まり、待たなければ親の設定を書き換える。
-  // template の内側の specimen は compile を通らない（specimenIn）。
   if (active.getStore()?.open) return Promise.reject(new OdError("組んでいる途中のコールバック（segment・record など）からは、別のデッキを組めない。組み終わってから呼ぶか、先に組んだ結果を渡す"));
   const owner = { open: true };
   const next = tail.then(() => active.run(owner, async () => {

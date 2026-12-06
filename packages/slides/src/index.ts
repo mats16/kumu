@@ -11,7 +11,7 @@ export { lint, locate, RULES, type Diagnostic, type LintOpts, type RuleId } from
 export { renderImages, fetchFonts, rasterize, SIZES, type FontFile, type Size } from "./raster.ts";
 export { build, cmdPlan } from "./google/build.ts";
 export { thumbnails } from "./google/thumbs.ts";
-export { saveTemplate } from "./google/pages.ts";
+export { inspect } from "./google/pages.ts";
 export { compare, googleReference, readReference, structureDiff, TOLERANCE, type Finding, type PageReport, type Reference, type TextBounds, type TextFinding, type TextLine, type TextReport } from "./compare.ts";
 export { deckThemeTools } from "./google/tools.ts";
-export { template, audit } from "./template.ts";
+export { createDeck } from "./create.ts";

@@ -18,10 +18,6 @@
    "note": "parity-white・parity-blue: navy の parity と同じ差（字の形・太さ、ページ番号）。テーマの色による差はない"
   },
   {
-   "cause": "svg",
-   "note": "parity-template: 会社のテンプレート（white、fixtures/compare/parity-template/tpl）の表紙・扉の装飾（直角三角形）も手元で描く（#18 で RIGHT_TRIANGLE を足した）"
-  },
-  {
    "cause": "engine",
    "note": "字の左右の余白を 7.2 から 6.79 pt にした（2026-12-03、scene.ts の TEXT_X）。Google は左ぞろえの字を 0.4 pt 左、右ぞろえの字を 0.4 pt 右に描く。残る差: Google の画像全体が手元より large で約 0.3 画素右・0.1 画素下にある（図形の縁と中央ぞろえの字）。縦の字の位置は字の大きさでばらつき（9 pt で +0.3 画素、32 pt 以上で −1 画素）、まだ詰めていない"
   },
@@ -542,44 +538,6 @@
     "google google-only Google だけにある placeholder SLIDE_NUMBER"
    ],
    "large": 0.0051
-  }
- },
- "parity-template": {
-  "1": {
-   "small": 0.0101,
-   "medium": 0.0089,
-   "structure": [],
-   "large": 0.0015
-  },
-  "2": {
-   "small": 0.005,
-   "medium": 0.0046,
-   "structure": [
-    "google google-only Google だけにある placeholder SLIDE_NUMBER"
-   ],
-   "large": 0.0008
-  },
-  "3": {
-   "small": 0.0046,
-   "medium": 0.0039,
-   "structure": [
-    "google google-only Google だけにある placeholder SLIDE_NUMBER"
-   ],
-   "large": 0.0008
-  },
-  "4": {
-   "small": 0.0051,
-   "medium": 0.0029,
-   "structure": [
-    "google google-only Google だけにある placeholder SLIDE_NUMBER"
-   ],
-   "large": 0.0006
-  },
-  "5": {
-   "small": 0.0092,
-   "medium": 0.014,
-   "structure": [],
-   "large": 0.004
   }
  },
  "parity-layouts": {

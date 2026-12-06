@@ -147,7 +147,8 @@ export class SpecPage {
   /** custom components が止めた、組み込みの決まりの警告の ID（custom-components.ts の QUIET_RULES） */
   quiet: ReadonlySet<string> = new Set();
 
-  base: string;
+  /** 手元の画像を解くフォルダ。null なら手元の画像は読めない（デッキの目印から読んだテーマの領域の中身） */
+  base: string | null;
   bg: string | null; // ページの地（slide の bg）。塗りのない文字の色を地から決める
 
   constructor(base: string, bg: string | null = null) {
@@ -925,6 +926,7 @@ export class SpecPage {
     const s: string = e.src;
     if (s.startsWith("asset:")) return env.asset(s.slice(6));
     if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? env.png(s) : s;
+    if (this.base === null) throw new OdError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）と画像を置いて組み直す`);
     const path = resolve(this.base, s); // 手元の画像は、JSON のファイルのあるフォルダから
     if (!isFile(path)) throw new OdError(`${loc}（image）: 画像がない: ${path}`);
     return path;

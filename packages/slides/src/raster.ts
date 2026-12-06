@@ -1,6 +1,7 @@
 // SVG を画像（WebP の品質 80）にする。resvg と WebP の符号器は wasm なので、node でも Bun でも native のモジュールなしで動く。
 // 書体は渡したファイルだけを使う（OS の書体を読まない）。要る書体がなければ止め、代わりの書体では描かない。
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { FONT, MONO_DEFAULT } from "kumu-core/brand";
@@ -141,30 +142,101 @@ export async function svgToPng(svg: string): Promise<Uint8Array> {
   } finally { r.free(); }
 }
 
-/** デッキのページを画像にする。out を渡すとファイル（p-01.webp …）に書いてパスを返し、なければ base64 の並びを返す */
-export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[] }): Promise<string[]>;
-export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out?: undefined; warnings?: string[] }): Promise<ImageEntry[]>;
-export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out?: string; warnings?: string[] }): Promise<string[] | ImageEntry[]> {
+/** 描くページの SVG と、そのページが使う書体（"family:weight"）。描く前に、すべてのページの書体を見る */
+function pageSvgs(deck: Presentation, opts: { pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; warnings?: string[] }): { n: number; pages: number[]; svgs: string[]; used: Set<string>[] } {
   const n = deck.slides?.length ?? 0;
   const pages = opts.pages ?? Array.from({ length: n }, (_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > n);
   if (bad.length) throw new OdError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
-  const svgs = pages.map((p) => {
-    const fonts = new Set<string>();
-    const svg = toSvg(deck, p - 1, { resolveImage: opts.resolveImage, warnings: opts.warnings, fonts, metrics: fontMetrics(opts.fonts) });
-    checkFonts(fonts, opts.fonts); // 描く前に、すべてのページの書体を見る
+  const used = pages.map(() => new Set<string>());
+  const svgs = pages.map((p, i) => {
+    const svg = toSvg(deck, p - 1, { resolveImage: opts.resolveImage, warnings: opts.warnings, fonts: used[i], metrics: fontMetrics(opts.fonts) });
+    checkFonts(used[i]!, opts.fonts);
     return svg;
   });
+  return { n, pages, svgs, used };
+}
+
+const pageFile = (n: number, p: number): string => `p-${String(p).padStart(String(Math.max(n, 10)).length, "0")}.webp`;
+
+/** デッキのページを画像にする。out を渡すとファイル（p-01.webp …）に書いてパスを返し、なければ base64 の並びを返す */
+export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[] }): Promise<string[]>;
+export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out?: undefined; warnings?: string[] }): Promise<ImageEntry[]>;
+export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out?: string; warnings?: string[] }): Promise<string[] | ImageEntry[]> {
+  const { n, pages, svgs } = pageSvgs(deck, opts);
   const imgs: Uint8Array[] = [];
   for (const svg of svgs) imgs.push(await rasterize(svg, { size: opts.size, fonts: opts.fonts }));
   if (opts.out === undefined) return imgs.map((d, i) => ({ page: pages[i]!, mimeType: "image/webp" as const, data: Buffer.from(d).toString("base64") }));
   mkdirSync(opts.out, { recursive: true });
-  const width = String(Math.max(n, 10)).length;
   return imgs.map((d, i) => {
-    const f = join(opts.out!, `p-${String(pages[i]).padStart(width, "0")}.webp`);
+    const f = join(opts.out!, pageFile(n, pages[i]!));
     writeFileSync(f, d);
     return f;
   });
+}
+
+/** render --changed が out に残す印。画像のファイル名 → 描いたものの鍵と、書いた画像のハッシュ */
+export const RENDER_MARK = ".kumu-render.json";
+type Mark = Record<string, { key: string; image: string }>;
+const sha = (...parts: (string | Uint8Array)[]): string => {
+  const h = createHash("sha256");
+  for (const x of parts) h.update(x).update("\0");
+  return h.digest("hex");
+};
+const fontHash = new WeakMap<Uint8Array, string>();
+
+function readMark(file: string): Mark {
+  try {
+    const m = JSON.parse(readFileSync(file, "utf8"));
+    // 名前は p-NN.webp だけ（印を書き換えられても、out の外のファイルを消さない）
+    if (m && typeof m.pages === "object" && Object.entries(m.pages).every(([k, v]: [string, any]) => /^p-\d+\.webp$/.test(k) && typeof v?.key === "string" && typeof v?.image === "string")) return m.pages;
+  } catch {
+    // 印がない・読めないときは全ページを描く
+  }
+  return {};
+}
+
+/** 前に out に描いたときから変わったページだけを描く。鍵は、描く SVG（画像は data URL で中に入る）・大きさ・kumu の版・ページが使う書体のファイル。
+ * all なら全ページを描き、余った画像も消さない（--changed なしの render が印だけを残し、次の --changed が使えるようにする）。
+ * 番号がずれたページは描き直す（中身が同じでも、新しい名前を rendered に載せる）。ページが減って余った画像は、印にあり、kumu が書いたままのものだけを消す */
+export async function renderChanged(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[]; version: string; all?: boolean }): Promise<{ rendered: string[]; unchanged: string[]; removed: string[] }> {
+  const { n, pages, svgs, used } = pageSvgs(deck, opts);
+  const markFile = join(opts.out, RENDER_MARK), mark = readMark(markFile);
+  const imageHash = (f: string): string | null => (existsSync(f) ? sha(readFileSync(f)) : null);
+  const byName = new Map(opts.fonts.map((f) => [`${f.family}:${f.weight}`, f.data]));
+  const rendered: string[] = [], unchanged: string[] = [], removed: string[] = [];
+  mkdirSync(opts.out, { recursive: true });
+  for (const [i, p] of pages.entries()) {
+    const fonts = [...used[i]!].sort().map((k) => {
+      const d = byName.get(k)!;
+      if (!fontHash.has(d)) fontHash.set(d, sha(d));
+      return `${k}=${fontHash.get(d)}`;
+    });
+    const key = sha(opts.version, opts.size ?? "medium", svgs[i]!.replace(/ data-kumu-id="[^"]*"/g, ""), ...fonts); // data-kumu-id は組むたびに変わり、描く画素には効かない
+    const name = pageFile(n, p), f = join(opts.out, name), prev = mark[name];
+    if (!opts.all && prev?.key === key && imageHash(f) === prev.image) {
+      unchanged.push(f);
+      continue;
+    }
+    const d = await rasterize(svgs[i]!, { size: opts.size, fonts: opts.fonts });
+    writeFileSync(f, d);
+    mark[name] = { key, image: sha(d) };
+    rendered.push(f);
+  }
+  const names = new Set(Array.from({ length: n }, (_, i) => pageFile(n, i + 1)));
+  for (const [name, m] of Object.entries(mark)) {
+    if (names.has(name) || opts.all) continue;
+    const p = Number(name.slice(2, -5));
+    if (p >= 1 && p <= n && !pages.includes(p)) continue; // 桁数が変わっても、選ばなかったページは新しい名前で描くまで残す
+    const f = join(opts.out, name);
+    if (imageHash(f) === m.image) {
+      rmSync(f);
+      removed.push(f);
+    }
+    delete mark[name]; // 利用者が書き換えた画像は消さず、印からだけ外す
+  }
+  writeFileSync(markFile, JSON.stringify({ pages: mark }, null, 1));
+  return { rendered, unchanged, removed };
 }
 
 /** Google Fonts から書体（通常と太字）の TTF を cacheDir に取ってきて読む。取ってあればネットを使わない。取れなければ止める */

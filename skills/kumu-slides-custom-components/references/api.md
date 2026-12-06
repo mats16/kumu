@@ -13,7 +13,7 @@ defineComponents({
   quiet: ["slides-visual-018"],       // built-in warnings these custom components reverse on purpose
   components: {
     box: { expand: (e, ctx) => ({ shape: "rectangle", ...e }) },                      // change a built-in component
-    callout: { schema: { required: { text: "md" } }, expand: (e) => ({ ...e, type: "text", fill: "PANEL" }) }, // a new one
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ ...e, type: "text", fill: "PANEL" }) }, // a new one
   },
 });
 ```
@@ -37,18 +37,24 @@ New components need `schema: { required: {key: type}, optional: {key: type} }`. 
 
 For built-in components, inherited `schema.optional` keys are combined; the child wins when a key appears in both. A new component's schema supplied by the child replaces the entire inherited schema.
 
+Pick a number type by whether `0` is allowed: a padding or gap that may be `0` is `nonNegativeNumber`; `positiveNumber` rejects `0`.
+
 | Type | Value |
 |---|---|
-| `s` | string |
-| `md` | string with markup (`**bold**`, `{24:big}`, `[link](url)`, `<br>`) |
-| `sn` | string or number |
-| `n` / `p` / `f` | number ≥ 0 / number > 0 / any number |
-| `i` / `pi` | integer / integer ≥ 1 |
-| `b` | true or false |
-| `c` | a color role (`ACCENT`, `PANEL`, …) |
-| `kids` | one or more elements |
-| `strs` | list of strings |
+| `string` | string |
+| `markup` | string with markup (`**bold**`, `{24:big}`, `[link](url)`, `<br>`) |
+| `nonNegativeNumber` | number ≥ 0 |
+| `positiveNumber` | number > 0 |
+| `number` | any number, negatives too |
+| `integer` | integer |
+| `positiveInteger` | integer ≥ 1 |
+| `boolean` | true or false |
+| `color` | a color role (`ACCENT`, `PANEL`, …) |
+| `elements` | one or more elements |
+| `strings` | list of strings |
 | `["a", "b"]` | one of these values |
+
+Only these names are accepted; an unknown name stops with the nearest one.
 
 `npx kumu schema --components ./components.ts` (JSON Schema, for editor completion) and `npx kumu schema --brief --components ./components.ts` include the new components and added keys.
 

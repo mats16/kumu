@@ -168,7 +168,7 @@ export const specUnit = (kind: string, k: string): string | undefined => SPEC_UN
 
 /** 書く形の早見表（kumu schema --brief）。extra は custom components の部品（新しい部品と、今の部品に足したキー） */
 export function specBrief(extra: Record<string, Schema> = {}): string {
-  const short: Record<string, string> = { s: "文字", sn: "文字か数", md: "記法", n: "数", f: "正か負の数", p: "正の数", i: "整数", pi: "1 以上", b: "真偽", c: "色", els: "部品の並び", kids: "部品の並び",
+  const short: Record<string, string> = { s: "文字", sn: "文字か数", md: "記法", n: "0 以上の数", f: "数（0・負も書ける）", p: "正の数", i: "整数", pi: "1 以上", b: "真偽", c: "色", els: "部品の並び", kids: "部品の並び",
     w: '正の数か "fit"', nh: "正の数か行ごとの並び", ints: "1 からの番号の並び", nums: "比の並び", ns: "文字か整数", hn: "0 以上の行の数", rows: "行の並び。セルは記法か {…}", strs: "文字の並び", litems: "項目の並び。記法か {…}", pt: "id（id.辺）か [x, y]" };
   const keys = (schema: Schema, kind = ""): string => {
     const [need, opt] = schema;

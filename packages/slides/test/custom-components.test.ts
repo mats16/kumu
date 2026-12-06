@@ -1,7 +1,7 @@
 // custom components（利用者が足す組み方）。JSON の部品を今の部品に書き換えてから、今と同じ道で組む（docs/custom-components.md）。
 import { expect, spyOn, test } from "bun:test";
 import { compileDeck } from "../src/compile-deck.ts";
-import { defineComponents, type CustomComponents } from "../src/custom-components.ts";
+import { defineComponents, SCHEMA_TYPES, type CustomComponents } from "../src/custom-components.ts";
 import { loadDeck } from "../src/engine.ts";
 
 const o = { copyright: "c", run: "r0" };
@@ -22,12 +22,12 @@ const parts = defineComponents({
   name: "acme-parts",
   components: {
     callout: {
-      schema: { required: { text: "md" }, optional: { tone: ["info", "warn"] } },
+      schema: { required: { text: "markup" }, optional: { tone: ["info", "warn"] } },
       expand: (e) => ({ type: "text", text: e.text, fill: e.tone === "warn" ? "ACCENT" : "PANEL" }),
     },
     // 箱にだけ id を書き、矢印を箱につなぐ
     note: {
-      schema: { required: { text: "md" } },
+      schema: { required: { text: "markup" } },
       expand: (e) => ({ type: "frame", h: e.h ?? 1, items: [
         { type: "box", id: e.id, x: 0, y: 0, w: 4, h: 1, fill: "PANEL" },
         { type: "icon", icon: "tabler:info-circle", x: 0.2, y: 0.3, size: 0.4 },
@@ -36,7 +36,7 @@ const parts = defineComponents({
     },
     // 見出しを先頭に足し、利用者の items をその後ろに並べる
     panel: {
-      schema: { required: { title: "s", items: "kids" }, optional: { size: "p" } },
+      schema: { required: { title: "string", items: "elements" }, optional: { size: "positiveNumber" } },
       expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.title, fontSize: e.size ?? 14, bold: true }, ...e.items] }),
     },
   },
@@ -91,9 +91,9 @@ test("矢印は、書き換えた木の id の部品につながる（まっす�
 
 test("頂上の frame に同じ id は付かず、id を 2 つに書けば止める。つながらない部品はまっすぐの矢印だけ", async () => {
   await expect(load([{ type: "note", id: "b", text: "メモ" }], parts)).resolves.toBeTruthy(); // 箱と frame の重複で止まらない
-  const twice = defineComponents({ name: "twice", components: { pair: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "stack", items: [{ type: "tag", id: e.id, text: e.text }, { type: "tag", id: e.id, text: e.text }] }) } } });
+  const twice = defineComponents({ name: "twice", components: { pair: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "stack", items: [{ type: "tag", id: e.id, text: e.text }, { type: "tag", id: e.id, text: e.text }] }) } } });
   await expect(load([{ type: "pair", id: "p", text: "札" }], twice)).rejects.toThrow("id「p」を 2 つの部品に書いた");
-  const plain = defineComponents({ name: "plain", components: { words: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "text", text: e.text }) } } });
+  const plain = defineComponents({ name: "plain", components: { words: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text }) } } });
   const body = (a: Record<string, unknown>) => [{ type: "words", id: "a", text: "上" }, { type: "card", id: "b", title: "下" }, { type: "arrow", from: "a", to: "b", ...a }];
   await expect(load(body({}), plain)).resolves.toBeTruthy();
   await expect(load(body({ route: "bent" }), plain)).rejects.toThrow("両端を id でつなげる部品");
@@ -111,7 +111,7 @@ test("生まれた部品の誤りは元の部品を指し、動いた利用者�
 
 test("返した頂上が別の id を持っていても、元の id を引き継ぐ", async () => {
   const renamed = defineComponents({ name: "preserve-id", components: {
-    callout: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "text", id: `${e.id}-target`, text: e.text, fill: "PANEL" }) },
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", id: `${e.id}-target`, text: e.text, fill: "PANEL" }) },
   } });
   const body = (from: string) => [{ type: "callout", id: "a", text: "上" }, { type: "callout", id: "b", text: "下" }, { type: "arrow", from, to: "b", route: "bent" }];
   expect((await els(body("a"), renamed)).find((e) => e.call === "arrow")!.link).toBeTruthy();
@@ -133,7 +133,7 @@ test("viewer の odPath も元の部品を指す", async () => {
 test("書き換えた親の中で位置が変わらない子も、診断と odPath が元の子を指す", async () => {
   const components = defineComponents({ name: "stationary-child", components: {
     stack: { expand: (e) => ({ gap: 0.2, ...e }) },
-    panel: { schema: { required: { items: "kids" } }, expand: (e) => ({ type: "stack", items: e.items }) },
+    panel: { schema: { required: { items: "elements" } }, expand: (e) => ({ type: "stack", items: e.items }) },
   } });
   for (const type of ["stack", "panel"]) {
     const input = (extra = {}) => page([{ type, items: [{ type: "text", text: "元の子", ...extra }] }]);
@@ -151,7 +151,7 @@ test("同じ種類を返すと継いだ custom components、最後は組み込�
   expect(await els([{ type: "box", h: 1 }], child)).toEqual(await els([{ type: "box", h: 1, shape: "rectangle", fill: "PANEL" }]));
   const loop = defineComponents({ name: "loop", components: {
     card: { expand: (e) => ({ type: "callout", text: e.title }) },
-    callout: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "card", title: e.text }) },
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "card", title: e.text }) },
   } });
   expect((await els([{ type: "card", title: "回る" }], loop))[0]!.call).toBe("card");
 });
@@ -176,22 +176,22 @@ test("元の部品を子にして包んでも止まり、別の元の子には�
 
 test("継承先で必須キーを使い切ってから、継いだ部品に渡せる", async () => {
   const base = defineComponents({ name: "tone-base", components: {
-    callout: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "text", text: e.text }) },
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text }) },
   } });
   const child = defineComponents({ name: "tone-child", extends: base, components: {
-    callout: { schema: { required: { text: "md", tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, text: `${tone}: ${e.text}` }) },
+    callout: { schema: { required: { text: "markup", tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, text: `${tone}: ${e.text}` }) },
   } });
   expect(await els([{ type: "callout", text: "注意", tone: "warn" }], child)).toEqual(await els([{ type: "text", text: "warn: 注意" }]));
   await expect(load([{ type: "callout", text: "注意" }], child)).rejects.toThrow("tone がない");
   const redirected = defineComponents({ name: "redirected", extends: child, components: {
-    notice: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "callout", text: e.text }) },
+    notice: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "callout", text: e.text }) },
   } });
   await expect(load([{ type: "notice", text: "注意" }], redirected)).rejects.toThrow("tone がない");
 });
 
 test("ctx は元の場所とテーマの値を渡し、warn は場所を付けて組むときの警告に出す", async () => {
   let seen: unknown;
-  const d = defineComponents({ name: "warns", components: { callout: { schema: { required: { text: "md" } }, expand: (e, ctx) => {
+  const d = defineComponents({ name: "warns", components: { callout: { schema: { required: { text: "markup" } }, expand: (e, ctx) => {
     seen = [ctx.loc, ctx.theme.cornerRadius, ctx.theme.colors.ACCENT];
     ctx.warn("短くする");
     return { type: "text", text: e.text };
@@ -206,22 +206,26 @@ test("custom components の誤りを、どの custom components のどこかを�
   expect(() => defineComponents({ name: "x y" })).toThrow("name は英数字で始まる");
   expect(() => defineComponents({ name: "x", quiet: ["slides-visual-999"] })).toThrow("quiet に書けるのは");
   expect(() => defineComponents({ name: "x", components: { callout: { expand: (e) => e } } })).toThrow("新しい部品には schema を書く");
-  expect(() => defineComponents({ name: "x", components: { text: { expand: (e) => e, schema: { required: { tone: "s" } } } } })).toThrow("optional に書く");
-  expect(() => defineComponents({ name: "x", components: { text: { expand: (e) => e, schema: { optional: { tone: "nope" } } } } })).toThrow("型は slides/v1 の型の名前");
+  expect(() => defineComponents({ name: "x", components: { text: { expand: (e) => e, schema: { required: { tone: "string" } } } } })).toThrow("optional に書く");
+  const typed = (ty: unknown) => () => defineComponents({ name: "x", components: { text: { expand: (e) => e, schema: { optional: { tone: ty as "string" } } } } });
+  expect(typed("nope")).toThrow('"nope" は型の名前ではない');
+  expect(typed("positivNumber")).toThrow("近いもの: positiveNumber");
+  expect(typed("md")).toThrow("近いもの: markup"); // slides/v1 の中の名前は書けない
+  expect(typed("fills")).toThrow('"fills" は型の名前ではない');
   await expect(load([], "nope")).rejects.toThrow("custom components「nope」はない");
   await expect(load([{ type: "callout", text: "注意", tone: "loud" }], parts)).rejects.toThrow("spec[0].body[0]（callout）.tone");
   await expect(load([{ type: "callout" }], parts)).rejects.toThrow("text がない");
-  const thrown = defineComponents({ name: "thrown", components: { callout: { schema: { required: { text: "md" } }, expand: () => { throw new Error("壊れた"); } } } });
+  const thrown = defineComponents({ name: "thrown", components: { callout: { schema: { required: { text: "markup" } }, expand: () => { throw new Error("壊れた"); } } } });
   await expect(load([{ type: "callout", text: "注意" }], thrown)).rejects.toThrow("custom components「thrown」の expand が止まった（壊れた）");
-  const nothing = defineComponents({ name: "nothing", components: { callout: { schema: { required: { text: "md" } }, expand: () => null as never } } });
+  const nothing = defineComponents({ name: "nothing", components: { callout: { schema: { required: { text: "markup" } }, expand: () => null as never } } });
   await expect(load([{ type: "callout", text: "注意" }], nothing)).rejects.toThrow("expand は部品（{\"type\": …}）を返す");
 });
 
 test("今の部品に足したキーは型を確かめ、書き換えた後に残れば止める", async () => {
-  const toned = defineComponents({ name: "toned", components: { text: { schema: { optional: { tone: ["info", "warn"], ink: "c" } }, expand: ({ tone, ink, ...e }) => ({ ...e, ...(tone === "warn" ? { fill: "ACCENT_SOFT" } : {}), ...(ink ? { color: ink } : {}) }) } } });
+  const toned = defineComponents({ name: "toned", components: { text: { schema: { optional: { tone: ["info", "warn"], ink: "color" } }, expand: ({ tone, ink, ...e }) => ({ ...e, ...(tone === "warn" ? { fill: "ACCENT_SOFT" } : {}), ...(ink ? { color: ink } : {}) }) } } });
   expect(await els([{ type: "text", text: "注意", tone: "warn", ink: "ACCENT" }], toned)).toEqual(await els([{ type: "text", text: "注意", fill: "ACCENT_SOFT", color: "ACCENT" }]));
   await expect(load([{ type: "text", text: "注意", ink: "RED" }], toned)).rejects.toThrow("custom components「toned」が足したキー");
-  const leaky = defineComponents({ name: "leaky", components: { text: { schema: { optional: { tone: "s" } }, expand: (e) => ({ ...e, bold: true }) } } });
+  const leaky = defineComponents({ name: "leaky", components: { text: { schema: { optional: { tone: "string" } }, expand: (e) => ({ ...e, bold: true }) } } });
   await expect(load([{ type: "text", text: "注意", tone: "x" }], leaky)).rejects.toThrow("足したキー tone が、書き換えた後に残った");
 });
 
@@ -242,31 +246,26 @@ test("schema と早見表に custom components の部品と足したキーを入
   expect(brief).toContain("text に足したキー: tone");
 });
 
-test("複合型の色も役割名で確かめ、expand には元の値を渡す", async () => {
-  const samples = [
-    { ty: "accent", value: { side: "left", color: "ACCENT" }, bad: { side: "left", color: "RED" } },
-    { ty: "fills", value: [[1, "all", "ACCENT_SOFT"]], bad: [[1, "all", "RED"]] },
-    { ty: "bgimg", value: { src: "unused.png", overlay: { color: "INVERSE", opacity: 0.5 } }, bad: { src: "unused.png", overlay: { color: "NAVY", opacity: 0.5 } } },
-    { ty: "colors", value: { ACCENT: "FF0000" }, bad: { RED: "FF0000" } },
-  ];
-  for (const { ty, value, bad } of samples) {
-    const components = defineComponents({ name: `nested-${ty}`, components: {
-      probe: { schema: { required: { detail: ty } }, expand: (e) => ({ type: "text", text: JSON.stringify(e.detail) }) },
-      text: { schema: { optional: { detail: ty } }, expand: ({ detail, ...e }) => detail ? { ...e, text: JSON.stringify(detail) } : e },
-    } });
-    for (const type of ["probe", "text"]) {
-      const input = { type, ...(type === "text" ? { text: "値" } : {}) };
-      expect((await els([{ ...input, detail: value }], components))[0]!.parts).toBe(JSON.stringify(value));
-      await expect(load([{ ...input, detail: bad }], components)).rejects.toThrow("書けない");
-    }
-    if (ty === "colors") {
-      const { specSchema } = await import("../src/spec/schema.ts");
-      const { resolveComponents } = await import("../src/custom-components.ts");
-      const props = specSchema(resolveComponents(components).schemas).$defs.el_probe.properties.detail.properties;
-      expect(props.ACCENT).toBeDefined();
-      expect(props.RED).toBeUndefined();
-    }
-  }
+test("schema の型は読める名前で書き、0 を書けるかは数の型で決まる", async () => {
+  const types = { text: "markup", items: "elements", label: "string", pad: "nonNegativeNumber", size: "positiveNumber", tilt: "number",
+    count: "integer", step: "positiveInteger", bold: "boolean", fill: "color", tags: "strings" } as const;
+  expect(new Set(Object.values(types)).size).toBe(Object.keys(SCHEMA_TYPES).length);
+  const { text, items, ...optional } = types;
+  const d = defineComponents({ name: "acme-pad", components: { pad: {
+    schema: { required: { text, items }, optional },
+    expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.text, padding: e.pad, fill: e.fill }, ...e.items] }),
+  } } });
+  const el = { type: "pad", text: "**x**", items: [{ type: "text", text: "y" }], label: "l", pad: 0, size: 1, tilt: -1, count: -2, step: 1, bold: true, fill: "ACCENT", tags: ["a"] };
+  expect((await els([el], d))[0]!.call).toBe("text");
+  expect((await els([{ ...el, tilt: 0 }], d))[0]!.call).toBe("text");
+  const { specBrief } = await import("../src/spec/schema.ts");
+  const { resolveComponents } = await import("../src/custom-components.ts");
+  const brief = specBrief(resolveComponents(d).schemas);
+  expect(brief).toContain("tilt（数（0・負も書ける））");
+  expect(brief).toContain("pad（0 以上の数）");
+  await expect(load([{ ...el, size: 0 }], d)).rejects.toThrow("spec[0].body[0]（pad）.size: 0 は書けない（0 より大きい数）");
+  await expect(load([{ ...el, pad: -0.1 }], d)).rejects.toThrow("spec[0].body[0]（pad）.pad: -0.1 は書けない（0 以上の数）");
+  await expect(load([{ ...el, fill: "RED" }], d)).rejects.toThrow("spec[0].body[0]（pad）.fill");
 });
 
 test("CLI の --components は、プリセットの名前かモジュールのパスを読む", async () => {
@@ -340,11 +339,11 @@ test("組み込みの追加キーは継承を通じて合成し、重なった�
     expand: ({ tone, emphasis, ...e }) => { seen.push("base"); return { ...e, text: `${tone}/${emphasis}: ${e.text}` }; },
   } } });
   const child = defineComponents({ name: "optional-child", extends: base, components: { text: {
-    schema: { optional: { weight: "p", emphasis: ["strong"] } },
+    schema: { optional: { weight: "positiveNumber", emphasis: ["strong"] } },
     expand: ({ weight, ...e }) => { seen.push("child"); return { ...e, fontSize: weight ?? 18 }; },
   } } });
   const leaf = defineComponents({ name: "optional-leaf", extends: child, components: { text: {
-    schema: { optional: { italicNote: "s" } }, expand: ({ italicNote, ...e }) => e,
+    schema: { optional: { italicNote: "string" } }, expand: ({ italicNote, ...e }) => e,
   } } });
   const body = { type: "text", text: "注意", tone: "warn", weight: 19, emphasis: "strong", italicNote: "注" };
   const actual = await els([body], leaf);
@@ -385,7 +384,7 @@ test("展開で止まっても一度だけ呼び、次のコンパイルでや�
 test("テーマの既定の領域も部品を一度だけ展開し、ページの上書き・空の領域は展開しない", async () => {
   let calls = 0;
   const components = defineComponents({ name: "theme-parts", extends: square, components: {
-    callout: { schema: { required: { text: "md" } }, expand: (e, ctx) => {
+    callout: { schema: { required: { text: "markup" } }, expand: (e, ctx) => {
       calls++;
       ctx.warn("テーマの注意");
       return { type: "stack", items: [{ type: "text", text: e.text }, { type: "box", h: 0.2, fill: "ACCENT" }] };
@@ -419,7 +418,7 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
   const { readFileSync } = await import("node:fs");
   const png = new Uint8Array(readFileSync("fixtures/parity/img/light.png"));
   const components = defineComponents({ name: "theme-images", components: {
-    logo: { schema: { required: { src: "s" } }, expand: (e) => ({ type: "stack", items: [{ type: "image", src: e.src }] }) },
+    logo: { schema: { required: { src: "string" } }, expand: (e) => ({ type: "stack", items: [{ type: "image", src: e.src }] }) },
     bad: { schema: {}, expand: () => ({ type: "text", text: "本文", fontSize: "誤り" }) },
   } });
   const options = (item: unknown) => ({ ...o, theme: "acme", themeFiles: ["/w/acme.json"], components, files: {
@@ -439,7 +438,7 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
 test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元で一度だけ展開し、上書きした領域は別に扱う", async (kind) => {
   const seen: string[] = [];
   const components = defineComponents({ name: "inherited", components: {
-    callout: { schema: { required: { text: "md" } }, expand: (e, ctx) => {
+    callout: { schema: { required: { text: "markup" } }, expand: (e, ctx) => {
       seen.push(ctx.loc);
       ctx.warn("定義元の注意");
       return { type: "text", text: e.text };

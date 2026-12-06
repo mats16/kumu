@@ -52,7 +52,7 @@ const missing = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node s
 assert.equal(missing.presentation, null);
 assert.equal(missing.diagnostics[0].rule, "json/spec");
 // custom components は呼ぶ側でその場で渡す
-const components = defineComponents({ name: "smoke", components: { callout: { schema: { required: { text: "md" } }, expand: (e) => ({ type: "text", text: e.text, fill: "PANEL" }) } } });
+const components = defineComponents({ name: "smoke", components: { callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, fill: "PANEL" }) } } });
 const d = await compileDeck({ title: "components", body: [{ type: "callout", text: "Node smoke components" }] }, { copyright: "Node smoke", components });
 assert.ok(JSON.stringify(d.presentation).includes("Node smoke components"));
 `);

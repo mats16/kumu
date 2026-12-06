@@ -16,13 +16,13 @@ export default defineComponents({
     // A new component. tone is a key these custom components add, so expand uses it up and returns only built-in keys.
     // id, x, y, w and h move to the returned text by themselves, and the text then gets the text default of these custom components.
     callout: {
-      schema: { required: { text: "md" }, optional: { tone: ["info", "warn"] } },
+      schema: { required: { text: "markup" }, optional: { tone: ["info", "warn"] } },
       expand: ({ tone, ...e }) => ({ ...e, type: "text", fill: tone === "warn" ? "ACCENT_SOFT" : "PANEL" }),
     },
 
     // A container. The page's own items are kept as written (and are rewritten by these custom components too).
     panel: {
-      schema: { required: { title: "s", items: "kids" } },
+      schema: { required: { title: "string", items: "elements" } },
       expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.title, fontSize: 14, bold: true }, ...e.items] }),
     },
   },

@@ -85,7 +85,7 @@ Keys: `backgroundColor` (ground color), `footer` (`false` drops the footer and p
 
 ### `spotlight`
 
-Repeats another page and covers everything except the components you name with semi-transparent black (60% opacity), to lead the eye to them while you talk (the title, takeaway band and footer are covered too). Give the components an `id` on the base page, then write one small file per highlight. [spotlight.json](../examples/gallery/spotlight.json) covers [diagram.json](../examples/gallery/diagram.json) except `etl`, `lake` and the arrow between them, and writes a line below them.
+Repeats another page and covers everything except the components you name with semi-transparent black (60% opacity), to lead the eye to them while you talk (the title, takeaway band and footer are covered too). Give the components an `id` on the base page, then write one small file per highlight. [spotlight.json](../examples/gallery/spotlight.json) covers [diagram.json](../examples/gallery/diagram.json) except `etl`, `lake` and the arrow between them, and writes a line below them. When to use it (walking through a diagram, marking sections on an agenda, emphasis): [authoring.md](authoring.md#when-to-use-spotlight-pages).
 
 ![spotlight](../examples/gallery/images/spotlight.webp)
 

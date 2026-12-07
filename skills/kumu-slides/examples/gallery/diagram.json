@@ -2,16 +2,16 @@
  "title": "row で書けない図は frame に置く", "lead": "囲みと枝分かれは位置で置き、矢印は id で箱につなぐ（枝分かれは折れ線、線の名前は label）", "kicker": "frame・grid",
  "body": [
   {"type": "frame", "h": 2.4, "items": [
-    {"type": "box", "id": "zone", "x": 0, "y": 0, "w": 5.6, "h": 2.4, "fill": "PANEL"},
+    {"type": "box", "id": "zone", "x": 0, "y": 0, "w": 5.6, "h": 2.4, "backgroundColor": "PANEL"},
     {"type": "text", "text": "**社内のネットワーク**", "x": 0.2, "y": 0.15, "w": 3},
-    {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.3, "y": 1.1, "w": 2.2, "h": 0.6, "fill": "CARD"},
-    {"type": "tag", "id": "etl", "text": "取り込み", "x": 3.1, "y": 1.1, "w": 2.2, "h": 0.6, "fill": "CARD"},
-    {"type": "tag", "id": "lake", "text": "データレイク", "x": 6.6, "y": 1.1, "w": 2.4, "h": 0.6, "fill": "INVERSE", "color": "ON_INVERSE"},
+    {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.3, "y": 1.1, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+    {"type": "tag", "id": "etl", "text": "取り込み", "x": 3.1, "y": 1.1, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+    {"type": "tag", "id": "lake", "text": "データレイク", "x": 6.6, "y": 1.1, "w": 2.4, "h": 0.6, "backgroundColor": "INVERSE"},
     {"type": "tag", "id": "bi", "text": "画面と報告", "x": 9.75, "y": 0.2, "w": 2.1, "h": 0.6},
     {"type": "tag", "id": "ml", "text": "予測のモデル", "x": 9.75, "y": 1.6, "w": 2.1, "h": 0.6},
     {"type": "icon", "icon": "tabler:cloud", "x": 7.55, "y": 0.35, "size": 0.5, "color": "INVERSE"},
     {"type": "image", "src": "img/logo.png", "x": 11.5, "y": 0.95, "w": 0.4, "h": 0.4, "alt": "ロゴ"},
-    {"type": "num", "num": 1, "x": 0.3, "y": 0.7, "size": "small", "fill": "INVERSE"},
+    {"type": "num", "num": 1, "x": 0.3, "y": 0.7, "size": "small", "backgroundColor": "INVERSE"},
     {"type": "box", "x": 9.5, "y": 0, "w": 2.6, "h": 2.4, "borderColor": "MUTED", "dash": true, "borderWidth": 1, "shape": "round-rectangle"},
     {"type": "arrow", "from": "db", "to": "etl"},
     {"type": "arrow", "from": "etl", "to": "lake", "color": "ACCENT", "lineWidth": 2, "label": "毎晩"},
@@ -19,7 +19,7 @@
     {"type": "arrow", "from": "lake", "to": "ml", "dash": true, "route": "bent"},
     {"type": "arrow", "from": [7.8, 0.88], "to": [7.8, 1.08], "arrowhead": false}]},
   {"type": "grid", "columns": 3, "gap": 0.24, "items": [
-    {"type": "text", "text": "**取り込み**<br>1 日 1 回", "fill": "PANEL"},
-    {"type": "text", "text": "**変換**<br>段ごとに", "fill": "PANEL"},
-    {"type": "text", "text": "**配る**<br>画面と API", "fill": "PANEL"}]}],
+    {"type": "text", "text": "**取り込み**<br>1 日 1 回", "backgroundColor": "PANEL"},
+    {"type": "text", "text": "**変換**<br>段ごとに", "backgroundColor": "PANEL"},
+    {"type": "text", "text": "**配る**<br>画面と API", "backgroundColor": "PANEL"}]}],
  "authorNotes": ["囲みの中に見出しと箱を置き、矢印は id でつなぐ。横 1 列の流れなら row の arrows で書く。"]}

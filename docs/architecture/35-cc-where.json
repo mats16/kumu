@@ -17,7 +17,7 @@
      "y": 1.05,
      "w": 2,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "box",
@@ -46,7 +46,7 @@
      "y": 1.05,
      "w": 2,
      "h": 0.9,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -56,7 +56,7 @@
      "y": 1.05,
      "w": 2,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -66,7 +66,7 @@
      "y": 1.05,
      "w": 2,
      "h": 0.9,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "tag",
@@ -76,7 +76,7 @@
      "y": 0.3,
      "w": 1.5,
      "h": 0.7,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -86,7 +86,7 @@
      "y": 2,
      "w": 1.5,
      "h": 0.7,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "arrow",
@@ -119,7 +119,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "自動レイアウト（高さの見積もり・列の幅・矢印の経路）、Google と SVG の一致、lint は、custom components によらず同じに働く"
   }
  ],

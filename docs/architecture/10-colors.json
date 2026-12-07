@@ -52,37 +52,37 @@
         {
          "type": "tag",
          "text": "INVERSE の地",
-         "fill": "INVERSE",
+         "backgroundColor": "INVERSE",
          "h": 0.7
         },
         {
          "type": "tag",
          "text": "ACCENT の地",
-         "fill": "ACCENT",
+         "backgroundColor": "ACCENT",
          "h": 0.7
         },
         {
          "type": "tag",
          "text": "ACCENT_SOFT の地",
-         "fill": "ACCENT_SOFT",
+         "backgroundColor": "ACCENT_SOFT",
          "h": 0.7
         },
         {
          "type": "tag",
          "text": "PANEL の地",
-         "fill": "PANEL",
+         "backgroundColor": "PANEL",
          "h": 0.7
         },
         {
          "type": "tag",
          "text": "CARD の地",
-         "fill": "CARD",
+         "backgroundColor": "CARD",
          "h": 0.7
         },
         {
          "type": "tag",
          "text": "INVERSE_BLOCK の地",
-         "fill": "INVERSE_BLOCK",
+         "backgroundColor": "INVERSE_BLOCK",
          "h": 0.7
         }
        ]

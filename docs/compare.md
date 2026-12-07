@@ -75,6 +75,9 @@ Google の画像は、2026-12-03 に、そのときの `template <テーマ> --f
 | `samples` | `fixtures/samples/deck.json`（22 ページ） | navy |
 | `parity-white`・`parity-blue` | `fixtures/parity/deck_themes.json`（8 ページ。テーマを書かない） | white・blue |
 | `parity-layouts` | `fixtures/parity/deck_layouts.json`（10 ページ。版面・フッター・領域・背景・画像の fit） | `fixtures/parity/themes/layouts.json` |
+| `badges` | `fixtures/parity/deck_badges.json`（3 ページ。ページの右上の札: 本文のページ・表紙・spotlight） | navy |
+
+`badges` のほかの画像は、前の版の kumu がデッキの name の末尾（`｜Internal Only`）をフッターに付けて組んだもの。今の版はこの付記を付けないので、`compare.test.ts` は撮ったときのフッターの文字（`© Example｜Internal Only`）を著作権表示として渡して比べる。`badges` は 2026-12-07 に今の版の `new` で組んで取ったので `© Example` で比べる。samples p7 は、list の `markColor` を番号の丸にもかけるようにした分だけ、Google の画像と丸の色が違う（`expected.json` の注記）。
 
 会社のテンプレートの表紙・扉の装飾まで比べた `parity-template`（5 ページ）は、2026-12-06 に外した（テンプレートから組む道をなくしたため）。
 

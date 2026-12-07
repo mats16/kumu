@@ -4,16 +4,16 @@
   {"type": "row", "itemRatios": [3, 2], "items": [
     {"type": "stack", "gap": 0.15, "items": [
       {"type": "text", "text": "地の文に **太字** と ***赤の太字*** を交ぜ、{16:一部を 16pt} にし、[外のリンク](https://example.com/) と [表のページ](#table_grid) を置く。<br>段落の中の改行のあとも同じ段落\n2 つ目の段落は段落の間を空ける", "paragraphSpacing": 6, "lineSpacing": 115},
-      {"type": "text", "text": "- 1 つ目の項目\n- **太字** を含む 2 つ目の項目\n- 長い項目は折り返し、2 行目は文字の左端にそろえる。英語の語 Unity Catalog は切らない", "fill": "PANEL", "padding": 0.15, "raw": {"radius": 0.12}},
+      {"type": "text", "text": "- 1 つ目の項目\n- **太字** を含む 2 つ目の項目\n- 長い項目は折り返し、2 行目は文字の左端にそろえる。英語の語 Unity Catalog は切らない", "backgroundColor": "PANEL", "padding": 0.15, "raw": {"radius": 0.12}},
       {"type": "text", "text": "SUB の色の注記（小さめ、右寄せ）", "fontSize": 10, "color": "MUTED", "align": "right"}]},
     {"type": "stack", "gap": 0.15, "items": [
       {"type": "row", "gap": 0.1, "items": [
-        {"type": "tag", "text": "GA", "w": "fit", "fill": "STAGE_GA", "color": "ON_STAGE"},
-        {"type": "tag", "text": "Public Preview", "w": "fit", "fill": "STAGE_PUBLIC_PREVIEW", "color": "ON_STAGE"},
-        {"type": "tag", "text": "Preview", "w": "fit", "fill": "STAGE_PREVIEW", "color": "ON_STAGE"},
-        {"type": "tag", "text": "OSS", "w": "fit", "fill": "STAGE_OSS"}]},
+        {"type": "tag", "text": "GA", "w": "fit", "backgroundColor": "STAGE_GA"},
+        {"type": "tag", "text": "Public Preview", "w": "fit", "backgroundColor": "STAGE_PUBLIC_PREVIEW"},
+        {"type": "tag", "text": "Preview", "w": "fit", "backgroundColor": "STAGE_PREVIEW"},
+        {"type": "tag", "text": "OSS", "w": "fit", "backgroundColor": "STAGE_OSS"}]},
       {"type": "tag", "text": "札の既定（中央、太字）"},
-      {"type": "tag", "text": "濃紺の札", "fill": "INVERSE"},
+      {"type": "tag", "text": "濃紺の札", "backgroundColor": "INVERSE"},
       {"type": "tag", "text": "左寄せ・細字・丸み", "align": "left", "bold": false, "raw": {"radius": 0.25}, "padding": 0.2},
       {"type": "tag", "text": "spark.read.table(\"main.sales\")", "mono": true, "fontSize": 11, "align": "left"},
       {"type": "text", "text": "{24:**24pt の太字の見出し**}<br>その下の 12pt の補足", "fontSize": 12}]}]}],

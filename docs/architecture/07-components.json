@@ -11,42 +11,42 @@
    "items": [
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:typography",
      "title": "文字",
      "text": "***text・tag・list・code***\n記法で太字・色・リンク・箇条書き"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:layout-cards",
      "title": "箱と数",
      "text": "***card・stat・box***\n見出しつきの箱と、大きな数"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:chart-bar",
      "title": "表とグラフ",
      "text": "***table・bars・gantt***\nセルの結合、棒と折れ線、工程表"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:vector",
      "title": "図",
      "text": "***frame・arrow・icon・num・image***\nframe の中だけ座標を書き、id でつなぐ"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:layout-columns",
      "title": "並べ方",
      "text": "***row・stack・grid***\n横・縦・折り返し。高さは中身から"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:file",
      "title": "ページ",
      "text": "***page・cover・divider・blank***\n版面（pageLayout）と背景の画像も選べる"

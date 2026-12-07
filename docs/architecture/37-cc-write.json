@@ -39,7 +39,7 @@
        "type": "text",
        "id": "risk",
        "text": "**期限**は 3 月末",
-       "fill": "ACCENT_SOFT"
+       "backgroundColor": "ACCENT_SOFT"
       },
       {
        "type": "code",

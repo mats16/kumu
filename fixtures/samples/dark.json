@@ -4,14 +4,14 @@
   {"type": "text", "text": "塗りのない文字は、地が濃ければ白になる。カードの番号の円は、地によらず赤"},
   {"type": "row", "items": [
     {"type": "card", "num": 1, "title": "白いカード", "text": "番号の円は赤"},
-    {"type": "card", "num": 10, "numShape": "round-rectangle", "title": "濃紺のカード", "text": "文字は白、番号の角丸は赤", "fill": "INVERSE_BLOCK"},
-    {"type": "card", "title": "印のない濃いカード", "text": "見出しも本文も白", "fill": "INVERSE_BLOCK"}]},
+    {"type": "card", "num": 10, "numShape": "round-rectangle", "title": "濃紺のカード", "text": "文字は白、番号の角丸は赤", "backgroundColor": "INVERSE_BLOCK"},
+    {"type": "card", "title": "印のない濃いカード", "text": "見出しも本文も白", "backgroundColor": "INVERSE_BLOCK"}]},
   {"type": "row", "itemRatios": [2, 1], "items": [
     {"type": "grid", "columns": 2, "items": [
-      {"type": "tag", "text": "1 つ目", "fill": "PANEL"},
-      {"type": "tag", "text": "2 つ目", "fill": "PANEL"},
-      {"type": "tag", "text": "3 つ目（折り返し）", "fill": "PANEL"},
-      {"type": "tag", "text": "4 つ目", "fill": "ACCENT_SOFT"}]},
+      {"type": "tag", "text": "1 つ目", "backgroundColor": "PANEL"},
+      {"type": "tag", "text": "2 つ目", "backgroundColor": "PANEL"},
+      {"type": "tag", "text": "3 つ目（折り返し）", "backgroundColor": "PANEL"},
+      {"type": "tag", "text": "4 つ目", "backgroundColor": "ACCENT_SOFT"}]},
     {"type": "row", "items": [
       {"type": "num", "num": 10, "size": "small"},
       {"type": "num", "num": 12, "size": "medium"},

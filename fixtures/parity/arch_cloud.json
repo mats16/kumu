@@ -28,7 +28,7 @@
      "y": 2.0,
      "w": 1.869,
      "h": 0.55,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "arrow",
@@ -62,7 +62,7 @@
      "y": 0.45,
      "w": 6.001,
      "h": 2.85,
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "shape": "round-rectangle",
      "raw": {"radius": 0.1}
     },
@@ -80,7 +80,7 @@
      "y": 0.95,
      "w": 2.656,
      "h": 2.15,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "borderColor": "RULE"
     },
     {
@@ -100,7 +100,7 @@
      "y": 1.45,
      "w": 2.263,
      "h": 0.55,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "tag",
@@ -117,7 +117,7 @@
      "y": 0.95,
      "w": 2.656,
      "h": 2.15,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "borderColor": "RULE"
     },
     {
@@ -146,7 +146,7 @@
      "id": "s3",
      "text": "**S3**<br>データの保管",
      "shape": "can",
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "borderColor": "MUTED",
      "align": "center",
      "valign": "middle",
@@ -163,7 +163,7 @@
      "y": 3.75,
      "w": 2.263,
      "h": 0.55,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "box",
@@ -172,7 +172,7 @@
      "y": 0,
      "w": 2.784,
      "h": 4.75,
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "shape": "round-rectangle",
      "raw": {"radius": 0.12}
     },
@@ -193,7 +193,7 @@
      "y": 0.6,
      "w": 2.292,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -203,7 +203,7 @@
      "y": 1.45,
      "w": 2.292,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -213,7 +213,7 @@
      "y": 2.3,
      "w": 2.292,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -223,7 +223,7 @@
      "y": 3.15,
      "w": 2.292,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "arrow",

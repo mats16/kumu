@@ -222,7 +222,7 @@ describe("spec", () => {
     test(`余白のある左寄せの tag と text の間の矢印（${name}）は、箱と同じ大きさの図形につなぐ`, async () => {
       const { reqs, g } = await load([{ type: "frame", h: 2, items: [
         { type: "tag", id: "a", text: "a", x: 0, y: 0, w: 1.5, h: 0.8, align: "left" },
-        { type: "text", id: "b", text: "b", x: 3, y: 1, w: 1.5, h: 0.8, fill: "PANEL" },
+        { type: "text", id: "b", text: "b", x: 3, y: 1, w: 1.5, h: 0.8, backgroundColor: "PANEL" },
         { type: "arrow", from: "a", to: "b", ...arrow }] }]);
       const c = connections(reqs);
       expect(c).toHaveLength(1);

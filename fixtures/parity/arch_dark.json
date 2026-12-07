@@ -28,7 +28,7 @@
      "y": 1.35,
      "w": 2.164,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "card",
@@ -41,7 +41,7 @@
      "y": 1.2,
      "w": 2.164,
      "h": 1.2,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -51,7 +51,7 @@
      "y": 0.42,
      "w": 2.361,
      "h": 0.6,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -61,7 +61,7 @@
      "y": 1.5,
      "w": 2.361,
      "h": 0.6,
-     "fill": "ACCENT"
+     "backgroundColor": "ACCENT"
     },
     {
      "type": "tag",
@@ -71,7 +71,7 @@
      "y": 2.9,
      "w": 2.361,
      "h": 0.6,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "box",
@@ -101,7 +101,7 @@
      "y": 0.45,
      "w": 2.361,
      "h": 0.55,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "tag",
@@ -111,7 +111,7 @@
      "y": 1.5,
      "w": 2.361,
      "h": 0.6,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "tag",
@@ -121,7 +121,7 @@
      "y": 2.9,
      "w": 2.361,
      "h": 0.6,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "arrow",

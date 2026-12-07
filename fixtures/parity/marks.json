@@ -8,16 +8,16 @@
         {"type": "num", "num": 2, "size": "small"},
         {"type": "num", "num": 3, "size": "medium"},
         {"type": "num", "num": 4, "size": "large"},
-        {"type": "num", "num": "05", "size": "medium", "shape": "round-rectangle", "fill": "INVERSE"},
-        {"type": "num", "num": 12, "size": "large", "shape": "round-rectangle", "fill": "MUTED"}]},
+        {"type": "num", "num": "05", "size": "medium", "shape": "round-rectangle", "backgroundColor": "INVERSE"},
+        {"type": "num", "num": 12, "size": "large", "shape": "round-rectangle", "backgroundColor": "MUTED"}]},
       {"type": "row", "gap": 0.2, "items": [
         {"type": "stat", "value": "99.9", "unit": "%", "caption": "月の稼働率", "subtitle": "直近 12 か月"},
-        {"type": "stat", "value": "1.2", "unit": "秒", "caption": "画面の表示", "fill": "INVERSE", "align": "center"}]},
+        {"type": "stat", "value": "1.2", "unit": "秒", "caption": "画面の表示", "backgroundColor": "INVERSE", "align": "center"}]},
       {"type": "row", "gap": 0.2, "items": [
         {"type": "stat", "value": "36", "unit": "件", "caption": "移した表", "fontSize": 30, "color": "ACCENT_TEXT", "borderColor": "RULE"},
-        {"type": "stat", "value": "8", "caption": "単位のない数", "fill": "PANEL"}]}]},
+        {"type": "stat", "value": "8", "caption": "単位のない数", "backgroundColor": "PANEL"}]}]},
     {"type": "stack", "gap": 0.2, "items": [
       {"type": "list", "size": "small", "items": ["小さな番号の並び", "番号の中心を 1 行目の中心にそろえる", {"title": "見出しのある項目", "text": "灰色の補足が下に付く"}]},
       {"type": "list", "icon": "tabler:check", "markColor": "STAGE_GA", "gap": 0.08, "items": ["アイコンの並び（色を GA に）", "間を 0.08 in に詰める", {"icon": "tabler:x", "text": "項目ごとに印を替える"}]},
-      {"type": "list", "size": "large", "shape": "round-rectangle", "markFill": "INVERSE", "start": 7, "digits": 2, "items": ["大きな角丸の札", "07 から数える"]}]}]}],
+      {"type": "list", "size": "large", "shape": "round-rectangle", "markColor": "INVERSE", "start": 7, "digits": 2, "items": ["大きな角丸の札", "07 から数える"]}]}]}],
  "authorNotes": ["num は xsmall・small・medium・large と ellipse・round_rectangle。stat は単位・補足・塗り・枠線・大きさ・色。list は番号・アイコン・大きさ・形・塗り・始まりの数・桁。"]}

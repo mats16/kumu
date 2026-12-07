@@ -11,7 +11,7 @@
    "items": [
     {"type": "tag", "id": "p", "text": "要求", "x": 0, "y": 0.4, "w": 1.2, "h": 0.6},
     {"type": "tag", "id": "q", "text": "応答", "x": 2.2, "y": 0.4, "w": 1.2, "h": 0.6},
-    {"type": "tag", "id": "obs", "text": "注記", "x": 1.3, "y": 0.0, "w": 0.8, "h": 0.4, "fill": "CARD"},
+    {"type": "tag", "id": "obs", "text": "注記", "x": 1.3, "y": 0.0, "w": 0.8, "h": 0.4, "backgroundColor": "CARD"},
     {"type": "arrow", "from": "p", "to": "q", "label": "照会する", "num": 1},
     {"type": "tag", "id": "s", "text": "短い", "x": 4.0, "y": 0.4, "w": 1.0, "h": 0.6},
     {"type": "tag", "id": "t", "text": "間", "x": 5.2, "y": 0.4, "w": 1.0, "h": 0.6},

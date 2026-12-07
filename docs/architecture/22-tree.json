@@ -23,7 +23,7 @@
      "y": 0.5,
      "w": 1.5,
      "h": 0.5,
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "id": "p"
     },
     {
@@ -33,7 +33,7 @@
      "y": 1.5,
      "w": 1.5,
      "h": 0.5,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "t"
     },
     {
@@ -43,7 +43,7 @@
      "y": 1.5,
      "w": 1.5,
      "h": 0.5,
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "id": "b"
     },
     {
@@ -53,7 +53,7 @@
      "y": 1.5,
      "w": 1.5,
      "h": 0.5,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "k"
     },
     {
@@ -63,7 +63,7 @@
      "y": 2.5,
      "w": 1.5,
      "h": 0.5,
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "id": "r"
     },
     {
@@ -73,7 +73,7 @@
      "y": 3.4,
      "w": 1.5,
      "h": 0.5,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "c1"
     },
     {
@@ -83,7 +83,7 @@
      "y": 3.4,
      "w": 1.5,
      "h": 0.5,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "c2"
     },
     {
@@ -93,7 +93,7 @@
      "y": 3.4,
      "w": 1.5,
      "h": 0.5,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "c3"
     },
     {
@@ -172,7 +172,7 @@
      "y": 0.5,
      "w": 5.5,
      "h": 3.1,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "borderColor": "RULE",
      "id": "pg"
     },
@@ -183,7 +183,7 @@
      "y": 0.75,
      "w": 3.0,
      "h": 0.45,
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "align": "left"
     },
     {
@@ -203,7 +203,7 @@
      "y": 1.55,
      "w": 1.5,
      "h": 0.95,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -212,7 +212,7 @@
      "y": 1.55,
      "w": 1.5,
      "h": 0.95,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -221,7 +221,7 @@
      "y": 1.55,
      "w": 1.5,
      "h": 0.95,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -230,7 +230,7 @@
      "y": 2.85,
      "w": 4.9,
      "h": 0.5,
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "align": "left"
     }
    ]

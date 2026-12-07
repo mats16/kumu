@@ -11,8 +11,8 @@
     {"type": "arrow", "from": "rest", "to": "back"},
     {"type": "arrow", "from": "back.bottom", "to": "plan.bottom", "color": "ACCENT", "label": "前提が変わる → 構成案から"},
     {"type": "arrow", "from": "back.bottom", "to": "rest.bottom", "color": "ACCENT", "label": "小さく直す → 組み直す"},
-    {"type": "tag", "id": "write", "text": "書く", "x": 9.7, "y": 0, "w": 1.3, "h": 0.5, "fill": "PANEL"},
-    {"type": "tag", "id": "review", "text": "レビュー", "x": 9.7, "y": 1.0, "w": 1.3, "h": 0.5, "fill": "INVERSE"},
+    {"type": "tag", "id": "write", "text": "書く", "x": 9.7, "y": 0, "w": 1.3, "h": 0.5, "backgroundColor": "PANEL"},
+    {"type": "tag", "id": "review", "text": "レビュー", "x": 9.7, "y": 1.0, "w": 1.3, "h": 0.5, "backgroundColor": "INVERSE"},
     {"type": "arrow", "from": "write", "to": "review"},
     {"type": "arrow", "from": "review.right", "to": "write.right", "color": "ACCENT", "label": "要修正", "depth": 0.4}]}],
  "authorNotes": ["from・to の両方に同じ向きの辺（back.bottom と plan.bottom）を書くと U 字の矢印になる。1 つの辺から 2 本出すと、辺の上に分けて並べ、狭い U 字を内に、広い U 字をその外に回す。札は U 字の外に付く（下の辺なら底の線の下）。深さを決めたいときだけ depth（in）を書く。右の「レビュー」から「書く」へは、右の辺どうしの U 字で、depth で深さを 0.4 in に決めた（書かなければ 0.25 in）。U 字は図形につながない（画面で箱を動かすと付いてこない）。"]}

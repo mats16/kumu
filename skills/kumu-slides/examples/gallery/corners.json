@@ -3,12 +3,12 @@
  "body": [
   {"type": "row", "arrows": true, "items": [
     {"type": "card", "icon": "tabler:database", "title": "取り込む", "text": "取り込みと変換", "valign": "middle", "shape": "pill"},
-    {"type": "card", "icon": "tabler:chart-bar", "title": "見る", "text": "ダッシュボード", "valign": "middle", "shape": "pill", "fill": "INVERSE"},
-    {"type": "card", "icon": "tabler:message", "title": "聞く", "text": "自然な言葉で聞く", "valign": "middle", "shape": "pill", "fill": "PANEL"}]},
+    {"type": "card", "icon": "tabler:chart-bar", "title": "見る", "text": "ダッシュボード", "valign": "middle", "shape": "pill", "backgroundColor": "INVERSE"},
+    {"type": "card", "icon": "tabler:message", "title": "聞く", "text": "自然な言葉で聞く", "valign": "middle", "shape": "pill", "backgroundColor": "PANEL"}]},
   {"type": "row", "items": [
     {"type": "card", "title": "Bronze", "text": "届いたままのファイル", "shape": "rectangle"},
     {"type": "card", "title": "Silver", "text": "- 型をそろえる\n- 重複を外す", "shape": "rectangle"},
-    {"type": "card", "title": "Gold", "text": "業務で使う、信頼できるデータ", "shape": "rectangle", "fill": "PANEL"},
+    {"type": "card", "title": "Gold", "text": "業務で使う、信頼できるデータ", "shape": "rectangle", "backgroundColor": "PANEL"},
     {"type": "card", "title": "既定の角丸", "text": "shape を書かないカード"}]},
-  {"type": "card", "title": "全体の決まり", "text": "権限・監査・系譜をまとめて見る", "shape": "pill", "fill": "PANEL"}],
+  {"type": "card", "title": "全体の決まり", "text": "権限・監査・系譜をまとめて見る", "shape": "pill", "backgroundColor": "PANEL"}],
  "authorNotes": ["上の列は印のあるピルのカードを矢印でつなぐ。中の列は四角のカードと、比べるための既定の角丸。下は印のない横長のピル。ピルの丸みは組んだ短い辺の半分なので、row で伸びても形が崩れない。"]}

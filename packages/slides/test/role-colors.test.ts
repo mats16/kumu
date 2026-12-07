@@ -46,7 +46,7 @@ test("raw の色を昇格すると、使い方の名前で書く", async () => {
   ] }));
   const before = await loadDeck(file, opts);
   expect(await upgradeRaw([file], opts, () => {})).toBe(3);
-  expect(JSON.parse(readFileSync(file, "utf8")).body).toEqual([{ type: "card", text: "本文", fill: "PANEL", borderColor: "RULE" }, { type: "text", text: "文字", color: "ACCENT" }]);
+  expect(JSON.parse(readFileSync(file, "utf8")).body).toEqual([{ type: "card", text: "本文", backgroundColor: "PANEL", borderColor: "RULE" }, { type: "text", text: "文字", color: "ACCENT" }]);
   expect((await loadDeck(file, opts)).requests).toEqual(before.requests);
 });
 
@@ -55,7 +55,7 @@ for (const theme of ["navy", "white", "blue"])
     state.phrases.clear();
     const d = join(root, "fixtures/samples");
     for (const f of ["deck.json", "cards.json", "diagram.json", "table.json"])
-      expect(readFileSync(join(d, f), "utf8").match(new RegExp(`"(fill|line|color|bg)": "(${internalOnly.join("|")})"`))).toBeNull();
+      expect(readFileSync(join(d, f), "utf8").match(new RegExp(`"(backgroundColor|borderColor|color|bg)": "(${internalOnly.join("|")})"`))).toBeNull();
     const l = await loadDeck(join(d, "deck.json"), { ...opts, theme });
     expect(l.requests).toEqual(JSON.parse(readFileSync(join(root, "fixtures/slides", theme, "requests.json"), "utf8")));
   });
@@ -64,7 +64,7 @@ test("古い色の名前や知らない名前を書くと止める", async () =>
   const d = copy();
   writeFileSync(join(d, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "x", pages: ["p.json"] }));
   for (const [c, hint] of [["NAVY", "古い名前。INVERSE と書く"], ["WHITE", "文字なら ON_INVERSE"], ["PINK", "INVERSE"]]) {
-    writeFileSync(join(d, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "box", fill: c, h: 1 }] }));
+    writeFileSync(join(d, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "box", backgroundColor: c, h: 1 }] }));
     await expect(loadDeck(join(d, "deck.json"), opts)).rejects.toThrow(hint);
   }
 });
@@ -121,7 +121,7 @@ test("改名する前のキーと型は、新しい名前を添えて止める",
     [{ type: "grid", cols: 2, items: [{ type: "text", text: "a" }] }, "（grid）.cols: columns に変わった"],
     [{ type: "icon", name: "tabler:cloud" }, "（icon）.name: icon に変わった"],
     [{ type: "num", n: 1 }, "（num）.n: num に変わった"],
-    [{ type: "list", items: ["a"], fill: "ACCENT" }, "（list）.fill: markFill に変わった"],
+    [{ type: "list", items: ["a"], fill: "ACCENT" }, "（list）.fill: markColor に変わった"],
     [{ type: "table", rows: [["a"]], first_col: false }, "（table）.first_col: headerColumn に変わった"],
     [{ type: "label", text: "GA" }, "type label は tag に変わった"],
   ] as const) await expect(page({ body: [el] })).rejects.toThrow(want);
@@ -129,7 +129,7 @@ test("改名する前のキーと型は、新しい名前を添えて止める",
   await expect(page({ type: "cover", kicker: "k", sub: "s" })).rejects.toThrow("（cover）.sub: subtitle に変わった");
   await expect(page({ type: "slide" })).rejects.toThrow("type slide は blank に変わった");
   await expect(page({ type: "blank", bg: "INVERSE" })).rejects.toThrow("（blank）.bg: backgroundColor に変わった");
-  await expect(page({ body: [{ type: "text", text: "a", fill: "PANEL", shape: "round_rectangle" }] })).rejects.toThrow("round-rectangle");
+  await expect(page({ body: [{ type: "text", text: "a", backgroundColor: "PANEL", shape: "round_rectangle" }] })).rejects.toThrow("round-rectangle");
   await expect(page({ body: [{ type: "gantt", periods: ["1 月"], rows: [{ name: "a", bars: [{ from: 1, to: 1, status: "hot" }] }] }] })).rejects.toThrow("critical");
 });
 
@@ -229,7 +229,7 @@ test("描かない空文字は矢印を遮らず、塗り・枠線のある空�
     { text: "" }, { text: "- " }, { text: "", raw: { align: "JUSTIFIED" } },
     { raw: { parts: "", bullets: true } }, { raw: { parts: [], align: "JUSTIFIED" } },
     { raw: { parts: [["", { size: 36 }]], bullets: true, align: "JUSTIFIED" } },
-  ]) for (const paint of [{}, { fill: "PANEL" }, { borderColor: "RULE" }]) {
+  ]) for (const paint of [{}, { backgroundColor: "PANEL" }, { borderColor: "RULE" }]) {
     const painted = Object.keys(paint).length > 0;
     const l = await loadDeck(source([
       { type: "text", text: "本文", fontSize: 36, x: 0, y: 0.5, w: 5, h: 0.8, ...extra, ...paint }, arrow,
@@ -259,12 +259,12 @@ test("段落の寄せ・箇条書き・折り返しを組み合わせても、�
     }
 });
 
-test("色の変換で表の fills の要素数を変えず、不正な指定を拒否する", async () => {
+test("色の変換で表の backgroundColors の要素数を変えず、不正な指定を拒否する", async () => {
   const page = (fills: unknown[]) => loadDeck({ apiVersion: "slides/v1", kind: "page", title: "t",
-    body: [{ type: "table", rows: [["見出し"], ["本文"]], fills }] }, opts);
+    body: [{ type: "table", rows: [["見出し"], ["本文"]], backgroundColors: fills }] }, opts);
   await page([[2, 1, "ACCENT_SOFT"]]);
   for (const fill of [[2, 1, "ACCENT_SOFT", 0.5], [2, 1], [2, 1, "ACCENT_SOFT", "all", 3]])
-    await expect(page([fill])).rejects.toThrow("（table）.fills:");
+    await expect(page([fill])).rejects.toThrow("（table）.backgroundColors:");
 });
 
 test("棒の数は value か values の一方に書き、series の数と揃える", async () => {
@@ -280,4 +280,28 @@ test("棒の数は value か values の一方に書き、series の数と揃え�
   await page({ items: [{ name: "A", value: 1 }] });
   for (const n of [2, 3, 4]) await page({ series: Array.from({ length: n }, (_, i) => `系列${i + 1}`),
     items: [{ name: "A", values: Array.from({ length: n }, (_, i) => i + 1) }] });
+});
+
+test("地の色のある text・tag・表のセルに color を書けば止め、文字の色は地の色から決める", async () => {
+  const els = async (body: unknown[]) => (await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "t", body }, opts)).deck.resolved[0]!.els as Record<string, any>[];
+  for (const type of ["text", "tag"])
+    await expect(els([{ type, text: "a", backgroundColor: "INVERSE", color: "ACCENT" }])).rejects.toThrow(`（${type}）.color: 文字の色は地の色（backgroundColor）で決まる`);
+  await expect(els([{ type: "text", text: "a", fill: "PANEL" }])).rejects.toThrow("backgroundColor");
+  // 札の地（STAGE_GA など）は ON_STAGE の文字になる。地のない text と tag は color を書ける
+  const [ga, plain, tag] = await els([{ type: "tag", text: "GA", backgroundColor: "STAGE_GA" }, { type: "text", text: "a", color: "MUTED" }, { type: "tag", text: "b", color: "ACCENT_TEXT" }]);
+  expect(ga!.color).toBe((await els([{ type: "text", text: "a", color: "ON_STAGE" }]))[0]!.color);
+  expect([plain!.color, tag!.color]).toEqual((await els([{ type: "text", text: "a", color: "MUTED" }, { type: "text", text: "b", color: "ACCENT_TEXT" }])).map((e) => e.color));
+  const table = (cell: object, more: object = {}) => els([{ type: "table", headerRows: 1, rows: [["見出し", "列"], [cell, "b"], ["c", "d"]], ...more }]);
+  const cell = { text: "a", color: "ACCENT" };
+  for (const [over, more, from] of [
+    [{ backgroundColor: "PANEL" }, {}, "セルの backgroundColor"],
+    [{}, { backgroundColors: [[2, "all", "ACCENT_SOFT"]] }, "表の backgroundColors の 1 番目"],
+    [{}, { backgroundColors: [["all", 1, "ACCENT_SOFT"]] }, "表の backgroundColors の 1 番目"],
+    [{}, { backgroundColors: [["all", "all", "PANEL"], [3, 2, "PANEL"]] }, "表の backgroundColors の 1 番目"],
+  ] as const) await expect(table({ ...cell, ...over }, more)).rejects.toThrow(`rows[1][0].color: このセルの地の色は ${from}`);
+  await expect(els([{ type: "table", rows: [[{ text: "見出し", color: "ACCENT" }], ["b"]] }])).rejects.toThrow("rows[0][0].color: このセルの地の色は 見出しの行");
+  // 地のないセルと zebra の淡い地のセルは color を書ける。見出しの列は地を持たない
+  await table(cell);
+  await table(cell, { zebra: true, headerColumn: true });
+  await table(cell, { backgroundColors: [[3, "all", "PANEL"]] });
 });

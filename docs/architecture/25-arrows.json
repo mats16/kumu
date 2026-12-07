@@ -5,7 +5,7 @@
   {"type": "row", "itemRatios": [1.2, 1], "items": [
     {"type": "frame", "h": 2.9, "items": [
       {"type": "tag", "id": "a", "text": "原稿", "x": 0, "y": 1.1, "w": 1.6, "h": 0.6},
-      {"type": "tag", "id": "b", "text": "kumu", "x": 2.4, "y": 1.1, "w": 1.6, "h": 0.6, "fill": "INVERSE"},
+      {"type": "tag", "id": "b", "text": "kumu", "x": 2.4, "y": 1.1, "w": 1.6, "h": 0.6, "backgroundColor": "INVERSE"},
       {"type": "tag", "id": "c", "text": "Google Slides", "x": 4.8, "y": 0, "w": 1.6, "h": 0.6},
       {"type": "tag", "id": "d", "text": "SVG", "x": 4.8, "y": 2.2, "w": 1.6, "h": 0.6},
       {"type": "arrow", "from": "a", "to": "b", "num": 1, "color": "INVERSE"},

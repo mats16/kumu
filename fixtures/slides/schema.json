@@ -149,7 +149,7 @@
      "minimum": 0,
      "description": "段落の間（pt。文字の大きさと同じ単位）"
     },
-    "fill": {
+    "backgroundColor": {
      "enum": [
       "TEXT",
       "BACKGROUND",
@@ -343,7 +343,7 @@
      "minimum": 0,
      "description": "箱の端と文字の間（in）"
     },
-    "fill": {
+    "backgroundColor": {
      "enum": [
       "TEXT",
       "BACKGROUND",
@@ -464,7 +464,7 @@
       "additionalProperties": false
      }
     },
-    "fill": {
+    "backgroundColor": {
      "enum": [
       "TEXT",
       "BACKGROUND",
@@ -749,7 +749,7 @@
      ],
      "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
     },
-    "fill": {
+    "backgroundColor": {
      "enum": [
       "TEXT",
       "BACKGROUND",
@@ -1054,7 +1054,7 @@
             "minimum": 1,
             "description": "下へ結合する行の数（下の行の、覆う位置にはセルを書かない）"
            },
-           "fill": {
+           "backgroundColor": {
             "enum": [
              "TEXT",
              "BACKGROUND",
@@ -1079,7 +1079,7 @@
              "ON_INVERSE",
              "DECORATION"
             ],
-            "description": "そのセルの塗り（濃い色なら文字は ON_INVERSE）。行か列の全部は表の fills"
+            "description": "そのセルの地の色（文字の色は地から決まる。濃い色なら ON_INVERSE）。行か列の全部は表の backgroundColors"
            },
            "color": {
             "enum": [
@@ -1106,7 +1106,7 @@
              "ON_INVERSE",
              "DECORATION"
             ],
-            "description": "文字の色（書かなければ塗りから決まる）"
+            "description": "文字の色。地の色のあるセル（セルの backgroundColor、表の backgroundColors、見出しの行）には書けない"
            },
            "align": {
             "enum": [
@@ -1160,7 +1160,7 @@
            "minimum": 1,
            "description": "下へ結合する行の数（下の行の、覆う位置にはセルを書かない）"
           },
-          "fill": {
+          "backgroundColor": {
            "enum": [
             "TEXT",
             "BACKGROUND",
@@ -1185,7 +1185,7 @@
             "ON_INVERSE",
             "DECORATION"
            ],
-           "description": "そのセルの塗り（濃い色なら文字は ON_INVERSE）。行か列の全部は表の fills"
+           "description": "そのセルの地の色（文字の色は地から決まる。濃い色なら ON_INVERSE）。行か列の全部は表の backgroundColors"
           },
           "color": {
            "enum": [
@@ -1212,7 +1212,7 @@
             "ON_INVERSE",
             "DECORATION"
            ],
-           "description": "文字の色（書かなければ塗りから決まる）"
+           "description": "文字の色。地の色のあるセル（セルの backgroundColor、表の backgroundColors、見出しの行）には書けない"
           },
           "align": {
            "enum": [
@@ -1319,7 +1319,7 @@
      ],
      "description": "行の高さの最小（in）。行ごとに並べてもよい"
     },
-    "fills": {
+    "backgroundColors": {
      "type": "array",
      "items": {
       "type": "array",
@@ -1601,7 +1601,7 @@
      ],
      "description": "xsmall は矢印の上の番号とその凡例、small は図の中の印、medium はカードと手順（既定）、large は大きな段"
     },
-    "fill": {
+    "backgroundColor": {
      "enum": [
       "TEXT",
       "BACKGROUND",
@@ -1815,33 +1815,6 @@
      ],
      "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
     },
-    "markFill": {
-     "enum": [
-      "TEXT",
-      "BACKGROUND",
-      "INVERSE",
-      "PANEL",
-      "ACCENT",
-      "ACCENT_TEXT",
-      "INVERSE_BLOCK",
-      "MUTED",
-      "STAGE_GA",
-      "STAGE_PREVIEW",
-      "STAGE_OSS",
-      "STAGE_PUBLIC_PREVIEW",
-      "ON_STAGE",
-      "INVERSE_ACCENT",
-      "ACCENT_SOFT",
-      "ON_ACCENT",
-      "HEADING",
-      "CARD",
-      "RULE",
-      "ON_INVERSE_MUTED",
-      "ON_INVERSE",
-      "DECORATION"
-     ],
-     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
-    },
     "id": {
      "type": "string",
      "description": "矢印の from・to で指す名前"
@@ -1891,7 +1864,7 @@
     "kind": {
      "const": "element"
     },
-    "fill": {
+    "backgroundColor": {
      "enum": [
       "TEXT",
       "BACKGROUND",
@@ -2965,7 +2938,7 @@
         "minimum": 0,
         "description": "箱の端と文字の間（in）"
        },
-       "fill": {
+       "backgroundColor": {
         "enum": [
          "TEXT",
          "BACKGROUND",
@@ -3141,6 +3114,51 @@
     "kicker": {
      "type": "string"
     },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
     "body": {
      "type": "array",
      "items": {
@@ -3299,6 +3317,51 @@
     "kicker": {
      "type": "string"
     },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
     "subtitle": {
      "type": "string",
      "description": "副題（見出しの下の 1 行）"
@@ -3434,6 +3497,51 @@
     },
     "title": {
      "type": "string"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
     },
     "subtitle": {
      "type": "string",
@@ -3652,6 +3760,51 @@
       "DECORATION"
      ],
      "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
     },
     "footer": {
      "type": "boolean",
@@ -4054,6 +4207,25 @@
      },
      "additionalProperties": false,
      "description": "デッキ全体のフッター。copyright は著作権表示の文字の左端・上端・幅、pageNumber はページ番号の枠（in）。書かない値は既定（0.6・7.08・10.73 と 11.73・7.08・1.0）"
+    },
+    "badgeSlot": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "number",
+       "minimum": 0
+      },
+      "y": {
+       "type": "number",
+       "minimum": 0
+      },
+      "w": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "additionalProperties": false,
+     "description": "ページの右上の札の置き場所（in）。札は右端にそろえて並べる。既定は本文のページのキッカーの行の右端（9.73・0.4・3.0）"
     },
     "pageLayouts": {
      "type": "object",

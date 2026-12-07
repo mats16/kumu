@@ -4,9 +4,9 @@
   {"type": "flow",
    "nodes": [
     {"id": "src", "text": "deck.json<br>ページの JSON"},
-    {"id": "k", "text": "kumu", "fill": "INVERSE"},
-    {"id": "g", "text": "Google Slides", "fill": "ACCENT_SOFT"},
-    {"id": "w", "text": "WebP の画像", "fill": "ACCENT_SOFT"}],
+    {"id": "k", "text": "kumu", "backgroundColor": "INVERSE"},
+    {"id": "g", "text": "Google Slides", "backgroundColor": "ACCENT_SOFT"},
+    {"id": "w", "text": "WebP の画像", "backgroundColor": "ACCENT_SOFT"}],
    "edges": [
     {"from": "src", "to": "k"},
     {"from": "k", "to": "g", "label": "組む"},

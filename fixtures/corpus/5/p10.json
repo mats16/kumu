@@ -50,7 +50,7 @@
      "fontSize": 12,
      "bold": true,
      "align": "center",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -132,7 +132,7 @@
      "w": 1.359,
      "fontSize": 10,
      "align": "center",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -141,7 +141,7 @@
      "y": 3.563,
      "w": 1.5225,
      "fontSize": 14,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",

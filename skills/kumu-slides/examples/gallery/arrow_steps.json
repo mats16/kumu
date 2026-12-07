@@ -14,6 +14,6 @@
     {"type": "arrow", "from": "px", "to": "srv", "offset": 0.2, "num": 5, "color": "INVERSE"},
     {"type": "arrow", "from": "srv", "to": "app", "offset": 0.2, "num": 6, "color": "INVERSE"}]},
   {"type": "row", "items": [
-    {"type": "list", "size": "xsmall", "markFill": "INVERSE", "gap": 0.1, "items": ["アプリが API を呼ぶ", "サーバーが DB に配信中かを問い合わせる", "サーバーがプロキシに結果を頼む"]},
-    {"type": "list", "size": "xsmall", "markFill": "INVERSE", "gap": 0.1, "start": 4, "items": ["プロキシがキャッシュを見る", "プロキシが結果を返す", "サーバーがアプリに応える"]}]}],
- "authorNotes": ["矢印の num は線の上の番号の丸で、色は線の色になる。説明は図の下の list に同じ番号で書き、list の fill を線の色にそろえる。行きと帰りの 2 本は offset で上下にずらし、丸が重ならないようにする。札（label）は丸の外に付く。"]}
+    {"type": "list", "size": "xsmall", "markColor": "INVERSE", "gap": 0.1, "items": ["アプリが API を呼ぶ", "サーバーが DB に配信中かを問い合わせる", "サーバーがプロキシに結果を頼む"]},
+    {"type": "list", "size": "xsmall", "markColor": "INVERSE", "gap": 0.1, "start": 4, "items": ["プロキシがキャッシュを見る", "プロキシが結果を返す", "サーバーがアプリに応える"]}]}],
+ "authorNotes": ["矢印の num は線の上の番号の丸で、色は線の色になる。説明は図の下の list に同じ番号で書き、list の markColor を線の色にそろえる。行きと帰りの 2 本は offset で上下にずらし、丸が重ならないようにする。札（label）は丸の外に付く。"]}

@@ -1255,7 +1255,7 @@
     "cx": 6.935,
     "cy": 2.33,
     "size": "small",
-    "fill": "HYPERLINK"
+    "fill": "ACCENT3"
    },
    {
     "call": "text",

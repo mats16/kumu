@@ -270,7 +270,7 @@ test("ID と画像参照の置き換えは、同じ文字列の見出し・本�
 });
 
 test("同じデッキの masters・layouts・ページサイズ・ページ順を直すと、キャッシュを更新する", async () => {
-  const p = (await compileDeck([{ title: "一", body: [{ type: "card", text: "本文", fill: "ACCENT" }] }, { title: "二", body: [] }], B)).presentation!;
+  const p = (await compileDeck([{ title: "一", body: [{ type: "card", text: "本文", backgroundColor: "ACCENT" }] }, { title: "二", body: [] }], B)).presentation!;
   const renderer = createRenderer();
   let before = renderer.renderPage(p, 0);
   for (const change of [

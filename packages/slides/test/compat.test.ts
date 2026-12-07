@@ -293,7 +293,7 @@ test("テーマのファイル: spec と同じ形の確かめ（v2 の色の名�
     writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...o }));
     return () => readTheme(f);
   };
-  expect(bad({ fonts: "x" })).toThrow("（theme）: 知らないキー fonts（近いもの: font。書けるもの: description・font・mono・copyright・company・cornerRadius・colors・footer・pageLayouts・cover・divider。");
+  expect(bad({ fonts: "x" })).toThrow("（theme）: 知らないキー fonts（近いもの: font。書けるもの: description・font・mono・copyright・company・cornerRadius・colors・footer・badgeSlot・pageLayouts・cover・divider。");
   expect(bad({ cover: [{ tone: "dim" }] })).toThrow("（theme）.cover: ");
   expect(bad({ cover: [{ layout: "Title" }] })).toThrow("（theme）.cover: "); // 会社のテンプレートのレイアウトの名前は書けない
   expect(bad({ colors: { INVERSE: "12345" } })).toThrow("（theme）.colors: ");

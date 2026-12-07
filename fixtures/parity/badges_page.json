@@ -1,0 +1,7 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "kicker": "右上の札", "title": "札はキッカーの行の右端に並ぶ", "lead": "地の色のある札と、枠線だけの札。キッカーの枠は札の手前で縮む",
+ "badges": [{"text": "GA", "backgroundColor": "STAGE_GA"}, {"text": "Public Preview", "backgroundColor": "STAGE_PUBLIC_PREVIEW"}, {"text": "社内向け"}],
+ "body": [{"type": "row", "items": [
+   {"type": "card", "id": "stage", "title": "リリース段階", "text": "STAGE_GA・STAGE_PUBLIC_PREVIEW の地。文字の色は地から決まる"},
+   {"type": "card", "title": "扱い", "text": "地のない札は枠線だけ。文字は TEXT、枠は RULE"}]}],
+ "authorNotes": ["札（badges）の位置・幅・文字の折り返しを Google と比べる。札を 3 つ並べ、キッカーの枠を縮めた形も見る"]}

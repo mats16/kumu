@@ -41,7 +41,7 @@ Rule ids never change once released, so they are safe to match on.
 | Finding | Layer | Rule |
 |---|---|---|
 | Emoji, long dash, leftover placeholder, stub page (error) | json | `json/emoji` `json/long-dash` `json/leftover` `json/stub-page` (notes are checked too) |
-| Empty phrases, hype, an all-caps English label, missing space between Japanese and Latin text, spaces around punctuation, 要確認 or TBD left in, a confidential mark, です・ます on a slide | json | `json/empty-phrase` `json/hype` `json/caps-label` `json/ja-latin-space` `json/punct-space` `json/tbd` `json/confidential` `json/desu-masu` |
+| Empty phrases, hype, an all-caps English label, missing space between Japanese and Latin text, spaces around punctuation, 要確認 or TBD left in, a confidential mark, です・ます on a slide | json | `json/empty-phrase` `json/hype` `json/caps-label` `json/ja-latin-space` `json/punct-space` `json/tbd` `json/confidential` `json/desu-masu` (a confidential mark in the page [`badges`](components.md#badges) or the copyright footer is reported once for the deck with the pages) |
 | A period in a title, a title ending in 「ください・します」 (error) | json | `json/head-period` `json/head-polite` |
 | Too many titles that state a claim, mixed periods in bullets, numbers without a source line, a source line without a link, a link to a page not meant for people | json | `json/head-claims` `json/bullet-period` `json/no-source` `json/source-link` `json/feed-link` |
 | A full-width opening bracket at the start of a line after a manual break, a large number without a unit | json | `json/open-bracket` `json/number-unit` |

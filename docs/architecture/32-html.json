@@ -17,7 +17,7 @@
      "y": 1.15,
      "w": 2,
      "h": 0.7,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -27,7 +27,7 @@
      "y": 1.05,
      "w": 2.6,
      "h": 0.9,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "box",
@@ -55,7 +55,7 @@
      "y": 0.6,
      "w": 2.8,
      "h": 0.5,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "tag",
@@ -65,7 +65,7 @@
      "y": 1.2,
      "w": 2.8,
      "h": 0.5,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "tag",
@@ -75,7 +75,7 @@
      "y": 1.8,
      "w": 2.8,
      "h": 0.5,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "tag",
@@ -85,7 +85,7 @@
      "y": 2.4,
      "w": 2.8,
      "h": 0.5,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "tag",
@@ -95,7 +95,7 @@
      "y": 0.4,
      "w": 1.9,
      "h": 0.7,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -105,7 +105,7 @@
      "y": 1.9,
      "w": 1.9,
      "h": 0.7,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "arrow",
@@ -133,7 +133,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "外へ取りに行かないので、生成したあとはネットワークなしで読める。このページも Pages ワークフローが同じコマンドで組んでいる"
   }
  ],

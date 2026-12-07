@@ -9,9 +9,9 @@
    "type": "flow",
    "nodes": [
     {"id": "f_src", "text": "deck.json<br>ページの JSON"},
-    {"id": "f_k", "text": "kumu", "fill": "INVERSE"},
-    {"id": "f_g", "text": "Google Slides", "fill": "ACCENT_SOFT"},
-    {"id": "f_w", "text": "WebP の画像", "fill": "ACCENT_SOFT"}
+    {"id": "f_k", "text": "kumu", "backgroundColor": "INVERSE"},
+    {"id": "f_g", "text": "Google Slides", "backgroundColor": "ACCENT_SOFT"},
+    {"id": "f_w", "text": "WebP の画像", "backgroundColor": "ACCENT_SOFT"}
    ],
    "edges": [
     {"from": "f_src", "to": "f_k", "num": 1},
@@ -26,7 +26,7 @@
     {"id": "m_db", "text": "業務の DB"},
     {"id": "m_log", "text": "ログ"},
     {"id": "m_api", "text": "外部の API"},
-    {"id": "m_lake", "text": "データレイク", "fill": "INVERSE"},
+    {"id": "m_lake", "text": "データレイク", "backgroundColor": "INVERSE"},
     {"id": "m_bi", "text": "画面と報告"}
    ],
    "edges": [

@@ -42,7 +42,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "highlight を書いた棒だけが強調の色になり、ほかの棒は灰色になる。series で系列を、lineChart で折れ線を足せる"
   }
  ],

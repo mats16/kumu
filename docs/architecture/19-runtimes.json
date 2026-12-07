@@ -16,7 +16,7 @@
      "y": 0.3,
      "w": 2.6,
      "h": 0.8,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "node"
     },
     {
@@ -26,7 +26,7 @@
      "y": 2.1,
      "w": 2.6,
      "h": 0.8,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "web"
     },
     {
@@ -36,7 +36,7 @@
      "y": 1.15,
      "w": 3.2,
      "h": 0.9,
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "id": "core"
     },
     {
@@ -46,7 +46,7 @@
      "y": 0,
      "w": 2.9,
      "h": 0.8,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "cli"
     },
     {
@@ -56,7 +56,7 @@
      "y": 1.2,
      "w": 2.9,
      "h": 0.8,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "lib"
     },
     {
@@ -66,7 +66,7 @@
      "y": 2.4,
      "w": 2.9,
      "h": 0.8,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "br"
     },
     {

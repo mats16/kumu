@@ -5,7 +5,7 @@
     {"type": "table", "headerRows": 1, "headerColumn": true, "zebra": true, "fontSize": 11, "columnRatios": [1.2, 2, 1, 1],
      "columnAlign": ["left", "left", "right", "center"], "monoColumns": [4],
      "rows": [["表", "中身", "行の数", "形式"], ["orders", "注文の明細", "1,204,331", "delta"], ["customers", "顧客の台帳", "88,412", "delta"], ["events", "画面の操作の記録", "52,003,118", "json"], ["daily", "日ごとの集計", "1,095", "delta"]],
-     "fills": [[4, "all", "ACCENT_SOFT"], ["all", 3, "PANEL"]]},
+     "backgroundColors": [[4, "all", "ACCENT_SOFT"], ["all", 3, "PANEL"]]},
     {"type": "stack", "items": [
       {"type": "table", "headerRows": 0, "borders": "none", "fontSize": 10, "valign": "top", "rowHeight": [0.5, 0.35, 0.35],
        "rows": [["見出しの行なし・罫線なし", "上に寄せる"], ["2 行目", "0.35 in"], ["3 行目", "0.35 in"]]},

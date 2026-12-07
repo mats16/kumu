@@ -17,7 +17,7 @@
      "y": 1.4,
      "w": 1.6,
      "h": 0.6,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "tag",
@@ -102,7 +102,7 @@
      "y": 1.0,
      "w": 1.4,
      "h": 0.5,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "arrow",
@@ -118,7 +118,7 @@
      "y": 1.8,
      "w": 1.4,
      "h": 0.5,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "tag",
@@ -167,7 +167,7 @@
      "y": 1.3,
      "w": 1.6,
      "h": 0.6,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "arrow",
@@ -247,7 +247,7 @@
   {
    "type": "list",
    "size": "xsmall",
-   "markFill": "INVERSE",
+   "markColor": "INVERSE",
    "gap": 0.06,
    "items": [
     "上の辺へ出る線（札と番号）",

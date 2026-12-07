@@ -182,9 +182,9 @@ describe("版面とフッター", () => {
     const theme = {
       cover: [{}, { pageLayout: "cover-light", tone: "light", backgroundColor: "BACKGROUND" }],
       pageLayouts: {
-        cover: { areas: { band: { x: 0, y: 7.2, w: 13.333, h: 0.3, content: [{ type: "box", h: 0.3, fill: "ACCENT" }] } } },
+        cover: { areas: { band: { x: 0, y: 7.2, w: 13.333, h: 0.3, content: [{ type: "box", h: 0.3, backgroundColor: "ACCENT" }] } } },
         "cover-light": { extends: "cover", title: { x: 1.5, w: 8 }, areas: { band: { x: 0, y: 7.2, w: 13.333, h: 0.3, content: [] }, // 受け継いだ中身を消す
-          mark: { x: 11, y: 0.5, w: 1.5, h: 1.5, content: [{ type: "box", w: 1.5, h: 1.5, fill: "INVERSE" }] } } },
+          mark: { x: 11, y: 0.5, w: 1.5, h: 1.5, content: [{ type: "box", w: 1.5, h: 1.5, backgroundColor: "INVERSE" }] } } },
       },
     };
     const pages = [COVER, { ...COVER, title: "明るい表紙", variant: 2 }];
@@ -304,7 +304,7 @@ describe("本文のページの名前つきの版面と areas", () => {
 
   test("広げた本文の下端は、出典があるときだけ出典の行で制限し、最後の行の中央配置も同じ領域を使う", async () => {
     const theme = { pageLayouts: { page: { body: { y: 1.62, h: 5.38 } } } };
-    const box = { type: "box", h: 5.1, fill: "PANEL" }, page = { type: "page", title: "本文の下端", body: [box] };
+    const box = { type: "box", h: 5.1, backgroundColor: "PANEL" }, page = { type: "page", title: "本文の下端", body: [box] };
     expect((await load([page], theme)).deck.warnings).toEqual([]);
     const sourced = await load([{ ...page, source: "出典: 例" }], theme);
     expect(sourced.deck.warnings.some((w) => w.includes("本文が出典の行に重なる見込み"))).toBe(true);
@@ -506,7 +506,7 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
   const logoTheme = (content: Dict[]) => ({ pageLayouts: { cover: { title: { w: 8 }, areas: { logo: { x: 10, y: 0.5, w: 2.5, h: 1, content } } } } });
   const logo = join(dir, "logo.png");
   writeFileSync(logo, readFileSync(fitPng(2, 1)));
-  const box = { type: "box", w: 2.5, h: 0.2, fill: "ACCENT" };
+  const box = { type: "box", w: 2.5, h: 0.2, backgroundColor: "ACCENT" };
 
   test("ページが書かなければテーマの中身を置く。パスはテーマのファイルから。ページの同じ名前の領域が替え、[] で消す", async () => {
     const theme = logoTheme([{ type: "image", src: "logo.png", h: 0.5, fit: "contain" }, box]);
@@ -574,7 +574,7 @@ test.each(["cover", "divider"].flatMap((kind) => [
   { kind, backgrounds: ["INVERSE", "BACKGROUND", "ACCENT"] },
   { kind, backgrounds: ["PANEL", "INVERSE", "PANEL"] },
 ]))("%o の領域の文字は塗りの色名によらず tone に従い、塗りの文字は自分の地に従う", async ({ kind, backgrounds }) => {
-  const area = [{ type: "text", text: "既定" }, { type: "text", text: "自分の地", fill: "CARD" }];
+  const area = [{ type: "text", text: "既定" }, { type: "text", text: "自分の地", backgroundColor: "CARD" }];
   const theme = { colors: { PANEL: "1B3139" }, [kind]: [
     { tone: "dark", backgroundColor: backgrounds[0] },
     { tone: "light", backgroundColor: backgrounds[1] },

@@ -21,7 +21,7 @@
        "unit": "秒",
        "caption": "このデッキ 42 ページの render",
        "subtitle": "WebP 800×450",
-       "fill": "INVERSE"
+       "backgroundColor": "INVERSE"
       },
       {
        "type": "row",
@@ -32,14 +32,14 @@
          "unit": "秒",
          "caption": "1 ページだけ",
          "subtitle": "--pages 6",
-         "fill": "PANEL"
+         "backgroundColor": "PANEL"
         },
         {
          "type": "stat",
          "value": "0.5",
          "unit": "秒",
          "caption": "42 ページの lint",
-         "fill": "PANEL"
+         "backgroundColor": "PANEL"
         }
        ]
       }

@@ -29,7 +29,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "deck.json には書けない。デッキを開いただけで任意のコードが動かないように、CLI と API の側でだけ選ぶ"
   },
   {

@@ -14,7 +14,7 @@ const square = defineComponents({
   quiet: ["slides-visual-018"],
   components: {
     box: { expand: (e) => ({ shape: "rectangle", ...e }) },
-    text: { expand: (e) => (e.fill && !e.shape ? { ...e, shape: "rectangle" } : e) },
+    text: { expand: (e) => (e.backgroundColor && !e.shape ? { ...e, shape: "rectangle" } : e) },
   },
 });
 
@@ -23,13 +23,13 @@ const parts = defineComponents({
   components: {
     callout: {
       schema: { required: { text: "markup" }, optional: { tone: ["info", "warn"] } },
-      expand: (e) => ({ type: "text", text: e.text, fill: e.tone === "warn" ? "ACCENT" : "PANEL" }),
+      expand: (e) => ({ type: "text", text: e.text, backgroundColor: e.tone === "warn" ? "ACCENT" : "PANEL" }),
     },
     // 箱にだけ id を書き、矢印を箱につなぐ
     note: {
       schema: { required: { text: "markup" } },
       expand: (e) => ({ type: "frame", h: e.h ?? 1, items: [
-        { type: "box", id: e.id, x: 0, y: 0, w: 4, h: 1, fill: "PANEL" },
+        { type: "box", id: e.id, x: 0, y: 0, w: 4, h: 1, backgroundColor: "PANEL" },
         { type: "icon", icon: "tabler:info-circle", x: 0.2, y: 0.3, size: 0.4 },
         { type: "text", x: 0.8, y: 0.2, w: 3, h: 0.6, text: e.text },
       ] }),
@@ -43,19 +43,19 @@ const parts = defineComponents({
 });
 
 test("既定（default）と、custom components を渡さないときは同じ要求を組む", async () => {
-  const body = [{ type: "box", fill: "PANEL", h: 1 }, { type: "card", title: "見出し", text: "本文" }];
+  const body = [{ type: "box", backgroundColor: "PANEL", h: 1 }, { type: "card", title: "見出し", text: "本文" }];
   expect((await load(body, "default")).requests).toEqual((await load(body)).requests);
   expect((await load(body)).deck.components).toBe("default");
 });
 
 test("書いていないキーを埋めて既定を変える。書いたキーは利用者の値が勝つ", async () => {
-  const [box, text, round] = await els([{ type: "box", fill: "PANEL", h: 1 }, { type: "text", text: "札", fill: "PANEL" }, { type: "box", fill: "PANEL", h: 1, shape: "round-rectangle" }], square);
+  const [box, text, round] = await els([{ type: "box", backgroundColor: "PANEL", h: 1 }, { type: "text", text: "札", backgroundColor: "PANEL" }, { type: "box", backgroundColor: "PANEL", h: 1, shape: "round-rectangle" }], square);
   expect([box!.kind, text!.kind, round!.kind]).toEqual(["RECTANGLE", "RECTANGLE", "ROUND_RECTANGLE"]);
-  expect((await els([{ type: "box", fill: "PANEL", h: 1 }]))[0]!.kind).toBeUndefined(); // default は Deck の既定（塗りは角丸）のまま
+  expect((await els([{ type: "box", backgroundColor: "PANEL", h: 1 }]))[0]!.kind).toBeUndefined(); // default は Deck の既定（塗りは角丸）のまま
 });
 
 test("quiet は、custom components で当てはまらない組み込みの決まりの警告だけを止める", async () => {
-  const body = [{ type: "box", fill: "PANEL", h: 1, shape: "rectangle" }];
+  const body = [{ type: "box", backgroundColor: "PANEL", h: 1, shape: "rectangle" }];
   expect((await load(body)).deck.warnings.join()).toContain("slides-visual-018");
   expect((await load(body, square)).deck.warnings.join()).not.toContain("slides-visual-018");
 });
@@ -72,7 +72,7 @@ test("高さの変わる既定も、測る高さと置く位置に同じに効�
 test("新しい部品は今の部品に書き換わり、id・x・y・w・h は頂上に移る", async () => {
   // 書き換えた結果は、同じ JSON を default に書いたときと同じ（役割の色の名前も、組み込みと同じに読む）
   const frame = (el: Record<string, unknown>) => [{ type: "frame", h: 2, items: [{ id: "a", x: 1, y: 0.5, w: 3, h: 1, ...el }] }];
-  expect(await els(frame({ type: "callout", text: "注意", tone: "warn" }), parts)).toEqual(await els(frame({ type: "text", text: "注意", fill: "ACCENT" })));
+  expect(await els(frame({ type: "callout", text: "注意", tone: "warn" }), parts)).toEqual(await els(frame({ type: "text", text: "注意", backgroundColor: "ACCENT" })));
   const [r0, r1] = await els([{ type: "row", items: [{ type: "callout", text: "左", w: 2 }, { type: "callout", text: "右" }] }], parts);
   expect(r0!.w).toBe(2);
   expect(r1!.w).toBeGreaterThan(2);
@@ -111,7 +111,7 @@ test("生まれた部品の誤りは元の部品を指し、動いた利用者�
 
 test("返した頂上が別の id を持っていても、元の id を引き継ぐ", async () => {
   const renamed = defineComponents({ name: "preserve-id", components: {
-    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", id: `${e.id}-target`, text: e.text, fill: "PANEL" }) },
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", id: `${e.id}-target`, text: e.text, backgroundColor: "PANEL" }) },
   } });
   const body = (from: string) => [{ type: "callout", id: "a", text: "上" }, { type: "callout", id: "b", text: "下" }, { type: "arrow", from, to: "b", route: "bent" }];
   expect((await els(body("a"), renamed)).find((e) => e.call === "arrow")!.link).toBeTruthy();
@@ -146,9 +146,9 @@ test("書き換えた親の中で位置が変わらない子も、診断と odPa
 });
 
 test("同じ種類を返すと継いだ custom components、最後は組み込みが受け取り、書き換えは回り続けない", async () => {
-  const base = defineComponents({ name: "base", components: { box: { expand: (e) => ({ fill: "PANEL", ...e }) } } });
+  const base = defineComponents({ name: "base", components: { box: { expand: (e) => ({ backgroundColor: "PANEL", ...e }) } } });
   const child = defineComponents({ name: "child", extends: base, components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } });
-  expect(await els([{ type: "box", h: 1 }], child)).toEqual(await els([{ type: "box", h: 1, shape: "rectangle", fill: "PANEL" }]));
+  expect(await els([{ type: "box", h: 1 }], child)).toEqual(await els([{ type: "box", h: 1, shape: "rectangle", backgroundColor: "PANEL" }]));
   const loop = defineComponents({ name: "loop", components: {
     card: { expand: (e) => ({ type: "callout", text: e.title }) },
     callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "card", title: e.text }) },
@@ -204,7 +204,7 @@ test("型の名前と組み込みの部品のキーは tsc でも確かめ、継
   expect(Object.keys(typed.components)).toEqual(["callout", "oops", "legacy"]);
   ({ type: "text", text: "a", fontSize: 12, w: 2, raw: { zebra: false } }) satisfies BuiltinElementJson;
   ({ type: "frame", items: [], h: 1 }) satisfies BuiltinElementJson;
-  ({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", fill: "ACCENT" }) satisfies BuiltinElementJson;
+  ({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", backgroundColor: "ACCENT" }) satisfies BuiltinElementJson;
   ({ type: "num", num: 1, size: "xsmall", shape: "round-rectangle" }) satisfies BuiltinElementJson;
   ({ type: "tag", text: "a", w: "fit" }) satisfies BuiltinElementJson;
   // @ts-expect-error 横の寄せの書き間違い
@@ -218,7 +218,7 @@ test("型の名前と組み込みの部品のキーは tsc でも確かめ、継
   // @ts-expect-error 番号にない大きさ
   ({ type: "num", num: 1, size: "huge" }) satisfies BuiltinElementJson;
   // @ts-expect-error 色の役割の書き間違い
-  ({ type: "text", text: "a", fill: "ACENT" }) satisfies BuiltinElementJson;
+  ({ type: "text", text: "a", backgroundColor: "ACENT" }) satisfies BuiltinElementJson;
   // @ts-expect-error fit は tag の幅だけ
   ({ type: "box", w: "fit" }) satisfies BuiltinElementJson;
   // @ts-expect-error 書き間違えたキー
@@ -230,9 +230,9 @@ test("型の名前と組み込みの部品のキーは tsc でも確かめ、継
   // @ts-expect-error 組み込みにない種類
   ({ type: "callout", text: "a" }) satisfies BuiltinElementJson;
   // 継いだ custom components が text に足した tone を付けて返す（satisfies を付けなければ通る）
-  const base = defineComponents({ name: "tone-text", components: { text: { schema: { optional: { tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, ...(tone === "warn" ? { fill: "ACCENT_SOFT" } : {}) }) } } });
+  const base = defineComponents({ name: "tone-text", components: { text: { schema: { optional: { tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, ...(tone === "warn" ? { backgroundColor: "ACCENT_SOFT" } : {}) }) } } });
   const child = defineComponents({ name: "tone-note", extends: base, components: { note: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, tone: "warn" }) } } });
-  expect(await els([{ type: "note", text: "注意" }], child)).toEqual(await els([{ type: "text", text: "注意", fill: "ACCENT_SOFT" }]));
+  expect(await els([{ type: "note", text: "注意" }], child)).toEqual(await els([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT" }]));
 });
 
 test("ctx は元の場所とテーマの値を渡し、warn は場所を付けて組むときの警告に出す", async () => {
@@ -268,8 +268,8 @@ test("custom components の誤りを、どの custom components のどこかを�
 });
 
 test("今の部品に足したキーは型を確かめ、書き換えた後に残れば止める", async () => {
-  const toned = defineComponents({ name: "toned", components: { text: { schema: { optional: { tone: ["info", "warn"], ink: "color" } }, expand: ({ tone, ink, ...e }) => ({ ...e, ...(tone === "warn" ? { fill: "ACCENT_SOFT" } : {}), ...(ink ? { color: ink } : {}) }) } } });
-  expect(await els([{ type: "text", text: "注意", tone: "warn", ink: "ACCENT" }], toned)).toEqual(await els([{ type: "text", text: "注意", fill: "ACCENT_SOFT", color: "ACCENT" }]));
+  const toned = defineComponents({ name: "toned", components: { text: { schema: { optional: { tone: ["info", "warn"], ink: "color" } }, expand: ({ tone, ink, ...e }) => ({ ...e, ...(tone === "warn" ? { backgroundColor: "ACCENT_SOFT" } : {}), ...(ink ? { borderColor: ink } : {}) }) } } });
+  expect(await els([{ type: "text", text: "注意", tone: "warn", ink: "ACCENT" }], toned)).toEqual(await els([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT", borderColor: "ACCENT" }]));
   await expect(load([{ type: "text", text: "注意", ink: "RED" }], toned)).rejects.toThrow("custom components「toned」が足したキー");
   const leaky = defineComponents({ name: "leaky", components: { text: { schema: { optional: { tone: "string" } }, expand: (e) => ({ ...e, bold: true }) } } });
   await expect(load([{ type: "text", text: "注意", tone: "x" }], leaky)).rejects.toThrow("足したキー tone が、書き換えた後に残った");
@@ -299,7 +299,7 @@ test("schema の型は読める名前で書き、0 を書けるかは数の型�
   const { text, items, ...optional } = types;
   const d = defineComponents({ name: "acme-pad", components: { pad: {
     schema: { required: { text, items }, optional },
-    expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.text, padding: e.pad, fill: e.fill }, ...e.items] }),
+    expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.text, padding: e.pad, backgroundColor: e.fill }, ...e.items] }),
   } } });
   const el = { type: "pad", text: "**x**", items: [{ type: "text", text: "y" }], label: "l", pad: 0, size: 1, tilt: -1, count: -2, step: 1, bold: true, fill: "ACCENT", tags: ["a"] };
   expect((await els([el], d))[0]!.call).toBe("text");
@@ -321,7 +321,7 @@ test("CLI の --components は、プリセットの名前かモジュールの�
   const { main } = await import("../src/cli.ts");
   const dir = mkdtempSync(join(tmpdir(), "od-components-"));
   const deck = join(dir, "p1.json"), mod = join(dir, "square.mjs");
-  writeFileSync(deck, JSON.stringify(page([{ type: "box", fill: "PANEL", h: 1 }])));
+  writeFileSync(deck, JSON.stringify(page([{ type: "box", backgroundColor: "PANEL", h: 1 }])));
   writeFileSync(mod, 'export default { name: "cli-square", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } };\n');
   const shapes = async (...args: string[]) => {
     const logs: string[] = [], log = console.log;
@@ -433,7 +433,7 @@ test("テーマの既定の領域も部品を一度だけ展開し、ページ�
     callout: { schema: { required: { text: "markup" } }, expand: (e, ctx) => {
       calls++;
       ctx.warn("テーマの注意");
-      return { type: "stack", items: [{ type: "text", text: e.text }, { type: "box", h: 0.2, fill: "ACCENT" }] };
+      return { type: "stack", items: [{ type: "text", text: e.text }, { type: "box", h: 0.2, backgroundColor: "ACCENT" }] };
     } },
   } });
   const content = [{ type: "callout", text: "既定の中身" }];

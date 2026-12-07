@@ -9,7 +9,7 @@
    "type": "frame",
    "h": 3.5,
    "items": [
-    {"type": "tag", "id": "a_src", "text": "取り込み", "x": 0, "y": 1.4, "w": 1.4, "h": 0.6, "fill": "INVERSE"},
+    {"type": "tag", "id": "a_src", "text": "取り込み", "x": 0, "y": 1.4, "w": 1.4, "h": 0.6, "backgroundColor": "INVERSE"},
     {"type": "tag", "id": "a_dst", "text": "保存", "x": 4.2, "y": 1.4, "w": 1.4, "h": 0.6},
     {"type": "tag", "id": "a_top", "text": "設定", "x": 2.1, "y": 0, "w": 1.4, "h": 0.5},
     {"type": "tag", "id": "a_bot", "text": "監視", "x": 2.1, "y": 2.9, "w": 1.4, "h": 0.5},
@@ -17,11 +17,11 @@
     {"type": "arrow", "from": "a_top", "to": "a_bot", "label": "読む", "num": 2},
     {"type": "tag", "id": "b_s", "text": "受付", "x": 6.2, "y": 0, "w": 1.2, "h": 0.5},
     {"type": "tag", "id": "b_t", "text": "処理", "x": 9.2, "y": 0, "w": 1.2, "h": 0.5},
-    {"type": "tag", "id": "b_hub", "text": "中継", "x": 7.75, "y": 0.65, "w": 1.1, "h": 0.4, "fill": "PANEL"},
+    {"type": "tag", "id": "b_hub", "text": "中継", "x": 7.75, "y": 0.65, "w": 1.1, "h": 0.4, "backgroundColor": "PANEL"},
     {"type": "arrow", "from": "b_s.bottom", "to": "b_t.bottom", "label": "差し戻し", "num": 4},
     {"type": "tag", "id": "b_p", "text": "要求", "x": 6.2, "y": 2.8, "w": 1.2, "h": 0.6},
-    {"type": "tag", "id": "b_q", "text": "応答", "x": 9.6, "y": 2.8, "w": 1.2, "h": 0.6, "fill": "PANEL"},
-    {"type": "tag", "id": "b_obs", "text": "注記", "x": 7.95, "y": 2.4, "w": 0.6, "h": 0.4, "fill": "CARD"},
+    {"type": "tag", "id": "b_q", "text": "応答", "x": 9.6, "y": 2.8, "w": 1.2, "h": 0.6, "backgroundColor": "PANEL"},
+    {"type": "tag", "id": "b_obs", "text": "注記", "x": 7.95, "y": 2.4, "w": 0.6, "h": 0.4, "backgroundColor": "CARD"},
     {"type": "arrow", "from": "b_p", "to": "b_q", "label": "照会する", "num": 3},
     {"type": "tag", "id": "c1", "text": "出力", "x": 10.75, "y": 0.2, "w": 0.6, "h": 0.5},
     {"type": "tag", "id": "c2", "text": "入力", "x": 11.5, "y": 1.4, "w": 0.6, "h": 0.5},
@@ -31,7 +31,7 @@
   {
    "type": "list",
    "size": "xsmall",
-   "markFill": "MUTED",
+   "markColor": "MUTED",
    "gap": 0.06,
    "items": [
     "1・2: 線の真ん中が交わるので、番号と札が空いた点へ動く。3: 札が「注記」にかかるので動く",

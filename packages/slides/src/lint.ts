@@ -146,6 +146,9 @@ const SAY: Partial<Record<RuleId, [string, string]>> = {
 const say = (k: RuleId, quote: string): string => `${SAY[k]![0]}${quote}。${SAY[k]![1]}`;
 const CONFIDENTIAL = WARN_RULES.find(([k]) => k === "json/confidential")![1];
 const CLAIM_END = /[るうくすつむぶぐただい]$/u;
+/** ページの右上の札のグループの ID（Deck が <ページの ID>_b1・_b2… を付ける） */
+const BADGE_ID = /_b\d+$/;
+// 前の版の kumu は、デッキの name の末尾の機密区分（｜Internal Only・｜Confidential）を著作権表示に付けていた。その版で組んだデッキのフッターも読む
 const COPYRIGHT_FOOTER = /^©\s*\p{Nd}{4}\s+.+?\s+All rights reserved\.(?:\s*｜\s*(?:Internal Only|Confidential))?\s*$/iu;
 const SOURCE_HEAD = /^(出典|Sources?)[：:]/iu;
 const SOURCE_IN = new RegExp(`(?<!${W_CHAR})Sources?\\s*[：:]`, "iu");
@@ -343,7 +346,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   useMono(mono);
   const L = new Lines(o.metrics ?? []);
   const codeIds = new Set(o.codeIds ?? []);
-  const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [];
+  const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [], badgeSecret: number[] = [];
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;
 
   (p.slides ?? []).forEach((s: Dict, k: number) => {
@@ -405,6 +408,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
         }
       let warnedImage = false;
       const up = ups.get(e.objectId);
+      const badge = !!up?.some((g) => BADGE_ID.test(g));
       const framed = !!(up?.length && uid && (ups.get(uid) ?? []).includes(up.at(-1)!)); // 下の塗りと同じグループの文字（角丸の札）
       const notice = shapeText(e);
       const copyrightShape = Math.abs(b[0]! / EMU - copyrightX) < 0.02 && Math.abs(b[1]! / EMU - copyrightY) < 0.02
@@ -430,9 +434,10 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
           if (!st0) continue;
           const copyrightFooter = footer && (COPYRIGHT_FOOTER.test(st0) || crights.has(st0.replace(CLASSIFICATION, "")));
           if (footer && CONFIDENTIAL.test(pt)) footSecret.push(i);
+          if (badge && CONFIDENTIAL.test(pt) && badgeSecret.at(-1) !== i) badgeSecret.push(i);
           const monoPara = para[1].filter(([c]) => strip(c)).every(([, st]) => st.fontFamily === mono);
           if (!copyrightFooter)
-            for (const rule of [...TEXT_RULES, ...WARN_RULES].filter(([k]) => !(footer && k === "json/confidential") && !(monoPara && k === "json/caps-label"))) {
+            for (const rule of [...TEXT_RULES, ...WARN_RULES].filter(([k]) => !((footer || badge) && k === "json/confidential") && !(monoPara && k === "json/caps-label"))) {
               // 和欧の隣接だけは改行を境目にする。他の規則では改行を空白とみなさない。
               const t = rule[0] === "json/ja-latin-space" ? para[1].map(([c]) => c).join("").replaceAll("\v", " ") : pt;
               for (const [k, m] of scan(t, [rule])) hit(k, i, say(k, m), e.objectId);
@@ -563,8 +568,11 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   });
   if (claims.length > CLAIM_MAX)
     hit("json/head-claims", 0, `言い切りの見出しが ${claims.length} 枚（${claims.map((k) => `p${k}`).join(", ")}）。名詞句にし、言い切りは判断を頼むページと数字の結論のページの 2〜3 枚に絞る`);
+  const span = (ps: number[]) => (ps.length === 1 ? `p${ps[0]}` : `p${ps[0]}〜p${ps.at(-1)}`);
+  if (badgeSecret.length)
+    hit("json/confidential", 0, `右上の札に社外秘の表示: ${badgeSecret.length} ページ（${span(badgeSecret)}）。社内向けなら意図どおり。顧客向けなら、その札を外す`);
   if (footSecret.length)
-    hit("json/confidential", 0, `フッターに社外秘の表示: ${footSecret.length} ページ（p${footSecret[0]}〜p${footSecret.at(-1)}）。社内向けなら意図どおり。顧客向けならデッキの name の末尾（Internal Only・Confidential）と著作権表示（--copyright かテーマの copyright）を確認し、社外秘の表示を外す`);
+    hit("json/confidential", 0, `フッターに社外秘の表示: ${footSecret.length} ページ（${span(footSecret)}）。社内向けなら意図どおり。顧客向けなら著作権表示（--copyright かテーマの copyright）から外す。前の版の kumu はデッキの name の末尾（Internal Only・Confidential）をフッターに付けていたので、今の版で組み直すと消える`);
   if (o.local) googleLayer(p, o.local, out);
   return out;
 }

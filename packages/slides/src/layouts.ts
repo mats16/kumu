@@ -1,5 +1,6 @@
 // 名前つきの版面（テーマの pageLayouts）とデッキ全体のフッター（footer）。組み込みの値は、今までの定数（X・W・Y_KICK など）と同じ（docs/slides-layouts.md）。
 import { OdError } from "kumu-core/errors";
+import { emWidth } from "kumu-core/text";
 import { INSET } from "./consts.ts";
 
 /** かたまり（タイトル・出典・会社名・話す人）。x は見えている文字の左端、y は文字の枠の上端（in）。w がなければ、表紙と扉はパターンの幅 */
@@ -13,7 +14,7 @@ export type PageLayout = { extends: Family; title: Block; body?: Body; source?: 
 export type Spot = { x: number; y: number; w: number };
 export type Footer = { copyright: Spot; pageNumber: Spot };
 /** themeFile は、領域の content の画像のパスを解くテーマのファイル（デッキの目印から読んだテーマにはない） */
-export type LayoutDefs = { pageLayouts: Record<string, PageLayout>; footer: Footer; themeFile?: string };
+export type LayoutDefs = { pageLayouts: Record<string, PageLayout>; footer: Footer; badgeSlot: Spot; themeFile?: string };
 
 /** 描くフッターの枠。ページ番号だけは内側の余白がないため、上端をそろえる。 */
 export function footerFrames(f: Footer): Record<keyof Footer, [number, number, number, number]> {
@@ -43,6 +44,24 @@ export const BUILTIN: Record<string, PageLayout> = {
   "image-right": page(X, SIDE_W, { image: { x: HALF, y: 0, w: HALF, h: IMAGE_H } }),
 };
 export const FOOTER: Footer = { copyright: { x: X, y: 7.08, w: 10.73 }, pageNumber: { x: 11.73, y: 7.08, w: 1.0 } };
+/** ページの右上の札の置き場所（本文のページのキッカーの行の右端）。札の文字の大きさ（pt）、高さ・札の間・キッカーとの間（in） */
+export const BADGE_SLOT: Spot = { x: 9.73, y: 0.4, w: 3.0 };
+export const BADGE_PT = 10, BADGE_H = 0.26, BADGE_GAP = 0.08, BADGE_CLEAR = 0.15;
+/** 札の幅（太字の文字の幅に、左右 1 字分と、tag の w: "fit" と同じ余り） */
+export const badgeW = (text: string): number => (emWidth(text, false, true) * BADGE_PT) / 72 + (2 * BADGE_PT) / 72 + 0.06;
+
+/** 札を置き場所の右端にそろえて、左から並べた四角 [x, y, w, h]（in）。入りきらなければ止める。 */
+export function badgeBoxes(slot: Spot, texts: string[], where: string): [number, number, number, number][] {
+  const ws = texts.map(badgeW), need = ws.reduce((a, b) => a + b, 0) + BADGE_GAP * (ws.length - 1);
+  if (need > slot.w + 1e-9)
+    throw new OdError(`${where}: 札が置き場所の幅（テーマの badgeSlot.w ${slot.w} in）に入らない（要る幅 ${need.toFixed(2)} in）。札の文字を短くするか、数を減らすか、テーマの badgeSlot.w を広げる`);
+  let x = slot.x + slot.w - need;
+  return ws.map((w) => {
+    const r: [number, number, number, number] = [x, slot.y, w, BADGE_H];
+    x += w + BADGE_GAP;
+    return r;
+  });
+}
 export const FAMILIES: readonly Family[] = ["page", "cover", "section"];
 /** 版面のかたまりの名前（areas に同じ名前を書けない） */
 const BLOCKS: Record<Family, string[]> = { page: ["title", "body", "source"], cover: ["title", "company", "speaker"], section: ["title"] };
@@ -111,7 +130,7 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string): Pag
 }
 
 /** テーマの pageLayouts と footer を、組み込みと合わせた値にする。読めなければ止める（where はエラーの場所）。 */
-export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown }, where = "テーマ"): LayoutDefs {
+export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown; badgeSlot?: unknown }, where = "テーマ"): LayoutDefs {
   const raw = t.pageLayouts ?? {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new OdError(`${where}.pageLayouts: {"名前": {…}, …} で書く`);
   const ls: Record<string, PageLayout> = { ...BUILTIN };
@@ -139,8 +158,10 @@ export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown }, where
   };
   for (const [k, [x, y, w, h]] of Object.entries(footerFrames(footer)))
     rect({ x, y, w, h }, `${where}.footer.${k}`, ["x", "y", "w", "h"], []);
+  const badgeSlot: Spot = { ...BADGE_SLOT, ...(t.badgeSlot !== undefined ? rect(t.badgeSlot, `${where}.badgeSlot`, ["x", "y", "w"], []) : {}) };
+  rect({ ...badgeSlot, h: BADGE_H }, `${where}.badgeSlot`, ["x", "y", "w", "h"], []);
   const file = (t as { $file?: unknown }).$file;
-  return { pageLayouts: ls, footer, ...(typeof file === "string" ? { themeFile: file } : {}) };
+  return { pageLayouts: ls, footer, badgeSlot, ...(typeof file === "string" ? { themeFile: file } : {}) };
 }
 
 /** 表紙・扉のパターンが選んだ版面の名前を確かめる。 */
@@ -167,12 +188,17 @@ export function layoutWarnings(defs: LayoutDefs): string[] {
   const { copyright: cb, pageNumber: nb } = footerFrames(defs.footer);
   if (hits(cb, nb)) out.push("テーマの footer の copyright と pageNumber が重なる");
   const top = Math.min(cb[1], nb[1]);
+  const badge: [number, number, number, number] = [defs.badgeSlot.x, defs.badgeSlot.y, defs.badgeSlot.w, BADGE_H];
   for (const [name, l] of Object.entries(defs.pageLayouts)) {
     const rs: [string, [number, number, number, number]][] = [];
     if (l.body) rs.push(["body", [l.body.x, l.body.y, l.body.w, l.body.bottom - l.body.y]]);
     if (l.source) rs.push(["source", [l.source.x, l.source.y, l.source.w ?? 0, 0.3]]);
     for (const [k, a] of Object.entries(l.areas)) rs.push([`areas.${k}`, [a.x, a.y, a.w, a.h]]);
     for (const [k, r] of rs) if (r[1] + r[3] > top + 0.001 && (hits(r, cb) || hits(r, nb))) out.push(`テーマの版面 ${publicName(name)} の ${k} が、フッターの行（${top} in から ${cb[3]} in）に重なる`);
+    // 札の行は本文のページのキッカーの行に置く（キッカーは札の手前で縮める）。タイトルの文字に 0.05 in より深くかかれば知らせる
+    const gap = l.extends === "page" ? TITLE_GAP : l.extends === "cover" ? COVER_TITLE_GAP : SECTION_TITLE_GAP;
+    const title: [number, number, number, number] = [l.title.x, snap(l.title.y + gap) + 0.05, l.title.w ?? PAGE_W - l.title.x, 0.45];
+    if (hits(badge, title)) out.push(`テーマの badgeSlot が、版面 ${publicName(name)} のタイトルに重なる。badgeSlot の y を上げるか、版面の title を下げる`);
   }
   return out;
 }

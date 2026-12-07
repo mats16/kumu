@@ -86,7 +86,7 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       # 埋め込む Bun を、取ってくるのではなく、ここで走っている bun に決める（docs/licenses.md）
-      - run: bun build --compile --target=bun-${{ matrix.target }} --compile-executable-path "$(command -v bun)" packages/slides/src/cli.ts --outfile dist/release/kumu-${{ matrix.target }}
+      - run: bun build --compile --target=bun-${{ matrix.target }} --compile-executable-path "$(command -v bun)" packages/cli/src/cli.ts --outfile dist/release/kumu-${{ matrix.target }}
       - name: 埋め込んだ Bun の版と SHA-256 を残す
         run: |
           { echo "kumu-${{ matrix.target }} に埋め込んだ Bun"; echo "revision: $(bun --revision)"; echo "sha256: $(shasum -a 256 "$(command -v bun)" | cut -d' ' -f1)"; } | tee dist/release/bun-runtime-${{ matrix.target }}.txt

@@ -3,7 +3,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { NO_H, NO_SIZE, ROLE_COLOR_NAMES, type RoleColor } from "./consts.ts";
-import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type FieldMap, type FieldType, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
+import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specLabel, specOk, type FieldMap, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "./theme.ts";
 import { sharp } from "./composers/sharp.ts";
@@ -92,7 +92,7 @@ export type Composer = {
 /** quiet に書ける、組み込みの決まりの警告の ID（deck-design の決まり） */
 export const QUIET_RULES = ["slides-visual-018", "slides-visual-024"] as const;
 
-/** schema に書ける型の名前 → SPEC_TYPES の自己説明的な型名 */
+/** schema に書ける型の名前 → SPEC_TYPE の自己説明的な型名 */
 export const SCHEMA_TYPES = Object.freeze({
   string: "string", markup: "markup", number: "number", nonNegativeNumber: "nonNegativeNumber", positiveNumber: "positiveNumber",
   integer: "integer", positiveInteger: "positiveInteger", boolean: "boolean", color: "color", elements: "nonEmptyElements", strings: "strings",
@@ -338,16 +338,15 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       if (has(d.schemas, t) && !used.has(checked)) {
         used.add(checked); // 継いだ composer に渡すときは、消費済みの必須キーを求めない。
         const [need, opt] = d.schemas[t]!;
-        const roles = (ty: FieldType): FieldType => (ty === "color" ? ROLE_COLOR_NAMES : ty);
         if (has(SPEC_EL, t)) { // 今の部品に足したキーだけを確かめる（ほかは組み込みの解釈が確かめる）
           for (const [k, ty] of Object.entries(opt)) {
             if (!has(cur, k)) continue;
             added.add(k);
-            if (!specOk(cur[k], roles(ty)))
-              throw new KumuError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。composer「${d.name}」が足したキー）`, curOrigin ? childOrigin(curOrigin, k) : undefined);
+            if (!specOk(cur[k], ty))
+              throw new KumuError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${specLabel(ty)}。composer「${d.name}」が足したキー）`, curOrigin ? childOrigin(curOrigin, k) : undefined);
           }
         } else {
-          specCheck(cur, [Object.fromEntries(Object.entries(need).map(([k, ty]) => [k, roles(ty)])), Object.fromEntries(Object.entries(opt).map(([k, ty]) => [k, roles(ty)]))],
+          specCheck(cur, [need, opt],
             `${shown()}（${t}）`, _GEO, curOrigin);
         }
       }

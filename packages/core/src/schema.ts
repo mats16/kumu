@@ -7,6 +7,8 @@ export interface SchemaType<T = unknown> {
   readonly label: string;
   readonly check: (v: unknown) => v is T;
   readonly jsonSchema?: () => Record<string, unknown>;
+  /** 合わない値 v の直し方（label より具体的に言えるときだけ返す） */
+  readonly explain?: (v: unknown) => string | undefined;
 }
 
 export type Infer<S> = S extends SchemaType<infer T> ? T : never;
@@ -190,7 +192,8 @@ export function validateObject<R extends ObjectFields, O extends ObjectFields>(
     const schema = known[k]!;
     if (!schema.check(v)) {
       const keyOrigin = origin ? childOrigin(origin, k) : undefined;
-      throw new KumuError(`${opts.loc}.${k}: ${showValue(v)} は書けない（${schema.label}）`, keyOrigin);
+      const why = schema.explain?.(v);
+      throw new KumuError(`${opts.loc}.${k}: ${why ?? `${showValue(v)} は書けない（${schema.label}）`}`, keyOrigin);
     }
   }
   return value as InferObject<R, O>;

@@ -125,6 +125,8 @@ const renderer = createRenderer({
 
 `mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
 
+Full screen is available only where the page may go full screen; otherwise the menu has no 全画面 and F does nothing. A WKWebView needs `WKPreferences.isElementFullscreenEnabled = true`; an iframe needs `allow="fullscreen"`.
+
 To draw pages yourself without the viewer, use the renderer directly. Wait for `ready` first; drawing before the fonts load decides lines from estimated widths and says so in `warnings`.
 
 ```ts

@@ -103,6 +103,37 @@ test.skipIf(!existsSync(CHROME))("ドラッグ中に書体がそろったら両�
   });
 }, 60_000);
 
+test.skipIf(!existsSync(CHROME))("全画面にできない埋め込みでは項目を出さず F を取らない。断られた要求は捕まえる", async () => {
+  await inBrowser(async (mount) => {
+    const check = (ok: boolean, message: string) => { if (!ok) throw new Error(message); };
+    const renderer = { ready: async () => ({}), pageCount: () => 1,
+      renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }) };
+    let unhandled = 0;
+    addEventListener("unhandledrejection", (e) => { unhandled++; e.preventDefault(); });
+    const tryCase = (enabled: boolean, request: unknown) => {
+      Object.defineProperty(document, "fullscreenEnabled", { configurable: true, get: () => enabled });
+      const root = document.createElement("div");
+      document.body.append(root);
+      Object.defineProperty(root, "requestFullscreen", { configurable: true, value: request });
+      const viewer = mount(root, { slides: [{}] }, { renderer });
+      const event = new KeyboardEvent("keydown", { key: "f", bubbles: true, cancelable: true });
+      root.dispatchEvent(event);
+      const shown = root.querySelector('[role="menu"]')!.textContent!.includes("全画面");
+      viewer.destroy(); root.remove();
+      return { shown, taken: event.defaultPrevented };
+    };
+    let a = tryCase(false, () => Promise.resolve());
+    check(!a.shown && !a.taken, "文書が全画面を許さないとき");
+    a = tryCase(true, undefined);
+    check(!a.shown && !a.taken, "要素に requestFullscreen がないとき");
+    let asked = 0;
+    a = tryCase(true, () => { asked++; return Promise.reject(new TypeError("denied")); });
+    check(a.shown && a.taken && asked === 1, "全画面にできるときは項目を出し F で求める");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    check(unhandled === 0, "断られた要求を捕まえる");
+  });
+}, 60_000);
+
 test.skipIf(!existsSync(CHROME))("操作ボタンの Space を奪わず、メニューと色の窓に入り、閉じると戻る", async () => {
   await inBrowser((mount) => {
     const root = document.getElementById("root")!;

@@ -1,10 +1,11 @@
-// 利用者が足せる組み方（custom components）。JSON の部品を、組む前に今の JSON の部品へ書き換える（skills/kumu-slides-custom-components/references/api.md）。
-// 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は custom components によらない。
+// 組み方（composer）。ページの装飾と JSON の部品を、組む前に組み込みの JSON へ書き換える（skills/kumu-slides-composers/references/api.md）。
+// 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は composer によらない。
 import { OdError } from "kumu-core/errors";
 import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
 import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type SpecEl, type Ty, type Types } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { hexOf, state } from "./theme.ts";
+import { sharp } from "./composers/sharp.ts";
 
 /** JSON に書く形の部品（{"type": …, …}）。色は役割の名前（ACCENT など）で書く */
 export type ElementJson = { type: string; [key: string]: any };
@@ -16,10 +17,13 @@ type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO
   & (K extends (typeof NO_ESC)[number] ? {} : { raw?: Record<string, unknown> });
 type Builtin<K extends keyof SpecEl> = { type: K } & { -readonly [k in keyof SpecEl[K][0]]: Value<SpecEl[K][0][k]> } & { -readonly [k in keyof SpecEl[K][1]]?: Value<SpecEl[K][1][k]> } & Common<K>;
 /** 組み込みの部品だけの ElementJson。expand が新しく書く部品に satisfies で付けると、キーの書き間違い（fontSzie）を tsc が止める。
- * 返り値の型にはしない: 継いだ custom components が使うキーを付けて返すこともあるため */
+ * 返り値の型にはしない: 継いだ composer が使うキーを付けて返すこともあるため */
 export type BuiltinElementJson = { [K in keyof SpecEl]: Builtin<K> }[keyof SpecEl];
 
-/** expand が読めるもの。テーマの値は読むだけ */
+/** 直前の章の扉の情報 */
+export type Chapter = { readonly num: string; readonly title: string };
+
+/** expand が読めるもの。テーマの値と章の情報は読むだけ */
 export type ExpandContext = {
   /** 書き換える部品の、元の JSON の場所（spec[0].body[1]、p3.json.body[0]） */
   readonly loc: string;
@@ -29,35 +33,61 @@ export type ExpandContext = {
     /** 色の役割の名前 → 6 桁の色（# なし） */
     readonly colors: Readonly<Record<string, string>>;
   };
+  /** 直前の章の扉（最初の扉より前は null） */
+  readonly chapter: Chapter | null;
   /** 組むときの警告（json/build）に出す。場所は部品の場所を付ける */
   warn(message: string): void;
 };
 
+/** page.expand が受け取り・返せるページの装飾キー */
+export const PAGE_CHROME_KEYS = ["kicker", "takeaway", "badges", "badgePlacement", "pageLayout"] as const;
+const PAGE_CHROME_SET: ReadonlySet<string> = new Set(PAGE_CHROME_KEYS);
+
+export type PageType = "page" | "cover" | "divider" | "blank";
+
+/** page.expand が受け取り・返すページの装飾（ページ本文やタイトルは渡さない） */
+export type PageChrome = {
+  kicker?: string | { text?: string; num?: string; placement?: "title" | "corner" };
+  takeaway?: string | { text: string; subtitle?: string; shape?: "rectangle" | "round-rectangle" };
+  badges?: { text: string; backgroundColor?: RoleColor }[];
+  badgePlacement?: "slot" | "corner";
+  pageLayout?: string;
+};
+
+/** page.expand が読める文脈 */
+export type PageExpandContext = ExpandContext & {
+  /** このページの種別 */
+  readonly pageType: PageType;
+};
+
 export type Component = {
-  /** 書けるキー。required は要るキー、optional は書けるキー。型は SCHEMA_TYPES の名前（"string"・"markup"・"nonNegativeNumber"・"color" など。skills/kumu-slides-custom-components/references/api.md）か、選ぶ値の並び。
+  /** 書けるキー。required は要るキー、optional は書けるキー。型は SCHEMA_TYPES の名前（"string"・"markup"・"nonNegativeNumber"・"color" など。skills/kumu-slides-composers/references/api.md）か、選ぶ値の並び。
    * 新しい部品には id・x・y・w・h を共通の側が足す。今の部品に書くと、足したキーになる（expand の中で使い切る） */
   schema?: { required?: Readonly<Record<string, SchemaType>>; optional?: Readonly<Record<string, SchemaType>> };
-  /** 部品を、今の JSON の部品（の木）に書き換える。同じ部品に同じ結果を返す。同じ種類を返すと、継いだ custom components か組み込みの部品が受け取る */
+  /** 部品を、今の JSON の部品（の木）に書き換える。同じ部品に同じ結果を返す。同じ種類を返すと、継いだ composer か組み込みの部品が受け取る */
   expand: (e: ElementJson, ctx: ExpandContext) => ElementJson;
 };
 
-export type CustomComponents = {
-  /** Google のデッキ（appProperties の kumu_components）に残す名前。英数字と . _ - */
+export type PageComposer = {
+  /** ページの装飾（PageChrome）を書き換える。継いだ composer のものも子 → 親の順に通る */
+  expand: (p: PageChrome, ctx: PageExpandContext) => PageChrome;
+};
+
+export type Composer = {
+  /** Google のデッキ（appProperties の kumu_composer）に残す名前。英数字と . _ - */
   name: string;
-  /** 継ぐ custom components（プリセットの名前か custom components）。書かなければ default */
-  extends?: string | CustomComponents;
-  /** この custom components では当てはまらない、組み込みの決まりの警告を止める（QUIET_RULES） */
+  /** 継ぐ composer（組み込みの名前か composer）。書かなければ default */
+  extends?: string | Composer;
+  /** この composer では当てはまらない、組み込みの決まりの警告を止める（QUIET_RULES） */
   quiet?: readonly string[];
   /** 部品の種類 → 書き換え */
   components?: Readonly<Record<string, Component>>;
+  /** ページの装飾（PageChrome）の書き換え */
+  page?: PageComposer;
 };
 
 /** quiet に書ける、組み込みの決まりの警告の ID（deck-design の決まり） */
 export const QUIET_RULES = ["slides-visual-018", "slides-visual-024"] as const;
-
-const DEFAULT: CustomComponents = Object.freeze({ name: "default", components: Object.freeze({}) });
-/** プリセット（このリポジトリの custom components）。2 つ目を足すときは src/custom-components/<名前>.ts に置いてここに並べる */
-export const PRESETS: Readonly<Record<string, CustomComponents>> = Object.freeze({ default: DEFAULT });
 
 /** schema に書ける型の名前 → 中の型の名前（spec/schema.ts の SPEC_TYPES） */
 export const SCHEMA_TYPES = Object.freeze({
@@ -72,35 +102,49 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const CONTAINER = new Set(["row", "stack", "grid", "frame"]);
 const GEO = ["x", "y", "w", "h"] as const;
 
-/** 組むときに使う形: 継ぐ順（自分が先）に並べた部品の書き換え */
-export type ResolvedComponents = { name: string; layers: Readonly<Record<string, Component>>[]; quiet: ReadonlySet<string>; schemas: Record<string, Schema> };
+const DEFAULT: Composer = Object.freeze({ name: "default", components: Object.freeze({}) });
+const BUILTIN_MAP: Record<string, Composer> = { default: DEFAULT };
 
-const fail = (d: string, msg: string): never => {
-  throw new OdError(`custom components「${d}」: ${msg}`);
+/** 組むときに使う形: 継ぐ順（自分が先）に並べた部品とページの書き換え */
+export type ResolvedComposer = {
+  name: string;
+  layers: Readonly<Record<string, Component>>[];
+  pageLayers: { name: string; expand: PageComposer["expand"] }[];
+  quiet: ReadonlySet<string>;
+  schemas: Record<string, Schema>;
 };
 
-/** custom components を確かめて返す（型のある書き方の入口。渡さなくても loadDeck・compileDeck が確かめる） */
-export function defineComponents<T extends CustomComponents>(d: T): T {
+const fail = (d: string, msg: string): never => {
+  throw new OdError(`composer「${d}」: ${msg}`);
+};
+
+/** composer を確かめて返す（型のある書き方の入口。渡さなくても loadDeck・compileDeck が確かめる） */
+export function defineComposer<T extends Composer>(d: T): T {
   check(d, new Set());
   return d;
 }
 
-function check(d: unknown, seen: Set<unknown>): asserts d is CustomComponents {
-  if (!isDict(d)) throw new OdError(`custom components は {"name": …, "components": {…}} のオブジェクトで渡す（${typeof d}）`);
+function check(d: unknown, seen: Set<unknown>): asserts d is Composer {
+  if (!isDict(d)) throw new OdError(`composer は {"name": …, "components": {…}} のオブジェクトで渡す（${typeof d}）`);
   const name = typeof d.name === "string" ? d.name : "";
   if (!NAME.test(name)) fail(name || "?", `name は英数字で始まる 64 字までの英数字と . _ -（Google のデッキに残す）: ${JSON.stringify(d.name)}`);
-  if (has(PRESETS, name) && PRESETS[name] !== d) fail(name, `name はプリセットの名前と同じにできない（${Object.keys(PRESETS).join("・")}）。プリセットを変えるなら extends: "${name}" で継いで別の名前を付ける`);
+  if (has(BUILTIN_MAP, name) && BUILTIN_MAP[name] !== d) fail(name, `name は組み込みの composer の名前と同じにできない（${Object.keys(BUILTIN_MAP).join("・")}）。組み込みを変えるなら extends: "${name}" で継いで別の名前を付ける`);
   if (seen.has(d)) fail(name, "extends が自分に戻る");
   seen.add(d);
-  const bad = Object.keys(d).filter((k) => !["name", "extends", "quiet", "components"].includes(k));
-  if (bad.length) fail(name, `知らないキー ${bad.join(", ")}（書けるもの: name・extends・quiet・components）`);
+  const bad = Object.keys(d).filter((k) => !["name", "extends", "quiet", "components", "page"].includes(k));
+  if (bad.length) fail(name, `知らないキー ${bad.join(", ")}（書けるもの: name・extends・quiet・components・page）`);
   if (d.extends !== undefined && typeof d.extends !== "string") check(d.extends, seen);
-  if (typeof d.extends === "string" && !has(PRESETS, d.extends)) fail(name, `extends のプリセット「${d.extends}」はない（${Object.keys(PRESETS).join("・")}）`);
-  const inherited = new Set<string>(); // 継いだ custom components が schema を書いた新しい部品（包むだけなら schema は要らない）
-  for (let x = d.extends; x !== undefined; x = typeof x === "string" ? PRESETS[x]?.extends : x.extends)
-    for (const [t, el] of Object.entries((typeof x === "string" ? PRESETS[x]?.components : (x as CustomComponents).components) ?? {})) if (isDict(el) && el.schema) inherited.add(t);
+  if (typeof d.extends === "string" && !has(BUILTIN_MAP, d.extends)) fail(name, `extends の composer「${d.extends}」はない（組み込み: ${Object.keys(BUILTIN_MAP).join("・")}）`);
+  const inherited = new Set<string>(); // 継いだ composer が schema を書いた新しい部品（包むだけなら schema は要らない）
+  for (let x = d.extends; x !== undefined; x = typeof x === "string" ? BUILTIN_MAP[x]?.extends : x.extends)
+    for (const [t, el] of Object.entries((typeof x === "string" ? BUILTIN_MAP[x]?.components : (x as Composer).components) ?? {})) if (isDict(el) && el.schema) inherited.add(t);
   for (const q of (d.quiet ?? []) as unknown[])
     if (!(QUIET_RULES as readonly unknown[]).includes(q)) fail(name, `quiet に書けるのは ${QUIET_RULES.join("・")}: ${JSON.stringify(q)}`);
+  if (d.page !== undefined) {
+    if (!isDict(d.page) || typeof d.page.expand !== "function") fail(name, "page: expand(p, ctx) を書く（ページの装飾を書き換える関数）");
+    const extra = Object.keys(d.page).filter((k) => k !== "expand");
+    if (extra.length) fail(name, `page: 知らないキー ${extra.join(", ")}（書けるもの: expand）`);
+  }
   if (d.components !== undefined && !isDict(d.components)) fail(name, "components は 部品の種類 → {expand, schema} のオブジェクト");
   for (const [t, el] of Object.entries((d.components ?? {}) as Obj)) {
     const at = `components.${t}`;
@@ -125,17 +169,23 @@ function check(d: unknown, seen: Set<unknown>): asserts d is CustomComponents {
   }
 }
 
-/** 名前か custom components を、組む形にする。書かなければ default */
-export function resolveComponents(d: string | CustomComponents | undefined): ResolvedComponents {
+BUILTIN_MAP.sharp = Object.freeze(defineComposer(sharp));
+/** 組み込みの composer。追加するときは src/composers/<名前>.ts に置いてここに並べる */
+export const BUILTIN_COMPOSERS: Readonly<Record<string, Composer>> = Object.freeze(BUILTIN_MAP);
+
+/** 名前か composer を、組む形にする。書かなければ default */
+export function resolveComposer(d: string | Composer | undefined): ResolvedComposer {
   if (d === undefined) d = DEFAULT;
   if (typeof d === "string") {
-    if (!has(PRESETS, d)) throw new OdError(`custom components「${d}」はない（プリセット: ${Object.keys(PRESETS).join("・")}）。自分の custom components は、API なら defineComponents で作ったオブジェクトを、CLI なら --components にモジュールのパスを渡す`);
-    d = PRESETS[d]!;
+    if (!has(BUILTIN_COMPOSERS, d)) throw new OdError(`composer「${d}」はない（組み込み: ${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer は、API なら defineComposer で作ったオブジェクトを、CLI なら --composer にモジュールのパスを渡す`);
+    d = BUILTIN_COMPOSERS[d]!;
   }
   check(d, new Set());
-  const layers: Readonly<Record<string, Component>>[] = [], quiet = new Set<string>(), schemas: Record<string, Schema> = {};
-  for (let x: string | CustomComponents | undefined = d; x !== undefined; x = typeof x === "string" ? PRESETS[x]!.extends : x.extends) {
-    const o: CustomComponents = typeof x === "string" ? PRESETS[x]! : x;
+  const layers: Readonly<Record<string, Component>>[] = [], pageLayers: { name: string; expand: PageComposer["expand"] }[] = [];
+  const quiet = new Set<string>(), schemas: Record<string, Schema> = {};
+  for (let x: string | Composer | undefined = d; x !== undefined; x = typeof x === "string" ? BUILTIN_COMPOSERS[x]!.extends : x.extends) {
+    const o: Composer = typeof x === "string" ? BUILTIN_COMPOSERS[x]! : x;
+    if (o.page) pageLayers.push({ name: o.name, expand: o.page.expand });
     const els = o.components ?? {};
     if (Object.keys(els).length) layers.push(els);
     for (const q of o.quiet ?? []) quiet.add(q);
@@ -147,7 +197,7 @@ export function resolveComponents(d: string | CustomComponents | undefined): Res
       } else schemas[t] = [specTypes(el.schema.required), specTypes(el.schema.optional)];
     }
   }
-  return { name: d.name, layers, quiet, schemas };
+  return { name: d.name, layers, pageLayers, quiet, schemas };
 }
 
 /** 書き換えで場所が変わった部品の、元の場所。from は、その部品を生んだ部品の種類（生んだ部品なら） */
@@ -205,15 +255,56 @@ function paths(v: unknown, at: string, out: Map<object, string>): void {
 const countId = (v: unknown, id: unknown): number =>
   Array.isArray(v) ? v.reduce((n: number, x) => n + countId(x, id), 0) : isDict(v) ? (v.id === id ? 1 : 0) + Object.entries(v).reduce((n, [k, x]) => n + (v.type === "code" && k === "json" ? 0 : countId(x, id)), 0) : 0;
 
-/** ページ・テーマの領域（か部品 1 つのファイル）の部品を custom components で書き換える。色は役割の名前のまま（fromRoleColors の前）。
+const themeCtx = (): ExpandContext["theme"] => Object.freeze({
+  cornerRadius: state.radius,
+  colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(ROLE_COLORS[r]![0]))]))),
+});
+
+/** ページの装飾（PageChrome）だけを composer の page.expand（子 → 親）で書き換える。色は役割の名前のまま。
+ * 渡すのは許可キーだけの独立コピーなので、ページ本文やタイトルへの破壊的変更は構造的に起きない。 */
+export function expandPage(body: Obj, where: string, pageType: PageType, d: ResolvedComposer, chapter: Chapter | null = null): { body: Obj; warns: string[] } {
+  if (!d.pageLayers.length) return { body, warns: [] };
+  const warns: string[] = [];
+  const theme = themeCtx();
+  const ctx: PageExpandContext = Object.freeze({
+    loc: where,
+    theme,
+    chapter,
+    pageType,
+    warn: (m: string) => void warns.push(`${where}（${pageType}）: ${m}`),
+  });
+  let chrome: PageChrome = {};
+  for (const k of PAGE_CHROME_KEYS) if (has(body, k) && body[k] !== undefined) chrome[k] = structuredClone(body[k]);
+  for (const layer of d.pageLayers) {
+    let out: unknown;
+    try {
+      out = layer.expand(chrome, ctx);
+    } catch (x) {
+      if (x instanceof OdError) throw new OdError(`${where}（${pageType}）: ${x.message}`);
+      throw new OdError(`${where}（${pageType}）: composer「${layer.name}」の page.expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
+    }
+    if (!isDict(out))
+      throw new OdError(`${where}（${pageType}）: composer「${layer.name}」の page.expand はオブジェクトを返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
+    const bad = Object.keys(out).filter((k) => !PAGE_CHROME_SET.has(k));
+    if (bad.length)
+      throw new OdError(`${where}（${pageType}）: composer「${layer.name}」の page.expand は ${PAGE_CHROME_KEYS.join("・")} だけ返せる（返したキー: ${bad.join(", ")}）`);
+    chrome = out as PageChrome;
+  }
+  const next: Obj = { ...body };
+  for (const k of PAGE_CHROME_KEYS) delete next[k];
+  for (const k of PAGE_CHROME_KEYS) if (has(chrome, k) && chrome[k] !== undefined) next[k] = chrome[k];
+  return { body: next, warns };
+}
+
+/** ページ・テーマの領域（か部品 1 つのファイル）の部品を composer で書き換える。色は役割の名前のまま（fromRoleColors の前）。
  * 場所は SpecPage と同じに数える（body[i]・areas.<名前>[i]・items[i]）。部品 1 つのファイルは、型のないページの body[0] に置かれる */
-export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComponents): { body: Obj; origins: Origins } {
+export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComposer, chapter: Chapter | null = null): { body: Obj; origins: Origins } {
   const origins = new Origins(where);
   if (!d.layers.length && !Object.keys(d.schemas).length) return { body, origins };
   const orig = new Map<object, string>();
   if (element) paths(body, `${where}.body[0]`, orig);
   else paths(body, where, orig);
-  const theme = { cornerRadius: state.radius, colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(ROLE_COLORS[r]![0]))]))) };
+  const theme = themeCtx();
 
   type Gen = { loc: string; from: string; at: string };
   const node = (e: unknown, at: string, used: Set<string>, gen: Gen | null, ancestors: ReadonlySet<object> = new Set()): unknown => {
@@ -236,14 +327,14 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       if (typeof t !== "string") break;
       const checked = `schema\0${t}`;
       if (has(d.schemas, t) && !used.has(checked)) {
-        used.add(checked); // 継いだ custom components に渡すときは、消費済みの必須キーを求めない。
+        used.add(checked); // 継いだ composer に渡すときは、消費済みの必須キーを求めない。
         const [need, opt] = d.schemas[t]!;
         const roles = (ty: Ty): Ty => (ty === "c" ? ROLE_COLOR_NAMES : ty);
         if (has(SPEC_EL, t)) { // 今の部品に足したキーだけを確かめる（ほかは組み込みの解釈が確かめる）
           for (const [k, ty] of Object.entries(opt)) {
             if (!has(cur, k)) continue;
             added.add(k);
-            if (!specOk(cur[k], roles(ty))) throw new OdError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。custom components「${d.name}」が足したキー）`);
+            if (!specOk(cur[k], roles(ty))) throw new OdError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。composer「${d.name}」が足したキー）`);
           }
         } else {
           specCheck(cur, [Object.fromEntries(Object.entries(need).map(([k, ty]) => [k, roles(ty)])), Object.fromEntries(Object.entries(opt).map(([k, ty]) => [k, roles(ty)]))],
@@ -256,19 +347,19 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       const here = shown();
       let out: unknown;
       try {
-        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, warn: (m: string) => void origins.warns.push(`${here}（${t}）: ${m}`) });
+        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, chapter, warn: (m: string) => void origins.warns.push(`${here}（${t}）: ${m}`) });
       } catch (x) {
         if (x instanceof OdError) throw new OdError(`${here}（${t}）: ${x.message}`);
-        throw new OdError(`${here}（${t}）: custom components「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
+        throw new OdError(`${here}（${t}）: composer「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
       }
       if (!isDict(out) || typeof out.type !== "string")
-        throw new OdError(`${here}（${t}）: custom components「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
+        throw new OdError(`${here}（${t}）: composer「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
       if (out === cur) continue;
       const carried: Obj = { ...out };
       for (const k of GEO) if (has(cur, k) && !has(out, k)) carried[k] = cur[k];
       if (has(cur, "id")) {
         const n = countId(out, cur.id);
-        if (n > 1) throw new OdError(`${here}（${t}）: custom components「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`);
+        if (n > 1) throw new OdError(`${here}（${t}）: composer「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`);
         if (n === 0) carried.id = cur.id;
       }
       if (!gen) gen = { loc: mine ?? at, from: e.type as string, at };
@@ -277,10 +368,10 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
     }
     const t = cur.type;
     if (typeof t === "string" && !has(SPEC_EL, t))
-      throw new OdError(`${shown()}（${t}）: ` + (d.layers.some((l) => has(l, t)) ? `custom components「${d.name}」の書き換えが、また ${t} を返した（expand は今の部品 ${Object.keys(SPEC_EL).join("・")} を返す）`
-        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。custom components「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`));
+      throw new OdError(`${shown()}（${t}）: ` + (d.layers.some((l) => has(l, t)) ? `composer「${d.name}」の書き換えが、また ${t} を返した（expand は今の部品 ${Object.keys(SPEC_EL).join("・")} を返す）`
+        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。composer「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`));
     const left = [...added].filter((k) => has(cur, k));
-    if (left.length) throw new OdError(`${shown()}（${t}）: custom components「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`);
+    if (left.length) throw new OdError(`${shown()}（${t}）: composer「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`);
     if (typeof t === "string" && CONTAINER.has(t) && Array.isArray(cur.items)) {
       const items = cur.items.map((c: unknown, k: number) => node(c, `${at}.items[${k}]`, new Set(used), gen, ancestors));
       if (items.some((c: unknown, k: number) => c !== cur.items[k])) cur = { ...cur, items };

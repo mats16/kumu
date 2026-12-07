@@ -3,7 +3,7 @@
  "kind": "page",
  "kicker": "手順",
  "title": "作ってから渡すまでの 4 段",
- "lead": "スキル kumu-slides-custom-components が、この順で進める",
+ "lead": "スキル kumu-slides-composers が、この順で進める",
  "body": [
   {
    "type": "row",
@@ -32,7 +32,7 @@
      "num": 4,
      "title": "渡す",
      "backgroundColor": "ACCENT_SOFT",
-     "text": "- components.ts\n- 見本のデッキ"
+     "text": "- composer.ts\n- 見本のデッキ"
     }
    ]
   },
@@ -42,5 +42,5 @@
    "text": "名前は組んだ Google のデッキに残るので変えない。既存のデッキの見た目が変わる既定は、先に使う人に聞く"
   }
  ],
- "source": "[skills/kumu-slides-custom-components](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-custom-components/SKILL.md)"
+ "source": "[skills/kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"
 }

@@ -40,7 +40,7 @@ export const DECK_PARAMS: Record<string, string[]> = {
   text: ["x", "y", "w", "h", "parts", "size", "color", "bold", "align", "valign", "spacing", "fill", "line", "bullets", "kind", "fit", "radius", "edge", "pad", "gap", "dash", "weight", "mono", "wide"],
   num: ["n", "cx", "cy", "size", "fill", "shape"],
   label: ["v", "x", "y", "w", "h", "fill", "color", "size", "bold", "align", "kind", "radius", "pad", "mono"],
-  code: ["x", "y", "w", "h", "lines", "hot", "size"],
+  code: ["x", "y", "w", "h", "lines", "hot", "size", "kind"],
   card: ["x", "y", "w", "h", "head", "body", "items", "fill", "line", "step", "bullets", "corner", "size", "head_size", "edge", "edge_color"],
   table: ["x", "y", "widths", "rows", "size", "row_h", "header", "first_col", "zebra", "align", "mono_cols", "fills", "vlines", "valign", "borders"],
   arrow: ["x1", "y1", "x2", "y2", "color", "head", "dash", "weight", "link", "bent"],
@@ -144,7 +144,7 @@ export class SpecPage {
   lines: Line[] = [];
   numbered: [Obj, string, Pt[], string][] = [];
 
-  /** custom components が止めた、組み込みの決まりの警告の ID（custom-components.ts の QUIET_RULES） */
+  /** composer が止めた、組み込みの決まりの警告の ID（composer.ts の QUIET_RULES） */
   quiet: ReadonlySet<string> = new Set();
 
   /** code の src で読んだファイル（serve が見張る） */
@@ -638,7 +638,7 @@ export class SpecPage {
         if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true))) > 2)
           this.warns.push(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
         this.emit("text", l, null, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
-          parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? SUB : null, dash: tbd });
+          parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? SUB : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
       }
       top += rh;
     });
@@ -1270,7 +1270,7 @@ export class SpecPage {
           + "背の高いカードと同じ行に置かない、文字を減らす、shape を外すのどれかにする"
           : `${loc}（card）: 角丸の丸み（テーマの cornerRadius ${fixed(diameter / 2)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
     }
-    if (e.shape === "rectangle" && kind !== "card" && (truth(fill) || kind === "tag") && !this.quiet.has("slides-visual-018"))
+    if (e.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("slides-visual-018"))
       this.warns.push(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す`);
     if (kind === "text" || kind === "tag") {
       const [s, bul] = kind === "text" ? specBullets(e.text, `${loc}（text）`) : [e.text as string, false];
@@ -1301,7 +1301,7 @@ export class SpecPage {
     if (kind === "stat") {
       const [parts, kw] = this.statParts(e);
       this.index.push([loc, specPlain(parts)]);
-      return this.emit("text", loc, e, { x, y, w, h, parts, size: 11, valign: "MIDDLE", spacing: 110, gap: 2, pad: STAT_PAD, align: ALIGN[e.align ?? "left"], ...kw });
+      return this.emit("text", loc, e, { x, y, w, h, parts, size: 11, valign: "MIDDLE", spacing: 110, gap: 2, pad: STAT_PAD, align: ALIGN[e.align ?? "left"], ...kw, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
     }
     if (kind === "card") {
       if ((e.align || e.valign) && !this.mark(e)) throw new OdError(`${loc}（card）: align・valign は、印（icon・num・image）のあるカードで使う`);
@@ -1318,7 +1318,7 @@ export class SpecPage {
     }
     if (kind === "code") {
       this.index.push([loc, (e.title ?? "") + e.code]);
-      return this.emit("code", loc, e, { x, y, w, h, lines: e.code.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}) });
+      return this.emit("code", loc, e, { x, y, w, h, lines: e.code.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}), ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
     }
     if (kind === "table") {
       const [ws, rows] = this.tableCells(e, w, loc);

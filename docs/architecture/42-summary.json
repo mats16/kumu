@@ -25,7 +25,7 @@
     },
     {
      "title": "足せる部品",
-     "text": "custom components が組む前に JSON を書き換え、レイアウトと一致はそのまま効く"
+     "text": "composer が組む前に JSON を書き換え、レイアウトと一致はそのまま効く"
     }
    ]
   }

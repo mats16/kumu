@@ -45,7 +45,7 @@
  ],
  "takeaway": {
   "text": "止まる場所は、いつも元の JSON の場所",
-  "subtitle": "custom components が生んだ部品でも、生んだ元の部品を指す"
+  "subtitle": "composer が生んだ部品でも、生んだ元の部品を指す"
  },
  "source": "[fixtures/slides/schema.json](https://github.com/mats16/kumu/blob/main/fixtures/slides/schema.json)"
 }

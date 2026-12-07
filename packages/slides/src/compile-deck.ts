@@ -10,7 +10,7 @@ import { SpecSourceError, type SpecSources } from "./spec/files.ts";
 import type { Presentation, ResolveImage } from "./svg.ts";
 
 export type { DeckInput, Diagnostic, Presentation, ResolveImage };
-export { defineComponents, QUIET_RULES, type CustomComponents, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext } from "./custom-components.ts";
+export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "./composer.ts";
 
 export type CompileOptions = Omit<LoadOpts, "run">;
 export type Compiled = {

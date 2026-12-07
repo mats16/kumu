@@ -1,6 +1,6 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 27-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 29-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
 
 The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
 
@@ -43,7 +43,11 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
  "source": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker`, `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (string or `{"text", "subtitle"}`), `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
+
+Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
+
+![sharp](../examples/gallery/images/sharp.webp)
 
 ### `cover`
 
@@ -56,7 +60,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
  "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
 ```
 
-Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`.
+Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required, string only), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
 ### `divider`
 
@@ -68,7 +72,7 @@ A chapter divider. [divider.json](../examples/gallery/divider.json)
 {"apiVersion": "slides/v1", "kind": "page", "type": "divider", "num": "01", "title": "部品と並べ方", "subtitle": "文字・カード・数字・表・図"}
 ```
 
-Keys: `num` (required, a string such as `"01"`), `title` (required), `badges`, `subtitle`, `variant`, `speakerNotes`, `authorNotes`, `areas`, `background`.
+Keys: `num` (required, a string such as `"01"`), `title` (required), `badges`, `subtitle`, `variant`, `speakerNotes`, `authorNotes`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
 ### `blank`
 
@@ -81,7 +85,7 @@ A free page without a title, for a full-page diagram or statement. [slide.json](
  "body": [{"type": "text", "text": "{28:**濃い地の型のないページ**}"}]}
 ```
 
-Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. On a dark `backgroundColor`, text without a fill turns white on its own.
+Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
 
 ### `spotlight`
 
@@ -207,7 +211,7 @@ One big number with its unit and what it counts. [stat.json](../examples/gallery
   {"type": "stat", "value": "3", "unit": "部署", "caption": "使っている部署", "backgroundColor": "PANEL"}]}
 ```
 
-Keys: `value` (required, a string or a number), `unit` (half the size of the number), `caption` (what it counts), `subtitle`, `fontSize` (pt of the number), `color` (the number), `backgroundColor`, `borderColor`, `align` (`left`/`center`).
+Keys: `value` (required, a string or a number), `unit` (half the size of the number), `caption` (what it counts), `subtitle`, `fontSize` (pt of the number), `color` (the number), `backgroundColor`, `borderColor`, `align` (`left`/`center`). Per-element override / composer target (normally omitted): `shape` (`rectangle`/`round-rectangle`).
 
 ## Lists and marks
 
@@ -272,11 +276,11 @@ Code or a terminal session. Same page as `table` above.
 Show a file or a JSON value instead of escaping it into a string:
 
 ```json
-{"type": "code", "src": "examples/components.ts", "lines": [5, 20], "title": "components.ts"}
+{"type": "code", "src": "examples/composer.ts", "lines": [5, 20], "title": "composer.ts"}
 {"type": "code", "json": {"type": "row", "arrows": true, "items": [{"type": "card", "text": "- 型をそろえる"}]}}
 ```
 
-Keys: exactly one of `code` (the code as is, no markup), `src` (a UTF-8 file, resolved from the folder of the page's JSON file like an image `src`), or `json` (any JSON value, shown with 2-space indent); `lines` (`[first, last]`, 1-based and inclusive, only with `src`; default the whole file), `highlightLines` (1-based lines in accent bold, counted from the first shown line), `fontSize`, `title` (draws a terminal window; lines starting with `$ ` are commands, others output).
+Keys: exactly one of `code` (the code as is, no markup), `src` (a UTF-8 file, resolved from the folder of the page's JSON file like an image `src`), or `json` (any JSON value, shown with 2-space indent); `lines` (`[first, last]`, 1-based and inclusive, only with `src`; default the whole file), `highlightLines` (1-based lines in accent bold, counted from the first shown line), `fontSize`, `title` (draws a terminal window; lines starting with `$ ` are commands, others output). Per-element override / composer target (normally omitted): `shape` (`rectangle`/`round-rectangle`; applies to both the frame and title bar, keeping the window lights round).
 
 A `src` file is read on every build: editing it changes the page, so the next `build` rebuilds that page, and `serve` redraws when it changes. The final newline of the file is dropped.
 
@@ -310,7 +314,7 @@ A schedule by month or quarter. [gantt.json](../examples/gallery/gantt.json), wi
           {"name": "使い始め", "marks": [{"at": 4, "text": "開始"}]}]}
 ```
 
-Keys: `periods` (required, column names), `rows` (required; each `{"name", "bars", "marks", "note"}`), `today` (position of today's line; `1` is the left edge of column 1, `1.5` its middle). Bars: `from`, `to` (columns, required), `text`, `status` (`plan` default, `tbd`, `done`, `critical`). Marks: `at`, `text` (both required). `to` includes the entire final period: a bar ending at `to: 2` ends at position `at: 3`, the next period boundary.
+Keys: `periods` (required, column names), `rows` (required; each `{"name", "bars", "marks", "note"}`), `today` (position of today's line; `1` is the left edge of column 1, `1.5` its middle). Bars: `from`, `to` (columns, required), `text`, `status` (`plan` default, `tbd`, `done`, `critical`). Marks: `at`, `text` (both required). `to` includes the entire final period: a bar ending at `to: 2` ends at position `at: 3`, the next period boundary. Per-element override / composer target (normally omitted): `shape` (`rectangle`/`round-rectangle`; applies to bars, keeping milestone diamonds as diamonds).
 
 ## Layout
 

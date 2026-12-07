@@ -39,7 +39,7 @@
     },
     {
      "type": "text",
-     "text": "中に書いた部品も、同じ custom components で書き換える",
+     "text": "中に書いた部品も、同じ composer で書き換える",
      "fontSize": 11,
      "color": "MUTED"
     },

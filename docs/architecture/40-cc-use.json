@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "kicker": "使う",
- "title": "組む外側で選ぶ custom components",
+ "title": "組む外側で選ぶ composer",
  "body": [
   {
    "type": "row",
@@ -11,19 +11,19 @@
      "type": "card",
      "icon": "tabler:terminal-2",
      "title": "CLI",
-     "text": "--components ./components.ts か KUMU_COMPONENTS。lint・render・build に同じものを渡す"
+     "text": "--composer ./composer.ts か KUMU_COMPOSER。lint・render・build に同じものを渡す"
     },
     {
      "type": "card",
      "icon": "tabler:package",
      "title": "ライブラリ",
-     "text": "loadDeck・compileDeck の components に、defineComponents で作ったものを渡す"
+     "text": "loadDeck・compileDeck の composer に、defineComposer で作ったものを渡す"
     },
     {
      "type": "card",
      "icon": "tabler:brand-google-drive",
      "title": "Google のデッキ",
-     "text": "build が名前を kumu_components に残す。違う名前で組むと止め、--force で全ページを組み直す"
+     "text": "build が名前を kumu_composer に残す。違う名前で組むと止め、--force で全ページを組み直す"
     }
    ]
   },
@@ -44,5 +44,5 @@
    ]
   }
  ],
- "source": "[custom components の API の「What custom components cannot do」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-custom-components/references/api.md)"
+ "source": "[composer の API の「What composers cannot do」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
 }

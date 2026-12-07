@@ -6,7 +6,7 @@
    "foo": 1
   },
   "ok": false,
-  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・body・takeaway・source・speakerNotes・authorNotes・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・source・speakerNotes・authorNotes・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -302,7 +302,7 @@
    }
   },
   "ok": false,
-  "error": "spec（page）.takeaway: {\"text\":\"a\",\"foo\":\"b\"} は書けない（\"文字\" か {\"text\": …, \"subtitle\": …}）",
+  "error": "spec（page）.takeaway: {\"text\":\"a\",\"foo\":\"b\"} は書けない（\"文字\" か {\"text\": …, \"subtitle\": …, \"shape\": \"rectangle\"・\"round-rectangle\"}）",
   "warnings": []
  },
  {

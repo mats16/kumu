@@ -70,15 +70,18 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 - Choosing components, markup, images and icons, and common mistakes: [references/authoring.md](references/authoring.md).
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
-- If the workspace has custom components (a `components.ts` passed as `--components`), pass the same `--components` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPONENTS` once. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them and read the components they add with `kumu schema --brief --components <path>`. `--components` takes that module, never a JSON file.
-- Which skill a request belongs to depends on its scope, not its words:
+- If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPOSER` once. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
+- Which layer or skill a request belongs to depends on what changes and for whom:
+  - **Theme (`--theme-file`)**: assets that change when the **brand or company** changes (colors, fonts, copyright, logo cover/layouts, `cornerRadius` when using rounded corners, standard `badgeSlot`).
+  - **Composer (`--composer`)**: composition rules that can change under the **same brand** (square vs. rounded boxes, custom components, corner chapter-number kicker tabs, corner badges, which lint warnings to silence).
 
   | The request | Where it goes |
   |---|---|
-  | Change this page or this deck only (「このページの箱を四角に」「このページのデザインを整えて」) | This skill: write the keys on those pages |
-  | Change the default for every deck from now on, or add a team or company component (「うちの資料は箱をいつも四角に」「会社の callout を足したい」) | kumu-slides-custom-components |
-  | Colors, fonts, template (「ブランドの色にしたい」) | The theme file (`--theme-file`, [references/themes.md](references/themes.md)) |
-  | Says what (「箱を四角にしたい」) but not for whom | Ask: this page only, or every deck from now on? |
+  | Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | This skill: write the keys on those pages |
+  | Angular look for every deck (「うちの資料は全部角張った見た目にして」) | `--composer sharp` (or a custom composer with `extends: "sharp"`) |
+  | Change a composition default for every deck, customize on top of `sharp`, or add a team/company component (「sharp のままカードの字だけ大きく」「会社の callout を足したい」) | `kumu-slides-composers` |
+  | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme file (`--theme-file`, [references/themes.md](references/themes.md)) |
+  | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
   | Which components exist (「使える部品を教えて」) | `kumu schema --brief` and [references/components.md](references/components.md) |
 - A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).
 

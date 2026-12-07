@@ -7,7 +7,7 @@ import { compileDeck } from "../src/compile-deck.ts";
 import { loadDeck, loadDeckWithReads } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { FileInputError, readBytes } from "../src/read.ts";
-import { defineComponents } from "../src/custom-components.ts";
+import { defineComposer } from "../src/composer.ts";
 
 const O = { copyright: "© Example", run: "r0" };
 const page = (el: Record<string, unknown>) => ({ apiVersion: "slides/v1", kind: "page", title: "コード", body: [el] });
@@ -56,14 +56,14 @@ test("json の値は 2 字下げの JSON にして見せる", async () => {
 
 test("表示する json の色・id・部品は、デッキの設定として解釈しない", async () => {
   const json = { id: "sample", type: "text", color: "blue", fill: "INVERSE", fills: [[1, 1, "red"]], items: [{ type: "unknown", id: "sample" }] };
-  const components = defineComponents({ name: "code-style", components: { code: { expand: (e) => ({ ...e, fontSize: 12 }) } } });
-  for (const opts of [O, { ...O, components }]) {
+  const composer = defineComposer({ name: "code-style", components: { code: { expand: (e) => ({ ...e, fontSize: 12 }) } } });
+  for (const opts of [O, { ...O, composer }]) {
     const l = await loadDeck([page({ type: "code", id: "sample", json })], opts);
     expect(shown(l).lines.join("\n")).toBe(JSON.stringify(json, null, 2));
   }
-  const wrapped = defineComponents({ name: "code-wrap", components: { code: { expand: (e) => ({ type: "stack", items: [{ ...e, fontSize: 12 }] }) } } });
-  expect(shown(await loadDeck([page({ type: "code", id: "sample", json })], { ...O, components: wrapped })).lines.join("\n")).toBe(JSON.stringify(json, null, 2));
-  const c = await compileDeck(page({ type: "code", json }), { copyright: O.copyright, components });
+  const wrapped = defineComposer({ name: "code-wrap", components: { code: { expand: (e) => ({ type: "stack", items: [{ ...e, fontSize: 12 }] }) } } });
+  expect(shown(await loadDeck([page({ type: "code", id: "sample", json })], { ...O, composer: wrapped })).lines.join("\n")).toBe(JSON.stringify(json, null, 2));
+  const c = await compileDeck(page({ type: "code", json }), { copyright: O.copyright, composer });
   expect(c.presentation).not.toBeNull();
 });
 

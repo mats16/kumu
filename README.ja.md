@@ -15,7 +15,7 @@
 
 手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリと JSON だけで描ける。組んだデッキを見せるだけなら、ページは `kumu/viewer`（`mountViewer`・`createRenderer`）だけを読む。`kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`build`・`plan`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
 
-使い方（JSON で組み、画像で確かめる流れ）と仕組み（配置の決め方、和文の改行、SVG と Google Slides がそろう理由、custom components で部品を足す方法）を説明するスライドは <https://mats16.github.io/kumu/>。このリポジトリ自身で [docs/architecture](docs/architecture/deck.json) から組んでいる。[ビルドと Pages の設定手順](docs/architecture/README.md)。
+使い方（JSON で組み、画像で確かめる流れ）と仕組み（配置の決め方、和文の改行、SVG と Google Slides がそろう理由、composer で組み方や部品を足す方法）を説明するスライドは <https://mats16.github.io/kumu/>。このリポジトリ自身で [docs/architecture](docs/architecture/deck.json) から組んでいる。[ビルドと Pages の設定手順](docs/architecture/README.md)。
 
 ## 今の段階
 
@@ -43,7 +43,7 @@ kumu を使うのは主に AI エージェント（Claude Code など）。書�
 | スキル | 使うとき |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
-| [skills/kumu-slides-custom-components](skills/kumu-slides-custom-components/SKILL.md) | チームの既定や会社の部品（custom components）を、型付きの components.ts に書いて確かめる |
+| [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | 組み込みの composer（`default`・`sharp`）の選択や、チームの既定・会社の部品を型付きの `composer.ts` に書いて確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.md を書き、Google Docs に組んで check で確かめる |
 
 ```sh

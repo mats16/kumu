@@ -4,20 +4,20 @@ AI agents (Claude Code and the like) use kumu's CLI, library and skills more tha
 
 ## Names
 
-- **One meaning per word.** Before picking a name, look up what the word already means in this repository (code, schema `kind`s, file names, skill names, docs) and in what agents read alongside it (desk-tools skills, Claude Code plugins). Example: "design" meant the user's layer, the layer that places things inside a page, and the deck-design skill, so the user's layer became custom components ([plan-custom-components.md](plan-custom-components.md)).
+- **One meaning per word.** Before picking a name, look up what the word already means in this repository (code, schema `kind`s, file names, skill names, docs) and in what agents read alongside it (desk-tools skills, Claude Code plugins). Example: "design" meant the user's layer, the layer that places things inside a page, and the deck-design skill; "custom components" sounded like a list of parts rather than a rule set for composing pages, so the layer became **composer** while keeping `Renderer` for the viewer ([plan-composers.md](plan-composers.md)).
 - **Avoid words whose everyday meaning gets in the way.** "Design" means looks, so 「デザインを変えて」 would pick the layer that rewrites components.
 - **Match what agents already assume.** As in React, a component is a kind and an element is one written in JSON (`kind: "element"`). A meaning that departs from the usual one is defined at the top of the docs and skills that use it.
-- **Call the same thing by the same name everywhere.** Flags, environment variables, API keys, words in docs and skill names line up (`--components`, `KUMU_COMPONENTS`, `components`, custom components, kumu-slides-custom-components). When two things need telling apart, a qualifier does it (built-in components, custom components).
+- **Call the same thing by the same name everywhere.** Flags, environment variables, API keys, words in docs and skill names line up (`--composer`, `KUMU_COMPOSER`, `composer`, `defineComposer`, `kumu-slides-composers`). When two things need telling apart, a qualifier does it (built-in composer, custom composer; built-in components, added components).
 - **File and skill names alone must not be confusable.** Some agents open files from a list of names only. Example: no doc shares a name with the built-in component list (references/components.md).
 
 ## Options and input
 
 - **Build settings work as both arguments and environment variables.** The variable is `KUMU_<option name>`, and the argument wins. Values whose shape differs between slides and docs are split off with `KUMU_DOCS_`.
-- **An environment variable never stops a command that does not use it.** Example: a broken `KUMU_COMPONENTS` does not stop docs commands, because it is read only after the command is known to be a slides command.
+- **An environment variable never stops a command that does not use it.** Example: a broken `KUMU_COMPOSER` does not stop docs commands, because it is read only after the command is known to be a slides command.
 - **Unknown input stops; it is never dropped silently.** An unknown command, option or JSON key stops with the nearest name (`nearKey`). An option the command does not accept also stops, naming the commands that accept it (`--lossless は thumbnails のオプション（render では使えない）`). Dropped silently, it leaves the agent building a different deck while believing it passed the value.
 - **Export destinations are explicit.** File-export commands have no default folder (`--out` is required). A fixed name in cwd can overwrite another deck's images or the user's files. Output-option errors stop before reading files or calling Google.
 - **`--help`, `-h` and `help` print usage and exit 0.** Agents often start with `--help`. `kumu <command> --help` prints that command and only the build settings it accepts.
-- **Two easily confused inputs are told apart where they come in.** Example: JSON passed to `--components` stops with an example command that passes the JSON to draw and the custom components separately.
+- **Two easily confused inputs are told apart where they come in.** Example: JSON passed to `--composer` stops immediately with a message explaining it is neither PHP's `composer.json` nor slide JSON, plus an example command that passes the JSON to draw and the composer separately.
 - **The option list lives in one place, and a test compares it with USAGE** (`cli-args.test.ts`), so the two cannot drift.
 
 ## Errors and output
@@ -26,7 +26,7 @@ AI agents (Claude Code and the like) use kumu's CLI, library and skills more tha
 - **Output is something the agent can check.** Results are JSON (`lint`, `plan`, `render`), and pages can be rendered locally to look at. Mistakes detectable locally stop before Google is called.
 - **Images are files, and returned paths are absolute.** Agents cannot view base64 printed to stdout as images (Read and view_image open files). Large output may be redirected to a file and truncated. Base64 fits paths that return image content blocks, such as MCP or SDK tools (`render --base64`, or `renderImages` without `out`).
 - **Exit codes separate diagnostics from execution failures.** 0 means success (including `--help`), 1 means validation found errors, and 2 means the command could not run (arguments, input files or environment). New checking commands follow these codes.
-- **What can be written comes from the installed version.** `kumu schema --brief` prints the keys of the installed version and the components of custom components. Skills do not copy key lists, which would go stale.
+- **What can be written comes from the installed version.** `kumu schema --brief` prints the keys of the installed version and the components of the active composer. Skills do not copy key lists, which would go stale.
 
 ## Skills
 

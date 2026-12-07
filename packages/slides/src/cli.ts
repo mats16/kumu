@@ -9,7 +9,7 @@ import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { OdError } from "kumu-core/errors";
 import { loadDeck, loadDeckWithReads, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
-import { PRESETS, resolveComponents, type CustomComponents } from "./custom-components.ts";
+import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "./composer.ts";
 import { pathToFileURL } from "node:url";
 import { ApiError } from "./google/auth.ts";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "./google/build.ts";
@@ -35,7 +35,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   kumu --help・kumu <コマンド> --help     使い方（コマンドを付けると、そのコマンドの行と、受け取る組むときの値）
   手元（Google を呼ばない）:
-    schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
+    schema [--brief] [--composer <名前|パス>]     JSON のページの書く形（JSON Schema か早見表）。--composer の部品と足したキーも入れる
     pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリを基準とするファイル・kicker・num・title・lead・takeaway）。
                                                  入れ子のデッキも展開する。相対にできないファイルは絶対パス。--brief は 1 ページ 1 行の表（番号・type・ファイル・kicker か num・title）
     lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
@@ -63,7 +63,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  文字の外の画素の割合も出す（large だけ）
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。upgrade は --fonts を除いて受け、schema は --components だけ。
+  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。upgrade は --fonts を除いて受け、schema は --composer だけ。
   括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
@@ -71,22 +71,22 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --assets <フォルダ>  asset() で探すフォルダ（何度でも。KUMU_ASSETS）
     --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts。KUMU_FONTS）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
-    --components <名前|パス>   組み方（custom components。KUMU_COMPONENTS）。プリセットの名前か、defineComponents で作った custom components を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
-                           書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（skills/kumu-slides-custom-components/references/api.md）
+    --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
+                           書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く
   終了コード: 0 = 成功、1 = 点検（lint・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
-type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; components?: string | CustomComponents };
+type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
 const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
-  "--copyright", "--company", "--theme-file", "--assets", "--fonts", "--components"]);
+  "--copyright", "--company", "--theme-file", "--assets", "--fonts", "--composer"]);
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-file": "KUMU_THEME_FILE", "--assets": "KUMU_ASSETS",
-  "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--components": "KUMU_COMPONENTS" };
+  "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--composer": "KUMU_COMPOSER" };
 const MANY = new Set(["--theme-file", "--assets"]);
-const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--components"];
+const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--composer"];
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
-  schema: ["--brief", "--components"],
+  schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", ...COMPILE],
   requests: COMPILE,
@@ -169,7 +169,7 @@ const OUT_EXAMPLE: Record<string, string> = {
 };
 
 /** 書き出すコマンドの出力先。既定の名前で cwd に書くと、別のデッキの画像や利用者の index.html を上書きするので、必ず渡させる。
- * custom components・デッキ・書体を読む前と Google を呼ぶ前に止める（読めない環境でも、この案内に届くように）。 */
+ * composer・デッキ・書体を読む前と Google を呼ぶ前に止める（読めない環境でも、この案内に届くように）。 */
 function checkOut(a: Args, cmd: string): void {
   const example = OUT_EXAMPLE[cmd];
   if (!example) return;
@@ -197,29 +197,29 @@ const size = (a: Args): Size => {
 
 function loadOpts(a: Args, theme?: string): LoadOpts {
   return { copyright: one(a, "--copyright") ?? "", company: one(a, "--company") ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme,
-    ...(a.components === undefined ? {} : { components: a.components }) };
+    ...(a.composer === undefined ? {} : { composer: a.composer }) };
 }
 
-/** --components の値。プリセットの名前でなければ、モジュールのパスとして読む（default か custom components を export したもの） */
-export async function componentsArg(v: string): Promise<string | CustomComponents> {
-  if (Object.hasOwn(PRESETS, v)) return v;
-  if (/\.json$/i.test(v)) throw new OdError(`--components ${v}: --components に渡すのは、defineComponents で作った .ts・.mjs・.js。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --components ./components.ts --out render）`);
-  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--components ${v}: プリセットにない（${Object.keys(PRESETS).join("・")}）。自分の custom components はモジュールのパス（./components.mjs）で渡す`);
+/** --composer の値。組み込みの名前でなければ、モジュールのパスとして読む（default か composer を export したもの） */
+export async function composerArg(v: string): Promise<string | Composer> {
+  if (Object.hasOwn(BUILTIN_COMPOSERS, v)) return v;
+  if (/\.json$/i.test(v)) throw new OdError(`--composer ${v}: --composer に渡すのは、defineComposer で作った .ts・.mjs・.js（PHP の composer.json やスライドの JSON ではない）。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --composer ./composer.ts --out render）`);
+  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--composer ${v}: 組み込みの composer にない（${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer はモジュールのパス（./composer.ts）で渡す`);
   const f = resolve(v);
-  if (!existsSync(f)) throw new OdError(`--components ${v}: ファイルがない（${f}）`);
+  if (!existsSync(f)) throw new OdError(`--composer ${v}: ファイルがない（${f}）`);
   let m: Record<string, unknown>;
   try {
     m = await import(pathToFileURL(f).href);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? "。Node は .ts の型を消すだけで読むので、enum・namespace・引数のプロパティは書けない（union の型か as const にする）"
-      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。custom components のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { CustomComponents } と satisfies CustomComponents で書く（型だけなら入れなくても動く）" : "";
-    throw new OdError(`--components ${v}: 読めない（${msg}）${hint}`);
+      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。composer のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { Composer } と satisfies Composer で書く（型だけなら入れなくても動く）" : "";
+    throw new OdError(`--composer ${v}: 読めない（${msg}）${hint}`);
   }
-  const d = m.default ?? m.components;
-  if (d === undefined) throw new OdError(`--components ${v}: custom components を export していない（export default defineComponents({ name: …, components: {…} })）`);
-  resolveComponents(d as CustomComponents); // 組む前に、場所を付けて確かめる
-  return d as CustomComponents;
+  const d = m.default ?? m.composer;
+  if (d === undefined) throw new OdError(`--composer ${v}: composer を export していない（export default defineComposer({ name: …, components: {…} })）`);
+  resolveComposer(d as Composer); // 組む前に、場所を付けて確かめる
+  return d as Composer;
 }
 
 const need = (a: Args, n: number): void => {
@@ -297,16 +297,24 @@ export function lintLines(ds: Diagnostic[]): string {
   return rows.map((r) => r.map((x, c) => (c < 4 ? x.padEnd(w[c]!) : x)).join("  ")).join("\n");
 }
 
-/** 書体・画像・custom components を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
-export function deckPages(file: string) {
+/** 書体・画像・composer を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
+function readDeckPages(file: string) {
   const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
-  // 展開前の部品には、組み込みの色名ではない color なども書けるので、本文を色の変換に渡さない。
-  const metadata = (p: Dict, _where: string, element: boolean) => element ? {} : Object.fromEntries(
-    ["type", "kicker", "num", "title", "lead", "takeaway"].map((k) => [k, p[k]]));
   // realpathSync は symlink/.. を先に正規化するので、OS と同じ順で解く native を使う。
-  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, metadata), ([p], i) => ({
-    page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(read.at(-1)!)), kicker: s(p.kicker), num: s(p.num), title: s(p.title), lead: s(p.lead),
-    takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) }));
+  return Array.from(specFiles(resolve(file), null, null, false, read), ([p], i) => {
+    const kObj = p.kicker && typeof p.kicker === "object" && !Array.isArray(p.kicker) ? p.kicker as Dict : null;
+    const kicker = s(p.kicker) ?? s(kObj?.text) ?? s(kObj?.num);
+    const kickerBrief = s(p.kicker) ?? ([s(kObj?.num), s(kObj?.text)].filter(Boolean).join(" ") || null);
+    return {
+      json: { page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(read.at(-1)!)), kicker, num: s(p.num), title: s(p.title), lead: s(p.lead),
+        takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) },
+      kickerBrief,
+    };
+  });
+}
+
+export function deckPages(file: string) {
+  return readDeckPages(file).map((r) => r.json);
 }
 
 const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringify(o, null, 1));
@@ -339,19 +347,19 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   checkOut(a, cmd);
   fillEnv(a);
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
-  if (COMMANDS[cmd]!.includes("--components")) {
-    const dv = one(a, "--components");
-    if (dv !== undefined) a.components = await componentsArg(dv);
+  if (COMMANDS[cmd]!.includes("--composer")) {
+    const dv = one(a, "--composer");
+    if (dv !== undefined) a.composer = await composerArg(dv);
   }
   switch (cmd) {
     case "schema":
-      return out(a.bools.has("--brief") ? specBrief(resolveComponents(a.components).schemas) : specSchema(resolveComponents(a.components).schemas));
+      return out(a.bools.has("--brief") ? specBrief(resolveComposer(a.composer).schemas) : specSchema(resolveComposer(a.composer).schemas));
     case "pages": {
       need(a, 2);
-      const ps = deckPages(a.pos[1]!);
-      if (!a.bools.has("--brief")) return out(ps);
-      const w = (k: "type" | "file") => Math.max(...ps.map((p) => p[k].length));
-      return out(ps.map((p) => [`p${p.page}`.padEnd(`p${ps.length}`.length), p.type.padEnd(w("type")), p.file.padEnd(w("file")), p.kicker ?? p.num ?? "", p.title ?? ""].join("  ").replace(/\s*[\n\v]\s*/g, " ")).join("\n")); // 1 ページを 1 行に保つ
+      const rows = readDeckPages(a.pos[1]!);
+      if (!a.bools.has("--brief")) return out(rows.map((r) => r.json));
+      const w = (k: "type" | "file") => Math.max(...rows.map((r) => r.json[k].length));
+      return out(rows.map(({ json: p, kickerBrief }) => [`p${p.page}`.padEnd(`p${rows.length}`.length), p.type.padEnd(w("type")), p.file.padEnd(w("file")), kickerBrief ?? p.num ?? "", p.title ?? ""].join("  ").replace(/\s*[\n\v]\s*/g, " ")).join("\n")); // 1 ページを 1 行に保つ
     }
     case "lint": {
       need(a, 2);

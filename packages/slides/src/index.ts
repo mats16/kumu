@@ -2,7 +2,7 @@
 export { loadDeck, presentationOf, type DeckInput, type LoadOpts, type Loaded } from "./engine.ts";
 export { Deck, makeDeck } from "./deck.ts";
 export { compileDeck, type Compiled, type CompileOptions, type Presentation, type ResolveImage } from "./compile-deck.ts";
-export { defineComponents, QUIET_RULES, type CustomComponents, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext } from "./custom-components.ts";
+export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "./composer.ts";
 export { createRenderer, type Renderer } from "./renderer.ts";
 export { toSvg } from "./svg.ts";
 export { fixLines, htmlSlides, imageResolver, toHtml } from "./html.ts";

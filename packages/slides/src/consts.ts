@@ -21,6 +21,8 @@ export const CARD_EDGES = ["left", "top"] as const;
 export const CARD_EDGE_W = 0.06;
 /** card・tag の JSON の shape の値。pill は短い辺の半分の丸み。 */
 export const BOX_SHAPES = ["rectangle", "round-rectangle", "pill"] as const;
+/** takeaway・code・stat・gantt の JSON の shape の値。 */
+export const RECT_SHAPES = ["rectangle", "round-rectangle"] as const;
 export const PILL_MAX = 1.2;
 export const EMPH_PT = 2;
 

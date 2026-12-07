@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { OdError } from "kumu-core/errors";
 import { ApiError, refresh, setToken, token } from "../src/google/auth.ts";
 import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
-import { componentsChange, fileId, folderId } from "../src/google/drive.ts";
+import { composerChange, fileId, folderId } from "../src/google/drive.ts";
 import { type FetchInit, net, SLOW, TIMEOUT } from "../src/google/net.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -27,16 +27,16 @@ const fails = async (f: () => Promise<unknown>): Promise<Error> => {
   throw new Error("通した");
 };
 
-test.each(["default", "acme-square", "!acme-square"])("custom components の復旧案内は、記録した名前 %s をモジュールのパスと取り違えない", (last) => {
-  const change = () => componentsChange(last, "other", { force: false, only: false });
-  expect(change).toThrow("--components にモジュールのパスかプリセット名を渡し、--force を付けて全ページを組む");
-  expect(change).not.toThrow(`--components ${last}`);
+test.each(["default", "acme-square", "!acme-square"])("composer の復旧案内は、記録した名前 %s をモジュールのパスと取り違えない", (last) => {
+  const change = () => composerChange(last, "other", { force: false, only: false });
+  expect(change).toThrow("--composer にモジュールのパスか組み込みの名前を渡し、--force を付けて全ページを組む");
+  expect(change).not.toThrow(`--composer ${last}`);
 });
 
 test.each(["default", "acme-square", "other"])("中断した組み替えから %s に戻す・進める場合は、どれも全ページの強制再構築が要る", (want) => {
-  expect(() => componentsChange("!acme-square", want, { force: false, only: false })).toThrow("--force を付けて全ページを組む");
-  expect(() => componentsChange("!acme-square", want, { force: true, only: true })).toThrow("ページを選んで組もうとした");
-  expect(componentsChange("!acme-square", want, { force: true, only: false })).toBe(true);
+  expect(() => composerChange("!acme-square", want, { force: false, only: false })).toThrow("--force を付けて全ページを組む");
+  expect(() => composerChange("!acme-square", want, { force: true, only: true })).toThrow("ページを選んで組もうとした");
+  expect(composerChange("!acme-square", want, { force: true, only: false })).toBe(true);
 });
 
 beforeEach(() => {
@@ -791,16 +791,16 @@ describe("build", () => {
     expect(e.message).toContain("ページに名前のあるデッキだけ");
   });
 
-  test("組んだ custom components の名前を残し、違う custom components は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
+  test("組んだ composer の名前を残し、違う composer は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
-    expect(g.props.kumu_components).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
+    expect(g.props.kumu_composer).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
-    const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { components: "acme-square" });
-    expect((await cmdPlan(PID, sq, tools, null, null)).components).toEqual({ from: "default", to: "acme-square" });
-    expect((await cmdPlan(PID, d, tools, null, null)).components).toBeUndefined();
+    const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { composer: "acme-square" });
+    expect((await cmdPlan(PID, sq, tools, null, null)).composer).toEqual({ from: "default", to: "acme-square" });
+    expect((await cmdPlan(PID, d, tools, null, null)).composer).toBeUndefined();
     g.clear();
     g.stamps.length = 0;
     await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
@@ -810,28 +810,41 @@ describe("build", () => {
     g.failBatch = () => true;
     expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
-    expect(g.props.kumu_components).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
-    await expect(run(g, d)).rejects.toThrow("custom components「acme-square」への組み替えが途中で止まったデッキ");
+    expect(g.props.kumu_composer).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
+    await expect(run(g, d)).rejects.toThrow("composer「acme-square」への組み替えが途中で止まったデッキ");
     await run(g, sq, { force: true });
-    expect(g.props.kumu_components).toBe("acme-square");
+    expect(g.props.kumu_composer).toBe("acme-square");
     g.clear();
-    await run(g, sq); // 同じ custom components なら今までどおり
+    await run(g, sq); // 同じ composer なら今までどおり
   });
 
-  test("custom components 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
+  test("旧キー kumu_components だけを持つデッキは default とみなし、composer 指定なら止まり、省けば default で組む", async () => {
+    const g = new FakeGoogle();
+    net.fetch = g.fetch;
+    const d = deckOf((x) => { x.page("原稿"); });
+    await run(g, d);
+    delete g.props.kumu_composer;
+    g.props.kumu_components = "acme-square";
+    const sq = Object.assign(deckOf((x) => { x.page("原稿"); }), { composer: "acme-square" });
+    await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
+    await run(g, d);
+    expect(g.props.kumu_composer).toBe("default");
+  });
+
+  test("composer 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
     const g = new FakeGoogle();
     net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); });
     await run(g, d);
     const before = [...g.live];
-    const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { components: "acme-square" });
+    const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { composer: "acme-square" });
     const normal = await cmdPlan(PID, d, tools, null, null);
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
-      g.props.kumu_components = last;
+      g.props.kumu_composer = last;
       const plan = await cmdPlan(PID, sq, tools, null, null);
-      expect(plan.components).toEqual({ from: last, to: "acme-square" });
+      expect(plan.composer).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);
       expect(plan.rebuild).toEqual([1, 2]);
       expect(plan.remove).toBe(2);

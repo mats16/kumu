@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "kicker": "書く",
- "title": "components.ts に書き、--components で渡す部品",
+ "title": "composer.ts に書き、--composer で渡す部品",
  "body": [
   {
    "type": "row",
@@ -13,9 +13,9 @@
    "items": [
     {
      "type": "code",
-     "title": "components.ts",
+     "title": "composer.ts",
      "fontSize": 10,
-     "code": "import type { CustomComponents }\n  from \"@mats16/kumu/compile\";\n\nexport default {\n  name: \"acme\",\n  components: {\n    box: { expand: (e) =>\n      ({ shape: \"rectangle\", ...e }) },\n    callout: {\n      schema: { required: { text: \"markup\" },\n        optional: { tone: [\"info\", \"warn\"] } },\n      expand: ({ tone, ...e }) => ({ ...e,\n        type: \"text\",\n        fill: tone === \"warn\" ? \"ACCENT_SOFT\" : \"PANEL\" }),\n    },\n  },\n} satisfies CustomComponents;"
+     "code": "import type { Composer }\n  from \"@mats16/kumu/compile\";\n\nexport default {\n  name: \"acme\",\n  components: {\n    box: { expand: (e) =>\n      ({ shape: \"rectangle\", ...e }) },\n    callout: {\n      schema: { required: { text: \"markup\" },\n        optional: { tone: [\"info\", \"warn\"] } },\n      expand: ({ tone, ...e }) => ({ ...e,\n        type: \"text\",\n        backgroundColor: tone === \"warn\" ? \"ACCENT_SOFT\" : \"PANEL\" }),\n    },\n  },\n} satisfies Composer;"
     },
     {
      "type": "stack",
@@ -45,12 +45,12 @@
        "type": "code",
        "title": "ターミナル",
        "fontSize": 10,
-       "code": "$ kumu render deck.json --copyright … \\\n    --components ./components.ts --out render"
+       "code": "$ kumu render deck.json --copyright … \\\n    --composer ./composer.ts --out render"
       }
      ]
     }
    ]
   }
  ],
- "speakerNotes": "型だけを import すれば、kumu を入れていないフォルダでも動く。入れたフォルダなら defineComponents と satisfies BuiltinElementJson で、組み込みの部品のキーの書き間違いも tsc が止める。"
+ "speakerNotes": "型だけを import すれば、kumu を入れていないフォルダでも動く。入れたフォルダなら defineComposer と satisfies BuiltinElementJson で、組み込みの部品のキーの書き間違いも tsc が止める。"
 }

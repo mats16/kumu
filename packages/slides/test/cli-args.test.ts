@@ -45,8 +45,8 @@ test.each([
   [["thumbnails", "pid", "--base64", "--pages", "3,x"], "--pages は 1 から始まる番号"],
   [["thumbnails", "pid", "--base64", "--size", "huge"], "--size は large・medium・small"],
   [["lint", "deck.json", "--copyright"], "--copyright の値がない"],
-  [["requests", "deck.json", "--copyright", "--componets", "./acme.ts"], "--copyright の値がない"],
-  [["schema", "--components", "--brief"], "--components の値がない"],
+  [["requests", "deck.json", "--copyright", "--composr", "./acme.ts"], "--copyright の値がない"],
+  [["schema", "--composer", "--brief"], "--composer の値がない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
   const e = await main(argv).catch((x: unknown) => x);
   expect(e).toBeInstanceOf(OdError);
@@ -65,25 +65,25 @@ test("頭に apiVersion: docs/v1 がない .md は、文書として組まずに
 });
 
 test("組むときの値は環境変数でも渡せ、引数が勝つ", async () => {
-  process.env.KUMU_COMPONENTS = "nope";
+  process.env.KUMU_COMPOSER = "nope";
   try {
-    await expect(main(["schema", "--brief"])).rejects.toThrow("--components nope: プリセットにない");
+    await expect(main(["schema", "--brief"])).rejects.toThrow("--composer nope: 組み込みの composer にない");
     console.log = () => {};
-    await main(["schema", "--brief", "--components", "default"]);
+    await main(["schema", "--brief", "--composer", "default"]);
   } finally {
-    delete process.env.KUMU_COMPONENTS;
+    delete process.env.KUMU_COMPOSER;
   }
 });
 
-test("文書のコマンドは KUMU_COMPONENTS を読まない（壊れたパスでも custom components で止まらない）", async () => {
+test("文書のコマンドは KUMU_COMPOSER を読まない（壊れたパスでも composer で止まらない）", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-"));
-  process.env.KUMU_COMPONENTS = "./nope.ts";
+  process.env.KUMU_COMPOSER = "./nope.ts";
   try {
     const md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 文書\n---\n本文\n");
     await expect(main(["build", "pid", md])).rejects.toThrow("apiVersion: docs/v1 がない");
   } finally {
-    delete process.env.KUMU_COMPONENTS;
+    delete process.env.KUMU_COMPOSER;
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -94,69 +94,73 @@ test.each([
   [["thumbnails", "pid", "--base64"], "Google を呼んだ"],
   [["inspect", "pid"], "--out <フォルダ>"],
   [["inspect", "pid", "--out", "unused-inspect"], "Google を呼んだ"],
-] as [string[], string][])("%j: custom components を使わないので、モジュールを読まない", async (argv, message) => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-unused-")), previous = process.env.KUMU_COMPONENTS;
-  const module = join(dir, "components.mjs"), marker = join(dir, "loaded");
+] as [string[], string][])("%j: composer を使わないので、モジュールを読まない", async (argv, message) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-unused-")), previous = process.env.KUMU_COMPOSER;
+  const module = join(dir, "composer.mjs"), marker = join(dir, "loaded");
   writeFileSync(module, `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "loaded"); export default { name: "unused" };`);
   setToken("t");
   net.fetch = async () => new Response("Google を呼んだ", { status: 400 });
   try {
     for (const value of [join(dir, "missing.mjs"), module]) {
-      process.env.KUMU_COMPONENTS = value;
+      process.env.KUMU_COMPOSER = value;
       await expect(main(argv)).rejects.toThrow(message);
       expect(existsSync(marker)).toBe(false);
     }
   } finally {
-    if (previous === undefined) delete process.env.KUMU_COMPONENTS;
-    else process.env.KUMU_COMPONENTS = previous;
+    if (previous === undefined) delete process.env.KUMU_COMPOSER;
+    else process.env.KUMU_COMPOSER = previous;
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test.each(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"])("%s: custom components を使うので、壊れた設定で止める", async (cmd) => {
-  const previous = process.env.KUMU_COMPONENTS;
-  process.env.KUMU_COMPONENTS = "./missing-components.mjs";
+test.each(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"])("%s: composer を使うので、壊れた設定で止める", async (cmd) => {
+  const previous = process.env.KUMU_COMPOSER;
+  process.env.KUMU_COMPOSER = "./missing-composer.mjs";
   try {
-    await expect(main([cmd, ...(["render", "html", "compare"].includes(cmd) ? ["--out", "unused-out"] : [])])).rejects.toThrow("--components ./missing-components.mjs: ファイルがない");
+    await expect(main([cmd, ...(["render", "html", "compare"].includes(cmd) ? ["--out", "unused-out"] : [])])).rejects.toThrow("--composer ./missing-composer.mjs: ファイルがない");
   } finally {
-    if (previous === undefined) delete process.env.KUMU_COMPONENTS;
-    else process.env.KUMU_COMPONENTS = previous;
+    if (previous === undefined) delete process.env.KUMU_COMPOSER;
+    else process.env.KUMU_COMPOSER = previous;
   }
 });
 
 test.each([
   [["schema", "--design", "./acme.ts"], "知らないオプション: --design"],
-  [["schema", "--componets", "./acme.ts"], "知らないオプション: --componets（--components のことなら、そう書く）"],
+  [["schema", "--components", "./acme.ts"], "知らないオプション: --components"],
+  [["schema", "--composr", "./acme.ts"], "知らないオプション: --composr（--composer のことなら、そう書く）"],
   [["render", "deck.json", "--logo", "x.png"], "知らないオプション: --logo"],
 ] as [string[], string][])("%j: 知らないオプションで止まる", async (argv, message) => {
   await expect(main(argv)).rejects.toThrow(message);
 });
 
-test("知らないオプションは、custom components のモジュールを読む前に止める", async () => {
-  process.env.KUMU_COMPONENTS = "./nope.ts";
+test("知らないオプションは、composer のモジュールを読む前に止める", async () => {
+  process.env.KUMU_COMPOSER = "./nope.ts";
   try {
-    await expect(main(["schema", "--componets", "x"])).rejects.toThrow("知らないオプション: --componets");
+    await expect(main(["schema", "--composr", "x"])).rejects.toThrow("知らないオプション: --composr");
   } finally {
-    delete process.env.KUMU_COMPONENTS;
+    delete process.env.KUMU_COMPOSER;
   }
 });
 
-test("--components に JSON を渡すと、描く JSON と別々に渡す例を出して止める", async () => {
-  const e = await main(["render", "part.json", "--out", "render", "--components", "part.json"]).catch((x: unknown) => x);
-  expect(e).toBeInstanceOf(OdError);
-  expect((e as Error).message).toContain("kind: element の JSON は、deck.json の位置に渡す");
-  expect((e as Error).message).toContain("kumu render part.json --components ./components.ts --out render");
+test("--composer に JSON を渡すと、PHP の composer.json ではない旨と描く JSON と別々に渡す例を出して止める", async () => {
+  for (const file of ["part.json", "composer.json"]) {
+    const e = await main(["render", "part.json", "--out", "render", "--composer", file]).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(OdError);
+    expect((e as Error).message).toContain("PHP の composer.json やスライドの JSON ではない");
+    expect((e as Error).message).toContain("kind: element の JSON は、deck.json の位置に渡す");
+    expect((e as Error).message).toContain("kumu render part.json --composer ./composer.ts --out render");
+  }
 });
 
 test("USAGE に載せたオプションと、受け取るオプションの一覧が一致する", () => {
   expect([...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].filter((k) => k !== "--version" && k !== "--help").sort()).toEqual([...OPTIONS].sort());
 });
 
-test("custom components を読むコマンドは、テストの並びと同じ", () => {
-  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--components"))).toEqual(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"]);
+test("composer を読むコマンドは、テストの並びと同じ", () => {
+  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"]);
 });
 
-const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--components"];
+const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--composer"];
 test.each(Object.keys(COMMANDS))("%s: 受け取るオプションは、USAGE のコマンドの行（と組むときの値）と同じ", (cmd) => {
   const line = usageOf(cmd);
   expect(line.startsWith(`    ${cmd} `)).toBe(true);
@@ -197,7 +201,7 @@ test.each(["small", "medium", "large", "invalid"])("compare --google と --size 
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-compare-"));
   try {
     const error = await main(["compare", join(dir, "missing.json"), "--google", join(dir, "missing-images"), "--size", size,
-      "--components", join(dir, "missing.mjs"), "--out", join(dir, "out")]).catch((e: unknown) => e);
+      "--composer", join(dir, "missing.mjs"), "--out", join(dir, "out")]).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(OdError);
     expect((error as Error).message).toContain("--google と --size は一緒に書けない");
     expect((error as Error).message).toContain("必要な大きさの画像があるフォルダを --google に渡す");
@@ -240,18 +244,18 @@ describe("書き出すコマンドは --out を求める", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "kumu-cli-out-"));
     cwd = process.cwd();
-    previous = process.env.KUMU_COMPONENTS;
+    previous = process.env.KUMU_COMPOSER;
     process.chdir(dir);
   });
   afterEach(() => {
     process.chdir(cwd);
-    if (previous === undefined) delete process.env.KUMU_COMPONENTS;
-    else process.env.KUMU_COMPONENTS = previous;
+    if (previous === undefined) delete process.env.KUMU_COMPOSER;
+    else process.env.KUMU_COMPOSER = previous;
     rmSync(dir, { recursive: true, force: true });
   });
   test.each(["render", "thumbnails", "html", "compare", "inspect"])("%s: 空の --out は読み込み・通信の前に止め、cwd のファイルを保つ", async (cmd) => {
     writeFileSync("index.html", "利用者のファイル");
-    process.env.KUMU_COMPONENTS = "./missing-components.mjs";
+    process.env.KUMU_COMPOSER = "./missing-composer.mjs";
     await expect(main([cmd, "missing.json", "--out", ""])).rejects.toThrow("--out は空にできない");
     expect(readFileSync("index.html", "utf8")).toBe("利用者のファイル");
     expect(readdirSync(dir)).toEqual(["index.html"]);
@@ -263,9 +267,9 @@ describe("書き出すコマンドは --out を求める", () => {
     [["compare", "missing.json", "--google", "refs"], "compare は書き出すフォルダを --out <フォルダ> で渡す"],
     [["render", "missing.json", "--out", "render", "--base64"], "render には --out と --base64 のどちらか 1 つを渡す"],
     [["thumbnails", "pid", "--out", "google", "--base64"], "thumbnails には --out と --base64 のどちらか 1 つを渡す"],
-  ] as [string[], string][])("%j: デッキ・custom components を読む前と Google を呼ぶ前に止め、フォルダを作らない", async (argv, message) => {
-    for (const components of [undefined, "./missing-components.mjs"]) {
-      if (components) process.env.KUMU_COMPONENTS = components;
+  ] as [string[], string][])("%j: デッキ・composer を読む前と Google を呼ぶ前に止め、フォルダを作らない", async (argv, message) => {
+    for (const composer of [undefined, "./missing-composer.mjs"]) {
+      if (composer) process.env.KUMU_COMPOSER = composer;
       await expect(main(argv)).rejects.toThrow(message);
       expect(readdirSync(dir)).toEqual([]);
     }
@@ -274,7 +278,7 @@ describe("書き出すコマンドは --out を求める", () => {
 
 test("CLI の終了コード: 0 は成功、2 は動かせなかった（1 は点検で要修正。docs の cli.test.ts）", () => {
   const cli = join(import.meta.dir, "../src/cli.ts");
-  const run = (...argv: string[]) => spawnSync(process.execPath, [cli, ...argv], { encoding: "utf8", env: { ...process.env, KUMU_COMPONENTS: "" } });
+  const run = (...argv: string[]) => spawnSync(process.execPath, [cli, ...argv], { encoding: "utf8", env: { ...process.env, KUMU_COMPOSER: "" } });
   const help = run("--help");
   expect([help.status, help.stdout.startsWith("usage: kumu")]).toEqual([0, true]);
   for (const argv of [[], ["rendr"], ["render", "missing.json"], ["render", "missing.json", "--out", join(tmpdir(), "kumu-never-written")], ["schema", "--nope"]]) {

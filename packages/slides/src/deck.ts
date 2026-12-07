@@ -7,10 +7,10 @@ import { OdError } from "kumu-core/errors";
 import { strip, sum } from "kumu-core/py";
 import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "kumu-core/text";
 import {
-  ALIGN, BAND_PAD_X, BG, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNER_RADIUS, CORNERS, EMPH_PT, HEAD, INSET, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY,
+  ALIGN, BAND_PAD_X, BG, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNER_RADIUS, CORNERS, deckShape, EMPH_PT, HEAD, INSET, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY,
   RED_TEXT, RULE, SHAPES, SITE, SUB, SUB_ON_NAVY, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "./consts.ts";
-import { BADGE_CLEAR, BADGE_PT, badgeBoxes, BUILTIN, COVER_TITLE_GAP, footerFrames, LEAD_AT, PAGE_W, pageLayoutOf, SECTION_SUB_GAP, SECTION_TITLE_GAP, snap, TITLE_GAP, type Block, type LayoutDefs, type PageLayout } from "./layouts.ts";
+import { BADGE_CLEAR, BADGE_PT, badgeBoxes, BUILTIN, COVER_TITLE_GAP, footerFrames, KICKER_TAB_PT, kickerCornerBoxes, LEAD_AT, PAGE_W, pageLayoutOf, SECTION_SUB_GAP, SECTION_TITLE_GAP, snap, TITLE_GAP, type BadgePlacement, type Block, type KickerSpec, type LayoutDefs, type PageLayout } from "./layouts.ts";
 import { allBold, bandH, bulletIndent, cardGrow, cardH, cardItems, cardPx, cardTop, cellParts, numW, specPlain, tableGrid, tableH, textEnvelope, textFrame, type Cell } from "./measure.ts";
 import { emu, hexOf, monoReqs, numberStyle, numInk, paint, place, pt, runStyle, state, type Dict } from "./theme.ts";
 import type { SpecSources } from "./spec/files.ts";
@@ -189,8 +189,8 @@ export class Deck {
 
   radius: number;
 
-  /** 組んだ custom components の名前（Google のデッキの appProperties の kumu_components に残す） */
-  components = "default";
+  /** 組んだ composer の名前（Google のデッキの appProperties の kumu_composer に残す） */
+  composer = "default";
 
   private logWarnings: boolean;
 
@@ -216,7 +216,7 @@ export class Deck {
   }
 
   // ---- ページ ----
-  slide({ bg = BG as Color | null, foot = true, layout = "@LAYOUT", pageLayout = null, background = null, badges = null }: { bg?: Color | null; foot?: boolean; layout?: string; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null } = {}): string {
+  slide({ bg = BG as Color | null, foot = true, layout = "@LAYOUT", pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { bg?: Color | null; foot?: boolean; layout?: string; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement } = {}): string {
     const sid = this.oid();
     this.slides.push(sid);
     this.pageBackgrounds[sid] = bg;
@@ -228,21 +228,23 @@ export class Deck {
     this.reqs.push({ createSlide: { objectId: sid, slideLayoutReference: { layoutId: layout }, placeholderIdMappings: [{ layoutPlaceholder: { type: "SLIDE_NUMBER" }, objectId: sid + "_n" }] } });
     if (bg) this.reqs.push({ updatePageProperties: { objectId: sid, pageProperties: { pageBackgroundFill: { solidFill: { color: paint(bg) } } }, fields: "pageBackgroundFill" } });
     if (background) this.background(sid, background);
-    this.badges(sid, badges);
+    this.badges(sid, badges, badgePlacement);
     return sid;
   }
 
-  /** ページの右上の札（テーマの badgeSlot に右寄せ）。札のグループの ID は <ページの ID>_b1・_b2…（lint が札を見つける）。戻りは札の四角（キッカーとの重なりを見る）。 */
-  private badges(sid: string, bs: Badge[] | null): [Num, Num, Num, Num][] {
+  /** ページの右上の札（slot はテーマの badgeSlot に右寄せ、corner はページの右上角に四角で右寄せ）。札のグループの ID は <ページの ID>_b1・_b2…（lint が札を見つける）。戻りは札の四角。 */
+  private badges(sid: string, bs: Badge[] | null, placement: BadgePlacement = "slot"): [Num, Num, Num, Num][] {
     if (!bs?.length) return [];
     const at = this.at, dark = this.dark.has(sid);
-    const rs = badgeBoxes(this.layoutDefs.badgeSlot, bs.map((b) => b.text), at ? `${at}.badges` : "badges");
+    const rs = badgeBoxes(this.layoutDefs.badgeSlot, bs.map((b) => b.text), at ? `${at}.badges` : "badges", placement);
+    const shape = placement === "corner" ? { kind: "RECTANGLE" } : {};
     bs.forEach((b, i) => {
       this.at = at ? `${at}.badges[${i}]` : null;
       const [x, y, w, h] = rs[i]!;
       const ink = b.color ?? TEXT;
-      this.text(sid, { x, y, w, h, parts: b.text, size: BADGE_PT, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false,
+      this.text(sid, { x, y, w, h, parts: b.text, size: BADGE_PT, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, ...shape,
         ...(b.fill ? { fill: b.fill, color: contrast(hexOf(ink), hexOf(b.fill)) >= 4.5 ? ink : numInk(b.fill, 4.5) } : { line: dark ? SUB_ON_NAVY : RULE, color: dark ? WHITE : TEXT }) }, `${sid}_b${i + 1}`);
+      if (placement === "corner") (this.textBounds[sid] ??= []).push([x, y, w, h]);
     });
     this.at = at;
     return rs;
@@ -531,17 +533,19 @@ export class Deck {
   }
 
   /** 濃紺のコードの箱。hot の行（0 始まり）は濃紺の上の赤の太字。title を渡すとターミナルの窓にする。 */
-  code(sid: string, o: { x: Num; y: Num; w: Num; h: Num; lines: string[]; hot?: Num[]; size?: Num; title?: string | null }): string | null {
-    const { x, y, w, h, lines, hot = [], size = 11, title = null } = o;
+  code(sid: string, o: { x: Num; y: Num; w: Num; h: Num; lines: string[]; hot?: Num[]; size?: Num; title?: string | null; kind?: string | null }): string | null {
+    const { x, y, w, h, lines, hot = [], size = 11, title = null, kind = null } = o;
     const top = title === null ? 0 : TERM_BAR;
+    const square = kind === "RECTANGLE";
+    const shape = kind ? { kind } : {};
     // 帯と地の継ぎ目が外側の丸みにかからないよう、同じ半径を両方に使う。
-    const radius = title === null ? this.radius : Math.min(this.radius, top / 2, w / 2, (h - top) / 2);
+    const radius = square ? 0 : title === null ? this.radius : Math.min(this.radius, top / 2, w / 2, (h - top) / 2);
     const m = this.mark(sid);
-    const a = this.box(sid, { x, y, w, h, fill: title === null ? NAVY : PANEL, radius });
+    const a = this.box(sid, { x, y, w, h, fill: title === null ? NAVY : PANEL, ...shape, radius });
     if (title !== null) {
-      this.box(sid, { x, y: y + top, w, h: h - top, fill: NAVY, radius });
-      if (radius > 0) this._shape(sid, x, y + top, w, radius, NAVY); // 地の上の角を四角にして帯につなぐ
-      this.text(sid, { x, y, w, h: top, parts: title, size: 9, color: HEAD, bold: true, align: "CENTER", valign: "MIDDLE", fill: PANEL, radius });
+      this.box(sid, { x, y: y + top, w, h: h - top, fill: NAVY, ...shape, radius });
+      if (!square && radius > 0) this._shape(sid, x, y + top, w, radius, NAVY); // 地の上の角を四角にして帯につなぐ
+      this.text(sid, { x, y, w, h: top, parts: title, size: 9, color: HEAD, bold: true, align: "CENTER", valign: "MIDDLE", fill: PANEL, ...shape, radius });
       const m = (top - 0.11) / 2;
       TERM_LIGHTS.forEach((c, i) => this._shape(sid, x + m + i * 0.17, y + m, 0.11, 0.11, c, null, "ELLIPSE"));
     }
@@ -712,17 +716,45 @@ export class Deck {
     }
   }
 
-  page({ title, lead = null, kicker = null, pageLayout = null, background = null, badges = null }: { title: string; lead?: string | null; kicker?: string | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null }): string {
+  page({ title, lead = null, kicker = null, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { title: string; lead?: string | null; kicker?: string | KickerSpec | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const t = pageLayoutOf(this.layoutDefs, pageLayout, "page").title, tw = t.w!;
     const sid = this.slide({ pageLayout, background });
     const dark = this.tones[sid] === "dark"; // 暗い背景の画像の上は、表紙と同じ色
     const [head, accent, ink] = dark ? [TONES.dark![0], TONES.dark![1], WHITE] : [HEAD, RED_TEXT, TEXT];
-    // キッカーに重なる札だけ、その手前で枠を縮める（別の行に移した札は幅を削らない）
-    const left = this.badges(sid, badges).find((r) => rectCross(r, [t.x - INSET, t.y, tw + 2 * INSET, 0.26]))?.[0] ?? null;
-    const kw = left === null ? tw + 2 * INSET : Math.min(tw + 2 * INSET, left - BADGE_CLEAR - (t.x - INSET));
-    if (kicker && left !== null && (kw <= 2 * INSET || estLines(kicker, kw - 2 * INSET, 11, false, true) > 1))
-      this.warn(`キッカーが右上の札の手前で折り返す見込み「${kicker}」（使える幅 ${Math.max(kw - 2 * INSET, 0).toFixed(2)} in）。キッカーを短くするか、札を減らす`, this.at ? `${this.at}.kicker` : null);
-    if (kicker) this.fieldText(sid, "kicker", { x: t.x - INSET, y: t.y, w: Math.max(kw, 2 * INSET + 0.1), h: 0.26, parts: kicker, size: 11, color: accent, bold: true });
+    const badgeRects = this.badges(sid, badges, badgePlacement);
+    const titleBox: Tuple4 = [t.x - INSET, snap(t.y + TITLE_GAP), tw + 2 * INSET, 0.5];
+    if (badgePlacement === "corner") {
+      const hit = badgeRects.findIndex((r) => rectCross(r, titleBox));
+      if (hit >= 0) this.warn(`右上角の札（${this.at ? `${this.at}.badges[${hit}]` : `badges[${hit}]`}）がタイトルに重なる。版面の title.y を下げるか、札を外す`, this.at ? `${this.at}.badges[${hit}]` : null);
+    }
+    if (kicker && typeof kicker === "object" && kicker.placement === "corner") {
+      const boxes = kickerCornerBoxes(kicker);
+      if (boxes.num && kicker.num) {
+        const [nx, ny, nw, nh] = boxes.num;
+        const numColor = contrast(hexOf(ON_RED), hexOf(RED)) >= 3 ? ON_RED : numInk(RED, 3);
+        this.fieldText(sid, "kicker.num", { x: nx, y: ny, w: nw, h: nh, parts: kicker.num, size: KICKER_TAB_PT, color: numColor, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, fill: RED, kind: "RECTANGLE" });
+        (this.textBounds[sid] ??= []).push(boxes.num);
+      }
+      if (boxes.text && kicker.text) {
+        const [tx, ty, tw2, th] = boxes.text;
+        const textColor = contrast(hexOf(WHITE), hexOf(NAVY)) >= 3 ? WHITE : numInk(NAVY, 3);
+        this.fieldText(sid, "kicker.text", { x: tx, y: ty, w: tw2, h: th, parts: kicker.text, size: KICKER_TAB_PT, color: textColor, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, fill: NAVY, kind: "RECTANGLE" });
+        (this.textBounds[sid] ??= []).push(boxes.text);
+      }
+      const badgeHit = badgeRects.findIndex((r) => rectCross(boxes.all, r));
+      if (badgeHit >= 0) this.warn(`左上のキッカーのタブが右上の札（${this.at ? `${this.at}.badges[${badgeHit}]` : `badges[${badgeHit}]`}）に重なる。キッカーか札を短くする`, this.at ? `${this.at}.kicker` : null);
+      if (rectCross(boxes.all, titleBox)) this.warn("左上のキッカーのタブがタイトルに重なる。版面の title.y を下げるか、kicker.placement を title にする", this.at ? `${this.at}.kicker` : null);
+    } else if (kicker) {
+      const obj = typeof kicker === "object";
+      const text = obj ? (kicker.num ? `${kicker.num} ${kicker.text!}` : kicker.text!) : kicker;
+      const field = obj ? "kicker.text" : "kicker";
+      // キッカーに重なる札だけ、その手前で枠を縮める（別の行に移した札は幅を削らない）
+      const left = badgeRects.find((r) => rectCross(r, [t.x - INSET, t.y, tw + 2 * INSET, 0.26]))?.[0] ?? null;
+      const kw = left === null ? tw + 2 * INSET : Math.min(tw + 2 * INSET, left - BADGE_CLEAR - (t.x - INSET));
+      if (left !== null && (kw <= 2 * INSET || estLines(text, kw - 2 * INSET, 11, false, true) > 1))
+        this.warn(`キッカーが右上の札の手前で折り返す見込み「${text}」（使える幅 ${Math.max(kw - 2 * INSET, 0).toFixed(2)} in）。キッカーを短くするか、札を減らす`, this.at ? `${this.at}.${field}` : null);
+      this.fieldText(sid, field, { x: t.x - INSET, y: t.y, w: Math.max(kw, 2 * INSET + 0.1), h: 0.26, parts: text, size: 11, color: accent, bold: true });
+    }
     let sz = 24; // 1 行に収まらなければ 18pt まで縮め、警告する
     while ((emWidth(title, false, true) * sz) / 72 > tw && sz > 18) sz -= 0.5;
     if (sz < 24) this.warn(`見出しを ${sz}pt に縮めた「${title}」`, this.at ? `${this.at}.title` : null);
@@ -735,9 +767,9 @@ export class Deck {
   }
 
   /** 表紙: 小見出し → タイトル（2 行まで）→ 副題、左下に社名。 */
-  cover({ title, kicker, sub = null, speaker = null, variant = 1, background = null, badges = null }: { title: string; kicker: string; sub?: string | null; speaker?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null }): string {
+  cover({ title, kicker, sub = null, speaker = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; kicker: string; sub?: string | null; speaker?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const [s, tw, [head, accent, , foot], l] = this.variant("cover", variant, background);
-    this.badges(s, badges);
+    this.badges(s, badges, badgePlacement);
     const t = l.title, ty = snap(t.y + COVER_TITLE_GAP);
     this.fieldText(s, "kicker", { x: t.x - INSET, y: t.y, w: tw, h: 0.3, parts: kicker, size: 11, color: accent, bold: true });
     const lines = title.split("\n").length;
@@ -750,9 +782,9 @@ export class Deck {
   }
 
   /** 章の扉: 章番号（飾り）→ 章タイトル → 副題。 */
-  divider({ num, title, sub = null, variant = 1, background = null, badges = null }: { num: string; title: string; sub?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null }): string {
+  divider({ num, title, sub = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { num: string; title: string; sub?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const [s, tw, [head, accent, decor], l] = this.variant("section", variant, background);
-    this.badges(s, badges);
+    this.badges(s, badges, badgePlacement);
     const t = l.title;
     this.fieldText(s, "num", { x: t.x - INSET, y: t.y, w: tw, h: 1.4, parts: num, size: 88, color: decor, bold: true });
     this.fieldText(s, "title", { x: t.x - INSET, y: snap(t.y + SECTION_TITLE_GAP), w: tw, h: 0.6, parts: title, size: 30, color: head, bold: true });
@@ -761,11 +793,11 @@ export class Deck {
   }
 
   /** 結論バンド。下端を版面の本文の下端に固め、中身に合わせて上へ伸ばす。左右は本文の領域。戻りはバンドの上端（in）。 */
-  band(sid: string, head: string, sub: string | null = null, h: Num | null = null): Num {
+  band(sid: string, head: string, sub: string | null = null, h: Num | null = null, shape?: "rectangle" | "round-rectangle"): Num {
     const b = (this.lay[sid] ?? BUILTIN.page!).body ?? BUILTIN.page!.body!;
     h = h || bandH(head, sub, b.w);
     const parts: Part[] = [[head, { bold: true, size: 13 }], ...(sub ? [["\n" + sub, { size: 11, color: SUB_ON_NAVY }] as Part] : [])];
-    this.box(sid, { x: b.x, y: b.bottom - h, w: b.w, h, fill: NAVY });
+    this.box(sid, { x: b.x, y: b.bottom - h, w: b.w, h, fill: NAVY, ...(shape ? { kind: SHAPES[deckShape(shape)] } : {}) });
     this.text(sid, { x: b.x + BAND_PAD_X - INSET, y: b.bottom - h, w: b.w - 2 * (BAND_PAD_X - INSET), h, parts, color: WHITE, valign: "MIDDLE", spacing: 115, fit: false });
     return b.bottom - h;
   }

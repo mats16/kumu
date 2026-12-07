@@ -10,7 +10,7 @@ import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage } from "./page.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
-import { fileIdentity, FileInputError, textSource } from "../read.ts";
+import { fileIdentity, FileInputError, textSource, type FileIdentity } from "../read.ts";
 import { asciiDigits, fixed, PY_SPACE, show, showText } from "./py.ts";
 import { colorToRole, fromRoleColors } from "./colors.ts";
 import { BADGE, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
@@ -427,7 +427,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 
 /** Pass 1（Load）→ Pass 2（Compose）。元の入力・書き換えたページ・章・場所の対応を、文節の収集と本組版で共有する。 */
 export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined)): (d: SpecDeck) => string[] {
-  const rawPages: { spec: SpecFile; sources: SpecSources; file?: string; base?: string }[] = [];
+  const rawPages: { spec: SpecFile; sources: SpecSources; file?: string; base?: string; identity?: FileIdentity; baseIdentity?: FileIdentity }[] = [];
   // 文節の収集と本組版・同じ版面と同じ章の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();
   const prepareContent: PrepareContent = (items, where, chapter) => {
@@ -451,32 +451,32 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
     for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; })) {
       const spot = spec[4], contentFile = sources[spec[2]]?.file;
       const file = spot ? Object.values(spot.sources)[0]?.file : contentFile;
-      rawPages.push({ spec, sources: { ...sources, ...spot?.sources }, file, base: spot ? contentFile : undefined });
+      rawPages.push({ spec, sources: { ...sources, ...spot?.sources }, file, base: spot ? contentFile : undefined,
+        identity: !spot && file ? fileIdentity(file) : undefined,
+        baseIdentity: spot && contentFile ? fileIdentity(contentFile) : undefined });
     }
   } catch (e) { rethrow(e); }
 
   // Pass 2（Compose）: デッキ全体の章進行を確定してから、各ページに composer と色名変換を適用する
   let currentChapter: Chapter | null = null;
-  const chapterByFile = new Map<string, Chapter | null>();
-  const chapterByIdentity = new Map<string, Chapter | null>();
+  const chapterByEntry = new Map<string, Chapter | null>();
+  const chapterByTarget = new Map<string, Chapter | null>();
   const chapters: (Chapter | null)[] = rawPages.map((raw) => {
     const [p, , , , spot, element] = raw.spec;
     if (spot) return null; // spotlight は元ページの章をあとで引く
     if (!element && isDict(p) && p.type === "divider" && typeof p.num === "string" && typeof p.title === "string") {
       currentChapter = Object.freeze({ num: p.num, title: p.title });
     }
-    if (raw.file) {
-      chapterByFile.set(raw.file, currentChapter);
-      const identity = fileIdentity(raw.file);
-      if (!chapterByIdentity.has(identity)) chapterByIdentity.set(identity, currentChapter);
+    if (raw.identity) {
+      chapterByEntry.set(raw.identity.entry, currentChapter);
+      if (!chapterByTarget.has(raw.identity.target)) chapterByTarget.set(raw.identity.target, currentChapter);
     }
     return currentChapter;
   });
   rawPages.forEach((raw, i) => {
-    if (raw.spec[4] && raw.base) {
-      const path = raw.base;
-      // textSource が選んだ出典をそのまま比べる。ディスクの symlink/.. は resolve すると別のファイルになる。
-      chapters[i] = chapterByFile.has(path) ? chapterByFile.get(path)! : chapterByIdentity.get(fileIdentity(raw.base)) ?? null;
+    if (raw.baseIdentity) {
+      const { entry, target } = raw.baseIdentity;
+      chapters[i] = chapterByEntry.has(entry) ? chapterByEntry.get(entry)! : chapterByTarget.get(target) ?? null;
     }
   });
 

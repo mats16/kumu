@@ -109,7 +109,7 @@ Only these names are accepted; an unknown name stops with the nearest one.
 | `ctx.loc` | where the element or page is in the JSON (`p3.json.body[0]`, `p3.json`) |
 | `ctx.theme.cornerRadius` | corner radius in inches (the theme's `cornerRadius`) |
 | `ctx.theme.colors` | color role → 6-digit hex without `#` |
-| `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. On a `spotlight`, the chapter of its `base` page if in the deck, else `null`. An exact loader-selected source path takes priority (disk paths preserve `symlink/..`; virtual paths use their normalized keys); a symlink-only match uses the first matching source in deck order. Reading `base` never alters the deck's chapter progression. |
+| `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. On a `spotlight`, the chapter of its `base` page if in the deck, else `null`. A matching source entry takes priority: disk parent directories are resolved by the OS, preserving `symlink/..` semantics and equating `/./` and directory aliases, while final file symlink names remain distinct. Virtual files use normalized keys in a separate namespace. Repeated entries use the last placement; a file-symlink-only match uses the first matching target in deck order. Reading `base` never alters the deck's chapter progression. |
 | `ctx.pageType` | (`PageExpandContext` only) `"page" | "cover" | "divider" | "blank"` |
 | `ctx.warn(message)` | a build warning (`json/build`) prefixed with the element or page location |
 

@@ -799,6 +799,25 @@ test.each([false, true])("spotlight の章は symlink/.. を実際に読んだ�
   }
 });
 
+test.each(["./", "/", "sub/../", "directory-alias/"])("spotlight の章は同じディレクトリエントリーの表記差をそろえる（%s）", async (spelling) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chapter-entry-"));
+  try {
+    mkdirSync(join(dir, "sub"));
+    symlinkSync(dir, join(dir, "directory-alias"), "dir");
+    symlinkSync("base.json", join(dir, "alias.json"));
+    const write = (name: string, data: object) => writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", ...data }));
+    write("base.json", page([{ type: "card", id: "a", title: "部品" }]));
+    write("divider.json", { kind: "page", type: "divider", num: "02", title: "第二章" });
+    write("base-spot.json", { kind: "page", type: "spotlight", base: `${dir}/${spelling}base.json`, focus: ["a"] });
+    write("alias-spot.json", { kind: "page", type: "spotlight", base: `${dir}/${spelling}alias.json`, focus: ["a"] });
+    write("deck.json", { kind: "deck", name: "表記差", pages: ["alias.json", "divider.json", "base.json", "base-spot.json", "alias-spot.json"] });
+    const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: "sharp" });
+    expect(l.deck.resolved.slice(-2).map((p) => p.kicker.num)).toEqual(["02", "00"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("sharp は未指定の箱を四角・キッカーを左上角タブ・札を右上角にし、明示値をすべて保持する", async () => {
   const deck = [
     { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙", kicker: "発表", badges: [{ text: "Internal", backgroundColor: "STAGE_OSS" }] },

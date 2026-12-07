@@ -47,7 +47,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const checks = el("aside", { display: "none", maxHeight: "30%", overflow: "auto", padding: "8px 16px", background: "#2d2e30", whiteSpace: "pre-wrap" });
   const toggleNotes = (): void => { notesOpen = !notesOpen; notes.style.display = notesOpen ? "block" : "none"; };
   const toggleChecks = (): void => { checksOpen = !checksOpen; checks.style.display = checksOpen ? "block" : "none"; };
-  // webview や allow="fullscreen" のない iframe では全画面にできないので、項目を出さず F も取らない
+  // 全画面の許可や API のない埋め込みでは、項目を出さず F も取らない
   const canFull = document.fullscreenEnabled === true && typeof root.requestFullscreen === "function";
   const fullscreen = (): void => void (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}); // ユーザーの操作なしの要求などは断られる
 

@@ -1,6 +1,6 @@
 // 字幅の見積もりと、和文の改行（文節の切れ目で \v を入れる）。
 // 文字の位置はコードポイントで数える（JS の文字列の添字は UTF-16 なので、codePoints() の並びで扱う）。
-import { FONT, FONT_EM, JA, MONO_DEFAULT, MONO_EM, MONO_ESTIMATE_EM } from "./brand.ts";
+import { FONT, FONT_EM, JA, MONO_DEFAULT, MONO_EM } from "./brand.ts";
 import { createSegmenter, segmentText } from "./budoux.ts";
 import { codePoints, isDigit, isSpace, rstrip, sum } from "./py.ts";
 
@@ -25,7 +25,7 @@ export function createTextMetrics(
   segmentJa: (text: string) => ReadonlySet<number> | null = createSegmenter(),
 ): TextMetrics {
   const [textEm, textBoldEm] = own(FONT_EM, font) ?? FONT_EM[FONT]!;
-  const monoEm = own(MONO_ESTIMATE_EM, mono) ?? MONO_EM[MONO_DEFAULT]!;
+  const monoEm = own(MONO_EM, mono) ?? MONO_EM[MONO_DEFAULT]!;
   return { font, mono, textEm, textBoldEm, monoEm, segmentJa };
 }
 
@@ -36,7 +36,7 @@ const SPECIAL_FULL = new Set("×÷±…※†‡");
 /** 文字の幅の見積もり（em）。 */
 export function emWidth(s: string, mono = false, bold = false, family?: string, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const em = (family ? own(FONT_EM, family)?.[bold ? 1 : 0] : undefined) ?? (bold ? metrics.textBoldEm : metrics.textEm);
-  const monoEm = (family ? own(MONO_ESTIMATE_EM, family) : undefined) ?? metrics.monoEm;
+  const monoEm = (family ? own(MONO_EM, family) : undefined) ?? metrics.monoEm;
   let t = 0;
   for (const c of s) t += c.codePointAt(0)! >= 0x2100 || SPECIAL_FULL.has(c) ? 1.0 : mono && Object.hasOwn(em, c) ? monoEm : (own(em as Record<string, number>, c) ?? 0.57);
   return t;

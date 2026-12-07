@@ -1,8 +1,9 @@
 // 点・線分・四角（x, y, w, h）の当たり判定。
-import { dist, hypot } from "./py.ts";
 
 export type Pt = readonly [number, number];
 export type Rect = readonly [number, number, number, number];
+
+export const dist = (p: Pt, q: Pt): number => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
 /** 点 p が四角 r の中か縁から t の内にあるか。 */
 export const pointIn = (p: readonly number[], r: Rect, t = 0.02): boolean =>
@@ -19,7 +20,7 @@ export function segDist(c: Pt, p: Pt, q: Pt): number {
 }
 
 /** 点 c から四角 r までの距離（中なら 0）。 */
-export const rectDist = (c: Pt, r: Rect): number => hypot(Math.max(r[0] - c[0], 0, c[0] - r[0] - r[2]), Math.max(r[1] - c[1], 0, c[1] - r[1] - r[3]));
+export const rectDist = (c: Pt, r: Rect): number => Math.hypot(Math.max(r[0] - c[0], 0, c[0] - r[0] - r[2]), Math.max(r[1] - c[1], 0, c[1] - r[1] - r[3]));
 
 /** 四角 a と b が一部だけ重なるか（0.03 in より深く重なり、どちらももう一方に収まらない）。 */
 export const partly = (a: Rect, b: Rect): boolean =>

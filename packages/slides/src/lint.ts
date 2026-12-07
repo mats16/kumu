@@ -4,6 +4,7 @@
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import type { Metrics } from "@kumu/core/font";
+import type { SourceOrigin } from "@kumu/core/origin";
 import { codePoints, roundHalfEven, strip } from "@kumu/core/py";
 import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "@kumu/core/textlint";
@@ -104,6 +105,8 @@ export type Diagnostic = {
   /** where を JSON Pointer にしたもの（compileDeck・html）。file はページを書いたファイル（値で渡した JSON ならない） */
   path?: string;
   file?: string;
+  /** 構造化ソース位置（ファイル・JSON Pointer・Composer 展開チェーン） */
+  origin?: SourceOrigin;
   estimate?: boolean;
 };
 

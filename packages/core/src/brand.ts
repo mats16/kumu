@@ -12,10 +12,6 @@ export const JP_FONTS = new Set(Object.keys(TEXT_FONTS).filter((f) => TEXT_FONTS
 export const FONT_EM: Record<string, [Record<string, number>, Record<string, number>]> = Object.assign(Object.create(null), Object.fromEntries(Object.entries(TEXT_FONTS).map(([f, [, r, b]]) => [f, [table(r), table(b)]])));
 /** 等幅の書体 → 英数字の字幅（em） */
 export const MONO_EM: Record<string, number> = Object.assign(Object.create(null), Object.fromEntries(Object.entries(MONO_FONTS).map(([f, w]) => [f, w / 1000])));
-// 保存済みのデッキを描くときは、以前の等幅の見積もりも残す。新規テーマの許可リストには含めない。
-export const MONO_ESTIMATE_EM: Record<string, number> = Object.assign(Object.create(null), {
-  "Cascadia Code": 0.586, "Fira Code": 0.586, "JetBrains Mono": 0.586, "Courier New": 0.586, "Consolas": 0.586,
-}, MONO_EM);
 export const WHITE = "FFFFFF", TEXT = "303F47", RULE = "DCE0E2";
 
 /** テーマの本文の書体。字幅を測った書体（fonts.gen.ts）でなければ止める。 */

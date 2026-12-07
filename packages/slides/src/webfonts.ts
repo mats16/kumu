@@ -1,6 +1,6 @@
 // ブラウザーで書体をそろえ（ページにある @font-face か、なければ Google Fonts）、描くのと同じ SVG の <text> で字幅と kern を測る。
 // 書体のファイルを読まないので、ブラウザー向けのまとめに TTF を読む処理も、字幅・kern の表も要らない（docs/rendering.md の「ブラウザーの字幅と書体」）。
-import { MONO_ESTIMATE_EM } from "@kumu/core/brand";
+import { MONO_EM } from "@kumu/core/brand";
 import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
 import { emWidth } from "@kumu/core/text";
 import { family, weight, type Glyphs } from "./scene.ts";
@@ -113,7 +113,7 @@ export class DomGlyphs implements Glyphs {
     const key = `${fam}:${w}`;
     if (!this.ready.has(key)) {
       this.unready.add(key);
-      return [fam, emWidth(c, fam in MONO_ESTIMATE_EM, w >= 700, fam), w];
+      return [fam, emWidth(c, fam in MONO_EM, w >= 700, fam), w];
     }
     const k = `${key}\u0000${c}`;
     let v = this.widths.get(k);

@@ -3,19 +3,15 @@ import { KumuError } from "@kumu/core/errors";
 import { strip } from "@kumu/core/py";
 import { DEFAULT_TEXT_METRICS, emWidth, type Part, type Parts, type Style, type TextMetrics } from "@kumu/core/text";
 import { COLOR_VALUE, RED_TEXT } from "../consts.ts";
-import { asciiDigits, PY_SPACE } from "./py.ts";
 
 /** 色の名前なら値、ほかはそのまま。 */
 export function specColor<T>(c: T): T | string {
   return typeof c === "string" && Object.hasOwn(COLOR_VALUE, c) ? COLOR_VALUE[c]! : c;
 }
 
-// 正規表現の決まり: . は \n 以外、\d は Unicode の 10 進の数字、\s は PY_SPACE の空白
-export const MD = new RegExp(
-  "\\\\([\\\\*`\\[\\]<{}])|\\*\\*\\*([^\\n]+?)\\*\\*\\*|\\*\\*([^\\n]+?)\\*\\*|\\{(\\p{Nd}+(?:\\.\\p{Nd}+)?):([^\\n]+?)\\}|`([^`]+)`"
-    + `|\\[([^\\]]+)\\]\\(((?:[^()${PY_SPACE}]|\\([^()${PY_SPACE}]*\\))+)\\)|<br>`,
-  "gu",
-);
+const asciiDigits = (s: string): string => s.replace(/\p{Nd}/gu, (c) => String(c.codePointAt(0)! - 0x30 < 10 ? c.codePointAt(0)! - 0x30 : (c.codePointAt(0)! - 0xff10 >= 0 && c.codePointAt(0)! - 0xff10 < 10 ? c.codePointAt(0)! - 0xff10 : Number(c.normalize("NFKC")))));
+
+export const MD = /\\([\\*`[\]<{}])|\*\*\*([^\n]+?)\*\*\*|\*\*([^\n]+?)\*\*|\{(\p{Nd}+(?:\.\p{Nd}+)?):([^\n]+?)\}|`([^`]+)`|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|<br>/gu;
 const PAGE_LINK = /^#[\p{L}\p{N}_.-]+$/u;
 
 /** 記法つきの文字を Deck の parts にする（**太字**、***赤の太字***、{32:文字}、[名前](URL)、[名前](#p12)、<br>、\n）。 */

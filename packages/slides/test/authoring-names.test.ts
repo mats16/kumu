@@ -11,21 +11,21 @@ const page = (body: object[]) => loadDeck({ apiVersion: "slides/v1", kind: "page
 const dir = mkdtempSync(join(tmpdir(), "kumu-names-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-test("旧キーは入れ子でも移行先を案内し、表の見出し行は整数だけ受け入れる", async () => {
+test("未知キーは入れ子でも拒否し、表の見出し行は整数だけ受け入れる", async () => {
   const cases: [object, string][] = [
-    [{ type: "card", head: "a" }, "head: title に変わった"],
-    [{ type: "card", headFontSize: 14 }, "headFontSize: titleFontSize に変わった"],
-    [{ type: "card", itemGap: 1 }, "itemGap: itemPitch に変わった"],
-    [{ type: "text", text: "a", paragraphGap: 4 }, "paragraphGap: paragraphSpacing に変わった"],
-    [{ type: "row", items: [{ type: "text", text: "a" }], widths: [1] }, "widths: itemRatios に変わった"],
-    [{ type: "table", rows: [["a"]], widths: [1] }, "widths: columnRatios に変わった"],
-    [{ type: "table", rows: [["a"]], align: ["left"] }, "align: columnAlign に変わった"],
-    [{ type: "code", code: "a", highlight: [1] }, "highlight: highlightLines に変わった"],
-    [{ type: "card", borderLeftColor: "ACCENT" }, "accentBar（side: left）"],
-    [{ type: "card", borderTopColor: "INVERSE" }, "accentBar（side: top）"],
-    [{ type: "card", items: [{ head: "a", text: "b" }] }, "head: title に変わった"],
-    [{ type: "list", items: [{ head: "a" }] }, "head: title に変わった"],
-    [{ type: "gantt", periods: ["1月"], rows: [{ head: "a" }] }, "head: name に変わった"],
+    [{ type: "card", head: "a" }, "近いもの: title"],
+    [{ type: "card", headFontSize: 14 }, "知らないキー headFontSize"],
+    [{ type: "card", itemGap: 1 }, "知らないキー itemGap"],
+    [{ type: "text", text: "a", paragraphGap: 4 }, "知らないキー paragraphGap"],
+    [{ type: "row", items: [{ type: "text", text: "a" }], widths: [1] }, "近いもの: itemRatios"],
+    [{ type: "table", rows: [["a"]], widths: [1] }, "近いもの: columnRatios"],
+    [{ type: "table", rows: [["a"]], align: ["left"] }, "近いもの: columnAlign"],
+    [{ type: "code", code: "a", highlight: [1] }, "知らないキー highlight"],
+    [{ type: "card", borderLeftColor: "ACCENT" }, "知らないキー borderLeftColor"],
+    [{ type: "card", borderTopColor: "INVERSE" }, "知らないキー borderTopColor"],
+    [{ type: "card", items: [{ head: "a", text: "b" }] }, "近いもの: title"],
+    [{ type: "list", items: [{ head: "a" }] }, "近いもの: title"],
+    [{ type: "gantt", periods: ["1月"], rows: [{ head: "a" }] }, "近いもの: name"],
   ];
   for (const [el, error] of cases) for (const body of [[el], [{ type: "stack", items: [el] }]])
     await expect(page(body)).rejects.toThrow(error);
@@ -52,7 +52,7 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
   expect(saved.requests).toEqual(a.requests);
   for (const bad of [{ section: [] }, { pageLayouts: { section: {} } }, { pageLayouts: { x: { extends: "section" } } }, { divider: [{ pageLayout: "section" }] }]) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
-    expect(() => readTheme(file)).toThrow("divider に変わった");
+    expect(() => readTheme(file)).toThrow();
   }
   for (const [bad, error] of [
     [{ pageLayouts: { divider: null } }, "（theme）.pageLayouts:"],

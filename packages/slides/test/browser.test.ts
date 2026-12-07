@@ -229,11 +229,11 @@ test("部品のラッパーとカードの合成した文字も、展開前の J
 test("組めない部品の診断も、合成した body でなく元の JSON の場所を返す", async () => {
   const bad = { type: "text", txt: "誤り" };
   const direct = await compileDeck(bad, B);
-  expect(direct.diagnostics).toMatchObject([{ rule: "json/spec", path: "" }]);
+  expect(direct.diagnostics).toMatchObject([{ rule: "json/spec", path: "/txt" }]);
   const array = await compileDeck([{ title: "先のページ", body: [] }, bad], B);
-  expect(array.diagnostics).toMatchObject([{ rule: "json/spec", path: "/1" }]);
+  expect(array.diagnostics).toMatchObject([{ rule: "json/spec", path: "/1/txt" }]);
   const file = await compileDeck("bad.json", { ...B, files: { "bad.json": JSON.stringify({ apiVersion: "slides/v1", kind: "element", ...bad }) } });
-  expect(file.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve("bad.json"), path: "" }]);
+  expect(file.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve("bad.json"), path: "/txt" }]);
   const card = await compileDeck({ type: "card", items: "配列でない" }, B);
   expect(card.diagnostics).toMatchObject([{ rule: "json/spec", path: "/items" }]);
 });
@@ -373,7 +373,7 @@ test("1 ページを直しても、ほかのページの ID と SVG は変わら
 
   const bad = await compileDeck([before[0], { title: "二", body: [{ type: "text", txt: "x" }] }], B);
   expect(bad.presentation).toBeNull();
-  expect(bad.diagnostics).toMatchObject([{ rule: "json/spec", severity: "error", where: "spec[1].body[0]（text）", path: "/1/body/0" }]);
+  expect(bad.diagnostics).toMatchObject([{ rule: "json/spec", severity: "error", where: "spec[1].body[0]（text）", path: "/1/body/0/txt" }]);
 }, 60_000);
 
 type Od = { compileDeck: typeof compileDeck; createRenderer: typeof createRenderer; mountViewer: typeof mountViewer };

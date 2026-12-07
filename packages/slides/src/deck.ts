@@ -4,6 +4,7 @@ import { fitImage } from "#host";
 import { contrast, lum } from "@kumu/core/color";
 import { FONT, TEXT, WHITE } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
+import type { SourceOrigin } from "@kumu/core/origin";
 import { strip, sum } from "@kumu/core/py";
 import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "@kumu/core/text";
 import {
@@ -153,7 +154,7 @@ export class Deck {
   groups: Dict[] = [];
   private tableIds = new Set<string>();
   warnings: string[] = [];
-  warningSources: { page: number; message: string; where: string | null }[] = [];
+  warningSources: { page: number; message: string; where: string | null; origin?: SourceOrigin }[] = [];
   run: string;
   /** JSON のページのファイル名（拡張子なし）→ ページの ID */
   pageNames: Record<string, string> = {};
@@ -219,8 +220,8 @@ export class Deck {
     return id;
   }
 
-  warn(msg: string, where: string | null = this.at, page = this.slides.length): void {
-    this.warningSources.push({ page, message: msg, where });
+  warn(msg: string, where: string | null = this.at, page = this.slides.length, origin?: SourceOrigin): void {
+    this.warningSources.push({ page, message: msg, where, ...(origin ? { origin } : {}) });
     msg = `[p${page}] ${msg}`;
     this.warnings.push(msg);
     if (this.logWarnings) console.error("警告:", msg);

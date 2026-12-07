@@ -14403,7 +14403,7 @@
   "name": "file bad json ok_escapes.json",
   "src": "ok_escapes.json",
   "ok": false,
-  "error": "ok_escapes.json.body[0]（text）.size: fontSize に変わった",
+  "error": "ok_escapes.json.body[0]（text）: 知らないキー size, __proto__（近いもの: fontSize。書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {

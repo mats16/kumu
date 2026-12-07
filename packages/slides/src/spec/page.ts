@@ -1,7 +1,9 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。
 import { KumuError } from "@kumu/core/errors";
+import { getOrigin } from "@kumu/core/origin";
 import { defaultFs, FileInputError, type VirtualFS } from "../read.ts";
 import { fsum, roundHalfEven, strip, sum } from "@kumu/core/py";
+import { showValue } from "@kumu/core/schema";
 import { emWidth, estLines, type Part, type Parts, type TextMetrics } from "@kumu/core/text";
 import {
   ALIGN, ARROW_PAD, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_BAR, B_SEG, B_SERIES, B_VMAX, BAR_MARK,
@@ -11,11 +13,21 @@ import {
 } from "../consts.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
 import { boxTextPad, cardGrow, cardH, firstPt, numW, specTextH, specTextW, tableGrid, tableH, textEnvelope } from "../measure.ts";
-import { barTicks, commaNum, decFixed, places } from "./decimal.ts";
-import { partly, pointIn, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
+import { barTicks, commaNum, decFixed, places } from "./chart-scale.ts";
+import { dist, partly, pointIn, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
 import { MD, specBullets, specColor, specMd, specPlain } from "./md.ts";
-import { dist, fixed, show, showText, splitlines } from "./py.ts";
-import { _ESC, _GEO, BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, has, isDict, LIST_ITEM, SPEC_EL, specCheck, TABLE_CELL, type Obj, type Types } from "./schema.ts";
+import { _ESC, _GEO, BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, has, isDict, LIST_ITEM, SPEC_EL, specCheck, TABLE_CELL, type FieldMap, type Obj } from "./schema.ts";
+
+const show = showValue;
+const showText = (v: unknown): string => (typeof v === "string" ? v : showValue(v));
+const fixed = (x: number, n = 2): string => (Number.isFinite(x) ? roundHalfEven(x, n).toFixed(n) : String(x));
+const LINE_SEP = new RegExp("\\r\\n|[\\n\\r\\v\\f\\x1c-\\x1e\\x85\\u2028\\u2029]");
+const splitlines = (s: string): string[] => {
+  if (!s) return [];
+  const out = s.split(LINE_SEP);
+  if (out[out.length - 1] === "") out.pop();
+  return out;
+};
 
 /** urllib.parse.quote_plus */
 const quotePlus = (s: string): string => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, "+");
@@ -87,26 +99,6 @@ const cmpTuple = (a: (number | boolean)[], b: (number | boolean)[]): number => {
 };
 const sameRect = (a: Rect, b: Rect): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 const pairs = <T,>(xs: T[]): [T, T][] => xs.slice(1).map((q, i) => [xs[i]!, q]);
-/** 前に書けたキーと、書けた部品、書き換え先 */
-const OLD_KEYS: [string, string[], string][] = [
-  ["corner", ["card"], "shape に変わった（round → round-rectangle、square → rectangle、pill → pill）"],
-  ["edge", ["card"], "accentBar に変わった（{side: left・top, color: 色の役割}）"],
-  ["edge_color", ["card"], "accentBar に変わった（{side: left・top, color: 色の役割}）"],
-  ["radius", ["tag", "text", "box"], "書けなくなった。角丸の半径はテーマの cornerRadius（既定 0.1 in）で決まる。両端を半円にするなら shape: pill"],
-  ...([
-    ["size", ["text", "tag", "card", "stat", "code", "table"], "fontSize"], ["line", ["text", "box", "card", "stat"], "borderColor"], ["weight", ["text", "box"], "borderWidth"],
-    ["weight", ["arrow"], "lineWidth"], ["head", ["arrow"], "arrowhead"], ["label_side", ["arrow"], "labelSide"], ["pad", ["text", "tag"], "padding"], ["spacing", ["text"], "lineSpacing"],
-    ["para_gap", ["text"], "paragraphSpacing"], ["border_left_color", ["card"], "accentBar"], ["border_top_color", ["card"], "accentBar"], ["head_size", ["card"], "titleFontSize"],
-    ["num_shape", ["card"], "numShape"], ["step", ["card"], "itemPitch"], ["label", ["stat", "bars"], "caption"], ["sub", ["stat"], "subtitle"], ["hot", ["code"], "highlightLines"],
-    ["header", ["table"], "headerRows"], ["first_col", ["table"], "headerColumn"], ["mono_cols", ["table"], "monoColumns"], ["row_h", ["table"], "rowHeight"], ["name", ["icon"], "icon"],
-    ["n", ["num"], "num"], ["fill", ["list"], "markColor"], ["color", ["list"], "markColor"], ["cols", ["gantt"], "periods"], ["cols", ["grid"], "columns"], ["line", ["bars"], "lineChart"],
-    ["stack", ["bars"], "stacked"], ["head", ["card"], "title"], ["headFontSize", ["card"], "titleFontSize"],
-    ["itemGap", ["card"], "itemPitch"], ["paragraphGap", ["text"], "paragraphSpacing"], ["widths", ["table"], "columnRatios"],
-    ["widths", ["row"], "itemRatios"], ["align", ["table"], "columnAlign"], ["highlight", ["code"], "highlightLines"], ["text", ["code"], "code"],
-    ["borderLeftColor", ["card"], "accentBar（side: left）"], ["borderTopColor", ["card"], "accentBar（side: top）"],
-  ] as const).map(([k, kinds, to]): [string, string[], string] => [k, [...kinds], `${to} に変わった`]),
-  ...(["hot", "highlight", "tentative"] as const).map((k): [string, string[], string] => [k, ["bars"], `強調と見込みは items の項目に書く（{"name": …, "value": …, "${k === "tentative" ? "tentative" : "highlight"}": true}）`]),
-];
 /** text・tag・box の shape の、Deck の引数。pill は短い辺の半分の丸みの角丸。 */
 const outline = (e: Obj, w: number, h: number): Obj =>
   e.shape === undefined ? {} : e.shape === "pill" ? { kind: "ROUND_RECTANGLE", radius: Math.min(w, h) / 2 } : { kind: SHAPES[deckShape(e.shape)] };
@@ -200,16 +192,13 @@ export class SpecPage {
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
     const kind = isDict(e) ? e.type : null;
-    if (kind === "label") throw new KumuError(`${loc}: type label は tag に変わった`);
-    if (!has(SPEC_EL, kind)) throw new KumuError(`${loc}: 部品は {"type": …} で書き、type は ${Object.keys(SPEC_EL).join("・")}`);
-    const geo: Types = Object.fromEntries(Object.entries(_GEO).filter(([k]) => !((NO_SIZE as readonly string[]).includes(kind) && (k === "w" || k === "h")) && !((NO_H as readonly string[]).includes(kind) && k === "h") && (inFrame || (k !== "x" && k !== "y"))));
-    const old = !this.inside.has(e as object) && OLD_KEYS.find(([k, kinds]) => kinds.includes(kind) && has(e as Obj, k));
-    if (old) throw new KumuError(`${loc}（${kind}）.${old[0]}: ${old[2]}`);
+    if (!has(SPEC_EL, kind)) throw new KumuError(`${loc}: 部品は {"type": …} で書き、type は ${Object.keys(SPEC_EL).join("・")}`, getOrigin(e));
+    const geo: FieldMap = Object.fromEntries(Object.entries(_GEO).filter(([k]) => !((NO_SIZE as readonly string[]).includes(kind) && (k === "w" || k === "h")) && !((NO_H as readonly string[]).includes(kind) && k === "h") && (inFrame || (k !== "x" && k !== "y"))));
     if (kind === "card" && isDict(e) && has(e, "num") && e.shape === "ellipse")
-      throw new KumuError(`${loc}（card）.shape: 番号の形は numShape: ellipse に書く（shape はカードの輪郭）`);
+      throw new KumuError(`${loc}（card）.shape: 番号の形は numShape: ellipse に書く（shape はカードの輪郭）`, getOrigin(e));
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
-    if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`);
-    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, { ...geo, ...((NO_ESC as readonly string[]).includes(kind) ? {} : _ESC) });
+    if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`, getOrigin(e));
+    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, { ...geo, ...((NO_ESC as readonly string[]).includes(kind) ? {} : _ESC) }, getOrigin(e));
     if (kind === "code") this.codeSrc(e, loc);
     if (kind === "card" || kind === "bars") this.inItems(e, kind, loc);
     if (kind === "table") this.tableCheck(e, loc);

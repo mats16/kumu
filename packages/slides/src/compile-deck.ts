@@ -3,6 +3,7 @@
 // wasm（resvg・WebP）と Google の認証・API は入れない。webview ではブラウザ自身が SVG を描くため（計画の「アプリに組み込む（webview）」）。
 // lint は入れない（CLI だけ）。人がアプリの中で JSON を組むことはないため。
 import { KumuError } from "@kumu/core/errors";
+import { rootOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { loadDeck, presentationOf, type DeckInput, type Loaded, type LoadOpts } from "./engine.ts";
 import type { Diagnostic } from "./lint.ts";
 import { FileInputError } from "./read.ts";
@@ -47,10 +48,15 @@ function sourceOf(loc: string, sources: SpecSources = {}): { path: string; file?
   return { ...s, path: original };
 }
 
-const withSource = (d: Diagnostic, sources?: SpecSources): Diagnostic => {
+const withSource = (d: Diagnostic, sources?: SpecSources, origin?: SourceOrigin): Diagnostic => {
   const root = sourceRoot(d.message, sources ?? {});
   const suffix = root && LOC.exec(`spec${d.message.slice(root.length)}`)?.[0];
-  const where = d.where ?? (suffix ? root + suffix.slice(4) : LOC.exec(d.message)?.[0]), s = where ? sourceOf(where, sources) : null;
+  const where = d.where ?? (suffix ? root + suffix.slice(4) : LOC.exec(d.message)?.[0]);
+  if (origin) {
+    const base = rootOrigin(origin);
+    return { ...d, ...(where ? { where } : {}), origin, path: base.pointer, ...(base.file !== undefined ? { file: base.file } : {}) };
+  }
+  const s = where ? sourceOf(where, sources) : null;
   return s ? { ...d, where: where!, ...s } : d;
 };
 
@@ -61,8 +67,9 @@ export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<
     return localDeck(l);
   } catch (e) {
     const message = e instanceof KumuError ? e.message : `組めない（${e instanceof Error ? e.message : String(e)}）`;
-    if (e instanceof FileInputError) return { presentation: null, diagnostics: [{ rule: "json/spec", layer: "json", severity: "error", page: 0, message, where: e.where, file: e.file, path: "" }] };
-    return { presentation: null, diagnostics: [withSource({ rule: "json/spec", layer: "json", severity: "error", page: 0, message }, e instanceof SpecSourceError ? e.sources : undefined)] };
+    if (e instanceof FileInputError) return { presentation: null, diagnostics: [{ rule: "json/spec", layer: "json", severity: "error", page: 0, message, where: e.where, file: e.file, path: "", origin: e.origin }] };
+    const origin = e instanceof KumuError ? e.origin : undefined;
+    return { presentation: null, diagnostics: [withSource({ rule: "json/spec", layer: "json", severity: "error", page: 0, message }, e instanceof SpecSourceError ? e.sources : undefined, origin)] };
   }
 }
 
@@ -98,8 +105,10 @@ export function localDeck(l: Loaded, diagnostics?: Diagnostic[]): Compiled & { p
   let warning = 0;
   return { presentation: out, diagnostics: ds.map((d) => {
     const emitted = d.rule === "json/build" ? deck.warningSources[warning++] : undefined;
-    const where = (emitted?.page === d.page && emitted.message === d.message ? emitted.where : null) ?? d.where;
+    const matched = emitted?.page === d.page && emitted.message === d.message ? emitted : undefined;
+    const where = matched?.where ?? d.where;
+    const origin = matched?.origin ?? d.origin;
     const sid = deck.slides[(d.sourcePage ?? d.page) - 1];
-    return withSource({ ...d, ...(where ? { where } : {}), ...(d.objectId && ids.has(d.objectId) ? { objectId: ids.get(d.objectId)! } : {}) }, sid ? deck.specSources[sid] : undefined);
+    return withSource({ ...d, ...(where ? { where } : {}), ...(d.objectId && ids.has(d.objectId) ? { objectId: ids.get(d.objectId)! } : {}) }, sid ? deck.specSources[sid] : undefined, origin);
   }) };
 }

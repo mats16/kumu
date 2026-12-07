@@ -8,7 +8,7 @@ import { Doc, runs } from "../src/doc.ts";
 import { bodyHash, build, builtFonts, FONTS, STAMP } from "../src/google.ts";
 import { fromMd } from "../src/md.ts";
 import { mermaidConfig } from "../src/mermaid.ts";
-import { defaultTheme, loadTheme, readTheme, themeNamed } from "../src/theme.ts";
+import { defaultTheme, readDocTheme, resolveDocTheme, themeNamed } from "../src/theme.ts";
 import { color, font, footerText, pt, styleReqs, Writer } from "../src/write.ts";
 import { fakeApi, fakeMermaid } from "./fake.ts";
 
@@ -292,7 +292,7 @@ describe("doc.md の読み取り", () => {
 describe("テーマ", () => {
   test("書いた値だけを入れ替え、本文の幅に合わせて図の倍率も変える", () => {
     const base = defaultTheme();
-    const t = loadTheme({ page: [215.9, 279.4], margins: [12.7, 12.7], colors: { HEAD: "4a86e8", TABLE_HEAD: "F3F3F3", TABLE_HEAD_TEXT: "303F47" },
+    const t = resolveDocTheme({ page: [215.9, 279.4], margins: [12.7, 12.7], colors: { HEADING: "4a86e8", TABLE_HEADER: "F3F3F3", TABLE_HEADER_TEXT: "303F47" },
       styles: { BODY: { size: 10 }, H1: { size: 12 }, H2: { size: 11 }, H3: { size: 10.5, color: "303F47", above: 6, spacing: 90 } } });
     expect(t.page).toEqual([215.9, 279.4]);
     expect(t.textMm).toBe(190.5);
@@ -300,17 +300,17 @@ describe("テーマ", () => {
     expect(t.styles.HEADING_2.slice(0, 3)).toEqual([11, true, "4A86E8"]);
     expect(t.tableHead).toEqual(["F3F3F3", "303F47"]);
     expect(t.styles.HEADING_1.slice(3)).toEqual(base.styles.HEADING_1.slice(3));
-    expect(t.styles.TITLE[2]).toBe("4A86E8"); // 題も HEAD の色
+    expect(t.styles.TITLE[2]).toBe("4A86E8"); // 題も HEADING の色
     expect(t.styles.HEADING_3).toEqual([10.5, true, "303F47", 6, 4, 90]);
     expect(mermaidConfig(t).themeVariables.primaryBorderColor).toBe("#4A86E8");
     expect(mermaidConfig(t).themeVariables.fontSize).toBe("13.3333px"); // Python の f"{px:g}"
     expect([t.font, t.mono]).toEqual(["Noto Sans JP", "Cascadia Mono"]);
-    const f = loadTheme({ font: "BIZ UDPGothic", mono: "IBM Plex Mono" });
+    const f = resolveDocTheme({ font: "BIZ UDPGothic", mono: "IBM Plex Mono" });
     const w = new Writer(f, 1);
     w.mono(1, "a あ", 9);
     expect(new Set(w.reqs.map((r) => r.updateTextStyle.textStyle.weightedFontFamily.fontFamily))).toEqual(new Set(["IBM Plex Mono"]));
     expect(styleReqs(f).some((r) => r.updateNamedStyle?.namedStyle.textStyle.weightedFontFamily.fontFamily === "BIZ UDPGothic")).toBe(true);
-    for (const bad of [{ font: "Inter" }, { font: ["BIZ UDPGothic"] }, { mono: "Fira Code" }]) expect(() => loadTheme(bad as any)).toThrow(KumuError);
+    for (const bad of [{ font: "Inter" }, { font: ["BIZ UDPGothic"] }, { mono: "Fira Code" }]) expect(() => resolveDocTheme(bad as any)).toThrow(KumuError);
   });
 
   test("テーマのファイルの確かめ", () => {
@@ -320,11 +320,25 @@ describe("テーマ", () => {
       writeFileSync(f, JSON.stringify({ apiVersion: "docs/v1", kind: "theme", ...o }));
       return f;
     };
-    expect(readTheme(put({ description: "d", styles: { H1: { size: 14, above: 0 } } })).styles!.H1!.above).toBe(0);
-    const cases: [object, string][] = [[{ leading: 1.3 }, "leading: 知らないキー"], [{ colors: { NAVY: "000000" } }, "colors.NAVY: 知らない役割"], [{ colors: { TEXT: "#303F47" } }, "6 桁"],
-      [{ styles: { H4: {} } }, "styles.H4"], [{ styles: { H1: { size: 0, bold: true } } }, "styles.H1.size: 0 以上"], [{ page: [210] }, "page:"], [{ font: "Inter" }, "Inter"]];
-    for (const [o, want] of cases) expect(() => readTheme(put(o))).toThrow(want);
-    expect(() => readTheme(put({}, "a b"))).toThrow("英数字");
+    expect(readDocTheme(put({ description: "d", styles: { H1: { size: 14, above: 0 } } })).styles!.H1!.above).toBe(0);
+    const cases: [object, string, string][] = [
+      [{ leading: 1.3 }, "知らないキー leading", "/leading"],
+      [{ colors: { NAVY: "000000" } }, "知らないキー NAVY", "/colors/NAVY"],
+      [{ colors: { TEXT: "#303F47" } }, "6 桁", "/colors/TEXT"],
+      [{ styles: { H4: {} } }, "知らないキー H4", "/styles/H4"],
+      [{ styles: { H1: { size: 0 } } }, "styles.H1.size", "/styles/H1/size"],
+      [{ styles: { H1: { bold: true } } }, "知らないキー bold", "/styles/H1/bold"],
+      [{ page: [210] }, "page", "/page"],
+      [{ font: "Inter" }, "Inter", ""],
+    ];
+    for (const [o, want, ptr] of cases) {
+      let err: unknown;
+      try { readDocTheme(put(o)); } catch (e) { err = e; }
+      expect(err).toBeInstanceOf(KumuError);
+      expect((err as KumuError).message).toContain(want);
+      if (ptr) expect((err as KumuError).origin?.pointer).toBe(ptr);
+    }
+    expect(() => readDocTheme(put({}, "a b"))).toThrow("英数字");
     expect(existsSync(join(dir, "a b.json"))).toBe(true);
   });
 });

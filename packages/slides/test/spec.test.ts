@@ -8,12 +8,12 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import type { Part, Parts } from "@kumu/core/text";
 import { FIXED, NAMED, ROLE, VISUAL } from "../src/consts.ts";
-import { barTicks, commaNum, decFixed, places } from "../src/spec/decimal.ts";
+import { barTicks, commaNum, decFixed, places } from "../src/spec/chart-scale.ts";
 import { specDeck, specWhere, type SpecDeck } from "../src/spec/files.ts";
 import { createSpecEnv } from "../src/spec/page.ts";
 import { createThemeContext } from "../src/theme.ts";
 import { JsonError, parseJson } from "../src/spec/json.ts";
-import { dist, fixed, show, splitlines } from "../src/spec/py.ts";
+import { showValue } from "@kumu/core/schema";
 import { layoutDefs } from "../src/layouts.ts";
 import { themeColorsFromRoles } from "../src/spec/colors.ts";
 import { matchFx } from "./fixtures.ts";
@@ -219,15 +219,9 @@ test("upgrade は raw の値を形のキーに移す", () => {
   expect([n, out]).toEqual([misc.upgrade.n, misc.upgrade.out]);
 });
 
-test("math.dist", () => {
-  for (const [p, q, want] of misc.dist) expect(dist(p, q)).toBe(want);
-});
-
 test("値の書き方と丸め", () => {
-  expect([fixed(0.125), fixed(0.375), fixed(-0.001), fixed(2.675), fixed(1e21, 1)]).toEqual(["0.12", "0.38", "-0.00", "2.67", "1000000000000000000000.0"]);
-  expect(show(["it's", 'a"b', 1, 1.5, true, null, { k: [] }])).toBe(`["it's","a\\"b",1,1.5,true,null,{"k":[]}]`);
-  expect([show(undefined), show("文")]).toEqual(["null", '"文"']);
-  expect([splitlines(""), splitlines("a\n"), splitlines("a\r\nb\u2029"), splitlines("\n")]).toEqual([[], ["a"], ["a", "b"], [""]]);
+  expect(showValue(["it's", 'a"b', 1, 1.5, true, null, { k: [] }])).toBe(`["it's","a\\"b",1,1.5,true,null,{"k":[]}]`);
+  expect([showValue(undefined), showValue("文")]).toEqual(["null", '"文"']);
   expect([decFixed(4, 1), decFixed(956217975835.8, 1), decFixed(0.30000000000000004, 1), decFixed(0.25, 1), decFixed(0.35, 1)]).toEqual(["4.0", "956,217,975,835.8", "0.3", "0.2", "0.4"]);
   expect([commaNum(1234567), commaNum(1234.5), commaNum(-1234.5), commaNum(1e-7)]).toEqual(["1,234,567", "1,234.5", "-1,234.5", "1e-7"]);
   expect([places(4), places(4.3), places(100), places(1e-7), places(0.1 + 0.2)]).toEqual([0, 1, 0, 7, 17]);

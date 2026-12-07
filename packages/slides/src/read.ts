@@ -23,7 +23,7 @@ export class FileInputError extends KumuError {
   readonly file: string;
   readonly where: string;
   constructor(message: string, file: string, where = file) {
-    super(message);
+    super(message, { file, pointer: "" });
     this.file = file;
     this.where = where;
   }

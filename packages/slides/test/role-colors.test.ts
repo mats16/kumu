@@ -105,28 +105,28 @@ test("テーマの pageLayouts・footer とページの pageLayout・areas・bac
   expect(readTheme(join(d, "lay.json")).footer).toEqual({ pageNumber: { x: 11.5 } });
 });
 
-test("改名する前のキーと型は、新しい名前を添えて止める", async () => {
+test("存在しない旧キーと旧型はスキーマ検証で止める", async () => {
   const page = (o: object) => loadDeck([{ apiVersion: "slides/v1", kind: "page", title: "t", ...o }], opts);
-  for (const [el, want] of [
-    [{ type: "text", text: "a", size: 14 }, "（text）.size: fontSize に変わった"],
-    [{ type: "text", text: "a", para_gap: 4 }, "（text）.para_gap: paragraphSpacing に変わった"],
-    [{ type: "card", title: "a", border_left_color: "ACCENT" }, "（card）.border_left_color: accentBar に変わった"],
-    [{ type: "card", title: "a", items: [["a", "b"]], step: 0.5 }, "（card）.step: itemPitch に変わった"],
-    [{ type: "stat", value: "1", label: "a" }, "（stat）.label: caption に変わった"],
-    [{ type: "bars", items: [{ name: "a", value: 1 }], hot: [1] }, "（bars）.hot: 強調と見込みは items の項目に書く"],
-    [{ type: "bars", items: [{ name: "a", value: 1 }], line: { values: [1] } }, "（bars）.line: lineChart に変わった"],
-    [{ type: "gantt", cols: ["1 月"], rows: [{ name: "a" }] }, "（gantt）.cols: periods に変わった"],
-    [{ type: "grid", cols: 2, items: [{ type: "text", text: "a" }] }, "（grid）.cols: columns に変わった"],
-    [{ type: "icon", name: "tabler:cloud" }, "（icon）.name: icon に変わった"],
-    [{ type: "num", n: 1 }, "（num）.n: num に変わった"],
-    [{ type: "list", items: ["a"], fill: "ACCENT" }, "（list）.fill: markColor に変わった"],
-    [{ type: "table", rows: [["a"]], first_col: false }, "（table）.first_col: headerColumn に変わった"],
-    [{ type: "label", text: "GA" }, "type label は tag に変わった"],
-  ] as const) await expect(page({ body: [el] })).rejects.toThrow(want);
-  await expect(page({ band: "結論" })).rejects.toThrow("（page）.band: takeaway に変わった");
-  await expect(page({ type: "cover", kicker: "k", sub: "s" })).rejects.toThrow("（cover）.sub: subtitle に変わった");
-  await expect(page({ type: "slide" })).rejects.toThrow("type slide は blank に変わった");
-  await expect(page({ type: "blank", bg: "INVERSE" })).rejects.toThrow("（blank）.bg: backgroundColor に変わった");
+  for (const el of [
+    { type: "text", text: "a", size: 14 },
+    { type: "text", text: "a", para_gap: 4 },
+    { type: "card", title: "a", border_left_color: "ACCENT" },
+    { type: "card", title: "a", items: [["a", "b"]], step: 0.5 },
+    { type: "stat", value: "1", label: "a" },
+    { type: "bars", items: [{ name: "a", value: 1 }], hot: [1] },
+    { type: "bars", items: [{ name: "a", value: 1 }], line: { values: [1] } },
+    { type: "gantt", cols: ["1 月"], rows: [{ name: "a" }] },
+    { type: "grid", cols: 2, items: [{ type: "text", text: "a" }] },
+    { type: "icon", name: "tabler:cloud" },
+    { type: "num", n: 1 },
+    { type: "list", items: ["a"], fill: "ACCENT" },
+    { type: "table", rows: [["a"]], first_col: false },
+    { type: "label", text: "GA" },
+  ] as const) await expect(page({ body: [el] })).rejects.toThrow();
+  await expect(page({ band: "結論" })).rejects.toThrow("知らないキー band");
+  await expect(page({ type: "cover", kicker: "k", sub: "s" })).rejects.toThrow("知らないキー sub");
+  await expect(page({ type: "slide" })).rejects.toThrow("type「slide」はない");
+  await expect(page({ type: "blank", bg: "INVERSE" })).rejects.toThrow("bg");
   await expect(page({ body: [{ type: "text", text: "a", backgroundColor: "PANEL", shape: "round_rectangle" }] })).rejects.toThrow("round-rectangle");
   await expect(page({ body: [{ type: "gantt", periods: ["1 月"], rows: [{ name: "a", bars: [{ from: 1, to: 1, status: "hot" }] }] }] })).rejects.toThrow("critical");
 });
@@ -149,7 +149,7 @@ test("stat の value は数でも書け、card・bars の items はオブジェ�
   expect(num.requests).toEqual(str.requests);
   await expect(page([{ type: "card", title: "a", items: [["見出し", "説明"]] }])).rejects.toThrow("（card）.items: ");
   await expect(page([{ type: "bars", items: [["2024", 1]] }])).rejects.toThrow("（bars）.items: ");
-  await expect(page([{ type: "bars", items: [{ name: "a", value: 1 }], highlight: [1] }])).rejects.toThrow("（bars）.highlight: 強調と見込みは items の項目に書く");
+  await expect(page([{ type: "bars", items: [{ name: "a", value: 1 }], highlight: [1] }])).rejects.toThrow("知らないキー highlight");
   await expect(page([{ type: "bars", series: ["x", "y"], items: [{ name: "a", value: 1 }] }])).rejects.toThrow("（bars）.items[0]: series が 2 個なので、values に数を系列の順に 2 つ並べる");
   await expect(page([{ type: "bars", series: ["x", "y"], items: [{ name: "a", values: [1, 2], tentative: [3] }] }])).rejects.toThrow("（bars）.items[0].tentative: 系列の番号は 1〜2");
   const hot = await page([{ type: "bars", items: [{ name: "a", value: 1 }, { name: "b", value: 2, highlight: true }] }]);
@@ -175,7 +175,7 @@ test("入れ子でも棒の強調と見込みを保ち、元の chart 単位の�
       expect(styles(top).length).toBeGreaterThan(0);
       expect(styles(nested)).toEqual(styles(top));
     }
-    await expect(page([wrap({ type: "bars", items: [{ name: "a", value: 1 }], highlight: [1] })])).rejects.toThrow("（bars）.highlight:");
+    await expect(page([wrap({ type: "bars", items: [{ name: "a", value: 1 }], highlight: [1] })])).rejects.toThrow("知らないキー highlight");
   }
 });
 

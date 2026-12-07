@@ -13,7 +13,7 @@ import type { Doc } from "./doc.ts";
 import { build, builtFonts, exportDoc, newDoc } from "./google.ts";
 import { lintDoc, RULES, type Diagnostic } from "./lint.ts";
 import { fromMd, omitMeta, readMd, type MdOpts } from "./md.ts";
-import { API_VERSION, DEFAULT_NOTE, readTheme, STANDARD, themeIndex } from "./theme.ts";
+import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "./theme.ts";
 
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
   kumu-docs --version
@@ -78,7 +78,7 @@ function themes(a: Args): void {
   for (const name of new Set([STANDARD, ...Object.keys(files).sort()])) {
     let note: string | undefined;
     try {
-      note = files[name] ? readTheme(files[name]).description : undefined;
+      note = files[name] ? readDocTheme(files[name]).description : undefined;
     } catch (e) {
       note = `（使えない: ${(e as Error).message}）`;
     }

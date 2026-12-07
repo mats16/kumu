@@ -109,7 +109,8 @@ test("生まれた部品の誤りは元の部品を指し、動いた利用者�
   expect(ours.path).toBe("/body/0"); // 生まれた見出しの items[0] を、元の items[0]（利用者の text）と取り違えない
   expect(ours.message).toContain("panel を書き換えた部品の items[0]");
   const theirs = (await compileDeck(page([{ type: "panel", title: "見出し", items: [{ type: "text", text: "x", bogus: 1 }] }]), { copyright: "c", composer: parts })).diagnostics[0]!;
-  expect(theirs.path).toBe("/body/0/items/0"); // 書き換えた木では items[1] にいる
+  expect(theirs.path).toBe("/body/0/items/0/bogus"); // 書き換えた木では items[1] にいるが元のキー位置を指す
+  expect(theirs.origin?.pointer).toBe("/body/0/items/0/bogus");
   expect(theirs.message).toStartWith("spec.body[0].items[0]（text）");
 });
 
@@ -142,7 +143,8 @@ test("書き換えた親の中で位置が変わらない子も、診断と odPa
   for (const type of ["stack", "panel"]) {
     const input = (extra = {}) => page([{ type, items: [{ type: "text", text: "元の子", ...extra }] }]);
     const bad = await compileDeck(input({ bogus: 1 }), { copyright: "c", composer });
-    expect(bad.diagnostics[0]!.path).toBe("/body/0/items/0");
+    expect(bad.diagnostics[0]!.path).toBe("/body/0/items/0/bogus");
+    expect(bad.diagnostics[0]!.origin?.pointer).toBe("/body/0/items/0/bogus");
     expect(bad.diagnostics[0]!.message).toStartWith("spec.body[0].items[0]（text）");
     const good = await compileDeck(input(), { copyright: "c", composer });
     expect(JSON.stringify(good.presentation)).toContain('"odPath":"/body/0/items/0"');

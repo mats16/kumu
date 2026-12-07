@@ -1,5 +1,6 @@
 // slides/v1: 色を使い方の名前で書く。Deck・テーマの枠では内部の名前を使うので、読むときに直す。
 import { KumuError } from "@kumu/core/errors";
+import { childOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { COLOR_NAMES, ROLE_COLORS, ROLE_COLOR_NAMES } from "../consts.ts";
 
 export { ROLE_COLORS, ROLE_COLOR_NAMES };
@@ -11,26 +12,36 @@ export const COLOR_KEYS = new Set(["borderColor", "color", "backgroundColor", "m
 
 type Obj = Record<string, unknown>;
 
-function walk(o: unknown, f: (c: string, key: string, loc: string) => string, loc: string): unknown {
-  if (Array.isArray(o)) return o.map((v, i) => walk(v, f, `${loc}[${i}]`));
+function walk(o: unknown, f: (c: string, key: string, loc: string, origin?: SourceOrigin) => string, loc: string): unknown {
+  const origin = getOrigin(o);
+  if (Array.isArray(o)) {
+    const out = o.map((v, i) => walk(v, f, `${loc}[${i}]`));
+    if (origin) setOrigin(out, origin);
+    return out;
+  }
   if (!o || typeof o !== "object") return o;
   // fromEntries は __proto__ のキーも自身のキーとして残す（代入だとプロトタイプになり、知らないキーとして止められない）
   const out: Obj = Object.fromEntries(Object.entries(o as Obj).map(([k, v]) => {
     const at = `${loc}.${k}`;
+    const kOrigin = origin ? childOrigin(origin, k) : undefined;
     if (k === "raw" || (k === "json" && (o as Obj).type === "code")) return [k, v];
-    if (COLOR_KEYS.has(k) && typeof v === "string") return [k, f(v, k, at)];
-    if (k === "backgroundColors" && Array.isArray(v)) return [k, v.map((x, i) => (Array.isArray(x) && typeof x[2] === "string" ? x.map((c, j) => j === 2 ? f(c, "backgroundColors", `${at}[${i}][2]`) : c) : x))];
+    if (COLOR_KEYS.has(k) && typeof v === "string") return [k, f(v, k, at, kOrigin)];
+    if (k === "backgroundColors" && Array.isArray(v))
+      return [k, v.map((x, i) => (Array.isArray(x) && typeof x[2] === "string"
+        ? x.map((c, j) => j === 2 ? f(c, "backgroundColors", `${at}[${i}][2]`, kOrigin ? childOrigin(childOrigin(kOrigin, i), 2) : undefined) : c)
+        : x))];
     return [k, walk(v, f, at)];
   }));
+  if (origin) setOrigin(out, origin);
   return out;
 }
 
 /** 本文の色を、内部の名前に直す。知らない名前と古い名前は、場所を付けて止める。 */
 export function fromRoleColors<T>(body: T, where: string): T {
-  return walk(body, (c, _k, loc) => {
+  return walk(body, (c, _k, loc, origin) => {
     if (c in TO_INTERNAL) return TO_INTERNAL[c]!;
     const hint = c in TO_ROLE ? `（古い名前。${TO_ROLE[c]} と書く）` : c === "WHITE" ? "（古い名前。文字なら ON_INVERSE、地なら CARD と書く）" : "";
-    throw new KumuError(`${where}${loc}: 色 ${JSON.stringify(c)} は書けない${hint}（${ROLE_COLOR_NAMES.join("・")}。6 桁は書けない）`);
+    throw new KumuError(`${where}${loc}: 色 ${JSON.stringify(c)} は書けない${hint}（${ROLE_COLOR_NAMES.join("・")}。6 桁は書けない）`, origin);
   }, "") as T;
 }
 

@@ -1,8 +1,9 @@
 // 組み方（composer）。ページの装飾と JSON の部品を、組む前に組み込みの JSON へ書き換える（skills/kumu-slides-composers/references/api.md）。
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は composer によらない。
 import { KumuError } from "@kumu/core/errors";
+import { childOrigin, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
-import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type SpecEl, type Ty, type Types } from "./spec/schema.ts";
+import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type FieldMap, type FieldType, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "./theme.ts";
 import { sharp } from "./composers/sharp.ts";
@@ -11,8 +12,11 @@ import { sharp } from "./composers/sharp.ts";
 export type ElementJson = { type: string; [key: string]: any };
 
 // 値の型は TS で書けるものだけ。ほかは unknown にして、組むときの検証に任せる。
-type Value<T> = T extends "s" | "md" ? string : T extends "c" ? RoleColor : T extends "n" | "f" | "p" | "i" | "pi" | "hn" ? number : T extends "b" ? boolean
-  : T extends "sn" | "ns" ? string | number : T extends "w" ? number | "fit" : T extends readonly (infer U)[] ? U : unknown;
+type Value<T> = T extends "string" | "markup" ? string : T extends "color" ? RoleColor
+  : T extends "nonNegativeNumber" | "number" | "positiveNumber" | "integer" | "positiveInteger" | "nonNegativeInteger" ? number
+  : T extends "boolean" ? boolean
+  : T extends "stringOrNumber" | "stringOrInteger" ? string | number
+  : T extends "width" ? number | "fit" : T extends readonly (infer U)[] ? U : unknown;
 type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO_SIZE)[number] ? {} : { w?: K extends "tag" ? number | "fit" : number } & (K extends (typeof NO_H)[number] ? {} : { h?: number }))
   & (K extends (typeof NO_ESC)[number] ? {} : { raw?: Record<string, unknown> });
 type Builtin<K extends keyof SpecEl> = { type: K } & { -readonly [k in keyof SpecEl[K][0]]: Value<SpecEl[K][0][k]> } & { -readonly [k in keyof SpecEl[K][1]]?: Value<SpecEl[K][1][k]> } & Common<K>;
@@ -89,13 +93,14 @@ export type Composer = {
 /** quiet に書ける、組み込みの決まりの警告の ID（deck-design の決まり） */
 export const QUIET_RULES = ["slides-visual-018", "slides-visual-024"] as const;
 
-/** schema に書ける型の名前 → 中の型の名前（spec/schema.ts の SPEC_TYPES） */
+/** schema に書ける型の名前 → SPEC_TYPES の自己説明的な型名 */
 export const SCHEMA_TYPES = Object.freeze({
-  string: "s", markup: "md", number: "f", nonNegativeNumber: "n", positiveNumber: "p", integer: "i", positiveInteger: "pi", boolean: "b", color: "c", elements: "kids", strings: "strs",
+  string: "string", markup: "markup", number: "number", nonNegativeNumber: "nonNegativeNumber", positiveNumber: "positiveNumber",
+  integer: "integer", positiveInteger: "positiveInteger", boolean: "boolean", color: "color", elements: "nonEmptyElements", strings: "strings",
 } as const);
 /** schema のキーの型: SCHEMA_TYPES の名前か、選ぶ値の並び */
 export type SchemaType = keyof typeof SCHEMA_TYPES | readonly string[];
-const specTypes = (o: Readonly<Record<string, SchemaType>> | undefined): Types =>
+const specTypes = (o: Readonly<Record<string, SchemaType>> | undefined): FieldMap =>
   Object.fromEntries(Object.entries(o ?? {}).map(([k, ty]) => [k, typeof ty === "string" ? SCHEMA_TYPES[ty] : ty]));
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -159,7 +164,7 @@ function check(d: unknown, seen: Set<unknown>): asserts d is Composer {
     if (!isDict(el.schema) || Object.keys(el.schema).some((k) => k !== "required" && k !== "optional")) fail(name, `${at}.schema は {required: {キー: 型}, optional: {キー: 型}}`);
     for (const [k, ty] of Object.entries({ ...(el.schema.required ?? {}), ...(el.schema.optional ?? {}) } as Obj)) {
       if (!(typeof ty === "string" ? has(SCHEMA_TYPES, ty) : Array.isArray(ty) && ty.length > 0)) {
-        const near = typeof ty === "string" ? Object.entries(SCHEMA_TYPES).find(([, v]) => v === ty)?.[0] ?? nearKey(ty, Object.keys(SCHEMA_TYPES)) : undefined;
+        const near = typeof ty === "string" ? (ty === "md" ? "markup" : nearKey(ty, Object.keys(SCHEMA_TYPES))) : undefined;
         fail(name, `${at}.schema の ${k}: ${JSON.stringify(ty)} は型の名前ではない（${near ? `近いもの: ${near}。` : ""}型は ${Object.keys(SCHEMA_TYPES).join("・")} か、選ぶ値の並び（["info", "warn"]））`);
       }
       if (k === "type" || has(_GEO, k) || k === "raw") fail(name, `${at}.schema の ${k}: type・id・x・y・w・h・raw は共通の側が決めるので書かない`);
@@ -203,12 +208,14 @@ export function resolveComposer(d: string | Composer | undefined): ResolvedCompo
 /** 書き換えで場所が変わった部品の、元の場所。from は、その部品を生んだ部品の種類（生んだ部品なら） */
 type Origin = { loc: string; from?: string; inner?: string };
 
+export type ComposerWarning = { message: string; origin?: SourceOrigin };
+
 /** 書き換えた後の場所（組むときの、木の中の位置）→ 元の JSON の場所。警告・エラー・odPath・lint の場所を元に戻す */
 export class Origins {
   private map = new Map<string, Origin>();
   private token: RegExp;
   /** expand の ctx.warn（ページを作ってから出す） */
-  warns: string[] = [];
+  warns: ComposerWarning[] = [];
 
   constructor(where: string) {
     this.token = new RegExp(`(?<![\\w./-])${where.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\[\\d+\\]|\\.[A-Za-z0-9_-]+)*`, "g");
@@ -262,16 +269,17 @@ const themeCtx = (theme: ThemeContext): ExpandContext["theme"] => Object.freeze(
 
 /** ページの装飾（PageChrome）だけを composer の page.expand（子 → 親）で書き換える。色は役割の名前のまま。
  * 渡すのは許可キーだけの独立コピーなので、ページ本文やタイトルへの破壊的変更は構造的に起きない。 */
-export function expandPage(body: Obj, where: string, pageType: PageType, d: ResolvedComposer, chapter: Chapter | null = null, themeContext: ThemeContext = DEFAULT_THEME_CONTEXT): { body: Obj; warns: string[] } {
+export function expandPage(body: Obj, where: string, pageType: PageType, d: ResolvedComposer, chapter: Chapter | null = null, themeContext: ThemeContext = DEFAULT_THEME_CONTEXT): { body: Obj; warns: ComposerWarning[] } {
   if (!d.pageLayers.length) return { body, warns: [] };
-  const warns: string[] = [];
+  const warns: ComposerWarning[] = [];
   const theme = themeCtx(themeContext);
+  const pageOrigin = getOrigin(body);
   const ctx: PageExpandContext = Object.freeze({
     loc: where,
     theme,
     chapter,
     pageType,
-    warn: (m: string) => void warns.push(`${where}（${pageType}）: ${m}`),
+    warn: (m: string) => void warns.push({ message: `${where}（${pageType}）: ${m}`, origin: pageOrigin }),
   });
   let chrome: PageChrome = {};
   for (const k of PAGE_CHROME_KEYS) if (has(body, k) && body[k] !== undefined) chrome[k] = structuredClone(body[k]);
@@ -280,17 +288,18 @@ export function expandPage(body: Obj, where: string, pageType: PageType, d: Reso
     try {
       out = layer.expand(chrome, ctx);
     } catch (x) {
-      if (x instanceof KumuError) throw new KumuError(`${where}（${pageType}）: ${x.message}`);
-      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
+      if (x instanceof KumuError) throw new KumuError(`${where}（${pageType}）: ${x.message}`, x.origin ?? pageOrigin);
+      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand が止まった（${x instanceof Error ? x.message : String(x)}）`, pageOrigin);
     }
     if (!isDict(out))
-      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand はオブジェクトを返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
+      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand はオブジェクトを返す（返した値: ${JSON.stringify(out) ?? String(out)}）`, pageOrigin);
     const bad = Object.keys(out).filter((k) => !PAGE_CHROME_SET.has(k));
     if (bad.length)
-      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand は ${PAGE_CHROME_KEYS.join("・")} だけ返せる（返したキー: ${bad.join(", ")}）`);
+      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand は ${PAGE_CHROME_KEYS.join("・")} だけ返せる（返したキー: ${bad.join(", ")}）`, pageOrigin);
     chrome = out as PageChrome;
   }
   const next: Obj = { ...body };
+  if (pageOrigin) setOrigin(next, pageOrigin);
   for (const k of PAGE_CHROME_KEYS) delete next[k];
   for (const k of PAGE_CHROME_KEYS) if (has(chrome, k) && chrome[k] !== undefined) next[k] = chrome[k];
   return { body: next, warns };
@@ -326,19 +335,21 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       const t = cur.type;
       if (typeof t !== "string") break;
       const checked = `schema\0${t}`;
+      const curOrigin = getOrigin(cur) ?? getOrigin(e);
       if (has(d.schemas, t) && !used.has(checked)) {
         used.add(checked); // 継いだ composer に渡すときは、消費済みの必須キーを求めない。
         const [need, opt] = d.schemas[t]!;
-        const roles = (ty: Ty): Ty => (ty === "c" ? ROLE_COLOR_NAMES : ty);
+        const roles = (ty: FieldType): FieldType => (ty === "color" ? ROLE_COLOR_NAMES : ty);
         if (has(SPEC_EL, t)) { // 今の部品に足したキーだけを確かめる（ほかは組み込みの解釈が確かめる）
           for (const [k, ty] of Object.entries(opt)) {
             if (!has(cur, k)) continue;
             added.add(k);
-            if (!specOk(cur[k], roles(ty))) throw new KumuError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。composer「${d.name}」が足したキー）`);
+            if (!specOk(cur[k], roles(ty)))
+              throw new KumuError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${typeof ty === "string" ? SPEC_TYPES[ty] : ty.join("・")}。composer「${d.name}」が足したキー）`, curOrigin ? childOrigin(curOrigin, k) : undefined);
           }
         } else {
           specCheck(cur, [Object.fromEntries(Object.entries(need).map(([k, ty]) => [k, roles(ty)])), Object.fromEntries(Object.entries(opt).map(([k, ty]) => [k, roles(ty)]))],
-            `${shown()}（${t}）`, _GEO);
+            `${shown()}（${t}）`, _GEO, curOrigin);
         }
       }
       const i = d.layers.findIndex((l, j) => has(l, t) && !used.has(`${j}\0${t}`));
@@ -347,40 +358,49 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       const here = shown();
       let out: unknown;
       try {
-        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, chapter, warn: (m: string) => void origins.warns.push(`${here}（${t}）: ${m}`) });
+        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, chapter, warn: (m: string) => void origins.warns.push({ message: `${here}（${t}）: ${m}`, origin: curOrigin }) });
       } catch (x) {
-        if (x instanceof KumuError) throw new KumuError(`${here}（${t}）: ${x.message}`);
-        throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`);
+        if (x instanceof KumuError) throw new KumuError(`${here}（${t}）: ${x.message}`, x.origin ?? curOrigin);
+        throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`, curOrigin);
       }
       if (!isDict(out) || typeof out.type !== "string")
-        throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`);
+        throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`, curOrigin);
       if (out === cur) continue;
       const carried: Obj = { ...out };
       for (const k of GEO) if (has(cur, k) && !has(out, k)) carried[k] = cur[k];
       if (has(cur, "id")) {
         const n = countId(out, cur.id);
-        if (n > 1) throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`);
+        if (n > 1) throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`, curOrigin);
         if (n === 0) carried.id = cur.id;
       }
+      if (curOrigin) markExpandedOrigins(carried, { composer: d.name, component: t, origin: curOrigin });
       if (!gen) gen = { loc: mine ?? at, from: e.type as string, at };
       origins.set(at, { loc: gen.loc, from: gen.from, inner: at.slice(gen.at.length) });
       cur = carried;
     }
     const t = cur.type;
+    const finalOrigin = getOrigin(cur) ?? getOrigin(e);
     if (typeof t === "string" && !has(SPEC_EL, t))
       throw new KumuError(`${shown()}（${t}）: ` + (d.layers.some((l) => has(l, t)) ? `composer「${d.name}」の書き換えが、また ${t} を返した（expand は今の部品 ${Object.keys(SPEC_EL).join("・")} を返す）`
-        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。composer「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`));
+        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。composer「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`), finalOrigin);
     const left = [...added].filter((k) => has(cur, k));
-    if (left.length) throw new KumuError(`${shown()}（${t}）: composer「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`);
+    if (left.length) throw new KumuError(`${shown()}（${t}）: composer「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`, finalOrigin);
     if (typeof t === "string" && CONTAINER.has(t) && Array.isArray(cur.items)) {
       const items = cur.items.map((c: unknown, k: number) => node(c, `${at}.items[${k}]`, new Set(used), gen, ancestors));
-      if (items.some((c: unknown, k: number) => c !== cur.items[k])) cur = { ...cur, items };
+      if (items.some((c: unknown, k: number) => c !== cur.items[k])) {
+        const prev = cur;
+        cur = { ...cur, items };
+        const o = getOrigin(prev);
+        if (o) setOrigin(cur, o);
+      }
     }
     return cur;
   };
   const list = (xs: unknown, at: string): unknown => (Array.isArray(xs) ? xs.map((e, i) => node(e, `${at}[${i}]`, new Set(), null)) : xs);
   if (element) return { body: node(body, `${where}.body[0]`, new Set(), null) as Obj, origins };
   const out: Obj = { ...body };
+  const rootOrig = getOrigin(body);
+  if (rootOrig) setOrigin(out, rootOrig);
   for (const k of ["body", "content"]) if (has(body, k)) out[k] = list(body[k], `${where}.${k}`);
   if (isDict(body.areas)) out.areas = Object.fromEntries(Object.entries(body.areas).map(([n, xs]) => [n, list(xs, `${where}.areas.${n}`)]));
   return { body: out, origins };

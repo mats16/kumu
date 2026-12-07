@@ -1,6 +1,6 @@
 // 変わったページだけを組む build。
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { OdError } from "kumu-core/errors";
 import { ApiError } from "./auth.ts";
@@ -521,13 +521,23 @@ export interface ChosenDeps {
   themePath(mark: string | null): string | null;
 }
 
-/** build・plan に渡したファイルの、ページの名前の集合（buildPlan の only）。spotlight の base は要素のファイルも選べる。テーマはページを選ばない。 */
+/** build・plan に渡したディスク上のファイルの、ページの名前の集合（buildPlan の only）。spotlight の base は要素のファイルも選べる。テーマはページを選ばない。 */
 export function chosen(files: string[], deck: BuildDeck, mark: string | null, deps: ChosenDeps): Set<string> {
   if (!Object.keys(deck.pageNames).length) throw new OdError("ファイルを選んで組めるのは、ページに名前のあるデッキだけ（ファイルを渡さずに組む）");
   const names = new Set<string>();
+  const paths = new Map<string, string>();
+  const actual = (file: string): string => {
+    if (!paths.has(file)) {
+      try { paths.set(file, realpathSync.native(file)); } catch {
+        throw new OdError(`${file}: ファイルの実体を確認できない（ファイルが存在し、読めることを確かめて、組み直す）`);
+      }
+    }
+    return paths.get(file)!;
+  };
   for (const f of files) {
     const kind = deps.fileKind(f);
-    const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && resolve(path) === resolve(f))).map(([n]) => n);
+    // resolve/relative は symlink/.. を OS と違う順で解くので、読んだパスを native に渡す。
+    const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && actual(path) === actual(f))).map(([n]) => n);
     if (kind === "theme") {
       const want = deps.themePath(mark); // そろえるのはデッキのテーマのファイル。別のファイルを渡して違う値を当てたと思わせない
       if (!want || resolve(f) !== resolve(want)) throw new OdError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら kumu new で作り直す）`);

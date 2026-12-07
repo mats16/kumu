@@ -1,10 +1,10 @@
 // 既存のデッキとの互換（#11）: テーマのファイルがないデッキ、アイコンの名前、テーマのファイルの確かめ。
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setToken } from "../src/google/auth.ts";
-import { checkIcons, iconsOk, pagesOf } from "../src/google/build.ts";
+import { checkIcons, chosen, iconsOk, pagesOf } from "../src/google/build.ts";
 import { net } from "../src/google/net.ts";
 import { pageKey } from "../src/google/notes.ts";
 import { DRIVE, SLIDES, UPLOAD } from "../src/google/request.ts";
@@ -102,6 +102,32 @@ test.each(["page", "element"])("%s のベースはパスで選び、別の場所
   await expect(plan(absent)).rejects.toThrow("deck.json に並んでおらず、spotlight の base でもない");
   await expect(plan(absentSpot)).rejects.toThrow("deck.json に並んでおらず、spotlight の base でもない");
   await expect(plan(element)).rejects.toThrow("spotlight の base のときだけ");
+});
+
+test.each(["page", "element"])("%s の symlink/.. のベースは、OS が読んだ実体で選ぶ", async (kind) => {
+  const folder = join(dir, `symlink-${kind}`), real = join(folder, "real"), file = join(folder, "deck.json");
+  mkdirSync(join(real, "sub"), { recursive: true });
+  symlinkSync(join(real, "sub"), join(folder, "link"), "dir");
+  const raw = `${folder}/link/../base.json`, base = join(real, "base.json"), root = join(folder, "base.json"), spot = join(folder, "spot.json"), alias = join(folder, "alias.json");
+  const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
+  const writeBase = (text: string) => write(base, kind === "page" ? { title: "元のページ", body: [{ type: "tag", id: "b", text }] } : { kind, type: "tag", id: "b", text });
+  write(file, { kind: "deck", name: "実体で選ぶ", pages: [root, spot] });
+  writeBase("前の本文");
+  write(root, { title: "無関係なページ" });
+  write(spot, { type: "spotlight", base: raw, focus: ["b"] });
+  symlinkSync(spot, alias);
+  const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
+  expect(old.deck.pageBases[old.deck.slides[1]!]).toBe(raw);
+  const [, hashes] = pagesOf(old.deck, old.requests);
+  const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
+  const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
+  const plan = mockPlan(file, snapshot);
+  writeBase("直した本文");
+  write(root, { title: "選んでいない変更" });
+  expect(await plan(root)).toMatchObject({ rebuild: [1], frozen: [2] });
+  for (const selected of [base, raw, alias]) expect(await plan(selected)).toMatchObject({ rebuild: [2], frozen: [1] });
+  rmSync(base);
+  expect(() => chosen([root], old.deck, null, { fileKind: () => "page", specNames: () => [], themePath: () => null })).toThrow("ファイルの実体を確認できない");
 });
 
 test("テーマのファイルがないデッキ: デッキが持つ値で組み、ファイルで組んだときと同じ要求（ページのハッシュ）になる", async () => {

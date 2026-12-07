@@ -1,5 +1,5 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
-import { basename, cwd, dirname, isAbsolute, join, relative } from "#host";
+import { basename, cwd, dirname, isAbsolute, join } from "#host";
 import { OdError } from "kumu-core/errors";
 import { chars } from "kumu-core/py";
 import type { Part, Parts } from "kumu-core/text";
@@ -442,8 +442,8 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
         const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: components.quiet } : components.quiet.size ? { origins: new Origins(loc), quiet: components.quiet } : null, prepareContent, spot);
         pageSources[sid] = sources;
         out.push(sid);
-        if (page.file) d.pageFiles[sid] = relative(cwd(), page.file);
-        if (page.base) d.pageBases[sid] = relative(cwd(), page.base);
+        if (page.file) d.pageFiles[sid] = page.file;
+        if (page.base) d.pageBases[sid] = page.base;
       } catch (e) { rethrow(e); }
     }
     return out;

@@ -25,13 +25,14 @@ export interface BuildDeck {
   warnings: unknown[];
   icons?: Record<string, Set<string>>; // 元のページの ID → 使う Iconify の名前
   composer?: string; // 組んだ composer の名前（appProperties の kumu_composer に残す。書かなければ default）
+  copyright?: string; // フッターの著作権表示（needBrand が確認する）
 }
 
 /** build が使う、テーマとデッキの部品（theme.ts が持つもの）。 */
 export interface DeckTheme {
   resolved(deck: BuildDeck, p: any): string | Req[]; // 組む要求（書体とレイアウトの ID を入れたもの）。JSON の文字列か、その中身
   deckFont(p: any): string;
-  needBrand(): void;
+  needBrand(copyright?: string): void;
   themeDiff?(name: string, t: any, p: any): string[];
   themePages?(name: string, t: any): { masters: any[]; layouts: any[] };
   themeReqs?(name: string, t: any, master: any, blank: any): Req[];
@@ -348,7 +349,7 @@ const quiet = <T>(x: Promise<T>) => { x.catch(() => undefined); return x; }; // 
  * 戻りは CLI が標準出力に書く 1 行の JSON の中身。 */
 export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: BuildOpts = {}): Promise<BuildResult> {
   const { force = false, theme = null, only = null } = o;
-  tools.needBrand();
+  tools.needBrand(deck.copyright);
   let carried: Promise<[string[], string]> | null = null;
   const carriers: string[] = [], fresh: number[] = [];
   let reused: number[] = [];

@@ -5,7 +5,7 @@ import type { DeckTheme } from "./build.ts";
 export const deckThemeTools: DeckTheme = {
   resolved: (deck, p) => resolved(deck as unknown as { reqs: Record<string, unknown>[] }, p), // Deck は reqs を持つ（BuildDeck には書かない）
   deckFont,
-  needBrand,
+  needBrand: (copyright) => needBrand(copyright ?? ""),
   themePages,
   themeDiff,
   themeReqs,

@@ -1,4 +1,3 @@
-import { compile } from "./compile.ts";
 import type { Loaded } from "./engine.ts";
 // Google のデッキを白紙から作る（kumu new）。白紙の pptx を変換して上げ、マスター・Blank・ページ番号の枠をテーマ（テーマのファイル、kind theme）の値にする。
 // テーマの色の組のコントラストの点検（check）と、テーマの見本のデッキ（specimen。テストが組み込みのテーマで組む）もここに置く。
@@ -6,11 +5,10 @@ import type { Loaded } from "./engine.ts";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { RULE, TEXT, themeFont, WHITE } from "kumu-core/brand";
-import { segment as budoux } from "kumu-core/budoux";
 import { contrast, lum } from "kumu-core/color";
 import { OdError } from "kumu-core/errors";
 import { pyRound, strip as pyStrip } from "kumu-core/py";
-import { phrasePrefetch, useFont, type Part } from "kumu-core/text";
+import type { Part } from "kumu-core/text";
 import {
   BG, BLANK, CARD, CARD_DOWN, DECOR, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
   RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, TONES, W, X,
@@ -24,7 +22,7 @@ import { GSLIDES, PPTX, SLIDES, batch, request } from "./google/request.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { cols } from "./measure.ts";
 import {
-  isBlank, loadTheme, numberStyle, numberTransform, placeholders, state, themeFixed, themeFrom, themeNames, themeReqs, themeSlots, useTheme, type Dict, type Theme,
+  createThemeContext, isBlank, loadTheme, numberStyle, numberTransform, placeholders, themeFixed, themeFrom, themeNames, themePages, themeReqs, themeSlots, type Dict, type Theme,
 } from "./theme.ts";
 
 /** kumu new が上げる白紙の pptx（13.333 × 7.5 in）。 */
@@ -213,10 +211,10 @@ export type SpecimenOpts = {
   today?: string;
   /** Deck の ID の先頭（テストが r0 に固める） */
   run?: string;
-  /** 文節の切れ目（既定は kumu-core/budoux）。
-   * 外側のコンパイルが完了する前に、このコールバックから loadDeck()・specimen() を呼ぶと OdError で拒否する。
-   * 必要なデッキは先に組むか、外側の Promise が完了してから組む。 */
-  segment?: (texts: string[]) => Promise<Map<string, Set<number>> | null>;
+  /** フッターの著作権表示（テーマの copyright があればそちらが勝つ） */
+  copyright?: string;
+  /** 表紙の社名（テーマの company があればそちらが勝つ） */
+  company?: string;
 };
 
 const localDate = () => {
@@ -226,15 +224,10 @@ const localDate = () => {
 
 /** テーマの見本のページ。テーマの色と部品を一通り、決まりどおりの使い方で置く。表紙・扉のパターン（テーマの cover・divider）も 1 枚ずつ。
  * origin は、色の早見表の出典の行に足す部品。 */
-export function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOpts = {}): Promise<Deck> {
-  return compile(() => specimenIn(name, t, origin, o));
-}
-
-async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: SpecimenOpts = {}): Promise<Deck> {
+export async function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOpts = {}): Promise<Deck> {
   const T = palette(t);
-  useTheme(t); // 固定の色と著作権表示はテーマの値
-  const Y_BODY = snap(state.layouts.pageLayouts.page!.body!.y + LEAD_GAP); // 見本の本文のページはリードがある
-  useFont(themeFont(t)); // 字幅は、styles がマスターに書く書体のもの
+  const ctx = createThemeContext(t, { copyright: o.copyright ?? "", company: o.company ?? "", font: themeFont(t), pages: themePages(name, t) });
+  const Y_BODY = snap(ctx.layouts.pageLayouts.page!.body!.y + LEAD_GAP); // 見本の本文のページはリードがある
   const today = o.today ?? localDate();
   const docs = "https://developers.google.com/workspace/slides"; // 出典の行の見本のリンク。会社に結びつかない公開のページ
   const on = (fill: string, want?: string | null): string => { // 色の箱に載せる文字の色。want が届かなければ、札の文字か白の届くほう
@@ -315,7 +308,7 @@ async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: Specim
     d.note(s, "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、"
       + "部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。");
 
-    s = d.page({ title: "本文と等幅の書体は、テーマの font と mono で選ぶ", lead: `本文は ${themeFont(t)}、コードは ${state.mono}。和文と英文、太字の幅と改行をここで見る。` });
+    s = d.page({ title: "本文と等幅の書体は、テーマの font と mono で選ぶ", lead: `本文は ${themeFont(t)}、コードは ${ctx.mono}。和文と英文、太字の幅と改行をここで見る。` });
     const cb = d.card(s, { x: X, y: Y_BODY, w: hw, head: "本文の書体（font）", body: [
       "宣言的に書いたページを、手元と Google で同じ改行で組む。\n", "Same positions and line breaks in SVG and Google Slides.\n",
       ["Pack my box with five dozen liquor jugs. 0123456789", B]] });
@@ -329,7 +322,7 @@ async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: Specim
 
   const makeAll = (d: Deck) => {
     make(d);
-    for (const [kind, vs] of Object.entries(state.variants)) { // 表紙・扉のパターンを 1 枚ずつ。1 は make の表紙・扉
+    for (const [kind, vs] of Object.entries(ctx.variants)) { // 表紙・扉のパターンを 1 枚ずつ。1 は make の表紙・扉
       for (const [i, { tone: tn }] of vs.map((v, k) => [k + 1, v] as const).slice(1)) {
         const s = kind === "cover" ? d.cover({ title: `表紙のパターン ${i}`, kicker: `d.cover(…, variant=${i})`, sub: `地: ${tn}`, variant: i })
           : d.divider({ num: String(i).padStart(2, "0"), title: `扉のパターン ${i}`, sub: `d.divider(…, variant=${i})。地: ${tn}`, variant: i });
@@ -339,8 +332,7 @@ async function specimenIn(name: string, t: Theme, origin: Part[] = [], o: Specim
   };
 
   const title = `kumu｜テーマ「${name}」の見本`;
-  await phrasePrefetch(() => makeAll(new Deck(title, { run: o.run, radius: state.radius })), o.segment ?? budoux); // 文節の切れ目を先にまとめて取る
-  return makeDeck(makeAll, title, { run: o.run, radius: state.radius });
+  return makeDeck(makeAll, title, { run: o.run, radius: ctx.radius, theme: ctx });
 }
 
 const counter = () => {
@@ -402,7 +394,7 @@ async function uploadBlank(title: string, parent: string): Promise<string> {
 export async function createDeck(folder: string, title: string, loaded: Loaded, o: { checkedIcons?: ReadonlySet<string> } = {}): Promise<BuildResult> {
   const { deck, theme: name, pages } = loaded;
   const t = themeFrom(pages), theme: [string, Theme] = [name, t];
-  deckThemeTools.needBrand(); // 作る前に止める
+  deckThemeTools.needBrand(deck.copyright); // 作る前に止める
   const pid = await uploadBlank(title, folderId(folder));
   try {
     const p = await request("GET", `${SLIDES}/${pid}`);

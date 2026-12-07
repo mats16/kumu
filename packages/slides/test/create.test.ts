@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { COPYRIGHT_PT, RULE, TEXT, WHITE } from "kumu-core/brand";
 import { contrast, lum } from "kumu-core/color";
 import { OdError } from "kumu-core/errors";
-import { state as text } from "kumu-core/text";
 import { BG, BLANK, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
 import { type FetchInit, net } from "../src/google/net.ts";
 import { DRIVE, GSLIDES, SLIDES, UPLOAD } from "../src/google/request.ts";
@@ -15,7 +14,7 @@ import { loadDeck } from "../src/engine.ts";
 import { setToken } from "../src/google/auth.ts";
 import { matchFx, WRITE, writeFx } from "./fixtures.ts";
 import { BLANK_PPTX, DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
-import { THEME_MARK, deckParts, readTheme, state, themeDiff, themeFrom, themeNames, themeReqs, useBrand, type Dict } from "../src/theme.ts";
+import { THEME_MARK, deckParts, readTheme, themeDiff, themeFrom, themeNames, themeReqs, type Dict } from "../src/theme.ts";
 import { BUILTIN_THEMES } from "../src/assets.ts";
 
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/template/${f}`, import.meta.url), "utf8"));
@@ -32,8 +31,6 @@ const builtin = ["blue", "navy", "white"].map((n) => readTheme(join(BUILTIN_THEM
 const realNet = { ...net };
 
 beforeEach(() => {
-  useBrand("© Example", "Example");
-  state.variants = {};
   Object.assign(net, realNet, { err: () => {} });
 });
 
@@ -41,7 +38,7 @@ beforeEach(() => {
 describe("selftest", () => {
   test("見本: 7 枚、手元の画像なし、全ページにノート", async () => {
     for (const name of themeNames()) {
-      const d = await specimen(name, theme(name));
+      const d = await specimen(name, theme(name), [], { copyright: "© Example", company: "Example" });
       expect(d.slides.length).toBe(7);
       expect(d.images).toEqual([]);
       expect(d.slides.every((s) => s in d.notes)).toBe(true);
@@ -160,10 +157,9 @@ describe("期待値と同じ", () => {
   for (const name of ["blue", "navy", "white", "navy+variants"])
     test(`specimen ${name}`, async () => {
       const c = spec[name];
-      text.phrases.clear(); // 文節は kumu-core/budoux で分ける
       let d;
-      if (c.theme) d = await specimen("navy", c.theme, c.origin, { run: "r0", today: "2026-01-01" }); // 表紙・扉のパターンはテーマから
-      else d = await specimen(name, theme(name), [], { run: "r0", today: "2026-01-01" });
+      if (c.theme) d = await specimen("navy", c.theme, c.origin, { run: "r0", today: "2026-01-01", copyright: "© Example", company: "Example" }); // 表紙・扉のパターンはテーマから
+      else d = await specimen(name, theme(name), [], { run: "r0", today: "2026-01-01", copyright: "© Example", company: "Example" });
       matchFx(`slides/specimen/${name}.json`, { reqs: d.reqs, notes: d.notes, slides: d.slides, images: d.images, warnings: d.warnings });
     });
 

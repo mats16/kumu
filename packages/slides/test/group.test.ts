@@ -3,11 +3,10 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { state as text } from "kumu-core/text";
 import { EMU, NUM } from "../src/consts.ts";
 import { Deck } from "../src/deck.ts";
 import { loadDeck } from "../src/engine.ts";
-import { useBrand, type Dict } from "../src/theme.ts";
+import { createThemeContext, type Dict } from "../src/theme.ts";
 
 const root = join(import.meta.dir, "../../..");
 
@@ -34,18 +33,17 @@ function shapes(reqs: Dict[]) {
 const texted = (reqs: Dict[], id: string) => reqs.some((r) => r.insertText?.objectId === id);
 const transparent = (reqs: Dict[], id: string) => reqs.some((r) => r.updateShapeProperties?.objectId === id && r.updateShapeProperties.shapeProperties.shapeBackgroundFill?.propertyState === "NOT_RENDERED");
 
+const deckTheme = createThemeContext({}, { copyright: "© Example", company: "Example" });
+
 const deck = (make: (d: Deck, sid: string) => void): Deck => {
-  const d = new Deck("t", { run: "r0" });
+  const d = new Deck("t", { run: "r0", theme: deckTheme });
   const sid = d.slide();
   make(d, sid);
   d.finish();
   return d;
 };
 
-beforeEach(() => {
-  text.phrases.clear();
-  useBrand("© Example", "Example");
-});
+beforeEach(() => {});
 
 describe("Deck", () => {
   for (const pad of [null, 0.1, 0.3])

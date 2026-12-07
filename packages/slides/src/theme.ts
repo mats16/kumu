@@ -1,14 +1,14 @@
-// テーマと配色の状態、テーマのファイル。
+// テーマと配色のコンテキスト、テーマのファイル。
 import { basename, isDeepStrictEqual } from "#host";
 import blue from "../themes/blue.json" with { type: "json" };
 import navy from "../themes/navy.json" with { type: "json" };
 import white from "../themes/white.json" with { type: "json" };
-import { inputFile, isFile, readJson } from "./read.ts";
+import { defaultFs, inputFile, isFile, readJson, type VirtualFS } from "./read.ts";
 import { FONT, FONT_EM, JP_FONTS, MONO_DEFAULT, needBrand as brandNeed, themeFont, themeMono, WHITE, TEXT, COPYRIGHT_PT } from "kumu-core/brand";
 import { contrast } from "kumu-core/color";
 import { OdError } from "kumu-core/errors";
 import { pyRound } from "kumu-core/py";
-import { useFont, useMono } from "kumu-core/text";
+import { createTextMetrics, type TextMetrics } from "kumu-core/text";
 import { SPEC_THEME, specCheck } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { fromRoleColors, themeColorsFromRoles } from "./spec/colors.ts";
@@ -29,41 +29,70 @@ export type Pages = { title?: string; masters: Dict[]; layouts: Dict[] };
 export const THEME_MARK = /ai-deck-factory theme=([A-Za-z0-9_-]+)(?: (\{.*\}))?/s;
 /** 組み込みのテーマのファイルの中身（ファイルを読まずに、ブラウザーでも使えるように） */
 const BUILTIN: Record<string, Dict> = { blue, navy, white };
+const COLOR_KEYS = [...Object.keys(ROLE), ...Object.keys(FIXED), ...Object.keys(NAMED)];
 
-// shortcut: 組んでいるデッキのテーマをモジュールの値に持つ（compile() で 1 つずつ組む）。並べて組むなら、文脈のオブジェクトに移す
-export const state = {
-  /** 著作権表示と社名（呼ぶ側が useBrand で渡す） */
-  brandCopyright: "",
-  brandCompany: "",
-  copyright: "",
-  company: "",
-  mono: MONO_DEFAULT,
+/** 1 回のコンパイルで共有する不変のテーマ・配色・字幅コンテキスト。 */
+export type ThemeContext = {
+  readonly brandCopyright: string;
+  readonly brandCompany: string;
+  readonly copyright: string;
+  readonly company: string;
+  readonly font: string;
+  readonly mono: string;
   /** 出典の行頭（ja でなければ "Source: "） */
-  sourceHead: "出典: ",
+  readonly sourceHead: string;
   /** FIXED の既定の値 → テーマの値 */
-  swap: {} as Record<string, string>,
+  readonly swap: Readonly<Record<string, string>>;
   /** テーマが書いた NAMED の値 */
-  named: {} as Record<string, string>,
+  readonly named: Readonly<Record<string, string>>;
   /** 組むデッキの配色（枠 → 6 桁） */
-  palette: { ...VISUAL } as Record<string, string>,
+  readonly palette: Readonly<Record<string, string>>;
   /** {"cover"・"section": パターンの並び（1 番から）}。テーマが書かなければ空（1 番だけの既定のパターン） */
-  variants: {} as Record<string, Variant[]>,
-  /** 組み込みとテーマの pageLayouts・footer を合わせた値（useTheme） */
-  layouts: layoutDefs({}) as LayoutDefs,
+  readonly variants: Readonly<Record<string, Variant[]>>;
+  /** 組み込みとテーマの pageLayouts・footer を合わせた値 */
+  readonly layouts: LayoutDefs;
   /** 版面とフッターの重なり（組むときに警告する） */
-  layoutWarns: [] as string[],
+  readonly layoutWarns: readonly string[];
   /** 角丸の半径（in。テーマの cornerRadius） */
-  radius: CORNER_RADIUS,
+  readonly radius: number;
+  /** テーマの書体と等幅書体に基づく字幅・文節分割 */
+  readonly metrics: TextMetrics;
 };
 
-/** 全ページの著作権表示と表紙の社名。useTheme の前に呼ぶ。 */
-export function useBrand(copyright: string, company = ""): void {
-  state.brandCopyright = state.copyright = copyright;
-  state.brandCompany = state.company = company;
+export type ThemeContextOpts = {
+  copyright?: string;
+  company?: string;
+  pages?: Dict;
+  font?: string;
+  segmentJa?: (text: string) => ReadonlySet<number> | null;
+};
+
+/** テーマの表 t と masters/layouts・ブランド設定から不変の ThemeContext を作る。 */
+export function createThemeContext(t: Theme = {}, o: ThemeContextOpts = {}): ThemeContext {
+  const brandCopyright = o.copyright ?? "";
+  const brandCompany = o.company ?? "";
+  const [colors, copyright, mono] = themeValues(t, brandCopyright);
+  const company = "company" in t ? t.company : brandCompany;
+  const swap: Record<string, string> = {};
+  for (const k of Object.keys(FIXED)) if (colors[k] !== FIXED[k]) swap[FIXED[k]!] = colors[k]!;
+  const named: Record<string, string> = {};
+  for (const k of Object.keys(NAMED)) if (k in colors) named[k] = colors[k]!;
+  const palette: Record<string, string> = { ...VISUAL, ...(o.pages ? scheme(o.pages) : {}) };
+  const font = o.font ?? (o.pages ? deckFont(o.pages) : themeFont(t));
+  const layouts = layoutDefs(t);
+  const layoutWarns = layoutWarnings(layouts);
+  const variants: Record<string, Variant[]> = {};
+  for (const k of ["cover", "section"])
+    if (Array.isArray(t[k]) && t[k].length) variants[k] = (t[k] as Pattern[]).map((l) => ({ tone: l.tone ?? "dark", pageLayout: l.pageLayout ?? null, bg: l.backgroundColor ?? NAVY }));
+  const radius = t.cornerRadius ?? CORNER_RADIUS;
+  const metrics = createTextMetrics(font, mono, o.segmentJa);
+  return { brandCopyright, brandCompany, copyright, company, font, mono, sourceHead: "出典: ", swap, named, palette, variants, layouts, layoutWarns, radius, metrics };
 }
 
-export function needBrand(): void {
-  brandNeed(state.copyright);
+export const DEFAULT_THEME_CONTEXT: ThemeContext = createThemeContext({});
+
+export function needBrand(copyright: string): void {
+  brandNeed(copyright);
 }
 
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
@@ -73,31 +102,31 @@ export const emu = (v: number) => ({ magnitude: pyRound(v * EMU), unit: "EMU" })
 export const pt = (v: number) => ({ magnitude: v, unit: "PT" });
 
 /** FIXED の既定の値なら、デッキのテーマの値。ほかはそのまま。 */
-export function fixed<T>(c: T): T {
-  return typeof c === "string" ? ((state.swap[c.toUpperCase()] ?? c) as T) : c;
+export function fixed<T>(c: T, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): T {
+  return typeof c === "string" ? ((ctx.swap[c.toUpperCase()] ?? c) as T) : c;
 }
 
-const lookup = (c: string): string => (c in state.named ? state.named[c]! : fixed(NAMED[c] ?? c));
+const lookup = (c: string, ctx: ThemeContext): string => (c in ctx.named ? ctx.named[c]! : fixed(NAMED[c] ?? c, ctx));
 
 /** 役割の名前か 6 桁の色を、組むデッキの 6 桁にする。 */
-export function hexOf(c: string): string {
-  const k = lookup(c);
-  return state.palette[k] ?? k;
+export function hexOf(c: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): string {
+  const k = lookup(c, ctx);
+  return ctx.palette[k] ?? k;
 }
 
 /** 役割の名前ならテーマの色、6 桁ならその色。 */
-export function paint(c: string): Dict {
-  const k = lookup(c);
+export function paint(c: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict {
+  const k = lookup(c, ctx);
   return (SLOTS as readonly string[]).includes(k) ? { themeColor: k } : { rgbColor: rgb(k) };
 }
 
 /** 番号の数字の色。WHITE・TEXT・NAVY の順に、塗りとのコントラストが need に届く最初のもの。届かなければ WHITE か 000000 の高いほう。 */
-export function numInk(fill: string, need = 3): string {
-  const hx = hexOf(fill);
+export function numInk(fill: string, need = 3, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): string {
+  const hx = hexOf(fill, ctx);
   if (!HEX6.test(hx)) return WHITE;
   const score: Record<string, number> = {};
   for (const ink of [WHITE, TEXT, NAVY, "000000"]) {
-    const h = hexOf(ink);
+    const h = hexOf(ink, ctx);
     score[ink] = HEX6.test(h) ? contrast(h, hx) : 0;
   }
   return [WHITE, TEXT, NAVY].find((ink) => score[ink]! >= need) ?? (score["000000"]! > score[WHITE]! ? "000000" : WHITE);
@@ -111,13 +140,9 @@ export function scheme(p: Dict): Record<string, string> {
   return out;
 }
 
-export function usePalette(p: Dict): void {
-  state.palette = { ...VISUAL, ...scheme(p) };
-}
-
-export function numberStyle(oid: string, color = SUB): Dict[] {
+export function numberStyle(oid: string, color = SUB, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict[] {
   return [
-    { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontSize: pt(COPYRIGHT_PT), foregroundColor: { opaqueColor: paint(color) } }, fields: "fontSize,foregroundColor" } },
+    { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontSize: pt(COPYRIGHT_PT), foregroundColor: { opaqueColor: paint(color, ctx) } }, fields: "fontSize,foregroundColor" } },
     { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { lineSpacing: 100, spaceAbove: pt(0), spaceBelow: pt(0) }, fields: "lineSpacing,spaceAbove,spaceBelow" } },
   ];
 }
@@ -127,21 +152,21 @@ export function place(sid: string, x: number, y: number, w: number, h: number, s
 }
 
 /** parts の書式を updateTextStyle の style と fields にする。ページへのリンク（数か {page}）は finish で付ける。 */
-export function runStyle(st: Dict, color: string): [Dict, string] {
+export function runStyle(st: Dict, color: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): [Dict, string] {
   const style: Dict = {}, fields: string[] = [];
   if ("bold" in st) (style.bold = st.bold), fields.push("bold");
   if ("size" in st) (style.fontSize = pt(st.size)), fields.push("fontSize");
   if (typeof st.link === "string") style.link = { url: st.link };
   if ("link" in st) (style.underline = true), fields.push("link", "underline");
-  if ("color" in st || "link" in st) (style.foregroundColor = { opaqueColor: paint(st.color ?? color) }), fields.push("foregroundColor");
+  if ("color" in st || "link" in st) (style.foregroundColor = { opaqueColor: paint(st.color ?? color, ctx) }), fields.push("foregroundColor");
   return [style, fields.join(",")];
 }
 
 /** s の中の ASCII の続きを等幅の書体にする updateTextStyle（位置は UTF-16。JS の添字のまま）。 */
-export function monoReqs(oid: string, s: string, cell: Dict | null = null): Dict[] {
+export function monoReqs(oid: string, s: string, cell: Dict | null = null, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict[] {
   const loc = cell ? { cellLocation: cell } : {};
   return [...s.matchAll(/[ -~]+/g)].map((m) => ({
-    updateTextStyle: { objectId: oid, ...loc, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: state.mono }, fields: "fontFamily" },
+    updateTextStyle: { objectId: oid, ...loc, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: ctx.mono }, fields: "fontFamily" },
   }));
 }
 
@@ -192,14 +217,13 @@ export const placeholders = (page: Dict): string[] => (page.pageElements ?? []).
 export const isBlank = (layout: Dict): boolean => { const ph = placeholders(layout); return ph.length === 1 && ph[0] === "SLIDE_NUMBER"; };
 
 // ---- テーマのファイル ----
-const COLOR_KEYS = [...Object.keys(ROLE), ...Object.keys(FIXED), ...Object.keys(NAMED)];
 
 /** テーマのファイル path（kind theme）を確かめて、テーマの表にする。 */
-export function readTheme(path: string): Theme {
+export function readTheme(path: string, fs: VirtualFS = defaultFs): Theme {
   return inputFile(path, () => {
     const stem = basename(path).replace(/\.[^.]*$/, "");
     if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new OdError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
-    const t = themeOf(readJson(path), path);
+    const t = themeOf(readJson(path, fs), path);
     t.$file = path; // 版面の領域の content の画像を、このファイルから解く（目印には書かない）
     return t;
   });
@@ -243,17 +267,17 @@ function themeOf(o: any, path: string): Theme {
 }
 
 /** 呼ぶ側が渡したテーマのファイル（wsFiles）のうち、テーマ name のもの。組み込みに勝つ。 */
-export const wsTheme = (name: string, wsFiles: string[] = []): string | undefined => wsFiles.find((f) => basename(f) === `${name}.json` && isFile(f));
+export const wsTheme = (name: string, wsFiles: string[] = [], fs: VirtualFS = defaultFs): string | undefined => wsFiles.find((f) => basename(f) === `${name}.json` && isFile(f, fs));
 
 export function themeNames(wsFiles: string[] = []): string[] {
   const b = Object.keys(BUILTIN).map((n) => `${n}.json`).sort();
   return [...new Set([...b, ...wsFiles.map((f) => basename(f)).filter((f) => f.endsWith(".json")).sort()].map((f) => f.slice(0, -5)))];
 }
 
-export function loadTheme(name: string | null | undefined, wsFiles: string[] = []): Theme | null {
+export function loadTheme(name: string | null | undefined, wsFiles: string[] = [], fs: VirtualFS = defaultFs): Theme | null {
   if (!name) return null;
-  const f = wsTheme(name, wsFiles);
-  if (f) return readTheme(f);
+  const f = wsTheme(name, wsFiles, fs);
+  if (f) return readTheme(f, fs);
   return Object.hasOwn(BUILTIN, name) ? themeOf(structuredClone(BUILTIN[name]), `${name}.json`) : null;
 }
 
@@ -306,29 +330,10 @@ export function themeFixed(t: Theme): Record<string, string> {
 }
 
 /** テーマの表 t の、組むときに引く値（固定の色, 著作権表示, 等幅の書体）。 */
-export function themeValues(t: Theme): [Record<string, string>, string, string] {
-  const c = "copyright" in t ? t.copyright : state.brandCopyright;
+export function themeValues(t: Theme, brandCopyright = ""): [Record<string, string>, string, string] {
+  const c = "copyright" in t ? t.copyright : brandCopyright;
   if ("copyright" in t && typeof c !== "string") throw new OdError(`テーマの copyright ${JSON.stringify(c)} は文字列でない（例: "copyright": "© 2026 Acme, Inc. All rights reserved."）`);
   return [themeFixed(t), c, themeMono(t)];
-}
-
-/** テーマの表 t の固定の色・著作権表示・等幅の書体で組む。Deck を作る前に呼ぶ。 */
-export function useTheme(t: Theme): void {
-  const [colors, copyright, mono] = themeValues(t);
-  state.copyright = copyright;
-  state.mono = mono;
-  useMono(mono);
-  state.company = "company" in t ? t.company : state.brandCompany;
-  state.swap = {};
-  for (const k of Object.keys(FIXED)) if (colors[k] !== FIXED[k]) state.swap[FIXED[k]!] = colors[k]!;
-  state.named = {};
-  for (const k of Object.keys(NAMED)) if (k in colors) state.named[k] = colors[k]!;
-  state.radius = t.cornerRadius ?? CORNER_RADIUS;
-  state.layouts = layoutDefs(t);
-  state.layoutWarns = layoutWarnings(state.layouts);
-  state.variants = {};
-  for (const k of ["cover", "section"])
-    if (Array.isArray(t[k]) && t[k].length) state.variants[k] = (t[k] as Pattern[]).map((l) => ({ tone: l.tone ?? "dark", pageLayout: l.pageLayout ?? null, bg: l.backgroundColor ?? NAVY }));
 }
 
 /** ページ番号の枠の [左, 上, 幅, 高さ]（in）。枠の内側の余白が 0 なので、上端を INSET 下げて著作権表示の文字の上端にそろえる。new の styles と build の確かめが使う。 */
@@ -357,22 +362,25 @@ export function numberReqs(t: Theme, p: Dict): Dict[] {
   });
 }
 
-export function usePages(p: Dict): void {
-  usePalette(p);
-  useFont(deckFont(p));
-}
+export type ContextOpts = {
+  themeFiles?: string[];
+  title?: string;
+  themeFromDeck?: Pick<Pages, "masters" | "layouts">;
+  copyright?: string;
+  company?: string;
+  fs?: VirtualFS;
+  segmentJa?: (text: string) => ReadonlySet<number> | null;
+};
 
-export type ContextOpts = { themeFiles?: string[]; title?: string; themeFromDeck?: Pick<Pages, "masters" | "layouts"> };
-
-/** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。themeFromDeck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts]。 */
-export function deckContext(name = "navy", o: ContextOpts = {}): [string, Theme, Pages] {
-  const t = o.themeFromDeck ? themeFrom(o.themeFromDeck) : loadTheme(name, o.themeFiles);
+/** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。themeFromDeck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts, ThemeContext]。 */
+export function deckContext(name = "navy", o: ContextOpts = {}): [string, Theme, Pages, ThemeContext] {
+  const fs = o.fs ?? defaultFs;
+  const t = o.themeFromDeck ? themeFrom(o.themeFromDeck) : loadTheme(name, o.themeFiles, fs);
   if (t === null)
     throw new OdError(`テーマ ${name} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${name}.json を書いて --theme-file で渡す）`);
   const p: Pages = { title: o.title ?? "", ...(o.themeFromDeck ?? themePages(name, t)) };
-  usePages(p);
-  useTheme(t);
-  return [name, t, p];
+  const ctx = createThemeContext(t, { copyright: o.copyright, company: o.company, pages: p, segmentJa: o.segmentJa });
+  return [name, t, p, ctx];
 }
 
 /** 組む requests の書体 FONT を font にする（fontFamily の値だけ）。 */

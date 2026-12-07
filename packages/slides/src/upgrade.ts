@@ -7,8 +7,7 @@ import { loadDeck, type LoadOpts } from "./engine.ts";
 import { parseJson } from "./spec/json.ts";
 import { isDict, specPromoteRaw } from "./spec/schema.ts";
 import { specFiles } from "./spec/files.ts";
-import { compile } from "./compile.ts";
-import { useFiles } from "./read.ts";
+import { nodeFs, overlayFs } from "./read.ts";
 
 /** 仮想ファイルのキーと、書き込みで変わる実ファイルの ID。 */
 function rawFile(input: string): { path: string; id: string } {
@@ -54,14 +53,12 @@ export async function upgradeRaw(paths: string[], o: LoadOpts, say: (s: string) 
     const virtualFiles = Object.fromEntries(Object.entries(o.files ?? {}).map(([path, value]) => [resolve(path), value]));
     const beforeFiles = { ...virtualFiles, ...sources }, afterFiles = { ...beforeFiles };
     const identities = new Map(inputs);
-    const dependencies = await compile(async () => {
-      useFiles(beforeFiles);
-      return new Map([...inputs.keys()].map((path) => {
-        const files: string[] = [];
-        Array.from(specFiles(path, null, null, false, files));
-        return [path, files] as const;
-      }));
-    });
+    const beforeFs = overlayFs(nodeFs(), beforeFiles);
+    const dependencies = new Map([...inputs.keys()].map((path) => {
+      const files: string[] = [];
+      Array.from(specFiles(path, null, null, false, files, undefined, undefined, beforeFs));
+      return [path, files] as const;
+    }));
     const snapshots = new Map<string, string>();
     const physical = new Map<string, Set<string>>(), logical = new Map<string, Set<string>>();
     for (const [root, files] of dependencies) {

@@ -1,7 +1,7 @@
 // 記法つきの文字（spec_md）、いちばん広い行の幅（widest_em）、箇条書き（spec_bullets）、色の名前（spec_color）。
 import { OdError } from "kumu-core/errors";
 import { strip } from "kumu-core/py";
-import { emWidth, type Part, type Parts, type Style } from "kumu-core/text";
+import { DEFAULT_TEXT_METRICS, emWidth, type Part, type Parts, type Style, type TextMetrics } from "kumu-core/text";
 import { COLOR_VALUE, RED_TEXT } from "../consts.ts";
 import { asciiDigits, PY_SPACE } from "./py.ts";
 
@@ -56,14 +56,14 @@ export function specMd(s: string, emph: string = RED_TEXT, loc = ""): Parts {
 export const specPlain = (parts: Parts): string => (typeof parts === "string" ? parts : parts.map((p) => (typeof p === "string" ? p : p[0])).join(""));
 
 /** 記法つきの文字の、いちばん広い行の幅（em）。段落と <br> で行を分ける。太字の run は太字の幅で測る。 */
-export function widestEm(s: string, loc = ""): number {
+export function widestEm(s: string, loc = "", metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const md = specMd(s, RED_TEXT, loc);
   const ws = [0.0];
   for (const p of typeof md === "string" ? [md] : md) {
     const [t, b] = typeof p === "string" ? [p, false] : [p[0], p[1].bold ?? false];
     t.split(/[\n\v]/).forEach((piece, k) => {
       if (k) ws.push(0.0);
-      ws[ws.length - 1]! += emWidth(piece, false, b);
+      ws[ws.length - 1]! += emWidth(piece, false, b, undefined, metrics);
     });
   }
   return Math.max(...ws);

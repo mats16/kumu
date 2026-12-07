@@ -1,6 +1,6 @@
 // 名前つきの版面（テーマの pageLayouts）とデッキ全体のフッター（footer）。組み込みの値は、今までの定数（X・W・Y_KICK など）と同じ（docs/slides-layouts.md）。
 import { OdError } from "kumu-core/errors";
-import { emWidth } from "kumu-core/text";
+import { DEFAULT_TEXT_METRICS, emWidth, type TextMetrics } from "kumu-core/text";
 import { INSET } from "./consts.ts";
 
 /** かたまり（タイトル・出典・会社名・話す人）。x は見えている文字の左端、y は文字の枠の上端（in）。w がなければ、表紙と扉はパターンの幅 */
@@ -52,30 +52,30 @@ export const CORNER_TAB_H = 0.34, KICKER_TAB_PT = 11, KICKER_NUM_MIN_W = 0.46;
 export type KickerSpec = { text?: string; num?: string; placement?: "title" | "corner" };
 export type BadgePlacement = "slot" | "corner";
 /** 角タブ 1 枚の幅（太字の文字の幅に、左右 1 字分と余り） */
-export const kickerTabW = (text: string, min = 0): number => Math.max(min, (emWidth(text, false, true) * KICKER_TAB_PT) / 72 + (2 * KICKER_TAB_PT) / 72 + 0.06);
+export const kickerTabW = (text: string, min = 0, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number => Math.max(min, (emWidth(text, false, true, undefined, metrics) * KICKER_TAB_PT) / 72 + (2 * KICKER_TAB_PT) / 72 + 0.06);
 /** 左上の角タブ（num と text の四角と、全体を囲む四角 [x, y, w, h] in）。 */
-export function kickerCornerBoxes(k: KickerSpec): { num?: [number, number, number, number]; text?: [number, number, number, number]; all: [number, number, number, number] } {
+export function kickerCornerBoxes(k: KickerSpec, metrics: TextMetrics = DEFAULT_TEXT_METRICS): { num?: [number, number, number, number]; text?: [number, number, number, number]; all: [number, number, number, number] } {
   let x = 0;
   let num: [number, number, number, number] | undefined;
   if (k.num) {
-    const w = kickerTabW(k.num, KICKER_NUM_MIN_W);
+    const w = kickerTabW(k.num, KICKER_NUM_MIN_W, metrics);
     num = [0, 0, w, CORNER_TAB_H];
     x = w;
   }
   let text: [number, number, number, number] | undefined;
   if (k.text) {
-    const w = kickerTabW(k.text);
+    const w = kickerTabW(k.text, 0, metrics);
     text = [x, 0, w, CORNER_TAB_H];
     x += w;
   }
   return { ...(num ? { num } : {}), ...(text ? { text } : {}), all: [0, 0, x, CORNER_TAB_H] };
 }
 /** 札の幅（太字の文字の幅に、左右 1 字分と、tag の w: "fit" と同じ余り） */
-export const badgeW = (text: string): number => (emWidth(text, false, true) * BADGE_PT) / 72 + (2 * BADGE_PT) / 72 + 0.06;
+export const badgeW = (text: string, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number => (emWidth(text, false, true, undefined, metrics) * BADGE_PT) / 72 + (2 * BADGE_PT) / 72 + 0.06;
 
 /** 札を置き場所の右端にそろえて、左から並べた四角 [x, y, w, h]（in）。入りきらなければ止める。 */
-export function badgeBoxes(slot: Spot, texts: string[], where: string, placement: BadgePlacement = "slot"): [number, number, number, number][] {
-  const ws = texts.map(badgeW), need = ws.reduce((a, b) => a + b, 0) + BADGE_GAP * (ws.length - 1);
+export function badgeBoxes(slot: Spot, texts: string[], where: string, placement: BadgePlacement = "slot", metrics: TextMetrics = DEFAULT_TEXT_METRICS): [number, number, number, number][] {
+  const ws = texts.map((t) => badgeW(t, metrics)), need = ws.reduce((a, b) => a + b, 0) + BADGE_GAP * (ws.length - 1);
   const limit = placement === "corner" ? PAGE_W : slot.w;
   if (need > limit + 1e-9) {
     throw new OdError(placement === "corner"

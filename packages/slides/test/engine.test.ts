@@ -2,13 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { segment } from "kumu-core/budoux";
-import { state } from "kumu-core/text";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 
 import { compileDeck } from "../src/compile-deck.ts";
 import { specimen, theme } from "../src/create.ts";
-import { useBrand } from "../src/theme.ts";
 
 const root = join(import.meta.dir, "../../..");
 const read = (theme: string, f: string) => JSON.parse(readFileSync(join(root, "fixtures/slides", theme, f), "utf8"));
@@ -32,7 +29,6 @@ test("警告を stderr に出さなくても記録と組む要求を保ち、別
 
 for (const theme of ["navy", "white", "blue"])
   test(`deck.json → requests（${theme}）`, async () => {
-    state.phrases.clear();
     const l = await loadDeck(join(root, "fixtures/samples/deck.json"), { copyright: "© Example", company: "Example", theme, run: "r0", assetsDirs: [join(root, "fixtures/assets")] });
     expect(l.requests).toEqual(read(theme, "requests.json"));
     const meta = read(theme, "meta.json");
@@ -40,48 +36,34 @@ for (const theme of ["navy", "white", "blue"])
   });
 
 
-test("並行 loadDeck の著作権とテーマは呼び出しごとに保つ", async () => {
-  state.phrases.clear();
+test("並行 loadDeck の著作権・テーマ・仮想ファイルは呼び出しごとに相互汚染しない", async () => {
   const file = join(root, "fixtures/samples/cover.json");
   const a = { copyright: "Copyright First", company: "First Company", theme: "navy", run: "a" };
   const b = { copyright: "Copyright Second", company: "Second Company", theme: "white", run: "b" };
-  const [first, second] = await Promise.all([loadDeck(file, a), loadDeck(file, b)]);
-  const one = JSON.stringify(first.requests), two = JSON.stringify(second.requests);
-  expect(one).toContain(a.copyright); expect(one).not.toContain(b.copyright);
-  expect(two).toContain(b.copyright); expect(two).not.toContain(a.copyright);
-  expect(first.theme).toBe("navy"); expect(second.theme).toBe("white");
+  const c = { copyright: "Copyright Third", company: "Third Company", theme: "blue", run: "c" };
+  const v1 = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "仮想ページ Alpha", body: [{ type: "text", text: "仮想ファイル A の本文" }] });
+  const v2 = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "仮想ページ Beta", body: [{ type: "text", text: "仮想ファイル B の本文" }] });
+  const [first, second, third, comp1, comp2, specNavy, specWhite] = await Promise.all([
+    loadDeck(file, a),
+    loadDeck(file, b),
+    loadDeck(file, c),
+    compileDeck("/virtual/p.json", { copyright: "© V1", theme: "navy", files: { "/virtual/p.json": v1 } }),
+    compileDeck("/virtual/p.json", { copyright: "© V2", theme: "white", files: { "/virtual/p.json": v2 } }),
+    specimen("navy", theme("navy"), [], { run: "r0", today: "2026-01-01", copyright: "© SpecNavy", company: "SpecNavy" }),
+    specimen("white", theme("white"), [], { run: "r0", today: "2026-01-01", copyright: "© SpecWhite", company: "SpecWhite" }),
+  ]);
+  const one = JSON.stringify(first.requests), two = JSON.stringify(second.requests), three = JSON.stringify(third.requests);
+  expect(one).toContain(a.copyright); expect(one).not.toContain(b.copyright); expect(one).not.toContain(c.copyright);
+  expect(two).toContain(b.copyright); expect(two).not.toContain(a.copyright); expect(two).not.toContain(c.copyright);
+  expect(three).toContain(c.copyright); expect(three).not.toContain(a.copyright); expect(three).not.toContain(b.copyright);
+  expect(first.theme).toBe("navy"); expect(second.theme).toBe("white"); expect(third.theme).toBe("blue");
+  const c1 = JSON.stringify(comp1.presentation), c2 = JSON.stringify(comp2.presentation);
+  expect(c1).toContain("仮想ファイル A の本文"); expect(c1).toContain("© V1"); expect(c1).not.toContain("仮想ファイル B の本文");
+  expect(c2).toContain("仮想ファイル B の本文"); expect(c2).toContain("© V2"); expect(c2).not.toContain("仮想ファイル A の本文");
+  expect(JSON.stringify(specNavy.reqs)).toContain("© SpecNavy"); expect(JSON.stringify(specNavy.reqs)).not.toContain("© SpecWhite");
+  expect(JSON.stringify(specWhite.reqs)).toContain("© SpecWhite"); expect(JSON.stringify(specWhite.reqs)).not.toContain("© SpecNavy");
   await expect(loadDeck("missing-file.json", a)).rejects.toThrow();
   expect((await loadDeck(file, b)).theme).toBe("white");
-});
-
-test("組んでいる途中のコールバックから組むと理由を返し、外側の設定を変えない", async () => {
-  const cover = join(root, "fixtures/samples/cover.json");
-  const inner = { copyright: "© Inner", company: "Inner", theme: "white", run: "i" };
-  const outer = async (seg: typeof segment) => {
-    state.phrases.clear(); useBrand("© Outer", "Outer");
-    return JSON.stringify((await specimen("navy", theme("navy"), [], { run: "r0", today: "2026-01-01", segment: seg })).reqs);
-  };
-  const base = await outer(segment);
-  let err: unknown;
-  const got = await outer(async (t) => { await loadDeck(cover, inner).catch((e) => { err = e; }); return segment(t); });
-  expect(String(err)).toContain("組んでいる途中のコールバック");
-  expect(got).toBe(base);
-  expect(got).toContain("© Outer"); expect(got).not.toContain("© Inner");
-});
-
-test("組み終わったあとに動くコールバックは、ほかの呼び出しと順に組む", async () => {
-  const cover = join(root, "fixtures/samples/cover.json");
-  const inner = { copyright: "© Late", company: "Late", theme: "white", run: "l" };
-  const other = { copyright: "© Other", company: "Other", theme: "navy", run: "o" };
-  let done!: () => void, late!: Promise<Awaited<ReturnType<typeof loadDeck>>>;
-  const parent = new Promise<void>((r) => { done = r; });
-  state.phrases.clear(); useBrand("© Outer", "Outer");
-  await specimen("navy", theme("navy"), [], { segment: async (t) => { late = parent.then(() => loadDeck(cover, inner)); return segment(t); } });
-  done();
-  const [a, b] = await Promise.all([late, loadDeck(cover, other)]);
-  const one = JSON.stringify(a.requests), two = JSON.stringify(b.requests);
-  expect(one).toContain("© Late"); expect(one).not.toContain("© Other");
-  expect(two).toContain("© Other"); expect(two).not.toContain("© Late");
 });
 
 // 矢印の番号・札・U 字の深さ（spec/page.ts の marks・uTurn）。Google の画像では両方の出力が同じに崩れても差に出ないので、置いた位置と警告を固定する（#18）
@@ -132,7 +114,6 @@ describe("矢印の自動の配置", () => {
 });
 
 test("themeFromDeck に渡したデッキの masters・layouts から、テーマのファイルで組んだときと同じ要求を組む", async () => {
-  state.phrases.clear();
   const file = join(root, "fixtures/samples/deck.json"), o = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: [join(root, "fixtures/assets")] };
   const own = await loadDeck(file, { ...o, theme: "navy" });
   const themeFromDeck = { masters: own.pages.masters, layouts: own.pages.layouts };

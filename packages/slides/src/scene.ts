@@ -3,7 +3,7 @@
 // どちらもないとき（書体のない下書き）だけ、字幅の見積もり（emWidth）を使う。
 import { FONT, MONO_DEFAULT, MONO_ESTIMATE_EM } from "kumu-core/brand";
 import type { Metrics } from "kumu-core/font";
-import { NO_HEAD, OPEN_BRACKET, emWidth } from "kumu-core/text";
+import { DEFAULT_TEXT_METRICS, NO_HEAD, OPEN_BRACKET, emWidth, type TextMetrics } from "kumu-core/text";
 
 // biome-ignore lint: presentations.get の JSON は形がゆるいので、読むところだけを見る
 type Obj = Record<string, any>;
@@ -102,9 +102,11 @@ export class Faces implements Glyphs {
   /** 書体にもほかの書体にもない字（字ごとに 1 度だけ warn に渡す） */
   private missing = new Set<string>();
   private warn: (m: string) => void;
-  constructor(list: Metrics[], warn: (m: string) => void = () => {}) {
+  private textMetrics: TextMetrics;
+  constructor(list: Metrics[], warn: (m: string) => void = () => {}, textMetrics: TextMetrics = DEFAULT_TEXT_METRICS) {
     this.list = list;
     this.warn = warn;
+    this.textMetrics = textMetrics;
     for (const m of list) this.by.set(`${m.family}:${m.weight}`, m);
   }
   /** 見積もりや代わりの書体でなく、指定した書体のファイルで字を測れるか */
@@ -114,7 +116,7 @@ export class Faces implements Glyphs {
   /** 字 c を描く書体、1 pt あたりの幅、選んだ太さ */
   glyph(c: string, fam: string, w: number): [string, number, number] {
     const own = this.by.get(`${fam}:${w}`);
-    if (!own) return [fam, emWidth(c, fam in MONO_ESTIMATE_EM, w >= 700, fam), w]; // 書体がない（書体の確かめで止まる）か、書体を渡していない下書き
+    if (!own) return [fam, emWidth(c, fam in MONO_ESTIMATE_EM, w >= 700, fam, this.textMetrics), w]; // 書体がない（書体の確かめで止まる）か、書体を渡していない下書き
     if (c in own.widths) return [fam, own.widths[c]! / own.upem, w];
     const alt = this.list.find((m) => m.weight === w && c in m.widths) ?? this.list.find((m) => c in m.widths);
     if (alt) return [alt.family, alt.widths[c]! / alt.upem, alt.weight];
@@ -122,7 +124,7 @@ export class Faces implements Glyphs {
       this.missing.add(c);
       this.warn(`字「${c}」（U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}）を描ける書体がない（${fam}）`);
     }
-    return [fam, emWidth(c, fam in MONO_ESTIMATE_EM, w >= 700, fam), w];
+    return [fam, emWidth(c, fam in MONO_ESTIMATE_EM, w >= 700, fam, this.textMetrics), w];
   }
   /** glyph で選んだ書体 fam・太さ w で、字 a に b が続くときの a の送り幅の増減（1 pt あたり。GPOS の kern） */
   kern(a: string, b: string, fam: string, w: number): number {

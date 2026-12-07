@@ -1,36 +1,44 @@
 // 字幅の見積もりと、和文の改行（文節の切れ目で \v を入れる）。
 // 文字の位置はコードポイントで数える（JS の文字列の添字は UTF-16 なので、chars() の並びで扱う）。
 import { FONT, FONT_EM, JA, MONO_DEFAULT, MONO_EM, MONO_ESTIMATE_EM } from "./brand.ts";
+import { createSegmenter, segmentText } from "./budoux.ts";
 import { chars, isDigit, isSpace, rstrip, sum } from "./py.ts";
 
-// shortcut: 組んでいるデッキの書体と文節をモジュールの値に持つ（1 つずつ組む前提）。並べて組むなら、文脈のオブジェクトに移す。
-export const state = {
-  textEm: FONT_EM[FONT]![0],
-  textBoldEm: FONT_EM[FONT]![1],
+/** 組むデッキの書体と文節分割をまとめる不変コンテキスト。 */
+export type TextMetrics = {
+  readonly font: string;
+  readonly mono: string;
+  readonly textEm: Readonly<Record<string, number>>;
+  readonly textBoldEm: Readonly<Record<string, number>>;
   /** 等幅の書体の英数字の幅（em） */
-  monoEm: MONO_EM[MONO_DEFAULT]!,
-  /** 段落の文字 → 文節の切れ目の位置の集合。null は分けられなかった段落 */
-  phrases: new Map<string, Set<number> | null>(),
-  /** 1 回目に組むあいだ、文節を問い合わせる段落を集める */
-  collect: null as Set<string> | null,
+  readonly monoEm: number;
+  /** 段落の文字 → 文節の切れ目の位置の集合。null なら自動改行を入れない */
+  readonly segmentJa: (text: string) => ReadonlySet<number> | null;
 };
 
-export function useFont(f: string): void {
-  [state.textEm, state.textBoldEm] = FONT_EM[f] ?? FONT_EM[FONT]!;
+const own = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
+
+/** 書体と等幅書体・文節分割から TextMetrics を作る。知らない書体名は既定の書体へ戻す。 */
+export function createTextMetrics(
+  font: string = FONT,
+  mono: string = MONO_DEFAULT,
+  segmentJa: (text: string) => ReadonlySet<number> | null = createSegmenter(),
+): TextMetrics {
+  const [textEm, textBoldEm] = own(FONT_EM, font) ?? FONT_EM[FONT]!;
+  const monoEm = own(MONO_ESTIMATE_EM, mono) ?? MONO_EM[MONO_DEFAULT]!;
+  return { font, mono, textEm, textBoldEm, monoEm, segmentJa };
 }
 
-export function useMono(m: string): void {
-  state.monoEm = MONO_ESTIMATE_EM[m] ?? MONO_EM[MONO_DEFAULT]!;
-}
+export const DEFAULT_TEXT_METRICS: TextMetrics = createTextMetrics(FONT, MONO_DEFAULT, segmentText);
 
 const SPECIAL_FULL = new Set("×÷±…※†‡");
 
 /** 文字の幅の見積もり（em）。 */
-export function emWidth(s: string, mono = false, bold = false, family?: string): number {
-  const em = (family ? FONT_EM[family]?.[bold ? 1 : 0] : undefined) ?? (bold ? state.textBoldEm : state.textEm);
-  const monoEm = (family ? MONO_ESTIMATE_EM[family] : undefined) ?? state.monoEm;
+export function emWidth(s: string, mono = false, bold = false, family?: string, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
+  const em = (family ? own(FONT_EM, family)?.[bold ? 1 : 0] : undefined) ?? (bold ? metrics.textBoldEm : metrics.textEm);
+  const monoEm = (family ? own(MONO_ESTIMATE_EM, family) : undefined) ?? metrics.monoEm;
   let t = 0;
-  for (const c of s) t += c.codePointAt(0)! >= 0x2100 || SPECIAL_FULL.has(c) ? 1.0 : mono && c in em ? monoEm : (em[c] ?? 0.57);
+  for (const c of s) t += c.codePointAt(0)! >= 0x2100 || SPECIAL_FULL.has(c) ? 1.0 : mono && Object.hasOwn(em, c) ? monoEm : (own(em as Record<string, number>, c) ?? 0.57);
   return t;
 }
 
@@ -54,7 +62,7 @@ function tokens(t: string[], a0: number, b0: number): [number, number][] {
 const sumRange = (ws: number[], a: number, z: number): number => sum(ws.slice(a, z));
 
 /** t[a0:b0] を、幅 cur まで埋まった行から幅 avail に流したときの [増えた行の数, 最終行の幅]。 */
-export function flow(t: string[], ws: number[], avail: number, cur = 0.0, forced: Set<number> = new Set(), a0 = 0, b0: number | null = null): [number, number] {
+export function flow(t: string[], ws: number[], avail: number, cur = 0.0, forced: ReadonlySet<number> = new Set(), a0 = 0, b0: number | null = null): [number, number] {
   let n = 0;
   for (const [a, z] of tokens(t, a0, b0 ?? t.length)) {
     if (t[a] === "\n" || t[a] === "\v" || forced.has(a)) {
@@ -86,14 +94,10 @@ export const OPEN_BRACKET = "（「『【〔［〈《";
 export const JA_CHAR = new RegExp(`[${JA}]`, "u");
 const isJa = (c: string | undefined): boolean => c !== undefined && JA_CHAR.test(c);
 
-/** 行 t の文節の切れ目。組む前に分けた行だけ（ほかは null で、Google の折り返しに任せる）。 */
-export function phraseCuts(t: string): Set<number> | null {
+/** 行 t の文節の切れ目。和文を含み手動改行がない行だけ同期分割する。 */
+export function phraseCuts(t: string, metrics: TextMetrics = DEFAULT_TEXT_METRICS): ReadonlySet<number> | null {
   if (t.includes("\v") || t.includes("\n") || !JA_CHAR.test(t)) return null;
-  if (state.collect !== null) {
-    state.collect.add(t);
-    return null;
-  }
-  return state.phrases.get(t) ?? null;
+  return metrics.segmentJa(t);
 }
 
 /** SHORT_AFTER_NO.match(t, k, end): k から始まる、かなか漢字の続きが 1〜SHORT_NOUN 字で終わるか。 */
@@ -106,7 +110,7 @@ function shortAfterNo(t: string[], k: number, end: number): boolean {
 const inRange = (c: string, lo: string, hi: string): boolean => lo <= c && c <= hi;
 
 /** 段落 t（コードポイントの並び）を幅 avail に置くとき、組む側が \v を入れる位置の並び。ws は字ごとの幅、cuts は文節の切れ目。 */
-export function autoBreaks(t: string[], ws: number[], avail: number, cuts: Set<number>): number[] {
+export function autoBreaks(t: string[], ws: number[], avail: number, cuts: ReadonlySet<number>): number[] {
   if (sum(ws) <= avail + 1e-9) return [];
   let half = 0;
   t.forEach((c, i) => {
@@ -174,7 +178,7 @@ export function autoBreaks(t: string[], ws: number[], avail: number, cuts: Set<n
 const isDigitStr = (s: string): boolean => s.length > 0 && [...s].every(isDigit);
 
 /** t を手の改行（\n・\v）で分けた行ごとに、組む側が \v を入れる位置（t の中の位置）。 */
-export function lineBreaks(t: string[], ws: number[], avail: number): number[] {
+export function lineBreaks(t: string[], ws: number[], avail: number, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number[] {
   const at: number[] = [];
   let i = 0;
   let q: string[] = [];
@@ -187,7 +191,7 @@ export function lineBreaks(t: string[], ws: number[], avail: number): number[] {
   }
   lines.push(q);
   for (const line of lines) {
-    const cuts = phraseCuts(line.join(""));
+    const cuts = phraseCuts(line.join(""), metrics);
     if (cuts) for (const k of autoBreaks(line, ws.slice(i, i + line.length), avail, cuts)) at.push(i + k);
     i += line.length + 1;
   }
@@ -195,24 +199,24 @@ export function lineBreaks(t: string[], ws: number[], avail: number): number[] {
 }
 
 /** 1 段落を幅 avail（in）で折り返したときの [行数, 最終行の幅 em] の見込み。 */
-export function wrapLines(s: string, avail: number, size: number, mono = false, bold = false, auto = true): [number, number] {
+export function wrapLines(s: string, avail: number, size: number, mono = false, bold = false, auto = true, metrics: TextMetrics = DEFAULT_TEXT_METRICS): [number, number] {
   const t = chars(s);
-  const ws = t.map((c) => (emWidth(c, mono, bold) * size) / 72);
-  const [n, cur] = flow(t, ws, Math.max(avail, 0.05), 0.0, auto && !mono ? new Set(lineBreaks(t, ws, avail)) : new Set());
+  const ws = t.map((c) => (emWidth(c, mono, bold, undefined, metrics) * size) / 72);
+  const [n, cur] = flow(t, ws, Math.max(avail, 0.05), 0.0, auto && !mono ? new Set(lineBreaks(t, ws, avail, metrics)) : new Set());
   return [n + 1, (cur * 72) / size];
 }
 
 /** runs（[文字, pt, 太字] の並び）の 1 段落を幅 avail（in）で折り返した行数の見込み。 */
-export function runLines(runs: [string, number, boolean][], avail: number, mono = false): number {
+export function runLines(runs: [string, number, boolean][], avail: number, mono = false, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const t = chars(runs.map(([c]) => c).join(""));
-  const ws = runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, mono, b) * sz) / 72));
-  return flow(t, ws, avail, 0.0, mono ? new Set() : new Set(lineBreaks(t, ws, avail)))[0] + 1;
+  const ws = runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, mono, b, undefined, metrics) * sz) / 72));
+  return flow(t, ws, avail, 0.0, mono ? new Set() : new Set(lineBreaks(t, ws, avail, metrics)))[0] + 1;
 }
 
 /** 幅 avail（in。文字の枠の内側）に size pt で置いたときの行数の見込み。 */
-export function estLines(s: string, avail: number, size: number, mono = false, bold = false): number {
+export function estLines(s: string, avail: number, size: number, mono = false, bold = false, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   let n = 0;
-  for (const p of s.split("\n")) for (const q of p.split("\v")) n += wrapLines(q, avail, size, mono, bold)[0];
+  for (const p of s.split("\n")) for (const q of p.split("\v")) n += wrapLines(q, avail, size, mono, bold, true, metrics)[0];
   return n;
 }
 
@@ -221,12 +225,12 @@ export type Part = string | [string, Style];
 export type Parts = string | Part[];
 
 /** parts の段落ごとに、文節の切れ目の改行（\v）を入れた parts。 */
-export function phraseParts(parts: Parts, avail: number, size = 11, bold = false, mono = false): Parts {
+export function phraseParts(parts: Parts, avail: number, size = 11, bold = false, mono = false, metrics: TextMetrics = DEFAULT_TEXT_METRICS): Parts {
   if (mono) return parts;
   const list: Part[] = typeof parts === "string" ? [parts] : parts;
   const runs: [string, number, boolean][] = list.map((p) => (typeof p === "string" ? [p, size, bold] : [p[0], p[1].size ?? size, p[1].bold ?? bold]));
   const full = chars(runs.map(([c]) => c).join(""));
-  const at = lineBreaks(full, runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, false, b) * sz) / 72)), avail);
+  const at = lineBreaks(full, runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, false, b, undefined, metrics) * sz) / 72)), avail, metrics);
   if (!at.length) return parts;
   const out: Part[] = [];
   let i = 0;
@@ -239,23 +243,4 @@ export function phraseParts(parts: Parts, avail: number, size = 11, bold = false
     i += cs.length;
   }
   return typeof parts === "string" ? (out[0] as string) : out;
-}
-
-/** 組む前に make を 1 回だけ改行を入れずに走らせて段落を集め、まだ分けていない段落を segment で分ける。 */
-export async function phrasePrefetch(make: () => void, segment: (texts: string[]) => Promise<Map<string, Set<number>> | null>): Promise<boolean> {
-  state.collect = new Set();
-  let texts: Set<string>;
-  try {
-    make();
-  } catch {
-    // 止まる資料は、2 回目の make がそのまま止まる
-  } finally {
-    texts = state.collect!;
-    state.collect = null;
-  }
-  const fresh = [...texts].filter((t) => !state.phrases.has(t)).sort();
-  if (!fresh.length) return true;
-  const got = await segment(fresh);
-  for (const t of fresh) state.phrases.set(t, got?.get(t) ?? null);
-  return got !== null;
 }

@@ -4,7 +4,7 @@ import { OdError } from "kumu-core/errors";
 import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
 import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type Obj, type Schema, type SpecEl, type Ty, type Types } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
-import { hexOf, state } from "./theme.ts";
+import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "./theme.ts";
 import { sharp } from "./composers/sharp.ts";
 
 /** JSON に書く形の部品（{"type": …, …}）。色は役割の名前（ACCENT など）で書く */
@@ -255,17 +255,17 @@ function paths(v: unknown, at: string, out: Map<object, string>): void {
 const countId = (v: unknown, id: unknown): number =>
   Array.isArray(v) ? v.reduce((n: number, x) => n + countId(x, id), 0) : isDict(v) ? (v.id === id ? 1 : 0) + Object.entries(v).reduce((n, [k, x]) => n + (v.type === "code" && k === "json" ? 0 : countId(x, id)), 0) : 0;
 
-const themeCtx = (): ExpandContext["theme"] => Object.freeze({
-  cornerRadius: state.radius,
-  colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(ROLE_COLORS[r]![0]))]))),
+const themeCtx = (theme: ThemeContext): ExpandContext["theme"] => Object.freeze({
+  cornerRadius: theme.radius,
+  colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(ROLE_COLORS[r]![0]), theme)]))),
 });
 
 /** ページの装飾（PageChrome）だけを composer の page.expand（子 → 親）で書き換える。色は役割の名前のまま。
  * 渡すのは許可キーだけの独立コピーなので、ページ本文やタイトルへの破壊的変更は構造的に起きない。 */
-export function expandPage(body: Obj, where: string, pageType: PageType, d: ResolvedComposer, chapter: Chapter | null = null): { body: Obj; warns: string[] } {
+export function expandPage(body: Obj, where: string, pageType: PageType, d: ResolvedComposer, chapter: Chapter | null = null, themeContext: ThemeContext = DEFAULT_THEME_CONTEXT): { body: Obj; warns: string[] } {
   if (!d.pageLayers.length) return { body, warns: [] };
   const warns: string[] = [];
-  const theme = themeCtx();
+  const theme = themeCtx(themeContext);
   const ctx: PageExpandContext = Object.freeze({
     loc: where,
     theme,
@@ -298,13 +298,13 @@ export function expandPage(body: Obj, where: string, pageType: PageType, d: Reso
 
 /** ページ・テーマの領域（か部品 1 つのファイル）の部品を composer で書き換える。色は役割の名前のまま（fromRoleColors の前）。
  * 場所は SpecPage と同じに数える（body[i]・areas.<名前>[i]・items[i]）。部品 1 つのファイルは、型のないページの body[0] に置かれる */
-export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComposer, chapter: Chapter | null = null): { body: Obj; origins: Origins } {
+export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComposer, chapter: Chapter | null = null, themeContext: ThemeContext = DEFAULT_THEME_CONTEXT): { body: Obj; origins: Origins } {
   const origins = new Origins(where);
   if (!d.layers.length && !Object.keys(d.schemas).length) return { body, origins };
   const orig = new Map<object, string>();
   if (element) paths(body, `${where}.body[0]`, orig);
   else paths(body, where, orig);
-  const theme = themeCtx();
+  const theme = themeCtx(themeContext);
 
   type Gen = { loc: string; from: string; at: string };
   const node = (e: unknown, at: string, used: Set<string>, gen: Gen | null, ancestors: ReadonlySet<object> = new Set()): unknown => {

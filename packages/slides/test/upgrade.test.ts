@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDeck } from "../src/engine.ts";
 import { main } from "../src/cli.ts";
-import { compile } from "../src/compile.ts";
 import { upgradeRaw } from "../src/upgrade.ts";
 
 const opts = { copyright: "", run: "r0" };
@@ -213,30 +212,4 @@ test("検証中に別名が同じ内容の別ファイルへ変わったら保�
   await expect(upgradeRaw([deck, page], o, () => {})).rejects.toThrow("参照先が変わった");
   expect(readFileSync(page, "utf8")).toBe(source);
   expect(readFileSync(alias, "utf8")).toBe(source);
-});
-
-test("参照の走査を待つ間に書き込み用の別名が変わっても、入力時の実体を基準に止める", async () => {
-  for (const sameContent of [false, true]) {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-raw-queued-retarget-"));
-    const original = join(dir, "original.json"), replacement = join(dir, "replacement.json"), alias = join(dir, "alias.json");
-    const source = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "元", body: [
-      { type: "card", text: "本文", raw: { fill: "PANEL", line: "RULE" } },
-    ] });
-    const other = sameContent ? source : JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "別の原稿", body: [] });
-    writeFileSync(original, source);
-    writeFileSync(replacement, other);
-    symlinkSync(original, alias);
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    const busy = compile(async () => { await gate; });
-    const upgrade = upgradeRaw([alias, original], opts, () => {});
-    try {
-      unlinkSync(alias);
-      symlinkSync(replacement, alias);
-    } finally { release(); }
-    await busy;
-    await expect(upgrade).rejects.toThrow("参照先が変わった");
-    expect(readFileSync(original, "utf8")).toBe(source);
-    expect(readFileSync(replacement, "utf8")).toBe(other);
-  }
 });

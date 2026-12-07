@@ -10,9 +10,8 @@ import { deckThemeTools } from "../src/google/tools.ts";
 import { fetchFonts } from "../src/raster.ts";
 import { join } from "node:path";
 import { toSvg } from "../src/svg.ts";
-import { compile } from "../src/compile.ts";
 import { makeDeck } from "../src/deck.ts";
-import { deckContext, loadTheme, resolved, useBrand } from "../src/theme.ts";
+import { deckContext, loadTheme, resolved } from "../src/theme.ts";
 import { structureDiff } from "../src/compare.ts";
 import { pagesOf, resolveBuild } from "../src/google/build.ts";
 import { pageKey } from "../src/google/notes.ts";
@@ -201,16 +200,15 @@ test("PT の移動と、単位の違うグループの変形を合成して境�
 });
 
 test("後のページの部品が増えても、前のページのフッターの手直しを見つける", async () => {
-  const build = (extra: boolean, run: string) => compile(async () => {
-    useBrand("© Example", "Example");
-    const [, , pages] = deckContext("navy");
+  const build = async (extra: boolean, run: string) => {
+    const [, , pages, theme] = deckContext("navy", { copyright: "© Example", company: "Example" });
     const deck = makeDeck((d) => {
       d.page({ title: "前のページ" });
       const sid = d.page({ title: "後のページ" });
       if (extra) d.text(sid, { x: 1, y: 2, w: 3, h: 1, parts: "追加" });
-    }, "lint", { run });
+    }, "lint", { run, theme });
     return { deck, pages, requests: resolved(deck, pages), theme: "navy" };
-  });
+  };
   const old = await build(false, "old"), current = await build(true, "current");
   const [, oldHashes] = pagesOf(old.deck as never, old.requests as never);
   const [, hashes] = pagesOf(current.deck as never, current.requests as never);
@@ -219,7 +217,7 @@ test("後のページの部品が増えても、前のページのフッター�
   google.slides.forEach((s: { objectId: string }) => { s.objectId += `h${oldHashes[s.objectId]}`; });
   const footer = google.slides[0].pageElements.find((e: any) => JSON.stringify(e.shape?.text ?? {}).includes("© Example"));
   footer.shape.text.textElements.find((t: any) => t.textRun).textRun.content = "画面で変えた著作権\n";
-  const opts = { local: { deck: local, hashes: Object.fromEntries(current.deck.slides.map((s) => [s, hashes[s]!])) } };
+  const opts = { local: { deck: local, hashes: Object.fromEntries(current.deck.slides.map((s: string) => [s, hashes[s]!])) } };
   const edits = (await lint(google, opts)).filter((d) => d.rule === "google/edited-text");
   expect(edits.map((d) => [d.page, d.objectId])).toEqual([[1, footer.objectId]]);
   // 同じ形が複数あれば、曖昧な対応で別の文字と比べない。

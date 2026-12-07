@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { state } from "kumu-core/text";
 import { COLOR_NAMES } from "../src/consts.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { toSvg, type TextFrame } from "../src/svg.ts";
@@ -52,7 +51,6 @@ test("raw の色を昇格すると、使い方の名前で書く", async () => {
 
 for (const theme of ["navy", "white", "blue"])
   test(`見本は古い色の名前を使わず、期待値と同じ要求になる（${theme}）`, async () => {
-    state.phrases.clear();
     const d = join(root, "fixtures/samples");
     for (const f of ["deck.json", "cards.json", "diagram.json", "table.json"])
       expect(readFileSync(join(d, f), "utf8").match(new RegExp(`"(backgroundColor|borderColor|color|bg)": "(${internalOnly.join("|")})"`))).toBeNull();

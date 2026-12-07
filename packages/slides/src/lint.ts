@@ -5,12 +5,11 @@ import { CLASSIFICATION, COPYRIGHT_PT, FONT, MONO_DEFAULT } from "kumu-core/bran
 import { contrast, lum } from "kumu-core/color";
 import type { Metrics } from "kumu-core/font";
 import { chars, pyRound, strip } from "kumu-core/py";
-import { useFont, useMono } from "kumu-core/text";
+import { createTextMetrics, type TextMetrics } from "kumu-core/text";
 import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "kumu-core/textlint";
 import { EMU, INSET } from "./consts.ts";
 import { BUILTIN, COVER_TITLE_GAP, FOOTER, footerFrames, LEAD_AT, SECTION_TITLE_GAP, TITLE_GAP, layoutDefs, snap, type LayoutDefs } from "./layouts.ts";
 import { PAGE_HASH } from "./google/build.ts";
-import { compile } from "./compile.ts";
 import { flatten, mag, noteText, PAGE_KEY, pageKey, paras, ptext } from "./google/notes.ts";
 import { boxes as elementBoxes, matchBoxes } from "./geometry.ts";
 import { Faces, family, layoutText, shapeTextFrame, tableCells } from "./scene.ts";
@@ -220,7 +219,7 @@ const VERIFIED = new Set([FONT, MONO_DEFAULT]);
 class Lines {
   faces: Faces;
   measured: boolean;
-  constructor(metrics: Metrics[]) { this.faces = new Faces(metrics); this.measured = metrics.length > 0; }
+  constructor(metrics: Metrics[], textMetrics: TextMetrics) { this.faces = new Faces(metrics, undefined, textMetrics); this.measured = metrics.length > 0; }
   /** 図形の文字の行の数と高さ（EMU）。大きさの分からない字（プレースホルダーの継承）があれば null */
   of(sh: Dict, width: number): { n: number; h: number } | null {
     const ps = paras(sh.text);
@@ -301,8 +300,8 @@ function tightPad(sh: Dict, b: Box, box: Box | null): string | null {
   return sz && 0 <= gap && gap < need - 0.01 * EMU ? `${f2(gap / EMU)} in（${sz}pt の 1 字は ${f2(need / EMU)} in）「${cut(ptext(ps[0]!), 20)}」` : null;
 }
 
-/** p（presentations.get の形）を点検する。字幅の見積もりはデッキの書体の共有の設定を使うので、組むのと同じく 1 つずつ（compile） */
-export const lint = (p: Dict, o: LintOpts = {}): Promise<Diagnostic[]> => compile(async () => lintIn(p, o));
+/** p（presentations.get の形）を点検する。 */
+export const lint = async (p: Dict, o: LintOpts = {}): Promise<Diagnostic[]> => lintIn(p, o);
 
 function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -342,9 +341,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
   };
   const copyright = strip(typeof t.copyright === "string" ? t.copyright : (o.copyright ?? ""));
   const crights = new Set([copyright, copyright.replace(CLASSIFICATION, "")].filter(Boolean));
-  useFont(font); // 字幅の見積もりはデッキの書体のもの（metrics がないとき）
-  useMono(mono);
-  const L = new Lines(o.metrics ?? []);
+  const L = new Lines(o.metrics ?? [], createTextMetrics(font, mono));
   const codeIds = new Set(o.codeIds ?? []);
   const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [], badgeSecret: number[] = [];
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;

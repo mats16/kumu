@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { readFont, type Metrics } from "kumu-core/font";
 import { FONT, MONO_DEFAULT } from "kumu-core/brand";
-import { useFont, useMono } from "kumu-core/text";
+import { createTextMetrics } from "kumu-core/text";
 import { subsetTables, toSfnt } from "kumu-core/subset";
 import { main } from "../src/cli.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
@@ -36,30 +36,25 @@ describe("行を決める（書体なし）", () => {
   const faces = new Faces([]);
   const lines = (s: string, w: number) => layoutText(faces, textOf([[s, { fontSize: pt(10) }]]), w).lines.map((l) => l.pieces.map((q) => q.text).join(""));
   test("字幅の見積もりは他のデッキの設定によらず、字の書体を使う", () => {
-    try {
-      useFont("DM Sans");
-      useMono("Roboto Mono");
-      const missing = new Faces([{ family: "BIZ UDGothic", weight: 400, upem: 1000, widths: {}, ascent: 1000, descent: 200, lineGap: 0 }]);
-      for (const f of [faces, missing]) {
-        expect(f.glyph("A", "BIZ UDGothic", 400)[1]).toBe(0.5);
-        expect(f.glyph("A", "Cascadia Mono", 400)[1]).toBe(0.586);
-        expect(f.glyph("A", "Noto Sans JP", 400)[1]).toBe(0.61);
-        expect(f.glyph("A", "Noto Sans JP", 700)[1]).toBe(0.64);
-      }
-      for (const font of [FONT, "BIZ UDGothic"]) {
-        useFont(font);
-        for (const family of ["Courier New", "Consolas", "Cascadia Code", "Fira Code", "JetBrains Mono"]) {
-          const empty = new Faces([{ family, weight: 400, upem: 1000, widths: {}, ascent: 1000, descent: 200, lineGap: 0 }]);
-          for (const f of [faces, empty]) {
-            expect(f.glyph("W", family, 400)[1]).toBe(0.586);
-            const text = textOf([["WWWW", { fontFamily: family, fontSize: pt(10) }]]);
-            expect(layoutText(f, text, 25).lines).toHaveLength(1);
-          }
+    const altFaces = new Faces([], undefined, createTextMetrics("DM Sans", "Roboto Mono"));
+    const missing = new Faces([{ family: "BIZ UDGothic", weight: 400, upem: 1000, widths: {}, ascent: 1000, descent: 200, lineGap: 0 }], undefined, createTextMetrics("DM Sans", "Roboto Mono"));
+    for (const f of [faces, altFaces, missing]) {
+      expect(f.glyph("A", "BIZ UDGothic", 400)[1]).toBe(0.5);
+      expect(f.glyph("A", "Cascadia Mono", 400)[1]).toBe(0.586);
+      expect(f.glyph("A", "Noto Sans JP", 400)[1]).toBe(0.61);
+      expect(f.glyph("A", "Noto Sans JP", 700)[1]).toBe(0.64);
+    }
+    for (const font of [FONT, "BIZ UDGothic"]) {
+      const m = createTextMetrics(font, MONO_DEFAULT);
+      const base = new Faces([], undefined, m);
+      for (const family of ["Courier New", "Consolas", "Cascadia Code", "Fira Code", "JetBrains Mono"]) {
+        const empty = new Faces([{ family, weight: 400, upem: 1000, widths: {}, ascent: 1000, descent: 200, lineGap: 0 }], undefined, m);
+        for (const f of [base, empty]) {
+          expect(f.glyph("W", family, 400)[1]).toBe(0.586);
+          const text = textOf([["WWWW", { fontFamily: family, fontSize: pt(10) }]]);
+          expect(layoutText(f, text, 25).lines).toHaveLength(1);
         }
       }
-    } finally {
-      useFont(FONT);
-      useMono(MONO_DEFAULT);
     }
   });
   test("セルは最終行の範囲と全体の高さから行間の増分を除き、行の位置は保つ", () => {

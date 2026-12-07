@@ -53,20 +53,3 @@ export function isDeepStrictEqual(a: unknown, b: unknown): boolean {
   const ka = Object.keys(a), kb = Object.keys(b);
   return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && isDeepStrictEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
-
-// shortcut: 同期の間だけ覚える。await の後のコールバックから組み直しても見分けない（compile の順番待ちは効く）。ブラウザーに AsyncContext が入ったら替える
-export class AsyncLocalStorage<T> {
-  #store: T | undefined;
-  getStore(): T | undefined {
-    return this.#store;
-  }
-  run<R>(store: T, fn: () => R): R {
-    const prev = this.#store;
-    this.#store = store;
-    try {
-      return fn();
-    } finally {
-      this.#store = prev;
-    }
-  }
-}

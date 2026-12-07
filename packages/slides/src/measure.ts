@@ -1,7 +1,7 @@
 // 部品の高さと幅の見込み。Deck と SpecPage が使う。
 import { OdError } from "kumu-core/errors";
 import { chars, strip, sum } from "kumu-core/py";
-import { emWidth, estLines, runLines, type Part, type Parts } from "kumu-core/text";
+import { DEFAULT_TEXT_METRICS, emWidth, estLines, runLines, type Part, type Parts, type TextMetrics } from "kumu-core/text";
 import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEAD_PT, INSET, NUM, PAD, W, X } from "./consts.ts";
 
 const list = (parts: Parts): Part[] => (typeof parts === "string" ? [parts] : parts);
@@ -14,7 +14,7 @@ export type TextFrameOpts = {
 export const bulletIndent = (size: number): { start: number; first: number } => ({ start: size * 1.3, first: size / 2 });
 
 /** Deck.text と衝突判定が共有する、余白・字下げを適用した文字の枠（in）。 */
-export function textFrame(o: TextFrameOpts) {
+export function textFrame(o: TextFrameOpts, metrics: TextMetrics = DEFAULT_TEXT_METRICS) {
   let { x, y, w, h, spacing = null } = o;
   const { size = 11, align = "START", fill = null, line = null, kind = null, edge = false, pad = null, wide = false } = o;
   const parts = list(o.parts), full = parts.map(text).join("");
@@ -22,7 +22,7 @@ export function textFrame(o: TextFrameOpts) {
   const inner = (fill || line) && align !== "CENTER" && kind !== "ELLIPSE" ? boxTextPad(parts, size, pad) - INSET : 0;
   const ring: [number, number, number, number] | null = kind === "ELLIPSE" || wide ? [x, y, w, h] : null;
   if (ring && full) {
-    const fw = Math.max(w, (emWidth(full) * size) / 72 + 2 * INSET) + 0.1;
+    const fw = Math.max(w, (emWidth(full, false, false, undefined, metrics) * size) / 72 + 2 * INSET) + 0.1;
     [x, w, spacing] = [x - (fw - w) / 2, fw, spacing || 100];
   }
   const indent = o.bullets ? bulletIndent(size).start / 72 : 0;
@@ -30,12 +30,12 @@ export function textFrame(o: TextFrameOpts) {
 }
 
 /** 文字の横の占有範囲の見込み。折り返し・両端揃えは段落幅を保守的に使い、縦は指定した枠を保つ。 */
-export function textEnvelope(o: TextFrameOpts & { mono?: boolean; bold?: boolean }): [number, number, number, number] | null {
-  const f = textFrame(o), { size = 11, align = "START" } = o;
+export function textEnvelope(o: TextFrameOpts & { mono?: boolean; bold?: boolean }, metrics: TextMetrics = DEFAULT_TEXT_METRICS): [number, number, number, number] | null {
+  const f = textFrame(o, metrics), { size = 11, align = "START" } = o;
   if (o.fill || o.line) return f.ring ?? [f.x, f.y, f.w, f.h];
   if (!f.full) return null; // Deck.text が図形を作らない呼び出しは、障害物にもならない
   const left = f.x + INSET + f.inner, width = Math.max(0, f.w - 2 * INSET - 2 * f.inner);
-  const natural = specTextW(f.parts, size, o.mono, o.bold);
+  const natural = specTextW(f.parts, size, o.mono, o.bold, metrics);
   const simple = ["START", "CENTER", "END"].includes(align) && natural <= f.avail;
   const bodyW = simple ? natural : Math.max(0, f.avail);
   const bodyX = f.indent + (simple && align === "CENTER" ? (f.avail - bodyW) / 2 : simple && align === "END" ? f.avail - bodyW : 0);
@@ -46,13 +46,13 @@ export function textEnvelope(o: TextFrameOpts & { mono?: boolean; bold?: boolean
 }
 
 /** run ごとの文字サイズ・太字を使った、いちばん広い行の幅（in）。 */
-export function specTextW(parts: Parts, size = 11, mono = false, bold = false): number {
+export function specTextW(parts: Parts, size = 11, mono = false, bold = false, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const ws = [0];
   for (const p of list(parts)) {
     const [s, st] = typeof p === "string" ? [p, {}] : p;
     s.split(/[\n\v]/).forEach((piece, i) => {
       if (i) ws.push(0);
-      ws[ws.length - 1]! += emWidth(piece, mono, st.bold ?? bold) * (st.size ?? size) / 72;
+      ws[ws.length - 1]! += emWidth(piece, mono, st.bold ?? bold, undefined, metrics) * (st.size ?? size) / 72;
     });
   }
   return Math.max(...ws);
@@ -72,17 +72,17 @@ export function allBold(parts: Parts, bold = false): boolean {
 }
 
 /** 番号の見える幅（in）。 */
-export function numW(n: string | number, size = "medium", shape = "ellipse"): number {
+export function numW(n: string | number, size = "medium", shape = "ellipse", metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const [dia, pt] = NUM[size]!;
-  return shape === "ellipse" ? dia : Math.max(dia, (emWidth(String(n), false, true) * pt) / 72 + dia / 2);
+  return shape === "ellipse" ? dia : Math.max(dia, (emWidth(String(n), false, true, undefined, metrics) * pt) / 72 + dia / 2);
 }
 
 export const cardGrow = (pt: number): number => Math.max(0, (pt - 12) / 72);
 export const cardPx = (pt = HEAD_PT): number => PAD + cardGrow(pt);
 
-export function cardTop(w: number, head: string | null | undefined, hs = HEAD_PT, pt: number | null = null): number {
+export function cardTop(w: number, head: string | null | undefined, hs = HEAD_PT, pt: number | null = null, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const p = pt === null ? hs : pt;
-  return CARD_DOWN + cardGrow(p) + (head ? 0.3 + (estLines(head, w - 2 * cardPx(p) - 2 * INSET, hs, false, true) * hs) / 60 : 0.1);
+  return CARD_DOWN + cardGrow(p) + (head ? 0.3 + (estLines(head, w - 2 * cardPx(p) - 2 * INSET, hs, false, true, metrics) * hs) / 60 : 0.1);
 }
 
 export function cardItems(items: [string, string][]): Part[] {
@@ -96,19 +96,19 @@ export function cardItems(items: [string, string][]): Part[] {
 export type CardHOpts = { head?: string | null; body?: Parts | null; items?: [string, string][] | null; step?: number | null; bullets?: boolean; size?: number; least?: boolean; hs?: number | null };
 
 /** d.card の高さの見込み（in）。 */
-export function cardH(w: number, o: CardHOpts = {}): number {
+export function cardH(w: number, o: CardHOpts = {}, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const { head = null, body = null, items = null, step = null, bullets = false, size = 11, least = false } = o;
   const hs = o.hs || size;
   const pt = head ? Math.max(hs, size) : size;
-  const top = cardTop(w, head, hs, pt);
+  const top = cardTop(w, head, hs, pt, metrics);
   const avail = w - 2 * cardPx(pt) - 2 * INSET - (bullets ? (size * 1.3) / 72 : 0);
   if (step !== null) {
     const n = (items ?? []).length;
-    const last = n ? specTextH(cardItems(items!.slice(-1)), avail, size, 125) + 2 * INSET + (least ? 0 : CARD_END) + cardGrow(pt) : 0.1;
+    const last = n ? specTextH(cardItems(items!.slice(-1)), avail, size, 125, 0, false, false, false, metrics) + 2 * INSET + (least ? 0 : CARD_END) + cardGrow(pt) : 0.1;
     return top + (least && n ? (n - 1) * step + last : Math.max(n * step + 0.1, (n - 1) * step + last));
   }
   const parts: Part[] = items && items.length ? cardItems(items) : typeof body === "string" ? [body] : body || [];
-  return top + (parts.some((p) => text(p)) ? specTextH(parts, avail, size, 125) + 2 * INSET : 0) + (least ? 0.1 : CARD_END) + cardGrow(pt);
+  return top + (parts.some((p) => text(p)) ? specTextH(parts, avail, size, 125, 0, false, false, false, metrics) + 2 * INSET : 0) + (least ? 0.1 : CARD_END) + cardGrow(pt);
 }
 
 export type Cell = { text?: Parts; colspan?: number; rowspan?: number; fill?: string; align?: string; valign?: string; color?: string; bullets?: boolean; [k: string]: unknown };
@@ -151,7 +151,7 @@ export const cellParts = (d: Cell): Part[] => {
   return typeof t === "string" ? [t] : t;
 };
 
-export function tableH(widths: number[], rows: unknown[][], size = 11, rowH: number | number[] = 0.36, header: boolean | number = true, monoCols: number[] = [], firstCol = true): number {
+export function tableH(widths: number[], rows: unknown[][], size = 11, rowH: number | number[] = 0.36, header: boolean | number = true, monoCols: number[] = [], firstCol = true, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const hs = Array.isArray(rowH) ? [...rowH] : rows.map(() => rowH);
   const nh = Number(header);
   const grid = tableGrid(rows, widths.length, true).sort((a, b) => (a[2].rowspan ?? 1) - (b[2].rowspan ?? 1));
@@ -160,16 +160,16 @@ export function tableH(widths: number[], rows: unknown[][], size = 11, rowH: num
     const avail = sum(widths.slice(c, c + cs)) - 2 * INSET - (d.bullets ? (size * 1.3) / 72 : 0);
     const parts = cellParts(d);
     // 空セルは Deck.table が書式を付けないので、drawTable と同じく既定の 14 pt と上下 7.2 pt の余白で測る
-    const h = specPlain(parts) ? 0.2 + specTextH(parts, avail, size, 120, 0, monoCols.includes(c) && !head, head || (firstCol && c === 0), true) : (14 * 1.2 + 2 * 7.2) / 72;
+    const h = specPlain(parts) ? 0.2 + specTextH(parts, avail, size, 120, 0, monoCols.includes(c) && !head, head || (firstCol && c === 0), true, metrics) : (14 * 1.2 + 2 * 7.2) / 72;
     hs[r + rs - 1]! += Math.max(h - sum(hs.slice(r, r + rs)), 0);
   }
   return sum(hs);
 }
 
 /** 結論バンドの高さ。w は版面の本文の幅（バンドの幅） */
-export function bandH(head: string, sub: string | null = null, w = W): number {
+export function bandH(head: string, sub: string | null = null, w = W, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const avail = w - 2 * BAND_PAD_X;
-  return 2 * BAND_PAD_Y + estLines(head, avail, 13, false, true) * 0.25 + (sub ? estLines(sub, avail, 11) * 0.21 : 0);
+  return 2 * BAND_PAD_Y + estLines(head, avail, 13, false, true, metrics) * 0.25 + (sub ? estLines(sub, avail, 11, false, false, metrics) * 0.21 : 0);
 }
 
 export function cols(n: number, gap = GAP, x0 = X, w = W): [number, number][] {
@@ -182,7 +182,7 @@ export const specPlain = (parts: Parts): string => (typeof parts === "string" ? 
 const stripNl = (s: string): string => s.replace(/^\n+|\n+$/g, "");
 
 /** parts の文字の高さの見込み（in）。 */
-export function specTextH(parts: Parts, avail: number, size: number, spacing: number | null = null, gap = 0, mono = false, bold = false, cell = false): number {
+export function specTextH(parts: Parts, avail: number, size: number, spacing: number | null = null, gap = 0, mono = false, bold = false, cell = false, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const paras: [string, number, boolean][][] = [[]];
   for (const p of list(parts)) {
     const [t, sz, b] = typeof p === "string" ? [p, size, bold] : [p[0], p[1].size ?? size, p[1].bold ?? bold];
@@ -192,15 +192,15 @@ export function specTextH(parts: Parts, avail: number, size: number, spacing: nu
     });
   }
   const full = paras.map((q) => q.map(([t]) => t).join("")).join("\n");
-  const sp = spacing || (estLines(stripNl(full), avail, size, mono, allBold(parts, bold)) > 1 ? 125 : 100);
+  const sp = spacing || (estLines(stripNl(full), avail, size, mono, allBold(parts, bold), metrics) > 1 ? 125 : 100);
   let h = 0, lastExtra = 0;
   for (const q of paras) {
     const sizes = q.filter(([t]) => t).map(([, sz]) => sz);
     const big = Math.max(...(sizes.length ? sizes : [size]));
     const pb = q.find(([t]) => t)?.[2] ?? bold;
     const n = new Set(sizes).size > 1 || new Set(q.filter(([t]) => t).map(([, , b]) => b)).size > 1
-      ? runLines(q, avail, mono)
-      : estLines(q.map(([t]) => t).join("") || " ", avail, big, mono, pb);
+      ? runLines(q, avail, mono, metrics)
+      : estLines(q.map(([t]) => t).join("") || " ", avail, big, mono, pb, metrics);
     h += (((n * big * 1.2 * (big >= 2 * size ? 100 : sp)) / 100) / 72);
     lastExtra = big >= 2 * size ? 0 : big * 1.2 * (sp / 100 - 1) / 72;
   }
@@ -211,11 +211,11 @@ export function specTextH(parts: Parts, avail: number, size: number, spacing: nu
 const isAscii = (c: string | undefined): boolean => c !== undefined && c >= "!" && c <= "~";
 
 /** parts を幅 avail（in）で折り返した 1 行目の、いちばん大きな文字の大きさ（pt）。 */
-export function firstPt(parts: Parts, size: number, avail: number): number {
+export function firstPt(parts: Parts, size: number, avail: number, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const runs: [string, number, boolean][] = list(parts).map((p) => (typeof p === "string" ? [p, size, false] : [p[0], p[1].size ?? size, p[1].bold ?? false]));
   const t = chars(runs.map(([c]) => c).join(""));
   const pts = runs.flatMap(([c, sz]) => chars(c).map(() => sz));
-  const ws = runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, false, b) * sz) / 72));
+  const ws = runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, false, b, undefined, metrics) * sz) / 72));
   let out = 0, cur = 0.0, i = 0;
   while (i < t.length) {
     const c = t[i]!;

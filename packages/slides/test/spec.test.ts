@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { FONT } from "kumu-core/brand";
 import { OdError } from "kumu-core/errors";
-import { state, useFont, type Part, type Parts } from "kumu-core/text";
+import type { Part, Parts } from "kumu-core/text";
 import { FIXED, NAMED, ROLE, VISUAL } from "../src/consts.ts";
 import { barTicks, commaNum, decFixed, places } from "../src/spec/decimal.ts";
 import { specDeck, specWhere, type SpecDeck } from "../src/spec/files.ts";
-import { env } from "../src/spec/page.ts";
+import { createSpecEnv } from "../src/spec/page.ts";
+import { createThemeContext } from "../src/theme.ts";
 import { JsonError, parseJson } from "../src/spec/json.ts";
 import { dist, fixed, show, splitlines } from "../src/spec/py.ts";
 import { layoutDefs } from "../src/layouts.ts";
@@ -117,20 +118,15 @@ function themeHex(colors: Record<string, string>): (c: string) => string {
 }
 
 const plain = (o: unknown): any => JSON.parse(JSON.stringify(o));
-const setPhrases = (p: Record<string, number[] | null>): void => {
-  state.phrases = new Map(Object.entries(p).map(([k, v]) => [k, v === null ? null : new Set(v)]));
-  state.collect = null;
-};
-env.asset = (p) => join(ASSETS, p);
+const asset = (p: string) => join(ASSETS, p);
 
 describe("samples", () => {
   for (const theme of ["navy", "white", "blue"]) {
     test(theme, () => {
-      setPhrases(fx("slides", theme, "phrases.json"));
-      useFont(FONT);
-      env.hexOf = themeHex(themeColorsFromRoles(JSON.parse(readFileSync(join(root, "packages/slides/themes", `${theme}.json`), "utf8")).colors, theme));
+      const hexOf = themeHex(themeColorsFromRoles(JSON.parse(readFileSync(join(root, "packages/slides/themes", `${theme}.json`), "utf8")).colors, theme));
+      const specEnv = createSpecEnv({ theme: createThemeContext({}, { font: FONT }), asset, hexOf });
       const d = new FakeDeck();
-      specDeck(d, join(root, "fixtures/samples/deck.json"));
+      specDeck(d, join(root, "fixtures/samples/deck.json"), undefined, specEnv);
       const got = JSON.parse(JSON.stringify(d.resolved).replaceAll(ASSETS, "<assets>"));
       if (WRITE) return writeFx(got, "slides", theme, "resolved.json");
       const want = fx("slides", theme, "resolved.json");
@@ -170,15 +166,13 @@ describe("cases", () => {
   const norm = (s: string): string => s.replaceAll(tmp, "<cwd>").replaceAll(ASSETS, "<assets>");
   for (const c of cases) {
     test(c.name, () => {
-      setPhrases({});
-      useFont(FONT);
-      env.hexOf = themeHex({});
+      const specEnv = createSpecEnv({ theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
       const d = new FakeDeck();
       const cwd = process.cwd();
       process.chdir(tmp);
       let error: string | null = null;
       try {
-        specDeck(d, c.src);
+        specDeck(d, c.src, undefined, specEnv);
       } catch (x) {
         if (!(x instanceof OdError)) throw x;
         error = norm(x.message);
@@ -197,9 +191,9 @@ describe("cases", () => {
 });
 
 test("spec_where", () => {
-  setPhrases({});
+  const specEnv = createSpecEnv({ theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
   const d = new FakeDeck();
-  specDeck(d, { title: "見出しの文", body: [{ type: "text", text: "同じ文で始まる部品" }, { type: "text", text: "同じ文で始まる部品 2" }, { type: "text", text: "別の<br>改行のある文" }] });
+  specDeck(d, { title: "見出しの文", body: [{ type: "text", text: "同じ文で始まる部品" }, { type: "text", text: "同じ文で始まる部品 2" }, { type: "text", text: "別の<br>改行のある文" }] }, undefined, specEnv);
   const where = specWhere(d);
   for (const row of misc.where) {
     if (WRITE) row[1] = where(row[0]);

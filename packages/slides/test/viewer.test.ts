@@ -575,3 +575,67 @@ test.skipIf(!existsSync(CHROME))("短い埋め込みでもメニューと色の�
     viewer.destroy();
   });
 }, 60_000);
+
+test.skipIf(!existsSync(CHROME))("onPage は開いたときと、見せるページか全ページ数が変わったときだけ知らせる", async () => {
+  await inBrowser(async (mount) => {
+    document.body.style.height = "540px";
+    location.hash = "";
+    const root = document.getElementById("root")!, seen: string[] = [];
+    const deck = (n: number) => ({ slides: Array.from({ length: n }, () => ({})) });
+    const viewer = mount(root, deck(4), { start: 1, onPage: (i, n) => seen.push(`${i}/${n}`), renderer: {
+      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+      renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
+    } });
+    const check = (want: string[], why: string) => { if (seen.join(" ") !== want.join(" ")) throw new Error(`${why}: ${seen.join(" ")}`); seen.length = 0; };
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    await tick();
+    check(["1/4"], "開いたときの start");
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    check(["2/4"], "キー");
+    const stage = root.firstElementChild!, b = stage.getBoundingClientRect();
+    for (const type of ["pointerdown", "pointerup"]) stage.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", clientX: b.left + b.width * 0.9, clientY: b.top + b.height / 2, bubbles: true }));
+    check(["3/4"], "右端のクリック");
+    viewer.show(0);
+    check(["0/4"], "show");
+    viewer.show(0); viewer.prev(); document.fonts.dispatchEvent(new Event("loadingdone")); await tick();
+    check([], "動かない操作と書体の描き直し");
+    location.hash = "#p3"; await tick();
+    check(["2/4"], "#p3");
+    viewer.update(deck(5));
+    check(["2/5"], "全ページ数だけ変わる更新");
+    viewer.update(deck(2));
+    check(["1/2"], "減って番号を詰める更新");
+    viewer.update(deck(2));
+    check([], "同じ数の更新");
+    viewer.update(deck(0));
+    check(["1/0"], "空のデッキ");
+    viewer.destroy();
+  });
+}, 60_000);
+
+test.skipIf(!existsSync(CHROME))("onPage 内の操作は、クリック・払いのアニメーションを取り消せる", async () => {
+  await inBrowser((mount) => {
+    document.body.style.height = "540px";
+    const root = document.getElementById("root")!;
+    for (const gesture of ["click", "swipe"]) for (const action of ["show", "update", "destroy"]) {
+      location.hash = "";
+      const animations: Animation[] = [], animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args: Parameters<typeof animate>) { const a = animate.apply(this, args); animations.push(a); return a; };
+      try {
+        const deck = { slides: [{}, {}, {}] };
+        const viewer = mount(root, deck, { start: 0, renderer: {
+          ready: async () => ({}), pageCount: (d) => d.slides!.length,
+          renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" id="p${i}"/>`, notes: "", fonts: [], warnings: [] }),
+        }, onPage: (i) => { if (i === 1) { if (action === "show") viewer.show(2); else if (action === "update") viewer.update({ slides: [{}] }); else viewer.destroy(); } } });
+        const stage = root.firstElementChild!, b = stage.getBoundingClientRect();
+        const points = gesture === "click" ? [0.9, 0.9] : [0.9, 0.1, 0.1];
+        points.forEach((x, i) => stage.dispatchEvent(new PointerEvent(i === 0 ? "pointerdown" : i === points.length - 1 ? "pointerup" : "pointermove", {
+          pointerId: 1, pointerType: gesture === "click" ? "mouse" : "touch", clientX: b.left + b.width * x, clientY: b.top + b.height / 2, bubbles: true,
+        })));
+        if (animations.length !== 2 || animations.some((a) => a.playState !== "idle")) throw new Error(`${gesture}/${action}: 古い動きが残った`);
+        if (action === "destroy" ? root.childElementCount !== 0 : viewer.page !== (action === "show" ? 2 : 0)) throw new Error(`${gesture}/${action}: ホストの操作が反映されない`);
+        viewer.destroy();
+      } finally { Element.prototype.animate = animate; }
+    }
+  });
+}, 60_000);

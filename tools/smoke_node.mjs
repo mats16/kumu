@@ -52,7 +52,7 @@ const missing = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node s
 assert.equal(missing.presentation, null);
 assert.equal(missing.diagnostics[0].rule, "json/spec");
 // custom components は呼ぶ側でその場で渡す
-const components = defineComponents({ name: "smoke", components: { callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, fill: "PANEL" }) } } });
+const components = defineComponents({ name: "smoke", components: { callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, backgroundColor: "PANEL" }) } } });
 const d = await compileDeck({ title: "components", body: [{ type: "callout", text: "Node smoke components" }] }, { copyright: "Node smoke", components });
 assert.ok(JSON.stringify(d.presentation).includes("Node smoke components"));
 `);
@@ -64,7 +64,7 @@ assert.ok(JSON.stringify(d.presentation).includes("Node smoke components"));
   for (const entry of ["@mats16/kumu", "@mats16/kumu/compile"]) {
     writeFileSync(join(d, "builtin-types.ts"), `
 import type { BuiltinElementJson } from "${entry}";
-({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", fill: "ACCENT" }) satisfies BuiltinElementJson;
+({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", backgroundColor: "ACCENT" }) satisfies BuiltinElementJson;
 ({ type: "num", num: 1, size: "medium", shape: "round-rectangle" }) satisfies BuiltinElementJson;
 ({ type: "tag", text: "a", w: "fit" }) satisfies BuiltinElementJson;
 // @ts-expect-error 横の寄せの書き間違い
@@ -78,7 +78,7 @@ import type { BuiltinElementJson } from "${entry}";
 // @ts-expect-error 番号の輪郭は JSON の名前で書く
 ({ type: "num", num: 1, shape: "round_rectangle" }) satisfies BuiltinElementJson;
 // @ts-expect-error 色の役割の書き間違い
-({ type: "text", text: "a", fill: "ACENT" }) satisfies BuiltinElementJson;
+({ type: "text", text: "a", backgroundColor: "ACENT" }) satisfies BuiltinElementJson;
 // @ts-expect-error fit は tag の幅だけ
 ({ type: "box", w: "fit" }) satisfies BuiltinElementJson;
 `);
@@ -99,7 +99,7 @@ import type { BuiltinElementJson } from "${entry}";
   cpSync(join(root, "skills/kumu-slides-custom-components/examples/acme"), join(d, "acme"), { recursive: true });
   run(join(root, "node_modules/.bin/tsc"), ["-p", "acme/tsconfig.json"]);
   run("npx", ["--no-install", "kumu", "lint", "acme/deck.json", "--copyright", "Node smoke", "--components", "./acme/components.ts"]);
-  writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "components", body: [{ type: "box", fill: "PANEL", h: 1 }] }));
+  writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "components", body: [{ type: "box", backgroundColor: "PANEL", h: 1 }] }));
   const shapes = (...a) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", ...a])).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
   assert.ok(shapes().includes("ELLIPSE") && !shapes("--components", "./components.ts").includes("ELLIPSE"), "--components components.ts で角丸が四角にならない");
   writeFileSync(join(d, "enum.ts"), "enum Tone { Info }\nexport default { name: \"enum\", components: {} };\n");

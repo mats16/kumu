@@ -32,7 +32,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 ### Promoting `raw`
 
-`kumu upgrade <file>…` promotes supported `raw` arguments only after compiling the original and proposed files and confirming identical requests and image references. If compilation fails or the output changes (for example, promoting a card fill would remove its default border), the command stops without saving any input file. Supply the same `--theme-file`, `--assets`, and `--components` options used to build the material. If a symlink followed by `..` makes path normalization select a different file, the command refuses the path and reports the actual file to use.
+`kumu upgrade <file>…` promotes supported `raw` arguments only after compiling the original and proposed files and confirming identical requests and image references. If compilation fails or the output changes (for example, promoting a card `fill` to `backgroundColor` would remove its default border), the command stops without saving any input file. Supply the same `--theme-file`, `--assets`, and `--components` options used to build the material. If a symlink followed by `..` makes path normalization select a different file, the command refuses the path and reports the actual file to use.
 
 References through symlinks and hard links share the proposed contents of their target, while each reference keeps its own folder for relative paths. Supplying several aliases of the same file rewrites and counts that file once. If a reference changes its target during validation, the command stops before saving.
 
@@ -51,6 +51,7 @@ Keys of a body page:
 - `kicker`: small words above the title (the chapter name, or 「効果」「比べる」).
 - `title`: the page's conclusion. Keep it to one line (lint warns at two lines).
 - `lead`: one sentence that supports the title. Also one line.
+- `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
 - `body`: list of components, placed top to bottom.
 - `takeaway`: conclusion in a dark band at the bottom. `"text"` or `{"text": …, "subtitle": …}`. Leave it out if it only repeats the title.
 - `source`: source line (markup allowed). Always add it, with a link, on pages that show numbers.
@@ -70,7 +71,8 @@ Keys of a body page:
 | Code, commands | `code` (with `title` it becomes a terminal window) |
 | Flow that branches, merges or loops back (a → b → c with a return arrow, one box feeding two) | `flow`: write `nodes` and `edges`; no coordinates. A straight chain without branches is a `row` with `arrows: true` |
 | Architecture diagram | Give `box` or `card` an `id` and connect them with `arrow` `from`/`to`. Place them with `row`, `stack`, `grid`; write `x`/`y` in a `frame` only when nothing else works |
-| Small tags (GA, Preview, etc.) | `tag` |
+| Small tags (GA, Preview, etc.) next to what they describe in the body | `tag` |
+| A label for the whole page (its release stage, audience or handling) | the page's `badges` |
 
 When unsure, put `card`s in a `row`. Fewer components on a page get the point across better than an elaborate diagram.
 
@@ -133,7 +135,7 @@ Works in text keys (`text`, table cells, `source`, etc.).
 ## Colors and themes
 
 - Write colors by role: `TEXT`, `MUTED`, `ACCENT`, `ACCENT_TEXT`, `PANEL`, `CARD`, `INVERSE`, `RULE`, and so on (the full list is at the top of `schema --brief`). The theme decides the values.
-- Text color follows automatically from the fill and the background. Do not add a text color on dark fills.
+- Text color follows from the `backgroundColor` and the page background. `text`, `tag` and table cells with a ground cannot take `color`; emphasize part of the text with `***…***`, which picks the emphasis color for that ground.
 - Every key of a theme file (colors, fonts, page layouts, footer, cover and divider patterns): [themes.md](themes.md).
 - Pick a built-in theme with `theme` in `deck.json`:
   - `navy` (default): dark navy cover and dividers, light body pages, red accent. Study sessions, technical explanations, proposals

@@ -90,6 +90,10 @@ export const COLOR_VALUE: Record<string, string> = {
   TEXT, RULE, RED_SOFT, STAGE_TEXT, DECOR, HEAD, CARD, SUB_ON_NAVY, ON_RED,
 };
 export const ON_FILL: Record<string, [string, string]> = { NAVY: ["WHITE", "RED_ON_NAVY"], NAVY_BLOCK: ["WHITE", "RED_ON_NAVY"], RED: ["ON_RED", "ON_RED"], OSS: ["WHITE", "WHITE"] };
+// 淡い札の地。濃い地（ON_FILL）と違い、カードの見出しや stat の色は替えない
+const ON_STAGE: Record<string, [string, string]> = { GA: ["STAGE_TEXT", "STAGE_TEXT"], PREVIEW: ["STAGE_TEXT", "STAGE_TEXT"], PUBLIC_PREVIEW: ["STAGE_TEXT", "STAGE_TEXT"] };
+/** 地 g の上の文字の色と強調の色（内部の名前）。 */
+export const onGround = (g: string | null | undefined): [string, string] => (g && (Object.hasOwn(ON_FILL, g) ? ON_FILL[g] : Object.hasOwn(ON_STAGE, g) ? ON_STAGE[g] : null)) || ["TEXT", "RED_TEXT"];
 const ALIGN_VALUES = { left: "START", center: "CENTER", right: "END" }, VALIGN_VALUES = { top: "TOP", middle: "MIDDLE", bottom: "BOTTOM" };
 export const ALIGN: Record<string, string> = ALIGN_VALUES;
 export const VALIGN: Record<string, string> = VALIGN_VALUES;

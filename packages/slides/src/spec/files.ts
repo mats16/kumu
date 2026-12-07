@@ -3,8 +3,8 @@ import { basename, cwd, dirname, isAbsolute, join } from "#host";
 import { OdError } from "kumu-core/errors";
 import { chars } from "kumu-core/py";
 import type { Part, Parts } from "kumu-core/text";
-import { API_VERSION, GAP_BODY, KINDS, ROLE, SUB } from "../consts.ts";
-import { BUILTIN, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type Body, type LayoutDefs, type PageLayout } from "../layouts.ts";
+import { API_VERSION, GAP_BODY, KINDS, onGround, ROLE, SUB } from "../consts.ts";
+import { badgeBoxes, BUILTIN, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type Body, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage } from "./page.ts";
@@ -12,8 +12,8 @@ import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { FileInputError, textSource } from "../read.ts";
 import { asciiDigits, fixed, PY_SPACE, show, showText } from "./py.ts";
-import { fromRoleColors } from "./colors.ts";
-import { has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
+import { colorToRole, fromRoleColors } from "./colors.ts";
+import { BADGE, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
 import { expandBody, Origins, resolveComponents, type ResolvedComponents } from "../custom-components.ts";
 
 export type SpecSources = Record<string, { json: Obj; element: boolean; file?: string }>;
@@ -62,7 +62,7 @@ export interface SpecDeck {
   layoutDefs: LayoutDefs;
   /** ページの ID → 版面の名前 */
   pageLayouts: Record<string, string>;
-  warn(msg: string, where?: string | null): void;
+  warn(msg: string, where?: string | null, page?: number): void;
   page(kw: { title: string; lead?: string; kicker?: string; pageLayout?: string }): string;
   cover(kw: { title: string; kicker: string; sub?: string; speaker?: string; variant?: number }): string;
   divider(kw: { num: string; title: string; sub?: string; variant?: number }): string;
@@ -240,6 +240,15 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   specCheck(p, SPEC_PAGE[kind]!, `${loc}（${kind}）`);
   const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "speakerNotes", "authorNotes", "areas"].includes(k))
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
+  const badges = (p.badges ?? []) as Obj[];
+  badges.forEach((b, i) => {
+    const at = `${loc}（${kind}）.badges[${i}]`;
+    specCheck(b, BADGE, at);
+    if (!b.text.trim() || /[\n\v]/.test(b.text) || specPlain(specMd(b.text, SUB, at)) !== b.text)
+      throw new OdError(`${at}.text: 札の文字は記法なしの 1 行で書く（改行・<br>・**・リンク・\\ は書けない）: ${show(b.text)}`);
+  });
+  // 文字の色は地の色から決める（地がなければ、Deck がページの地の明るさで枠線の札にする）
+  if (badges.length) kw.badges = badges.map((b) => ({ text: b.text, ...(b.backgroundColor ? { fill: specColor(b.backgroundColor), color: specColor(onGround(b.backgroundColor)[0]) } : {}) }));
   const paged = kind === "page" || kind === "blank";
   if (paged) pageLayoutOf(d.layoutDefs, p.pageLayout, loc); // ない版面・本文のページに使えない版面なら、場所を付けて止める
   const sp = new SpecPage(base, p.backgroundColor ?? null);
@@ -260,6 +269,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     d.pageNames[name] = sid;
   }
   sp.index.push(...["title", "lead", "kicker", "subtitle"].filter((k) => has(p, k)).map((k) => [`${loc}.${k}`, p[k]] as [string, string]));
+  sp.index.push(...badges.map((b, i) => [`${loc}.badges[${i}]`, b.text] as [string, string]));
   const band = p.takeaway ?? null;
   const b: Obj | null = typeof band === "string" ? { text: band } : band;
   const body = lay.body ?? BUILTIN.page!.body!, srcY = (lay.source ?? BUILTIN.page!.source!).y;
@@ -283,6 +293,13 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     d.at = `${loc}.takeaway`;
     d.band(sid, b!.text, b!.subtitle ?? null);
     sp.index.push([`${loc}.takeaway`, b!.text + (b!.subtitle ?? "")]);
+  }
+  if (badges.length) { // 札は本文の外に置くので、版面の領域や blank の部品が届けば知らせる
+    const rs = badgeBoxes(d.layoutDefs.badgeSlot, badges.map((b) => b.text), `${loc}.badges`);
+    for (const [, l, r] of sp.placed) {
+      const i = rs.findIndex((b) => rectCross(b, r));
+      if (i >= 0) d.warn(`右上の札（${loc}.badges[${i}]）が ${user(l)} に重なる。部品を下げるか、札を外す`, `${loc}.badges[${i}]`);
+    }
   }
   if (p.body?.length && bottom > limit + 0.01)
     d.warn(`本文が${edge}に重なる見込み（${loc}.body の下端 ${fixed(bottom)} in > ${fixed(limit)} in）。中身を減らすか、ページを分ける`, `${loc}.body`);
@@ -433,6 +450,7 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
   } catch (e) { rethrow(e); }
   return (d) => {
     const out: string[] = [], pageSources = d.specSources ??= {};
+    const looks = new Map<string, Map<string, [number, string]>>(); // 札の文字 → 地の色 → (最初のページ, 場所)
     d.readFiles.push(...readFiles);
     for (const page of pages) {
       ({ sources, origins } = page);
@@ -444,7 +462,15 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
         out.push(sid);
         if (page.file) d.pageFiles[sid] = page.file;
         if (page.base) d.pageBases[sid] = page.base;
+        ((isDict(p) && Array.isArray(p.badges) ? p.badges : []) as Obj[]).forEach((b, i) => {
+          const m = looks.get(b.text) ?? looks.set(b.text, new Map()).get(b.text)!, c = b.backgroundColor ? colorToRole(b.backgroundColor, "backgroundColor") : "枠線だけ";
+          if (!m.has(c)) m.set(c, [d.slides.indexOf(sid) + 1, `${loc}.badges[${i}]`]);
+        });
       } catch (e) { rethrow(e); }
+    }
+    for (const [text, m] of looks) if (m.size > 1) { // エージェントがページごとに札の色を考え直してばらつくのを防ぐ
+      const seen = [...m].map(([c, [n]]) => `p${n}: ${c}`).join("、");
+      d.warn(`札「${text}」の地の色がページによって違う（${seen}）。同じ札は同じ backgroundColor にそろえる`, [...m.values()][1]![1], [...m.values()][1]![0]);
     }
     return out;
   };

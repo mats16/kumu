@@ -16,7 +16,7 @@
      "w": 1.306,
      "fontSize": 12,
      "lineSpacing": 150,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -52,7 +52,7 @@
      "w": 1.838,
      "fontSize": 14,
      "align": "right",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -71,7 +71,7 @@
      "w": 1.533,
      "fontSize": 12,
      "align": "right",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -106,7 +106,7 @@
      "y": 2.375,
      "w": 1.232,
      "fontSize": 16,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",

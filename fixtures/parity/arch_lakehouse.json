@@ -16,7 +16,7 @@
      "y": 0,
      "w": 2.459,
      "h": 4.75,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -30,7 +30,7 @@
      "id": "db",
      "text": "業務の DB",
      "shape": "can",
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "borderColor": "MUTED",
      "align": "center",
      "valign": "middle",
@@ -47,7 +47,7 @@
      "y": 1.6,
      "w": 1.869,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -57,7 +57,7 @@
      "y": 2.4,
      "w": 1.869,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -67,7 +67,7 @@
      "y": 3.2,
      "w": 1.869,
      "h": 0.55,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "icon",
@@ -114,7 +114,7 @@
      "y": 0.6,
      "w": 5.706,
      "h": 0.55,
-     "fill": "INVERSE_BLOCK"
+     "backgroundColor": "INVERSE_BLOCK"
     },
     {
      "type": "card",
@@ -150,7 +150,7 @@
      "y": 1.55,
      "w": 1.722,
      "h": 1.5,
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "valign": "middle"
     },
     {
@@ -161,7 +161,7 @@
      "y": 3.45,
      "w": 5.706,
      "h": 0.55,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "text",
@@ -180,7 +180,7 @@
      "y": 0,
      "w": 2.391,
      "h": 4.75,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -232,7 +232,7 @@
      "y": 3.6,
      "w": 1.997,
      "h": 0.75,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "arrow",

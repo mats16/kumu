@@ -6,8 +6,8 @@ export { ROLE_COLORS, ROLE_COLOR_NAMES };
 const TO_INTERNAL: Record<string, string> = Object.fromEntries(ROLE_COLOR_NAMES.map((k) => [k, ROLE_COLORS[k]![0]]));
 const TO_ROLE: Record<string, string> = Object.fromEntries(ROLE_COLOR_NAMES.filter((k) => k !== "ON_INVERSE").map((k) => [ROLE_COLORS[k]![0], k]));
 
-/** 色を書くキー（文字列の値だけ）。fills は [行, 列, 色] の並び。raw の中は Deck の引数なので、内部の名前のまま読む。 */
-export const COLOR_KEYS = new Set(["fill", "borderColor", "color", "backgroundColor", "markFill", "markColor"]);
+/** 色を書くキー（文字列の値だけ）。backgroundColors は [行, 列, 色] の並び。raw の中は Deck の引数なので、内部の名前のまま読む。 */
+export const COLOR_KEYS = new Set(["borderColor", "color", "backgroundColor", "markColor"]);
 
 type Obj = Record<string, unknown>;
 
@@ -19,7 +19,7 @@ function walk(o: unknown, f: (c: string, key: string, loc: string) => string, lo
     const at = `${loc}.${k}`;
     if (k === "raw" || (k === "json" && (o as Obj).type === "code")) return [k, v];
     if (COLOR_KEYS.has(k) && typeof v === "string") return [k, f(v, k, at)];
-    if (k === "fills" && Array.isArray(v)) return [k, v.map((x, i) => (Array.isArray(x) && typeof x[2] === "string" ? x.map((c, j) => j === 2 ? f(c, "fills", `${at}[${i}][2]`) : c) : x))];
+    if (k === "backgroundColors" && Array.isArray(v)) return [k, v.map((x, i) => (Array.isArray(x) && typeof x[2] === "string" ? x.map((c, j) => j === 2 ? f(c, "backgroundColors", `${at}[${i}][2]`) : c) : x))];
     return [k, walk(v, f, at)];
   }));
   return out;

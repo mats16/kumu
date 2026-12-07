@@ -62,7 +62,7 @@ Decorations live in the theme's page layouts as default area content (`pageLayou
     "title": { "w": 7.0 },
     "areas": {
       "logo": { "x": 0.6, "y": 0.5, "w": 1.6, "h": 0.5, "content": [{ "type": "image", "src": "acme-logo.png", "fit": "contain" }] },
-      "rule": { "x": 0.6, "y": 1.3, "w": 1.2, "h": 0.06, "content": [{ "type": "box", "h": 0.06, "fill": "ACCENT" }] }
+      "rule": { "x": 0.6, "y": 1.3, "w": 1.2, "h": 0.06, "content": [{ "type": "box", "h": 0.06, "backgroundColor": "ACCENT" }] }
     }
   },
   "cover-photo": {
@@ -81,7 +81,7 @@ Decorations live in the theme's page layouts as default area content (`pageLayou
 ```
 
 - Images: copy the `img-N` file next to the theme file under a descriptive name (`acme-logo.png`) and write that name in `src`; paths resolve from the theme file. An `https://` URL is used as it is.
-- Shapes: a filled shape becomes a `box` with `fill` (a color role; add `shape` only when the deck's shape is not a rounded rectangle); a thin line becomes a narrow box. Write the area at the element's position and size. Keep areas above the footer row (7.08 in); lint warns when an area overlaps it. If the deck's own band sits along the bottom edge, either move the footer with the theme's `footer` or keep the band and tell the user that the footer text sits on it.
+- Shapes: a filled shape becomes a `box` with `backgroundColor` (a color role; add `shape` only when the deck's shape is not a rounded rectangle); a thin line becomes a narrow box. Write the area at the element's position and size. Keep areas above the footer row (7.08 in); lint warns when an area overlaps it. If the deck's own band sits along the bottom edge, either move the footer with the theme's `footer` or keep the band and tell the user that the footer text sits on it.
 - Title width: set `title.w` so the title stops before the decorations on the right.
 - Patterns: if the deck has several kinds of cover or section page, give each its own layout and list them in the theme's `cover` and `divider` in the order the user should number them (`variant: 1`, `2`, …). Each pattern takes `pageLayout`, `tone` (`dark`, `accent`, or `light`: how bright its background is, which sets the text and footer colors; default `dark`), and `backgroundColor` (a color role; default `INVERSE`). A layout that `extends` another inherits its areas and their content; write the area again with `"content": []` to drop it.
 - A page can replace a theme decoration by writing an area of the same name, or hide it with an empty list (`"areas": {"logo": []}`).

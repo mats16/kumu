@@ -27,7 +27,7 @@ test("上の帯はカードの幅いっぱい", async () => {
   const bar = s.find((v) => v.box[3] === CARD_EDGE_W)!, card = s[s.indexOf(bar) - 1]!;
   expect(card.kind).toBe("RECTANGLE");
   expect(bar.box).toEqual([card.box[0]!, card.box[1]!, card.box[2]!, CARD_EDGE_W]);
-  expect(bar.fill).toEqual((await shapes({ fill: "ACCENT" })).find((v) => v.fill && v.box[2] > 1)!.fill);
+  expect(bar.fill).toEqual((await shapes({ backgroundColor: "ACCENT" })).find((v) => v.fill && v.box[2] > 1)!.fill);
 });
 
 test("薄いカードの帯はカードの高さ・幅を超えない", async () => {
@@ -59,7 +59,7 @@ test("0.1.x の corner・edge・edge_color・radius は、書き換え先を示�
   await expect(load({ edge: "left" })).rejects.toThrow("edge: accentBar に変わった");
   await expect(load({ edge_color: "ACCENT" })).rejects.toThrow("edge_color: accentBar に変わった");
   await expect(page({ type: "tag", text: "札", radius: 0.2 })).rejects.toThrow("radius: 書けなくなった");
-  await expect(page({ type: "box", h: 1, fill: "PANEL", radius: 0.2 })).rejects.toThrow("radius: 書けなくなった");
+  await expect(page({ type: "box", h: 1, backgroundColor: "PANEL", radius: 0.2 })).rejects.toThrow("radius: 書けなくなった");
 });
 
 test("四角のカードは四角 1 つ、既定と round-rectangle は角丸（部品の組み合わせ）", async () => {
@@ -74,7 +74,7 @@ test("tag・text の pill は短い辺の半分の丸み、tag の rectangle は
   // 角丸は隅の円と十字の四角で組む。pill は左右の円が上下で重なり、円の直径は短い辺と同じ
   const pill = (await shapes({ type: "tag", text: "札", w: 2, h: 0.5, shape: "pill" }, true)).filter((s) => s.kind === "ELLIPSE");
   expect(pill.map((s) => s.box[3])).toEqual([0.5, 0.5]);
-  const text = (await shapes({ type: "text", text: "文", fill: "PANEL", h: 0.6, shape: "pill" }, true)).filter((s) => s.kind === "ELLIPSE");
+  const text = (await shapes({ type: "text", text: "文", backgroundColor: "PANEL", h: 0.6, shape: "pill" }, true)).filter((s) => s.kind === "ELLIPSE");
   expect(text[0]!.box[3]).toBe(0.6);
   const sq = (await shapes({ type: "tag", text: "札", w: 2, shape: "rectangle" }, true)).filter((s) => s.fill);
   expect(sq.map((s) => s.kind)).toEqual(["RECTANGLE"]);
@@ -91,7 +91,7 @@ test("番号の形は numShape。num のあるカードの shape: round-rectangl
 
 test("背の高い text・tag のピルは丸みと文字領域の重なりを警告する", async () => {
   for (const el of [
-    { type: "text", fill: "PANEL", valign: "top" },
+    { type: "text", backgroundColor: "PANEL", valign: "top" },
     { type: "text", borderColor: "RULE", valign: "bottom" },
     { type: "tag" },
     { type: "tag", align: "left" },
@@ -101,8 +101,8 @@ test("背の高い text・tag のピルは丸みと文字領域の重なりを�
   }
   for (const el of [
     { type: "tag", text: "札", w: 2, h: 0.4 },
-    { type: "text", text: "文", fill: "PANEL", w: 3, h: 2, padding: 1 },
-    { type: "text", text: "", fill: "PANEL", w: 3, h: 2 },
+    { type: "text", text: "文", backgroundColor: "PANEL", w: 3, h: 2, padding: 1 },
+    { type: "text", text: "", backgroundColor: "PANEL", w: 3, h: 2 },
   ]) {
     expect((await page({ ...el, shape: "pill" })).deck.warnings.join()).not.toContain("ピルの丸みが文字領域にかかる見込み");
   }
@@ -115,7 +115,7 @@ test("背の高い text・tag のピルは丸みと文字領域の重なりを�
 
 test("ピルの診断は描画と同じ文字サイズの既定余白を使う", async () => {
   for (const type of ["text", "tag"]) {
-    const el = { type, text: "Status", fontSize: 18, fill: "PANEL", align: "left", w: 3, h: 0.8, shape: "pill" };
+    const el = { type, text: "Status", fontSize: 18, backgroundColor: "PANEL", align: "left", w: 3, h: 0.8, shape: "pill" };
     const implicit = await page(el), explicit = await page({ ...el, padding: 0.25 });
     expect(implicit.requests).toEqual(explicit.requests);
     expect(implicit.deck.warnings).toEqual(explicit.deck.warnings);

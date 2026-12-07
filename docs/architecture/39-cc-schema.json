@@ -47,21 +47,21 @@
    "items": [
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:list-check",
      "title": "型の名前",
      "text": "markup・string・positiveNumber・color・elements など。知らない名前は tsc でも止まる"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:code",
      "title": "tsc で確かめる",
      "text": "返す部品に satisfies BuiltinElementJson を付けると、キーの書き間違いが止まる"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:robot",
      "title": "エージェントに渡す",
      "text": "早見表と JSON Schema（kumu schema --components）がそのまま書き方の説明になる"

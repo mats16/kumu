@@ -5,26 +5,26 @@
     {"type": "stack", "gap": 0.12, "items": [
       {"type": "row", "gap": 0.12, "items": [
         {"type": "text", "text": "**入口**", "fontSize": 11, "color": "MUTED", "valign": "middle", "w": 0.9},
-        {"type": "tag", "text": "画面と報告", "fill": "CARD"},
-        {"type": "tag", "text": "ノートブック", "fill": "CARD"},
-        {"type": "tag", "text": "業務のアプリ", "fill": "CARD"},
-        {"type": "tag", "text": "言葉で聞く", "fill": "CARD"}]},
+        {"type": "tag", "text": "画面と報告", "backgroundColor": "CARD"},
+        {"type": "tag", "text": "ノートブック", "backgroundColor": "CARD"},
+        {"type": "tag", "text": "業務のアプリ", "backgroundColor": "CARD"},
+        {"type": "tag", "text": "言葉で聞く", "backgroundColor": "CARD"}]},
       {"type": "row", "gap": 0.12, "items": [
         {"type": "text", "text": "**計算**", "fontSize": 11, "color": "MUTED", "valign": "middle", "w": 0.9},
         {"type": "grid", "columns": 3, "gap": 0.12, "items": [
-          {"type": "tag", "text": "SQL ウェアハウス", "fill": "INVERSE_BLOCK"},
-          {"type": "tag", "text": "ジョブ", "fill": "INVERSE_BLOCK"},
-          {"type": "tag", "text": "モデルの提供", "fill": "INVERSE_BLOCK"},
-          {"type": "tag", "text": "流れの処理", "fill": "INVERSE_BLOCK"},
-          {"type": "tag", "text": "ベクトルの検索", "fill": "INVERSE_BLOCK"},
-          {"type": "tag", "text": "アプリの実行", "fill": "INVERSE_BLOCK"}]}]},
+          {"type": "tag", "text": "SQL ウェアハウス", "backgroundColor": "INVERSE_BLOCK"},
+          {"type": "tag", "text": "ジョブ", "backgroundColor": "INVERSE_BLOCK"},
+          {"type": "tag", "text": "モデルの提供", "backgroundColor": "INVERSE_BLOCK"},
+          {"type": "tag", "text": "流れの処理", "backgroundColor": "INVERSE_BLOCK"},
+          {"type": "tag", "text": "ベクトルの検索", "backgroundColor": "INVERSE_BLOCK"},
+          {"type": "tag", "text": "アプリの実行", "backgroundColor": "INVERSE_BLOCK"}]}]},
       {"type": "row", "gap": 0.12, "items": [
         {"type": "text", "text": "**保管**", "fontSize": 11, "color": "MUTED", "valign": "middle", "w": 0.9},
-        {"type": "text", "text": "**Delta Lake**・Iceberg（開いた形式）", "fill": "INVERSE", "align": "center", "valign": "middle", "h": 0.55},
-        {"type": "text", "text": "クラウドの保管（S3・ADLS・GCS）", "shape": "can", "fill": "PANEL", "borderColor": "MUTED", "align": "center", "valign": "middle", "h": 0.75}]}]},
-    {"type": "card", "title": "全部の段にかかる決まり", "items": [{"title": "権限", "text": "表・列・行"}, {"title": "系譜", "text": "どこから来たか"}, {"title": "監査", "text": "誰が見たか"}, {"title": "費用", "text": "どこで使ったか"}], "itemPitch": 0.5, "fill": "PANEL"}]},
+        {"type": "text", "text": "**Delta Lake**・Iceberg（開いた形式）", "backgroundColor": "INVERSE", "align": "center", "valign": "middle", "h": 0.55},
+        {"type": "text", "text": "クラウドの保管（S3・ADLS・GCS）", "shape": "can", "backgroundColor": "PANEL", "borderColor": "MUTED", "align": "center", "valign": "middle", "h": 0.75}]}]},
+    {"type": "card", "title": "全部の段にかかる決まり", "items": [{"title": "権限", "text": "表・列・行"}, {"title": "系譜", "text": "どこから来たか"}, {"title": "監査", "text": "誰が見たか"}, {"title": "費用", "text": "どこで使ったか"}], "itemPitch": 0.5, "backgroundColor": "PANEL"}]},
   {"type": "row", "arrows": true, "items": [
     {"type": "card", "num": 1, "title": "ためる", "text": "開いた形式で 1 か所に"},
     {"type": "card", "num": 2, "title": "整える", "text": "段ごとに品質を上げる"},
-    {"type": "card", "num": 3, "title": "使う", "text": "入口ごとに同じ表を", "fill": "ACCENT_SOFT"}]}],
+    {"type": "card", "num": 3, "title": "使う", "text": "入口ごとに同じ表を", "backgroundColor": "ACCENT_SOFT"}]}],
  "authorNotes": ["frame を使わず、row・stack・grid の入れ子で層の図を組む。左の見出しの列は w で幅を決め、残りを部品が分ける。下は row の矢印でつないだ手順。"]}

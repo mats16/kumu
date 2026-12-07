@@ -17,7 +17,7 @@
      "y": 1.1,
      "w": 2.3,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -27,7 +27,7 @@
      "y": 1.05,
      "w": 3,
      "h": 1,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "tag",
@@ -37,7 +37,7 @@
      "y": 0,
      "w": 3.5,
      "h": 0.8,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -47,7 +47,7 @@
      "y": 1.15,
      "w": 3.5,
      "h": 0.8,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "tag",
@@ -57,7 +57,7 @@
      "y": 2.3,
      "w": 3.5,
      "h": 0.8,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "arrow",
@@ -88,21 +88,21 @@
    "items": [
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:pencil",
      "title": "書く人",
      "text": "ページの順と結論、部品と並べ方、色の役割"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:cpu",
      "title": "kumu",
      "text": "部品の位置と大きさ、和文の改行、色の値"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "icon": "tabler:eye",
      "title": "確かめる",
      "text": "lint が行と位置を点検し、画像を目で見る"

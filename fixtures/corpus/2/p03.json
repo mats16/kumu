@@ -53,7 +53,7 @@
      "fontSize": 16,
      "align": "right",
      "lineSpacing": 115,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -63,7 +63,7 @@
      "w": 2.481,
      "fontSize": 20,
      "align": "right",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "text",
@@ -147,7 +147,7 @@
      "y": 3.563,
      "w": 1.5654,
      "fontSize": 12,
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     }
    ]
   }

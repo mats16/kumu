@@ -17,7 +17,7 @@
      "y": 0.6,
      "w": 2.5,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -27,7 +27,7 @@
      "y": 0.6,
      "w": 2.5,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -37,7 +37,7 @@
      "y": 0.6,
      "w": 2.5,
      "h": 0.9,
-     "fill": "CARD"
+     "backgroundColor": "CARD"
     },
     {
      "type": "tag",
@@ -47,7 +47,7 @@
      "y": 0.6,
      "w": 2.5,
      "h": 0.9,
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "tag",
@@ -57,7 +57,7 @@
      "y": 1.9,
      "w": 2.5,
      "h": 0.7,
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     },
     {
      "type": "arrow",

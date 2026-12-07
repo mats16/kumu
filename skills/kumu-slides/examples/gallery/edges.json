@@ -1,7 +1,7 @@
 {"apiVersion": "slides/v1", "kind": "page",
  "title": "カードの左か上に色の帯を引く", "lead": "注記や前提を本文から分けたいときは左、列の見出しをそろえたいときは上に帯を置く", "kicker": "card の border_left_color・border_top_color",
  "body": [
-  {"type": "card", "accentBar": {"side": "left", "color": "INVERSE"}, "fill": "PANEL", "text": "**本資料**　Production planning の Phase 1〜5（前半）。各 Phase のベストプラクティスは、Well-Architected に沿う"},
+  {"type": "card", "accentBar": {"side": "left", "color": "INVERSE"}, "backgroundColor": "PANEL", "text": "**本資料**　Production planning の Phase 1〜5（前半）。各 Phase のベストプラクティスは、Well-Architected に沿う"},
   {"type": "row", "items": [
     {"type": "card", "accentBar": {"side": "top", "color": "ACCENT"}, "title": "取り込む", "text": "届いたままの形で残す"},
     {"type": "card", "accentBar": {"side": "top", "color": "ACCENT"}, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"},

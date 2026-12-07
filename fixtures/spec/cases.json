@@ -6,7 +6,7 @@
    "foo": 1
   },
   "ok": false,
-  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・body・takeaway・source・speakerNotes・authorNotes・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・body・takeaway・source・speakerNotes・authorNotes・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -86,7 +86,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・fill・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -127,12 +127,12 @@
     {
      "type": "text",
      "text": "文字",
-     "fill": "navy"
+     "backgroundColor": "navy"
     }
    ]
   },
   "ok": false,
-  "error": "spec.body[0].fill: 色 \"navy\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0].backgroundColor: 色 \"navy\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
   "warnings": []
  },
  {
@@ -214,7 +214,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・fill・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -935,7 +935,7 @@
    "body": [
     {
      "type": "card",
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "itemPitch": 0.5,
      "items": [
       {
@@ -1014,7 +1014,7 @@
      "items": [
       {
        "type": "box",
-       "fill": "PANEL"
+       "backgroundColor": "PANEL"
       }
      ]
     }
@@ -1035,7 +1035,7 @@
      "items": [
       {
        "type": "box",
-       "fill": "PANEL",
+       "backgroundColor": "PANEL",
        "x": 0,
        "y": 0,
        "w": 3,
@@ -1053,7 +1053,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（text）: spec.body[0].items[0] の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、fill のある text にする（アイコンも置くなら印のあるカード）",
+  "error": "spec.body[0].items[1]（text）: spec.body[0].items[0] の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）",
   "warnings": []
  },
  {
@@ -1294,7 +1294,7 @@
    "p1: text.raw.kind（spec.body[0]）。形の shape で書ける（kumu upgrade で書き換える）",
    "p1: text.raw.gap（spec.body[0]）。形の paragraphSpacing で書ける（kumu upgrade で書き換える）",
    "p1: text.raw.color（spec.body[0]）。形の color で書ける（kumu upgrade で書き換える）",
-   "p1: box.raw.fill（spec.body[1]）。形の fill で書ける（kumu upgrade で書き換える）",
+   "p1: box.raw.fill（spec.body[1]）。形の backgroundColor で書ける（kumu upgrade で書き換える）",
    "p1: box.raw.kind（spec.body[1]）。形の shape で書ける（kumu upgrade で書き換える）"
   ],
   "page_names": []
@@ -1455,7 +1455,7 @@
        }
       ]
      ],
-     "fills": [
+     "backgroundColors": [
       [
        2,
        2,
@@ -1466,7 +1466,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.fills: [[2,2,\"PANEL\"]] は結合したセルが覆う位置（塗っても出ない）。結合したセルは、そのセルの fill に書く",
+  "error": "spec.body[0]（table）.backgroundColors: [[2,2,\"PANEL\"]] は結合したセルが覆う位置（塗っても出ない）。結合したセルは、そのセルの backgroundColor に書く",
   "warnings": []
  },
  {
@@ -1552,7 +1552,7 @@
        "b"
       ]
      ],
-     "fills": [
+     "backgroundColors": [
       [
        3,
        "all",
@@ -1563,7 +1563,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.fills: 表にない行か列 [[3,\"all\",\"RED_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
+  "error": "spec.body[0]（table）.backgroundColors: 表にない行か列 [[3,\"all\",\"RED_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
   "warnings": []
  },
  {
@@ -1585,7 +1585,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows[0][0]: 知らないキー bold（書けるもの: type・text・colspan・rowspan・fill・color・align・valign。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（table）.rows[0][0]: 知らないキー bold（書けるもの: type・text・colspan・rowspan・backgroundColor・color・align・valign。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -1605,7 +1605,7 @@
        {
         "text": "結合",
         "rowspan": 2,
-        "fill": "INVERSE"
+        "backgroundColor": "INVERSE"
        },
        "- 1\n- 2",
        {
@@ -1626,7 +1626,7 @@
        "c"
       ]
      ],
-     "fills": [
+     "backgroundColors": [
       [
        1,
        "all",
@@ -8623,7 +8623,7 @@
        "y": 0.75,
        "w": 1.5,
        "h": 0.8,
-       "fill": "INVERSE"
+       "backgroundColor": "INVERSE"
       },
       {
        "type": "box",
@@ -8632,7 +8632,7 @@
        "y": 2.4,
        "w": 1.5,
        "h": 0.8,
-       "fill": "PANEL"
+       "backgroundColor": "PANEL"
       },
       {
        "type": "arrow",
@@ -11931,13 +11931,13 @@
     {
      "type": "text",
      "text": "文字",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "shape": "rectangle"
     },
     {
      "type": "text",
      "text": "文字",
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "shape": "ellipse"
     }
    ]
@@ -12124,7 +12124,7 @@
        "y": 0,
        "w": 4,
        "h": 2,
-       "fill": "PANEL"
+       "backgroundColor": "PANEL"
       },
       {
        "type": "card",
@@ -12603,7 +12603,7 @@
        "type": "card",
        "title": "見出し",
        "text": "- 濃い\n- 地",
-       "fill": "INVERSE"
+       "backgroundColor": "INVERSE"
       },
       {
        "type": "card",
@@ -13340,7 +13340,7 @@
    "body": [
     {
      "type": "list",
-     "markFill": "STAGE_OSS",
+     "markColor": "STAGE_OSS",
      "items": [
       {
        "title": "見出し",
@@ -13461,7 +13461,7 @@
        "type": "stat",
        "value": "1,234",
        "unit": "件",
-       "fill": "INVERSE",
+       "backgroundColor": "INVERSE",
        "align": "center",
        "caption": "件数"
       }
@@ -13690,7 +13690,7 @@
     {
      "type": "text",
      "text": "文字",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "padding": 0.05,
      "align": "right",
      "lineSpacing": 150,

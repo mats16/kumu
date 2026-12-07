@@ -4,9 +4,9 @@
   {"type": "table", "headerRows": 2, "borders": "grid", "columnRatios": [1.2, 1.6, 1.6, 1.6, 1.6], "valign": "middle",
    "rows": [
     [{"text": "段", "rowspan": 2}, {"text": "取り込み", "colspan": 2, "align": "center"}, {"text": "配る", "colspan": 2, "align": "center"}],
-    ["一括", "流れ", "画面", {"text": "API", "fill": "ACCENT"}],
+    ["一括", "流れ", "画面", {"text": "API", "backgroundColor": "ACCENT"}],
     ["Bronze", "毎晩", "数秒ごと", {"text": "なし", "color": "MUTED", "colspan": 2, "align": "center"}],
     [{"text": "Silver", "rowspan": 2}, {"text": "- 型をそろえる\n- 重複を外す", "colspan": 2}, "**毎朝**", {"text": "なし", "color": "MUTED"}],
-    ["", "", "", {"text": "***検討中***", "fill": "ACCENT_SOFT"}],
+    ["", "", "", {"text": "***検討中***", "backgroundColor": "ACCENT_SOFT"}],
     ["Gold", {"text": "[集計の決まり](https://example.com/)", "colspan": 4, "align": "left"}]]}],
  "authorNotes": ["2 段の見出しの行、縦の結合と横の結合、結合したセルの中の箇条書き、塗り、灰色の文字、空のセル。"]}

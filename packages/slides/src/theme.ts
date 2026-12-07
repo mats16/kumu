@@ -271,7 +271,7 @@ export function themeExtras(t: Theme): Dict {
   const out: Dict = {};
   for (const k of ["description", "mono", "copyright", "company", "cornerRadius"]) if (k in t) out[k] = t[k];
   if (Object.keys(c).length) out.colors = c;
-  for (const k of ["footer", "pageLayouts", "cover", "section"]) if (k in t) out[k] = t[k]; // 書いたとおりに（組み込みと合わせない。書いたかどうかで動きが変わる項目がある）
+  for (const k of ["footer", "badgeSlot", "pageLayouts", "cover", "section"]) if (k in t) out[k] = t[k]; // 書いたとおりに（組み込みと合わせない。書いたかどうかで動きが変わる項目がある）
   return out;
 }
 

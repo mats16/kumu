@@ -1,0 +1,4 @@
+{"apiVersion": "slides/v1", "kind": "page", "type": "cover",
+ "kicker": "濃い地の札", "title": "表紙の右上の札", "subtitle": "枠線だけの札は、濃い地では文字を ON_INVERSE、枠を ON_INVERSE_MUTED にする",
+ "badges": [{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}, {"text": "Confidential"}],
+ "authorNotes": ["表紙の地（INVERSE）の上の札を Google と比べる"]}

@@ -13,7 +13,7 @@
      "type": "text",
      "mono": true,
      "fontSize": 11,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "borderColor": "RULE",
      "valign": "middle",
      "h": 1.3,
@@ -23,7 +23,7 @@
      "type": "text",
      "mono": true,
      "fontSize": 11,
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "valign": "middle",
      "h": 1.3,
      "text": "{\"type\": \"text\",<br> \"id\": \"risk\", \"w\": 4,<br> \"text\": \"…\",<br> \"fill\": \"ACCENT_SOFT\"}"
@@ -31,7 +31,7 @@
     {
      "type": "tag",
      "text": "組み込みの text<br>継いだ既定も通す",
-     "fill": "INVERSE",
+     "backgroundColor": "INVERSE",
      "h": 1.3
     }
    ]
@@ -42,25 +42,25 @@
    "items": [
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "title": "座標と id の引き継ぎ",
      "text": "x・y・w・h は返した頂上の値を優先。元の id が返した木になければ、頂上の id を上書きする。矢印の付け先には id: e.id を書く"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "title": "足したキー",
      "text": "schema で型を確かめてから渡す。expand の中で使い切り、残れば止める"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "title": "同じ種類を返す",
      "text": "継いだ custom components、最後は組み込みの部品が受け取るので、書き換えは回り続けない"
     },
     {
      "type": "card",
-     "fill": "PANEL",
+     "backgroundColor": "PANEL",
      "title": "純粋な関数",
      "text": "1 部品に 1 度だけ呼ぶ。測るのも置くのも、書き換えた後の同じ部品を見る"
     }

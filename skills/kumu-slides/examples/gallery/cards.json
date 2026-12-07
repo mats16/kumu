@@ -9,8 +9,8 @@
     {"type": "card", "title": "今", "items": [{"title": "取り込み", "text": "手で回す"}, {"title": "確かめ", "text": "目で見る"}], "itemPitch": 0.5, "borderColor": "RULE"},
     {"type": "card", "title": "これから", "items": [{"title": "取り込み", "text": "毎日の定時に回す"}, {"title": "確かめ", "text": "lint と画像で見る"}], "itemPitch": 0.5},
     {"type": "stack", "items": [
-      {"type": "card", "icon": "tabler:server", "title": "業務のデータベース", "valign": "middle", "fill": "PANEL"},
-      {"type": "card", "icon": "tabler:cloud", "title": "データレイク", "valign": "middle", "fill": "INVERSE"}]},
-    {"type": "card", "title": "地の色を替えたカード", "text": "PANEL の地には枠線が付かない", "fill": "PANEL"}]}],
+      {"type": "card", "icon": "tabler:server", "title": "業務のデータベース", "valign": "middle", "backgroundColor": "PANEL"},
+      {"type": "card", "icon": "tabler:cloud", "title": "データレイク", "valign": "middle", "backgroundColor": "INVERSE"}]},
+    {"type": "card", "title": "地の色を替えたカード", "text": "PANEL の地には枠線が付かない", "backgroundColor": "PANEL"}]}],
  "takeaway": {"text": "印のあるカードは、見出しと本文を印の横にそろえる", "subtitle": "番号の円は地によらず赤"},
  "authorNotes": ["上の列は矢印でつないだ流れ。下の列は step で項目の上端をそろえたカードと、上下の中央にそろえた小さなカード。"]}

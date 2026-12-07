@@ -243,6 +243,8 @@ try {
 // notes の cause: svg は手元の SVG、google は Google の挙動への合わせ込み、engine は共通の engine
 type Page = { small: number; medium: number; large: number; structure: string[]; notes?: { cause: string; note: string }[] };
 const expected: { tolerance: number; [deck: string]: unknown } = JSON.parse(readFileSync(EXPECTED, "utf8"));
+// badges のほかの保存した Google の画像は、前の版の kumu がデッキの name の末尾（｜Internal Only）をフッターに付けて組んだもの。同じフッターの文字で比べる（画像を撮り直したら "© Example" に戻す）
+const SHOT_COPYRIGHT = "© Example｜Internal Only";
 // 見本の名前 → 組む deck.json と、テーマ（fixtures/compare/<名前> に Google の画像）
 const SOURCES: Record<string, [string, object]> = {
   parity: ["parity/deck.json", {}],
@@ -250,12 +252,13 @@ const SOURCES: Record<string, [string, object]> = {
   "parity-white": ["parity/deck_themes.json", { theme: "white" }],
   "parity-blue": ["parity/deck_themes.json", { theme: "blue" }],
   "parity-layouts": ["parity/deck_layouts.json", { themeFiles: [join(ROOT, "fixtures/parity/themes/layouts.json")] }], // 版面・装飾の画像（docs/slides-layouts.md）
+  badges: ["parity/deck_badges.json", { copyright: "© Example" }], // ページの右上の札（2026-12-07 に今の版で組んだ）
 };
 const decks: Record<string, Presentation & { images: string[] }> = {};
 const load = async (name: string) => {
   if (!decks[name]) {
     const [file, more] = SOURCES[name]!;
-    const l = await loadDeck(join(ROOT, "fixtures", file), { copyright: "© Example", company: "Example", assetsDirs: [join(ROOT, "fixtures/assets")], ...more });
+    const l = await loadDeck(join(ROOT, "fixtures", file), { copyright: SHOT_COPYRIGHT, company: "Example", assetsDirs: [join(ROOT, "fixtures/assets")], ...more });
     const p = presentationOf(l) as Presentation;
     decks[name] = Object.assign(p, { images: l.deck.images });
   }
@@ -342,7 +345,7 @@ for (const set of ["corpus", "fit"]) {
     test("一覧と保存した画像のデッキが同じ", () => { if (!UPDATE) expect(Object.keys(want).sort()).toEqual([...decks].sort()); });
     for (const deck of decks) {
       test(`${deck}: 行の差と測れない枠が一覧と同じ`, async () => {
-        const l = await loadDeck(join(ROOT, "fixtures", set, deck, "deck.json"), { copyright: "© Example", company: "Example", assetsDirs: [] });
+        const l = await loadDeck(join(ROOT, "fixtures", set, deck, "deck.json"), { copyright: SHOT_COPYRIGHT, company: "Example", assetsDirs: [] });
         const presentation = presentationOf(l) as Presentation;
         const pages = presentation.slides!.map((_, i) => i + 1);
         const got = await compare(presentation, readReference(join(ROOT, "fixtures/compare", set, deck, "large"), pages), { fonts, text: true });

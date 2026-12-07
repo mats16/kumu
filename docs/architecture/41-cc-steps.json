@@ -31,14 +31,14 @@
      "type": "card",
      "num": 4,
      "title": "渡す",
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "text": "- components.ts\n- 見本のデッキ"
     }
    ]
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "名前は組んだ Google のデッキに残るので変えない。既存のデッキの見た目が変わる既定は、先に使う人に聞く"
   }
  ],

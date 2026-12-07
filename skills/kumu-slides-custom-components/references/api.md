@@ -14,7 +14,7 @@ defineComponents({
   quiet: ["slides-visual-018"],       // built-in warnings these custom components reverse on purpose
   components: {
     box: { expand: (e, ctx) => ({ shape: "rectangle", ...e }) },                      // change a built-in component
-    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, fill: "PANEL" }) satisfies BuiltinElementJson }, // a new one
+    callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, backgroundColor: "PANEL" }) satisfies BuiltinElementJson }, // a new one
   },
 });
 ```

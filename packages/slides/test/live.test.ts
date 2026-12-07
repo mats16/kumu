@@ -28,7 +28,7 @@ async function cli(...args: string[]): Promise<any> {
   const logs: unknown[] = [], log = console.log;
   console.log = (s: unknown) => { logs.push(s); };
   try {
-    await main([...args, ...BRAND]);
+    await main([...args, ...(args[0] === "thumbnails" ? [] : BRAND)]); // thumbnails は組まないので、組むときの値を受けない
   } finally {
     console.log = log;
   }

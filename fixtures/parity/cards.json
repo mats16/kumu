@@ -27,7 +27,7 @@
      "icon": "tabler:shield-lock",
      "title": "アイコン",
      "text": "左に印、右に文字",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "card",
@@ -66,7 +66,7 @@
      "icon": "tabler:bolt",
      "title": "上下の中央",
      "valign": "middle",
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     },
     {
      "type": "card",
@@ -81,7 +81,7 @@
      "type": "card",
      "title": "濃い地",
      "text": "- 文字は白\n- 箇条書きも白",
-     "fill": "INVERSE_BLOCK"
+     "backgroundColor": "INVERSE_BLOCK"
     }
    ]
   }

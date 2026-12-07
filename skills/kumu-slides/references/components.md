@@ -7,7 +7,7 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 ## Contents
 
 - Keys every component takes
-- Page types: `page`, `cover`, `divider`, `blank`, `spotlight`, page layouts and backgrounds
+- Page types: `page`, `cover`, `divider`, `blank`, `spotlight`, badges, page layouts and backgrounds
 - Text: `text`, `tag`
 - Cards and numbers: `card`, `stat`
 - Lists and marks: `list`, `num`, `icon`
@@ -24,7 +24,7 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - `x`, `y`: position in inches from the top left of the enclosing `frame`. Only inside a `frame`.
 - `raw`: writing outside the defined shapes. Last resort; lint flags it for review.
 
-Units: text sizes and line widths are in pt (`fontSize`, `titleFontSize`, `paragraphSpacing`, `borderWidth`, `lineWidth`); lengths are in inches (`w`, `h`, `x`, `y`, `gap`, `padding`, `itemPitch`, `offset`, `depth`, `icon` `size`); `lineSpacing` is a percentage (100 is single spacing). Color keys take a role name: `fill`, `color`, `borderColor`, `accentBar.color`, `markFill`, `markColor`, `backgroundColor`.
+Units: text sizes and line widths are in pt (`fontSize`, `titleFontSize`, `paragraphSpacing`, `borderWidth`, `lineWidth`); lengths are in inches (`w`, `h`, `x`, `y`, `gap`, `padding`, `itemPitch`, `offset`, `depth`, `icon` `size`); `lineSpacing` is a percentage (100 is single spacing). Color keys take a role name: `backgroundColor`, `color`, `borderColor`, `accentBar.color`, `markColor`. The names follow CSS: `backgroundColor` is the ground of a box, `color` is the text color, and `borderColor` is the outline. Where a box has a `backgroundColor`, the text color follows from it, so `text`, `tag` and table cells with a ground stop on `color`; for emphasis on a ground write `***…***`.
 
 Names: `title` is a page or component heading; `name` identifies a deck, series, category, or Gantt task; `caption` says what a number or chart measures; `label` is a short annotation on an arrow or reference line. `text` is body content, `subtitle` a subheading, `kicker` a category above the title, and `lead` the introduction. Plain list items, table cells, and takeaways may still be strings; use objects only for extra settings. These names aim to reduce ambiguity; their effect on AI generation has not been measured.
 
@@ -43,7 +43,7 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
  "source": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker`, `lead`, `body`, `takeaway` (string or `{"text", "subtitle"}`), `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker`, `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (string or `{"text", "subtitle"}`), `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
 
 ### `cover`
 
@@ -56,7 +56,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
  "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
 ```
 
-Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required), `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`.
+Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`.
 
 ### `divider`
 
@@ -68,7 +68,7 @@ A chapter divider. [divider.json](../examples/gallery/divider.json)
 {"apiVersion": "slides/v1", "kind": "page", "type": "divider", "num": "01", "title": "部品と並べ方", "subtitle": "文字・カード・数字・表・図"}
 ```
 
-Keys: `num` (required, a string such as `"01"`), `title` (required), `subtitle`, `variant`, `speakerNotes`, `authorNotes`, `areas`, `background`.
+Keys: `num` (required, a string such as `"01"`), `title` (required), `badges`, `subtitle`, `variant`, `speakerNotes`, `authorNotes`, `areas`, `background`.
 
 ### `blank`
 
@@ -81,7 +81,7 @@ A free page without a title, for a full-page diagram or statement. [slide.json](
  "body": [{"type": "text", "text": "{28:**濃い地の型のないページ**}"}]}
 ```
 
-Keys: `backgroundColor` (ground color), `footer` (`false` drops the footer and page number), `body`, `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. On a dark `backgroundColor`, text without a fill turns white on its own.
+Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. On a dark `backgroundColor`, text without a fill turns white on its own.
 
 ### `spotlight`
 
@@ -101,15 +101,35 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 - `"separate": true` leaves each component uncovered on its own with the same margin and covers what lies between them. Uncovered areas that would end up less than 0.3 in apart are joined into one rectangle that encloses them. Use it for components far apart on the page.
 
 - The page is built from the base page every time, so fix text and layout in the base page; the spotlight page follows. A targeted `plan` or `build` selecting the base page or element file also selects its spotlight pages. Paths through symlinks that read the same file select the same pages; a different file with the same name stays unselected. Selecting a spotlight file alone selects that step. List the spotlight page in `pages` of `deck.json` where it should appear, usually right after the base page.
-- The base page's `speakerNotes` and `authorNotes` are not copied; write the notes for this step on the spotlight page.
+- The base page's `speakerNotes` and `authorNotes` are not copied; write the notes for this step on the spotlight page. Its `badges` are drawn and covered like the rest of the page; a spotlight page cannot write its own.
 - `base` must be a single page or element file, not a deck or another spotlight page. An `id` that is not on the base page stops the build with the ids it has.
 - `kumu pages` and lint findings point at the base page's file for the page content.
+
+### Badges
+
+`badges` puts small labels at the top right of a page, in the kicker row: what the page is about (`GA`, `Beta`), who it is for (`社内向け`, `ワークショップ`), or how to handle it (`Confidential`). They describe the page itself, so they sit outside the body. A label inside the body, such as a status next to a feature name, is a `tag`.
+[badges.json](../examples/gallery/badges.json)
+
+![badges](../examples/gallery/images/badges.webp)
+
+```json
+{"apiVersion": "slides/v1", "kind": "page", "kicker": "新機能", "title": "取り込みの予約",
+ "badges": [{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}, {"text": "Confidential"}],
+ "body": [{"type": "text", "text": "毎晩の取り込みを、時刻を決めて予約できる"}]}
+```
+
+- Each badge is `{"text", "backgroundColor"}`; `text` is required and is one line without markup. The text color follows from `backgroundColor`: the preferred role is kept when its contrast against the resolved theme color reaches 4.5:1; otherwise readable light or dark ink is selected. Without `backgroundColor` the badge is an outline (text `TEXT`, border `RULE`; on dark grounds `ON_INVERSE` and `ON_INVERSE_MUTED`). For release stages use `STAGE_GA`, `STAGE_PREVIEW`, `STAGE_PUBLIC_PREVIEW` and `STAGE_OSS`.
+- Badges are right-aligned in the theme's `badgeSlot` and drawn left to right in the order written. The size is fixed (10 pt bold, 0.26 in high), so the same badge looks the same on every page.
+- On a `page`, a badge intersecting the kicker frame shortens that frame to 0.15 in before the leftmost intersecting badge; the title keeps its full width. Moving badges to another row leaves the kicker width unchanged. A kicker that would wrap there gives a warning: shorten the kicker or drop a badge. Badges that do not fit in the `badgeSlot` width stop the build.
+- Badges are page properties, not deck settings: write them on every page they belong to. The same `text` with a different `backgroundColor` on another page gives a warning, so a badge keeps one look across the deck.
+- A badge whose text reads as a confidentiality mark (`Confidential`, `Internal Only`, `社外秘`, …) gives one `json/confidential` warning for the deck, listing the pages. The deck `name` is only a name: a suffix such as `｜Internal Only` no longer goes into the footer.
+- A body or area component under the badge row (on a `blank` page with a full-page image, for example) gives a warning.
 
 ### Page layouts and backgrounds
 
 `pageLayout: "image-left"` or `"image-right"` gives half the page to an image placed in `areas.image`; the body flows in the other half. [image_left.json](../examples/gallery/image_left.json)
 
-`background` lays an image under the whole page. With a dark `overlay` (or `"tone": "dark"`), the title, body text without a fill, and footer turn white. [background.json](../examples/gallery/background.json)
+`background` lays an image under the whole page. With a dark `overlay` (or `"tone": "dark"`), the title, body text without a `backgroundColor`, and footer turn white. [background.json](../examples/gallery/background.json)
 
 ![image-left](../examples/gallery/images/image_left.webp) ![background](../examples/gallery/images/background.webp)
 
@@ -133,11 +153,11 @@ Paragraphs, bullets and boxed text. [text.json](../examples/gallery/text.json)
 ![text and label](../examples/gallery/images/text.webp)
 
 ```json
-{"type": "text", "text": "- 型をそろえる\n- 重複を外す", "fill": "PANEL", "padding": 0.2}
-{"type": "text", "text": "**定着**", "shape": "chevron", "fill": "INVERSE", "align": "center"}
+{"type": "text", "text": "- 型をそろえる\n- 重複を外す", "backgroundColor": "PANEL", "padding": 0.2}
+{"type": "text", "text": "**定着**", "shape": "chevron", "backgroundColor": "INVERSE", "align": "center"}
 ```
 
-Keys: `text` (required, markup), `fontSize` (pt), `color`, `bold`, `align` (`left`/`center`/`right`), `valign` (`top`/`middle`/`bottom`), `mono`, `lineSpacing` (%), `paragraphSpacing` (pt between paragraphs), `fill`, `borderColor`, `dash`, `borderWidth` (pt), `padding` (in), `shape` (`rectangle`, `round-rectangle`, `pill`, `ellipse`, `chevron`, `home-plate`, `folded-corner`, `can`; a box with a fill is `round-rectangle` when left out, `pill` rounds the ends by half the short side).
+Keys: `text` (required, markup), `fontSize` (pt), `color`, `bold`, `align` (`left`/`center`/`right`), `valign` (`top`/`middle`/`bottom`), `mono`, `lineSpacing` (%), `paragraphSpacing` (pt between paragraphs), `backgroundColor` (cannot be written with `color`), `borderColor`, `dash`, `borderWidth` (pt), `padding` (in), `shape` (`rectangle`, `round-rectangle`, `pill`, `ellipse`, `chevron`, `home-plate`, `folded-corner`, `can`; a box with a `backgroundColor` is `round-rectangle` when left out, `pill` rounds the ends by half the short side).
 
 Markup works in `text`, table cells, `source` and list items: `**bold**`, `***accent bold***`, `{32:text}` (32pt), `[name](https://…)`, `[name](#cards)` (link to the page in `cards.json`), `<br>` (break inside a paragraph), `\n` (new paragraph; paragraphs all starting with `- ` become bullets).
 
@@ -146,10 +166,10 @@ Markup works in `text`, table cells, `source` and list items: `**bold**`, `***ac
 A small tag or pill: release stage, a command name, a node in a diagram. Same page as `text` above.
 
 ```json
-{"type": "tag", "text": "GA", "w": "fit", "fill": "STAGE_GA", "color": "ON_STAGE"}
+{"type": "tag", "text": "GA", "w": "fit", "backgroundColor": "STAGE_GA"}
 ```
 
-Keys: `text` (required), `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `fill`, `shape` (`round-rectangle` default, `rectangle`, `pill`).
+Keys: `text` (required), `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `backgroundColor` (`PANEL` when left out; cannot be written with `color`), `shape` (`round-rectangle` default, `rectangle`, `pill`).
 
 ## Cards and numbers
 
@@ -167,9 +187,9 @@ A heading with text, optionally led by an icon, number or logo. The default buil
 {"type": "card", "title": "今", "items": [{"title": "取り込み", "text": "手で回す"}, {"title": "確かめ", "text": "目で見る"}]}
 ```
 
-Keys: `title`, `text` (markup), `items` (`[{"title", "text"}, …]` instead of `text`), `icon` (Iconify name), `num`, `image` (logo; same as `image` `src`), `fill`, `borderColor`, `fontSize` (body pt, default 11), `titleFontSize` (pt), `itemPitch` (in from the top of one of the `items` to the top of the next), `numShape` (`ellipse`/`round-rectangle`, for the number), `align` (`left`/`center`), `valign` (`top`/`middle`), `shape` (`round-rectangle` default, `rectangle`, `pill`), `accentBar` (`{"side":"left","color":"ACCENT"}`; `side` is `left` or `top`, the bar is inside that side; the card becomes `rectangle`, and a `round-rectangle` or `pill` card skips the bar with a warning). Cards side by side keep the same size; set `fontSize`/`titleFontSize` on all of them.
+Keys: `title`, `text` (markup), `items` (`[{"title", "text"}, …]` instead of `text`), `icon` (Iconify name), `num`, `image` (logo; same as `image` `src`), `backgroundColor`, `borderColor`, `fontSize` (body pt, default 11), `titleFontSize` (pt), `itemPitch` (in from the top of one of the `items` to the top of the next), `numShape` (`ellipse`/`round-rectangle`, for the number), `align` (`left`/`center`), `valign` (`top`/`middle`), `shape` (`round-rectangle` default, `rectangle`, `pill`), `accentBar` (`{"side":"left","color":"ACCENT"}`; `side` is `left` or `top`, the bar is inside that side; the card becomes `rectangle`, and a `round-rectangle` or `pill` card skips the bar with a warning). Cards side by side keep the same size; set `fontSize`/`titleFontSize` on all of them.
 
-`align` and `valign` work on cards with an `icon`, `num` or `image`, or with a dark fill such as `INVERSE`. Do not combine `align: "center"` and `valign: "middle"`. `itemPitch` requires `items` with plain text and a light fill such as `CARD` or `PANEL`; it is not the `gap` between components.
+`align` and `valign` work on cards with an `icon`, `num` or `image`, or with a dark `backgroundColor` such as `INVERSE`. Do not combine `align: "center"` and `valign: "middle"`. `itemPitch` requires `items` with plain text and a light `backgroundColor` such as `CARD` or `PANEL`; it is not the `gap` between components.
 
 `upgrade` leaves `raw.edge` and `raw.edge_color` untouched. Use the declarative keys above when authoring new cards.
 
@@ -184,10 +204,10 @@ One big number with its unit and what it counts. [stat.json](../examples/gallery
 ```json
 {"type": "row", "items": [
   {"type": "stat", "value": "40", "unit": "%", "caption": "減った作業の時間"},
-  {"type": "stat", "value": "3", "unit": "部署", "caption": "使っている部署", "fill": "PANEL"}]}
+  {"type": "stat", "value": "3", "unit": "部署", "caption": "使っている部署", "backgroundColor": "PANEL"}]}
 ```
 
-Keys: `value` (required, a string or a number), `unit` (half the size of the number), `caption` (what it counts), `subtitle`, `fontSize` (pt of the number), `color`, `fill`, `borderColor`, `align` (`left`/`center`).
+Keys: `value` (required, a string or a number), `unit` (half the size of the number), `caption` (what it counts), `subtitle`, `fontSize` (pt of the number), `color` (the number), `backgroundColor`, `borderColor`, `align` (`left`/`center`).
 
 ## Lists and marks
 
@@ -202,7 +222,7 @@ A vertical list led by numbers, icons or logos. [list.json](../examples/gallery/
 {"type": "list", "icon": "tabler:circle-check", "items": ["同じアイコンは list に 1 回だけ書く"]}
 ```
 
-Keys: `items` (required; markup strings or `{"text", "title", "icon", "num", "image"}`), `icon` (one mark for every item; numbers when left out), `start` (first number), `digits` (zero-pad, `2` gives `09`), `size` (`xsmall`/`small`/`medium`/`large`), `shape` (`ellipse`/`round-rectangle`), `gap` (in), `markColor` (icon color), `markFill` (number circle color).
+Keys: `items` (required; markup strings or `{"text", "title", "icon", "num", "image"}`), `icon` (one mark for every item; numbers when left out), `start` (first number), `digits` (zero-pad, `2` gives `09`), `size` (`xsmall`/`small`/`medium`/`large`), `shape` (`ellipse`/`round-rectangle`), `gap` (in), `markColor` (the mark: the number circle, `ACCENT` by default, or the icon, the text color by default).
 
 ### `num`
 
@@ -212,7 +232,7 @@ A number mark on its own, for marking places in a diagram. On [dark.json](../exa
 {"type": "num", "num": "01", "size": "large", "shape": "round-rectangle"}
 ```
 
-Keys: `num` (required), `size` (`xsmall` legend of arrow numbers, `small` mark in a diagram, `medium` default, `large`), `fill`, `shape` (`ellipse`/`round-rectangle`).
+Keys: `num` (required), `size` (`xsmall` legend of arrow numbers, `small` mark in a diagram, `medium` default, `large`), `backgroundColor`, `shape` (`ellipse`/`round-rectangle`).
 
 ### `icon`
 
@@ -235,10 +255,10 @@ A comparison table. [table.json](../examples/gallery/table.json), merged cells: 
 ```json
 {"type": "table", "columnRatios": [1, 2, 2], "headerColumn": true,
  "rows": [["", "今", "これから"],
-          ["取り込み", "手で回す", {"text": "**毎朝の定時に回す**", "fill": "ACCENT_SOFT"}]]}
+          ["取り込み", "手で回す", {"text": "**毎朝の定時に回す**", "backgroundColor": "ACCENT_SOFT"}]]}
 ```
 
-Keys: `rows` (required; cells are markup strings or `{"text", "colspan", "rowspan", "fill", "color", "align", "valign"}`; leave out the cells a span covers, as in HTML), `columnRatios` (column ratios), `headerRows` (a non-negative integer; 0 disables headers, default 1), `headerColumn` (column 1 as a header, default `true`), `zebra`, `columnAlign` (per column), `valign`, `borders` (`rows` default, `grid`, `none`), `monoColumns` (1-based), `fontSize`, `rowHeight` (in, one value or one per row), `fills` (`[[row, col, color], …]`, `"all"` for a whole row or column).
+Keys: `rows` (required; cells are markup strings or `{"text", "colspan", "rowspan", "backgroundColor", "color", "align", "valign"}; `color` stops on a cell with a ground from its own `backgroundColor`, the table `backgroundColors` or the header rows`; leave out the cells a span covers, as in HTML), `columnRatios` (column ratios), `headerRows` (a non-negative integer; 0 disables headers, default 1), `headerColumn` (column 1 as a header, default `true`), `zebra`, `columnAlign` (per column), `valign`, `borders` (`rows` default, `grid`, `none`), `monoColumns` (1-based), `fontSize`, `rowHeight` (in, one value or one per row), `backgroundColors` (`[[row, col, color], …]`, `"all"` for a whole row or column).
 
 ### `code`
 
@@ -320,9 +340,9 @@ Components placed by `x`/`y` for diagrams that `row`, `stack` and `grid` cannot 
 
 ```json
 {"type": "frame", "h": 2.4, "items": [
-  {"type": "box", "x": 0, "y": 0, "w": 3, "h": 2.4, "fill": "PANEL"},
-  {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.4, "y": 0.9, "w": 2.2, "h": 0.6, "fill": "CARD"},
-  {"type": "tag", "id": "lake", "text": "データレイク", "x": 4.6, "y": 0.9, "w": 2.2, "h": 0.6, "fill": "INVERSE"},
+  {"type": "box", "x": 0, "y": 0, "w": 3, "h": 2.4, "backgroundColor": "PANEL"},
+  {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.4, "y": 0.9, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+  {"type": "tag", "id": "lake", "text": "データレイク", "x": 4.6, "y": 0.9, "w": 2.2, "h": 0.6, "backgroundColor": "INVERSE"},
   {"type": "tag", "id": "bi", "text": "画面と報告", "x": 8.6, "y": 0.2, "w": 2.2, "h": 0.6},
   {"type": "tag", "id": "ml", "text": "予測のモデル", "x": 8.6, "y": 1.6, "w": 2.2, "h": 0.6},
   {"type": "arrow", "from": "db", "to": "lake", "label": "毎晩", "color": "ACCENT"},
@@ -344,9 +364,9 @@ Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the a
 {"type": "flow",
  "nodes": [
   {"id": "src", "text": "deck.json<br>ページの JSON"},
-  {"id": "k", "text": "kumu", "fill": "INVERSE"},
-  {"id": "g", "text": "Google Slides", "fill": "ACCENT_SOFT"},
-  {"id": "w", "text": "WebP の画像", "fill": "ACCENT_SOFT"}],
+  {"id": "k", "text": "kumu", "backgroundColor": "INVERSE"},
+  {"id": "g", "text": "Google Slides", "backgroundColor": "ACCENT_SOFT"},
+  {"id": "w", "text": "WebP の画像", "backgroundColor": "ACCENT_SOFT"}],
  "edges": [
   {"from": "src", "to": "k"},
   {"from": "k", "to": "g"},
@@ -360,13 +380,13 @@ Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the a
 - Node ids share the page's id space. An `arrow` outside the `flow` can point at a node, but `edges` connect only the nodes of their own `flow`.
 - On a merge or branch with an odd number of arrows, the middle arrow is straight and crosses the bends of the others. Put a `label` on an outer arrow, not the middle one.
 
-Keys: `nodes` (required; each node takes `id` and `text` (both required) and the `tag` keys `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `fill`, `shape`), `edges` (required; each edge takes `from`, `to` (both required, a node `id` or `"id.side"`) and the `arrow` keys `color`, `arrowhead`, `dash`, `lineWidth`, `label`, `labelSide`, `num`). The layout decides the route, so `route`, `offset` and `depth` are not accepted.
+Keys: `nodes` (required; each node takes `id` and `text` (both required) and the `tag` keys `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `backgroundColor`, `shape`), `edges` (required; each edge takes `from`, `to` (both required, a node `id` or `"id.side"`) and the `arrow` keys `color`, `arrowhead`, `dash`, `lineWidth`, `label`, `labelSide`, `num`). The layout decides the route, so `route`, `offset` and `depth` are not accepted.
 
 ### `box`
 
 A plain shape: a group outline, a zone behind other parts. On [diagram.json](../examples/gallery/diagram.json).
 
-Keys: `fill`, `borderColor`, `dash`, `borderWidth` (pt), `shape` (same values as `text`).
+Keys: `backgroundColor`, `borderColor`, `dash`, `borderWidth` (pt), `shape` (same values as `text`).
 
 ### `arrow`
 
@@ -382,7 +402,7 @@ A line between two components with an `id`, or between points `[x, y]` in a `fra
 {"type": "arrow", "from": "back.bottom", "to": "plan.bottom", "label": "前提が変わる → 構成案から"}
 ```
 
-Keys: `from`, `to` (required; `"id"`, `"id.side"` with side `top`/`bottom`/`left`/`right`, or `[x, y]`), `color`, `arrowhead` (default `true`), `dash`, `lineWidth` (pt), `route` (`straight`/`bent`), `label` (markup), `labelSide`, `offset` (shift from the box center in inches, for two lines between the same boxes), `num` (number circle on the line; explain it in a `list` below with `size: "xsmall"` and the same `markFill`), `depth` (in, for U-shaped arrows whose ends are on the same-facing sides).
+Keys: `from`, `to` (required; `"id"`, `"id.side"` with side `top`/`bottom`/`left`/`right`, or `[x, y]`), `color`, `arrowhead` (default `true`), `dash`, `lineWidth` (pt), `route` (`straight`/`bent`), `label` (markup), `labelSide`, `offset` (shift from the box center in inches, for two lines between the same boxes), `num` (number circle on the line; explain it in a `list` below with `size: "xsmall"` and the same `markColor`), `depth` (in, for U-shaped arrows whose ends are on the same-facing sides).
 
 ### `image`
 

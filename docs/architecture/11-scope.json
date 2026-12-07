@@ -30,7 +30,7 @@
      "type": "card",
      "icon": "tabler:cpu",
      "title": "kumu が決める",
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "items": [
       {
        "title": "位置と大きさ",
@@ -69,7 +69,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "JSON で書けない形（code の地、新しい線の種類）は kumu 本体に足す。raw は最後の手段で、lint が指摘に出す"
   }
  ]

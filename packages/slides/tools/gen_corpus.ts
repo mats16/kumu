@@ -47,7 +47,7 @@ const joiner = (kind: Kind) => (kind === "en" ? " " : kind === "kata" ? (rand() 
 // 1 ページは 4 列 × 4 段。枠は段の高さに収め、隣の枠と重ねない（重なる枠は compare --text が測れない）
 const COLS = 4, ROWS = 4, FRAME_W = 12.1, FRAME_H = 4.75, SLOT_W = FRAME_W / COLS - 0.1, SLOT_H = FRAME_H / ROWS - 0.05;
 const SIZES = [9, 10, 10, 11, 11, 12, 12, 12, 14, 14, 16, 18, 20, 24];
-type Item = { type: "text"; text: string; x: number; y: number; w: number; fontSize: number; bold?: boolean; align?: string; lineSpacing?: number; fill?: string; mono?: boolean };
+type Item = { type: "text"; text: string; x: number; y: number; w: number; fontSize: number; bold?: boolean; align?: string; lineSpacing?: number; backgroundColor?: string; mono?: boolean };
 type Slot = { item: Item; kind: Kind; tokens: string[]; edge: boolean; delta?: number };
 
 const pages: Slot[][] = [];
@@ -61,7 +61,7 @@ for (let p = 0; p < PAGES; p++) {
     const a = weighted({ left: 60, center: 25, right: 15 });
     if (a !== "left") item.align = a;
     if (rand() < 0.25) item.lineSpacing = pick([115, 120, 125, 150]);
-    if (rand() < 0.5) item.fill = "PANEL";
+    if (rand() < 0.5) item.backgroundColor = "PANEL";
     if (kind === "en" && rand() < 0.1) item.mono = true;
     // 段に入りそうな行数の分だけ語を足す（はみ出した分は下で削る）
     const lines = 1 + Math.floor(rand() * Math.max(1, Math.floor((SLOT_H * 72 - 14.4) / (size * 1.2 * (item.lineSpacing ?? 100) / 100))));
@@ -77,7 +77,7 @@ const text = (sl: Slot) => sl.tokens.join("").trim();
 const plain = (t: string) => t.replace(/\*\*/g, "").replace(/[\v\s]/g, "");
 /** spec が決める枠の高さ（in）。spec/page.ts の measure の text と同じ式 */
 function specH(it: Item, t: string): number {
-  const boxed = !!it.fill, inner = boxed && it.align !== "center" ? Math.max(it.fontSize / 72 - INSET, 0) : 0;
+  const boxed = !!it.backgroundColor, inner = boxed && it.align !== "center" ? Math.max(it.fontSize / 72 - INSET, 0) : 0;
   const body = specTextH(specMd(t, RED_TEXT), boxed ? it.w - 2 * INSET - 2 * inner : it.w, it.fontSize, it.lineSpacing ?? null, 0, it.mono ?? false, it.bold ?? false);
   return body + (boxed ? (2 * it.fontSize) / 72 + 0.1 : 0.02);
 }
@@ -170,7 +170,7 @@ for (let round = 0; round < 12; round++) {
 const frames = built.flatMap((row, p) => row.map((b) => ({
   // compare の枠の名前（svg.ts の frames の text）と同じ作り方
   page: p + 1, text: [...layoutText(faces, b.el.shape.text, b.avail).lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()].slice(0, 20).join(""),
-  kind: b.slot.kind, size: b.slot.item.fontSize, bold: !!b.slot.item.bold, align: b.slot.item.align ?? "left", spacing: b.slot.item.lineSpacing ?? 100, fill: !!b.slot.item.fill, mono: !!b.slot.item.mono,
+  kind: b.slot.kind, size: b.slot.item.fontSize, bold: !!b.slot.item.bold, align: b.slot.item.align ?? "left", spacing: b.slot.item.lineSpacing ?? 100, fill: !!b.slot.item.backgroundColor, mono: !!b.slot.item.mono,
   avail: Math.round(b.avail * 100) / 100, lines: layoutText(faces, b.el.shape.text, b.avail).lines.length, margin: margin(b.el.shape.text, b.avail), edge: b.slot.edge && b.slot.delta !== undefined,
 })));
 writeFileSync(join(OUT, "frames.json"), JSON.stringify(frames, null, 1) + "\n");

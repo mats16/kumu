@@ -284,12 +284,18 @@
    "large": 0.002
   },
   "7": {
-   "small": 0.0146,
-   "medium": 0.0107,
+   "small": 0.0148,
+   "medium": 0.0111,
    "structure": [
     "google google-only Google だけにある placeholder SLIDE_NUMBER"
    ],
-   "large": 0.0029
+   "large": 0.0036,
+   "notes": [
+    {
+     "cause": "engine",
+     "note": "保存画像は前の版で組んだもの。今の版は list の markColor（ACCENT_TEXT）を番号の丸にもかけるので、9 番の丸の色が Google の画像（ACCENT）と違う。撮り直せば消える"
+    }
+   ]
   },
   "8": {
    "small": 0.0199,
@@ -660,6 +666,30 @@
      "cause": "google",
      "note": "fit: cover の画像と背景は、Google の切り抜き（cropProperties）が手元の計算と小数 4 けたで合う（2026-12-03。差は最大 0.0001）"
     }
+   ]
+  }
+ },
+ "badges": {
+  "1": {
+   "small": 0.0063,
+   "medium": 0.0071,
+   "large": 0.0012,
+   "structure": []
+  },
+  "2": {
+   "small": 0.0293,
+   "medium": 0.0126,
+   "large": 0.0019,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER"
+   ]
+  },
+  "3": {
+   "small": 0.008,
+   "medium": 0.0048,
+   "large": 0.0007,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER"
    ]
   }
  }

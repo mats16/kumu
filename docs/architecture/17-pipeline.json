@@ -4,13 +4,13 @@
  "lead": "Google への要求と手元の描画は、同じ配置の値から分かれる",
  "body": [
   {"type": "frame", "h": 2.6, "items": [
-    {"type": "tag", "id": "json", "text": "JSON<br>slides/v1", "x": 0, "y": 0.9, "w": 1.9, "h": 0.8, "fill": "CARD"},
-    {"type": "tag", "id": "spec", "text": "spec<br>確かめて解く", "x": 2.5, "y": 0.9, "w": 1.9, "h": 0.8, "fill": "CARD"},
-    {"type": "tag", "id": "design", "text": "design<br>配置して要求を作る", "x": 5.0, "y": 0.9, "w": 2.2, "h": 0.8, "fill": "INVERSE"},
-    {"type": "tag", "id": "req", "text": "Slides API の要求", "x": 7.6, "y": 0, "w": 2.1, "h": 0.6, "fill": "CARD"},
-    {"type": "tag", "id": "google", "text": "Google Slides", "x": 10.25, "y": 0, "w": 1.8, "h": 0.6, "fill": "ACCENT_SOFT"},
-    {"type": "tag", "id": "local", "text": "presentations.get の形", "x": 7.6, "y": 2.0, "w": 2.1, "h": 0.6, "fill": "CARD"},
-    {"type": "tag", "id": "svg", "text": "scene → SVG", "x": 10.25, "y": 2.0, "w": 1.8, "h": 0.6, "fill": "ACCENT_SOFT"},
+    {"type": "tag", "id": "json", "text": "JSON<br>slides/v1", "x": 0, "y": 0.9, "w": 1.9, "h": 0.8, "backgroundColor": "CARD"},
+    {"type": "tag", "id": "spec", "text": "spec<br>確かめて解く", "x": 2.5, "y": 0.9, "w": 1.9, "h": 0.8, "backgroundColor": "CARD"},
+    {"type": "tag", "id": "design", "text": "design<br>配置して要求を作る", "x": 5.0, "y": 0.9, "w": 2.2, "h": 0.8, "backgroundColor": "INVERSE"},
+    {"type": "tag", "id": "req", "text": "Slides API の要求", "x": 7.6, "y": 0, "w": 2.1, "h": 0.6, "backgroundColor": "CARD"},
+    {"type": "tag", "id": "google", "text": "Google Slides", "x": 10.25, "y": 0, "w": 1.8, "h": 0.6, "backgroundColor": "ACCENT_SOFT"},
+    {"type": "tag", "id": "local", "text": "presentations.get の形", "x": 7.6, "y": 2.0, "w": 2.1, "h": 0.6, "backgroundColor": "CARD"},
+    {"type": "tag", "id": "svg", "text": "scene → SVG", "x": 10.25, "y": 2.0, "w": 1.8, "h": 0.6, "backgroundColor": "ACCENT_SOFT"},
     {"type": "arrow", "from": "json", "to": "spec"},
     {"type": "arrow", "from": "spec", "to": "design"},
     {"type": "arrow", "from": "design", "to": "req", "route": "bent"},
@@ -18,7 +18,7 @@
     {"type": "arrow", "from": "req", "to": "google", "label": "build"},
     {"type": "arrow", "from": "local", "to": "svg", "label": "render"}]},
   {"type": "grid", "columns": 3, "gap": 0.24, "items": [
-    {"type": "card", "fill": "PANEL", "title": "spec/", "text": "書けるキーと値を確かめ、色の役割を内部の名前にし、既定値を埋める"},
-    {"type": "card", "fill": "PANEL", "title": "deck.ts・theme.ts", "text": "部品を in の位置に置き、Slides の要求と、それを読み戻した形を作る"},
-    {"type": "card", "fill": "PANEL", "title": "scene.ts・svg.ts", "text": "行・ベースライン・書体・字幅を決めてから SVG に書き出す"}]}],
+    {"type": "card", "backgroundColor": "PANEL", "title": "spec/", "text": "書けるキーと値を確かめ、色の役割を内部の名前にし、既定値を埋める"},
+    {"type": "card", "backgroundColor": "PANEL", "title": "deck.ts・theme.ts", "text": "部品を in の位置に置き、Slides の要求と、それを読み戻した形を作る"},
+    {"type": "card", "backgroundColor": "PANEL", "title": "scene.ts・svg.ts", "text": "行・ベースライン・書体・字幅を決めてから SVG に書き出す"}]}],
  "speakerNotes": "presentations.get の形は localJson が作る。Google に組んだあとで読み戻すのと同じ形なので、手元の描画も lint も Google のデッキと同じ入力で動く。"}

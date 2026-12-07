@@ -25,7 +25,7 @@ subtitle: 2026 年 12 月 4 日
 | Key | Content |
 |---|---|
 | `apiVersion` | Always `docs/v1`. kumu treats the file as a document only with it |
-| `name` | Material name (required). Only the trailing confidentiality label after `｜` appears in the footer |
+| `name` | Material name (required). Only the trailing confidentiality label after `｜` appears in the footer. This is a docs rule: in slides the deck `name` is only a name, and a page shows a confidentiality mark with its `badges` |
 | `theme` | Theme name ([themes.md](themes.md)). If omitted, `--default-theme`, else `standard` (A4, 10.5pt body, navy headings) |
 | `title`, `subtitle` | Title and subtitle (date, addressee) at the top of page 1. No cover page |
 | `cover:` (a list of `  - <line>`) and `cover_left` | A cover page instead: the title lines large in the center, the left-hand words (such as the company name) and the logo (`--logo`) below, then a page break |

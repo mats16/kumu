@@ -36,7 +36,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "画面での修正は build が検知して止まる。先に原稿へ反映する。全体への --force は全ページを置き換え、原稿にないページとコメントの付け先を失う"
   }
  ],

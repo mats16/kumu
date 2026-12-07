@@ -30,7 +30,7 @@
      "y": 0,
      "w": 2.4,
      "h": 0.75,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "o1"
     },
     {
@@ -40,7 +40,7 @@
      "y": 0,
      "w": 2.4,
      "h": 0.75,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "o2"
     },
     {
@@ -50,7 +50,7 @@
      "y": 0,
      "w": 2.4,
      "h": 0.75,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "o3"
     },
     {
@@ -60,7 +60,7 @@
      "y": 1.8,
      "w": 2.4,
      "h": 0.75,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "n1"
     },
     {
@@ -70,7 +70,7 @@
      "y": 1.8,
      "w": 2.4,
      "h": 0.75,
-     "fill": "ACCENT_SOFT",
+     "backgroundColor": "ACCENT_SOFT",
      "id": "n2"
     },
     {
@@ -80,7 +80,7 @@
      "y": 1.8,
      "w": 2.4,
      "h": 0.75,
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "id": "n3"
     },
     {
@@ -107,7 +107,7 @@
   },
   {
    "type": "text",
-   "fill": "PANEL",
+   "backgroundColor": "PANEL",
    "text": "画面での修正は build が検知して止まる。先に原稿へ反映する。全体への --force は全ページを置き換え、原稿にないページとコメントの付け先を失う"
   }
  ],

@@ -32,7 +32,7 @@
      "num": 4,
      "title": "置く層へ",
      "text": "解いた形を design に渡す",
-     "fill": "ACCENT_SOFT"
+     "backgroundColor": "ACCENT_SOFT"
     }
    ]
   },

@@ -29,6 +29,7 @@ The file name is the theme name: `themes/acme.json` is used by a deck with `"the
 | `cornerRadius` | the corner radius of rounded boxes in inches, the same for the whole deck |
 | `copyright`, `company` | a fixed copyright notice and cover company name. Write them only when every deck with this theme must show them; they win over `--copyright` and `--company` |
 | `footer` | where the copyright notice and the page number go (below) |
+| `badgeSlot` | where the page badges go (below) |
 | `pageLayouts` | named page layouts (below) |
 | `cover`, `divider` | the cover and divider patterns, numbered by `variant` on the page (below) |
 
@@ -92,6 +93,10 @@ One footer for the whole deck; page types and layouts cannot change it.
 | `pageNumber` `{x, y, w}` | the page number (11.73, 7.08, 1.0). With it written, every build checks the page number's position in Google and moves it back if someone moved it |
 
 Text size (9 pt) and color (from the ground) do not change. A build warns when the two overlap or when a layout's body, source or areas reach the footer row.
+
+## Badges (`badgeSlot`)
+
+`{x, y, w}` in inches: the row where a page's [`badges`](components.md#badges) go, right-aligned. One slot for the whole deck and every page type. The default (9.73, 0.4, 3.0) is the right end of the body page's kicker row, so the title keeps its full width and only the kicker gets shorter. Write only the values you change. A wider `w` lets more or longer badges fit; badges that do not fit stop the build. A build warns when the slot reaches the title of a layout.
 
 ## Cover and divider patterns (`cover`, `divider`)
 

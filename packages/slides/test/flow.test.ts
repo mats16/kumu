@@ -30,7 +30,7 @@ const bounds = (o: Record<string, any>): number[] => {
 };
 const BRANCH = {
   type: "flow",
-  nodes: [{ id: "src", text: "deck.json<br>ページの JSON" }, { id: "k", text: "kumu", fill: "INVERSE" }, { id: "g", text: "Google Slides" }, { id: "w", text: "WebP の画像" }],
+  nodes: [{ id: "src", text: "deck.json<br>ページの JSON" }, { id: "k", text: "kumu", backgroundColor: "INVERSE" }, { id: "g", text: "Google Slides" }, { id: "w", text: "WebP の画像" }],
   edges: [{ from: "src", to: "k" }, { from: "k", to: "g" }, { from: "k", to: "w", label: "確かめる" }, { from: "w", to: "src", label: "直す" }],
 };
 

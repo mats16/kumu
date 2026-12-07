@@ -3,7 +3,7 @@
   {"type": "card", "accentBar": {"side": "left", "color": "ACCENT"}, "title": "左の帯", "text": "枠の内側に帯を重ねる"},
   {"type": "card", "accentBar": {"side": "top", "color": "INVERSE"}, "title": "上の帯", "text": "カードの幅いっぱいに引く"}]},
  {"type": "row", "items": [
-  {"type": "card", "accentBar": {"side": "left", "color": "ACCENT"}, "fill": "PANEL", "num": 1, "title": "番号つき", "text": "印があるカードにも使える"},
-  {"type": "card", "accentBar": {"side": "top", "color": "ACCENT"}, "fill": "INVERSE", "title": "濃い地", "text": "濃い地でも帯を引ける"}]},
+  {"type": "card", "accentBar": {"side": "left", "color": "ACCENT"}, "backgroundColor": "PANEL", "num": 1, "title": "番号つき", "text": "印があるカードにも使える"},
+  {"type": "card", "accentBar": {"side": "top", "color": "ACCENT"}, "backgroundColor": "INVERSE", "title": "濃い地", "text": "濃い地でも帯を引ける"}]},
  {"type": "card", "accentBar": {"side": "left", "color": "ACCENT"}, "items": [{"title": "間隔つき", "text": "項目ごとに間隔を指定"}, {"title": "四角の角", "text": "帯と角丸は併用しない"}], "itemPitch": 0.4}
 ]}

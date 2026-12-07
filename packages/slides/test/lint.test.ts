@@ -103,20 +103,21 @@ test("和文を含む code は本文の行数に数えず、8 行を超える本
   expect(pagesOf(await lint(p))).toEqual([1, 1, 2]); // 印がなければ書体で見分ける（和文を含む code は本文に見える）
 });
 
-test("フッターの社外秘表示はデッキ名の末尾と著作権表示の両方を案内する", async () => {
-  const check = async (name: string, copyright = "© Example") => {
-    const file = join(ROOT, "lint-footer.json");
-    const l = await loadDeck({ apiVersion: "slides/v1", kind: "deck", name, pages: [file] }, {
-      ...OPTS, copyright, files: { [file]: JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "資料", body: [] }) },
+test("社外秘の表示は、右上の札と著作権表示のものをデッキで 1 つにまとめて知らせ、デッキの名前からは付けない", async () => {
+  const check = async (name: string, copyright = "© Example", badges?: object[]) => {
+    const file = join(ROOT, "lint-footer.json"), file2 = join(ROOT, "lint-footer-2.json");
+    const page = (n: number) => JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `資料 ${n}`, body: [], ...(badges ? { badges } : {}) });
+    const l = await loadDeck({ apiVersion: "slides/v1", kind: "deck", name, pages: [file, file2] }, {
+      ...OPTS, copyright, files: { [file]: page(1), [file2]: page(2) },
     });
     return (await lint(presentationOf(l))).filter((d) => d.rule === "json/confidential");
   };
-  for (const [name, copyright] of [["例｜Confidential", "© Example"], ["例|Internal Only", "© Example"], ["例", "© Example｜Confidential"]] as const) {
-    const ds = await check(name, copyright);
-    expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toContain("デッキの name の末尾（Internal Only・Confidential）と著作権表示（--copyright かテーマの copyright）");
-  }
-  expect(await check("例")).toEqual([]);
+  for (const name of ["例｜Confidential", "例|Internal Only"]) expect(await check(name)).toEqual([]); // 名前はただの名前
+  const foot = await check("例", "© Example｜Confidential");
+  expect(foot.map((d) => d.message)).toEqual([expect.stringContaining("フッターに社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら著作権表示（--copyright かテーマの copyright）から外す")]);
+  const badge = await check("例", "© Example", [{ text: "Beta", backgroundColor: "STAGE_PREVIEW" }, { text: "Confidential" }]);
+  expect(badge.map((d) => d.message)).toEqual(["右上の札に社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら、その札を外す"]);
+  expect(await check("例", "© Example", [{ text: "Beta" }])).toEqual([]);
 });
 
 test("Google と手元の形が同じでも、両方に共通の配置不良を出す", async () => {

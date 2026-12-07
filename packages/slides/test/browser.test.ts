@@ -308,7 +308,7 @@ test("通常の画像に指定した色付き Iconify SVG は resolveIcon に渡
 });
 
 test("同じデッキの masters・layouts・ページサイズ・ページ順を直すと、キャッシュを更新する", async () => {
-  const p = (await compileDeck([{ title: "一", body: [{ type: "card", text: "本文", fill: "ACCENT" }] }, { title: "二", body: [] }], B)).presentation!;
+  const p = (await compileDeck([{ title: "一", body: [{ type: "card", text: "本文", backgroundColor: "ACCENT" }] }, { title: "二", body: [] }], B)).presentation!;
   const renderer = createRenderer();
   let before = renderer.renderPage(p, 0);
   for (const change of [

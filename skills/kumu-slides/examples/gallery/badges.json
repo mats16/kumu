@@ -1,0 +1,9 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "kicker": "badges", "title": "ページの性質を右上の札に書く", "lead": "リリース段階や扱いはページのキーにし、本文の部品と分ける",
+ "badges": [{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}, {"text": "社内向け"}],
+ "body": [
+  {"type": "row", "items": [
+    {"type": "card", "title": "地の色のある札", "text": "backgroundColor で地を決める。文字の色は地から決まる"},
+    {"type": "card", "title": "枠線だけの札", "text": "backgroundColor を書かなければ、地のない札になる"},
+    {"type": "card", "title": "本文の中の札は tag", "text": "機能の名前の横の段階など、指す相手があれば本文の tag にする"}]}],
+ "authorNotes": ["札はキッカーの行の右端（テーマの badgeSlot）に右寄せで並ぶ。キッカーの枠は札の手前で縮む。"]}

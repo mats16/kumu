@@ -56,7 +56,7 @@ test("独自の色名を受け取る部品があっても、展開せずにペ�
     writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", kicker: "分類", title: "見出し", body: [{ type: "row", items: [status] }] }));
     writeFileSync(join(dir, "element.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "element", ...status }));
     const components = defineComponents({ name: "status", components: {
-      status: { schema: { required: { color: ["success", "error"] } }, expand: () => ({ type: "text", text: "正常", fill: "PANEL" }) },
+      status: { schema: { required: { color: ["success", "error"] } }, expand: () => ({ type: "text", text: "正常", backgroundColor: "PANEL" }) },
     } });
     const compiled = await loadDeck(deck, { copyright: "", components });
     expect(compiled.deck.slides).toHaveLength(2);

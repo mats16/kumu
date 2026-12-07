@@ -56,7 +56,7 @@ test("相対参照したページと画像を同じ場所で読み、安全な�
   const before = await loadDeck(deck, opts), said: string[] = [];
   expect(await upgradeRaw([deck, page], { ...opts, theme: "white" }, (s) => said.push(s))).toBe(2);
   expect((await loadDeck(deck, opts)).requests).toEqual(before.requests);
-  expect(JSON.parse(readFileSync(page, "utf8")).body[0]).toEqual({ type: "card", text: "本文", fill: "PANEL", borderColor: "RULE" });
+  expect(JSON.parse(readFileSync(page, "utf8")).body[0]).toEqual({ type: "card", text: "本文", backgroundColor: "PANEL", borderColor: "RULE" });
   expect(said).toEqual([`${deck}: 0 個を形のキーに書き換えた`, `${page}: 2 個を形のキーに書き換えた`]);
 });
 

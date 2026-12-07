@@ -26,7 +26,7 @@
      "h": 1.2,
      "fontSize": 16,
      "borderColor": "RULE",
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "valign": "middle"
     },
     {
@@ -46,7 +46,7 @@
      "h": 1.2,
      "fontSize": 16,
      "borderColor": "RULE",
-     "fill": "CARD",
+     "backgroundColor": "CARD",
      "valign": "middle"
     },
     {
@@ -68,7 +68,7 @@
      "unit": "枠",
      "caption": "予測で合わせきれなかった枠",
      "subtitle": "396 枠の見本（fixtures/fit）",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "stat",
@@ -76,7 +76,7 @@
      "unit": "件",
      "caption": "改行を渡したあとの行の差",
      "subtitle": "parity 21・corpus 126・fit 27 ページ",
-     "fill": "INVERSE"
+     "backgroundColor": "INVERSE"
     }
    ]
   }

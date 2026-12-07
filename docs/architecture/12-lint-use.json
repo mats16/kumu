@@ -48,21 +48,21 @@
      "value": "json",
      "caption": "書いた文と組み方",
      "subtitle": "見出しの句点、出典、表記",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "stat",
      "value": "layout",
      "caption": "決めた行と位置",
      "subtitle": "はみ出し、重なり、コントラスト",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     },
     {
      "type": "stat",
      "value": "google",
      "caption": "保存したデッキ",
      "subtitle": "画面で直した文字とページ",
-     "fill": "PANEL"
+     "backgroundColor": "PANEL"
     }
    ]
   }

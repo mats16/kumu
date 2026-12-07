@@ -4,8 +4,8 @@
   {"type": "row", "itemRatios": [3, 2], "items": [
     {"type": "table", "rows": [["段", "置くもの", "コマンド"], ["Bronze", "届いたまま", "load"], ["Silver", "型と重複を整えたもの", "clean"], ["Gold", "集計", "aggregate"]],
      "columnRatios": [1, 2, 1.2], "columnAlign": ["left", "left", "center"], "monoColumns": [3], "headerRows": 1, "headerColumn": true, "zebra": true, "fontSize": 11,
-     "rowHeight": [0.42, 0.4, 0.4, 0.4], "fills": [[3, "all", "ACCENT_SOFT"]]},
+     "rowHeight": [0.42, 0.4, 0.4, 0.4], "backgroundColors": [[3, "all", "ACCENT_SOFT"]]},
     {"type": "stack", "items": [
       {"type": "code", "code": "cd slides\nkumu lint deck.json\nkumu render deck.json --out render", "highlightLines": [2], "fontSize": 11},
       {"type": "code", "title": "ターミナル", "code": "$ kumu --version\n0.1.0\n$ ls render\np-01.webp  p-02.webp  p-03.webp"}]}]}],
- "authorNotes": ["fills の [3, \"all\"] は、見出しの行から数えて 3 行目（Silver）の全部。"]}
+ "authorNotes": ["backgroundColors の [3, \"all\"] は、見出しの行から数えて 3 行目（Silver）の全部。"]}

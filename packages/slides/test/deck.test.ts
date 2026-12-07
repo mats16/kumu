@@ -1,6 +1,7 @@
 // fixtures/slides/<theme>/resolved.json を、specPage と同じ呼び出しで Deck に流し、要求・マスター・presentations.get の形を期待値（fixtures/slides）と比べる。
 import { expect, test } from "bun:test";
 import { compileDeck } from "../src/compile-deck.ts";
+import { INSET } from "../src/consts.ts";
 import { toSvg } from "../src/svg.ts";
 import { matchFx, readFx } from "./fixtures.ts";
 import { replay, THEMES } from "./replay.ts";
@@ -32,4 +33,26 @@ for (const wrapping of ["なし", "見出し", "本文"]) test(`ガントの線�
     expect(centers.length).toBeGreaterThan(0);
     expect(centers.reduce((a: number, b: number) => a + b, 0) / centers.length).toBeCloseTo((ys[row + 1]! + ys[row + 2]!) / 2, 1);
   }
+});
+
+test("近い節目とバーは、同じ行の別の段に回って重ならない", async () => {
+  const marks = [{ at: 2, text: "開始" }, { at: 2.2, text: "要件の確定" }, { at: 2.4, text: "Kickoff MTG" }, { at: 6.8, text: "本番の切り替え" }, { at: 7, text: "公開" }];
+  const page = { apiVersion: "slides/v1", kind: "page", title: "節目", body: [{ type: "gantt", periods: ["10 月", "11 月", "12 月", "1 月", "2 月", "3 月"],
+    rows: [{ name: "使い始め", bars: [{ from: 2, to: 3, text: "移行" }], marks }] }] };
+  const els = (await compileDeck(page, { copyright: "© Example" })).presentation!.slides![0]!.pageElements! as any[];
+  // 節目の文字の枠は edge で四方に INSET ずつ広げてあるので、文字の置ける幅に戻して比べる
+  const rects = new Map<string, number[]>();
+  const textBox = (e: any): any => e.shape?.text ? e : e.elementGroup?.children.map(textBox).find(Boolean);
+  for (const g of els) {
+    const e = g.elementGroup ? textBox(g) : g, m = /^\/body\/0\/rows\/0\/((?:bars|marks)\/\d+)(\/text)?$/.exec(g.odPath ?? "");
+    if (!m) continue;
+    const pad = m[2] ? INSET : 0, t = e.transform, x = t.translateX / 914400, y = t.translateY / 914400;
+    const r = [x + pad, y + pad, x + e.size.width.magnitude * t.scaleX / 914400 - pad, y + e.size.height.magnitude * t.scaleY / 914400 - pad];
+    const o = rects.get(m[1]!);
+    rects.set(m[1]!, o ? [Math.min(o[0]!, r[0]!), Math.min(o[1]!, r[1]!), Math.max(o[2]!, r[2]!), Math.max(o[3]!, r[3]!)] : r);
+  }
+  expect(rects.size).toBe(marks.length + 1);
+  const all = [...rects];
+  for (const [i, [ka, a]] of all.entries()) for (const [kb, b] of all.slice(i + 1))
+    expect([ka, kb, a[0]! < b[2]! && b[0]! < a[2]! && a[1]! < b[3]! && b[1]! < a[3]!]).toEqual([ka, kb, false]);
 });

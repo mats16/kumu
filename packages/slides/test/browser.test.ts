@@ -9,7 +9,8 @@ import { promisify } from "node:util";
 import { compileDeck, localDeck, type CompileOptions, type Presentation } from "../src/compile-deck.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { lint, locate } from "../src/lint.ts";
-import { createRenderer } from "../src/renderer.ts";
+import { iconify, png } from "../src/deck.ts";
+import { createRenderer, iconOf } from "../src/renderer.ts";
 import type { mountViewer } from "../src/viewer.ts";
 
 const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../src");
@@ -267,6 +268,43 @@ test("ID と画像参照の置き換えは、同じ文字列の見出し・本�
   expect(page.svg).toContain("od_0001");
   expect(page.svg).toContain("@IMG0");
   expect(page.notes).toBe("od_0001");
+});
+
+test("アイコン・カード・リストのアイコンは resolveIcon に名前と 6 桁の色で渡り、null なら resolveImage に PNG の URL が渡る", async () => {
+  const c = await compileDeck({ title: "アイコン", body: [
+    { type: "icon", icon: "tabler:cloud", size: 0.4, color: "ACCENT" },
+    { type: "card", icon: "simple-icons:github", title: "取り込む", text: "届いたまま" },
+    { type: "list", items: [{ icon: "tabler:check", text: "項目" }] },
+  ] }, B);
+  const icons: string[] = [], images: string[] = [];
+  const svg = createRenderer({
+    resolveIcon: (name, color) => (icons.push(`${name} ${color}`), name === "tabler:check" ? null : `app-icon://${name}?${color}`),
+    resolveImage: (ref) => (images.push(ref), null),
+  }).renderPage(c.presentation!, 0).svg;
+  expect(icons).toEqual(["tabler:cloud FF3621", "simple-icons:github 303F47", "tabler:check 303F47"]);
+  expect(svg).toContain('href="app-icon://tabler:cloud?FF3621"');
+  expect(svg).toContain('href="app-icon://simple-icons:github?303F47"');
+  expect(images).toEqual([iconify("tabler:check", "303F47")]);
+  // 手元の画像や URL の画像はアイコンにしない
+  expect([iconOf("/img/logo.png"), iconOf(png("https://example.com/a.svg"))]).toEqual([null, null]);
+});
+
+test("通常の画像に指定した色付き Iconify SVG は resolveIcon に渡さない", async () => {
+  const src = "https://api.iconify.design/tabler/cloud.svg?color=%23303F47";
+  const c = await compileDeck({ title: "画像とアイコン", body: [
+    { type: "image", src, w: 1, h: 1 },
+    { type: "icon", icon: "tabler:cloud", size: 0.4 },
+  ] }, B);
+  const icons: string[] = [], images: string[] = [];
+  const svg = createRenderer({
+    resolveIcon: (name, color) => (icons.push(`${name} ${color}`), "app-icon://cloud"),
+    resolveImage: (ref) => (images.push(ref), "app-image://cloud"),
+  }).renderPage(c.presentation!, 0).svg;
+  expect(icons).toEqual(["tabler:cloud 303F47"]);
+  expect(images).toEqual([png(src)]);
+  expect(svg).toContain('href="app-image://cloud"');
+  expect(svg).toContain('href="app-icon://cloud"');
+  expect(iconOf(png(src, 512).replace("output=png", "output=webp"))).toBeNull();
 });
 
 test("同じデッキの masters・layouts・ページサイズ・ページ順を直すと、キャッシュを更新する", async () => {

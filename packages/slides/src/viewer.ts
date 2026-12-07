@@ -7,7 +7,7 @@ import type { Presentation } from "./svg.ts";
 import { missingFonts } from "./webfonts.ts";
 
 export { createRenderer, missingFonts };
-export type { RenderedPage, Renderer } from "./renderer.ts";
+export type { RenderedPage, Renderer, ResolveIcon } from "./renderer.ts";
 export type { Presentation, ResolveImage } from "./svg.ts";
 export type { Diagnostic };
 

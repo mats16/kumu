@@ -4,6 +4,7 @@ export * from "./errors.ts";
 export * from "./json.ts";
 export * from "./origin.ts";
 export * from "./py.ts";
+export * from "./scene.ts";
 export * from "./schema.ts";
 export * from "./text.ts";
 export * from "./budoux.ts";

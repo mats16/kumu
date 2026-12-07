@@ -301,7 +301,7 @@ const SYNONYMS: Record<string, string[]> = {
 export const nearKey = (k: string, keys: string[]): string | undefined => coreNearKey(k, keys, SYNONYMS);
 
 /** o（dict）が schema の (要るキー, 書けるキー) と extra に合うか。合わなければ SourceOrigin 付きの KumuError で止める。 */
-export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o)): asserts o is Obj {
+export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o), publicColors = false): asserts o is Obj {
   const [need, opt] = schema;
   const known: FieldMap = { ...(schema === SPEC_DECK || schema === SPEC_THEME ? {} : { type: "string" }), ...need, ...opt, ...(extra ?? {}) }; // デッキとテーマに型はない
   if (!isDict(o)) throw new KumuError(`${loc}: {…} で書く`, origin);
@@ -316,7 +316,7 @@ export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldM
   const lack = Object.keys(need).filter((k) => !(k in o));
   if (lack.length) throw new KumuError(`${loc}: ${lack.join(", ")} がない`, origin);
   for (const [k, v] of Object.entries(o)) {
-    const t = known[k]!;
+    const t = publicColors && known[k] === "color" ? ROLE_COLOR_NAMES : known[k]!;
     const keyOrigin = origin ? childOrigin(origin, k) : undefined;
     if (t === "nonNegativeInteger" && typeof v === "boolean") throw new KumuError(`${loc}.${k}: true・false は書けない（${Number(v)} に変える。0 はなし、1 は先頭 1 行）`, keyOrigin);
     if (!specOk(v, t)) throw new KumuError(`${loc}.${k}: ${showValue(v)} は書けない（${typeof t === "string" ? SPEC_TYPES[t] : t.join("・")}）`, keyOrigin);

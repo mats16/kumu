@@ -12,7 +12,7 @@ import { compareSkeleton, conform, fidelity, skeleton, textOf } from "./check.ts
 import type { Doc } from "./doc.ts";
 import { build, builtFonts, exportDoc, newDoc } from "./google.ts";
 import { lintDoc, RULES, type Diagnostic } from "./lint.ts";
-import { fromMd, omitMeta, readMd, type MdOpts } from "./md.ts";
+import { fromMd, omitMeta, readMd, type MdOptions } from "./md.ts";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "./theme.ts";
 
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
@@ -67,7 +67,7 @@ function parse(argv: string[]): Args {
   return a;
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
-const mdOpts = (a: Args): MdOpts => ({ themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
+const mdOpts = (a: Args): MdOptions => ({ themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
 const copyright = (a: Args) => one(a, "--copyright") ?? "";
 const say = (s: string) => process.stdout.write(s + "\n");
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w}\n`));

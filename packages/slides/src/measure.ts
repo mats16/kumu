@@ -7,14 +7,14 @@ import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEAD_PT, INSET, NUM, 
 const list = (parts: Parts): Part[] => (typeof parts === "string" ? [parts] : parts);
 const text = (p: Part): string => (typeof p === "string" ? p : p[0]);
 
-export type TextFrameOpts = {
+export type TextFrameOptions = {
   x: number; y: number; w: number; h: number; parts: Parts; size?: number; spacing?: number | null;
   align?: string; fill?: string | null; line?: string | null; kind?: string | null; edge?: boolean; pad?: number | null; wide?: boolean; bullets?: boolean;
 };
 export const bulletIndent = (size: number): { start: number; first: number } => ({ start: size * 1.3, first: size / 2 });
 
 /** Deck.text と衝突判定が共有する、余白・字下げを適用した文字の枠（in）。 */
-export function textFrame(o: TextFrameOpts, metrics: TextMetrics = DEFAULT_TEXT_METRICS) {
+export function textFrame(o: TextFrameOptions, metrics: TextMetrics = DEFAULT_TEXT_METRICS) {
   let { x, y, w, h, spacing = null } = o;
   const { size = 11, align = "START", fill = null, line = null, kind = null, edge = false, pad = null, wide = false } = o;
   const parts = list(o.parts), full = parts.map(text).join("");
@@ -30,7 +30,7 @@ export function textFrame(o: TextFrameOpts, metrics: TextMetrics = DEFAULT_TEXT_
 }
 
 /** 文字の横の占有範囲の見込み。折り返し・両端揃えは段落幅を保守的に使い、縦は指定した枠を保つ。 */
-export function textEnvelope(o: TextFrameOpts & { mono?: boolean; bold?: boolean }, metrics: TextMetrics = DEFAULT_TEXT_METRICS): [number, number, number, number] | null {
+export function textEnvelope(o: TextFrameOptions & { mono?: boolean; bold?: boolean }, metrics: TextMetrics = DEFAULT_TEXT_METRICS): [number, number, number, number] | null {
   const f = textFrame(o, metrics), { size = 11, align = "START" } = o;
   if (o.fill || o.line) return f.ring ?? [f.x, f.y, f.w, f.h];
   if (!f.full) return null; // Deck.text が図形を作らない呼び出しは、障害物にもならない
@@ -93,10 +93,10 @@ export function cardItems(items: [string, string][]): Part[] {
   return parts;
 }
 
-export type CardHOpts = { head?: string | null; body?: Parts | null; items?: [string, string][] | null; step?: number | null; bullets?: boolean; size?: number; least?: boolean; hs?: number | null };
+export type CardHOptions = { head?: string | null; body?: Parts | null; items?: [string, string][] | null; step?: number | null; bullets?: boolean; size?: number; least?: boolean; hs?: number | null };
 
 /** d.card の高さの見込み（in）。 */
-export function cardH(w: number, o: CardHOpts = {}, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
+export function cardH(w: number, o: CardHOptions = {}, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const { head = null, body = null, items = null, step = null, bullets = false, size = 11, least = false } = o;
   const hs = o.hs || size;
   const pt = head ? Math.max(hs, size) : size;

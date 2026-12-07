@@ -205,7 +205,7 @@ export function cells(e: Dict, scheme: Record<string, string> = {}): [Dict | und
   return (e.table?.tableRows ?? []).flatMap((row: Dict) => (row.tableCells ?? []).map((c: Dict) => [c.text, solid(c.tableCellProperties?.tableCellBackgroundFill, scheme)]));
 }
 
-export type SpecimenOpts = {
+export type SpecimenOptions = {
   /** 表紙の日付（YYYY-MM-DD）。既定は今日 */
   today?: string;
   /** Deck の ID の先頭（テストが r0 に固める） */
@@ -223,7 +223,7 @@ const localDate = () => {
 
 /** テーマの見本のページ。テーマの色と部品を一通り、決まりどおりの使い方で置く。表紙・扉のパターン（テーマの cover・divider）も 1 枚ずつ。
  * origin は、色の早見表の出典の行に足す部品。 */
-export async function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOpts = {}): Promise<Deck> {
+export async function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOptions = {}): Promise<Deck> {
   const T = palette(t);
   const ctx = createThemeContext(t, { copyright: o.copyright ?? "", company: o.company ?? "", font: themeFont(t), pages: themePages(name, t) });
   const Y_BODY = snap(ctx.layouts.pageLayouts.page!.body!.y + LEAD_GAP); // 見本の本文のページはリードがある

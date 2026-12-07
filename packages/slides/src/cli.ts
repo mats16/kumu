@@ -9,7 +9,7 @@ import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
-import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
+import { loadDeck, presentationOf, type Loaded, type LoadOptions } from "./engine.ts";
 import { compileToSceneDetailed } from "./layout/compile-scene.ts";
 import { nodeFs } from "./read-node.ts";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "./composer.ts";
@@ -193,7 +193,7 @@ const size = (a: Args): Size => {
   return s as Size;
 };
 
-function loadOpts(a: Args, theme?: string): LoadOpts {
+function loadOpts(a: Args, theme?: string): LoadOptions {
   return { copyright: one(a, "--copyright") ?? "", company: one(a, "--company") ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme,
     ...(a.composer === undefined ? {} : { composer: a.composer }) };
 }
@@ -271,7 +271,7 @@ async function remote(a: Args, pid: string, file: string, fields: string, client
   return { p, mark, own: t ? ([mark!, t] as [string, Dict]) : null, l, o };
 }
 
-function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string> | null {
+function only(a: Args, l: Loaded, mark: string | null, o: LoadOptions): Set<string> | null {
   const files = a.pos.slice(3).filter((f) => f.endsWith(".json"));
   if (!files.length) return null;
   return chosen(files, l.deck, mark, {

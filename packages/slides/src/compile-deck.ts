@@ -4,7 +4,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { rootOrigin } from "@kumu/core/origin";
 import { SCENE_FORMAT, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";
-import type { DeckInput, LoadOpts } from "./engine.ts";
+import type { DeckInput, LoadOptions } from "./engine.ts";
 import { compileToSceneDetailed } from "./layout/compile-scene.ts";
 import { FileInputError, memoryFs, overlayFs, trackingFs, type VirtualFS } from "./read.ts";
 import type { ResolveImage } from "./scene-svg.ts";
@@ -14,8 +14,8 @@ export type { DeckInput, ResolveImage, SceneDeck, SceneDiagnostic, VirtualFS };
 export type Diagnostic = SceneDiagnostic;
 export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "./composer.ts";
 
-export type CompileOptions = Omit<LoadOpts, "run">;
-export type Compiled = {
+export type CompileOptions = Omit<LoadOptions, "run">;
+export type CompileResult = {
   /** 組んだデッキ（SceneDeck<"estimated"> IR）。組めなければ null（diagnostics に json/spec の指摘がある） */
   scene: SceneDeck<"estimated"> | null;
   /** 形の誤り（json/spec）と組むときの警告（json/build）。AST の origin から直接 path・file を付ける */
@@ -35,7 +35,7 @@ export function enrichDiagnostic(d: SceneDiagnostic): SceneDiagnostic {
 
 /** JSON のデッキ（値か、files / fs の中のパス）を SceneDeck<"estimated"> へ組む。
  * ホストのファイルもネットも使わない（fs 未指定時は memoryFs を使い、渡された files だけを読む）。 */
-export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<Compiled> {
+export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<CompileResult> {
   try {
     const { scene } = compileToSceneDetailed(input, { ...o, fs: o.fs ?? memoryFs() });
     const diagnostics = scene.diagnostics.map(enrichDiagnostic);

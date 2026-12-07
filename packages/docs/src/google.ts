@@ -41,7 +41,7 @@ async function footer(did: string, send: Send, name: string, copyright: string, 
     { updateTextStyle: { range: { segmentId: fid, startIndex: 0, endIndex: text.length }, textStyle: { ...font(t.font), fontSize: pt(COPYRIGHT_PT), foregroundColor: color(t.sub) }, fields: "weightedFontFamily,fontSize,foregroundColor" } }]);
 }
 
-export interface BuildOpts {
+export interface BuildOptions {
   /** フッターの著作権表示 */
   copyright: string;
   /** 前に組んだあとの画面での修正と未解決のコメントを確かめない */
@@ -54,7 +54,7 @@ export interface BuildOpts {
 export interface BuildResult { documentId: string; url: string; blocks: number; requests: number; warnings: number }
 
 /** did の本文を、doc の塊に置き換える。force でなければ、先に画面での修正とコメントを確かめる（guard）。 */
-export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildResult> {
+export async function build(did: string, doc: Doc, o: BuildOptions): Promise<BuildResult> {
   needBrand(o.copyright);
   const client = o.client ?? defaultGoogleClient;
   const t = doc.theme;

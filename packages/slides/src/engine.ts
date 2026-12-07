@@ -8,7 +8,7 @@ import type { VirtualFS } from "./read.ts";
 import { nodeFs } from "./read-node.ts";
 import { resolved, type Dict, type Pages } from "./theme.ts";
 
-export type LoadOpts = {
+export type LoadOptions = {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
   copyright: string;
   /** 表紙の左下の社名（"" なら置かない） */
@@ -38,7 +38,7 @@ export type DeckInput = string | Dict | (string | Dict)[];
 
 /** deck.json（か 1 ページの JSON）を解いて組む。Google は呼ばない。
  * input はファイルのパスか、JSON の値そのもの（ページ・ページの並び・デッキ）。値で渡したときは、中のパスと assetsDirs をカレントディレクトリから解く */
-export async function loadDeck(input: DeckInput, o: LoadOpts, attempted?: Set<string>): Promise<Loaded> {
+export async function loadDeck(input: DeckInput, o: LoadOptions, attempted?: Set<string>): Promise<Loaded> {
   const { builder: deck, scene, pages, theme } = compileToSceneDetailed(input, { ...o, fs: o.fs ?? nodeFs() }, attempted, (name, bo) => new Deck(name, { ...bo, run: o.run }));
   deck.scene = scene;
   deck.finish();

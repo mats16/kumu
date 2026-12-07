@@ -79,7 +79,7 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 | 入口 | 中身 | 読むとき |
 |---|---|---|
 | `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`・`assertSceneFormat`、型（`SceneDeck`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
-| `kumu/compile` | `compileDeck`、型（`Compiled`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
+| `kumu/compile` | `compileDeck`、型（`CompileResult`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
 
 組んだデッキ（`compileDeck` の `scene`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
 

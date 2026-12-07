@@ -109,7 +109,7 @@ export type Diagnostic = {
   estimate?: boolean;
 };
 
-export type LintOpts = {
+export type LintOptions = {
   /** デッキのテーマに copyright がないときの著作権表示（組むときの --copyright） */
   copyright?: string;
   /** 行を決める書体の字幅（描くときと同じもの）。なければ字幅の見積もり */
@@ -305,9 +305,9 @@ function tightPad(sh: Dict, b: Box, box: Box | null): string | null {
 }
 
 /** p（presentations.get の形）を点検する。 */
-export const lint = async (p: Dict, o: LintOpts = {}): Promise<Diagnostic[]> => lintIn(p, o);
+export const lint = async (p: Dict, o: LintOptions = {}): Promise<Diagnostic[]> => lintIn(p, o);
 
-function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
+function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const out: Diagnostic[] = [];
   const matched = o.local ? localPages(p, o.local) : new Map<number, [Dict, number]>();
   const hit = (rule: RuleId, page: number, message: string, objectId?: string) => {
@@ -582,7 +582,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
 // ---- Google 固有（保存したデッキの状態） ----
 /** Google のデッキ g の何枚目 → [同じ中身の手元のページ, 手元の何枚目]。同じ中身のページは ID の末尾のハッシュが同じ。
  * 保存済みのファイル名の印があれば、それも照合する。候補が 1 つに決まらないページは入れない。 */
-function localPages(g: Dict, local: NonNullable<LintOpts["local"]>): Map<number, [Dict, number]> {
+function localPages(g: Dict, local: NonNullable<LintOptions["local"]>): Map<number, [Dict, number]> {
   const byHash = new Map<string, [Dict, number][]>();
   (local.deck.slides ?? []).forEach((s: Dict, k: number) => {
     const h = local.hashes[s.objectId];
@@ -603,7 +603,7 @@ function localPages(g: Dict, local: NonNullable<LintOpts["local"]>): Map<number,
 const textOf = (e: Dict): string => cells(e).map(([t]) => paras(t).map(ptext).join("\n")).join("\t");
 
 /** 保存したデッキ g の、組んだ形にないもの: 画面で足したページ・要素、直した文字、build の使わないレイアウトとプレースホルダー、テーマの目印 */
-function googleLayer(g: Dict, local: NonNullable<LintOpts["local"]>, out: Diagnostic[]): void {
+function googleLayer(g: Dict, local: NonNullable<LintOptions["local"]>, out: Diagnostic[]): void {
   const sourcePages = new Map<number, number>();
   const sourceIds = new Map<string, string>();
   const hit = (rule: RuleId, page: number, message: string, objectId?: string) =>

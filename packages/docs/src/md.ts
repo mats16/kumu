@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { Doc, type DocOpts } from "./doc.ts";
+import { Doc, type DocOptions } from "./doc.ts";
 import { mermaidPng } from "./mermaid.ts";
 import { defaultTheme, themeIndex, themeNamed } from "./theme.ts";
 
@@ -105,7 +105,7 @@ export function cells(row: string): string[] {
   return row.split(/(?<!\\)\|/).map((c) => c.trim().replaceAll("\\|", "|").replaceAll("<br>", "\v"));
 }
 
-export interface MdOpts extends Omit<DocOpts, "theme" | "base"> {
+export interface MdOptions extends Omit<DocOptions, "theme" | "base"> {
   /** テーマのファイル（名前はファイルの名前） */
   themeFiles?: string[];
   /** doc.md に theme: がないときのテーマ */
@@ -117,7 +117,7 @@ export interface MdOpts extends Omit<DocOpts, "theme" | "base"> {
 }
 
 /** doc.md を読んで Doc にする。 */
-export function fromMd(path: string, o: MdOpts = {}): Doc {
+export function fromMd(path: string, o: MdOptions = {}): Doc {
   const { meta, body } = readMd(path);
   if (!meta.name) throw new KumuError(`${path} の先頭に name: がない`);
   const apply = o.applyTheme ?? true;

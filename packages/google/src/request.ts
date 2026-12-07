@@ -83,7 +83,7 @@ export class Clock {
   }
 }
 
-export interface RequestOpts {
+export interface RequestOptions {
   raw?: Uint8Array | string; // 本文をそのまま送る（upload）
   ctype?: string;
   binary?: boolean; // バイト列で返す
@@ -173,7 +173,7 @@ export class GoogleClient {
   }
 
   /** JSON を返す（binary なら Uint8Array）。429・5xx・回線のエラーは待って取り直す（POST は送る前に止まったものだけ）。 */
-  async request(method: string, url: string, body?: unknown, opts: RequestOpts = {}): Promise<any> {
+  async request(method: string, url: string, body?: unknown, opts: RequestOptions = {}): Promise<any> {
     const { raw, ctype = "application/json", binary = false, paced = false } = opts;
     const data = raw !== undefined ? raw : body !== undefined && body !== null ? JSON.stringify(body) : undefined;
     const headers: Record<string, string> = { Authorization: `Bearer ${await this.token()}`, "Content-Type": ctype };
@@ -281,7 +281,7 @@ export class GoogleClient {
 
 export const defaultGoogleClient = new GoogleClient();
 
-export const request = (method: string, url: string, body?: unknown, opts: RequestOpts = {}, client: GoogleClient = defaultGoogleClient): Promise<any> =>
+export const request = (method: string, url: string, body?: unknown, opts: RequestOptions = {}, client: GoogleClient = defaultGoogleClient): Promise<any> =>
   client.request(method, url, body, opts);
 export const batch = (pid: string, reqs: unknown[], requiredRevisionId?: string, client: GoogleClient = defaultGoogleClient): Promise<any> =>
   client.batch(pid, reqs, requiredRevisionId);

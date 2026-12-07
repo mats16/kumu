@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { resolveComposer } from "../composer.ts";
-import type { DeckInput, LoadOpts } from "../engine.ts";
+import type { DeckInput, LoadOptions } from "../engine.ts";
 import { memoryFs, overlayFs, readJson } from "../read.ts";
 import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
@@ -13,7 +13,7 @@ import { SceneBuilder } from "./scene-builder.ts";
 /** デッキ入力を SceneDeck<"estimated"> とテーマコンテキスト等へ直接コンパイルする。 */
 export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
   input: DeckInput,
-  o: LoadOpts,
+  o: LoadOptions,
   attempted?: Set<string>,
   makeBuilder: (name: string, bo: ConstructorParameters<typeof SceneBuilder>[1]) => B = (name, bo) => new SceneBuilder(name, bo) as B,
 ): { scene: SceneDeck<"estimated">; builder: B; pages: Obj; theme: string; themeCtx: ThemeContext } {

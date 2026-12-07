@@ -51,7 +51,7 @@ export const png = (url: string, w = 1024): string => "https://wsrv.nl/?" + [["u
 export const imagePx = (path: string): number => readFileSync(path).readUInt32BE(16);
 const isFile = (p: string) => existsSync(p) && statSync(p).isFile();
 
-export interface DocOpts {
+export interface DocOptions {
   theme: Theme;
   /** 図表の題の言語（ja なら「表 1　…」、ほかは「Table 1. …」） */
   lang?: string;
@@ -70,11 +70,11 @@ export class Doc {
   fig = 0;
   tab = 0;
   readonly name: string;
-  readonly o: DocOpts;
+  readonly o: DocOptions;
   readonly theme: Theme;
   readonly lang: string;
   readonly base: string;
-  constructor(name: string, o: DocOpts) {
+  constructor(name: string, o: DocOptions) {
     this.name = name;
     this.o = o;
     this.theme = o.theme;
@@ -173,7 +173,7 @@ export class Doc {
   /** mermaid の図。PNG に描いて図として置く。width を省くと、図の文字が本文と同じ大きさになる幅（本文の幅を超えるなら本文の幅）。 */
   mermaid(code: string, caption: string | null = null, width: number | null = null): void {
     if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("図の幅は、0 より大きい有限の数にする");
-    if (!this.o.mermaid) throw new KumuError("mermaid の図を描く道具を渡していない（DocOpts.mermaid）");
+    if (!this.o.mermaid) throw new KumuError("mermaid の図を描く道具を渡していない（DocOptions.mermaid）");
     const path = this.o.mermaid(code);
     const natural = (imagePx(this.path(path)) / MERMAID_SCALE) * 25.4 / 96; // 文字を本文の大きさで描いたときの幅（mm）
     const w = Math.min(width ? width * this.theme.scale : natural, this.theme.textMm);

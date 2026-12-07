@@ -53,7 +53,7 @@ export type LintResult = {
   bodyChars: number;
   perLine: number;
 };
-export type LintOpts = {
+export type LintOptions = {
   /** テンプレートから書いた文書（doc.md の template: か source:）。節の順はテンプレートが決めるので、冒頭の要旨を見ない */
   template?: boolean;
   /** 組んだときの本文と等幅の書体（build が残したもの） */
@@ -91,7 +91,7 @@ function gdocParas(doc: J): [number, J, number | null, boolean][] {
 }
 
 /** 組んだ文書を点検する。 */
-export function lintDoc(doc: J, o: LintOpts = {}): LintResult {
+export function lintDoc(doc: J, o: LintOptions = {}): LintResult {
   const font = o.font ?? FONT, mono = o.mono ?? MONO_DEFAULT;
   const out: Diagnostic[] = [];
   const hit = (rule: string, message: string) => out.push({ rule, severity: RULES[rule]!.severity, label: RULES[rule]!.label, message });

@@ -60,7 +60,7 @@ export type ThemeContext = {
   readonly metrics: TextMetrics;
 };
 
-export type ThemeContextOpts = {
+export type ThemeContextOptions = {
   copyright?: string;
   company?: string;
   pages?: Dict;
@@ -69,7 +69,7 @@ export type ThemeContextOpts = {
 };
 
 /** テーマの表 t と masters/layouts・ブランド設定から不変の ThemeContext を作る。 */
-export function createThemeContext(t: Theme = {}, o: ThemeContextOpts = {}): ThemeContext {
+export function createThemeContext(t: Theme = {}, o: ThemeContextOptions = {}): ThemeContext {
   const brandCopyright = o.copyright ?? "";
   const brandCompany = o.company ?? "";
   const [colors, copyright, mono] = themeValues(t, brandCopyright);
@@ -361,7 +361,7 @@ export function numberReqs(t: Theme, p: Dict): Dict[] {
   });
 }
 
-export type ContextOpts = {
+export type ContextOptions = {
   themeFiles?: string[];
   title?: string;
   themeFromDeck?: Pick<Pages, "masters" | "layouts">;
@@ -372,7 +372,7 @@ export type ContextOpts = {
 };
 
 /** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。themeFromDeck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts, ThemeContext]。 */
-export function deckContext(name = "navy", o: ContextOpts = {}): [string, Theme, Pages, ThemeContext] {
+export function deckContext(name = "navy", o: ContextOptions = {}): [string, Theme, Pages, ThemeContext] {
   const fs = o.fs ?? defaultFs;
   const t = o.themeFromDeck ? themeFrom(o.themeFromDeck) : loadTheme(name, o.themeFiles, fs);
   if (t === null)

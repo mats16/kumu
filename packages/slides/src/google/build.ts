@@ -160,7 +160,7 @@ export interface Plan {
   rebuilt: number[];
 }
 
-export interface PlanOpts {
+export interface PlanOptions {
   force?: boolean;
   theme?: Theme | null;
   only?: Set<string> | null;
@@ -184,7 +184,7 @@ export function resolveBuild(deck: BuildDeck, tools: DeckTheme, p: any, theme: T
  * force なら、全ページを作り直す。theme があれば、マスターとの違い（themeDiff）を出し、書いたあとの書体で組む。
  * only（ページの名前の集合）を渡すと、ほかのページは前に組んだスライドを残す（中身が変わっていても。そのページへのリンクを作り直すときと、前に組んでいないときは作る）。
  * p は pid を PLAN_FIELDS で読んだもの（読んでいれば、読み直さない）。 */
-export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, o: PlanOpts = {}): Promise<Plan> {
+export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, o: PlanOptions = {}): Promise<Plan> {
   const { force = false, theme = null, only = null } = o;
   const client = o.client ?? defaultGoogleClient;
   let p = o.p;
@@ -322,7 +322,7 @@ export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<
   return unique;
 }
 
-export interface BuildOpts extends PlanOpts {
+export interface BuildOptions extends PlanOptions {
   guarded?: Promise<unknown> | null; // 呼ぶ側が先に始めた guard
   make?: (paths: string[]) => Uint8Array | Promise<Uint8Array>; // 手元の画像の pptx を作る（carry。テストが差し替える）
   warmGet?: (u: string) => Promise<unknown>;
@@ -347,7 +347,7 @@ const quiet = <T>(x: Promise<T>) => { x.catch(() => undefined); return x; }; // 
  * theme を渡すと、確かめたあとでマスターをその値にそろえる（先に書くと、自分の書いたリビジョンを画面での修正と取り違える）。
  * guard と最新の snapshot を確かめてから計画する。画像を運ぶのと URL の先読みは並べ、各書き込みの直前には API のリビジョン条件で共同編集を守る。
  * 戻りは CLI が標準出力に書く 1 行の JSON の中身。 */
-export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: BuildOpts = {}): Promise<BuildResult> {
+export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: BuildOptions = {}): Promise<BuildResult> {
   const { force = false, theme = null, only = null } = o;
   const client = o.client ?? defaultGoogleClient;
   tools.needBrand(deck.copyright);

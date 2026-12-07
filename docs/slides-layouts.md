@@ -383,12 +383,12 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 
 - `kumu lint deck.json --presentation <URL>` は、いつも同じ JSON から手元のデッキを組み、Google のページと対応づけている（`google` の層。build がページの ID の末尾に付ける中身のハッシュ（`pagesOf`）と、ファイル名のキー（`pageNames`）を使う。[lint.md](lint.md)）。
 - 手元の `Deck` に「ページの ID → 版面の名前」（`Deck.pageLayouts`）を持たせる。lint は、Google のページに対応した手元のページの版面で、本文の領域とフッターの検査をする。
-- 今の `lint()` は `Deck` を受け取らない（`LintOpts` は `copyright`・`metrics`・`warnings`・`local`）。そのため、`LintOpts` に `pageLayouts`（手元のページの ID → 版面の名前）を足し、呼ぶところで渡す。
+- 今の `lint()` は `Deck` を受け取らない（`LintOptions` は `copyright`・`metrics`・`warnings`・`local`）。そのため、`LintOptions` に `pageLayouts`（手元のページの ID → 版面の名前）を足し、呼ぶところで渡す。
   - `cli.ts` の lint（123 行あたり）と、`html.ts` の診断（109 行あたり）。どちらも `l.deck` を持っているので、`l.deck.pageLayouts` を渡す。
   - 手元のデッキの lint では、ページの ID がそのまま手元のページの ID なので、表を直接引く。Google のデッキでは、`local` で対応づけた手元のページの ID で引く。
   - 版面の名前から領域を出すときは、**組むときに実際に使った版面とフッターの値**を使う。`markValues(p)`（`p` が持つテーマの目印）からは読まない。
     - 理由: `deckContext()`（`theme.ts`）は、保存したテンプレートの masters・layouts（`--template`）とテーマのファイルを一緒に使うとき、配置はテーマのファイルの値で決める。ところが `p` には、テンプレートを作ったときの目印が残る。テーマのファイルの版面を変えたあとは、`p` の目印の版面が古く、描いた位置と lint の基準が食い違う。
-    - `Deck` に、組んだときの値（`Deck.layoutDefs`。組み込みと合わせた `pageLayouts` と `footer`）を残す。`LintOpts` に `layoutDefs` を足し、`cli.ts` と `html.ts` が `l.deck.layoutDefs` を `pageLayouts` と一緒に渡す。lint は自分の `compile()` の中で動き、組んだときの `state` は残っていないので、値で渡す。
+    - `Deck` に、組んだときの値（`Deck.layoutDefs`。組み込みと合わせた `pageLayouts` と `footer`）を残す。`LintOptions` に `layoutDefs` を足し、`cli.ts` と `html.ts` が `l.deck.layoutDefs` を `pageLayouts` と一緒に渡す。lint は自分の `compile()` の中で動き、組んだときの `state` は残っていないので、値で渡す。
     - Google のデッキの lint でも、手元で組んだときの値を使う。Google のデッキが古いテーマで組まれていれば、テーマの目印の違いは今も `google` の層が知らせる。そのうえで、版面の検査は今の JSON とテーマで組むはずの位置を基準にする。
     - `layoutDefs` を渡さない `lint()`（公開 API）は、`markValues(p)` の `pageLayouts`・`footer` を組み込みと合わせて使う。目印もなければ、組み込みの値を使う。
     - テスト（回帰）: `pageLayouts.page.title` を書いたテーマで、テンプレートを作る（疑似 API）。そのあと、テーマのファイルの `title.y` と `footer` を変える。その状態で、`--template` で保存したテンプレートを使って `lint` と `html` を出し、次の 2 つを確かめる。
@@ -433,7 +433,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `measure.ts` | `bandH(head, sub)` は、結論バンドの文字の幅を `W − 2·BAND_PAD_X` に決めて行数を見積もる。版面の `body.w` を渡せるようにする（`bandH(head, sub, w = W)`）。幅 5.8 in の版面では、今の式の 0.65 in に対して 0.90 in が要る文がある（レビューで確かめた）。`cols()` の既定の `X`・`W` は、版面を使うところから呼ばない（今の呼び出しは `template.ts` だけで、幅を渡している） |
 | `spec/files.ts` | `specPage()` の本文の上端と下端の限りを版面から取る。結論バンドがあるときの下端の限り（164 行あたり）は、`bandH` に `body.w` を渡す。`areas` を領域ごとに `placeItems` で積む |
 | `template.ts` | `measured()` が、パターンの `w`・`tone` だけを書き換え、`pageLayout` などほかのキーを残す。`styles()` のページ番号の枠を `state.footer.pageNumber` で置く（`themeReqs` と同じ関数を使う）。見本のページが版面の値を読む。第 3 段で、テーマの版面ごとに見本のページを足す |
-| `lint.ts` | `BODY_TOP`・`BODY_BOTTOM` を、ページの版面の値にする。`FOOT_TOP` は `footer` から取る。`LintOpts` に `pageLayouts`（ページの ID → 版面の名前）と `layoutDefs`（組んだときの版面とフッターの値）を足す。`cli.ts`・`html.ts` が `l.deck` から渡す。手元のデッキはページの ID で、Google のデッキは対応づけた手元のページの ID で版面を引く。`layoutDefs` がなければ `markValues(p)`、それもなければ組み込みの値を使う（上の「lint がページの版面を知る方法」） |
+| `lint.ts` | `BODY_TOP`・`BODY_BOTTOM` を、ページの版面の値にする。`FOOT_TOP` は `footer` から取る。`LintOptions` に `pageLayouts`（ページの ID → 版面の名前）と `layoutDefs`（組んだときの版面とフッターの値）を足す。`cli.ts`・`html.ts` が `l.deck` から渡す。手元のデッキはページの ID で、Google のデッキは対応づけた手元のページの ID で版面を引く。`layoutDefs` がなければ `markValues(p)`、それもなければ組み込みの値を使う（上の「lint がページの版面を知る方法」） |
 | `google/notes.ts`（第 2 段） | `DECK_FIELDS` のマスターとレイアウトの `pageElements` に `transform,size` を足す（ページ番号の枠の実際の位置を読むため。`PLAN_FIELDS` と CLI の `remote()` も、これで読むようになる） |
 | `google/build.ts`（第 2 段） | `resolveBuild()` で、`footer.pageNumber` があれば、デッキのページ番号の枠の実際の位置と比べ、違う枠を置き直す要求を作る。テーマの差（`themed`）と別に送り、`plan` に出す（「全体のフッター」） |
 | `test/spec.test.ts` | `specSchema()` の比較先を、Python 版の `fixtures/python/schema.json` から `fixtures/slides/schema.json` に移す。移す PR では、中身を Python 版と同じにしておく |

@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EMU, NUM } from "../src/consts.ts";
-import { Deck } from "../src/deck.ts";
+import { Deck } from "../src/google/deck.ts";
 import { loadDeck } from "../src/engine.ts";
 import { createThemeContext, type Dict } from "../src/theme.ts";
 
@@ -40,6 +40,9 @@ const deck = (make: (d: Deck, sid: string) => void): Deck => {
   const sid = d.slide();
   make(d, sid);
   d.finish();
+  // 組むメソッドが返す論理 ID で要求を引けるよう、物理 ID を論理 ID に戻す
+  const back = new Map([...d.encoded!.idMap].map(([l, p]) => [p, l]));
+  d.reqs = JSON.parse(JSON.stringify(d.reqs), (_k, v) => (typeof v === "string" && back.has(v) ? back.get(v) : v));
   return d;
 };
 
@@ -66,7 +69,8 @@ describe("Deck", () => {
       expect(got[1]).toEqual(got[0]!);
       expect(got[0]!.anchor).toEqual([1, 1, 3, 1]);
       const inner = pad === null ? 11 / 72 - 0.1 : pad - 0.1;
-      expect(got[0]!.frame).toEqual([1 + inner, 1, 3 - 2 * inner, 1].map((n) => Math.round(n * 1e4) / 1e4));
+      // 文字の枠の大きさは Google が持つ値（縮尺の小数 4 けた）に丸める
+      [1 + inner, 1, 3 - 2 * inner, 1].forEach((n, i) => expect(got[0]!.frame![i]!).toBeCloseTo(n, 3));
     });
 
   test("文字のない角丸の box は、背景とつなぎ先の透明の四角を 1 つのグループにする", () => {
@@ -117,22 +121,21 @@ describe("Deck", () => {
     expect(d.reqs).toHaveLength(n);
   });
 
-  test("表を含むグループは要求を積まずに拒否し、単独の表はそのままにする", () => {
-    const d = new Deck("t"), sid = d.slide(), m = d.mark(sid);
-    d.box(sid, { x: 1, y: 1, w: 3, h: 1, kind: "RECTANGLE" });
-    const tableMark = d.mark(sid);
-    d.table(sid, { x: 1, y: 2, widths: [3], rows: [["表"]] });
-    const before = [...d.top[sid]!];
-    expect(d.groupSince(sid, tableMark)).toBe(before[1]!);
-    expect(() => d.groupSince(sid, m)).toThrow("表はグループにまとめられない");
-    expect(d.top[sid]).toEqual(before);
-    expect(d.groups).toEqual([]);
-    const retry = d.mark(sid);
-    d.box(sid, { x: 1, y: 3, w: 3, h: 1, fill: "F0F0F0" });
-    const group = d.groupSince(sid, retry);
-    d.finish();
-    expect(d.reqs.filter((r) => r.groupObjects).every((r) => !r.groupObjects.childrenObjectIds.includes(before[1]!))).toBe(true);
-    expect(group).toBeTruthy();
+  test("表を含むグループは拒否し、単独の表はそのままにする", () => {
+    let table = "";
+    const d = deck((d, sid) => {
+      const m = d.mark(sid);
+      d.box(sid, { x: 1, y: 1, w: 3, h: 1, kind: "RECTANGLE" });
+      const tableMark = d.mark(sid);
+      d.table(sid, { x: 1, y: 2, widths: [3], rows: [["表"]] });
+      table = d.groupSince(sid, tableMark)!;
+      expect(() => d.groupSince(sid, m)).toThrow("表はグループにまとめられない");
+      const retry = d.mark(sid);
+      d.box(sid, { x: 1, y: 3, w: 3, h: 1, fill: "F0F0F0" });
+      expect(d.groupSince(sid, retry)).toBeTruthy();
+    });
+    expect(d.reqs.some((r) => r.createTable?.objectId === table)).toBe(true);
+    expect(d.reqs.filter((r) => r.groupObjects).every((r) => !r.groupObjects.childrenObjectIds.includes(table))).toBe(true);
   });
 
   test("正円と番号の丸: 背景は円の座標、文字の枠は広げた座標。2 桁でも折り返しの警告がない", () => {

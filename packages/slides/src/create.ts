@@ -14,10 +14,11 @@ import {
   RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, TONES, W, X,
 } from "./consts.ts";
 import { LEAD_GAP, layoutDefs, snap } from "./layouts.ts";
-import { Deck, makeDeck } from "./deck.ts";
+import { Deck, makeDeck } from "./google/deck.ts";
 import { build, type BuildResult } from "./google/build.ts";
 import { defaultGoogleClient, folderId, GSLIDES, PPTX, SLIDES, trash, upload, type GoogleClient } from "@kumu/google";
 import { deckThemeTools } from "./google/tools.ts";
+import { nodeFs } from "./read-node.ts";
 import { cols } from "./measure.ts";
 import {
   createThemeContext, isBlank, loadTheme, numberStyle, numberTransform, placeholders, themeFixed, themeFrom, themeNames, themePages, themeReqs, themeSlots, type Dict, type Theme,
@@ -58,7 +59,7 @@ export function themePairs(t: Theme): Pair[] {
 }
 /** テーマ name の表。ファイルがなければ止める。themeFiles はワークスペースのテーマのファイル。 */
 export function theme(name: string, themeFiles: string[] = []): Theme {
-  const t = loadTheme(name, themeFiles);
+  const t = loadTheme(name, themeFiles, nodeFs());
   if (t === null) throw new KumuError(`テーマ ${name} のファイルがない（ある: ${themeNames(themeFiles).join(", ")}）。テーマのファイル ${name}.json を書いて themeFiles で渡す`);
   return t;
 }

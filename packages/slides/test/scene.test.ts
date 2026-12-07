@@ -1,5 +1,6 @@
 // 行を engine（scene.ts）で決め、CLI・ブラウザー・Google で同じ行にする（#6）。書体のファイルの字幅、使う字だけの WOFF2、保存したテンプレート。
 import { describe, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,8 +18,11 @@ import { inspect } from "../src/google/pages.ts";
 import { deckFonts, htmlSlides, imageResolver, toHtml } from "../src/html.ts";
 import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "../src/raster.ts";
 import { Faces, layoutText, weight } from "../src/scene.ts";
-import { breakLines } from "../src/breaks.ts";
+import { breakLines } from "../src/engine.ts";
 import { toSvg, type Presentation } from "../src/svg.ts";
+import { Faces as SceneFaces, resolveTextLayout, type SceneDeck } from "@kumu/core/scene";
+import { fromGooglePresentation } from "../src/google/encode.ts";
+import { renderScenePageToSvg } from "../src/scene-svg.ts";
 import { loadTheme, themePages } from "../src/theme.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -165,11 +169,11 @@ assert.ok(existsSync(${JSON.stringify(join(dir, "render/p-01.webp"))}));
   }
 }, 60_000);
 
-const decks: Record<string, [Presentation, string[]]> = {};
+const decks: Record<string, SceneDeck> = {};
 const load = async (name: string) => {
   if (!decks[name]) {
     const l = await loadDeck(join(ROOT, "fixtures", name, "deck.json"), B);
-    decks[name] = [presentationOf(l) as Presentation, l.deck.images];
+    decks[name] = l.deck.scene!;
   }
   return decks[name]!;
 };
@@ -223,7 +227,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
     expect([...used].sort()).toEqual(["Cascadia Mono:400", "Noto Sans JP:700"]);
     expect(svg).toContain(`font-family="'Noto Sans JP'" font-size="14" font-weight="700"`);
     expect(() => checkFonts(used, available)).not.toThrow();
-    expect((await renderImages(p, { fonts: available, size: "small" })).length).toBe(1);
+    expect((await renderImages(fromGooglePresentation(p), { fonts: available, size: "small" })).length).toBe(1);
     const metrics: Metrics[] = [{ family: "Body", weight: 400, upem: 1000, ascent: 800, descent: 200, lineGap: 0, widths: { A: 500 } }];
     const bullet = { textElements: [{ paragraphMarker: { style: {}, bullet: {} } }, { textRun: { content: "A", style: { fontFamily: "Body" } } }] };
     const marks = new Set<string>();
@@ -249,10 +253,12 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       const png = readFileSync(join(ROOT, "fixtures/compare/parity/medium/p-03.png"));
       for (const page of [999, 1000]) writeFileSync(join(refs, `p-${page}.png`), png);
       await expect(main(["compare", file, "--google", refs, "--out", join(dir, "compare"), ...flags])).rejects.toThrow("ページ 999, 1000 は手元のデッキにない（21 ページ）");
-      const l = await loadDeck(file, B), p = presentationOf(l) as Presentation; // 表紙だけが読めない書体を使う
-      p.slides![0]!.pageElements!.push(box("brand", 200, textOf([["Brand", { fontFamily: "Unavailable Cover Face" }]])) as never);
-      expect((await deckFonts(join(ROOT, "tmp/fonts"), l, p, [3])).length).toBeGreaterThan(0);
-      await expect(deckFonts(join(ROOT, "tmp/fonts"), l, p, [1])).rejects.toThrow("Unavailable Cover Face");
+      const scene = (await loadDeck(file, B)).deck.scene!; // 表紙だけが読めない書体を使う
+      const brand = { kind: "text", id: "brand", rect: { x: 0, y: 0, w: 200, h: 100 }, valign: "TOP", lines: undefined,
+        paragraphs: [{ align: "START", lineSpacing: 100, runs: [{ text: "Brand", fontFamily: "Unavailable Cover Face", fontSize: 14, color: { hex: "000000" } }] }] } as const;
+      const covered = { ...scene, pages: scene.pages.map((pg, i) => (i ? pg : { ...pg, nodes: [...pg.nodes, brand] })) } as SceneDeck;
+      expect((await deckFonts(join(ROOT, "tmp/fonts"), covered, [3])).length).toBeGreaterThan(0);
+      await expect(deckFonts(join(ROOT, "tmp/fonts"), covered, [1])).rejects.toThrow("Unavailable Cover Face");
     } finally {
       console.log = print;
       globalThis.fetch = realFetch;
@@ -281,8 +287,8 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       ["parity", 20, ["AWS の Tableau", "アプリケーション", "プラットフォーム", "AWS の Tableau", "アプリケーション", "プラットフォーム", "AWS の Tableau", "アプリケーション", "プラットフォーム"]],
     ];
     for (const [name, page, lines] of want) {
-      const [p] = await load(name);
-      const got = svgLines(toSvg(p, page - 1, { metrics: fontMetrics(fonts) })).map((s) => s.trimEnd());
+      const p = await load(name);
+      const got = svgLines(renderScenePageToSvg(p, page - 1, { metrics: fontMetrics(fonts) })).map((s) => s.trimEnd());
       const at = got.indexOf(lines[0]!);
       expect({ name, page, lines: got.slice(at, at + lines.length) }).toEqual({ name, page, lines });
     }
@@ -295,17 +301,17 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       if (!r.success) throw new Error(r.logs.map(String).join("\n"));
       const module = `data:text/javascript;base64,${Buffer.from(await r.outputs[0]!.text()).toString("base64")}`;
       for (const name of ["parity", "samples", "corpus/1"]) {
-        // index.html と同じく、CLI が行の切れ目に \v を入れた presentation を渡す（htmlSlides）
+        // index.html と同じく、CLI が書体のファイルで行を決めた SceneDeck を渡す（htmlScene）。Google に送る要求には行の切れ目に \v を入れる
         const l = await loadDeck(join(ROOT, "fixtures", name, "deck.json"), B);
         breakLines(l, fontMetrics(fonts));
-        const p = presentationOf(l) as Presentation;
+        const p = resolveTextLayout(l.deck.scene!, new SceneFaces(fontMetrics(fonts)));
         const style = /<style>([^]*?)<\/style>/.exec(toHtml(p, { fonts }))![1]!; // index.html と同じ @font-face（使う字だけの WOFF2）
         const html = join(dir, `${name.replace("/", "-")}.html`);
         writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>${style}</style><script type="application/json" id="deck">${JSON.stringify(p).replace(/</g, "\\u003c")}</script><script type="module">
 import { createRenderer } from "${module}";
 const deck = JSON.parse(document.getElementById("deck").textContent), r = createRenderer({ webFonts: false }), out = document.createElement("pre");
 out.id = "lines";
-const reasons = await r.ready(deck), t0 = performance.now(), pages = deck.slides.map((_, i) => r.renderPage(deck, i));
+const reasons = await r.ready(deck), t0 = performance.now(), pages = deck.pages.map((_, i) => r.renderPage(deck, i));
 out.textContent = JSON.stringify({ reasons, ms: performance.now() - t0, warnings: pages.flatMap((pg) => pg.warnings), svgs: pages.map((pg) => pg.svg) });
 document.body.append(out);
 </script>`);
@@ -313,12 +319,12 @@ document.body.append(out);
           "--virtual-time-budget=20000", "--dump-dom", pathToFileURL(html).href], { timeout: 120_000, maxBuffer: 64 << 20 });
         const got = JSON.parse(/<pre id="lines">([^]*?)<\/pre>/.exec(stdout)![1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
         expect({ name, reasons: got.reasons, warnings: got.warnings.filter((w: string) => w.includes("書体")) }).toEqual({ name, reasons: {}, warnings: [] });
-        const diff = p.slides!.flatMap((_, i) => {
-          const cli = svgLines(toSvg(p, i, { metrics: fontMetrics(fonts) })), web = svgLines(got.svgs[i]);
+        const diff = p.pages.flatMap((_, i) => {
+          const cli = svgLines(renderScenePageToSvg(p, i, { metrics: fontMetrics(fonts) })), web = svgLines(got.svgs[i]);
           return JSON.stringify(cli) === JSON.stringify(web) ? [] : [{ page: i + 1, cli: cli.filter((l) => !web.includes(l)), web: web.filter((l) => !cli.includes(l)) }];
         });
-        console.log(`${name}: ${p.slides!.length} ページを ${Math.round(got.ms)} ms で測って描いた`);
-        if (name === "corpus/1") expect(p.slides!.some((s) => JSON.stringify(s).includes("\\u000b"))).toBe(true);
+        console.log(`${name}: ${p.pages.length} ページを ${Math.round(got.ms)} ms で測って描いた`);
+        if (name === "corpus/1") expect(l.requests.some((r) => JSON.stringify(r).includes("\\u000b"))).toBe(true);
         expect({ name, diff }).toEqual({ name, diff: [] });
       }
     } finally {
@@ -330,7 +336,8 @@ document.body.append(out);
     const file = join(ROOT, "fixtures/parity/arch_dark.json");
     const o = { ...B, run: "r0", fontsDir: join(ROOT, "tmp/fonts") };
     // 指摘の場所とページのファイルだけは、パスならファイル名、値なら spec で示す（値ならファイルはない）
-    const strip = (h: string): string => h.replace(/"where":"[^"]*"/g, "").replace(/,"(?:file|odFile)":"[^"]*"/g, "");
+    // 場所（where・file）と、ファイル名から付けるページの名前（pageName）は、パスと値で違う
+    const strip = (h: string): string => h.replace(/,"(?:where|file|pageName)":"[^"]*"/g, "").replace(/"(?:where|file|pageName)":"[^"]*",?/g, "");
     const byPath = await htmlSlides(file, o), byValue = await htmlSlides(JSON.parse(readFileSync(file, "utf8")), o);
     expect(byPath).toContain(`"where":"${file}`);
     expect(byValue).toContain('"where":"spec.');
@@ -339,7 +346,7 @@ document.body.append(out);
 
   test("並行して別のデッキを組んでも、HTML は自身のページで使う書体だけを取る", async () => {
     const input = { apiVersion: "slides/v1", kind: "page", title: "コード", body: [{ type: "code", code: "echo hello" }] };
-    const other = themePages("navy", { ...loadTheme("navy")!, mono: "Roboto Mono" });
+    const other = themePages("navy", { ...loadTheme("navy", [], nodeFs())!, mono: "Roboto Mono" });
     const [html] = await Promise.all([
       htmlSlides(input, { ...B, fontsDir: join(ROOT, "tmp/fonts") }),
       loadDeck({ ...input, body: [] }, { ...B, themeFromDeck: other }),
@@ -363,7 +370,7 @@ document.body.append(out);
       ]);
       const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!);
       for (const path of [only, override, disk]) expect(data.images[path]).toBe(`data:image/png;base64,${png.toString("base64")}`);
-      const resolve = await imageResolver(data.deck, [disk]);
+      const resolve = await imageResolver(data.deck);
       expect(resolve(only)).toBeNull();
       expect(resolve(disk)).toBe(data.images[disk]);
     } finally {
@@ -372,8 +379,8 @@ document.body.append(out);
   }, 120_000);
 
   test("index.html には使う字だけの WOFF2 を埋め込み、絞る前と同じに描く", async () => {
-    const [p, images] = await load("parity");
-    const html = toHtml(p, { fonts, resolveImage: await imageResolver(p, images) });
+    const p = await load("parity"), resolveImage = await imageResolver(p);
+    const html = toHtml(p, { fonts, resolveImage });
     const faces = [...html.matchAll(/src:url\(data:font\/woff2;base64,([^)]+)\) format\('woff2'\)/g)].map((m) => Buffer.from(m[1]!, "base64"));
     expect(faces.length).toBe(fonts.length);
     for (const f of faces) expect(f.subarray(0, 4).toString("latin1")).toBe("wOF2");
@@ -383,7 +390,7 @@ document.body.append(out);
     const used = new Set([...JSON.stringify(p), "●"]);
     const small = fonts.map((f) => ({ ...f, data: toSfnt(subsetTables(f.data, used)!) }));
     for (const i of [0, 2, 4, 7, 9]) {
-      const svg = toSvg(p, i, { metrics: fontMetrics(fonts), resolveImage: await imageResolver(p, images) });
+      const svg = renderScenePageToSvg(p, i, { metrics: fontMetrics(fonts), resolveImage });
       const [a, b] = await Promise.all([rasterPixels(svg, { size: [800, 450], fonts }), rasterPixels(svg, { size: [800, 450], fonts: small })]);
       expect({ page: i + 1, same: Buffer.compare(Buffer.from(a.rgba), Buffer.from(b.rgba)) === 0 }).toEqual({ page: i + 1, same: true });
     }
@@ -394,7 +401,7 @@ describe("inspect", () => {
   test("pageSize・masters・layouts・slides と画像・ページの画像を書き、一時 URL を残さない", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-inspect-"));
     const png = new Uint8Array(readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png")));
-    const pages = themePages("navy", loadTheme("navy")!);
+    const pages = themePages("navy", loadTheme("navy", [], nodeFs())!);
     pages.layouts[0]!.pageElements.push({ objectId: "deco", image: { contentUrl: "https://image.invalid/deco?token=secret" } });
     const slides = [{ objectId: "s1", pageElements: [{ objectId: "logo", image: { contentUrl: "https://image.invalid/logo?token=secret" } }] }]; // ページに直接置いたロゴ
     try {

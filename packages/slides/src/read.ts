@@ -1,6 +1,5 @@
 // 組むときに読むファイル（ページの JSON、コード、手元の画像、テーマ（とその画像）、asset）。
-// モジュールグローバル状態を持たず、VirtualFS を引数で受け取る。
-import { basename, cwd, dirname, isAbsolute, join, readFilePath, readFileSync, realpathSync, resolve, statSync } from "#host";
+// モジュールグローバル状態を持たず、VirtualFS を引数で受け取る。Node API（node:fs 等）は持たない（Node 用は read-node.ts）。
 import { KumuError } from "@kumu/core/errors";
 
 export type FileIdentity = { entry: string; target: string };
@@ -42,38 +41,22 @@ const normPosix = (p: string): string => {
   return out.join("/");
 };
 
-/** ホストのファイルシステム（#host 経由。ブラウザー向けバンドルでは host-browser.ts に解決され常に ENOENT）。 */
-export function nodeFs(): VirtualFS {
-  return {
-    cwd,
-    resolve,
-    join,
-    dirname,
-    basename,
-    isAbsolute,
-    exists(p: string): boolean {
-      try {
-        return statSync(p).isFile();
-      } catch {
-        return false;
-      }
-    },
-    readText(p: string): string {
-      return readFileSync(p, "utf8");
-    },
-    readBytes(p: string): Uint8Array {
-      return readFileSync(p);
-    },
-    textSource(p: string): { file: string; read(): string } {
-      return { file: readFilePath(p), read: () => readFileSync(p, "utf8") };
-    },
-    identity(p: string): FileIdentity {
-      return {
-        entry: `host:${join(realpathSync.native(dirname(p)), basename(p))}`,
-        target: `host:${realpathSync.native(p)}`,
-      };
-    },
-  };
+/** 環境非依存の basename（POSIX・Windows 区切り両対応）。 */
+export function pathBasename(p: string): string {
+  const s = p.replace(/[\\/]+$/, "");
+  const i = Math.max(s.lastIndexOf("/"), s.lastIndexOf("\\"));
+  return i >= 0 ? s.slice(i + 1) : s;
+}
+
+/** 環境非依存の深い等価比較（JSON 値用）。 */
+export function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+  }
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
 /** メモリ上の仮想ファイルシステム（POSIX パス、ホスト FS には一切触れない）。 */
@@ -93,10 +76,7 @@ export function memoryFs(files: Record<string, string | Uint8Array> = {}, root =
       const i = p.replace(/\/+$/, "").lastIndexOf("/");
       return i > 0 ? p.slice(0, i) : i === 0 ? "/" : ".";
     },
-    basename: (p: string): string => {
-      const s = p.replace(/\/+$/, "");
-      return s.slice(s.lastIndexOf("/") + 1);
-    },
+    basename: pathBasename,
     isAbsolute: abs,
     exists: (p: string): boolean => map.has(res(p)),
     readText: (p: string): string => {
@@ -177,10 +157,9 @@ export function trackingFs(base: VirtualFS, attempted: Set<string>): VirtualFS {
   return overlayFs(base, undefined, attempted);
 }
 
-/** 既定のホスト FS（不変・状態なし）。 */
-export const defaultFs: VirtualFS = nodeFs();
+/** 既定の空仮想 FS（ホスト FS を読む場合は nodeFs() を明示的に渡す）。 */
+export const defaultFs: VirtualFS = memoryFs();
 
-/** 仮想ファイルは正規化したキー、ディスクは symlink/.. を含む読込パスを保ち、同じ選択で中身を読む。 */
 export function textSource(p: string, fs: VirtualFS = defaultFs): { file: string; read(): string } {
   return fs.textSource(p);
 }
@@ -189,7 +168,6 @@ export function readText(p: string, fs: VirtualFS = defaultFs): string {
   return fs.readText(p);
 }
 
-/** 読込済みの出典を比べる。親は OS が解き、末尾のファイル別名とその実体を区別する。診断用のパスは変えない。 */
 export function fileIdentity(p: string, fs: VirtualFS = defaultFs): FileIdentity {
   return fs.identity(p);
 }

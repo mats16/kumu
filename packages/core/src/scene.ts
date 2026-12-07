@@ -24,7 +24,7 @@ export type ResolvedColor = {
 export type TextLink =
   | { readonly url: string }
   | { readonly pageId: string }
-  | { readonly pageIndex: number }
+  | { readonly pageIndex: number } // 0 始まり
   | { readonly pageName: string };
 
 export type TextRun = {
@@ -49,6 +49,8 @@ export type TextParagraph = {
   readonly bullet?: boolean;
   readonly indentStart?: number; // pt
   readonly indentFirstLine?: number; // pt
+  /** 段落を閉じる改行の字の書式（Google は改行にも文字の書式を持つ。書かなければ枠の基準の書式） */
+  readonly end?: Omit<TextRun, "text">;
 };
 
 export type ResolvedPiece = {

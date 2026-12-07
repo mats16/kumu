@@ -1,6 +1,7 @@
 // lint（#7）。規則ごとに指摘のページを期待値（fixtures/lint/expected。KUMU_WRITE_FIXTURES=1 で書き直す）と比べる。
 // 見本は正常（fixtures/python/<テーマ>/local.json）と異常（fixtures/lint/cases.json・chapters.json）。字幅の見積もり（metrics なし）で見る。
 import { describe, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/cli.ts";
@@ -9,7 +10,7 @@ import { deckThemeTools } from "../src/google/tools.ts";
 import { fetchFonts } from "../src/raster.ts";
 import { join } from "node:path";
 import { toSvg } from "../src/svg.ts";
-import { makeDeck } from "../src/deck.ts";
+import { makeDeck } from "../src/google/deck.ts";
 import { deckContext, loadTheme, resolved } from "../src/theme.ts";
 import { structureDiff } from "../src/compare.ts";
 import { pagesOf, resolveBuild } from "../src/google/build.ts";
@@ -143,7 +144,8 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-    const html = toHtml(presentationOf(l), { fonts: [], diagnostics: ds });
+    const { scene } = await import("../src/layout/compile-scene.ts").then((m) => m.compileToSceneDetailed(join(ROOT, "fixtures/samples/deck.json"), { ...OPTS, fs: nodeFs() }));
+    const html = toHtml(scene, { fonts: [], diagnostics: ds });
     const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/u.exec(html)![1]!);
     expect(data.diagnostics).toEqual(JSON.parse(JSON.stringify(ds)));
   });
@@ -200,7 +202,7 @@ test("PT の移動と、単位の違うグループの変形を合成して境�
 
 test("後のページの部品が増えても、前のページのフッターの手直しを見つける", async () => {
   const build = async (extra: boolean, run: string) => {
-    const [, , pages, theme] = deckContext("navy", { copyright: "© Example", company: "Example" });
+    const [, , pages, theme] = deckContext("navy", { fs: nodeFs(), copyright: "© Example", company: "Example" });
     const deck = makeDeck((d) => {
       d.page({ title: "前のページ" });
       const sid = d.page({ title: "後のページ" });
@@ -258,7 +260,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       const blank = target.layouts.find((x: any) => x.layoutProperties.displayName === "Content E - Blank");
       expect(blank).toBeDefined();
       blank.objectId = "copied_blank";
-      const { reqs } = resolveBuild(l.deck as never, deckThemeTools, target, [theme, loadTheme(theme)!]);
+      const { reqs } = resolveBuild(l.deck as never, deckThemeTools, target, [theme, loadTheme(theme, [], nodeFs())!]);
       const [, hashes] = pagesOf(l.deck as never, reqs);
       const [, localHashes] = pagesOf(l.deck as never, l.requests as never);
       expect(hashes[l.deck.slides[0]!]).not.toBe(localHashes[l.deck.slides[0]!]);

@@ -1,6 +1,6 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。
 import { KumuError } from "@kumu/core/errors";
-import { getOrigin, setOrigin } from "@kumu/core/origin";
+import { descendOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { defaultFs, FileInputError, type VirtualFS } from "../read.ts";
 import { fsum, roundHalfEven, strip, sum } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";
@@ -89,40 +89,8 @@ const pairs = <T,>(xs: T[]): [T, T][] => xs.slice(1).map((q, i) => [xs[i]!, q]);
 const outline = (e: Obj, w: number, h: number): Obj =>
   e.shape === undefined ? {} : e.shape === "pill" ? { kind: "ROUND_RECTANGLE", radius: Math.min(w, h) / 2 } : { kind: SHAPES[deckShape(e.shape)] };
 
-/** 手元の画像の幅 / 高さ（PNG・GIF・JPEG・SVG）。読めなければ null。 */
-export function imageRatio(path: string, fs: VirtualFS = defaultFs): number | null {
-  const b = fs.readBytes(path);
-  const latin1 = (i: number, j: number): string => String.fromCharCode(...b.subarray(i, j));
-  const be = (i: number, n: number): number => b.subarray(i, i + n).reduce((a, x) => a * 256 + x, 0), le = (i: number, n: number): number => b.subarray(i, i + n).reduceRight((a, x) => a * 256 + x, 0);
-  let w: number, h: number;
-  if (latin1(0, 8) === "\x89PNG\r\n\x1a\n") [w, h] = [be(16, 4), be(20, 4)];
-  else if (["GIF87a", "GIF89a"].includes(latin1(0, 6))) [w, h] = [le(6, 2), le(8, 2)];
-  else if (b[0] === 0xff && b[1] === 0xd8) {
-    let i = 2;
-    w = 0;
-    h = 0;
-    while (i + 9 < b.length && b[i] === 0xff) {
-      if (b[i + 1] === 0xff) { // 印の前の詰めの FF
-        i += 1;
-        continue;
-      }
-      if (b[i + 1]! >= 0xc0 && b[i + 1]! <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[i + 1]!)) { // SOF の印に高さと幅がある
-        [h, w] = [be(i + 5, 2), be(i + 7, 2)];
-        break;
-      }
-      i += 2 + be(i + 2, 2);
-    }
-    if (!w) return null;
-  } else {
-    const head = latin1(0, 4096);
-    const m = /viewBox="[\d.\-]+[ ,]+[\d.\-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(head);
-    const mw = /<svg[^>]*\swidth="([\d.]+)(?:px)?"/.exec(head), mh = /<svg[^>]*\sheight="([\d.]+)(?:px)?"/.exec(head);
-    if (m) [w, h] = [Number(m[1]), Number(m[2])];
-    else if (mw && mh) [w, h] = [Number(mw[1]), Number(mh[1])]; // viewBox のない SVG
-    else return null;
-  }
-  return h ? w / h : null;
-}
+import { imageRatio } from "./image-meta.ts";
+export { imageRatio };
 
 export class SpecPage {
   out: Obj[] = []; // 解いた形
@@ -164,11 +132,15 @@ export class SpecPage {
   /** Deck の呼び出しを解いた形に足す。 */
   emit(call: string, loc: string, e: Obj | null, kw: Obj): void {
     const entry: Obj = { call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) };
-    const orig = (e ? getOrigin(e) : undefined) ?? this.activeOrigin;
+    const active = this.active;
+    const orig = (e ? getOrigin(e) : undefined)
+      ?? (active && loc.startsWith(active.loc) ? descendOrigin(active.origin, loc.slice(active.loc.length), active.json) : this.activeOrigin);
     if (orig) setOrigin(entry, orig);
     this.out.push(entry);
   }
-  activeOrigin?: import("@kumu/core/origin").SourceOrigin;
+  /** 置いている部品の origin（部品が組む図形に、書いた場所を付ける） */
+  activeOrigin?: SourceOrigin;
+  private active?: { origin: SourceOrigin; loc: string; json: Obj };
 
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
@@ -1123,7 +1095,7 @@ export class SpecPage {
     if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? this.env.png(s) : s;
     if (this.base === null) throw new KumuError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）と画像を置いて組み直す`);
     const path = this.env.fs.resolve(this.base, s); // 手元の画像は、JSON のファイルのあるフォルダから
-    if (!this.env.fs.exists(path)) throw new KumuError(`${loc}（image）: 画像がない: ${path}`);
+    if (!this.env.fs.exists(path)) throw new KumuError(`${loc}（image）: 画像がない: ${path}`, getOrigin(e) ?? this.activeOrigin);
     return path;
   }
 
@@ -1233,10 +1205,10 @@ export class SpecPage {
   }
 
   place(e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
-    const prev = this.activeOrigin;
+    const prev = this.activeOrigin, prevActive = this.active;
     const orig = getOrigin(e);
-    if (orig) this.activeOrigin = orig;
-    try { this.placeInner(e, x, y, w, h, loc); } finally { this.activeOrigin = prev; }
+    if (orig) { this.activeOrigin = orig; this.active = { origin: orig, loc, json: e }; }
+    try { this.placeInner(e, x, y, w, h, loc); } finally { this.activeOrigin = prev; this.active = prevActive; }
   }
 
   private placeInner(e: Obj, x: number, y: number, w: number, h: number, loc: string): void {

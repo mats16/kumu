@@ -1,5 +1,5 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
-import { basename } from "#host";
+import { pathBasename as basename } from "../read.ts";
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { codePoints, roundHalfEven } from "@kumu/core/py";
@@ -90,7 +90,7 @@ export interface SpecDeck {
 }
 
 /** spotlight のページで強調する部品の id と、それを書いた場所 */
-export type Spot = { focus: string[]; separate: boolean; margin: number; text?: string; fontSize: number; loc: string; sources: SpecSources };
+export type Spot = { focus: string[]; separate: boolean; margin: number; text?: string; fontSize: number; loc: string; sources: SpecSources; origin?: SourceOrigin };
 /** spotlight の穴の、部品からの余白の既定（in）。separate の穴どうしの間がこれより狭くなれば、両方を囲む 1 つの穴にする（細い覆いの帯は見づらい） */
 const SPOT_PAD = 0.3, SPOT_MERGE = 0.3;
 /** 穴（[左, 上, 右, 下] in）のうち、間が SPOT_MERGE より狭いものを、囲む 1 つの穴にまとめる */
@@ -192,7 +192,7 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     const pOrigin = getOrigin(p);
     const merged = { ...page, ...(has(body, "speakerNotes") ? { speakerNotes: body.speakerNotes } : {}) };
     if (pOrigin) setOrigin(merged, pOrigin);
-    yield [merged, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } } }, element];
+    yield [merged, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } }, origin: srcOrigin }, element];
     return;
   }
   if (kind === "deck") {
@@ -342,7 +342,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
     const rects = spot.focus.map((id, i) => {
       const r = sp.ids.get(id);
-      if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`);
+      if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`, spot.origin ? childOrigin(childOrigin(spot.origin, "focus"), i) : undefined);
       return [r[0], r[1], r[0] + r[2], r[1] + r[3]];
     });
     const m = spot.margin; // 枠の線と角丸を切らない
@@ -371,6 +371,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
  * ページの下に入らなければ、同じ決まりで穴の上を探す。どちらにも置けなければ、穴のすぐ下に置いて警告する。戻りは解いた形の部品。 */
 function spotText(spot: Spot, holes: [number, number, number, number][], base: string, body: Body, titled: boolean, d: SpecDeck, sp: SpecPage, fields: Rect[], env: SpecEnv): Obj[] {
   const loc = `${spot.loc}.text`, text = spot.text!;
+  const textOrigin = spot.origin ? childOrigin(spot.origin, "text") : undefined;
   const [x0, y0, x1, y1] = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...holes.map((r) => (k < 2 ? r[k]! : r[k - 2]! + r[k]!))));
   // 枠は穴の左右の中央を中心に、本文の幅に収まるいちばん広い幅にする（中央寄せなので行は穴の中央にそろい、無用に折り返さない）。
   // 穴が端に寄って広く取れなければ、穴の幅（SPOT_TEXT_W より狭ければ SPOT_TEXT_W）にして本文の内へ寄せる
@@ -379,9 +380,11 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
   /** 渡す y を y にした文字。ink は字の四角、hits は字の中ほどがかぶる部品 */
   const put = (y: number) => {
     const q = new SpecPage(base, "NAVY", env); // 覆いは黒なので、塗りのない文字を濃い地の色にする
-    q.placeItems([{ type: "text", text, fontSize: spot.fontSize, bold: true, align: "center" }], x, y, w, GAP_BODY, loc);
+    const item: Obj = { type: "text", text, fontSize: spot.fontSize, bold: true, align: "center" };
+    if (textOrigin) setOrigin(item, textOrigin);
+    q.placeItems([item], x, y, w, GAP_BODY, loc);
     const ink = q.solids()[0]?.[2];
-    if (!ink) throw new KumuError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`);
+    if (!ink) throw new KumuError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`, textOrigin);
     const end = Math.min(SPOT_TEXT_END, ink[2] / 4);
     const graze = (r: Rect) => Math.min(ink[1] + ink[3], r[1] + r[3]) - Math.max(ink[1], r[1]) <= ink[3] * SPOT_TEXT_GRAZE;
     return { q, ink, hits: inks.filter((r) => rectCross([ink[0] + end, ink[1], ink[2] - 2 * end, ink[3]], r) && !graze(r)) };
@@ -399,11 +402,15 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
   let best = search(true) ?? search(false);
   if (!best) {
     best = put(y1! + SPOT_TEXT_GAP - shift);
-    d.warn(`spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 ${SPOT_TEXT_FAR} in の内にない（${loc}）。穴のすぐ下に置いた。文字を短くするか、fontSize を下げるか、focus の部品を変える`, loc);
+    d.warn(`spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 ${SPOT_TEXT_FAR} in の内にない（${loc}）。穴のすぐ下に置いた。文字を短くするか、fontSize を下げるか、focus の部品を変える`, loc, undefined, textOrigin);
   }
-  for (const m of best.q.warns) d.warn(m.replaceAll(`${loc}[0]`, loc), loc);
+  for (const m of best.q.warns) d.warn(m.replaceAll(`${loc}[0]`, loc), loc, undefined, textOrigin);
   sp.index.push([loc, text]);
-  return best.q.out.map((e) => ({ ...e, loc })); // 合成した配列の [0] は元の text にはない
+  return best.q.out.map((e) => {
+    const out = { ...e, loc };
+    if (textOrigin) setOrigin(out, textOrigin);
+    return out;
+  }); // 合成した配列の [0] は元の text にはない
 }
 
 /** ページの areas を、選んだ版面の領域ごとに、本文と同じ決まりで左上から積む。ページが書かない領域は、テーマに書いた既定の中身（content）を積む。
@@ -412,7 +419,12 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
   const out: Record<string, [number, Area]> = {};
   const have = Object.keys(lay.areas);
   const name = (p.pageLayout as string | undefined) ?? (kind === "page" || kind === "blank" ? "page" : kind === "cover" ? "表紙のパターンの版面" : "扉のパターンの版面");
-  const fill = (items: Obj[], a: Area) => items.map((e) => (isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h") ? { ...e, h: a.h } : e));
+  const fill = (items: Obj[], a: Area) => items.map((e) => {
+    if (!(isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h"))) return e;
+    const sized = { ...e, h: a.h }, o = getOrigin(e);
+    if (o) setOrigin(sized, o);
+    return sized;
+  });
   for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
     if (!a) throw new KumuError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`);
@@ -509,6 +521,8 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         const r = expandBody(p.body[0], loc, true, composer, chapter, env.theme);
         origins = r.origins.size || r.origins.warns.length ? r.origins : null;
         composed = { ...p, body: [fromRoleColors(r.body, loc)] };
+        const pageOrigin = getOrigin(p);
+        if (pageOrigin) setOrigin(composed, pageOrigin); // 要素だけのファイルのページは、そのファイルの頭を指す
       } else {
         const pageType = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
         const known = pageType === "page" || pageType === "cover" || pageType === "divider" || pageType === "blank";

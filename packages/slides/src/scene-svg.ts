@@ -10,9 +10,23 @@ import {
   type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneDeck, type SceneNode,
   type ScenePage, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode,
 } from "@kumu/core/scene";
-import { COPYRIGHT_PT } from "./consts.ts";
-import { footerFrames, layoutDefs } from "./layouts.ts";
-import type { ResolveImage, TextFrame } from "./svg.ts";
+
+/** 画像の参照（パスまたは URL）→ SVG の href（data: URL や https URL）。解けなければ null/undefined */
+export type ResolveImage = (ref: string) => string | null | undefined;
+/** 1 つの文字枠の行ごとの描画範囲（compare の --text 比較用） */
+export type TextFrame = {
+  x: number; y: number; w: number; h: number;
+  valign: "TOP" | "MIDDLE" | "BOTTOM";
+  colors: string[];
+  uniformSize: boolean;
+  text: string;
+  lines: { top: number; bottom: number; x0: number; x1: number; size: number; align: string }[];
+};
+
+const COPYRIGHT_PT = 9;
+// 組み込み FOOTER の座標（in → pt）: copyright [0.5, 7.08, 10.93, 0.28], pageNumber [11.73, 7.18, 1.0, 0.28]
+const DEFAULT_COPYRIGHT_RECT: RectPt = { x: 36, y: 509.76, w: 786.96, h: 20.16 };
+const DEFAULT_PAGE_NUM_RECT: RectPt = { x: 844.56, y: 516.96, w: 72, h: 20.16 };
 
 export type ResolveIcon = (name: string, color: string) => string | null | undefined;
 
@@ -29,7 +43,7 @@ export interface SceneSvgOptions {
 const KAPPA = 0.5522847498;
 const DASH: Record<string, number[]> = { DOT: [1, 1], DASH: [4, 3], DASH_DOT: [4, 3, 1, 3], LONG_DASH: [8, 3], LONG_DASH_DOT: [8, 3, 1, 3] };
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 const num = (v: number): string => String(Math.round(v * 100) / 100);
@@ -54,7 +68,7 @@ function originAttrs(node: SceneNode, pageFile?: string): string {
   if (!node.origin) return id;
   const base = rootOrigin(node.origin);
   const path = ` data-kumu-path="${esc(base.pointer)}"`;
-  const file = base.file !== undefined && base.file !== pageFile ? ` data-kumu-file="${esc(base.file)}"` : "";
+  const file = base.file !== pageFile ? ` data-kumu-file="${esc(base.file ?? "")}"` : "";
   return id + path + file;
 }
 
@@ -350,14 +364,12 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
   let footerSvg = "";
   if (page.footer !== false) {
     const footCol: ResolvedColor = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
-    const defFrames = footerFrames(layoutDefs({}).footer);
-    const toPt = ([x, y, rw, rh]: [number, number, number, number]): RectPt => ({ x: x * 72, y: y * 72, w: rw * 72, h: rh * 72 });
     const footNodes: TextNode<"estimated">[] = [];
     if (resolved.copyright) {
       footNodes.push({
         kind: "text",
         id: `${page.id}_copyright`,
-        rect: resolved.footerCopyright ?? toPt(defFrames.copyright),
+        rect: resolved.footerCopyright ?? DEFAULT_COPYRIGHT_RECT,
         valign: "TOP",
         paragraphs: [{ runs: [{ text: resolved.copyright, fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "START", lineSpacing: 100 }],
         lines: undefined,
@@ -369,7 +381,7 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
       footNodes.push({
         kind: "text",
         id: `${page.id}_n`,
-        rect: resolved.footerPageNumber ?? toPt(defFrames.pageNumber),
+        rect: resolved.footerPageNumber ?? DEFAULT_PAGE_NUM_RECT,
         insetX: 0,
         insetY: 0,
         valign: "TOP",

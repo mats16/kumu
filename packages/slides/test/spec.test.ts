@@ -1,6 +1,7 @@
 // spec（JSON のページを解く層）の解いた形・止める文・警告を、期待値（fixtures/slides/<テーマ>/resolved.json と fixtures/spec）と比べる。
 // KUMU_WRITE_FIXTURES=1 bun test で、比べずに今の出力を書く（変えたら PR に理由を書く）。
 import { afterAll, describe, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -123,7 +124,7 @@ describe("samples", () => {
   for (const theme of ["navy", "white", "blue"]) {
     test(theme, () => {
       const hexOf = themeHex(themeColorsFromRoles(JSON.parse(readFileSync(join(root, "packages/slides/themes", `${theme}.json`), "utf8")).colors, theme));
-      const specEnv = createSpecEnv({ theme: createThemeContext({}, { font: FONT }), asset, hexOf });
+      const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: FONT }), asset, hexOf });
       const d = new FakeDeck();
       specDeck(d, join(root, "fixtures/samples/deck.json"), undefined, specEnv);
       const got = JSON.parse(JSON.stringify(d.resolved).replaceAll(ASSETS, "<assets>"));
@@ -165,7 +166,7 @@ describe("cases", () => {
   const norm = (s: string): string => s.replaceAll(tmp, "<cwd>").replaceAll(ASSETS, "<assets>");
   for (const c of cases) {
     test(c.name, () => {
-      const specEnv = createSpecEnv({ theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
+      const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
       const d = new FakeDeck();
       const cwd = process.cwd();
       process.chdir(tmp);
@@ -190,7 +191,7 @@ describe("cases", () => {
 });
 
 test("spec_where", () => {
-  const specEnv = createSpecEnv({ theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
+  const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
   const d = new FakeDeck();
   specDeck(d, { title: "見出しの文", body: [{ type: "text", text: "同じ文で始まる部品" }, { type: "text", text: "同じ文で始まる部品 2" }, { type: "text", text: "別の<br>改行のある文" }] }, undefined, specEnv);
   const where = specWhere(d);

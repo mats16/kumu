@@ -4,14 +4,14 @@ import { compileDeck, defineComposer } from "../src/compile-deck.ts";
 
 test("Load/Parse・スキーマ検証エラーが file と JSON Pointer の SourceOrigin を持つ", async () => {
   const missing = await compileDeck("/deck/missing.json", { copyright: "© Example", files: {} });
-  expect(missing.presentation).toBeNull();
+  expect(missing.scene).toBeNull();
   expect(missing.diagnostics[0]?.origin).toEqual({ file: "/deck/missing.json", pointer: "" });
 
   const badPage = await compileDeck("/deck/p1.json", {
     copyright: "© Example",
     files: { "/deck/p1.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "text", text: "本文", fontSzie: 12 }] }) },
   });
-  expect(badPage.presentation).toBeNull();
+  expect(badPage.scene).toBeNull();
   expect(badPage.diagnostics[0]?.origin).toEqual({ file: "/deck/p1.json", pointer: "/body/0/fontSzie" });
   expect(badPage.diagnostics[0]?.path).toBe("/body/0/fontSzie");
   expect(badPage.diagnostics[0]?.file).toBe("/deck/p1.json");
@@ -36,7 +36,7 @@ test("Composer 展開のエラーと警告が expandedBy チェーンを含む S
     composer,
     files: { "/deck/p1.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "callout", text: "中身", tone: "warn" }] }) },
   });
-  expect(warned.presentation).not.toBeNull();
+  expect(warned.scene).not.toBeNull();
   const w = warned.diagnostics.find((d) => d.message.includes("注意の文"));
   expect(w?.origin).toEqual({ file: "/deck/p1.json", pointer: "/body/0" });
   expect(w?.path).toBe("/body/0");
@@ -47,7 +47,7 @@ test("Composer 展開のエラーと警告が expandedBy チェーンを含む S
     composer,
     files: { "/deck/p1.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "callout", text: "中身", tone: "info" }] }) },
   });
-  expect(failed.presentation).toBeNull();
+  expect(failed.scene).toBeNull();
   expect(failed.diagnostics[0]?.origin?.expandedBy?.composer).toBe("acme");
   expect(failed.diagnostics[0]?.origin?.expandedBy?.component).toBe("callout");
   expect(failed.diagnostics[0]?.origin?.expandedBy?.origin).toEqual({ file: "/deck/p1.json", pointer: "/body/0" });

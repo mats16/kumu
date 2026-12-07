@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -40,7 +41,7 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
   const source = { apiVersion: "slides/v1", kind: "theme", divider: [{ tone: "dark", pageLayout: "divider" }],
     pageLayouts: { divider: { title: { y: 2 } }, low: { extends: "divider", title: { y: 2.5 } } } };
   writeFileSync(file, JSON.stringify(source));
-  const t = readTheme(file), p = themePages("t", t);
+  const t = readTheme(file, nodeFs()), p = themePages("t", t);
   expect(t.section[0].pageLayout).toBe("section");
   expect(t.pageLayouts.low.extends).toBe("section");
   expect(themeFrom(p).section).toEqual(t.section); // 目印は内部の名前で持つ
@@ -51,7 +52,7 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
   expect(saved.requests).toEqual(a.requests);
   for (const bad of [{ section: [] }, { pageLayouts: { section: {} } }, { pageLayouts: { x: { extends: "section" } } }, { divider: [{ pageLayout: "section" }] }]) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
-    expect(() => readTheme(file)).toThrow();
+    expect(() => readTheme(file, nodeFs())).toThrow();
   }
   for (const [bad, error] of [
     [{ pageLayouts: { divider: null } }, "（theme）.pageLayouts:"],
@@ -60,6 +61,6 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
     [{ divider: [{ pageLayout: "nothing" }] }, "divider[0].pageLayout: 版面「nothing」がない（divider 系の版面: divider）"],
   ] as const) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
-    expect(() => readTheme(file)).toThrow(error);
+    expect(() => readTheme(file, nodeFs())).toThrow(error);
   }
 });

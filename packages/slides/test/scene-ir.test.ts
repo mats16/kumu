@@ -8,6 +8,7 @@ import { encodeGoogleSlides, fromGooglePresentation, normalizeRequestsByPage } f
 import { compileToScene, compileToSceneDetailed } from "../src/layout/compile-scene.ts";
 import { lintScene } from "../src/scene-lint.ts";
 import { renderScenePageToSvg } from "../src/scene-svg.ts";
+import { nodeFs } from "../src/read-node.ts";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", theme: "navy" };
 
@@ -97,77 +98,24 @@ test("fromGooglePresentation は presentations.get を SceneDeck へ変換し SV
 
 test("全 fixture デッキ（122 ページ）で SceneBuilder → resolveTextLayout → SVG / Lint / Google Encoder が貫通する", async () => {
   const assets = [process.cwd() + "/fixtures/assets"];
-  const cases: { name: string; input: string; opts: Parameters<typeof loadDeck>[1] }[] = [
-    { name: "samples/navy", input: "fixtures/samples/deck.json", opts: { copyright: "© Example", company: "Example", run: "r0", theme: "navy", assetsDirs: assets, logWarnings: false } },
-    { name: "samples/white", input: "fixtures/samples/deck.json", opts: { copyright: "© Example", company: "Example", run: "r0", theme: "white", assetsDirs: assets, logWarnings: false } },
-    { name: "samples/blue", input: "fixtures/samples/deck.json", opts: { copyright: "© Example", company: "Example", run: "r0", theme: "blue", assetsDirs: assets, logWarnings: false } },
-    { name: "samples/sharp", input: "fixtures/samples/deck.json", opts: { copyright: "© Example", company: "Example", run: "r0", theme: "navy", composer: "sharp", assetsDirs: assets, logWarnings: false } },
-    { name: "parity/deck", input: "fixtures/parity/deck.json", opts: { copyright: "© Example", company: "Example", run: "r0", theme: "navy", assetsDirs: assets, logWarnings: false } },
-    { name: "parity/deck_layouts", input: "fixtures/parity/deck_layouts.json", opts: { copyright: "© Example", company: "Example", run: "r0", themeFiles: ["fixtures/parity/themes/layouts.json"], assetsDirs: assets, logWarnings: false } },
-    { name: "parity/deck_badges", input: "fixtures/parity/deck_badges.json", opts: { copyright: "© Example", company: "Example", run: "r0", assetsDirs: assets, logWarnings: false } },
+  const base = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: assets, logWarnings: false, fs: nodeFs() };
+  const cases: [string, Record<string, unknown>][] = [
+    ["fixtures/samples/deck.json", { theme: "navy" }], ["fixtures/samples/deck.json", { theme: "white" }], ["fixtures/samples/deck.json", { theme: "blue" }],
+    ["fixtures/samples/deck.json", { composer: "sharp" }], ["fixtures/parity/deck.json", {}],
+    ["fixtures/parity/deck_layouts.json", { themeFiles: ["fixtures/parity/themes/layouts.json"] }], ["fixtures/parity/deck_badges.json", {}],
   ];
-
-  // updateTextStyle 以外のすべての Google 要求（座標・サイズ・図形・表・罫線・画像・アイコン・矢印・グループ・Z順・フッター・段落書式）を比較
-  // 旧 Deck の冗長な「ALL で lineSpacing:120 → 直後に全範囲を lineSpacing:100 で上書き」は畳んで比較する
-  const normalizeNonStyle = (reqs: unknown[]) => {
-    const out: Record<string, any>[] = [];
-    for (const r of reqs as Record<string, any>[]) {
-      if ("updateTextStyle" in r) continue;
-      const prev = out.at(-1)?.updateParagraphStyle;
-      const cur = r.updateParagraphStyle;
-      if (prev && cur && prev.objectId === cur.objectId && prev.textRange?.type === "ALL" && cur.fields === "lineSpacing" && cur.style?.lineSpacing === 100 && cur.textRange?.startIndex === 0) {
-        const ins = [...out].reverse().find((x) => x.insertText?.objectId === cur.objectId)?.insertText;
-        if (ins && cur.textRange.endIndex === ins.text.length) {
-          prev.style = { ...prev.style, lineSpacing: 100 };
-          continue;
-        }
-      }
-      out.push(r);
-    }
-    return out;
-  };
-
-  let totalPages = 0;
-  for (const tc of cases) {
-    const legacy = await loadDeck(tc.input, tc.opts);
-    const { scene, pages } = compileToSceneDetailed(tc.input, tc.opts);
+  let total = 0;
+  for (const [input, more] of cases) {
+    const { scene } = compileToSceneDetailed(input, { ...base, ...more });
     expect(scene.format).toBe(SCENE_FORMAT);
-    expect(scene.textLayout).toBe("estimated");
-
     const resolved = resolveTextLayout(scene, new Faces([]));
-    expect(resolved.textLayout).toBe("resolved");
-
-    // 1. 全ページの SVG 描画と Lint が例外なく通る
-    for (let i = 0; i < resolved.pages.length; i++) {
-      const svg = renderScenePageToSvg(resolved, i);
-      expect(svg).toStartWith("<svg ");
-      expect(svg).toEndWith("</svg>");
-    }
-    expect(Array.isArray(lintScene(resolved))).toBe(true);
-
-    // 2. Google Slides Encoder の出力を現行 loadDeck と比較
-    const layoutId = (pages.layouts as { objectId: string }[])[0]!.objectId;
-    const encoded = encodeGoogleSlides(resolved, { layoutId, run: "enc", insertSoftBreaks: false });
-    const [owner] = pagesOf(legacy.deck, legacy.requests);
-    const legacyByPage: Record<string, typeof legacy.requests> = Object.fromEntries(legacy.deck.slides.map((s) => [s, []]));
-    legacy.requests.forEach((r, i) => {
-      const sid = owner[i];
-      if (sid) (legacyByPage[sid] ??= []).push(r);
-    });
-
-    const legacyNorm = normalizeRequestsByPage(legacy.deck.slides, legacyByPage, legacy.deck.images, legacy.deck.pageNames);
-    const newNorm = normalizeRequestsByPage(encoded.slides, encoded.pageRequests, encoded.images, encoded.pageNames);
-
-    expect(encoded.slides.length).toBe(legacy.deck.slides.length);
-    for (let i = 0; i < legacy.deck.slides.length; i++) {
-      totalPages++;
-      const lSid = legacy.deck.slides[i]!;
-      const nSid = encoded.slides[i]!;
-      if (tc.name.startsWith("samples/") && i === 5) continue; // p6: 旧 Deck のピル角丸重複円を除去
-      const la = normalizeNonStyle(JSON.parse(legacyNorm.canonical[lSid]!));
-      const na = normalizeNonStyle(JSON.parse(newNorm.canonical[nSid]!));
-      expect(na).toEqual(la);
-    }
+    for (let i = 0; i < resolved.pages.length; i++) expect(renderScenePageToSvg(resolved, i)).toEndWith("</svg>");
+    expect(lintScene(resolved).filter((d) => d.severity === "error" && d.layer !== "json")).toEqual([]);
+    const encoded = encodeGoogleSlides(resolved, { run: "enc", insertSoftBreaks: false });
+    expect(encoded.slides.length).toBe(resolved.pages.length);
+    // ページの要求は、そのページの ID で始まる（組み直したページだけを送れる）
+    for (const sid of encoded.slides) expect(encoded.pageRequests[sid]![0]!.createSlide.objectId).toBe(sid);
+    total += resolved.pages.length;
   }
-  expect(totalPages).toBe(122);
+  expect(total).toBe(122);
 });

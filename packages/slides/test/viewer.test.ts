@@ -35,7 +35,7 @@ test.skipIf(!existsSync(CHROME))("デッキ更新は同じ SVG でも書体を�
   await inBrowser(async (mount) => {
     const root = document.getElementById("root")!, done: (() => void)[] = [];
     let reports = 0;
-    const deck = { slides: [{}] };
+    const deck = ({ format: "kumu-scene/1", pages: [{}] } as never);
     const viewer = mount(root, deck, { renderer: {
       ready: () => new Promise((resolve) => done.push(() => resolve({}))),
       pageCount: () => 1,
@@ -71,9 +71,9 @@ test.skipIf(!existsSync(CHROME))("ドラッグ中に書体がそろったら両�
     const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
     for (const changes of [false, true]) {
       let ready = false, finish!: () => void;
-      const viewer = mount(root, { slides: [{}, {}] }, { start: 0, renderer: {
+      const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}] } as never), { start: 0, renderer: {
         ready: () => new Promise((resolve) => { finish = () => { ready = true; resolve({}); }; }),
-        pageCount: (d) => d.slides!.length,
+        pageCount: (d) => d.pages.length,
         renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="p${i}" viewBox="0 0 960 540" data-font="${changes && ready ? "ready" : "draft"}"><a href="#target"><text x="0" y="20">リンク</text></a></svg>`, notes: ready ? "準備済み" : "準備前", fonts: [], warnings: [] }),
       } });
       const stage = root.firstElementChild!, b = stage.getBoundingClientRect();
@@ -115,7 +115,7 @@ test.skipIf(!existsSync(CHROME))("全画面にできない埋め込みでは項�
       const root = document.createElement("div");
       document.body.append(root);
       Object.defineProperty(root, "requestFullscreen", { configurable: true, value: request });
-      const viewer = mount(root, { slides: [{}] }, { renderer });
+      const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}] } as never), { renderer });
       const event = new KeyboardEvent("keydown", { key: "f", bubbles: true, cancelable: true });
       root.dispatchEvent(event);
       const shown = root.querySelector('[role="menu"]')!.textContent!.includes("全画面");
@@ -137,8 +137,8 @@ test.skipIf(!existsSync(CHROME))("全画面にできない埋め込みでは項�
 test.skipIf(!existsSync(CHROME))("操作ボタンの Space を奪わず、メニューと色の窓に入り、閉じると戻る", async () => {
   await inBrowser((mount) => {
     const root = document.getElementById("root")!;
-    const viewer = mount(root, { slides: [{}, {}] }, { renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+    const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}] } as never), { renderer: {
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
     } });
     const check = (ok: boolean, message: string) => { if (!ok) throw new Error(message); };
@@ -195,9 +195,9 @@ test.skipIf(!existsSync(CHROME))("操作ボタンの Space を奪わず、メニ
 test.skipIf(!existsSync(CHROME))("同じページへの移動は線を残し、ページ移動とデッキ更新は線を消す", async () => {
   await inBrowser((mount) => {
     const root = document.getElementById("root")!;
-    const deck = { slides: [{}, {}] };
+    const deck = ({ format: "kumu-scene/1", pages: [{}, {}] } as never);
     const viewer = mount(root, deck, { renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" id="page" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
     } });
     const strokes = root.querySelector("#page")!.nextElementSibling!.firstElementChild!;
@@ -223,8 +223,8 @@ test.skipIf(!existsSync(CHROME))("縦長の画面で隠れたパネルはタッ�
   await inBrowser((mount) => {
     document.body.style.cssText = "margin:0;width:390px;height:800px";
     const root = document.getElementById("root")!;
-    const viewer = mount(root, { slides: [{}, {}] }, { start: 1, renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+    const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}] } as never), { start: 1, renderer: {
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
     } });
     const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
@@ -263,8 +263,8 @@ test.skipIf(!existsSync(CHROME))("タッチの払いと左右 30% の叩き・�
   await inBrowser(async (mount) => {
     const root = document.getElementById("root")!;
     document.body.style.height = "540px"; // mount は root の高さを 100% にするので、親の高さがないとページが 0 × 0 になる
-    const viewer = mount(root, { slides: [{}, {}, {}] }, { renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+    const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}, {}] } as never), { renderer: {
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" id="page" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
     } });
     const frame = root.querySelector("#page")!.parentElement!, b = frame.parentElement!.getBoundingClientRect();
@@ -358,8 +358,8 @@ test.skipIf(!existsSync(CHROME))("払いの確定は半幅と離す直前の速�
     for (const width of [320, 800]) {
       document.body.style.height = "540px";
       root.style.maxWidth = `${width}px`;
-      const viewer = mount(root, { slides: [{}, {}, {}] }, { start: 1, renderer: {
-        ready: async () => ({}), pageCount: (d) => d.slides!.length,
+      const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}, {}] } as never), { start: 1, renderer: {
+        ready: async () => ({}), pageCount: (d) => d.pages.length,
         renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="p${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
       } });
       await Promise.resolve();
@@ -407,8 +407,8 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
   await inBrowser(async (mount) => {
     const root = document.getElementById("root")!;
     document.body.style.height = "540px";
-    const viewer = mount(root, { slides: [{}, {}, {}] }, { renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+    const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}, {}] } as never), { renderer: {
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="p${i}" viewBox="0 0 960 540"><a id="link${i}" href="#target"><text x="0" y="20">リンク</text></a></svg>`, notes: "", fonts: [], warnings: [] }),
     } });
     await Promise.resolve();
@@ -490,7 +490,7 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
     root.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     check(viewer.page === 2 && !root.querySelector("#p1"), "キーで送っても隣を残さない");
     ev("pointerup", 0.4);
-    viewer.update({ slides: [] });
+    viewer.update(({ format: "kumu-scene/1", pages: [] } as never));
     ev("pointerdown", 0.6); ev("pointermove", 0.4);
     check(!root.querySelector("#p3"), "空のデッキへ更新した後も範囲外を描かない");
     ev("pointerup", 0.4);
@@ -503,9 +503,9 @@ test.skipIf(!existsSync(CHROME))("連続するページ送り・更新・破棄�
   await inBrowser(async (mount) => {
     document.body.style.height = "540px";
     const root = document.getElementById("root")!;
-    const deck = { slides: [{}, {}, {}] };
+    const deck = ({ format: "kumu-scene/1", pages: [{}, {}, {}] } as never);
     const viewer = mount(root, deck, { renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="p${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
     } });
     const check = (ok: boolean, message: string) => { if (!ok) throw new Error(message); };
@@ -535,8 +535,8 @@ test.skipIf(!existsSync(CHROME))("短い埋め込みでもメニューと色の�
     document.body.style.paddingTop = "300px";
     const root = document.getElementById("root")!;
     root.style.width = "500px";
-    const viewer = mount(root, { slides: [{}, {}] }, { renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+    const viewer = mount(root, ({ format: "kumu-scene/1", pages: [{}, {}] } as never), { renderer: {
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="p${i}" viewBox="0 0 960 540"><a href="#target" id="link${i}"><text x="10" y="30">リンク</text></a></svg>`, notes: "", fonts: [], warnings: [] }),
     } });
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -581,9 +581,9 @@ test.skipIf(!existsSync(CHROME))("onPage は開いたときと、見せるペー
     document.body.style.height = "540px";
     location.hash = "";
     const root = document.getElementById("root")!, seen: string[] = [];
-    const deck = (n: number) => ({ slides: Array.from({ length: n }, () => ({})) });
+    const deck = (n: number) => ({ format: "kumu-scene/1", pages: Array.from({ length: n }, () => ({})) } as never);
     const viewer = mount(root, deck(4), { start: 1, onPage: (i, n) => seen.push(`${i}/${n}`), renderer: {
-      ready: async () => ({}), pageCount: (d) => d.slides!.length,
+      ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
     } });
     const check = (want: string[], why: string) => { if (seen.join(" ") !== want.join(" ")) throw new Error(`${why}: ${seen.join(" ")}`); seen.length = 0; };
@@ -622,11 +622,11 @@ test.skipIf(!existsSync(CHROME))("onPage 内の操作は、クリック・払い
       const animations: Animation[] = [], animate = Element.prototype.animate;
       Element.prototype.animate = function (...args: Parameters<typeof animate>) { const a = animate.apply(this, args); animations.push(a); return a; };
       try {
-        const deck = { slides: [{}, {}, {}] };
+        const deck = ({ format: "kumu-scene/1", pages: [{}, {}, {}] } as never);
         const viewer = mount(root, deck, { start: 0, renderer: {
-          ready: async () => ({}), pageCount: (d) => d.slides!.length,
+          ready: async () => ({}), pageCount: (d) => d.pages.length,
           renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" id="p${i}"/>`, notes: "", fonts: [], warnings: [] }),
-        }, onPage: (i) => { if (i === 1) { if (action === "show") viewer.show(2); else if (action === "update") viewer.update({ slides: [{}] }); else viewer.destroy(); } } });
+        }, onPage: (i) => { if (i === 1) { if (action === "show") viewer.show(2); else if (action === "update") viewer.update(({ format: "kumu-scene/1", pages: [{}] } as never)); else viewer.destroy(); } } });
         const stage = root.firstElementChild!, b = stage.getBoundingClientRect();
         const points = gesture === "click" ? [0.9, 0.9] : [0.9, 0.1, 0.1];
         points.forEach((x, i) => stage.dispatchEvent(new PointerEvent(i === 0 ? "pointerdown" : i === points.length - 1 ? "pointerup" : "pointermove", {

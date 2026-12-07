@@ -1,5 +1,6 @@
 // create（kumu new・テーマの色の点検・見本）のテスト。期待値は fixtures/template/ と fixtures/slides/specimen（KUMU_WRITE_FIXTURES=1 で書き直す）。Google は呼ばない（fetch を差し替える）。
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +26,7 @@ const thrown = async (f: () => unknown): Promise<Error> => {
   }
   throw new Error("通した");
 };
-const builtin = ["blue", "navy", "white"].map((n) => readTheme(join(BUILTIN_THEMES, `${n}.json`)));
+const builtin = ["blue", "navy", "white"].map((n) => readTheme(join(BUILTIN_THEMES, `${n}.json`), nodeFs()));
 
 beforeEach(() => {});
 
@@ -49,7 +50,7 @@ describe("selftest", () => {
     });
   });
 
-  const visual = readTheme(join(BUILTIN_THEMES, "navy.json"));
+  const visual = readTheme(join(BUILTIN_THEMES, "navy.json"), nodeFs());
   const company = { description: "company", NAVY: "1B3139", BG: "FFFFFF", RED_ON_NAVY: "FF5F46", PANEL: "EEEDE9", NAVY_BLOCK: "1B5162", GA: "00A972",
     RED_TEXT: "D61400", PREVIEW: "FFAB00", SUB: "506F7A", OSS: "4359FF", RED: "FF3621" };
 

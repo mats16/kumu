@@ -1,12 +1,9 @@
 // ブラウザーで書体をそろえ（ページにある @font-face か、なければ Google Fonts）、描くのと同じ SVG の <text> で字幅と kern を測る。
 // 書体のファイルを読まないので、ブラウザー向けのまとめに TTF を読む処理も、字幅・kern の表も要らない（docs/rendering.md の「ブラウザーの字幅と書体」）。
-import { MONO_EM } from "@kumu/core/brand";
+import { FONT, MONO_EM } from "@kumu/core/brand";
 import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
+import type { Glyphs, SceneDeck, SceneNode, TextParagraph } from "@kumu/core/scene";
 import { emWidth } from "@kumu/core/text";
-import { family, weight, type Glyphs } from "./scene.ts";
-
-// biome-ignore lint: presentations.get の JSON は形がゆるいので、読むところだけを見る
-type Obj = Record<string, any>;
 
 const NS = "http://www.w3.org/2000/svg";
 const PX = 100; // 測る字の大きさ（幅は字の大きさに比例する）
@@ -42,21 +39,35 @@ export function missingFonts(required: string[], list: Iterable<Pick<FontFace, "
   });
 }
 
-/** 書体・太さ（"Noto Sans JP:700"）→ 描く字。textRun・autoText の書式を scene と同じに読む（ノートは描かないので見ない） */
-export function fontNeeds(pages: unknown): Map<string, Set<string>> {
+/** SceneDeck で描く書体・太さ（"Noto Sans JP:700"）→ 文字集合。ノートは描かないので含めない */
+export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
-  const walk = (o: unknown): void => {
-    if (Array.isArray(o)) { for (const v of o) walk(v); return; }
-    if (!o || typeof o !== "object") return;
-    const r = (o as Obj).textRun ?? (o as Obj).autoText;
-    if (r && typeof r === "object") {
-      const st = r.style ?? {}, key = `${family(st)}:${weight(st)}`, set = out.get(key) ?? new Set<string>();
-      for (const c of String(r.content ?? "")) if (c !== "\n" && c !== "\v") set.add(c);
-      out.set(key, set);
-    }
-    for (const [k, v] of Object.entries(o)) if (k !== "notesPage") walk(v);
+  const add = (fam: string, w: number, text: string): void => {
+    const key = `${fam}:${w}`;
+    let set = out.get(key);
+    if (!set) out.set(key, set = new Set<string>());
+    for (const c of text) if (c !== "\n" && c !== "\v") set.add(c);
   };
-  walk(pages);
+  const walkParas = (ps: readonly TextParagraph[]): void => {
+    for (const p of ps) {
+      for (const r of p.runs) add(r.fontFamily || FONT, r.bold ? 700 : 400, r.text);
+    }
+  };
+  const walkNode = (n: SceneNode): void => {
+    if (n.kind === "text") walkParas(n.paragraphs);
+    else if (n.kind === "table") for (const cell of n.cells) walkParas(cell.paragraphs);
+    else if (n.kind === "group") for (const c of n.children) walkNode(c);
+  };
+  const footFont = deck.font || FONT;
+  deck.pages.forEach((p, idx) => {
+    for (const n of p.backgroundNodes ?? []) walkNode(n);
+    for (const n of p.nodes) walkNode(n);
+    for (const n of p.overlayNodes ?? []) walkNode(n);
+    if (p.footer !== false) {
+      if (deck.copyright) add(footFont, 400, deck.copyright);
+      if (idx > 0) add(footFont, 400, String(idx + 1));
+    }
+  });
   return out;
 }
 

@@ -1,6 +1,7 @@
 // fixtures/slides/<theme>/resolved.json（spec が解いた形。spec.test が書く）を、specPage と同じ呼び出し（drawEls）で Deck に流す。
 import { SUB } from "../src/consts.ts";
-import { Deck } from "../src/deck.ts";
+import { nodeFs } from "../src/read-node.ts";
+import { Deck } from "../src/google/deck.ts";
 import { localJson } from "../src/local.ts";
 import { drawEls } from "../src/spec/files.ts";
 import { specColor, specMd } from "../src/spec/md.ts";
@@ -27,7 +28,7 @@ function page(d: Deck, e: Dict): void {
 
 /** テーマの見本のデッキを組み、[マスター, 要求, presentations.get の形, meta] を返す。 */
 export function replay(theme: string): { masters: unknown; requests: Dict[]; local: unknown; meta: Dict } {
-  const [, , p, themeCtx] = deckContext(theme, { copyright: "© Example", company: "Example" });
+  const [, , p, themeCtx] = deckContext(theme, { fs: nodeFs(), copyright: "© Example", company: "Example" });
   const d = new Deck(NAME, { run: "r0", theme: themeCtx });
   for (const e of readFx(`slides/${theme}/resolved.json`)) page(d, e);
   d.finish();

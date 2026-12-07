@@ -91,7 +91,7 @@ export class PageLayoutContext {
       const link: TextLink | undefined = typeof st.link === "string"
         ? { url: st.link }
         : typeof st.link === "number"
-          ? { pageIndex: st.link }
+          ? { pageIndex: st.link - 1 }
           : st.link && typeof st.link === "object"
             ? { pageName: st.link.page }
             : undefined;

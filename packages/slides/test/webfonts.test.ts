@@ -17,8 +17,10 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   const check = (ok: unknown, m: string): void => { if (!ok) throw new Error(m); };
   const control = (q: string): Promise<Response> => fetch(`/control?${q}`);
   const log = async (): Promise<string[]> => (await (await fetch("/log")).json()) as string[];
-  const box = (text: string, style: object) => ({ slides: [{ objectId: "p1", pageElements: [{ objectId: "t", size: { width: { magnitude: 600, unit: "PT" }, height: { magnitude: 100, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
-    shape: { shapeType: "TEXT_BOX", text: { textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content: text, style: { fontSize: { magnitude: 24, unit: "PT" }, ...style } } }] } } }] }] });
+  // biome-ignore lint: ページの中で書き換える SceneDeck の見本
+  const box = (text: string, style: { fontFamily: string; bold?: boolean }): any => ({ format: "kumu-scene/1", title: "", pageSize: { w: 960, h: 540 }, themeName: "t", font: "Noto Sans JP", mono: "Cascadia Mono",
+    cornerRadius: 7.2, copyright: "", composer: "default", textLayout: "estimated", diagnostics: [], pages: [{ id: "p1", pageLayout: "page", footer: false, notes: "", nodes: [{ kind: "text", id: "t",
+      rect: { x: 0, y: 0, w: 600, h: 100 }, valign: "TOP", lines: undefined, paragraphs: [{ align: "START", lineSpacing: 100, runs: [{ text, fontSize: 24, color: { hex: "000000" }, ...style }] }] }] }] });
   const links = (key: string) => Array.from(document.querySelectorAll<HTMLLinkElement>("link[data-kumu-font]")).filter((l) => l.dataset.kumuFont === key);
   // 描いた行の幅（ブラウザー）と、測って決めた行の幅（data-kumu-w）の差。代わりの書体で測っていれば大きくなる
   const drift = (root: Element) => Math.max(...Array.from(root.querySelectorAll<SVGTextElement>("text[data-kumu-w]")).map((t) => Math.abs(t.getComputedTextLength() - Number(t.dataset.kumuW))));
@@ -35,9 +37,9 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   await control("delay=2000");
   const deck = box("Tableau バンバン (j 見本", { fontFamily: "Noto Sans JP" });
   const unopened = box("Private-Deck-Token-90731 未表示の情報", { fontFamily: "Noto Sans JP" });
-  unopened.slides[0]!.objectId = "p2";
-  unopened.slides[0]!.pageElements[0]!.objectId = "t2";
-  deck.slides.push(...unopened.slides);
+  unopened.pages[0].id = "p2";
+  unopened.pages[0].nodes[0].id = "t2";
+  deck.pages.push(...unopened.pages);
   const a = mount(A, roots[0]!, deck), b = mount(B, roots[1]!, deck);
   const [da, db] = await Promise.all([a.first(), b.first()]);
   check(links("Noto Sans JP:400").length === 1, `<link> は 1 つ: ${links("Noto Sans JP:400").length}`);
@@ -87,7 +89,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   // 和文の後ろでは省かれた正の kern が、折り返し後の行頭では戻る。候補の行の並びで測り直し、幅にも反映する
   for (const text of ["バンバン (jAAAA", "和文 (j[j fVfY".repeat(4)]) {
     const narrow = box(text, { fontFamily: "Noto Sans JP" });
-    narrow.slides[0]!.pageElements[0]!.size.width.magnitude = 43.58; // 左右 6.79 pt を除くと 30 pt
+    narrow.pages[0].nodes[0].rect.w = 43.58; // 左右 6.79 pt を除くと 30 pt
     await r.ready(narrow);
     const node = document.createElement("div");
     node.innerHTML = r.renderPage(narrow, 0).svg;

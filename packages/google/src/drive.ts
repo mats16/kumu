@@ -88,7 +88,7 @@ export async function stamp(fid: string, rev: string | null, key: string, extra:
 }
 
 /** 組んだ composer の名前を残すキー（今のキーと同じ kumu の接頭辞）。キーのないデッキは default で組んだもの */
-export const COMPOSER_KEY = "kumu_composer";
+export const COMPOSER_KEY = "kumu_slide_composer";
 
 /** 前に組んだ composer の名前。組み替えの途中で止まったデッキは「!<組み替え先>」（どの composer の名前とも一致しない） */
 export const lastComposer = async (fid: string, client: GoogleClient = defaultGoogleClient): Promise<string> =>

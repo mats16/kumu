@@ -2,7 +2,8 @@
 import { expect, test } from "bun:test";
 import { compileDeck } from "../src/compile-deck.ts";
 import { INSET } from "../src/consts.ts";
-import { toSvg } from "../src/svg.ts";
+import { rootOrigin } from "@kumu/core/origin";
+import { Faces, resolveTextLayout } from "@kumu/core/scene";
 import { matchFx, readFx } from "./fixtures.ts";
 import { replay, THEMES } from "./replay.ts";
 
@@ -15,21 +16,27 @@ for (const theme of THEMES)
     matchFx(`slides/${theme}/local.json`, r.local);
   });
 
+// biome-ignore lint: SceneDeck のノードを読むだけ
+type N = any;
+/** 本文 1 ページを組み、行を確定した SceneDeck のページ */
+const scenePage = async (page: object) => resolveTextLayout((await compileDeck(page, { copyright: "© Example" })).scene!, new Faces([])).pages[0]!;
+const pointer = (n: N): string => (n.origin ? rootOrigin(n.origin).pointer : "");
+const textBox = (n: N): N => (n.kind === "text" ? n : n.children?.map(textBox).find(Boolean));
+const centerY = (n: N): number => n.rect.y + n.rect.h / 2;
+
 // #29: 見出し行の空のセルは Google でも SVG でも 14 pt の 1 行の高さに伸びる。今日の線とバーは、その伸びた行の境目に合わせる
 for (const wrapping of ["なし", "見出し", "本文"]) test(`ガントの線・バー・節目は表の行にそろう（折り返し: ${wrapping}）`, async () => {
   const page = readFx("samples/gantt.json");
   if (wrapping === "見出し") page.body[0].periods = ["Next quarter", ...Array(9).fill("1")];
   if (wrapping === "本文") page.body[0].rows[0].name = "Next " + "quarter".repeat(8);
-  const p = (await compileDeck(page, { copyright: "© Example" })).presentation!;
-  const ys = [...new Set([...toSvg(p, 0).matchAll(/<path d="M[\d.]+ ([\d.]+)H/g)].map((m) => Number(m[1])))];
-  const line = p.slides![0]!.pageElements!.find((e: { line?: unknown }) => e.line)! as any, top = line.transform!.translateY! / 12700;
-  expect(top).toBeCloseTo(ys[1]!, 1);
-  expect(top + line.size!.height!.magnitude! * line.transform!.scaleY! / 12700).toBeCloseTo(ys.at(-1)!, 1);
-  const center = (e: any): number => (e.transform.translateY + e.size.height.magnitude * e.transform.scaleY / 2) / 12700;
-  const textBox = (e: any): any => e.shape?.text ? e : e.elementGroup?.children.map(textBox).find(Boolean);
+  const p = await scenePage(page);
+  const table = p.nodes.find((n: N) => n.kind === "table") as N, line = p.nodes.find((n: N) => n.kind === "line") as N;
+  const ys = (table.rowHeights as number[]).reduce((a: number[], h) => [...a, a.at(-1)! + h], [table.rect.y]); // 行の境目（pt）
+  expect(Math.min(line.y1, line.y2)).toBeCloseTo(ys[1]!, 1);
+  expect(Math.max(line.y1, line.y2)).toBeCloseTo(ys.at(-1)!, 1);
   for (let row = 0; row < page.body[0].rows.length; row++) {
-    const overlays = p.slides![0]!.pageElements!.filter((e: any) => new RegExp(`^/body/0/rows/${row}/(?:bars|marks)/\\d+$`).test(e.odPath));
-    const centers = overlays.map((e: any) => center(e.shape?.shapeType === "DIAMOND" ? e : textBox(e)));
+    const overlays = p.nodes.filter((n: N) => new RegExp(`^/body/0/rows/${row}/(?:bars|marks)/\\d+$`).test(pointer(n)));
+    const centers = overlays.map((n: N) => centerY(n.shapeType === "DIAMOND" ? n : textBox(n)));
     expect(centers.length).toBeGreaterThan(0);
     expect(centers.reduce((a: number, b: number) => a + b, 0) / centers.length).toBeCloseTo((ys[row + 1]! + ys[row + 2]!) / 2, 1);
   }
@@ -39,16 +46,14 @@ test("近い節目とバーは、同じ行の別の段に回って重ならな�
   const marks = [{ at: 2, text: "開始" }, { at: 2.2, text: "要件の確定" }, { at: 2.4, text: "Kickoff MTG" }, { at: 6.8, text: "本番の切り替え" }, { at: 7, text: "公開" }];
   const page = { apiVersion: "slides/v1", kind: "page", title: "節目", body: [{ type: "gantt", periods: ["10 月", "11 月", "12 月", "1 月", "2 月", "3 月"],
     rows: [{ name: "使い始め", bars: [{ from: 2, to: 3, text: "移行" }], marks }] }] };
-  const els = (await compileDeck(page, { copyright: "© Example" })).presentation!.slides![0]!.pageElements! as any[];
-  // 節目の文字の枠は edge で四方に INSET ずつ広げてあるので、文字の置ける幅に戻して比べる
+  const p = await scenePage(page);
+  // 節目の文字の枠は edge で四方に INSET ずつ広げてあるので、文字の置ける幅に戻して比べる（pt）
   const rects = new Map<string, number[]>();
-  const textBox = (e: any): any => e.shape?.text ? e : e.elementGroup?.children.map(textBox).find(Boolean);
-  for (const g of els) {
-    const e = g.elementGroup ? textBox(g) : g, m = /^\/body\/0\/rows\/0\/((?:bars|marks)\/\d+)(\/text)?$/.exec(g.odPath ?? "");
+  for (const g of p.nodes) {
+    const e = g.kind === "group" ? textBox(g) : g, m = /^\/body\/0\/rows\/0\/((?:bars|marks)\/\d+)(\/text)?$/.exec(pointer(g));
     if (!m) continue;
-    const pad = m[2] ? INSET : 0, t = e.transform, x = t.translateX / 914400, y = t.translateY / 914400;
-    const r = [x + pad, y + pad, x + e.size.width.magnitude * t.scaleX / 914400 - pad, y + e.size.height.magnitude * t.scaleY / 914400 - pad];
-    rects.set(m[1]! + (m[2] ?? ""), r);
+    const pad = m[2] ? INSET * 72 : 0, r = e.rect;
+    rects.set(m[1]! + (m[2] ?? ""), [r.x + pad, r.y + pad, r.x + r.w - pad, r.y + r.h - pad]);
   }
   for (const i of marks.keys()) {
     const key = `marks/${i}`, diamond = rects.get(key), label = rects.get(`${key}/text`);

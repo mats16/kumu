@@ -1,10 +1,11 @@
 // テーマの cornerRadius（角丸の半径）。Python にない記述なので、要求と警告を直接確かめる。
 import { expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUILTIN_THEMES } from "../src/assets.ts";
-import { Deck, makeDeck } from "../src/deck.ts";
+import { Deck, makeDeck } from "../src/google/deck.ts";
 import { EMU } from "../src/consts.ts";
 import { loadDeck } from "../src/engine.ts";
 import { readTheme, themePages } from "../src/theme.ts";
@@ -46,7 +47,7 @@ test("cornerRadius はデッキの目印に残り、テーマのファイルが�
   const el = [{ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "card", title: "h", text: "b" }] }];
   const o = { copyright: "c", run: "r0", theme: "rounded" };
   const byFile = await loadDeck(el, { ...o, themeFiles: [theme(0.25)] });
-  const byDeck = await loadDeck(el, { ...o, themeFromDeck: themePages("rounded", readTheme(theme(0.25))) });
+  const byDeck = await loadDeck(el, { ...o, themeFromDeck: themePages("rounded", readTheme(theme(0.25), nodeFs())) });
   expect(byDeck.requests).toEqual(byFile.requests);
 });
 
@@ -68,7 +69,7 @@ test("カードの大きな角丸も知らせ、四角と帯のカードは除�
 
 test("テーマの半径は単独の Deck と makeDeck、および先に作った Deck に漏れない", async () => {
   const draw = (d: Deck, radius?: number) => d.box(d.slide(), { x: 1, y: 1, w: 3, h: 2, fill: "FFFFFF", ...(radius === undefined ? {} : { radius }) });
-  const diameters = (d: Deck) => d.reqs.filter((r: any) => r.createShape?.shapeType === "ELLIPSE").map((r: any) => r.createShape.elementProperties.size.height.magnitude / EMU);
+  const diameters = (d: Deck) => (d.scene || d.finish(), d.reqs).filter((r: any) => r.createShape?.shapeType === "ELLIPSE").map((r: any) => r.createShape.elementProperties.size.height.magnitude / EMU);
   const held = new Deck("held");
   const before = new Deck("before"); draw(before);
   expect(new Set(diameters(before))).toEqual(new Set([0.2]));
@@ -76,7 +77,7 @@ test("テーマの半径は単独の Deck と makeDeck、および先に作っ�
   const after = new Deck("after"); draw(after); draw(held);
   expect(diameters(after)).toEqual(diameters(before));
   expect(diameters(held)).toEqual(diameters(before));
-  expect(diameters(makeDeck((d) => { draw(d); }, "made"))).toEqual(diameters(before));
+  expect(diameters(makeDeck((d) => { draw(d); }, "made"))).toEqual(diameters(before)); // makeDeck は組み終えている
   const custom = new Deck("custom", { radius: 0.4 });
   await page({ type: "card", title: "h" }, 0.1);
   draw(custom); draw(custom, 0.25);

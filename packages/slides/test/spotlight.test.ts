@@ -4,11 +4,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDeck } from "../src/engine.ts";
-import { SPOTLIGHT, veilRects } from "../src/deck.ts";
+import { SPOTLIGHT, veilRects } from "../src/layout/helpers.ts";
 import { mergeHoles } from "../src/spec/files.ts";
 import { INSET } from "../src/consts.ts";
 import { compileDeck } from "../src/compile-deck.ts";
-import { toSvg } from "../src/svg.ts";
+import { rootOrigin } from "@kumu/core/origin";
+import { Faces, resolveTextLayout } from "@kumu/core/scene";
+import { renderScenePageToSvg } from "../src/scene-svg.ts";
 import { BUILTIN } from "../src/layouts.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-spotlight-"));
@@ -127,12 +129,12 @@ test("text は穴から 0.5 in 離して下に置き、中ほどが下の文字�
   const tag = { type: "tag", id: "b", text: "強調", w: 3, h: 0.6 };
   const below = await textAt([tag], {});
   expect(below.y + INSET).toBeCloseTo(below.b.y + below.b.h + 0.3 + 0.5, 1); // 穴（既定の余白 0.3）の下端から 0.5 in。文字の枠は INSET だけ上に出る
-  expect(below.x + INSET).toBeCloseTo(0.6, 6); // 穴が本文の左端にあるので、広い枠は中央に置けず、4 in の枠を本文の内へ寄せる（図形は左右に INSET 出る）
-  expect(below.w - 2 * INSET).toBeCloseTo(4, 6);
+  expect(below.x + INSET).toBeCloseTo(0.6, 3); // 穴が本文の左端にあるので、広い枠は中央に置けず、4 in の枠を本文の内へ寄せる（図形は左右に INSET 出る）
+  expect(below.w - 2 * INSET).toBeCloseTo(4, 3); // 文字の枠の大きさは Google が持つ値（縮尺の小数 4 けた）に丸める
   const mid = await textAt([{ type: "frame", h: 0.6, items: [{ ...tag, x: 5, y: 0 }] }], {});
   const cx = mid.b.x + mid.b.w / 2; // 枠は穴の中央を中心に、本文（0.6〜12.73 in）に収まるいちばん広い幅
-  expect(mid.x + mid.w / 2).toBeCloseTo(cx, 6);
-  expect(mid.w - 2 * INSET).toBeCloseTo(2 * Math.min(cx - 0.6, 12.73 - cx), 6);
+  expect(mid.x + mid.w / 2).toBeCloseTo(cx, 3);
+  expect(mid.w - 2 * INSET).toBeCloseTo(2 * Math.min(cx - 0.6, 12.73 - cx), 3);
   const shifted = await textAt([tag, long], { fontSize: 28 });
   const t = shifted.texts[0]!;
   expect(shifted.y + INSET).toBeGreaterThan(t.y + t.h - INSET); // 下の長い文の字の下端（枠の下端から INSET 上）より下
@@ -224,13 +226,16 @@ test("説明とその警告は、元のページではなく spotlight の text 
     "virtual/spot.json": json({ kind: "page", type: "spotlight", base: "base.json", focus: ["b"], text: "長い説明の行".repeat(20) + "<br>次の行" }),
   };
   const c = await compileDeck("virtual/deck.json", { copyright: "", files });
-  expect(c.presentation).not.toBeNull();
-  const s = c.presentation!.slides![0]!;
-  const caption = s.pageElements.find((e: any) => e.odPath === "/text");
+  expect(c.scene).not.toBeNull();
+  // biome-ignore lint: SceneDeck のノードを読むだけ
+  const captionOf = (page: any): any => [...page.nodes, ...(page.overlayNodes ?? [])].find((n: any) => n.origin && rootOrigin(n.origin).pointer === "/text");
+  const s = c.scene!.pages[0]!;
+  const caption = captionOf(s);
   expect(caption).toBeDefined();
-  expect(caption.odFile).toEndWith("virtual/spot.json");
-  expect(s.odFile).toEndWith("virtual/base.json");
-  expect(toSvg(c.presentation!, 0)).toContain(`data-kumu-path="/text" data-kumu-file="${caption.odFile}"`);
+  const captionFile = rootOrigin(caption.origin).file!;
+  expect(captionFile).toEndWith("virtual/spot.json");
+  expect(rootOrigin(s.origin!).file).toEndWith("virtual/base.json");
+  expect(renderScenePageToSvg(resolveTextLayout(c.scene!, new Faces([])), 0)).toContain(`data-kumu-path="/text" data-kumu-file="${captionFile}"`);
   const warnings = c.diagnostics.filter((d) => d.message.includes("手で改行した行"));
   expect(warnings.length).toBeGreaterThan(0);
   for (const d of warnings) {
@@ -246,15 +251,14 @@ test("説明とその警告は、元のページではなく spotlight の text 
   expect(short!.file).toEndWith("virtual/spot.json");
   files["virtual/spot.json"] = json({ kind: "page", type: "spotlight", base: "base.json", focus: ["missing"] });
   const missing = await compileDeck("virtual/deck.json", { copyright: "", files });
-  expect(missing.presentation).toBeNull();
+  expect(missing.scene).toBeNull();
   expect(missing.diagnostics[0]!.file).toEndWith("virtual/spot.json");
   expect(missing.diagnostics[0]!.path).toBe("/focus/0");
   const inline = await compileDeck({ type: "spotlight", base: "virtual/base.json", focus: ["b"], text: "値で渡した説明" }, { copyright: "", files });
-  const inlineCaption = inline.presentation!.slides![0]!.pageElements.find((e: any) => e.odPath === "/text");
-  expect(inlineCaption.odFile).toBe("");
-  expect(toSvg(inline.presentation!, 0)).toContain('data-kumu-path="/text" data-kumu-file=""');
+  expect(rootOrigin(captionOf(inline.scene!.pages[0]!).origin).file).toBeUndefined(); // 値で渡した JSON はファイルを持たない
+  expect(renderScenePageToSvg(resolveTextLayout(inline.scene!, new Faces([])), 0)).toContain('data-kumu-path="/text" data-kumu-file=""');
   const empty = await compileDeck({ type: "spotlight", base: "virtual/base.json", focus: ["b"], text: "- " }, { copyright: "", files });
-  expect(empty.presentation).toBeNull();
+  expect(empty.scene).toBeNull();
   expect(empty.diagnostics[0]!.message).toContain("表示する文字がない");
   expect(empty.diagnostics[0]!.path).toBe("/text");
 });

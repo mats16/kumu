@@ -1,5 +1,5 @@
 // テーマと配色のコンテキスト、テーマのファイル。
-import { basename, isDeepStrictEqual } from "#host";
+import { deepEqual as isDeepStrictEqual, pathBasename as basename } from "./read.ts";
 import blue from "../themes/blue.json" with { type: "json" };
 import navy from "../themes/navy.json" with { type: "json" };
 import white from "../themes/white.json" with { type: "json" };
@@ -7,6 +7,7 @@ import { defaultFs, inputFile, isFile, readJson, type VirtualFS } from "./read.t
 import { FONT, FONT_EM, JP_FONTS, MONO_DEFAULT, themeFont, themeMono, WHITE, TEXT } from "@kumu/core/brand";
 import { contrast } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
+import { attachOrigins } from "@kumu/core/origin";
 import { roundHalfEven } from "@kumu/core/py";
 import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { SPEC_THEME, specCheck } from "./spec/schema.ts";
@@ -219,7 +220,9 @@ export function readTheme(path: string, fs: VirtualFS = defaultFs): Theme {
   return inputFile(path, () => {
     const stem = basename(path).replace(/\.[^.]*$/, "");
     if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new KumuError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
-    const t = themeOf(readJson(path, fs), path);
+    const json = readJson(path, fs);
+    attachOrigins(json, path); // 版面の領域の中身の誤りを、テーマのファイルの場所で示す
+    const t = themeOf(json, path);
     t.$file = path; // 版面の領域の content の画像を、このファイルから解く（目印には書かない）
     return t;
   });

@@ -10,9 +10,10 @@ import { imageResolver } from "../src/html.ts";
 import { bareSvg, compare, googleReference, mismatch, readReference, structureDiff, textLines, TOLERANCE } from "../src/compare.ts";
 import { GoogleClient } from "@kumu/google";
 import { loadDeck, presentationOf } from "../src/engine.ts";
-import { makeDeck } from "../src/deck.ts";
+import { makeDeck } from "../src/google/deck.ts";
 import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixels, type FontFile } from "../src/raster.ts";
-import { toSvg, type Presentation, type TextFrame } from "../src/svg.ts";
+import { toSvg, type Presentation, type ResolveImage, type TextFrame } from "../src/svg.ts";
+import type { SceneDeck } from "@kumu/core/scene";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const EXPECTED = join(ROOT, "fixtures/compare/expected.json");
@@ -62,7 +63,7 @@ describe("形の差", () => {
       const deck = makeDeck((d) => {
         for (const count of counts) {
           const sid = d.slide();
-          for (let i = 0; i < count; i++) d._shape(sid, 1 + i, 1, 1, 1);
+          for (let i = 0; i < count; i++) d.box(sid, { x: 1 + i, y: 1, w: 1, h: 1, kind: "RECTANGLE" });
         }
       }, "採番の確認", { run });
       return presentationOf({ deck, requests: deck.reqs, pages: {}, theme: "navy" }) as Presentation;
@@ -251,13 +252,18 @@ const SOURCES: Record<string, [string, object]> = {
   "parity-layouts": ["parity/deck_layouts.json", { themeFiles: [join(ROOT, "fixtures/parity/themes/layouts.json")] }], // 版面・装飾の画像（docs/slides-layouts.md）
   badges: ["parity/deck_badges.json", { copyright: "© Example" }], // ページの右上の札（2026-12-07 に今の版で組んだ）
 };
-const decks: Record<string, Presentation & { images: string[] }> = {};
+const decks: Record<string, Presentation & { images: string[]; scene: SceneDeck }> = {};
+/** presentation の画像の参照（@IMG<番号> か URL）を data: の URL にする（CLI の compare と同じ） */
+const imagesOf = async (p: Presentation & { images: string[]; scene: SceneDeck }): Promise<ResolveImage> => {
+  const r = await imageResolver(p.scene);
+  return (u) => { const m = /^@IMG(\d+)$/.exec(u); return r(m ? p.images[Number(m[1])] ?? u : u); };
+};
 const load = async (name: string) => {
   if (!decks[name]) {
     const [file, more] = SOURCES[name]!;
     const l = await loadDeck(join(ROOT, "fixtures", file), { copyright: SHOT_COPYRIGHT, company: "Example", assetsDirs: [join(ROOT, "fixtures/assets")], ...more });
     const p = presentationOf(l) as Presentation;
-    decks[name] = Object.assign(p, { images: l.deck.images });
+    decks[name] = Object.assign(p, { images: l.deck.images, scene: l.deck.scene! });
   }
   return decks[name]!;
 };
@@ -315,7 +321,7 @@ describe.skipIf(!fonts.length)("全見本を保存した Google の画像と比�
     test(`${name} の ${size}: ページごとの差が期待値を超えない`, async () => {
       const p = await load(name), dir = join(ROOT, "fixtures/compare", name);
       const ref = { ...readReference(join(dir, size)), presentation: readReference(join(dir, "medium")).presentation };
-      const got = await compare(p, ref, { fonts, resolveImage: await imageResolver(p, p.images) });
+      const got = await compare(p, ref, { fonts, resolveImage: await imagesOf(p) });
       const want = ((expected[name] ??= {}) as Record<string, Page>);
       for (const r of got) {
         const w = (want[r.page] ??= { small: 1, medium: 1, large: 1, structure: [] });
@@ -373,7 +379,7 @@ describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの
 describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー", () => {
   test("同じ SVG を Google の画像の大きさで撮り、並べた画像に足す", async () => {
     const p = await load("parity"), out = mkdtempSync(join(tmpdir(), "kumu-cmp-"));
-    const [r] = await compare(p, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imageResolver(p, p.images), browser: CHROME, out });
+    const [r] = await compare(p, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imagesOf(p), browser: CHROME, out });
     expect(r!.pixels.browser!).toBeGreaterThanOrEqual(0);
     expect(r!.pixels.browser!).toBeLessThanOrEqual(1);
     expect(Math.abs(r!.drift!.pt)).toBeLessThan(0.5); // engine も kern を数える
@@ -750,7 +756,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
 
   test("compare は large の保存画像で行を比べ、small・medium では止める", async () => {
     const p = await load("parity"), dir = join(ROOT, "fixtures/compare/parity");
-    const resolveImage = await imageResolver(p, p.images);
+    const resolveImage = await imagesOf(p);
     const [r] = await compare(p, { ...readReference(join(dir, "large"), [19]), presentation: readReference(join(dir, "medium")).presentation }, { fonts, resolveImage, text: true });
     expect(r!.text!.frames).toBeGreaterThan(10);
     expect(r!.text!.unmeasured).toEqual([]);

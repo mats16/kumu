@@ -1,5 +1,6 @@
 // 既存のデッキとの互換（#11）: テーマのファイルがないデッキ、アイコンの名前、テーマのファイルの確かめ。
 import { afterEach, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +8,7 @@ import { checkIcons, chosen, iconsOk, pagesOf } from "../src/google/build.ts";
 import { pageKey } from "../src/google/notes.ts";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
 import { main } from "../src/cli.ts";
-import { renderIcon } from "../src/deck.ts";
+import { renderIcon } from "../src/icons.ts";
 import { loadDeck } from "../src/engine.ts";
 import { readTheme, themeDiff, themePages } from "../src/theme.ts";
 import { BUILTIN_THEMES } from "../src/assets.ts";
@@ -27,7 +28,7 @@ afterEach(() => {
 function acme(): [string, Record<string, any>] {
   const f = join(dir, "acme.json");
   writeFileSync(f, readFileSync(join(BUILTIN_THEMES, "navy.json")));
-  return [f, readTheme(f)];
+  return [f, readTheme(f, nodeFs())];
 }
 
 function mockPlan(file: string, snapshot: object) {
@@ -251,7 +252,7 @@ test("checkIcons: ない名前は止め、確かめられない名前は警告�
 test("new: 作る前に確認できなかったアイコンは同じ実行では取り直さず、次の実行で取り直す", async () => {
   const file = join(dir, "new-once.json");
   writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "一度だけ確かめる", body: [{ type: "list", icon: "tabler:database", items: ["本文"] }] }));
-  const deck = themePages("navy", readTheme(join(BUILTIN_THEMES, "navy.json")));
+  const deck = themePages("navy", readTheme(join(BUILTIN_THEMES, "navy.json"), nodeFs()));
   const box = { magnitude: 3000000, unit: "EMU" }; // 白紙のデッキのページ番号の枠（styles が置き直す）
   for (const pg of [...deck.masters, ...deck.layouts]) for (const e of pg.pageElements) e.size = { width: box, height: box };
   let heads = 0, uploads = 0, batches = 0, trashed = 0;
@@ -298,7 +299,7 @@ test("テーマのファイル: spec と同じ形の確かめ（v2 の色の名�
   const bad = (o: object) => {
     const f = join(dir, "bad.json");
     writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...o }));
-    return () => readTheme(f);
+    return () => readTheme(f, nodeFs());
   };
   expect(bad({ fonts: "x" })).toThrow("（theme）: 知らないキー fonts（近いもの: font。書けるもの: description・font・mono・copyright・company・cornerRadius・colors・footer・badgeSlot・pageLayouts・cover・divider。");
   expect(bad({ cover: [{ tone: "dim" }] })).toThrow("（theme）.cover: ");

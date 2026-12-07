@@ -7,7 +7,8 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { readFont, type Metrics } from "@kumu/core/font";
-import { toSvg, type Presentation, type ResolveImage } from "./svg.ts";
+import type { SceneDeck } from "@kumu/core/scene";
+import { renderScenePageToSvg, type ResolveIcon, type ResolveImage } from "./scene-svg.ts";
 import { RESVG_WASM, WEBP_DEC_WASM, WEBP_WASM } from "./assets.ts";
 
 export type Size = "large" | "medium" | "small";
@@ -143,14 +144,15 @@ export async function svgToPng(svg: string): Promise<Uint8Array> {
 }
 
 /** 描くページの SVG と、そのページが使う書体（"family:weight"）。描く前に、すべてのページの書体を見る */
-function pageSvgs(deck: Presentation, opts: { pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; warnings?: string[] }): { n: number; pages: number[]; svgs: string[]; used: Set<string>[] } {
-  const n = deck.slides?.length ?? 0;
+function pageSvgs(deck: SceneDeck, opts: { pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; warnings?: string[] }): { n: number; pages: number[]; svgs: string[]; used: Set<string>[] } {
+  const n = deck.pages.length;
   const pages = opts.pages ?? Array.from({ length: n }, (_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > n);
   if (bad.length) throw new KumuError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
   const used = pages.map(() => new Set<string>());
+  const metrics = fontMetrics(opts.fonts);
   const svgs = pages.map((p, i) => {
-    const svg = toSvg(deck, p - 1, { resolveImage: opts.resolveImage, warnings: opts.warnings, fonts: used[i], metrics: fontMetrics(opts.fonts) });
+    const svg = renderScenePageToSvg(deck, p - 1, { resolveImage: opts.resolveImage, resolveIcon: opts.resolveIcon, warnings: opts.warnings, fonts: used[i], metrics });
     checkFonts(used[i]!, opts.fonts);
     return svg;
   });
@@ -160,9 +162,9 @@ function pageSvgs(deck: Presentation, opts: { pages?: number[]; fonts: FontFile[
 const pageFile = (n: number, p: number): string => `p-${String(p).padStart(String(Math.max(n, 10)).length, "0")}.webp`;
 
 /** デッキのページを画像にする。out を渡すとファイル（p-01.webp …）に書いてパスを返し、なければ base64 の並びを返す */
-export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[] }): Promise<string[]>;
-export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out?: undefined; warnings?: string[] }): Promise<ImageEntry[]>;
-export async function renderImages(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out?: string; warnings?: string[] }): Promise<string[] | ImageEntry[]> {
+export async function renderImages(deck: SceneDeck, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; out: string; warnings?: string[] }): Promise<string[]>;
+export async function renderImages(deck: SceneDeck, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; out?: undefined; warnings?: string[] }): Promise<ImageEntry[]>;
+export async function renderImages(deck: SceneDeck, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; out?: string; warnings?: string[] }): Promise<string[] | ImageEntry[]> {
   const { n, pages, svgs } = pageSvgs(deck, opts);
   const imgs: Uint8Array[] = [];
   for (const svg of svgs) imgs.push(await rasterize(svg, { size: opts.size, fonts: opts.fonts }));
@@ -199,7 +201,7 @@ function readMark(file: string): Mark {
 /** 前に out に描いたときから変わったページだけを描く。鍵は、描く SVG（画像は data URL で中に入る）・大きさ・kumu の版・ページが使う書体のファイル。
  * all なら全ページを描き、余った画像も消さない（--changed なしの render が印だけを残し、次の --changed が使えるようにする）。
  * 番号がずれたページは描き直す（中身が同じでも、新しい名前を rendered に載せる）。ページが減って余った画像は、印にあり、kumu が書いたままのものだけを消す */
-export async function renderChanged(deck: Presentation, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; out: string; warnings?: string[]; version: string; all?: boolean }): Promise<{ rendered: string[]; unchanged: string[]; removed: string[] }> {
+export async function renderChanged(deck: SceneDeck, opts: { size?: Size; pages?: number[]; fonts: FontFile[]; resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; out: string; warnings?: string[]; version: string; all?: boolean }): Promise<{ rendered: string[]; unchanged: string[]; removed: string[] }> {
   const { n, pages, svgs, used } = pageSvgs(deck, opts);
   const markFile = join(opts.out, RENDER_MARK), mark = readMark(markFile);
   const imageHash = (f: string): string | null => (existsSync(f) ? sha(readFileSync(f)) : null);

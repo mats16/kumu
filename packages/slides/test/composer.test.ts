@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { compileDeck } from "../src/compile-deck.ts";
 import { defineComposer, resolveComposer, SCHEMA_TYPES, type BuiltinElementJson, type Composer, type PageChrome } from "../src/composer.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
+import { rootOrigin } from "@kumu/core/origin";
 import { lint } from "../src/lint.ts";
 import { specWhere } from "../src/spec/files.ts";
 
@@ -13,6 +14,16 @@ const o = { copyright: "c", run: "r0" };
 const page = (body: unknown[], extra: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "page", title: "t", ...extra, body });
 const load = (body: unknown[], composer?: string | Composer, extra: Record<string, unknown> = {}) => loadDeck([page(body, extra)], { ...o, ...(composer === undefined ? {} : { composer }) });
 const els = async (body: unknown[], composer?: string | Composer) => (await load(body, composer)).deck.resolved[0]!.els as Record<string, any>[];
+
+/** ページの文字のノードを「元の JSON の場所 文字」で並べる（グループの中も開く） */
+// biome-ignore lint: SceneDeck のノードを読むだけ
+const sceneTexts = (nodes: readonly any[], sep = " ", out: string[] = []): string[] => {
+  for (const n of nodes) {
+    if (n.kind === "group") sceneTexts(n.children, sep, out);
+    else if (n.kind === "text" && n.origin) out.push(`${rootOrigin(n.origin).pointer}${sep}${n.paragraphs.map((q: any) => q.runs.map((r: any) => r.text).join("")).join("").trim()}`);
+  }
+  return out;
+};
 
 const square = defineComposer({
   name: "acme-square",
@@ -123,19 +134,14 @@ test("返した頂上が別の id を持っていても、元の id を引き継
   await expect(load(body("a-target"), renamed)).rejects.toThrow("id「a-target」の部品がない");
 });
 
-test("viewer の odPath も元の部品を指す", async () => {
+test("viewer のノードの origin も元の部品を指す", async () => {
   const c = await compileDeck(page([{ type: "panel", title: "見出し", items: [{ type: "text", text: "利用者の文" }] }]), { copyright: "c", composer: parts });
-  const paths: string[] = [];
-  const walk = (e: any): void => {
-    if (e?.odPath && e.shape?.text) paths.push(`${e.odPath} ${e.shape.text.textElements.map((t: any) => t.textRun?.content ?? "").join("").trim()}`);
-    if (e && typeof e === "object") for (const v of Object.values(e)) for (const x of Array.isArray(v) ? v : [v]) if (x && typeof x === "object") walk(x);
-  };
-  walk(c.presentation!.slides![0]);
+  const paths = sceneTexts(c.scene!.pages[0]!.nodes);
   expect(paths).toContain("/body/0 見出し");
   expect(paths).toContain("/body/0/items/0 利用者の文");
 });
 
-test("書き換えた親の中で位置が変わらない子も、診断と odPath が元の子を指す", async () => {
+test("書き換えた親の中で位置が変わらない子も、診断とノードの origin が元の子を指す", async () => {
   const composer = defineComposer({ name: "stationary-child", components: {
     stack: { expand: (e) => ({ gap: 0.2, ...e }) },
     panel: { schema: { required: { items: "elements" } }, expand: (e) => ({ type: "stack", items: e.items }) },
@@ -147,7 +153,7 @@ test("書き換えた親の中で位置が変わらない子も、診断と odPa
     expect(bad.diagnostics[0]!.origin?.pointer).toBe("/body/0/items/0/bogus");
     expect(bad.diagnostics[0]!.message).toStartWith("spec.body[0].items[0]（text）");
     const good = await compileDeck(input(), { copyright: "c", composer });
-    expect(JSON.stringify(good.presentation)).toContain('"odPath":"/body/0/items/0"');
+    expect(sceneTexts(good.scene!.pages[0]!.nodes)).toContain("/body/0/items/0 元の子");
   }
 });
 
@@ -432,7 +438,7 @@ test("展開で止まっても一度だけ呼び、次のコンパイルでや�
   expect(bad.diagnostics[0]!.message).toContain("展開できない");
   const good = await compileDeck(page([{ type: "text", text: "成功" }]), { copyright: "c", composer });
   expect(calls).toBe(2);
-  expect(good.presentation).not.toBeNull();
+  expect(good.scene).not.toBeNull();
 });
 
 test("テーマの既定の領域も部品を一度だけ展開し、ページの上書き・空の領域は展開しない", async () => {
@@ -481,10 +487,10 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
     } } } }),
   } });
   const a = await compileDeck({ title: "一" }, options({ type: "logo", src: "logo.png" }));
-  expect(a.presentation).not.toBeNull();
-  expect(JSON.stringify(a.presentation)).toContain("/w/logo.png");
+  expect(a.scene).not.toBeNull();
+  expect(JSON.stringify(a.scene)).toContain("/w/logo.png");
   const b = await compileDeck({ title: "一" }, options({ type: "bad" }));
-  expect(b.presentation).toBeNull();
+  expect(b.scene).toBeNull();
   expect(b.diagnostics[0]!.message).toContain("/w/acme.json（theme）.pageLayouts.page.areas.logo.content[0]（bad を書き換えた部品");
 });
 
@@ -519,13 +525,8 @@ test("新しいキー（kicker オブジェクト・takeaway/code/stat/gantt の
   const shapesOf = (reqs: Record<string, any>[]) => reqs.filter((r) => r.createShape).map((r) => r.createShape.shapeType);
   // 1. kicker: corner（num+text、num のみ、text のみ）と title（num+text）
   const cornerBoth = await compileDeck(page([], { kicker: { num: "02", text: "効果", placement: "corner" }, badges: [{ text: "Beta", backgroundColor: "STAGE_PREVIEW" }], badgePlacement: "corner" }), { copyright: "c" });
-  expect(cornerBoth.presentation).not.toBeNull();
-  const foundPaths: string[] = [];
-  const walk = (e: any): void => {
-    if (e?.odPath && e.shape?.text) foundPaths.push(`${e.odPath}=${e.shape.text.textElements.map((t: any) => t.textRun?.content ?? "").join("").trim()}`);
-    if (e && typeof e === "object") for (const v of Object.values(e)) for (const x of Array.isArray(v) ? v : [v]) if (x && typeof x === "object") walk(x);
-  };
-  walk(cornerBoth.presentation!.slides![0]);
+  expect(cornerBoth.scene).not.toBeNull();
+  const foundPaths = sceneTexts(cornerBoth.scene!.pages[0]!.nodes, "=");
   expect(foundPaths).toContain("/kicker/num=02");
   expect(foundPaths).toContain("/kicker/text=効果");
   expect(foundPaths).toContain("/badges/0=Beta");

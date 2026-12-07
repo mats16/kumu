@@ -4,10 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDeck, presentationOf } from "../src/engine.ts";
-import { compileDeck } from "../src/compile-deck.ts";
 import { ROLE_COLOR_NAMES } from "../src/consts.ts";
 import { lint } from "../src/lint.ts";
-import { SPOTLIGHT } from "../src/deck.ts";
+import { SPOTLIGHT } from "../src/layout/helpers.ts";
 import { BADGE_CLEAR, BADGE_SLOT, badgeW } from "../src/layouts.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-badges-"));
@@ -108,23 +107,20 @@ test("すべての役割の地とテーマで替えた地でも、札の文字�
   const custom = { apiVersion: "slides/v1", kind: "theme", colors: { TEXT: "666666", HEADING: "444444", STAGE_PREVIEW: "202020", ON_STAGE: "222222" } };
   const pages = ROLE_COLOR_NAMES.map((backgroundColor) => ({ type: "blank", footer: false, badges: [{ text: backgroundColor, backgroundColor }] }));
   for (const o of [{ theme: "navy" }, { theme: "blue" }, { theme: "white" }, { theme: "badge-theme", themeFiles: [themeFile], files: { [themeFile]: JSON.stringify(custom) } }]) {
-    const c = await compileDeck(pages, { ...opts, ...o });
-    expect(c.presentation).not.toBeNull();
-    const ds = await lint(c.presentation!);
+    const ds = await lint(presentationOf(await loadDeck(pages, { ...opts, ...o })));
     expect(ds.filter((d) => d.rule === "layout/contrast")).toEqual([]);
   }
 });
 
-test("compileDeck が ID を振り直しても、ファイルと値の札の社外秘はデッキで 1 つにまとめ、本文の表示は分ける", async () => {
+test("ファイルと値の札の社外秘はデッキで 1 つにまとめ、本文の表示は分ける", async () => {
   const page = { type: "blank", footer: false, badges: [{ text: "Confidential" }] };
   const pages = [page, page, { type: "blank", footer: false, body: [{ type: "text", text: "Confidential" }] }];
   const files = Object.fromEntries(pages.map((p, i) => [`/p${i}.json`, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...p })]));
   for (const c of [
-    await compileDeck(pages, opts),
-    await compileDeck({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: Object.keys(files) }, { ...opts, files }),
+    await loadDeck(pages, opts),
+    await loadDeck({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: Object.keys(files) }, { ...opts, files }),
   ]) {
-    expect(c.presentation).not.toBeNull();
-    const ds = (await lint(c.presentation!)).filter((d) => d.rule === "json/confidential");
+    const ds = (await lint(presentationOf(c))).filter((d) => d.rule === "json/confidential");
     expect(ds).toHaveLength(2);
     expect(ds.find((d) => d.page === 0)?.message).toBe("右上の札に社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら、その札を外す");
     expect(ds.find((d) => d.page === 3)?.message).toContain("Confidential");

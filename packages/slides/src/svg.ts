@@ -31,7 +31,7 @@ export interface SvgOptions {
   glyphs?: Glyphs;
   /** 描いた文字の枠をここに足す */
   frames?: TextFrame[];
-  /** 文字（shape.text・セルの text）→ 折り返して始めた行の最初の字の番号（UTF-16）。CLI が Google に渡す改行（breaks.ts） */
+  /** 文字（shape.text・セルの text）→ 折り返して始めた行の最初の字の番号（UTF-16）。CLI が Google に渡す改行（engine.ts の breakLines） */
   breaks?: Map<Obj, number[]>;
 }
 

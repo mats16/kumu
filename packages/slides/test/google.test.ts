@@ -783,7 +783,7 @@ describe("build", () => {
     const g = new FakeGoogle();
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
-    expect(g.props.kumu_composer).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
+    expect(g.props.kumu_slide_composer).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
     const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { composer: "acme-square" });
     expect((await cmdPlan(PID, sq, tools, null, null, undefined, { client: g.client })).composer).toEqual({ from: "default", to: "acme-square" });
@@ -797,10 +797,10 @@ describe("build", () => {
     g.failBatch = () => true;
     expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
-    expect(g.props.kumu_composer).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
+    expect(g.props.kumu_slide_composer).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
     await expect(run(g, d)).rejects.toThrow("composer「acme-square」への組み替えが途中で止まったデッキ");
     await run(g, sq, { force: true });
-    expect(g.props.kumu_composer).toBe("acme-square");
+    expect(g.props.kumu_slide_composer).toBe("acme-square");
     g.clear();
     await run(g, sq); // 同じ composer なら今までどおり
   });
@@ -809,12 +809,12 @@ describe("build", () => {
     const g = new FakeGoogle();
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
-    delete g.props.kumu_composer;
+    delete g.props.kumu_slide_composer;
     g.props.kumu_components = "acme-square";
     const sq = Object.assign(deckOf((x) => { x.page("原稿"); }), { composer: "acme-square" });
     await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
     await run(g, d);
-    expect(g.props.kumu_composer).toBe("default");
+    expect(g.props.kumu_slide_composer).toBe("default");
   });
 
   test("composer 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
@@ -827,7 +827,7 @@ describe("build", () => {
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
-      g.props.kumu_composer = last;
+      g.props.kumu_slide_composer = last;
       const plan = await cmdPlan(PID, sq, tools, null, null, undefined, { client: g.client });
       expect(plan.composer).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);

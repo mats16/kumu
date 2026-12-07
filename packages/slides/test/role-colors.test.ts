@@ -1,5 +1,6 @@
 // slides/v1（色を使い方の名前で書く）: 見本が期待値（fixtures/slides）と同じ要求になるか、古い名前・古い版を止めるか、raw の昇格が 役割の名前で書くか。
 import { expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,9 +43,9 @@ test("slides/v2 のファイルは読まない", async () => {
   writeFileSync(join(d, "p.json"), JSON.stringify({ apiVersion: "slides/v2", kind: "page", title: "t" }));
   await expect(loadDeck(join(d, "p.json"), opts)).rejects.toThrow('apiVersion "slides/v2" は読めない（kumu が読むのは slides/v1）');
   writeFileSync(join(d, "old.json"), JSON.stringify({ apiVersion: "slides/v2", kind: "theme", colors: { NAVY: "112233" } }));
-  expect(() => readTheme(join(d, "old.json"))).toThrow('ファイルの先頭は {"apiVersion": "slides/v1", "kind": "theme", …}');
+  expect(() => readTheme(join(d, "old.json"), nodeFs())).toThrow('ファイルの先頭は {"apiVersion": "slides/v1", "kind": "theme", …}');
   writeFileSync(join(d, "names.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "theme", colors: { NAVY: "112233" } }));
-  expect(() => readTheme(join(d, "names.json"))).toThrow("colors の NAVY は書けない");
+  expect(() => readTheme(join(d, "names.json"), nodeFs())).toThrow("colors の NAVY は書けない");
 });
 
 test("組み込みのテーマは使い方の名前で書く", () => {
@@ -72,7 +73,7 @@ test("テーマの pageLayouts・footer とページの pageLayout・areas・bac
   const inverse = await loadDeck(page("INVERSE"), o), accent = await loadDeck(page("ACCENT"), o);
   expect(inverse.requests).not.toEqual(accent.requests);
   await expect(loadDeck(page("NAVY"), o)).rejects.toThrow("古い名前。INVERSE と書く");
-  expect(readTheme(join(d, "lay.json")).footer).toEqual({ pageNumber: { x: 11.5 } });
+  expect(readTheme(join(d, "lay.json"), nodeFs()).footer).toEqual({ pageNumber: { x: 11.5 } });
 });
 
 test("存在しない旧キーと旧型はスキーマ検証で止める", async () => {
@@ -106,7 +107,7 @@ test("$schema を書いてもよく、知らないキーには近い書けるキ
   expect((await page({})).requests.length).toBeGreaterThan(0);
   const d = mkdtempSync(join(tmpdir(), "kumu-schema-"));
   writeFileSync(join(d, "t.json"), JSON.stringify({ $schema: "x", apiVersion: "slides/v1", kind: "theme", colors: { ACCENT: "112233" } }));
-  expect(readTheme(join(d, "t.json")).RED).toBe("112233");
+  expect(readTheme(join(d, "t.json"), nodeFs()).RED).toBe("112233");
   for (const [el, near] of [[{ type: "card", header: "a" }, "近いもの: title"], [{ type: "bars", items: [{ name: "a", value: 1 }], title: "x" }, "近いもの: caption"],
     [{ type: "image", url: "a.png" }, "近いもの: src"], [{ type: "text", text: "a", fontsize: 12 }, "近いもの: fontSize"]] as const)
     await expect(page({ body: [el] })).rejects.toThrow(near);

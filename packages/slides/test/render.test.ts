@@ -6,12 +6,15 @@ import { createRenderer } from "../src/viewer.ts";
 import { toHtml } from "../src/html.ts";
 import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES, type FontFile } from "../src/raster.ts";
 import { toSvg, type Presentation } from "../src/svg.ts";
+import { fromGooglePresentation } from "../src/google/encode.ts";
+import { renderScenePageToSvg } from "../src/scene-svg.ts";
 import { VIEWER_JS } from "../src/viewer.gen.ts";
 import { bundleViewer } from "../tools/gen_viewer.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 const FIX = join(ROOT, "fixtures/python/navy");
 const deck = JSON.parse(readFileSync(join(FIX, "local.json"), "utf8")) as Presentation;
+const scene = fromGooglePresentation(deck);
 const meta = JSON.parse(readFileSync(join(FIX, "meta.json"), "utf8")) as { images: string[] };
 
 // 試しの画像: @IMG0 … は meta.json の手元の PNG、アイコンの URL はネットを使わず 4:3 の灰色の SVG にする（縦横の比を保って収まるかを見るため）
@@ -70,11 +73,11 @@ describe("svg", () => {
 
   test("createRenderer はページごとに SVG、ノート、警告を返す", () => {
     const r = createRenderer({ resolveImage });
-    const p = r.renderPage(deck, 0);
-    expect(p.svg).toBe(toSvg(deck, 0, { resolveImage }));
+    const p = r.renderPage(scene, 0);
+    expect(p.svg).toBe(renderScenePageToSvg(scene, 0, { resolveImage }));
     expect(p.notes).toBe("見本の表紙。title の改行は文節の切れ目に入れる。");
     expect(p.fonts).toContain("Noto Sans JP:700");
-    expect(createRenderer().renderPage(deck, 3).warnings.length).toBeGreaterThan(0); // 画像を解けないときは、例外ではなく警告
+    expect(createRenderer().renderPage(scene, 3).warnings.length).toBeGreaterThan(0); // 画像を解けないときは、例外ではなく警告
   });
 });
 
@@ -84,13 +87,13 @@ describe("html", () => {
     expect(VIEWER_JS).not.toMatch(/\beval\(|new Function/);
   });
   test("1 つのファイルに JSON と JS を埋め込み、CSP をハッシュで書く", () => {
-    const html = toHtml({ ...deck, title: "</title><script>x</script>" }, { fonts: [], resolveImage });
+    const html = toHtml({ ...scene, title: "</title><script>x</script>" }, { fonts: [], resolveImage });
     expect(html).toContain("script-src 'sha256-");
     expect(html).not.toContain("unsafe-inline");
     expect(html.match(/<script/g)!.length).toBe(2); // JSON と JS だけ
     expect(html).not.toContain("<script>x</script>");
     const json = /<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!;
-    expect(JSON.parse(json).deck.slides.length).toBe(22);
+    expect(JSON.parse(json).deck.pages.length).toBe(22);
   });
 });
 
@@ -121,7 +124,7 @@ describe.skipIf(!fonts.length)("raster", () => {
   }
   test("大きさは large・medium・small のとおり、base64 の形", async () => {
     for (const size of ["large", "medium", "small"] as const) {
-      const [e] = await renderImages(deck, { size, pages: [3], fonts, resolveImage });
+      const [e] = await renderImages(scene, { size, pages: [3], fonts, resolveImage });
       expect(Object.keys(e!).sort()).toEqual(["data", "mimeType", "page"]);
       expect(e!.page).toBe(3);
       expect(e!.mimeType).toBe("image/webp");
@@ -131,14 +134,14 @@ describe.skipIf(!fonts.length)("raster", () => {
     }
   });
   test("書体が足りなければ止める", async () => {
-    await expect(renderImages(deck, { pages: [1], fonts: fonts.filter((f) => f.weight !== 700) })).rejects.toThrow("書体のファイルがない: Noto Sans JP:700");
+    await expect(renderImages(scene, { pages: [1], fonts: fonts.filter((f) => f.weight !== 700) })).rejects.toThrow("書体のファイルがない: Noto Sans JP:700");
   });
   test("--changed: 変わったページだけを描き、番号がずれたら描き直し、余った画像は kumu が描いたものだけを消す", async () => {
     const out = mkdtempSync(join(tmpdir(), "kumu-changed-"));
     const at = (...ps: number[]) => ps.map((p) => join(out, `p-${String(p).padStart(2, "0")}.webp`));
-    const of = (slides: unknown[]): Presentation => ({ ...deck, slides } as Presentation);
+    const of = (slides: unknown[]) => fromGooglePresentation({ ...deck, slides });
     const [s1, s2, s3, s4] = deck.slides!;
-    const run = (d: Presentation, o: { version?: string; size?: "small"; pages?: number[]; fonts?: FontFile[]; all?: boolean } = {}) =>
+    const run = (d: ReturnType<typeof of>, o: { version?: string; size?: "small"; pages?: number[]; fonts?: FontFile[]; all?: boolean } = {}) =>
       renderChanged(d, { fonts, resolveImage, out, version: "1", size: "small", ...o });
     try {
       // 印がなければ全部描き、次は描かない
@@ -184,7 +187,7 @@ describe.skipIf(!fonts.length)("raster", () => {
   test("--changed: 桁数が変わっても、選ばなかったページの旧画像は描き直すまで残す", async () => {
     const out = mkdtempSync(join(tmpdir(), "kumu-changed-padding-"));
     const at = (...names: string[]) => names.map((name) => join(out, `p-${name}.webp`));
-    const run = (n: number, pages: number[]) => renderChanged({ ...deck, slides: Array.from({ length: n }, () => deck.slides![0]!) }, { fonts, resolveImage, out, version: "1", size: "small", pages });
+    const run = (n: number, pages: number[]) => renderChanged(fromGooglePresentation({ ...deck, slides: Array.from({ length: n }, () => deck.slides![0]!) }), { fonts, resolveImage, out, version: "1", size: "small", pages });
     const marked = () => Object.keys(JSON.parse(readFileSync(join(out, RENDER_MARK), "utf8")).pages).sort();
     try {
       await run(100, [1, 2, 100]);
@@ -204,7 +207,7 @@ describe.skipIf(!fonts.length)("raster", () => {
     }
   });
   test("navy の 22 ページを tmp/render/navy に書く（medium）", async () => {
-    const files = await renderImages(deck, { fonts, resolveImage, out: join(ROOT, "tmp/render/navy") });
+    const files = await renderImages(scene, { fonts, resolveImage, out: join(ROOT, "tmp/render/navy") });
     expect(files.length).toBe(22);
     expect(files[0]!.endsWith("p-01.webp")).toBe(true);
   }, 60_000);

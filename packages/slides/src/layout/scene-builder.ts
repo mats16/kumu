@@ -3,7 +3,7 @@
 import { FONT, TEXT, WHITE } from "@kumu/core/brand";
 import { contrast } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { childOrigin, descendOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import {
   SCENE_FORMAT,
@@ -18,7 +18,8 @@ import {
   HEAD, INSET, NAMED, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY, RED_TEXT, RULE,
   SHAPES, SITE, SLOTS, SUB, SUB_ON_NAVY, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "../consts.ts";
-import { backgroundTone, renderIcon, SPOTLIGHT, veilRects, type Background, type Badge } from "../deck.ts";
+import { renderIcon } from "../icons.ts";
+import { backgroundTone, googleSize, SPOTLIGHT, veilRects, type Background, type Badge } from "./helpers.ts";
 import {
   BADGE_CLEAR, BADGE_PT, badgeBoxes, BUILTIN, COVER_TITLE_GAP, footerFrames, KICKER_TAB_PT, kickerCornerBoxes,
   LEAD_AT, PAGE_W, pageLayoutOf, SECTION_SUB_GAP, SECTION_TITLE_GAP, snap, TITLE_GAP,
@@ -31,7 +32,7 @@ import {
 import { defaultFs, type VirtualFS } from "../read.ts";
 import type { SpecDeck, SpecSources } from "../spec/files.ts";
 import { rectCross, type Rect } from "../spec/geometry.ts";
-import { imageRatio } from "../spec/page.ts";
+import { imageRatio } from "../spec/image-meta.ts";
 import { DEFAULT_THEME_CONTEXT, fixed, hexOf, numInk, type Dict, type ThemeContext } from "../theme.ts";
 
 const IN_PT = 72;
@@ -62,6 +63,8 @@ type PageDraft = {
   footColor?: ResolvedColor;
   notes: string;
   origin?: SourceOrigin;
+  /** ページを組み始めたときの場所（警告の where から JSON の場所を引く） */
+  loc: string | null;
   lay: PageLayout;
   tone?: "dark" | "light";
   veils?: [[number, number, number, number][], Dict[]];
@@ -104,7 +107,13 @@ export class SceneBuilder implements SpecDeck {
     this.layoutDefs = this.theme.layouts;
     this.radius = o.radius ?? this.theme.radius;
     this.logWarnings = o.logWarnings ?? true;
+    for (const w of this.theme.layoutWarns) this.warn(w);
   }
+
+  /** 論理ノードの ID → 組んだ部品の場所（lint の locate が引く） */
+  readonly nodeLocs = new Map<string, string>();
+  /** code の文字の枠の論理ノード ID */
+  readonly codeIds: string[] = [];
 
   private nextId(sid: string): string {
     const n = (this.seq.get(sid) ?? 0) + 1;
@@ -128,11 +137,19 @@ export class SceneBuilder implements SpecDeck {
     return d;
   }
 
-  warn(msg: string, where: string | null = this.at, page = this.slides.length, origin?: SourceOrigin): void {
+  warn(msg: string, where: string | null = this.at, page = this.slides.length, origin: SourceOrigin | undefined = this.originOf(where)): void {
     this.warningSources.push({ page, message: msg, where, ...(origin ? { origin } : {}) });
     const full = `[p${page}] ${msg}`;
     this.warnings.push(full);
     if (this.logWarnings) console.error("警告:", full);
+  }
+
+  /** 警告の where（組んでいる部品かページの場所の続き）の、JSON の場所 */
+  private originOf(where: string | null): SourceOrigin | undefined {
+    const page = this.pages.get(this.slides.at(-1) ?? "");
+    const bases: [string | null | undefined, SourceOrigin | undefined][] = [[this.at, this.currentOrigin], [page?.loc, page?.origin]];
+    for (const [loc, origin] of bases) if (where && loc && origin && where.startsWith(loc)) return descendOrigin(origin, where.slice(loc.length));
+    return this.currentOrigin;
   }
 
   mark(sid: string): number {
@@ -141,6 +158,7 @@ export class SceneBuilder implements SpecDeck {
 
   private pushNode<T extends SceneNode<"estimated">>(d: PageDraft, node: T): T {
     const out = !node.origin && this.currentOrigin ? { ...node, origin: this.currentOrigin } : node;
+    if (this.at) this.nodeLocs.set(out.id, this.at);
     d.nodes.push(out);
     return out;
   }
@@ -161,6 +179,7 @@ export class SceneBuilder implements SpecDeck {
       ...(badgeIndex !== undefined ? { badgeIndex } : {}),
       ...(origin ? { origin } : {}),
     };
+    if (this.at) this.nodeLocs.set(gid, this.at);
     d.nodes.push(g);
     return gid;
   }
@@ -184,6 +203,7 @@ export class SceneBuilder implements SpecDeck {
     o: { fontSize: number; bold: boolean; color: ResolvedColor; align: "START" | "CENTER" | "END" | "JUSTIFIED"; lineSpacing: number; gap?: number; bullets?: boolean; mono?: boolean; spaceAboveByPara?: number[] },
   ): TextParagraph[] {
     const paraRuns: TextRun[][] = [[]];
+    const ends: Record<number, Omit<TextRun, "text">> = {};
     const pushPiece = (chunk: string, st: Dict, col: ResolvedColor, link: TextLink | undefined) => {
       const make = (text: string, fontFamily: string): TextRun => ({
         text,
@@ -208,13 +228,17 @@ export class SceneBuilder implements SpecDeck {
       const link: TextLink | undefined = typeof st.link === "string"
         ? { url: st.link }
         : typeof st.link === "number"
-          ? { pageIndex: st.link }
+          ? { pageIndex: st.link - 1 }
           : st.link && typeof st.link === "object"
             ? { pageName: (st.link as { page: string }).page }
             : undefined;
       const chunks = s.split("\n");
       chunks.forEach((chunk, ci) => {
-        if (ci > 0) paraRuns.push([]);
+        if (ci > 0) {
+          // 改行はそれを書いた部分の書式を持つ（Google の段落の高さに効くため、書いたとおりに渡す）
+          ends[paraRuns.length - 1] = { fontFamily: this.theme.font, fontSize: st.size ?? o.fontSize, ...(st.bold !== undefined ? { bold: st.bold } : o.bold ? { bold: true } : {}), ...(link ? { underline: true, link } : {}), color: col };
+          paraRuns.push([]);
+        }
         if (chunk.length > 0 || chunks.length === 1) pushPiece(chunk, st, col, link);
       });
     }
@@ -229,6 +253,7 @@ export class SceneBuilder implements SpecDeck {
         ...(o.spaceAboveByPara?.[idx] ? { spaceAbove: o.spaceAboveByPara[idx] } : {}),
         ...(o.gap && idx < paraRuns.length - 1 ? { spaceBelow: o.gap } : {}),
         ...(o.bullets ? { bullet: true, indentStart: o.fontSize * 1.3, indentFirstLine: o.fontSize / 2 } : {}),
+        ...(ends[idx] ? { end: ends[idx] } : {}),
       };
     });
   }
@@ -256,6 +281,7 @@ export class SceneBuilder implements SpecDeck {
       footColor: this.resolveColor(dark ? SUB_ON_NAVY : SUB),
       notes: "",
       ...(this.currentOrigin ? { origin: this.currentOrigin } : {}),
+      loc: this.at,
       lay,
     };
     this.pages.set(sid, d);
@@ -344,7 +370,7 @@ export class SceneBuilder implements SpecDeck {
     const at = this.at, prevOrigin = this.currentOrigin;
     const base = this.draft(sid).origin;
     this.at = at ? `${at}.${field}` : null;
-    this.currentOrigin = base ? field.split(".").reduce((o, seg) => childOrigin(o, seg), base) : prevOrigin;
+    this.currentOrigin = base ? field.split(".").reduce((o, seg) => childOrigin(o, seg === "sub" ? "subtitle" : seg), base) : prevOrigin;
     try { return this.text(sid, kw); } finally { this.at = at; this.currentOrigin = prevOrigin; }
   }
 
@@ -431,13 +457,16 @@ export class SceneBuilder implements SpecDeck {
     const rect: RectPt = { x: x * IN_PT, y: y * IN_PT, w: w * IN_PT, h: h * IN_PT };
     const fillCol = fill ? this.resolveColor(fill) : undefined;
     const stroke = line ? { color: this.resolveColor(line), width: weight, ...(dash ? { dash: "DASH" as const } : {}) } : undefined;
+    const custom = kind === "ROUND_RECTANGLE" && radius !== null; // 半径を決めた角丸（Google 規定の角丸でない）
+    if (custom && (!Number.isFinite(radius) || radius < 0 || w <= 0 || h <= 0)) throw new KumuError("角丸の半径は有限の非負値、幅と高さは正の値にする");
+    const synthRound = custom && Math.min(radius, w / 2, h / 2) > 0 && !!(fill || line);
+    if (synthRound && (alt || title)) throw new KumuError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
     const id = this.nextId(sid);
-    const synthRound = kind === "ROUND_RECTANGLE" && radius !== null && radius > 0 && (fill || line);
     const node: ShapeNode = {
       kind: "shape",
       id,
       rect,
-      shapeType: kind === "ROUND_RECTANGLE" && radius === 0 ? "RECTANGLE" : kind,
+      shapeType: custom && !synthRound ? "RECTANGLE" : kind,
       ...(synthRound ? { cornerRadius: Math.min(radius, w / 2, h / 2) * IN_PT } : {}),
       ...(fillCol ? { fill: fillCol } : {}),
       ...(stroke ? { stroke } : {}),
@@ -449,6 +478,10 @@ export class SceneBuilder implements SpecDeck {
 
   box(sid: string, o: Dict): string {
     const { x, y, w, h, inner = 0 } = o;
+    // 内側の枠は、正の inner で、1 つの図形で描く箱（四角か Google 規定の角丸）のときだけ
+    const kind = o.kind || (o.fill ? "ROUND_RECTANGLE" : "RECTANGLE");
+    const inset = inner > 0 && (kind !== "ROUND_RECTANGLE" || o.radius === null);
+    if (inset && (o.alt || o.title)) throw new KumuError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
     const d = this.draft(sid);
     const m = this.mark(sid);
     const { node, singleId } = this.makeBgShape(sid, o);
@@ -460,7 +493,7 @@ export class SceneBuilder implements SpecDeck {
       anchorId = a.id;
     }
     let frameId = anchorId;
-    if (inner !== 0) {
+    if (inner !== 0 && (inset || !singleId)) {
       const f: ShapeNode = { kind: "shape", id: this.nextId(sid), rect: { x: (x + inner) * IN_PT, y: y * IN_PT, w: (w - 2 * inner) * IN_PT, h: h * IN_PT }, shapeType: "RECTANGLE" };
       this.pushNode(d, f);
       frameId = f.id;
@@ -565,6 +598,7 @@ export class SceneBuilder implements SpecDeck {
     const parts: Part[] = (lines as string[]).map((ln, i) => [ln + (i < lines.length - 1 ? "\n" : ""), hot.includes(i) ? { color: RED_ON_NAVY, bold: true } : cmd[i] ? { color: WHITE, bold: true } : {}]);
     const spaceAboveByPara = (lines as string[]).map((_, i) => (i && cmd[i] ? TERM_GAP : 0));
     const e = this.text(sid, { x: x + 0.22, y: y + top + 0.14, w: w - 0.4, h: h - top - 0.24, parts, size, color: title === null ? WHITE : SUB_ON_NAVY, spacing: 110, edge: true, mono: true, _spaceAboveByPara: spaceAboveByPara, _codeBlock: true })!;
+    this.codeIds.push(e);
     this.groupSince(sid, m, "code");
     this.anchor = a;
     return e;
@@ -771,14 +805,21 @@ export class SceneBuilder implements SpecDeck {
         for (const r of veilRects(holes, 12192000 / 914400, 6858000 / 914400)) {
           d.nodes.push({ kind: "shape", id: this.nextId(sid), rect: { x: r[0] * IN_PT, y: r[1] * IN_PT, w: r[2] * IN_PT, h: r[3] * IN_PT }, shapeType: "RECTANGLE", fill: { hex: SPOTLIGHT[0], alpha: SPOTLIGHT[1] } });
         }
-        for (const { call, loc, ...kw } of els) {
+        for (const el of els) {
+          const { call, loc, ...kw } = el;
           this.at = loc;
+          this.currentOrigin = getOrigin(el);
           (this[call as "text"] as (sid: string, kw: Dict) => unknown).call(this, sid, kw);
         }
         this.at = null;
+        this.currentOrigin = undefined;
         d.overlayNodes.push(...d.nodes.splice(before));
       }
 
+      const fit = (ns: SceneNode<"estimated">[]): SceneNode<"estimated">[] => ns.map((n) =>
+        n.kind === "text" ? { ...n, rect: { ...n.rect, w: googleSize(n.rect.w), h: googleSize(n.rect.h) } } : n.kind === "group" ? { ...n, children: fit([...n.children]) } : n);
+      d.nodes = fit(d.nodes);
+      d.overlayNodes = fit(d.overlayNodes);
       pages.push({
         id: d.id,
         ...(nameBySid[sid] ? { pageName: nameBySid[sid] } : {}),
@@ -807,7 +848,7 @@ export class SceneBuilder implements SpecDeck {
     }));
 
     const foot = footerFrames(this.layoutDefs.footer);
-    const toPt = ([x, y, w, h]: [number, number, number, number]): RectPt => ({ x: x * IN_PT, y: y * IN_PT, w: w * IN_PT, h: h * IN_PT });
+    const toPt = ([x, y, w, h]: [number, number, number, number]): RectPt => ({ x: x * IN_PT, y: y * IN_PT, w: googleSize(w * IN_PT), h: googleSize(h * IN_PT) });
     return {
       format: SCENE_FORMAT,
       title: this.name,

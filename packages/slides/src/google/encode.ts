@@ -10,16 +10,20 @@ import {
   assertSceneFormat, SCENE_FORMAT, shapeTextFrame,
   type GroupNode, type IconNode, type ImageNode, type LineNode, type RectPt,
   type ResolvedColor, type SceneDeck, type SceneNode, type ScenePage, type ShapeNode,
-  type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
+  type TableBorder, type TableCellNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
 import { COPYRIGHT_PT, SLOTS } from "../consts.ts";
-import { fitPng, iconify, newRun } from "../deck.ts";
+import { fitImage as fitPng } from "../fit-png.ts";
+import { iconify } from "../icons.ts";
+import { newRun } from "../layout/helpers.ts";
 import { footerFrames, layoutDefs } from "../layouts.ts";
 import { deckFont, rgb, scheme as schemeOf, type Dict } from "../theme.ts";
 
 const PT_EMU = 12700;
 const emuFromPt = (v: number) => ({ magnitude: roundHalfEven(v * PT_EMU), unit: "EMU" });
 const ptDim = (v: number) => ({ magnitude: v, unit: "PT" });
+/** 等幅の書体にする英数字の並び。行の切れ目の \v をはさんでも 1 つの範囲にする（\v は前の字の書式） */
+const MONO_RUN = /[ -~](?:[ -~\v]*[ -~])?/g;
 const placePt = (sid: string, x: number, y: number, w: number, h: number, sx = 1, sy = 1): Dict => ({
   pageObjectId: sid,
   size: { width: emuFromPt(w), height: emuFromPt(h) },
@@ -48,9 +52,10 @@ export type EncodedDeck = {
   readonly slides: readonly string[];
   readonly requests: Dict[];
   readonly pageRequests: Readonly<Record<string, Dict[]>>;
-  readonly pageHashes: Readonly<Record<string, string>>;
   readonly idMap: ReadonlyMap<string, string>;
   readonly images: readonly string[];
+  /** fit: cover の手元の画像（images の番号）→ 幅 / 高さ。localJson が切り抜きを計算する */
+  readonly imageRatios: Readonly<Record<number, number | null>>;
   readonly notes: Readonly<Record<string, string>>;
   readonly pageNames: Readonly<Record<string, string>>;
   readonly icons: Readonly<Record<string, ReadonlySet<string>>>;
@@ -69,14 +74,21 @@ function flattenParagraphs(
   let rawOffset = 0;
   let outOffset = 0;
 
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   paragraphs.forEach((para, pi) => {
     const pStart = outOffset;
+    // 結合した絵文字・国旗・分解したアクセントの中では改行しない
+    const paraText = para.runs.map((r) => r.text).join(""), paraRaw = rawOffset;
+    const cuts = new Set([...graphemes.segment(paraText)].map((g) => paraRaw + g.index));
     for (const run of para.runs) {
-      const rStart = outOffset;
+      let rStart = outOffset;
       for (let i = 0; i < run.text.length; i++) {
-        if (softSet.has(rawOffset) && rawOffset > pStart && rawChars[rawChars.length - 1] !== "\v" && rawChars[rawChars.length - 1] !== "\n") {
+        if (softSet.has(rawOffset) && cuts.has(rawOffset) && rawOffset > paraRaw && rawChars[rawChars.length - 1] !== "\v" && rawChars[rawChars.length - 1] !== "\n") {
           rawChars.push("\v");
           outOffset++;
+          // 行の切れ目の \v は前の字の書式にする（run の頭なら前の run に入れる）
+          const prev = runRanges.at(-1);
+          if (i === 0 && prev && prev.end === rStart && prev.start >= pStart) prev.end++, rStart++;
         }
         rawChars.push(run.text[i]!);
         rawOffset++;
@@ -85,6 +97,7 @@ function flattenParagraphs(
       runRanges.push({ start: rStart, end: outOffset, run });
     }
     const contentEnd = outOffset;
+    if (pi < paragraphs.length - 1 && para.end) runRanges.push({ start: outOffset, end: outOffset + 1, run: { ...para.end, text: "\n" } });
     if (pi < paragraphs.length - 1) {
       rawChars.push("\n");
       rawOffset++;
@@ -94,6 +107,35 @@ function flattenParagraphs(
   });
 
   return { text: rawChars.join(""), paraRanges, runRanges };
+}
+
+/** run ごとの書式の差（枠の基準の書式との差）を、隣り合って同じものはまとめて返す。 */
+function runStyles(
+  runRanges: readonly { start: number; end: number; run: TextRun }[],
+  base: { fontSize: number; bold?: boolean; color: ResolvedColor },
+  resolveLink: (l: TextLink) => Dict,
+): { start: number; end: number; style: Dict; fields: string; link?: TextLink }[] {
+  const out: { start: number; end: number; style: Dict; fields: string; link?: TextLink; key: string }[] = [];
+  for (const { start, end, run: r } of [...runRanges].sort((a, b) => a.start - b.start)) {
+    if (end <= start) continue;
+    const style: Dict = {}, fields: string[] = [];
+    if (r.bold !== undefined && r.bold !== !!base.bold) (style.bold = r.bold), fields.push("bold");
+    if (r.fontSize !== base.fontSize) (style.fontSize = ptDim(r.fontSize)), fields.push("fontSize");
+    if (r.link) {
+      style.link = resolveLink(r.link);
+      style.underline = true;
+      fields.push("link", "underline");
+    }
+    if (r.color.hex !== base.color.hex || r.color.role !== base.color.role || r.link) {
+      style.foregroundColor = { opaqueColor: paintColor(r.color) };
+      fields.push("foregroundColor");
+    }
+    if (!fields.length) continue;
+    const key = JSON.stringify([style, fields]), last = out.at(-1);
+    if (last && last.end === start && last.key === key) last.end = end;
+    else out.push({ start, end, style, fields: fields.join(","), ...(r.link ? { link: r.link } : {}), key });
+  }
+  return out.map(({ key: _k, ...rest }) => rest);
 }
 
 /** SceneDeck<"resolved"> を Google Slides API の batchUpdate 要求列へエンコードする。 */
@@ -111,18 +153,15 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
   const allReqs: Dict[] = [];
   const pageRequests: Record<string, Dict[]> = {};
   const images: string[] = [];
+  const imageRatios: Record<number, number | null> = {};
   const notes: Record<string, string> = {};
   const pageNames: Record<string, string> = {};
   const icons: Record<string, Set<string>> = {};
 
-  // 先に全ページの物理 ID を採番し、ページ間リンクを解決できるようにする
-  for (const page of scene.pages) {
-    const sid = nextId();
-    idMap.set(page.id, sid);
-    slides.push(sid);
-    if (page.pageName) pageNames[page.pageName] = sid;
-    notes[sid] = page.notes;
-  }
+  // ページへのリンクは、全ページの ID を振り終えてから入れる（ページの ID はページを組み始めたときに振る）
+  const linkReqs: Dict[] = [];
+  const footerPhase: (() => void)[] = [], overlayPhase: (() => void)[] = [], finalPhase: (() => void)[] = [];
+  const laterLink = (l: TextLink): Dict => ("url" in l ? { url: l.url } : { pending: JSON.stringify(l) });
 
   const resolveLinkTarget = (link: TextLink): Dict => {
     if ("url" in link) return { url: link.url };
@@ -133,15 +172,20 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     }
     if ("pageName" in link) {
       const target = pageNames[link.pageName];
-      if (!target) throw new KumuError(`リンク先のページ「${link.pageName}」がない`);
+      if (!target) throw new KumuError(`リンク先のページ「${link.pageName}」がない（このデッキの JSON のページ: ${Object.keys(pageNames).join("・") || "なし"}）`);
       return { pageObjectId: target };
     }
-    if (!(1 <= link.pageIndex && link.pageIndex <= slides.length)) throw new KumuError(`リンク先の p.${link.pageIndex} がない（${slides.length} 枚）`);
-    return { pageObjectId: slides[link.pageIndex - 1]! };
+    if (!(0 <= link.pageIndex && link.pageIndex < slides.length)) throw new KumuError(`リンク先の p.${link.pageIndex + 1} がない（${slides.length} 枚）`);
+    return { pageObjectId: slides[link.pageIndex]! };
   };
 
   scene.pages.forEach((page, pageIdx) => {
-    const sid = slides[pageIdx]!;
+    // ページの ID のすぐ後に、そのページの要素の ID を振る（compare が保存した Google の形と、ページの ID からの採番差で対応づける）
+    const sid = nextId();
+    idMap.set(page.id, sid);
+    slides.push(sid);
+    if (page.pageName) pageNames[page.pageName] = sid;
+    notes[sid] = page.notes;
     const reqs: Dict[] = [];
     const groups: Dict[] = [];
     const pendingLinks: Dict[] = [];
@@ -196,7 +240,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         idMap.set(node.id, oid);
         return oid;
       }
-      const r = Math.min(node.cornerRadius!, w / 2, h / 2);
+      // 角丸の部品は in で組む（隅の円の重なりの判定を、保存した Google のデッキと同じ数え方にする）
+      const X = x / 72, Y = y / 72, W = w / 72, H = h / 72, P = (v: number) => v * 72;
+      const r = Math.min(node.cornerRadius! / 72, W / 2, H / 2);
       if (r <= 1e-8 || (!node.fill && !node.stroke)) {
         const oid = addShape(x, y, w, h, node.fill, node.stroke, "RECTANGLE");
         idMap.set(node.id, oid);
@@ -204,35 +250,35 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       }
       const kids: string[] = [];
       const solid = (x0: number, y0: number, w0: number, h0: number, r0: number, color: ResolvedColor): void => {
-        if (r0 <= 1e-8) { kids.push(addShape(x0, y0, w0, h0, color, undefined)); return; }
+        if (r0 <= 1e-8) { kids.push(addShape(P(x0), P(y0), P(w0), P(h0), color, undefined)); return; }
         const seen = new Set<string>();
         for (const [cx, cy] of [[x0 + r0, y0 + r0], [x0 + w0 - r0, y0 + r0], [x0 + r0, y0 + h0 - r0], [x0 + w0 - r0, y0 + h0 - r0]] as [number, number][]) {
           const k = `${cx},${cy}`;
           if (seen.has(k)) continue;
           seen.add(k);
-          kids.push(addShape(cx - r0, cy - r0, 2 * r0, 2 * r0, color, undefined, "ELLIPSE"));
+          kids.push(addShape(P(cx - r0), P(cy - r0), P(2 * r0), P(2 * r0), color, undefined, "ELLIPSE"));
         }
         for (const [bx, by, bw, bh] of [[x0 + r0, y0, w0 - 2 * r0, h0], [x0, y0 + r0, w0, h0 - 2 * r0]] as [number, number, number, number][]) {
-          if (bw > 1e-8 && bh > 1e-8) kids.push(addShape(bx, by, bw, bh, color, undefined));
+          if (bw > 1e-8 && bh > 1e-8) kids.push(addShape(P(bx), P(by), P(bw), P(bh), color, undefined));
         }
       };
       const ring = (st: NonNullable<ShapeNode["stroke"]>): void => {
         const edge = (x1: number, y1: number, x2: number, y2: number) => {
           if (Math.hypot(x2 - x1, y2 - y1) < 1e-8) return;
-          kids.push(addLineRaw(x1, y1, x2, y2, st.color, st.width, st.dash));
+          kids.push(addLineRaw(P(x1), P(y1), P(x2), P(y2), st.color, st.width, st.dash));
         };
-        for (const p of [[x + r, y, x + w - r, y], [x + r, y + h, x + w - r, y + h], [x, y + r, x, y + h - r], [x + w, y + r, x + w, y + h - r]] as [number, number, number, number][]) edge(...p);
-        for (const [cx, cy, sx, sy] of [[x + w - r, y + r, 1, 1], [x + r, y + r, -1, 1], [x + w - r, y + h - r, 1, -1], [x + r, y + h - r, -1, -1]] as [number, number, number, number][]) {
-          kids.push(addShape(cx - r * sx, cy - r * sy, 2 * r, 2 * r, undefined, st, "ARC", sx, sy));
+        for (const p of [[X + r, Y, X + W - r, Y], [X + r, Y + H, X + W - r, Y + H], [X, Y + r, X, Y + H - r], [X + W, Y + r, X + W, Y + H - r]] as [number, number, number, number][]) edge(...p);
+        for (const [cx, cy, sx, sy] of [[X + W - r, Y + r, 1, 1], [X + r, Y + r, -1, 1], [X + W - r, Y + H - r, 1, -1], [X + r, Y + H - r, -1, -1]] as [number, number, number, number][]) {
+          kids.push(addShape(P(cx - r * sx), P(cy - r * sy), P(2 * r), P(2 * r), undefined, st, "ARC", sx, sy));
         }
       };
       if (node.fill && node.stroke && node.stroke.dash && node.stroke.dash !== "SOLID") {
-        solid(x, y, w, h, r, node.fill);
+        solid(X, Y, W, H, r, node.fill);
         ring(node.stroke);
       } else if (node.fill) {
-        const lw = node.stroke ? node.stroke.width : 0;
-        if (node.stroke) solid(x, y, w, h, r, node.stroke.color);
-        solid(x + lw, y + lw, w - 2 * lw, h - 2 * lw, Math.max(r - lw, 0), node.fill);
+        const lw = node.stroke ? node.stroke.width / 72 : 0;
+        if (node.stroke) solid(X, Y, W, H, r, node.stroke.color);
+        solid(X + lw, Y + lw, W - 2 * lw, H - 2 * lw, Math.max(r - lw, 0), node.fill);
       } else if (node.stroke) {
         ring(node.stroke);
       }
@@ -262,28 +308,13 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
         { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { alignment: firstPara?.align ?? "START", lineSpacing: baseSpacing, spaceAbove: ptDim(0), spaceBelow: ptDim(0) }, fields: "alignment,lineSpacing,spaceAbove,spaceBelow" } },
       );
-      for (const { start, end, run: r } of runRanges) {
-        if (end <= start) continue;
-        const style: Dict = {}, fields: string[] = [];
-        if (r.bold !== undefined && r.bold !== !!base.bold) (style.bold = r.bold), fields.push("bold");
-        if (r.fontSize !== base.fontSize) (style.fontSize = ptDim(r.fontSize)), fields.push("fontSize");
-        if (r.link) {
-          style.link = resolveLinkTarget(r.link);
-          style.underline = true;
-          fields.push("link", "underline");
-        }
-        if (r.color.hex !== base.color.hex || r.color.role !== base.color.role || r.link) {
-          style.foregroundColor = { opaqueColor: paintColor(r.color) };
-          fields.push("foregroundColor");
-        }
-        if (fields.length) {
-          const req = { updateTextStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields: fields.join(",") } };
-          if (r.link && !("url" in r.link)) pendingLinks.push(req);
-          else reqs.push(req);
-        }
+      for (const { start, end, style, fields, link } of runStyles(runRanges, base, laterLink)) {
+        const req = { updateTextStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields } };
+        if (link && !("url" in link)) pendingLinks.push(req), linkReqs.push(req);
+        else reqs.push(req);
       }
       if (base.mono) {
-        for (const m of text.matchAll(/[ -~]+/g)) {
+        for (const m of text.matchAll(MONO_RUN)) {
           reqs.push({ updateTextStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: scene.mono }, fields: "fontFamily" } });
         }
       }
@@ -329,6 +360,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       if (!url.startsWith("http")) {
         images.push(url);
         url = `@IMG${images.length - 1}`;
+        if (node.fit === "cover") imageRatios[images.length - 1] = node.aspectRatio ?? null;
       }
       if (node.fit === "cover") {
         images.push(fitPng(node.rect.w / 72, node.rect.h / 72));
@@ -408,25 +440,10 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
           { updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { lineSpacing: baseSpacing, spaceAbove: ptDim(0), spaceBelow: ptDim(0), alignment: firstPara?.align ?? "START" }, fields: "lineSpacing,spaceAbove,spaceBelow,alignment" } },
         );
-        for (const { start, end, run: r } of runRanges) {
-          if (end <= start) continue;
-          const style: Dict = {}, fields: string[] = [];
-          if (r.bold !== undefined && r.bold !== !!base.bold) (style.bold = r.bold), fields.push("bold");
-          if (r.fontSize !== base.fontSize) (style.fontSize = ptDim(r.fontSize)), fields.push("fontSize");
-          if (r.link) {
-            style.link = resolveLinkTarget(r.link);
-            style.underline = true;
-            fields.push("link", "underline");
-          }
-          if (r.color.hex !== base.color.hex || r.color.role !== base.color.role || r.link) {
-            style.foregroundColor = { opaqueColor: paintColor(r.color) };
-            fields.push("foregroundColor");
-          }
-          if (fields.length) {
-            const req = { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields: fields.join(",") } };
-            if (r.link && !("url" in r.link)) pendingLinks.push(req);
-            else reqs.push(req);
-          }
+        for (const { start, end, style, fields, link } of runStyles(runRanges, base, laterLink)) {
+          const req = { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields } };
+          if (link && !("url" in link)) pendingLinks.push(req), linkReqs.push(req);
+          else reqs.push(req);
         }
         if (baseSpacing > 100) {
           for (const { start, end, para } of paraRanges) {
@@ -437,7 +454,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           }
         }
         if (base.mono) {
-          for (const m of text.matchAll(/[ -~]+/g)) {
+          for (const m of text.matchAll(MONO_RUN)) {
             reqs.push({ updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: scene.mono }, fields: "fontFamily" } });
           }
         }
@@ -491,6 +508,8 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     // 2. 本文ノード
     for (const n of page.nodes) encodeNode(n);
 
+    // 3〜5 は全ページの本文を組んでから、ページの順に組む（フッターと spotlight の覆いの ID を、デッキの最後に振る）
+    footerPhase.push(() => {
     // 3. フッター（著作権表示＋ページ番号のスタイル）
     if (page.footer === false) {
       if (pageIdx > 0) reqs.push({ deleteObject: { objectId: `${sid}_n` } });
@@ -518,11 +537,15 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       }
     }
 
+    });
+    overlayPhase.push(() => {
     // 4. spotlight の覆いと文字（フッターのあとに描く）
     if (page.overlayNodes?.length) {
       for (const ov of page.overlayNodes) encodeNode(ov);
     }
 
+    });
+    finalPhase.push(() => {
     // 5. ページ間リンク・グループ化・領域および背景の最背面化・先頭スライドのページ番号削除
     reqs.push(...pendingLinks, ...groups);
     for (const lg of page.lowerGroups ?? []) {
@@ -532,14 +555,20 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     if (backIds.length) reqs.push({ updatePageElementsZOrder: { pageElementObjectIds: backIds, operation: "SEND_TO_BACK" } });
     if (pageIdx === 0) reqs.push({ deleteObject: { objectId: `${sid}_n` } });
 
-    pageRequests[sid] = reqs;
-    allReqs.push(...reqs);
+      pageRequests[sid] = reqs;
+      allReqs.push(...reqs);
+    });
   });
+  for (const phase of [footerPhase, overlayPhase, finalPhase]) for (const run of phase) run();
 
   // 5. 契約 2: エンコード後のページ単位 batchUpdate 要求から正規化ハッシュを算出
-  const pageHashes = computePageHashes(slides, pageRequests, images, pageNames);
 
-  return { run, slides, requests: allReqs, pageRequests, pageHashes, idMap, images, notes, pageNames, icons };
+  for (const r of linkReqs) {
+    const style = r.updateTextStyle.style;
+    style.link = resolveLinkTarget(JSON.parse(style.link.pending));
+  }
+
+  return { run, slides, requests: allReqs, pageRequests, idMap, images, imageRatios, notes, pageNames, icons };
 }
 
 const sha256 = (b: string | Uint8Array): string => createHash("sha256").update(b).digest("hex");
@@ -610,15 +639,6 @@ export function normalizeRequestsByPage(
     hashes[s] = sha256(resolved).slice(0, 16);
   }
   return { canonical, hashes };
-}
-
-function computePageHashes(
-  slides: readonly string[],
-  pageRequests: Readonly<Record<string, readonly Dict[]>>,
-  images: readonly string[],
-  pageNames: Readonly<Record<string, string>>,
-): Record<string, string> {
-  return { ...normalizeRequestsByPage(slides, pageRequests, images, pageNames).hashes };
 }
 
 // ---- Google presentations.get → SceneDeck アダプタ（compare / inspect 用） ----
@@ -765,6 +785,34 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
       } else if (e.image) {
         const ref = e.image.contentUrl ?? e.image.sourceUrl ?? "";
         out.push({ kind: "image", id, rect, ref, alt: e.description || e.title });
+      } else if (e.table) {
+        const t = e.table;
+        const colWidths: number[] = (t.tableColumns ?? []).map((c: Dict) => ptOf(c.columnWidth));
+        const rowHeights: number[] = (t.tableRows ?? []).map((r: Dict) => ptOf(r.rowHeight) || ptOf(r.tableRowProperties?.minRowHeight));
+        const cells: TableCellNode<"estimated">[] = [];
+        (t.tableRows ?? []).forEach((r: Dict, ri: number) => (r.tableCells ?? []).forEach((c: Dict, ci: number) => {
+          const loc = c.location ?? { rowIndex: ri, columnIndex: ci };
+          if ((c.rowSpan ?? 1) < 1 || (c.columnSpan ?? 1) < 1) return; // 結合で隠れたセル
+          const sf = c.tableCellProperties?.tableCellBackgroundFill?.solidFill;
+          cells.push({
+            row: loc.rowIndex ?? ri, col: loc.columnIndex ?? ci, rowSpan: c.rowSpan ?? 1, colSpan: c.columnSpan ?? 1,
+            ...(sf ? { fill: resolveGoogleColor(sf.color, sch, sf.alpha) } : {}),
+            valign: c.tableCellProperties?.contentAlignment ?? "TOP",
+            paragraphs: toParagraphs(c.text), lines: undefined,
+          });
+        }));
+        const border = (b: Dict | undefined): TableBorder | null => {
+          const p0 = b?.tableBorderProperties, f = p0?.tableBorderFill?.solidFill;
+          if (!f || (f.alpha ?? 1) === 0) return null;
+          return { color: resolveGoogleColor(f.color, sch, f.alpha) ?? { hex: "000000" }, width: ptOf(p0.weight) || 1, ...(p0.dashStyle ? { dash: p0.dashStyle } : {}) };
+        };
+        const rows = (rs: Dict[] | undefined) => rs?.map((r: Dict) => (r.tableBorderCells ?? []).map((c: Dict) => border(c)));
+        out.push({
+          kind: "table", id, rect: { ...rect, w: colWidths.reduce((a, b) => a + b, 0), h: rowHeights.reduce((a, b) => a + b, 0) },
+          colWidths, rowHeights, minRowHeights: rowHeights, cells,
+          ...(t.horizontalBorderRows ? { horizontalBorders: rows(t.horizontalBorderRows) } : {}),
+          ...(t.verticalBorderRows ? { verticalBorders: rows(t.verticalBorderRows) } : {}),
+        });
       }
     }
     return out;
@@ -773,11 +821,16 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
   const pages: ScenePage<"estimated">[] = (p.slides ?? []).map((s: Dict, idx: number) => {
     const bgFill = s.pageProperties?.pageBackgroundFill?.solidFill;
     const background = bgFill ? resolveGoogleColor(bgFill.color, sch, bgFill.alpha) : undefined;
+    const notesId = s.slideProperties?.notesPage?.notesProperties?.speakerNotesObjectId;
+    const notesEl = (s.slideProperties?.notesPage?.pageElements ?? []).find((e: Dict) => e.objectId === notesId);
+    const notes = (notesEl?.shape?.text?.textElements ?? []).map((te: Dict) => te.textRun?.content ?? "").join("").replace(/\n$/, "");
+    // Google のデッキはフッターを要素として持つので、描く側で足さない
     return {
       id: String(s.objectId ?? `p${idx + 1}`),
       pageLayout: "page",
       background,
-      notes: "",
+      footer: false,
+      notes,
       nodes: toNodes(s.pageElements ?? [], ID),
     };
   });

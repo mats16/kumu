@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { breakLines } from "../src/breaks.ts";
+import { breakLines } from "../src/engine.ts";
 import { main } from "../src/cli.ts";
 import { loadDeck, presentationOf, type Loaded } from "../src/engine.ts";
 import { lint } from "../src/lint.ts";
@@ -175,12 +175,14 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
   test("すべての書体にない字と、代わりの書体で描く字は、改行を入れた後も未検証と知らせる", async () => {
     for (const [font, text, reason] of [["Noto Sans JP", "😀".repeat(40), "字幅を見積もっている"], ["Cascadia Mono", "和文の見本".repeat(12), "ほかの書体"]]) {
       const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "字", body: [{ type: "text", text, w: 2 }] }, B);
-      for (const reqs of [l.requests, l.deck.reqs]) for (const r of reqs)
-        if (r.updateTextStyle?.style.fontFamily) r.updateTextStyle.style.fontFamily = font;
+      // 要求の書体を書き換えて、書体にない字・代わりの書体で描く字にする（breakLines は組み直すので、そのあとにも書き換える）
+      const swap = () => { for (const reqs of [l.requests, l.deck.reqs]) for (const r of reqs) if (r.updateTextStyle?.style.fontFamily) r.updateTextStyle.style.fontFamily = font; };
+      swap();
       const metrics = fontMetrics(fonts);
       const warnings = async () => (await lint(presentationOf(l), { copyright: B.copyright, metrics })).filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message);
       expect(await warnings()).toContainEqual(expect.stringContaining(reason!));
       breakLines(l, metrics);
+      swap();
       expect(await warnings()).toContainEqual(expect.stringContaining(reason!));
     }
   });

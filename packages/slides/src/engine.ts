@@ -1,12 +1,12 @@
-// JSON のデッキを解いて組む要求にする。
-import { KumuError } from "@kumu/core/errors";
-import { Deck, makeDeck } from "./deck.ts";
-import { resolveComposer, type Composer } from "./composer.ts";
+// JSON のデッキを解いて、Google Slides に送る要求にする（Node 向け。ブラウザーは compile-deck.ts）。
+import type { Metrics } from "@kumu/core/font";
+import type { Composer } from "./composer.ts";
+import { Deck } from "./google/deck.ts";
+import { compileToSceneDetailed } from "./layout/compile-scene.ts";
 import { localJson } from "./local.ts";
-import { nodeFs, overlayFs, readJson, type VirtualFS } from "./read.ts";
-import { prepareSpec } from "./spec/files.ts";
-import { createSpecEnv } from "./spec/page.ts";
-import { deckContext, resolved, type Dict, type Pages } from "./theme.ts";
+import type { VirtualFS } from "./read.ts";
+import { nodeFs } from "./read-node.ts";
+import { resolved, type Dict, type Pages } from "./theme.ts";
 
 export type LoadOpts = {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
@@ -29,7 +29,7 @@ export type LoadOpts = {
   files?: Record<string, string | Uint8Array>;
   /** 組み方（composer）。組み込みの名前か defineComposer で作ったもの。書かなければ default（skills/kumu-slides-composers/references/api.md） */
   composer?: string | Composer;
-  /** テストや組み込み向けの仮想ファイルシステム（省略時はホスト FS + files オーバーレイ） */
+  /** 読むファイルシステム（compileDeck の既定は空の memoryFs、loadDeck の既定はホストの nodeFs） */
   fs?: VirtualFS;
 };
 
@@ -38,42 +38,20 @@ export type DeckInput = string | Dict | (string | Dict)[];
 
 /** deck.json（か 1 ページの JSON）を解いて組む。Google は呼ばない。
  * input はファイルのパスか、JSON の値そのもの（ページ・ページの並び・デッキ）。値で渡したときは、中のパスと assetsDirs をカレントディレクトリから解く */
-export function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
-  return loadDeckWithReads(input, o);
+export async function loadDeck(input: DeckInput, o: LoadOpts, attempted?: Set<string>): Promise<Loaded> {
+  const { builder: deck, scene, pages, theme } = compileToSceneDetailed(input, { ...o, fs: o.fs ?? nodeFs() }, attempted, (name, bo) => new Deck(name, { ...bo, run: o.run }));
+  deck.scene = scene;
+  deck.finish();
+  return { deck, pages, requests: resolved(deck, pages), theme };
 }
 
-/** serve 用。組版が途中で止まっても、読み込みを試した依存先を残す。公開入口からは出さない。 */
-export async function loadDeckWithReads(input: DeckInput, o: LoadOpts, attempted?: Set<string>): Promise<Loaded> {
-  if ("deck" in o) throw new KumuError("LoadOpts の deck は themeFromDeck に改めた。{ themeFromDeck: { masters, layouts } } と書く");
-  const fs = overlayFs(o.fs ?? nodeFs(), o.files, attempted);
-  const file = typeof input === "string" ? fs.resolve(input) : null;
-  const data = file ? readJson(file, fs) : input;
-  const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";
-  const theme = o.theme ?? (data?.kind === "deck" && typeof data.theme === "string" ? data.theme : "navy");
-  const [, , pages, themeCtx] = deckContext(theme, {
-    themeFiles: o.themeFiles,
-    themeFromDeck: o.themeFromDeck,
-    copyright: o.copyright,
-    company: o.company ?? "",
-    fs,
-  });
-  const env = createSpecEnv({
-    theme: themeCtx,
-    fs,
-    asset: (p: string) => {
-      for (const d of o.assetsDirs ?? []) {
-        const f = fs.isAbsolute(d) ? fs.join(d, p) : fs.join(file ? fs.dirname(file) : fs.cwd(), d, p);
-        if (fs.exists(f)) return f;
-      }
-      throw new KumuError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
-    },
-  });
-  const composer = resolveComposer(o.composer);
-  const make = prepareSpec(file ?? data, composer, env);
-  const deck = makeDeck(make, name, { run: o.run, radius: themeCtx.radius, logWarnings: o.logWarnings, theme: themeCtx, fs });
-  deck.composer = composer.name;
-  const requests = resolved(deck, pages);
-  return { deck, pages, requests, theme };
+/** Google に送る要求の行の切れ目に \v を入れる（書体のファイルの字幅で行を決める）。l.requests を置き換え、入れた \v の数を返す */
+export function breakLines(l: Loaded, metrics: Metrics[]): number {
+  const count = (rs: Dict[]) => rs.reduce((n, r) => n + (r.insertText?.text.match(/\v/g)?.length ?? 0), 0);
+  const before = count(l.requests);
+  l.deck.finish(metrics);
+  l.requests = resolved(l.deck, l.pages);
+  return count(l.requests) - before;
 }
 
 /** 組む要求を presentations.get の形にする（描画のため、表の行の高さと罫線も入れる）。 */

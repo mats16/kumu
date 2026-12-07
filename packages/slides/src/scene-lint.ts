@@ -18,10 +18,12 @@ function originFields(origin: SourceOrigin | undefined): Pick<Diagnostic, "origi
 }
 
 /** SceneDeck<"resolved"> の全ページ・全ノードを点検する。 */
-export function lintScene(deck: SceneDeck<"resolved">): Diagnostic[] {
+export function lintScene(deck: SceneDeck<"resolved">, opts: { copyright?: string } = {}): Diagnostic[] {
   assertSceneFormat(deck);
-  const out: Diagnostic[] = [];
+  const out: Diagnostic[] = [...(deck.diagnostics as Diagnostic[])];
   const { w: pageW, h: pageH } = deck.pageSize;
+  const _copyright = opts.copyright ?? deck.copyright;
+  void _copyright;
 
   const hit = (rule: RuleId, page: number, message: string, objectId?: string, origin?: SourceOrigin): void => {
     const r = RULES[rule];

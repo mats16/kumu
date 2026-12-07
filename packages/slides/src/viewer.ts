@@ -1,20 +1,27 @@
 // 組んだデッキ（kumu/compile か CLI の結果）を描いて並べて見せる（ページ送り、画面に合わせた拡大縮小、全画面、ノート）。配置は決めない。操作は表示領域の左下に重ね、ホバーのとき（タッチでは中央を叩いたとき）だけ見せる。
 // kumu/viewer の入口。描くのに要るものはここから出し、組む部品（engine・spec・theme）は読まない（見せるだけのページが軽く済む。browser.test.ts が見る）。
 // 厳しい CSP（script-src 'self'）で動くように、eval も new Function もインラインのハンドラーも使わない。見た目は CSSOM（el.style）で書き、style 属性の文字列を書かない。
-import type { Diagnostic } from "./lint.ts";
-import { createRenderer, type RenderedPage, type Renderer } from "./renderer.ts";
-import type { Presentation } from "./svg.ts";
+import { assertSceneFormat, SCENE_FORMAT, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";
+import { createRenderer, type RenderedPage, type Renderer, type RendererOptions } from "./renderer.ts";
 import { missingFonts } from "./webfonts.ts";
 
-export { createRenderer, missingFonts };
-export type { RenderedPage, Renderer, ResolveIcon } from "./renderer.ts";
-export type { Presentation, ResolveImage } from "./svg.ts";
-export type { Diagnostic };
+export { assertSceneFormat, createRenderer, missingFonts, SCENE_FORMAT };
+export type { RenderedPage, Renderer, RendererOptions, ResolveIcon, ResolveImage } from "./renderer.ts";
+export type { SceneDeck, SceneDiagnostic };
+export type Diagnostic = SceneDiagnostic;
+
+export type ViewerOptions = {
+  renderer?: Renderer;
+  start?: number;
+  diagnostics?: SceneDiagnostic[];
+  onDiagnostics?: (page: number, ds: SceneDiagnostic[]) => void;
+  onPage?: (index: number, count: number) => void;
+};
 
 export type Viewer = {
   show(i: number): void; next(): void; prev(): void;
   /** 直したデッキを描き直す（中身の変わらない SVG は差し替えない）。diagnostics を渡せば、点検の欄も替える */
-  update(deck: Presentation, diagnostics?: Diagnostic[]): void;
+  update(deck: SceneDeck, diagnostics?: SceneDiagnostic[]): void;
   readonly page: number; destroy(): void;
 };
 
@@ -31,7 +38,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: Partial<CSSStyle
  * 書体がそろうまではページを見せない（代わりの書体の幅で行を決めない）。書体があとから届いたら描き直す。
  * onDiagnostics は、ページを見せて書体を読み終えたあとに、そのページを描いて分かった指摘（layout/render・layout/font-missing・layout/width-drift）を受け取る。
  * onPage は、見せるページ（page と同じ 0 からの番号）か全ページ数が変わるたびに受け取る（開いたとき、操作・show・#p12・update のあと。count 0 は空のデッキ） */
-export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer?: Renderer; start?: number; diagnostics?: Diagnostic[]; onDiagnostics?: (page: number, ds: Diagnostic[]) => void; onPage?: (index: number, count: number) => void } = {}): Viewer {
+export function mountViewer(root: HTMLElement, deck: SceneDeck, o: ViewerOptions = {}): Viewer {
+  assertSceneFormat(deck);
   let cur = deck, page = 0, notesOpen = false, checksOpen = false, diagnostics = o.diagnostics ?? [];
   const renderer = o.renderer ?? createRenderer();
   let fonts = renderer.ready(cur).catch((): Record<string, string> => ({}));
@@ -469,7 +477,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   root.focus();
   return {
     show: (i) => show(i), next: () => show(page + 1), prev: () => show(page - 1),
-    update(d, ds) { dropPeek(); generation++; settled = false; cur = d; if (ds) diagnostics = ds; fonts = renderer.ready(d).catch(() => ({})); show(page, true); }, // ライブの更新で変わったデッキを描き直す（増えた字の書体も取る）
+    update(d, ds) { assertSceneFormat(d); dropPeek(); generation++; settled = false; cur = d; if (ds) diagnostics = ds; fonts = renderer.ready(d).catch(() => ({})); show(page, true); }, // ライブの更新で変わったデッキを描き直す（増えた字の書体も取る）
     get page() { return page; },
     destroy() { stopTurn(); generation++; document.fonts.removeEventListener("loadingdone", onFonts); root.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); document.removeEventListener("pointerdown", press, true); document.removeEventListener("pointerup", release); document.removeEventListener("pointercancel", release); window.removeEventListener("hashchange", onHash); root.replaceChildren(); },
   };

@@ -87,3 +87,19 @@ export function markExpandedOrigins(value: unknown, expandedBy: ExpandedBy): voi
     for (const v of Object.values(value)) markExpandedOrigins(v, expandedBy);
   }
 }
+
+/** 組むときの場所の続き（".rows[0].bars[1]"・"（table）.from" など）を origin の下にたどる。json を渡すと、そこにあるキーまでで止める。
+ * 部品が組んだ図形（ガントの棒・グラフの値・ページの見出し）に、それを書いた JSON の場所を付けるため */
+// shortcut: 場所の文字列（.key・[n]）を読む。組む部品が子の origin を直接渡すようになったら外す
+export function descendOrigin(origin: SourceOrigin, suffix: string, json?: unknown): SourceOrigin {
+  let out = origin, v = json;
+  for (const m of suffix.replace(/（[^）]*）/g, "").matchAll(/\.([^.[:\s]+)|\[(\d+)\]/g)) {
+    const key: string | number = m[1] ?? Number(m[2]);
+    if (json !== undefined) {
+      if (!v || typeof v !== "object" || !Object.hasOwn(v, key)) break;
+      v = (v as Record<string, unknown>)[key as string];
+    }
+    out = childOrigin(out, key);
+  }
+  return out;
+}

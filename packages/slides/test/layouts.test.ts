@@ -1,11 +1,12 @@
 // 名前つきの版面（pageLayouts）・全体のフッター（footer）・画像の fit・ページの背景（docs/slides-layouts.md）。Google は呼ばない。
 import { afterAll, describe, expect, test } from "bun:test";
+import { nodeFs } from "../src/read-node.ts";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { EMU, INSET } from "../src/consts.ts";
-import { fitPng } from "../src/deck.ts";
+import { fitImage as fitPng } from "../src/fit-png.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { layoutDefs } from "../src/layouts.ts";
@@ -66,7 +67,7 @@ describe("版面とフッター", () => {
   });
 
   test("止める: 版面の名前・extends・かたまり・領域・パターンの pageLayout", () => {
-    const bad = (o: Dict) => () => readTheme(themeFile(o));
+    const bad = (o: Dict) => () => readTheme(themeFile(o), nodeFs());
     expect(bad({ pageLayouts: { Photo: { extends: "page" } } })).toThrow("版面の名前「Photo」は英小文字・数字・- だけにする");
     expect(bad({ pageLayouts: { photo: {} } })).toThrow("photo: extends がない");
     expect(bad({ pageLayouts: { photo: { extends: "image-left" } } })).toThrow("photo.extends: \"image-left\" は元にできない（page・cover・divider のどれか）");
@@ -99,16 +100,16 @@ describe("版面とフッター", () => {
       [{ pageLayouts: { cover: { company: { w: 13 } } } }, "cover.company"],
       [{ footer: { copyright: { w: 13 } } }, "footer.copyright"],
       [{ footer: { pageNumber: { x: 12.5 } } }, "footer.pageNumber"],
-    ] as [Dict, string][]) expect(() => readTheme(themeFile(o))).toThrow(`${at}: ページ（13.333 × 7.5 in）の外にはみ出す`);
+    ] as [Dict, string][]) expect(() => readTheme(themeFile(o), nodeFs())).toThrow(`${at}: ページ（13.333 × 7.5 in）の外にはみ出す`);
     expect(() => readTheme(themeFile({ pageLayouts: { page: { title: { x: 1.5, w: 11.833 }, body: { y: 1.5, h: 6 } } },
-      footer: { copyright: { x: 0.233, w: 13, y: 7.22 }, pageNumber: { y: 7.12 } } }))).not.toThrow();
+      footer: { copyright: { x: 0.233, w: 13, y: 7.22 }, pageNumber: { y: 7.12 } } }), nodeFs())).not.toThrow();
   });
 
   test("フッターは余白と高さを含む枠がページ内に収まる必要がある", () => {
     for (const footer of [
       { pageNumber: { y: 7.3 } }, { copyright: { y: 7.3 } },
       { copyright: { x: 0 } }, { copyright: { x: 0.333, w: 13 } },
-    ]) expect(() => readTheme(themeFile({ footer }))).toThrow();
+    ]) expect(() => readTheme(themeFile({ footer }), nodeFs())).toThrow();
   });
 
   test("lint: フッターを上に移動しても、離れた本文の出典と社外秘の点検を続ける", async () => {
@@ -159,7 +160,7 @@ describe("版面とフッター", () => {
     const o = { footer: { pageNumber: { x: 11.73, y: 7.08, w: 1.0 } }, pageLayouts: { page: { title: { w: 12.13 } }, "cover-right": { extends: "cover", title: { x: 7, y: 2.3, w: 5.5 } } },
       cover: [{ tone: "light", pageLayout: "cover-right", backgroundColor: "BACKGROUND" }] };
     const f = themeFile(o, "marked");
-    const t = readTheme(f), back = themeFrom(themePages("marked", t));
+    const t = readTheme(f, nodeFs()), back = themeFrom(themePages("marked", t));
     expect(isDeepStrictEqual(back.pageLayouts, t.pageLayouts)).toBe(true);
     expect(isDeepStrictEqual(back.footer, t.footer)).toBe(true);
     expect(back.cover).toEqual(t.cover);
@@ -202,7 +203,7 @@ describe("版面とフッター", () => {
     expect(color("明るい表紙")).not.toEqual(color("表紙")); // 地が明るければ、タイトルは見出しの色
     expect(l.deck.dark.has(s1)).toBe(true);
     expect(l.deck.dark.has(s2)).toBe(false);
-    const f = themeFile(theme, "pat"), t = readTheme(f);
+    const f = themeFile(theme, "pat"), t = readTheme(f, nodeFs());
     const a = await loadDeck(pages, { copyright: "©", theme: "pat", themeFiles: [f], run: "r0" });
     const b = await loadDeck(pages, { copyright: "©", theme: "pat", themeFromDeck: themePages("pat", t), run: "r0" });
     expect(b.requests).toEqual(a.requests);
@@ -407,7 +408,7 @@ describe("画像の fit とページの背景", () => {
     const made = kinds(c.requests, "createImage")[0]!, rep = kinds(c.requests, "replaceImage")[0]!;
     expect(rep).toEqual({ imageObjectId: made.objectId, url: "@IMG0", imageReplaceMethod: "CENTER_CROP" });
     const ph = c.deck.images[Number(/@IMG(\d+)/.exec(made.url)![1])]!;
-    expect(Math.abs(imageRatio(ph)! - 0.5)).toBeLessThan(0.0003);
+    expect(Math.abs(imageRatio(ph, nodeFs())! - 0.5)).toBeLessThan(0.0003);
     const png = readFileSync(ph), types: string[] = []; // チャンクが PNG の形どおりに並ぶ（Google は余った字のある PNG を画像にしない）
     let i = 8;
     while (i < png.length) { types.push(png.toString("latin1", i + 4, i + 8)); i += 12 + png.readUInt32BE(i); }
@@ -542,11 +543,11 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
 
   test("目印には書いたとおりに入れ、目印から読んだテーマ（ファイルなし）は手元の画像で止め、URL の画像なら組む", async () => {
     const theme = logoTheme([{ type: "image", src: "logo.png" }]);
-    const t = readTheme(themeFile(theme, "acme"));
+    const t = readTheme(themeFile(theme, "acme"), nodeFs());
     const pages = themePages("acme", t);
     expect(themeFrom(pages).pageLayouts.cover.areas.logo.content).toEqual([{ type: "image", src: "logo.png" }]);
     await expect(loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", themeFromDeck: pages })).rejects.toThrow("テーマのファイル（--theme-file）と画像を置いて組み直す");
-    const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme")));
+    const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme"), nodeFs()));
     const l = await loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", themeFromDeck: url });
     expect(kinds(l.requests, "createImage").map((v) => v.url)).toEqual(["https://example.com/logo.png"]);
   });
@@ -562,9 +563,9 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     const o = { copyright: "©", theme: "acme", themeFiles: ["/w/acme.json"] };
     const ok = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme, "/w/logo.png": new Uint8Array(readFileSync(logo)) } });
     expect(ok.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-    expect(JSON.stringify(ok.presentation)).toContain("/w/logo.png");
+    expect(JSON.stringify(ok.scene)).toContain("/w/logo.png");
     const bad = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme } });
-    expect(bad.presentation).toBeNull();
+    expect(bad.scene).toBeNull();
     expect(bad.diagnostics[0]).toMatchObject({ rule: "json/spec", file: "/w/acme.json" });
     expect(bad.diagnostics[0]!.message).toContain("画像がない: /w/logo.png");
   });

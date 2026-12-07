@@ -10,7 +10,7 @@ import { resolveComposer } from "../composer.ts";
 import { BG, GAP_BODY, HEAD, INSET, RED_TEXT, SUB, TEXT } from "../consts.ts";
 import type { DeckInput, LoadOpts } from "../engine.ts";
 import { BUILTIN, LEAD_AT, LEAD_GAP, pageLayoutOf, snap, TITLE_GAP } from "../layouts.ts";
-import { nodeFs, overlayFs, readJson } from "../read.ts";
+import { memoryFs, overlayFs, readJson } from "../read.ts";
 import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
 import { SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "../spec/schema.ts";
@@ -44,7 +44,7 @@ export function compileMinimalPage(
   p: Obj,
   pageIndex: number,
   themeCtx: ThemeContext,
-  fs = nodeFs(),
+  fs = memoryFs(),
   pageName?: string,
   loc = "spec",
 ): { page: ScenePage<"estimated">; diagnostics: SceneDiagnostic[] } {
@@ -134,12 +134,13 @@ export function compileMinimalPage(
 }
 
 /** デッキ入力を SceneDeck<"estimated"> とテーマコンテキスト等へ直接コンパイルする。 */
-export function compileToSceneDetailed(
+export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
   input: DeckInput,
   o: LoadOpts,
   attempted?: Set<string>,
-): { scene: SceneDeck<"estimated">; builder: SceneBuilder; pages: Obj; theme: string; themeCtx: ThemeContext } {
-  const fs = overlayFs(o.fs ?? nodeFs(), o.files, attempted);
+  makeBuilder: (name: string, bo: ConstructorParameters<typeof SceneBuilder>[1]) => B = (name, bo) => new SceneBuilder(name, bo) as B,
+): { scene: SceneDeck<"estimated">; builder: B; pages: Obj; theme: string; themeCtx: ThemeContext } {
+  const fs = overlayFs(o.fs ?? memoryFs(), o.files, attempted);
   const file = typeof input === "string" ? fs.resolve(input) : null;
   const data = file ? readJson(file, fs) : input;
   const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";
@@ -164,7 +165,7 @@ export function compileToSceneDetailed(
   });
   const composer = resolveComposer(o.composer);
   const make = prepareSpec(file ?? data, composer, env);
-  const builder = new SceneBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
+  const builder = makeBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
   builder.composer = composer.name;
   make(builder);
   const scene = builder.build(theme);

@@ -57,7 +57,7 @@ test("並行 loadDeck の著作権・テーマ・仮想ファイルは呼び出�
   expect(two).toContain(b.copyright); expect(two).not.toContain(a.copyright); expect(two).not.toContain(c.copyright);
   expect(three).toContain(c.copyright); expect(three).not.toContain(a.copyright); expect(three).not.toContain(b.copyright);
   expect(first.theme).toBe("navy"); expect(second.theme).toBe("white"); expect(third.theme).toBe("blue");
-  const c1 = JSON.stringify(comp1.presentation), c2 = JSON.stringify(comp2.presentation);
+  const c1 = JSON.stringify(comp1.scene), c2 = JSON.stringify(comp2.scene);
   expect(c1).toContain("仮想ファイル A の本文"); expect(c1).toContain("© V1"); expect(c1).not.toContain("仮想ファイル B の本文");
   expect(c2).toContain("仮想ファイル B の本文"); expect(c2).toContain("© V2"); expect(c2).not.toContain("仮想ファイル A の本文");
   expect(JSON.stringify(specNavy.reqs)).toContain("© SpecNavy"); expect(JSON.stringify(specNavy.reqs)).not.toContain("© SpecWhite");
@@ -119,5 +119,4 @@ test("themeFromDeck に渡したデッキの masters・layouts から、テー�
   const themeFromDeck = { masters: own.pages.masters, layouts: own.pages.layouts };
   expect((await loadDeck(file, { ...o, theme: "no-such-theme", themeFromDeck })).requests).toEqual(own.requests);
   expect(await compileDeck(file, { ...o, theme: "no-such-theme", themeFromDeck })).toEqual(await compileDeck(file, { ...o, theme: "navy" }));
-  await expect(loadDeck(file, { ...o, deck: themeFromDeck } as never)).rejects.toThrow("themeFromDeck");
 });

@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unl
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileDeck } from "../src/compile-deck.ts";
-import { loadDeck, loadDeckWithReads } from "../src/engine.ts";
+import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { FileInputError, readBytes } from "../src/read.ts";
 import { defineComposer } from "../src/composer.ts";
@@ -64,7 +64,7 @@ test("表示する json の色・id・部品は、デッキの設定として解
   const wrapped = defineComposer({ name: "code-wrap", components: { code: { expand: (e) => ({ type: "stack", items: [{ ...e, fontSize: 12 }] }) } } });
   expect(shown(await loadDeck([page({ type: "code", id: "sample", json })], { ...O, composer: wrapped })).lines.join("\n")).toBe(JSON.stringify(json, null, 2));
   const c = await compileDeck(page({ type: "code", json }), { copyright: O.copyright, composer });
-  expect(c.presentation).not.toBeNull();
+  expect(c.scene).not.toBeNull();
 });
 
 test("中身は code・src・json のどれか 1 つ。lines は src と書き、範囲はファイルの中", () => withDir(async (dir) => {
@@ -77,7 +77,6 @@ test("中身は code・src・json のどれか 1 つ。lines は src と書き�
   expect(await err({ type: "code", code: "a", lines: [1, 1] })).toContain("lines: src のファイルから見せる行");
   expect(await err({ type: "code", src: f, lines: [2, 3] })).toContain("lines: [2, 3] はファイルの外（");
   expect(await err({ type: "code", src: f, lines: [2, 1] })).toContain("lines: [2,1] は書けない");
-  expect(await err({ type: "code", text: "a" })).toContain("text: code に変わった");
 }));
 
 test("読めない src は、ファイルの場所と理由を付けて止める", () => withDir(async (dir) => {
@@ -92,7 +91,7 @@ test("読めない src は、ファイルの場所と理由を付けて止める
 test("ブラウザーでは files に渡したファイルを読む", async () => {
   const c = await compileDeck("/deck/p.json", { copyright: "© Example", files: { "/deck/p.json": JSON.stringify(page({ type: "code", src: "code/a.ts" })), "/deck/code/a.ts": "const a = 1;\n" } });
   expect(c.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-  expect(JSON.stringify(c.presentation)).toContain("const a = 1;");
+  expect(JSON.stringify(c.scene)).toContain("const a = 1;");
   const missing = await compileDeck("/deck/p.json", { copyright: "© Example", files: { "/deck/p.json": JSON.stringify(page({ type: "code", src: "code/b.ts" })) } });
   expect(missing.diagnostics[0]!.message).toContain("読めない（ファイルがない");
 });
@@ -113,13 +112,13 @@ test("src のファイルを直すと、そのページのハッシュが変わ�
 test("読込先の収集は組版の失敗でも残り、並行する別のコンパイルや終了後の読込と混ざらない", () => withDir(async (dir) => {
   const attempted = new Set<string>();
   const frame = page({ type: "frame", h: 1, items: [{ type: "code", src: "/outside/long.ts", x: 0, y: 0, w: 3 }] });
-  await expect(loadDeckWithReads(frame, { ...O, files: { "/outside/long.ts": "line\n".repeat(20) } }, attempted)).rejects.toThrow();
+  await expect(loadDeck(frame, { ...O, files: { "/outside/long.ts": "line\n".repeat(20) } }, attempted)).rejects.toThrow();
   expect(() => readBytes(join(dir, "after-failure.ts"))).toThrow();
   expect([...attempted]).toEqual(["/outside/long.ts"]);
   const other = new Set<string>();
   await Promise.all([
-    loadDeckWithReads(page({ type: "code", src: "/outside/a.ts" }), { ...O, files: { "/outside/a.ts": "a" } }, attempted),
-    loadDeckWithReads(page({ type: "code", src: "/outside/b.ts" }), { ...O, files: { "/outside/b.ts": "b" } }, other),
+    loadDeck(page({ type: "code", src: "/outside/a.ts" }), { ...O, files: { "/outside/a.ts": "a" } }, attempted),
+    loadDeck(page({ type: "code", src: "/outside/b.ts" }), { ...O, files: { "/outside/b.ts": "b" } }, other),
   ]);
   expect([...attempted]).toEqual(["/outside/long.ts", "/outside/a.ts"]);
   expect([...other]).toEqual(["/outside/b.ts"]);

@@ -8,7 +8,10 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "no
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
 import { KumuError } from "@kumu/core/errors";
-import { loadDeck, loadDeckWithReads, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
+import type { SceneDeck } from "@kumu/core/scene";
+import { loadDeck, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
+import { compileToSceneDetailed } from "./layout/compile-scene.ts";
+import { nodeFs } from "./read-node.ts";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "./composer.ts";
 import { pathToFileURL } from "node:url";
 import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
@@ -222,7 +225,8 @@ const need = (a: Args, n: number): void => {
 };
 
 const fontsDir = (a: Args) => one(a, "--fonts") ?? FONTS_DIR;
-const deckFonts = (a: Args, l: Loaded, p: Presentation, selection?: number[]) => fontsFor(fontsDir(a), l, p, selection);
+const deckFonts = (a: Args, l: Loaded, _p: Presentation, selection?: number[]) => fontsFor(fontsDir(a), l.deck.scene!, selection);
+const sceneFonts = (a: Args, scene: SceneDeck, selection?: number[]) => fontsFor(fontsDir(a), scene, selection);
 
 /** 描くのと同じ書体の字幅で行を決めて点検し、元の JSON の場所を付ける。google を渡すと、保存したデッキを点検する */
 async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, fonts?: FontFile[], targetTheme?: [string, Dict]): Promise<Diagnostic[]> {
@@ -260,7 +264,7 @@ function targetOpts(a: Args, p: Dict, file: string) {
 async function remote(a: Args, pid: string, file: string, fields: string, client: GoogleClient) {
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=${fields}`);
   const { mark, o } = targetOpts(a, p, file);
-  const t = loadTheme(mark, o.themeFiles);
+  const t = loadTheme(mark, o.themeFiles, nodeFs());
   // テーマのファイルがないデッキ（ほかの人のテーマ）は、デッキが持つ値で組み、マスターは書き換えない
   const l = await loadDeck(file, t ? o : { ...o, themeFromDeck: { masters: p.masters, layouts: p.layouts } });
   await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
@@ -278,8 +282,8 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOpts): Set<string>
         return null;
       }
     },
-    specNames: (f) => [...specFiles(resolve(f), null, null, true)].map((x) => x[3]),
-    themePath: (m) => (m ? wsTheme(m, o.themeFiles) ?? null : null), // 組み込みのテーマはファイルでないので、渡したファイルとそろわない
+    specNames: (f) => [...specFiles(resolve(f), null, null, true, null, undefined, undefined, nodeFs())].map((x) => x[3]),
+    themePath: (m) => (m ? wsTheme(m, o.themeFiles, nodeFs()) ?? null : null), // 組み込みのテーマはファイルでないので、渡したファイルとそろわない
   });
 }
 
@@ -296,7 +300,7 @@ export function lintLines(ds: Diagnostic[]): string {
 function readDeckPages(file: string) {
   const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
   // realpathSync は symlink/.. を先に正規化するので、OS と同じ順で解く native を使う。
-  return Array.from(specFiles(resolve(file), null, null, false, read), ([p], i) => {
+  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, nodeFs()), ([p], i) => {
     const kObj = p.kicker && typeof p.kicker === "object" && !Array.isArray(p.kicker) ? p.kicker as Dict : null;
     const kicker = s(p.kicker) ?? s(kObj?.text) ?? s(kObj?.num);
     const kickerBrief = s(p.kicker) ?? ([s(kObj?.num), s(kObj?.text)].filter(Boolean).join(" ") || null);
@@ -357,7 +361,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const pid = one(a, "--presentation");
       const google = pid ? await client.request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
       const mark = google ? deckTheme(google) : null;
-      const theme = loadTheme(mark, loadOpts(a).themeFiles);
+      const theme = loadTheme(mark, loadOpts(a).themeFiles, nodeFs());
       const opts = google && theme ? targetOpts(a, google, a.pos[1]!).o : loadOpts(a);
       const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
       const ds = await deckLint(a, l, p, google, fonts, theme ? [mark!, theme] : undefined);
@@ -377,11 +381,12 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "requests":
       return out((await local(a, true))[0].requests);
     case "render": {
-      const [l, p] = await local(a);
+      need(a, 2);
+      const { scene } = compileToSceneDetailed(a.pos[1]!, { ...loadOpts(a), fs: nodeFs() });
       const selected = pages(a);
-      const o = { size: size(a), pages: selected, fonts: await deckFonts(a, l, p, selected), resolveImage: await imageResolver(p, l.deck.images) };
-      if (a.bools.has("--base64")) return out(await renderImages(p, o));
-      return out(await renderChanged(p, { ...o, out: outDir(a), version, all: !a.bools.has("--changed") }));
+      const o = { size: size(a), pages: selected, fonts: await sceneFonts(a, scene, selected), resolveImage: await imageResolver(scene) };
+      if (a.bools.has("--base64")) return out(await renderImages(scene, o));
+      return out(await renderChanged(scene, { ...o, out: outDir(a), version, all: !a.bools.has("--changed") }));
     }
     case "html": {
       need(a, 2);
@@ -424,10 +429,16 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const opts = saved ? loadOpts(a) : targetOpts(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).o;
       const l = await loadDeck(a.pos[1]!, opts);
       const p = presentationOf(l) as Presentation;
+      const { scene } = compileToSceneDetailed(a.pos[1]!, { ...opts, fs: nodeFs() });
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
-      return out(await compare(p, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(p, l.deck.images), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
+      const baseResolve = await imageResolver(scene);
+      const resolveImg = (u: string) => {
+        const m = /^@IMG(\d+)$/.exec(u);
+        return baseResolve(m ? l.deck.images[Number(m[1])] ?? u : u);
+      };
+      return out(await compare(p, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: resolveImg, tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "inspect": {
       need(a, 2);
@@ -477,7 +488,7 @@ async function serve(a: Args): Promise<void> {
   const make = serializedRebuild(async () => {
     const attempted = new Set<string>();
     try {
-      const l = await loadDeckWithReads(file, loadOpts(a), attempted);
+      const l = await loadDeck(file, loadOpts(a), attempted);
       read = attempted;
       dependencies();
       // 描き直しを知らせる小さなスクリプトを、CSP のハッシュに載せずに足せないので、別の URL（/events）を読むだけの script を外のファイルにする

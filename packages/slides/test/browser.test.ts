@@ -289,6 +289,24 @@ test("アイコン・カード・リストのアイコンは resolveIcon に名�
   expect([iconOf("/img/logo.png"), iconOf(png("https://example.com/a.svg"))]).toEqual([null, null]);
 });
 
+test("通常の画像に指定した色付き Iconify SVG は resolveIcon に渡さない", async () => {
+  const src = "https://api.iconify.design/tabler/cloud.svg?color=%23303F47";
+  const c = await compileDeck({ title: "画像とアイコン", body: [
+    { type: "image", src, w: 1, h: 1 },
+    { type: "icon", icon: "tabler:cloud", size: 0.4 },
+  ] }, B);
+  const icons: string[] = [], images: string[] = [];
+  const svg = createRenderer({
+    resolveIcon: (name, color) => (icons.push(`${name} ${color}`), "app-icon://cloud"),
+    resolveImage: (ref) => (images.push(ref), "app-image://cloud"),
+  }).renderPage(c.presentation!, 0).svg;
+  expect(icons).toEqual(["tabler:cloud 303F47"]);
+  expect(images).toEqual([png(src)]);
+  expect(svg).toContain('href="app-image://cloud"');
+  expect(svg).toContain('href="app-icon://cloud"');
+  expect(iconOf(png(src, 512).replace("output=png", "output=webp"))).toBeNull();
+});
+
 test("同じデッキの masters・layouts・ページサイズ・ページ順を直すと、キャッシュを更新する", async () => {
   const p = (await compileDeck([{ title: "一", body: [{ type: "card", text: "本文", fill: "ACCENT" }] }, { title: "二", body: [] }], B)).presentation!;
   const renderer = createRenderer();

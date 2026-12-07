@@ -24,7 +24,9 @@ export type ResolveIcon = (name: string, color: string) => string | null | undef
 /** Deck.icon が Google 向けに書く PNG の URL（deck.ts の iconify）を、名前と色に戻す。アプリが URL の形（wsrv.nl・幅・色の書き方）に頼らずに済むように */
 export function iconOf(ref: string): { name: string; color: string } | null {
   if (!ref.startsWith("https://wsrv.nl/?")) return null;
-  const m = /^https:\/\/api\.iconify\.design\/([^/?]+)\/([^/?]+)\.svg\?color=%23([0-9A-Fa-f]{6})$/.exec(new URLSearchParams(ref.slice(17)).get("url") ?? "");
+  const query = new URLSearchParams(ref.slice(17));
+  if (query.get("output") !== "png" || query.get("w") !== "512") return null;
+  const m = /^https:\/\/api\.iconify\.design\/([^/?]+)\/([^/?]+)\.svg\?color=%23([0-9A-Fa-f]{6})$/.exec(query.get("url") ?? "");
   return m ? { name: `${m[1]}:${m[2]}`, color: m[3]!.toUpperCase() } : null;
 }
 

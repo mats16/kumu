@@ -1,13 +1,13 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 26-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 27-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
 
 The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
 
 ## Contents
 
 - Keys every component takes
-- Page types: `page`, `cover`, `divider`, `blank`, page layouts and backgrounds
+- Page types: `page`, `cover`, `divider`, `blank`, `spotlight`, page layouts and backgrounds
 - Text: `text`, `tag`
 - Cards and numbers: `card`, `stat`
 - Lists and marks: `list`, `num`, `icon`
@@ -82,6 +82,28 @@ A free page without a title, for a full-page diagram or statement. [slide.json](
 ```
 
 Keys: `backgroundColor` (ground color), `footer` (`false` drops the footer and page number), `body`, `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. On a dark `backgroundColor`, text without a fill turns white on its own.
+
+### `spotlight`
+
+Repeats another page and covers everything except the components you name with semi-transparent black (60% opacity), to lead the eye to them while you talk (the title, takeaway band and footer are covered too). Give the components an `id` on the base page, then write one small file per highlight. [spotlight.json](../examples/gallery/spotlight.json) covers [diagram.json](../examples/gallery/diagram.json) except `etl`, `lake` and the arrow between them, and writes a line below them.
+
+![spotlight](../examples/gallery/images/spotlight.webp)
+
+```json
+{"apiVersion": "slides/v1", "kind": "page", "type": "spotlight", "base": "03-arch.json", "focus": ["etl", "lake"],
+ "text": "**毎晩、取り込んだデータをデータレイクに集める**", "speakerNotes": "毎晩の取り込みを話す"}
+```
+
+Keys: `base` (required; the page file to repeat, relative to this file), `focus` (required; one or more `id`s on the base page, including `flow` node ids), `separate`, `margin`, `text`, `fontSize`, `speakerNotes`, `authorNotes`.
+
+- By default all `focus` components are left uncovered in one rectangle that encloses them with a margin (`margin`, in inches; 0.3 by default), so the arrows and space between them stay visible too.
+- `text` writes one statement on top of the cover in white bold (markup allowed; `fontSize` sets its size in pt, 24 by default). It goes 0.5 in below the uncovered area, centered left to right on it. If the middle of the text would sit on the base page's text, it moves further down past that text. It avoids text frames inside components, including chart labels; for tables it reserves the whole laid-out table, including empty cells, because text can expand its rows. Images, icons and outlines are ignored. A slight overlap is allowed: the ends of a long line, or up to a third of the text's height. Only when that takes it more than 2 in away from the uncovered area, or off the page, does it go above instead. Its frame is centered on the uncovered area and as wide as the body allows, so the line stays centered under the area and wraps only when it is longer than that. Keep it to one or two lines: say what to look at, not a second title. When it fits on neither side, it goes just below the area and lint shows a `json/build` warning; shorten the text, lower `fontSize`, or change `focus`.
+- `"separate": true` leaves each component uncovered on its own with the same margin and covers what lies between them. Uncovered areas that would end up less than 0.3 in apart are joined into one rectangle that encloses them. Use it for components far apart on the page.
+
+- The page is built from the base page every time, so fix text and layout in the base page; the spotlight page follows. List the spotlight page in `pages` of `deck.json` where it should appear, usually right after the base page.
+- The base page's `speakerNotes` and `authorNotes` are not copied; write the notes for this step on the spotlight page.
+- `base` must be a single page or element file, not a deck or another spotlight page. An `id` that is not on the base page stops the build with the ids it has.
+- `kumu pages` and lint findings point at the base page's file for the page content.
 
 ### Page layouts and backgrounds
 

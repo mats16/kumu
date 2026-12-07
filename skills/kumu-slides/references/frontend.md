@@ -82,7 +82,7 @@ else showErrors(next.diagnostics);
 
 - `compileDeck` also takes the JSON value itself (a page, a list of pages, or a deck) instead of a path.
 - Each diagnostic has `rule`, `severity`, `message`, `page`, and, when known, `file` and `path` (a JSON Pointer into that file), so an editor can point at the place to fix.
-- Element IDs are given per page (`p3`, `p3_1`, …), and the SVG carries `data-kumu-id`, `data-kumu-path` and `data-kumu-file`. Editing one page does not change the IDs or SVG of the others.
+- Element IDs are given per page (`p3`, `p3_1`, …), and the SVG carries `data-kumu-id`, `data-kumu-path` and `data-kumu-file`. A spotlight caption has its own `odFile` and `data-kumu-file`, since its `/text` belongs to the spotlight input; the repeated content belongs to the base file. Resolve the file from the nearest ancestor carrying `data-kumu-file`; an empty value means inline JSON and stops file inheritance. Editing one page does not change the IDs or SVG of the others.
 - Line breaks can differ by one word at the edge from the CLI, because the browser measures its own fonts. Check the final look with `kumu render` or `kumu html`.
 
 ## Images

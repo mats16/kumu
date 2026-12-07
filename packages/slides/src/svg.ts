@@ -217,7 +217,7 @@ function drawText(ctx: Ctx, text: Obj | undefined, x: number, y: number, w: numb
 
 // ---- 要素 ----
 // data-kumu-path は元の JSON の場所（compileDeck の odPath）。アプリが SVG の要素から JSON に戻るため
-const idAttr = (e: Obj): string => (typeof e.objectId === "string" ? ` data-kumu-id="${esc(e.objectId)}"` : "") + (typeof e.odPath === "string" ? ` data-kumu-path="${esc(e.odPath)}"` : "");
+const idAttr = (e: Obj): string => (typeof e.objectId === "string" ? ` data-kumu-id="${esc(e.objectId)}"` : "") + (typeof e.odPath === "string" ? ` data-kumu-path="${esc(e.odPath)}"` : "") + (typeof e.odFile === "string" ? ` data-kumu-file="${esc(e.odFile)}"` : "");
 
 function drawShape(ctx: Ctx, e: Obj, m: M): string {
   const w = pt(e.size?.width), h = pt(e.size?.height);
@@ -416,7 +416,7 @@ export function toSvg(deck: Presentation, pageIndex: number, opts: SvgOptions = 
   // マスターとレイアウトの、プレースホルダーでない要素も下に描く（会社のロゴなど）
   const under = [master, layout].flatMap((pg) => (pg?.pageElements ?? []).filter((e: Obj) => !e.shape?.placeholder));
   const body = [...under, ...(slide.pageElements ?? [])].map((e: Obj) => drawElement(ctx, e, ID)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(vw)} ${num(vh)}" width="${num(vw)}" height="${num(vh)}"${idAttr(slide)}${typeof slide.odFile === "string" ? ` data-kumu-file="${esc(slide.odFile)}"` : ""}>${background(ctx, [slide, layout, master])}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(vw)} ${num(vh)}" width="${num(vw)}" height="${num(vh)}"${idAttr(slide)}>${background(ctx, [slide, layout, master])}${body}</svg>`;
 }
 
 /** ページのノートの文字（なければ空） */

@@ -54,7 +54,10 @@ test("リファレンスの JSON の例は、そのまま組める", async () =>
       // 1 つのブロックに例を並べるときは、どの例も行の頭の { から書く（続きの行は字下げする）
       for (const o of src.trim().split(/\n(?=\{)/u).map((s): Record<string, any> => JSON.parse(s))) {
         if (o.kind === "element") continue;
-        if (o.apiVersion) page(o);
+        if (o.type === "spotlight") { // 元のページは、focus の id の部品だけを置いて作る
+          page({ body: o.focus.map((id: string) => ({ type: "tag", id, text: id })) });
+          page({ ...o, base: pages.at(-1) });
+        } else if (o.apiVersion) page(o);
         else if (!o.type) page(o);
         else if (o.type === "arrow") {
           const ids = [o.from, o.to].map((s: string) => s.split(".")[0]!);

@@ -1,0 +1,4 @@
+{"apiVersion": "slides/v1", "kind": "page", "type": "spotlight",
+ "base": "diagram.json", "focus": ["etl", "lake"],
+ "text": "**毎晩、取り込んだデータをデータレイクに集める**",
+ "speakerNotes": "毎晩の取り込みでデータレイクに集める所を話す。"}

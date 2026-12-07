@@ -3464,6 +3464,71 @@
    ],
    "additionalProperties": false
   },
+  "page_spotlight": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "spotlight"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "page"
+    },
+    "base": {
+     "type": "string",
+     "pattern": "\\.json$",
+     "description": "元にするページのファイル（このファイルからのパス。表紙・扉・blank も書ける）。そのページをそのまま組み、focus の部品のほかを半透明の黒で覆う。元のページを直せば、このページも変わる"
+    },
+    "focus": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "強調する部品の id（base のページの部品に書いた id。flow のノードの id も書ける）。2 つ以上書けば、全部を囲む 1 つの四角で抜く"
+    },
+    "separate": {
+     "type": "boolean",
+     "description": "true で focus の部品を 1 つずつ別の四角で抜く（離れた部品を、間を覆って見せる）。間が 0.3 in より狭くなる四角どうしは、囲む 1 つの四角にまとめる。既定は全部を囲む 1 つの四角"
+    },
+    "margin": {
+     "type": "number",
+     "minimum": 0,
+     "description": "穴の、部品からの余白（in。既定 0.3）"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "text の文字の大きさ（pt。既定 24）"
+    },
+    "speakerNotes": {
+     "type": "string"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    }
+   },
+   "required": [
+    "type",
+    "base",
+    "focus"
+   ],
+   "additionalProperties": false
+  },
   "page_blank": {
    "type": "object",
    "properties": {
@@ -3695,6 +3760,9 @@
     },
     {
      "$ref": "#/$defs/page_divider"
+    },
+    {
+     "$ref": "#/$defs/page_spotlight"
     },
     {
      "$ref": "#/$defs/page_blank"

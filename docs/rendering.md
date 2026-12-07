@@ -78,7 +78,7 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 
 | 入口 | 中身 | 読むとき |
 |---|---|---|
-| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`、型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
+| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`、型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
 | `kumu/compile` | `compileDeck`、型（`Compiled`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
 
 組んだデッキ（`compileDeck` の `presentation`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
@@ -136,6 +136,7 @@ if (next.presentation) viewer.update(next.presentation, next.diagnostics);
 - `compileDeck` は組めない JSON で例外を投げず、`presentation: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
 - ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。`#host`（`package.json` の `imports`）が、まとめるときに `host.ts` を `host-browser.ts` に替える。
 - ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。
+- アイコンの参照は Google 向けの PNG URL（wsrv.nl を通した Iconify）を維持する。`renderer.ts` の `iconOf` が名前と色に戻し、`resolveIcon` に渡す。URL を作る `deck.ts` の `iconify` と戻す処理を `browser.test.ts` で突き合わせる。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
 - SVG のページと要素は `data-kumu-id` と `data-kumu-path`（元の JSON の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
 - 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。
 - 見せるページか全ページ数が変わったら、`onPage(index, count)` に渡す（0 からの番号）。どの操作も `show()` を通り、前に知らせた組との比較は `report()` にまとめる。払い・叩きは `turn()` がアニメーションを設定してから知らせ、通知先が `show`・`update`・`destroy` を呼んでも元の操作の動きが残らないようにする。`history.replaceState` は `hashchange` を出さず、`update` はハッシュを変えずに数だけ変えうるので、アプリはほかにページの変化を知る手段がない。

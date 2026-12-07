@@ -1,6 +1,6 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。
 import { KumuError } from "@kumu/core/errors";
-import { getOrigin } from "@kumu/core/origin";
+import { getOrigin, setOrigin } from "@kumu/core/origin";
 import { defaultFs, FileInputError, type VirtualFS } from "../read.ts";
 import { fsum, roundHalfEven, strip, sum } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";
@@ -162,9 +162,13 @@ export class SpecPage {
   }
 
   /** Deck の呼び出しを解いた形に足す。 */
-  emit(call: string, loc: string, _e: Obj | null, kw: Obj): void {
-    this.out.push({ call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) });
+  emit(call: string, loc: string, e: Obj | null, kw: Obj): void {
+    const entry: Obj = { call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) };
+    const orig = (e ? getOrigin(e) : undefined) ?? this.activeOrigin;
+    if (orig) setOrigin(entry, orig);
+    this.out.push(entry);
   }
+  activeOrigin?: import("@kumu/core/origin").SourceOrigin;
 
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
@@ -1229,6 +1233,13 @@ export class SpecPage {
   }
 
   place(e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
+    const prev = this.activeOrigin;
+    const orig = getOrigin(e);
+    if (orig) this.activeOrigin = orig;
+    try { this.placeInner(e, x, y, w, h, loc); } finally { this.activeOrigin = prev; }
+  }
+
+  private placeInner(e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
     const kind: string = e.type;
     if (kind === "icon" || kind === "num") [w, h] = [this.fixedW(e)!, this.measure(e, 0, loc)];
     const i = e.id;

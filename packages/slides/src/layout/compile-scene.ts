@@ -6,16 +6,19 @@ import { attachOrigins, childOrigin, getOrigin, type SourceOrigin } from "@kumu/
 import { roundHalfEven } from "@kumu/core/py";
 import { SCENE_FORMAT, type RectPt, type SceneDeck, type SceneDiagnostic, type SceneNode, type ScenePage, type TextNode } from "@kumu/core/scene";
 import { emWidth, estLines } from "@kumu/core/text";
+import { resolveComposer } from "../composer.ts";
 import { BG, GAP_BODY, HEAD, INSET, RED_TEXT, SUB, TEXT } from "../consts.ts";
-import { loadDeck, presentationOf, type DeckInput, type LoadOpts } from "../engine.ts";
-import { fromGooglePresentation } from "../google/encode.ts";
+import type { DeckInput, LoadOpts } from "../engine.ts";
 import { BUILTIN, LEAD_AT, LEAD_GAP, pageLayoutOf, snap, TITLE_GAP } from "../layouts.ts";
 import { nodeFs, overlayFs, readJson } from "../read.ts";
+import { prepareSpec } from "../spec/files.ts";
+import { createSpecEnv } from "../spec/page.ts";
 import { SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "../spec/schema.ts";
 import { deckContext, type ThemeContext } from "../theme.ts";
 import { IN_PT, PageLayoutContext } from "./context.ts";
 import { layoutBoxElement, type BoxElementSpec } from "./elements/box.ts";
 import { layoutTextElement, measureTextHeightIn, type TextElementSpec } from "./elements/text.ts";
+import { SceneBuilder } from "./scene-builder.ts";
 
 const PAGE_W_PT = (12192000 / 914400) * IN_PT; // 960 pt
 const PAGE_H_PT = (6858000 / 914400) * IN_PT; // 540 pt
@@ -130,67 +133,45 @@ export function compileMinimalPage(
   return { page, diagnostics: ctx.diagnostics };
 }
 
-/** デッキ入力を SceneDeck<"estimated"> へコンパイルする。
- * 最小縦切り（page + text + box、default composer）は旧 Deck/SpecPage を通らず直接コンパイルし、
- * 未移行要素を含む入力は一時ブリッジ経由で SceneDeck へ接続する。 */
+/** デッキ入力を SceneDeck<"estimated"> とテーマコンテキスト等へ直接コンパイルする。 */
+export function compileToSceneDetailed(
+  input: DeckInput,
+  o: LoadOpts,
+  attempted?: Set<string>,
+): { scene: SceneDeck<"estimated">; builder: SceneBuilder; pages: Obj; theme: string; themeCtx: ThemeContext } {
+  const fs = overlayFs(o.fs ?? nodeFs(), o.files, attempted);
+  const file = typeof input === "string" ? fs.resolve(input) : null;
+  const data = file ? readJson(file, fs) : input;
+  const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";
+  const theme = o.theme ?? (data?.kind === "deck" && typeof data.theme === "string" ? data.theme : "navy");
+  const [, , pages, themeCtx] = deckContext(theme, {
+    themeFiles: o.themeFiles,
+    themeFromDeck: o.themeFromDeck,
+    copyright: o.copyright,
+    company: o.company ?? "",
+    fs,
+  });
+  const env = createSpecEnv({
+    theme: themeCtx,
+    fs,
+    asset: (p: string) => {
+      for (const d of o.assetsDirs ?? []) {
+        const f = fs.isAbsolute(d) ? fs.join(d, p) : fs.join(file ? fs.dirname(file) : fs.cwd(), d, p);
+        if (fs.exists(f)) return f;
+      }
+      throw new KumuError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
+    },
+  });
+  const composer = resolveComposer(o.composer);
+  const make = prepareSpec(file ?? data, composer, env);
+  const builder = new SceneBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
+  builder.composer = composer.name;
+  make(builder);
+  const scene = builder.build(theme);
+  return { scene, builder, pages, theme, themeCtx };
+}
+
+/** デッキ入力を SceneDeck<"estimated"> へ直接コンパイルする（旧 Deck / localJson は通らない）。 */
 export async function compileToScene(input: DeckInput, o: LoadOpts): Promise<SceneDeck<"estimated">> {
-  const fs = overlayFs(o.fs ?? nodeFs(), o.files);
-  const direct = !o.composer || o.composer === "default";
-  if (direct) {
-    let raw: unknown = input;
-    let file: string | undefined;
-    if (typeof input === "string") {
-      file = fs.resolve(input);
-      raw = readJson(file, fs);
-    }
-    const pagesInput: { obj: Obj; name?: string; loc: string }[] = [];
-    let title = "dry";
-    let themeName = o.theme ?? "navy";
-    if (raw && typeof raw === "object" && !Array.isArray(raw) && (raw as Obj).kind !== "deck" && isMinimalScenePage(raw)) {
-      if (!getOrigin(raw)) attachOrigins(raw, file);
-      const { apiVersion: _v, kind: _k, $schema: _s, ...body } = raw as Obj;
-      specCheck(body, SPEC_PAGE.page!, `${file ?? "spec"}（page）`, null, getOrigin(raw));
-      pagesInput.push({ obj: body, name: file ? fs.basename(file).replace(/\.[^.]*$/, "") : undefined, loc: file ?? "spec" });
-    } else if (Array.isArray(raw) && raw.length > 0 && raw.every(isMinimalScenePage)) {
-      if (!getOrigin(raw)) attachOrigins(raw);
-      raw.forEach((p, i) => {
-        const { apiVersion: _v, kind: _k, $schema: _s, ...body } = p as Obj;
-        specCheck(body, SPEC_PAGE.page!, `spec[${i}]（page）`, null, getOrigin(p));
-        pagesInput.push({ obj: body, loc: `spec[${i}]` });
-      });
-    }
-    if (pagesInput.length > 0) {
-      const [, , , themeCtx] = deckContext(themeName, {
-        themeFiles: o.themeFiles,
-        themeFromDeck: o.themeFromDeck,
-        copyright: o.copyright,
-        company: o.company ?? "",
-        fs,
-      });
-      const pages: ScenePage<"estimated">[] = [];
-      const diagnostics: SceneDiagnostic[] = [];
-      pagesInput.forEach(({ obj, name, loc }, i) => {
-        const res = compileMinimalPage(obj, i, themeCtx, fs, name, loc);
-        pages.push(res.page);
-        diagnostics.push(...res.diagnostics);
-      });
-      return {
-        format: SCENE_FORMAT,
-        title,
-        pageSize: { w: PAGE_W_PT, h: PAGE_H_PT },
-        themeName,
-        font: themeCtx.font,
-        mono: themeCtx.mono,
-        cornerRadius: themeCtx.radius * IN_PT,
-        copyright: themeCtx.copyright,
-        composer: "default",
-        textLayout: "estimated",
-        pages,
-        diagnostics,
-      };
-    }
-  }
-  // 一時ブリッジ（legacy-bridge）: 未移行要素は Phase 5 で順次 SceneDeck 直結へ移行する
-  const loaded = await loadDeck(input, o);
-  return fromGooglePresentation(presentationOf(loaded));
+  return compileToSceneDetailed(input, o).scene;
 }

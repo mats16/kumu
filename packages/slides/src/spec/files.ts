@@ -60,6 +60,8 @@ export interface SpecDeck {
   specSources?: Record<string, SpecSources>;
   /** 組んでいる部品の場所（Deck が作った図形の ID に結びつける） */
   at?: string | null;
+  /** 組んでいるページ・部品の構造化 AST 由来（SceneBuilder が SceneNode.origin に付与する） */
+  currentOrigin?: SourceOrigin;
   /** 組み込みとテーマを合わせた版面とフッター */
   layoutDefs: LayoutDefs;
   /** ページの ID → 版面の名前 */
@@ -222,10 +224,12 @@ export function drawEls(d: SpecDeck, sid: string, els: Obj[], user: (loc: string
     }
     if (c.call === "card") card = [c.loc, d.mark(sid)];
     d.at = user(c.loc); // 図形の ID には元の JSON の場所を結ぶ（composer が書き換えた部品も）
+    d.currentOrigin = getOrigin(c);
     d.anchor = null; // 矢印・表・画像はつなぎ先を入れないので、前の部品の値を残さない
     (d[c.call as "text"] as (sid: string, kw: Obj) => unknown).call(d, sid, ckw);
     if (!made.has(c.loc)) made.set(c.loc, d.anchor);
   }
+  d.currentOrigin = undefined;
   if (card) d.groupSince(sid, card[1]);
 }
 
@@ -264,7 +268,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     kw.background = { ...rest, image: sp.src({ src }, `${loc}.background`), ...(overlay ? { overlay: { ...overlay, color: specColor(overlay.color) } } : {}) };
   }
   d.at = loc;
+  d.currentOrigin = pageOrigin;
   const sid = (d[(kind === "blank" ? "slide" : kind) as "page"] as (kw: Obj) => string).call(d, kw);
+  d.currentOrigin = undefined;
   const ground = d.pageBackgrounds[sid];
   sp.bg = ground == null ? null : Object.keys(ROLE).find((k) => ROLE[k] === ground) ?? ground;
   const lay: PageLayout = d.layoutDefs.pageLayouts[d.pageLayouts[sid] ?? "page"] ?? BUILTIN.page!;
@@ -302,7 +308,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (!paged && Object.keys(areaBottoms).length) d.toBack(sid, m); // 表紙と扉の領域の部品（テーマの既定の中身も）は、タイトルより下（背景はさらに下）
   if (band) {
     d.at = `${loc}.takeaway`;
+    d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "takeaway") : undefined;
     d.band(sid, b!.text, b!.subtitle ?? null, null, b!.shape);
+    d.currentOrigin = undefined;
     sp.index.push([`${loc}.takeaway`, b!.text + (b!.subtitle ?? "")]);
   }
   const badgePlacement = (p.badgePlacement ?? "slot") as BadgePlacement;
@@ -326,7 +334,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const src = p.source;
   if (src) {
     d.at = `${loc}.source`;
+    d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "source") : undefined;
     const parts = d.source(sid, specMd(src, SUB, `${loc}.source`)); // 足した先頭も含める
+    d.currentOrigin = undefined;
     sp.index.push([`${loc}.source`, specPlain(parts)]);
   }
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く

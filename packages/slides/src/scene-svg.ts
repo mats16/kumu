@@ -1,5 +1,6 @@
 // SceneDeck IR → SVG レンダラー（DOM もファイルもネットも使わない。Node でもブラウザーでも同一に動く）。
 // 既に textLayout === "resolved" なら確定済みの lines をそのまま描き、estimated なら resolveTextLayout で行を確定してから描く。
+import { FONT } from "@kumu/core/brand";
 import type { Metrics } from "@kumu/core/font";
 import { rootOrigin } from "@kumu/core/origin";
 import { codePoints } from "@kumu/core/py";
@@ -9,6 +10,8 @@ import {
   type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneDeck, type SceneNode,
   type ScenePage, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode,
 } from "@kumu/core/scene";
+import { COPYRIGHT_PT } from "./consts.ts";
+import { footerFrames, layoutDefs } from "./layouts.ts";
 import type { ResolveImage, TextFrame } from "./svg.ts";
 
 export type ResolveIcon = (name: string, color: string) => string | null | undefined;
@@ -260,7 +263,7 @@ function drawImageNode(node: ImageNode, opts: SceneSvgOptions): string {
     opts.warnings?.push(`画像を描けない: ${node.ref}`);
     return `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="#eeeeee" stroke="#cccccc" stroke-width="0.75"/>`;
   }
-  const preserve = node.fit === "cover" ? ' preserveAspectRatio="xMidYMid slice"' : ' preserveAspectRatio="none"';
+  const preserve = node.fit === "cover" ? ' preserveAspectRatio="xMidYMid slice"' : ' preserveAspectRatio="xMidYMid meet"';
   return `<image x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" href="${esc(href)}"${preserve}/>`;
 }
 
@@ -320,9 +323,10 @@ function drawNode(node: SceneNode<"resolved">, pages: readonly ScenePage[], opts
 /** SceneDeck の pageIndex（0 始まり）のページを SVG 文字列にする。 */
 export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: SceneSvgOptions = {}): string {
   assertSceneFormat(deck);
+  const glyphs = opts.glyphs ?? new Faces(opts.metrics ?? [], (m) => opts.warnings?.push(m));
   const resolved: SceneDeck<"resolved"> = deck.textLayout === "resolved"
     ? (deck as SceneDeck<"resolved">)
-    : resolveTextLayout(deck, opts.glyphs ?? new Faces(opts.metrics ?? [], (m) => opts.warnings?.push(m)));
+    : resolveTextLayout(deck, glyphs);
   const page = resolved.pages[pageIndex];
   if (!page) return "";
   const { w, h } = resolved.pageSize;
@@ -333,6 +337,54 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
     + (pageFile !== undefined ? ` data-kumu-file="${esc(pageFile)}"` : "");
   const bg = page.background ? `<rect x="0" y="0" width="${num(w)}" height="${num(h)}"${fillAttr(page.background)}/>` : `<rect x="0" y="0" width="${num(w)}" height="${num(h)}" fill="#ffffff"/>`;
   const bgNodes = (page.backgroundNodes ?? []).map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
-  const nodes = page.nodes.map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(w)} ${num(h)}" width="${num(w)}" height="${num(h)}"${rootAttrs}>${bg}${bgNodes}${nodes}</svg>`;
+
+  // lowerGroups（表紙・扉の領域など）は本文ノードの背面に回す（SEND_TO_BACK 相当）
+  let orderedNodes = [...page.nodes];
+  for (const lg of page.lowerGroups ?? []) {
+    const set = new Set(lg);
+    orderedNodes = [...orderedNodes.filter((n) => set.has(n.id)), ...orderedNodes.filter((n) => !set.has(n.id))];
+  }
+  const nodes = orderedNodes.map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+
+  // フッター（著作権表示＋ページ番号）
+  let footerSvg = "";
+  if (page.footer !== false) {
+    const footCol: ResolvedColor = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
+    const defFrames = footerFrames(layoutDefs({}).footer);
+    const toPt = ([x, y, rw, rh]: [number, number, number, number]): RectPt => ({ x: x * 72, y: y * 72, w: rw * 72, h: rh * 72 });
+    const footNodes: TextNode<"estimated">[] = [];
+    if (resolved.copyright) {
+      footNodes.push({
+        kind: "text",
+        id: `${page.id}_copyright`,
+        rect: resolved.footerCopyright ?? toPt(defFrames.copyright),
+        valign: "TOP",
+        paragraphs: [{ runs: [{ text: resolved.copyright, fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "START", lineSpacing: 100 }],
+        lines: undefined,
+        baseStyle: { fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+        footer: true,
+      });
+    }
+    if (pageIndex > 0) {
+      footNodes.push({
+        kind: "text",
+        id: `${page.id}_n`,
+        rect: resolved.footerPageNumber ?? toPt(defFrames.pageNumber),
+        insetX: 0,
+        insetY: 0,
+        valign: "TOP",
+        paragraphs: [{ runs: [{ text: String(pageIndex + 1), fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "END", lineSpacing: 100 }],
+        lines: undefined,
+        baseStyle: { fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+        footer: true,
+      });
+    }
+    if (footNodes.length) {
+      const footResolved = resolveTextLayout({ ...resolved, textLayout: "estimated", pages: [{ ...page, nodes: footNodes, backgroundNodes: undefined, overlayNodes: undefined }] } as unknown as SceneDeck<"estimated">, glyphs);
+      footerSvg = footResolved.pages[0]!.nodes.map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+    }
+  }
+
+  const overlays = (page.overlayNodes ?? []).map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(w)} ${num(h)}" width="${num(w)}" height="${num(h)}"${rootAttrs}>${bg}${bgNodes}${nodes}${footerSvg}${overlays}</svg>`;
 }

@@ -13,7 +13,7 @@ import {
   type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
 import { COPYRIGHT_PT, SLOTS } from "../consts.ts";
-import { iconify, newRun } from "../deck.ts";
+import { fitPng, iconify, newRun } from "../deck.ts";
 import { footerFrames, layoutDefs } from "../layouts.ts";
 import { deckFont, rgb, scheme as schemeOf, type Dict } from "../theme.ts";
 
@@ -60,9 +60,9 @@ export type EncodedDeck = {
 function flattenParagraphs(
   paragraphs: readonly TextParagraph[],
   softBreakOffsets: readonly number[],
-): { text: string; paraRanges: { start: number; end: number; para: TextParagraph }[]; runRanges: { start: number; end: number; run: TextRun }[] } {
+): { text: string; paraRanges: { start: number; contentEnd: number; end: number; para: TextParagraph }[]; runRanges: { start: number; end: number; run: TextRun }[] } {
   const rawChars: string[] = [];
-  const paraRanges: { start: number; end: number; para: TextParagraph }[] = [];
+  const paraRanges: { start: number; contentEnd: number; end: number; para: TextParagraph }[] = [];
   const runRanges: { start: number; end: number; run: TextRun }[] = [];
   const softSet = new Set(softBreakOffsets);
 
@@ -84,12 +84,13 @@ function flattenParagraphs(
       }
       runRanges.push({ start: rStart, end: outOffset, run });
     }
+    const contentEnd = outOffset;
     if (pi < paragraphs.length - 1) {
       rawChars.push("\n");
       rawOffset++;
       outOffset++;
     }
-    paraRanges.push({ start: pStart, end: outOffset, para });
+    paraRanges.push({ start: pStart, contentEnd, end: outOffset, para });
   });
 
   return { text: rawChars.join(""), paraRanges, runRanges };
@@ -254,11 +255,12 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         color: node.paragraphs[0]?.runs[0]?.color ?? { hex: "303F47" },
       };
       const firstPara = node.paragraphs[0];
+      const baseSpacing = Math.max(100, ...node.paragraphs.map((p) => p.lineSpacing));
       reqs.push(
         { updateShapeProperties: { objectId: oid, shapeProperties: { contentAlignment: node.valign }, fields: "contentAlignment" } },
         { insertText: { objectId: oid, insertionIndex: 0, text } },
         { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
-        { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { alignment: firstPara?.align ?? "START", lineSpacing: firstPara?.lineSpacing ?? 100, spaceAbove: ptDim(0), spaceBelow: ptDim(0) }, fields: "alignment,lineSpacing,spaceAbove,spaceBelow" } },
+        { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { alignment: firstPara?.align ?? "START", lineSpacing: baseSpacing, spaceAbove: ptDim(0), spaceBelow: ptDim(0) }, fields: "alignment,lineSpacing,spaceAbove,spaceBelow" } },
       );
       for (const { start, end, run: r } of runRanges) {
         if (end <= start) continue;
@@ -286,18 +288,22 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         }
       }
       // 基準の 2 倍以上の大きさの段落は行間を 100 にする
-      const baseSpacing = firstPara?.lineSpacing ?? 100;
       if (baseSpacing > 100) {
         for (const { start, end, para } of paraRanges) {
           const big = Math.max(0, ...para.runs.filter((r) => r.text).map((r) => r.fontSize));
           if (big >= 2 * base.fontSize) {
-            reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: Math.min(end + 1, text.length) }, style: { lineSpacing: 100 }, fields: "lineSpacing" } });
+            reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style: { lineSpacing: 100 }, fields: "lineSpacing" } });
           }
         }
       }
       const gap = firstPara?.spaceBelow ?? 0;
       if (gap > 0 && text.includes("\n")) {
         reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: 0, endIndex: text.lastIndexOf("\n") + 1 }, style: { spaceBelow: ptDim(gap) }, fields: "spaceBelow" } });
+      }
+      for (const { start, contentEnd, para } of paraRanges) {
+        if (para.spaceAbove && para.spaceAbove > 0) {
+          reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: contentEnd }, style: { spaceAbove: ptDim(para.spaceAbove) }, fields: "spaceAbove" } });
+        }
       }
       if (firstPara?.bullet) {
         reqs.push(
@@ -324,7 +330,15 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         images.push(url);
         url = `@IMG${images.length - 1}`;
       }
-      reqs.push({ createImage: { objectId: oid, url, elementProperties: placePt(sid, node.rect.x, node.rect.y, node.rect.w, node.rect.h) } });
+      if (node.fit === "cover") {
+        images.push(fitPng(node.rect.w / 72, node.rect.h / 72));
+        reqs.push(
+          { createImage: { objectId: oid, url: `@IMG${images.length - 1}`, elementProperties: placePt(sid, node.rect.x, node.rect.y, node.rect.w, node.rect.h) } },
+          { replaceImage: { imageObjectId: oid, url, imageReplaceMethod: "CENTER_CROP" } },
+        );
+      } else {
+        reqs.push({ createImage: { objectId: oid, url, elementProperties: placePt(sid, node.rect.x, node.rect.y, node.rect.w, node.rect.h) } });
+      }
       if (node.alt) reqs.push({ updatePageElementAltText: { objectId: oid, title: node.alt, description: node.alt } });
       return oid;
     };
@@ -339,12 +353,111 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       return oid;
     };
 
+    const encodeTable = (node: TableNode<"resolved">): string => {
+      const t = nextId();
+      idMap.set(node.id, t);
+      const nr = node.minRowHeights.length, nc = node.colWidths.length, nh = node.headerRows ?? 1;
+      const whole = { location: { rowIndex: 0, columnIndex: 0 }, rowSpan: nr, columnSpan: nc };
+      const rng = (r: number, c: number, rs = 1, cs = 1) => ({ location: { rowIndex: r, columnIndex: c }, rowSpan: rs, columnSpan: cs });
+      const bColor = node.borderColor ?? { hex: "DCE0E2" };
+      const border = (pos: string, alpha: number, at: Dict = whole) => ({
+        updateTableBorderProperties: { objectId: t, tableRange: at, borderPosition: pos, tableBorderProperties: { tableBorderFill: { solidFill: { color: paintColor(bColor), alpha } }, weight: ptDim(0.75) }, fields: "tableBorderFill,weight" },
+      });
+      const cellProps = (at: Dict, props: Dict, fields: string) => ({ updateTableCellProperties: { objectId: t, tableRange: at, tableCellProperties: props, fields } });
+      const fillReq = (at: Dict, color: ResolvedColor) => cellProps(at, { tableCellBackgroundFill: { solidFill: { color: paintColor(color) } } }, "tableCellBackgroundFill");
+      const mode = node.borderMode ?? "rows";
+      const lines = mode === "rows" ? [border("ALL", 0), border("INNER_HORIZONTAL", 1), border("BOTTOM", 1)] : mode === "grid" ? [border("ALL", 1)] : [border("ALL", 0)];
+      const totalW = node.colWidths.reduce((a, b) => a + b, 0);
+      const totalMinH = node.minRowHeights.reduce((a, b) => a + b, 0);
+      const uniqHs: number[] = [];
+      for (const h of node.minRowHeights) if (!uniqHs.includes(h)) uniqHs.push(h);
+      reqs.push(
+        { createTable: { objectId: t, rows: nr, columns: nc, elementProperties: placePt(sid, node.rect.x, node.rect.y, totalW, totalMinH) } },
+        ...lines,
+        ...(node.vlines ? ["LEFT", "INNER_VERTICAL", "RIGHT"].map((pos) => border(pos, 1, rng(nh, node.vlines![0], nr - nh, node.vlines![1]))) : []),
+        cellProps(whole, { contentAlignment: node.tableValign ?? "MIDDLE" }, "contentAlignment"),
+        ...uniqHs.map((h) => ({ updateTableRowProperties: { objectId: t, rowIndices: node.minRowHeights.flatMap((v, r) => (v === h ? [r] : [])), tableRowProperties: { minRowHeight: emuFromPt(h) }, fields: "minRowHeight" } })),
+        ...node.colWidths.map((w, j) => ({ updateTableColumnProperties: { objectId: t, columnIndices: [j], tableColumnProperties: { columnWidth: emuFromPt(w) }, fields: "columnWidth" } })),
+      );
+      if (node.rowFills) {
+        for (let r = 0; r < nr; r++) reqs.push(fillReq(rng(r, 0, 1, nc), node.rowFills[r]!));
+      }
+      if (node.rangeFills) {
+        for (const f of node.rangeFills) reqs.push(fillReq(rng(f.row ?? 0, f.col ?? 0, f.row === null ? nr : 1, f.col === null ? nc : 1), f.color));
+      }
+      const sameColor = (a: ResolvedColor | undefined, b: ResolvedColor | undefined): boolean =>
+        !!a && !!b && a.hex === b.hex && a.role === b.role && (a.alpha ?? 1) === (b.alpha ?? 1);
+      const baseFillOf = (r: number, c: number): ResolvedColor | undefined => {
+        let res = node.rowFills?.[r];
+        for (const f of node.rangeFills ?? []) if ((f.row === null || f.row === r) && (f.col === null || f.col === c)) res = f.color;
+        return res;
+      };
+      for (const cell of node.cells) if (cell.fill && !sameColor(cell.fill, baseFillOf(cell.row, cell.col))) reqs.push(fillReq(rng(cell.row, cell.col, cell.rowSpan, cell.colSpan), cell.fill));
+      for (const cell of node.cells) if (cell.valign !== (node.tableValign ?? "MIDDLE")) reqs.push(cellProps(rng(cell.row, cell.col, cell.rowSpan, cell.colSpan), { contentAlignment: cell.valign }, "contentAlignment"));
+      for (const cell of node.cells) if (cell.rowSpan > 1 || cell.colSpan > 1) reqs.push({ mergeTableCells: { objectId: t, tableRange: rng(cell.row, cell.col, cell.rowSpan, cell.colSpan) } });
+      for (const cell of node.cells) {
+        const softOffsets = insertSoftBreaks ? cell.lines.filter((l) => l.soft).map((l) => l.at) : [];
+        const { text, paraRanges, runRanges } = flattenParagraphs(cell.paragraphs, softOffsets);
+        if (!text) continue;
+        const loc = { rowIndex: cell.row, columnIndex: cell.col };
+        const base = cell.baseStyle ?? { fontFamily: deckFontFamily, fontSize: 11, bold: false, color: { hex: "303F47" } };
+        const firstPara = cell.paragraphs[0];
+        const baseSpacing = Math.max(100, ...cell.paragraphs.map((p) => p.lineSpacing));
+        reqs.push(
+          { insertText: { objectId: t, cellLocation: loc, insertionIndex: 0, text } },
+          { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
+          { updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { lineSpacing: baseSpacing, spaceAbove: ptDim(0), spaceBelow: ptDim(0), alignment: firstPara?.align ?? "START" }, fields: "lineSpacing,spaceAbove,spaceBelow,alignment" } },
+        );
+        for (const { start, end, run: r } of runRanges) {
+          if (end <= start) continue;
+          const style: Dict = {}, fields: string[] = [];
+          if (r.bold !== undefined && r.bold !== !!base.bold) (style.bold = r.bold), fields.push("bold");
+          if (r.fontSize !== base.fontSize) (style.fontSize = ptDim(r.fontSize)), fields.push("fontSize");
+          if (r.link) {
+            style.link = resolveLinkTarget(r.link);
+            style.underline = true;
+            fields.push("link", "underline");
+          }
+          if (r.color.hex !== base.color.hex || r.color.role !== base.color.role || r.link) {
+            style.foregroundColor = { opaqueColor: paintColor(r.color) };
+            fields.push("foregroundColor");
+          }
+          if (fields.length) {
+            const req = { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields: fields.join(",") } };
+            if (r.link && !("url" in r.link)) pendingLinks.push(req);
+            else reqs.push(req);
+          }
+        }
+        if (baseSpacing > 100) {
+          for (const { start, end, para } of paraRanges) {
+            const big = Math.max(0, ...para.runs.filter((r) => r.text).map((r) => r.fontSize));
+            if (big >= 2 * base.fontSize) {
+              reqs.push({ updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style: { lineSpacing: 100 }, fields: "lineSpacing" } });
+            }
+          }
+        }
+        if (base.mono) {
+          for (const m of text.matchAll(/[ -~]+/g)) {
+            reqs.push({ updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: scene.mono }, fields: "fontFamily" } });
+          }
+        }
+        if (firstPara?.bullet) {
+          reqs.push(
+            { createParagraphBullets: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, bulletPreset: "BULLET_DISC_CIRCLE_SQUARE" } },
+            { updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { indentStart: ptDim(firstPara.indentStart ?? base.fontSize * 1.3), indentFirstLine: ptDim(firstPara.indentFirstLine ?? base.fontSize / 2) }, fields: "indentStart,indentFirstLine" } },
+          );
+        }
+      }
+      return t;
+    };
+
     const encodeNode = (node: SceneNode<"resolved">): string => {
       if (node.kind === "shape") return encodeShape(node);
       if (node.kind === "text") return encodeText(node);
       if (node.kind === "line") return encodeLine(node);
       if (node.kind === "image") return encodeImage(node);
       if (node.kind === "icon") return encodeIcon(node);
+      if (node.kind === "table") return encodeTable(node);
       if (node.kind === "group") {
         const kids = node.children.map((c) => encodeNode(c));
         if (kids.length < 2) {
@@ -352,12 +465,12 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           idMap.set(node.id, single);
           return single;
         }
-        const gid = node.role === "badge" ? `${sid}_${node.id}` : nextId();
+        const gid = node.role === "badge" && node.badgeIndex !== undefined ? `${sid}_b${node.badgeIndex}` : nextId();
         groups.push({ groupObjects: { groupObjectId: gid, childrenObjectIds: kids } });
         idMap.set(node.id, gid);
         return gid;
       }
-      throw new KumuError(`Encoder 未対応のノード種別: ${node.kind}`);
+      throw new KumuError(`Encoder 未対応のノード種別: ${(node as { kind: string }).kind}`);
     };
 
     // 1. スライド作成＋背景色
@@ -382,9 +495,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     if (page.footer === false) {
       if (pageIdx > 0) reqs.push({ deleteObject: { objectId: `${sid}_n` } });
     } else {
-      const footCol = page.footColor ?? (page.dark ? { role: "ACCENT5", hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
+      const footCol = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
       const [crx, cry, crw, crh] = footerFrames(layoutDefs({}).footer).copyright.map((v) => v * 72) as [number, number, number, number];
-      const fRect = opts.footerCopyright ?? { x: crx, y: cry, w: crw, h: crh };
+      const fRect = opts.footerCopyright ?? scene.footerCopyright ?? { x: crx, y: cry, w: crw, h: crh };
       if (scene.copyright) {
         encodeText({
           kind: "text",
@@ -405,8 +518,17 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       }
     }
 
-    // 4. ページ間リンク・グループ化・背景最背面化・先頭スライドのページ番号削除
+    // 4. spotlight の覆いと文字（フッターのあとに描く）
+    if (page.overlayNodes?.length) {
+      for (const ov of page.overlayNodes) encodeNode(ov);
+    }
+
+    // 5. ページ間リンク・グループ化・領域および背景の最背面化・先頭スライドのページ番号削除
     reqs.push(...pendingLinks, ...groups);
+    for (const lg of page.lowerGroups ?? []) {
+      const phys = lg.map((id) => idMap.get(id)).filter((x): x is string => !!x);
+      if (phys.length) reqs.push({ updatePageElementsZOrder: { pageElementObjectIds: phys, operation: "SEND_TO_BACK" } });
+    }
     if (backIds.length) reqs.push({ updatePageElementsZOrder: { pageElementObjectIds: backIds, operation: "SEND_TO_BACK" } });
     if (pageIdx === 0) reqs.push({ deleteObject: { objectId: `${sid}_n` } });
 

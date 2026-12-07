@@ -214,6 +214,9 @@ export type TableNode<L extends TextLayoutState = TextLayoutState> = {
   readonly borderColor?: ResolvedColor;
   readonly vlines?: readonly [number, number];
   readonly headerRows?: number;
+  readonly tableValign?: "TOP" | "MIDDLE" | "BOTTOM";
+  readonly rowFills?: readonly ResolvedColor[];
+  readonly rangeFills?: readonly { readonly row: number | null; readonly col: number | null; readonly color: ResolvedColor }[];
   readonly cells: readonly TableCellNode<L>[];
   readonly horizontalBorders?: readonly (readonly (TableBorder | null)[])[];
   readonly verticalBorders?: readonly (readonly (TableBorder | null)[])[];
@@ -225,6 +228,7 @@ export type GroupNode<L extends TextLayoutState = TextLayoutState> = {
   readonly id: string;
   readonly children: readonly SceneNode<L>[];
   readonly role?: "badge" | "card" | "box" | "code";
+  readonly badgeIndex?: number;
   readonly origin?: SourceOrigin;
 };
 
@@ -256,12 +260,14 @@ export type ScenePage<L extends TextLayoutState = TextLayoutState> = {
   readonly pageLayout: string;
   readonly background?: ResolvedColor;
   readonly backgroundNodes?: readonly SceneNode<L>[];
+  readonly lowerGroups?: readonly (readonly string[])[]; // 最背面へ送る論理ノード ID の束（表紙・扉の領域）
   readonly footer?: boolean;
   readonly dark?: boolean;
   readonly footColor?: ResolvedColor;
   readonly notes: string;
   readonly origin?: SourceOrigin;
   readonly nodes: readonly SceneNode<L>[];
+  readonly overlayNodes?: readonly SceneNode<L>[]; // フッターより前に描く spotlight の覆いと文字
 };
 
 export type SceneDeck<L extends TextLayoutState = TextLayoutState> = {
@@ -273,6 +279,8 @@ export type SceneDeck<L extends TextLayoutState = TextLayoutState> = {
   readonly mono: string;
   readonly cornerRadius: number; // pt
   readonly copyright: string;
+  readonly footerCopyright?: RectPt; // pt（テーマの footer 設定から算出）
+  readonly footerPageNumber?: RectPt; // pt
   readonly composer: string;
   readonly textLayout: L;
   readonly pages: readonly ScenePage<L>[];
@@ -543,6 +551,7 @@ export function resolveTextLayout(scene: SceneDeck, glyphs: Glyphs): SceneDeck<"
       ...page,
       ...(page.backgroundNodes ? { backgroundNodes: page.backgroundNodes.map((n) => resolveNode(n, glyphs)) } : {}),
       nodes: page.nodes.map((n) => resolveNode(n, glyphs)),
+      ...(page.overlayNodes ? { overlayNodes: page.overlayNodes.map((n) => resolveNode(n, glyphs)) } : {}),
     })),
   };
 }

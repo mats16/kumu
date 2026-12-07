@@ -1,7 +1,7 @@
 // ページを組む要求（batchUpdate）を貯める Deck。Google の API は呼ばない。
 // 部品のメソッドは (ページ, 引数の dict) で呼ぶ。引数の名前は解いた形の els の call と同じ（spec が d[call](sid, kw) で呼ぶ）。
 import { fitImage, resolve } from "#host";
-import { lum } from "kumu-core/color";
+import { contrast, lum } from "kumu-core/color";
 import { COPYRIGHT_PT, FONT, TEXT, WHITE } from "kumu-core/brand";
 import { OdError } from "kumu-core/errors";
 import { strip, sum } from "kumu-core/py";
@@ -15,6 +15,7 @@ import { allBold, bandH, bulletIndent, cardGrow, cardH, cardItems, cardPx, cardT
 import { emu, hexOf, monoReqs, numberStyle, numInk, paint, place, pt, runStyle, state, type Dict } from "./theme.ts";
 import type { SpecSources } from "./spec/files.ts";
 import { imageRatio } from "./spec/page.ts";
+import { rectCross } from "./spec/geometry.ts";
 
 type Num = number;
 type Color = string;
@@ -231,19 +232,20 @@ export class Deck {
     return sid;
   }
 
-  /** ページの右上の札（テーマの badgeSlot に右寄せ）。札のグループの ID は <ページの ID>_b1・_b2…（lint が札を見つける）。戻りはいちばん左の札の左端（札がなければ null）。 */
-  private badges(sid: string, bs: Badge[] | null): Num | null {
-    if (!bs?.length) return null;
+  /** ページの右上の札（テーマの badgeSlot に右寄せ）。札のグループの ID は <ページの ID>_b1・_b2…（lint が札を見つける）。戻りは札の四角（キッカーとの重なりを見る）。 */
+  private badges(sid: string, bs: Badge[] | null): [Num, Num, Num, Num][] {
+    if (!bs?.length) return [];
     const at = this.at, dark = this.dark.has(sid);
     const rs = badgeBoxes(this.layoutDefs.badgeSlot, bs.map((b) => b.text), at ? `${at}.badges` : "badges");
     bs.forEach((b, i) => {
       this.at = at ? `${at}.badges[${i}]` : null;
       const [x, y, w, h] = rs[i]!;
+      const ink = b.color ?? TEXT;
       this.text(sid, { x, y, w, h, parts: b.text, size: BADGE_PT, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false,
-        ...(b.fill ? { fill: b.fill, color: b.color ?? TEXT } : { line: dark ? SUB_ON_NAVY : RULE, color: dark ? WHITE : TEXT }) }, `${sid}_b${i + 1}`);
+        ...(b.fill ? { fill: b.fill, color: contrast(hexOf(ink), hexOf(b.fill)) >= 4.5 ? ink : numInk(b.fill, 4.5) } : { line: dark ? SUB_ON_NAVY : RULE, color: dark ? WHITE : TEXT }) }, `${sid}_b${i + 1}`);
     });
     this.at = at;
-    return rs[0]![0];
+    return rs;
   }
 
   /** ページの全面に画像を敷き、overlay があれば半透明の色の四角を重ねる。finish で、ページのいちばん下（ページ番号の枠より下）に送る。
@@ -715,8 +717,8 @@ export class Deck {
     const sid = this.slide({ pageLayout, background });
     const dark = this.tones[sid] === "dark"; // 暗い背景の画像の上は、表紙と同じ色
     const [head, accent, ink] = dark ? [TONES.dark![0], TONES.dark![1], WHITE] : [HEAD, RED_TEXT, TEXT];
-    // キッカーの枠は、札があればいちばん左の札の BADGE_CLEAR 手前まで（タイトルの幅は削らない）
-    const left = this.badges(sid, badges);
+    // キッカーに重なる札だけ、その手前で枠を縮める（別の行に移した札は幅を削らない）
+    const left = this.badges(sid, badges).find((r) => rectCross(r, [t.x - INSET, t.y, tw + 2 * INSET, 0.26]))?.[0] ?? null;
     const kw = left === null ? tw + 2 * INSET : Math.min(tw + 2 * INSET, left - BADGE_CLEAR - (t.x - INSET));
     if (kicker && left !== null && (kw <= 2 * INSET || estLines(kicker, kw - 2 * INSET, 11, false, true) > 1))
       this.warn(`キッカーが右上の札の手前で折り返す見込み「${kicker}」（使える幅 ${Math.max(kw - 2 * INSET, 0).toFixed(2)} in）。キッカーを短くするか、札を減らす`, this.at ? `${this.at}.kicker` : null);

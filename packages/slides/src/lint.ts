@@ -408,7 +408,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
         }
       let warnedImage = false;
       const up = ups.get(e.objectId);
-      const badge = !!up?.some((g) => BADGE_ID.test(g));
+      const badge = !!up?.some((g) => BADGE_ID.test(g)) || /\/badges\/\d+$/.test(e.odPath ?? ""); // compileDeck は ID を振り直すが、元の場所は残す
       const framed = !!(up?.length && uid && (ups.get(uid) ?? []).includes(up.at(-1)!)); // 下の塗りと同じグループの文字（角丸の札）
       const notice = shapeText(e);
       const copyrightShape = Math.abs(b[0]! / EMU - copyrightX) < 0.02 && Math.abs(b[1]! / EMU - copyrightY) < 0.02

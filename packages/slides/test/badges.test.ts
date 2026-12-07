@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDeck, presentationOf } from "../src/engine.ts";
+import { compileDeck } from "../src/compile-deck.ts";
+import { ROLE_COLOR_NAMES } from "../src/consts.ts";
 import { lint } from "../src/lint.ts";
 import { SPOTLIGHT } from "../src/deck.ts";
 import { BADGE_CLEAR, BADGE_SLOT, badgeW } from "../src/layouts.ts";
@@ -82,6 +84,51 @@ test("文字の色は地の色から決まり、地のない札は枠線だけ�
   expect(light.ink).toEqual(textOf(d, "地の文字").ink);
   expect(dark.ink).toEqual(textOf(d, "濃い地の文字").ink);
   expect(dark.line).toEqual(textOf(d, "濃い地の補足").ink.opaqueColor);
+});
+
+test("別の行やキッカーの左にある札は、キッカーの幅を縮めない", async () => {
+  for (const theme of [
+    { badgeSlot: { x: 0.6, y: 0, w: 1.5 } },
+    { badgeSlot: { x: 0.6, y: 1, w: 1.5 } },
+    { badgeSlot: { x: 0.6, y: 0.14, w: 1.5 } },
+    { badgeSlot: { x: 0, y: 0.4, w: 0.5 } },
+    { badgeSlot: { x: 0.6, y: 0.4, w: 1.5 }, pageLayouts: { page: { title: { x: 5, w: 7 } } } },
+  ]) {
+    const d = await build([
+      { title: "本文", kicker: "札なしのキッカー" },
+      { title: "本文", kicker: "通常の長さのキッカー", badges: [{ text: "B" }] },
+    ], {}, theme);
+    expect(textOf(d, "通常の長さのキッカー").box).toEqual(textOf(d, "札なしのキッカー").box);
+    expect(d.warnings.some((w: string) => w.includes("キッカーが右上の札の手前で折り返す"))).toBe(false);
+  }
+});
+
+test("すべての役割の地とテーマで替えた地でも、札の文字のコントラストを保つ", async () => {
+  const themeFile = "/badge-theme.json";
+  const custom = { apiVersion: "slides/v1", kind: "theme", colors: { TEXT: "666666", HEADING: "444444", STAGE_PREVIEW: "202020", ON_STAGE: "222222" } };
+  const pages = ROLE_COLOR_NAMES.map((backgroundColor) => ({ type: "blank", footer: false, badges: [{ text: backgroundColor, backgroundColor }] }));
+  for (const o of [{ theme: "navy" }, { theme: "blue" }, { theme: "white" }, { theme: "badge-theme", themeFiles: [themeFile], files: { [themeFile]: JSON.stringify(custom) } }]) {
+    const c = await compileDeck(pages, { ...opts, ...o });
+    expect(c.presentation).not.toBeNull();
+    const ds = await lint(c.presentation!);
+    expect(ds.filter((d) => d.rule === "layout/contrast")).toEqual([]);
+  }
+});
+
+test("compileDeck が ID を振り直しても、ファイルと値の札の社外秘はデッキで 1 つにまとめ、本文の表示は分ける", async () => {
+  const page = { type: "blank", footer: false, badges: [{ text: "Confidential" }] };
+  const pages = [page, page, { type: "blank", footer: false, body: [{ type: "text", text: "Confidential" }] }];
+  const files = Object.fromEntries(pages.map((p, i) => [`/p${i}.json`, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...p })]));
+  for (const c of [
+    await compileDeck(pages, opts),
+    await compileDeck({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: Object.keys(files) }, { ...opts, files }),
+  ]) {
+    expect(c.presentation).not.toBeNull();
+    const ds = (await lint(c.presentation!)).filter((d) => d.rule === "json/confidential");
+    expect(ds).toHaveLength(2);
+    expect(ds.find((d) => d.page === 0)?.message).toBe("右上の札に社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら、その札を外す");
+    expect(ds.find((d) => d.page === 3)?.message).toContain("Confidential");
+  }
 });
 
 test("札の幅が置き場所に入らない、記法や改行がある、知らないキーを書いた札は止める", async () => {

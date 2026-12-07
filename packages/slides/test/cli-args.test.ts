@@ -171,13 +171,39 @@ test.each([[["--help"]], [["-h"]], [["help"]]] as [string[]][])("%j: USAGE の�
   expect(got).toEqual([USAGE]);
 });
 
-test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]]] as [string[]][])("%j: そのコマンドの行と組むときの値を出す", async (argv) => {
+test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]]] as [string[]][])("%j: そのコマンドの行と組むときの値を出す", async (argv) => {
   const got: string[] = [];
   console.log = (s: string) => got.push(s);
   await main(argv);
   expect(got[0]).toStartWith("usage: kumu render <deck.json>");
   expect(got[0]).toContain("--copyright <文>");
   expect(got[0]).not.toContain("thumbnails <デッキ>");
+});
+
+test.each(["--out", "--copyright", "--company"])("%s の値の -h はヘルプにせず、デッキを読もうとして止まる", async (flag) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-help-")), got: unknown[] = [];
+  console.log = (s: unknown) => got.push(s);
+  try {
+    await expect(main(["html", join(dir, "missing.json"), "--out", join(dir, "out"), flag, "-h"])).rejects.toThrow("missing.json: 読めない");
+    expect(got).toEqual([]);
+    expect(readdirSync(dir)).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(["small", "medium", "large", "invalid"])("compare --google と --size %s は読み込み・通信・書き出しの前に止める", async (size) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-compare-"));
+  try {
+    const error = await main(["compare", join(dir, "missing.json"), "--google", join(dir, "missing-images"), "--size", size,
+      "--components", join(dir, "missing.mjs"), "--out", join(dir, "out")]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OdError);
+    expect((error as Error).message).toContain("--google と --size は一緒に書けない");
+    expect((error as Error).message).toContain("必要な大きさの画像があるフォルダを --google に渡す");
+    expect(readdirSync(dir)).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("組むときの値を受けないコマンドの --help には、その節を付けない", async () => {

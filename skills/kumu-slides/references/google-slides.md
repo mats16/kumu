@@ -108,6 +108,7 @@ kumu compare deck.json --presentation <deck> --copyright "…" --out cmp   # sho
 - Always fix the JSON. After a fix, check it with local lint and WebP first, then rebuild with `build`.
 - If the JSON is right and Google still differs from the local rendering, that is a kumu problem. Work around it only as far as the user needs, and leave an issue as in [reporting-issues.md](reporting-issues.md).
 - `compare` writes `cmp/compare-p-NN.webp`, showing Google, local, and the difference (differing pixels in red) from left to right. Use it to find cases such as text that fit locally but wraps to an extra line in Google.
+- `compare --presentation <deck>` accepts `--size large|medium|small` (default `medium`) and saves Google's images in `<out>/google/<size>`. `compare --google <folder>` reads saved images without calling Google and compares at their width and height; it rejects `--size`. The folder selects the image size, for example `--google cmp/google/large`.
 - The image URLs from `thumbnails` are temporary and open to anyone who has them, so give the user the image files or the deck URL instead.
 
 ## When it stops

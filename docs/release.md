@@ -22,6 +22,7 @@
 - 非互換: ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`）は `--out <フォルダ>` を求める（`inspect` と同じ）。今までは打った場所の `render/`・`thumbnails/`・`compare/`・`index.html` に書き、同じ場所で描いた別のデッキの画像を `--changed` が消したり、利用者の `index.html` を上書きしたりした。`render`・`thumbnails` は `--out` か `--base64` のちょうど 1 つを渡す（両方では止まる。今までは `--base64` が勝ち、`--out` を黙って捨てていた）。
 - 非互換: CLI はコマンドが受け取らないオプションで止まる（`--lossless は thumbnails のオプション（render では使えない）`）。組むときの値（`--copyright`・`--company`・`--theme-file`・`--assets`・`--fonts`・`--components`）は組むコマンド（`lint`・`requests`・`render`・`html`・`serve`・`upgrade`・`new`・`plan`・`build`・`compare`。`upgrade` は `--fonts` を除く、`schema` は `--components` だけ）が受け、`pages`・`thumbnails`・`inspect` には渡せない。環境変数（`KUMU_*`）で入れた値は、使わないコマンドを止めない。
 - 非互換: `render --out` は、`--changed` がなくても `{rendered, unchanged, removed}` を返す（今まではパスの並び）。`render`・`thumbnails`・`html`・`compare`・`inspect` が返すパスは絶対パスになった。`.kumu-render.json` の印はファイル名で引くので、描き直しは起きない。
+- 非互換: `compare --google` は明示した `--size` を黙って無視せず、読み込み前に止める。保存画像の幅・高さで比べるので、必要な大きさの画像のフォルダを渡す。`--presentation --size` は引き続き使える。オプションの値として渡した `-h` はヘルプとして扱わない。
 - 非互換: CLI の終了コードを分けた。0 = 成功、1 = 点検で要修正（`lint`、文書の `check`・`lint`）、2 = 動かせなかった（引数の誤り・ファイルがない・書体や Google の誤り。今までは 1）。`kumu --help`・`-h`・`help` は使い方を標準出力に出して 0 で終わり（今までは `--help の値がない` か 1）、`kumu <コマンド> --help` はそのコマンドの行だけを出す。知らないコマンドは近い名前を添えて止め（`知らないコマンド: rendr（render のことなら、そう書く）`）、引数が足りないときは USAGE の全体でなく、そのコマンドの行を出す。
 - 書体を置く既定のフォルダを `~/.cache/d2slides/fonts` から `~/.cache/kumu/fonts` に移した。古いフォルダは読まないので、初めの描画で書体を取り直す（古いフォルダは消してよい）。
 

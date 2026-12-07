@@ -266,7 +266,7 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
   test("live は build と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), realNet = { ...net }, log = thumbs.log, print = console.log;
     const file = join(dir, "deck.json"), lines: string[] = [];
-    const flags = ["--copyright", "© Example", "--company", "Example", "--fonts", join(ROOT, "tmp/fonts"), "--size", "small"];
+    const flags = ["--copyright", "© Example", "--company", "Example", "--fonts", join(ROOT, "tmp/fonts")];
     try {
       setToken("test");
       thumbs.log = join(dir, "thumbs");
@@ -285,13 +285,13 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
           return Response.json(google);
         };
         const out = join(dir, `${theme}-${marker ?? "unmarked"}`);
-        await main(["compare", file, "--presentation", theme!, "--out", out, ...flags]);
+        await main(["compare", file, "--presentation", theme!, "--size", "small", "--out", out, ...flags]);
         const [report] = JSON.parse(lines.at(-1)!);
         expect(report.pixels.local).toBeLessThan(0.01);
         if (marker === "white") {
           const explicit = join(dir, "explicit.json");
           writeFileSync(explicit, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), theme: "navy" }));
-          await expect(main(["compare", explicit, "--presentation", theme!, "--out", out, ...flags])).rejects.toThrow("deck.json の theme は navy だが、デッキのテーマは white");
+          await expect(main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags])).rejects.toThrow("deck.json の theme は navy だが、デッキのテーマは white");
         }
         if (theme === "navy") {
           net.fetch = async () => { throw new Error("保存画像の比較は Google を呼ばない"); };

@@ -56,7 +56,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     build <デッキ> <deck.json> [<ページのファイル>…] [--force]           変わったページだけを組む
     thumbnails <デッキ> [--size …] [--pages 3,5] [--lossless] (--out <フォルダ> | --base64)
                                                  --out は画像を書き、絶対パスの並びを返す
-    compare <deck.json> (--presentation <デッキ> | --google <フォルダ>) [--size …] [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <フォルダ>
+    compare <deck.json> (--presentation <デッキ> [--size …] | --google <フォルダ>) [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <フォルダ>
                                                  Google の画像の幅・高さで手元を描いて比べる。--presentation は Google の画像と形を <out>/google/<size> に保存し、
                                                  デッキのリビジョンが同じなら次から取り直さない。--google は保存したもの（thumbnails --out の
                                                  p-NN.png・webp と presentation.json）を読む（Google を呼ばない）。--text は文字を行の単位（改行・位置・字の比）で比べ、
@@ -157,6 +157,7 @@ function checkFlags(a: Args, cmd: string): void {
     const near = nearKey(k, [...mine]) ?? nearKey(k, [...OPTIONS]);
     throw new OdError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。${cmd} で使えるものは kumu ${cmd} --help で出る`);
   }
+  if (cmd === "compare" && a.flags.has("--google") && a.flags.has("--size")) throw new OdError("--google と --size は一緒に書けない。保存画像の幅・高さで比べるので、必要な大きさの画像があるフォルダを --google に渡す（--size は --presentation と使う）");
 }
 
 const OUT_EXAMPLE: Record<string, string> = {
@@ -313,7 +314,12 @@ const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringi
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   if (argv[0] === "--version") return out(version);
   // --help は値を取るオプションとして読まないよう、parse の前に見る
-  const asked = argv[0] === "help" ? argv[1] : HELP.includes(argv[0]!) ? undefined : argv.some((x) => x === "--help" || x === "-h") ? argv[0] : null;
+  let asked = argv[0] === "help" ? argv[1] : HELP.includes(argv[0]!) ? undefined : null;
+  for (let i = 1; asked === null && i < argv.length; i++) {
+    const x = argv[i]!;
+    if (x === "--help" || x === "-h") asked = argv[0];
+    else if (x.startsWith("--") && !BOOLS.has(x)) i++; // parse と同じく、値の -h はオプションにしない
+  }
   if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
   const a = parse(argv);
   const cmd = a.pos[0];

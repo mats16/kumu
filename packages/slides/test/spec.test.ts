@@ -40,6 +40,7 @@ class FakeDeck implements SpecDeck {
   specEsc: [string, string, string][] = [];
   readFiles: string[] = [];
   pageFiles: Record<string, string> = {};
+  pageBases: Record<string, string> = {};
   warnings: string[] = [];
   calls: [string, string, Obj][] = [];
   layoutDefs = layoutDefs({});

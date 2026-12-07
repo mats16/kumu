@@ -1,6 +1,6 @@
 // 既存のデッキとの互換（#11）: テーマのファイルがないデッキ、アイコンの名前、テーマのファイルの確かめ。
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setToken } from "../src/google/auth.ts";
@@ -34,6 +34,23 @@ function acme(): [string, Record<string, any>] {
   return [f, readTheme(f)];
 }
 
+function mockPlan(file: string, snapshot: object) {
+  net.fetch = async (url, init) => {
+    if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: "1" });
+    if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
+    if (url.includes("/comments?")) return Response.json({ comments: [] });
+    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
+    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
+  };
+  setToken("test");
+  return async (selected: string) => {
+    const logs: string[] = [];
+    console.log = (s: string) => void logs.push(s);
+    await main(["plan", "pid", file, selected, "--copyright", "© Example"]);
+    return JSON.parse(logs.join("\n"));
+  };
+}
+
 test("ベースを選ぶ plan は依存する spotlight も更新し、spotlight だけの選択と無関係なページの凍結は保つ", async () => {
   const file = join(dir, "spot-deck.json"), base = join(dir, "base.json"), spot = join(dir, "spot.json"), other = join(dir, "other.json");
   const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
@@ -47,20 +64,7 @@ test("ベースを選ぶ plan は依存する spotlight も更新し、spotlight
   const [, hashes] = pagesOf(old.deck, old.requests);
   const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
   const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
-  net.fetch = async (url, init) => {
-    if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: "1" });
-    if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
-    if (url.includes("/comments?")) return Response.json({ comments: [] });
-    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
-    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
-  };
-  setToken("test");
-  const plan = async (selected: string) => {
-    const logs: string[] = [];
-    console.log = (s: string) => void logs.push(s);
-    await main(["plan", "pid", file, selected, "--copyright", "© Example"]);
-    return JSON.parse(logs.join("\n"));
-  };
+  const plan = mockPlan(file, snapshot);
   writeBase("直した本文");
   expect(await plan(base)).toMatchObject({ rebuild: [1, 2], frozen: [] });
   write(other, { title: "選んでいない変更" });
@@ -68,6 +72,36 @@ test("ベースを選ぶ plan は依存する spotlight も更新し、spotlight
   expect(await plan(spot)).toMatchObject({ rebuild: [2], frozen: [1, 3] });
   writeDeck([spot, other]);
   expect(await plan(base)).toMatchObject({ rebuild: [1], frozen: [2] }); // 元のページを並べなくても、依存するページを選べる
+});
+
+test.each(["page", "element"])("%s のベースはパスで選び、別の場所の同名ファイルは更新しない", async (kind) => {
+  const folder = join(dir, kind), shared = join(folder, "shared"), outside = join(folder, "outside");
+  mkdirSync(shared, { recursive: true });
+  mkdirSync(outside);
+  const file = join(folder, "deck.json"), base = join(shared, "base.json"), other = join(folder, "base.json"), spot = join(folder, "spot.json"), sibling = join(folder, "sibling.json");
+  const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
+  const writeBase = (text: string) => write(base, kind === "page" ? { title: "元のページ", body: [{ type: "tag", id: "b", text }] } : { kind, type: "tag", id: "b", text });
+  write(file, { kind: "deck", name: "パスで選ぶ", pages: [other, spot, sibling] });
+  writeBase("前の本文");
+  write(other, { title: "無関係な base.json" });
+  for (const f of [spot, sibling]) write(f, { type: "spotlight", base, focus: ["b"] });
+  const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
+  const [, hashes] = pagesOf(old.deck, old.requests);
+  const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
+  const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
+  const plan = mockPlan(file, snapshot);
+  writeBase("直した本文");
+  write(other, { title: "選んでいない変更" });
+  expect(await plan(join(shared, "..", "shared", "base.json"))).toMatchObject({ rebuild: [2, 3], frozen: [1] });
+  expect(await plan(spot)).toMatchObject({ rebuild: [2], frozen: [1, 3] });
+  expect(await plan(other)).toMatchObject({ rebuild: [1], frozen: [2, 3] });
+  const absent = join(outside, "base.json"), absentSpot = join(outside, "spot.json"), element = join(outside, "tag.json");
+  write(absent, { title: "同名でも対象ではない" });
+  write(absentSpot, { type: "spotlight", base, focus: ["b"] });
+  write(element, { kind: "element", type: "tag", text: "無関係な要素" });
+  await expect(plan(absent)).rejects.toThrow("deck.json に並んでおらず、spotlight の base でもない");
+  await expect(plan(absentSpot)).rejects.toThrow("deck.json に並んでおらず、spotlight の base でもない");
+  await expect(plan(element)).rejects.toThrow("spotlight の base のときだけ");
 });
 
 test("テーマのファイルがないデッキ: デッキが持つ値で組み、ファイルで組んだときと同じ要求（ページのハッシュ）になる", async () => {

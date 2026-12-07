@@ -180,6 +180,23 @@ test("本文が短い版面でも、説明は本文の下の領域の文字を�
   expect(positions[0]!).toBeGreaterThan(positions[1]!); // フッターがあれば、その下までずらす
 });
 
+test("先頭のページでは消すページ番号の枠を避けず、後のページでは避ける", async () => {
+  w("number-theme.json", { kind: "theme", footer: { pageNumber: { x: 3, y: 2.92, w: 7 } } });
+  w("number-base.json", { kind: "page", title: "元のページ", body: [{ type: "frame", h: 0.5, items: [{ type: "tag", id: "b", text: "強調", x: 4.4, y: 0, w: 3, h: 0.5 }] }] });
+  w("number-spot.json", { kind: "page", type: "spotlight", base: "number-base.json", focus: ["b"], text: "ここを見る" });
+  const positions: number[] = [];
+  for (const pages of [["number-spot.json"], ["number-base.json", "number-spot.json"]]) {
+    w("number-deck.json", { kind: "deck", name: "番号", pages });
+    const { deck: d } = await loadDeck(join(dir, "number-deck.json"), { copyright: "", theme: "number-theme", themeFiles: [join(dir, "number-theme.json")] });
+    const id = (d.reqs.find((r: any) => r.insertText?.text === "ここを見る") as any).insertText.objectId;
+    const shape = d.reqs.find((r: any) => r.createShape?.objectId === id)!.createShape.elementProperties;
+    positions.push(shape.transform.translateY / 914400 + INSET);
+    expect(d.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
+  }
+  expect(positions[0]).toBeCloseTo(2.92, 2);
+  expect(positions[1]!).toBeGreaterThan(positions[0]! + 0.3);
+});
+
 test("説明は本文の外の結論・出典や、表紙・扉のタイトルもよける", async () => {
   const t = await textAt([{ type: "frame", h: 3.5, items: [{ type: "tag", id: "b", text: "強調", x: 4, y: 2.88, w: 3, h: 0.6 }] }], {}, { takeaway: "結論の言葉を長めに置く".repeat(4), source: "出典の行にも文字を置いて、説明を上に回す。".repeat(4) });
   expect(t.y + t.h - INSET).toBeLessThan(t.b.y);

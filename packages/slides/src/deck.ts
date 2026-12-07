@@ -154,6 +154,7 @@ export class Deck {
   /** JSON のページのファイル名（拡張子なし）→ ページの ID */
   pageNames: Record<string, string> = {};
   pageFiles: Record<string, string> = {};
+  pageBases: Record<string, string> = {};
   textBounds: Record<string, Tuple4[]> = {};
   readFiles: string[] = [];
   resolved: Dict[] = [];

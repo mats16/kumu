@@ -50,6 +50,8 @@ export interface SpecDeck {
   readFiles: string[];
   /** ページの ID → そのページを書いた JSON のファイル */
   pageFiles: Record<string, string>;
+  /** spotlight のページの ID → 元のページ・要素のファイル */
+  pageBases: Record<string, string>;
   /** ページに描いた文字の四角（部品の中の文字も含む） */
   textBounds: Record<string, Rect[]>;
   /** ページごとの展開前の JSON。同じ表示名の参照も別の入力として保つ */
@@ -303,7 +305,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
       .map((r) => [r[0]! - m, r[1]! - m, r[2]! + m, r[3]! + m]);
     const holes = mergeHoles(grown).map(([x0, y0, x1, y1]): [number, number, number, number] => [x0!, y0!, x1! - x0!, y1! - y0!]);
     d.at = spot.loc;
-    const inks = [...(d.textBounds[sid] ?? []), ...(p.footer === false ? [] : Object.values(footerFrames(d.layoutDefs.footer)))];
+    const footer = footerFrames(d.layoutDefs.footer);
+    // フッターは finish で描く。先頭のページにはページ番号を描かない。
+    const inks = [...(d.textBounds[sid] ?? []), ...(p.footer === false ? [] : [footer.copyright, ...(sid === d.slides[0] ? [] : [footer.pageNumber])])];
     d.spotlight(sid, holes, spot.text ? spotText(spot, holes, base, body, kind === "page", d, sp, inks) : []);
   }
   d.at = null;
@@ -395,7 +399,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 
 /** 元の入力・書き換えたページ・場所の対応を、文節の収集と本組版で共有する。 */
 export function prepareSpec(src: unknown, components: ResolvedComponents = resolveComponents(undefined)): (d: SpecDeck) => string[] {
-  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file: string | null }[] = [];
+  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file?: string; base?: string }[] = [];
   // 文節の収集と本組版・同じ版面の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();
   const prepareContent: PrepareContent = (items, where) => {
@@ -422,8 +426,9 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
     : undefined;
   try {
     for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, prepare)) {
-      const [, base, loc] = spec, f = join(base, basename(loc));
-      pages.push({ spec, sources: { ...sources, ...spec[4]?.sources }, origins, file: readFiles.length && f === readFiles.at(-1) ? relative(cwd(), f) : null });
+      const spot = spec[4], content = sources[spec[2]]?.file;
+      const file = spot ? Object.values(spot.sources)[0]?.file : content;
+      pages.push({ spec, sources: { ...sources, ...spot?.sources }, origins, file, base: spot ? content : undefined });
     }
   } catch (e) { rethrow(e); }
   return (d) => {
@@ -437,7 +442,8 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
         const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: components.quiet } : components.quiet.size ? { origins: new Origins(loc), quiet: components.quiet } : null, prepareContent, spot);
         pageSources[sid] = sources;
         out.push(sid);
-        if (page.file !== null) d.pageFiles[sid] = page.file;
+        if (page.file) d.pageFiles[sid] = relative(cwd(), page.file);
+        if (page.base) d.pageBases[sid] = relative(cwd(), page.base);
       } catch (e) { rethrow(e); }
     }
     return out;

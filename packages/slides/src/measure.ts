@@ -1,7 +1,7 @@
 // 部品の高さと幅の見込み。Deck と SpecPage が使う。
-import { OdError } from "kumu-core/errors";
-import { chars, strip, sum } from "kumu-core/py";
-import { DEFAULT_TEXT_METRICS, emWidth, estLines, runLines, type Part, type Parts, type TextMetrics } from "kumu-core/text";
+import { KumuError } from "@kumu/core/errors";
+import { codePoints, strip, sum } from "@kumu/core/py";
+import { DEFAULT_TEXT_METRICS, emWidth, estLines, runLines, type Part, type Parts, type TextMetrics } from "@kumu/core/text";
 import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEAD_PT, INSET, NUM, PAD, W, X } from "./consts.ts";
 
 const list = (parts: Parts): Part[] => (typeof parts === "string" ? [parts] : parts);
@@ -124,11 +124,11 @@ export function tableGrid(rows: unknown[][], n: number, pad = false): [number, n
       while (taken.has(key(r, c))) c++;
       const d: Cell = cell !== null && typeof cell === "object" && !Array.isArray(cell) ? { ...(cell as Cell) } : { text: cell as Parts };
       const rs = d.rowspan ?? 1, cs = d.colspan ?? 1;
-      if (c + cs > n) throw new OdError(`${r + 1} 行目のセルが列の数（${n}）を越える（上の行の rowspan と colspan が覆う位置には、セルを書かない）`);
-      if (r + rs > rows.length) throw new OdError(`${r + 1} 行目 ${c + 1} 列目の rowspan ${rs} が表の下を越える（${rows.length} 行）`);
+      if (c + cs > n) throw new KumuError(`${r + 1} 行目のセルが列の数（${n}）を越える（上の行の rowspan と colspan が覆う位置には、セルを書かない）`);
+      if (r + rs > rows.length) throw new KumuError(`${r + 1} 行目 ${c + 1} 列目の rowspan ${rs} が表の下を越える（${rows.length} 行）`);
       const cover: string[] = [];
       for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) cover.push(key(r + i, c + j));
-      if (cover.some((k) => taken.has(k))) throw new OdError(`${r + 1} 行目 ${c + 1} 列目のセルが、上の行の rowspan のセルと重なる`);
+      if (cover.some((k) => taken.has(k))) throw new KumuError(`${r + 1} 行目 ${c + 1} 列目のセルが、上の行の rowspan のセルと重なる`);
       cover.forEach((k) => taken.add(k));
       out.push([r, c, d]);
       c += cs;
@@ -141,7 +141,7 @@ export function tableGrid(rows: unknown[][], n: number, pad = false): [number, n
         }
     let have = 0;
     for (let j = 0; j < n; j++) if (taken.has(key(r, j))) have++;
-    if (have < n) throw new OdError(`${r + 1} 行目のセルが ${have} 列分しかない（列は ${n}。colspan は覆う列の数だけ数える）`);
+    if (have < n) throw new KumuError(`${r + 1} 行目のセルが ${have} 列分しかない（列は ${n}。colspan は覆う列の数だけ数える）`);
   });
   return out;
 }
@@ -213,9 +213,9 @@ const isAscii = (c: string | undefined): boolean => c !== undefined && c >= "!" 
 /** parts を幅 avail（in）で折り返した 1 行目の、いちばん大きな文字の大きさ（pt）。 */
 export function firstPt(parts: Parts, size: number, avail: number, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
   const runs: [string, number, boolean][] = list(parts).map((p) => (typeof p === "string" ? [p, size, false] : [p[0], p[1].size ?? size, p[1].bold ?? false]));
-  const t = chars(runs.map(([c]) => c).join(""));
-  const pts = runs.flatMap(([c, sz]) => chars(c).map(() => sz));
-  const ws = runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, false, b, undefined, metrics) * sz) / 72));
+  const t = codePoints(runs.map(([c]) => c).join(""));
+  const pts = runs.flatMap(([c, sz]) => codePoints(c).map(() => sz));
+  const ws = runs.flatMap(([c, sz, b]) => codePoints(c).map((ch) => (emWidth(ch, false, b, undefined, metrics) * sz) / 72));
   let out = 0, cur = 0.0, i = 0;
   while (i < t.length) {
     const c = t[i]!;

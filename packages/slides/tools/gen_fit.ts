@@ -5,7 +5,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "../src/raster.ts";
 import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
@@ -13,10 +13,10 @@ import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
 const { values } = parseArgs({ options: { out: { type: "string" } } });
-if (!values.out) throw new OdError("--out で空の出力先を指定する");
+if (!values.out) throw new KumuError("--out で空の出力先を指定する");
 const OUT = join(ROOT, values.out!);
 mkdirSync(OUT, { recursive: true });
-if (readdirSync(OUT).length) throw new OdError(`出力先は空のフォルダを指定する: ${OUT}`);
+if (readdirSync(OUT).length) throw new KumuError(`出力先は空のフォルダを指定する: ${OUT}`);
 
 const TEXTS = { "en-short": "Delta Lake", "en-long": "Tableau, AWS, and Azure keep data", "kata-short": "マテリアライズドビュー", "kata-long": "オーケストレーションプラットフォーム" };
 const OFFSETS = [-1.25, -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.25];

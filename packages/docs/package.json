@@ -1,5 +1,5 @@
 {
-  "name": "kumu-docs",
+  "name": "@kumu/docs",
   "version": "0.0.0",
   "private": true,
   "description": "Compile declarative markdown documents (doc.md) into Google Docs",
@@ -7,9 +7,12 @@
   "license": "MIT",
   "type": "module",
   "bin": { "kumu-docs": "./src/cli.ts" },
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts"
+  },
   "dependencies": {
-    "kumu-core": "workspace:*",
-    "kumu": "workspace:*"
+    "@kumu/core": "workspace:*",
+    "@kumu/google": "workspace:*"
   }
 }

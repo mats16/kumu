@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createTextMetrics, emWidth, estLines, flow, lineBreaks, phraseParts, wrapLines } from "../src/text.ts";
 import { FONT, MONO_DEFAULT, themeFont, themeMono } from "../src/brand.ts";
-import { chars, fsum, pyRound } from "../src/py.ts";
+import { codePoints, fsum, roundHalfEven } from "../src/py.ts";
 import fx from "../../../fixtures/text.json";
 
 test("行より長い英単語は、前の語と別の行から字で折り返す", () => {
@@ -10,8 +10,8 @@ test("行より長い英単語は、前の語と別の行から字で折り返�
   expect(flow([..."quarter"], Array(7).fill(1), 5)).toEqual([1, 2]);
 });
 
-test("pyRound は偶数へ丸める（2 進の値で）", () => {
-  expect([pyRound(0.5), pyRound(1.5), pyRound(2.5), pyRound(-0.5), pyRound(2.675, 2), pyRound(1.0005, 3), pyRound(0.125, 2), pyRound(1234.5678, -2)]).toEqual([0, 2, 2, -0, 2.67, 1, 0.12, 1200]);
+test("roundHalfEven は偶数へ丸める（2 進の値で）", () => {
+  expect([roundHalfEven(0.5), roundHalfEven(1.5), roundHalfEven(2.5), roundHalfEven(-0.5), roundHalfEven(2.675, 2), roundHalfEven(1.0005, 3), roundHalfEven(0.125, 2), roundHalfEven(1234.5678, -2)]).toEqual([0, 2, 2, -0, 2.67, 1, 0.12, 1200]);
   expect(fsum([0.1, 0.2, 0.3])).toBe(0.6);
 });
 
@@ -21,7 +21,7 @@ test("字幅と改行は期待値（fixtures/text.json）と同じ", () => {
   let bad = 0;
   for (const c of fx.cases as any[]) {
     const m = createTextMetrics(c.font, MONO_DEFAULT, segmentJa);
-    const t = chars(c.t);
+    const t = codePoints(c.t);
     const ws = t.map((ch) => (emWidth(ch, c.mono, c.bold, undefined, m) * c.size) / 72);
     const got = {
       em: emWidth(c.t, c.mono, c.bold, undefined, m),

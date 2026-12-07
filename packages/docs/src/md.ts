@@ -4,7 +4,7 @@
 // 表の直前の「表: 題 {widths: 30 80 40}」、| の表、![題](画像){width=150}、``` はコード、```mermaid は図（直前の「図: 題 {width: 120}」）、\newpage、<br>、<!-- -->
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { Doc, type DocOpts } from "./doc.ts";
 import { mermaidPng } from "./mermaid.ts";
 import { defaultTheme, themeIndex, themeNamed } from "./theme.ts";
@@ -22,12 +22,12 @@ function dimensions(text: string, multiple = false): [string, number[] | null] {
   const at = text.search(/\{widths?(?=$|[\s:=}+\-.\d])/u);
   if (at < 0) return [text.trim(), null];
   const attr = /^\{(widths?)\s*[:=]?\s*([^{}]*)\}\s*$/u.exec(text.slice(at));
-  if (!attr || (!multiple && attr[1] !== "width")) throw new OdError("図表の幅の属性は {width: 数値} か {widths: 数値の並び} にする");
+  if (!attr || (!multiple && attr[1] !== "width")) throw new KumuError("図表の幅の属性は {width: 数値} か {widths: 数値の並び} にする");
   const raw = attr[2]!.trim();
   const tokens = multiple ? raw.split(",").flatMap((x) => x.trim().split(/\s+/u)) : [raw];
   const values = tokens.map(Number);
   if (tokens.some((x) => !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(x)) || values.some((x) => !Number.isFinite(x) || x <= 0))
-    throw new OdError("図表の幅は、0 より大きい有限の数にする");
+    throw new KumuError("図表の幅は、0 より大きい有限の数にする");
   return [text.slice(0, at).trim(), values];
 }
 
@@ -119,7 +119,7 @@ export interface MdOpts extends Omit<DocOpts, "theme" | "base"> {
 /** doc.md を読んで Doc にする。 */
 export function fromMd(path: string, o: MdOpts = {}): Doc {
   const { meta, body } = readMd(path);
-  if (!meta.name) throw new OdError(`${path} の先頭に name: がない`);
+  if (!meta.name) throw new KumuError(`${path} の先頭に name: がない`);
   const apply = o.applyTheme ?? true;
   const name = (meta.theme as string) || o.defaultTheme;
   const theme = name && apply ? themeNamed(name, themeIndex(o.themeFiles ?? [])) : defaultTheme();
@@ -191,7 +191,7 @@ export function fromMd(path: string, o: MdOpts = {}): Doc {
     } else if ((g = MD_IMAGE.exec(s))) {
       flush();
       const [rest, widths] = dimensions(g[3]!);
-      if (rest) throw new OdError("画像の後ろには {width=数値} だけを書ける");
+      if (rest) throw new KumuError("画像の後ろには {width=数値} だけを書ける");
       d.image(g[2]!, g[1] || null, widths?.[0] ?? 120);
       i++;
     } else if ((g = MD_ITEM.exec(ln))) {

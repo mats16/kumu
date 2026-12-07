@@ -1,12 +1,13 @@
-// kumu の CLI の引数の誤り。どれも Google を呼ぶ前・デッキを読む前に、直し方の分かる OdError で止まる。
+// kumu の CLI の引数の誤り。どれも Google を呼ぶ前・デッキを読む前に、直し方の分かる KumuError で止まる。
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { COMMANDS, main, OPTIONS, USAGE, usageOf } from "../src/cli.ts";
-import { GoogleClient } from "../src/google/request.ts";
+import { KumuError } from "@kumu/core/errors";
+import { COMMANDS, OPTIONS, USAGE, usageOf } from "../src/cli.ts";
+import { main } from "@kumu/cli";
+import { GoogleClient } from "@kumu/google";
 import pkg from "../package.json";
 
 const print = console.log;
@@ -48,7 +49,7 @@ test.each([
   [["schema", "--composer", "--brief"], "--composer の値がない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
   const e = await main(argv, noGoogle()).catch((x: unknown) => x);
-  expect(e).toBeInstanceOf(OdError);
+  expect(e).toBeInstanceOf(KumuError);
   expect((e as Error).message).toContain(message);
 });
 
@@ -143,7 +144,7 @@ test("知らないオプションは、composer のモジュールを読む前�
 test("--composer に JSON を渡すと、PHP の composer.json ではない旨と描く JSON と別々に渡す例を出して止める", async () => {
   for (const file of ["part.json", "composer.json"]) {
     const e = await main(["render", "part.json", "--out", "render", "--composer", file]).catch((x: unknown) => x);
-    expect(e).toBeInstanceOf(OdError);
+    expect(e).toBeInstanceOf(KumuError);
     expect((e as Error).message).toContain("PHP の composer.json やスライドの JSON ではない");
     expect((e as Error).message).toContain("kind: element の JSON は、deck.json の位置に渡す");
     expect((e as Error).message).toContain("kumu render part.json --composer ./composer.ts --out render");
@@ -200,7 +201,7 @@ test.each(["small", "medium", "large", "invalid"])("compare --google と --size 
   try {
     const error = await main(["compare", join(dir, "missing.json"), "--google", join(dir, "missing-images"), "--size", size,
       "--composer", join(dir, "missing.mjs"), "--out", join(dir, "out")]).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(OdError);
+    expect(error).toBeInstanceOf(KumuError);
     expect((error as Error).message).toContain("--google と --size は一緒に書けない");
     expect((error as Error).message).toContain("必要な大きさの画像があるフォルダを --google に渡す");
     expect(readdirSync(dir)).toEqual([]);

@@ -1,8 +1,8 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
 import { basename } from "#host";
-import { OdError } from "kumu-core/errors";
-import { chars } from "kumu-core/py";
-import type { Part, Parts } from "kumu-core/text";
+import { KumuError } from "@kumu/core/errors";
+import { codePoints } from "@kumu/core/py";
+import type { Part, Parts } from "@kumu/core/text";
 import { API_VERSION, GAP_BODY, KINDS, onGround, ROLE, SUB } from "../consts.ts";
 import { badgeBoxes, BUILTIN, kickerCornerBoxes, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type BadgePlacement, type Body, type KickerSpec, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
@@ -17,9 +17,9 @@ import { BADGE, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj 
 import { expandBody, expandPage, Origins, resolveComposer, type Chapter, type ResolvedComposer } from "../composer.ts";
 
 export type SpecSources = Record<string, { json: Obj; element: boolean; file?: string }>;
-export class SpecSourceError extends OdError {
+export class SpecSourceError extends KumuError {
   readonly sources: SpecSources;
-  constructor(error: OdError, sources: SpecSources) {
+  constructor(error: KumuError, sources: SpecSources) {
     super(error.message);
     this.sources = sources;
   }
@@ -155,30 +155,30 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
   }
   if (!isDict(src)) {
     const message = `${where}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element", …}`;
-    throw file ? new FileInputError(message, sourceFile ?? where, where) : new OdError(message);
+    throw file ? new FileInputError(message, sourceFile ?? where, where) : new KumuError(message);
   }
   source?.(where, { json: src, element: src.kind === "element" || (!has(src, "kind") && has(SPEC_EL, src.type)), file: sourceFile });
   let kind: unknown;
   if (file || has(src, "apiVersion") || has(src, "kind")) {
     const v = src.apiVersion ?? null;
     if (v !== API_VERSION)
-      throw new OdError(`${where}: ` + (v === null ? `apiVersion がない（頭に "apiVersion": "${API_VERSION}" を書く）`
+      throw new KumuError(`${where}: ` + (v === null ? `apiVersion がない（頭に "apiVersion": "${API_VERSION}" を書く）`
         : `apiVersion ${show(v)} は読めない（kumu が読むのは ${API_VERSION}）`));
     kind = src.kind ?? null;
-    if (!(KINDS as readonly unknown[]).includes(kind)) throw new OdError(`${where}: kind ${show(kind)} はない（${KINDS.join("・")}）`);
+    if (!(KINDS as readonly unknown[]).includes(kind)) throw new KumuError(`${where}: kind ${show(kind)} はない（${KINDS.join("・")}）`);
   } else kind = has(src, "pages") ? "deck" : has(SPEC_EL, src.type) ? "element" : "page";
   const body: Obj = Object.fromEntries(Object.entries(src).filter(([k]) => k !== "apiVersion" && k !== "kind" && k !== "$schema"));
   if (kind === "page" && body.type === "spotlight") { // 元のページを展開前のまま保持し、Pass 2 で適切な章で展開する
     const at = `${where}（spotlight）`;
     specCheck(body, SPEC_PAGE.spotlight!, at);
     const self = sourceFile ?? where; // 読んだファイルの絶対パス（dict で渡したページは場所）
-    if (opening.has(self)) throw new OdError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`);
+    if (opening.has(self)) throw new KumuError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`);
     opening.add(self);
     let got: SpecFile[];
     try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening)]; } finally { opening.delete(self); }
     const [p, b, w, , spot, element] = got[0]!;
-    if (got.length === 1 && spot) throw new OdError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`);
-    if (got.length !== 1 || w !== body.base) throw new OdError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`);
+    if (got.length === 1 && spot) throw new KumuError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`);
+    if (got.length !== 1 || w !== body.base) throw new KumuError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`);
     const { speakerNotes: _, authorNotes: __, ...page } = p; // ノートは元のページのものを引き継がない（話すことはページごとに違う）
     yield [{ ...page, ...(has(body, "speakerNotes") ? { speakerNotes: body.speakerNotes } : {}) }, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } } }, element];
     return;
@@ -187,7 +187,7 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     specCheck(body, SPEC_DECK, `${where}（deck）`);
     for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening);
   } else if (kind === "theme")
-    throw new OdError(`${where}: テーマのファイルはページに並べない（deck.json の theme に名前を書く。テーマのファイルは --theme-file で渡す）`);
+    throw new KumuError(`${where}: テーマのファイルはページに並べない（deck.json の theme に名前を書く。テーマのファイルは --theme-file で渡す）`);
   else if (kind === "element") yield [{ type: "blank", body: [body] }, base, where, null, undefined, true]; // 要素 1 つだけのファイルは、型のないページに置く
   else yield [body, base, where, file ? stem(where) : null, undefined, false];
 }
@@ -227,10 +227,10 @@ type PrepareContent = (items: unknown[], where: string, chapter: Chapter | null)
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
 export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent?: PrepareContent, spot?: Spot, chapter: Chapter | null = null, env: SpecEnv = DEFAULT_SPEC_ENV): string {
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
-  if (kind === "slide") throw new OdError(`${loc}: type slide は blank に変わった`);
+  if (kind === "slide") throw new KumuError(`${loc}: type slide は blank に変わった`);
   const old = isDict(p) ? PAGE_OLD.find(([k, kinds]) => kinds.includes(kind as string) && has(p, k)) : undefined;
-  if (old) throw new OdError(`${loc}（${kind}）.${old[0]}: ${old[2]} に変わった`);
-  if (!has(SPEC_PAGE, kind)) throw new OdError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`);
+  if (old) throw new KumuError(`${loc}（${kind}）.${old[0]}: ${old[2]} に変わった`);
+  if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`);
   specCheck(p, SPEC_PAGE[kind]!, `${loc}（${kind}）`);
   const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "speakerNotes", "authorNotes", "areas"].includes(k))
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
@@ -239,7 +239,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     const at = `${loc}（${kind}）.badges[${i}]`;
     specCheck(b, BADGE, at);
     if (!b.text.trim() || /[\n\v]/.test(b.text) || specPlain(specMd(b.text, SUB, at)) !== b.text)
-      throw new OdError(`${at}.text: 札の文字は記法なしの 1 行で書く（改行・<br>・**・リンク・\\ は書けない）: ${show(b.text)}`);
+      throw new KumuError(`${at}.text: 札の文字は記法なしの 1 行で書く（改行・<br>・**・リンク・\\ は書けない）: ${show(b.text)}`);
   });
   // 文字の色は地の色から決める（地がなければ、Deck がページの地の明るさで枠線の札にする）
   if (badges.length) kw.badges = badges.map((b) => ({ text: b.text, ...(b.backgroundColor ? { fill: specColor(b.backgroundColor), color: specColor(onGround(b.backgroundColor)[0]) } : {}) }));
@@ -259,7 +259,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   sp.bg = ground == null ? null : Object.keys(ROLE).find((k) => ROLE[k] === ground) ?? ground;
   const lay: PageLayout = d.layoutDefs.pageLayouts[d.pageLayouts[sid] ?? "page"] ?? BUILTIN.page!;
   if (name) {
-    if (has(d.pageNames, name)) throw new OdError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`);
+    if (has(d.pageNames, name)) throw new KumuError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`);
     d.pageNames[name] = sid;
   }
   sp.index.push(...["title", "lead", "subtitle"].filter((k) => has(p, k)).map((k) => [`${loc}.${k}`, p[k]] as [string, string]));
@@ -322,7 +322,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
     const rects = spot.focus.map((id, i) => {
       const r = sp.ids.get(id);
-      if (!r) throw new OdError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`);
+      if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`);
       return [r[0], r[1], r[0] + r[2], r[1] + r[3]];
     });
     const m = spot.margin; // 枠の線と角丸を切らない
@@ -362,7 +362,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
     const q = new SpecPage(base, "NAVY", env); // 覆いは黒なので、塗りのない文字を濃い地の色にする
     q.placeItems([{ type: "text", text, fontSize: spot.fontSize, bold: true, align: "center" }], x, y, w, GAP_BODY, loc);
     const ink = q.solids()[0]?.[2];
-    if (!ink) throw new OdError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`);
+    if (!ink) throw new KumuError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`);
     const end = Math.min(SPOT_TEXT_END, ink[2] / 4);
     const graze = (r: Rect) => Math.min(ink[1] + ink[3], r[1] + r[3]) - Math.max(ink[1], r[1]) <= ink[3] * SPOT_TEXT_GRAZE;
     return { q, ink, hits: inks.filter((r) => rectCross([ink[0] + end, ink[1], ink[2] - 2 * end, ink[3]], r) && !graze(r)) };
@@ -396,7 +396,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
   const fill = (items: Obj[], a: Area) => items.map((e) => (isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h") ? { ...e, h: a.h } : e));
   for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
-    if (!a) throw new OdError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`);
+    if (!a) throw new KumuError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`);
     out[n] = [sp.placeItems(fill(items, a), a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
   }
   const file = defs.themeFile, base = sp.base;
@@ -412,9 +412,9 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
     try {
       out[n] = [sp.placeItems(fill(fromRoleColors(structuredClone(prepared?.items ?? a.content) as Obj[], where), a), a.x, a.y, a.w, GAP_BODY, where), a];
     } catch (e) {
-      if (prepared && e instanceof OdError) {
+      if (prepared && e instanceof KumuError) {
         const message = prepared.origins.user(e.message);
-        throw e instanceof FileInputError ? new FileInputError(message, e.file, prepared.origins.user(e.where)) : new OdError(message);
+        throw e instanceof FileInputError ? new FileInputError(message, e.file, prepared.origins.user(e.where)) : new KumuError(message);
       }
       throw e;
     } finally { sp.base = base; }
@@ -440,7 +440,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   let origins: Origins | null = null;
   const rethrow = (e: unknown): never => {
     if (e instanceof FileInputError) throw e;
-    if (e instanceof OdError) throw new SpecSourceError(origins ? new OdError(origins.user(e.message)) : e, sources);
+    if (e instanceof KumuError) throw new SpecSourceError(origins ? new KumuError(origins.user(e.message)) : e, sources);
     throw e;
   };
   // Pass 1（Load）: JSON の読み込みと参照解決のみ（composer は呼ばない）
@@ -545,7 +545,7 @@ export function specWhere(deck: { slides: string[]; specIndex: Record<string, [s
     const n = /^p(\p{Nd}+)/u.exec(hit), q = /「([^\n]+?)」/u.exec(hit);
     const k = n ? Number(asciiDigits(n[1]!)) - 1 : -1;
     if (!q || k < 0 || k >= deck.slides.length) return "";
-    const t = chars(q[1]!.split(" / ")[0]!.replace(SPACE, "").replace(/^…+|…+$/g, "")).slice(0, 12).join("");
+    const t = codePoints(q[1]!.split(" / ")[0]!.replace(SPACE, "").replace(/^…+|…+$/g, "")).slice(0, 12).join("");
     const sid = deck.slides[k]!;
     const locs = (deck.specIndex[sid] ?? []).filter(([, s]) => t && s.replace(SPACE_BR, "").includes(t)).map(([loc]) => loc);
     return locs.length ? `（${[...new Set(locs)].join("・")}）` : "";

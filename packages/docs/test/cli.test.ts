@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { main as kumu } from "../../slides/src/cli.ts";
+import { KumuError } from "@kumu/core/errors";
+import { main as kumu } from "@kumu/cli";
 import { isDoc, main, OPTIONS, USAGE } from "../src/cli.ts";
 import { fromMd, readMd } from "../src/md.ts";
 import { fakeApi } from "./fake.ts";
@@ -55,7 +55,7 @@ describe("CLI", () => {
     const d = work();
     writeFileSync(join(d, "doc.md"), "---\nname: x\n---\n表: 比較 {widths: 0 0}\n|a|b|\n|---|---|\n");
     const api = fakeApi();
-    await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(OdError);
+    await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(KumuError);
     expect(api.calls).toEqual([]);
     rmSync(d, { recursive: true });
   });
@@ -74,7 +74,7 @@ describe("CLI", () => {
     for (const width of ["1..5", "0", "0.001"]) {
       writeFileSync(join(d, "doc.md"), `---\nname: x\n---\n![図](https://example.com/x.png){width=${width}}\n`);
       const api = fakeApi();
-      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(OdError);
+      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(KumuError);
       expect(api.calls).toEqual([]);
     }
     rmSync(d, { recursive: true });
@@ -93,7 +93,7 @@ describe("CLI", () => {
     for (const content of contents) {
       writeFileSync(join(d, "doc.md"), `---\nname: x\n---\n${content}\n`);
       const api = fakeApi();
-      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(OdError);
+      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(KumuError);
       expect(api.calls).toEqual([]);
     }
     rmSync(d, { recursive: true });
@@ -161,7 +161,7 @@ describe("CLI", () => {
       expect(isDoc(path)).toBe(true);
       expect(fromMd(path).meta.apiVersion).toBe("docs/v1");
       await expect(kumu(["new", "folder", "x", path, "--copyright", "© X"])).rejects.toThrow("YYYYMMDD_");
-      const r = spawnSync(process.execPath, [join(import.meta.dir, "../../slides/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(import.meta.dir, "../../cli/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
       expect(r.status).toBe(0);
       expect(isDoc(join(d, "doc.md"))).toBe(true);
       expect(fromMd(join(d, "doc.md")).meta.apiVersion).toBe("docs/v1");
@@ -189,7 +189,7 @@ describe("CLI", () => {
       try {
         writeFileSync(path, template);
         expect(isDoc(path)).toBe(true);
-        const r = spawnSync(process.execPath, [join(import.meta.dir, "../../slides/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
+        const r = spawnSync(process.execPath, [join(import.meta.dir, "../../cli/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
         expect(r.status).toBe(0);
         const output = join(d, "doc.md"), doc = fromMd(output);
         expect(isDoc(output)).toBe(true);
@@ -213,7 +213,7 @@ describe("CLI", () => {
     writeFileSync(join(d, "doc.md"), "---\nname: x\n---\n本文\n");
     const api = fakeApi();
     expect(main(["new", "folder", "x", join(d, "doc.md"), "--copyright", "© X"], api.client)).rejects.toThrow("YYYYMMDD_");
-    expect(main(["new", "folder", "20261204_x", join(d, "doc.md")], api.client)).rejects.toBeInstanceOf(OdError);
+    expect(main(["new", "folder", "20261204_x", join(d, "doc.md")], api.client)).rejects.toBeInstanceOf(KumuError);
     writeFileSync(join(d, "t.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "theme" }));
     const [, out] = await quiet(async () => {
       await expect(main(["new", "folder", "20261204_x", join(d, "doc.md"), "--copyright", "© X", "--theme-file", join(d, "t.json")], api.client)).rejects.toThrow("テーマを選んでから");

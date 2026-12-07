@@ -1,8 +1,9 @@
 // 版面・色の役割・部品の定数。
-import { RULE, TEXT, WHITE } from "kumu-core/brand";
+import { RULE, TEXT, WHITE } from "@kumu/core/brand";
 import navy from "../themes/navy.json" with { type: "json" };
 
 export const BLANK = "Content E - Blank";
+export const COPYRIGHT_PT = 9;
 export const EMU = 914400;
 export const INSET = 0.1;
 export const PAD = 0.08;

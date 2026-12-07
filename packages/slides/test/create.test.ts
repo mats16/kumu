@@ -4,12 +4,11 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COPYRIGHT_PT, RULE, TEXT, WHITE } from "kumu-core/brand";
-import { contrast, lum } from "kumu-core/color";
-import { OdError } from "kumu-core/errors";
-import { BG, BLANK, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
-import type { FetchInit } from "../src/google/net.ts";
-import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD } from "../src/google/request.ts";
+import { RULE, TEXT, WHITE } from "@kumu/core/brand";
+import { contrast, lum } from "@kumu/core/color";
+import { KumuError } from "@kumu/core/errors";
+import { BG, BLANK, COPYRIGHT_PT, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
+import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD, type FetchInit } from "@kumu/google";
 import { loadDeck } from "../src/engine.ts";
 import { matchFx, WRITE, writeFx } from "./fixtures.ts";
 import { BLANK_PPTX, DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
@@ -120,7 +119,7 @@ describe("selftest", () => {
   test("pick", async () => {
     expect(pick(p).map((x) => (x as Dict).objectId)).toEqual(["b", "b2"]);
     const e = await thrown(() => pick({ ...p, masters: [{ objectId: "b", masterProperties: { displayName: "B" } }], layouts: [lay("b3", "b", { shape: { placeholder: { type: "TITLE" } } })] }));
-    expect(e).toBeInstanceOf(OdError);
+    expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toContain("ページ番号の枠だけのレイアウトがない");
   });
 
@@ -171,7 +170,7 @@ describe("期待値と同じ", () => {
         try {
           got = { value: themeDiff(name, c.t, c.p) };
         } catch (e) {
-          expect(e).toBeInstanceOf(OdError);
+          expect(e).toBeInstanceOf(KumuError);
           got = { error: (e as Error).message };
         }
         if (WRITE) c.diff = got;

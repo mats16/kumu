@@ -1,6 +1,6 @@
 // host.ts のブラウザー版（#host の browser）。ホストのファイルは読まない（read.ts が、呼ぶ側の渡したファイルだけを読む）。
 // パスは / を起点にした POSIX の形。
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { fitName } from "./layouts.ts";
 
 const noFile = (p: string): never => {
@@ -10,7 +10,7 @@ export const readFileSync = (p: string, _enc?: "utf8"): never => noFile(p);
 export const statSync = (p: string): never => noFile(p);
 export const realpathSync = { native: (p: string): never => noFile(p) };
 export const writeFileSync = (p: string, _data: unknown): never => {
-  throw new OdError(`ブラウザーではファイルに書かない: ${p}`);
+  throw new KumuError(`ブラウザーではファイルに書かない: ${p}`);
 };
 
 export const cwd = (): string => "/";

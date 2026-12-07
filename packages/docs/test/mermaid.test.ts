@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { MERMAID_CLI, MERMAID_DIR, mermaidPng } from "../src/mermaid.ts";
 import { defaultTheme } from "../src/theme.ts";
 
@@ -42,7 +42,7 @@ test("mermaidPng: 版を固定した mermaid-cli で描き、mermaid/<指紋>.pn
   expect(mermaidPng("flowchart LR; A --> C", t, base)).not.toBe(out); // 図が変われば指紋も変わる
 });
 
-test("mermaidPng: mermaid-cli が失敗すれば、図と mermaid-cli の出力を添えて OdError で止め、何も置かない", () => {
+test("mermaidPng: mermaid-cli が失敗すれば、図と mermaid-cli の出力を添えて KumuError で止め、何も置かない", () => {
   fakeNpx(`echo "Parse error on line 1" >&2; exit 1`);
   const base = tmp();
   expect(() => mermaidPng("flowchart ??", defaultTheme(), base)).toThrow(/描けなかった[\s\S]*flowchart \?\?[\s\S]*Parse error on line 1/);
@@ -51,7 +51,7 @@ test("mermaidPng: mermaid-cli が失敗すれば、図と mermaid-cli の出力�
 
 test("mermaidPng: 終わりの状態が 0 でも PNG を書かなければ失敗として止める", () => {
   fakeNpx("exit 0");
-  expect(() => mermaidPng("flowchart LR; A", defaultTheme(), tmp())).toThrow(OdError);
+  expect(() => mermaidPng("flowchart LR; A", defaultTheme(), tmp())).toThrow(KumuError);
 });
 
 test("mermaidPng: npx がなければ Node.js を入れるよう知らせる", () => {

@@ -1,6 +1,6 @@
 // JSON のページの形（slides/v1）: 部品・ページ・デッキのキーと型、型を確かめる spec_check、JSON Schema（spec_schema）、早見表（spec_brief）、raw の書き換え（spec_upgrade）。
 // build_slides.py の SPEC_EL〜SPEC_TYPES・spec_ok・spec_check・SPEC_UNIT・spec_brief・spec_schema・spec_promoted・spec_from_deck・spec_out_hits・spec_upgrade を写した。
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_NAMES, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM_KEYS, NUM_SHAPES, RECT_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
 import { show } from "./py.ts";
 import { briefRoleColors, colorToRole, COLOR_KEYS, schemaRoleColors, ROLE_COLOR_NAMES } from "./colors.ts";
@@ -165,20 +165,20 @@ export function nearKey(k: string, keys: string[]): string | undefined {
 export function specCheck(o: unknown, schema: Schema, loc: string, extra: Types | null = null): asserts o is Obj {
   const [need, opt] = schema;
   const known: Types = { ...(schema === SPEC_DECK || schema === SPEC_THEME ? {} : { type: "s" }), ...need, ...opt, ...(extra ?? {}) }; // デッキとテーマに型はない
-  if (!isDict(o)) throw new OdError(`${loc}: {…} で書く`);
+  if (!isDict(o)) throw new KumuError(`${loc}: {…} で書く`);
   const renamed: Record<string, string> = schema === CARD_ITEM || schema === LIST_ITEM ? { head: "title" } : schema === GANTT_ROW ? { head: "name" } : schema === SPEC_THEME ? { section: "divider" } : {};
-  for (const [old, key] of Object.entries(renamed)) if (has(o, old)) throw new OdError(`${loc}.${old}: ${key} に変わった`);
+  for (const [old, key] of Object.entries(renamed)) if (has(o, old)) throw new KumuError(`${loc}.${old}: ${key} に変わった`);
   const bad = Object.keys(o).filter((k) => !has(known, k));
   if (bad.length) {
     const near = bad.map((k) => nearKey(k, Object.keys(known))).filter(Boolean);
-    throw new OdError(`${loc}: 知らないキー ${bad.join(", ")}（${near.length ? `近いもの: ${near.join("・")}。` : ""}書けるもの: ${Object.keys(known).join("・")}。新しい版のキーなら kumu を更新する）`);
+    throw new KumuError(`${loc}: 知らないキー ${bad.join(", ")}（${near.length ? `近いもの: ${near.join("・")}。` : ""}書けるもの: ${Object.keys(known).join("・")}。新しい版のキーなら kumu を更新する）`);
   }
   const lack = Object.keys(need).filter((k) => !(k in o));
-  if (lack.length) throw new OdError(`${loc}: ${lack.join(", ")} がない`);
+  if (lack.length) throw new KumuError(`${loc}: ${lack.join(", ")} がない`);
   for (const [k, v] of Object.entries(o)) {
     const t = known[k]!;
-    if (t === "hn" && typeof v === "boolean") throw new OdError(`${loc}.${k}: true・false は書けない（${Number(v)} に変える。0 はなし、1 は先頭 1 行）`);
-    if (!specOk(v, t)) throw new OdError(`${loc}.${k}: ${show(v)} は書けない（${typeof t === "string" ? SPEC_TYPES[t] : t.join("・")}）`);
+    if (t === "hn" && typeof v === "boolean") throw new KumuError(`${loc}.${k}: true・false は書けない（${Number(v)} に変える。0 はなし、1 は先頭 1 行）`);
+    if (!specOk(v, t)) throw new KumuError(`${loc}.${k}: ${show(v)} は書けない（${typeof t === "string" ? SPEC_TYPES[t] : t.join("・")}）`);
   }
 }
 

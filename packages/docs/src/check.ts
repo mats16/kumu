@@ -1,6 +1,6 @@
 // 組んだ文書を確かめる。
 // doc.md（組む前の Doc）と組んだ文書（documents.get の JSON）を、1 行 1 要素の同じ形にして比べる。
-import { pyRound, strip } from "kumu-core/py";
+import { roundHalfEven, strip } from "@kumu/core/py";
 import type { Doc, Run, RunStyle } from "./doc.ts";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 import { mm } from "./write.ts";
@@ -48,15 +48,15 @@ export function render(rs: Run[]): string {
 const plain = (rs: Run[]): Run[] => rs.map(([t]) => [t, {}]);
 const g = (x: number) => String(Number(x.toPrecision(6))); // 有効 6 桁
 const styleLine = (name: string, fontName: string | undefined, size: number, bold: boolean, c: string) => `STYLE ${name} ${fontName ?? "None"} ${g(size)}pt${bold ? " 太字" : ""} ${c}`;
-const mmr = (v: number) => pyRound((v * 25.4) / 72);
+const mmr = (v: number) => roundHalfEven((v * 25.4) / 72);
 /** 幅は pt の整数で比べる（mm の 0.5 の丸めが両側で割れる） */
-export const ptr = (v: number) => pyRound(mm(v).magnitude);
-const hexc = (c: J | undefined) => ["red", "green", "blue"].map((k) => pyRound((c?.color?.rgbColor?.[k] ?? 0) * 255).toString(16).toUpperCase().padStart(2, "0")).join("");
+export const ptr = (v: number) => roundHalfEven(mm(v).magnitude);
+const hexc = (c: J | undefined) => ["red", "green", "blue"].map((k) => roundHalfEven((c?.color?.rgbColor?.[k] ?? 0) * 255).toString(16).toUpperCase().padStart(2, "0")).join("");
 
 /** 組む前の Doc を、比べる形（1 行 1 要素）にする。 */
 export function canonDoc(d: Doc): string[] {
   const t = d.theme;
-  const out = [`PAGE ${pyRound(t.page[0])}x${pyRound(t.page[1])} 余白 ${pyRound(t.marginTb)}/${pyRound(t.marginLr)}`];
+  const out = [`PAGE ${roundHalfEven(t.page[0])}x${roundHalfEven(t.page[1])} 余白 ${roundHalfEven(t.marginTb)}/${roundHalfEven(t.marginLr)}`];
   for (const [n, [size, bold, c]] of Object.entries(t.styles)) out.push(styleLine(n, t.font, size, bold, c));
   for (const b of d.blocks) {
     if (b[0] === "p") {
@@ -121,7 +121,7 @@ export function canonJson(doc: J, t: Theme): string[] {
     if (e.table) {
       const tb = e.table, cps: J[] = tb.tableStyle?.tableColumnProperties ?? [];
       const fixed = cps.length && cps.every((c) => c.widthType === "FIXED_WIDTH");
-      out.push(`TABLE ${tb.rows}x${tb.columns} ` + (fixed ? cps.map((c) => pyRound(c.width.magnitude)).join("/") : "均等"));
+      out.push(`TABLE ${tb.rows}x${tb.columns} ` + (fixed ? cps.map((c) => roundHalfEven(c.width.magnitude)).join("/") : "均等"));
       tb.tableRows.forEach((row: J, r: number) => out.push("ROW " + row.tableCells.map((c: J) => strip(c.content.filter((x: J) => x.paragraph).map((x: J) => render(runsOf(x.paragraph, t, r === 0))).join(" "))).join(" | ")));
       continue;
     }
@@ -131,7 +131,7 @@ export function canonJson(doc: J, t: Theme): string[] {
     const text = render(runsOf(p, t));
     const img = p.elements.find((x: J) => x.inlineObjectElement)?.inlineObjectElement.inlineObjectId;
     if (img) {
-      const w = pyRound(objs[img].inlineObjectProperties.embeddedObject.size.width.magnitude);
+      const w = roundHalfEven(objs[img].inlineObjectProperties.embeddedObject.size.width.magnitude);
       out.push(text ? `COVER ${text} IMG ${w}pt` : `IMG ${w}pt`);
       continue;
     }

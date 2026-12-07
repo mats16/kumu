@@ -7,15 +7,13 @@ import type { AddressInfo } from "node:net";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { version } from "../package.json";
 import { serializedRebuild } from "./rebuild.ts";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { loadDeck, loadDeckWithReads, presentationOf, type Loaded, type LoadOpts } from "./engine.ts";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "./composer.ts";
 import { pathToFileURL } from "node:url";
-import { ApiError } from "./google/auth.ts";
+import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "./google/build.ts";
-import { fileId } from "./google/drive.ts";
 import { DECK_FIELDS } from "./google/notes.ts";
-import { GoogleClient, SLIDES } from "./google/request.ts";
 import { inspect } from "./google/pages.ts";
 import { thumbnails } from "./google/thumbs.ts";
 import { compare, googleReference, readReference } from "./compare.ts";
@@ -24,7 +22,7 @@ import { deckFonts as fontsFor, fixLines, FONTS_DIR, htmlLoaded, htmlSlides, ima
 import { createDeck } from "./create.ts";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "./raster.ts";
 import { lint, locate, type Diagnostic } from "./lint.ts";
-import { readFont } from "kumu-core/font";
+import { readFont } from "@kumu/core/font";
 import { specFiles } from "./spec/files.ts";
 import { nearKey, specBrief, specSchema } from "./spec/schema.ts";
 import { upgradeRaw } from "./upgrade.ts";
@@ -104,14 +102,14 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
 const HELP = ["--help", "-h", "help"];
 
 /** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に fillEnv で埋める（使わないコマンドを止めないように）。 */
-function parse(argv: string[]): Args {
+export function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i]!;
     if (BOOLS.has(x)) a.bools.add(x);
     else if (x.startsWith("--")) {
       const v = argv[++i];
-      if (v === undefined || v.startsWith("--")) throw new OdError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new KumuError(`${x} の値がない`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
@@ -140,10 +138,10 @@ function helpOf(cmd: string): string {
   return `usage: kumu ${usageOf(cmd).trimStart()}${COMMANDS[cmd]!.some((k) => COMPILE.includes(k)) ? `\n${compile.trimEnd()}` : ""}`;
 }
 
-function unknownCommand(cmd: string): OdError {
-  if (cmd === "check" || cmd === "init") return new OdError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.md を渡す（kumu ${cmd === "check" ? "check <文書> doc.md" : "init <テンプレートの doc.md>"}）`);
+function unknownCommand(cmd: string): KumuError {
+  if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.md を渡す（kumu ${cmd === "check" ? "check <文書> doc.md" : "init <テンプレートの doc.md>"}）`);
   const near = nearKey(cmd, Object.keys(COMMANDS));
-  return new OdError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
+  return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
 }
 
 /** コマンドが受け取らないオプションで止める（書き損じや、別のコマンドのオプションを渡したつもりのまま組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。 */
@@ -153,11 +151,11 @@ function checkFlags(a: Args, cmd: string): void {
   for (const k of [...a.flags.keys(), ...a.bools]) {
     if (mine.includes(k)) continue;
     const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));
-    if (owners.length) throw new OdError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
+    if (owners.length) throw new KumuError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
     const near = nearKey(k, [...mine]) ?? nearKey(k, [...OPTIONS]);
-    throw new OdError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。${cmd} で使えるものは kumu ${cmd} --help で出る`);
+    throw new KumuError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。${cmd} で使えるものは kumu ${cmd} --help で出る`);
   }
-  if (cmd === "compare" && a.flags.has("--google") && a.flags.has("--size")) throw new OdError("--google と --size は一緒に書けない。保存画像の幅・高さで比べるので、必要な大きさの画像があるフォルダを --google に渡す（--size は --presentation と使う）");
+  if (cmd === "compare" && a.flags.has("--google") && a.flags.has("--size")) throw new KumuError("--google と --size は一緒に書けない。保存画像の幅・高さで比べるので、必要な大きさの画像があるフォルダを --google に渡す（--size は --presentation と使う）");
 }
 
 const OUT_EXAMPLE: Record<string, string> = {
@@ -174,10 +172,10 @@ function checkOut(a: Args, cmd: string): void {
   const example = OUT_EXAMPLE[cmd];
   if (!example) return;
   const dir = a.flags.has("--out"), b64 = a.bools.has("--base64");
-  if (dir && one(a, "--out") === "") throw new OdError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
-  if (dir && b64) throw new OdError(`${cmd} には --out と --base64 のどちらか 1 つを渡す（--out は画像をフォルダに書いてパスを返す。--base64 はファイルを書かず、画像を base64 の JSON で返す）`);
-  if (!dir && !b64) throw new OdError(`${cmd} は書き出すフォルダを --out <フォルダ> で渡す（${example}）`);
-  if (b64 && a.bools.has("--changed")) throw new OdError("--changed は --base64 と一緒に書けない（前に描いた画像と印を残すフォルダがない）。--changed --out <フォルダ> にするか、--changed を外す");
+  if (dir && one(a, "--out") === "") throw new KumuError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
+  if (dir && b64) throw new KumuError(`${cmd} には --out と --base64 のどちらか 1 つを渡す（--out は画像をフォルダに書いてパスを返す。--base64 はファイルを書かず、画像を base64 の JSON で返す）`);
+  if (!dir && !b64) throw new KumuError(`${cmd} は書き出すフォルダを --out <フォルダ> で渡す（${example}）`);
+  if (b64 && a.bools.has("--changed")) throw new KumuError("--changed は --base64 と一緒に書けない（前に描いた画像と印を残すフォルダがない）。--changed --out <フォルダ> にするか、--changed を外す");
 }
 const outDir = (a: Args) => resolve(one(a, "--out")!); // エージェントがそのまま Read に渡せるように、返すパスを絶対にする
 
@@ -186,12 +184,12 @@ const pages = (a: Args): number[] | undefined => {
   const v = one(a, "--pages");
   if (v === undefined) return undefined;
   const ns = v.split(",").map((s) => Number(s.trim()));
-  if (ns.some((n) => !Number.isInteger(n) || n < 1)) throw new OdError(`--pages は 1 から始まる番号をカンマで並べる（3,5）: ${v}`);
+  if (ns.some((n) => !Number.isInteger(n) || n < 1)) throw new KumuError(`--pages は 1 から始まる番号をカンマで並べる（3,5）: ${v}`);
   return ns;
 };
 const size = (a: Args): Size => {
   const s = one(a, "--size") ?? "medium";
-  if (!(s in SIZES)) throw new OdError(`--size は large・medium・small のどれか: ${s}`);
+  if (!(s in SIZES)) throw new KumuError(`--size は large・medium・small のどれか: ${s}`);
   return s as Size;
 };
 
@@ -203,10 +201,10 @@ function loadOpts(a: Args, theme?: string): LoadOpts {
 /** --composer の値。組み込みの名前でなければ、モジュールのパスとして読む（default か composer を export したもの） */
 export async function composerArg(v: string): Promise<string | Composer> {
   if (Object.hasOwn(BUILTIN_COMPOSERS, v)) return v;
-  if (/\.json$/i.test(v)) throw new OdError(`--composer ${v}: --composer に渡すのは、defineComposer で作った .ts・.mjs・.js（PHP の composer.json やスライドの JSON ではない）。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --composer ./composer.ts --out render）`);
-  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--composer ${v}: 組み込みの composer にない（${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer はモジュールのパス（./composer.ts）で渡す`);
+  if (/\.json$/i.test(v)) throw new KumuError(`--composer ${v}: --composer に渡すのは、defineComposer で作った .ts・.mjs・.js（PHP の composer.json やスライドの JSON ではない）。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --composer ./composer.ts --out render）`);
+  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new KumuError(`--composer ${v}: 組み込みの composer にない（${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer はモジュールのパス（./composer.ts）で渡す`);
   const f = resolve(v);
-  if (!existsSync(f)) throw new OdError(`--composer ${v}: ファイルがない（${f}）`);
+  if (!existsSync(f)) throw new KumuError(`--composer ${v}: ファイルがない（${f}）`);
   let m: Record<string, unknown>;
   try {
     m = await import(pathToFileURL(f).href);
@@ -214,16 +212,16 @@ export async function composerArg(v: string): Promise<string | Composer> {
     const msg = e instanceof Error ? e.message : String(e);
     const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? "。Node は .ts の型を消すだけで読むので、enum・namespace・引数のプロパティは書けない（union の型か as const にする）"
       : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。composer のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { Composer } と satisfies Composer で書く（型だけなら入れなくても動く）" : "";
-    throw new OdError(`--composer ${v}: 読めない（${msg}）${hint}`);
+    throw new KumuError(`--composer ${v}: 読めない（${msg}）${hint}`);
   }
   const d = m.default ?? m.composer;
-  if (d === undefined) throw new OdError(`--composer ${v}: composer を export していない（export default defineComposer({ name: …, components: {…} })）`);
+  if (d === undefined) throw new KumuError(`--composer ${v}: composer を export していない（export default defineComposer({ name: …, components: {…} })）`);
   resolveComposer(d as Composer); // 組む前に、場所を付けて確かめる
   return d as Composer;
 }
 
 const need = (a: Args, n: number): void => {
-  if (a.pos.length < n) throw new OdError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
+  if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
 const fontsDir = (a: Args) => one(a, "--fonts") ?? FONTS_DIR;
@@ -257,7 +255,7 @@ function targetOpts(a: Args, p: Dict, file: string) {
   const mark = deckTheme(p);
   const want = JSON.parse(readFileSync(file, "utf8")).theme as string | undefined;
   if (want && mark && want !== mark)
-    throw new OdError(`deck.json の theme は ${want} だが、デッキのテーマは ${mark}。2 つをそろえる。テーマを替えるなら、deck.json を新しいテーマにして new で作り直す`);
+    throw new KumuError(`deck.json の theme は ${want} だが、デッキのテーマは ${mark}。2 つをそろえる。テーマを替えるなら、deck.json を新しいテーマにして new で作り直す`);
   return { mark, o: loadOpts(a, mark ?? want) };
 }
 
@@ -319,29 +317,25 @@ export function deckPages(file: string) {
 
 const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringify(o, null, 1));
 
-export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
-  if (argv[0] === "--version") return out(version);
-  // --help は値を取るオプションとして読まないよう、parse の前に見る
+/** --help / -h / help が指定されていれば対象コマンド名（または undefined）、そうでなければ null。 */
+export function askedHelp(argv: string[]): string | undefined | null {
   let asked = argv[0] === "help" ? argv[1] : HELP.includes(argv[0]!) ? undefined : null;
   for (let i = 1; asked === null && i < argv.length; i++) {
     const x = argv[i]!;
     if (x === "--help" || x === "-h") asked = argv[0];
     else if (x.startsWith("--") && !BOOLS.has(x) && argv[i + 1] !== undefined && !argv[i + 1]!.startsWith("--")) i++; // parse と同じく、値の -h はオプションにしない
   }
+  return asked;
+}
+
+export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
+  if (argv[0] === "--version") return out(version);
+  // --help は値を取るオプションとして読まないよう、parse の前に見る
+  const asked = askedHelp(argv);
   if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
   const a = parse(argv);
   const cmd = a.pos[0];
-  let md: string | undefined;
-  if (cmd === "new" && a.pos.length === 4) md = a.pos[3];
-  if ((cmd === "build" || cmd === "check") && a.pos.length === 3) md = a.pos[2];
-  if (cmd === "init" && a.pos.length === 2) md = a.pos[1];
-  if (md?.endsWith(".md") && existsSync(md)) {
-    const docs = await import("../../docs/src/cli.ts"); // kumu-docs は kumu に依存するので、パッケージの依存にすると循環する
-    if (!docs.isDoc(md)) throw new OdError(`${md} の頭に apiVersion: docs/v1 がない（文書として組むなら --- で挟んだ頭に書く）`);
-    process.exitCode = await docs.main(argv, client);
-    return;
-  }
-  if (cmd === undefined) throw new OdError(USAGE);
+  if (cmd === undefined) throw new KumuError(USAGE);
   if (!Object.hasOwn(COMMANDS, cmd)) throw unknownCommand(cmd);
   checkFlags(a, cmd); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
   checkOut(a, cmd);
@@ -372,7 +366,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const ds = await deckLint(a, l, p, google, fonts, theme ? [mark!, theme] : undefined);
       const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
       const over = sel?.filter((x) => x > n) ?? [];
-      if (over.length) throw new OdError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
+      if (over.length) throw new KumuError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
       // デッキ全体を見る規則（見出しの数・表紙・扉・章）のため、点検は全ページで行い、出すものだけを絞る
       const shown = sel ? ds.filter((d) => d.page === 0 || sel.includes(d.page)) : ds;
       if (a.bools.has("--brief")) out(lintLines(shown));
@@ -409,7 +403,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "new": {
       need(a, 4);
       const [, folder, name, file] = a.pos as [string, string, string, string];
-      if (!/^\d{8}_/.test(name)) throw new OdError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
+      if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
       const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
       const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client); // 作る前に止める
@@ -432,13 +426,13 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "compare": {
       need(a, 2);
       const dir = outDir(a), saved = one(a, "--google"), pid = one(a, "--presentation");
-      if (!saved === !pid) throw new OdError("compare には --presentation か --google のどちらか 1 つを渡す");
+      if (!saved === !pid) throw new KumuError("compare には --presentation か --google のどちらか 1 つを渡す");
       const opts = saved ? loadOpts(a) : targetOpts(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).o;
       const l = await loadDeck(a.pos[1]!, opts);
       const p = presentationOf(l) as Presentation;
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
-      if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new OdError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
+      if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
       return out(await compare(p, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(p, l.deck.images), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "inspect": {
@@ -533,6 +527,6 @@ function openBrowser(url: string): void {
 
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
   main().catch((e) => {
-    console.error(e instanceof OdError || e instanceof ApiError ? e.message : e); // API のエラーは状態コード・URL・本文だけ
+    console.error(e instanceof KumuError || e instanceof ApiError ? e.message : e); // API のエラーは状態コード・URL・本文だけ
     process.exit(2); // 1 は点検で要修正が出たとき（lint）だけ。動かせなかったものと分ける
   });

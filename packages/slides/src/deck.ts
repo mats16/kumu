@@ -1,13 +1,13 @@
 // ページを組む要求（batchUpdate）を貯める Deck。Google の API は呼ばない。
 // 部品のメソッドは (ページ, 引数の dict) で呼ぶ。引数の名前は解いた形の els の call と同じ（spec が d[call](sid, kw) で呼ぶ）。
 import { fitImage } from "#host";
-import { contrast, lum } from "kumu-core/color";
-import { COPYRIGHT_PT, FONT, TEXT, WHITE } from "kumu-core/brand";
-import { OdError } from "kumu-core/errors";
-import { strip, sum } from "kumu-core/py";
-import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "kumu-core/text";
+import { contrast, lum } from "@kumu/core/color";
+import { FONT, TEXT, WHITE } from "@kumu/core/brand";
+import { KumuError } from "@kumu/core/errors";
+import { strip, sum } from "@kumu/core/py";
+import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "@kumu/core/text";
 import {
-  ALIGN, BAND_PAD_X, BG, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNERS, deckShape, EMPH_PT, HEAD, INSET, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY,
+  ALIGN, BAND_PAD_X, BG, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, COPYRIGHT_PT, CORNERS, deckShape, EMPH_PT, HEAD, INSET, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY,
   RED_TEXT, RULE, SHAPES, SITE, SUB, SUB_ON_NAVY, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "./consts.ts";
 import { BADGE_CLEAR, BADGE_PT, badgeBoxes, BUILTIN, COVER_TITLE_GAP, footerFrames, KICKER_TAB_PT, kickerCornerBoxes, LEAD_AT, PAGE_W, pageLayoutOf, SECTION_SUB_GAP, SECTION_TITLE_GAP, snap, TITLE_GAP, type BadgePlacement, type Block, type KickerSpec, type LayoutDefs, type PageLayout } from "./layouts.ts";
@@ -26,9 +26,9 @@ type Tuple4 = [Num, Num, Num, Num];
 function blockWidth(b: Block, fallback: number, where: string, field: string): number {
   const w = b.w !== undefined ? b.w + 2 * INSET : Math.min(fallback, PAGE_W - (b.x - INSET));
   if (w <= 2 * INSET)
-    throw new OdError(`${where}: ${field}.x から右端まで文字の幅がない。${field}.x を左に戻すか ${field}.w を書く`);
+    throw new KumuError(`${where}: ${field}.x から右端まで文字の幅がない。${field}.x を左に戻すか ${field}.w を書く`);
   if (b.x - INSET + w > PAGE_W + 0.01)
-    throw new OdError(`${where}: 文字の枠がページの右端を越える。${field}.x か ${field}.w を小さくする`);
+    throw new KumuError(`${where}: 文字の枠がページの右端を越える。${field}.x か ${field}.w を小さくする`);
   return w;
 }
 
@@ -63,7 +63,7 @@ const REACT_SETS: Record<string, string> = { Tb: "tabler", Si: "simple-icons" };
 export function renderIcon(name: string, _color: string): string {
   const set = REACT_SETS[name.slice(0, 2)];
   const guess = set && /^[A-Z0-9]/.test(name.slice(2)) ? `"${set}:${name.slice(2).replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Za-z])(?=[0-9])/g, "-").toLowerCase()}"` : '"tabler:database" など';
-  throw new OdError(`react-icons のアイコン（${name}）は組めない。Iconify の名前（${guess}）に書き換え、https://icon-sets.iconify.design/ で同じ図柄か確かめる`);
+  throw new KumuError(`react-icons のアイコン（${name}）は組めない。Iconify の名前（${guess}）に書き換え、https://icon-sets.iconify.design/ で同じ図柄か確かめる`);
 }
 
 /** 縦横の比が w:h の、灰色 1 色の仮の PNG のパス（#host の fitImage。Node は一時フォルダに書く。ブラウザーはパスだけで、手元の描画は置き換えたあとの本物の画像を読む）。
@@ -308,7 +308,7 @@ export class Deck {
     const what = kind === "cover" ? "表紙" : "扉";
     if (!v) {
       const have = vs.map((x, i) => `${i + 1}（地: ${x.tone}）`).join(", ") || "1";
-      throw new OdError(`${what}のパターン ${n} がない（テーマの ${kind === "cover" ? "cover" : "divider"} にあるのは ${have}）`);
+      throw new KumuError(`${what}のパターン ${n} がない（テーマの ${kind === "cover" ? "cover" : "divider"} にあるのは ${have}）`);
     }
     const name = v.pageLayout ?? kind;
     const l = this.layoutDefs.pageLayouts[name] ?? BUILTIN[kind]!;
@@ -346,7 +346,7 @@ export class Deck {
       if (id) throw new Error(`グループの ID ${id} を付ける図形が 2 つない`); // 札は塗りか枠の図形と文字の 2 つ以上
       return kids[0] ?? null;
     }
-    if (kids.some((id) => this.tableIds.has(id))) throw new OdError("表はグループにまとめられない");
+    if (kids.some((id) => this.tableIds.has(id))) throw new KumuError("表はグループにまとめられない");
     this.top[sid]!.splice(m);
     const g = id ?? this.oid();
     if (id && this.at) this.specLocs[id] = this.at;
@@ -373,7 +373,7 @@ export class Deck {
     const { x, y, w, h, inner = 0 } = o;
     const kind = o.kind || (o.fill ? "ROUND_RECTANGLE" : "RECTANGLE");
     const inset = inner > 0 && (kind !== "ROUND_RECTANGLE" || o.radius === null);
-    if (inset && (o.alt || o.title)) throw new OdError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
+    if (inset && (o.alt || o.title)) throw new KumuError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
     const m = this.mark(sid);
     const [, shape] = this._bg(sid, o);
     const a = shape ?? this._shape(sid, x, y, w, h);
@@ -394,8 +394,8 @@ export class Deck {
       if (alt || title) this.reqs.push({ updatePageElementAltText: { objectId: e, title: title || "", description: alt || "" } });
       return one(e);
     }
-    if (alt || title) throw new OdError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
-    if (!Number.isFinite(radius) || radius < 0 || w <= 0 || h <= 0) throw new OdError("角丸の半径は有限の非負値、幅と高さは正の値にする");
+    if (alt || title) throw new KumuError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
+    if (!Number.isFinite(radius) || radius < 0 || w <= 0 || h <= 0) throw new KumuError("角丸の半径は有限の非負値、幅と高さは正の値にする");
     const r = Math.min(radius, w / 2, h / 2);
     if (r === 0 || !(fill || line)) return one(this._shape(sid, x, y, w, h, fill, line, "RECTANGLE", 1, 1, dash, weight));
 
@@ -530,8 +530,8 @@ export class Deck {
 
   /** 番号。(cx, cy) は図形の中心。数字は、RED の塗りなら ON_RED、ほかの塗りなら num_ink。 */
   num(sid: string, { n, cx, cy, size = "medium", fill = RED, shape = "ellipse" }: { n: string | Num; cx: Num; cy: Num; size?: string; fill?: Color; shape?: string }): string | null {
-    if (!(size in NUM)) throw new OdError(`番号の大きさ '${size}' は書けない（${Object.keys(NUM).join("・")}）`);
-    if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new OdError(`番号の形 '${shape}' は書けない（${NUM_SHAPES.join("・")}）`);
+    if (!(size in NUM)) throw new KumuError(`番号の大きさ '${size}' は書けない（${Object.keys(NUM).join("・")}）`);
+    if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new KumuError(`番号の形 '${shape}' は書けない（${NUM_SHAPES.join("・")}）`);
     const [dia, p] = NUM[size]!;
     const w = numW(n, size, shape, this.theme.metrics);
     const on = fill === RED ? ON_RED : numInk(fill, p >= 11 ? 3 : 4.5, this.theme);
@@ -581,12 +581,12 @@ export class Deck {
     const { x, y, w, head = null, body = null, items = null, fill = CARD, line = RULE, step = null, bullets = false, edge = null, edge_color = RED, size = 11, head_size = null } = o;
     const corner = o.corner ?? (edge ? "square" : "round");
     let h = o.h ?? null;
-    if (!(CORNERS as readonly string[]).includes(corner)) throw new OdError(`カードの角 '${corner}' は書けない（${CORNERS.join("・")}）`);
-    if (edge !== null && !(CARD_EDGES as readonly string[]).includes(edge)) throw new OdError(`カードの帯 '${edge}' は書けない（${CARD_EDGES.join("・")}）`);
+    if (!(CORNERS as readonly string[]).includes(corner)) throw new KumuError(`カードの角 '${corner}' は書けない（${CORNERS.join("・")}）`);
+    if (edge !== null && !(CARD_EDGES as readonly string[]).includes(edge)) throw new KumuError(`カードの帯 '${edge}' は書けない（${CARD_EDGES.join("・")}）`);
     // 角丸の箱に四角の帯を重ねると角が欠けて見え、帯を角丸に沿わせる図形も Slides にない
-    if (edge !== null && corner !== "square") throw new OdError(`帯（edge）のあるカードの角は四角だけ（corner '${corner}'）`);
+    if (edge !== null && corner !== "square") throw new KumuError(`帯（edge）のあるカードの角は四角だけ（corner '${corner}'）`);
     if (h === null) {
-      if (!(truthy(head) || truthy(body) || truthy(items))) throw new OdError("中身を自分で組むカードは h を渡す");
+      if (!(truthy(head) || truthy(body) || truthy(items))) throw new KumuError("中身を自分で組むカードは h を渡す");
       h = cardH(w, { head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics);
     }
     const m = this.mark(sid);
@@ -611,7 +611,7 @@ export class Deck {
     const t = this._add(sid, this.oid()), nr = rows.length, nc = widths.length, nh = Number(header);
     const grid = tableGrid(rows, nc, true);
     const hs = Array.isArray(row_h) ? [...row_h] : rows.map(() => row_h);
-    if (hs.length !== nr) throw new OdError(`row_h の数（${hs.length}）が行の数（${nr}）と違う`);
+    if (hs.length !== nr) throw new KumuError(`row_h の数（${hs.length}）が行の数（${nr}）と違う`);
     const whole = { location: { rowIndex: 0, columnIndex: 0 }, rowSpan: nr, columnSpan: nc };
     const rng = (r: Num, c: Num, rs = 1, cs = 1) => ({ location: { rowIndex: r, columnIndex: c }, rowSpan: rs, columnSpan: cs });
     const border = (pos: string, alpha: Num, at: Dict = whole) => ({
@@ -620,7 +620,7 @@ export class Deck {
     const cellProps = (at: Dict, props: Dict, fields: string) => ({ updateTableCellProperties: { objectId: t, tableRange: at, tableCellProperties: props, fields } });
     const fillReq = (at: Dict, color: Color) => cellProps(at, { tableCellBackgroundFill: { solidFill: { color: paint(color, this.theme) } } }, "tableCellBackgroundFill");
     const lines = borders === "rows" ? [border("ALL", 0), border("INNER_HORIZONTAL", 1), border("BOTTOM", 1)] : borders === "grid" ? [border("ALL", 1)] : borders === "none" ? [border("ALL", 0)] : null;
-    if (!lines) throw new OdError(`表の罫線 '${borders}' は書けない（rows・grid・none）`);
+    if (!lines) throw new KumuError(`表の罫線 '${borders}' は書けない（rows・grid・none）`);
     this.tableIds.add(t);
     this.reqs.push(
       { createTable: { objectId: t, rows: nr, columns: nc, elementProperties: place(sid, x, y, sum(widths), sum(hs)) } },
@@ -674,7 +674,7 @@ export class Deck {
   /** 細い線。link は [始めの図形の ID, 辺, 終わりの図形の ID, 辺] で、線を図形の辺の中央につなぐ。bent は折れ線（両端をつないだときだけ）。 */
   arrow(sid: string, o: ArrowOpts): string {
     const { x1, y1, x2, y2, color = SUB, head = true, dash = false, weight = 1.25, link = null, bent = false } = o;
-    if (bent && !link) throw new OdError("折れ線（bent）は、両端を図形につないだときだけ引ける");
+    if (bent && !link) throw new KumuError("折れ線（bent）は、両端を図形につないだときだけ引ける");
     const e = this._add(sid, this.oid());
     const props: Dict = { lineFill: { solidFill: { color: paint(color, this.theme) } }, weight: pt(weight), endArrow: head ? "FILL_ARROW" : "NONE" };
     if (dash) props.dashStyle = "DASH";
@@ -694,7 +694,7 @@ export class Deck {
     const { x, y, w, h, alt = null, fit = null } = o;
     let src = o.src;
     const e = this._add(sid, this.oid());
-    if (src.startsWith("http") && /\.svg($|[?#])/i.test(src)) throw new OdError(`Slides API は SVG の URL を読めない: ${src}。png(<URL>) で PNG の URL にする（../images.md）`);
+    if (src.startsWith("http") && /\.svg($|[?#])/i.test(src)) throw new KumuError(`Slides API は SVG の URL を読めない: ${src}。png(<URL>) で PNG の URL にする（../images.md）`);
     if (!src.startsWith("http")) {
       this.images.push(this.fs.resolve(src));
       if (fit === "cover") this.imageRatios[this.images.length - 1] = imageRatio(src, this.fs);
@@ -713,7 +713,7 @@ export class Deck {
   icon(sid: string, o: { name: string; x: Num; y: Num; size: Num; color?: Color }): string {
     const { name, x, y, size } = o;
     const color = hexOf(o.color ?? TEXT, this.theme); // 画像の色はテーマの色を指せないので、デッキの配色の 6 桁にする
-    if (!/^[0-9A-Fa-f]{6}$/.test(String(color))) throw new OdError(`アイコンの色は役割の名前か 6 桁で渡す: ${name} に '${color}'`);
+    if (!/^[0-9A-Fa-f]{6}$/.test(String(color))) throw new KumuError(`アイコンの色は役割の名前か 6 桁で渡す: ${name} に '${color}'`);
     if (name.includes(":")) (this.icons[sid] ??= new Set()).add(name);
     return this.image(sid, { src: name.includes(":") ? iconify(name, color) : renderIcon(name, color), x, y, w: size, h: size, alt: name });
   }
@@ -849,9 +849,9 @@ export class Deck {
     for (const [req, n] of this.links) {
       let target: string;
       if (typeof n === "object") {
-        if (!Object.hasOwn(this.pageNames, n.page)) throw new OdError(`リンク先のページ「${n.page}」がない（このデッキの JSON のページ: ${Object.keys(this.pageNames).join("・") || "なし"}）`);
+        if (!Object.hasOwn(this.pageNames, n.page)) throw new KumuError(`リンク先のページ「${n.page}」がない（このデッキの JSON のページ: ${Object.keys(this.pageNames).join("・") || "なし"}）`);
         target = this.pageNames[n.page]!;
-      } else if (!(1 <= n && n <= this.slides.length)) throw new OdError(`リンク先の p.${n} がない（${this.slides.length} 枚）`);
+      } else if (!(1 <= n && n <= this.slides.length)) throw new KumuError(`リンク先の p.${n} がない（${this.slides.length} 枚）`);
       else target = this.slides[n - 1]!;
       req.updateTextStyle.style.link = { pageObjectId: target };
       this.reqs.push(req);

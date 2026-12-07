@@ -2,7 +2,7 @@
 // 描くのは kumu/viewer（createRenderer・mountViewer）。組んだデッキを見せるだけのページは、組む部品を読まずに済む。
 // wasm（resvg・WebP）と Google の認証・API は入れない。webview ではブラウザ自身が SVG を描くため（計画の「アプリに組み込む（webview）」）。
 // lint は入れない（CLI だけ）。人がアプリの中で JSON を組むことはないため。
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf, type DeckInput, type Loaded, type LoadOpts } from "./engine.ts";
 import type { Diagnostic } from "./lint.ts";
 import { FileInputError } from "./read.ts";
@@ -60,7 +60,7 @@ export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<
     const l = await loadDeck(input, { ...o, run: "od" });
     return localDeck(l);
   } catch (e) {
-    const message = e instanceof OdError ? e.message : `組めない（${e instanceof Error ? e.message : String(e)}）`;
+    const message = e instanceof KumuError ? e.message : `組めない（${e instanceof Error ? e.message : String(e)}）`;
     if (e instanceof FileInputError) return { presentation: null, diagnostics: [{ rule: "json/spec", layer: "json", severity: "error", page: 0, message, where: e.where, file: e.file, path: "" }] };
     return { presentation: null, diagnostics: [withSource({ rule: "json/spec", layer: "json", severity: "error", page: 0, message }, e instanceof SpecSourceError ? e.sources : undefined)] };
   }

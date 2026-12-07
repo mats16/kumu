@@ -1,5 +1,5 @@
 // deck.json とテーマのファイルを読む。JSON.parse は誤りの文と位置が実行環境（V8・JavaScriptCore）で違うので、行と列を日本語で出すために自分で読む。
-import { chars } from "kumu-core/py";
+import { codePoints } from "@kumu/core/py";
 
 export class JsonError extends Error {}
 
@@ -15,7 +15,7 @@ class Stop {
 
 /** JSON の値を読む。読めなければ、何がどこで違うかを書いた JsonError で止める。 */
 export function parseJson(text: string): unknown {
-  const s = chars(text), n = s.length;
+  const s = codePoints(text), n = s.length;
   const fail = (msg: string, pos: number): never => {
     let line = 1, last = -1;
     for (let i = 0; i < pos; i++) if (s[i] === "\n") (line++, (last = i));

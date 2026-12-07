@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/cli.ts";
-import { GoogleClient } from "../src/google/request.ts";
+import { GoogleClient } from "@kumu/google";
 import { deckThemeTools } from "../src/google/tools.ts";
 import { fetchFonts } from "../src/raster.ts";
 import { join } from "node:path";

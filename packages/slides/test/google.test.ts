@@ -4,16 +4,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { ApiError, refresh } from "../src/google/auth.ts";
+import { KumuError } from "@kumu/core/errors";
+import { ApiError, composerChange, DRIVE, fileId, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, THUMB_LOG, TIMEOUT, UPLOAD, user, windowEnd, type FetchInit } from "@kumu/google";
 import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
-import { composerChange, fileId, folderId } from "../src/google/drive.ts";
-import { type FetchInit, SLOW, TIMEOUT } from "../src/google/net.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
 import { fixLines } from "../src/html.ts";
 import { matchFx } from "./fixtures.ts";
-import { DRIVE, GoogleClient, SAFE, SLIDES, THUMB_LOG, UPLOAD, user, windowEnd } from "../src/google/request.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const json = (o: unknown, status = 200) => new Response(typeof o === "string" ? o : JSON.stringify(o), { status });
@@ -778,7 +775,7 @@ describe("build", () => {
     expect(g.stamps.length).toBe(1);
     expect(existsSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`)).toBe(false); // マスターを書いたら、次の check は全ページを取る
     const e = await fails(async () => chosen(["p2.json"], deckOf((x) => { x.page("pages.py の"); }), null, deps));
-    expect(e).toBeInstanceOf(OdError);
+    expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toContain("ページに名前のあるデッキだけ");
   });
 
@@ -852,7 +849,7 @@ describe("build", () => {
     await run(g, d);
     g.props[STAMP] = "画面で直した";
     const e = await fails(() => run(g, deckOf((x) => { x.page("二"); })));
-    expect(e).toBeInstanceOf(OdError);
+    expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toStartWith("組み直すと、画面での修正が消え、コメントは付け先を失う: 前に組んだあとに画面で直されている");
     g.clear();
     await run(g, deckOf((x) => { x.page("二"); }), { force: true });

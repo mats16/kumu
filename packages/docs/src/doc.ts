@@ -1,8 +1,8 @@
 // 本文の塊を貯める。Google の API は build まで呼ばない（塊の期待値は fixtures/docs/expected）。
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { pyRound } from "kumu-core/py";
+import { KumuError } from "@kumu/core/errors";
+import { roundHalfEven } from "@kumu/core/py";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 
 export type RunStyle = { bold?: true; red?: true; code?: true; link?: { url: string } };
@@ -135,10 +135,10 @@ export class Doc {
   /** 表。rows の 1 行目は見出しの行。widths は列の幅の比で、合計を本文の幅に合わせて伸び縮みさせる（省くと均等）。 */
   table(rows: string[][], caption: string | null = null, widths: number[] | null = null): void {
     const n = Math.max(0, ...rows.map((r) => r.length));
-    if (!rows.length || !n) throw new OdError("表には 1 行以上・1 列以上のセルが要る");
+    if (!rows.length || !n) throw new KumuError("表には 1 行以上・1 列以上のセルが要る");
     const T = this.theme.textMm;
     this.keepLead();
-    if (widths && (!widths.length || widths.some((x) => !Number.isFinite(x) || x <= 0))) throw new OdError("表の列の幅は、0 より大きい有限の数にする");
+    if (widths && (!widths.length || widths.some((x) => !Number.isFinite(x) || x <= 0))) throw new KumuError("表の列の幅は、0 より大きい有限の数にする");
     if (widths && widths.length !== n) {
       this.warn(`表の列の幅 [${widths.join(", ")}] が、列の数 ${n} に合わない。均等にした`);
       widths = null;
@@ -146,9 +146,9 @@ export class Doc {
     if (widths) {
       let s = 0;
       for (const x of widths) s += x;
-      if (!Number.isFinite(s)) throw new OdError("表の列の幅の合計が大きすぎる");
-      widths = widths.map((x) => pyRound((x * T) / s, 1));
-      if (widths.some((x) => !Number.isFinite(x) || x <= 0)) throw new OdError("表の列の幅が小さすぎるか大きすぎる");
+      if (!Number.isFinite(s)) throw new KumuError("表の列の幅の合計が大きすぎる");
+      widths = widths.map((x) => roundHalfEven((x * T) / s, 1));
+      if (widths.some((x) => !Number.isFinite(x) || x <= 0)) throw new KumuError("表の列の幅が小さすぎるか大きすぎる");
     }
     if (caption) caption = (this.lang === "ja" ? `表 ${++this.tab}　` : `Table ${++this.tab}. `) + caption;
     this.blocks.push(["table", rows.map((r) => [...r.map((c) => runs(c)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths]);
@@ -156,10 +156,10 @@ export class Doc {
 
   /** 図。src は URL（SVG は PNG にする）か、doc.md のフォルダからのパスか、assets の中のパス。width は mm（本文の幅 150 mm で書く）。 */
   image(src: string, caption: string | null = null, width = 120): void {
-    if (!Number.isFinite(width) || width <= 0) throw new OdError("図の幅は、0 より大きい有限の数にする");
+    if (!Number.isFinite(width) || width <= 0) throw new KumuError("図の幅は、0 より大きい有限の数にする");
     const T = this.theme.textMm;
-    width = pyRound(width * this.theme.scale, 1);
-    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(T) || T <= 0) throw new OdError("拡縮後の図の幅が小さすぎるか、テーマの本文の幅が正しくない");
+    width = roundHalfEven(width * this.theme.scale, 1);
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(T) || T <= 0) throw new KumuError("拡縮後の図の幅が小さすぎるか、テーマの本文の幅が正しくない");
     if (width > T) {
       this.warn(`図の幅 ${width} mm が本文の幅 ${T} mm を超える。${T} mm にした`);
       width = T;
@@ -172,13 +172,13 @@ export class Doc {
 
   /** mermaid の図。PNG に描いて図として置く。width を省くと、図の文字が本文と同じ大きさになる幅（本文の幅を超えるなら本文の幅）。 */
   mermaid(code: string, caption: string | null = null, width: number | null = null): void {
-    if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new OdError("図の幅は、0 より大きい有限の数にする");
-    if (!this.o.mermaid) throw new OdError("mermaid の図を描く道具を渡していない（DocOpts.mermaid）");
+    if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("図の幅は、0 より大きい有限の数にする");
+    if (!this.o.mermaid) throw new KumuError("mermaid の図を描く道具を渡していない（DocOpts.mermaid）");
     const path = this.o.mermaid(code);
     const natural = (imagePx(this.path(path)) / MERMAID_SCALE) * 25.4 / 96; // 文字を本文の大きさで描いたときの幅（mm）
     const w = Math.min(width ? width * this.theme.scale : natural, this.theme.textMm);
     const got = (this.theme.styles.NORMAL_TEXT[0] * w) / natural;
-    if (got < SMALL_PT) this.warn(`mermaid の図を ${pyRound(w).toFixed(0)} mm に縮めると、図の文字が ${pyRound(got, 1).toFixed(1)}pt になる（9pt 未満）。向きを変える（flowchart LR → TB）か、図を分ける`);
+    if (got < SMALL_PT) this.warn(`mermaid の図を ${roundHalfEven(w).toFixed(0)} mm に縮めると、図の文字が ${roundHalfEven(got, 1).toFixed(1)}pt になる（9pt 未満）。向きを変える（flowchart LR → TB）か、図を分ける`);
     this.image(path, caption, w / this.theme.scale);
   }
 
@@ -195,7 +195,7 @@ export class Doc {
     if (isFile(this.path(p))) return p;
     const dirs = this.o.assetsDirs ?? [];
     for (const d of dirs) if (isFile(join(d, p))) return resolve(d, p);
-    throw new OdError(`assets にない: ${p}（${[this.base, ...dirs].join("、")} を見た）`);
+    throw new KumuError(`assets にない: ${p}（${[this.base, ...dirs].join("、")} を見た）`);
   }
 }
 

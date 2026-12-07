@@ -4,9 +4,9 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { FONT } from "kumu-core/brand";
-import { OdError } from "kumu-core/errors";
-import type { Part, Parts } from "kumu-core/text";
+import { FONT } from "@kumu/core/brand";
+import { KumuError } from "@kumu/core/errors";
+import type { Part, Parts } from "@kumu/core/text";
 import { FIXED, NAMED, ROLE, VISUAL } from "../src/consts.ts";
 import { barTicks, commaNum, decFixed, places } from "../src/spec/decimal.ts";
 import { specDeck, specWhere, type SpecDeck } from "../src/spec/files.ts";
@@ -174,7 +174,7 @@ describe("cases", () => {
       try {
         specDeck(d, c.src, undefined, specEnv);
       } catch (x) {
-        if (!(x instanceof OdError)) throw x;
+        if (!(x instanceof KumuError)) throw x;
         error = norm(x.message);
       } finally {
         process.chdir(cwd);

@@ -1,7 +1,7 @@
 // 記法つきの文字（spec_md）、いちばん広い行の幅（widest_em）、箇条書き（spec_bullets）、色の名前（spec_color）。
-import { OdError } from "kumu-core/errors";
-import { strip } from "kumu-core/py";
-import { DEFAULT_TEXT_METRICS, emWidth, type Part, type Parts, type Style, type TextMetrics } from "kumu-core/text";
+import { KumuError } from "@kumu/core/errors";
+import { strip } from "@kumu/core/py";
+import { DEFAULT_TEXT_METRICS, emWidth, type Part, type Parts, type Style, type TextMetrics } from "@kumu/core/text";
 import { COLOR_VALUE, RED_TEXT } from "../consts.ts";
 import { asciiDigits, PY_SPACE } from "./py.ts";
 
@@ -44,7 +44,7 @@ export function specMd(s: string, emph: string = RED_TEXT, loc = ""): Parts {
     else if (size) inner(sized!, { size: Number(asciiDigits(size)) });
     else if (code) add(code);
     else if (name) {
-      if (url!.startsWith("#") && !PAGE_LINK.test(url!)) throw new OdError(`${loc}: ページへのリンクは [名前](#<ページのファイル名>) の形（p12.json なら #p12）: ${url}`);
+      if (url!.startsWith("#") && !PAGE_LINK.test(url!)) throw new KumuError(`${loc}: ページへのリンクは [名前](#<ページのファイル名>) の形（p12.json なら #p12）: ${url}`);
       inner(name, { link: (url!.startsWith("#") ? { page: url!.slice(1) } : url) as Style["link"] });
     } else add("\v");
     i = m.index + m[0].length;
@@ -74,7 +74,7 @@ export function specBullets(s: string, loc = ""): [string, boolean] {
   const ps = s.split("\n").filter((p) => strip(p));
   const marked = ps.map((p) => p.startsWith("- "));
   if (marked.some(Boolean) && !marked.every(Boolean))
-    throw new OdError(`${loc}: 「- 」で始まる段落（箇条書き）とほかの段落が交ざっている。箇条書きと地の文は、別の text に分ける`);
+    throw new KumuError(`${loc}: 「- 」で始まる段落（箇条書き）とほかの段落が交ざっている。箇条書きと地の文は、別の text に分ける`);
   if (ps.length && marked.every(Boolean)) return [ps.map((p) => p.slice(2)).join("\n"), true]; // 箇条の間の空の段落は落とす
   return [s, false];
 }

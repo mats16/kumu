@@ -1,8 +1,8 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { defaultFs, FileInputError, type VirtualFS } from "../read.ts";
-import { fsum, pyRound, strip, sum } from "kumu-core/py";
-import { emWidth, estLines, type Part, type Parts, type TextMetrics } from "kumu-core/text";
+import { fsum, roundHalfEven, strip, sum } from "@kumu/core/py";
+import { emWidth, estLines, type Part, type Parts, type TextMetrics } from "@kumu/core/text";
 import {
   ALIGN, ARROW_PAD, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_BAR, B_SEG, B_SERIES, B_VMAX, BAR_MARK,
   BOX_IN, CONNECT, CONTAINERS, EDGED, G_BAR, G_COL, G_COL_MIN, G_GROW, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, GAP, GAP_ARROW,
@@ -46,7 +46,7 @@ export function createSpecEnv(o: {
     theme,
     fs,
     hexOf: o.hexOf ?? ((c) => themeHexOf(c, theme)),
-    asset: o.asset ?? ((path: string) => { throw new OdError(`assets にない: ${path}`); }),
+    asset: o.asset ?? ((path: string) => { throw new KumuError(`assets にない: ${path}`); }),
     png: o.png ?? defaultPng,
   };
 }
@@ -190,25 +190,25 @@ export class SpecPage {
     if (truth(raw)) {
       const ps = DECK_PARAMS[call]!;
       const bad = Object.keys(raw).filter((k) => !ps.includes(k));
-      if (bad.length) throw new OdError(`${loc}（${e!.type}）.raw: ${call} の引数にない ${bad.join(", ")}（書けるもの: ${ps.join("・")}）`);
+      if (bad.length) throw new KumuError(`${loc}（${e!.type}）.raw: ${call} の引数にない ${bad.join(", ")}（書けるもの: ${ps.join("・")}）`);
       kw = { ...kw, ...Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, ["fill", "line", "color", "bg", "edge_color"].includes(k) ? specColor(v) : v])) };
       this.esc.push(...Object.keys(raw).map((k) => [loc, `${e!.type}.raw.${k}`] as [string, string]));
     }
-    this.out.push({ call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? pyRound(v, 4) : v])) });
+    this.out.push({ call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) });
   }
 
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
     const kind = isDict(e) ? e.type : null;
-    if (kind === "label") throw new OdError(`${loc}: type label は tag に変わった`);
-    if (!has(SPEC_EL, kind)) throw new OdError(`${loc}: 部品は {"type": …} で書き、type は ${Object.keys(SPEC_EL).join("・")}`);
+    if (kind === "label") throw new KumuError(`${loc}: type label は tag に変わった`);
+    if (!has(SPEC_EL, kind)) throw new KumuError(`${loc}: 部品は {"type": …} で書き、type は ${Object.keys(SPEC_EL).join("・")}`);
     const geo: Types = Object.fromEntries(Object.entries(_GEO).filter(([k]) => !((NO_SIZE as readonly string[]).includes(kind) && (k === "w" || k === "h")) && !((NO_H as readonly string[]).includes(kind) && k === "h") && (inFrame || (k !== "x" && k !== "y"))));
     const old = !this.inside.has(e as object) && OLD_KEYS.find(([k, kinds]) => kinds.includes(kind) && has(e as Obj, k));
-    if (old) throw new OdError(`${loc}（${kind}）.${old[0]}: ${old[2]}`);
+    if (old) throw new KumuError(`${loc}（${kind}）.${old[0]}: ${old[2]}`);
     if (kind === "card" && isDict(e) && has(e, "num") && e.shape === "ellipse")
-      throw new OdError(`${loc}（card）.shape: 番号の形は numShape: ellipse に書く（shape はカードの輪郭）`);
+      throw new KumuError(`${loc}（card）.shape: 番号の形は numShape: ellipse に書く（shape はカードの輪郭）`);
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
-    if (!isDict(e)) throw new OdError(`${loc}: {…} で書く`);
+    if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`);
     if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, { ...geo, ...((NO_ESC as readonly string[]).includes(kind) ? {} : _ESC) });
     if (kind === "code") this.codeSrc(e, loc);
     if (kind === "card" || kind === "bars") this.inItems(e, kind, loc);
@@ -218,9 +218,9 @@ export class SpecPage {
     if (kind === "flow") this.flowCheck(e, loc);
     if (kind === "stat") {
       const bad = ["value", "unit", "caption", "subtitle"].find((k) => MD1.test(showText(e[k] ?? "")));
-      if (bad) throw new OdError(`${loc}（stat）.${bad}: 記法（{48:…}・**・リンク・<br>・\`）は書けない。数字の大きさは fontSize で決める`);
+      if (bad) throw new KumuError(`${loc}（stat）.${bad}: 記法（{48:…}・**・リンク・<br>・\`）は書けない。数字の大きさは fontSize で決める`);
     }
-    if (kind === "card" && has(e, "numShape") && !has(e, "num")) throw new OdError(`${loc}（card）.numShape: 番号（num）の形なので、num を書いたカードで使う`);
+    if (kind === "card" && has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc}（card）.numShape: 番号（num）の形なので、num を書いたカードで使う`);
     if (kind === "card" && SpecPage.border(e) && e.shape !== undefined && e.shape !== "rectangle")
       this.warns.push(`${loc}（card）: 帯（${SpecPage.border(e)}）は四角のカードにだけ描くので、shape: ${e.shape} のカードには描かない。帯を描くなら shape を外す`);
     if (kind === "card" && has(e, "num") && e.shape === "round-rectangle" && !has(e, "numShape"))
@@ -231,21 +231,21 @@ export class SpecPage {
         if (isDict(it0)) {
           specCheck(it0, LIST_ITEM, l);
           const ms = ["icon", "num", "image"].filter((k) => has(it0, k));
-          if (ms.length > 1) throw new OdError(`${l}: 項目の印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
+          if (ms.length > 1) throw new KumuError(`${l}: 項目の印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
         }
         const it: Obj = typeof it0 === "string" ? { text: it0 } : (it0 as Obj);
-        if (!(strip(specPlain(specMd(it.text ?? ""))) || strip(it.title ?? ""))) throw new OdError(`${l}: text か title を書く（空の項目は印だけになる）`);
-        if (specBullets(it.text ?? "", l)[1]) throw new OdError(`${l}: 項目の本文に箇条書き（- ）は書けない。項目を分けるか、card にする`);
+        if (!(strip(specPlain(specMd(it.text ?? ""))) || strip(it.title ?? ""))) throw new KumuError(`${l}: text か title を書く（空の項目は印だけになる）`);
+        if (specBullets(it.text ?? "", l)[1]) throw new KumuError(`${l}: 項目の本文に箇条書き（- ）は書けない。項目を分けるか、card にする`);
       });
-    if (e.w === "fit" && kind !== "tag") throw new OdError(`${loc}（${kind}）.w: "fit"（中身の幅）は tag だけ`);
+    if (e.w === "fit" && kind !== "tag") throw new KumuError(`${loc}（${kind}）.w: "fit"（中身の幅）は tag だけ`);
     const noSize = (NO_SIZE as readonly string[]).includes(kind);
     if (inFrame && kind !== "arrow" && (!has(e, "x") || !has(e, "y") || (!has(e, "w") && !noSize)))
-      throw new OdError(`${loc}（${kind}）: frame の中の部品には x・y${!noSize ? "・w" : ""} を書く（frame の左上からの in）`);
+      throw new KumuError(`${loc}（${kind}）: frame の中の部品には x・y${!noSize ? "・w" : ""} を書く（frame の左上からの in）`);
     if (["row", "stack", "grid", "frame"].includes(kind))
       (e.items as Obj[]).forEach((c, i) => {
         if (this.check(c, `${loc}.items[${i}]`, kind === "frame") === "arrow" && (kind === "row" || kind === "grid"))
-          throw new OdError(`${loc}.items[${i}]: row・grid の中の矢印は、row の "arrows": true で引く`);
-        if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new OdError(`${loc}.items[${i}]（row）: ${VALIGN_LAST}`);
+          throw new KumuError(`${loc}.items[${i}]: row・grid の中の矢印は、row の "arrows": true で引く`);
+        if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new KumuError(`${loc}.items[${i}]（row）: ${VALIGN_LAST}`);
       });
     return kind;
   }
@@ -265,16 +265,16 @@ export class SpecPage {
       const l = `${loc}（bars）.items[${i}]`, key = k ? "values" : "value";
       specCheck(it, BARS_ITEM, l);
       if (!has(it, key) || has(it, k ? "value" : "values") || (k && it.values.length !== k))
-        throw new OdError(`${l}: ` + (k ? `series が ${k} 個なので、values に数を系列の順に ${k} つ並べる` : "value に数を 1 つ書く（values は series を書いたときだけ）"));
-      if (it.highlight && it.tentative) throw new OdError(`${l}: highlight と tentative は一緒に書けない（確定していない数を強調しない。強調は確定した数だけ）`);
+        throw new KumuError(`${l}: ` + (k ? `series が ${k} 個なので、values に数を系列の順に ${k} つ並べる` : "value に数を 1 つ書く（values は series を書いたときだけ）"));
+      if (it.highlight && it.tentative) throw new KumuError(`${l}: highlight と tentative は一緒に書けない（確定していない数を強調しない。強調は確定した数だけ）`);
       if (it.highlight) {
-        if (k) throw new OdError(`${l}.highlight: series と一緒には書けない（色が系列を表す）`);
+        if (k) throw new KumuError(`${l}.highlight: series と一緒には書けない（色が系列を表す）`);
         hot.push(i + 1);
       }
       if (it.tentative === true) tent.push(i + 1);
       else if (Array.isArray(it.tentative)) {
         const bad = (it.tentative as number[]).filter((j) => j > k);
-        if (!k || bad.length) throw new OdError(`${l}.tentative: ` + (k ? `系列の番号は 1〜${k}` : "系列の番号は series を書いたときだけ（1 系列なら true）"));
+        if (!k || bad.length) throw new KumuError(`${l}.tentative: ` + (k ? `系列の番号は 1〜${k}` : "系列の番号は series を書いたときだけ（1 系列なら true）"));
         tent.push(...(it.tentative as number[]).map((j) => [i + 1, j]));
       }
       return [it.name, it[key]];
@@ -321,12 +321,12 @@ export class SpecPage {
       if (isDict(c)) specCheck(c, TABLE_CELL, `${loc}（table）.rows[${i}][${j}]`);
     }));
     const n = SpecPage.tableCols(e);
-    if ((e.columnRatios ?? Array(n).fill(1)).length !== n) throw new OdError(`${loc}（table）: columnRatios の数（${e.columnRatios.length}）が列の数（${n}。1 行目のセルの colspan の合計）と違う`);
+    if ((e.columnRatios ?? Array(n).fill(1)).length !== n) throw new KumuError(`${loc}（table）: columnRatios の数（${e.columnRatios.length}）が列の数（${n}。1 行目のセルの colspan の合計）と違う`);
     let grid: ReturnType<typeof tableGrid>;
     try {
       grid = tableGrid(rows, n);
     } catch (x) {
-      if (x instanceof OdError) throw new OdError(`${loc}（table）.rows: ${x.message}`);
+      if (x instanceof KumuError) throw new KumuError(`${loc}（table）.rows: ${x.message}`);
       throw x;
     }
     const covered = new Set<string>();
@@ -334,9 +334,9 @@ export class SpecPage {
       for (let i = 0; i < (d.rowspan ?? 1); i++) for (let j = 0; j < (d.colspan ?? 1); j++) if (i || j) covered.add(`${r + i},${c + j}`);
     const fills = (e.backgroundColors ?? []) as unknown[][];
     let bad = fills.filter((f) => f[0] !== "all" && f[1] !== "all" && covered.has(`${(f[0] as number) - 1},${(f[1] as number) - 1}`));
-    if (bad.length) throw new OdError(`${loc}（table）.backgroundColors: ${show(bad)} は結合したセルが覆う位置（塗っても出ない）。結合したセルは、そのセルの backgroundColor に書く`);
+    if (bad.length) throw new KumuError(`${loc}（table）.backgroundColors: ${show(bad)} は結合したセルが覆う位置（塗っても出ない）。結合したセルは、そのセルの backgroundColor に書く`);
     const nh = Number(e.headerRows ?? true);
-    if (nh > rows.length) throw new OdError(`${loc}（table）.headerRows: 見出しの行の数（${Number(e.headerRows)}）が行の数（${rows.length}）より多い`);
+    if (nh > rows.length) throw new KumuError(`${loc}（table）.headerRows: 見出しの行の数（${Number(e.headerRows)}）が行の数（${rows.length}）より多い`);
     // 文字の色は地の色から決まるので、地のあるセルには color を書かせない（zebra の淡い地と地のないセルは書ける）
     const ground = (r: number, c: number, d: Obj): string | null => {
       if (d.backgroundColor) return "セルの backgroundColor";
@@ -346,12 +346,12 @@ export class SpecPage {
     let at = 0;
     rows.forEach((row, i) => row.forEach((_c, j) => {
       const [r, c, d] = grid[at++]!, g = d.color ? ground(r, c, d) : null;
-      if (g) throw new OdError(`${loc}（table）.rows[${i}][${j}].color: このセルの地の色は ${g} で決まり、文字の色は地の色から決まる。color を外す。一部を強調するなら ***…*** と書く`);
+      if (g) throw new KumuError(`${loc}（table）.rows[${i}][${j}].color: このセルの地の色は ${g} で決まり、文字の色は地の色から決まる。color を外す。一部を強調するなら ***…*** と書く`);
     }));
-    if ((e.columnAlign ?? Array(n).fill(null)).length !== n) throw new OdError(`${loc}（table）: columnAlign の数が列の数（${n}）と違う`);
-    if (Array.isArray(e.rowHeight) && e.rowHeight.length !== rows.length) throw new OdError(`${loc}（table）.rowHeight: 行ごとに書くなら、行の数（${rows.length}）だけ並べる`);
+    if ((e.columnAlign ?? Array(n).fill(null)).length !== n) throw new KumuError(`${loc}（table）: columnAlign の数が列の数（${n}）と違う`);
+    if (Array.isArray(e.rowHeight) && e.rowHeight.length !== rows.length) throw new KumuError(`${loc}（table）.rowHeight: 行ごとに書くなら、行の数（${rows.length}）だけ並べる`);
     bad = fills.filter((f) => (f[0] !== "all" && (f[0] as number) > rows.length) || (f[1] !== "all" && (f[1] as number) > n));
-    if (bad.length) throw new OdError(`${loc}（table）.backgroundColors: 表にない行か列 ${show(bad)}（${rows.length} 行 ${n} 列。1 から数え、"all" はその列か行の全部）`);
+    if (bad.length) throw new KumuError(`${loc}（table）.backgroundColors: 表にない行か列 ${show(bad)}（${rows.length} 行 ${n} 列。1 から数え、"all" はその列か行の全部）`);
   }
 
   barsCheck(e: Obj, loc: string): void {
@@ -359,28 +359,28 @@ export class SpecPage {
     const n = items.length, k = (e.series ?? []).length;
     if (has(e, "series")) {
       const bad = [...(truth(e.horizontal) ? ["horizontal"] : []), ...(has(e, "lineChart") ? ["lineChart"] : [])];
-      if (bad.length) throw new OdError(`${loc}（bars）.${bad[0]}: series と一緒には書けない（色が系列を表す。横の棒と折れ線は 1 系列だけ）`);
+      if (bad.length) throw new KumuError(`${loc}（bars）.${bad[0]}: series と一緒には書けない（色が系列を表す。横の棒と折れ線は 1 系列だけ）`);
       const series = e.series as string[];
-      if (!series.every((x) => strip(x)) || new Set(series.map(strip)).size < k) throw new OdError(`${loc}（bars）.series: 系列の名前は空にせず、重ねない（凡例で色を見分ける）: ${show(series)}`);
+      if (!series.every((x) => strip(x)) || new Set(series.map(strip)).size < k) throw new KumuError(`${loc}（bars）.series: 系列の名前は空にせず、重ねない（凡例で色を見分ける）: ${show(series)}`);
       const one = [...series, e.unit ?? ""].find((x: string) => x && show(splitlines(x)) !== show([x]));
-      if (one) throw new OdError(`${loc}（bars）.series: 系列の名前と unit は凡例の 1 行に書く（改行しない）: ${show(one)}`);
+      if (one) throw new KumuError(`${loc}（bars）.series: 系列の名前と unit は凡例の 1 行に書く（改行しない）: ${show(one)}`);
       const big = items.flatMap(([, vs]) => (Array.isArray(vs) ? vs : [])).find((v: number) => v > B_VMAX);
-      if (big !== undefined) throw new OdError(`${loc}（bars）.items: series の数は 1e+15 まで（${show(big)}）。unit を大きくして桁を減らす`);
-    } else if (truth(e.stacked)) throw new OdError(`${loc}（bars）.stacked: 積み上げるのは 2 系列以上。series に系列の名前を書く`);
+      if (big !== undefined) throw new KumuError(`${loc}（bars）.items: series の数は 1e+15 まで（${show(big)}）。unit を大きくして桁を減らす`);
+    } else if (truth(e.stacked)) throw new KumuError(`${loc}（bars）.stacked: 積み上げるのは 2 系列以上。series に系列の名前を書く`);
     if (has(e, "lineChart")) {
       specCheck(e.lineChart, BARS_LINE, `${loc}（bars）.lineChart`);
-      if (truth(e.horizontal)) throw new OdError(`${loc}（bars）.lineChart: 折れ線は縦の棒（時の流れ）だけに重ねる。横の棒には書けない`);
-      if (e.lineChart.values.length !== n) throw new OdError(`${loc}（bars）.lineChart.values: 数の数（${e.lineChart.values.length}）が棒の数（${n}）と違う（items の順に 1 つずつ）`);
+      if (truth(e.horizontal)) throw new KumuError(`${loc}（bars）.lineChart: 折れ線は縦の棒（時の流れ）だけに重ねる。横の棒には書けない`);
+      if (e.lineChart.values.length !== n) throw new KumuError(`${loc}（bars）.lineChart.values: 数の数（${e.lineChart.values.length}）が棒の数（${n}）と違う（items の順に 1 つずつ）`);
     }
     if (has(e, "threshold")) specCheck(e.threshold, BARS_THRESHOLD, `${loc}（bars）.threshold`);
     if (has(e, "max")) {
       const cand: number[] = items.map(([, v]) => (truth(e.stacked) ? fsum(v) : k ? Math.max(...v) : v));
       if (has(e, "threshold")) cand.push(e.threshold.value);
       const peak = Math.max(...cand);
-      if (peak > e.max * (1 + 1e-9)) throw new OdError(`${loc}（bars）.max: 目盛りの上限 ${show(e.max)} より大きい数 ${show(peak)} がある（max は割合の 100 や満点など、数が越えない上限）`);
+      if (peak > e.max * (1 + 1e-9)) throw new KumuError(`${loc}（bars）.max: 目盛りの上限 ${show(e.max)} より大きい数 ${show(peak)} がある（max は割合の 100 や満点など、数が越えない上限）`);
     }
     const lines = splitlines(e.caption ?? "");
-    if (!(lines.length === 0 || (lines.length === 1 && lines[0] === e.caption))) throw new OdError(`${loc}（bars）.caption: 何の数かは 1 行に書く（改行しない）: ${show(e.caption)}`);
+    if (!(lines.length === 0 || (lines.length === 1 && lines[0] === e.caption))) throw new KumuError(`${loc}（bars）.caption: 何の数かは 1 行に書く（改行しない）: ${show(e.caption)}`);
   }
 
   /** flow のノードと矢印を確かめる。矢印の両端は、同じ flow のノード。 */
@@ -389,7 +389,7 @@ export class SpecPage {
     (e.nodes as Obj[]).forEach((n, i) => {
       const l = `${loc}（flow）.nodes[${i}]`;
       specCheck(n, FLOW_NODE, l);
-      if (ids.has(n.id)) throw new OdError(`${l}.id: 「${n.id}」は nodes[${ids.get(n.id)}] と同じ（ノードの id は 1 つずつ違う名前にする）`);
+      if (ids.has(n.id)) throw new KumuError(`${l}.id: 「${n.id}」は nodes[${ids.get(n.id)}] と同じ（ノードの id は 1 つずつ違う名前にする）`);
       ids.set(n.id, i);
     });
     const names = [...ids.keys()].join("・");
@@ -399,11 +399,11 @@ export class SpecPage {
       const [a, b] = (["from", "to"] as const).map((k) => {
         const v: string = g[k], at = v.lastIndexOf(".");
         const [id, side] = ids.has(v) || at < 0 ? [v, null] : [v.slice(0, at), v.slice(at + 1)];
-        if (!ids.has(id)) throw new OdError(`${l}.${k}: 「${v}」は nodes の id にない（nodes の id: ${names}。flow の外の部品とつなぐなら、flow の外に arrow を書く）`);
-        if (side !== null && !has(SITE, side)) throw new OdError(`${l}.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`);
+        if (!ids.has(id)) throw new KumuError(`${l}.${k}: 「${v}」は nodes の id にない（nodes の id: ${names}。flow の外の部品とつなぐなら、flow の外に arrow を書く）`);
+        if (side !== null && !has(SITE, side)) throw new KumuError(`${l}.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`);
         return id;
       });
-      if (a === b) throw new OdError(`${l}: from と to が同じノード「${a}」（自分へ戻る矢印は引けない）`);
+      if (a === b) throw new KumuError(`${l}: from と to が同じノード「${a}」（自分へ戻る矢印は引けない）`);
     });
   }
 
@@ -459,7 +459,7 @@ export class SpecPage {
       if (!center && t.shape !== "ellipse") t.padding = pad;
       const need = specTextW(parts, size, t.mono ?? false, t.bold ?? true, this.metrics) + 2 * pad;
       if (need > cw + 0.01)
-        throw new OdError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
+        throw new KumuError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
           + "文を短くするか、<br> で行を分けるか、flow を 2 つに分ける");
     });
     const rh = cols.map((c) => Math.max(...c.map((i) => this.measure(tags[i]!, cw, `${loc}.nodes[${i}]`))));
@@ -548,7 +548,7 @@ export class SpecPage {
     const right = Math.max(...rects.map(([rx, , rw]) => rx + rw), ...points.map(([px]) => px));
     const top = Math.min(0, ...rects.map(([, ry]) => ry), ...points.map(([, py]) => py));
     const bottom = Math.max(...rects.map(([, ry, , rh]) => ry + rh), ...points.map(([, py]) => py));
-    if (right - left > w + 0.01) throw new OdError(`${loc}（flow）: 矢印と札を含む幅 ${fixed(right - left)} in が ${fixed(w)} in に収まらない。札を短くするか、辺を変えるか、flow を 2 つに分ける`);
+    if (right - left > w + 0.01) throw new KumuError(`${loc}（flow）: 矢印と札を含む幅 ${fixed(right - left)} in が ${fixed(w)} in に収まらない。札を短くするか、辺を変えるか、flow を 2 つに分ける`);
     out.forEach((n) => { n[1] -= left; n[2] -= top; });
     arrows.forEach((a) => { if (a._path) a._path = a._path.map(([px, py]: Pt) => [px - left, py - top]); });
     return { h: bottom - top, nodes: out, edges: arrows };
@@ -569,32 +569,32 @@ export class SpecPage {
     const n = e.periods.length;
     const MDISH = /\*\*|`|\]\(|<br>/;
     const badCol = (e.periods as string[]).find((c) => MDISH.test(c));
-    if (badCol) throw new OdError(`${loc}（gantt）.periods: ガントの列の名前には記法を書けない: ${show(badCol)}`);
+    if (badCol) throw new KumuError(`${loc}（gantt）.periods: ガントの列の名前には記法を書けない: ${show(badCol)}`);
     (e.rows as Obj[]).forEach((r, i) => {
       const l = `${loc}（gantt）.rows[${i}]`;
       specCheck(r, GANTT_ROW, l);
       const k = ["name", "note"].find((k) => MDISH.test(r[k] ?? ""));
-      if (k && r[k]) throw new OdError(`${l}: ガントの項目と補足には記法を書けない（改行は \\n）: ${show(r[k])}`);
+      if (k && r[k]) throw new KumuError(`${l}: ガントの項目と補足には記法を書けない（改行は \\n）: ${show(r[k])}`);
       (r.bars ?? []).forEach((b: unknown, j: number) => {
         specCheck(b, GANTT_BAR, `${l}.bars[${j}]`);
-        if (!(b.from <= b.to && b.to <= n)) throw new OdError(`${l}.bars[${j}]: from・to は 1〜${n}（periods の何列目か。両端を含む）で、from ≤ to`);
-        if ((b.text ?? "").split("\n").length - 1 > 1) throw new OdError(`${l}.bars[${j}].text: バーの文字は 2 行まで（1 行 5 字ほど。改行の位置は \\n で決める。slides-pages-010）`);
+        if (!(b.from <= b.to && b.to <= n)) throw new KumuError(`${l}.bars[${j}]: from・to は 1〜${n}（periods の何列目か。両端を含む）で、from ≤ to`);
+        if ((b.text ?? "").split("\n").length - 1 > 1) throw new KumuError(`${l}.bars[${j}].text: バーの文字は 2 行まで（1 行 5 字ほど。改行の位置は \\n で決める。slides-pages-010）`);
       });
       (r.marks ?? []).forEach((m: unknown, j: number) => {
         specCheck(m, GANTT_MARK, `${l}.marks[${j}]`);
-        if (!(1 <= m.at && m.at <= n + 1)) throw new OdError(`${l}.marks[${j}].at: 1〜${n + 1}（today と同じ。1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
-        if (m.text.includes("\n")) throw new OdError(`${l}.marks[${j}].text: 節目の言葉は 1 行（短い名前にし、詳しいことは補足の列に書く）`);
-        if (MDISH.test(m.text)) throw new OdError(`${l}.marks[${j}].text: 節目の言葉には記法を書けない: ${show(m.text)}`);
+        if (!(1 <= m.at && m.at <= n + 1)) throw new KumuError(`${l}.marks[${j}].at: 1〜${n + 1}（today と同じ。1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
+        if (m.text.includes("\n")) throw new KumuError(`${l}.marks[${j}].text: 節目の言葉は 1 行（短い名前にし、詳しいことは補足の列に書く）`);
+        if (MDISH.test(m.text)) throw new KumuError(`${l}.marks[${j}].text: 節目の言葉には記法を書けない: ${show(m.text)}`);
       });
     });
-    if (has(e, "today") && !(1 <= e.today && e.today <= n + 1)) throw new OdError(`${loc}（gantt）.today: 1〜${n + 1}（1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
+    if (has(e, "today") && !(1 <= e.today && e.today <= n + 1)) throw new KumuError(`${loc}（gantt）.today: 1〜${n + 1}（1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
   }
 
   /** ガントの列の幅、月の列の幅、表のセル、見出しの行の高さ、行の高さ（余りを足す前）、行ごとの (段の数, [(段, 何番目, バー)])。 */
   ganttLayout(e: Obj, w: number, loc: string): [number[], number, string[][], number, number[], [number, [number, number, Obj][]][]] {
     const n = e.periods.length, note = (e.rows as Obj[]).some((r) => has(r, "note"));
     const cw = note ? Math.min(G_COL, (w - G_HEAD - G_NOTE) / n) : (w - G_HEAD) / n;
-    if (cw < G_COL_MIN) throw new OdError(`${loc}（gantt）: 列が多くて 1 列が ${fixed(cw)} in になる（${G_COL_MIN} in 以上。期間を分けるか、週を月にまとめる）`);
+    if (cw < G_COL_MIN) throw new KumuError(`${loc}（gantt）: 列が多くて 1 列が ${fixed(cw)} in になる（${G_COL_MIN} in 以上。期間を分けるか、週を月にまとめる）`);
     const widths = [G_HEAD, ...Array(n).fill(cw), ...(note ? [w - G_HEAD - n * cw] : [])];
     const rows: string[][] = [["", ...e.periods, ...(note ? [""] : [])], ...(e.rows as Obj[]).map((r) => [r.name, ...Array(n).fill(""), ...(note ? [r.note ?? ""] : [])])];
     const hs: number[] = [], lanes: [number, [number, number, Obj][]][] = [];
@@ -678,7 +678,7 @@ export class SpecPage {
     const nums: number[] = [...items.flatMap(([, vs]) => (names ? vs : [vs])), ...(th ? [th.value] : [])];
     let dp: number | null = Math.max(...nums.map(places)); // 棒と直線の数字の小数の桁は、いちばん桁の多い値にそろえる
     dp = 0 < dp && dp <= 6 ? dp : null;
-    const sums: number[] = truth(stack) ? items.map(([, vs]) => (dp ? pyRound(fsum(vs), dp) : fsum(vs))) : [];
+    const sums: number[] = truth(stack) ? items.map(([, vs]) => (dp ? roundHalfEven(fsum(vs), dp) : fsum(vs))) : [];
     let top: number = e.max || Math.max(...nums, ...sums) || 1;
     if (truth(e.ticks) && !has(e, "max")) top = barTicks(top, true).at(-1)![0];
     const unitDefault = names ? "" : (e.unit ?? "");
@@ -717,10 +717,10 @@ export class SpecPage {
       const vw = (Math.max(...items.map(([, v]) => emWidth(fmt(v), false, true, undefined, this.metrics))) * 11) / 72 + 0.05;
       const y0 = y + (th ? B_LABEL : 0); // 直線の札の行
       const x0 = x + lw + 0.1, pw = w - lw - vw - 0.2, rh = (y + h - y0) / items.length;
-      if (rh < B_ROW - 1e-6) throw new OdError(`${loc}（bars）: h が小さくて 1 本の行が ${fixed(rh)} in になる（${B_ROW} in 以上。h を省くと 1 本 ${B_ROW} in）`);
+      if (rh < B_ROW - 1e-6) throw new KumuError(`${loc}（bars）: h が小さくて 1 本の行が ${fixed(rh)} in になる（${B_ROW} in 以上。h を省くと 1 本 ${B_ROW} in）`);
       const bh = Math.min((rh * B_BAR) / B_ROW, B_MAX);
-      if (pw < 1) throw new OdError(`${loc}（bars）: 棒を引く幅が ${fixed(pw)} in しかない（名前か数字が長い。短くするか、幅を広げる）`);
-      if (th && tw > w) throw new OdError(`${loc}（bars）: 直線の札「${tl}」が幅 ${fixed(w)} in に収まらない（label を短くするか、幅を広げる）`);
+      if (pw < 1) throw new KumuError(`${loc}（bars）: 棒を引く幅が ${fixed(pw)} in しかない（名前か数字が長い。短くするか、幅を広げる）`);
+      if (th && tw > w) throw new KumuError(`${loc}（bars）: 直線の札「${tl}」が幅 ${fixed(w)} in に収まらない（label を短くするか、幅を広げる）`);
       const tx = th ? x0 + (th.value / top) * pw : 0;
       items.forEach(([n, v], i0) => {
         const i = i0 + 1;
@@ -776,12 +776,12 @@ export class SpecPage {
     }
     const lh = line ? B_LINE + (line.caption ? B_LABEL : 0) : 0; // 折れ線の段
     const pw = w - (th ? tw + 0.08 : 0); // 直線の札は棒の右に置く
-    if (th && pw < 1) throw new OdError(`${loc}（bars）: 直線の札「${tl}」を右に置くと、棒を引く幅が ${fixed(pw)} in しかない（label を短くするか、幅を広げる）`);
+    if (th && pw < 1) throw new KumuError(`${loc}（bars）: 直線の札「${tl}」を右に置くと、棒を引く幅が ${fixed(pw)} in しかない（label を短くするか、幅を広げる）`);
     const slot = pw / items.length, ph = h - 2 * B_LABEL - lh;
     let bw = Math.min(slot * B_FILL, B_MAX);
     const base = y + h - B_LABEL;
     if (ph < 0.5)
-      throw new OdError(`${loc}（bars）: h が小さくて棒を引く高さが ${fixed(ph)} in しかない` + (line ? `（折れ線の段に ${fixed(lh)} in を使う。h を省くと棒の段は ${B_H - 2 * B_LABEL} in）` : "")
+      throw new KumuError(`${loc}（bars）: h が小さくて棒を引く高さが ${fixed(ph)} in しかない` + (line ? `（折れ線の段に ${fixed(lh)} in を使う。h を省くと棒の段は ${B_H - 2 * B_LABEL} in）` : "")
         + (names ? `（凡例の行に ${B_LABEL} in を使う）` : ""));
     if (ticks.length) {
       this.emit("arrow", `${loc}.axis`, null, { x1: x, y1: base - ph, x2: x, y2: base, color: RULE, head: false, weight: 0.75 });
@@ -793,7 +793,7 @@ export class SpecPage {
       const k = names.length;
       const gw = truth(stack) ? Math.min(slot * B_FILL, B_MAX) : Math.min(slot * B_GROUP, k * B_MAX + (k - 1) * B_GAP);
       bw = truth(stack) ? gw : (gw - (k - 1) * B_GAP) / k;
-      if (bw < 0.1) throw new OdError(`${loc}（bars）: 棒が ${fixed(bw)} in と細すぎる（名前 ${items.length} 個に ${k} 系列。幅を広げるか、名前か系列を減らす）`);
+      if (bw < 0.1) throw new KumuError(`${loc}（bars）: 棒が ${fixed(bw)} in と細すぎる（名前 ${items.length} 個に ${k} 系列。幅を広げるか、名前か系列を減らす）`);
       items.forEach(([n, vs], i0) => {
         const i = i0 + 1;
         const sx = x + (i - 1) * slot, l = `${loc}.items[${i - 1}]`;
@@ -900,12 +900,12 @@ export class SpecPage {
     const free = w - gap * (items.length - 1);
     const r = e.itemRatios;
     if (truth(r)) {
-      if (r.length !== items.length) throw new OdError(`${loc}: itemRatios の数（${r.length}）が items の数（${items.length}）と違う`);
+      if (r.length !== items.length) throw new KumuError(`${loc}: itemRatios の数（${r.length}）が items の数（${items.length}）と違う`);
       return [(r as number[]).map((x) => (free * x) / sum(r)), gap];
     }
     const fx = items.map((c) => this.fixedW(c));
     const flex = fx.filter((f) => f === null).length, used = sum(fx.filter((f): f is number => !!f)), rest = free - used;
-    if (rest < 0 || (flex && rest <= 0.3)) throw new OdError(`${loc}: 幅が足りない（${fixed(w)} in に、決まった幅の部品が ${fixed(used)} in と間が ${fixed(gap * (items.length - 1))} in）`);
+    if (rest < 0 || (flex && rest <= 0.3)) throw new KumuError(`${loc}: 幅が足りない（${fixed(w)} in に、決まった幅の部品が ${fixed(used)} in と間が ${fixed(gap * (items.length - 1))} in）`);
     return [fx.map((f) => (f !== null ? f : rest / flex)), gap];
   }
 
@@ -963,7 +963,7 @@ export class SpecPage {
     if (kind === "image") {
       const src = this.src(e, loc);
       const r = src.startsWith("http") ? null : imageRatio(src, this.env.fs);
-      if (!r) throw new OdError(`${loc}（image）: 画像の縦横の比が分からないので h を書く（URL の画像と、読めない形式の手元の画像）`);
+      if (!r) throw new KumuError(`${loc}（image）: 画像の縦横の比が分からないので h を書く（URL の画像と、読めない形式の手元の画像）`);
       return w / r;
     }
     if (kind === "num") return NUM[e.size ?? "medium"]![0]; // 角丸の番号は幅と高さが違う
@@ -990,7 +990,7 @@ export class SpecPage {
     const marks = SpecPage.listMarks(e);
     const mw = SpecPage.listMarkW(e, marks, this.metrics);
     const tw = w - mw - MARK_GAP;
-    if (tw <= 0.3) throw new OdError(`${loc}（list）: 幅が足りない（${fixed(w)} in に、印 ${fixed(mw)} in と間 ${MARK_GAP} in）`);
+    if (tw <= 0.3) throw new KumuError(`${loc}（list）: 幅が足りない（${fixed(w)} in に、印 ${fixed(mw)} in と間 ${MARK_GAP} in）`);
     return (e.items as unknown[]).map((it0, i) => {
       const [kind, v] = marks[i]!;
       const it: Obj = typeof it0 === "string" ? { text: it0 } : (it0 as Obj), l = `${loc}.items[${i}]`;
@@ -1043,7 +1043,7 @@ export class SpecPage {
   /** カードの印（icon・num・image のどれか）。2 つ以上なら止める。 */
   mark(e: Obj): string | null {
     const ms = ["icon", "num", "image"].filter((k) => has(e, k));
-    if (ms.length > 1) throw new OdError(`カードの印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
+    if (ms.length > 1) throw new KumuError(`カードの印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
     return ms[0] ?? null;
   }
 
@@ -1062,7 +1062,7 @@ export class SpecPage {
   /** 濃い地の印のないカード。 */
   darkCard(e: Obj, loc: string): boolean {
     if (!has(ON_FILL, e.backgroundColor)) return false;
-    if (has(e, "itemPitch")) throw new OdError(`${loc}（card）: 濃い地（${e.backgroundColor}）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す`);
+    if (has(e, "itemPitch")) throw new KumuError(`${loc}（card）: 濃い地（${e.backgroundColor}）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す`);
     return true;
   }
 
@@ -1073,7 +1073,7 @@ export class SpecPage {
     const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
     const mw = m === "num" ? numW(e.num, "medium", deckShape(e.numShape ?? "ellipse"), this.metrics) : size;
     const center = e.align === "center", valign = e.valign ?? null;
-    if (center && valign === "middle") throw new OdError(`${loc}（card）: 印を上に置く align center と、valign middle は一緒に使えない`);
+    if (center && valign === "middle") throw new KumuError(`${loc}（card）: 印を上に置く align center と、valign middle は一緒に使えない`);
     const [body, bul] = this.cardBody(e, loc, emph);
     const bs = e.fontSize ?? 11;
     const hs = e.titleFontSize || bs;
@@ -1126,15 +1126,15 @@ export class SpecPage {
     const dark = has(ON_FILL, fill);
     const num = specColor(e.color ?? (dark ? ON_FILL[fill]![1] : "RED_TEXT"));
     const vs = e.fontSize ?? 32;
-    const parts: Part[] = [[String(e.value), { size: vs, bold: true, color: num }], ...(e.unit ? [[" " + e.unit, { size: pyRound(vs / 2), bold: true, color: num }] as Part] : [])];
+    const parts: Part[] = [[String(e.value), { size: vs, bold: true, color: num }], ...(e.unit ? [[" " + e.unit, { size: roundHalfEven(vs / 2), bold: true, color: num }] as Part] : [])];
     if (e.caption) parts.push(["\n" + e.caption, { size: 12, bold: true, color: specColor(dark ? "WHITE" : "HEAD") }]);
     if (e.subtitle) parts.push(["\n" + e.subtitle, { color: specColor(dark ? "SUB_ON_NAVY" : "SUB") }]);
     return [parts, { fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), color: specColor(dark ? ON_FILL[fill]![0] : "TEXT") }];
   }
 
   cardBody(e: Obj, loc: string, emph: string = RED_TEXT): [Parts | null, boolean] {
-    if (e.text && truth(e.items)) throw new OdError(`${loc}（card）: text と items はどちらか 1 つ`);
-    if ((e.items ?? []).some(([, b]: string[]) => !strip(b!))) throw new OdError(`${loc}（card）: items に説明のない項目がある。見出しと説明の組でないなら、text の箇条書き（- ）にする`);
+    if (e.text && truth(e.items)) throw new KumuError(`${loc}（card）: text と items はどちらか 1 つ`);
+    if ((e.items ?? []).some(([, b]: string[]) => !strip(b!))) throw new KumuError(`${loc}（card）: items に説明のない項目がある。見出しと説明の組でないなら、text の箇条書き（- ）にする`);
     if (truth(e.items)) {
       const parts: Part[] = [];
       (e.items as string[][]).forEach(([h2, b0], i) => {
@@ -1151,24 +1151,24 @@ export class SpecPage {
     const s: string = e.src;
     if (s.startsWith("asset:")) return this.env.asset(s.slice(6));
     if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? this.env.png(s) : s;
-    if (this.base === null) throw new OdError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）と画像を置いて組み直す`);
+    if (this.base === null) throw new KumuError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）と画像を置いて組み直す`);
     const path = this.env.fs.resolve(this.base, s); // 手元の画像は、JSON のファイルのあるフォルダから
-    if (!this.env.fs.exists(path)) throw new OdError(`${loc}（image）: 画像がない: ${path}`);
+    if (!this.env.fs.exists(path)) throw new KumuError(`${loc}（image）: 画像がない: ${path}`);
     return path;
   }
 
   /** code の src のファイルか json の値を、code の文字に置き換える（その後は code に書いたときと同じ道を通る）。 */
   codeSrc(e: Obj, loc: string): void {
     const l = `${loc}（code）`, given = ["code", "src", "json"].filter((k) => has(e, k));
-    if (given.length !== 1) throw new OdError(given.length ? `${l}: ${given.join("・")} は 1 つだけ書く（見せる中身は code・src・json のどれか 1 つ）` : `${l}: code（コード）・src（コードのファイルのパス）・json（JSON の値）のどれかを書く`);
-    if (has(e, "lines") && !has(e, "src")) throw new OdError(`${l}.lines: src のファイルから見せる行なので、src と一緒に書く`);
+    if (given.length !== 1) throw new KumuError(given.length ? `${l}: ${given.join("・")} は 1 つだけ書く（見せる中身は code・src・json のどれか 1 つ）` : `${l}: code（コード）・src（コードのファイルのパス）・json（JSON の値）のどれかを書く`);
+    if (has(e, "lines") && !has(e, "src")) throw new KumuError(`${l}.lines: src のファイルから見せる行なので、src と一緒に書く`);
     if (has(e, "json")) {
       e.code = JSON.stringify(e.json, null, 2);
       delete e.json;
       return;
     }
     if (!has(e, "src")) return;
-    if (this.base === null) throw new OdError(`${l}.src: コードのファイル ${e.src} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）とコードのファイルを置いて組み直す`);
+    if (this.base === null) throw new KumuError(`${l}.src: コードのファイル ${e.src} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）とコードのファイルを置いて組み直す`);
     const path = this.env.fs.resolve(this.base, e.src); // 画像の src と同じく、JSON のファイルのあるフォルダから
     let s: string;
     try {
@@ -1179,7 +1179,7 @@ export class SpecPage {
     }
     const all = s.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
     const [a, b] = (e.lines ?? [1, all.length]) as [number, number];
-    if (b > all.length) throw new OdError(`${l}.lines: [${a}, ${b}] はファイルの外（${path} は ${all.length} 行）`);
+    if (b > all.length) throw new KumuError(`${l}.lines: [${a}, ${b}] はファイルの外（${path} は ${all.length} 行）`);
     this.read.push(path);
     e.code = all.slice(a - 1, b).join("\n");
     delete e.src;
@@ -1205,11 +1205,11 @@ export class SpecPage {
       // 幅から求めた画像の高さが本文からはみ出す場合は、残りの高さに収める。
       if (e.type === "image" && !has(e, "h") && last && this.room && this.room - y > 0) eh = Math.min(eh, this.room - y);
       if (e.type === "row" && e.valign === "middle") {
-        if (!last) throw new OdError(`${l}（row）: ${VALIGN_LAST}`);
+        if (!last) throw new KumuError(`${l}（row）: ${VALIGN_LAST}`);
         y += Math.max(this.room! - y - eh, 0) / 2;
       }
       if (frame && (e.x + ew > w + 0.01 || e.y + eh > frame + 0.01))
-        throw new OdError(`${l}（${e.type}）: frame の外に出る（ページの左上から、部品は右端 ${fixed(x + e.x + ew)} in・下端 ${fixed(y + e.y + eh)} in、`
+        throw new KumuError(`${l}（${e.type}）: frame の外に出る（ページの左上から、部品は右端 ${fixed(x + e.x + ew)} in・下端 ${fixed(y + e.y + eh)} in、`
           + `frame は右端 ${fixed(x + w)} in・下端 ${fixed(y + frame)} in）`);
       this.place(e, frame ? x + e.x : x, frame ? y + e.y : y, ew, eh, l);
       if (frame) spans.push([e.y, e.y + eh]);
@@ -1245,7 +1245,7 @@ export class SpecPage {
       const size = e.fontSize ?? 11;
       const line = (firstPt(specMd(s), size, w - (bul ? (size * 1.3) / 72 : 0), this.metrics) * 1.2) / 72;
       const d = my + mh / 2 - (y + line / 2);
-      if (my >= y + line || pyRound(Math.abs(d), 2) <= 0.02) continue;
+      if (my >= y + line || roundHalfEven(Math.abs(d), 2) <= 0.02) continue;
       const fix = ([["text の", e.y + d], ["印の", me.y - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");
       this.warns.push(`${l}（text）: 左の ${ml}（${me.type}）と中心が ${fixed(Math.abs(d))} in ずれる（印が${d > 0 ? "下" : "上"}）。`
         + `${fix} にする（印と文字を list の項目にすれば、印の中心が 1 行目にそろう）`);
@@ -1258,7 +1258,7 @@ export class SpecPage {
       if (!filled) continue;
       const ins = this.placed.filter((p) => p[1] !== loc && rectIn(p[2], r));
       if (ins.length === 1 && ins[0]![4])
-        throw new OdError(`${ins[0]![1]}（text）: ${loc} の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）`);
+        throw new KumuError(`${ins[0]![1]}（text）: ${loc} の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）`);
     }
   }
 
@@ -1267,7 +1267,7 @@ export class SpecPage {
     if (kind === "icon" || kind === "num") [w, h] = [this.fixedW(e)!, this.measure(e, 0, loc)];
     const i = e.id;
     if (i !== undefined && i !== null) {
-      if (this.ids.has(i)) throw new OdError(`${loc}: id「${i}」が 2 つある`);
+      if (this.ids.has(i)) throw new KumuError(`${loc}: id「${i}」が 2 つある`);
       this.ids.set(i, [x, y, w, h]);
       this.idLoc.set(i, loc);
       if ((CONNECT as readonly string[]).includes(kind) && (kind !== "text" || truth(e.backgroundColor) || truth(e.borderColor))
@@ -1275,7 +1275,7 @@ export class SpecPage {
     }
     const fill = e.backgroundColor ?? null;
     if ((kind === "text" || kind === "tag") && truth(fill) && has(e, "color"))
-      throw new OdError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら ***…*** と書く`);
+      throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら ***…*** と書く`);
     const ground = fill || (kind === "text" ? this.bg : null); // 文字の下の地
     const [on, emph] = onGround(ground).map((c) => specColor(c)) as [string, string];
     if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
@@ -1329,11 +1329,11 @@ export class SpecPage {
       return this.emit("text", loc, e, { x, y, w, h, parts, size: 11, valign: "MIDDLE", spacing: 110, gap: 2, pad: STAT_PAD, align: ALIGN[e.align ?? "left"], ...kw, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
     }
     if (kind === "card") {
-      if ((e.align || e.valign) && !this.mark(e)) throw new OdError(`${loc}（card）: align・valign は、印（icon・num・image）のあるカードで使う`);
+      if ((e.align || e.valign) && !this.mark(e)) throw new KumuError(`${loc}（card）: align・valign は、印（icon・num・image）のあるカードで使う`);
       const colors = { fill: specColor(e.backgroundColor ?? "CARD"), line: specColor(e.borderColor ?? ((e.backgroundColor ?? "CARD") === "CARD" ? "RULE" : null)), ...this.cardEdge(e) };
       const sizes = Object.fromEntries(([["fontSize", "size"], ["titleFontSize", "head_size"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])); // 書いたときだけ渡す
       if (has(e, "itemPitch")) {
-        if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new OdError(`${loc}（card）: itemPitch は items と使い、items に記法を書かない`);
+        if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new KumuError(`${loc}（card）: itemPitch は items と使い、items に記法を書かない`);
         this.index.push([loc, (e.title || "") + (e.items as string[][]).map(([a, b]) => a! + b!).join("")]);
         return this.emit("card", loc, e, { x, y, w, h, head: e.title ?? null, items: (e.items as string[][]).map((t) => [...t]), step: e.itemPitch, ...colors, ...sizes });
       }
@@ -1357,7 +1357,7 @@ export class SpecPage {
     if (kind === "icon") return this.emit("icon", loc, e, { name: e.icon, x, y, size: w, color: this.env.hexOf(specColor(e.color ?? "TEXT")) });
     if (kind === "num") return this.emit("num", loc, e, { n: e.num, cx: x + w / 2, cy: y + h / 2, size: e.size ?? "medium", fill: specColor(e.backgroundColor ?? "RED"), ...(has(e, "shape") ? { shape: deckShape(e.shape) } : {}) });
     if (kind === "box") {
-      if (h <= 0) throw new OdError(`${loc}（box）: h がない（row・grid の中なら行の高さになる）`);
+      if (h <= 0) throw new KumuError(`${loc}（box）: h がない（row・grid の中なら行の高さになる）`);
       return this.emit("box", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? null), dash: e.dash ?? false, weight: e.borderWidth ?? null,
         ...outline(e, w, h) });
     }
@@ -1422,18 +1422,18 @@ export class SpecPage {
       const at = v.lastIndexOf(".");
       const i = v.slice(0, at), side = v.slice(at + 1);
       if (!has(SITE, side))
-        throw new OdError(this.ids.has(i) ? `${loc}（arrow）.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`
+        throw new KumuError(this.ids.has(i) ? `${loc}（arrow）.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`
           : `${loc}（arrow）.${k}: id「${v}」の部品がない（このページにあるもの: ${[...this.ids.keys()].join("・") || "なし"}）`);
       return [i, side];
     };
     const end = (v: unknown, k: string): R => {
       if (Array.isArray(v)) {
         if (bounds && !(0 <= v[0] && v[0] <= bounds[0] + 0.01 && 0 <= v[1] && v[1] <= bounds[1] + 0.01))
-          throw new OdError(`${loc}（arrow）.${k}: ${show(v)} は frame の外（ページの左上から、点は ${fixed(origin[0] + v[0])}, ${fixed(origin[1] + v[1])} in、`
+          throw new KumuError(`${loc}（arrow）.${k}: ${show(v)} は frame の外（ページの左上から、点は ${fixed(origin[0] + v[0])}, ${fixed(origin[1] + v[1])} in、`
             + `frame は左端 ${fixed(origin[0])} in・上端 ${fixed(origin[1])} in・右端 ${fixed(origin[0] + bounds[0])} in・下端 ${fixed(origin[1] + bounds[1])} in）`);
         return [origin[0] + v[0], origin[1] + v[1], 0, 0];
       }
-      if (!this.ids.has(v as string)) throw new OdError(`${loc}（arrow）.${k}: id「${showText(v)}」の部品がない（このページにあるもの: ${[...this.ids.keys()].join("・") || "なし"}）`);
+      if (!this.ids.has(v as string)) throw new KumuError(`${loc}（arrow）.${k}: id「${showText(v)}」の部品がない（このページにあるもの: ${[...this.ids.keys()].join("・") || "なし"}）`);
       return this.ids.get(v as string)!;
     };
     const [fa, sa] = split(e.from, "from"), [fb, sb] = split(e.to, "to");
@@ -1446,15 +1446,15 @@ export class SpecPage {
     const route = e.route ?? "straight", off = e.offset ?? 0, sided = Boolean(sa || sb);
     let bent = route === "bent", elbow = false;
     const strs = typeof fa === "string" && typeof fb === "string";
-    if (sided && !strs) throw new OdError(`${loc}（arrow）: 辺を書いた矢印は、両端を id にする（[x, y] の点には辺がない。点まで引くなら、辺を書かない）`);
-    if (sided && !(sa && sb)) throw new OdError(`${loc}（arrow）: 辺は両端に書く（from は「${showText(e.from)}」、to は「${showText(e.to)}」。片方だけでは、もう片方の辺が決まらない）`);
-    if (sided && has(e, "route")) throw new OdError(`${loc}（arrow）.route: 両端に辺を書いたら route は書かない（線の形は辺から決まる。直交する辺は 1 回、向き合う辺は 2 回折れる）`);
-    if (off && (route !== "straight" || sided || !strs)) throw new OdError(`${loc}（arrow）.offset: 線をずらすのは、両端を id で指したまっすぐの矢印だけ（折れ線、辺を書いた端、[x, y] の端には書けない）`);
-    if (has(e, "depth") && !(sided && sa === sb)) throw new OdError(`${loc}（arrow）.depth: 深さは U 字の矢印（両端に同じ向きの辺を書いたもの。"a.bottom" から "b.bottom" など）だけに書ける`);
+    if (sided && !strs) throw new KumuError(`${loc}（arrow）: 辺を書いた矢印は、両端を id にする（[x, y] の点には辺がない。点まで引くなら、辺を書かない）`);
+    if (sided && !(sa && sb)) throw new KumuError(`${loc}（arrow）: 辺は両端に書く（from は「${showText(e.from)}」、to は「${showText(e.to)}」。片方だけでは、もう片方の辺が決まらない）`);
+    if (sided && has(e, "route")) throw new KumuError(`${loc}（arrow）.route: 両端に辺を書いたら route は書かない（線の形は辺から決まる。直交する辺は 1 回、向き合う辺は 2 回折れる）`);
+    if (off && (route !== "straight" || sided || !strs)) throw new KumuError(`${loc}（arrow）.offset: 線をずらすのは、両端を id で指したまっすぐの矢印だけ（折れ線、辺を書いた端、[x, y] の端には書けない）`);
+    if (has(e, "depth") && !(sided && sa === sb)) throw new KumuError(`${loc}（arrow）.depth: 深さは U 字の矢印（両端に同じ向きの辺を書いたもの。"a.bottom" から "b.bottom" など）だけに書ける`);
     const boxed = Boolean(a && b);
     if (off) a = b = null; // ずらした線は図形につながない
     if ((bent || sided) && !(a && b))
-      throw new OdError(`${loc}（arrow）${sided ? "" : ".route"}: ${sided ? "辺を書いた矢印" : "折れ線（bent）"}は、`
+      throw new KumuError(`${loc}（arrow）${sided ? "" : ".route"}: ${sided ? "辺を書いた矢印" : "折れ線（bent）"}は、`
         + "両端を id でつなげる部品（card・code・box・tag・stat と、塗りか枠線のある text。shape は四角か角丸）に引く");
     const pa = (aw || ah) && !boxed ? ARROW_PAD : 0, pb = (bw || bh) && !boxed ? ARROW_PAD : 0;
     let sites: [string, string] | null = null;
@@ -1469,10 +1469,10 @@ export class SpecPage {
       sites = [sa!, sb!];
       const toward: Record<string, Pt> = { right: [1, 0], left: [-1, 0], bottom: [0, 1], top: [0, -1] };
       if (toward[sa!]![0] * (x2 - x1) + toward[sa!]![1] * (y2 - y1) < 0.01)
-        throw new OdError(`${loc}（arrow）.from: 出る辺 ${sa} が相手を向いていない（相手の入る点は、始めの箱の${around(x2, y2, ax, ay, aw, ah)}にある。`
+        throw new KumuError(`${loc}（arrow）.from: 出る辺 ${sa} が相手を向いていない（相手の入る点は、始めの箱の${around(x2, y2, ax, ay, aw, ah)}にある。`
           + "その向きの辺にするか、0.01 in より離す）");
       if (toward[sb!]![0] * (x1 - x2) + toward[sb!]![1] * (y1 - y2) < 0.01)
-        throw new OdError(`${loc}（arrow）.to: 入る辺 ${sb} が始めの箱を向いていない（始めの出る点は、相手の箱の${around(x1, y1, bx, by, bw, bh)}にある。`
+        throw new KumuError(`${loc}（arrow）.to: 入る辺 ${sb} が始めの箱を向いていない（始めの出る点は、相手の箱の${around(x1, y1, bx, by, bw, bh)}にある。`
           + "その向きの辺にするか、0.01 in より離す）");
       elbow = LR.includes(sa!) !== LR.includes(sb!);
       bent = !elbow;
@@ -1480,17 +1480,17 @@ export class SpecPage {
     else if (bx >= ax + aw || ax >= bx + bw) { // 左右に離れている
       [y1, y2] = [ay + ah / 2 + off, by + bh / 2 + off];
       [x1, x2] = bx >= ax + aw ? [ax + aw + pa, bx - pb] : [ax - pa, bx + bw + pb];
-      if (off && !(ay < y1 && y1 < ay + ah && by < y2 && y2 < by + bh)) throw new OdError(`${loc}（arrow）.offset: ${show(e.offset)} in ずらすと、線の端が箱の上下の外に出る（箱の高さの半分より小さくする）`);
+      if (off && !(ay < y1 && y1 < ay + ah && by < y2 && y2 < by + bh)) throw new KumuError(`${loc}（arrow）.offset: ${show(e.offset)} in ずらすと、線の端が箱の上下の外に出る（箱の高さの半分より小さくする）`);
       sites = bx >= ax + aw ? ["right", "left"] : ["left", "right"];
     } else if (by >= ay + ah || ay >= by + bh) {
       [x1, x2] = [ax + aw / 2 + off, bx + bw / 2 + off];
       [y1, y2] = by >= ay + ah ? [ay + ah + pa, by - pb] : [ay - pa, by + bh + pb];
-      if (off && !(ax < x1 && x1 < ax + aw && bx < x2 && x2 < bx + bw)) throw new OdError(`${loc}（arrow）.offset: ${show(e.offset)} in ずらすと、線の端が箱の左右の外に出る（箱の幅の半分より小さくする）`);
+      if (off && !(ax < x1 && x1 < ax + aw && bx < x2 && x2 < bx + bw)) throw new KumuError(`${loc}（arrow）.offset: ${show(e.offset)} in ずらすと、線の端が箱の左右の外に出る（箱の幅の半分より小さくする）`);
       sites = by >= ay + ah ? ["bottom", "top"] : ["top", "bottom"];
-    } else throw new OdError(`${loc}（arrow）: 両端の部品が重なっているので引けない`);
+    } else throw new KumuError(`${loc}（arrow）: 両端の部品が重なっているので引けない`);
     if (bent) { // Google は幅か高さが 0 の折れ線を作れない
       const [along, across] = LR.includes(sites![0]) ? [Math.abs(x1 - x2), Math.abs(y1 - y2)] : [Math.abs(y1 - y2), Math.abs(x1 - x2)];
-      if (along < 0.01) throw new OdError(`${loc}（arrow）.route: 折れ線（bent）の線に 0.01 in より短い区間ができる（箱の間が狭い）。箱を離すか、まっすぐの矢印にする`);
+      if (along < 0.01) throw new KumuError(`${loc}（arrow）.route: 折れ線（bent）の線に 0.01 in より短い区間ができる（箱の間が狭い）。箱を離すか、まっすぐの矢印にする`);
       if (across < 0.01) bent = false; // 中央がそろった箱の折れ線は、まっすぐ引く
     }
     if (bent && route === "bent") {
@@ -1526,12 +1526,12 @@ export class SpecPage {
 
   /** 引いた矢印の折れ点 pts を tangles に渡し、札を置く。 */
   lineMarks(e: Obj, loc: string, pts: Pt[], fa: unknown, fb: unknown, color: string): void {
-    if (has(e, "labelSide") && !has(e, "label")) throw new OdError(`${loc}（arrow）.labelSide: label がない`);
+    if (has(e, "labelSide") && !has(e, "label")) throw new KumuError(`${loc}（arrow）.labelSide: label がない`);
     const lab = has(e, "label") ? `${loc}.label` : null, nm = has(e, "num") ? `${loc}.num` : null;
     this.lines.push([loc, pts, e.arrowhead ?? true, new Set([fa, fb].filter((v): v is string => typeof v === "string").map((v) => this.idLoc.get(v)!)), lab, nm]);
     const half = Math.floor(pts.length / 2);
     if (has(e, "num")) { // 番号の丸と札は、ほかの矢印をすべて引いてから置く
-      if (e.num > 99) throw new OdError(`${loc}（arrow）.num: ${show(e.num)} は丸に収まらない（2 桁まで）`);
+      if (e.num > 99) throw new KumuError(`${loc}（arrow）.num: ${show(e.num)} は丸に収まらない（2 桁まで）`);
       this.numbered.push([e, loc, pts, color]);
       const [[px, py], [qx, qy]] = [pts.at(half - 1)!, pts[half]!];
       const mx = (px + qx) / 2, my = (py + qy) / 2, rad = NUM.xsmall![0] / 2, flat = Math.abs(qx - px) >= Math.abs(qy - py);
@@ -1622,7 +1622,7 @@ export class SpecPage {
       return a1 > span[0] + 0.01 && a0 < span[1] - 0.01;
     };
     if (Math.abs(flat ? p1[0] - p2[0] : p1[1] - p2[1]) < 0.01)
-      throw new OdError(`${loc}（arrow）: 両端の点が辺に沿って同じ位置なので、U 字にならない（両端の箱を辺に沿ってずらすか、向き合う辺にする）`);
+      throw new KumuError(`${loc}（arrow）: 両端の点が辺に沿って同じ位置なので、U 字にならない（両端の箱を辺に沿ってずらすか、向き合う辺にする）`);
     if (has(e, "label")) e = { ...e, labelSide: e.labelSide ?? side }; // 札は既定で U 字の外
     const ends = new Set([this.idLoc.get(fa), this.idLoc.get(fb)]);
     const grow = (r: Rect, m: number): Rect => [r[0] - m, r[1] - m, r[2] + 2 * m, r[3] + 2 * m];
@@ -1655,7 +1655,7 @@ export class SpecPage {
     const [q1, q2, lab] = shape(depth);
     for (const [[p, q], z] of [[[p1, q1], fb], [[p2, q2], fa]] as [[Pt, Pt], string][])
       if (segHits(p, q, this.ids.get(z)!))
-        throw new OdError(`${loc}（arrow）: U 字の${flat ? "縦" : "横"}の区間が「${z}」の上を通る（両端の箱が ${side} の向きに重なっている）。出る辺か入る辺を変える`);
+        throw new KumuError(`${loc}（arrow）: U 字の${flat ? "縦" : "横"}の区間が「${z}」の上を通る（両端の箱が ${side} の向きに重なっている）。出る辺か入る辺を変える`);
     const reach = Math.max(depth, lab ? far(lab) : depth);
     for (const [l, r] of [...holders, ...(bounds ? [["frame", [origin[0], origin[1], bounds[0], bounds[1]]] as [string, Rect]] : [])]) {
       const over = reach - far(r);
@@ -1675,7 +1675,7 @@ export class SpecPage {
   arrowLabel(e: Obj, loc: string, mx: number, my: number, flat: boolean, r = 0, put = true): R {
     const side: string = e.labelSide ?? (flat ? "top" : "right");
     if (TB.includes(side) !== flat)
-      throw new OdError(`${loc}（arrow）.labelSide: ${side} は${flat ? "縦" : "横"}の線の置き場所。札を置く区間は${flat ? "横" : "縦"}の線なので、`
+      throw new KumuError(`${loc}（arrow）.labelSide: ${side} は${flat ? "縦" : "横"}の線の置き場所。札を置く区間は${flat ? "横" : "縦"}の線なので、`
         + `${flat ? "top か bottom" : "left か right"}にする`);
     const t = { type: "text", text: e.label, color: "SUB", align: ({ top: "center", bottom: "center", left: "right", right: "left" } as Record<string, string>)[side] };
     const lw = specTextW(specMd(e.label, RED_TEXT, loc), 11, false, false, this.metrics) + 0.06;
@@ -1708,10 +1708,10 @@ export class SpecPage {
       if (has(e, "labelSide")) {
         const want = TB.includes(e.labelSide);
         if (order.length && !(order = order.filter((i) => flat[i] === want)).length)
-          throw new OdError(`${loc}（arrow）.labelSide: ${e.labelSide} は${want ? "横" : "縦"}の線の置き場所だが、この矢印に${want ? "横" : "縦"}の区間がない。`
+          throw new KumuError(`${loc}（arrow）.labelSide: ${e.labelSide} は${want ? "横" : "縦"}の線の置き場所だが、この矢印に${want ? "横" : "縦"}の区間がない。`
             + `${want ? "left か right" : "top か bottom"}にする`);
       }
-      if (!order.length) throw new OdError(`${loc}（arrow）.num: 線の長さが 0 なので番号を置けない（両端を離す）`);
+      if (!order.length) throw new KumuError(`${loc}（arrow）.num: 線の長さが 0 なので番号を置けない（両端を離す）`);
       const lines = this.lines.filter(([l]) => l !== loc).flatMap(([, ps]) => pairs(ps));
       const rings = this.placed.filter(([kind, , , , , el]) => kind === "num" && (el.shape ?? "ellipse") === "ellipse").map(([, , rc]) => [[rc[0] + rc[2] / 2, rc[1] + rc[3] / 2], rc[3] / 2] as [Pt, number]);
       const names = new Set(this.lines.map((ln) => ln[4]).filter((lab): lab is string => !!lab)); // 矢印の札の場所

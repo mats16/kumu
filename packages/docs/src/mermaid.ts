@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { MERMAID_SCALE } from "./doc.ts";
 import type { Theme } from "./theme.ts";
 
@@ -41,9 +41,9 @@ export function mermaidPng(code: string, t: Theme, base: string): string {
     // 初めては mermaid-cli と Chrome を取ってくるので長い（約 100 秒）。止まったままにしない
     const r = spawnSync("npx", ["-y", MERMAID_CLI, "-i", src, "-o", png, "-s", String(MERMAID_SCALE), "-b", "white", "-c", conf, "-q"], { encoding: "utf8", timeout: 900_000 });
     if (r.error && (r.error as NodeJS.ErrnoException).code === "ENOENT")
-      throw new OdError("mermaid の図を描くには Node.js が要る（npx で mermaid-cli を取ってくる。初めては数分かかる）。Node.js を入れるか、図を画像にして ![題](画像) で置く");
-    if (r.error) throw new OdError(`mermaid の図を 15 分で描けなかった（npx が mermaid-cli か Chrome を取ってこられない）。回線を確かめて組み直す:\n${code}`);
-    if (r.status || !existsSync(png)) throw new OdError(`mermaid の図を描けなかった（書き方の誤りか、mermaid-cli が動かない）:\n${code}\n${(r.stderr || r.stdout).trim().slice(-800)}`);
+      throw new KumuError("mermaid の図を描くには Node.js が要る（npx で mermaid-cli を取ってくる。初めては数分かかる）。Node.js を入れるか、図を画像にして ![題](画像) で置く");
+    if (r.error) throw new KumuError(`mermaid の図を 15 分で描けなかった（npx が mermaid-cli か Chrome を取ってこられない）。回線を確かめて組み直す:\n${code}`);
+    if (r.status || !existsSync(png)) throw new KumuError(`mermaid の図を描けなかった（書き方の誤りか、mermaid-cli が動かない）:\n${code}\n${(r.stderr || r.stdout).trim().slice(-800)}`);
     mkdirSync(join(base, MERMAID_DIR), { recursive: true });
     copyFileSync(png, abs + ".tmp"); // 同じフォルダで置き換える（途中で止まっても、壊れた PNG を描いたものとして残さない）
     renameSync(abs + ".tmp", abs);

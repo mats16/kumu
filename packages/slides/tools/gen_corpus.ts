@@ -5,7 +5,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "../src/raster.ts";
 import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
@@ -16,10 +16,10 @@ import { specMd } from "../src/spec/md.ts";
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
 const { values } = parseArgs({ options: { seed: { type: "string", default: "1" }, pages: { type: "string", default: "21" }, out: { type: "string" } } });
-if (!values.out) throw new OdError("--out で空の出力先を指定する");
+if (!values.out) throw new KumuError("--out で空の出力先を指定する");
 const OUT = join(ROOT, values.out!), PAGES = Number(values.pages), SEED = Number(values.seed);
 mkdirSync(OUT, { recursive: true });
-if (readdirSync(OUT).length) throw new OdError(`出力先は空のフォルダを指定する: ${OUT}`);
+if (readdirSync(OUT).length) throw new KumuError(`出力先は空のフォルダを指定する: ${OUT}`);
 
 // mulberry32。種が同じなら同じ見本になる
 let s = SEED >>> 0;

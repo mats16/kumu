@@ -1,26 +1,23 @@
 {
-  "name": "kumu",
+  "name": "@kumu/slides",
   "version": "0.3.2",
   "private": true,
   "description": "Compile declarative slide JSON into local SVG/WebP/HTML and Google Slides",
   "repository": { "type": "git", "url": "git+https://github.com/mats16/kumu.git", "directory": "packages/slides" },
   "type": "module",
-  "bin": {
-    "kumu": "./src/cli.ts"
-  },
   "exports": {
     ".": "./src/index.ts",
+    "./cli": "./src/cli.ts",
     "./compile": "./src/compile-deck.ts",
-    "./viewer": "./src/viewer.ts",
-    "./google": "./src/google/index.ts"
+    "./viewer": "./src/viewer.ts"
   },
   "imports": {
     "#host": { "browser": "./src/host-browser.ts", "default": "./src/host.ts" }
   },
   "dependencies": {
     "@jsquash/webp": "^1.5.0",
-    "kumu-core": "workspace:*",
-    "@resvg/resvg-wasm": "^2.6.2",
-    "pptxgenjs": "4.0.1"
+    "@kumu/core": "workspace:*",
+    "@kumu/google": "workspace:*",
+    "@resvg/resvg-wasm": "^2.6.2"
   }
 }

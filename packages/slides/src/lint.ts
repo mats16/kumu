@@ -1,13 +1,15 @@
 // 組んだデッキ（presentations.get の形）の点検。規則の一覧は skills/kumu-slides/references/lint.md、作りは docs/lint.md。
 // 規則は 3 層に分ける: json（JSON の文と組み方で決まる）、layout（scene の行と位置で決まる。描く形式によらない）、google（保存したデッキの状態）。
 // 手元のデッキ（localJson）には json・layout を、Google のデッキには 3 層ともかける。結果はデータ（Diagnostic）で返し、CLI と viewer が同じものを見せる。
-import { CLASSIFICATION, COPYRIGHT_PT, FONT, MONO_DEFAULT } from "kumu-core/brand";
-import { contrast, lum } from "kumu-core/color";
-import type { Metrics } from "kumu-core/font";
-import { chars, pyRound, strip } from "kumu-core/py";
-import { createTextMetrics, type TextMetrics } from "kumu-core/text";
-import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "kumu-core/textlint";
-import { EMU, INSET } from "./consts.ts";
+import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
+import { contrast, lum } from "@kumu/core/color";
+import type { Metrics } from "@kumu/core/font";
+import { codePoints, roundHalfEven, strip } from "@kumu/core/py";
+import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
+import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "@kumu/core/textlint";
+import { COPYRIGHT_PT, EMU, INSET } from "./consts.ts";
+
+const CLASSIFICATION = /\s*｜\s*(?:Internal Only|Confidential)\s*$/i;
 import { BUILTIN, COVER_TITLE_GAP, FOOTER, footerFrames, LEAD_AT, SECTION_TITLE_GAP, TITLE_GAP, layoutDefs, snap, type LayoutDefs } from "./layouts.ts";
 import { PAGE_HASH } from "./google/build.ts";
 import { flatten, mag, noteText, PAGE_KEY, pageKey, paras, ptext } from "./google/notes.ts";
@@ -156,10 +158,10 @@ const MIN_PT = 11, FIG_MIN_PT = MIN_PT - 2, BIG_NUM_PT = 28, DIVIDER_MIN = 12, C
 const THIN = 0.05 * EMU, AXIS_GAP = 0.2 * EMU;
 const PAGE_W = 12192000, PAGE_H = 6858000;
 
-const cut = (s: string, n: number): string => chars(s).slice(0, n).join("");
+const cut = (s: string, n: number): string => codePoints(s).slice(0, n).join("");
 /** 不透明度 a の色 top を、色 under の上に重ねた色（sRGB の成分ごと。Slides と SVG と同じ） */
 const blend = (top: string, under: string, a: number): string =>
-  [0, 2, 4].map((i) => pyRound(a * parseInt(top.slice(i, i + 2), 16) + (1 - a) * parseInt(under.slice(i, i + 2), 16)).toString(16).toUpperCase().padStart(2, "0")).join("");
+  [0, 2, 4].map((i) => roundHalfEven(a * parseInt(top.slice(i, i + 2), 16) + (1 - a) * parseInt(under.slice(i, i + 2), 16)).toString(16).toUpperCase().padStart(2, "0")).join("");
 const f2 = (v: number): string => v.toFixed(2);
 const size = (st: Dict): number | undefined => st.fontSize?.magnitude;
 type Box = number[];
@@ -238,7 +240,7 @@ class Lines {
     for (const l of lines) for (const q of l.pieces) {
       if (!q.text.trim()) continue;
       if (q.family !== family(q.st)) return `「${cut(q.text, 10)}」を ${family(q.st)} にない字としてほかの書体（${q.family}）で描く`;
-      const missing = chars(q.text).find((c) => /\S/u.test(c) && !this.faces.has(c, q.family, q.weight));
+      const missing = codePoints(q.text).find((c) => /\S/u.test(c) && !this.faces.has(c, q.family, q.weight));
       if (missing) return `字「${missing}」を ${q.family} の書体のファイルで測れず、字幅を見積もっている`;
       if (!VERIFIED.has(q.family)) return `書体 ${q.family} の行を Google で確かめていない`;
     }
@@ -442,7 +444,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
           const raw = para[1].filter(([, st]) => st.fontFamily !== mono).map(([c]) => c).join("");
           const ob = /\v\s*[（「『]/u.exec(raw);
           if (ob) {
-            const a = chars(raw.slice(0, ob.index)).length, z = a + chars(ob[0]).length, rc = chars(raw);
+            const a = codePoints(raw.slice(0, ob.index)).length, z = a + codePoints(ob[0]).length, rc = codePoints(raw);
             hit("json/open-bracket", i, `<br> のすぐ後の行頭に全角の開き括弧「${rc.slice(Math.max(0, a - 12), z + 12).join("").replaceAll("\v", "⏎")}」。括弧の前で改行せず、括弧の後か句読点で改行する`, e.objectId);
           }
           if (!dark.at(-1) && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)

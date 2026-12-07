@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { loadDeck, type LoadOpts } from "./engine.ts";
 import { parseJson } from "./spec/json.ts";
 import { isDict, specPromoteRaw } from "./spec/schema.ts";
@@ -17,12 +17,12 @@ function rawFile(input: string): { path: string; id: string } {
     let normalized: string | undefined;
     try { normalized = realpathSync.native(path); } catch { /* 正規化先が存在しないこともある */ }
     if (requested !== normalized)
-      throw new OdError(`${input}: パスを正規化すると参照先が変わるので、書き換えなかった。実際のファイル ${requested} を指定する`);
+      throw new KumuError(`${input}: パスを正規化すると参照先が変わるので、書き換えなかった。実際のファイル ${requested} を指定する`);
     const stat = statSync(input, { bigint: true });
     return { path, id: `${stat.dev}:${stat.ino}` };
   } catch (e) {
-    if (e instanceof OdError) throw e;
-    throw new OdError(`${input}: 読めない（${(e as Error).message}）`);
+    if (e instanceof KumuError) throw e;
+    throw new KumuError(`${input}: 読めない（${(e as Error).message}）`);
   }
 }
 
@@ -39,13 +39,13 @@ export async function upgradeRaw(paths: string[], o: LoadOpts, say: (s: string) 
       sources[path] = readFileSync(input, "utf8");
       value = parseJson(sources[path]);
     } catch (e) {
-      throw new OdError(`${input}: 読めない（${(e as Error).message}）`);
+      throw new KumuError(`${input}: 読めない（${(e as Error).message}）`);
     }
     inputs.set(path, id);
     if (isDict(value) && value.kind === "deck") decks.add(path);
     const n = specPromoteRaw(value), previous = targets.get(id);
     if (previous && previous.source !== sources[path])
-      throw new OdError(`${path}: 確認中に原稿が変わったので、書き換えなかった`);
+      throw new KumuError(`${path}: 確認中に原稿が変わったので、書き換えなかった`);
     counts.set(path, previous ? 0 : n);
     if (!previous) targets.set(id, { path, source: sources[path]!, next: n ? JSON.stringify(value, null, 1) + "\n" : null });
   }
@@ -70,13 +70,13 @@ export async function upgradeRaw(paths: string[], o: LoadOpts, say: (s: string) 
         if (key in virtualFiles && !(key in sources)) continue;
         const { path, id } = rawFile(file);
         if (identities.has(path) && identities.get(path) !== id)
-          throw new OdError(`${path}: 確認中に参照先が変わったので、書き換えなかった`);
+          throw new KumuError(`${path}: 確認中に参照先が変わったので、書き換えなかった`);
         identities.set(path, id);
         ids.add(id);
         const target = targets.get(id);
         if (!target) continue;
         if (readFileSync(file, "utf8") !== target.source)
-          throw new OdError(`${file}: 確認中に原稿が変わったので、書き換えなかった`);
+          throw new KumuError(`${file}: 確認中に原稿が変わったので、書き換えなかった`);
         snapshots.set(path, target.source);
         beforeFiles[path] = target.source;
         afterFiles[path] = target.next ?? target.source;
@@ -90,17 +90,17 @@ export async function upgradeRaw(paths: string[], o: LoadOpts, say: (s: string) 
     for (const [path, id] of inputs) if (!decks.has(path) && !covered.has(id)) roots.push(path);
     const checked = new Set(roots.flatMap((path) => [...physical.get(path)!]));
     for (const [id, target] of targets) if (target.next !== null && !checked.has(id))
-      throw new OdError(`${target.path}: 検証するデッキを特定できないので、書き換えなかった`);
+      throw new KumuError(`${target.path}: 検証するデッキを特定できないので、書き換えなかった`);
     for (const path of roots) {
       const before = await loadDeck(path, { ...o, run: "r0", files: beforeFiles });
       const after = await loadDeck(path, { ...o, run: "r0", files: afterFiles });
       if (!isDeepStrictEqual([after.requests, after.deck.images], [before.requests, before.deck.images]))
-        throw new OdError(`${path}: raw を形のキーに書き換えると組む要求が変わるので、書き換えなかった`);
+        throw new KumuError(`${path}: raw を形のキーに書き換えると組む要求が変わるので、書き換えなかった`);
     }
     for (const [path, id] of identities) if (rawFile(path).id !== id)
-      throw new OdError(`${path}: 確認中に参照先が変わったので、書き換えなかった`);
+      throw new KumuError(`${path}: 確認中に参照先が変わったので、書き換えなかった`);
     for (const [path, source] of snapshots) if (readFileSync(path, "utf8") !== source)
-      throw new OdError(`${path}: 確認中に原稿が変わったので、書き換えなかった`);
+      throw new KumuError(`${path}: 確認中に原稿が変わったので、書き換えなかった`);
     for (const target of targets.values()) if (target.next !== null) writeFileSync(target.path, target.next);
   }
   for (const [path, n] of counts) say(`${path}: ${n} 個を形のキーに書き換えた`);

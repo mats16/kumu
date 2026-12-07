@@ -2,8 +2,8 @@
 // 書体を足すときは TEXT か MONO に名前を足して回す（bun packages/slides/tools/gen_fonts.ts）。
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cmap, readFont, sfnt, type Metrics } from "kumu-core/font";
-import { pyRound } from "kumu-core/py";
+import { cmap, readFont, sfnt, type Metrics } from "@kumu/core/font";
+import { roundHalfEven } from "@kumu/core/py";
 import { FONTS_DIR } from "../src/html.ts";
 import { fetchFonts } from "../src/raster.ts";
 
@@ -23,7 +23,7 @@ const metrics = async (f: string, w: number): Promise<[Metrics, Uint8Array]> => 
 };
 const widths = (m: Metrics, f: string) => ASCII.map((c) => {
   if (!(c in m.widths)) throw new Error(`${f} に「${c}」の字がない`);
-  return Math.round(pyRound(m.widths[c]! / m.upem, 2) * 100);
+  return Math.round(roundHalfEven(m.widths[c]! / m.upem, 2) * 100);
 });
 /** かなが全部あり、漢字が常用漢字の数（2,136）以上あれば、和文を描ける */
 const japanese = (data: Uint8Array): boolean => {
@@ -34,7 +34,7 @@ const japanese = (data: Uint8Array): boolean => {
 
 const text: Record<string, [boolean, number[], number[]]> = {};
 const vertical: Record<string, [number, number]> = {};
-const box = (m: Metrics, f: string) => { vertical[f] = [pyRound(m.ascent / m.upem, 4), pyRound(m.descent / m.upem, 4)]; };
+const box = (m: Metrics, f: string) => { vertical[f] = [roundHalfEven(m.ascent / m.upem, 4), roundHalfEven(m.descent / m.upem, 4)]; };
 for (const f of TEXT) {
   const [m, data] = (await metrics(f, 400))!;
   box(m, f);
@@ -47,7 +47,7 @@ for (const f of MONO) {
   box(m, f);
   const ws = new Set(ASCII.map((c) => m.widths[c]));
   if (ws.size !== 1) throw new Error(`${f} は英数字の幅がそろっていない（等幅でない）`);
-  mono[f] = Math.round(pyRound(m.widths["0"]! / m.upem, 3) * 1000);
+  mono[f] = Math.round(roundHalfEven(m.widths["0"]! / m.upem, 3) * 1000);
 }
 
 const out = `// 生成: bun packages/slides/tools/gen_fonts.ts（手で直さない）。テーマの font・mono に書ける書体と、その字幅。

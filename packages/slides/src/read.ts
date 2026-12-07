@@ -1,7 +1,7 @@
 // 組むときに読むファイル（ページの JSON、コード、手元の画像、テーマ（とその画像）、asset）。
 // モジュールグローバル状態を持たず、VirtualFS を引数で受け取る。
 import { basename, cwd, dirname, isAbsolute, join, readFilePath, readFileSync, realpathSync, resolve, statSync } from "#host";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 
 export type FileIdentity = { entry: string; target: string };
 
@@ -19,7 +19,7 @@ export interface VirtualFS {
   identity(path: string): FileIdentity;
 }
 
-export class FileInputError extends OdError {
+export class FileInputError extends KumuError {
   readonly file: string;
   readonly where: string;
   constructor(message: string, file: string, where = file) {
@@ -204,7 +204,7 @@ export function inputFile<T>(file: string, read: () => T): T {
     return read();
   } catch (e) {
     if (e instanceof FileInputError) throw e;
-    throw new FileInputError(e instanceof OdError ? e.message : `${file}: 読めない（${e instanceof Error ? e.message : String(e)}）`, file);
+    throw new FileInputError(e instanceof KumuError ? e.message : `${file}: 読めない（${e instanceof Error ? e.message : String(e)}）`, file);
   }
 }
 

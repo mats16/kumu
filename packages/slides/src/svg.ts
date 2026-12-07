@@ -1,7 +1,7 @@
 // presentations.get の形のデッキを、1 ページずつ SVG にする（DOM もファイルもネットも使わない。node でもブラウザでも同じに動く）。
 // 行・ベースライン・字の書体は scene.ts が決め、ここは描くだけ（CLI の画像とブラウザーが同じ行になる）。
-import type { Metrics } from "kumu-core/font";
-import { chars } from "kumu-core/py";
+import type { Metrics } from "@kumu/core/font";
+import { codePoints } from "@kumu/core/py";
 import { CELL_X, CELL_Y, Faces, type Glyphs, LINE, drawSize, layoutText, paragraphs, pt, shapeTextFrame, size, tableCells, type Piece } from "./scene.ts";
 
 export { pt };
@@ -193,7 +193,7 @@ function drawText(ctx: Ctx, text: Obj | undefined, x: number, y: number, w: numb
   if (ctx.opts.frames) {
     const colors = new Set(lines.flatMap((l) => l.pieces.map((q) => ctx.color(q.st.foregroundColor?.opaqueColor) ?? dflt)));
     const uniformSize = new Set(lines.flatMap((l) => l.pieces.filter((q) => q.text.trim()).map((q) => drawSize(q.st)))).size === 1;
-    ctx.opts.frames.push({ x, y, w, h, valign: valign ?? "TOP", colors: [...colors], uniformSize, text: chars(lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()).slice(0, 20).join(""),
+    ctx.opts.frames.push({ x, y, w, h, valign: valign ?? "TOP", colors: [...colors], uniformSize, text: codePoints(lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()).slice(0, 20).join(""),
       lines: lines.filter((l) => l.pieces.some((q) => q.text.trim())).map((l) => {
         const left = x + l.indent, al = l.para.ps.alignment ?? "START";
         const x0 = al === "CENTER" ? (left + x + w - l.w) / 2 : al === "END" ? x + w - l.w : left;

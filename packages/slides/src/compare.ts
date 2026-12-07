@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { checkFonts, fontMetrics, imagePixels, pixelsToWebp, rasterPixels, sizeSvg, SIZES, type FontFile, type Pixels, type Size } from "./raster.ts";
 import { pt, toSvg, type Presentation, type ResolveImage, type TextFrame } from "./svg.ts";
 import { boxes, matchBoxes, type Box } from "./geometry.ts";
-import { defaultGoogleClient, DRIVE, SLIDES, type GoogleClient } from "./google/request.ts";
+import { defaultGoogleClient, DRIVE, SLIDES, type GoogleClient } from "@kumu/google";
 import { thumbnails, type Thumb } from "./google/thumbs.ts";
 
 // biome-ignore lint: presentations.get の JSON は形がゆるい
@@ -57,7 +57,7 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
   let p = await client.request("GET", url);
   const version = async (): Promise<string> => {
     const v = (await client.request("GET", `${DRIVE}/files/${pid}?fields=version&supportsAllDrives=true`)).version;
-    if (!v) throw new OdError("Google のデッキの版を確認できないため、画像を保存せずに止めた");
+    if (!v) throw new KumuError("Google のデッキの版を確認できないため、画像を保存せずに止めた");
     return v;
   };
   // 閲覧者には Slides の revisionId が返らないので、Drive の版で形と画像を挟む
@@ -74,7 +74,7 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
   const n = p.slides?.length ?? 0, file = (page: number) => join(o.out!, `p-${pad(page, n)}.png`);
   const pages = o.pages ?? Array.from({ length: n }, (_, i) => i + 1);
   const bad = pages.filter((page) => !Number.isInteger(page) || page < 1 || page > n);
-  if (bad.length) throw new OdError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
+  if (bad.length) throw new KumuError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
   let same = false;
   if (o.out !== undefined && existsSync(join(o.out, "presentation.json"))) {
     const old = JSON.parse(readFileSync(join(o.out, "presentation.json"), "utf8"));
@@ -87,7 +87,7 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
   const downloaded = new Map(got.map((t) => [t.page, new Uint8Array(Buffer.from(t.data, "base64"))]));
   const images = pages.map((page) => ({ page, data: downloaded.get(page) ?? new Uint8Array(readFileSync(file(page))) }));
   const after = driveVersion ? await version() : (await client.request("GET", `${SLIDES}/${pid}?fields=revisionId`)).revisionId;
-  if ((driveVersion ?? p.revisionId) !== after) throw new OdError("画像を取る間に Google のデッキが変わったため、保存せずに止めた。もう一度比べる");
+  if ((driveVersion ?? p.revisionId) !== after) throw new KumuError("画像を取る間に Google のデッキが変わったため、保存せずに止めた。もう一度比べる");
   if (o.out !== undefined) {
     mkdirSync(o.out, { recursive: true });
     // 書きかけを有効なキャッシュにせず、別のリビジョンの未取得ページを残さない
@@ -110,9 +110,9 @@ export function readReference(dir: string, pages?: number[]): Reference {
     }
   }
   const missing = pages?.filter((page) => !files.has(page)) ?? [];
-  if (missing.length) throw new OdError(`${dir} にページ ${missing.join(", ")} の Google の画像がない`);
+  if (missing.length) throw new KumuError(`${dir} にページ ${missing.join(", ")} の Google の画像がない`);
   const images = [...files].sort(([a], [b]) => a - b).map(([page, f]) => ({ page, data: new Uint8Array(readFileSync(join(dir, f))) }));
-  if (!images.length) throw new OdError(`${dir} に Google の画像（p-NN.png か p-NN.webp）がない`);
+  if (!images.length) throw new KumuError(`${dir} に Google の画像（p-NN.png か p-NN.webp）がない`);
   const f = join(dir, "presentation.json");
   return { images, presentation: existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : undefined };
 }
@@ -196,7 +196,7 @@ async function browserPixels(chrome: string, dir: string, svg: string, [w, h]: [
   await promisify(execFile)(chrome, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
     "--force-device-scale-factor=1", "--virtual-time-budget=5000", `--window-size=${w},${h}`, `--screenshot=${png}`, pathToFileURL(html).href], { timeout: 60_000 });
   const p = await imagePixels(new Uint8Array(readFileSync(png)));
-  if (p.width !== w || p.height !== h) throw new OdError(`ブラウザーの画像の大きさが違う（${p.width}×${p.height}、${w}×${h} のはず）`);
+  if (p.width !== w || p.height !== h) throw new KumuError(`ブラウザーの画像の大きさが違う（${p.width}×${p.height}、${w}×${h} のはず）`);
   return p;
 }
 
@@ -207,7 +207,7 @@ async function browserDrift(chrome: string, dir: string, svg: string): Promise<{
   writeFileSync(html, `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>svg{text-spacing-trim:space-all}</style>${svg}<script>${js}</script>`);
   const { stdout } = await promisify(execFile)(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--virtual-time-budget=5000", "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 64 << 20 });
   const m = /<pre id="kumu-drift">([^<]*)<\/pre>/.exec(stdout);
-  if (!m) throw new OdError("ブラウザーで行の幅を測れなかった");
+  if (!m) throw new KumuError("ブラウザーで行の幅を測れなかった");
   const rows: [string, number][] = JSON.parse(m[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, "\u00a0").replace(/&amp;/g, "&"));
   const [text, d] = rows.reduce((a, r) => (Math.abs(r[1]) > Math.abs(a[1]) ? r : a), ["", 0] as [string, number]);
   return { pt: Math.round(d * 100) / 100, text };
@@ -218,9 +218,9 @@ async function browserDrift(chrome: string, dir: string, svg: string): Promise<{
 export async function compare(deck: Presentation, ref: Reference, o: { fonts: FontFile[]; resolveImage?: ResolveImage; tolerance?: number; browser?: string; out?: string; warnings?: string[]; text?: boolean }): Promise<PageReport[]> {
   const n = deck.slides?.length ?? 0, tol = o.tolerance ?? TOLERANCE;
   const bad = ref.images.filter((r) => !Number.isInteger(r.page) || r.page < 1 || r.page > n);
-  if (bad.length) throw new OdError(`ページ ${bad.map((r) => r.page).join(", ")} は手元のデッキにない（${n} ページ）`);
+  if (bad.length) throw new KumuError(`ページ ${bad.map((r) => r.page).join(", ")} は手元のデッキにない（${n} ページ）`);
   const gs = ref.presentation?.slides;
-  if (gs && gs.length !== n) throw new OdError(`ページの数が違う（Google ${gs.length}、手元 ${n}）。同じ deck.json で組んだデッキと比べる`);
+  if (gs && gs.length !== n) throw new KumuError(`ページの数が違う（Google ${gs.length}、手元 ${n}）。同じ deck.json で組んだデッキと比べる`);
   const frames: TextFrame[][] = [];
   const svgs = ref.images.map((r) => {
     const fonts = new Set<string>(), fr: TextFrame[] = [];
@@ -247,7 +247,7 @@ export async function compare(deck: Presentation, ref: Reference, o: { fonts: Fo
       let marked: Rect[] = [];
       if (o.text) {
         // small・medium は字が数画素で行に分けられず、medium は Google の縮小のシャープ化で墨が太る
-        if (g.width < SIZES.large[0]) throw new OdError(`行の比較（--text）は large（幅 ${SIZES.large[0]} px）の画像で測る。ページ ${r.page} は幅 ${g.width} px`);
+        if (g.width < SIZES.large[0]) throw new KumuError(`行の比較（--text）は large（幅 ${SIZES.large[0]} px）の画像で測る。ページ ${r.page} は幅 ${g.width} px`);
         const bare = await rasterPixels(bareSvg(svgs[k]!), { size, fonts: o.fonts });
         const t = textLines(g, local, bare, frames[k]!, [g.width / vw, g.height / vh], mask, tol);
         Object.assign(rep.pixels, { outsideText: t.outsideText, outsideArea: t.outsideArea });

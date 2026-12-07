@@ -1,7 +1,7 @@
-// 丸め・和・文字の数え方を決まった振る舞いにする小さな部品（名前と振る舞いは Python に倣う。値の再現性のため）。
+// 丸め・和・文字の数え方を決まった振る舞いにする小さな部品。
 
-/** Python の round(x, n)。2 進の値を正確な 10 進にして、偶数への丸め（banker's rounding）で丸める。 */
-export function pyRound(x: number, n = 0): number {
+/** 2 進の値を正確な 10 進にして、偶数への丸め（round-half-even / banker's rounding）で丸める。 */
+export function roundHalfEven(x: number, n = 0): number {
   if (!Number.isFinite(x) || x === 0) return x;
   const neg = x < 0;
   const [m, e] = decompose(Math.abs(x)); // |x| = m * 2^e（m は整数）
@@ -31,31 +31,31 @@ function decompose(x: number): [bigint, number] {
   return [mant, exp - 1075];
 }
 
-/** 文字列を Python と同じ単位（コードポイント）の並びにする。 */
-export const chars = (s: string): string[] => Array.from(s);
+/** 文字列をコードポイントの並びにする（サロゲートペアを壊さない）。 */
+export const codePoints = (s: string): string[] => Array.from(s);
 
-/** Python の空白（str.isspace）。JS の \s と違い、U+FEFF を含めない。 */
+/** 空白文字（U+FEFF を含めない）。 */
 const PY_SPACE = "\\t-\\r\\x1c-\\x20\\x85\\xa0  -     　";
 export const isSpace = (c: string): boolean => new RegExp(`^[${PY_SPACE}]$`, "u").test(c);
 
-/** Python の str.isdigit()（1 字）。10 進の数字と、上付き・下付き・丸数字など Numeric_Type=Digit の字。 */
+/** 10 進の数字と、上付き・下付き・丸数字など Numeric_Type=Digit の 1 字か。 */
 export const isDigit = (c: string): boolean =>
   /^[\p{Nd}²³¹⁰⁴-⁹₀-₉①-⑨⑴-⑼⒈-⒐⓪⓵-⓽⓿❶-❾➀-➈➊-➒]$/u.test(c);
 
-/** Python の str.rstrip()（空白を右から外す）。 */
+/** 末尾の空白を外す。 */
 export const rstrip = (s: string): string => s.replace(new RegExp(`[${PY_SPACE}]+$`, "u"), "");
 
-/** Python の str.strip()。 */
+/** 前後の空白を外す。 */
 export const strip = (s: string): string => s.replace(new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "gu"), "");
 
-/** Python の sum（先頭から順に足す）。 */
+/** 先頭から順に足す。 */
 export const sum = (xs: Iterable<number>): number => {
   let t = 0;
   for (const x of xs) t += x;
   return t;
 };
 
-/** Python の math.fsum（誤差のない和）。Shewchuk のアルゴリズム（CPython と同じ）。 */
+/** 誤差のない和（Shewchuk のアルゴリズム）。 */
 export function fsum(xs: Iterable<number>): number {
   const partials: number[] = [];
   for (let x of xs) {

@@ -1,12 +1,11 @@
 // Google Docs に組む。
 // 認証・取り直し・Drive は kumu の google のものを使う。
 import { createHash } from "node:crypto";
-import { COPYRIGHT_PT, needBrand } from "kumu-core/brand";
-import { OdError } from "kumu-core/errors";
-import { canonJson } from "kumu-core/json";
-import { carry, defaultGoogleClient, del, DOCS, DRIVE, folderId, GDOCS, guard, stamp, type GoogleClient } from "kumu/google";
+import { KumuError } from "@kumu/core/errors";
+import { canonJson } from "@kumu/core/json";
+import { carry, defaultGoogleClient, del, DOCS, DRIVE, folderId, GDOCS, guard, needBrand, stamp, type GoogleClient } from "@kumu/google";
 import type { Block, Doc } from "./doc.ts";
-import type { Theme } from "./theme.ts";
+import { COPYRIGHT_PT, type Theme } from "./theme.ts";
 import { cellReqs, color, font, pt, styleReqs, T_FIELDS, P_FIELDS, tableReqs, Writer, footerText, type Req } from "./write.ts";
 
 export const STAMP = "kumu_doc_body"; // 組んだ直後の本文の指紋（guard が比べる）。revisionId は 24 時間しか有効でなく、直していないのに変わるので使わない
@@ -61,14 +60,14 @@ export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildR
   const t = doc.theme;
   const initial = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   let expected: string = initial.revisionId;
-  if (!expected) throw new OdError("Docs のリビジョンを取得できないため、書き込まずに止める");
+  if (!expected) throw new KumuError("Docs のリビジョンを取得できないため、書き込まずに止める");
   if (!o.force) await guard(did, bodyHash(initial.body), STAMP, "doc.md", { ignoredCommentIds: o.ignoredCommentIds, client });
   // 読み直したリビジョンで共同編集を追認せず、自分の書き込みの応答だけで進める。
   const send: Send = async (reqs) => {
     if (!reqs.length) return {};
     const r = await batchDoc(did, reqs, expected, client);
     const next = r.writeControl?.requiredRevisionId;
-    if (!next) throw new OdError("書き込んだリビジョンを取得できないため、ここで止める");
+    if (!next) throw new KumuError("書き込んだリビジョンを取得できないため、ここで止める");
     expected = next;
     return r;
   };
@@ -78,7 +77,7 @@ export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildR
   let carrier: string | null = null, n = 0;
   try {
     if (local.length) { // 手元の画像は、Google が読める URL（30 分で切れる）にしてから貼る
-      const [urls, fid] = await carry(local.map((x) => doc.path(x)), undefined, client);
+      const [urls, fid] = await carry(local.map((x) => doc.path(x)), { client });
       carrier = fid;
       local.forEach((x, i) => (uri[x] = urls[i]!));
     }
@@ -105,14 +104,14 @@ export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildR
   await footer(did, send, doc.name, o.copyright, t, client);
   await stamp(did, `${t.font}\t${t.mono}`, FONTS, {}, client); // 指紋（STAMP）より先に書く。途中で止まっても、指紋の新しい文書に前の書体が残らない
   const final = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
-  if (final.revisionId !== expected) throw new OdError("組んでいる間に共同編集されたため、本文の指紋を記録せずに止める");
+  if (final.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、本文の指紋を記録せずに止める");
   await stamp(did, bodyHash(final.body), STAMP, {}, client);
   return { documentId: did, url: `https://docs.google.com/document/d/${did}/edit`, blocks: doc.blocks.length, requests: n, warnings: doc.warnings.length };
 }
 
 /** 空の Google Doc を作る。名前は YYYYMMDD_ で始める。 */
 export async function newDoc(folder: string, name: string, client: GoogleClient = defaultGoogleClient): Promise<string> {
-  if (!/^\d{8}_/.test(name)) throw new OdError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
+  if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
   return (await client.request("POST", `${DRIVE}/files?supportsAllDrives=true&fields=id`, { name, mimeType: GDOCS, parents: [folderId(folder)] })).id;
 }
 

@@ -2,12 +2,11 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { ApiError } from "./auth.ts";
-import { carry, del, COMPOSER_KEY, composerChange, guard, lastComposer, stamp } from "./drive.ts";
+import { KumuError } from "@kumu/core/errors";
+import { canonJson } from "@kumu/core/json";
+import { ApiError, carry, COMPOSER_KEY, composerChange, defaultGoogleClient, del, DRIVE, guard, lastComposer, SLIDES, stamp, tempDir, user, type GoogleClient } from "@kumu/google";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
-import { canonJson } from "kumu-core/json";
-import { defaultGoogleClient, DRIVE, SLIDES, tempDir, user, type GoogleClient } from "./request.ts";
+import { svgToPng } from "../raster.ts";
 import { colorToRole } from "../spec/colors.ts";
 
 export type Req = Record<string, any>;
@@ -312,7 +311,7 @@ export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<
     } catch (e) {
       status = (e as Error).message;
     }
-    if (status === 404) throw new OdError(`アイコンがない: ${name}。名前は https://icon-sets.iconify.design/ で探す`);
+    if (status === 404) throw new KumuError(`アイコンがない: ${name}。名前は https://icon-sets.iconify.design/ で探す`);
     if (typeof status === "number" && status < 400) {
       try {
         appendFileSync(iconsOk.file, name + "\n");
@@ -369,7 +368,7 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
     const r = await client.batch(pid, reqs, force ? undefined : expected);
     if (!force) {
       const next = r.writeControl?.requiredRevisionId;
-      if (!next) throw new OdError("書き込んだリビジョンを取得できないため、ここで止める");
+      if (!next) throw new KumuError("書き込んだリビジョンを取得できないため、ここで止める");
       expected = next;
     }
   };
@@ -377,7 +376,7 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
     const driveRevision = await revision(pid, client);
     if (!force) {
       const current = await client.request("GET", `${SLIDES}/${pid}?fields=revisionId`);
-      if (current.revisionId !== expected) throw new OdError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
+      if (current.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
     }
     // Drive を先に読む。照合後に編集されても古い値だけを残し、次の guard が検出する。
     await stamp(pid, driveRevision, STAMP, done ? { [COMPOSER_KEY]: composer } : {}, client);
@@ -390,7 +389,7 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
     const p = force ? o.p : await client.request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
     if (!force) {
       expected = p.revisionId;
-      if (!expected) throw new OdError("Slides のリビジョンを取得できないため、書き込まずに止める");
+      if (!expected) throw new KumuError("Slides のリビジョンを取得できないため、書き込まずに止める");
       await guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { ignoredCommentIds: o.ignoredCommentIds, client });
     }
     x = await buildPlan(pid, deck, tools, { force, theme, only, p, checkedIcons: o.checkedIcons, client });
@@ -421,7 +420,7 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       for (const i of used) if (sha[i]! in have) urls[i] = have[sha[i]!]!;
       reused = Object.keys(urls).map(Number);
       fresh.push(...used.filter((i) => !(i in urls)));
-      if (fresh.length) carried = quiet(carry(fresh.map((i) => deck.images[i]!), o.make, client));
+      if (fresh.length) carried = quiet(carry(fresh.map((i) => deck.images[i]!), { make: o.make, rasterizeSvg: svgToPng, client }));
     }
     const tmpl = body;
     const warmed = quiet(warm(body, o.warmGet, client)); // 運ぶのと並べる（guard はもう済んでいる）
@@ -448,7 +447,7 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       const reusedUrls = new Set(reused.map((i) => urls[i]));
       if (!(bad && Number(bad[1]) < send.length && reusedUrls.has(send[Number(bad[1])]![bad[2]!]?.url))) throw e;
       client.err("前に組んだ画像の URL で組めなかったので、画像を運び直して送り直す");
-      const [got, carrier] = await carry(reused.map((i) => deck.images[i]!), o.make, client);
+      const [got, carrier] = await carry(reused.map((i) => deck.images[i]!), { make: o.make, rasterizeSvg: svgToPng, client });
       carriers.push(carrier);
       reused.forEach((i, k) => { urls[i] = got[k]!; });
       send = [...JSON.parse(fill()), ...old, ...moves];
@@ -526,13 +525,13 @@ export interface ChosenDeps {
 
 /** build・plan に渡したディスク上のファイルの、ページの名前の集合（buildPlan の only）。spotlight の base は要素のファイルも選べる。テーマはページを選ばない。 */
 export function chosen(files: string[], deck: BuildDeck, mark: string | null, deps: ChosenDeps): Set<string> {
-  if (!Object.keys(deck.pageNames).length) throw new OdError("ファイルを選んで組めるのは、ページに名前のあるデッキだけ（ファイルを渡さずに組む）");
+  if (!Object.keys(deck.pageNames).length) throw new KumuError("ファイルを選んで組めるのは、ページに名前のあるデッキだけ（ファイルを渡さずに組む）");
   const names = new Set<string>();
   const paths = new Map<string, string>();
   const actual = (file: string): string => {
     if (!paths.has(file)) {
       try { paths.set(file, realpathSync.native(file)); } catch {
-        throw new OdError(`${file}: ファイルの実体を確認できない（ファイルが存在し、読めることを確かめて、組み直す）`);
+        throw new KumuError(`${file}: ファイルの実体を確認できない（ファイルが存在し、読めることを確かめて、組み直す）`);
       }
     }
     return paths.get(file)!;
@@ -543,20 +542,20 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
     const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && actual(path) === actual(f))).map(([n]) => n);
     if (kind === "theme") {
       const want = deps.themePath(mark); // そろえるのはデッキのテーマのファイル。別のファイルを渡して違う値を当てたと思わせない
-      if (!want || resolve(f) !== resolve(want)) throw new OdError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら kumu new で作り直す）`);
+      if (!want || resolve(f) !== resolve(want)) throw new KumuError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら kumu new で作り直す）`);
     } else if (kind === "deck" || kind === "page" && !deck.pageFiles) {
       for (const n of deps.specNames(f)) if (n) names.add(n);
     } else if (kind === "page" || kind === "element" && related.length) {
-      if (!related.length) throw new OdError(`${f} は deck.json に並んでおらず、spotlight の base でもない`);
+      if (!related.length) throw new KumuError(`${f} は deck.json に並んでおらず、spotlight の base でもない`);
       for (const n of related) names.add(n);
     } else if (kind === "element") {
-      throw new OdError(`${f}: 要素のファイルを選べるのは、deck.json の spotlight の base のときだけ`);
+      throw new KumuError(`${f}: 要素のファイルを選べるのは、deck.json の spotlight の base のときだけ`);
     } else {
-      throw new OdError(`${f}: 読めないか、JSON のページ・デッキ・テーマのファイルでない（選べるのはその 3 つ）`);
+      throw new KumuError(`${f}: 読めないか、JSON のページ・デッキ・テーマのファイルでない（選べるのはその 3 つ）`);
     }
   }
   const miss = [...names].filter((n) => !(n in deck.pageNames)).sort();
-  if (miss.length) throw new OdError(`${miss.join("・")} は deck.json に並んでいない`);
+  if (miss.length) throw new KumuError(`${miss.join("・")} は deck.json に並んでいない`);
   return names;
 }
 
@@ -585,7 +584,7 @@ export async function cmdPlan(
   const force = composerChange(last, want, { force: true, only: false });
   if (force && only !== null) {
     try { composerChange(last, want, { force: true, only: true }); }
-    catch (e) { if (e instanceof OdError) screen.push(e.message); else throw e; }
+    catch (e) { if (e instanceof KumuError) screen.push(e.message); else throw e; }
   }
   const x = await buildPlan(pid, deck, tools, { force, theme, only: force ? null : only, p, client });
   return { presentationId: pid, ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),

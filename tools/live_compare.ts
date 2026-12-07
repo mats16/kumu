@@ -5,8 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { fileId, slideIds } from "../packages/slides/src/google/drive.ts";
-import { request, SLIDES } from "../packages/slides/src/google/request.ts";
+import { fileId, request, slideIds, SLIDES } from "@kumu/google";
 import { thumbnails } from "../packages/slides/src/google/thumbs.ts";
 
 /** 本文を変えず、定義された ID とその参照だけを出現順の番号にそろえる。 */

@@ -1,13 +1,13 @@
 // 版面・名前付きスタイル・色・書体。モジュールの値は書き換えず、Theme の値を作って Doc に持たせる。
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
-import { FONT, MONO_DEFAULT, RULE, TEXT, WHITE, themeFont, themeMono } from "kumu-core/brand";
-import { OdError } from "kumu-core/errors";
-import { pyRound } from "kumu-core/py";
+import { FONT, MONO_DEFAULT, RULE, TEXT, WHITE, themeFont, themeMono } from "@kumu/core/brand";
+import { KumuError } from "@kumu/core/errors";
+import { roundHalfEven } from "@kumu/core/py";
 
 export const NAVY = "1B3139", SUB = "5A6F77", PANEL = "EEEDE9"; // テーマ navy の DARK1・ACCENT5・LIGHT2。Docs にはテーマの色がない
 export const RED_TEXT = "CC2B17"; // ***赤の太字***。白の地で 4.5:1 に届く
-export const BODY_PT = 10.5, SMALL_PT = 9, CODE_PT = 9.5, COVER_PT = 30; // 本文、図表の題・出典・表の中、コード、表紙の題
+export const BODY_PT = 10.5, SMALL_PT = 9, CODE_PT = 9.5, COVER_PT = 30, COPYRIGHT_PT = 9; // 本文、図表の題・出典・表の中、コード、表紙の題、著作権表示
 export const TIGHT = 80, CODE_LS = 85; // 表の中・図表の題・出典の行間と、コードの行間（%）
 
 export type StyleName = "TITLE" | "SUBTITLE" | "HEADING_1" | "HEADING_2" | "HEADING_3" | "NORMAL_TEXT";
@@ -62,15 +62,15 @@ export type ThemeFile = {
 
 /** テーマのファイル（kind theme）を確かめて読む。書けない値は、場所を付けてまとめて止める（組む前に）。色のコントラストでは止めない（会社の文書のテンプレートの色に合わせるので）。 */
 export function readTheme(path: string): ThemeFile {
-  if (!/^[A-Za-z0-9_-]+$/.test(basename(path, extname(path)))) throw new OdError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
+  if (!/^[A-Za-z0-9_-]+$/.test(basename(path, extname(path)))) throw new KumuError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
   let o: any;
   try {
     o = JSON.parse(readFileSync(path, "utf8"));
   } catch (e) {
-    throw new OdError(`${path}: 読めない（${(e as Error).message}）`);
+    throw new KumuError(`${path}: 読めない（${(e as Error).message}）`);
   }
   if (!o || typeof o !== "object" || Array.isArray(o) || o.apiVersion !== API_VERSION || o.kind !== "theme")
-    throw new OdError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
+    throw new KumuError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
   const num = (v: unknown, pos = false) => typeof v === "number" && (pos ? v > 0 : v >= 0);
   const hex6 = (v: unknown) => typeof v === "string" && /^[0-9A-Fa-f]{6}$/.test(v);
   const isDict = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -98,7 +98,7 @@ export function readTheme(path: string): ThemeFile {
       }
     } else bad.push(`${k}: ${k === "colors" || k === "styles" ? "形が違う" : "知らないキー（description・font・mono・colors・page・margins・styles）"}`);
   }
-  if (bad.length) throw new OdError(`${path}: ` + bad.join("。"));
+  if (bad.length) throw new KumuError(`${path}: ` + bad.join("。"));
   themeFont(o), themeMono(o); // 書体の確かめ方はスライドと同じ（和文を描けない書体、リガチャのある等幅を止める）
   return o;
 }
@@ -108,7 +108,7 @@ export function loadTheme(t: ThemeFile, base: Theme = defaultTheme()): Theme {
   const c = Object.fromEntries(Object.entries(t.colors ?? {}).map(([k, v]) => [k, v.toUpperCase()]));
   const page: [number, number] = t.page ? [t.page[0], t.page[1]] : base.page;
   const [marginTb, marginLr] = t.margins ?? [base.marginTb, base.marginLr];
-  const textMm = pyRound(page[0] - 2 * marginLr, 1);
+  const textMm = roundHalfEven(page[0] - 2 * marginLr, 1);
   const out: Theme = {
     page, marginTb, marginLr, textMm, scale: textMm / 150, font: themeFont(t), mono: themeMono(t),
     head: c.HEAD ?? base.head, text: c.TEXT ?? base.text, sub: c.SUB ?? base.sub, rule: c.RULE ?? base.rule, panel: c.PANEL ?? base.panel, red: c.RED_TEXT ?? base.red,
@@ -128,8 +128,8 @@ export const themeIndex = (files: string[]): Record<string, string> => Object.fr
 
 /** 名前のテーマ。files（themeIndex）になければ、standard は既定の値、ほかは止める。 */
 export function themeNamed(name: string, files: Record<string, string>): Theme {
-  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new OdError(`テーマの名前 ${JSON.stringify(name)} は英数字と - _ だけにする（themes/docs/<名前>.json のファイルの名前）`);
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new KumuError(`テーマの名前 ${JSON.stringify(name)} は英数字と - _ だけにする（themes/docs/<名前>.json のファイルの名前）`);
   if (files[name]) return loadTheme(readTheme(files[name]));
-  if (name !== STANDARD) throw new OdError(`テーマ ${name} がない（--theme-file で ${name}.json を渡す）。kumu-docs themes が一覧を出す`);
+  if (name !== STANDARD) throw new KumuError(`テーマ ${name} がない（--theme-file で ${name}.json を渡す）。kumu-docs themes が一覧を出す`);
   return defaultTheme();
 }

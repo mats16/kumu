@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkIcons, chosen, iconsOk, pagesOf } from "../src/google/build.ts";
 import { pageKey } from "../src/google/notes.ts";
-import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "../src/google/request.ts";
+import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
 import { main } from "../src/cli.ts";
 import { renderIcon } from "../src/deck.ts";
 import { loadDeck } from "../src/engine.ts";

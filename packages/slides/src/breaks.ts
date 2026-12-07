@@ -1,7 +1,7 @@
 // CLI が Google に送る要求に、行の切れ目の改行（\v）を入れる（docs/rendering.md の「Google に改行を渡す」）。
 // Google は \v で必ず改行し、そのほかを自分の字幅で折り返す。書体のファイルで決めた行（scene.ts。Google の幅で収まる行だけを作る）の切れ目に \v を入れれば、
 // Google の行も手元の行になる。行の終わりの空白は残す（Google の中で検索したとき、語がつながったまま見つかる）。
-import type { Metrics } from "kumu-core/font";
+import type { Metrics } from "@kumu/core/font";
 import { presentationOf, type Loaded } from "./engine.ts";
 import { toSvg } from "./svg.ts";
 

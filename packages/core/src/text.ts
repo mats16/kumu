@@ -1,8 +1,8 @@
 // 字幅の見積もりと、和文の改行（文節の切れ目で \v を入れる）。
-// 文字の位置はコードポイントで数える（JS の文字列の添字は UTF-16 なので、chars() の並びで扱う）。
+// 文字の位置はコードポイントで数える（JS の文字列の添字は UTF-16 なので、codePoints() の並びで扱う）。
 import { FONT, FONT_EM, JA, MONO_DEFAULT, MONO_EM, MONO_ESTIMATE_EM } from "./brand.ts";
 import { createSegmenter, segmentText } from "./budoux.ts";
-import { chars, isDigit, isSpace, rstrip, sum } from "./py.ts";
+import { codePoints, isDigit, isSpace, rstrip, sum } from "./py.ts";
 
 /** 組むデッキの書体と文節分割をまとめる不変コンテキスト。 */
 export type TextMetrics = {
@@ -117,7 +117,7 @@ export function autoBreaks(t: string[], ws: number[], avail: number, cuts: Reado
     if (isJa(c) || inRange(c, "　", "〿") || inRange(c, "＀", "｠")) half = Math.max(half, ws[i]!);
   });
   const cap = avail - half / 2;
-  const tail = (k: number) => chars(rstrip(t.slice(0, k).join(""))).slice(-1).join("");
+  const tail = (k: number) => codePoints(rstrip(t.slice(0, k).join(""))).slice(-1).join("");
   const pick = (keepNo: boolean): number[] => {
     const ok = new Set<number>();
     const slash = t.flatMap((c, k) => (c === "／" ? [k + 1] : []));
@@ -142,7 +142,7 @@ export function autoBreaks(t: string[], ws: number[], avail: number, cuts: Reado
       const mid: number[] = [];
       for (let k = a + 1; k < b; k++) if (!(NO_HEAD + OPEN_BRACKET + " ").includes(t[k]!)) mid.push(k);
       const seg = rstrip(t.slice(a, b).join(""));
-      if (sumRange(ws, a, a + chars(seg).length) > cap) {
+      if (sumRange(ws, a, a + codePoints(seg).length) > cap) {
         const dots = mid.filter((k) => "・、".includes(t[k - 1]!));
         const pick2 = dots.length ? dots : mid.filter((k) => t[k - 1] === " " && !isDigitStr(tail(k)));
         for (const k of pick2) ok.add(k);
@@ -154,7 +154,7 @@ export function autoBreaks(t: string[], ws: number[], avail: number, cuts: Reado
     for (let i = 0; i + 1 < bounds.length; i++) {
       const a = bounds[i]!, b = bounds[i + 1]!;
       const w = sumRange(ws, a, b);
-      const fit = sumRange(ws, a, a + chars(rstrip(t.slice(a, b).join(""))).length);
+      const fit = sumRange(ws, a, a + codePoints(rstrip(t.slice(a, b).join(""))).length);
       if (fit > cap) {
         cur = flow(t, ws, avail, cur, new Set(), a, b)[1];
         wrapped = a;
@@ -163,8 +163,8 @@ export function autoBreaks(t: string[], ws: number[], avail: number, cuts: Reado
         cur = w;
       } else cur += w;
     }
-    if (starts.length && wrapped < starts[starts.length - 1]! && chars(t.slice(starts[starts.length - 1]!).join("").trim()).length <= 2) {
-      const tailLen = chars(rstrip(t.join(""))).length;
+    if (starts.length && wrapped < starts[starts.length - 1]! && codePoints(t.slice(starts[starts.length - 1]!).join("").trim()).length <= 2) {
+      const tailLen = codePoints(rstrip(t.join(""))).length;
       const lo = starts.length > 1 ? starts[starts.length - 2]! : 0, hi = starts[starts.length - 1]!;
       const c = Math.max(...[...ok].filter((k) => lo < k && k < hi), -Infinity);
       if (c !== -Infinity && sumRange(ws, c, tailLen) <= cap) starts[starts.length - 1] = c;
@@ -200,7 +200,7 @@ export function lineBreaks(t: string[], ws: number[], avail: number, metrics: Te
 
 /** 1 段落を幅 avail（in）で折り返したときの [行数, 最終行の幅 em] の見込み。 */
 export function wrapLines(s: string, avail: number, size: number, mono = false, bold = false, auto = true, metrics: TextMetrics = DEFAULT_TEXT_METRICS): [number, number] {
-  const t = chars(s);
+  const t = codePoints(s);
   const ws = t.map((c) => (emWidth(c, mono, bold, undefined, metrics) * size) / 72);
   const [n, cur] = flow(t, ws, Math.max(avail, 0.05), 0.0, auto && !mono ? new Set(lineBreaks(t, ws, avail, metrics)) : new Set());
   return [n + 1, (cur * 72) / size];
@@ -208,8 +208,8 @@ export function wrapLines(s: string, avail: number, size: number, mono = false, 
 
 /** runs（[文字, pt, 太字] の並び）の 1 段落を幅 avail（in）で折り返した行数の見込み。 */
 export function runLines(runs: [string, number, boolean][], avail: number, mono = false, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
-  const t = chars(runs.map(([c]) => c).join(""));
-  const ws = runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, mono, b, undefined, metrics) * sz) / 72));
+  const t = codePoints(runs.map(([c]) => c).join(""));
+  const ws = runs.flatMap(([c, sz, b]) => codePoints(c).map((ch) => (emWidth(ch, mono, b, undefined, metrics) * sz) / 72));
   return flow(t, ws, avail, 0.0, mono ? new Set() : new Set(lineBreaks(t, ws, avail, metrics)))[0] + 1;
 }
 
@@ -229,14 +229,14 @@ export function phraseParts(parts: Parts, avail: number, size = 11, bold = false
   if (mono) return parts;
   const list: Part[] = typeof parts === "string" ? [parts] : parts;
   const runs: [string, number, boolean][] = list.map((p) => (typeof p === "string" ? [p, size, bold] : [p[0], p[1].size ?? size, p[1].bold ?? bold]));
-  const full = chars(runs.map(([c]) => c).join(""));
-  const at = lineBreaks(full, runs.flatMap(([c, sz, b]) => chars(c).map((ch) => (emWidth(ch, false, b, undefined, metrics) * sz) / 72)), avail, metrics);
+  const full = codePoints(runs.map(([c]) => c).join(""));
+  const at = lineBreaks(full, runs.flatMap(([c, sz, b]) => codePoints(c).map((ch) => (emWidth(ch, false, b, undefined, metrics) * sz) / 72)), avail, metrics);
   if (!at.length) return parts;
   const out: Part[] = [];
   let i = 0;
   for (const p of list) {
     const [s, st] = typeof p === "string" ? [p, null] : p;
-    const cs = chars(s);
+    const cs = codePoints(s);
     const ks = new Set(at.filter((k) => i <= k && k < i + cs.length).map((k) => k - i));
     const s2 = cs.map((c, j) => (ks.has(j) ? "\v" : "") + c).join("");
     out.push(st === null ? s2 : [s2, st]);

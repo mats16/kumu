@@ -4,17 +4,17 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as slides from "kumu";
-import * as core from "kumu-core";
-import { guard, pptxOf } from "../src/google/drive.ts";
-import { GoogleClient } from "../src/google/request.ts";
+import * as slides from "@kumu/slides";
+import * as core from "@kumu/core";
+import { GoogleClient, guard, pptxOf } from "@kumu/google";
+import { svgToPng } from "../src/raster.ts";
 import { serializedRebuild } from "../src/rebuild.ts";
 
 test("パッケージの root export からライブラリを読み込める", () => {
   expect(typeof slides.loadDeck).toBe("function");
   expect(typeof slides.build).toBe("function");
   expect(typeof slides.createRenderer).toBe("function");
-  expect(core.pyRound(2.5)).toBe(2);
+  expect(core.roundHalfEven(2.5)).toBe(2);
 });
 
 test("画像を運ぶ PPTX は PATH に Node/npm がなくても作れる（PNG・SVG）", async () => {
@@ -25,7 +25,7 @@ test("画像を運ぶ PPTX は PATH に Node/npm がなくても作れる（PNG�
     writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUZkAAAAASUVORK5CYII=", "base64"));
     writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="6"><rect width="12" height="6" fill="red"/></svg>');
     process.env.PATH = d;
-    const pptx = await pptxOf([png, svg]);
+    const pptx = await pptxOf([png, svg], { rasterizeSvg: svgToPng });
     expect(Buffer.from(pptx.slice(0, 2)).toString()).toBe("PK");
     process.env.PATH = path;
     const f = join(d, "images.pptx");

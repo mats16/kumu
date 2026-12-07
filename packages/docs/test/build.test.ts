@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { Doc, runs } from "../src/doc.ts";
 import { bodyHash, build, builtFonts, FONTS, STAMP } from "../src/google.ts";
 import { fromMd } from "../src/md.ts";
@@ -99,7 +99,7 @@ describe("runs と Writer", () => {
 
   test("著作権表示がなければ組まない", async () => {
     const api = fakeApi();
-    expect(build("d", new Doc("t", { theme: t }), { copyright: "", force: true, client: api.client })).rejects.toBeInstanceOf(OdError);
+    expect(build("d", new Doc("t", { theme: t }), { copyright: "", force: true, client: api.client })).rejects.toBeInstanceOf(KumuError);
   });
 });
 
@@ -144,7 +144,7 @@ describe("Doc", () => {
   test("表幅は正の有限数だけを受け付ける", () => {
     for (const widths of [[], [-1], [NaN], [Infinity], [0, 0], [-1, 2], [NaN, 1], [Infinity, 1], [1e308, 1e308], [1e-300, 1]]) {
       const d = new Doc("t", { theme: defaultTheme() });
-      expect(() => d.table([["a", "b"]], null, widths)).toThrow(OdError);
+      expect(() => d.table([["a", "b"]], null, widths)).toThrow(KumuError);
       expect(d.blocks).toEqual([]);
     }
   });
@@ -165,12 +165,12 @@ describe("Doc", () => {
   test("画像の幅は指定値と拡縮後の値を検証する", () => {
     for (const width of [0, -1, NaN, Infinity, 0.001]) {
       const d = new Doc("t", { theme: defaultTheme() });
-      expect(() => d.image("https://example.com/x.png", null, width)).toThrow(OdError);
+      expect(() => d.image("https://example.com/x.png", null, width)).toThrow(KumuError);
       expect(d.blocks).toEqual([]);
     }
     for (const scale of [0, -1, NaN, Infinity]) {
       const d = new Doc("t", { theme: { ...defaultTheme(), scale } });
-      expect(() => d.image("https://example.com/x.png")).toThrow(OdError);
+      expect(() => d.image("https://example.com/x.png")).toThrow(KumuError);
       expect(d.blocks).toEqual([]);
     }
   });
@@ -179,7 +179,7 @@ describe("Doc", () => {
     const dir = tmp();
     const d = new Doc("t", { theme: defaultTheme(), base: dir, mermaid: fakeMermaid(dir) });
     for (const width of [0, -1, NaN, Infinity, 0.001]) {
-      expect(() => d.mermaid("flowchart LR; A --> B", null, width)).toThrow(OdError);
+      expect(() => d.mermaid("flowchart LR; A --> B", null, width)).toThrow(KumuError);
       expect(d.blocks).toEqual([]);
     }
   });
@@ -246,7 +246,7 @@ describe("doc.md の読み取り", () => {
   test("テンプレート照合でも Mermaid の不正な幅を描く前に拒否する", () => {
     const dir = tmp(), md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 図\n---\n図: 流れ {width: -10}\n```mermaid\nflowchart LR; A --> B\n```\n");
-    expect(() => fromMd(md, { applyTheme: false, mermaid: () => { throw new Error("描いた"); } })).toThrow(OdError);
+    expect(() => fromMd(md, { applyTheme: false, mermaid: () => { throw new Error("描いた"); } })).toThrow(KumuError);
   });
 
   test("mermaid の幅と、浮いた題・英語の題", () => {
@@ -310,7 +310,7 @@ describe("テーマ", () => {
     w.mono(1, "a あ", 9);
     expect(new Set(w.reqs.map((r) => r.updateTextStyle.textStyle.weightedFontFamily.fontFamily))).toEqual(new Set(["IBM Plex Mono"]));
     expect(styleReqs(f).some((r) => r.updateNamedStyle?.namedStyle.textStyle.weightedFontFamily.fontFamily === "BIZ UDPGothic")).toBe(true);
-    for (const bad of [{ font: "Inter" }, { font: ["BIZ UDPGothic"] }, { mono: "Fira Code" }]) expect(() => loadTheme(bad as any)).toThrow(OdError);
+    for (const bad of [{ font: "Inter" }, { font: ["BIZ UDPGothic"] }, { mono: "Fira Code" }]) expect(() => loadTheme(bad as any)).toThrow(KumuError);
   });
 
   test("テーマのファイルの確かめ", () => {

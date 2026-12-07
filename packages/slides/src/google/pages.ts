@@ -1,9 +1,8 @@
 // 既存の Google のデッキを手元に読み出す（kumu inspect）。テーマを書くエージェントが、配色・書体・表紙と扉の置き物を見て theme.json に写すため。
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { TIMEOUT } from "./net.ts";
-import { defaultGoogleClient, SLIDES, type GoogleClient } from "./request.ts";
+import { KumuError } from "@kumu/core/errors";
+import { defaultGoogleClient, SLIDES, TIMEOUT, type GoogleClient } from "@kumu/google";
 import { thumbnails } from "./thumbs.ts";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" };
@@ -25,7 +24,7 @@ export async function inspect(pid: string, dir: string, client: GoogleClient = d
     if (!files.has(url)) {
       const r = await client.fetch(url, { timeout: TIMEOUT });
       const ext = EXT[r.headers.get("content-type")?.split(";")[0]?.trim() ?? ""];
-      if (!r.ok || !ext) throw new OdError(`デッキの画像を取れなかった（HTTP ${r.status}、${r.headers.get("content-type") ?? "形式が分からない"}）`);
+      if (!r.ok || !ext) throw new KumuError(`デッキの画像を取れなかった（HTTP ${r.status}、${r.headers.get("content-type") ?? "形式が分からない"}）`);
       const name = `img-${files.size + 1}.${ext}`;
       files.set(url, name);
       images.push([name, new Uint8Array(await r.arrayBuffer())]);

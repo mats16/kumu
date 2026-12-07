@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GoogleClient } from "kumu/google";
+import { GoogleClient } from "@kumu/google";
 import { MERMAID_SCALE } from "../src/doc.ts";
 import { MERMAID_DIR } from "../src/mermaid.ts";
 

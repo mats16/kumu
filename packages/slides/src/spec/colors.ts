@@ -1,5 +1,5 @@
 // slides/v1: 色を使い方の名前で書く。Deck・テーマの枠では内部の名前を使うので、読むときに直す。
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { COLOR_NAMES, ROLE_COLORS, ROLE_COLOR_NAMES } from "../consts.ts";
 
 export { ROLE_COLORS, ROLE_COLOR_NAMES };
@@ -30,7 +30,7 @@ export function fromRoleColors<T>(body: T, where: string): T {
   return walk(body, (c, _k, loc) => {
     if (c in TO_INTERNAL) return TO_INTERNAL[c]!;
     const hint = c in TO_ROLE ? `（古い名前。${TO_ROLE[c]} と書く）` : c === "WHITE" ? "（古い名前。文字なら ON_INVERSE、地なら CARD と書く）" : "";
-    throw new OdError(`${where}${loc}: 色 ${JSON.stringify(c)} は書けない${hint}（${ROLE_COLOR_NAMES.join("・")}。6 桁は書けない）`);
+    throw new KumuError(`${where}${loc}: 色 ${JSON.stringify(c)} は書けない${hint}（${ROLE_COLOR_NAMES.join("・")}。6 桁は書けない）`);
   }, "") as T;
 }
 
@@ -40,7 +40,7 @@ export const colorToRole = (c: string, key: string): string => (c === "WHITE" ? 
 /** テーマのファイルの colors のキーを、内部の名前に直す。 */
 export function themeColorsFromRoles(colors: Record<string, string>, where: string): Record<string, string> {
   return Object.fromEntries(Object.entries(colors).map(([k, v]) => {
-    if (!(k in TO_INTERNAL) || k === "ON_INVERSE") throw new OdError(`${where}: colors の ${k} は書けない（${ROLE_COLOR_NAMES.filter((n) => n !== "ON_INVERSE").join("・")}）`);
+    if (!(k in TO_INTERNAL) || k === "ON_INVERSE") throw new KumuError(`${where}: colors の ${k} は書けない（${ROLE_COLOR_NAMES.filter((n) => n !== "ON_INVERSE").join("・")}）`);
     return [TO_INTERNAL[k]!, v];
   }));
 }

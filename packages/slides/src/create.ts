@@ -4,11 +4,11 @@ import type { Loaded } from "./engine.ts";
 // 設定のファイルは読まない: 作る先のフォルダ・テーマのファイルは呼ぶ側が渡す。
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { RULE, TEXT, themeFont, WHITE } from "kumu-core/brand";
-import { contrast, lum } from "kumu-core/color";
-import { OdError } from "kumu-core/errors";
-import { pyRound, strip as pyStrip } from "kumu-core/py";
-import type { Part } from "kumu-core/text";
+import { RULE, TEXT, themeFont, WHITE } from "@kumu/core/brand";
+import { contrast, lum } from "@kumu/core/color";
+import { KumuError } from "@kumu/core/errors";
+import { roundHalfEven, strip as pyStrip } from "@kumu/core/py";
+import type { Part } from "@kumu/core/text";
 import {
   BG, BLANK, CARD, CARD_DOWN, DECOR, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
   RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, TONES, W, X,
@@ -16,8 +16,7 @@ import {
 import { LEAD_GAP, layoutDefs, snap } from "./layouts.ts";
 import { Deck, makeDeck } from "./deck.ts";
 import { build, type BuildResult } from "./google/build.ts";
-import { folderId, trash, upload } from "./google/drive.ts";
-import { defaultGoogleClient, GSLIDES, PPTX, SLIDES, type GoogleClient } from "./google/request.ts";
+import { defaultGoogleClient, folderId, GSLIDES, PPTX, SLIDES, trash, upload, type GoogleClient } from "@kumu/google";
 import { deckThemeTools } from "./google/tools.ts";
 import { cols } from "./measure.ts";
 import {
@@ -60,7 +59,7 @@ export function themePairs(t: Theme): Pair[] {
 /** テーマ name の表。ファイルがなければ止める。themeFiles はワークスペースのテーマのファイル。 */
 export function theme(name: string, themeFiles: string[] = []): Theme {
   const t = loadTheme(name, themeFiles);
-  if (t === null) throw new OdError(`テーマ ${name} のファイルがない（ある: ${themeNames(themeFiles).join(", ")}）。テーマのファイル ${name}.json を書いて themeFiles で渡す`);
+  if (t === null) throw new KumuError(`テーマ ${name} のファイルがない（ある: ${themeNames(themeFiles).join(", ")}）。テーマのファイル ${name}.json を書いて themeFiles で渡す`);
   return t;
 }
 
@@ -110,7 +109,7 @@ export function hlsToRgb(h: number, l: number, s: number): [number, number, numb
   const m1 = 2.0 * l - m2;
   return [v_(m1, m2, h + ONE_THIRD), v_(m1, m2, h), v_(m1, m2, h - ONE_THIRD)];
 }
-const hex2 = (v: number) => pyRound(v).toString(16).toUpperCase().padStart(2, "0");
+const hex2 = (v: number) => roundHalfEven(v).toString(16).toUpperCase().padStart(2, "0");
 
 /** c の色相と彩度を保ち、明るさだけを変えて、other とのコントラストを need に届かせた色（6 桁）。暗くする・明るくするの両方を試し、
  * 届くほうのうち明るさの変化の小さいものを返す。どちらも届かなければ、比の高いほう。 */
@@ -150,7 +149,7 @@ export function fix(T0: Palette, pairs: Pair[] = [...PAIRS, DIVIDER.dark!]): [Pa
   return [T, out];
 }
 
-const f2 = (x: number) => pyRound(x, 2).toFixed(2); // 2 進の値を偶数へ丸める（toFixed だけだと 5.625 が 5.63 になる）
+const f2 = (x: number) => roundHalfEven(x, 2).toFixed(2); // 2 進の値を偶数へ丸める（toFixed だけだと 5.625 が 5.63 になる）
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];
 
 /** テーマ theme（表 t）の役割の組のコントラストと、届かない色の直す案。ok はすべて届くか、out は人に見せる文。 */
@@ -347,7 +346,7 @@ export function pick(p: Dict): [Dict, Dict] {
   const master = p.masters.reduce((a: Dict, m: Dict) => (used.get(m.objectId) > used.get(a.objectId) ? m : a));
   const key = (l: Dict) => Number(l.layoutProperties.displayName !== BLANK) * 2 + Number(l.layoutProperties.name !== "BLANK");
   const cands = p.layouts.filter((l: Dict) => l.layoutProperties.masterObjectId === master.objectId && isBlank(l)).sort((a: Dict, b: Dict) => key(a) - key(b));
-  if (!cands.length) throw new OdError(`マスター「${master.masterProperties.displayName}」に、プレースホルダーがページ番号の枠だけのレイアウトがない（白紙の pptx が壊れている）`);
+  if (!cands.length) throw new KumuError(`マスター「${master.masterProperties.displayName}」に、プレースホルダーがページ番号の枠だけのレイアウトがない（白紙の pptx が壊れている）`);
   return [master, cands[0]!];
 }
 
@@ -362,7 +361,7 @@ export async function strip(pid: string, p: Dict, master: Dict, blank: Dict, cli
   const slide = now.slides.find((s: Dict) => s.objectId === "keep_slide");
   if (!(slide.pageElements ?? []).some((e: Dict) => e.shape?.placeholder?.type === "SLIDE_NUMBER"))
     // ファイルの「スライド番号」の設定がオフだと、API で足したページにページ番号の枠ができない。API では変えられない
-    throw new OdError("白紙のデッキに足したページにページ番号の枠ができない（白紙の pptx の「スライド番号」の設定がオフ）");
+    throw new KumuError("白紙のデッキに足したページにページ番号の枠ができない（白紙の pptx の「スライド番号」の設定がオフ）");
   const dels: string[] = [...now.layouts.filter((l: Dict) => l.objectId !== blank.objectId).map((l: Dict) => l.objectId),
     ...now.masters.filter((m: Dict) => m.objectId !== master.objectId).map((m: Dict) => m.objectId)];
   for (const pg of [master, blank]) for (const e of pg.pageElements ?? []) if (!has(e.shape ?? {}, "placeholder")) dels.push(e.objectId); // フッターは build が書く

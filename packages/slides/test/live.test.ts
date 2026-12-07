@@ -6,10 +6,8 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli.ts";
-import { trash } from "../src/google/drive.ts";
-import { type Fetch, type FetchInit } from "../src/google/net.ts";
+import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
 import { STAMP, noteText, revision } from "../src/google/notes.ts";
-import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES } from "../src/google/request.ts";
 
 const FOLDER = process.env.KUMU_LIVE_FOLDER;
 const ROOT = join(import.meta.dir, "..", "..", "..");

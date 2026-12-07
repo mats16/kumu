@@ -3,7 +3,7 @@
 import { closeSync, constants, ftruncateSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
-import { pyRound } from "kumu-core/py";
+import { roundHalfEven } from "@kumu/core/py";
 import { ApiError, fileToken, quotaProject, refresh } from "./auth.ts";
 import { defaultErr, defaultFetch, defaultNow, defaultSleep, SLOW, TIMEOUT, type Fetch } from "./net.ts";
 
@@ -51,7 +51,7 @@ export function windowEnd(body: string, now: number = defaultNow()): number | nu
   return now - 60 < end && end <= now + 65 ? end : null; // 古すぎる値と、1 分より先の値は読み違えとみなす
 }
 
-const fmt = (x: number, n: number) => pyRound(x, n).toFixed(n); // 偶数への丸め
+const fmt = (x: number, n: number) => roundHalfEven(x, n).toFixed(n); // 偶数への丸め
 
 /** 工程ごとの秒を数え、標準エラーに 1 行で出す（記録から長い回の原因を分けるため）。429 と上限を見越した待ちも出す。 */
 export class Clock {

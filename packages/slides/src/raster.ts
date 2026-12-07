@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { FONT, MONO_DEFAULT } from "kumu-core/brand";
-import { OdError } from "kumu-core/errors";
-import { readFont, type Metrics } from "kumu-core/font";
+import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
+import { KumuError } from "@kumu/core/errors";
+import { readFont, type Metrics } from "@kumu/core/font";
 import { toSvg, type Presentation, type ResolveImage } from "./svg.ts";
 import { RESVG_WASM, WEBP_DEC_WASM, WEBP_WASM } from "./assets.ts";
 
@@ -70,7 +70,7 @@ function codecs(): Promise<(rgba: Uint8Array, w: number, h: number) => Promise<U
 export function checkFonts(need: Iterable<string>, fonts: FontFile[]): void {
   const have = new Set(fonts.map((f) => `${f.family}:${f.weight}`));
   const missing = [...need].filter((k) => !have.has(k));
-  if (missing.length) throw new OdError(`書体のファイルがない: ${missing.join("、")}（fetchFonts で取ってくるか、fonts に渡す。代わりの書体では描かない）`);
+  if (missing.length) throw new KumuError(`書体のファイルがない: ${missing.join("、")}（fetchFonts で取ってくるか、fonts に渡す。代わりの書体では描かない）`);
 }
 
 const read = new WeakMap<Uint8Array, Metrics>();
@@ -111,7 +111,7 @@ export async function pixelsToWebp(p: Pixels): Promise<Uint8Array> {
 export async function imagePixels(data: Uint8Array): Promise<Pixels> {
   const head = new TextDecoder("latin1").decode(data.slice(0, 16));
   if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return webpPixels(data);
-  if (data.length < 24 || head.slice(1, 4) !== "PNG") throw new OdError("PNG でも WebP でもない画像を受け取った");
+  if (data.length < 24 || head.slice(1, 4) !== "PNG") throw new KumuError("PNG でも WebP でもない画像を受け取った");
   const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const w = v.getUint32(16), h = v.getUint32(20);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image width="${w}" height="${h}" href="data:image/png;base64,${Buffer.from(data).toString("base64")}"/></svg>`;
@@ -147,7 +147,7 @@ function pageSvgs(deck: Presentation, opts: { pages?: number[]; fonts: FontFile[
   const n = deck.slides?.length ?? 0;
   const pages = opts.pages ?? Array.from({ length: n }, (_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > n);
-  if (bad.length) throw new OdError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
+  if (bad.length) throw new KumuError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
   const used = pages.map(() => new Set<string>());
   const svgs = pages.map((p, i) => {
     const svg = toSvg(deck, p - 1, { resolveImage: opts.resolveImage, warnings: opts.warnings, fonts: used[i], metrics: fontMetrics(opts.fonts) });
@@ -254,7 +254,7 @@ export async function fetchFonts(cacheDir: string, families: string[] = [FONT, M
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       css = await r.text();
     } catch (e) {
-      throw new OdError(`書体を取れなかった（${fams.join("、")}。${(e as Error).message}）。${cacheDir} に ${missing.map(([f, w]) => file(f, w).split(/[\\/]/).pop()).join("、")} を置けば、ネットなしで描ける`);
+      throw new KumuError(`書体を取れなかった（${fams.join("、")}。${(e as Error).message}）。${cacheDir} に ${missing.map(([f, w]) => file(f, w).split(/[\\/]/).pop()).join("、")} を置けば、ネットなしで描ける`);
     }
     for (const block of css.match(/@font-face\s*{[^}]*}/g) ?? []) {
       const fam = /font-family:\s*'([^']+)'/.exec(block)?.[1], w = Number(/font-weight:\s*(\d+)/.exec(block)?.[1]), src = /src:\s*url\(([^)]+)\)/.exec(block)?.[1];
@@ -262,19 +262,19 @@ export async function fetchFonts(cacheDir: string, families: string[] = [FONT, M
       const r = await fetch(src);
       const buf = new Uint8Array(await r.arrayBuffer());
       const magic = new TextDecoder("latin1").decode(buf.slice(0, 4));
-      if (!r.ok || !(magic === "\u0000\u0001\u0000\u0000" || magic === "OTTO" || magic === "true")) throw new OdError(`書体のファイルが壊れている（${fam} ${w}: ${src}）`);
+      if (!r.ok || !(magic === "\u0000\u0001\u0000\u0000" || magic === "OTTO" || magic === "true")) throw new KumuError(`書体のファイルが壊れている（${fam} ${w}: ${src}）`);
       writeFileSync(file(fam, w), buf);
     }
   }
   return want.map(([f, w]) => {
-    if (!existsSync(file(f, w))) throw new OdError(`書体 ${f}（太さ ${w}）を Google Fonts で見つけられなかった`);
+    if (!existsSync(file(f, w))) throw new KumuError(`書体 ${f}（太さ ${w}）を Google Fonts で見つけられなかった`);
     return { family: f, weight: w, data: new Uint8Array(readFileSync(file(f, w))) };
   });
 }
 
 /** PNG（Google の画像）を WebP の品質 80 にする。PNG は resvg でほどく（同じ大きさで描くので、画素は変わらない）。 */
 export async function pngToWebp(png: Uint8Array): Promise<{ data: Uint8Array; width: number; height: number }> {
-  if (png.length < 24 || new TextDecoder("latin1").decode(png.slice(1, 4)) !== "PNG") throw new OdError("PNG でない画像を受け取った");
+  if (png.length < 24 || new TextDecoder("latin1").decode(png.slice(1, 4)) !== "PNG") throw new KumuError("PNG でない画像を受け取った");
   const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
   const w = v.getUint32(16), h = v.getUint32(20);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image width="${w}" height="${h}" href="data:image/png;base64,${Buffer.from(png).toString("base64")}"/></svg>`;

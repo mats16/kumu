@@ -1,5 +1,5 @@
 // JSON のデッキを解いて組む要求にする。
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { Deck, makeDeck } from "./deck.ts";
 import { resolveComposer, type Composer } from "./composer.ts";
 import { localJson } from "./local.ts";
@@ -44,7 +44,7 @@ export function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
 
 /** serve 用。組版が途中で止まっても、読み込みを試した依存先を残す。公開入口からは出さない。 */
 export async function loadDeckWithReads(input: DeckInput, o: LoadOpts, attempted?: Set<string>): Promise<Loaded> {
-  if ("deck" in o) throw new OdError("LoadOpts の deck は themeFromDeck に改めた。{ themeFromDeck: { masters, layouts } } と書く");
+  if ("deck" in o) throw new KumuError("LoadOpts の deck は themeFromDeck に改めた。{ themeFromDeck: { masters, layouts } } と書く");
   const fs = overlayFs(o.fs ?? nodeFs(), o.files, attempted);
   const file = typeof input === "string" ? fs.resolve(input) : null;
   const data = file ? readJson(file, fs) : input;
@@ -65,7 +65,7 @@ export async function loadDeckWithReads(input: DeckInput, o: LoadOpts, attempted
         const f = fs.isAbsolute(d) ? fs.join(d, p) : fs.join(file ? fs.dirname(file) : fs.cwd(), d, p);
         if (fs.exists(f)) return f;
       }
-      throw new OdError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
+      throw new KumuError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
     },
   });
   const composer = resolveComposer(o.composer);

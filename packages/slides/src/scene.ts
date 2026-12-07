@@ -1,9 +1,9 @@
 // 文字の行を決める（presentations.get の形の文字 → 行・ベースライン・字の書体と幅）。SVG・ブラウザー・lint はこの結果を描くだけで、形式ごとに折り返さない。
 // 字幅は Glyphs から受け取る。CLI は書体のファイル（Faces）、ブラウザーは読み込んだ Web フォントを SVG で測る（webfonts.ts の DomGlyphs）。
 // どちらもないとき（書体のない下書き）だけ、字幅の見積もり（emWidth）を使う。
-import { FONT, MONO_DEFAULT, MONO_ESTIMATE_EM } from "kumu-core/brand";
-import type { Metrics } from "kumu-core/font";
-import { DEFAULT_TEXT_METRICS, NO_HEAD, OPEN_BRACKET, emWidth, type TextMetrics } from "kumu-core/text";
+import { FONT, MONO_DEFAULT, MONO_ESTIMATE_EM } from "@kumu/core/brand";
+import type { Metrics } from "@kumu/core/font";
+import { DEFAULT_TEXT_METRICS, NO_HEAD, OPEN_BRACKET, emWidth, type TextMetrics } from "@kumu/core/text";
 
 // biome-ignore lint: presentations.get の JSON は形がゆるいので、読むところだけを見る
 type Obj = Record<string, any>;

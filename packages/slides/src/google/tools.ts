@@ -1,5 +1,6 @@
-// build が使うテーマとデッキの部品を、deck の作業の theme.ts から取る。
-import { deckFont, deckParts, needBrand, numberReqs, resolved, themeDiff, themePages, themeReqs } from "../theme.ts";
+// build が使うテーマとデッキの部品を、deck の作業の theme.ts と @kumu/google から取る。
+import { needBrand } from "@kumu/google";
+import { deckFont, deckParts, numberReqs, resolved, themeDiff, themePages, themeReqs } from "../theme.ts";
 import type { DeckTheme } from "./build.ts";
 
 export const deckThemeTools: DeckTheme = {

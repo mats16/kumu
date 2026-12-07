@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { main } from "../src/cli.ts";
 import { imageResolver } from "../src/html.ts";
 import { bareSvg, compare, googleReference, mismatch, readReference, structureDiff, textLines, TOLERANCE } from "../src/compare.ts";
-import { GoogleClient } from "../src/google/request.ts";
+import { GoogleClient } from "@kumu/google";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { makeDeck } from "../src/deck.ts";
 import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixels, type FontFile } from "../src/raster.ts";

@@ -1,7 +1,7 @@
 // スピーカーノートを読み書きする部品と、リビジョン・ページの印。
 // テーマの目印・書体（THEME_MARK・deck_mark・deck_theme・deck_font）は deck の作業（../theme.ts）が持つ。
 import { createHash } from "node:crypto";
-import { defaultGoogleClient, DRIVE, type GoogleClient } from "./request.ts";
+import { defaultGoogleClient, DRIVE, type GoogleClient } from "@kumu/google";
 
 export const DECK_FIELDS = "masters(objectId,pageProperties,pageElements(objectId,description,shape,transform,size)),"
   + "layouts(objectId,layoutProperties,pageElements(objectId,description,shape(placeholder),transform,size))"; // テーマを読む・当てるのに要るもの（theme_from・theme_reqs）と、ページ番号の枠の位置（numberReqs）

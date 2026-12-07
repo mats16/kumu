@@ -5,7 +5,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "../src/raster.ts";
 import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
@@ -13,10 +13,10 @@ import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
 const { values } = parseArgs({ options: { out: { type: "string" } } });
-if (!values.out) throw new OdError("--out で空の出力先を指定する");
+if (!values.out) throw new KumuError("--out で空の出力先を指定する");
 const OUT = join(ROOT, values.out!);
 mkdirSync(OUT, { recursive: true });
-if (readdirSync(OUT).length) throw new OdError(`出力先は空のフォルダを指定する: ${OUT}`);
+if (readdirSync(OUT).length) throw new KumuError(`出力先は空のフォルダを指定する: ${OUT}`);
 
 // 正の kern（upem 1000、太さ 400）: 「バン」「パン」+50、「(j」「[j」+86、「fV」+72、「fY」+64。kana は和文、括弧と英字は欧文の組
 const TEXTS = { kana: "バンパンバンパンバンパンバンパン", latin: "(j[j(j[jfVfYfVfY(j[j", mixed: "バンパン(j[jfVfYバンパン", neg: "Tableauバンバン(jobs)fVfY" };

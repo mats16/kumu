@@ -4,15 +4,15 @@ import blue from "../themes/blue.json" with { type: "json" };
 import navy from "../themes/navy.json" with { type: "json" };
 import white from "../themes/white.json" with { type: "json" };
 import { defaultFs, inputFile, isFile, readJson, type VirtualFS } from "./read.ts";
-import { FONT, FONT_EM, JP_FONTS, MONO_DEFAULT, needBrand as brandNeed, themeFont, themeMono, WHITE, TEXT, COPYRIGHT_PT } from "kumu-core/brand";
-import { contrast } from "kumu-core/color";
-import { OdError } from "kumu-core/errors";
-import { pyRound } from "kumu-core/py";
-import { createTextMetrics, type TextMetrics } from "kumu-core/text";
+import { FONT, FONT_EM, JP_FONTS, MONO_DEFAULT, themeFont, themeMono, WHITE, TEXT } from "@kumu/core/brand";
+import { contrast } from "@kumu/core/color";
+import { KumuError } from "@kumu/core/errors";
+import { roundHalfEven } from "@kumu/core/py";
+import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { SPEC_THEME, specCheck } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { fromRoleColors, themeColorsFromRoles } from "./spec/colors.ts";
-import { API_VERSION, BLANK, CORNER_RADIUS, EMU, FIXED, INSET, NAMED, NAVY, ROLE, SLOTS, SUB, VISUAL } from "./consts.ts";
+import { API_VERSION, BLANK, COPYRIGHT_PT, CORNER_RADIUS, EMU, FIXED, INSET, NAMED, NAVY, ROLE, SLOTS, SUB, VISUAL } from "./consts.ts";
 import { checkPattern, footerFrames, layoutDefs, layoutWarnings, type Footer, type LayoutDefs } from "./layouts.ts";
 
 export type Dict = Record<string, any>;
@@ -91,14 +91,10 @@ export function createThemeContext(t: Theme = {}, o: ThemeContextOpts = {}): The
 
 export const DEFAULT_THEME_CONTEXT: ThemeContext = createThemeContext({});
 
-export function needBrand(copyright: string): void {
-  brandNeed(copyright);
-}
-
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
 
 export const rgb = (h: string) => ({ red: parseInt(h.slice(0, 2), 16) / 255, green: parseInt(h.slice(2, 4), 16) / 255, blue: parseInt(h.slice(4, 6), 16) / 255 });
-export const emu = (v: number) => ({ magnitude: pyRound(v * EMU), unit: "EMU" });
+export const emu = (v: number) => ({ magnitude: roundHalfEven(v * EMU), unit: "EMU" });
 export const pt = (v: number) => ({ magnitude: v, unit: "PT" });
 
 /** FIXED の既定の値なら、デッキのテーマの値。ほかはそのまま。 */
@@ -136,7 +132,7 @@ export function numInk(fill: string, need = 3, ctx: ThemeContext = DEFAULT_THEME
 export function scheme(p: Dict): Record<string, string> {
   const out: Record<string, string> = {};
   for (const c of (p.masters?.length ? p.masters : [{}])[0]?.pageProperties?.colorScheme?.colors ?? [])
-    if ("color" in c) out[c.type] = ["red", "green", "blue"].map((k) => pyRound((c.color[k] ?? 0) * 255).toString(16).toUpperCase().padStart(2, "0")).join("");
+    if ("color" in c) out[c.type] = ["red", "green", "blue"].map((k) => roundHalfEven((c.color[k] ?? 0) * 255).toString(16).toUpperCase().padStart(2, "0")).join("");
   return out;
 }
 
@@ -148,7 +144,7 @@ export function numberStyle(oid: string, color = SUB, ctx: ThemeContext = DEFAUL
 }
 
 export function place(sid: string, x: number, y: number, w: number, h: number, sx = 1, sy = 1): Dict {
-  return { pageObjectId: sid, size: { width: emu(w), height: emu(h) }, transform: { scaleX: sx, scaleY: sy, translateX: pyRound(x * EMU), translateY: pyRound(y * EMU), unit: "EMU" } };
+  return { pageObjectId: sid, size: { width: emu(w), height: emu(h) }, transform: { scaleX: sx, scaleY: sy, translateX: roundHalfEven(x * EMU), translateY: roundHalfEven(y * EMU), unit: "EMU" } };
 }
 
 /** parts の書式を updateTextStyle の style と fields にする。ページへのリンク（数か {page}）は finish で付ける。 */
@@ -222,7 +218,7 @@ export const isBlank = (layout: Dict): boolean => { const ph = placeholders(layo
 export function readTheme(path: string, fs: VirtualFS = defaultFs): Theme {
   return inputFile(path, () => {
     const stem = basename(path).replace(/\.[^.]*$/, "");
-    if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new OdError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
+    if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new KumuError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
     const t = themeOf(readJson(path, fs), path);
     t.$file = path; // 版面の領域の content の画像を、このファイルから解く（目印には書かない）
     return t;
@@ -244,15 +240,15 @@ function themeLayoutNames(t: Theme, from: string, to: string): Theme {
 /** テーマのファイルの中身 o を確かめて、テーマの表にする（path はエラーに書く名前）。 */
 function themeOf(o: any, path: string): Theme {
   if (!o || typeof o !== "object" || Array.isArray(o) || o.apiVersion !== API_VERSION || o.kind !== "theme")
-    throw new OdError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
+    throw new KumuError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
   const { apiVersion: _v, kind: _k, $schema: _s, ...rest } = o;
   if (rest.colors && typeof rest.colors === "object") rest.colors = themeColorsFromRoles(rest.colors, `${path}（theme）`); // 中では 内部の名前で持つ
   for (const k of ["cover", "divider"]) if (Array.isArray(rest[k])) rest[k] = fromRoleColors(rest[k], `${path}（theme）.${k}`); // パターンの地の色も
   specCheck(rest, SPEC_THEME, `${path}（theme）`);
   for (const [n, l] of Object.entries(rest.pageLayouts ?? {}) as [string, any][])
-    if (n === "section" || l?.extends === "section") throw new OdError(`${path}（theme）.pageLayouts.${n}: section は divider に変わった`);
+    if (n === "section" || l?.extends === "section") throw new KumuError(`${path}（theme）.pageLayouts.${n}: section は divider に変わった`);
   for (const k of ["cover", "divider"]) for (const l of rest[k] ?? [])
-    if (l?.pageLayout === "section") throw new OdError(`${path}（theme）.${k}.pageLayout: section は divider に変わった`);
+    if (l?.pageLayout === "section") throw new KumuError(`${path}（theme）.${k}.pageLayout: section は divider に変わった`);
   const input = themeLayoutNames(rest, "divider", "section");
   const t: Theme = {};
   for (const [k, v] of Object.entries(input)) if (k !== "colors") t[k] = v;
@@ -322,7 +318,7 @@ export function themePages(name: string, t: Theme): Pages {
 /** テーマの表 t の固定の色（名前 → 6 桁）。FIXED は書いていなければ既定の値、NAMED は書いたものだけ。 */
 export function themeFixed(t: Theme): Record<string, string> {
   const bad = COLOR_KEYS.slice(Object.keys(ROLE).length).filter((k) => k in t && !/^#?[0-9A-Fa-f]{6}$/.test(String(t[k])));
-  if (bad.length) throw new OdError(`テーマの ${bad.join(", ")} が 6 桁の 16 進の色でない（例: "TEXT": "37352F"）`);
+  if (bad.length) throw new KumuError(`テーマの ${bad.join(", ")} が 6 桁の 16 進の色でない（例: "TEXT": "37352F"）`);
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(FIXED)) out[k] = String(t[k] ?? v).replace(/^#+/, "").toUpperCase();
   for (const k of Object.keys(NAMED)) if (k in t) out[k] = String(t[k]).replace(/^#+/, "").toUpperCase();
@@ -332,7 +328,7 @@ export function themeFixed(t: Theme): Record<string, string> {
 /** テーマの表 t の、組むときに引く値（固定の色, 著作権表示, 等幅の書体）。 */
 export function themeValues(t: Theme, brandCopyright = ""): [Record<string, string>, string, string] {
   const c = "copyright" in t ? t.copyright : brandCopyright;
-  if ("copyright" in t && typeof c !== "string") throw new OdError(`テーマの copyright ${JSON.stringify(c)} は文字列でない（例: "copyright": "© 2026 Acme, Inc. All rights reserved."）`);
+  if ("copyright" in t && typeof c !== "string") throw new KumuError(`テーマの copyright ${JSON.stringify(c)} は文字列でない（例: "copyright": "© 2026 Acme, Inc. All rights reserved."）`);
   return [themeFixed(t), c, themeMono(t)];
 }
 
@@ -345,14 +341,14 @@ export function numberPlace(f: Footer): [number, number, number, number] {
 export function numberTransform(e: Dict, f: Footer): Dict {
   const [x, y, w, h] = numberPlace(f), size = e.size;
   return { updatePageElementTransform: { objectId: e.objectId, applyMode: "ABSOLUTE", transform: {
-    scaleX: (w * EMU) / size.width.magnitude, scaleY: (h * EMU) / size.height.magnitude, translateX: pyRound(x * EMU), translateY: pyRound(y * EMU), unit: "EMU" } } };
+    scaleX: (w * EMU) / size.width.magnitude, scaleY: (h * EMU) / size.height.magnitude, translateX: roundHalfEven(x * EMU), translateY: roundHalfEven(y * EMU), unit: "EMU" } } };
 }
 
 /** テーマ t が footer.pageNumber を書いていれば、デッキ p のマスター・Blank のページ番号の枠のうち、位置が違うものを置き直す要求。
  * テーマの目印と別に、枠の実際の位置（transform と size。DECK_FIELDS で読む）と比べる。書いていなければ []（作ったときの位置のまま）。 */
 export function numberReqs(t: Theme, p: Dict): Dict[] {
   if (!t.footer || typeof t.footer !== "object" || !("pageNumber" in t.footer)) return [];
-  const f = layoutDefs(t).footer, [x, y, w, h] = numberPlace(f).map((v) => pyRound(v * EMU));
+  const f = layoutDefs(t).footer, [x, y, w, h] = numberPlace(f).map((v) => roundHalfEven(v * EMU));
   const els = deckParts(p).flatMap((pg) => (pg?.pageElements ?? []).filter(isNum));
   const near = (a: number, b: number) => Math.abs(a - b) <= 0.0005 * EMU; // Google は 3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めて返す（高さ 256032 EMU が 255900 になる。2026-12-03）
   return els.filter((e) => e.size).flatMap((e) => {
@@ -377,7 +373,7 @@ export function deckContext(name = "navy", o: ContextOpts = {}): [string, Theme,
   const fs = o.fs ?? defaultFs;
   const t = o.themeFromDeck ? themeFrom(o.themeFromDeck) : loadTheme(name, o.themeFiles, fs);
   if (t === null)
-    throw new OdError(`テーマ ${name} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${name}.json を書いて --theme-file で渡す）`);
+    throw new KumuError(`テーマ ${name} のファイルがない（${themeNames(o.themeFiles).join(", ")}。テーマのファイル ${name}.json を書いて --theme-file で渡す）`);
   const p: Pages = { title: o.title ?? "", ...(o.themeFromDeck ?? themePages(name, t)) };
   const ctx = createThemeContext(t, { copyright: o.copyright, company: o.company, pages: p, segmentJa: o.segmentJa });
   return [name, t, p, ctx];
@@ -394,7 +390,7 @@ export function refont(o: any, font: string): any {
 export function resolved(deck: { reqs: Dict[] }, p: Dict): Dict[] {
   const ls = p.layouts.filter(isBlank);
   const layout = ls.find((l: Dict) => l.layoutProperties.displayName === BLANK)?.objectId ?? (p.layouts.length === 1 && ls.length ? ls[0].objectId : null);
-  if (!layout) throw new OdError(`レイアウト「${BLANK}」がない。kumu new で作ったデッキではない（kumu new で作り直す）`);
+  if (!layout) throw new KumuError(`レイアウト「${BLANK}」がない。kumu new で作ったデッキではない（kumu new で作り直す）`);
   return JSON.parse(JSON.stringify(refont(deck.reqs, deckFont(p))).replaceAll('"@LAYOUT"', JSON.stringify(layout)));
 }
 

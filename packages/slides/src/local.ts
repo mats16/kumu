@@ -1,6 +1,6 @@
 // 組む要求を、Google を呼ばずに presentations.get の JSON の形にする。lint と描画が読む。
-import { canonJson as canon } from "kumu-core/json";
-import { pyRound } from "kumu-core/py";
+import { canonJson as canon } from "@kumu/core/json";
+import { roundHalfEven } from "@kumu/core/py";
 import type { Dict } from "./theme.ts";
 
 type Ch = [string, Dict, Dict]; // [文字（UTF-16 の 1 単位に 1 つ。サロゲートの 2 つ目は ""）, 文字の書式, 段落の書式]
@@ -86,7 +86,7 @@ export function localJson(reqs: Dict[], deck: { name: string; notes: Record<stri
       if (k === "createShape" || k === "createLine") { // Google は図形と線を 3,000,000 EMU の正方形の縮尺で返し、縮尺を小数 4 けたに丸める
         const sq = { magnitude: 3000000, unit: "EMU" }, t: Dict = { ...ep.transform };
         for (const [a, d] of [["scaleX", "width"], ["scaleY", "height"]] as const) {
-          t[a] = pyRound((t[a] * ep.size[d].magnitude) / 3000000, 4);
+          t[a] = roundHalfEven((t[a] * ep.size[d].magnitude) / 3000000, 4);
           if (!t[a]) delete t[a]; // 0 の値は省く
         }
         e = { ...e, size: { width: sq, height: sq }, transform: t };

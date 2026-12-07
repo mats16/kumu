@@ -1,5 +1,5 @@
 // 書体のファイル（TrueType・OpenType）から、字の送り幅・kern と ascent・descent を読む。DOM も node のモジュールも使わないので、ブラウザでも動く。
-import { OdError } from "./errors.ts";
+import { KumuError } from "./errors.ts";
 
 /** 字幅の表。widths は字（コードポイント 1 つ）→ 送り幅、kern は続く 2 字 → 1 つ目の送り幅の増減（どちらも upem の単位）。JSON にできるので、index.html に使う字だけを埋め込める */
 export type Metrics = { family: string; weight: number; upem: number; ascent: number; descent: number; lineGap: number; widths: Record<string, number>; kern?: Record<string, number> };
@@ -11,13 +11,13 @@ export function sfnt(data: Uint8Array | ArrayBuffer): Sfnt {
   const view = new DataView(u.buffer, u.byteOffset, u.byteLength);
   const tag = (o: number) => String.fromCharCode(u[o]!, u[o + 1]!, u[o + 2]!, u[o + 3]!);
   const magic = view.byteLength >= 12 ? view.getUint32(0) : 0;
-  if (magic !== 0x00010000 && tag(0) !== "OTTO" && tag(0) !== "true") throw new OdError("TrueType・OpenType の書体のファイルでない（WOFF・WOFF2 はほどいてから渡す）");
+  if (magic !== 0x00010000 && tag(0) !== "OTTO" && tag(0) !== "true") throw new KumuError("TrueType・OpenType の書体のファイルでない（WOFF・WOFF2 はほどいてから渡す）");
   const tables = new Map<string, { offset: number; length: number }>();
   for (let i = 0, n = view.getUint16(4); i < n; i++) {
     const o = 12 + i * 16;
     tables.set(tag(o), { offset: view.getUint32(o + 8), length: view.getUint32(o + 12) });
   }
-  for (const t of ["head", "hhea", "hmtx", "cmap", "maxp"]) if (!tables.has(t)) throw new OdError(`書体のファイルに ${t} の表がない`);
+  for (const t of ["head", "hhea", "hmtx", "cmap", "maxp"]) if (!tables.has(t)) throw new KumuError(`書体のファイルに ${t} の表がない`);
   return { view, tables };
 }
 
@@ -31,7 +31,7 @@ export function cmap({ view: v, tables }: Sfnt): Map<number, number> {
   }
   const uni = (s: (typeof subs)[number]) => s.pid === 0 || (s.pid === 3 && (s.eid === 1 || s.eid === 10));
   const sub = subs.find((s) => uni(s) && s.fmt === 12) ?? subs.find((s) => uni(s) && s.fmt === 4);
-  if (!sub) throw new OdError("書体のファイルに Unicode の cmap（format 4・12）がない");
+  if (!sub) throw new KumuError("書体のファイルに Unicode の cmap（format 4・12）がない");
   const o = sub.off;
   if (sub.fmt === 12) {
     for (let i = 0, n = v.getUint32(o + 12); i < n; i++) {

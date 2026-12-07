@@ -1,5 +1,5 @@
 // 書体・字幅・色の既定。書体の字幅は fonts.gen.ts（gen_fonts.ts が書体のファイルから作る）。
-import { OdError } from "./errors.ts";
+import { KumuError } from "./errors.ts";
 import { MONO_FONTS, TEXT_FONTS } from "./fonts.gen.ts";
 
 export const FONT = "Noto Sans JP";
@@ -17,21 +17,12 @@ export const MONO_ESTIMATE_EM: Record<string, number> = Object.assign(Object.cre
   "Cascadia Code": 0.586, "Fira Code": 0.586, "JetBrains Mono": 0.586, "Courier New": 0.586, "Consolas": 0.586,
 }, MONO_EM);
 export const WHITE = "FFFFFF", TEXT = "303F47", RULE = "DCE0E2";
-export const PLACEHOLDER_COPYRIGHT = "© 2026 Example, Inc. All rights reserved.";
-export const COPYRIGHT_PT = 9;
-export const CLASSIFICATION = /\s*｜\s*(?:Internal Only|Confidential)\s*$/i;
-
-/** 著作権表示がなければ止める（仮の値のままの資料を出さない）。 */
-export function needBrand(copyright: string): void {
-  if (["", PLACEHOLDER_COPYRIGHT].includes(copyright.trim()))
-    throw new OdError('著作権表示（copyright）を渡してから組む（例: "© 2026 Acme, Inc. All rights reserved."）。渡さないと全ページの左下が仮の表示になる');
-}
 
 /** テーマの本文の書体。字幅を測った書体（fonts.gen.ts）でなければ止める。 */
 export function themeFont(t: { font?: unknown }): string {
   const f = t.font ?? FONT;
   if (typeof f !== "string" || !(f in FONT_EM))
-    throw new OdError(`テーマの font ${JSON.stringify(f)} は使える書体にない。次から選ぶ: ${Object.keys(FONT_EM).join("、")}（足すときは packages/slides/tools/gen_fonts.ts）`);
+    throw new KumuError(`テーマの font ${JSON.stringify(f)} は使える書体にない。次から選ぶ: ${Object.keys(FONT_EM).join("、")}（足すときは packages/slides/tools/gen_fonts.ts）`);
   return f;
 }
 
@@ -39,7 +30,7 @@ export function themeFont(t: { font?: unknown }): string {
 export function themeMono(t: { mono?: unknown }): string {
   const m = typeof t.mono === "string" ? t.mono.trim() : t.mono ?? MONO_DEFAULT;
   if (typeof m !== "string" || !(m in MONO_EM))
-    throw new OdError(`テーマの mono ${JSON.stringify(t.mono)} は使える等幅の書体にない。次から選ぶ: ${Object.keys(MONO_EM).join("、")}（リガチャの出る Cascadia Code・Fira Code・JetBrains Mono は使えない。足すときは packages/slides/tools/gen_fonts.ts）`);
+    throw new KumuError(`テーマの mono ${JSON.stringify(t.mono)} は使える等幅の書体にない。次から選ぶ: ${Object.keys(MONO_EM).join("、")}（リガチャの出る Cascadia Code・Fira Code・JetBrains Mono は使えない。足すときは packages/slides/tools/gen_fonts.ts）`);
   return m;
 }
 

@@ -1,10 +1,9 @@
 // Google が描いたページの画像を取る（getThumbnail）。大きさは LARGE・MEDIUM・SMALL。既定は WebP の品質 80、lossless なら Google の PNG をそのまま書く。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { OdError } from "kumu-core/errors";
+import { KumuError } from "@kumu/core/errors";
+import { defaultGoogleClient, slideIds, SLIDES, type GoogleClient } from "@kumu/google";
 import { pngToWebp, type Size } from "../raster.ts";
-import { slideIds } from "./drive.ts";
-import { defaultGoogleClient, SLIDES, type GoogleClient } from "./request.ts";
 
 export type Thumb = { page: number; mimeType: "image/webp" | "image/png"; data: string };
 
@@ -14,12 +13,12 @@ export async function thumbnails(pid: string, o: { size?: Size; pages?: number[]
   const ids = await slideIds(pid, client);
   const pages = o.pages ?? ids.map((_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > ids.length);
-  if (bad.length) throw new OdError(`ページ ${bad.join(", ")} はない（${ids.length} ページ）`);
+  if (bad.length) throw new KumuError(`ページ ${bad.join(", ")} はない（${ids.length} ページ）`);
   const size = (o.size ?? "medium").toUpperCase();
   const got = await Promise.all(pages.map(async (p) => {
     const t = await client.request("GET", `${SLIDES}/${pid}/pages/${ids[p - 1]}/thumbnail?thumbnailProperties.thumbnailSize=${size}&thumbnailProperties.mimeType=PNG`, undefined, { paced: true });
     const r = await client.fetch(t.contentUrl, {}); // contentUrl は 30 分で切れ、知っていれば誰でも開ける（人に見せない）
-    if (!r.ok) throw new OdError(`ページ ${p} の画像を取れなかった（HTTP ${r.status}）`);
+    if (!r.ok) throw new KumuError(`ページ ${p} の画像を取れなかった（HTTP ${r.status}）`);
     const png = new Uint8Array(await r.arrayBuffer());
     return o.lossless ? { page: p, mimeType: "image/png" as const, data: png } : { page: p, mimeType: "image/webp" as const, data: (await pngToWebp(png)).data };
   }));

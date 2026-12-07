@@ -1,0 +1,10 @@
+{
+  "name": "@kumu/google",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./*": "./src/*.ts" },
+  "dependencies": {
+    "@kumu/core": "workspace:*",
+    "pptxgenjs": "4.0.1"
+  }
+}

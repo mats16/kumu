@@ -27,7 +27,7 @@ export type Theme = Dict;
 export type Pages = { title?: string; masters: Dict[]; layouts: Dict[] };
 
 /** テーマの目印。マスターのページ番号の枠の代替テキストに、名前と theme_extras の JSON を書く。 */
-export const THEME_MARK = /ai-deck-factory theme=([A-Za-z0-9_-]+)(?: (\{.*\}))?/s;
+export const THEME_MARK = /kumu theme=([A-Za-z0-9_-]+)(?: (\{.*\}))?/s;
 /** 組み込みのテーマのファイルの中身（ファイルを読まずに、ブラウザーでも使えるように） */
 const BUILTIN: Record<string, Dict> = { blue, navy, white };
 const COLOR_KEYS = [...Object.keys(ROLE), ...Object.keys(FIXED), ...Object.keys(NAMED)];
@@ -298,7 +298,7 @@ export function themeExtras(t: Theme): Dict {
   return out;
 }
 
-export const themeMark = (name: string, t: Theme): string => `ai-deck-factory theme=${name} ` + JSON.stringify(themeExtras(t));
+export const themeMark = (name: string, t: Theme): string => `kumu theme=${name} ` + JSON.stringify(themeExtras(t));
 
 /** プレゼン p が持つテーマの表（read_theme の形）。 */
 export function themeFrom(p: Dict): Theme {

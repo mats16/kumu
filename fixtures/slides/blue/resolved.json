@@ -3750,7 +3750,7 @@
     "h": 2,
     "fill": "ACCENT5",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2024 180 分"
    },
    {
@@ -3799,7 +3799,7 @@
     "h": 1.3333,
     "fill": "ACCENT5",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2025 120 分"
    },
    {
@@ -3848,7 +3848,7 @@
     "h": 0.6667,
     "fill": "HYPERLINK",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2026 60 分"
    },
    {
@@ -3923,7 +3923,7 @@
     "h": 0.4333,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "営業 420 人"
    },
    {
@@ -3972,7 +3972,7 @@
     "h": 0.4333,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "マーケティング 310 人"
    },
    {
@@ -4021,7 +4021,7 @@
     "h": 0.4333,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "経理 120 人"
    },
    {
@@ -4070,7 +4070,7 @@
     "h": 0.4333,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "人事 80 人"
    },
    {
@@ -4165,7 +4165,7 @@
     "h": 0.4667,
     "fill": "ACCENT5",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "主要な AI エージェント A 45 %"
    },
    {
@@ -4214,7 +4214,7 @@
     "h": 0.4667,
     "fill": "ACCENT5",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "主要な AI エージェント B 58 %"
    },
    {
@@ -4263,7 +4263,7 @@
     "h": 0.4667,
     "fill": "HYPERLINK",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "自社のエージェント 91 %"
    },
    {
@@ -4558,7 +4558,7 @@
     "h": 1.3043,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q1 前年 237.9 千ドル"
    },
    {
@@ -4593,7 +4593,7 @@
     "h": 1.3843,
     "fill": "ACCENT6",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q1 計画 252.5 千ドル"
    },
    {
@@ -4628,7 +4628,7 @@
     "h": 1.415,
     "fill": "ACCENT2",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q1 実績 258.1 千ドル"
    },
    {
@@ -4677,7 +4677,7 @@
     "h": 1.5444,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q2 前年 281.7 千ドル"
    },
    {
@@ -4712,7 +4712,7 @@
     "h": 1.5866,
     "fill": "ACCENT6",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q2 計画 289.4 千ドル"
    },
    {
@@ -4747,7 +4747,7 @@
     "h": 1.6316,
     "fill": "ACCENT2",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q2 実績 297.6 千ドル"
    },
    {
@@ -4796,7 +4796,7 @@
     "h": 1.8262,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q3 前年 333.1 千ドル"
    },
    {
@@ -4831,7 +4831,7 @@
     "h": 1.6584,
     "fill": "ACCENT6",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q3 計画 302.5 千ドル"
    },
    {
@@ -4866,7 +4866,7 @@
     "h": 1.5965,
     "fill": "ACCENT2",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q3 実績 291.2 千ドル"
    },
    {
@@ -4915,7 +4915,7 @@
     "h": 2,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q4 前年 364.8 千ドル"
    },
    {
@@ -4950,7 +4950,7 @@
     "h": 1.8684,
     "fill": "ACCENT6",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q4 計画 340.8 千ドル"
    },
    {
@@ -4987,7 +4987,7 @@
     "line": "ACCENT2",
     "dash": true,
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "Q4 実績（仮） 330.4 千ドル"
    },
    {
@@ -5165,7 +5165,7 @@
     "h": 0.5223,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2 月 既存 22.1 千ドル"
    },
    {
@@ -5200,7 +5200,7 @@
     "h": 0.4025,
     "fill": "ACCENT2",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2 月 製品 B 16.4 千ドル"
    },
    {
@@ -5272,7 +5272,7 @@
     "h": 0.5223,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "3 月 既存 22.1 千ドル"
    },
    {
@@ -5307,7 +5307,7 @@
     "h": 0.6847,
     "fill": "ACCENT2",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "3 月 製品 B 27.9 千ドル"
    },
    {
@@ -5379,7 +5379,7 @@
     "h": 0.5223,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "4 月 既存 22.1 千ドル"
    },
    {
@@ -5414,7 +5414,7 @@
     "h": 0.4708,
     "fill": "ACCENT6",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "4 月 製品 A 20.0 千ドル"
    },
    {
@@ -5449,7 +5449,7 @@
     "h": 0.4683,
     "fill": "ACCENT2",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "4 月 製品 B 19.9 千ドル"
    },
    {
@@ -5484,7 +5484,7 @@
     "h": 0.4785,
     "fill": "ACCENT5",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "4 月 製品 C 19.5 千ドル"
    },
    {
@@ -5609,7 +5609,7 @@
     "h": 0.3,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "4 月 12"
    },
    {
@@ -5658,7 +5658,7 @@
     "h": 0.45,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "5 月 18"
    },
    {
@@ -5707,7 +5707,7 @@
     "h": 0.625,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "6 月 25"
    },
    {
@@ -5756,7 +5756,7 @@
     "h": 0.775,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "7 月 31"
    },
    {
@@ -5805,7 +5805,7 @@
     "h": 1,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "8 月 40"
    },
    {
@@ -6070,7 +6070,7 @@
     "h": 0.9231,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2022 120 億円"
    },
    {
@@ -6119,7 +6119,7 @@
     "h": 1.1538,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2023 150 億円"
    },
    {
@@ -6168,7 +6168,7 @@
     "h": 1.6154,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2024 210 億円"
    },
    {
@@ -6219,7 +6219,7 @@
     "line": "DARK1",
     "dash": true,
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "2025（仮） 260 億円"
    },
    {
@@ -6518,7 +6518,7 @@
     "h": 0.28,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "電話 12 分"
    },
    {
@@ -6567,7 +6567,7 @@
     "h": 0.28,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "メール 18 分"
    },
    {
@@ -6616,7 +6616,7 @@
     "h": 0.28,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "チャット 6 分"
    },
    {
@@ -6665,7 +6665,7 @@
     "h": 0.28,
     "fill": "DARK1",
     "kind": "RECTANGLE",
-    "title": "ai-deck-factory bar",
+    "title": "kumu bar",
     "alt": "店頭 9 分"
    },
    {

@@ -36,7 +36,7 @@ export { RULE, TEXT, WHITE };
 export const FIXED: Record<string, string> = { TEXT, RULE, RED_SOFT, STAGE_TEXT, DECOR };
 export const NAMED: Record<string, string> = { HEAD: NAVY, CARD: WHITE, SUB_ON_NAVY: RULE, ON_RED: WHITE };
 export const HEAD = "HEAD", CARD = "CARD", SUB_ON_NAVY = "SUB_ON_NAVY", ON_RED = "ON_RED";
-export const BAR_MARK = "ai-deck-factory bar";
+export const BAR_MARK = "kumu bar";
 export const TONES: Record<string, [string, string, string, string]> = {
   dark: [WHITE, RED_ON_NAVY, DECOR, SUB_ON_NAVY],
   accent: [WHITE, NAVY, NAVY, NAVY],

@@ -2961,7 +2961,7 @@
       "h": 0.0798,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 4.00 分"
      },
      {
@@ -3010,7 +3010,7 @@
       "h": 0.0858,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 4.30 分"
      },
      {
@@ -3059,7 +3059,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "c 100.25 分"
      },
      {
@@ -3357,7 +3357,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 2"
      },
      {
@@ -3481,7 +3481,7 @@
       "h": 0.28,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 956,217,975,835.8 円"
      },
      {
@@ -3853,7 +3853,7 @@
       "h": 1.6,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 12,000,000"
      },
      {
@@ -3902,7 +3902,7 @@
       "h": 0.0005,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 3,500"
      },
      {
@@ -4109,7 +4109,7 @@
       "h": 0.2467,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 国内 0.1000 億円"
      },
      {
@@ -4121,7 +4121,7 @@
       "h": 0.5333,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 海外 0.2000 億円"
      },
      {
@@ -4195,7 +4195,7 @@
       "line": "DARK1",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 国内（仮） 0.2500 億円"
      },
      {
@@ -4230,7 +4230,7 @@
       "h": 1.3333,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 海外 0.5000 億円"
      },
      {
@@ -4304,7 +4304,7 @@
       "line": "ACCENT6",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2026 海外（仮） 0.0001 億円"
      },
      {
@@ -4677,7 +4677,7 @@
       "h": 0.6667,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 A 10 件"
      },
      {
@@ -4712,7 +4712,7 @@
       "h": 1.3333,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 B 20 件"
      },
      {
@@ -4747,7 +4747,7 @@
       "h": 2,
       "fill": "ACCENT2",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 C 30 件"
      },
      {
@@ -4796,7 +4796,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 A 15 件"
      },
      {
@@ -4831,7 +4831,7 @@
       "h": 1.6667,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 B 25 件"
      },
      {
@@ -4866,7 +4866,7 @@
       "h": 0.3333,
       "fill": "ACCENT2",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 C 5 件"
      },
      {
@@ -5029,7 +5029,7 @@
       "h": 1.25,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q1 100"
      },
      {
@@ -5078,7 +5078,7 @@
       "h": 1.75,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q2 140"
      },
      {
@@ -5129,7 +5129,7 @@
       "line": "DARK1",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q3（仮） 90"
      },
      {
@@ -5178,7 +5178,7 @@
       "h": 2,
       "fill": "HYPERLINK",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q4 160"
      },
      {
@@ -5518,7 +5518,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 1"
      },
      {
@@ -5567,7 +5567,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 2"
      },
      {
@@ -5781,7 +5781,7 @@
       "h": 0.28,
       "fill": "HYPERLINK",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "営業 420"
      },
      {
@@ -5830,7 +5830,7 @@
       "h": 0.28,
       "fill": "ACCENT5",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "経理 88"
      },
      {
@@ -5882,7 +5882,7 @@
       "line": "ACCENT5",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "人事（仮） 3"
      },
      {
@@ -6183,7 +6183,7 @@
       "h": 1.99,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 99.5"
      },
      {
@@ -6364,7 +6364,7 @@
       "h": 1.75,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 7"
      },
      {
@@ -6567,7 +6567,7 @@
       "h": 1.8,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 90"
      },
      {
@@ -6748,7 +6748,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 420"
      },
      {
@@ -6895,7 +6895,7 @@
       "h": 0.28,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 1,234,567"
      },
      {
@@ -7182,7 +7182,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "名前がとても長い棒 1"
      },
      {
@@ -7231,7 +7231,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 2"
      },
      {
@@ -7447,7 +7447,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a とても長い系列の名前 1 百万円"
      },
      {
@@ -7482,7 +7482,7 @@
       "h": 2,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a もう一つの長い系列の名前 2 百万円"
      },
      {

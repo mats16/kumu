@@ -281,7 +281,7 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
         const l = await loadDeck(file, { copyright: "© Example", company: "Example", theme });
         const p = presentationOf(l) as Presentation;
         const data = await rasterize(toSvg(p, 0), { fonts, size: "small" });
-        const google = { ...p, revisionId: "A", masters: marker ? [{ pageElements: [{ description: `ai-deck-factory theme=${marker}` }] }] : [] };
+        const google = { ...p, revisionId: "A", masters: marker ? [{ pageElements: [{ description: `kumu theme=${marker}` }] }] : [] };
         const client = new GoogleClient({
           token: "test",
           thumbsLog: join(dir, "thumbs"),

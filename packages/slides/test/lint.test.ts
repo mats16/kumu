@@ -29,7 +29,7 @@ const OPTS = { copyright: "© Example", company: "Example", assetsDirs: [join(RO
 test("保存済みの目印の等幅書体が許可リストになくても調べ、和文を検出する", async () => {
   for (const mono of ["Courier New", "Consolas", "Unknown Mono"]) {
     const p = {
-      masters: [{ pageElements: [{ description: `ai-deck-factory theme=navy ${JSON.stringify({ mono })}` }] }],
+      masters: [{ pageElements: [{ description: `kumu theme=navy ${JSON.stringify({ mono })}` }] }],
       slides: [{ objectId: "legacy", pageElements: [] as any[] }],
     };
     expect(Array.isArray(await lint(p))).toBe(true);
@@ -315,7 +315,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
         // build できない保存先も、読み取りだけの点検は続ける。
         for (const m of google.masters) for (const e of m.pageElements ?? []) delete e.description;
         google.layouts = [];
-        for (const marker of [null, "ai-deck-factory theme=unknown-for-lint"]) {
+        for (const marker of [null, "kumu theme=unknown-for-lint"]) {
           google.masters[0].pageElements[0].description = marker;
           logs.length = 0;
           console.log = (s: string) => { logs.push(s); };

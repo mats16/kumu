@@ -17,8 +17,7 @@ import { LEAD_GAP, layoutDefs, snap } from "./layouts.ts";
 import { Deck, makeDeck } from "./deck.ts";
 import { build, type BuildResult } from "./google/build.ts";
 import { folderId, trash, upload } from "./google/drive.ts";
-import { net } from "./google/net.ts";
-import { GSLIDES, PPTX, SLIDES, batch, request } from "./google/request.ts";
+import { defaultGoogleClient, GSLIDES, PPTX, SLIDES, type GoogleClient } from "./google/request.ts";
 import { deckThemeTools } from "./google/tools.ts";
 import { cols } from "./measure.ts";
 import {
@@ -353,13 +352,13 @@ export function pick(p: Dict): [Dict, Dict] {
 }
 
 /** 上げた白紙のデッキから、残すマスターとレイアウト（pick）のほかを消す。 */
-export async function strip(pid: string, p: Dict, master: Dict, blank: Dict): Promise<void> {
+export async function strip(pid: string, p: Dict, master: Dict, blank: Dict, client: GoogleClient = defaultGoogleClient): Promise<void> {
   // 見本のページを消す前に 1 枚作っておく（0 枚になると、使われていないマスターごと消える）。残すマスターのページの直後に足す（末尾が別のマスターだと 400）
   const i = (p.slides ?? []).findIndex((s: Dict) => s.slideProperties?.masterObjectId === master.objectId);
-  await batch(pid, [{ createSlide: { objectId: "keep_slide", slideLayoutReference: { layoutId: blank.objectId }, ...(i >= 0 ? { insertionIndex: i + 1 } : {}) } },
+  await client.batch(pid, [{ createSlide: { objectId: "keep_slide", slideLayoutReference: { layoutId: blank.objectId }, ...(i >= 0 ? { insertionIndex: i + 1 } : {}) } },
     ...(p.slides ?? []).map((s: Dict) => ({ deleteObject: { objectId: s.objectId } }))]);
   // ページを消すと、そのページだけが使っていたマスターとレイアウトを Google が消すことがある。読み直して、残っているものだけを消す
-  const now = await request("GET", `${SLIDES}/${pid}?fields=masters.objectId,layouts.objectId,slides(objectId,pageElements.shape.placeholder.type)`);
+  const now = await client.request("GET", `${SLIDES}/${pid}?fields=masters.objectId,layouts.objectId,slides(objectId,pageElements.shape.placeholder.type)`);
   const slide = now.slides.find((s: Dict) => s.objectId === "keep_slide");
   if (!(slide.pageElements ?? []).some((e: Dict) => e.shape?.placeholder?.type === "SLIDE_NUMBER"))
     // ファイルの「スライド番号」の設定がオフだと、API で足したページにページ番号の枠ができない。API では変えられない
@@ -367,7 +366,7 @@ export async function strip(pid: string, p: Dict, master: Dict, blank: Dict): Pr
   const dels: string[] = [...now.layouts.filter((l: Dict) => l.objectId !== blank.objectId).map((l: Dict) => l.objectId),
     ...now.masters.filter((m: Dict) => m.objectId !== master.objectId).map((m: Dict) => m.objectId)];
   for (const pg of [master, blank]) for (const e of pg.pageElements ?? []) if (!has(e.shape ?? {}, "placeholder")) dels.push(e.objectId); // フッターは build が書く
-  await batch(pid, dels.map((o) => ({ deleteObject: { objectId: o } })));
+  await client.batch(pid, dels.map((o) => ({ deleteObject: { objectId: o } })));
 }
 
 /** 配色・プレースホルダーの書体・目印（themeReqs）と、ページ番号の枠（文字は numberStyle。右端を本文の右端に、上端を著作権表示の文字にそろえる。この枠は内側の余白が 0）。 */
@@ -385,29 +384,30 @@ export function styles(name: string, t: Theme, master: Dict, blank: Dict): Dict[
 
 /** 白紙の pptx（BLANK_PPTX）を、Drive のフォルダ parent に title で上げる。Google Slides に変換して上げる（変換しないと Office のファイルのままで、Slides API が使えない。
  * presentations.create はページの大きさを選べず、作ったあとにも変えられないので、13.333 × 7.5 in のページはこの変換でしか作れない）。戻りは ID。 */
-async function uploadBlank(title: string, parent: string): Promise<string> {
-  return (await upload(new Uint8Array(readFileSync(BLANK_PPTX)), PPTX, { name: title, parent, convert: GSLIDES })).id;
+async function uploadBlank(title: string, parent: string, client: GoogleClient): Promise<string> {
+  return (await upload(new Uint8Array(readFileSync(BLANK_PPTX)), PPTX, { name: title, parent, convert: GSLIDES, client })).id;
 }
 
 /** Drive のフォルダ folder（URL か ID）に、title の Google のデッキを作って loaded を組む（kumu new）。loadDeck が確かめた同じテーマの配色・書体・目印にしてから組む。
  * 組めなければ、作ったデッキをゴミ箱に移す。loaded は loadDeck の戻りを fixLines で行の切れ目を入れたもの。checkedIcons は確かめ済みのアイコンの名前。 */
-export async function createDeck(folder: string, title: string, loaded: Loaded, o: { checkedIcons?: ReadonlySet<string> } = {}): Promise<BuildResult> {
+export async function createDeck(folder: string, title: string, loaded: Loaded, o: { checkedIcons?: ReadonlySet<string>; client?: GoogleClient } = {}): Promise<BuildResult> {
+  const client = o.client ?? defaultGoogleClient;
   const { deck, theme: name, pages } = loaded;
   const t = themeFrom(pages), theme: [string, Theme] = [name, t];
   deckThemeTools.needBrand(deck.copyright); // 作る前に止める
-  const pid = await uploadBlank(title, folderId(folder));
+  const pid = await uploadBlank(title, folderId(folder), client);
   try {
-    const p = await request("GET", `${SLIDES}/${pid}`);
+    const p = await client.request("GET", `${SLIDES}/${pid}`);
     const [master, blank] = pick(p);
-    await strip(pid, p, master, blank);
-    await batch(pid, styles(name, t, master, blank));
-    return await build(pid, deck as never, deckThemeTools, { force: true, theme, checkedIcons: o.checkedIcons }); // 作ったばかりなので、画面での修正もコメントもない
+    await strip(pid, p, master, blank, client);
+    await client.batch(pid, styles(name, t, master, blank));
+    return await build(pid, deck as never, deckThemeTools, { force: true, theme, checkedIcons: o.checkedIcons, client }); // 作ったばかりなので、画面での修正もコメントもない
   } catch (e) {
     try {
-      await trash(pid);
-      net.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
+      await trash(pid, client);
+      client.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
     } catch (cleanup) {
-      net.err(`組めなかったデッキ ${pid} をゴミ箱に移せなかった。Drive で確認して片付ける（${cleanup instanceof Error ? cleanup.message : String(cleanup)}）`);
+      client.err(`組めなかったデッキ ${pid} をゴミ箱に移せなかった。Drive で確認して片付ける（${cleanup instanceof Error ? cleanup.message : String(cleanup)}）`);
     }
     throw e;
   }

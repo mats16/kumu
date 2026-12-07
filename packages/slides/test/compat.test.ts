@@ -3,11 +3,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setToken } from "../src/google/auth.ts";
 import { checkIcons, chosen, iconsOk, pagesOf } from "../src/google/build.ts";
-import { net } from "../src/google/net.ts";
 import { pageKey } from "../src/google/notes.ts";
-import { DRIVE, SLIDES, UPLOAD } from "../src/google/request.ts";
+import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "../src/google/request.ts";
 import { main } from "../src/cli.ts";
 import { renderIcon } from "../src/deck.ts";
 import { loadDeck } from "../src/engine.ts";
@@ -17,14 +15,12 @@ import { BUILTIN_THEMES } from "../src/assets.ts";
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const PAGE = join(ROOT, "fixtures/samples/list.json"); // Iconify のアイコンを使うページ
 const ASSETS = join(ROOT, "fixtures/assets");
-const realNet = { ...net }, realOk = iconsOk.file, print = console.log;
+const realOk = iconsOk.file, print = console.log;
 const dir = mkdtempSync(join(tmpdir(), "kumu-compat-"));
 
 afterEach(() => {
-  Object.assign(net, realNet);
   iconsOk.file = realOk;
   console.log = print;
-  setToken(null);
 });
 
 /** navy の値で、テーマの名前だけ acme のファイル（ほかの人のテーマの代わり） */
@@ -35,18 +31,20 @@ function acme(): [string, Record<string, any>] {
 }
 
 function mockPlan(file: string, snapshot: object) {
-  net.fetch = async (url, init) => {
-    if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: "1" });
-    if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
-    if (url.includes("/comments?")) return Response.json({ comments: [] });
-    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
-    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
-  };
-  setToken("test");
+  const client = new GoogleClient({
+    token: "test",
+    fetch: async (url, init) => {
+      if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: "1" });
+      if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
+      if (url.includes("/comments?")) return Response.json({ comments: [] });
+      if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
+      throw new Error(`知らない呼び出し: ${init.method} ${url}`);
+    },
+  });
   return async (selected: string) => {
     const logs: string[] = [];
     console.log = (s: string) => void logs.push(s);
-    await main(["plan", "pid", file, selected, "--copyright", "© Example"]);
+    await main(["plan", "pid", file, selected, "--copyright", "© Example"], client);
     return JSON.parse(logs.join("\n"));
   };
 }
@@ -142,20 +140,22 @@ test("plan: テーマのファイルがなければデッキの値で組み、�
   const [file, t] = acme();
   const deck = themePages("acme", { ...t, NAVY: "112233" }); // 画面のテーマビルダーで色を替えたデッキ
   const heads: string[] = [];
-  net.fetch = async (url, init) => {
-    if (init.method === "HEAD") return heads.push(url), new Response("", { status: 200 });
-    if (url.startsWith(`${DRIVE}/files/`) && url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
-    if (url.startsWith(`${DRIVE}/files/`) && url.includes("/comments?")) return Response.json({ comments: [] });
-    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
-    if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...deck, revisionId: "1", slides: [] });
-    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
-  };
-  setToken("test");
+  const client = new GoogleClient({
+    token: "test",
+    fetch: async (url, init) => {
+      if (init.method === "HEAD") return heads.push(url), new Response("", { status: 200 });
+      if (url.startsWith(`${DRIVE}/files/`) && url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
+      if (url.startsWith(`${DRIVE}/files/`) && url.includes("/comments?")) return Response.json({ comments: [] });
+      if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
+      if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...deck, revisionId: "1", slides: [] });
+      throw new Error(`知らない呼び出し: ${init.method} ${url}`);
+    },
+  });
   iconsOk.file = join(dir, "icons_ok");
   const plan = async (...more: string[]) => {
     const logs: string[] = [];
     console.log = (s: string) => void logs.push(s);
-    await main(["plan", "pid", PAGE, "--copyright", "© Example", "--assets", ASSETS, ...more]);
+    await main(["plan", "pid", PAGE, "--copyright", "© Example", "--assets", ASSETS, ...more], client);
     console.log = print;
     return JSON.parse(logs.join("\n"));
   };
@@ -182,28 +182,31 @@ test("plan・build は残すページのアイコンを確かめず、new は作
   page(second, "保存しない変更", "nope:missing");
   let rev = 1;
   const heads: string[] = [], writes: string[] = [];
-  net.fetch = async (url, init) => {
-    if (init.method === "HEAD") {
-      heads.push(url);
-      return new Response(null, { status: url.includes("/nope/") ? 404 : 200 });
-    }
-    if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: String(rev) });
-    if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
-    if (url.includes("/comments?")) return Response.json({ comments: [] });
-    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
-    if (init.method === "POST" && url.endsWith(":batchUpdate")) {
-      writes.push(url);
-      return Response.json({ writeControl: { requiredRevisionId: String(++rev) } });
-    }
-    if (init.method === "PATCH" && url.startsWith(DRIVE)) return Response.json({});
-    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
-  };
-  setToken("test");
+  const client = new GoogleClient({
+    token: "test",
+    err: () => {},
+    fetch: async (url, init) => {
+      if (init.method === "HEAD") {
+        heads.push(url);
+        return new Response(null, { status: url.includes("/nope/") ? 404 : 200 });
+      }
+      if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: String(rev) });
+      if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
+      if (url.includes("/comments?")) return Response.json({ comments: [] });
+      if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
+      if (init.method === "POST" && url.endsWith(":batchUpdate")) {
+        writes.push(url);
+        return Response.json({ writeControl: { requiredRevisionId: String(++rev) } });
+      }
+      if (init.method === "PATCH" && url.startsWith(DRIVE)) return Response.json({});
+      throw new Error(`知らない呼び出し: ${init.method} ${url}`);
+    },
+  });
   iconsOk.file = join(dir, "icons_partial");
   const command = async (...args: string[]) => {
     const logs: string[] = [];
     console.log = (s: string) => void logs.push(s);
-    await main([...args, "--copyright", "© Example"]);
+    await main([...args, "--copyright", "© Example"], client);
     return JSON.parse(logs.join("\n"));
   };
   expect(await command("plan", "pid", file, first)).toMatchObject({ rebuild: [1], frozen: [2] });
@@ -228,14 +231,16 @@ test("plan・build は残すページのアイコンを確かめず、new は作
 test("checkIcons: ない名前は止め、確かめられない名前は警告して組む", async () => {
   iconsOk.file = join(dir, "icons_check");
   const errs: string[] = [];
-  net.err = (s) => void errs.push(s);
-  net.fetch = async (url) => {
-    if (url.includes("/nope/")) return new Response("", { status: 404 });
-    if (url.includes("/flaky/")) throw new TypeError("fetch failed");
-    return new Response("", { status: 503 });
-  };
-  await expect(checkIcons(["nope:x"])).rejects.toThrow("アイコンがない: nope:x。名前は https://icon-sets.iconify.design/ で探す");
-  await checkIcons(["flaky:x", "busy:x"]);
+  const client = new GoogleClient({
+    err: (s) => void errs.push(s),
+    fetch: async (url) => {
+      if (url.includes("/nope/")) return new Response("", { status: 404 });
+      if (url.includes("/flaky/")) throw new TypeError("fetch failed");
+      return new Response("", { status: 503 });
+    },
+  });
+  await expect(checkIcons(["nope:x"], undefined, client)).rejects.toThrow("アイコンがない: nope:x。名前は https://icon-sets.iconify.design/ で探す");
+  await checkIcons(["flaky:x", "busy:x"], undefined, client);
   expect(errs).toEqual([
     "警告: アイコンの名前を確かめられなかった: busy:x（503）。組むときに Slides API が取れなければ止まる",
     "警告: アイコンの名前を確かめられなかった: flaky:x（fetch failed）。組むときに Slides API が取れなければ止まる",
@@ -251,26 +256,28 @@ test("new: 作る前に確認できなかったアイコンは同じ実行では
   for (const pg of [...deck.masters, ...deck.layouts]) for (const e of pg.pageElements) e.size = { width: box, height: box };
   let heads = 0, uploads = 0, batches = 0, trashed = 0;
   const warnings: string[] = [];
-  net.err = (s) => void warnings.push(s);
-  net.fetch = async (url, init) => {
-    if (init.method === "HEAD") return new Response(null, { status: ++heads === 1 ? 503 : 404 });
-    if (init.method === "GET" && url.startsWith(SLIDES)) // strip は、足したページにページ番号の枠ができたかを読み直す
-      return Response.json({ ...deck, slides: url.includes("placeholder.type") ? [{ objectId: "keep_slide", pageElements: [{ shape: { placeholder: { type: "SLIDE_NUMBER" } } }] }] : [] });
-    if (url.startsWith(`${UPLOAD}?uploadType=multipart`)) { uploads++; return Response.json({ id: "created" }); }
-    if (url.endsWith(":batchUpdate")) { batches++; return Response.json({}); }
-    if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
-    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} }); // 前に組んだ custom components（複製したばかりなのでない）
-    if (init.method === "PATCH") {
-      if (JSON.parse(String(init.body)).trashed) trashed++;
-      return Response.json({});
-    }
-    if (url.startsWith("https://wsrv.nl/")) return new Response(null, { status: 200 });
-    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
-  };
-  setToken("test");
+  const client = new GoogleClient({
+    token: "test",
+    err: (s) => void warnings.push(s),
+    fetch: async (url, init) => {
+      if (init.method === "HEAD") return new Response(null, { status: ++heads === 1 ? 503 : 404 });
+      if (init.method === "GET" && url.startsWith(SLIDES)) // strip は、足したページにページ番号の枠ができたかを読み直す
+        return Response.json({ ...deck, slides: url.includes("placeholder.type") ? [{ objectId: "keep_slide", pageElements: [{ shape: { placeholder: { type: "SLIDE_NUMBER" } } }] }] : [] });
+      if (url.startsWith(`${UPLOAD}?uploadType=multipart`)) { uploads++; return Response.json({ id: "created" }); }
+      if (url.endsWith(":batchUpdate")) { batches++; return Response.json({}); }
+      if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
+      if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} }); // 前に組んだ custom components（複製したばかりなのでない）
+      if (init.method === "PATCH") {
+        if (JSON.parse(String(init.body)).trashed) trashed++;
+        return Response.json({});
+      }
+      if (url.startsWith("https://wsrv.nl/")) return new Response(null, { status: 200 });
+      throw new Error(`知らない呼び出し: ${init.method} ${url}`);
+    },
+  });
   iconsOk.file = join(dir, "icons_once");
   console.log = () => {};
-  const command = () => main(["new", "folder", "20261203_test", file, "--copyright", "© Example", "--company", "Example"]);
+  const command = () => main(["new", "folder", "20261203_test", file, "--copyright", "© Example", "--company", "Example"], client);
   await command();
   expect({ heads, uploads, trashed }).toEqual({ heads: 1, uploads: 1, trashed: 0 });
   expect(batches).toBeGreaterThan(0);

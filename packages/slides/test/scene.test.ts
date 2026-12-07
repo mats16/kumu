@@ -12,8 +12,7 @@ import { createTextMetrics } from "kumu-core/text";
 import { subsetTables, toSfnt } from "kumu-core/subset";
 import { main } from "../src/cli.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
-import { setToken } from "../src/google/auth.ts";
-import { net } from "../src/google/net.ts";
+import { GoogleClient } from "../src/google/request.ts";
 import { inspect } from "../src/google/pages.ts";
 import { deckFonts, htmlSlides, imageResolver, toHtml } from "../src/html.ts";
 import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "../src/raster.ts";
@@ -393,19 +392,21 @@ document.body.append(out);
 
 describe("inspect", () => {
   test("pageSize・masters・layouts・slides と画像・ページの画像を書き、一時 URL を残さない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-inspect-")), real = { ...net };
+    const dir = mkdtempSync(join(tmpdir(), "kumu-inspect-"));
     const png = new Uint8Array(readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png")));
     const pages = themePages("navy", loadTheme("navy")!);
     pages.layouts[0]!.pageElements.push({ objectId: "deco", image: { contentUrl: "https://image.invalid/deco?token=secret" } });
     const slides = [{ objectId: "s1", pageElements: [{ objectId: "logo", image: { contentUrl: "https://image.invalid/logo?token=secret" } }] }]; // ページに直接置いたロゴ
     try {
-      setToken("test");
-      net.fetch = async (url) => {
-        if (url.startsWith("https://image.invalid/")) return new Response(png.slice().buffer, { headers: { "content-type": "image/png" } });
-        if (url.includes("/thumbnail?")) return Response.json({ contentUrl: "https://image.invalid/thumb" });
-        return Response.json({ presentationId: "src", revisionId: "A", title: "会社の資料", pageSize: { width: { magnitude: 12192000, unit: "EMU" } }, ...pages, slides });
-      };
-      const file = await inspect("src", dir);
+      const client = new GoogleClient({
+        token: "test",
+        fetch: async (url) => {
+          if (url.startsWith("https://image.invalid/")) return new Response(png.slice().buffer, { headers: { "content-type": "image/png" } });
+          if (url.includes("/thumbnail?")) return Response.json({ contentUrl: "https://image.invalid/thumb" });
+          return Response.json({ presentationId: "src", revisionId: "A", title: "会社の資料", pageSize: { width: { magnitude: 12192000, unit: "EMU" } }, ...pages, slides });
+        },
+      });
+      const file = await inspect("src", dir, client);
       const saved = readFileSync(file, "utf8");
       expect(saved).not.toContain("image.invalid"); // 一時 URL は残さない
       const p = JSON.parse(saved);
@@ -413,8 +414,6 @@ describe("inspect", () => {
       expect([p.title, p.pageSize.width.magnitude]).toEqual(["会社の資料", 12192000]);
       for (const f of ["img-1.png", "img-2.png", "p-01.png"]) expect(new Uint8Array(readFileSync(join(dir, f)))).toEqual(png);
     } finally {
-      Object.assign(net, real);
-      setToken(null);
       rmSync(dir, { recursive: true, force: true });
     }
   });

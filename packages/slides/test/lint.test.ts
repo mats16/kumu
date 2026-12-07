@@ -4,8 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/cli.ts";
-import { setToken } from "../src/google/auth.ts";
-import { net } from "../src/google/net.ts";
+import { GoogleClient } from "../src/google/request.ts";
 import { deckThemeTools } from "../src/google/tools.ts";
 import { fetchFonts } from "../src/raster.ts";
 import { join } from "node:path";
@@ -246,7 +245,7 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
 
 test("CLI の Google lint は保存先のテーマ・レイアウトで照合し、並べ替えと全文置換のあとも元の場所を返す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-lint-target-"));
-  const originalFetch = net.fetch, print = console.log, printErr = console.error, exitCode = process.exitCode;
+  const print = console.log, printErr = console.error, exitCode = process.exitCode;
   try {
     const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
     await fetchFonts(fonts);
@@ -270,15 +269,17 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       changed.shape.text.textElements.find((t: any) => t.textRun).textRun.content = "要確認 全面的に書き換えた文章\n";
       google.slides.reverse();
       const calls: string[] = [], logs: string[] = [], errs: string[] = [];
-      net.fetch = async (url, init) => {
-        calls.push(url);
-        expect(init.method).toBe("GET");
-        return Response.json(google);
-      };
-      setToken("test");
+      const client = new GoogleClient({
+        token: "test",
+        fetch: async (url, init) => {
+          calls.push(url);
+          expect(init.method).toBe("GET");
+          return Response.json(google);
+        },
+      });
       console.log = (s: string) => { logs.push(s); };
       console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
-      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"]);
+      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"], client);
       console.log = print;
       expect(calls).toEqual(["https://slides.googleapis.com/v1/presentations/target_deck"]);
       const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
@@ -294,7 +295,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
         logs.length = 0;
         errs.length = 0;
         console.log = (s: string) => { logs.push(s); };
-        await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"]);
+        await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"], client);
         console.log = print;
         expect(logs.join("\n").includes(build!.message)).toBe(page === 2);
         expect(errs.join("\n")).not.toContain("警告:");
@@ -302,7 +303,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       google.slides.push({ objectId: "added_page", pageElements: [] });
       logs.length = 0;
       console.log = (s: string) => { logs.push(s); };
-      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", "3"]);
+      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", "3"], client);
       console.log = print;
       const selected = JSON.parse(logs.join("\n"));
       expect([selected.slides, selected.pages]).toEqual([3, [3]]);
@@ -316,7 +317,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
           google.masters[0].pageElements[0].description = marker;
           logs.length = 0;
           console.log = (s: string) => { logs.push(s); };
-          await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"]);
+          await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"], client);
           console.log = print;
           const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
           expect(ds.some((d) => d.rule === "google/theme-mark")).toBe(marker === null);
@@ -329,8 +330,6 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
     console.log = print;
     console.error = printErr;
     process.exitCode = exitCode;
-    net.fetch = originalFetch;
-    setToken(null);
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);

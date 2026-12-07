@@ -4,21 +4,21 @@ import { join } from "node:path";
 import { OdError } from "kumu-core/errors";
 import { pngToWebp, type Size } from "../raster.ts";
 import { slideIds } from "./drive.ts";
-import { request, SLIDES } from "./request.ts";
-import { net } from "./net.ts";
+import { defaultGoogleClient, SLIDES, type GoogleClient } from "./request.ts";
 
 export type Thumb = { page: number; mimeType: "image/webp" | "image/png"; data: string };
 
 /** pid のページの画像。out を渡すとファイル（p-NN.webp か p-NN.png）に書いてパスを返し、なければ base64 の並びを返す。上限を見越して待つ（pace）。 */
-export async function thumbnails(pid: string, o: { size?: Size; pages?: number[]; lossless?: boolean; out?: string } = {}): Promise<string[] | Thumb[]> {
-  const ids = await slideIds(pid);
+export async function thumbnails(pid: string, o: { size?: Size; pages?: number[]; lossless?: boolean; out?: string; client?: GoogleClient } = {}): Promise<string[] | Thumb[]> {
+  const client = o.client ?? defaultGoogleClient;
+  const ids = await slideIds(pid, client);
   const pages = o.pages ?? ids.map((_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > ids.length);
   if (bad.length) throw new OdError(`ページ ${bad.join(", ")} はない（${ids.length} ページ）`);
   const size = (o.size ?? "medium").toUpperCase();
   const got = await Promise.all(pages.map(async (p) => {
-    const t = await request("GET", `${SLIDES}/${pid}/pages/${ids[p - 1]}/thumbnail?thumbnailProperties.thumbnailSize=${size}&thumbnailProperties.mimeType=PNG`, undefined, { paced: true });
-    const r = await net.fetch(t.contentUrl, {}); // contentUrl は 30 分で切れ、知っていれば誰でも開ける（人に見せない）
+    const t = await client.request("GET", `${SLIDES}/${pid}/pages/${ids[p - 1]}/thumbnail?thumbnailProperties.thumbnailSize=${size}&thumbnailProperties.mimeType=PNG`, undefined, { paced: true });
+    const r = await client.fetch(t.contentUrl, {}); // contentUrl は 30 分で切れ、知っていれば誰でも開ける（人に見せない）
     if (!r.ok) throw new OdError(`ページ ${p} の画像を取れなかった（HTTP ${r.status}）`);
     const png = new Uint8Array(await r.arrayBuffer());
     return o.lossless ? { page: p, mimeType: "image/png" as const, data: png } : { page: p, mimeType: "image/webp" as const, data: (await pngToWebp(png)).data };

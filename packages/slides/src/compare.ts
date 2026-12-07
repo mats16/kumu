@@ -10,7 +10,7 @@ import { OdError } from "kumu-core/errors";
 import { checkFonts, fontMetrics, imagePixels, pixelsToWebp, rasterPixels, sizeSvg, SIZES, type FontFile, type Pixels, type Size } from "./raster.ts";
 import { pt, toSvg, type Presentation, type ResolveImage, type TextFrame } from "./svg.ts";
 import { boxes, matchBoxes, type Box } from "./geometry.ts";
-import { DRIVE, request, SLIDES } from "./google/request.ts";
+import { defaultGoogleClient, DRIVE, SLIDES, type GoogleClient } from "./google/request.ts";
 import { thumbnails, type Thumb } from "./google/thumbs.ts";
 
 // biome-ignore lint: presentations.get の JSON は形がゆるい
@@ -50,18 +50,19 @@ const pad = (n: number, total: number) => String(n).padStart(String(Math.max(tot
 /** Google のデッキの画像（PNG のまま）と presentations.get を取る。out を渡すと p-NN.png と presentation.json に書き、あとで readReference で読める。
  * out に同じリビジョン・同じ大きさで取った画像があれば、画像を取り直さない（手元の SVG を直して比べ直すあいだ、Google のデッキは変わらない） */
 // shortcut: 同じ保存先への同時取得は扱わない。並行して取得する用途ができたら保存先単位で排他する
-export async function googleReference(pid: string, o: { size?: Size; pages?: number[]; out?: string } = {}): Promise<Reference> {
+export async function googleReference(pid: string, o: { size?: Size; pages?: number[]; out?: string; client?: GoogleClient } = {}): Promise<Reference> {
+  const client = o.client ?? defaultGoogleClient;
   const size = o.size ?? "medium";
   const url = `${SLIDES}/${pid}?fields=presentationId,revisionId,${REF_FIELDS}`;
-  let p = await request("GET", url);
+  let p = await client.request("GET", url);
   const version = async (): Promise<string> => {
-    const v = (await request("GET", `${DRIVE}/files/${pid}?fields=version&supportsAllDrives=true`)).version;
+    const v = (await client.request("GET", `${DRIVE}/files/${pid}?fields=version&supportsAllDrives=true`)).version;
     if (!v) throw new OdError("Google のデッキの版を確認できないため、画像を保存せずに止めた");
     return v;
   };
   // 閲覧者には Slides の revisionId が返らないので、Drive の版で形と画像を挟む
   const driveVersion = p.revisionId ? undefined : await version();
-  if (driveVersion) p = await request("GET", url);
+  if (driveVersion) p = await client.request("GET", url);
   const walk = (v: unknown): void => { // 画像の一時 URL は 30 分で切れ、知っていれば誰でも開ける（残さない）
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) (k === "contentUrl" ? delete (v as Obj)[k] : walk(x));
@@ -82,10 +83,10 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
     if (same && pages.every((g) => existsSync(file(g)))) return readReference(o.out, pages);
   }
   const missing = same ? pages.filter((page) => !existsSync(file(page))) : pages;
-  const got = (await thumbnails(pid, { size, pages: missing, lossless: true })) as Thumb[];
+  const got = (await thumbnails(pid, { size, pages: missing, lossless: true, client })) as Thumb[];
   const downloaded = new Map(got.map((t) => [t.page, new Uint8Array(Buffer.from(t.data, "base64"))]));
   const images = pages.map((page) => ({ page, data: downloaded.get(page) ?? new Uint8Array(readFileSync(file(page))) }));
-  const after = driveVersion ? await version() : (await request("GET", `${SLIDES}/${pid}?fields=revisionId`)).revisionId;
+  const after = driveVersion ? await version() : (await client.request("GET", `${SLIDES}/${pid}?fields=revisionId`)).revisionId;
   if ((driveVersion ?? p.revisionId) !== after) throw new OdError("画像を取る間に Google のデッキが変わったため、保存せずに止めた。もう一度比べる");
   if (o.out !== undefined) {
     mkdirSync(o.out, { recursive: true });

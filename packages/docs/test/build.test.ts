@@ -4,7 +4,6 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { OdError } from "kumu-core/errors";
-import { net } from "kumu/google";
 import { Doc, runs } from "../src/doc.ts";
 import { bodyHash, build, builtFonts, FONTS, STAMP } from "../src/google.ts";
 import { fromMd } from "../src/md.ts";
@@ -15,7 +14,6 @@ import { fakeApi, fakeMermaid } from "./fake.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const SAMPLES = join(ROOT, "fixtures", "docs", "samples");
-const realNet = { ...net };
 const tmps: string[] = [];
 const tmp = () => {
   const d = mkdtempSync(join(tmpdir(), "kumu-docs-"));
@@ -23,7 +21,6 @@ const tmp = () => {
   return d;
 };
 afterEach(() => {
-  Object.assign(net, realNet);
   for (const d of tmps.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 const plain = (o: unknown) => JSON.parse(JSON.stringify(o));
@@ -39,7 +36,7 @@ describe("見本", () => {
       const d = read(join(dir, `${name}.md`));
       const images = new Set(d.blocks.filter((b) => b[0] === "image" && !/^https?:/.test(b[1])).map((b) => b[1])).size;
       const api = fakeApi({ images });
-      const r = await build("doc1", d, { copyright: "© Example", force: true });
+      const r = await build("doc1", d, { copyright: "© Example", force: true, client: api.client });
       const got = plain({ meta: d.meta, blocks: d.blocks, warnings: d.warnings, batches: api.batches });
       if (process.env.KUMU_WRITE_FIXTURES) writeFileSync(file, JSON.stringify(got, null, 1) + "\n");
       const want = JSON.parse(readFileSync(file, "utf8"));
@@ -101,8 +98,8 @@ describe("runs と Writer", () => {
   });
 
   test("著作権表示がなければ組まない", async () => {
-    fakeApi();
-    expect(build("d", new Doc("t", { theme: t }), { copyright: "", force: true })).rejects.toBeInstanceOf(OdError);
+    const api = fakeApi();
+    expect(build("d", new Doc("t", { theme: t }), { copyright: "", force: true, client: api.client })).rejects.toBeInstanceOf(OdError);
   });
 });
 
@@ -139,8 +136,8 @@ describe("Doc", () => {
       d.cover(["題"], null, src);
       expect(d.blocks[0]![1]).toBe(src);
       expect(d.blocks[1]![3]).toBe(src);
-      fakeApi({ images: 1 });
-      await build("doc1", d, { copyright: "© X", force: true });
+      const api = fakeApi({ images: 1 });
+      await build("doc1", d, { copyright: "© X", force: true, client: api.client });
     }
   });
 
@@ -161,7 +158,7 @@ describe("Doc", () => {
     expect(d.blocks[0]![1]).toBe(resolve(a, "x.png"));
     expect(d.blocks[1]![3]).toBe(resolve(a, "x.png"));
     const api = fakeApi({ images: 1 });
-    await build("doc1", d, { copyright: "© X", force: true });
+    await build("doc1", d, { copyright: "© X", force: true, client: api.client });
     expect(api.calls.some((c) => c.method === "DELETE" && c.url.includes("carrier"))).toBe(true);
   });
 
@@ -336,12 +333,12 @@ describe("テーマ", () => {
 test("書体は記録から読み、不正な記録やなければ既定にする", async () => {
   const fallback: [string, string] = ["Noto Sans JP", "Cascadia Mono"];
   const props: Record<string, string> = { [FONTS]: "BIZ UDPGothic\tIBM Plex Mono" };
-  fakeApi({ get: () => ({ appProperties: props }) });
-  expect(await builtFonts("doc1", fallback)).toEqual(["BIZ UDPGothic", "IBM Plex Mono"]);
+  const api = fakeApi({ get: () => ({ appProperties: props }) });
+  expect(await builtFonts("doc1", fallback, api.client)).toEqual(["BIZ UDPGothic", "IBM Plex Mono"]);
   props[FONTS] = "不正な書体の記録";
-  expect(await builtFonts("doc1", fallback)).toEqual(fallback);
+  expect(await builtFonts("doc1", fallback, api.client)).toEqual(fallback);
   delete props[FONTS];
-  expect(await builtFonts("doc1", fallback)).toEqual(fallback);
+  expect(await builtFonts("doc1", fallback, api.client)).toEqual(fallback);
 });
 
 describe("組む途中の共同編集", () => {
@@ -350,7 +347,7 @@ describe("組む途中の共同編集", () => {
     d.p("本文");
     d.table([["列"], ["値"]]);
     const api = fakeApi();
-    await build("doc1", d, { copyright: "© X", force: true });
+    await build("doc1", d, { copyright: "© X", force: true, client: api.client });
     const writes = api.calls.filter((c) => c.url.endsWith(":batchUpdate") && c.url.includes("/documents/"));
     expect(writes.length).toBeGreaterThan(4);
     expect(writes.map((c) => c.body.writeControl.requiredRevisionId)).toEqual(writes.map((_, i) => String(i + 1)));
@@ -372,13 +369,13 @@ describe("組む途中の共同編集", () => {
           : call.url.endsWith("?fields=body,revisionId") && ++reads === 2;
         if (trigger && !edited) { api.revision++; edited = true; }
       } });
-      await expect(build("doc1", d, { copyright: "© X", force: true })).rejects.toThrow();
+      await expect(build("doc1", d, { copyright: "© X", force: true, client: api.client })).rejects.toThrow();
       expect(edited).toBe(true);
       expect(api.calls.some((c) => c.method === "PATCH" && c.body?.appProperties?.[STAMP])).toBe(false);
       expect(api.calls.some((c) => c.method === "DELETE" && c.url.includes("carrier"))).toBe(true);
       if (phase === "画像の転送") expect(api.batches).toEqual([]);
       if (phase === "表の挿入後") expect(api.batches.some((b) => b.some((r) => r.pinTableHeaderRows))).toBe(false);
-      await build("doc1", d, { copyright: "© X", force: true });
+      await build("doc1", d, { copyright: "© X", force: true, client: api.client });
       expect(api.calls.some((c) => c.body?.appProperties?.[STAMP])).toBe(true);
     });
   }
@@ -386,10 +383,10 @@ describe("組む途中の共同編集", () => {
   test("事前の指紋が違う場合と、リビジョンがない場合は書き込まない", async () => {
     const d = new Doc("t", { theme: defaultTheme() });
     const api = fakeApi({ get: (u) => u.includes("appProperties") ? { appProperties: { [STAMP]: bodyHash({ different: true }) } } : u.includes("/comments?") ? { comments: [] } : undefined });
-    await expect(build("doc1", d, { copyright: "© X" })).rejects.toThrow("画面で直されている");
+    await expect(build("doc1", d, { copyright: "© X", client: api.client })).rejects.toThrow("画面で直されている");
     expect(api.batches).toEqual([]);
     const missing = fakeApi({ get: (u) => u.endsWith("?fields=body,revisionId") ? { body: { content: [] } } : undefined });
-    await expect(build("doc1", d, { copyright: "© X", force: true })).rejects.toThrow("リビジョンを取得できない");
+    await expect(build("doc1", d, { copyright: "© X", force: true, client: missing.client })).rejects.toThrow("リビジョンを取得できない");
     expect(missing.batches).toEqual([]);
   });
 
@@ -397,7 +394,7 @@ describe("組む途中の共同編集", () => {
     const d = new Doc("t", { theme: defaultTheme() });
     d.p("本文");
     const api = fakeApi({ before: (c) => c.url.includes("/documents/") && c.url.endsWith(":batchUpdate") ? {} : undefined });
-    await expect(build("doc1", d, { copyright: "© X", force: true })).rejects.toThrow("書き込んだリビジョン");
+    await expect(build("doc1", d, { copyright: "© X", force: true, client: api.client })).rejects.toThrow("書き込んだリビジョン");
     expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(1);
     expect(api.calls.some((c) => c.body?.appProperties?.[STAMP])).toBe(false);
   });
@@ -411,8 +408,8 @@ test("組み直しても隣の mermaid フォルダの PNG は消さない", asy
   for (const name of names) writeFileSync(join(dir, "mermaid", name), name);
   const d = new Doc("t", { theme: defaultTheme(), base: dir });
   d.p("本文だけ");
-  fakeApi();
-  await build("doc1", d, { copyright: "© X", force: true });
-  await build("doc1", d, { copyright: "© X", force: true });
+  const api = fakeApi();
+  await build("doc1", d, { copyright: "© X", force: true, client: api.client });
+  await build("doc1", d, { copyright: "© X", force: true, client: api.client });
   for (const name of names) expect(readFileSync(join(dir, "mermaid", name), "utf8")).toBe(name);
 });

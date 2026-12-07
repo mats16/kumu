@@ -6,16 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OdError } from "kumu-core/errors";
 import { COMMANDS, main, OPTIONS, USAGE, usageOf } from "../src/cli.ts";
-import { setToken } from "../src/google/auth.ts";
-import { net } from "../src/google/net.ts";
+import { GoogleClient } from "../src/google/request.ts";
 import pkg from "../package.json";
 
-const realNet = { ...net }, print = console.log;
+const print = console.log;
+const noGoogle = () => new GoogleClient({ token: "t", fetch: async (url) => { throw new Error(`Google を呼んだ: ${url}`); } });
 afterEach(() => {
-  Object.assign(net, realNet);
   console.log = print;
 });
-beforeEach(() => { net.fetch = async (url) => { throw new Error(`Google を呼んだ: ${url}`); }; });
+beforeEach(() => {});
 
 test("--version は package.json の版を出す", async () => {
   const out: unknown[] = [];
@@ -48,7 +47,7 @@ test.each([
   [["requests", "deck.json", "--copyright", "--composr", "./acme.ts"], "--copyright の値がない"],
   [["schema", "--composer", "--brief"], "--composer の値がない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
-  const e = await main(argv).catch((x: unknown) => x);
+  const e = await main(argv, noGoogle()).catch((x: unknown) => x);
   expect(e).toBeInstanceOf(OdError);
   expect((e as Error).message).toContain(message);
 });
@@ -98,12 +97,11 @@ test.each([
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-unused-")), previous = process.env.KUMU_COMPOSER;
   const module = join(dir, "composer.mjs"), marker = join(dir, "loaded");
   writeFileSync(module, `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "loaded"); export default { name: "unused" };`);
-  setToken("t");
-  net.fetch = async () => new Response("Google を呼んだ", { status: 400 });
+  const client = new GoogleClient({ token: "t", fetch: async () => new Response("Google を呼んだ", { status: 400 }) });
   try {
     for (const value of [join(dir, "missing.mjs"), module]) {
       process.env.KUMU_COMPOSER = value;
-      await expect(main(argv)).rejects.toThrow(message);
+      await expect(main(argv, client)).rejects.toThrow(message);
       expect(existsSync(marker)).toBe(false);
     }
   } finally {

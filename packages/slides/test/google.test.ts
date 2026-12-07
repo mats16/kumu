@@ -5,18 +5,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, uti
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { OdError } from "kumu-core/errors";
-import { ApiError, refresh, setToken, token } from "../src/google/auth.ts";
+import { ApiError, refresh } from "../src/google/auth.ts";
 import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
 import { composerChange, fileId, folderId } from "../src/google/drive.ts";
-import { type FetchInit, net, SLOW, TIMEOUT } from "../src/google/net.ts";
+import { type FetchInit, SLOW, TIMEOUT } from "../src/google/net.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
 import { fixLines } from "../src/html.ts";
 import { matchFx } from "./fixtures.ts";
-import { DRIVE, HOLD, PACED, SAFE, SLIDES, UPLOAD, WAITED, config, pace, request, thumbs, user, windowEnd } from "../src/google/request.ts";
+import { DRIVE, GoogleClient, SAFE, SLIDES, THUMB_LOG, UPLOAD, user, windowEnd } from "../src/google/request.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
-const realNet = { ...net };
 const json = (o: unknown, status = 200) => new Response(typeof o === "string" ? o : JSON.stringify(o), { status });
 const fails = async (f: () => Promise<unknown>): Promise<Error> => {
   try {
@@ -39,14 +38,7 @@ test.each(["default", "acme-square", "other"])("中断した組み替えから %
   expect(composerChange("!acme-square", want, { force: true, only: false })).toBe(true);
 });
 
-beforeEach(() => {
-  Object.assign(net, realNet, { err: () => {} });
-  setToken("t");
-  WAITED.length = 0;
-  PACED.length = 0;
-  HOLD[0] = 0;
-  delete config.quotaProject;
-});
+beforeEach(() => {});
 
 describe("gapi", () => {
   test("file_id・folder_id・refresh", async () => {
@@ -78,61 +70,65 @@ describe("gapi", () => {
     try {
       delete process.env.GOOGLE_OAUTH_ACCESS_TOKEN;
       process.env.GOOGLE_APPLICATION_CREDENTIALS = join(d, "none.json");
-      setToken(null);
-      expect((await fails(() => token())).message).toContain("Google の認証情報がない");
+      const client = new GoogleClient({ err: () => {} });
+      expect((await fails(() => client.token())).message).toContain("Google の認証情報がない");
       writeFileSync(join(d, "c.json"), JSON.stringify({ type: "authorized_user", client_id: "ci", client_secret: "cs", refresh_token: "rt" }));
       process.env.GOOGLE_APPLICATION_CREDENTIALS = join(d, "c.json");
       const sent: string[] = [];
-      net.fetch = async (url, init) => {
+      client.fetch = async (url, init) => {
         sent.push(`${init.method} ${url} ${init.body}`);
         return sent.length === 1 ? json("no", 400) : json({ access_token: "fresh" });
       };
-      setToken(null);
-      expect((await fails(() => token())).message).toStartWith("トークンを取れない（400）");
-      expect(await token()).toBe("fresh"); // 取れなかったものは覚えず、次に取り直す
-      expect(await token()).toBe("fresh");
+      client.setToken(null);
+      expect((await fails(() => client.token())).message).toStartWith("トークンを取れない（400）");
+      expect(await client.token()).toBe("fresh"); // 取れなかったものは覚えず、次に取り直す
+      expect(await client.token()).toBe("fresh");
       expect(sent).toEqual(["POST https://oauth2.googleapis.com/token client_id=ci&client_secret=cs&refresh_token=rt&grant_type=refresh_token",
         "POST https://oauth2.googleapis.com/token client_id=ci&client_secret=cs&refresh_token=rt&grant_type=refresh_token"]);
       process.env.GOOGLE_OAUTH_ACCESS_TOKEN = "envtok";
-      setToken(null);
-      expect(await token()).toBe("envtok"); // 環境変数が先
+      client.setToken(null);
+      expect(await client.token()).toBe("envtok"); // 環境変数が先
     } finally {
       process.env = env;
       rmSync(d, { recursive: true, force: true });
     }
   });
 
-  for (const lock of new Set([thumbs.lock, 0])) test(`request の取り直し（錠 ${lock}）`, async () => {
-    const oldLock = thumbs.lock;
-    thumbs.lock = lock;
+  const defaultLock = new GoogleClient().thumbsLock;
+  for (const lock of new Set([defaultLock, 0])) test(`request の取り直し（錠 ${lock}）`, async () => {
     const d = mkdtempSync(join(tmpdir(), "gapi_"));
-    const log = thumbs.log;
-    thumbs.log = join(d, "thumbs");
+    const log = join(d, "thumbs");
     const slept: number[] = [];
-    net.sleep = async (s) => { slept.push(s); };
     let calls: { url: string; init: FetchInit }[] = [];
+    const client = new GoogleClient({
+      token: "t",
+      err: () => {},
+      thumbsLog: log,
+      thumbsLock: lock,
+      sleep: async (s) => { slept.push(s); },
+    });
     try {
-      net.fetch = async (url, init) => { // 1 回目は、もう明けた枠の 429。2 回目は通す
+      client.fetch = async (url, init) => { // 1 回目は、もう明けた枠の 429。2 回目は通す
         calls.push({ url, init });
         return calls.length === 1 ? json(`"window_start_time": "${Math.floor(Date.now() / 1000 - 70)}"`, 429) : json("{}");
       };
-      expect(await request("GET", "https://example.invalid", undefined, { paced: true })).toEqual({});
+      expect(await client.request("GET", "https://example.invalid", undefined, { paced: true })).toEqual({});
       expect(slept).toEqual([5]); // 明けた枠なら、前の 5 秒で取り直す
-      expect(readFileSync(thumbs.log, "utf8").trim().split(/\s+/).map(Number).length).toBe(2); // 取り直しも、上限を見越して数える
+      expect(readFileSync(log, "utf8").trim().split(/\s+/).map(Number).length).toBe(2); // 取り直しも、上限を見越して数える
       calls = [{ url: "", init: {} }]; // 1 回目を 429 にしない
-      HOLD[0] = Date.now() / 1000 + 30; // ほかの取り手が 429 で枠を待っている
-      expect(await request("GET", "https://example.invalid")).toEqual({});
+      client.holdUntil = Date.now() / 1000 + 30; // ほかの取り手が 429 で枠を待っている
+      expect(await client.request("GET", "https://example.invalid")).toEqual({});
       expect(slept.at(-1)!).toBeGreaterThan(25);
       expect(slept.at(-1)!).toBeLessThanOrEqual(30);
-      expect(WAITED.length).toBe(2); // 枠を待った秒も数える
+      expect(client.waited.length).toBe(2); // 枠を待った秒も数える
 
       // fetch が順に返すもの（数は状態コード、Error は上げる）。最後のものを繰り返す
       const answers = (...rs: (number | Error | string)[]) => {
         calls = [];
         slept.length = 0;
-        WAITED.length = 0;
-        HOLD[0] = 0;
-        net.fetch = async (url, init) => {
+        client.waited.length = 0;
+        client.holdUntil = 0;
+        client.fetch = async (url, init) => {
           expect(init.timeout).toBe(SAFE.has(init.method!) ? TIMEOUT : SLOW);
           const r = rs[Math.min(calls.length, rs.length - 1)]!;
           calls.push({ url, init });
@@ -144,11 +140,11 @@ describe("gapi", () => {
       const coded = (code: string, msg = code) => Object.assign(new Error(msg), { code });
       const remote = () => new TypeError("fetch failed", { cause: coded("ECONNRESET", "other side closed") }); // 送ったあとに切れた（RemoteDisconnected）
       answers(remote(), '{"a": 1}');
-      expect(await request("GET", "https://example.invalid")).toEqual({ a: 1 });
+      expect(await client.request("GET", "https://example.invalid")).toEqual({ a: 1 });
       expect(slept).toEqual([5]);
-      expect(WAITED).toEqual([5]);
+      expect(client.waited).toEqual([5]);
       answers(503);
-      let e = await fails(() => request("GET", "https://example.invalid"));
+      let e = await fails(() => client.request("GET", "https://example.invalid"));
       expect(e).toBeInstanceOf(ApiError);
       expect(e.message).toStartWith("503 GET");
       expect(calls.length).toBe(5);
@@ -156,63 +152,61 @@ describe("gapi", () => {
       const sending = () => [new TypeError("fetch failed", { cause: coded("EPIPE") }), new DOMException("The operation timed out.", "TimeoutError")]; // 送る途中で切れた（どこまで届いたか分からない）
       for (const [r, method] of [[400, "GET"], [remote(), "POST"], [503, "POST"], ...sending().map((x) => [x, "POST"])] as [number | Error, string][]) { // 400 と、送ったかもしれない POST は取り直さない
         answers(r, "{}");
-        await fails(() => request(method, "https://example.invalid", {}));
+        await fails(() => client.request(method, "https://example.invalid", {}));
         expect(calls.length).toBe(1);
         expect(slept).toEqual([]);
       }
       for (const r of [new TypeError("fetch failed", { cause: coded("ECONNREFUSED") }), new TypeError("fetch failed", { cause: coded("ENOTFOUND") }), coded("ConnectionRefused")]) { // 送る前に止まった POST は取り直す
         answers(r, "{}");
-        expect(await request("POST", "https://example.invalid", {})).toEqual({});
+        expect(await client.request("POST", "https://example.invalid", {})).toEqual({});
         expect(calls.length).toBe(2);
       }
       answers(...sending(), "{}"); // GET なら、送る途中で切れても取り直す
-      expect(await request("GET", "https://example.invalid")).toEqual({});
+      expect(await client.request("GET", "https://example.invalid")).toEqual({});
       expect(calls.length).toBe(3);
-      config.quotaProject = "q";
+      client.quotaProject = "q";
       answers("{}");
-      await request("POST", `${SLIDES}/p:batchUpdate?fields=x`, { requests: [] });
+      await client.request("POST", `${SLIDES}/p:batchUpdate?fields=x`, { requests: [] });
       const h = calls[0]!.init.headers as Record<string, string>;
       expect(calls[0]!.url).toBe(`${SLIDES}/p:batchUpdate?fields=x`);
       expect(h.Authorization).toBe("Bearer t");
       expect(h["x-goog-user-project"]).toBe("q");
       expect(calls[0]!.init.body).toBe('{"requests":[]}');
       answers(429, 429, 429, 429, 429); // 429 も 4 回待って、5 回目で止める
-      e = await fails(() => request("POST", `${SLIDES}/p:batchUpdate`, {}));
+      e = await fails(() => client.request("POST", `${SLIDES}/p:batchUpdate`, {}));
       expect(e.message).toStartWith("429 POST");
       expect(slept).toEqual([5, 15, 30, 60]);
     } finally {
-      thumbs.log = log;
-      thumbs.lock = oldLock;
       rmSync(d, { recursive: true, force: true });
     }
   });
 
-  for (const lock of new Set([thumbs.lock, 0])) test(`pace: 上限に届いたら、いちばん古い 1 回が窓を出るまで待つ（錠 ${lock}）`, async () => {
-    const oldLock = thumbs.lock;
-    thumbs.lock = lock;
+  for (const lock of new Set([defaultLock, 0])) test(`pace: 上限に届いたら、いちばん古い 1 回が窓を出るまで待つ（錠 ${lock}）`, async () => {
     const d = mkdtempSync(join(tmpdir(), "gapi_"));
     try {
       const log = join(d, "t");
       let clock = 1024; // 時計を差し替える（Python は本物の時計で 0.1〜0.5 秒を測る。重いと揺れるので、待つ秒を確かめる。値は 2 進で割り切れるもの）
-      net.now = () => clock;
-      net.sleep = async (s) => { clock += s; };
+      const client = new GoogleClient({
+        thumbsLock: lock,
+        now: () => clock,
+        sleep: async (s) => { clock += s; },
+      });
       writeFileSync(log, `${clock - 0.5} ${clock - 0.25}`);
-      await pace(log, 3, 0.75);
-      expect(PACED.length).toBe(0);
-      await pace(log, 3, 0.75);
-      expect(PACED.length).toBe(1);
-      expect(PACED).toEqual([0.25]); // いちばん古い 1 回（0.5 秒前）が 0.75 秒の窓を出るまで
+      await client.pace(log, 3, 0.75);
+      expect(client.paced.length).toBe(0);
+      await client.pace(log, 3, 0.75);
+      expect(client.paced.length).toBe(1);
+      expect(client.paced).toEqual([0.25]); // いちばん古い 1 回（0.5 秒前）が 0.75 秒の窓を出るまで
       expect(readFileSync(log, "utf8").trim().split(/\s+/).map(Number).filter((t) => clock - t < 0.75)).toEqual([1023.75, 1024, 1024.25]);
       writeFileSync(log, Array(1002).fill(clock - 1).join(" "));
-      await pace(log, 3, 0.75);
+      await client.pace(log, 3, 0.75);
       expect(readFileSync(log, "utf8").trim().split(/\s+/).map(Number)).toEqual([clock]); // 追記でも、古い記録が閾値を超えたら刈る
       writeFileSync(log, "x 1.5.6"); // 壊れた中身は読み飛ばす
-      await pace(log, 3, 0.75);
-      expect(PACED.length).toBe(1);
-      await pace(join(d, "no", "such"), 3); // 書けないところでも止まらない
-      expect(basename(thumbs.log)).toBe(`gapi_thumbnails_${user()}`); // Python と同じファイルの名前
+      await client.pace(log, 3, 0.75);
+      expect(client.paced.length).toBe(1);
+      await client.pace(join(d, "no", "such"), 3); // 書けないところでも止まらない
+      expect(basename(THUMB_LOG)).toBe(`gapi_thumbnails_${user()}`); // Python と同じファイルの名前
     } finally {
-      thumbs.lock = oldLock;
       rmSync(d, { recursive: true, force: true });
     }
   });
@@ -226,8 +220,8 @@ describe("notes", () => {
     expect(notesOf([s])).toEqual({ 1: "読み上げ" });
     expect(noteReqs([s], { 1: "読み上げ" }, "Noto Sans JP")).toEqual([]);
     const revs: Record<string, unknown> = { "": { revisions: [{ id: "1" }, { id: "4" }], nextPageToken: "t+1" }, "t%2B1": { revisions: [{ id: "8" }], nextPageToken: "t2" }, t2: {} };
-    net.fetch = async (url) => json(revs[url.split("pageToken=")[1] ?? ""]);
-    expect(await revision("x")).toBe("8"); // 古い順。最後のページの最後の ID（空のページが続いても前の ID）
+    const client = new GoogleClient({ token: "t", fetch: async (url) => json(revs[url.split("pageToken=")[1] ?? ""]) });
+    expect(await revision("x", client)).toBe("8"); // 古い順。最後のページの最後の ID（空のページが続いても前の ID）
     expect(["データを\v見る", "Unity\vCatalog", "Databricks の \vUnity", "10\v倍"].map((t) => ptext([{}, [[t, {}]]]))).toEqual(["データを見る", "Unity Catalog", "Databricks の Unity", "10倍"]);
     expect(PAGE_KEY.exec(`x_k${pageKey("p01")}h${"0".repeat(16)}`)![1]).toBe(pageKey("p01"));
     expect(pageKey("p01")).toBe(createHash("sha1").update("p01").digest("hex").slice(0, 8));
@@ -397,11 +391,12 @@ class FakeGoogle {
     this.sent.length = 0;
     this.made.length = 0;
   }
+  client = new GoogleClient({ token: "t", err: () => {}, fetch: (url, init) => this.fetch(url, init) });
 }
 
 const PID = "tsgoogle01"; // /tmp/slides_tsgoogle（Python の selftest の x * 10 と分ける）
 const pptx = (g: FakeGoogle) => (paths: string[]) => { g.made.push(paths); return new Uint8Array([1]); };
-const run = (g: FakeGoogle, d: BuildDeck, o: Parameters<typeof build>[3] = {}) => build(PID, d, tools, { make: pptx(g), ...o });
+const run = (g: FakeGoogle, d: BuildDeck, o: Parameters<typeof build>[3] = {}) => build(PID, d, tools, { make: pptx(g), client: g.client, ...o });
 afterAll(() => rmSync(`/tmp/slides_${PID.slice(0, 8)}`, { recursive: true, force: true }));
 
 describe("pages_of", () => {
@@ -471,8 +466,8 @@ describe("build", () => {
     expect(await warm(body, async (x) => { got.push(x); })).toEqual([u]);
     expect(got).toEqual([u]);
     for (const f of [async () => { throw new TypeError("fetch failed"); }, async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.error(new Error("切れた")); } }))]) {
-      net.fetch = f as typeof net.fetch; // 事前の取得が途中で切れても、Google が画像を取る本来の処理へ進む
-      expect(await warm(body)).toEqual([u]);
+      const client = new GoogleClient({ fetch: f as GoogleClient["fetch"] }); // 事前の取得が途中で切れても、Google が画像を取る本来の処理へ進む
+      expect(await warm(body, undefined, client)).toEqual([u]);
     }
   });
 
@@ -487,7 +482,6 @@ describe("build", () => {
       const g = new FakeGoogle();
       let image: Record<string, string> = {};
       g.slides = () => [{ objectId: "old", pageElements: [{ objectId: oid, image }] }];
-      net.fetch = g.fetch;
       const made = () => g.sent.at(-1)!.flatMap((r) => ("createImage" in r ? [r.createImage] : []));
       const deck = () => deckOf((d) => d.image(d.page("画像"), img));
       for (const [record, url, src] of [[{ [oid]: "https://sent/before" }, "https://deck/img", "https://sent/before"], [{}, "https://carried/img", "https://sent/before"],
@@ -541,7 +535,6 @@ describe("build", () => {
       const g = new FakeGoogle();
       let els: any[] = [];
       g.slides = () => [{ objectId: "old", pageElements: els }];
-      net.fetch = g.fetch;
       const deck = (ph = wide) => deckOf((d) => { const s = d.page("表紙"); d.text(s, "文字"); d.cover(s, img, ph); d.page("ほか"); });
       const sent = () => g.sent.at(-1)!;
       const ids = () => sent().flatMap((r) => ("createImage" in r ? [r.createImage.objectId] : []));
@@ -612,7 +605,6 @@ describe("build", () => {
 
   test("前に組んだページと同じハッシュのページは残し、変わったページだけを作って、古いページを消し、順をそろえる", async () => {
     const g = new FakeGoogle();
-    net.fetch = g.fetch;
     const make = (lead: string) => (d: FakeDeck) => {
       d.page("表紙");
       const s = d.page("見出し", { lead });
@@ -662,7 +654,7 @@ describe("build", () => {
     const noted = (text: string) => (x: FakeDeck) => x.note(x.page("ノートだけ"), text); // 本文は同じで、ノートだけを変える
     await run(g, deckOf(noted("前のノート。")), { force: true });
     for (const [text, want] of [["前のノート。", []], ["手元で直したノート。", [1]]] as [string, number[]][]) {
-      const got = await cmdPlan(PID, deckOf(noted(text)), tools, null, null);
+      const got = await cmdPlan(PID, deckOf(noted(text)), tools, null, null, undefined, { client: g.client });
       expect(got.notes).toEqual(want); // ノートはページのハッシュに入らないので、rebuild でなく notes に出る
       expect(got.rebuild).toEqual([]);
     }
@@ -678,7 +670,6 @@ describe("build", () => {
 
   test("ファイルを選んで組む: 選んだページだけを作り直し、選んでいないページは中身が変わっていても前のスライドを残す", async () => {
     const g = new FakeGoogle();
-    net.fetch = g.fetch;
     // JSON のページ（p1.json …）の代わり: 名前 → タイトル・ノート・リンク先。spec() が deck.json の並びのデッキを作る
     type Def = { title: string; note?: string; link?: string };
     const files: Record<string, Def> = {};
@@ -704,7 +695,7 @@ describe("build", () => {
     page("p3", "p3 の後");
     let dk = spec();
     g.props[STAMP] = "画面で直した"; // guard が「画面で直されている」と見る
-    let got = await cmdPlan(PID, dk, tools, null, pick(["p2.json"], dk));
+    let got = await cmdPlan(PID, dk, tools, null, pick(["p2.json"], dk), undefined, { client: g.client });
     g.props[STAMP] = "rev";
     expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["前に組んだあとに画面で直されている"], notes: [] });
     files.p1!.note = "選んでいない。";
@@ -716,7 +707,7 @@ describe("build", () => {
     expect(PAGE_KEY.exec(g.live[1]!)![1]).toBe(pageKey("p2"));
     expect(g.notes[g.live[0] + "_sp"]).toBe("ノート。"); // 選んでいないページは、ノートも前のまま
     delete files.p3!.note; // キーを消したノート
-    got = await cmdPlan(PID, spec(), tools, null, null);
+    got = await cmdPlan(PID, spec(), tools, null, null, undefined, { client: g.client });
     expect(got.notes).toEqual([1, 3]); // 組んでいないノートの直し（選ばずに残したページ・キーを消したページは空のノートと比べる）
     page("p3", "p3 の後");
     page("p1", "p1 の前");
@@ -756,7 +747,7 @@ describe("build", () => {
     before = [...g.live];
     page("p2", "p2 を直している");
     dk = spec();
-    expect((await cmdPlan(PID, dk, tools, null, pick(["p1.json"], dk))).frozen).toEqual([2]);
+    expect((await cmdPlan(PID, dk, tools, null, pick(["p1.json"], dk), undefined, { client: g.client })).frozen).toEqual([2]);
     await run(g, dk, { only: pick(["p1.json"], dk) });
     expect(g.live).toEqual(before);
     // ノートだけ違う同じ見た目のページへのリンク: 組み直すたびにリンク元を作り直さない。リンク先を替えたら作り直す
@@ -793,14 +784,13 @@ describe("build", () => {
 
   test("組んだ composer の名前を残し、違う composer は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
     const g = new FakeGoogle();
-    net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
     expect(g.props.kumu_composer).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
     const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { composer: "acme-square" });
-    expect((await cmdPlan(PID, sq, tools, null, null)).composer).toEqual({ from: "default", to: "acme-square" });
-    expect((await cmdPlan(PID, d, tools, null, null)).composer).toBeUndefined();
+    expect((await cmdPlan(PID, sq, tools, null, null, undefined, { client: g.client })).composer).toEqual({ from: "default", to: "acme-square" });
+    expect((await cmdPlan(PID, d, tools, null, null, undefined, { client: g.client })).composer).toBeUndefined();
     g.clear();
     g.stamps.length = 0;
     await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
@@ -820,7 +810,6 @@ describe("build", () => {
 
   test("旧キー kumu_components だけを持つデッキは default とみなし、composer 指定なら止まり、省けば default で組む", async () => {
     const g = new FakeGoogle();
-    net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("原稿"); });
     await run(g, d);
     delete g.props.kumu_composer;
@@ -833,22 +822,21 @@ describe("build", () => {
 
   test("composer 変更の plan は同じ内容でも全ページの再構築とページ選択の制約を示す", async () => {
     const g = new FakeGoogle();
-    net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); });
     await run(g, d);
     const before = [...g.live];
     const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { composer: "acme-square" });
-    const normal = await cmdPlan(PID, d, tools, null, null);
+    const normal = await cmdPlan(PID, d, tools, null, null, undefined, { client: g.client });
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
       g.props.kumu_composer = last;
-      const plan = await cmdPlan(PID, sq, tools, null, null);
+      const plan = await cmdPlan(PID, sq, tools, null, null, undefined, { client: g.client });
       expect(plan.composer).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);
       expect(plan.rebuild).toEqual([1, 2]);
       expect(plan.remove).toBe(2);
-      const selected = await cmdPlan(PID, sq, tools, null, new Set(["p1"]));
+      const selected = await cmdPlan(PID, sq, tools, null, new Set(["p1"]), undefined, { client: g.client });
       expect(selected.rebuild).toEqual([1, 2]);
       expect(selected.frozen).toEqual([]);
       expect(selected.screen.join()).toContain("ページを選んで組もうとした");
@@ -860,7 +848,6 @@ describe("build", () => {
 
   test("画面での修正とコメントがあれば止まり、--force なら止まらない", async () => {
     const g = new FakeGoogle();
-    net.fetch = g.fetch;
     const d = deckOf((x) => { x.page("一"); });
     await run(g, d);
     g.props[STAMP] = "画面で直した";
@@ -875,16 +862,17 @@ describe("build", () => {
 
 
 test("通常 build は遅延中の共同編集を上書きせず、stale snapshot を使わない", async () => {
-  const g = new FakeGoogle(); net.fetch = g.fetch; setToken("test");
+  const g = new FakeGoogle();
   g.live = ["collaborator"];
   const deck = deckOf((d) => d.page("新しいページ"));
   const result = await run(g, deck, { p: { ...P, revisionId: "stale", slides: [] } });
   expect(result.removed).toBe(1);
   expect(g.controls[0]).toBe("1");
   expect(g.stamps.length).toBe(1);
-  const h = new FakeGoogle(); net.fetch = h.fetch; h.live = ["keep-edit"];
+  const h = new FakeGoogle();
+  h.live = ["keep-edit"];
   const original = h.fetch;
-  net.fetch = async (url, init) => {
+  h.client.fetch = async (url, init) => {
     // guard と計画が終わった後、最初の書き込みの直前に編集する。
     if (init.method === "POST" && url.endsWith(":batchUpdate")) h.rev++;
     return original(url, init);
@@ -896,13 +884,13 @@ test("通常 build は遅延中の共同編集を上書きせず、stale snapsho
 
 
 test("theme・ページ・ノートの書き込みはリビジョンを引き継ぎ、共同編集をstampしない", async () => {
-  const g = new FakeGoogle(); net.fetch = g.fetch; setToken("test");
+  const g = new FakeGoogle();
   const deck = deckOf((d) => { const s = d.page("ページ"); d.notes[s] = "ノート"; });
   await run(g, deck, { theme: ["navy", { NAVY: "000000" }] });
   expect(g.controls).toEqual(["1", "2", "3"]);
-  const h = new FakeGoogle(); net.fetch = h.fetch;
+  const h = new FakeGoogle();
   const fetch = h.fetch;
-  net.fetch = async (url, init) => {
+  h.client.fetch = async (url, init) => {
     if (url.endsWith("?fields=revisionId")) h.rev++; // Drive を読んでから照合するまでに編集する
     return fetch(url, init);
   };

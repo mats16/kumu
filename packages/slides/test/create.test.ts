@@ -8,10 +8,9 @@ import { COPYRIGHT_PT, RULE, TEXT, WHITE } from "kumu-core/brand";
 import { contrast, lum } from "kumu-core/color";
 import { OdError } from "kumu-core/errors";
 import { BG, BLANK, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
-import { type FetchInit, net } from "../src/google/net.ts";
-import { DRIVE, GSLIDES, SLIDES, UPLOAD } from "../src/google/request.ts";
+import type { FetchInit } from "../src/google/net.ts";
+import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD } from "../src/google/request.ts";
 import { loadDeck } from "../src/engine.ts";
-import { setToken } from "../src/google/auth.ts";
 import { matchFx, WRITE, writeFx } from "./fixtures.ts";
 import { BLANK_PPTX, DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
 import { THEME_MARK, deckParts, readTheme, themeDiff, themeFrom, themeNames, themeReqs, type Dict } from "../src/theme.ts";
@@ -28,11 +27,8 @@ const thrown = async (f: () => unknown): Promise<Error> => {
   throw new Error("通した");
 };
 const builtin = ["blue", "navy", "white"].map((n) => readTheme(join(BUILTIN_THEMES, `${n}.json`)));
-const realNet = { ...net };
 
-beforeEach(() => {
-  Object.assign(net, realNet, { err: () => {} });
-});
+beforeEach(() => {});
 
 // ---- 部品ごとの確かめ ----
 describe("selftest", () => {
@@ -290,11 +286,10 @@ describe("createDeck", () => {
   writeFileSync(join(ws, "body.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文", body: [] }));
   writeFileSync(page, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "見本", theme: "acme", pages: ["cover.json", "body.json"] }));
   afterAll(() => rmSync(ws, { recursive: true, force: true }));
-  const run = async (g: FakeGoogle) => {
-    setToken("t");
+  const run = async (g: FakeGoogle, err: (line: string) => void = () => {}) => {
     const l = await loadDeck(page, { copyright: "© Example", themeFiles: [file], run: "r0" });
-    net.fetch = g.fetch;
-    return createDeck("https://drive.google.com/drive/folders/ROOT", "20260101_見本", l);
+    const client = new GoogleClient({ token: "t", fetch: g.fetch, err });
+    return createDeck("https://drive.google.com/drive/folders/ROOT", "20260101_見本", l, { client });
   };
 
   test("白紙の pptx を変換して上げ、要らないものを消して、テーマの配色・目印・ページ番号の枠にしてから組む", async () => {
@@ -325,9 +320,8 @@ describe("createDeck", () => {
       copyright: "© Example", theme: "acme", themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(raw) }, run: "r0",
     });
     const g = new FakeGoogle();
-    setToken("t");
-    net.fetch = g.fetch;
-    await api.createDeck("ROOT", "20260101_見本", l);
+    const client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {} });
+    await api.createDeck("ROOT", "20260101_見本", l, { client });
     const schemes = g.reqs("updatePageProperties").map((r) => r.updatePageProperties).filter((r) => r.objectId === "m1");
     const inverse = schemes.flatMap((r) => r.pageProperties.colorScheme?.colors ?? []).find((c) => c.type === "DARK1")!.color;
     expect([inverse.red, inverse.green, inverse.blue].map((v) => Math.round(v * 255))).toEqual([0x11, 0x22, 0x33]);
@@ -336,16 +330,13 @@ describe("createDeck", () => {
   test("ゴミ箱への移動に失敗しても、元の組めない理由と残ったデッキの ID を伝える", async () => {
     const g = new FakeGoogle();
     g.slideNumbers = false;
-    const fetch = g.fetch, errors: string[] = [], err = net.err;
+    const fetch = g.fetch, errors: string[] = [];
     g.fetch = async (url, init) => init.method === "PATCH" ? new Response('{"error":{"message":"trash denied"}}', { status: 403 }) : fetch(url, init);
-    net.err = (line) => { errors.push(line); };
-    try {
-      const e = await thrown(() => run(g));
-      expect(e.message).toContain("ページ番号の枠ができない");
-      expect(errors.join()).toContain("newpid");
-      expect(errors.join()).toContain("trash denied");
-      expect(errors.join()).toContain("Drive で確認して片付ける");
-    } finally { net.err = err; }
+    const e = await thrown(() => run(g, (line) => { errors.push(line); }));
+    expect(e.message).toContain("ページ番号の枠ができない");
+    expect(errors.join()).toContain("newpid");
+    expect(errors.join()).toContain("trash denied");
+    expect(errors.join()).toContain("Drive で確認して片付ける");
   });
 
   test("ページ番号の枠は footer.pageNumber に置く", async () => {

@@ -8,9 +8,7 @@ import { join } from "node:path";
 import { main } from "../src/cli.ts";
 import { imageResolver } from "../src/html.ts";
 import { bareSvg, compare, googleReference, mismatch, readReference, structureDiff, textLines, TOLERANCE } from "../src/compare.ts";
-import { setToken } from "../src/google/auth.ts";
-import { net } from "../src/google/net.ts";
-import { thumbs } from "../src/google/request.ts";
+import { GoogleClient } from "../src/google/request.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { makeDeck } from "../src/deck.ts";
 import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixels, type FontFile } from "../src/raster.ts";
@@ -144,14 +142,12 @@ describe("保存した比較画像", () => {
   });
 
   test("部分取得でもリビジョン・デッキ・大きさを混ぜず、変わらないページは再取得しない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-cache-")), realNet = { ...net }, log = thumbs.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-cache-"));
     let rev: string | undefined = "A", changed = false, viewerVersion: string | undefined = "1";
     const fetched: string[] = [];
     const text = (ref: Awaited<ReturnType<typeof googleReference>>) => ref.images.map((r) => Buffer.from(r.data).toString());
     try {
-      setToken("test");
-      thumbs.log = join(dir, "thumbs");
-      net.fetch = async (url) => {
+      const baseFetch = async (url: string) => {
         if (url.startsWith("https://image.invalid/")) {
           fetched.push(url);
           return new Response(url.slice("https://image.invalid/".length));
@@ -164,48 +160,49 @@ describe("保存した比較画像", () => {
         if (url.includes("fields=version&")) return Response.json({ version: changed ? "edited" : viewerVersion });
         return Response.json({ revisionId: rev, slides: [{ objectId: "p1" }, { objectId: "p2" }] });
       };
-      expect(text(await googleReference("one", { out: dir }))).toEqual(["A-p1", "A-p2"]);
-      expect(text(await googleReference("one", { out: dir }))).toEqual(["A-p1", "A-p2"]);
+      const client = new GoogleClient({ token: "test", thumbsLog: join(dir, "thumbs"), fetch: baseFetch });
+      expect(text(await googleReference("one", { out: dir, client }))).toEqual(["A-p1", "A-p2"]);
+      expect(text(await googleReference("one", { out: dir, client }))).toEqual(["A-p1", "A-p2"]);
       expect(fetched).toHaveLength(2);
       rev = "B";
-      expect(text(await googleReference("one", { out: dir, pages: [1] }))).toEqual(["B-p1"]);
+      expect(text(await googleReference("one", { out: dir, pages: [1], client }))).toEqual(["B-p1"]);
       expect(existsSync(join(dir, "p-02.png"))).toBe(false);
-      expect(text(await googleReference("one", { out: dir }))).toEqual(["B-p1", "B-p2"]);
+      expect(text(await googleReference("one", { out: dir, client }))).toEqual(["B-p1", "B-p2"]);
       expect(fetched.slice(2)).toEqual(["https://image.invalid/B-p1", "https://image.invalid/B-p2"]);
       const before = fetched.length;
-      await googleReference("two", { out: dir, pages: [1] });
+      await googleReference("two", { out: dir, pages: [1], client });
       expect(existsSync(join(dir, "p-02.png"))).toBe(false);
-      await googleReference("two", { out: dir, pages: [1], size: "small" });
+      await googleReference("two", { out: dir, pages: [1], size: "small", client });
       expect(fetched).toHaveLength(before + 2);
       changed = true;
-      await expect(googleReference("two", { out: dir, pages: [2], size: "small" })).rejects.toThrow("画像を取る間に Google のデッキが変わった");
+      await expect(googleReference("two", { out: dir, pages: [2], size: "small", client })).rejects.toThrow("画像を取る間に Google のデッキが変わった");
       expect(existsSync(join(dir, "p-02.png"))).toBe(false);
       changed = false;
-      expect(text(await googleReference("two", { out: dir, pages: [2], size: "small" }))).toEqual(["B-p2"]);
+      expect(text(await googleReference("two", { out: dir, pages: [2], size: "small", client }))).toEqual(["B-p2"]);
       rev = undefined;
-      await googleReference("viewer", { out: dir, pages: [1] });
+      await googleReference("viewer", { out: dir, pages: [1], client });
       const viewerFetches = fetched.length;
-      await googleReference("viewer", { out: dir, pages: [1] });
+      await googleReference("viewer", { out: dir, pages: [1], client });
       expect(fetched).toHaveLength(viewerFetches);
       viewerVersion = "2";
-      await googleReference("viewer", { out: dir, pages: [2] });
+      await googleReference("viewer", { out: dir, pages: [2], client });
       expect(existsSync(join(dir, "p-01.png"))).toBe(false);
       // 版を読む 2 回の間に編集されたら、キャッシュを書き換えない
-      const realFetch = net.fetch;
       let versions = 0;
-      net.fetch = async (url, init) => {
-        if (url.includes("fields=version&") && ++versions === 2) changed = true;
-        return realFetch(url, init);
-      };
-      await expect(googleReference("viewer", { out: dir, pages: [1] })).rejects.toThrow("画像を取る間に Google のデッキが変わった");
+      const racingClient = new GoogleClient({
+        token: "test",
+        thumbsLog: join(dir, "thumbs"),
+        fetch: async (url) => {
+          if (url.includes("fields=version&") && ++versions === 2) changed = true;
+          return baseFetch(url);
+        },
+      });
+      await expect(googleReference("viewer", { out: dir, pages: [1], client: racingClient })).rejects.toThrow("画像を取る間に Google のデッキが変わった");
       expect(existsSync(join(dir, "p-01.png"))).toBe(false);
       changed = false;
       viewerVersion = undefined;
-      await expect(googleReference("viewer", { out: dir, pages: [1] })).rejects.toThrow("Google のデッキの版を確認できない");
+      await expect(googleReference("viewer", { out: dir, pages: [1], client })).rejects.toThrow("Google のデッキの版を確認できない");
     } finally {
-      Object.assign(net, realNet);
-      thumbs.log = log;
-      setToken(null);
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -267,12 +264,10 @@ const load = async (name: string) => {
 
 describe.skipIf(!fonts.length)("compare のテーマ", () => {
   test("live は build と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), realNet = { ...net }, log = thumbs.log, print = console.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), print = console.log;
     const file = join(dir, "deck.json"), lines: string[] = [];
     const flags = ["--copyright", "© Example", "--company", "Example", "--fonts", join(ROOT, "tmp/fonts")];
     try {
-      setToken("test");
-      thumbs.log = join(dir, "thumbs");
       console.log = (s: string) => { lines.push(s); };
       writeFileSync(join(dir, "cover.json"), readFileSync(join(ROOT, "fixtures/samples/cover.json")));
       for (const [theme, marker, source] of [["white", "white"], ["blue", "blue"], ["navy", "navy"], ["white", undefined, "white"], ["navy"]]) {
@@ -281,32 +276,33 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
         const p = presentationOf(l) as Presentation;
         const data = await rasterize(toSvg(p, 0), { fonts, size: "small" });
         const google = { ...p, revisionId: "A", masters: marker ? [{ pageElements: [{ description: `ai-deck-factory theme=${marker}` }] }] : [] };
-        net.fetch = async (url, init) => {
-          expect(init.method ?? "GET").toBe("GET");
-          if (url === "https://image.invalid/cover") return new Response(data.slice().buffer);
-          if (url.includes("/thumbnail?")) return Response.json({ contentUrl: "https://image.invalid/cover" });
-          return Response.json(google);
-        };
+        const client = new GoogleClient({
+          token: "test",
+          thumbsLog: join(dir, "thumbs"),
+          fetch: async (url, init) => {
+            expect(init.method ?? "GET").toBe("GET");
+            if (url === "https://image.invalid/cover") return new Response(data.slice().buffer);
+            if (url.includes("/thumbnail?")) return Response.json({ contentUrl: "https://image.invalid/cover" });
+            return Response.json(google);
+          },
+        });
         const out = join(dir, `${theme}-${marker ?? "unmarked"}`);
-        await main(["compare", file, "--presentation", theme!, "--size", "small", "--out", out, ...flags]);
+        await main(["compare", file, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client);
         const [report] = JSON.parse(lines.at(-1)!);
         expect(report.pixels.local).toBeLessThan(0.01);
         if (marker === "white") {
           const explicit = join(dir, "explicit.json");
           writeFileSync(explicit, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), theme: "navy" }));
-          await expect(main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags])).rejects.toThrow("deck.json の theme は navy だが、デッキのテーマは white");
+          await expect(main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client)).rejects.toThrow("deck.json の theme は navy だが、デッキのテーマは white");
         }
         if (theme === "navy") {
-          net.fetch = async () => { throw new Error("保存画像の比較は Google を呼ばない"); };
-          await main(["compare", file, "--google", join(out, "google/small"), "--out", join(dir, "offline"), ...flags]);
+          const offline = new GoogleClient({ token: "test", fetch: async () => { throw new Error("保存画像の比較は Google を呼ばない"); } });
+          await main(["compare", file, "--google", join(out, "google/small"), "--out", join(dir, "offline"), ...flags], offline);
           expect(JSON.parse(lines.at(-1)!)[0].pixels.local).toBeLessThan(0.01);
         }
       }
     } finally {
-      Object.assign(net, realNet);
-      thumbs.log = log;
       console.log = print;
-      setToken(null);
       rmSync(dir, { recursive: true, force: true });
     }
   });

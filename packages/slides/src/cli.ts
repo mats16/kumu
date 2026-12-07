@@ -15,7 +15,7 @@ import { ApiError } from "./google/auth.ts";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "./google/build.ts";
 import { fileId } from "./google/drive.ts";
 import { DECK_FIELDS } from "./google/notes.ts";
-import { CLOCK, request, SLIDES } from "./google/request.ts";
+import { GoogleClient, SLIDES } from "./google/request.ts";
 import { inspect } from "./google/pages.ts";
 import { thumbnails } from "./google/thumbs.ts";
 import { compare, googleReference, readReference } from "./compare.ts";
@@ -262,8 +262,8 @@ function targetOpts(a: Args, p: Dict, file: string) {
 }
 
 /** Google のデッキを読み、そのテーマで deck.json を解く。 */
-async function remote(a: Args, pid: string, file: string, fields: string) {
-  const p = await request("GET", `${SLIDES}/${pid}?fields=${fields}`);
+async function remote(a: Args, pid: string, file: string, fields: string, client: GoogleClient) {
+  const p = await client.request("GET", `${SLIDES}/${pid}?fields=${fields}`);
   const { mark, o } = targetOpts(a, p, file);
   const t = loadTheme(mark, o.themeFiles);
   // テーマのファイルがないデッキ（ほかの人のテーマ）は、デッキが持つ値で組み、マスターは書き換えない
@@ -319,7 +319,7 @@ export function deckPages(file: string) {
 
 const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringify(o, null, 1));
 
-export async function main(argv = process.argv.slice(2)): Promise<void> {
+export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
   if (argv[0] === "--version") return out(version);
   // --help は値を取るオプションとして読まないよう、parse の前に見る
   let asked = argv[0] === "help" ? argv[1] : HELP.includes(argv[0]!) ? undefined : null;
@@ -338,7 +338,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   if (md?.endsWith(".md") && existsSync(md)) {
     const docs = await import("../../docs/src/cli.ts"); // kumu-docs は kumu に依存するので、パッケージの依存にすると循環する
     if (!docs.isDoc(md)) throw new OdError(`${md} の頭に apiVersion: docs/v1 がない（文書として組むなら --- で挟んだ頭に書く）`);
-    process.exitCode = await docs.main(argv);
+    process.exitCode = await docs.main(argv, client);
     return;
   }
   if (cmd === undefined) throw new OdError(USAGE);
@@ -364,7 +364,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     case "lint": {
       need(a, 2);
       const pid = one(a, "--presentation");
-      const google = pid ? await request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
+      const google = pid ? await client.request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
       const mark = google ? deckTheme(google) : null;
       const theme = loadTheme(mark, loadOpts(a).themeFiles);
       const opts = google && theme ? targetOpts(a, google, a.pos[1]!).o : loadOpts(a);
@@ -412,38 +412,38 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       if (!/^\d{8}_/.test(name)) throw new OdError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
       const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
-      const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names])); // 作る前に止める
-      return out(await createDeck(folder, name, l, { checkedIcons }));
+      const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client); // 作る前に止める
+      return out(await createDeck(folder, name, l, { checkedIcons, client }));
     }
     case "plan":
     case "build": {
       need(a, 3);
       const pid = fileId(a.pos[1]!);
-      const { p, mark, own, l, o } = await remote(a, pid, a.pos[2]!, cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`);
-      CLOCK.lap("要求を作る");
+      const { p, mark, own, l, o } = await remote(a, pid, a.pos[2]!, cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`, client);
+      client.clock.lap("要求を作る");
       const sel = only(a, l, mark, o);
-      if (cmd === "plan") return out(await cmdPlan(pid, l.deck as never, deckThemeTools, own, sel, p));
-      return out(await build(pid, l.deck as never, deckThemeTools, { force: a.bools.has("--force"), theme: own, only: sel, p }));
+      if (cmd === "plan") return out(await cmdPlan(pid, l.deck as never, deckThemeTools, own, sel, p, { client }));
+      return out(await build(pid, l.deck as never, deckThemeTools, { force: a.bools.has("--force"), theme: own, only: sel, p, client }));
     }
     case "thumbnails": {
       need(a, 2);
-      return out(await thumbnails(fileId(a.pos[1]!), { size: size(a), pages: pages(a), lossless: a.bools.has("--lossless"), out: a.bools.has("--base64") ? undefined : outDir(a) }));
+      return out(await thumbnails(fileId(a.pos[1]!), { size: size(a), pages: pages(a), lossless: a.bools.has("--lossless"), out: a.bools.has("--base64") ? undefined : outDir(a), client }));
     }
     case "compare": {
       need(a, 2);
       const dir = outDir(a), saved = one(a, "--google"), pid = one(a, "--presentation");
       if (!saved === !pid) throw new OdError("compare には --presentation か --google のどちらか 1 つを渡す");
-      const opts = saved ? loadOpts(a) : targetOpts(a, await request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).o;
+      const opts = saved ? loadOpts(a) : targetOpts(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).o;
       const l = await loadDeck(a.pos[1]!, opts);
       const p = presentationOf(l) as Presentation;
-      const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)) });
+      const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new OdError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
       return out(await compare(p, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(p, l.deck.images), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "inspect": {
       need(a, 2);
-      return out({ file: await inspect(fileId(a.pos[1]!), outDir(a)) });
+      return out({ file: await inspect(fileId(a.pos[1]!), outDir(a), client) });
     }
   }
 }

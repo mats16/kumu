@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "../src/cli.ts";
 import { trash } from "../src/google/drive.ts";
-import { type FetchInit, net } from "../src/google/net.ts";
+import { type Fetch, type FetchInit } from "../src/google/net.ts";
 import { STAMP, noteText, revision } from "../src/google/notes.ts";
-import { DRIVE, request, SLIDES } from "../src/google/request.ts";
+import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES } from "../src/google/request.ts";
 
 const FOLDER = process.env.KUMU_LIVE_FOLDER;
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -23,12 +23,13 @@ const deck = join(work, "deck.json");
 const theme = join(work, "navy.json");
 cpSync(join(ROOT, "fixtures", "parity"), work, { recursive: true });
 
-/** kumu を同じプロセスで動かし、標準出力の JSON を返す（net.fetch の差し替えが効く）。 */
+/** kumu を同じプロセスで動かし、標準出力の JSON を返す（GoogleClient の差し替えが効く）。 */
+let liveClient: GoogleClient = defaultGoogleClient;
 async function cli(...args: string[]): Promise<any> {
   const logs: unknown[] = [], log = console.log;
   console.log = (s: unknown) => { logs.push(s); };
   try {
-    await main([...args, ...(args[0] === "thumbnails" ? [] : BRAND)]); // thumbnails は組まないので、組むときの値を受けない
+    await main([...args, ...(args[0] === "thumbnails" ? [] : BRAND)], liveClient); // thumbnails は組まないので、組むときの値を受けない
   } finally {
     console.log = log;
   }
@@ -62,20 +63,22 @@ async function tmpImages(): Promise<string[]> {
 const shapeReq = (page: string) => ({ requests: [{ createShape: { objectId: `live_${Date.now()}`, shapeType: "RECTANGLE",
   elementProperties: { pageObjectId: page, size: { width: { magnitude: 72, unit: "PT" }, height: { magnitude: 36, unit: "PT" } } } } }] });
 /** batchUpdate を数え、送ったリビジョン条件と、返ったリビジョンを残す。before は n 回目を送る直前に呼ぶ。 */
-async function watching<T>(f: () => Promise<T>, before?: (n: number, init: FetchInit, url: string, real: typeof net.fetch) => Promise<void>) {
-  const real = net.fetch, sent: (string | undefined)[] = [], got: (string | undefined)[] = [];
-  net.fetch = async (url, init) => {
-    if (!url.endsWith(":batchUpdate")) return real(url, init);
-    await before?.(sent.length, init, url, real);
-    sent.push(JSON.parse(String(init.body)).writeControl?.requiredRevisionId);
-    const r = await real(url, init);
-    got.push(r.ok ? (await r.clone().json()).writeControl?.requiredRevisionId : undefined);
-    return r;
-  };
+async function watching<T>(f: () => Promise<T>, before?: (n: number, init: FetchInit, url: string, real: Fetch) => Promise<void>) {
+  const prev = liveClient, real = prev.fetch, sent: (string | undefined)[] = [], got: (string | undefined)[] = [];
+  liveClient = new GoogleClient({
+    fetch: async (url, init) => {
+      if (!url.endsWith(":batchUpdate")) return real(url, init);
+      await before?.(sent.length, init, url, real);
+      sent.push(JSON.parse(String(init.body)).writeControl?.requiredRevisionId);
+      const r = await real(url, init);
+      got.push(r.ok ? (await r.clone().json()).writeControl?.requiredRevisionId : undefined);
+      return r;
+    },
+  });
   try {
     return { result: await f().catch((e: unknown) => e), sent, got };
   } finally {
-    net.fetch = real;
+    liveClient = prev;
   }
 }
 

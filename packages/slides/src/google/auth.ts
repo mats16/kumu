@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { net, TIMEOUT } from "./net.ts";
+import { defaultFetch, TIMEOUT, type Fetch } from "./net.ts";
 
 /** API がエラーを返した。メッセージは状態コード・URL・返ってきた本文。 */
 export class ApiError extends Error {
@@ -33,12 +33,12 @@ export function quotaProject(): string | undefined {
 }
 
 /** authorized_user の refresh_token で、アクセストークンを取る。 */
-export async function refresh(creds: Record<string, unknown>): Promise<string> {
+export async function refresh(creds: Record<string, unknown>, fetchFn: Fetch = defaultFetch): Promise<string> {
   if (creds.type !== "authorized_user") {
     throw new ApiError(`認証情報の type が ${creds.type ?? "None"}。authorized_user だけ扱う（サービスアカウントはトークンを GOOGLE_OAUTH_ACCESS_TOKEN で渡す）`);
   }
   const body = new URLSearchParams({ client_id: String(creds.client_id), client_secret: String(creds.client_secret), refresh_token: String(creds.refresh_token), grant_type: "refresh_token" });
-  const r = await net.fetch("https://oauth2.googleapis.com/token", {
+  const r = await fetchFn("https://oauth2.googleapis.com/token", {
     method: "POST", body: body.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeout: TIMEOUT, signal: AbortSignal.timeout(TIMEOUT * 1000),
   });
   if (!r.ok) throw new ApiError(`トークンを取れない（${r.status}）。認証情報を作り直す: ${LOGIN}\n${(await r.text()).slice(0, 500)}`);
@@ -46,25 +46,8 @@ export async function refresh(creds: Record<string, unknown>): Promise<string> {
 }
 
 /** 認証情報の JSON（credentialsPath）から取る。 */
-export async function fileToken(): Promise<string> {
+export async function fileToken(fetchFn: Fetch = defaultFetch): Promise<string> {
   const p = credentialsPath();
   if (!existsSync(p) || !statSync(p).isFile()) throw new ApiError(`Google の認証情報がない: ${p}。作る: ${LOGIN}`);
-  return refresh(JSON.parse(readFileSync(p, "utf8")));
-}
-
-// shortcut: トークンをモジュールの値に持つ（1 つの利用者で組む前提）。利用者を分けて並べて組むなら、文脈のオブジェクトに移す
-let tok: Promise<string> | null = null; // 並べて呼んだ取り手が、そろって取りに行かないように
-
-/** アクセストークン。環境変数 GOOGLE_OAUTH_ACCESS_TOKEN があればそれ、なければ認証情報の JSON から取る（取れたものを覚える）。 */
-export function token(): Promise<string> {
-  if (!tok) {
-    tok = (async () => process.env.GOOGLE_OAUTH_ACCESS_TOKEN || fileToken())();
-    tok.catch(() => { tok = null; }); // 取れなければ覚えない
-  }
-  return tok;
-}
-
-/** 覚えたトークンを置き換える（null なら次に取り直す）。テストと、トークンを外から渡すときに使う。 */
-export function setToken(t: string | null): void {
-  tok = t === null ? null : Promise.resolve(t);
+  return refresh(JSON.parse(readFileSync(p, "utf8")), fetchFn);
 }

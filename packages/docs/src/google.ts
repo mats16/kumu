@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { COPYRIGHT_PT, needBrand } from "kumu-core/brand";
 import { OdError } from "kumu-core/errors";
 import { canonJson } from "kumu-core/json";
-import { carry, del, DOCS, DRIVE, folderId, GDOCS, guard, request, stamp } from "kumu/google";
+import { carry, defaultGoogleClient, del, DOCS, DRIVE, folderId, GDOCS, guard, stamp, type GoogleClient } from "kumu/google";
 import type { Block, Doc } from "./doc.ts";
 import type { Theme } from "./theme.ts";
 import { cellReqs, color, font, pt, styleReqs, T_FIELDS, P_FIELDS, tableReqs, Writer, footerText, type Req } from "./write.ts";
@@ -14,26 +14,28 @@ export const FONTS = "kumu_doc_fonts"; // 組んだときの本文と等幅の�
 const URLISH = /^https?:\/\//;
 
 /** documents.batchUpdate。まとめて送った要求は、どれか 1 つが失敗すると全部が入らない。 */
-export const batchDoc = async (did: string, reqs: Req[], requiredRevisionId?: string): Promise<any> => (reqs.length ? request("POST", `${DOCS}/${did}:batchUpdate`, { requests: reqs, ...(requiredRevisionId ? { writeControl: { requiredRevisionId } } : {}) }) : {});
+export const batchDoc = async (did: string, reqs: Req[], requiredRevisionId?: string, client: GoogleClient = defaultGoogleClient): Promise<any> =>
+  (reqs.length ? client.request("POST", `${DOCS}/${did}:batchUpdate`, { requests: reqs, ...(requiredRevisionId ? { writeControl: { requiredRevisionId } } : {}) }) : {});
 
 /** 本文の指紋（読んだ文書の body の、キーを並べた JSON から）。 */
 export const bodyHash = (body: unknown): string => createHash("sha1").update(canonJson(body), "utf8").digest("hex");
-export const fingerprint = async (did: string): Promise<string> => bodyHash((await request("GET", `${DOCS}/${did}?fields=body`)).body);
+export const fingerprint = async (did: string, client: GoogleClient = defaultGoogleClient): Promise<string> =>
+  bodyHash((await client.request("GET", `${DOCS}/${did}?fields=body`)).body);
 
 /** 表を cur に入れる。セルの位置は入れたあとの JSON で取る。戻り: 表のあとの段落の先頭。 */
 type Send = (reqs: Req[]) => Promise<any>;
 
-async function putTable(did: string, send: Send, t: Theme, cur: number, [, cells, caption, widths]: Extract<Block, ["table", ...unknown[]]>): Promise<number> {
+async function putTable(did: string, send: Send, t: Theme, cur: number, [, cells, caption, widths]: Extract<Block, ["table", ...unknown[]]>, client: GoogleClient): Promise<number> {
   await send(tableReqs(t, cur, cells.length, cells[0]!.length, caption));
-  const body = (await request("GET", `${DOCS}/${did}?fields=body(content(startIndex,table(tableRows(tableCells(content(startIndex))))))`)).body.content;
+  const body = (await client.request("GET", `${DOCS}/${did}?fields=body(content(startIndex,table(tableRows(tableCells(content(startIndex))))))`)).body.content;
   const tb = body.find((e: any) => "table" in e && e.startIndex >= cur);
   await send(cellReqs(t, tb.startIndex, cells, widths, (r, c) => tb.table.tableRows[r].tableCells[c].content[0].startIndex));
-  return (await request("GET", `${DOCS}/${did}?fields=body(content(startIndex))`)).body.content.at(-1).startIndex;
+  return (await client.request("GET", `${DOCS}/${did}?fields=body(content(startIndex))`)).body.content.at(-1).startIndex;
 }
 
 /** フッターがなければ作って著作権表示を入れる。あるフッターは触らない（画面で入れたページ番号を消さない。ページ番号は API で入れられない）。 */
-async function footer(did: string, send: Send, name: string, copyright: string, t: Theme): Promise<void> {
-  if ((await request("GET", `${DOCS}/${did}?fields=documentStyle(defaultFooterId)`)).documentStyle?.defaultFooterId) return;
+async function footer(did: string, send: Send, name: string, copyright: string, t: Theme, client: GoogleClient): Promise<void> {
+  if ((await client.request("GET", `${DOCS}/${did}?fields=documentStyle(defaultFooterId)`)).documentStyle?.defaultFooterId) return;
   const fid = (await send([{ createFooter: { type: "DEFAULT" } }])).replies[0].createFooter.footerId;
   const text = footerText(name, copyright);
   await send([{ insertText: { location: { segmentId: fid, index: 0 }, text } },
@@ -45,6 +47,9 @@ export interface BuildOpts {
   copyright: string;
   /** 前に組んだあとの画面での修正と未解決のコメントを確かめない */
   force?: boolean;
+  /** guard で無視するコメント ID */
+  ignoredCommentIds?: ReadonlySet<string>;
+  client?: GoogleClient;
 }
 
 export interface BuildResult { documentId: string; url: string; blocks: number; requests: number; warnings: number }
@@ -52,15 +57,16 @@ export interface BuildResult { documentId: string; url: string; blocks: number; 
 /** did の本文を、doc の塊に置き換える。force でなければ、先に画面での修正とコメントを確かめる（guard）。 */
 export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildResult> {
   needBrand(o.copyright);
+  const client = o.client ?? defaultGoogleClient;
   const t = doc.theme;
-  const initial = await request("GET", `${DOCS}/${did}?fields=body,revisionId`);
+  const initial = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   let expected: string = initial.revisionId;
   if (!expected) throw new OdError("Docs のリビジョンを取得できないため、書き込まずに止める");
-  if (!o.force) await guard(did, bodyHash(initial.body), STAMP, "doc.md");
+  if (!o.force) await guard(did, bodyHash(initial.body), STAMP, "doc.md", { ignoredCommentIds: o.ignoredCommentIds, client });
   // 読み直したリビジョンで共同編集を追認せず、自分の書き込みの応答だけで進める。
   const send: Send = async (reqs) => {
     if (!reqs.length) return {};
-    const r = await batchDoc(did, reqs, expected);
+    const r = await batchDoc(did, reqs, expected, client);
     const next = r.writeControl?.requiredRevisionId;
     if (!next) throw new OdError("書き込んだリビジョンを取得できないため、ここで止める");
     expected = next;
@@ -72,11 +78,11 @@ export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildR
   let carrier: string | null = null, n = 0;
   try {
     if (local.length) { // 手元の画像は、Google が読める URL（30 分で切れる）にしてから貼る
-      const [urls, fid] = await carry(local.map((x) => doc.path(x)));
+      const [urls, fid] = await carry(local.map((x) => doc.path(x)), undefined, client);
       carrier = fid;
       local.forEach((x, i) => (uri[x] = urls[i]!));
     }
-    const end = (await request("GET", `${DOCS}/${did}?fields=body(content(endIndex))`)).body.content.at(-1).endIndex;
+    const end = (await client.request("GET", `${DOCS}/${did}?fields=body(content(endIndex))`)).body.content.at(-1).endIndex;
     // 本文を消し、残る最後の段落を素の本文に戻す（新しい段落は、そこから書式を受け継ぐ）
     const reset: Req[] = end > 2 ? [{ deleteContentRange: { range: { startIndex: 1, endIndex: end - 1 } } }] : [];
     reset.push({ deleteParagraphBullets: { range: { startIndex: 1, endIndex: 2 } } },
@@ -88,37 +94,37 @@ export async function build(did: string, doc: Doc, o: BuildOpts): Promise<BuildR
       if (b[0] === "table") { // 表はセルの位置を JSON で取るので、そこまでを送ってから入れる
         await send(w.reqs);
         n += w.reqs.length;
-        w = new Writer(t, await putTable(did, send, t, w.cur, b));
+        w = new Writer(t, await putTable(did, send, t, w.cur, b, client));
       } else w.block(b, uri);
     }
     await send(w.reqs);
     n += w.reqs.length;
   } finally {
-    if (carrier) await del(carrier); // 貼った画像は文書の中に写し取られているので、仮のファイルは消してよい
+    if (carrier) await del(carrier, client); // 貼った画像は文書の中に写し取られているので、仮のファイルは消してよい
   }
-  await footer(did, send, doc.name, o.copyright, t);
-  await stamp(did, `${t.font}\t${t.mono}`, FONTS); // 指紋（STAMP）より先に書く。途中で止まっても、指紋の新しい文書に前の書体が残らない
-  const final = await request("GET", `${DOCS}/${did}?fields=body,revisionId`);
+  await footer(did, send, doc.name, o.copyright, t, client);
+  await stamp(did, `${t.font}\t${t.mono}`, FONTS, {}, client); // 指紋（STAMP）より先に書く。途中で止まっても、指紋の新しい文書に前の書体が残らない
+  const final = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   if (final.revisionId !== expected) throw new OdError("組んでいる間に共同編集されたため、本文の指紋を記録せずに止める");
-  await stamp(did, bodyHash(final.body), STAMP);
+  await stamp(did, bodyHash(final.body), STAMP, {}, client);
   return { documentId: did, url: `https://docs.google.com/document/d/${did}/edit`, blocks: doc.blocks.length, requests: n, warnings: doc.warnings.length };
 }
 
 /** 空の Google Doc を作る。名前は YYYYMMDD_ で始める。 */
-export async function newDoc(folder: string, name: string): Promise<string> {
+export async function newDoc(folder: string, name: string, client: GoogleClient = defaultGoogleClient): Promise<string> {
   if (!/^\d{8}_/.test(name)) throw new OdError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
-  return (await request("POST", `${DRIVE}/files?supportsAllDrives=true&fields=id`, { name, mimeType: GDOCS, parents: [folderId(folder)] })).id;
+  return (await client.request("POST", `${DRIVE}/files?supportsAllDrives=true&fields=id`, { name, mimeType: GDOCS, parents: [folderId(folder)] })).id;
 }
 
 /** build が文書に残した (本文, 等幅) の書体。残していない文書は、テーマで書体を変えられる前の版で組んだものなので、既定の書体。 */
-export async function builtFonts(did: string, fallback: [string, string]): Promise<[string, string]> {
-  const props = (await request("GET", `${DRIVE}/files/${did}?supportsAllDrives=true&fields=appProperties`)).appProperties;
+export async function builtFonts(did: string, fallback: [string, string], client: GoogleClient = defaultGoogleClient): Promise<[string, string]> {
+  const props = (await client.request("GET", `${DRIVE}/files/${did}?supportsAllDrives=true&fields=appProperties`)).appProperties;
   const v: string = props?.[FONTS] ?? "";
   return v.split("\t").length === 2 ? (v.split("\t") as [string, string]) : fallback;
 }
 
 /** Word か PDF で書き出す（相手が Word を求めたときだけ。納品は Google Docs の URL）。 */
-export async function exportDoc(did: string, kind: "docx" | "pdf"): Promise<Uint8Array> {
+export async function exportDoc(did: string, kind: "docx" | "pdf", client: GoogleClient = defaultGoogleClient): Promise<Uint8Array> {
   const mime = kind === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf";
-  return request("GET", `${DRIVE}/files/${did}/export?mimeType=${mime}`, undefined, { binary: true });
+  return client.request("GET", `${DRIVE}/files/${did}/export?mimeType=${mime}`, undefined, { binary: true });
 }

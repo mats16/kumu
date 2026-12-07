@@ -7,9 +7,7 @@ import { join } from "node:path";
 import * as slides from "kumu";
 import * as core from "kumu-core";
 import { guard, pptxOf } from "../src/google/drive.ts";
-import { setToken } from "../src/google/auth.ts";
-import { config, request } from "../src/google/request.ts";
-import { net } from "../src/google/net.ts";
+import { GoogleClient } from "../src/google/request.ts";
 import { serializedRebuild } from "../src/rebuild.ts";
 
 test("パッケージの root export からライブラリを読み込める", () => {
@@ -44,31 +42,32 @@ test("画像を運ぶ PPTX は PATH に Node/npm がなくても作れる（PNG�
 
 test("REST の quota project は明示設定、環境変数、ADC の順で選ぶ", async () => {
   const d = mkdtempSync(join(tmpdir(), "kumu-quota-"));
-  const env = { ...process.env }, fetch = net.fetch, project = config.quotaProject;
+  const env = { ...process.env };
   try {
     const f = join(d, "adc.json");
     writeFileSync(f, JSON.stringify({ quota_project_id: "adc-project" }));
     process.env.GOOGLE_APPLICATION_CREDENTIALS = f;
     delete process.env.GOOGLE_CLOUD_QUOTA_PROJECT;
-    config.quotaProject = undefined;
-    setToken("test");
     let got: string | undefined;
-    net.fetch = async (_, init) => { got = (init.headers as Record<string, string>)["x-goog-user-project"]; return new Response("{}"); };
-    await request("GET", "https://slides.googleapis.com/test");
+    const client = new GoogleClient({
+      token: "test",
+      fetch: async (_, init) => { got = (init.headers as Record<string, string>)["x-goog-user-project"]; return new Response("{}"); },
+    });
+    await client.request("GET", "https://slides.googleapis.com/test");
     expect(got).toBe("adc-project");
     process.env.GOOGLE_CLOUD_QUOTA_PROJECT = "env-project";
-    await request("GET", "https://slides.googleapis.com/test");
+    await client.request("GET", "https://slides.googleapis.com/test");
     expect(got).toBe("env-project");
-    config.quotaProject = "explicit-project";
-    await request("GET", "https://slides.googleapis.com/test");
+    client.quotaProject = "explicit-project";
+    await client.request("GET", "https://slides.googleapis.com/test");
     expect(got).toBe("explicit-project");
-    config.quotaProject = undefined;
+    client.quotaProject = undefined;
     delete process.env.GOOGLE_CLOUD_QUOTA_PROJECT;
     writeFileSync(f, "{}");
-    await request("GET", "https://slides.googleapis.com/test");
+    await client.request("GET", "https://slides.googleapis.com/test");
     expect(got).toBeUndefined();
   } finally {
-    process.env = env; net.fetch = fetch; config.quotaProject = project; setToken(null);
+    process.env = env;
     rmSync(d, { recursive: true, force: true });
   }
 });
@@ -103,13 +102,13 @@ test("描き直しが失敗しても、次の変更でやり直せる", async ()
   await rebuild();
 });
 
-test("guard は 101 件目以降の未解決コメントも止め、途中の取得失敗を無視しない", async () => {
-  const fetch = net.fetch, err = net.err;
-  setToken("test");
+test("guard は 101 件目以降の未解決コメントも止め、ignoredCommentIds で除外でき、途中の取得失敗を無視しない", async () => {
   let calls = 0, failSecond = false;
-  try {
-    net.err = () => {};
-    net.fetch = async (url) => {
+  const client = new GoogleClient({
+    token: "test",
+    err: () => {},
+    sleep: async () => {},
+    fetch: async (url) => {
       if (!url.includes("/comments?")) return new Response(JSON.stringify({ appProperties: { revision: "r1" } }));
       calls++;
       expect(url).toContain("fields=nextPageToken,");
@@ -119,18 +118,15 @@ test("guard は 101 件目以降の未解決コメントも止め、途中の取
         return new Response(JSON.stringify({ comments: [{ id: "open", content: "確認する", resolved: false }] }));
       }
       return new Response(JSON.stringify({ comments: Array.from({ length: 100 }, (_, i) => ({ id: String(i), resolved: true })), nextPageToken: "next+page" }));
-    };
-    await expect(guard("deck", "r1", "revision", "原稿")).rejects.toThrow("未解決のコメントが 1 件ある");
-    expect(calls).toBe(2);
-    expect(await guard("deck", "r1", "revision", "原稿", { stop: false })).toEqual(["未解決のコメントが 1 件ある"]);
-    failSecond = true;
-    // request が取り直しても、取れないページを読み飛ばさない。
-    const sleep = net.sleep;
-    try {
-      net.sleep = async () => {};
-      await expect(guard("deck", "r1", "revision", "原稿")).rejects.toThrow("page failed");
-    } finally { net.sleep = sleep; }
-  } finally { net.fetch = fetch; net.err = err; setToken(null); }
+    },
+  });
+  await expect(guard("deck", "r1", "revision", "原稿", { client })).rejects.toThrow("未解決のコメントが 1 件ある");
+  expect(calls).toBe(2);
+  expect(await guard("deck", "r1", "revision", "原稿", { stop: false, client })).toEqual(["未解決のコメントが 1 件ある"]);
+  expect(await guard("deck", "r1", "revision", "原稿", { ignoredCommentIds: new Set(["open"]), client })).toBeNull();
+  failSecond = true;
+  // request が取り直しても、取れないページを読み飛ばさない。
+  await expect(guard("deck", "r1", "revision", "原稿", { client })).rejects.toThrow("page failed");
 });
 
 

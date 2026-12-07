@@ -5,10 +5,9 @@ import { dirname, join, resolve } from "node:path";
 import { OdError } from "kumu-core/errors";
 import { ApiError } from "./auth.ts";
 import { carry, del, COMPOSER_KEY, composerChange, guard, lastComposer, stamp } from "./drive.ts";
-import { net } from "./net.ts";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
 import { canonJson } from "kumu-core/json";
-import { CLOCK, DRIVE, SLIDES, batch, request, tempDir, user } from "./request.ts";
+import { defaultGoogleClient, DRIVE, SLIDES, tempDir, user, type GoogleClient } from "./request.ts";
 import { colorToRole } from "../spec/colors.ts";
 
 export type Req = Record<string, any>;
@@ -168,6 +167,7 @@ export interface PlanOpts {
   only?: Set<string> | null;
   p?: any;
   checkedIcons?: ReadonlySet<string>; // 同じ実行の複製前に確かめた名前（回線の失敗も含む）
+  client?: GoogleClient;
 }
 
 /** build と保存後の lint が、同じレイアウト・テーマ適用後の書体で要求を解く（送信しない）。 */
@@ -187,10 +187,11 @@ export function resolveBuild(deck: BuildDeck, tools: DeckTheme, p: any, theme: T
  * p は pid を PLAN_FIELDS で読んだもの（読んでいれば、読み直さない）。 */
 export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, o: PlanOpts = {}): Promise<Plan> {
   const { force = false, theme = null, only = null } = o;
+  const client = o.client ?? defaultGoogleClient;
   let p = o.p;
   if (p == null) {
-    p = await request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
-    CLOCK.lap("GET");
+    p = await client.request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
+    client.clock.lap("GET");
   }
   const { themed, q, reqs } = resolveBuild(deck, tools, p, theme);
   const numbered = theme && tools.numberReqs ? tools.numberReqs(theme[1], p) : [];
@@ -238,7 +239,7 @@ export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, 
   // 前のまま残すページは、前の中身のリンク（デッキから読む）で見る。今の中身のリンク（links）とは違うことがある
   const oldLinks: Record<string, Set<string>> = {};
   if (frozen.size) {
-    for (const sl of (await request("GET", `${SLIDES}/${pid}?fields=slides(objectId,pageElements)`)).slides ?? []) {
+    for (const sl of (await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,pageElements)`)).slides ?? []) {
       oldLinks[sl.objectId] = new Set([...JSON.stringify(sl).matchAll(/"pageObjectId":"([^"]+)"/g)].map((m) => m[1]!));
     }
   }
@@ -267,8 +268,8 @@ export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, 
       cur.splice(k, 0, x);
     }
   });
-  await checkIcons(deck.slides.filter((s) => !(s in keep)).flatMap((s) => [...(deck.icons?.[s] ?? [])]), o.checkedIcons);
-  CLOCK.lap("差分を出す");
+  await checkIcons(deck.slides.filter((s) => !(s in keep)).flatMap((s) => [...(deck.icons?.[s] ?? [])]), o.checkedIcons, client);
+  client.clock.lap("差分を出す");
   return { p, themed, numbered, font: tools.deckFont(q), ids, keep, frozen: new Set([...frozen].filter((s) => s in keep)), body, old, moves,
     rebuilt: deck.slides.flatMap((s, i) => (s in keep ? [] : [i + 1])) };
 }
@@ -277,10 +278,10 @@ export const GUARD_SRC = "ページのファイル（deck.json）";
 
 /** slides-image-026。送る要求の中の wsrv.nl の URL（Iconify のアイコン、SVG の PNG）を、Google に渡す前に 1 回ずつ読んでおく。
  * 初めて描く SVG は wsrv.nl が数秒かかり、Slides API が待ちきれずに createImage を断る（2026-11-19）。読めなくても組む。get はテストが差し替える。 */
-export async function warm(body: string, get?: (u: string) => Promise<unknown>): Promise<string[]> {
+export async function warm(body: string, get?: (u: string) => Promise<unknown>, client: GoogleClient = defaultGoogleClient): Promise<string[]> {
   const fetchOne = async (u: string) => {
     try {
-      const r = await net.fetch(u, { headers: { "User-Agent": "kumu" }, timeout: 30, signal: AbortSignal.timeout(30_000) });
+      const r = await client.fetch(u, { headers: { "User-Agent": "kumu" }, timeout: 30, signal: AbortSignal.timeout(30_000) });
       await r.arrayBuffer();
     } catch { /* 読めなくても組む（Google が読めれば通る） */ }
   };
@@ -295,7 +296,7 @@ export const iconsOk = { file: join(tempDir(), `slides_iconify_ok_${user()}`) };
 
 /** [slides-component-004] Iconify のアイコンの名前があるかを、名前ごとに 1 回だけ HEAD で確かめる（間違いは、組むときに Slides API の「画像を取れない」としか出ない）。
  * 404 なら止める。ほかの失敗（回線・5xx）は警告だけにして組む（Slides API が取れなければ、そこで止まる）。 */
-export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<string>): Promise<Set<string>> {
+export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<string>, client: GoogleClient = defaultGoogleClient): Promise<Set<string>> {
   const unique = new Set(names);
   let ok: Set<string>;
   try {
@@ -307,7 +308,7 @@ export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<
   const one = async (name: string) => {
     let status: number | string;
     try {
-      status = (await net.fetch("https://api.iconify.design/" + name.replace(":", "/") + ".svg", { method: "HEAD", headers: { "User-Agent": "kumu" }, timeout: 15, signal: AbortSignal.timeout(15_000) })).status; // 既定の User-Agent は 403
+      status = (await client.fetch("https://api.iconify.design/" + name.replace(":", "/") + ".svg", { method: "HEAD", headers: { "User-Agent": "kumu" }, timeout: 15, signal: AbortSignal.timeout(15_000) })).status; // 既定の User-Agent は 403
     } catch (e) {
       status = (e as Error).message;
     }
@@ -316,7 +317,7 @@ export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<
       try {
         appendFileSync(iconsOk.file, name + "\n");
       } catch { /* 書けなければ、次の回も問い合わせるだけ */ }
-    } else net.err(`警告: アイコンの名前を確かめられなかった: ${name}（${status}）。組むときに Slides API が取れなければ止まる`);
+    } else client.err(`警告: アイコンの名前を確かめられなかった: ${name}（${status}）。組むときに Slides API が取れなければ止まる`);
   };
   for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(one)); // 8 本ずつ
   return unique;
@@ -326,7 +327,7 @@ export interface BuildOpts extends PlanOpts {
   guarded?: Promise<unknown> | null; // 呼ぶ側が先に始めた guard
   make?: (paths: string[]) => Uint8Array | Promise<Uint8Array>; // 手元の画像の pptx を作る（carry。テストが差し替える）
   warmGet?: (u: string) => Promise<unknown>;
-  workspace?: string; // guard が見張りの知らせ（.desk/comments.json）を読むワークスペース
+  ignoredCommentIds?: ReadonlySet<string>; // guard で無視するコメント ID
 }
 
 export interface BuildResult {
@@ -349,22 +350,23 @@ const quiet = <T>(x: Promise<T>) => { x.catch(() => undefined); return x; }; // 
  * 戻りは CLI が標準出力に書く 1 行の JSON の中身。 */
 export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: BuildOpts = {}): Promise<BuildResult> {
   const { force = false, theme = null, only = null } = o;
+  const client = o.client ?? defaultGoogleClient;
   tools.needBrand(deck.copyright);
   let carried: Promise<[string[], string]> | null = null;
   const carriers: string[] = [], fresh: number[] = [];
   let reused: number[] = [];
-  const guarded = o.guarded ?? (force ? null : quiet(guard(pid, () => revision(pid), STAMP, GUARD_SRC, { workspace: o.workspace })));
-  const composer = deck.composer ?? "default", last = quiet(lastComposer(pid));
+  const guarded = o.guarded ?? (force ? null : quiet(guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { ignoredCommentIds: o.ignoredCommentIds, client })));
+  const composer = deck.composer ?? "default", last = quiet(lastComposer(pid, client));
   let changing = false; // composer を変える組み直し。最初に書く前に、組み替え中の印を残す（途中で止まっても、混ざったデッキを一方の名前で記録しない）
   let expected: string | undefined;
   // Slides のリビジョンは batch の応答だけで進める。読み直した値で共同編集を追認しない。
   const write = async (reqs: Req[]): Promise<void> => {
     if (!reqs.length) return;
     if (changing) {
-      await request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { appProperties: { [COMPOSER_KEY]: `!${composer}` } });
+      await client.request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { appProperties: { [COMPOSER_KEY]: `!${composer}` } });
       changing = false;
     }
-    const r = await batch(pid, reqs, force ? undefined : expected);
+    const r = await client.batch(pid, reqs, force ? undefined : expected);
     if (!force) {
       const next = r.writeControl?.requiredRevisionId;
       if (!next) throw new OdError("書き込んだリビジョンを取得できないため、ここで止める");
@@ -372,30 +374,30 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
     }
   };
   const record = async (done = false): Promise<void> => {
-    const driveRevision = await revision(pid);
+    const driveRevision = await revision(pid, client);
     if (!force) {
-      const current = await request("GET", `${SLIDES}/${pid}?fields=revisionId`);
+      const current = await client.request("GET", `${SLIDES}/${pid}?fields=revisionId`);
       if (current.revisionId !== expected) throw new OdError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
     }
     // Drive を先に読む。照合後に編集されても古い値だけを残し、次の guard が検出する。
-    await stamp(pid, driveRevision, STAMP, done ? { [COMPOSER_KEY]: composer } : {});
+    await stamp(pid, driveRevision, STAMP, done ? { [COMPOSER_KEY]: composer } : {}, client);
   };
   let x: Plan, ids: Record<string, string>, keep: Record<string, string>, old: Req[], send: Req[], used: number[];
   try {
     changing = composerChange(await last, composer, { force, only: only !== null });
     if (guarded) await guarded;
     // 呼ぶ側の snapshot は guard より古い場合がある。通常の書き込みは必ずここで読み直す。
-    const p = force ? o.p : await request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
+    const p = force ? o.p : await client.request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
     if (!force) {
       expected = p.revisionId;
       if (!expected) throw new OdError("Slides のリビジョンを取得できないため、書き込まずに止める");
-      await guard(pid, () => revision(pid), STAMP, GUARD_SRC, { workspace: o.workspace });
+      await guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { ignoredCommentIds: o.ignoredCommentIds, client });
     }
-    x = await buildPlan(pid, deck, tools, { force, theme, only, p, checkedIcons: o.checkedIcons });
+    x = await buildPlan(pid, deck, tools, { force, theme, only, p, checkedIcons: o.checkedIcons, client });
     ({ ids, keep, old } = x);
     let body = x.body;
     const { moves } = x;
-    if (guarded) CLOCK.lap("画面での修正の確認");
+    if (guarded) client.clock.lap("画面での修正の確認");
     const urls: Record<number, string> = {}; // 手元の画像の番号 → Slides API が読める URL
     used = [...new Set([...body.matchAll(/"@IMG(\d+)"/g)].map((m) => Number(m[1])))].sort((a, b) => a - b); // 作り直すページの手元の画像だけを運ぶ
     if (used.length) {
@@ -419,22 +421,22 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       for (const i of used) if (sha[i]! in have) urls[i] = have[sha[i]!]!;
       reused = Object.keys(urls).map(Number);
       fresh.push(...used.filter((i) => !(i in urls)));
-      if (fresh.length) carried = quiet(carry(fresh.map((i) => deck.images[i]!), o.make));
+      if (fresh.length) carried = quiet(carry(fresh.map((i) => deck.images[i]!), o.make, client));
     }
     const tmpl = body;
-    const warmed = quiet(warm(body, o.warmGet)); // 運ぶのと並べる（guard はもう済んでいる）
+    const warmed = quiet(warm(body, o.warmGet, client)); // 運ぶのと並べる（guard はもう済んでいる）
     if (x.themed.length || x.numbered.length) {
       await write([...(x.themed.length ? tools.themeReqs!(theme![0], theme![1], ...tools.deckParts!(x.p)) : []), ...x.numbered]);
       if (!force) await record(); // 自分の書き込みのリビジョンを残す（このあとページを組めずに止まっても、次の build が取り違えない）
       const shots = `/tmp/slides_${pid.slice(0, 8)}/shots.json`; // ID の変わらないページも色が替わるので、check が前の画像を使わずに全ページを取る
       if (existsSync(shots)) rmSync(shots);
-      net.err(`テーマ ${theme![0]} のファイルの値（${[...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])].join("・")}）を、デッキのマスターに書いた`);
+      client.err(`テーマ ${theme![0]} のファイルの値（${[...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])].join("・")}）を、デッキのマスターに書いた`);
     }
     if (carried) {
       const [got, carrier] = await carried;
       carriers.push(carrier);
       fresh.forEach((i, k) => { urls[i] = got[k]!; });
-      CLOCK.lap("手元の画像を運ぶ");
+      client.clock.lap("手元の画像を運ぶ");
     }
     const fill = () => tmpl.replace(/"@IMG(\d+)"/g, (_, i) => JSON.stringify(urls[Number(i)]!));
     send = [...JSON.parse(fill()), ...old, ...moves];
@@ -445,15 +447,15 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       const bad = e instanceof ApiError ? /requests\[(\d+)\]\.(createImage|replaceImage)/.exec(e.message) : null;
       const reusedUrls = new Set(reused.map((i) => urls[i]));
       if (!(bad && Number(bad[1]) < send.length && reusedUrls.has(send[Number(bad[1])]![bad[2]!]?.url))) throw e;
-      net.err("前に組んだ画像の URL で組めなかったので、画像を運び直して送り直す");
-      const [got, carrier] = await carry(reused.map((i) => deck.images[i]!), o.make);
+      client.err("前に組んだ画像の URL で組めなかったので、画像を運び直して送り直す");
+      const [got, carrier] = await carry(reused.map((i) => deck.images[i]!), o.make, client);
       carriers.push(carrier);
       reused.forEach((i, k) => { urls[i] = got[k]!; });
       send = [...JSON.parse(fill()), ...old, ...moves];
       reused = [];
       await write(send);
     }
-    CLOCK.lap(`batchUpdate（${send.length} 件${reused.length ? `。前に組んだ画像 ${reused.length} 枚は運ばない` : ""}）`);
+    client.clock.lap(`batchUpdate（${send.length} 件${reused.length ? `。前に組んだ画像 ${reused.length} 枚は運ばない` : ""}）`);
   } catch (e) {
     if (carried) { // 運んだ画像の仮のファイルを残さない（guard で止まったときも）
       try {
@@ -461,11 +463,11 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
         if (!carriers.includes(c)) carriers.push(c);
       } catch { /* 運べなかった */ }
     }
-    for (const c of carriers) await del(c);
+    for (const c of carriers) await del(c, client);
     throw e;
   }
   // 貼った画像はデッキの中に写し取られているので、仮のファイルは消してよい（ノートとリビジョンの記録と並べる）
-  const cleanup = carriers.length ? Promise.all(carriers.map((c) => del(c))).then(() => null, (e: unknown) => e) : null;
+  const cleanup = carriers.length ? Promise.all(carriers.map((c) => del(c, client))).then(() => null, (e: unknown) => e) : null;
   // ノートは 2 回目に書く（作ったページのノートの枠は、作ったあとでないと ID が分からない）。残したページも、ノートが変わっていれば書き換える（ノートはハッシュに入れない）
   const names: Record<string, string> = {};
   for (const [n, sid] of Object.entries(deck.pageNames)) names[sid] = n;
@@ -480,13 +482,13 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
   const renoted = deck.slides.flatMap((s, k) => (s in keep && want[k + 1] !== null && want[k + 1] !== before[k + 1] ? [k + 1] : [])); // 残したページで、ノートを書き換えたもの
   let nreqs: Req[] = [];
   if (Object.entries(want).some(([i, t]) => t !== null && t !== before[i])) { // 書くノートがなければ、ノートの枠を読み直さない
-    const q = await request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
+    const q = await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
     nreqs = noteReqs(q.slides, want, x.font);
     if (nreqs.length) await write(nreqs);
-    CLOCK.lap("ノート（GET と batchUpdate）");
+    client.clock.lap("ノート（GET と batchUpdate）");
   }
   await record(true);
-  CLOCK.lap("リビジョンの記録");
+  client.clock.lap("リビジョンの記録");
   const cleaned = cleanup ? await cleanup : null;
   if (used.length || Object.keys(readPlaced(pid)).length) { // 入れた画像の URL を残す（次の build が sourceUrl と比べる）。消したページの ID は落とす。残せなくても組んだことは変わらない
     const goneIds = new Set(old.map((r) => r.deleteObject.objectId));
@@ -508,8 +510,8 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
   const out: BuildResult = { presentationId: pid, url, slides: deck.slides.length, rebuilt: x.rebuilt,
     frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])), removed: old.length, requests: send.length + nreqs.length,
     notes_rewritten: renoted, warnings: deck.warnings.length };
-  CLOCK.show("build ");
-  if (cleaned) net.err(`警告: 画像を運んだ仮のファイル（My Drive の直下の tmp_images）を消せなかった。手で消す: ${cleaned}`); // 消せなくても組めている
+  client.clock.show("build ");
+  if (cleaned) client.err(`警告: 画像を運んだ仮のファイル（My Drive の直下の tmp_images）を消せなかった。手で消す: ${cleaned}`); // 消せなくても組めている
   return out;
 }
 
@@ -559,8 +561,8 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
 }
 
 /** ページの数が同じなら、全部を組んだときに build がノートを書き換えるページの番号（ノートのないページは空のノート）。ページの数が違えば null。 */
-export async function notesChanged(pid: string, deck: BuildDeck): Promise<number[] | null> {
-  const p = await request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
+export async function notesChanged(pid: string, deck: BuildDeck, client: GoogleClient = defaultGoogleClient): Promise<number[] | null> {
+  const p = await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
   if ((p.slides ?? []).length !== deck.slides.length) return null;
   const before = notesOf(p.slides);
   return deck.slides.flatMap((s, k) => ((deck.notes[s] || "").replace(/\n+$/, "") !== before[String(k + 1)] ? [k + 1] : []));
@@ -568,15 +570,24 @@ export async function notesChanged(pid: string, deck: BuildDeck): Promise<number
 
 /** [slides-component-023] plan: build が送るもの（buildPlan）と、画面での修正・コメント（あれば build は止まる）。Google には書かない。
  * rebuild は作り直す・作るページ、frozen は中身が変わったが選んでいないので前のまま残すページ（番号はデッキの何枚目）。戻りは CLI が標準出力に書く JSON の中身。 */
-export async function cmdPlan(pid: string, deck: BuildDeck, tools: DeckTheme, theme: Theme | null, only: Set<string> | null, p?: any, workspace?: string) {
-  const [screen, last] = await Promise.all([guard(pid, () => revision(pid), STAMP, GUARD_SRC, { stop: false, workspace }).then((s) => s ?? []), lastComposer(pid)]);
+export async function cmdPlan(
+  pid: string,
+  deck: BuildDeck,
+  tools: DeckTheme,
+  theme: Theme | null,
+  only: Set<string> | null,
+  p?: any,
+  o: { ignoredCommentIds?: ReadonlySet<string>; client?: GoogleClient } = {},
+) {
+  const client = o.client ?? defaultGoogleClient;
+  const [screen, last] = await Promise.all([guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { stop: false, ignoredCommentIds: o.ignoredCommentIds, client }).then((s) => s ?? []), lastComposer(pid, client)]);
   const want = deck.composer ?? "default";
   const force = composerChange(last, want, { force: true, only: false });
   if (force && only !== null) {
     try { composerChange(last, want, { force: true, only: true }); }
     catch (e) { if (e instanceof OdError) screen.push(e.message); else throw e; }
   }
-  const x = await buildPlan(pid, deck, tools, { force, theme, only: force ? null : only, p });
+  const x = await buildPlan(pid, deck, tools, { force, theme, only: force ? null : only, p, client });
   return { presentationId: pid, ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
-    kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck), screen };
+    kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck, client), screen };
 }

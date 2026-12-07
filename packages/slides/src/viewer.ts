@@ -47,7 +47,9 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const checks = el("aside", { display: "none", maxHeight: "30%", overflow: "auto", padding: "8px 16px", background: "#2d2e30", whiteSpace: "pre-wrap" });
   const toggleNotes = (): void => { notesOpen = !notesOpen; notes.style.display = notesOpen ? "block" : "none"; };
   const toggleChecks = (): void => { checksOpen = !checksOpen; checks.style.display = checksOpen ? "block" : "none"; };
-  const fullscreen = (): void => void (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.());
+  // 全画面の許可や API のない埋め込みでは、項目を出さず F も取らない
+  const canFull = document.fullscreenEnabled === true && typeof root.requestFullscreen === "function";
+  const fullscreen = (): void => void (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}); // ユーザーの操作なしの要求などは断られる
 
   // 操作パネル（Google Slides の発表者の画面の左下と同じ形）。マウスがパネルの上にあるときと、キーボードでパネルに来たときだけ見せる。
   // 置くのはページでなく表示領域（stage）の左下（縦長の画面でページの下に浮かせない）。大きさはページの幅に合わせる（--u はページの幅 1000 px で 0.6 px。小さく埋め込んでも押せるよう 0.4 px より小さくしない）
@@ -106,7 +108,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   const [eraseItem] = item("M4 20h16M7 16l9-9 4 4-7 7H9z", "書いた線を消す", "E", clearStrokes);
   const [checkItem, checkLabel] = item("M5 12l4 4 10-10", "点検", "C", toggleChecks);
   const [fullItem] = item("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "全画面", "F", fullscreen);
-  menu.append(notesItem, laserItem, penItem, eraseItem, el("div", { height: "1px", margin: ".4em 0", background: "#dadce0" }), checkItem, fullItem);
+  menu.append(notesItem, laserItem, penItem, eraseItem, el("div", { height: "1px", margin: ".4em 0", background: "#dadce0" }), checkItem, ...(canFull ? [fullItem] : []));
   const more = iconBtn("M12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm0 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm0 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z", true, "そのほかの操作", () => setMenu(!menuOpen));
   more.removeAttribute("title"); // 開いたメニューに説明の吹き出しが重なる
   more.setAttribute("aria-haspopup", "menu");
@@ -448,7 +450,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
     else if (e.key === "ArrowLeft" || e.key === "PageUp") show(page - 1);
     else if (e.key === "Home") show(0);
     else if (e.key === "End") show(Infinity);
-    else if (e.key === "f" || e.key === "F") fullscreen();
+    else if (canFull && (e.key === "f" || e.key === "F")) fullscreen();
     else if (e.key === "n" || e.key === "N") toggleNotes();
     else if (e.key === "l" || e.key === "L") setMode(e.shiftKey ? "pen" : "laser"); // Shift+L がペン（Google と同じ）。Caps Lock の L は shiftKey がないのでレーザー
     else if (e.key === "e" || e.key === "E") clearStrokes();

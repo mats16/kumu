@@ -17,7 +17,6 @@ export { toSvg } from "./svg.ts";
 export { deckFonts, fixLines, htmlLoaded, htmlSlides, imageResolver, resolveDeckFonts, sceneImageRefs, toHtml } from "./html.ts";
 export { breakLines } from "./engine.ts";
 export { lint, locate, RULES, type Diagnostic, type LintOpts, type RuleId } from "./lint.ts";
-export { lintScene } from "./scene-lint.ts";
 export { renderImages, fetchFonts, rasterize, SIZES, type FontFile, type Size } from "./raster.ts";
 export { build, cmdPlan } from "./google/build.ts";
 export { encodeGoogleSlides, fromGooglePresentation, normalizeRequestsByPage, type EncodedDeck, type EncodeOptions } from "./google/encode.ts";

@@ -25,6 +25,8 @@
 
 ### 契約 2: 正規化した Google への要求は不変（意図的変更のみ専用コミットで分離）
 
+> 2026-12-08: 実装で「Google の状態の同値」に替えた（理由と確かめ方は末尾の「実装で変えた判断」）。下の定義は当初の案として残す。
+
 `fixtures/compare` に保存済みの Google 画像が比較対象として有効なのは、**Google へ送る描画要求が当時と同じ場合だけ**である。したがって、Phase 1〜5 を通じて正規化した要求を不変条件とする。
 
 - **正規化要求の定義:** `requests.json` の生 ID（`r0_0001` 等）の文字一致は要求せず、**`pagesOf` と同じ正規化**（ページ単位で出現順に ID を `#0, #1, …` へ振り直し、画像は中身の SHA-256、リンクはリンク先ページの正規化表現に変換した `canonJson`）で比較する専用テストを置く。要求の配列順は Z-order（重なり順）に影響するため比較対象に含める。
@@ -365,7 +367,7 @@ export type CompileContext = {
 | ゲート | 実行対象 | スキップ可否 | 合格基準 |
 |---|---|---|---|
 | 型・単体・結合テスト | `bun test` / `bunx tsc --noEmit -p .` | 不可 | 全件 pass・エラー 0 |
-| 正規化要求の同値性（Slides） | `fixtures/slides/{navy,blue,white}/requests.json`・`parity.json`（`pagesOf` 相当の正規化比較） | 不可 | 意図的変更専用コミット（`raw` 撤廃・`kumu theme=` / `kumu bar`）以外、差分 0 |
+| Google の状態の同値性（Slides） | 旧実装と新実装の要求を `localJson` に写した全 fixture デッキ（172 ページ）。`fixtures/slides/{navy,blue,white}/requests.json`・`parity.json` は新しい要求の期待値 | 不可 | 写した状態の差分 0。差のあるページは実 Google で撮り直し、画素が期待値以内（実施: 168 ページ一致、残り 4 ページは samples p6 を撮り直し） |
 | Docs 出力の同値性 | `fixtures/docs/expected/{basic,themed}.json` | 不可 | Phase 1〜7 を通して差分 0 |
 | バンドル境界・ブラウザー検証 | `browser.test.ts`（Chrome 必須）・`webfonts.test.ts` | **不可**（Chrome 必須） | `/compile`・`/viewer` の禁止モジュール混入 0、Node との配置同値、Web フォント読込・再描画テスト全件 pass |
 | 描画一致（画素・構造） | `compare.test.ts`（`parity`, `samples`, `parity-white`, `parity-blue`, `parity-layouts`, `badges`） | **不可**（フォント必須） | フォント欠如による skip が 0 件。`pixels.local` が既存期待値 + `SLACK` 以内、`structure`（オフライン Encoder 経由照合）の想定外差分 0 |
@@ -383,12 +385,13 @@ export type CompileContext = {
 
 - **契約 2 を「正規化要求の不変」から「Google の状態の同値」に替えた。** Encoder は同じ書式の範囲をまとめ、要らない書式を送らないので、正規化した要求とページのハッシュが変わる（今までに組んだデッキは次の build で全ページを 1 度組み直す。docs/release.md に記載）。代わりに、旧実装と新実装の要求を `localJson`（組んだあとの Google の状態の写し）に写して 172 ページで比べ、168 ページが完全に一致した。残る 4 ページは samples p6 のテーマ・composer 違いで、旧実装が浮動小数の誤差でピルの角の円を 1 つ余分に描いていた。このページは実 Google で組み直して撮り直し、画素の差は保存済みの期待値と一致した。
 - **文字枠の大きさは、Layout で Google が持てる大きさに丸める（`layout/helpers.ts` の `googleSize`）。** Google は図形の大きさを 3,000,000 EMU の正方形の縮尺（小数 4 けた）で持ち、行はその幅で折り返す。丸めを Encoder だけに置くと、手元・ブラウザーの行が Google と違う幅で決まる。IR の値は pt のままで、EMU は Encoder の境界から出ない。IR が「どの出力でも同じ行になる大きさ」を持つという判断で、Google 以外の出力先を足すときはその出力先の丸めと比べ直す。
+- **lint の規則は 1 つの実装（`lint.ts`、presentations.get の形を読む）に置き、手元の点検も Encoder が送る要求を `localJson` に写した形で読む。** Google のデッキの点検（画面で直した文字、保存先のテーマとの照合）は Google の形を読むしかない。規則を SceneDeck 用に二重に持つと、同じ規則の結果が手元と Google で食い違う。指摘の場所は図形の ID（`specLocs`）と警告が持つ場所で付け、SceneDeck の `origin` を重ねる（`html.ts` の `sceneDiagnostics`）。Phase 4 の部分実装 `lintScene` は本番から呼ばれていなかったので消した。
 - **`compare` の画素は出荷する描画（SceneDeck → `scene-svg.ts`）で比べ、形の差は Google の状態の写し（`local.ts`）と比べる。** `local.ts` と `svg.ts`（presentations.get を描く）は、`lint` の Google 段と `compare` の形の差が「Google が持つ形」を読むために残した。切り替えで、暗い地の見本の small の差が 0.3〜0.4% 増えた（角丸の破線の枠を、手元は角まで描き、Google には角のない 4 本の線で送る）。
 
 ## リスクと軽減策
 
 | リスク | 影響 | 軽減策 |
 |---|---|---|
-| 意図しない Google 描画要求の変化 | 保存済み `fixtures/compare` 画像との比較基準が崩れる | `pagesOf` 相当の正規化比較テストを Phase 1〜5 の必須ゲートにし、`raw` 撤廃（Phase 3・撮り直し込み）と `kumu theme=` / `kumu bar`（Phase 6・描画不変）だけを専用コミットに分離する |
+| 意図しない Google 描画の変化 | 保存済み `fixtures/compare` 画像との比較基準が崩れる | 旧実装と新実装の要求を Google の状態（`localJson`）に写して全ページ比べ、差のあるページは実 Google で撮り直す。`raw` 撤廃（撮り直し込み）と `kumu theme=` / `kumu bar`（描画不変）は専用コミットに分ける |
 | 保存済み `SceneDeck` JSON と最新 `viewer` の版ずれ | アプリが保存した旧形式 JSON を CDN の最新 viewer が壊れた形で描画する | `SceneDeck` に `format: "kumu-scene/1"` を持たせ、未知の版は直し方を示して停止する |
 | 単一 PR の差分肥大化 | レビュー負荷が上がり、意図しない回帰が見落とされやすい | Phase 1〜7 を責務別のコミット列（ファイル移動コミットと編集コミットを分離）として積み上げ、各コミットでテスト通過を保つ |

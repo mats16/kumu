@@ -1,4 +1,4 @@
-// Phase 4 検証: page + text + box が旧 Deck/localJson/breaks を通らず全バックエンド（SVG・Lint・Google Encoder）を貫通し、
+// page + text + box が SVG・点検・Google Encoder を通り、
 // pagesOf 相当の正規化比較で現行 Google 要求と完全一致することを検証する。
 import { expect, test } from "bun:test";
 import { assertSceneFormat, Faces, resolveTextLayout, SCENE_FORMAT } from "@kumu/core/scene";
@@ -6,7 +6,7 @@ import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { encodeGoogleSlides, fromGooglePresentation, normalizeRequestsByPage } from "../src/google/encode.ts";
 import { compileToScene, compileToSceneDetailed } from "../src/layout/compile-scene.ts";
-import { lintScene } from "../src/scene-lint.ts";
+import { sceneDiagnostics } from "../src/html.ts";
 import { renderScenePageToSvg } from "../src/scene-svg.ts";
 import { nodeFs } from "../src/read-node.ts";
 
@@ -51,8 +51,8 @@ test("最小縦切り（page + text + box）が全バックエンドを貫通し
   expect(svg).toContain('data-kumu-path="/body/0"');
   expect(svg).toContain('data-kumu-path="/body/2"');
 
-  // 3. Lint バックエンド（SourceOrigin 直結）
-  const ds = lintScene(resolved);
+  // 3. Lint（CLI の index.html と同じ経路）
+  const ds = await sceneDiagnostics(await loadDeck(page, OPTS), [], OPTS.copyright);
   expect(ds.filter((d) => d.severity === "error")).toEqual([]);
 
   // 4. Google Slides Encoder バックエンド & 契約 2（正規化要求の完全一致）
@@ -71,7 +71,7 @@ test("最小縦切り（page + text + box）が全バックエンドを貫通し
   expect(newNorm.hashes[encoded.slides[0]!]).toBe(legacyNorm.hashes[legacy.deck.slides[0]!]);
 });
 
-test("lintScene は node.origin から正規表現なしで正確な pointer・file を返す", async () => {
+test("点検の指摘は node.origin から正確な pointer を返す", async () => {
   const badPage = {
     apiVersion: "slides/v1",
     kind: "page",
@@ -80,8 +80,7 @@ test("lintScene は node.origin から正規表現なしで正確な pointer・f
       { type: "text", text: "TODO 置き換え忘れ", fontSize: 9 },
     ],
   };
-  const scene = resolveTextLayout(await compileToScene(badPage, OPTS), new Faces([]));
-  const ds = lintScene(scene);
+  const ds = await sceneDiagnostics(await loadDeck(badPage, OPTS), [], OPTS.copyright);
   const leftover = ds.find((d) => d.rule === "json/leftover");
   const minSize = ds.find((d) => d.rule === "layout/min-size");
   expect(leftover?.origin?.pointer).toBe("/body/0");
@@ -96,7 +95,7 @@ test("fromGooglePresentation は presentations.get を SceneDeck へ変換し SV
   expect(svg).toContain("変換テスト");
 });
 
-test("全 fixture デッキ（122 ページ）で SceneBuilder → resolveTextLayout → SVG / Lint / Google Encoder が貫通する", async () => {
+test("全 fixture デッキ（122 ページ）で SceneBuilder → resolveTextLayout → SVG / Google Encoder が貫通する", async () => {
   const assets = [process.cwd() + "/fixtures/assets"];
   const base = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: assets, logWarnings: false, fs: nodeFs() };
   const cases: [string, Record<string, unknown>][] = [
@@ -110,7 +109,6 @@ test("全 fixture デッキ（122 ページ）で SceneBuilder → resolveTextLa
     expect(scene.format).toBe(SCENE_FORMAT);
     const resolved = resolveTextLayout(scene, new Faces([]));
     for (let i = 0; i < resolved.pages.length; i++) expect(renderScenePageToSvg(resolved, i)).toEndWith("</svg>");
-    expect(lintScene(resolved).filter((d) => d.severity === "error" && d.layer !== "json")).toEqual([]);
     const encoded = encodeGoogleSlides(resolved, { run: "enc", insertSoftBreaks: false });
     expect(encoded.slides.length).toBe(resolved.pages.length);
     // ページの要求は、そのページの ID で始まる（組み直したページだけを送れる）

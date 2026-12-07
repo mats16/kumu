@@ -12,7 +12,8 @@ import type { CompileOptions } from "../src/compile-deck.ts";
 import { iconify, png } from "../src/icons.ts";
 import { compileDeck } from "../src/index.ts";
 import { createRenderer } from "../src/renderer.ts";
-import { lintScene } from "../src/scene-lint.ts";
+import { loadDeck } from "../src/engine.ts";
+import { sceneDiagnostics } from "../src/html.ts";
 import type { mountViewer } from "../src/viewer.ts";
 
 const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../src");
@@ -259,8 +260,8 @@ test("場所を文中に書かない警告と同じ文の警告も、ブラウ�
   const input = { title: "あ".repeat(80), body: [0, 1].map(() => ({ type: "table", w: 1, rows: [["同じ長いセル".repeat(8)]] })) };
   const { compileDeck: browserCompile } = await import("../src/compile-deck.ts");
   const browser = await browserCompile(input, B);
-  // CLI の index.html は、組んだ SceneDeck の行を確定して lintScene に渡す（htmlScene と同じ）
-  const cli = lintScene(resolveTextLayout((await compileDeck(input, B)).scene!, new Faces([])), B);
+  // CLI の index.html の指摘（htmlLoaded と同じ）
+  const cli = await sceneDiagnostics(await loadDeck(input, B), [], B.copyright);
   const build = browser.diagnostics.filter((d) => d.rule === "json/build");
   expect(build.find((d) => d.message.startsWith("見出しを"))?.path).toBe("/title");
   expect(build.filter((d) => d.message.startsWith("表のセル")).map((d) => d.path)).toEqual(["/body/0", "/body/1"]);

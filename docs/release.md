@@ -19,6 +19,10 @@
 - 表の空のセルの高さを、Google と同じく既定の 14 pt の 1 行として見込む（#29）。行より長い英単語は新しい行から折り返し、セルの上下の余白と最終行の高さも描画に合わせる。ガントの見出し行が見込みより伸び、バー・節目・今日の線が表の行とずれていた。影響する表とガントのページは、ページのハッシュが変わり、次の build で 1 度組み直す（コメントの位置は外れる）。
 - 非互換: `code` の中身のキー `text` を `code` に改めた（`{"type": "code", "code": "…"}`）。ほかの部品の `text` は記法つきの文字で、code の中身は記法なしなので、1 つの名前に 2 つの意味を持たせない。`text` を書くと「code に変わった」で止まる。要求もページのハッシュも変わらない。
 - `code` の中身をファイルから読める（`src` と、見せる行の `lines: [始め, 終わり]`。#100）。パスは image の `src` と同じく、そのページの JSON のフォルダから解き、デッキのフォルダの外も読める。`json` に書いた値は 2 字下げの JSON にして見せる。中身は `code`・`src`・`json` のどれか 1 つ。`src` のファイルを直すと、ページの JSON を変えていなくても、そのページは次の build で組み直す（ページのハッシュが読んだ文で決まるため）。`serve` は読んだファイルも見張る。
+- 非互換: ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`）は `--out <フォルダ>` を求める（`inspect` と同じ）。今までは打った場所の `render/`・`thumbnails/`・`compare/`・`index.html` に書き、同じ場所で描いた別のデッキの画像を `--changed` が消したり、利用者の `index.html` を上書きしたりした。`render`・`thumbnails` は `--out` か `--base64` のちょうど 1 つを渡す（両方では止まる。今までは `--base64` が勝ち、`--out` を黙って捨てていた）。
+- 非互換: CLI はコマンドが受け取らないオプションで止まる（`--lossless は thumbnails のオプション（render では使えない）`）。組むときの値（`--copyright`・`--company`・`--theme-file`・`--assets`・`--fonts`・`--components`）は組むコマンド（`lint`・`requests`・`render`・`html`・`serve`・`upgrade`・`new`・`plan`・`build`・`compare`。`upgrade` は `--fonts` を除く、`schema` は `--components` だけ）が受け、`pages`・`thumbnails`・`inspect` には渡せない。環境変数（`KUMU_*`）で入れた値は、使わないコマンドを止めない。
+- 非互換: `render --out` は、`--changed` がなくても `{rendered, unchanged, removed}` を返す（今まではパスの並び）。`render`・`thumbnails`・`html`・`compare`・`inspect` が返すパスは絶対パスになった。`.kumu-render.json` の印はファイル名で引くので、描き直しは起きない。
+- 非互換: CLI の終了コードを分けた。0 = 成功、1 = 点検で要修正（`lint`、文書の `check`・`lint`）、2 = 動かせなかった（引数の誤り・ファイルがない・書体や Google の誤り。今までは 1）。`kumu --help`・`-h`・`help` は使い方を標準出力に出して 0 で終わり（今までは `--help の値がない` か 1）、`kumu <コマンド> --help` はそのコマンドの行だけを出す。知らないコマンドは近い名前を添えて止め（`知らないコマンド: rendr（render のことなら、そう書く）`）、引数が足りないときは USAGE の全体でなく、そのコマンドの行を出す。
 - 書体を置く既定のフォルダを `~/.cache/d2slides/fonts` から `~/.cache/kumu/fonts` に移した。古いフォルダは読まないので、初めの描画で書体を取り直す（古いフォルダは消してよい）。
 
 同じタグから、単体バイナリ（GitHub Releases）と npm の `@mats16/kumu`、PyPI の `kumu`（wheel）を出す。バイナリはスキルにも git にも入れない。

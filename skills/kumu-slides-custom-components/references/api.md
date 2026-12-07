@@ -23,10 +23,10 @@ defineComponents({
 
 ## Loading
 
-- CLI: `--components <name|path>` (or `KUMU_COMPONENTS`) on every command that compiles (`schema`, `lint`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`). It takes a preset name (only `default` today) or the path of a module that has the custom components as `export default` (or `export const components`). A typed `.ts` file works as is (Node 24 strips the types, Bun reads it directly); `.mjs` and `.js` work too. Without it, decks build with `default`.
+- CLI: `--components <name|path>` (or `KUMU_COMPONENTS`) on every command that compiles (`schema`, `lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`; `pages`, `thumbnails` and `inspect` stop if you pass it, but ignore `KUMU_COMPONENTS`). It takes a preset name (only `default` today) or the path of a module that has the custom components as `export default` (or `export const components`). A typed `.ts` file works as is (Node 24 strips the types, Bun reads it directly); `.mjs` and `.js` work too. Without it, decks build with `default`.
 - Library: `compileDeck(deckJson, { copyright, components })` (`@mats16/kumu/compile`) and `loadDeck(path, { copyright, components })` (`@mats16/kumu`) take the same value.
 - `deck.json` cannot name custom components. They are chosen only by the caller (CLI or API), so opening a deck never runs code that came with it.
-- An element file (`"kind": "element"`) is JSON to draw: pass it where `deck.json` goes (`kumu render part.json --components ./components.ts`), never as `--components`.
+- An element file (`"kind": "element"`) is JSON to draw: pass it where `deck.json` goes (`kumu render part.json --components ./components.ts --out render`), never as `--components`.
 
 ## How expand runs
 

@@ -17,6 +17,7 @@ import { API_VERSION, DEFAULT_NOTE, readTheme, STANDARD, themeIndex } from "./th
 
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
   kumu-docs --version
+  kumu-docs --help
   手元（Google を呼ばない）:
     themes                                    テーマの名前と説明（--theme-file で渡したものと standard）
     init <テンプレートの doc.md>               テンプレートを写して ./doc.md を作る（name を仮にし、template を足す）
@@ -29,6 +30,7 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
                                                       JSON・テキスト・lint・PDF（pdftoppm があればページの画像も）、doc.md と組んだ文書の照合、
                                                       テンプレートとの照合、元の文書との骨組みの比較。要修正があれば 1 で終わる
     export <文書> <出力.docx か .pdf>                 Word か PDF で書き出す（相手が Word を求めたときだけ）
+  終了コード: 0 = 成功、1 = 点検（check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・Google の誤り）
   doc.md を省くと ./doc.md。組むときの値（括弧の環境変数でも渡せる。引数が勝つ。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>     フッターの著作権表示（KUMU_COPYRIGHT）
     --theme-file <パス>  テーマのファイル（何度でも。ファイルの名前がテーマの名前。KUMU_DOCS_THEME_FILE）
@@ -201,6 +203,7 @@ async function check(a: Args, src: string, mdPath: string): Promise<number> {
 }
 
 export async function main(argv: string[]): Promise<number> {
+  if (["--help", "-h", "help"].includes(argv[0]!)) return say(USAGE), 0;
   const a = parse(argv);
   const [cmd, ...pos] = a.pos;
   if (a.bools.has("--version")) return say(version), 0;
@@ -245,5 +248,5 @@ export async function main(argv: string[]): Promise<number> {
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
   main(process.argv.slice(2)).then((c) => process.exit(c), (e) => {
     console.error(e instanceof OdError || e instanceof ApiError ? e.message : e); // API のエラーは、状態コード・URL・本文だけ
-    process.exit(1);
+    process.exit(2); // 1 は点検で要修正が出たときだけ
   });

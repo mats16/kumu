@@ -109,7 +109,7 @@ npx kumu render 01-defaults.json --copyright "…" --components default --out de
 
 Tell the user, and anyone writing pages with kumu-slides:
 
-- Pass the same `--components ./components.ts` to every kumu command for decks that use it (`lint`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`), or set `KUMU_COMPONENTS=./components.ts` once.
+- Pass the same `--components ./components.ts` to every compiling kumu command for decks that use it (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`, and `schema`; `pages`, `thumbnails` and `inspect` do not take it), or set `KUMU_COMPONENTS=./components.ts` once.
 - `npx kumu schema --brief --components ./components.ts` lists the components to write.
 - Google Slides records the custom components' name. Rebuilding a deck that was built with other custom components (or with none) stops, because every page is rebuilt and comments lose their anchors. Only with the user's agreement, rebuild all pages with `--force` (selecting page files is refused). Do not do this on your own.
 - After changing what the custom components draw, rebuild decks with the same command; changed pages are rebuilt as usual. When they change a lot, give them a new name so existing decks stop instead of changing quietly.

@@ -60,7 +60,8 @@ test("独自の色名を受け取る部品があっても、展開せずにペ�
     } });
     const compiled = await loadDeck(deck, { copyright: "", components });
     expect(compiled.deck.slides).toHaveLength(2);
-    const listed = JSON.parse(await run(["pages", deck, "--components", join(dir, "missing.ts")]));
+    process.env.KUMU_COMPONENTS = join(dir, "missing.ts"); // pages は custom components を読まない（--components は受け取らない）
+    const listed = JSON.parse(await run(["pages", deck]).finally(() => delete process.env.KUMU_COMPONENTS));
     expect(listed.map(({ page, type, file, kicker, title }: Record<string, unknown>) => ({ page, type, file, kicker, title }))).toEqual([
       { page: 1, type: "page", file: "page.json", kicker: "分類", title: "見出し" },
       { page: 2, type: "blank", file: "element.json", kicker: null, title: null },

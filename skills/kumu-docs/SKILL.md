@@ -103,7 +103,7 @@ kumu check <document URL or ID> doc.md [--template <template doc.md>] [--out <fo
 It writes `doc.json`, `text.md`, `doc.pdf` and page images (`p-N.png`) to `--out` (by default a temporary folder it prints), and prints:
 
 - The outline: every heading and the first sentence of each paragraph. Read it as a summary; if it does not tell the story, fix the headings and first sentences.
-- **要修正** (errors, exit code 1): always fix them. **要確認** (warnings): look at each one, and either fix it or be able to say why it stays (for example, a customer's quote may keep a different style).
+- **要修正** (errors, exit code 1): always fix them. Exit code 2 means the command itself could not run (wrong arguments, a missing file, Google); fix the command as the error says. **要確認** (warnings): look at each one, and either fix it or be able to say why it stays (for example, a customer's quote may keep a different style).
 - The difference between doc.md and the built document (`-` is doc.md, `+` the document). Anything there means the build lost or changed content.
 - With `template:` in the front matter and `--template`, the match against the template (every H1 section present and in order, example tables with the same columns, cover and theme).
 

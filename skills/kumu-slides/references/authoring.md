@@ -25,7 +25,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); old color names (`NAVY`, `RED`) and old keys or types (`size`, `cols`, `"type": "label"`) stop with a message naming the new one.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with custom components (`--components <path>`, made with the kumu-slides-custom-components skill), pass the same `--components` to every command, and read the components they add with `kumu schema --brief --components <path>`. Elements of those components are written like any other `type`.
+- If the workspace builds with custom components (`--components <path>`, made with the kumu-slides-custom-components skill), pass the same `--components` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read the components they add with `kumu schema --brief --components <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 

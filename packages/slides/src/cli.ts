@@ -33,6 +33,7 @@ import { deckTheme, loadTheme, wsTheme, type Dict } from "./theme.ts";
 
 export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
+  kumu --help・kumu <コマンド> --help     使い方（コマンドを付けると、そのコマンドの行と、受け取る組むときの値）
   手元（Google を呼ばない）:
     schema [--brief] [--components <名前|パス>]   JSON のページの書く形（JSON Schema か早見表）。--components の部品と足したキーも入れる
     pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリを基準とするファイル・kicker・num・title・lead・takeaway）。
@@ -42,9 +43,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
-                                                 --changed は、前に --out に描いたときから変わったページだけを描き、{rendered, unchanged, removed} を返す
-                                                 （印は <out>/.kumu-render.json。--out の render が書く。ページが減って余った画像は、kumu が描いたものだけを消す）
-    html <deck.json> [--out <フォルダ>]       JSON・JS・書体を埋め込んだ index.html を 1 つ書く
+                                                 --out は画像を書き、{rendered, unchanged, removed}（絶対パス）を返す。--changed は、前に --out に描いたときから
+                                                 変わったページだけを描く（unchanged・removed は --changed のときだけ埋まる。印は <out>/.kumu-render.json。
+                                                 --out の render が書く。ページが減って余った画像は、kumu が描いたものだけを消す）。
+                                                 --base64 はファイルを書かず、[{page, mimeType, data}] を返す（画像を MCP・SDK のツールで返す経路だけ）
+    html <deck.json> --out <フォルダ>         JSON・JS・書体を埋め込んだ index.html を 1 つ書く
     serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
     upgrade <ファイル>…                       raw を形のキーに書き換える（組む要求が変わらなければ保存）
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
@@ -52,14 +55,16 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）
     build <デッキ> <deck.json> [<ページのファイル>…] [--force]           変わったページだけを組む
     thumbnails <デッキ> [--size …] [--pages 3,5] [--lossless] (--out <フォルダ> | --base64)
-    compare <deck.json> (--presentation <デッキ> | --google <フォルダ>) [--size …] [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] [--out <フォルダ>]
+                                                 --out は画像を書き、絶対パスの並びを返す
+    compare <deck.json> (--presentation <デッキ> | --google <フォルダ>) [--size …] [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <フォルダ>
                                                  Google の画像の幅・高さで手元を描いて比べる。--presentation は Google の画像と形を <out>/google/<size> に保存し、
                                                  デッキのリビジョンが同じなら次から取り直さない。--google は保存したもの（thumbnails --out の
                                                  p-NN.png・webp と presentation.json）を読む（Google を呼ばない）。--text は文字を行の単位（改行・位置・字の比）で比べ、
                                                  文字の外の画素の割合も出す（large だけ）
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（括弧の環境変数でも渡せる。引数が勝つ。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
+  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。upgrade は --fonts を除いて受け、schema は --components だけ。
+  括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
     --theme-file <パス>  ワークスペースのテーマのファイル（何度でも。KUMU_THEME_FILE）
@@ -68,7 +73,8 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --components <名前|パス>   組み方（custom components。KUMU_COMPONENTS）。プリセットの名前か、defineComponents で作った custom components を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う custom components で組み直すときは --force で全ページを組む（skills/kumu-slides-custom-components/references/api.md）
-  文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く`;
+  文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く
+  終了コード: 0 = 成功、1 = 点検（lint・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; components?: string | CustomComponents };
 const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open"]);
@@ -77,7 +83,27 @@ const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port"
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-file": "KUMU_THEME_FILE", "--assets": "KUMU_ASSETS",
   "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--components": "KUMU_COMPONENTS" };
 const MANY = new Set(["--theme-file", "--assets"]);
+const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--components"];
+/** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
+export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
+  schema: ["--brief", "--components"],
+  pages: ["--brief"],
+  lint: ["--presentation", "--pages", "--brief", ...COMPILE],
+  requests: COMPILE,
+  render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
+  html: ["--out", ...COMPILE],
+  serve: ["--port", "--no-open", ...COMPILE],
+  upgrade: COMPILE.filter((k) => k !== "--fonts"), // 行を決めないので書体を読まない
+  new: COMPILE,
+  plan: COMPILE,
+  build: ["--force", ...COMPILE],
+  thumbnails: ["--size", "--pages", "--lossless", "--out", "--base64"],
+  compare: ["--presentation", "--google", "--size", "--pages", "--tolerance", "--browser", "--text", "--out", ...COMPILE],
+  inspect: ["--out"],
+};
+const HELP = ["--help", "-h", "help"];
 
+/** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に fillEnv で埋める（使わないコマンドを止めないように）。 */
 function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < argv.length; i++) {
@@ -89,24 +115,70 @@ function parse(argv: string[]): Args {
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
+  return a;
+}
+
+function fillEnv(a: Args): void {
   for (const [k, e] of Object.entries(ENV)) { // 引数で渡していない値を環境変数から埋める（docs/cli.ts も同じ）
     const v = process.env[e];
     if (v && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
   }
-  return a;
 }
 
-/** 知らないオプションで止める（書き損じで、足した部品のないデッキを黙って組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。
- * shortcut: コマンドに関係ないオプションは止めない。誤って渡したことで組み間違いが起きたら、コマンドごとの一覧にする。 */
+/** USAGE からコマンドの行（と続く説明の行）だけを抜く。 */
+export function usageOf(cmd: string): string {
+  const lines = USAGE.split("\n"), i = lines.findIndex((l) => l.startsWith(`    ${cmd} `));
+  let j = i + 1;
+  while (j < lines.length && /^ {5,}/.test(lines[j]!)) j++;
+  return lines.slice(i, j).join("\n");
+}
+
+/** kumu <コマンド> --help。組むときの値を受けるコマンドには、その節も付ける。 */
+function helpOf(cmd: string): string {
+  const compile = USAGE.slice(USAGE.indexOf("  組むときの値"), USAGE.indexOf("  文書:"))
+    .split(/\n(?=    --)/).filter((block, i) => i === 0 || COMMANDS[cmd]!.includes(block.match(/^    (--[a-z-]+)/)![1]!)).join("\n");
+  return `usage: kumu ${usageOf(cmd).trimStart()}${COMMANDS[cmd]!.some((k) => COMPILE.includes(k)) ? `\n${compile.trimEnd()}` : ""}`;
+}
+
+function unknownCommand(cmd: string): OdError {
+  if (cmd === "check" || cmd === "init") return new OdError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.md を渡す（kumu ${cmd === "check" ? "check <文書> doc.md" : "init <テンプレートの doc.md>"}）`);
+  const near = nearKey(cmd, Object.keys(COMMANDS));
+  return new OdError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
+}
+
+/** コマンドが受け取らないオプションで止める（書き損じや、別のコマンドのオプションを渡したつもりのまま組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。 */
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
-function checkFlags(a: Args): void {
-  const known = [...OPTIONS];
+function checkFlags(a: Args, cmd: string): void {
+  const mine = COMMANDS[cmd]!;
   for (const k of [...a.flags.keys(), ...a.bools]) {
-    if (known.includes(k)) continue;
-    const near = nearKey(k, known);
-    throw new OdError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。使えるものは引数なしの kumu で出る`);
+    if (mine.includes(k)) continue;
+    const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));
+    if (owners.length) throw new OdError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
+    const near = nearKey(k, [...mine]) ?? nearKey(k, [...OPTIONS]);
+    throw new OdError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。${cmd} で使えるものは kumu ${cmd} --help で出る`);
   }
 }
+
+const OUT_EXAMPLE: Record<string, string> = {
+  render: "例: --out render。前に描いたときから変わったページだけを描くなら --out render --changed。画像を MCP・SDK のツールで返すなら --out を外して --base64",
+  thumbnails: "例: --out google。画像を MCP・SDK のツールで返すなら --out を外して --base64",
+  html: "例: --out view。そのフォルダに index.html を 1 つ書く",
+  compare: "例: --out compare。Google の画像と、並べた画像を書く",
+  inspect: "例: --out src。ページの文や画像も書くので、共有しないフォルダにする",
+};
+
+/** 書き出すコマンドの出力先。既定の名前で cwd に書くと、別のデッキの画像や利用者の index.html を上書きするので、必ず渡させる。
+ * custom components・デッキ・書体を読む前と Google を呼ぶ前に止める（読めない環境でも、この案内に届くように）。 */
+function checkOut(a: Args, cmd: string): void {
+  const example = OUT_EXAMPLE[cmd];
+  if (!example) return;
+  const dir = a.flags.has("--out"), b64 = a.bools.has("--base64");
+  if (dir && one(a, "--out") === "") throw new OdError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
+  if (dir && b64) throw new OdError(`${cmd} には --out と --base64 のどちらか 1 つを渡す（--out は画像をフォルダに書いてパスを返す。--base64 はファイルを書かず、画像を base64 の JSON で返す）`);
+  if (!dir && !b64) throw new OdError(`${cmd} は書き出すフォルダを --out <フォルダ> で渡す（${example}）`);
+  if (b64 && a.bools.has("--changed")) throw new OdError("--changed は --base64 と一緒に書けない（前に描いた画像と印を残すフォルダがない）。--changed --out <フォルダ> にするか、--changed を外す");
+}
+const outDir = (a: Args) => resolve(one(a, "--out")!); // エージェントがそのまま Read に渡せるように、返すパスを絶対にする
 
 const one = (a: Args, k: string): string | undefined => a.flags.get(k)?.at(-1);
 const pages = (a: Args): number[] | undefined => {
@@ -130,7 +202,7 @@ function loadOpts(a: Args, theme?: string): LoadOpts {
 /** --components の値。プリセットの名前でなければ、モジュールのパスとして読む（default か custom components を export したもの） */
 export async function componentsArg(v: string): Promise<string | CustomComponents> {
   if (Object.hasOwn(PRESETS, v)) return v;
-  if (/\.json$/i.test(v)) throw new OdError(`--components ${v}: --components に渡すのは、defineComponents で作った .ts・.mjs・.js。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json。足した部品を使う JSON なら kumu render part.json --components ./components.ts）`);
+  if (/\.json$/i.test(v)) throw new OdError(`--components ${v}: --components に渡すのは、defineComponents で作った .ts・.mjs・.js。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --components ./components.ts --out render）`);
   if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new OdError(`--components ${v}: プリセットにない（${Object.keys(PRESETS).join("・")}）。自分の custom components はモジュールのパス（./components.mjs）で渡す`);
   const f = resolve(v);
   if (!existsSync(f)) throw new OdError(`--components ${v}: ファイルがない（${f}）`);
@@ -150,7 +222,7 @@ export async function componentsArg(v: string): Promise<string | CustomComponent
 }
 
 const need = (a: Args, n: number): void => {
-  if (a.pos.length < n) throw new OdError(USAGE);
+  if (a.pos.length < n) throw new OdError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
 const fontsDir = (a: Args) => one(a, "--fonts") ?? FONTS_DIR;
@@ -240,6 +312,9 @@ const out = (o: unknown) => console.log(typeof o === "string" ? o : JSON.stringi
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   if (argv[0] === "--version") return out(version);
+  // --help は値を取るオプションとして読まないよう、parse の前に見る
+  const asked = argv[0] === "help" ? argv[1] : HELP.includes(argv[0]!) ? undefined : argv.some((x) => x === "--help" || x === "-h") ? argv[0] : null;
+  if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
   const a = parse(argv);
   const cmd = a.pos[0];
   let md: string | undefined;
@@ -252,10 +327,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     process.exitCode = await docs.main(argv);
     return;
   }
-  checkFlags(a); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
-  if (a.bools.has("--changed") && cmd !== "render") throw new OdError(`--changed は render だけのオプション（${cmd} では使えない）。前に描いたときから変わったページだけを描くなら kumu render <deck.json> --out <フォルダ> --changed`);
+  if (cmd === undefined) throw new OdError(USAGE);
+  if (!Object.hasOwn(COMMANDS, cmd)) throw unknownCommand(cmd);
+  checkFlags(a, cmd); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
+  checkOut(a, cmd);
+  fillEnv(a);
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
-  if (["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"].includes(cmd ?? "")) {
+  if (COMMANDS[cmd]!.includes("--components")) {
     const dv = one(a, "--components");
     if (dv !== undefined) a.components = await componentsArg(dv);
   }
@@ -294,17 +372,15 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     case "requests":
       return out((await local(a, true))[0].requests);
     case "render": {
-      if (a.bools.has("--changed") && a.bools.has("--base64")) throw new OdError("--changed は --base64 と一緒に書けない（前に描いた画像と印を残すフォルダがない）。--changed --out <フォルダ> にするか、--changed を外す");
       const [l, p] = await local(a);
       const selected = pages(a);
       const o = { size: size(a), pages: selected, fonts: await deckFonts(a, l, p, selected), resolveImage: await imageResolver(p, l.deck.images) };
       if (a.bools.has("--base64")) return out(await renderImages(p, o));
-      const r = await renderChanged(p, { ...o, out: one(a, "--out") ?? "render", version, all: !a.bools.has("--changed") });
-      return out(a.bools.has("--changed") ? r : r.rendered);
+      return out(await renderChanged(p, { ...o, out: outDir(a), version, all: !a.bools.has("--changed") }));
     }
     case "html": {
       need(a, 2);
-      const dir = one(a, "--out") ?? ".";
+      const dir = outDir(a);
       const html = await htmlSlides(a.pos[1]!, { ...loadOpts(a), fontsDir: fontsDir(a) });
       mkdirSync(dir, { recursive: true });
       const f = join(dir, "index.html");
@@ -337,11 +413,11 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     }
     case "thumbnails": {
       need(a, 2);
-      return out(await thumbnails(fileId(a.pos[1]!), { size: size(a), pages: pages(a), lossless: a.bools.has("--lossless"), out: a.bools.has("--base64") ? undefined : (one(a, "--out") ?? "thumbnails") }));
+      return out(await thumbnails(fileId(a.pos[1]!), { size: size(a), pages: pages(a), lossless: a.bools.has("--lossless"), out: a.bools.has("--base64") ? undefined : outDir(a) }));
     }
     case "compare": {
       need(a, 2);
-      const dir = one(a, "--out") ?? "compare", saved = one(a, "--google"), pid = one(a, "--presentation");
+      const dir = outDir(a), saved = one(a, "--google"), pid = one(a, "--presentation");
       if (!saved === !pid) throw new OdError("compare には --presentation か --google のどちらか 1 つを渡す");
       const opts = saved ? loadOpts(a) : targetOpts(a, await request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).o;
       const l = await loadDeck(a.pos[1]!, opts);
@@ -353,11 +429,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     }
     case "inspect": {
       need(a, 2);
-      if (!one(a, "--out")) throw new OdError("inspect は --out <フォルダ> に書く");
-      return out({ file: await inspect(fileId(a.pos[1]!), one(a, "--out")!) });
+      return out({ file: await inspect(fileId(a.pos[1]!), outDir(a)) });
     }
-    default:
-      throw new OdError(USAGE);
   }
 }
 
@@ -447,5 +520,5 @@ function openBrowser(url: string): void {
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
   main().catch((e) => {
     console.error(e instanceof OdError || e instanceof ApiError ? e.message : e); // API のエラーは状態コード・URL・本文だけ
-    process.exit(1);
+    process.exit(2); // 1 は点検で要修正が出たとき（lint）だけ。動かせなかったものと分ける
   });

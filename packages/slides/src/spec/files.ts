@@ -1,5 +1,5 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
-import { basename, cwd, dirname, isAbsolute, join, resolve } from "#host";
+import { basename, cwd, dirname, isAbsolute, join } from "#host";
 import { OdError } from "kumu-core/errors";
 import { chars } from "kumu-core/py";
 import type { Part, Parts } from "kumu-core/text";
@@ -466,7 +466,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
       currentChapter = Object.freeze({ num: p.num, title: p.title });
     }
     if (raw.file) {
-      chapterByFile.set(resolve(raw.file), currentChapter);
+      chapterByFile.set(raw.file, currentChapter);
       const identity = fileIdentity(raw.file);
       if (!chapterByIdentity.has(identity)) chapterByIdentity.set(identity, currentChapter);
     }
@@ -474,8 +474,8 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   });
   rawPages.forEach((raw, i) => {
     if (raw.spec[4] && raw.base) {
-      const path = resolve(raw.base);
-      // 同じ実体を別の章へ置いた場合も、元の入力パスの章（扉前の null を含む）を優先する。
+      const path = raw.base;
+      // textSource が選んだ出典をそのまま比べる。ディスクの symlink/.. は resolve すると別のファイルになる。
       chapters[i] = chapterByFile.has(path) ? chapterByFile.get(path)! : chapterByIdentity.get(fileIdentity(raw.base)) ?? null;
     }
   });

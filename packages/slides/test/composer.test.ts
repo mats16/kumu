@@ -1,6 +1,6 @@
 // composer（組み方）。ページの装飾と JSON の部品を組み込みの JSON へ書き換えてから、今と同じ道で組む（skills/kumu-slides-composers/references/api.md）。
 import { expect, spyOn, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileDeck } from "../src/compile-deck.ts";
@@ -764,6 +764,36 @@ test.each([null, "01"])("spotlight は後の章の symlink より元の入力パ
     const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: "sharp" });
     const body = l.deck.resolved.filter((p) => p.type === "page");
     expect(body.map((p) => p.kicker.num)).toEqual([firstNum ?? "00", firstNum ?? "00", "02", "02", firstNum ?? "00"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each([false, true])("spotlight の章は symlink/.. を実際に読んだ出典で選ぶ（完全一致 %j）", async (exact) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chapter-directory-"));
+  try {
+    mkdirSync(join(dir, "real/sub"), { recursive: true });
+    symlinkSync(join(dir, "real/sub"), join(dir, "link"), "dir");
+    symlinkSync(join(dir, "real/page.json"), join(dir, "alias.json"));
+    const ref = `${dir}/link/../page.json`;
+    const write = (name: string, data: object) => writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", ...data }));
+    write("real/page.json", page([{ type: "card", id: "a", title: "実体" }]));
+    write("page.json", { kind: "element", type: "card", id: "a", title: "別の部品" });
+    write("first.json", { kind: "page", type: "divider", num: "01", title: "第一章" });
+    write("second.json", { kind: "page", type: "divider", num: "02", title: "第二章" });
+    write("spot.json", { kind: "page", type: "spotlight", base: ref, focus: ["a"] });
+    write("deck.json", { kind: "deck", name: "出典", pages: ["first.json", exact ? ref : "alias.json", "second.json", "page.json", "spot.json"] });
+    const chapters: (string | null)[] = [];
+    const tracker = defineComposer({ name: "source-chapter", extends: "sharp", components: {
+      card: { expand: (e, ctx) => { chapters.push(ctx.chapter?.num ?? null); return e; } },
+    } });
+    const input = join(dir, "deck.json"), options = { ...o, composer: tracker };
+    const disk = await loadDeck(input, options);
+    expect(disk.deck.resolved.at(-1)!.kicker.num).toBe("01");
+    await loadDeck(input, { ...options, files: {
+      [join(dir, "page.json")]: JSON.stringify({ apiVersion: "slides/v1", kind: "element", type: "card", id: "a", title: "仮想部品" }),
+    } });
+    expect(chapters.at(-1)).toBe("02");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

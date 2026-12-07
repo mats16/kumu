@@ -48,8 +48,15 @@ test("近い節目とバーは、同じ行の別の段に回って重ならな�
     if (!m) continue;
     const pad = m[2] ? INSET : 0, t = e.transform, x = t.translateX / 914400, y = t.translateY / 914400;
     const r = [x + pad, y + pad, x + e.size.width.magnitude * t.scaleX / 914400 - pad, y + e.size.height.magnitude * t.scaleY / 914400 - pad];
-    const o = rects.get(m[1]!);
-    rects.set(m[1]!, o ? [Math.min(o[0]!, r[0]!), Math.min(o[1]!, r[1]!), Math.max(o[2]!, r[2]!), Math.max(o[3]!, r[3]!)] : r);
+    rects.set(m[1]! + (m[2] ?? ""), r);
+  }
+  for (const i of marks.keys()) {
+    const key = `marks/${i}`, diamond = rects.get(key), label = rects.get(`${key}/text`);
+    expect(diamond).toBeDefined();
+    expect(label).toBeDefined();
+    if (i === 3 || i === 4) expect(label![2]!).toBeLessThan(diamond![0]!);
+    rects.set(key, [Math.min(diamond![0]!, label![0]!), Math.min(diamond![1]!, label![1]!), Math.max(diamond![2]!, label![2]!), Math.max(diamond![3]!, label![3]!)]);
+    rects.delete(`${key}/text`);
   }
   expect(rects.size).toBe(marks.length + 1);
   const all = [...rects];

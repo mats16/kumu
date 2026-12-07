@@ -1,6 +1,6 @@
 ---
 name: tune-svg-google
-description: Tune the local rendering (scene.ts, svg.ts) so the SVG matches the pages Google Slides draws - measure the pixel difference against the saved Google images in fixtures/compare, find which layer causes it, change one value at a time, and record the result. Use when asked 「SVG と Google の差を詰めて」「手元の描画を Google に合わせて」「compare の差を減らして」「このページの描画が Google と違う」, or when a rendering change moves the numbers in fixtures/compare/expected.json.
+description: Tune the local rendering (scene-svg.ts, scene.ts) so the SVG matches the pages Google Slides draws - measure the pixel difference against the saved Google images in fixtures/compare, find which layer causes it, change one value at a time, and record the result. Use when asked 「SVG と Google の差を詰めて」「手元の描画を Google に合わせて」「compare の差を減らして」「このページの描画が Google と違う」, or when a rendering change moves the numbers in fixtures/compare/expected.json.
 ---
 
 # 手元の SVG を Google Slides に合わせる
@@ -35,7 +35,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 
 | 層 | 差の例 | 直す場所 | Google の画像 |
 |---|---|---|---|
-| svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `svg.ts` | 取り直さない |
+| svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `scene-svg.ts`（compare の画素はこの描画） | 取り直さない |
 | engine | 行の切れ目、ベースライン、行間、表の行の伸び、禁則・kern | `scene.ts`（字幅は `kumu-core/font`） | 取り直さない |
 | design | 要素の位置・大きさ自体が違う（両方に同じずれがあれば、差には出ない） | `spec/`・`deck.ts`・`theme.ts` | 取り直す（下の 5） |
 | google | Google だけが足すもの（ページ番号の枠など） | 直さない。`notes` に書く | — |

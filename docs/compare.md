@@ -18,7 +18,7 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 
 標準出力はページごとの `pixels`（違う画素の割合。`local` は resvg、`browser` は Chrome）と `structure`（形の差）。`--browser` を付けると、Chrome が描いた行の幅と engine が決めた行の幅の差がいちばん大きい行も `drift`（pt）に出す。`--out` には、Google・手元・（ブラウザー）・差（Google を薄くして、違う画素を赤）を横に並べた `compare-p-NN.webp` を書く。参照画像の `p-NN.webp` と名前を分けるので、同じフォルダを渡しても参照を上書きしない。
 
-ライブラリからは `googleReference(pid, { size, out })` か `readReference(dir)` で比べる相手を作り、`compare(presentationOf(loaded), ref, { fonts, resolveImage })` に渡す。`build` → `googleReference` → `compare` が Google を呼ぶ流れ、`readReference` → `compare` が Google を呼ばない流れ。
+ライブラリからは `googleReference(pid, { size, out })` か `readReference(dir)` で比べる相手を作り、`compare({ scene: loaded.deck.scene, presentation: presentationOf(loaded) }, ref, { fonts, resolveImage })` に渡す。画素は出荷する描画（`scene`）で描き、形の差は Google が持つはずの形（`presentation`）と比べる。`build` → `googleReference` → `compare` が Google を呼ぶ流れ、`readReference` → `compare` が Google を呼ばない流れ。
 
 キャッシュはデッキ・リビジョン・大きさが同じときだけ使い、不足したページだけを取得する。閲覧権限で Slides の `revisionId` が返らない場合は、Drive の `version` を使う。一部のページだけを取り直す場合も、以前の版の画像は残さない。取得中に版が変わったときや版を確認できないときは、保存せずに止める。同じ保存先への取得は順番に実行する。保存済み画像は、同じページの PNG と WebP があれば lossless の PNG を優先し、指定したページが欠けていれば止める。
 

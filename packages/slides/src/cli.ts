@@ -428,17 +428,11 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (!saved === !pid) throw new KumuError("compare には --presentation か --google のどちらか 1 つを渡す");
       const opts = saved ? loadOpts(a) : targetOpts(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).o;
       const l = await loadDeck(a.pos[1]!, opts);
-      const p = presentationOf(l) as Presentation;
-      const { scene } = compileToSceneDetailed(a.pos[1]!, { ...opts, fs: nodeFs() });
+      const p = presentationOf(l) as Presentation, scene = l.deck.scene!;
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
-      const baseResolve = await imageResolver(scene);
-      const resolveImg = (u: string) => {
-        const m = /^@IMG(\d+)$/.exec(u);
-        return baseResolve(m ? l.deck.images[Number(m[1])] ?? u : u);
-      };
-      return out(await compare(p, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: resolveImg, tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
+      return out(await compare({ scene, presentation: p }, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(scene), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "inspect": {
       need(a, 2);

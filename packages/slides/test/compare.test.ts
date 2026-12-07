@@ -14,6 +14,7 @@ import { makeDeck } from "../src/google/deck.ts";
 import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixels, type FontFile } from "../src/raster.ts";
 import { toSvg, type Presentation, type ResolveImage, type TextFrame } from "../src/svg.ts";
 import type { SceneDeck } from "@kumu/core/scene";
+import { fromGooglePresentation } from "../src/google/encode.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const EXPECTED = join(ROOT, "fixtures/compare/expected.json");
@@ -122,7 +123,7 @@ describe("保存した比較画像", () => {
       for (let i = 0; i < 2; i++) {
         const ref = readReference(dir);
         expect(ref.images).toHaveLength(1);
-        const [r] = await compare(p, ref, { fonts: [], out: dir });
+        const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, ref, { fonts: [], out: dir });
         expect([r!.width, r!.height]).toEqual([200, 113]);
         expect(r!.image).toBe(join(dir, "compare-p-01.webp"));
         expect(readFileSync(file).equals(Buffer.from(original))).toBe(true);
@@ -321,7 +322,7 @@ describe.skipIf(!fonts.length)("全見本を保存した Google の画像と比�
     test(`${name} の ${size}: ページごとの差が期待値を超えない`, async () => {
       const p = await load(name), dir = join(ROOT, "fixtures/compare", name);
       const ref = { ...readReference(join(dir, size)), presentation: readReference(join(dir, "medium")).presentation };
-      const got = await compare(p, ref, { fonts, resolveImage: await imagesOf(p) });
+      const got = await compare({ scene: p.scene, presentation: p }, ref, { fonts, resolveImage: await imagesOf(p) });
       const want = ((expected[name] ??= {}) as Record<string, Page>);
       for (const r of got) {
         const w = (want[r.page] ??= { small: 1, medium: 1, large: 1, structure: [] });
@@ -350,7 +351,7 @@ for (const set of ["corpus", "fit"]) {
         const l = await loadDeck(join(ROOT, "fixtures", set, deck, "deck.json"), { copyright: SHOT_COPYRIGHT, company: "Example", assetsDirs: [] });
         const presentation = presentationOf(l) as Presentation;
         const pages = presentation.slides!.map((_, i) => i + 1);
-        const got = await compare(presentation, readReference(join(ROOT, "fixtures/compare", set, deck, "large"), pages), { fonts, text: true });
+        const got = await compare({ scene: l.deck.scene!, presentation }, readReference(join(ROOT, "fixtures/compare", set, deck, "large"), pages), { fonts, text: true });
         // moved は字の位置の 0.5 pt を超える差で数が多く、行の切れ目とは別に詰めるので一覧に入れない。同じ文字の枠が並ぶので枠の番号も書く
         const lines = got.flatMap((r) => [
           ...r.text!.findings.filter((f) => f.kind !== "moved").map((f) => `p${r.page} #${f.frame} ${f.kind}「${f.text}」`),
@@ -370,7 +371,7 @@ describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの
       shapeBackgroundFill: { solidFill: { color: { rgbColor: { red: 0, green: 0, blue: 0 } } } }, outline: { propertyState: "NOT_RENDERED" },
     } } })] }] };
     const data = await rasterize(toSvg(p, 0), { fonts: [], size: "medium" });
-    const [r] = await compare(p, { images: [{ page: 1, data }] }, { fonts: [], browser: CHROME });
+    const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data }] }, { fonts: [], browser: CHROME });
     expect([r!.width, r!.height]).toEqual([800, 450]);
     expect(r!.pixels).toEqual({ local: 0, browser: 0 });
   }, 120_000);
@@ -379,7 +380,7 @@ describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの
 describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー", () => {
   test("同じ SVG を Google の画像の大きさで撮り、並べた画像に足す", async () => {
     const p = await load("parity"), out = mkdtempSync(join(tmpdir(), "kumu-cmp-"));
-    const [r] = await compare(p, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imagesOf(p), browser: CHROME, out });
+    const [r] = await compare({ scene: p.scene, presentation: p }, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imagesOf(p), browser: CHROME, out });
     expect(r!.pixels.browser!).toBeGreaterThanOrEqual(0);
     expect(r!.pixels.browser!).toBeLessThanOrEqual(1);
     expect(Math.abs(r!.drift!.pt)).toBeLessThan(0.5); // engine も kern を数える
@@ -390,7 +391,7 @@ describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー"
     const text = { textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content: "（見込み）、（実績）。「計画」・（目標）", style: { fontSize: { magnitude: 20, unit: "PT" } } } }] };
     const p = { slides: [{ pageElements: [box("t", 20, 20, 900, 60, { shape: { shapeType: "TEXT_BOX", text } })] }] };
     const data = await rasterize(toSvg(p, 0), { fonts, size: "small" });
-    const [r] = await compare(p, { images: [{ page: 1, data }] }, { fonts, browser: CHROME });
+    const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data }] }, { fonts, browser: CHROME });
     expect(Math.abs(r!.drift!.pt)).toBeLessThan(0.5); // 詰めると 10 pt（約物 1 つで字の半分）ずれる
   }, 120_000);
 });
@@ -757,11 +758,11 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
   test("compare は large の保存画像で行を比べ、small・medium では止める", async () => {
     const p = await load("parity"), dir = join(ROOT, "fixtures/compare/parity");
     const resolveImage = await imagesOf(p);
-    const [r] = await compare(p, { ...readReference(join(dir, "large"), [19]), presentation: readReference(join(dir, "medium")).presentation }, { fonts, resolveImage, text: true });
+    const [r] = await compare({ scene: p.scene, presentation: p }, { ...readReference(join(dir, "large"), [19]), presentation: readReference(join(dir, "medium")).presentation }, { fonts, resolveImage, text: true });
     expect(r!.text!.frames).toBeGreaterThan(10);
     expect(r!.text!.unmeasured).toEqual([]);
     expect(r!.text!.findings.filter((f) => f.kind !== "moved")).toEqual([]);
     expect(r!.pixels.outsideText!).toBeLessThan(r!.pixels.local);
-    await expect(compare(p, readReference(join(dir, "medium"), [19]), { fonts, resolveImage, text: true })).rejects.toThrow("large（幅 1600 px）の画像で測る");
+    await expect(compare({ scene: p.scene, presentation: p }, readReference(join(dir, "medium"), [19]), { fonts, resolveImage, text: true })).rejects.toThrow("large（幅 1600 px）の画像で測る");
   }, 60_000);
 });

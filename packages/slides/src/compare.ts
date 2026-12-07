@@ -8,7 +8,9 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { checkFonts, fontMetrics, imagePixels, pixelsToWebp, rasterPixels, sizeSvg, SIZES, type FontFile, type Pixels, type Size } from "./raster.ts";
-import { pt, toSvg, type Presentation, type ResolveImage, type TextFrame } from "./svg.ts";
+import type { SceneDeck } from "@kumu/core/scene";
+import { renderScenePageToSvg, type ResolveImage, type TextFrame as SceneFrame } from "./scene-svg.ts";
+import { pt, type Presentation, type TextFrame } from "./svg.ts";
 import { boxes, matchBoxes, type Box } from "./geometry.ts";
 import { defaultGoogleClient, DRIVE, SLIDES, type GoogleClient } from "@kumu/google";
 import { thumbnails, type Thumb } from "./google/thumbs.ts";
@@ -213,23 +215,24 @@ async function browserDrift(chrome: string, dir: string, svg: string): Promise<{
   return { pt: Math.round(d * 100) / 100, text };
 }
 
-/** deck（presentationOf の手元の JSON）を ref の Google の画像と比べる。画像ごとにその幅・高さで手元を描く。
+/** 手元のデッキを ref の Google の画像と比べる。画素は出荷する描画（scene の SVG）を画像ごとにその幅・高さで描き、
+ * 形の差は Google が持つはずの形（presentation: presentationOf）と比べる。
  * browser に Chrome のパスを渡すと、同じ SVG をブラウザーでも描いて比べる。out を渡すと、並べた画像（compare-p-NN.webp）を書く */
-export async function compare(deck: Presentation, ref: Reference, o: { fonts: FontFile[]; resolveImage?: ResolveImage; tolerance?: number; browser?: string; out?: string; warnings?: string[]; text?: boolean }): Promise<PageReport[]> {
-  const n = deck.slides?.length ?? 0, tol = o.tolerance ?? TOLERANCE;
+export async function compare({ scene, presentation: deck }: { scene: SceneDeck; presentation: Presentation }, ref: Reference, o: { fonts: FontFile[]; resolveImage?: ResolveImage; tolerance?: number; browser?: string; out?: string; warnings?: string[]; text?: boolean }): Promise<PageReport[]> {
+  const n = scene.pages.length, tol = o.tolerance ?? TOLERANCE;
   const bad = ref.images.filter((r) => !Number.isInteger(r.page) || r.page < 1 || r.page > n);
   if (bad.length) throw new KumuError(`ページ ${bad.map((r) => r.page).join(", ")} は手元のデッキにない（${n} ページ）`);
   const gs = ref.presentation?.slides;
   if (gs && gs.length !== n) throw new KumuError(`ページの数が違う（Google ${gs.length}、手元 ${n}）。同じ deck.json で組んだデッキと比べる`);
   const frames: TextFrame[][] = [];
   const svgs = ref.images.map((r) => {
-    const fonts = new Set<string>(), fr: TextFrame[] = [];
-    const svg = toSvg(deck, r.page - 1, { resolveImage: o.resolveImage, warnings: o.warnings, fonts, metrics: fontMetrics(o.fonts), frames: o.text ? fr : undefined });
+    const fonts = new Set<string>(), fr: SceneFrame[] = [];
+    const svg = renderScenePageToSvg(scene, r.page - 1, { resolveImage: o.resolveImage, warnings: o.warnings, fonts, metrics: fontMetrics(o.fonts), frames: o.text ? fr : undefined });
     checkFonts(fonts, o.fonts); // 描く前に、すべてのページの書体を見る
     frames.push(fr);
     return svg;
   });
-  const vw = pt(deck.pageSize?.width) || 960, vh = pt(deck.pageSize?.height) || 540;
+  const { w: vw, h: vh } = scene.pageSize;
   const page: [number, number] = [pt(ref.presentation?.pageSize?.width) || 960, pt(ref.presentation?.pageSize?.height) || 540];
   const dir = o.browser ? mkdtempSync(join(tmpdir(), "kumu-compare-")) : "";
   if (o.browser) writeFileSync(join(dir, "fonts.css"), o.fonts.map((f) => `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/ttf;base64,${Buffer.from(f.data).toString("base64")})}`).join(""));

@@ -132,7 +132,7 @@ test("札の幅が置き場所に入らない、記法や改行がある、知�
   for (const text of ["**Beta**", "a<br>b", "a\nb", " "]) await expect(build([{ title: "t", badges: [{ text }] }])).rejects.toThrow("札の文字は記法なしの 1 行で書く");
   await expect(build([{ title: "t", badges: [{ text: "Beta", color: "ACCENT" }] }])).rejects.toThrow(".badges[0]: 知らないキー color");
   await expect(build([{ title: "t", badges: [] }])).rejects.toThrow(".badges");
-  await expect(build([{ title: "t", badges: [{ text: "Beta", backgroundColor: "NAVY" }] }])).rejects.toThrow(".badges[0].backgroundColor: 色 \"NAVY\" は書けない（古い名前。INVERSE と書く）"); // 札の中の色も役割の名前で読む
+  await expect(build([{ title: "t", badges: [{ text: "Beta", backgroundColor: "NAVY" }] }])).rejects.toThrow(".badges[0].backgroundColor: \"NAVY\" は書けない（色の名前（"); // 札の中の色も役割の名前で読む
   await expect(build([{ type: "spotlight", base: "p0.json", focus: ["a"], badges: [{ text: "Beta" }] }])).rejects.toThrow("知らないキー badges");
 });
 

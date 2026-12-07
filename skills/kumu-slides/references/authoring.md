@@ -24,7 +24,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 | `page` | One page. `type` picks the page type (omit it for a body page) |
 | `element` | A file with a single element (one component written as JSON). Use it to try rendering one component |
 
-- Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); old color names (`NAVY`, `RED`) and old keys or types (`size`, `cols`, `"type": "label"`) stop with a message naming the new one.
+- Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); any other color name stops with the list of role names. Unknown keys and types stop with the nearest name and the list of allowed ones.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
 - If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
@@ -174,8 +174,7 @@ The messages in the first column are what the CLI prints (in Japanese).
 |---|---|
 | Stops with `apiVersion がない` | Start every file with `"apiVersion": "slides/v1"` and `kind` |
 | Stops with `知らないキー foo（近いもの: …。書けるもの: …）` | Use the suggested key or one from the list. Each component allows different keys (`row` does not take `h`, etc.) |
-| Stops with `size: fontSize に変わった` | A key from an older version. Write the new name it gives |
-| `色 "NAVY" は書けない（古い名前。INVERSE と書く）` | An old color name or a 6-digit value was written. Use the name it suggests |
+| `backgroundColor: "NAVY" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・…））` | A name that is not a role, or a 6-digit value, was written. Use one of the listed role names |
 | `画像がない: <path>` | `src` is relative to the page JSON's folder. For `asset:`, pass `--assets` |
 | `画像の縦横の比が分からないので h を書く` | Write `w` and `h` for URL images |
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |

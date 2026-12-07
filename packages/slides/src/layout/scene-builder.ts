@@ -14,9 +14,9 @@ import {
 } from "@kumu/core/scene";
 import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "@kumu/core/text";
 import {
-  ALIGN, BAND_PAD_X, BG, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNERS, deckShape, EMPH_PT,
-  HEAD, INSET, NAMED, NAVY, NUM, NUM_SHAPES, ON_RED, PANEL, RED, RED_ON_NAVY, RED_TEXT, RULE,
-  SHAPES, SITE, SLOTS, SUB, SUB_ON_NAVY, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
+  ALIGN, BAND_PAD_X, BACKGROUND, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNERS, deckShape, EMPH_PT,
+  HEADING, INSET, NAMED, INVERSE, NUM, NUM_SHAPES, ON_ACCENT, PANEL, ACCENT, INVERSE_ACCENT, ACCENT_TEXT, RULE,
+  SHAPES, SITE, SLOTS, MUTED, ON_INVERSE_MUTED, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "../consts.ts";
 import { renderIcon } from "../icons.ts";
 import { backgroundTone, googleSize, SPOTLIGHT, veilRects, type Background, type Badge } from "./helpers.ts";
@@ -259,14 +259,14 @@ export class SceneBuilder implements SpecDeck {
 
   // ---- ページ種別 ----
 
-  slide({ bg = BG as string | null, foot = true, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { bg?: string | null; foot?: boolean; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement } = {}): string {
+  slide({ bg = BACKGROUND as string | null, foot = true, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { bg?: string | null; foot?: boolean; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement } = {}): string {
     const sid = `p${this.slides.length + 1}`;
     this.slides.push(sid);
     this.pageBackgrounds[sid] = bg;
     const layName = pageLayout ?? "page";
     this.pageLayouts[sid] = layName;
     const lay = this.layoutDefs.pageLayouts[layName] ?? BUILTIN.page!;
-    const dark = bg === NAVY;
+    const dark = bg === INVERSE;
     const d: PageDraft = {
       id: sid,
       pageLayout: layName,
@@ -277,7 +277,7 @@ export class SceneBuilder implements SpecDeck {
       lowerGroups: [],
       footer: foot,
       dark,
-      footColor: this.resolveColor(dark ? SUB_ON_NAVY : SUB),
+      footColor: this.resolveColor(dark ? ON_INVERSE_MUTED : MUTED),
       notes: "",
       ...(this.currentOrigin ? { origin: this.currentOrigin } : {}),
       loc: this.at,
@@ -315,7 +315,7 @@ export class SceneBuilder implements SpecDeck {
     const tone = backgroundTone(b, this.theme);
     if (tone) {
       d.tone = tone;
-      this.pageBackgrounds[sid] = tone === "dark" ? NAVY : null;
+      this.pageBackgrounds[sid] = tone === "dark" ? INVERSE : null;
       d.footColor = this.resolveColor(TONES[tone]![3]);
       d.dark = tone === "dark";
     }
@@ -334,7 +334,7 @@ export class SceneBuilder implements SpecDeck {
       const ink = b.color ?? TEXT;
       this.text(sid, {
         x, y, w, h, parts: b.text, size: BADGE_PT, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, ...shape,
-        ...(b.fill ? { fill: b.fill, color: contrast(hexOf(ink, this.theme), hexOf(b.fill, this.theme)) >= 4.5 ? ink : numInk(b.fill, 4.5, this.theme) } : { line: d.dark ? SUB_ON_NAVY : RULE, color: d.dark ? WHITE : TEXT }),
+        ...(b.fill ? { fill: b.fill, color: contrast(hexOf(ink, this.theme), hexOf(b.fill, this.theme)) >= 4.5 ? ink : numInk(b.fill, 4.5, this.theme) } : { line: d.dark ? ON_INVERSE_MUTED : RULE, color: d.dark ? WHITE : TEXT }),
       }, i + 1);
       if (placement === "corner") (this.textBounds[sid] ??= []).push([x, y, w, h]);
     });
@@ -345,7 +345,7 @@ export class SceneBuilder implements SpecDeck {
 
   private variant(kind: "cover" | "section", n: number, background: Background | null = null): [string, number, [string, string, string, string], PageLayout] {
     const vs = this.theme.variants[kind] ?? [];
-    const v = vs.length ? vs[n - 1] : n === 1 ? { tone: "dark", pageLayout: null, bg: NAVY } : undefined;
+    const v = vs.length ? vs[n - 1] : n === 1 ? { tone: "dark", pageLayout: null, bg: INVERSE } : undefined;
     const what = kind === "cover" ? "表紙" : "扉";
     if (!v) {
       const have = vs.map((x, i) => `${i + 1}（地: ${x.tone}）`).join(", ") || "1";
@@ -356,7 +356,7 @@ export class SceneBuilder implements SpecDeck {
     const sid = this.slide({ bg: v.bg, pageLayout: name, background });
     const d = this.draft(sid);
     const tone = d.tone ?? v.tone;
-    this.pageBackgrounds[sid] = tone === "dark" ? NAVY : tone === "accent" ? RED : BG;
+    this.pageBackgrounds[sid] = tone === "dark" ? INVERSE : tone === "accent" ? ACCENT : BACKGROUND;
     if (vs.length && !d.tone) {
       d.footColor = this.resolveColor(TONES[tone]![3]);
       d.dark = tone === "dark";
@@ -378,7 +378,7 @@ export class SceneBuilder implements SpecDeck {
     const t = pageLayoutOf(this.layoutDefs, pageLayout, "page").title, tw = t.w!;
     const sid = this.slide({ pageLayout, background });
     const dark = this.draft(sid).tone === "dark";
-    const [head, accent, ink] = dark ? [TONES.dark![0], TONES.dark![1], WHITE] : [HEAD, RED_TEXT, TEXT];
+    const [head, accent, ink] = dark ? [TONES.dark![0], TONES.dark![1], WHITE] : [HEADING, ACCENT_TEXT, TEXT];
     const badgeRects = this.addBadges(sid, badges, badgePlacement);
     const titleBox: Rect = [t.x - INSET, snap(t.y + TITLE_GAP), tw + 2 * INSET, 0.5];
     if (badgePlacement === "corner") {
@@ -389,14 +389,14 @@ export class SceneBuilder implements SpecDeck {
       const boxes = kickerCornerBoxes(kicker, metrics);
       if (boxes.num && kicker.num) {
         const [nx, ny, nw, nh] = boxes.num;
-        const numColor = contrast(hexOf(ON_RED, this.theme), hexOf(RED, this.theme)) >= 3 ? ON_RED : numInk(RED, 3, this.theme);
-        this.fieldText(sid, "kicker.num", { x: nx, y: ny, w: nw, h: nh, parts: kicker.num, size: KICKER_TAB_PT, color: numColor, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, fill: RED, kind: "RECTANGLE" });
+        const numColor = contrast(hexOf(ON_ACCENT, this.theme), hexOf(ACCENT, this.theme)) >= 3 ? ON_ACCENT : numInk(ACCENT, 3, this.theme);
+        this.fieldText(sid, "kicker.num", { x: nx, y: ny, w: nw, h: nh, parts: kicker.num, size: KICKER_TAB_PT, color: numColor, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, fill: ACCENT, kind: "RECTANGLE" });
         (this.textBounds[sid] ??= []).push(boxes.num);
       }
       if (boxes.text && kicker.text) {
         const [tx, ty, tw2, th] = boxes.text;
-        const textColor = contrast(hexOf(WHITE, this.theme), hexOf(NAVY, this.theme)) >= 3 ? WHITE : numInk(NAVY, 3, this.theme);
-        this.fieldText(sid, "kicker.text", { x: tx, y: ty, w: tw2, h: th, parts: kicker.text, size: KICKER_TAB_PT, color: textColor, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, fill: NAVY, kind: "RECTANGLE" });
+        const textColor = contrast(hexOf(WHITE, this.theme), hexOf(INVERSE, this.theme)) >= 3 ? WHITE : numInk(INVERSE, 3, this.theme);
+        this.fieldText(sid, "kicker.text", { x: tx, y: ty, w: tw2, h: th, parts: kicker.text, size: KICKER_TAB_PT, color: textColor, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, fill: INVERSE, kind: "RECTANGLE" });
         (this.textBounds[sid] ??= []).push(boxes.text);
       }
       const badgeHit = badgeRects.findIndex((r) => rectCross(boxes.all, r));
@@ -451,7 +451,7 @@ export class SceneBuilder implements SpecDeck {
 
   private makeBgShape(sid: string, o: Dict): { node: ShapeNode; singleId: string | null } {
     const { x, y, w, h, fill = null, line = null, radius = this.radius, dash = false, alt = null, title = null } = o;
-    const weight = o.weight || (line === RED ? EMPH_PT : 0.75);
+    const weight = o.weight || (line === ACCENT ? EMPH_PT : 0.75);
     const kind = o.kind || (fill ? "ROUND_RECTANGLE" : "RECTANGLE");
     const rect: RectPt = { x: x * IN_PT, y: y * IN_PT, w: w * IN_PT, h: h * IN_PT };
     const fillCol = fill ? this.resolveColor(fill) : undefined;
@@ -507,7 +507,7 @@ export class SceneBuilder implements SpecDeck {
     const frame = textFrame(o as Parameters<typeof textFrame>[0], metrics);
     let { x, y, w, h, spacing, parts, full } = frame;
     const { size = 11, color = TEXT, bold = false, align = "START", valign = "TOP", fill = null, line = null, bullets = false, kind = null, fit = true, radius = this.radius, gap = 0, dash = false, mono = false } = o;
-    const weight = o.weight || (line === RED ? EMPH_PT : 0.75);
+    const weight = o.weight || (line === ACCENT ? EMPH_PT : 0.75);
     if (!full) return fill || line ? this.box(sid, { x, y, w, h, fill, line, kind, radius, dash, weight }) : (this.anchor = null);
     const ink = textEnvelope({ ...(o as Parameters<typeof textEnvelope>[0]), fill: null, line: null }, metrics);
     if (ink) (this.textBounds[sid] ??= []).push(ink);
@@ -564,16 +564,16 @@ export class SceneBuilder implements SpecDeck {
   }
 
   label(sid: string, o: Dict): string | null {
-    const { v, x, y, w, h, fill = PANEL, color = HEAD, size = 11, bold = true, align = "CENTER", kind = null, radius = this.radius, pad = null, mono = false } = o;
+    const { v, x, y, w, h, fill = PANEL, color = HEADING, size = 11, bold = true, align = "CENTER", kind = null, radius = this.radius, pad = null, mono = false } = o;
     return this.text(sid, { x, y, w, h, parts: v, size, color, bold, align, valign: "MIDDLE", fill, kind, radius, pad, mono });
   }
 
-  num(sid: string, { n, cx, cy, size = "medium", fill = RED, shape = "ellipse" }: Dict): string | null {
+  num(sid: string, { n, cx, cy, size = "medium", fill = ACCENT, shape = "ellipse" }: Dict): string | null {
     if (!(size in NUM)) throw new KumuError(`番号の大きさ '${size}' は書けない（${Object.keys(NUM).join("・")}）`);
     if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new KumuError(`番号の形 '${shape}' は書けない（${NUM_SHAPES.join("・")}）`);
     const [dia, p] = NUM[size]!;
     const w = numW(n, size, shape, this.theme.metrics);
-    const on = fill === RED ? ON_RED : numInk(fill, p >= 11 ? 3 : 4.5, this.theme);
+    const on = fill === ACCENT ? ON_ACCENT : numInk(fill, p >= 11 ? 3 : 4.5, this.theme);
     return this.text(sid, { x: cx - w / 2, y: cy - dia / 2, w, h: dia, parts: String(n), size: p, color: on, bold: true, align: "CENTER", valign: "MIDDLE", fill, kind: SHAPES[shape]!, wide: true });
   }
 
@@ -584,19 +584,19 @@ export class SceneBuilder implements SpecDeck {
     const shape = kind ? { kind } : {};
     const radius = square ? 0 : title === null ? this.radius : Math.min(this.radius, top / 2, w / 2, (h - top) / 2);
     const m = this.mark(sid);
-    const a = this.box(sid, { x, y, w, h, fill: title === null ? NAVY : PANEL, ...shape, radius });
+    const a = this.box(sid, { x, y, w, h, fill: title === null ? INVERSE : PANEL, ...shape, radius });
     const d = this.draft(sid);
     if (title !== null) {
-      this.box(sid, { x, y: y + top, w, h: h - top, fill: NAVY, ...shape, radius });
-      if (!square && radius > 0) d.nodes.push({ kind: "shape", id: this.nextId(sid), rect: { x: x * IN_PT, y: (y + top) * IN_PT, w: w * IN_PT, h: radius * IN_PT }, shapeType: "RECTANGLE", fill: this.resolveColor(NAVY) });
-      this.text(sid, { x, y, w, h: top, parts: title, size: 9, color: HEAD, bold: true, align: "CENTER", valign: "MIDDLE", fill: PANEL, ...shape, radius });
+      this.box(sid, { x, y: y + top, w, h: h - top, fill: INVERSE, ...shape, radius });
+      if (!square && radius > 0) d.nodes.push({ kind: "shape", id: this.nextId(sid), rect: { x: x * IN_PT, y: (y + top) * IN_PT, w: w * IN_PT, h: radius * IN_PT }, shapeType: "RECTANGLE", fill: this.resolveColor(INVERSE) });
+      this.text(sid, { x, y, w, h: top, parts: title, size: 9, color: HEADING, bold: true, align: "CENTER", valign: "MIDDLE", fill: PANEL, ...shape, radius });
       const tm = (top - 0.11) / 2;
       TERM_LIGHTS.forEach((c, i) => d.nodes.push({ kind: "shape", id: this.nextId(sid), rect: { x: (x + tm + i * 0.17) * IN_PT, y: (y + tm) * IN_PT, w: 0.11 * IN_PT, h: 0.11 * IN_PT }, shapeType: "ELLIPSE", fill: this.resolveColor(c) }));
     }
     const cmd = (lines as string[]).map((ln) => title !== null && ln.startsWith("$ "));
-    const parts: Part[] = (lines as string[]).map((ln, i) => [ln + (i < lines.length - 1 ? "\n" : ""), hot.includes(i) ? { color: RED_ON_NAVY, bold: true } : cmd[i] ? { color: WHITE, bold: true } : {}]);
+    const parts: Part[] = (lines as string[]).map((ln, i) => [ln + (i < lines.length - 1 ? "\n" : ""), hot.includes(i) ? { color: INVERSE_ACCENT, bold: true } : cmd[i] ? { color: WHITE, bold: true } : {}]);
     const spaceAboveByPara = (lines as string[]).map((_, i) => (i && cmd[i] ? TERM_GAP : 0));
-    const e = this.text(sid, { x: x + 0.22, y: y + top + 0.14, w: w - 0.4, h: h - top - 0.24, parts, size, color: title === null ? WHITE : SUB_ON_NAVY, spacing: 110, edge: true, mono: true, _spaceAboveByPara: spaceAboveByPara, _codeBlock: true })!;
+    const e = this.text(sid, { x: x + 0.22, y: y + top + 0.14, w: w - 0.4, h: h - top - 0.24, parts, size, color: title === null ? WHITE : ON_INVERSE_MUTED, spacing: 110, edge: true, mono: true, _spaceAboveByPara: spaceAboveByPara, _codeBlock: true })!;
     this.codeIds.push(e);
     this.groupSince(sid, m, "code");
     this.anchor = a;
@@ -604,7 +604,7 @@ export class SceneBuilder implements SpecDeck {
   }
 
   card(sid: string, o: Dict): number {
-    const { x, y, w, head = null, body = null, items = null, fill = CARD, line = RULE, step = null, bullets = false, edge = null, edge_color = RED, size = 11, head_size = null } = o;
+    const { x, y, w, head = null, body = null, items = null, fill = CARD, line = RULE, step = null, bullets = false, edge = null, edge_color = ACCENT, size = 11, head_size = null } = o;
     const corner = o.corner ?? (edge ? "square" : "round");
     let h = o.h ?? null;
     if (!(CORNERS as readonly string[]).includes(corner)) throw new KumuError(`カードの角 '${corner}' は書けない（${CORNERS.join("・")}）`);
@@ -620,7 +620,7 @@ export class SceneBuilder implements SpecDeck {
     const hs = head_size || size;
     const big = head ? Math.max(hs, size) : size;
     const g = cardGrow(big), px = cardPx(big), top = y + cardTop(w, head, hs, big, this.theme.metrics);
-    if (head) this.text(sid, { x: x + px, y: y + 0.1 + CARD_DOWN + g, w: w - 2 * px, h: top - y - 0.16 - CARD_DOWN - g, parts: head, size: hs, color: HEAD, bold: true, spacing: 100 });
+    if (head) this.text(sid, { x: x + px, y: y + 0.1 + CARD_DOWN + g, w: w - 2 * px, h: top - y - 0.16 - CARD_DOWN - g, parts: head, size: hs, color: HEADING, bold: true, spacing: 100 });
     const bh = Math.max(h - (top - y) - 0.1 - g, 0.2);
     if (truthy(items) && step === null) this.text(sid, { x: x + px, y: top, w: w - 2 * px, h: bh, parts: cardItems(items!), size, spacing: 125 });
     (step !== null ? items ?? [] : []).forEach((item: [string, string], i: number) => this.text(sid, { x: x + px, y: top + i * step!, w: w - 2 * px, h: step! - 0.08, parts: cardItems([item]), size, spacing: 125 }));
@@ -641,7 +641,7 @@ export class SceneBuilder implements SpecDeck {
     const tid = this.nextId(sid);
     this.tableIds.add(tid);
 
-    const rowFills: ResolvedColor[] = Array.from({ length: nr }, (_, r) => this.resolveColor(r < nh ? NAVY : zebra && (r - nh) % 2 ? PANEL : CARD));
+    const rowFills: ResolvedColor[] = Array.from({ length: nr }, (_, r) => this.resolveColor(r < nh ? INVERSE : zebra && (r - nh) % 2 ? PANEL : CARD));
     const rangeFills: { row: number | null; col: number | null; color: ResolvedColor }[] = (fills as [number | null, number | null, string][]).map(([r, c, col]) => ({ row: r, col: c, color: this.resolveColor(col) }));
     const effectiveFill = (r: number, c: number, own?: string): ResolvedColor => {
       if (own) return this.resolveColor(own);
@@ -659,7 +659,7 @@ export class SceneBuilder implements SpecDeck {
       const avail = sum(widths.slice(c, c + (d.colspan ?? 1))) - 2 * INSET - (bul ? (size * 1.3) / 72 : 0);
       for (const ln of s.split(/[\n\v]/))
         if (ln && estLines(ln, avail, size, mono, head || first, metrics) > 1) this.warn(`表のセルが折り返す見込み「${ln}」（列の幅 ${(avail + 2 * INSET).toFixed(2)} in）`);
-      const color = this.resolveColor(d.color || (head ? WHITE : first ? HEAD : TEXT));
+      const color = this.resolveColor(d.color || (head ? WHITE : first ? HEADING : TEXT));
       const spacing = s && estLines(s, avail, size, mono, head || first, metrics) > 1 ? 120 : 100;
       if (s) parts = phraseParts(parts, avail, size, head || first, mono, metrics) as Part[];
       const cellAlign = ALIGN[d.align || (align || Array(nc).fill("left"))[c]] as "START" | "CENTER" | "END";
@@ -715,7 +715,7 @@ export class SceneBuilder implements SpecDeck {
   }
 
   arrow(sid: string, o: Dict): string {
-    const { x1, y1, x2, y2, color = SUB, head = true, dash = false, weight = 1.25, link = null, bent = false } = o;
+    const { x1, y1, x2, y2, color = MUTED, head = true, dash = false, weight = 1.25, link = null, bent = false } = o;
     if (bent && !link) throw new KumuError("折れ線（bent）は、両端を図形につないだときだけ引ける");
     const lid = this.nextId(sid);
     const node: LineNode = {
@@ -776,8 +776,8 @@ export class SceneBuilder implements SpecDeck {
   band(sid: string, head: string, sub: string | null = null, h: number | null = null, shape?: "rectangle" | "round-rectangle"): number {
     const b = (this.draft(sid).lay ?? BUILTIN.page!).body ?? BUILTIN.page!.body!;
     const bh = h || bandH(head, sub, b.w, this.theme.metrics);
-    const parts: Part[] = [[head, { bold: true, size: 13 }], ...(sub ? [["\n" + sub, { size: 11, color: SUB_ON_NAVY }] as Part] : [])];
-    this.box(sid, { x: b.x, y: b.bottom - bh, w: b.w, h: bh, fill: NAVY, ...(shape ? { kind: SHAPES[deckShape(shape)] } : {}) });
+    const parts: Part[] = [[head, { bold: true, size: 13 }], ...(sub ? [["\n" + sub, { size: 11, color: ON_INVERSE_MUTED }] as Part] : [])];
+    this.box(sid, { x: b.x, y: b.bottom - bh, w: b.w, h: bh, fill: INVERSE, ...(shape ? { kind: SHAPES[deckShape(shape)] } : {}) });
     this.text(sid, { x: b.x + BAND_PAD_X - INSET, y: b.bottom - bh, w: b.w - 2 * (BAND_PAD_X - INSET), h: bh, parts, color: WHITE, valign: "MIDDLE", spacing: 115, fit: false });
     return b.bottom - bh;
   }
@@ -786,7 +786,7 @@ export class SceneBuilder implements SpecDeck {
     const ps: Part[] = typeof parts === "string" ? [parts] : [...parts];
     if (!/^(出典|Sources?)[：:]/.test(runText(ps[0]!))) ps.unshift(this.theme.sourceHead);
     const r = (this.draft(sid).lay ?? BUILTIN.page!).source ?? BUILTIN.page!.source!;
-    this.text(sid, { x: r.x - INSET, y: r.y, w: r.w! + 2 * INSET, h: 0.3, parts: ps, size: 11, color: SUB, fit: false });
+    this.text(sid, { x: r.x - INSET, y: r.y, w: r.w! + 2 * INSET, h: 0.3, parts: ps, size: 11, color: MUTED, fit: false });
     return ps;
   }
 

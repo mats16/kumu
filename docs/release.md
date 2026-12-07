@@ -2,6 +2,7 @@
 
 ## 次回のリリースノート
 
+- 非互換: 色を中でも役割の名前（JSON に書く名前）のまま持つようにした。テーマの目印（`kumu theme=` のあとの JSON）の色のキーも役割の名前（`HEADING`・`ACCENT_SOFT` など）になり、前の版で作ったデッキは、次の build でテーマの色を 1 度書き直す（ページの中身とハッシュは変わらない）。古い色の名前（`NAVY` など）の案内はなくし、役割の名前を並べて止める。
 - 非互換: Google のデッキに書くテーマの目印を `ai-deck-factory theme=…` から `kumu theme=…` に、グラフの棒の目印を `ai-deck-factory bar` から `kumu bar` に改めた。前の目印は読まないので、v0.3.x で作った Google Slides のデッキは `kumu new` で作り直す。
 - 非互換: 組み方の中を `SceneDeck`（`format: "kumu-scene/1"`。座標は pt、ページ・要素ごとに書いた JSON の場所 `origin`）に一本化した。`compileDeck` は `{ scene, diagnostics }` を返し（`presentation` はない）、`mountViewer`・`createRenderer`・`renderImages`・`toHtml` は `SceneDeck` を受ける。`createRenderer` の `masters`・`layouts` はなくした。アイコンは名前と色のまま `resolveIcon` に渡る。保存した `SceneDeck` を別の版の viewer に渡すと、版をそろえるように言って止まる。
 - 非互換: Google に送る要求の並べ方が変わり（同じ書式の範囲をまとめ、要らない書式を送らない）、ページのハッシュが変わった。今までに組んだデッキは、次の build で全ページを 1 度組み直す（コメントの位置は外れる）。Google に描かれる中身は変わらない（172 ページで、組んだあとの Google の状態を前の版と比べた。ピルの角の重なった円が 1 つ減るだけ）。

@@ -2,8 +2,8 @@
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { nearKey as coreNearKey, showValue } from "@kumu/core/schema";
-import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_NAMES, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM_KEYS, NUM_SHAPES, RECT_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
-import { briefRoleColors, colorToRole, COLOR_KEYS, schemaRoleColors, ROLE_COLOR_NAMES } from "./colors.ts";
+import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM_KEYS, NUM_SHAPES, RECT_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
+import { ROLE_COLOR_NAMES, ROLE_COLORS } from "../consts.ts";
 
 /** キーの型: SPEC_OK の自己説明的な型名か、選ぶ値の並び。 */
 export type FieldType = string | readonly string[];
@@ -216,7 +216,7 @@ const _num = (v: unknown): v is number => typeof v === "number" && Number.isFini
 const _int = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const _strs = (v: unknown, n: number | null = null): boolean => Array.isArray(v) && v.every((y) => typeof y === "string") && (n === null || v.length === n);
 /** ページの JSON の色。役割の名前だけ。 */
-export const _color = (v: unknown): boolean => (COLOR_NAMES as readonly unknown[]).includes(v);
+export const _color = (v: unknown): boolean => ROLE_COLOR_NAMES.includes(v as string);
 const _pos = (v: unknown): boolean => _num(v) && v > 0;
 const list = (v: unknown): v is any[] => Array.isArray(v);
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
@@ -345,7 +345,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
   };
   const lines = [`# ${API_VERSION} の早見表（全部は kumu schema。* は要るキー）`,
     `ファイルの先頭: {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element"}。deck は 1 ページ 1 ファイルを pages に並べる`,
-    `色: ${COLOR_NAMES.join("・")}（役割の名前だけ。値はテーマが決める。文字の色は塗りと地から決まる）`,
+    "色（使い方の名前。値はテーマが決める。文字の色は塗りと地から決まる）:\n" + ROLE_COLOR_NAMES.map((n) => `  ${n}: ${ROLE_COLORS[n]}`).join("\n"),
     "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12)（p12.json のページ） <br>（段落の中の改行）。\\n で段落、どの段落も「- 」で始めると箇条書き", "",
     "## デッキ", "deck: " + keys(SPEC_DECK), "", "## ページ（type。省くと page）"];
   lines.push(...Object.entries(SPEC_PAGE).map(([k, v]) => `${k}: ${keys(v, k)}`));
@@ -359,7 +359,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
     lines.push("", "## composer の部品（type。id・w・h と、frame の中の x・y も書ける）");
     lines.push(...Object.entries(extra).map(([k, v]) => (has(SPEC_EL, k) ? `${k} に足したキー: ${keys(v, k)}` : `${k}: ${keys(v, k)}`)));
   }
-  return briefRoleColors(lines.join("\n"));
+  return lines.join("\n");
 }
 
 const NO_SIZE_ = ["icon", "num", "arrow"], NO_H_ = ["row", "stack", "grid", "gantt", "list", "flow"];
@@ -368,7 +368,7 @@ const NO_SIZE_ = ["icon", "num", "arrow"], NO_H_ = ["row", "stack", "grid", "gan
 export function specSchema(extra: Record<string, Schema> = {}): Obj {
   const md = "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。"
     + "\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま";
-  const color = { enum: [...COLOR_NAMES], description: "役割の名前。値はテーマのファイルが決める（6 桁は書けない）" };
+  const color = { enum: [...ROLE_COLOR_NAMES], description: "役割の名前。値はテーマのファイルが決める（6 桁は書けない）" };
   const num = { type: "number" }, pos = { type: "number", exclusiveMinimum: 0 };
   let cell: Obj = { anyOf: [{ type: "integer", minimum: 1 }, { const: "all" }] };
   const t: Record<string, Obj> = {
@@ -439,7 +439,7 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
   t.background = { type: "object", properties: { src: { type: "string", description: "image の src と同じ書き方" }, fit: { enum: ["cover", "contain"], description: "既定は cover" },
     overlay: { type: "object", properties: { color: color, opacity: { type: "number", minimum: 0, maximum: 1 } }, required: ["color", "opacity"], additionalProperties: false },
     tone: { enum: ["dark", "light"], description: "文字とフッターの色を決める地の明るさ。書かなければ overlay の色から" } }, required: ["src"], additionalProperties: false };
-  const prop = (v: FieldType): Obj => (v === "themeColors" ? schemaRoleColors({ colors: t.themeColors }).colors : typeof v === "string" ? { ...t[v] } : { enum: [...v] });
+  const prop = (v: FieldType): Obj => (v === "themeColors" ? t.themeColors : typeof v === "string" ? { ...t[v] } : { enum: [...v] });
   cell = { type: "object", properties: Object.fromEntries(Object.entries({ ...TABLE_CELL[0], ...TABLE_CELL[1] }).map(([k, v]) => [k, prop(v)])),
     required: Object.keys(TABLE_CELL[0]), additionalProperties: false };
   for (const k of Object.keys(cell.properties)) {
@@ -499,6 +499,6 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
   delete defs.deck.properties.type;
   delete defs.theme.properties.type;
   const root = (ref: string, k8s: string): Obj => ({ allOf: [{ $ref: `#/$defs/${ref}` }], properties: { kind: { const: k8s } }, required: ["apiVersion", "kind"] });
-  return schemaRoleColors({ $schema: "https://json-schema.org/draft/2020-12/schema", $id: `https://github.com/mats16/kumu/${API_VERSION}`, title: `kumu のページ（${API_VERSION}）`,
-    anyOf: [root("deck", "deck"), root("page", "page"), root("element", "element"), root("theme", "theme")], $defs: defs });
+  return { $schema: "https://json-schema.org/draft/2020-12/schema", $id: `https://github.com/mats16/kumu/${API_VERSION}`, title: `kumu のページ（${API_VERSION}）`,
+    anyOf: [root("deck", "deck"), root("page", "page"), root("element", "element"), root("theme", "theme")], $defs: defs };
 }

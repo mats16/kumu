@@ -16,7 +16,6 @@ import { createThemeContext } from "../src/theme.ts";
 import { JsonError, parseJson } from "../src/spec/json.ts";
 import { showValue } from "@kumu/core/schema";
 import { layoutDefs } from "../src/layouts.ts";
-import { themeColorsFromRoles } from "../src/spec/colors.ts";
 import { matchFx } from "./fixtures.ts";
 import { specBrief, specSchema, type Obj } from "../src/spec/schema.ts";
 
@@ -122,7 +121,7 @@ const asset = (p: string) => join(ASSETS, p);
 describe("samples", () => {
   for (const theme of ["navy", "white", "blue"]) {
     test(theme, () => {
-      const hexOf = themeHex(themeColorsFromRoles(JSON.parse(readFileSync(join(root, "packages/slides/themes", `${theme}.json`), "utf8")).colors, theme));
+      const hexOf = themeHex(JSON.parse(readFileSync(join(root, "packages/slides/themes", `${theme}.json`), "utf8")).colors);
       const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: FONT }), asset, hexOf });
       const d = new FakeDeck();
       specDeck(d, join(root, "fixtures/samples/deck.json"), undefined, specEnv);

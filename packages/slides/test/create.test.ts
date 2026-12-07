@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { RULE, TEXT, WHITE } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
-import { BG, BLANK, COPYRIGHT_PT, DECOR, NAVY_BLOCK, PANEL, RED, RED_SOFT, RED_TEXT, STAGE_TEXT, EMU, FIXED as FIXED_DEFAULT, CARD, HEAD, NAMED, NAVY, ON_RED, RED_ON_NAVY, SLOTS, SUB, SUB_ON_NAVY } from "../src/consts.ts";
+import { BACKGROUND, BLANK, COPYRIGHT_PT, DECORATION, INVERSE_BLOCK, PANEL, ACCENT, ACCENT_SOFT, ACCENT_TEXT, ON_STAGE, EMU, FIXED as FIXED_DEFAULT, CARD, HEADING, NAMED, INVERSE, ON_ACCENT, INVERSE_ACCENT, SLOTS, MUTED, ON_INVERSE_MUTED } from "../src/consts.ts";
 import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD, type FetchInit } from "@kumu/google";
 import { loadDeck } from "../src/engine.ts";
 import { matchFx, WRITE, writeFx } from "./fixtures.ts";
@@ -51,51 +51,51 @@ describe("selftest", () => {
   });
 
   const visual = readTheme(join(BUILTIN_THEMES, "navy.json"), nodeFs());
-  const company = { description: "company", NAVY: "1B3139", BG: "FFFFFF", RED_ON_NAVY: "FF5F46", PANEL: "EEEDE9", NAVY_BLOCK: "1B5162", GA: "00A972",
-    RED_TEXT: "D61400", PREVIEW: "FFAB00", SUB: "506F7A", OSS: "4359FF", RED: "FF3621" };
+  const company = { description: "company", INVERSE: "1B3139", BACKGROUND: "FFFFFF", INVERSE_ACCENT: "FF5F46", PANEL: "EEEDE9", INVERSE_BLOCK: "1B5162", STAGE_GA: "00A972",
+    ACCENT_TEXT: "D61400", STAGE_PREVIEW: "FFAB00", MUTED: "506F7A", STAGE_OSS: "4359FF", ACCENT: "FF3621" };
 
   test("theme_pairs・fix・shift", () => {
     const light = { ...visual, section: [{ layout: "a" }, { layout: "b", tone: "light" }] };
     expect(themePairs(light).map((p) => p[3]).slice(-2)).toEqual(["濃紺の地の扉の章番号", "白の地の扉の章番号"]);
     expect(themePairs(light)).not.toContainEqual(DIVIDER.accent);
-    let [F, out] = fix({ ...palette(light), [DECOR]: "3E5159" }, themePairs(light)); // 白の地の扉もあれば、直す案は両方の地に届く
-    expect([NAVY, BG].every((g) => contrast(F[DECOR]!, F[g]!) >= 3)).toBe(true);
-    expect(F[NAVY]).toBe(palette(light)[NAVY]);
-    [, out] = fix({ ...palette(light), [NAVY]: "8A3A3A" }, [...PAIRS, DIVIDER.accent!]); // 赤の地の章番号のためには主色と強調の色を動かさない
+    let [F, out] = fix({ ...palette(light), [DECORATION]: "3E5159" }, themePairs(light)); // 白の地の扉もあれば、直す案は両方の地に届く
+    expect([INVERSE, BACKGROUND].every((g) => contrast(F[DECORATION]!, F[g]!) >= 3)).toBe(true);
+    expect(F[INVERSE]).toBe(palette(light)[INVERSE]);
+    [, out] = fix({ ...palette(light), [INVERSE]: "8A3A3A" }, [...PAIRS, DIVIDER.accent!]); // 赤の地の章番号のためには主色と強調の色を動かさない
     expect(out.map((o) => o[0])).not.toContain("赤の地の扉の章番号");
-    [F, out] = fix({ ...palette(company), [SUB]: "618794" });
-    expect(new Set(out.map((o) => o[1]))).toEqual(new Set([SUB]));
-    expect(F[SUB]).toBe("506F7A");
+    [F, out] = fix({ ...palette(company), [MUTED]: "618794" });
+    expect(new Set(out.map((o) => o[1]))).toEqual(new Set([MUTED]));
+    expect(F[MUTED]).toBe("506F7A");
     expect(contrast(shift("FFFFFF", "FFFFFF", 4.5), "FFFFFF")).toBeGreaterThanOrEqual(4.5);
     expect(contrast(shift("4A5A70", "5A6E8C", 4.5), "5A6E8C")).toBeGreaterThanOrEqual(4.5);
-    [F, out] = fix({ ...palette(visual), [NAVY]: "1F6FB2", [RED_ON_NAVY]: "B22222" });
-    expect(contrast(F[RED_ON_NAVY]!, F[NAVY]!)).toBeGreaterThanOrEqual(4.5);
-    expect(lum(F[RED_ON_NAVY]!)).toBeGreaterThan(lum("B22222"));
+    [F, out] = fix({ ...palette(visual), [INVERSE]: "1F6FB2", [INVERSE_ACCENT]: "B22222" });
+    expect(contrast(F[INVERSE_ACCENT]!, F[INVERSE]!)).toBeGreaterThanOrEqual(4.5);
+    expect(lum(F[INVERSE_ACCENT]!)).toBeGreaterThan(lum("B22222"));
     expect(new Set(out.map((o) => o[1])).size).toBe(out.length);
-    [F, out] = fix({ ...palette(visual), [DECOR]: "3E5159" }); // 章番号が届かなければ、NAVY でなく DECOR を明るくする
-    expect(out.map((o) => o[1])).toEqual([DECOR]);
-    expect(F[NAVY]).toBe(palette(visual)[NAVY]);
-    expect(contrast(F[DECOR]!, F[NAVY]!)).toBeGreaterThanOrEqual(3);
+    [F, out] = fix({ ...palette(visual), [DECORATION]: "3E5159" }); // 章番号が届かなければ、INVERSE でなく DECORATION を明るくする
+    expect(out.map((o) => o[1])).toEqual([DECORATION]);
+    expect(F[INVERSE]).toBe(palette(visual)[INVERSE]);
+    expect(contrast(F[DECORATION]!, F[INVERSE]!)).toBeGreaterThanOrEqual(3);
     [F, out] = fix({ ...palette(visual), [TEXT]: "8A8A8A" }); // 固定の色でも測る。直すのは役割の枠（地）
     expect(out.length).toBeGreaterThan(0);
-    expect(out.every((o) => (SLOTS as readonly string[]).includes(o[1]) || o[1] === DECOR)).toBe(true);
+    expect(out.every((o) => (SLOTS as readonly string[]).includes(o[1]) || o[1] === DECORATION)).toBe(true);
     expect(F[TEXT]).toBe("8A8A8A");
-    expect(contrast("8A8A8A", F[BG]!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("8A8A8A", F[BACKGROUND]!)).toBeGreaterThanOrEqual(4.5);
     expect(palette(visual)[TEXT]).toBe(TEXT);
     expect(new Set(Object.keys(palette(visual)))).toEqual(new Set([...SLOTS, ...Object.values(FIXED_DEFAULT)]));
     const T = palette(visual); // 書いていない NAMED は既定の色で測る
-    expect([HEAD, CARD, SUB_ON_NAVY, ON_RED].map((c) => tone(T, c))).toEqual([T[NAVY], WHITE, RULE, WHITE]);
-    expect(alias(T, HEAD)).toBe(NAVY);
-    [F, out] = fix({ ...T, [NAVY]: "6A7F87" });
+    expect([HEADING, CARD, ON_INVERSE_MUTED, ON_ACCENT].map((c) => tone(T, c))).toEqual([T[INVERSE], WHITE, RULE, WHITE]);
+    expect(alias(T, HEADING)).toBe(INVERSE);
+    [F, out] = fix({ ...T, [INVERSE]: "6A7F87" });
     const slots = new Set(out.map((o) => o[1]));
-    expect(slots.has(NAVY)).toBe(true);
+    expect(slots.has(INVERSE)).toBe(true);
     expect(Object.keys(NAMED).some((k) => slots.has(k))).toBe(false);
-    const dark = { ...T, [BG]: "000000", [NAVY]: "1A1A1A", [PANEL]: "1A1A1A", [NAVY_BLOCK]: "2E3033", [SUB]: "A8A8AF", [RED]: "FF6308", [RED_TEXT]: "FF6308", [RED_ON_NAVY]: "FF6308",
-      [TEXT]: "D8D8E1", [RULE]: "2E3033", [RED_SOFT]: "3A1D0A", [STAGE_TEXT]: "000000", HEAD: "F0F0FA", CARD: "0A0A0A", SUB_ON_NAVY: "C0C0C8", ON_RED: "000000" };
+    const dark = { ...T, [BACKGROUND]: "000000", [INVERSE]: "1A1A1A", [PANEL]: "1A1A1A", [INVERSE_BLOCK]: "2E3033", [MUTED]: "A8A8AF", [ACCENT]: "FF6308", [ACCENT_TEXT]: "FF6308", [INVERSE_ACCENT]: "FF6308",
+      [TEXT]: "D8D8E1", [RULE]: "2E3033", [ACCENT_SOFT]: "3A1D0A", [ON_STAGE]: "000000", HEADING: "F0F0FA", CARD: "0A0A0A", ON_INVERSE_MUTED: "C0C0C8", ON_ACCENT: "000000" };
     expect(fix(dark)[1]).toEqual([]);
-    [F, out] = fix({ ...dark, ON_RED: "FFFFFF" }); // 書いた ON_RED が届かなければ、RED でなく ON_RED を直す
-    expect(out.map((o) => o[1])).toEqual([ON_RED]);
-    expect(contrast(F[ON_RED]!, "FF6308")).toBeGreaterThanOrEqual(3);
+    [F, out] = fix({ ...dark, ON_ACCENT: "FFFFFF" }); // 書いた ON_ACCENT が届かなければ、ACCENT でなく ON_ACCENT を直す
+    expect(out.map((o) => o[1])).toEqual([ON_ACCENT]);
+    expect(contrast(F[ON_ACCENT]!, "FF6308")).toBeGreaterThanOrEqual(3);
   });
 
   const sn = { shape: { placeholder: { type: "SLIDE_NUMBER" } } };

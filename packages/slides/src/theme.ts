@@ -12,8 +12,7 @@ import { roundHalfEven } from "@kumu/core/py";
 import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { SPEC_THEME, specCheck } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
-import { fromRoleColors, themeColorsFromRoles } from "./spec/colors.ts";
-import { API_VERSION, BLANK, COPYRIGHT_PT, CORNER_RADIUS, EMU, FIXED, INSET, NAMED, NAVY, ROLE, SLOTS, SUB, VISUAL } from "./consts.ts";
+import { API_VERSION, BLANK, COPYRIGHT_PT, CORNER_RADIUS, EMU, FIXED, INSET, NAMED, INVERSE, ROLE, SLOTS, MUTED, VISUAL } from "./consts.ts";
 import { checkPattern, footerFrames, layoutDefs, layoutWarnings, type Footer, type LayoutDefs } from "./layouts.ts";
 
 export type Dict = Record<string, any>;
@@ -84,7 +83,7 @@ export function createThemeContext(t: Theme = {}, o: ThemeContextOptions = {}): 
   const layoutWarns = layoutWarnings(layouts);
   const variants: Record<string, Variant[]> = {};
   for (const k of ["cover", "section"])
-    if (Array.isArray(t[k]) && t[k].length) variants[k] = (t[k] as Pattern[]).map((l) => ({ tone: l.tone ?? "dark", pageLayout: l.pageLayout ?? null, bg: l.backgroundColor ?? NAVY }));
+    if (Array.isArray(t[k]) && t[k].length) variants[k] = (t[k] as Pattern[]).map((l) => ({ tone: l.tone ?? "dark", pageLayout: l.pageLayout ?? null, bg: l.backgroundColor ?? INVERSE }));
   const radius = t.cornerRadius ?? CORNER_RADIUS;
   const metrics = createTextMetrics(font, mono, o.segmentJa);
   return { brandCopyright, brandCompany, copyright, company, font, mono, sourceHead: "出典: ", swap, named, palette, variants, layouts, layoutWarns, radius, metrics };
@@ -117,16 +116,16 @@ export function paint(c: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dic
   return (SLOTS as readonly string[]).includes(k) ? { themeColor: k } : { rgbColor: rgb(k) };
 }
 
-/** 番号の数字の色。WHITE・TEXT・NAVY の順に、塗りとのコントラストが need に届く最初のもの。届かなければ WHITE か 000000 の高いほう。 */
+/** 番号の数字の色。WHITE・TEXT・INVERSE の順に、塗りとのコントラストが need に届く最初のもの。届かなければ WHITE か 000000 の高いほう。 */
 export function numInk(fill: string, need = 3, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): string {
   const hx = hexOf(fill, ctx);
   if (!HEX6.test(hx)) return WHITE;
   const score: Record<string, number> = {};
-  for (const ink of [WHITE, TEXT, NAVY, "000000"]) {
+  for (const ink of [WHITE, TEXT, INVERSE, "000000"]) {
     const h = hexOf(ink, ctx);
     score[ink] = HEX6.test(h) ? contrast(h, hx) : 0;
   }
-  return [WHITE, TEXT, NAVY].find((ink) => score[ink]! >= need) ?? (score["000000"]! > score[WHITE]! ? "000000" : WHITE);
+  return [WHITE, TEXT, INVERSE].find((ink) => score[ink]! >= need) ?? (score["000000"]! > score[WHITE]! ? "000000" : WHITE);
 }
 
 /** デッキ p のマスターの配色（枠 → 6 桁）。 */
@@ -137,7 +136,7 @@ export function scheme(p: Dict): Record<string, string> {
   return out;
 }
 
-export function numberStyle(oid: string, color = SUB, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict[] {
+export function numberStyle(oid: string, color = MUTED, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict[] {
   return [
     { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontSize: pt(COPYRIGHT_PT), foregroundColor: { opaqueColor: paint(color, ctx) } }, fields: "fontSize,foregroundColor" } },
     { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { lineSpacing: 100, spaceAbove: pt(0), spaceBelow: pt(0) }, fields: "lineSpacing,spaceAbove,spaceBelow" } },
@@ -245,8 +244,8 @@ function themeOf(o: any, path: string): Theme {
   if (!o || typeof o !== "object" || Array.isArray(o) || o.apiVersion !== API_VERSION || o.kind !== "theme")
     throw new KumuError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
   const { apiVersion: _v, kind: _k, $schema: _s, ...rest } = o;
-  if (rest.colors && typeof rest.colors === "object") rest.colors = themeColorsFromRoles(rest.colors, `${path}（theme）`); // 中では 内部の名前で持つ
-  for (const k of ["cover", "divider"]) if (Array.isArray(rest[k])) rest[k] = fromRoleColors(rest[k], `${path}（theme）.${k}`); // パターンの地の色も
+  for (const k of Object.keys(rest.colors && typeof rest.colors === "object" ? rest.colors : {}))
+    if (!COLOR_KEYS.includes(k)) throw new KumuError(`${path}（theme）: colors の ${k} は書けない（${COLOR_KEYS.join("・")}）`);
   specCheck(rest, SPEC_THEME, `${path}（theme）`);
   for (const [n, l] of Object.entries(rest.pageLayouts ?? {}) as [string, any][])
     if (n === "section" || l?.extends === "section") throw new KumuError(`${path}（theme）.pageLayouts.${n}: section は divider に変わった`);

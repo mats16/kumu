@@ -1,5 +1,5 @@
 // fixtures/slides/<theme>/resolved.json（spec が解いた形。spec.test が書く）を、specPage と同じ呼び出し（drawEls）で Deck に流す。
-import { SUB } from "../src/consts.ts";
+import { MUTED } from "../src/consts.ts";
 import { nodeFs } from "../src/read-node.ts";
 import { Deck } from "../src/google/deck.ts";
 import { localJson } from "../src/local.ts";
@@ -22,7 +22,7 @@ function page(d: Deck, e: Dict): void {
     const b = typeof band === "string" ? { text: band } : band;
     d.band(sid, b.text, b.sub ?? null);
   }
-  if (source) d.source(sid, specMd(source, SUB, `${loc}.source`));
+  if (source) d.source(sid, specMd(source, MUTED, `${loc}.source`));
   if (speakerNotes) d.note(sid, speakerNotes);
 }
 

@@ -5,7 +5,7 @@ import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, setOrigin, typ
 import { codePoints, roundHalfEven } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";
 import type { Part, Parts } from "@kumu/core/text";
-import { API_VERSION, GAP_BODY, KINDS, onGround, ROLE, SUB } from "../consts.ts";
+import { API_VERSION, GAP_BODY, KINDS, onGround, ROLE, MUTED } from "../consts.ts";
 import { badgeBoxes, BUILTIN, kickerCornerBoxes, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type BadgePlacement, type Body, type KickerSpec, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
@@ -13,7 +13,6 @@ import { SpecPage, type SpecEnv } from "./page.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "../read.ts";
-import { colorToRole, fromRoleColors } from "./colors.ts";
 import { BADGE, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
 import { expandBody, expandPage, Origins, resolveComposer, type Chapter, type ResolvedComposer } from "../composer.ts";
 
@@ -251,7 +250,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     const at = `${loc}（${kind}）.badges[${i}]`;
     const bOrigin = getOrigin(b) ?? (pageOrigin ? childOrigin(childOrigin(pageOrigin, "badges"), i) : undefined);
     specCheck(b, BADGE, at, null, bOrigin);
-    if (!b.text.trim() || /[\n\v]/.test(b.text) || specPlain(specMd(b.text, SUB, at)) !== b.text)
+    if (!b.text.trim() || /[\n\v]/.test(b.text) || specPlain(specMd(b.text, MUTED, at)) !== b.text)
       throw new KumuError(`${at}.text: 札の文字は記法なしの 1 行で書く（改行・<br>・**・リンク・\\ は書けない）: ${showValue(b.text)}`, bOrigin ? childOrigin(bOrigin, "text") : undefined);
   });
   // 文字の色は地の色から決める（地がなければ、Deck がページの地の明るさで枠線の札にする）
@@ -324,7 +323,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (src) {
     d.at = `${loc}.source`;
     d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "source") : undefined;
-    const parts = d.source(sid, specMd(src, SUB, `${loc}.source`)); // 足した先頭も含める
+    const parts = d.source(sid, specMd(src, MUTED, `${loc}.source`)); // 足した先頭も含める
     d.currentOrigin = undefined;
   }
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
@@ -366,7 +365,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
   const inks: Rect[] = [...fields, ...(titled ? [[body.x, 0, body.w, body.y] as Rect] : [])]; // 見出しとリードの段
   /** 渡す y を y にした文字。ink は字の四角、hits は字の中ほどがかぶる部品 */
   const put = (y: number) => {
-    const q = new SpecPage(base, "NAVY", env); // 覆いは黒なので、塗りのない文字を濃い地の色にする
+    const q = new SpecPage(base, "INVERSE", env); // 覆いは黒なので、塗りのない文字を濃い地の色にする
     const item: Obj = { type: "text", text, fontSize: spot.fontSize, bold: true, align: "center" };
     if (textOrigin) setOrigin(item, textOrigin);
     q.placeItems([item], x, y, w, GAP_BODY, loc);
@@ -427,7 +426,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
     if (prepared) origins.push(prepared.origins);
     sp.base = file ? env.fs.dirname(file) : null; // テーマの画像はテーマのファイルから。ファイルがなければ（デッキの目印のテーマ）手元の画像は読めない
     try {
-      out[n] = [sp.placeItems(fill(fromRoleColors(cloneWithOrigins(prepared?.items ?? a.content) as Obj[], where), a), a.x, a.y, a.w, GAP_BODY, where), a];
+      out[n] = [sp.placeItems(fill(cloneWithOrigins(prepared?.items ?? a.content) as Obj[], a), a.x, a.y, a.w, GAP_BODY, where), a];
     } catch (e) {
       if (prepared && e instanceof KumuError) {
         const message = prepared.origins.user(e.message);
@@ -506,7 +505,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         // kind: "element" 単体は page.expand を通さず、components.expand のみ通す
         const r = expandBody(p.body[0], loc, true, composer, chapter, env.theme);
         origins = r.origins.size || r.origins.warns.length ? r.origins : null;
-        composed = { ...p, body: [fromRoleColors(r.body, loc)] };
+        composed = { ...p, body: [r.body] };
         const pageOrigin = getOrigin(p);
         if (pageOrigin) setOrigin(composed, pageOrigin); // 要素だけのファイルのページは、そのファイルの頭を指す
       } else {
@@ -516,7 +515,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         const bodyRes = expandBody(pageRes.body, loc, false, composer, chapter, env.theme);
         if (pageRes.warns.length) bodyRes.origins.warns.unshift(...pageRes.warns);
         origins = bodyRes.origins.size || bodyRes.origins.warns.length ? bodyRes.origins : null;
-        composed = fromRoleColors(bodyRes.body, loc);
+        composed = bodyRes.body;
       }
       pages.push({ spec: [composed, baseDir, loc, name, spot, element], sources: raw.sources, origins, file: raw.file, base: raw.base, chapter });
     } catch (e) { rethrow(e); }
@@ -537,7 +536,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         if (page.file) d.pageFiles[sid] = page.file;
         if (page.base) d.pageBases[sid] = page.base;
         ((isDict(p) && Array.isArray(p.badges) ? p.badges : []) as Obj[]).forEach((b, i) => {
-          const m = looks.get(b.text) ?? looks.set(b.text, new Map()).get(b.text)!, c = b.backgroundColor ? colorToRole(b.backgroundColor, "backgroundColor") : "枠線だけ";
+          const m = looks.get(b.text) ?? looks.set(b.text, new Map()).get(b.text)!, c = b.backgroundColor ? b.backgroundColor : "枠線だけ";
           if (!m.has(c)) m.set(c, [d.slides.indexOf(sid) + 1, `${loc}.badges[${i}]`]);
         });
       } catch (e) { rethrow(e); }

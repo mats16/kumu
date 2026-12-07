@@ -314,7 +314,7 @@ const tools: DeckTheme = {
   deckFont: (p) => p.masters?.[0]?.font ?? FONT,
   resolved: (deck, p) => JSON.stringify((deck as FakeDeck).reqs).replaceAll('"@LAYOUT"', '"L"').replaceAll(`"${FONT}"`, JSON.stringify(tools.deckFont(p))),
   needBrand: () => {},
-  themeDiff: (_name, t) => (t.NAVY === "000000" ? ["colors"] : []),
+  themeDiff: (_name, t) => (t.INVERSE === "000000" ? ["colors"] : []),
   themePages: () => ({ masters: [{ objectId: "M", font: "M PLUS 2" }], layouts: P.layouts }),
   themeReqs: (_n, _t, master) => [{ updatePageProperties: { objectId: master.objectId, pageProperties: {}, fields: "colorScheme.colors" } }],
   deckParts: (p) => [p.masters[0], p.layouts[0]],
@@ -770,7 +770,7 @@ describe("build", () => {
     g.failBatch = (reqs) => !reqs.some((r) => r.updatePageProperties?.objectId === "M");
     mkdirSync(`/tmp/slides_${PID.slice(0, 8)}`, { recursive: true });
     writeFileSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`, "[]"); // 前に取った画像の記録
-    expect(await fails(() => run(g, spec(), { theme: ["navy", { NAVY: "000000" }] }))).toBeInstanceOf(ApiError);
+    expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000" }] }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
     expect(g.stamps.length).toBe(1);
     expect(existsSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`)).toBe(false); // マスターを書いたら、次の check は全ページを取る
@@ -883,7 +883,7 @@ test("通常 build は遅延中の共同編集を上書きせず、stale snapsho
 test("theme・ページ・ノートの書き込みはリビジョンを引き継ぎ、共同編集をstampしない", async () => {
   const g = new FakeGoogle();
   const deck = deckOf((d) => { const s = d.page("ページ"); d.notes[s] = "ノート"; });
-  await run(g, deck, { theme: ["navy", { NAVY: "000000" }] });
+  await run(g, deck, { theme: ["navy", { INVERSE: "000000" }] });
   expect(g.controls).toEqual(["1", "2", "3"]);
   const h = new FakeGoogle();
   const fetch = h.fetch;

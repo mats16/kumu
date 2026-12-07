@@ -7,7 +7,6 @@ import { canonJson } from "@kumu/core/json";
 import { ApiError, carry, COMPOSER_KEY, composerChange, defaultGoogleClient, del, DRIVE, guard, lastComposer, SLIDES, stamp, tempDir, user, type GoogleClient } from "@kumu/google";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
 import { svgToPng } from "../raster.ts";
-import { colorToRole } from "../spec/colors.ts";
 
 export type Req = Record<string, any>;
 
@@ -172,7 +171,7 @@ export interface PlanOptions {
 /** build と保存後の lint が、同じレイアウト・テーマ適用後の書体で要求を解く（送信しない）。 */
 export function resolveBuild(deck: BuildDeck, tools: DeckTheme, p: any, theme: Theme | null = null): { themed: string[]; q: any; reqs: Req[] } {
   if (theme && !(tools.themeDiff && tools.themePages && tools.themeReqs && tools.deckParts)) throw new Error("テーマを当てる build には themeDiff・themePages・themeReqs・deckParts が要る（theme.ts）");
-  const themed = theme ? tools.themeDiff!(theme[0], theme[1], p).map((k) => colorToRole(k, "fill")) : []; // 色は書くときの名前で出す
+  const themed = theme ? tools.themeDiff!(theme[0], theme[1], p) : [];
   const q = themed.length ? { ...p, masters: tools.themePages!(theme![0], theme![1]).masters } : p; // マスターをテーマの値にしたあとの書体
   const res = tools.resolved(deck, q);
   const reqs: Req[] = typeof res === "string" ? JSON.parse(res) : res;
@@ -293,7 +292,7 @@ export async function warm(body: string, get?: (u: string) => Promise<unknown>, 
 /** あると確かめた Iconify の名前（1 行に 1 つ）。組み直すたびに問い合わせない（ai-desktools の build_slides.py と同じファイルを分け合う） */
 export const iconsOk = { file: join(tempDir(), `slides_iconify_ok_${user()}`) };
 
-/** [slides-component-004] Iconify のアイコンの名前があるかを、名前ごとに 1 回だけ HEAD で確かめる（間違いは、組むときに Slides API の「画像を取れない」としか出ない）。
+/** [slides-component-004] Iconify のアイコンの名前があるかを、名前ごとに 1 回だけ HEADING で確かめる（間違いは、組むときに Slides API の「画像を取れない」としか出ない）。
  * 404 なら止める。ほかの失敗（回線・5xx）は警告だけにして組む（Slides API が取れなければ、そこで止まる）。 */
 export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<string>, client: GoogleClient = defaultGoogleClient): Promise<Set<string>> {
   const unique = new Set(names);

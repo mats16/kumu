@@ -139,7 +139,7 @@ test("テーマのファイルがないデッキ: デッキが持つ値で組み
 
 test("plan: テーマのファイルがなければデッキの値で組み、マスターは書き換えない。ファイルがあれば違いを出す", async () => {
   const [file, t] = acme();
-  const deck = themePages("acme", { ...t, NAVY: "112233" }); // 画面のテーマビルダーで色を替えたデッキ
+  const deck = themePages("acme", { ...t, INVERSE: "112233" }); // 画面のテーマビルダーで色を替えたデッキ
   const heads: string[] = [];
   const client = new GoogleClient({
     token: "test",

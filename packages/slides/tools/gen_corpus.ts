@@ -9,7 +9,7 @@ import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "../src/raster.ts";
 import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
-import { INSET, RED_TEXT } from "../src/consts.ts";
+import { INSET, ACCENT_TEXT } from "../src/consts.ts";
 import { specTextH } from "../src/measure.ts";
 import { specMd } from "../src/spec/md.ts";
 
@@ -78,7 +78,7 @@ const plain = (t: string) => t.replace(/\*\*/g, "").replace(/[\v\s]/g, "");
 /** spec が決める枠の高さ（in）。spec/page.ts の measure の text と同じ式 */
 function specH(it: Item, t: string): number {
   const boxed = !!it.backgroundColor, inner = boxed && it.align !== "center" ? Math.max(it.fontSize / 72 - INSET, 0) : 0;
-  const body = specTextH(specMd(t, RED_TEXT), boxed ? it.w - 2 * INSET - 2 * inner : it.w, it.fontSize, it.lineSpacing ?? null, 0, it.mono ?? false, it.bold ?? false);
+  const body = specTextH(specMd(t, ACCENT_TEXT), boxed ? it.w - 2 * INSET - 2 * inner : it.w, it.fontSize, it.lineSpacing ?? null, 0, it.mono ?? false, it.bold ?? false);
   return body + (boxed ? (2 * it.fontSize) / 72 + 0.1 : 0.02);
 }
 const fits = (sl: Slot) => specH(sl.item, text(sl)) <= SLOT_H;

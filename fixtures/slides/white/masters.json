@@ -108,7 +108,7 @@
    "pageElements": [
     {
      "objectId": "theme_m_n",
-     "description": "kumu theme=white {\"description\":\"白地の本文、墨色の表紙と扉、暖かい灰色のパネル、赤のアクセントの白基調のテーマ。会社と関係ない資料（個人の勉強会、コミュニティの登壇）。明るい印象の顧客向けの提案・説明は blue\",\"colors\":{\"TEXT\":\"31302E\",\"RULE\":\"DFDCD9\",\"RED_SOFT\":\"FDEBEC\",\"STAGE_TEXT\":\"191918\",\"DECOR\":\"787470\"}}",
+     "description": "kumu theme=white {\"description\":\"白地の本文、墨色の表紙と扉、暖かい灰色のパネル、赤のアクセントの白基調のテーマ。会社と関係ない資料（個人の勉強会、コミュニティの登壇）。明るい印象の顧客向けの提案・説明は blue\",\"colors\":{\"TEXT\":\"31302E\",\"RULE\":\"DFDCD9\",\"ACCENT_SOFT\":\"FDEBEC\",\"ON_STAGE\":\"191918\",\"DECORATION\":\"787470\"}}",
      "shape": {
       "placeholder": {
        "type": "SLIDE_NUMBER"
@@ -140,7 +140,7 @@
    "pageElements": [
     {
      "objectId": "theme_blank_n",
-     "description": "kumu theme=white {\"description\":\"白地の本文、墨色の表紙と扉、暖かい灰色のパネル、赤のアクセントの白基調のテーマ。会社と関係ない資料（個人の勉強会、コミュニティの登壇）。明るい印象の顧客向けの提案・説明は blue\",\"colors\":{\"TEXT\":\"31302E\",\"RULE\":\"DFDCD9\",\"RED_SOFT\":\"FDEBEC\",\"STAGE_TEXT\":\"191918\",\"DECOR\":\"787470\"}}",
+     "description": "kumu theme=white {\"description\":\"白地の本文、墨色の表紙と扉、暖かい灰色のパネル、赤のアクセントの白基調のテーマ。会社と関係ない資料（個人の勉強会、コミュニティの登壇）。明るい印象の顧客向けの提案・説明は blue\",\"colors\":{\"TEXT\":\"31302E\",\"RULE\":\"DFDCD9\",\"ACCENT_SOFT\":\"FDEBEC\",\"ON_STAGE\":\"191918\",\"DECORATION\":\"787470\"}}",
      "shape": {
       "placeholder": {
        "type": "SLIDE_NUMBER"

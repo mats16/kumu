@@ -9,7 +9,7 @@ import {
   ALIGN, ARROW_PAD, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_BAR, B_SEG, B_SERIES, B_VMAX, BAR_MARK,
   BOX_IN, CONNECT, CONTAINERS, EDGED, G_BAR, G_COL, G_COL_MIN, G_GROW, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, GAP, GAP_ARROW,
   HEAD_GAP, HEAD_IN, HEAD_PT, INSET, LABEL_GAP, LIST_GAP, MARK, MARK_CLEAR, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, NO_H, NO_SIZE, NUM, NUM_END,
-  deckShape, ON_FILL, onGround, OUTLINE, PILL_MAX, RED, RED_TEXT, RULE, SHAPES, SITE, STAT_PAD, STRETCH, SUB, TERM_BAR, TERM_GAP, U_GAP, VALIGN, VALIGN_LAST,
+  deckShape, ON_FILL, onGround, OUTLINE, PILL_MAX, ACCENT, ACCENT_TEXT, RULE, SHAPES, SITE, STAT_PAD, STRETCH, MUTED, TERM_BAR, TERM_GAP, U_GAP, VALIGN, VALIGN_LAST,
 } from "../consts.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
 import { boxTextPad, cardGrow, cardH, firstPt, numW, specTextH, specTextW, tableGrid, tableH, textEnvelope } from "../measure.ts";
@@ -242,8 +242,8 @@ export class SpecPage {
         const fill = d.backgroundColor || ([...(e.backgroundColors ?? [])].reverse().find(([fr, fc]: unknown[]) => (fr === "all" || fr === r + 1) && (fc === "all" || fc === c + 1))?.[2] ?? null);
         let on: string | null, emph: string;
         if (fill && onGround(fill)[0] !== "TEXT") [on, emph] = onGround(fill);
-        else if (fill && r < nh) [on, emph] = ["TEXT", "RED_TEXT"]; // 見出しの行の淡い塗り
-        else [on, emph] = [null, r < nh ? "RED_ON_NAVY" : "RED_TEXT"]; // 文字の色は Deck.table の既定
+        else if (fill && r < nh) [on, emph] = ["TEXT", "ACCENT_TEXT"]; // 見出しの行の淡い塗り
+        else [on, emph] = [null, r < nh ? "INVERSE_ACCENT" : "ACCENT_TEXT"]; // 文字の色は Deck.table の既定
         const [text, bul] = specBullets(d.text as string, l);
         const cell: Obj = { text: specMd(text, specColor(emph), l), bullets: bul, ...Object.fromEntries(["colspan", "rowspan", "align", "valign"].filter((k) => has(d, k)).map((k) => [k, d[k]])) };
         if (d.backgroundColor) cell.fill = specColor(d.backgroundColor);
@@ -365,7 +365,7 @@ export class SpecPage {
     for (let n = 0; n < nodes.length; n++) ends.forEach(([[a], [b]], k) => { if (!back.has(k)) rank[b] = Math.max(rank[b]!, rank[a]! + 1); });
     const nr = Math.max(...rank) + 1;
     const cols = Array.from({ length: nr }, (_, r) => nodes.flatMap((_, i) => (rank[i] === r ? [i] : [])));
-    const labelW = (g: Obj): number => specTextW(specMd(g.label, RED_TEXT, loc), 11, false, false, this.metrics) + 0.06;
+    const labelW = (g: Obj): number => specTextW(specMd(g.label, ACCENT_TEXT, loc), 11, false, false, this.metrics) + 0.06;
     const route = ends.map(([[a, sa], [b, sb]], k): string => {
       if (sa || sb) return sa === sb ? sa! : "sided";
       const horizontalLabel = has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide);
@@ -392,7 +392,7 @@ export class SpecPage {
     const cw = (w - sum(gaps) - room("left") - room("right")) / nr;
     const tags: Obj[] = nodes.map((n) => ({ type: "tag", ...n }));
     tags.forEach((t, i) => {
-      const size = t.fontSize ?? 11, parts = specMd(t.text, RED_TEXT, `${loc}.nodes[${i}]`);
+      const size = t.fontSize ?? 11, parts = specMd(t.text, ACCENT_TEXT, `${loc}.nodes[${i}]`);
       const center = (t.align ?? "center") === "center";
       const pad = center || t.shape === "ellipse" ? INSET : boxTextPad(parts, size, t.padding ?? null);
       // 見積もりと描画が、run の文字サイズから決まる同じ余白を使う。
@@ -576,7 +576,7 @@ export class SpecPage {
     let top = y + hd;
     if (has(e, "today")) { // バーの下に引く
       const tx = x0 + (e.today - 1) * cw;
-      this.emit("arrow", `${loc}.today`, null, { x1: tx, y1: top, x2: tx, y2: top + sum(hs), color: RED, head: false, weight: 1.5 });
+      this.emit("arrow", `${loc}.today`, null, { x1: tx, y1: top, x2: tx, y2: top + sum(hs), color: ACCENT, head: false, weight: 1.5 });
     }
     lanes.forEach(([nl, lane], i) => {
       const rh = hs[i]!;
@@ -587,20 +587,20 @@ export class SpecPage {
           const l = `${loc}.rows[${i}].marks[${j}]`, [a, , tw, left] = SpecPage.ganttMark(b, cw, n, this.metrics);
           const mx = x0 + (b.at - 1) * cw;
           if (left && a < 1 - 1e-9) this.warns.push(`${l}.text: 節目の言葉「${b.text}」が表の月の列に収まらない見込み。短くする`);
-          this.emit("box", l, null, { x: mx - G_MARK / 2, y: ly + (G_BAR - G_MARK) / 2, w: G_MARK, h: G_MARK, fill: specColor("RED"), kind: "DIAMOND" });
+          this.emit("box", l, null, { x: mx - G_MARK / 2, y: ly + (G_BAR - G_MARK) / 2, w: G_MARK, h: G_MARK, fill: specColor("ACCENT"), kind: "DIAMOND" });
           this.emit("text", `${l}.text`, null, { x: left ? mx - G_MARK / 2 - G_MARK_GAP - tw : mx + G_MARK / 2 + G_MARK_GAP, y: ly, w: tw, h: G_BAR,
             parts: b.text, size: 11, color: specColor("TEXT"), align: left ? "END" : "START", valign: "MIDDLE", spacing: 100, edge: true });
           continue;
         }
         const l = `${loc}.rows[${i}].bars[${j}]`, status = b.status ?? "plan";
         const fill = GANTT_STATUS[status]!, tbd = status === "tbd";
-        const [on, emph] = status === "critical" ? ["RED_TEXT", "RED_TEXT"] : (ON_FILL[fill] ?? ["TEXT", "RED_TEXT"]);
+        const [on, emph] = status === "critical" ? ["ACCENT_TEXT", "ACCENT_TEXT"] : (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]);
         const parts = specMd(b.text ?? "", specColor(emph), l);
         const bw = (b.to - b.from + 1) * cw - 2 * G_INSET;
         if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true, this.metrics))) > 2)
           this.warns.push(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
         this.emit("text", l, null, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
-          parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? SUB : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
+          parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
       }
       top += rh;
     });
@@ -625,25 +625,25 @@ export class SpecPage {
     const tw = th ? (emWidth(tl!, false, false, undefined, this.metrics) * 11) / 72 + 0.1 : 0;
     const cells = (vs: any): string => (names ? names.map((s, j) => `${s} ${fmt(vs[j])}`).join(" ") : fmt(vs));
     const unit = strip(e.unit ?? "");
-    const bar = (i: number): string => specColor(hot.has(i) ? "RED" : hot.size && !line ? "SUB" : "NAVY");
+    const bar = (i: number): string => specColor(hot.has(i) ? "ACCENT" : hot.size && !line ? "MUTED" : "INVERSE");
     const isT = (i: number, j: number | null = null): boolean => tent.has(String(i)) || (j !== null && tent.has(`${i},${j + 1}`));
     const look = (i: number, fill: string, j: number | null = null): Obj => (isT(i, j) ? { fill: specColor("CARD"), line: fill, dash: true } : { fill });
     const tag = (i: number, j: number | null = null): string => (isT(i, j) ? "（仮）" : "");
     const num = (i: number, v: number, inside = false): Part[] => {
-      const [plain, emph] = inside && !isT(i) ? ["WHITE", "ON_RED"] : ["TEXT", "RED_TEXT"];
+      const [plain, emph] = inside && !isT(i) ? ["ON_INVERSE", "ON_ACCENT"] : ["TEXT", "ACCENT_TEXT"];
       return [[fmt(v), { bold: true, color: specColor(hot.has(i) ? emph : plain) }]];
     };
     const common = { size: 11, color: specColor("TEXT"), spacing: 100, edge: true }, pad = 11 / 72 + 0.02;
     const fits = (t: string, hh: number, bw: number): boolean => hh >= B_LABEL && (emWidth(t, false, true, undefined, this.metrics) * 11) / 72 + 2 * INSET <= bw;
-    const thr = (k: Obj): void => this.emit("arrow", `${loc}.threshold`, null, { ...k, color: RED, head: false, dash: true, weight: 1.25 });
+    const thr = (k: Obj): void => this.emit("arrow", `${loc}.threshold`, null, { ...k, color: ACCENT, head: false, dash: true, weight: 1.25 });
     if (e.caption) {
       this.emit("text", `${loc}.caption`, null, { x, y, w, h: B_LABEL - 0.04, parts: [[e.caption, { bold: true }]], align: "CENTER", valign: "BOTTOM", ...common });
       if (estLines(e.caption, w, 11, false, true, this.metrics) > 1) this.warns.push(`${loc}: 何の数か（caption）「${e.caption}」が折り返す見込み（幅 ${fixed(w)} in）。短くする`);
       [y, h] = [y + B_LABEL, h - B_LABEL];
     }
-    const thl = (k: Obj): void => this.emit("text", `${loc}.threshold.label`, null, { ...k, parts: [[tl, { color: specColor("RED_TEXT") }]], ...common });
+    const thl = (k: Obj): void => this.emit("text", `${loc}.threshold.label`, null, { ...k, parts: [[tl, { color: specColor("ACCENT_TEXT") }]], ...common });
     const ticks: [number, string, number][] = truth(e.ticks) ? barTicks(top).map(([v, s]) => [v, s, (emWidth(s, false, false, undefined, this.metrics) * 11) / 72 + 0.1]) : [];
-    const tick = (i: number, s: string, k: Obj): void => this.emit("text", `${loc}.ticks[${i}]`, null, { ...k, parts: [[s, { color: SUB }]], ...common });
+    const tick = (i: number, s: string, k: Obj): void => this.emit("text", `${loc}.ticks[${i}]`, null, { ...k, parts: [[s, { color: MUTED }]], ...common });
     const crowd = (gap: number, need: number): void => {
       if (gap < need) this.warns.push(`${loc}: 目盛りの数字が重なる見込み（間が ${fixed(gap)} in）。グラフを広げるか、ticks を外す`);
     };
@@ -699,7 +699,7 @@ export class SpecPage {
       let end = kx - B_KEY_GAP; // 最後の名前の右端
       if (unit) {
         const uw = (emWidth(`単位: ${unit}`, false, false, undefined, this.metrics) * 11) / 72 + 0.1;
-        this.emit("text", `${loc}.unit`, null, { x: x + w - uw, y, w: uw, h: B_LABEL, parts: [[`単位: ${unit}`, { color: SUB }]], align: "END", valign: "MIDDLE", ...common });
+        this.emit("text", `${loc}.unit`, null, { x: x + w - uw, y, w: uw, h: B_LABEL, parts: [[`単位: ${unit}`, { color: MUTED }]], align: "END", valign: "MIDDLE", ...common });
         end = kx + uw;
       }
       if (end > x + w) this.warns.push(`${loc}: 凡例の行が幅 ${fixed(w)} in に収まらない見込み。系列の名前か単位を短くするか、幅を広げる`);
@@ -800,14 +800,14 @@ export class SpecPage {
       const vals = line.values as number[], lu = line.unit ?? "";
       const low = y + lh - B_LINE_GAP - B_DOT / 2, span = B_LINE - B_LABEL - B_LINE_GAP - B_DOT, lo = Math.min(...vals), hi = Math.max(...vals);
       const pts: Pt[] = vals.map((v, i) => [x + (i + 0.5) * slot, low - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * span]);
-      if (line.caption) this.emit("text", `${loc}.lineChart.caption`, null, { x, y, w: pw, h: B_LABEL - 0.04, parts: [[line.caption, { color: SUB }]], valign: "BOTTOM", ...common });
+      if (line.caption) this.emit("text", `${loc}.lineChart.caption`, null, { x, y, w: pw, h: B_LABEL - 0.04, parts: [[line.caption, { color: MUTED }]], valign: "BOTTOM", ...common });
       pairs(pts).forEach(([[px, py], [qx, qy]], i) =>
-        this.emit("arrow", `${loc}.lineChart.seg[${i}]`, null, { x1: px, y1: py, x2: qx, y2: qy, color: SUB, head: false, weight: 2, dash: isT(i + 1) || isT(i + 2) }));
+        this.emit("arrow", `${loc}.lineChart.seg[${i}]`, null, { x1: px, y1: py, x2: qx, y2: qy, color: MUTED, head: false, weight: 2, dash: isT(i + 1) || isT(i + 2) }));
       pts.forEach(([px, py], i) => {
         const v = vals[i]!, l = `${loc}.lineChart.values[${i}]`;
         if (estLines(fmt(v, lu, null), slot, 11, false, true, this.metrics) > 1) this.warns.push(`${l}: 折れ線の数字「${fmt(v, lu, null)}」が折り返す見込み（1 本の幅 ${fixed(slot)} in）。単位を短くするか、幅を広げる`);
-        this.emit("box", l, null, { x: px - B_DOT / 2, y: py - B_DOT / 2, w: B_DOT, h: B_DOT, ...(isT(i + 1) ? { fill: specColor("CARD"), line: SUB, weight: 1.25 } : { fill: SUB }), kind: "ELLIPSE" });
-        this.emit("text", `${l}.value`, null, { x: px - slot / 2, y: py - B_DOT / 2 - B_LABEL, w: slot, h: B_LABEL - 0.04, parts: [[fmt(v, lu, null), { bold: true, color: SUB }]],
+        this.emit("box", l, null, { x: px - B_DOT / 2, y: py - B_DOT / 2, w: B_DOT, h: B_DOT, ...(isT(i + 1) ? { fill: specColor("CARD"), line: MUTED, weight: 1.25 } : { fill: MUTED }), kind: "ELLIPSE" });
+        this.emit("text", `${l}.value`, null, { x: px - slot / 2, y: py - B_DOT / 2 - B_LABEL, w: slot, h: B_LABEL - 0.04, parts: [[fmt(v, lu, null), { bold: true, color: MUTED }]],
           align: "CENTER", valign: "BOTTOM", ...common });
       });
     }
@@ -862,7 +862,7 @@ export class SpecPage {
       const center = (e.align ?? (kind === "tag" ? "center" : "left")) === "center";
       const inner = boxed && !center && e.shape !== "ellipse" ? Math.max((e.padding === undefined || e.padding === null ? size / 72 : e.padding) - INSET, 0) : 0;
       const avail = (boxed ? w - 2 * INSET - 2 * inner : w) - (bul ? (size * 1.3) / 72 : 0);
-      const body = specTextH(specMd(s, RED_TEXT, loc), avail, size, e.lineSpacing ?? null, e.paragraphSpacing ?? 0, e.mono ?? false, e.bold ?? kind === "tag", false, this.metrics);
+      const body = specTextH(specMd(s, ACCENT_TEXT, loc), avail, size, e.lineSpacing ?? null, e.paragraphSpacing ?? 0, e.mono ?? false, e.bold ?? kind === "tag", false, this.metrics);
       if (least) return body + 2 * INSET;
       if (kind === "tag") return Math.max(0.4, body + (2 * size) / 72);
       return body + (boxed ? (2 * size) / 72 + 0.1 : 0.02);
@@ -921,7 +921,7 @@ export class SpecPage {
 
   /** list の項目ごとの (場所, 印の種類, 印, 見出しの parts, 本文の parts, 見出しの高さ, 本文の高さ, 文字の上端, 印の上端, 項目の高さ)。 */
   listRows(e: Obj, w: number, loc: string): [string, string, any, Part[], Parts, number, number, number, number, number][] {
-    const d = NUM[e.size ?? "medium"]![0], emph = specColor((has(ON_FILL, this.bg) ? ON_FILL[this.bg!]! : ["TEXT", "RED_TEXT"])[1]!);
+    const d = NUM[e.size ?? "medium"]![0], emph = specColor((has(ON_FILL, this.bg) ? ON_FILL[this.bg!]! : ["TEXT", "ACCENT_TEXT"])[1]!);
     const marks = SpecPage.listMarks(e);
     const mw = SpecPage.listMarkW(e, marks, this.metrics);
     const tw = w - mw - MARK_GAP;
@@ -963,13 +963,13 @@ export class SpecPage {
     const d = NUM[size]![0], mw = SpecPage.listMarkW(e, SpecPage.listMarks(e), this.metrics);
     const tx = x + mw + MARK_GAP, tw = w - mw - MARK_GAP, mx = x + (mw - d) / 2; // mx はアイコン・画像の左端
     for (const [l, kind, v, head, body, hh, bh, ty, my, ih] of this.listRows(e, w, loc)) {
-      if (kind === "num") this.emit("num", `${l}.num`, null, { n: v, cx: x + mw / 2, cy: y + my + d / 2, size, fill: specColor(e.markColor ?? "RED"), ...(has(e, "shape") ? { shape: deckShape(e.shape) } : {}) });
+      if (kind === "num") this.emit("num", `${l}.num`, null, { n: v, cx: x + mw / 2, cy: y + my + d / 2, size, fill: specColor(e.markColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: deckShape(e.shape) } : {}) });
       else if (kind === "icon") this.emit("icon", `${l}.icon`, null, { name: v, x: mx, y: y + my, size: d, color: this.env.hexOf(has(e, "markColor") ? specColor(e.markColor) : on) });
       else this.emit("image", `${l}.image`, null, { src: this.src({ src: v }, l), x: mx, y: y + my, w: d, h: d, alt: specPlain(head.length ? head : body) });
-      if (head.length) this.emit("text", `${l}.head`, null, { x: tx, y: y + ty, w: tw, h: Math.max(hh, 0.2), parts: head, size: HEAD_PT, color: dark ? on : specColor("HEAD"), spacing: 100, edge: true });
+      if (head.length) this.emit("text", `${l}.head`, null, { x: tx, y: y + ty, w: tw, h: Math.max(hh, 0.2), parts: head, size: HEAD_PT, color: dark ? on : specColor("HEADING"), spacing: 100, edge: true });
       if (nonEmpty(body)) // 見出しがあれば、本文は灰色の補足
         this.emit("text", `${l}.text`, null, { x: tx, y: y + ty + hh + (head.length ? HEAD_GAP : 0), w: tw, h: Math.max(bh, 0.2), parts: body, size: 11,
-          color: specColor(head.length ? (dark ? "SUB_ON_NAVY" : "SUB") : on), edge: true });
+          color: specColor(head.length ? (dark ? "ON_INVERSE_MUTED" : "MUTED") : on), edge: true });
       y += ih + (e.gap ?? LIST_GAP);
     }
   }
@@ -1003,7 +1003,7 @@ export class SpecPage {
   /** 印のあるカード。h が null なら置かずに高さ（と最小の高さ least）を返す。 */
   marked(e: Obj, x: number, y: number, w: number, h: number | null, loc: string): { h: number; least: number } | undefined {
     const m = this.mark(e), fill: string = e.backgroundColor ?? "CARD";
-    const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "RED_TEXT"]).map((c) => specColor(c)) as [string, string];
+    const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
     const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
     const mw = m === "num" ? numW(e.num, "medium", deckShape(e.numShape ?? "ellipse"), this.metrics) : size;
     const center = e.align === "center", valign = e.valign ?? null;
@@ -1011,7 +1011,7 @@ export class SpecPage {
     const [body, bul] = this.cardBody(e, loc, emph);
     const bs = e.fontSize ?? 11;
     const hs = e.titleFontSize || bs;
-    const head: Part[] = e.title ? [[e.title, { bold: true, size: hs, color: specColor(has(ON_FILL, fill) ? "WHITE" : "HEAD") }]] : [];
+    const head: Part[] = e.title ? [[e.title, { bold: true, size: hs, color: specColor(has(ON_FILL, fill) ? "ON_INVERSE" : "HEADING") }]] : [];
     const g = cardGrow(e.title ? Math.max(hs, bs) : bs);
     const mi = MARK_IN + g;
     const tw = center || m === null ? w - 2 * mi : w - MARK_IN - mi - mw - MARK_GAP;
@@ -1043,7 +1043,7 @@ export class SpecPage {
     const ty = center ? cy + size + MARK_GAP : cy;
     const my = cy + mark;
     if (m === "icon") this.emit("icon", `${loc}.icon`, null, { name: e.icon, x: mx, y: my, size, color: this.env.hexOf(on) });
-    else if (m === "num") this.emit("num", `${loc}.num`, null, { n: e.num, cx: mx + mw / 2, cy: my + size / 2, size: "medium", fill: RED, ...(has(e, "numShape") ? { shape: deckShape(e.numShape) } : {}) });
+    else if (m === "num") this.emit("num", `${loc}.num`, null, { n: e.num, cx: mx + mw / 2, cy: my + size / 2, size: "medium", fill: ACCENT, ...(has(e, "numShape") ? { shape: deckShape(e.numShape) } : {}) });
     else if (m === "image") this.emit("image", `${loc}.image`, null, { src: this.src({ src: e.image }, loc), x: mx, y: my, w: size, h: size, alt: e.title ?? null });
     const tx = center || m === null ? x + mi : mx + mw + MARK_GAP;
     const align = center ? "CENTER" : "START";
@@ -1057,21 +1057,21 @@ export class SpecPage {
   statParts(e: Obj): [Part[], Obj] {
     const fill: string = e.backgroundColor ?? "CARD";
     const dark = has(ON_FILL, fill);
-    const num = specColor(e.color ?? (dark ? ON_FILL[fill]![1] : "RED_TEXT"));
+    const num = specColor(e.color ?? (dark ? ON_FILL[fill]![1] : "ACCENT_TEXT"));
     const vs = e.fontSize ?? 32;
     const parts: Part[] = [[String(e.value), { size: vs, bold: true, color: num }], ...(e.unit ? [[" " + e.unit, { size: roundHalfEven(vs / 2), bold: true, color: num }] as Part] : [])];
-    if (e.caption) parts.push(["\n" + e.caption, { size: 12, bold: true, color: specColor(dark ? "WHITE" : "HEAD") }]);
-    if (e.subtitle) parts.push(["\n" + e.subtitle, { color: specColor(dark ? "SUB_ON_NAVY" : "SUB") }]);
+    if (e.caption) parts.push(["\n" + e.caption, { size: 12, bold: true, color: specColor(dark ? "ON_INVERSE" : "HEADING") }]);
+    if (e.subtitle) parts.push(["\n" + e.subtitle, { color: specColor(dark ? "ON_INVERSE_MUTED" : "MUTED") }]);
     return [parts, { fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), color: specColor(dark ? ON_FILL[fill]![0] : "TEXT") }];
   }
 
-  cardBody(e: Obj, loc: string, emph: string = RED_TEXT): [Parts | null, boolean] {
+  cardBody(e: Obj, loc: string, emph: string = ACCENT_TEXT): [Parts | null, boolean] {
     if (e.text && truth(e.items)) throw new KumuError(`${loc}（card）: text と items はどちらか 1 つ`);
     if ((e.items ?? []).some(([, b]: string[]) => !strip(b!))) throw new KumuError(`${loc}（card）: items に説明のない項目がある。見出しと説明の組でないなら、text の箇条書き（- ）にする`);
     if (truth(e.items)) {
       const parts: Part[] = [];
       (e.items as string[][]).forEach(([h2, b0], i) => {
-        const b = specMd(b0!, RED_TEXT, loc);
+        const b = specMd(b0!, ACCENT_TEXT, loc);
         parts.push([h2 + "\n", { bold: true }], ...(typeof b === "string" ? [b] : b), ...(i < e.items.length - 1 ? ["\n\n"] : []));
       });
       return [parts, false];
@@ -1250,7 +1250,7 @@ export class SpecPage {
           this.warns.push(e.shape === "pill" ? `${loc}（${kind}）: ピルの丸みが文字領域にかかる見込み。h を減らすか shape を round-rectangle にして、文字が輪郭の内側に収まるか確認する`
             : `${loc}（${kind}）: 角丸の丸み（テーマの cornerRadius ${fixed(radius)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
       }
-      const kw: Obj = { size: e.fontSize ?? 11, color: specColor(e.color ?? (kind === "tag" && !fill ? "HEAD" : on)), align: ALIGN[e.align ?? (kind === "tag" ? "center" : "left")],
+      const kw: Obj = { size: e.fontSize ?? 11, color: specColor(e.color ?? (kind === "tag" && !fill ? "HEADING" : on)), align: ALIGN[e.align ?? (kind === "tag" ? "center" : "left")],
         mono: e.mono ?? false, fill: specColor(fill || (kind === "tag" ? "PANEL" : null)),
         ...Object.fromEntries(([["bold", "bold"], ["padding", "pad"], ["lineSpacing", "spacing"], ["paragraphSpacing", "gap"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])), ...outline(e, w, h) };
       if (kind === "tag") return this.emit("label", loc, e, { x, y, w, h, v: parts, ...kw });
@@ -1289,7 +1289,7 @@ export class SpecPage {
     }
     if (kind === "image") return this.emit("image", loc, e, { src: this.src(e, loc), x, y, w, h, alt: e.alt ?? null, ...(e.fit ? { fit: e.fit } : {}) });
     if (kind === "icon") return this.emit("icon", loc, e, { name: e.icon, x, y, size: w, color: this.env.hexOf(specColor(e.color ?? "TEXT")) });
-    if (kind === "num") return this.emit("num", loc, e, { n: e.num, cx: x + w / 2, cy: y + h / 2, size: e.size ?? "medium", fill: specColor(e.backgroundColor ?? "RED"), ...(has(e, "shape") ? { shape: deckShape(e.shape) } : {}) });
+    if (kind === "num") return this.emit("num", loc, e, { n: e.num, cx: x + w / 2, cy: y + h / 2, size: e.size ?? "medium", fill: specColor(e.backgroundColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: deckShape(e.shape) } : {}) });
     if (kind === "box") {
       if (h <= 0) throw new KumuError(`${loc}（box）: h がない（row・grid の中なら行の高さになる）`);
       return this.emit("box", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? null), dash: e.dash ?? false, weight: e.borderWidth ?? null,
@@ -1439,7 +1439,7 @@ export class SpecPage {
     }
     if (boxed && route === "straight" && !sided && Math.abs(x1 - x2) > 0.01 && Math.abs(y1 - y2) > 0.01)
       this.warns.push(`${loc}: 矢印が斜めになる。枝分かれなら、どの枝も "route": "bent" にする（中央が同じ高さの枝はまっすぐ引かれる）か、両端の箱の高さをそろえる`);
-    const color = e.color ?? "SUB";
+    const color = e.color ?? "MUTED";
     this.emit("arrow", loc, e, { x1, y1, x2, y2, color: specColor(color), head: e.arrowhead ?? true, dash: e.dash ?? false, weight: e.lineWidth ?? 1.25,
       ...(a && b ? { link: [a, sites![0], b, sites![1]], bent: bent || elbow } : {}) });
     const pts: Pt[] = [[x1, y1], [x2, y2]];
@@ -1452,7 +1452,7 @@ export class SpecPage {
   }
 
   arrowPath(e: Obj, loc: string, pts: Pt[], fa: unknown, fb: unknown): void {
-    const color = e.color ?? "SUB";
+    const color = e.color ?? "MUTED";
     pairs(pts).forEach(([p, q], n) => this.emit("arrow", loc, e, { x1: p[0], y1: p[1], x2: q[0], y2: q[1], color: specColor(color), head: (e.arrowhead ?? true) && n === pts.length - 2,
       dash: e.dash ?? false, weight: e.lineWidth ?? 1.25 }));
     this.lineMarks(e, loc, pts, fa, fb, color);
@@ -1611,8 +1611,8 @@ export class SpecPage {
     if (TB.includes(side) !== flat)
       throw new KumuError(`${loc}（arrow）.labelSide: ${side} は${flat ? "縦" : "横"}の線の置き場所。札を置く区間は${flat ? "横" : "縦"}の線なので、`
         + `${flat ? "top か bottom" : "left か right"}にする`);
-    const t = { type: "text", text: e.label, color: "SUB", align: ({ top: "center", bottom: "center", left: "right", right: "left" } as Record<string, string>)[side] };
-    const lw = specTextW(specMd(e.label, RED_TEXT, loc), 11, false, false, this.metrics) + 0.06;
+    const t = { type: "text", text: e.label, color: "MUTED", align: ({ top: "center", bottom: "center", left: "right", right: "left" } as Record<string, string>)[side] };
+    const lw = specTextW(specMd(e.label, ACCENT_TEXT, loc), 11, false, false, this.metrics) + 0.06;
     const lh = this.measure(t, lw, `${loc}.label`);
     const lx = side === "left" ? mx - r - lw - 2 * LABEL_GAP : side === "right" ? mx + r + 2 * LABEL_GAP : mx - lw / 2;
     const ly = side === "top" ? my - r - lh - LABEL_GAP : side === "bottom" ? my + r + LABEL_GAP : my - lh / 2;

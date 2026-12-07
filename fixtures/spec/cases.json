@@ -116,7 +116,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].color: 色 \"#FF0000\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）.color: \"#FF0000\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
   "warnings": []
  },
  {
@@ -132,7 +132,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].backgroundColor: 色 \"navy\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）.backgroundColor: \"navy\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
   "warnings": []
  },
  {
@@ -370,7 +370,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].color: 色 \"a\\tb\\u000b\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）.color: \"a\\tb\\u000b\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
   "warnings": []
  },
  {
@@ -908,7 +908,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: 濃い地（NAVY）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す",
+  "error": "spec.body[0]（card）: 濃い地（INVERSE）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す",
   "warnings": []
  },
  {
@@ -1193,7 +1193,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].raw.color: 色 \"SUB\" は書けない（古い名前。MUTED と書く）（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）: 知らないキー raw（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -1460,7 +1460,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.backgroundColors: 表にない行か列 [[3,\"all\",\"RED_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
+  "error": "spec.body[0]（table）.backgroundColors: 表にない行か列 [[3,\"all\",\"ACCENT_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
   "warnings": []
  },
  {
@@ -7946,7 +7946,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -7960,7 +7960,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8060,7 +8060,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8074,7 +8074,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8332,7 +8332,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8346,7 +8346,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8360,7 +8360,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8741,7 +8741,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8755,7 +8755,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8769,7 +8769,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8795,7 +8795,7 @@
       "h": 0.8,
       "v": "p",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8809,7 +8809,7 @@
       "h": 0.8,
       "v": "q",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9146,7 +9146,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9160,7 +9160,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9326,7 +9326,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9340,7 +9340,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9354,7 +9354,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9368,7 +9368,7 @@
       "h": 0.8,
       "v": "d",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9545,7 +9545,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9559,7 +9559,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9573,7 +9573,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9663,7 +9663,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9677,7 +9677,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9763,7 +9763,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9777,7 +9777,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9872,7 +9872,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9886,7 +9886,7 @@
       "h": 0.8,
       "v": "m",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9900,7 +9900,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9992,7 +9992,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10006,7 +10006,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10118,7 +10118,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10132,7 +10132,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10146,7 +10146,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10265,7 +10265,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -10330,7 +10330,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -10372,7 +10372,7 @@
       "h": 0.9825,
       "v": "札",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -11013,7 +11013,7 @@
         {
          "size": 12,
          "bold": true,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ],
        [
@@ -11042,7 +11042,7 @@
       "h": 0.2,
       "v": "札",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -11246,7 +11246,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -11260,7 +11260,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -11537,7 +11537,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -11594,7 +11594,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -11651,7 +11651,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -11774,7 +11774,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -11832,7 +11832,7 @@
         {
          "bold": true,
          "size": 16,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -11938,7 +11938,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12014,7 +12014,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12254,7 +12254,7 @@
        ]
       ],
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "spacing": 100,
       "edge": true
      },
@@ -12328,7 +12328,7 @@
        ]
       ],
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "spacing": 100,
       "edge": true
      },
@@ -12426,7 +12426,7 @@
       "h": 0.2,
       "parts": "補足",
       "size": 11,
-      "color": "SUB_ON_NAVY",
+      "color": "ON_INVERSE_MUTED",
       "edge": true
      },
      {
@@ -12613,7 +12613,7 @@
        "\u000b2 行目"
       ],
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": true,
       "fill": "LIGHT2"
@@ -12627,7 +12627,7 @@
       "h": 0.7639,
       "v": "幅",
       "size": 14,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2",

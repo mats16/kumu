@@ -108,7 +108,7 @@
    "pageElements": [
     {
      "objectId": "theme_m_n",
-     "description": "kumu theme=blue {\"description\":\"白地の本文、濃い青の表紙と扉、淡い水色のパネル、オレンジの強調の明るいテーマ。明るく清潔な印象にしたい顧客向けの提案・説明。会社の色にそろえる資料には使わない（会社のテンプレートから作ったテーマを使う）\",\"colors\":{\"TEXT\":\"434343\",\"RULE\":\"D8DFE7\",\"RED_SOFT\":\"FFECCC\",\"STAGE_TEXT\":\"222222\",\"DECOR\":\"77A8DD\",\"HEAD\":\"0C559B\"}}",
+     "description": "kumu theme=blue {\"description\":\"白地の本文、濃い青の表紙と扉、淡い水色のパネル、オレンジの強調の明るいテーマ。明るく清潔な印象にしたい顧客向けの提案・説明。会社の色にそろえる資料には使わない（会社のテンプレートから作ったテーマを使う）\",\"colors\":{\"TEXT\":\"434343\",\"RULE\":\"D8DFE7\",\"ACCENT_SOFT\":\"FFECCC\",\"ON_STAGE\":\"222222\",\"DECORATION\":\"77A8DD\",\"HEADING\":\"0C559B\"}}",
      "shape": {
       "placeholder": {
        "type": "SLIDE_NUMBER"
@@ -140,7 +140,7 @@
    "pageElements": [
     {
      "objectId": "theme_blank_n",
-     "description": "kumu theme=blue {\"description\":\"白地の本文、濃い青の表紙と扉、淡い水色のパネル、オレンジの強調の明るいテーマ。明るく清潔な印象にしたい顧客向けの提案・説明。会社の色にそろえる資料には使わない（会社のテンプレートから作ったテーマを使う）\",\"colors\":{\"TEXT\":\"434343\",\"RULE\":\"D8DFE7\",\"RED_SOFT\":\"FFECCC\",\"STAGE_TEXT\":\"222222\",\"DECOR\":\"77A8DD\",\"HEAD\":\"0C559B\"}}",
+     "description": "kumu theme=blue {\"description\":\"白地の本文、濃い青の表紙と扉、淡い水色のパネル、オレンジの強調の明るいテーマ。明るく清潔な印象にしたい顧客向けの提案・説明。会社の色にそろえる資料には使わない（会社のテンプレートから作ったテーマを使う）\",\"colors\":{\"TEXT\":\"434343\",\"RULE\":\"D8DFE7\",\"ACCENT_SOFT\":\"FFECCC\",\"ON_STAGE\":\"222222\",\"DECORATION\":\"77A8DD\",\"HEADING\":\"0C559B\"}}",
      "shape": {
       "placeholder": {
        "type": "SLIDE_NUMBER"

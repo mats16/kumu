@@ -2,7 +2,7 @@
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は composer によらない。
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
-import { NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
+import { NO_H, NO_SIZE, ROLE_COLOR_NAMES, type RoleColor } from "./consts.ts";
 import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type FieldMap, type FieldType, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "./theme.ts";
@@ -263,7 +263,7 @@ const countId = (v: unknown, id: unknown): number =>
 
 const themeCtx = (theme: ThemeContext): ExpandContext["theme"] => Object.freeze({
   cornerRadius: theme.radius,
-  colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(ROLE_COLORS[r]![0]), theme)]))),
+  colors: Object.freeze(Object.fromEntries(ROLE_COLOR_NAMES.map((r) => [r, hexOf(specColor(r), theme)]))),
 });
 
 /** ページの装飾（PageChrome）だけを composer の page.expand（子 → 親）で書き換える。色は役割の名前のまま。
@@ -304,7 +304,7 @@ export function expandPage(body: Obj, where: string, pageType: PageType, d: Reso
   return { body: next, warns };
 }
 
-/** ページ・テーマの領域（か部品 1 つのファイル）の部品を composer で書き換える。色は役割の名前のまま（fromRoleColors の前）。
+/** ページ・テーマの領域（か部品 1 つのファイル）の部品を composer で書き換える。
  * 場所は SpecPage と同じに数える（body[i]・areas.<名前>[i]・items[i]）。部品 1 つのファイルは、型のないページの body[0] に置かれる */
 export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComposer, chapter: Chapter | null = null, themeContext: ThemeContext = DEFAULT_THEME_CONTEXT): { body: Obj; origins: Origins } {
   const origins = new Origins(where);

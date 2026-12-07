@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { strip } from "@kumu/core/py";
 import { DEFAULT_TEXT_METRICS, emWidth, type Part, type Parts, type Style, type TextMetrics } from "@kumu/core/text";
-import { COLOR_VALUE, RED_TEXT } from "../consts.ts";
+import { COLOR_VALUE, ACCENT_TEXT } from "../consts.ts";
 
 /** 色の名前なら値、ほかはそのまま。 */
 export function specColor<T>(c: T): T | string {
@@ -15,7 +15,7 @@ export const MD = /\\([\\*`[\]<{}])|\*\*\*([^\n]+?)\*\*\*|\*\*([^\n]+?)\*\*|\{(\
 const PAGE_LINK = /^#[\p{L}\p{N}_.-]+$/u;
 
 /** 記法つきの文字を Deck の parts にする（**太字**、***赤の太字***、{32:文字}、[名前](URL)、[名前](#p12)、<br>、\n）。 */
-export function specMd(s: string, emph: string = RED_TEXT, loc = ""): Parts {
+export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
   const out: Part[] = [];
   const add = (t: string, st: Style | null = null): void => {
     if (!t) return;
@@ -53,7 +53,7 @@ export const specPlain = (parts: Parts): string => (typeof parts === "string" ? 
 
 /** 記法つきの文字の、いちばん広い行の幅（em）。段落と <br> で行を分ける。太字の run は太字の幅で測る。 */
 export function widestEm(s: string, loc = "", metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {
-  const md = specMd(s, RED_TEXT, loc);
+  const md = specMd(s, ACCENT_TEXT, loc);
   const ws = [0.0];
   for (const p of typeof md === "string" ? [md] : md) {
     const [t, b] = typeof p === "string" ? [p, false] : [p[0], p[1].bold ?? false];

@@ -4,11 +4,10 @@ import { nodeFs } from "../src/read-node.ts";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COLOR_NAMES } from "../src/consts.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { toSvg, type TextFrame } from "../src/svg.ts";
 import { specSchema } from "../src/spec/schema.ts";
-import { ROLE_COLOR_NAMES } from "../src/spec/colors.ts";
+import { ROLE_COLOR_NAMES } from "../src/consts.ts";
 import { readTheme } from "../src/theme.ts";
 
 const root = join(import.meta.dir, "../../..");
@@ -18,21 +17,18 @@ const copy = () => {
   cpSync(join(root, "fixtures/samples"), d, { recursive: true });
   return d;
 };
-const internalOnly = COLOR_NAMES.filter((n) => !ROLE_COLOR_NAMES.includes(n));
 
 for (const theme of ["navy", "white", "blue"])
-  test(`見本は古い色の名前を使わず、期待値と同じ要求になる（${theme}）`, async () => {
+  test(`見本は期待値と同じ要求になる（${theme}）`, async () => {
     const d = join(root, "fixtures/samples");
-    for (const f of ["deck.json", "cards.json", "diagram.json", "table.json"])
-      expect(readFileSync(join(d, f), "utf8").match(new RegExp(`"(backgroundColor|borderColor|color|bg)": "(${internalOnly.join("|")})"`))).toBeNull();
     const l = await loadDeck(join(d, "deck.json"), { ...opts, theme });
     expect(l.requests).toEqual(JSON.parse(readFileSync(join(root, "fixtures/slides", theme, "requests.json"), "utf8")));
   });
 
-test("古い色の名前や知らない名前を書くと止める", async () => {
+test("知らない色の名前を書くと、書ける名前を並べて止める", async () => {
   const d = copy();
   writeFileSync(join(d, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "x", pages: ["p.json"] }));
-  for (const [c, hint] of [["NAVY", "古い名前。INVERSE と書く"], ["WHITE", "文字なら ON_INVERSE"], ["PINK", "INVERSE"]]) {
+  for (const [c, hint] of [["NAVY", '.backgroundColor: "NAVY" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・'], ["PINK", '.backgroundColor: "PINK" は書けない（色の名前（']]) {
     writeFileSync(join(d, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "box", backgroundColor: c, h: 1 }] }));
     await expect(loadDeck(join(d, "deck.json"), opts)).rejects.toThrow(hint);
   }
@@ -72,7 +68,7 @@ test("テーマの pageLayouts・footer とページの pageLayout・areas・bac
   const o = { ...opts, theme: "lay", themeFiles: [join(d, "lay.json")] };
   const inverse = await loadDeck(page("INVERSE"), o), accent = await loadDeck(page("ACCENT"), o);
   expect(inverse.requests).not.toEqual(accent.requests);
-  await expect(loadDeck(page("NAVY"), o)).rejects.toThrow("古い名前。INVERSE と書く");
+  await expect(loadDeck(page("NAVY"), o)).rejects.toThrow('"overlay":{"color":"NAVY","opacity":0.5}} は書けない');
   expect(readTheme(join(d, "lay.json"), nodeFs()).footer).toEqual({ pageNumber: { x: 11.5 } });
 });
 
@@ -107,7 +103,7 @@ test("$schema を書いてもよく、知らないキーには近い書けるキ
   expect((await page({})).requests.length).toBeGreaterThan(0);
   const d = mkdtempSync(join(tmpdir(), "kumu-schema-"));
   writeFileSync(join(d, "t.json"), JSON.stringify({ $schema: "x", apiVersion: "slides/v1", kind: "theme", colors: { ACCENT: "112233" } }));
-  expect(readTheme(join(d, "t.json"), nodeFs()).RED).toBe("112233");
+  expect(readTheme(join(d, "t.json"), nodeFs()).ACCENT).toBe("112233");
   for (const [el, near] of [[{ type: "card", header: "a" }, "近いもの: title"], [{ type: "bars", items: [{ name: "a", value: 1 }], title: "x" }, "近いもの: caption"],
     [{ type: "image", url: "a.png" }, "近いもの: src"], [{ type: "text", text: "a", fontsize: 12 }, "近いもの: fontSize"]] as const)
     await expect(page({ body: [el] })).rejects.toThrow(near);

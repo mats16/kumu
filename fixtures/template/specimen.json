@@ -1142,7 +1142,7 @@
     "insertText": {
      "objectId": "r0_0019",
      "insertionIndex": 0,
-     "text": "扉の中のブロック\n白と SUB_ON_NAVY だけを\u000b載せる"
+     "text": "扉の中のブロック\n白と ON_INVERSE_MUTED だけを\u000b載せる"
     }
    },
    {
@@ -1943,7 +1943,7 @@
     "insertText": {
      "objectId": "r0_0033",
      "insertionIndex": 0,
-     "text": "NAVY（DARK1）\n0C559B\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
+     "text": "INVERSE（DARK1）\n0C559B\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
     }
    },
    {
@@ -2671,7 +2671,7 @@
     "insertText": {
      "objectId": "r0_0049",
      "insertionIndex": 0,
-     "text": "BG（LIGHT1）\nFFFFFF\n本文スライドの地"
+     "text": "BACKGROUND（LIGHT1）\nFFFFFF\n本文スライドの地"
     }
    },
    {
@@ -3105,7 +3105,7 @@
     "insertText": {
      "objectId": "r0_0059",
      "insertionIndex": 0,
-     "text": "RED_ON_NAVY（DARK2）\nFFBB6F\n濃紺の上の赤（扉の小見出し）"
+     "text": "INVERSE_ACCENT（DARK2）\nFFBB6F\n濃紺の上の赤（扉の小見出し）"
     }
    },
    {
@@ -3973,7 +3973,7 @@
     "insertText": {
      "objectId": "r0_0079",
      "insertionIndex": 0,
-     "text": "NAVY_BLOCK（ACCENT1）\n0063B2\n扉の中のブロック"
+     "text": "INVERSE_BLOCK（ACCENT1）\n0063B2\n扉の中のブロック"
     }
    },
    {
@@ -4841,7 +4841,7 @@
     "insertText": {
      "objectId": "r0_0099",
      "insertionIndex": 0,
-     "text": "RED_TEXT（ACCENT3）\nC53A00\n18pt 未満の赤の文字"
+     "text": "ACCENT_TEXT（ACCENT3）\nC53A00\n18pt 未満の赤の文字"
     }
    },
    {
@@ -5275,7 +5275,7 @@
     "insertText": {
      "objectId": "r0_0109",
      "insertionIndex": 0,
-     "text": "PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
+     "text": "STAGE_PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
     }
    },
    {
@@ -5709,7 +5709,7 @@
     "insertText": {
      "objectId": "r0_0119",
      "insertionIndex": 0,
-     "text": "SUB（ACCENT5）\n666666\n補助の文字・フッター"
+     "text": "MUTED（ACCENT5）\n666666\n補助の文字・フッター"
     }
    },
    {
@@ -6577,7 +6577,7 @@
     "insertText": {
      "objectId": "r0_0139",
      "insertionIndex": 0,
-     "text": "RED（HYPERLINK）\nE46F00\n赤のアクセント（塗り、18pt 以上）"
+     "text": "ACCENT（HYPERLINK）\nE46F00\n赤のアクセント（塗り、18pt 以上）"
     }
    },
    {
@@ -7143,7 +7143,7 @@
     "insertText": {
      "objectId": "r0_0145",
      "insertionIndex": 0,
-     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEAD・CARD・SUB_ON_NAVY・ON_RED も書く。"
+     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT も書く。"
     }
    },
    {
@@ -8045,7 +8045,7 @@
     "insertText": {
      "objectId": "r0_0165",
      "insertionIndex": 0,
-     "text": "HEAD\n0C559B\n本文のページの見出し"
+     "text": "HEADING\n0C559B\n本文のページの見出し"
     }
    },
    {
@@ -9549,7 +9549,7 @@
     "insertText": {
      "objectId": "r0_0197",
      "insertionIndex": 0,
-     "text": "WHITE\nFFFFFF\n濃紺の上の文字"
+     "text": "ON_INVERSE\nFFFFFF\n濃紺の上の文字"
     }
    },
    {
@@ -10465,7 +10465,7 @@
     "insertText": {
      "objectId": "r0_0217",
      "insertionIndex": 0,
-     "text": "SUB_ON_NAVY\nD8DFE7\n濃紺の上の補足・フッター"
+     "text": "ON_INVERSE_MUTED\nD8DFE7\n濃紺の上の補足・フッター"
     }
    },
    {
@@ -11217,7 +11217,7 @@
     "insertText": {
      "objectId": "r0_0233",
      "insertionIndex": 0,
-     "text": "ON_RED\nFFFFFF\nRED の塗りの上の文字"
+     "text": "ON_ACCENT\nFFFFFF\nRED の塗りの上の文字"
     }
    },
    {
@@ -11675,7 +11675,7 @@
     "insertText": {
      "objectId": "r0_0243",
      "insertionIndex": 0,
-     "text": "RED_SOFT\nFFECCC\n小さな赤の札の地"
+     "text": "ACCENT_SOFT\nFFECCC\n小さな赤の札の地"
     }
    },
    {
@@ -12129,7 +12129,7 @@
     "insertText": {
      "objectId": "r0_0253",
      "insertionIndex": 0,
-     "text": "STAGE_TEXT\n222222\n札の文字"
+     "text": "ON_STAGE\n222222\n札の文字"
     }
    },
    {
@@ -12587,7 +12587,7 @@
     "insertText": {
      "objectId": "r0_0263",
      "insertionIndex": 0,
-     "text": "DECOR\n77A8DD\n章番号。部品が使う"
+     "text": "DECORATION\n77A8DD\n章番号。部品が使う"
     }
    },
    {
@@ -13940,7 +13940,7 @@
     "insertText": {
      "objectId": "r0_0285",
      "insertionIndex": 0,
-     "text": "32%  数字 32pt・単位 16pt。赤にするなら RED"
+     "text": "32%  数字 32pt・単位 16pt。赤にするなら ACCENT"
     }
    },
    {
@@ -16960,7 +16960,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "NAVY"
+     "text": "INVERSE"
     }
    },
    {
@@ -17092,7 +17092,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "HEAD"
+     "text": "HEADING"
     }
    },
    {
@@ -17224,7 +17224,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "SUB"
+     "text": "MUTED"
     }
    },
    {
@@ -17356,7 +17356,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED_TEXT"
+     "text": "ACCENT_TEXT"
     }
    },
    {
@@ -17488,7 +17488,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED"
+     "text": "ACCENT"
     }
    },
    {
@@ -19863,7 +19863,7 @@
     "insertText": {
      "objectId": "r0_0393",
      "insertionIndex": 0,
-     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の SUB_ON_NAVY。下端は 6.60 in に固定。"
+     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の ON_INVERSE_MUTED。下端は 6.60 in に固定。"
     }
    },
    {
@@ -25884,10 +25884,10 @@
    }
   ],
   "notes": {
-   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。",
-   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（SUB_ON_NAVY）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
-   "r0_0020": "テーマ「blue」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BG は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
-   "r0_0142": "テーマ「blue」の、テーマに入れない 10 の色です。HEAD・CARD・SUB_ON_NAVY・ON_RED は、書かなければ NAVY・白・RULE・白と同じ色です。DECOR は build_slides.py の章の扉が使い、ページには書きません。",
+   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。",
+   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（ON_INVERSE_MUTED）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
+   "r0_0020": "テーマ「blue」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
+   "r0_0142": "テーマ「blue」の、テーマに入れない 10 の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。DECORATION は build_slides.py の章の扉が使い、ページには書きません。",
    "r0_0265": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
    "r0_0395": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。"
   },
@@ -27045,7 +27045,7 @@
     "insertText": {
      "objectId": "r0_0019",
      "insertionIndex": 0,
-     "text": "扉の中のブロック\n白と SUB_ON_NAVY だけを\u000b載せる"
+     "text": "扉の中のブロック\n白と ON_INVERSE_MUTED だけを\u000b載せる"
     }
    },
    {
@@ -27842,7 +27842,7 @@
     "insertText": {
      "objectId": "r0_0033",
      "insertionIndex": 0,
-     "text": "NAVY（DARK1）\n1B3139\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
+     "text": "INVERSE（DARK1）\n1B3139\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
     }
    },
    {
@@ -28570,7 +28570,7 @@
     "insertText": {
      "objectId": "r0_0049",
      "insertionIndex": 0,
-     "text": "BG（LIGHT1）\nF9F7F4\n本文スライドの地"
+     "text": "BACKGROUND（LIGHT1）\nF9F7F4\n本文スライドの地"
     }
    },
    {
@@ -29004,7 +29004,7 @@
     "insertText": {
      "objectId": "r0_0059",
      "insertionIndex": 0,
-     "text": "RED_ON_NAVY（DARK2）\nFF5F46\n濃紺の上の赤（扉の小見出し）"
+     "text": "INVERSE_ACCENT（DARK2）\nFF5F46\n濃紺の上の赤（扉の小見出し）"
     }
    },
    {
@@ -29872,7 +29872,7 @@
     "insertText": {
      "objectId": "r0_0079",
      "insertionIndex": 0,
-     "text": "NAVY_BLOCK（ACCENT1）\n303F47\n扉の中のブロック"
+     "text": "INVERSE_BLOCK（ACCENT1）\n303F47\n扉の中のブロック"
     }
    },
    {
@@ -30740,7 +30740,7 @@
     "insertText": {
      "objectId": "r0_0099",
      "insertionIndex": 0,
-     "text": "RED_TEXT（ACCENT3）\nCC2B17\n18pt 未満の赤の文字"
+     "text": "ACCENT_TEXT（ACCENT3）\nCC2B17\n18pt 未満の赤の文字"
     }
    },
    {
@@ -31174,7 +31174,7 @@
     "insertText": {
      "objectId": "r0_0109",
      "insertionIndex": 0,
-     "text": "PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
+     "text": "STAGE_PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
     }
    },
    {
@@ -31608,7 +31608,7 @@
     "insertText": {
      "objectId": "r0_0119",
      "insertionIndex": 0,
-     "text": "SUB（ACCENT5）\n5A6F77\n補助の文字・フッター"
+     "text": "MUTED（ACCENT5）\n5A6F77\n補助の文字・フッター"
     }
    },
    {
@@ -32476,7 +32476,7 @@
     "insertText": {
      "objectId": "r0_0139",
      "insertionIndex": 0,
-     "text": "RED（HYPERLINK）\nFF3621\n赤のアクセント（塗り、18pt 以上）"
+     "text": "ACCENT（HYPERLINK）\nFF3621\n赤のアクセント（塗り、18pt 以上）"
     }
    },
    {
@@ -33038,7 +33038,7 @@
     "insertText": {
      "objectId": "r0_0145",
      "insertionIndex": 0,
-     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEAD・CARD・SUB_ON_NAVY・ON_RED も書く。"
+     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT も書く。"
     }
    },
    {
@@ -33916,7 +33916,7 @@
     "insertText": {
      "objectId": "r0_0165",
      "insertionIndex": 0,
-     "text": "HEAD\n1B3139\n本文のページの見出し"
+     "text": "HEADING\n1B3139\n本文のページの見出し"
     }
    },
    {
@@ -35420,7 +35420,7 @@
     "insertText": {
      "objectId": "r0_0197",
      "insertionIndex": 0,
-     "text": "WHITE\nFFFFFF\n濃紺の上の文字"
+     "text": "ON_INVERSE\nFFFFFF\n濃紺の上の文字"
     }
    },
    {
@@ -36336,7 +36336,7 @@
     "insertText": {
      "objectId": "r0_0217",
      "insertionIndex": 0,
-     "text": "SUB_ON_NAVY\nDCE0E2\n濃紺の上の補足・フッター"
+     "text": "ON_INVERSE_MUTED\nDCE0E2\n濃紺の上の補足・フッター"
     }
    },
    {
@@ -37088,7 +37088,7 @@
     "insertText": {
      "objectId": "r0_0233",
      "insertionIndex": 0,
-     "text": "ON_RED\nFFFFFF\nRED の塗りの上の文字"
+     "text": "ON_ACCENT\nFFFFFF\nRED の塗りの上の文字"
     }
    },
    {
@@ -37546,7 +37546,7 @@
     "insertText": {
      "objectId": "r0_0243",
      "insertionIndex": 0,
-     "text": "RED_SOFT\nFFECE8\n小さな赤の札の地"
+     "text": "ACCENT_SOFT\nFFECE8\n小さな赤の札の地"
     }
    },
    {
@@ -38000,7 +38000,7 @@
     "insertText": {
      "objectId": "r0_0253",
      "insertionIndex": 0,
-     "text": "STAGE_TEXT\n0B2026\n札の文字"
+     "text": "ON_STAGE\n0B2026\n札の文字"
     }
    },
    {
@@ -38458,7 +38458,7 @@
     "insertText": {
      "objectId": "r0_0263",
      "insertionIndex": 0,
-     "text": "DECOR\n6B8089\n章番号。部品が使う"
+     "text": "DECORATION\n6B8089\n章番号。部品が使う"
     }
    },
    {
@@ -39803,7 +39803,7 @@
     "insertText": {
      "objectId": "r0_0285",
      "insertionIndex": 0,
-     "text": "32%  数字 32pt・単位 16pt。赤にするなら RED"
+     "text": "32%  数字 32pt・単位 16pt。赤にするなら ACCENT"
     }
    },
    {
@@ -42815,7 +42815,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "NAVY"
+     "text": "INVERSE"
     }
    },
    {
@@ -42943,7 +42943,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "HEAD"
+     "text": "HEADING"
     }
    },
    {
@@ -43071,7 +43071,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "SUB"
+     "text": "MUTED"
     }
    },
    {
@@ -43199,7 +43199,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED_TEXT"
+     "text": "ACCENT_TEXT"
     }
    },
    {
@@ -43327,7 +43327,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED"
+     "text": "ACCENT"
     }
    },
    {
@@ -45698,7 +45698,7 @@
     "insertText": {
      "objectId": "r0_0393",
      "insertionIndex": 0,
-     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の SUB_ON_NAVY。下端は 6.60 in に固定。"
+     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の ON_INVERSE_MUTED。下端は 6.60 in に固定。"
     }
    },
    {
@@ -51699,10 +51699,10 @@
    }
   ],
   "notes": {
-   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。",
-   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（SUB_ON_NAVY）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
-   "r0_0020": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BG は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
-   "r0_0142": "テーマ「navy」の、テーマに入れない 10 の色です。HEAD・CARD・SUB_ON_NAVY・ON_RED は、書かなければ NAVY・白・RULE・白と同じ色です。DECOR は build_slides.py の章の扉が使い、ページには書きません。",
+   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。",
+   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（ON_INVERSE_MUTED）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
+   "r0_0020": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
+   "r0_0142": "テーマ「navy」の、テーマに入れない 10 の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。DECORATION は build_slides.py の章の扉が使い、ページには書きません。",
    "r0_0265": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
    "r0_0395": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。"
   },
@@ -52860,7 +52860,7 @@
     "insertText": {
      "objectId": "r0_0019",
      "insertionIndex": 0,
-     "text": "扉の中のブロック\n白と SUB_ON_NAVY だけを\u000b載せる"
+     "text": "扉の中のブロック\n白と ON_INVERSE_MUTED だけを\u000b載せる"
     }
    },
    {
@@ -53657,7 +53657,7 @@
     "insertText": {
      "objectId": "r0_0033",
      "insertionIndex": 0,
-     "text": "NAVY（DARK1）\n191918\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
+     "text": "INVERSE（DARK1）\n191918\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
     }
    },
    {
@@ -54385,7 +54385,7 @@
     "insertText": {
      "objectId": "r0_0049",
      "insertionIndex": 0,
-     "text": "BG（LIGHT1）\nFFFFFF\n本文スライドの地"
+     "text": "BACKGROUND（LIGHT1）\nFFFFFF\n本文スライドの地"
     }
    },
    {
@@ -54819,7 +54819,7 @@
     "insertText": {
      "objectId": "r0_0059",
      "insertionIndex": 0,
-     "text": "RED_ON_NAVY（DARK2）\nF28B82\n濃紺の上の赤（扉の小見出し）"
+     "text": "INVERSE_ACCENT（DARK2）\nF28B82\n濃紺の上の赤（扉の小見出し）"
     }
    },
    {
@@ -55687,7 +55687,7 @@
     "insertText": {
      "objectId": "r0_0079",
      "insertionIndex": 0,
-     "text": "NAVY_BLOCK（ACCENT1）\n31302E\n扉の中のブロック"
+     "text": "INVERSE_BLOCK（ACCENT1）\n31302E\n扉の中のブロック"
     }
    },
    {
@@ -56555,7 +56555,7 @@
     "insertText": {
      "objectId": "r0_0099",
      "insertionIndex": 0,
-     "text": "RED_TEXT（ACCENT3）\nB5332E\n18pt 未満の赤の文字"
+     "text": "ACCENT_TEXT（ACCENT3）\nB5332E\n18pt 未満の赤の文字"
     }
    },
    {
@@ -56989,7 +56989,7 @@
     "insertText": {
      "objectId": "r0_0109",
      "insertionIndex": 0,
-     "text": "PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
+     "text": "STAGE_PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
     }
    },
    {
@@ -57423,7 +57423,7 @@
     "insertText": {
      "objectId": "r0_0119",
      "insertionIndex": 0,
-     "text": "SUB（ACCENT5）\n615D59\n補助の文字・フッター"
+     "text": "MUTED（ACCENT5）\n615D59\n補助の文字・フッター"
     }
    },
    {
@@ -58291,7 +58291,7 @@
     "insertText": {
      "objectId": "r0_0139",
      "insertionIndex": 0,
-     "text": "RED（HYPERLINK）\nD44C47\n赤のアクセント（塗り、18pt 以上）"
+     "text": "ACCENT（HYPERLINK）\nD44C47\n赤のアクセント（塗り、18pt 以上）"
     }
    },
    {
@@ -58853,7 +58853,7 @@
     "insertText": {
      "objectId": "r0_0145",
      "insertionIndex": 0,
-     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEAD・CARD・SUB_ON_NAVY・ON_RED も書く。"
+     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT も書く。"
     }
    },
    {
@@ -59731,7 +59731,7 @@
     "insertText": {
      "objectId": "r0_0165",
      "insertionIndex": 0,
-     "text": "HEAD\n191918\n本文のページの見出し"
+     "text": "HEADING\n191918\n本文のページの見出し"
     }
    },
    {
@@ -61235,7 +61235,7 @@
     "insertText": {
      "objectId": "r0_0197",
      "insertionIndex": 0,
-     "text": "WHITE\nFFFFFF\n濃紺の上の文字"
+     "text": "ON_INVERSE\nFFFFFF\n濃紺の上の文字"
     }
    },
    {
@@ -62151,7 +62151,7 @@
     "insertText": {
      "objectId": "r0_0217",
      "insertionIndex": 0,
-     "text": "SUB_ON_NAVY\nDFDCD9\n濃紺の上の補足・フッター"
+     "text": "ON_INVERSE_MUTED\nDFDCD9\n濃紺の上の補足・フッター"
     }
    },
    {
@@ -62903,7 +62903,7 @@
     "insertText": {
      "objectId": "r0_0233",
      "insertionIndex": 0,
-     "text": "ON_RED\nFFFFFF\nRED の塗りの上の文字"
+     "text": "ON_ACCENT\nFFFFFF\nRED の塗りの上の文字"
     }
    },
    {
@@ -63361,7 +63361,7 @@
     "insertText": {
      "objectId": "r0_0243",
      "insertionIndex": 0,
-     "text": "RED_SOFT\nFDEBEC\n小さな赤の札の地"
+     "text": "ACCENT_SOFT\nFDEBEC\n小さな赤の札の地"
     }
    },
    {
@@ -63815,7 +63815,7 @@
     "insertText": {
      "objectId": "r0_0253",
      "insertionIndex": 0,
-     "text": "STAGE_TEXT\n191918\n札の文字"
+     "text": "ON_STAGE\n191918\n札の文字"
     }
    },
    {
@@ -64273,7 +64273,7 @@
     "insertText": {
      "objectId": "r0_0263",
      "insertionIndex": 0,
-     "text": "DECOR\n787470\n章番号。部品が使う"
+     "text": "DECORATION\n787470\n章番号。部品が使う"
     }
    },
    {
@@ -65618,7 +65618,7 @@
     "insertText": {
      "objectId": "r0_0285",
      "insertionIndex": 0,
-     "text": "32%  数字 32pt・単位 16pt。赤にするなら RED"
+     "text": "32%  数字 32pt・単位 16pt。赤にするなら ACCENT"
     }
    },
    {
@@ -68630,7 +68630,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "NAVY"
+     "text": "INVERSE"
     }
    },
    {
@@ -68758,7 +68758,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "HEAD"
+     "text": "HEADING"
     }
    },
    {
@@ -68886,7 +68886,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "SUB"
+     "text": "MUTED"
     }
    },
    {
@@ -69014,7 +69014,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED_TEXT"
+     "text": "ACCENT_TEXT"
     }
    },
    {
@@ -69142,7 +69142,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED"
+     "text": "ACCENT"
     }
    },
    {
@@ -71513,7 +71513,7 @@
     "insertText": {
      "objectId": "r0_0393",
      "insertionIndex": 0,
-     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の SUB_ON_NAVY。下端は 6.60 in に固定。"
+     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の ON_INVERSE_MUTED。下端は 6.60 in に固定。"
     }
    },
    {
@@ -77514,10 +77514,10 @@
    }
   ],
   "notes": {
-   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。",
-   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（SUB_ON_NAVY）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
-   "r0_0020": "テーマ「white」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BG は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
-   "r0_0142": "テーマ「white」の、テーマに入れない 10 の色です。HEAD・CARD・SUB_ON_NAVY・ON_RED は、書かなければ NAVY・白・RULE・白と同じ色です。DECOR は build_slides.py の章の扉が使い、ページには書きません。",
+   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。",
+   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（ON_INVERSE_MUTED）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
+   "r0_0020": "テーマ「white」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
+   "r0_0142": "テーマ「white」の、テーマに入れない 10 の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。DECORATION は build_slides.py の章の扉が使い、ページには書きません。",
    "r0_0265": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
    "r0_0395": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。"
   },
@@ -77535,17 +77535,17 @@
  "navy+variants": {
   "theme": {
    "description": "既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue",
-   "NAVY": "1B3139",
-   "BG": "F9F7F4",
-   "RED_ON_NAVY": "FF5F46",
+   "INVERSE": "1B3139",
+   "BACKGROUND": "F9F7F4",
+   "INVERSE_ACCENT": "FF5F46",
    "PANEL": "EEEDE9",
-   "NAVY_BLOCK": "303F47",
-   "GA": "00A972",
-   "RED_TEXT": "CC2B17",
-   "PREVIEW": "FFAB00",
-   "SUB": "5A6F77",
-   "OSS": "2272B4",
-   "RED": "FF3621",
+   "INVERSE_BLOCK": "303F47",
+   "STAGE_GA": "00A972",
+   "ACCENT_TEXT": "CC2B17",
+   "STAGE_PREVIEW": "FFAB00",
+   "MUTED": "5A6F77",
+   "STAGE_OSS": "2272B4",
+   "ACCENT": "FF3621",
    "cover": [
     {
      "tone": "light",
@@ -78663,7 +78663,7 @@
     "insertText": {
      "objectId": "r0_0019",
      "insertionIndex": 0,
-     "text": "扉の中のブロック\n白と SUB_ON_NAVY だけを\u000b載せる"
+     "text": "扉の中のブロック\n白と ON_INVERSE_MUTED だけを\u000b載せる"
     }
    },
    {
@@ -79460,7 +79460,7 @@
     "insertText": {
      "objectId": "r0_0033",
      "insertionIndex": 0,
-     "text": "NAVY（DARK1）\n1B3139\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
+     "text": "INVERSE（DARK1）\n1B3139\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
     }
    },
    {
@@ -80188,7 +80188,7 @@
     "insertText": {
      "objectId": "r0_0049",
      "insertionIndex": 0,
-     "text": "BG（LIGHT1）\nF9F7F4\n本文スライドの地"
+     "text": "BACKGROUND（LIGHT1）\nF9F7F4\n本文スライドの地"
     }
    },
    {
@@ -80622,7 +80622,7 @@
     "insertText": {
      "objectId": "r0_0059",
      "insertionIndex": 0,
-     "text": "RED_ON_NAVY（DARK2）\nFF5F46\n濃紺の上の赤（扉の小見出し）"
+     "text": "INVERSE_ACCENT（DARK2）\nFF5F46\n濃紺の上の赤（扉の小見出し）"
     }
    },
    {
@@ -81490,7 +81490,7 @@
     "insertText": {
      "objectId": "r0_0079",
      "insertionIndex": 0,
-     "text": "NAVY_BLOCK（ACCENT1）\n303F47\n扉の中のブロック"
+     "text": "INVERSE_BLOCK（ACCENT1）\n303F47\n扉の中のブロック"
     }
    },
    {
@@ -82358,7 +82358,7 @@
     "insertText": {
      "objectId": "r0_0099",
      "insertionIndex": 0,
-     "text": "RED_TEXT（ACCENT3）\nCC2B17\n18pt 未満の赤の文字"
+     "text": "ACCENT_TEXT（ACCENT3）\nCC2B17\n18pt 未満の赤の文字"
     }
    },
    {
@@ -82792,7 +82792,7 @@
     "insertText": {
      "objectId": "r0_0109",
      "insertionIndex": 0,
-     "text": "PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
+     "text": "STAGE_PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
     }
    },
    {
@@ -83226,7 +83226,7 @@
     "insertText": {
      "objectId": "r0_0119",
      "insertionIndex": 0,
-     "text": "SUB（ACCENT5）\n5A6F77\n補助の文字・フッター"
+     "text": "MUTED（ACCENT5）\n5A6F77\n補助の文字・フッター"
     }
    },
    {
@@ -84094,7 +84094,7 @@
     "insertText": {
      "objectId": "r0_0139",
      "insertionIndex": 0,
-     "text": "RED（HYPERLINK）\nFF3621\n赤のアクセント（塗り、18pt 以上）"
+     "text": "ACCENT（HYPERLINK）\nFF3621\n赤のアクセント（塗り、18pt 以上）"
     }
    },
    {
@@ -84678,7 +84678,7 @@
     "insertText": {
      "objectId": "r0_0145",
      "insertionIndex": 0,
-     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEAD・CARD・SUB_ON_NAVY・ON_RED も書く。"
+     "text": "書かなければ既定の値。本文の地が暗いテーマは、HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT も書く。"
     }
    },
    {
@@ -85556,7 +85556,7 @@
     "insertText": {
      "objectId": "r0_0165",
      "insertionIndex": 0,
-     "text": "HEAD\n1B3139\n本文のページの見出し"
+     "text": "HEADING\n1B3139\n本文のページの見出し"
     }
    },
    {
@@ -87060,7 +87060,7 @@
     "insertText": {
      "objectId": "r0_0197",
      "insertionIndex": 0,
-     "text": "WHITE\nFFFFFF\n濃紺の上の文字"
+     "text": "ON_INVERSE\nFFFFFF\n濃紺の上の文字"
     }
    },
    {
@@ -87976,7 +87976,7 @@
     "insertText": {
      "objectId": "r0_0217",
      "insertionIndex": 0,
-     "text": "SUB_ON_NAVY\nDCE0E2\n濃紺の上の補足・フッター"
+     "text": "ON_INVERSE_MUTED\nDCE0E2\n濃紺の上の補足・フッター"
     }
    },
    {
@@ -88728,7 +88728,7 @@
     "insertText": {
      "objectId": "r0_0233",
      "insertionIndex": 0,
-     "text": "ON_RED\nFFFFFF\nRED の塗りの上の文字"
+     "text": "ON_ACCENT\nFFFFFF\nRED の塗りの上の文字"
     }
    },
    {
@@ -89186,7 +89186,7 @@
     "insertText": {
      "objectId": "r0_0243",
      "insertionIndex": 0,
-     "text": "RED_SOFT\nFFECE8\n小さな赤の札の地"
+     "text": "ACCENT_SOFT\nFFECE8\n小さな赤の札の地"
     }
    },
    {
@@ -89640,7 +89640,7 @@
     "insertText": {
      "objectId": "r0_0253",
      "insertionIndex": 0,
-     "text": "STAGE_TEXT\n0B2026\n札の文字"
+     "text": "ON_STAGE\n0B2026\n札の文字"
     }
    },
    {
@@ -90098,7 +90098,7 @@
     "insertText": {
      "objectId": "r0_0263",
      "insertionIndex": 0,
-     "text": "DECOR\n6B8089\n章番号。部品が使う"
+     "text": "DECORATION\n6B8089\n章番号。部品が使う"
     }
    },
    {
@@ -91465,7 +91465,7 @@
     "insertText": {
      "objectId": "r0_0285",
      "insertionIndex": 0,
-     "text": "32%  数字 32pt・単位 16pt。赤にするなら RED"
+     "text": "32%  数字 32pt・単位 16pt。赤にするなら ACCENT"
     }
    },
    {
@@ -94477,7 +94477,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "NAVY"
+     "text": "INVERSE"
     }
    },
    {
@@ -94605,7 +94605,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "HEAD"
+     "text": "HEADING"
     }
    },
    {
@@ -94733,7 +94733,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "SUB"
+     "text": "MUTED"
     }
    },
    {
@@ -94861,7 +94861,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED_TEXT"
+     "text": "ACCENT_TEXT"
     }
    },
    {
@@ -94989,7 +94989,7 @@
       "columnIndex": 0
      },
      "insertionIndex": 0,
-     "text": "RED"
+     "text": "ACCENT"
     }
    },
    {
@@ -97360,7 +97360,7 @@
     "insertText": {
      "objectId": "r0_0393",
      "insertionIndex": 0,
-     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の SUB_ON_NAVY。下端は 6.60 in に固定。"
+     "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の ON_INVERSE_MUTED。下端は 6.60 in に固定。"
     }
    },
    {
@@ -103916,10 +103916,10 @@
    }
   ],
   "notes": {
-   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。",
-   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（SUB_ON_NAVY）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
-   "r0_0020": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BG は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
-   "r0_0142": "テーマ「navy」の、テーマに入れない 10 の色です。HEAD・CARD・SUB_ON_NAVY・ON_RED は、書かなければ NAVY・白・RULE・白と同じ色です。DECOR は build_slides.py の章の扉が使い、ページには書きません。",
+   "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。",
+   "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（ON_INVERSE_MUTED）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
+   "r0_0020": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
+   "r0_0142": "テーマ「navy」の、テーマに入れない 10 の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。DECORATION は build_slides.py の章の扉が使い、ページには書きません。",
    "r0_0265": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
    "r0_0395": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。",
    "r0_0490": "表紙のパターン 2 です（地の明るさ dark）。会社のテンプレートの図形と写真を残し、文字の色は地に合わせます。"

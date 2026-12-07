@@ -10,8 +10,8 @@ import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven, strip as pyStrip } from "@kumu/core/py";
 import type { Part } from "@kumu/core/text";
 import {
-  BG, BLANK, CARD, CARD_DOWN, DECOR, FIXED as FIXED_DEFAULT, GA, HEAD, HEAD_PT, INSET, NAMED, NAVY, NAVY_BLOCK, ON_RED, OSS, PAD, PANEL, PREVIEW, RED,
-  RED_ON_NAVY, RED_SOFT, RED_TEXT, ROLE, SLOTS, STAGE_TEXT, SUB, SUB_ON_NAVY, TONES, W, X,
+  BACKGROUND, BLANK, CARD, CARD_DOWN, DECORATION, FIXED as FIXED_DEFAULT, STAGE_GA, HEADING, HEAD_PT, INSET, NAMED, INVERSE, INVERSE_BLOCK, ON_ACCENT, STAGE_OSS, PAD, PANEL, STAGE_PREVIEW, ACCENT,
+  INVERSE_ACCENT, ACCENT_SOFT, ACCENT_TEXT, ROLE, SLOTS, ON_STAGE, MUTED, ON_INVERSE_MUTED, TONES, W, X,
 } from "./consts.ts";
 import { LEAD_GAP, layoutDefs, snap } from "./layouts.ts";
 import { Deck, makeDeck } from "./google/deck.ts";
@@ -28,29 +28,29 @@ import {
 export { BLANK_PPTX } from "./assets.ts";
 import { BLANK_PPTX } from "./assets.ts";
 export type Pair = [string, string, number, string];
-export const ROLES: [string, string, string][] = [[NAVY, "NAVY", "表紙・扉の地・結論バンド・表の見出しの行"], [BG, "BG", "本文スライドの地"], [RED_ON_NAVY, "RED_ON_NAVY", "濃紺の上の赤（扉の小見出し）"],
-  [PANEL, "PANEL", "パネル・表の 1 行おきの地"], [NAVY_BLOCK, "NAVY_BLOCK", "扉の中のブロック"], [GA, "GA", "GA の札の塗り"],
-  [RED_TEXT, "RED_TEXT", "18pt 未満の赤の文字"], [PREVIEW, "PREVIEW", "Beta・Preview の札の塗り"], [SUB, "SUB", "補助の文字・フッター"],
-  [OSS, "OSS", "OSS の札の塗り"], [RED, "RED", "赤のアクセント（塗り、18pt 以上）"]];
+export const ROLES: [string, string, string][] = [[INVERSE, "INVERSE", "表紙・扉の地・結論バンド・表の見出しの行"], [BACKGROUND, "BACKGROUND", "本文スライドの地"], [INVERSE_ACCENT, "INVERSE_ACCENT", "濃紺の上の赤（扉の小見出し）"],
+  [PANEL, "PANEL", "パネル・表の 1 行おきの地"], [INVERSE_BLOCK, "INVERSE_BLOCK", "扉の中のブロック"], [STAGE_GA, "STAGE_GA", "GA の札の塗り"],
+  [ACCENT_TEXT, "ACCENT_TEXT", "18pt 未満の赤の文字"], [STAGE_PREVIEW, "STAGE_PREVIEW", "Beta・Preview の札の塗り"], [MUTED, "MUTED", "補助の文字・フッター"],
+  [STAGE_OSS, "STAGE_OSS", "OSS の札の塗り"], [ACCENT, "ACCENT", "赤のアクセント（塗り、18pt 以上）"]];
 /** テーマに入れない色（既定の値か NAMED の名前, 名前, 用途, 載せる文字, 枠線）。 */
-export const FIXED: [string, string, string, string, string | null][] = [[TEXT, "TEXT", "本文の文字", WHITE, null], [HEAD, "HEAD", "本文のページの見出し", WHITE, null],
-  [CARD, "CARD", "カードと表のセルの地", TEXT, RULE], [WHITE, "WHITE", "濃紺の上の文字", TEXT, RULE], [RULE, "RULE", "罫線・カードの枠線", TEXT, null],
-  [SUB_ON_NAVY, "SUB_ON_NAVY", "濃紺の上の補足・フッター", TEXT, null], [ON_RED, "ON_RED", "RED の塗りの上の文字", TEXT, RULE], [RED_SOFT, "RED_SOFT", "小さな赤の札の地", RED_TEXT, null],
-  [STAGE_TEXT, "STAGE_TEXT", "札の文字", WHITE, null], [DECOR, "DECOR", "章番号。部品が使う", WHITE, null]];
+export const FIXED: [string, string, string, string, string | null][] = [[TEXT, "TEXT", "本文の文字", WHITE, null], [HEADING, "HEADING", "本文のページの見出し", WHITE, null],
+  [CARD, "CARD", "カードと表のセルの地", TEXT, RULE], [WHITE, "ON_INVERSE", "濃紺の上の文字", TEXT, RULE], [RULE, "RULE", "罫線・カードの枠線", TEXT, null],
+  [ON_INVERSE_MUTED, "ON_INVERSE_MUTED", "濃紺の上の補足・フッター", TEXT, null], [ON_ACCENT, "ON_ACCENT", "ACCENT の塗りの上の文字", TEXT, RULE], [ACCENT_SOFT, "ACCENT_SOFT", "小さな赤の札の地", ACCENT_TEXT, null],
+  [ON_STAGE, "ON_STAGE", "札の文字", WHITE, null], [DECORATION, "DECORATION", "章番号。部品が使う", WHITE, null]];
 /** 枠に載せる文字の色（届かなければ、札の文字か白の届くほう）。ほかは札の文字の色。 */
-export const ON: Record<string, string> = { [NAVY]: WHITE, [NAVY_BLOCK]: WHITE, [RED_TEXT]: WHITE, [SUB]: WHITE, [OSS]: WHITE, [BG]: TEXT, [PANEL]: TEXT };
+export const ON: Record<string, string> = { [INVERSE]: WHITE, [INVERSE_BLOCK]: WHITE, [ACCENT_TEXT]: WHITE, [MUTED]: WHITE, [STAGE_OSS]: WHITE, [BACKGROUND]: TEXT, [PANEL]: TEXT };
 // 役割の組（文字, 地, 基準, どこで使うか）。18pt 未満の細字と 11pt 未満の太字は 4.5:1、18pt 以上と 11pt 以上の太字は 3:1（slides-visual-039）。
 // NAMED の役割は、テーマが書いていなければ既定の色で測る（alias）
-export const PAIRS: Pair[] = [[WHITE, NAVY, 4.5, "結論バンドの白"], [SUB_ON_NAVY, NAVY, 4.5, "濃紺の上の補足・フッター"], [RED_ON_NAVY, NAVY, 4.5, "表紙の小見出し"],
-  [HEAD, BG, 4.5, "見出し"], [HEAD, PANEL, 4.5, "パネルの見出し"], [HEAD, CARD, 4.5, "カードの見出し・表の 1 列目"],
-  [TEXT, BG, 4.5, "本文"], [TEXT, PANEL, 4.5, "パネルの本文"], [TEXT, CARD, 4.5, "カードの本文"], [SUB, BG, 4.5, "出典・フッター"], [SUB, PANEL, 4.5, "パネルの補足"],
-  [SUB, CARD, 4.5, "カードの補足"], [RED_TEXT, BG, 4.5, "キッカー"], [RED_TEXT, PANEL, 4.5, "パネルの赤の文字"], [RED_TEXT, CARD, 4.5, "カードの赤の文字"],
-  [RED_TEXT, RED_SOFT, 4.5, "淡い赤の札"], [RED, BG, 3.0, "18pt 以上の赤の文字"], [ON_RED, RED, 3.0, "赤の塗りの太字（番号の丸）"],
-  [WHITE, NAVY_BLOCK, 4.5, "扉の中のブロックの白"], [SUB_ON_NAVY, NAVY_BLOCK, 4.5, "扉の中のブロックの補足"], [STAGE_TEXT, GA, 4.5, "GA の札"],
-  [STAGE_TEXT, PREVIEW, 4.5, "Beta・Preview の札"], [WHITE, OSS, 4.5, "OSS の札"]];
+export const PAIRS: Pair[] = [[WHITE, INVERSE, 4.5, "結論バンドの白"], [ON_INVERSE_MUTED, INVERSE, 4.5, "濃紺の上の補足・フッター"], [INVERSE_ACCENT, INVERSE, 4.5, "表紙の小見出し"],
+  [HEADING, BACKGROUND, 4.5, "見出し"], [HEADING, PANEL, 4.5, "パネルの見出し"], [HEADING, CARD, 4.5, "カードの見出し・表の 1 列目"],
+  [TEXT, BACKGROUND, 4.5, "本文"], [TEXT, PANEL, 4.5, "パネルの本文"], [TEXT, CARD, 4.5, "カードの本文"], [MUTED, BACKGROUND, 4.5, "出典・フッター"], [MUTED, PANEL, 4.5, "パネルの補足"],
+  [MUTED, CARD, 4.5, "カードの補足"], [ACCENT_TEXT, BACKGROUND, 4.5, "キッカー"], [ACCENT_TEXT, PANEL, 4.5, "パネルの赤の文字"], [ACCENT_TEXT, CARD, 4.5, "カードの赤の文字"],
+  [ACCENT_TEXT, ACCENT_SOFT, 4.5, "淡い赤の札"], [ACCENT, BACKGROUND, 3.0, "18pt 以上の赤の文字"], [ON_ACCENT, ACCENT, 3.0, "赤の塗りの太字（番号の丸）"],
+  [WHITE, INVERSE_BLOCK, 4.5, "扉の中のブロックの白"], [ON_INVERSE_MUTED, INVERSE_BLOCK, 4.5, "扉の中のブロックの補足"], [ON_STAGE, STAGE_GA, 4.5, "GA の札"],
+  [ON_STAGE, STAGE_PREVIEW, 4.5, "Beta・Preview の札"], [WHITE, STAGE_OSS, 4.5, "OSS の札"]];
 /** 扉の章番号（88pt 太字）と扉の地の組（slides-visual-038）。地の明るさ（TONES）ごとに、テーマの扉が使うものだけを測る。 */
-export const DIVIDER: Record<string, Pair> = { dark: [TONES.dark![2], NAVY, 3.0, "濃紺の地の扉の章番号"], accent: [TONES.accent![2], RED, 3.0, "赤の地の扉の章番号"],
-  light: [TONES.light![2], BG, 3.0, "白の地の扉の章番号"] };
+export const DIVIDER: Record<string, Pair> = { dark: [TONES.dark![2], INVERSE, 3.0, "濃紺の地の扉の章番号"], accent: [TONES.accent![2], ACCENT, 3.0, "赤の地の扉の章番号"],
+  light: [TONES.light![2], BACKGROUND, 3.0, "白の地の扉の章番号"] };
 
 /** テーマの表 t で測る組: PAIRS と、扉のパターン（section）の地の明るさごとの章番号の組。 */
 export function themePairs(t: Theme): Pair[] {
@@ -139,7 +139,7 @@ export function fix(T0: Palette, pairs: Pair[] = [...PAIRS, DIVIDER.dark!]): [Pa
       const fg = alias(T, fg0), gr = alias(T, gr0);
       const r = contrast(get(T, fg), get(T, gr));
       if (r >= need) continue;
-      const [slot, other] = (SLOTS as readonly string[]).includes(fg) || has(NAMED, fg) || fg === DECOR ? [fg, get(T, gr)] : [gr, get(T, fg)]; // 章番号は、地の主色を動かさずに自分が動く
+      const [slot, other] = (SLOTS as readonly string[]).includes(fg) || has(NAMED, fg) || fg === DECORATION ? [fg, get(T, gr)] : [gr, get(T, fg)]; // 章番号は、地の主色を動かさずに自分が動く
       if (fg === DIVIDER.accent![0] && gr === DIVIDER.accent![1]) continue; // 赤の地の章番号（濃紺）は、主色も強調の色も動かさない
       if (!has(T, slot)) continue; // 文字も地も固定の色は動かさない。check が「届かない」に出す
       const old = T[slot]!;
@@ -231,33 +231,33 @@ export async function specimen(name: string, t: Theme, origin: Part[] = [], o: S
   const docs = "https://developers.google.com/workspace/slides"; // 出典の行の見本のリンク。会社に結びつかない公開のページ
   const on = (fill: string, want?: string | null): string => { // 色の箱に載せる文字の色。want が届かなければ、札の文字か白の届くほう
     const ratio = (c: string) => contrast(tone(T, c), tone(T, fill));
-    return want && ratio(want) >= 4.5 ? want : ratio(WHITE) > ratio(STAGE_TEXT) ? WHITE : STAGE_TEXT;
+    return want && ratio(want) >= 4.5 ? want : ratio(WHITE) > ratio(ON_STAGE) ? WHITE : ON_STAGE;
   };
   const B = { bold: true };
 
   const make = (d: Deck) => {
     let s = d.cover({ title: `テーマ「${name}」の見本`, kicker: `社内｜${today}`, sub: "kumu のテーマ" });
-    d.note(s, "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。");
+    d.note(s, "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。");
 
     s = d.divider({ num: "01", title: "色と部品", sub: "テーマの色の役割と、本文ページの部品" });
-    d.card(s, { x: X, y: 5.0, w: 2.4, h: 0.85 + CARD_DOWN, head: null, body: [["扉の中のブロック\n", { bold: true, color: WHITE }], ["白と SUB_ON_NAVY だけを載せる", { color: SUB_ON_NAVY }]], fill: NAVY_BLOCK, line: null });
-    d.note(s, "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（SUB_ON_NAVY）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。");
+    d.card(s, { x: X, y: 5.0, w: 2.4, h: 0.85 + CARD_DOWN, head: null, body: [["扉の中のブロック\n", { bold: true, color: WHITE }], ["白と ON_INVERSE_MUTED だけを載せる", { color: ON_INVERSE_MUTED }]], fill: INVERSE_BLOCK, line: null });
+    d.note(s, "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（ON_INVERSE_MUTED）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。");
 
     s = d.page({ title: "色は役割の名前で選び、値はテーマが決める", lead: "濃い色の枠には白か札の文字、淡い色の枠には本文の色を載せる。", kicker: "早見表" });
     let cw = (W - 3 * 0.2) / 4, ch = 1.0;
     const gap = 0.2;
     ROLES.forEach(([slot, nm, use], i) => {
       const x = X + (i % 4) * (cw + gap), y = Y_BODY + Math.floor(i / 4) * (ch + 0.15);
-      d.box(s, { x, y, w: cw, h: ch, fill: slot, line: slot === BG ? RULE : null }); // BG は地と同じ色なので、見本だけ罫線を付ける
+      d.box(s, { x, y, w: cw, h: ch, fill: slot, line: slot === BACKGROUND ? RULE : null }); // BACKGROUND は地と同じ色なので、見本だけ罫線を付ける
       d.text(s, { x: x + PAD, y: y + PAD, w: cw - 2 * PAD, h: ch - 2 * PAD, parts: [[`${nm}（${slot}）\n`, B], `${T[slot]}\n`, use], color: on(slot, ON[slot]), spacing: 115 });
     });
     d.text(s, { x: X + 3 * (cw + gap) + PAD, y: Y_BODY + 2 * (ch + 0.15) + PAD, w: cw - 2 * PAD, h: ch - 2 * PAD,
       parts: [["テーマに入れない色（次のページ）\n", B], "ページに名前で書く\n値はテーマのファイルで変えられる"], spacing: 115 });
     d.source(s, [`出典: テーマ「${name}」のファイル。`, ...origin]);
     d.note(s, `テーマ「${name}」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。`
-      + "BG は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。");
+      + "BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。");
 
-    s = d.page({ title: "テーマに入れない色は名前で書き、値はテーマのファイルで替える", lead: "書かなければ既定の値。本文の地が暗いテーマは、HEAD・CARD・SUB_ON_NAVY・ON_RED も書く。", kicker: "早見表" });
+    s = d.page({ title: "テーマに入れない色は名前で書き、値はテーマのファイルで替える", lead: "書かなければ既定の値。本文の地が暗いテーマは、HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT も書く。", kicker: "早見表" });
     cw = (W - 4 * 0.2) / 5, ch = 1.1; // 3 行の下を、カードの決まり（box_pad の 0.28 in）より空ける
     FIXED.forEach(([c, nm, use, fg, line], i) => {
       const x = X + (i % 5) * (cw + 0.2), y = Y_BODY + Math.floor(i / 5) * (ch + 0.15);
@@ -265,28 +265,28 @@ export async function specimen(name: string, t: Theme, origin: Part[] = [], o: S
       d.text(s, { x: x + PAD, y: y + PAD, w: cw - 2 * PAD, h: ch - 2 * PAD, parts: [[`${nm}\n`, B], `${tone(T, c)}\n`, use], color: on(c, fg), spacing: 115 });
     });
     d.source(s, [`出典: テーマ「${name}」のファイル。`, ...origin]);
-    d.note(s, `テーマ「${name}」の、テーマに入れない ${FIXED.length} の色です。HEAD・CARD・SUB_ON_NAVY・ON_RED は、書かなければ NAVY・白・RULE・白と同じ色です。`
-      + "DECOR は章の扉が使い、ページには書きません。");
+    d.note(s, `テーマ「${name}」の、テーマに入れない ${FIXED.length} の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。`
+      + "DECORATION は章の扉が使い、ページには書きません。");
 
     s = d.page({ title: "部品は役割の色で塗り、大きさと間隔は既定に従う", lead: "カード、パネル、数字、札、正円の番号、表、矢印、結論バンド、出典の行の見本。" });
     const hw = (W - 0.3) / 2; // d.card の h は、中身を下げる CARD_DOWN の分を足す
     d.card(s, { x: X, y: Y_BODY, w: hw, h: 1.5 + CARD_DOWN, head: "カードの見出し（本文と同じ大きさの太字）", body: ["本文は 11pt。", ["強調は太字", B], "。\n",
-      ["赤の文字", { color: RED_TEXT, bold: true }], "は 18pt 未満でも読める色。\n", ["リンク", { link: docs }], "は周りの色のまま下線を付ける。"] });
-    d.text(s, { x: X - INSET, y: 3.4, w: hw + 2 * INSET, h: 0.65, parts: [["32", { size: 32, bold: true, color: HEAD }], ["%", { size: 16, bold: true, color: HEAD }],
-      ["  数字 32pt・単位 16pt。赤にするなら RED", { color: SUB }]] });
+      ["赤の文字", { color: ACCENT_TEXT, bold: true }], "は 18pt 未満でも読める色。\n", ["リンク", { link: docs }], "は周りの色のまま下線を付ける。"] });
+    d.text(s, { x: X - INSET, y: 3.4, w: hw + 2 * INSET, h: 0.65, parts: [["32", { size: 32, bold: true, color: HEADING }], ["%", { size: 16, bold: true, color: HEADING }],
+      ["  数字 32pt・単位 16pt。赤にするなら ACCENT", { color: MUTED }]] });
     d.card(s, { x: X, y: 4.18, w: hw, h: 0.8 + CARD_DOWN, head: null, body: [["パネル\n", B], "塗りだけで囲み、枠線は付けない。"], fill: PANEL, line: null });
-    ([["GA", GA, STAGE_TEXT], ["Beta", PREVIEW, STAGE_TEXT], ["OSS", OSS, WHITE]] as const).forEach(([label, fill, fg], i) =>
+    ([["GA", STAGE_GA, ON_STAGE], ["Beta", STAGE_PREVIEW, ON_STAGE], ["OSS", STAGE_OSS, WHITE]] as const).forEach(([label, fill, fg], i) =>
       d.text(s, { x: X + i * 0.95, y: 5.13, w: 0.8, h: 0.4, parts: label, color: fg, bold: true, align: "CENTER", valign: "MIDDLE", fill }));
-    d.text(s, { x: X + 3.2, y: 5.13, w: 0.8, h: 0.4, parts: "推奨", color: RED_TEXT, bold: true, align: "CENTER", valign: "MIDDLE", fill: RED_SOFT }); // 提供ステージの札と離す
+    d.text(s, { x: X + 3.2, y: 5.13, w: 0.8, h: 0.4, parts: "推奨", color: ACCENT_TEXT, bold: true, align: "CENTER", valign: "MIDDLE", fill: ACCENT_SOFT }); // 提供ステージの札と離す
     ([["small", 4.35], ["medium", 4.85], ["large", 5.45]] as const).forEach(([size, cx], i) => d.num(s, { n: i + 1, cx: X + cx, cy: 5.33, size })); // 正円の番号の 3 つの大きさ
     const rx = X + hw + 0.3;
-    const tb = d.table(s, { x: rx, y: Y_BODY, widths: [1.6, hw - 1.6], rows: [["役割", "使うところ"], ["NAVY", "扉、結論バンド、表の見出しの行"], ["HEAD", "見出し、表の 1 列目"], ["SUB", "出典、フッター、補足"],
-      ["RED_TEXT", "キッカー、18pt 未満の強調"], ["RED", "番号の丸、図形の塗り、太い線"]], row_h: 0.36 }); // 6 行で、下の箱（4.18 in）の上に収める
-    d.box(s, { x: rx, y: Y_BODY, w: 1.6, h: tb - Y_BODY, line: RED, kind: "ROUND_RECTANGLE" }); // 表の 1 列の強調。赤の線は既定で 2pt
+    const tb = d.table(s, { x: rx, y: Y_BODY, widths: [1.6, hw - 1.6], rows: [["役割", "使うところ"], ["INVERSE", "扉、結論バンド、表の見出しの行"], ["HEADING", "見出し、表の 1 列目"], ["MUTED", "出典、フッター、補足"],
+      ["ACCENT_TEXT", "キッカー、18pt 未満の強調"], ["ACCENT", "番号の丸、図形の塗り、太い線"]], row_h: 0.36 }); // 6 行で、下の箱（4.18 in）の上に収める
+    d.box(s, { x: rx, y: Y_BODY, w: 1.6, h: tb - Y_BODY, line: ACCENT, kind: "ROUND_RECTANGLE" }); // 表の 1 列の強調。赤の線は既定で 2pt
     for (const [bx, label] of [[rx, "箱 A"], [rx + hw - 2.4, "箱 B"]] as const)
       d.text(s, { x: bx, y: 4.18, w: 2.4, h: 0.8, parts: label, align: "CENTER", valign: "MIDDLE", fill: CARD, line: RULE });
     d.arrow(s, { x1: rx + 2.48, y1: 4.58, x2: rx + hw - 2.48, y2: 4.58 });
-    d.band(s, "結論バンド: 言いたいことを 1 文（13pt 太字）", "補足は 11pt の SUB_ON_NAVY。下端は 6.60 in に固定。");
+    d.band(s, "結論バンド: 言いたいことを 1 文（13pt 太字）", "補足は 11pt の ON_INVERSE_MUTED。下端は 6.60 in に固定。");
     d.source(s, ["出典: ", ["Google Slides API のドキュメント", { link: docs }], "（URL へのリンクの例）、", ["p.3 の早見表", { link: 3 }], "（ページへのリンクの例）"]);
     d.note(s, "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。"
       + "結論バンドは、だから何をするかを言うページにだけ置きます。");
@@ -297,12 +297,12 @@ export async function specimen(name: string, t: Theme, origin: Part[] = [], o: S
       ["縦の並び", "見出しと説明は 1 つの枠に入れ、改行で分ける"], ["横の並び", "横に並ぶカードは y・h・valign をそろえる"]] });
     d.card(s, { x: rx, y: Y_BODY, w: hw, h: 1.5 + CARD_DOWN, head: "箇条書き（bullets）", body: "短い項目を並べるときに使う\n1 つの枠の本文は 8 行まで\n字下げは文字の大きさの 1.3 倍", bullets: true });
     const y0 = 3.48;
-    d.box(s, { x: rx, y: y0, w: hw, h: 1.55, line: SUB, kind: "ROUND_RECTANGLE" }); // 塗りのない角丸は辺と弧を線でつなぐ。継ぎ目の段をここで見る
-    d.text(s, { x: rx + PAD, y: y0 + 0.1, w: hw - 2 * PAD, h: 0.34, parts: "塗りのない角丸の囲み（まとまりを示す）", size: HEAD_PT, color: HEAD, bold: true });
+    d.box(s, { x: rx, y: y0, w: hw, h: 1.55, line: MUTED, kind: "ROUND_RECTANGLE" }); // 塗りのない角丸は辺と弧を線でつなぐ。継ぎ目の段をここで見る
+    d.text(s, { x: rx + PAD, y: y0 + 0.1, w: hw - 2 * PAD, h: 0.34, parts: "塗りのない角丸の囲み（まとまりを示す）", size: HEAD_PT, color: HEADING, bold: true });
     cols(2, 0.24, rx + 0.2, hw - 0.4).forEach(([x, w], i) =>
       d.text(s, { x, y: y0 + 0.55, w, h: 0.8, parts: ["部品 A", "部品 B"][i]!, align: "CENTER", valign: "MIDDLE", fill: PANEL }));
     const y1 = 5.2; // 強調の赤い点線の囲み。中のカードと同じ半径で、線は赤の既定の 2pt
-    d.box(s, { x: rx, y: y1, w: hw, h: 1.3 + CARD_DOWN, line: RED, kind: "ROUND_RECTANGLE", dash: true });
+    d.box(s, { x: rx, y: y1, w: hw, h: 1.3 + CARD_DOWN, line: ACCENT, kind: "ROUND_RECTANGLE", dash: true });
     d.card(s, { x: rx + 0.12, y: y1 + 0.12, w: hw - 0.24, h: 1.06 + CARD_DOWN, head: "強調の点線の囲み（dash=True。赤の線は 2pt）", body: "重なる範囲や、見てほしいところを囲む。角は中のカードと同じ丸み" });
     d.note(s, "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、"
       + "部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。");
@@ -313,8 +313,8 @@ export async function specimen(name: string, t: Theme, origin: Part[] = [], o: S
       ["Pack my box with five dozen liquor jugs. 0123456789", B]] });
     d.code(s, { x: rx, y: Y_BODY, w: hw, h: cb - Y_BODY, title: "等幅の書体（mono）", lines: [
       "$ kumu html deck.json --out site", "const ok = (x) => x !== null && x >= 0;", "total = sum(rows[i].price * qty for i in ids)"] });
-    d.text(s, { x: X - INSET, y: cb + 0.4, w: W + 2 * INSET, h: 0.65, parts: "Declarative slides, rendered twice", size: 32, bold: true, color: HEAD });
-    d.text(s, { x: X - INSET, y: cb + 1.15, w: W + 2 * INSET, h: 0.45, parts: "Body text at 18pt: the theme font sets every letter width and line break.", size: 18, color: SUB });
+    d.text(s, { x: X - INSET, y: cb + 0.4, w: W + 2 * INSET, h: 0.65, parts: "Declarative slides, rendered twice", size: 32, bold: true, color: HEADING });
+    d.text(s, { x: X - INSET, y: cb + 1.15, w: W + 2 * INSET, h: 0.45, parts: "Body text at 18pt: the theme font sets every letter width and line break.", size: 18, color: MUTED });
     d.note(s, "書体の見本です。左は本文の書体で、和文、英文、太字の英文を並べています。右は等幅の書体で、=>・!==・>= が矢印や記号 1 字にならず、"
       + "2・3 字のまま並ぶ（リガチャが出ない）かを見ます。下の大きな英文で、本文の書体の欧文の字形と幅を見ます。");
   };

@@ -19,7 +19,7 @@ test("左の帯は、四角のカードの左端に、カードと同じ高さ�
   const [card, bar] = (await shapes({ accentBar: { side: "left", color: "INVERSE" } })).filter((s) => s.kind === "RECTANGLE" && s.fill);
   expect(card!.box[2]).toBeGreaterThan(1);
   expect(bar!.box).toEqual([card!.box[0]!, card!.box[1]!, CARD_EDGE_W, card!.box[3]!]);
-  expect(bar!.fill).toEqual({ themeColor: "DARK1" }); // INVERSE は内部の NAVY
+  expect(bar!.fill).toEqual({ themeColor: "DARK1" }); // INVERSE は内部の INVERSE
 });
 
 test("上の帯はカードの幅いっぱい", async () => {

@@ -8,7 +8,7 @@ import { emWidth, estLines, type Part, type Parts, type TextMetrics } from "@kum
 import {
   ALIGN, ARROW_PAD, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_BAR, B_SEG, B_SERIES, B_VMAX, BAR_MARK,
   BOX_IN, CONNECT, CONTAINERS, EDGED, G_BAR, G_COL, G_COL_MIN, G_GROW, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, GAP, GAP_ARROW,
-  HEAD_GAP, HEAD_IN, HEAD_PT, INSET, LABEL_GAP, LIST_GAP, MARK, MARK_CLEAR, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, NO_ESC, NO_H, NO_SIZE, NUM, NUM_END,
+  HEAD_GAP, HEAD_IN, HEAD_PT, INSET, LABEL_GAP, LIST_GAP, MARK, MARK_CLEAR, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, NO_H, NO_SIZE, NUM, NUM_END,
   deckShape, ON_FILL, onGround, OUTLINE, PILL_MAX, RED, RED_TEXT, RULE, SHAPES, SITE, STAT_PAD, STRETCH, SUB, TERM_BAR, TERM_GAP, U_GAP, VALIGN, VALIGN_LAST,
 } from "../consts.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
@@ -16,7 +16,7 @@ import { boxTextPad, cardGrow, cardH, firstPt, numW, specTextH, specTextW, table
 import { barTicks, commaNum, decFixed, places } from "./chart-scale.ts";
 import { dist, partly, pointIn, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
 import { MD, specBullets, specColor, specMd, specPlain } from "./md.ts";
-import { _ESC, _GEO, BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, has, isDict, LIST_ITEM, SPEC_EL, specCheck, TABLE_CELL, type FieldMap, type Obj } from "./schema.ts";
+import { _GEO, BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, has, isDict, LIST_ITEM, SPEC_EL, specCheck, TABLE_CELL, type FieldMap, type Obj } from "./schema.ts";
 
 const show = showValue;
 const showText = (v: unknown): string => (typeof v === "string" ? v : showValue(v));
@@ -64,20 +64,6 @@ export function createSpecEnv(o: {
 }
 
 export const DEFAULT_SPEC_ENV: SpecEnv = createSpecEnv();
-
-/** Deck のメソッドの引数（raw に書けるもの。self・sid・title と、box の alt を除く。inspect.signature の順）。 */
-export const DECK_PARAMS: Record<string, string[]> = {
-  box: ["x", "y", "w", "h", "fill", "line", "kind", "radius", "inner", "dash", "weight"],
-  text: ["x", "y", "w", "h", "parts", "size", "color", "bold", "align", "valign", "spacing", "fill", "line", "bullets", "kind", "fit", "radius", "edge", "pad", "gap", "dash", "weight", "mono", "wide"],
-  num: ["n", "cx", "cy", "size", "fill", "shape"],
-  label: ["v", "x", "y", "w", "h", "fill", "color", "size", "bold", "align", "kind", "radius", "pad", "mono"],
-  code: ["x", "y", "w", "h", "lines", "hot", "size", "kind"],
-  card: ["x", "y", "w", "h", "head", "body", "items", "fill", "line", "step", "bullets", "corner", "size", "head_size", "edge", "edge_color"],
-  table: ["x", "y", "widths", "rows", "size", "row_h", "header", "first_col", "zebra", "align", "mono_cols", "fills", "vlines", "valign", "borders"],
-  arrow: ["x1", "y1", "x2", "y2", "color", "head", "dash", "weight", "link", "bent"],
-  image: ["src", "x", "y", "w", "h", "alt"],
-  icon: ["name", "x", "y", "size", "color"],
-};
 
 type R = [number, number, number, number];
 /** 置いた部品の (種類, 場所, 位置, 塗りの箱か, 塗りのない文字か, 部品) */
@@ -143,7 +129,6 @@ export class SpecPage {
   ids = new Map<string, R>(); // id → (x, y, w, h)
   arrows: ArrowEntry[] = []; // あとで引く矢印
   index: [string, string][] = []; // (場所, 文字)
-  esc: [string, string][] = []; // 形の外の書き方（場所, キー）
   warns: string[] = []; // 組むときの警告
   placed: Placed[] = [];
   anchors = new Map<string, string>(); // id → 矢印をつなぐ部品の場所
@@ -176,16 +161,8 @@ export class SpecPage {
     return this.env.theme.metrics;
   }
 
-  /** Deck の呼び出しを解いた形に足す。部品 e の raw は同じメソッドの引数に重ねる。 */
-  emit(call: string, loc: string, e: Obj | null, kw: Obj): void {
-    const raw = e ? e.raw : undefined;
-    if (truth(raw)) {
-      const ps = DECK_PARAMS[call]!;
-      const bad = Object.keys(raw).filter((k) => !ps.includes(k));
-      if (bad.length) throw new KumuError(`${loc}（${e!.type}）.raw: ${call} の引数にない ${bad.join(", ")}（書けるもの: ${ps.join("・")}）`);
-      kw = { ...kw, ...Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, ["fill", "line", "color", "bg", "edge_color"].includes(k) ? specColor(v) : v])) };
-      this.esc.push(...Object.keys(raw).map((k) => [loc, `${e!.type}.raw.${k}`] as [string, string]));
-    }
+  /** Deck の呼び出しを解いた形に足す。 */
+  emit(call: string, loc: string, _e: Obj | null, kw: Obj): void {
     this.out.push({ call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) });
   }
 
@@ -198,7 +175,7 @@ export class SpecPage {
       throw new KumuError(`${loc}（card）.shape: 番号の形は numShape: ellipse に書く（shape はカードの輪郭）`, getOrigin(e));
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
     if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`, getOrigin(e));
-    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, { ...geo, ...((NO_ESC as readonly string[]).includes(kind) ? {} : _ESC) }, getOrigin(e));
+    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, geo, getOrigin(e));
     if (kind === "code") this.codeSrc(e, loc);
     if (kind === "card" || kind === "bars") this.inItems(e, kind, loc);
     if (kind === "table") this.tableCheck(e, loc);

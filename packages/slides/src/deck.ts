@@ -164,7 +164,6 @@ export class Deck {
   readFiles: string[] = [];
   resolved: Dict[] = [];
   specIndex: Record<string, [string, string][]> = {};
-  specEsc: [string, string, string][] = [];
   /** 組んでいる JSON の部品の場所と、図形の ID → その場所。lint の指摘に元の場所を付ける */
   at: string | null = null;
   specLocs: Record<string, string> = {};

@@ -130,7 +130,6 @@ export const OUTLINE = ["text", "box"] as const;
 export const NO_SIZE = ["icon", "num", "arrow"] as const;
 export const VALIGN_LAST = '"valign": "middle" は、ページの本文の最後の row だけに書ける（余った高さの真ん中に置く）';
 export const CONTAINERS = ["row", "stack", "grid", "frame", "flow"] as const;
-export const NO_ESC = [...CONTAINERS, "list"] as const;
 export const NO_H = ["row", "stack", "grid", "gantt", "list", "flow"] as const;
 export const STRETCH = ["card", "stat", "box", "tag", "code", "frame", "stack"] as const;
 export const GANTT_STATUS: Record<string, string> = { plan: "NAVY", tbd: "CARD", done: "PANEL", critical: "RED_SOFT" };

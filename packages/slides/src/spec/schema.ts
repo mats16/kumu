@@ -17,7 +17,6 @@ export const has = (o: object, k: unknown): boolean => typeof k === "string" && 
 export const isDict = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
 
 export const _GEO: FieldMap = { id: "string", w: "width", h: "positiveNumber", x: "nonNegativeNumber", y: "nonNegativeNumber" };
-export const _ESC: FieldMap = { raw: "raw" };
 // 型は composer の BuiltinElementJson がキーと型を読むため、値のままの形で持つ。
 const EL = {
   text: [{ text: "markup" }, { fontSize: "positiveNumber", color: "color", bold: "boolean", align: ALIGN_KEYS, mono: "boolean", padding: "nonNegativeNumber", lineSpacing: "positiveNumber", paragraphSpacing: "nonNegativeNumber", backgroundColor: "color", borderColor: "color", dash: "boolean", borderWidth: "positiveNumber", shape: SHAPE_KEYS, valign: VALIGN_KEYS }],
@@ -66,11 +65,6 @@ export const SPEC_PAGE: Record<string, Schema> = {
   spotlight: [{ base: "pageFile", focus: "elementIds" }, { separate: "boolean", margin: "nonNegativeNumber", text: "markup", fontSize: "positiveNumber", speakerNotes: "string", authorNotes: "strings" }],
   blank: [{}, { backgroundColor: "color", badges: "badges", badgePlacement: BADGE_PLACEMENTS, footer: "boolean", body: "elements", source: "markup", speakerNotes: "string", authorNotes: "strings", pageLayout: "string", areas: "areas", background: "background" }],
 };
-/** raw に書いた Deck の引数のうち、形のキーで書けるもの: 型 → Deck の引数 → 形のキー（同じ名前なら名前だけ）。 */
-const _SAME: Record<string, string> = { text: "size:fontSize color bold align valign mono fill:backgroundColor line:borderColor dash weight:borderWidth pad:padding spacing:lineSpacing gap:paragraphSpacing kind:shape",
-  tag: "size:fontSize color fill:backgroundColor bold align mono pad:padding", card: "head:title fill:backgroundColor line:borderColor step:itemPitch size:fontSize head_size:titleFontSize",
-  code: "size:fontSize title", table: "size:fontSize header:headerRows first_col:headerColumn zebra align:columnAlign valign borders row_h:rowHeight", image: "alt", icon: "size color",
-  num: "size fill:backgroundColor shape", box: "fill:backgroundColor line:borderColor dash weight:borderWidth kind:shape", arrow: "color head:arrowhead dash weight:lineWidth", stat: "fill:backgroundColor line:borderColor align" };
 
 export const SPEC_TYPES: Record<string, string> = {
   string: "文字列",
@@ -119,7 +113,6 @@ export const SPEC_TYPES: Record<string, string> = {
   takeaway: '"文字" か {"text": …, "subtitle": …, "shape": "rectangle"・"round-rectangle"}',
   kicker: '"文字" か {"text": …, "num": …, "placement": "title"・"corner"}',
   accentBar: "{side: left・top, color: 色の役割}",
-  raw: 'Deck のメソッドの引数（{"zebra": false} など）',
   themeColors: `役割の名前（${ROLE_COLOR_NAMES.filter((n) => n !== "ON_INVERSE").join("・")}）→ 6 桁の色（# は付けない）`,
   themeVariants: '{"pageLayout": 版面の名前, "tone": "dark"・"accent"・"light", "backgroundColor": 色の名前} の並び（並びの順が variant の番号）',
   themeFooter: '{"copyright": {x, y, w}, "pageNumber": {x, y, w}}（in）',
@@ -219,11 +212,6 @@ export const SPEC_UNIT: Record<string, string> = {
   "code.lines": "src のファイルから見せる行（書かなければ全部）",
 };
 
-export const SPEC_PROMOTED = new Map<string, string>(Object.entries(_SAME).flatMap(([t, ks]) => ks.split(" ").map((k) => {
-  const [arg, key] = k.split(":");
-  return [`${t}\0${arg}`, key ?? arg!] as [string, string];
-})));
-
 const _num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const _int = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const _strs = (v: unknown, n: number | null = null): boolean => Array.isArray(v) && v.every((y) => typeof y === "string") && (n === null || v.length === n);
@@ -287,7 +275,6 @@ export const SPEC_OK: Record<string, (v: any) => boolean> = {
     && (v.placement === undefined || v.placement === "title" || v.placement === "corner")
     && ((v.placement ?? "title") === "corner" ? (v.text !== undefined || v.num !== undefined) : v.text !== undefined)),
   accentBar: (v) => isDict(v) && ["left", "top"].includes(v.side) && _color(v.color) && Object.keys(v).every((k) => k === "side" || k === "color"),
-  raw: (v) => isDict(v) && Object.keys(v).length > 0,
   themeColors: (v) => isDict(v) && Object.entries(v).every(([k, c]) => THEME_COLOR_KEYS.includes(k) && typeof c === "string" && HEX6.test(c)),
   themeVariants: (v) => list(v) && v.every((x) => isDict(x) && Object.keys(x).every((k) => ["pageLayout", "tone", "backgroundColor"].includes(k))
     && has(TONES, x.tone ?? "dark") && typeof (x.pageLayout ?? "") === "string" && (x.backgroundColor === undefined || _color(x.backgroundColor))),
@@ -363,7 +350,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
     "## デッキ", "deck: " + keys(SPEC_DECK), "", "## ページ（type。省くと page）"];
   lines.push(...Object.entries(SPEC_PAGE).map(([k, v]) => `${k}: ${keys(v, k)}`));
   lines.push("", "## 部品（type）", "どの部品にも: id（矢印の from・to で指す）、w（幅 in）、h（高さ in。row・stack・grid・gantt・list と icon・num・arrow は書かない）。"
-    + "x・y は frame の中だけ。raw は形の外の書き方（lint が要確認に出す）");
+    + "x・y は frame の中だけ");
   lines.push(...Object.entries(SPEC_EL).map(([k, v]) => `${k}: ${keys(v, k)}`));
   lines.push("  table の rows のセル（記法つきの文字か {…}）: " + keys(TABLE_CELL, "cell"), "  list の items の項目（記法つきの文字か {…}）: " + keys(LIST_ITEM, "item"), "  gantt の rows: " + keys(GANTT_ROW),
     "  gantt の bars: " + keys(GANTT_BAR), "  gantt の marks: " + keys(GANTT_MARK), "  bars の items の項目: " + keys(BARS_ITEM, "bitem"), "  bars の lineChart: " + keys(BARS_LINE), "  bars の threshold: " + keys(BARS_THRESHOLD),
@@ -375,7 +362,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
   return briefRoleColors(lines.join("\n"));
 }
 
-const NO_SIZE_ = ["icon", "num", "arrow"], NO_H_ = ["row", "stack", "grid", "gantt", "list", "flow"], NO_ESC_ = ["row", "stack", "grid", "frame", "flow", "list"];
+const NO_SIZE_ = ["icon", "num", "arrow"], NO_H_ = ["row", "stack", "grid", "gantt", "list", "flow"];
 
 /** 書く形の JSON Schema（kumu schema が出す）。extra は composer の部品（新しい部品と、今の部品に足したキー） */
 export function specSchema(extra: Record<string, Schema> = {}): Obj {
@@ -428,7 +415,6 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
     takeaway: { anyOf: [{ type: "string" }, { type: "object", properties: { text: { type: "string" }, subtitle: { type: "string" }, shape: { enum: [...RECT_SHAPES], description: "帯の輪郭（既定は round-rectangle）" } }, required: ["text"], additionalProperties: false }] },
     kicker: { anyOf: [{ type: "string" }, { type: "object", properties: { text: { type: "string", minLength: 1 }, num: { type: "string", minLength: 1 }, placement: { enum: ["title", "corner"] } }, additionalProperties: false,
       if: { properties: { placement: { const: "corner" } }, required: ["placement"] }, then: { anyOf: [{ required: ["text"] }, { required: ["num"] }] }, else: { required: ["text"] } }] },
-    raw: { type: "object", description: "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）" },
     themeColors: { type: "object", properties: Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, { type: "string", pattern: "^[0-9A-Fa-f]{6}$" }])), additionalProperties: false,
       description: "役割の名前 → 6 桁の色（# は付けない）。書かない役割は navy の色、テーマに入れない色は既定の値" },
     themeVariants: { type: "array", items: { type: "object", properties: {
@@ -488,9 +474,7 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
     }
     return { type: "object", properties: props, required: [...(needType ? ["type"] : []), ...Object.keys(need)], additionalProperties: false };
   };
-  const defs: Obj = Object.fromEntries(Object.entries(SPEC_EL).map(([k, v]) => [`el_${k}`, obj(k, v, {
-    ...Object.fromEntries(Object.entries(_GEO).filter(([g]) => !(NO_SIZE_.includes(k) && (g === "w" || g === "h")) && !(NO_H_.includes(k) && g === "h"))),
-    ...(NO_ESC_.includes(k) ? {} : _ESC) })]));
+  const defs: Obj = Object.fromEntries(Object.entries(SPEC_EL).map(([k, v]) => [`el_${k}`, obj(k, v, Object.fromEntries(Object.entries(_GEO).filter(([g]) => !(NO_SIZE_.includes(k) && (g === "w" || g === "h")) && !(NO_H_.includes(k) && g === "h"))))]));
   const exclusiveMarks = ["icon", "num", "image"].flatMap((a, i, ks) => ks.slice(i + 1).map((b) => ({ not: { required: [a, b] } })));
   defs.el_card.allOf = exclusiveMarks;
   const bodies = ["code", "src", "json"];
@@ -517,66 +501,4 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
   const root = (ref: string, k8s: string): Obj => ({ allOf: [{ $ref: `#/$defs/${ref}` }], properties: { kind: { const: k8s } }, required: ["apiVersion", "kind"] });
   return schemaRoleColors({ $schema: "https://json-schema.org/draft/2020-12/schema", $id: `https://github.com/mats16/kumu/${API_VERSION}`, title: `kumu のページ（${API_VERSION}）`,
     anyOf: [root("deck", "deck"), root("page", "page"), root("element", "element"), root("theme", "theme")], $defs: defs });
-}
-
-export const SPEC_OUT = "JSON の形の外の書き方（raw）";
-
-/** raw に書いた Deck の引数 k を書ける、形のキー。なければ undefined。 */
-export const specPromoted = (kind: unknown, k: string): string | undefined => SPEC_PROMOTED.get(`${kind}\0${k}`);
-
-/** Deck の配置の値 → 形の値 */
-export const DECK_ENUM: Record<string, string> = { START: "left", CENTER: "center", END: "right", TOP: "top", MIDDLE: "middle", BOTTOM: "bottom" };
-
-/** raw に書いた Deck の値 v を、形のキー key の値に直す。形の型に合わなければ null。 */
-export function specFromDeck(kind: unknown, key: string, v: unknown): unknown {
-  if (key === "headerRows" && typeof v === "boolean") v = Number(v);
-  if (key === "columnAlign" && Array.isArray(v)) v = v.map((a) => typeof a === "string" && has(DECK_ENUM, a) ? DECK_ENUM[a] : a);
-  if ((key === "align" || key === "valign") && typeof v === "string") v = has(DECK_ENUM, v) ? DECK_ENUM[v] : v;
-  else if (key === "shape" && typeof v === "string") v = v.toLowerCase().replaceAll("_", "-");
-  else if (COLOR_KEYS.has(key) && typeof v === "string" && !_color(v)) v = COLOR_NAMES.find((n) => COLOR_VALUE[n] === v) ?? v; // "DARK1" → "NAVY"
-  const [need, opt] = typeof kind === "string" && has(SPEC_EL, kind) ? SPEC_EL[kind]! : [{}, {}];
-  const all: FieldMap = { ...need, ...opt, ..._GEO };
-  const ty = has(all, key) ? all[key] : undefined;
-  return ty && specOk(v, ty) ? v : null;
-}
-
-/** spec_out_hits に要るデッキの値。 */
-export type EscDeck = { slides: string[]; specEsc: [string, string, string][] };
-
-/** 形の外の書き方（raw）を、lint の要確認の行にする。 */
-export function specOutHits(deck: EscDeck): string[] {
-  const pages = new Map(deck.slides.map((s, i) => [s, i + 1]));
-  return deck.specEsc.map(([sid, loc, key]) => {
-    const at = key.indexOf(".raw.");
-    const [t, k] = at < 0 ? [key, ""] : [key.slice(0, at), key.slice(at + 5)];
-    const p = specPromoted(t, k);
-    const hint = p ? `。形の ${p} で書ける（kumu upgrade で書き換える）` : "。ほかの資料でも要るなら、形に足す提案にする";
-    return `p${pages.get(sid)}: ${key}（${loc}）${hint}`;
-  });
-}
-
-/** raw のうち、形のキーで書ける値を昇格する。描画の同一性と保存は呼ぶ側で確かめる。 */
-export function specPromoteRaw(o: unknown): number {
-  let n = 0;
-  const walk = (x: unknown): void => {
-    if (Array.isArray(x)) {
-      x.forEach(walk);
-      return;
-    }
-    if (!isDict(x)) return;
-    const raw = x.raw;
-    for (const k of isDict(raw) ? Object.keys(raw) : []) {
-      const key = specPromoted(x.type, k);
-      const v = key ? specFromDeck(x.type, key, raw[k]) : null;
-      if (key && !(key in x) && v !== null) {
-        x[key] = COLOR_KEYS.has(key) && typeof v === "string" ? colorToRole(v, key) : v;
-        delete raw[k];
-        n++;
-      }
-    }
-    if (isDict(raw) && !Object.keys(raw).length) delete x.raw;
-    for (const k of ["body", "items", "pages"]) walk(x[k]);
-  };
-  walk(o);
-  return n;
 }

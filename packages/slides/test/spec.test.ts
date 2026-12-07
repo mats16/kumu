@@ -17,7 +17,7 @@ import { showValue } from "@kumu/core/schema";
 import { layoutDefs } from "../src/layouts.ts";
 import { themeColorsFromRoles } from "../src/spec/colors.ts";
 import { matchFx } from "./fixtures.ts";
-import { specBrief, specFromDeck, specOutHits, specSchema, specPromoteRaw, type Obj } from "../src/spec/schema.ts";
+import { specBrief, specSchema, type Obj } from "../src/spec/schema.ts";
 
 const root = join(import.meta.dir, "../../..");
 // 見本は API に渡す dict の NaN・Infinity も書く（JSON にない値なので、そのままの字で書いて読む）
@@ -38,7 +38,6 @@ class FakeDeck implements SpecDeck {
   anchor: string | null = null;
   resolved: Obj[] = [];
   specIndex: Record<string, [string, string][]> = {};
-  specEsc: [string, string, string][] = [];
   readFiles: string[] = [];
   pageFiles: Record<string, string> = {};
   pageBases: Record<string, string> = {};
@@ -180,7 +179,7 @@ describe("cases", () => {
         process.chdir(cwd);
       }
       const got = { ok: error === null, error, warnings: d.warnings.map(norm),
-        ...(error === null ? { resolved: JSON.parse(norm(JSON.stringify(d.resolved))), index: d.slides.map((s) => d.specIndex[s] ?? []), hits: specOutHits(d), page_names: Object.keys(d.pageNames).sort() } : {}) };
+        ...(error === null ? { resolved: JSON.parse(norm(JSON.stringify(d.resolved))), index: d.slides.map((s) => d.specIndex[s] ?? []), page_names: Object.keys(d.pageNames).sort() } : {}) };
       if (WRITE) {
         for (const k of ["ok", "error", "warnings", "resolved", "index", "hits", "page_names"]) delete c[k];
         Object.assign(c, got);
@@ -203,20 +202,6 @@ test("spec_where", () => {
 
 test("bar_ticks", () => {
   for (const [t, over, want] of misc.ticks) expect(barTicks(t, over)).toEqual(want);
-});
-
-test("spec_from_deck", () => {
-  for (const row of misc.from_deck) {
-    if (WRITE) row[3] = specFromDeck(row[0], row[1], row[2]);
-    expect(specFromDeck(row[0], row[1], row[2])).toEqual(row[3]);
-  }
-});
-
-test("upgrade は raw の値を形のキーに移す", () => {
-  const value = parseJson(misc.upgrade.in);
-  const n = specPromoteRaw(value), out = JSON.stringify(value, null, 1) + "\n";
-  if (WRITE) Object.assign(misc.upgrade, { n, out });
-  expect([n, out]).toEqual([misc.upgrade.n, misc.upgrade.out]);
 });
 
 test("値の書き方と丸め", () => {

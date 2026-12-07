@@ -81,8 +81,7 @@
      "h": 3.6,
      "borderColor": "ON_INVERSE_MUTED",
      "dash": true,
-     "shape": "round-rectangle",
-     "raw": {"radius": 0.12}
+     "shape": "round-rectangle"
     },
     {
      "type": "text",

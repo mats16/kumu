@@ -86,7 +86,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -214,7 +214,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -251,7 +251,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（icon）: 知らないキー w（書けるもの: type・icon・size・color・id・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（icon）: 知らないキー w（書けるもの: type・icon・size・color・id。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -482,7 +482,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -565,7 +564,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -632,7 +630,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -1204,7 +1201,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.raw: text の引数にない foo（書けるもの: x・y・w・h・parts・size・color・bold・align・valign・spacing・fill・line・bullets・kind・fit・radius・edge・pad・gap・dash・weight・mono・wide）",
+  "error": "spec.body[0]（text）: 知らないキー raw（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -1231,73 +1228,9 @@
     }
    ]
   },
-  "ok": true,
-  "error": null,
-  "warnings": [],
-  "resolved": [
-   {
-    "type": "page",
-    "loc": "spec",
-    "title": "見出し",
-    "els": [
-     {
-      "call": "text",
-      "loc": "spec.body[0]",
-      "x": 0.6,
-      "y": 1.62,
-      "w": 12.13,
-      "h": 0.2033,
-      "parts": "文字",
-      "line": null,
-      "bullets": false,
-      "edge": true,
-      "valign": "TOP",
-      "dash": false,
-      "weight": null,
-      "size": 11,
-      "color": "ACCENT5",
-      "align": "START",
-      "mono": false,
-      "fill": null,
-      "kind": "ELLIPSE",
-      "gap": 4
-     },
-     {
-      "call": "box",
-      "loc": "spec.body[1]",
-      "x": 0.6,
-      "y": 2.1233,
-      "w": 12.13,
-      "h": 1,
-      "fill": "LIGHT2",
-      "line": null,
-      "dash": false,
-      "weight": null,
-      "kind": "CAN"
-     }
-    ]
-   }
-  ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [
-   "p1: text.raw.kind（spec.body[0]）。形の shape で書ける（kumu upgrade で書き換える）",
-   "p1: text.raw.gap（spec.body[0]）。形の paragraphSpacing で書ける（kumu upgrade で書き換える）",
-   "p1: text.raw.color（spec.body[0]）。形の color で書ける（kumu upgrade で書き換える）",
-   "p1: box.raw.fill（spec.body[1]）。形の backgroundColor で書ける（kumu upgrade で書き換える）",
-   "p1: box.raw.kind（spec.body[1]）。形の shape で書ける（kumu upgrade で書き換える）"
-  ],
-  "page_names": []
+  "ok": false,
+  "error": "spec.body[0].raw.color: 色 \"SUB\" は書けない（古い名前。MUTED と書く）（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "warnings": []
  },
  {
   "name": "table colspan over",
@@ -1786,7 +1719,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -2317,7 +2249,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3227,7 +3158,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3493,7 +3423,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3783,7 +3712,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -4040,7 +3968,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -4476,7 +4403,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -5039,7 +4965,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -5547,7 +5472,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -5791,7 +5715,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -6044,7 +5967,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -6904,7 +6826,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -7185,7 +7106,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -7401,7 +7321,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -7653,7 +7572,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -8370,7 +8288,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -8501,7 +8418,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9030,7 +8946,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9548,7 +9463,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9706,7 +9620,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9975,7 +9888,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10137,7 +10049,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10253,7 +10164,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10370,7 +10280,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10514,7 +10423,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10654,7 +10562,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10821,7 +10728,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11030,7 +10936,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11404,7 +11309,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11471,7 +11375,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11549,7 +11452,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11696,7 +11598,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11837,7 +11738,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11920,7 +11820,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12014,7 +11913,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12106,7 +12004,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12220,7 +12117,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12333,7 +12229,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12572,7 +12467,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12968,7 +12862,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13103,7 +12996,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13329,7 +13221,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13438,7 +13329,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13558,7 +13448,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13679,7 +13568,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13754,7 +13642,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13936,7 +13823,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14016,7 +13902,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14118,7 +14003,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14163,7 +14047,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14295,7 +14178,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": [
    "p1",
    "p2"
@@ -14403,7 +14285,7 @@
   "name": "file bad json ok_escapes.json",
   "src": "ok_escapes.json",
   "ok": false,
-  "error": "ok_escapes.json.body[0]（text）: 知らないキー size, __proto__（近いもの: fontSize。書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "ok_escapes.json.body[0]（text）: 知らないキー size, __proto__（近いもの: fontSize。書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -14465,7 +14347,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14523,7 +14404,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14578,7 +14458,6 @@
     ]
    ]
   ],
-  "hits": [],
   "page_names": []
  },
  {

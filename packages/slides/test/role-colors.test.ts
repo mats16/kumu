@@ -9,7 +9,6 @@ import { toSvg, type TextFrame } from "../src/svg.ts";
 import { specSchema } from "../src/spec/schema.ts";
 import { ROLE_COLOR_NAMES } from "../src/spec/colors.ts";
 import { readTheme } from "../src/theme.ts";
-import { upgradeRaw } from "../src/upgrade.ts";
 
 const root = join(import.meta.dir, "../../..");
 const opts = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: [join(root, "fixtures/assets")] };
@@ -19,35 +18,6 @@ const copy = () => {
   return d;
 };
 const internalOnly = COLOR_NAMES.filter((n) => !ROLE_COLOR_NAMES.includes(n));
-
-test("帯の raw 引数は upgrade で書き換えず、要求を保つ", async () => {
-  const d = mkdtempSync(join(tmpdir(), "kumu-edge-upgrade-")), file = join(d, "page.json");
-  for (const edge of ["left", "top"]) {
-    const raw = { edge, edge_color: "RED" }; // raw の中は Deck の引数なので、中の名前のまま
-    const page = { apiVersion: "slides/v1", kind: "page", title: "帯", body: [
-      { type: "card", text: "本文", raw },
-      { type: "card", num: 1, text: "印つき", raw },
-    ] };
-    const source = JSON.stringify(page);
-    writeFileSync(file, source);
-    const before = await loadDeck(file, opts);
-    expect(await upgradeRaw([file], opts, () => {})).toBe(0);
-    expect(readFileSync(file, "utf8")).toBe(source);
-    expect((await loadDeck(file, opts)).requests).toEqual(before.requests);
-  }
-});
-
-test("raw の色を昇格すると、使い方の名前で書く", async () => {
-  const d = mkdtempSync(join(tmpdir(), "kumu-shared-upgrade-")), file = join(d, "page.json");
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "既存の色", body: [
-    { type: "card", text: "本文", raw: { fill: "PANEL", line: "RULE" } },
-    { type: "text", text: "文字", raw: { color: "RED" } },
-  ] }));
-  const before = await loadDeck(file, opts);
-  expect(await upgradeRaw([file], opts, () => {})).toBe(3);
-  expect(JSON.parse(readFileSync(file, "utf8")).body).toEqual([{ type: "card", text: "本文", backgroundColor: "PANEL", borderColor: "RULE" }, { type: "text", text: "文字", color: "ACCENT" }]);
-  expect((await loadDeck(file, opts)).requests).toEqual(before.requests);
-});
 
 for (const theme of ["navy", "white", "blue"])
   test(`見本は古い色の名前を使わず、期待値と同じ要求になる（${theme}）`, async () => {
@@ -179,24 +149,17 @@ test("入れ子でも棒の強調と見込みを保ち、元の chart 単位の�
   }
 });
 
-test("記法と raw の上書き後の文字サイズで、文字を横切る矢印を警告する", async () => {
+test("記法で変えた文字サイズで、文字を横切る矢印を警告する", async () => {
   for (const [extra, crosses] of [
     [{ fontSize: 36 }, true],
     [{ fontSize: 36, text: "{11:文字文字文字文字}" }, false],
-    [{ fontSize: 36, raw: { size: 11 } }, false],
     [{ fontSize: 11, text: "{36:文字文字文字文字}" }, true],
-    [{ fontSize: 11, raw: { size: 36 } }, true],
-    [{ fontSize: 36, raw: { parts: [["文字文字文字文字", { size: 11 }]] } }, false],
     [{ fontSize: 36, text: "{11:文字文字}文字文字" }, true],
     [{ fontSize: 36, text: "{11:文字文字}<br>{11:文字文字}" }, false],
-    [{ fontSize: 11, raw: { align: "CENTER" } }, true],
-    [{ fontSize: 11, raw: { x: 2 } }, true],
-    [{ fontSize: 11, raw: { fill: "PANEL" } }, true],
+    [{ fontSize: 11, align: "center" }, true],
+    [{ fontSize: 11, backgroundColor: "PANEL" }, true],
     [{ fontSize: 36, text: "iiiiiiiiii", mono: true }, true],
-    [{ fontSize: 36, text: "iiiiiiiiii", mono: true, raw: { mono: false } }, false],
     [{ fontSize: 36, text: "- 文字文字" }, true],
-    [{ fontSize: 36, text: "文字文字", raw: { bullets: true } }, true],
-    [{ fontSize: 36, raw: { align: "JUSTIFIED" } }, true],
   ] as const) {
     const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "t", body: [
       { type: "frame", h: 3, items: [
@@ -223,25 +186,22 @@ test("描かない空文字は矢印を遮らず、塗り・枠線のある空�
   const source = (items: object[]) => ({ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "frame", h: 3, items }] });
   const arrow = { type: "arrow", from: [0.3, 0], to: [0.3, 2] };
   const baseline = await loadDeck(source([arrow]), opts);
-  for (const extra of [
-    { text: "" }, { text: "- " }, { text: "", raw: { align: "JUSTIFIED" } },
-    { raw: { parts: "", bullets: true } }, { raw: { parts: [], align: "JUSTIFIED" } },
-    { raw: { parts: [["", { size: 36 }]], bullets: true, align: "JUSTIFIED" } },
-  ]) for (const paint of [{}, { backgroundColor: "PANEL" }, { borderColor: "RULE" }]) {
-    const painted = Object.keys(paint).length > 0;
-    const l = await loadDeck(source([
-      { type: "text", text: "本文", fontSize: 36, x: 0, y: 0.5, w: 5, h: 0.8, ...extra, ...paint }, arrow,
-    ]), opts);
-    expect(l.deck.warnings.some((w: string) => w.includes("items[0]") && w.includes("items[1]"))).toBe(painted);
-    if (!painted) expect(l.requests).toEqual(baseline.requests);
-  }
+  for (const extra of [{ text: "" }, { text: "- " }, { text: "", align: "center" }])
+    for (const paint of [{}, { backgroundColor: "PANEL" }, { borderColor: "RULE" }]) {
+      const painted = Object.keys(paint).length > 0;
+      const l = await loadDeck(source([
+        { type: "text", fontSize: 36, x: 0, y: 0.5, w: 5, h: 0.8, ...extra, ...paint }, arrow,
+      ]), opts);
+      expect(l.deck.warnings.some((w: string) => w.includes("items[0]") && w.includes("items[1]"))).toBe(painted);
+      if (!painted) expect(l.requests).toEqual(baseline.requests);
+    }
 });
 
 test("段落の寄せ・箇条書き・折り返しを組み合わせても、描いた文字を横切る線を見落とさない", async () => {
-  for (const align of ["START", "CENTER", "END", "JUSTIFIED"]) for (const bullets of [false, true])
+  for (const align of ["left", "center", "right"]) for (const bullets of [false, true])
     for (const s of ["文字文字", "文字".repeat(16), "文字文字\n文字", "文字文字<br>文字", "文字😀文字"]) {
       const text = { type: "text", text: bullets ? "- " + s.replaceAll("\n", "\n- ") : s,
-        fontSize: 36, x: 0, y: 0.5, w: 5, h: 2.5, raw: { align } };
+        fontSize: 36, x: 0, y: 0.5, w: 5, h: 2.5, align };
       const source = (items: object[]) => ({ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "frame", h: 4, items }] });
       const before = await loadDeck(source([text]), opts);
       const placed = before.deck.resolved[0]!.els.find((e: any) => e.call === "text" && e.loc.endsWith("items[0]"))!;

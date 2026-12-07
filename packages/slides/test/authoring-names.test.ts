@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { loadDeck } from "../src/engine.ts";
 import { themeFrom, themePages, readTheme } from "../src/theme.ts";
-import { specPromoteRaw } from "../src/spec/schema.ts";
 
 const opts = { copyright: "c", run: "r0" };
 const page = (body: object[]) => loadDeck({ apiVersion: "slides/v1", kind: "page", title: "t", body }, opts);
@@ -63,20 +62,4 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
     expect(() => readTheme(file)).toThrow(error);
   }
-});
-
-test("raw の昇格は title・paragraphSpacing・columnAlign・整数 headerRows を書き、要求を保つ", async () => {
-  const body: Record<string, any>[] = [
-    { type: "card", text: "本文", h: 1.5, raw: { head: "見出し", head_size: 14 } },
-    { type: "text", text: "a\nb", h: 1, raw: { gap: 4 } },
-    { type: "table", rows: [["a", "b"]], raw: { header: true, align: ["left", "right"] } },
-  ];
-  const before = await page(body), changed = structuredClone(body);
-  expect(specPromoteRaw({ body: changed })).toBe(5);
-  expect(changed).toEqual([
-    { type: "card", text: "本文", h: 1.5, title: "見出し", titleFontSize: 14 },
-    { type: "text", text: "a\nb", h: 1, paragraphSpacing: 4 },
-    { type: "table", rows: [["a", "b"]], headerRows: 1, columnAlign: ["left", "right"] },
-  ]);
-  expect((await page(changed)).requests).toEqual(before.requests);
 });

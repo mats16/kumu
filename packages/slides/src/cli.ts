@@ -25,7 +25,6 @@ import { lint, locate, type Diagnostic } from "./lint.ts";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "./spec/files.ts";
 import { nearKey, specBrief, specSchema } from "./spec/schema.ts";
-import { upgradeRaw } from "./upgrade.ts";
 import type { Presentation } from "./svg.ts";
 import { deckTheme, loadTheme, wsTheme, type Dict } from "./theme.ts";
 
@@ -47,7 +46,6 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --base64 はファイルを書かず、[{page, mimeType, data}] を返す（画像を MCP・SDK のツールで返す経路だけ）
     html <deck.json> --out <フォルダ>         JSON・JS・書体を埋め込んだ index.html を 1 つ書く
     serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
-    upgrade <ファイル>…                       raw を形のキーに書き換える（組む要求が変わらなければ保存）
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
     new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
     plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）
@@ -61,7 +59,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  文字の外の画素の割合も出す（large だけ）
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。upgrade は --fonts を除いて受け、schema は --composer だけ。
+  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。schema は --composer だけ。
   括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
@@ -91,7 +89,6 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
   serve: ["--port", "--no-open", ...COMPILE],
-  upgrade: COMPILE.filter((k) => k !== "--fonts"), // 行を決めないので書体を読まない
   new: COMPILE,
   plan: COMPILE,
   build: ["--force", ...COMPILE],
@@ -397,9 +394,6 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     case "serve":
       return serve(a);
-    case "upgrade":
-      need(a, 2);
-      return out(`${await upgradeRaw(a.pos.slice(1), loadOpts(a), (s) => console.error(s))} か所を書き換えた`);
     case "new": {
       need(a, 4);
       const [, folder, name, file] = a.pos as [string, string, string, string];

@@ -24,7 +24,7 @@ function walk(o: unknown, f: (c: string, key: string, loc: string, origin?: Sour
   const out: Obj = Object.fromEntries(Object.entries(o as Obj).map(([k, v]) => {
     const at = `${loc}.${k}`;
     const kOrigin = origin ? childOrigin(origin, k) : undefined;
-    if (k === "raw" || (k === "json" && (o as Obj).type === "code")) return [k, v];
+    if (k === "json" && (o as Obj).type === "code") return [k, v];
     if (COLOR_KEYS.has(k) && typeof v === "string") return [k, f(v, k, at, kOrigin)];
     if (k === "backgroundColors" && Array.isArray(v))
       return [k, v.map((x, i) => (Array.isArray(x) && typeof x[2] === "string"

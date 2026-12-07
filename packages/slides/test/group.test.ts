@@ -195,13 +195,6 @@ describe("spec", () => {
     return p?.startConnection ? [[p.startConnection.connectedObjectId, p.endConnection.connectedObjectId] as [string, string]] : [];
   });
 
-  for (const inner of [0, 0.2])
-    test(`box.raw.inner（${inner}）を読み込める`, async () => {
-      const { reqs, g } = await load([{ type: "box", w: 3, h: 1, raw: { inner } }]);
-      const frames = reqs.filter((r) => r.createShape && g.at.get(r.createShape.objectId)?.[2] === 3 - 2 * inner);
-      expect(frames.length).toBeGreaterThan(0);
-    });
-
   for (const [mark, v] of [["icon", "tabler:database"], ["num", 1], ["image", "asset:gcp/bigquery.png"]] as const)
     test(`印のあるカード（${mark}）: 背景・印・見出し・本文が 1 つのグループに入り、矢印はカードのつなぎ先につなぐ`, async () => {
       const { reqs, g } = await load([{ type: "row", items: [

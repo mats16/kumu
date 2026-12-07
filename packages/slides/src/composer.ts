@@ -2,7 +2,7 @@
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は composer によらない。
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
-import { NO_ESC, NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
+import { NO_H, NO_SIZE, ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "./consts.ts";
 import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specOk, SPEC_TYPES, type FieldMap, type FieldType, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "./theme.ts";
@@ -17,8 +17,7 @@ type Value<T> = T extends "string" | "markup" ? string : T extends "color" ? Rol
   : T extends "boolean" ? boolean
   : T extends "stringOrNumber" | "stringOrInteger" ? string | number
   : T extends "width" ? number | "fit" : T extends readonly (infer U)[] ? U : unknown;
-type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO_SIZE)[number] ? {} : { w?: K extends "tag" ? number | "fit" : number } & (K extends (typeof NO_H)[number] ? {} : { h?: number }))
-  & (K extends (typeof NO_ESC)[number] ? {} : { raw?: Record<string, unknown> });
+type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO_SIZE)[number] ? {} : { w?: K extends "tag" ? number | "fit" : number } & (K extends (typeof NO_H)[number] ? {} : { h?: number }));
 type Builtin<K extends keyof SpecEl> = { type: K } & { -readonly [k in keyof SpecEl[K][0]]: Value<SpecEl[K][0][k]> } & { -readonly [k in keyof SpecEl[K][1]]?: Value<SpecEl[K][1][k]> } & Common<K>;
 /** 組み込みの部品だけの ElementJson。expand が新しく書く部品に satisfies で付けると、キーの書き間違い（fontSzie）を tsc が止める。
  * 返り値の型にはしない: 継いだ composer が使うキーを付けて返すこともあるため */
@@ -167,7 +166,7 @@ function check(d: unknown, seen: Set<unknown>): asserts d is Composer {
         const near = typeof ty === "string" ? (ty === "md" ? "markup" : nearKey(ty, Object.keys(SCHEMA_TYPES))) : undefined;
         fail(name, `${at}.schema の ${k}: ${JSON.stringify(ty)} は型の名前ではない（${near ? `近いもの: ${near}。` : ""}型は ${Object.keys(SCHEMA_TYPES).join("・")} か、選ぶ値の並び（["info", "warn"]））`);
       }
-      if (k === "type" || has(_GEO, k) || k === "raw") fail(name, `${at}.schema の ${k}: type・id・x・y・w・h・raw は共通の側が決めるので書かない`);
+      if (k === "type" || has(_GEO, k)) fail(name, `${at}.schema の ${k}: type・id・x・y・w・h は共通の側が決めるので書かない`);
       if (has(SPEC_EL, t) && (has(SPEC_EL[t]![0], k) || has(SPEC_EL[t]![1], k))) fail(name, `${at}.schema の ${k}: ${t} にもとからあるキーは書かない`);
     }
     if (has(SPEC_EL, t) && el.schema.required && Object.keys(el.schema.required).length) fail(name, `${at}.schema: 今の部品に足すキーは optional に書く（今の JSON が書けなくなるため）`);

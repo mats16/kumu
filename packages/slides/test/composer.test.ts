@@ -207,7 +207,7 @@ test("型の名前と組み込みの部品のキーは tsc でも確かめ、継
     },
   } satisfies Composer;
   expect(Object.keys(typed.components)).toEqual(["callout", "oops", "legacy"]);
-  ({ type: "text", text: "a", fontSize: 12, w: 2, raw: { zebra: false } }) satisfies BuiltinElementJson;
+  ({ type: "text", text: "a", fontSize: 12, w: 2 }) satisfies BuiltinElementJson;
   ({ type: "frame", items: [], h: 1 }) satisfies BuiltinElementJson;
   ({ type: "text", text: "a", align: "center", valign: "middle", shape: "round-rectangle", backgroundColor: "ACCENT" }) satisfies BuiltinElementJson;
   ({ type: "num", num: 1, size: "xsmall", shape: "round-rectangle" }) satisfies BuiltinElementJson;

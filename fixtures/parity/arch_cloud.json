@@ -63,8 +63,7 @@
      "w": 6.001,
      "h": 2.85,
      "backgroundColor": "PANEL",
-     "shape": "round-rectangle",
-     "raw": {"radius": 0.1}
+     "shape": "round-rectangle"
     },
     {
      "type": "text",
@@ -173,8 +172,7 @@
      "w": 2.784,
      "h": 4.75,
      "backgroundColor": "INVERSE",
-     "shape": "round-rectangle",
-     "raw": {"radius": 0.12}
+     "shape": "round-rectangle"
     },
     {
      "type": "text",

@@ -106,8 +106,7 @@
     "align": "START",
     "mono": false,
     "fill": "LIGHT2",
-    "pad": 0.2,
-    "radius": 0.15
+    "pad": 0.2
    },
    {
     "call": "text",
@@ -226,8 +225,7 @@
     "mono": false,
     "fill": "LIGHT2",
     "bold": false,
-    "pad": 0.2,
-    "radius": 0.2
+    "pad": 0.2
    },
    {
     "call": "text",
@@ -2036,8 +2034,7 @@
     "line": "ACCENT5",
     "dash": true,
     "weight": 1,
-    "kind": "ROUND_RECTANGLE",
-    "radius": 0.15
+    "kind": "ROUND_RECTANGLE"
    },
    {
     "call": "text",

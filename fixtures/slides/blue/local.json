@@ -1349,8 +1349,8 @@
             }
            },
            "transform": {
-            "scaleX": 0.0914,
-            "scaleY": 0.0914,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
             "translateX": 548640,
             "translateY": 2942631,
             "unit": "EMU"
@@ -1384,9 +1384,9 @@
             }
            },
            "transform": {
-            "scaleX": 0.0914,
-            "scaleY": 0.0914,
-            "translateX": 3788634,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
+            "translateX": 3880074,
             "translateY": 2942631,
             "unit": "EMU"
            },
@@ -1419,10 +1419,10 @@
             }
            },
            "transform": {
-            "scaleX": 0.0914,
-            "scaleY": 0.0914,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
             "translateX": 548640,
-            "translateY": 3458261,
+            "translateY": 3549701,
             "unit": "EMU"
            },
            "shape": {
@@ -1454,10 +1454,10 @@
             }
            },
            "transform": {
-            "scaleX": 0.0914,
-            "scaleY": 0.0914,
-            "translateX": 3788634,
-            "translateY": 3458261,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
+            "translateX": 3880074,
+            "translateY": 3549701,
             "unit": "EMU"
            },
            "shape": {
@@ -1489,9 +1489,9 @@
             }
            },
            "transform": {
-            "scaleX": 1.08,
+            "scaleX": 1.1105,
             "scaleY": 0.2633,
-            "translateX": 685800,
+            "translateX": 640080,
             "translateY": 2942631,
             "unit": "EMU"
            },
@@ -1525,9 +1525,9 @@
            },
            "transform": {
             "scaleX": 1.1714,
-            "scaleY": 0.1719,
+            "scaleY": 0.2024,
             "translateX": 548640,
-            "translateY": 3079791,
+            "translateY": 3034071,
             "unit": "EMU"
            },
            "shape": {
@@ -3012,8 +3012,8 @@
             }
            },
            "transform": {
-            "scaleX": 0.1219,
-            "scaleY": 0.1219,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
             "translateX": 3916375,
             "translateY": 4006809,
             "unit": "EMU"
@@ -3047,9 +3047,9 @@
             }
            },
            "transform": {
-            "scaleX": 0.1219,
-            "scaleY": 0.1219,
-            "translateX": 11274552,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
+            "translateX": 11457432,
             "translateY": 4006809,
             "unit": "EMU"
            },
@@ -3082,10 +3082,10 @@
             }
            },
            "transform": {
-            "scaleX": 0.1219,
-            "scaleY": 0.1219,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
             "translateX": 3916375,
-            "translateY": 4128699,
+            "translateY": 4311579,
             "unit": "EMU"
            },
            "shape": {
@@ -3117,10 +3117,10 @@
             }
            },
            "transform": {
-            "scaleX": 0.1219,
-            "scaleY": 0.1219,
-            "translateX": 11274552,
-            "translateY": 4128699,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
+            "translateX": 11457432,
+            "translateY": 4311579,
             "unit": "EMU"
            },
            "shape": {
@@ -3152,9 +3152,9 @@
             }
            },
            "transform": {
-            "scaleX": 2.4527,
+            "scaleX": 2.5137,
             "scaleY": 0.1626,
-            "translateX": 4099255,
+            "translateX": 4007815,
             "translateY": 4006809,
             "unit": "EMU"
            },
@@ -3188,9 +3188,9 @@
            },
            "transform": {
             "scaleX": 2.5746,
-            "scaleY": 0.0406,
+            "scaleY": 0.1016,
             "translateX": 3916375,
-            "translateY": 4189689,
+            "translateY": 4098249,
             "unit": "EMU"
            },
            "shape": {
@@ -28382,8 +28382,8 @@
             }
            },
            "transform": {
-            "scaleX": 0.701,
-            "translateX": 9372600,
+            "scaleX": 0.7315,
+            "translateX": 9326880,
             "translateY": 1627632,
             "unit": "EMU"
            },
@@ -28419,8 +28419,8 @@
             }
            },
            "transform": {
-            "scaleX": 0.701,
-            "translateX": 9372600,
+            "scaleX": 0.7315,
+            "translateX": 9326880,
             "translateY": 3822192,
             "unit": "EMU"
            },
@@ -28456,9 +28456,9 @@
             }
            },
            "transform": {
-            "scaleY": 0.6401,
+            "scaleY": 0.6706,
             "translateX": 9235440,
-            "translateY": 1764792,
+            "translateY": 1719072,
             "unit": "EMU"
            },
            "line": {
@@ -28493,9 +28493,9 @@
             }
            },
            "transform": {
-            "scaleY": 0.6401,
+            "scaleY": 0.6706,
             "translateX": 11612880,
-            "translateY": 1764792,
+            "translateY": 1719072,
             "unit": "EMU"
            },
            "line": {
@@ -28530,9 +28530,9 @@
             }
            },
            "transform": {
-            "scaleX": 0.0914,
-            "scaleY": 0.0914,
-            "translateX": 11338560,
+            "scaleX": 0.061,
+            "scaleY": 0.061,
+            "translateX": 11430000,
             "translateY": 1627632,
             "unit": "EMU"
            },
@@ -28572,9 +28572,9 @@
             }
            },
            "transform": {
-            "scaleX": -0.0914,
-            "scaleY": 0.0914,
-            "translateX": 9509760,
+            "scaleX": -0.061,
+            "scaleY": 0.061,
+            "translateX": 9418320,
             "translateY": 1627632,
             "unit": "EMU"
            },
@@ -28614,9 +28614,9 @@
             }
            },
            "transform": {
-            "scaleX": 0.0914,
-            "scaleY": -0.0914,
-            "translateX": 11338560,
+            "scaleX": 0.061,
+            "scaleY": -0.061,
+            "translateX": 11430000,
             "translateY": 3822192,
             "unit": "EMU"
            },
@@ -28656,9 +28656,9 @@
             }
            },
            "transform": {
-            "scaleX": -0.0914,
-            "scaleY": -0.0914,
-            "translateX": 9509760,
+            "scaleX": -0.061,
+            "scaleY": -0.061,
+            "translateX": 9418320,
             "translateY": 3822192,
             "unit": "EMU"
            },

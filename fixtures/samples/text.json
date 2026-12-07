@@ -4,7 +4,7 @@
   {"type": "text", "lineSpacing": 125, "paragraphSpacing": 4,
    "text": "**太字**、***赤の太字***、{20:大きな文字}、[外のリンク](https://docs.databricks.com/)、[構成図のページ](#diagram)へのリンク。`uv run` は地の文の書体のまま<br>段落の中の改行\n2 つ目の段落"},
   {"type": "row", "gap": 0.3, "items": [
-    {"type": "text", "text": "- 箇条書きの 1 つ目\n- 箇条書きの 2 つ目", "backgroundColor": "PANEL", "padding": 0.2, "raw": {"radius": 0.15}},
+    {"type": "text", "text": "- 箇条書きの 1 つ目\n- 箇条書きの 2 つ目", "backgroundColor": "PANEL", "padding": 0.2},
     {"type": "text", "text": "枠線だけの箱（点線）", "borderColor": "RULE", "dash": true, "borderWidth": 1, "align": "center", "valign": "middle"},
     {"type": "stack", "items": [
       {"type": "text", "text": "全体を太字にした補足", "bold": true, "fontSize": 12, "color": "MUTED", "align": "right"},
@@ -13,7 +13,7 @@
     {"type": "tag", "text": "GA", "w": "fit", "backgroundColor": "STAGE_GA"},
     {"type": "tag", "text": "Public Preview", "w": "fit", "backgroundColor": "STAGE_PUBLIC_PREVIEW"},
     {"type": "tag", "text": "uv run", "w": "fit", "mono": true},
-    {"type": "tag", "text": "左寄せの札", "align": "left", "padding": 0.2, "raw": {"radius": 0.2}, "bold": false, "fontSize": 12}]},
+    {"type": "tag", "text": "左寄せの札", "align": "left", "padding": 0.2, "bold": false, "fontSize": 12}]},
   {"type": "row", "gap": 0.12, "items": [
     {"type": "text", "text": "**準備**", "shape": "home-plate", "backgroundColor": "PANEL", "align": "center"},
     {"type": "text", "text": "**試し**", "shape": "chevron", "backgroundColor": "PANEL", "align": "center"},

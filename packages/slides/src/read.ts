@@ -1,6 +1,6 @@
 // 組むときに読むファイル（ページの JSON、コード、手元の画像、テーマ（とその画像）、asset）。
 // 呼ぶ側が中身を渡せば（useFiles）、ホストのファイルより先にそれを読む。ブラウザーでは渡したものしか読まない（host-browser.ts）。
-import { readFilePath, readFileSync, resolve, statSync } from "#host";
+import { readFilePath, readFileSync, realpathSync, resolve, statSync } from "#host";
 import { OdError } from "kumu-core/errors";
 
 let files = new Map<string, string | Uint8Array>();
@@ -36,6 +36,12 @@ export function textSource(p: string): { file: string; read(): string } {
 
 export function readText(p: string): string {
   return textSource(p).read();
+}
+
+/** 読み元を比べるための識別子。相対参照と診断に使う元のパスは変えず、仮想ファイルとディスクも混ぜない。 */
+export function fileIdentity(p: string): string {
+  const key = resolve(p);
+  return files.has(key) ? `files:${key}` : `host:${realpathSync.native(p)}`;
 }
 
 export function readJson(p: string): any {

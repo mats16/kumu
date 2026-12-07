@@ -56,7 +56,7 @@
      "type": "card",
      "backgroundColor": "PANEL",
      "title": "同じ種類を返す",
-     "text": "継いだ custom components、最後は組み込みの部品が受け取るので、書き換えは回り続けない"
+     "text": "継いだ composer、最後は組み込みの部品が受け取るので、書き換えは回り続けない"
     },
     {
      "type": "card",
@@ -67,5 +67,5 @@
    ]
   }
  ],
- "source": "[custom components の API の「How expand runs」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-custom-components/references/api.md)"
+ "source": "[composer の API の「How components.*.expand(e, ctx) runs」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
 }

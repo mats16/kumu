@@ -809,6 +809,13 @@
       "center"
      ]
     },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "箱の輪郭（既定は round-rectangle）"
+    },
     "id": {
      "type": "string",
      "description": "矢印の from・to で指す名前"
@@ -904,6 +911,13 @@
     "title": {
      "type": "string",
      "description": "ターミナルの窓の帯の文字。書くと上に信号の丸と帯を置き、「$ 」で始まる行をコマンドとして ON_INVERSE の太字に、ほかの行を出力として灰色にする"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "コードの箱の輪郭（既定は round-rectangle）"
     },
     "id": {
      "type": "string",
@@ -2234,6 +2248,13 @@
      "exclusiveMinimum": 0,
      "description": "今日の縦線の位置（1 が 1 列目の左端、1.5 が 1 列目の中ほど）"
     },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "ガントのバーの輪郭（既定は round-rectangle）"
+    },
     "id": {
      "type": "string",
      "description": "矢印の from・to で指す名前"
@@ -3112,7 +3133,61 @@
      "type": "string"
     },
     "kicker": {
-     "type": "string"
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "properties": {
+        "text": {
+         "type": "string",
+         "minLength": 1
+        },
+        "num": {
+         "type": "string",
+         "minLength": 1
+        },
+        "placement": {
+         "enum": [
+          "title",
+          "corner"
+         ]
+        }
+       },
+       "additionalProperties": false,
+       "if": {
+        "properties": {
+         "placement": {
+          "const": "corner"
+         }
+        },
+        "required": [
+         "placement"
+        ]
+       },
+       "then": {
+        "anyOf": [
+         {
+          "required": [
+           "text"
+          ]
+         },
+         {
+          "required": [
+           "num"
+          ]
+         }
+        ]
+       },
+       "else": {
+        "required": [
+         "text"
+        ]
+       }
+      }
+     ],
+     "description": "見出しの上の小さな見出し（\"文字\" か {\"text\": …, \"num\": …, \"placement\": \"title\"・\"corner\"}。corner は左上の角のタブ）"
     },
     "badges": {
      "type": "array",
@@ -3157,7 +3232,14 @@
       }
      },
      "minItems": 1,
-     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
     },
     "body": {
      "type": "array",
@@ -3178,6 +3260,13 @@
         },
         "subtitle": {
          "type": "string"
+        },
+        "shape": {
+         "enum": [
+          "rectangle",
+          "round-rectangle"
+         ],
+         "description": "帯の輪郭（既定は round-rectangle）"
         }
        },
        "required": [
@@ -3186,7 +3275,7 @@
        "additionalProperties": false
       }
      ],
-     "description": "ページの下の濃い帯に書く結論（\"文字\" か {\"text\": 結論, \"subtitle\": 補足}）"
+     "description": "ページの下の濃い帯に書く結論（\"文字\" か {\"text\": 結論, \"subtitle\": 補足, \"shape\": \"rectangle\"・\"round-rectangle\"}）"
     },
     "source": {
      "type": "string",
@@ -3360,7 +3449,14 @@
       }
      },
      "minItems": 1,
-     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
     },
     "subtitle": {
      "type": "string",
@@ -3541,7 +3637,14 @@
       }
      },
      "minItems": 1,
-     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
     },
     "subtitle": {
      "type": "string",
@@ -3804,7 +3907,14 @@
       }
      },
      "minItems": 1,
-     "description": "ページの右上（テーマの badgeSlot）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
     },
     "footer": {
      "type": "boolean",

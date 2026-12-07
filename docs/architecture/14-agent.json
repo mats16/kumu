@@ -17,8 +17,8 @@
     {
      "type": "card",
      "icon": "tabler:puzzle",
-     "title": "kumu-slides-custom-components",
-     "text": "チームの既定や会社の部品を components.ts に書き、見本のデッキで確かめる"
+     "title": "kumu-slides-composers",
+     "text": "チームの既定や会社の部品を composer.ts に書き、見本のデッキで確かめる"
     },
     {
      "type": "card",

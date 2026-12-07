@@ -8,6 +8,7 @@ const noFile = (p: string): never => {
 };
 export const readFileSync = (p: string, _enc?: "utf8"): never => noFile(p);
 export const statSync = (p: string): never => noFile(p);
+export const realpathSync = { native: (p: string): never => noFile(p) };
 export const writeFileSync = (p: string, _data: unknown): never => {
   throw new OdError(`ブラウザーではファイルに書かない: ${p}`);
 };

@@ -15,7 +15,7 @@ A library that compiles declarative slide JSON into both local SVG and Google Sl
 
 Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app only needs the library and the JSON. To show a deck that is already compiled, a page imports only `kumu/viewer` (`mountViewer`, `createRenderer`); `kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When building in Google Slides (`new`, `build`, `plan`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
-A slide deck that explains how to use kumu (write JSON, check it as images) and how it works (layout, line breaking, how SVG and Google Slides stay the same, and adding components with custom components) is at <https://mats16.github.io/kumu/>. It is built with this repository from [docs/architecture](docs/architecture/deck.json); see the [build and Pages setup instructions](docs/architecture/README.md).
+A slide deck that explains how to use kumu (write JSON, check it as images) and how it works (layout, line breaking, how SVG and Google Slides stay the same, and customizing composition with composers) is at <https://mats16.github.io/kumu/>. It is built with this repository from [docs/architecture](docs/architecture/deck.json); see the [build and Pages setup instructions](docs/architecture/README.md).
 
 ## Status
 
@@ -43,7 +43,7 @@ kumu is used mainly by AI agents (such as Claude Code). How to write, check and 
 | Skill | Use it to |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
-| [skills/kumu-slides-custom-components](skills/kumu-slides-custom-components/SKILL.md) | write team defaults and company components (custom components) as a typed components.ts and check them |
+| [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | choose a built-in composer (`default`, `sharp`), or write team defaults and company components in a typed `composer.ts` and check them |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.md, build it in Google Docs and check it with `check` |
 
 ```sh

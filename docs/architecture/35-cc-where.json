@@ -1,8 +1,8 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "custom components",
- "title": "組む前に JSON を書き換えるだけの custom components",
+ "kicker": "composer",
+ "title": "組む前に JSON を書き換えるだけの composer",
  "lead": "expand が足した部品を組み込みの部品に書き換え、そこから先は同じ道を通る",
  "body": [
   {
@@ -41,7 +41,7 @@
     {
      "type": "tag",
      "id": "x",
-     "text": "expand<br>components.ts",
+     "text": "expand<br>composer.ts",
      "x": 2.6,
      "y": 1.05,
      "w": 2,
@@ -120,8 +120,8 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "自動レイアウト（高さの見積もり・列の幅・矢印の経路）、Google と SVG の一致、lint は、custom components によらず同じに働く"
+   "text": "自動レイアウト（高さの見積もり・列の幅・矢印の経路）、Google と SVG の一致、lint は、composer によらず同じに働く"
   }
  ],
- "source": "[スキル kumu-slides-custom-components](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-custom-components/SKILL.md)"
+ "source": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"
 }

@@ -5,7 +5,7 @@ import { segment } from "kumu-core/budoux";
 import { OdError } from "kumu-core/errors";
 import { phrasePrefetch } from "kumu-core/text";
 import { Deck, makeDeck } from "./deck.ts";
-import { resolveComponents, type CustomComponents } from "./custom-components.ts";
+import { resolveComposer, type Composer } from "./composer.ts";
 import { localJson } from "./local.ts";
 import { isFile, readJson, useFiles } from "./read.ts";
 import { prepareSpec } from "./spec/files.ts";
@@ -31,8 +31,8 @@ export type LoadOpts = {
   themeFromDeck?: Pick<Pages, "masters" | "layouts">;
   /** パス → 中身。ページの JSON・手元の画像・テーマ（とその画像）・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
   files?: Record<string, string | Uint8Array>;
-  /** 組み方（custom components）。プリセットの名前か defineComponents で作ったもの。書かなければ default（skills/kumu-slides-custom-components/references/api.md） */
-  components?: string | CustomComponents;
+  /** 組み方（composer）。組み込みの名前か defineComposer で作ったもの。書かなければ default（skills/kumu-slides-composers/references/api.md） */
+  composer?: string | Composer;
 };
 
 export type Loaded = { deck: Deck; pages: Dict; requests: Dict[]; theme: string };
@@ -63,13 +63,13 @@ export async function loadDeckWithReads(input: DeckInput, o: LoadOpts, attempted
       }
       throw new OdError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
     };
-    const components = resolveComponents(o.components);
-    const make = prepareSpec(file ?? data, components);
+    const composer = resolveComposer(o.composer);
+    const make = prepareSpec(file ?? data, composer);
     const prefetch = new Deck(name, { radius: state.radius });
     prefetch.warn = () => {}; // 収集用の組版の警告は、本組版で一度だけ出す。
     await phrasePrefetch(() => { make(prefetch); }, segment);
     const deck = makeDeck(make, name, { run: o.run, radius: state.radius, logWarnings: o.logWarnings });
-    deck.components = components.name;
+    deck.composer = composer.name;
     const requests = resolved(deck, pages);
     return { deck, pages, requests, theme };
   });

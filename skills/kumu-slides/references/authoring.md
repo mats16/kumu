@@ -26,13 +26,13 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); old color names (`NAVY`, `RED`) and old keys or types (`size`, `cols`, `"type": "label"`) stop with a message naming the new one.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with custom components (`--components <path>`, made with the kumu-slides-custom-components skill), pass the same `--components` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read the components they add with `kumu schema --brief --components <path>`. Elements of those components are written like any other `type`.
+- If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 
 ### Promoting `raw`
 
-`kumu upgrade <file>…` promotes supported `raw` arguments only after compiling the original and proposed files and confirming identical requests and image references. If compilation fails or the output changes (for example, promoting a card `fill` to `backgroundColor` would remove its default border), the command stops without saving any input file. Supply the same `--theme-file`, `--assets`, and `--components` options used to build the material. If a symlink followed by `..` makes path normalization select a different file, the command refuses the path and reports the actual file to use.
+`kumu upgrade <file>…` promotes supported `raw` arguments only after compiling the original and proposed files and confirming identical requests and image references. If compilation fails or the output changes (for example, promoting a card `fill` to `backgroundColor` would remove its default border), the command stops without saving any input file. Supply the same `--theme-file`, `--assets`, and `--composer` options used to build the material. If a symlink followed by `..` makes path normalization select a different file, the command refuses the path and reports the actual file to use.
 
 References through symlinks and hard links share the proposed contents of their target, while each reference keeps its own folder for relative paths. Supplying several aliases of the same file rewrites and counts that file once. If a reference changes its target during validation, the command stops before saving.
 
@@ -48,14 +48,16 @@ References through symlinks and hard links share the proposed contents of their 
 
 Keys of a body page:
 
-- `kicker`: small words above the title (the chapter name, or 「効果」「比べる」).
+- `kicker`: small words above the title (the chapter name, or 「効果」「比べる」). Normally write a plain string and let the active composer decide placement and chapter numbering.
 - `title`: the page's conclusion. Keep it to one line (lint warns at two lines).
 - `lead`: one sentence that supports the title. Also one line.
 - `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
-- `body`: list of components, placed top to bottom.
-- `takeaway`: conclusion in a dark band at the bottom. `"text"` or `{"text": …, "subtitle": …}`. Leave it out if it only repeats the title.
+- `body`: list of components, placed top to bottom. Normally omit `shape` on boxes and let the active composer (`default`, `sharp`, or a custom composer) decide.
+- `takeaway`: conclusion in a dark band at the bottom. Normally write `"text"` or `{"text": …, "subtitle": …}` and let the composer decide the shape. Leave it out if it only repeats the title.
 - `source`: source line (markup allowed). Always add it, with a link, on pages that show numbers.
 - `pageLayout`: `image-left` or `image-right` reserves one side for an image (put `{"image": [{"type": "image", …}]}` in `areas`). `background` lays an image over the whole page.
+
+Per-page overrides and composer expansion targets (normally omitted on everyday pages; use only when one page needs to break the active composer's default, or as the output of a composer's `expand`): object `kicker` (`{"text", "num", "placement": "title" | "corner"}`), `badgePlacement` (`"slot" | "corner"`), and `shape` on `takeaway`, `stat`, `code`, and `gantt` — see [components.md](components.md).
 
 ## Choosing components
 

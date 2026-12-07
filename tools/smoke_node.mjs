@@ -36,7 +36,7 @@ try {
 import assert from "node:assert/strict";
 import { createDeck, lint, loadDeck, presentationOf } from "@mats16/kumu";
 import { readFileSync } from "node:fs";
-import { compileDeck, defineComponents } from "@mats16/kumu/compile";
+import { compileDeck, defineComposer } from "@mats16/kumu/compile";
 import { createRenderer } from "@mats16/kumu/viewer";
 const deck = await loadDeck(${JSON.stringify(cover)}, { copyright: "Node smoke", run: "node" });
 assert.ok(JSON.stringify(deck.requests).includes("Node smoke"));
@@ -51,15 +51,17 @@ assert.ok(createRenderer().renderPage(c.presentation, 0).svg.includes('data-kumu
 const missing = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" });
 assert.equal(missing.presentation, null);
 assert.equal(missing.diagnostics[0].rule, "json/spec");
-// custom components は呼ぶ側でその場で渡す
-const components = defineComponents({ name: "smoke", components: { callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, backgroundColor: "PANEL" }) } } });
-const d = await compileDeck({ title: "components", body: [{ type: "callout", text: "Node smoke components" }] }, { copyright: "Node smoke", components });
-assert.ok(JSON.stringify(d.presentation).includes("Node smoke components"));
+// composer は呼ぶ側でその場で渡す（組み込みの sharp も名前で選べる）
+const composer = defineComposer({ name: "smoke", extends: "sharp", components: { callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, backgroundColor: "PANEL" }) } } });
+const d = await compileDeck({ title: "composer", body: [{ type: "callout", text: "Node smoke composer" }] }, { copyright: "Node smoke", composer });
+assert.ok(JSON.stringify(d.presentation).includes("Node smoke composer"));
+const sharpDeck = await compileDeck({ title: "sharp", body: [{ type: "card", title: "角張り", text: "本文" }] }, { copyright: "Node smoke", composer: "sharp" });
+assert.ok(sharpDeck.presentation && !JSON.stringify(sharpDeck.presentation).includes('"shapeType":"ELLIPSE"'));
 `);
   run("node", ["lib.mjs"]);
-  writeFileSync(join(d, "types.ts"), `import { loadDeck, htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComponents, type CustomComponents } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type Presentation } from "@mats16/kumu/viewer";\nexport const components: CustomComponents = defineComponents({ name: "typed", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } });\nexport const f: [typeof loadDeck, typeof createRenderer, typeof mountViewer] = [loadDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: Presentation | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).presentation; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([loadDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([loadDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
-  // 型付きの components.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
-  writeFileSync(join(d, "components.ts"), `import { defineComponents, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComponents({ name: "smoke-ts", quiet: ["slides-visual-018"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
+  writeFileSync(join(d, "types.ts"), `import { loadDeck, htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComposer, type Composer, type PageChrome, type PageExpandContext } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type Presentation } from "@mats16/kumu/viewer";\nexport const composer: Composer = defineComposer({ name: "typed", extends: "sharp", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } }, page: { expand: (p: PageChrome, _ctx: PageExpandContext) => p } });\nexport const f: [typeof loadDeck, typeof createRenderer, typeof mountViewer] = [loadDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: Presentation | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).presentation; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([loadDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([loadDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
+  // 型付きの composer.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
+  writeFileSync(join(d, "composer.ts"), `import { defineComposer, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComposer({ name: "smoke-ts", quiet: ["slides-visual-018"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
   // 配布する宣言でも、組み込みの選択肢が任意の文字列に広がらない。
   for (const entry of ["@mats16/kumu", "@mats16/kumu/compile"]) {
     writeFileSync(join(d, "builtin-types.ts"), `
@@ -82,7 +84,7 @@ import type { BuiltinElementJson } from "${entry}";
 // @ts-expect-error fit は tag の幅だけ
 ({ type: "box", w: "fit" }) satisfies BuiltinElementJson;
 `);
-    run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "components.ts", "builtin-types.ts"]);
+    run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--skipLibCheck", "false", "--types", "node", "--typeRoots", join(root, "node_modules/@types"), "types.ts", "composer.ts", "builtin-types.ts"]);
   }
 
   // CLI（npx と bunx。wasm を読む render と、書体を埋め込む html も通す）
@@ -95,17 +97,19 @@ import type { BuiltinElementJson } from "${entry}";
   assert.deepEqual([again.rendered, again.unchanged.length], [[], 1]);
   run("npx", ["--no-install", "kumu", "html", cover, "--copyright", "Node smoke", "--out", join(d, "html")]);
   assert.ok(readdirSync(join(d, "html")).includes("index.html"));
-  // スキルの見本の custom components は、型を確かめてから、見本のデッキを lint の error なしに組む
-  cpSync(join(root, "skills/kumu-slides-custom-components/examples/acme"), join(d, "acme"), { recursive: true });
+  // スキルの見本の composer は、型を確かめてから、見本のデッキを lint の error なしに組む
+  cpSync(join(root, "skills/kumu-slides-composers/examples/acme"), join(d, "acme"), { recursive: true });
   run(join(root, "node_modules/.bin/tsc"), ["-p", "acme/tsconfig.json"]);
-  run("npx", ["--no-install", "kumu", "lint", "acme/deck.json", "--copyright", "Node smoke", "--components", "./acme/components.ts"]);
-  writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "components", body: [{ type: "box", backgroundColor: "PANEL", h: 1 }] }));
+  run("npx", ["--no-install", "kumu", "lint", "acme/deck.json", "--copyright", "Node smoke", "--composer", "./acme/composer.ts"]);
+  writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "composer", body: [{ type: "box", backgroundColor: "PANEL", h: 1 }] }));
   const shapes = (...a) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", ...a])).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
-  assert.ok(shapes().includes("ELLIPSE") && !shapes("--components", "./components.ts").includes("ELLIPSE"), "--components components.ts で角丸が四角にならない");
+  assert.ok(shapes().includes("ELLIPSE") && !shapes("--composer", "./composer.ts").includes("ELLIPSE"), "--composer composer.ts で角丸が四角にならない");
+  assert.ok(!shapes("--composer", "sharp").includes("ELLIPSE"), "--composer sharp で角丸が四角にならない");
   writeFileSync(join(d, "enum.ts"), "enum Tone { Info }\nexport default { name: \"enum\", components: {} };\n");
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--components", "./enum.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("enum・namespace"));
-  // 古い --design は、黙って default で組まずに、知らないオプションとして止まる
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./components.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --design"));
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--composer", "./enum.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("enum・namespace"));
+  // 古い --design や --components は、黙って default で組まずに、知らないオプションとして止まる
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --design"));
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--components", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --components"));
   // --bun がないと、bunx は cli.js の #!/usr/bin/env node に従い PATH の node で動かすので、Bun では確かめられない
   assert.equal(run("bunx", ["--bun", "kumu", "--version"]).trim(), version);
   run("bunx", ["--bun", "kumu", "render", cover, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);

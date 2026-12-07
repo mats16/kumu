@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "kicker": {"num": "01", "text": "角張り", "placement": "corner"},
+ "title": "角張った組み方は --composer sharp で一括指定できる",
+ "lead": "1 ページだけ変えるときは、kicker・badgePlacement・shape をページに書く",
+ "badges": [{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}],
+ "badgePlacement": "corner",
+ "body": [
+  {"type": "row", "items": [
+    {"type": "card", "title": "左上の角タブ", "text": "直前の扉の番号とキッカーを左上に並べる", "shape": "rectangle"},
+    {"type": "stat", "value": "0.34", "unit": "in", "caption": "角タブと右上角の札の共通の高さ", "shape": "rectangle"},
+    {"type": "code", "code": "kumu render deck.json \\\n  --composer sharp \\\n  --out render", "shape": "rectangle"}]}],
+ "takeaway": {"text": "普段のページは文字列と省略のまま書き、全体の組み方は composer に任せる", "shape": "rectangle"},
+ "authorNotes": ["--composer sharp が補う組み込みキー（角タブ・右上角の札・四角の箱）を 1 枚にまとめた見本。"]}

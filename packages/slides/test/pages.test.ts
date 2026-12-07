@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main } from "../src/cli.ts";
-import { defineComponents } from "../src/compile-deck.ts";
+import { defineComposer } from "../src/compile-deck.ts";
 import { loadDeck } from "../src/engine.ts";
 
 const print = console.log;
@@ -55,13 +55,13 @@ test("独自の色名を受け取る部品があっても、展開せずにペ�
     writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "独自の色名", pages: ["page.json", "element.json"] }));
     writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", kicker: "分類", title: "見出し", body: [{ type: "row", items: [status] }] }));
     writeFileSync(join(dir, "element.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "element", ...status }));
-    const components = defineComponents({ name: "status", components: {
+    const composer = defineComposer({ name: "status", components: {
       status: { schema: { required: { color: ["success", "error"] } }, expand: () => ({ type: "text", text: "正常", backgroundColor: "PANEL" }) },
     } });
-    const compiled = await loadDeck(deck, { copyright: "", components });
+    const compiled = await loadDeck(deck, { copyright: "", composer });
     expect(compiled.deck.slides).toHaveLength(2);
-    process.env.KUMU_COMPONENTS = join(dir, "missing.ts"); // pages は custom components を読まない（--components は受け取らない）
-    const listed = JSON.parse(await run(["pages", deck]).finally(() => delete process.env.KUMU_COMPONENTS));
+    process.env.KUMU_COMPOSER = join(dir, "missing.ts"); // pages は composer を読まない（--composer は受け取らない）
+    const listed = JSON.parse(await run(["pages", deck]).finally(() => delete process.env.KUMU_COMPOSER));
     expect(listed.map(({ page, type, file, kicker, title }: Record<string, unknown>) => ({ page, type, file, kicker, title }))).toEqual([
       { page: 1, type: "page", file: "page.json", kicker: "分類", title: "見出し" },
       { page: 2, type: "blank", file: "element.json", kicker: null, title: null },
@@ -110,6 +110,26 @@ test("デッキのディレクトリがリンクでも、実ディレクトリ�
     expect(listed.file).toBe(join("..", "..", "page.json"));
     const base = realpathSync.native(join(dir, "alias"));
     expect(JSON.parse(readFileSync(resolve(base, listed.file), "utf8")).title).toBe(listed.title);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("オブジェクト形式・番号のみの kicker も JSON と --brief で崩れずに出る", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pages-kicker-"));
+  try {
+    const w = (f: string, o: object) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
+    writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "見本", pages: ["01.json", "02.json", "03.json"] }));
+    w("01.json", { kicker: { num: "01", text: "効果", placement: "corner" }, title: "両方あり" });
+    w("02.json", { kicker: { num: "00", placement: "corner" }, title: "番号のみ" });
+    w("03.json", { kicker: { text: "補足", placement: "title" }, title: "文字のみ" });
+    const deck = join(dir, "deck.json");
+    expect(JSON.parse(await run(["pages", deck])).map((p: Record<string, unknown>) => p.kicker)).toEqual(["効果", "00", "補足"]);
+    expect((await run(["pages", deck, "--brief"])).split("\n")).toEqual([
+      "p1  page  01.json  01 効果  両方あり",
+      "p2  page  02.json  00  番号のみ",
+      "p3  page  03.json  補足  文字のみ",
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

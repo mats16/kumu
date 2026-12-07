@@ -1,6 +1,6 @@
 # kumu の使い方と仕組み
 
-[deck.json](deck.json) から組む、kumu を説明するデッキ。前半はスライドの作り方（JSON で組み、lint と画像で確かめ、Google Slides に組む）、後半は仕組み（解く・置く・行を決める・描く・組む、SVG と Google をそろえる値）と、custom components で部品を足す方法。
+[deck.json](deck.json) から組む、kumu を説明するデッキ。前半はスライドの作り方（JSON で組み、lint と画像で確かめ、Google Slides に組む）、後半は仕組み（解く・置く・行を決める・描く・組む、SVG と Google をそろえる値）と、composer で部品を足す方法。
 
 前半の見本のページ（6・8・9 ページ）は、左に見せる JSON と同じ要素を右に描いている。JSON を直すときは両方をそろえる。
 

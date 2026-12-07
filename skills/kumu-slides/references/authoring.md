@@ -101,6 +101,8 @@ Examples of uses that pay off:
 2. **Stressing a point on an ordinary page.** Kept for the few points the deck must leave behind, so that it still stands out when it appears.
 3. **Marking sections on an agenda.** An agenda page whose items are components with an `id` (`card`s in a `row` or `stack`), shown whole at the start, then a spotlight on the next section's item before each section. It does the job of a `divider` (do not put both at the same transition) and also shows what is done and what comes next, which pays off once there are several sections. Name the items by what each section answers (「取り込みが遅い理由」, not 「分析」).
 
+For agenda transitions, lint infers chapter boundaries from layouts and backgrounds, so a deck over 12 pages can still receive `json/no-divider`. When the spotlights already mark the chapter transitions, keep them and explain this retained advisory warning to the user.
+
 Writing a spotlight page:
 
 - `text` says what to look at, in one line (「ここで毎晩データレイクに集める」), not a second title. Leave it out when the spoken words are enough.

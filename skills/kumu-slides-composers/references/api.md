@@ -11,7 +11,7 @@
 
 ```ts
 defineComposer({
-  name: "acme",                       // recorded on Google decks (appProperties kumu_composer)
+  name: "acme",                       // recorded on Google decks (appProperties kumu_slide_composer)
   extends: "sharp",                   // a built-in composer name ("default" | "sharp") or another Composer; omitted means "default"
   quiet: ["slides-visual-024"],       // built-in warnings this composer reverses on purpose (parent's quiet is inherited)
   components: {
@@ -31,7 +31,7 @@ defineComposer({
 - `default`: leaves every key as written.
 - `sharp`: fills `"shape": "rectangle"` on `card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, and `takeaway`; on body pages (`pageType === "page"`), defaults `kicker` to corner placement with the chapter number (`"00"` before the first divider or when its number is blank). Blank string kickers omit `text`; explicit structured `text`, `num`, or `placement: "title"` are preserved. On every page with `badges`, defaults `badgePlacement` to `"corner"`; silences `slides-visual-018`.
 
-Built-in composers follow the same page-hash stability contract as `default`: because Google Slides stores only the composer's name (`kumu_composer`), released built-in defaults are kept stable so existing decks do not rebuild unexpectedly.
+Built-in composers follow the same page-hash stability contract as `default`: because Google Slides stores only the composer's name (`kumu_slide_composer`), released built-in defaults are kept stable so existing decks do not rebuild unexpectedly.
 
 ## Loading
 
@@ -121,13 +121,13 @@ There is no function to measure or place: write what you want as the returned JS
 
 ## Errors
 
-Every error, warning, lint finding and viewer `odPath` points at the page JSON. For a part that `expand` made, it points at the element that made it and names the place inside: `p2.json.body[0]（panel を書き換えた部品の items[0]）（text）.fontSize: -1 は書けない`. An exception thrown in `expand` or `page.expand` stops with the composer's name and location.
+Every error, warning, lint finding and viewer location (`origin`, `data-kumu-path`) points at the page JSON. For a part that `expand` made, it points at the element that made it and names the place inside: `p2.json.body[0]（panel を書き換えた部品の items[0]）（text）.fontSize: -1 は書けない`. An exception thrown in `expand` or `page.expand` stops with the composer's name and location.
 
 Loading `--composer` explains the common failures: a JSON file passed instead of a module (PHP `composer.json` or slide JSON), TypeScript syntax Node cannot strip (`enum`, `namespace`), and `@mats16/kumu` not installed where `composer.ts` is. A misspelled option (`--composr`) stops as an unknown option instead of building without the composer.
 
 ## Google Slides
 
-`build` records the composer's name in the deck's `appProperties` (`kumu_composer`; a deck without it is treated as `default`).
+`build` records the composer's name in the deck's `appProperties` (`kumu_slide_composer`; a deck without it is treated as `default`).
 
 - Building with a different composer stops unless `--force` is given, and with `--force` it must build every page (no page files), so old and new pages are never mixed.
 - `plan` prints `composer: {from, to}` when the composer would change.

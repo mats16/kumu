@@ -17,7 +17,7 @@ Slides API で決まっていること:
 
 ## いまの形
 
-[packages/slides/src/deck.ts](../packages/slides/src/deck.ts) の `box()` と `text()` は、場合によって次のように描き分けている。
+[packages/slides/src/layout/scene-builder.ts](../packages/slides/src/layout/scene-builder.ts) の `box()` と `text()` は、場合によって次のように描き分けている。
 
 | 場合 | 背景 | 文字 | グループ |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Slides API で決まっていること:
    - 正円・番号の丸（`ELLIPSE`・`wide`）は spec でつなぐ部品ではない（`CONNECT` に `num` はなく、楕円の `text` は `OUTLINE` の条件で外れる）。つなぎ先の四角は作らない。`this.anchor` は、背景が図形 1 つならその図形、角丸の部品なら文字の枠にする（今と同じ）。
 3. **文字の枠**: 透明の四角を、文字の座標に置く。座標は今の枠と同じ。
    - 普通の箱は `[x+inner, y, w-2·inner, h]`。
-   - 正円・番号の丸は、今の文字の枠と同じく、`ring` から横に広げた座標にする（[deck.ts:230-234](../packages/slides/src/deck.ts)。円の幅か、数字の幅に 0.2 in を足した幅の広いほうに、さらに 0.1 in 足した幅）。背景は `ring` の座標に置く。文字の枠を `ring` に戻すと、数字が折り返すおそれがある。
+   - 正円・番号の丸は、今の文字の枠と同じく、`ring` から横に広げた座標にする（[layout/scene-builder.ts](../packages/slides/src/layout/scene-builder.ts)。円の幅か、数字の幅に 0.2 in を足した幅の広いほうに、さらに 0.1 in 足した幅）。背景は `ring` の座標に置く。文字の枠を `ring` に戻すと、数字が折り返すおそれがある。
    - カードは、見出し・本文・項目・印の座標。
 
 これで、角丸あり・なしの違いは背景の部品だけになる。背景・つなぎ先・文字の枠の座標は、どちらも同じになる。
@@ -96,15 +96,15 @@ spec の部品の並び（`sp.out`、`resolved.json` の `els`）を Deck に流
 
 ## 変更する場所
 
-- `deck.ts` `box()`
+- `layout/scene-builder.ts` `box()`
   - 背景と、角丸の部品ならつなぎ先の透明の四角を描き、2 つを `groupSince` でまとめる。つなぎ先の ID を `this.anchor` に入れる。戻り値は従来の文字の枠とし、`inner` がなければつなぎ先と同じにする。背景だけを描く処理は `_bg()` に分け、`text()` も使う。
   - `BoxOpts.inner` と `box.raw.inner` は後方互換のため残し、従来の文字の枠の座標を保つ。矢印のつなぎ先は `inner` によらず箱全体にする。
-- `deck.ts` `text()`
+- `layout/scene-builder.ts` `text()`
   - 塗りか線があるときは、`box()` で背景を描き、文字の枠を `_shape()` で別に置き、`groupSince` でまとめる。塗りも線もないときは、今と同じく文字の枠だけを置く。
   - 戻り値は文字の枠の ID のままにする。`code()` は、この ID に段落の書式を足している。
   - `this.anchor` は上の「つなぎ先の決まり」に従って入れる。
-- `deck.ts` `card()`・`code()`・`label()`・`num()`: 上の 2 つの決まりに合わせる。
-- `deck.ts` に `mark()`・`groupSince()` を足す。今の `roundGroups` はこれに置き換える。
+- `layout/scene-builder.ts` `card()`・`code()`・`label()`・`num()`: 上の 2 つの決まりに合わせる。
+- `layout/scene-builder.ts` に `mark()`・`groupSince()` を足す。今の `roundGroups` はこれに置き換える。
 - `spec/files.ts`
   - 部品の並びを描くループを `drawEls()` に切り出す（「部品の並びを描く処理を 1 つにする」）。`made` は、どの部品でも `d.anchor` にし、印のあるカードの部品を `mark`・`groupSince` で囲む。
 - `test/replay.ts`（新しく作る）: `deck.test.ts` の `replay()` を移し、中のループを `drawEls()` に替える。

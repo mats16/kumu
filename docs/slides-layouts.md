@@ -11,7 +11,7 @@
 下の計画の第 1〜6 段を、1 つの変更でまとめて実装した。新しいキーを書かないデッキでは、`fixtures/slides/` の要求・`local.json`・ページのハッシュは変わっていない（`KUMU_WRITE_FIXTURES` を使わずに `bun test` が通る）。
 変わったのは、書けるキーの一覧を並べるエラーの文（`fixtures/spec/cases.json` の 1 件、`misc.json` の早見表、テーマの知らないキーの文）と、`fixtures/slides/schema.json`（Python 版の `schema.json` から移した比較先）。
 
-- コード: [layouts.ts](../packages/slides/src/layouts.ts)（組み込みの版面とフッター、合わせ方、検証、警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`deck.ts`（版面・`fit`・背景）、`spec/files.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`local.ts`・`svg.ts`、`google/build.ts`。
+- コード: [layouts.ts](../packages/slides/src/layouts.ts)（組み込みの版面とフッター、合わせ方、検証、警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`layout/scene-builder.ts`（版面・`fit`・背景）、`spec/files.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`local.ts`・`svg.ts`、`google/build.ts`。
 - テスト: [layouts.test.ts](../packages/slides/test/layouts.test.ts)、`google.test.ts`（`fit: cover` の画像の使い回し・送り直し・持ち主のページ）、`template.test.ts`（パターンの `pageLayout` とページ番号の枠）、`role-colors.test.ts`。
 - 見本: `fixtures/parity/deck_layouts.json`（10 ページ。テーマは `fixtures/parity/themes/layouts.json`、画像は `fixtures/parity/img/` の色の帯）。Google の画像と形は `fixtures/compare/parity-layouts`（[compare.md](compare.md)）。
 
@@ -47,7 +47,7 @@ Google で確かめたこと（2026-12-03。テスト用の一時フォルダで
 
   テーマにもページにも新しいキーを書かなければ、Deck の出力（`fixtures/slides/` の要求・`local.json`・ページの画像のハッシュ）は 1 バイトも変えない。どの段の PR でも、`bun test` でこれを確かめる。
 - **Python 版との一致は求めない。** テーマとページの schema に新しいキーを足し、Python 版の `schema.json` との比較から外れてよい。新しいキーを書かない JSON については、解いた形とエラーを今のまま保つ。
-- 版面の座標は design の層（`deck.ts`・`spec/files.ts`・`template.ts`）で決める。SVG・HTML・Google は決まった座標を描くだけなので、レンダラーは変えない（[rendering.md](rendering.md)）。
+- 版面の座標は design の層（`layout/scene-builder.ts`・`spec/files.ts`・`template.ts`）で決める。SVG・HTML・Google は決まった座標を描くだけなので、レンダラーは変えない（[rendering.md](rendering.md)）。
 - 書くのは「かたまり」の位置と幅。かたまりの中の並び（タイトルの行数でサブタイトルが下がるなど）は、今のコードが決める。要素ごとに座標を固定すると、文字が 2 行になったときに重なるため。
 - `x` は見えている文字の左端で書く（本文と同じ）。文字の枠の内側の余白（`INSET`）はコードの側で引く。`y` は今の定数と同じ意味（文字の枠の上端）にする。
 - 版面とフッターの値はテーマから読み、`compile()` の中で `state` に入れる（AGENTS.md）。版面の定数を直接読むところは残さない。
@@ -80,12 +80,12 @@ Google で確かめたこと（2026-12-03。テスト用の一時フォルダで
 
 | ところ | 置き方 | 決めているところ |
 |---|---|---|
-| 本文のページ（`type: "page"`） | キッカー 0.4 in、タイトル 0.62 in、リード 1.2 in。本文は 1.62 in から（リードがあれば 1.78 in）、下端は 6.6 in（結論バンドがあればその上 0.2 in）。出典 6.68 in。左右は `X = 0.6`・`W = 12.13` | `deck.ts` の `page()`・`band()`・`source()`、`spec/files.ts` の `specPage()` |
+| 本文のページ（`type: "page"`） | キッカー 0.4 in、タイトル 0.62 in、リード 1.2 in。本文は 1.62 in から（リードがあれば 1.78 in）、下端は 6.6 in（結論バンドがあればその上 0.2 in）。出典 6.68 in。左右は `X = 0.6`・`W = 12.13` | `layout/scene-builder.ts` の `page()`・`band()`・`source()`、`spec/files.ts` の `specPage()` |
 | 型のないページ（`type: "blank"`） | タイトルなし。本文は本文のページと同じ 1.62 in から | `spec/files.ts` の `specPage()` |
-| 表紙（`type: "cover"`） | キッカー 2.3 in、タイトル 2.7 in、サブタイトルはタイトルの行数で下がる。会社名 6.7 in。幅は版面の `title.w`（書かなければ W） | `deck.ts` の `cover()` |
-| 扉（`type: "divider"`） | 章番号 1.9 in、タイトル 3.45 in、サブタイトル 4.2 in | `deck.ts` の `divider()` |
-| 著作権表示 | `foot: false` を除く全ページ（表紙も含む）に、文字の枠 `x = X − INSET`・`y = 7.08`・`w = W − 1.2`・`h = 0.28`（9pt）を置く | `deck.ts` の `finish()` |
-| ページ番号 | マスターと Blank のレイアウトにある枠。`kumu new` で作るときに、右端を本文の右端（`X + W`）、幅 1.0 in、高さ 0.28 in、上端を `Y_FOOT + INSET` にする（枠の内側の余白が 0 なので、著作権表示の文字の上端とそろう）。ページは枠を受け継ぐ。1 枚目と `foot: false` のページの番号は消す | `create.ts` の `styles()`、`deck.ts` の `slide()`・`finish()` |
+| 表紙（`type: "cover"`） | キッカー 2.3 in、タイトル 2.7 in、サブタイトルはタイトルの行数で下がる。会社名 6.7 in。幅は版面の `title.w`（書かなければ W） | `layout/scene-builder.ts` の `cover()` |
+| 扉（`type: "divider"`） | 章番号 1.9 in、タイトル 3.45 in、サブタイトル 4.2 in | `layout/scene-builder.ts` の `divider()` |
+| 著作権表示 | `foot: false` を除く全ページ（表紙も含む）に、文字の枠 `x = X − INSET`・`y = 7.08`・`w = W − 1.2`・`h = 0.28`（9pt）を置く | `google/encode.ts`（フッター） |
+| ページ番号 | マスターと Blank のレイアウトにある枠。`kumu new` で作るときに、右端を本文の右端（`X + W`）、幅 1.0 in、高さ 0.28 in、上端を `Y_FOOT + INSET` にする（枠の内側の余白が 0 なので、著作権表示の文字の上端とそろう）。ページは枠を受け継ぐ。1 枚目と `foot: false` のページの番号は消す | `create.ts` の `styles()`、`layout/scene-builder.ts` の `slide()`・`finish()` |
 
 同じ値を読んでいるところ:
 
@@ -429,7 +429,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `theme.ts` | `state.pageLayouts`・`state.footer` を足し、`useTheme` で組み込みとテーマの値を合わせて入れる。`readTheme` で検証する。`themeExtras` に `pageLayouts`・`footer` を、テーマのファイルに書いたとおりに足す（組み込みと合わせない。差も取らない）。テンプレートの目印（`themeMark`）にも書く。`markValues` は色以外のキーをそのまま読むので、そのまま戻る。`state.variants` に、パターンごとの `pageLayout` を足す。`layoutMark`・`LAYOUT_MARK`・`themeFrom()` で、パターンの `pageLayout` を目印に書いて読む（「テンプレートを作り直しても、パターンの `pageLayout` を残す」）。ページ番号の枠を置く式を `numberPlace` にまとめる（`styles()` と build の確かめで使う） |
 | `consts.ts` の `THEME_KEYS`、`spec/schema.ts` の `SPEC_THEME`・`SPEC_PAGE`・`SPEC_TYPES`・`SPEC_UNIT` | `footer`・`pageLayouts`・`pageLayout`・`areas` を足し、表紙と扉のパターン（型の名前 `layouts`）に `pageLayout` を足す |
 | `spec/colors.ts` | v2 のテーマとページにも同じキーを通す。色はないので変換は要らないが、[role-colors.test.ts](../packages/slides/test/role-colors.test.ts) で通ることを確かめる |
-| `deck.ts` | `page()`・`band()`・`source()`・`cover()`・`divider()` が、選んだ版面の値を読む。`finish()` は `state.footer.copyright` を読む。`page()` と `slide()` に `pageLayout` を渡し、`Deck.pageLayouts` に記録する。組んだときの版面とフッターの値を `Deck.layoutDefs` に残す（lint に渡す）。タイトルを 24pt から縮める判定と、リードが 2 行になる見込みの警告は、`W` ではなく `title.w` で測る。`cover()`・`divider()` のタイトルの幅は、「表紙と扉のタイトルの幅」の順で決め、パターンの `w` より右に出れば警告する。`band()` は、版面の `body.x`・`body.w`・下端で描き、高さは `bandH(…, body.w)` で決める（`spec/files.ts` の下端の限りと同じ値）。版面の定数を直接読むところ（今は `page()`・`cover()`・`divider()`・`band()`・`source()`・`finish()` と `variant()` の既定の幅）を残さない |
+| `layout/scene-builder.ts` | `page()`・`band()`・`source()`・`cover()`・`divider()` が、選んだ版面の値を読む。`finish()` は `state.footer.copyright` を読む。`page()` と `slide()` に `pageLayout` を渡し、`Deck.pageLayouts` に記録する。組んだときの版面とフッターの値を `Deck.layoutDefs` に残す（lint に渡す）。タイトルを 24pt から縮める判定と、リードが 2 行になる見込みの警告は、`W` ではなく `title.w` で測る。`cover()`・`divider()` のタイトルの幅は、「表紙と扉のタイトルの幅」の順で決め、パターンの `w` より右に出れば警告する。`band()` は、版面の `body.x`・`body.w`・下端で描き、高さは `bandH(…, body.w)` で決める（`spec/files.ts` の下端の限りと同じ値）。版面の定数を直接読むところ（今は `page()`・`cover()`・`divider()`・`band()`・`source()`・`finish()` と `variant()` の既定の幅）を残さない |
 | `measure.ts` | `bandH(head, sub)` は、結論バンドの文字の幅を `W − 2·BAND_PAD_X` に決めて行数を見積もる。版面の `body.w` を渡せるようにする（`bandH(head, sub, w = W)`）。幅 5.8 in の版面では、今の式の 0.65 in に対して 0.90 in が要る文がある（レビューで確かめた）。`cols()` の既定の `X`・`W` は、版面を使うところから呼ばない（今の呼び出しは `template.ts` だけで、幅を渡している） |
 | `spec/files.ts` | `specPage()` の本文の上端と下端の限りを版面から取る。結論バンドがあるときの下端の限り（164 行あたり）は、`bandH` に `body.w` を渡す。`areas` を領域ごとに `placeItems` で積む |
 | `template.ts` | `measured()` が、パターンの `w`・`tone` だけを書き換え、`pageLayout` などほかのキーを残す。`styles()` のページ番号の枠を `state.footer.pageNumber` で置く（`themeReqs` と同じ関数を使う）。見本のページが版面の値を読む。第 3 段で、テーマの版面ごとに見本のページを足す |
@@ -447,7 +447,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `spec/schema.ts` | 部品の `image` に `fit`、ページの `page`・`blank`・`cover`・`divider` に `background`、`cover`・`divider` に `areas` を足す |
 | `spec/page.ts` | 領域の中の画像で `w`・`h` がなければ、領域の大きさにする（縦横の比を求めない） |
 | `spec/files.ts` | `background` を解く。表紙と扉の `areas` を、タイトルより先に置く |
-| `deck.ts` | `image()` に `fit` を足す。`cover` なら、枠と同じ比の仮の PNG で `createImage` し、本物の画像で `replaceImage`（`CENTER_CROP`）を足す。仮の PNG を作る関数を足す。背景を置き、いちばん下に送るメソッドを足す。`cover()`・`divider()`・`page()` の文字の色を `background.tone` で決める |
+| `layout/scene-builder.ts` | `image()` に `fit` を足す。`cover` なら、枠と同じ比の仮の PNG で `createImage` し、本物の画像で `replaceImage`（`CENTER_CROP`）を足す。仮の PNG を作る関数を足す。背景を置き、いちばん下に送るメソッドを足す。`cover()`・`divider()`・`page()` の文字の色を `background.tone` で決める |
 | `google/build.ts` | 上の「build（変わったページだけを作り直す、画像の使い回し）」の 3 つ。`pagesOf` の持ち主のページ、`cover` の画像の ID のハッシュと `placed` の記録、`replaceImage` の送り直し。ページの ID の振り直しが、`replaceImage` の `imageObjectId` と `updatePageElementsZOrder` の `pageElementObjectIds` にも効くことも確かめる |
 | `local.ts`・`svg.ts` | 上の「手元の形と描画」 |
 | `lint.ts` | `layout/text-on-image` を足す。文字の下の画像と半透明の塗りを探し、黒と白の画像に重ねた 2 色の範囲でコントラストを検査する（上の「lint」） |
@@ -458,7 +458,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 
 issue #12 に段を足し、1 段を 1 issue・1 PR にする。どの段も、新しいキーを書かないデッキで `fixtures/slides/` が変わらないことを確かめる。変わってよいのは、新しいテストの fixture と、第 3 段で足す見本のページだけ。
 
-1. **定数を版面とフッターに移す（出力は変えない）。** 内部名の `page`・`cover`・`section` を `state.pageLayouts` に、フッターの既定を `state.footer` に置く。`deck.ts`・`spec/files.ts`・`lint.ts`・`template.ts` がそこから読むようにする。JSON の形は変えない。`KUMU_WRITE_FIXTURES` は使わず、`bun test` がそのまま通ることを確かめる。
+1. **定数を版面とフッターに移す（出力は変えない）。** 内部名の `page`・`cover`・`section` を `state.pageLayouts` に、フッターの既定を `state.footer` に置く。`layout/scene-builder.ts`・`spec/files.ts`・`lint.ts`・`template.ts` がそこから読むようにする。JSON の形は変えない。`KUMU_WRITE_FIXTURES` は使わず、`bun test` がそのまま通ることを確かめる。
 2. **テーマで全体のフッターと組み込みの版面を上書きする。** テーマの `footer`、`pageLayouts`（組み込みの名前の上書きと、`extends` つきの表紙と扉の版面）、表紙と扉のパターンの `pageLayout` を足す。テンプレートの目印に書いて読み戻す。schema の比較先を移し、AGENTS.md・PORTING.md を書き換える。テスト:
    - 上書きしたテーマで、タイトルの要求の `translateY` が動く。著作権表示も全ページで動く。
    - `footer.pageNumber` を書いたテーマで組むと、番号の枠の位置が違えば置き直す要求が出る。書かなければ出ない（枠が動いていても、テンプレートの位置を正とする）。

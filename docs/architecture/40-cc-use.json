@@ -23,7 +23,7 @@
      "type": "card",
      "icon": "tabler:brand-google-drive",
      "title": "Google のデッキ",
-     "text": "build が名前を kumu_composer に残す。違う名前で組むと止め、--force で全ページを組み直す"
+     "text": "build が名前を kumu_slide_composer に残す。違う名前で組むと止め、--force で全ページを組み直す"
     }
    ]
   },

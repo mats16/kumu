@@ -1,17 +1,17 @@
 # 行の決定と描画データを共通にする（#6）
 
-手元の描画（CLI の画像・ブラウザー・`index.html`・`compare`）は、どれも同じ行・ベースライン・書体で描く。行は 1 か所（`packages/slides/src/scene.ts`）が決め、形式ごとに折り返さない。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
+手元の描画（CLI の画像・ブラウザー・`index.html`）は、どれも同じ行・ベースライン・書体で描く。行は 1 か所（`@kumu/core/scene` の `resolveTextLayout`）が決め、形式ごとに折り返さない。保存した Google のデッキ（presentations.get の形）を描く `compare` は、`packages/slides/src/scene.ts`・`svg.ts` で同じ決まりの行を決める。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
 
 ## 構成
 
 ```
-design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJson）  →  scene（scene.ts）  →  encoder（svg.ts）
-        └─ Google への要求                                                      行・ベースライン・字の書体と幅      SVG
+spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLayout（@kumu/core/scene）→ SceneDeck<"resolved">  →  scene-svg.ts（SVG）
+                                                                                                                       └→  google/encode.ts（Google への要求）
 ```
 
-- design: JSON のページを配置し、Google への要求と、それを presentations.get の形にしたもの（`presentationOf`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。
-- scene: presentations.get の形の文字から、行・ベースライン・字ごとの書体と幅を決める（`layoutText`）。表の行の高さも同じ行で決める。
-- encoder: scene の結果を SVG に書くだけ。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
+- layout: JSON のページを配置し、`SceneDeck`（pt の座標、ページ・要素ごとの `origin`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。文字の枠の大きさは Google が持つ値（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）にする（`googleSize`）。行を決める幅を Google とそろえるため。
+- resolveTextLayout: 文字から、行・ベースライン・字ごとの書体と幅を決める。変えてよいのは表の行の高さだけ。
+- encoder: 確定した行を SVG に書く（`scene-svg.ts`）か、Google への要求にする（`google/encode.ts`。行の切れ目に `\v` を入れる）。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
 
 決めたこと:
 
@@ -78,10 +78,10 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 
 | 入口 | 中身 | 読むとき |
 |---|---|---|
-| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`、型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
+| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`・`assertSceneFormat`、型（`SceneDeck`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
 | `kumu/compile` | `compileDeck`、型（`Compiled`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
 
-組んだデッキ（`compileDeck` の `presentation`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
+組んだデッキ（`compileDeck` の `scene`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
 
 ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`kumu-core/font`）を入れない（`browser.test.ts` が見る）。lint は CLI だけが行う。人がアプリの中で JSON を組むことはないため。
 
@@ -91,19 +91,19 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 <div style="height: 100vh"><div id="deck"></div></div>
 <script type="module">
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const presentation = await (await fetch("deck.presentation.json")).json(); // compileDeck の presentation を保存したもの
-  mountViewer(document.getElementById("deck"), presentation);
+  const scene = await (await fetch("deck.scene.json")).json(); // compileDeck の scene を保存したもの
+  mountViewer(document.getElementById("deck"), scene);
 </script>
 ```
 
-画像がある場合も `viewer` だけでよい。画像を配信し、`presentation` 内の画像参照を公開 URL に対応付ける。上の高さを指定した `#deck` に、次のように描く（キーと URL は配信する画像に合わせる）。
+画像がある場合も `viewer` だけでよい。画像を配信し、`scene` 内の画像参照を公開 URL に対応付ける。上の高さを指定した `#deck` に、次のように描く（キーと URL は配信する画像に合わせる）。
 
 ```js
 import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-const presentation = await (await fetch("deck.presentation.json")).json();
+const scene = await (await fetch("deck.scene.json")).json();
 const imageUrls = { "/img/logo.png": "/assets/logo.png" };
 const renderer = createRenderer({ resolveImage: (ref) => imageUrls[ref] ?? null });
-mountViewer(document.getElementById("deck"), presentation, { renderer });
+mountViewer(document.getElementById("deck"), scene, { renderer });
 ```
 
 ブラウザーの中で JSON から組む形:
@@ -114,7 +114,7 @@ mountViewer(document.getElementById("deck"), presentation, { renderer });
   import { compileDeck } from "https://esm.sh/@mats16/kumu/compile";
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
   const c = await compileDeck(deckJson, { copyright: "© …" });
-  mountViewer(document.getElementById("deck"), c.presentation);
+  mountViewer(document.getElementById("deck"), c.scene);
 </script>
 ```
 
@@ -127,20 +127,20 @@ import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
 const files = { "img/logo.png": bytes };  // ページの JSON・手元の画像・テーマ・テンプレート・asset。ホストのファイルは読まない
 const c = await compileDeck(deckJson, { copyright: "© …", theme: "navy", files });
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("/") ? `app-asset://${ref}` : null) });
-const viewer = mountViewer(root, c.presentation!, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => … });
+const viewer = mountViewer(root, c.scene!, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => … });
 // JSON を直したら組み直して渡す。中身の変わらないページは描き直さない。増えた字の書体も取る
 const next = await compileDeck(edited, { … });
-if (next.presentation) viewer.update(next.presentation, next.diagnostics);
+if (next.scene) viewer.update(next.scene, next.diagnostics);
 ```
 
-- `compileDeck` は組めない JSON で例外を投げず、`presentation: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
-- ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。`#host`（`package.json` の `imports`）が、まとめるときに `host.ts` を `host-browser.ts` に替える。
+- `compileDeck` は組めない JSON で例外を投げず、`scene: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
+- ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。組む部品は `VirtualFS` を受け取り、`node:` を読まない（ブラウザーの `compileDeck` の既定は空の `memoryFs`、Node の入口は `nodeFs`）。
 - ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。
-- アイコンの参照は Google 向けの PNG URL（wsrv.nl を通した Iconify）を維持する。`renderer.ts` の `iconOf` が名前と色に戻し、`resolveIcon` に渡す。URL を作る `deck.ts` の `iconify` と戻す処理を `browser.test.ts` で突き合わせる。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
-- SVG のページと要素は `data-kumu-id` と `data-kumu-path`（元の JSON の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
+- アイコンは `IconNode`（Iconify の名前と色）のまま渡し、`resolveIcon` を先に呼ぶ。Google 向けの PNG URL（wsrv.nl を通した Iconify。`icons.ts` の `iconify`）は、`resolveIcon` が null を返したときに `resolveImage` へ渡すだけ。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
+- SVG のページと要素は `data-kumu-id` と `data-kumu-path`（`origin` の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
 - 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。
 - 見せるページか全ページ数が変わったら、`onPage(index, count)` に渡す（0 からの番号）。どの操作も `show()` を通り、前に知らせた組との比較は `report()` にまとめる。払い・叩きは `turn()` がアニメーションを設定してから知らせ、通知先が `show`・`update`・`destroy` を呼んでも元の操作の動きが残らないようにする。`history.replaceState` は `hashchange` を出さず、`update` はハッシュを変えずに数だけ変えうるので、アプリはほかにページの変化を知る手段がない。
-- `createRenderer` を直接使って描くときは、先に `await renderer.ready(presentation)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
+- `createRenderer` を直接使って描くときは、先に `await renderer.ready(scene)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
 
 ### タッチでのページ送り
 
@@ -198,7 +198,7 @@ parity p19・p20 を Google で組み、手元と行を比べて決めた。
 
 ## Google に改行を渡す
 
-CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`breaks.ts` の `breakLines`。`new`・`build`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
+CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`engine.ts` の `breakLines` が、書体のファイルの字幅で `resolveTextLayout` し直して組み直す。`new`・`build`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
 
 - 前提とする仮説 H: Google が行に収めるかを決める幅は、同じ書体のファイルの「送り幅の和 + 正の kern の和」を超えない。
   - kern なしの送り幅の和が枠の幅以下の行を、Google はどの見本でも送らなかった（`fixtures/fit` の 396 枠、明示の改行の見本 68 枠）。

@@ -37,20 +37,20 @@ import { writeFileSync } from "node:fs";
 import { compileDeck } from "@mats16/kumu";
 
 const c = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc. All rights reserved." });
-if (!c.presentation) throw new Error(c.diagnostics.map((d) => d.message).join("\n"));
-writeFileSync("deck.presentation.json", JSON.stringify(c.presentation));
+if (!c.scene) throw new Error(c.diagnostics.map((d) => d.message).join("\n"));
+writeFileSync("deck.scene.json", JSON.stringify(c.scene));
 ```
 
 ```html
 <div style="height: 100vh"><div id="deck"></div></div>
 <script type="module">
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const presentation = await (await fetch("deck.presentation.json")).json();
-  mountViewer(document.getElementById("deck"), presentation);
+  const scene = await (await fetch("deck.scene.json")).json();
+  mountViewer(document.getElementById("deck"), scene);
 </script>
 ```
 
-`mountViewer` fills its parent, so give the parent a height.
+`mountViewer` fills its parent, so give the parent a height. The saved JSON is a `SceneDeck` with `format: "kumu-scene/1"`; a viewer from another version stops with an error that says to compile again with matching versions instead of drawing it wrongly. Save and serve the scene from the same version as the viewer.
 
 ## Compile JSON in the browser
 
@@ -66,23 +66,23 @@ const files = {
   "img/logo.png": logoBytes, // Uint8Array
 };
 const c = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files });
-if (!c.presentation) {
+if (!c.scene) {
   showErrors(c.diagnostics); // json/spec: the JSON is wrong. compileDeck returns them instead of throwing
   throw new Error("デッキを組めませんでした");
 }
 
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : null) }); // local images: see "Images"
-const viewer = mountViewer(root, c.presentation, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => showErrors(ds) });
+const viewer = mountViewer(root, c.scene, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => showErrors(ds) });
 
 // After an edit, compile again and hand over the result. Pages whose content did not change are not redrawn
 const next = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files: editedFiles });
-if (next.presentation) viewer.update(next.presentation, next.diagnostics);
+if (next.scene) viewer.update(next.scene, next.diagnostics);
 else showErrors(next.diagnostics);
 ```
 
 - `compileDeck` also takes the JSON value itself (a page, a list of pages, or a deck) instead of a path.
 - Each diagnostic has `rule`, `severity`, `message`, `page`, and, when known, `file` and `path` (a JSON Pointer into that file), so an editor can point at the place to fix.
-- Element IDs are given per page (`p3`, `p3_1`, …), and the SVG carries `data-kumu-id`, `data-kumu-path` and `data-kumu-file`. A spotlight caption has its own `odFile` and `data-kumu-file`, since its `/text` belongs to the spotlight input; the repeated content belongs to the base file. Resolve the file from the nearest ancestor carrying `data-kumu-file`; an empty value means inline JSON and stops file inheritance. Editing one page does not change the IDs or SVG of the others.
+- Element IDs are given per page (`p3`, `p3_1`, …). Each page and element in the scene has `origin` (`file` and `pointer`, a JSON Pointer), and the SVG carries `data-kumu-id`, `data-kumu-path` and `data-kumu-file`. A spotlight caption has its own `origin.file` and `data-kumu-file`, since its `/text` belongs to the spotlight input; the repeated content belongs to the base file. Resolve the file from the nearest ancestor carrying `data-kumu-file`; an empty value means inline JSON and stops file inheritance. Editing one page does not change the IDs or SVG of the others.
 - Line breaks can differ by one word at the edge from the CLI, because the browser measures its own fonts. Check the final look with `kumu render` or `kumu html`.
 
 ## Images
@@ -94,10 +94,10 @@ import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer"
 
 const urls = { "/img/logo.png": "/assets/logo.png" };
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : urls[ref] ?? null) });
-mountViewer(document.getElementById("deck"), presentation, { renderer });
+mountViewer(document.getElementById("deck"), scene, { renderer });
 ```
 
-Icons (`icon`, and the `icon` of `card` and `list`) reach `resolveImage` as the PNG URL Google loads, whose form can change. To serve icons yourself (a webview that cannot reach the network, offline use), pass `resolveIcon(name, color)`: it gets the Iconify name (`tabler:cloud`) and the color as six uppercase hex digits (`303F47`) and is tried before `resolveImage`. Returning `null` hands the PNG URL to `resolveImage` as before.
+Icons (`icon`, and the `icon` of `card` and `list`) are drawn by `resolveIcon(name, color)` first: it gets the Iconify name (`tabler:cloud`) and the color as six uppercase hex digits (`303F47`). Serve icons this way when the page cannot reach the network (a webview, offline use). Returning `null` (or passing no `resolveIcon`) hands the PNG URL Google loads to `resolveImage`; the form of that URL can change, so do not parse it.
 
 ```js
 const renderer = createRenderer({
@@ -123,7 +123,7 @@ const renderer = createRenderer({
 
 ## Viewer and renderer
 
-`mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
+`mountViewer(root, scene, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(scene, diagnostics?), page, destroy() }`.
 
 Full screen is available only where the page may go full screen; otherwise the menu has no 全画面 and F does nothing. A WKWebView needs `WKPreferences.isElementFullscreenEnabled = true`. Same-origin iframes inherit access when the parent policy permits it. For cross-origin iframes, hosts can delegate fullscreen with `allow="fullscreen"`, subject to the ancestor permissions policy.
 
@@ -131,13 +131,13 @@ To draw pages yourself without the viewer, use the renderer directly. Wait for `
 
 ```ts
 const renderer = createRenderer();
-await renderer.ready(presentation);
-for (let i = 0; i < renderer.pageCount(presentation); i++) {
-  const { svg, notes, warnings } = renderer.renderPage(presentation, i);
+await renderer.ready(scene);
+for (let i = 0; i < renderer.pageCount(scene); i++) {
+  const { svg, notes, warnings } = renderer.renderPage(scene, i);
 }
 ```
 
-`createRenderer` options: `resolveImage`, `resolveIcon`, `masters` and `layouts` (when the deck passed in has none), `webFonts`.
+`createRenderer` options: `resolveImage`, `resolveIcon`, `webFonts`.
 
 ## Fonts and CSP
 

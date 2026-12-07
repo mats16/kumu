@@ -34,6 +34,42 @@ function acme(): [string, Record<string, any>] {
   return [f, readTheme(f)];
 }
 
+test("ベースを選ぶ plan は依存する spotlight も更新し、spotlight だけの選択と無関係なページの凍結は保つ", async () => {
+  const file = join(dir, "spot-deck.json"), base = join(dir, "base.json"), spot = join(dir, "spot.json"), other = join(dir, "other.json");
+  const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
+  const writeDeck = (pages: string[]) => write(file, { kind: "deck", name: "強調", pages });
+  const writeBase = (text: string) => write(base, { title: "ベース", body: [{ type: "tag", id: "b", text }] });
+  writeDeck([base, spot, other]);
+  writeBase("前の本文");
+  write(spot, { type: "spotlight", base, focus: ["b"] });
+  write(other, { title: "無関係なページ" });
+  const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
+  const [, hashes] = pagesOf(old.deck, old.requests);
+  const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
+  const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
+  net.fetch = async (url, init) => {
+    if (init.method === "GET" && url.startsWith(`${SLIDES}/pid?`)) return Response.json({ ...snapshot, revisionId: "1" });
+    if (url.includes("/revisions?")) return Response.json({ revisions: [{ id: "rev" }] });
+    if (url.includes("/comments?")) return Response.json({ comments: [] });
+    if (url.includes("fields=appProperties")) return Response.json({ appProperties: {} });
+    throw new Error(`知らない呼び出し: ${init.method} ${url}`);
+  };
+  setToken("test");
+  const plan = async (selected: string) => {
+    const logs: string[] = [];
+    console.log = (s: string) => void logs.push(s);
+    await main(["plan", "pid", file, selected, "--copyright", "© Example"]);
+    return JSON.parse(logs.join("\n"));
+  };
+  writeBase("直した本文");
+  expect(await plan(base)).toMatchObject({ rebuild: [1, 2], frozen: [] });
+  write(other, { title: "選んでいない変更" });
+  expect(await plan(base)).toMatchObject({ rebuild: [1, 2], frozen: [3] });
+  expect(await plan(spot)).toMatchObject({ rebuild: [2], frozen: [1, 3] });
+  writeDeck([spot, other]);
+  expect(await plan(base)).toMatchObject({ rebuild: [1], frozen: [2] }); // 元のページを並べなくても、依存するページを選べる
+});
+
 test("テーマのファイルがないデッキ: デッキが持つ値で組み、ファイルで組んだときと同じ要求（ページのハッシュ）になる", async () => {
   const [file, t] = acme();
   const o = { copyright: "© Example", company: "Example", theme: "acme", run: "r0", assetsDirs: [ASSETS] };

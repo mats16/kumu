@@ -4,7 +4,7 @@ import { OdError } from "kumu-core/errors";
 import { chars } from "kumu-core/py";
 import type { Part, Parts } from "kumu-core/text";
 import { API_VERSION, GAP_BODY, KINDS, ROLE, SUB } from "../consts.ts";
-import { BUILTIN, LEAD_GAP, pageLayoutOf, snap, type Area, type Body, type LayoutDefs, type PageLayout } from "../layouts.ts";
+import { BUILTIN, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type Body, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage } from "./page.ts";
@@ -303,7 +303,8 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
       .map((r) => [r[0]! - m, r[1]! - m, r[2]! + m, r[3]! + m]);
     const holes = mergeHoles(grown).map(([x0, y0, x1, y1]): [number, number, number, number] => [x0!, y0!, x1! - x0!, y1! - y0!]);
     d.at = spot.loc;
-    d.spotlight(sid, holes, spot.text ? spotText(spot, holes, base, body, kind === "page", d, sp, d.textBounds[sid] ?? []) : []);
+    const inks = [...(d.textBounds[sid] ?? []), ...(p.footer === false ? [] : Object.values(footerFrames(d.layoutDefs.footer)))];
+    d.spotlight(sid, holes, spot.text ? spotText(spot, holes, base, body, kind === "page", d, sp, inks) : []);
   }
   d.at = null;
   if (p.speakerNotes) d.note(sid, p.speakerNotes);
@@ -341,7 +342,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
   /** 字の上端を、穴の下（down）か上から SPOT_TEXT_GAP の所に置き、かぶった部品の先へずらしていく。置けなければ null */
   const search = (down: boolean) => {
     for (let top = down ? y1! + SPOT_TEXT_GAP : y0! - SPOT_TEXT_GAP - ih; ;) {
-      if (top < SPOT_TEXT_TOP || top + ih > body.bottom || (down ? top - y1! : y0! - top - ih) > SPOT_TEXT_FAR) return null;
+      if (top < SPOT_TEXT_TOP || top + ih > PAGE_H - SPOT_TEXT_TOP || (down ? top - y1! : y0! - top - ih) > SPOT_TEXT_FAR) return null;
       const c = put(top - shift);
       if (!c.hits.length) return c;
       top = down ? Math.max(...c.hits.map((r) => r[1] + r[3])) + SPOT_TEXT_CLEAR : Math.min(...c.hits.map((r) => r[1])) - SPOT_TEXT_CLEAR - ih;

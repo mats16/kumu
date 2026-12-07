@@ -159,8 +159,29 @@ test("説明の枠は、左右が半分の版面でも本文の幅に収める",
   }
 });
 
+test("本文が短い版面でも、説明は本文の下の領域の文字をよけてページの空きへ置く。フッターもよける", async () => {
+  w("short-theme.json", { kind: "theme", pageLayouts: { page: { body: { h: 1 }, areas: { label: { x: 3, y: 2.92, w: 7, h: 0.5 } } } },
+    footer: { copyright: { x: 3, y: 3.7, w: 7 } } });
+  w("short-spot.json", { kind: "page", type: "spotlight", base: "short.json", focus: ["b"], text: "ここを見る" });
+  const positions: number[] = [];
+  for (const footer of [true, false]) {
+    w("short.json", { kind: "page", type: "blank", footer,
+      body: [{ type: "frame", h: 0.5, items: [{ type: "tag", id: "b", text: "強調", x: 4.4, y: 0, w: 3, h: 0.5 }] }],
+      areas: { label: [{ type: "text", text: "下の領域にある文字を避ける", fontSize: 24 }] } });
+    const { deck: d } = await loadDeck(join(dir, "short-spot.json"), { copyright: "© Example", theme: "short-theme", themeFiles: [join(dir, "short-theme.json")] });
+    const id = (d.reqs.find((r: any) => r.insertText?.text === "ここを見る") as any).insertText.objectId;
+    const shape = d.reqs.find((r: any) => r.createShape?.objectId === id)!.createShape.elementProperties;
+    const y = shape.transform.translateY / 914400 + INSET;
+    positions.push(y);
+    expect(y).toBeGreaterThan(3.2);
+    expect(y).toBeLessThan(4.2);
+    expect(d.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
+  }
+  expect(positions[0]!).toBeGreaterThan(positions[1]!); // フッターがあれば、その下までずらす
+});
+
 test("説明は本文の外の結論・出典や、表紙・扉のタイトルもよける", async () => {
-  const t = await textAt([{ type: "frame", h: 3.5, items: [{ type: "tag", id: "b", text: "強調", x: 4, y: 2.88, w: 3, h: 0.6 }] }], {}, { takeaway: "結論の言葉を長めに置く".repeat(4) });
+  const t = await textAt([{ type: "frame", h: 3.5, items: [{ type: "tag", id: "b", text: "強調", x: 4, y: 2.88, w: 3, h: 0.6 }] }], {}, { takeaway: "結論の言葉を長めに置く".repeat(4), source: "出典の行にも文字を置いて、説明を上に回す。".repeat(4) });
   expect(t.y + t.h - INSET).toBeLessThan(t.b.y);
   expect(t.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
   for (const page of [{ type: "cover", title: "表紙の見出し".repeat(3), kicker: "表紙" }, { type: "divider", title: "扉の見出し".repeat(3), num: "01" }]) {

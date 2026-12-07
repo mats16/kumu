@@ -20,6 +20,7 @@ export interface BuildDeck {
   images: string[]; // 手元の画像のパス。要求の中では "@IMG<番号>"
   run: string; // この組みの ID の先頭（"r0" なら r0_0001…）
   pageNames: Record<string, string>; // JSON のページのファイル名（拡張子なし）→ ページの ID
+  pageFiles?: Record<string, string>; // ページの ID → 中身の元のファイル（spotlight は base）
   warnings: unknown[];
   icons?: Record<string, Set<string>>; // 元のページの ID → 使う Iconify の名前
   components?: string; // 組んだ custom components の名前（appProperties の kumu_components に残す。書かなければ default）
@@ -529,7 +530,9 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
       const want = deps.themePath(mark); // そろえるのはデッキのテーマのファイル。別のファイルを渡して違う値を当てたと思わせない
       if (!want || resolve(f) !== resolve(want)) throw new OdError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら kumu new で作り直す）`);
     } else if (kind === "page" || kind === "deck") {
-      for (const n of deps.specNames(f)) if (n) names.add(n);
+      const related = Object.entries(deck.pageNames).filter(([, sid]) => deck.pageFiles?.[sid] && resolve(deck.pageFiles[sid]!) === resolve(f)).map(([n]) => n);
+      for (const n of deps.specNames(f)) if (n && (!related.length || n in deck.pageNames)) names.add(n);
+      for (const n of related) names.add(n);
     } else {
       throw new OdError(`${f}: 読めないか、JSON のページ・デッキ・テーマのファイルでない（選べるのはその 3 つ）`);
     }

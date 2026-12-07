@@ -29,8 +29,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: Partial<CSSStyle
 
 /** root の中にビューアーを作る。renderer を省くと createRenderer() で描く（書体はページの @font-face か、なければ Google Fonts から取る）。diagnostics は lint の結果（CLI と同じデータ）。
  * 書体がそろうまではページを見せない（代わりの書体の幅で行を決めない）。書体があとから届いたら描き直す。
- * onDiagnostics は、ページを見せて書体を読み終えたあとに、そのページを描いて分かった指摘（layout/render・layout/font-missing・layout/width-drift）を受け取る */
-export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer?: Renderer; start?: number; diagnostics?: Diagnostic[]; onDiagnostics?: (page: number, ds: Diagnostic[]) => void } = {}): Viewer {
+ * onDiagnostics は、ページを見せて書体を読み終えたあとに、そのページを描いて分かった指摘（layout/render・layout/font-missing・layout/width-drift）を受け取る。
+ * onPage は、見せるページ（page と同じ 0 からの番号）か全ページ数が変わるたびに受け取る（開いたとき、操作・show・#p12・update のあと。count 0 は空のデッキ） */
+export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer?: Renderer; start?: number; diagnostics?: Diagnostic[]; onDiagnostics?: (page: number, ds: Diagnostic[]) => void; onPage?: (index: number, count: number) => void } = {}): Viewer {
   let cur = deck, page = 0, notesOpen = false, checksOpen = false, diagnostics = o.diagnostics ?? [];
   const renderer = o.renderer ?? createRenderer();
   let fonts = renderer.ready(cur).catch((): Record<string, string> => ({}));
@@ -330,7 +331,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   stage.append(frame, ui, mark);
   root.replaceChildren(stage, notes, checks);
 
-  let slide: SVGSVGElement | null = null, shown = "", settled = false, generation = 0;
+  let slide: SVGSVGElement | null = null, shown = "", settled = false, generation = 0, reported = "";
   function toSvg(text: string): SVGSVGElement {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml"); // innerHTML ではなく XML として読む（SVG の中の文字は escape 済み）
     const svg = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement;
@@ -397,7 +398,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
     const n = renderer.pageCount(cur);
     const next = Math.max(0, Math.min(n - 1, i));
     if (reset || next !== page) clearStrokes();
-    if (!n) return;
+    if (!n) return report(0);
     page = next;
     paint();
     if (location.hash !== `#p${page + 1}`) history.replaceState(null, "", `#p${page + 1}`);
@@ -426,6 +427,12 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
       list(found);
       o.onDiagnostics?.(at + 1, found);
     });
+    report(n);
+  }
+  function report(n: number): void {
+    if (reported === `${page}/${n}`) return; // 書体の描き直しや動かない操作では知らせない
+    reported = `${page}/${n}`;
+    o.onPage?.(page, n);
   }
   const onKey = (e: KeyboardEvent): void => {
     // 非アクティブな文書でフォーカスイベントが届かなくても、キー操作時の位置で表示を更新する

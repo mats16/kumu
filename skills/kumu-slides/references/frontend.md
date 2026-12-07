@@ -99,7 +99,7 @@ mountViewer(document.getElementById("deck"), presentation, { renderer });
 
 ## Viewer and renderer
 
-`mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
+`mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
 
 To draw pages yourself without the viewer, use the renderer directly. Wait for `ready` first; drawing before the fonts load decides lines from estimated widths and says so in `warnings`.
 

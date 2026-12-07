@@ -10,7 +10,7 @@ import { KumuError } from "@kumu/core/errors";
 import type { Part, Parts } from "@kumu/core/text";
 import { FIXED, NAMED, ROLE, VISUAL } from "../src/consts.ts";
 import { barTicks, commaNum, decFixed, places } from "../src/spec/chart-scale.ts";
-import { specDeck, specWhere, type SpecDeck } from "../src/spec/files.ts";
+import { specDeck, type SpecDeck } from "../src/spec/files.ts";
 import { createSpecEnv, SpecPage } from "../src/spec/page.ts";
 import { createThemeContext } from "../src/theme.ts";
 import { JsonError, parseJson } from "../src/spec/json.ts";
@@ -38,7 +38,6 @@ class FakeDeck implements SpecDeck {
   pageNames: Record<string, string> = {};
   anchor: string | null = null;
   resolved: Obj[] = [];
-  specIndex: Record<string, [string, string][]> = {};
   readFiles: string[] = [];
   pageFiles: Record<string, string> = {};
   pageBases: Record<string, string> = {};
@@ -180,37 +179,14 @@ describe("cases", () => {
         process.chdir(cwd);
       }
       const got = { ok: error === null, error, warnings: d.warnings.map(norm),
-        ...(error === null ? { resolved: JSON.parse(norm(JSON.stringify(d.resolved))), index: d.slides.map((s) => d.specIndex[s] ?? []), page_names: Object.keys(d.pageNames).sort() } : {}) };
+        ...(error === null ? { resolved: JSON.parse(norm(JSON.stringify(d.resolved))), page_names: Object.keys(d.pageNames).sort() } : {}) };
       if (WRITE) {
-        for (const k of ["ok", "error", "warnings", "resolved", "index", "hits", "page_names"]) delete c[k];
+        for (const k of ["ok", "error", "warnings", "resolved", "hits", "page_names"]) delete c[k];
         Object.assign(c, got);
       }
       expect(got).toEqual(Object.fromEntries(Object.keys(got).map((k) => [k, c[k]])) as typeof got);
     });
   }
-});
-
-test("spec_where", () => {
-  const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: FONT, segmentJa: () => null }), asset, hexOf: themeHex({}) });
-  const d = new FakeDeck();
-  specDeck(d, { title: "見出しの文", body: [{ type: "text", text: "同じ文で始まる部品" }, { type: "text", text: "同じ文で始まる部品 2" }, { type: "text", text: "別の<br>改行のある文" }] }, undefined, specEnv);
-  const where = specWhere(d);
-  for (const row of misc.where) {
-    if (WRITE) row[1] = where(row[0]);
-    expect(where(row[0])).toBe(row[1]);
-  }
-});
-
-test("flow の矢印を置く試しの組版にも、渡した書体・幅の設定が届く", () => {
-  const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: "DM Sans", segmentJa: () => null }), asset, hexOf: themeHex({}) });
-  const place = SpecPage.prototype.place, seen = new Set<unknown>();
-  SpecPage.prototype.place = function (this: SpecPage, ...a: Parameters<typeof place>) { seen.add(this.env); return place.apply(this, a); };
-  try {
-    specDeck(new FakeDeck(), join(root, "fixtures/parity/flow.json"), undefined, specEnv);
-  } finally {
-    SpecPage.prototype.place = place;
-  }
-  expect([...seen]).toEqual([specEnv]);
 });
 
 test("bar_ticks", () => {

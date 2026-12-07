@@ -16,7 +16,6 @@ import { PAGE_HASH } from "./google/build.ts";
 import { flatten, mag, noteText, PAGE_KEY, pageKey, paras, ptext } from "./google/notes.ts";
 import { boxes as elementBoxes, matchBoxes } from "./geometry.ts";
 import { Faces, family, layoutText, shapeTextFrame, tableCells } from "./scene.ts";
-import { specWhere } from "./spec/files.ts";
 import { cells, hexof, solid } from "./create.ts";
 import { deckFont, deckMark, isBlank, markValues, type Dict } from "./theme.ts";
 
@@ -118,8 +117,8 @@ export type LintOpts = {
   /** p が Google のデッキなら、同じ JSON から組んだ手元のデッキと、そのページの ID → build が付ける中身のハッシュ（pagesOf の 2 つ目）。
    * google の層をかけ、同じハッシュのページで画面で直した文字を見つける。pageNames は Deck.pageNames（ファイル名 → ページ ID）で、渡した場合は保存済みのファイル名キーも照合する。省略時は一意のハッシュだけで照合する */
   local?: { deck: Dict; hashes: Record<string, string>; pageNames?: Record<string, string> };
-  /** 組むときの警告（Deck.warnings） */
-  warnings?: string[];
+  /** 組むときの警告（Deck.warningSources）。where は部品の場所 */
+  warnings?: { page: number; message: string; where: string | null }[];
   /** 手元のページの ID → 版面の名前（Deck.pageLayouts）。Google のデッキは local で対応づけた手元のページで引く。なければ page の版面 */
   pageLayouts?: Record<string, string>;
   /** 組んだときの版面とフッター（Deck.layoutDefs）。なければデッキのテーマの目印の値、それもなければ組み込みの値 */
@@ -132,7 +131,7 @@ export type LintOpts = {
 const TEXT_RULES = CORE_RULES.filter((r) => r.hard).map((r): [RuleId, RegExp] => [`json/${r.id}` as RuleId, r.rx]);
 const WARN_RULES: [RuleId, RegExp][] = [...CORE_RULES.filter((r) => !r.hard).map((r): [RuleId, RegExp] => [`json/${r.id}` as RuleId, r.rx]),
   ["json/desu-masu", /(です|ます|でした|ました|ません|ください)(。|$|」)/u]];
-/** 表記の決まりの指摘の文: [何が問題か, 直し方]。引用（「…」）の前に「」を書かない（specWhere が最初の「」で場所を引く） */
+/** 表記の決まりの指摘の文: [何が問題か, 直し方]。引用（「…」）の前に「」を書かない */
 const SAY: Partial<Record<RuleId, [string, string]>> = {
   "json/emoji": ["絵文字がある", "言葉にするか、icon の部品を使う"],
   "json/long-dash": ["長いダッシュ（— ―）がある", "読点・コロン・括弧で書き換える"],
@@ -316,12 +315,13 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
     out.push({ rule, layer: r.layer, severity: r.severity, page, message, ...(objectId ? { objectId } : {}), ...(r.estimate ? { estimate: true } : {}) });
   };
   for (const w of o.warnings ?? []) {
-    const m = /^\[p(\d+)\] ([^]*)$/u.exec(w), sourcePage = m ? Number(m[1]) : 0;
+    const sourcePage = w.page;
     // 保存先の順序・複製を反映し、対応先のない警告には別ページの番号を借りない。
     const targets = o.local && sourcePage
       ? [...matched].filter(([, [, source]]) => source === sourcePage).map(([page]) => page) : [sourcePage];
     for (const page of targets.length ? targets : [0]) {
-      hit("json/build", page, m ? m[2]! : w);
+      hit("json/build", page, w.message);
+      if (w.where) out.at(-1)!.where = w.where;
       if (o.local && sourcePage) out.at(-1)!.sourcePage = sourcePage;
     }
   }
@@ -382,7 +382,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
     const shapes: [Box, string | null, string | null, number][] = [], lines: Box[] = [], arrows: Box[] = [], boxes: Box[] = [];
     const pairs = new Map<string, [string, string, number, string[]]>();
     let best: [number, Dict | null, Box | null] = [0, null, null], top: [number, Dict | null, Box | null] = [0, null, null], hasSrc = false;
-    const nums: string[] = [];
+    const nums: [string, string | undefined][] = []; // 文と、その図形の ID（場所を図形から引く）
     for (const [e, b] of els) {
       const sh: Dict = e.shape ?? {};
       if (parts.has(e.objectId)) continue;
@@ -453,7 +453,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
           if (!dark.at(-1) && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)
             hit("json/number-unit", i, `大きな数字に単位がない「${st0}」。単位と何の数かを数字と同じ枠に書く（stat なら unit と caption。例: 16 モデル）`, e.objectId);
           if (pt.includes("出典") || SOURCE_IN.test(pt)) hasSrc = true;
-          else if (!footer && !monoPara && NUM.test(pt)) nums.push(pt);
+          else if (!footer && !monoPara && NUM.test(pt)) nums.push([pt, e.objectId]);
           for (const [c, st] of para[1]) {
             const txt = strip(c), sz = size(st);
             if (!txt) continue;
@@ -556,7 +556,7 @@ function lintIn(p: Dict, o: LintOpts): Diagnostic[] {
       if (b[0]! < -tol || b[1]! < -tol || b[0]! + b[2]! > pageW + tol || b[1]! + b[3]! > pageH + tol)
         hit("layout/off-page", i, `${e.table ? "表" : e.line ? "線" : e.image ? "画像" : "図形"}がページからはみ出す（${f2(b[0]! / EMU)}, ${f2(b[1]! / EMU)} in から ${f2(b[2]! / EMU)} × ${f2(b[3]! / EMU)} in）。frame の x・y・w・h を見直す`, e.objectId);
     }
-    if (nums.length && !hasSrc) hit("json/no-source", i, `数字があるのに出典がない「${cut(nums[0]!, 30)}」。ページの source に出典を書く`);
+    if (nums.length && !hasSrc) hit("json/no-source", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
     for (const line of noteText(s).split("\n"))
       if (strip(line)) for (const [k, m] of scan(line, TEXT_RULES)) hit(k, i, `speakerNotes: ${say(k, m)}`);
   });
@@ -649,12 +649,11 @@ function googleLayer(g: Dict, local: NonNullable<LintOpts["local"]>, out: Diagno
   }
 }
 
-/** 指摘に元の JSON の場所を付ける。図形の ID（組んだ Deck が覚えている）で引き、なければ引用した文で引く（spec_where） */
-export function locate(ds: Diagnostic[], deck: { slides: string[]; specIndex: Record<string, [string, string][]>; specLocs: Record<string, string> }): Diagnostic[] {
-  const byText = specWhere(deck);
+/** 指摘に元の JSON の場所を付ける。図形の ID（組んだ Deck が覚えている）で引く */
+export function locate(ds: Diagnostic[], deck: { specLocs: Record<string, string> }): Diagnostic[] {
   return ds.map((d) => {
-    const sourceId = d.sourceObjectId ?? (d.sourcePage === undefined ? d.objectId : undefined), sourcePage = d.sourcePage ?? d.page;
-    const at = d.where || (sourceId && deck.specLocs[sourceId]) || (sourcePage ? byText(`p${sourcePage}: ${d.message}`).replace(/^（|）$/g, "") : "");
+    const sourceId = d.sourceObjectId ?? (d.sourcePage === undefined ? d.objectId : undefined);
+    const at = d.where || (sourceId && deck.specLocs[sourceId]) || "";
     return at ? { ...d, where: at } : d;
   });
 }

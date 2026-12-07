@@ -47,7 +47,6 @@ export interface SpecDeck {
   /** 解いた形 */
   resolved: Obj[];
   /** ページの ID → (部品の場所, 文字) */
-  specIndex: Record<string, [string, string][]>;
   /** spec が読んだファイル（ページの JSON と、code の src） */
   readFiles: string[];
   /** ページの ID → そのページを書いた JSON のファイル */
@@ -278,15 +277,6 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     if (has(d.pageNames, name)) throw new KumuError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`);
     d.pageNames[name] = sid;
   }
-  sp.index.push(...["title", "lead", "subtitle"].filter((k) => has(p, k)).map((k) => [`${loc}.${k}`, p[k]] as [string, string]));
-  if (has(p, "kicker")) {
-    if (typeof p.kicker === "string") sp.index.push([`${loc}.kicker`, p.kicker]);
-    else if (isDict(p.kicker)) {
-      if (typeof p.kicker.num === "string") sp.index.push([`${loc}.kicker.num`, p.kicker.num]);
-      if (typeof p.kicker.text === "string") sp.index.push([`${loc}.kicker.text`, p.kicker.text]);
-    }
-  }
-  sp.index.push(...badges.map((b, i) => [`${loc}.badges[${i}]`, b.text] as [string, string]));
   const band = p.takeaway ?? null;
   const b: Obj | null = typeof band === "string" ? { text: band } : band;
   const body = lay.body ?? BUILTIN.page!.body!, srcY = (lay.source ?? BUILTIN.page!.source!).y;
@@ -311,7 +301,6 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "takeaway") : undefined;
     d.band(sid, b!.text, b!.subtitle ?? null, null, b!.shape);
     d.currentOrigin = undefined;
-    sp.index.push([`${loc}.takeaway`, b!.text + (b!.subtitle ?? "")]);
   }
   const badgePlacement = (p.badgePlacement ?? "slot") as BadgePlacement;
   if (badges.length) { // 札は本文の外に置くので、版面の領域や blank の部品が届けば知らせる
@@ -337,7 +326,6 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "source") : undefined;
     const parts = d.source(sid, specMd(src, SUB, `${loc}.source`)); // 足した先頭も含める
     d.currentOrigin = undefined;
-    sp.index.push([`${loc}.source`, specPlain(parts)]);
   }
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
     const rects = spot.focus.map((id, i) => {
@@ -357,7 +345,6 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   }
   d.at = null;
   if (p.speakerNotes) d.note(sid, p.speakerNotes);
-  d.specIndex[sid] = sp.index.map(([l, t]) => [user(l), t]);
   d.readFiles.push(...sp.read);
   // 解いた形は Deck の名前で持つ
   const deckBand = typeof band === "string" ? band : band && { text: b!.text, ...(has(b!, "subtitle") ? { sub: b!.subtitle } : {}), ...(has(b!, "shape") ? { shape: b!.shape } : {}) };
@@ -405,7 +392,6 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
     d.warn(`spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 ${SPOT_TEXT_FAR} in の内にない（${loc}）。穴のすぐ下に置いた。文字を短くするか、fontSize を下げるか、focus の部品を変える`, loc, undefined, textOrigin);
   }
   for (const m of best.q.warns) d.warn(m.replaceAll(`${loc}[0]`, loc), loc, undefined, textOrigin);
-  sp.index.push([loc, text]);
   return best.q.out.map((e) => {
     const out = { ...e, loc };
     if (textOrigin) setOrigin(out, textOrigin);
@@ -567,20 +553,4 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
 /** Deck.spec: JSON で書いたページを解いて組み、ページの ID の並びを返す。 */
 export function specDeck(d: SpecDeck, src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv): string[] {
   return prepareSpec(src, composer, env)(d);
-}
-
-const SPACE = /[\s\v⏎]/gu;
-const SPACE_BR = /[\s\v]|<br>/gu;
-
-/** lint の指摘（「p3: …「文」…」）が引いている文から、JSON の部品の場所を引く。 */
-export function specWhere(deck: { slides: string[]; specIndex: Record<string, [string, string][]> }): (hit: string) => string {
-  return (hit) => {
-    const n = /^p(\p{Nd}+)/u.exec(hit), q = /「([^\n]+?)」/u.exec(hit);
-    const k = n ? Number(n[1]!.normalize("NFKC")) - 1 : -1;
-    if (!q || k < 0 || k >= deck.slides.length) return "";
-    const t = codePoints(q[1]!.split(" / ")[0]!.replace(SPACE, "").replace(/^…+|…+$/g, "")).slice(0, 12).join("");
-    const sid = deck.slides[k]!;
-    const locs = (deck.specIndex[sid] ?? []).filter(([, s]) => t && s.replace(SPACE_BR, "").includes(t)).map(([loc]) => loc);
-    return locs.length ? `（${[...new Set(locs)].join("・")}）` : "";
-  };
 }

@@ -127,10 +127,10 @@ test("Google と手元の形が同じでも、両方に共通の配置不良を�
 });
 
 describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
-  test("図形の ID か引用した文から、ページのファイルと部品の場所を引く", async () => {
+  test("図形の ID から、ページのファイルと部品の場所を引く", async () => {
     const l = await loadDeck(join(ROOT, "fixtures/samples/deck.json"), OPTS);
-    const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warnings }), l.deck);
-    expect(ds.filter((d) => d.page === 17).map((d) => [d.rule, d.where])).toEqual([["json/no-source", "bars_max.json.body[0]"]]); // 文から（ページの指摘には図形がない）
+    const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources }), l.deck);
+    expect(ds.filter((d) => d.page === 17).map((d) => [d.rule, d.where])).toEqual([["json/no-source", "bars_max.json.body[0].items[0].value"]]); // 数字を書いた図形から
     const dir = mkdtempSync(join(tmpdir(), "odo_locate_"));
     try {
       writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "見出しの文",
@@ -151,8 +151,8 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
   });
 
   test("組むときの警告もページの指摘にする", async () => {
-    const ds = await lint({ slides: [] }, { warnings: ["[p3] 見出しを 20pt に縮めた「長い見出し」", "全体の警告"] });
-    expect(ds.map((d) => [d.rule, d.page, d.message])).toEqual([["json/build", 3, "見出しを 20pt に縮めた「長い見出し」"], ["json/build", 0, "全体の警告"]]);
+    const ds = await lint({ slides: [] }, { warnings: [{ page: 3, message: "見出しを 20pt に縮めた「長い見出し」", where: "a.json.title" }, { page: 0, message: "全体の警告", where: null }] });
+    expect(ds.map((d) => [d.rule, d.page, d.message, d.where])).toEqual([["json/build", 3, "見出しを 20pt に縮めた「長い見出し」", "a.json.title"], ["json/build", 0, "全体の警告", undefined]]);
   });
 });
 
@@ -338,7 +338,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
 
 test("保存先の複製には各ページの組版警告を出し、対応先のない警告は出典を保ってデッキ全体に出す", async () => {
   const local = { deck: { slides: [{ objectId: "first", pageElements: [] }] }, hashes: { first: "0123456789abcdef" } };
-  const warnings = ["[p1] 元ページの警告", "デッキ全体の警告"];
+  const warnings = [{ page: 1, message: "元ページの警告", where: null }, { page: 0, message: "デッキ全体の警告", where: null }];
   const google = { slides: [{ objectId: "a_h0123456789abcdef", pageElements: [] }, { objectId: "b_h0123456789abcdef", pageElements: [] }] };
   const builds = async (p: typeof google) => (await lint(p, { local, warnings })).filter((d) => d.rule === "json/build");
   expect((await builds(google)).map((d) => [d.page, d.sourcePage])).toEqual([[1, 1], [2, 1], [0, undefined]]);

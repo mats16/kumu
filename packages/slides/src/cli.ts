@@ -240,7 +240,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
     }
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
-  return locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warnings, local,
+  return locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warningSources, local,
     pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, codeIds: l.deck.codeIds }), l.deck);
 }
 

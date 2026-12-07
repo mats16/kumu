@@ -8,7 +8,6 @@ import { defineComposer, resolveComposer, SCHEMA_TYPES, type BuiltinElementJson,
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { rootOrigin } from "@kumu/core/origin";
 import { lint } from "../src/lint.ts";
-import { specWhere } from "../src/spec/files.ts";
 
 const o = { copyright: "c", run: "r0" };
 const page = (body: unknown[], extra: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "page", title: "t", ...extra, body });
@@ -530,10 +529,6 @@ test("新しいキー（kicker オブジェクト・takeaway/code/stat/gantt の
   expect(foundPaths).toContain("/kicker/num=02");
   expect(foundPaths).toContain("/kicker/text=効果");
   expect(foundPaths).toContain("/badges/0=Beta");
-  // specWhere がオブジェクト形式の kicker を文字列として引ける（例外にならない）
-  const loaded = await load([], undefined, { kicker: { num: "02", text: "効果", placement: "corner" } });
-  expect(specWhere(loaded.deck)("p1: 「効果」")).toBe("（spec[0].kicker.text）");
-  expect(specWhere(loaded.deck)("p1: 「02」")).toBe("（spec[0].kicker.num）");
   // title 配置で num+text を書くと半角スペース区切りで描かれる
   const titleObj = await load([], undefined, { kicker: { num: "02", text: "効果", placement: "title" } });
   expect(JSON.stringify(titleObj.requests)).toContain('"text":"02 効果"');
@@ -873,7 +868,7 @@ test("sharp は未指定の箱を四角・キッカーを左上角タブ・札�
   expect(p5Els.find((e) => e.call === "card")!.corner).toBe("round");
   expect(p5Els.find((e) => e.loc === "spec[4].body[1]")!.kind).toBe("ROUND_RECTANGLE");
   // lint で error が出ない（コントラスト等も通る）
-  const ds = await lint(presentationOf(l), { copyright: o.copyright, warnings: l.deck.warnings });
+  const ds = await lint(presentationOf(l), { copyright: o.copyright, warnings: l.deck.warningSources });
   expect(ds.filter((d) => d.severity === "error")).toEqual([]);
 });
 

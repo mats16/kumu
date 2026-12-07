@@ -95,7 +95,6 @@ export class SpecPage {
   out: Obj[] = []; // 解いた形
   ids = new Map<string, R>(); // id → (x, y, w, h)
   arrows: ArrowEntry[] = []; // あとで引く矢印
-  index: [string, string][] = []; // (場所, 文字)
   warns: string[] = []; // 組むときの警告
   placed: Placed[] = [];
   anchors = new Map<string, string>(); // id → 矢印をつなぐ部品の場所
@@ -571,7 +570,6 @@ export class SpecPage {
     const [widths, cw, rows, hd, hs0, lanes] = this.ganttLayout(e, w, loc);
     const n = e.periods.length;
     const hs = hs0.map((v) => v + Math.max(h - hd - sum(hs0), 0) / hs0.length);
-    this.index.push([loc, rows.flat().join(" ")]);
     this.emit("table", loc, e, { x, y, widths, rows, size: 11, header: true, first_col: true, zebra: false, align: ["left", ...Array(n).fill("center"), ...Array(widths.length - n - 1).fill("left")],
       mono_cols: [], row_h: [hd, ...hs], fills: [], vlines: [1, n] });
     const x0 = x + G_HEAD;
@@ -589,7 +587,6 @@ export class SpecPage {
           const l = `${loc}.rows[${i}].marks[${j}]`, [a, , tw, left] = SpecPage.ganttMark(b, cw, n, this.metrics);
           const mx = x0 + (b.at - 1) * cw;
           if (left && a < 1 - 1e-9) this.warns.push(`${l}.text: 節目の言葉「${b.text}」が表の月の列に収まらない見込み。短くする`);
-          this.index.push([l, b.text]);
           this.emit("box", l, null, { x: mx - G_MARK / 2, y: ly + (G_BAR - G_MARK) / 2, w: G_MARK, h: G_MARK, fill: specColor("RED"), kind: "DIAMOND" });
           this.emit("text", `${l}.text`, null, { x: left ? mx - G_MARK / 2 - G_MARK_GAP - tw : mx + G_MARK / 2 + G_MARK_GAP, y: ly, w: tw, h: G_BAR,
             parts: b.text, size: 11, color: specColor("TEXT"), align: left ? "END" : "START", valign: "MIDDLE", spacing: 100, edge: true });
@@ -599,7 +596,6 @@ export class SpecPage {
         const fill = GANTT_STATUS[status]!, tbd = status === "tbd";
         const [on, emph] = status === "critical" ? ["RED_TEXT", "RED_TEXT"] : (ON_FILL[fill] ?? ["TEXT", "RED_TEXT"]);
         const parts = specMd(b.text ?? "", specColor(emph), l);
-        this.index.push([l, specPlain(parts)]);
         const bw = (b.to - b.from + 1) * cw - 2 * G_INSET;
         if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true, this.metrics))) > 2)
           this.warns.push(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
@@ -629,7 +625,6 @@ export class SpecPage {
     const tw = th ? (emWidth(tl!, false, false, undefined, this.metrics) * 11) / 72 + 0.1 : 0;
     const cells = (vs: any): string => (names ? names.map((s, j) => `${s} ${fmt(vs[j])}`).join(" ") : fmt(vs));
     const unit = strip(e.unit ?? "");
-    this.index.push([loc, (e.caption ? e.caption + " " : "") + items.map(([n, v], i) => `${n} ${cells(v)}` + (truth(stack) ? ` 計 ${fmt(sums[i]!)}` : "")).join(" ") + (th ? ` ${tl}` : "") + (names && unit ? ` 単位: ${unit}` : "")]);
     const bar = (i: number): string => specColor(hot.has(i) ? "RED" : hot.size && !line ? "SUB" : "NAVY");
     const isT = (i: number, j: number | null = null): boolean => tent.has(String(i)) || (j !== null && tent.has(`${i},${j + 1}`));
     const look = (i: number, fill: string, j: number | null = null): Obj => (isT(i, j) ? { fill: specColor("CARD"), line: fill, dash: true } : { fill });
@@ -805,7 +800,6 @@ export class SpecPage {
       const vals = line.values as number[], lu = line.unit ?? "";
       const low = y + lh - B_LINE_GAP - B_DOT / 2, span = B_LINE - B_LABEL - B_LINE_GAP - B_DOT, lo = Math.min(...vals), hi = Math.max(...vals);
       const pts: Pt[] = vals.map((v, i) => [x + (i + 0.5) * slot, low - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * span]);
-      this.index.push([`${loc}.lineChart`, strip([line.caption ?? "", ...vals.map((v) => fmt(v, lu, null))].join(" "))]);
       if (line.caption) this.emit("text", `${loc}.lineChart.caption`, null, { x, y, w: pw, h: B_LABEL - 0.04, parts: [[line.caption, { color: SUB }]], valign: "BOTTOM", ...common });
       pairs(pts).forEach(([[px, py], [qx, qy]], i) =>
         this.emit("arrow", `${loc}.lineChart.seg[${i}]`, null, { x1: px, y1: py, x2: qx, y2: qy, color: SUB, head: false, weight: 2, dash: isT(i + 1) || isT(i + 2) }));
@@ -969,7 +963,6 @@ export class SpecPage {
     const d = NUM[size]![0], mw = SpecPage.listMarkW(e, SpecPage.listMarks(e), this.metrics);
     const tx = x + mw + MARK_GAP, tw = w - mw - MARK_GAP, mx = x + (mw - d) / 2; // mx はアイコン・画像の左端
     for (const [l, kind, v, head, body, hh, bh, ty, my, ih] of this.listRows(e, w, loc)) {
-      this.index.push([l, specPlain(head) + specPlain(body)]);
       if (kind === "num") this.emit("num", `${l}.num`, null, { n: v, cx: x + mw / 2, cy: y + my + d / 2, size, fill: specColor(e.markColor ?? "RED"), ...(has(e, "shape") ? { shape: deckShape(e.shape) } : {}) });
       else if (kind === "icon") this.emit("icon", `${l}.icon`, null, { name: v, x: mx, y: y + my, size: d, color: this.env.hexOf(has(e, "markColor") ? specColor(e.markColor) : on) });
       else this.emit("image", `${l}.image`, null, { src: this.src({ src: v }, l), x: mx, y: y + my, w: d, h: d, alt: specPlain(head.length ? head : body) });
@@ -1037,7 +1030,6 @@ export class SpecPage {
     if (!center && valign === null && has(e, "h") && h - need >= 0.1 && hi - lo <= h / 2)
       this.warns.push(`${loc}（card）: 中身の高さ ${fixed(hi - lo)} in がカードの高さ ${fixed(h)} in の半分までで、上寄せのため下が上より ${fixed(h - need)} in 広く空く。`
         + '"valign": "middle" にするか、h を外して中身に合わせる（隣のカードと見出しの高さをそろえるなら "valign": "top" を書く）');
-    this.index.push([loc, specPlain(head) + specPlain(body ?? "")]);
     this.emit("card", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), ...this.cardEdge(e) });
     const mx = center ? x + (w - mw) / 2 : x + MARK_IN;
     let uy: number;
@@ -1258,7 +1250,6 @@ export class SpecPage {
           this.warns.push(e.shape === "pill" ? `${loc}（${kind}）: ピルの丸みが文字領域にかかる見込み。h を減らすか shape を round-rectangle にして、文字が輪郭の内側に収まるか確認する`
             : `${loc}（${kind}）: 角丸の丸み（テーマの cornerRadius ${fixed(radius)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
       }
-      this.index.push([loc, specPlain(parts)]);
       const kw: Obj = { size: e.fontSize ?? 11, color: specColor(e.color ?? (kind === "tag" && !fill ? "HEAD" : on)), align: ALIGN[e.align ?? (kind === "tag" ? "center" : "left")],
         mono: e.mono ?? false, fill: specColor(fill || (kind === "tag" ? "PANEL" : null)),
         ...Object.fromEntries(([["bold", "bold"], ["padding", "pad"], ["lineSpacing", "spacing"], ["paragraphSpacing", "gap"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])), ...outline(e, w, h) };
@@ -1273,7 +1264,6 @@ export class SpecPage {
     }
     if (kind === "stat") {
       const [parts, kw] = this.statParts(e);
-      this.index.push([loc, specPlain(parts)]);
       return this.emit("text", loc, e, { x, y, w, h, parts, size: 11, valign: "MIDDLE", spacing: 110, gap: 2, pad: STAT_PAD, align: ALIGN[e.align ?? "left"], ...kw, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
     }
     if (kind === "card") {
@@ -1282,20 +1272,16 @@ export class SpecPage {
       const sizes = Object.fromEntries(([["fontSize", "size"], ["titleFontSize", "head_size"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])); // 書いたときだけ渡す
       if (has(e, "itemPitch")) {
         if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new KumuError(`${loc}（card）: itemPitch は items と使い、items に記法を書かない`);
-        this.index.push([loc, (e.title || "") + (e.items as string[][]).map(([a, b]) => a! + b!).join("")]);
         return this.emit("card", loc, e, { x, y, w, h, head: e.title ?? null, items: (e.items as string[][]).map((t) => [...t]), step: e.itemPitch, ...colors, ...sizes });
       }
       const [body, bul] = this.cardBody(e, loc);
-      this.index.push([loc, (e.title || "") + specPlain(body ?? "")]);
       return this.emit("card", loc, e, { x, y, w, h, head: e.title ?? null, body, bullets: bul, ...colors, ...sizes });
     }
     if (kind === "code") {
-      this.index.push([loc, (e.title ?? "") + e.code]);
       return this.emit("code", loc, e, { x, y, w, h, lines: e.code.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}), ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape)] } : {}) });
     }
     if (kind === "table") {
       const [ws, rows] = this.tableCells(e, w, loc);
-      this.index.push([loc, rows.flatMap((r) => r.map((c) => specPlain(c.text))).join(" ")]);
       return this.emit("table", loc, e, { x, y, widths: ws, rows, size: e.fontSize ?? 11, header: e.headerRows ?? true, first_col: e.headerColumn ?? true,
         zebra: e.zebra ?? true, align: e.columnAlign ?? null, valign: e.valign ?? "middle", borders: e.borders ?? "rows",
         mono_cols: (e.monoColumns ?? []).map((c: number) => c - 1), row_h: e.rowHeight ?? 0.36,

@@ -67,7 +67,6 @@ test("札は badgeSlot の右端にそろえて左から並べ、グループに
   expect(textOf(d, "札のないキッカー").box[2]).toBeGreaterThan(12); // 札のないページは今までどおり
   expect(d.reqs.some((r: any) => r.groupObjects?.groupObjectId?.startsWith(`${s2}_b`))).toBe(false);
   expect(d.resolved[0].badges).toEqual([{ text: "Beta", fill: expect.any(String), color: expect.any(String) }, { text: "Confidential" }]);
-  expect(d.specIndex[s1]).toContainEqual([expect.stringContaining(".badges[1]"), "Confidential"]);
 });
 
 test("文字の色は地の色から決まり、地のない札は枠線だけで、濃い地のページでは文字と枠を明るくする", async () => {
@@ -176,7 +175,7 @@ test("spotlight は元のページの札を引き継ぎ、覆いの下に描く�
 
 test("札の見本（fixtures/parity/deck_badges.json）は lint の error なしに組め、扱いの札をデッキで 1 つの警告にする", async () => {
   const l = await loadDeck(join(import.meta.dir, "../../../fixtures/parity/deck_badges.json"), opts);
-  const ds = await lint(presentationOf(l), { warnings: l.deck.warnings });
+  const ds = await lint(presentationOf(l), { warnings: l.deck.warningSources });
   expect(ds.filter((x) => x.severity === "error")).toEqual([]);
   expect(ds.filter((x) => x.rule === "json/confidential").map((x) => x.message)).toEqual(["右上の札に社外秘の表示: 1 ページ（p2）。社内向けなら意図どおり。顧客向けなら、その札を外す"]);
 });

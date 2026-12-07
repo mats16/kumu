@@ -15,7 +15,7 @@ const COMMON = new Set(["$schema", "apiVersion", "kind", "type", "id", "w", "h",
 
 const errors = async (deck: string) => {
   const l = await loadDeck(deck, OPTS);
-  return (await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warnings })).filter((d) => d.severity === "error");
+  return (await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warningSources })).filter((d) => d.severity === "error");
 };
 
 test("リファレンスは、どのページの型と部品にも節があり、そのキーを全部挙げる", () => {
@@ -84,7 +84,7 @@ test("composer のスキルの見本は、composer を付けて lint の error �
     writeFileSync(join(dir, "composer.ts"), readFileSync(join(src, "composer.ts"), "utf8").replace('"@mats16/kumu/compile"', JSON.stringify(join(import.meta.dir, "../src/compile-deck.ts"))));
     const composer = (await import(join(dir, "composer.ts"))).default;
     const l = await loadDeck(join(dir, "deck.json"), { ...OPTS, composer });
-    const ds = await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warnings });
+    const ds = await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warningSources });
     expect(ds).toEqual([]); // warn も出さない（表紙を置き、quiet で止めた決まりのほかは当てはまらない）
     const used = readdirSync(dir).filter((f) => /^\d+-.*\.json$/u.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
     for (const t of Object.keys(composer.components)) expect(used, t).toContain(`"type": "${t}"`);

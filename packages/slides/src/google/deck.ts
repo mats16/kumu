@@ -65,7 +65,6 @@ export class Deck extends SceneBuilder {
     this.pageLayouts = remap(this.pageLayouts);
     this.pageBackgrounds = remap(this.pageBackgrounds);
     this.textBounds = remap(this.textBounds);
-    this.specIndex = remap(this.specIndex);
     this.specSources = remap(this.specSources);
     for (const [id, loc] of this.nodeLocs) {
       const phys = enc.idMap.get(id);

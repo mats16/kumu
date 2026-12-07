@@ -87,7 +87,6 @@ export class SceneBuilder implements SpecDeck {
   textBounds: Record<string, Rect[]> = {};
   readFiles: string[] = [];
   resolved: Dict[] = [];
-  specIndex: Record<string, [string, string][]> = {};
   specSources: Record<string, SpecSources> = {};
   at: string | null = null;
   currentOrigin?: SourceOrigin;

@@ -5,7 +5,7 @@ import { assertSceneFormat, Faces, resolveTextLayout, SCENE_FORMAT } from "@kumu
 import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
 import { encodeGoogleSlides, fromGooglePresentation, normalizeRequestsByPage } from "../src/google/encode.ts";
-import { compileToScene, compileToSceneDetailed } from "../src/layout/compile-scene.ts";
+import { compileToSceneDetailed } from "../src/layout/compile-scene.ts";
 import { sceneDiagnostics } from "../src/html.ts";
 import { renderScenePageToSvg } from "../src/scene-svg.ts";
 import { nodeFs } from "../src/read-node.ts";
@@ -32,8 +32,8 @@ test("最小縦切り（page + text + box）が全バックエンドを貫通し
     ],
   };
 
-  // 1. 新パイプライン: compileToScene → resolveTextLayout
-  const estimated = await compileToScene(page, OPTS);
+  // 1. compileToSceneDetailed → resolveTextLayout
+  const estimated = compileToSceneDetailed(page, OPTS).scene;
   expect(estimated.format).toBe(SCENE_FORMAT);
   expect(estimated.textLayout).toBe("estimated");
   expect(estimated.pages).toHaveLength(1);

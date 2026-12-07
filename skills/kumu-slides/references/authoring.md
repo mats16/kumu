@@ -80,7 +80,7 @@ A spotlight page shows a page again with everything except the components in `fo
 
 What it does:
 
-- It pulls the eye to one place on a page full of things. Cues that point at the essential part of a complex display help an audience new to it understand (Mayer's signaling principle; a modest effect, about d = 0.4).
+- It pulls the eye to one place on a page full of things. Cues that point at the essential part of a complex display help an audience new to it understand (Mayer's signaling principle).
 - It keeps the context. The rest of the page stays visible, darkened, so the audience sees where the part sits in the whole.
 - It points without a laser pointer, which people at the back of a large room, online viewers and recordings cannot see.
 - On a series of spotlights of one base page, the layout stays put and only the lit area moves, so the audience can follow an order and see where they are in it.

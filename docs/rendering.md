@@ -138,7 +138,7 @@ if (next.presentation) viewer.update(next.presentation, next.diagnostics);
 - ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。
 - SVG のページと要素は `data-kumu-id` と `data-kumu-path`（元の JSON の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
 - 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。
-- 見せるページか全ページ数が変わったら、`onPage(index, count)` に渡す（0 からの番号）。どの操作も `show()` を通るので、そこで前に知らせた組と比べて 1 か所で知らせる。`history.replaceState` は `hashchange` を出さず、`update` はハッシュを変えずに数だけ変えうるので、アプリはほかにページの変化を知る手段がない。
+- 見せるページか全ページ数が変わったら、`onPage(index, count)` に渡す（0 からの番号）。どの操作も `show()` を通り、前に知らせた組との比較は `report()` にまとめる。払い・叩きは `turn()` がアニメーションを設定してから知らせ、通知先が `show`・`update`・`destroy` を呼んでも元の操作の動きが残らないようにする。`history.replaceState` は `hashchange` を出さず、`update` はハッシュを変えずに数だけ変えうるので、アプリはほかにページの変化を知る手段がない。
 - `createRenderer` を直接使って描くときは、先に `await renderer.ready(presentation)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
 
 ### タッチでのページ送り

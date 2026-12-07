@@ -581,3 +581,30 @@ test.skipIf(!existsSync(CHROME))("onPage は開いたときと、見せるペー
     viewer.destroy();
   });
 }, 60_000);
+
+test.skipIf(!existsSync(CHROME))("onPage 内の操作は、クリック・払いのアニメーションを取り消せる", async () => {
+  await inBrowser((mount) => {
+    document.body.style.height = "540px";
+    const root = document.getElementById("root")!;
+    for (const gesture of ["click", "swipe"]) for (const action of ["show", "update", "destroy"]) {
+      location.hash = "";
+      const animations: Animation[] = [], animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args: Parameters<typeof animate>) { const a = animate.apply(this, args); animations.push(a); return a; };
+      try {
+        const deck = { slides: [{}, {}, {}] };
+        const viewer = mount(root, deck, { start: 0, renderer: {
+          ready: async () => ({}), pageCount: (d) => d.slides!.length,
+          renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" id="p${i}"/>`, notes: "", fonts: [], warnings: [] }),
+        }, onPage: (i) => { if (i === 1) { if (action === "show") viewer.show(2); else if (action === "update") viewer.update({ slides: [{}] }); else viewer.destroy(); } } });
+        const stage = root.firstElementChild!, b = stage.getBoundingClientRect();
+        const points = gesture === "click" ? [0.9, 0.9] : [0.9, 0.1, 0.1];
+        points.forEach((x, i) => stage.dispatchEvent(new PointerEvent(i === 0 ? "pointerdown" : i === points.length - 1 ? "pointerup" : "pointermove", {
+          pointerId: 1, pointerType: gesture === "click" ? "mouse" : "touch", clientX: b.left + b.width * x, clientY: b.top + b.height / 2, bubbles: true,
+        })));
+        if (animations.length !== 2 || animations.some((a) => a.playState !== "idle")) throw new Error(`${gesture}/${action}: 古い動きが残った`);
+        if (action === "destroy" ? root.childElementCount !== 0 : viewer.page !== (action === "show" ? 2 : 0)) throw new Error(`${gesture}/${action}: ホストの操作が反映されない`);
+        viewer.destroy();
+      } finally { Element.prototype.animate = animate; }
+    }
+  });
+}, 60_000);

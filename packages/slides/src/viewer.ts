@@ -310,20 +310,24 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
   function turn(d: 1 | -1, dx = 0): void {
     const old = slide, from = page;
     show(page + d, false, true); // 払う間に隣に見せていたページは、paint がそのまま入ってくるページにする
-    dropPeek();
-    if (page === from || !old || !slide || slide === old) return back(dx);
-    if (still()) return;
-    const leaving = el("div", { position: "absolute", inset: "0", pointerEvents: "none" });
-    leaving.inert = true; // 退出中のページのリンクへ Tab で入らない
-    leaving.append(old);
-    slide.after(leaving);
-    outgoing = leaving;
-    const timing = { duration: 250, easing: "ease-out" };
-    motions = [
-      slide.animate([{ transform: `translateX(calc(${d * 100}% + ${dx}px))` }, { transform: "none" }], timing),
-      old.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${-d * 100}%)` }], timing),
-    ];
-    motions[1]!.finished.then(() => leaving.remove(), () => leaving.remove());
+    try {
+      dropPeek();
+      if (page === from || !old || !slide || slide === old) return back(dx);
+      if (still()) return;
+      const leaving = el("div", { position: "absolute", inset: "0", pointerEvents: "none" });
+      leaving.inert = true; // 退出中のページのリンクへ Tab で入らない
+      leaving.append(old);
+      slide.after(leaving);
+      outgoing = leaving;
+      const timing = { duration: 250, easing: "ease-out" };
+      motions = [
+        slide.animate([{ transform: `translateX(calc(${d * 100}% + ${dx}px))` }, { transform: "none" }], timing),
+        old.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${-d * 100}%)` }], timing),
+      ];
+      motions[1]!.finished.then(() => leaving.remove(), () => leaving.remove());
+    } finally {
+      report(renderer.pageCount(cur)); // ホストが操作しても、この送り方の動きをすべて取り消せるよう、設定後に知らせる
+    }
   }
 
   pages.append(ink);
@@ -398,7 +402,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
     const n = renderer.pageCount(cur);
     const next = Math.max(0, Math.min(n - 1, i));
     if (reset || next !== page) clearStrokes();
-    if (!n) return report(0);
+    if (!n) { if (!swiping) report(0); return; }
     page = next;
     paint();
     if (location.hash !== `#p${page + 1}`) history.replaceState(null, "", `#p${page + 1}`);
@@ -427,7 +431,7 @@ export function mountViewer(root: HTMLElement, deck: Presentation, o: { renderer
       list(found);
       o.onDiagnostics?.(at + 1, found);
     });
-    report(n);
+    if (!swiping) report(n);
   }
   function report(n: number): void {
     if (reported === `${page}/${n}`) return; // 書体の描き直しや動かない操作では知らせない

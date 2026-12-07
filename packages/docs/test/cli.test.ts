@@ -45,7 +45,7 @@ describe("CLI", () => {
 
   test("知らないオプションで止める。USAGE に載せたものは、どれも受け取る", async () => {
     await expect(main(["themes", "--components", "./acme.ts"])).rejects.toThrow("知らないオプション: --components");
-    expect([...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].sort()).toEqual([...OPTIONS].sort());
+    expect([...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].filter((k) => k !== "--help").sort()).toEqual([...OPTIONS].sort());
   });
 
   test("登録したコマンドを直接起動できる", () => {
@@ -111,6 +111,17 @@ describe("CLI", () => {
     expect(out).toContain("[置き換え忘れ] 段落 2: 「TODO を書く。」");
     expect((await quiet(() => main(["lint", join(d, "b.json")])))[0]).toBe(0);
     rmSync(d, { recursive: true });
+  });
+
+  test("終了コード: 0 は成功、1 は点検で要修正、2 は動かせなかった（プロセスの終わり方で確かめる）", () => {
+    const d = work(), cli = join(import.meta.dir, "../src/cli.ts");
+    writeFileSync(join(d, "a.json"), JSON.stringify(minimal("a", [p("要旨", "HEADING_1"), p("TODO を書く。")])));
+    const run = (...argv: string[]) => spawnSync(process.execPath, [cli, ...argv], { encoding: "utf8" }).status;
+    try {
+      expect([run("--help"), run("-h"), run("help"), run("lint", join(d, "a.json")), run(), run("lint", join(d, "missing.json")), run("themes", "--nope")]).toEqual([0, 0, 0, 1, 2, 2, 2]);
+    } finally {
+      rmSync(d, { recursive: true });
+    }
   });
 
   test("kumu は頭が apiVersion: docs/v1 の doc.md を文書として扱う", async () => {

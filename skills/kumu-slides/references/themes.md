@@ -2,7 +2,7 @@
 
 A theme file (`kind: theme`) holds everything about the look that is the same on every page: colors, fonts, where the title, body and footer go, and the cover and divider patterns. Pages write color roles and layout names; the theme gives them values. To copy the look of an existing company deck into a theme, follow [theme-from-deck.md](theme-from-deck.md).
 
-The file name is the theme name: `themes/acme.json` is used by a deck with `"theme": "acme"` when you pass `--theme-file themes/acme.json` (or `KUMU_THEME_FILE`) to every command. A theme file with a built-in name (`navy`, `blue`, `white`) replaces the built-in one.
+The file name is the theme name: `themes/acme.json` is used by a deck with `"theme": "acme"` when you pass `--theme-file themes/acme.json` (or `KUMU_THEME_FILE`) to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`). A theme file with a built-in name (`navy`, `blue`, `white`) replaces the built-in one.
 
 ```json
 {
@@ -79,7 +79,7 @@ A logo or a line that every cover shows belongs to the theme, as the default con
 
 - `content` is a list of elements, written like page elements (color roles).
 - A page that writes an area of the same name replaces it; `"logo": []` hides it.
-- Image paths are relative to the theme file. Keep the images next to it and pass `--theme-file` to every command, including `new`, `plan` and `build`; without the file, a build stops before writing to Google.
+- Image paths are relative to the theme file. Keep the images next to it and pass `--theme-file` to every compiling command, including `new`, `plan` and `build`; without the file, a build stops before writing to Google.
 - In the browser (`compileDeck`), pass the theme file and its images in `files`.
 
 ## Footer (`footer`)

@@ -53,7 +53,7 @@ kumu build <Google Slides の URL> deck.json --copyright "© 2026 Example, Inc."
 kumu schema --brief                                                   # JSON（slides/v1）の早見表
 ```
 
-全部のコマンドと組むときの値（環境変数も）は、`kumu` を引数なしで動かすと出る。Google のトークンは `GOOGLE_OAUTH_ACCESS_TOKEN`、なければ `GOOGLE_APPLICATION_CREDENTIALS` か gcloud の ADC から取る。
+全部のコマンドと組むときの値（環境変数も）は `kumu --help` で、1 つのコマンドは `kumu <コマンド> --help` で出る。ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`・`inspect`）には `--out <フォルダ>` を渡す。終了コードは 0 が成功、1 が lint で要修正、2 がコマンドを動かせなかった。Google のトークンは `GOOGLE_OAUTH_ACCESS_TOKEN`、なければ `GOOGLE_APPLICATION_CREDENTIALS` か gcloud の ADC から取る。
 
 ## 開発
 

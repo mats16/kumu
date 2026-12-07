@@ -1,10 +1,11 @@
 // kumu の CLI の引数の誤り。どれも Google を呼ぶ前・デッキを読む前に、直し方の分かる OdError で止まる。
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OdError } from "kumu-core/errors";
-import { main, OPTIONS, USAGE } from "../src/cli.ts";
+import { COMMANDS, main, OPTIONS, USAGE, usageOf } from "../src/cli.ts";
 import { setToken } from "../src/google/auth.ts";
 import { net } from "../src/google/net.ts";
 import pkg from "../package.json";
@@ -25,20 +26,24 @@ test("--version は package.json の版を出す", async () => {
 
 test.each([
   [[], "usage: kumu"],
-  [["unknown"], "usage: kumu"],
-  [["lint"], "usage: kumu"],
-  [["build", "pid"], "usage: kumu"],
-  [["new", "folder", "deck"], "usage: kumu"],
-  [["inspect", "pid"], "--out <フォルダ>"],
-  [["template", "navy"], "usage: kumu"],
+  [["unknown"], "知らないコマンド: unknown"],
+  [["rendr", "deck.json"], "知らないコマンド: rendr（render のことなら、そう書く）"],
+  [["check", "pid"], "check は文書のコマンド"],
+  [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
+  [["build", "pid"], "build の引数が足りない:\n    build <デッキ> <deck.json>"],
+  [["new", "folder", "deck"], "new の引数が足りない"],
+  [["inspect", "pid"], "inspect は書き出すフォルダを --out <フォルダ> で渡す（例: --out src"],
+  [["template", "navy"], "知らないコマンド: template"],
   [["new", "folder", "2026_名前", "deck.json"], "YYYYMMDD_ で始める"],
-  [["compare", "deck.json"], "--presentation か --google のどちらか 1 つ"],
-  [["compare", "deck.json", "--presentation", "pid", "--google", "dir"], "--presentation か --google のどちらか 1 つ"],
+  [["compare", "deck.json", "--out", "cmp"], "--presentation か --google のどちらか 1 つ"],
+  [["compare", "deck.json", "--out", "cmp", "--presentation", "pid", "--google", "dir"], "--presentation か --google のどちらか 1 つ"],
   [["render", "deck.json", "--changed", "--base64"], "--changed は --base64 と一緒に書けない"],
-  [["thumbnails", "pid", "--changed", "--out", "dir"], "--changed は render だけのオプション"],
-  [["thumbnails", "pid", "--pages", "0"], "--pages は 1 から始まる番号"],
-  [["thumbnails", "pid", "--pages", "3,x"], "--pages は 1 から始まる番号"],
-  [["thumbnails", "pid", "--size", "huge"], "--size は large・medium・small"],
+  [["thumbnails", "pid", "--changed", "--out", "dir"], "--changed は render のオプション（thumbnails では使えない）"],
+  [["render", "deck.json", "--lossless", "--out", "dir"], "--lossless は thumbnails のオプション（render では使えない）"],
+  [["html", "deck.json", "--base64"], "--base64 は render・thumbnails のオプション（html では使えない）"],
+  [["thumbnails", "pid", "--base64", "--pages", "0"], "--pages は 1 から始まる番号"],
+  [["thumbnails", "pid", "--base64", "--pages", "3,x"], "--pages は 1 から始まる番号"],
+  [["thumbnails", "pid", "--base64", "--size", "huge"], "--size は large・medium・small"],
   [["lint", "deck.json", "--copyright"], "--copyright の値がない"],
   [["requests", "deck.json", "--copyright", "--componets", "./acme.ts"], "--copyright の値がない"],
   [["schema", "--components", "--brief"], "--components の値がない"],
@@ -85,8 +90,8 @@ test("文書のコマンドは KUMU_COMPONENTS を読まない（壊れたパス
 
 test.each([
   [[], "usage: kumu"],
-  [["unknown"], "usage: kumu"],
-  [["thumbnails", "pid"], "Google を呼んだ"],
+  [["unknown"], "知らないコマンド: unknown"],
+  [["thumbnails", "pid", "--base64"], "Google を呼んだ"],
   [["inspect", "pid"], "--out <フォルダ>"],
   [["inspect", "pid", "--out", "unused-inspect"], "Google を呼んだ"],
 ] as [string[], string][])("%j: custom components を使わないので、モジュールを読まない", async (argv, message) => {
@@ -112,7 +117,7 @@ test.each(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "
   const previous = process.env.KUMU_COMPONENTS;
   process.env.KUMU_COMPONENTS = "./missing-components.mjs";
   try {
-    await expect(main([cmd])).rejects.toThrow("--components ./missing-components.mjs: ファイルがない");
+    await expect(main([cmd, ...(["render", "html", "compare"].includes(cmd) ? ["--out", "unused-out"] : [])])).rejects.toThrow("--components ./missing-components.mjs: ファイルがない");
   } finally {
     if (previous === undefined) delete process.env.KUMU_COMPONENTS;
     else process.env.KUMU_COMPONENTS = previous;
@@ -137,14 +142,146 @@ test("知らないオプションは、custom components のモジュールを�
 });
 
 test("--components に JSON を渡すと、描く JSON と別々に渡す例を出して止める", async () => {
-  const e = await main(["render", "part.json", "--components", "part.json"]).catch((x: unknown) => x);
+  const e = await main(["render", "part.json", "--out", "render", "--components", "part.json"]).catch((x: unknown) => x);
   expect(e).toBeInstanceOf(OdError);
   expect((e as Error).message).toContain("kind: element の JSON は、deck.json の位置に渡す");
-  expect((e as Error).message).toContain("kumu render part.json --components ./components.ts");
+  expect((e as Error).message).toContain("kumu render part.json --components ./components.ts --out render");
 });
 
 test("USAGE に載せたオプションと、受け取るオプションの一覧が一致する", () => {
-  expect([...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].filter((k) => k !== "--version").sort()).toEqual([...OPTIONS].sort());
+  expect([...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].filter((k) => k !== "--version" && k !== "--help").sort()).toEqual([...OPTIONS].sort());
+});
+
+test("custom components を読むコマンドは、テストの並びと同じ", () => {
+  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--components"))).toEqual(["schema", "lint", "requests", "render", "html", "serve", "upgrade", "new", "plan", "build", "compare"]);
+});
+
+const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--components"];
+test.each(Object.keys(COMMANDS))("%s: 受け取るオプションは、USAGE のコマンドの行（と組むときの値）と同じ", (cmd) => {
+  const line = usageOf(cmd);
+  expect(line.startsWith(`    ${cmd} `)).toBe(true);
+  const own = (ks: readonly string[]) => [...new Set(ks)].filter((k) => !COMPILE.includes(k) || cmd === "schema").sort();
+  expect(own(line.match(/--[a-z][a-z0-9-]*/g) ?? [])).toEqual(own(COMMANDS[cmd]!));
+});
+
+test.each([[["--help"]], [["-h"]], [["help"]]] as [string[]][])("%j: USAGE の全体を出す（エラーにしない）", async (argv) => {
+  const got: unknown[] = [];
+  console.log = (s: unknown) => got.push(s);
+  await main(argv);
+  expect(got).toEqual([USAGE]);
+});
+
+test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]],
+  [["render", "--out", "--help"]], [["render", "--out", "--company", "-h", "--help"]], [["render", "--out", "--base64", "--help"]]] as [string[]][])("%j: そのコマンドの行と組むときの値を出す", async (argv) => {
+  const got: string[] = [];
+  console.log = (s: string) => got.push(s);
+  await main(argv);
+  expect(got[0]).toStartWith("usage: kumu render <deck.json>");
+  expect(got[0]).toContain("--copyright <文>");
+  expect(got[0]).not.toContain("thumbnails <デッキ>");
+});
+
+test.each(["--out", "--copyright", "--company"])("%s の値の -h はヘルプにせず、デッキを読もうとして止まる", async (flag) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-help-")), got: unknown[] = [];
+  console.log = (s: unknown) => got.push(s);
+  try {
+    await expect(main(["html", join(dir, "missing.json"), "--out", join(dir, "out"), flag, "-h"])).rejects.toThrow("missing.json: 読めない");
+    expect(got).toEqual([]);
+    expect(readdirSync(dir)).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(["small", "medium", "large", "invalid"])("compare --google と --size %s は読み込み・通信・書き出しの前に止める", async (size) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-cli-compare-"));
+  try {
+    const error = await main(["compare", join(dir, "missing.json"), "--google", join(dir, "missing-images"), "--size", size,
+      "--components", join(dir, "missing.mjs"), "--out", join(dir, "out")]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OdError);
+    expect((error as Error).message).toContain("--google と --size は一緒に書けない");
+    expect((error as Error).message).toContain("必要な大きさの画像があるフォルダを --google に渡す");
+    expect(readdirSync(dir)).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("組むときの値を受けないコマンドの --help には、その節を付けない", async () => {
+  const got: string[] = [];
+  console.log = (s: string) => got.push(s);
+  await main(["thumbnails", "--help"]);
+  expect(got[0]).toStartWith("usage: kumu thumbnails <デッキ>");
+  expect(got[0]).not.toContain("--copyright");
+});
+
+test.each(Object.keys(COMMANDS))("%s: ヘルプに受け取らないオプションを出さない", async (cmd) => {
+  const got: string[] = [];
+  console.log = (s: string) => got.push(s);
+  await main([cmd, "--help"]);
+  const listed = [...new Set([...(usageOf(cmd).match(/--[a-z][a-z0-9-]*/g) ?? []),
+    ...Array.from(got[0]!.matchAll(/^    (--[a-z][a-z0-9-]*) /gm), (m) => m[1]!)])].sort();
+  expect(listed).toEqual([...COMMANDS[cmd]!].sort());
+});
+
+test("環境変数から埋めた値は、使わないコマンドを止めない。同じ値を引数で渡すと止める", async () => {
+  process.env.KUMU_COPYRIGHT = "© 環境変数";
+  try {
+    console.log = () => {};
+    await main(["schema", "--brief"]);
+    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright は lint・requests・render・html・serve・upgrade・new・plan・build・compare のオプション（schema では使えない）");
+  } finally {
+    delete process.env.KUMU_COPYRIGHT;
+  }
+});
+
+describe("書き出すコマンドは --out を求める", () => {
+  let dir = "", cwd = "", previous: string | undefined;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "kumu-cli-out-"));
+    cwd = process.cwd();
+    previous = process.env.KUMU_COMPONENTS;
+    process.chdir(dir);
+  });
+  afterEach(() => {
+    process.chdir(cwd);
+    if (previous === undefined) delete process.env.KUMU_COMPONENTS;
+    else process.env.KUMU_COMPONENTS = previous;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  test.each(["render", "thumbnails", "html", "compare", "inspect"])("%s: 空の --out は読み込み・通信の前に止め、cwd のファイルを保つ", async (cmd) => {
+    writeFileSync("index.html", "利用者のファイル");
+    process.env.KUMU_COMPONENTS = "./missing-components.mjs";
+    await expect(main([cmd, "missing.json", "--out", ""])).rejects.toThrow("--out は空にできない");
+    expect(readFileSync("index.html", "utf8")).toBe("利用者のファイル");
+    expect(readdirSync(dir)).toEqual(["index.html"]);
+  });
+  test.each([
+    [["render", "missing.json"], "render は書き出すフォルダを --out <フォルダ> で渡す（例: --out render。前に描いたときから変わったページだけを描くなら --out render --changed。画像を MCP・SDK のツールで返すなら --out を外して --base64）"],
+    [["thumbnails", "pid"], "thumbnails は書き出すフォルダを --out <フォルダ> で渡す"],
+    [["html", "missing.json"], "html は書き出すフォルダを --out <フォルダ> で渡す（例: --out view"],
+    [["compare", "missing.json", "--google", "refs"], "compare は書き出すフォルダを --out <フォルダ> で渡す"],
+    [["render", "missing.json", "--out", "render", "--base64"], "render には --out と --base64 のどちらか 1 つを渡す"],
+    [["thumbnails", "pid", "--out", "google", "--base64"], "thumbnails には --out と --base64 のどちらか 1 つを渡す"],
+  ] as [string[], string][])("%j: デッキ・custom components を読む前と Google を呼ぶ前に止め、フォルダを作らない", async (argv, message) => {
+    for (const components of [undefined, "./missing-components.mjs"]) {
+      if (components) process.env.KUMU_COMPONENTS = components;
+      await expect(main(argv)).rejects.toThrow(message);
+      expect(readdirSync(dir)).toEqual([]);
+    }
+  });
+});
+
+test("CLI の終了コード: 0 は成功、2 は動かせなかった（1 は点検で要修正。docs の cli.test.ts）", () => {
+  const cli = join(import.meta.dir, "../src/cli.ts");
+  const run = (...argv: string[]) => spawnSync(process.execPath, [cli, ...argv], { encoding: "utf8", env: { ...process.env, KUMU_COMPONENTS: "" } });
+  const help = run("--help");
+  expect([help.status, help.stdout.startsWith("usage: kumu")]).toEqual([0, true]);
+  for (const argv of [[], ["rendr"], ["render", "missing.json"], ["render", "missing.json", "--out", join(tmpdir(), "kumu-never-written")], ["schema", "--nope"]]) {
+    const r = run(...argv);
+    expect([argv, r.status]).toEqual([argv, 2]);
+    expect(r.stderr.length).toBeGreaterThan(0);
+  }
 });
 
 test("文書のコマンドに渡す文書のオプション（--lang）は、kumu の側で止めない", async () => {

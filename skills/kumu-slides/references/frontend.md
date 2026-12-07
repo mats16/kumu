@@ -97,6 +97,30 @@ const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https:
 mountViewer(document.getElementById("deck"), presentation, { renderer });
 ```
 
+Icons (`icon`, and the `icon` of `card` and `list`) reach `resolveImage` as the PNG URL Google loads, whose form can change. To serve icons yourself (a webview that cannot reach the network, offline use), pass `resolveIcon(name, color)`: it gets the Iconify name (`tabler:cloud`) and the color as six uppercase hex digits (`303F47`) and is tried before `resolveImage`. Returning `null` hands the PNG URL to `resolveImage` as before.
+
+```js
+const renderer = createRenderer({
+  resolveIcon: (name, color) => bundledIconUrl(name, color) ?? null, // e.g. a data: SVG built from a bundled Iconify set; allow it in img-src
+  resolveImage: (ref) => urls[ref] ?? null,
+});
+```
+
+For example, an app can bundle `@iconify-json/tabler` and return a data URL for its icons. Allow `data:` in the CSP's `img-src`:
+
+```js
+import { icons } from "@iconify-json/tabler";
+const renderer = createRenderer({
+  resolveIcon: (name, color) => {
+    const [prefix, id] = name.split(":"), body = prefix === "tabler" && icons.icons[id]?.body;
+    if (!body) return null;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${icons.width ?? 24} ${icons.height ?? 24}" color="#${color}">${body}</svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  },
+  resolveImage: (ref) => imageUrls[ref] ?? null,
+});
+```
+
 ## Viewer and renderer
 
 `mountViewer(root, presentation, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`). It returns `{ show(i), next(), prev(), update(presentation, diagnostics?), page, destroy() }`.
@@ -111,11 +135,11 @@ for (let i = 0; i < renderer.pageCount(presentation); i++) {
 }
 ```
 
-`createRenderer` options: `resolveImage`, `masters` and `layouts` (when the deck passed in has none), `webFonts`.
+`createRenderer` options: `resolveImage`, `resolveIcon`, `masters` and `layouts` (when the deck passed in has none), `webFonts`.
 
 ## Fonts and CSP
 
 - The page needs no font `<link>`: the library loads the deck's fonts from Google Fonts, sending only family and weight. Pages are shown only after the fonts are ready.
 - To serve fonts yourself, write `@font-face` for them and pass `createRenderer({ webFonts: false })`, or pass a URL that answers like Google Fonts' css2 (`webFonts: "https://fonts.example.com/css2"`).
 - A font that cannot be loaded is reported to `onDiagnostics` as `layout/font-missing`, with the reason and the fix.
-- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` returns in `img-src`.
+- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.

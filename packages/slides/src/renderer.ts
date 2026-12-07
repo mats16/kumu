@@ -18,14 +18,29 @@ export type Renderer = {
   ready(deck: Presentation): Promise<Record<string, string>>;
 };
 
+/** アイコンの名前（"tabler:cloud"）と 6 桁の色（大文字の "303F47"）→ 表示に使う URL。null なら resolveImage に任せる */
+export type ResolveIcon = (name: string, color: string) => string | null | undefined;
+
+/** Deck.icon が Google 向けに書く PNG の URL（deck.ts の iconify）を、名前と色に戻す。アプリが URL の形（wsrv.nl・幅・色の書き方）に頼らずに済むように */
+export function iconOf(ref: string): { name: string; color: string } | null {
+  if (!ref.startsWith("https://wsrv.nl/?")) return null;
+  const m = /^https:\/\/api\.iconify\.design\/([^/?]+)\/([^/?]+)\.svg\?color=%23([0-9A-Fa-f]{6})$/.exec(new URLSearchParams(ref.slice(17)).get("url") ?? "");
+  return m ? { name: `${m[1]}:${m[2]}`, color: m[3]!.toUpperCase() } : null;
+}
+
 const CACHE = 256; // 覚えておくページの数（直している間の前の版も含む）
 
 /** 画像の解き方を 1 度だけ受け取り、ページごとに描く。masters は、デッキが masters を持たないとき（ページだけを渡すアプリ）に使う。
  * ブラウザーでは、行を読み込んだ Web フォントの字幅で決める（ready で書体をそろえてから描く）。webFonts: false なら Google Fonts に繋がず、ページの @font-face だけを使う。
  * webFonts に URL を渡すと、Google Fonts の css2 の代わりにそこから取る（同じ形で答える社内の写しなど）。
  * DOM がなければ（Node、Web Worker）字幅の見積もりで決める（下書き）。
- * 同じ中身のページ（ページ、ページの並び、masters・layouts、書体が同じ）は描き直さず、前の結果を返す。resolveImage は同じ参照に同じ URL を返すこと */
-export function createRenderer(o: { masters?: Presentation["masters"]; layouts?: Presentation["layouts"]; resolveImage?: ResolveImage; webFonts?: boolean | string } = {}): Renderer {
+ * 同じ中身のページ（ページ、ページの並び、masters・layouts、書体が同じ）は描き直さず、前の結果を返す。resolveImage と resolveIcon は同じ参照に同じ URL を返すこと。
+ * アイコンは resolveIcon を先に試し、null なら resolveImage に PNG の URL を渡す */
+export function createRenderer(o: { masters?: Presentation["masters"]; layouts?: Presentation["layouts"]; resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; webFonts?: boolean | string } = {}): Renderer {
+  const { resolveIcon } = o, resolveImage: ResolveImage | undefined = resolveIcon ? (ref) => {
+    const icon = iconOf(ref);
+    return (icon && resolveIcon(icon.name, icon.color)) || o.resolveImage?.(ref);
+  } : o.resolveImage;
   const glyphs = typeof document === "undefined" ? undefined : new DomGlyphs();
   const cache = new Map<string, RenderedPage>();
   return {
@@ -47,7 +62,7 @@ export function createRenderer(o: { masters?: Presentation["masters"]; layouts?:
       }
       const warnings: string[] = [], fonts = new Set<string>();
       glyphs?.unready.clear();
-      const svg = toSvg(deck, i, { masters: o.masters, layouts: o.layouts, resolveImage: o.resolveImage, warnings, fonts, glyphs });
+      const svg = toSvg(deck, i, { masters: o.masters, layouts: o.layouts, resolveImage, warnings, fonts, glyphs });
       for (const f of glyphs?.unready ?? []) warnings.push(`書体 ${f} をそろえる前に描いた（字幅の見積もりで行を決めた。renderer.ready を待ってから描き直す）`);
       const page = { svg, notes: pageNotes(deck, i), warnings, fonts: [...fonts] };
       cache.set(key, page);

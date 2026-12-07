@@ -35,11 +35,11 @@ export const sharp: Composer = {
     expand: (p, ctx) => {
       const next: PageChrome = { ...p };
       if (ctx.pageType === "page") {
-        const chapterNum = ctx.chapter?.num ?? "00";
+        const chapterNum = ctx.chapter?.num.trim() ? ctx.chapter.num : "00";
         if (next.kicker === undefined) {
           next.kicker = { placement: "corner", num: chapterNum };
         } else {
-          const k = typeof next.kicker === "string" ? { text: next.kicker } : { ...next.kicker };
+          const k = typeof next.kicker === "string" ? (next.kicker.trim() ? { text: next.kicker } : {}) : { ...next.kicker };
           const placement = k.placement ?? "corner";
           next.kicker = {
             ...k,

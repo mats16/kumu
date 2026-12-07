@@ -730,6 +730,45 @@ test("spotlight の章は symlink の別名でも元ページにそろえ、同�
 
 // ---- PR 4: 組み込みの composer `sharp` ----
 
+test.each(["", " \t\n"])("sharp は空白の kicker と章番号を構造化する前に補う（%j）", async (blank) => {
+  const l = await loadDeck([
+    { apiVersion: "slides/v1", kind: "page", type: "divider", num: blank, title: "番号のない章" },
+    page([], { kicker: blank }),
+    page([]),
+    page([], { kicker: { num: "09", text: "明示" } }),
+    page([], { kicker: " 本文 " }),
+  ], { ...o, composer: "sharp" });
+  expect(l.deck.resolved.slice(1).map((p) => p.kicker)).toEqual([
+    { placement: "corner", num: "00" },
+    { placement: "corner", num: "00" },
+    { placement: "corner", num: "09", text: "明示" },
+    { placement: "corner", num: "00", text: " 本文 " },
+  ]);
+});
+
+test.each([null, "01"])("spotlight は後の章の symlink より元の入力パスを優先する（%j）", async (firstNum) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chapter-placement-"));
+  try {
+    const write = (name: string, data: object) => writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", ...data }));
+    write("first.json", { kind: "page", type: "divider", num: firstNum ?? "01", title: "第一章" });
+    write("second.json", { kind: "page", type: "divider", num: "02", title: "第二章" });
+    write("base.json", page([{ type: "card", id: "a", title: "部品" }]));
+    symlinkSync("base.json", join(dir, "alias.json"));
+    symlinkSync("base.json", join(dir, "fallback.json"));
+    for (const [name, base] of [["original-spot", "base"], ["alias-spot", "alias"], ["fallback-spot", "fallback"]]) {
+      write(`${name}.json`, { kind: "page", type: "spotlight", base: `${base}.json`, focus: ["a"] });
+    }
+    write("deck.json", { kind: "deck", name: "章", pages: [
+      ...(firstNum === null ? [] : ["first.json"]), "base.json", "original-spot.json", "second.json", "alias.json", "alias-spot.json", "fallback-spot.json",
+    ] });
+    const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: "sharp" });
+    const body = l.deck.resolved.filter((p) => p.type === "page");
+    expect(body.map((p) => p.kicker.num)).toEqual([firstNum ?? "00", firstNum ?? "00", "02", "02", firstNum ?? "00"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("sharp は未指定の箱を四角・キッカーを左上角タブ・札を右上角にし、明示値をすべて保持する", async () => {
   const deck = [
     { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙", kicker: "発表", badges: [{ text: "Internal", backgroundColor: "STAGE_OSS" }] },

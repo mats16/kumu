@@ -29,7 +29,7 @@ defineComposer({
 ## Built-in composers
 
 - `default`: leaves every key as written.
-- `sharp`: fills `"shape": "rectangle"` on `card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, and `takeaway`; on body pages (`pageType === "page"`), defaults `kicker` to `{ placement: "corner", num: ctx.chapter?.num ?? "00" }` (preserving explicit `text`, `num`, or `placement: "title"`); on every page with `badges`, defaults `badgePlacement` to `"corner"`; silences `slides-visual-018`.
+- `sharp`: fills `"shape": "rectangle"` on `card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, and `takeaway`; on body pages (`pageType === "page"`), defaults `kicker` to corner placement with the chapter number (`"00"` before the first divider or when its number is blank). Blank string kickers omit `text`; explicit structured `text`, `num`, or `placement: "title"` are preserved. On every page with `badges`, defaults `badgePlacement` to `"corner"`; silences `slides-visual-018`.
 
 Built-in composers follow the same page-hash stability contract as `default`: because Google Slides stores only the composer's name (`kumu_composer`), released built-in defaults are kept stable so existing decks do not rebuild unexpectedly.
 
@@ -109,7 +109,7 @@ Only these names are accepted; an unknown name stops with the nearest one.
 | `ctx.loc` | where the element or page is in the JSON (`p3.json.body[0]`, `p3.json`) |
 | `ctx.theme.cornerRadius` | corner radius in inches (the theme's `cornerRadius`) |
 | `ctx.theme.colors` | color role → 6-digit hex without `#` |
-| `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. On a `spotlight`, the chapter of its `base` page if in the deck, else `null` (reading `base` never alters the deck's chapter progression) |
+| `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. On a `spotlight`, the chapter of its `base` page if in the deck, else `null`. An exact resolved input path takes priority; a symlink-only match uses the first matching source in deck order. Reading `base` never alters the deck's chapter progression. |
 | `ctx.pageType` | (`PageExpandContext` only) `"page" | "cover" | "divider" | "blank"` |
 | `ctx.warn(message)` | a build warning (`json/build`) prefixed with the element or page location |
 

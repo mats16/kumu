@@ -1,5 +1,5 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
-import { basename, cwd, dirname, isAbsolute, join } from "#host";
+import { basename, cwd, dirname, isAbsolute, join, resolve } from "#host";
 import { OdError } from "kumu-core/errors";
 import { chars } from "kumu-core/py";
 import type { Part, Parts } from "kumu-core/text";
@@ -458,17 +458,26 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   // Pass 2（Compose）: デッキ全体の章進行を確定してから、各ページに composer と色名変換を適用する
   let currentChapter: Chapter | null = null;
   const chapterByFile = new Map<string, Chapter | null>();
+  const chapterByIdentity = new Map<string, Chapter | null>();
   const chapters: (Chapter | null)[] = rawPages.map((raw) => {
     const [p, , , , spot, element] = raw.spec;
     if (spot) return null; // spotlight は元ページの章をあとで引く
     if (!element && isDict(p) && p.type === "divider" && typeof p.num === "string" && typeof p.title === "string") {
       currentChapter = Object.freeze({ num: p.num, title: p.title });
     }
-    if (raw.file) chapterByFile.set(fileIdentity(raw.file), currentChapter);
+    if (raw.file) {
+      chapterByFile.set(resolve(raw.file), currentChapter);
+      const identity = fileIdentity(raw.file);
+      if (!chapterByIdentity.has(identity)) chapterByIdentity.set(identity, currentChapter);
+    }
     return currentChapter;
   });
   rawPages.forEach((raw, i) => {
-    if (raw.spec[4] && raw.base) chapters[i] = chapterByFile.get(fileIdentity(raw.base)) ?? null;
+    if (raw.spec[4] && raw.base) {
+      const path = resolve(raw.base);
+      // 同じ実体を別の章へ置いた場合も、元の入力パスの章（扉前の null を含む）を優先する。
+      chapters[i] = chapterByFile.has(path) ? chapterByFile.get(path)! : chapterByIdentity.get(fileIdentity(raw.base)) ?? null;
+    }
   });
 
   const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file?: string; base?: string; chapter: Chapter | null }[] = [];

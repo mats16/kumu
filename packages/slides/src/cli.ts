@@ -318,7 +318,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   for (let i = 1; asked === null && i < argv.length; i++) {
     const x = argv[i]!;
     if (x === "--help" || x === "-h") asked = argv[0];
-    else if (x.startsWith("--") && !BOOLS.has(x)) i++; // parse と同じく、値の -h はオプションにしない
+    else if (x.startsWith("--") && !BOOLS.has(x) && argv[i + 1] !== undefined && !argv[i + 1]!.startsWith("--")) i++; // parse と同じく、値の -h はオプションにしない
   }
   if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
   const a = parse(argv);

@@ -171,7 +171,8 @@ test.each([[["--help"]], [["-h"]], [["help"]]] as [string[]][])("%j: USAGE の�
   expect(got).toEqual([USAGE]);
 });
 
-test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]]] as [string[]][])("%j: そのコマンドの行と組むときの値を出す", async (argv) => {
+test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]],
+  [["render", "--out", "--help"]], [["render", "--out", "--company", "-h", "--help"]], [["render", "--out", "--base64", "--help"]]] as [string[]][])("%j: そのコマンドの行と組むときの値を出す", async (argv) => {
   const got: string[] = [];
   console.log = (s: string) => got.push(s);
   await main(argv);

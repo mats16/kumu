@@ -33,7 +33,7 @@ Before handing off a change, `bun test` and `bunx tsc --noEmit -p .` must pass. 
 
 ## Rules
 
-- AI agents are the main users of the CLI, the library and the skills. Design names, options, errors and skill descriptions so that an agent reads the intent right and cannot confuse two things: one meaning per word, the same name everywhere, unknown input stops with the nearest name, and errors say how to fix them. Check new names and options against [docs/agent-first.md](docs/agent-first.md).
+- AI agents are the main users of the CLI, the library and the skills. Design names, options, errors and skill descriptions so that an agent reads the intent right and cannot confuse two things: one meaning per word, the same name everywhere, unknown input stops with the nearest name, and errors say how to fix them. Check new names, options and skill text against [docs/agent-first.md](docs/agent-first.md); in skills, describe what a choice does and costs rather than instructing when to make it.
 - How to use kumu (commands, JSON, themes, lint rules, custom components, the frontend library) is written only in `skills/` (English). `docs/` is for people changing kumu (design, measured values, release, plans); it links to the skill instead of repeating usage. When a change alters what a user writes or reads, update the skill.
 - Write against Node APIs (`node:fs`, `node:path`, `node:crypto`, `fetch`); the npm package runs on Node. Bun-only APIs are for `tools/` and tests.
 - The compile modules (`engine.ts`, `theme.ts`, `deck.ts`, `spec/`, `compile.ts`) also go into the browser bundle (`kumu/compile`): they import Node APIs from `#host` and read files through `read.ts`, never from `node:` directly.

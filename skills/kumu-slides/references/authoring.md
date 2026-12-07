@@ -7,6 +7,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 - File kinds
 - Page types
 - Choosing components
+- When to use spotlight pages
 - Layout and sizes
 - Markup
 - Colors and themes
@@ -43,7 +44,7 @@ References through symlinks and hard links share the proposed contents of their 
 | `cover` | The cover, page 1 | `title`, `kicker` |
 | `divider` | Chapter divider | `num` ("01" etc.), `title` |
 | `blank` | Free page without a title (a full-page diagram, etc.) | — |
-| `spotlight` | The same page again with all but some components darkened, to walk through a diagram one part at a time | `base` (page file), `focus` (ids) |
+| `spotlight` | The same page again with all but some components darkened: to walk through a diagram, mark a section on the agenda, or stress one point (see "When to use spotlight pages") | `base` (page file), `focus` (ids) |
 
 Keys of a body page:
 
@@ -72,6 +73,41 @@ Keys of a body page:
 | Small tags (GA, Preview, etc.) | `tag` |
 
 When unsure, put `card`s in a `row`. Fewer components on a page get the point across better than an elaborate diagram.
+
+## When to use spotlight pages
+
+A spotlight page shows a page again with everything except the components in `focus` darkened. Decide from what it does and what it costs, not from a list of occasions. Keys and placement: [components.md](components.md#spotlight).
+
+What it does:
+
+- It pulls the eye to one place on a page full of things. Cues that point at the essential part of a complex display help an audience new to it understand (Mayer's signaling principle).
+- It keeps the context. The rest of the page stays visible, darkened, so the audience sees where the part sits in the whole.
+- It points without a laser pointer, which people at the back of a large room, online viewers and recordings cannot see.
+- On a series of spotlights of one base page, the layout stays put and only the lit area moves, so the audience can follow an order and see where they are in it.
+
+What it costs, and when it stops working:
+
+- An item stands out only when the things around it look alike (the isolation effect). Each further spotlight in a deck weakens all of them, and it is the strongest emphasis kumu has.
+- It darkens the base page's title and `takeaway` too, so it says nothing on its own; the lit part, the `text` and the speaker carry the message.
+- Lighting a part of a page the audience has not looked at yet takes away the context it was meant to keep.
+- It does not enlarge what stays lit. A part too small to read from the back of the room stays too small.
+- Each step is one more page, and a base file can appear only once in `pages`, so a walk-through cannot end on the undarkened base page.
+
+Before adding one, ask: does the audience need to look at one place right now, more than lighter emphasis can make them (a title that states the conclusion, `"highlight": true` on a bar, `ACCENT` on one card, a `takeaway` band)? Have they seen the whole page? Is the lit part readable at that size? If the point should stand on its own, a separate page (a `stat`, a short `text`) can work better.
+
+Examples of uses that pay off:
+
+1. **Walking a large audience through a diagram** (a talk at an event, a seminar, a study session). The base page first, whole; then one spotlight per step in the order the diagram reads (along its arrows, or left to right). One idea per step: one component, or a few read as one (two boxes and the arrow between them). `separate` when comparing parts far apart. When the steps pile up, the base page probably holds too much; split it. Say the closing message on the page after the last step.
+2. **Stressing a point on an ordinary page.** Kept for the few points the deck must leave behind, so that it still stands out when it appears.
+3. **Marking sections on an agenda.** An agenda page whose items are components with an `id` (`card`s in a `row` or `stack`), shown whole at the start, then a spotlight on the next section's item before each section. It does the job of a `divider` (do not put both at the same transition) and also shows what is done and what comes next, which pays off once there are several sections. Name the items by what each section answers (「取り込みが遅い理由」, not 「分析」).
+
+For agenda transitions, lint infers chapter boundaries from layouts and backgrounds, so a deck over 12 pages can still receive `json/no-divider`. When the spotlights already mark the chapter transitions, keep them and explain this retained advisory warning to the user.
+
+Writing a spotlight page:
+
+- `text` says what to look at, in one line (「ここで毎晩データレイクに集める」), not a second title. Leave it out when the spoken words are enough.
+- Write in `speakerNotes` what to say during that step. The base page's notes are not copied.
+- Use the same base page for a whole walk-through, so that only the lit area changes from page to page.
 
 ## Layout and sizes
 

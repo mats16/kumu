@@ -1,38 +1,40 @@
-# AI エージェントが使う前提で設計する
+# Designing for AI agents
 
-kumu の CLI・ライブラリ・スキルを主に使うのは、人より AI エージェント（Claude Code など）。エージェントは、名前・USAGE・エラーメッセージ・スキルの description から意図を推し量って、コマンドを打ち、JSON とコードを書く。そのため、人なら文脈で補える曖昧さが、そのまま誤ったデッキになる。新しい名前・オプション・エラー・スキルを足すときと、レビューするときは、次の決まりに照らす。
+AI agents (Claude Code and the like) use kumu's CLI, library and skills more than people do. An agent guesses intent from names, USAGE, error messages and skill descriptions, then runs commands and writes JSON and code. An ambiguity a person would resolve from context turns into a wrong deck. Check new names, options, errors and skill text against this page, both when adding them and when reviewing.
 
-## 名前
+## Names
 
-- **1 つの語には 1 つの意味しか持たせない。** 名前を決める前に、リポジトリの中（コード・schema の `kind`・ファイル名・スキル名・文書）と、エージェントが一緒に読むもの（desk-tools のスキル、Claude Code の plugin）で、その語がすでに何を指しているかを調べる。例: 「design」は、利用者の層・中の配置の層・deck-design スキルの 3 つを指していたので、利用者の層を custom components に改めた（[plan-custom-components.md](plan-custom-components.md)）。
-- **ふつうの言葉の意味とぶつかる語を避ける。** 「デザイン」は見た目を指すので、「デザインを変えて」で部品の書き換えの層が選ばれてしまう。
-- **エージェントがすでに持っている前提に合わせる。** 例: React と同じく、component は種類、element は JSON に書いた 1 つ（`kind: "element"`）にした。前提と違う意味を持たせるなら、文書とスキルの頭で言葉を定義する。
-- **同じものは、どこでも同じ名前で呼ぶ。** フラグ・環境変数・API のキー・文書の語・スキル名をそろえる（`--components`・`KUMU_COMPONENTS`・`components`・custom components・kumu-slides-custom-components）。呼び分けが要るものは修飾語で分ける（built-in components と custom components）。
-- **ファイル名とスキル名だけを見て、取り違えないようにする。** 名前の一覧しか見ずに開くエージェントがいる。例: 組み込みの部品の一覧（references/components.md）と同じ名前の文書は作らない。
+- **One meaning per word.** Before picking a name, look up what the word already means in this repository (code, schema `kind`s, file names, skill names, docs) and in what agents read alongside it (desk-tools skills, Claude Code plugins). Example: "design" meant the user's layer, the layer that places things inside a page, and the deck-design skill, so the user's layer became custom components ([plan-custom-components.md](plan-custom-components.md)).
+- **Avoid words whose everyday meaning gets in the way.** "Design" means looks, so 「デザインを変えて」 would pick the layer that rewrites components.
+- **Match what agents already assume.** As in React, a component is a kind and an element is one written in JSON (`kind: "element"`). A meaning that departs from the usual one is defined at the top of the docs and skills that use it.
+- **Call the same thing by the same name everywhere.** Flags, environment variables, API keys, words in docs and skill names line up (`--components`, `KUMU_COMPONENTS`, `components`, custom components, kumu-slides-custom-components). When two things need telling apart, a qualifier does it (built-in components, custom components).
+- **File and skill names alone must not be confusable.** Some agents open files from a list of names only. Example: no doc shares a name with the built-in component list (references/components.md).
 
-## オプションと入力
+## Options and input
 
-- **組むときの値は、引数と環境変数の両方で渡せる。** 環境変数は `KUMU_<オプションの名前>` にし、引数が勝つ。スライドと文書で形の違う値は `KUMU_DOCS_` で分ける。
-- **環境変数は、使わないコマンドを止めない。** 例: `KUMU_COMPONENTS` が壊れていても、文書のコマンドは止まらない（読むのは、スライドのコマンドだと決まった後）。
-- **知らないものは、黙って捨てずに止める。** 知らないコマンド・知らないオプション・知らない JSON のキーは、近い名前を 1 つ添えて止める（`nearKey`）。コマンドが受け取らないオプションも、どのコマンドのオプションかを添えて止める（`--lossless は thumbnails のオプション（render では使えない）`）。黙って捨てると、エージェントは渡したつもりのまま、違うデッキを組む。
-- **書き出す先は必ず渡させる。** ファイルを書くコマンドに既定のフォルダを持たせない（`--out` が要る）。cwd の決まった名前に書くと、別のデッキの画像や利用者のファイルを黙って上書きする。出力先の誤りは、ファイルを読む前・Google を呼ぶ前に止める。
-- **`--help`・`-h`・`help` は使い方を出して 0 で終わる。** エージェントは最初に `--help` を打つ。`kumu <コマンド> --help` は、そのコマンドの行と受け取る組むときの値だけを出す。
-- **取り違えやすい 2 つの入力は、渡した時点で見分けて止める。** 例: `--components` に JSON を渡したら、描く JSON と custom components を別々に渡すコマンドの例を出して止める。
-- **一覧は 1 か所に置き、テストで USAGE と照らす。** 受け取るオプションの一覧と USAGE がずれないようにする（`cli-args.test.ts`）。
+- **Build settings work as both arguments and environment variables.** The variable is `KUMU_<option name>`, and the argument wins. Values whose shape differs between slides and docs are split off with `KUMU_DOCS_`.
+- **An environment variable never stops a command that does not use it.** Example: a broken `KUMU_COMPONENTS` does not stop docs commands, because it is read only after the command is known to be a slides command.
+- **Unknown input stops; it is never dropped silently.** An unknown command, option or JSON key stops with the nearest name (`nearKey`). An option the command does not accept also stops, naming the commands that accept it (`--lossless は thumbnails のオプション（render では使えない）`). Dropped silently, it leaves the agent building a different deck while believing it passed the value.
+- **Export destinations are explicit.** File-export commands have no default folder (`--out` is required). A fixed name in cwd can overwrite another deck's images or the user's files. Output-option errors stop before reading files or calling Google.
+- **`--help`, `-h` and `help` print usage and exit 0.** Agents often start with `--help`. `kumu <command> --help` prints that command and only the build settings it accepts.
+- **Two easily confused inputs are told apart where they come in.** Example: JSON passed to `--components` stops with an example command that passes the JSON to draw and the custom components separately.
+- **The option list lives in one place, and a test compares it with USAGE** (`cli-args.test.ts`), so the two cannot drift.
 
-## エラーと出力
+## Errors and output
 
-- **エラーは、直し方まで書く。** 何が・どこで（元の JSON の場所）・どう直すか（書くべきキー、打つべきコマンド）を、`OdError` の日本語で出す。止めるだけのメッセージにしない。
-- **エージェントが確かめられる出力にする。** 結果は JSON で出し（`lint`・`plan`・`render`）、手元で描いて見られるようにする。Google を呼ぶ前に、手元で分かる誤りは手元で止める。
-- **画像はファイルで返し、パスは絶対にする。** エージェントは標準出力の base64 を画像として見られない（Read・view_image はファイルのパスを読む）。大きい出力はファイルに逃がされて読めなくなる。base64 は、画像を content block で返せる経路（MCP・SDK のツール）だけに出す（`render --base64`・`renderImages` の `out` なし）。
-- **終了コードで、直す対象を分ける。** 0 = 成功（`--help` を含む）、1 = 点検の結果に要修正がある（直すのはデッキ・文書）、2 = 動かせなかった（直すのはコマンドの打ち方・ファイル・環境）。新しい点検のコマンドも、この 3 つに合わせる。
-- **書ける形は、入れた版から引ける。** `kumu schema --brief` が、入れた版の書けるキーと custom components の部品を出す。スキルに書けるキーを写して古くしない。
+- **An error says how to fix it.** It names what went wrong, where (the place in the source JSON), and the fix (the key to write, the command to run), as an `OdError` in Japanese. A message that only stops is not enough.
+- **Output is something the agent can check.** Results are JSON (`lint`, `plan`, `render`), and pages can be rendered locally to look at. Mistakes detectable locally stop before Google is called.
+- **Images are files, and returned paths are absolute.** Agents cannot view base64 printed to stdout as images (Read and view_image open files). Large output may be redirected to a file and truncated. Base64 fits paths that return image content blocks, such as MCP or SDK tools (`render --base64`, or `renderImages` without `out`).
+- **Exit codes separate diagnostics from execution failures.** 0 means success (including `--help`), 1 means validation found errors, and 2 means the command could not run (arguments, input files or environment). New checking commands follow these codes.
+- **What can be written comes from the installed version.** `kumu schema --brief` prints the keys of the installed version and the components of custom components. Skills do not copy key lists, which would go stale.
 
-## スキル
+## Skills
 
-- **スキルは、言葉ではなく変えたいものの範囲で選ばせる。** description とスキルの頭に、範囲ごとの行き先の表を置く（このページだけ / これからのデッキすべて / テーマ）。範囲が読めない頼みでは、聞いてから選ぶ。
-- **何のためのスキルでないかも書く。** 似た頼み（「デザインを変えて」「使える部品を教えて」）で誤って開かれないようにする。関わるスキルの両方に同じ表を置き、どちらを先に読んでも同じ答えになるようにする。
+- **Route by the scope of the change, not by the words of the request.** The description and the top of the skill carry a table from scope to destination (this page only / every deck from now on / the theme). When the scope cannot be read from the request, the agent asks before choosing.
+- **Say what a skill is not for,** so that similar requests (「デザインを変えて」「使える部品を教えて」) do not open it by mistake. Both related skills carry the same table, so either one read first gives the same answer.
+- **Where a choice needs judgment, describe its effects and costs instead of instructing.** Do not prescribe "use it in these situations", "never outside them" or "at most N times". Write what it does, what it gives up and when it stops working, and let the model decide; add situations as examples of uses that pay off. Instructions freeze the weaknesses of the model they were written for and stop its judgment in cases the list does not cover. With effects written down, judgment improves as models improve. Replace a number without a reason by its reason ("when the steps pile up, the base page holds too much", not "at most five steps"). Example: [When to use spotlight pages](../skills/kumu-slides/references/authoring.md#when-to-use-spotlight-pages).
+- **Instruct only what the model cannot infer or must not break:** how kumu behaves (what a spotlight darkens, that a file cannot be listed twice), steps that stop the build or lose data if skipped, and policies the user has set. Keep binding user requirements explicit, with their rationale. For discretionary preferences, explain the cost ("use emphasis sparingly" becomes "each use weakens the rest").
 
-## 確かめ方
+## Checking
 
-名前や description を変えて「エージェントが取り違えにくくなる」は、仮説にすぎない。変える前と後で、同じ頼みを、スキルを入れた新しいセッションに渡して比べる。見るのは、選んだスキルだけではない。書いたもの・打ったコマンドが正しいか、変えた範囲が頼まれた範囲に収まっているかも見る。1 つの頼みを何度か流し、1 回では判断しない。
+That a new name or description "makes agents confuse things less" is a hypothesis. Give the same request, before and after the change, to fresh sessions with the skills installed, and compare. Look beyond which skill was picked: whether what was written and the commands run were right, and whether the change stayed within the requested scope. Run each request several times; one run decides nothing.

@@ -11,7 +11,7 @@ import type { Part, Parts } from "@kumu/core/text";
 import { FIXED, NAMED, ROLE, VISUAL } from "../src/consts.ts";
 import { barTicks, commaNum, decFixed, places } from "../src/spec/chart-scale.ts";
 import { specDeck, specWhere, type SpecDeck } from "../src/spec/files.ts";
-import { createSpecEnv } from "../src/spec/page.ts";
+import { createSpecEnv, SpecPage } from "../src/spec/page.ts";
 import { createThemeContext } from "../src/theme.ts";
 import { JsonError, parseJson } from "../src/spec/json.ts";
 import { showValue } from "@kumu/core/schema";
@@ -199,6 +199,18 @@ test("spec_where", () => {
     if (WRITE) row[1] = where(row[0]);
     expect(where(row[0])).toBe(row[1]);
   }
+});
+
+test("flow の矢印を置く試しの組版にも、渡した書体・幅の設定が届く", () => {
+  const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: "DM Sans", segmentJa: () => null }), asset, hexOf: themeHex({}) });
+  const place = SpecPage.prototype.place, seen = new Set<unknown>();
+  SpecPage.prototype.place = function (this: SpecPage, ...a: Parameters<typeof place>) { seen.add(this.env); return place.apply(this, a); };
+  try {
+    specDeck(new FakeDeck(), join(root, "fixtures/parity/flow.json"), undefined, specEnv);
+  } finally {
+    SpecPage.prototype.place = place;
+  }
+  expect([...seen]).toEqual([specEnv]);
 });
 
 test("bar_ticks", () => {

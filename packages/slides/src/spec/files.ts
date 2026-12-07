@@ -9,7 +9,7 @@ import { API_VERSION, GAP_BODY, KINDS, onGround, ROLE, SUB } from "../consts.ts"
 import { badgeBoxes, BUILTIN, kickerCornerBoxes, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type BadgePlacement, type Body, type KickerSpec, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
-import { DEFAULT_SPEC_ENV, SpecPage, type SpecEnv } from "./page.ts";
+import { SpecPage, type SpecEnv } from "./page.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "../read.ts";
@@ -240,7 +240,7 @@ type PreparedContent = { items: Obj[]; origins: Origins };
 type PrepareContent = (items: unknown[], where: string, chapter: Chapter | null) => PreparedContent;
 
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
-export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent?: PrepareContent, spot?: Spot, chapter: Chapter | null = null, env: SpecEnv = DEFAULT_SPEC_ENV): string {
+export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent: PrepareContent | undefined, spot: Spot | undefined, chapter: Chapter | null, env: SpecEnv): string {
   const pageOrigin = getOrigin(p);
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
   if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`, pageOrigin ? childOrigin(pageOrigin, "type") : undefined);
@@ -454,7 +454,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 }
 
 /** Pass 1（Load）→ Pass 2（Compose）。元の入力・書き換えたページ・章・場所の対応を組版へ渡す。 */
-export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv = DEFAULT_SPEC_ENV): (d: SpecDeck) => string[] {
+export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv): (d: SpecDeck) => string[] {
   const rawPages: { spec: SpecFile; sources: SpecSources; file?: string; base?: string; identity?: FileIdentity; baseIdentity?: FileIdentity }[] = [];
   // 同じ版面と同じ章の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();
@@ -565,7 +565,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
 }
 
 /** Deck.spec: JSON で書いたページを解いて組み、ページの ID の並びを返す。 */
-export function specDeck(d: SpecDeck, src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv = DEFAULT_SPEC_ENV): string[] {
+export function specDeck(d: SpecDeck, src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv): string[] {
   return prepareSpec(src, composer, env)(d);
 }
 

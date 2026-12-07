@@ -63,7 +63,6 @@ export function createSpecEnv(o: {
   };
 }
 
-export const DEFAULT_SPEC_ENV: SpecEnv = createSpecEnv();
 
 type R = [number, number, number, number];
 /** 置いた部品の (種類, 場所, 位置, 塗りの箱か, 塗りのない文字か, 部品) */
@@ -119,7 +118,7 @@ export class SpecPage {
   bg: string | null; // ページの地（slide の bg）。塗りのない文字の色を地から決める
   readonly env: SpecEnv;
 
-  constructor(base: string, bg: string | null = null, env: SpecEnv = DEFAULT_SPEC_ENV) {
+  constructor(base: string, bg: string | null, env: SpecEnv) {
     this.base = base;
     this.bg = bg;
     this.env = env;
@@ -441,7 +440,7 @@ export class SpecPage {
     });
     // 札・番号・U 字の範囲は、実際に引く処理で測る。後続の部品をよけて U 字が伸びないよう、深さもここで確定する。
     const probeArrows = (outside: boolean): SpecPage => {
-      const p = new SpecPage(this.base ?? "", this.bg);
+      const p = new SpecPage(this.base ?? "", this.bg, this.env);
       out.forEach(([t, nx, ny, nw, nh], i) => p.place(t, nx, ny, nw, nh, `${loc}.nodes[${i}]`));
       arrows.forEach((a, i) => { if (outside || !a._path) p.arrows.push([a, `${loc}.edges[${i}]`, [0, 0], null]); });
       p.connectArrows();

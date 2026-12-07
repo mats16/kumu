@@ -1,6 +1,6 @@
 // 変わったページだけを組む build。
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { OdError } from "kumu-core/errors";
 import { ApiError } from "./auth.ts";
@@ -20,6 +20,8 @@ export interface BuildDeck {
   images: string[]; // 手元の画像のパス。要求の中では "@IMG<番号>"
   run: string; // この組みの ID の先頭（"r0" なら r0_0001…）
   pageNames: Record<string, string>; // JSON のページのファイル名（拡張子なし）→ ページの ID
+  pageFiles?: Record<string, string>; // ページの ID → そのページを書いたファイル
+  pageBases?: Record<string, string>; // spotlight のページの ID → 元のページ・要素のファイル
   warnings: unknown[];
   icons?: Record<string, Set<string>>; // 元のページの ID → 使う Iconify の名前
   components?: string; // 組んだ custom components の名前（appProperties の kumu_components に残す。書かなければ default）
@@ -519,17 +521,33 @@ export interface ChosenDeps {
   themePath(mark: string | null): string | null;
 }
 
-/** build・plan に渡したファイル（JSON のページ・デッキ・テーマのファイル）の、ページの名前の集合（buildPlan の only）。テーマのファイルはページを選ばない。 */
+/** build・plan に渡したディスク上のファイルの、ページの名前の集合（buildPlan の only）。spotlight の base は要素のファイルも選べる。テーマはページを選ばない。 */
 export function chosen(files: string[], deck: BuildDeck, mark: string | null, deps: ChosenDeps): Set<string> {
   if (!Object.keys(deck.pageNames).length) throw new OdError("ファイルを選んで組めるのは、ページに名前のあるデッキだけ（ファイルを渡さずに組む）");
   const names = new Set<string>();
+  const paths = new Map<string, string>();
+  const actual = (file: string): string => {
+    if (!paths.has(file)) {
+      try { paths.set(file, realpathSync.native(file)); } catch {
+        throw new OdError(`${file}: ファイルの実体を確認できない（ファイルが存在し、読めることを確かめて、組み直す）`);
+      }
+    }
+    return paths.get(file)!;
+  };
   for (const f of files) {
     const kind = deps.fileKind(f);
+    // resolve/relative は symlink/.. を OS と違う順で解くので、読んだパスを native に渡す。
+    const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && actual(path) === actual(f))).map(([n]) => n);
     if (kind === "theme") {
       const want = deps.themePath(mark); // そろえるのはデッキのテーマのファイル。別のファイルを渡して違う値を当てたと思わせない
       if (!want || resolve(f) !== resolve(want)) throw new OdError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら kumu new で作り直す）`);
-    } else if (kind === "page" || kind === "deck") {
+    } else if (kind === "deck" || kind === "page" && !deck.pageFiles) {
       for (const n of deps.specNames(f)) if (n) names.add(n);
+    } else if (kind === "page" || kind === "element" && related.length) {
+      if (!related.length) throw new OdError(`${f} は deck.json に並んでおらず、spotlight の base でもない`);
+      for (const n of related) names.add(n);
+    } else if (kind === "element") {
+      throw new OdError(`${f}: 要素のファイルを選べるのは、deck.json の spotlight の base のときだけ`);
     } else {
       throw new OdError(`${f}: 読めないか、JSON のページ・デッキ・テーマのファイルでない（選べるのはその 3 つ）`);
     }

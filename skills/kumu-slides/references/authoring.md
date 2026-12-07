@@ -43,6 +43,7 @@ References through symlinks and hard links share the proposed contents of their 
 | `cover` | The cover, page 1 | `title`, `kicker` |
 | `divider` | Chapter divider | `num` ("01" etc.), `title` |
 | `blank` | Free page without a title (a full-page diagram, etc.) | — |
+| `spotlight` | The same page again with all but some components darkened, to walk through a diagram one part at a time | `base` (page file), `focus` (ids) |
 
 Keys of a body page:
 

@@ -16,14 +16,14 @@ export type CompileOptions = Omit<LoadOpts, "run">;
 export type Compiled = {
   /** 組んだデッキ（presentations.get の形）。組めなければ null（diagnostics に json/spec の指摘がある）。
    * ID はページごとに振り直す（3 ページ目は p3、その要素は p3_1, p3_2 …）。ほかのページを直しても変わらず、描いた SVG を使い回せる。
-   * ページと要素の odPath は元の JSON の場所（JSON Pointer）、ページの odFile はページを書いたファイル（deck.json の pages に書いた形）。手元の画像の参照は @IMG<番号> でなく、そのパス */
+   * ページと要素の odPath は元の JSON の場所（JSON Pointer）、odFile はそのファイル（要素はページと違うときだけ付く。空文字は値で渡した JSON）。手元の画像の参照は @IMG<番号> でなく、そのパス */
   presentation: Presentation | null;
   /** 形の誤り（json/spec）と組むときの警告（json/build）。元の JSON の場所が分かれば path・file を付ける。描いて分かること（layout/render など）は viewer が返す */
   diagnostics: Diagnostic[];
 };
 
 // 部品の場所（spec[0].body[1].items[2]、p1.json.body[0]、エラーなら後ろに（box）.from などが付く）
-const LOC = /^(?:([^（]+?\.json)|spec)((?:\[\d+\]|\.[A-Za-z0-9_-]+)*)(?:（[^）]*）((?:\.[A-Za-z0-9_-]+)*))?(?=$|[:（])/;
+const LOC = /^(?:([^（]+?\.json)|spec)((?:\[\d+\]|\.[A-Za-z0-9_-]+)*)(?:（[^）]*）((?:\[\d+\]|\.[A-Za-z0-9_-]+)*))?(?=$|[:（])/;
 const sourceRoot = (loc: string, sources: SpecSources): string | undefined => Object.keys(sources).sort((a, b) => b.length - a.length).find((r) => loc === r || [".", "[", "（", ":"].includes(loc[r.length] ?? "") && loc.startsWith(r));
 
 /** 部品の場所を、元の JSON の場所（ファイルと JSON Pointer）にする。spec は値で渡した JSON、ほかはそのファイル */
@@ -75,13 +75,14 @@ export function localDeck(l: Loaded, diagnostics?: Diagnostic[]): Compiled & { p
   const ids = new Map<string, string>();
   p.slides?.forEach((s, k) => {
     const sources = deck.specSources[s.objectId];
+    const pageFile = sourceOf(deck.specLocs[s.objectId] ?? "", sources)?.file;
     let n = 0;
     const walk = (e: Record<string, any>, root = false): void => {
       if (typeof e.objectId === "string") {
         ids.set(e.objectId, root ? `p${k + 1}` : `p${k + 1}_${++n}`);
         const at = deck.specLocs[e.objectId], src = at ? sourceOf(at, sources) : null;
         if (src) e.odPath = src.path;
-        if (root && src?.file) e.odFile = src.file;
+        if (src && (root ? src.file : src.file !== pageFile)) e.odFile = src.file ?? "";
       }
       for (const v of Object.values(e)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === "object") walk(c);
     };

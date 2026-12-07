@@ -367,7 +367,7 @@ test("書き換えは入力を一度だけ読み、文節収集と本組版で�
       expect(error.mock.calls.filter((args) => args.join().includes("一度だけの警告"))).toHaveLength(1);
       if (file) {
         expect(l.deck.readFiles).toHaveLength(1);
-        expect(l.deck.pageFiles[l.deck.slides[0]!]).toBe("once.json");
+        expect(l.deck.pageFiles[l.deck.slides[0]!]).toBe(`${process.cwd()}/once.json`);
       }
     }
     seen.length = 0;

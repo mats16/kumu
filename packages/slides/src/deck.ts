@@ -11,7 +11,7 @@ import {
   RED_TEXT, RULE, SHAPES, SITE, SUB, SUB_ON_NAVY, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "./consts.ts";
 import { BUILTIN, COVER_TITLE_GAP, footerFrames, LEAD_AT, PAGE_W, pageLayoutOf, SECTION_SUB_GAP, SECTION_TITLE_GAP, snap, TITLE_GAP, type Block, type LayoutDefs, type PageLayout } from "./layouts.ts";
-import { allBold, bandH, bulletIndent, cardGrow, cardH, cardItems, cardPx, cardTop, cellParts, numW, specPlain, tableGrid, tableH, textFrame, type Cell } from "./measure.ts";
+import { allBold, bandH, bulletIndent, cardGrow, cardH, cardItems, cardPx, cardTop, cellParts, numW, specPlain, tableGrid, tableH, textEnvelope, textFrame, type Cell } from "./measure.ts";
 import { emu, hexOf, monoReqs, numberStyle, numInk, paint, place, pt, runStyle, state, type Dict } from "./theme.ts";
 import type { SpecSources } from "./spec/files.ts";
 import { imageRatio } from "./spec/page.ts";
@@ -70,6 +70,34 @@ export const fitPng = (w: Num, h: Num): string => fitImage(w, h);
 
 /** ページの背景（JSON の background。image は解いたパスか URL） */
 export type Background = { image: string; fit?: "cover" | "contain"; overlay?: { color: Color; opacity: Num }; tone?: "dark" | "light" };
+/** spotlight の覆いの色と不透明度。色は黒に決め、暗さは不透明度だけで決める */
+export const SPOTLIGHT = ["000000", 0.6] as const;
+
+/** ページ（pw × ph in）から holes（[x, y, w, h] in）を除いた所を覆う四角。穴は外へ 1/12 in（6pt）の目に広げ、目の数の整数で切る。
+ * 目の境は 60・72・96・120・144 px/in で画素の境に乗るので、半透明の四角のつなぎ目に明るい線が出ない。
+ * 穴の上下の辺で横の帯に切り、帯の中の穴の外を四角にする。上の帯と同じ左右の四角は 1 つにつなぐ（つなぎ目を減らす）。 */
+export function veilRects(holes: [number, number, number, number][], pw: number, ph: number): [number, number, number, number][] {
+  const G = 12, W = Math.round(pw * G), H = Math.round(ph * G);
+  const cells = holes.map(([x, y, w, h]) => [Math.floor(x * G), Math.floor(y * G), Math.ceil((x + w) * G), Math.ceil((y + h) * G)] as const);
+  const ys = [...new Set([0, H, ...cells.flatMap(([, y0, , y1]) => [y0, y1]).map((v) => Math.min(Math.max(v, 0), H))])].sort((a, b) => a - b);
+  const out: [number, number, number, number][] = []; // [左, 上, 右, 下]（目の数）
+  const put = (x0: number, y0: number, x1: number, y1: number) => {
+    const up = out.find((r) => r[0] === x0 && r[2] === x1 && r[3] === y0);
+    if (up) up[3] = y1;
+    else out.push([x0, y0, x1, y1]);
+  };
+  for (const [i, y0] of ys.slice(0, -1).entries()) {
+    const y1 = ys[i + 1]!;
+    let x = 0;
+    for (const [a, , b] of cells.filter(([, t, , u]) => t < y1 && u > y0).sort((p, q) => p[0] - q[0])) {
+      if (a > x && x < W) put(x, y0, Math.min(a, W), y1);
+      x = Math.max(x, b);
+    }
+    if (x < W) put(x, y0, W, y1);
+  }
+  return out.map(([x0, y0, x1, y1]) => [x0 / G, y0 / G, (x1 - x0) / G, (y1 - y0) / G]);
+}
+
 /** 背景の地の明るさ。tone を書かなければ overlay の色の明るさ、overlay もなければ null（ページの決め方のまま） */
 export const backgroundTone = (b: Background): "dark" | "light" | null =>
   b.tone ?? (b.overlay ? (lum(hexOf(b.overlay.color)) < 0.179 ? "dark" : "light") : null); // 0.179 は白と黒のコントラストが等しくなる輝度
@@ -126,6 +154,8 @@ export class Deck {
   /** JSON のページのファイル名（拡張子なし）→ ページの ID */
   pageNames: Record<string, string> = {};
   pageFiles: Record<string, string> = {};
+  pageBases: Record<string, string> = {};
+  textBounds: Record<string, Tuple4[]> = {};
   readFiles: string[] = [];
   resolved: Dict[] = [];
   specIndex: Record<string, [string, string][]> = {};
@@ -148,6 +178,7 @@ export class Deck {
   private tones: Record<string, "dark" | "light" | undefined> = {};
   /** ページの ID → いちばん下に送る背景の要素（finish で送る。表紙と扉の領域の部品より下にする） */
   private backs: Record<string, string[]> = {};
+  private veils: Record<string, [[Num, Num, Num, Num][], Dict[]]> = {}; // spotlight のページ → [覆わない四角, 覆いの上の部品]
   /** グループが finish で作られてから下に送る領域の要素 */
   private lower: string[][] = [];
 
@@ -174,9 +205,9 @@ export class Deck {
     return id;
   }
 
-  warn(msg: string, where: string | null = this.at): void {
-    this.warningSources.push({ page: this.slides.length, message: msg, where });
-    msg = `[p${this.slides.length}] ${msg}`;
+  warn(msg: string, where: string | null = this.at, page = this.slides.length): void {
+    this.warningSources.push({ page, message: msg, where });
+    msg = `[p${page}] ${msg}`;
     this.warnings.push(msg);
     if (this.logWarnings) console.error("警告:", msg);
   }
@@ -202,15 +233,7 @@ export class Deck {
   background(sid: string, b: Background): void {
     const pw = 12192000 / 914400, ph = 6858000 / 914400; // Slides の 16:9 のページ（13.33 × 7.5 in）
     const ids = [this.image(sid, { src: b.image, x: 0, y: 0, w: pw, h: ph, fit: b.fit ?? "cover" })];
-    if (b.overlay) {
-      const e = this._add(sid, this.oid());
-      this.reqs.push(
-        { createShape: { objectId: e, shapeType: "RECTANGLE", elementProperties: place(sid, 0, 0, pw, ph) } },
-        { updateShapeProperties: { objectId: e, shapeProperties: { shapeBackgroundFill: { solidFill: { color: paint(b.overlay.color), alpha: b.overlay.opacity } }, outline: { propertyState: "NOT_RENDERED" } },
-          fields: "shapeBackgroundFill,outline" } },
-      );
-      ids.push(e);
-    }
+    if (b.overlay) ids.push(this._veil(sid, [0, 0, pw, ph], b.overlay.color, b.overlay.opacity));
     this.backs[sid] = ids;
     const tone = backgroundTone(b);
     if (tone) { // 地の明るさでフッターとページ番号の色を決める
@@ -220,6 +243,22 @@ export class Deck {
       if (tone === "dark") this.dark.add(sid);
       else this.dark.delete(sid);
     }
+  }
+
+  /** 枠のない半透明の四角。 */
+  _veil(sid: string, [x, y, w, h]: [Num, Num, Num, Num], color: Color, alpha: Num): string {
+    const e = this._add(sid, this.oid());
+    this.reqs.push(
+      { createShape: { objectId: e, shapeType: "RECTANGLE", elementProperties: place(sid, x, y, w, h) } },
+      { updateShapeProperties: { objectId: e, shapeProperties: { shapeBackgroundFill: { solidFill: { color: paint(color), alpha } }, outline: { propertyState: "NOT_RENDERED" } },
+        fields: "shapeBackgroundFill,outline" } },
+    );
+    return e;
+  }
+
+  /** holes（強調する部品の四角 [x, y, w, h] in）のほかを、半透明の黒で覆う。Slides の図形には穴を開けられないので、穴のない四角に分けて並べる。 */
+  spotlight(sid: string, holes: [Num, Num, Num, Num][], els: Dict[] = []): void {
+    this.veils[sid] = [holes, els]; // フッターも覆うので、finish でフッターのあとに描く。els（解いた形の部品）は覆いの上
   }
 
   /** mark のあとに作った一番上の階層の要素を、ページのいちばん下に送る（表紙と扉の領域の部品を、タイトルより下にする）。背景は finish でさらに下に送る。 */
@@ -365,6 +404,8 @@ export class Deck {
       gap = 0, dash = false, mono = false } = o;
     const weight = o.weight || (line === RED ? EMPH_PT : 0.75);
     if (!full) return fill || line ? this.box(sid, { x, y, w, h, fill, line, kind, radius, dash, weight }) : (this.anchor = null); // 空の文字は API が受け付けない
+    const ink = textEnvelope({ ...o, fill: null, line: null });
+    if (ink) (this.textBounds[sid] ??= []).push(ink);
     const { inner, ring, avail } = frame;
     if (fit) {
       const over = new Set<string>();
@@ -373,12 +414,12 @@ export class Deck {
         for (const ln of /[\n\v]/.test(t) ? t.split(/[\n\v]/) : [])
           if (ln && estLines(ln, avail, sz, mono, b) > 1) {
             over.add(ln);
-            this.warn(`手で改行した行が枠に収まらない見込み「${ln}」（${((emWidth(ln, mono, b) * sz) / 72).toFixed(2)} in > ${avail.toFixed(2)} in）`);
+            this.warn(`手で改行した行が枠に収まらない見込み「${ln}」（${((emWidth(ln, mono, b) * sz) / 72).toFixed(2)} in > ${avail.toFixed(2)} in）`, this.at, this.slides.indexOf(sid) + 1);
           }
       }
       for (const ln of full.split(/[\n\v]/)) {
         const [n, last] = wrapLines(ln, avail, size, mono, allBold(parts, bold));
-        if (n > 1 && last <= 2 && !over.has(ln)) this.warn(`折り返した最終行が 2 字以下の見込み「${ln}」（${n} 行。言い換えか <br> で行を決める）`);
+        if (n > 1 && last <= 2 && !over.has(ln)) this.warn(`折り返した最終行が 2 字以下の見込み「${ln}」（${n} 行。言い換えか <br> で行を決める）`, this.at, this.slides.indexOf(sid) + 1);
       }
     }
     if (spacing === null) spacing = estLines(full.replace(/^\n+|\n+$/g, ""), avail, size, mono, allBold(parts, bold)) > 1 ? 125 : 100;
@@ -584,7 +625,9 @@ export class Deck {
           { updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { indentStart: pt(size * 1.3), indentFirstLine: pt(size / 2) }, fields: "indentStart,indentFirstLine" } },
         );
     }
-    return y + tableH(widths, rows, size, hs, header, mono_cols, first_col);
+    const h = tableH(widths, rows, size, hs, header, mono_cols, first_col);
+    (this.textBounds[sid] ??= []).push([x, y, sum(widths), h]); // 行は文字に合わせて伸びるので、最小行高からセルの位置を推測しない
+    return y + h;
   }
 
   /** 細い線。link は [始めの図形の ID, 辺, 終わりの図形の ID, 辺] で、線を図形の辺の中央につなぐ。bent は折れ線（両端をつないだときだけ）。 */
@@ -718,6 +761,14 @@ export class Deck {
       const c = this.footc[sid] || (this.dark.has(sid) ? SUB_ON_NAVY : SUB);
       this.text(sid, { x: crx, y: cry, w: crw, h: crh, parts: footer, size: COPYRIGHT_PT, color: c });
       if (sid !== this.slides[0]) this.reqs.push(...numberStyle(sid + "_n", c));
+    }
+    for (const [sid, [holes, els]] of Object.entries(this.veils)) {
+      for (const r of veilRects(holes, 12192000 / 914400, 6858000 / 914400)) this._veil(sid, r, SPOTLIGHT[0], SPOTLIGHT[1]);
+      for (const { call, loc, ...kw } of els) {
+        this.at = loc;
+        (this[call as "text"] as (sid: string, kw: Dict) => unknown).call(this, sid, kw);
+      }
+      this.at = null;
     }
     for (const [req, n] of this.links) {
       let target: string;

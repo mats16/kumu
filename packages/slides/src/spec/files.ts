@@ -1,13 +1,14 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
-import { basename, cwd, dirname, isAbsolute, join, relative } from "#host";
+import { basename, cwd, dirname, isAbsolute, join } from "#host";
 import { OdError } from "kumu-core/errors";
 import { chars } from "kumu-core/py";
 import type { Part, Parts } from "kumu-core/text";
 import { API_VERSION, GAP_BODY, KINDS, ROLE, SUB } from "../consts.ts";
-import { BUILTIN, LEAD_GAP, pageLayoutOf, snap, type Area, type LayoutDefs, type PageLayout } from "../layouts.ts";
+import { BUILTIN, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type Body, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage } from "./page.ts";
+import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { FileInputError, textSource } from "../read.ts";
 import { asciiDigits, fixed, PY_SPACE, show, showText } from "./py.ts";
@@ -49,6 +50,10 @@ export interface SpecDeck {
   readFiles: string[];
   /** ページの ID → そのページを書いた JSON のファイル */
   pageFiles: Record<string, string>;
+  /** spotlight のページの ID → 元のページ・要素のファイル */
+  pageBases: Record<string, string>;
+  /** ページに描いた文字の四角（部品の中の文字も含む） */
+  textBounds: Record<string, Rect[]>;
   /** ページごとの展開前の JSON。同じ表示名の参照も別の入力として保つ */
   specSources?: Record<string, SpecSources>;
   /** 組んでいる部品の場所（Deck が作った図形の ID に結びつける） */
@@ -76,10 +81,37 @@ export interface SpecDeck {
   /** 出典の行。足した先頭も含めた parts を返す */
   source(sid: string, parts: Parts): Part[];
   note(sid: string, text: string): void;
+  /** holes（[x, y, w, h] in）のほかを半透明の黒で覆う */
+  spotlight(sid: string, holes: [number, number, number, number][], els: Obj[]): void;
 }
 
-/** spec_files が出す (ページ, 画像のパスの起点, 場所, 名前) */
-export type SpecFile = [Obj, string, string, string | null];
+/** spotlight のページで強調する部品の id と、それを書いた場所 */
+export type Spot = { focus: string[]; separate: boolean; margin: number; text?: string; fontSize: number; loc: string; sources: SpecSources };
+/** spotlight の穴の、部品からの余白の既定（in）。separate の穴どうしの間がこれより狭くなれば、両方を囲む 1 つの穴にする（細い覆いの帯は見づらい） */
+const SPOT_PAD = 0.3, SPOT_MERGE = 0.3;
+/** 穴（[左, 上, 右, 下] in）のうち、間が SPOT_MERGE より狭いものを、囲む 1 つの穴にまとめる */
+export function mergeHoles(holes: number[][]): number[][] {
+  const hs = holes.map((h) => [...h]);
+  const near = (a: number[], b: number[]) => a[0]! < b[2]! + SPOT_MERGE && b[0]! < a[2]! + SPOT_MERGE && a[1]! < b[3]! + SPOT_MERGE && b[1]! < a[3]! + SPOT_MERGE;
+  for (let i = 0; i < hs.length; i++)
+    for (let j = i + 1; j < hs.length; j++)
+      if (near(hs[i]!, hs[j]!)) {
+        hs[i] = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(hs[i]![k]!, hs[j]![k]!));
+        hs.splice(j, 1);
+        i = -1; // 広げた穴は、前の i で見た穴にも近づきうる
+        break;
+      }
+  return hs;
+}
+/** spotlight の文字の大きさの既定（pt）、最小の幅（in）、穴との間（in）、置ける上端（in）、
+ * 覆いの下の文字にかぶってよい、行の左右の端の幅（in。字の幅の 1/4 まで。避けすぎると置く所がなくなる） */
+const SPOT_TEXT_PT = 24, SPOT_TEXT_W = 4, SPOT_TEXT_GAP = 0.5, SPOT_TEXT_TOP = 0.3, SPOT_TEXT_END = 0.75;
+/** spotlight の文字を、かぶった部品の先へずらすときの、部品との間（in）と、穴からの間の上限（in。これより離すと、どこを指す文字か分からなくなる） */
+const SPOT_TEXT_CLEAR = 0.15, SPOT_TEXT_FAR = 2;
+/** 覆いの下の文字に、縦にかぶってよい割合（spotlight の字の高さに対して）。真上に重ならなければ読めるので、端が少しかぶるのは許す */
+const SPOT_TEXT_GRAZE = 1 / 3;
+/** spec_files が出す (ページ, 画像のパスの起点, 場所, 名前, spotlight なら強調する部品) */
+export type SpecFile = [Obj, string, string, string | null, Spot?];
 
 const stem = (p: string): string => {
   const n = basename(p), i = n.lastIndexOf(".");
@@ -91,6 +123,9 @@ function osError(e: NodeJS.ErrnoException, path: string): string {
   const why: Record<string, string> = { ENOENT: "ファイルがない", EACCES: "読む権限がない", EISDIR: "フォルダでファイルではない" };
   return e.code && why[e.code] ? `${why[e.code]}: ${path}` : e.message;
 }
+
+/** 元のページをたどっている spotlight のファイル（base の循環を止める） */
+const OPENING = new Set<string>();
 
 /** src（ファイルのパス、dict、そのどちらかの並び）から (ページ, 画像のパスの起点, 場所, 名前) を順に出す。 */
 export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string,
@@ -137,6 +172,21 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     if (!(KINDS as readonly unknown[]).includes(kind)) throw new OdError(`${where}: kind ${show(kind)} はない（${KINDS.join("・")}）`);
   } else kind = has(src, "pages") ? "deck" : has(SPEC_EL, src.type) ? "element" : "page";
   let body: Obj = Object.fromEntries(Object.entries(src).filter(([k]) => k !== "apiVersion" && k !== "kind" && k !== "$schema"));
+  if (kind === "page" && body.type === "spotlight") { // 元のページをそのまま出す。custom components の書き換えも元のページで受ける
+    const at = `${where}（spotlight）`;
+    specCheck(body, SPEC_PAGE.spotlight!, at);
+    const self = sourceFile ?? where; // 読んだファイルの絶対パス（dict で渡したページは場所）
+    if (OPENING.has(self)) throw new OdError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`);
+    OPENING.add(self);
+    let got: SpecFile[];
+    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, prepare)]; } finally { OPENING.delete(self); }
+    const [p, b, w, , spot] = got[0]!;
+    if (got.length === 1 && spot) throw new OdError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`);
+    if (got.length !== 1 || w !== body.base) throw new OdError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`);
+    const { speakerNotes: _, authorNotes: __, ...page } = p; // ノートは元のページのものを引き継がない（話すことはページごとに違う）
+    yield [{ ...page, ...(has(body, "speakerNotes") ? { speakerNotes: body.speakerNotes } : {}) }, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } } }];
+    return;
+  }
   if (prepare && kind !== "deck" && kind !== "theme") body = prepare(body, where, kind === "element"); // custom components の書き換えは、役割の色の名前のまま
   body = fromRoleColors(body, where); // 中では 内部の色の名前で解く
   if (kind === "deck") {
@@ -181,7 +231,7 @@ type PreparedContent = { items: Obj[]; origins: Origins };
 type PrepareContent = (items: unknown[], where: string) => PreparedContent;
 
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
-export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, components: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent?: PrepareContent): string {
+export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, components: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent?: PrepareContent, spot?: Spot): string {
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
   if (kind === "slide") throw new OdError(`${loc}: type slide は blank に変わった`);
   const old = isDict(p) ? PAGE_OLD.find(([k, kinds]) => kinds.includes(kind as string) && has(p, k)) : undefined;
@@ -244,6 +294,22 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     const parts = d.source(sid, specMd(src, SUB, `${loc}.source`)); // 足した先頭も含める
     sp.index.push([`${loc}.source`, specPlain(parts)]);
   }
+  if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
+    const rects = spot.focus.map((id, i) => {
+      const r = sp.ids.get(id);
+      if (!r) throw new OdError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`);
+      return [r[0], r[1], r[0] + r[2], r[1] + r[3]];
+    });
+    const m = spot.margin; // 枠の線と角丸を切らない
+    const grown = (spot.separate ? rects : [[0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...rects.map((r) => r[k]!)))])
+      .map((r) => [r[0]! - m, r[1]! - m, r[2]! + m, r[3]! + m]);
+    const holes = mergeHoles(grown).map(([x0, y0, x1, y1]): [number, number, number, number] => [x0!, y0!, x1! - x0!, y1! - y0!]);
+    d.at = spot.loc;
+    const footer = footerFrames(d.layoutDefs.footer);
+    // フッターは finish で描く。先頭のページにはページ番号を描かない。
+    const inks = [...(d.textBounds[sid] ?? []), ...(p.footer === false ? [] : [footer.copyright, ...(sid === d.slides[0] ? [] : [footer.pageNumber])])];
+    d.spotlight(sid, holes, spot.text ? spotText(spot, holes, base, body, kind === "page", d, sp, inks) : []);
+  }
   d.at = null;
   if (p.speakerNotes) d.note(sid, p.speakerNotes);
   d.specIndex[sid] = sp.index.map(([l, t]) => [user(l), t]);
@@ -254,6 +320,46 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   d.resolved.push({ type: kind === "blank" ? "slide" : kind, loc, ...kw, els: sp.out, ...(band ? { band: deckBand } : {}), ...(has(p, "source") ? { source: p.source } : {}),
     ...(has(p, "speakerNotes") ? { speakerNotes: p.speakerNotes } : {}) });
   return sid;
+}
+
+/** spotlight の文字を、覆いの上の濃い地の太字として、穴を囲む四角の左右の中央にそろえ、穴から SPOT_TEXT_GAP 下に置く（下のほうが読みやすい）。
+ * 字の幅から左右の端（SPOT_TEXT_END）を除いた所が覆いの下の文字に、字の高さの SPOT_TEXT_GRAZE より深くかぶれば、かぶった部品の下へずらす。穴から SPOT_TEXT_FAR を越えるか
+ * ページの下に入らなければ、同じ決まりで穴の上を探す。どちらにも置けなければ、穴のすぐ下に置いて警告する。戻りは解いた形の部品。 */
+function spotText(spot: Spot, holes: [number, number, number, number][], base: string, body: Body, titled: boolean, d: SpecDeck, sp: SpecPage, fields: Rect[]): Obj[] {
+  const loc = `${spot.loc}.text`, text = spot.text!;
+  const [x0, y0, x1, y1] = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...holes.map((r) => (k < 2 ? r[k]! : r[k - 2]! + r[k]!))));
+  // 枠は穴の左右の中央を中心に、本文の幅に収まるいちばん広い幅にする（中央寄せなので行は穴の中央にそろい、無用に折り返さない）。
+  // 穴が端に寄って広く取れなければ、穴の幅（SPOT_TEXT_W より狭ければ SPOT_TEXT_W）にして本文の内へ寄せる
+  const cx = (x0! + x1!) / 2, w = Math.min(Math.max(2 * Math.min(cx - body.x, body.x + body.w - cx), x1! - x0!, SPOT_TEXT_W), body.w), x = Math.min(Math.max(cx - w / 2, body.x), body.x + body.w - w);
+  const inks: Rect[] = [...fields, ...(titled ? [[body.x, 0, body.w, body.y] as Rect] : [])]; // 見出しとリードの段
+  /** 渡す y を y にした文字。ink は字の四角、hits は字の中ほどがかぶる部品 */
+  const put = (y: number) => {
+    const q = new SpecPage(base, "NAVY"); // 覆いは黒なので、塗りのない文字を濃い地の色にする
+    q.placeItems([{ type: "text", text, fontSize: spot.fontSize, bold: true, align: "center" }], x, y, w, GAP_BODY, loc);
+    const ink = q.solids()[0]?.[2];
+    if (!ink) throw new OdError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`);
+    const end = Math.min(SPOT_TEXT_END, ink[2] / 4);
+    const graze = (r: Rect) => Math.min(ink[1] + ink[3], r[1] + r[3]) - Math.max(ink[1], r[1]) <= ink[3] * SPOT_TEXT_GRAZE;
+    return { q, ink, hits: inks.filter((r) => rectCross([ink[0] + end, ink[1], ink[2] - 2 * end, ink[3]], r) && !graze(r)) };
+  };
+  const [, shift, , ih] = put(0).ink; // 渡す y から字の上端までと、字の高さ
+  /** 字の上端を、穴の下（down）か上から SPOT_TEXT_GAP の所に置き、かぶった部品の先へずらしていく。置けなければ null */
+  const search = (down: boolean) => {
+    for (let top = down ? y1! + SPOT_TEXT_GAP : y0! - SPOT_TEXT_GAP - ih; ;) {
+      if (top < SPOT_TEXT_TOP || top + ih > PAGE_H - SPOT_TEXT_TOP || (down ? top - y1! : y0! - top - ih) > SPOT_TEXT_FAR) return null;
+      const c = put(top - shift);
+      if (!c.hits.length) return c;
+      top = down ? Math.max(...c.hits.map((r) => r[1] + r[3])) + SPOT_TEXT_CLEAR : Math.min(...c.hits.map((r) => r[1])) - SPOT_TEXT_CLEAR - ih;
+    }
+  };
+  let best = search(true) ?? search(false);
+  if (!best) {
+    best = put(y1! + SPOT_TEXT_GAP - shift);
+    d.warn(`spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 ${SPOT_TEXT_FAR} in の内にない（${loc}）。穴のすぐ下に置いた。文字を短くするか、fontSize を下げるか、focus の部品を変える`, loc);
+  }
+  for (const m of best.q.warns) d.warn(m.replaceAll(`${loc}[0]`, loc), loc);
+  sp.index.push([loc, text]);
+  return best.q.out.map((e) => ({ ...e, loc })); // 合成した配列の [0] は元の text にはない
 }
 
 /** ページの areas を、選んだ版面の領域ごとに、本文と同じ決まりで左上から積む。ページが書かない領域は、テーマに書いた既定の中身（content）を積む。
@@ -293,7 +399,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 
 /** 元の入力・書き換えたページ・場所の対応を、文節の収集と本組版で共有する。 */
 export function prepareSpec(src: unknown, components: ResolvedComponents = resolveComponents(undefined)): (d: SpecDeck) => string[] {
-  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file: string | null }[] = [];
+  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file?: string; base?: string }[] = [];
   // 文節の収集と本組版・同じ版面の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();
   const prepareContent: PrepareContent = (items, where) => {
@@ -320,8 +426,9 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
     : undefined;
   try {
     for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, prepare)) {
-      const [, base, loc] = spec, f = join(base, basename(loc));
-      pages.push({ spec, sources, origins, file: readFiles.length && f === readFiles.at(-1) ? relative(cwd(), f) : null });
+      const spot = spec[4], content = sources[spec[2]]?.file;
+      const file = spot ? Object.values(spot.sources)[0]?.file : content;
+      pages.push({ spec, sources: { ...sources, ...spot?.sources }, origins, file, base: spot ? content : undefined });
     }
   } catch (e) { rethrow(e); }
   return (d) => {
@@ -329,13 +436,14 @@ export function prepareSpec(src: unknown, components: ResolvedComponents = resol
     d.readFiles.push(...readFiles);
     for (const page of pages) {
       ({ sources, origins } = page);
-      const [p, base, loc, name] = page.spec;
+      const [p, base, loc, name, spot] = page.spec;
       try {
         // 組版は card の items などを内部形へ変えるので、準備した入力を各パスで保つ。
-        const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: components.quiet } : components.quiet.size ? { origins: new Origins(loc), quiet: components.quiet } : null, prepareContent);
+        const sid = specPage(d, structuredClone(p), base, loc, name, origins ? { origins, quiet: components.quiet } : components.quiet.size ? { origins: new Origins(loc), quiet: components.quiet } : null, prepareContent, spot);
         pageSources[sid] = sources;
         out.push(sid);
-        if (page.file !== null) d.pageFiles[sid] = page.file;
+        if (page.file) d.pageFiles[sid] = page.file;
+        if (page.base) d.pageBases[sid] = page.base;
       } catch (e) { rethrow(e); }
     }
     return out;

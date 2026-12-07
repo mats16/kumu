@@ -35,7 +35,7 @@
    "title": "t"
   },
   "ok": false,
-  "error": "spec: type「poster」はない（ページは page・cover・divider・blank、部品は text・tag・card・stat・code・table・image・icon・num・list・box・arrow・gantt・bars・row・stack・grid・frame・flow）",
+  "error": "spec: type「poster」はない（ページは page・cover・divider・spotlight・blank、部品は text・tag・card・stat・code・table・image・icon・num・list・box・arrow・gantt・bars・row・stack・grid・frame・flow）",
   "warnings": []
  },
  {

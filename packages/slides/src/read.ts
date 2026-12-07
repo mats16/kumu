@@ -1,9 +1,10 @@
-// 組むときに読むファイル（ページの JSON、手元の画像、テーマ（とその画像）、asset）。
+// 組むときに読むファイル（ページの JSON、コード、手元の画像、テーマ（とその画像）、asset）。
 // 呼ぶ側が中身を渡せば（useFiles）、ホストのファイルより先にそれを読む。ブラウザーでは渡したものしか読まない（host-browser.ts）。
 import { readFilePath, readFileSync, resolve, statSync } from "#host";
 import { OdError } from "kumu-core/errors";
 
 let files = new Map<string, string | Uint8Array>();
+let reads: Set<string> | undefined;
 
 export class FileInputError extends OdError {
   readonly file: string;
@@ -16,16 +17,21 @@ export class FileInputError extends OdError {
 }
 
 /** パス → 中身。相対のパスはカレントディレクトリ（ブラウザーでは /）から解く。compile の中で組み始めに置き、組み終わったら空にする */
-export function useFiles(f: Record<string, string | Uint8Array> = {}): void {
+export function useFiles(f: Record<string, string | Uint8Array> = {}, attempted?: Set<string>): void {
   files = new Map(Object.entries(f).map(([k, v]) => [resolve(k), v]));
+  reads = attempted;
 }
 
 /** 仮想ファイルは正規化したキー、ディスクは symlink/.. を含む読込パスを保ち、同じ選択で中身を読む。 */
 export function textSource(p: string): { file: string; read(): string } {
   const key = resolve(p), v = files.get(key);
-  return v === undefined
-    ? { file: readFilePath(p), read: () => readFileSync(p, "utf8") }
-    : { file: key, read: () => typeof v === "string" ? v : new TextDecoder().decode(v) };
+  return {
+    file: v === undefined ? readFilePath(p) : key,
+    read: () => {
+      reads?.add(key);
+      return v === undefined ? readFileSync(p, "utf8") : typeof v === "string" ? v : new TextDecoder().decode(v);
+    },
+  };
 }
 
 export function readText(p: string): string {
@@ -47,6 +53,7 @@ export function inputFile<T>(file: string, read: () => T): T {
 }
 
 export function readBytes(p: string): Uint8Array {
+  reads?.add(resolve(p));
   const v = files.get(resolve(p));
   if (v === undefined) return readFileSync(p);
   return typeof v === "string" ? new TextEncoder().encode(v) : v;

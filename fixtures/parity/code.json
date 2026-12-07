@@ -2,7 +2,7 @@
  "title": "コードと端末", "lead": "code は等幅で組み、hot の行を赤の太字にする。title を書くと端末の窓になる", "kicker": "code",
  "body": [
   {"type": "row", "items": [
-    {"type": "code", "text": "from pyspark.sql import functions as F\n\ndf = spark.read.table(\"main.sales.orders\")\nout = df.groupBy(\"region\").agg(F.sum(\"amount\"))\nout.write.saveAsTable(\"main.sales.by_region\")", "highlightLines": [3, 5], "fontSize": 11},
-    {"type": "code", "title": "zsh", "fontSize": 11, "text": "$ od-slides render deck.json --out render\nrender/p-01.webp\nrender/p-02.webp\n$ od-slides compare <URL> deck.json\n[{\"page\": 1, \"score\": 0.004}]"}]},
-  {"type": "code", "text": "SELECT region, SUM(amount) AS total FROM main.sales.orders GROUP BY region ORDER BY total DESC", "fontSize": 12}],
+    {"type": "code", "code": "from pyspark.sql import functions as F\n\ndf = spark.read.table(\"main.sales.orders\")\nout = df.groupBy(\"region\").agg(F.sum(\"amount\"))\nout.write.saveAsTable(\"main.sales.by_region\")", "highlightLines": [3, 5], "fontSize": 11},
+    {"type": "code", "title": "zsh", "fontSize": 11, "code": "$ od-slides render deck.json --out render\nrender/p-01.webp\nrender/p-02.webp\n$ od-slides compare <URL> deck.json\n[{\"page\": 1, \"score\": 0.004}]"}]},
+  {"type": "code", "code": "SELECT region, SUM(amount) AS total FROM main.sales.orders GROUP BY region ORDER BY total DESC", "fontSize": 12}],
  "authorNotes": ["code の hot・size・title を変える。空の行も 1 行に数える。"]}

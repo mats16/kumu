@@ -16,7 +16,7 @@
      "type": "code",
      "title": "bars の JSON",
      "fontSize": 11,
-     "text": "{\"type\": \"bars\", \"unit\": \"ページ\",\n \"caption\": \"Google の画像と比べる見本\",\n \"items\": [\n  {\"name\": \"parity\", \"value\": 21},\n  {\"name\": \"corpus\", \"value\": 126,\n   \"highlight\": true},\n  {\"name\": \"fit\", \"value\": 27}]}"
+     "code": "{\"type\": \"bars\", \"unit\": \"ページ\",\n \"caption\": \"Google の画像と比べる見本\",\n \"items\": [\n  {\"name\": \"parity\", \"value\": 21},\n  {\"name\": \"corpus\", \"value\": 126,\n   \"highlight\": true},\n  {\"name\": \"fit\", \"value\": 27}]}"
     },
     {
      "type": "bars",

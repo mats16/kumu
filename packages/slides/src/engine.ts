@@ -40,10 +40,15 @@ export type DeckInput = string | Dict | (string | Dict)[];
 
 /** deck.json（か 1 ページの JSON）を解いて組む。Google は呼ばない。
  * input はファイルのパスか、JSON の値そのもの（ページ・ページの並び・デッキ）。値で渡したときは、中のパスと assetsDirs をカレントディレクトリから解く */
-export async function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
+export function loadDeck(input: DeckInput, o: LoadOpts): Promise<Loaded> {
+  return loadDeckWithReads(input, o);
+}
+
+/** serve 用。組版が途中で止まっても、読み込みを試した依存先を残す。公開入口からは出さない。 */
+export async function loadDeckWithReads(input: DeckInput, o: LoadOpts, attempted?: Set<string>): Promise<Loaded> {
   return compile(async () => {
     if ("deck" in o) throw new OdError("LoadOpts の deck は themeFromDeck に改めた。{ themeFromDeck: { masters, layouts } } と書く");
-    useFiles(o.files); // 組み終わると compile が空にする
+    useFiles(o.files, attempted); // 組み終わると compile が空にする
     const file = typeof input === "string" ? resolve(input) : null;
     const data = file ? readJson(file) : input;
     const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";

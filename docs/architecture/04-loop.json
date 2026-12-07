@@ -93,7 +93,7 @@
   {
    "type": "code",
    "title": "ターミナル",
-   "text": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n$ kumu render deck.json --copyright \"© 2026 Example\" --out render\nrender/p-01.webp … p-12.webp"
+   "code": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n$ kumu render deck.json --copyright \"© 2026 Example\" --out render\nrender/p-01.webp … p-12.webp"
   }
  ],
  "speakerNotes": "画像で読めてから、頼まれたときだけ Google に組む。"

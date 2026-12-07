@@ -40,7 +40,7 @@
    "type": "code",
    "title": "ターミナル",
    "fontSize": 11,
-   "text": "$ kumu lint deck.json --copyright …\n02-flow.json.body[0].items[0]（card）: 知らないキー txt（近いもの: text。書けるもの: …）"
+   "code": "$ kumu lint deck.json --copyright …\n02-flow.json.body[0].items[0]（card）: 知らないキー txt（近いもの: text。書けるもの: …）"
   }
  ],
  "takeaway": {

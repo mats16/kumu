@@ -31,6 +31,7 @@ KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packa
 7. テーマを書いたあと、ページを書く前に共同編集が入ると、ページの書き込みが `does not match the latest revision` で止まり、ノートは書かず、次の `build` も止まる
 8. `new` が組めなければ（読めない画像の URL）、作ったデッキをゴミ箱に移し、仮のファイルを残さない
 9. `thumbnails --size large --lossless` が 1600×900 の PNG を書く
+10. コードのインライン本文・ファイルの指定行・JSON が Google に届き、範囲外の行の編集では更新せず、表示している行の編集ではそのページだけを作り直す
 
 ### Python との比べ方（手で。2026-12-03 の記録）
 

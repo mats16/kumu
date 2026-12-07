@@ -1,6 +1,6 @@
 // 利用者向けのスキル（skills/kumu-slides）の見本とリファレンスが、今の JSON の書き方からずれていないかを見る。
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { loadDeck, presentationOf } from "../src/engine.ts";
@@ -49,6 +49,8 @@ test("リファレンスの JSON の例は、そのまま組める", async () =>
     };
     // 例が指す画像と id は、ここで置く
     writeFileSync(join(dir, "photo.png"), readFileSync(join(GALLERY, "img/logo.png")));
+    mkdirSync(join(dir, "examples"));
+    writeFileSync(join(dir, "examples", "components.ts"), Array.from({ length: 20 }, (_, i) => `// ${i + 1}`).join("\n"));
     for (const [, block] of REF.matchAll(/```json\n([^]*?)```/gu)) {
       const src = block!.replaceAll(/img\/\w+\.png/gu, "photo.png");
       // 1 つのブロックに例を並べるときは、どの例も行の頭の { から書く（続きの行は字下げする）

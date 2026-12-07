@@ -344,7 +344,7 @@ document.body.append(out);
   }, 120_000);
 
   test("並行して別のデッキを組んでも、HTML は自身のページで使う書体だけを取る", async () => {
-    const input = { apiVersion: "slides/v1", kind: "page", title: "コード", body: [{ type: "code", text: "echo hello" }] };
+    const input = { apiVersion: "slides/v1", kind: "page", title: "コード", body: [{ type: "code", code: "echo hello" }] };
     const other = themePages("navy", { ...loadTheme("navy")!, mono: "Roboto Mono" });
     const [html] = await Promise.all([
       htmlSlides(input, { ...B, fontsDir: join(ROOT, "tmp/fonts") }),

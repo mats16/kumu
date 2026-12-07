@@ -867,8 +867,26 @@
     "kind": {
      "const": "element"
     },
-    "text": {
-     "type": "string"
+    "code": {
+     "type": "string",
+     "description": "見せるコード（記法なしでそのまま見せる。code・src・json のどれか 1 つ）"
+    },
+    "src": {
+     "type": "string",
+     "description": "見せるコードのファイル（そのページの JSON のフォルダから。UTF-8。code・src・json のどれか 1 つ）"
+    },
+    "json": {
+     "description": "JSON の値（オブジェクト・配列など）"
+    },
+    "lines": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "[始め, 終わり]（1 から数える行の番号。両端を含む）"
     },
     "highlightLines": {
      "type": "array",
@@ -924,10 +942,73 @@
     }
    },
    "required": [
-    "type",
-    "text"
+    "type"
    ],
-   "additionalProperties": false
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "code"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "src"
+        ]
+       },
+       {
+        "required": [
+         "json"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "src"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "code"
+        ]
+       },
+       {
+        "required": [
+         "json"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "json"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "code"
+        ]
+       },
+       {
+        "required": [
+         "src"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "dependentRequired": {
+    "lines": [
+     "src"
+    ]
+   }
   },
   "el_table": {
    "type": "object",

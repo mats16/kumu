@@ -1,7 +1,7 @@
 ---
 name: kumu-slides
 description: >-
-  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」.
+  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, when choosing or using an existing composer such as sharp, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」. Creating or customizing reusable composer.ts rules belongs to kumu-slides-composers.
 ---
 
 # Building slides from declarative JSON (kumu)
@@ -14,6 +14,24 @@ This skill covers four separate tasks:
 - **Publish to Google Slides**: only when the user asks, build the finished deck.json into Google Slides and check the images Google draws. See [references/google-slides.md](references/google-slides.md).
 - **Show decks in a web page or app**: only when the user is building one, use the frontend library (`@mats16/kumu/viewer` and `@mats16/kumu/compile`) instead of the CLI. See [references/frontend.md](references/frontend.md).
 - **Make a theme from an existing Google Slides deck**: only when the user wants decks that look like a company deck, read it with `kumu inspect` and write a theme file (colors, font, cover and section decorations). See [references/theme-from-deck.md](references/theme-from-deck.md).
+
+## Theme, composer, or page change
+
+Tell themes and composers apart by what changes:
+
+- **Theme (`theme` / `theme_name` / `theme_file` in deck.json)**: assets that change when the **brand or company** changes — colors, fonts, copyright, logo cover/layouts, `cornerRadius` (when boxes are rounded), and standard `badgeSlot`.
+  Shared theme folders (`--theme-dir` / `KUMU_THEME_DIR`) allow reuse by name but need the same search settings for each command. A bundled file path (`"theme_file": "./theme.json"`) travels with the deck; an inline object keeps one deck self-contained but duplicates values when reused. [Theme forms and paths](references/themes.md).
+- **Composer (`--composer`)**: composition rules that can change under the **same brand** — square vs. rounded boxes, custom components, corner chapter-number kicker tabs, corner badges, and which lint warnings to silence (`quiet`).
+
+| The request | Where it goes |
+|---|---|
+| Choose or use an existing composer; angular look for every deck (「うちの資料は全部角張った見た目にして」) | `kumu-slides`: pass `--composer default` (rounded), `--composer sharp` (angular), or the existing module; no new file needed |
+| Change a composition default across decks (「sharp のままカードの字だけ大きく」) | [kumu-slides-composers](../kumu-slides-composers/SKILL.md): override `components.*.expand` or `page.expand`, inheriting the closest composer |
+| Add a reusable team or company component (a callout, a titled panel, a numbered step) | [kumu-slides-composers](../kumu-slides-composers/SKILL.md): a new component type with `schema` and `expand` |
+| Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | `kumu-slides`: write the keys on those pages |
+| Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json). A composer does not change theme assets |
+| Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
+| Which components exist (「使える部品を教えて」) | `kumu schema --brief` with the active composer, and `kumu-slides` `references/components.md` |
 
 ## Setup: install kumu
 
@@ -71,19 +89,6 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
 - If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPOSER` once. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
-- Which layer or skill a request belongs to depends on what changes and for whom:
-  - **Theme (`theme` / `theme_name` / `theme_file` in deck.json)**: assets that change when the **brand or company** changes (colors, fonts, copyright, logo cover/layouts, `cornerRadius` when using rounded corners, standard `badgeSlot`).
-    Shared theme folders (`--theme-dir` / `KUMU_THEME_DIR`) allow reuse by name but need the same search settings for each command. A bundled file path (`"theme_file": "./theme.json"`) travels with the deck; an inline object keeps one deck self-contained but duplicates values when reused. [Theme forms and paths](references/themes.md).
-  - **Composer (`--composer`)**: composition rules that can change under the **same brand** (square vs. rounded boxes, custom components, corner chapter-number kicker tabs, corner badges, which lint warnings to silence).
-
-  | The request | Where it goes |
-  |---|---|
-  | Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | This skill: write the keys on those pages |
-  | Angular look for every deck (「うちの資料は全部角張った見た目にして」) | `--composer sharp` (or a custom composer with `extends: "sharp"`) |
-  | Change a composition default for every deck, customize on top of `sharp`, or add a team/company component (「sharp のままカードの字だけ大きく」「会社の callout を足したい」) | `kumu-slides-composers` |
-  | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json, [references/themes.md](references/themes.md)) |
-  | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
-  | Which components exist (「使える部品を教えて」) | `kumu schema --brief` and [references/components.md](references/components.md) |
 - A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).
 
 ### 3. Fix what lint reports

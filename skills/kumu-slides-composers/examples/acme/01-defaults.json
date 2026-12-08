@@ -1,9 +1,11 @@
-{"apiVersion": "slides/v1", "kind": "page", "title": "塗りの箱は、書かなければ四角になる",
+{"apiVersion": "slides/v1", "kind": "page", "title": "カードの本文は、書かなければ 16pt になる",
+ "kicker": "既定値",
+ "takeaway": "形は sharp、本文の大きさは acme の既定値を使う",
  "body": [
    {"type": "row", "items": [
-     {"type": "card", "title": "カード", "text": "shape を書かないカード"},
+     {"type": "card", "title": "カード", "text": "fontSize を省略したカード"},
      {"type": "text", "text": "塗りのある文字", "backgroundColor": "PANEL"},
      {"type": "tag", "text": "札"}]},
    {"type": "row", "items": [
-     {"type": "card", "title": "書いた値が勝つ", "text": "shape: round-rectangle と書いたカード", "shape": "round-rectangle"},
+     {"type": "card", "title": "書いた値が勝つ", "text": "本文は 12pt、形は角丸", "fontSize": 12, "shape": "round-rectangle"},
      {"type": "box", "backgroundColor": "ACCENT_SOFT", "h": 1}]}]}

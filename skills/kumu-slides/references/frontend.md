@@ -19,7 +19,7 @@ This reference targets the upcoming release. Use the install and CDN examples be
 | Import | Exports | Use when |
 |---|---|---|
 | `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 54 KB minified) |
-| `@mats16/kumu/compile` | `compileDeck` | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
+| `@mats16/kumu/compile` | `compileDeck`, `defineComposer`, composer types (`Composer`, `PageChrome`, and others) | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
 | `@mats16/kumu` (Node 24 or later) | `compileDeck`, `resolveDeckFonts`, `htmlSlides`, `createRenderer`, `renderImages`, `encodeGoogleSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
 
 On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kumu`) returns the contents of one self-contained `index.html`, the same as `kumu html`: fonts, images and lint results embedded. It also takes the JSON value itself; paths inside it and `assetsDirs` then resolve from the current directory.
@@ -79,6 +79,8 @@ writeFileSync("deck.scene.json", JSON.stringify(c.scene));
 An inline `theme` also works when passing the deck object directly: `compileDeck({ apiVersion: "slides/v1", kind: "deck", name: "Example", theme: { colors: { ACCENT: "E4002B" } }, pages: ["p.json"] }, { copyright: "© Example", files: { "p.json": pageJson } })`. No separate theme file or search folder is needed.
 
 In the browser, `compileDeck` reads only what is in `files` (page JSON, local images, theme files and the images they use, assets); relative paths resolve from `/`. Compile options include `copyright`, `company`, `themeDirs`, `assetsDirs`, and mutually exclusive `theme` (inline object), `themeName` (name), or `themeFile` (file path). A supplied API selection overrides the deck selection as a whole; deck.json uses `theme`, `theme_name`, or `theme_file`, also mutually exclusive. Relative `themeDirs` resolve from `fs.cwd()` (default `/`). A path in deck.json resolves from that deck file; an inline theme accepts the external theme keys without `apiVersion`, `kind`, `$schema`. An inline theme in a deck passed as a value resolves images from `fs.cwd()`.
+
+The `composer` option accepts a built-in name (`"default"` or `"sharp"`) or a `Composer` object, on both browser and Node entries: `compileDeck(input, { copyright: "…", composer: "sharp", files })`. For a custom composer, import its module in the app and pass the exported object; a CLI module path such as `"./composer.ts"` is not an API value. `deck.json` cannot select or load executable modules. Use the same composer on every compile, including updates. Authoring a module: [kumu-slides-composers](../../kumu-slides-composers/SKILL.md).
 
 ```ts
 import { compileDeck } from "@mats16/kumu/compile";

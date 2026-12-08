@@ -1,7 +1,7 @@
 ---
 name: kumu-slides-composers
 description: >-
-  Create, customize, or choose a kumu composer - a typed TypeScript module (composer.ts, made with defineComposer) or built-in composer (default, sharp) that defines how page JSON is composed into built-in components and page chrome (square vs. rounded boxes, corner chapter-number kicker tabs, corner badges, a larger body font, or a team's own components such as callout or panel) for every deck built with it, without changing kumu itself. Check a custom composer with tsc and a specimen deck rendered locally, then hand it to the people writing pages. Choose this skill by the scope of the change, not by the words: use it when the change is a composition rule that should hold for every deck under the same brand (「うちの資料は全部角張った見た目にして」「うちの資料は箱をいつも四角に」「sharp のままカードの字だけ大きく」「本文はいつも 16pt」), when a team or company component should be added (「会社の callout を足したい」「部品を足したい」「部品の既定を変えたい」「composer を作って」「composer.ts を直して」), when a folder has a composer.ts that calls defineComposer, or when the same JSON pattern repeats across many pages and should become one component. Not for changing one page or one deck (kumu-slides: write the keys on those pages), not for brand assets such as colors, fonts, copyright, or templates (the theme file), not for listing the built-in components (kumu schema --brief), and not for a vague request such as 「デザインを変えて」.
+  Create or customize a reusable kumu composer.ts: change component or page defaults across decks, extend a built-in composer, or add team components such as callout and panel. Type-check the module and validate a rendered specimen deck. Use for 「composer を作って」「composer.ts を直して」「sharp のままカードの字だけ大きく」「会社の callout を足したい」. Choosing or using an existing composer and editing individual decks belong to kumu-slides; brand colors, fonts and assets belong to the theme.
 ---
 
 # Composers
@@ -10,7 +10,7 @@ A **composer** assembles page JSON into built-in components and page chrome (`--
 
 kumu ships with two built-in composers:
 
-- `default`: the standard rounded boxes, title-row kickers, and theme-slot badges.
+- `default` (the default when omitted): the standard rounded boxes, title-row kickers, and theme-slot badges.
 - `sharp`: an angular look — square boxes (`card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, `takeaway`), top-left corner kicker tabs paired with the preceding divider's chapter number (`"00"` before the first divider), and top-right corner badges. Silences `slides-visual-018`.
 
 A custom composer (`composer.ts`) can `extends: "sharp"` (or `"default"`, or another composer) to override just a few component or page defaults and add team/company components. Because kumu runs `expand` before layout, measuring, placing, arrows, lint, and the match between Google Slides and local SVG work identically for built-in and custom composers.
@@ -33,15 +33,15 @@ Tell themes and composers apart by what changes:
 
 | The request | Where it goes |
 |---|---|
-| Angular look for every deck (「うちの資料は全部角張った見た目にして」) | `--composer sharp` (no new file needed), or a custom composer with `extends: "sharp"` |
-| Change one default on top of `sharp` (「sharp のまま、カードの字だけ大きく」) | This skill: a custom composer with `extends: "sharp"` |
-| Change a default for every deck from now on (「うちの資料は箱をいつも四角に」) | This skill: fill the key in `components.*.expand` or `page.expand` |
-| Add a reusable team or company component (a callout, a titled panel, a numbered step) | This skill: a new component type with `schema` and `expand` |
-| Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | `kumu-slides`: write the keys on those pages. Do not create or change a composer |
+| Choose or use an existing composer; angular look for every deck (「うちの資料は全部角張った見た目にして」) | `kumu-slides`: pass `--composer default` (rounded), `--composer sharp` (angular), or the existing module; no new file needed |
+| Change a composition default across decks (「sharp のままカードの字だけ大きく」) | `kumu-slides-composers`: override `components.*.expand` or `page.expand`, inheriting the closest composer |
+| Add a reusable team or company component (a callout, a titled panel, a numbered step) | `kumu-slides-composers`: a new component type with `schema` and `expand` |
+| Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | `kumu-slides`: write the keys on those pages |
 | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json). A composer does not change theme assets |
 | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
-| Which components exist (「使える部品を教えて」) | `kumu schema --brief` and `kumu-slides` `references/components.md`. Not this skill |
-| Something the JSON cannot say (a new line style, a layout that depends on the width it is given) | kumu itself: open an issue at https://github.com/mats16/kumu/issues with the page JSON and what should change |
+| Which components exist (「使える部品を教えて」) | `kumu schema --brief` with the active composer, and `kumu-slides` `references/components.md` |
+
+If an existing composer covers the request, continue with [kumu-slides](../kumu-slides/SKILL.md). The setup below is for authoring a module. A composer can return only what kumu's JSON supports; a new drawing or layout capability requires a change to kumu itself.
 
 ## Setup
 
@@ -55,7 +55,7 @@ npx kumu --version                         # use npx kumu (the local install) fo
 ```
 
 - `npx kumu` runs the version the types came from. A global `kumu` from uv, pip or the standalone binary may be another version; use the local one while working on a composer.
-- If kumu cannot be installed in the folder, write only type imports (`import type { Composer } from "@mats16/kumu/compile"` and `export default { … } satisfies Composer`). Type imports are removed when the file is loaded, so the module still runs; the editor just has no types.
+- If kumu cannot be installed in the folder, replace the runtime `defineComposer` import with `import type { Composer } from "@mats16/kumu/compile"` and export the object as `export default { … } satisfies Composer`. Type imports are removed when loaded. Use an available `kumu` instead of `npx kumu` below and record its version. Without the package's types, `tsc` cannot resolve the import: report type-checking as unverified, and validate with that CLI's `schema`, `lint`, and `render`.
 - `expand` returns JSON, not JSX. Do not import React or write components as functions that render markup.
 
 ## Make a composer
@@ -63,7 +63,7 @@ npx kumu --version                         # use npx kumu (the local install) fo
 Copy this checklist and check off each step as you go.
 
 ```
-- [ ] 1. Agree on the changes with the user (name, base composer in extends, each default, each new component and its keys)
+- [ ] 1. Define the intended changes (name, base composer in extends, each default, each new component and its keys)
 - [ ] 2. Write composer.ts
 - [ ] 3. npx tsc --noEmit (0 errors)
 - [ ] 4. Write a specimen deck that uses every change
@@ -72,9 +72,9 @@ Copy this checklist and check off each step as you go.
 - [ ] 7. Hand it over
 ```
 
-### 1. Agree on the changes
+### 1. Define the changes
 
-Write the list down before coding: the `name` (letters, digits, `.`, `_`, `-`; it is recorded on every Google deck built with it, so keep it stable), whether it extends `"default"`, `"sharp"`, or another composer, every component/page default to change, and for every new component its type name, required and optional keys, and which built-in components it becomes. Ask the user about anything that changes how existing decks look.
+Record the `name` (stable because Google decks record it), base composer in `extends`, component/page defaults to change, and each new component's type name, keys, and built-in output. Naming constraints are in [references/api.md](references/api.md). Resolve routine choices from the request and existing module; ask only about missing decisions that change scope or existing-deck behavior.
 
 ### 2. Write composer.ts
 
@@ -82,9 +82,9 @@ Start from [examples/acme/composer.ts](examples/acme/composer.ts). The rules, th
 
 - Return built-in elements and `PageChrome` in page JSON form: color roles (`ACCENT`, `PANEL`), camelCase keys. Look up their keys with `npx kumu schema --brief`; do not write keys from memory.
 - Change a default by filling only keys the page did not write: `(e) => ({ shape: "rectangle", ...e })` or `(p, ctx) => (ctx.pageType === "page" ? { badgePlacement: "slot", ...p } : p)`. Because child runs before parent (`extends`), this keeps the priority: page value > child composer > parent composer > kumu default.
-- In `page.expand`, `kicker` and `takeaway` arrive in their original form (string or object). Normalize a string to `{ text: … }` before filling missing keys.
+- `page.expand` replaces the chrome object: spread `...p` to preserve keys you do not change. `kicker` and `takeaway` arrive as strings or objects; normalize strings to `{ text: … }` before filling missing keys.
 - Keys you add to a component (`tone`) are used up inside `expand`. Destructure them out: `({ tone, ...e }) => …`.
-- `id`, `x`, `y`, `w`, `h` move to the top of what you return by themselves. To choose which part an arrow connects to, put `id: e.id` on that part. Never write a fixed id.
+- `id`, `x`, `y`, `w`, `h` move to the top of what you return by themselves. For an arrow target inside a wrapper, destructure `({ id, ...e })` and put `id` on that child only; spreading the original element onto the wrapper would duplicate the id. Never write a fixed id.
 - Keep `expand` pure: the same input and `ctx` give the same output.
 - Node loads `.ts` by removing the types only: no `enum`, `namespace` or constructor parameter properties (use a union type or `as const`), and import other files with their extension (`./parts.ts`). The example tsconfig turns these into tsc errors.
 
@@ -112,13 +112,14 @@ The section `## composer の部品` must list every new component and every key 
 npx kumu lint deck.json --copyright "…" --composer ./composer.ts
 npx kumu render deck.json --copyright "…" --composer ./composer.ts --out render
 npx kumu render 01-defaults.json --copyright "…" --composer ./composer.ts --out defaults-custom
-npx kumu render 01-defaults.json --copyright "…" --composer default --out defaults-original
+npx kumu render 01-defaults.json --copyright "…" --composer sharp --out defaults-parent
 ```
 
 - Ask the user for the copyright notice; do not guess it.
 - `--composer` takes a built-in name (`default`, `sharp`) or a module (`.ts`, `.mjs`, `.js`), never a JSON file (neither PHP's `composer.json` nor slide JSON). The JSON to draw goes where `deck.json` is.
 - Fix every `severity: "error"`. Errors inside an element that `expand` made point at the page's element, and say where inside it: `p2.json.body[0]（panel を書き換えた部品の items[0]）（text）.fontSize: …`.
-- Open every image. Compare `defaults-custom` with `defaults-original`: only the intended defaults should differ. Use a page containing only built-in components for this comparison (`01-defaults.json` in the specimen); pages with added components need `--composer` to render.
+- Open every image. Compare `defaults-custom` with `defaults-parent`: only the intended overrides should differ. The example extends `sharp`; compare with the actual parent of your module. Use a page containing only built-in components (`01-defaults.json`); pages with added components need the custom composer.
+- A standalone page does not inherit `deck.json`'s theme or preceding divider. Check page chrome and chapter numbers in the full specimen deck. A parent comparison of those needs a built-in-only deck with the same theme and divider order.
 - If a built-in warning contradicts the composer on purpose (square boxes and `slides-visual-018`), add its id to `quiet` (extending `"sharp"` inherits `slides-visual-018` automatically). Do not silence anything else.
 
 ### 7. Hand it over

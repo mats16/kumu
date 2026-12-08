@@ -43,7 +43,7 @@ kumu is used mainly by AI agents (such as Claude Code). How to write, check and 
 | Skill | Use it to |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
-| [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | choose a built-in composer (`default`, `sharp`), or write team defaults and company components in a typed `composer.ts` and check them |
+| [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json, build it in Google Docs and check it with `check` |
 
 ```sh

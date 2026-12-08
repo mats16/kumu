@@ -27,6 +27,25 @@ export type TextLink =
   | { readonly pageIndex: number } // 0 始まり
   | { readonly pageName: string };
 
+/** SVG と同じ順のアフィン変換。移動量は pt。 */
+export type SceneTransform = readonly [number, number, number, number, number, number];
+
+export function pageLinkIndex(link: Exclude<TextLink, { url: string }>, pages: readonly ScenePage[]): number {
+  if ("pageId" in link) {
+    const i = pages.findIndex((p) => p.id === link.pageId);
+    if (i < 0) throw new KumuError(`リンク先のページ ID「${link.pageId}」がない`);
+    return i;
+  }
+  if ("pageName" in link) {
+    const i = pages.findIndex((p) => p.pageName === link.pageName);
+    if (i < 0) throw new KumuError(`リンク先のページ「${link.pageName}」がない（このデッキの JSON のページ: ${pages.flatMap((p) => p.pageName ? [p.pageName] : []).join("・") || "なし"}）`);
+    return i;
+  }
+  if (!Number.isInteger(link.pageIndex) || link.pageIndex < 0 || link.pageIndex >= pages.length)
+    throw new KumuError(`リンク先の p.${link.pageIndex + 1} がない（${pages.length} 枚）`);
+  return link.pageIndex;
+}
+
 export type TextRun = {
   readonly text: string;
   readonly fontFamily: string;
@@ -234,14 +253,14 @@ export type GroupNode<L extends TextLayoutState = TextLayoutState> = {
   readonly origin?: SourceOrigin;
 };
 
-export type SceneNode<L extends TextLayoutState = TextLayoutState> =
+export type SceneNode<L extends TextLayoutState = TextLayoutState> = (
   | ShapeNode
   | TextNode<L>
   | LineNode
   | ImageNode
   | IconNode
   | TableNode<L>
-  | GroupNode<L>;
+  | GroupNode<L>) & { readonly transform?: SceneTransform };
 
 export type SceneDiagnostic = {
   readonly rule: string;
@@ -549,11 +568,11 @@ export function resolveTextLayout(scene: SceneDeck, glyphs: Glyphs): SceneDeck<"
   return {
     ...scene,
     textLayout: "resolved",
-    pages: scene.pages.map((page) => ({
+    pages: scene.pages.map(({ backgroundNodes, overlayNodes, ...page }) => ({
       ...page,
-      ...(page.backgroundNodes ? { backgroundNodes: page.backgroundNodes.map((n) => resolveNode(n, glyphs)) } : {}),
+      ...(backgroundNodes ? { backgroundNodes: backgroundNodes.map((n) => resolveNode(n, glyphs)) } : {}),
       nodes: page.nodes.map((n) => resolveNode(n, glyphs)),
-      ...(page.overlayNodes ? { overlayNodes: page.overlayNodes.map((n) => resolveNode(n, glyphs)) } : {}),
+      ...(overlayNodes ? { overlayNodes: overlayNodes.map((n) => resolveNode(n, glyphs)) } : {}),
     })),
   };
 }

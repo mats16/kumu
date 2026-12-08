@@ -136,6 +136,19 @@ export function localJson(reqs: Dict[], deck: { name: string; notes: Record<stri
       }
     } else if (k === "updateParagraphStyle" && texts.has(key)) for (const c of paras(texts.get(key)!, v.textRange)) merge(c[2], v.style, v.fields);
     else if (k === "createParagraphBullets" && texts.has(key)) for (const c of paras(texts.get(key)!, v.textRange)) c[2]._bullet = true;
+    else if (k === "updatePageElementTransform") {
+      const e = els.get(o)![0], a = v.transform, b = e.transform ?? { scaleX: 1, scaleY: 1 };
+      if (v.applyMode === "ABSOLUTE") e.transform = clone(a);
+      else {
+        const ax = (a.translateX ?? 0) / (a.unit === "PT" ? 1 : 12700), ay = (a.translateY ?? 0) / (a.unit === "PT" ? 1 : 12700);
+        const bx = (b.translateX ?? 0) / (b.unit === "PT" ? 1 : 12700), by = (b.translateY ?? 0) / (b.unit === "PT" ? 1 : 12700);
+        const aa = a.scaleX ?? 0, ab = a.shearY ?? 0, ac = a.shearX ?? 0, ad = a.scaleY ?? 0;
+        const ba = b.scaleX ?? 0, bb = b.shearY ?? 0, bc = b.shearX ?? 0, bd = b.scaleY ?? 0;
+        e.transform = { scaleX: aa * ba + ac * bb, shearY: ab * ba + ad * bb, shearX: aa * bc + ac * bd, scaleY: ab * bc + ad * bd,
+          translateX: aa * bx + ac * by + ax, translateY: ab * bx + ad * by + ay, unit: "PT" };
+      }
+    }
+    else if (k === "updateImageProperties") merge(els.get(o)![0].image.imageProperties ??= {}, v.imageProperties, v.fields);
     else if (k === "updateShapeProperties") merge(els.get(o)![0].shape.shapeProperties, v.shapeProperties, v.fields);
     else if (k === "updateLineProperties") merge(els.get(o)![0].line.lineProperties, v.lineProperties, v.fields);
     else if (k === "updatePageProperties") merge(els.get(o)![0].pageProperties, v.pageProperties, v.fields);

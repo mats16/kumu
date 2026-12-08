@@ -7,9 +7,9 @@ import { KumuError } from "@kumu/core/errors";
 import { canonJson } from "@kumu/core/json";
 import { roundHalfEven } from "@kumu/core/py";
 import {
-  assertSceneFormat, SCENE_FORMAT, shapeTextFrame,
+  assertSceneFormat, pageLinkIndex, SCENE_FORMAT, shapeTextFrame,
   type GroupNode, type IconNode, type ImageNode, type LineNode, type RectPt,
-  type ResolvedColor, type SceneDeck, type SceneNode, type ScenePage, type ShapeNode,
+  type ResolvedColor, type SceneDeck, type SceneNode, type ScenePage, type SceneTransform, type ShapeNode,
   type TableBorder, type TableCellNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
 import { COPYRIGHT_PT, SLOTS } from "@kumu/slides-core/consts";
@@ -165,18 +165,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
 
   const resolveLinkTarget = (link: TextLink): Dict => {
     if ("url" in link) return { url: link.url };
-    if ("pageId" in link) {
-      const target = idMap.get(link.pageId);
-      if (!target) throw new KumuError(`リンク先のページ ID「${link.pageId}」がない`);
-      return { pageObjectId: target };
-    }
-    if ("pageName" in link) {
-      const target = pageNames[link.pageName];
-      if (!target) throw new KumuError(`リンク先のページ「${link.pageName}」がない（このデッキの JSON のページ: ${Object.keys(pageNames).join("・") || "なし"}）`);
-      return { pageObjectId: target };
-    }
-    if (!(0 <= link.pageIndex && link.pageIndex < slides.length)) throw new KumuError(`リンク先の p.${link.pageIndex + 1} がない（${slides.length} 枚）`);
-    return { pageObjectId: slides[link.pageIndex]! };
+    return { pageObjectId: slides[pageLinkIndex(link, scene.pages)]! };
   };
 
   scene.pages.forEach((page, pageIdx) => {
@@ -188,6 +177,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     notes[sid] = page.notes;
     const reqs: Dict[] = [];
     const groups: Dict[] = [];
+    const transforms: Dict[] = [];
     const pendingLinks: Dict[] = [];
     const backIds: string[] = [];
 
@@ -301,7 +291,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         color: node.paragraphs[0]?.runs[0]?.color ?? { hex: "303F47" },
       };
       const firstPara = node.paragraphs[0];
-      const baseSpacing = Math.max(100, ...node.paragraphs.map((p) => p.lineSpacing));
+      const baseSpacing = node.paragraphs.length ? Math.max(...node.paragraphs.map((p) => p.lineSpacing)) : 100;
       reqs.push(
         { updateShapeProperties: { objectId: oid, shapeProperties: { contentAlignment: node.valign }, fields: "contentAlignment" } },
         { insertText: { objectId: oid, insertionIndex: 0, text } },
@@ -318,14 +308,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           reqs.push({ updateTextStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: scene.mono }, fields: "fontFamily" } });
         }
       }
-      // 基準の 2 倍以上の大きさの段落は行間を 100 にする
-      if (baseSpacing > 100) {
-        for (const { start, end, para } of paraRanges) {
-          const big = Math.max(0, ...para.runs.filter((r) => r.text).map((r) => r.fontSize));
-          if (big >= 2 * base.fontSize) {
-            reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style: { lineSpacing: 100 }, fields: "lineSpacing" } });
-          }
-        }
+      for (const { start, end, para } of paraRanges) {
+        if (para.lineSpacing !== baseSpacing)
+          reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style: { lineSpacing: para.lineSpacing }, fields: "lineSpacing" } });
       }
       const gap = firstPara?.spaceBelow ?? 0;
       if (gap > 0 && text.includes("\n")) {
@@ -360,9 +345,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       if (!url.startsWith("http")) {
         images.push(url);
         url = `@IMG${images.length - 1}`;
-        if (node.fit === "cover") imageRatios[images.length - 1] = node.aspectRatio ?? null;
+        if (node.fit === "cover" && !node.crop) imageRatios[images.length - 1] = node.aspectRatio ?? null;
       }
-      if (node.fit === "cover") {
+      if (node.fit === "cover" && !node.crop) {
         images.push(fitPng(node.rect.w / 72, node.rect.h / 72));
         reqs.push(
           { createImage: { objectId: oid, url: `@IMG${images.length - 1}`, elementProperties: placePt(sid, node.rect.x, node.rect.y, node.rect.w, node.rect.h) } },
@@ -371,6 +356,10 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       } else {
         reqs.push({ createImage: { objectId: oid, url, elementProperties: placePt(sid, node.rect.x, node.rect.y, node.rect.w, node.rect.h) } });
       }
+      if (node.crop) reqs.push({ updateImageProperties: { objectId: oid, imageProperties: { cropProperties: {
+        leftOffset: node.crop.left ?? 0, rightOffset: node.crop.right ?? 0,
+        topOffset: node.crop.top ?? 0, bottomOffset: node.crop.bottom ?? 0,
+      } }, fields: "cropProperties" } });
       if (node.alt) reqs.push({ updatePageElementAltText: { objectId: oid, title: node.alt, description: node.alt } });
       return oid;
     };
@@ -434,7 +423,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         const loc = { rowIndex: cell.row, columnIndex: cell.col };
         const base = cell.baseStyle ?? { fontFamily: deckFontFamily, fontSize: 11, bold: false, color: { hex: "303F47" } };
         const firstPara = cell.paragraphs[0];
-        const baseSpacing = Math.max(100, ...cell.paragraphs.map((p) => p.lineSpacing));
+        const baseSpacing = cell.paragraphs.length ? Math.max(...cell.paragraphs.map((p) => p.lineSpacing)) : 100;
         reqs.push(
           { insertText: { objectId: t, cellLocation: loc, insertionIndex: 0, text } },
           { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
@@ -445,13 +434,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           if (link && !("url" in link)) pendingLinks.push(req), linkReqs.push(req);
           else reqs.push(req);
         }
-        if (baseSpacing > 100) {
-          for (const { start, end, para } of paraRanges) {
-            const big = Math.max(0, ...para.runs.filter((r) => r.text).map((r) => r.fontSize));
-            if (big >= 2 * base.fontSize) {
-              reqs.push({ updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style: { lineSpacing: 100 }, fields: "lineSpacing" } });
-            }
-          }
+        for (const { start, end, para } of paraRanges) {
+          if (para.lineSpacing !== baseSpacing)
+            reqs.push({ updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style: { lineSpacing: para.lineSpacing }, fields: "lineSpacing" } });
         }
         if (base.mono) {
           for (const m of text.matchAll(MONO_RUN)) {
@@ -468,7 +453,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       return t;
     };
 
-    const encodeNode = (node: SceneNode<"resolved">): string => {
+    const encodeNodeContent = (node: SceneNode<"resolved">): string => {
       if (node.kind === "shape") return encodeShape(node);
       if (node.kind === "text") return encodeText(node);
       if (node.kind === "line") return encodeLine(node);
@@ -488,6 +473,15 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         return gid;
       }
       throw new KumuError(`Encoder 未対応のノード種別: ${(node as { kind: string }).kind}`);
+    };
+
+    const encodeNode = (node: SceneNode<"resolved">): string => {
+      const oid = encodeNodeContent(node);
+      if (node.transform) {
+        const [scaleX, shearY, shearX, scaleY, translateX, translateY] = node.transform;
+        transforms.push({ updatePageElementTransform: { objectId: oid, applyMode: "RELATIVE", transform: { scaleX, shearY, shearX, scaleY, translateX, translateY, unit: "PT" } } });
+      }
+      return oid;
     };
 
     // 1. スライド作成＋背景色
@@ -547,7 +541,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     });
     finalPhase.push(() => {
     // 5. ページ間リンク・グループ化・領域および背景の最背面化・先頭スライドのページ番号削除
-    reqs.push(...pendingLinks, ...groups);
+    reqs.push(...pendingLinks, ...groups, ...transforms);
     for (const lg of page.lowerGroups ?? []) {
       const phys = lg.map((id) => idMap.get(id)).filter((x): x is string => !!x);
       if (phys.length) reqs.push({ updatePageElementsZOrder: { pageElementObjectIds: phys, operation: "SEND_TO_BACK" } });
@@ -743,7 +737,14 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
         continue;
       }
       const w = ptOf(e.size?.width), h = ptOf(e.size?.height);
-      const rect = bbox(m, w, h);
+      const sx = Math.hypot(m[0], m[1]), sy = Math.hypot(m[2], m[3]);
+      // 水平・垂直の線では一方の縮尺が 0 でも、線幅をつぶさない直交軸を残す。
+      const a = sx ? m[0] / sx : sy ? m[3] / sy : 1, b = sx ? m[1] / sx : sy ? -m[2] / sy : 0;
+      // 文字の大きさは物理 pt のまま、回転・反転・せん断だけを別に保持する。
+      const transform: SceneTransform | undefined = m[1] || m[2] || m[0] < 0 || m[3] < 0
+        ? [a, b, sy ? m[2] / sy : -b, sy ? m[3] / sy : a, m[4], m[5]] : undefined;
+      const rect = transform ? { x: 0, y: 0, w: w * sx, h: h * sy } : bbox(m, w, h);
+      const geometry = transform ? { transform } : {};
       if (e.shape) {
         const props = e.shape.shapeProperties ?? {};
         const sf = props.shapeBackgroundFill?.propertyState === "NOT_RENDERED" ? undefined : props.shapeBackgroundFill?.solidFill;
@@ -753,11 +754,12 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
         const stroke = olCol ? { color: olCol, width: ptOf(ol?.weight) || 1, dash: ol?.dashStyle } : undefined;
         const shapeType = e.shape.shapeType ?? "RECTANGLE";
         if (fill || stroke) {
-          out.push({ kind: "shape", id: e.shape.text ? `${id}_bg` : id, rect, shapeType, fill, stroke, ...(m[0] < 0 ? { flipX: true } : {}), ...(m[3] < 0 ? { flipY: true } : {}) });
+          out.push({ kind: "shape", id: e.shape.text ? `${id}_bg` : id, rect, shapeType, fill, stroke, ...geometry });
         }
         if (e.shape.text) {
           out.push({
             kind: "text",
+            ...geometry,
             id,
             rect,
             valign: props.contentAlignment ?? "TOP",
@@ -771,9 +773,9 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
         const lp = e.line.lineProperties ?? {};
         const col = lp.lineFill?.solidFill ? resolveGoogleColor(lp.lineFill.solidFill.color, sch, lp.lineFill.solidFill.alpha) : { hex: "000000" };
         if (col) {
-          const [x1, y1] = ap(m, 0, 0), [x2, y2] = ap(m, w, h);
+          const [x1, y1] = transform ? [0, 0] : ap(m, 0, 0), [x2, y2] = transform ? [rect.w, rect.h] : ap(m, w, h);
           out.push({
-            kind: "line", id, x1, y1, x2, y2,
+            kind: "line", id, x1, y1, x2, y2, ...geometry,
             category: e.line.lineCategory === "BENT" ? "BENT" : e.line.lineCategory === "CURVED" ? "CURVED" : "STRAIGHT",
             lineType: e.line.lineType,
             color: col, width: ptOf(lp.weight) || 1, dash: lp.dashStyle,
@@ -784,7 +786,11 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
         }
       } else if (e.image) {
         const ref = e.image.contentUrl ?? e.image.sourceUrl ?? "";
-        out.push({ kind: "image", id, rect, ref, alt: e.description || e.title });
+        const crop = e.image.imageProperties?.cropProperties;
+        out.push({ kind: "image", id, rect, ref, ...geometry, alt: e.description || e.title,
+          ...(e.image.imageReplaceMethod === "CENTER_CROP" ? { fit: "cover" as const } : {}),
+          ...(crop ? { crop: { left: crop.leftOffset, right: crop.rightOffset, top: crop.topOffset, bottom: crop.bottomOffset } } : {}),
+        });
       } else if (e.table) {
         const t = e.table;
         const colWidths: number[] = (t.tableColumns ?? []).map((c: Dict) => ptOf(c.columnWidth));
@@ -808,7 +814,7 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
         };
         const rows = (rs: Dict[] | undefined) => rs?.map((r: Dict) => (r.tableBorderCells ?? []).map((c: Dict) => border(c)));
         out.push({
-          kind: "table", id, rect: { ...rect, w: colWidths.reduce((a, b) => a + b, 0), h: rowHeights.reduce((a, b) => a + b, 0) },
+          kind: "table", id, ...geometry, rect: { ...rect, w: colWidths.reduce((a, b) => a + b, 0), h: rowHeights.reduce((a, b) => a + b, 0) },
           colWidths, rowHeights, minRowHeights: rowHeights, cells,
           ...(t.horizontalBorderRows ? { horizontalBorders: rows(t.horizontalBorderRows) } : {}),
           ...(t.verticalBorderRows ? { verticalBorders: rows(t.verticalBorderRows) } : {}),

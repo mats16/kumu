@@ -6,7 +6,7 @@ import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import {
-  SCENE_FORMAT,
+  pageLinkIndex, SCENE_FORMAT,
   type GroupNode, type IconNode, type ImageNode, type LineNode, type RectPt,
   type ResolvedColor, type SceneDeck, type SceneDiagnostic, type SceneNode, type ScenePage,
   type ShapeNode, type TableBorder, type TableCellNode, type TableNode, type TextLink,
@@ -832,6 +832,25 @@ export class SceneBuilder implements SpecDeck {
         ...(d.overlayNodes.length ? { overlayNodes: d.overlayNodes } : {}),
       });
     }
+
+    const validateLinks = (nodes: readonly SceneNode<"estimated">[], parentOrigin?: SourceOrigin): void => {
+      for (const n of nodes) {
+        const origin = n.origin ?? parentOrigin;
+        const check = (link: TextLink | undefined): void => {
+          if (!link || "url" in link) return;
+          try { pageLinkIndex(link, pages); }
+          catch (e) { if (e instanceof KumuError) throw new KumuError(e.message, origin); throw e; }
+        };
+        if (n.kind === "group") validateLinks(n.children, origin);
+        if (n.kind === "shape") check(n.link);
+        const paragraphs = n.kind === "text" ? n.paragraphs : n.kind === "table" ? n.cells.flatMap((c) => c.paragraphs) : [];
+        for (const p of paragraphs) {
+          for (const r of p.runs) check(r.link);
+          check(p.end?.link);
+        }
+      }
+    };
+    for (const p of pages) for (const ns of [p.backgroundNodes, p.nodes, p.overlayNodes]) validateLinks(ns ?? [], p.origin);
 
     const diagnostics: SceneDiagnostic[] = this.warningSources.map((w) => ({
       rule: "json/build",

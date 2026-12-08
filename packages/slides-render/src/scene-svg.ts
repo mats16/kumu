@@ -1,11 +1,12 @@
 // SceneDeck IR → SVG レンダラー（DOM もファイルもネットも使わない。Node でもブラウザーでも同一に動く）。
 // 既に textLayout === "resolved" なら確定済みの lines をそのまま描き、estimated なら resolveTextLayout で行を確定してから描く。
 import { FONT } from "@kumu/core/brand";
+import { KumuError } from "@kumu/core/errors";
 import type { Metrics } from "@kumu/core/font";
 import { rootOrigin } from "@kumu/core/origin";
 import { codePoints } from "@kumu/core/py";
 import {
-  assertSceneFormat, CELL_X, CELL_Y, Faces, resolveTextLayout, shapeTextFrame, TEXT_X,
+  assertSceneFormat, CELL_X, CELL_Y, Faces, pageLinkIndex, resolveTextLayout, shapeTextFrame, TEXT_X,
   type Glyphs, type GroupNode, type IconNode, type ImageNode, type LineNode, type RectPt,
   type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneDeck, type SceneNode,
   type ScenePage, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode,
@@ -97,13 +98,9 @@ function polyPath(ps: [number, number][]): string {
 function safeHref(link: TextLink | undefined, pages: readonly ScenePage[]): string | null {
   if (!link) return null;
   if ("url" in link) return /^https?:\/\//i.test(link.url) ? link.url : null;
-  if ("pageIndex" in link) return link.pageIndex >= 0 && link.pageIndex < pages.length ? `#p${link.pageIndex + 1}` : null;
-  if ("pageId" in link) {
-    const i = pages.findIndex((p) => p.id === link.pageId);
-    return i >= 0 ? `#p${i + 1}` : null;
-  }
-  const i = pages.findIndex((p) => p.pageName === link.pageName);
-  return i >= 0 ? `#p${i + 1}` : null;
+  // Google の状態の抜粋は、リンク先のページを含まないことがある。
+  try { return `#p${pageLinkIndex(link, pages) + 1}`; }
+  catch (e) { if (e instanceof KumuError) return null; throw e; }
 }
 
 function drawShapeNode(node: ShapeNode, pages: readonly ScenePage[], opts: SceneSvgOptions): string {
@@ -278,6 +275,11 @@ function drawImageNode(node: ImageNode, opts: SceneSvgOptions): string {
     return `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="#eeeeee" stroke="#cccccc" stroke-width="0.75"/>`;
   }
   const preserve = node.fit === "cover" ? ' preserveAspectRatio="xMidYMid slice"' : ' preserveAspectRatio="xMidYMid meet"';
+  const c = node.crop;
+  if (c && [c.left, c.right, c.top, c.bottom].some((v) => v)) {
+    const fw = w / (1 - (c.left ?? 0) - (c.right ?? 0)), fh = h / (1 - (c.top ?? 0) - (c.bottom ?? 0));
+    return `<svg x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" overflow="hidden"><image x="${num(-(c.left ?? 0) * fw)}" y="${num(-(c.top ?? 0) * fh)}" width="${num(fw)}" height="${num(fh)}" href="${esc(href)}" preserveAspectRatio="none"/></svg>`;
+  }
   return `<image x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" href="${esc(href)}"${preserve}/>`;
 }
 
@@ -321,7 +323,7 @@ function drawTableNode(node: TableNode<"resolved">, pages: readonly ScenePage[],
 }
 
 function drawNode(node: SceneNode<"resolved">, pages: readonly ScenePage[], opts: SceneSvgOptions, pageFile?: string): string {
-  const attrs = originAttrs(node, pageFile);
+  const attrs = originAttrs(node, pageFile) + (node.transform ? ` transform="matrix(${node.transform.join(" ")})"` : "");
   if (node.kind === "group") {
     const inner = node.children.map((c) => drawNode(c, pages, opts, pageFile)).filter(Boolean).join("");
     return inner ? `<g${attrs}>${inner}</g>` : "";

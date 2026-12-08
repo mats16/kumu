@@ -189,6 +189,29 @@ test("check の API ダンプは document.json として書く", async () => {
   expect(existsSync(join(out, "doc.json"))).toBe(false);
 });
 
+test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背景", "長い見出しを省略せず照合するための二十四文字を超える節名", "要旨: 背景"].map((heading) => ({ mode, heading }))))("骨組みの承認は表示用メッセージによらず節名全体で照合する（%j）", async ({ mode, heading }) => {
+  const dir = work(), file = join(dir, "doc.json"), saved = join(dir, "document.json"), t = defaultTheme();
+  const head = { paragraph: { elements: [{ textRun: { content: heading.replaceAll("\n", "\v") + "\n" } }], paragraphStyle: { namedStyleType: "HEADING_1" } } };
+  const doc = {
+    title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
+    namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
+    body: { content: [head, { paragraph: { elements: [{ textRun: { content: "項目\n" } }], paragraphStyle: {}, bullet: { listId: "list" } } }] },
+  };
+  const original = { ...doc, body: { content: [head] } };
+  const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+  writeFileSync(saved, JSON.stringify(doc));
+  const old = process.env.PATH; process.env.PATH = "";
+  try {
+    for (const accepted of [false, true]) {
+      writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [`${heading}: 確認: 済み`] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
+      const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
+      expect(result).toBe(0);
+      if (mode === "check") expect(output).toContain(`）: ${accepted ? 0 : 1}（skeletonOk: で認めた違い ${accepted ? 1 : 0}）`);
+      else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "doc/skeleton").length).toBe(accepted ? 0 : 1);
+    }
+  } finally { process.env.PATH = old; }
+});
+
 test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
   const cli = join(import.meta.dir, "../../cli/src/docs-bin.ts");
   const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });

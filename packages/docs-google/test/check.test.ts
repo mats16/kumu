@@ -151,7 +151,7 @@ describe("doc.json と組んだ文書の照合", () => {
       { table: { rows: 2, columns: 3 } }, para([run("Next\n")], { namedStyleType: "HEADING_2" })] } };
     const s = skeleton(doc, T);
     expect(s).toEqual([["（表紙）", "なし"], ["Intro", "箇条書き 1 段目 1、表 2×3 1"], ["Next", "なし"]]);
-    expect(compareSkeleton(s, s.slice(0, 2))).toEqual(["節 2: 元「Next」なし ／ 組んだ文書「（なし）」"]);
+    expect(compareSkeleton(s, s.slice(0, 2))).toEqual([{ section: "（なし）", message: "節 2: 元「Next」なし ／ 組んだ文書「（なし）」" }]);
   });
 
   test("差の形は difflib と同じ", () => {

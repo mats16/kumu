@@ -187,13 +187,15 @@ export function skeleton(doc: J, t: Theme): [string, string][] {
   return secs.map(([n, c]) => [n, [...c].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k} ${v}`).join("、") || "なし"]);
 }
 
-/** 元（a）と組んだ文書（b）の骨組みを、節の順に並べて違うところを出す。 */
-export function compareSkeleton(a: [string, string][], b: [string, string][]): string[] {
-  const out: string[] = [];
+type SkeletonDifference = { section: string; message: string };
+
+/** 元（a）と組んだ文書（b）の骨組みを、節の順に並べて違うところを出す。節名は承認との照合用に省略せず残す。 */
+export function compareSkeleton(a: [string, string][], b: [string, string][]): SkeletonDifference[] {
+  const out: SkeletonDifference[] = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[i], y = b[i];
     if (x && y && x[1] === y[1]) continue;
-    out.push(`節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}`);
+    out.push({ section: y?.[0] ?? "（なし）", message: `節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}` });
   }
   return out;
 }

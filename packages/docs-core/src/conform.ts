@@ -36,7 +36,7 @@ export function conform(d: DocumentIR, t: DocumentIR): [string[], string[]] {
     }
     const mine = Object.fromEntries(ds)[name]!; // 同じ名前の節が 2 つなら、後ろのもの
     for (const h of heads) {
-      const pat = h.map((c) => new RegExp("^(?:" + c.split(/\s*\[[^\]]*\]\s*/u).map(esc).join(".+") + ")$", "u")); // 札と、その前後の空白は何にでも合う
+      const pat = h.map((c) => new RegExp("^(?:" + c.split(/\s*\[[^\]]*\]\s*/u).map(esc).join(".+") + ")$", "su")); // 札と、その前後の空白は改行を含む値に合う
       if (!mine.some((x) => x.length === h.length && pat.every((p, k) => p.test(x[k]!)))) hard.push(`節「${name}」に、テンプレートの表と同じ列（${h.join("・")}）の表がない`);
     }
   }

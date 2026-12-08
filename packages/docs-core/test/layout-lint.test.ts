@@ -48,3 +48,17 @@ test("札と書き手への注記は表示文字で検出し、リンク内の�
   expect(errors.some((s) => s.startsWith("テンプレートの札が残っている: [会社名]"))).toBe(true);
   expect(errors.some((s) => s.startsWith("書き手への注記が残っている: <担当: SA>"))).toBe(true);
 });
+
+test("表の見出しの札は改行を含む空でない値に合い、固定部分は一致させる", () => {
+  const source = (header: string) => compileDocument("doc.json", { fs: memoryFs({ "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }), "body.md": `# 節\n\n| ${header} |\n|---|\n` }) });
+  for (const [template, header, matches] of [
+    ["[Company]", "Acme<br>Japan", true],
+    ["Company ([Company]).", "Company (Acme<br>Japan).", true],
+    ["[Company] / [Region]", "Acme<br>Inc / Japan<br>Tokyo", true],
+    ["Acme<br>Japan", "Acme<br>Japan", true],
+    ["Company ([Company]).", "Other (Acme<br>Japan).", false],
+    ["Company ([Company]).", "Company (Acme<br>Japan)!", false],
+    ["Acme<br>Japan", "Acme Japan", false],
+    ["[Company]", "", false],
+  ] as const) expect(conform(source(header), source(template))[0].length).toBe(matches ? 0 : 1);
+});

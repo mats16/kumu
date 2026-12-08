@@ -141,6 +141,21 @@ function runStyles(
 /** SceneDeck<"resolved"> を Google Slides API の batchUpdate 要求列へエンコードする。 */
 export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOptions = {}): EncodedDeck {
   assertSceneFormat(scene);
+  const connected = new Set<string>();
+  const collectConnections = (nodes: readonly SceneNode<"resolved">[]) => {
+    for (const node of nodes) {
+      if (node.kind === "group") collectConnections(node.children);
+      if (node.kind === "line") for (const c of [node.startConnection, node.endConnection]) if (c) connected.add(c.nodeId);
+    }
+  };
+  for (const page of scene.pages) for (const nodes of [page.backgroundNodes, page.nodes, page.overlayNodes]) collectConnections(nodes ?? []);
+  // 背景の最下層にある全面の引き伸ばしだけは、画像要素を作らずページの塗りで再現できる。
+  const pictureBackgrounds = scene.pages.map((page) => {
+    const n = page.backgroundNodes?.[0];
+    if (page.background || n?.kind !== "image" || n.transform || n.alt || !n.crop || connected.has(n.id)) return undefined;
+    if ([n.crop.left, n.crop.right, n.crop.top, n.crop.bottom].some((v) => (v ?? 0) !== 0)) return undefined;
+    return n.rect.x === 0 && n.rect.y === 0 && n.rect.w === scene.pageSize.w && n.rect.h === scene.pageSize.h ? n : undefined;
+  });
   // 読める Google の状態でも、そのまま API で書けるとは限らない。
   const validateNode = (node: SceneNode<"resolved">): TableNode<"resolved"> | undefined => {
     if (node.kind === "image" && node.crop)
@@ -162,7 +177,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     }
     return table;
   };
-  for (const page of scene.pages) for (const nodes of [page.backgroundNodes, page.nodes, page.overlayNodes]) for (const node of nodes ?? []) validateNode(node);
+  for (const [i, page] of scene.pages.entries()) for (const nodes of [page.backgroundNodes?.slice(pictureBackgrounds[i] ? 1 : 0), page.nodes, page.overlayNodes]) for (const node of nodes ?? []) validateNode(node);
   const run = opts.run ?? newRun();
   const layoutId = opts.layoutId ?? "@LAYOUT";
   const deckFontFamily = opts.font ?? scene.font ?? FONT;
@@ -513,8 +528,14 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     if (page.background) {
       reqs.push({ updatePageProperties: { objectId: sid, pageProperties: { pageBackgroundFill: { solidFill: { color: paintColor(page.background) } } }, fields: "pageBackgroundFill" } });
     }
+    const picture = pictureBackgrounds[pageIdx];
+    if (picture) {
+      let url = picture.ref;
+      if (!url.startsWith("http")) { images.push(url); url = `@IMG${images.length - 1}`; }
+      reqs.push({ updatePageProperties: { objectId: sid, pageProperties: { pageBackgroundFill: { stretchedPictureFill: { contentUrl: url } } }, fields: "pageBackgroundFill" } });
+    }
     if (page.backgroundNodes?.length) {
-      for (const bn of page.backgroundNodes) backIds.push(encodeNode(bn));
+      for (const bn of page.backgroundNodes.slice(picture ? 1 : 0)) backIds.push(encodeNode(bn));
     }
 
     // 2. 本文ノード

@@ -92,7 +92,7 @@
 - 単位変換 `pt` と行列の `mat`・`mul`・`ap`・`M` は `geometry.ts` にまとめ、デコード・lint・compare が直接参照する。`geometry.ts` と `google/decode.ts` の循環依存を避け、デコードに残っていた行列計算も共用する。
 - 書体省略時は、lint とデコードの両方を `deckFont(p)` に統一する。Noto Sans JP 以外の書体の省略を回帰テストで確かめる。
 - 背景画像は、切り抜きが 0 の `image.crop` で全面に伸ばす。新しい `fit` の値は足さない。既存レンダラーは 0 の crop を縦横比保持で描いていたため、明示的な crop は 0 でも Google の枠に伸ばすよう判定を修正し、viewer を再生成する。
-- `encodeGoogleSlides` は空・全辺 0 を含む明示的な `crop` を要求生成前に拒否する。Google の `createImage` は元画像の縦横比を保つため、受け入れるとローカル描画の引き伸ばしを失う。背景・前景・入れ子も同じ事前検証を通し、制約と対処を利用者向けスキルに記載する。
+- `encodeGoogleSlides` はページ背景として再現できる最背面の全面伸長画像を、`updatePageProperties.pageBackgroundFill.stretchedPictureFill` で書き戻す。通常画像の明示的な `crop` は空・全辺 0 でも要求生成前に拒否する。Google の `createImage` は元画像の縦横比を保つため、受け入れるとローカル描画の引き伸ばしを失う。各レイヤー・入れ子も同じ事前検証を通し、制約と対処を利用者向けスキルに記載する。
 - 行決定の回帰テストは core へ移し、禁則の字幅は小さい測定値の表で固定する。書体ファイルの取得に依存せず実行できる。
 
 ## 検証手順
@@ -121,3 +121,5 @@
 - 実 Google での確認と校正のあと、最終状態で `bun test` を再実行し、1,042 pass・12 skip・0 fail（57 ファイル）を確認した。控えの corpus seed 1〜6 と fit の行比較も元の期待値で通過した。`bunx tsc --noEmit -p .` と `git diff --check` も成功し、`fixtures/` と core のソースに差分はない。全体テストの 12 skip は、別コマンドですべて実行済みの opt-in Google テスト。
 
 - 独立レビューで、空・全辺 0 の crop を Google に書き戻すと縦横比保持に変わる経路を検知した。明示的な crop を共通の事前検証で拒否し、背景・前景・入れ子・origin の回帰を追加した。修正後の全 1,042 テスト、型、Node パッケージ確認は成功した。描画は変更していないため校正値は維持される。
+
+- PR レビューでは、Google のネイティブ背景は直接書き戻せる点を修正した。ページ背景として意味が等しい最背面の全面伸長画像を `stretchedPictureFill` へ変換し、それ以外の crop は引き続き拒否する。実 Google で背景を書き戻す前後の 1600×900 の全画素が一致した。修正後は全 1,044 pass・12 skip・0 fail、型、Node パッケージ確認が成功した。

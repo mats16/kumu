@@ -72,12 +72,53 @@ test("crop を省略した画像は書けるが、0 の crop による引き伸�
   }
 });
 
-test("全面に伸ばした背景画像も、引き伸ばしを失う要求を返さずに止める", () => {
+test("全面に伸ばした背景画像は、継承元によらず Google の背景として書き戻す", () => {
+  const ref = "https://example.com/background.png";
+  for (const owner of ["slide", "layout", "master"]) {
+    const p: Dict = presentation([]);
+    p.masters = [{ objectId: "master" }];
+    p.layouts = [{ objectId: "layout", layoutProperties: { masterObjectId: "master" } }];
+    p.slides[0].slideProperties = { layoutObjectId: "layout" };
+    const pg = owner === "slide" ? p.slides[0] : owner === "layout" ? p.layouts[0] : p.masters[0];
+    pg.pageProperties = { pageBackgroundFill: { stretchedPictureFill: { contentUrl: ref } } };
+    const scene = resolveTextLayout(fromGooglePresentation(p), new Faces([]));
+    const e = encodeGoogleSlides(JSON.parse(JSON.stringify(scene)), { run: "background" });
+    expect(e.requests.filter((r) => r.updatePageProperties)).toEqual([{ updatePageProperties: {
+      objectId: e.slides[0], pageProperties: { pageBackgroundFill: { stretchedPictureFill: { contentUrl: ref } } }, fields: "pageBackgroundFill",
+    } }]);
+    expect(e.requests.some((r) => r.createImage || r.replaceImage)).toBe(false);
+    expect(e.images).toEqual([]);
+    const restored = fromGooglePresentation(roundTrip(scene));
+    const image = restored.pages[0]!.backgroundNodes![0]!;
+    expect(image.kind === "image" && image.ref).toBe(ref);
+    expect(renderScenePageToSvg(restored, 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
+  }
+});
+
+test("背景の手元画像は、通常の画像と同じ運搬用の参照に登録する", () => {
   const p: Dict = presentation([]);
-  p.slides[0].pageProperties = { pageBackgroundFill: { stretchedPictureFill: { contentUrl: "https://example.com/background.png" } } };
-  const scene = resolveTextLayout(fromGooglePresentation(p), new Faces([]));
-  expect(renderScenePageToSvg(scene, 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
-  expect(() => encodeGoogleSlides(scene)).toThrow("元画像に反映したファイル");
+  p.slides[0].pageProperties = { pageBackgroundFill: { stretchedPictureFill: { contentUrl: "/tmp/background.png" } } };
+  const e = encodeGoogleSlides(resolveTextLayout(fromGooglePresentation(p), new Faces([])));
+  expect(e.images).toEqual(["/tmp/background.png"]);
+  expect(e.requests.find((r) => r.updatePageProperties)!.updatePageProperties.pageProperties.pageBackgroundFill).toEqual({ stretchedPictureFill: { contentUrl: "@IMG0" } });
+  expect(e.imageRatios).toEqual({});
+});
+
+test("背景の塗りに変えると意味が変わる画像は、crop の事前検証を通り抜けない", () => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  const bg: SceneNode<"resolved"> = { kind: "image", id: "background", rect: { x: 0, y: 0, w: 200, h: 150 }, ref: "https://example.com/bg.png", crop: {} };
+  const shape: SceneNode<"resolved"> = { kind: "shape", id: "other", rect: bg.rect, shapeType: "RECTANGLE" };
+  for (const page of [
+    { ...empty.pages[0]!, backgroundNodes: [bg], background: { hex: "FF0000" } },
+    { ...empty.pages[0]!, backgroundNodes: [shape, bg] },
+    { ...empty.pages[0]!, backgroundNodes: [bg, { ...bg, id: "second" }] },
+    { ...empty.pages[0]!, backgroundNodes: [{ ...bg, rect: { ...bg.rect, x: 1 } }] },
+    { ...empty.pages[0]!, backgroundNodes: [{ ...bg, rect: { ...bg.rect, w: 199 } }] },
+    { ...empty.pages[0]!, backgroundNodes: [{ ...bg, crop: { left: 0.1 } }] },
+    { ...empty.pages[0]!, backgroundNodes: [{ ...bg, transform: [1, 0, 0, 1, 0, 0] as SceneTransform }] },
+    { ...empty.pages[0]!, backgroundNodes: [{ ...bg, alt: "説明" }] },
+    { ...empty.pages[0]!, backgroundNodes: [bg], nodes: [{ kind: "group" as const, id: "group", children: [{ kind: "line" as const, id: "line", category: "STRAIGHT" as const, x1: 0, y1: 0, x2: 10, y2: 10, color: { hex: "000000" }, width: 1, endConnection: { nodeId: bg.id, site: 0 } }] }] },
+  ]) expect(() => encodeGoogleSlides({ ...empty, pages: [page] })).toThrow("元画像に反映したファイル");
 });
 
 test("Google に書けない表の変形・グループ化と、入れ子の切り抜きを要求生成前に止める", () => {

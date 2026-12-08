@@ -46,10 +46,10 @@
 
 ### 2.3 記法を禁じる欄
 
-- `stat`（`packages/slides-core/src/spec/elements/stat.ts`）の禁止チェック（`MD1`）とエラーメッセージの案内を `<mark>` に合わせる。
+- `stat`（`packages/slides-core/src/spec/elements/stat.ts`）の禁止チェック（共通の字句解析）とエラーメッセージの案内を `<mark>` に合わせる。
 - `badges`（`packages/slides-core/src/spec/files.ts`）の記法禁止チェックは `specPlain(specMd(...)) !== text` を見ているため、`specMd` の更新で自動的に `<mark>` も弾かれる。
 - **記法を読まない見出し・本文系の欄（`title`・`kicker`・`lead`・`subtitle`・`takeaway`・`card.title`・`list.items[].title`）:** HTML の形にするとエージェントが見出しにも `<mark>` を書きやすくなり、素通しすると生タグが画面に出る。これらの欄に `<mark>`・`</mark>` が含まれていれば「この欄では記法は使えない」と `KumuError` で止める（`code`・`speakerNotes`・`authorNotes` は対象外）。
-- `card` の `itemPitch` 付き項目の本文と、`gantt` の列名・行名・補足・節目のラベルも平文なので、同じ検証で強調タグを止める。ガントのバーの本文は `specMd` を通し、強調を使える。
+- `card` の `itemPitch` 付き項目の本文と、`gantt` の列名・行名・補足・節目のラベルも平文なので、同じ検証で強調タグを止める。ガントのバーの本文は `specMd` を通し、強調を使える。棒グラフの項目名・系列名・キャプション・単位・しきい値ラベル、文字で指定する番号と表紙の話者も平文として検証する。
 
 ## 3. 不正タグを黙って通さない
 
@@ -59,8 +59,8 @@
 
 | 検知するパターン | 検知箇所 | エラーメッセージで案内すること |
 |---|---|---|
-| 記法に当たらず残った `<mark>`・`</mark>`・`<mark …>`（閉じ忘れ・余分なタグ・空の `<mark></mark>`・入れ子・改行またぎ・属性つき） | 未マッチ断片 | `<mark>…</mark>` の閉じ忘れ・余分なタグ・属性不可などを指摘 |
-| 文字装飾・構造用の未対応 HTML タグ（下記リストの開始・終了タグ、および `<br/>`・`<br />`） | 未マッチ断片 | 使えないタグ名を示し、kumu の記法（`**太字**`・`<mark>強調</mark>`・`[名前](URL)`・`<br>`）へ誘導 |
+| 記法に当たらず残った `<mark>`・`</mark>`・`<mark …>`（閉じ忘れ・余分なタグ・空の `<mark></mark>`・入れ子・改行またぎ・属性つき） | 字句解析のタグトークン | `<mark>…</mark>` の閉じ忘れ・余分なタグ・属性不可などを指摘 |
+| 文字装飾・構造用の未対応 HTML タグ（下記リストの開始・終了タグ、および `<br/>`・`<br />`） | 字句解析のタグトークン | 使えないタグ名を示し、kumu の記法（`**太字**`・`<mark>強調</mark>`・`[名前](URL)`・`<br>`）へ誘導 |
 
 - **止める HTML タグは、文字の装飾・構造に使うタグに限定する:**
   `span`, `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `ins`, `font`, `sup`, `sub`, `small`, `big`, `code`, `kbd`, `a`, `p`, `div`（大小文字を区別せず、タグ名の直後が `>`・空白・`/` の開始・終了タグ）と、`<br/>`・`<br />`。
@@ -68,8 +68,9 @@
 
 ### 実装方針
 
-- **残存タグ・未対応 HTML 装飾タグ:** `specMd` と `runs` のループには、記法に当たらなかった生テキスト断片を足す箇所（`add(s.slice(i, m.index))` と末尾の `add(s.slice(i))`）がすでにある。この時点ではコードスパン（`` `…` ``）・エスケープ（`\<`, `\*`）・正当な `<mark>…</mark>`・`<br>` はすでにループで消費されて別分岐を通っているため、未マッチ断片を足す直前に正規表現を 1 つかけるだけで、未閉じ／余分／空／入れ子／改行またぎ／属性つきの `<mark>` と未対応 HTML 装飾タグ・`<br/>` をまとめて検知できる（コードスパン除外の別処理や `@kumu/core` への共通化は不要）。
-- `<mark>` の閉じタグを探すときは、コードスパンとエスケープを 1 単位で読む。その外の最初の `</mark>` で閉じるため、コード内やエスケープされた閉じタグは文字として扱える。`<mark>a<mark>b</mark>c</mark>` のような入れ子は、内側または外側の未マッチ断片にタグが残り、同じチェックで止まる。
+- `packages/core/src/inline.ts` で、コードスパン・エスケープ・タグを分割せずに字句解析する。太字・強調・サイズ・リンクの区切りは入れ子をたどって読む。外側の太字やサイズも、内側のコードやエスケープに含まれる区切りでは閉じない。
+- 対応しないタグや属性つきの `<mark>` は、属性内の記法より先にタグ全体を 1 トークンにする。`specMd` と `runs` がそのトークンを場所付きの `KumuError` にするため、属性が太字・コード・リンクを含んでも検証をすり抜けない。
+- `<mark>` の子を読む間は強調内であることを保ち、太字などを挟んだ入れ子の `<mark>` も拒否する。空・未閉じ・段落またぎのタグも同じエラーになる。コード・エスケープは文字のトークンなのでタグ検証の対象にならない。
 
 ### `loc` の受け渡し漏れを直す
 
@@ -108,11 +109,11 @@
 ### 変更対象
 
 1. **パーサと検証**
-   - `packages/slides-core/src/spec/md.ts`: `MD` と `specMd` に `<mark>…</mark>` と `\>` エスケープを追加。未マッチ断片で不正 `<mark>`・未対応 HTML 装飾タグ・`<br/>` を `KumuError` で止める。
+   - `packages/core/src/inline.ts`・`packages/slides-core/src/spec/md.ts`: 共通の字句解析結果を Slides の parts にする。不正タグは `KumuError` で止める。
    - `packages/slides-core/src/spec/elements/list.ts`, `page.ts`, `container.ts`, `flow.ts`: 3 節の 4 か所で `loc` を渡す（`flow.ts:94` は `parts` 再利用）。
    - `packages/slides-core/src/spec/files.ts`・`elements/card.ts`・`elements/list.ts`: 記法を読まない見出し・本文系の欄（`title`・`kicker`・`lead`・`subtitle`・`takeaway`・`card.title`・`list.items[].title`）の `<mark>` の禁止チェック。
-   - `packages/docs-core/src/doc.ts`: `INLINE` と `runs` に `<mark>…</mark>` と `\<` `\>` エスケープを追加。未マッチ断片で同じ残存タグ・未対応 HTML 装飾タグの検証を行う。
-   - `packages/docs-core/src/format.ts`: `render()` の出力を `<mark>…</mark>` に変更。
+   - `packages/docs-core/src/doc.ts`: 共通の字句解析結果を Docs の runs にし、同じタグ検証を行う。
+   - `packages/docs-core/src/format.ts`: `render()` の強調出力を `<mark>…</mark>` に変更し、文字としての強調タグと直前のバックスラッシュをエスケープして比較の衝突を防ぐ。
 2. **エラーメッセージ・スキーマ説明・テーマ説明**
    - `packages/slides-core/src/spec/page.ts`（`backgroundColor` + `color` エラーの案内文）
    - `packages/slides-core/src/spec/elements/table.ts`（セルの `color` エラーの案内文）

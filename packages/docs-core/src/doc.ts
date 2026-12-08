@@ -1,4 +1,5 @@
 // 本文の塊を貯める。Google の API は build まで呼ばない（塊の期待値は fixtures/docs/expected）。
+import { inlineTokens, type InlineToken } from "@kumu/core/inline";
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { KumuError } from "@kumu/core/errors";
@@ -38,37 +39,31 @@ export interface DocumentIR {
 }
 export const paragraphStyle = (b: Extract<DocBlock, { runs: Run[] }>): StyleName => b.kind === "heading" ? `HEADING_${b.level}` : b.kind === "title" ? "TITLE" : b.kind === "subtitle" ? "SUBTITLE" : "NORMAL_TEXT";
 
-// スライドの記法（slides の spec_md）のうち、ドキュメントで使うもの
-// 強調の閉じタグは、コードスパンとエスケープの外だけで読む。
-const INLINE = /\\([\\*`\[\]<>])|<mark>((?:\\[\\*`\[\]<>]|`[^`\n]+`|[^\n\\`]|\\(?![\\*`\[\]<>])|`(?![^`\n]+`))+?)<\/mark>|\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gu;
-const HTML_TAG = /<\/?(?:mark|span|b|strong|i|em|u|s|del|ins|font|sup|sub|small|big|code|kbd|a|p|div)(?=[>\s/])[^>]*>|<br\s*\/>/iu;
 const key = (x: RunStyle) => JSON.stringify([x.bold, x.red, x.code, x.link?.url]);
 
 /** 本文の中の書き方: **太字**、<mark>強調</mark>、[文字](URL)、`コード`、記号そのものは \* のように \ を付ける。太字・強調の中にはリンクとコードを、リンクの中にはコードを入れられる。 */
 export function runs(s: string, st: RunStyle = {}, origin?: SourceOrigin): Run[] {
+  return styledRuns(inlineTokens(s, "docs"), st, origin);
+}
+
+function styledRuns(tokens: InlineToken[], st: RunStyle, origin?: SourceOrigin): Run[] {
   const out: Run[] = [];
   const add = (t: string, x: RunStyle) => {
     if (!t) return;
     if (out.length && key(out.at(-1)![1]) === key(x)) out.at(-1)![0] += t; // 同じ書式は 1 つにつなぐ（組んだ文書の JSON と同じ形）
     else out.push([t, x]);
   };
-  const plain = (t: string): void => {
-    const tag = HTML_TAG.exec(t)?.[0];
-    if (tag) throw new KumuError(/^<\/?mark\b/i.test(tag)
-      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${tag}`
-      : `${tag} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`, origin);
-    add(t, st);
-  };
-  let i = 0;
-  for (const m of s.matchAll(INLINE)) {
-    plain(s.slice(i, m.index));
-    const [, esc, mark, bold, code, label, url] = m;
-    const inner: Run[] = esc ? [[esc, st]] : code !== undefined ? [[code, { ...st, code: true }]] : mark !== undefined ? runs(mark, { ...st, bold: true, red: true }, origin)
-      : bold !== undefined ? runs(bold, { ...st, bold: true }, origin) : runs(label!, { ...st, link: { url: url! } }, origin);
-    for (const [t, x] of inner) add(t, x);
-    i = m.index + m[0].length;
+  for (const t of tokens) {
+    if (t.kind === "tag") throw new KumuError(/^<\/?mark\b/i.test(t.text)
+      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${t.text}`
+      : `${t.text} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`, origin);
+    const inner: Run[] = t.kind === "text" || t.kind === "escape" ? [[t.text, st]]
+      : t.kind === "code" ? [[t.text, { ...st, code: true }]]
+      : t.kind === "mark" ? styledRuns(t.children, { ...st, bold: true, red: true }, origin)
+      : t.kind === "bold" ? styledRuns(t.children, { ...st, bold: true }, origin)
+      : t.kind === "link" ? styledRuns(t.children, { ...st, link: { url: t.url } }, origin) : [];
+    for (const [text, style] of inner) add(text, style);
   }
-  plain(s.slice(i));
   return out;
 }
 

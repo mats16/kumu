@@ -154,11 +154,25 @@ describe("インライン強調", () => {
     expect(specMd("<mark>tick ` and slash \\q</mark>")).toEqual([["tick ` and slash \\q", emph]]);
   });
 
+  test("強調の外側の書式もコード・エスケープ・入れ子を途中で閉じない", () => {
+    const emph = { bold: true, color: "ACCENT3" };
+    expect(specMd("**<mark>Use `**` here</mark>**")).toEqual([["Use ** here", emph]]);
+    expect(specMd(String.raw`**<mark>Use \*\* here</mark>**`)).toEqual([["Use ** here", emph]]);
+    for (const text of ["{32:<mark>Use `}` here</mark>}", String.raw`{32:<mark>Use \} here</mark>}`])
+      expect(specMd(text)).toEqual([["Use } here", { size: 32, ...emph }]]);
+    expect(specMd("[<mark>Use `]` here</mark>](https://a)")).toEqual([["Use ] here", { ...emph, link: "https://a" }]]);
+    expect(specMd("**<mark>**nested**</mark>**")).toEqual([["nested", emph]]);
+    for (const text of ["**<mark>Use `**` here**", "{32:<mark>Use `}` here}", "<mark>**<mark>x</mark>**</mark>"])
+      expect(() => specMd(text)).toThrow(KumuError);
+  });
+
   test("壊れた強調・未対応タグを場所付きで止める", () => {
     const invalid = ["<mark>x", "x</mark>", "<mark></mark>", "<mark>a<mark>b</mark>c</mark>",
       '<mark class="a">x</mark>', "<mark>a\nb</mark>", "<MARK>x</MARK>", "<br/>", "<br />"];
     for (const tag of ["span", "b", "strong", "i", "em", "u", "s", "del", "ins", "font", "sup", "sub", "small", "big", "code", "kbd", "a", "p", "div"])
       invalid.push(`<${tag}>x`, `x</${tag}>`, `<${tag.toUpperCase()} class="a">x`);
+    for (const tag of ["mark", "span"]) for (const attr of ["**text**", "`text`", "[text](https://a)", "{32:text}"])
+      invalid.push(`<${tag} title="${attr}">example`, `**<${tag} title="${attr}">example**`);
     for (const text of invalid) {
       expect(() => specMd(text, undefined, "page.body[0].text")).toThrow(KumuError);
       expect(() => specMd(text, undefined, "page.body[0].text")).toThrow("page.body[0].text");
@@ -176,13 +190,24 @@ describe("インライン強調", () => {
       const pages = [
         ...["title", "lead", "kicker", "takeaway"].map((k) => ({ title: "題", [k]: text })),
         { type: "cover", title: "題", kicker: "章", subtitle: text },
+        { type: "cover", title: "題", kicker: "章", speaker: text },
         { type: "divider", num: "1", title: "題", subtitle: text },
+        { type: "divider", num: text, title: "題" },
         { title: "題", kicker: { text, placement: "corner" } },
+        { title: "題", kicker: { text: "章", num: text } },
         { title: "題", takeaway: { text } },
         { title: "題", takeaway: { text: "結論", subtitle: text } },
         { title: "題", body: [{ type: "card", title: text, text: "本文" }] },
         { title: "題", body: [{ type: "card", items: [{ title: text, text: "本文" }] }] },
         { title: "題", body: [{ type: "card", itemPitch: 0.5, items: [{ title: "項目", text }] }] },
+        ...["num", "card"].map((type) => ({ title: "題", body: [{ type, num: text }] })),
+        { title: "題", body: [{ type: "list", items: [{ num: text, text: "本文" }] }] },
+        ...[
+          { caption: text }, { unit: text }, { items: [{ name: text, value: 1 }] },
+          { series: [text], items: [{ name: "項目", values: [1] }] },
+          { threshold: { value: 1, label: text } },
+          { lineChart: { values: [1], caption: text } }, { lineChart: { values: [1], unit: text } },
+        ].map((bars) => ({ title: "題", body: [{ type: "bars", items: [{ name: "項目", value: 1 }], ...bars }] })),
         ...[
           { periods: [text], rows: [{ name: "項目" }] },
           { periods: ["期間"], rows: [{ name: text }] },

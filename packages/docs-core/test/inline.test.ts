@@ -30,8 +30,22 @@ test("壊れた強調・未対応のタグを止める", () => {
     '<mark class="a">x</mark>', "<mark>a\nb</mark>", "<MARK>x</MARK>", "<br/>", "<br />"];
   for (const tag of ["span", "b", "strong", "i", "em", "u", "s", "del", "ins", "font", "sup", "sub", "small", "big", "code", "kbd", "a", "p", "div"])
     invalid.push(`<${tag}>x`, `x</${tag}>`, `<${tag.toUpperCase()} class="a">x`);
+  for (const tag of ["mark", "span"]) for (const attr of ["**text**", "`text`", "[text](https://a)"])
+    invalid.push(`<${tag} title="${attr}">example`, `**<${tag} title="${attr}">example**`);
   for (const text of invalid) expect(() => runs(text)).toThrow(KumuError);
   expect(() => runs("<mark><b>x</b></mark>")).toThrow("<b> は使えない");
+});
+
+test("強調の外側の書式もコード・エスケープ・入れ子を途中で閉じない", () => {
+  const emph = { bold: true, red: true } as const;
+  expect(runs("**<mark>Use `**` here</mark>**")).toEqual([["Use ", emph], ["**", { ...emph, code: true }], [" here", emph]]);
+  expect(runs(String.raw`**<mark>Use \*\* here</mark>**`)).toEqual([["Use ** here", emph]]);
+  expect(runs("[<mark>Use `]` here</mark>](https://a)")).toEqual([
+    ["Use ", { ...emph, link: { url: "https://a" } }], ["]", { ...emph, code: true, link: { url: "https://a" } }], [" here", { ...emph, link: { url: "https://a" } }],
+  ]);
+  expect(runs("**<mark>**nested**</mark>**")).toEqual([["nested", emph]]);
+  for (const text of ["**<mark>Use `**` here**", "<mark>**<mark>x</mark>**</mark>"])
+    expect(() => runs(text)).toThrow(KumuError);
 });
 
 test("強調内のコードとエスケープの閉じタグを文字として読む", () => {

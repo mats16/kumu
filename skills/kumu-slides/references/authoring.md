@@ -130,7 +130,7 @@ Works in text keys (`text`, table cells, `source`, etc.).
 
 `<mark>` can wrap bold, sizes, links, code and `<br>`, or sit inside bold and sizes. It needs nonempty content on one paragraph, without attributes or another `<mark>`. Unsupported HTML formatting tags stop with an error; the line-break tag is exactly `<br>`. In JSON, `"\\<mark>"` displays the literal tag; code spans also display markup literally. Escape `>`, `*`, backticks, brackets, braces and backslashes the same way.
 
-Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, card titles (including item titles), list item titles and badges do not accept emphasis markup. `stat`, card item text with `itemPitch`, and Gantt period names, row names/notes and milestone labels accept no markup. Gantt bar text accepts markup. Code blocks and notes keep their literal contents.
+Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, `speaker`, number labels, card titles (including item titles), list item titles and badges do not accept emphasis markup. `stat`, card item text with `itemPitch`, and Gantt period names, row names/notes and milestone labels accept no markup. Bar chart names, captions, units, series names and threshold labels also reject emphasis tags. Gantt bar text accepts markup. Code blocks and notes keep their literal contents.
 
 `<mark>` is emphasis syntax; `markColor` sets the color of a list item's number or icon. Each extra emphasis competes with the other focal points on a page.
 

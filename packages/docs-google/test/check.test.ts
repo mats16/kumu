@@ -118,6 +118,25 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(conform(d2, t)).toEqual([[], ["テンプレートの節「2. 範囲」がない（doc.json の omit に書いてある）"]]);
   });
 
+  test("文字の強調タグと強調の書式を照合で区別する", () => {
+    const d = new Doc("literal", { fs: nodeFs(), theme: T });
+    d.p(String.raw`\<mark>example\</mark>`);
+    const doc = {
+      documentStyle: { pageSize: { width: mm(T.page[0]), height: mm(T.page[1]) }, marginTop: mm(T.marginTb), marginLeft: mm(T.marginLr) },
+      namedStyles: { styles: Object.entries(T.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(T.font), fontSize: { magnitude: size }, bold, foregroundColor: color(c) } })) },
+      body: { content: [para([run("<mark>example</mark>\n")])] },
+    };
+    expect(fidelity(d, doc)).toEqual([]);
+    doc.body.content = [para([run("example\n", { bold: true, foregroundColor: color(T.red) })])];
+    expect(fidelity(d, doc).length).toBeGreaterThan(0);
+    const literal = [0, 1, 2].map((n) => render([["\\".repeat(n) + "<mark>example</mark>", {}]]));
+    expect(new Set([...literal, render(runs("<mark>example</mark>"))]).size).toBe(4);
+    d.blocks = [{ kind: "code", text: "<mark>code</mark>" }, { kind: "cover", lines: ["<mark>title</mark>"], left: "<mark>caption</mark>", logo: null }];
+    doc.body.content = [para([run("<mark>code</mark>\n")], { shading: { backgroundColor: color(T.panel) } }),
+      para([run("<mark>title</mark>\n")], { namedStyleType: "TITLE" }), para([run("<mark>caption</mark>\n")], { alignment: "CENTER" })];
+    expect(fidelity(d, doc)).toEqual([]);
+  });
+
   test("骨組みの比較", () => {
     const doc = { body: { content: [para([run("Intro\n")], { namedStyleType: "HEADING_2" }), { paragraph: { elements: [run("a\n")], paragraphStyle: {}, bullet: { listId: "x" } } },
       { table: { rows: 2, columns: 3 } }, para([run("Next\n")], { namedStyleType: "HEADING_2" })] } };

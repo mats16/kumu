@@ -10,7 +10,7 @@ import { type RoleColor, BOX_IN, CONNECT, CONTAINERS, deckShape, EDGED, GAP, NO_
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
 import { numW, textEnvelope } from "../measure.ts";
 import { dist, partly, pointIn, rectIn, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
-import { specMd, specPlain } from "./md.ts";
+import { checkNoEmphasis, specMd, specPlain } from "./md.ts";
 import type { DrawCall, DrawKind, DrawOptions } from "./draw.ts";
 import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj, type SpecEl } from "./schema.ts";
 import type { BuiltinElement, Origins } from "../composer.ts";
@@ -189,6 +189,7 @@ export class SpecPage {
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
     if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`, getOrigin(e));
     if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, geo, getOrigin(e));
+    if (typeof e.num === "string") checkNoEmphasis(e.num, `${loc}（${kind}）.num`, this.originAt("num"));
     const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
     switch (el.type) {
       case "code": codeSrc(this, el, loc); break;

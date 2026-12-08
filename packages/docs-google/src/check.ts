@@ -40,6 +40,7 @@ export function textOf(doc: J): string {
 
 
 const plain = (rs: Run[]): Run[] => rs.map(([t]) => [t, {}]);
+const literal = (s: string): string => render([[s, {}]]);
 const g = (x: number) => String(Number(x.toPrecision(6))); // 有効 6 桁
 const styleLine = (name: string, fontName: string | undefined, size: number, bold: boolean, c: string) => `STYLE ${name} ${fontName ?? "None"} ${g(size)}pt${bold ? " 太字" : ""} ${c}`;
 const mmr = (v: number) => roundHalfEven((v * 25.4) / 72);
@@ -60,17 +61,17 @@ export function canonDoc(d: DocumentIR): string[] {
       for (const { runs: rs, level: lvl } of b.items) {
         out.push(`${b.ordered ? "OL" : "UL"}${lvl} ${render(rs.length ? [[rs[0]![0].replace(/^\t+/, ""), rs[0]![1]], ...rs.slice(1)] : rs)}`);
       }
-    } else if (b.kind === "code") out.push("CODE " + strip(b.text.replaceAll("\n", "⏎")));
-    else if (b.kind === "image") out.push(`IMG ${ptr(b.widthMm)}pt`, ...(b.caption ? [`CAPTION ${b.caption}`] : []));
+    } else if (b.kind === "code") out.push("CODE " + literal(b.text.replaceAll("\n", "⏎")));
+    else if (b.kind === "image") out.push(`IMG ${ptr(b.widthMm)}pt`, ...(b.caption ? [`CAPTION ${literal(b.caption)}`] : []));
     else if (b.kind === "table") {
       const { rows, caption: cap, widths } = b;
-      if (cap) out.push(`CAPTION ${cap}`);
+      if (cap) out.push(`CAPTION ${literal(cap)}`);
       out.push(`TABLE ${rows.length}x${rows[0]!.length} ` + (widths ? widths.map(ptr).join("/") : "均等"));
       rows.forEach((row, r) => out.push("ROW " + row.map((c) => render(r === 0 ? plain(c) : c)).join(" | "))); // 見出しの行の太字は表が付ける
     } else if (b.kind === "pageBreak") out.push("BREAK");
     else if (b.kind === "cover") {
-      out.push(...b.lines.map((x) => `TITLE ${x}`));
-      const left = strip(b.left ?? "");
+      out.push(...b.lines.map((x) => `TITLE ${literal(x)}`));
+      const left = literal(b.left ?? "");
       if (b.logo) out.push(left ? `COVER ${left} IMG ${ptr(70)}pt` : `IMG ${ptr(70)}pt`);
       else if (left) out.push(`CAPTION ${left}`); // ロゴがなければ、左の語は中央寄せの段落
     }

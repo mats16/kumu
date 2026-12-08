@@ -248,11 +248,11 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
   if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`, pageOrigin ? childOrigin(pageOrigin, "type") : undefined);
   specCheck(p, SPEC_PAGE[kind]!, `${loc}（${kind}）`, null, pageOrigin);
-  for (const k of ["title", "kicker", "lead", "subtitle", "takeaway"] as const) {
+  for (const k of ["title", "kicker", "lead", "subtitle", "takeaway", "speaker", "num"] as const) {
     const v = p[k], at = `${loc}（${kind}）.${k}`;
     if (typeof v === "string") checkNoEmphasis(v, at, pageAt(k));
     else if (isDict(v)) {
-      for (const key of ["text", "subtitle"] as const)
+      for (const key of ["text", "subtitle", "num"] as const)
         if (typeof v[key] === "string") checkNoEmphasis(v[key], `${at}.${key}`, pageAt(k, key));
     }
   }

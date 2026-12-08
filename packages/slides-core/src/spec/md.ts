@@ -1,4 +1,5 @@
 // 記法つきの文字（spec_md）、いちばん広い行の幅（widest_em）、箇条書き（spec_bullets）、色の名前（spec_color）。
+import { inlineTokens, type InlineToken } from "@kumu/core/inline";
 import { KumuError } from "@kumu/core/errors";
 import type { SourceOrigin } from "@kumu/core/origin";
 import { strip } from "@kumu/core/py";
@@ -12,10 +13,7 @@ export function specColor<T>(c: T): T | string {
 
 const asciiDigits = (s: string): string => s.replace(/\p{Nd}/gu, (c) => String(c.codePointAt(0)! - 0x30 < 10 ? c.codePointAt(0)! - 0x30 : (c.codePointAt(0)! - 0xff10 >= 0 && c.codePointAt(0)! - 0xff10 < 10 ? c.codePointAt(0)! - 0xff10 : Number(c.normalize("NFKC")))));
 
-// 強調の閉じタグは、コードスパンとエスケープの外だけで読む。
-export const MD = /\\([\\*`[\]<>{}])|<mark>((?:\\[\\*`[\]<>{}]|`[^`\n]+`|[^\n\\`]|\\(?![\\*`[\]<>{}])|`(?![^`\n]+`))+?)<\/mark>|\*\*([^\n]+?)\*\*|\{(\p{Nd}+(?:\.\p{Nd}+)?):([^\n]+?)\}|`([^`]+)`|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|<br>/gu;
 const PAGE_LINK = /^#[\p{L}\p{N}_.-]+$/u;
-const HTML_TAG = /<\/?(?:mark|span|b|strong|i|em|u|s|del|ins|font|sup|sub|small|big|code|kbd|a|p|div)(?=[>\s/])[^>]*>|<br\s*\/>/iu;
 
 /** 記法を読まない欄に、強調のタグをそのまま表示させない。 */
 export function checkNoEmphasis(s: string, loc: string, origin?: SourceOrigin): void {
@@ -25,6 +23,10 @@ export function checkNoEmphasis(s: string, loc: string, origin?: SourceOrigin): 
 
 /** 記法つきの文字を Deck の parts にする（**太字**、<mark>強調</mark>、{32:文字}、[名前](URL)、[名前](#p12)、<br>、\n）。 */
 export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
+  return styledParts(inlineTokens(s, "slides"), emph, loc);
+}
+
+function styledParts(tokens: InlineToken[], emph: string, loc: string): Parts {
   const out: Part[] = [];
   const add = (t: string, st: Style | null = null): void => {
     if (!t) return;
@@ -32,36 +34,26 @@ export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
     else if (out.length && typeof out[out.length - 1] === "string") out[out.length - 1] += t;
     else out.push(t);
   };
-  const plain = (t: string): void => {
-    const tag = HTML_TAG.exec(t)?.[0];
-    if (tag) throw new KumuError(`${loc}: ` + (/^<\/?mark\b/i.test(tag)
-      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${tag}`
-      : `${tag} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`));
-    add(t);
-  };
-  const inner = (t: string, st: Style): void => { // 中を読み、外の書式を重ねる（中の書式が勝つ）
-    const parts = specMd(t, emph, loc);
+  const inner = (children: InlineToken[], st: Style): void => { // 中を読み、外の書式を重ねる（中の書式が勝つ）
+    const parts = styledParts(children, emph, loc);
     for (const p of typeof parts === "string" ? [parts] : parts) {
       if (typeof p === "string") add(p, st);
       else add(p[0], { ...st, ...p[1] });
     }
   };
-  let i = 0;
-  for (const m of s.matchAll(MD)) {
-    plain(s.slice(i, m.index));
-    const [, esc, mark, bold, size, sized, code, name, url] = m;
-    if (esc) add(esc);
-    else if (mark) inner(mark, { bold: true, color: emph });
-    else if (bold) inner(bold, { bold: true });
-    else if (size) inner(sized!, { size: Number(asciiDigits(size)) });
-    else if (code) add(code);
-    else if (name) {
-      if (url!.startsWith("#") && !PAGE_LINK.test(url!)) throw new KumuError(`${loc}: ページへのリンクは [名前](#<ページのファイル名>) の形（p12.json なら #p12）: ${url}`);
-      inner(name, { link: (url!.startsWith("#") ? { page: url!.slice(1) } : url) as Style["link"] });
+  for (const t of tokens) {
+    if (t.kind === "tag") throw new KumuError(`${loc}: ` + (/^<\/?mark\b/i.test(t.text)
+      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${t.text}`
+      : `${t.text} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`));
+    if (t.kind === "text" || t.kind === "escape" || t.kind === "code") add(t.text);
+    else if (t.kind === "mark") inner(t.children, { bold: true, color: emph });
+    else if (t.kind === "bold") inner(t.children, { bold: true });
+    else if (t.kind === "size") inner(t.children, { size: Number(asciiDigits(t.size)) });
+    else if (t.kind === "link") {
+      if (t.url.startsWith("#") && !PAGE_LINK.test(t.url)) throw new KumuError(`${loc}: ページへのリンクは [名前](#<ページのファイル名>) の形（p12.json なら #p12）: ${t.url}`);
+      inner(t.children, { link: t.url.startsWith("#") ? { page: t.url.slice(1) } : t.url });
     } else add("\v");
-    i = m.index + m[0].length;
   }
-  plain(s.slice(i));
   return out.length === 1 && typeof out[0] === "string" ? out[0] : out;
 }
 

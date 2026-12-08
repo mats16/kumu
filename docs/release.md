@@ -2,6 +2,7 @@
 
 ## 次回のリリースノート
 
+- 非互換（型だけ）: composer の `BuiltinElementJson` が入れ子の値（card の items、table の rows、flow の nodes など）の型も確かめるようになった。型の検査を通していた composer に、tsc の誤りが出ることがある。組む結果は変わらない。
 - 非互換: Node の入口（`@mats16/kumu`）は組む・描く・HTML・Google の要求への変換（`compileDeck`・`htmlSlides`・`createRenderer`・`renderImages`・`encodeGoogleSlides` など）だけを出す。`loadDeck`・`lint`・`createDeck`・`build` などの Google の操作と点検は CLI（`kumu`）だけで行う。
 - 非互換: 色を中でも役割の名前（JSON に書く名前）のまま持つようにした。テーマの目印（`kumu theme=` のあとの JSON）の色のキーも役割の名前（`HEADING`・`ACCENT_SOFT` など）になり、前の版で作ったデッキは、次の build でテーマの色を 1 度書き直す（ページの中身とハッシュは変わらない）。古い色の名前（`NAVY` など）の案内はなくし、役割の名前を並べて止める。
 - 非互換: Google のデッキに書くテーマの目印を `ai-deck-factory theme=…` から `kumu theme=…` に、グラフの棒の目印を `ai-deck-factory bar` から `kumu bar` に改めた。前の目印は読まないので、v0.3.x で作った Google Slides のデッキは `kumu new` で作り直す。

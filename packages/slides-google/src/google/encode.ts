@@ -630,6 +630,7 @@ export function normalizeRequestsByPage(
   for (const s of slides) {
     const seen = new Map<string, string>();
     const norm = (x: unknown): unknown => {
+      if (typeof x === "string") return hashImg(x);
       if (Array.isArray(x)) return x.map(norm);
       if (x && typeof x === "object") {
         const o = x as Dict;
@@ -643,8 +644,6 @@ export function normalizeRequestsByPage(
             const suf = v.endsWith("_n") ? "_n" : "";
             if (!seen.has(base)) seen.set(base, `#${seen.size}`);
             out[k] = `${seen.get(base)}${suf}`;
-          } else if ((k === "url" || k === "sourceUrl") && typeof v === "string") {
-            out[k] = hashImg(v);
           } else if (k === "childrenObjectIds" || k === "pageElementObjectIds") {
             out[k] = (v as string[]).map((id) => {
               if (!seen.has(id)) seen.set(id, `#${seen.size}`);

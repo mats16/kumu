@@ -108,6 +108,12 @@ import type { BuiltinElementJson } from "${entry}";
   cpSync(join(root, "skills/kumu-slides-composers/examples/acme"), join(d, "acme"), { recursive: true });
   run(join(root, "node_modules/.bin/tsc"), ["-p", "acme/tsconfig.json"]);
   run("npx", ["--no-install", "kumu", "lint", "acme/deck.json", "--copyright", "Node smoke", "--composer", "./acme/composer.ts"]);
+  // sharp が受け取れる番号だけのキッカーを、子の composer が空の text に変えない。
+  const kickerTexts = (composer) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "acme/kicker.json", "--copyright", "Node smoke", "--composer", composer])).flatMap((r) => r.insertText ? [r.insertText.text] : []);
+  for (const kicker of ["", " \t\n　", { num: "09", placement: "corner" }]) {
+    writeFileSync(join(d, "acme/kicker.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "番号だけのキッカー", kicker }));
+    assert.deepEqual(kickerTexts("./acme/composer.ts"), kickerTexts("sharp"));
+  }
   writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "composer", body: [{ type: "box", backgroundColor: "PANEL", h: 1 }] }));
   const shapes = (...a) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", ...a])).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
   assert.ok(shapes().includes("ELLIPSE") && !shapes("--composer", "./composer.ts").includes("ELLIPSE"), "--composer composer.ts で角丸が四角にならない");

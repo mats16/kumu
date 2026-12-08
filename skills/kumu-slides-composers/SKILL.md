@@ -82,7 +82,7 @@ Start from [examples/acme/composer.ts](examples/acme/composer.ts). The rules, th
 
 - Return built-in elements and `PageChrome` in page JSON form: color roles (`ACCENT`, `PANEL`), camelCase keys. Look up their keys with `npx kumu schema --brief`; do not write keys from memory.
 - Change a default by filling only keys the page did not write: `(e) => ({ shape: "rectangle", ...e })` or `(p, ctx) => (ctx.pageType === "page" ? { badgePlacement: "slot", ...p } : p)`. Because child runs before parent (`extends`), this keeps the priority: page value > child composer > parent composer > kumu default.
-- `page.expand` replaces the chrome object: spread `...p` to preserve keys you do not change. `kicker` and `takeaway` arrive as strings or objects; normalize strings to `{ text: … }` before filling missing keys.
+- `page.expand` replaces the chrome object: spread `...p` to preserve keys you do not change. The Acme example adds its chapter-title kicker only when `p.kicker` is absent, leaving explicit strings and objects for the parent. With `sharp`, empty or whitespace-only kicker strings mean a number-only tab; wrapping them in `{ text: … }` creates invalid empty text.
 - Keys you add to a component (`tone`) are used up inside `expand`. Destructure them out: `({ tone, ...e }) => …`.
 - `id`, `x`, `y`, `w`, `h` move to the top of what you return by themselves. For an arrow target inside a wrapper, destructure `({ id, ...e })` and put `id` on that child only; spreading the original element onto the wrapper would duplicate the id. Never write a fixed id.
 - Keep `expand` pure: the same input and `ctx` give the same output.

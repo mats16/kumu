@@ -18,9 +18,8 @@ export default defineComposer({
   },
   page: {
     expand: (p, ctx) => {
-      if (ctx.pageType !== "page") return p;
-      const kicker = typeof p.kicker === "string" ? { text: p.kicker } : p.kicker;
-      return { ...p, kicker: { text: ctx.chapter?.title ?? "概要", ...kicker } };
+      if (ctx.pageType !== "page" || p.kicker !== undefined) return p;
+      return { ...p, kicker: { text: ctx.chapter?.title ?? "概要" } };
     },
   },
 });

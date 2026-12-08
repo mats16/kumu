@@ -13,7 +13,8 @@ import { layoutDefs } from "@kumu/slides-core/layouts";
 import { lint } from "../src/lint.ts";
 import { bandH } from "@kumu/slides-core/measure";
 import { imageRatio } from "@kumu/slides-core/spec/page";
-import { toSvg } from "../src/svg.ts";
+import { fromGooglePresentation } from "../src/google/decode.ts";
+import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { numberReqs, readTheme, themeFrom, themePages, type Dict } from "@kumu/slides-core/theme";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-layouts-"));
@@ -416,7 +417,7 @@ describe("画像の fit とページの背景", () => {
     // 手元の形は枠の大きさのまま、Google と同じ式の切り抜き。SVG はその切り抜きで描く
     const p = presentationOf(c), e = p.slides[0].pageElements.find((x: Dict) => x.image);
     expect(e.image).toEqual({ contentUrl: "@IMG0", imageProperties: { cropProperties: { leftOffset: 0.375, rightOffset: 0.375 } } });
-    expect(toSvg(p as never, 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
+    expect(renderScenePageToSvg(fromGooglePresentation(p as never), 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
     // URL の画像は比が分からないので、置き換え方だけを残し、slice で描く
     const u = presentationOf(await load([{ type: "blank", body: [{ type: "image", src: "https://example.com/a.png", w: 2, h: 4, fit: "cover" }] }]));
     expect(u.slides[0].pageElements[0].image).toEqual({ contentUrl: "https://example.com/a.png", imageReplaceMethod: "CENTER_CROP" });
@@ -523,7 +524,7 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     const ids = presentationOf(l).slides[0].pageElements.map((e: Dict) => e.objectId);
     const title = kinds(l.requests, "insertText").find((v) => v.text === COVER.title)!.objectId, img = on("createImage", s1)[0].objectId;
     expect(ids.indexOf(img)).toBeLessThan(ids.indexOf(title)); // 置き物はタイトルより下
-    expect(toSvg(presentationOf(l) as never, 0)).toContain(`data-kumu-id="${img}"`); // 手元の描画にも出る
+    expect(renderScenePageToSvg(fromGooglePresentation(presentationOf(l) as never), 0)).toContain(`data-kumu-id="${img}"`); // 手元の描画にも出る
   });
 
   test("中身を書かなければ、要求は変わらない", async () => {

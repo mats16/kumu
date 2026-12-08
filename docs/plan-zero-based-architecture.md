@@ -387,7 +387,7 @@ export type CompileContext = {
 - **文字枠の大きさは、Layout で Google が持てる大きさに丸める（`layout/helpers.ts` の `googleSize`）。** Google は図形の大きさを 3,000,000 EMU の正方形の縮尺（小数 4 けた）で持ち、行はその幅で折り返す。丸めを Encoder だけに置くと、手元・ブラウザーの行が Google と違う幅で決まる。IR の値は pt のままで、EMU は Encoder の境界から出ない。IR が「どの出力でも同じ行になる大きさ」を持つという判断で、Google 以外の出力先を足すときはその出力先の丸めと比べ直す。
 - **lint の規則は 1 つの実装（`lint.ts`、presentations.get の形を読む）に置き、手元の点検も Encoder が送る要求を `localJson` に写した形で読む。** Google のデッキの点検（画面で直した文字、保存先のテーマとの照合）は Google の形を読むしかない。規則を SceneDeck 用に二重に持つと、同じ規則の結果が手元と Google で食い違う。指摘の場所は図形の ID（`specLocs`）と警告が持つ場所で付け、SceneDeck の `origin` を重ねる（`html.ts` の `sceneDiagnostics`）。Phase 4 の部分実装 `lintScene` は本番から呼ばれていなかったので消した。
 - **Node だけの部品は、まとめた `/node` の入口を作らず、ファイルごとの入口（`@kumu/core/font`・`@kumu/core/subset`・`@kumu/slides-render/raster`）のままにした。** どのパッケージも `"./*": "./src/*.ts"` で出しており、`/node` を足すと同じものを別の名前で出すだけになる。ブラウザーの束に Node の部品が入らないことは、`browser.test.ts` の束の検査で確かめる。slides-render から slides-core へは `import type` だけを許し、境界の検査（`boundaries.test.ts`）で止める。共有の Iconify・PNG の URL は `@kumu/core/icons` に置いた。
-- **`compare` の画素は出荷する描画（SceneDeck → `scene-svg.ts`）で比べ、形の差は Google の状態の写し（`local.ts`）と比べる。** `local.ts` と `svg.ts`（presentations.get を描く）は、`lint` の Google 段と `compare` の形の差が「Google が持つ形」を読むために残した。切り替えで、暗い地の見本の small の差が 0.3〜0.4% 増えた（角丸の破線の枠を、手元は角まで描き、Google には角のない 4 本の線で送る）。
+- **`compare` の画素は出荷する描画（SceneDeck → `scene-svg.ts`）で比べ、形の差は Google の状態の写し（`local.ts`）と比べる。** `local.ts` は、`lint` の Google 段と `compare` の形の差が「Google が持つ形」を読むために残した。presentations.get の描画は `google/decode.ts` の `fromGooglePresentation` → `resolveTextLayout` → `scene-svg.ts` に統一し、重複していた `svg.ts` と `slides-google/src/scene.ts` は廃止した。切り替えで、暗い地の見本の small の差が 0.3〜0.4% 増えた（角丸の破線の枠を、手元は角まで描き、Google には角のない 4 本の線で送る）。
 
 ## リスクと軽減策
 

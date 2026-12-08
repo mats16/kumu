@@ -17,9 +17,9 @@
 
 ## 測り方
 
-Google の画像と手元の画像を、同じ方法で測って比べる。engine が決めた値（`layoutText` の行）と Google の画像を直接比べない。手元の画像も resvg が描いたものを測るので、書体の描き方の差は両方に入る。
+Google の画像と手元の画像を、同じ方法で測って比べる。engine が決めた値（`layoutParagraphs` の行）と Google の画像を直接比べない。手元の画像も resvg が描いたものを測るので、書体の描き方の差は両方に入る。
 
-1. 文字の枠を集める。`toSvg` の `SvgOptions` に `frames?: TextFrame[]` を足し、`drawText` が枠（ページの座標、pt）、手元の行の上端・下端、上下の寄せ（`contentAlignment`）、そろえ方、行ごとの字の大きさ、先頭の文字（表示用）を押す（`fonts` と同じ集め方）。図形の文字も表のセルも `drawText` を通るので、どちらも入る。
+1. 文字の枠を集める。`renderScenePageToSvg` に `SceneSvgOptions.frames`（`TextFrame[]`）を渡す。`scene-svg.ts` の `drawLines` が枠（ページの座標、pt）、手元の行の上端・下端、上下の寄せ（`valign`）、そろえ方、行ごとの字の大きさ、先頭の文字（表示用）を押す。図形の文字は `drawTextNode`、表のセルは `drawTableNode` から共通の `drawLines` を通るので、どちらも入る。
 2. 墨を取る。`<text>…</text>` を抜いた SVG を resvg でもう 1 度描き（文字のない手元の画像）、これを下地にする。
    - Google と手元の画像に、同じ規則を当てる: 文字のない手元の画像の 1 画素の近さ（3 × 3）に、`CLOSE`（24）以内の色がない画素を墨にする。図形の縁の 1 画素以内のずれは墨にならない。片側だけ別の規則にすると、同じ画像でも墨が変わる（縞の下地の上の字は、近くに字の色があるので墨にならない）。
    - 規則で字を取りこぼさないかを、手元で確かめる。手元の画像と文字のない手元の画像が同じ座標で違う（各色の差のどれかが `CLOSE` を超える）画素が、手元の本当の字。枠ごとに、規則で取れた墨がその 90% に満たなければ「測れない」（理由: 下地と字を分けられない）にする。下地は Google と手元で同じはずなので、手元で分けられない下地は Google でも分けられない。
@@ -71,7 +71,7 @@ Google の画像と手元の画像を、同じ方法で測って比べる。engi
 
 ## 変えるファイル
 
-- `packages/slides-google/src/svg.ts`: `SvgOptions.frames` と、`drawText` で枠を押す 1 行。`viewer.gen.ts` を `gen_viewer.ts` で作り直す（中身は変わらないはず。render.test.ts で確かめる）。
+- `packages/slides-render/src/scene-svg.ts`: `SceneSvgOptions.frames` と `TextFrame`。`viewer.gen.ts` を `gen_viewer.ts` で作り直し、`viewer-gen.test.ts` で確かめる。
 - `packages/slides-google/src/compare.ts`: `compare()` の `text?: boolean`。文字を抜いた SVG の描画、上の 2〜9 の関数（`textLines`。テストのため export する）。
 - `packages/cli/src/slides.ts`: `compare --text`。
 - `packages/slides-google/tools/compare_pages.ts`: `--text`。

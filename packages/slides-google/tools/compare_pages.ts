@@ -8,7 +8,7 @@ import { compare, readReference } from "../src/compare.ts";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { imageResolver } from "@kumu/slides-render/html";
 import { fetchFonts } from "@kumu/slides-render/raster";
-import type { Presentation } from "../src/svg.ts";
+import type { Presentation } from "../src/google/decode.ts";
 import { COMPARE_OPTIONS, COMPARE_SOURCES as SOURCES } from "../../../tools/compare_samples.ts";
 
 const ROOT = join(import.meta.dir, "../../..");

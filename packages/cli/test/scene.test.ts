@@ -9,8 +9,6 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { readFont, type Metrics } from "@kumu/core/font";
-import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
-import { createTextMetrics } from "@kumu/core/text";
 import { subsetTables, toSfnt } from "@kumu/core/subset";
 import { main } from "../src/slides.ts";
 import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
@@ -19,11 +17,10 @@ import { inspect } from "@kumu/slides-google/google/pages";
 import { deckFonts, imageResolver, toHtml } from "@kumu/slides-render/html";
 import { htmlLoaded, htmlSlides } from "@kumu/slides-google/html-deck";
 import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "@kumu/slides-render/raster";
-import { Faces, layoutText, weight } from "@kumu/slides-google/scene";
 import { breakLines } from "@kumu/slides-google/engine";
-import { toSvg, type Presentation } from "@kumu/slides-google/svg";
+
 import { Faces as SceneFaces, resolveTextLayout, type SceneDeck } from "@kumu/core/scene";
-import { fromGooglePresentation } from "@kumu/slides-google/google/encode";
+import { fromGooglePresentation, type Presentation } from "@kumu/slides-google/google/decode";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { loadTheme, themePages } from "@kumu/slides-core/theme";
 
@@ -37,85 +34,6 @@ const box = (id: string, w: number, text: object, more: object = {}) => ({ objec
 const svgLines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-kumu-w[^>]*>([^]*?)<\/text>/g)]
   .map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))));
 
-describe("行を決める（書体なし）", () => {
-  const faces = new Faces([]);
-  const lines = (s: string, w: number) => layoutText(faces, textOf([[s, { fontSize: pt(10) }]]), w).lines.map((l) => l.pieces.map((q) => q.text).join(""));
-  test("字幅の見積もりは他のデッキの設定によらず、字の書体を使う", () => {
-    const altFaces = new Faces([], undefined, createTextMetrics("DM Sans", "Roboto Mono"));
-    const missing = new Faces([{ family: "BIZ UDGothic", weight: 400, upem: 1000, widths: {}, ascent: 1000, descent: 200, lineGap: 0 }], undefined, createTextMetrics("DM Sans", "Roboto Mono"));
-    for (const f of [faces, altFaces, missing]) {
-      expect(f.glyph("A", "BIZ UDGothic", 400)[1]).toBe(0.5);
-      expect(f.glyph("A", "Cascadia Mono", 400)[1]).toBe(0.586);
-      expect(f.glyph("A", "Noto Sans JP", 400)[1]).toBe(0.61);
-      expect(f.glyph("A", "Noto Sans JP", 700)[1]).toBe(0.64);
-    }
-    for (const font of [FONT, "BIZ UDGothic"]) {
-      const m = createTextMetrics(font, MONO_DEFAULT);
-      const base = new Faces([], undefined, m);
-      for (const family of ["Cascadia Mono", "Roboto Mono", "Noto Sans Mono", "IBM Plex Mono"]) {
-        const empty = new Faces([{ family, weight: 400, upem: 1000, widths: {}, ascent: 1000, descent: 200, lineGap: 0 }], undefined, m);
-        for (const f of [base, empty]) {
-          expect(f.glyph("W", family, 400)[1]).toBeGreaterThan(0.5);
-          const text = textOf([["WWWW", { fontFamily: family, fontSize: pt(10) }]]);
-          expect(layoutText(f, text, 25).lines).toHaveLength(1);
-        }
-      }
-    }
-  });
-  test("セルは最終行の範囲と全体の高さから行間の増分を除き、行の位置は保つ", () => {
-    for (const lineSpacing of [100, 120]) {
-      const text = textOf([["表の行\v次の行", { fontSize: pt(72) }]], { lineSpacing });
-      const box = layoutText(faces, text, 600), cell = layoutText(faces, text, 600, true);
-      expect(cell.lines.map(({ top, base }) => [top, base])).toEqual(box.lines.map(({ top, base }) => [top, base]));
-      expect(cell.lines[0]).toEqual(box.lines[0]!);
-      expect(cell.lines[1]!.height).toBeCloseTo(86.4);
-      expect(cell.lines[1]!.top + cell.lines[1]!.height).toBeCloseTo(cell.height);
-      expect(box.height - cell.height).toBeCloseTo(86.4 * (lineSpacing / 100 - 1));
-    }
-    expect(layoutText(faces, undefined, 600, true)).toEqual({ lines: [], height: 0 });
-  });
-  test("行頭に句読点・閉じ括弧を置かず、前の字と一緒に送る", () => {
-    // 10 pt の和文は 1 字 10 pt。50 pt の行に 5 字。6 字目の「。」を行頭に置かない
-    expect(lines("あいうえお。かき", 50)).toEqual(["あいうえ", "お。かき"]);
-    expect(lines("あいうえお」かき", 50)).toEqual(["あいうえ", "お」かき"]);
-  });
-  test("開き括弧を行末に置かない。小書きのかなと長音も行頭に置かない（Google と同じ）", () => {
-    expect(lines("あいうえ「おか", 50)).toEqual(["あいうえ", "「おか"]);
-    expect(lines("あいうえおーか", 50)).toEqual(["あいうえ", "おーか"]);
-    expect(lines("あいうえおっか", 50)).toEqual(["あいうえ", "おっか"]);
-  });
-  test("Cascadia Mono の太字は普通の太さで測って描く（Google と同じ）", () => {
-    expect(weight({ bold: true, fontFamily: "Cascadia Mono" })).toBe(400);
-    expect(weight({ bold: true })).toBe(700);
-  });
-  test("通貨の記号を行末に置かず、続く数字と一緒に送る（Google と同じ）", () => {
-    expect(lines("あいうえ¥12345", 55)).toEqual(["あいうえ", "¥12345"]);
-  });
-  test("英数字の語は切らず、行より長い語だけ字で切る", () => {
-    expect(lines("ab Lakehouse", 60)).toEqual(["ab ", "Lakehouse"]);
-    expect(lines("Lakehouse", 20).join("")).toBe("Lakehouse");
-    expect(lines("Lakehouse", 20).length).toBeGreaterThan(1);
-  });
-  test("行より長い語は前の語の後ろで切らず、次の行の頭から字で切る（Google と同じ）", () => {
-    const got = lines("ab Lakehouse", 30);
-    expect(got[0]).toBe("ab ");
-    expect(got.slice(1).join("")).toBe("Lakehouse");
-  });
-  test("長い語を次の行へ送るときも通貨の記号と開き括弧を行末に残さない", () => {
-    for (const s of ["¥123456789012", "あ（LakehouseLongWord", "あ「（LakehouseLongWord"]) {
-      const got = lines(s, 30);
-      expect(got.join("")).toBe(s);
-      expect(got.every((line) => !/[¥（「]$/u.test(line))).toBe(true);
-      expect(got.every((line) => line.length > 0)).toBe(true);
-    }
-  });
-  test("行頭の空白だけでは長い語の前に空行を作らない", () => {
-    expect(lines("  Lakehouse", 30)).toEqual(["  Lake", "house"]);
-    expect(lines("\v  Lakehouse", 30)).toEqual(["", "  Lake", "house"]);
-    expect(lines("ab\v  Lakehouse", 30)).toEqual(["ab", "  Lake", "house"]);
-    expect(lines("  ¥123456789012", 30).every((line) => line.trim().length > 0)).toBe(true);
-  });
-});
 
 let fonts: FontFile[] = [];
 try {
@@ -181,20 +99,6 @@ const load = async (name: string) => {
 };
 
 describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
-  test("禁則で開き括弧を送ったあとも語を残り幅で切り、幅に収める", () => {
-    const faces = new Faces(fontMetrics(fonts)), st = { fontSize: pt(10) };
-    for (const runs of [
-      [["あ「AAAA", st]],
-      [["あ「「AAAA", st]],
-      [["あ「AAAA\vあ「AAAA", st]],
-      [["あ「", st], ["AAAA", { ...st, bold: true }]],
-    ] as [string, object][][]) {
-      const result = layoutText(faces, textOf(runs), 30);
-      expect(result.lines.every((l) => l.w <= 30.01)).toBe(true);
-      expect(result.lines.map((l) => l.pieces.map((p) => p.text).join("")).join("")).toBe(runs.map(([s]) => s).join("").replace(/\v/g, ""));
-    }
-    expect(layoutText(faces, textOf([["あ「AAAA", st]]), 30).lines.map((l) => l.pieces.map((p) => p.text).join(""))).toEqual(["あ", "「AAA", "A"]);
-  });
 
   test("同じ書体のバッファーでも名前・太さは登録ごとに保つ", () => {
     const shared = [400, 700].map((weight) => ({ ...fonts[0]!, weight }));
@@ -214,7 +118,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
   test("等幅の書体にない和文は、字を持つ書体を名指しして描く。どの書体にもない字は警告する", () => {
     const warnings: string[] = [], used = new Set<string>();
     const p = { slides: [{ pageElements: [box("t", 300, textOf([["ls 一覧 😀", { fontFamily: "Cascadia Mono" }]]))] }] };
-    const svg = toSvg(p, 0, { metrics: fontMetrics(fonts), warnings, fonts: used });
+    const svg = renderScenePageToSvg(fromGooglePresentation(p), 0, { metrics: fontMetrics(fonts), warnings, fonts: used });
     expect(svg).toContain(`font-family="'Noto Sans JP'" font-size="14" font-weight="400"`);
     expect([...used].sort()).toEqual(["Cascadia Mono:400", "Noto Sans JP:400"]);
     expect(warnings).toEqual(["字「😀」（U+1F600）を描ける書体がない（Cascadia Mono）"]);
@@ -225,7 +129,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
     const available = fonts.filter((f) => f.family === "Noto Sans JP" ? f.weight === 700 : f.weight === 400);
     const p = { slides: [{ pageElements: [box("t", 300, textOf([["ls 一覧", { fontFamily: "Cascadia Mono", bold: true }]]))] }] };
     const used = new Set<string>();
-    const svg = toSvg(p, 0, { metrics: fontMetrics(available), fonts: used });
+    const svg = renderScenePageToSvg(fromGooglePresentation(p), 0, { metrics: fontMetrics(available), fonts: used });
     expect([...used].sort()).toEqual(["Cascadia Mono:400", "Noto Sans JP:700"]);
     expect(svg).toContain(`font-family="'Noto Sans JP'" font-size="14" font-weight="700"`);
     expect(() => checkFonts(used, available)).not.toThrow();
@@ -233,7 +137,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
     const metrics: Metrics[] = [{ family: "Body", weight: 400, upem: 1000, ascent: 800, descent: 200, lineGap: 0, widths: { A: 500 } }];
     const bullet = { textElements: [{ paragraphMarker: { style: {}, bullet: {} } }, { textRun: { content: "A", style: { fontFamily: "Body" } } }] };
     const marks = new Set<string>();
-    const bul = toSvg({ slides: [{ pageElements: [box("b", 200, bullet)] }] }, 0, { metrics, fonts: marks });
+    const bul = renderScenePageToSvg(fromGooglePresentation({ slides: [{ pageElements: [box("b", 200, bullet)] }] }), 0, { metrics, fonts: marks });
     expect([...marks]).toEqual(["Body:400"]);
     expect(bul).toContain(`r="3.08"`); // 字の 0.44 倍の直径（14 pt）
   });

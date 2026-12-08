@@ -22,7 +22,6 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - `w`: width in inches. Usually leave it out; components size themselves. Inside a `frame`, write `w` except on `icon`, `num` and `arrow`. `tag` also takes `"fit"` (as wide as its text).
 - `h`: height in inches. Never on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`; required on `frame`.
 - `x`, `y`: position in inches from the top left of the enclosing `frame`. Only inside a `frame`.
-- `raw`: writing outside the defined shapes. Last resort; lint flags it for review.
 
 Units: text sizes and line widths are in pt (`fontSize`, `titleFontSize`, `paragraphSpacing`, `borderWidth`, `lineWidth`); lengths are in inches (`w`, `h`, `x`, `y`, `gap`, `padding`, `itemPitch`, `offset`, `depth`, `icon` `size`); `lineSpacing` is a percentage (100 is single spacing). Color keys take a role name: `backgroundColor`, `color`, `borderColor`, `accentBar.color`, `markColor`. The names follow CSS: `backgroundColor` is the ground of a box, `color` is the text color, and `borderColor` is the outline. Where a box has a `backgroundColor`, the text color follows from it, so `text`, `tag` and table cells with a ground stop on `color`; for emphasis on a ground write `***…***`.
 

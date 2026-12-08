@@ -8,7 +8,9 @@ import { main } from "../src/slides.ts";
 import { loadDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { lint } from "@kumu/slides-google/lint";
 import { fetchFonts, fontMetrics, type FontFile } from "@kumu/slides-render/raster";
-import { toSvg, type Presentation } from "@kumu/slides-google/svg";
+import { fromGooglePresentation, type Presentation } from "@kumu/slides-google/google/decode";
+import { Faces, resolveTextLayout, type SceneNode } from "@kumu/core/scene";
+import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
@@ -45,11 +47,13 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
       });
     }
     const p = presentationOf(before) as Presentation, q = presentationOf(after) as Presentation;
+    const resolved = resolveTextLayout(fromGooglePresentation(q), new Faces(metrics));
+    const softLines = (nodes: readonly SceneNode<"resolved">[]): boolean[] => nodes.flatMap((node): boolean[] =>
+      node.kind === "group" ? softLines(node.children) : node.kind === "text" ? node.lines.map((l) => l.soft) : node.kind === "table" ? node.cells.flatMap((c) => c.lines.map((l) => l.soft)) : []);
     for (let i = 0; i < p.slides!.length; i++) {
-      expect({ page: i + 1, lines: lines(toSvg(q, i, { metrics })) }).toEqual({ page: i + 1, lines: lines(toSvg(p, i, { metrics })) });
-      const again = new Map<Obj, number[]>();
-      toSvg(q, i, { metrics, breaks: again });
-      expect({ page: i + 1, soft: [...again.values()].flat() }).toEqual({ page: i + 1, soft: [] });
+      expect({ page: i + 1, lines: lines(renderScenePageToSvg(fromGooglePresentation(q), i, { metrics })) }).toEqual({ page: i + 1, lines: lines(renderScenePageToSvg(fromGooglePresentation(p), i, { metrics })) });
+      const page = resolved.pages[i]!;
+      expect({ page: i + 1, soft: softLines([...(page.backgroundNodes ?? []), ...page.nodes, ...(page.overlayNodes ?? [])]).filter(Boolean) }).toEqual({ page: i + 1, soft: [] });
     }
   }, 60_000);
 

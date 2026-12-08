@@ -14,8 +14,8 @@ JSON に新しい部品や設定を足すときの流れ。Google Slides を正�
 
 | 種類 | 例 | Google での確認 |
 |---|---|---|
-| 既存の部品（box・text・arrow・table・image など）の組み合わせ | 新しいカードの並べ方 | 文字の見積もりの余白だけ見る。svg.ts は多くの場合変えない |
-| ネイティブの部品の中身を Google に任せる | 表、グラフ | Google の描き方を見て svg.ts で真似る |
+| 既存の部品（box・text・arrow・table・image など）の組み合わせ | 新しいカードの並べ方 | 文字の見積もりの余白だけ見る。scene-svg.ts は多くの場合変えない |
+| ネイティブの部品の中身を Google に任せる | 表、グラフ | Google の描き方を見て scene-svg.ts で真似る |
 | 今まで使っていない Slides の属性や要求 | 新しい線の種類 | 最低一度は Google で描かせて見る |
 
 大きさが中身の文字で決まる部品（表、カード）の外枠は、[measure.ts](../packages/slides-core/src/measure.ts) の見積もりで決めている。その下に部品を置くなら、見積もりがずれても重ならないよう余白を持たせる。
@@ -26,7 +26,7 @@ JSON に新しい部品や設定を足すときの流れ。Google Slides を正�
 2. 解決: 部品の外枠は [spec/elements/](../packages/slides-core/src/spec/elements/) の部品のモジュール（確かめる `check…`、高さを見積もる `measure…`、置く `place…`）で位置と大きさを決め、`emit` で組むメソッド（`SceneBuilder`）の呼び出しにする。呼び出しの引数は [spec/draw.ts](../packages/slides-core/src/spec/draw.ts) の型が決めるので、引数を足したらそこにも足す。部品の JSON の型は `SPEC_EL` から作る（`composer.ts` の `BuiltinElement`、中の形は `page.ts` の `SpecElement`）。新しい部品は、`spec/page.ts` の `check`・`measure`・`placeInner` の `switch` にも足す。ページ・デッキの設定は [spec/files.ts](../packages/slides-core/src/spec/files.ts)、テーマは [theme.ts](../packages/slides-core/src/theme.ts) の読み込み・検証と、それを使う処理まで追う。以降も設定が影響する層を更新する。
 3. SceneDeck: [layout/scene-builder.ts](../packages/slides-core/src/layout/scene-builder.ts) で `SceneNode` にする（pt の座標。足りない種類・属性は [@kumu/core/scene](../packages/core/src/scene.ts) の型に足す）。
 4. Slides の要求: [google/encode.ts](../packages/slides-google/src/google/encode.ts) で要求にする。[local.ts](../packages/slides-google/src/local.ts)（要求 → presentations.get の形。lint と compare が読む）は知らない種類の要求を黙って捨てる。新しい要求や属性を出すなら、`localJson()` が必要な値を保持することを確認し、未対応の処理を足す。
-5. 描画: [scene-svg.ts](../packages/slides-render/src/scene-svg.ts) で描き、保存した Google のデッキを描く [svg.ts](../packages/slides-google/src/svg.ts) にも足す。Google が決める中身は Google の描き方を真似る。描画を変えたら `bun packages/slides-render/tools/gen_viewer.ts` を実行し直す。
+5. 描画: [scene-svg.ts](../packages/slides-render/src/scene-svg.ts) で描く。保存した Google のデッキからも使う属性は、[google/decode.ts](../packages/slides-google/src/google/decode.ts) で SceneDeck に読み込む。Google が決める中身は Google の描き方を真似る。描画を変えたら `bun packages/slides-render/tools/gen_viewer.ts` を実行し直す。
 6. 見本: `fixtures/parity/` にページを足し、`deck.json` の `pages` の末尾に加える。末尾に足せば、保存済みの Google の画像のページ番号がずれない。[google.test.ts](../packages/slides-google/test/google.test.ts) の parity のハッシュ比較と、[live.test.ts](../packages/cli/test/live.test.ts) のページ数の期待値も更新する。既存ページの Python 由来のハッシュは維持し、Python にない新しい記述の検証は別に足す。
 7. Google との比較: テスト用の Drive のフォルダに組み、`kumu compare … --presentation <デッキ>` で比べ、定数を直す（[compare.md](compare.md)、[live-check.md](live-check.md)）。
 8. 参照の保存: `googleReference(pid, { size, out: "fixtures/compare/parity/<size>" })` で、同じデッキの `small`・`medium` 両方の全ページの画像と、`medium/presentation.json` を更新する（[compare.md](compare.md)）。画像だけを足すと、古い構造参照とページ数が合わず比較が止まる。`small/presentation.json` は medium と同じなので保存しない。その後 `KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts` で `expected.json` を書き直す。書体を取得できず描画テストがスキップされていないことも確認する。残った差は、直す場所（`svg`・`google`・`engine`）ごとに `notes` に書く。以後の回帰テストは Google を呼ばない。

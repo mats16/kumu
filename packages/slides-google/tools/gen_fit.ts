@@ -8,7 +8,8 @@ import { parseArgs } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
-import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
+import { Faces, TEXT_X, layoutParagraphs } from "@kumu/core/scene";
+import { toTextParagraphs } from "../src/google/decode.ts";
 
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
@@ -32,7 +33,7 @@ const FONT_PT = 72, PAGE_W = 12.1, PAGE_H = 4.75, PAGES_PER_DECK = 20;
 // 1 行の幅（pt）。字の大きさ・太さ・書体だけを決めた textElements で測る
 const style = (c: Cond) => ({ fontSize: { magnitude: c.size, unit: "PT" }, ...(c.bold && { bold: true }), ...(c.mono && { fontFamily: "Cascadia Mono" }) });
 const one = (c: Cond, t: string) => ({ textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content: `${t}\n`, style: style(c) } }] });
-const natural = (c: Cond) => layoutText(faces, one(c, TEXTS[c.text]), 1e6).lines[0]!.w;
+const natural = (c: Cond) => layoutParagraphs(faces, toTextParagraphs(one(c, TEXTS[c.text])), 1e6).lines[0]!.w;
 
 // 枠の w（in）は字の場所の幅。箱は左右に INSET（0.1 in）ずつ広がり、engine は TEXT_X ずつ引く
 type Item = { type: "text"; text: string; x: number; y: number; w: number; fontSize: number; bold?: boolean; mono?: boolean };
@@ -69,8 +70,8 @@ for (let d = 0; d < decks; d++) {
     fs.forEach((f, k) => {
       const e = els[k]!, t = e.shape.text, avail = (e.size.width.magnitude * e.transform.scaleX) / 12700 - 2 * TEXT_X;
       if (t.textElements.some((x: Obj) => x.textRun?.content?.includes("\v"))) throw new Error(`p${p + 1}: 組む側が改行を入れた ${TEXTS[f.cond.text]}`);
-      const lines = layoutText(faces, t, avail).lines;
-      out.push({ deck: d + 1, page: i + 1, k: k + 1, ...f.cond, o: Math.round((layoutText(faces, t, 1e6).lines[0]!.w - avail) * 1000) / 1000, local: lines.length,
+      const lines = layoutParagraphs(faces, toTextParagraphs(t), avail).lines;
+      out.push({ deck: d + 1, page: i + 1, k: k + 1, ...f.cond, o: Math.round((layoutParagraphs(faces, toTextParagraphs(t), 1e6).lines[0]!.w - avail) * 1000) / 1000, local: lines.length,
         label: [...lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()].slice(0, 20).join("") });
     });
   }

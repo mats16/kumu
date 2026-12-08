@@ -1,6 +1,6 @@
 ---
 name: tune-svg-google
-description: Tune the local rendering (scene-svg.ts, scene.ts) so the SVG matches the pages Google Slides draws - measure the pixel difference against the saved Google images in fixtures/compare, find which layer causes it, change one value at a time, and record the result. Use when asked 「SVG と Google の差を詰めて」「手元の描画を Google に合わせて」「compare の差を減らして」「このページの描画が Google と違う」, or when a rendering change moves the numbers in fixtures/compare/expected.json.
+description: Tune the local rendering (scene-svg.ts, @kumu/core scene.ts) so the SVG matches the pages Google Slides draws - measure the pixel difference against the saved Google images in fixtures/compare, find which layer causes it, change one value at a time, and record the result. Use when asked 「SVG と Google の差を詰めて」「手元の描画を Google に合わせて」「compare の差を減らして」「このページの描画が Google と違う」, or when a rendering change moves the numbers in fixtures/compare/expected.json.
 ---
 
 # 手元の SVG を Google Slides に合わせる
@@ -35,9 +35,9 @@ bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
 
 | 層 | 差の例 | 直す場所 | Google の画像 |
 |---|---|---|---|
-| svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `scene-svg.ts`（compare の画素はこの描画） | 取り直さない |
-| engine | 行の切れ目、ベースライン、行間、表の行の伸び、禁則・kern | `scene.ts`（字幅は `kumu-core/font`） | 取り直さない |
-| design | 要素の位置・大きさ自体が違う（両方に同じずれがあれば、差には出ない） | `spec/`・`deck.ts`・`theme.ts` | 取り直す（下の 5） |
+| svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `packages/slides-render/src/scene-svg.ts`（compare の画素はこの描画） | 取り直さない |
+| engine | 行の切れ目、ベースライン、行間、表の行の伸び、禁則・kern | `packages/core/src/scene.ts`（`resolveTextLayout`・`wrapRuns`・`layoutParagraphs`）。字幅は `packages/core/src/font.ts` | 取り直さない |
+| design | 要素の位置・大きさ自体が違う（両方に同じずれがあれば、差には出ない） | `packages/slides-core/src/` の `spec/`・`layout/`（`SceneBuilder`）・`composers/`・`theme.ts` | 取り直す（下の 5） |
 | google | Google だけが足すもの（ページ番号の枠など） | 直さない。`notes` に書く | — |
 
 - 字の差は先に `--text` で見る。`wrap`・`wrap?` は engine の折り返し、`moved` の `dy` は行の高さ・ベースライン、`dx` は余白・字幅・kern。ページ全体のずれは `dx`・`dy` の中央値に出る（余白なら、左ぞろえと右ぞろえで向きが逆）。図形の差は `outsideText`（文字の外の画素）で見る。`shrink?` は疑いで、それだけで直す場所を決めない。
@@ -63,7 +63,7 @@ bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
    ```sh
    bun test packages/cli/test/compare.test.ts -t 見本を保存した
    ```
-   行の切れ目は Google の折り返しを予測せず、CLI が `\v` で Google に渡す（`breaks.ts`、docs/rendering.md の「Google に改行を渡す」）。行の差が出たら、仮説 H（Google の幅は送り幅 + 正の kern を超えない）が崩れたかを `fixtures/fit`・`gen_kern_fit.ts` の見本で確かめる。控えで見つけた差を直したら、その種は控えでなくなる。新しい種の見本を作って Google で組み、確かめる（下の 5）。
+   行の切れ目は Google の折り返しを予測せず、CLI が `\v` で Google に渡す（`engine.ts` の `breakLines` と `google/encode.ts`、docs/rendering.md の「Google に改行を渡す」）。行の差が出たら、仮説 H（Google の幅は送り幅 + 正の kern を超えない）が崩れたかを `fixtures/fit`・`gen_kern_fit.ts` の見本で確かめる。控えで見つけた差を直したら、その種は控えでなくなる。新しい種の見本を作って Google で組み、確かめる（下の 5）。
    ```sh
    bun test packages/cli/test/compare.test.ts
    ```
@@ -77,8 +77,8 @@ bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
 
 ## 4. 手元の 3 つの経路を確かめる
 
-- CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。scene の値を変えたら `bun test packages/cli/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
-- `scene.ts`・`svg.ts`・`renderer.ts`・`viewer.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`scene.ts` も `svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-render/test/viewer-gen.test.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
+- CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。行決定の単体テストは `packages/core/test/scene.test.ts`。scene の値を変えたら、これと `packages/cli/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
+- `@kumu/core/scene`・`scene-svg.ts`・`renderer.ts`・`viewer.ts`・`webfonts.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`@kumu/core/scene` も `scene-svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-render/test/viewer-gen.test.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
 - ブラウザーでの幅を見るときは `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` を足し、`drift`（Chrome と engine の行の幅の差、pt）を見る。
 
 ## 5. Google 側を取り直すとき

@@ -1,16 +1,65 @@
 // page + text + box が SVG・点検・Google Encoder を通り、
 // pagesOf 相当の正規化比較で現行 Google 要求と完全一致することを検証する。
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { assertSceneFormat, Faces, resolveTextLayout, SCENE_FORMAT } from "@kumu/core/scene";
 import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
-import { encodeGoogleSlides, fromGooglePresentation, normalizeRequestsByPage } from "../src/google/encode.ts";
+import { encodeGoogleSlides, normalizeRequestsByPage } from "../src/google/encode.ts";
+import { fromGooglePresentation } from "../src/google/decode.ts";
 import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
 import { sceneDiagnostics } from "../src/html-deck.ts";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
+import { svgToPng } from "@kumu/slides-render/raster";
 import { nodeFs } from "@kumu/slides-core/read-node";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", theme: "navy" };
+
+test("画像参照と同じ本文の文字列は、画像の有無によらず比較用の正規化で保つ", () => {
+  const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", pageElements: [{ objectId: "text",
+    size: { width: { magnitude: 200, unit: "PT" }, height: { magnitude: 50, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
+    shape: { shapeType: "TEXT_BOX", text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "@IMG0\n" } }] } },
+  }] }] }), new Faces([]));
+  const enc = encodeGoogleSlides(scene, { run: "literal" }), sid = enc.slides[0]!;
+  expect(enc.requests.some((r) => r.insertText?.text === "@IMG0")).toBe(true);
+  for (const images of [[], ["fixtures/assets/gcp/bigquery.png"]]) {
+    const norm = normalizeRequestsByPage(enc.slides, enc.pageRequests, images, enc.pageNames);
+    const text = JSON.parse(norm.canonical[sid]!).find((r: Record<string, any>) => r.insertText).insertText.text;
+    expect(text).toBe("@IMG0");
+  }
+});
+
+test("通常画像と背景画像の比較ハッシュは、パスや採番でなく画像の中身が変わると変わる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-background-hash-"));
+  try {
+    const file = join(dir, "image.png"), copy = join(dir, "copy.png");
+    const png = (color: string) => svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><path fill="${color}" d="M0 0h2v1H0z"/></svg>`);
+    const red = await png("red"), blue = await png("blue");
+    for (const background of [false, true]) {
+      const hashes = (ref: string, run: string) => {
+        const page = background
+          ? { pageProperties: { pageBackgroundFill: { stretchedPictureFill: { contentUrl: ref } } }, pageElements: [] }
+          : { pageElements: [{ objectId: "image", size: { width: { magnitude: 100, unit: "PT" }, height: { magnitude: 50, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" }, image: { contentUrl: ref } }] };
+        const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", ...page }] }), new Faces([]));
+        const enc = encodeGoogleSlides(scene, { run }), sid = enc.slides[0]!;
+        return {
+          parity: normalizeRequestsByPage(enc.slides, enc.pageRequests, enc.images, enc.pageNames).hashes[sid],
+          build: pagesOf({ run, slides: [...enc.slides], images: [...enc.images], notes: {}, pageNames: {}, warnings: [] }, enc.requests)[1][sid],
+        };
+      };
+      writeFileSync(file, red);
+      writeFileSync(copy, red);
+      const before = hashes(file, "first"), relocated = hashes(copy, "second");
+      expect(relocated).toEqual(before);
+      writeFileSync(file, blue);
+      const after = hashes(file, "third");
+      expect(after.parity).not.toBe(before.parity);
+      expect(after.build).not.toBe(before.build);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test("SceneDeck format 検証は未知・欠落の版で直し方を示して止める", () => {
   expect(() => assertSceneFormat({})).toThrow(SCENE_FORMAT);

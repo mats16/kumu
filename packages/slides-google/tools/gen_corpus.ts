@@ -8,7 +8,8 @@ import { parseArgs } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
-import { Faces, TEXT_X, layoutText } from "../src/scene.ts";
+import { Faces, TEXT_X, layoutParagraphs } from "@kumu/core/scene";
+import { toTextParagraphs } from "../src/google/decode.ts";
 import { INSET, ACCENT_TEXT } from "@kumu/slides-core/consts";
 import { specTextH } from "@kumu/slides-core/measure";
 import { specMd } from "@kumu/slides-core/spec/md";
@@ -101,7 +102,7 @@ function write(): void {
 }
 
 const faces = new Faces(fontMetrics(await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP", "Noto Sans Mono", "Cascadia Mono"])));
-const sig = (t: Obj, avail: number) => layoutText(faces, t, avail).lines.map((l) => l.pieces.map((q) => q.text).join("")).join("|");
+const sig = (t: Obj, avail: number) => layoutParagraphs(faces, toTextParagraphs(t), avail).lines.map((l) => l.pieces.map((q) => q.text).join("")).join("|");
 /** 行の切れ目が変わるまでの幅（pt）。負は狭めると、正は広げると変わる。range pt 以内で変わらなければ null */
 function margin(t: Obj, avail: number, range = 3): number | null {
   const s0 = sig(t, avail);
@@ -133,7 +134,7 @@ async function build(): Promise<Built[][]> {
       const tf = el.transform, wpt = (el.size.width.magnitude * tf.scaleX) / 12700, top = (tf.translateY ?? 0) / 12700;
       const avail = wpt - 2 * TEXT_X;
       // 字が箱より高ければ、Google も手元も箱の下にはみ出して描く
-      return { slot, el, avail, bottom: Math.max(top + (el.size.height.magnitude * tf.scaleY) / 12700, top + 7.2 + layoutText(faces, el.shape.text, avail).height) };
+      return { slot, el, avail, bottom: Math.max(top + (el.size.height.magnitude * tf.scaleY) / 12700, top + 7.2 + layoutParagraphs(faces, toTextParagraphs(el.shape.text), avail).height) };
     });
   });
 }
@@ -168,10 +169,10 @@ for (let round = 0; round < 12; round++) {
 }
 
 const frames = built.flatMap((row, p) => row.map((b) => ({
-  // compare の枠の名前（svg.ts の frames の text）と同じ作り方
-  page: p + 1, text: [...layoutText(faces, b.el.shape.text, b.avail).lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()].slice(0, 20).join(""),
+  // compare の枠の名前（scene-svg.ts の frames の text）と同じ作り方
+  page: p + 1, text: [...layoutParagraphs(faces, toTextParagraphs(b.el.shape.text), b.avail).lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()].slice(0, 20).join(""),
   kind: b.slot.kind, size: b.slot.item.fontSize, bold: !!b.slot.item.bold, align: b.slot.item.align ?? "left", spacing: b.slot.item.lineSpacing ?? 100, fill: !!b.slot.item.backgroundColor, mono: !!b.slot.item.mono,
-  avail: Math.round(b.avail * 100) / 100, lines: layoutText(faces, b.el.shape.text, b.avail).lines.length, margin: margin(b.el.shape.text, b.avail), edge: b.slot.edge && b.slot.delta !== undefined,
+  avail: Math.round(b.avail * 100) / 100, lines: layoutParagraphs(faces, toTextParagraphs(b.el.shape.text), b.avail).lines.length, margin: margin(b.el.shape.text, b.avail), edge: b.slot.edge && b.slot.delta !== undefined,
 })));
 writeFileSync(join(OUT, "frames.json"), JSON.stringify(frames, null, 1) + "\n");
 const near = frames.filter((f) => f.margin !== null && Math.abs(f.margin) <= 1.5).length;

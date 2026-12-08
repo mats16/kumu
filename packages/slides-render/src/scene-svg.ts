@@ -276,7 +276,7 @@ function drawImageNode(node: ImageNode, opts: SceneSvgOptions): string {
   }
   const preserve = node.fit === "cover" ? ' preserveAspectRatio="xMidYMid slice"' : ' preserveAspectRatio="xMidYMid meet"';
   const c = node.crop;
-  if (c && [c.left, c.right, c.top, c.bottom].some((v) => v)) {
+  if (c) {
     const fw = w / (1 - (c.left ?? 0) - (c.right ?? 0)), fh = h / (1 - (c.top ?? 0) - (c.bottom ?? 0));
     return `<svg x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" overflow="hidden"><image x="${num(-(c.left ?? 0) * fw)}" y="${num(-(c.top ?? 0) * fh)}" width="${num(fw)}" height="${num(fh)}" href="${esc(href)}" preserveAspectRatio="none"/></svg>`;
   }

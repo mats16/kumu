@@ -9,8 +9,9 @@ import { promisify } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { checkFonts, fontMetrics, imagePixels, pixelsToWebp, rasterPixels, sizeSvg, SIZES, type FontFile, type Pixels, type Size } from "@kumu/slides-render/raster";
 import type { SceneDeck } from "@kumu/core/scene";
-import { renderScenePageToSvg, type ResolveImage, type TextFrame as SceneFrame } from "@kumu/slides-render/scene-svg";
-import { pt, type Presentation, type TextFrame } from "./svg.ts";
+import { renderScenePageToSvg, type ResolveImage, type TextFrame } from "@kumu/slides-render/scene-svg";
+import type { Presentation } from "./google/decode.ts";
+import { pt } from "./geometry.ts";
 import { boxes, matchBoxes, type Box } from "./geometry.ts";
 import { defaultGoogleClient, DRIVE, SLIDES, type GoogleClient } from "@kumu/google";
 import { thumbnails, type Thumb } from "./google/thumbs.ts";
@@ -226,7 +227,7 @@ export async function compare({ scene, presentation: deck }: { scene: SceneDeck;
   if (gs && gs.length !== n) throw new KumuError(`ページの数が違う（Google ${gs.length}、手元 ${n}）。同じ deck.json で組んだデッキと比べる`);
   const frames: TextFrame[][] = [];
   const svgs = ref.images.map((r) => {
-    const fonts = new Set<string>(), fr: SceneFrame[] = [];
+    const fonts = new Set<string>(), fr: TextFrame[] = [];
     const svg = renderScenePageToSvg(scene, r.page - 1, { resolveImage: o.resolveImage, warnings: o.warnings, fonts, metrics: fontMetrics(o.fonts), frames: o.text ? fr : undefined });
     checkFonts(fonts, o.fonts); // 描く前に、すべてのページの書体を見る
     frames.push(fr);

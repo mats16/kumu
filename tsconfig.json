@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["packages/*/src", "packages/*/test", "tools"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/tools", "tools"]
 }

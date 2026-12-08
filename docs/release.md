@@ -2,6 +2,17 @@
 
 ## 次回のリリースノート
 
+- Google 出力で 100% 未満の行間と段落ごとの行間をそのまま保つ。Google の状態から描くときは、画像の切り抜きと、グループ内も含めた図形・文字の回転・反転・せん断を保つ。
+- Google に書けない読み込み済みの状態（画像の切り抜き、平行移動以外の表の変形、複数の子を持つグループ内の表）は、再エンコードで要求を返す前に対処方法付きで止める。子が 1 つのグループは展開し、表への平行移動も受け付ける。これらの手元での描画は維持する。
+- 存在しないページへの内部リンクは、ブラウザー向けのコンパイルでも元の JSON の場所を示して止める。
+- 非互換（型だけ）: composer の `BuiltinElementJson` が入れ子の値（card の items、table の rows、flow の nodes など）の型も確かめるようになった。型の検査を通していた composer に、tsc の誤りが出ることがある。組む結果は変わらない。
+- 非互換: Node の入口（`@mats16/kumu`）は組む・描く・HTML・Google の要求への変換（`compileDeck`・`htmlSlides`・`createRenderer`・`renderImages`・`encodeGoogleSlides` など）だけを出す。`loadDeck`・`lint`・`createDeck`・`build` などの Google の操作と点検は CLI（`kumu`）だけで行う。
+- 非互換: 色を中でも役割の名前（JSON に書く名前）のまま持つようにした。テーマの目印（`kumu theme=` のあとの JSON）の色のキーも役割の名前（`HEADING`・`ACCENT_SOFT` など）になり、前の版で作ったデッキは、次の build でテーマの色を 1 度書き直す（ページの中身とハッシュは変わらない）。古い色の名前（`NAVY` など）の案内はなくし、役割の名前を並べて止める。
+- 非互換: Google のデッキに書くテーマの目印を `ai-deck-factory theme=…` から `kumu theme=…` に、グラフの棒の目印を `ai-deck-factory bar` から `kumu bar` に改めた。前の目印は読まないので、v0.3.x で作った Google Slides のデッキは `kumu new` で作り直す。
+- 非互換: 組み方の中を `SceneDeck`（`format: "kumu-scene/1"`。座標は pt、ページ・要素ごとに書いた JSON の場所 `origin`）に一本化した。`compileDeck` は `{ scene, diagnostics }` を返し（`presentation` はない）、`mountViewer`・`createRenderer`・`renderImages`・`toHtml` は `SceneDeck` を受ける。`createRenderer` の `masters`・`layouts` はなくした。アイコンは名前と色のまま `resolveIcon` に渡る。保存した `SceneDeck` を別の版の viewer に渡すと、版をそろえるように言って止まる。
+- 非互換: Google に送る要求の並べ方が変わり（同じ書式の範囲をまとめ、要らない書式を送らない）、ページのハッシュが変わった。今までに組んだデッキは、次の build で全ページを 1 度組み直す（コメントの位置は外れる）。Google に描かれる中身は変わらない（172 ページで、組んだあとの Google の状態を前の版と比べた。ピルの角の重なった円が 1 つ減るだけ）。
+- 非互換: Google のデッキの appProperties の composer のキーを `kumu_composer` から `kumu_slide_composer` に改めた。前のキーは読まないので、`--composer` を付けて組んだデッキは、次の build で同じ composer を渡す。
+- 非互換: `OdError` を `KumuError` に、`LoadOpts.deck` の案内と 0.1.x の古いキー名の案内（`corner`・`edge`・`text` など）をなくした。古い名前は知らないキーとして止まる。
 - 非互換: 部品の地の色のキー `fill` を `backgroundColor` に、表の `fills` を `backgroundColors` に改め、list の `markFill`（番号の丸の色）を `markColor`（アイコンの色と合わせた「印の色」）にまとめた。名前を React・CSS（`backgroundColor`・`borderColor`・`borderWidth`・`color`）にそろえる。古い名前は知らないキーとして止まる（近い名前を示す）。あわせて、地の色のある `text`・`tag` と、地のある表のセル（セルの `backgroundColor`、表の `backgroundColors`、見出しの行）には `color` を書けなくした。文字の色は地の色から決まり、`STAGE_GA`・`STAGE_PREVIEW`・`STAGE_PUBLIC_PREVIEW` の地では `ON_STAGE` になる。一部の強調は `***…***` で書く。名前を替えただけのページは、要求もページのハッシュも変わらない。番号とアイコンを交ぜた list で `markColor` を書いたページは、番号の丸もその色になり、ハッシュが変わる。
 - ページの右上に札を並べる `badges`（`[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}, {"text": "Confidential"}]`。`page`・`cover`・`divider`・`blank`）。置き場所はテーマの `badgeSlot`（既定は本文のページのキッカーの行の右端）。札のないページの出力は変わらない。
 - 非互換: デッキの `name` の末尾（`｜Internal Only`・`｜Confidential`）を著作権表示の後ろに付けるのをやめた（slides だけ。kumu-docs の `name:` は今までどおり）。機密区分は、そのページの `badges` に書く。名前の末尾にこれを書いていたデッキは、どのページもフッターの文字が変わるので、ページのハッシュが変わり、次の build で 1 度組み直す（コメントの位置は外れる）。lint は、前の版で組んだデッキのフッターの付記も今までどおり読む。
@@ -16,11 +27,11 @@
 - CLI の組むときの値を環境変数でも渡せる（`KUMU_THEME_FILE`・`KUMU_ASSETS`・`KUMU_FONTS`・`KUMU_COMPOSER`・`KUMU_BROWSER`、文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が勝つ。
 - npm のパッケージ名を `@mats16/kumu` にする（`kumu` は既存のパッケージと似すぎるとして npm に拒まれ、0.2.0 は npm に出ていない）。CLI のコマンド名は `kumu` のまま。PyPI・単体バイナリは `kumu` のまま。
 - 非互換: ブラウザーの入口 `@mats16/kumu/browser` を `@mats16/kumu/compile`（`compileDeck`）に改めた。`createRenderer` と描く型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`）は `@mats16/kumu/viewer` から出す。組んだデッキを見せるだけのページは `@mats16/kumu/viewer` だけを読めばよく、組む部品を読み込まない。
-- 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_LIVE_FOLDER`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。
+- 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_TEST_DRIVE_FOLDER_ID`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。
 - 非互換: appProperties のキーを `dslides_slide_revision`・`dslides_doc_body`・`dslides_doc_fonts` から `kumu_slide_revision`・`kumu_doc_body`・`kumu_doc_fonts` に改めた。古いキーは読まないので、0.2 までに組んだデッキ・文書の次の build は、画面での修正を確かめない（画面で直したものは先に原稿へ戻す）。Python 版のキー（`slides_py_revision`・`docs_py_body`・`docs_py_fonts`）を見て止める処理と、それを読む処理も外した。
 - 非互換: SVG の属性 `data-od-*`（`data-od-id`・`data-od-path`・`data-od-file`・`data-od-w`・`data-od-max`・`data-od-font`・`data-od-state`）を `data-kumu-*` に改めた。SVG の要素から JSON に戻るアプリは、読む属性の名前を変える。`kumu html` のページの `#od-root`・`#od-data` も `#kumu-root`・`#kumu-data` に、ブラウザーで組むときの `fit: cover` の仮の画像のパス `/od-slides-fit/` も `/kumu-slides-fit/` に変わった。
 - 表の空のセルの高さを、Google と同じく既定の 14 pt の 1 行として見込む（#29）。行より長い英単語は新しい行から折り返し、セルの上下の余白と最終行の高さも描画に合わせる。ガントの見出し行が見込みより伸び、バー・節目・今日の線が表の行とずれていた。影響する表とガントのページは、ページのハッシュが変わり、次の build で 1 度組み直す（コメントの位置は外れる）。
-- 非互換: `code` の中身のキー `text` を `code` に改めた（`{"type": "code", "code": "…"}`）。ほかの部品の `text` は記法つきの文字で、code の中身は記法なしなので、1 つの名前に 2 つの意味を持たせない。`text` を書くと「code に変わった」で止まる。要求もページのハッシュも変わらない。
+- 非互換: `code` の中身のキー `text` を `code` に改めた（`{"type": "code", "code": "…"}`）。ほかの部品の `text` は記法つきの文字で、code の中身は記法なしなので、1 つの名前に 2 つの意味を持たせない。`text` を書くと知らないキーとして止まる。要求もページのハッシュも変わらない。
 - `code` の中身をファイルから読める（`src` と、見せる行の `lines: [始め, 終わり]`。#100）。パスは image の `src` と同じく、そのページの JSON のフォルダから解き、デッキのフォルダの外も読める。`json` に書いた値は 2 字下げの JSON にして見せる。中身は `code`・`src`・`json` のどれか 1 つ。`src` のファイルを直すと、ページの JSON を変えていなくても、そのページは次の build で組み直す（ページのハッシュが読んだ文で決まるため）。`serve` は読んだファイルも見張る。
 - 非互換: ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`）は `--out <フォルダ>` を求める（`inspect` と同じ）。今までは打った場所の `render/`・`thumbnails/`・`compare/`・`index.html` に書き、同じ場所で描いた別のデッキの画像を `--changed` が消したり、利用者の `index.html` を上書きしたりした。`render`・`thumbnails` は `--out` か `--base64` のちょうど 1 つを渡す（両方では止まる。今までは `--base64` が勝ち、`--out` を黙って捨てていた）。
 - 非互換: CLI はコマンドが受け取らないオプションで止まる（`--lossless は thumbnails のオプション（render では使えない）`）。組むときの値（`--copyright`・`--company`・`--theme-file`・`--assets`・`--fonts`・`--composer`）は組むコマンド（`lint`・`requests`・`render`・`html`・`serve`・`upgrade`・`new`・`plan`・`build`・`compare`。`upgrade` は `--fonts` を除く、`schema` は `--composer` だけ）が受け、`pages`・`thumbnails`・`inspect` には渡せない。環境変数（`KUMU_*`）で入れた値は、使わないコマンドを止めない。
@@ -45,7 +56,7 @@ GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Tr
 | `THIRD_PARTY_LICENSES.md` | 単体バイナリに同梱した依存と Bun の許諾、target ごとの SPDX の式、LGPL の部品を組み直す手順（wheel にも入れる。npm の tarball には Bun を除いた版を入れる。[licenses.md](licenses.md)） |
 | `bun-runtime-<target>.txt` | バイナリに埋め込んだ Bun の `--revision` と SHA-256 |
 
-npm の tarball は依存を持たない。非公開の `kumu-core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/slides/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
+npm の tarball は依存を持たない。非公開の `kumu-core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/cli/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
 
 Windows は、使う人が出てから足す。
 
@@ -57,7 +68,7 @@ node tools/smoke_node.mjs dist/release # tarball を dist/release に残す（�
 bun run build:bin && sh tools/smoke_bin.sh dist/kumu   # 手元の OS・CPU のバイナリを、PATH に Node・Bun のない状態で動かす
 # wheel（darwin-arm64 の例）。check_wheel.sh はタグがバイナリの要求を満たすかを見る
 bun tools/licenses.ts dist/THIRD_PARTY_LICENSES.md --binary
-python3 tools/build_wheel.py dist/kumu darwin-arm64 "$(jq -r .version packages/slides/package.json)" dist
+python3 tools/build_wheel.py dist/kumu darwin-arm64 "$(jq -r .version packages/cli/package.json)" dist
 sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl kumu --version
 uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA か（twine を取るのでネットワークが要る）
 ```
@@ -66,7 +77,7 @@ uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA �
 
 ## 出す手順
 
-1. `packages/slides/package.json` の `version` を上げて main に入れる。Bun か `@resvg/resvg-wasm`・`@jsquash/webp` を上げたときは、先に `gen_notices.ts` の固定情報を更新し、`bun tools/gen_notices.ts` で許諾の補いを組み直す。`tools/licenses/sources.json` の `release` が変わったら、main で Actions の Sources を回し、対応するソースの写しを置く（[licenses.md](licenses.md)）。
+1. `packages/cli/package.json` の `version` を上げて main に入れる。Bun か `@resvg/resvg-wasm`・`@jsquash/webp` を上げたときは、先に `gen_notices.ts` の固定情報を更新し、`bun tools/gen_notices.ts` で許諾の補いを組み直す。`tools/licenses/sources.json` の `release` が変わったら、main で Actions の Sources を回し、対応するソースの写しを置く（[licenses.md](licenses.md)）。
 2. `v<版>` のタグを付けて push する。`.github/workflows/release.yml` が、Bun 1.4.5 でテスト・型・npm の tarball の点検をし、3 つの OS・CPU の runner でバイナリを組んで動かす。同じジョブで wheel に詰め、タグと `twine check --strict` で点検し、pip で入れたものと uvx でも動かす（Linux はタグと同じ下限の manylinux のコンテナでも動かす）。タグと版が違えば止まる。
 3. 全部通り、対応するソースの写しのリリース（`sources.json` の `release`）があると、成果物と `SHA256SUMS` を付けた下書きのリリースができる。版に `-` があれば（`1.0.0-rc.1`）GitHub でも prerelease にする。中身を確かめて公開する。
 4. 公開すると `.github/workflows/publish.yml` が、リリースの tarball を `SHA256SUMS` と版で確かめてから `npm publish` する。版に `-` があれば（`1.0.0-rc.1`）dist-tag を `next` にする。

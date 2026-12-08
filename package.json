@@ -8,8 +8,8 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit -p .",
-    "viewer": "bun packages/slides/tools/gen_viewer.ts",
-    "build:bin": "bun build --compile packages/slides/src/cli.ts --outfile dist/kumu",
+    "viewer": "bun packages/slides-render/tools/gen_viewer.ts",
+    "build:bin": "bun build --compile packages/cli/src/cli.ts --outfile dist/kumu",
     "build:npm": "bun tools/build_npm.ts",
     "test:node": "bun run build:npm && node tools/smoke_node.mjs"
   },

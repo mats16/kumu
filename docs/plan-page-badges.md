@@ -137,7 +137,7 @@ lint は組んだ Slides の形（手元か Google のデッキ）を見てい�
   - `KUMU_WRITE_FIXTURES=1 bun test` で `fixtures/slides/schema.json` と `fixtures/spec/misc.json` の `brief` を書き直す。名前の末尾の決まりを使っていた見本も書き直す（6 節）。
   - 札のある本文のページ・表紙・spotlight は、`fixtures/parity/deck_badges.json` にまとめた。2026-12-07 に Google で組み、3 つの大きさの画像を `fixtures/compare/badges` に置いた（違う画素は large で 0.07〜0.19%、行の差は 0.5 pt 以内、折り返しの差なし）。parity の `deck.json` は、保存した 21 ページの画像に合わせて変えない。保存した画像と比べるテストは、画像を撮ったときのフッター（`© Example｜Internal Only`）を著作権表示として渡す。
   - `google.test.ts` のハッシュと `live.test.ts` のページ数を更新する。
-- Google: テスト用のフォルダに組み、`kumu compare` で比べ、参照の画像を保存する（new-element.md の手順 7・8。`KUMU_LIVE_FOLDER` が要る）。
+- Google: テスト用のフォルダに組み、`kumu compare` で比べ、参照の画像を保存する（new-element.md の手順 7・8。`KUMU_TEST_DRIVE_FOLDER_ID` が要る）。
 - skill: `authoring.md`（本文のページのキー。機密区分は札で書く）、`components.md`（`tag` との使い分け: 本文の中の札は `tag`、ページの属性は `badges`）、`themes.md`（テーマの `badgeSlot`）、`lint.md`（`json/confidential` の新しい判定）。gallery に札のあるページを 1 つ足し、`gen_skill_gallery.ts` を実行し直す。kumu-docs の skill には、名前の末尾の決まりが docs だけのものだと書き足す。
 
 ## 9. 確認

@@ -1,17 +1,17 @@
 # 行の決定と描画データを共通にする（#6）
 
-手元の描画（CLI の画像・ブラウザー・`index.html`・`compare`）は、どれも同じ行・ベースライン・書体で描く。行は 1 か所（`packages/slides/src/scene.ts`）が決め、形式ごとに折り返さない。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
+手元の描画（CLI の画像・ブラウザー・`index.html`）は、どれも同じ行・ベースライン・書体で描く。行は 1 か所（`@kumu/core/scene` の `resolveTextLayout`）が決め、形式ごとに折り返さない。保存した Google のデッキ（presentations.get の形）を描く `compare` は、`packages/slides-google/src/scene.ts`・`svg.ts` で同じ決まりの行を決める。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
 
 ## 構成
 
 ```
-design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJson）  →  scene（scene.ts）  →  encoder（svg.ts）
-        └─ Google への要求                                                      行・ベースライン・字の書体と幅      SVG
+spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLayout（@kumu/core/scene）→ SceneDeck<"resolved">  →  scene-svg.ts（SVG）
+                                                                                                                       └→  google/encode.ts（Google への要求）
 ```
 
-- design: JSON のページを配置し、Google への要求と、それを presentations.get の形にしたもの（`presentationOf`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。
-- scene: presentations.get の形の文字から、行・ベースライン・字ごとの書体と幅を決める（`layoutText`）。表の行の高さも同じ行で決める。
-- encoder: scene の結果を SVG に書くだけ。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
+- layout: JSON のページを配置し、`SceneDeck`（pt の座標、ページ・要素ごとの `origin`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。文字の枠の大きさは Google が持つ値（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）にする（`googleSize`）。行を決める幅を Google とそろえるため。
+- resolveTextLayout: 文字から、行・ベースライン・字ごとの書体と幅を決める。変えてよいのは表の行の高さだけ。
+- encoder: 確定した行を SVG に書く（`scene-svg.ts`）か、Google への要求にする（`google/encode.ts`。行の切れ目に `\v` を入れる）。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
 
 決めたこと:
 
@@ -20,7 +20,7 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 
 ## 書体
 
-- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`kumu-core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `kumu-core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/slides/tools/gen_fonts.ts` が作る）。
+- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`kumu-core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `kumu-core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/slides-render/tools/gen_fonts.ts` が作る）。
 - 書体（書体の名前と太さ）がなければ止める（`checkFonts`。ブラウザーでは「書体がない」の印）。代わりの書体では描かない。
 - 字がその書体になければ、渡したほかの書体で字を持つものを名指しして描く（例: Cascadia Mono の中の和文は Noto Sans JP）。同じ太さを優先し、なければ選んだ書体の太さで計測・描画する。resvg・ブラウザーが勝手に選ぶ書体に任せない。どの書体にもない字（絵文字など）は警告を出す。
 - ブラウザーは書体のファイルを読まない。字幅は読み込んだ Web フォントを測り、ascent・descent は `fonts.gen.ts` の `FONT_VERTICAL`（テーマに書ける書体ごとの 2 つの値）から取る（下の「ブラウザーの字幅と書体」）。DOM がないとき（Node・Web Worker の `createRenderer()`）は、字幅の見積もりで行を決める（下書き）。
@@ -78,10 +78,10 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 
 | 入口 | 中身 | 読むとき |
 |---|---|---|
-| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`、型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
-| `kumu/compile` | `compileDeck`、型（`Compiled`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
+| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`・`assertSceneFormat`、型（`SceneDeck`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
+| `kumu/compile` | `compileDeck`、型（`CompileResult`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
 
-組んだデッキ（`compileDeck` の `presentation`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
+組んだデッキ（`compileDeck` の `scene`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
 
 ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`kumu-core/font`）を入れない（`browser.test.ts` が見る）。lint は CLI だけが行う。人がアプリの中で JSON を組むことはないため。
 
@@ -91,19 +91,19 @@ design（spec/・deck.ts・theme.ts）  →  presentations.get の形（localJso
 <div style="height: 100vh"><div id="deck"></div></div>
 <script type="module">
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const presentation = await (await fetch("deck.presentation.json")).json(); // compileDeck の presentation を保存したもの
-  mountViewer(document.getElementById("deck"), presentation);
+  const scene = await (await fetch("deck.scene.json")).json(); // compileDeck の scene を保存したもの
+  mountViewer(document.getElementById("deck"), scene);
 </script>
 ```
 
-画像がある場合も `viewer` だけでよい。画像を配信し、`presentation` 内の画像参照を公開 URL に対応付ける。上の高さを指定した `#deck` に、次のように描く（キーと URL は配信する画像に合わせる）。
+画像がある場合も `viewer` だけでよい。画像を配信し、`scene` 内の画像参照を公開 URL に対応付ける。上の高さを指定した `#deck` に、次のように描く（キーと URL は配信する画像に合わせる）。
 
 ```js
 import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-const presentation = await (await fetch("deck.presentation.json")).json();
+const scene = await (await fetch("deck.scene.json")).json();
 const imageUrls = { "/img/logo.png": "/assets/logo.png" };
 const renderer = createRenderer({ resolveImage: (ref) => imageUrls[ref] ?? null });
-mountViewer(document.getElementById("deck"), presentation, { renderer });
+mountViewer(document.getElementById("deck"), scene, { renderer });
 ```
 
 ブラウザーの中で JSON から組む形:
@@ -114,7 +114,7 @@ mountViewer(document.getElementById("deck"), presentation, { renderer });
   import { compileDeck } from "https://esm.sh/@mats16/kumu/compile";
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
   const c = await compileDeck(deckJson, { copyright: "© …" });
-  mountViewer(document.getElementById("deck"), c.presentation);
+  mountViewer(document.getElementById("deck"), c.scene);
 </script>
 ```
 
@@ -127,20 +127,20 @@ import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
 const files = { "img/logo.png": bytes };  // ページの JSON・手元の画像・テーマ・テンプレート・asset。ホストのファイルは読まない
 const c = await compileDeck(deckJson, { copyright: "© …", theme: "navy", files });
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("/") ? `app-asset://${ref}` : null) });
-const viewer = mountViewer(root, c.presentation!, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => … });
+const viewer = mountViewer(root, c.scene!, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => … });
 // JSON を直したら組み直して渡す。中身の変わらないページは描き直さない。増えた字の書体も取る
 const next = await compileDeck(edited, { … });
-if (next.presentation) viewer.update(next.presentation, next.diagnostics);
+if (next.scene) viewer.update(next.scene, next.diagnostics);
 ```
 
-- `compileDeck` は組めない JSON で例外を投げず、`presentation: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
-- ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。`#host`（`package.json` の `imports`）が、まとめるときに `host.ts` を `host-browser.ts` に替える。
+- `compileDeck` は組めない JSON で例外を投げず、`scene: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
+- ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。組む部品は `VirtualFS` を受け取り、`node:` を読まない（ブラウザーの `compileDeck` の既定は空の `memoryFs`、Node の入口は `nodeFs`）。
 - ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。
-- アイコンの参照は Google 向けの PNG URL（wsrv.nl を通した Iconify）を維持する。`renderer.ts` の `iconOf` が名前と色に戻し、`resolveIcon` に渡す。URL を作る `deck.ts` の `iconify` と戻す処理を `browser.test.ts` で突き合わせる。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
-- SVG のページと要素は `data-kumu-id` と `data-kumu-path`（元の JSON の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
+- アイコンは `IconNode`（Iconify の名前と色）のまま渡し、`resolveIcon` を先に呼ぶ。Google 向けの PNG URL（wsrv.nl を通した Iconify。`icons.ts` の `iconify`）は、`resolveIcon` が null を返したときに `resolveImage` へ渡すだけ。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
+- SVG のページと要素は `data-kumu-id` と `data-kumu-path`（`origin` の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
 - 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。
 - 見せるページか全ページ数が変わったら、`onPage(index, count)` に渡す（0 からの番号）。どの操作も `show()` を通り、前に知らせた組との比較は `report()` にまとめる。払い・叩きは `turn()` がアニメーションを設定してから知らせ、通知先が `show`・`update`・`destroy` を呼んでも元の操作の動きが残らないようにする。`history.replaceState` は `hashchange` を出さず、`update` はハッシュを変えずに数だけ変えうるので、アプリはほかにページの変化を知る手段がない。
-- `createRenderer` を直接使って描くときは、先に `await renderer.ready(presentation)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
+- `createRenderer` を直接使って描くときは、先に `await renderer.ready(scene)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
 
 ### タッチでのページ送り
 
@@ -190,7 +190,7 @@ parity p19・p20 を Google で組み、手元と行を比べて決めた。
 - 禁則: 行頭に句読点・閉じ括弧を置かず、行末に開き括弧を置かない（前の字ごと次の行へ送る）。Google は小書きのかな（ッ・ュ・ォ など）と長音（ー）も行頭に置かない（Chrome の既定より厳しい）ので、engine も置かない（`scene.ts` の `NO_START`）。組む側（`kumu-core/text`）は文節の切れ目に改行を入れるので、Google が行の中で折り返すのは、行より長い語（長いカタカナの語、英字だけの段落）の中だけ。
 - kern: 字幅に、書体の GPOS の kern（pair 調整）を足す（`kumu-core/font` の `gposKern`）。同じ書式・同じ書体の続く字だけを詰め、行の終わりの字は次の行の字と詰めない。Noto Sans JP では「Tableau, AWS, and Azure keep WAVE」が 1.1% 狭くなる。かなの組（「スペ」など）も詰める。
 - 行に収める余裕（2026-12-05）: 行に収めるかは「送り幅の和 + 字を広げる kern（正の値）の和 ≦ 枠の幅 − 余白」で決める（`scene.ts` の `wrap`）。余白は字幅の部品が持ち、書体のファイル（CLI）は 0.1 pt（`MARGIN`）、ブラウザーは 0。描く幅（kern をすべて当てた幅）はこの判定の幅を超えないので、収めた行の字は枠からはみ出さない。
-  - 前の形（2026-12-04）: Google の折り返しを予測し、kern を書体の値の 0.83 倍だけ数え、箱を 0.89 pt 超えるまで収めていた（`KERN_FIT`・`FIT`）。1 行の文字を engine の幅より o pt 狭い枠に置いた 396 枠（`packages/slides/tools/gen_fit.ts`、`fixtures/fit`）で、Google と送るかが違う枠を 8 枠より減らせなかった（kern の倍率、字幅の丸め、可変書体の既定の太さの kern をどう振っても）。
+  - 前の形（2026-12-04）: Google の折り返しを予測し、kern を書体の値の 0.83 倍だけ数え、箱を 0.89 pt 超えるまで収めていた（`KERN_FIT`・`FIT`）。1 行の文字を engine の幅より o pt 狭い枠に置いた 396 枠（`packages/slides-google/tools/gen_fit.ts`、`fixtures/fit`）で、Google と送るかが違う枠を 8 枠より減らせなかった（kern の倍率、字幅の丸め、可変書体の既定の太さの kern をどう振っても）。
   - そこで、Google の字幅を超えない安全側の幅で行を決め、切れ目を `\v` で渡す形にした（下の「Google に改行を渡す」）。
 - 行より長い語: Google は、行より長い英字の語を前の語の後ろで字で切らず、次の行の頭に置いてから、そこでも入らない分だけ字で切る（CSS の `overflow-wrap: break-word` と同じ。`scene.ts` の `wrap` の `brk`）。
 - 通貨の記号: Google は「¥」などと続く数字の間で切らない（UAX #14 の PR × NU）。engine は通貨の記号を行末に置かない（`NO_END`）。
@@ -198,11 +198,11 @@ parity p19・p20 を Google で組み、手元と行を比べて決めた。
 
 ## Google に改行を渡す
 
-CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`breaks.ts` の `breakLines`。`new`・`build`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
+CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`engine.ts` の `breakLines` が、書体のファイルの字幅で `resolveTextLayout` し直して組み直す。`new`・`build`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
 
 - 前提とする仮説 H: Google が行に収めるかを決める幅は、同じ書体のファイルの「送り幅の和 + 正の kern の和」を超えない。
   - kern なしの送り幅の和が枠の幅以下の行を、Google はどの見本でも送らなかった（`fixtures/fit` の 396 枠、明示の改行の見本 68 枠）。
-  - 正の kern を多く含む 1 行（「バンパン」「(j[j」「fVfY」、10・24・48 pt、普通と太字）を、判定の幅ちょうどの枠と送り幅だけの幅の枠に置いた 32 枠（`packages/slides/tools/gen_kern_fit.ts`）を、Google はすべて 1 行に収めた（2026-12-05）。送り幅だけの枠は正の kern で 4〜38 pt はみ出すので、Google は行に収めるかを決めるとき正の kern を数えていない見込み。G の判定は Google より早めに送る。
+  - 正の kern を多く含む 1 行（「バンパン」「(j[j」「fVfY」、10・24・48 pt、普通と太字）を、判定の幅ちょうどの枠と送り幅だけの幅の枠に置いた 32 枠（`packages/slides-google/tools/gen_kern_fit.ts`）を、Google はすべて 1 行に収めた（2026-12-05）。送り幅だけの枠は正の kern で 4〜38 pt はみ出すので、Google は行に収めるかを決めるとき正の kern を数えていない見込み。G の判定は Google より早めに送る。
 - 確かめたこと（2026-12-05。`\v` 入りで Google に組み直し、large の画像を `compare --text` で比べた）: parity（21 ページ）・corpus seed 1〜6（126 ページ）・fit（27 ページ）で、行の差（`wrap`・`wrap?`）が 0。前の予測の形では、corpus で 30 件ほど、fit で 10 件あった。`fixtures/compare` の parity・corpus・fit の画像は、このとき取り直した。
 - 入れ方: `\v` は行の終わりの空白のあとに入れる（Google の中で検索したとき、語がつながったまま見つかる）。同じ要素の文字範囲（書式・リンク・箇条書き）は、`\v` の数だけ番号をずらし、`\v` を前の字の範囲に入れる（`\v` の書式が前の字と同じになり、行の高さを変えない）。`breaks.test.ts` が、`\v` を除くと元の文字・元の範囲と同じこと、`\v` 入りの文字を scene が折り返し直さないことを見る。
 - 結合した絵文字や分解したアクセントは、元の文字列の書記素境界（`Intl.Segmenter`）にある切れ目だけを採用する。採用した同じ位置で、文字と範囲の番号の両方を書き換える。書記素の中にある切れ目は文字に保存しない。
@@ -210,7 +210,7 @@ CLI は、Google に送る要求を組むとき、書体のファイルで行を
 - 一致を主張できる行の外（Noto Sans JP・Cascadia Mono 以外の書体、書式の書体にない字をほかの書体で描く行、切れる所のない字だけで枠より広い行）にも `\v` を入れ、lint が `layout/wrap-unverified` を出す。
 - ページのハッシュ: `\v` を入れた要素のあるページだけ要求が変わる（parity では 21 ページのうち 2 ページ）。組んであるデッキは、次の build でそのページを作り直す（コメントの位置が失われる）。
 - `html`・`serve` も `\v` を入れて `index.html` に渡す（ブラウザーが CLI の行で描くため）。手元で描くだけの `render`・`compare` は入れない（入れても行は変わらない）。ブラウザーの `compileDeck` も入れない。ブラウザーで組んだ要求は Google に送らない。
-- ライブラリから Google に組むときは、`loadDeck` のあとに `fixLines(書体のフォルダ, loaded)`（か `breakLines(loaded, metrics)`）を呼んでから `build` に渡す。
+- `@kumu/slides-google` から Google に組むときは、`loadDeck` のあとに `fixLines(書体のフォルダ, loaded)`（か `breakLines(loaded, metrics)`）を呼んでから `build` に渡す。
 
 ## 矢印の自動の配置
 

@@ -10,8 +10,8 @@
 
 ```sh
 bun install --frozen-lockfile
-bun packages/slides/src/cli.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
-bun packages/slides/src/cli.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
+bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
+bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
 ```
 
 `_site/index.html` をブラウザーで開く。書体や画像も HTML に入るので、生成後はネットワークなしで読める。

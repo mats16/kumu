@@ -3,7 +3,7 @@
  "kind": "page",
  "kicker": "動く場所",
  "title": "同じ compile を CLI・ブラウザー・ライブラリが使う",
- "lead": "Node の API は #host の 1 か所から借り、ブラウザー向けのまとめでは差し替える",
+ "lead": "組む部品はファイルを VirtualFS で受け取り、Node は nodeFs、ブラウザーは渡した files を読む",
  "body": [
   {
    "type": "frame",
@@ -11,7 +11,7 @@
    "items": [
     {
      "type": "tag",
-     "text": "host.ts<br>node:fs・node:path",
+     "text": "read-node.ts（nodeFs）<br>node:fs・node:path",
      "x": 0,
      "y": 0.3,
      "w": 2.6,
@@ -21,7 +21,7 @@
     },
     {
      "type": "tag",
-     "text": "host-browser.ts<br>渡した files だけ",
+     "text": "memoryFs<br>渡した files だけ",
      "x": 0,
      "y": 2.1,
      "w": 2.6,
@@ -73,14 +73,14 @@
      "type": "arrow",
      "from": "node.right",
      "to": "core.top",
-     "label": "#host",
+     "label": "VirtualFS",
      "color": "MUTED"
     },
     {
      "type": "arrow",
      "from": "web.right",
      "to": "core.bottom",
-     "label": "#host",
+     "label": "VirtualFS",
      "color": "MUTED"
     },
     {

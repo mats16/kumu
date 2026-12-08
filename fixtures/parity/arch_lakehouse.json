@@ -96,8 +96,7 @@
      "borderColor": "INVERSE",
      "dash": true,
      "borderWidth": 1.25,
-     "shape": "round-rectangle",
-     "raw": {"radius": 0.15}
+     "shape": "round-rectangle"
     },
     {
      "type": "text",

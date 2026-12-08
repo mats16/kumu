@@ -237,7 +237,7 @@ export default defineComposer({
    - `kicker` のオブジェクト形式（本文ページのみ）、`takeaway`・`code`・`stat`・`gantt` の `shape`、ページの `badgePlacement`。
    - `kumu pages`・`specIndex` / `specWhere`・`sourceOf`・layout lint の対応。
    - skill の `authoring.md`・`components.md` では「通常は文字列や省略で書き composer に任せる」を標準とし、追加した拡張キーは「1 ページだけ既定を崩すとき、および composer の `expand` が返す先」として一段下げて記載する。
-   - `fixtures/slides/schema.json` を書き直し、parity の見本を足し、Google で `kumu compare` して参照画像を保存する（`KUMU_LIVE_FOLDER` が要る）。
+   - `fixtures/slides/schema.json` を書き直し、parity の見本を足し、Google で `kumu compare` して参照画像を保存する（`KUMU_TEST_DRIVE_FOLDER_ID` が要る）。
 3. **PR 3: 読み込みと展開の 2 パス化 + `page.expand` + `ctx.chapter`。**
    - `specFiles` から展開を切り離し、デッキ全体のページ列確定後に 1 か所で展開する。
    - `PageChrome` 型による `page.expand` と許可外キー検証。

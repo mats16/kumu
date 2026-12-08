@@ -23,7 +23,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: タグと版が同じか
         if: startsWith(github.ref, 'refs/tags/')
-        run: test "v$(jq -r .version packages/slides/package.json)" = "$GITHUB_REF_NAME"
+        run: test "v$(jq -r .version packages/cli/package.json)" = "$GITHUB_REF_NAME"
       - name: Chrome の回帰も含めてテスト
         env:
           KUMU_CHROME: /usr/bin/google-chrome
@@ -63,7 +63,7 @@ jobs:
         run: node tools/smoke_node.mjs dist/release
       - name: JSON Schema
         if: matrix.artifact
-        run: bun packages/slides/src/cli.ts schema > dist/release/slides-v1.schema.json
+        run: bun packages/cli/src/slides.ts schema > dist/release/slides-v1.schema.json
       - uses: actions/upload-artifact@v6
         if: matrix.artifact
         with:
@@ -86,29 +86,29 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       # 埋め込む Bun を、取ってくるのではなく、ここで走っている bun に決める（docs/licenses.md）
-      - run: bun build --compile --target=bun-${{ matrix.target }} --compile-executable-path "$(command -v bun)" packages/slides/src/cli.ts --outfile dist/release/kumu-${{ matrix.target }}
+      - run: bun build --compile --target=bun-${{ matrix.target }} --compile-executable-path "$(command -v bun)" packages/cli/src/cli.ts --outfile dist/release/kumu-${{ matrix.target }}
       - name: 埋め込んだ Bun の版と SHA-256 を残す
         run: |
           { echo "kumu-${{ matrix.target }} に埋め込んだ Bun"; echo "revision: $(bun --revision)"; echo "sha256: $(shasum -a 256 "$(command -v bun)" | cut -d' ' -f1)"; } | tee dist/release/bun-runtime-${{ matrix.target }}.txt
       - name: Node・Bun のない PATH で動かす
-        run: sh tools/smoke_bin.sh dist/release/kumu-${{ matrix.target }} "$(jq -r .version packages/slides/package.json)"
+        run: sh tools/smoke_bin.sh dist/release/kumu-${{ matrix.target }} "$(jq -r .version packages/cli/package.json)"
       - name: 同梱した依存と Bun の許諾
         run: bun tools/licenses.ts dist/release/THIRD_PARTY_LICENSES.md --binary
       - name: wheel に詰め、タグがバイナリの実際の要求を満たすか確かめる（docs/pypi.md）
         run: |
-          python3 tools/build_wheel.py dist/release/kumu-${{ matrix.target }} ${{ matrix.target }} "$(jq -r .version packages/slides/package.json)" dist/release
+          python3 tools/build_wheel.py dist/release/kumu-${{ matrix.target }} ${{ matrix.target }} "$(jq -r .version packages/cli/package.json)" dist/release
           sh tools/check_wheel.sh dist/release/kumu-*.whl
       - name: pip で空の venv に入れて動かす
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --no-index dist/release/kumu-*.whl
-          sh tools/smoke_bin.sh "$RUNNER_TEMP/venv/bin/kumu" "$(jq -r .version packages/slides/package.json)"
+          sh tools/smoke_bin.sh "$RUNNER_TEMP/venv/bin/kumu" "$(jq -r .version packages/cli/package.json)"
       - name: タグと同じ下限の manylinux のコンテナで動かす（書体は上の点検で取ったものを使う）
         if: runner.os == 'Linux'
         run: |
           tag=$(basename dist/release/kumu-*.whl .whl)
           docker run --rm -v "$PWD:/w:ro" -v "$HOME/.cache/kumu:/root/.cache/kumu" -w /w \
-            -e V="$(jq -r .version packages/slides/package.json)" "quay.io/pypa/${tag##*-}" \
+            -e V="$(jq -r .version packages/cli/package.json)" "quay.io/pypa/${tag##*-}" \
             sh -c '/opt/python/cp312-cp312/bin/python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/release/kumu-*.whl && sh tools/smoke_bin.sh /tmp/venv/bin/kumu "$V"'
       - uses: astral-sh/setup-uv@v7
       - name: wheel の License-Expression が SPDX の式として通るか
@@ -121,7 +121,7 @@ jobs:
           print(canonicalize_license_expression(next(l.split(": ", 1)[1] for l in meta.splitlines() if l.startswith("License-Expression: "))))
           EOF
       - name: uvx で動かす
-        run: test "$(uvx --no-index --from dist/release/kumu-*.whl kumu --version)" = "$(jq -r .version packages/slides/package.json)"
+        run: test "$(uvx --no-index --from dist/release/kumu-*.whl kumu --version)" = "$(jq -r .version packages/cli/package.json)"
       - name: PyPI が受け付ける METADATA か
         run: uvx twine check --strict dist/release/kumu-*.whl
       - uses: actions/upload-artifact@v6

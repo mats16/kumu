@@ -3,17 +3,17 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
-import { FONT, MONO_DEFAULT, needBrand } from "kumu-core/brand";
-import { OdError } from "kumu-core/errors";
-import { pyRound } from "kumu-core/py";
-import { ApiError, DOCS, fileId, request, tempDir, trash } from "kumu/google";
+import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
+import { KumuError } from "@kumu/core/errors";
+import { roundHalfEven } from "@kumu/core/py";
+import { ApiError, DOCS, fileId, GoogleClient, needBrand, tempDir, trash } from "@kumu/google";
 import { version } from "../package.json";
 import { compareSkeleton, conform, fidelity, skeleton, textOf } from "./check.ts";
 import type { Doc } from "./doc.ts";
 import { build, builtFonts, exportDoc, newDoc } from "./google.ts";
 import { lintDoc, RULES, type Diagnostic } from "./lint.ts";
-import { fromMd, omitMeta, readMd, type MdOpts } from "./md.ts";
-import { API_VERSION, DEFAULT_NOTE, readTheme, STANDARD, themeIndex } from "./theme.ts";
+import { fromMd, omitMeta, readMd, type MdOptions } from "./md.ts";
+import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "./theme.ts";
 
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
   kumu-docs --version
@@ -54,9 +54,9 @@ function parse(argv: string[]): Args {
     if (BOOLS.has(x)) a.bools.add(x);
     else if (x.startsWith("--")) {
       // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
-      if (!VALUES.has(x)) throw new OdError(`知らないオプション: ${x}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);
+      if (!VALUES.has(x)) throw new KumuError(`知らないオプション: ${x}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);
       const v = argv[++i];
-      if (v === undefined || v.startsWith("--")) throw new OdError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new KumuError(`${x} の値がない`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
@@ -67,7 +67,7 @@ function parse(argv: string[]): Args {
   return a;
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
-const mdOpts = (a: Args): MdOpts => ({ themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
+const mdOpts = (a: Args): MdOptions => ({ themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
 const copyright = (a: Args) => one(a, "--copyright") ?? "";
 const say = (s: string) => process.stdout.write(s + "\n");
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w}\n`));
@@ -78,7 +78,7 @@ function themes(a: Args): void {
   for (const name of new Set([STANDARD, ...Object.keys(files).sort()])) {
     let note: string | undefined;
     try {
-      note = files[name] ? readTheme(files[name]).description : undefined;
+      note = files[name] ? readDocTheme(files[name]).description : undefined;
     } catch (e) {
       note = `（使えない: ${(e as Error).message}）`;
     }
@@ -90,14 +90,14 @@ function themes(a: Args): void {
 function needTheme(a: Args, d: Doc): void {
   if (d.meta.theme || one(a, "--default-theme") || !Object.keys(themeIndex(a.flags.get("--theme-file") ?? [])).some((n) => n !== STANDARD)) return;
   themes(a);
-  throw new OdError(`テーマを選んでから組む。上の description と、資料の種類・聞き手を突き合わせて、doc.md の先頭に theme: <名前> を書く（既定のままなら theme: ${STANDARD}）`);
+  throw new KumuError(`テーマを選んでから組む。上の description と、資料の種類・聞き手を突き合わせて、doc.md の先頭に theme: <名前> を書く（既定のままなら theme: ${STANDARD}）`);
 }
 
 /** テンプレートの doc.md を写して ./doc.md にする。頭の name は仮にし、template を足し、テンプレートだけの項目（source・skeleton_ok）を外す。 */
 function init(path: string): void {
-  if (existsSync("doc.md")) throw new OdError("doc.md がもうある。消してから");
+  if (existsSync("doc.md")) throw new KumuError("doc.md がもうある。消してから");
   const { head: front, body } = readMd(path);
-  if (front === null) throw new OdError(`${path} の先頭に --- で挟んだ頭がない`);
+  if (front === null) throw new KumuError(`${path} の先頭に --- で挟んだ頭がない`);
   const name = basename(dirname(resolve(path)));
   const head = omitMeta(front, ["name", "source", "skeleton_ok", "template"]);
   writeFileSync("doc.md", `---\nname: <資料名>\ntemplate: ${name}\n${head}\n---\n${body}`);
@@ -134,7 +134,7 @@ function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAUL
   const r = lintDoc(doc, { template: !!(md && (md.meta.template || md.meta.source)), font, mono, themePages: themePages(a) });
   say("== 見出しと段落の 1 文目。見出しだけで話が通るか、1 文目を順に読んで要約になるか ==");
   say(r.outline.join("\n") || "（見出しも本文もない）");
-  say(`\n== 本文の字数: ${r.bodyChars} 字（見出し・表・図表の題・出典・引用を除く）、1 行 約 ${pyRound(r.perLine)} 字 ==`);
+  say(`\n== 本文の字数: ${r.bodyChars} 字（見出し・表・図表の題・出典・引用を除く）、1 行 約 ${roundHalfEven(r.perLine)} 字 ==`);
   return show(r.diagnostics);
 }
 
@@ -144,7 +144,7 @@ export const isDoc = (path: string) => readMd(path).meta.apiVersion === API_VERS
 const has = (cmd: string) => spawnSync(cmd, ["-v"], { stdio: "ignore" }).error === undefined;
 
 /** doc.md と比べる（doc.md と組んだ文書の照合、テンプレートとの照合、元の文書との骨組みの比較）。戻り: 要修正があるか。 */
-async function sourceChecks(a: Args, doc: any, d: Doc | null): Promise<boolean> {
+async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClient): Promise<boolean> {
   if (!d) {
     say("\n== 要確認（照合）: doc.md が見つからないので、doc.md とテンプレートとの照合をしなかった。資料の doc.md を渡すか、そのフォルダで動かす ==");
     return false;
@@ -169,26 +169,26 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null): Promise<boolean> 
   }
   if (d.meta.source) { // 頭の skeleton_ok: に「<組んだ文書の節の名前>: <理由>」と書いた節の違いは、認めたものとして数だけ出す
     const ok = new Set(((d.meta.skeleton_ok as string[] | undefined) || []).map((x) => x.split(": ")[0]));
-    const all = compareSkeleton(skeleton(await request("GET", `${DOCS}/${fileId(d.meta.source as string)}`), d.theme), skeleton(doc, d.theme));
+    const all = compareSkeleton(skeleton(await client.request("GET", `${DOCS}/${fileId(d.meta.source as string)}`), d.theme), skeleton(doc, d.theme));
     const left = all.filter((x) => !ok.has(/組んだ文書「(.*?)」/.exec(x)![1]!));
     say([`\n== 要確認（元の文書との骨組みの違い。${d.meta.source}）: ${left.length}（skeleton_ok: で認めた違い ${all.length - left.length}）==`, ...left].join("\n"));
   }
   return hard;
 }
 
-async function check(a: Args, src: string, mdPath: string): Promise<number> {
+async function check(a: Args, src: string, mdPath: string, client: GoogleClient): Promise<number> {
   const did = fileId(src);
-  const doc = await request("GET", `${DOCS}/${did}`);
+  const doc = await client.request("GET", `${DOCS}/${did}`);
   const out = one(a, "--out") ?? join(tempDir(), `docs_${did.slice(0, 8)}`);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "doc.json"), JSON.stringify(doc));
   writeFileSync(join(out, "text.md"), textOf(doc));
   say(doc.title + "\n");
   const md = existsSync(mdPath) ? fromMd(mdPath, mdOpts(a)) : null;
-  const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT]); // 書体は組んだときのもの（doc.md のテーマではない）
+  const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.md のテーマではない）
   let hard = lint(a, doc, md, font, mono) > 0;
   for (const f of readdirSync(out)) if (/^p-\d+\.png$/.test(f)) rmSync(join(out, f));
-  writeFileSync(join(out, "doc.pdf"), await exportDoc(did, "pdf"));
+  writeFileSync(join(out, "doc.pdf"), await exportDoc(did, "pdf", client));
   let pages = 0;
   if (has("pdftoppm")) { // Google が描いたページ（A4 で 910 × 1286）
     spawnSync("pdftoppm", ["-png", "-r", "110", join(out, "doc.pdf"), join(out, "p")], { stdio: "inherit" });
@@ -196,20 +196,20 @@ async function check(a: Args, src: string, mdPath: string): Promise<number> {
     const fonts = spawnSync("pdffonts", [join(out, "doc.pdf")], { encoding: "utf8" }).stdout?.split("\n").slice(2).filter(Boolean) ?? [];
     say(`\nPDF の書体: ${[...new Set(fonts.map((x) => x.split(/\s+/)[0]!.replace(/^[A-Z]{6}\+/, "").split("-")[0]))].sort().join(", ")}（箇条書きの記号と番号は Arial になる。API で変えられない）`);
   } else say("\n（pdftoppm がないので、ページの画像を作らなかった。poppler を入れるか、doc.pdf を開いて見る）");
-  hard = (await sourceChecks(a, doc, md)) || hard;
+  hard = (await sourceChecks(a, doc, md, client)) || hard;
   say(`\nテキスト: ${join(out, "text.md")}\n画像: ${join(out, "p-N.png")}（${pages} ページ）\nPDF: ${join(out, "doc.pdf")}\nJSON: ${join(out, "doc.json")}`);
   if (hard) process.stderr.write("要修正が残っている（上の出力を直す）\n");
   return hard ? 1 : 0;
 }
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], client: GoogleClient = new GoogleClient()): Promise<number> {
   if (["--help", "-h", "help"].includes(argv[0]!)) return say(USAGE), 0;
   const a = parse(argv);
   const [cmd, ...pos] = a.pos;
   if (a.bools.has("--version")) return say(version), 0;
   const mdPath = (i: number) => resolve(pos[i] ?? "doc.md");
   const load = (p: string) => {
-    if (!existsSync(p)) throw new OdError(`${p} がない。資料の doc.md を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu-docs init <テンプレートの doc.md>）`);
+    if (!existsSync(p)) throw new KumuError(`${p} がない。資料の doc.md を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu-docs init <テンプレートの doc.md>）`);
     const d = fromMd(p, mdOpts(a));
     warn(d);
     return d;
@@ -219,23 +219,23 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === "lint" && pos.length === 1) return lint(a, JSON.parse(readFileSync(pos[0]!, "utf8")), null) ? 1 : 0;
   if (cmd === "export" && pos.length === 2) {
     const kind = pos[1]!.endsWith(".docx") ? "docx" : pos[1]!.endsWith(".pdf") ? "pdf" : null;
-    if (!kind) throw new OdError(`書き出す先は .docx か .pdf: ${pos[1]}`);
-    writeFileSync(pos[1]!, await exportDoc(fileId(pos[0]!), kind));
+    if (!kind) throw new KumuError(`書き出す先は .docx か .pdf: ${pos[1]}`);
+    writeFileSync(pos[1]!, await exportDoc(fileId(pos[0]!), kind, client));
     return say(pos[1]!), 0;
   }
-  if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, mdPath(1));
+  if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, mdPath(1), client);
   if (cmd === "build" && (pos.length === 1 || pos.length === 2)) {
-    return say(JSON.stringify(await build(fileId(pos[0]!), load(mdPath(1)), { copyright: copyright(a), force: a.bools.has("--force") }))), 0;
+    return say(JSON.stringify(await build(fileId(pos[0]!), load(mdPath(1)), { copyright: copyright(a), force: a.bools.has("--force"), client }))), 0;
   }
   if (cmd === "new" && (pos.length === 2 || pos.length === 3)) {
     const d = load(mdPath(2));
     needBrand(copyright(a)); // 作る前に止める（build でも止まる）
     needTheme(a, d);
-    const did = await newDoc(pos[0]!, pos[1]!);
+    const did = await newDoc(pos[0]!, pos[1]!, client);
     try {
-      say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: true }))); // 作ったばかりなので、画面での修正もコメントもない
+      say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: true, client }))); // 作ったばかりなので、画面での修正もコメントもない
     } catch (e) {
-      await trash(did); // 組めなかった文書を残さない。直してから new をやり直す
+      await trash(did, client); // 組めなかった文書を残さない。直してから new をやり直す
       process.stderr.write(`組めなかったので、作った文書 ${did} をゴミ箱に移した\n`);
       throw e;
     }
@@ -247,6 +247,6 @@ export async function main(argv: string[]): Promise<number> {
 
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
   main(process.argv.slice(2)).then((c) => process.exit(c), (e) => {
-    console.error(e instanceof OdError || e instanceof ApiError ? e.message : e); // API のエラーは、状態コード・URL・本文だけ
+    console.error(e instanceof KumuError || e instanceof ApiError ? e.message : e); // API のエラーは、状態コード・URL・本文だけ
     process.exit(2); // 1 は点検で要修正が出たときだけ
   });

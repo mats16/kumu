@@ -86,7 +86,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -116,7 +116,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].color: 色 \"#FF0000\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）.color: \"#FF0000\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
   "warnings": []
  },
  {
@@ -132,7 +132,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].backgroundColor: 色 \"navy\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）.backgroundColor: \"navy\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
   "warnings": []
  },
  {
@@ -214,7 +214,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -251,7 +251,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（icon）: 知らないキー w（書けるもの: type・icon・size・color・id・raw。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0]（icon）: 知らないキー w（書けるもの: type・icon・size・color・id。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -370,7 +370,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].color: 色 \"a\\tb\\u000b\" は書けない（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない）",
+  "error": "spec.body[0]（text）.color: \"a\\tb\\u000b\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
   "warnings": []
  },
  {
@@ -470,19 +470,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "次へ と 外 と 大 と *"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -553,19 +540,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "48 赤 リンク code a\u000bb\nc"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -620,19 +594,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "次"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -947,7 +908,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: 濃い地（NAVY）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す",
+  "error": "spec.body[0]（card）: 濃い地（INVERSE）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す",
   "warnings": []
  },
  {
@@ -1204,7 +1165,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.raw: text の引数にない foo（書けるもの: x・y・w・h・parts・size・color・bold・align・valign・spacing・fill・line・bullets・kind・fit・radius・edge・pad・gap・dash・weight・mono・wide）",
+  "error": "spec.body[0]（text）: 知らないキー raw（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -1231,73 +1192,9 @@
     }
    ]
   },
-  "ok": true,
-  "error": null,
-  "warnings": [],
-  "resolved": [
-   {
-    "type": "page",
-    "loc": "spec",
-    "title": "見出し",
-    "els": [
-     {
-      "call": "text",
-      "loc": "spec.body[0]",
-      "x": 0.6,
-      "y": 1.62,
-      "w": 12.13,
-      "h": 0.2033,
-      "parts": "文字",
-      "line": null,
-      "bullets": false,
-      "edge": true,
-      "valign": "TOP",
-      "dash": false,
-      "weight": null,
-      "size": 11,
-      "color": "ACCENT5",
-      "align": "START",
-      "mono": false,
-      "fill": null,
-      "kind": "ELLIPSE",
-      "gap": 4
-     },
-     {
-      "call": "box",
-      "loc": "spec.body[1]",
-      "x": 0.6,
-      "y": 2.1233,
-      "w": 12.13,
-      "h": 1,
-      "fill": "LIGHT2",
-      "line": null,
-      "dash": false,
-      "weight": null,
-      "kind": "CAN"
-     }
-    ]
-   }
-  ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [
-   "p1: text.raw.kind（spec.body[0]）。形の shape で書ける（kumu upgrade で書き換える）",
-   "p1: text.raw.gap（spec.body[0]）。形の paragraphSpacing で書ける（kumu upgrade で書き換える）",
-   "p1: text.raw.color（spec.body[0]）。形の color で書ける（kumu upgrade で書き換える）",
-   "p1: box.raw.fill（spec.body[1]）。形の backgroundColor で書ける（kumu upgrade で書き換える）",
-   "p1: box.raw.kind（spec.body[1]）。形の shape で書ける（kumu upgrade で書き換える）"
-  ],
-  "page_names": []
+  "ok": false,
+  "error": "spec.body[0]（text）: 知らないキー raw（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
+  "warnings": []
  },
  {
   "name": "table colspan over",
@@ -1563,7 +1460,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.backgroundColors: 表にない行か列 [[3,\"all\",\"RED_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
+  "error": "spec.body[0]（table）.backgroundColors: 表にない行か列 [[3,\"all\",\"ACCENT_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
   "warnings": []
  },
  {
@@ -1774,19 +1671,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "項目 値 備考 結合 1\n2 太字 横 a b c"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -2285,39 +2169,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     " 10 月 11 月 12 月 1 月  設計     補足 移行     "
-    ],
-    [
-     "spec.body[0].rows[0].bars[0]",
-     "要件と設計"
-    ],
-    [
-     "spec.body[0].rows[0].bars[1]",
-     "重なる"
-    ],
-    [
-     "spec.body[0].rows[0].marks[0]",
-     "リリースの判定会議"
-    ],
-    [
-     "spec.body[0].rows[1].marks[0]",
-     "とても長い節目の言葉をここに置くと収まらない"
-    ],
-    [
-     "spec.body[0].rows[1].bars[0]",
-     "とても長いバーの文字が三行以上に折り返す"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3030,7 +2881,7 @@
       "h": 0.0798,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 4.00 分"
      },
      {
@@ -3079,7 +2930,7 @@
       "h": 0.0858,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 4.30 分"
      },
      {
@@ -3128,7 +2979,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "c 100.25 分"
      },
      {
@@ -3215,19 +3066,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "a 4.00 分 b 4.30 分 c 100.25 分 目標 90.00 分"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3427,7 +3265,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 2"
      },
      {
@@ -3481,19 +3319,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "a 1e-7 b 2"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3552,7 +3377,7 @@
       "h": 0.28,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 956,217,975,835.8 円"
      },
      {
@@ -3771,19 +3596,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "a 956,217,975,835.8 円 b 1,234,567.0 円"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -3925,7 +3737,7 @@
       "h": 1.6,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 12,000,000"
      },
      {
@@ -3974,7 +3786,7 @@
       "h": 0.0005,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 3,500"
      },
      {
@@ -4028,19 +3840,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "a 12,000,000 b 3,500"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -4182,7 +3981,7 @@
       "h": 0.2467,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 国内 0.1000 億円"
      },
      {
@@ -4194,7 +3993,7 @@
       "h": 0.5333,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 海外 0.2000 億円"
      },
      {
@@ -4268,7 +4067,7 @@
       "line": "DARK1",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 国内（仮） 0.2500 億円"
      },
      {
@@ -4303,7 +4102,7 @@
       "h": 1.3333,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 海外 0.5000 億円"
      },
      {
@@ -4377,7 +4176,7 @@
       "line": "ACCENT6",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2026 海外（仮） 0.0001 億円"
      },
      {
@@ -4464,19 +4263,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "2024 国内 0.1000 海外 0.2000 計 0.3000 2025 国内 0.2500 海外 0.5000 計 0.7500 2026 国内 0.0000 海外 0.0001 計 0.0001 目標 0.3000 単位: 億円"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -4751,7 +4537,7 @@
       "h": 0.6667,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 A 10 件"
      },
      {
@@ -4786,7 +4572,7 @@
       "h": 1.3333,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 B 20 件"
      },
      {
@@ -4821,7 +4607,7 @@
       "h": 2,
       "fill": "ACCENT2",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2024 C 30 件"
      },
      {
@@ -4870,7 +4656,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 A 15 件"
      },
      {
@@ -4905,7 +4691,7 @@
       "h": 1.6667,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 B 25 件"
      },
      {
@@ -4940,7 +4726,7 @@
       "h": 0.3333,
       "fill": "ACCENT2",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "2025 C 5 件"
      },
      {
@@ -5027,19 +4813,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "件数 2024 A 10 B 20 C 30 2025 A 15 B 25 C 5 18 単位: 件"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -5104,7 +4877,7 @@
       "h": 1.25,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q1 100"
      },
      {
@@ -5153,7 +4926,7 @@
       "h": 1.75,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q2 140"
      },
      {
@@ -5204,7 +4977,7 @@
       "line": "DARK1",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q3（仮） 90"
      },
      {
@@ -5253,7 +5026,7 @@
       "h": 2,
       "fill": "HYPERLINK",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "Q4 160"
      },
      {
@@ -5531,23 +5304,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "Q1 100 Q2 140 Q3 90 Q4 160 計画 120"
-    ],
-    [
-     "spec.body[0].lineChart",
-     "率 12.5 % 13 % 9.75 % 20 %"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -5594,7 +5350,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 1"
      },
      {
@@ -5643,7 +5399,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 2"
      },
      {
@@ -5775,23 +5531,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "a 1 b 2"
-    ],
-    [
-     "spec.body[0].lineChart",
-     "5 5"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -5858,7 +5597,7 @@
       "h": 0.28,
       "fill": "HYPERLINK",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "営業 420"
      },
      {
@@ -5907,7 +5646,7 @@
       "h": 0.28,
       "fill": "ACCENT5",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "経理 88"
      },
      {
@@ -5959,7 +5698,7 @@
       "line": "ACCENT5",
       "dash": true,
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "人事（仮） 3"
      },
      {
@@ -6032,19 +5771,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "営業 420 経理 88 人事 3 上限 90"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -6261,7 +5987,7 @@
       "h": 1.99,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 99.5"
      },
      {
@@ -6442,7 +6168,7 @@
       "h": 1.75,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 7"
      },
      {
@@ -6645,7 +6371,7 @@
       "h": 1.8,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 90"
      },
      {
@@ -6826,7 +6552,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 420"
      },
      {
@@ -6880,31 +6606,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a 99.5"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "a 7"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "a 90"
-    ],
-    [
-     "spec.body[0].items[3]",
-     "a 420"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -6974,7 +6675,7 @@
       "h": 0.28,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a 1,234,567"
      },
      {
@@ -7169,23 +6870,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a 1,234,567 b 2"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -7262,7 +6946,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "名前がとても長い棒 1"
      },
      {
@@ -7311,7 +6995,7 @@
       "h": 2,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "b 2"
      },
      {
@@ -7385,23 +7069,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "何の数かをとても長く書いて折り返す 名前がとても長い棒 1 b 2"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -7528,7 +7195,7 @@
       "h": 1,
       "fill": "DARK1",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a とても長い系列の名前 1 百万円"
      },
      {
@@ -7563,7 +7230,7 @@
       "h": 2,
       "fill": "ACCENT6",
       "kind": "RECTANGLE",
-      "title": "ai-deck-factory bar",
+      "title": "kumu bar",
       "alt": "a もう一つの長い系列の名前 2 百万円"
      },
      {
@@ -7637,23 +7304,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a とても長い系列の名前 1 もう一つの長い系列の名前 2 単位: 百万円"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -8296,7 +7946,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8310,7 +7960,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8354,23 +8004,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -8427,7 +8060,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8441,7 +8074,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8485,23 +8118,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -8716,7 +8332,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8730,7 +8346,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8744,7 +8360,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -8994,43 +8610,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "c"
-    ],
-    [
-     "spec.body[0].items[3]",
-     "d"
-    ],
-    [
-     "spec.body[0].items[10].label",
-     "点から点"
-    ],
-    [
-     "spec.body[0].items[5].label",
-     "流れ"
-    ],
-    [
-     "spec.body[0].items[6].label",
-     "枝"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9162,7 +8741,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9176,7 +8755,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9190,7 +8769,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9216,7 +8795,7 @@
       "h": 0.8,
       "v": "p",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9230,7 +8809,7 @@
       "h": 0.8,
       "v": "q",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9508,47 +9087,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "c"
-    ],
-    [
-     "spec.body[0].items[4]",
-     "p"
-    ],
-    [
-     "spec.body[0].items[5]",
-     "q"
-    ],
-    [
-     "spec.body[0].items[11].label",
-     "囲みの中"
-    ],
-    [
-     "spec.body[0].items[10].label",
-     "上へ"
-    ],
-    [
-     "spec.body[0].items[8].label",
-     "戻る"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9608,7 +9146,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9622,7 +9160,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9686,27 +9224,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2].label",
-     "外に出る"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -9809,7 +9326,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9823,7 +9340,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9837,7 +9354,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9851,7 +9368,7 @@
       "h": 0.8,
       "v": "d",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -9947,35 +9464,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "c"
-    ],
-    [
-     "spec.body[0].items[3]",
-     "d"
-    ],
-    [
-     "spec.body[0].items[4].label",
-     "長い札の言葉"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10057,7 +9545,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10071,7 +9559,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10085,7 +9573,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10117,27 +9605,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "c"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10196,7 +9663,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10210,7 +9677,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10237,23 +9704,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10313,7 +9763,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10327,7 +9777,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10354,23 +9804,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10439,7 +9872,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10453,7 +9886,7 @@
       "h": 0.8,
       "v": "m",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10467,7 +9900,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10494,27 +9927,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "m"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "b"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10580,7 +9992,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10594,7 +10006,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10634,27 +10046,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2].label",
-     "斜め"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10727,7 +10118,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10741,7 +10132,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10755,7 +10146,7 @@
       "h": 0.8,
       "v": "c",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -10801,27 +10192,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "c"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -10895,7 +10265,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -10960,7 +10330,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -11002,7 +10372,7 @@
       "h": 0.9825,
       "v": "札",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -11010,27 +10380,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "札"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11344,67 +10693,6 @@
     "band": "結論"
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[1]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[2]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[3]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[4]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[5]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[6]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[7]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[8]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[9]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[10]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.body[11]",
-     "行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 行 "
-    ],
-    [
-     "spec.takeaway",
-     "結論"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11455,23 +10743,6 @@
     "source": "[資料 1](https://example.com)"
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "t"
-    ],
-    [
-     "spec.body[0]",
-     "文字"
-    ],
-    [
-     "spec.source",
-     "出典: 資料 1"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11537,19 +10808,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11672,31 +10930,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0].items[0]",
-     "見出し短い"
-    ],
-    [
-     "spec.body[0].items[0].items[1]",
-     "文字"
-    ],
-    [
-     "spec.body[0].items[1].items[0]",
-     "見出し長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 "
-    ],
-    [
-     "spec.body[0].items[1].items[1]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11780,7 +11013,7 @@
         {
          "size": 12,
          "bold": true,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ],
        [
@@ -11809,7 +11042,7 @@
       "h": 0.2,
       "v": "札",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -11817,27 +11050,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[1]",
-     "62 %\n割合\n補足"
-    ],
-    [
-     "spec.body[2]",
-     "札"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11904,23 +11116,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出し長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い "
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -11998,23 +11193,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "文字"
-    ],
-    [
-     "spec.body[1]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12068,7 +11246,7 @@
       "h": 0.8,
       "v": "a",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -12082,7 +11260,7 @@
       "h": 0.8,
       "v": "b",
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2"
@@ -12090,23 +11268,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "b"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12204,23 +11365,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12317,23 +11461,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出しの文字"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12410,7 +11537,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12467,7 +11594,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12524,7 +11651,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12552,27 +11679,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[1]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[2]",
-     "見出し本文"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -12668,7 +11774,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12726,7 +11832,7 @@
         {
          "bold": true,
          "size": 16,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12832,7 +11938,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12908,7 +12014,7 @@
         {
          "bold": true,
          "size": 11,
-         "color": "HEAD"
+         "color": "HEADING"
         }
        ]
       ],
@@ -12936,39 +12042,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "見出し濃い\n地"
-    ],
-    [
-     "spec.body[0].items[3]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[4]",
-     ""
-    ],
-    [
-     "spec.body[0].items[5]",
-     "見出し本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 本文 "
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13087,23 +12160,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "見出し項目\n説明\n\n次\n説明 2"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "abcd"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13198,7 +12254,7 @@
        ]
       ],
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "spacing": 100,
       "edge": true
      },
@@ -13272,7 +12328,7 @@
        ]
       ],
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "spacing": 100,
       "edge": true
      },
@@ -13301,35 +12357,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "本文だけ"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出し補足 強調"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "文字の番号"
-    ],
-    [
-     "spec.body[0].items[3]",
-     "負の番号"
-    ],
-    [
-     "spec.body[0].items[4]",
-     "画像"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13399,7 +12426,7 @@
       "h": 0.2,
       "parts": "補足",
       "size": 11,
-      "color": "SUB_ON_NAVY",
+      "color": "ON_INVERSE_MUTED",
       "edge": true
      },
      {
@@ -13426,19 +12453,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.body[0].items[0]",
-     "見出し補足"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "本文"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13542,23 +12556,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "zsh$ uv run a.py\n出力\n$ ls"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "1,234 件\n件数"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13616,7 +12613,7 @@
        "\u000b2 行目"
       ],
       "size": 11,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": true,
       "fill": "LIGHT2"
@@ -13630,7 +12627,7 @@
       "h": 0.7639,
       "v": "幅",
       "size": 14,
-      "color": "HEAD",
+      "color": "HEADING",
       "align": "CENTER",
       "mono": false,
       "fill": "LIGHT2",
@@ -13659,27 +12656,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "札\u000b2 行目"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "幅"
-    ],
-    [
-     "spec.body[0].items[2]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13742,19 +12718,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "文字"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -13916,27 +12879,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "文字"
-    ],
-    [
-     "spec.body[1]",
-     " 1 2 3 a    b   "
-    ],
-    [
-     "spec.body[1].rows[0].bars[0]",
-     ""
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14000,23 +12942,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "見出し本文"
-    ],
-    [
-     "spec.body[0].items[1]",
-     "見出し長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い 長い "
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14102,23 +13027,6 @@
     "speakerNotes": "メモ"
    }
   ],
-  "index": [
-   [
-    [
-     "spec.body[0]",
-     "大"
-    ],
-    [
-     "spec.body[1]",
-     "文字"
-    ],
-    [
-     "spec.source",
-     "出典: a"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14155,15 +13063,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.body[0]",
-     "部品1 つ"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14273,29 +13172,6 @@
     "els": []
    }
   ],
-  "index": [
-   [
-    [
-     "p1.json.title",
-     "1 枚目"
-    ],
-    [
-     "p1.json.body[0]",
-     "2 枚目"
-    ]
-   ],
-   [
-    [
-     "sub/p2.json.title",
-     "2 枚目"
-    ],
-    [
-     "sub/p2.json.lead",
-     "リード"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": [
    "p1",
    "p2"
@@ -14403,7 +13279,7 @@
   "name": "file bad json ok_escapes.json",
   "src": "ok_escapes.json",
   "ok": false,
-  "error": "ok_escapes.json.body[0]（text）.size: fontSize に変わった",
+  "error": "ok_escapes.json.body[0]（text）: 知らないキー size, __proto__（近いもの: fontSize。書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -14453,19 +13329,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0].items[0]",
-     "a"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14511,19 +13374,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "a"
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {
@@ -14566,19 +13416,6 @@
     ]
    }
   ],
-  "index": [
-   [
-    [
-     "spec.title",
-     "見出し"
-    ],
-    [
-     "spec.body[0]",
-     "見出し長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 長い本文 "
-    ]
-   ]
-  ],
-  "hits": [],
   "page_names": []
  },
  {

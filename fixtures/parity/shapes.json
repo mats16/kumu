@@ -4,7 +4,7 @@
   {"type": "row", "gap": 0.2, "items": [
     {"type": "text", "text": "**四角**", "shape": "rectangle", "backgroundColor": "PANEL", "align": "center", "valign": "middle", "h": 1.1},
     {"type": "text", "text": "**角丸**", "shape": "round-rectangle", "backgroundColor": "PANEL", "align": "center", "valign": "middle", "h": 1.1},
-    {"type": "text", "text": "**丸み 0.4**", "shape": "round-rectangle", "raw": {"radius": 0.4}, "backgroundColor": "INVERSE", "align": "center", "valign": "middle", "h": 1.1},
+    {"type": "text", "text": "**丸み 0.4**", "shape": "round-rectangle", "backgroundColor": "INVERSE", "align": "center", "valign": "middle", "h": 1.1},
     {"type": "text", "text": "**楕円**", "shape": "ellipse", "backgroundColor": "ACCENT_SOFT", "align": "center", "valign": "middle", "h": 1.1},
     {"type": "text", "text": "**円柱**", "shape": "can", "backgroundColor": "PANEL", "borderColor": "MUTED", "align": "center", "valign": "middle", "h": 1.1},
     {"type": "text", "text": "**折れた角**", "shape": "folded-corner", "backgroundColor": "PANEL", "align": "center", "valign": "middle", "h": 1.1}]},

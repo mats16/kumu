@@ -1,6 +1,6 @@
 ---
 name: tune-svg-google
-description: Tune the local rendering (scene.ts, svg.ts) so the SVG matches the pages Google Slides draws - measure the pixel difference against the saved Google images in fixtures/compare, find which layer causes it, change one value at a time, and record the result. Use when asked 「SVG と Google の差を詰めて」「手元の描画を Google に合わせて」「compare の差を減らして」「このページの描画が Google と違う」, or when a rendering change moves the numbers in fixtures/compare/expected.json.
+description: Tune the local rendering (scene-svg.ts, scene.ts) so the SVG matches the pages Google Slides draws - measure the pixel difference against the saved Google images in fixtures/compare, find which layer causes it, change one value at a time, and record the result. Use when asked 「SVG と Google の差を詰めて」「手元の描画を Google に合わせて」「compare の差を減らして」「このページの描画が Google と違う」, or when a rendering change moves the numbers in fixtures/compare/expected.json.
 ---
 
 # 手元の SVG を Google Slides に合わせる
@@ -19,9 +19,9 @@ description: Tune the local rendering (scene.ts, svg.ts) so the SVG matches the 
 # 見本ごとの large の差の合計（基準の値）
 jq -r 'to_entries[] | select(.value|type=="object") | "\(.key) \([.value[].large]|add*100|.*100|round/100)%"' fixtures/compare/expected.json
 # ページごとの差と、Google・手元・差を並べた画像（tmp/cmp/compare-p-NN.webp）
-bun .agents/skills/tune-svg-google/compare_pages.ts parity --pages 4 --out tmp/cmp
+bun packages/slides-google/tools/compare_pages.ts parity --pages 4 --out tmp/cmp
 # 文字を行の単位で比べる（改行・行の位置・字の比と、文字の外の画素の割合。large だけ）
-bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
+bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
 ```
 
 - `compare_pages.ts` は `compare.test.ts` と同じ読み方（見本ごとのテーマ・テンプレート・assets）で比べる。見本は 5 つの名前、`--size` は既定で large。CLI の `kumu compare --google` でも測れるが、テーマを渡す引数がなく white・blue を測れない。
@@ -35,7 +35,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 
 | 層 | 差の例 | 直す場所 | Google の画像 |
 |---|---|---|---|
-| svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `svg.ts` | 取り直さない |
+| svg | 図形の描き方、線・印・ふたの色、画像の縮め方 | `scene-svg.ts`（compare の画素はこの描画） | 取り直さない |
 | engine | 行の切れ目、ベースライン、行間、表の行の伸び、禁則・kern | `scene.ts`（字幅は `kumu-core/font`） | 取り直さない |
 | design | 要素の位置・大きさ自体が違う（両方に同じずれがあれば、差には出ない） | `spec/`・`deck.ts`・`theme.ts` | 取り直す（下の 5） |
 | google | Google だけが足すもの（ページ番号の枠など） | 直さない。`notes` に書く | — |
@@ -54,31 +54,31 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 2. 直す値を 1 つだけ変える。候補が数値なら 3〜5 個の値を試す（rendering.md の行の高さとベースラインの表のように）。試すたびに全見本の large を測る（字の位置・行を直すときは `--text` も付け、`dx`・`dy` の中央値と行の差の数を記録する）。試行中は `expected.json` を書き換えない。
    ```sh
    for sample in parity samples parity-white parity-blue parity-layouts; do
-     bun .agents/skills/tune-svg-google/compare_pages.ts "$sample"
+     bun packages/slides-google/tools/compare_pages.ts "$sample"
    done
    ```
 3. 各候補のページごとの差と合計を記録し、作業前の値（`"$tuning_baseline"`）と比べる。1 ページだけでなく、**全見本の large の合計**がいちばん小さい値を選ぶ。直したいページが減っても、ほかのページが増える値は取らない。選ばなかった候補は、自分が変えたコードの値だけを戻す。fixture を `git checkout` で戻さない。
 4. 選んだ候補で全見本の small・medium も同じスクリプトの `--size small`・`--size medium` で測り、全サイズ・各ページを作業前の値と比べる。増えたページがあれば採用せず原因を調べる。続けて、**期待値を更新せずに**回帰を確かめる（元の期待値 + 0.2% が上限）。
    差分テストの見本（`fixtures/corpus`。合わせ込みに使わない控えの枠、docs/compare.md）の行の差も、ここで初めて見る。値を選ぶ前に見ない（見て選ぶと控えでなくなる）。一覧から差が消えたか、増えていないかを確かめる。
    ```sh
-   bun test packages/slides/test/compare.test.ts -t 見本を保存した
+   bun test packages/cli/test/compare.test.ts -t 見本を保存した
    ```
    行の切れ目は Google の折り返しを予測せず、CLI が `\v` で Google に渡す（`breaks.ts`、docs/rendering.md の「Google に改行を渡す」）。行の差が出たら、仮説 H（Google の幅は送り幅 + 正の kern を超えない）が崩れたかを `fixtures/fit`・`gen_kern_fit.ts` の見本で確かめる。控えで見つけた差を直したら、その種は控えでなくなる。新しい種の見本を作って Google で組み、確かめる（下の 5）。
    ```sh
-   bun test packages/slides/test/compare.test.ts
+   bun test packages/cli/test/compare.test.ts
    ```
 5. 採用する候補の比較と回帰確認が済んでから、初めて期待値を更新する。
    ```sh
-   KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts
+   KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts
    diff -u "$tuning_baseline" fixtures/compare/expected.json
-   bun test packages/slides/test/compare.test.ts
+   bun test packages/cli/test/compare.test.ts
    ```
    `diff` は差があれば終了コード 1 を返す。採用した測定値だけが変わり、既存の編集・`notes` が残っていることを確認する。更新モードは測定値を代入してから検査するため、それだけでは回帰の検証にならない。退避ファイルは最終確認まで残す。
 
 ## 4. 手元の 3 つの経路を確かめる
 
-- CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。scene の値を変えたら `bun test packages/slides/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
-- `scene.ts`・`svg.ts`・`renderer.ts`・`viewer.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`scene.ts` も `svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides/test/render.test.ts -t viewer.gen.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
+- CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。scene の値を変えたら `bun test packages/cli/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
+- `scene.ts`・`svg.ts`・`renderer.ts`・`viewer.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`scene.ts` も `svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-render/test/viewer-gen.test.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
 - ブラウザーでの幅を見るときは `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` を足し、`drift`（Chrome と engine の行の幅の差、pt）を見る。
 
 ## 5. Google 側を取り直すとき

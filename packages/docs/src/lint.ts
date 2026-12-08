@@ -1,8 +1,8 @@
 // 組んだ文書（documents.get の JSON）の点検。表記の決まりはスライドと同じ kumu-core/textlint。
 // 言い回し（yomiyasu）・出典の表にない数字・ワークスペースの点検（checks.py）・記録（lint_runs.jsonl）は ai-desktools に残す（docs/lint.md）。
-import { FONT, JA, MONO_DEFAULT } from "kumu-core/brand";
-import { chars, pyRound } from "kumu-core/py";
-import { FEED, NUM, POLITE_END, scan, TEXT_RULES } from "kumu-core/textlint";
+import { FONT, JA, MONO_DEFAULT } from "@kumu/core/brand";
+import { codePoints, roundHalfEven } from "@kumu/core/py";
+import { FEED, NUM, POLITE_END, scan, TEXT_RULES } from "@kumu/core/textlint";
 
 type J = Record<string, any>;
 
@@ -53,7 +53,7 @@ export type LintResult = {
   bodyChars: number;
   perLine: number;
 };
-export type LintOpts = {
+export type LintOptions = {
   /** テンプレートから書いた文書（doc.md の template: か source:）。節の順はテンプレートが決めるので、冒頭の要旨を見ない */
   template?: boolean;
   /** 組んだときの本文と等幅の書体（build が残したもの） */
@@ -69,9 +69,9 @@ const DESU = /(です|ます|でした|ました|ません|でしょう|くだ�
 const DEARU = /(だ|である|だった|であった|する|した|しない|ない|なかった|ある|あった|いる|いた|できる|なる|なった)$/u;
 const SOURCE = /^(出典|Sources?)[：:]/iu;
 const CAPTION_LIKE = new RegExp(`^(?:(出典|Sources?|図|表) ?[：:\\d]|${FIG_HEAD}|${TAB_HEAD})`, "u");
-const cut = (s: string, n: number) => chars(s).slice(0, n).join("");
-const len = (s: string) => chars(s).length;
-const f0 = (x: number) => pyRound(x).toFixed(0); // 偶数への丸め
+const cut = (s: string, n: number) => codePoints(s).slice(0, n).join("");
+const len = (s: string) => codePoints(s).length;
+const f0 = (x: number) => roundHalfEven(x).toFixed(0); // 偶数への丸め
 
 /** 段落の文字（段落の中の改行 \v は改行にする）。 */
 const gdocText = (p: J): string => (p.elements ?? []).map((x: J) => x.textRun?.content ?? "").join("").replaceAll("\v", "\n");
@@ -91,7 +91,7 @@ function gdocParas(doc: J): [number, J, number | null, boolean][] {
 }
 
 /** 組んだ文書を点検する。 */
-export function lintDoc(doc: J, o: LintOpts = {}): LintResult {
+export function lintDoc(doc: J, o: LintOptions = {}): LintResult {
   const font = o.font ?? FONT, mono = o.mono ?? MONO_DEFAULT;
   const out: Diagnostic[] = [];
   const hit = (rule: string, message: string) => out.push({ rule, severity: RULES[rule]!.severity, label: RULES[rule]!.label, message });
@@ -182,7 +182,7 @@ export function lintDoc(doc: J, o: LintOpts = {}): LintResult {
     const nxt = paras[k + 1];
     if (!p.bullet && rs.length && rs.every((x) => x.textStyle?.bold) && len(text) < 40 && nxt && gdocText(nxt[1]).trim() && (nxt[1].paragraphStyle.namedStyleType ?? "NORMAL_TEXT") === "NORMAL_TEXT")
       hit("doc/bold-head", `${where}: 「${cut(text, 24)}」。見出しのスタイル（## ・###）にする（アウトラインに出ない）`);
-    if (/[:：]$/u.test(text) && !p.bullet) hit("doc/colon-end", `${where}: 「…${chars(text).slice(-16).join("")}」。文で言い切ってから箇条書きや表に続ける`);
+    if (/[:：]$/u.test(text) && !p.bullet) hit("doc/colon-end", `${where}: 「…${codePoints(text).slice(-16).join("")}」。文で言い切ってから箇条書きや表に続ける`);
     body += len(text);
     const sents = [...text.matchAll(/[^。！？\n]+[。！？]?/gu)].map((x) => x[0].trim()).filter(Boolean);
     if (!p.bullet) {
@@ -192,7 +192,7 @@ export function lintDoc(doc: J, o: LintOpts = {}): LintResult {
     for (const sent of sents) {
       const core = sent.replace(/[。！？」』）\s]+$/u, "");
       if (len(sent) > SENTENCE_MAX) hit("doc/long-sentence", `${where}: ${len(sent)} 字「${cut(sent, 16)}…」`);
-      if (!p.bullet && sent.endsWith("。")) (DESU.test(core) ? desu : DEARU.test(core) ? dearu : []).push(`${where}: 「…${chars(core).slice(-14).join("")}。」`);
+      if (!p.bullet && sent.endsWith("。")) (DESU.test(core) ? desu : DEARU.test(core) ? dearu : []).push(`${where}: 「…${codePoints(core).slice(-14).join("")}。」`);
     }
   });
   close();

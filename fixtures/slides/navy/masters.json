@@ -108,7 +108,7 @@
    "pageElements": [
     {
      "objectId": "theme_m_n",
-     "description": "ai-deck-factory theme=navy {\"description\":\"既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue\"}",
+     "description": "kumu theme=navy {\"description\":\"既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue\"}",
      "shape": {
       "placeholder": {
        "type": "SLIDE_NUMBER"
@@ -140,7 +140,7 @@
    "pageElements": [
     {
      "objectId": "theme_blank_n",
-     "description": "ai-deck-factory theme=navy {\"description\":\"既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue\"}",
+     "description": "kumu theme=navy {\"description\":\"既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue\"}",
      "shape": {
       "placeholder": {
        "type": "SLIDE_NUMBER"

@@ -9,41 +9,89 @@
         "typescript": "^5.8.0",
       },
     },
+    "packages/cli": {
+      "name": "@kumu/cli",
+      "version": "0.3.2",
+      "bin": {
+        "kumu": "./src/cli.ts",
+      },
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/docs": "workspace:*",
+        "@kumu/google": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
+        "@kumu/slides-google": "workspace:*",
+        "@kumu/slides-render": "workspace:*",
+      },
+    },
     "packages/core": {
-      "name": "kumu-core",
+      "name": "@kumu/core",
       "dependencies": {
         "budoux": "0.9.3",
       },
     },
     "packages/docs": {
-      "name": "kumu-docs",
+      "name": "@kumu/docs",
       "version": "0.0.0",
       "bin": {
         "kumu-docs": "./src/cli.ts",
       },
       "dependencies": {
-        "kumu-core": "workspace:*",
-        "kumu": "workspace:*",
+        "@kumu/core": "workspace:*",
+        "@kumu/google": "workspace:*",
       },
     },
-    "packages/slides": {
-      "name": "kumu",
-      "version": "0.3.1",
-      "bin": {
-        "kumu": "./src/cli.ts",
+    "packages/google": {
+      "name": "@kumu/google",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "pptxgenjs": "4.0.1",
       },
+    },
+    "packages/slides-core": {
+      "name": "@kumu/slides-core",
+      "version": "0.3.2",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+      },
+    },
+    "packages/slides-google": {
+      "name": "@kumu/slides-google",
+      "version": "0.3.2",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/google": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
+        "@kumu/slides-render": "workspace:*",
+      },
+    },
+    "packages/slides-render": {
+      "name": "@kumu/slides-render",
+      "version": "0.3.2",
       "dependencies": {
         "@jsquash/webp": "^1.5.0",
-        "kumu-core": "workspace:*",
+        "@kumu/core": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
         "@resvg/resvg-wasm": "^2.6.2",
-        "pptxgenjs": "4.0.1",
       },
     },
   },
   "packages": {
     "@jsquash/webp": ["@jsquash/webp@1.5.0", "", { "dependencies": { "wasm-feature-detect": "^1.2.11" } }, "sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw=="],
 
-    "kumu-core": ["kumu-core@workspace:packages/core"],
+    "@kumu/cli": ["@kumu/cli@workspace:packages/cli"],
+
+    "@kumu/core": ["@kumu/core@workspace:packages/core"],
+
+    "@kumu/docs": ["@kumu/docs@workspace:packages/docs"],
+
+    "@kumu/google": ["@kumu/google@workspace:packages/google"],
+
+    "@kumu/slides-core": ["@kumu/slides-core@workspace:packages/slides-core"],
+
+    "@kumu/slides-google": ["@kumu/slides-google@workspace:packages/slides-google"],
+
+    "@kumu/slides-render": ["@kumu/slides-render@workspace:packages/slides-render"],
 
     "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
 
@@ -92,10 +140,6 @@
     "isarray": ["isarray@1.0.0", "", {}, "sha512-VLghIWNM6ELQzo7zwmcg0NmTVyWKYjvIeM83yjp0wRDTmUnrM678fQbcKBo6n2CJEF0szoG//ytg+TKla89ALQ=="],
 
     "jszip": ["jszip@3.10.2", "", { "dependencies": { "lie": "~3.3.0", "pako": "~1.0.2", "readable-stream": "~2.3.6", "setimmediate": "^1.0.5" } }, "sha512-3l+rb15IOWtUhU0H5MFqES/T6Kh7abYwjosBey/vD6hDt8zoEffkSC5Ws5SGtgVw3gBx2NEbhTeSW1+kWkpyTQ=="],
-
-    "kumu": ["kumu@workspace:packages/slides"],
-
-    "kumu-docs": ["kumu-docs@workspace:packages/docs"],
 
     "lie": ["lie@3.3.0", "", { "dependencies": { "immediate": "~3.0.5" } }, "sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ=="],
 

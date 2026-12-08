@@ -1,6 +1,6 @@
 # lint の作り（開発者向け）
 
-`kumu lint` の使い方・3 つの層・指摘の形・規則の一覧は、利用者向けのスキルの [skills/kumu-slides/references/lint.md](../skills/kumu-slides/references/lint.md) に書く（規則を足したり変えたりしたら、そちらの表も直す）。この文書は、点検の仕組みと、規則を持つ決まりを書く（`packages/slides/src/lint.ts`）。
+`kumu lint` の使い方・3 つの層・指摘の形・規則の一覧は、利用者向けのスキルの [skills/kumu-slides/references/lint.md](../skills/kumu-slides/references/lint.md) に書く（規則を足したり変えたりしたら、そちらの表も直す）。この文書は、点検の仕組みと、規則を持つ決まりを書く（`packages/slides-google/src/lint.ts`）。
 
 ## 層の作り
 
@@ -18,7 +18,7 @@ type Diagnostic = { rule: RuleId; layer: "json" | "layout" | "google"; severity:
 ```
 
 - `message` は、何が問題か・引用（「…」）・JSON（slides/v1）での直し方の順の文。ページの番号は `page` に持つので書かない。引用より前に「」を書かない（`where` を引用した文から引くため）。
-- `where` は Deck が組んだ図形の ID から引き（`Deck.specLocs`）、図形のない指摘は引用した文から引く（`specWhere`）。Google のデッキは、照合した手元の要素の `sourceObjectId` と `sourcePage` から引く。`objectId` と `page` は Google 側のまま保つので、全文を置換したり、保存先でページを並べ替えたりしても元の場所を返す。
+- `where` は Deck が組んだ図形の ID から引き（`Deck.specLocs`）、組むときの警告は警告が持つ場所を使う。Google のデッキは、照合した手元の要素の `sourceObjectId` と `sourcePage` から引く。`objectId` と `page` は Google 側のまま保つので、全文を置換したり、保存先でページを並べ替えたりしても元の場所を返す。
 - `path`・`file` は `where` の表示名を変えず、`html` と `compileDeck` が付ける。`file` は、仮想ファイルなら正規化したキー、ディスクなら symlink の解釈を保つ読込時の絶対パス（値で渡した JSON ならない）。
 - ビューアーが描いたページで見つける指摘（`layout/render`・`layout/font-missing`・`layout/width-drift`）は、`mountViewer` の `onDiagnostics` に渡す（docs/rendering.md の「アプリに組み込む」）。
 
@@ -42,12 +42,12 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 | 指摘 | 層 | 状態 |
 |---|---|---|
 | 話す資料の字数・提供ステージの札・濃紺の地のコード・点線の角丸・赤の囲みの線・結論バンドの数と言い直し・キッカー | json | まだない |
-| 本文の下・箱の中・中ほどの空き・列のずれ・線の格子・淡色の帯・コードの箱の上の見出し・濃紺の箱の上の NAVY_BLOCK | layout | まだない |
+| 本文の下・箱の中・中ほどの空き・列のずれ・線の格子・淡色の帯・コードの箱の上の見出し・濃紺の箱の上の INVERSE_BLOCK | layout | まだない |
 | 文節の途中の折り返し・最終行が 1〜2 字（BudouX の位置を使う） | layout | まだない（build は文節の切れ目で改行して組む。最終行は組むときの警告にもある） |
 | 画像で測る文字と箱の端の間（check_slides.py の box_pad） | google | まだない（Google の画像を測る） |
 
 ## テスト
 
 - 見本: 正常は `fixtures/python/<テーマ>/local.json`（Python 版が組んだ 3 テーマ、22 ページ。書き直さない入力）、異常は `fixtures/lint/cases.json`（規則ごとに当たるページ）と `chapters.json`（表紙・扉）。
-- `lint.test.ts` は、規則ごとの指摘のページとコントラストの色の組と数を `fixtures/lint/expected/<名前>.json` と比べる。規則を変えて結果が変わるときは `KUMU_WRITE_FIXTURES=1 bun test packages/slides/test/lint.test.ts` で書き直し、PR に理由を書く。
+- `lint.test.ts` は、規則ごとの指摘のページとコントラストの色の組と数を `fixtures/lint/expected/<名前>.json` と比べる。規則を変えて結果が変わるときは `KUMU_WRITE_FIXTURES=1 bun test packages/cli/test/lint.test.ts` で書き直し、PR に理由を書く。
 - 行の数と文字の下端は scene の行で数える（禁則・英数字の語の送り・段落の前後の空きも入る）。`layout/contrast` はページごとに出す。

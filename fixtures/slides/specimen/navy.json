@@ -39,11 +39,11 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -138,11 +138,11 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 566928,
+       "magnitude": 567000,
        "unit": "EMU"
       }
      },
@@ -241,11 +241,11 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       }
      },
@@ -340,11 +340,11 @@
      "pageObjectId": "r0_0001",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -436,6 +436,114 @@
    }
   },
   {
+   "createShape": {
+    "objectId": "r0_0552",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0001",
+     "size": {
+      "width": {
+       "magnitude": 9994500,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 255900,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 457200,
+      "translateY": 6473952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0552",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0552",
+    "shapeProperties": {
+     "contentAlignment": "TOP"
+    },
+    "fields": "contentAlignment"
+   }
+  },
+  {
+   "insertText": {
+    "objectId": "r0_0552",
+    "insertionIndex": 0,
+    "text": "© Example"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0552",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontFamily": "Noto Sans JP",
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "bold": false,
+     "foregroundColor": {
+      "opaqueColor": {
+       "rgbColor": {
+        "red": 0.8627450980392157,
+        "green": 0.8784313725490196,
+        "blue": 0.8862745098039215
+       }
+      }
+     }
+    },
+    "fields": "fontFamily,fontSize,bold,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0552",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "alignment": "START",
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "deleteObject": {
+    "objectId": "r0_0001_n"
+   }
+  },
+  {
    "createSlide": {
     "objectId": "r0_0006",
     "slideLayoutReference": {
@@ -474,11 +582,11 @@
      "pageObjectId": "r0_0006",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 1280160,
+       "magnitude": 1280100,
        "unit": "EMU"
       }
      },
@@ -577,11 +685,11 @@
      "pageObjectId": "r0_0006",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 548640,
+       "magnitude": 548700,
        "unit": "EMU"
       }
      },
@@ -680,11 +788,11 @@
      "pageObjectId": "r0_0006",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       }
      },
@@ -1083,11 +1191,11 @@
      "pageObjectId": "r0_0006",
      "size": {
       "width": {
-       "magnitude": 2048256,
+       "magnitude": 2048400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 594360,
+       "magnitude": 594300,
        "unit": "EMU"
       }
      },
@@ -1128,7 +1236,7 @@
    "insertText": {
     "objectId": "r0_0019",
     "insertionIndex": 0,
-    "text": "扉の中のブロック\n白と SUB_ON_NAVY だけを\u000b載せる"
+    "text": "扉の中のブロック\n白と ON_INVERSE_MUTED \u000bだけを載せる"
    }
   },
   {
@@ -1207,7 +1315,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 9,
-     "endIndex": 31
+     "endIndex": 36
     },
     "style": {
      "foregroundColor": {
@@ -1221,6 +1329,184 @@
      }
     },
     "fields": "foregroundColor"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0553",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0006",
+     "size": {
+      "width": {
+       "magnitude": 9994500,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 255900,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 457200,
+      "translateY": 6473952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0553",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0553",
+    "shapeProperties": {
+     "contentAlignment": "TOP"
+    },
+    "fields": "contentAlignment"
+   }
+  },
+  {
+   "insertText": {
+    "objectId": "r0_0553",
+    "insertionIndex": 0,
+    "text": "© Example"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0553",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontFamily": "Noto Sans JP",
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "bold": false,
+     "foregroundColor": {
+      "opaqueColor": {
+       "rgbColor": {
+        "red": 0.8627450980392157,
+        "green": 0.8784313725490196,
+        "blue": 0.8862745098039215
+       }
+      }
+     }
+    },
+    "fields": "fontFamily,fontSize,bold,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0553",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "alignment": "START",
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0006_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "foregroundColor": {
+      "opaqueColor": {
+       "rgbColor": {
+        "red": 0.8627450980392157,
+        "green": 0.8784313725490196,
+        "blue": 0.8862745098039215
+       }
+      }
+     }
+    },
+    "fields": "fontSize,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0006_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0016",
+    "childrenObjectIds": [
+     "r0_0010",
+     "r0_0011",
+     "r0_0012",
+     "r0_0013",
+     "r0_0014",
+     "r0_0015"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0018",
+    "childrenObjectIds": [
+     "r0_0016",
+     "r0_0017"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0020",
+    "childrenObjectIds": [
+     "r0_0018",
+     "r0_0019"
+    ]
    }
   },
   {
@@ -1262,11 +1548,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 237744,
+       "magnitude": 237600,
        "unit": "EMU"
       }
      },
@@ -1361,7 +1647,7 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
@@ -1460,11 +1746,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 310896,
+       "magnitude": 310800,
        "unit": "EMU"
       }
      },
@@ -1867,11 +2153,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -1912,7 +2198,7 @@
    "insertText": {
     "objectId": "r0_0034",
     "insertionIndex": 0,
-    "text": "NAVY（DARK1）\n1B3139\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
+    "text": "INVERSE（DARK1）\n1B3139\n表紙・扉の地・結論バンド・表の\u000b見出しの行"
    }
   },
   {
@@ -1968,7 +2254,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 12
+     "endIndex": 15
     },
     "style": {
      "bold": true
@@ -2576,11 +2862,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -2621,7 +2907,7 @@
    "insertText": {
     "objectId": "r0_0050",
     "insertionIndex": 0,
-    "text": "BG（LIGHT1）\nF9F7F4\n本文スライドの地"
+    "text": "BACKGROUND（LIGHT1）\nF9F7F4\n本文スライドの地"
    }
   },
   {
@@ -2677,7 +2963,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 11
+     "endIndex": 19
     },
     "style": {
      "bold": true
@@ -2997,11 +3283,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -3042,7 +3328,7 @@
    "insertText": {
     "objectId": "r0_0060",
     "insertionIndex": 0,
-    "text": "RED_ON_NAVY（DARK2）\nFF5F46\n濃紺の上の赤（扉の小見出し）"
+    "text": "INVERSE_ACCENT（DARK2）\nFF5F46\n濃紺の上の赤（扉の小見出し）"
    }
   },
   {
@@ -3098,7 +3384,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 19
+     "endIndex": 22
     },
     "style": {
      "bold": true
@@ -3418,11 +3704,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -3839,11 +4125,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -3884,7 +4170,7 @@
    "insertText": {
     "objectId": "r0_0080",
     "insertionIndex": 0,
-    "text": "NAVY_BLOCK（ACCENT1）\n303F47\n扉の中のブロック"
+    "text": "INVERSE_BLOCK（ACCENT1）\n303F47\n扉の中のブロック"
    }
   },
   {
@@ -3940,7 +4226,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 20
+     "endIndex": 23
     },
     "style": {
      "bold": true
@@ -4260,11 +4546,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -4305,7 +4591,7 @@
    "insertText": {
     "objectId": "r0_0090",
     "insertionIndex": 0,
-    "text": "GA（ACCENT2）\n00A972\nGA の札の塗り"
+    "text": "STAGE_GA（ACCENT2）\n00A972\nGA の札の塗り"
    }
   },
   {
@@ -4361,7 +4647,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 12
+     "endIndex": 18
     },
     "style": {
      "bold": true
@@ -4681,11 +4967,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -4726,7 +5012,7 @@
    "insertText": {
     "objectId": "r0_0100",
     "insertionIndex": 0,
-    "text": "RED_TEXT（ACCENT3）\nCC2B17\n18pt 未満の赤の文字"
+    "text": "ACCENT_TEXT（ACCENT3）\nCC2B17\n18pt 未満の赤の文字"
    }
   },
   {
@@ -4782,7 +5068,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 18
+     "endIndex": 21
     },
     "style": {
      "bold": true
@@ -5102,11 +5388,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -5147,7 +5433,7 @@
    "insertText": {
     "objectId": "r0_0110",
     "insertionIndex": 0,
-    "text": "PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
+    "text": "STAGE_PREVIEW（ACCENT4）\nFFAB00\nBeta・Preview の札の塗り"
    }
   },
   {
@@ -5203,7 +5489,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 17
+     "endIndex": 23
     },
     "style": {
      "bold": true
@@ -5523,11 +5809,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -5568,7 +5854,7 @@
    "insertText": {
     "objectId": "r0_0120",
     "insertionIndex": 0,
-    "text": "SUB（ACCENT5）\n5A6F77\n補助の文字・フッター"
+    "text": "MUTED（ACCENT5）\n5A6F77\n補助の文字・フッター"
    }
   },
   {
@@ -5624,7 +5910,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 13
+     "endIndex": 15
     },
     "style": {
      "bold": true
@@ -5944,11 +6230,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -5989,7 +6275,7 @@
    "insertText": {
     "objectId": "r0_0130",
     "insertionIndex": 0,
-    "text": "OSS（ACCENT6）\n2272B4\nOSS の札の塗り"
+    "text": "STAGE_OSS（ACCENT6）\n2272B4\nOSS の札の塗り"
    }
   },
   {
@@ -6045,7 +6331,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 13
+     "endIndex": 19
     },
     "style": {
      "bold": true
@@ -6365,11 +6651,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -6410,7 +6696,7 @@
    "insertText": {
     "objectId": "r0_0140",
     "insertionIndex": 0,
-    "text": "RED（HYPERLINK）\nFF3621\n赤のアクセント（塗り、18pt 以上）"
+    "text": "ACCENT（HYPERLINK）\nFF3621\n赤のアクセント（塗り、18pt 以上）"
    }
   },
   {
@@ -6466,7 +6752,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 15
+     "endIndex": 18
     },
     "style": {
      "bold": true
@@ -6482,11 +6768,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 2489454,
+       "magnitude": 2489400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 768096,
+       "magnitude": 768000,
        "unit": "EMU"
       }
      },
@@ -6599,11 +6885,11 @@
      "pageObjectId": "r0_0021",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -6691,6 +6977,393 @@
    }
   },
   {
+   "createShape": {
+    "objectId": "r0_0554",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0021",
+     "size": {
+      "width": {
+       "magnitude": 9994500,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 255900,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 457200,
+      "translateY": 6473952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0554",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0554",
+    "shapeProperties": {
+     "contentAlignment": "TOP"
+    },
+    "fields": "contentAlignment"
+   }
+  },
+  {
+   "insertText": {
+    "objectId": "r0_0554",
+    "insertionIndex": 0,
+    "text": "© Example"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0554",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontFamily": "Noto Sans JP",
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "bold": false,
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontFamily,fontSize,bold,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0554",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "alignment": "START",
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0021_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontSize,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0021_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0031",
+    "childrenObjectIds": [
+     "r0_0025",
+     "r0_0026",
+     "r0_0027",
+     "r0_0028",
+     "r0_0029",
+     "r0_0030"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0033",
+    "childrenObjectIds": [
+     "r0_0031",
+     "r0_0032"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0047",
+    "childrenObjectIds": [
+     "r0_0035",
+     "r0_0036",
+     "r0_0037",
+     "r0_0038",
+     "r0_0039",
+     "r0_0040",
+     "r0_0041",
+     "r0_0042",
+     "r0_0043",
+     "r0_0044",
+     "r0_0045",
+     "r0_0046"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0049",
+    "childrenObjectIds": [
+     "r0_0047",
+     "r0_0048"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0057",
+    "childrenObjectIds": [
+     "r0_0051",
+     "r0_0052",
+     "r0_0053",
+     "r0_0054",
+     "r0_0055",
+     "r0_0056"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0059",
+    "childrenObjectIds": [
+     "r0_0057",
+     "r0_0058"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0067",
+    "childrenObjectIds": [
+     "r0_0061",
+     "r0_0062",
+     "r0_0063",
+     "r0_0064",
+     "r0_0065",
+     "r0_0066"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0069",
+    "childrenObjectIds": [
+     "r0_0067",
+     "r0_0068"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0077",
+    "childrenObjectIds": [
+     "r0_0071",
+     "r0_0072",
+     "r0_0073",
+     "r0_0074",
+     "r0_0075",
+     "r0_0076"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0079",
+    "childrenObjectIds": [
+     "r0_0077",
+     "r0_0078"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0087",
+    "childrenObjectIds": [
+     "r0_0081",
+     "r0_0082",
+     "r0_0083",
+     "r0_0084",
+     "r0_0085",
+     "r0_0086"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0089",
+    "childrenObjectIds": [
+     "r0_0087",
+     "r0_0088"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0097",
+    "childrenObjectIds": [
+     "r0_0091",
+     "r0_0092",
+     "r0_0093",
+     "r0_0094",
+     "r0_0095",
+     "r0_0096"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0099",
+    "childrenObjectIds": [
+     "r0_0097",
+     "r0_0098"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0107",
+    "childrenObjectIds": [
+     "r0_0101",
+     "r0_0102",
+     "r0_0103",
+     "r0_0104",
+     "r0_0105",
+     "r0_0106"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0109",
+    "childrenObjectIds": [
+     "r0_0107",
+     "r0_0108"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0117",
+    "childrenObjectIds": [
+     "r0_0111",
+     "r0_0112",
+     "r0_0113",
+     "r0_0114",
+     "r0_0115",
+     "r0_0116"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0119",
+    "childrenObjectIds": [
+     "r0_0117",
+     "r0_0118"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0127",
+    "childrenObjectIds": [
+     "r0_0121",
+     "r0_0122",
+     "r0_0123",
+     "r0_0124",
+     "r0_0125",
+     "r0_0126"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0129",
+    "childrenObjectIds": [
+     "r0_0127",
+     "r0_0128"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0137",
+    "childrenObjectIds": [
+     "r0_0131",
+     "r0_0132",
+     "r0_0133",
+     "r0_0134",
+     "r0_0135",
+     "r0_0136"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0139",
+    "childrenObjectIds": [
+     "r0_0137",
+     "r0_0138"
+    ]
+   }
+  },
+  {
    "createSlide": {
     "objectId": "r0_0143",
     "slideLayoutReference": {
@@ -6729,11 +7402,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 237744,
+       "magnitude": 237600,
        "unit": "EMU"
       }
      },
@@ -6828,7 +7501,7 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
@@ -6927,11 +7600,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 310896,
+       "magnitude": 310800,
        "unit": "EMU"
       }
      },
@@ -6972,7 +7645,7 @@
    "insertText": {
     "objectId": "r0_0146",
     "insertionIndex": 0,
-    "text": "書かなければ既定の値。本文の地が暗いテーマは、HEAD・CARD・SUB_ON_NAVY・ON_RED も書く。"
+    "text": "書かなければ既定の値。本文の地が暗いテーマは、HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT も書く。"
    }
   },
   {
@@ -7358,11 +8031,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -7779,11 +8452,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -7824,7 +8497,7 @@
    "insertText": {
     "objectId": "r0_0166",
     "insertionIndex": 0,
-    "text": "HEAD\n1B3139\n本文のページの見出し"
+    "text": "HEADING\n1B3139\n本文のページの見出し"
    }
   },
   {
@@ -7880,7 +8553,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 5
+     "endIndex": 8
     },
     "style": {
      "bold": true
@@ -8512,11 +9185,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -9245,11 +9918,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -9290,7 +9963,7 @@
    "insertText": {
     "objectId": "r0_0198",
     "insertionIndex": 0,
-    "text": "WHITE\nFFFFFF\n濃紺の上の文字"
+    "text": "ON_INVERSE\nFFFFFF\n濃紺の上の文字"
    }
   },
   {
@@ -9346,7 +10019,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 6
+     "endIndex": 11
     },
     "style": {
      "bold": true
@@ -9690,11 +10363,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -10135,11 +10808,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -10180,7 +10853,7 @@
    "insertText": {
     "objectId": "r0_0218",
     "insertionIndex": 0,
-    "text": "SUB_ON_NAVY\nDCE0E2\n濃紺の上の補足・フッター"
+    "text": "ON_INVERSE_MUTED\nDCE0E2\n濃紺の上の補足・フッター"
    }
   },
   {
@@ -10236,7 +10909,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 12
+     "endIndex": 17
     },
     "style": {
      "bold": true
@@ -10868,11 +11541,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -10913,7 +11586,7 @@
    "insertText": {
     "objectId": "r0_0234",
     "insertionIndex": 0,
-    "text": "ON_RED\nFFFFFF\nRED の塗りの上の文字"
+    "text": "ON_ACCENT\nFFFFFF\nACCENT の塗りの上の文字"
    }
   },
   {
@@ -10969,7 +11642,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 7
+     "endIndex": 10
     },
     "style": {
      "bold": true
@@ -11313,11 +11986,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -11358,7 +12031,7 @@
    "insertText": {
     "objectId": "r0_0244",
     "insertionIndex": 0,
-    "text": "RED_SOFT\nFFECE8\n小さな赤の札の地"
+    "text": "ACCENT_SOFT\nFFECE8\n小さな赤の札の地"
    }
   },
   {
@@ -11410,7 +12083,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 9
+     "endIndex": 12
     },
     "style": {
      "bold": true
@@ -11754,11 +12427,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -11799,7 +12472,7 @@
    "insertText": {
     "objectId": "r0_0254",
     "insertionIndex": 0,
-    "text": "STAGE_TEXT\n0B2026\n札の文字"
+    "text": "ON_STAGE\n0B2026\n札の文字"
    }
   },
   {
@@ -11855,7 +12528,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 11
+     "endIndex": 9
     },
     "style": {
      "bold": true
@@ -12199,11 +12872,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 1925726,
+       "magnitude": 1925700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 859536,
+       "magnitude": 859500,
        "unit": "EMU"
       }
      },
@@ -12244,7 +12917,7 @@
    "insertText": {
     "objectId": "r0_0264",
     "insertionIndex": 0,
-    "text": "DECOR\n6B8089\n章番号。部品が使う"
+    "text": "DECORATION\n6B8089\n章番号。部品が使う"
    }
   },
   {
@@ -12300,7 +12973,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
-     "endIndex": 6
+     "endIndex": 11
     },
     "style": {
      "bold": true
@@ -12316,11 +12989,11 @@
      "pageObjectId": "r0_0143",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -12408,6 +13081,383 @@
    }
   },
   {
+   "createShape": {
+    "objectId": "r0_0555",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0143",
+     "size": {
+      "width": {
+       "magnitude": 9994500,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 255900,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 457200,
+      "translateY": 6473952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0555",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0555",
+    "shapeProperties": {
+     "contentAlignment": "TOP"
+    },
+    "fields": "contentAlignment"
+   }
+  },
+  {
+   "insertText": {
+    "objectId": "r0_0555",
+    "insertionIndex": 0,
+    "text": "© Example"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0555",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontFamily": "Noto Sans JP",
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "bold": false,
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontFamily,fontSize,bold,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0555",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "alignment": "START",
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0143_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontSize,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0143_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0153",
+    "childrenObjectIds": [
+     "r0_0147",
+     "r0_0148",
+     "r0_0149",
+     "r0_0150",
+     "r0_0151",
+     "r0_0152"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0155",
+    "childrenObjectIds": [
+     "r0_0153",
+     "r0_0154"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0163",
+    "childrenObjectIds": [
+     "r0_0157",
+     "r0_0158",
+     "r0_0159",
+     "r0_0160",
+     "r0_0161",
+     "r0_0162"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0165",
+    "childrenObjectIds": [
+     "r0_0163",
+     "r0_0164"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0179",
+    "childrenObjectIds": [
+     "r0_0167",
+     "r0_0168",
+     "r0_0169",
+     "r0_0170",
+     "r0_0171",
+     "r0_0172",
+     "r0_0173",
+     "r0_0174",
+     "r0_0175",
+     "r0_0176",
+     "r0_0177",
+     "r0_0178"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0181",
+    "childrenObjectIds": [
+     "r0_0179",
+     "r0_0180"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0195",
+    "childrenObjectIds": [
+     "r0_0183",
+     "r0_0184",
+     "r0_0185",
+     "r0_0186",
+     "r0_0187",
+     "r0_0188",
+     "r0_0189",
+     "r0_0190",
+     "r0_0191",
+     "r0_0192",
+     "r0_0193",
+     "r0_0194"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0197",
+    "childrenObjectIds": [
+     "r0_0195",
+     "r0_0196"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0205",
+    "childrenObjectIds": [
+     "r0_0199",
+     "r0_0200",
+     "r0_0201",
+     "r0_0202",
+     "r0_0203",
+     "r0_0204"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0207",
+    "childrenObjectIds": [
+     "r0_0205",
+     "r0_0206"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0215",
+    "childrenObjectIds": [
+     "r0_0209",
+     "r0_0210",
+     "r0_0211",
+     "r0_0212",
+     "r0_0213",
+     "r0_0214"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0217",
+    "childrenObjectIds": [
+     "r0_0215",
+     "r0_0216"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0231",
+    "childrenObjectIds": [
+     "r0_0219",
+     "r0_0220",
+     "r0_0221",
+     "r0_0222",
+     "r0_0223",
+     "r0_0224",
+     "r0_0225",
+     "r0_0226",
+     "r0_0227",
+     "r0_0228",
+     "r0_0229",
+     "r0_0230"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0233",
+    "childrenObjectIds": [
+     "r0_0231",
+     "r0_0232"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0241",
+    "childrenObjectIds": [
+     "r0_0235",
+     "r0_0236",
+     "r0_0237",
+     "r0_0238",
+     "r0_0239",
+     "r0_0240"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0243",
+    "childrenObjectIds": [
+     "r0_0241",
+     "r0_0242"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0251",
+    "childrenObjectIds": [
+     "r0_0245",
+     "r0_0246",
+     "r0_0247",
+     "r0_0248",
+     "r0_0249",
+     "r0_0250"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0253",
+    "childrenObjectIds": [
+     "r0_0251",
+     "r0_0252"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0261",
+    "childrenObjectIds": [
+     "r0_0255",
+     "r0_0256",
+     "r0_0257",
+     "r0_0258",
+     "r0_0259",
+     "r0_0260"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0263",
+    "childrenObjectIds": [
+     "r0_0261",
+     "r0_0262"
+    ]
+   }
+  },
+  {
    "createSlide": {
     "objectId": "r0_0266",
     "slideLayoutReference": {
@@ -12446,7 +13496,7 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
@@ -12545,11 +13595,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 310896,
+       "magnitude": 310800,
        "unit": "EMU"
       }
      },
@@ -13264,11 +14314,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 295656,
+       "magnitude": 295800,
        "unit": "EMU"
       }
      },
@@ -13363,7 +14413,7 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
@@ -13525,11 +14575,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 5591556,
+       "magnitude": 5591700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 594360,
+       "magnitude": 594300,
        "unit": "EMU"
       }
      },
@@ -13570,7 +14620,7 @@
    "insertText": {
     "objectId": "r0_0287",
     "insertionIndex": 0,
-    "text": "32%  数字 32pt・単位 16pt。赤にするなら RED"
+    "text": "32%  数字 32pt・単位 16pt。赤にするなら ACCENT"
    }
   },
   {
@@ -13672,7 +14722,7 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 3,
-     "endIndex": 31
+     "endIndex": 34
     },
     "style": {
      "foregroundColor": {
@@ -13996,11 +15046,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 548640,
+       "magnitude": 548700,
        "unit": "EMU"
       }
      },
@@ -14377,11 +15427,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       }
      },
@@ -14744,11 +15794,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       }
      },
@@ -15111,11 +16161,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       }
      },
@@ -15502,11 +16552,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       }
      },
@@ -15645,11 +16695,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 365760,
+       "magnitude": 365700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -15792,11 +16842,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 420624,
+       "magnitude": 420600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 329184,
+       "magnitude": 329100,
        "unit": "EMU"
       }
      },
@@ -15939,11 +16989,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 530352,
+       "magnitude": 530400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 438912,
+       "magnitude": 438900,
        "unit": "EMU"
       }
      },
@@ -16517,7 +17567,7 @@
      "columnIndex": 0
     },
     "insertionIndex": 0,
-    "text": "NAVY"
+    "text": "INVERSE"
    }
   },
   {
@@ -16645,7 +17695,7 @@
      "columnIndex": 0
     },
     "insertionIndex": 0,
-    "text": "HEAD"
+    "text": "HEADING"
    }
   },
   {
@@ -16773,7 +17823,7 @@
      "columnIndex": 0
     },
     "insertionIndex": 0,
-    "text": "SUB"
+    "text": "MUTED"
    }
   },
   {
@@ -16901,7 +17951,7 @@
      "columnIndex": 0
     },
     "insertionIndex": 0,
-    "text": "RED_TEXT"
+    "text": "ACCENT_TEXT"
    }
   },
   {
@@ -17029,7 +18079,7 @@
      "columnIndex": 0
     },
     "insertionIndex": 0,
-    "text": "RED"
+    "text": "ACCENT"
    }
   },
   {
@@ -18157,11 +19207,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 2194560,
+       "magnitude": 2194500,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       }
      },
@@ -18836,11 +19886,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 2194560,
+       "magnitude": 2194500,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       }
      },
@@ -19289,11 +20339,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 10817352,
+       "magnitude": 10817400,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 786384,
+       "magnitude": 786300,
        "unit": "EMU"
       }
      },
@@ -19334,7 +20384,7 @@
    "insertText": {
     "objectId": "r0_0396",
     "insertionIndex": 0,
-    "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の SUB_ON_NAVY。下端は 6.60 in に固定。"
+    "text": "結論バンド: 言いたいことを 1 文（13pt 太字）\n補足は 11pt の ON_INVERSE_MUTED。下端は 6.60 in に固定。"
    }
   },
   {
@@ -19408,13 +20458,9 @@
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 27,
-     "endIndex": 67
+     "endIndex": 72
     },
     "style": {
-     "fontSize": {
-      "magnitude": 11,
-      "unit": "PT"
-     },
      "foregroundColor": {
       "opaqueColor": {
        "rgbColor": {
@@ -19425,7 +20471,7 @@
       }
      }
     },
-    "fields": "fontSize,foregroundColor"
+    "fields": "foregroundColor"
    }
   },
   {
@@ -19436,11 +20482,11 @@
      "pageObjectId": "r0_0266",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -19550,6 +20596,453 @@
    }
   },
   {
+   "createShape": {
+    "objectId": "r0_0556",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0266",
+     "size": {
+      "width": {
+       "magnitude": 9994500,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 255900,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 457200,
+      "translateY": 6473952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0556",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0556",
+    "shapeProperties": {
+     "contentAlignment": "TOP"
+    },
+    "fields": "contentAlignment"
+   }
+  },
+  {
+   "insertText": {
+    "objectId": "r0_0556",
+    "insertionIndex": 0,
+    "text": "© Example"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0556",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontFamily": "Noto Sans JP",
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "bold": false,
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontFamily,fontSize,bold,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0556",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "alignment": "START",
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0266_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontSize,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0266_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0397",
+    "textRange": {
+     "type": "FIXED_RANGE",
+     "startIndex": 43,
+     "endIndex": 51
+    },
+    "style": {
+     "link": {
+      "pageObjectId": "r0_0021"
+     },
+     "underline": true,
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "link,underline,foregroundColor"
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0281",
+    "childrenObjectIds": [
+     "r0_0269",
+     "r0_0270",
+     "r0_0271",
+     "r0_0272",
+     "r0_0273",
+     "r0_0274",
+     "r0_0275",
+     "r0_0276",
+     "r0_0277",
+     "r0_0278",
+     "r0_0279",
+     "r0_0280"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0283",
+    "childrenObjectIds": [
+     "r0_0281",
+     "r0_0282"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0286",
+    "childrenObjectIds": [
+     "r0_0283",
+     "r0_0284",
+     "r0_0285"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0294",
+    "childrenObjectIds": [
+     "r0_0288",
+     "r0_0289",
+     "r0_0290",
+     "r0_0291",
+     "r0_0292",
+     "r0_0293"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0296",
+    "childrenObjectIds": [
+     "r0_0294",
+     "r0_0295"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0298",
+    "childrenObjectIds": [
+     "r0_0296",
+     "r0_0297"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0305",
+    "childrenObjectIds": [
+     "r0_0299",
+     "r0_0300",
+     "r0_0301",
+     "r0_0302",
+     "r0_0303",
+     "r0_0304"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0307",
+    "childrenObjectIds": [
+     "r0_0305",
+     "r0_0306"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0314",
+    "childrenObjectIds": [
+     "r0_0308",
+     "r0_0309",
+     "r0_0310",
+     "r0_0311",
+     "r0_0312",
+     "r0_0313"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0316",
+    "childrenObjectIds": [
+     "r0_0314",
+     "r0_0315"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0323",
+    "childrenObjectIds": [
+     "r0_0317",
+     "r0_0318",
+     "r0_0319",
+     "r0_0320",
+     "r0_0321",
+     "r0_0322"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0325",
+    "childrenObjectIds": [
+     "r0_0323",
+     "r0_0324"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0332",
+    "childrenObjectIds": [
+     "r0_0326",
+     "r0_0327",
+     "r0_0328",
+     "r0_0329",
+     "r0_0330",
+     "r0_0331"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0334",
+    "childrenObjectIds": [
+     "r0_0332",
+     "r0_0333"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0337",
+    "childrenObjectIds": [
+     "r0_0335",
+     "r0_0336"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0340",
+    "childrenObjectIds": [
+     "r0_0338",
+     "r0_0339"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0343",
+    "childrenObjectIds": [
+     "r0_0341",
+     "r0_0342"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0353",
+    "childrenObjectIds": [
+     "r0_0345",
+     "r0_0346",
+     "r0_0347",
+     "r0_0348",
+     "r0_0349",
+     "r0_0350",
+     "r0_0351",
+     "r0_0352"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0355",
+    "childrenObjectIds": [
+     "r0_0353",
+     "r0_0354"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0368",
+    "childrenObjectIds": [
+     "r0_0356",
+     "r0_0357",
+     "r0_0358",
+     "r0_0359",
+     "r0_0360",
+     "r0_0361",
+     "r0_0362",
+     "r0_0363",
+     "r0_0364",
+     "r0_0365",
+     "r0_0366",
+     "r0_0367"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0370",
+    "childrenObjectIds": [
+     "r0_0368",
+     "r0_0369"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0383",
+    "childrenObjectIds": [
+     "r0_0371",
+     "r0_0372",
+     "r0_0373",
+     "r0_0374",
+     "r0_0375",
+     "r0_0376",
+     "r0_0377",
+     "r0_0378",
+     "r0_0379",
+     "r0_0380",
+     "r0_0381",
+     "r0_0382"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0385",
+    "childrenObjectIds": [
+     "r0_0383",
+     "r0_0384"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0393",
+    "childrenObjectIds": [
+     "r0_0387",
+     "r0_0388",
+     "r0_0389",
+     "r0_0390",
+     "r0_0391",
+     "r0_0392"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0395",
+    "childrenObjectIds": [
+     "r0_0393",
+     "r0_0394"
+    ]
+   }
+  },
+  {
    "createSlide": {
     "objectId": "r0_0398",
     "slideLayoutReference": {
@@ -19588,7 +21081,7 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
@@ -19687,11 +21180,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 310896,
+       "magnitude": 310800,
        "unit": "EMU"
       }
      },
@@ -20406,11 +21899,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 295656,
+       "magnitude": 295800,
        "unit": "EMU"
       }
      },
@@ -20505,11 +21998,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 3224784,
+       "magnitude": 3224700,
        "unit": "EMU"
       }
      },
@@ -21280,11 +22773,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 295656,
+       "magnitude": 295800,
        "unit": "EMU"
       }
      },
@@ -21379,7 +22872,7 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
@@ -21934,11 +23427,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 310896,
+       "magnitude": 310800,
        "unit": "EMU"
       }
      },
@@ -22297,11 +23790,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 2411730,
+       "magnitude": 2411700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       }
      },
@@ -22664,11 +24157,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 2411730,
+       "magnitude": 2411700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 731520,
+       "magnitude": 731400,
        "unit": "EMU"
       }
      },
@@ -23815,11 +25308,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5042916,
+       "magnitude": 5043000,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 295656,
+       "magnitude": 295800,
        "unit": "EMU"
       }
      },
@@ -23914,11 +25407,11 @@
      "pageObjectId": "r0_0398",
      "size": {
       "width": {
-       "magnitude": 5042916,
+       "magnitude": 5043000,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 435864,
+       "magnitude": 435900,
        "unit": "EMU"
       }
      },
@@ -24010,6 +25503,351 @@
    }
   },
   {
+   "createShape": {
+    "objectId": "r0_0557",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0398",
+     "size": {
+      "width": {
+       "magnitude": 9994500,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 255900,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 457200,
+      "translateY": 6473952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0557",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0557",
+    "shapeProperties": {
+     "contentAlignment": "TOP"
+    },
+    "fields": "contentAlignment"
+   }
+  },
+  {
+   "insertText": {
+    "objectId": "r0_0557",
+    "insertionIndex": 0,
+    "text": "© Example"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0557",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontFamily": "Noto Sans JP",
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "bold": false,
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontFamily,fontSize,bold,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0557",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "alignment": "START",
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "updateTextStyle": {
+    "objectId": "r0_0398_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "fontSize": {
+      "magnitude": 9,
+      "unit": "PT"
+     },
+     "foregroundColor": {
+      "opaqueColor": {
+       "themeColor": "ACCENT5"
+      }
+     }
+    },
+    "fields": "fontSize,foregroundColor"
+   }
+  },
+  {
+   "updateParagraphStyle": {
+    "objectId": "r0_0398_n",
+    "textRange": {
+     "type": "ALL"
+    },
+    "style": {
+     "lineSpacing": 100,
+     "spaceAbove": {
+      "magnitude": 0,
+      "unit": "PT"
+     },
+     "spaceBelow": {
+      "magnitude": 0,
+      "unit": "PT"
+     }
+    },
+    "fields": "lineSpacing,spaceAbove,spaceBelow"
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0413",
+    "childrenObjectIds": [
+     "r0_0401",
+     "r0_0402",
+     "r0_0403",
+     "r0_0404",
+     "r0_0405",
+     "r0_0406",
+     "r0_0407",
+     "r0_0408",
+     "r0_0409",
+     "r0_0410",
+     "r0_0411",
+     "r0_0412"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0415",
+    "childrenObjectIds": [
+     "r0_0413",
+     "r0_0414"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0418",
+    "childrenObjectIds": [
+     "r0_0415",
+     "r0_0416",
+     "r0_0417"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0431",
+    "childrenObjectIds": [
+     "r0_0419",
+     "r0_0420",
+     "r0_0421",
+     "r0_0422",
+     "r0_0423",
+     "r0_0424",
+     "r0_0425",
+     "r0_0426",
+     "r0_0427",
+     "r0_0428",
+     "r0_0429",
+     "r0_0430"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0433",
+    "childrenObjectIds": [
+     "r0_0431",
+     "r0_0432"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0436",
+    "childrenObjectIds": [
+     "r0_0433",
+     "r0_0434",
+     "r0_0435"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0445",
+    "childrenObjectIds": [
+     "r0_0437",
+     "r0_0438",
+     "r0_0439",
+     "r0_0440",
+     "r0_0441",
+     "r0_0442",
+     "r0_0443",
+     "r0_0444"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0447",
+    "childrenObjectIds": [
+     "r0_0445",
+     "r0_0446"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0455",
+    "childrenObjectIds": [
+     "r0_0449",
+     "r0_0450",
+     "r0_0451",
+     "r0_0452",
+     "r0_0453",
+     "r0_0454"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0457",
+    "childrenObjectIds": [
+     "r0_0455",
+     "r0_0456"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0464",
+    "childrenObjectIds": [
+     "r0_0458",
+     "r0_0459",
+     "r0_0460",
+     "r0_0461",
+     "r0_0462",
+     "r0_0463"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0466",
+    "childrenObjectIds": [
+     "r0_0464",
+     "r0_0465"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0475",
+    "childrenObjectIds": [
+     "r0_0467",
+     "r0_0468",
+     "r0_0469",
+     "r0_0470",
+     "r0_0471",
+     "r0_0472",
+     "r0_0473",
+     "r0_0474"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0477",
+    "childrenObjectIds": [
+     "r0_0475",
+     "r0_0476"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0490",
+    "childrenObjectIds": [
+     "r0_0478",
+     "r0_0479",
+     "r0_0480",
+     "r0_0481",
+     "r0_0482",
+     "r0_0483",
+     "r0_0484",
+     "r0_0485",
+     "r0_0486",
+     "r0_0487",
+     "r0_0488",
+     "r0_0489"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0492",
+    "childrenObjectIds": [
+     "r0_0490",
+     "r0_0491"
+    ]
+   }
+  },
+  {
+   "groupObjects": {
+    "groupObjectId": "r0_0495",
+    "childrenObjectIds": [
+     "r0_0492",
+     "r0_0493",
+     "r0_0494"
+    ]
+   }
+  },
+  {
    "createSlide": {
     "objectId": "r0_0496",
     "slideLayoutReference": {
@@ -24048,7 +25886,7 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
@@ -24147,11 +25985,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 310896,
+       "magnitude": 310800,
        "unit": "EMU"
       }
      },
@@ -24866,11 +26704,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 295656,
+       "magnitude": 295800,
        "unit": "EMU"
       }
      },
@@ -24965,11 +26803,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 5262372,
+       "magnitude": 5262300,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 838962,
+       "magnitude": 839100,
        "unit": "EMU"
       }
      },
@@ -25998,11 +27836,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 5408676,
+       "magnitude": 5408700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 274320,
+       "magnitude": 274200,
        "unit": "EMU"
       }
      },
@@ -26241,11 +28079,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 5225796,
+       "magnitude": 5225700,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 1143762,
+       "magnitude": 1143900,
        "unit": "EMU"
       }
      },
@@ -26409,11 +28247,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 594360,
+       "magnitude": 594300,
        "unit": "EMU"
       }
      },
@@ -26508,11 +28346,11 @@
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 11274552,
+       "magnitude": 11274600,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 411480,
+       "magnitude": 411600,
        "unit": "EMU"
       }
      },
@@ -26601,823 +28439,17 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0552",
-    "shapeType": "RECTANGLE",
-    "elementProperties": {
-     "pageObjectId": "r0_0001",
-     "size": {
-      "width": {
-       "magnitude": 9994392,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 256032,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 457200,
-      "translateY": 6473952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0552",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0552",
-    "shapeProperties": {
-     "contentAlignment": "TOP"
-    },
-    "fields": "contentAlignment"
-   }
-  },
-  {
-   "insertText": {
-    "objectId": "r0_0552",
-    "insertionIndex": 0,
-    "text": "© Example"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0552",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontFamily": "Noto Sans JP",
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "bold": false,
-     "foregroundColor": {
-      "opaqueColor": {
-       "rgbColor": {
-        "red": 0.8627450980392157,
-        "green": 0.8784313725490196,
-        "blue": 0.8862745098039215
-       }
-      }
-     }
-    },
-    "fields": "fontFamily,fontSize,bold,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0552",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "alignment": "START",
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0553",
-    "shapeType": "RECTANGLE",
-    "elementProperties": {
-     "pageObjectId": "r0_0006",
-     "size": {
-      "width": {
-       "magnitude": 9994392,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 256032,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 457200,
-      "translateY": 6473952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0553",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0553",
-    "shapeProperties": {
-     "contentAlignment": "TOP"
-    },
-    "fields": "contentAlignment"
-   }
-  },
-  {
-   "insertText": {
-    "objectId": "r0_0553",
-    "insertionIndex": 0,
-    "text": "© Example"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0553",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontFamily": "Noto Sans JP",
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "bold": false,
-     "foregroundColor": {
-      "opaqueColor": {
-       "rgbColor": {
-        "red": 0.8627450980392157,
-        "green": 0.8784313725490196,
-        "blue": 0.8862745098039215
-       }
-      }
-     }
-    },
-    "fields": "fontFamily,fontSize,bold,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0553",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "alignment": "START",
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0006_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "foregroundColor": {
-      "opaqueColor": {
-       "rgbColor": {
-        "red": 0.8627450980392157,
-        "green": 0.8784313725490196,
-        "blue": 0.8862745098039215
-       }
-      }
-     }
-    },
-    "fields": "fontSize,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0006_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0554",
-    "shapeType": "RECTANGLE",
-    "elementProperties": {
-     "pageObjectId": "r0_0021",
-     "size": {
-      "width": {
-       "magnitude": 9994392,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 256032,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 457200,
-      "translateY": 6473952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0554",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0554",
-    "shapeProperties": {
-     "contentAlignment": "TOP"
-    },
-    "fields": "contentAlignment"
-   }
-  },
-  {
-   "insertText": {
-    "objectId": "r0_0554",
-    "insertionIndex": 0,
-    "text": "© Example"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0554",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontFamily": "Noto Sans JP",
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "bold": false,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontFamily,fontSize,bold,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0554",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "alignment": "START",
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0021_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontSize,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0021_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0555",
-    "shapeType": "RECTANGLE",
-    "elementProperties": {
-     "pageObjectId": "r0_0143",
-     "size": {
-      "width": {
-       "magnitude": 9994392,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 256032,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 457200,
-      "translateY": 6473952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0555",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0555",
-    "shapeProperties": {
-     "contentAlignment": "TOP"
-    },
-    "fields": "contentAlignment"
-   }
-  },
-  {
-   "insertText": {
-    "objectId": "r0_0555",
-    "insertionIndex": 0,
-    "text": "© Example"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0555",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontFamily": "Noto Sans JP",
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "bold": false,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontFamily,fontSize,bold,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0555",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "alignment": "START",
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0143_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontSize,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0143_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0556",
-    "shapeType": "RECTANGLE",
-    "elementProperties": {
-     "pageObjectId": "r0_0266",
-     "size": {
-      "width": {
-       "magnitude": 9994392,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 256032,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 457200,
-      "translateY": 6473952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0556",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0556",
-    "shapeProperties": {
-     "contentAlignment": "TOP"
-    },
-    "fields": "contentAlignment"
-   }
-  },
-  {
-   "insertText": {
-    "objectId": "r0_0556",
-    "insertionIndex": 0,
-    "text": "© Example"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0556",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontFamily": "Noto Sans JP",
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "bold": false,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontFamily,fontSize,bold,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0556",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "alignment": "START",
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0266_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontSize,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0266_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0557",
-    "shapeType": "RECTANGLE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 9994392,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 256032,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 457200,
-      "translateY": 6473952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0557",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0557",
-    "shapeProperties": {
-     "contentAlignment": "TOP"
-    },
-    "fields": "contentAlignment"
-   }
-  },
-  {
-   "insertText": {
-    "objectId": "r0_0557",
-    "insertionIndex": 0,
-    "text": "© Example"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0557",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontFamily": "Noto Sans JP",
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "bold": false,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontFamily,fontSize,bold,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0557",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "alignment": "START",
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "alignment,lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0398_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "fontSize": {
-      "magnitude": 9,
-      "unit": "PT"
-     },
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     }
-    },
-    "fields": "fontSize,foregroundColor"
-   }
-  },
-  {
-   "updateParagraphStyle": {
-    "objectId": "r0_0398_n",
-    "textRange": {
-     "type": "ALL"
-    },
-    "style": {
-     "lineSpacing": 100,
-     "spaceAbove": {
-      "magnitude": 0,
-      "unit": "PT"
-     },
-     "spaceBelow": {
-      "magnitude": 0,
-      "unit": "PT"
-     }
-    },
-    "fields": "lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "createShape": {
     "objectId": "r0_0558",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0496",
      "size": {
       "width": {
-       "magnitude": 9994392,
+       "magnitude": 9994500,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 256032,
+       "magnitude": 255900,
        "unit": "EMU"
       }
      },
@@ -27542,1037 +28574,6 @@
      }
     },
     "fields": "lineSpacing,spaceAbove,spaceBelow"
-   }
-  },
-  {
-   "updateTextStyle": {
-    "objectId": "r0_0397",
-    "textRange": {
-     "type": "FIXED_RANGE",
-     "startIndex": 43,
-     "endIndex": 51
-    },
-    "style": {
-     "underline": true,
-     "foregroundColor": {
-      "opaqueColor": {
-       "themeColor": "ACCENT5"
-      }
-     },
-     "link": {
-      "pageObjectId": "r0_0021"
-     }
-    },
-    "fields": "link,underline,foregroundColor"
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0016",
-    "childrenObjectIds": [
-     "r0_0010",
-     "r0_0011",
-     "r0_0012",
-     "r0_0013",
-     "r0_0014",
-     "r0_0015"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0018",
-    "childrenObjectIds": [
-     "r0_0016",
-     "r0_0017"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0020",
-    "childrenObjectIds": [
-     "r0_0018",
-     "r0_0019"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0031",
-    "childrenObjectIds": [
-     "r0_0025",
-     "r0_0026",
-     "r0_0027",
-     "r0_0028",
-     "r0_0029",
-     "r0_0030"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0033",
-    "childrenObjectIds": [
-     "r0_0031",
-     "r0_0032"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0047",
-    "childrenObjectIds": [
-     "r0_0035",
-     "r0_0036",
-     "r0_0037",
-     "r0_0038",
-     "r0_0039",
-     "r0_0040",
-     "r0_0041",
-     "r0_0042",
-     "r0_0043",
-     "r0_0044",
-     "r0_0045",
-     "r0_0046"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0049",
-    "childrenObjectIds": [
-     "r0_0047",
-     "r0_0048"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0057",
-    "childrenObjectIds": [
-     "r0_0051",
-     "r0_0052",
-     "r0_0053",
-     "r0_0054",
-     "r0_0055",
-     "r0_0056"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0059",
-    "childrenObjectIds": [
-     "r0_0057",
-     "r0_0058"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0067",
-    "childrenObjectIds": [
-     "r0_0061",
-     "r0_0062",
-     "r0_0063",
-     "r0_0064",
-     "r0_0065",
-     "r0_0066"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0069",
-    "childrenObjectIds": [
-     "r0_0067",
-     "r0_0068"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0077",
-    "childrenObjectIds": [
-     "r0_0071",
-     "r0_0072",
-     "r0_0073",
-     "r0_0074",
-     "r0_0075",
-     "r0_0076"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0079",
-    "childrenObjectIds": [
-     "r0_0077",
-     "r0_0078"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0087",
-    "childrenObjectIds": [
-     "r0_0081",
-     "r0_0082",
-     "r0_0083",
-     "r0_0084",
-     "r0_0085",
-     "r0_0086"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0089",
-    "childrenObjectIds": [
-     "r0_0087",
-     "r0_0088"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0097",
-    "childrenObjectIds": [
-     "r0_0091",
-     "r0_0092",
-     "r0_0093",
-     "r0_0094",
-     "r0_0095",
-     "r0_0096"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0099",
-    "childrenObjectIds": [
-     "r0_0097",
-     "r0_0098"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0107",
-    "childrenObjectIds": [
-     "r0_0101",
-     "r0_0102",
-     "r0_0103",
-     "r0_0104",
-     "r0_0105",
-     "r0_0106"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0109",
-    "childrenObjectIds": [
-     "r0_0107",
-     "r0_0108"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0117",
-    "childrenObjectIds": [
-     "r0_0111",
-     "r0_0112",
-     "r0_0113",
-     "r0_0114",
-     "r0_0115",
-     "r0_0116"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0119",
-    "childrenObjectIds": [
-     "r0_0117",
-     "r0_0118"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0127",
-    "childrenObjectIds": [
-     "r0_0121",
-     "r0_0122",
-     "r0_0123",
-     "r0_0124",
-     "r0_0125",
-     "r0_0126"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0129",
-    "childrenObjectIds": [
-     "r0_0127",
-     "r0_0128"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0137",
-    "childrenObjectIds": [
-     "r0_0131",
-     "r0_0132",
-     "r0_0133",
-     "r0_0134",
-     "r0_0135",
-     "r0_0136"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0139",
-    "childrenObjectIds": [
-     "r0_0137",
-     "r0_0138"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0153",
-    "childrenObjectIds": [
-     "r0_0147",
-     "r0_0148",
-     "r0_0149",
-     "r0_0150",
-     "r0_0151",
-     "r0_0152"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0155",
-    "childrenObjectIds": [
-     "r0_0153",
-     "r0_0154"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0163",
-    "childrenObjectIds": [
-     "r0_0157",
-     "r0_0158",
-     "r0_0159",
-     "r0_0160",
-     "r0_0161",
-     "r0_0162"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0165",
-    "childrenObjectIds": [
-     "r0_0163",
-     "r0_0164"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0179",
-    "childrenObjectIds": [
-     "r0_0167",
-     "r0_0168",
-     "r0_0169",
-     "r0_0170",
-     "r0_0171",
-     "r0_0172",
-     "r0_0173",
-     "r0_0174",
-     "r0_0175",
-     "r0_0176",
-     "r0_0177",
-     "r0_0178"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0181",
-    "childrenObjectIds": [
-     "r0_0179",
-     "r0_0180"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0195",
-    "childrenObjectIds": [
-     "r0_0183",
-     "r0_0184",
-     "r0_0185",
-     "r0_0186",
-     "r0_0187",
-     "r0_0188",
-     "r0_0189",
-     "r0_0190",
-     "r0_0191",
-     "r0_0192",
-     "r0_0193",
-     "r0_0194"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0197",
-    "childrenObjectIds": [
-     "r0_0195",
-     "r0_0196"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0205",
-    "childrenObjectIds": [
-     "r0_0199",
-     "r0_0200",
-     "r0_0201",
-     "r0_0202",
-     "r0_0203",
-     "r0_0204"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0207",
-    "childrenObjectIds": [
-     "r0_0205",
-     "r0_0206"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0215",
-    "childrenObjectIds": [
-     "r0_0209",
-     "r0_0210",
-     "r0_0211",
-     "r0_0212",
-     "r0_0213",
-     "r0_0214"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0217",
-    "childrenObjectIds": [
-     "r0_0215",
-     "r0_0216"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0231",
-    "childrenObjectIds": [
-     "r0_0219",
-     "r0_0220",
-     "r0_0221",
-     "r0_0222",
-     "r0_0223",
-     "r0_0224",
-     "r0_0225",
-     "r0_0226",
-     "r0_0227",
-     "r0_0228",
-     "r0_0229",
-     "r0_0230"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0233",
-    "childrenObjectIds": [
-     "r0_0231",
-     "r0_0232"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0241",
-    "childrenObjectIds": [
-     "r0_0235",
-     "r0_0236",
-     "r0_0237",
-     "r0_0238",
-     "r0_0239",
-     "r0_0240"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0243",
-    "childrenObjectIds": [
-     "r0_0241",
-     "r0_0242"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0251",
-    "childrenObjectIds": [
-     "r0_0245",
-     "r0_0246",
-     "r0_0247",
-     "r0_0248",
-     "r0_0249",
-     "r0_0250"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0253",
-    "childrenObjectIds": [
-     "r0_0251",
-     "r0_0252"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0261",
-    "childrenObjectIds": [
-     "r0_0255",
-     "r0_0256",
-     "r0_0257",
-     "r0_0258",
-     "r0_0259",
-     "r0_0260"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0263",
-    "childrenObjectIds": [
-     "r0_0261",
-     "r0_0262"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0281",
-    "childrenObjectIds": [
-     "r0_0269",
-     "r0_0270",
-     "r0_0271",
-     "r0_0272",
-     "r0_0273",
-     "r0_0274",
-     "r0_0275",
-     "r0_0276",
-     "r0_0277",
-     "r0_0278",
-     "r0_0279",
-     "r0_0280"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0283",
-    "childrenObjectIds": [
-     "r0_0281",
-     "r0_0282"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0286",
-    "childrenObjectIds": [
-     "r0_0283",
-     "r0_0284",
-     "r0_0285"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0294",
-    "childrenObjectIds": [
-     "r0_0288",
-     "r0_0289",
-     "r0_0290",
-     "r0_0291",
-     "r0_0292",
-     "r0_0293"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0296",
-    "childrenObjectIds": [
-     "r0_0294",
-     "r0_0295"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0298",
-    "childrenObjectIds": [
-     "r0_0296",
-     "r0_0297"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0305",
-    "childrenObjectIds": [
-     "r0_0299",
-     "r0_0300",
-     "r0_0301",
-     "r0_0302",
-     "r0_0303",
-     "r0_0304"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0307",
-    "childrenObjectIds": [
-     "r0_0305",
-     "r0_0306"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0314",
-    "childrenObjectIds": [
-     "r0_0308",
-     "r0_0309",
-     "r0_0310",
-     "r0_0311",
-     "r0_0312",
-     "r0_0313"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0316",
-    "childrenObjectIds": [
-     "r0_0314",
-     "r0_0315"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0323",
-    "childrenObjectIds": [
-     "r0_0317",
-     "r0_0318",
-     "r0_0319",
-     "r0_0320",
-     "r0_0321",
-     "r0_0322"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0325",
-    "childrenObjectIds": [
-     "r0_0323",
-     "r0_0324"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0332",
-    "childrenObjectIds": [
-     "r0_0326",
-     "r0_0327",
-     "r0_0328",
-     "r0_0329",
-     "r0_0330",
-     "r0_0331"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0334",
-    "childrenObjectIds": [
-     "r0_0332",
-     "r0_0333"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0337",
-    "childrenObjectIds": [
-     "r0_0335",
-     "r0_0336"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0340",
-    "childrenObjectIds": [
-     "r0_0338",
-     "r0_0339"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0343",
-    "childrenObjectIds": [
-     "r0_0341",
-     "r0_0342"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0353",
-    "childrenObjectIds": [
-     "r0_0345",
-     "r0_0346",
-     "r0_0347",
-     "r0_0348",
-     "r0_0349",
-     "r0_0350",
-     "r0_0351",
-     "r0_0352"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0355",
-    "childrenObjectIds": [
-     "r0_0353",
-     "r0_0354"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0368",
-    "childrenObjectIds": [
-     "r0_0356",
-     "r0_0357",
-     "r0_0358",
-     "r0_0359",
-     "r0_0360",
-     "r0_0361",
-     "r0_0362",
-     "r0_0363",
-     "r0_0364",
-     "r0_0365",
-     "r0_0366",
-     "r0_0367"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0370",
-    "childrenObjectIds": [
-     "r0_0368",
-     "r0_0369"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0383",
-    "childrenObjectIds": [
-     "r0_0371",
-     "r0_0372",
-     "r0_0373",
-     "r0_0374",
-     "r0_0375",
-     "r0_0376",
-     "r0_0377",
-     "r0_0378",
-     "r0_0379",
-     "r0_0380",
-     "r0_0381",
-     "r0_0382"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0385",
-    "childrenObjectIds": [
-     "r0_0383",
-     "r0_0384"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0393",
-    "childrenObjectIds": [
-     "r0_0387",
-     "r0_0388",
-     "r0_0389",
-     "r0_0390",
-     "r0_0391",
-     "r0_0392"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0395",
-    "childrenObjectIds": [
-     "r0_0393",
-     "r0_0394"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0413",
-    "childrenObjectIds": [
-     "r0_0401",
-     "r0_0402",
-     "r0_0403",
-     "r0_0404",
-     "r0_0405",
-     "r0_0406",
-     "r0_0407",
-     "r0_0408",
-     "r0_0409",
-     "r0_0410",
-     "r0_0411",
-     "r0_0412"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0415",
-    "childrenObjectIds": [
-     "r0_0413",
-     "r0_0414"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0418",
-    "childrenObjectIds": [
-     "r0_0415",
-     "r0_0416",
-     "r0_0417"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0431",
-    "childrenObjectIds": [
-     "r0_0419",
-     "r0_0420",
-     "r0_0421",
-     "r0_0422",
-     "r0_0423",
-     "r0_0424",
-     "r0_0425",
-     "r0_0426",
-     "r0_0427",
-     "r0_0428",
-     "r0_0429",
-     "r0_0430"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0433",
-    "childrenObjectIds": [
-     "r0_0431",
-     "r0_0432"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0436",
-    "childrenObjectIds": [
-     "r0_0433",
-     "r0_0434",
-     "r0_0435"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0445",
-    "childrenObjectIds": [
-     "r0_0437",
-     "r0_0438",
-     "r0_0439",
-     "r0_0440",
-     "r0_0441",
-     "r0_0442",
-     "r0_0443",
-     "r0_0444"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0447",
-    "childrenObjectIds": [
-     "r0_0445",
-     "r0_0446"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0455",
-    "childrenObjectIds": [
-     "r0_0449",
-     "r0_0450",
-     "r0_0451",
-     "r0_0452",
-     "r0_0453",
-     "r0_0454"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0457",
-    "childrenObjectIds": [
-     "r0_0455",
-     "r0_0456"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0464",
-    "childrenObjectIds": [
-     "r0_0458",
-     "r0_0459",
-     "r0_0460",
-     "r0_0461",
-     "r0_0462",
-     "r0_0463"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0466",
-    "childrenObjectIds": [
-     "r0_0464",
-     "r0_0465"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0475",
-    "childrenObjectIds": [
-     "r0_0467",
-     "r0_0468",
-     "r0_0469",
-     "r0_0470",
-     "r0_0471",
-     "r0_0472",
-     "r0_0473",
-     "r0_0474"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0477",
-    "childrenObjectIds": [
-     "r0_0475",
-     "r0_0476"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0490",
-    "childrenObjectIds": [
-     "r0_0478",
-     "r0_0479",
-     "r0_0480",
-     "r0_0481",
-     "r0_0482",
-     "r0_0483",
-     "r0_0484",
-     "r0_0485",
-     "r0_0486",
-     "r0_0487",
-     "r0_0488",
-     "r0_0489"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0492",
-    "childrenObjectIds": [
-     "r0_0490",
-     "r0_0491"
-    ]
-   }
-  },
-  {
-   "groupObjects": {
-    "groupObjectId": "r0_0495",
-    "childrenObjectIds": [
-     "r0_0492",
-     "r0_0493",
-     "r0_0494"
-    ]
    }
   },
   {
@@ -28693,18 +28694,13 @@
      "r0_0548"
     ]
    }
-  },
-  {
-   "deleteObject": {
-    "objectId": "r0_0001_n"
-   }
   }
  ],
  "notes": {
-  "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（SUB_ON_NAVY）です。表紙にはページ番号を置きません。",
-  "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（SUB_ON_NAVY）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
-  "r0_0021": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BG は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
-  "r0_0143": "テーマ「navy」の、テーマに入れない 10 の色です。HEAD・CARD・SUB_ON_NAVY・ON_RED は、書かなければ NAVY・白・RULE・白と同じ色です。DECOR は章の扉が使い、ページには書きません。",
+  "r0_0001": "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。",
+  "r0_0006": "章の扉です。章番号は飾りの色ですが、濃紺の上で大きな文字の基準（3:1）に届く色にします。扉の中のブロックには、白と濃紺の上の補足の色（ON_INVERSE_MUTED）だけを載せます。濃紺の上の赤は、ブロックの上ではコントラストが届きません。",
+  "r0_0021": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
+  "r0_0143": "テーマ「navy」の、テーマに入れない 10 の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。DECORATION は章の扉が使い、ページには書きません。",
   "r0_0266": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
   "r0_0398": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。",
   "r0_0496": "書体の見本です。左は本文の書体で、和文、英文、太字の英文を並べています。右は等幅の書体で、=>・!==・>= が矢印や記号 1 字にならず、2・3 字のまま並ぶ（リガチャが出ない）かを見ます。下の大きな英文で、本文の書体の欧文の字形と幅を見ます。"

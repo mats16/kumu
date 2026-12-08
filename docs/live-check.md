@@ -17,10 +17,13 @@
 ### Google を呼ぶテスト（自動。明示したときだけ）
 
 ```sh
-KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/slides/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/cli/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/docs/test/live.test.ts
 ```
 
-`KUMU_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:
+値はテストで作るスライド・文書の保存先フォルダの ID だけを渡す。`https://drive.google.com/drive/folders/<ID>` の `<ID>` 部分で、URL 全体ではない。未設定時に Drive root を使うことはない。
+
+`KUMU_TEST_DRIVE_FOLDER_ID` がなければ Google を呼ぶテストをすべて飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:
 
 1. `new` で白紙のデッキを作って 21 ページを組み、画像を運ぶ仮のファイル（My Drive の直下の `tmp_images`）が残らない
 2. 変えていなければ `plan` が何も作り直さない
@@ -55,19 +58,19 @@ quota_project = "<ADC の quota_project_id>"
 S=<ai-desktools>/skills/build-slides/scripts
 B=(--copyright "© Example" --company Example --assets $PWD/fixtures/assets)
 # テンプレート
-bun packages/slides/src/cli.ts template navy --from-base --folder <フォルダ> "${B[@]}"
+bun packages/cli/src/slides.ts template navy --from-base --folder <フォルダ> "${B[@]}"
 (cd <作業場所> && DESK_CONFIG= python3 -I $S/template.py navy --from-base)
 # 見本を組む（Python は build/ に fixtures/parity を写して、その中で）
-bun packages/slides/src/cli.ts new <TS のテンプレート> <フォルダ> 20261203_parity-ts fixtures/parity/deck.json "${B[@]}"
+bun packages/cli/src/slides.ts new <TS のテンプレート> <フォルダ> 20261203_parity-ts fixtures/parity/deck.json "${B[@]}"
 (cd <作業場所>/build && DESK_CONFIG= python3 -I $S/build_slides.py new <フォルダ> 20261203_parity-py --theme navy)
 # 形（presentations.get）と Google の画像を比べる
 bun tools/live_compare.ts <Python のデッキ> <TS のデッキ> --out /tmp/compare
 # 片方で組んだデッキを、もう片方で plan する（更新は次の手順）
-bun packages/slides/src/cli.ts plan <Python のデッキ> fixtures/parity/deck.json "${B[@]}"
+bun packages/cli/src/slides.ts plan <Python のデッキ> fixtures/parity/deck.json "${B[@]}"
 (cd <作業場所>/build && DESK_CONFIG= python3 -I $S/build_slides.py plan <TS のデッキ>)
 ```
 
-`tools/live_compare.ts` は、ID の定義と参照（リストのキーも含む）、最上位の presentationId・revisionId・title、画像の一時 URL をそろえてから値で比べ、画像は画素で比べる。要素のアクセシビリティ用タイトル・本文・ノート・外部リンクはそのまま比べる。`packages/slides/test/google.test.ts` の見本のハッシュは、Python の `pages_of` を同じ作業場所で呼んで出した（`B.new_run = lambda: "r0"` のあと `B.deck_context`・`B.load_make`・`B.phrase_prefetch`・`B.Deck`・`B.resolved`・`B.pages_of`。`tools/export_google.py` と同じ流れ）。2026-12-03 から、このハッシュは TS の出力から書いた `fixtures/slides/parity.json` にある（docs/slides-text-shape-grouping.md）。
+`tools/live_compare.ts` は、ID の定義と参照（リストのキーも含む）、最上位の presentationId・revisionId・title、画像の一時 URL をそろえてから値で比べ、画像は画素で比べる。要素のアクセシビリティ用タイトル・本文・ノート・外部リンクはそのまま比べる。`packages/slides-google/test/google.test.ts` の見本のハッシュは、Python の `pages_of` を同じ作業場所で呼んで出した（`B.new_run = lambda: "r0"` のあと `B.deck_context`・`B.load_make`・`B.phrase_prefetch`・`B.Deck`・`B.resolved`・`B.pages_of`。`tools/export_google.py` と同じ流れ）。2026-12-03 から、このハッシュは TS の出力から書いた `fixtures/slides/parity.json` にある（docs/slides-text-shape-grouping.md）。
 
 #### Python で組んだデッキを TS で更新する
 
@@ -81,8 +84,8 @@ cp -R fixtures/parity/. "$CHECK/"
 
 snapshot() {
   bun --eval '
-    import { request, SLIDES, DRIVE } from "./packages/slides/src/google/request.ts";
-    import { noteText, revision, STAMP } from "./packages/slides/src/google/notes.ts";
+    import { request, SLIDES, DRIVE } from "./packages/slides-google/src/google/request.ts";
+    import { noteText, revision, STAMP } from "./packages/slides-google/src/google/notes.ts";
     const pid = process.argv[1];
     const p = await request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage))`);
     const f = await request("GET", `${DRIVE}/files/${pid}?fields=appProperties&supportsAllDrives=true`);
@@ -103,7 +106,7 @@ bun --eval '
     edit(p); writeFileSync(path, JSON.stringify(p));
   }
 ' "$CHECK"
-bun packages/slides/src/cli.ts build "$PY_DECK" "$CHECK/deck.json" "${B[@]}" > "$CHECK/result.json"
+bun packages/cli/src/slides.ts build "$PY_DECK" "$CHECK/deck.json" "${B[@]}" > "$CHECK/result.json"
 snapshot > "$CHECK/after.json"
 
 bun --eval '
@@ -135,8 +138,8 @@ cp "$CHECK/cards.json" "$CHECK/markup.json" "$PY_BUILD/"
 ### ブラウザー（手で）
 
 ```sh
-bun packages/slides/src/cli.ts html fixtures/parity/deck.json --out /tmp/view "${B[@]}"   # file:///tmp/view/index.html
-bun packages/slides/src/cli.ts serve /tmp/parity/deck.json --port 8765 "${B[@]}"          # 写した見本を直して確かめる
+bun packages/cli/src/slides.ts html fixtures/parity/deck.json --out /tmp/view "${B[@]}"   # file:///tmp/view/index.html
+bun packages/cli/src/slides.ts serve /tmp/parity/deck.json --port 8765 "${B[@]}"          # 写した見本を直して確かめる
 ```
 
 書体の欠落は、`--fonts` に書体のフォルダを写して 1 つを壊したファイルに替え、`html` を書き直して見た。
@@ -178,8 +181,8 @@ bun packages/slides/src/cli.ts serve /tmp/parity/deck.json --port 8765 "${B[@]}"
 
 ## 直したこと
 
-1. **箇条書きの字下げのハッシュ**（`packages/slides/src/google/pyjson.ts`）。Python の字下げは `pt(size * 1.3)`・`pt(size / 2)` で必ず float になり、14pt の箇条書き（`7.0`）を JS の数は `7` と書いていた。そのページのハッシュが Python と違い、Python が組んだデッキを TS で組むと、変えていないページを作り直していた。`indentStart`・`indentFirstLine` の `magnitude` を float として書く。`fixtures/` の出力は変わらない（見本に 2 で割り切れる大きさの箇条書きがなかった）。**直す前の TS で組んだデッキは、該当するページを次の `build` で一度だけ作り直す。**
-2. **API のエラーの出し方**（`packages/slides/src/cli.ts`）。Google が返したエラーを Bun のスタックトレースつきで出していた。Python と同じく、状態コード・URL・本文だけを出す。
+1. **箇条書きの字下げのハッシュ**（`packages/slides-google/src/google/pyjson.ts`）。Python の字下げは `pt(size * 1.3)`・`pt(size / 2)` で必ず float になり、14pt の箇条書き（`7.0`）を JS の数は `7` と書いていた。そのページのハッシュが Python と違い、Python が組んだデッキを TS で組むと、変えていないページを作り直していた。`indentStart`・`indentFirstLine` の `magnitude` を float として書く。`fixtures/` の出力は変わらない（見本に 2 で割り切れる大きさの箇条書きがなかった）。**直す前の TS で組んだデッキは、該当するページを次の `build` で一度だけ作り直す。**
+2. **API のエラーの出し方**（`packages/cli/src/slides.ts`）。Google が返したエラーを Bun のスタックトレースつきで出していた。Python と同じく、状態コード・URL・本文だけを出す。
 
 ## 残る差と、確かめていないこと
 

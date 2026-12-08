@@ -1,0 +1,18 @@
+{
+  "name": "@kumu/slides-core",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Browser-safe compile of declarative slide JSON into SceneDeck (no rendering, no Google)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mats16/kumu.git",
+    "directory": "packages/slides-core"
+  },
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*"
+  }
+}

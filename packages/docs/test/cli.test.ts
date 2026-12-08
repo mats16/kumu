@@ -4,14 +4,12 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { OdError } from "kumu-core/errors";
-import { net } from "kumu/google";
-import { main as kumu } from "../../slides/src/cli.ts";
+import { KumuError } from "@kumu/core/errors";
+import { main as kumu } from "@kumu/cli";
 import { isDoc, main, OPTIONS, USAGE } from "../src/cli.ts";
 import { fromMd, readMd } from "../src/md.ts";
 import { fakeApi } from "./fake.ts";
 
-const realNet = { ...net };
 const realPath = process.env.PATH;
 const realExitCode = process.exitCode;
 const work = () => mkdtempSync(join(tmpdir(), "kumu-docs-cli-"));
@@ -25,7 +23,6 @@ const quiet = async (f: () => Promise<number>): Promise<[number, string]> => {
   }
 };
 afterEach(() => {
-  Object.assign(net, realNet);
   process.env.PATH = realPath;
   process.exitCode = realExitCode;
 });
@@ -58,7 +55,7 @@ describe("CLI", () => {
     const d = work();
     writeFileSync(join(d, "doc.md"), "---\nname: x\n---\n表: 比較 {widths: 0 0}\n|a|b|\n|---|---|\n");
     const api = fakeApi();
-    await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"])).rejects.toThrow(OdError);
+    await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(KumuError);
     expect(api.calls).toEqual([]);
     rmSync(d, { recursive: true });
   });
@@ -67,7 +64,7 @@ describe("CLI", () => {
     const d = work();
     writeFileSync(join(d, "doc.md"), "---\nname: x\n---\n本文\n\n|---|---|\n");
     const api = fakeApi();
-    await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"])).rejects.toThrow("1 行以上・1 列以上");
+    await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow("1 行以上・1 列以上");
     expect(api.calls).toEqual([]);
     rmSync(d, { recursive: true });
   });
@@ -77,7 +74,7 @@ describe("CLI", () => {
     for (const width of ["1..5", "0", "0.001"]) {
       writeFileSync(join(d, "doc.md"), `---\nname: x\n---\n![図](https://example.com/x.png){width=${width}}\n`);
       const api = fakeApi();
-      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"])).rejects.toThrow(OdError);
+      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(KumuError);
       expect(api.calls).toEqual([]);
     }
     rmSync(d, { recursive: true });
@@ -96,7 +93,7 @@ describe("CLI", () => {
     for (const content of contents) {
       writeFileSync(join(d, "doc.md"), `---\nname: x\n---\n${content}\n`);
       const api = fakeApi();
-      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"])).rejects.toThrow(OdError);
+      await expect(main(["build", "doc1", join(d, "doc.md"), "--force", "--copyright", "© X"], api.client)).rejects.toThrow(KumuError);
       expect(api.calls).toEqual([]);
     }
     rmSync(d, { recursive: true });
@@ -128,9 +125,9 @@ describe("CLI", () => {
     const d = work();
     writeFileSync(join(d, "doc.md"), "---\napiVersion: docs/v1\nname: x\n---\n本文\n");
     writeFileSync(join(d, "plain.md"), "---\nname: x\n---\n本文\n");
-    fakeApi();
-    await expect(kumu(["new", "folder", "x", join(d, "doc.md"), "--copyright", "© X"])).rejects.toThrow("YYYYMMDD_"); // kumu-docs の new（引数 3 つ）として止まる
-    await expect(kumu(["build", "doc1", join(d, "plain.md")])).rejects.toThrow("apiVersion: docs/v1 がない");
+    const api = fakeApi();
+    await expect(kumu(["new", "folder", "x", join(d, "doc.md"), "--copyright", "© X"], api.client)).rejects.toThrow("YYYYMMDD_"); // kumu-docs の new（引数 3 つ）として止まる
+    await expect(kumu(["build", "doc1", join(d, "plain.md")], api.client)).rejects.toThrow("apiVersion: docs/v1 がない");
     rmSync(d, { recursive: true });
   });
 
@@ -143,13 +140,13 @@ describe("CLI", () => {
       writeFileSync("plain.md", "---\nname: 別の入力\n---\n本文\n");
       const api = fakeApi({ get: (u) => u.includes("/files?") ? { id: "made" } : undefined });
       const [, out] = await quiet(async () => {
-        await kumu(["new", "folder", "20261204_notes.md", "input.md", "--copyright", "© X"]);
+        await kumu(["new", "folder", "20261204_notes.md", "input.md", "--copyright", "© X"], api.client);
         return 0;
       });
       expect(JSON.parse(out).documentId).toBe("made");
       expect(api.calls.some((c) => c.method === "POST" && c.body?.name === "20261204_notes.md")).toBe(true);
       for (const cmd of ["build", "check"]) {
-        await expect(kumu([cmd, "input.md", "plain.md"])).rejects.toThrow("plain.md の頭に apiVersion: docs/v1 がない");
+        await expect(kumu([cmd, "input.md", "plain.md"], api.client)).rejects.toThrow("plain.md の頭に apiVersion: docs/v1 がない");
       }
     } finally {
       process.chdir(cwd);
@@ -164,7 +161,7 @@ describe("CLI", () => {
       expect(isDoc(path)).toBe(true);
       expect(fromMd(path).meta.apiVersion).toBe("docs/v1");
       await expect(kumu(["new", "folder", "x", path, "--copyright", "© X"])).rejects.toThrow("YYYYMMDD_");
-      const r = spawnSync(process.execPath, [join(import.meta.dir, "../../slides/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
+      const r = spawnSync(process.execPath, [join(import.meta.dir, "../../cli/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
       expect(r.status).toBe(0);
       expect(isDoc(join(d, "doc.md"))).toBe(true);
       expect(fromMd(join(d, "doc.md")).meta.apiVersion).toBe("docs/v1");
@@ -192,7 +189,7 @@ describe("CLI", () => {
       try {
         writeFileSync(path, template);
         expect(isDoc(path)).toBe(true);
-        const r = spawnSync(process.execPath, [join(import.meta.dir, "../../slides/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
+        const r = spawnSync(process.execPath, [join(import.meta.dir, "../../cli/src/cli.ts"), "init", path], { cwd: d, encoding: "utf8" });
         expect(r.status).toBe(0);
         const output = join(d, "doc.md"), doc = fromMd(output);
         expect(isDoc(output)).toBe(true);
@@ -215,11 +212,11 @@ describe("CLI", () => {
     const d = work();
     writeFileSync(join(d, "doc.md"), "---\nname: x\n---\n本文\n");
     const api = fakeApi();
-    expect(main(["new", "folder", "x", join(d, "doc.md"), "--copyright", "© X"])).rejects.toThrow("YYYYMMDD_");
-    expect(main(["new", "folder", "20261204_x", join(d, "doc.md")])).rejects.toBeInstanceOf(OdError);
+    expect(main(["new", "folder", "x", join(d, "doc.md"), "--copyright", "© X"], api.client)).rejects.toThrow("YYYYMMDD_");
+    expect(main(["new", "folder", "20261204_x", join(d, "doc.md")], api.client)).rejects.toBeInstanceOf(KumuError);
     writeFileSync(join(d, "t.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "theme" }));
     const [, out] = await quiet(async () => {
-      await expect(main(["new", "folder", "20261204_x", join(d, "doc.md"), "--copyright", "© X", "--theme-file", join(d, "t.json")])).rejects.toThrow("テーマを選んでから");
+      await expect(main(["new", "folder", "20261204_x", join(d, "doc.md"), "--copyright", "© X", "--theme-file", join(d, "t.json")], api.client)).rejects.toThrow("テーマを選んでから");
       return 0;
     });
     expect(out).toContain("standard（既定）");
@@ -234,7 +231,7 @@ describe("CLI", () => {
     const err = process.stderr.write;
     process.stderr.write = (() => true) as typeof err;
     try {
-      await expect(main(["new", "folder", "20261204_x", join(d, "doc.md"), "--copyright", "© X"])).rejects.toThrow();
+      await expect(main(["new", "folder", "20261204_x", join(d, "doc.md"), "--copyright", "© X"], api.client)).rejects.toThrow();
     } finally {
       process.stderr.write = err;
     }
@@ -247,9 +244,9 @@ describe("CLI", () => {
     cpSync(join(import.meta.dir, "..", "..", "..", "fixtures", "docs", "samples", "themed.md"), join(d, "doc.md"));
     writeFileSync(join(d, "letter.json"), readFileSync(join(import.meta.dir, "..", "..", "..", "fixtures", "docs", "samples", "themes", "letter.json")));
     const doc = minimal("20261204_試し_米国向け", [p("Lakebase の導入の検討", "TITLE")]);
-    fakeApi({ get: (u) => (u.endsWith("/documents/doc1") ? doc : u.includes("appProperties") ? { appProperties: {} } : u.includes("/export?") ? "%PDF" : undefined) });
+    const api = fakeApi({ get: (u) => (u.endsWith("/documents/doc1") ? doc : u.includes("appProperties") ? { appProperties: {} } : u.includes("/export?") ? "%PDF" : undefined) });
     process.env.PATH = ""; // pdftoppm を使わない
-    const [code, text] = await quiet(() => main(["check", "doc1", join(d, "doc.md"), "--out", out, "--theme-file", join(d, "letter.json")]));
+    const [code, text] = await quiet(() => main(["check", "doc1", join(d, "doc.md"), "--out", out, "--theme-file", join(d, "letter.json")], api.client));
     expect(code).toBe(1);
     expect(text).toContain("== 要修正（doc.md と組んだ文書の差。- が doc.md、+ が組んだ文書）:");
     expect(text).toContain("-PAGE 216x279 余白 13/13");

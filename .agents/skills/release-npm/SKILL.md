@@ -13,7 +13,7 @@ description: Release kumu to npm and GitHub Releases (version bump, v* tag, draf
 
 ```sh
 git fetch origin main
-release_version=$(git show origin/main:packages/slides/package.json | jq -r .version)
+release_version=$(git show origin/main:packages/cli/package.json | jq -r .version)
 ```
 
 版の指定があれば `release_version` をその値（先頭の `v` は除く）に置き換えてから、以降を実行する。`origin/main` の版と違う場合も、指定された版を診断の対象にする。
@@ -42,7 +42,7 @@ gh run list --workflow publish.yml --event release --branch "$release_tag" --com
 
 ## 手順
 
-1. 版を上げる。`main` から分けたブランチで `packages/slides/package.json` の `version` だけを変え、`git commit -s` する。版に `-` があれば（`0.1.0-rc.1`）npm の dist-tag は `next` になる。PR を作るのはユーザーに頼まれたときだけ。
+1. 版を上げる。`main` から分けたブランチで `packages/cli/package.json` の `version` だけを変え、`git commit -s` する。版に `-` があれば（`0.1.0-rc.1`）npm の dist-tag は `next` になる。PR を作るのはユーザーに頼まれたときだけ。
 2. 版上げが `main` に入ったら、`main` の先頭にタグを付けて push する。タグは外に出る操作なので、ユーザーに確かめてから。
    ```sh
    git fetch origin main

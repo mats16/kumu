@@ -3,118 +3,118 @@
   "blue": {
    "t": {
     "description": "白地の本文、濃い青の表紙と扉、淡い水色のパネル、オレンジの強調の明るいテーマ。明るく清潔な印象にしたい顧客向けの提案・説明。会社の色にそろえる資料には使わない（会社のテンプレートから作ったテーマを使う）",
-    "NAVY": "0C559B",
-    "BG": "FFFFFF",
-    "RED_ON_NAVY": "FFBB6F",
+    "INVERSE": "0C559B",
+    "BACKGROUND": "FFFFFF",
+    "INVERSE_ACCENT": "FFBB6F",
     "PANEL": "EEF6FC",
-    "NAVY_BLOCK": "0063B2",
-    "GA": "00A972",
-    "RED_TEXT": "C53A00",
-    "PREVIEW": "FFAB00",
-    "SUB": "666666",
-    "OSS": "2272B4",
-    "RED": "E46F00",
+    "INVERSE_BLOCK": "0063B2",
+    "STAGE_GA": "00A972",
+    "ACCENT_TEXT": "C53A00",
+    "STAGE_PREVIEW": "FFAB00",
+    "MUTED": "666666",
+    "STAGE_OSS": "2272B4",
+    "ACCENT": "E46F00",
     "TEXT": "434343",
-    "HEAD": "0C559B",
+    "HEADING": "0C559B",
     "RULE": "D8DFE7",
-    "RED_SOFT": "FFECCC",
-    "STAGE_TEXT": "222222",
-    "DECOR": "77A8DD"
+    "ACCENT_SOFT": "FFECCC",
+    "ON_STAGE": "222222",
+    "DECORATION": "77A8DD"
    },
    "ok": true,
-   "out": "テーマ blue の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: WHITE FFFFFF / NAVY 0C559B  7.53:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: SUB_ON_NAVY D8DFE7 / NAVY 0C559B  5.61:1 / 4.5:1\n  OK  表紙の小見出し: RED_ON_NAVY FFBB6F / NAVY 0C559B  4.52:1 / 4.5:1\n  OK  見出し: HEAD 0C559B / BG FFFFFF  7.53:1 / 4.5:1\n  OK  パネルの見出し: HEAD 0C559B / PANEL EEF6FC  6.89:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEAD 0C559B / CARD FFFFFF  7.53:1 / 4.5:1\n  OK  本文: TEXT 434343 / BG FFFFFF  9.89:1 / 4.5:1\n  OK  パネルの本文: TEXT 434343 / PANEL EEF6FC  9.06:1 / 4.5:1\n  OK  カードの本文: TEXT 434343 / CARD FFFFFF  9.89:1 / 4.5:1\n  OK  出典・フッター: SUB 666666 / BG FFFFFF  5.74:1 / 4.5:1\n  OK  パネルの補足: SUB 666666 / PANEL EEF6FC  5.26:1 / 4.5:1\n  OK  カードの補足: SUB 666666 / CARD FFFFFF  5.74:1 / 4.5:1\n  OK  キッカー: RED_TEXT C53A00 / BG FFFFFF  5.28:1 / 4.5:1\n  OK  パネルの赤の文字: RED_TEXT C53A00 / PANEL EEF6FC  4.83:1 / 4.5:1\n  OK  カードの赤の文字: RED_TEXT C53A00 / CARD FFFFFF  5.28:1 / 4.5:1\n  OK  淡い赤の札: RED_TEXT C53A00 / RED_SOFT FFECCC  4.55:1 / 4.5:1\n  OK  18pt 以上の赤の文字: RED E46F00 / BG FFFFFF  3.20:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_RED FFFFFF / RED E46F00  3.20:1 / 3:1\n  OK  扉の中のブロックの白: WHITE FFFFFF / NAVY_BLOCK 0063B2  6.13:1 / 4.5:1\n  OK  扉の中のブロックの補足: SUB_ON_NAVY D8DFE7 / NAVY_BLOCK 0063B2  4.56:1 / 4.5:1\n  OK  GA の札: STAGE_TEXT 222222 / GA 00A972  5.24:1 / 4.5:1\n  OK  Beta・Preview の札: STAGE_TEXT 222222 / PREVIEW FFAB00  8.39:1 / 4.5:1\n  OK  OSS の札: WHITE FFFFFF / OSS 2272B4  5.08:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECOR 77A8DD / NAVY 0C559B  3.02:1 / 3:1\n"
+   "out": "テーマ blue の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: ON_INVERSE FFFFFF / INVERSE 0C559B  7.53:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: ON_INVERSE_MUTED D8DFE7 / INVERSE 0C559B  5.61:1 / 4.5:1\n  OK  表紙の小見出し: INVERSE_ACCENT FFBB6F / INVERSE 0C559B  4.52:1 / 4.5:1\n  OK  見出し: HEADING 0C559B / BACKGROUND FFFFFF  7.53:1 / 4.5:1\n  OK  パネルの見出し: HEADING 0C559B / PANEL EEF6FC  6.89:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEADING 0C559B / CARD FFFFFF  7.53:1 / 4.5:1\n  OK  本文: TEXT 434343 / BACKGROUND FFFFFF  9.89:1 / 4.5:1\n  OK  パネルの本文: TEXT 434343 / PANEL EEF6FC  9.06:1 / 4.5:1\n  OK  カードの本文: TEXT 434343 / CARD FFFFFF  9.89:1 / 4.5:1\n  OK  出典・フッター: MUTED 666666 / BACKGROUND FFFFFF  5.74:1 / 4.5:1\n  OK  パネルの補足: MUTED 666666 / PANEL EEF6FC  5.26:1 / 4.5:1\n  OK  カードの補足: MUTED 666666 / CARD FFFFFF  5.74:1 / 4.5:1\n  OK  キッカー: ACCENT_TEXT C53A00 / BACKGROUND FFFFFF  5.28:1 / 4.5:1\n  OK  パネルの赤の文字: ACCENT_TEXT C53A00 / PANEL EEF6FC  4.83:1 / 4.5:1\n  OK  カードの赤の文字: ACCENT_TEXT C53A00 / CARD FFFFFF  5.28:1 / 4.5:1\n  OK  淡い赤の札: ACCENT_TEXT C53A00 / ACCENT_SOFT FFECCC  4.55:1 / 4.5:1\n  OK  18pt 以上の赤の文字: ACCENT E46F00 / BACKGROUND FFFFFF  3.20:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_ACCENT FFFFFF / ACCENT E46F00  3.20:1 / 3:1\n  OK  扉の中のブロックの白: ON_INVERSE FFFFFF / INVERSE_BLOCK 0063B2  6.13:1 / 4.5:1\n  OK  扉の中のブロックの補足: ON_INVERSE_MUTED D8DFE7 / INVERSE_BLOCK 0063B2  4.56:1 / 4.5:1\n  OK  GA の札: ON_STAGE 222222 / STAGE_GA 00A972  5.24:1 / 4.5:1\n  OK  Beta・Preview の札: ON_STAGE 222222 / STAGE_PREVIEW FFAB00  8.39:1 / 4.5:1\n  OK  OSS の札: ON_INVERSE FFFFFF / STAGE_OSS 2272B4  5.08:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECORATION 77A8DD / INVERSE 0C559B  3.02:1 / 3:1\n"
   },
   "navy": {
    "t": {
     "description": "既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue",
-    "NAVY": "1B3139",
-    "BG": "F9F7F4",
-    "RED_ON_NAVY": "FF5F46",
+    "INVERSE": "1B3139",
+    "BACKGROUND": "F9F7F4",
+    "INVERSE_ACCENT": "FF5F46",
     "PANEL": "EEEDE9",
-    "NAVY_BLOCK": "303F47",
-    "GA": "00A972",
-    "RED_TEXT": "CC2B17",
-    "PREVIEW": "FFAB00",
-    "SUB": "5A6F77",
-    "OSS": "2272B4",
-    "RED": "FF3621"
+    "INVERSE_BLOCK": "303F47",
+    "STAGE_GA": "00A972",
+    "ACCENT_TEXT": "CC2B17",
+    "STAGE_PREVIEW": "FFAB00",
+    "MUTED": "5A6F77",
+    "STAGE_OSS": "2272B4",
+    "ACCENT": "FF3621"
    },
    "ok": true,
-   "out": "テーマ navy の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: WHITE FFFFFF / NAVY 1B3139  13.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: SUB_ON_NAVY DCE0E2 / NAVY 1B3139  10.23:1 / 4.5:1\n  OK  表紙の小見出し: RED_ON_NAVY FF5F46 / NAVY 1B3139  4.52:1 / 4.5:1\n  OK  見出し: HEAD 1B3139 / BG F9F7F4  12.71:1 / 4.5:1\n  OK  パネルの見出し: HEAD 1B3139 / PANEL EEEDE9  11.60:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEAD 1B3139 / CARD FFFFFF  13.59:1 / 4.5:1\n  OK  本文: TEXT 303F47 / BG F9F7F4  10.19:1 / 4.5:1\n  OK  パネルの本文: TEXT 303F47 / PANEL EEEDE9  9.30:1 / 4.5:1\n  OK  カードの本文: TEXT 303F47 / CARD FFFFFF  10.89:1 / 4.5:1\n  OK  出典・フッター: SUB 5A6F77 / BG F9F7F4  4.94:1 / 4.5:1\n  OK  パネルの補足: SUB 5A6F77 / PANEL EEEDE9  4.51:1 / 4.5:1\n  OK  カードの補足: SUB 5A6F77 / CARD FFFFFF  5.28:1 / 4.5:1\n  OK  キッカー: RED_TEXT CC2B17 / BG F9F7F4  5.00:1 / 4.5:1\n  OK  パネルの赤の文字: RED_TEXT CC2B17 / PANEL EEEDE9  4.57:1 / 4.5:1\n  OK  カードの赤の文字: RED_TEXT CC2B17 / CARD FFFFFF  5.35:1 / 4.5:1\n  OK  淡い赤の札: RED_TEXT CC2B17 / RED_SOFT FFECE8  4.69:1 / 4.5:1\n  OK  18pt 以上の赤の文字: RED FF3621 / BG F9F7F4  3.39:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_RED FFFFFF / RED FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: WHITE FFFFFF / NAVY_BLOCK 303F47  10.89:1 / 4.5:1\n  OK  扉の中のブロックの補足: SUB_ON_NAVY DCE0E2 / NAVY_BLOCK 303F47  8.20:1 / 4.5:1\n  OK  GA の札: STAGE_TEXT 0B2026 / GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: STAGE_TEXT 0B2026 / PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: WHITE FFFFFF / OSS 2272B4  5.08:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECOR 6B8089 / NAVY 1B3139  3.28:1 / 3:1\n"
+   "out": "テーマ navy の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: ON_INVERSE FFFFFF / INVERSE 1B3139  13.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: ON_INVERSE_MUTED DCE0E2 / INVERSE 1B3139  10.23:1 / 4.5:1\n  OK  表紙の小見出し: INVERSE_ACCENT FF5F46 / INVERSE 1B3139  4.52:1 / 4.5:1\n  OK  見出し: HEADING 1B3139 / BACKGROUND F9F7F4  12.71:1 / 4.5:1\n  OK  パネルの見出し: HEADING 1B3139 / PANEL EEEDE9  11.60:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEADING 1B3139 / CARD FFFFFF  13.59:1 / 4.5:1\n  OK  本文: TEXT 303F47 / BACKGROUND F9F7F4  10.19:1 / 4.5:1\n  OK  パネルの本文: TEXT 303F47 / PANEL EEEDE9  9.30:1 / 4.5:1\n  OK  カードの本文: TEXT 303F47 / CARD FFFFFF  10.89:1 / 4.5:1\n  OK  出典・フッター: MUTED 5A6F77 / BACKGROUND F9F7F4  4.94:1 / 4.5:1\n  OK  パネルの補足: MUTED 5A6F77 / PANEL EEEDE9  4.51:1 / 4.5:1\n  OK  カードの補足: MUTED 5A6F77 / CARD FFFFFF  5.28:1 / 4.5:1\n  OK  キッカー: ACCENT_TEXT CC2B17 / BACKGROUND F9F7F4  5.00:1 / 4.5:1\n  OK  パネルの赤の文字: ACCENT_TEXT CC2B17 / PANEL EEEDE9  4.57:1 / 4.5:1\n  OK  カードの赤の文字: ACCENT_TEXT CC2B17 / CARD FFFFFF  5.35:1 / 4.5:1\n  OK  淡い赤の札: ACCENT_TEXT CC2B17 / ACCENT_SOFT FFECE8  4.69:1 / 4.5:1\n  OK  18pt 以上の赤の文字: ACCENT FF3621 / BACKGROUND F9F7F4  3.39:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_ACCENT FFFFFF / ACCENT FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: ON_INVERSE FFFFFF / INVERSE_BLOCK 303F47  10.89:1 / 4.5:1\n  OK  扉の中のブロックの補足: ON_INVERSE_MUTED DCE0E2 / INVERSE_BLOCK 303F47  8.20:1 / 4.5:1\n  OK  GA の札: ON_STAGE 0B2026 / STAGE_GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: ON_STAGE 0B2026 / STAGE_PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: ON_INVERSE FFFFFF / STAGE_OSS 2272B4  5.08:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECORATION 6B8089 / INVERSE 1B3139  3.28:1 / 3:1\n"
   },
   "white": {
    "t": {
     "description": "白地の本文、墨色の表紙と扉、暖かい灰色のパネル、赤のアクセントの白基調のテーマ。会社と関係ない資料（個人の勉強会、コミュニティの登壇）。明るい印象の顧客向けの提案・説明は blue",
-    "NAVY": "191918",
-    "BG": "FFFFFF",
-    "RED_ON_NAVY": "F28B82",
+    "INVERSE": "191918",
+    "BACKGROUND": "FFFFFF",
+    "INVERSE_ACCENT": "F28B82",
     "PANEL": "F6F5F4",
-    "NAVY_BLOCK": "31302E",
-    "GA": "00A972",
-    "RED_TEXT": "B5332E",
-    "PREVIEW": "FFAB00",
-    "SUB": "615D59",
-    "OSS": "2272B4",
-    "RED": "D44C47",
+    "INVERSE_BLOCK": "31302E",
+    "STAGE_GA": "00A972",
+    "ACCENT_TEXT": "B5332E",
+    "STAGE_PREVIEW": "FFAB00",
+    "MUTED": "615D59",
+    "STAGE_OSS": "2272B4",
+    "ACCENT": "D44C47",
     "TEXT": "31302E",
     "RULE": "DFDCD9",
-    "RED_SOFT": "FDEBEC",
-    "STAGE_TEXT": "191918",
-    "DECOR": "787470"
+    "ACCENT_SOFT": "FDEBEC",
+    "ON_STAGE": "191918",
+    "DECORATION": "787470"
    },
    "ok": true,
-   "out": "テーマ white の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: WHITE FFFFFF / NAVY 191918  17.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: SUB_ON_NAVY DFDCD9 / NAVY 191918  12.88:1 / 4.5:1\n  OK  表紙の小見出し: RED_ON_NAVY F28B82 / NAVY 191918  7.37:1 / 4.5:1\n  OK  見出し: HEAD 191918 / BG FFFFFF  17.59:1 / 4.5:1\n  OK  パネルの見出し: HEAD 191918 / PANEL F6F5F4  16.16:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEAD 191918 / CARD FFFFFF  17.59:1 / 4.5:1\n  OK  本文: TEXT 31302E / BG FFFFFF  13.18:1 / 4.5:1\n  OK  パネルの本文: TEXT 31302E / PANEL F6F5F4  12.11:1 / 4.5:1\n  OK  カードの本文: TEXT 31302E / CARD FFFFFF  13.18:1 / 4.5:1\n  OK  出典・フッター: SUB 615D59 / BG FFFFFF  6.53:1 / 4.5:1\n  OK  パネルの補足: SUB 615D59 / PANEL F6F5F4  5.99:1 / 4.5:1\n  OK  カードの補足: SUB 615D59 / CARD FFFFFF  6.53:1 / 4.5:1\n  OK  キッカー: RED_TEXT B5332E / BG FFFFFF  6.04:1 / 4.5:1\n  OK  パネルの赤の文字: RED_TEXT B5332E / PANEL F6F5F4  5.55:1 / 4.5:1\n  OK  カードの赤の文字: RED_TEXT B5332E / CARD FFFFFF  6.04:1 / 4.5:1\n  OK  淡い赤の札: RED_TEXT B5332E / RED_SOFT FDEBEC  5.25:1 / 4.5:1\n  OK  18pt 以上の赤の文字: RED D44C47 / BG FFFFFF  4.26:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_RED FFFFFF / RED D44C47  4.26:1 / 3:1\n  OK  扉の中のブロックの白: WHITE FFFFFF / NAVY_BLOCK 31302E  13.18:1 / 4.5:1\n  OK  扉の中のブロックの補足: SUB_ON_NAVY DFDCD9 / NAVY_BLOCK 31302E  9.65:1 / 4.5:1\n  OK  GA の札: STAGE_TEXT 191918 / GA 00A972  5.80:1 / 4.5:1\n  OK  Beta・Preview の札: STAGE_TEXT 191918 / PREVIEW FFAB00  9.28:1 / 4.5:1\n  OK  OSS の札: WHITE FFFFFF / OSS 2272B4  5.08:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECOR 787470 / NAVY 191918  3.80:1 / 3:1\n"
+   "out": "テーマ white の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: ON_INVERSE FFFFFF / INVERSE 191918  17.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: ON_INVERSE_MUTED DFDCD9 / INVERSE 191918  12.88:1 / 4.5:1\n  OK  表紙の小見出し: INVERSE_ACCENT F28B82 / INVERSE 191918  7.37:1 / 4.5:1\n  OK  見出し: HEADING 191918 / BACKGROUND FFFFFF  17.59:1 / 4.5:1\n  OK  パネルの見出し: HEADING 191918 / PANEL F6F5F4  16.16:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEADING 191918 / CARD FFFFFF  17.59:1 / 4.5:1\n  OK  本文: TEXT 31302E / BACKGROUND FFFFFF  13.18:1 / 4.5:1\n  OK  パネルの本文: TEXT 31302E / PANEL F6F5F4  12.11:1 / 4.5:1\n  OK  カードの本文: TEXT 31302E / CARD FFFFFF  13.18:1 / 4.5:1\n  OK  出典・フッター: MUTED 615D59 / BACKGROUND FFFFFF  6.53:1 / 4.5:1\n  OK  パネルの補足: MUTED 615D59 / PANEL F6F5F4  5.99:1 / 4.5:1\n  OK  カードの補足: MUTED 615D59 / CARD FFFFFF  6.53:1 / 4.5:1\n  OK  キッカー: ACCENT_TEXT B5332E / BACKGROUND FFFFFF  6.04:1 / 4.5:1\n  OK  パネルの赤の文字: ACCENT_TEXT B5332E / PANEL F6F5F4  5.55:1 / 4.5:1\n  OK  カードの赤の文字: ACCENT_TEXT B5332E / CARD FFFFFF  6.04:1 / 4.5:1\n  OK  淡い赤の札: ACCENT_TEXT B5332E / ACCENT_SOFT FDEBEC  5.25:1 / 4.5:1\n  OK  18pt 以上の赤の文字: ACCENT D44C47 / BACKGROUND FFFFFF  4.26:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_ACCENT FFFFFF / ACCENT D44C47  4.26:1 / 3:1\n  OK  扉の中のブロックの白: ON_INVERSE FFFFFF / INVERSE_BLOCK 31302E  13.18:1 / 4.5:1\n  OK  扉の中のブロックの補足: ON_INVERSE_MUTED DFDCD9 / INVERSE_BLOCK 31302E  9.65:1 / 4.5:1\n  OK  GA の札: ON_STAGE 191918 / STAGE_GA 00A972  5.80:1 / 4.5:1\n  OK  Beta・Preview の札: ON_STAGE 191918 / STAGE_PREVIEW FFAB00  9.28:1 / 4.5:1\n  OK  OSS の札: ON_INVERSE FFFFFF / STAGE_OSS 2272B4  5.08:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECORATION 787470 / INVERSE 191918  3.80:1 / 3:1\n"
   },
   "company": {
    "t": {
     "description": "company",
-    "NAVY": "1B3139",
-    "BG": "FFFFFF",
-    "RED_ON_NAVY": "FF5F46",
+    "INVERSE": "1B3139",
+    "BACKGROUND": "FFFFFF",
+    "INVERSE_ACCENT": "FF5F46",
     "PANEL": "EEEDE9",
-    "NAVY_BLOCK": "1B5162",
-    "GA": "00A972",
-    "RED_TEXT": "D61400",
-    "PREVIEW": "FFAB00",
-    "SUB": "506F7A",
-    "OSS": "4359FF",
-    "RED": "FF3621"
+    "INVERSE_BLOCK": "1B5162",
+    "STAGE_GA": "00A972",
+    "ACCENT_TEXT": "D61400",
+    "STAGE_PREVIEW": "FFAB00",
+    "MUTED": "506F7A",
+    "STAGE_OSS": "4359FF",
+    "ACCENT": "FF3621"
    },
    "ok": true,
-   "out": "テーマ company の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: WHITE FFFFFF / NAVY 1B3139  13.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: SUB_ON_NAVY DCE0E2 / NAVY 1B3139  10.23:1 / 4.5:1\n  OK  表紙の小見出し: RED_ON_NAVY FF5F46 / NAVY 1B3139  4.52:1 / 4.5:1\n  OK  見出し: HEAD 1B3139 / BG FFFFFF  13.59:1 / 4.5:1\n  OK  パネルの見出し: HEAD 1B3139 / PANEL EEEDE9  11.60:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEAD 1B3139 / CARD FFFFFF  13.59:1 / 4.5:1\n  OK  本文: TEXT 303F47 / BG FFFFFF  10.89:1 / 4.5:1\n  OK  パネルの本文: TEXT 303F47 / PANEL EEEDE9  9.30:1 / 4.5:1\n  OK  カードの本文: TEXT 303F47 / CARD FFFFFF  10.89:1 / 4.5:1\n  OK  出典・フッター: SUB 506F7A / BG FFFFFF  5.39:1 / 4.5:1\n  OK  パネルの補足: SUB 506F7A / PANEL EEEDE9  4.60:1 / 4.5:1\n  OK  カードの補足: SUB 506F7A / CARD FFFFFF  5.39:1 / 4.5:1\n  OK  キッカー: RED_TEXT D61400 / BG FFFFFF  5.30:1 / 4.5:1\n  OK  パネルの赤の文字: RED_TEXT D61400 / PANEL EEEDE9  4.53:1 / 4.5:1\n  OK  カードの赤の文字: RED_TEXT D61400 / CARD FFFFFF  5.30:1 / 4.5:1\n  OK  淡い赤の札: RED_TEXT D61400 / RED_SOFT FFECE8  4.65:1 / 4.5:1\n  OK  18pt 以上の赤の文字: RED FF3621 / BG FFFFFF  3.62:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_RED FFFFFF / RED FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: WHITE FFFFFF / NAVY_BLOCK 1B5162  8.75:1 / 4.5:1\n  OK  扉の中のブロックの補足: SUB_ON_NAVY DCE0E2 / NAVY_BLOCK 1B5162  6.58:1 / 4.5:1\n  OK  GA の札: STAGE_TEXT 0B2026 / GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: STAGE_TEXT 0B2026 / PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: WHITE FFFFFF / OSS 4359FF  5.11:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECOR 6B8089 / NAVY 1B3139  3.28:1 / 3:1\n"
+   "out": "テーマ company の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: ON_INVERSE FFFFFF / INVERSE 1B3139  13.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: ON_INVERSE_MUTED DCE0E2 / INVERSE 1B3139  10.23:1 / 4.5:1\n  OK  表紙の小見出し: INVERSE_ACCENT FF5F46 / INVERSE 1B3139  4.52:1 / 4.5:1\n  OK  見出し: HEADING 1B3139 / BACKGROUND FFFFFF  13.59:1 / 4.5:1\n  OK  パネルの見出し: HEADING 1B3139 / PANEL EEEDE9  11.60:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEADING 1B3139 / CARD FFFFFF  13.59:1 / 4.5:1\n  OK  本文: TEXT 303F47 / BACKGROUND FFFFFF  10.89:1 / 4.5:1\n  OK  パネルの本文: TEXT 303F47 / PANEL EEEDE9  9.30:1 / 4.5:1\n  OK  カードの本文: TEXT 303F47 / CARD FFFFFF  10.89:1 / 4.5:1\n  OK  出典・フッター: MUTED 506F7A / BACKGROUND FFFFFF  5.39:1 / 4.5:1\n  OK  パネルの補足: MUTED 506F7A / PANEL EEEDE9  4.60:1 / 4.5:1\n  OK  カードの補足: MUTED 506F7A / CARD FFFFFF  5.39:1 / 4.5:1\n  OK  キッカー: ACCENT_TEXT D61400 / BACKGROUND FFFFFF  5.30:1 / 4.5:1\n  OK  パネルの赤の文字: ACCENT_TEXT D61400 / PANEL EEEDE9  4.53:1 / 4.5:1\n  OK  カードの赤の文字: ACCENT_TEXT D61400 / CARD FFFFFF  5.30:1 / 4.5:1\n  OK  淡い赤の札: ACCENT_TEXT D61400 / ACCENT_SOFT FFECE8  4.65:1 / 4.5:1\n  OK  18pt 以上の赤の文字: ACCENT FF3621 / BACKGROUND FFFFFF  3.62:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_ACCENT FFFFFF / ACCENT FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: ON_INVERSE FFFFFF / INVERSE_BLOCK 1B5162  8.75:1 / 4.5:1\n  OK  扉の中のブロックの補足: ON_INVERSE_MUTED DCE0E2 / INVERSE_BLOCK 1B5162  6.58:1 / 4.5:1\n  OK  GA の札: ON_STAGE 0B2026 / STAGE_GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: ON_STAGE 0B2026 / STAGE_PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: ON_INVERSE FFFFFF / STAGE_OSS 4359FF  5.11:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECORATION 6B8089 / INVERSE 1B3139  3.28:1 / 3:1\n"
   },
   "company-sub": {
    "t": {
     "description": "company",
-    "NAVY": "1B3139",
-    "BG": "FFFFFF",
-    "RED_ON_NAVY": "FF5F46",
+    "INVERSE": "1B3139",
+    "BACKGROUND": "FFFFFF",
+    "INVERSE_ACCENT": "FF5F46",
     "PANEL": "EEEDE9",
-    "NAVY_BLOCK": "1B5162",
-    "GA": "00A972",
-    "RED_TEXT": "D61400",
-    "PREVIEW": "FFAB00",
-    "SUB": "618794",
-    "OSS": "4359FF",
-    "RED": "FF3621"
+    "INVERSE_BLOCK": "1B5162",
+    "STAGE_GA": "00A972",
+    "ACCENT_TEXT": "D61400",
+    "STAGE_PREVIEW": "FFAB00",
+    "MUTED": "618794",
+    "STAGE_OSS": "4359FF",
+    "ACCENT": "FF3621"
    },
    "ok": false,
-   "out": "テーマ company-sub の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: WHITE FFFFFF / NAVY 1B3139  13.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: SUB_ON_NAVY DCE0E2 / NAVY 1B3139  10.23:1 / 4.5:1\n  OK  表紙の小見出し: RED_ON_NAVY FF5F46 / NAVY 1B3139  4.52:1 / 4.5:1\n  OK  見出し: HEAD 1B3139 / BG FFFFFF  13.59:1 / 4.5:1\n  OK  パネルの見出し: HEAD 1B3139 / PANEL EEEDE9  11.60:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEAD 1B3139 / CARD FFFFFF  13.59:1 / 4.5:1\n  OK  本文: TEXT 303F47 / BG FFFFFF  10.89:1 / 4.5:1\n  OK  パネルの本文: TEXT 303F47 / PANEL EEEDE9  9.30:1 / 4.5:1\n  OK  カードの本文: TEXT 303F47 / CARD FFFFFF  10.89:1 / 4.5:1\n  NG  出典・フッター: SUB 618794 / BG FFFFFF  3.89:1 / 4.5:1\n  NG  パネルの補足: SUB 618794 / PANEL EEEDE9  3.32:1 / 4.5:1\n  NG  カードの補足: SUB 618794 / CARD FFFFFF  3.89:1 / 4.5:1\n  OK  キッカー: RED_TEXT D61400 / BG FFFFFF  5.30:1 / 4.5:1\n  OK  パネルの赤の文字: RED_TEXT D61400 / PANEL EEEDE9  4.53:1 / 4.5:1\n  OK  カードの赤の文字: RED_TEXT D61400 / CARD FFFFFF  5.30:1 / 4.5:1\n  OK  淡い赤の札: RED_TEXT D61400 / RED_SOFT FFECE8  4.65:1 / 4.5:1\n  OK  18pt 以上の赤の文字: RED FF3621 / BG FFFFFF  3.62:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_RED FFFFFF / RED FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: WHITE FFFFFF / NAVY_BLOCK 1B5162  8.75:1 / 4.5:1\n  OK  扉の中のブロックの補足: SUB_ON_NAVY DCE0E2 / NAVY_BLOCK 1B5162  6.58:1 / 4.5:1\n  OK  GA の札: STAGE_TEXT 0B2026 / GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: STAGE_TEXT 0B2026 / PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: WHITE FFFFFF / OSS 4359FF  5.11:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECOR 6B8089 / NAVY 1B3139  3.28:1 / 3:1\n\n直す案（色相と彩度を保ち、明るさだけを変えた。ユーザーに見せてから themes/slides/company-sub.json の colors に写す）:\n  \"SUB\": \"506F7A\"  # 618794 から暗くした（出典・フッター、パネルの補足）\n"
+   "out": "テーマ company-sub の役割の組（文字 / 地、比 / 基準）\n  OK  結論バンドの白: ON_INVERSE FFFFFF / INVERSE 1B3139  13.59:1 / 4.5:1\n  OK  濃紺の上の補足・フッター: ON_INVERSE_MUTED DCE0E2 / INVERSE 1B3139  10.23:1 / 4.5:1\n  OK  表紙の小見出し: INVERSE_ACCENT FF5F46 / INVERSE 1B3139  4.52:1 / 4.5:1\n  OK  見出し: HEADING 1B3139 / BACKGROUND FFFFFF  13.59:1 / 4.5:1\n  OK  パネルの見出し: HEADING 1B3139 / PANEL EEEDE9  11.60:1 / 4.5:1\n  OK  カードの見出し・表の 1 列目: HEADING 1B3139 / CARD FFFFFF  13.59:1 / 4.5:1\n  OK  本文: TEXT 303F47 / BACKGROUND FFFFFF  10.89:1 / 4.5:1\n  OK  パネルの本文: TEXT 303F47 / PANEL EEEDE9  9.30:1 / 4.5:1\n  OK  カードの本文: TEXT 303F47 / CARD FFFFFF  10.89:1 / 4.5:1\n  NG  出典・フッター: MUTED 618794 / BACKGROUND FFFFFF  3.89:1 / 4.5:1\n  NG  パネルの補足: MUTED 618794 / PANEL EEEDE9  3.32:1 / 4.5:1\n  NG  カードの補足: MUTED 618794 / CARD FFFFFF  3.89:1 / 4.5:1\n  OK  キッカー: ACCENT_TEXT D61400 / BACKGROUND FFFFFF  5.30:1 / 4.5:1\n  OK  パネルの赤の文字: ACCENT_TEXT D61400 / PANEL EEEDE9  4.53:1 / 4.5:1\n  OK  カードの赤の文字: ACCENT_TEXT D61400 / CARD FFFFFF  5.30:1 / 4.5:1\n  OK  淡い赤の札: ACCENT_TEXT D61400 / ACCENT_SOFT FFECE8  4.65:1 / 4.5:1\n  OK  18pt 以上の赤の文字: ACCENT FF3621 / BACKGROUND FFFFFF  3.62:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_ACCENT FFFFFF / ACCENT FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: ON_INVERSE FFFFFF / INVERSE_BLOCK 1B5162  8.75:1 / 4.5:1\n  OK  扉の中のブロックの補足: ON_INVERSE_MUTED DCE0E2 / INVERSE_BLOCK 1B5162  6.58:1 / 4.5:1\n  OK  GA の札: ON_STAGE 0B2026 / STAGE_GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: ON_STAGE 0B2026 / STAGE_PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: ON_INVERSE FFFFFF / STAGE_OSS 4359FF  5.11:1 / 4.5:1\n  OK  濃紺の地の扉の章番号: DECORATION 6B8089 / INVERSE 1B3139  3.28:1 / 3:1\n\n直す案（色相と彩度を保ち、明るさだけを変えた。ユーザーに見せてから themes/slides/company-sub.json の colors に写す）:\n  \"MUTED\": \"506F7A\"  # 618794 から暗くした（出典・フッター、パネルの補足）\n"
   },
   "bad": {
    "t": {
     "description": "既定の配色。濃紺の表紙と扉、淡い Oat の本文面、赤のアクセント。会社の色の指定がない資料（勉強会、技術の説明、提案）。白基調にしたいときは white、明るい印象の顧客向けの提案は blue",
-    "NAVY": "6A7F87",
-    "BG": "F9F7F4",
-    "RED_ON_NAVY": "B22222",
+    "INVERSE": "6A7F87",
+    "BACKGROUND": "F9F7F4",
+    "INVERSE_ACCENT": "B22222",
     "PANEL": "EEEDE9",
-    "NAVY_BLOCK": "303F47",
-    "GA": "00A972",
-    "RED_TEXT": "CC2B17",
-    "PREVIEW": "FFAB00",
-    "SUB": "5A6F77",
-    "OSS": "2272B4",
-    "RED": "FF3621",
+    "INVERSE_BLOCK": "303F47",
+    "STAGE_GA": "00A972",
+    "ACCENT_TEXT": "CC2B17",
+    "STAGE_PREVIEW": "FFAB00",
+    "MUTED": "5A6F77",
+    "STAGE_OSS": "2272B4",
+    "ACCENT": "FF3621",
     "TEXT": "8A8A8A",
     "section": [
      {
@@ -128,7 +128,7 @@
     ]
    },
    "ok": false,
-   "out": "テーマ bad の役割の組（文字 / 地、比 / 基準）\n  NG  結論バンドの白: WHITE FFFFFF / NAVY 6A7F87  4.20:1 / 4.5:1\n  NG  濃紺の上の補足・フッター: SUB_ON_NAVY DCE0E2 / NAVY 6A7F87  3.16:1 / 4.5:1\n  NG  表紙の小見出し: RED_ON_NAVY B22222 / NAVY 6A7F87  1.59:1 / 4.5:1\n  NG  見出し: HEAD 6A7F87 / BG F9F7F4  3.93:1 / 4.5:1\n  NG  パネルの見出し: HEAD 6A7F87 / PANEL EEEDE9  3.59:1 / 4.5:1\n  NG  カードの見出し・表の 1 列目: HEAD 6A7F87 / CARD FFFFFF  4.20:1 / 4.5:1\n  NG  本文: TEXT 8A8A8A / BG F9F7F4  3.23:1 / 4.5:1\n  NG  パネルの本文: TEXT 8A8A8A / PANEL EEEDE9  2.95:1 / 4.5:1\n  NG  カードの本文: TEXT 8A8A8A / CARD FFFFFF  3.45:1 / 4.5:1\n  OK  出典・フッター: SUB 5A6F77 / BG F9F7F4  4.94:1 / 4.5:1\n  OK  パネルの補足: SUB 5A6F77 / PANEL EEEDE9  4.51:1 / 4.5:1\n  OK  カードの補足: SUB 5A6F77 / CARD FFFFFF  5.28:1 / 4.5:1\n  OK  キッカー: RED_TEXT CC2B17 / BG F9F7F4  5.00:1 / 4.5:1\n  OK  パネルの赤の文字: RED_TEXT CC2B17 / PANEL EEEDE9  4.57:1 / 4.5:1\n  OK  カードの赤の文字: RED_TEXT CC2B17 / CARD FFFFFF  5.35:1 / 4.5:1\n  OK  淡い赤の札: RED_TEXT CC2B17 / RED_SOFT FFECE8  4.69:1 / 4.5:1\n  OK  18pt 以上の赤の文字: RED FF3621 / BG F9F7F4  3.39:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_RED FFFFFF / RED FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: WHITE FFFFFF / NAVY_BLOCK 303F47  10.89:1 / 4.5:1\n  OK  扉の中のブロックの補足: SUB_ON_NAVY DCE0E2 / NAVY_BLOCK 303F47  8.20:1 / 4.5:1\n  OK  GA の札: STAGE_TEXT 0B2026 / GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: STAGE_TEXT 0B2026 / PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: WHITE FFFFFF / OSS 2272B4  5.08:1 / 4.5:1\n  NG  濃紺の地の扉の章番号: DECOR 6B8089 / NAVY 6A7F87  1.02:1 / 3:1\n  NG  赤の地の扉の章番号: NAVY 6A7F87 / RED FF3621  1.16:1 / 3:1\n  OK  白の地の扉の章番号: DECOR 6B8089 / BG F9F7F4  3.87:1 / 3:1\n\n直す案（色相と彩度を保ち、明るさだけを変えた。ユーザーに見せてから themes/slides/bad.json の colors に写す）:\n  \"NAVY\": \"657A81\"  # 6A7F87 から暗くした（結論バンドの白、濃紺の上の補足・フッター、見出し、カードの見出し・表の 1 列目）\n  \"RED_ON_NAVY\": \"F8D9D9\"  # B22222 から明るくした（表紙の小見出し）\n  \"BG\": \"2A2217\"  # F9F7F4 から暗くした（本文）\n  \"PANEL\": \"25231D\"  # EEEDE9 から暗くした（パネルの本文）\n  \"SUB\": \"627A83\"  # 5A6F77 から明るくした（出典・フッター、カードの補足）\n  \"RED_TEXT\": \"D02E18\"  # CC2B17 から明るくした（キッカー、カードの赤の文字、淡い赤の札）\n  \"DECOR\": \"CCD4D7\"  # 6B8089 から明るくした（濃紺の地の扉の章番号）\n  直す案でも届かない: 濃紺の上の補足・フッター（3.40:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 表紙の小見出し（3.42:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 見出し（3.47:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: パネルの見出し（3.48:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: カードの本文（3.45:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 出典・フッター（3.46:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: パネルの補足（3.46:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: キッカー（3.05:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: パネルの赤の文字（3.06:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 赤の地の扉の章番号（1.25:1 / 3:1）。役割に当てる色を替える\n"
+   "out": "テーマ bad の役割の組（文字 / 地、比 / 基準）\n  NG  結論バンドの白: ON_INVERSE FFFFFF / INVERSE 6A7F87  4.20:1 / 4.5:1\n  NG  濃紺の上の補足・フッター: ON_INVERSE_MUTED DCE0E2 / INVERSE 6A7F87  3.16:1 / 4.5:1\n  NG  表紙の小見出し: INVERSE_ACCENT B22222 / INVERSE 6A7F87  1.59:1 / 4.5:1\n  NG  見出し: HEADING 6A7F87 / BACKGROUND F9F7F4  3.93:1 / 4.5:1\n  NG  パネルの見出し: HEADING 6A7F87 / PANEL EEEDE9  3.59:1 / 4.5:1\n  NG  カードの見出し・表の 1 列目: HEADING 6A7F87 / CARD FFFFFF  4.20:1 / 4.5:1\n  NG  本文: TEXT 8A8A8A / BACKGROUND F9F7F4  3.23:1 / 4.5:1\n  NG  パネルの本文: TEXT 8A8A8A / PANEL EEEDE9  2.95:1 / 4.5:1\n  NG  カードの本文: TEXT 8A8A8A / CARD FFFFFF  3.45:1 / 4.5:1\n  OK  出典・フッター: MUTED 5A6F77 / BACKGROUND F9F7F4  4.94:1 / 4.5:1\n  OK  パネルの補足: MUTED 5A6F77 / PANEL EEEDE9  4.51:1 / 4.5:1\n  OK  カードの補足: MUTED 5A6F77 / CARD FFFFFF  5.28:1 / 4.5:1\n  OK  キッカー: ACCENT_TEXT CC2B17 / BACKGROUND F9F7F4  5.00:1 / 4.5:1\n  OK  パネルの赤の文字: ACCENT_TEXT CC2B17 / PANEL EEEDE9  4.57:1 / 4.5:1\n  OK  カードの赤の文字: ACCENT_TEXT CC2B17 / CARD FFFFFF  5.35:1 / 4.5:1\n  OK  淡い赤の札: ACCENT_TEXT CC2B17 / ACCENT_SOFT FFECE8  4.69:1 / 4.5:1\n  OK  18pt 以上の赤の文字: ACCENT FF3621 / BACKGROUND F9F7F4  3.39:1 / 3:1\n  OK  赤の塗りの太字（番号の丸）: ON_ACCENT FFFFFF / ACCENT FF3621  3.62:1 / 3:1\n  OK  扉の中のブロックの白: ON_INVERSE FFFFFF / INVERSE_BLOCK 303F47  10.89:1 / 4.5:1\n  OK  扉の中のブロックの補足: ON_INVERSE_MUTED DCE0E2 / INVERSE_BLOCK 303F47  8.20:1 / 4.5:1\n  OK  GA の札: ON_STAGE 0B2026 / STAGE_GA 00A972  5.54:1 / 4.5:1\n  OK  Beta・Preview の札: ON_STAGE 0B2026 / STAGE_PREVIEW FFAB00  8.87:1 / 4.5:1\n  OK  OSS の札: ON_INVERSE FFFFFF / STAGE_OSS 2272B4  5.08:1 / 4.5:1\n  NG  濃紺の地の扉の章番号: DECORATION 6B8089 / INVERSE 6A7F87  1.02:1 / 3:1\n  NG  赤の地の扉の章番号: INVERSE 6A7F87 / ACCENT FF3621  1.16:1 / 3:1\n  OK  白の地の扉の章番号: DECORATION 6B8089 / BACKGROUND F9F7F4  3.87:1 / 3:1\n\n直す案（色相と彩度を保ち、明るさだけを変えた。ユーザーに見せてから themes/slides/bad.json の colors に写す）:\n  \"INVERSE\": \"657A81\"  # 6A7F87 から暗くした（結論バンドの白、濃紺の上の補足・フッター、見出し、カードの見出し・表の 1 列目）\n  \"INVERSE_ACCENT\": \"F8D9D9\"  # B22222 から明るくした（表紙の小見出し）\n  \"BACKGROUND\": \"2A2217\"  # F9F7F4 から暗くした（本文）\n  \"PANEL\": \"25231D\"  # EEEDE9 から暗くした（パネルの本文）\n  \"MUTED\": \"627A83\"  # 5A6F77 から明るくした（出典・フッター、カードの補足）\n  \"ACCENT_TEXT\": \"D02E18\"  # CC2B17 から明るくした（キッカー、カードの赤の文字、淡い赤の札）\n  \"DECORATION\": \"CCD4D7\"  # 6B8089 から明るくした（濃紺の地の扉の章番号）\n  直す案でも届かない: 濃紺の上の補足・フッター（3.40:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 表紙の小見出し（3.42:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 見出し（3.47:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: パネルの見出し（3.48:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: カードの本文（3.45:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 出典・フッター（3.46:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: パネルの補足（3.46:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: キッカー（3.05:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: パネルの赤の文字（3.06:1 / 4.5:1）。役割に当てる色を替える\n  直す案でも届かない: 赤の地の扉の章番号（1.25:1 / 3:1）。役割に当てる色を替える\n"
   }
  },
  "shifts": [
@@ -3895,7 +3895,7 @@
     "FFECE8": "FFECE8",
     "0B2026": "0B2026",
     "6B8089": "6B8089",
-    "ON_RED": "FFFFFF"
+    "ON_ACCENT": "FFFFFF"
    },
    "pairs": "default",
    "F": {
@@ -3916,7 +3916,7 @@
     "FFECE8": "FFECE8",
     "0B2026": "0B2026",
     "6B8089": "6B8089",
-    "ON_RED": "FFFFFF"
+    "ON_ACCENT": "FFFFFF"
    },
    "out": [
     [
@@ -3948,7 +3948,7 @@
     "FFECE8": "FFECE8",
     "0B2026": "0B2026",
     "6B8089": "6B8089",
-    "ON_RED": "FFFFFF"
+    "ON_ACCENT": "FFFFFF"
    },
    "pairs": "all",
    "F": {
@@ -3969,7 +3969,7 @@
     "FFECE8": "FFECE8",
     "0B2026": "0B2026",
     "6B8089": "6B8089",
-    "ON_RED": "FFFFFF"
+    "ON_ACCENT": "FFFFFF"
    },
    "out": [
     [

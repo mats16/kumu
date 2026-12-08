@@ -1,5 +1,5 @@
 // 塊を Docs API の要求にする。位置は UTF-16 の単位（JS の length）。
-import { pyRound } from "kumu-core/py";
+import { roundHalfEven } from "@kumu/core/py";
 import type { Block, Run } from "./doc.ts";
 import { CODE_LS, CODE_PT, COVER_PT, SMALL_PT, TIGHT, type StyleName, type Theme } from "./theme.ts";
 
@@ -11,7 +11,7 @@ const ASCII = /[ -~]+/g;
 
 export const color = (h: string) => ({ color: { rgbColor: { red: parseInt(h.slice(0, 2), 16) / 255, green: parseInt(h.slice(2, 4), 16) / 255, blue: parseInt(h.slice(4, 6), 16) / 255 } } });
 export const pt = (v: number) => ({ magnitude: v, unit: "PT" });
-export const mm = (v: number) => pt(pyRound((v * 72) / 25.4, 2));
+export const mm = (v: number) => pt(roundHalfEven((v * 72) / 25.4, 2));
 export const font = (name: string, bold = false) => ({ weightedFontFamily: { fontFamily: name, weight: bold ? 700 : 400 } });
 
 /** 用紙・余白と、名前付きスタイル（書体・大きさ・色・空き）。見出しは次の段落と同じページに置く。 */

@@ -1,0 +1,27 @@
+{
+  "name": "@kumu/cli",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Unified CLI and Node library entry for declarative slides and docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mats16/kumu.git",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "bin": {
+    "kumu": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/cli.ts",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*",
+    "@kumu/docs": "workspace:*",
+    "@kumu/google": "workspace:*",
+    "@kumu/slides-core": "workspace:*",
+    "@kumu/slides-google": "workspace:*",
+    "@kumu/slides-render": "workspace:*"
+  }
+}

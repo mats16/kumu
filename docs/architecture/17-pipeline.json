@@ -19,6 +19,6 @@
     {"type": "arrow", "from": "local", "to": "svg", "label": "render"}]},
   {"type": "grid", "columns": 3, "gap": 0.24, "items": [
     {"type": "card", "backgroundColor": "PANEL", "title": "spec/", "text": "書けるキーと値を確かめ、色の役割を内部の名前にし、既定値を埋める"},
-    {"type": "card", "backgroundColor": "PANEL", "title": "deck.ts・theme.ts", "text": "部品を in の位置に置き、Slides の要求と、それを読み戻した形を作る"},
+    {"type": "card", "backgroundColor": "PANEL", "title": "layout/・theme.ts", "text": "部品を置いて SceneDeck（pt の座標と JSON の場所）を作る。Google への要求は google/encode.ts"},
     {"type": "card", "backgroundColor": "PANEL", "title": "scene.ts・svg.ts", "text": "行・ベースライン・書体・字幅を決めてから SVG に書き出す"}]}],
  "speakerNotes": "presentations.get の形は localJson が作る。Google に組んだあとで読み戻すのと同じ形なので、手元の描画も lint も Google のデッキと同じ入力で動く。"}

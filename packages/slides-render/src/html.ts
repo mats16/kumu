@@ -1,0 +1,104 @@
+// SceneDeck を 1 つの index.html にする（JSON、renderer と viewer の JS、書体、画像を埋め込む）。file:// で開いても、外のファイルもネットも読まない。
+// スクリプトとスタイルはハッシュで CSP に載せるので、'unsafe-inline' なしで動く。
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { extname, join } from "node:path";
+import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
+import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
+import type { VirtualFS } from "@kumu/slides-core/compile-deck";
+import { iconify } from "@kumu/core/icons";
+import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
+import { esc, renderScenePageToSvg, type ResolveImage } from "./scene-svg.ts";
+import { VIEWER_JS } from "./viewer.gen.ts";
+import { fontNeeds } from "./webfonts.ts";
+
+const SUBSET = /^Noto (Sans|Serif)( |$)/;
+const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
+
+/** SceneDeck 内の画像参照（ローカルファイル・URL）および Iconify URL を収集する。 */
+export function sceneImageRefs(deck: SceneDeck): Set<string> {
+  const out = new Set<string>();
+  const walk = (node: SceneNode): void => {
+    if (node.kind === "image") out.add(node.ref);
+    else if (node.kind === "icon") out.add(iconify(node.name, node.color.hex));
+    else if (node.kind === "group") for (const c of node.children) walk(c);
+  };
+  for (const p of deck.pages) {
+    for (const n of p.backgroundNodes ?? []) walk(n);
+    for (const n of p.nodes) walk(n);
+    for (const n of p.overlayNodes ?? []) walk(n);
+  }
+  return out;
+}
+
+/** SceneDeck を 1 ファイルの index.html にする。 */
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[] }): string {
+  const images: Record<string, string> = {};
+  for (const ref of sceneImageRefs(deck)) {
+    const u = opts.resolveImage?.(ref);
+    if (u && /^(data:image\/|https?:\/\/)/i.test(u)) images[ref] = u;
+  }
+  const origins = new Set(Object.values(images).filter((u) => /^https?:/i.test(u)).map((u) => new URL(u).origin));
+  // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
+  const used = new Set(["●", ...[...fontNeeds(deck).values()].flatMap((cs) => [...cs])]);
+  const css = opts.fonts.map((f) => {
+    const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
+    const src = Buffer.from(toWoff2(ts)).toString("base64");
+    return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
+  }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
+  const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
+  const data = JSON.stringify({ deck, images, diagnostics: opts.diagnostics ?? [] }).replace(/</g, "\\u003c");
+  const csp = [`default-src 'none'`, `script-src ${sha(js)}`, `style-src ${sha(css)}`, `font-src data:`, `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
+  return `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, "&quot;")}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(opts.title ?? deck.title ?? "slides")}</title>
+<style>${css}</style></head>
+<body><div id="kumu-root"></div>
+<script type="application/json" id="kumu-data">${data}</script>
+<script>${js}</script>
+</body></html>
+`;
+}
+
+const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml" };
+
+/** SceneDeck が参照するローカル画像と URL（Iconify PNG 含む）を data: URL に解決する。 */
+export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }): Promise<ResolveImage> {
+  const map = new Map<string, string>();
+  await Promise.all([...sceneImageRefs(deck)].map(async (ref) => {
+    try {
+      if (/^https?:\/\//.test(ref)) {
+        const r = await fetch(ref);
+        if (r.ok) map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`);
+      } else {
+        const data = fs.readBytes(ref);
+        map.set(ref, `data:${MIME[extname(ref).toLowerCase()] ?? "image/png"};base64,${Buffer.from(data).toString("base64")}`);
+      }
+    } catch {
+      // 取れない画像は描かない（scene-svg が警告を出す）
+    }
+  }));
+  return (u) => map.get(u) ?? null;
+}
+
+export const FONTS_DIR = join(homedir(), ".cache", "kumu", "fonts");
+
+/** デッキが使う書体をそろえる（dir に置き、なければ Google Fonts から取る） */
+export function deckFonts(dir: string, deck: SceneDeck, selection?: number[]): Promise<FontFile[]> {
+  const used = new Set<string>();
+  const n = deck.pages.length;
+  for (const page of selection ?? Array.from({ length: n }, (_, i) => i + 1)) {
+    if (Number.isInteger(page) && page >= 1 && page <= n) renderScenePageToSvg(deck, page - 1, { fonts: used });
+  }
+  return fetchFonts(dir, [...new Set([deck.font, ...[...used].map((f) => f.slice(0, f.lastIndexOf(":")))])]);
+}
+
+/** SceneDeck<"estimated"> の書体をそろえ、resolveTextLayout で行を確定して返す。 */
+export async function resolveDeckFonts(dir: string, scene: SceneDeck<"estimated">, selection?: number[]): Promise<{ fonts: FontFile[]; resolved: SceneDeck<"resolved"> }> {
+  const fonts = await deckFonts(dir, scene, selection);
+  const resolved = resolveTextLayout(scene, new Faces(fontMetrics(fonts)));
+  return { fonts, resolved };
+}

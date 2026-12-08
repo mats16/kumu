@@ -59,7 +59,7 @@ function supplementOf(file: string): { text: string; spdx: Map<string, string> }
 // 書いたファイルの式を返す（npm は ""、バイナリは target ごと）
 export function writeLicenses(output: string, binary = false): Map<string, string> {
   const seen = new Set<string>(), notices = new Map<string, string>(), exprs: string[] = ["MIT"], book = new NoticeBook("N");
-  const deps = (p: { dependencies?: Record<string, string> }) => Object.keys(p.dependencies ?? {}).filter((d) => d !== "kumu-core" && !isBuiltin(d));
+  const deps = (p: { dependencies?: Record<string, string> }) => Object.keys(p.dependencies ?? {}).filter((d) => !d.startsWith("@kumu/") && !isBuiltin(d));
   function walk(name: string, from: string): void {
     let dir = from;
     while (!existsSync(join(dir, "node_modules", name, "package.json"))) {
@@ -96,7 +96,7 @@ export function writeLicenses(output: string, binary = false): Map<string, strin
     notices.set(`${p.name}@${p.version}`, book.entries("##", [{ title: `${p.name}@${p.version}（${expr}）`, texts }]) + (supplement && !plain ? `\n${supplement.text}\n` : ""));
     for (const d of deps(p)) walk(d, at);
   }
-  for (const pkg of ["slides", "core"]) for (const d of deps(JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8")))) walk(d, join(root, "packages", pkg));
+  for (const pkg of ["cli", "slides-core", "slides-render", "slides-google", "docs", "google", "core"]) for (const d of deps(JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8")))) walk(d, join(root, "packages", pkg));
   const result = new Map<string, string>();
   if (binary) {
     const version = readFileSync(join(root, ".bun-version"), "utf8").trim();

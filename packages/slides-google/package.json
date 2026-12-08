@@ -1,0 +1,21 @@
+{
+  "name": "@kumu/slides-google",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Build declarative slides into Google Slides (requests, lint, compare, create)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mats16/kumu.git",
+    "directory": "packages/slides-google"
+  },
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*",
+    "@kumu/google": "workspace:*",
+    "@kumu/slides-core": "workspace:*",
+    "@kumu/slides-render": "workspace:*"
+  }
+}

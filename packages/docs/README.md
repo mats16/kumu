@@ -20,7 +20,7 @@ doc.md の書き方・テーマのファイルの形は、ai-desktools の `skil
 
 `fixtures/docs/samples/*.md` を読んで組んだ結果（塊・警告・送る要求）を、`packages/docs/test/build.test.ts` が期待値（`fixtures/docs/expected/`）と値で比べる。Google と mermaid-cli は呼ばない（決まった返事を返す偽物にする）。意図して出力を変えたら `KUMU_WRITE_FIXTURES=1 bun test packages/docs` で書き直し、PR に理由を書く。
 
-lint と照合は `check.test.ts` で確かめる。決まりの ID（`doc/…`・`text/…`）と指摘の頭の名前（`label`）は `RULES` が持つ。Python 版に合わせない。本文の指紋はキーを並べた JSON（`canonJson`）の sha1 で、appProperties の `kumu_doc_body` に、書体は `kumu_doc_fonts` に残す。本物の Google での確認は `KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/docs/test/live.test.ts`（組んだ文書は終わりにゴミ箱に移す）。
+lint と照合は `check.test.ts` で確かめる。決まりの ID（`doc/…`・`text/…`）と指摘の頭の名前（`label`）は `RULES` が持つ。Python 版に合わせない。本文の指紋はキーを並べた JSON（`canonJson`）の sha1 で、appProperties の `kumu_doc_body` に、書体は `kumu_doc_fonts` に残す。本物の Google での確認は `KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/docs/test/live.test.ts`（組んだ文書は終わりにゴミ箱に移す）。
 
 ## まだないもの
 

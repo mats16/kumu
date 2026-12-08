@@ -1,7 +1,7 @@
 {"apiVersion": "docs/v1", "kind": "theme",
  "description": "米国の本社に出す文書。Letter の版面",
  "font": "BIZ UDPGothic", "mono": "IBM Plex Mono",
- "colors": {"HEAD": "4a86e8", "TABLE_HEAD": "F3F3F3", "TABLE_HEAD_TEXT": "303F47", "RED_TEXT": "AA0000"},
+ "colors": {"HEADING": "4a86e8", "TABLE_HEADER": "F3F3F3", "TABLE_HEADER_TEXT": "303F47", "ACCENT_TEXT": "AA0000"},
  "page": [215.9, 279.4], "margins": [12.7, 12.7],
  "styles": {"BODY": {"size": 10}, "H1": {"size": 12, "above": 16, "below": 6},
             "H2": {"size": 11}, "H3": {"size": 10.5, "color": "303F47", "spacing": 90}}}

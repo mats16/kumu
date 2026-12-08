@@ -1,7 +1,7 @@
 // スライドとドキュメントで同じ表記の決まり。
 // kumu の lint.ts と kumu-docs の lint.ts が読む。言い回し（yomiyasu）・出典の表・記録は ai-desktools に残す（docs/lint.md）。
 import { JA } from "./brand.ts";
-import { chars, strip } from "./py.ts";
+import { codePoints, strip } from "./py.ts";
 
 export const URL = /https?:\/\/\S+/gu;
 
@@ -38,8 +38,8 @@ export function scan<K>(text: string, rules: [K, RegExp][]): [K, string][] {
   for (const [k, rx] of rules) {
     const m = rx.exec(t);
     if (!m) continue;
-    const a = chars(t.slice(0, m.index)).length, z = a + chars(m[0]).length;
-    out.push([k, `「${strip(chars(t).slice(Math.max(0, a - 12), z + 12).join(""))}」`]);
+    const a = codePoints(t.slice(0, m.index)).length, z = a + codePoints(m[0]).length;
+    out.push([k, `「${strip(codePoints(t).slice(Math.max(0, a - 12), z + 12).join(""))}」`]);
   }
   return out;
 }

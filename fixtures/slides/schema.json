@@ -261,10 +261,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -408,10 +404,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -646,10 +638,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -846,10 +834,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -949,10 +933,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -1423,10 +1403,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -1494,10 +1470,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -1571,10 +1543,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -1661,10 +1629,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -1983,10 +1947,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -2128,10 +2088,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -2280,10 +2236,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [
@@ -2494,10 +2446,6 @@
      "type": "number",
      "minimum": 0,
      "description": "frame の左上からの位置（in。frame の中だけ）"
-    },
-    "raw": {
-     "type": "object",
-     "description": "形の外の書き方: Deck のメソッドの引数（lint が要確認に出す）"
     }
    },
    "required": [

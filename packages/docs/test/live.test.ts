@@ -1,13 +1,13 @@
-// Google の実環境での確認。KUMU_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
-// 組んだ文書は、終わりにゴミ箱に移す。動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/docs/test/live.test.ts
+// Google の実環境での確認。KUMU_TEST_DRIVE_FOLDER_ID にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
+// 組んだ文書は、終わりにゴミ箱に移す。動かし方: KUMU_TEST_DRIVE_FOLDER_ID=<フォルダの ID> bun test packages/docs/test/live.test.ts
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { trash } from "kumu/google";
+import { trash } from "@kumu/google";
 import { main } from "../src/cli.ts";
 
-const FOLDER = process.env.KUMU_LIVE_FOLDER;
+const FOLDER_ID = process.env.KUMU_TEST_DRIVE_FOLDER_ID;
 const SAMPLES = join(import.meta.dir, "..", "..", "..", "fixtures", "docs", "samples");
 const work = mkdtempSync(join(tmpdir(), "kumu-docs-live-"));
 // 見本の画像の URL は実在しないので、手元の画像にする（手元の画像を Google に運ぶ carry も通る）
@@ -34,10 +34,10 @@ afterAll(async () => {
   rmSync(work, { recursive: true, force: true });
 });
 
-describe.skipIf(!FOLDER)("Google Docs", () => {
+describe.skipIf(!FOLDER_ID)("Google Docs", () => {
   test("new で組み、check で doc.md と同じになり、直していなければ build が止まらない", async () => {
     const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-    const [, built] = await cli("new", FOLDER!, `${day}_試し_米国向け_kumu-docs`, join(work, "doc.md"));
+    const [, built] = await cli("new", FOLDER_ID!, `${day}_試し_米国向け_kumu-docs`, join(work, "doc.md"));
     const did = JSON.parse(built).documentId;
     made.push(did);
     const [code, text] = await cli("check", did, join(work, "doc.md"));
@@ -48,7 +48,7 @@ describe.skipIf(!FOLDER)("Google Docs", () => {
 
   test("表紙・箇条書き・引用・表・コードも、組んだ文書が doc.md と同じになる", async () => {
     const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-    const [, built] = await cli("new", FOLDER!, `${day}_試し_Lakebase の検討_kumu-docs`, join(work, "basic.md"));
+    const [, built] = await cli("new", FOLDER_ID!, `${day}_試し_Lakebase の検討_kumu-docs`, join(work, "basic.md"));
     const did = JSON.parse(built).documentId;
     made.push(did);
     const [, text] = await cli("check", did, join(work, "basic.md"));

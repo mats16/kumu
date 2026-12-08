@@ -2,7 +2,7 @@
 
 A theme file (`kind: theme`) holds everything about the look that is the same on every page: colors, fonts, where the title, body and footer go, and the cover and divider patterns. Pages write color roles and layout names; the theme gives them values. To copy the look of an existing company deck into a theme, follow [theme-from-deck.md](theme-from-deck.md).
 
-The file name is the theme name: `themes/acme.json` is used by a deck with `"theme": "acme"` when you pass `--theme-file themes/acme.json` (or `KUMU_THEME_FILE`) to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `upgrade`, `new`, `plan`, `build`, `compare`). A theme file with a built-in name (`navy`, `blue`, `white`) replaces the built-in one.
+The file name is the theme name: `themes/acme.json` is used by a deck with `"theme": "acme"` when you pass `--theme-file themes/acme.json` (or `KUMU_THEME_FILE`) to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`). A theme file with a built-in name (`navy`, `blue`, `white`) replaces the built-in one.
 
 ```json
 {

@@ -5,7 +5,8 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDeck, presentationOf } from "../src/engine.ts";
-import { toSvg, type TextFrame } from "../src/svg.ts";
+import { fromGooglePresentation } from "../src/google/decode.ts";
+import { renderScenePageToSvg, type TextFrame } from "@kumu/slides-render/scene-svg";
 import { specSchema } from "@kumu/slides-core/spec/schema";
 import { ROLE_COLOR_NAMES } from "@kumu/slides-core/consts";
 import { readTheme } from "@kumu/slides-core/theme";
@@ -203,7 +204,7 @@ test("段落の寄せ・箇条書き・折り返しを組み合わせても、�
       const before = await loadDeck(source([text]), opts);
       const placed = before.deck.resolved[0]!.els.find((e) => e.call === "text" && e.loc.endsWith("items[0]")) as { x: number; y: number };
       const frames: TextFrame[] = [];
-      toSvg(presentationOf(before), 0, { frames });
+      renderScenePageToSvg(fromGooglePresentation(presentationOf(before)), 0, { frames });
       const frame = frames.find((f) => Math.abs(f.y / 72 - placed.y) < 0.001)!;
       expect(frame.lines.length).toBeGreaterThan(0);
       for (const line of frame.lines) {

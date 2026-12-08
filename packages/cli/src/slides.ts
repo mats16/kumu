@@ -29,7 +29,7 @@ import { lint, locate, type Diagnostic } from "@kumu/slides-google/lint";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
 import { nearKey, specBrief, specSchema } from "@kumu/slides-core/spec/schema";
-import type { Presentation } from "@kumu/slides-google/svg";
+import type { Presentation } from "@kumu/slides-google/google/decode";
 import { deckTheme, loadTheme, wsTheme, type Dict } from "@kumu/slides-core/theme";
 
 export const USAGE = `usage: kumu <コマンド> [引数]

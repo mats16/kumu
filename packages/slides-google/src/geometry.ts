@@ -1,7 +1,19 @@
 // 要素の外接矩形と、ページをまたぐ採番でずれる要素の対応。compare と lint で同じ形を使う。
-import { ap, mat, mul, pt, type M } from "./svg.ts";
 
 type Obj = Record<string, any>;
+const EMU_PT = 12700;
+export const pt = (d: Obj | undefined): number => (d?.magnitude ? (d.unit === "PT" ? d.magnitude : d.magnitude / EMU_PT) : 0);
+
+export type M = [number, number, number, number, number, number];
+const ID: M = [1, 0, 0, 1, 0, 0];
+export function mat(t: Obj | undefined): M {
+  if (!t) return ID;
+  const k = t.unit === "PT" ? 1 : 1 / EMU_PT;
+  return [t.scaleX ?? 0, t.shearY ?? 0, t.shearX ?? 0, t.scaleY ?? 0, (t.translateX ?? 0) * k, (t.translateY ?? 0) * k]; // 省いた値は 0（proto の既定）
+}
+export const mul = (p: M, c: M): M => [p[0] * c[0] + p[2] * c[1], p[1] * c[0] + p[3] * c[1], p[0] * c[2] + p[2] * c[3], p[1] * c[2] + p[3] * c[3], p[0] * c[4] + p[2] * c[5] + p[4], p[1] * c[4] + p[3] * c[5] + p[5]];
+export const ap = (m: M, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
 export type Box = { x: number; y: number; w: number; h: number; kind: string; e: Obj };
 
 /** ページの要素の外接矩形（pt）。生成した ID はページの ID からの採番差を残す */

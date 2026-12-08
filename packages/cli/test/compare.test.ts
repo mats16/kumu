@@ -12,9 +12,9 @@ import { GoogleClient } from "@kumu/google";
 import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
 import { makeDeck } from "@kumu/slides-google/google/deck";
 import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixels, type FontFile } from "@kumu/slides-render/raster";
-import { toSvg, type Presentation, type ResolveImage, type TextFrame } from "@kumu/slides-google/svg";
+import { renderScenePageToSvg, type ResolveImage, type TextFrame } from "@kumu/slides-render/scene-svg";
 import type { SceneDeck } from "@kumu/core/scene";
-import { fromGooglePresentation } from "@kumu/slides-google/google/encode";
+import { fromGooglePresentation, type Presentation } from "@kumu/slides-google/google/decode";
 import { COMPARE_OPTIONS, COMPARE_SOURCES } from "../../../tools/compare_samples.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -118,7 +118,7 @@ describe("保存した比較画像", () => {
   test("参照と同じフォルダに比較画像を書いても、参照を上書きせず次の入力にも混ぜない", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-same-dir-"));
     try {
-      const p = { slides: [{ pageElements: [] }] }, original = await rasterize(toSvg(p, 0), { fonts: [], size: "small" });
+      const p = { slides: [{ pageElements: [] }] }, original = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts: [], size: "small" });
       const file = join(dir, "p-01.webp");
       writeFileSync(file, original);
       for (let i = 0; i < 2; i++) {
@@ -277,7 +277,7 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
         writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマの確認", theme: source, pages: ["cover.json"] }));
         const l = await loadDeck(file, { copyright: "© Example", company: "Example", theme });
         const p = presentationOf(l) as Presentation;
-        const data = await rasterize(toSvg(p, 0), { fonts, size: "small" });
+        const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts, size: "small" });
         const google = { ...p, revisionId: "A", masters: marker ? [{ pageElements: [{ description: `kumu theme=${marker}` }] }] : [] };
         const client = new GoogleClient({
           token: "test",
@@ -366,7 +366,7 @@ describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの
     const p = { slides: [{ pageElements: [box("half", 0, 0, 480, 540, { shape: { shapeType: "RECTANGLE", shapeProperties: {
       shapeBackgroundFill: { solidFill: { color: { rgbColor: { red: 0, green: 0, blue: 0 } } } }, outline: { propertyState: "NOT_RENDERED" },
     } } })] }] };
-    const data = await rasterize(toSvg(p, 0), { fonts: [], size: "medium" });
+    const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts: [], size: "medium" });
     const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data }] }, { fonts: [], browser: CHROME });
     expect([r!.width, r!.height]).toEqual([800, 450]);
     expect(r!.pixels).toEqual({ local: 0, browser: 0 });
@@ -386,7 +386,7 @@ describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー"
   test("ブラウザーは続く約物（「）、」）を詰めず、engine の行の幅と同じ", async () => {
     const text = { textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content: "（見込み）、（実績）。「計画」・（目標）", style: { fontSize: { magnitude: 20, unit: "PT" } } } }] };
     const p = { slides: [{ pageElements: [box("t", 20, 20, 900, 60, { shape: { shapeType: "TEXT_BOX", text } })] }] };
-    const data = await rasterize(toSvg(p, 0), { fonts, size: "small" });
+    const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts, size: "small" });
     const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data }] }, { fonts, browser: CHROME });
     expect(Math.abs(r!.drift!.pt)).toBeLessThan(0.5); // 詰めると 10 pt（約物 1 つで字の半分）ずれる
   }, 120_000);
@@ -411,15 +411,15 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
   /** 手元の要素を描き、google の要素を描いた画像を「Google の画像」にして比べる */
   const measure = async (local: El[], google: El[] = local) => {
     const metrics = fontMetrics(fonts), frames: TextFrame[] = [];
-    const svg = toSvg(page(local), 0, { metrics, frames });
-    const [g, l, b] = await Promise.all([draw(toSvg(page(google), 0, { metrics })), draw(svg), draw(bareSvg(svg))]);
+    const svg = renderScenePageToSvg(fromGooglePresentation(page(local)), 0, { metrics, frames });
+    const [g, l, b] = await Promise.all([draw(renderScenePageToSvg(fromGooglePresentation(page(google)), 0, { metrics })), draw(svg), draw(bareSvg(svg))]);
     const t = textLines(g, l, b, frames, [1600 / 960, 900 / 540], mismatch(g, l, 4, 4));
     return { ...t.report, outsideText: t.outsideText, kinds: t.report.findings.map((f) => f.kind) };
   };
   /** 箱の幅 w の枠の、手元の行（字のある行）の数 */
   const lines = (el: El) => {
     const frames: TextFrame[] = [];
-    toSvg(page([el]), 0, { metrics: fontMetrics(fonts), frames });
+    renderScenePageToSvg(fromGooglePresentation(page([el])), 0, { metrics: fontMetrics(fonts), frames });
     return frames[0]!.lines;
   };
   const TEXT = "表と図を並べて、それぞれの数字を見比べられるようにする";
@@ -474,7 +474,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
       const same = await measure([at(100)]);
       expect({ text, unmeasured: same.unmeasured, findings: same.findings }).toEqual({ text, unmeasured: [], findings: [] });
       expect(same.lines).toHaveLength(1);
-      const svg = toSvg(page([at(100)]), 0, { metrics: fontMetrics(fonts) });
+      const svg = renderScenePageToSvg(fromGooglePresentation(page([at(100)])), 0, { metrics: fontMetrics(fonts) });
       const [pixels, bare] = await Promise.all([draw(svg), draw(bareSvg(svg))]);
       const ink = mismatch(pixels, bare, 0, 0);
       const xs: number[] = [], ys: number[] = [];
@@ -502,7 +502,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     const prose = "Initial findings indicate a limited increase in the incidence of shipping delays during this period.";
     const frames: TextFrame[] = [];
     const el = frame("t", 60, 60, 840, 390, Array.from({ length: count }, () => [prose, 11]), { family: "Noto Sans JP" });
-    const svg = toSvg(page([el]), 0, { metrics: fontMetrics(fonts), frames });
+    const svg = renderScenePageToSvg(fromGooglePresentation(page([el])), 0, { metrics: fontMetrics(fonts), frames });
     const [pixels, bare] = await Promise.all([draw(svg), draw(bareSvg(svg))]);
     const start = performance.now();
     const { report } = textLines(pixels, pixels, bare, frames, [1600 / 960, 900 / 540], new Uint8Array(1600 * 900));
@@ -515,7 +515,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
 
   test("幅の差がある 1 行も対応が確かなら端・重心・差を残す", async () => {
     const metrics = fontMetrics(fonts), frames: TextFrame[] = [];
-    const svg = toSvg(page([frame("t", 100, 100, 300, 30, [["minimum minimum minimum", 14]], { family: "Noto Sans JP" })]), 0, { metrics, frames });
+    const svg = renderScenePageToSvg(fromGooglePresentation(page([frame("t", 100, 100, 300, 30, [["minimum minimum minimum", 14]], { family: "Noto Sans JP" })])), 0, { metrics, frames });
     const stretched = svg.replace(/<text\b/g, '<text transform="translate(-8 0) scale(1.08 1)"');
     const [g, l, b] = await Promise.all([draw(stretched), draw(svg), draw(bareSvg(svg))]);
     const { report } = textLines(g, l, b, frames, [1600 / 960, 900 / 540], mismatch(g, l, 4, 4));
@@ -546,7 +546,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     const diff = mismatch(google, local, 0, 0);
     for (const [x, y] of [[-50, -8], [110, 0], [0, -50], [0, 110], [-50, 110], [110, -50]]) {
       const frames: TextFrame[] = [];
-      toSvg(page([frame("t", x!, y!, 100, 30, [["abc", 14]])]), 0, { frames, metrics: fontMetrics(fonts) });
+      renderScenePageToSvg(fromGooglePresentation(page([frame("t", x!, y!, 100, 30, [["abc", 14]])])), 0, { frames, metrics: fontMetrics(fonts) });
       const r = textLines(google, local, local, frames, [1, 1], diff);
       expect({ x, y, area: r.outsideArea, difference: r.outsideText }).toEqual({ x, y, area: 1, difference: 0.04 });
       expect(r.report.unmeasured).toHaveLength(1);
@@ -555,7 +555,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
 
   test("文字枠の表示用の先頭は、絵文字を分断せず 20 文字にする", () => {
     const frames: TextFrame[] = [];
-    toSvg(page([frame("t", 100, 100, 500, 30, [["abcdefghijklmnopqrs😀続き", 14]])]), 0, { frames });
+    renderScenePageToSvg(fromGooglePresentation(page([frame("t", 100, 100, 500, 30, [["abcdefghijklmnopqrs😀続き", 14]])])), 0, { frames });
     expect(frames[0]!.text).toBe("abcdefghijklmnopqrs😀");
   });
 

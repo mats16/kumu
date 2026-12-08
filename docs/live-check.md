@@ -2,6 +2,15 @@
 
 `fixtures/` と疑似 Google API のテストでは分からない、本物の Slides・Drive とブラウザーでの動きを確かめた記録。公開できる見本（`fixtures/parity/`、17 ページ）だけを、テスト専用の Drive のフォルダで組んだ。
 
+## 共通描画経路への統合後の確認（2026-12-08）
+
+ユーザーの許可を受け、My Drive 直下に[検証専用フォルダー](https://drive.google.com/drive/folders/1IPbg6ur0VKuf6A8Z8QANMCkazpln2-Do)を作って実 API テストを実行した。
+
+- Slides: `KUMU_TEST_DRIVE_FOLDER_ID=<専用フォルダー> bun test packages/cli/test/live.test.ts` は 11 pass、0 fail。新規作成、差分更新、ノート、コメント・画面での修正・途中の共同編集の検出、失敗時の後片付け、large PNG の取得、コードの取り込みを確認した。
+- Docs: 同じ環境変数で `bun test packages/docs/test/live.test.ts` は 2 pass、0 fail。新規作成、本文照合、変更のない build、表紙・箇条書き・引用・表・コード・画像を確認した。
+- [背景画像の専用見本](https://docs.google.com/presentation/d/1Ty8N0L-UYZktqwkTcThJ-MwvNmDa_MfWz1lRQha_DtM/edit)を 2 ページ作り、`presentations.get` → `fromGooglePresentation` → 共通 SVG と Google の large PNG を比較した。背景だけは画素差 0.00%、位置のあるプレースホルダー 2 枠へ文字を入れたページは 0.08%。正方形の画像がページ全面に伸びることを確認した。この Google の見本は位置のないプレースホルダーを返さなかったため、その省略処理は `packages/slides-google/test/decode.test.ts` の単体テストで確認している。
+- 自動テストが作った一時デッキと文書は、テストの後処理でゴミ箱へ移動した。専用フォルダーには比較用の 5 デッキと背景検証の 1 デッキ（2 ページ）だけを確認用に残し、6 デッキであることを Drive API で確認した。
+
 ## 環境（2026-12-03）
 
 | 項目 | 値 |

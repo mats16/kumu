@@ -117,7 +117,6 @@ To put the deck inside the user's own web page or app instead, see [references/f
 ## Rules
 
 - Do not tune the look by writing positions (`x`, `y`) or color values (`#FF0000`). With components and color roles (`ACCENT`, `PANEL`, and so on), pages stay intact when the theme changes. Use `x` and `y` only inside a `frame`.
-- `raw` (writing outside the defined shapes) is the last resort. lint flags it for review.
 - Write only words, numbers and names found in the material the user gave you. Put a source line (`source`) on pages with numbers.
 - Always fix the JSON, never the output.
 - When the JSON is right and the result is still wrong (Google and local differ, a lint false positive, an automatic color that does not fit its ground), the fix belongs in kumu. Work around it in the JSON only as far as the user needs, and leave an issue: [references/reporting-issues.md](references/reporting-issues.md).

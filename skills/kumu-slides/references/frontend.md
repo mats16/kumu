@@ -24,7 +24,7 @@ This reference targets the upcoming release. Use the install and CDN examples be
 
 On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kumu`) returns the contents of one self-contained `index.html`, the same as `kumu html`: fonts, images and lint results embedded. It also takes the JSON value itself; paths inside it and `assetsDirs` then resolve from the current directory.
 
-In the next release after 0.3.1, `compileDeck` and `htmlSlides` accept `logWarnings: false` to collect build warnings without also printing them to stderr. Warnings stay in the compiled `diagnostics`. The default is `true`.
+Since 0.3.2, `compileDeck` and `htmlSlides` accept `logWarnings: false` to collect build warnings without also printing them to stderr. Warnings stay in the compiled `diagnostics`. The default is `true`.
 
 Internal page links are validated after all pages are compiled, so forward links work. A missing target returns `scene: null` with an error in `diagnostics` pointing to the source JSON, for browser and Node compilation alike.
 
@@ -34,7 +34,9 @@ Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`
 
 `compileDeck` returns `SceneDeck<"estimated">`. `resolveDeckFonts(cacheDir, scene)` fetches the required fonts into the specified cache directory and returns `{ fonts, resolved }`; `resolved` is a `SceneDeck<"resolved">` with final text lines. `encodeGoogleSlides` takes that resolved scene and returns requests and asset references. This step does not write to Google.
 
-Some imported scene properties can be rendered locally but cannot be written through Google Slides API. `encodeGoogleSlides` throws `KumuError` before returning requests for images with nonzero crop offsets (Google's crop properties are read-only), tables with a transform other than translation, or tables inside groups with multiple children. To encode these scenes, crop the source image first and remove its `crop`, use row/column sizes and translation for a table, or replace the transformed table with an image. Move native tables out of groups with multiple children. A single-child scene group collapses into its child: identity and translation wrappers around tables are accepted, while any nontranslation transform forwarded to the table is rejected. Zero crop offsets are accepted.
+`fromGooglePresentation(presentation)` converts saved `presentations.get` JSON into an estimated scene for the same renderer. It includes inherited backgrounds and background images, skips placeholders without their own transform, and uses the deck font for text that omits a font family. An explicit image `crop` keeps Google's image frame even when all offsets are zero; omitting `crop` uses the normal image fit.
+
+Some imported scene properties can be rendered locally but cannot be written through Google Slides API. `encodeGoogleSlides` throws `KumuError` before returning requests for images with an explicit `crop` (including empty or all-zero offsets, which keep the image stretched into its frame), tables with a transform other than translation, or tables inside groups with multiple children. Google's crop properties are read-only, and creating an image preserves its source aspect ratio. To encode these scenes, apply the crop or stretch to the source image first and remove its `crop`, use row/column sizes and translation for a table, or replace the transformed table with an image. Move native tables out of groups with multiple children. A single-child scene group collapses into its child: identity and translation wrappers around tables are accepted, while any nontranslation transform forwarded to the table is rejected.
 
 ```js
 import { compileDeck, resolveDeckFonts, encodeGoogleSlides } from "@mats16/kumu";

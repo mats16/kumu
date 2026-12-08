@@ -63,6 +63,26 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 
 限り: 期待値（`expected.json`）には入れていない（CLI と skill のオプションだけ）。small・medium で `--text` を付けると止める（small は字が数画素で行に分けられず、medium は Google の縮小のシャープ化で墨が太る）。0.97 倍より小さい縮小は `shrink?` に出ない。自動縮小を設定した見本はまだ Google で組んでいないので、`shrink?` の字の比が Slides API の `fontScale`・`lineSpacingReduction` と合うかは確かめていない（[compare-text-lines.md](compare-text-lines.md) の「確かめ方」4）。
 
+## 統合後の実 Google との再校正（2026-12-08）
+
+My Drive の[専用フォルダー](https://drive.google.com/drive/folders/1IPbg6ur0VKuf6A8Z8QANMCkazpln2-Do)に、上の 5 見本を現在の `new` で作り直した（計 69 ページ）。white・blue は一時コピーの原稿にテーマを明記し、比較元と同じ著作権表示 `© Example｜Internal Only` を渡した。3 サイズの lossless PNG とリビジョンを取得し、出荷する `SceneDeck → scene-svg.ts` で比較した。許容距離 0.25%、色差 24 は変えていない。
+
+| 見本 | small の範囲（中央値） | medium の範囲（中央値） | large の範囲（中央値） |
+|---|---|---|---|
+| parity（21 ページ） | 0.47–11.10%（3.51%） | 0.53–3.10%（1.54%） | 0.08–0.70%（0.32%） |
+| samples（22 ページ） | 0.19–9.46%（2.40%） | 0.25–3.11%（1.50%） | 0.04–0.61%（0.30%） |
+| parity-white（8 ページ） | 0.92–8.12%（3.36%） | 0.55–3.06%（1.57%） | 0.08–0.61%（0.38%） |
+| parity-blue（8 ページ） | 0.60–6.09%（2.88%） | 0.25–1.64%（1.28%） | 0.08–0.63%（0.32%） |
+| parity-layouts（10 ページ） | 0.75–4.37%（2.95%） | 0.48–1.66%（1.13%） | 0.08–0.41%（0.20%） |
+
+large 全体の画素差は平均 0.313%、中央値 0.31%、最大 0.70%。`--text` は 1,537 行を測定し、`wrap`・`wrap?`・`width`・`range`・`shrink?` は 0 件、`moved` は 128 枠、測れない枠は 16。以前の画像と原稿の題が違っていた parity-layouts p1 の `width` は、新しい参照では消えた。最大差の parity p15 も画像で確認し、残る差は文字・アイコンの縁と図形の境界だった。
+
+ベースライン補正の 5 候補は [rendering.md](rendering.md#実-google-での再校正2026-12-08) の表に記録した。現行値の 2% が最小で、ほかの候補は 54〜60 ページが悪化したため値を維持した。同じ値で small・medium も測定した。新旧の参照で比べた全 207 ページ・サイズに画素差の増加はなかった。ただし、新しい参照で差が減った分は参照更新によるもので、レンダラーを改善した数字ではない。
+
+`presentations.get` を `fromGooglePresentation` に通す経路も全 69 ページで実行した。large の画素差は平均 0.294%、最大 0.65%。この経路には、親のプレースホルダーから受け継ぐ文字の大きさ・段落書式を解決しない限りがあり、ページ番号 60 枠を行比較で測れなかった（合計の測れない枠は 73）。出荷する宣言原稿の経路の測定とは分けて記録する。
+
+取得画像・行別の JSON・横並びの比較画像・各候補の測定値は `tmp/calibration-20261208/` に残した（`google/`、`fresh-baseline-all-sizes/`、`decode/`、`candidate-*/`）。Google 上の 5 デッキと背景検証の 2 ページは専用フォルダーに残してある。既存の `fixtures/compare` と期待値・注記は変更せず、そのまま回帰テストに使う。corpus は値を選んだあとの回帰確認にだけ使い、Google では組み直していない。
+
 ## 全見本の期待値
 
 `fixtures/compare/` に、次の見本の Google の画像（small・medium・large、lossless の PNG）と形（`medium/presentation.json`。画像の一時 URL は消してある）を置いた。`packages/cli/test/compare.test.ts` が Google を呼ばずに全ページを比べ、`fixtures/compare/expected.json` の値と照らす。

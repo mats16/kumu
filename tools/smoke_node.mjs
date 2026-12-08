@@ -44,6 +44,9 @@ const { resolved } = await api.resolveDeckFonts(${JSON.stringify(join(root, "tmp
 assert.equal(resolved.textLayout, "resolved");
 const encoded = api.encodeGoogleSlides(resolved);
 assert.ok(encoded.requests.some((r) => r.createSlide) && encoded.requests.some((r) => r.insertText?.text.includes("Node smoke")));
+const imported = api.fromGooglePresentation({ slides: [{ objectId: "imported", pageElements: [] }] });
+assert.equal(imported.format, api.SCENE_FORMAT);
+assert.ok(api.createRenderer().renderPage(imported, 0).svg.startsWith("<svg"));
 assert.equal(typeof api.htmlSlides, "function");
 // Google の操作と点検は CLI だけ。Node の入口に出ていないことを確かめる
 for (const name of ["loadDeck", "presentationOf", "createDeck", "lint", "build", "compare", "breakLines", "toSvg"]) assert.equal(name in api, false, name + " は Node の入口にない");

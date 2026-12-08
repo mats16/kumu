@@ -5,7 +5,8 @@ import { Faces, pageLinkIndex, resolveTextLayout, type SceneDeck, type SceneNode
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { rasterPixels } from "@kumu/slides-render/raster";
-import { encodeGoogleSlides, fromGooglePresentation } from "../src/google/encode.ts";
+import { encodeGoogleSlides } from "../src/google/encode.ts";
+import { fromGooglePresentation } from "../src/google/decode.ts";
 import { localJson } from "../src/local.ts";
 import type { Dict } from "@kumu/slides-core/theme";
 
@@ -44,7 +45,7 @@ test("Google の非対称 crop は画素に反映し、書き戻す前に読み�
       image: { contentUrl: ref, imageProperties: { cropProperties: { leftOffset: left, rightOffset: left < 0 ? 0.25 : 0 } } } }]);
     const scene = fromGooglePresentation(p);
     const croppedCover: SceneDeck = { ...scene, pages: [{ ...scene.pages[0]!, nodes: scene.pages[0]!.nodes.map((n) => n.kind === "image" ? { ...n, fit: "cover", aspectRatio: 4 } : n) }] };
-    expect(() => encodeGoogleSlides(resolveTextLayout(croppedCover, new Faces([])), { run: "crop" })).toThrow("元画像を切り抜いたファイル");
+    expect(() => encodeGoogleSlides(resolveTextLayout(croppedCover, new Faces([])), { run: "crop" })).toThrow("元画像に反映したファイル");
     const draw = async (s: SceneDeck) => rasterPixels(renderScenePageToSvg(s, 0, { resolveImage: () => ref }), { size: [200, 150], fonts: [] });
     const px = await draw(scene);
     expect(() => encodeGoogleSlides(resolveTextLayout(scene, new Faces([])))).toThrow(KumuError);
@@ -54,15 +55,29 @@ test("Google の非対称 crop は画素に反映し、書き戻す前に読み�
   }
 });
 
-test("切り抜きのない画像と 0 の crop メタデータは、読み取り専用の要求を出さない", () => {
+test("crop を省略した画像は書けるが、0 の crop による引き伸ばしは書き戻す前に止める", () => {
   for (const cropProperties of [undefined, {}, { leftOffset: 0, rightOffset: 0, topOffset: 0, bottomOffset: 0 }]) {
     const scene = fromGooglePresentation(presentation([{ objectId: "image", size: size(150, 100), transform: { scaleX: 1, scaleY: 1, unit: "PT" },
       image: { contentUrl: "https://example.com/image.png", imageProperties: { cropProperties } } }]));
-    const e = encodeGoogleSlides(resolveTextLayout(scene, new Faces([])));
+    const resolved = resolveTextLayout(scene, new Faces([]));
+    if (cropProperties) {
+      expect(renderScenePageToSvg(resolved, 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
+      expect(() => encodeGoogleSlides(resolved)).toThrow("引き伸ばし");
+      continue;
+    }
+    const e = encodeGoogleSlides(resolved);
     expect(e.requests.filter((r) => r.createImage)).toHaveLength(1);
     expect(JSON.stringify(e.requests)).not.toContain("cropProperties");
     expect(e.requests.some((r) => r.updateImageProperties)).toBe(false);
   }
+});
+
+test("全面に伸ばした背景画像も、引き伸ばしを失う要求を返さずに止める", () => {
+  const p: Dict = presentation([]);
+  p.slides[0].pageProperties = { pageBackgroundFill: { stretchedPictureFill: { contentUrl: "https://example.com/background.png" } } };
+  const scene = resolveTextLayout(fromGooglePresentation(p), new Faces([]));
+  expect(renderScenePageToSvg(scene, 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
+  expect(() => encodeGoogleSlides(scene)).toThrow("元画像に反映したファイル");
 });
 
 test("Google に書けない表の変形・グループ化と、入れ子の切り抜きを要求生成前に止める", () => {
@@ -86,12 +101,14 @@ test("Google に書けない表の変形・グループ化と、入れ子の切�
       expect(() => encodeGoogleSlides({ ...grouped, pages: [{ ...page, nodes: [], [key]: page.nodes }] })).toThrow("グループの外");
   }
   const origin = { file: "/imported.json", pointer: "/image" };
-  const cropped = sceneOf({ kind: "group", id: "group", children: [{ kind: "image", id: "crop", rect: table.rect, ref: "https://example.com/image.png", crop: { bottom: 0.2 }, origin }] });
-  const page = cropped.pages[0]!;
-  for (const key of ["nodes", "backgroundNodes", "overlayNodes"] as const) {
-    const scene: SceneDeck<"resolved"> = { ...cropped, pages: [{ ...page, nodes: [], [key]: page.nodes }] };
-    try { encodeGoogleSlides(scene); throw new Error("止まらなかった"); }
-    catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); }
+  for (const crop of [{}, { bottom: 0 }, { bottom: 0.2 }]) {
+    const cropped = sceneOf({ kind: "group", id: "group", children: [{ kind: "image", id: "crop", rect: table.rect, ref: "https://example.com/image.png", crop, origin }] });
+    const page = cropped.pages[0]!;
+    for (const key of ["nodes", "backgroundNodes", "overlayNodes"] as const) {
+      const scene: SceneDeck<"resolved"> = { ...cropped, pages: [{ ...page, nodes: [], [key]: page.nodes }] };
+      try { encodeGoogleSlides(scene); throw new Error("止まらなかった"); }
+      catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); }
+    }
   }
 });
 

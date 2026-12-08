@@ -14,8 +14,9 @@ const CLASSIFICATION = /\s*｜\s*(?:Internal Only|Confidential)\s*$/i;
 import { BUILTIN, COVER_TITLE_GAP, FOOTER, footerFrames, LEAD_AT, SECTION_TITLE_GAP, TITLE_GAP, layoutDefs, snap, type LayoutDefs } from "@kumu/slides-core/layouts";
 import { PAGE_HASH } from "./google/build.ts";
 import { flatten, mag, noteText, PAGE_KEY, pageKey, paras, ptext } from "./google/notes.ts";
-import { boxes as elementBoxes, matchBoxes } from "./geometry.ts";
-import { Faces, family, layoutText, shapeTextFrame, tableCells } from "./scene.ts";
+import { boxes as elementBoxes, matchBoxes, pt } from "./geometry.ts";
+import { CELL_X, Faces, layoutParagraphs, runWeight, shapeTextFrame } from "@kumu/core/scene";
+import { toTextParagraphs } from "./google/decode.ts";
 import { cells, hexof, solid } from "./create.ts";
 import { deckFont, deckMark, isBlank, markValues, type Dict } from "@kumu/slides-core/theme";
 
@@ -219,33 +220,62 @@ const centerIn = (b: Box, box: Box): boolean => {
 // Google に \v を渡して行がそろうと確かめた書体（parity・samples・corpus・fit と、正の kern の見本。docs/rendering.md の「Google に改行を渡す」）
 const VERIFIED = new Set([FONT, MONO_DEFAULT]);
 
+type TableCell = { r: number; c: number; rs: number; cs: number; cell: Dict; w: number };
+/** 表の列の幅（pt）と、結合で覆われたものを除いたセル（w は字に使える幅 pt。結合したセルは列の幅の和） */
+function tableCells(e: Dict): { cw: number[]; cells: TableCell[] } {
+  const t = e.table, tw = pt(e.size?.width) || 300;
+  const nc: number = t.columns ?? t.tableColumns?.length ?? 0;
+  const cw = Array.from({ length: nc }, (_, j) => pt(t.tableColumns?.[j]?.columnWidth) || tw / nc);
+  const cells: TableCell[] = [], covered = new Set<string>();
+  (t.tableRows ?? []).forEach((row: Dict, r0: number) => (row.tableCells ?? []).forEach((cell: Dict, c0: number) => {
+    const r = cell.location?.rowIndex ?? r0, c = cell.location?.columnIndex ?? c0;
+    if (covered.has(`${r},${c}`)) return;
+    const rs = cell.rowSpan ?? 1, cs = cell.columnSpan ?? 1;
+    for (let i = r; i < r + rs; i++) for (let j = c; j < c + cs; j++) if (i !== r || j !== c) covered.add(`${i},${j}`);
+    cells.push({ r, c, rs, cs, cell, w: cw.slice(c, c + cs).reduce((a, b) => a + b, 0) - 2 * CELL_X });
+  }));
+  return { cw, cells };
+}
+
 /** 1 回の lint で使う、scene の行（字幅は書体のファイルか見積もり） */
 class Lines {
   faces: Faces;
   measured: boolean;
-  constructor(metrics: Metrics[], textMetrics: TextMetrics) { this.faces = new Faces(metrics, undefined, textMetrics); this.measured = metrics.length > 0; }
+  defaultFont: string;
+  constructor(metrics: Metrics[], textMetrics: TextMetrics, defaultFont: string) { this.faces = new Faces(metrics, undefined, textMetrics); this.measured = metrics.length > 0; this.defaultFont = defaultFont; }
   /** 図形の文字の行の数と高さ（EMU）。大きさの分からない字（プレースホルダーの継承）があれば null */
   of(sh: Dict, width: number): { n: number; h: number } | null {
     const ps = paras(sh.text);
     if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return null;
     const avail = shapeTextFrame(sh.shapeType, { x: 0, y: 0, w: width / 12700, h: 0 }).w;
     if (avail <= 0) return null;
-    const { lines, height } = layoutText(this.faces, sh.text, avail);
+    const { lines, height } = layoutParagraphs(this.faces, toTextParagraphs(sh.text, { defaultFont: this.defaultFont }), avail);
     return { n: lines.length, h: (height / 72) * EMU };
   }
   /** Google と行がそろうと確かめていない形の理由。なければ null。
-   * avail は字に使える幅（pt）。cell は表のセル（svg.ts と同じ行にする）。
+   * avail は字に使える幅（pt）。cell は表のセル（共通の描画経路と同じ行にする）。
    * 確かめたのは、Noto Sans JP と Cascadia Mono の書体のファイルで測り、行の字がすべて書式の書体にあり、切れる所のない 1 字だけで枠より広い行がないもの */
   unverified(text: Dict | undefined, avail: number, cell = false): string | null {
     if (!this.measured || !text) return null;
-    const { lines } = layoutText(this.faces, text, avail, cell);
-    for (const l of lines) for (const q of l.pieces) {
-      if (!q.text.trim()) continue;
-      if (q.family !== family(q.st)) return `「${cut(q.text, 10)}」を ${family(q.st)} にない字としてほかの書体（${q.family}）で描く`;
-      const missing = codePoints(q.text).find((c) => /\S/u.test(c) && !this.faces.has(c, q.family, q.weight));
-      if (missing) return `字「${missing}」を ${q.family} の書体のファイルで測れず、字幅を見積もっている`;
-      if (!VERIFIED.has(q.family)) return `書体 ${q.family} の行を Google で確かめていない`;
+    const paras = toTextParagraphs(text, { defaultFont: this.defaultFont });
+    for (const p of paras) for (const r of p.runs) {
+      const fam = r.fontFamily, wt = runWeight(r);
+      const groups: { text: string; family: string; weight: number }[] = [];
+      for (const c of codePoints(r.text)) {
+        const [family, , weight] = this.faces.glyph(c, fam, wt);
+        const last = groups.at(-1);
+        if (last && last.family === family && last.weight === weight) last.text += c;
+        else groups.push({ text: c, family, weight });
+      }
+      for (const q of groups) {
+        if (!q.text.trim()) continue;
+        if (q.family !== fam) return `「${cut(q.text, 10)}」を ${fam} にない字としてほかの書体（${q.family}）で描く`;
+        const missing = codePoints(q.text).find((c) => /\S/u.test(c) && !this.faces.has(c, q.family, q.weight));
+        if (missing) return `字「${missing}」を ${q.family} の書体のファイルで測れず、字幅を見積もっている`;
+        if (!VERIFIED.has(q.family)) return `書体 ${q.family} の行を Google で確かめていない`;
+      }
     }
+    const { lines } = layoutParagraphs(this.faces, paras, avail, cell);
     const wide = lines.find((l) => l.w > avail + 0.01);
     return wide ? `切れる所のない「${cut(wide.pieces.map((q) => q.text).join(""), 10)}」が枠より広い` : null;
   }
@@ -346,7 +376,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   };
   const copyright = strip(typeof t.copyright === "string" ? t.copyright : (o.copyright ?? ""));
   const crights = new Set([copyright, copyright.replace(CLASSIFICATION, "")].filter(Boolean));
-  const L = new Lines(o.metrics ?? [], createTextMetrics(font, mono));
+  const L = new Lines(o.metrics ?? [], createTextMetrics(font, mono), font);
   const codeIds = new Set(o.codeIds ?? []);
   const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [], badgeSecret: number[] = [];
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;
@@ -465,7 +495,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             const minimum = copyrightFooter ? COPYRIGHT_PT : e.shape && (f || framed) ? FIG_MIN_PT : MIN_PT;
             if (sz < minimum && !reuse)
               hit(copyrightFooter ? "layout/copyright-size" : "layout/min-size", i, copyrightFooter
-                ? `著作権表示が ${sz}pt（${COPYRIGHT_PT}pt 以上）「${cut(txt, 20)}」。build は ${COPYRIGHT_PT}pt で組むので、raw か画面で縮めた大きさを戻す`
+                ? `著作権表示が ${sz}pt（${COPYRIGHT_PT}pt 以上）「${cut(txt, 20)}」。build は ${COPYRIGHT_PT}pt で組むので、画面で縮めた大きさを戻す`
                 : `${minimum}pt 未満の文字（${sz}pt）「${cut(txt, 20)}」。fontSize を ${minimum} 以上にし、入らなければ言葉を削る`, e.objectId);
             const col = hexof(st.foregroundColor as Dict, scheme);
             let ground = f ?? under;

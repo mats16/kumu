@@ -5,8 +5,7 @@ import { join } from "node:path";
 import { createRenderer } from "@kumu/slides-render/viewer";
 import { toHtml } from "@kumu/slides-render/html";
 import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES, type FontFile } from "@kumu/slides-render/raster";
-import { toSvg, type Presentation } from "../src/svg.ts";
-import { fromGooglePresentation } from "../src/google/encode.ts";
+import { fromGooglePresentation, type Presentation } from "../src/google/decode.ts";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 
 const ROOT = join(import.meta.dir, "../../..");
@@ -44,7 +43,7 @@ describe("svg", () => {
   for (let i = 0; i < n; i++) {
     test(`p.${i + 1}: 描けて、禁じた形がなく、文字がそろう`, () => {
       const warnings: string[] = [];
-      const svg = toSvg(deck, i, { resolveImage, warnings });
+      const svg = renderScenePageToSvg(fromGooglePresentation(deck), i, { resolveImage, warnings });
       expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"')).toBe(true);
       for (const re of FORBIDDEN) expect(svg).not.toMatch(re);
       for (const m of svg.matchAll(/href="([^"]*)"/g)) expect(m[1]).toMatch(/^(#p\d+$|https?:\/\/|data:image\/)/);
@@ -61,8 +60,11 @@ describe("svg", () => {
       shape: { shapeType: "TEXT_BOX", text: { textElements: [{ paragraphMarker: { style: {} } },
         run("</text><script>alert(1)</script>\n", { link: { url: "javascript:alert(1)" }, fontFamily: "x'\"/><script>" }),
         run("ok\n", { link: { url: "https://example.com/?a=1&b=<2>" } })] } },
-    }, { objectId: "i", size: { width: { magnitude: 1e5, unit: "EMU" }, height: { magnitude: 1e5, unit: "EMU" } }, transform: { scaleX: 1, scaleY: 1, unit: "EMU" }, image: { contentUrl: "https://evil.example/x.png" } }] }] };
-    const svg = toSvg(evil, 0, { resolveImage: () => null });
+    }, { objectId: "i", size: { width: { magnitude: 1e5, unit: "EMU" }, height: { magnitude: 1e5, unit: "EMU" } }, transform: { scaleX: 1, scaleY: 1, unit: "EMU" }, image: { contentUrl: "https://evil.example/x.png" } },
+      { objectId: "video", video: { url: "javascript:alert(1)" } },
+      { objectId: "chart", sheetsChart: { contentUrl: "https://evil.example/chart.png" } },
+    ] }] };
+    const svg = renderScenePageToSvg(fromGooglePresentation(evil), 0, { resolveImage: () => null });
     for (const re of FORBIDDEN) expect(svg).not.toMatch(re);
     expect(svg).not.toContain("evil.example");
     expect(svg).toContain('href="https://example.com/?a=1&#38;b=&#60;2&#62;"');

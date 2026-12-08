@@ -9,7 +9,8 @@ import { GoogleClient } from "@kumu/google";
 import { deckThemeTools } from "@kumu/slides-google/google/tools";
 import { fetchFonts } from "@kumu/slides-render/raster";
 import { join } from "node:path";
-import { toSvg } from "@kumu/slides-google/svg";
+import { fromGooglePresentation } from "@kumu/slides-google/google/decode";
+import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { makeDeck } from "@kumu/slides-google/google/deck";
 import { deckContext, loadTheme, resolved } from "@kumu/slides-core/theme";
 import { structureDiff } from "@kumu/slides-google/compare";
@@ -235,7 +236,7 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
       text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "あいうえおかきくけこさしすせ\n", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 20, unit: "PT" } } } }] } },
   });
   const p = { slides: [{ objectId: "page", pageElements: [ellipse("top", "TOP"), ellipse("middle", "MIDDLE")] }] };
-  const svg = toSvg(p, 0);
+  const svg = renderScenePageToSvg(fromGooglePresentation(p), 0);
   expect((svg.match(/data-kumu-w=/g) ?? []).length).toBe(6);
   const ds = (await lint(p)).filter((d) => d.rule === "layout/text-overflow");
   expect(ds.map((d) => d.objectId)).toEqual(["top"]);

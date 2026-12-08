@@ -1,4 +1,4 @@
-// SceneDeck<"resolved"> → Google Slides batchUpdate Encoder、正規化比較、および Google presentations.get → SceneDeck 変換。
+// SceneDeck<"resolved"> → Google Slides batchUpdate Encoder、正規化比較。
 // 座標の pt → EMU（1 pt = 12,700 EMU）変換、角丸合成、物理 ID 発行、wsrv.nl Iconify URL 化、UTF-16 レンジ生成はすべてここに閉じる。
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -7,17 +7,17 @@ import { KumuError } from "@kumu/core/errors";
 import { canonJson } from "@kumu/core/json";
 import { roundHalfEven } from "@kumu/core/py";
 import {
-  assertSceneFormat, pageLinkIndex, SCENE_FORMAT, shapeTextFrame,
+  assertSceneFormat, pageLinkIndex, shapeTextFrame,
   type GroupNode, type IconNode, type ImageNode, type LineNode, type RectPt,
-  type ResolvedColor, type SceneDeck, type SceneNode, type ScenePage, type SceneTransform, type ShapeNode,
-  type TableBorder, type TableCellNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
+  type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode,
+  type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
 import { COPYRIGHT_PT, SLOTS } from "@kumu/slides-core/consts";
 import { fitImage as fitPng } from "../fit-png.ts";
 import { iconify } from "@kumu/core/icons";
 import { newRun } from "@kumu/slides-core/layout/helpers";
 import { footerFrames, layoutDefs } from "@kumu/slides-core/layouts";
-import { deckFont, rgb, scheme as schemeOf, type Dict } from "@kumu/slides-core/theme";
+import { rgb, type Dict } from "@kumu/slides-core/theme";
 
 const PT_EMU = 12700;
 const emuFromPt = (v: number) => ({ magnitude: roundHalfEven(v * PT_EMU), unit: "EMU" });
@@ -143,8 +143,8 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
   assertSceneFormat(scene);
   // 読める Google の状態でも、そのまま API で書けるとは限らない。
   const validateNode = (node: SceneNode<"resolved">): TableNode<"resolved"> | undefined => {
-    if (node.kind === "image" && node.crop && [node.crop.left, node.crop.right, node.crop.top, node.crop.bottom].some((v) => (v ?? 0) !== 0))
-      throw new KumuError(`画像「${node.id}」の切り抜きは Google Slides API で設定できない。元画像を切り抜いたファイルに置き換え、crop を外す`, node.origin);
+    if (node.kind === "image" && node.crop)
+      throw new KumuError(`画像「${node.id}」の crop（切り抜き・引き伸ばし）は Google Slides API で設定できない。元画像に反映したファイルに置き換え、crop を外す`, node.origin);
     let table = node.kind === "table" ? node : undefined;
     if (node.kind === "group") {
       for (const child of node.children) {
@@ -651,240 +651,4 @@ export function normalizeRequestsByPage(
     hashes[s] = sha256(resolved).slice(0, 16);
   }
   return { canonical, hashes };
-}
-
-// ---- Google presentations.get → SceneDeck アダプタ（compare / inspect 用） ----
-
-const ptOf = (d: Dict | undefined): number => (d?.magnitude ? (d.unit === "PT" ? d.magnitude : d.magnitude / PT_EMU) : 0);
-const hex2 = (v: number | undefined): string => Math.round(Math.max(0, Math.min(1, v ?? 0)) * 255).toString(16).toUpperCase().padStart(2, "0");
-const COLOR_ALIAS: Record<string, string> = { TEXT1: "DARK1", BACKGROUND1: "LIGHT1", TEXT2: "DARK2", BACKGROUND2: "LIGHT2" };
-
-function resolveGoogleColor(c: Dict | undefined, scheme: Record<string, string>, alpha?: number): ResolvedColor | undefined {
-  if (!c) return undefined;
-  if (c.rgbColor) {
-    const hex = `${hex2(c.rgbColor.red)}${hex2(c.rgbColor.green)}${hex2(c.rgbColor.blue)}`;
-    return { hex, ...(alpha !== undefined && alpha < 1 ? { alpha } : {}) };
-  }
-  if (c.themeColor) {
-    const role = COLOR_ALIAS[c.themeColor] ?? c.themeColor;
-    const hex = scheme[role] ?? "000000";
-    return { role, hex, ...(alpha !== undefined && alpha < 1 ? { alpha } : {}) };
-  }
-  return undefined;
-}
-
-/** 既存の Google Slides presentations.get JSON を SceneDeck<"estimated">（または resolveTextLayout で resolved）へ変換する。 */
-export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
-  const sch = schemeOf(p);
-  const font = deckFont(p);
-  const pw = ptOf(p.pageSize?.width) || 960;
-  const ph = ptOf(p.pageSize?.height) || 540;
-
-  type Mat = [number, number, number, number, number, number];
-  const ID: Mat = [1, 0, 0, 1, 0, 0];
-  const mat = (t: Dict | undefined): Mat => {
-    if (!t) return ID;
-    const k = t.unit === "PT" ? 1 : 1 / PT_EMU;
-    return [t.scaleX ?? 0, t.shearY ?? 0, t.shearX ?? 0, t.scaleY ?? 0, (t.translateX ?? 0) * k, (t.translateY ?? 0) * k];
-  };
-  const mul = (a: Mat, b: Mat): Mat => [
-    a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
-    a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
-    a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
-  ];
-  const ap = (m: Mat, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-  const bbox = (m: Mat, w: number, h: number): RectPt => {
-    const ps = [ap(m, 0, 0), ap(m, w, 0), ap(m, 0, h), ap(m, w, h)];
-    const xs = ps.map((q) => q[0]), ys = ps.map((q) => q[1]);
-    const x = Math.min(...xs), y = Math.min(...ys);
-    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-  };
-
-  const toParagraphs = (text: Dict | undefined, sch: Record<string, string>): TextParagraph[] => {
-    const out: TextParagraph[] = [];
-    for (const te of text?.textElements ?? []) {
-      if (te.paragraphMarker) {
-        const ps = te.paragraphMarker.style ?? {};
-        out.push({
-          runs: [],
-          align: ps.alignment ?? "START",
-          lineSpacing: ps.lineSpacing ?? 100,
-          ...(ps.spaceAbove ? { spaceAbove: ptOf(ps.spaceAbove) } : {}),
-          ...(ps.spaceBelow ? { spaceBelow: ptOf(ps.spaceBelow) } : {}),
-          ...(te.paragraphMarker.bullet ? { bullet: true } : {}),
-          ...(ps.indentStart ? { indentStart: ptOf(ps.indentStart) } : {}),
-          ...(ps.indentFirstLine ? { indentFirstLine: ptOf(ps.indentFirstLine) } : {}),
-        });
-      } else if (te.textRun || te.autoText) {
-        if (!out.length) out.push({ runs: [], align: "START", lineSpacing: 100 });
-        const tr = te.textRun ?? te.autoText;
-        const st = tr.style ?? {};
-        const col = resolveGoogleColor(st.foregroundColor?.opaqueColor, sch) ?? { hex: sch.DARK1 ?? "000000" };
-        const link: TextLink | undefined = st.link?.url ? { url: st.link.url } : st.link?.pageObjectId ? { pageId: st.link.pageObjectId } : typeof st.link?.slideIndex === "number" ? { pageIndex: st.link.slideIndex } : undefined;
-        (out.at(-1)!.runs as TextRun[]).push({
-          text: String(tr.content ?? ""),
-          fontFamily: st.weightedFontFamily?.fontFamily ?? st.fontFamily ?? font,
-          fontSize: ptOf(st.fontSize) || 14,
-          ...(st.bold || (st.weightedFontFamily?.weight ?? 400) >= 600 ? { bold: true } : {}),
-          ...(st.italic ? { italic: true } : {}),
-          ...(st.underline ? { underline: true } : {}),
-          ...(st.strikethrough ? { strikethrough: true } : {}),
-          ...(st.baselineOffset === "SUPERSCRIPT" || st.baselineOffset === "SUBSCRIPT" ? { baselineOffset: st.baselineOffset } : {}),
-          color: col,
-          ...(link ? { link } : {}),
-        });
-      }
-    }
-    for (const para of out) {
-      const last = para.runs.at(-1);
-      if (last && last.text.endsWith("\n")) {
-        (para.runs as TextRun[])[para.runs.length - 1] = { ...last, text: last.text.slice(0, -1) };
-      }
-    }
-    return out;
-  };
-
-  const toNodes = (els: Dict[], parent: Mat, sch: Record<string, string>, prefix = ""): SceneNode<"estimated">[] => {
-    const out: SceneNode<"estimated">[] = [];
-    for (const e of els) {
-      const m = mul(parent, mat(e.transform));
-      const id = prefix + String(e.objectId ?? "");
-      if (e.elementGroup) {
-        const children = toNodes(e.elementGroup.children ?? [], m, sch, prefix);
-        out.push({ kind: "group", id, children });
-        continue;
-      }
-      const w = ptOf(e.size?.width), h = ptOf(e.size?.height);
-      const sx = Math.hypot(m[0], m[1]), sy = Math.hypot(m[2], m[3]);
-      // 水平・垂直の線では一方の縮尺が 0 でも、線幅をつぶさない直交軸を残す。
-      const a = sx ? m[0] / sx : sy ? m[3] / sy : 1, b = sx ? m[1] / sx : sy ? -m[2] / sy : 0;
-      // 文字の大きさは物理 pt のまま、回転・反転・せん断だけを別に保持する。
-      const transform: SceneTransform | undefined = m[1] || m[2] || m[0] < 0 || m[3] < 0
-        ? [a, b, sy ? m[2] / sy : -b, sy ? m[3] / sy : a, m[4], m[5]] : undefined;
-      const rect = transform ? { x: 0, y: 0, w: w * sx, h: h * sy } : bbox(m, w, h);
-      const geometry = transform ? { transform } : {};
-      if (e.shape) {
-        const props = e.shape.shapeProperties ?? {};
-        const sf = props.shapeBackgroundFill?.propertyState === "NOT_RENDERED" ? undefined : props.shapeBackgroundFill?.solidFill;
-        const fill = sf ? resolveGoogleColor(sf.color, sch, sf.alpha) : undefined;
-        const ol = props.outline?.propertyState === "NOT_RENDERED" ? undefined : props.outline;
-        const olCol = ol?.outlineFill?.solidFill ? resolveGoogleColor(ol.outlineFill.solidFill.color, sch, ol.outlineFill.solidFill.alpha) : undefined;
-        const stroke = olCol ? { color: olCol, width: ptOf(ol?.weight) || 1, dash: ol?.dashStyle } : undefined;
-        const shapeType = e.shape.shapeType ?? "RECTANGLE";
-        if (fill || stroke) {
-          out.push({ kind: "shape", id: e.shape.text ? `${id}_bg` : id, rect, shapeType, fill, stroke, ...geometry });
-        }
-        if (e.shape.text) {
-          out.push({
-            kind: "text",
-            ...geometry,
-            id,
-            rect,
-            valign: props.contentAlignment ?? "TOP",
-            shapeType,
-            paragraphs: toParagraphs(e.shape.text, sch),
-            lines: undefined,
-            ...(e.shape.placeholder?.type === "SLIDE_NUMBER" ? { placeholder: "SLIDE_NUMBER" as const } : {}),
-          });
-        }
-      } else if (e.line) {
-        const lp = e.line.lineProperties ?? {};
-        const col = lp.lineFill?.solidFill ? resolveGoogleColor(lp.lineFill.solidFill.color, sch, lp.lineFill.solidFill.alpha) : { hex: "000000" };
-        if (col) {
-          const [x1, y1] = transform ? [0, 0] : ap(m, 0, 0), [x2, y2] = transform ? [rect.w, rect.h] : ap(m, w, h);
-          out.push({
-            kind: "line", id, x1, y1, x2, y2, ...geometry,
-            category: e.line.lineCategory === "BENT" ? "BENT" : e.line.lineCategory === "CURVED" ? "CURVED" : "STRAIGHT",
-            lineType: e.line.lineType,
-            color: col, width: ptOf(lp.weight) || 1, dash: lp.dashStyle,
-            startArrow: lp.startArrow, endArrow: lp.endArrow,
-            ...(lp.startConnection ? { startConnection: { nodeId: prefix + lp.startConnection.connectedObjectId, site: lp.startConnection.connectionSiteIndex } } : {}),
-            ...(lp.endConnection ? { endConnection: { nodeId: prefix + lp.endConnection.connectedObjectId, site: lp.endConnection.connectionSiteIndex } } : {}),
-          });
-        }
-      } else if (e.image) {
-        const ref = e.image.contentUrl ?? e.image.sourceUrl ?? "";
-        const crop = e.image.imageProperties?.cropProperties;
-        out.push({ kind: "image", id, rect, ref, ...geometry, alt: e.description || e.title,
-          ...(e.image.imageReplaceMethod === "CENTER_CROP" ? { fit: "cover" as const } : {}),
-          ...(crop ? { crop: { left: crop.leftOffset, right: crop.rightOffset, top: crop.topOffset, bottom: crop.bottomOffset } } : {}),
-        });
-      } else if (e.table) {
-        const t = e.table;
-        const colWidths: number[] = (t.tableColumns ?? []).map((c: Dict) => ptOf(c.columnWidth));
-        const rowHeights: number[] = (t.tableRows ?? []).map((r: Dict) => ptOf(r.rowHeight) || ptOf(r.tableRowProperties?.minRowHeight));
-        const cells: TableCellNode<"estimated">[] = [];
-        (t.tableRows ?? []).forEach((r: Dict, ri: number) => (r.tableCells ?? []).forEach((c: Dict, ci: number) => {
-          const loc = c.location ?? { rowIndex: ri, columnIndex: ci };
-          if ((c.rowSpan ?? 1) < 1 || (c.columnSpan ?? 1) < 1) return; // 結合で隠れたセル
-          const sf = c.tableCellProperties?.tableCellBackgroundFill?.solidFill;
-          cells.push({
-            row: loc.rowIndex ?? ri, col: loc.columnIndex ?? ci, rowSpan: c.rowSpan ?? 1, colSpan: c.columnSpan ?? 1,
-            ...(sf ? { fill: resolveGoogleColor(sf.color, sch, sf.alpha) } : {}),
-            valign: c.tableCellProperties?.contentAlignment ?? "TOP",
-            paragraphs: toParagraphs(c.text, sch), lines: undefined,
-          });
-        }));
-        const border = (b: Dict | undefined): TableBorder | null => {
-          const p0 = b?.tableBorderProperties, f = p0?.tableBorderFill?.solidFill;
-          if (!f || (f.alpha ?? 1) === 0) return null;
-          return { color: resolveGoogleColor(f.color, sch, f.alpha) ?? { hex: "000000" }, width: ptOf(p0.weight) || 1, ...(p0.dashStyle ? { dash: p0.dashStyle } : {}) };
-        };
-        const rows = (rs: Dict[] | undefined) => rs?.map((r: Dict) => (r.tableBorderCells ?? []).map((c: Dict) => border(c)));
-        out.push({
-          kind: "table", id, ...geometry, rect: { ...rect, w: colWidths.reduce((a, b) => a + b, 0), h: rowHeights.reduce((a, b) => a + b, 0) },
-          colWidths, rowHeights, minRowHeights: rowHeights, cells,
-          ...(t.horizontalBorderRows ? { horizontalBorders: rows(t.horizontalBorderRows) } : {}),
-          ...(t.verticalBorderRows ? { verticalBorders: rows(t.verticalBorderRows) } : {}),
-        });
-      }
-    }
-    return out;
-  };
-
-  const pages: ScenePage<"estimated">[] = (p.slides ?? []).map((s: Dict, idx: number) => {
-    const id = String(s.objectId ?? `p${idx + 1}`);
-    const props = s.slideProperties ?? {};
-    const layout = (p.layouts ?? []).find((l: Dict) => l.objectId === props.layoutObjectId);
-    const master = (p.masters ?? []).find((m: Dict) => m.objectId === (props.masterObjectId ?? layout?.layoutProperties?.masterObjectId)) ?? p.masters?.[0];
-    const colors = { ...sch };
-    for (const pg of [master, layout, s]) if (pg) Object.assign(colors, schemeOf({ masters: [pg] }));
-    let background: ResolvedColor | undefined;
-    for (const pg of [s, layout, master]) {
-      const fill = pg?.pageProperties?.pageBackgroundFill;
-      if (!fill || fill.propertyState === "INHERIT") continue;
-      if (fill.propertyState !== "NOT_RENDERED" && fill.solidFill)
-        background = resolveGoogleColor(fill.solidFill.color, colors, fill.solidFill.alpha);
-      break;
-    }
-    const under = [master, layout].flatMap((pg) => (pg?.pageElements ?? []).filter((e: Dict) => !e.shape?.placeholder));
-    const notesId = s.slideProperties?.notesPage?.notesProperties?.speakerNotesObjectId;
-    const notesEl = (s.slideProperties?.notesPage?.pageElements ?? []).find((e: Dict) => e.objectId === notesId);
-    const notes = (notesEl?.shape?.text?.textElements ?? []).map((te: Dict) => te.textRun?.content ?? "").join("").replace(/\n$/, "");
-    // Google のデッキはフッターを要素として持つので、描く側で足さない
-    return {
-      id,
-      pageLayout: "page",
-      background,
-      footer: false,
-      notes,
-      backgroundNodes: toNodes(under, ID, colors, `${id}@`),
-      nodes: toNodes(s.pageElements ?? [], ID, colors),
-    };
-  });
-
-  return {
-    format: SCENE_FORMAT,
-    title: String(p.title ?? ""),
-    pageSize: { w: pw, h: ph },
-    themeName: "google",
-    font,
-    mono: "Cascadia Mono",
-    cornerRadius: 7.2,
-    copyright: "",
-    composer: "default",
-    textLayout: "estimated",
-    pages,
-    diagnostics: [],
-  };
 }

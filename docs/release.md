@@ -58,7 +58,7 @@ GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Tr
 | `THIRD_PARTY_LICENSES.md` | 単体バイナリに同梱した依存と Bun の許諾、target ごとの SPDX の式、LGPL の部品を組み直す手順（wheel にも入れる。npm の tarball には Bun を除いた版を入れる。[licenses.md](licenses.md)） |
 | `bun-runtime-<target>.txt` | バイナリに埋め込んだ Bun の `--revision` と SHA-256 |
 
-npm の tarball は依存を持たない。非公開の `kumu-core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/cli/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
+npm の tarball は依存を持たない。非公開の `@kumu/core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/cli/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
 
 Windows は、使う人が出てから足す。
 

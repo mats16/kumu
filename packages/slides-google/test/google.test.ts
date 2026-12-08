@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { ApiError, composerChange, DRIVE, fileId, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, THUMB_LOG, TIMEOUT, UPLOAD, user, windowEnd, type FetchInit } from "@kumu/google";
-import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
+import { type BuildDeck, type ChosenDeps, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
 import { fixLines } from "../src/html-deck.ts";
+import { resolved } from "../src/google/theme.ts";
 import { matchFx } from "../../../tools/fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -231,6 +232,7 @@ let runs = 0;
 const FONT = "Noto Sans JP";
 
 class FakeDeck implements BuildDeck {
+  copyright = "© Example";
   slides: string[] = [];
   notes: Record<string, string> = {};
   images: string[] = [];
@@ -309,17 +311,7 @@ const deckOf = (make: (d: FakeDeck) => void) => {
 const P = { title: "t", masters: [{ objectId: "M", pageProperties: { colorScheme: { colors: [] } } }],
   layouts: [{ objectId: "L", layoutProperties: { displayName: "Content E - Blank", masterObjectId: "M" }, pageElements: [{ objectId: "Ln", shape: { placeholder: { type: "SLIDE_NUMBER" } } }] }] };
 
-// deck の作業の部品の代わり。書体はマスターの font（テーマを書いたあとの書体で組むのを見る）
-const tools: DeckTheme = {
-  deckFont: (p) => p.masters?.[0]?.font ?? FONT,
-  resolved: (deck, p) => JSON.stringify((deck as FakeDeck).reqs).replaceAll('"@LAYOUT"', '"L"').replaceAll(`"${FONT}"`, JSON.stringify(tools.deckFont(p))),
-  needBrand: () => {},
-  themeDiff: (_name, t) => (t.INVERSE === "000000" ? ["colors"] : []),
-  themePages: () => ({ masters: [{ objectId: "M", font: "M PLUS 2" }], layouts: P.layouts }),
-  themeReqs: (_n, _t, master) => [{ updatePageProperties: { objectId: master.objectId, pageProperties: {}, fields: "colorScheme.colors" } }],
-  deckParts: (p) => [p.masters[0], p.layouts[0]],
-};
-const resolvedReqs = (d: BuildDeck): Req[] => JSON.parse(tools.resolved(d, P) as string);
+const resolvedReqs = (d: BuildDeck): Req[] => resolved(d, P);
 
 /** Slides と Drive の代わり。デッキのページの並びとノートだけを手元で動かす（Python の fake_batch と同じ）。 */
 class FakeGoogle {
@@ -393,7 +385,7 @@ class FakeGoogle {
 
 const PID = "tsgoogle01"; // /tmp/slides_tsgoogle（Python の selftest の x * 10 と分ける）
 const pptx = (g: FakeGoogle) => (paths: string[]) => { g.made.push(paths); return new Uint8Array([1]); };
-const run = (g: FakeGoogle, d: BuildDeck, o: Parameters<typeof build>[3] = {}) => build(PID, d, tools, { make: pptx(g), client: g.client, ...o });
+const run = (g: FakeGoogle, d: BuildDeck, o: Omit<Parameters<typeof build>[2], "client"> = {}) => build(PID, d, { make: pptx(g), client: g.client, ...o });
 afterAll(() => rmSync(`/tmp/slides_${PID.slice(0, 8)}`, { recursive: true, force: true }));
 
 describe("pages_of", () => {
@@ -458,14 +450,33 @@ describe("pages_of", () => {
 describe("build", () => {
   test("warm: 送る要求の中の wsrv.nl の URL を、重ねずに 1 回ずつ先に読む。ほかの URL は読まない。読めなくても進む", async () => {
     const u = "https://wsrv.nl/?url=https%3A%2F%2Fapi.iconify.design%2Ftabler%2Fdatabase.svg%3Fcolor%3D%2523303F47&output=png&w=512";
-    const body = JSON.stringify([{ createImage: { url: u } }, { createImage: { url: u } }, { createImage: { url: "https://x/a.png" } }]);
+    const body = [{ createImage: { url: u } }, { createImage: { url: u } }, { createImage: { url: "https://x/a.png" } }];
     const got: string[] = [];
-    expect(await warm(body, async (x) => { got.push(x); })).toEqual([u]);
+    expect(await warm(body, async (x) => { got.push(x); }, new GoogleClient())).toEqual([u]);
     expect(got).toEqual([u]);
     for (const f of [async () => { throw new TypeError("fetch failed"); }, async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.error(new Error("切れた")); } }))]) {
       const client = new GoogleClient({ fetch: f as GoogleClient["fetch"] }); // 事前の取得が途中で切れても、Google が画像を取る本来の処理へ進む
       expect(await warm(body, undefined, client)).toEqual([u]);
     }
+  });
+
+  test("warm は色の異なるアイコンと SVG の URL 画像・背景を読み、本文の URL は読まない", async () => {
+    const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "画像", body: [
+      { type: "icon", icon: "tabler:database", color: "TEXT", size: 0.5 },
+      { type: "icon", icon: "tabler:database", color: "ACCENT", size: 0.5 },
+      { type: "image", src: "https://example.com/a.svg?x=1&y=2", w: 2, h: 1, fit: "cover" },
+    ] }, { copyright: "© Example", logWarnings: false });
+    const background = "https://wsrv.nl/?url=background&output=png&w=1024";
+    const seen: string[] = [];
+    await warm([...l.requests,
+      { insertText: { text: "https://wsrv.nl/?url=text" } },
+      { updatePageProperties: { pageProperties: { pageBackgroundFill: { stretchedPictureFill: { contentUrl: background } } } } },
+    ], async (url) => { seen.push(url); }, new GoogleClient());
+    expect(seen).toHaveLength(4);
+    expect(seen.filter((url) => new URL(url).searchParams.get("w") === "512")).toHaveLength(2);
+    expect(seen.some((url) => new URL(url).searchParams.get("url") === "https://example.com/a.svg?x=1&y=2")).toBe(true);
+    expect(seen).toContain(background);
+    expect(seen.some((url) => url.includes("url=text"))).toBe(false);
   });
 
   test("手元の画像: 前に入れた URL と今の sourceUrl が同じ要素だけ、その contentUrl を使って運ばない", async () => {
@@ -651,7 +662,7 @@ describe("build", () => {
     const noted = (text: string) => (x: FakeDeck) => x.note(x.page("ノートだけ"), text); // 本文は同じで、ノートだけを変える
     await run(g, deckOf(noted("前のノート。")), { force: true });
     for (const [text, want] of [["前のノート。", []], ["手元で直したノート。", [1]]] as [string, number[]][]) {
-      const got = await cmdPlan(PID, deckOf(noted(text)), tools, null, null, undefined, { client: g.client });
+      const got = await cmdPlan(PID, deckOf(noted(text)), null, null, undefined, { client: g.client });
       expect(got.notes).toEqual(want); // ノートはページのハッシュに入らないので、rebuild でなく notes に出る
       expect(got.rebuild).toEqual([]);
     }
@@ -692,7 +703,7 @@ describe("build", () => {
     page("p3", "p3 の後");
     let dk = spec();
     g.props[STAMP] = "画面で直した"; // guard が「画面で直されている」と見る
-    let got = await cmdPlan(PID, dk, tools, null, pick(["p2.json"], dk), undefined, { client: g.client });
+    let got = await cmdPlan(PID, dk, null, pick(["p2.json"], dk), undefined, { client: g.client });
     g.props[STAMP] = "rev";
     expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["前に組んだあとに画面で直されている"], notes: [] });
     files.p1!.note = "選んでいない。";
@@ -704,7 +715,7 @@ describe("build", () => {
     expect(PAGE_KEY.exec(g.live[1]!)![1]).toBe(pageKey("p2"));
     expect(g.notes[g.live[0] + "_sp"]).toBe("ノート。"); // 選んでいないページは、ノートも前のまま
     delete files.p3!.note; // キーを消したノート
-    got = await cmdPlan(PID, spec(), tools, null, null, undefined, { client: g.client });
+    got = await cmdPlan(PID, spec(), null, null, undefined, { client: g.client });
     expect(got.notes).toEqual([1, 3]); // 組んでいないノートの直し（選ばずに残したページ・キーを消したページは空のノートと比べる）
     page("p3", "p3 の後");
     page("p1", "p1 の前");
@@ -744,7 +755,7 @@ describe("build", () => {
     before = [...g.live];
     page("p2", "p2 を直している");
     dk = spec();
-    expect((await cmdPlan(PID, dk, tools, null, pick(["p1.json"], dk), undefined, { client: g.client })).frozen).toEqual([2]);
+    expect((await cmdPlan(PID, dk, null, pick(["p1.json"], dk), undefined, { client: g.client })).frozen).toEqual([2]);
     await run(g, dk, { only: pick(["p1.json"], dk) });
     expect(g.live).toEqual(before);
     // ノートだけ違う同じ見た目のページへのリンク: 組み直すたびにリンク元を作り直さない。リンク先を替えたら作り直す
@@ -770,7 +781,7 @@ describe("build", () => {
     g.failBatch = (reqs) => !reqs.some((r) => r.updatePageProperties?.objectId === "M");
     mkdirSync(`/tmp/slides_${PID.slice(0, 8)}`, { recursive: true });
     writeFileSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`, "[]"); // 前に取った画像の記録
-    expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000" }] }))).toBeInstanceOf(ApiError);
+    expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000", font: "M PLUS 2" }] }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
     expect(g.stamps.length).toBe(1);
     expect(existsSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`)).toBe(false); // マスターを書いたら、次の check は全ページを取る
@@ -786,8 +797,8 @@ describe("build", () => {
     expect(g.props.kumu_slide_composer).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
     const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { composer: "acme-square" });
-    expect((await cmdPlan(PID, sq, tools, null, null, undefined, { client: g.client })).composer).toEqual({ from: "default", to: "acme-square" });
-    expect((await cmdPlan(PID, d, tools, null, null, undefined, { client: g.client })).composer).toBeUndefined();
+    expect((await cmdPlan(PID, sq, null, null, undefined, { client: g.client })).composer).toEqual({ from: "default", to: "acme-square" });
+    expect((await cmdPlan(PID, d, null, null, undefined, { client: g.client })).composer).toBeUndefined();
     g.clear();
     g.stamps.length = 0;
     await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
@@ -823,17 +834,17 @@ describe("build", () => {
     await run(g, d);
     const before = [...g.live];
     const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { composer: "acme-square" });
-    const normal = await cmdPlan(PID, d, tools, null, null, undefined, { client: g.client });
+    const normal = await cmdPlan(PID, d, null, null, undefined, { client: g.client });
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
       g.props.kumu_slide_composer = last;
-      const plan = await cmdPlan(PID, sq, tools, null, null, undefined, { client: g.client });
+      const plan = await cmdPlan(PID, sq, null, null, undefined, { client: g.client });
       expect(plan.composer).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);
       expect(plan.rebuild).toEqual([1, 2]);
       expect(plan.remove).toBe(2);
-      const selected = await cmdPlan(PID, sq, tools, null, new Set(["p1"]), undefined, { client: g.client });
+      const selected = await cmdPlan(PID, sq, null, new Set(["p1"]), undefined, { client: g.client });
       expect(selected.rebuild).toEqual([1, 2]);
       expect(selected.frozen).toEqual([]);
       expect(selected.screen.join()).toContain("ページを選んで組もうとした");
@@ -883,7 +894,7 @@ test("通常 build は遅延中の共同編集を上書きせず、stale snapsho
 test("theme・ページ・ノートの書き込みはリビジョンを引き継ぎ、共同編集をstampしない", async () => {
   const g = new FakeGoogle();
   const deck = deckOf((d) => { const s = d.page("ページ"); d.notes[s] = "ノート"; });
-  await run(g, deck, { theme: ["navy", { INVERSE: "000000" }] });
+  await run(g, deck, { theme: ["navy", { INVERSE: "000000", font: "M PLUS 2" }] });
   expect(g.controls).toEqual(["1", "2", "3"]);
   const h = new FakeGoogle();
   const fetch = h.fetch;

@@ -2,7 +2,7 @@
 import type { BuiltinElement } from "../../composer.ts";
 import { KumuError } from "@kumu/core/errors";
 import { sum } from "@kumu/core/py";
-import { deckShape, SHAPES, TERM_BAR, TERM_GAP } from "../../consts.ts";
+import { SHAPES, TERM_BAR, TERM_GAP } from "../../consts.ts";
 import { estLines } from "@kumu/core/text";
 import { FileInputError } from "@kumu/core/fs";
 import { has } from "../schema.ts";
@@ -45,5 +45,5 @@ export function measureCode(sp: SpecPage, e: ElementOf<"code">, w: number): numb
 }
 
 export function placeCode(sp: SpecPage, e: ElementOf<"code">, x: number, y: number, w: number, h: number, loc: string): void {
-  return sp.emit("code", loc, e, { x, y, w, h, lines: e.code.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}), ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape!)] } : {}) });
+  return sp.emit("code", loc, e, { x, y, w, h, lines: e.code.split("\n"), hot: (e.highlightLines ?? []).map((n: number) => n - 1), size: e.fontSize ?? 11, ...(has(e, "title") ? { title: e.title } : {}), ...(has(e, "shape") ? { kind: SHAPES[e.shape!] } : {}) });
 }

@@ -148,7 +148,7 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
   const dir = work(), file = join(dir, "doc.json"), code = "flowchart LR; A --> B", t = defaultTheme();
   writeDocument(file, { name: "題" }, "```mermaid\n" + code + "\n```\n");
   const image = join(dir, diagramPath(code, t)), png = Buffer.alloc(24), log = join(dir, "npx.log");
-  png.write("PNG", 1); png.writeUInt32BE(600, 16); png.writeUInt32BE(240, 20);
+  png.set([137, 80, 78, 71, 13, 10, 26, 10]); png.writeUInt32BE(600, 16); png.writeUInt32BE(240, 20);
   if (cached) { mkdirSync(join(dir, "mermaid")); writeFileSync(image, png); }
   const doc = {
     title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },

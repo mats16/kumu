@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { compileDeck } from "../src/compile-deck.ts";
 import { compileToSceneDetailed } from "../src/layout/compile-scene.ts";
 import { memoryFs } from "@kumu/core/fs";
-import { resolveDeckTheme, themeDiff, themePages } from "../src/theme.ts";
+import { resolveDeckTheme } from "../src/theme.ts";
 import { specBrief, specCheck, specSchema, SPEC_DECK } from "../src/spec/schema.ts";
 
 const page = { apiVersion: "slides/v1", kind: "page", title: "本文", body: [] };
@@ -76,7 +76,7 @@ test("ヘッダーを省いた値渡しのデッキも、外側のテーマを�
   for (const selection of [{ theme: inline }, { theme_name: "acme" }, { theme_file: "./themes/acme.json" }]) {
     const input = { name: "値渡し", pages: ["p.json"], ...selection };
     const loaded = compileToSceneDetailed(input, options);
-    expect(loaded.builder.name).toBe("値渡し");
+    expect(loaded.meta.name).toBe("値渡し");
     expect(loaded.theme).toBe("theme" in selection ? "inline" : "acme");
     expect(loaded.themeCtx.radius).toBe(0.25);
     const result = await compileDeck(input, options);
@@ -148,11 +148,6 @@ test("スキーマは用途別の 3 キーと排他制約を出す", () => {
   expect(schema.$defs.themeInline.properties.apiVersion).toBeUndefined();
   expect(specBrief()).toContain("theme_name・theme_file と同時に書けない");
   expect(() => specCheck({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("知らないキー colros");
-});
-
-test("同じ配色で navy から inline へ替えても目印を更新する差分になる", () => {
-  const navy = resolveDeckTheme({ theme_name: "navy" }).table;
-  expect(themeDiff("inline", navy, themePages("navy", navy))).toEqual(["theme"]);
 });
 
 test("テーマのキーは、値が空や null でも同時指定できず、内側や API の指定も排他になる", async () => {

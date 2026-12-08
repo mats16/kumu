@@ -46,7 +46,7 @@ test("通常画像と背景画像の比較ハッシュは、パスや採番で�
         const enc = encodeGoogleSlides(scene, { run }), sid = enc.slides[0]!;
         return {
           parity: normalizeRequestsByPage(enc.slides, enc.pageRequests, enc.images, enc.pageNames).hashes[sid],
-          build: pagesOf({ run, slides: [...enc.slides], images: [...enc.images], notes: {}, pageNames: {}, warnings: [] }, enc.requests)[1][sid],
+          build: pagesOf({ run, slides: [...enc.slides], images: [...enc.images], notes: {}, pageNames: {}, warnings: [], copyright: "", reqs: enc.requests }, enc.requests)[1][sid],
         };
       };
       writeFileSync(file, red);

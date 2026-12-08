@@ -4,16 +4,18 @@ English | [日本語](README.ja.md)
 
 Create office documents declaratively (slides and docs).
 
-A library that compiles declarative slide JSON into both local SVG and Google Slides. It is used by `build-slides` in [AI Desk Tools](https://github.com/mats16/ai-desktools).
+Write slides as `slides/v1` JSON, and documents as a `docs/v1` `doc.json` manifest with Markdown body files. The inputs compile into typed intermediate representations (`SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or build in Google Slides and Google Docs.
 
-| Package | Contents |
+| Public entry | Contents |
 |---|---|
-| `kumu` | Resolves and lays out JSON pages (`slides/v1`), then draws them as SVG, WebP and `index.html`, or builds them in Google Slides. The CLI is `kumu` |
-| `kumu-core` | Shared internals, not published (glyph width tables, Japanese line breaking, BudouX, color contrast, shared text lint rules, round-half-even rounding) |
+| `@mats16/kumu` | Node compilation, rendering, HTML output and Google Slides request encoding |
+| `@mats16/kumu/compile` | Compile slide JSON into `SceneDeck` in the browser |
+| `@mats16/kumu/viewer` | Display a compiled `SceneDeck` in the browser |
+| `kumu` / `kumu-docs` | CLI for Slides and Docs / document-only entry |
 
-Docs use a `doc.json` manifest (`apiVersion: "docs/v1"`) with ordered Markdown body files. The same `kumu` CLI lints and renders them locally as WebP or a single HTML viewer, builds them in Google Docs, and checks the built document against the source. `kumu-docs` is an alias for document commands. See the [authoring skill](skills/kumu-docs/SKILL.md) and [compiler architecture](packages/docs-core/README.md).
+The eight internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).
 
-Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app only needs the library and the JSON. To show a deck that is already compiled, a page imports only `kumu/viewer` (`mountViewer`, `createRenderer`); `kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When building in Google Slides (`new`, `build`, `plan`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
+Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`@mats16/kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app only needs the library and the JSON. To show a deck that is already compiled, a page imports only `@mats16/kumu/viewer` (`mountViewer`, `createRenderer`); `@mats16/kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When building in Google Slides (`new`, `build`, `plan`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
 A slide deck that explains how to use kumu (write JSON, check it as images) and how it works (layout, line breaking, how SVG and Google Slides stay the same, and customizing composition with composers) is at <https://mats16.github.io/kumu/>. It is built with this repository from [docs/architecture](docs/architecture/deck.json); see the [build and Pages setup instructions](docs/architecture/README.md).
 
@@ -44,12 +46,13 @@ kumu is used mainly by AI agents (such as Claude Code). How to write, check and 
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
-| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json, build it in Google Docs and check it with `check` |
+| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json and Markdown, preview locally with lint, render, html and serve, then build in Google Docs and verify with `check` |
 
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # check the JSON and the layout
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp … (800×450)
 kumu build <Google Slides URL> deck.json --copyright "© 2026 Example, Inc."   # build only the pages that changed
+kumu lint doc.json                                                   # check document structure, templates and layout
 kumu schema --brief                                                   # quick reference for the JSON (slides/v1)
 ```
 
@@ -67,7 +70,7 @@ bun test
 bunx tsc --noEmit -p .
 KUMU_WRITE_FIXTURES=1 bun test   # rewrite the expected values in fixtures/ after an intended change (explain why in the PR)
 bun run build:bin   # standalone binary dist/kumu (needs neither Node nor Bun); run it with sh tools/smoke_bin.sh dist/kumu
-bun run build:npm   # the public npm package dist/npm (JS bundling the dependencies and kumu-core, types, wasm and themes)
+bun run build:npm   # the public npm package dist/npm (JS bundling the dependencies and @kumu/*, types, wasm and themes)
 bun run test:node   # install the packed tarball of dist/npm in an empty folder and run it with Node, npx and bunx
 KUMU_TEST_DRIVE_FOLDER_ID=<Drive folder ID> bun test packages/cli/test/live.test.ts   # build in real Google (opt-in only; docs/live-check.md)
 KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts   # after improving rendering and narrowing the gap with Google, rewrite the expected values (docs/compare.md)

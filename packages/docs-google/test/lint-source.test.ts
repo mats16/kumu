@@ -29,7 +29,7 @@ test("lint は Mermaid を起動せず、キャッシュなしは warn、あり�
     expect(r.diagnostics.some((x: any) => x.rule === "doc/diagram-unrendered" && x.severity === "warn")).toBe(true);
     expect(r.diagnostics.some((x: any) => x.rule === "doc/no-figure-title")).toBe(true);
     expect(r.diagnostics.some((x: any) => x.rule === "doc/min-size")).toBe(false);
-    const png = Buffer.alloc(24); png.writeUInt32BE(6000, 16);
+    const png = Buffer.alloc(24); png.set([137, 80, 78, 71, 13, 10, 26, 10]); png.writeUInt32BE(6000, 16); png.writeUInt32BE(100, 20);
     mkdirSync(join(dir, "mermaid"));
     writeFileSync(join(dir, diagramPath(code, defaultTheme())), png);
     output.length = 0;

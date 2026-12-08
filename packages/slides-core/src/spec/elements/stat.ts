@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import { type Part } from "@kumu/core/text";
-import { ALIGN, deckShape, INSET, ON_FILL, SHAPES, STAT_PAD } from "../../consts.ts";
+import { ALIGN, INSET, ON_FILL, SHAPES, STAT_PAD } from "../../consts.ts";
 import { specTextH } from "../../measure.ts";
 import { MD, specColor } from "../md.ts";
 import { has } from "../schema.ts";
@@ -36,5 +36,5 @@ export function measureStat(sp: SpecPage, e: ElementOf<"stat">, w: number, least
 
 export function placeStat(sp: SpecPage, e: ElementOf<"stat">, x: number, y: number, w: number, h: number, loc: string): void {
   const [parts, kw] = statParts(e);
-  return sp.emit("text", loc, e, { x, y, w, h, parts, size: 11, valign: "MIDDLE", spacing: 110, gap: 2, pad: STAT_PAD, align: ALIGN[e.align ?? "left"], ...kw, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape!)] } : {}) });
+  return sp.emit("text", loc, e, { x, y, w, h, parts, size: 11, valign: "MIDDLE", spacing: 110, gap: 2, pad: STAT_PAD, align: ALIGN[e.align ?? "left"], ...kw, ...(has(e, "shape") ? { kind: SHAPES[e.shape!] } : {}) });
 }

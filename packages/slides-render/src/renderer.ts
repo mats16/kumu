@@ -46,7 +46,7 @@ export function createRenderer(o: RendererOptions = {}): Renderer {
     async ready(deck) {
       assertSceneFormat(deck);
       if (!glyphs) return {};
-      const need = fontNeeds(deck);
+      const need = fontNeeds(deck, "layout");
       const reasons = await loadWebFonts(need, o.webFonts);
       for (const k of need.keys()) glyphs.ready.add(k); // 届かなかった書体も、ブラウザーが代わりに描く書体で測る（描く幅と測る幅をそろえる）
       return reasons;

@@ -6,7 +6,7 @@ import { png } from "@kumu/core/icons";
 import { roundHalfEven } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";
 import { emWidth, type Parts, type TextMetrics } from "@kumu/core/text";
-import { type RoleColor, BOX_IN, CONNECT, CONTAINERS, deckShape, EDGED, GAP, NO_H, NO_SIZE, NUM, OUTLINE, VALIGN_LAST } from "../consts.ts";
+import { type RoleColor, BOX_IN, CONNECT, CONTAINERS, EDGED, GAP, NO_H, NO_SIZE, NUM, OUTLINE, VALIGN_LAST } from "../consts.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
 import { numW, textEnvelope } from "../measure.ts";
 import { dist, partly, pointIn, rectIn, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
@@ -234,7 +234,7 @@ export class SpecPage {
       const mono = v.mono ?? false, bold = v.bold ?? e.type === "tag";
       return (Math.max(...specPlain(specMd(v.text!)).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
     }
-    return v.w || (e.type === "num" ? numW(e.num, e.size ?? "medium", deckShape(e.shape ?? "ellipse"), this.metrics) : e.type === "icon" ? (e.size ?? 0.5) : null);
+    return v.w || (e.type === "num" ? numW(e.num, e.size ?? "medium", e.shape ?? "ellipse", this.metrics) : e.type === "icon" ? (e.size ?? 0.5) : null);
   }
 
   /** 縦に並べるときの幅。書いた幅か決まった幅、なければ並びの幅（超えない）。 */

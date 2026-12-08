@@ -8,7 +8,7 @@ import * as api from "../src/index.ts";
 import * as core from "@kumu/core";
 import { GoogleClient, guard, pptxOf } from "@kumu/google";
 import { svgToPng } from "@kumu/slides-render/raster";
-import { serializedRebuild } from "@kumu/slides-google/rebuild";
+import { serializedRebuild } from "../src/rebuild.ts";
 
 test("パッケージの root export からライブラリを読み込める", () => {
   expect(typeof api.compileDeck).toBe("function");

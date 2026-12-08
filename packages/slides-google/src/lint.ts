@@ -116,15 +116,15 @@ export type LintOptions = {
   /** 行を決める書体の字幅（描くときと同じもの）。なければ字幅の見積もり */
   metrics?: Metrics[];
   /** p が Google のデッキなら、同じ JSON から組んだ手元のデッキと、そのページの ID → build が付ける中身のハッシュ（pagesOf の 2 つ目）。
-   * google の層をかけ、同じハッシュのページで画面で直した文字を見つける。pageNames は Deck.pageNames（ファイル名 → ページ ID）で、渡した場合は保存済みのファイル名キーも照合する。省略時は一意のハッシュだけで照合する */
+   * google の層をかけ、同じハッシュのページで画面で直した文字を見つける。pageNames は BuiltDeck.pageNames（ファイル名 → ページ ID）で、渡した場合は保存済みのファイル名キーも照合する。省略時は一意のハッシュだけで照合する */
   local?: { deck: Dict; hashes: Record<string, string>; pageNames?: Record<string, string> };
-  /** 組むときの警告（Deck.warningSources）。where は部品の場所 */
+  /** 組むときの警告（BuiltDeck.warningSources）。where は部品の場所 */
   warnings?: { page: number; message: string; where: string | null }[];
-  /** 手元のページの ID → 版面の名前（Deck.pageLayouts）。Google のデッキは local で対応づけた手元のページで引く。なければ page の版面 */
+  /** 手元のページの ID → 版面の名前（BuiltDeck.pageLayouts）。Google のデッキは local で対応づけた手元のページで引く。なければ page の版面 */
   pageLayouts?: Record<string, string>;
-  /** 組んだときの版面とフッター（Deck.layoutDefs）。なければデッキのテーマの目印の値、それもなければ組み込みの値 */
+  /** 組んだときの版面とフッター（BuiltDeck.layoutDefs）。なければデッキのテーマの目印の値、それもなければ組み込みの値 */
   layoutDefs?: LayoutDefs;
-  /** code の本文の図形の ID（Deck.codeIds）。Google のデッキは local で対応づけた手元のページで引く。なければ書体が全部等幅の枠をコードとみなす */
+  /** code の本文の図形の ID（BuiltDeck.codeIds）。Google のデッキは local で対応づけた手元のページで引く。なければ書体が全部等幅の枠をコードとみなす */
   codeIds?: string[];
 };
 
@@ -440,7 +440,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         }
       let warnedImage = false;
       const up = ups.get(e.objectId);
-      const badge = !!up?.some((g) => BADGE_ID.test(g)) || /\/badges\/\d+$/.test(e.odPath ?? ""); // compileDeck は ID を振り直すが、元の場所は残す
+      const badge = !!up?.some((g) => BADGE_ID.test(g)); // compileDeck は ID を振り直すが、元の場所は残す
       const framed = !!(up?.length && uid && (ups.get(uid) ?? []).includes(up.at(-1)!)); // 下の塗りと同じグループの文字（角丸の札）
       const notice = shapeText(e);
       const copyrightShape = Math.abs(b[0]! / EMU - copyrightX) < 0.02 && Math.abs(b[1]! / EMU - copyrightY) < 0.02

@@ -3,7 +3,7 @@ import PptxGenJS from "pptxgenjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
-import { defaultGoogleClient, DRIVE, GSLIDES, PPTX, SLIDES, UPLOAD, type GoogleClient } from "./request.ts";
+import { DRIVE, GSLIDES, PPTX, SLIDES, UPLOAD, type GoogleClient } from "./request.ts";
 
 /** Google Slides・Docs の URL か ID。 */
 export const fileId = (s: string): string => /\/d\/([\w-]+)/.exec(s)?.[1] ?? s;
@@ -19,8 +19,8 @@ const concat = (...xs: Uint8Array[]) => {
 };
 
 /** Drive にファイルを上げる。fid を渡すと中身だけ上書きする（ID・URL・共有の設定は変わらない）。convert に Google の形式（GSLIDES など）を渡すと変換して作る。 */
-export function upload(data: Uint8Array, mime: string, o: { name?: string; parent?: string; convert?: string; fid?: string; fields?: string; client?: GoogleClient } = {}): Promise<any> {
-  const client = o.client ?? defaultGoogleClient;
+export function upload(data: Uint8Array, mime: string, o: { name?: string; parent?: string; convert?: string; fid?: string; fields?: string; client: GoogleClient }): Promise<any> {
+  const client = o.client;
   const q = `supportsAllDrives=true&fields=${o.fields ?? "id"}`;
   if (o.fid) return client.request("PATCH", `${UPLOAD}/${o.fid}?uploadType=media&${q}`, undefined, { raw: data, ctype: mime });
   const b = randomUUID().replaceAll("-", "");
@@ -30,12 +30,12 @@ export function upload(data: Uint8Array, mime: string, o: { name?: string; paren
 }
 
 /** ゴミ箱を通さずに消す。作った仮のファイルを片付けるときだけ使う。 */
-export async function del(fid: string, client: GoogleClient = defaultGoogleClient): Promise<void> {
+export async function del(fid: string, client: GoogleClient): Promise<void> {
   await client.request("DELETE", `${DRIVE}/files/${fid}?supportsAllDrives=true`);
 }
 
 /** ゴミ箱に移す（30 日は戻せる）。 */
-export async function trash(fid: string, client: GoogleClient = defaultGoogleClient): Promise<void> {
+export async function trash(fid: string, client: GoogleClient): Promise<void> {
   await client.request("PATCH", `${DRIVE}/files/${fid}?supportsAllDrives=true`, { trashed: true });
 }
 
@@ -59,10 +59,10 @@ export async function guard(
   rev: string | null | (() => Promise<string | null>),
   key: string,
   src: string,
-  o: { stop?: boolean; ignoredCommentIds?: ReadonlySet<string>; client?: GoogleClient } = {},
+  o: { stop?: boolean; ignoredCommentIds?: ReadonlySet<string>; client: GoogleClient },
 ): Promise<string[] | null> {
   const stop = o.stop ?? true;
-  const client = o.client ?? defaultGoogleClient;
+  const client = o.client;
   const ignored = o.ignoredCommentIds;
   const [r, props, listed] = await Promise.all([
     typeof rev === "function" ? rev() : rev,
@@ -83,7 +83,7 @@ export async function guard(
 }
 
 /** 組んだときのリビジョンを、Drive のファイルの appProperties に残す（guard が比べる）。extra も同じ書き込みで残す（組んだ composer の名前など） */
-export async function stamp(fid: string, rev: string | null, key: string, extra: Record<string, string> = {}, client: GoogleClient = defaultGoogleClient): Promise<void> {
+export async function stamp(fid: string, rev: string | null, key: string, extra: Record<string, string>, client: GoogleClient): Promise<void> {
   await client.request("PATCH", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=id`, { appProperties: { [key]: rev, ...extra } });
 }
 
@@ -91,7 +91,7 @@ export async function stamp(fid: string, rev: string | null, key: string, extra:
 export const COMPOSER_KEY = "kumu_slide_composer";
 
 /** 前に組んだ composer の名前。組み替えの途中で止まったデッキは「!<組み替え先>」（どの composer の名前とも一致しない） */
-export const lastComposer = async (fid: string, client: GoogleClient = defaultGoogleClient): Promise<string> =>
+export const lastComposer = async (fid: string, client: GoogleClient): Promise<string> =>
   (await client.request("GET", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=appProperties`)).appProperties?.[COMPOSER_KEY] ?? "default";
 
 /** 前と違う composer で組むなら true。違うときは --force と、全ページを組むこと（only なし）を求める。
@@ -105,7 +105,7 @@ export function composerChange(last: string, want: string, o: { force: boolean; 
   return true;
 }
 
-export const slideIds = async (pid: string, client: GoogleClient = defaultGoogleClient): Promise<string[]> =>
+export const slideIds = async (pid: string, client: GoogleClient): Promise<string[]> =>
   ((await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId)`)).slides ?? []).map((s: { objectId: string }) => s.objectId);
 
 export type RasterizeSvg = (svg: string) => Uint8Array | Promise<Uint8Array>;
@@ -129,13 +129,13 @@ export async function pptxOf(paths: string[], o: { rasterizeSvg?: RasterizeSvg }
 export type CarryOptions = {
   make?: (paths: string[]) => Uint8Array | Promise<Uint8Array>;
   rasterizeSvg?: RasterizeSvg;
-  client?: GoogleClient;
+  client: GoogleClient;
 };
 
 /** [deck-google-010] 手元の画像（PNG・JPG・GIF・SVG）を Slides API が読める URL にする。API は公開された URL の画像しか読めないので、1 枚に 1 つずつ入れた pptx を
  * Drive で Google Slides に変換し、その画像の URL（30 分で切れる）を取る。戻り: [URL の並び, あとで消す仮のファイルの ID]。 */
-export async function carry(paths: string[], o: CarryOptions = {}): Promise<[string[], string]> {
-  const client = o.client ?? defaultGoogleClient;
+export async function carry(paths: string[], o: CarryOptions): Promise<[string[], string]> {
+  const client = o.client;
   const data = o.make ? await o.make(paths) : await pptxOf(paths, { rasterizeSvg: o.rasterizeSvg });
   // [deck-google-011] 仮のファイルは My Drive の直下に置く（フォルダの ID を持つと、スクリプトをほかの人に渡したときに動かない）
   const fid: string = (await upload(data, PPTX, { name: "tmp_images", convert: GSLIDES, client })).id;

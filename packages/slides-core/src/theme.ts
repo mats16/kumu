@@ -1,5 +1,5 @@
 // テーマと配色のコンテキスト、テーマのファイル。
-import { deepEqual as isDeepStrictEqual, pathBasename as basename } from "@kumu/core/fs";
+import { pathBasename as basename } from "@kumu/core/fs";
 import blue from "../themes/blue.json" with { type: "json" };
 import navy from "../themes/navy.json" with { type: "json" };
 import white from "../themes/white.json" with { type: "json" };
@@ -12,7 +12,7 @@ import { roundHalfEven } from "@kumu/core/py";
 import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { checkInlineTheme, checkThemeSelection, DECK_THEME_KEYS, isDict, SPEC_THEME, specCheck } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
-import { API_VERSION, BLANK, COPYRIGHT_PT, CORNER_RADIUS, EMU, FIXED, INSET, NAMED, INVERSE, ROLE, SLOTS, MUTED, VISUAL } from "./consts.ts";
+import { API_VERSION, BLANK, CORNER_RADIUS, FIXED, NAMED, INVERSE, ROLE, VISUAL } from "./consts.ts";
 import { checkPattern, footerFrames, layoutDefs, layoutWarnings, type Footer, type LayoutDefs } from "./layouts.ts";
 
 export type Dict = Record<string, any>;
@@ -98,8 +98,6 @@ export const DEFAULT_THEME_CONTEXT: ThemeContext = createThemeContext({});
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
 
 export const rgb = (h: string) => ({ red: parseInt(h.slice(0, 2), 16) / 255, green: parseInt(h.slice(2, 4), 16) / 255, blue: parseInt(h.slice(4, 6), 16) / 255 });
-export const emu = (v: number) => ({ magnitude: roundHalfEven(v * EMU), unit: "EMU" });
-export const pt = (v: number) => ({ magnitude: v, unit: "PT" });
 
 /** FIXED の既定の値なら、デッキのテーマの値。ほかはそのまま。 */
 export function fixed<T>(c: T, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): T {
@@ -112,12 +110,6 @@ const lookup = (c: string, ctx: ThemeContext): string => (c in ctx.named ? ctx.n
 export function hexOf(c: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): string {
   const k = lookup(c, ctx);
   return ctx.palette[k] ?? k;
-}
-
-/** 役割の名前ならテーマの色、6 桁ならその色。 */
-export function paint(c: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict {
-  const k = lookup(c, ctx);
-  return (SLOTS as readonly string[]).includes(k) ? { themeColor: k } : { rgbColor: rgb(k) };
 }
 
 /** 番号の数字の色。WHITE・TEXT・INVERSE の順に、塗りとのコントラストが need に届く最初のもの。届かなければ WHITE か 000000 の高いほう。 */
@@ -138,36 +130,6 @@ export function scheme(p: Dict): Record<string, string> {
   for (const c of (p.masters?.length ? p.masters : [{}])[0]?.pageProperties?.colorScheme?.colors ?? [])
     if ("color" in c) out[c.type] = ["red", "green", "blue"].map((k) => roundHalfEven((c.color[k] ?? 0) * 255).toString(16).toUpperCase().padStart(2, "0")).join("");
   return out;
-}
-
-export function numberStyle(oid: string, color = MUTED, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict[] {
-  return [
-    { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontSize: pt(COPYRIGHT_PT), foregroundColor: { opaqueColor: paint(color, ctx) } }, fields: "fontSize,foregroundColor" } },
-    { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { lineSpacing: 100, spaceAbove: pt(0), spaceBelow: pt(0) }, fields: "lineSpacing,spaceAbove,spaceBelow" } },
-  ];
-}
-
-export function place(sid: string, x: number, y: number, w: number, h: number, sx = 1, sy = 1): Dict {
-  return { pageObjectId: sid, size: { width: emu(w), height: emu(h) }, transform: { scaleX: sx, scaleY: sy, translateX: roundHalfEven(x * EMU), translateY: roundHalfEven(y * EMU), unit: "EMU" } };
-}
-
-/** parts の書式を updateTextStyle の style と fields にする。ページへのリンク（数か {page}）は finish で付ける。 */
-export function runStyle(st: Dict, color: string, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): [Dict, string] {
-  const style: Dict = {}, fields: string[] = [];
-  if ("bold" in st) (style.bold = st.bold), fields.push("bold");
-  if ("size" in st) (style.fontSize = pt(st.size)), fields.push("fontSize");
-  if (typeof st.link === "string") style.link = { url: st.link };
-  if ("link" in st) (style.underline = true), fields.push("link", "underline");
-  if ("color" in st || "link" in st) (style.foregroundColor = { opaqueColor: paint(st.color ?? color, ctx) }), fields.push("foregroundColor");
-  return [style, fields.join(",")];
-}
-
-/** s の中の ASCII の続きを等幅の書体にする updateTextStyle（位置は UTF-16。JS の添字のまま）。 */
-export function monoReqs(oid: string, s: string, cell: Dict | null = null, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): Dict[] {
-  const loc = cell ? { cellLocation: cell } : {};
-  return [...s.matchAll(/[ -~]+/g)].map((m) => ({
-    updateTextStyle: { objectId: oid, ...loc, textRange: { type: "FIXED_RANGE", startIndex: m.index, endIndex: m.index + m[0].length }, style: { fontFamily: ctx.mono }, fields: "fontFamily" },
-  }));
 }
 
 // ---- 目印 ----
@@ -391,27 +353,6 @@ export function numberPlace(f: Footer): [number, number, number, number] {
   return footerFrames(f).pageNumber;
 }
 
-/** ページ番号の枠 e を numberPlace に置く変形（applyMode ABSOLUTE。縮尺は枠の今の大きさから）。 */
-export function numberTransform(e: Dict, f: Footer): Dict {
-  const [x, y, w, h] = numberPlace(f), size = e.size;
-  return { updatePageElementTransform: { objectId: e.objectId, applyMode: "ABSOLUTE", transform: {
-    scaleX: (w * EMU) / size.width.magnitude, scaleY: (h * EMU) / size.height.magnitude, translateX: roundHalfEven(x * EMU), translateY: roundHalfEven(y * EMU), unit: "EMU" } } };
-}
-
-/** テーマ t が footer.pageNumber を書いていれば、デッキ p のマスター・Blank のページ番号の枠のうち、位置が違うものを置き直す要求。
- * テーマの目印と別に、枠の実際の位置（transform と size。DECK_FIELDS で読む）と比べる。書いていなければ []（作ったときの位置のまま）。 */
-export function numberReqs(t: Theme, p: Dict): Dict[] {
-  if (!t.footer || typeof t.footer !== "object" || !("pageNumber" in t.footer)) return [];
-  const f = layoutDefs(t).footer, [x, y, w, h] = numberPlace(f).map((v) => roundHalfEven(v * EMU));
-  const els = deckParts(p).flatMap((pg) => (pg?.pageElements ?? []).filter(isNum));
-  const near = (a: number, b: number) => Math.abs(a - b) <= 0.0005 * EMU; // Google は 3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めて返す（高さ 256032 EMU が 255900 になる。2026-12-03）
-  return els.filter((e) => e.size).flatMap((e) => {
-    const tr = e.transform ?? {}, sw = e.size.width.magnitude * (tr.scaleX ?? 1), sh = e.size.height.magnitude * (tr.scaleY ?? 1);
-    if (tr.unit === "EMU" && near(tr.translateX ?? 0, x!) && near(tr.translateY ?? 0, y!) && near(sw, w!) && near(sh, h!)) return [];
-    return [numberTransform(e, f)];
-  });
-}
-
 export type ContextOptions = {
   themeDirs?: string[];
   deckFile?: string;
@@ -431,52 +372,4 @@ export function deckContext(input: ThemeSelection = {}, o: ContextOptions = {}):
   const p: Pages = { title: o.title ?? "", ...(o.themeFromDeck ?? themePages(name, t)) };
   const ctx = createThemeContext(t, { copyright: o.copyright, company: o.company, pages: p, segmentJa: o.segmentJa, themeSource: resolved });
   return [name, t, p, ctx, resolved];
-}
-
-/** 組む requests の書体 FONT を font にする（fontFamily の値だけ）。 */
-export function refont(o: any, font: string): any {
-  if (Array.isArray(o)) return o.map((v) => refont(v, font));
-  if (o && typeof o === "object") return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === "fontFamily" && v === FONT ? font : refont(v, font)]));
-  return o;
-}
-
-/** deck の要求に、デッキ p の書体と、Blank のレイアウトの ID を入れたもの。 */
-export function resolved(deck: { reqs: Dict[] }, p: Dict): Dict[] {
-  const ls = p.layouts.filter(isBlank);
-  const layout = ls.find((l: Dict) => l.layoutProperties.displayName === BLANK)?.objectId ?? (p.layouts.length === 1 && ls.length ? ls[0].objectId : null);
-  if (!layout) throw new KumuError(`レイアウト「${BLANK}」がない。kumu new で作ったデッキではない（kumu new で作り直す）`);
-  return JSON.parse(JSON.stringify(refont(deck.reqs, deckFont(p))).replaceAll('"@LAYOUT"', JSON.stringify(layout)));
-}
-
-// ---- テーマを当てる ----
-
-/** xs に x があるか（dict は値で比べる）。 */
-export const pyIn = (x: unknown, xs: readonly unknown[]): boolean => xs.some((y) => y === x || isDeepStrictEqual(y, x));
-
-/** デッキ p の [マスター, Blank のレイアウト]。テーマを当てる枠（themeReqs）。Blank がなければ null。 */
-export function deckParts(p: Dict): [Dict, Dict | null] {
-  const ls = (p.layouts ?? []).filter(isBlank);
-  return [p.masters[0], ls.find((l: Dict) => l.layoutProperties?.displayName === BLANK) ?? ls[0] ?? null];
-}
-
-const isNum = (e: Dict) => { const ph = placeholders({ pageElements: [e] }); return ph.length === 1 && ph[0] === "SLIDE_NUMBER"; };
-
-/** マスター master とレイアウト blank を、テーマ t の配色・書体・目印にする要求。目印はページ番号の枠の代替テキストに書く。new と build が送る。 */
-export function themeReqs(name: string, t: Theme, master: Dict, blank: Dict | null): Dict[] {
-  const font = themeFont(t);
-  const reqs: Dict[] = [{ updatePageProperties: { objectId: master.objectId, pageProperties: { colorScheme: { colors: Object.entries(themeSlots(t)).map(([k, v]) => ({ type: k, color: rgb(v) })) } }, fields: "colorScheme.colors" } }];
-  for (const pg of [master, blank])
-    for (const e of pg?.pageElements ?? []) {
-      const ph = e.shape?.placeholder?.type;
-      if (!ph) continue;
-      reqs.push({ updateTextStyle: { objectId: e.objectId, textRange: { type: "ALL" }, style: { fontFamily: font }, fields: "fontFamily" } });
-      if (isNum(e)) reqs.push({ updatePageElementAltText: { objectId: e.objectId, description: themeMark(name, t) } });
-    }
-  return reqs;
-}
-
-/** [slides-component-020] デッキ p のマスターとテーマのファイルの値 t の違い（値の違うキーの並び。同じなら []）。build がマスターをそろえる（themeReqs）。 */
-export function themeDiff(name: string, t: Theme, p: Dict): string[] {
-  const want = themeFrom(themePages(name, t)), have = themeFrom(p);
-  return [...(deckTheme(p) !== name ? ["theme"] : []), ...[...new Set([...Object.keys(want), ...Object.keys(have)])].filter((k) => !isDeepStrictEqual(want[k], have[k]))];
 }

@@ -1,4 +1,4 @@
-// fit: cover の仮の画像（灰色 1 色の PNG）を、OS の一時フォルダに大きさの名前で 1 回だけ書く（Node だけ。#host の fitImage）。
+// fit: cover の仮の画像（灰色 1 色の PNG）を、OS の一時フォルダに大きさの名前で 1 回だけ書く（Node だけ）。
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

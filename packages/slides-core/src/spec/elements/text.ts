@@ -1,6 +1,6 @@
 // text・tag と、塗りと枠の箱（box）。
 import { KumuError } from "@kumu/core/errors";
-import { ACCENT_TEXT, ALIGN, deckShape, INSET, onGround, SHAPES, VALIGN } from "../../consts.ts";
+import { ACCENT_TEXT, ALIGN, INSET, onGround, SHAPES, VALIGN } from "../../consts.ts";
 import { boxTextPad, specTextH } from "../../measure.ts";
 import { specBullets, specColor, specMd, specPlain } from "../md.ts";
 import { has } from "../schema.ts";
@@ -13,7 +13,7 @@ export type TextLike = Merged<ElementOf<"text" | "tag">>;
 
 /** text・tag・box の shape の、Deck の引数。pill は短い辺の半分の丸みの角丸。 */
 export function outline(e: { shape?: string }, w: number, h: number): Pick<BoxOptions, "kind" | "radius"> {
-  return e.shape === undefined ? {} : e.shape === "pill" ? { kind: "ROUND_RECTANGLE", radius: Math.min(w, h) / 2 } : { kind: SHAPES[deckShape(e.shape)] };
+  return e.shape === undefined ? {} : e.shape === "pill" ? { kind: "ROUND_RECTANGLE", radius: Math.min(w, h) / 2 } : { kind: SHAPES[e.shape] };
 }
 
 export function measureText(sp: SpecPage, e: TextLike, w: number, loc: string, least: boolean): number {

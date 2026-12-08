@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { nearKey as coreNearKey, s, validateObject, type Infer, type SchemaType } from "@kumu/core/schema";
-import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, kebab, NAMED, NUM_KEYS, NUM_SHAPES, RECT_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
+import { ALIGN, ALIGN_KEYS, API_VERSION, B_SERIES, B_VMAX, COLOR_VALUE, BOX_SHAPES, FIXED, GANTT_STATUS, NAMED, NUM_KEYS, NUM_SHAPES, RECT_SHAPES, ROLE, SHAPE_KEYS as DECK_SHAPE_KEYS, TABLE_BORDERS, TONES, VALIGN_KEYS } from "../consts.ts";
 import { ROLE_COLOR_NAMES, ROLE_COLORS, type RoleColor } from "../consts.ts";
 
 /** キーの型: SPEC_TYPE の自己説明的な型名か、選ぶ値の並び。 */
@@ -12,7 +12,7 @@ export type FieldMap = Record<string, FieldType>;
 export type Schema = readonly [FieldMap, FieldMap];
 export type Obj = Record<string, any>;
 
-const SHAPE_KEYS = [...DECK_SHAPE_KEYS.map(kebab), "pill"] as const, NUM_SHAPE_KEYS = NUM_SHAPES.map(kebab), GANTT_KEYS = Object.keys(GANTT_STATUS);
+const SHAPE_KEYS = [...DECK_SHAPE_KEYS, "pill"] as const, NUM_SHAPE_KEYS = NUM_SHAPES, GANTT_KEYS = Object.keys(GANTT_STATUS);
 export const has = (o: object, k: unknown): boolean => typeof k === "string" && Object.hasOwn(o, k);
 export const isDict = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
 

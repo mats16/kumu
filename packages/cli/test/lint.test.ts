@@ -6,13 +6,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/slides.ts";
 import { GoogleClient } from "@kumu/google";
-import { deckThemeTools } from "@kumu/slides-google/google/tools";
 import { fetchFonts } from "@kumu/slides-render/raster";
 import { join } from "node:path";
 import { fromGooglePresentation } from "@kumu/slides-google/google/decode";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { makeDeck } from "@kumu/slides-google/google/deck";
-import { deckContext, loadTheme, resolved } from "@kumu/slides-core/theme";
+import { deckContext, loadTheme } from "@kumu/slides-core/theme";
+import { resolved } from "@kumu/slides-google/google/theme";
 import { structureDiff } from "@kumu/slides-google/compare";
 import { pagesOf, resolveBuild } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
@@ -159,7 +159,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
 
 test("Google の層: 画面で足したページと要素、直した文字、build の使わないレイアウト・プレースホルダー、テーマの目印", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/samples/deck.json"), OPTS);
-  const local = presentationOf(l), [, h] = pagesOf(l.deck as never, l.requests as never);
+  const local = presentationOf(l), [, h] = pagesOf(l.deck, l.requests);
   const g = JSON.parse(JSON.stringify(local).replaceAll(l.deck.run, "rGOOGLE")); // 前の回に組んだもの（ID の先頭が違い、ページの ID に中身のハッシュが付く）
   g.slides.forEach((s: { objectId: string }, i: number) => { s.objectId += `h${h[l.deck.slides[i]!]}`; });
   const s = g.slides[2], text = s.pageElements.find((e: { shape?: { text?: unknown } }) => e.shape?.text);
@@ -212,8 +212,8 @@ test("後のページの部品が増えても、前のページのフッター�
     return { deck, pages, requests: resolved(deck, pages), theme: "navy" };
   };
   const old = await build(false, "old"), current = await build(true, "current");
-  const [, oldHashes] = pagesOf(old.deck as never, old.requests as never);
-  const [, hashes] = pagesOf(current.deck as never, current.requests as never);
+  const [, oldHashes] = pagesOf(old.deck, old.requests);
+  const [, hashes] = pagesOf(current.deck, current.requests);
   expect(oldHashes[old.deck.slides[0]!]).toBe(hashes[current.deck.slides[0]!]);
   const google = presentationOf(old), local = presentationOf(current);
   google.slides.forEach((s: { objectId: string }) => { s.objectId += `h${oldHashes[s.objectId]}`; });
@@ -261,9 +261,9 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       const blank = target.layouts.find((x: any) => x.layoutProperties.displayName === "Content E - Blank");
       expect(blank).toBeDefined();
       blank!.objectId = "copied_blank";
-      const { reqs } = resolveBuild(l.deck as never, deckThemeTools, target, [theme, loadTheme(theme, [], nodeFs())!]);
-      const [, hashes] = pagesOf(l.deck as never, reqs);
-      const [, localHashes] = pagesOf(l.deck as never, l.requests as never);
+      const { reqs } = resolveBuild(l.deck, target, [theme, loadTheme(theme, [], nodeFs())!]);
+      const [, hashes] = pagesOf(l.deck, reqs);
+      const [, localHashes] = pagesOf(l.deck, l.requests);
       expect(hashes[l.deck.slides[0]!]).not.toBe(localHashes[l.deck.slides[0]!]);
       const google = presentationOf({ ...l, pages: target, requests: reqs });
       google.slides.forEach((s: any) => { s.objectId += `h${hashes[s.objectId]}`; });
@@ -355,7 +355,7 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
     for (const name of ["first", "second"])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "blank", footer: false, body: [{ type: "text", text: "同じ本文" }] }));
     const l = await loadDeck(file, { ...OPTS, run: "same" }), local = presentationOf(l);
-    const [, hashes] = pagesOf(l.deck as never, l.requests as never);
+    const [, hashes] = pagesOf(l.deck, l.requests);
     const [first, second] = l.deck.slides as [string, string];
     expect(hashes[first]).toBe(hashes[second]);
     const opts = { local: { deck: local, hashes: Object.fromEntries(l.deck.slides.map((s) => [s, hashes[s]!])), pageNames: l.deck.pageNames } };

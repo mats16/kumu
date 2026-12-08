@@ -4,7 +4,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EMU, NUM } from "@kumu/slides-core/consts";
-import { Deck } from "../src/google/deck.ts";
+import { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
+import { makeDeck, type BuiltDeck } from "../src/google/deck.ts";
 import { loadDeck } from "../src/engine.ts";
 import { createThemeContext, type Dict } from "@kumu/slides-core/theme";
 
@@ -35,15 +36,11 @@ const transparent = (reqs: Dict[], id: string) => reqs.some((r) => r.updateShape
 
 const deckTheme = createThemeContext({}, { copyright: "© Example", company: "Example" });
 
-const deck = (make: (d: Deck, sid: string) => void): Deck => {
-  const d = new Deck("t", { run: "r0", theme: deckTheme });
-  const sid = d.slide();
-  make(d, sid);
-  d.finish();
+const deck = (make: (d: SceneBuilder, sid: string) => void): BuiltDeck => {
+  const d = makeDeck((b) => make(b, b.slide()), "t", { run: "r0", theme: deckTheme });
   // 組むメソッドが返す論理 ID で要求を引けるよう、物理 ID を論理 ID に戻す
   const back = new Map([...d.encoded!.idMap].map(([l, p]) => [p, l]));
-  d.reqs = JSON.parse(JSON.stringify(d.reqs), (_k, v) => (typeof v === "string" && back.has(v) ? back.get(v) : v));
-  return d;
+  return { ...d, reqs: JSON.parse(JSON.stringify(d.reqs), (_k, v) => (typeof v === "string" && back.has(v) ? back.get(v) : v)) };
 };
 
 beforeEach(() => {});
@@ -116,9 +113,9 @@ describe("Deck", () => {
     });
 
   test("inner のある箱の alt は従来どおり拒否し、図形を残さない", () => {
-    const d = new Deck("t"), sid = d.slide(), n = d.reqs.length;
+    const d = new SceneBuilder("t"), sid = d.slide(), n = d.mark(sid);
     expect(() => d.box(sid, { x: 1, y: 1, w: 3, h: 1, kind: "RECTANGLE", inner: 0.2, alt: "箱" })).toThrow("alt・title");
-    expect(d.reqs).toHaveLength(n);
+    expect(d.mark(sid)).toBe(n);
   });
 
   test("表を含むグループは拒否し、単独の表はそのままにする", () => {
@@ -141,7 +138,7 @@ describe("Deck", () => {
   test("正円と番号の丸: 背景は円の座標、文字の枠は広げた座標。2 桁でも折り返しの警告がない", () => {
     let e = "", anchor = null as string | null;
     const d = deck((d, s) => {
-      e = d.num(s, { n: 12, cx: 2, cy: 2, size: "small", shape: "round_rectangle" })!;
+      e = d.num(s, { n: 12, cx: 2, cy: 2, size: "small", shape: "round-rectangle" })!;
       anchor = d.anchor;
     });
     const g = shapes(d.reqs);

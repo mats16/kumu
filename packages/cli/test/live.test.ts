@@ -6,7 +6,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { main } from "../src/slides.ts";
-import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
+import { DRIVE, GoogleClient, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
 import { STAMP, noteText, revision } from "@kumu/slides-google/google/notes";
 
 const FOLDER_ID = process.env.KUMU_TEST_DRIVE_FOLDER_ID;
@@ -22,7 +22,7 @@ const theme = join(work, "navy.json");
 cpSync(join(ROOT, "fixtures", "parity"), work, { recursive: true });
 
 /** kumu を同じプロセスで動かし、標準出力の JSON を返す（GoogleClient の差し替えが効く）。 */
-let liveClient: GoogleClient = defaultGoogleClient;
+let liveClient: GoogleClient = new GoogleClient();
 async function cli(...args: string[]): Promise<any> {
   const logs: unknown[] = [], log = console.log;
   console.log = (s: unknown) => { logs.push(s); };
@@ -48,14 +48,14 @@ ga("00A972"); // 組み込みと同じ値
 
 /** ページの ID・要素の数・ノートと、build が残したリビジョンの目印。 */
 async function snap(pid: string) {
-  const p = await request("GET", `${SLIDES}/${pid}?fields=slides(objectId,pageElements(objectId),slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
-  const f = await request("GET", `${DRIVE}/files/${pid}?fields=appProperties&supportsAllDrives=true`);
+  const p = await liveClient.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,pageElements(objectId),slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
+  const f = await liveClient.request("GET", `${DRIVE}/files/${pid}?fields=appProperties&supportsAllDrives=true`);
   return { stamp: f.appProperties?.[STAMP] as string | undefined, slides: p.slides.map((s: any) => ({ id: s.objectId as string, els: (s.pageElements ?? []).map((e: any) => e.objectId as string), notes: noteText(s) })) };
 }
 /** このテストが始まってから My Drive に残った、画像を運ぶ仮のファイル。 */
 async function tmpImages(): Promise<string[]> {
   const q = encodeURIComponent(`name = 'tmp_images' and trashed = false and createdTime > '${started}'`);
-  return (await request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files.map((f: { id: string }) => f.id);
+  return (await liveClient.request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files.map((f: { id: string }) => f.id);
 }
 /** 画面での修正の代わりに、API で 1 ページ目に図形を足す。 */
 const shapeReq = (page: string) => ({ requests: [{ createShape: { objectId: `live_${Date.now()}`, shapeType: "RECTANGLE",
@@ -90,7 +90,7 @@ async function cleanupFiles(ids: string[], remove: (id: string) => Promise<void>
 }
 
 afterAll(async () => {
-  try { await cleanupFiles(made, trash); }
+  try { await cleanupFiles(made, (id) => trash(id, liveClient)); }
   finally { rmSync(work, { recursive: true, force: true }); }
 }, LONG);
 
@@ -134,31 +134,31 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     expect(b.slides[5].id).not.toBe(a.slides[5].id);
     expect(b.slides.map((s: any) => s.notes).filter((_: string, i: number) => i !== 4)).toEqual(a.slides.map((s: any) => s.notes).filter((_: string, i: number) => i !== 4));
     expect(b.slides[4].notes).toBe("ノートだけを書き換えた。");
-    expect(b.stamp).toBe((await revision(pid))!);
+    expect(b.stamp).toBe((await revision(pid, liveClient))!);
     expect(b.stamp).not.toBe(a.stamp);
   }, LONG);
 
   test("未解決のコメントがあれば、書かずに止まる", async () => {
-    const c = (await request("POST", `${DRIVE}/files/${pid}/comments?fields=id`, { content: "実環境の確認のコメント" })).id;
+    const c = (await liveClient.request("POST", `${DRIVE}/files/${pid}/comments?fields=id`, { content: "実環境の確認のコメント" })).id;
     try {
       const a = await snap(pid);
       edit("cards.json", (p) => { p.lead = "コメントがあるので、組まれない"; });
       await expect(build(pid)).rejects.toThrow("未解決のコメントが 1 件ある");
       expect(await snap(pid)).toEqual(a);
     } finally {
-      await request("DELETE", `${DRIVE}/files/${pid}/comments/${c}`);
+      await liveClient.request("DELETE", `${DRIVE}/files/${pid}/comments/${c}`);
     }
   }, LONG);
 
   test("組んだあとに画面で直されていたら止まり、--force で組み直す", async () => {
     const first = (await snap(pid)).slides[0].id;
-    await request("POST", `${SLIDES}/${pid}:batchUpdate`, shapeReq(first));
+    await liveClient.request("POST", `${SLIDES}/${pid}:batchUpdate`, shapeReq(first));
     await expect(build(pid)).rejects.toThrow("前に組んだあとに画面で直されている");
     expect((await cli("plan", pid, deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
     expect((await build(pid, "--force")).rebuilt).toHaveLength(21);
     const b = await snap(pid);
     expect(b.slides.flatMap((s: any) => s.els).some((e: string) => e.startsWith("live_"))).toBe(false);
-    expect(b.stamp).toBe((await revision(pid))!);
+    expect(b.stamp).toBe((await revision(pid, liveClient))!);
   }, LONG);
 
   test("テーマ・ページ・ノートの書き込みは、前の書き込みが返したリビジョンを条件に送る", async () => {
@@ -170,7 +170,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     expect(w.sent).toHaveLength(3);
     expect(w.sent[0]).toBeString();
     expect(w.sent.slice(1)).toEqual(w.got.slice(0, 2));
-    expect((await snap(pid)).stamp).toBe((await revision(pid))!);
+    expect((await snap(pid)).stamp).toBe((await revision(pid, liveClient))!);
   }, LONG);
 
   test("書き込みの途中で共同編集されたら、次の書き込みで止まり、続きのノートを書かず、次の build も止まる", async () => {
@@ -198,7 +198,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     writeFileSync(failing, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "失敗の確認", theme_name: "navy", pages: ["cover.json", "bad.json"] }));
     await expect(cli("new", FOLDER_ID!, `${day}_od-live-fail`, failing)).rejects.toThrow("createImage");
     const q = encodeURIComponent(`name = '${day}_od-live-fail' and '${FOLDER_ID}' in parents and trashed = false`);
-    expect((await request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files).toEqual([]);
+    expect((await liveClient.request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files).toEqual([]);
     expect(await tmpImages()).toEqual([]);
   }, LONG);
 
@@ -224,7 +224,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const r = await cli("new", FOLDER_ID!, `${day}_kumu-code-live`, input);
     const id = r.presentationId;
     made.push(id);
-    const slides = async () => (await request("GET", `${SLIDES}/${id}?fields=slides(objectId,pageElements)`)).slides;
+    const slides = async () => (await liveClient.request("GET", `${SLIDES}/${id}?fields=slides(objectId,pageElements)`)).slides;
     const text = (v: any): string => {
       if (Array.isArray(v)) return v.map(text).join("");
       if (!v || typeof v !== "object") return "";

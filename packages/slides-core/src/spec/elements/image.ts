@@ -1,7 +1,6 @@
 // image・icon・num と、画像の src の解き方。
 import { getOrigin } from "@kumu/core/origin";
 import { KumuError } from "@kumu/core/errors";
-import { deckShape } from "../../consts.ts";
 import { specColor } from "../md.ts";
 import { has } from "../schema.ts";
 import { imageRatio } from "../image-meta.ts";
@@ -33,5 +32,5 @@ export function placeIcon(sp: SpecPage, e: ElementOf<"icon">, x: number, y: numb
 }
 
 export function placeNum(sp: SpecPage, e: ElementOf<"num">, x: number, y: number, w: number, h: number, loc: string): void {
-  return sp.emit("num", loc, e, { n: e.num, cx: x + w / 2, cy: y + h / 2, size: e.size ?? "medium", fill: specColor(e.backgroundColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: deckShape(e.shape!) } : {}) });
+  return sp.emit("num", loc, e, { n: e.num, cx: x + w / 2, cy: y + h / 2, size: e.size ?? "medium", fill: specColor(e.backgroundColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: e.shape! } : {}) });
 }

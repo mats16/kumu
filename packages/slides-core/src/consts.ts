@@ -15,7 +15,7 @@ export const BAND_PAD_X = 0.25, BAND_PAD_Y = 0.2;
 const NUM_VALUES = { xsmall: [0.22, 9], small: [0.3, 11], medium: [0.36, 14], large: [0.48, 18] } satisfies Record<string, [number, number]>;
 export const NUM: Record<string, [number, number]> = NUM_VALUES;
 export const NUM_KEYS = Object.keys(NUM_VALUES) as (keyof typeof NUM_VALUES)[];
-export const NUM_SHAPES = ["ellipse", "round_rectangle"] as const;
+export const NUM_SHAPES = ["ellipse", "round-rectangle"] as const;
 export const CORNERS = ["round", "square", "pill"] as const;
 /** カードの帯（edge）を置ける辺と、帯の太さ（in）。 */
 export const CARD_EDGES = ["left", "top"] as const;
@@ -99,13 +99,9 @@ export const ALIGN: Record<string, (typeof ALIGN_VALUES)[keyof typeof ALIGN_VALU
 export const VALIGN: Record<string, (typeof VALIGN_VALUES)[keyof typeof VALIGN_VALUES]> = VALIGN_VALUES;
 export const ALIGN_KEYS = Object.keys(ALIGN_VALUES) as (keyof typeof ALIGN_VALUES)[];
 export const VALIGN_KEYS = Object.keys(VALIGN_VALUES) as (keyof typeof VALIGN_VALUES)[];
-const SHAPE_NAMES = ["RECTANGLE", "ROUND_RECTANGLE", "ELLIPSE", "CHEVRON", "HOME_PLATE", "FOLDED_CORNER", "CAN"] as const;
-export const SHAPES: Record<string, string> = Object.fromEntries(SHAPE_NAMES.map((k) => [k.toLowerCase(), k]));
-export const SHAPE_KEYS = Object.keys(SHAPES) as Lowercase<(typeof SHAPE_NAMES)[number]>[];
-/** JSON の shape の値（kebab-case）を、Deck の引数（Python から写した snake_case）にする。 */
-export const deckShape = (s: string): string => s.replaceAll("-", "_");
-type Kebab<S extends string> = S extends `${infer A}_${infer B}` ? `${A}-${Kebab<B>}` : S;
-export const kebab = <S extends string>(s: S): Kebab<S> => s.replaceAll("_", "-") as Kebab<S>;
+const SHAPE_VALUES = { rectangle: "RECTANGLE", "round-rectangle": "ROUND_RECTANGLE", ellipse: "ELLIPSE", chevron: "CHEVRON", "home-plate": "HOME_PLATE", "folded-corner": "FOLDED_CORNER", can: "CAN" } as const;
+export const SHAPES: Record<string, string> = SHAPE_VALUES;
+export const SHAPE_KEYS = Object.keys(SHAPE_VALUES) as (keyof typeof SHAPE_VALUES)[];
 export const GAP_BODY = 0.3, GAP = 0.24, GAP_ARROW = 0.6, ARROW_PAD = 0.08;
 export const BOX_IN = 0.08;
 export const EDGED = ["card", "box", "tag", "code", "stat", "table"] as const;

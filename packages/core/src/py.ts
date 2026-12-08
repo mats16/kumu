@@ -36,17 +36,20 @@ export const codePoints = (s: string): string[] => Array.from(s);
 
 /** 空白文字（U+FEFF を含めない）。 */
 const PY_SPACE = "\\t-\\r\\x1c-\\x20\\x85\\xa0  -     　";
-export const isSpace = (c: string): boolean => new RegExp(`^[${PY_SPACE}]$`, "u").test(c);
+const SPACE = new RegExp(`^[${PY_SPACE}]$`, "u");
+const TRAILING_SPACE = new RegExp(`[${PY_SPACE}]+$`, "u");
+const EDGE_SPACE = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "gu");
+export const isSpace = (c: string): boolean => SPACE.test(c);
 
 /** 10 進の数字と、上付き・下付き・丸数字など Numeric_Type=Digit の 1 字か。 */
 export const isDigit = (c: string): boolean =>
   /^[\p{Nd}²³¹⁰⁴-⁹₀-₉①-⑨⑴-⑼⒈-⒐⓪⓵-⓽⓿❶-❾➀-➈➊-➒]$/u.test(c);
 
 /** 末尾の空白を外す。 */
-export const rstrip = (s: string): string => s.replace(new RegExp(`[${PY_SPACE}]+$`, "u"), "");
+export const rstrip = (s: string): string => s.replace(TRAILING_SPACE, "");
 
 /** 前後の空白を外す。 */
-export const strip = (s: string): string => s.replace(new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "gu"), "");
+export const strip = (s: string): string => s.replace(EDGE_SPACE, "");
 
 /** 先頭から順に足す。 */
 export const sum = (xs: Iterable<number>): number => {

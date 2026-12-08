@@ -49,7 +49,7 @@ test("Docs の出力指定の誤りは原稿を読む前に止める", async () 
 test("プレビューは同じ URL の寸法と画素を一度の取得でそろえ、次の描画では失敗も取り直す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-images-")), file = join(dir, "doc.json"), counts = new Map<string, number>();
   let failed = true;
-  const png = Buffer.alloc(24); png.write("PNG", 1); png.writeUInt32BE(200, 16); png.writeUInt32BE(100, 20);
+  const png = Buffer.alloc(24); png.set([137, 80, 78, 71, 13, 10, 26, 10]); png.writeUInt32BE(200, 16); png.writeUInt32BE(100, 20);
   const server = Bun.serve({ port: 0, fetch(req) {
     const path = new URL(req.url).pathname;
     counts.set(path, (counts.get(path) ?? 0) + 1);

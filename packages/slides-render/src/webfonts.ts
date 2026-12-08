@@ -2,7 +2,7 @@
 // 書体のファイルを読まないので、ブラウザー向けのまとめに TTF を読む処理も、字幅・kern の表も要らない（docs/rendering.md の「ブラウザーの字幅と書体」）。
 import { FONT, MONO_EM } from "@kumu/core/brand";
 import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
-import { runWeight, type Glyphs, type SceneDeck, type SceneNode, type TextParagraph } from "@kumu/core/scene";
+import { runWeight, type Glyphs, type ResolvedTextLine, type SceneDeck, type SceneNode, type TextParagraph } from "@kumu/core/scene";
 import { emWidth } from "@kumu/core/text";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -39,8 +39,8 @@ export function missingFonts(required: string[], list: Iterable<Pick<FontFace, "
   });
 }
 
-/** SceneDeck で描く書体・太さ（"Noto Sans JP:700"）→ 文字集合。ノートは描かないので含めない */
-export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
+/** SceneDeck の書体・太さ（"Noto Sans JP:700"）→ 文字集合。layout は、描かなくても行確定で測る空白を含む。ノートは含めない */
+export function fontNeeds(deck: SceneDeck, purpose: "draw" | "layout" = "draw"): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   const add = (fam: string, w: number, text: string): void => {
     const key = `${fam}:${w}`;
@@ -48,15 +48,31 @@ export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
     if (!set) out.set(key, set = new Set<string>());
     for (const c of text) if (c !== "\n" && c !== "\v") set.add(c);
   };
-  const walkParas = (ps: readonly TextParagraph[]): void => {
+  const walkParas = (ps: readonly TextParagraph[], visible: boolean): void => {
     for (const p of ps) {
-      for (const r of p.runs) add(r.fontFamily || FONT, runWeight(r), r.text);
-      if (p.bulletLabel !== undefined && p.runs[0]) add(p.runs[0].fontFamily || FONT, runWeight(p.runs[0]), p.bulletLabel);
+      for (const r of p.runs) if (r.text.length) add(r.fontFamily || FONT, runWeight(r), r.text);
+      if (visible && p.bulletLabel !== undefined) {
+        const first = p.runs.find((r) => r.text.length), r = first && !/^[\n\v]/.test(first.text) ? first : undefined;
+        add(r?.fontFamily || FONT, r ? runWeight(r) : 400, p.bulletLabel);
+      }
+    }
+  };
+  const walkText = (ps: readonly TextParagraph[], lines?: readonly ResolvedTextLine[]): void => {
+    // drawLines は空白だけのブロック・セルを描かないが、未確定の行は wrapRuns が空白も測る。
+    if (deck.textLayout !== "resolved" || !lines) {
+      const visible = ps.some((p) => p.runs.some((r) => r.text.trim()));
+      if (purpose === "layout" || visible) walkParas(ps, visible);
+      return;
+    }
+    if (!lines.some((l) => l.pieces.some((p) => p.text.trim()))) return;
+    for (const line of lines) {
+      for (const piece of line.pieces) if (piece.text.length) add(piece.fontFamily, piece.weight, piece.text);
+      if (line.first && line.bulletLabel !== undefined) add(line.pieces[0]?.fontFamily ?? FONT, line.pieces[0]?.weight ?? 400, line.bulletLabel);
     }
   };
   const walkNode = (n: SceneNode): void => {
-    if (n.kind === "text") walkParas(n.paragraphs);
-    else if (n.kind === "table") for (const cell of n.cells) walkParas(cell.paragraphs);
+    if (n.kind === "text") walkText(n.paragraphs, n.lines);
+    else if (n.kind === "table") for (const cell of n.cells) walkText(cell.paragraphs, cell.lines);
     else if (n.kind === "group") for (const c of n.children) walkNode(c);
   };
   const footFont = deck.font || FONT;

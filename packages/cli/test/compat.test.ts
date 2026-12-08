@@ -4,23 +4,25 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { checkIcons, chosen, iconsOk, pagesOf } from "@kumu/slides-google/google/build";
+import { checkIcons, chosen, pagesOf } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
-import { main } from "../src/slides.ts";
+import { main as slidesMain } from "../src/slides.ts";
 import { renderIcon } from "@kumu/slides-core/icons";
 import { loadDeck } from "@kumu/slides-google/engine";
-import { readTheme, themeDiff, themePages } from "@kumu/slides-core/theme";
+import { readTheme, themePages } from "@kumu/slides-core/theme";
+import { themeDiff } from "@kumu/slides-google/google/theme";
 const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const PAGE = join(ROOT, "fixtures/samples/list.json"); // Iconify のアイコンを使うページ
 const ASSETS = join(ROOT, "fixtures/assets");
-const realOk = iconsOk.file, print = console.log;
+const print = console.log;
+let iconsCacheFile: string;
+const main = (argv: string[], client: GoogleClient) => slidesMain(argv, client, { iconsCacheFile });
 const dir = mkdtempSync(join(tmpdir(), "kumu-compat-"));
 
 afterEach(() => {
-  iconsOk.file = realOk;
   console.log = print;
 });
 
@@ -152,7 +154,7 @@ test("plan: テーマのファイルがなければデッキの値で組み、�
       throw new Error(`知らない呼び出し: ${init.method} ${url}`);
     },
   });
-  iconsOk.file = join(dir, "icons_ok");
+  iconsCacheFile = join(dir, "icons_ok");
   const plan = async (...more: string[]) => {
     const logs: string[] = [];
     console.log = (s: string) => void logs.push(s);
@@ -203,7 +205,7 @@ test("plan・build は残すページのアイコンを確かめず、new は作
       throw new Error(`知らない呼び出し: ${init.method} ${url}`);
     },
   });
-  iconsOk.file = join(dir, "icons_partial");
+  iconsCacheFile = join(dir, "icons_partial");
   const command = async (...args: string[]) => {
     const logs: string[] = [];
     console.log = (s: string) => void logs.push(s);
@@ -230,7 +232,7 @@ test("plan・build は残すページのアイコンを確かめず、new は作
 });
 
 test("checkIcons: ない名前は止め、確かめられない名前は警告して組む", async () => {
-  iconsOk.file = join(dir, "icons_check");
+  iconsCacheFile = join(dir, "icons_check");
   const errs: string[] = [];
   const client = new GoogleClient({
     err: (s) => void errs.push(s),
@@ -240,13 +242,13 @@ test("checkIcons: ない名前は止め、確かめられない名前は警告�
       return new Response("", { status: 503 });
     },
   });
-  await expect(checkIcons(["nope:x"], undefined, client)).rejects.toThrow("アイコンがない: nope:x。名前は https://icon-sets.iconify.design/ で探す");
-  await checkIcons(["flaky:x", "busy:x"], undefined, client);
+  await expect(checkIcons(["nope:x"], undefined, client, iconsCacheFile)).rejects.toThrow("アイコンがない: nope:x。名前は https://icon-sets.iconify.design/ で探す");
+  await checkIcons(["flaky:x", "busy:x"], undefined, client, iconsCacheFile);
   expect(errs).toEqual([
     "警告: アイコンの名前を確かめられなかった: busy:x（503）。組むときに Slides API が取れなければ止まる",
     "警告: アイコンの名前を確かめられなかった: flaky:x（fetch failed）。組むときに Slides API が取れなければ止まる",
   ]);
-  expect(() => readFileSync(iconsOk.file)).toThrow(); // 確かめられなかった名前は覚えない
+  expect(() => readFileSync(iconsCacheFile)).toThrow(); // 確かめられなかった名前は覚えない
 });
 
 test("new: 作る前に確認できなかったアイコンは同じ実行では取り直さず、次の実行で取り直す", async () => {
@@ -276,14 +278,14 @@ test("new: 作る前に確認できなかったアイコンは同じ実行では
       throw new Error(`知らない呼び出し: ${init.method} ${url}`);
     },
   });
-  iconsOk.file = join(dir, "icons_once");
+  iconsCacheFile = join(dir, "icons_once");
   console.log = () => {};
   const command = () => main(["new", "folder", "20261203_test", file, "--copyright", "© Example", "--company", "Example"], client);
   await command();
   expect({ heads, uploads, trashed }).toEqual({ heads: 1, uploads: 1, trashed: 0 });
   expect(batches).toBeGreaterThan(0);
   expect(warnings.filter((s) => s.includes("アイコンの名前を確かめられなかった")).length).toBe(1);
-  expect(() => readFileSync(iconsOk.file)).toThrow(); // 回線の失敗を成功のキャッシュに残さない
+  expect(() => readFileSync(iconsCacheFile)).toThrow(); // 回線の失敗を成功のキャッシュに残さない
   await expect(command()).rejects.toThrow("アイコンがない: tabler:database");
   expect({ heads, uploads, trashed }).toEqual({ heads: 2, uploads: 1, trashed: 0 });
 });

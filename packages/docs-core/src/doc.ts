@@ -39,27 +39,36 @@ export interface DocumentIR {
 export const paragraphStyle = (b: Extract<DocBlock, { runs: Run[] }>): StyleName => b.kind === "heading" ? `HEADING_${b.level}` : b.kind === "title" ? "TITLE" : b.kind === "subtitle" ? "SUBTITLE" : "NORMAL_TEXT";
 
 // スライドの記法（slides の spec_md）のうち、ドキュメントで使うもの
-const INLINE = /\\([\\*`\[\]])|\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gu;
+// 強調の閉じタグは、コードスパンとエスケープの外だけで読む。
+const INLINE = /\\([\\*`\[\]<>])|<mark>((?:\\[\\*`\[\]<>]|`[^`\n]+`|[^\n\\`]|\\(?![\\*`\[\]<>])|`(?![^`\n]+`))+?)<\/mark>|\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gu;
+const HTML_TAG = /<\/?(?:mark|span|b|strong|i|em|u|s|del|ins|font|sup|sub|small|big|code|kbd|a|p|div)(?=[>\s/])[^>]*>|<br\s*\/>/iu;
 const key = (x: RunStyle) => JSON.stringify([x.bold, x.red, x.code, x.link?.url]);
 
-/** 本文の中の書き方: **太字**、***赤の太字***、[文字](URL)、`コード`、記号そのものは \* のように \ を付ける。太字・赤の中にはリンクとコードを、リンクの中にはコードを入れられる。 */
-export function runs(s: string, st: RunStyle = {}): Run[] {
+/** 本文の中の書き方: **太字**、<mark>強調</mark>、[文字](URL)、`コード`、記号そのものは \* のように \ を付ける。太字・強調の中にはリンクとコードを、リンクの中にはコードを入れられる。 */
+export function runs(s: string, st: RunStyle = {}, origin?: SourceOrigin): Run[] {
   const out: Run[] = [];
   const add = (t: string, x: RunStyle) => {
     if (!t) return;
     if (out.length && key(out.at(-1)![1]) === key(x)) out.at(-1)![0] += t; // 同じ書式は 1 つにつなぐ（組んだ文書の JSON と同じ形）
     else out.push([t, x]);
   };
+  const plain = (t: string): void => {
+    const tag = HTML_TAG.exec(t)?.[0];
+    if (tag) throw new KumuError(/^<\/?mark\b/i.test(tag)
+      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${tag}`
+      : `${tag} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`, origin);
+    add(t, st);
+  };
   let i = 0;
   for (const m of s.matchAll(INLINE)) {
-    add(s.slice(i, m.index), st);
-    const [, esc, red, bold, code, label, url] = m;
-    const inner: Run[] = esc ? [[esc, st]] : code !== undefined ? [[code, { ...st, code: true }]] : red !== undefined ? runs(red, { ...st, bold: true, red: true })
-      : bold !== undefined ? runs(bold, { ...st, bold: true }) : runs(label!, { ...st, link: { url: url! } });
+    plain(s.slice(i, m.index));
+    const [, esc, mark, bold, code, label, url] = m;
+    const inner: Run[] = esc ? [[esc, st]] : code !== undefined ? [[code, { ...st, code: true }]] : mark !== undefined ? runs(mark, { ...st, bold: true, red: true }, origin)
+      : bold !== undefined ? runs(bold, { ...st, bold: true }, origin) : runs(label!, { ...st, link: { url: url! } }, origin);
     for (const [t, x] of inner) add(t, x);
     i = m.index + m[0].length;
   }
-  add(s.slice(i), st);
+  plain(s.slice(i));
   return out;
 }
 
@@ -117,7 +126,7 @@ export class Doc implements DocumentIR {
   }
 
   para(text: string | Run[], style: StyleName = "NORMAL_TEXT", opt: ParaOpt = {}): void {
-    const rs = typeof text === "string" ? runs(text) : text;
+    const rs = typeof text === "string" ? runs(text, {}, this.origin) : text;
     const block: DocBlock = style.startsWith("HEADING_") ? { kind: "heading", level: Number(style.at(-1)) as 1 | 2 | 3, runs: rs }
       : style === "TITLE" ? { kind: "title", runs: rs } : style === "SUBTITLE" ? { kind: "subtitle", runs: rs }
       : opt.quote ? { kind: "quote", runs: rs } : opt.small ? { kind: "source", runs: rs }
@@ -153,7 +162,7 @@ export class Doc implements DocumentIR {
 
   bullets(items: string[], numbered = false): void {
     this.keepLead();
-    this.add({ kind: "list", ordered: numbered, items: items.map((x) => ({ level: x.startsWith("\t") ? 2 : 1, runs: runs(x.replace(/^\t+/, "")) })) });
+    this.add({ kind: "list", ordered: numbered, items: items.map((x) => ({ level: x.startsWith("\t") ? 2 : 1, runs: runs(x.replace(/^\t+/, ""), {}, this.origin) })) });
   }
 
   /** コードやコマンド。英数字は等幅の mono、和文は本文の書体（mono に和文の字形はない）。 */
@@ -188,7 +197,7 @@ export class Doc implements DocumentIR {
       if (widths.some((x) => !Number.isFinite(x) || x <= 0)) throw new KumuError("表の列の幅が小さすぎるか大きすぎる");
     }
     if (caption) caption = (this.lang === "ja" ? `表 ${++this.tab}　` : `Table ${++this.tab}. `) + caption;
-    this.add({ kind: "table", rows: rows.map((r) => [...r.map((c) => runs(c)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths });
+    this.add({ kind: "table", rows: rows.map((r) => [...r.map((c) => runs(c, {}, this.origin)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths });
   }
 
   /** 図。src は URL（SVG は PNG にする）か、doc.json のフォルダからのパスか、assets の中のパス。width は mm（本文の幅 150 mm で書く）。 */

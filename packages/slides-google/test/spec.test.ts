@@ -18,6 +18,7 @@ import { showValue } from "@kumu/core/schema";
 import { layoutDefs } from "@kumu/slides-core/layouts";
 import { matchFx } from "../../../tools/fixtures.ts";
 import { specBrief, specSchema, type Obj } from "@kumu/slides-core/spec/schema";
+import { specMd, specPlain } from "@kumu/slides-core/spec/md";
 
 const root = join(import.meta.dir, "../../..");
 // 見本は API に渡す dict の NaN・Infinity も書く（JSON にない値なので、そのままの字で書いて読む）
@@ -117,6 +118,89 @@ function themeHex(colors: Record<string, string>): (c: string) => string {
 
 const plain = (o: unknown): any => JSON.parse(JSON.stringify(o));
 const asset = (p: string) => join(ASSETS, p);
+
+describe("インライン強調", () => {
+  test("強調と太字・サイズ・リンク・コード・改行を入れ子にする", () => {
+    const emph = { bold: true, color: "INVERSE_ACCENT" };
+    const md = (s: string) => specMd(s, "INVERSE_ACCENT");
+    expect(md("a<mark>強調</mark>b")).toEqual(["a", ["強調", emph], "b"]);
+    expect(md("**<mark>強調</mark>**")).toEqual([["強調", emph]]);
+    expect(md("**太字と<mark>強調</mark>の混在**")).toEqual([["太字と", { bold: true }], ["強調", emph], ["の混在", { bold: true }]]);
+    expect(md("<mark>**強調**</mark>")).toEqual([["強調", emph]]);
+    expect(md("<mark>{32:48}</mark>")).toEqual([["48", { ...emph, size: 32 }]]);
+    expect(md("{32:<mark>48</mark>}")).toEqual([["48", { ...emph, size: 32 }]]);
+    expect(md("<mark>[a](https://a) [b](#p12)</mark>")).toEqual([
+      ["a", { ...emph, link: "https://a" }], [" ", emph], ["b", { ...emph, link: { page: "p12" } }],
+    ]);
+    expect(md("<mark>a<br>b</mark>")).toEqual([["a\vb", emph]]);
+    expect(md("<mark>`code`</mark>")).toEqual([["code", emph]]);
+  });
+
+  test("エスケープ・コードスパン・プレースホルダは文字のまま通す", () => {
+    expect(specMd(String.raw`\<mark>literal\</mark> \> \*literal\*`)).toBe("<mark>literal</mark> > *literal*");
+    for (const text of ["<mark>", "<b>x</b>", "<br/>"])
+      expect(specMd("`" + text + "`")).toBe(text);
+    const text = "<title> <label> <source> <data> <time> <output> <URL> <Drive のフォルダ> a < b <marking> <spanish>";
+    expect(specMd(text)).toBe(text);
+  });
+
+  test("強調内のコードとエスケープの閉じタグを文字として読む", () => {
+    const emph = { bold: true, color: "ACCENT3" };
+    for (const text of ["</mark>", "<mark>", "<mark>x</mark>"])
+      expect(specMd("<mark>タグは `" + text + "` です</mark>後")).toEqual([["タグは " + text + " です", emph], "後"]);
+    expect(specMd(String.raw`<mark>literal \</mark> tail</mark>after`)).toEqual([["literal </mark> tail", emph], "after"]);
+    expect(specMd(String.raw`<mark>literal \<mark> tail</mark>`)).toEqual([["literal <mark> tail", emph]]);
+    expect(specMd(String.raw`<mark>slash \\</mark>after`)).toEqual([["slash \\", emph], "after"]);
+    expect(specMd("<mark>tick ` and slash \\q</mark>")).toEqual([["tick ` and slash \\q", emph]]);
+  });
+
+  test("壊れた強調・未対応タグを場所付きで止める", () => {
+    const invalid = ["<mark>x", "x</mark>", "<mark></mark>", "<mark>a<mark>b</mark>c</mark>",
+      '<mark class="a">x</mark>', "<mark>a\nb</mark>", "<MARK>x</MARK>", "<br/>", "<br />"];
+    for (const tag of ["span", "b", "strong", "i", "em", "u", "s", "del", "ins", "font", "sup", "sub", "small", "big", "code", "kbd", "a", "p", "div"])
+      invalid.push(`<${tag}>x`, `x</${tag}>`, `<${tag.toUpperCase()} class="a">x`);
+    for (const text of invalid) {
+      expect(() => specMd(text, undefined, "page.body[0].text")).toThrow(KumuError);
+      expect(() => specMd(text, undefined, "page.body[0].text")).toThrow("page.body[0].text");
+    }
+    expect(() => specMd("<mark><b>x</b></mark>")).toThrow("<b> は使えない");
+  });
+
+  test("記法を読まない欄は強調を拒み、コードとノートはそのまま保つ", () => {
+    const compile = (page: Obj) => {
+      const d = new FakeDeck();
+      specDeck(d, page, undefined, createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}), asset, hexOf: themeHex({}) }));
+      return d;
+    };
+    for (const text of ["<mark>x</mark>", "</mark>"]) {
+      const pages = [
+        ...["title", "lead", "kicker", "takeaway"].map((k) => ({ title: "題", [k]: text })),
+        { type: "cover", title: "題", kicker: "章", subtitle: text },
+        { type: "divider", num: "1", title: "題", subtitle: text },
+        { title: "題", kicker: { text, placement: "corner" } },
+        { title: "題", takeaway: { text } },
+        { title: "題", takeaway: { text: "結論", subtitle: text } },
+        { title: "題", body: [{ type: "card", title: text, text: "本文" }] },
+        { title: "題", body: [{ type: "card", items: [{ title: text, text: "本文" }] }] },
+        { title: "題", body: [{ type: "card", itemPitch: 0.5, items: [{ title: "項目", text }] }] },
+        ...[
+          { periods: [text], rows: [{ name: "項目" }] },
+          { periods: ["期間"], rows: [{ name: text }] },
+          { periods: ["期間"], rows: [{ name: "項目", note: text }] },
+          { periods: ["期間"], rows: [{ name: "項目", marks: [{ at: 1, text }] }] },
+        ].map((gantt) => ({ title: "題", body: [{ type: "gantt", ...gantt }] })),
+        { title: "題", body: [{ type: "list", items: [{ title: text, text: "本文" }] }] },
+        ...["value", "unit", "caption", "subtitle"].map((k) => ({ title: "題", body: [{ type: "stat", value: "48", [k]: text }] })),
+        { title: "題", badges: [{ text }] },
+      ];
+      for (const page of pages) expect(() => compile(page)).toThrow(KumuError);
+    }
+    const text = "<mark>x</mark> <span>";
+    const d = compile({ title: "題", speakerNotes: text, authorNotes: [text], body: [{ type: "code", code: text }] });
+    expect(d.calls.find(([kind]) => kind === "note")?.[2].text).toBe(text);
+    expect(specPlain(specMd("<mark>本文</mark>"))).toBe("本文");
+  });
+});
 
 describe("samples", () => {
   for (const theme of ["navy", "white", "blue"]) {

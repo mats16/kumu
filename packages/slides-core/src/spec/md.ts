@@ -1,5 +1,6 @@
 // 記法つきの文字（spec_md）、いちばん広い行の幅（widest_em）、箇条書き（spec_bullets）、色の名前（spec_color）。
 import { KumuError } from "@kumu/core/errors";
+import type { SourceOrigin } from "@kumu/core/origin";
 import { strip } from "@kumu/core/py";
 import { DEFAULT_TEXT_METRICS, emWidth, type Part, type Parts, type Style, type TextMetrics } from "@kumu/core/text";
 import { COLOR_VALUE, ACCENT_TEXT } from "../consts.ts";
@@ -11,10 +12,18 @@ export function specColor<T>(c: T): T | string {
 
 const asciiDigits = (s: string): string => s.replace(/\p{Nd}/gu, (c) => String(c.codePointAt(0)! - 0x30 < 10 ? c.codePointAt(0)! - 0x30 : (c.codePointAt(0)! - 0xff10 >= 0 && c.codePointAt(0)! - 0xff10 < 10 ? c.codePointAt(0)! - 0xff10 : Number(c.normalize("NFKC")))));
 
-export const MD = /\\([\\*`[\]<{}])|\*\*\*([^\n]+?)\*\*\*|\*\*([^\n]+?)\*\*|\{(\p{Nd}+(?:\.\p{Nd}+)?):([^\n]+?)\}|`([^`]+)`|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|<br>/gu;
+// 強調の閉じタグは、コードスパンとエスケープの外だけで読む。
+export const MD = /\\([\\*`[\]<>{}])|<mark>((?:\\[\\*`[\]<>{}]|`[^`\n]+`|[^\n\\`]|\\(?![\\*`[\]<>{}])|`(?![^`\n]+`))+?)<\/mark>|\*\*([^\n]+?)\*\*|\{(\p{Nd}+(?:\.\p{Nd}+)?):([^\n]+?)\}|`([^`]+)`|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|<br>/gu;
 const PAGE_LINK = /^#[\p{L}\p{N}_.-]+$/u;
+const HTML_TAG = /<\/?(?:mark|span|b|strong|i|em|u|s|del|ins|font|sup|sub|small|big|code|kbd|a|p|div)(?=[>\s/])[^>]*>|<br\s*\/>/iu;
 
-/** 記法つきの文字を Deck の parts にする（**太字**、***赤の太字***、{32:文字}、[名前](URL)、[名前](#p12)、<br>、\n）。 */
+/** 記法を読まない欄に、強調のタグをそのまま表示させない。 */
+export function checkNoEmphasis(s: string, loc: string, origin?: SourceOrigin): void {
+  if (/<\/?mark(?=[>\s/])[^>]*>/iu.test(s))
+    throw new KumuError(`${loc}: この欄では強調の記法（<mark>）は使えない。記法を外し、強調する本文は text に書く`, origin);
+}
+
+/** 記法つきの文字を Deck の parts にする（**太字**、<mark>強調</mark>、{32:文字}、[名前](URL)、[名前](#p12)、<br>、\n）。 */
 export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
   const out: Part[] = [];
   const add = (t: string, st: Style | null = null): void => {
@@ -22,6 +31,13 @@ export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
     if (st) out.push([t, st]);
     else if (out.length && typeof out[out.length - 1] === "string") out[out.length - 1] += t;
     else out.push(t);
+  };
+  const plain = (t: string): void => {
+    const tag = HTML_TAG.exec(t)?.[0];
+    if (tag) throw new KumuError(`${loc}: ` + (/^<\/?mark\b/i.test(tag)
+      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${tag}`
+      : `${tag} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`));
+    add(t);
   };
   const inner = (t: string, st: Style): void => { // 中を読み、外の書式を重ねる（中の書式が勝つ）
     const parts = specMd(t, emph, loc);
@@ -32,10 +48,10 @@ export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
   };
   let i = 0;
   for (const m of s.matchAll(MD)) {
-    add(s.slice(i, m.index));
-    const [, esc, red, bold, size, sized, code, name, url] = m;
+    plain(s.slice(i, m.index));
+    const [, esc, mark, bold, size, sized, code, name, url] = m;
     if (esc) add(esc);
-    else if (red) inner(red, { bold: true, color: emph });
+    else if (mark) inner(mark, { bold: true, color: emph });
     else if (bold) inner(bold, { bold: true });
     else if (size) inner(sized!, { size: Number(asciiDigits(size)) });
     else if (code) add(code);
@@ -45,7 +61,7 @@ export function specMd(s: string, emph: string = ACCENT_TEXT, loc = ""): Parts {
     } else add("\v");
     i = m.index + m[0].length;
   }
-  add(s.slice(i));
+  plain(s.slice(i));
   return out.length === 1 && typeof out[0] === "string" ? out[0] : out;
 }
 

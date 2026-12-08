@@ -97,7 +97,7 @@ export function besideMark(sp: SpecPage, placed: Placed[]): void {
   for (const [l, [ml, [, my, , mh], me, [, y, w], e]] of pairsM) {
     const [s, bul] = specBullets(e.text!);
     const size = e.fontSize ?? 11;
-    const line = (firstPt(specMd(s), size, w - (bul ? (size * 1.3) / 72 : 0), sp.metrics) * 1.2) / 72;
+    const line = (firstPt(specMd(s, undefined, l), size, w - (bul ? (size * 1.3) / 72 : 0), sp.metrics) * 1.2) / 72;
     const d = my + mh / 2 - (y + line / 2);
     if (my >= y + line || roundHalfEven(Math.abs(d), 2) <= 0.02) continue;
     const fix = ([["text の", e.y! + d], ["印の", me.y! - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");

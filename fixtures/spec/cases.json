@@ -479,7 +479,7 @@
    "body": [
     {
      "type": "text",
-     "text": "**{32:48}** ***赤 [リンク](https://e.x)*** `code` a<br>b\nc"
+     "text": "**{32:48}** <mark>赤 [リンク](https://e.x)</mark> `code` a<br>b\nc"
     }
    ]
   },
@@ -608,7 +608,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（stat）.value: 記法（{48:…}・**・リンク・<br>・`）は書けない。数字の大きさは fontSize で決める",
+  "error": "spec.body[0]（stat）.value: 記法（{48:…}・**・<mark>・リンク・<br>・`）は書けない。数字の大きさは fontSize で決める",
   "warnings": []
  },
  {
@@ -657,7 +657,7 @@
     {
      "type": "list",
      "items": [
-      "***  ***"
+      "<mark>  </mark>"
      ]
     }
    ]
@@ -12178,7 +12178,7 @@
       "本文だけ",
       {
        "title": "見出し",
-       "text": "補足 ***強調***"
+       "text": "補足 <mark>強調</mark>"
       },
       {
        "num": "A",

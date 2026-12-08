@@ -23,7 +23,7 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - `h`: height in inches. Never on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`; required on `frame`.
 - `x`, `y`: position in inches from the top left of the enclosing `frame`. Only inside a `frame`.
 
-Units: text sizes and line widths are in pt (`fontSize`, `titleFontSize`, `paragraphSpacing`, `borderWidth`, `lineWidth`); lengths are in inches (`w`, `h`, `x`, `y`, `gap`, `padding`, `itemPitch`, `offset`, `depth`, `icon` `size`); `lineSpacing` is a percentage (100 is single spacing). Color keys take a role name: `backgroundColor`, `color`, `borderColor`, `accentBar.color`, `markColor`. The names follow CSS: `backgroundColor` is the ground of a box, `color` is the text color, and `borderColor` is the outline. Where a box has a `backgroundColor`, the text color follows from it, so `text`, `tag` and table cells with a ground stop on `color`; for emphasis on a ground write `***…***`.
+Units: text sizes and line widths are in pt (`fontSize`, `titleFontSize`, `paragraphSpacing`, `borderWidth`, `lineWidth`); lengths are in inches (`w`, `h`, `x`, `y`, `gap`, `padding`, `itemPitch`, `offset`, `depth`, `icon` `size`); `lineSpacing` is a percentage (100 is single spacing). Color keys take a role name: `backgroundColor`, `color`, `borderColor`, `accentBar.color`, `markColor`. The names follow CSS: `backgroundColor` is the ground of a box, `color` is the text color, and `borderColor` is the outline. Where a box has a `backgroundColor`, the text color follows from it, so `text`, `tag` and table cells with a ground stop on `color`; for emphasis on a ground write `<mark>…</mark>`.
 
 Names: `title` is a page or component heading; `name` identifies a deck, series, category, or Gantt task; `caption` says what a number or chart measures; `label` is a short annotation on an arrow or reference line. `text` is body content, `subtitle` a subheading, `kicker` a category above the title, and `lead` the introduction. Plain list items, table cells, and takeaways may still be strings; use objects only for extra settings. These names aim to reduce ambiguity; their effect on AI generation has not been measured.
 
@@ -162,7 +162,9 @@ Paragraphs, bullets and boxed text. [text.json](../examples/gallery/text.json)
 
 Keys: `text` (required, markup), `fontSize` (pt), `color`, `bold`, `align` (`left`/`center`/`right`), `valign` (`top`/`middle`/`bottom`), `mono`, `lineSpacing` (%), `paragraphSpacing` (pt between paragraphs), `backgroundColor` (cannot be written with `color`), `borderColor`, `dash`, `borderWidth` (pt), `padding` (in), `shape` (`rectangle`, `round-rectangle`, `pill`, `ellipse`, `chevron`, `home-plate`, `folded-corner`, `can`; a box with a `backgroundColor` is `round-rectangle` when left out, `pill` rounds the ends by half the short side).
 
-Markup works in `text`, table cells, `source` and list items: `**bold**`, `***accent bold***`, `{32:text}` (32pt), `[name](https://…)`, `[name](#cards)` (link to the page in `cards.json`), `<br>` (break inside a paragraph), `\n` (new paragraph; paragraphs all starting with `- ` become bullets).
+Markup works in `text`, table cells, `source` and list items: `**bold**`, `<mark>accent bold</mark>`, `{32:text}` (32pt), `[name](https://…)`, `[name](#cards)` (link to the page in `cards.json`), `<br>` (break inside a paragraph), `\n` (new paragraph; paragraphs all starting with `- ` become bullets).
+
+`<mark>` applies bold and the emphasis color for the ground, without a background fill. It is separate from `markColor` (the list number or icon color). Nesting, escapes and fields that reject emphasis: [authoring.md](authoring.md#markup).
 
 ### `tag`
 

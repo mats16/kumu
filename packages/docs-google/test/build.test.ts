@@ -60,13 +60,13 @@ describe("runs と Writer", () => {
     expect(runs("**太字**と[リンク](https://a.b/c)と`x=1`")).toEqual([["太字", { bold: true }], ["と", {}], ["リンク", { link: { url: "https://a.b/c" } }], ["と", {}], ["x=1", { code: true }]]);
     expect(runs("ふつう")).toEqual([["ふつう", {}]]);
     expect(runs("")).toEqual([]);
-    expect(runs("a***b[c](https://x)***\\*d")).toEqual([["a", {}], ["b", { bold: true, red: true }], ["c", { bold: true, red: true, link: { url: "https://x" } }], ["*d", {}]]);
+    expect(runs("a<mark>b[c](https://x)</mark>\\*d")).toEqual([["a", {}], ["b", { bold: true, red: true }], ["c", { bold: true, red: true, link: { url: "https://x" } }], ["*d", {}]]);
     expect(runs("**`x`**")).toEqual([["x", { bold: true, code: true }]]);
   });
 
   test("段落・赤・コード・箇条書き・図の位置", () => {
     let w = new Writer(t, 1);
-    w.text(runs("***赤***"));
+    w.text(runs("<mark>赤</mark>"));
     expect(w.reqs.at(-1)!.updateTextStyle.textStyle).toEqual({ bold: true, foregroundColor: color(t.red) });
     w = new Writer(t, 1);
     w.text(runs("あ**い**")); // 「あい\n」は 3 単位。太字は 2〜3

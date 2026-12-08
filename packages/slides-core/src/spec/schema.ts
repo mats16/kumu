@@ -172,7 +172,7 @@ const HEX6 = /^[0-9A-Fa-f]{6}$/;
 const THEME_COLOR_KEYS = [...Object.keys(ROLE), ...Object.keys(FIXED), ...Object.keys(NAMED)];
 
 // JSON Schema の部品（型の jsonSchema が組み合わせる）
-const MD = "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。"
+const MD = "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。"
   + "\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま";
 const J_COLOR: Obj = { enum: [...ROLE_COLOR_NAMES], description: "役割の名前。値はテーマのファイルが決める（6 桁は書けない）" };
 const J_NUM = { type: "number" }, J_POS = { type: "number", exclusiveMinimum: 0 }, J_N0 = { type: "number", minimum: 0 };
@@ -419,7 +419,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
   const lines = [`# ${API_VERSION} の早見表（全部は kumu schema。* は要るキー）`,
     `ファイルの先頭: {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element"}。deck は 1 ページ 1 ファイルを pages に並べる`,
     "色（使い方の名前。値はテーマが決める。文字の色は塗りと地から決まる）:\n" + ROLE_COLOR_NAMES.map((n) => `  ${n}: ${ROLE_COLORS[n]}`).join("\n"),
-    "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12)（p12.json のページ） <br>（段落の中の改行）。\\n で段落、どの段落も「- 」で始めると箇条書き", "",
+    "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12)（p12.json のページ） <br>（段落の中の改行）。\\n で段落、どの段落も「- 」で始めると箇条書き", "",
     "## デッキ", "deck: " + keys(SPEC_DECK, "deck"), "", "## ページ（type。省くと page）"];
   lines.push(...Object.entries(SPEC_PAGE).map(([k, v]) => `${k}: ${keys(v, k)}`));
   lines.push("", "## 部品（type）", "どの部品にも: id（矢印の from・to で指す）、w（幅 in）、h（高さ in。row・stack・grid・gantt・list と icon・num・arrow は書かない）。"

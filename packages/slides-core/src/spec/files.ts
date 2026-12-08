@@ -8,7 +8,7 @@ import type { Part, Parts } from "@kumu/core/text";
 import { API_VERSION, GAP_BODY, KINDS, onGround, ROLE, MUTED } from "../consts.ts";
 import { badgeBoxes, BUILTIN, kickerCornerBoxes, LEAD_GAP, PAGE_H, footerFrames, pageLayoutOf, snap, type Area, type BadgePlacement, type Body, type KickerSpec, type LayoutDefs, type PageLayout } from "../layouts.ts";
 import { bandH } from "../measure.ts";
-import { specColor, specMd, specPlain } from "./md.ts";
+import { checkNoEmphasis, specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage, type SpecEnv } from "./page.ts";
 import { draw, type DrawCall, type DrawTarget } from "./draw.ts";
 import { connectArrows } from "./elements/arrow.ts";
@@ -248,6 +248,14 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
   if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`, pageOrigin ? childOrigin(pageOrigin, "type") : undefined);
   specCheck(p, SPEC_PAGE[kind]!, `${loc}（${kind}）`, null, pageOrigin);
+  for (const k of ["title", "kicker", "lead", "subtitle", "takeaway"] as const) {
+    const v = p[k], at = `${loc}（${kind}）.${k}`;
+    if (typeof v === "string") checkNoEmphasis(v, at, pageAt(k));
+    else if (isDict(v)) {
+      for (const key of ["text", "subtitle"] as const)
+        if (typeof v[key] === "string") checkNoEmphasis(v[key], `${at}.${key}`, pageAt(k, key));
+    }
+  }
   const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "speakerNotes", "authorNotes", "areas"].includes(k))
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
   const badges = (p.badges ?? []) as Obj[];

@@ -23,7 +23,7 @@ const para = (els: object[], ps: object = {}) => ({ paragraph: { elements: els, 
 describe("doc.json と組んだ文書の照合", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-check-"));
   const md = join(dir, "doc.json");
-  writeDocument(md, {"name":"試し｜Internal Only","template":"t","apiVersion":"docs/v1","kind":"document"}, "<!-- 覚え書き -->\n# 1. 要旨\n\n一文目です。\n二文目は **太字** と [リンク](https://a.b/c) と ***赤*** です。\n\nUnity\nCatalog\n\n- 一つ目\n  - 二段目\n    の続き\n\n1. 番号\n\n> 引用<br>二行目\n\n表: 比べる {widths: 1 3}\n| 項目 | 中身 \\| 縦線 |\n|---|---|\n| a<br>b |  |\n\n出典: [docs](https://d)\n\n![構成](https://x/y.png){width=100}\n\n```\na = 1\n```\n\n\\newpage\n");
+  writeDocument(md, {"name":"試し｜Internal Only","template":"t","apiVersion":"docs/v1","kind":"document"}, "<!-- 覚え書き -->\n# 1. 要旨\n\n一文目です。\n二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。\n\nUnity\nCatalog\n\n- 一つ目\n  - 二段目\n    の続き\n\n1. 番号\n\n> 引用<br>二行目\n\n表: 比べる {widths: 1 3}\n| 項目 | 中身 \\| 縦線 |\n|---|---|\n| a<br>b |  |\n\n出典: [docs](https://d)\n\n![構成](https://x/y.png){width=100}\n\n```\na = 1\n```\n\n\\newpage\n");
   const d = compileDocument(md, { fs: nodeFs() });
 
   test("doc.json の塊", () => {
@@ -41,7 +41,7 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(d.blocks[8]).toHaveProperty("widthMm", 100);
     expect(d.meta.template).toBe("t");
     const c = canonDoc(d);
-    expect(c).toContain("P 一文目です。二文目は **太字** と [リンク](https://a.b/c) と ***赤*** です。");
+    expect(c).toContain("P 一文目です。二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。");
     expect(c).toContain("UL2 二段目の続き");
     expect(c).toContain("ROW a⏎b | ");
   });
@@ -63,7 +63,7 @@ describe("doc.json と組んだ文書の照合", () => {
         para([run("a = 1\n", { weightedFontFamily: { fontFamily: T.mono } })], { shading: { backgroundColor: { color: { rgbColor: { red: 0.9 } } } } }),
         para([{ pageBreak: {} }, run("\n")])] },
     };
-    expect(canonJson(doc, T).slice(NSTYLES + 1)).toEqual(["H1 1. 要旨", "P 二文目は **太字** と [リンク](https://a.b/c) と ***赤*** です。", "OL1 番号", "QUOTE 引用⏎二行目",
+    expect(canonJson(doc, T).slice(NSTYLES + 1)).toEqual(["H1 1. 要旨", "P 二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。", "OL1 番号", "QUOTE 引用⏎二行目",
       "CAPTION 表 1　比べる", "TABLE 1x2 106/106", "ROW 項目 | ", "SRC 出典: [docs](https://d)", "IMG 283pt", "CODE a = 1", "BREAK"]);
     expect(canonJson(doc, T)[0]).toBe("PAGE 210x297 余白 25/30");
     expect(canonDoc(d)[0]).toBe("PAGE 210x297 余白 25/30");
@@ -211,6 +211,6 @@ describe("lint", () => {
   });
 
   test("組む前の Doc の表記を render で見る", () => {
-    expect(render(runs("***赤*** と **太**"))).toBe("***赤*** と **太**");
+    expect(render(runs("<mark>赤</mark> と **太**"))).toBe("<mark>赤</mark> と **太**");
   });
 });

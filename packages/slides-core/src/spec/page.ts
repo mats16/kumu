@@ -232,7 +232,7 @@ export class SpecPage {
     if (v.w === "fit") { // 札の幅を中身の文字に合わせる（左右に 1 字分）
       const size = v.fontSize ?? 11;
       const mono = v.mono ?? false, bold = v.bold ?? e.type === "tag";
-      return (Math.max(...specPlain(specMd(v.text!)).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
+      return (Math.max(...specPlain(specMd(v.text!, undefined, this.whereOf(e, ""))).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
     }
     return v.w || (e.type === "num" ? numW(e.num, e.size ?? "medium", deckShape(e.shape ?? "ellipse"), this.metrics) : e.type === "icon" ? (e.size ?? 0.5) : null);
   }
@@ -295,7 +295,7 @@ export class SpecPage {
     }
     const fill = v.backgroundColor ?? null;
     if ((kind === "text" || kind === "tag") && truth(fill) && has(e, "color"))
-      throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら ***…*** と書く`);
+      throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら <mark>…</mark> と書く`);
     if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
     if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(v.borderColor))))) {
       const need = this.measure(e, w, loc, true);

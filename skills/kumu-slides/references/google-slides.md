@@ -35,6 +35,8 @@ When updating an existing deck with `build`, also confirm which deck will be rew
 
 Keep the copyright and company values used for local review throughout publishing and rebuilding. For a company-branded cover, set `export KUMU_COMPANY="<company name>"` in the shell used for every command below, or repeat `--company "<company name>"` on each compiling command. The company name is not recovered from the existing deck when the option is omitted.
 
+Keep the locally reviewed composer too: pass `--composer sharp` or `--composer ./composer.ts` to `new`, `plan`, `build`, `lint`, and `compare`, or set `KUMU_COMPOSER` once. `thumbnails` reads Google's images and does not accept `--composer`. Omitting the setting selects `default`; the existing deck's composer is not loaded for you. Creating or changing a module is covered by [kumu-slides-composers](../../kumu-slides-composers/SKILL.md).
+
 ## Authentication
 
 Credentials are looked up in this order:
@@ -82,6 +84,7 @@ kumu build <deck> deck.json 03-numbers.json --copyright "…"  # apply the same 
 ```
 
 - In the `plan` output, `rebuild` lists pages to rebuild, `kept` is the number of pages left as they are, `remove` the number of pages to delete, and `notes` the pages whose notes change. If `screen` lists reasons (edited on screen, unresolved comments), `build` will stop (see "When it stops").
+- `composer: {from, to}` means the composer would change. Google records only its name in `kumu_slide_composer`. A switch requires a full-deck `build --force` with no page-file arguments; follow [Forced rebuilds](#forced-rebuilds) before writing. Editing a module under the same name instead rebuilds affected pages through their changed hashes.
 - Before an ordinary `build` without `--force`, run `plan` with the same page arguments and compilation settings. Check both `rebuild` and `remove`; if either exceeds the intended scope, tell the user and resolve it before writing.
 - Replacing a page can also rebuild other pages that link to it, including unselected pages and chains of linking pages, because those links need the replacement page's ID. The filenames passed to a targeted build are not an exact limit on the pages replaced.
 - Selecting a base page or element file also selects spotlight pages that repeat that file (including paths through symlinks), even when the base itself is not listed in the deck. A different file with the same name stays unselected. An element file can be selected only when it is a spotlight base in the deck. Selecting a spotlight file alone does not select its base or sibling spotlights.
@@ -89,7 +92,9 @@ kumu build <deck> deck.json 03-numbers.json --copyright "…"  # apply the same 
 
 ## Forced rebuilds
 
-`plan` always previews an ordinary build, even if passed `--force`. It does not establish which slides a forced build will retain, replace or delete. For consent, treat `build --force` as an operation on the entire presentation, even when page files are passed.
+With an unchanged composer, `plan` previews an ordinary build, even if passed `--force`. It does not establish which slides a forced build will retain, replace or delete. For consent, treat `build --force` as an operation on the entire presentation, even when page files are passed.
+
+When switching composers, `plan` previews the required full rebuild. The corresponding `build` still requires `--force`, without page-file arguments. If a composer switch fails halfway, Google retains `!<new name>` as an incomplete-build marker and subsequent builds stop until a full `--force` build completes. Keep the intended composer selected during recovery; do not retry with the default by accident.
 
 Before asking for consent:
 
@@ -121,6 +126,7 @@ The messages are what the CLI prints (in Japanese).
 |---|---|
 | `組み直すと、画面での修正が消え、コメントは付け先を失う: 前に組んだあとに画面で直されている` | Someone edited the deck in Google's editor. See what changed in `google/edited-text`, `google/added-element`, `google/added-page` from `lint deck.json --presentation <deck>`, and copy the edits worth keeping into the JSON. Then follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent |
 | `… 未解決のコメントが N 件ある` | Read every unresolved thread in full in Google Slides, or fetch the complete threads through the Drive API, then reflect the feedback in the JSON. stderr shows only excerpts from up to five comments. Follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent. Leave resolving comments to the user |
+| `composer「…」で組んだデッキを、composer「…」で組もうとした` / `組み替えが途中で止まったデッキ` | Verify `--composer` / `KUMU_COMPOSER` against the reviewed source. If the switch is intended, follow [Forced rebuilds](#forced-rebuilds), then run a full `build --force` without page-file arguments |
 | `組んでいる間に共同編集されたため…止める` | Someone edited the deck during the build. Wait a little and start again from `plan` |
 | `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `KUMU_COPYRIGHT` |
 | `アイコンがない: <name>` | Find the right name on [Iconify](https://icon-sets.iconify.design/) and fix it |

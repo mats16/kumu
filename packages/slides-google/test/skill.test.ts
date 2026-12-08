@@ -86,6 +86,22 @@ test("composer のスキルの見本は、composer を付けて lint の error �
     const l = await loadDeck(join(dir, "deck.json"), { ...OPTS, composer });
     const ds = await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warningSources });
     expect(ds).toEqual([]); // warn も出さない（表紙を置き、quiet で止めた決まりのほかは当てはまらない）
+    const defaults = l.deck.resolved[2]!;
+    expect(defaults.kicker).toEqual({ text: "既定値", num: "01", placement: "corner" });
+    expect(defaults.band).toEqual({ text: "形は sharp、本文の大きさは acme の既定値を使う", shape: "rectangle" });
+    expect(defaults.els.filter((e) => e.call === "card").map((e) => [e.size, e.corner])).toEqual([[16, "square"], [12, "round"]]);
+    expect(l.deck.resolved[3]!.kicker).toEqual({ text: "ページの指定が勝つ", placement: "title" });
+    expect(l.deck.resolved[4]!.kicker).toEqual({ text: "共通の組み方", num: "01", placement: "corner" });
+    for (const kicker of ["", " \t\n", "　", { num: "09", placement: "corner" }, { placement: "corner" }, "明示した文字", { text: "見出し上", placement: "title" }]) {
+      const page = { apiVersion: "slides/v1", kind: "page", title: "明示値", kicker };
+      for (const input of [page, [{ apiVersion: "slides/v1", kind: "page", type: "divider", num: "02", title: "章の題" }, page]]) {
+        const parent = await loadDeck(input, { ...OPTS, composer: "sharp" });
+        const child = await loadDeck(input, { ...OPTS, composer });
+        expect(child.deck.resolved.at(-1)!.kicker, JSON.stringify(kicker)).toEqual(parent.deck.resolved.at(-1)!.kicker);
+      }
+    }
+    const beforeChapter = await loadDeck({ title: "章の前" }, { ...OPTS, composer });
+    expect(beforeChapter.deck.resolved[0]!.kicker).toEqual({ text: "概要", num: "00", placement: "corner" });
     const used = readdirSync(dir).filter((f) => /^\d+-.*\.json$/u.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
     for (const t of Object.keys(composer.components)) expect(used, t).toContain(`"type": "${t}"`);
     const skill = readFileSync(join(src, "../../SKILL.md"), "utf8");

@@ -26,9 +26,12 @@ defineComposer({
 
 `defineComposer` checks the composer and returns it unchanged. A plain object works too; kumu checks it when it loads.
 
+- `name` starts with an ASCII letter or digit, contains only ASCII letters, digits, `.`, `_`, `-`, and is at most 64 characters. Custom composers cannot use the built-in names `default` or `sharp`; inherit them with `extends` and choose a distinct name.
+- Component type names start with a lowercase ASCII letter and contain only ASCII letters, digits and `-` (`info-box` or `infoBox`, never `info_box`).
+
 ## Built-in composers
 
-- `default`: leaves every key as written.
+- `default` (the default when omitted): leaves every key as written.
 - `sharp`: fills `"shape": "rectangle"` on `card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, and `takeaway`; on body pages (`pageType === "page"`), defaults `kicker` to corner placement with the chapter number (`"00"` before the first divider or when its number is blank). Blank string kickers omit `text`; explicit structured `text`, `num`, or `placement: "title"` are preserved. On every page with `badges`, defaults `badgePlacement` to `"corner"`; silences `slides-visual-018`.
 
 Built-in composers follow the same page-hash stability contract as `default`: because Google Slides stores only the composer's name (`kumu_slide_composer`), released built-in defaults are kept stable so existing decks do not rebuild unexpectedly.
@@ -36,7 +39,7 @@ Built-in composers follow the same page-hash stability contract as `default`: be
 ## Loading
 
 - CLI: `--composer <name|path>` (or `KUMU_COMPOSER`) on every command that compiles (`schema`, `lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`; `pages`, `thumbnails` and `inspect` stop if you pass it, but ignore `KUMU_COMPOSER`). It takes a built-in name (`default`, `sharp`) or the path of a module that has the composer as `export default` (or `export const composer`). A typed `.ts` file works as is (Node 24 strips the types, Bun reads it directly); `.mjs` and `.js` work too. Without it, decks build with `default`.
-- Library: `compileDeck(deckJson, { copyright, composer })` (`@mats16/kumu/compile` in the browser, `@mats16/kumu` on Node) takes the same value (including built-in names such as `"sharp"`).
+- Library: `compileDeck(deckJson, { copyright, composer })` (`@mats16/kumu/compile` in the browser, `@mats16/kumu` on Node) takes a built-in name such as `"sharp"` or a `Composer` object. Import a custom module yourself and pass its object; module paths are a CLI input.
 - `deck.json` cannot name a composer. It is chosen only by the caller (CLI or API), so opening a deck never runs code that came with it.
 - An element file (`"kind": "element"`) is JSON to draw: pass it where `deck.json` goes (`kumu render part.json --composer ./composer.ts --out render`), never as `--composer`. Passing any `.json` file to `--composer` stops immediately with a message explaining it takes a `.ts`/`.mjs`/`.js` module (neither PHP's `composer.json` nor slide JSON).
 
@@ -56,11 +59,14 @@ Built-in composers (`default`, `sharp`) only fill keys that are absent (`{ key: 
 
 - Receives an isolated copy (`structuredClone`) containing only the `PageChrome` keys (`kicker`, `takeaway`, `badges`, `badgePlacement`, `pageLayout`) present on the page. Mutating it never affects the page's `title`, `body`, or original input object.
 - Must return an object whose keys are a subset of `PageChrome`. Returning a non-object or any other key (`type`, `title`, `body`, …) stops immediately with the composer's name and page location.
-- `kicker` and `takeaway` are passed in their original form (string or object). Normalize a string to `{ text: … }` before filling defaults.
+- The return value replaces the chrome, rather than merging into it. Return `{ badgePlacement: "slot", ...p }` to fill a default while preserving the page's other keys and explicit placement; returning only `{ badgePlacement: "slot" }` removes its `kicker`, `takeaway`, `badges`, and `pageLayout` before the parent composer runs.
+- `kicker` and `takeaway` are passed in their original form (string or object). A nonblank string can be normalized to `{ text: … }` before filling object keys. With `sharp`, empty or whitespace-only kicker strings mean a number-only tab: leave those strings for the parent, or omit `text` from the returned kicker object. A structured kicker's `text`, when present, must be nonblank. The Acme example fills a kicker only when the whole value is absent, preserving every explicit form.
 - Target keys that `page.expand` commonly returns:
   - `kicker`: `{ text?: string, num?: string, placement?: "title" | "corner" }` (body pages only; `cover` keeps a string `kicker`). `placement: "corner"` draws a top-left corner tab (`0.34 in` tall: `ACCENT` box for `num`, `INVERSE` box for `text`).
   - `takeaway`: `{ text: string, subtitle?: string, shape?: "rectangle" | "round-rectangle" }`.
+  - `badges`: a list of `{ text: string, backgroundColor?: <color role> }`.
   - `badgePlacement`: `"slot"` (default, theme `badgeSlot`, rounded, `0.26 in` tall) or `"corner"` (top-right corner `y=0`, right-aligned to page edge, square, `0.34 in` tall).
+  - `pageLayout`: the name of a layout in the active theme.
 - Runs only on `kind: "page"` (`page`, `cover`, `divider`, `blank`); never on standalone `kind: "element"` files.
 
 ## How `components.*.expand(e, ctx)` runs
@@ -72,6 +78,7 @@ Built-in composers (`default`, `sharp`) only fill keys that are absent (`{ key: 
 - `x`, `y`, `w`, `h` that the returned top element does not set are copied from the input. A value the top element sets wins.
 - The input `id` is preserved: if it is absent from the returned tree, it replaces any id on the top element. If it appears once in the tree, that element keeps it.
 - `id: e.id` on one part inside the tree makes it the arrow target, and the top does not get the id. Writing the same id on two parts stops with an error. Built-in arrows connect only to `card`, `box`, `tag`, `stat`, and `text` with a fill or border; another part with the id takes straight arrows only.
+- When spreading the input onto a wrapper, remove its id first (`({ id, ...e }) => …`) and put `id` on the target child only. Otherwise the wrapper and child both carry the original id. Consume any component-specific keys before spreading onto a different built-in type too.
 - Rewritten: elements in a page's `body`, in `areas`, in theme `areas.*.content`, and in the `items` of `row`, `grid`, `stack`, `frame` (and in a new component's `elements` key once its `expand` puts them there). The `items` of `card` and `list` and table cells are values of their element, rewritten by that component's `expand`.
 - Elements the user wrote keep their own location in errors even after `expand` moves them.
 
@@ -108,8 +115,8 @@ Only these names are accepted; an unknown name stops with the nearest one.
 |---|---|
 | `ctx.loc` | where the element or page is in the JSON (`p3.json.body[0]`, `p3.json`) |
 | `ctx.theme.cornerRadius` | corner radius in inches (the theme's `cornerRadius`) |
-| `ctx.theme.colors` | color role → 6-digit hex without `#` |
-| `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. On a `spotlight`, the chapter of its `base` page if in the deck, else `null`. A matching source entry takes priority: disk parent directories are resolved by the OS, preserving `symlink/..` semantics and equating `/./` and directory aliases, while final file symlink names remain distinct. Virtual files use normalized keys in a separate namespace. Repeated entries use the last placement; a file-symlink-only match uses the first matching target in deck order. Reading `base` never alters the deck's chapter progression. |
+| `ctx.theme.colors` | color role → 6-digit hex without `#`. Read these values to choose a role (for example by brightness); returned JSON still uses role names, never these hex values. |
+| `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. A `spotlight` inherits its `base` page's chapter if the base is in the deck, else `null`; it never advances the deck's chapter progression. A standalone page has no preceding divider. |
 | `ctx.pageType` | (`PageExpandContext` only) `"page" | "cover" | "divider" | "blank"` |
 | `ctx.warn(message)` | a build warning (`json/build`) prefixed with the element or page location |
 

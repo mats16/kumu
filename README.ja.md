@@ -43,7 +43,7 @@ kumu を使うのは主に AI エージェント（Claude Code など）。書�
 | スキル | 使うとき |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
-| [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | 組み込みの composer（`default`・`sharp`）の選択や、チームの既定・会社の部品を型付きの `composer.ts` に書いて確かめる |
+| [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json を書き、Google Docs に組んで check で確かめる |
 
 ```sh

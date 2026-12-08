@@ -1,4 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page", "title": "注意書きは callout で書く",
+ "kicker": {"text": "ページの指定が勝つ", "placement": "title"},
  "body": [
    {"type": "row", "arrows": true, "items": [
      {"type": "callout", "id": "plan", "text": "**計画**を共有する"},

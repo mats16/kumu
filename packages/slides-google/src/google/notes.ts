@@ -1,7 +1,7 @@
 // スピーカーノートを読み書きする部品と、リビジョン・ページの印。
 // テーマの目印・書体（THEME_MARK・deck_mark・deck_theme・deck_font）は deck の作業（../theme.ts）が持つ。
 import { createHash } from "node:crypto";
-import { defaultGoogleClient, DRIVE, type GoogleClient } from "@kumu/google";
+import { DRIVE, type GoogleClient } from "@kumu/google";
 
 export const DECK_FIELDS = "masters(objectId,pageProperties,pageElements(objectId,description,shape,transform,size)),"
   + "layouts(objectId,layoutProperties,pageElements(objectId,description,shape(placeholder),transform,size))"; // テーマを読む・当てるのに要るもの（theme_from・theme_reqs）と、ページ番号の枠の位置（numberReqs）
@@ -9,15 +9,15 @@ export const DECK_FIELDS = "masters(objectId,pageProperties,pageElements(objectI
 export const STAMP = "kumu_slide_revision"; // 組んだときのリビジョン（revision）を、Drive のファイルの appProperties に残す（guard が比べる）
 
 /** URL のクエリの値にする（"/" は残す）。 */
-export const pyQuote = (s: string): string =>
+export const encodeQueryValue = (s: string): string =>
   encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()).replaceAll("%2F", "/");
 
 /** Drive のリビジョンの一覧の最後の ID。中身を直すと進み、コメント・返信・解決と appProperties の書き込みでは進まない（presentations の revisionId は
  * コメントでも進むので使わない。2026-10-19 に確かめた）。 */
-export async function revision(pid: string, client: GoogleClient = defaultGoogleClient): Promise<string | null> {
+export async function revision(pid: string, client: GoogleClient): Promise<string | null> {
   let last: string | null = null, page: string | undefined;
   for (;;) { // 古い順に並ぶ
-    const r = await client.request("GET", `${DRIVE}/files/${pid}/revisions?pageSize=1000&fields=nextPageToken,revisions(id)` + (page ? `&pageToken=${pyQuote(page)}` : ""));
+    const r = await client.request("GET", `${DRIVE}/files/${pid}/revisions?pageSize=1000&fields=nextPageToken,revisions(id)` + (page ? `&pageToken=${encodeQueryValue(page)}` : ""));
     const revs: { id: string | null }[] = r.revisions?.length ? r.revisions : [{ id: last }];
     last = revs[revs.length - 1]!.id;
     if (!(page = r.nextPageToken)) return last;

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { trash } from "@kumu/google";
+import { GoogleClient, trash } from "@kumu/google";
 import { main } from "@kumu/cli/docs";
 
 const FOLDER_ID = process.env.KUMU_TEST_DRIVE_FOLDER_ID;
@@ -21,20 +21,21 @@ for (const name of ["basic", "themed"]) {
 }
 const opts = ["--copyright", "© Example", "--logo", "gcp/bigquery.png", "--assets", join(SAMPLES, "..", "..", "assets"), "--theme-file", join(SAMPLES, "themes", "letter.json")];
 const made: string[] = [];
+const client = new GoogleClient();
 
 /** kumu-docs を同じプロセスで動かし、終了コードと標準出力を返す。 */
 async function cli(...args: string[]): Promise<[number, string]> {
   const out: string[] = [], w = process.stdout.write;
   process.stdout.write = ((s: string) => (out.push(s), true)) as typeof w;
   try {
-    return [await main([...args, ...opts, ...(args[0] === "check" ? ["--out", join(work, "out")] : [])]), out.join("")];
+    return [await main([...args, ...opts, ...(args[0] === "check" ? ["--out", join(work, "out")] : [])], client), out.join("")];
   } finally {
     process.stdout.write = w;
   }
 }
 
 afterAll(async () => {
-  for (const id of made) await trash(id);
+  for (const id of made) await trash(id, client);
   rmSync(work, { recursive: true, force: true });
 });
 

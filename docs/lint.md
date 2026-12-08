@@ -18,7 +18,7 @@ type Diagnostic = { rule: RuleId; layer: "json" | "layout" | "google"; severity:
 ```
 
 - `message` は、何が問題か・引用（「…」）・JSON（slides/v1）での直し方の順の文。ページの番号は `page` に持つので書かない。引用より前に「」を書かない（`where` を引用した文から引くため）。
-- `where` は Deck が組んだ図形の ID から引き（`Deck.specLocs`）、組むときの警告は警告が持つ場所を使う。Google のデッキは、照合した手元の要素の `sourceObjectId` と `sourcePage` から引く。`objectId` と `page` は Google 側のまま保つので、全文を置換したり、保存先でページを並べ替えたりしても元の場所を返す。
+- `where` は組んだ図形の ID から引き（`BuiltDeck.specLocs`）、組むときの警告は警告が持つ場所を使う。Google のデッキは、照合した手元の要素の `sourceObjectId` と `sourcePage` から引く。`objectId` と `page` は Google 側のまま保つので、全文を置換したり、保存先でページを並べ替えたりしても元の場所を返す。
 - `path`・`file` は `where` の表示名を変えず、`html` と `compileDeck` が付ける。`file` は、仮想ファイルなら正規化したキー、ディスクなら symlink の解釈を保つ読込時の絶対パス（値で渡した JSON ならない）。
 - ビューアーが描いたページで見つける指摘（`layout/render`・`layout/font-missing`・`layout/width-drift`）は、`mountViewer` の `onDiagnostics` に渡す（docs/rendering.md の「アプリに組み込む」）。
 
@@ -33,7 +33,7 @@ type Diagnostic = { rule: RuleId; layer: "json" | "layout" | "google"; severity:
 - 表記の決まり（絵文字・長いダッシュ・置き換え忘れ・空疎な言い回し・和欧間のスペースなど、正規表現で決まるもの）は `json` の層にある。引用は前後 12 字を抜き出す。
 - yomiyasu の言い回し（動詞を名詞にした語・直訳の語・たとえの動詞・見出しと箇条の間の読点。deck-lint-027）と、その記録（wording.py、deck-lint-028）は ai-desktools に残す。yomiyasu を取り込み、判断（keep・ask・ok）をワークスペースのファイルに残す仕組みなので、ライブラリに入れない。
 - 出典の表にない数字（deck-lint-026）とワークスペースの点検（`checks.py`）も ai-desktools に残す（資料のフォルダとワークスペースのファイルを読む）。
-- 表記の決まりは `kumu-core/textlint` にあり、kumu-docs の lint（`packages/docs-core/src/lint.ts`。ID は `text/…`）と分け合う。
+- 表記の決まりは `@kumu/core/textlint` にあり、kumu-docs の lint（`packages/docs-core/src/lint.ts`。ID は `text/…`）と分け合う。
 
 ## まだない規則
 

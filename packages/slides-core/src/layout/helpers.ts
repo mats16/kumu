@@ -38,13 +38,6 @@ export function veilRects(holes: [number, number, number, number][], pw: number,
 export const backgroundTone = (b: Background, theme: ThemeContext = DEFAULT_THEME_CONTEXT): "dark" | "light" | null =>
   b.tone ?? (b.overlay ? (lum(hexOf(b.overlay.color, theme)) < 0.179 ? "dark" : "light") : null);
 
-let lastRun = 0;
-/** Google 要求の物理 ID の先頭。ミリ秒の時刻で、同じプロセスの中でも繰り返さない。 */
-export function newRun(): string {
-  lastRun = Math.max(Date.now(), lastRun + 1);
-  return `r${lastRun}`;
-}
-
 /** Google が図形の大きさを持つ形（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）の pt。
  * 文字の枠の幅で行が決まるので、Google が持つ幅で行を決める（手元・ブラウザー・Google の行をそろえる） */
 export function googleSize(pt: number): number {

@@ -1,5 +1,5 @@
 // Node/Bun 向けのライブラリ入口（@mats16/kumu）。組む・描く・HTML・Google 向けの要求への変換だけを出す。
-// Google の操作と点検（lint）は CLI だけ。ブラウザーでは kumu/compile（組む）と kumu/viewer（描く）を使う。
+// Google の操作と lint の直接実行は CLI だけ。htmlSlides は lint 結果を埋め込む。ブラウザーは /compile と /viewer を使う。
 import { compileDeck as compileDeckCore, type CompileOptions, type CompileResult, type DeckInput } from "@kumu/slides-core/compile-deck";
 import { nodeFs } from "@kumu/core/fs-node";
 

@@ -68,6 +68,7 @@ export const fakeMermaid = (base: string, px = MM_PX) => (code: string): string 
   const b = Buffer.alloc(24);
   Buffer.from("\x89PNG\r\n\x1a\n", "latin1").copy(b);
   b.writeUInt32BE(px, 16);
+  b.writeUInt32BE(100, 20);
   writeFileSync(join(base, p), b);
   return p;
 };

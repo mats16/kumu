@@ -2,6 +2,8 @@
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { KumuError } from "@kumu/core/errors";
+import { png } from "@kumu/core/icons";
+import { imageSize } from "@kumu/core/image";
 import { roundHalfEven } from "@kumu/core/py";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 
@@ -65,11 +67,12 @@ export function runs(s: string, st: RunStyle = {}): Run[] {
 
 const URLISH = /^https?:\/\//;
 const SOURCE = /^(出典|Sources?)[：:]/;
-const quotePlus = (s: string): string => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%7E/g, "~").replace(/%20/g, "+");
-/** SVG の URL を、Google が読める PNG の URL にする（wsrv.nl が幅 w px に描く）。 */
-export const png = (url: string, w = 1024): string => "https://wsrv.nl/?" + [["url", url], ["output", "png"], ["w", String(w)]].map(([k, v]) => `${k}=${quotePlus(v!)}`).join("&");
-/** PNG の幅（画素）。 */
-export const imagePx = (path: string, fs: VirtualFS): number => { const b = fs.readBytes(path); return new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(16); };
+/** PNG の幅（画素）。Mermaid の PNG だけを受け取る。 */
+export const imagePx = (path: string, fs: VirtualFS): number => {
+  const size = imageSize(fs.readBytes(path), { allow: ["png"] });
+  if (!size) throw new KumuError(`画像 ${path} の PNG の寸法を読めない`);
+  return size.w;
+};
 
 export interface DocOptions {
   theme: Theme;

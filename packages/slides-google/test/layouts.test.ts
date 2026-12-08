@@ -15,7 +15,8 @@ import { bandH } from "@kumu/slides-core/measure";
 import { imageRatio } from "@kumu/slides-core/spec/page";
 import { fromGooglePresentation } from "../src/google/decode.ts";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { numberReqs, readTheme, themeFrom, themePages, type Dict } from "@kumu/slides-core/theme";
+import { readTheme, themeFrom, themePages, type Dict } from "@kumu/slides-core/theme";
+import { numberReqs } from "@kumu/slides-google/google/theme";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-layouts-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

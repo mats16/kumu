@@ -47,7 +47,7 @@ cpSync(join(root, "README.md"), join(out, "README.md"));
 cpSync(join(root, "README.ja.md"), join(out, "README.ja.md"));
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
 const entry = (n: string, types: string) => ({ types: `./types/${types}`, default: `./${n}.js` });
-const { private: _, dependencies: __, bin: ___, exports: ____, imports: _____, ...meta } = pkg; // imports（#host）はまとめるときに解いてある
+const { private: _, dependencies: __, bin: ___, exports: ____, imports: _____, ...meta } = pkg;
 writeFileSync(join(out, "package.json"), JSON.stringify({
   ...meta,
   name: "@mats16/kumu", // npm が kumu を既存のパッケージと似すぎるとして拒んだ（v0.2.0）。CLI のコマンド名は kumu のまま

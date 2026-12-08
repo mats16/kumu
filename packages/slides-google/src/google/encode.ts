@@ -1,6 +1,6 @@
 // SceneDeck<"resolved"> → Google Slides batchUpdate Encoder、正規化比較。
 // 座標の pt → EMU（1 pt = 12,700 EMU）変換、角丸合成、物理 ID 発行、wsrv.nl Iconify URL 化、UTF-16 レンジ生成はすべてここに閉じる。
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
@@ -15,9 +15,11 @@ import {
 import { COPYRIGHT_PT, SLOTS } from "@kumu/slides-core/consts";
 import { fitImage as fitPng } from "../fit-png.ts";
 import { iconify } from "@kumu/core/icons";
-import { newRun } from "@kumu/slides-core/layout/helpers";
 import { footerFrames, layoutDefs } from "@kumu/slides-core/layouts";
 import { rgb, type Dict } from "@kumu/slides-core/theme";
+
+/** ハッシュ付きページ ID も 50 文字以内に収まる、呼び出しごとに独立した接頭辞。 */
+export const newRun = (): string => `r${randomBytes(8).toString("hex")}`;
 
 const PT_EMU = 12700;
 const emuFromPt = (v: number) => ({ magnitude: roundHalfEven(v * PT_EMU), unit: "EMU" });
@@ -37,7 +39,7 @@ function paintColor(c: ResolvedColor): Dict {
 export type EncodeOptions = {
   /** Blank レイアウトの Google Object ID（省略時は "@LAYOUT"） */
   readonly layoutId?: string;
-  /** 物理 ID の実行接頭辞（省略時は時刻ベースの自動発行） */
+  /** 物理 ID の実行接頭辞（省略時はランダムな自動発行） */
   readonly run?: string;
   /** デッキの書体（省略時は scene.font） */
   readonly font?: string;

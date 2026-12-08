@@ -9,7 +9,7 @@ import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
 import type { VirtualFS } from "@kumu/core/fs";
 import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
-import { esc, renderScenePageToSvg, type ResolveImage } from "./scene-svg.ts";
+import { esc, type ResolveImage } from "./scene-svg.ts";
 import { VIEWER_JS } from "./viewer.gen.ts";
 import { fontNeeds } from "./webfonts.ts";
 
@@ -88,12 +88,9 @@ export const FONTS_DIR = join(homedir(), ".cache", "kumu", "fonts");
 
 /** デッキが使う書体をそろえる（dir に置き、なければ Google Fonts から取る） */
 export function deckFonts(dir: string, deck: SceneDeck, selection?: number[]): Promise<FontFile[]> {
-  const used = new Set<string>();
-  const n = deck.pages.length;
-  for (const page of selection ?? Array.from({ length: n }, (_, i) => i + 1)) {
-    if (Number.isInteger(page) && page >= 1 && page <= n) renderScenePageToSvg(deck, page - 1, { fonts: used });
-  }
-  return fetchFonts(dir, [...new Set([deck.font, ...[...used].map((f) => f.slice(0, f.lastIndexOf(":")))])]);
+  const pages = selection === undefined ? deck.pages : selection.flatMap((p) => Number.isInteger(p) && p >= 1 && p <= deck.pages.length ? [deck.pages[p - 1]!] : []);
+  const used = [...fontNeeds({ ...deck, pages })].filter(([, chars]) => [...chars].some((c) => c.trim()));
+  return fetchFonts(dir, [...new Set([deck.font, ...used.map(([key]) => key.slice(0, key.lastIndexOf(":")))])]);
 }
 
 /** SceneDeck<"estimated"> の書体をそろえ、resolveTextLayout で行を確定して返す。 */

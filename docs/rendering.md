@@ -9,10 +9,12 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
                                                                                                                        └→  google/encode.ts（Google への要求）
 ```
 
-- layout: JSON のページを配置し、`SceneDeck`（pt の座標、ページ・要素ごとの `origin`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。文字の枠の大きさは Google が持つ値（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）にする（`googleSize`）。行を決める幅を Google とそろえるため。
+- layout: JSON のページを配置し、`SceneDeck`（pt の座標、ページ・要素ごとの `origin`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。文字の枠の大きさは Google が持つ値（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）にする（`googleSize`）。行を決める幅を Google とそろえるため。別の出力先を追加するときも、この丸めが配置を制約することに注意する。
 - Google decode: presentations.get の文字・色・背景・要素を SceneDeck に変換する（`google/decode.ts`）。単位と行列は `geometry.ts` にまとめる。
 - resolveTextLayout: 文字から、行・ベースライン・字ごとの書体と幅を決める。変えてよいのは表の行の高さだけ。
 - encoder: 確定した行を SVG に書く（`scene-svg.ts`）か、Google への要求にする（`google/encode.ts`。行の切れ目に `\v` を入れる）。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
+
+`compileToSceneDetailed` は Scene と論理 ID のメタ情報を返す。Google 側の `BuiltDeck` はエンコード結果とそのメタ情報から作り、元の ID を書き換えない。`html`・`serve` は `prepareDeck` → 書体取得 → `resolveTextLayout` の順に進み、一度だけ確定した行を HTML と lint 用の Google エンコードで共有する。`loadDeck`・`breakLines` は、従来どおり呼び出し側が行の切れ目を要求へ入れるか決める（`compare` は入れない）。
 
 決めたこと:
 
@@ -21,7 +23,7 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 
 ## 書体
 
-- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`kumu-core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `kumu-core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/slides-render/tools/gen_fonts.ts` が作る）。
+- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`@kumu/core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `@kumu/core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/slides-render/tools/gen_fonts.ts` が作る）。
 - 書体（書体の名前と太さ）がなければ止める（`checkFonts`。ブラウザーでは「書体がない」の印）。代わりの書体では描かない。
 - 字がその書体になければ、渡したほかの書体で字を持つものを名指しして描く（例: Cascadia Mono の中の和文は Noto Sans JP）。同じ太さを優先し、なければ選んだ書体の太さで計測・描画する。resvg・ブラウザーが勝手に選ぶ書体に任せない。どの書体にもない字（絵文字など）は警告を出す。
 - ブラウザーは書体のファイルを読まない。字幅は読み込んだ Web フォントを測り、ascent・descent は `fonts.gen.ts` の `FONT_VERTICAL`（テーマに書ける書体ごとの 2 つの値）から取る（下の「ブラウザーの字幅と書体」）。DOM がないとき（Node・Web Worker の `createRenderer()`）は、字幅の見積もりで行を決める（下書き）。
@@ -98,7 +100,7 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 
 組んだデッキ（`compileDeck` の `scene`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
 
-ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`kumu-core/font`）を入れない（`browser.test.ts` が見る）。lint は CLI だけが行う。人がアプリの中で JSON を組むことはないため。
+ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`@kumu/core/font`）を入れない（`browser.test.ts` が見る）。lint を直接実行する入口は CLI にあり、Node の `htmlSlides` は結果を HTML に埋め込む。
 
 画像のない、組んだデッキを見せる形。書体の `<link>` も設定も要らない（書体はライブラリが用意する。下の「ブラウザーの字幅と書体」）。`mountViewer` は親の高さに合わせるので、親に高さを指定する。
 
@@ -202,8 +204,8 @@ if (next.scene) viewer.update(next.scene, next.diagnostics);
 
 parity p19・p20 を Google で組み、手元と行を比べて決めた。
 
-- 禁則: 行頭に句読点・閉じ括弧を置かず、行末に開き括弧を置かない（前の字ごと次の行へ送る）。Google は小書きのかな（ッ・ュ・ォ など）と長音（ー）も行頭に置かない（Chrome の既定より厳しい）ので、engine も置かない（`@kumu/core/scene` の `NO_START`）。組む側（`kumu-core/text`）は文節の切れ目に改行を入れるので、Google が行の中で折り返すのは、行より長い語（長いカタカナの語、英字だけの段落）の中だけ。
-- kern: 字幅に、書体の GPOS の kern（pair 調整）を足す（`kumu-core/font` の `gposKern`）。同じ書式・同じ書体の続く字だけを詰め、行の終わりの字は次の行の字と詰めない。Noto Sans JP では「Tableau, AWS, and Azure keep WAVE」が 1.1% 狭くなる。かなの組（「スペ」など）も詰める。
+- 禁則: 行頭に句読点・閉じ括弧を置かず、行末に開き括弧を置かない（前の字ごと次の行へ送る）。Google は小書きのかな（ッ・ュ・ォ など）と長音（ー）も行頭に置かない（Chrome の既定より厳しい）ので、engine も置かない（`@kumu/core/scene` の `NO_START`）。組む側（`@kumu/core/text`）は文節の切れ目に改行を入れるので、Google が行の中で折り返すのは、行より長い語（長いカタカナの語、英字だけの段落）の中だけ。
+- kern: 字幅に、書体の GPOS の kern（pair 調整）を足す（`@kumu/core/font` の `gposKern`）。同じ書式・同じ書体の続く字だけを詰め、行の終わりの字は次の行の字と詰めない。Noto Sans JP では「Tableau, AWS, and Azure keep WAVE」が 1.1% 狭くなる。かなの組（「スペ」など）も詰める。
 - 行に収める余裕（2026-12-05）: 行に収めるかは「送り幅の和 + 字を広げる kern（正の値）の和 ≦ 枠の幅 − 余白」で決める（`@kumu/core/scene` の `wrapRuns`）。余白は字幅の部品が持ち、書体のファイル（CLI）は 0.1 pt（`MARGIN`）、ブラウザーは 0。描く幅（kern をすべて当てた幅）はこの判定の幅を超えないので、収めた行の字は枠からはみ出さない。
   - 前の形（2026-12-04）: Google の折り返しを予測し、kern を書体の値の 0.83 倍だけ数え、箱を 0.89 pt 超えるまで収めていた（`KERN_FIT`・`FIT`）。1 行の文字を engine の幅より o pt 狭い枠に置いた 396 枠（`packages/slides-google/tools/gen_fit.ts`、`fixtures/fit`）で、Google と送るかが違う枠を 8 枠より減らせなかった（kern の倍率、字幅の丸め、可変書体の既定の太さの kern をどう振っても）。
   - そこで、Google の字幅を超えない安全側の幅で行を決め、切れ目を `\v` で渡す形にした（下の「Google に改行を渡す」）。
@@ -233,7 +235,7 @@ CLI は、Google に送る要求を組むとき、書体のファイルで行を
 
 ## index.html の書体
 
-使う字（デッキの JSON の字と箇条書きの印）だけの WOFF2 を埋め込む（`kumu-core/subset`）。行はブラウザーがこの書体を測って決める（字幅の JSON は埋め込まない）。Google Fonts には繋がない（`webFonts: false`）。字形の番号は変えず、使わない字形の中身だけを空にする。GSUB の置き換えの先（縦書き・異体字・合字）と複合の字形の部品は残す。表は変換せず、まとめて Brotli で縮める（node の `zlib`）。
+使う字（デッキの JSON の字と箇条書きの印）だけの WOFF2 を埋め込む（`@kumu/core/subset`）。行はブラウザーがこの書体を測って決める（字幅の JSON は埋め込まない）。Google Fonts には繋がない（`webFonts: false`）。字形の番号は変えず、使わない字形の中身だけを空にする。GSUB の置き換えの先（縦書き・異体字・合字）と複合の字形の部品は残す。表は変換せず、まとめて Brotli で縮める（node の `zlib`）。
 
 | 見本 | 書体（TTF） | 埋め込んだ WOFF2 | index.html |
 |---|---|---|---|

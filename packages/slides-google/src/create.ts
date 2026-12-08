@@ -14,15 +14,14 @@ import {
   INVERSE_ACCENT, ACCENT_SOFT, ACCENT_TEXT, ROLE, SLOTS, ON_STAGE, MUTED, ON_INVERSE_MUTED, TONES, W, X,
 } from "@kumu/slides-core/consts";
 import { LEAD_GAP, layoutDefs, snap } from "@kumu/slides-core/layouts";
-import { Deck, makeDeck } from "./google/deck.ts";
+import type { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
+import { type BuiltDeck, makeDeck } from "./google/deck.ts";
 import { build, type BuildResult } from "./google/build.ts";
-import { defaultGoogleClient, folderId, GSLIDES, PPTX, SLIDES, trash, upload, type GoogleClient } from "@kumu/google";
-import { deckThemeTools } from "./google/tools.ts";
+import { folderId, needBrand, GSLIDES, PPTX, SLIDES, trash, upload, type GoogleClient } from "@kumu/google";
 import { nodeFs } from "@kumu/core/fs-node";
 import { cols } from "@kumu/slides-core/measure";
-import {
-  createThemeContext, isBlank, loadTheme, numberStyle, numberTransform, placeholders, themeFixed, themeFrom, resolveDeckTheme, themePages, themeReqs, themeSlots, type Dict, type Theme,
-} from "@kumu/slides-core/theme";
+import { createThemeContext, isBlank, loadTheme, placeholders, themeFixed, themeFrom, resolveDeckTheme, themePages, themeSlots, type Dict, type Theme } from "@kumu/slides-core/theme";
+import { numberStyle, numberTransform, themeReqs } from "./google/theme.ts";
 
 import { BLANK_PPTX } from "./assets.ts";
 export type Pair = [string, string, number, string];
@@ -219,7 +218,7 @@ const localDate = () => {
 
 /** テーマの見本のページ。テーマの色と部品を一通り、決まりどおりの使い方で置く。表紙・扉のパターン（テーマの cover・divider）も 1 枚ずつ。
  * origin は、色の早見表の出典の行に足す部品。 */
-export async function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOptions = {}): Promise<Deck> {
+export async function specimen(name: string, t: Theme, origin: Part[] = [], o: SpecimenOptions = {}): Promise<BuiltDeck> {
   const T = palette(t);
   const ctx = createThemeContext(t, { copyright: o.copyright ?? "", company: o.company ?? "", font: themeFont(t), pages: themePages(name, t) });
   const Y_BODY = snap(ctx.layouts.pageLayouts.page!.body!.y + LEAD_GAP); // 見本の本文のページはリードがある
@@ -231,7 +230,7 @@ export async function specimen(name: string, t: Theme, origin: Part[] = [], o: S
   };
   const B = { bold: true };
 
-  const make = (d: Deck) => {
+  const make = (d: SceneBuilder) => {
     let s = d.cover({ title: `テーマ「${name}」の見本`, kicker: `社内｜${today}`, sub: "kumu のテーマ" });
     d.note(s, "表紙です。小見出しは相手と日付、タイトルは白、副題と小見出しは濃紺の上の赤、社名は濃紺の上の補足の色（ON_INVERSE_MUTED）です。表紙にはページ番号を置きません。");
 
@@ -315,7 +314,7 @@ export async function specimen(name: string, t: Theme, origin: Part[] = [], o: S
       + "2・3 字のまま並ぶ（リガチャが出ない）かを見ます。下の大きな英文で、本文の書体の欧文の字形と幅を見ます。");
   };
 
-  const makeAll = (d: Deck) => {
+  const makeAll = (d: SceneBuilder) => {
     make(d);
     for (const [kind, vs] of Object.entries(ctx.variants)) { // 表紙・扉のパターンを 1 枚ずつ。1 は make の表紙・扉
       for (const [i, { tone: tn }] of vs.map((v, k) => [k + 1, v] as const).slice(1)) {
@@ -348,7 +347,7 @@ export function pick(p: Dict): [Dict, Dict] {
 }
 
 /** 上げた白紙のデッキから、残すマスターとレイアウト（pick）のほかを消す。 */
-export async function strip(pid: string, p: Dict, master: Dict, blank: Dict, client: GoogleClient = defaultGoogleClient): Promise<void> {
+export async function strip(pid: string, p: Dict, master: Dict, blank: Dict, client: GoogleClient): Promise<void> {
   // 見本のページを消す前に 1 枚作っておく（0 枚になると、使われていないマスターごと消える）。残すマスターのページの直後に足す（末尾が別のマスターだと 400）
   const i = (p.slides ?? []).findIndex((s: Dict) => s.slideProperties?.masterObjectId === master.objectId);
   await client.batch(pid, [{ createSlide: { objectId: "keep_slide", slideLayoutReference: { layoutId: blank.objectId }, ...(i >= 0 ? { insertionIndex: i + 1 } : {}) } },
@@ -386,18 +385,18 @@ async function uploadBlank(title: string, parent: string, client: GoogleClient):
 
 /** Drive のフォルダ folder（URL か ID）に、title の Google のデッキを作って loaded を組む（kumu new）。loadDeck が確かめた同じテーマの配色・書体・目印にしてから組む。
  * 組めなければ、作ったデッキをゴミ箱に移す。loaded は loadDeck の戻りを fixLines で行の切れ目を入れたもの。checkedIcons は確かめ済みのアイコンの名前。 */
-export async function createDeck(folder: string, title: string, loaded: Loaded, o: { checkedIcons?: ReadonlySet<string>; client?: GoogleClient } = {}): Promise<BuildResult> {
-  const client = o.client ?? defaultGoogleClient;
+export async function createDeck(folder: string, title: string, loaded: Loaded, o: { checkedIcons?: ReadonlySet<string>; iconsCacheFile?: string; client: GoogleClient }): Promise<BuildResult> {
+  const client = o.client;
   const { deck, theme: name, pages } = loaded;
   const t = themeFrom(pages), theme: [string, Theme] = [name, t];
-  deckThemeTools.needBrand(deck.copyright); // 作る前に止める
+  needBrand(deck.copyright); // 作る前に止める
   const pid = await uploadBlank(title, folderId(folder), client);
   try {
     const p = await client.request("GET", `${SLIDES}/${pid}`);
     const [master, blank] = pick(p);
     await strip(pid, p, master, blank, client);
     await client.batch(pid, styles(name, t, master, blank));
-    return await build(pid, deck as never, deckThemeTools, { force: true, theme, checkedIcons: o.checkedIcons, client }); // 作ったばかりなので、画面での修正もコメントもない
+    return await build(pid, deck, { force: true, theme, checkedIcons: o.checkedIcons, iconsCacheFile: o.iconsCacheFile, client }); // 作ったばかりなので、画面での修正もコメントもない
   } catch (e) {
     try {
       await trash(pid, client);

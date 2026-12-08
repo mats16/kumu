@@ -51,6 +51,17 @@ function blockWidth(b: Block, fallback: number, where: string, field: string): n
   return w;
 }
 
+/** コンパイル後に点検・Google エンコードが読む情報（ID は論理 ID のまま）。 */
+export type SceneMeta = Readonly<Pick<SceneBuilder,
+  "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageLayouts" | "pageBackgrounds"
+  | "textBounds" | "readFiles" | "resolved" | "specSources" | "warnings" | "warningSources" | "nodeLocs" | "codeIds"
+>>;
+
+export function sceneMeta(b: SceneBuilder): SceneMeta {
+  const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds } = b;
+  return { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds };
+}
+
 type PageDraft = {
   id: string;
   pageLayout: string;

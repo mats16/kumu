@@ -2,14 +2,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { defaultGoogleClient, slideIds, SLIDES, type GoogleClient } from "@kumu/google";
+import { slideIds, SLIDES, type GoogleClient } from "@kumu/google";
 import { pngToWebp, type Size } from "@kumu/slides-render/raster";
 
 export type Thumb = { page: number; mimeType: "image/webp" | "image/png"; data: string };
 
 /** pid のページの画像。out を渡すとファイル（p-NN.webp か p-NN.png）に書いてパスを返し、なければ base64 の並びを返す。上限を見越して待つ（pace）。 */
-export async function thumbnails(pid: string, o: { size?: Size; pages?: number[]; lossless?: boolean; out?: string; client?: GoogleClient } = {}): Promise<string[] | Thumb[]> {
-  const client = o.client ?? defaultGoogleClient;
+export async function thumbnails(pid: string, o: { size?: Size; pages?: number[]; lossless?: boolean; out?: string; client: GoogleClient }): Promise<string[] | Thumb[]> {
+  const client = o.client;
   const ids = await slideIds(pid, client);
   const pages = o.pages ?? ids.map((_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > ids.length);

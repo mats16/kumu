@@ -13,7 +13,7 @@ import { renderScenePageToSvg, type ResolveImage, type TextFrame } from "@kumu/s
 import type { Presentation } from "./google/decode.ts";
 import { pt } from "./geometry.ts";
 import { boxes, matchBoxes, type Box } from "./geometry.ts";
-import { defaultGoogleClient, DRIVE, SLIDES, type GoogleClient } from "@kumu/google";
+import { DRIVE, SLIDES, type GoogleClient } from "@kumu/google";
 import { thumbnails, type Thumb } from "./google/thumbs.ts";
 
 // biome-ignore lint: presentations.get の JSON は形がゆるい
@@ -53,8 +53,8 @@ const pad = (n: number, total: number) => String(n).padStart(String(Math.max(tot
 /** Google のデッキの画像（PNG のまま）と presentations.get を取る。out を渡すと p-NN.png と presentation.json に書き、あとで readReference で読める。
  * out に同じリビジョン・同じ大きさで取った画像があれば、画像を取り直さない（手元の SVG を直して比べ直すあいだ、Google のデッキは変わらない） */
 // shortcut: 同じ保存先への同時取得は扱わない。並行して取得する用途ができたら保存先単位で排他する
-export async function googleReference(pid: string, o: { size?: Size; pages?: number[]; out?: string; client?: GoogleClient } = {}): Promise<Reference> {
-  const client = o.client ?? defaultGoogleClient;
+export async function googleReference(pid: string, o: { size?: Size; pages?: number[]; out?: string; client: GoogleClient }): Promise<Reference> {
+  const client = o.client;
   const size = o.size ?? "medium";
   const url = `${SLIDES}/${pid}?fields=presentationId,revisionId,${REF_FIELDS}`;
   let p = await client.request("GET", url);

@@ -17,8 +17,10 @@ const ALLOWED: Record<string, readonly string[]> = {
   cli: ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
-/** src から型だけを読む依存（描く段は組む段のコードを持たない。/viewer に組む部品が入らない） */
-const TYPE_ONLY: Record<string, readonly string[]> = {};
+const browserSource = (pkg: string, file: string): boolean =>
+  pkg === "slides-core" || pkg === "docs-core"
+  || pkg === "core" && !["fs-node.ts", "subset.ts"].includes(file)
+  || pkg === "slides-render" && ["viewer.ts", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -29,7 +31,7 @@ const walk = (dir: string): string[] =>
 
 const SPEC = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
 
-test("パッケージ間の相対参照越境がなく、src・test・tools の内部依存が許可 DAG に収まり、型だけの依存は import type で読む", () => {
+test("src・test・tools の内部依存が許可 DAG に収まり、ブラウザー層は node: を読まない", () => {
   const violations: string[] = [];
   for (const [pkg, allowed] of Object.entries(ALLOWED)) {
     const pkgDir = join(PACKAGES, pkg);
@@ -38,7 +40,9 @@ test("パッケージ間の相対参照越境がなく、src・test・tools の�
       const code = readFileSync(file, "utf8");
       for (const m of code.matchAll(SPEC)) {
         const spec = m[1] ?? m[2]!;
-        if (spec.startsWith("node:") && pkg === "docs-core" && relative(pkgDir, file).startsWith("src/")) violations.push(`${relative(PACKAGES, file)}: docs-core は node: を読めない`);
+        const source = relative(join(pkgDir, "src"), file);
+        if (spec.startsWith("node:") && !source.startsWith("..") && browserSource(pkg, source))
+          violations.push(`${relative(PACKAGES, file)}: ブラウザー層は node: を読めない`);
         if (spec.startsWith(".")) {
           const target = resolve(dirname(file), spec);
           const rel = relative(pkgDir, target), top = relative(join(PACKAGES, ".."), target);
@@ -53,8 +57,6 @@ test("パッケージ間の相対参照越境がなく、src・test・tools の�
           if (dep !== `@kumu/${pkg}` && !e2e && !allowed.includes(dep)) {
             violations.push(`${relative(PACKAGES, file)}: 許可されない依存 "${dep}"（許可: ${allowed.join(", ") || "なし"}）`);
           }
-          if (TYPE_ONLY[pkg]?.includes(dep) && relative(pkgDir, file).startsWith("src/") && !/^(?:import|export)\s+type\s/.test(m[0]))
-            violations.push(`${relative(PACKAGES, file)}: "${spec}" は import type で読む`);
         } else if (spec === "kumu" || spec.startsWith("kumu-") || spec.startsWith("kumu/")) {
           violations.push(`${relative(PACKAGES, file)}: 旧パッケージ名 "${spec}" が残っている`);
         }

@@ -8,7 +8,7 @@ import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
 import { deckContext, resolveDeckTheme, themeSelection, type Pages, type ThemeContext } from "../theme.ts";
 import { DECK_THEME_KEYS, isDict } from "../spec/schema.ts";
-import { SceneBuilder } from "./scene-builder.ts";
+import { SceneBuilder, sceneMeta, type SceneMeta } from "./scene-builder.ts";
 
 export type LoadOptions = {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
@@ -25,7 +25,7 @@ export type LoadOptions = {
   themeName?: string;
   /** テーマファイルのパス（theme・themeName と同時に渡せない） */
   themeFile?: string;
-  /** ID の先頭（既定は時刻から作る） */
+  /** ID の先頭（既定は Google エンコード時に自動発行） */
   run?: string;
   /** false なら組む警告を stderr に出さず、deck.warnings・warningSources への記録だけ行う（既定 true） */
   logWarnings?: boolean;
@@ -42,12 +42,11 @@ export type LoadOptions = {
 export type DeckInput = string | Record<string, unknown> | (string | Record<string, unknown>)[];
 
 /** デッキ入力を SceneDeck<"estimated"> とテーマコンテキスト等へ直接コンパイルする。 */
-export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
+export function compileToSceneDetailed(
   input: DeckInput,
   o: LoadOptions,
   attempted?: Set<string>,
-  makeBuilder: (name: string, bo: ConstructorParameters<typeof SceneBuilder>[1]) => B = (name, bo) => new SceneBuilder(name, bo) as B,
-): { scene: SceneDeck<"estimated">; builder: B; pages: Pages; theme: string; themeCtx: ThemeContext } {
+): { scene: SceneDeck<"estimated">; meta: SceneMeta; pages: Pages; theme: string; themeCtx: ThemeContext } {
   const fs = overlayFs(o.fs ?? memoryFs(), o.files, attempted);
   const file = typeof input === "string" ? fs.resolve(input) : null;
   const data = file ? readJson(file, fs) : cloneWithOrigins(input);
@@ -109,10 +108,10 @@ export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
     }
     themeWarnings.push({ message, origin: at });
   });
-  const builder = makeBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
+  const builder = new SceneBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
   builder.composer = composer.name;
   for (const w of themeWarnings) builder.warn(w.message, null, 0, w.origin);
   make(builder);
   const scene = builder.build(theme);
-  return { scene, builder, pages, theme, themeCtx };
+  return { scene, meta: sceneMeta(builder), pages, theme, themeCtx };
 }

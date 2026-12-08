@@ -2,7 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { defaultGoogleClient, SLIDES, TIMEOUT, type GoogleClient } from "@kumu/google";
+import { SLIDES, TIMEOUT, type GoogleClient } from "@kumu/google";
 import { thumbnails } from "./thumbs.ts";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" };
@@ -10,7 +10,7 @@ export const PRESENTATION_FILE = "presentation.json";
 
 /** デッキ pid の pageSize・masters・layouts・slides を dir/presentation.json に、画像を dir/img-N.<拡張子> に、ページの画像を dir/p-NN.png に書く。
  * JSON の画像の参照（contentUrl）は、書いた画像のファイルの名前にする（30 分で切れ、知っていれば誰でも開ける一時 URL は残さない）。戻りは presentation.json のパス */
-export async function inspect(pid: string, dir: string, client: GoogleClient = defaultGoogleClient): Promise<string> {
+export async function inspect(pid: string, dir: string, client: GoogleClient): Promise<string> {
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=presentationId,revisionId,title,pageSize,masters,layouts,slides`);
   const refs: [Record<string, unknown>, string][] = [];
   const walk = (v: unknown): void => {

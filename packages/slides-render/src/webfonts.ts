@@ -2,7 +2,7 @@
 // 書体のファイルを読まないので、ブラウザー向けのまとめに TTF を読む処理も、字幅・kern の表も要らない（docs/rendering.md の「ブラウザーの字幅と書体」）。
 import { FONT, MONO_EM } from "@kumu/core/brand";
 import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
-import { runWeight, type Glyphs, type SceneDeck, type SceneNode, type TextParagraph } from "@kumu/core/scene";
+import { runWeight, type Glyphs, type ResolvedTextLine, type SceneDeck, type SceneNode, type TextParagraph } from "@kumu/core/scene";
 import { emWidth } from "@kumu/core/text";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -51,12 +51,27 @@ export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
   const walkParas = (ps: readonly TextParagraph[]): void => {
     for (const p of ps) {
       for (const r of p.runs) add(r.fontFamily || FONT, runWeight(r), r.text);
-      if (p.bulletLabel !== undefined && p.runs[0]) add(p.runs[0].fontFamily || FONT, runWeight(p.runs[0]), p.bulletLabel);
+      if (p.bulletLabel !== undefined) {
+        const first = p.runs.find((r) => r.text.length), r = first && !/^[\n\v]/.test(first.text) ? first : undefined;
+        add(r?.fontFamily || FONT, r ? runWeight(r) : 400, p.bulletLabel);
+      }
+    }
+  };
+  const walkText = (ps: readonly TextParagraph[], lines?: readonly ResolvedTextLine[]): void => {
+    // drawLines と同じく、本文がすべて空白の文字ブロック・セルは番号も描かない。
+    if (deck.textLayout !== "resolved" || !lines) {
+      if (ps.some((p) => p.runs.some((r) => r.text.trim()))) walkParas(ps);
+      return;
+    }
+    if (!lines.some((l) => l.pieces.some((p) => p.text.trim()))) return;
+    for (const line of lines) {
+      for (const piece of line.pieces) add(piece.fontFamily, piece.weight, piece.text);
+      if (line.first && line.bulletLabel !== undefined) add(line.pieces[0]?.fontFamily ?? FONT, line.pieces[0]?.weight ?? 400, line.bulletLabel);
     }
   };
   const walkNode = (n: SceneNode): void => {
-    if (n.kind === "text") walkParas(n.paragraphs);
-    else if (n.kind === "table") for (const cell of n.cells) walkParas(cell.paragraphs);
+    if (n.kind === "text") walkText(n.paragraphs, n.lines);
+    else if (n.kind === "table") for (const cell of n.cells) walkText(cell.paragraphs, cell.lines);
     else if (n.kind === "group") for (const c of n.children) walkNode(c);
   };
   const footFont = deck.font || FONT;

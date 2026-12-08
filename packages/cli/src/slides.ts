@@ -6,7 +6,7 @@ import { version } from "../package.json";
 import { servePreview } from "./serve.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
-import { loadDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
+import { loadDeck, prepareDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
@@ -18,7 +18,6 @@ import { DECK_FIELDS } from "@kumu/slides-google/google/notes";
 import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
 import { compare, googleReference, readReference } from "@kumu/slides-google/compare";
-import { deckThemeTools } from "@kumu/slides-google/google/tools";
 import { deckFonts as fontsFor, FONTS_DIR, imageResolver } from "@kumu/slides-render/html";
 import { fixLines, htmlLoaded, htmlSlides } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
@@ -236,8 +235,8 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
   if (google) {
     let hashes: Record<string, string> = {};
     if (targetTheme) {
-      const { reqs } = resolveBuild(l.deck as never, deckThemeTools, google, targetTheme);
-      hashes = pagesOf(l.deck as never, reqs)[1];
+      const { reqs } = resolveBuild(l.deck, google, targetTheme);
+      hashes = pagesOf(l.deck, reqs)[1];
     }
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
@@ -341,7 +340,7 @@ export function askedHelp(argv: string[]): string | undefined | null {
   return asked;
 }
 
-export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
+export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), o: { iconsCacheFile?: string } = {}): Promise<void> {
   if (argv[0] === "--version") return out(version);
   // --help は値を取るオプションとして読まないよう、parse の前に見る
   const asked = askedHelp(argv);
@@ -425,8 +424,8 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
       const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
-      const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client); // 作る前に止める
-      return out(await createDeck(folder, name, l, { checkedIcons, client }));
+      const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client, o.iconsCacheFile); // 作る前に止める
+      return out(await createDeck(folder, name, l, { checkedIcons, client, iconsCacheFile: o.iconsCacheFile }));
     }
     case "plan":
     case "build": {
@@ -435,8 +434,8 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const { p, resolved, own, l } = await remote(a, pid, a.pos[2]!, cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`, client);
       client.clock.lap("要求を作る");
       const sel = only(a, l, resolved);
-      if (cmd === "plan") return out(await cmdPlan(pid, l.deck as never, deckThemeTools, own, sel, p, { client }));
-      return out(await build(pid, l.deck as never, deckThemeTools, { force: a.bools.has("--force"), theme: own, only: sel, p, client }));
+      if (cmd === "plan") return out(await cmdPlan(pid, l.deck, own, sel, p, { client, iconsCacheFile: o.iconsCacheFile }));
+      return out(await build(pid, l.deck, { force: a.bools.has("--force"), theme: own, only: sel, p, client, iconsCacheFile: o.iconsCacheFile }));
     }
     case "thumbnails": {
       need(a, 2);
@@ -466,7 +465,7 @@ async function serve(a: Args): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   return servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => {
-    const l = await loadDeck(file, loadOpts(a), read);
+    const l = prepareDeck(file, loadOpts(a), read);
     return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) });
   } });
 }

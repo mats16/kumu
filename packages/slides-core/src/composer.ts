@@ -70,7 +70,7 @@ export type PageComposer = {
 };
 
 export type Composer = {
-  /** Google のデッキ（appProperties の kumu_composer）に残す名前。英数字と . _ - */
+  /** Google のデッキ（appProperties の kumu_slide_composer）に残す名前。英数字と . _ - */
   name: string;
   /** 継ぐ composer（組み込みの名前か composer）。書かなければ default */
   extends?: string | Composer;

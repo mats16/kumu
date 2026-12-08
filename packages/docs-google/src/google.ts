@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { KumuError } from "@kumu/core/errors";
 import { canonJson } from "@kumu/core/json";
-import { carry, defaultGoogleClient, del, DOCS, DRIVE, folderId, GDOCS, guard, needBrand, stamp, type GoogleClient } from "@kumu/google";
+import { carry, del, DOCS, DRIVE, folderId, GDOCS, guard, needBrand, stamp, type GoogleClient } from "@kumu/google";
 import type { Block, DocumentIR } from "@kumu/docs-core/doc";
 import { COPYRIGHT_PT, type Theme } from "@kumu/docs-core/theme";
 import { cellReqs, color, font, pt, styleReqs, T_FIELDS, P_FIELDS, tableReqs, Writer, footerText, type Req } from "./write.ts";
@@ -14,12 +14,12 @@ export const FONTS = "kumu_doc_fonts"; // 組んだときの本文と等幅の�
 const URLISH = /^https?:\/\//;
 
 /** documents.batchUpdate。まとめて送った要求は、どれか 1 つが失敗すると全部が入らない。 */
-export const batchDoc = async (did: string, reqs: Req[], requiredRevisionId?: string, client: GoogleClient = defaultGoogleClient): Promise<any> =>
+export const batchDoc = async (did: string, reqs: Req[], requiredRevisionId: string | undefined, client: GoogleClient): Promise<any> =>
   (reqs.length ? client.request("POST", `${DOCS}/${did}:batchUpdate`, { requests: reqs, ...(requiredRevisionId ? { writeControl: { requiredRevisionId } } : {}) }) : {});
 
 /** 本文の指紋（読んだ文書の body の、キーを並べた JSON から）。 */
 export const bodyHash = (body: unknown): string => createHash("sha1").update(canonJson(body), "utf8").digest("hex");
-export const fingerprint = async (did: string, client: GoogleClient = defaultGoogleClient): Promise<string> =>
+export const fingerprint = async (did: string, client: GoogleClient): Promise<string> =>
   bodyHash((await client.request("GET", `${DOCS}/${did}?fields=body`)).body);
 
 /** 表を cur に入れる。セルの位置は入れたあとの JSON で取る。戻り: 表のあとの段落の先頭。 */
@@ -49,7 +49,7 @@ export interface BuildOptions {
   force?: boolean;
   /** guard で無視するコメント ID */
   ignoredCommentIds?: ReadonlySet<string>;
-  client?: GoogleClient;
+  client: GoogleClient;
 }
 
 export interface BuildResult { documentId: string; url: string; blocks: number; requests: number; warnings: number }
@@ -57,7 +57,7 @@ export interface BuildResult { documentId: string; url: string; blocks: number; 
 /** did の本文を、doc の塊に置き換える。force でなければ、先に画面での修正とコメントを確かめる（guard）。 */
 export async function build(did: string, doc: DocumentIR, o: BuildOptions): Promise<BuildResult> {
   needBrand(o.copyright);
-  const client = o.client ?? defaultGoogleClient;
+  const client = o.client;
   const t = doc.theme;
   const initial = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   let expected: string = initial.revisionId;
@@ -111,20 +111,20 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
 }
 
 /** 空の Google Doc を作る。名前は YYYYMMDD_ で始める。 */
-export async function newDoc(folder: string, name: string, client: GoogleClient = defaultGoogleClient): Promise<string> {
+export async function newDoc(folder: string, name: string, client: GoogleClient): Promise<string> {
   if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
   return (await client.request("POST", `${DRIVE}/files?supportsAllDrives=true&fields=id`, { name, mimeType: GDOCS, parents: [folderId(folder)] })).id;
 }
 
 /** build が文書に残した (本文, 等幅) の書体。残していない文書は、テーマで書体を変えられる前の版で組んだものなので、既定の書体。 */
-export async function builtFonts(did: string, fallback: [string, string], client: GoogleClient = defaultGoogleClient): Promise<[string, string]> {
+export async function builtFonts(did: string, fallback: [string, string], client: GoogleClient): Promise<[string, string]> {
   const props = (await client.request("GET", `${DRIVE}/files/${did}?supportsAllDrives=true&fields=appProperties`)).appProperties;
   const v: string = props?.[FONTS] ?? "";
   return v.split("\t").length === 2 ? (v.split("\t") as [string, string]) : fallback;
 }
 
 /** Word か PDF で書き出す（相手が Word を求めたときだけ。納品は Google Docs の URL）。 */
-export async function exportDoc(did: string, kind: "docx" | "pdf", client: GoogleClient = defaultGoogleClient): Promise<Uint8Array> {
+export async function exportDoc(did: string, kind: "docx" | "pdf", client: GoogleClient): Promise<Uint8Array> {
   const mime = kind === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf";
   return client.request("GET", `${DRIVE}/files/${did}/export?mimeType=${mime}`, undefined, { binary: true });
 }

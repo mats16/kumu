@@ -249,9 +249,9 @@ const SOURCES: typeof COMPARE_SOURCES = {
   ...COMPARE_SOURCES,
   badges: ["parity/deck_badges.json", { copyright: "© Example" }], // ページの右上の札（2026-12-07 に今の版で組んだ）
 };
-const decks: Record<string, Presentation & { images: string[]; scene: SceneDeck }> = {};
+const decks: Record<string, Presentation & { images: readonly string[]; scene: SceneDeck }> = {};
 /** presentation の画像の参照（@IMG<番号> か URL）を data: の URL にする（CLI の compare と同じ） */
-const imagesOf = async (p: Presentation & { images: string[]; scene: SceneDeck }): Promise<ResolveImage> => {
+const imagesOf = async (p: Presentation & { images: readonly string[]; scene: SceneDeck }): Promise<ResolveImage> => {
   const r = await imageResolver(p.scene);
   return (u) => { const m = /^@IMG(\d+)$/.exec(u); return r(m ? p.images[Number(m[1])] ?? u : u); };
 };

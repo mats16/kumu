@@ -278,14 +278,3 @@ export class GoogleClient {
     return this.request("GET", `${SLIDES}/${pid}/pages/${obj}/thumbnail?thumbnailProperties.thumbnailSize=LARGE&thumbnailProperties.mimeType=PNG`, undefined, { paced: true });
   }
 }
-
-export const defaultGoogleClient = new GoogleClient();
-
-export const request = (method: string, url: string, body?: unknown, opts: RequestOptions = {}, client: GoogleClient = defaultGoogleClient): Promise<any> =>
-  client.request(method, url, body, opts);
-export const batch = (pid: string, reqs: unknown[], requiredRevisionId?: string, client: GoogleClient = defaultGoogleClient): Promise<any> =>
-  client.batch(pid, reqs, requiredRevisionId);
-export const pace = (path?: string, limit = THUMB_PER_MIN, window = 61, client: GoogleClient = defaultGoogleClient): Promise<void> =>
-  client.pace(path, limit, window);
-export const thumbnail = (pid: string, obj: string, client: GoogleClient = defaultGoogleClient): Promise<any> =>
-  client.thumbnail(pid, obj);

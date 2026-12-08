@@ -1,11 +1,14 @@
-// テーマの cornerRadius（角丸の半径）。Python にない記述なので、要求と警告を直接確かめる。
+// テーマの cornerRadius（角丸の半径）による要求と警告を直接確かめる。
 import { expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
-import { Deck, makeDeck } from "../src/google/deck.ts";
+import { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
+import { encodeDeck } from "../src/google/deck.ts";
+import { sceneMeta } from "@kumu/slides-core/layout/scene-builder";
+import { type BuiltDeck, makeDeck } from "../src/google/deck.ts";
 import { EMU } from "@kumu/slides-core/consts";
 import { loadDeck } from "../src/engine.ts";
 import { readTheme, themePages } from "@kumu/slides-core/theme";
@@ -67,18 +70,19 @@ test("カードの大きな角丸も知らせ、四角と帯のカードは除�
   expect((await page(card, 0.2)).deck.warnings.join()).not.toContain("角丸の丸み");
 });
 
-test("テーマの半径は単独の Deck と makeDeck、および先に作った Deck に漏れない", async () => {
-  const draw = (d: Deck, radius?: number) => d.box(d.slide(), { x: 1, y: 1, w: 3, h: 2, fill: "FFFFFF", ...(radius === undefined ? {} : { radius }) });
-  const diameters = (d: Deck) => (d.scene || d.finish(), d.reqs).filter((r: any) => r.createShape?.shapeType === "ELLIPSE").map((r: any) => r.createShape.elementProperties.size.height.magnitude / EMU);
-  const held = new Deck("held");
-  const before = new Deck("before"); draw(before);
-  expect(new Set(diameters(before))).toEqual(new Set([0.2]));
+test("テーマの半径は単独の SceneBuilder と makeDeck、および先に作った SceneBuilder に漏れない", async () => {
+  const draw = (d: SceneBuilder, radius?: number) => d.box(d.slide(), { x: 1, y: 1, w: 3, h: 2, fill: "FFFFFF", ...(radius === undefined ? {} : { radius }) });
+  const diameters = (d: SceneBuilder | BuiltDeck) => (d instanceof SceneBuilder ? encodeDeck(d.build(""), sceneMeta(d)) : d).reqs.filter((r: any) => r.createShape?.shapeType === "ELLIPSE").map((r: any) => r.createShape.elementProperties.size.height.magnitude / EMU);
+  const held = new SceneBuilder("held");
+  const before = new SceneBuilder("before"); draw(before);
+  const original = diameters(before);
+  expect(new Set(original)).toEqual(new Set([0.2]));
   await page({ type: "card", title: "h" }, 0.3);
-  const after = new Deck("after"); draw(after); draw(held);
-  expect(diameters(after)).toEqual(diameters(before));
-  expect(diameters(held)).toEqual(diameters(before));
-  expect(diameters(makeDeck((d) => { draw(d); }, "made"))).toEqual(diameters(before)); // makeDeck は組み終えている
-  const custom = new Deck("custom", { radius: 0.4 });
+  const after = new SceneBuilder("after"); draw(after); draw(held);
+  expect(diameters(after)).toEqual(original);
+  expect(diameters(held)).toEqual(original);
+  expect(diameters(makeDeck((d) => { draw(d); }, "made"))).toEqual(original); // makeDeck は組み終えている
+  const custom = new SceneBuilder("custom", { radius: 0.4 });
   await page({ type: "card", title: "h" }, 0.1);
   draw(custom); draw(custom, 0.25);
   expect(new Set(diameters(custom))).toEqual(new Set([0.8, 0.5]));

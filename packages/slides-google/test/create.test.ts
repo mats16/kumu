@@ -15,7 +15,8 @@ import { main } from "@kumu/cli";
 import { matchFx, WRITE, writeFx } from "../../../tools/fixtures.ts";
 import { BLANK_PPTX } from "../src/assets.ts";
 import { DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
-import { THEME_MARK, deckParts, readTheme, themeDiff, themeFrom, themeNames, themeReqs, type Dict } from "@kumu/slides-core/theme";
+import { THEME_MARK, themePages, resolveDeckTheme, readTheme, themeFrom, themeNames, type Dict } from "@kumu/slides-core/theme";
+import { deckParts, themeDiff, themeReqs } from "@kumu/slides-google/google/theme";
 const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
 
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/template/${f}`, import.meta.url), "utf8"));
@@ -453,4 +454,9 @@ test("内側の不正なテーマは、デッキを選ぶ部分 plan・build で
       expect((await cli("plan", "newpid", file, selected)).rebuild).toEqual([]);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("同じ配色で navy から inline へ替えても目印を更新する差分になる", () => {
+  const navy = resolveDeckTheme({ theme_name: "navy" }).table;
+  expect(themeDiff("inline", navy, themePages("navy", navy))).toEqual(["theme"]);
 });

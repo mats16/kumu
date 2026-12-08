@@ -4,38 +4,28 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rena
 import { dirname, join, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { canonJson } from "@kumu/core/json";
-import { ApiError, carry, COMPOSER_KEY, composerChange, defaultGoogleClient, del, DRIVE, guard, lastComposer, SLIDES, stamp, tempDir, user, type GoogleClient } from "@kumu/google";
+import { ApiError, carry, COMPOSER_KEY, composerChange, del, DRIVE, guard, lastComposer, needBrand, SLIDES, stamp, tempDir, user, type GoogleClient } from "@kumu/google";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
+import { deckFont, themePages } from "@kumu/slides-core/theme";
+import { deckParts, numberReqs, resolved, themeDiff, themeReqs } from "./theme.ts";
 import { svgToPng } from "@kumu/slides-render/raster";
 
 export type Req = Record<string, any>;
 
-/** build が読むデッキ（Deck が持つもの）。 */
+/** Google 要求と、差分ビルドが読む物理 ID の情報。 */
 export interface BuildDeck {
-  slides: string[]; // ページの ID（並びの順）
+  readonly slides: readonly string[]; // ページの ID（並びの順）
   notes: Record<string, string | null | undefined>; // ページの ID → スピーカーノート
-  images: string[]; // 手元の画像のパス。要求の中では "@IMG<番号>"
+  readonly images: readonly string[]; // 手元の画像のパス。要求の中では "@IMG<番号>"
   run: string; // この組みの ID の先頭（"r0" なら r0_0001…）
   pageNames: Record<string, string>; // JSON のページのファイル名（拡張子なし）→ ページの ID
   pageFiles?: Record<string, string>; // ページの ID → そのページを書いたファイル
   pageBases?: Record<string, string>; // spotlight のページの ID → 元のページ・要素のファイル
-  warnings: unknown[];
-  icons?: Record<string, Set<string>>; // 元のページの ID → 使う Iconify の名前
-  composer?: string; // 組んだ composer の名前（appProperties の kumu_composer に残す。書かなければ default）
-  copyright?: string; // フッターの著作権表示（needBrand が確認する）
-}
-
-/** build が使う、テーマとデッキの部品（theme.ts が持つもの）。 */
-export interface DeckTheme {
-  resolved(deck: BuildDeck, p: any): string | Req[]; // 組む要求（書体とレイアウトの ID を入れたもの）。JSON の文字列か、その中身
-  deckFont(p: any): string;
-  needBrand(copyright?: string): void;
-  themeDiff?(name: string, t: any, p: any): string[];
-  themePages?(name: string, t: any): { masters: any[]; layouts: any[] };
-  themeReqs?(name: string, t: any, master: any, blank: any): Req[];
-  deckParts?(p: any): [any, any];
-  /** テーマが footer.pageNumber を書いていれば、位置の違うページ番号の枠を置き直す要求（テーマの目印の違いと別に確かめる） */
-  numberReqs?(t: any, p: any): Req[];
+  readonly warnings: readonly unknown[];
+  icons?: Readonly<Record<string, ReadonlySet<string>>>; // 元のページの ID → 使う Iconify の名前
+  composer?: string; // 組んだ composer の名前（appProperties の kumu_slide_composer に残す。書かなければ default）
+  copyright: string; // フッターの著作権表示（needBrand が確認する）
+  reqs: Req[];
 }
 
 export type Theme = [string, any]; // (名前, テーマの表)
@@ -165,16 +155,15 @@ export interface PlanOptions {
   only?: Set<string> | null;
   p?: any;
   checkedIcons?: ReadonlySet<string>; // 同じ実行の複製前に確かめた名前（回線の失敗も含む）
-  client?: GoogleClient;
+  iconsCacheFile?: string;
+  client: GoogleClient;
 }
 
 /** build と保存後の lint が、同じレイアウト・テーマ適用後の書体で要求を解く（送信しない）。 */
-export function resolveBuild(deck: BuildDeck, tools: DeckTheme, p: any, theme: Theme | null = null): { themed: string[]; q: any; reqs: Req[] } {
-  if (theme && !(tools.themeDiff && tools.themePages && tools.themeReqs && tools.deckParts)) throw new Error("テーマを当てる build には themeDiff・themePages・themeReqs・deckParts が要る（theme.ts）");
-  const themed = theme ? tools.themeDiff!(theme[0], theme[1], p) : [];
-  const q = themed.length ? { ...p, masters: tools.themePages!(theme![0], theme![1]).masters } : p; // マスターをテーマの値にしたあとの書体
-  const res = tools.resolved(deck, q);
-  const reqs: Req[] = typeof res === "string" ? JSON.parse(res) : res;
+export function resolveBuild(deck: BuildDeck, p: any, theme: Theme | null = null): { themed: string[]; q: any; reqs: Req[] } {
+  const themed = theme ? themeDiff(theme[0], theme[1], p) : [];
+  const q = themed.length ? { ...p, masters: themePages(theme![0], theme![1]).masters } : p;
+  const reqs = resolved(deck, q);
   return { themed, q, reqs };
 }
 
@@ -183,16 +172,16 @@ export function resolveBuild(deck: BuildDeck, tools: DeckTheme, p: any, theme: T
  * force なら、全ページを作り直す。theme があれば、マスターとの違い（themeDiff）を出し、書いたあとの書体で組む。
  * only（ページの名前の集合）を渡すと、ほかのページは前に組んだスライドを残す（中身が変わっていても。そのページへのリンクを作り直すときと、前に組んでいないときは作る）。
  * p は pid を PLAN_FIELDS で読んだもの（読んでいれば、読み直さない）。 */
-export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, o: PlanOptions = {}): Promise<Plan> {
+export async function buildPlan(pid: string, deck: BuildDeck, o: PlanOptions): Promise<Plan> {
   const { force = false, theme = null, only = null } = o;
-  const client = o.client ?? defaultGoogleClient;
+  const client = o.client;
   let p = o.p;
   if (p == null) {
     p = await client.request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
     client.clock.lap("GET");
   }
-  const { themed, q, reqs } = resolveBuild(deck, tools, p, theme);
-  const numbered = theme && tools.numberReqs ? tools.numberReqs(theme[1], p) : [];
+  const { themed, q, reqs } = resolveBuild(deck, p, theme);
+  const numbered = theme ? numberReqs(theme[1], p) : [];
   const [owner, digest, links] = pagesOf(deck, reqs);
   const olds: string[] = (p.slides ?? []).map((s: any) => s.objectId);
   const have: Record<string, string[]> = {}, keep: Record<string, string> = {};
@@ -266,39 +255,42 @@ export async function buildPlan(pid: string, deck: BuildDeck, tools: DeckTheme, 
       cur.splice(k, 0, x);
     }
   });
-  await checkIcons(deck.slides.filter((s) => !(s in keep)).flatMap((s) => [...(deck.icons?.[s] ?? [])]), o.checkedIcons, client);
+  await checkIcons(deck.slides.filter((s) => !(s in keep)).flatMap((s) => [...(deck.icons?.[s] ?? [])]), o.checkedIcons, client, o.iconsCacheFile);
   client.clock.lap("差分を出す");
-  return { p, themed, numbered, font: tools.deckFont(q), ids, keep, frozen: new Set([...frozen].filter((s) => s in keep)), body, old, moves,
+  return { p, themed, numbered, font: deckFont(q), ids, keep, frozen: new Set([...frozen].filter((s) => s in keep)), body, old, moves,
     rebuilt: deck.slides.flatMap((s, i) => (s in keep ? [] : [i + 1])) };
 }
 
 export const GUARD_SRC = "ページのファイル（deck.json）";
 
-/** slides-image-026。送る要求の中の wsrv.nl の URL（Iconify のアイコン、SVG の PNG）を、Google に渡す前に 1 回ずつ読んでおく。
+/** slides-image-026。エンコード済み要求の画像 URL（Iconify・URL 画像・背景）を、Google に渡す前に 1 回ずつ読んでおく。
  * 初めて描く SVG は wsrv.nl が数秒かかり、Slides API が待ちきれずに createImage を断る（2026-11-19）。読めなくても組む。get はテストが差し替える。 */
-export async function warm(body: string, get?: (u: string) => Promise<unknown>, client: GoogleClient = defaultGoogleClient): Promise<string[]> {
+export async function warm(requests: readonly Req[], get: ((u: string) => Promise<unknown>) | undefined, client: GoogleClient): Promise<string[]> {
   const fetchOne = async (u: string) => {
     try {
       const r = await client.fetch(u, { headers: { "User-Agent": "kumu" }, timeout: 30, signal: AbortSignal.timeout(30_000) });
       await r.arrayBuffer();
     } catch { /* 読めなくても組む（Google が読めれば通る） */ }
   };
-  const urls = [...new Set([...body.matchAll(/"(https:\/\/wsrv\.nl\/\?(?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string))].sort();
+  const urls = [...new Set(requests.flatMap((r) => {
+    const url = r.createImage?.url ?? r.replaceImage?.url ?? r.updatePageProperties?.pageProperties?.pageBackgroundFill?.stretchedPictureFill?.contentUrl;
+    return typeof url === "string" && url.startsWith("https://wsrv.nl/?") ? [url] : [];
+  }))].sort();
   const f = get ?? fetchOne;
   for (let i = 0; i < urls.length; i += 8) await Promise.all(urls.slice(i, i + 8).map((u) => f(u).catch(() => undefined))); // 8 本ずつ
   return urls;
 }
 
 /** あると確かめた Iconify の名前（1 行に 1 つ）。組み直すたびに問い合わせない（ai-desktools の build_slides.py と同じファイルを分け合う） */
-export const iconsOk = { file: join(tempDir(), `slides_iconify_ok_${user()}`) };
+const ICONS_CACHE_FILE = join(tempDir(), `slides_iconify_ok_${user()}`);
 
 /** [slides-component-004] Iconify のアイコンの名前があるかを、名前ごとに 1 回だけ HEADING で確かめる（間違いは、組むときに Slides API の「画像を取れない」としか出ない）。
  * 404 なら止める。ほかの失敗（回線・5xx）は警告だけにして組む（Slides API が取れなければ、そこで止まる）。 */
-export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<string>, client: GoogleClient = defaultGoogleClient): Promise<Set<string>> {
+export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<string> | undefined, client: GoogleClient, iconsCacheFile = ICONS_CACHE_FILE): Promise<Set<string>> {
   const unique = new Set(names);
   let ok: Set<string>;
   try {
-    ok = new Set(readFileSync(iconsOk.file, "utf8").split(/\s+/));
+    ok = new Set(readFileSync(iconsCacheFile, "utf8").split(/\s+/));
   } catch {
     ok = new Set();
   }
@@ -313,7 +305,7 @@ export async function checkIcons(names: Iterable<string>, checked?: ReadonlySet<
     if (status === 404) throw new KumuError(`アイコンがない: ${name}。名前は https://icon-sets.iconify.design/ で探す`);
     if (typeof status === "number" && status < 400) {
       try {
-        appendFileSync(iconsOk.file, name + "\n");
+        appendFileSync(iconsCacheFile, name + "\n");
       } catch { /* 書けなければ、次の回も問い合わせるだけ */ }
     } else client.err(`警告: アイコンの名前を確かめられなかった: ${name}（${status}）。組むときに Slides API が取れなければ止まる`);
   };
@@ -346,10 +338,10 @@ const quiet = <T>(x: Promise<T>) => { x.catch(() => undefined); return x; }; // 
  * theme を渡すと、確かめたあとでマスターをその値にそろえる（先に書くと、自分の書いたリビジョンを画面での修正と取り違える）。
  * guard と最新の snapshot を確かめてから計画する。画像を運ぶのと URL の先読みは並べ、各書き込みの直前には API のリビジョン条件で共同編集を守る。
  * 戻りは CLI が標準出力に書く 1 行の JSON の中身。 */
-export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: BuildOptions = {}): Promise<BuildResult> {
+export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Promise<BuildResult> {
   const { force = false, theme = null, only = null } = o;
-  const client = o.client ?? defaultGoogleClient;
-  tools.needBrand(deck.copyright);
+  const client = o.client;
+  needBrand(deck.copyright);
   let carried: Promise<[string[], string]> | null = null;
   const carriers: string[] = [], fresh: number[] = [];
   let reused: number[] = [];
@@ -391,7 +383,7 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       if (!expected) throw new KumuError("Slides のリビジョンを取得できないため、書き込まずに止める");
       await guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { ignoredCommentIds: o.ignoredCommentIds, client });
     }
-    x = await buildPlan(pid, deck, tools, { force, theme, only, p, checkedIcons: o.checkedIcons, client });
+    x = await buildPlan(pid, deck, { ...o, force, theme, only, p, client });
     ({ ids, keep, old } = x);
     let body = x.body;
     const { moves } = x;
@@ -422,9 +414,9 @@ export async function build(pid: string, deck: BuildDeck, tools: DeckTheme, o: B
       if (fresh.length) carried = quiet(carry(fresh.map((i) => deck.images[i]!), { make: o.make, rasterizeSvg: svgToPng, client }));
     }
     const tmpl = body;
-    const warmed = quiet(warm(body, o.warmGet, client)); // 運ぶのと並べる（guard はもう済んでいる）
+    const warmed = quiet(warm(JSON.parse(body), o.warmGet, client)); // 運ぶのと並べる（guard はもう済んでいる）
     if (x.themed.length || x.numbered.length) {
-      await write([...(x.themed.length ? tools.themeReqs!(theme![0], theme![1], ...tools.deckParts!(x.p)) : []), ...x.numbered]);
+      await write([...(x.themed.length ? themeReqs(theme![0], theme![1], ...deckParts(x.p)) : []), ...x.numbered]);
       if (!force) await record(); // 自分の書き込みのリビジョンを残す（このあとページを組めずに止まっても、次の build が取り違えない）
       const shots = `/tmp/slides_${pid.slice(0, 8)}/shots.json`; // ID の変わらないページも色が替わるので、check が前の画像を使わずに全ページを取る
       if (existsSync(shots)) rmSync(shots);
@@ -559,7 +551,7 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
 }
 
 /** ページの数が同じなら、全部を組んだときに build がノートを書き換えるページの番号（ノートのないページは空のノート）。ページの数が違えば null。 */
-export async function notesChanged(pid: string, deck: BuildDeck, client: GoogleClient = defaultGoogleClient): Promise<number[] | null> {
+export async function notesChanged(pid: string, deck: BuildDeck, client: GoogleClient): Promise<number[] | null> {
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
   if ((p.slides ?? []).length !== deck.slides.length) return null;
   const before = notesOf(p.slides);
@@ -571,13 +563,12 @@ export async function notesChanged(pid: string, deck: BuildDeck, client: GoogleC
 export async function cmdPlan(
   pid: string,
   deck: BuildDeck,
-  tools: DeckTheme,
   theme: Theme | null,
   only: Set<string> | null,
-  p?: any,
-  o: { ignoredCommentIds?: ReadonlySet<string>; client?: GoogleClient } = {},
+  p: any,
+  o: { ignoredCommentIds?: ReadonlySet<string>; iconsCacheFile?: string; client: GoogleClient },
 ) {
-  const client = o.client ?? defaultGoogleClient;
+  const client = o.client;
   const [screen, last] = await Promise.all([guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { stop: false, ignoredCommentIds: o.ignoredCommentIds, client }).then((s) => s ?? []), lastComposer(pid, client)]);
   const want = deck.composer ?? "default";
   const force = composerChange(last, want, { force: true, only: false });
@@ -585,7 +576,7 @@ export async function cmdPlan(
     try { composerChange(last, want, { force: true, only: true }); }
     catch (e) { if (e instanceof KumuError) screen.push(e.message); else throw e; }
   }
-  const x = await buildPlan(pid, deck, tools, { force, theme, only: force ? null : only, p, client });
+  const x = await buildPlan(pid, deck, { force, theme, only: force ? null : only, p, client, iconsCacheFile: o.iconsCacheFile });
   return { presentationId: pid, ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
     kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck, client), screen };
 }

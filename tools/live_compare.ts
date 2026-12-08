@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { fileId, request, slideIds, SLIDES } from "@kumu/google";
+import { fileId, GoogleClient, slideIds, SLIDES } from "@kumu/google";
 import { thumbnails } from "../packages/slides-google/src/google/thumbs.ts";
 
 /** 本文を変えず、定義された ID とその参照だけを出現順の番号にそろえる。 */
@@ -100,14 +100,15 @@ if (import.meta.main) {
   const out = oi >= 0 ? args.splice(oi, 2)[1] : undefined;
   const [a, b] = args.map(fileId) as [string, string];
   if (!a || !b) throw new Error("usage: bun tools/live_compare.ts <デッキ A> <デッキ B> [--out <フォルダ>]");
-  const [pa, pb] = await Promise.all([a, b].map((pid) => request("GET", `${SLIDES}/${pid}`)));
+  const client = new GoogleClient();
+  const [pa, pb] = await Promise.all([a, b].map((pid) => client.request("GET", `${SLIDES}/${pid}`)));
   const d = diffs(normalizePresentation(pa), normalizePresentation(pb));
   console.log(`形: ${d.length ? `${d.length} 個以上の違い` : "同じ"}`);
   for (const s of d) console.log(`  ${s}`);
-  const [na, nb] = await Promise.all([a, b].map(async (pid) => (await slideIds(pid)).length));
+  const [na, nb] = await Promise.all([a, b].map(async (pid) => (await slideIds(pid, client)).length));
   if (na !== nb) console.log(`ページの数が違う: ${na} と ${nb}`);
   const pages = Array.from({ length: Math.min(na, nb) }, (_, i) => i + 1);
-  const [ta, tb] = await Promise.all([a, b].map((pid) => thumbnails(pid, { size: "large", lossless: true, pages }) as Promise<{ page: number; data: string }[]>));
+  const [ta, tb] = await Promise.all([a, b].map((pid) => thumbnails(pid, { client, size: "large", lossless: true, pages }) as Promise<{ page: number; data: string }[]>));
   for (const [i, p] of pages.entries()) {
     const [x, y] = [ta[i]!, tb[i]!].map((t) => new Uint8Array(Buffer.from(t.data, "base64"))) as [Uint8Array, Uint8Array];
     if (out) {

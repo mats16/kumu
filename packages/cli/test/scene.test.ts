@@ -267,10 +267,13 @@ document.body.append(out);
     const input = { apiVersion: "slides/v1", kind: "page", title: "画像", body: ["/virtual/logo.png", "/virtual/override.png"].map((src) => ({ type: "image", src, w: 1 })) };
     const o = { ...B, fs, files: { "/virtual/override.png": png }, fontsDir: join(ROOT, "tmp/fonts") };
     const loaded = await loadDeck(input, o);
+    const before = loaded.deck, requests = loaded.requests;
     for (const html of [await htmlSlides(input, o), await htmlLoaded(loaded, { fontsDir: o.fontsDir })]) {
       const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!);
       for (const path of ["/virtual/logo.png", "/virtual/override.png"]) expect(data.images[path]).toBe(`data:image/png;base64,${png.toString("base64")}`);
     }
+    expect(loaded.deck).toBe(before);
+    expect(loaded.requests).toBe(requests);
   }, 120_000);
 
   test("HTML は渡した画像を優先して埋め込み、別の呼び出しやディスクの画像と混ざらない", async () => {

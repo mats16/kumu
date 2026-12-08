@@ -60,7 +60,7 @@ test("長大段落とコードは行を落とさず分割し、箇条書きの�
 });
 
 test("画像のヘッダを読み、ローカル画像は doc.json 基準で解き、URL の失敗は警告と仮枠にする", async () => {
-  const b = new Uint8Array(24); b.set([0x89, 80, 78, 71], 0); const v = new DataView(b.buffer); v.setUint32(16, 640); v.setUint32(20, 480);
+  const b = new Uint8Array(24); b.set([0x89, 80, 78, 71, 13, 10, 26, 10], 0); const v = new DataView(b.buffer); v.setUint32(16, 640); v.setUint32(20, 480);
   expect(imageSize(b)).toEqual({ w: 640, h: 480 });
   const fs = memoryFs({ "draft/images/a.png": b }), d = new Doc("題", { theme: defaultTheme(), fs, base: "/draft" });
   d.image("images/a.png", "手元"); d.image("https://example.com/missing.png", "外部");
@@ -74,6 +74,7 @@ test("画像のヘッダを読み、ローカル画像は doc.json 基準で解�
 });
 
 test("GIF は本文と表紙、ローカルと URL のどちらでも画像として残る", async () => {
+  expect(() => imageSize(new TextEncoder().encode('<svg viewBox="0 0 640 480"></svg>'))).toThrow("PNG・JPEG・WebP・GIF");
   const gif = new Uint8Array(Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
   expect(imageSize(gif)).toEqual({ w: 1, h: 1 });
   const old = gif.slice(); old[4] = 55;

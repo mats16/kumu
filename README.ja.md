@@ -4,16 +4,18 @@
 
 オフィス文書（スライドと文書）を宣言的に作る。
 
-宣言的に書いたスライドの JSON を、手元の SVG と Google Slides の両方に組むライブラリ。[AI Desk Tools](https://github.com/mats16/ai-desktools) の `build-slides` が使う。
+スライドは `slides/v1` JSON、文書は `docs/v1` の `doc.json` と Markdown で書く。入力を型付きの中間表現（`SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
 
-| パッケージ | 中身 |
+| 公開入口 | 中身 |
 |---|---|
-| `kumu` | JSON のページ（`slides/v1`）を解いて配置し、SVG・WebP・`index.html` に描くか、Google Slides に組む。CLI は `kumu` |
-| `kumu-core` | 公開しない共通の部分（字幅の表、和文の改行、BudouX、色のコントラスト、偶数への丸め） |
+| `@mats16/kumu` | Node 向けのコンパイル・描画・HTML 出力・Google Slides 要求へのエンコード |
+| `@mats16/kumu/compile` | ブラウザーでスライドの JSON を `SceneDeck` に組む |
+| `@mats16/kumu/viewer` | コンパイル済みの `SceneDeck` をブラウザーで表示する |
+| `kumu` / `kumu-docs` | Slides と Docs を扱う CLI / 文書専用の入口 |
 
-文書は `doc.json`（`apiVersion: "docs/v1"`）と、順番に並べた Markdown 本文で書く。同じ `kumu` CLI でオフライン lint・WebP 画像・単一 HTML Viewer の出力、Google Docs への組み立てと原稿照合ができる。文書専用の入口 `kumu-docs` も使える。[使い方](skills/kumu-docs/SKILL.md)・[コンパイラの構成](packages/docs-core/README.md)。
+内部の 8 パッケージの役割と依存の境界は [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md)、文書のコンパイラは [packages/docs-core](packages/docs-core/README.md) を参照する。
 
-手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリと JSON だけで描ける。組んだデッキを見せるだけなら、ページは `kumu/viewer`（`mountViewer`・`createRenderer`）だけを読む。`kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`build`・`plan`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
+手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`@mats16/kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリと JSON だけで描ける。組んだデッキを見せるだけなら、ページは `@mats16/kumu/viewer`（`mountViewer`・`createRenderer`）だけを読む。`@mats16/kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`build`・`plan`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
 
 使い方（JSON で組み、画像で確かめる流れ）と仕組み（配置の決め方、和文の改行、SVG と Google Slides がそろう理由、composer で組み方や部品を足す方法）を説明するスライドは <https://mats16.github.io/kumu/>。このリポジトリ自身で [docs/architecture](docs/architecture/deck.json) から組んでいる。[ビルドと Pages の設定手順](docs/architecture/README.md)。
 
@@ -44,12 +46,13 @@ kumu を使うのは主に AI エージェント（Claude Code など）。書�
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
-| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json を書き、Google Docs に組んで check で確かめる |
+| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json と Markdown を書き、lint・render・html・serve で手元を確かめ、Google Docs に組んで check で照合する |
 
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と配置の点検
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
 kumu build <Google Slides の URL> deck.json --copyright "© 2026 Example, Inc."   # 変わったページだけを組む
+kumu lint doc.json                                                   # 文書の構造・テンプレート・配置の点検
 kumu schema --brief                                                   # JSON（slides/v1）の早見表
 ```
 
@@ -67,7 +70,7 @@ bun test
 bunx tsc --noEmit -p .
 KUMU_WRITE_FIXTURES=1 bun test   # 意図して出力を変えたら fixtures/ の期待値を書き直す（PR に理由を書く）
 bun run build:bin   # 単体バイナリ dist/kumu（Node も Bun も要らない）。sh tools/smoke_bin.sh dist/kumu で動かす
-bun run build:npm   # 公開する npm パッケージ dist/npm（依存と kumu-core をまとめた JS、型、wasm・テーマ）
+bun run build:npm   # 公開する npm パッケージ dist/npm（依存と @kumu/* をまとめた JS、型、wasm・テーマ）
 bun run test:node   # dist/npm を pack した tarball を空のフォルダに入れ、Node・npx・bunx で動かす
 KUMU_TEST_DRIVE_FOLDER_ID=<Drive のフォルダの ID> bun test packages/cli/test/live.test.ts   # 本物の Google で組む（渡したときだけ。docs/live-check.md）
 KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts   # 描画を直して Google との差が減ったら、期待値を書き直す（docs/compare.md）

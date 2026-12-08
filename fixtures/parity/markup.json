@@ -3,7 +3,7 @@
  "body": [
   {"type": "row", "itemRatios": [3, 2], "items": [
     {"type": "stack", "gap": 0.15, "items": [
-      {"type": "text", "text": "地の文に **太字** と ***赤の太字*** を交ぜ、{16:一部を 16pt} にし、[外のリンク](https://example.com/) と [表のページ](#table_grid) を置く。<br>段落の中の改行のあとも同じ段落\n2 つ目の段落は段落の間を空ける", "paragraphSpacing": 6, "lineSpacing": 115},
+      {"type": "text", "text": "地の文に **太字** と <mark>赤の太字</mark> を交ぜ、{16:一部を 16pt} にし、[外のリンク](https://example.com/) と [表のページ](#table_grid) を置く。<br>段落の中の改行のあとも同じ段落\n2 つ目の段落は段落の間を空ける", "paragraphSpacing": 6, "lineSpacing": 115},
       {"type": "text", "text": "- 1 つ目の項目\n- **太字** を含む 2 つ目の項目\n- 長い項目は折り返し、2 行目は文字の左端にそろえる。英語の語 Unity Catalog は切らない", "backgroundColor": "PANEL", "padding": 0.15},
       {"type": "text", "text": "SUB の色の注記（小さめ、右寄せ）", "fontSize": 10, "color": "MUTED", "align": "right"}]},
     {"type": "stack", "gap": 0.15, "items": [

@@ -14,42 +14,42 @@
      "backgroundColor": "PANEL",
      "icon": "tabler:typography",
      "title": "文字",
-     "text": "***text・tag・list・code***\n記法で太字・色・リンク・箇条書き"
+     "text": "<mark>text・tag・list・code</mark>\n記法で太字・色・リンク・箇条書き"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:layout-cards",
      "title": "箱と数",
-     "text": "***card・stat・box***\n見出しつきの箱と、大きな数"
+     "text": "<mark>card・stat・box</mark>\n見出しつきの箱と、大きな数"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:chart-bar",
      "title": "表とグラフ",
-     "text": "***table・bars・gantt***\nセルの結合、棒と折れ線、工程表"
+     "text": "<mark>table・bars・gantt</mark>\nセルの結合、棒と折れ線、工程表"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:vector",
      "title": "図",
-     "text": "***frame・flow・arrow・icon・num・image***\nframe は座標と id、flow はつなぎだけ"
+     "text": "<mark>frame・flow・arrow・icon・num・image</mark>\nframe は座標と id、flow はつなぎだけ"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:layout-columns",
      "title": "並べ方",
-     "text": "***row・stack・grid***\n横・縦・折り返し。高さは中身から"
+     "text": "<mark>row・stack・grid</mark>\n横・縦・折り返し。高さは中身から"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:file",
      "title": "ページ",
-     "text": "***page・cover・divider・spotlight・blank***\n版面（pageLayout）と背景の画像も選べる"
+     "text": "<mark>page・cover・divider・spotlight・blank</mark>\n版面（pageLayout）と背景の画像も選べる"
     }
    ]
   }

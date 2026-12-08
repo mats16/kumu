@@ -26,7 +26,7 @@ The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to th
 |---|---|
 | `#`, `##`, `###` | Headings (H1–H3). Write numbers as text (「1. 要旨」). Go in order from H1 and do not skip levels |
 | Paragraph | Separate with blank lines. You may break lines after 「。」; lines are joined when built (a space is inserted only between alphanumerics) |
-| `**bold**`, `***red bold***` | Bold, and red bold for the key phrase of a conclusion only (once or twice in a document). Links and code can go inside (`***[text](URL)***`) |
+| `**bold**`, `<mark>accent bold</mark>` | Bold, and bold in the theme's `ACCENT_TEXT` color, without a background fill. Links, code and bold can go inside (`<mark>[text](URL)</mark>`); bold can also wrap emphasis |
 | `[text](URL)`, `` `code` ``, `<br>` | Link, inline code, line break within a paragraph. Escape literal symbols with `\`, such as `\*` |
 | `出典: …` (or `Source: …`) paragraph | Source line under a table or figure (small, supporting color). Add a link to the source |
 | `- `, `1. ` | Bullet and numbered lists. Items indented 2 or more spaces are level 2. Put a normal paragraph between two numbered lists, or the numbering continues |
@@ -37,6 +37,8 @@ The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to th
 | ```` ``` ```` | Code and commands. Alphanumerics in the monospace font, Japanese in the body font |
 | `\newpage` | Page break (before an appendix, and so on) |
 | `<!-- … -->` | Notes that are not built (the material it was based on, reasons for changes) |
+
+`<mark>` needs nonempty content within one paragraph, without attributes or another `<mark>`. Unsupported HTML formatting tags stop with an error; the line-break tag is exactly `<br>`. `\<mark>` and `` `<mark>` `` display the literal tag; `<` and `>` accept the same backslash escape as `*` and brackets. Each extra emphasis competes with the document's other key phrases.
 
 ## Notes on numbering, warnings and images
 
@@ -67,5 +69,5 @@ flowchart LR
 A template is a `doc.json` and its body files, containing H1 sections, example tables, `[company]` placeholders and `> <担当: …>` writer notes.
 
 - `kumu init template/doc.json --out draft` copies the manifest, body files and local images. It checks the destination files before writing: body files must stay inside the template folder, and local images must resolve from the copied Markdown file (or manifest for the cover) without relying on the original folder or `--assets`. URL images remain references. It sets a placeholder `name`, adds `template`, removes `source` and `skeletonOk`, and stops before writing if any output file already exists.
-- `kumu lint draft/doc.json --template template/doc.json` checks the cover, theme, section order, table columns and remaining placeholders. `omit` lists intentionally omitted H1 sections.
-- `kumu check <URL> draft/doc.json --template template/doc.json` also compares the built document. Set `source` to an original Google Docs URL for skeleton comparison; `"skeletonOk": ["section: reason"]` records accepted differences.
+- `kumu lint draft/doc.json --template template/doc.json` checks the cover, theme, section order, table columns and remaining placeholders. `omit` lists intentionally omitted H1 sections by their visible heading text, without markup or backslash escapes.
+- `kumu check <URL> draft/doc.json --template template/doc.json` also compares the built document. Set `source` to an original Google Docs URL for skeleton comparison; `"skeletonOk": [{"section": "Intro: Background", "reason": "History: approved"}]` records accepted differences. Both fields must be nonblank. `section` matches the complete visible heading from the built document exactly, including any soft break as `\n` in JSON; report messages may shorten long headings. `reason` explains the accepted difference and does not affect which section is approved.

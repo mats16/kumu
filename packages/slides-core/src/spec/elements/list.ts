@@ -1,10 +1,11 @@
 // list（印と文字の並び）。
 import { KumuError } from "@kumu/core/errors";
+import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { strip, sum } from "@kumu/core/py";
 import { type Part, type Parts, type TextMetrics } from "@kumu/core/text";
 import { HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM, ON_FILL } from "../../consts.ts";
 import { firstPt, numW, specTextH } from "../../measure.ts";
-import { specBullets, specColor, specMd, specPlain } from "../md.ts";
+import { checkNoEmphasis, specBullets, specColor, specMd, specPlain } from "../md.ts";
 import { has, isDict, LIST_ITEM, specCheck, type Obj } from "../schema.ts";
 import type { SpecPage, ElementOf } from "../page.ts";
 import { fixed, nonEmpty } from "../util.ts";
@@ -23,7 +24,10 @@ export function checkList(e: ElementOf<"list">, loc: string): void {
       if (ms.length > 1) throw new KumuError(`${l}: 項目の印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
     }
     const it: Obj = typeof it0 === "string" ? { text: it0 } : (it0 as Obj);
-    if (!(strip(specPlain(specMd(it.text ?? ""))) || strip(it.title ?? ""))) throw new KumuError(`${l}: text か title を書く（空の項目は印だけになる）`);
+    const origin = getOrigin(it0);
+    checkNoEmphasis(it.title ?? "", `${l}.title`, origin && childOrigin(origin, "title"));
+    if (typeof it.num === "string") checkNoEmphasis(it.num, `${l}.num`, origin && childOrigin(origin, "num"));
+    if (!(strip(specPlain(specMd(it.text ?? "", undefined, l))) || strip(it.title ?? ""))) throw new KumuError(`${l}: text か title を書く（空の項目は印だけになる）`);
     if (specBullets(it.text ?? "", l)[1]) throw new KumuError(`${l}: 項目の本文に箇条書き（- ）は書けない。項目を分けるか、card にする`);
   });
 }

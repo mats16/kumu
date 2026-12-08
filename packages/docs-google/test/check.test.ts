@@ -23,7 +23,7 @@ const para = (els: object[], ps: object = {}) => ({ paragraph: { elements: els, 
 describe("doc.json と組んだ文書の照合", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-check-"));
   const md = join(dir, "doc.json");
-  writeDocument(md, {"name":"試し｜Internal Only","template":"t","apiVersion":"docs/v1","kind":"document"}, "<!-- 覚え書き -->\n# 1. 要旨\n\n一文目です。\n二文目は **太字** と [リンク](https://a.b/c) と ***赤*** です。\n\nUnity\nCatalog\n\n- 一つ目\n  - 二段目\n    の続き\n\n1. 番号\n\n> 引用<br>二行目\n\n表: 比べる {widths: 1 3}\n| 項目 | 中身 \\| 縦線 |\n|---|---|\n| a<br>b |  |\n\n出典: [docs](https://d)\n\n![構成](https://x/y.png){width=100}\n\n```\na = 1\n```\n\n\\newpage\n");
+  writeDocument(md, {"name":"試し｜Internal Only","template":"t","apiVersion":"docs/v1","kind":"document"}, "<!-- 覚え書き -->\n# 1. 要旨\n\n一文目です。\n二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。\n\nUnity\nCatalog\n\n- 一つ目\n  - 二段目\n    の続き\n\n1. 番号\n\n> 引用<br>二行目\n\n表: 比べる {widths: 1 3}\n| 項目 | 中身 \\| 縦線 |\n|---|---|\n| a<br>b |  |\n\n出典: [docs](https://d)\n\n![構成](https://x/y.png){width=100}\n\n```\na = 1\n```\n\n\\newpage\n");
   const d = compileDocument(md, { fs: nodeFs() });
 
   test("doc.json の塊", () => {
@@ -41,7 +41,7 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(d.blocks[8]).toHaveProperty("widthMm", 100);
     expect(d.meta.template).toBe("t");
     const c = canonDoc(d);
-    expect(c).toContain("P 一文目です。二文目は **太字** と [リンク](https://a.b/c) と ***赤*** です。");
+    expect(c).toContain("P 一文目です。二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。");
     expect(c).toContain("UL2 二段目の続き");
     expect(c).toContain("ROW a⏎b | ");
   });
@@ -63,7 +63,7 @@ describe("doc.json と組んだ文書の照合", () => {
         para([run("a = 1\n", { weightedFontFamily: { fontFamily: T.mono } })], { shading: { backgroundColor: { color: { rgbColor: { red: 0.9 } } } } }),
         para([{ pageBreak: {} }, run("\n")])] },
     };
-    expect(canonJson(doc, T).slice(NSTYLES + 1)).toEqual(["H1 1. 要旨", "P 二文目は **太字** と [リンク](https://a.b/c) と ***赤*** です。", "OL1 番号", "QUOTE 引用⏎二行目",
+    expect(canonJson(doc, T).slice(NSTYLES + 1)).toEqual(["H1 1. 要旨", "P 二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。", "OL1 番号", "QUOTE 引用⏎二行目",
       "CAPTION 表 1　比べる", "TABLE 1x2 106/106", "ROW 項目 | ", "SRC 出典: [docs](https://d)", "IMG 283pt", "CODE a = 1", "BREAK"]);
     expect(canonJson(doc, T)[0]).toBe("PAGE 210x297 余白 25/30");
     expect(canonDoc(d)[0]).toBe("PAGE 210x297 余白 25/30");
@@ -118,12 +118,48 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(conform(d2, t)).toEqual([[], ["テンプレートの節「2. 範囲」がない（doc.json の omit に書いてある）"]]);
   });
 
+  test("文字の強調タグと強調の書式を照合で区別する", () => {
+    const d = new Doc("literal", { fs: nodeFs(), theme: T });
+    d.p(String.raw`\<mark>example\</mark>`);
+    const doc = {
+      documentStyle: { pageSize: { width: mm(T.page[0]), height: mm(T.page[1]) }, marginTop: mm(T.marginTb), marginLeft: mm(T.marginLr) },
+      namedStyles: { styles: Object.entries(T.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(T.font), fontSize: { magnitude: size }, bold, foregroundColor: color(c) } })) },
+      body: { content: [para([run("<mark>example</mark>\n")])] },
+    };
+    expect(fidelity(d, doc)).toEqual([]);
+    doc.body.content = [para([run("example\n", { bold: true, foregroundColor: color(T.red) })])];
+    expect(fidelity(d, doc).length).toBeGreaterThan(0);
+    doc.body.content = [para([run("\\"), run("example\\\n", { bold: true, foregroundColor: color(T.red) })])];
+    expect(fidelity(d, doc).length).toBeGreaterThan(0);
+    const literal = [0, 1, 2].map((n) => render([["\\".repeat(n) + "<mark>example</mark>", {}]]));
+    expect(new Set([...literal, render(runs("<mark>example</mark>"))]).size).toBe(4);
+    d.blocks = [{ kind: "code", text: "<mark>code</mark>" }, { kind: "cover", lines: ["<mark>title</mark>"], left: "<mark>caption</mark>", logo: null }];
+    doc.body.content = [para([run("<mark>code</mark>\n")], { shading: { backgroundColor: color(T.panel) } }),
+      para([run("<mark>title</mark>\n")], { namedStyleType: "TITLE" }), para([run("<mark>caption</mark>\n")], { alignment: "CENTER" })];
+    expect(fidelity(d, doc)).toEqual([]);
+  });
+
+  test("比較用の書式の境界にあるリテラル記号も符号化する", () => {
+    for (const [text, style] of [["**x**", { bold: true }], ["`x`", { code: true }], ["[x](https://a)", { link: { url: "https://a" } }]] as const)
+      expect(render([[text, {}]])).not.toBe(render([["x", style]]));
+    const d = { body: { content: [para([run("\\<mark> syntax\n")], { namedStyleType: "HEADING_1" })] } };
+    expect(skeleton(d, T)).toEqual([["（表紙）", "なし"], ["\\<mark> syntax", "なし"]]);
+  });
+
   test("骨組みの比較", () => {
     const doc = { body: { content: [para([run("Intro\n")], { namedStyleType: "HEADING_2" }), { paragraph: { elements: [run("a\n")], paragraphStyle: {}, bullet: { listId: "x" } } },
       { table: { rows: 2, columns: 3 } }, para([run("Next\n")], { namedStyleType: "HEADING_2" })] } };
     const s = skeleton(doc, T);
     expect(s).toEqual([["（表紙）", "なし"], ["Intro", "箇条書き 1 段目 1、表 2×3 1"], ["Next", "なし"]]);
-    expect(compareSkeleton(s, s.slice(0, 2))).toEqual(["節 2: 元「Next」なし ／ 組んだ文書「（なし）」"]);
+    expect(compareSkeleton(s, s.slice(0, 2))).toEqual([{ section: "（なし）", accepted: false, message: "節 2: 元「Next」なし ／ 組んだ文書「（なし）」" }]);
+  });
+
+  test("骨組みの承認先は理由の文字列によって変わらない", () => {
+    const short = "Intro: Background", long = "Intro: Background: History";
+    const original: [string, string][] = [[short, "なし"], [long, "なし"]], built: [string, string][] = [[short, "表 1×1 1"], [long, "表 1×1 1"]];
+    expect(compareSkeleton(original, built, [{ section: short, reason: "History: approved" }]).map(({ accepted }) => accepted)).toEqual([true, false]);
+    expect(compareSkeleton(original, built, [{ section: long, reason: "approved" }]).map(({ accepted }) => accepted)).toEqual([false, true]);
+    expect(compareSkeleton(original, built, [{ section: "Unknown", reason: `${long}: approved` }]).map(({ accepted }) => accepted)).toEqual([false, false]);
   });
 
   test("差の形は difflib と同じ", () => {
@@ -211,6 +247,6 @@ describe("lint", () => {
   });
 
   test("組む前の Doc の表記を render で見る", () => {
-    expect(render(runs("***赤*** と **太**"))).toBe("***赤*** と **太**");
+    expect(render(runs("<mark>赤</mark> と **太**"))).toBe("<mark>赤</mark> と **太**");
   });
 });

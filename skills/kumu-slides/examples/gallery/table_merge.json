@@ -7,6 +7,6 @@
     ["今の仕組み", {"text": "新しい仕組み", "backgroundColor": "ACCENT"}],
     [{"text": "運用", "rowspan": 2, "valign": "middle"}, "障害の対応", "手で切り替える", "**自動で切り替える**"],
     ["保守", {"text": "対象外", "color": "MUTED"}, {"text": "- バージョンの更新\n- 監視の設定", "align": "left"}],
-    ["手間", "夜間の当番", "要る", {"text": "***要らない***", "backgroundColor": "ACCENT_SOFT"}],
+    ["手間", "夜間の当番", "要る", {"text": "<mark>要らない</mark>", "backgroundColor": "ACCENT_SOFT"}],
     ["資料", "詳しいこと", "[docs](https://example.com/)", "[構成図のページ](#diagram)"]]}],
  "authorNotes": ["header: 2 で上の 2 行が見出しの行。rowspan・colspan のセルが覆う位置には、セルを書かない（HTML と同じ）。"]}

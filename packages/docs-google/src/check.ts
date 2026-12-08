@@ -1,12 +1,12 @@
 // 組んだ文書を確かめる。
 // doc.json（組む前の Doc）と組んだ文書（documents.get の JSON）を、1 行 1 要素の同じ形にして比べる。
 import { roundHalfEven, strip } from "@kumu/core/py";
-import { paragraphStyle, type DocumentIR, type Run, type RunStyle } from "@kumu/docs-core/doc";
+import { paragraphStyle, type DocumentIR, type Run, type RunStyle, type SkeletonApproval } from "@kumu/docs-core/doc";
 import { SMALL_PT, type StyleName, type Theme } from "@kumu/docs-core/theme";
 import { mm } from "./write.ts";
 
 type J = Record<string, any>;
-import { render } from "@kumu/docs-core/format";
+import { render, visibleText } from "@kumu/docs-core/format";
 export { render } from "@kumu/docs-core/format";
 export { conform } from "@kumu/docs-core/conform";
 const cut = (s: string, n: number) => Array.from(s).slice(0, n).join("");
@@ -40,6 +40,7 @@ export function textOf(doc: J): string {
 
 
 const plain = (rs: Run[]): Run[] => rs.map(([t]) => [t, {}]);
+const literal = (s: string): string => render([[s, {}]]);
 const g = (x: number) => String(Number(x.toPrecision(6))); // 有効 6 桁
 const styleLine = (name: string, fontName: string | undefined, size: number, bold: boolean, c: string) => `STYLE ${name} ${fontName ?? "None"} ${g(size)}pt${bold ? " 太字" : ""} ${c}`;
 const mmr = (v: number) => roundHalfEven((v * 25.4) / 72);
@@ -60,17 +61,17 @@ export function canonDoc(d: DocumentIR): string[] {
       for (const { runs: rs, level: lvl } of b.items) {
         out.push(`${b.ordered ? "OL" : "UL"}${lvl} ${render(rs.length ? [[rs[0]![0].replace(/^\t+/, ""), rs[0]![1]], ...rs.slice(1)] : rs)}`);
       }
-    } else if (b.kind === "code") out.push("CODE " + strip(b.text.replaceAll("\n", "⏎")));
-    else if (b.kind === "image") out.push(`IMG ${ptr(b.widthMm)}pt`, ...(b.caption ? [`CAPTION ${b.caption}`] : []));
+    } else if (b.kind === "code") out.push("CODE " + literal(b.text.replaceAll("\n", "⏎")));
+    else if (b.kind === "image") out.push(`IMG ${ptr(b.widthMm)}pt`, ...(b.caption ? [`CAPTION ${literal(b.caption)}`] : []));
     else if (b.kind === "table") {
       const { rows, caption: cap, widths } = b;
-      if (cap) out.push(`CAPTION ${cap}`);
+      if (cap) out.push(`CAPTION ${literal(cap)}`);
       out.push(`TABLE ${rows.length}x${rows[0]!.length} ` + (widths ? widths.map(ptr).join("/") : "均等"));
       rows.forEach((row, r) => out.push("ROW " + row.map((c) => render(r === 0 ? plain(c) : c)).join(" | "))); // 見出しの行の太字は表が付ける
     } else if (b.kind === "pageBreak") out.push("BREAK");
     else if (b.kind === "cover") {
-      out.push(...b.lines.map((x) => `TITLE ${x}`));
-      const left = strip(b.left ?? "");
+      out.push(...b.lines.map((x) => `TITLE ${literal(x)}`));
+      const left = literal(b.left ?? "");
       if (b.logo) out.push(left ? `COVER ${left} IMG ${ptr(70)}pt` : `IMG ${ptr(70)}pt`);
       else if (left) out.push(`CAPTION ${left}`); // ロゴがなければ、左の語は中央寄せの段落
     }
@@ -169,7 +170,7 @@ export const fidelity = (d: DocumentIR, doc: J): string[] => unifiedDiff(canonDo
 
 /** 節ごとの骨組み（箇条書きの段ごとの項目の数、表の大きさ、図の数）。言葉の違う版どうしを比べる。節は、文字のある見出しのうち、いちばん上の段で分ける。先頭は表紙。 */
 export function skeleton(doc: J, t: Theme): [string, string][] {
-  const heads = doc.body.content.map((e: J) => e.paragraph).filter((p: J | undefined) => p && (p.paragraphStyle.namedStyleType ?? "").startsWith("HEADING_") && render(runsOf(p, t, true)))
+  const heads = doc.body.content.map((e: J) => e.paragraph).filter((p: J | undefined) => p && (p.paragraphStyle.namedStyleType ?? "").startsWith("HEADING_") && visibleText(runsOf(p, t, true)))
     .map((p: J) => p.paragraphStyle.namedStyleType as string);
   const top = heads.length ? heads.sort()[0] : "HEADING_1";
   const secs: [string, Map<string, number>][] = [["（表紙）", new Map()]];
@@ -177,7 +178,7 @@ export function skeleton(doc: J, t: Theme): [string, string][] {
   for (const e of doc.body.content) {
     if (e.table) add(`表 ${e.table.rows}×${e.table.columns}`);
     else if (e.paragraph) {
-      const p = e.paragraph, text = render(runsOf(p, t, true));
+      const p = e.paragraph, text = visibleText(runsOf(p, t, true));
       if (p.paragraphStyle.namedStyleType === top && text) secs.push([text, new Map()]);
       else if (p.bullet) add(`箇条書き ${(p.bullet.nestingLevel ?? 0) + 1} 段目`);
       if (p.elements.some((x: J) => x.inlineObjectElement)) add("図");
@@ -186,13 +187,17 @@ export function skeleton(doc: J, t: Theme): [string, string][] {
   return secs.map(([n, c]) => [n, [...c].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k} ${v}`).join("、") || "なし"]);
 }
 
-/** 元（a）と組んだ文書（b）の骨組みを、節の順に並べて違うところを出す。 */
-export function compareSkeleton(a: [string, string][], b: [string, string][]): string[] {
-  const out: string[] = [];
+type SkeletonDifference = { section: string; accepted: boolean; message: string };
+
+/** 元（a）と組んだ文書（b）の骨組みを、節の順に並べて違うところを出す。節名は承認との照合用に省略せず残す。 */
+export function compareSkeleton(a: [string, string][], b: [string, string][], approvals: SkeletonApproval[] = []): SkeletonDifference[] {
+  const approved = new Set(approvals.map(({ section }) => section));
+  const out: SkeletonDifference[] = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[i], y = b[i];
     if (x && y && x[1] === y[1]) continue;
-    out.push(`節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}`);
+    const section = y?.[0] ?? "（なし）";
+    out.push({ section, accepted: approved.has(section), message: `節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}` });
   }
   return out;
 }

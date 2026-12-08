@@ -81,7 +81,7 @@
   "template": "poc_plan",
   "source": "https://docs.google.com/document/d/...",
   "omit": ["付録"],
-  "skeletonOk": ["導入スケジュール: お客様要望により 2 節へ分割"]
+  "skeletonOk": [{"section": "導入スケジュール", "reason": "お客様要望により 2 節へ分割"}]
 }
 ```
 

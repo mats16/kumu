@@ -1,19 +1,19 @@
 // stat（数字の強調）。
+import { inlineTokens } from "@kumu/core/inline";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import { type Part } from "@kumu/core/text";
 import { ALIGN, INSET, ON_FILL, SHAPES, STAT_PAD } from "../../consts.ts";
 import { specTextH } from "../../measure.ts";
-import { MD, specColor } from "../md.ts";
+import { checkNoEmphasis, specColor } from "../md.ts";
 import { has } from "../schema.ts";
 import type { SpecPage, ElementOf } from "../page.ts";
 import { showText } from "../util.ts";
 
-const MD1 = new RegExp(MD.source, "u");
-
 export function checkStat(e: ElementOf<"stat">, loc: string): void {
-  const bad = (["value", "unit", "caption", "subtitle"] as const).find((k) => MD1.test(showText(e[k] ?? "")));
-  if (bad) throw new KumuError(`${loc}（stat）.${bad}: 記法（{48:…}・**・リンク・<br>・\`）は書けない。数字の大きさは fontSize で決める`);
+  for (const k of ["value", "unit", "caption", "subtitle"] as const) checkNoEmphasis(showText(e[k] ?? ""), `${loc}（stat）.${k}`);
+  const bad = (["value", "unit", "caption", "subtitle"] as const).find((k) => inlineTokens(showText(e[k] ?? ""), "slides").some((t) => t.kind !== "text"));
+  if (bad) throw new KumuError(`${loc}（stat）.${bad}: 記法（{48:…}・**・<mark>・リンク・<br>・\`）は書けない。数字の大きさは fontSize で決める`);
 }
 
 /** 数字の強調の parts と、塗り・線・文字の色。 */

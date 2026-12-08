@@ -74,7 +74,7 @@ export function checkTable(e: ElementOf<"table">, loc: string): void {
   let at = 0;
   rows.forEach((row, i) => row.forEach((_c, j) => {
     const [r, c, d] = grid[at++]!, g = d.color ? ground(r, c, d) : null;
-    if (g) throw new KumuError(`${loc}（table）.rows[${i}][${j}].color: このセルの地の色は ${g} で決まり、文字の色は地の色から決まる。color を外す。一部を強調するなら ***…*** と書く`);
+    if (g) throw new KumuError(`${loc}（table）.rows[${i}][${j}].color: このセルの地の色は ${g} で決まり、文字の色は地の色から決まる。color を外す。一部を強調するなら <mark>…</mark> と書く`);
   }));
   if ((e.columnAlign ?? Array(n).fill(null)).length !== n) throw new KumuError(`${loc}（table）: columnAlign の数が列の数（${n}）と違う`);
   if (Array.isArray(e.rowHeight) && e.rowHeight.length !== rows.length) throw new KumuError(`${loc}（table）.rowHeight: 行ごとに書くなら、行の数（${rows.length}）だけ並べる`);

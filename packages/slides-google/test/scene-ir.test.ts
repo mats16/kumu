@@ -74,7 +74,7 @@ test("最小縦切り（page + text + box）が全バックエンドを貫通し
     kicker: "アーキテクチャ",
     lead: "page + text + box を SceneDeck から直接描画・点検・エンコードする。",
     body: [
-      { type: "text", text: "通常の本文と **太字** と ***強調*** と [リンク](https://example.com/) を含む段落。\n2 つ目の段落は余白付き。", paragraphSpacing: 6 },
+      { type: "text", text: "通常の本文と **太字** と <mark>強調</mark> と [リンク](https://example.com/) を含む段落。\n2 つ目の段落は余白付き。", paragraphSpacing: 6 },
       { type: "text", text: "- 箇条書きの 1 つ目\n- **太字** を含む 2 つ目", backgroundColor: "PANEL", padding: 0.15 },
       { type: "box", h: 0.9, backgroundColor: "CARD", borderColor: "RULE", shape: "round-rectangle" },
       { type: "box", h: 0.6, borderColor: "ACCENT", borderWidth: 2, dash: true, shape: "rectangle" },

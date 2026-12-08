@@ -3,6 +3,7 @@ import { memoryFs, trackingFs } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
 import { compileDocument } from "../src/compile-document.ts";
 import { defaultTheme } from "../src/theme.ts";
+import { documentBrief, documentSchema } from "../src/schema.ts";
 
 const manifest = (extra = {}) => JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["one.md", "sub/two.md"], ...extra });
 test("ファイル境界で段落・図表の題を閉じ、図表番号は続けて画像を原稿から解く", () => {
@@ -26,6 +27,32 @@ test("未知キー・排他・重複・front matter を位置付きで拒否す�
     let error: unknown;
     try { compileDocument("doc.json", { fs }); } catch (e) { error = e; }
     expect(error).toBeInstanceOf(KumuError);
+    expect((error as KumuError).origin?.pointer).toBe(pointer);
+  }
+});
+
+test("骨組みの承認は節名と理由を別々に保ち、スキーマにも必須フィールドを出す", () => {
+  const skeletonOk = [{ section: "Intro: Background", reason: "History: approved" }, { section: "要旨\n背景」", reason: "確認: 済み" }];
+  const d = compileDocument("doc.json", { fs: memoryFs({ "doc.json": manifest({ skeletonOk }), "one.md": "本文", "sub/two.md": "本文" }) });
+  expect(d.meta.skeletonOk).toEqual(skeletonOk);
+  expect(documentSchema().properties.skeletonOk).toMatchObject({ type: "array", items: { type: "object", required: ["section", "reason"], additionalProperties: false, properties: { section: { type: "string", minLength: 1 }, reason: { type: "string", minLength: 1 } } } });
+  expect(documentBrief()).toContain('skeletonOk: {"section": "節名", "reason": "理由"}');
+});
+
+test("骨組みの承認の欠落・空欄・型違い・未知キーを原稿位置付きで拒否する", () => {
+  for (const [entry, pointer] of [
+    ["Intro: approved", "/skeletonOk"], [null, "/skeletonOk"], [[], "/skeletonOk"],
+    [{}, "/skeletonOk/0"], [{ section: "Intro" }, "/skeletonOk/0"],
+    [{ section: " ", reason: "確認済み" }, "/skeletonOk/0/section"],
+    [{ section: "Intro", reason: "\n" }, "/skeletonOk/0/reason"],
+    [{ section: "Intro", reason: 3 }, "/skeletonOk/0/reason"],
+    [{ section: "Intro", reason: "確認済み", reasn: "誤り" }, "/skeletonOk/0/reasn"],
+  ] as const) {
+    const fs = memoryFs({ "doc.json": manifest({ skeletonOk: [entry] }), "one.md": "本文", "sub/two.md": "本文" });
+    let error: unknown;
+    try { compileDocument("doc.json", { fs }); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(KumuError);
+    expect((error as KumuError).origin?.file).toBe("doc.json");
     expect((error as KumuError).origin?.pointer).toBe(pointer);
   }
 });

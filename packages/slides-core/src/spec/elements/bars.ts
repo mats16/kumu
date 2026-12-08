@@ -6,7 +6,7 @@ import { emWidth, estLines, type Part } from "@kumu/core/text";
 import { ACCENT, B_BAR, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_SEG, B_SERIES, B_VMAX, BAR_MARK, INSET, MUTED, RULE } from "../../consts.ts";
 import { barTicks, commaNum, decFixed, places } from "../chart-scale.ts";
 import type { Pt } from "../geometry.ts";
-import { specColor } from "../md.ts";
+import { checkNoEmphasis, specColor } from "../md.ts";
 import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, has, specCheck } from "../schema.ts";
 import type { SpecPage, ElementOf } from "../page.ts";
 import { fixed, pairs, show, truth } from "../util.ts";
@@ -49,7 +49,10 @@ export function barsItems(e: BuiltinElement<"bars">, loc: string): void {
 }
 
 export function checkBars(e: ElementOf<"bars">, loc: string): void {
+  for (const k of ["caption", "unit"] as const) checkNoEmphasis(e[k] ?? "", `${loc}（bars）.${k}`);
+  (e.series ?? []).forEach((s, i) => checkNoEmphasis(s, `${loc}（bars）.series[${i}]`));
   const items = e.items as [string, any][];
+  items.forEach(([name], i) => checkNoEmphasis(name, `${loc}（bars）.items[${i}].name`));
   const n = items.length, k = (e.series ?? []).length;
   if (has(e, "series")) {
     const bad = [...(truth(e.horizontal) ? ["horizontal"] : []), ...(has(e, "lineChart") ? ["lineChart"] : [])];
@@ -63,10 +66,14 @@ export function checkBars(e: ElementOf<"bars">, loc: string): void {
   } else if (truth(e.stacked)) throw new KumuError(`${loc}（bars）.stacked: 積み上げるのは 2 系列以上。series に系列の名前を書く`);
   if (has(e, "lineChart")) {
     specCheck(e.lineChart, BARS_LINE, `${loc}（bars）.lineChart`);
+    for (const k of ["caption", "unit"] as const) checkNoEmphasis(e.lineChart[k] ?? "", `${loc}（bars）.lineChart.${k}`);
     if (truth(e.horizontal)) throw new KumuError(`${loc}（bars）.lineChart: 折れ線は縦の棒（時の流れ）だけに重ねる。横の棒には書けない`);
     if (e.lineChart.values.length !== n) throw new KumuError(`${loc}（bars）.lineChart.values: 数の数（${e.lineChart.values.length}）が棒の数（${n}）と違う（items の順に 1 つずつ）`);
   }
-  if (has(e, "threshold")) specCheck(e.threshold, BARS_THRESHOLD, `${loc}（bars）.threshold`);
+  if (has(e, "threshold")) {
+    specCheck(e.threshold, BARS_THRESHOLD, `${loc}（bars）.threshold`);
+    checkNoEmphasis(e.threshold.label ?? "", `${loc}（bars）.threshold.label`);
+  }
   if (has(e, "max")) {
     const cand: number[] = items.map(([, v]) => (truth(e.stacked) ? fsum(v) : k ? Math.max(...v) : v));
     if (has(e, "threshold")) cand.push(e.threshold!.value);

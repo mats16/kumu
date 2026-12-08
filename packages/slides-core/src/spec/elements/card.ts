@@ -1,11 +1,12 @@
 // card（見出しと本文の箱。印のあるカード、濃い地のカード）。
 import type { BuiltinElement } from "../../composer.ts";
 import { KumuError } from "@kumu/core/errors";
+import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { strip } from "@kumu/core/py";
 import { type Part, type Parts } from "@kumu/core/text";
 import { ACCENT, ACCENT_TEXT, HEAD_GAP, MARK, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, ON_FILL, PILL_MAX } from "../../consts.ts";
 import { cardGrow, cardH, firstPt, numW, specTextH } from "../../measure.ts";
-import { specBullets, specColor, specMd } from "../md.ts";
+import { checkNoEmphasis, specBullets, specColor, specMd } from "../md.ts";
 import { CARD_ITEM, has, specCheck } from "../schema.ts";
 import type { CardOptions } from "../draw.ts";
 import type { SpecPage, ElementOf } from "../page.ts";
@@ -14,10 +15,17 @@ import { imageSrc } from "./image.ts";
 
 /** card の items（書く形はオブジェクトの並び）を、中の形（Python から写した [見出し, 説明]）に直す。 */
 export function cardItems(e: BuiltinElement<"card">, loc: string): void {
-  Object.assign(e, { items: e.items!.map((it, i) => (specCheck(it, CARD_ITEM, `${loc}（card）.items[${i}]`), [it.title, it.text])) });
+  Object.assign(e, { items: e.items!.map((it, i) => {
+    const at = `${loc}（card）.items[${i}]`, origin = getOrigin(it);
+    specCheck(it, CARD_ITEM, at);
+    checkNoEmphasis(it.title, `${at}.title`, origin && childOrigin(origin, "title"));
+    if (has(e, "itemPitch")) checkNoEmphasis(it.text, `${at}.text`, origin && childOrigin(origin, "text"));
+    return [it.title, it.text];
+  }) });
 }
 
 export function checkCard(sp: SpecPage, e: ElementOf<"card">, loc: string): void {
+  checkNoEmphasis(e.title ?? "", `${loc}（card）.title`, sp.originAt("title"));
   if (has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc}（card）.numShape: 番号（num）の形なので、num を書いたカードで使う`);
   if (cardBorder(e) && e.shape !== undefined && e.shape !== "rectangle")
     sp.warn(`${loc}（card）: 帯（${cardBorder(e)}）は四角のカードにだけ描くので、shape: ${e.shape} のカードには描かない。帯を描くなら shape を外す`);

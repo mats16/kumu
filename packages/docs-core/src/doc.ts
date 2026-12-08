@@ -1,4 +1,5 @@
 // 本文の塊を貯める。Google の API は build まで呼ばない（塊の期待値は fixtures/docs/expected）。
+import { inlineTokens, type InlineToken } from "@kumu/core/inline";
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { KumuError } from "@kumu/core/errors";
@@ -25,7 +26,8 @@ export type DocBlock = Origin & (
 );
 export type Block = DocBlock;
 export type DocumentWarning = { message: string; origin?: SourceOrigin; rule?: string };
-export type DocumentMeta = Record<string, string | string[]>;
+export type SkeletonApproval = { section: string; reason: string };
+export type DocumentMeta = Record<string, string | string[] | SkeletonApproval[]> & { skeletonOk?: SkeletonApproval[] };
 export interface DocumentIR {
   readonly format: "kumu-doc/1";
   readonly name: string;
@@ -40,28 +42,31 @@ export interface DocumentIR {
 }
 export const paragraphStyle = (b: Extract<DocBlock, { runs: Run[] }>): StyleName => b.kind === "heading" ? `HEADING_${b.level}` : b.kind === "title" ? "TITLE" : b.kind === "subtitle" ? "SUBTITLE" : "NORMAL_TEXT";
 
-// スライドの記法（slides の spec_md）のうち、ドキュメントで使うもの
-const INLINE = /\\([\\*`\[\]])|\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gu;
 const key = (x: RunStyle) => JSON.stringify([x.bold, x.red, x.code, x.link?.url]);
 
-/** 本文の中の書き方: **太字**、***赤の太字***、[文字](URL)、`コード`、記号そのものは \* のように \ を付ける。太字・赤の中にはリンクとコードを、リンクの中にはコードを入れられる。 */
-export function runs(s: string, st: RunStyle = {}): Run[] {
+/** 本文の中の書き方: **太字**、<mark>強調</mark>、[文字](URL)、`コード`、記号そのものは \* のように \ を付ける。太字・強調の中にはリンクとコードを、リンクの中にはコードを入れられる。 */
+export function runs(s: string, st: RunStyle = {}, origin?: SourceOrigin): Run[] {
+  return styledRuns(inlineTokens(s, "docs"), st, origin);
+}
+
+function styledRuns(tokens: InlineToken[], st: RunStyle, origin?: SourceOrigin): Run[] {
   const out: Run[] = [];
   const add = (t: string, x: RunStyle) => {
     if (!t) return;
     if (out.length && key(out.at(-1)![1]) === key(x)) out.at(-1)![0] += t; // 同じ書式は 1 つにつなぐ（組んだ文書の JSON と同じ形）
     else out.push([t, x]);
   };
-  let i = 0;
-  for (const m of s.matchAll(INLINE)) {
-    add(s.slice(i, m.index), st);
-    const [, esc, red, bold, code, label, url] = m;
-    const inner: Run[] = esc ? [[esc, st]] : code !== undefined ? [[code, { ...st, code: true }]] : red !== undefined ? runs(red, { ...st, bold: true, red: true })
-      : bold !== undefined ? runs(bold, { ...st, bold: true }) : runs(label!, { ...st, link: { url: url! } });
-    for (const [t, x] of inner) add(t, x);
-    i = m.index + m[0].length;
+  for (const t of tokens) {
+    if (t.kind === "tag") throw new KumuError(/^<\/?mark\b/i.test(t.text)
+      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${t.text}`
+      : `${t.text} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`, origin);
+    const inner: Run[] = t.kind === "text" || t.kind === "escape" ? [[t.text, st]]
+      : t.kind === "code" ? [[t.text, { ...st, code: true }]]
+      : t.kind === "mark" ? styledRuns(t.children, { ...st, bold: true, red: true }, origin)
+      : t.kind === "bold" ? styledRuns(t.children, { ...st, bold: true }, origin)
+      : t.kind === "link" ? styledRuns(t.children, { ...st, link: { url: t.url } }, origin) : [];
+    for (const [text, style] of inner) add(text, style);
   }
-  add(s.slice(i), st);
   return out;
 }
 
@@ -98,7 +103,7 @@ export class Doc implements DocumentIR {
   readonly fs: VirtualFS;
   blocks: DocBlock[] = [];
   warnings: DocumentWarning[] = [];
-  meta: Record<string, string | string[]> = {}; // doc.json の先頭（compileDocument）
+  meta: DocumentMeta = {}; // doc.json の先頭（compileDocument）
   fig = 0;
   tab = 0;
   readonly name: string;
@@ -120,7 +125,7 @@ export class Doc implements DocumentIR {
   }
 
   para(text: string | Run[], style: StyleName = "NORMAL_TEXT", opt: ParaOpt = {}): void {
-    const rs = typeof text === "string" ? runs(text) : text;
+    const rs = typeof text === "string" ? runs(text, {}, this.origin) : text;
     const block: DocBlock = style.startsWith("HEADING_") ? { kind: "heading", level: Number(style.at(-1)) as 1 | 2 | 3, runs: rs }
       : style === "TITLE" ? { kind: "title", runs: rs } : style === "SUBTITLE" ? { kind: "subtitle", runs: rs }
       : opt.quote ? { kind: "quote", runs: rs } : opt.small ? { kind: "source", runs: rs }
@@ -156,7 +161,7 @@ export class Doc implements DocumentIR {
 
   bullets(items: string[], numbered = false): void {
     this.keepLead();
-    this.add({ kind: "list", ordered: numbered, items: items.map((x) => ({ level: x.startsWith("\t") ? 2 : 1, runs: runs(x.replace(/^\t+/, "")) })) });
+    this.add({ kind: "list", ordered: numbered, items: items.map((x) => ({ level: x.startsWith("\t") ? 2 : 1, runs: runs(x.replace(/^\t+/, ""), {}, this.origin) })) });
   }
 
   /** コードやコマンド。英数字は等幅の mono、和文は本文の書体（mono に和文の字形はない）。 */
@@ -191,7 +196,7 @@ export class Doc implements DocumentIR {
       if (widths.some((x) => !Number.isFinite(x) || x <= 0)) throw new KumuError("表の列の幅が小さすぎるか大きすぎる");
     }
     if (caption) caption = (this.lang === "ja" ? `表 ${++this.tab}　` : `Table ${++this.tab}. `) + caption;
-    this.add({ kind: "table", rows: rows.map((r) => [...r.map((c) => runs(c)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths });
+    this.add({ kind: "table", rows: rows.map((r) => [...r.map((c) => runs(c, {}, this.origin)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths });
   }
 
   /** 図。src は URL（SVG は PNG にする）か、doc.json のフォルダからのパスか、assets の中のパス。width は mm（本文の幅 150 mm で書く）。 */

@@ -9,7 +9,7 @@ import { roundHalfEven } from "@kumu/core/py";
 import { s, validateObject } from "@kumu/core/schema";
 
 export const NAVY = "1B3139", SUB = "5A6F77", PANEL = "EEEDE9"; // テーマ navy の DARK1・ACCENT5・LIGHT2。Docs にはテーマの色がない
-export const RED_TEXT = "CC2B17"; // ***赤の太字***。白の地で 4.5:1 に届く
+export const RED_TEXT = "CC2B17"; // <mark>強調の色の太字</mark>。白の地で 4.5:1 に届く
 export const BODY_PT = 10.5, SMALL_PT = 9, CODE_PT = 9.5, COVER_PT = 30, COPYRIGHT_PT = 9; // 本文、図表の題・出典・表の中、コード、表紙の題、著作権表示
 export const TIGHT = 80, CODE_LS = 85; // 表の中・図表の題・出典の行間と、コードの行間（%）
 
@@ -53,7 +53,7 @@ export const DEFAULT_NOTE = "既定。A4・本文 10.5pt・濃紺の見出し・
 export const API_VERSION = "docs/v1";
 export const COLOR_ROLES: Record<string, string> = {
   HEADING: "題と見出し", TEXT: "本文", MUTED: "補助（副題・図表の題・出典・引用・フッター）", RULE: "罫線と引用の線", PANEL: "コードの地",
-  ACCENT_TEXT: "***赤の太字***", TABLE_HEADER: "表の見出しの行の地", TABLE_HEADER_TEXT: "表の見出しの行の文字",
+  ACCENT_TEXT: "<mark>強調の色の太字</mark>", TABLE_HEADER: "表の見出しの行の地", TABLE_HEADER_TEXT: "表の見出しの行の文字",
 };
 export const STYLE_KEYS: Record<string, StyleName> = { TITLE: "TITLE", SUBTITLE: "SUBTITLE", H1: "HEADING_1", H2: "HEADING_2", H3: "HEADING_3", BODY: "NORMAL_TEXT" };
 const STYLE_PROPS = ["size", "color", "above", "below", "spacing"] as const;

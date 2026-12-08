@@ -91,7 +91,7 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
     if (!center && shape !== "ellipse") t.padding = pad;
     const need = specTextW(parts, size, t.mono ?? false, t.bold ?? true, sp.metrics) + 2 * pad;
     if (need > cw + 0.01)
-      throw new KumuError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
+      throw new KumuError(`${loc}（flow）.nodes[${i}]: 「${specPlain(parts)}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
         + "文を短くするか、<br> で行を分けるか、flow を 2 つに分ける");
   }));
   const rh = cols.map((c) => Math.max(...c.map((i) => sp.measure(tags[i]!, cw, `${loc}.nodes[${i}]`))));

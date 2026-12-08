@@ -226,11 +226,10 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
       hard ||= h.length > 0;
     }
   }
-  if (d.meta.source) { // skeletonOk に「<組んだ文書の節の名前>: <理由>」と書いた節の違いは、認めたものとして数だけ出す
-    const ok = new Set(((d.meta.skeletonOk as string[] | undefined) || []).map((x) => x.split(": ")[0]));
-    const all = compareSkeleton(skeleton(await client.request("GET", `${DOCS}/${fileId(d.meta.source as string)}`), d.theme), skeleton(doc, d.theme));
-    const left = all.filter((x) => !ok.has(/組んだ文書「(.*?)」/.exec(x)![1]!));
-    say([`\n== 要確認（元の文書との骨組みの違い。${d.meta.source}）: ${left.length}（skeletonOk: で認めた違い ${all.length - left.length}）==`, ...left].join("\n"));
+  if (d.meta.source) {
+    const all = compareSkeleton(skeleton(await client.request("GET", `${DOCS}/${fileId(d.meta.source as string)}`), d.theme), skeleton(doc, d.theme), d.meta.skeletonOk);
+    const left = all.filter(({ accepted }) => !accepted);
+    say([`\n== 要確認（元の文書との骨組みの違い。${d.meta.source}）: ${left.length}（skeletonOk: で認めた違い ${all.length - left.length}）==`, ...left.map(({ message }) => message)].join("\n"));
   }
   return hard;
 }
@@ -304,9 +303,8 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       for (const message of fidelity(d, doc)) r.diagnostics.push({ rule: "doc/fidelity", severity: "error", label: "組んだ文書との違い", message });
       if (d.meta.source) {
         const original = await client.request("GET", `${DOCS}/${fileId(d.meta.source as string)}`);
-        const ok = new Set(((d.meta.skeletonOk as string[]) ?? []).map((x) => x.split(": ")[0]));
-        for (const message of compareSkeleton(skeleton(original, d.theme), skeleton(doc, d.theme))) {
-          if (!ok.has(/組んだ文書「(.*?)」/.exec(message)?.[1] ?? "")) r.diagnostics.push({ rule: "doc/skeleton", severity: "warn", label: "元の文書との骨組みの違い", message });
+        for (const { accepted, message } of compareSkeleton(skeleton(original, d.theme), skeleton(doc, d.theme), d.meta.skeletonOk)) {
+          if (!accepted) r.diagnostics.push({ rule: "doc/skeleton", severity: "warn", label: "元の文書との骨組みの違い", message });
         }
       }
     }

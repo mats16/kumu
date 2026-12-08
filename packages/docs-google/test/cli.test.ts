@@ -67,7 +67,7 @@ test("不正な図表の幅では既存の本文を書き換える前に止ま�
 
 test("init は明示した出力先に原稿一式を写し、上書きせず止まる", async () => {
   const dir = work(), file = join(dir, "tpl.json"), out = join(dir, "out");
-  writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: ["要旨: 理由"] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
+  writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
   await expect(main(["init", file])).rejects.toThrow("--out");
   await quiet(() => main(["init", file, "--out", out]));
   const result = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
@@ -187,6 +187,57 @@ test("check の API ダンプは document.json として書く", async () => {
   try { await quiet(() => main(["check", "id", "--out", out], api.client)); } finally { process.env.PATH = old; }
   expect(existsSync(join(out, "document.json"))).toBe(true);
   expect(existsSync(join(out, "doc.json"))).toBe(false);
+});
+
+test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背景", "長い見出しを省略せず照合するための二十四文字を超える節名", "要旨: 背景"].map((heading) => ({ mode, heading }))))("骨組みの承認は表示用メッセージによらず節名全体で照合する（%j）", async ({ mode, heading }) => {
+  const dir = work(), file = join(dir, "doc.json"), saved = join(dir, "document.json"), t = defaultTheme();
+  const head = { paragraph: { elements: [{ textRun: { content: heading.replaceAll("\n", "\v") + "\n" } }], paragraphStyle: { namedStyleType: "HEADING_1" } } };
+  const doc = {
+    title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
+    namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
+    body: { content: [head, { paragraph: { elements: [{ textRun: { content: "項目\n" } }], paragraphStyle: {}, bullet: { listId: "list" } } }] },
+  };
+  const original = { ...doc, body: { content: [head] } };
+  const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+  writeFileSync(saved, JSON.stringify(doc));
+  const old = process.env.PATH; process.env.PATH = "";
+  try {
+    for (const accepted of [false, true]) {
+      writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
+      const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
+      expect(result).toBe(0);
+      if (mode === "check") expect(output).toContain(`）: ${accepted ? 0 : 1}（skeletonOk: で認めた違い ${accepted ? 1 : 0}）`);
+      else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "doc/skeleton").length).toBe(accepted ? 0 : 1);
+    }
+  } finally { process.env.PATH = old; }
+});
+
+test.each(["check", "lint"])("骨組みの承認は接頭辞が同じ別の節へ広げない（%s）", async (mode) => {
+  const dir = work(), file = join(dir, "doc.json"), saved = join(dir, "document.json"), t = defaultTheme();
+  const short = "Intro: Background", long = "Intro: Background: History";
+  const head = (name: string) => ({ paragraph: { elements: [{ textRun: { content: name + "\n" } }], paragraphStyle: { namedStyleType: "HEADING_1" } } });
+  const item = { paragraph: { elements: [{ textRun: { content: "項目\n" } }], paragraphStyle: {}, bullet: { listId: "list" } } };
+  const doc = {
+    title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
+    namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
+    body: { content: [head(short), item, head(long), item] },
+  };
+  writeFileSync(saved, JSON.stringify(doc));
+  const old = process.env.PATH; process.env.PATH = "";
+  try {
+    for (const longerChanged of [true, false]) {
+      const original = { ...doc, body: { content: [head(short), head(long), ...(longerChanged ? [] : [item])] } };
+      const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+      for (const [names, pending] of [[[long], 1], [[short], longerChanged ? 1 : 0], [[short, long], 0], [[], longerChanged ? 2 : 1], [["Unknown"], longerChanged ? 2 : 1]] as const) {
+        writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
+        const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
+        expect(result).toBe(0);
+        if (mode === "check") expect(output).toContain(`）: ${pending}（skeletonOk: で認めた違い ${(longerChanged ? 2 : 1) - pending}）`);
+        else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "doc/skeleton").length).toBe(pending);
+        if (names.length === 1 && names[0] === long) expect(output).toContain("組んだ文書「Intro: Background」");
+      }
+    }
+  } finally { process.env.PATH = old; }
 });
 
 test("直接起動の終了コードは成功 0・入力の誤り 2", () => {

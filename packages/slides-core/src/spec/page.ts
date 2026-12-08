@@ -10,7 +10,7 @@ import { type RoleColor, BOX_IN, CONNECT, CONTAINERS, EDGED, GAP, NO_H, NO_SIZE,
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
 import { numW, textEnvelope } from "../measure.ts";
 import { dist, partly, pointIn, rectIn, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
-import { specMd, specPlain } from "./md.ts";
+import { checkNoEmphasis, specMd, specPlain } from "./md.ts";
 import type { DrawCall, DrawKind, DrawOptions } from "./draw.ts";
 import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj, type SpecEl } from "./schema.ts";
 import type { BuiltinElement, Origins } from "../composer.ts";
@@ -189,6 +189,7 @@ export class SpecPage {
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
     if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`, getOrigin(e));
     if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, geo, getOrigin(e));
+    if (typeof e.num === "string") checkNoEmphasis(e.num, `${loc}（${kind}）.num`, this.originAt("num"));
     const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
     switch (el.type) {
       case "code": codeSrc(this, el, loc); break;
@@ -232,7 +233,7 @@ export class SpecPage {
     if (v.w === "fit") { // 札の幅を中身の文字に合わせる（左右に 1 字分）
       const size = v.fontSize ?? 11;
       const mono = v.mono ?? false, bold = v.bold ?? e.type === "tag";
-      return (Math.max(...specPlain(specMd(v.text!)).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
+      return (Math.max(...specPlain(specMd(v.text!, undefined, this.whereOf(e, ""))).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
     }
     return v.w || (e.type === "num" ? numW(e.num, e.size ?? "medium", e.shape ?? "ellipse", this.metrics) : e.type === "icon" ? (e.size ?? 0.5) : null);
   }
@@ -295,7 +296,7 @@ export class SpecPage {
     }
     const fill = v.backgroundColor ?? null;
     if ((kind === "text" || kind === "tag") && truth(fill) && has(e, "color"))
-      throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら ***…*** と書く`);
+      throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら <mark>…</mark> と書く`);
     if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
     if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(v.borderColor))))) {
       const need = this.measure(e, w, loc, true);

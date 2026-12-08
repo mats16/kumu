@@ -1,13 +1,19 @@
 import { strip } from "@kumu/core/py";
 import type { Run } from "./doc.ts";
 const ASCII = /[ -~]+/g;
-/** (文字, 書式) の並びを、比べる形の 1 行にする（**太字**・***赤の太字***・[リンク](URL)・`コード`、段落の中の改行は ⏎）。 */
+const escapeInline = (s: string): string => s.replace(/[\\*`[\]<>()]/gu, "\\$&");
+
+/** 比較用の符号化や書式を含まない、表示上の段落の文字。 */
+export const visibleText = (rs: Run[]): string => strip(rs.map(([text]) => text).join("").replaceAll("\v", "\n"));
+
+/** (文字, 書式) の並びを、比べる形の 1 行にする（**太字**・<mark>強調の色の太字</mark>・[リンク](URL)・`コード`、段落の中の改行は ⏎）。 */
 export function render(rs: Run[]): string {
   return strip(rs.map(([t0, st]) => {
-    let t = t0.replaceAll("\v", "⏎");
+    // 生の記号をすべて符号化してから、書式の区切りを加える（隣の run に依存させない）。
+    let t = escapeInline(t0.replaceAll("\v", "⏎"));
     if (st.code) t = t.replace(ASCII, (m) => `\`${m}\``); // コードは英数字だけが mono になる
-    if (st.link) t = `[${t}](${st.link.url})`;
-    return st.red ? `***${t}***` : st.bold ? `**${t}**` : t;
+    if (st.link) t = `[${t}](${escapeInline(st.link.url)})`;
+    return st.red ? `<mark>${t}</mark>` : st.bold ? `**${t}**` : t;
   }).join(""));
 }
 

@@ -5,7 +5,7 @@ import { sum } from "@kumu/core/py";
 import { emWidth, estLines, type TextMetrics } from "@kumu/core/text";
 import { ACCENT, G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, INSET, MUTED, ON_FILL, SHAPES } from "../../consts.ts";
 import { tableH } from "../../measure.ts";
-import { specColor, specMd, specPlain } from "../md.ts";
+import { checkNoEmphasis, specColor, specMd, specPlain } from "../md.ts";
 import { GANTT_BAR, GANTT_MARK, GANTT_ROW, has, specCheck, type Obj } from "../schema.ts";
 import type { SpecPage, ElementOf } from "../page.ts";
 import { fixed, show } from "../util.ts";
@@ -19,11 +19,13 @@ type Lane = [number, number, GanttBar | GanttMark];
 export function checkGantt(e: ElementOf<"gantt">, loc: string): void {
   const n = e.periods.length;
   const MDISH = /\*\*|`|\]\(|<br>/;
+  e.periods.forEach((s, i) => checkNoEmphasis(s, `${loc}（gantt）.periods[${i}]`));
   const badCol = (e.periods as string[]).find((c) => MDISH.test(c));
   if (badCol) throw new KumuError(`${loc}（gantt）.periods: ガントの列の名前には記法を書けない: ${show(badCol)}`);
   (e.rows as Obj[]).forEach((r, i) => {
     const l = `${loc}（gantt）.rows[${i}]`;
     specCheck(r, GANTT_ROW, l);
+    for (const k of ["name", "note"]) checkNoEmphasis(r[k] ?? "", `${l}.${k}`);
     const k = ["name", "note"].find((k) => MDISH.test(r[k] ?? ""));
     if (k && r[k]) throw new KumuError(`${l}: ガントの項目と補足には記法を書けない（改行は \\n）: ${show(r[k])}`);
     (r.bars ?? []).forEach((b: unknown, j: number) => {
@@ -33,6 +35,7 @@ export function checkGantt(e: ElementOf<"gantt">, loc: string): void {
     });
     (r.marks ?? []).forEach((m: unknown, j: number) => {
       specCheck(m, GANTT_MARK, `${l}.marks[${j}]`);
+      checkNoEmphasis(m.text, `${l}.marks[${j}].text`);
       if (!(1 <= m.at && m.at <= n + 1)) throw new KumuError(`${l}.marks[${j}].at: 1〜${n + 1}（today と同じ。1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
       if (m.text.includes("\n")) throw new KumuError(`${l}.marks[${j}].text: 節目の言葉は 1 行（短い名前にし、詳しいことは補足の列に書く）`);
       if (MDISH.test(m.text)) throw new KumuError(`${l}.marks[${j}].text: 節目の言葉には記法を書けない: ${show(m.text)}`);

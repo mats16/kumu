@@ -121,17 +121,23 @@ Works in text keys (`text`, table cells, `source`, etc.).
 | Syntax | Meaning |
 |---|---|
 | `**bold**` | Bold |
-| `***emphasis***` | Bold in the accent color (1–2 places per page) |
+| `<mark>emphasis</mark>` | Bold in the emphasis color for the ground; no background fill |
 | `{32:text}` | That text only, at 32pt |
 | `[name](https://…)` | Link |
 | `[name](#p12)` | Link to the page in `p12.json` |
 | `<br>` | Line break inside a paragraph |
 | `\n` | Paragraph break. If every paragraph starts with `- `, they become bullets |
 
+`<mark>` can wrap bold, sizes, links, code and `<br>`, or sit inside bold and sizes. It needs nonempty content on one paragraph, without attributes or another `<mark>`. Unsupported HTML formatting tags stop with an error; the line-break tag is exactly `<br>`. In JSON, `"\\<mark>"` displays the literal tag; code spans also display markup literally. Escape `>`, `*`, backticks, brackets, braces and backslashes the same way.
+
+Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, `speaker`, number labels, card titles (including item titles), list item titles and badges do not accept emphasis markup. `stat`, card item text with `itemPitch`, and Gantt period names, row names/notes and milestone labels accept no markup. Bar chart names, captions, units, series names and threshold labels also reject emphasis tags. Gantt bar text accepts markup. Code blocks and notes keep their literal contents.
+
+`<mark>` is emphasis syntax; `markColor` sets the color of a list item's number or icon. Each extra emphasis competes with the other focal points on a page.
+
 ## Colors and themes
 
 - Write colors by role: `TEXT`, `MUTED`, `ACCENT`, `ACCENT_TEXT`, `PANEL`, `CARD`, `INVERSE`, `RULE`, and so on (the full list is at the top of `schema --brief`). The theme decides the values.
-- Text color follows from the `backgroundColor` and the page background. `text`, `tag` and table cells with a ground cannot take `color`; emphasize part of the text with `***…***`, which picks the emphasis color for that ground.
+- Text color follows from the `backgroundColor` and the page background. `text`, `tag` and table cells with a ground cannot take `color`; emphasize part of the text with `<mark>…</mark>`, which picks the emphasis color for that ground.
 - Every key of a theme file (colors, fonts, page layouts, footer, cover and divider patterns): [themes.md](themes.md).
 - Pick a built-in theme with `theme` in `deck.json`:
   - `navy` (default): dark navy cover and dividers, light body pages, red accent. Study sessions, technical explanations, proposals

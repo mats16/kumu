@@ -35,7 +35,7 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - **Line breaks**: no break in the middle of a word or number. The last line is not just 1–2 characters (lint does not check this; look at the image).
 - **Space**: no large empty area, such as an empty lower half or everything pushed to one side. If a page is sparse, add content or merge it with a neighboring page rather than enlarging components.
 - **Crowding**: not so many components that the text looks small. If there are too many, split the page.
-- **Emphasis**: the accent color (`***emphasis***`, `highlight`, red numbers) appears in 1–2 places per page. Too many and nothing stands out.
+- **Emphasis**: the accent color (`<mark>emphasis</mark>`, `highlight`, red numbers) appears in 1–2 places per page. Too many and nothing stands out.
 - **Diagrams**: arrows point the right way and connect to the boxes they should. Step numbers follow the order.
 - **Images and icons**: no dashed gray squares (a wrong icon name or an unreadable image). Text on top of images is readable.
 - **Numbers**: they have units, and the page has a source line at the bottom. Chart values match the numbers in the text.

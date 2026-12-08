@@ -11,7 +11,7 @@ export function imageSrc(sp: SpecPage, e: { src: string }, loc: string): string 
   const s: string = e.src;
   if (s.startsWith("asset:")) return sp.env.asset(s.slice(6));
   if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? sp.env.png(s) : s;
-  if (sp.base === null) throw new KumuError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）と画像を置いて組み直す`);
+  if (sp.base === null) throw new KumuError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（deck.json の theme_file にパスを書くか --theme-dir のフォルダから選ぶ）と画像を置いて組み直す`);
   const path = sp.env.fs.resolve(sp.base, s); // 手元の画像は、JSON のファイルのあるフォルダから
   if (!sp.env.fs.exists(path)) throw new KumuError(`${loc}（image）: 画像がない: ${path}`, getOrigin(e) ?? sp.activeOrigin);
   return path;

@@ -27,7 +27,8 @@ Words used here:
 
 Tell themes and composers apart by what changes:
 
-- **Theme (`--theme-file`)**: assets that change when the **brand or company** changes — colors, fonts, copyright, logo cover/layouts, `cornerRadius` (when boxes are rounded), and standard `badgeSlot`.
+- **Theme (`theme` / `theme_name` / `theme_file` in deck.json)**: assets that change when the **brand or company** changes — colors, fonts, copyright, logo cover/layouts, `cornerRadius` (when boxes are rounded), and standard `badgeSlot`.
+  Shared theme folders (`--theme-dir` / `KUMU_THEME_DIR`) allow reuse by name but need the same search settings for each command. A bundled file path (`"theme_file": "./theme.json"`) travels with the deck; an inline object keeps one deck self-contained but duplicates values when reused. [Theme forms and paths](../kumu-slides/references/themes.md).
 - **Composer (`--composer`)**: composition rules that can change under the **same brand** — square vs. rounded boxes, custom components, corner chapter-number kicker tabs, corner badges, and which lint warnings to silence (`quiet`).
 
 | The request | Where it goes |
@@ -37,7 +38,7 @@ Tell themes and composers apart by what changes:
 | Change a default for every deck from now on (「うちの資料は箱をいつも四角に」) | This skill: fill the key in `components.*.expand` or `page.expand` |
 | Add a reusable team or company component (a callout, a titled panel, a numbered step) | This skill: a new component type with `schema` and `expand` |
 | Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | `kumu-slides`: write the keys on those pages. Do not create or change a composer |
-| Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme file (`--theme-file`). A composer does not change theme assets |
+| Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json). A composer does not change theme assets |
 | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
 | Which components exist (「使える部品を教えて」) | `kumu schema --brief` and `kumu-slides` `references/components.md`. Not this skill |
 | Something the JSON cannot say (a new line style, a layout that depends on the width it is given) | kumu itself: open an issue at https://github.com/mats16/kumu/issues with the page JSON and what should change |

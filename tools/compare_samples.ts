@@ -8,7 +8,7 @@ export const COMPARE_OPTIONS = { copyright: "© Example｜Internal Only", compan
 export const COMPARE_SOURCES: Readonly<Record<string, readonly [string, Partial<LoadOptions>]>> = {
   parity: ["parity/deck.json", {}],
   samples: ["samples/deck.json", {}],
-  "parity-white": ["parity/deck_themes.json", { theme: "white" }],
-  "parity-blue": ["parity/deck_themes.json", { theme: "blue" }],
-  "parity-layouts": ["parity/deck_layouts.json", { themeFiles: [join(ROOT, "fixtures/parity/themes/layouts.json")] }],
+  "parity-white": ["parity/deck_themes.json", { themeName: "white" }],
+  "parity-blue": ["parity/deck_themes.json", { themeName: "blue" }],
+  "parity-layouts": ["parity/deck_layouts.json", { themeDirs: [join(ROOT, "fixtures/parity/themes")] }],
 };

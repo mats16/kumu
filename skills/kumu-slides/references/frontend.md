@@ -76,14 +76,16 @@ writeFileSync("deck.scene.json", JSON.stringify(c.scene));
 
 ## Compile JSON in the browser
 
-In the browser, `compileDeck` reads only what is in `files` (page JSON, local images, theme files and the images they use, assets); relative paths resolve from `/`. Pass the same options as the CLI: `copyright`, `company`, `theme`, `themeFiles`, `assetsDirs`.
+An inline `theme` also works when passing the deck object directly: `compileDeck({ apiVersion: "slides/v1", kind: "deck", name: "Example", theme: { colors: { ACCENT: "E4002B" } }, pages: ["p.json"] }, { copyright: "© Example", files: { "p.json": pageJson } })`. No separate theme file or search folder is needed.
+
+In the browser, `compileDeck` reads only what is in `files` (page JSON, local images, theme files and the images they use, assets); relative paths resolve from `/`. Compile options include `copyright`, `company`, `themeDirs`, `assetsDirs`, and mutually exclusive `theme` (inline object), `themeName` (name), or `themeFile` (file path). A supplied API selection overrides the deck selection as a whole; deck.json uses `theme`, `theme_name`, or `theme_file`, also mutually exclusive. Relative `themeDirs` resolve from `fs.cwd()` (default `/`). A path in deck.json resolves from that deck file; an inline theme accepts the external theme keys without `apiVersion`, `kind`, `$schema`. An inline theme in a deck passed as a value resolves images from `fs.cwd()`.
 
 ```ts
 import { compileDeck } from "@mats16/kumu/compile";
 import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
 
 const files = {
-  "deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "例", pages: ["01-cover.json"] }),
+  "deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "例", theme: { colors: { ACCENT: "E4002B" } }, pages: ["01-cover.json"] }),
   "01-cover.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", kicker: "勉強会", title: "データ基盤の見直し" }),
   "img/logo.png": logoBytes, // Uint8Array
 };

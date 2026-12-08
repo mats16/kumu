@@ -140,7 +140,7 @@ import { compileDeck } from "@mats16/kumu/compile";
 import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
 
 const files = { "img/logo.png": bytes };  // ページの JSON・手元の画像・テーマ・テンプレート・asset。ホストのファイルは読まない
-const c = await compileDeck(deckJson, { copyright: "© …", theme: "navy", files });
+const c = await compileDeck(deckJson, { copyright: "© …", themeName: "navy", files });
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("/") ? `app-asset://${ref}` : null) });
 const viewer = mountViewer(root, c.scene!, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => … });
 // JSON を直したら組み直して渡す。中身の変わらないページは描き直さない。増えた字の書体も取る

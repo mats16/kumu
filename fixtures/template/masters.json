@@ -1183,6 +1183,7 @@
    },
    "diff": {
     "value": [
+     "theme",
      "description"
     ]
    },
@@ -1516,6 +1517,7 @@
    },
    "diff": {
     "value": [
+     "theme",
      "description",
      "font",
      "INVERSE",
@@ -3511,6 +3513,7 @@
    },
    "diff": {
     "value": [
+     "theme",
      "description",
      "TEXT",
      "RULE",
@@ -3854,6 +3857,7 @@
    },
    "diff": {
     "value": [
+     "theme",
      "description",
      "TEXT",
      "RULE",
@@ -5868,6 +5872,7 @@
    },
    "diff": {
     "value": [
+     "theme",
      "description",
      "TEXT",
      "RULE",
@@ -6213,6 +6218,7 @@
    },
    "diff": {
     "value": [
+     "theme",
      "description",
      "TEXT",
      "RULE",

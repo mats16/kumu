@@ -1,5 +1,6 @@
 // 書体・字幅・色の既定。書体の字幅は fonts.gen.ts（gen_fonts.ts が書体のファイルから作る）。
 import { KumuError } from "./errors.ts";
+import type { SourceOrigin } from "./origin.ts";
 import { MONO_FONTS, TEXT_FONTS } from "./fonts.gen.ts";
 
 export const FONT = "Noto Sans JP";
@@ -15,18 +16,18 @@ export const MONO_EM: Record<string, number> = Object.assign(Object.create(null)
 export const WHITE = "FFFFFF", TEXT = "303F47", RULE = "DCE0E2";
 
 /** テーマの本文の書体。字幅を測った書体（fonts.gen.ts）でなければ止める。 */
-export function themeFont(t: { font?: unknown }): string {
+export function themeFont(t: { font?: unknown }, origin?: SourceOrigin): string {
   const f = t.font ?? FONT;
   if (typeof f !== "string" || !(f in FONT_EM))
-    throw new KumuError(`テーマの font ${JSON.stringify(f)} は使える書体にない。次から選ぶ: ${Object.keys(FONT_EM).join("、")}（足すときは packages/slides-render/tools/gen_fonts.ts）`);
+    throw new KumuError(`テーマの font ${JSON.stringify(f)} は使える書体にない。次から選ぶ: ${Object.keys(FONT_EM).join("、")}（足すときは packages/slides-render/tools/gen_fonts.ts）`, origin);
   return f;
 }
 
 /** テーマの等幅の書体。字幅を測った等幅の書体（リガチャの出る書体は入れていない）でなければ止める。 */
-export function themeMono(t: { mono?: unknown }): string {
+export function themeMono(t: { mono?: unknown }, origin?: SourceOrigin): string {
   const m = typeof t.mono === "string" ? t.mono.trim() : t.mono ?? MONO_DEFAULT;
   if (typeof m !== "string" || !(m in MONO_EM))
-    throw new KumuError(`テーマの mono ${JSON.stringify(t.mono)} は使える等幅の書体にない。次から選ぶ: ${Object.keys(MONO_EM).join("、")}（リガチャの出る Cascadia Code・Fira Code・JetBrains Mono は使えない。足すときは packages/slides-render/tools/gen_fonts.ts）`);
+    throw new KumuError(`テーマの mono ${JSON.stringify(t.mono)} は使える等幅の書体にない。次から選ぶ: ${Object.keys(MONO_EM).join("、")}（リガチャの出る Cascadia Code・Fira Code・JetBrains Mono は使えない。足すときは packages/slides-render/tools/gen_fonts.ts）`, origin);
   return m;
 }
 

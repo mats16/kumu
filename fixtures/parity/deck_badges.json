@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "deck",
  "name": "ページの右上の札を Google と比べる見本",
- "theme": "navy",
+ "theme_name": "navy",
  "authorNotes": ["札（badges）の見本。Google で組んだ画像を fixtures/compare/badges に置き、compare.test.ts が比べる（docs/compare.md）。parity の deck.json は、保存した 21 ページの画像に合わせて変えない"],
  "pages": ["badges_page.json", "badges_cover.json", "badges_spot.json"]}

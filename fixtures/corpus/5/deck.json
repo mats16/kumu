@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "deck",
  "name": "差分テストの見本（seed 5）｜Internal Only",
- "theme": "navy",
+ "theme_name": "navy",
  "authorNotes": [
   "packages/slides/tools/gen_corpus.ts --seed 5 --pages 21 で作った。合わせ込み（tune-svg-google）には使わず、engine の折り返しが Google と同じかを確かめる控えの枠にする（docs/compare.md）"
  ],

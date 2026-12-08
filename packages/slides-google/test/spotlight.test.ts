@@ -170,7 +170,7 @@ test("本文が短い版面でも、説明は本文の下の領域の文字を�
     w("short.json", { kind: "page", type: "blank", footer,
       body: [{ type: "frame", h: 0.5, items: [{ type: "tag", id: "b", text: "強調", x: 4.4, y: 0, w: 3, h: 0.5 }] }],
       areas: { label: [{ type: "text", text: "下の領域にある文字を避ける", fontSize: 24 }] } });
-    const { deck: d } = await loadDeck(join(dir, "short-spot.json"), { copyright: "© Example", theme: "short-theme", themeFiles: [join(dir, "short-theme.json")] });
+    const { deck: d } = await loadDeck(join(dir, "short-spot.json"), { copyright: "© Example", themeName: "short-theme", themeDirs: [dir] });
     const id = (d.reqs.find((r: any) => r.insertText?.text === "ここを見る") as any).insertText.objectId;
     const shape = d.reqs.find((r: any) => r.createShape?.objectId === id)!.createShape.elementProperties;
     const y = shape.transform.translateY / 914400 + INSET;
@@ -189,7 +189,7 @@ test("先頭のページでは消すページ番号の枠を避けず、後の�
   const positions: number[] = [];
   for (const pages of [["number-spot.json"], ["number-base.json", "number-spot.json"]]) {
     w("number-deck.json", { kind: "deck", name: "番号", pages });
-    const { deck: d } = await loadDeck(join(dir, "number-deck.json"), { copyright: "", theme: "number-theme", themeFiles: [join(dir, "number-theme.json")] });
+    const { deck: d } = await loadDeck(join(dir, "number-deck.json"), { copyright: "", themeName: "number-theme", themeDirs: [dir] });
     const id = (d.reqs.find((r: any) => r.insertText?.text === "ここを見る") as any).insertText.objectId;
     const shape = d.reqs.find((r: any) => r.createShape?.objectId === id)!.createShape.elementProperties;
     positions.push(shape.transform.translateY / 914400 + INSET);
@@ -207,7 +207,7 @@ test("説明は本文の外の結論・出典や、表紙・扉のタイトル�
     w("field.json", { kind: "page", ...page, areas: { focus: [{ type: "tag", id: "b", text: "強調", w: 3, h: 0.6 }] } });
     w("fields-theme.json", { kind: "theme", pageLayouts: { field: { extends: page.type, areas: { focus: { x: 2, y: page.type === "cover" ? 1.3 : 2.1, w: 3, h: 0.6 } } } }, [page.type]: [{ pageLayout: "field" }] });
     w("field-spot.json", { kind: "page", type: "spotlight", base: "field.json", focus: ["b"], text: "ここを見る" });
-    const { deck: d } = await loadDeck(join(dir, "field-spot.json"), { copyright: "", theme: "fields-theme", themeFiles: [join(dir, "fields-theme.json")] });
+    const { deck: d } = await loadDeck(join(dir, "field-spot.json"), { copyright: "", themeName: "fields-theme", themeDirs: [dir] });
     const caption = d.reqs.find((r: any) => r.insertText?.text === "ここを見る") as any;
     const id = caption.insertText.objectId;
     const shape = d.reqs.find((r: any) => r.createShape?.objectId === id)!.createShape.elementProperties;

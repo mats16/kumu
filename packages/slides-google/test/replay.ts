@@ -28,7 +28,7 @@ function page(d: Deck, e: Dict): void {
 
 /** テーマの見本のデッキを組み、[マスター, 要求, presentations.get の形, meta] を返す。 */
 export function replay(theme: string): { masters: unknown; requests: Dict[]; local: unknown; meta: Dict } {
-  const [, , p, themeCtx] = deckContext(theme, { fs: nodeFs(), copyright: "© Example", company: "Example" });
+  const [, , p, themeCtx] = deckContext({ theme_name: theme }, { fs: nodeFs(), copyright: "© Example", company: "Example" });
   const d = new Deck(NAME, { run: "r0", theme: themeCtx });
   for (const e of readFx(`slides/${theme}/resolved.json`)) page(d, e);
   d.finish();

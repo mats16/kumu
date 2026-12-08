@@ -2,7 +2,29 @@
 
 A theme file (`kind: theme`) holds everything about the look that is the same on every page: colors, fonts, where the title, body and footer go, and the cover and divider patterns. Pages write color roles and layout names; the theme gives them values. To copy the look of an existing company deck into a theme, follow [theme-from-deck.md](theme-from-deck.md).
 
-The file name is the theme name: `themes/acme.json` is used by a deck with `"theme": "acme"` when you pass `--theme-file themes/acme.json` (or `KUMU_THEME_FILE`) to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`). A theme file with a built-in name (`navy`, `blue`, `white`) replaces the built-in one.
+## Selecting a theme in deck.json
+
+Choose at most one of `theme`, `theme_name`, and `theme_file`. Supplying two or three is an error, even when a value is empty or null. The keys have distinct meanings:
+
+| Key | Effect and cost |
+|---|---|
+| `"theme_name": "acme"` with `--theme-dir themes` or `KUMU_THEME_DIR=themes` | Shared brand assets stay in one folder for many decks; each compiling command needs the same search folders |
+| `"theme_file": "./theme.json"` or `"theme_file": "../themes/acme.json"` | A bundled theme resolves from deck.json, so moving the bundle keeps the reference together; the referenced file and images must travel with it |
+| `"theme": {"colors": {"ACCENT": "E4002B"}, "font": "Noto Sans JP"}` | A single deck carries its own theme definition; reuse across decks means copying the values |
+
+`theme` accepts only an object, `theme_name` only a name (letters, digits, `-`, `_`), and `theme_file` a nonempty file path. Paths are never inferred from names. A file path resolves from deck.json, or from `fs.cwd()` for a deck passed as a value (browser default `/`). Absolute paths are accepted.
+
+One theme applies to the whole compilation. Inner decks cannot change it; a different or unreadable inner theme produces a `json/build` warning. Equivalent file paths and identical inline values produce no warning. The exclusivity rule still applies to inner decks.
+
+Name lookup checks each `--theme-dir <folder>` in order, then built-in `blue`, `navy`, `white`. The first matching `<folder>/<name>.json` wins, including built-in names. When all three keys are omitted, local compilation and `new` look up `navy` the same way. `--theme-dir` can be repeated; `KUMU_THEME_DIR` separates folders with `:` on macOS/Linux or `;` on Windows. CLI arguments replace the environment list. Relative search folders resolve from the command's working directory; `--assets` resolves from deck.json instead.
+
+CLI `--theme-dir` values must be existing folders. Environment folders may be absent: lookup falls back to built-ins or reports the searched paths for an unknown name. A search entry ending in `.json` stops name lookup with instructions to pass a folder. This also applies when all theme keys are omitted (`navy` lookup). File and inline themes do not use or validate the environment search list. Explicit CLI folders are checked at entry even with those themes. No parent folders are searched automatically.
+
+The file's stem is its theme name (`acme.json` → `acme`); only letters, digits, `-`, `_` are accepted. `inline` is reserved for inline definitions: neither `"theme_name": "inline"` nor a file named `inline.json` is accepted. An inline object accepts the keys below, all optional (`{}` is valid), and omits the file headers `apiVersion`, `kind`, `$schema`. Values not written keep the defaults; there is no theme inheritance or CLI `--theme` override.
+
+File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, `build` or `compare`. Google stores the file stem or `inline` as the theme mark. Changing the chosen theme key/value and running a full `kumu build` switches an existing presentation's theme while preserving its URL. Remove the previous key when changing forms. The marker name and values are updated even when only the name changes. When all three theme keys are omitted, Google commands use the presentation's theme mark; unavailable named themes fall back to the values saved in that presentation.
+
+## External theme file
 
 ```json
 {
@@ -80,7 +102,7 @@ A logo or a line that every cover shows belongs to the theme, as the default con
 
 - `content` is a list of elements, written like page elements (color roles).
 - A page that writes an area of the same name replaces it; `"logo": []` hides it.
-- Image paths are relative to the theme file. Keep the images next to it and pass `--theme-file` to every compiling command, including `new`, `plan` and `build`; without the file, a build stops before writing to Google.
+- Images and `code.src` in external themes resolve from the theme file, including files found through `--theme-dir`. In an inline theme they resolve from deck.json, or `fs.cwd()` for a deck passed as a value. A theme reconstructed only from a Google mark has no local base: local image and code paths stop with instructions to provide the theme definition.
 - In the browser (`compileDeck`), pass the theme file and its images in `files`.
 
 ## Footer (`footer`)

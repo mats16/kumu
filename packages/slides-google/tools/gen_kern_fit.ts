@@ -52,7 +52,7 @@ for (const c of conds) for (const by of WIDTHS) {
 
 const pages = page + 1, name = (p: number) => `p${String(p + 1).padStart(2, "0")}.json`;
 for (let p = 0; p < pages; p++) writeFileSync(join(OUT, name(p)), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `正の kern と行の幅 ${p + 1}`, kicker: "kern", body: [{ type: "frame", h: PAGE_H, items: frames.filter((f) => f.page === p).map((f) => f.item) }] }, null, 1) + "\n");
-writeFileSync(join(OUT, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "正の kern と行の幅の見本｜Internal Only", theme: "navy", authorNotes: ["packages/slides-google/tools/gen_kern_fit.ts で作った。正の kern の多い 1 行を、送り幅 + 正の kern（judge）か送り幅だけ（adv）の幅の枠に置き、Google が送るかを見る（docs/plan-explicit-line-breaks.md の仮説 H）"], pages: Array.from({ length: pages }, (_, p) => name(p)) }, null, 1) + "\n");
+writeFileSync(join(OUT, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "正の kern と行の幅の見本｜Internal Only", theme_name: "navy", authorNotes: ["packages/slides-google/tools/gen_kern_fit.ts で作った。正の kern の多い 1 行を、送り幅 + 正の kern（judge）か送り幅だけ（adv）の幅の枠に置き、Google が送るかを見る（docs/plan-explicit-line-breaks.md の仮説 H）"], pages: Array.from({ length: pages }, (_, p) => name(p)) }, null, 1) + "\n");
 
 // 組んだ枠の実際の幅から、judge・adv・kern 全部の幅と枠の差（pt）を測り直す（w の丸めと spec の配置を含める）
 const l = await loadDeck(join(OUT, "deck.json"), { copyright: "© Example", company: "Example", assetsDirs: [] });

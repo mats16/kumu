@@ -22,7 +22,7 @@ test("入れ子のデッキを展開し、起点の deck.json からのファイ
   try {
     const w = (f: string, o: object) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", ...o }));
     mkdirSync(join(dir, "appendix"));
-    w("deck.json", { kind: "deck", name: "見本", theme: "white", pages: ["01-cover.json", "02-divider.json", "appendix/deck.json", "04-page.json"] });
+    w("deck.json", { kind: "deck", name: "見本", theme_name: "white", pages: ["01-cover.json", "02-divider.json", "appendix/deck.json", "04-page.json"] });
     w("01-cover.json", { kind: "page", type: "cover", kicker: "勉強会", title: "表紙の\n見出し" });
     w("02-divider.json", { kind: "page", type: "divider", num: "01", title: "章" });
     w("appendix/deck.json", { kind: "deck", name: "付録", pages: ["x.json"] });

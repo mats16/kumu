@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "deck",
  "name": "版面と装飾の画像を Google と比べる見本｜Internal Only",
- "theme": "layouts",
- "authorNotes": ["テーマの pageLayouts・footer、ページの pageLayout・areas・background、画像の fit を Google と比べる見本（docs/slides-layouts.md）。テーマは themes/layouts.json（--theme-file で渡す）。画像は img/ の色の帯。layouts_cover_bg の lint のコントラストの警告は、画像の上の文字の検査の見本として残す（overlay 0.55 では、どの画像でも読めるとは言えない）"],
+ "theme_name": "layouts",
+ "authorNotes": ["テーマの pageLayouts・footer、ページの pageLayout・areas・background、画像の fit を Google と比べる見本（docs/slides-layouts.md）。テーマは themes/layouts.json（--theme-dir themes で探す）。画像は img/ の色の帯。layouts_cover_bg の lint のコントラストの警告は、画像の上の文字の検査の見本として残す（overlay 0.55 では、どの画像でも読めるとは言えない）"],
  "pages": ["layouts_cover.json", "layouts_cover_bg.json", "layouts_divider.json", "layouts_divider_bg.json", "layouts_page.json", "layouts_image_left.json", "layouts_image_right.json", "layouts_grid.json", "layouts_bg_page.json", "layouts_fit.json"]}

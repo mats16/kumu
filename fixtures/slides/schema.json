@@ -1033,6 +1033,10 @@
          },
          {
           "type": "object",
+          "required": [
+           "text"
+          ],
+          "additionalProperties": false,
           "properties": {
            "text": {
             "type": "string",
@@ -1118,11 +1122,7 @@
             ],
             "description": "そのセルの上下の寄せ（書かなければ表の valign）"
            }
-          },
-          "required": [
-           "text"
-          ],
-          "additionalProperties": false
+          }
          }
         ]
        },
@@ -1139,6 +1139,10 @@
         },
         {
          "type": "object",
+         "required": [
+          "text"
+         ],
+         "additionalProperties": false,
          "properties": {
           "text": {
            "type": "string",
@@ -1224,11 +1228,7 @@
            ],
            "description": "そのセルの上下の寄せ（書かなければ表の valign）"
           }
-         },
-         "required": [
-          "text"
-         ],
-         "additionalProperties": false
+         }
         }
        ]
       }
@@ -4087,7 +4087,16 @@
      "description": "ページかデッキのファイルのパス"
     },
     "theme": {
-     "type": "string"
+     "$ref": "#/$defs/themeInline",
+     "description": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）"
+    },
+    "theme_name": {
+     "type": "string",
+     "description": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）"
+    },
+    "theme_file": {
+     "type": "string",
+     "description": "deck.json からのテーマファイルのパス（theme・theme_name と同時に書けない）"
     },
     "authorNotes": {
      "type": "array",
@@ -4101,7 +4110,33 @@
     "name",
     "pages"
    ],
-   "additionalProperties": false
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "not": {
+      "required": [
+       "theme",
+       "theme_name"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "theme",
+       "theme_file"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "theme_name",
+       "theme_file"
+      ]
+     }
+    }
+   ]
   },
   "theme": {
    "type": "object",
@@ -4116,6 +4151,445 @@
     "kind": {
      "const": "theme"
     },
+    "description": {
+     "type": "string"
+    },
+    "font": {
+     "type": "string"
+    },
+    "mono": {
+     "type": "string"
+    },
+    "copyright": {
+     "type": "string"
+    },
+    "company": {
+     "type": "string"
+    },
+    "cornerRadius": {
+     "type": "number",
+     "minimum": 0,
+     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.1。pill には効かない）"
+    },
+    "colors": {
+     "type": "object",
+     "properties": {
+      "INVERSE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "BACKGROUND": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "INVERSE_ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "PANEL": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "INVERSE_BLOCK": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_GA": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT_TEXT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_PREVIEW": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "MUTED": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_OSS": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "TEXT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "RULE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT_SOFT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_STAGE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "DECORATION": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "HEADING": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "CARD": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_INVERSE_MUTED": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      }
+     },
+     "additionalProperties": false,
+     "description": "役割の名前 → 6 桁の色（# は付けない）。書かない役割は navy の色、テーマに入れない色は既定の値"
+    },
+    "footer": {
+     "type": "object",
+     "properties": {
+      "copyright": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0
+        },
+        "w": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       },
+       "additionalProperties": false
+      },
+      "pageNumber": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0
+        },
+        "w": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "additionalProperties": false,
+     "description": "デッキ全体のフッター。copyright は著作権表示の文字の左端・上端・幅、pageNumber はページ番号の枠（in）。書かない値は既定（0.6・7.08・10.73 と 11.73・7.08・1.0）"
+    },
+    "badgeSlot": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "number",
+       "minimum": 0
+      },
+      "y": {
+       "type": "number",
+       "minimum": 0
+      },
+      "w": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "additionalProperties": false,
+     "description": "ページの右上の札の置き場所（in）。札は右端にそろえて並べる。既定は本文のページのキッカーの行の右端（9.73・0.4・3.0）"
+    },
+    "pageLayouts": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$",
+      "not": {
+       "const": "section"
+      }
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "extends": {
+        "enum": [
+         "page",
+         "cover",
+         "divider"
+        ],
+        "description": "元にする組み込みの版面（組み込みの名前の上書きには書かない）"
+       },
+       "title": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "body": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "source": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "company": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "speaker": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "areas": {
+        "type": "object",
+        "propertyNames": {
+         "pattern": "^[a-z0-9-]+$"
+        },
+        "additionalProperties": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "number",
+           "minimum": 0
+          },
+          "y": {
+           "type": "number",
+           "minimum": 0
+          },
+          "w": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "h": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "content": {
+           "type": "array",
+           "items": {
+            "$ref": "#/$defs/element"
+           },
+           "description": "この領域の既定の中身（ロゴ・装飾の画像や図形）。ページが同じ名前の領域を書けば替わり、[] で消える。画像のパスはテーマのファイルから"
+          }
+         },
+         "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "名前つきの版面。組み込み（page・cover・divider・image-left・image-right）と同じ名前は上書きし、新しい名前は extends を書く。x は見えている文字の左端、y は文字の枠の上端（in）"
+    },
+    "cover": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
+        },
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
+        ],
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
+    },
+    "divider": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
+        },
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
+        ],
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "themeInline": {
+   "type": "object",
+   "properties": {
     "description": {
      "type": "string"
     },

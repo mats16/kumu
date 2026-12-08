@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
-import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { servePreview } from "./serve.ts";
@@ -8,6 +8,7 @@ import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { loadDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
+import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { pathToFileURL } from "node:url";
@@ -25,9 +26,9 @@ import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@k
 import { lint, locate, type Diagnostic } from "@kumu/slides-google/lint";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
-import { nearKey, specBrief, specSchema } from "@kumu/slides-core/spec/schema";
+import { checkThemeSelection, nearKey, specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/google/decode";
-import { deckTheme, loadTheme, wsTheme, type Dict } from "@kumu/slides-core/theme";
+import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelection, type ResolvedTheme, type Dict } from "@kumu/slides-core/theme";
 
 export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
@@ -64,8 +65,8 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
-    --theme-file <パス>  ワークスペースのテーマのファイル（何度でも。KUMU_THEME_FILE）
-    --assets <フォルダ>  asset() で探すフォルダ（何度でも。KUMU_ASSETS）
+    --theme-dir <フォルダ>  テーマ名を探すフォルダ（実行時のカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
+    --assets <フォルダ>  asset() で探すフォルダ（deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
     --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts。KUMU_FONTS）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
@@ -76,11 +77,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
 const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
-  "--copyright", "--company", "--theme-file", "--assets", "--fonts", "--composer"]);
-const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-file": "KUMU_THEME_FILE", "--assets": "KUMU_ASSETS",
+  "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"]);
+const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
   "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--composer": "KUMU_COMPOSER" };
-const MANY = new Set(["--theme-file", "--assets"]);
-const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--composer"];
+const MANY = new Set(["--theme-dir", "--assets"]);
+const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief", "--composer"],
@@ -147,6 +148,8 @@ export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 function checkFlags(a: Args, cmd: string): void {
   const mine = COMMANDS[cmd]!;
   for (const k of [...a.flags.keys(), ...a.bools]) {
+    // shortcut: 文書の CLI が --theme-file のままのため専用案内を出している. kumu-docs を --theme-dir にそろえたときに外す
+    if (k === "--theme-file") throw new KumuError("スライドは --theme-dir にフォルダを渡す。1 ファイルだけなら deck.json の theme_file にパスを書く（--theme-file は文書 kumu-docs のオプション）");
     if (mine.includes(k)) continue;
     const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));
     if (owners.length) throw new KumuError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
@@ -191,8 +194,8 @@ const size = (a: Args): Size => {
   return s as Size;
 };
 
-function loadOpts(a: Args, theme?: string): LoadOptions {
-  return { copyright: one(a, "--copyright") ?? "", company: one(a, "--company") ?? "", themeFiles: a.flags.get("--theme-file") ?? [], assetsDirs: a.flags.get("--assets") ?? [], theme,
+function loadOpts(a: Args): LoadOptions {
+  return { copyright: one(a, "--copyright") ?? "", company: one(a, "--company") ?? "", themeDirs: (a.flags.get("--theme-dir") ?? []).map((dir) => resolve(dir)), assetsDirs: a.flags.get("--assets") ?? [],
     ...(a.composer === undefined ? {} : { composer: a.composer }) };
 }
 
@@ -251,28 +254,38 @@ async function local(a: Args, fix = false): Promise<[Loaded, Presentation]> {
 }
 
 function targetOpts(a: Args, p: Dict, file: string) {
+  const fs = nodeFs(), deckFile = resolve(file), data = readJson(deckFile, fs);
+  const want = data?.kind === "deck" ? themeSelection(data) : {};
+  const origin = { file: deckFile, pointer: "" };
+  checkThemeSelection(want, deckFile, origin);
+  const explicit = Object.keys(want).length > 0;
   const mark = deckTheme(p);
-  const want = JSON.parse(readFileSync(file, "utf8")).theme as string | undefined;
-  if (want && mark && want !== mark)
-    throw new KumuError(`deck.json の theme は ${want} だが、デッキのテーマは ${mark}。2 つをそろえる。テーマを替えるなら、deck.json を新しいテーマにして new で作り直す`);
-  return { mark, o: loadOpts(a, mark ?? want) };
+  const input = explicit ? want : mark ? { theme_name: mark } : {};
+  const name = input.theme_name;
+  const o = loadOpts(a);
+  // 目印だけの inline と、手元に定義のない名前は Google の値から読む。
+  const named = !Object.hasOwn(input, "theme") && !Object.hasOwn(input, "theme_file");
+  const fallback = named && (name === undefined || typeof name === "string" && (
+    name === "inline" && !explicit || name !== "inline" && /^[A-Za-z0-9_-]+$/.test(name) && !loadTheme(name, o.themeDirs, fs)));
+  if (fallback) o.themeFromDeck = { masters: p.masters, layouts: p.layouts };
+  const resolved = resolveDeckTheme(input, { ...o, deckFile, fs, origin });
+  if (!explicit && typeof name === "string") o.themeName = name;
+  return { resolved, o, own: fallback ? null : [resolved.name, resolved.table] as [string, Dict] };
 }
 
 /** Google のデッキを読み、そのテーマで deck.json を解く。 */
 async function remote(a: Args, pid: string, file: string, fields: string, client: GoogleClient) {
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=${fields}`);
-  const { mark, o } = targetOpts(a, p, file);
-  const t = loadTheme(mark, o.themeFiles, nodeFs());
-  // テーマのファイルがないデッキ（ほかの人のテーマ）は、デッキが持つ値で組み、マスターは書き換えない
-  const l = await loadDeck(file, t ? o : { ...o, themeFromDeck: { masters: p.masters, layouts: p.layouts } });
+  const { resolved, own, o } = targetOpts(a, p, file);
+  const l = await loadDeck(file, o);
   await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
-  return { p, mark, own: t ? ([mark!, t] as [string, Dict]) : null, l, o };
+  return { p, resolved, own, l };
 }
 
-function only(a: Args, l: Loaded, mark: string | null, o: LoadOptions): Set<string> | null {
+function only(a: Args, l: Loaded, theme: ResolvedTheme): Set<string> | null {
   const files = a.pos.slice(3).filter((f) => f.endsWith(".json"));
   if (!files.length) return null;
-  return chosen(files, l.deck, mark, {
+  return chosen(files, l.deck, theme.name, {
     fileKind: (f) => {
       try {
         return JSON.parse(readFileSync(f, "utf8")).kind ?? null;
@@ -280,8 +293,9 @@ function only(a: Args, l: Loaded, mark: string | null, o: LoadOptions): Set<stri
         return null;
       }
     },
-    specNames: (f) => [...specFiles(resolve(f), null, null, true, null, undefined, undefined, nodeFs())].map((x) => x[3]),
-    themePath: (m) => (m ? wsTheme(m, o.themeFiles, nodeFs()) ?? null : null), // 組み込みのテーマはファイルでないので、渡したファイルとそろわない
+    // テーマはコンパイル時に検証済み。ページ選択では、無視した内側のテーマを再検証しない。
+    specNames: (f) => [...specFiles(resolve(f), null, null, true, null, undefined, undefined, nodeFs(), new Set(), () => {})].map((x) => x[3]),
+    themePath: () => theme.file ?? null, // 組み込みのテーマはファイルでないので、渡したファイルとそろわない
   });
 }
 
@@ -298,7 +312,7 @@ export function lintLines(ds: Diagnostic[]): string {
 function readDeckPages(file: string) {
   const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
   // realpathSync は symlink/.. を先に正規化するので、OS と同じ順で解く native を使う。
-  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, nodeFs()), ([p], i) => {
+  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, nodeFs(), new Set(), () => {}), ([p], i) => {
     const kObj = p.kicker && typeof p.kicker === "object" && !Array.isArray(p.kicker) ? p.kicker as Dict : null;
     const kicker = s(p.kicker) ?? s(kObj?.text) ?? s(kObj?.num);
     const kickerBrief = s(p.kicker) ?? ([s(kObj?.num), s(kObj?.text)].filter(Boolean).join(" ") || null);
@@ -338,6 +352,12 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   if (!Object.hasOwn(COMMANDS, cmd)) throw unknownCommand(cmd);
   checkFlags(a, cmd); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
   checkOut(a, cmd);
+  for (const dir of a.flags.get("--theme-dir") ?? []) {
+    let directory: boolean;
+    try { directory = statSync(resolve(dir)).isDirectory(); }
+    catch { throw new KumuError(`--theme-dir ${dir}: フォルダがないか読めない。存在する探索フォルダを渡す`); }
+    if (!directory) throw new KumuError(`--theme-dir ${dir}: フォルダでなくファイル。探索フォルダを渡すか、deck.json の theme_file にファイルのパスを書く`);
+  }
   fillEnv(a);
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
   if (COMMANDS[cmd]!.includes("--composer")) {
@@ -358,11 +378,13 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       need(a, 2);
       const pid = one(a, "--presentation");
       const google = pid ? await client.request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
-      const mark = google ? deckTheme(google) : null;
-      const theme = loadTheme(mark, loadOpts(a).themeFiles, nodeFs());
-      const opts = google && theme ? targetOpts(a, google, a.pos[1]!).o : loadOpts(a);
+      const target = google ? targetOpts(a, google, a.pos[1]!) : undefined;
+      const opts = target?.o ?? loadOpts(a);
+      // Blank が壊れたデッキも点検できるよう、読み取り用の要求には仮のレイアウトを使う。
+      if (target && opts.themeFromDeck && !opts.themeFromDeck.layouts?.some(isBlank))
+        opts.themeFromDeck = { masters: opts.themeFromDeck.masters, layouts: themePages(target.resolved.name, target.resolved.table).layouts };
       const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
-      const ds = await deckLint(a, l, p, google, fonts, theme ? [mark!, theme] : undefined);
+      const ds = await deckLint(a, l, p, google, fonts, target?.own ?? undefined);
       const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
       const over = sel?.filter((x) => x > n) ?? [];
       if (over.length) throw new KumuError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
@@ -410,9 +432,9 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "build": {
       need(a, 3);
       const pid = fileId(a.pos[1]!);
-      const { p, mark, own, l, o } = await remote(a, pid, a.pos[2]!, cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`, client);
+      const { p, resolved, own, l } = await remote(a, pid, a.pos[2]!, cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`, client);
       client.clock.lap("要求を作る");
-      const sel = only(a, l, mark, o);
+      const sel = only(a, l, resolved);
       if (cmd === "plan") return out(await cmdPlan(pid, l.deck as never, deckThemeTools, own, sel, p, { client }));
       return out(await build(pid, l.deck as never, deckThemeTools, { force: a.bools.has("--force"), theme: own, only: sel, p, client }));
     }

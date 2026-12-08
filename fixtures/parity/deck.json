@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "deck",
  "name": "手元の描画と Google を比べる見本｜Internal Only",
- "theme": "navy",
+ "theme_name": "navy",
  "authorNotes": ["Google の実環境で組み、Google の画像と手元の SVG を比べるための見本（docs/live-check.md）。記法をおおむね網羅し、部品を組み合わせた構成図も置く。fixtures/samples（Python の見本の写し）は変えないので、足すものはここに置く"],
  "pages": ["cover.json", "divider.json", "metrics.json", "shapes.json", "markup.json", "cards.json", "marks.json", "code.json", "table_full.json", "table_grid.json", "arrows_full.json", "charts_full.json", "gantt_full.json", "arch_lakehouse.json", "arch_cloud.json", "arch_layers.json", "arch_dark.json", "arrows_auto.json", "kinsoku.json", "edge_wrap.json", "card_edges.json"]}

@@ -24,7 +24,7 @@
       },
       {
        "title": "テーマ",
-       "text": "組み込みの navy・blue・white か、テーマのファイル（--theme-file）"
+       "text": "deck.json の theme_name・theme_file・theme で、名前・ファイル・直書きを選ぶ"
       },
       {
        "title": "テーマが持つもの",

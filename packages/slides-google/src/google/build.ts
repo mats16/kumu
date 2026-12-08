@@ -541,7 +541,7 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
     const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && actual(path) === actual(f))).map(([n]) => n);
     if (kind === "theme") {
       const want = deps.themePath(mark); // そろえるのはデッキのテーマのファイル。別のファイルを渡して違う値を当てたと思わせない
-      if (!want || resolve(f) !== resolve(want)) throw new KumuError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら kumu new で作り直す）`);
+      if (!want || resolve(f) !== resolve(want)) throw new KumuError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら deck.json の theme・theme_name・theme_file を選び直して、ファイルを指定せずに kumu build する）`);
     } else if (kind === "deck" || kind === "page" && !deck.pageFiles) {
       for (const n of deps.specNames(f)) if (n) names.add(n);
     } else if (kind === "page" || kind === "element" && related.length) {

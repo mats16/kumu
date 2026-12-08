@@ -55,7 +55,7 @@ for (let d = 0; d < decks; d++) {
   const dir = join(OUT, String(d + 1)), ps = Array.from({ length: Math.min(PAGES_PER_DECK, pages - d * PAGES_PER_DECK) }, (_, i) => d * PAGES_PER_DECK + i);
   mkdirSync(dir, { recursive: true });
   for (const p of ps) writeFileSync(join(dir, `p${String(p + 1).padStart(2, "0")}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `行に収める余裕 ${p + 1}`, kicker: "fit", body: [{ type: "frame", h: PAGE_H, items: frames.filter((f) => f.page === p).map((f) => f.item) }] }, null, 1) + "\n");
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: `行に収める余裕の見本 ${d + 1}｜Internal Only`, theme: "navy", authorNotes: ["packages/slides-google/tools/gen_fit.ts で作った。1 行の文字を engine の幅より o pt 狭い枠に置き、Google が送る o を測る（docs/rendering.md）"], pages: ps.map((p) => `p${String(p + 1).padStart(2, "0")}.json`) }, null, 1) + "\n");
+  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: `行に収める余裕の見本 ${d + 1}｜Internal Only`, theme_name: "navy", authorNotes: ["packages/slides-google/tools/gen_fit.ts で作った。1 行の文字を engine の幅より o pt 狭い枠に置き、Google が送る o を測る（docs/rendering.md）"], pages: ps.map((p) => `p${String(p + 1).padStart(2, "0")}.json`) }, null, 1) + "\n");
 }
 
 // 組んだ枠の実際の幅から o を測り直す（w の丸めと spec の配置を含める）

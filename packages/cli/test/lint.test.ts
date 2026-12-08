@@ -203,7 +203,7 @@ test("PT の移動と、単位の違うグループの変形を合成して境�
 
 test("後のページの部品が増えても、前のページのフッターの手直しを見つける", async () => {
   const build = async (extra: boolean, run: string) => {
-    const [, , pages, theme] = deckContext("navy", { fs: nodeFs(), copyright: "© Example", company: "Example" });
+    const [, , pages, theme] = deckContext({ theme_name: "navy" }, { fs: nodeFs(), copyright: "© Example", company: "Example" });
     const deck = makeDeck((d) => {
       d.page({ title: "前のページ" });
       const sid = d.page({ title: "後のページ" });
@@ -256,7 +256,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
     for (const [name, title, text] of [["first", "長い見出し".repeat(20), "元の本文"], ["second", "後のページ", "別の本文"]])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text }] }));
     for (const theme of ["blue", "navy"] as const) {
-      const l = await loadDeck(file, { ...OPTS, theme, run: "saved" });
+      const l = await loadDeck(file, { ...OPTS, themeName: theme, run: "saved" });
       const target = structuredClone(l.pages);
       const blank = target.layouts.find((x: any) => x.layoutProperties.displayName === "Content E - Blank");
       expect(blank).toBeDefined();

@@ -1,11 +1,13 @@
 // デッキの JSON を SceneDeck<"estimated"> へ組む（テーマを解き、spec を解いて SceneBuilder に置く）。
 import { KumuError } from "@kumu/core/errors";
+import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import type { SceneDeck } from "@kumu/core/scene";
 import { resolveComposer, type Composer } from "../composer.ts";
-import { memoryFs, overlayFs, readJson, type VirtualFS } from "@kumu/core/fs";
+import { deepEqual, memoryFs, overlayFs, readJson, type VirtualFS } from "@kumu/core/fs";
 import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
-import { deckContext, type Pages, type ThemeContext } from "../theme.ts";
+import { deckContext, resolveDeckTheme, themeSelection, type Pages, type ThemeContext } from "../theme.ts";
+import { DECK_THEME_KEYS, isDict } from "../spec/schema.ts";
 import { SceneBuilder } from "./scene-builder.ts";
 
 export type LoadOptions = {
@@ -13,12 +15,16 @@ export type LoadOptions = {
   copyright: string;
   /** 表紙の左下の社名（"" なら置かない） */
   company?: string;
-  /** ワークスペースのテーマのファイル（組み込みより勝つ） */
-  themeFiles?: string[];
+  /** ワークスペースのテーマの探索フォルダ（先頭優先、組み込みより勝つ。fs.cwd() 基準） */
+  themeDirs?: string[];
   /** asset("gcp/bigquery.png") を探すフォルダ（先にあるものが勝つ） */
   assetsDirs?: string[];
-  /** テーマ（書かなければ deck.json の theme、それもなければ navy） */
-  theme?: string;
+  /** インラインのテーマ（themeName・themeFile と同時に渡せない） */
+  theme?: Record<string, unknown>;
+  /** テーマ名（theme・themeFile と同時に渡せない） */
+  themeName?: string;
+  /** テーマファイルのパス（theme・themeName と同時に渡せない） */
+  themeFile?: string;
   /** ID の先頭（既定は時刻から作る） */
   run?: string;
   /** false なら組む警告を stderr に出さず、deck.warnings・warningSources への記録だけ行う（既定 true） */
@@ -44,11 +50,21 @@ export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
 ): { scene: SceneDeck<"estimated">; builder: B; pages: Pages; theme: string; themeCtx: ThemeContext } {
   const fs = overlayFs(o.fs ?? memoryFs(), o.files, attempted);
   const file = typeof input === "string" ? fs.resolve(input) : null;
-  const data = file ? readJson(file, fs) : input;
-  const name: string = data?.kind === "deck" && typeof data.name === "string" ? data.name : "dry";
-  const theme = o.theme ?? (data?.kind === "deck" && typeof data.theme === "string" ? data.theme : "navy");
-  const [, , pages, themeCtx] = deckContext(theme, {
-    themeFiles: o.themeFiles,
+  const data = file ? readJson(file, fs) : cloneWithOrigins(input);
+  const outerDeck = data?.kind === "deck" || !file && isDict(data) && !Object.hasOwn(data, "apiVersion") && !Object.hasOwn(data, "kind") && Object.hasOwn(data, "pages");
+  const name: string = outerDeck && typeof data.name === "string" ? data.name : "dry";
+  attachOrigins(data, file ?? undefined);
+  const optionKeys = (["theme", "themeName", "themeFile"] as const).filter((k) => o[k] !== undefined);
+  if (optionKeys.length > 1) throw new KumuError("LoadOptions.theme・themeName・themeFile は同時に渡せない。直書き・名前・ファイルのどれか 1 つを選ぶ");
+  const inputTheme = optionKeys.length ? {
+    ...(o.theme !== undefined ? { theme: o.theme } : {}),
+    ...(o.themeName !== undefined ? { theme_name: o.themeName } : {}),
+    ...(o.themeFile !== undefined ? { theme_file: o.themeFile } : {}),
+  } : outerDeck ? themeSelection(data) : {};
+  const [theme, , pages, themeCtx, resolved] = deckContext(inputTheme, {
+    themeDirs: o.themeDirs,
+    deckFile: file ?? undefined,
+    deckOrigin: outerDeck ? getOrigin(data) : undefined,
     themeFromDeck: o.themeFromDeck,
     copyright: o.copyright,
     company: o.company ?? "",
@@ -66,9 +82,36 @@ export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
     },
   });
   const composer = resolveComposer(o.composer);
-  const make = prepareSpec(file ?? data, composer, env);
+  const themeWarnings: { message: string; origin?: SourceOrigin }[] = [];
+  let outer = outerDeck;
+  const identity = (path?: string): string | undefined => {
+    if (!path) return undefined;
+    try { return fs.identity(path).target; } catch { return fs.resolve(path); }
+  };
+  const table = (t: Record<string, unknown>) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== "$file"));
+  const make = prepareSpec(file ?? data, composer, env, (deck, base, origin) => {
+    if (outer) { outer = false; return; }
+    const key = DECK_THEME_KEYS.find((k) => Object.hasOwn(deck, k));
+    if (!key) return;
+    const at = origin ? childOrigin(origin, key) : undefined;
+    let message: string;
+    try {
+      const inner = resolveDeckTheme(themeSelection(deck), { deckFile: origin?.file ?? fs.join(base, "deck.json"), themeDirs: o.themeDirs, fs, origin });
+      const same = key === "theme"
+        ? deepEqual(table(inner.table), table(resolved.table))
+        : key === "theme_file"
+          ? identity(inner.file) === identity(resolved.file)
+          : inner.name === resolved.name && identity(inner.file) === identity(resolved.file);
+      if (same) return;
+      message = `内側のデッキの ${key} は適用中のテーマ ${resolved.name} と異なるため無視する（テーマは外側の deck.json に書く）`;
+    } catch (e) {
+      message = `内側のデッキの ${key} が読めないため無視する（${e instanceof Error ? e.message : String(e)}）`;
+    }
+    themeWarnings.push({ message, origin: at });
+  });
   const builder = makeBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
   builder.composer = composer.name;
+  for (const w of themeWarnings) builder.warn(w.message, null, 0, w.origin);
   make(builder);
   const scene = builder.build(theme);
   return { scene, builder, pages, theme, themeCtx };

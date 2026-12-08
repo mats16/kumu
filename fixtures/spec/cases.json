@@ -13104,7 +13104,7 @@
    "kind": "theme"
   },
   "ok": false,
-  "error": "spec: テーマのファイルはページに並べない（deck.json の theme に名前を書く。テーマのファイルは --theme-file で渡す）",
+  "error": "spec: テーマのファイルはページに並べない（deck.json の theme_file にパスを書くか、--theme-dir のフォルダから名前で選ぶ）",
   "warnings": []
  },
  {

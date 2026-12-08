@@ -19,7 +19,7 @@ export function codeSrc(sp: SpecPage, e: BuiltinElement<"code">, loc: string): v
     return;
   }
   if (!has(e, "src")) return;
-  if (sp.base === null) throw new KumuError(`${l}.src: コードのファイル ${e.src} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（--theme-file）とコードのファイルを置いて組み直す`);
+  if (sp.base === null) throw new KumuError(`${l}.src: コードのファイル ${e.src} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（deck.json の theme_file にパスを書くか --theme-dir のフォルダから選ぶ）とコードのファイルを置いて組み直す`);
   const path = sp.env.fs.resolve(sp.base, e.src!); // 画像の src と同じく、JSON のファイルのあるフォルダから
   let s: string;
   try {

@@ -1,6 +1,6 @@
 // 名前つきの版面（pageLayouts）・全体のフッター（footer）・画像の fit・ページの背景（docs/slides-layouts.md）。Google は呼ばない。
 import { afterAll, describe, expect, test } from "bun:test";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -117,6 +117,16 @@ import type { BuiltinElementJson } from "${entry}";
   // 古い --design や --components は、黙って default で組まずに、知らないオプションとして止まる
   assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --design"));
   assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--components", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --components"));
+  writeFileSync(join(d, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Node document", body: ["body.md"] }));
+  writeFileSync(join(d, "body.md"), "# 要旨\n\n本文です。\n");
+  assert.ok(JSON.parse(run("npx", ["--no-install", "kumu-docs", "schema"])).properties.body);
+  run("npx", ["--no-install", "kumu", "lint", "doc.json", "--brief"]);
+  run("npx", ["--no-install", "kumu-docs", "init", "doc.json", "--out", join(d, "doc-copy")]);
+  assert.equal(readFileSync(join(d, "doc-copy/body.md"), "utf8"), readFileSync(join(d, "body.md"), "utf8"));
+  const docRender = JSON.parse(run("npx", ["--no-install", "kumu", "render", "doc.json", "--size", "small", "--out", join(d, "docs-render")]));
+  assert.equal(docRender.rendered.length, 1);
+  run("npx", ["--no-install", "kumu-docs", "html", "doc.json", "--out", join(d, "docs-html")]);
+  assert.ok(readFileSync(join(d, "docs-html/index.html"), "utf8").includes('"pageNumbers":false'));
   // --bun がないと、bunx は cli.js の #!/usr/bin/env node に従い PATH の node で動かすので、Bun では確かめられない
   assert.equal(run("bunx", ["--bun", "kumu", "--version"]).trim(), version);
   run("bunx", ["--bun", "kumu", "render", cover, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);

@@ -10,14 +10,15 @@ const ALLOWED: Record<string, readonly string[]> = {
   core: [],
   google: ["@kumu/core"],
   "slides-core": ["@kumu/core"],
-  "slides-render": ["@kumu/core", "@kumu/slides-core"],
+  "slides-render": ["@kumu/core"],
   "slides-google": ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render"],
-  docs: ["@kumu/core", "@kumu/google"],
-  cli: ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs"],
+  "docs-core": ["@kumu/core"],
+  "docs-google": ["@kumu/core", "@kumu/google", "@kumu/docs-core"],
+  cli: ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
 /** src から型だけを読む依存（描く段は組む段のコードを持たない。/viewer に組む部品が入らない） */
-const TYPE_ONLY: Record<string, readonly string[]> = { "slides-render": ["@kumu/slides-core"] };
+const TYPE_ONLY: Record<string, readonly string[]> = {};
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -37,6 +38,7 @@ test("パッケージ間の相対参照越境がなく、src・test・tools の�
       const code = readFileSync(file, "utf8");
       for (const m of code.matchAll(SPEC)) {
         const spec = m[1] ?? m[2]!;
+        if (spec.startsWith("node:") && pkg === "docs-core" && relative(pkgDir, file).startsWith("src/")) violations.push(`${relative(PACKAGES, file)}: docs-core は node: を読めない`);
         if (spec.startsWith(".")) {
           const target = resolve(dirname(file), spec);
           const rel = relative(pkgDir, target), top = relative(join(PACKAGES, ".."), target);

@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
-import { existsSync, readFileSync, realpathSync, statSync, watch, writeFileSync, mkdirSync, type FSWatcher } from "node:fs";
-import { spawn } from "node:child_process";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
-import { serializedRebuild } from "@kumu/slides-google/rebuild";
+import { servePreview } from "./serve.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { loadDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { pathToFileURL } from "node:url";
 import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
@@ -73,7 +70,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
-  文書: 頭に apiVersion: docs/v1 と書いた doc.md を渡すと、kumu-docs のコマンド（new・build・check・init）として動く
+  文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
   終了コード: 0 = 成功、1 = 点検（lint・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
@@ -140,7 +137,7 @@ function helpOf(cmd: string): string {
 }
 
 function unknownCommand(cmd: string): KumuError {
-  if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.md を渡す（kumu ${cmd === "check" ? "check <文書> doc.md" : "init <テンプレートの doc.md>"}）`);
+  if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu ${cmd === "check" ? "check <文書> doc.json" : "init <テンプレートの doc.json>"}）`);
   const near = nearKey(cmd, Object.keys(COMMANDS));
   return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
 }
@@ -445,84 +442,11 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
 /** deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直し、開いているページに SSE で知らせる。 */
 async function serve(a: Args): Promise<void> {
   need(a, 2);
-  const file = resolve(a.pos[1]!), root = dirname(file);
-  let page = "", error = "", read = new Set<string>();
-  const clients = new Set<import("node:http").ServerResponse>();
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const watching = new Map<string, { watcher: FSWatcher; id: string; recursive: boolean }>();
-  const look = (dir: string, recursive: boolean): void => {
-    // まだないフォルダの作成も拾い、src を直すだけでエラーから復帰する
-    while (!existsSync(dir)) { dir = dirname(dir); recursive = true; }
-    const st = statSync(dir, { bigint: true }), id = `${st.dev}:${st.ino}`, previous = watching.get(dir);
-    if (previous?.id === id && (previous.recursive || !recursive)) return;
-    previous?.watcher.close();
-    // 保存で入れ替わるファイルは見張りが外れるので、フォルダを見張ってパスで選ぶ
-    const watcher = watch(dir, { recursive }, (_, f) => {
-      const p = f ? join(dir, String(f)) : "";
-      if (f && !(recursive && p.endsWith(".json")) && ![...read].some((src) => src === p || src.startsWith(p + sep))) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(make, 150);
-    });
-    watching.set(dir, { watcher, id, recursive });
-  };
-  const dependencies = (): void => {
-    // リンクの付け替えと実体の編集の両方を拾う。まだない参照先は、書いたパスのまま見張る。
-    for (const p of [...read]) {
-      try { read.add(realpathSync.native(p)); } catch { /* 欠落・不正な参照先も修復を待つ */ }
-    }
-    for (const p of read) {
-      const r = relative(root, p);
-      if (r.startsWith(".." + sep) || isAbsolute(r)) {
-        const dir = dirname(p);
-        look(dir, false);
-        // フォルダ入れ替え用の補助監視に権限がなくても、読める src の表示・監視は続ける
-        try { look(dirname(dir), false); } catch { /* 補助監視は任意 */ }
-      }
-    }
-  };
-  const make = serializedRebuild(async () => {
-    const attempted = new Set<string>();
-    try {
-      const l = await loadDeck(file, loadOpts(a), attempted);
-      read = attempted;
-      dependencies();
-      // 描き直しを知らせる小さなスクリプトを、CSP のハッシュに載せずに足せないので、別の URL（/events）を読むだけの script を外のファイルにする
-      page = (await htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) })).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
-      error = "";
-    } catch (e) {
-      for (const p of attempted) read.add(p);
-      dependencies();
-      error = (e as Error).message;
-    }
-    for (const c of clients) c.write("data: reload\n\n");
-  });
-  look(root, true);
-  await make();
-  const port = Number(one(a, "--port") ?? 8080);
-  const server = createServer((req, res) => {
-    if (req.url === "/events") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-      clients.add(res);
-      req.on("close", () => clients.delete(res));
-    } else if (req.url === "/reload.js") {
-      res.writeHead(200, { "content-type": "text/javascript" });
-      res.end('new EventSource("/events").onmessage = () => location.reload();');
-    } else {
-      res.writeHead(error ? 500 : 200, { "content-type": "text/html; charset=utf-8" });
-      res.end(error ? `<pre>${error.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre><script src="/reload.js"></script>` : page);
-    }
-  });
-  server.listen(port, "127.0.0.1", () => {
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    console.error(`${url} （${file} を見張る）`);
-    if (!a.bools.has("--no-open")) openBrowser(url);
-  });
-}
-
-/** 画面のない環境では開けないので、失敗は捨てる（URL は出してある）。 */
-function openBrowser(url: string): void {
-  const [cmd, args]: [string, string[]] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
-  spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+  const file = resolve(a.pos[1]!);
+  return servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => {
+    const l = await loadDeck(file, loadOpts(a), read);
+    return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) });
+  } });
 }
 
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)

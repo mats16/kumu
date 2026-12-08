@@ -11,7 +11,7 @@ A library that compiles declarative slide JSON into both local SVG and Google Sl
 | `kumu` | Resolves and lays out JSON pages (`slides/v1`), then draws them as SVG, WebP and `index.html`, or builds them in Google Slides. The CLI is `kumu` |
 | `kumu-core` | Shared internals, not published (glyph width tables, Japanese line breaking, BudouX, color contrast, shared text lint rules, round-half-even rounding) |
 
-`kumu-docs` compiles Markdown documents (`doc.md`) into Google Docs, checks the built document, and compares it with the source. Its CLI is `kumu-docs`; it is not yet published to npm. `kumu` runs the same commands (`new`, `build`, `check`, `init`) when the `doc.md` passed to it has `apiVersion: docs/v1` in its front matter ([packages/docs/README.md](https://github.com/mats16/kumu/blob/main/packages/docs/README.md)).
+Docs use a `doc.json` manifest (`apiVersion: "docs/v1"`) with ordered Markdown body files. The same `kumu` CLI lints and renders them locally as WebP or a single HTML viewer, builds them in Google Docs, and checks the built document against the source. `kumu-docs` is an alias for document commands. See the [authoring skill](skills/kumu-docs/SKILL.md) and [compiler architecture](packages/docs-core/README.md).
 
 Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app only needs the library and the JSON. To show a deck that is already compiled, a page imports only `kumu/viewer` (`mountViewer`, `createRenderer`); `kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When building in Google Slides (`new`, `build`, `plan`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
@@ -44,7 +44,7 @@ kumu is used mainly by AI agents (such as Claude Code). How to write, check and 
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | choose a built-in composer (`default`, `sharp`), or write team defaults and company components in a typed `composer.ts` and check them |
-| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.md, build it in Google Docs and check it with `check` |
+| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json, build it in Google Docs and check it with `check` |
 
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # check the JSON and the layout

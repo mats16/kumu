@@ -1,6 +1,6 @@
 // slides/v1（色を使い方の名前で書く）: 見本が期待値（fixtures/slides）と同じ要求になるか、古い名前・古い版を止めるか、raw の昇格が 役割の名前で書くか。
 import { expect, test } from "bun:test";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

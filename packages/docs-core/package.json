@@ -1,0 +1,12 @@
+{
+  "name": "@kumu/docs-core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*"
+  }
+}

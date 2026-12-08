@@ -11,7 +11,7 @@
 | `kumu` | JSON のページ（`slides/v1`）を解いて配置し、SVG・WebP・`index.html` に描くか、Google Slides に組む。CLI は `kumu` |
 | `kumu-core` | 公開しない共通の部分（字幅の表、和文の改行、BudouX、色のコントラスト、偶数への丸め） |
 
-`kumu-docs` は `doc.md`（markdown）を Google Docs に組み、組んだ文書を点検して元の文書と照らす。CLI は `kumu-docs`。npm にはまだ公開しない。頭に `apiVersion: docs/v1` と書いた `doc.md` を渡せば、`kumu` でも同じコマンド（`new`・`build`・`check`・`init`）が動く（[packages/docs/README.md](https://github.com/mats16/kumu/blob/main/packages/docs/README.md)）。
+文書は `doc.json`（`apiVersion: "docs/v1"`）と、順番に並べた Markdown 本文で書く。同じ `kumu` CLI でオフライン lint・WebP 画像・単一 HTML Viewer の出力、Google Docs への組み立てと原稿照合ができる。文書専用の入口 `kumu-docs` も使える。[使い方](skills/kumu-docs/SKILL.md)・[コンパイラの構成](packages/docs-core/README.md)。
 
 手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリと JSON だけで描ける。組んだデッキを見せるだけなら、ページは `kumu/viewer`（`mountViewer`・`createRenderer`）だけを読む。`kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`build`・`plan`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
 
@@ -44,7 +44,7 @@ kumu を使うのは主に AI エージェント（Claude Code など）。書�
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | 組み込みの composer（`default`・`sharp`）の選択や、チームの既定・会社の部品を型付きの `composer.ts` に書いて確かめる |
-| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.md を書き、Google Docs に組んで check で確かめる |
+| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json を書き、Google Docs に組んで check で確かめる |
 
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と配置の点検

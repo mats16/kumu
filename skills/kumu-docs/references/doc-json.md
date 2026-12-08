@@ -1,0 +1,71 @@
+# Document manifest and Markdown body
+
+`doc.json` holds metadata and the ordered list of Markdown files. `kumu schema docs` prints the installed JSON Schema; `--brief` prints the available keys. Markdown files contain only the body, with no YAML manifest.
+
+```json
+{
+  "apiVersion": "docs/v1",
+  "kind": "document",
+  "name": "20261208_Lakebase の導入の検討｜Internal Only",
+  "theme": "standard",
+  "title": "Lakebase の導入の検討",
+  "subtitle": "2026 年 12 月 8 日",
+  "body": ["01-summary.md", "chapters/02-background.md"]
+}
+```
+
+`body: ["body.md"]` keeps a short document together. Multiple files let you edit or reorder chapters separately; their boundaries close Markdown blocks but do not add page breaks. Figure and table numbering continues across all files. Duplicate body paths stop with an error.
+
+`cover: {"lines": ["Title", "Proposal"], "left": "Acme", "logo": "logo.png"}` adds a cover followed by a page break. It cannot be combined with `title` or `subtitle`. A subtitle needs a title. The cover logo is relative to `doc.json`; body images are relative to the Markdown file that names them. Missing paths are also searched in the `--assets` directories.
+
+The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to the copyright footer. `template`, `source`, `omit` and `skeletonOk` support template checks (below).
+
+## Body
+
+| Syntax | What is built |
+|---|---|
+| `#`, `##`, `###` | Headings (H1–H3). Write numbers as text (「1. 要旨」). Go in order from H1 and do not skip levels |
+| Paragraph | Separate with blank lines. You may break lines after 「。」; lines are joined when built (a space is inserted only between alphanumerics) |
+| `**bold**`, `***red bold***` | Bold, and red bold for the key phrase of a conclusion only (once or twice in a document). Links and code can go inside (`***[text](URL)***`) |
+| `[text](URL)`, `` `code` ``, `<br>` | Link, inline code, line break within a paragraph. Escape literal symbols with `\`, such as `\*` |
+| `出典: …` (or `Source: …`) paragraph | Source line under a table or figure (small, supporting color). Add a link to the source |
+| `- `, `1. ` | Bullet and numbered lists. Items indented 2 or more spaces are level 2. Put a normal paragraph between two numbered lists, or the numbering continues |
+| `表: <title> {widths: 30 80 40}` (or `Table:`) followed by a `\|` table | Table with its title above (「表 N　…」). Row 1 is the header row (repeated when the table crosses pages). `widths` are ratios of column widths; the table spans the body width. Line breaks in a cell are `<br>`, a vertical bar is `\|` |
+| `![<title>](<image>){width=150}` | Figure with its title below (「図 N　…」). Width in mm for a body width of 150 mm (scaled if the theme's body is wider); default 120. The image is a path from the folder of the Markdown file, from an `--assets` folder, or a URL (PNG, JPG, GIF) |
+| `図: <title> {width: 120}` (or `Figure:`) followed by ```` ```mermaid ```` | A mermaid diagram as a figure (below). The `図:` line can be omitted (no title) |
+| `> …` | Quote (a customer's words, notes to the writer of a template). A line on the left, supporting color |
+| ```` ``` ```` | Code and commands. Alphanumerics in the monospace font, Japanese in the body font |
+| `\newpage` | Page break (before an appendix, and so on) |
+| `<!-- … -->` | Notes that are not built (the material it was based on, reasons for changes) |
+
+## Notes on numbering, warnings and images
+
+- Figures and tables are numbered in order of appearance. When the body refers to them (「表 1 のとおり」), check the number in `text.md` after building.
+- A `表:` line not followed by a table, and a `図:` line not followed by ```` ```mermaid ````, stay body paragraphs (with a build warning for `表:`).
+- Read each build warning (`警告:` on stderr) and fix the source: the number of column widths does not match the columns, a figure is wider than the body, a mermaid diagram's text would be under 9pt.
+- Google Docs cannot read SVG. An SVG URL is converted to PNG through the public image proxy wsrv.nl, so use it only for public images. Convert a local SVG to PNG yourself.
+
+## mermaid diagrams
+
+Write diagrams that boxes and arrows are enough for (flows, sequences, states) as ```` ```mermaid ```` ([syntax](https://mermaid.js.org/intro/)). The content stays in the Markdown source, so editing and rebuilding changes the diagram too. Architecture diagrams that need icons or logos are better drawn elsewhere (for example as a slide) and placed as an image.
+
+````markdown
+図: 写しの流れ
+```mermaid
+flowchart LR
+  A[(基幹の DB)] -->|数秒| B[Lakebase] --> C[分析]
+```
+````
+
+- The CLI draws a PNG locally with a pinned mermaid-cli through `npx` (needs Node.js; the first run takes a few minutes). Do not send diagram content to outside rendering services.
+- Colors come from the theme (box `PANEL`, border `HEAD`, lines `SUB`, text `TEXT`), the font is the theme's body font, and the text is drawn at the body size. The font must be installed locally; otherwise another Gothic font is used, so check the page images.
+- The PNG is kept in `mermaid/` next to doc.json and reused while the content, colors, font and mermaid-cli version stay the same. To redraw after changing local fonts, delete `mermaid/` and rebuild.
+- Omit the width usually: by default the diagram is as wide as keeps its text at the body size (up to the body width). If shrinking makes the text smaller than 9pt, a warning appears; use `flowchart TB` or split the diagram. Syntax errors stop with the mermaid-cli output.
+
+## Templates
+
+A template is a `doc.json` and its body files, containing H1 sections, example tables, `[company]` placeholders and `> <担当: …>` writer notes.
+
+- `kumu init template/doc.json --out draft` copies the manifest, body files and local images. It checks the destination files before writing: body files must stay inside the template folder, and local images must resolve from the copied Markdown file (or manifest for the cover) without relying on the original folder or `--assets`. URL images remain references. It sets a placeholder `name`, adds `template`, removes `source` and `skeletonOk`, and stops before writing if any output file already exists.
+- `kumu lint draft/doc.json --template template/doc.json` checks the cover, theme, section order, table columns and remaining placeholders. `omit` lists intentionally omitted H1 sections.
+- `kumu check <URL> draft/doc.json --template template/doc.json` also compares the built document. Set `source` to an original Google Docs URL for skeleton comparison; `"skeletonOk": ["section: reason"]` records accepted differences.

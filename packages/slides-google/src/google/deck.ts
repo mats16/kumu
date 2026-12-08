@@ -5,7 +5,7 @@ import type { Metrics } from "@kumu/core/font";
 import { Faces, resolveTextLayout, type SceneDeck } from "@kumu/core/scene";
 import { newRun } from "@kumu/slides-core/layout/helpers";
 import { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
-import type { VirtualFS } from "@kumu/slides-core/read";
+import type { VirtualFS } from "@kumu/core/fs";
 import type { Dict, ThemeContext } from "@kumu/slides-core/theme";
 import { encodeGoogleSlides, type EncodedDeck } from "./encode.ts";
 

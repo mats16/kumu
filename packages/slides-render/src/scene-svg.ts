@@ -213,7 +213,11 @@ function drawLines(
     const by = y + off + l.base, left = x + l.indent;
     const [lx, anchor] = l.align === "CENTER" ? [left + (x + w - left) / 2, "middle"] : l.align === "END" ? [x + w, "end"] : [left, "start"];
     let bul = "";
-    if (l.first && l.bullet) {
+    if (l.first && l.bulletLabel !== undefined) {
+      const family = l.pieces[0]?.fontFamily ?? FONT, weight = l.pieces[0]?.weight ?? 400;
+      opts.fonts?.add(`${family}:${weight}`);
+      bul = `<text x="${num(x + (l.indentFirstLine ?? 0))}" y="${num(by)}" text-anchor="end" font-family="${esc(family)}" font-size="${num(l.big)}" font-weight="${weight}" fill="${l.bulletColor ? hexCss(l.bulletColor) : "#000000"}">${esc(l.bulletLabel)}</text>`;
+    } else if (l.first && l.bullet) {
       const col = l.bulletColor ? hexCss(l.bulletColor) : "#000000";
       bul = `<circle cx="${num(x + (l.indentFirstLine ?? 0) - l.big * 0.32)}" cy="${num(by - l.big * 0.3)}" r="${num(l.big * 0.22)}" fill="${col}"/>`;
     }
@@ -305,7 +309,7 @@ function drawTableNode(node: TableNode<"resolved">, pages: readonly ScenePage[],
   for (const cell of node.cells) {
     const x0 = cx[cell.col]!, y0 = cy[cell.row]!, cw = cx[cell.col + cell.colSpan]! - x0, ch = cy[cell.row + cell.rowSpan]! - y0;
     if (cell.fill) out += `<rect x="${num(x0)}" y="${num(y0)}" width="${num(cw)}" height="${num(ch)}"${fillAttr(cell.fill)}/>`;
-    out += drawLines(cell.lines, cell.textHeight ?? 0, { x: x0 + CELL_X, y: y0 + CELL_Y, w: cw - 2 * CELL_X, h: ch - 2 * CELL_Y }, cell.valign, pages, opts);
+    out += drawLines(cell.lines, cell.textHeight ?? 0, { x: x0 + (node.cellPadX ?? CELL_X), y: y0 + (node.cellPadY ?? CELL_Y), w: cw - 2 * (node.cellPadX ?? CELL_X), h: ch - 2 * (node.cellPadY ?? CELL_Y) }, cell.valign, pages, opts);
   }
   if (node.horizontalBorders) {
     node.horizontalBorders.forEach((row, r) => row.forEach((b, c) => {
@@ -381,7 +385,7 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
         footer: true,
       });
     }
-    if (pageIndex > 0) {
+    if (pageIndex > 0 && deck.pageNumbers !== false) {
       footNodes.push({
         kind: "text",
         id: `${page.id}_n`,

@@ -28,7 +28,7 @@
 
 ```sh
 KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/cli/test/live.test.ts
-KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/docs/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/docs-google/test/live.test.ts
 ```
 
 値はテストで作るスライド・文書の保存先フォルダの ID だけを渡す。`https://drive.google.com/drive/folders/<ID>` の `<ID>` 部分で、URL 全体ではない。未設定時に Drive root を使うことはない。

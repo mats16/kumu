@@ -1,6 +1,6 @@
 // テーマの cornerRadius（角丸の半径）。Python にない記述なので、要求と警告を直接確かめる。
 import { expect, test } from "bun:test";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

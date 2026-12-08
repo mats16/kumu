@@ -29,7 +29,7 @@ import {
   allBold, bandH, bulletIndent, cardGrow, cardH, cardItems, cardPx, cardTop, cellParts, numW,
   specPlain, tableGrid, tableH, textEnvelope, textFrame, type Cell,
 } from "../measure.ts";
-import { defaultFs, type VirtualFS } from "../read.ts";
+import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 import type { ResolvedPage, SpecDeck, SpecSources } from "../spec/files.ts";
 import { draw, type ArrowOptions, type BoxOptions, type CardOptions, type CodeOptions, type DrawCall, type IconOptions, type ImageOptions, type LabelOptions, type NumOptions, type TableOptions, type TextOptions } from "../spec/draw.ts";
 import { rectCross, type Rect } from "../spec/geometry.ts";

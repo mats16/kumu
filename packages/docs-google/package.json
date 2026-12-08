@@ -1,0 +1,14 @@
+{
+  "name": "@kumu/docs-google",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*",
+    "@kumu/google": "workspace:*",
+    "@kumu/docs-core": "workspace:*"
+  }
+}

@@ -13,7 +13,7 @@ import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
 import { sceneDiagnostics } from "../src/html-deck.ts";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { svgToPng } from "@kumu/slides-render/raster";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", theme: "navy" };
 

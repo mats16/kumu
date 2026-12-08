@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { resolveComposer, type Composer } from "../composer.ts";
-import { memoryFs, overlayFs, readJson, type VirtualFS } from "../read.ts";
+import { memoryFs, overlayFs, readJson, type VirtualFS } from "@kumu/core/fs";
 import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
 import { deckContext, type Pages, type ThemeContext } from "../theme.ts";

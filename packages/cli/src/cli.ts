@@ -1,24 +1,35 @@
 #!/usr/bin/env node
-// kumu 統合 CLI。doc.md（先頭に apiVersion: docs/v1）は @kumu/docs へ、それ以外は ./slides.ts（Slides の CLI）へ振り分ける。
+// kumu 統合 CLI。JSON の apiVersion とコマンドで Docs / Slides へ振り分ける。
 import { existsSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
-import { isDoc, main as docsMain } from "@kumu/docs/cli";
+import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
 import { askedHelp, main as slidesMain, parse } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
-  if (argv[0] !== "--version" && askedHelp(argv) === null) {
-    const a = parse(argv);
-    const cmd = a.pos[0];
-    let md: string | undefined;
-    if (cmd === "new" && a.pos.length === 4) md = a.pos[3];
-    if ((cmd === "build" || cmd === "check") && a.pos.length === 3) md = a.pos[2];
-    if (cmd === "init" && a.pos.length === 2) md = a.pos[1];
-    if (md?.endsWith(".md") && existsSync(md)) {
-      if (!isDoc(md)) throw new KumuError(`${md} の頭に apiVersion: docs/v1 がない（文書として組むなら --- で挟んだ頭に書く）`);
-      process.exitCode = await docsMain(argv, client);
+  if (argv[0] === "--version") return slidesMain(argv, client);
+  if (askedHelp(argv) !== null) {
+    const input = argv.find((x) => x.endsWith(".json") && existsSync(x));
+    if (["themes", "export", "check"].includes(argv[0] ?? "") || (argv[0] === "schema" && argv[1] === "docs") || (input && isDoc(input))) {
+      process.exitCode = await docsMain(argv.filter((x) => !(argv[0] === "schema" && x === "docs")), client);
       return;
     }
+    return slidesMain(argv, client);
+  }
+  const a = parse(argv), cmd = a.pos[0];
+  if (cmd === "schema" && ["docs", "slides"].includes(a.pos[1] ?? "")) {
+    const kind = a.pos[1], i = argv.indexOf(kind!);
+    const args = argv.filter((_, index) => index !== i);
+    if (kind === "docs") { process.exitCode = await docsMain(args, client); return; }
+    await slidesMain(args, client); return;
+  }
+  let input: string | undefined;
+  if (["lint", "render", "html", "serve", "init"].includes(cmd ?? "")) input = a.pos[1];
+  else if (cmd === "new") input = a.pos[3];
+  else if (cmd === "build" || cmd === "check") input = a.pos[2];
+  if (input?.endsWith(".md")) throw new KumuError(`${input}: 旧 doc.md は使えない。apiVersion: docs/v1 の doc.json と body の Markdown に分ける`);
+  if (["themes", "export", "check"].includes(cmd ?? "") || (input && existsSync(input) && isDoc(input))) {
+    process.exitCode = await docsMain(argv, client); return;
   }
   await slidesMain(argv, client);
 }

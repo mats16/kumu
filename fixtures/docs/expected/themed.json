@@ -3,46 +3,55 @@
   "name": "試し_米国向け",
   "theme": "letter",
   "title": "Lakebase の導入の検討",
-  "subtitle": "2026 年 12 月 4 日"
+  "subtitle": "2026 年 12 月 4 日",
+  "apiVersion": "docs/v1",
+  "kind": "document"
  },
  "blocks": [
-  [
-   "p",
-   "TITLE",
-   [
+  {
+   "kind": "title",
+   "runs": [
     [
      "Lakebase の導入の検討",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "SUBTITLE",
-   [
+   "origin": {
+    "file": "themed.json",
+    "pointer": "/title"
+   }
+  },
+  {
+   "kind": "subtitle",
+   "runs": [
     [
      "2026 年 12 月 4 日",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "HEADING_1",
-   [
+   "origin": {
+    "file": "themed.json",
+    "pointer": "/title"
+   }
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "runs": [
     [
      "1. Summary",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   "origin": {
+    "file": "themed-body.md",
+    "pointer": "",
+    "line": 1
+   }
+  },
+  {
+   "kind": "paragraph",
+   "runs": [
     [
      "本文の段落です。",
      {}
@@ -69,13 +78,16 @@
      {}
     ]
    ],
-   {
-    "keep": true
-   }
-  ],
-  [
-   "table",
-   [
+   "origin": {
+    "file": "themed-body.md",
+    "pointer": "",
+    "line": 3
+   },
+   "keepWithNext": true
+  },
+  {
+   "kind": "table",
+   "rows": [
     [
      [
       [
@@ -105,19 +117,34 @@
      ]
     ]
    ],
-   "表 1　比べる",
-   null
-  ],
-  [
-   "image",
-   "https://example.com/c.png",
-   "図 1　図",
-   152.4
-  ],
-  [
-   "code",
-   "code"
-  ]
+   "caption": "表 1　比べる",
+   "widths": null,
+   "origin": {
+    "file": "themed-body.md",
+    "pointer": "",
+    "line": 6
+   }
+  },
+  {
+   "kind": "image",
+   "src": "https://example.com/c.png",
+   "caption": "図 1　図",
+   "widthMm": 152.4,
+   "origin": {
+    "file": "themed-body.md",
+    "pointer": "",
+    "line": 10
+   }
+  },
+  {
+   "kind": "code",
+   "text": "code",
+   "origin": {
+    "file": "themed-body.md",
+    "pointer": "",
+    "line": 12
+   }
+  }
  ],
  "warnings": [],
  "batches": [

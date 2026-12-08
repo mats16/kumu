@@ -18,7 +18,7 @@ import { Deck, makeDeck } from "./google/deck.ts";
 import { build, type BuildResult } from "./google/build.ts";
 import { defaultGoogleClient, folderId, GSLIDES, PPTX, SLIDES, trash, upload, type GoogleClient } from "@kumu/google";
 import { deckThemeTools } from "./google/tools.ts";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { cols } from "@kumu/slides-core/measure";
 import {
   createThemeContext, isBlank, loadTheme, numberStyle, numberTransform, placeholders, themeFixed, themeFrom, themeNames, themePages, themeReqs, themeSlots, type Dict, type Theme,

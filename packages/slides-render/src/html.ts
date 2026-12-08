@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { extname, join } from "node:path";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
 import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
-import type { VirtualFS } from "@kumu/slides-core/compile-deck";
+import type { VirtualFS } from "@kumu/core/fs";
 import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, renderScenePageToSvg, type ResolveImage } from "./scene-svg.ts";

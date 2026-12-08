@@ -1,7 +1,7 @@
 // lint（#7）。規則ごとに指摘のページを期待値（fixtures/lint/expected。KUMU_WRITE_FIXTURES=1 で書き直す）と比べる。
 // 見本は正常（fixtures/python/<テーマ>/local.json）と異常（fixtures/lint/cases.json・chapters.json）。字幅の見積もり（metrics なし）で見る。
 import { describe, expect, test } from "bun:test";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/slides.ts";

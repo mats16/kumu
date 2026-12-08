@@ -117,7 +117,9 @@ PyPI・TestPyPI は同じファイル名を上書きできない。単にジョ�
 3. 公開済みのファイルと SHA が一致していれば、未公開の wheel **だけ**を別の空フォルダへコピーする。対象プロジェクトのアップロード権限を持つ人が、`uvx twine upload --repository-url <URL> <未公開フォルダ>/*.whl` で残りを出す。URL は TestPyPI が `https://test.pypi.org/legacy/`、PyPI が `https://upload.pypi.org/legacy/`。これはローカルからの手動復旧なので、GitHub の Trusted Publisher では認証できず、対象索引の API トークンなどの認証が別途必要。
 4. 版別 JSON に 3 つとも同じ SHA で揃ったことを再確認する。`pypi-install` は失敗した `pypi` に依存してスキップされるので、workflow と同じ `uvx`・空の venv の `pip` の点検を 3 つの OS・CPU で行い、対象タグの版が動くことを確認して復旧を記録する。
 
-`kumu-docs`（`packages/docs`）は `private: true` で、パッケージとしては公開しない。中身は、kumu の CLI が頭に `apiVersion: docs/v1` と書いた doc.md を受けたときに読むので、kumu の npm（別のチャンク）・単体バイナリ・wheel に入る。kumu-docs を単独で公開するときは、kumu-docs が読む kumu の `google`（認証・取り直し・Drive）を `kumu-core` に移し、まとめ方（`tools/build_npm.ts`）・公開手順・Trusted Publisher を設定する。
+Docs は非公開の `@kumu/docs-core`（原稿のコンパイル・オフライン lint・ページ分割）と `@kumu/docs-google`（Google Docs・Mermaid CLI）に分かれる。コマンド処理は `packages/cli` にあり、npm の `kumu` と `kumu-docs`、単体バイナリ、wheel にまとめる。内部パッケージを個別には公開しない。
+
+Docs 入力は `doc.json` + Markdown 本文列へ変わった。旧 front matter 付き単一 `doc.md` の互換経路はない。`check` の Google API ダンプは `document.json` になり、`lint` には原稿を渡す（実物は `--document`）。Slides のページハッシュと Google の appProperties キーは変更していない。
 
 ## macOS でのダウンロード
 

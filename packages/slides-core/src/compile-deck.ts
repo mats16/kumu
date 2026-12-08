@@ -5,7 +5,7 @@ import { KumuError } from "@kumu/core/errors";
 import { rootOrigin } from "@kumu/core/origin";
 import { SCENE_FORMAT, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";
 import { compileToSceneDetailed, type DeckInput, type LoadOptions } from "./layout/compile-scene.ts";
-import { FileInputError, memoryFs, overlayFs, trackingFs, type VirtualFS } from "./read.ts";
+import { FileInputError, memoryFs, overlayFs, trackingFs, type VirtualFS } from "@kumu/core/fs";
 
 export { memoryFs, overlayFs, SCENE_FORMAT, trackingFs };
 export type { DeckInput, SceneDeck, SceneDiagnostic, VirtualFS };

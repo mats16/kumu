@@ -15,7 +15,6 @@
   "dependencies": {
     "@jsquash/webp": "^1.5.0",
     "@kumu/core": "workspace:*",
-    "@kumu/slides-core": "workspace:*",
     "@resvg/resvg-wasm": "^2.6.2"
   }
 }

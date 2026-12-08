@@ -55,7 +55,7 @@ export function createRenderer(o: RendererOptions = {}): Renderer {
       assertSceneFormat(deck);
       const pageObj = deck.pages[i] ?? null;
       // 同じオブジェクトを直して渡す場合も、ページの外の変更を見落とさない。書体が変われば（世代）描き直す
-      const key = JSON.stringify([glyphs?.sync() ?? 0, deck.pageSize, deck.copyright, deck.font, deck.mono, deck.footerCopyright, deck.footerPageNumber, deck.pages.map((p) => [p.id, p.pageName]), i, pageObj]);
+      const key = JSON.stringify([glyphs?.sync() ?? 0, deck.pageSize, deck.copyright, deck.font, deck.mono, deck.footerCopyright, deck.footerPageNumber, deck.pageNumbers, deck.pages.map((p) => [p.id, p.pageName]), i, pageObj]);
       const hit = cache.get(key);
       if (hit) {
         cache.delete(key);

@@ -1,6 +1,7 @@
 // 行を engine（scene.ts）で決め、CLI・ブラウザー・Google で同じ行にする（#6）。書体のファイルの字幅、使う字だけの WOFF2、保存したテンプレート。
 import { describe, expect, test } from "bun:test";
 import { nodeFs } from "@kumu/slides-core/read-node";
+import { memoryFs } from "@kumu/slides-core/read";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
 import { GoogleClient } from "@kumu/google";
 import { inspect } from "@kumu/slides-google/google/pages";
 import { deckFonts, imageResolver, toHtml } from "@kumu/slides-render/html";
-import { htmlSlides } from "@kumu/slides-google/html-deck";
+import { htmlLoaded, htmlSlides } from "@kumu/slides-google/html-deck";
 import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "@kumu/slides-render/raster";
 import { Faces, layoutText, weight } from "@kumu/slides-google/scene";
 import { breakLines } from "@kumu/slides-google/engine";
@@ -354,6 +355,18 @@ document.body.append(out);
     ]);
     expect(html).toContain("font-family:'Cascadia Mono'");
     expect(html).not.toContain("font-family:'Roboto Mono'");
+  }, 120_000);
+
+  test("HTML は組むときの VirtualFS の画像を埋め込み、files の上書きも引き継ぐ", async () => {
+    const png = readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png"));
+    const fs = memoryFs({ "/virtual/logo.png": png, "/virtual/override.png": "上書き前" });
+    const input = { apiVersion: "slides/v1", kind: "page", title: "画像", body: ["/virtual/logo.png", "/virtual/override.png"].map((src) => ({ type: "image", src, w: 1 })) };
+    const o = { ...B, fs, files: { "/virtual/override.png": png }, fontsDir: join(ROOT, "tmp/fonts") };
+    const loaded = await loadDeck(input, o);
+    for (const html of [await htmlSlides(input, o), await htmlLoaded(loaded, { fontsDir: o.fontsDir })]) {
+      const data = JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(html)![1]!);
+      for (const path of ["/virtual/logo.png", "/virtual/override.png"]) expect(data.images[path]).toBe(`data:image/png;base64,${png.toString("base64")}`);
+    }
   }, 120_000);
 
   test("HTML は渡した画像を優先して埋め込み、別の呼び出しやディスクの画像と混ざらない", async () => {

@@ -162,3 +162,38 @@ test("fontNeeds は SceneDeck のテキスト・表の書体・太さごとに�
   });
   expect(Object.fromEntries([...need].map(([k, v]) => [k, [...v].sort().join("")]))).toEqual({ "Noto Sans JP:400": "あい", "Roboto:700": "12AB" });
 });
+
+test("全行を強調したコードとコマンドだけの端末も、行を決める太さの書体をそろえる", async () => {
+  const { fontNeeds } = await import("@kumu/slides-render/webfonts");
+  for (const body of [[{ type: "code", code: "hello", highlightLines: [1] }], [{ type: "code", title: "Terminal", code: "$ echo hello" }]]) {
+    const c = await api.compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Code", body }, { copyright: "", logWarnings: false });
+    expect(c.scene).not.toBeNull();
+    const need = fontNeeds(c.scene!);
+    expect(need.has("Cascadia Mono:400")).toBe(true);
+    expect(need.has("Cascadia Mono:700")).toBe(false);
+  }
+});
+
+test("結合した表セルの中を罫線が横切らず、残りの区切りと外枠は描く", async () => {
+  const { renderScenePageToSvg } = await import("@kumu/slides-render/scene-svg");
+  for (const rows of [[["A", "B"], ["C", "D"]], [[{ text: "merged", colspan: 2 }], ["A", "B"]], [[{ text: "merged", rowspan: 2 }, "A"], ["B"]]]) {
+    const c = await api.compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Table", body: [{ type: "table", rows, borders: "grid" }] }, { copyright: "", logWarnings: false });
+    expect(c.scene).not.toBeNull();
+    const svg = renderScenePageToSvg(c.scene!, 0);
+    expect([...svg.matchAll(/<line x1=/g)].length).toBe(typeof rows[0]![0] === "string" ? 12 : 11);
+  }
+});
+
+test("1 ページを描く字幅測定は、ほかのページの数で増えない", async () => {
+  const { renderScenePageToSvg } = await import("@kumu/slides-render/scene-svg");
+  const c = await api.compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Page", body: [{ type: "text", text: "Measured once" }] }, { copyright: "", logWarnings: false });
+  expect(c.scene).not.toBeNull();
+  const counts = [1, 10, 50].map((n) => {
+    let calls = 0;
+    const deck = { ...c.scene!, pages: Array.from({ length: n }, (_, i) => ({ ...c.scene!.pages[0]!, id: `p${i + 1}` })) };
+    renderScenePageToSvg(deck, 0, { glyphs: { glyph: (_c, fam, w) => { calls++; return [fam, 0.5, w]; }, kern: () => 0, vertical: () => [1, 0.2] } });
+    return calls;
+  });
+  expect(counts[0]).toBeGreaterThan(0);
+  expect(counts).toEqual([counts[0], counts[0], counts[0]]);
+});

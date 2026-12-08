@@ -113,3 +113,65 @@ test("frame の外に出る部品は、置く前に止めても、その部品�
   expect(c.scene).toBeNull();
   expect([c.diagnostics[0]?.file, c.diagnostics[0]?.path]).toEqual(["/review/page.json", "/body/0/items/0"]);
 });
+
+test("flow と U 字のコピーも、ノード・辺・札・番号の元の場所を保つ", async () => {
+  const compile = (body: unknown[]) => compileDeck("/review/flow.json", { copyright: "c", logWarnings: false,
+    files: { "/review/flow.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Flow", body }) } });
+  const flow = await compile([{ type: "flow", nodes: [{ id: "a", text: "Alpha" }, { id: "b", text: "Beta" }], edges: [{ from: "a", to: "b", label: "continue", num: 1 }] }]);
+  const u = await compile([{ type: "frame", h: 3, items: [
+    { type: "tag", id: "a", text: "Alpha", x: 0, y: 0, w: 2, h: 0.6 }, { type: "tag", id: "b", text: "Beta", x: 4, y: 0, w: 2, h: 0.6 },
+    { type: "arrow", from: "a.bottom", to: "b.bottom", label: "continue", num: 1 },
+  ] }]);
+  for (const [result, arrow, alpha, beta] of [
+    [flow, "/body/0/edges/0", "/body/0/nodes/0", "/body/0/nodes/1"],
+    [u, "/body/0/items/2", "/body/0/items/0", "/body/0/items/1"],
+  ] as const) {
+    expect(result.scene).not.toBeNull();
+    const texts = new Map<string, string | undefined>(), lines: string[] = [];
+    const walk = (n: import("@kumu/core/scene").SceneNode): void => {
+      if (n.kind === "text") texts.set(n.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(""), n.origin?.pointer);
+      if (n.kind === "line") lines.push(n.origin?.pointer ?? "");
+      if (n.kind === "group") n.children.forEach(walk);
+    };
+    result.scene!.pages[0]!.nodes.forEach(walk);
+    expect([texts.get("Alpha"), texts.get("Beta"), texts.get("continue"), texts.get("1")]).toEqual([alpha, beta, `${arrow}/label`, `${arrow}/num`]);
+    expect(lines).toContain(arrow);
+  }
+  const invalid = await compile([{ type: "flow", nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "missing" }] }]);
+  expect([invalid.diagnostics[0]?.file, invalid.diagnostics[0]?.path]).toEqual(["/review/flow.json", "/body/0/edges/0"]);
+});
+
+test("値の入力を編集して組み直しても、古い場所を使わず、入力自体に場所を残さない", async () => {
+  const { getOrigin } = await import("@kumu/core/origin");
+  const page: { title: string; body: { type: string; text: string | number }[] } = { title: "編集", body: [{ type: "text", text: "A" }, { type: "text", text: "B" }] };
+  const initial = JSON.stringify(page);
+  expect((await compileDeck(page, { copyright: "", logWarnings: false })).scene).not.toBeNull();
+  expect(JSON.stringify(page)).toBe(initial);
+  expect(getOrigin(page)).toBeUndefined();
+  expect(getOrigin(page.body[0])).toBeUndefined();
+  page.body.reverse();
+  page.body[0]!.text = 123;
+  expect((await compileDeck(page, { copyright: "", logWarnings: false })).diagnostics[0]?.path).toBe("/body/0/text");
+  page.body[0] = { type: "text", text: 456 };
+  expect((await compileDeck(page, { copyright: "", logWarnings: false })).diagnostics[0]?.path).toBe("/body/0/text");
+  expect((await compileDeck([page], { copyright: "", logWarnings: false })).diagnostics[0]?.path).toBe("/0/body/0/text");
+});
+
+test("composer の共有テンプレートは呼ぶたびに独立し、別の部品やファイルの場所を残さない", async () => {
+  const { getOrigin } = await import("@kumu/core/origin");
+  const template = { type: "stack" as const, items: [{ type: "text" as const, text: "shared" }] };
+  const composer = defineComposer({ name: "shared-template", components: { shared: { schema: { required: {}, optional: {} }, expand: () => template } } });
+  for (const file of ["/a.json", "/b.json"]) {
+    const c = await compileDeck(file, { copyright: "", logWarnings: false, composer,
+      files: { [file]: JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "共有", body: [{ type: "shared" }, { type: "shared" }] }) } });
+    expect(c.scene).not.toBeNull();
+    const origins: unknown[] = [];
+    const walk = (n: import("@kumu/core/scene").SceneNode): void => {
+      if (n.kind === "text" && n.paragraphs.some((p) => p.runs.some((r) => r.text === "shared"))) origins.push({ file: n.origin?.file, pointer: n.origin?.pointer });
+      if (n.kind === "group") n.children.forEach(walk);
+    };
+    c.scene!.pages[0]!.nodes.forEach(walk);
+    expect(origins).toEqual([{ file, pointer: "/body/0" }, { file, pointer: "/body/1" }]);
+    expect(getOrigin(template.items[0])).toBeUndefined();
+  }
+});

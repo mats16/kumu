@@ -53,5 +53,5 @@ export async function htmlLoaded(l: Loaded, o: Partial<CompileOptions> & { fonts
   const metrics = fontMetrics(fonts);
   const resolved = resolveTextLayout(l.deck.scene!, new Faces(metrics));
   const diagnostics = await sceneDiagnostics(l, metrics, o.copyright ?? "");
-  return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, o.files), title: o.title ?? l.deck.name, diagnostics });
+  return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, l.deck.fs), title: o.title ?? l.deck.name, diagnostics });
 }

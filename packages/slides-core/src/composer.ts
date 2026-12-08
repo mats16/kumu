@@ -1,7 +1,7 @@
 // 組み方（composer）。ページの装飾と JSON の部品を、組む前に組み込みの JSON へ書き換える（skills/kumu-slides-composers/references/api.md）。
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は composer によらない。
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { childOrigin, cloneWithOrigins, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { NO_H, NO_SIZE, ROLE_COLOR_NAMES, type RoleColor } from "./consts.ts";
 import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specLabel, specOk, type ElementJson, type FieldMap, type Fields, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
@@ -284,6 +284,7 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
   const orig = new Map<object, string>();
   if (element) paths(body, `${where}.body[0]`, orig);
   else paths(body, where, orig);
+  const originals = new Set(orig.keys());
   const theme = themeCtx(themeContext);
 
   type Gen = { loc: string; from: string; at: string };
@@ -338,7 +339,7 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       if (!isDict(out) || typeof out.type !== "string")
         throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`, curOrigin);
       if (out === cur) continue;
-      const carried: Obj = { ...out };
+      const carried: Obj = cloneWithOrigins({ ...out }, originals);
       for (const k of GEO) if (has(cur, k) && !has(out, k)) carried[k] = cur[k];
       if (has(cur, "id")) {
         const n = countId(out, cur.id);

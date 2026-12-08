@@ -307,12 +307,14 @@ function drawTableNode(node: TableNode<"resolved">, pages: readonly ScenePage[],
   }
   if (node.horizontalBorders) {
     node.horizontalBorders.forEach((row, r) => row.forEach((b, c) => {
-      if (b) out += `<line x1="${num(cx[c]!)}" y1="${num(cy[r]!)}" x2="${num(cx[c + 1]!)}" y2="${num(cy[r]!)}"${strokeAttrs(b)}/>`;
+      if (b && !node.cells.some((cell) => cell.row < r && r < cell.row + cell.rowSpan && cell.col <= c && c < cell.col + cell.colSpan))
+        out += `<line x1="${num(cx[c]!)}" y1="${num(cy[r]!)}" x2="${num(cx[c + 1]!)}" y2="${num(cy[r]!)}"${strokeAttrs(b)}/>`;
     }));
   }
   if (node.verticalBorders) {
     node.verticalBorders.forEach((row, r) => row.forEach((b, c) => {
-      if (b) out += `<line x1="${num(cx[c]!)}" y1="${num(cy[r]!)}" x2="${num(cx[c]!)}" y2="${num(cy[r + 1]!)}"${strokeAttrs(b)}/>`;
+      if (b && !node.cells.some((cell) => cell.col < c && c < cell.col + cell.colSpan && cell.row <= r && r < cell.row + cell.rowSpan))
+        out += `<line x1="${num(cx[c]!)}" y1="${num(cy[r]!)}" x2="${num(cx[c]!)}" y2="${num(cy[r + 1]!)}"${strokeAttrs(b)}/>`;
     }));
   }
   return out;
@@ -338,19 +340,19 @@ function drawNode(node: SceneNode<"resolved">, pages: readonly ScenePage[], opts
 export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: SceneSvgOptions = {}): string {
   assertSceneFormat(deck);
   const glyphs = opts.glyphs ?? new Faces(opts.metrics ?? [], (m) => opts.warnings?.push(m));
-  const resolved: SceneDeck<"resolved"> = deck.textLayout === "resolved"
-    ? (deck as SceneDeck<"resolved">)
-    : resolveTextLayout(deck, glyphs);
-  const page = resolved.pages[pageIndex];
-  if (!page) return "";
-  const { w, h } = resolved.pageSize;
+  const source = deck.pages[pageIndex];
+  if (!source) return "";
+  const page = deck.textLayout === "resolved"
+    ? (deck as SceneDeck<"resolved">).pages[pageIndex]!
+    : resolveTextLayout({ ...deck, pages: [source] }, glyphs).pages[0]!;
+  const { w, h } = deck.pageSize;
   const pageOrig = page.origin ? rootOrigin(page.origin) : undefined;
   const pageFile = pageOrig?.file;
   const rootAttrs = ` data-kumu-id="${esc(page.id)}"`
     + (pageOrig ? ` data-kumu-path="${esc(pageOrig.pointer)}"` : "")
     + (pageFile !== undefined ? ` data-kumu-file="${esc(pageFile)}"` : "");
   const bg = page.background ? `<rect x="0" y="0" width="${num(w)}" height="${num(h)}"${fillAttr(page.background)}/>` : `<rect x="0" y="0" width="${num(w)}" height="${num(h)}" fill="#ffffff"/>`;
-  const bgNodes = (page.backgroundNodes ?? []).map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+  const bgNodes = (page.backgroundNodes ?? []).map((n) => drawNode(n, deck.pages, opts, pageFile)).join("");
 
   // lowerGroups（表紙・扉の領域など）は本文ノードの背面に回す（SEND_TO_BACK 相当）
   let orderedNodes = [...page.nodes];
@@ -358,22 +360,22 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
     const set = new Set(lg);
     orderedNodes = [...orderedNodes.filter((n) => set.has(n.id)), ...orderedNodes.filter((n) => !set.has(n.id))];
   }
-  const nodes = orderedNodes.map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+  const nodes = orderedNodes.map((n) => drawNode(n, deck.pages, opts, pageFile)).join("");
 
   // フッター（著作権表示＋ページ番号）
   let footerSvg = "";
   if (page.footer !== false) {
     const footCol: ResolvedColor = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
     const footNodes: TextNode<"estimated">[] = [];
-    if (resolved.copyright) {
+    if (deck.copyright) {
       footNodes.push({
         kind: "text",
         id: `${page.id}_copyright`,
-        rect: resolved.footerCopyright ?? DEFAULT_COPYRIGHT_RECT,
+        rect: deck.footerCopyright ?? DEFAULT_COPYRIGHT_RECT,
         valign: "TOP",
-        paragraphs: [{ runs: [{ text: resolved.copyright, fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "START", lineSpacing: 100 }],
+        paragraphs: [{ runs: [{ text: deck.copyright, fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "START", lineSpacing: 100 }],
         lines: undefined,
-        baseStyle: { fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+        baseStyle: { fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
         footer: true,
       });
     }
@@ -381,22 +383,22 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
       footNodes.push({
         kind: "text",
         id: `${page.id}_n`,
-        rect: resolved.footerPageNumber ?? DEFAULT_PAGE_NUM_RECT,
+        rect: deck.footerPageNumber ?? DEFAULT_PAGE_NUM_RECT,
         insetX: 0,
         insetY: 0,
         valign: "TOP",
-        paragraphs: [{ runs: [{ text: String(pageIndex + 1), fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "END", lineSpacing: 100 }],
+        paragraphs: [{ runs: [{ text: String(pageIndex + 1), fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "END", lineSpacing: 100 }],
         lines: undefined,
-        baseStyle: { fontFamily: resolved.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+        baseStyle: { fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
         footer: true,
       });
     }
     if (footNodes.length) {
-      const footResolved = resolveTextLayout({ ...resolved, textLayout: "estimated", pages: [{ ...page, nodes: footNodes, backgroundNodes: undefined, overlayNodes: undefined }] } as unknown as SceneDeck<"estimated">, glyphs);
-      footerSvg = footResolved.pages[0]!.nodes.map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+      const footResolved = resolveTextLayout({ ...deck, textLayout: "estimated", pages: [{ ...page, nodes: footNodes, backgroundNodes: undefined, overlayNodes: undefined }] } as unknown as SceneDeck<"estimated">, glyphs);
+      footerSvg = footResolved.pages[0]!.nodes.map((n) => drawNode(n, deck.pages, opts, pageFile)).join("");
     }
   }
 
-  const overlays = (page.overlayNodes ?? []).map((n) => drawNode(n, resolved.pages, opts, pageFile)).join("");
+  const overlays = (page.overlayNodes ?? []).map((n) => drawNode(n, deck.pages, opts, pageFile)).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(w)} ${num(h)}" width="${num(w)}" height="${num(h)}"${rootAttrs}>${bg}${bgNodes}${nodes}${footerSvg}${overlays}</svg>`;
 }

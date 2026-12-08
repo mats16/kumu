@@ -365,7 +365,7 @@ export class Faces implements Glyphs {
 }
 
 const runDrawSize = (r: TextRun): number => (r.baselineOffset === "SUPERSCRIPT" || r.baselineOffset === "SUBSCRIPT" ? r.fontSize * 0.6 : r.fontSize);
-const runWeight = (r: TextRun): number => (!NO_BOLD.has(r.fontFamily) && r.bold ? 700 : 400);
+export const runWeight = (r: TextRun): number => (!NO_BOLD.has(r.fontFamily) && r.bold ? 700 : 400);
 
 function sameStyle(a: ResolvedPiece, b: ResolvedPiece): boolean {
   return a.fontFamily === b.fontFamily && a.fontSize === b.fontSize && a.drawSize === b.drawSize && a.weight === b.weight

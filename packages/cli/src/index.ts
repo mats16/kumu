@@ -9,6 +9,7 @@ export { defineComposer, QUIET_RULES, type Composer, type Component, type Elemen
 export { createRenderer, type Renderer, type RendererOptions, type RenderedPage, type ResolveIcon, type ResolveImage } from "@kumu/slides-render/renderer";
 export { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 export { htmlSlides } from "@kumu/slides-google/html-deck";
+export { resolveDeckFonts } from "@kumu/slides-render/html";
 export { renderImages, fetchFonts, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
 export { encodeGoogleSlides, fromGooglePresentation, type EncodedDeck, type EncodeOptions } from "@kumu/slides-google/google/encode";
 

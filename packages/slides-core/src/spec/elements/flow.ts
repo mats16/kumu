@@ -1,5 +1,6 @@
 // flow（ノードを段に並べ、矢印でつなぐ図）。
 import { KumuError } from "@kumu/core/errors";
+import { cloneWithOrigins, getOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import { ACCENT_TEXT, ARROW_PAD, GAP, GAP_ARROW, HEAD_IN, INSET, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, SITE, U_GAP } from "../../consts.ts";
 import { boxTextPad, specTextW } from "../../measure.ts";
@@ -20,7 +21,7 @@ export function checkFlow(e: ElementOf<"flow">, loc: string): void {
   (e.nodes as Obj[]).forEach((n, i) => {
     const l = `${loc}（flow）.nodes[${i}]`;
     specCheck(n, FLOW_NODE, l);
-    if (ids.has(n.id)) throw new KumuError(`${l}.id: 「${n.id}」は nodes[${ids.get(n.id)}] と同じ（ノードの id は 1 つずつ違う名前にする）`);
+    if (ids.has(n.id)) throw new KumuError(`${l}.id: 「${n.id}」は nodes[${ids.get(n.id)}] と同じ（ノードの id は 1 つずつ違う名前にする）`, getOrigin(n));
     ids.set(n.id, i);
   });
   const names = [...ids.keys()].join("・");
@@ -30,11 +31,11 @@ export function checkFlow(e: ElementOf<"flow">, loc: string): void {
     const [a, b] = (["from", "to"] as const).map((k) => {
       const v: string = g[k], at = v.lastIndexOf(".");
       const [id, side] = ids.has(v) || at < 0 ? [v, null] : [v.slice(0, at), v.slice(at + 1)];
-      if (!ids.has(id)) throw new KumuError(`${l}.${k}: 「${v}」は nodes の id にない（nodes の id: ${names}。flow の外の部品とつなぐなら、flow の外に arrow を書く）`);
-      if (side !== null && !has(SITE, side)) throw new KumuError(`${l}.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`);
+      if (!ids.has(id)) throw new KumuError(`${l}.${k}: 「${v}」は nodes の id にない（nodes の id: ${names}。flow の外の部品とつなぐなら、flow の外に arrow を書く）`, getOrigin(g));
+      if (side !== null && !has(SITE, side)) throw new KumuError(`${l}.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`, getOrigin(g));
       return id;
     });
-    if (a === b) throw new KumuError(`${l}: from と to が同じノード「${a}」（自分へ戻る矢印は引けない）`);
+    if (a === b) throw new KumuError(`${l}: from と to が同じノード「${a}」（自分へ戻る矢印は引けない）`, getOrigin(g));
   });
 }
 
@@ -56,7 +57,7 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
   for (let n = 0; n < nodes.length; n++) ends.forEach(([[a], [b]], k) => { if (!back.has(k)) rank[b] = Math.max(rank[b]!, rank[a]! + 1); });
   const nr = Math.max(...rank) + 1;
   const cols = Array.from({ length: nr }, (_, r) => nodes.flatMap((_, i) => (rank[i] === r ? [i] : [])));
-  const labelW = (g: FlowEdge): number => specTextW(specMd(g.label!, ACCENT_TEXT, loc), 11, false, false, sp.metrics) + 0.06;
+  const labelW = (g: FlowEdge): number => sp.within(getOrigin(g), () => specTextW(specMd(g.label!, ACCENT_TEXT, loc), 11, false, false, sp.metrics) + 0.06);
   const route = ends.map(([[a, sa], [b, sb]], k): string => {
     if (sa || sb) return sa === sb ? sa! : "sided";
     const horizontalLabel = has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide);
@@ -81,8 +82,8 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
   const room = (side: string): number => sum(edges.map((g, k) => (route[k] === side ? U_GAP + (has(g, "num") ? rad : 0)
     + (has(g, "label") ? labelW(g) + 2 * LABEL_GAP : 0) : 0)));
   const cw = (w - sum(gaps) - room("left") - room("right")) / nr;
-  const tags: ElementOf<"tag">[] = nodes.map((n) => ({ type: "tag", ...n }));
-  tags.forEach((t, i) => {
+  const tags: ElementOf<"tag">[] = nodes.map((n) => Object.assign(cloneWithOrigins(n), { type: "tag" as const }));
+  tags.forEach((t, i) => sp.within(getOrigin(t), () => {
     const size = t.fontSize ?? 11, parts = specMd(t.text, ACCENT_TEXT, `${loc}.nodes[${i}]`);
     const center = (t.align ?? "center") === "center", shape: string | undefined = t.shape;
     const pad = center || shape === "ellipse" ? INSET : boxTextPad(parts, size, t.padding ?? null);
@@ -92,7 +93,7 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
     if (need > cw + 0.01)
       throw new KumuError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
         + "文を短くするか、<br> で行を分けるか、flow を 2 つに分ける");
-  });
+  }));
   const rh = cols.map((c) => Math.max(...c.map((i) => sp.measure(tags[i]!, cw, `${loc}.nodes[${i}]`))));
   const ch = cols.map((c, r) => c.length * rh[r]! + GAP * (c.length - 1));
   const body = Math.max(...ch);
@@ -110,7 +111,8 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
   const arrows = edges.map((g, k) => {
     const [[ai, sa], [bi, sb]] = ends[k]!;
     // flow の外の id で辺の意味が変わらないよう、解いた両端をそのまま渡す。
-    const a: ElementOf<"arrow"> = { type: "arrow", ...g, _ends: [[nodes[ai]!.id, sa], [nodes[bi]!.id, sb]] };
+    const a: ElementOf<"arrow"> = Object.assign(cloneWithOrigins(g), { type: "arrow" as const });
+    a._ends = [[nodes[ai]!.id, sa], [nodes[bi]!.id, sb]];
     if (!sa && !sb && (route[k] === "bottom" || route[k] === "top")) a._ends!.forEach((p) => p[1] = route[k]!);
     else if (route[k] === "next") a.route = "bent"; // 中央がそろえば link がまっすぐ引く
     else if (route[k]!.startsWith("around-")) {

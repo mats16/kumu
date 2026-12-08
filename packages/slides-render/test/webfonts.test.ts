@@ -75,6 +75,11 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   const drawn = r.renderPage(bold, 0);
   check(drawn.warnings.length === 0 && drawn.svg !== draft.svg, "書体の行で描き直す");
 
+  const mono = box("echo hello", { fontFamily: "Cascadia Mono", bold: true });
+  check(Object.keys(await r.ready(mono)).length === 0, "全行を強調したコードの書体をそろえる");
+  check(r.renderPage(mono, 0).warnings.length === 0, "全行を強調したコードも ready のあとに見積もりへ戻らない");
+  check(links("Cascadia Mono:400").length === 1 && links("Cascadia Mono:700").length === 0, "測るのと同じ太さだけをそろえる");
+
   // 正の kern が続く行（「バン」は +50）も、収めた行の字は枠からはみ出さない（行に収めるかを送り幅 + 正の kern で決める）
   const kana = box("バンパン".repeat(16) + " (j[j(j[j fVfY".repeat(4), { fontFamily: "Noto Sans JP" });
   await r.ready(kana);
@@ -188,7 +193,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
 }
 
 test.skipIf(!existsSync(CHROME))("書体をそろえる: 同時に起動した viewer で <link> を分け合い、CSS の遅れ・失敗・字の追加・ページの書体を扱う", async () => {
-  const fonts = await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP"]);
+  const fonts = await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP", "Cascadia Mono"]);
   const file = Object.fromEntries(fonts.map((f) => [`${f.family.replace(/ /g, "")}-${f.weight}.ttf`, f.data]));
   const entry = join(mkdtempSync(join(tmpdir(), "kumu-webfonts-")), "entry.ts");
   writeFileSync(entry, `export { createRenderer } from ${JSON.stringify(join(SRC, "renderer.ts"))};\nexport { mountViewer } from ${JSON.stringify(join(SRC, "viewer.ts"))};\nexport { DomGlyphs } from ${JSON.stringify(join(SRC, "webfonts.ts"))};\n`);

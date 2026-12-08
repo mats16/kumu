@@ -15,6 +15,7 @@ import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixel
 import { toSvg, type Presentation, type ResolveImage, type TextFrame } from "@kumu/slides-google/svg";
 import type { SceneDeck } from "@kumu/core/scene";
 import { fromGooglePresentation } from "@kumu/slides-google/google/encode";
+import { COMPARE_OPTIONS, COMPARE_SOURCES } from "../../../tools/compare_samples.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const EXPECTED = join(ROOT, "fixtures/compare/expected.json");
@@ -242,15 +243,10 @@ try {
 // notes の cause: svg は手元の SVG、google は Google の挙動への合わせ込み、engine は共通の engine
 type Page = { small: number; medium: number; large: number; structure: string[]; notes?: { cause: string; note: string }[] };
 const expected: { tolerance: number; [deck: string]: unknown } = JSON.parse(readFileSync(EXPECTED, "utf8"));
-// badges のほかの保存した Google の画像は、前の版の kumu がデッキの name の末尾（｜Internal Only）をフッターに付けて組んだもの。同じフッターの文字で比べる（画像を撮り直したら "© Example" に戻す）
-const SHOT_COPYRIGHT = "© Example｜Internal Only";
+const SHOT_COPYRIGHT = COMPARE_OPTIONS.copyright;
 // 見本の名前 → 組む deck.json と、テーマ（fixtures/compare/<名前> に Google の画像）
-const SOURCES: Record<string, [string, object]> = {
-  parity: ["parity/deck.json", {}],
-  samples: ["samples/deck.json", {}],
-  "parity-white": ["parity/deck_themes.json", { theme: "white" }],
-  "parity-blue": ["parity/deck_themes.json", { theme: "blue" }],
-  "parity-layouts": ["parity/deck_layouts.json", { themeFiles: [join(ROOT, "fixtures/parity/themes/layouts.json")] }], // 版面・装飾の画像（docs/slides-layouts.md）
+const SOURCES: typeof COMPARE_SOURCES = {
+  ...COMPARE_SOURCES,
   badges: ["parity/deck_badges.json", { copyright: "© Example" }], // ページの右上の札（2026-12-07 に今の版で組んだ）
 };
 const decks: Record<string, Presentation & { images: string[]; scene: SceneDeck }> = {};
@@ -262,7 +258,7 @@ const imagesOf = async (p: Presentation & { images: string[]; scene: SceneDeck }
 const load = async (name: string) => {
   if (!decks[name]) {
     const [file, more] = SOURCES[name]!;
-    const l = await loadDeck(join(ROOT, "fixtures", file), { copyright: SHOT_COPYRIGHT, company: "Example", assetsDirs: [join(ROOT, "fixtures/assets")], ...more });
+    const l = await loadDeck(join(ROOT, "fixtures", file), { ...COMPARE_OPTIONS, ...more });
     const p = presentationOf(l) as Presentation;
     decks[name] = Object.assign(p, { images: l.deck.images, scene: l.deck.scene! });
   }

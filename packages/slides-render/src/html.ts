@@ -3,10 +3,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { extname, join } from "node:path";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
 import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
-import type { CompileOptions } from "@kumu/slides-core/compile-deck";
+import type { VirtualFS } from "@kumu/slides-core/compile-deck";
 import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, renderScenePageToSvg, type ResolveImage } from "./scene-svg.ts";
@@ -66,16 +66,15 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml" };
 
 /** SceneDeck が参照するローカル画像と URL（Iconify PNG 含む）を data: URL に解決する。 */
-export async function imageResolver(deck: SceneDeck, files: CompileOptions["files"] = {}): Promise<ResolveImage> {
+export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }): Promise<ResolveImage> {
   const map = new Map<string, string>();
-  const supplied = new Map(Object.entries(files).map(([path, data]) => [resolve(path), data]));
   await Promise.all([...sceneImageRefs(deck)].map(async (ref) => {
     try {
       if (/^https?:\/\//.test(ref)) {
         const r = await fetch(ref);
         if (r.ok) map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`);
       } else {
-        const data = supplied.get(resolve(ref)) ?? readFileSync(ref);
+        const data = fs.readBytes(ref);
         map.set(ref, `data:${MIME[extname(ref).toLowerCase()] ?? "image/png"};base64,${Buffer.from(data).toString("base64")}`);
       }
     } catch {

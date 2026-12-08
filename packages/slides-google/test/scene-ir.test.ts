@@ -117,3 +117,28 @@ test("全 fixture デッキ（122 ページ）で SceneBuilder → resolveTextLa
   }
   expect(total).toBe(122);
 });
+
+test("Google から読むページは、マスター・レイアウトの背景と図形を継承し、プレースホルダーは重ねない", () => {
+  const fill = (color: object) => ({ solidFill: { color } });
+  const logo = (id: string) => ({ objectId: id, size: { width: { magnitude: 100, unit: "PT" }, height: { magnitude: 50, unit: "PT" } },
+    transform: { scaleX: 1, scaleY: 1, unit: "PT" }, shape: { shapeType: "RECTANGLE", shapeProperties: { shapeBackgroundFill: fill({ themeColor: "ACCENT1" }) } } });
+  const master = { objectId: "master", pageProperties: { pageBackgroundFill: fill({ rgbColor: { red: 1 } }), colorScheme: { colors: [{ type: "ACCENT1", color: { green: 1 } }] } },
+    pageElements: [logo("logo"), { ...logo("placeholder"), shape: { ...logo("placeholder").shape, placeholder: { type: "TITLE" } } }] };
+  const scene = fromGooglePresentation({ masters: [master, { ...master, objectId: "other", pageProperties: { pageBackgroundFill: fill({ rgbColor: { red: 1, blue: 1 } }) } }],
+    layouts: [{ objectId: "plain", layoutProperties: { masterObjectId: "master" } },
+      { objectId: "override", layoutProperties: { masterObjectId: "master" }, pageProperties: { pageBackgroundFill: fill({ rgbColor: { blue: 1 } }), colorScheme: { colors: [{ type: "ACCENT1", color: { red: 1, green: 1 } }] } }, pageElements: [logo("layout_logo")] }],
+    slides: [{ objectId: "s1", slideProperties: { layoutObjectId: "plain" }, pageElements: [logo("s1_logo")] },
+      { objectId: "s2", slideProperties: { layoutObjectId: "override" }, pageProperties: { pageBackgroundFill: { propertyState: "INHERIT" } } },
+      { objectId: "s3", slideProperties: { layoutObjectId: "plain" }, pageProperties: { pageBackgroundFill: { propertyState: "NOT_RENDERED" } } },
+      { objectId: "s4", slideProperties: { masterObjectId: "other" } }] });
+  expect(scene.pages.map((p) => p.background?.hex)).toEqual(["FF0000", "0000FF", undefined, "FF00FF"]);
+  expect(scene.pages[0]!.backgroundNodes?.map((n) => n.id)).toEqual(["s1@logo"]);
+  expect(scene.pages[1]!.backgroundNodes?.map((n) => n.id)).toEqual(["s2@logo", "s2@layout_logo"]);
+  expect(scene.pages[1]!.backgroundNodes?.map((n) => n.kind === "shape" ? n.fill?.hex : undefined)).toEqual(["FFFF00", "FFFF00"]);
+  const ids = scene.pages.flatMap((p) => [...(p.backgroundNodes ?? []), ...p.nodes].map((n) => n.id));
+  expect(new Set(ids).size).toBe(ids.length);
+  const svg = renderScenePageToSvg(scene, 0);
+  expect(svg).toContain('fill="#ff0000"');
+  expect(svg).toContain('fill="#00ff00"');
+  expect(svg.indexOf('data-kumu-id="s1@logo"')).toBeLessThan(svg.indexOf('data-kumu-id="s1_logo"'));
+});

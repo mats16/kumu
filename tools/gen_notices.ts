@@ -413,7 +413,7 @@ async function bun(): Promise<string> {
     "   tinycc も変えるときは、写しを別の絶対パスに展開し、Bun のルートで `git -C <tinycc の絶対パス> apply <Bun の絶対パス>/patches/tinycc/tcc.h.patch` を適用してから変更する。",
     "   `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<tinycc の絶対パス>` で組む。local-deps は手元の変更を取得し直さずに使い、自動パッチを省くので上の適用が要る。",
     `2. 同じ版の kumu のソース（${repoUrl} の v<版> のタグ）で \`bun install --frozen-lockfile\` し、`,
-    "   `bun build --compile --compile-executable-path <組んだ bun> packages/cli/src/slides.ts --outfile kumu` を走らせる。",
+    "   `bun build --compile --compile-executable-path <組んだ bun> packages/cli/src/cli.ts --outfile kumu` を走らせる。",
     "   `--compile-executable-path` に渡した実行ファイルが、そのまま kumu に入る（渡さずに、組んだ bun で同じ OS・CPU 向けに `--compile` しても、その bun が入る）。",
     "3. `sh tools/smoke_bin.sh ./kumu` で動くことを確かめる。",
     "",

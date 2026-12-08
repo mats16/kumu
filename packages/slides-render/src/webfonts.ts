@@ -2,7 +2,7 @@
 // 書体のファイルを読まないので、ブラウザー向けのまとめに TTF を読む処理も、字幅・kern の表も要らない（docs/rendering.md の「ブラウザーの字幅と書体」）。
 import { FONT, MONO_EM } from "@kumu/core/brand";
 import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
-import type { Glyphs, SceneDeck, SceneNode, TextParagraph } from "@kumu/core/scene";
+import { runWeight, type Glyphs, type SceneDeck, type SceneNode, type TextParagraph } from "@kumu/core/scene";
 import { emWidth } from "@kumu/core/text";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -50,7 +50,7 @@ export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
   };
   const walkParas = (ps: readonly TextParagraph[]): void => {
     for (const p of ps) {
-      for (const r of p.runs) add(r.fontFamily || FONT, r.bold ? 700 : 400, r.text);
+      for (const r of p.runs) add(r.fontFamily || FONT, runWeight(r), r.text);
     }
   };
   const walkNode = (n: SceneNode): void => {

@@ -433,6 +433,10 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 
 /** Pass 1（Load）→ Pass 2（Compose）。元の入力・書き換えたページ・章・場所の対応を組版へ渡す。 */
 export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv): (d: SpecDeck) => string[] {
+  if (typeof src !== "string") {
+    src = cloneWithOrigins(src);
+    attachOrigins(src);
+  }
   const rawPages: { spec: SpecFile; sources: SpecSources; file?: string; base?: string; identity?: FileIdentity; baseIdentity?: FileIdentity }[] = [];
   // 同じ版面と同じ章の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();

@@ -1,6 +1,6 @@
 // arrow（矢印）: id か点の両端を結ぶ線、折れ線、U 字、番号の丸と札。
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, getOrigin, setOrigin } from "@kumu/core/origin";
+import { childOrigin, cloneWithOrigins, getOrigin, setOrigin } from "@kumu/core/origin";
 import { ACCENT_TEXT, ARROW_PAD, HEAD_IN, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, OUTLINE, SITE, U_GAP, type RoleColor } from "../../consts.ts";
 import { specTextW } from "../../measure.ts";
 import { dist, partly, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "../geometry.ts";
@@ -237,7 +237,7 @@ export function uTurn(sp: SpecPage, e: ElementOf<"arrow">, loc: string, fa: stri
   };
   if (Math.abs(flat ? p1[0] - p2[0] : p1[1] - p2[1]) < 0.01)
     throw new KumuError(`${loc}（arrow）: 両端の点が辺に沿って同じ位置なので、U 字にならない（両端の箱を辺に沿ってずらすか、向き合う辺にする）`);
-  if (has(e, "label")) e = { ...e, labelSide: e.labelSide ?? (side as Side) }; // 札は既定で U 字の外
+  if (has(e, "label")) e = Object.assign(cloneWithOrigins(e), { labelSide: e.labelSide ?? (side as Side) }); // 札は既定で U 字の外
   const ends = new Set([sp.idLoc.get(fa), sp.idLoc.get(fb)]);
   const grow = (r: Rect, m: number): Rect => [r[0] - m, r[1] - m, r[2] + 2 * m, r[3] + 2 * m];
   const solids = sp.solids().filter(([l]) => !ends.has(l)).map(([l, , r]) => [l, r] as [string, Rect]);

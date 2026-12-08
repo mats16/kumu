@@ -19,9 +19,9 @@ description: Tune the local rendering (scene-svg.ts, scene.ts) so the SVG matche
 # 見本ごとの large の差の合計（基準の値）
 jq -r 'to_entries[] | select(.value|type=="object") | "\(.key) \([.value[].large]|add*100|.*100|round/100)%"' fixtures/compare/expected.json
 # ページごとの差と、Google・手元・差を並べた画像（tmp/cmp/compare-p-NN.webp）
-bun .agents/skills/tune-svg-google/compare_pages.ts parity --pages 4 --out tmp/cmp
+bun packages/slides-google/tools/compare_pages.ts parity --pages 4 --out tmp/cmp
 # 文字を行の単位で比べる（改行・行の位置・字の比と、文字の外の画素の割合。large だけ）
-bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
+bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
 ```
 
 - `compare_pages.ts` は `compare.test.ts` と同じ読み方（見本ごとのテーマ・テンプレート・assets）で比べる。見本は 5 つの名前、`--size` は既定で large。CLI の `kumu compare --google` でも測れるが、テーマを渡す引数がなく white・blue を測れない。
@@ -54,7 +54,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 2. 直す値を 1 つだけ変える。候補が数値なら 3〜5 個の値を試す（rendering.md の行の高さとベースラインの表のように）。試すたびに全見本の large を測る（字の位置・行を直すときは `--text` も付け、`dx`・`dy` の中央値と行の差の数を記録する）。試行中は `expected.json` を書き換えない。
    ```sh
    for sample in parity samples parity-white parity-blue parity-layouts; do
-     bun .agents/skills/tune-svg-google/compare_pages.ts "$sample"
+     bun packages/slides-google/tools/compare_pages.ts "$sample"
    done
    ```
 3. 各候補のページごとの差と合計を記録し、作業前の値（`"$tuning_baseline"`）と比べる。1 ページだけでなく、**全見本の large の合計**がいちばん小さい値を選ぶ。直したいページが減っても、ほかのページが増える値は取らない。選ばなかった候補は、自分が変えたコードの値だけを戻す。fixture を `git checkout` で戻さない。
@@ -78,7 +78,7 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 ## 4. 手元の 3 つの経路を確かめる
 
 - CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。scene の値を変えたら `bun test packages/cli/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
-- `scene.ts`・`svg.ts`・`renderer.ts`・`viewer.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`scene.ts` も `svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-google/test/render.test.ts -t viewer.gen.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
+- `scene.ts`・`svg.ts`・`renderer.ts`・`viewer.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`scene.ts` も `svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-render/test/viewer-gen.test.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
 - ブラウザーでの幅を見るときは `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` を足し、`drift`（Chrome と engine の行の幅の差、pt）を見る。
 
 ## 5. Google 側を取り直すとき

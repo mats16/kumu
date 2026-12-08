@@ -688,7 +688,7 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   };
 
-  const toParagraphs = (text: Dict | undefined): TextParagraph[] => {
+  const toParagraphs = (text: Dict | undefined, sch: Record<string, string>): TextParagraph[] => {
     const out: TextParagraph[] = [];
     for (const te of text?.textElements ?? []) {
       if (te.paragraphMarker) {
@@ -732,13 +732,13 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
     return out;
   };
 
-  const toNodes = (els: Dict[], parent: Mat): SceneNode<"estimated">[] => {
+  const toNodes = (els: Dict[], parent: Mat, sch: Record<string, string>, prefix = ""): SceneNode<"estimated">[] => {
     const out: SceneNode<"estimated">[] = [];
     for (const e of els) {
       const m = mul(parent, mat(e.transform));
-      const id = String(e.objectId ?? "");
+      const id = prefix + String(e.objectId ?? "");
       if (e.elementGroup) {
-        const children = toNodes(e.elementGroup.children ?? [], m);
+        const children = toNodes(e.elementGroup.children ?? [], m, sch, prefix);
         out.push({ kind: "group", id, children });
         continue;
       }
@@ -762,7 +762,7 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
             rect,
             valign: props.contentAlignment ?? "TOP",
             shapeType,
-            paragraphs: toParagraphs(e.shape.text),
+            paragraphs: toParagraphs(e.shape.text, sch),
             lines: undefined,
             ...(e.shape.placeholder?.type === "SLIDE_NUMBER" ? { placeholder: "SLIDE_NUMBER" as const } : {}),
           });
@@ -778,8 +778,8 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
             lineType: e.line.lineType,
             color: col, width: ptOf(lp.weight) || 1, dash: lp.dashStyle,
             startArrow: lp.startArrow, endArrow: lp.endArrow,
-            ...(lp.startConnection ? { startConnection: { nodeId: lp.startConnection.connectedObjectId, site: lp.startConnection.connectionSiteIndex } } : {}),
-            ...(lp.endConnection ? { endConnection: { nodeId: lp.endConnection.connectedObjectId, site: lp.endConnection.connectionSiteIndex } } : {}),
+            ...(lp.startConnection ? { startConnection: { nodeId: prefix + lp.startConnection.connectedObjectId, site: lp.startConnection.connectionSiteIndex } } : {}),
+            ...(lp.endConnection ? { endConnection: { nodeId: prefix + lp.endConnection.connectedObjectId, site: lp.endConnection.connectionSiteIndex } } : {}),
           });
         }
       } else if (e.image) {
@@ -798,7 +798,7 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
             row: loc.rowIndex ?? ri, col: loc.columnIndex ?? ci, rowSpan: c.rowSpan ?? 1, colSpan: c.columnSpan ?? 1,
             ...(sf ? { fill: resolveGoogleColor(sf.color, sch, sf.alpha) } : {}),
             valign: c.tableCellProperties?.contentAlignment ?? "TOP",
-            paragraphs: toParagraphs(c.text), lines: undefined,
+            paragraphs: toParagraphs(c.text, sch), lines: undefined,
           });
         }));
         const border = (b: Dict | undefined): TableBorder | null => {
@@ -819,19 +819,33 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
   };
 
   const pages: ScenePage<"estimated">[] = (p.slides ?? []).map((s: Dict, idx: number) => {
-    const bgFill = s.pageProperties?.pageBackgroundFill?.solidFill;
-    const background = bgFill ? resolveGoogleColor(bgFill.color, sch, bgFill.alpha) : undefined;
+    const id = String(s.objectId ?? `p${idx + 1}`);
+    const props = s.slideProperties ?? {};
+    const layout = (p.layouts ?? []).find((l: Dict) => l.objectId === props.layoutObjectId);
+    const master = (p.masters ?? []).find((m: Dict) => m.objectId === (props.masterObjectId ?? layout?.layoutProperties?.masterObjectId)) ?? p.masters?.[0];
+    const colors = { ...sch };
+    for (const pg of [master, layout, s]) if (pg) Object.assign(colors, schemeOf({ masters: [pg] }));
+    let background: ResolvedColor | undefined;
+    for (const pg of [s, layout, master]) {
+      const fill = pg?.pageProperties?.pageBackgroundFill;
+      if (!fill || fill.propertyState === "INHERIT") continue;
+      if (fill.propertyState !== "NOT_RENDERED" && fill.solidFill)
+        background = resolveGoogleColor(fill.solidFill.color, colors, fill.solidFill.alpha);
+      break;
+    }
+    const under = [master, layout].flatMap((pg) => (pg?.pageElements ?? []).filter((e: Dict) => !e.shape?.placeholder));
     const notesId = s.slideProperties?.notesPage?.notesProperties?.speakerNotesObjectId;
     const notesEl = (s.slideProperties?.notesPage?.pageElements ?? []).find((e: Dict) => e.objectId === notesId);
     const notes = (notesEl?.shape?.text?.textElements ?? []).map((te: Dict) => te.textRun?.content ?? "").join("").replace(/\n$/, "");
     // Google のデッキはフッターを要素として持つので、描く側で足さない
     return {
-      id: String(s.objectId ?? `p${idx + 1}`),
+      id,
       pageLayout: "page",
       background,
       footer: false,
       notes,
-      nodes: toNodes(s.pageElements ?? [], ID),
+      backgroundNodes: toNodes(under, ID, colors, `${id}@`),
+      nodes: toNodes(s.pageElements ?? [], ID, colors),
     };
   });
 

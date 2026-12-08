@@ -56,19 +56,20 @@ export function setOrigin(value: unknown, origin: SourceOrigin): void {
   if (value && typeof value === "object") NODE_ORIGINS.set(value, origin);
 }
 
-/** SourceOrigin を引き継ぎながら JSON 値をディープクローンする。 */
-export function cloneWithOrigins<T>(value: T): T {
+/** SourceOrigin を引き継ぎながら JSON 値をディープクローンする。preserve のノードは、元の部品を包む展開の同一性を保つ。 */
+export function cloneWithOrigins<T>(value: T, preserve?: ReadonlySet<object>): T {
   if (!value || typeof value !== "object") return value;
+  if (preserve?.has(value)) return value;
   const origin = NODE_ORIGINS.get(value);
   if (Array.isArray(value)) {
-    const out = value.map((x) => cloneWithOrigins(x));
+    const out = value.map((x) => cloneWithOrigins(x, preserve));
     if (origin) NODE_ORIGINS.set(out, origin);
     return out as T;
   }
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (k === "__proto__") Object.defineProperty(out, k, { value: cloneWithOrigins(v), enumerable: true, writable: true, configurable: true });
-    else out[k] = cloneWithOrigins(v);
+    if (k === "__proto__") Object.defineProperty(out, k, { value: cloneWithOrigins(v, preserve), enumerable: true, writable: true, configurable: true });
+    else out[k] = cloneWithOrigins(v, preserve);
   }
   if (origin) NODE_ORIGINS.set(out, origin);
   return out as T;

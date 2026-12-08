@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, relative } from "node:path";
-import { GoogleClient, SLIDES } from "@kumu/google";
+import { DRIVE, GoogleClient, SLIDES } from "@kumu/google";
 import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
 import { fixLines } from "@kumu/slides-google/html-deck";
 import { pagesOf } from "@kumu/slides-google/google/build";
@@ -46,6 +46,58 @@ for (const source of ["path", "parent", "inline"] as const) test(`CLI の render
   expect((await cli(["lint", file])).slides).toBe(1);
   const out = await cli(["render", file, "--out", join(folder, "render"), "--size", "small"]);
   expect(out.rendered).toHaveLength(1);
+});
+
+for (const marker of ["navy", "inline", null]) test(`保存済みテーマ ${marker ?? "目印なし"} と異なる未解決の名前は Google の値で代用しない`, async () => {
+  delete process.env.KUMU_THEME_DIR;
+  const folder = join(dir, `missing-${marker}`), file = join(folder, "deck.json");
+  mkdirSync(folder);
+  write(join(folder, "p.json"), page);
+  write(file, deck({ theme_name: "missing-brand" }));
+  const calls: string[] = [];
+  const client = new GoogleClient({ token: "t", sleep: async () => {}, fetch: async (url, init) => {
+    calls.push(`${init.method ?? "GET"} ${url}`);
+    return Response.json({ masters: [{ pageElements: marker ? [{ description: `kumu theme=${marker}` }] : [] }], layouts: [], slides: [] });
+  } });
+  for (const args of [["plan", "pid", file], ["build", "pid", file], ["lint", file, "--presentation", "pid"],
+    ["compare", file, "--presentation", "pid", "--out", join(folder, "compare")]]) {
+    calls.length = 0;
+    await expect(cli(args, client)).rejects.toMatchObject({ name: "KumuError",
+      message: expect.stringContaining("テーマ missing-brand のファイルがない"), origin: { file, pointer: "/theme_name" } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toStartWith(`GET ${SLIDES}/pid`);
+  }
+});
+
+test("保存済みと同名または指定省略なら再利用でき、別名の定義を渡すか組み込み名に直せば再試行できる", async () => {
+  delete process.env.KUMU_THEME_DIR;
+  const folder = join(dir, "saved-name"), file = join(folder, "deck.json");
+  mkdirSync(folder);
+  write(join(folder, "p.json"), page);
+  write(file, deck({ theme_name: "navy" }));
+  const loaded = await loadDeck(file, { copyright: "© Example" });
+  await fixLines(fonts, loaded);
+  const [, hashes] = pagesOf(loaded.deck, loaded.requests), saved = presentationOf(loaded);
+  saved.slides[0].objectId += `k${pageKey("p")}h${hashes[loaded.deck.slides[0]!]}`;
+  const google = structuredClone(saved);
+  for (const p of [...google.masters, ...google.layouts])
+    for (const e of p.pageElements ?? []) if (e.description) e.description = e.description.replace("kumu theme=navy", "kumu theme=saved-brand");
+  const client = new GoogleClient({ token: "t", sleep: async () => {}, fetch: async (url, init) => {
+    expect(init.method ?? "GET").toBe("GET");
+    if (url.startsWith(SLIDES)) return Response.json(google);
+    if (url.startsWith(DRIVE)) return Response.json({});
+    throw new Error(`知らない呼び出し: ${url}`);
+  } });
+  for (const selection of [{ theme_name: "saved-brand" }, {}]) {
+    write(file, deck(selection));
+    expect(await cli(["plan", "pid", file], client)).toMatchObject({ theme: [], rebuild: [], kept: 1 });
+  }
+  write(file, deck({ theme_name: "missing-brand" }));
+  await expect(cli(["plan", "pid", file], client)).rejects.toThrow("テーマ missing-brand のファイルがない");
+  write(join(folder, "missing-brand.json"), { apiVersion: "slides/v1", kind: "theme", ...raw });
+  expect((await cli(["plan", "pid", file, "--theme-dir", folder], client)).theme).toContain("theme");
+  write(file, deck({ theme_name: "navy" }));
+  expect(await cli(["plan", "pid", file], client)).toMatchObject({ theme: ["theme"], rebuild: [], kept: 1 });
 });
 
 test("--theme-dir の入口検査は CLI の値だけに行い、廃止した --theme-file は直し方を案内する", async () => {

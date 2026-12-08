@@ -263,9 +263,9 @@ function targetOpts(a: Args, p: Dict, file: string) {
   const input = explicit ? want : mark ? { theme_name: mark } : {};
   const name = input.theme_name;
   const o = loadOpts(a);
-  // 目印だけの inline と、手元に定義のない名前は Google の値から読む。
+  // 指定省略か保存済みと同名なら、手元にない定義を Google の値から読む。
   const named = !Object.hasOwn(input, "theme") && !Object.hasOwn(input, "theme_file");
-  const fallback = named && (name === undefined || typeof name === "string" && (
+  const fallback = named && (!explicit || name === mark) && (name === undefined || typeof name === "string" && (
     name === "inline" && !explicit || name !== "inline" && /^[A-Za-z0-9_-]+$/.test(name) && !loadTheme(name, o.themeDirs, fs)));
   if (fallback) o.themeFromDeck = { masters: p.masters, layouts: p.layouts };
   const resolved = resolveDeckTheme(input, { ...o, deckFile, fs, origin });

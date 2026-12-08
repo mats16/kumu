@@ -39,8 +39,8 @@ export function missingFonts(required: string[], list: Iterable<Pick<FontFace, "
   });
 }
 
-/** SceneDeck で描く書体・太さ（"Noto Sans JP:700"）→ 文字集合。ノートは描かないので含めない */
-export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
+/** SceneDeck の書体・太さ（"Noto Sans JP:700"）→ 文字集合。layout は、描かなくても行確定で測る空白を含む。ノートは含めない */
+export function fontNeeds(deck: SceneDeck, purpose: "draw" | "layout" = "draw"): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   const add = (fam: string, w: number, text: string): void => {
     const key = `${fam}:${w}`;
@@ -58,9 +58,9 @@ export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
     }
   };
   const walkText = (ps: readonly TextParagraph[], lines?: readonly ResolvedTextLine[]): void => {
-    // drawLines と同じく、本文がすべて空白の文字ブロック・セルは番号も描かない。
+    // drawLines は空白だけのブロック・セルを描かないが、未確定の行は wrapRuns が空白も測る。
     if (deck.textLayout !== "resolved" || !lines) {
-      if (ps.some((p) => p.runs.some((r) => r.text.trim()))) walkParas(ps);
+      if (purpose === "layout" || ps.some((p) => p.runs.some((r) => r.text.trim()))) walkParas(ps);
       return;
     }
     if (!lines.some((l) => l.pieces.some((p) => p.text.trim()))) return;

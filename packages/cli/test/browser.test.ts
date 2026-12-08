@@ -412,6 +412,27 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
     viewer.next();
     check(root.querySelector('svg[data-kumu-id="p2"] [data-kumu-path="/1/body/0"]')?.textContent?.includes("直した"), "直したページを描く");
     viewer.destroy();
+
+    const blank = await od.compileDeck({ type: "blank", footer: false, body: [{ type: "text", text: " ", mono: true }] }, opts);
+    check(blank.scene, "空白の文字も組める");
+    const readyBlank = od.createRenderer({ webFonts: false });
+    check(readyBlank.renderPage(blank.scene!, 0).warnings.some((w) => w.includes("renderer.ready")), "準備前の空白の測定は未準備として返す");
+    await readyBlank.ready(blank.scene!);
+    check(!readyBlank.renderPage(blank.scene!, 0).warnings.some((w) => w.includes("renderer.ready")), "ready のあとに空白の等幅文字を未準備としない");
+    await readyBlank.ready(blank.scene!);
+    check(!readyBlank.renderPage(blank.scene!, 0).warnings.some((w) => w.includes("renderer.ready")), "ready を繰り返しても未準備の警告を残さない");
+    for (const text of ["", " ", "\n", "\v", "\t"]) for (const table of [false, true]) for (const place of ["nodes", "backgroundNodes", "overlayNodes", "group"]) {
+      const rect = { x: 0, y: 0, w: 100, h: 50 };
+      const paragraphs = [{ align: "START" as const, lineSpacing: 100, bulletLabel: "1.", runs: [{ text, fontFamily: "Blank", fontSize: 12, color: { hex: "000000" } }] }];
+      const node: Node = table
+        ? { kind: "table", id: "t", rect, colWidths: [100], rowHeights: [50], minRowHeights: [50], cells: [{ row: 0, col: 0, rowSpan: 1, colSpan: 1, valign: "TOP", paragraphs }] }
+        : { kind: "text", id: "t", rect, valign: "TOP", paragraphs };
+      const page: ScenePage<"estimated"> = { id: "p", pageLayout: "page", notes: "", footer: false, nodes: place === "group" ? [{ kind: "group", id: "g", children: [node] }] : place === "nodes" ? [node] : [], ...(place === "backgroundNodes" || place === "overlayNodes" ? { [place]: [node] } : {}) };
+      const scene: SceneDeck = { ...blank.scene!, pages: [page] };
+      const r = od.createRenderer({ webFonts: false });
+      await r.ready(scene);
+      check(!r.renderPage(scene, 0).warnings.some((w) => w.includes("renderer.ready")), `ready のあとに空白を未準備としない: ${JSON.stringify({ text, table, place })}`);
+    }
     return "pass";
   }
 

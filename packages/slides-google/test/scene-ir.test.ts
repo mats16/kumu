@@ -17,6 +17,20 @@ import { nodeFs } from "@kumu/slides-core/read-node";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", theme: "navy" };
 
+test("画像参照と同じ本文の文字列は、画像の有無によらず比較用の正規化で保つ", () => {
+  const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", pageElements: [{ objectId: "text",
+    size: { width: { magnitude: 200, unit: "PT" }, height: { magnitude: 50, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
+    shape: { shapeType: "TEXT_BOX", text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "@IMG0\n" } }] } },
+  }] }] }), new Faces([]));
+  const enc = encodeGoogleSlides(scene, { run: "literal" }), sid = enc.slides[0]!;
+  expect(enc.requests.some((r) => r.insertText?.text === "@IMG0")).toBe(true);
+  for (const images of [[], ["fixtures/assets/gcp/bigquery.png"]]) {
+    const norm = normalizeRequestsByPage(enc.slides, enc.pageRequests, images, enc.pageNames);
+    const text = JSON.parse(norm.canonical[sid]!).find((r: Record<string, any>) => r.insertText).insertText.text;
+    expect(text).toBe("@IMG0");
+  }
+});
+
 test("通常画像と背景画像の比較ハッシュは、パスや採番でなく画像の中身が変わると変わる", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-background-hash-"));
   try {

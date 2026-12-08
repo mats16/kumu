@@ -6,7 +6,7 @@ import { SMALL_PT, type StyleName, type Theme } from "@kumu/docs-core/theme";
 import { mm } from "./write.ts";
 
 type J = Record<string, any>;
-import { render } from "@kumu/docs-core/format";
+import { render, visibleText } from "@kumu/docs-core/format";
 export { render } from "@kumu/docs-core/format";
 export { conform } from "@kumu/docs-core/conform";
 const cut = (s: string, n: number) => Array.from(s).slice(0, n).join("");
@@ -170,7 +170,7 @@ export const fidelity = (d: DocumentIR, doc: J): string[] => unifiedDiff(canonDo
 
 /** 節ごとの骨組み（箇条書きの段ごとの項目の数、表の大きさ、図の数）。言葉の違う版どうしを比べる。節は、文字のある見出しのうち、いちばん上の段で分ける。先頭は表紙。 */
 export function skeleton(doc: J, t: Theme): [string, string][] {
-  const heads = doc.body.content.map((e: J) => e.paragraph).filter((p: J | undefined) => p && (p.paragraphStyle.namedStyleType ?? "").startsWith("HEADING_") && render(runsOf(p, t, true)))
+  const heads = doc.body.content.map((e: J) => e.paragraph).filter((p: J | undefined) => p && (p.paragraphStyle.namedStyleType ?? "").startsWith("HEADING_") && visibleText(runsOf(p, t, true)))
     .map((p: J) => p.paragraphStyle.namedStyleType as string);
   const top = heads.length ? heads.sort()[0] : "HEADING_1";
   const secs: [string, Map<string, number>][] = [["（表紙）", new Map()]];
@@ -178,7 +178,7 @@ export function skeleton(doc: J, t: Theme): [string, string][] {
   for (const e of doc.body.content) {
     if (e.table) add(`表 ${e.table.rows}×${e.table.columns}`);
     else if (e.paragraph) {
-      const p = e.paragraph, text = render(runsOf(p, t, true));
+      const p = e.paragraph, text = visibleText(runsOf(p, t, true));
       if (p.paragraphStyle.namedStyleType === top && text) secs.push([text, new Map()]);
       else if (p.bullet) add(`箇条書き ${(p.bullet.nestingLevel ?? 0) + 1} 段目`);
       if (p.elements.some((x: J) => x.inlineObjectElement)) add("図");

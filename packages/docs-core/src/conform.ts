@@ -1,23 +1,22 @@
 // 原稿とテンプレートの構造を、Google なしで照合する。
 import type { DocumentIR, Run } from "./doc.ts";
-import { render } from "./format.ts";
-const plain = (rs: Run[]): Run[] => rs.map(([text]) => [text, {}]);
+import { visibleText } from "./format.ts";
 /** H1 ごとの (見出し, 表の見出しの行の並び)。 */
 function outline(d: DocumentIR): [string, string[][]][] {
   const secs: [string, string[][]][] = [];
   for (const b of d.blocks) {
-    if (b.kind === "heading" && b.level === 1) secs.push([render(b.runs), []]);
-    else if (b.kind === "table" && secs.length) secs.at(-1)![1].push(b.rows[0]!.map((c) => render(plain(c))));
+    if (b.kind === "heading" && b.level === 1) secs.push([visibleText(b.runs), []]);
+    else if (b.kind === "table" && secs.length) secs.at(-1)![1].push(b.rows[0]!.map(visibleText));
   }
   return secs;
 }
 
-function* texts(d: DocumentIR): Generator<[boolean, string]> {
+function* texts(d: DocumentIR): Generator<[boolean, Run[]]> {
   for (const b of d.blocks) {
-    if (b.kind === "cover") for (const x of [...b.lines, b.left ?? ""]) yield [false, x];
-    else if ("runs" in b) yield [b.kind === "quote", render(b.runs)];
-    else if (b.kind === "list") for (const item of b.items) yield [false, render(item.runs)];
-    else if (b.kind === "table") for (const row of b.rows) for (const c of row) yield [false, render(c)];
+    if (b.kind === "cover") for (const x of [...b.lines, b.left ?? ""]) yield [false, [[x, {}]]];
+    else if ("runs" in b) yield [b.kind === "quote", b.runs];
+    else if (b.kind === "list") for (const item of b.items) yield [false, item.runs];
+    else if (b.kind === "table") for (const row of b.rows) for (const c of row) yield [false, c];
   }
 }
 
@@ -46,9 +45,10 @@ export function conform(d: DocumentIR, t: DocumentIR): [string[], string[]] {
   soft.push(...dn.filter((x) => !tn.includes(x)).map((x) => `テンプレートにない節「${x}」`));
   if (t.blocks.some((b) => b.kind === "cover") !== d.blocks.some((b) => b.kind === "cover")) hard.push("表紙の有無がテンプレートと違う");
   if (d.meta.theme !== t.meta.theme) hard.push(`テーマ ${d.meta.theme ?? "None"} がテンプレートのテーマ ${t.meta.theme ?? "None"} と違う`);
-  for (const [quote, x] of texts(d)) {
+  for (const [quote, rs] of texts(d)) {
+    const x = visibleText(rs), placeholders = rs.map(([text, style]) => style.link ? "\n" : text).join("");
     if (quote && x.startsWith("<")) hard.push(`書き手への注記が残っている: ${cut(x, 30)}`);
-    for (const m of x.matchAll(/\[[^\]\n]{1,30}\](?!\()/gu)) hard.push(`テンプレートの札が残っている: ${m[0]}（「${cut(x, 20)}…」）`);
+    for (const m of placeholders.matchAll(/\[[^\]\n]{1,30}\](?!\()/gu)) hard.push(`テンプレートの札が残っている: ${m[0]}（「${cut(x, 20)}…」）`);
   }
   return [hard, soft];
 }

@@ -113,7 +113,7 @@
    - `packages/slides-core/src/spec/elements/list.ts`, `page.ts`, `container.ts`, `flow.ts`: 3 節の 4 か所で `loc` を渡す（`flow.ts:94` は `parts` 再利用）。
    - `packages/slides-core/src/spec/files.ts`・`elements/card.ts`・`elements/list.ts`: 記法を読まない見出し・本文系の欄（`title`・`kicker`・`lead`・`subtitle`・`takeaway`・`card.title`・`list.items[].title`）の `<mark>` の禁止チェック。
    - `packages/docs-core/src/doc.ts`: 共通の字句解析結果を Docs の runs にし、同じタグ検証を行う。
-   - `packages/docs-core/src/format.ts`: `render()` の強調出力を `<mark>…</mark>` に変更し、文字としての強調タグと直前のバックスラッシュをエスケープして比較の衝突を防ぐ。
+   - `packages/docs-core/src/format.ts`: `render()` の強調出力を `<mark>…</mark>` に変更し、生の記号とバックスラッシュをすべてエスケープしてから書式を付け、run の境界をまたぐ比較の衝突も防ぐ。テンプレートの見出し・省略指定・注記検出・骨組みの名前は、比較用の符号化を通さず表示文字で扱う。
 2. **エラーメッセージ・スキーマ説明・テーマ説明**
    - `packages/slides-core/src/spec/page.ts`（`backgroundColor` + `color` エラーの案内文）
    - `packages/slides-core/src/spec/elements/table.ts`（セルの `color` エラーの案内文）

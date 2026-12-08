@@ -129,12 +129,21 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(fidelity(d, doc)).toEqual([]);
     doc.body.content = [para([run("example\n", { bold: true, foregroundColor: color(T.red) })])];
     expect(fidelity(d, doc).length).toBeGreaterThan(0);
+    doc.body.content = [para([run("\\"), run("example\\\n", { bold: true, foregroundColor: color(T.red) })])];
+    expect(fidelity(d, doc).length).toBeGreaterThan(0);
     const literal = [0, 1, 2].map((n) => render([["\\".repeat(n) + "<mark>example</mark>", {}]]));
     expect(new Set([...literal, render(runs("<mark>example</mark>"))]).size).toBe(4);
     d.blocks = [{ kind: "code", text: "<mark>code</mark>" }, { kind: "cover", lines: ["<mark>title</mark>"], left: "<mark>caption</mark>", logo: null }];
     doc.body.content = [para([run("<mark>code</mark>\n")], { shading: { backgroundColor: color(T.panel) } }),
       para([run("<mark>title</mark>\n")], { namedStyleType: "TITLE" }), para([run("<mark>caption</mark>\n")], { alignment: "CENTER" })];
     expect(fidelity(d, doc)).toEqual([]);
+  });
+
+  test("比較用の書式の境界にあるリテラル記号も符号化する", () => {
+    for (const [text, style] of [["**x**", { bold: true }], ["`x`", { code: true }], ["[x](https://a)", { link: { url: "https://a" } }]] as const)
+      expect(render([[text, {}]])).not.toBe(render([["x", style]]));
+    const d = { body: { content: [para([run("\\<mark> syntax\n")], { namedStyleType: "HEADING_1" })] } };
+    expect(skeleton(d, T)).toEqual([["（表紙）", "なし"], ["\\<mark> syntax", "なし"]]);
   });
 
   test("骨組みの比較", () => {

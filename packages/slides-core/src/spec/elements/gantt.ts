@@ -3,7 +3,7 @@ import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import { emWidth, estLines, type TextMetrics } from "@kumu/core/text";
-import { ACCENT, deckShape, G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, INSET, MUTED, ON_FILL, SHAPES } from "../../consts.ts";
+import { ACCENT, G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, INSET, MUTED, ON_FILL, SHAPES } from "../../consts.ts";
 import { tableH } from "../../measure.ts";
 import { specColor, specMd, specPlain } from "../md.ts";
 import { GANTT_BAR, GANTT_MARK, GANTT_ROW, has, specCheck, type Obj } from "../schema.ts";
@@ -111,7 +111,7 @@ export function placeGantt(sp: SpecPage, e: ElementOf<"gantt">, x: number, y: nu
       if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true, sp.metrics))) > 2)
         sp.warn(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
       sp.emit("text", l, b, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
-        parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape!)] } : {}) });
+        parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[e.shape!] } : {}) });
     }
     top += rh;
   });

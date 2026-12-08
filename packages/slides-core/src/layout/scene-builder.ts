@@ -14,7 +14,7 @@ import {
 } from "@kumu/core/scene";
 import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "@kumu/core/text";
 import {
-  ALIGN, BAND_PAD_X, BACKGROUND, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNERS, deckShape, EMPH_PT,
+  ALIGN, BAND_PAD_X, BACKGROUND, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNERS, EMPH_PT,
   HEADING, INSET, NAMED, INVERSE, NUM, NUM_SHAPES, ON_ACCENT, PANEL, ACCENT, INVERSE_ACCENT, ACCENT_TEXT, RULE,
   SHAPES, SITE, SLOTS, MUTED, ON_INVERSE_MUTED, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "../consts.ts";
@@ -786,7 +786,7 @@ export class SceneBuilder implements SpecDeck {
     const b = (this.draft(sid).lay ?? BUILTIN.page!).body ?? BUILTIN.page!.body!;
     const bh = h || bandH(head, sub, b.w, this.theme.metrics);
     const parts: Part[] = [[head, { bold: true, size: 13 }], ...(sub ? [["\n" + sub, { size: 11, color: ON_INVERSE_MUTED }] as Part] : [])];
-    this.box(sid, { x: b.x, y: b.bottom - bh, w: b.w, h: bh, fill: INVERSE, ...(shape ? { kind: SHAPES[deckShape(shape)] } : {}) });
+    this.box(sid, { x: b.x, y: b.bottom - bh, w: b.w, h: bh, fill: INVERSE, ...(shape ? { kind: SHAPES[shape] } : {}) });
     this.text(sid, { x: b.x + BAND_PAD_X - INSET, y: b.bottom - bh, w: b.w - 2 * (BAND_PAD_X - INSET), h: bh, parts, color: WHITE, valign: "MIDDLE", spacing: 115, fit: false });
     return b.bottom - bh;
   }

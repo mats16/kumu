@@ -138,7 +138,7 @@ describe("Deck", () => {
   test("正円と番号の丸: 背景は円の座標、文字の枠は広げた座標。2 桁でも折り返しの警告がない", () => {
     let e = "", anchor = null as string | null;
     const d = deck((d, s) => {
-      e = d.num(s, { n: 12, cx: 2, cy: 2, size: "small", shape: "round_rectangle" })!;
+      e = d.num(s, { n: 12, cx: 2, cy: 2, size: "small", shape: "round-rectangle" })!;
       anchor = d.anchor;
     });
     const g = shapes(d.reqs);

@@ -3,7 +3,7 @@ import type { BuiltinElement } from "../../composer.ts";
 import { KumuError } from "@kumu/core/errors";
 import { strip } from "@kumu/core/py";
 import { type Part, type Parts } from "@kumu/core/text";
-import { ACCENT, ACCENT_TEXT, deckShape, HEAD_GAP, MARK, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, ON_FILL, PILL_MAX } from "../../consts.ts";
+import { ACCENT, ACCENT_TEXT, HEAD_GAP, MARK, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, ON_FILL, PILL_MAX } from "../../consts.ts";
 import { cardGrow, cardH, firstPt, numW, specTextH } from "../../measure.ts";
 import { specBullets, specColor, specMd } from "../md.ts";
 import { CARD_ITEM, has, specCheck } from "../schema.ts";
@@ -56,7 +56,7 @@ export function marked(sp: SpecPage, e: ElementOf<"card">, x: number, y: number,
   const m = cardMark(e), fill: string = e.backgroundColor ?? "CARD";
   const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
   const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
-  const mw = m === "num" ? numW(e.num!, "medium", deckShape(e.numShape ?? "ellipse"), sp.metrics) : size;
+  const mw = m === "num" ? numW(e.num!, "medium", e.numShape ?? "ellipse", sp.metrics) : size;
   const center = e.align === "center", valign = e.valign ?? null;
   if (center && valign === "middle") throw new KumuError(`${loc}（card）: 印を上に置く align center と、valign middle は一緒に使えない`);
   const [body, bul] = cardBody(e, loc, emph);
@@ -94,7 +94,7 @@ export function marked(sp: SpecPage, e: ElementOf<"card">, x: number, y: number,
   const ty = center ? cy + size + MARK_GAP : cy;
   const my = cy + mark;
   if (m === "icon") sp.emit("icon", `${loc}.icon`, null, { name: e.icon!, x: mx, y: my, size, color: sp.env.hexOf(on) });
-  else if (m === "num") sp.emit("num", `${loc}.num`, null, { n: e.num!, cx: mx + mw / 2, cy: my + size / 2, size: "medium", fill: ACCENT, ...(has(e, "numShape") ? { shape: deckShape(e.numShape!) } : {}) });
+  else if (m === "num") sp.emit("num", `${loc}.num`, null, { n: e.num!, cx: mx + mw / 2, cy: my + size / 2, size: "medium", fill: ACCENT, ...(has(e, "numShape") ? { shape: e.numShape! } : {}) });
   else if (m === "image") sp.emit("image", `${loc}.image`, null, { src: imageSrc(sp, { src: e.image! }, loc), x: mx, y: my, w: size, h: size, alt: e.title ?? null });
   const tx = center || m === null ? x + mi : mx + mw + MARK_GAP;
   const align = center ? "CENTER" : "START";

@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { strip, sum } from "@kumu/core/py";
 import { type Part, type Parts, type TextMetrics } from "@kumu/core/text";
-import { deckShape, HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM, ON_FILL } from "../../consts.ts";
+import { HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM, ON_FILL } from "../../consts.ts";
 import { firstPt, numW, specTextH } from "../../measure.ts";
 import { specBullets, specColor, specMd, specPlain } from "../md.ts";
 import { has, isDict, LIST_ITEM, specCheck, type Obj } from "../schema.ts";
@@ -62,7 +62,7 @@ export function listMarks(e: ElementOf<"list">): ListMark[] {
 
 /** list の印の列の幅。いちばん広い印に合わせる。 */
 export function listMarkW(e: ElementOf<"list">, marks: ListMark[], metrics?: TextMetrics): number {
-  const size = e.size ?? "medium", shape = deckShape(e.shape ?? "ellipse");
+  const size = e.size ?? "medium", shape = e.shape ?? "ellipse";
   return Math.max(...marks.map(([kind, v]) => (kind === "num" ? numW(v, size, shape, metrics) : NUM[size]![0])));
 }
 
@@ -73,7 +73,7 @@ export function placeList(sp: SpecPage, e: ElementOf<"list">, x: number, y: numb
   const d = NUM[size]![0], mw = listMarkW(e, listMarks(e), sp.metrics);
   const tx = x + mw + MARK_GAP, tw = w - mw - MARK_GAP, mx = x + (mw - d) / 2; // mx はアイコン・画像の左端
   listRows(sp, e, w, loc).forEach(([l, kind, v, head, body, hh, bh, ty, my, ih], i) => sp.within(sp.originAt("items", i), () => {
-    if (kind === "num") sp.emit("num", `${l}.num`, null, { n: v, cx: x + mw / 2, cy: y + my + d / 2, size, fill: specColor(e.markColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: deckShape(e.shape!) } : {}) });
+    if (kind === "num") sp.emit("num", `${l}.num`, null, { n: v, cx: x + mw / 2, cy: y + my + d / 2, size, fill: specColor(e.markColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: e.shape! } : {}) });
     else if (kind === "icon") sp.emit("icon", `${l}.icon`, null, { name: v as string, x: mx, y: y + my, size: d, color: sp.env.hexOf(has(e, "markColor") ? specColor(e.markColor!) : on) });
     else sp.emit("image", `${l}.image`, null, { src: imageSrc(sp, { src: v as string }, l), x: mx, y: y + my, w: d, h: d, alt: specPlain(head.length ? head : body) });
     if (head.length) sp.emit("text", `${l}.head`, null, { x: tx, y: y + ty, w: tw, h: Math.max(hh, 0.2), parts: head, size: HEAD_PT, color: dark ? on : specColor("HEADING"), spacing: 100, edge: true });

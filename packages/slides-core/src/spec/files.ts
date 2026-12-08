@@ -10,6 +10,9 @@ import { badgeBoxes, BUILTIN, kickerCornerBoxes, LEAD_GAP, PAGE_H, footerFrames,
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage, type SpecEnv } from "./page.ts";
+import { connectArrows } from "./elements/arrow.ts";
+import { placeItems } from "./elements/container.ts";
+import { imageSrc } from "./elements/image.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "../read.ts";
@@ -263,7 +266,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (composer) sp.quiet = composer.quiet;
   if (p.background) { // 画像は部品の image の src と同じ書き方
     const { overlay, src, ...rest } = p.background;
-    kw.background = { ...rest, image: sp.src({ src }, `${loc}.background`), ...(overlay ? { overlay: { ...overlay, color: specColor(overlay.color) } } : {}) };
+    kw.background = { ...rest, image: imageSrc(sp, { src }, `${loc}.background`), ...(overlay ? { overlay: { ...overlay, color: specColor(overlay.color) } } : {}) };
   }
   d.at = loc;
   d.currentOrigin = pageOrigin;
@@ -286,9 +289,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const edge = limit === bandLimit ? "結論バンド" : limit === srcLimit || Math.abs(limit - (srcY - 0.08)) <= 0.005 ? "出典の行" : "版面の本文の下端";
   [sp.body, sp.room] = [`${loc}.body`, limit];
   const areaBottoms = placeAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc, prepareContent, origins, chapter, env);
-  const bottom = sp.placeItems(p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`);
+  const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`);
   sp.loneText();
-  sp.connectArrows();
+  connectArrows(sp);
   sp.tangles();
   for (const w of origins.flatMap((o) => o.warns)) d.warn(w.message, null, undefined, w.origin); // expand の ctx.warn は、元の場所を付けてある
   for (const w of sp.warns) d.warn(user(w), null); // 場所は警告が持つ。ページの位置で上書きしない
@@ -368,7 +371,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
     const q = new SpecPage(base, "INVERSE", env); // 覆いは黒なので、塗りのない文字を濃い地の色にする
     const item: Obj = { type: "text", text, fontSize: spot.fontSize, bold: true, align: "center" };
     if (textOrigin) setOrigin(item, textOrigin);
-    q.placeItems([item], x, y, w, GAP_BODY, loc);
+    placeItems(q, [item], x, y, w, GAP_BODY, loc);
     const ink = q.solids()[0]?.[2];
     if (!ink) throw new KumuError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`, textOrigin);
     const end = Math.min(SPOT_TEXT_END, ink[2] / 4);
@@ -413,7 +416,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
   for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
     if (!a) throw new KumuError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`);
-    out[n] = [sp.placeItems(fill(items, a), a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
+    out[n] = [placeItems(sp, fill(items, a), a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
   }
   const file = defs.themeFile, base = sp.base;
   for (const [n, a] of Object.entries(lay.areas)) {
@@ -426,7 +429,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
     if (prepared) origins.push(prepared.origins);
     sp.base = file ? env.fs.dirname(file) : null; // テーマの画像はテーマのファイルから。ファイルがなければ（デッキの目印のテーマ）手元の画像は読めない
     try {
-      out[n] = [sp.placeItems(fill(cloneWithOrigins(prepared?.items ?? a.content) as Obj[], a), a.x, a.y, a.w, GAP_BODY, where), a];
+      out[n] = [placeItems(sp, fill(cloneWithOrigins(prepared?.items ?? a.content) as Obj[], a), a.x, a.y, a.w, GAP_BODY, where), a];
     } catch (e) {
       if (prepared && e instanceof KumuError) {
         const message = prepared.origins.user(e.message);

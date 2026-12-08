@@ -1,0 +1,57 @@
+// text・tag と、塗りと枠の箱（box）。
+import { KumuError } from "@kumu/core/errors";
+import { ACCENT_TEXT, ALIGN, deckShape, INSET, onGround, SHAPES, VALIGN } from "../../consts.ts";
+import { boxTextPad, specTextH } from "../../measure.ts";
+import { specBullets, specColor, specMd, specPlain } from "../md.ts";
+import { has, type Obj } from "../schema.ts";
+import { fixed, truth, type SpecPage } from "../page.ts";
+
+/** text・tag・box の shape の、Deck の引数。pill は短い辺の半分の丸みの角丸。 */
+export function outline(e: Obj, w: number, h: number): Obj {
+  return e.shape === undefined ? {} : e.shape === "pill" ? { kind: "ROUND_RECTANGLE", radius: Math.min(w, h) / 2 } : { kind: SHAPES[deckShape(e.shape)] };
+}
+
+export function measureText(sp: SpecPage, e: Obj, w: number, loc: string, least: boolean): number {
+  const kind: string = e.type, size = e.fontSize ?? 11;
+  const [s, bul] = kind === "text" ? specBullets(e.text, `${loc}（text）`) : [e.text as string, false];
+  const boxed = kind === "tag" || truth(e.backgroundColor) || truth(e.borderColor);
+  const center = (e.align ?? (kind === "tag" ? "center" : "left")) === "center";
+  const inner = boxed && !center && e.shape !== "ellipse" ? Math.max((e.padding === undefined || e.padding === null ? size / 72 : e.padding) - INSET, 0) : 0;
+  const avail = (boxed ? w - 2 * INSET - 2 * inner : w) - (bul ? (size * 1.3) / 72 : 0);
+  const body = specTextH(specMd(s, ACCENT_TEXT, loc), avail, size, e.lineSpacing ?? null, e.paragraphSpacing ?? 0, e.mono ?? false, e.bold ?? kind === "tag", false, sp.metrics);
+  if (least) return body + 2 * INSET;
+  if (kind === "tag") return Math.max(0.4, body + (2 * size) / 72);
+  return body + (boxed ? (2 * size) / 72 + 0.1 : 0.02);
+}
+
+export function placeText(sp: SpecPage, e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
+  const kind: string = e.type, fill = e.backgroundColor ?? null;
+  const ground = fill || (kind === "text" ? sp.bg : null); // 文字の下の地
+  const [on, emph] = onGround(ground).map((c) => specColor(c)) as [string, string];
+  const [s, bul] = kind === "text" ? specBullets(e.text, `${loc}（text）`) : [e.text as string, false];
+  const parts = specMd(s, emph, loc);
+  const round = e.shape === "pill" || e.shape === "round-rectangle" || (e.shape === undefined && (kind === "tag" || truth(fill)));
+  if (round && specPlain(parts).trim() && (kind === "tag" || truth(fill) || truth(e.borderColor))) {
+    const radius = e.shape === "pill" ? Math.min(w, h) / 2 : Math.min(sp.env.theme.radius, w / 2, h / 2);
+    const center = (e.align ?? (kind === "tag" ? "center" : "left")) === "center";
+    const inset = center ? INSET : boxTextPad(parts, e.fontSize ?? 11, e.padding ?? null);
+    // 文字の長さによらず、通常の余白の内側の四隅が丸みに入る配置を知らせる。
+    if (Math.hypot(Math.max(radius - inset, 0), Math.max(radius - INSET, 0)) > radius)
+      sp.warns.push(e.shape === "pill" ? `${loc}（${kind}）: ピルの丸みが文字領域にかかる見込み。h を減らすか shape を round-rectangle にして、文字が輪郭の内側に収まるか確認する`
+        : `${loc}（${kind}）: 角丸の丸み（テーマの cornerRadius ${fixed(radius)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
+  }
+  const kw: Obj = { size: e.fontSize ?? 11, color: specColor(e.color ?? (kind === "tag" && !fill ? "HEADING" : on)), align: ALIGN[e.align ?? (kind === "tag" ? "center" : "left")],
+    mono: e.mono ?? false, fill: specColor(fill || (kind === "tag" ? "PANEL" : null)),
+    ...Object.fromEntries(([["bold", "bold"], ["padding", "pad"], ["lineSpacing", "spacing"], ["paragraphSpacing", "gap"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])), ...outline(e, w, h) };
+  if (kind === "tag") return sp.emit("label", loc, e, { x, y, w, h, v: parts, ...kw });
+  const boxed = truth(fill) || truth(e.borderColor);
+  return sp.emit("text", loc, e, { x, y, w, h, parts, line: specColor(e.borderColor ?? null), bullets: bul, edge: !boxed, valign: VALIGN[e.valign ?? (boxed ? "middle" : "top")], dash: e.dash ?? false,
+    weight: e.borderWidth ?? null, ...kw });
+}
+
+export function placeBox(sp: SpecPage, e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
+  const fill = e.backgroundColor ?? null;
+  if (h <= 0) throw new KumuError(`${loc}（box）: h がない（row・grid の中なら行の高さになる）`);
+  return sp.emit("box", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? null), dash: e.dash ?? false, weight: e.borderWidth ?? null,
+    ...outline(e, w, h) });
+}

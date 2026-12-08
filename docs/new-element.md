@@ -4,7 +4,7 @@ JSON に新しい部品や設定を足すときの流れ。Google Slides を正�
 
 ## 何を誰が決めるか
 
-`spec/page.ts`（SpecPage）は、JSON に座標が書かれていない部品の外枠（位置と大きさ）を決める。本文を積む、カードを並べる、矢印を引く、といったことで、決めた値は Google と SVG の両方が使う。Slides には自動レイアウトがなく、組んだ後に読み返しても表の伸びた行の高さは返らない（[compare.md](compare.md)）。そのため外枠は Google に送る前に手元で決める。
+`spec/page.ts`（SpecPage）と部品ごとの `spec/elements/` は、JSON に座標が書かれていない部品の外枠（位置と大きさ）を決める。本文を積む、カードを並べる、矢印を引く、といったことで、決めた値は Google と SVG の両方が使う。Slides には自動レイアウトがなく、組んだ後に読み返しても表の伸びた行の高さは返らない（[compare.md](compare.md)）。そのため外枠は Google に送る前に手元で決める。
 
 ネイティブの部品の中身（表の行の伸び、破線の間隔、文字の実際の折り返し、Sheets のグラフ）は Google が決める。座標にせず、種類と内容だけを渡す。SVG は Google の描き方を真似て描く。
 
@@ -23,7 +23,7 @@ JSON に新しい部品や設定を足すときの流れ。Google Slides を正�
 ## 手順
 
 1. 書き方: [schema.ts](../packages/slides-core/src/spec/schema.ts) の、設定の所属に合う定義に足す。部品は `SPEC_EL`、ページは `SPEC_PAGE`、デッキは `SPEC_DECK`、テーマは `SPEC_THEME`、表のセルなどの入れ子は `TABLE_CELL`・`LIST_ITEM` など。キーは camelCase、選ぶ値は kebab-case（`round-rectangle`）、色は役割の名前で書く。同じ意味のキーは部品をまたいで同じ名前にし（文字の大きさは `fontSize`、枠の色は `borderColor`）、同じ名前を別の意味に使わない。単位は、文字の大きさと線の太さが pt、長さが in。[spec.test.ts](../packages/slides-google/test/spec.test.ts) は `specSchema()` を `fixtures/slides/schema.json` と、`specBrief()` を `fixtures/spec/misc.json` の `brief` と別々に比べている（`KUMU_WRITE_FIXTURES=1` で書き直す）。新しい部品や設定で変わる比較を確認し、どう直したかを PR に書く。新しい型の名前が要るときは `SPEC_TYPE` に 1 つ足す（止める文の説明・合うか・JSON Schema・早見表の名前を 1 か所に書く。`@kumu/core/schema` の `SchemaType`）。色は型 `color` で書けば、役割の名前だけを受ける。[role-colors.test.ts](../packages/slides-google/test/role-colors.test.ts) に、追加したフィールドで `ACCENT` などの色名を読めることを確かめるテストを足す。
-2. 解決: 部品の外枠は `spec/page.ts` で位置と大きさを決め、`emit` で組むメソッド（`SceneBuilder`）の呼び出しにする。メソッドに引数を足したら、`DECK_PARAMS`（同じファイル）にも足す。ページ・デッキの設定は [spec/files.ts](../packages/slides-core/src/spec/files.ts)、テーマは [theme.ts](../packages/slides-core/src/theme.ts) の読み込み・検証と、それを使う処理まで追う。以降も設定が影響する層を更新する。
+2. 解決: 部品の外枠は [spec/elements/](../packages/slides-core/src/spec/elements/) の部品のモジュール（確かめる `check…`、高さを見積もる `measure…`、置く `place…`）で位置と大きさを決め、`emit` で組むメソッド（`SceneBuilder`）の呼び出しにする。新しい部品は、`spec/page.ts` の `check`・`measure`・`placeInner` の `switch` にも足す。ページ・デッキの設定は [spec/files.ts](../packages/slides-core/src/spec/files.ts)、テーマは [theme.ts](../packages/slides-core/src/theme.ts) の読み込み・検証と、それを使う処理まで追う。以降も設定が影響する層を更新する。
 3. SceneDeck: [layout/scene-builder.ts](../packages/slides-core/src/layout/scene-builder.ts) で `SceneNode` にする（pt の座標。足りない種類・属性は [@kumu/core/scene](../packages/core/src/scene.ts) の型に足す）。
 4. Slides の要求: [google/encode.ts](../packages/slides-google/src/google/encode.ts) で要求にする。[local.ts](../packages/slides-google/src/local.ts)（要求 → presentations.get の形。lint と compare が読む）は知らない種類の要求を黙って捨てる。新しい要求や属性を出すなら、`localJson()` が必要な値を保持することを確認し、未対応の処理を足す。
 5. 描画: [scene-svg.ts](../packages/slides-render/src/scene-svg.ts) で描き、保存した Google のデッキを描く [svg.ts](../packages/slides-google/src/svg.ts) にも足す。Google が決める中身は Google の描き方を真似る。描画を変えたら `bun packages/slides-render/tools/gen_viewer.ts` を実行し直す。

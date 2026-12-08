@@ -16,8 +16,8 @@
      "text": "lint と WebP の画像で、Google を呼ばずに直して見る周回を回す"
     },
     {
-     "title": "1 つの設計の層",
-     "text": "Google への要求と手元の描画が、同じ配置の値と同じ行から分かれる"
+     "title": "1 つの SceneDeck",
+     "text": "Google への要求と手元の描画が、行まで決めた同じ SceneDeck から分かれる"
     },
     {
      "title": "測って決めた値",

@@ -35,7 +35,7 @@
      "backgroundColor": "PANEL",
      "icon": "tabler:vector",
      "title": "図",
-     "text": "***frame・arrow・icon・num・image***\nframe の中だけ座標を書き、id でつなぐ"
+     "text": "***frame・flow・arrow・icon・num・image***\nframe は座標と id、flow はつなぎだけ"
     },
     {
      "type": "card",
@@ -49,7 +49,7 @@
      "backgroundColor": "PANEL",
      "icon": "tabler:file",
      "title": "ページ",
-     "text": "***page・cover・divider・blank***\n版面（pageLayout）と背景の画像も選べる"
+     "text": "***page・cover・divider・spotlight・blank***\n版面（pageLayout）と背景の画像も選べる"
     }
    ]
   }

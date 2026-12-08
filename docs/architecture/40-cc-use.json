@@ -11,13 +11,13 @@
      "type": "card",
      "icon": "tabler:terminal-2",
      "title": "CLI",
-     "text": "--composer ./composer.ts か KUMU_COMPOSER。lint・render・build に同じものを渡す"
+     "text": "--composer sharp・./composer.ts か KUMU_COMPOSER。lint・render・build に同じものを渡す"
     },
     {
      "type": "card",
      "icon": "tabler:package",
      "title": "ライブラリ",
-     "text": "loadDeck・compileDeck の composer に、defineComposer で作ったものを渡す"
+     "text": "compileDeck の composer に、組み込みの名前か defineComposer で作ったものを渡す"
     },
     {
      "type": "card",

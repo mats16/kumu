@@ -45,6 +45,10 @@
   "39-cc-schema.json",
   "40-cc-use.json",
   "41-cc-steps.json",
-  "42-summary.json"
+  "42-roles.json",
+  "43-who-decides.json",
+  "44-composer-renderer.json",
+  "45-where-to-change.json",
+  "46-summary.json"
  ]
 }

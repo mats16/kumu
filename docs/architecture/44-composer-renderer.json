@@ -1,0 +1,15 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "kicker": "composer と renderer",
+ "title": "組む前に置くものを決める composer と、組んだ後の形を描く renderer",
+ "lead": "どちらも見た目に関わるが、パイプラインの両端にあり、触れる形が違う",
+ "body": [
+  {"type": "table", "columnRatios": [1.2, 3, 3], "fontSize": 12, "rowHeight": 0.5,
+   "rows": [["", "composer", "renderer"],
+     ["動く時", "layout の前。ページを 1 枚ずつ expand する", "配置の後。estimated・resolved の SceneDeck を受け取る"],
+     ["触れる形", "ページと部品の JSON。座標も字幅も知らない", "pt の座標・行・色の値。元の JSON は読まない"],
+     ["選ぶ場所", "--composer default・sharp・./composer.ts", "選ばない。手元の描画は scene-svg.ts の 1 つ"],
+     ["効く先", "Google・SVG・HTML・lint のすべて", "手元の SVG・WebP・index.html。Google は encoder"]]}],
+ "takeaway": {"text": "見た目を変えたいなら composer、描き方が Google とずれるなら renderer",
+  "subtitle": "composer を変えても renderer は変わらず、renderer を直しても JSON は変わらない"},
+ "source": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)",
+ "speakerNotes": "renderer は resolved の行をそのまま描く。compileDeck が返す estimated を渡したときは、共通の resolveTextLayout で行を確定してから描く。ブラウザーでは読み込んだ Web フォントの字幅を使う。"}

@@ -17,9 +17,9 @@
      "items": [
       {
        "type": "stat",
-       "value": "1.6",
+       "value": "1.4",
        "unit": "秒",
-       "caption": "このデッキ 42 ページの render",
+       "caption": "このデッキ 46 ページの render",
        "subtitle": "WebP 800×450",
        "backgroundColor": "INVERSE"
       },
@@ -28,7 +28,7 @@
        "items": [
         {
          "type": "stat",
-         "value": "0.4",
+         "value": "0.3",
          "unit": "秒",
          "caption": "1 ページだけ",
          "subtitle": "--pages 6",
@@ -36,9 +36,9 @@
         },
         {
          "type": "stat",
-         "value": "0.5",
+         "value": "0.4",
          "unit": "秒",
-         "caption": "42 ページの lint",
+         "caption": "46 ページの lint",
          "backgroundColor": "PANEL"
         }
        ]
@@ -55,5 +55,5 @@
   }
  ],
  "takeaway": "直して見る 1 周が短いほど、ページは良くなる",
- "source": "[このデッキ](https://github.com/mats16/kumu/blob/main/docs/architecture/deck.json)を Apple M4 Pro で render・lint した経過時間の中央値（2026-12-06、書体を取ったあと）"
+ "source": "[このデッキ](https://github.com/mats16/kumu/blob/main/docs/architecture/deck.json)を Apple M4 Pro で render・lint した経過時間の中央値（2026-12-08、書体を取ったあと）"
 }

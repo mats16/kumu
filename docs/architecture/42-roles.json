@@ -1,0 +1,2 @@
+{"apiVersion": "slides/v1", "kind": "page", "type": "divider",
+ "num": "06", "title": "役割の分担", "subtitle": "テーマ・composer・layout・renderer・encoder が決めること"}

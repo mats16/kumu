@@ -11,7 +11,7 @@
    "items": [
     {
      "type": "tag",
-     "text": "read-node.ts（nodeFs）<br>node:fs・node:path",
+     "text": "fs-node.ts（nodeFs）<br>node:fs・node:path",
      "x": 0,
      "y": 0.3,
      "w": 2.6,
@@ -31,7 +31,7 @@
     },
     {
      "type": "tag",
-     "text": "compile<br>spec・engine・deck・theme",
+     "text": "compileDeck<br>composer・spec・layout",
      "x": 4.0,
      "y": 1.15,
      "w": 3.2,
@@ -51,7 +51,7 @@
     },
     {
      "type": "tag",
-     "text": "ライブラリ<br>htmlSlides（Node）",
+     "text": "ライブラリ<br>@mats16/kumu（Node）",
      "x": 9.2,
      "y": 1.2,
      "w": 2.9,

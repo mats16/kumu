@@ -3,7 +3,7 @@
  "kind": "page",
  "kicker": "解く・置く",
  "title": "JSON の木が、そのままページの箱の入れ子になる",
- "lead": "spec が木を確かめて既定値を埋め、design が木を上から順に in の位置へ置く",
+ "lead": "spec が木を確かめて既定値を埋め、layout が木を上から順に pt の座標へ置く",
  "body": [
   {
    "type": "frame",

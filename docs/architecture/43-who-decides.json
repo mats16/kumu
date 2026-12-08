@@ -1,0 +1,15 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "kicker": "役割",
+ "title": "受け取る形と決めることで分かれる 6 つの役割",
+ "lead": "JSON から出力まで、扱う形と決める値が異なる",
+ "body": [
+  {"type": "table", "columnRatios": [1.5, 2.6, 3.2, 2.2], "fontSize": 11, "zebra": true,
+   "rows": [["役割", "受け取る → 返す", "決めること", "決めないこと"],
+     ["テーマ", "deck.json の theme_name など → 値", "色の役割の値・書体・版面・角丸の半径", "部品の並べ方"],
+     ["composer", "ページの JSON → 組み込みの部品の JSON", "部品の既定、会社の部品、章番号のタブと札の置き場所", "座標・行・描き方"],
+     ["layout", "組み込みの部品 → SceneDeck<\"estimated\">", "位置と大きさ、文節の改行、矢印の経路と札", "書体の字幅で決まる行"],
+     ["resolveTextLayout", "estimated → SceneDeck<\"resolved\">", "行・ベースライン・字ごとの書体", "表の行の高さのほかの形"],
+     ["renderer", "SceneDeck → SVG・WebP・index.html", "resolved の行を描く。estimated は共通関数で確定", "部品の配置・意匠"],
+     ["encoder", "resolved → Slides API の要求", "EMU への換算、行の切れ目の \\v", "改行・位置"]]}],
+ "source": "[docs/rendering.md の「構成」](https://github.com/mats16/kumu/blob/main/docs/rendering.md)",
+ "speakerNotes": "renderer は scene-svg.ts と、ブラウザーの createRenderer（@mats16/kumu/viewer）。encoder は google/encode.ts の encodeGoogleSlides。どちらも SceneDeck だけを読み、テーマも composer も知らない。"}

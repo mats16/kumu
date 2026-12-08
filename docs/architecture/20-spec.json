@@ -31,7 +31,7 @@
      "type": "card",
      "num": 4,
      "title": "置く層へ",
-     "text": "解いた形を design に渡す",
+     "text": "解いた形を layout に渡す",
      "backgroundColor": "ACCENT_SOFT"
     }
    ]

@@ -1,6 +1,6 @@
 // 組んだ文書を確かめる。
 // doc.json（組む前の Doc）と組んだ文書（documents.get の JSON）を、1 行 1 要素の同じ形にして比べる。
-import { roundHalfEven, strip } from "@kumu/core/py";
+import { codePoints, roundHalfEven, strip } from "@kumu/core/py";
 import { paragraphStyle, type DocumentIR, type Run, type RunStyle } from "@kumu/docs-core/doc";
 import { SMALL_PT, type StyleName, type Theme } from "@kumu/docs-core/theme";
 import { mm } from "./write.ts";
@@ -187,15 +187,19 @@ export function skeleton(doc: J, t: Theme): [string, string][] {
   return secs.map(([n, c]) => [n, [...c].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k} ${v}`).join("、") || "なし"]);
 }
 
-type SkeletonDifference = { section: string; message: string };
+type SkeletonDifference = { section: string; accepted: boolean; message: string };
 
 /** 元（a）と組んだ文書（b）の骨組みを、節の順に並べて違うところを出す。節名は承認との照合用に省略せず残す。 */
-export function compareSkeleton(a: [string, string][], b: [string, string][]): SkeletonDifference[] {
+export function compareSkeleton(a: [string, string][], b: [string, string][], approvals: string[] = []): SkeletonDifference[] {
+  // 差のない節も含めて承認先を一度だけ決め、接頭辞が同じ短い節へ承認を広げない。
+  const names = [...new Set([...b.map(([name]) => name), "（なし）"])].sort((x, y) => codePoints(y).length - codePoints(x).length);
+  const approved = new Set(approvals.map((entry) => names.find((name) => entry.startsWith(`${name}: `))).filter((name) => name !== undefined));
   const out: SkeletonDifference[] = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[i], y = b[i];
     if (x && y && x[1] === y[1]) continue;
-    out.push({ section: y?.[0] ?? "（なし）", message: `節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}` });
+    const section = y?.[0] ?? "（なし）";
+    out.push({ section, accepted: approved.has(section), message: `節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}` });
   }
   return out;
 }

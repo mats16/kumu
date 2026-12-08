@@ -212,6 +212,34 @@ test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背�
   } finally { process.env.PATH = old; }
 });
 
+test.each(["check", "lint"])("骨組みの承認は接頭辞が同じ別の節へ広げない（%s）", async (mode) => {
+  const dir = work(), file = join(dir, "doc.json"), saved = join(dir, "document.json"), t = defaultTheme();
+  const short = "Intro: Background", long = "Intro: Background: History";
+  const head = (name: string) => ({ paragraph: { elements: [{ textRun: { content: name + "\n" } }], paragraphStyle: { namedStyleType: "HEADING_1" } } });
+  const item = { paragraph: { elements: [{ textRun: { content: "項目\n" } }], paragraphStyle: {}, bullet: { listId: "list" } } };
+  const doc = {
+    title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
+    namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
+    body: { content: [head(short), item, head(long), item] },
+  };
+  writeFileSync(saved, JSON.stringify(doc));
+  const old = process.env.PATH; process.env.PATH = "";
+  try {
+    for (const longerChanged of [true, false]) {
+      const original = { ...doc, body: { content: [head(short), head(long), ...(longerChanged ? [] : [item])] } };
+      const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+      for (const [names, pending] of [[[long], 1], [[short], longerChanged ? 1 : 0], [[short, long], 0], [[], longerChanged ? 2 : 1], [["Unknown"], longerChanged ? 2 : 1]] as const) {
+        writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: names.map((name) => `${name}: Approved`) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
+        const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
+        expect(result).toBe(0);
+        if (mode === "check") expect(output).toContain(`）: ${pending}（skeletonOk: で認めた違い ${(longerChanged ? 2 : 1) - pending}）`);
+        else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "doc/skeleton").length).toBe(pending);
+        if (names.length === 1 && names[0] === long) expect(output).toContain("組んだ文書「Intro: Background」");
+      }
+    }
+  } finally { process.env.PATH = old; }
+});
+
 test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
   const cli = join(import.meta.dir, "../../cli/src/docs-bin.ts");
   const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });

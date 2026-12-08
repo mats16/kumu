@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
@@ -142,9 +142,9 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
   if (mode === "theme") {
     const path = join(dir, "deck", "theme.json");
     writeFileSync(path, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: { example: { x: 10, y: 5, w: 2, h: 1, content: [{ type: "code", src }] } } } } }));
-    theme.push("--theme-file", path);
+    theme.push("--theme-dir", dirname(path));
     input = join(dir, "deck", "deck.json");
-    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "theme", theme: "theme", pages: ["p.json"] }));
+    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "theme", theme_name: "theme", pages: ["p.json"] }));
   }
   if (mode === "utf8") writeFileSync(source, new Uint8Array([0xff]));
   if (mode === "lines") writeFileSync(source, "one\n");

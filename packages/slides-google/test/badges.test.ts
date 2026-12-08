@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { ROLE_COLOR_NAMES } from "@kumu/slides-core/consts";
 import { lint } from "../src/lint.ts";
@@ -21,10 +21,10 @@ const build = async (pages: (object | string)[], deck: object = {}, theme?: obje
     writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...p }));
     return f;
   });
-  const themeFiles = theme ? [join(dir, "theme.json")] : [];
-  if (theme) writeFileSync(themeFiles[0]!, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...theme }));
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: files, ...deck, ...(theme ? { theme: "theme" } : {}) }));
-  return (await loadDeck(join(dir, "deck.json"), { ...opts, themeFiles })).deck as any;
+  const themePaths = theme ? [join(dir, "theme.json")] : [];
+  if (theme) writeFileSync(themePaths[0]!, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...theme }));
+  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: files, ...deck, ...(theme ? { theme_name: "theme" } : {}) }));
+  return (await loadDeck(join(dir, "deck.json"), { ...opts, themeDirs: themePaths.map((f) => dirname(f)) })).deck as any;
 };
 const leaves = (d: any, id: string): string[] => {
   const g = d.reqs.find((r: any) => r.groupObjects?.groupObjectId === id);
@@ -105,7 +105,7 @@ test("すべての役割の地とテーマで替えた地でも、札の文字�
   const themeFile = "/badge-theme.json";
   const custom = { apiVersion: "slides/v1", kind: "theme", colors: { TEXT: "666666", HEADING: "444444", STAGE_PREVIEW: "202020", ON_STAGE: "222222" } };
   const pages = ROLE_COLOR_NAMES.map((backgroundColor) => ({ type: "blank", footer: false, badges: [{ text: backgroundColor, backgroundColor }] }));
-  for (const o of [{ theme: "navy" }, { theme: "blue" }, { theme: "white" }, { theme: "badge-theme", themeFiles: [themeFile], files: { [themeFile]: JSON.stringify(custom) } }]) {
+  for (const o of [{ themeName: "navy" }, { themeName: "blue" }, { themeName: "white" }, { themeName: "badge-theme", themeDirs: [dirname(themeFile)], files: { [themeFile]: JSON.stringify(custom) } }]) {
     const ds = await lint(presentationOf(await loadDeck(pages, { ...opts, ...o })));
     expect(ds.filter((d) => d.rule === "layout/contrast")).toEqual([]);
   }

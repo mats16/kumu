@@ -158,7 +158,7 @@ test("composer を読むコマンドは、テストの並びと同じ", () => {
   expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["schema", "lint", "requests", "render", "html", "serve", "new", "plan", "build", "compare"]);
 });
 
-const COMPILE = ["--copyright", "--company", "--theme-file", "--assets", "--fonts", "--composer"];
+const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
 test.each(Object.keys(COMMANDS))("%s: 受け取るオプションは、USAGE のコマンドの行（と組むときの値）と同じ", (cmd) => {
   const line = usageOf(cmd);
   expect(line.startsWith(`    ${cmd} `)).toBe(true);

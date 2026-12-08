@@ -98,7 +98,7 @@ function write(): void {
     for (const sl of slots) sl.item.text = text(sl);
     writeFileSync(join(OUT, `p${String(p + 1).padStart(2, "0")}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `差分テストの見本 ${p + 1}`, kicker: "corpus", body: [{ type: "frame", h: FRAME_H, items: slots.map((x) => x.item) }] }, null, 1) + "\n");
   });
-  writeFileSync(join(OUT, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: `差分テストの見本（seed ${SEED}）｜Internal Only`, theme: "navy", authorNotes: [`packages/slides-google/tools/gen_corpus.ts --seed ${SEED} --pages ${PAGES} で作った。合わせ込み（tune-svg-google）には使わず、engine の折り返しが Google と同じかを確かめる控えの枠にする（docs/compare.md）`], pages: pages.map((_, p) => `p${String(p + 1).padStart(2, "0")}.json`) }, null, 1) + "\n");
+  writeFileSync(join(OUT, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: `差分テストの見本（seed ${SEED}）｜Internal Only`, theme_name: "navy", authorNotes: [`packages/slides-google/tools/gen_corpus.ts --seed ${SEED} --pages ${PAGES} で作った。合わせ込み（tune-svg-google）には使わず、engine の折り返しが Google と同じかを確かめる控えの枠にする（docs/compare.md）`], pages: pages.map((_, p) => `p${String(p + 1).padStart(2, "0")}.json`) }, null, 1) + "\n");
 }
 
 const faces = new Faces(fontMetrics(await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP", "Noto Sans Mono", "Cascadia Mono"])));

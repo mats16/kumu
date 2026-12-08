@@ -29,7 +29,7 @@ This creates files in Drive and rewrites decks. Ask the following and wait for a
 - The Drive folder to put it in (URL or ID)
 - The deck name (`YYYYMMDD_name`; it stops if the name does not start with a date)
 - The copyright notice (`--copyright`) and the company name shown at the bottom left of the cover (`--company`; omit if none)
-- The theme to use (`theme` in deck.json; a custom theme file if the user has one)
+- The theme to use (`theme`, `theme_name`, or `theme_file` in deck.json; a custom theme file if the user has one)
 
 When updating an existing deck with `build`, also confirm which deck will be rewritten.
 
@@ -53,16 +53,18 @@ If Drive returns 403, pass a quota project (`GOOGLE_CLOUD_QUOTA_PROJECT=<project
 
 ## Theme
 
-`new` creates a blank Google Slides deck (13.333 × 7.5 in) and applies the theme in `deck.json` (`theme`; `navy` if omitted) to it: colors, fonts and the theme mark. There is no template to create or copy first.
+`new` creates a blank Google Slides deck (13.333 × 7.5 in) and applies the theme in `deck.json` (`theme`, `theme_name`, or `theme_file`; `navy` if all omitted) to it: colors, fonts and the theme mark. There is no template to create or copy first.
 
-When the deck uses a custom theme file, pass `--theme-file <file>` to every compiling command, including local review, `new`, `plan`, `build`, and `compare`. Images that the theme's areas show (`content`) are read relative to the theme file, so keep them next to it. To make a theme that looks like an existing company deck, follow [theme-from-deck.md](theme-from-deck.md).
+A deck can select a bundled theme with `"theme_file": "./theme.json"`, carry an inline theme object, or look up a shared theme name with `--theme-dir <folder>` / `KUMU_THEME_DIR`. Only named shared themes need the same search folders on every compiling command. External theme images resolve from the theme file; inline theme images resolve from deck.json. See [themes.md](themes.md) for the forms and path rules. To make a theme that looks like an existing company deck, follow [theme-from-deck.md](theme-from-deck.md).
+
+To switch an existing deck's theme, edit the chosen theme key in deck.json (remove the old key when changing forms), run `plan`, then `build` without page-file arguments. Its presentation URL stays the same; the master colors, fonts and theme mark are synchronized, and affected pages rebuild. If deck.json omits all three theme keys, the existing presentation's marked name is used. When a named theme has no local definition, commands reconstruct its saved values from Google; local images or `code.src` in that saved theme still need the original definition.
 
 If the theme lists several cover or divider patterns (`cover`, `divider`), pick one with the page's `variant` (from 1, in the order the theme lists them).
 
 ## First build (new)
 
 ```sh
-kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyright "…" [--company "…"] [--assets <folder>] [--theme-file <file>]
+kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyright "…" [--company "…"] [--assets <folder>] [--theme-dir <folder>]
 ```
 
 - Local images are uploaded through temporary files in Drive, which are deleted when the build finishes.

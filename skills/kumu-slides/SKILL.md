@@ -55,7 +55,7 @@ Copy this checklist and check off each step as you go.
 Put one page in each file and list them in order in `pages` of `deck.json`. Every file uses `slides/v1` (colors are written by role).
 
 ```json
-{"apiVersion": "slides/v1", "kind": "deck", "name": "データ基盤の見直し", "theme": "white",
+{"apiVersion": "slides/v1", "kind": "deck", "name": "データ基盤の見直し", "theme_name": "white",
  "pages": ["01-cover.json", "02-flow.json"]}
 ```
 
@@ -72,7 +72,8 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
 - If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPOSER` once. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
 - Which layer or skill a request belongs to depends on what changes and for whom:
-  - **Theme (`--theme-file`)**: assets that change when the **brand or company** changes (colors, fonts, copyright, logo cover/layouts, `cornerRadius` when using rounded corners, standard `badgeSlot`).
+  - **Theme (`theme` / `theme_name` / `theme_file` in deck.json)**: assets that change when the **brand or company** changes (colors, fonts, copyright, logo cover/layouts, `cornerRadius` when using rounded corners, standard `badgeSlot`).
+    Shared theme folders (`--theme-dir` / `KUMU_THEME_DIR`) allow reuse by name but need the same search settings for each command. A bundled file path (`"theme_file": "./theme.json"`) travels with the deck; an inline object keeps one deck self-contained but duplicates values when reused. [Theme forms and paths](references/themes.md).
   - **Composer (`--composer`)**: composition rules that can change under the **same brand** (square vs. rounded boxes, custom components, corner chapter-number kicker tabs, corner badges, which lint warnings to silence).
 
   | The request | Where it goes |
@@ -80,7 +81,7 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
   | Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | This skill: write the keys on those pages |
   | Angular look for every deck (「うちの資料は全部角張った見た目にして」) | `--composer sharp` (or a custom composer with `extends: "sharp"`) |
   | Change a composition default for every deck, customize on top of `sharp`, or add a team/company component (「sharp のままカードの字だけ大きく」「会社の callout を足したい」) | `kumu-slides-composers` |
-  | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme file (`--theme-file`, [references/themes.md](references/themes.md)) |
+  | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json, [references/themes.md](references/themes.md)) |
   | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
   | Which components exist (「使える部品を教えて」) | `kumu schema --brief` and [references/components.md](references/components.md) |
 - A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).

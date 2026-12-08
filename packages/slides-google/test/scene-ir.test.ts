@@ -15,7 +15,7 @@ import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { svgToPng } from "@kumu/slides-render/raster";
 import { nodeFs } from "@kumu/core/fs-node";
 
-const OPTS = { copyright: "© Example", company: "Example", run: "r0", theme: "navy" };
+const OPTS = { copyright: "© Example", company: "Example", run: "r0", themeName: "navy" };
 
 test("画像参照と同じ本文の文字列は、画像の有無によらず比較用の正規化で保つ", () => {
   const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", pageElements: [{ objectId: "text",
@@ -148,9 +148,9 @@ test("全 fixture デッキ（122 ページ）で SceneBuilder → resolveTextLa
   const assets = [process.cwd() + "/fixtures/assets"];
   const base = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: assets, logWarnings: false, fs: nodeFs() };
   const cases: [string, Record<string, unknown>][] = [
-    ["fixtures/samples/deck.json", { theme: "navy" }], ["fixtures/samples/deck.json", { theme: "white" }], ["fixtures/samples/deck.json", { theme: "blue" }],
+    ["fixtures/samples/deck.json", { themeName: "navy" }], ["fixtures/samples/deck.json", { themeName: "white" }], ["fixtures/samples/deck.json", { themeName: "blue" }],
     ["fixtures/samples/deck.json", { composer: "sharp" }], ["fixtures/parity/deck.json", {}],
-    ["fixtures/parity/deck_layouts.json", { themeFiles: ["fixtures/parity/themes/layouts.json"] }], ["fixtures/parity/deck_badges.json", {}],
+    ["fixtures/parity/deck_layouts.json", { themeDirs: ["fixtures/parity/themes"] }], ["fixtures/parity/deck_badges.json", {}],
   ];
   let total = 0;
   for (const [input, more] of cases) {

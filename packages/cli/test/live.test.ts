@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { main } from "../src/slides.ts";
 import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
 import { STAMP, noteText, revision } from "@kumu/slides-google/google/notes";
@@ -33,7 +33,7 @@ async function cli(...args: string[]): Promise<any> {
   }
   return JSON.parse(logs.join("\n"));
 }
-const build = (pid: string, ...more: string[]) => cli("build", pid, deck, "--theme-file", theme, ...more);
+const build = (pid: string, ...more: string[]) => cli("build", pid, deck, "--theme-dir", dirname(theme), ...more);
 const edit = (file: string, f: (p: any) => void) => {
   const p = JSON.parse(readFileSync(join(work, file), "utf8"));
   f(p);
@@ -112,7 +112,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   let pid = "";
 
   test("new: 白紙から作って見本の 21 ページを組み、画像を運ぶ仮のファイルを残さない", async () => {
-    const r = await cli("new", FOLDER_ID!, `${day}_od-live`, deck, "--theme-file", theme);
+    const r = await cli("new", FOLDER_ID!, `${day}_od-live`, deck, "--theme-dir", dirname(theme));
     pid = r.presentationId;
     made.push(pid);
     expect(r.slides).toBe(21);
@@ -121,7 +121,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   }, LONG);
 
   test("変えていなければ、何も作り直さない", async () => {
-    expect(await cli("plan", pid, deck, "--theme-file", theme)).toMatchObject({ theme: [], rebuild: [], kept: 21, notes: [], screen: [] });
+    expect(await cli("plan", pid, deck, "--theme-dir", dirname(theme))).toMatchObject({ theme: [], rebuild: [], kept: 21, notes: [], screen: [] });
   }, LONG);
 
   test("1 ページの中身と別のページのノートを変えると、そのページだけを作り直し、ほかのページの ID・ノートは残り、目印が進む", async () => {
@@ -154,7 +154,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const first = (await snap(pid)).slides[0].id;
     await request("POST", `${SLIDES}/${pid}:batchUpdate`, shapeReq(first));
     await expect(build(pid)).rejects.toThrow("前に組んだあとに画面で直されている");
-    expect((await cli("plan", pid, deck, "--theme-file", theme)).screen).toEqual(["前に組んだあとに画面で直されている"]);
+    expect((await cli("plan", pid, deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
     expect((await build(pid, "--force")).rebuilt).toHaveLength(21);
     const b = await snap(pid);
     expect(b.slides.flatMap((s: any) => s.els).some((e: string) => e.startsWith("live_"))).toBe(false);
@@ -186,7 +186,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const b = await snap(pid);
     expect(b.slides[4].notes).toBe(a.slides[4].notes);
     expect(b.slides.map((s: any) => s.id)).toEqual(a.slides.map((s: any) => s.id));
-    expect((await cli("plan", pid, deck, "--theme-file", theme)).screen).toEqual(["前に組んだあとに画面で直されている"]);
+    expect((await cli("plan", pid, deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
     expect((await build(pid, "--force")).rebuilt).toHaveLength(21);
   }, LONG);
 
@@ -195,7 +195,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     writeFileSync(bad, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "読めない画像の URL", body: [{ type: "frame", h: 2, items: [
       { type: "image", src: "asset:gcp/bigquery.png", x: 0, y: 0, w: 1, h: 1, alt: "運ぶ画像" },
       { type: "image", src: "https://example.invalid/missing.png", x: 2, y: 0, w: 1, h: 1, alt: "読めない画像" }] }] }));
-    writeFileSync(failing, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "失敗の確認", theme: "navy", pages: ["cover.json", "bad.json"] }));
+    writeFileSync(failing, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "失敗の確認", theme_name: "navy", pages: ["cover.json", "bad.json"] }));
     await expect(cli("new", FOLDER_ID!, `${day}_od-live-fail`, failing)).rejects.toThrow("createImage");
     const q = encodeURIComponent(`name = '${day}_od-live-fail' and '${FOLDER_ID}' in parents and trashed = false`);
     expect((await request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files).toEqual([]);
@@ -220,7 +220,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     ];
     values.forEach((el, i) => writeFileSync(join(work, `code-${i}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `コード ${i + 1}`, body: [el] })));
     writeFileSync(source, "omitted-before\r\nselected-first\r\nselected-second\r\nomitted-after\r\n");
-    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "code", theme: "navy", pages: values.map((_, i) => `code-${i}.json`) }));
+    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "code", theme_name: "navy", pages: values.map((_, i) => `code-${i}.json`) }));
     const r = await cli("new", FOLDER_ID!, `${day}_kumu-code-live`, input);
     const id = r.presentationId;
     made.push(id);

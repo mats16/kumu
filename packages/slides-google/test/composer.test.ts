@@ -420,7 +420,7 @@ test("テーマの既定の領域も部品を一度だけ展開し、ページ�
   const theme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
     logo: { x: 1, y: 2, w: 3, h: 2, content },
   } } } };
-  const opts = { ...o, theme: "acme", themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(theme) }, composer };
+  const opts = { ...o, themeName: "acme", themeDirs: ["/w"], files: { "/w/acme.json": JSON.stringify(theme) }, composer };
   const input = [{ title: "一" }, { title: "二" }, { title: "三", areas: { logo: [{ type: "text", text: "置換" }] } }, { title: "四", areas: { logo: [] } }];
   const l = await loadDeck(input, opts);
   expect(calls).toBe(1); // 文節の収集・本組版と、同じ版面の別ページで使い回す
@@ -446,7 +446,7 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
     logo: { schema: { required: { src: "string" } }, expand: (e) => ({ type: "stack", items: [{ type: "image", src: e.src }] }) },
     bad: { schema: {}, expand: () => ({ type: "text", text: "本文", fontSize: "誤り" }) },
   } });
-  const options = (item: unknown) => ({ ...o, theme: "acme", themeFiles: ["/w/acme.json"], composer, files: {
+  const options = (item: unknown) => ({ ...o, themeName: "acme", themeDirs: ["/w"], composer, files: {
     "/w/logo.png": png,
     "/w/acme.json": JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
       logo: { x: 1, y: 2, w: 3, h: 2, content: [item] },
@@ -476,8 +476,8 @@ test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元
   }, ...(kind === "page" ? {} : { [kind]: [{ pageLayout: kind }, { pageLayout: "alternate" }, { pageLayout: "own" }] }) };
   const pg = (i: number) => ({ type: kind, title: "表題", ...(kind === "cover" ? { kicker: "案内" } : {}), ...(kind === "divider" ? { num: "1" } : {}),
     ...(kind === "page" ? { pageLayout: [kind, "alternate", "own"][i] } : { variant: i + 1 }) });
-  const l = await loadDeck([pg(1), pg(0), pg(2)], { ...o, theme: "acme", composer,
-    themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(theme) } });
+  const l = await loadDeck([pg(1), pg(0), pg(2)], { ...o, themeName: "acme", composer,
+    themeDirs: ["/w"], files: { "/w/acme.json": JSON.stringify(theme) } });
   const root = "/w/acme.json（theme）.pageLayouts.";
   expect(seen).toEqual([`${root}${kind}.areas.logo.content[0]`, `${root}own.areas.logo.content[0]`]);
   const warnings = l.deck.warnings.filter((w) => w.includes("定義元の注意"));
@@ -538,7 +538,7 @@ test("左上タブが右上角バッジ・タイトル・本文と重なると�
   expect(overlapBadge.deck.warnings.join()).toContain("左上のキッカーのタブが右上の札");
   const customTheme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { title: { x: 0.2, y: 0.05, w: 10 }, body: { x: 0.2, y: 0.2, w: 10, h: 6 } } } };
   const overlapTitle = await loadDeck([page([{ type: "text", text: "上端の本文" }], { kicker: { num: "01", text: "章", placement: "corner" } })],
-    { ...o, theme: "tight", themeFiles: ["/w/tight.json"], files: { "/w/tight.json": JSON.stringify(customTheme) } });
+    { ...o, themeName: "tight", themeDirs: ["/w"], files: { "/w/tight.json": JSON.stringify(customTheme) } });
   expect(overlapTitle.deck.warnings.join()).toContain("左上のキッカーのタブがタイトルに重なる");
   expect(overlapTitle.deck.warnings.join()).toContain("左上のキッカーのタブ（spec[0].kicker）が spec[0].body[0] に重なる");
 });
@@ -641,7 +641,7 @@ test("ctx.chapter の進行、spotlight の章継承と独立ファイル、テ�
         },
       },
     });
-    const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: tracker, theme: "chap", themeFiles: ["/w/chap.json"], files: { "/w/chap.json": JSON.stringify(theme) } });
+    const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: tracker, themeName: "chap", themeDirs: ["/w"], files: { "/w/chap.json": JSON.stringify(theme) } });
     expect(seen).toEqual([
       { loc: "01-intro.json", pageType: "page", chapter: null },
       { loc: "02-div1.json", pageType: "divider", chapter: { num: "01", title: "第一章" } },

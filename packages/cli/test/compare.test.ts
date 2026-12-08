@@ -274,8 +274,8 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
       console.log = (s: string) => { lines.push(s); };
       writeFileSync(join(dir, "cover.json"), readFileSync(join(ROOT, "fixtures/samples/cover.json")));
       for (const [theme, marker, source] of [["white", "white"], ["blue", "blue"], ["navy", "navy"], ["white", undefined, "white"], ["navy"]]) {
-        writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマの確認", theme: source, pages: ["cover.json"] }));
-        const l = await loadDeck(file, { copyright: "© Example", company: "Example", theme });
+        writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマの確認", theme_name: source, pages: ["cover.json"] }));
+        const l = await loadDeck(file, { copyright: "© Example", company: "Example", themeName: theme });
         const p = presentationOf(l) as Presentation;
         const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts, size: "small" });
         const google = { ...p, revisionId: "A", masters: marker ? [{ pageElements: [{ description: `kumu theme=${marker}` }] }] : [] };
@@ -295,8 +295,9 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
         expect(report.pixels.local).toBeLessThan(0.01);
         if (marker === "white") {
           const explicit = join(dir, "explicit.json");
-          writeFileSync(explicit, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), theme: "navy" }));
-          await expect(main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client)).rejects.toThrow("deck.json の theme は navy だが、デッキのテーマは white");
+          writeFileSync(explicit, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), theme_name: "navy" }));
+          await main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client);
+          expect(JSON.parse(lines.at(-1)!)[0].pixels.local).toBeGreaterThan(0.01);
         }
         if (theme === "navy") {
           const offline = new GoogleClient({ token: "test", fetch: async () => { throw new Error("保存画像の比較は Google を呼ばない"); } });

@@ -22,7 +22,7 @@ const copy = () => {
 for (const theme of ["navy", "white", "blue"])
   test(`見本は期待値と同じ要求になる（${theme}）`, async () => {
     const d = join(root, "fixtures/samples");
-    const l = await loadDeck(join(d, "deck.json"), { ...opts, theme });
+    const l = await loadDeck(join(d, "deck.json"), { ...opts, themeName: theme });
     expect(l.requests).toEqual(JSON.parse(readFileSync(join(root, "fixtures/slides", theme, "requests.json"), "utf8")));
   });
 
@@ -66,7 +66,7 @@ test("テーマの pageLayouts・footer とページの pageLayout・areas・bac
   const img = join(root, "fixtures/assets/gcp/bigquery.png");
   const page = (color: string) => ({ apiVersion: "slides/v1", kind: "page", type: "page", title: "見出し", pageLayout: "photo", areas: { a: [{ type: "image", src: img }] },
     background: { src: img, overlay: { color, opacity: 0.5 } } });
-  const o = { ...opts, theme: "lay", themeFiles: [join(d, "lay.json")] };
+  const o = { ...opts, themeName: "lay", themeDirs: [d] };
   const inverse = await loadDeck(page("INVERSE"), o), accent = await loadDeck(page("ACCENT"), o);
   expect(inverse.requests).not.toEqual(accent.requests);
   await expect(loadDeck(page("NAVY"), o)).rejects.toThrow('"overlay":{"color":"NAVY","opacity":0.5}} は書けない');
@@ -108,7 +108,7 @@ test("$schema を書いてもよく、知らないキーには近い書けるキ
   for (const [el, near] of [[{ type: "card", header: "a" }, "近いもの: title"], [{ type: "bars", items: [{ name: "a", value: 1 }], title: "x" }, "近いもの: caption"],
     [{ type: "image", url: "a.png" }, "近いもの: src"], [{ type: "text", text: "a", fontsize: 12 }, "近いもの: fontSize"]] as const)
     await expect(page({ body: [el] })).rejects.toThrow(near);
-  await expect(loadDeck([{ apiVersion: "slides/v1", kind: "deck", name: "d", pages: ["p.json"], type: "deck" }], opts)).rejects.toThrow("書けるもの: name・pages・theme・authorNotes");
+  await expect(loadDeck([{ apiVersion: "slides/v1", kind: "deck", name: "d", pages: ["p.json"], type: "deck" }], opts)).rejects.toThrow("書けるもの: name・pages・theme・theme_name・theme_file・authorNotes");
 });
 
 test("stat の value は数でも書け、card・bars の items はオブジェクトで書く", async () => {

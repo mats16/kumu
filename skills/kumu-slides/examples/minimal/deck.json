@@ -1,4 +1,4 @@
 {"apiVersion": "slides/v1", "kind": "deck",
  "name": "データ基盤の見直し",
- "theme": "white",
+ "theme_name": "white",
  "pages": ["01-cover.json", "02-flow.json", "03-numbers.json", "04-table.json"]}

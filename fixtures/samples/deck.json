@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "deck",
  "name": "JSON のページの見本｜Internal Only",
- "theme": "navy",
+ "theme_name": "navy",
  "authorNotes": ["デッキ全体の注記（どこにも組まない）。見本は build_slides.py の selftest が全部組む"],
  "pages": ["cover.json", "divider.json", "text.json", "cards.json", "choices.json", "corners.json", "list.json", "stat.json", "table.json", "table_merge.json", "diagram.json", "arrows.json", "arrow_steps.json", "arrow_return.json", "gantt.json", "bars.json", "bars_max.json", "series.json", "charts.json", "combo.json", "slide.json", "dark.json"]}

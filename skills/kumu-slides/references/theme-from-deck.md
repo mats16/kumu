@@ -90,11 +90,11 @@ Some decorations cannot be written with kumu's components: groups of many shapes
 
 ## 4. Render a specimen and compare
 
-Write a short deck that uses the theme (`"theme": "acme"` in its deck.json): every cover and section pattern, and a few body pages with cards, a table, and a takeaway band.
+Write a short deck that uses the theme (`"theme_file": "./themes/acme.json"` in its deck.json, or `"theme_name": "acme"` with `--theme-dir themes`): every cover and section pattern, and a few body pages with cards, a table, and a takeaway band.
 
 ```sh
-kumu lint specimen.json --theme-file themes/acme.json --copyright "…"
-kumu render specimen.json --theme-file themes/acme.json --copyright "…" --size large --out render
+kumu lint specimen.json --theme-dir themes --copyright "…"
+kumu render specimen.json --theme-dir themes --copyright "…" --size large --out render
 ```
 
 Open each `render/p-NN.webp` next to the matching `src/p-NN.png`. Check the colors, the font, the logo position and size, the title width against the decorations, and the text color on each pattern's background. lint reports colors whose contrast is too low; change the color, not the page.
@@ -104,8 +104,8 @@ Open each `render/p-NN.webp` next to the matching `src/p-NN.png`. Check the colo
 With the user's go-ahead (the Drive folder and the deck name), build the specimen as in [google-slides.md](google-slides.md):
 
 ```sh
-kumu new <Drive folder> 20261206_acme-theme specimen.json --theme-file themes/acme.json --copyright "…"
+kumu new <Drive folder> 20261206_acme-theme specimen.json --theme-dir themes --copyright "…"
 kumu thumbnails <deck> --size large --out google
 ```
 
-Look at Google's images. Then give the user the theme file and its images, and pass `--theme-file themes/acme.json` to every command that builds with it.
+Look at Google's images. Then give the user the theme file and its images, and either reference its path in deck.json (no extra theme flag) or pass `--theme-dir themes` to every command that looks it up by name.

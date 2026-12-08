@@ -17,8 +17,10 @@ import { imageSrc } from "./elements/image.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "@kumu/core/fs";
-import { BADGE, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
+import { BADGE, checkThemeSelection, DECK_THEME_KEYS, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
 import { expandBody, expandPage, Origins, resolveComposer, type Chapter, type ResolvedComposer } from "../composer.ts";
+
+type CheckDeck = (deck: Obj, base: string, origin: SourceOrigin | undefined) => void;
 
 const fixed = (x: number, n = 2): string => (Number.isFinite(x) ? roundHalfEven(x, n).toFixed(n) : String(x));
 const showText = (v: unknown): string => (typeof v === "string" ? v : showValue(v));
@@ -124,7 +126,7 @@ function osError(e: NodeJS.ErrnoException, path: string): string {
 }
 
 /** Pass 1（Load）: src（ファイルのパス、dict、そのどちらかの並び）から (展開前のページ, 画像のパスの起点, 場所, 名前, spotlight, element か) を順に出す。composer は呼ばない。 */
-export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string, fs: VirtualFS = defaultFs, opening: Set<string> = new Set()): Generator<SpecFile> {
+export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string, fs: VirtualFS = defaultFs, opening: Set<string> = new Set(), checkDeck?: CheckDeck): Generator<SpecFile> {
   base = base || fs.cwd();
   if (typeof src === "string") {
     const path = fs.isAbsolute(src) ? src : fs.join(base, src);
@@ -145,13 +147,13 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     }
     attachOrigins(o, input.file);
     if (read !== null) read.push(path);
-    yield* specFiles(o, fs.dirname(path), where, true, read, source, input.file, fs, opening);
+    yield* specFiles(o, fs.dirname(path), where, true, read, source, input.file, fs, opening, checkDeck);
     return;
   }
   where = where || "spec";
   if (Array.isArray(src) && !file) {
     if (!getOrigin(src)) attachOrigins(src);
-    for (const [i, p] of src.entries()) yield* specFiles(p, base, typeof p === "string" ? null : `${where}[${i}]`, false, read, source, undefined, fs, opening);
+    for (const [i, p] of src.entries()) yield* specFiles(p, base, typeof p === "string" ? null : `${where}[${i}]`, false, read, source, undefined, fs, opening, checkDeck);
     return;
   }
   if (!isDict(src)) {
@@ -179,7 +181,7 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     if (opening.has(self)) throw new KumuError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
     opening.add(self);
     let got: SpecFile[];
-    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening)]; } finally { opening.delete(self); }
+    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening, checkDeck)]; } finally { opening.delete(self); }
     const [p, b, w, , spot, element] = got[0]!;
     if (got.length === 1 && spot) throw new KumuError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
     if (got.length !== 1 || w !== body.base) throw new KumuError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
@@ -191,10 +193,14 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     return;
   }
   if (kind === "deck") {
-    specCheck(body, SPEC_DECK, `${where}（deck）`, null, srcOrigin);
-    for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening);
+    checkThemeSelection(body, `${where}（deck）`, srcOrigin);
+    // コンパイル時のテーマは呼び出し元が解く。内側の読めないテーマは警告だけにする。
+    const checked = checkDeck ? Object.fromEntries(Object.entries(body).filter(([k]) => !(DECK_THEME_KEYS as readonly string[]).includes(k))) : body;
+    specCheck(checked, SPEC_DECK, `${where}（deck）`, null, srcOrigin);
+    checkDeck?.(body, base, srcOrigin);
+    for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening, checkDeck);
   } else if (kind === "theme")
-    throw new KumuError(`${where}: テーマのファイルはページに並べない（deck.json の theme に名前を書く。テーマのファイルは --theme-file で渡す）`, srcOrigin);
+    throw new KumuError(`${where}: テーマのファイルはページに並べない（deck.json の theme_file にパスを書くか、--theme-dir のフォルダから名前で選ぶ）`, srcOrigin);
   else if (kind === "element") {
     const wrapped = { type: "blank", body: [body] };
     if (srcOrigin) setOrigin(wrapped, srcOrigin);
@@ -419,11 +425,11 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
     if (!a.content || has(p.areas ?? {}, n)) continue;
     // 継承した領域は元の Area を共有する。展開と参照位置も、選んだ版面でなく定義した版面に結ぶ。
     const owner = defs.pageLayouts[lay.extends]?.areas[n] === a ? lay.extends : layName;
-    const area = `${file ?? "デッキのテーマ"}（theme）.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${n}`;
+    const area = `${defs.themeLabel ?? `${file ?? "デッキのテーマ"}（theme）`}.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${n}`;
     const where = `${area}.content`;
     const prepared = prepareContent?.(a.content, area, chapter);
     if (prepared) origins.push(prepared.origins);
-    sp.base = file ? env.fs.dirname(file) : null; // テーマの画像はテーマのファイルから。ファイルがなければ（デッキの目印のテーマ）手元の画像は読めない
+    sp.base = defs.themeBaseDir !== undefined ? defs.themeBaseDir : file ? env.fs.dirname(file) : null; // 目印由来だけ起点がなく、手元の画像は読めない
     try {
       out[n] = [placeItems(sp, fill(cloneWithOrigins(prepared?.items ?? a.content) as Obj[], a), a.x, a.y, a.w, GAP_BODY, where), a];
     } finally { sp.base = base; }
@@ -432,7 +438,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 }
 
 /** Pass 1（Load）→ Pass 2（Compose）。元の入力・書き換えたページ・章・場所の対応を組版へ渡す。 */
-export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv): (d: SpecDeck) => string[] {
+export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv, checkDeck?: CheckDeck): (d: SpecDeck) => string[] {
   if (typeof src !== "string") {
     src = cloneWithOrigins(src);
     attachOrigins(src);
@@ -458,7 +464,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   };
   // Pass 1（Load）: JSON の読み込みと参照解決のみ（composer は呼ばない）
   try {
-    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, env.fs)) {
+    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, env.fs, new Set(), checkDeck)) {
       const spot = spec[4], contentFile = sources[spec[2]]?.file;
       const file = spot ? Object.values(spot.sources)[0]?.file : contentFile;
       rawPages.push({ spec, sources: { ...sources, ...spot?.sources }, file, base: spot ? contentFile : undefined,

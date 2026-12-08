@@ -21,7 +21,7 @@ import { deckThemeTools } from "./google/tools.ts";
 import { nodeFs } from "@kumu/core/fs-node";
 import { cols } from "@kumu/slides-core/measure";
 import {
-  createThemeContext, isBlank, loadTheme, numberStyle, numberTransform, placeholders, themeFixed, themeFrom, themeNames, themePages, themeReqs, themeSlots, type Dict, type Theme,
+  createThemeContext, isBlank, loadTheme, numberStyle, numberTransform, placeholders, themeFixed, themeFrom, resolveDeckTheme, themePages, themeReqs, themeSlots, type Dict, type Theme,
 } from "@kumu/slides-core/theme";
 
 import { BLANK_PPTX } from "./assets.ts";
@@ -55,11 +55,9 @@ export function themePairs(t: Theme): Pair[] {
   const tones = new Set(["dark", ...(t.section ?? []).filter((s: unknown) => !!s && typeof s === "object" && !Array.isArray(s)).map((s: Dict) => s.tone ?? "dark")]);
   return [...PAIRS, ...Object.keys(DIVIDER).filter((k) => tones.has(k)).map((k) => DIVIDER[k]!)];
 }
-/** テーマ name の表。ファイルがなければ止める。themeFiles はワークスペースのテーマのファイル。 */
-export function theme(name: string, themeFiles: string[] = []): Theme {
-  const t = loadTheme(name, themeFiles, nodeFs());
-  if (t === null) throw new KumuError(`テーマ ${name} のファイルがない（ある: ${themeNames(themeFiles).join(", ")}）。テーマのファイル ${name}.json を書いて themeFiles で渡す`);
-  return t;
+/** テーマ name の表。themeDirs の先頭から探し、組み込みに勝つ。 */
+export function theme(name: string, themeDirs: string[] = []): Theme {
+  return resolveDeckTheme({ theme_name: name }, { themeDirs, fs: nodeFs() }).table;
 }
 
 const has = (o: object, k: string) => Object.hasOwn(o, k);

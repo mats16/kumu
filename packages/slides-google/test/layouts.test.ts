@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { EMU, INSET } from "@kumu/slides-core/consts";
 import { fitImage as fitPng } from "../src/fit-png.ts";
@@ -28,7 +28,7 @@ const themeFile = (o: Dict, name = `t${++n}`): string => {
 /** pages を theme（テーマのファイルの中身。null なら組み込みの navy）で組む */
 const load = (pages: Dict[], theme: Dict | null = null, o: Dict = {}) => {
   const f = theme ? themeFile(theme) : null;
-  return loadDeck(pages, { copyright: "© 2026 Example, Inc. All rights reserved.", company: "Example", run: "r0", ...(f ? { theme: f.split("/").at(-1)!.slice(0, -5), themeFiles: [f] } : {}), ...o });
+  return loadDeck(pages, { copyright: "© 2026 Example, Inc. All rights reserved.", company: "Example", run: "r0", ...(f ? { themeName: f.split("/").at(-1)!.slice(0, -5), themeDirs: [dirname(f)] } : {}), ...o });
 };
 const kinds = (rs: Dict[], k: string) => rs.filter((r) => k in r).map((r) => r[k]);
 /** 文字 s を書いた図形の [x, y, w]（in）。 */
@@ -165,7 +165,7 @@ describe("版面とフッター", () => {
     expect(isDeepStrictEqual(back.pageLayouts, t.pageLayouts)).toBe(true);
     expect(isDeepStrictEqual(back.footer, t.footer)).toBe(true);
     expect(back.cover).toEqual(t.cover);
-    const a = await loadDeck([COVER, PAGE], { copyright: "©", theme: "marked", themeFiles: [f], run: "r0" });
+    const a = await loadDeck([COVER, PAGE], { copyright: "©", themeName: "marked", themeDirs: [dirname(f)], run: "r0" });
     const b = await loadDeck([COVER, PAGE], { copyright: "©", themeFromDeck: themePages("marked", t), run: "r0" });
     expect(b.requests).toEqual(a.requests);
   });
@@ -205,8 +205,8 @@ describe("版面とフッター", () => {
     expect(l.deck.dark.has(s1)).toBe(true);
     expect(l.deck.dark.has(s2)).toBe(false);
     const f = themeFile(theme, "pat"), t = readTheme(f, nodeFs());
-    const a = await loadDeck(pages, { copyright: "©", theme: "pat", themeFiles: [f], run: "r0" });
-    const b = await loadDeck(pages, { copyright: "©", theme: "pat", themeFromDeck: themePages("pat", t), run: "r0" });
+    const a = await loadDeck(pages, { copyright: "©", themeName: "pat", themeDirs: [dirname(f)], run: "r0" });
+    const b = await loadDeck(pages, { copyright: "©", themeName: "pat", themeFromDeck: themePages("pat", t), run: "r0" });
     expect(b.requests).toEqual(a.requests);
     const light = await load([{ ...COVER, variant: 2 }], theme);
     const ds = await lint(presentationOf(light), { pageLayouts: light.deck.pageLayouts, layoutDefs: light.deck.layoutDefs });
@@ -382,7 +382,7 @@ describe("本文のページの名前つきの版面と areas", () => {
     const lead = "とても長いリードの文で、版面の幅の中では 1 行に収まらず、2 行に折り返す見込みになる長さにして、版面を変えたときに lint がリードを見つけるかを確かめる。".repeat(2);
     const page = { type: "page", title: "見出し", lead, body: [{ type: "text", text: "本文" }] };
     const now = themeFile({ pageLayouts: { page: { title: { y: 1.0 } } } }, "tpl");
-    const m = await loadDeck([page], { copyright: "©", theme: "tpl", themeFiles: [now], run: "r0" });
+    const m = await loadDeck([page], { copyright: "©", themeName: "tpl", themeDirs: [dirname(now)], run: "r0" });
     const two = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("リード")).length;
     expect(two(await lint(presentationOf(m), { pageLayouts: m.deck.pageLayouts, layoutDefs: m.deck.layoutDefs }))).toBe(1);
     expect(two(await lint(presentationOf(m), {}))).toBe(1); // 目印に版面があれば、目印の値
@@ -547,9 +547,9 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     const t = readTheme(themeFile(theme, "acme"), nodeFs());
     const pages = themePages("acme", t);
     expect(themeFrom(pages).pageLayouts.cover.areas.logo.content).toEqual([{ type: "image", src: "logo.png" }]);
-    await expect(loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", themeFromDeck: pages })).rejects.toThrow("テーマのファイル（--theme-file）と画像を置いて組み直す");
+    await expect(loadDeck([COVER], { copyright: "©", run: "r0", themeName: "acme", themeFromDeck: pages })).rejects.toThrow("テーマのファイル（deck.json の theme_file にパスを書くか --theme-dir のフォルダから選ぶ）と画像を置いて組み直す");
     const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme"), nodeFs()));
-    const l = await loadDeck([COVER], { copyright: "©", run: "r0", theme: "acme", themeFromDeck: url });
+    const l = await loadDeck([COVER], { copyright: "©", run: "r0", themeName: "acme", themeFromDeck: url });
     expect(kinds(l.requests, "createImage").map((v) => v.url)).toEqual(["https://example.com/logo.png"]);
   });
 
@@ -561,7 +561,7 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
   test("compileDeck: テーマのファイルと画像を files で渡す。画像がなければ、テーマのファイルの場所を付けて止める", async () => {
     const { compileDeck } = await import("@kumu/slides-core/compile-deck");
     const theme = JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...logoTheme([{ type: "image", src: "logo.png" }]) });
-    const o = { copyright: "©", theme: "acme", themeFiles: ["/w/acme.json"] };
+    const o = { copyright: "©", themeName: "acme", themeDirs: ["/w"] };
     const ok = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme, "/w/logo.png": new Uint8Array(readFileSync(logo)) } });
     expect(ok.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(JSON.stringify(ok.scene)).toContain("/w/logo.png");

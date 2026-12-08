@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "deck",
  "name": "行に収める余裕の見本 1｜Internal Only",
- "theme": "navy",
+ "theme_name": "navy",
  "authorNotes": [
   "packages/slides/tools/gen_fit.ts で作った。1 行の文字を engine の幅より o pt 狭い枠に置き、Google が送る o を測る（docs/rendering.md）"
  ],

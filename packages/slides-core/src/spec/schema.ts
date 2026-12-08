@@ -57,7 +57,8 @@ export const BARS_LINE = [{ values: "barLineValues" }, { unit: "string", caption
 /** ページの右上の札。文字の色は地の色から決まる */
 export const BADGE: Schema = [{ text: "string" }, { backgroundColor: "color" }];
 export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
-export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "string", authorNotes: "strings" }];
+export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
+export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings" }];
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;
 export const SPEC_PAGE: Record<string, Schema> = {
@@ -69,6 +70,9 @@ export const SPEC_PAGE: Record<string, Schema> = {
 };
 
 export const SPEC_UNIT: Record<string, string> = {
+  "deck.theme": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）",
+  "deck.theme_name": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）",
+  "deck.theme_file": "deck.json からのテーマファイルのパス（theme・theme_name と同時に書けない）",
   w: "幅（in）", h: "高さ（in）", x: "frame の左上からの位置（in。frame の中だけ）",
   cornerRadius: "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.1。pill には効かない）",
   y: "frame の左上からの位置（in。frame の中だけ）", fontSize: "文字の大きさ（pt）", "icon.size": "アイコンの大きさ（in）",
@@ -200,6 +204,7 @@ export type ElementJson = { type: string; [key: string]: any };
 /** 型の名前 → JSON に書く値の TS の型（SPEC_TYPE の各型が check で確かめる形。範囲と並びの長さ・組み合わせは check に任せる）。
  * SPEC_TYPE はこの名前をちょうど持つ（足りない名前・余る名前は tsc が止める） */
 export interface SpecTypes {
+  inlineTheme: Record<string, unknown>;
   string: string; markup: string; color: RoleColor; boolean: boolean;
   nonNegativeNumber: number; number: number; positiveNumber: number; integer: number; positiveInteger: number; nonNegativeInteger: number;
   stringOrNumber: string | number; stringOrInteger: string | number; width: number | "fit"; rowHeight: number | number[];
@@ -319,6 +324,8 @@ export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]
       if: { properties: { placement: { const: "corner" } }, required: ["placement"] }, then: { anyOf: [{ required: ["text"] }, { required: ["num"] }] }, else: { required: ["text"] } }] })),
   accentBar: ty("accentBar", "{side: left・top, color: 色の役割}", (v) => isDict(v) && ["left", "top"].includes(v.side) && _color(v.color) && Object.keys(v).every((k) => k === "side" || k === "color"),
     () => ({ type: "object", properties: { side: { enum: ["left", "top"] }, color: J_COLOR }, required: ["side", "color"], additionalProperties: false })),
+  inlineTheme: ty("inlineTheme", "テーマのオブジェクト（名前は theme_name、パスは theme_file に書く）", isDict,
+    () => ({ $ref: "#/$defs/themeInline" })),
   themeColors: ty("themeColors", `役割の名前（${ROLE_COLOR_NAMES.filter((n) => n !== "ON_INVERSE").join("・")}）→ 6 桁の色（# は付けない）`,
     (v) => isDict(v) && Object.entries(v).every(([k, c]) => THEME_COLOR_KEYS.includes(k) && typeof c === "string" && HEX6.test(c)),
     () => ({ type: "object", properties: Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, { type: "string", pattern: "^[0-9A-Fa-f]{6}$" }])), additionalProperties: false,
@@ -375,10 +382,25 @@ export const nearKey = (k: string, keys: string[]): string | undefined => coreNe
 
 /** o（dict）が schema の (要るキー, 書けるキー) と extra に合うか。合わなければ SourceOrigin 付きの KumuError で止める（@kumu/core/schema の validateObject）。 */
 export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o)): asserts o is Obj {
+  if (schema === SPEC_DECK && isDict(o)) checkThemeSelection(o, loc, origin);
   const fields = (m: FieldMap) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, specType(v)]));
   validateObject(o, fields(schema[0]), fields({ ...schema[1], ...(extra ?? {}) }), {
     loc, origin, synonyms: SYNONYMS, updateHint: true, allowTypeKey: schema !== SPEC_DECK && schema !== SPEC_THEME, // デッキとテーマに型はない
   });
+  if (schema === SPEC_DECK && isDict(o) && isDict(o.theme)) checkInlineTheme(o.theme, `${loc}.theme`, origin ? childOrigin(origin, "theme") : undefined);
+}
+
+/** 形式ごとのキーは、値の正しさと独立して排他にする（無視する内側のテーマも同じ）。 */
+export function checkThemeSelection(o: Obj, loc: string, origin: SourceOrigin | undefined = getOrigin(o)): void {
+  const keys = DECK_THEME_KEYS.filter((k) => has(o, k));
+  if (keys.length > 1) throw new KumuError(`${loc}: theme・theme_name・theme_file は同時に書けない。1 つだけ選ぶ（theme は直書き、theme_name は名前、theme_file はパス）`, origin ? childOrigin(origin, keys[1]!) : undefined);
+}
+
+/** インラインはファイルのヘッダーを持たず、キーの誤りを /theme/... に結ぶ。 */
+export function checkInlineTheme(o: Obj, loc: string, origin: SourceOrigin | undefined = getOrigin(o)): void {
+  for (const k of ["apiVersion", "kind", "$schema"])
+    if (has(o, k)) throw new KumuError(`${loc}.${k}: インラインのテーマには不要。${k} を外し、colors・font などテーマの値だけを書く`, origin ? childOrigin(origin, k) : undefined);
+  specCheck(o, SPEC_THEME, loc, null, origin);
 }
 
 /** キー k の説明（型ごとのものがあれば、そちら）。 */
@@ -398,7 +420,7 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
     `ファイルの先頭: {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element"}。deck は 1 ページ 1 ファイルを pages に並べる`,
     "色（使い方の名前。値はテーマが決める。文字の色は塗りと地から決まる）:\n" + ROLE_COLOR_NAMES.map((n) => `  ${n}: ${ROLE_COLORS[n]}`).join("\n"),
     "記法: **太字** ***強調の色の太字*** {32:文字}（32pt） [名前](URL) [名前](#p12)（p12.json のページ） <br>（段落の中の改行）。\\n で段落、どの段落も「- 」で始めると箇条書き", "",
-    "## デッキ", "deck: " + keys(SPEC_DECK), "", "## ページ（type。省くと page）"];
+    "## デッキ", "deck: " + keys(SPEC_DECK, "deck"), "", "## ページ（type。省くと page）"];
   lines.push(...Object.entries(SPEC_PAGE).map(([k, v]) => `${k}: ${keys(v, k)}`));
   lines.push("", "## 部品（type）", "どの部品にも: id（矢印の from・to で指す）、w（幅 in）、h（高さ in。row・stack・grid・gantt・list と icon・num・arrow は書かない）。"
     + "x・y は frame の中だけ");
@@ -449,7 +471,9 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
   Object.assign(defs, { element: { oneOf: els.map((k) => ({ $ref: `#/$defs/el_${k}` })) }, page: { anyOf: Object.keys(SPEC_PAGE).map((k) => ({ $ref: `#/$defs/page_${k}` })) },
     deck: obj("deck", SPEC_DECK, null, false, "deck"), theme: obj("theme", SPEC_THEME, null, false, "theme") });
   delete defs.deck.properties.type;
+  defs.deck.allOf = DECK_THEME_KEYS.flatMap((a, i) => DECK_THEME_KEYS.slice(i + 1).map((b) => ({ not: { required: [a, b] } })));
   delete defs.theme.properties.type;
+  defs.themeInline = { ...defs.theme, properties: Object.fromEntries(Object.entries(defs.theme.properties).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k))) };
   const root = (ref: string, k8s: string): Obj => ({ allOf: [{ $ref: `#/$defs/${ref}` }], properties: { kind: { const: k8s } }, required: ["apiVersion", "kind"] });
   return { $schema: "https://json-schema.org/draft/2020-12/schema", $id: `https://github.com/mats16/kumu/${API_VERSION}`, title: `kumu のページ（${API_VERSION}）`,
     anyOf: [root("deck", "deck"), root("page", "page"), root("element", "element"), root("theme", "theme")], $defs: defs };

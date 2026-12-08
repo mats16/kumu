@@ -4,13 +4,14 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { RULE, TEXT, WHITE } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
 import { BACKGROUND, BLANK, COPYRIGHT_PT, DECORATION, INVERSE_BLOCK, PANEL, ACCENT, ACCENT_SOFT, ACCENT_TEXT, ON_STAGE, EMU, FIXED as FIXED_DEFAULT, CARD, HEADING, NAMED, INVERSE, ON_ACCENT, INVERSE_ACCENT, SLOTS, MUTED, ON_INVERSE_MUTED } from "@kumu/slides-core/consts";
 import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD, type FetchInit } from "@kumu/google";
 import { loadDeck } from "../src/engine.ts";
+import { main } from "@kumu/cli";
 import { matchFx, WRITE, writeFx } from "../../../tools/fixtures.ts";
 import { BLANK_PPTX } from "../src/assets.ts";
 import { DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
@@ -144,7 +145,7 @@ describe("selftest", () => {
   });
 
   test("知らないテーマは止める", async () => {
-    expect((await thrown(() => theme("nope"))).message).toBe("テーマ nope のファイルがない（ある: blue, navy, white）。テーマのファイル nope.json を書いて themeFiles で渡す");
+    expect((await thrown(() => theme("nope"))).message).toContain("テーマ nope のファイルがない（組み込み: blue, navy, white。");
   });
 });
 
@@ -220,7 +221,7 @@ class FakeGoogle {
   newId = "newpid";
   constructor() {
     this.pres = {
-      pageSize: PSIZE,
+      revisionId: "r0", pageSize: PSIZE,
       masters: [{ objectId: "m1", masterProperties: { displayName: "Main" }, pageElements: [SN("m1_n"), rect("m1_logo", 0.5, 1)] },
         { objectId: "m2", masterProperties: { displayName: "Other" }, pageElements: [] }],
       layouts: [
@@ -248,6 +249,12 @@ class FakeGoogle {
     } else if (k === "deleteObject") {
       for (const key of ["slides", "layouts", "masters"]) this.pres[key] = this.pres[key].filter((x: Dict) => x.objectId !== v.objectId);
       for (const pg of [...this.pres.masters, ...this.pres.layouts]) pg.pageElements = (pg.pageElements ?? []).filter((e: Dict) => e.objectId !== v.objectId);
+    } else if (k === "updatePageProperties") {
+      const pg = [...this.pres.masters, ...this.pres.layouts].find((x: Dict) => x.objectId === v.objectId);
+      if (pg) pg.pageProperties = { ...pg.pageProperties, ...v.pageProperties };
+    } else if (k === "updateTextStyle" && v.style.fontFamily) {
+      const e = this.els().find((x) => x.objectId === v.objectId);
+      if (e?.shape) e.shape.text = { textElements: [{ textRun: { content: "\n", style: v.style } }] };
     } else if (k === "updatePageElementAltText") {
       const e = this.els().find((x) => x.objectId === v.objectId);
       if (e) e.description = v.description;
@@ -262,6 +269,7 @@ class FakeGoogle {
     if (m === "POST" && url === `${DRIVE}/files?supportsAllDrives=true&fields=id`) { this.folders.push("themes"); return ok({ id: "themes" }); }
     if (m === "POST" && url.startsWith(UPLOAD)) return ok({ id: this.newId });
     if (m === "POST" && url.includes("/copy?")) return ok({ id: this.newId });
+    if (m === "GET" && url.includes("/comments?")) return ok({ comments: [] });
     if (m === "GET" && url.includes("/revisions?")) return ok({ revisions: [{ id: "rev" }] });
     if (m === "GET" && url.includes("fields=properties")) return ok({ properties: { "adf.old": "1", other: "x" } });
     if (m === "GET" && url.includes("fields=appProperties")) return ok({ appProperties: {} }); // build が前に組んだ custom components を読む
@@ -270,7 +278,8 @@ class FakeGoogle {
     if (m === "POST" && url.endsWith(":batchUpdate")) {
       this.sent.push(body.requests);
       for (const r of body.requests) this.apply(r);
-      return ok({});
+      this.pres.revisionId = `r${this.sent.length}`;
+      return ok({ writeControl: { requiredRevisionId: this.pres.revisionId } });
     }
     if (m === "GET" && url.startsWith(SLIDES)) return ok(this.pres);
     throw new Error(`知らない呼び出し: ${m} ${url}`);
@@ -285,10 +294,10 @@ describe("createDeck", () => {
   writeFileSync(file, JSON.stringify(acme));
   writeFileSync(join(ws, "cover.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", kicker: "社内", title: "表紙" }));
   writeFileSync(join(ws, "body.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文", body: [] }));
-  writeFileSync(page, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "見本", theme: "acme", pages: ["cover.json", "body.json"] }));
+  writeFileSync(page, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "見本", theme_name: "acme", pages: ["cover.json", "body.json"] }));
   afterAll(() => rmSync(ws, { recursive: true, force: true }));
   const run = async (g: FakeGoogle, err: (line: string) => void = () => {}) => {
-    const l = await loadDeck(page, { copyright: "© Example", themeFiles: [file], run: "r0" });
+    const l = await loadDeck(page, { copyright: "© Example", themeDirs: [dirname(file)], run: "r0" });
     const client = new GoogleClient({ token: "t", fetch: g.fetch, err });
     return createDeck("https://drive.google.com/drive/folders/ROOT", "20260101_見本", l, { client });
   };
@@ -317,10 +326,10 @@ describe("createDeck", () => {
   test("公開の入口の loadDeck の戻りを作成にも使い、同じカスタム配色をマスターに書く", async () => {
     const raw = { ...acme, colors: { INVERSE: "112233" } };
     const l = await loadDeck({ type: "cover", kicker: "社内", title: "表紙" }, {
-      copyright: "© Example", theme: "acme", themeFiles: ["/w/acme.json"], files: { "/w/acme.json": JSON.stringify(raw) }, run: "r0",
+      copyright: "© Example", themeName: "acme", themeDirs: ["/w"], files: { "/w/acme.json": JSON.stringify(raw) }, run: "r0",
     });
     const g = new FakeGoogle();
-    const client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {} });
+    const client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
     await createDeck("ROOT", "20260101_見本", l, { client });
     const schemes = g.reqs("updatePageProperties").map((r) => r.updatePageProperties).filter((r) => r.objectId === "m1");
     const inverse = schemes.flatMap((r) => r.pageProperties.colorScheme?.colors ?? []).find((c) => c.type === "DARK1")!.color;
@@ -358,4 +367,90 @@ describe("createDeck", () => {
     expect(e.message).toContain("ページ番号の枠ができない");
     expect(g.calls.filter(([m]) => m === "PATCH").map((c) => [c[1], c[2]])).toEqual([[`${DRIVE}/files/newpid?supportsAllDrives=true`, { trashed: true }]]);
   });
+});
+
+for (const source of ["path", "inline", "directory"] as const) test(`CLI の ${source} テーマは new 後の plan・build でも同じ定義を使う`, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-theme-google-")), file = join(dir, "deck.json"), themeFile = join(dir, "acme.json");
+  const body = { colors: { INVERSE: "112233" }, cornerRadius: 0.2 };
+  const write = () => {
+    writeFileSync(themeFile, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...body }));
+    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...(source === "inline" ? { theme: body } : source === "path" ? { theme_file: "./acme.json" } : { theme_name: "acme" }), pages: ["p.json"] }));
+  };
+  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }));
+  const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
+  const print = console.log;
+  const cli = async (...argv: string[]) => {
+    const logs: string[] = [];
+    console.log = (s) => { logs.push(s); };
+    try { await main([...argv, "--copyright", "© Example", ...(source === "directory" ? ["--theme-dir", dir] : [])], client); }
+    finally { console.log = print; }
+    return JSON.parse(logs.join("\n"));
+  };
+  try {
+    write();
+    expect((await cli("new", "ROOT", "20261208_theme", file)).presentationId).toBe("newpid");
+    expect((await cli("plan", "newpid", file)).theme).toEqual([]);
+    body.colors.INVERSE = "223344";
+    body.cornerRadius = 0.3;
+    write();
+    expect((await cli("plan", "newpid", file)).theme).toEqual(expect.arrayContaining(["INVERSE", "cornerRadius"]));
+    await cli("build", "newpid", file, ...(source === "inline" ? [] : [themeFile]));
+    expect(themeFrom(g.pres)).toMatchObject({ INVERSE: "223344", cornerRadius: 0.3 });
+    expect(g.els().filter((e) => e.description?.includes("kumu theme=")).every((e) => e.description.includes(`kumu theme=${source === "inline" ? "inline" : "acme"} `))).toBe(true);
+    expect((await cli("plan", "newpid", file)).theme).toEqual([]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+for (const next of ["white", "inline"] as const) test(`CLI の build は同じ URL の navy を ${next} に切り替え、同じ配色でも目印を更新する`, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-theme-switch-")), file = join(dir, "deck.json");
+  const write = (theme: unknown) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...(typeof theme === "string" ? { theme_name: theme } : { theme }), pages: ["p.json"] }));
+  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }));
+  const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
+  const print = console.log;
+  const cli = async (...argv: string[]) => {
+    const logs: string[] = [];
+    console.log = (s) => { logs.push(s); };
+    try { await main([...argv, "--copyright", "© Example"], client); } finally { console.log = print; }
+    return JSON.parse(logs.join("\n"));
+  };
+  try {
+    write("navy");
+    await cli("new", "ROOT", "20261208_switch", file);
+    const raw = JSON.parse(readFileSync(join(BUILTIN_THEMES, "navy.json"), "utf8"));
+    const { apiVersion: _, kind: __, ...inline } = raw;
+    write(next === "inline" ? inline : next);
+    const plan = await cli("plan", "newpid", file);
+    expect(plan.theme).toContain("theme");
+    if (next === "inline") expect(plan.theme).toEqual(["theme"]);
+    await cli("build", "newpid", file);
+    expect(g.els().filter((e) => e.description?.includes("kumu theme=")).every((e) => e.description.includes(`kumu theme=${next} `))).toBe(true);
+    expect((await cli("plan", "newpid", file)).theme).toEqual([]);
+    expect(g.calls.filter(([m, u]) => m === "POST" && u.startsWith(UPLOAD))).toHaveLength(1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("内側の不正なテーマは、デッキを選ぶ部分 plan・build でも警告だけにする", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-inner-theme-")), file = join(dir, "deck.json"), inner = join(dir, "sub.json"), page = join(dir, "p.json");
+  const write = (path: string, value: object) => writeFileSync(path, JSON.stringify(value));
+  write(file, { apiVersion: "slides/v1", kind: "deck", name: "外側", theme_name: "navy", pages: ["sub.json"] });
+  write(inner, { apiVersion: "slides/v1", kind: "deck", name: "内側", theme: { font: 3 }, pages: ["p.json"] });
+  const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
+  const print = console.log;
+  const cli = async (...argv: string[]) => {
+    const logs: string[] = [];
+    console.log = (s) => { logs.push(s); };
+    try { await main([...argv, ...(argv[0] === "pages" ? [] : ["--copyright", "© Example"])], client); } finally { console.log = print; }
+    return JSON.parse(logs.join("\n"));
+  };
+  try {
+    write(page, { apiVersion: "slides/v1", kind: "page", title: "元の本文" });
+    await cli("new", "ROOT", "20261208_nested", file);
+    expect(await cli("pages", file)).toMatchObject([{ page: 1, title: "元の本文" }]);
+    for (const selected of [file, inner]) {
+      write(page, { apiVersion: "slides/v1", kind: "page", title: selected });
+      expect((await cli("plan", "newpid", file, selected)).rebuild).toHaveLength(1);
+      expect((await cli("build", "newpid", file, selected)).rebuilt).toEqual([1]);
+      expect((await cli("plan", "newpid", file, selected)).rebuild).toEqual([]);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

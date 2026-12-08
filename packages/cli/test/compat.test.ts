@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { checkIcons, chosen, iconsOk, pagesOf } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
@@ -131,8 +131,8 @@ test.each(["page", "element"])("%s の symlink/.. のベースは、OS が読ん
 
 test("テーマのファイルがないデッキ: デッキが持つ値で組み、ファイルで組んだときと同じ要求（ページのハッシュ）になる", async () => {
   const [file, t] = acme();
-  const o = { copyright: "© Example", company: "Example", theme: "acme", run: "r0", assetsDirs: [ASSETS] };
-  const byFile = await loadDeck(PAGE, { ...o, themeFiles: [file] });
+  const o = { copyright: "© Example", company: "Example", themeName: "acme", run: "r0", assetsDirs: [ASSETS] };
+  const byFile = await loadDeck(PAGE, { ...o, themeDirs: [dirname(file)] });
   const byDeck = await loadDeck(PAGE, { ...o, themeFromDeck: themePages("acme", t) });
   expect(byDeck.requests).toEqual(byFile.requests);
 });
@@ -162,7 +162,7 @@ test("plan: テーマのファイルがなければデッキの値で組み、�
   };
   expect(await plan()).toMatchObject({ theme: [], rebuild: [1] });
   expect(heads.map((u) => u.replace("https://api.iconify.design/", "")).sort()).toEqual(["tabler/circle-check.svg", "tabler/database.svg"]);
-  expect((await plan("--theme-file", file)).theme).toEqual(["INVERSE"]);
+  expect((await plan("--theme-dir", dirname(file))).theme).toEqual(["INVERSE"]);
   expect(heads.length).toBe(2); // 確かめた名前は、もう問い合わせない
 });
 
@@ -172,7 +172,7 @@ test("plan・build は残すページのアイコンを確かめず、new は作
   const page = (path: string, title: string, icon: string) => writeFileSync(path, JSON.stringify({
     apiVersion: "slides/v1", kind: "page", title, body: [{ type: "list", icon, items: ["本文"] }],
   }));
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "部分更新", theme: "navy", pages: [first, second] }));
+  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "部分更新", theme_name: "navy", pages: [first, second] }));
   page(first, "前", "tabler:database");
   page(second, "残すページ", "tabler:circle-check");
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });

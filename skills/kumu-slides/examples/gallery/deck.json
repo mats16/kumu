@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "deck",
  "name": "JSON のページの見本",
- "theme": "navy",
+ "theme_name": "navy",
  "authorNotes": ["デッキ全体の注記（どこにも組まない）。"],
  "pages": ["cover.json", "divider.json", "text.json", "badges.json", "cards.json", "choices.json", "corners.json", "edges.json", "list.json", "stat.json", "table.json", "table_merge.json", "diagram.json", "arrows.json", "arrow_steps.json", "arrow_return.json", "flow.json", "gantt.json", "bars.json", "bars_max.json", "series.json", "charts.json", "combo.json", "image_left.json", "background.json", "slide.json", "dark.json", "spotlight.json", "sharp.json"]}

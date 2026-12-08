@@ -259,7 +259,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       const target = structuredClone(l.pages);
       const blank = target.layouts.find((x: any) => x.layoutProperties.displayName === "Content E - Blank");
       expect(blank).toBeDefined();
-      blank.objectId = "copied_blank";
+      blank!.objectId = "copied_blank";
       const { reqs } = resolveBuild(l.deck as never, deckThemeTools, target, [theme, loadTheme(theme, [], nodeFs())!]);
       const [, hashes] = pagesOf(l.deck as never, reqs);
       const [, localHashes] = pagesOf(l.deck as never, l.requests as never);

@@ -6,11 +6,15 @@ import { boxTextPad, specTextW } from "../../measure.ts";
 import type { Pt } from "../geometry.ts";
 import { specMd, specPlain } from "../md.ts";
 import { FLOW_EDGE, FLOW_NODE, has, specCheck, type Obj } from "../schema.ts";
-import { fixed, SpecPage, TB } from "../page.ts";
+
+type FlowEdge = ElementOf<"flow">["edges"][number];
+/** 置くノードの (tag, x, y, w, h)（flow の左上から） */
+type FlowNode = [ElementOf<"tag">, number, number, number, number];
+import { fixed, SpecPage, TB, type ElementOf } from "../page.ts";
 import { arrowLabel, connectArrows, uEnds } from "./arrow.ts";
 
 /** flow のノードと矢印を確かめる。矢印の両端は、同じ flow のノード。 */
-export function checkFlow(e: Obj, loc: string): void {
+export function checkFlow(e: ElementOf<"flow">, loc: string): void {
   const ids = new Map<string, number>();
   (e.nodes as Obj[]).forEach((n, i) => {
     const l = `${loc}（flow）.nodes[${i}]`;
@@ -35,8 +39,8 @@ export function checkFlow(e: Obj, loc: string): void {
 
 /** flow の段: ノードを左から順の段に分け、ノードの (tag, x, y, w, h) を flow の左上から、矢印を arrow の形で、全体の高さを返す。
  * 戻る矢印（書いた順に辿って、辿っている途中のノードへ戻るもの）は段の計算から外す。戻り・飛び越しは、同じ段のノードをよけて外を回る。 */
-export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: number; nodes: [Obj, number, number, number, number][]; edges: Obj[] } {
-  const nodes = e.nodes as Obj[], edges = e.edges as Obj[], at = new Map(nodes.map((n, i) => [n.id as string, i]));
+export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: string): { h: number; nodes: FlowNode[]; edges: ElementOf<"arrow">[] } {
+  const nodes = e.nodes, edges = e.edges, at = new Map(nodes.map((n, i) => [n.id, i]));
   const end = (v: string): [number, string | null] => (at.has(v) ? [at.get(v)!, null] : [at.get(v.slice(0, v.lastIndexOf(".")))!, v.slice(v.lastIndexOf(".") + 1)]);
   const ends = edges.map((g) => [end(g.from), end(g.to)] as const);
   const outs = nodes.map((_, i) => ends.flatMap(([[a], [b]], k) => (a === i ? [[k, b] as const] : [])));
@@ -51,7 +55,7 @@ export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: n
   for (let n = 0; n < nodes.length; n++) ends.forEach(([[a], [b]], k) => { if (!back.has(k)) rank[b] = Math.max(rank[b]!, rank[a]! + 1); });
   const nr = Math.max(...rank) + 1;
   const cols = Array.from({ length: nr }, (_, r) => nodes.flatMap((_, i) => (rank[i] === r ? [i] : [])));
-  const labelW = (g: Obj): number => specTextW(specMd(g.label, ACCENT_TEXT, loc), 11, false, false, sp.metrics) + 0.06;
+  const labelW = (g: FlowEdge): number => specTextW(specMd(g.label!, ACCENT_TEXT, loc), 11, false, false, sp.metrics) + 0.06;
   const route = ends.map(([[a, sa], [b, sb]], k): string => {
     if (sa || sb) return sa === sb ? sa! : "sided";
     const horizontalLabel = has(edges[k]!, "label") && TB.includes(edges[k]!.labelSide);
@@ -76,13 +80,13 @@ export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: n
   const room = (side: string): number => sum(edges.map((g, k) => (route[k] === side ? U_GAP + (has(g, "num") ? rad : 0)
     + (has(g, "label") ? labelW(g) + 2 * LABEL_GAP : 0) : 0)));
   const cw = (w - sum(gaps) - room("left") - room("right")) / nr;
-  const tags: Obj[] = nodes.map((n) => ({ type: "tag", ...n }));
+  const tags: ElementOf<"tag">[] = nodes.map((n) => ({ type: "tag", ...n }));
   tags.forEach((t, i) => {
     const size = t.fontSize ?? 11, parts = specMd(t.text, ACCENT_TEXT, `${loc}.nodes[${i}]`);
-    const center = (t.align ?? "center") === "center";
-    const pad = center || t.shape === "ellipse" ? INSET : boxTextPad(parts, size, t.padding ?? null);
+    const center = (t.align ?? "center") === "center", shape: string | undefined = t.shape;
+    const pad = center || shape === "ellipse" ? INSET : boxTextPad(parts, size, t.padding ?? null);
     // 見積もりと描画が、run の文字サイズから決まる同じ余白を使う。
-    if (!center && t.shape !== "ellipse") t.padding = pad;
+    if (!center && shape !== "ellipse") t.padding = pad;
     const need = specTextW(parts, size, t.mono ?? false, t.bold ?? true, sp.metrics) + 2 * pad;
     if (need > cw + 0.01)
       throw new KumuError(`${loc}（flow）.nodes[${i}]: 「${specPlain(specMd(t.text))}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
@@ -91,7 +95,7 @@ export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: n
   const rh = cols.map((c) => Math.max(...c.map((i) => sp.measure(tags[i]!, cw, `${loc}.nodes[${i}]`))));
   const ch = cols.map((c, r) => c.length * rh[r]! + GAP * (c.length - 1));
   const body = Math.max(...ch);
-  const out: [Obj, number, number, number, number][] = [];
+  const out: FlowNode[] = [];
   let x = 0;
   cols.forEach((c, r) => {
     c.forEach((i, j) => out[i] = [tags[i]!, x, (body - ch[r]!) / 2 + j * (rh[r]! + GAP), cw, rh[r]!]);
@@ -105,8 +109,8 @@ export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: n
   const arrows = edges.map((g, k) => {
     const [[ai, sa], [bi, sb]] = ends[k]!;
     // flow の外の id で辺の意味が変わらないよう、解いた両端をそのまま渡す。
-    const a: Obj = { type: "arrow", ...g, _ends: [[nodes[ai]!.id, sa], [nodes[bi]!.id, sb]] };
-    if (!sa && !sb && (route[k] === "bottom" || route[k] === "top")) a._ends.forEach((p: [string, string | null]) => p[1] = route[k]!);
+    const a: ElementOf<"arrow"> = { type: "arrow", ...g, _ends: [[nodes[ai]!.id, sa], [nodes[bi]!.id, sb]] };
+    if (!sa && !sb && (route[k] === "bottom" || route[k] === "top")) a._ends!.forEach((p) => p[1] = route[k]!);
     else if (route[k] === "next") a.route = "bent"; // 中央がそろえば link がまっすぐ引く
     else if (route[k]!.startsWith("around-")) {
       // 外側の横区間へは列間から出て、同じ列のノードをよける。
@@ -137,7 +141,7 @@ export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: n
     const occupied = natural.placed.map(([, , r]) => r);
     arrows.forEach((a, k) => {
       if (!a._path) return;
-      const path = a._path as Pt[], down = path[2]![1] > body, radius = has(a, "num") ? rad : 0;
+      const path = a._path, down = path[2]![1] > body, radius = has(a, "num") ? rad : 0;
       const lab = has(a, "label") ? arrowLabel(sp, a, `${loc}.edges[${k}]`, 0, 0, TB.includes(a.labelSide), radius, false) : null;
       const low = Math.min(-radius, lab?.[1] ?? 0), high = Math.max(radius, lab ? lab[1] + lab[3] : 0);
       const verticalRoom = lab && has(a, "num") && !TB.includes(a.labelSide) ? 2 * (radius + NUM_END) + lab[3] + 2 * MARK_CLEAR : 0;
@@ -176,15 +180,15 @@ export function flowLayout(sp: SpecPage, e: Obj, w: number, loc: string): { h: n
   const bottom = Math.max(...rects.map(([, ry, , rh]) => ry + rh), ...points.map(([, py]) => py));
   if (right - left > w + 0.01) throw new KumuError(`${loc}（flow）: 矢印と札を含む幅 ${fixed(right - left)} in が ${fixed(w)} in に収まらない。札を短くするか、辺を変えるか、flow を 2 つに分ける`);
   out.forEach((n) => { n[1] -= left; n[2] -= top; });
-  arrows.forEach((a) => { if (a._path) a._path = a._path.map(([px, py]: Pt) => [px - left, py - top]); });
+  arrows.forEach((a) => { if (a._path) a._path = a._path.map(([px, py]): Pt => [px - left, py - top]); });
   return { h: bottom - top, nodes: out, edges: arrows };
 }
 
-export function measureFlow(sp: SpecPage, e: Obj, w: number, loc: string): number {
+export function measureFlow(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: string): number {
   return flowLayout(sp, e, w, loc).h;
 }
 
-export function placeFlow(sp: SpecPage, e: Obj, x: number, y: number, w: number, loc: string): void {
+export function placeFlow(sp: SpecPage, e: ElementOf<"flow">, x: number, y: number, w: number, loc: string): void {
   const { nodes, edges } = flowLayout(sp, e, w, loc);
   nodes.forEach(([t, nx, ny, nw, nh], i) => sp.place(t, x + nx, y + ny, nw, nh, `${loc}.nodes[${i}]`));
   edges.forEach((a, i) => {

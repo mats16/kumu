@@ -41,20 +41,22 @@ const EL = {
 } as const satisfies Record<string, Schema>;
 export type SpecEl = typeof EL;
 export const SPEC_EL: Record<string, Schema> = EL;
-export const LIST_ITEM: Schema = [{}, { text: "markup", title: "string", icon: "string", num: "stringOrInteger", image: "string" }];
-export const TABLE_CELL: Schema = [{ text: "markup" }, { colspan: "positiveInteger", rowspan: "positiveInteger", backgroundColor: "color", color: "color", align: ALIGN_KEYS, valign: VALIGN_KEYS }];
-export const GANTT_ROW: Schema = [{ name: "string" }, { bars: "ganttBars", marks: "ganttMarks", note: "string" }];
-export const GANTT_BAR: Schema = [{ from: "positiveInteger", to: "positiveInteger" }, { text: "string", status: GANTT_KEYS }];
-export const GANTT_MARK: Schema = [{ at: "positiveNumber", text: "string" }, {}];
+// 入れ子の形も、composer.ts の型がキーと型を読むため、値のままの形で持つ。
+export const LIST_ITEM = [{}, { text: "markup", title: "string", icon: "string", num: "stringOrInteger", image: "string" }] as const satisfies Schema;
+export const TABLE_CELL = [{ text: "markup" }, { colspan: "positiveInteger", rowspan: "positiveInteger", backgroundColor: "color", color: "color", align: ALIGN_KEYS, valign: VALIGN_KEYS }] as const satisfies Schema;
+export const GANTT_ROW = [{ name: "string" }, { bars: "ganttBars", marks: "ganttMarks", note: "string" }] as const satisfies Schema;
+export const GANTT_BAR = [{ from: "positiveInteger", to: "positiveInteger" }, { text: "string", status: GANTT_KEYS }] as const satisfies Schema;
+export const GANTT_MARK = [{ at: "positiveNumber", text: "string" }, {}] as const satisfies Schema;
+const pick = <T extends FieldMap, const K extends readonly (keyof T & string)[]>(o: T, ks: K): Pick<T, K[number]> => Object.fromEntries(ks.map((k) => [k, o[k]])) as Pick<T, K[number]>;
 /** flow のノード（tag のキーと id）と矢印（arrow のキーのうち、線の見た目と札・番号。経路は flow が決める） */
-export const FLOW_NODE: Schema = [{ id: "string", ...EL.tag[0] }, EL.tag[1]];
-export const FLOW_EDGE: Schema = [{ from: "string", to: "string" }, Object.fromEntries((["color", "arrowhead", "dash", "lineWidth", "label", "labelSide", "num"] as const).map((k) => [k, EL.arrow[1][k]]))];
-export const CARD_ITEM: Schema = [{ title: "string", text: "markup" }, {}];
-export const BARS_ITEM: Schema = [{ name: "string" }, { value: "nonNegativeNumber", values: "barValues", highlight: "boolean", tentative: "barTentative" }];
-export const BARS_LINE: Schema = [{ values: "barLineValues" }, { unit: "string", caption: "string" }];
+export const FLOW_NODE = [{ id: "string", ...EL.tag[0] }, EL.tag[1]] as const satisfies Schema;
+export const FLOW_EDGE = [{ from: "string", to: "string" }, pick(EL.arrow[1], ["color", "arrowhead", "dash", "lineWidth", "label", "labelSide", "num"])] as const satisfies Schema;
+export const CARD_ITEM = [{ title: "string", text: "markup" }, {}] as const satisfies Schema;
+export const BARS_ITEM = [{ name: "string" }, { value: "nonNegativeNumber", values: "barValues", highlight: "boolean", tentative: "barTentative" }] as const satisfies Schema;
+export const BARS_LINE = [{ values: "barLineValues" }, { unit: "string", caption: "string" }] as const satisfies Schema;
 /** ページの右上の札。文字の色は地の色から決まる */
 export const BADGE: Schema = [{ text: "string" }, { backgroundColor: "color" }];
-export const BARS_THRESHOLD: Schema = [{ value: "nonNegativeNumber" }, { label: "string" }];
+export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
 export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "string", authorNotes: "strings" }];
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;

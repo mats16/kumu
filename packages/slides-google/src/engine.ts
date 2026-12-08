@@ -4,9 +4,10 @@ import { Deck } from "./google/deck.ts";
 import { compileToSceneDetailed, type DeckInput, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import { localJson } from "./local.ts";
 import { nodeFs } from "@kumu/slides-core/read-node";
-import { resolved, type Dict } from "@kumu/slides-core/theme";
+import { resolved, type Dict, type Pages } from "@kumu/slides-core/theme";
 
-export type Loaded = { deck: Deck; pages: Dict; requests: Dict[]; theme: string };
+// shortcut: requests は Slides API の要求の形を型にしていない（google/encode.ts も Dict で組む）。encode に要求の型を入れるときに直す
+export type Loaded = { deck: Deck; pages: Pages; requests: Dict[]; theme: string };
 
 /** deck.json（か 1 ページの JSON）を解いて組む。Google は呼ばない。
  * input はファイルのパスか、JSON の値そのもの（ページ・ページの並び・デッキ）。値で渡したときは、中のパスと assetsDirs をカレントディレクトリから解く */

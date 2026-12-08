@@ -10,6 +10,7 @@ import { badgeBoxes, BUILTIN, kickerCornerBoxes, LEAD_GAP, PAGE_H, footerFrames,
 import { bandH } from "../measure.ts";
 import { specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage, type SpecEnv } from "./page.ts";
+import { draw, type DrawCall, type DrawTarget } from "./draw.ts";
 import { connectArrows } from "./elements/arrow.ts";
 import { placeItems } from "./elements/container.ts";
 import { imageSrc } from "./elements/image.ts";
@@ -31,8 +32,11 @@ export class SpecSourceError extends KumuError {
   }
 }
 
-/** spec_page が Deck に求めるもの。メソッドは引数を 1 つの dict で受ける（解いた形の els の call と同じ）。 */
-export interface SpecDeck {
+/** 解いた形のページ。els のほかはページのメソッドに渡したキー（Deck の名前） */
+export type ResolvedPage = { type: string; loc: string; els: DrawCall[]; [key: string]: unknown };
+
+/** spec_page が Deck に求めるもの。部品のメソッドは引数を 1 つの dict で受ける（解いた形の els の call と同じ）。 */
+export interface SpecDeck extends DrawTarget {
   slides: string[];
   /** パターンと背景画像を適用した、ページの文字色を選ぶ地 */
   pageBackgrounds: Record<string, string | null>;
@@ -47,7 +51,7 @@ export interface SpecDeck {
   /** mark のあとに作った要素を、ページのいちばん下に送る */
   toBack(sid: string, m: number): void;
   /** 解いた形 */
-  resolved: Obj[];
+  resolved: ResolvedPage[];
   /** ページの ID → (部品の場所, 文字) */
   /** spec が読んだファイル（ページの JSON と、code の src） */
   readFiles: string[];
@@ -72,22 +76,12 @@ export interface SpecDeck {
   cover(kw: { title: string; kicker: string; sub?: string; speaker?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
   divider(kw: { num: string; title: string; sub?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
   slide(kw: { bg?: string; foot?: boolean; pageLayout?: string; badgePlacement?: BadgePlacement }): string;
-  text(sid: string, kw: Obj): unknown;
-  label(sid: string, kw: Obj): unknown;
-  card(sid: string, kw: Obj): unknown;
-  code(sid: string, kw: Obj): unknown;
-  table(sid: string, kw: Obj): unknown;
-  arrow(sid: string, kw: Obj): unknown;
-  image(sid: string, kw: Obj): unknown;
-  icon(sid: string, kw: Obj): unknown;
-  num(sid: string, kw: Obj): unknown;
-  box(sid: string, kw: Obj): unknown;
   band(sid: string, head: string, sub?: string | null, h?: number | null, shape?: "rectangle" | "round-rectangle"): unknown;
   /** 出典の行。足した先頭も含めた parts を返す */
   source(sid: string, parts: Parts): Part[];
   note(sid: string, text: string): void;
   /** holes（[x, y, w, h] in）のほかを半透明の黒で覆う */
-  spotlight(sid: string, holes: [number, number, number, number][], els: Obj[]): void;
+  spotlight(sid: string, holes: [number, number, number, number][], els: DrawCall[]): void;
 }
 
 /** spotlight のページで強調する部品の id と、それを書いた場所 */
@@ -210,24 +204,25 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
 
 /** 解いた形の部品の並び（els）を d に組む。矢印の link を、部品の場所からつなぎ先の ID に直す。
  * 印のあるカードは、card と、同じ場所に . を付けた続きの部品（.icon・.num・.image・.head・.text）を 1 つのグループにする。 */
-export function drawEls(d: SpecDeck, sid: string, els: Obj[], user: (loc: string) => string = (l) => l): void {
-  const made = new Map<string, unknown>(); // 部品の場所 → つなぎ先の ID
+export function drawEls(d: SpecDeck, sid: string, els: DrawCall[], user: (loc: string) => string = (l) => l): void {
+  const made = new Map<string, string | null>(); // 部品の場所 → つなぎ先の ID
   let card: [string, number] | null = null; // 描いている印のあるカードの場所と、描き始めの位置
   for (const c of els) {
     if (card && !c.loc.startsWith(card[0] + ".")) {
       d.groupSince(sid, card[1]);
       card = null;
     }
-    const ckw: Obj = Object.fromEntries(Object.entries(c).filter(([k]) => k !== "call" && k !== "loc"));
-    if (ckw.link) {
-      const [a, sa, z, sz] = ckw.link;
-      ckw.link = [made.get(a), sa, made.get(z), sz];
+    let call = c;
+    if (c.call === "arrow" && c.link) {
+      const [a, sa, z, sz] = c.link;
+      // shortcut: つなぎ先を作らなかった部品の場所は undefined のまま渡る（今は SceneBuilder がそのまま使う）。両端の部品が必ず図形を作ると決めたら外す
+      call = { ...c, link: [made.get(a) as string, sa, made.get(z) as string, sz] };
     }
     if (c.call === "card") card = [c.loc, d.mark(sid)];
     d.at = user(c.loc); // 図形の ID には元の JSON の場所を結ぶ（composer が書き換えた部品も）
     d.currentOrigin = getOrigin(c);
     d.anchor = null; // 矢印・表・画像はつなぎ先を入れないので、前の部品の値を残さない
-    (d[c.call as "text"] as (sid: string, kw: Obj) => unknown).call(d, sid, ckw);
+    draw(d, sid, call);
     if (!made.has(c.loc)) made.set(c.loc, d.anchor);
   }
   d.currentOrigin = undefined;
@@ -358,7 +353,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
 /** spotlight の文字を、覆いの上の濃い地の太字として、穴を囲む四角の左右の中央にそろえ、穴から SPOT_TEXT_GAP 下に置く（下のほうが読みやすい）。
  * 字の幅から左右の端（SPOT_TEXT_END）を除いた所が覆いの下の文字に、字の高さの SPOT_TEXT_GRAZE より深くかぶれば、かぶった部品の下へずらす。穴から SPOT_TEXT_FAR を越えるか
  * ページの下に入らなければ、同じ決まりで穴の上を探す。どちらにも置けなければ、穴のすぐ下に置いて警告する。戻りは解いた形の部品。 */
-function spotText(spot: Spot, holes: [number, number, number, number][], base: string, body: Body, titled: boolean, d: SpecDeck, sp: SpecPage, fields: Rect[], env: SpecEnv): Obj[] {
+function spotText(spot: Spot, holes: [number, number, number, number][], base: string, body: Body, titled: boolean, d: SpecDeck, sp: SpecPage, fields: Rect[], env: SpecEnv): DrawCall[] {
   const loc = `${spot.loc}.text`, text = spot.text!;
   const textOrigin = spot.origin ? childOrigin(spot.origin, "text") : undefined;
   const [x0, y0, x1, y1] = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...holes.map((r) => (k < 2 ? r[k]! : r[k - 2]! + r[k]!))));

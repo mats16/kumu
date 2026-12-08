@@ -5,8 +5,7 @@ import { resolveComposer, type Composer } from "../composer.ts";
 import { memoryFs, overlayFs, readJson, type VirtualFS } from "../read.ts";
 import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
-import type { Obj } from "../spec/schema.ts";
-import { deckContext, type Dict, type Pages, type ThemeContext } from "../theme.ts";
+import { deckContext, type Pages, type ThemeContext } from "../theme.ts";
 import { SceneBuilder } from "./scene-builder.ts";
 
 export type LoadOptions = {
@@ -33,7 +32,8 @@ export type LoadOptions = {
   /** 読むファイルシステム（compileDeck の既定は空の memoryFs、loadDeck の既定はホストの nodeFs） */
   fs?: VirtualFS;
 };
-export type DeckInput = string | Dict | (string | Dict)[];
+/** デッキの JSON のファイルのパスか、JSON の値（ページ・ページの並び・デッキ）。中身は組むときに確かめる */
+export type DeckInput = string | Record<string, unknown> | (string | Record<string, unknown>)[];
 
 /** デッキ入力を SceneDeck<"estimated"> とテーマコンテキスト等へ直接コンパイルする。 */
 export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
@@ -41,7 +41,7 @@ export function compileToSceneDetailed<B extends SceneBuilder = SceneBuilder>(
   o: LoadOptions,
   attempted?: Set<string>,
   makeBuilder: (name: string, bo: ConstructorParameters<typeof SceneBuilder>[1]) => B = (name, bo) => new SceneBuilder(name, bo) as B,
-): { scene: SceneDeck<"estimated">; builder: B; pages: Obj; theme: string; themeCtx: ThemeContext } {
+): { scene: SceneDeck<"estimated">; builder: B; pages: Pages; theme: string; themeCtx: ThemeContext } {
   const fs = overlayFs(o.fs ?? memoryFs(), o.files, attempted);
   const file = typeof input === "string" ? fs.resolve(input) : null;
   const data = file ? readJson(file, fs) : input;

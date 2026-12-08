@@ -5,12 +5,14 @@ import { defaultFs, type VirtualFS } from "../read.ts";
 import { roundHalfEven } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";
 import { emWidth, type Parts, type TextMetrics } from "@kumu/core/text";
-import { BOX_IN, CONNECT, CONTAINERS, deckShape, EDGED, GAP, NO_H, NO_SIZE, NUM, OUTLINE, VALIGN_LAST } from "../consts.ts";
+import { type RoleColor, BOX_IN, CONNECT, CONTAINERS, deckShape, EDGED, GAP, NO_H, NO_SIZE, NUM, OUTLINE, VALIGN_LAST } from "../consts.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
 import { numW, textEnvelope } from "../measure.ts";
 import { dist, partly, pointIn, rectIn, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
 import { specMd, specPlain } from "./md.ts";
-import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj } from "./schema.ts";
+import type { DrawCall, DrawKind, DrawOptions } from "./draw.ts";
+import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj, type SpecEl } from "./schema.ts";
+import type { BuiltinElement } from "../composer.ts";
 import { checkBars, barsItems, measureBars, placeBars } from "./elements/bars.ts";
 import { cardItems, checkCard, measureCard, placeCard } from "./elements/card.ts";
 import { codeSrc, measureCode, placeCode } from "./elements/code.ts";
@@ -62,17 +64,34 @@ export function createSpecEnv(o: {
 }
 
 
+/** check を通った部品 K。card・bars の items は inItems が、code の src・json は codeSrc が中の形に直してある。flow が作る矢印は、解いた両端（_ends）と折れ点（_path）を持つ */
+type Internal<K extends keyof SpecEl> =
+  K extends "card" ? Omit<BuiltinElement<"card">, "items"> & { items?: [string, string][] }
+  : K extends "bars" ? Omit<BuiltinElement<"bars">, "items"> & { items: [string, number | number[]][]; highlight?: number[]; tentative?: (number | [number, number])[] }
+  : K extends "code" ? BuiltinElement<"code"> & { code: string }
+  : K extends "arrow" ? BuiltinElement<"arrow"> & { _ends?: [string, string | null][]; _path?: Pt[] }
+  : K extends "row" | "stack" | "grid" | "frame" ? Omit<BuiltinElement<K>, "items"> & Children
+  : BuiltinElement<K>;
+interface Children { items: SpecElement[] }
+export type SpecElement = { [K in keyof SpecEl]: Internal<K> }[keyof SpecEl];
+export type ElementOf<K extends keyof SpecEl> = Extract<SpecElement, { type: K }>;
+/** 種類の和 U のどのキーも読める形（その種類にないキーは undefined） */
+export type Merged<U> = { type: U extends { type: infer T } ? T : never } & { [K in U extends unknown ? keyof U : never]?: U extends unknown ? (K extends keyof U ? U[K] : never) : never };
+/** 種類をまたいで読む形 */
+export type AnyElement = Merged<SpecElement>;
+
 export type R = [number, number, number, number];
 /** 置いた部品の (種類, 場所, 位置, 塗りの箱か, 塗りのない文字か, 部品) */
-export type Placed = [string, string, R, boolean, boolean, Obj];
+export type Placed = [string, string, R, boolean, boolean, AnyElement];
 /** 引いた矢印の (場所, 折れ点, 矢じりか, 両端の部品の場所, 札の場所, 番号の場所) */
 type Line = [string, Pt[], boolean, Set<string>, string | null, string | null];
-type ArrowEntry = [Obj, string, Pt, [number, number] | null];
+type ArrowEntry = [ElementOf<"arrow">, string, Pt, [number, number] | null];
 
 /** 値があるか（空の並び・dict・文字列、0、null は偽）。 */
 export const truth = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : isDict(v) ? Object.keys(v).length > 0 : Boolean(v));
 export const nonEmpty = (p: Parts | null | undefined): boolean => p !== null && p !== undefined && p.length > 0;
-export const TB = ["top", "bottom"];
+/** 横の線の札の置き場所（値は何でも調べられる） */
+export const TB: readonly unknown[] = ["top", "bottom"];
 export const minBy = <T,>(xs: T[], key: (x: T) => number): T => xs.reduce((a, b) => (key(b) < key(a) ? b : a));
 export const pairs = <T,>(xs: T[]): [T, T][] => xs.slice(1).map((q, i) => [xs[i]!, q]);
 
@@ -80,7 +99,7 @@ import { imageRatio } from "./image-meta.ts";
 export { imageRatio };
 
 export class SpecPage {
-  out: Obj[] = []; // 解いた形
+  out: DrawCall[] = []; // 解いた形
   ids = new Map<string, R>(); // id → (x, y, w, h)
   arrows: ArrowEntry[] = []; // あとで引く矢印
   warns: string[] = []; // 組むときの警告
@@ -88,11 +107,11 @@ export class SpecPage {
   anchors = new Map<string, string>(); // id → 矢印をつなぐ部品の場所
   body: string | null = null; // 本文の場所
   room: number | null = null; // 本文の下端の限り
-  slots: Map<Obj, Record<string, number>> | null = null; // U 字の矢印の端の、辺の上の位置
+  slots: Map<ElementOf<"arrow">, Record<string, number>> | null = null; // U 字の矢印の端の、辺の上の位置
   numMarks: Rect[] = []; // 番号のある矢印の丸と札の見込みの四角
   idLoc = new Map<string, string>();
   lines: Line[] = [];
-  numbered: [Obj, string, Pt[], string][] = [];
+  numbered: [ElementOf<"arrow">, string, Pt[], RoleColor][] = [];
 
   /** composer が止めた、組み込みの決まりの警告の ID（composer.ts の QUIET_RULES） */
   quiet: ReadonlySet<string> = new Set();
@@ -116,8 +135,8 @@ export class SpecPage {
   }
 
   /** Deck の呼び出しを解いた形に足す。 */
-  emit(call: string, loc: string, e: Obj | null, kw: Obj): void {
-    const entry: Obj = { call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) };
+  emit<K extends DrawKind>(call: K, loc: string, e: object | null, kw: DrawOptions[K]): void {
+    const entry = { call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) } as DrawCall;
     const active = this.active;
     const orig = (e ? getOrigin(e) : undefined)
       ?? (active && loc.startsWith(active.loc) ? descendOrigin(active.origin, loc.slice(active.loc.length), active.json) : this.activeOrigin);
@@ -126,7 +145,7 @@ export class SpecPage {
   }
   /** 置いている部品の origin（部品が組む図形に、書いた場所を付ける） */
   activeOrigin?: SourceOrigin;
-  private active?: { origin: SourceOrigin; loc: string; json: Obj };
+  private active?: { origin: SourceOrigin; loc: string; json: object };
 
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
@@ -138,15 +157,16 @@ export class SpecPage {
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
     if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`, getOrigin(e));
     if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, geo, getOrigin(e));
-    switch (kind) {
-      case "code": codeSrc(this, e, loc); break;
-      case "card": this.inItems(e, kind, loc); checkCard(this, e, loc); break;
-      case "bars": this.inItems(e, kind, loc); checkBars(e, loc); break;
-      case "table": checkTable(e, loc); break;
-      case "gantt": checkGantt(e, loc); break;
-      case "flow": checkFlow(e, loc); break;
-      case "stat": checkStat(e, loc); break;
-      case "list": checkList(e, loc); break;
+    const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
+    switch (el.type) {
+      case "code": codeSrc(this, el, loc); break;
+      case "card": this.inItems(e, kind, loc); checkCard(this, el, loc); break;
+      case "bars": this.inItems(e, kind, loc); checkBars(el, loc); break;
+      case "table": checkTable(el, loc); break;
+      case "gantt": checkGantt(el, loc); break;
+      case "flow": checkFlow(el, loc); break;
+      case "stat": checkStat(el, loc); break;
+      case "list": checkList(el, loc); break;
     }
     if (e.w === "fit" && kind !== "tag") throw new KumuError(`${loc}（${kind}）.w: "fit"（中身の幅）は tag だけ`);
     const noSize = (NO_SIZE as readonly string[]).includes(kind);
@@ -164,34 +184,35 @@ export class SpecPage {
   private inside = new WeakSet<object>();
   /** card・bars の items（書く形はオブジェクトの並び）を確かめ、中の形（Python から写した [見出し, 説明]・[名前, 数]）に直す。
    * bars の項目の highlight・tentative は、中の形の棒の番号の並び（highlight・tentative）にする。同じ部品を 2 度確かめても 1 度だけ直す。 */
-  inItems(e: Obj, kind: string, loc: string): void {
+  private inItems(e: Obj, kind: string, loc: string): void {
     if (this.inside.has(e) || !has(e, "items")) return;
     this.inside.add(e);
-    if (kind === "card") cardItems(e, loc);
-    else barsItems(e, loc);
+    if (kind === "card") cardItems(e as BuiltinElement<"card">, loc);
+    else barsItems(e as BuiltinElement<"bars">, loc);
   }
 
   /** flow が引く矢印の場所。座標を書かないので、置き直しを勧める警告を出さない */
   flowEdges = new Set<string>();
 
   // ---- 大きさ ----
-  fixedW(e: Obj): number | null {
-    if (e.w === "fit") { // 札の幅を中身の文字に合わせる（左右に 1 字分）
-      const size = e.fontSize ?? 11;
-      const mono = e.mono ?? false, bold = e.bold ?? e.type === "tag";
-      return (Math.max(...specPlain(specMd(e.text)).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
+  fixedW(e: SpecElement): number | null {
+    const v: AnyElement = e;
+    if (v.w === "fit") { // 札の幅を中身の文字に合わせる（左右に 1 字分）
+      const size = v.fontSize ?? 11;
+      const mono = v.mono ?? false, bold = v.bold ?? e.type === "tag";
+      return (Math.max(...specPlain(specMd(v.text!)).replace(/\v/g, "\n").split("\n").map((ln) => emWidth(ln, mono, bold, undefined, this.metrics))) * size) / 72 + (2 * size) / 72 + 0.06;
     }
-    return e.w || (e.type === "num" ? numW(e.num, e.size ?? "medium", deckShape(e.shape ?? "ellipse"), this.metrics) : e.type === "icon" ? (e.size ?? 0.5) : null);
+    return v.w || (e.type === "num" ? numW(e.num, e.size ?? "medium", deckShape(e.shape ?? "ellipse"), this.metrics) : e.type === "icon" ? (e.size ?? 0.5) : null);
   }
 
   /** 縦に並べるときの幅。書いた幅か決まった幅、なければ並びの幅（超えない）。 */
-  slotW(e: Obj, w: number): number {
+  slotW(e: SpecElement, w: number): number {
     return Math.min(this.fixedW(e) || w, w);
   }
 
   /** 幅 w に置いたときの高さ（in）。least なら、文字（と印）が箱に収まる最小の高さ。 */
-  measure(e: Obj, w: number, loc: string, least = false): number {
-    if (has(e, "h") && !least) return e.h;
+  measure(e: SpecElement, w: number, loc: string, least = false): number {
+    if ("h" in e && !least) return e.h!;
     switch (e.type) {
       case "text": case "tag": return measureText(this, e, w, loc, least);
       case "card": return measureCard(this, e, w, loc, least);
@@ -207,7 +228,7 @@ export class SpecPage {
       case "box": return 0;
       case "flow": return measureFlow(this, e, w, loc);
       case "stack": return measureStack(this, e, w, loc);
-      default: return measureRow(this, e, w, loc);
+      default: return measureRow(this, e as ElementOf<"row" | "grid">, w, loc); // frame は h を書き、arrow は測らない
     }
   }
 
@@ -221,15 +242,15 @@ export class SpecPage {
     }
   }
 
-  place(e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
+  place(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
     const prev = this.activeOrigin, prevActive = this.active;
     const orig = getOrigin(e);
     if (orig) { this.activeOrigin = orig; this.active = { origin: orig, loc, json: e }; }
     try { this.placeInner(e, x, y, w, h, loc); } finally { this.activeOrigin = prev; this.active = prevActive; }
   }
 
-  private placeInner(e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
-    const kind: string = e.type;
+  private placeInner(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
+    const kind = e.type, v: AnyElement = e;
     if (kind === "icon" || kind === "num") [w, h] = [this.fixedW(e)!, this.measure(e, 0, loc)];
     const i = e.id;
     if (i !== undefined && i !== null) {
@@ -237,20 +258,20 @@ export class SpecPage {
       this.ids.set(i, [x, y, w, h]);
       this.idLoc.set(i, loc);
       if ((CONNECT as readonly string[]).includes(kind) && (kind !== "text" || truth(e.backgroundColor) || truth(e.borderColor))
-        && (!(OUTLINE as readonly string[]).includes(kind) || ["rectangle", "round-rectangle", "pill"].includes(e.shape ?? "rectangle"))) this.anchors.set(i, loc);
+        && (!(OUTLINE as readonly string[]).includes(kind) || ["rectangle", "round-rectangle", "pill"].includes(v.shape ?? "rectangle"))) this.anchors.set(i, loc);
     }
-    const fill = e.backgroundColor ?? null;
+    const fill = v.backgroundColor ?? null;
     if ((kind === "text" || kind === "tag") && truth(fill) && has(e, "color"))
       throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら ***…*** と書く`);
     if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
-    if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(e.borderColor))))) {
+    if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(v.borderColor))))) {
       const need = this.measure(e, w, loc, true);
-      if (need > e.h + 0.05) {
-        const full = this.measure(Object.fromEntries(Object.entries(e).filter(([k]) => k !== "h")), w, loc);
-        this.warns.push(`${loc}（${kind}）: h ${show(e.h)} in では中身が収まらない見込み（中身に要る高さ ${fixed(need)} in。h を省くと ${fixed(full)} in）。h を外すか、文字を短くする`);
+      if (need > v.h! + 0.05) {
+        const full = this.measure(Object.fromEntries(Object.entries(e).filter(([k]) => k !== "h")) as SpecElement, w, loc);
+        this.warns.push(`${loc}（${kind}）: h ${show(v.h)} in では中身が収まらない見込み（中身に要る高さ ${fixed(need)} in。h を省くと ${fixed(full)} in）。h を外すか、文字を短くする`);
       }
     }
-    if (e.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("slides-visual-018"))
+    if (v.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("slides-visual-018"))
       this.warns.push(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す`);
     switch (kind) {
       case "text": case "tag": return placeText(this, e, x, y, w, h, loc);
@@ -268,7 +289,7 @@ export class SpecPage {
       case "frame": placeItems(this, e.items, x, y, w, 0, `${loc}.items`, h); return;
       case "stack": placeItems(this, e.items, x, y, w, e.gap ?? GAP, `${loc}.items`); return;
       case "flow": return placeFlow(this, e, x, y, w, loc);
-      default: return placeRow(this, e, x, y, w, loc);
+      default: return placeRow(this, e as ElementOf<"row" | "grid">, x, y, w, loc); // arrow は置かない（placeItems があとで引く）
     }
   }
 

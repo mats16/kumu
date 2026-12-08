@@ -174,7 +174,7 @@ test("矢印の札も記法で大きくした文字が収まる幅を使う", as
       { type: "arrow", from: [0, 1], to: [6, 1], label: "{36:文字文字文字文字}" },
     ] },
   ] }, opts);
-  const label = l.deck.resolved[0]!.els.find((e: any) => e.call === "text" && e.loc.endsWith(".label"))!;
+  const label = l.deck.resolved[0]!.els.find((e) => e.call === "text" && e.loc.endsWith(".label")) as { w: number; parts: unknown };
   expect(label.w).toBeGreaterThanOrEqual(4);
   expect(label.parts).toEqual([["文字文字文字文字", { size: 36 }]]);
 });
@@ -201,7 +201,7 @@ test("段落の寄せ・箇条書き・折り返しを組み合わせても、�
         fontSize: 36, x: 0, y: 0.5, w: 5, h: 2.5, align };
       const source = (items: object[]) => ({ apiVersion: "slides/v1", kind: "page", title: "t", body: [{ type: "frame", h: 4, items }] });
       const before = await loadDeck(source([text]), opts);
-      const placed = before.deck.resolved[0]!.els.find((e: any) => e.call === "text" && e.loc.endsWith("items[0]"))!;
+      const placed = before.deck.resolved[0]!.els.find((e) => e.call === "text" && e.loc.endsWith("items[0]")) as { x: number; y: number };
       const frames: TextFrame[] = [];
       toSvg(presentationOf(before), 0, { frames });
       const frame = frames.find((f) => Math.abs(f.y / 72 - placed.y) < 0.001)!;

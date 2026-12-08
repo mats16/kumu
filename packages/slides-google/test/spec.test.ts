@@ -10,7 +10,7 @@ import { KumuError } from "@kumu/core/errors";
 import type { Part, Parts } from "@kumu/core/text";
 import { FIXED, NAMED, ROLE, VISUAL } from "@kumu/slides-core/consts";
 import { barTicks, commaNum, decFixed, places } from "@kumu/slides-core/spec/chart-scale";
-import { specDeck, type SpecDeck } from "@kumu/slides-core/spec/files";
+import { specDeck, type ResolvedPage, type SpecDeck } from "@kumu/slides-core/spec/files";
 import { createSpecEnv, SpecPage } from "@kumu/slides-core/spec/page";
 import { createThemeContext } from "@kumu/slides-core/theme";
 import { JsonError, parseJson } from "@kumu/slides-core/spec/json";
@@ -36,7 +36,7 @@ class FakeDeck implements SpecDeck {
   pageBackgrounds: Record<string, string | null> = {};
   pageNames: Record<string, string> = {};
   anchor: string | null = null;
-  resolved: Obj[] = [];
+  resolved: ResolvedPage[] = [];
   readFiles: string[] = [];
   pageFiles: Record<string, string> = {};
   pageBases: Record<string, string> = {};

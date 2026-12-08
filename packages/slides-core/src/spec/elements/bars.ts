@@ -1,4 +1,5 @@
 // bars（棒グラフ）。目盛りと数の書き方は chart-scale.ts。
+import type { BuiltinElement } from "../../composer.ts";
 import { KumuError } from "@kumu/core/errors";
 import { fsum, roundHalfEven, strip } from "@kumu/core/py";
 import { emWidth, estLines, type Part } from "@kumu/core/text";
@@ -6,8 +7,12 @@ import { ACCENT, B_BAR, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY
 import { barTicks, commaNum, decFixed, places } from "../chart-scale.ts";
 import type { Pt } from "../geometry.ts";
 import { specColor } from "../md.ts";
-import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, has, specCheck, type Obj } from "../schema.ts";
-import { fixed, pairs, show, truth, type SpecPage } from "../page.ts";
+import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, has, specCheck } from "../schema.ts";
+import { fixed, pairs, show, truth, type SpecPage, type ElementOf } from "../page.ts";
+import type { ArrowOptions, BoxOptions, TextOptions } from "../draw.ts";
+
+/** 札の文字の位置と寄せ方 */
+type Placement = Pick<TextOptions, "x" | "y" | "w" | "h" | "align" | "valign">;
 
 const LINE_SEP = new RegExp("\\r\\n|[\\n\\r\\v\\f\\x1c-\\x1e\\x85\\u2028\\u2029]");
 const splitlines = (s: string): string[] => {
@@ -19,12 +24,12 @@ const splitlines = (s: string): string[] => {
 
 /** bars の items（書く形はオブジェクトの並び）を確かめ、中の形（Python から写した [名前, 数]）に直す。
  * 項目の highlight・tentative は、中の形の棒の番号の並び（highlight・tentative）にする。 */
-export function barsItems(e: Obj, loc: string): void {
+export function barsItems(e: BuiltinElement<"bars">, loc: string): void {
   const k = (e.series ?? []).length, hot: number[] = [], tent: (number | number[])[] = [];
-  e.items = (e.items as Obj[]).map((it, i) => {
+  const items = e.items.map((it, i) => {
     const l = `${loc}（bars）.items[${i}]`, key = k ? "values" : "value";
     specCheck(it, BARS_ITEM, l);
-    if (!has(it, key) || has(it, k ? "value" : "values") || (k && it.values.length !== k))
+    if (!has(it, key) || has(it, k ? "value" : "values") || (k && it.values!.length !== k))
       throw new KumuError(`${l}: ` + (k ? `series が ${k} 個なので、values に数を系列の順に ${k} つ並べる` : "value に数を 1 つ書く（values は series を書いたときだけ）"));
     if (it.highlight && it.tentative) throw new KumuError(`${l}: highlight と tentative は一緒に書けない（確定していない数を強調しない。強調は確定した数だけ）`);
     if (it.highlight) {
@@ -39,11 +44,10 @@ export function barsItems(e: Obj, loc: string): void {
     }
     return [it.name, it[key]];
   });
-  if (hot.length) e.highlight = hot;
-  if (tent.length) e.tentative = tent;
+  Object.assign(e, { items, ...(hot.length ? { highlight: hot } : {}), ...(tent.length ? { tentative: tent } : {}) });
 }
 
-export function checkBars(e: Obj, loc: string): void {
+export function checkBars(e: ElementOf<"bars">, loc: string): void {
   const items = e.items as [string, any][];
   const n = items.length, k = (e.series ?? []).length;
   if (has(e, "series")) {
@@ -64,16 +68,16 @@ export function checkBars(e: Obj, loc: string): void {
   if (has(e, "threshold")) specCheck(e.threshold, BARS_THRESHOLD, `${loc}（bars）.threshold`);
   if (has(e, "max")) {
     const cand: number[] = items.map(([, v]) => (truth(e.stacked) ? fsum(v) : k ? Math.max(...v) : v));
-    if (has(e, "threshold")) cand.push(e.threshold.value);
+    if (has(e, "threshold")) cand.push(e.threshold!.value);
     const peak = Math.max(...cand);
-    if (peak > e.max * (1 + 1e-9)) throw new KumuError(`${loc}（bars）.max: 目盛りの上限 ${show(e.max)} より大きい数 ${show(peak)} がある（max は割合の 100 や満点など、数が越えない上限）`);
+    if (peak > e.max! * (1 + 1e-9)) throw new KumuError(`${loc}（bars）.max: 目盛りの上限 ${show(e.max)} より大きい数 ${show(peak)} がある（max は割合の 100 や満点など、数が越えない上限）`);
   }
   const lines = splitlines(e.caption ?? "");
   if (!(lines.length === 0 || (lines.length === 1 && lines[0] === e.caption))) throw new KumuError(`${loc}（bars）.caption: 何の数かは 1 行に書く（改行しない）: ${show(e.caption)}`);
 }
 
 /** [slides-component-026] 棒グラフ（slides-visual-055、deck-design）。 */
-export function placeBars(sp: SpecPage, e: Obj, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeBars(sp: SpecPage, e: ElementOf<"bars">, x: number, y: number, w: number, h: number, loc: string): void {
   const items = e.items as [string, any][], hot = new Set<number>(e.highlight ?? []), line = e.lineChart ?? null, th = e.threshold ?? null, names: string[] | null = e.series ?? null, stack = e.stacked ?? null;
   const tent = new Set<string>(((e.tentative ?? []) as (number | number[])[]).map((t) => (Array.isArray(t) ? t.join(",") : String(t)))); // 棒の番号か "棒,系列"
   const nums: number[] = [...items.flatMap(([, vs]) => (names ? vs : [vs])), ...(th ? [th.value] : [])];
@@ -91,7 +95,7 @@ export function placeBars(sp: SpecPage, e: Obj, x: number, y: number, w: number,
   const unit = strip(e.unit ?? "");
   const bar = (i: number): string => specColor(hot.has(i) ? "ACCENT" : hot.size && !line ? "MUTED" : "INVERSE");
   const isT = (i: number, j: number | null = null): boolean => tent.has(String(i)) || (j !== null && tent.has(`${i},${j + 1}`));
-  const look = (i: number, fill: string, j: number | null = null): Obj => (isT(i, j) ? { fill: specColor("CARD"), line: fill, dash: true } : { fill });
+  const look = (i: number, fill: string, j: number | null = null): Pick<BoxOptions, "fill" | "line" | "dash"> => (isT(i, j) ? { fill: specColor("CARD"), line: fill, dash: true } : { fill });
   const tag = (i: number, j: number | null = null): string => (isT(i, j) ? "（仮）" : "");
   const num = (i: number, v: number, inside = false): Part[] => {
     const [plain, emph] = inside && !isT(i) ? ["ON_INVERSE", "ON_ACCENT"] : ["TEXT", "ACCENT_TEXT"];
@@ -99,15 +103,15 @@ export function placeBars(sp: SpecPage, e: Obj, x: number, y: number, w: number,
   };
   const common = { size: 11, color: specColor("TEXT"), spacing: 100, edge: true }, pad = 11 / 72 + 0.02;
   const fits = (t: string, hh: number, bw: number): boolean => hh >= B_LABEL && (emWidth(t, false, true, undefined, sp.metrics) * 11) / 72 + 2 * INSET <= bw;
-  const thr = (k: Obj): void => sp.emit("arrow", `${loc}.threshold`, null, { ...k, color: ACCENT, head: false, dash: true, weight: 1.25 });
+  const thr = (k: Pick<ArrowOptions, "x1" | "y1" | "x2" | "y2">): void => sp.emit("arrow", `${loc}.threshold`, null, { ...k, color: ACCENT, head: false, dash: true, weight: 1.25 });
   if (e.caption) {
     sp.emit("text", `${loc}.caption`, null, { x, y, w, h: B_LABEL - 0.04, parts: [[e.caption, { bold: true }]], align: "CENTER", valign: "BOTTOM", ...common });
     if (estLines(e.caption, w, 11, false, true, sp.metrics) > 1) sp.warns.push(`${loc}: 何の数か（caption）「${e.caption}」が折り返す見込み（幅 ${fixed(w)} in）。短くする`);
     [y, h] = [y + B_LABEL, h - B_LABEL];
   }
-  const thl = (k: Obj): void => sp.emit("text", `${loc}.threshold.label`, null, { ...k, parts: [[tl, { color: specColor("ACCENT_TEXT") }]], ...common });
+  const thl = (k: Placement): void => sp.emit("text", `${loc}.threshold.label`, null, { ...k, parts: [[tl!, { color: specColor("ACCENT_TEXT") }]], ...common });
   const ticks: [number, string, number][] = truth(e.ticks) ? barTicks(top).map(([v, s]) => [v, s, (emWidth(s, false, false, undefined, sp.metrics) * 11) / 72 + 0.1]) : [];
-  const tick = (i: number, s: string, k: Obj): void => sp.emit("text", `${loc}.ticks[${i}]`, null, { ...k, parts: [[s, { color: MUTED }]], ...common });
+  const tick = (i: number, s: string, k: Placement): void => sp.emit("text", `${loc}.ticks[${i}]`, null, { ...k, parts: [[s, { color: MUTED }]], ...common });
   const crowd = (gap: number, need: number): void => {
     if (gap < need) sp.warns.push(`${loc}: 目盛りの数字が重なる見込み（間が ${fixed(gap)} in）。グラフを広げるか、ticks を外す`);
   };
@@ -277,7 +281,7 @@ export function placeBars(sp: SpecPage, e: Obj, x: number, y: number, w: number,
   }
 }
 
-export function measureBars(e: Obj): number {
+export function measureBars(e: ElementOf<"bars">): number {
   if (truth(e.horizontal)) return e.items.length * B_ROW + (has(e, "threshold") ? B_LABEL : 0) + (e.caption ? B_LABEL : 0) + (truth(e.ticks) ? B_LABEL : 0);
-  return (e.caption ? B_LABEL : 0) + B_H + (has(e, "lineChart") ? B_LINE + (e.lineChart.caption ? B_LABEL : 0) : 0) + (has(e, "series") ? B_LABEL : 0);
+  return (e.caption ? B_LABEL : 0) + B_H + (has(e, "lineChart") ? B_LINE + (e.lineChart!.caption ? B_LABEL : 0) : 0) + (has(e, "series") ? B_LABEL : 0);
 }

@@ -94,9 +94,9 @@ export const ON_FILL: Record<string, [string, string]> = { INVERSE: ["ON_INVERSE
 const ON_STAGE_FILL: Record<string, [string, string]> = { STAGE_GA: ["ON_STAGE", "ON_STAGE"], STAGE_PREVIEW: ["ON_STAGE", "ON_STAGE"], STAGE_PUBLIC_PREVIEW: ["ON_STAGE", "ON_STAGE"] };
 /** 地 g の上の文字の色と強調の色（内部の名前）。 */
 export const onGround = (g: string | null | undefined): [string, string] => (g && (Object.hasOwn(ON_FILL, g) ? ON_FILL[g] : Object.hasOwn(ON_STAGE_FILL, g) ? ON_STAGE_FILL[g] : null)) || ["TEXT", "ACCENT_TEXT"];
-const ALIGN_VALUES = { left: "START", center: "CENTER", right: "END" }, VALIGN_VALUES = { top: "TOP", middle: "MIDDLE", bottom: "BOTTOM" };
-export const ALIGN: Record<string, string> = ALIGN_VALUES;
-export const VALIGN: Record<string, string> = VALIGN_VALUES;
+const ALIGN_VALUES = { left: "START", center: "CENTER", right: "END" } as const, VALIGN_VALUES = { top: "TOP", middle: "MIDDLE", bottom: "BOTTOM" } as const;
+export const ALIGN: Record<string, (typeof ALIGN_VALUES)[keyof typeof ALIGN_VALUES]> = ALIGN_VALUES;
+export const VALIGN: Record<string, (typeof VALIGN_VALUES)[keyof typeof VALIGN_VALUES]> = VALIGN_VALUES;
 export const ALIGN_KEYS = Object.keys(ALIGN_VALUES) as (keyof typeof ALIGN_VALUES)[];
 export const VALIGN_KEYS = Object.keys(VALIGN_VALUES) as (keyof typeof VALIGN_VALUES)[];
 const SHAPE_NAMES = ["RECTANGLE", "ROUND_RECTANGLE", "ELLIPSE", "CHEVRON", "HOME_PLATE", "FOLDED_CORNER", "CAN"] as const;

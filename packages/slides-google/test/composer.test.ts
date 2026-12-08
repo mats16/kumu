@@ -424,7 +424,7 @@ test("テーマの既定の領域も部品を一度だけ展開し、ページ�
   expect(calls).toBe(1); // 文節の収集・本組版と、同じ版面の別ページで使い回す
   const resolved = l.deck.resolved.map((p) => p.els);
   expect(resolved[0]).toEqual(resolved[1]);
-  expect(resolved[0].find((e: any) => e.call === "box").kind).toBe("RECTANGLE");
+  expect(resolved[0]!.find((e) => e.call === "box")!.kind).toBe("RECTANGLE");
   expect(resolved[2].filter((e: any) => e.call === "text").map((e: any) => e.text)).toHaveLength(1);
   expect(resolved[3]).toEqual([]);
   expect(l.deck.warnings.filter((w) => w.includes("テーマの注意"))).toHaveLength(2);
@@ -681,11 +681,11 @@ test("spotlight の章は symlink の別名でも元ページにそろえ、同�
     write("deck.json", { kind: "deck", name: "章", pages: ["divider.json", "page.json", "spot.json"] });
     const input = join(dir, "deck.json"), options = { ...o, composer: "sharp" };
     const l = await loadDeck(input, options);
-    expect(l.deck.resolved.slice(1).map((p) => p.kicker.num)).toEqual(["01", "01"]);
+    expect(l.deck.resolved.slice(1).map((p) => (p.kicker as { num: string }).num)).toEqual(["01", "01"]);
     const v = await loadDeck(input, { ...options, files: {
       [join(dir, "page.json")]: JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "仮想ページ", body: [{ type: "card", id: "a", title: "仮想部品" }] }),
     } });
-    expect(v.deck.resolved.slice(1).map((p) => p.kicker.num)).toEqual(["01", "00"]);
+    expect(v.deck.resolved.slice(1).map((p) => (p.kicker as { num: string }).num)).toEqual(["01", "00"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -726,7 +726,7 @@ test.each([null, "01"])("spotlight は後の章の symlink より元の入力パ
     ] });
     const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: "sharp" });
     const body = l.deck.resolved.filter((p) => p.type === "page");
-    expect(body.map((p) => p.kicker.num)).toEqual([firstNum ?? "00", firstNum ?? "00", "02", "02", firstNum ?? "00"]);
+    expect(body.map((p) => (p.kicker as { num: string }).num)).toEqual([firstNum ?? "00", firstNum ?? "00", "02", "02", firstNum ?? "00"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -752,7 +752,7 @@ test.each([false, true])("spotlight の章は symlink/.. を実際に読んだ�
     } });
     const input = join(dir, "deck.json"), options = { ...o, composer: tracker };
     const disk = await loadDeck(input, options);
-    expect(disk.deck.resolved.at(-1)!.kicker.num).toBe("01");
+    expect((disk.deck.resolved.at(-1)!.kicker as { num: string }).num).toBe("01");
     await loadDeck(input, { ...options, files: {
       [join(dir, "page.json")]: JSON.stringify({ apiVersion: "slides/v1", kind: "element", type: "card", id: "a", title: "仮想部品" }),
     } });
@@ -775,7 +775,7 @@ test.each(["./", "/", "sub/../", "directory-alias/"])("spotlight の章は同じ
     write("alias-spot.json", { kind: "page", type: "spotlight", base: `${dir}/${spelling}alias.json`, focus: ["a"] });
     write("deck.json", { kind: "deck", name: "表記差", pages: ["alias.json", "divider.json", "base.json", "base-spot.json", "alias-spot.json"] });
     const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: "sharp" });
-    expect(l.deck.resolved.slice(-2).map((p) => p.kicker.num)).toEqual(["02", "00"]);
+    expect(l.deck.resolved.slice(-2).map((p) => (p.kicker as { num: string }).num)).toEqual(["02", "00"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -856,7 +856,7 @@ test("extends: sharp で子の部品・ページ書き換えが先に通り、�
   const resolved = l.deck.resolved[0]!;
   expect(resolved.badgePlacement).toBe("slot"); // 子が先に設定した slot が sharp に上書きされない
   expect(resolved.kicker).toEqual({ placement: "corner", num: "00" }); // sharp のページ既定はそのまま効く
-  expect(resolved.els.find((e: any) => e.call === "card")!.corner).toBe("round"); // 子が角丸に戻した
-  expect(resolved.els.find((e: any) => e.call === "box")!.kind).toBe("RECTANGLE"); // ほかは sharp のまま四角
+  expect(resolved.els.find((e) => e.call === "card")!.corner).toBe("round"); // 子が角丸に戻した
+  expect(resolved.els.find((e) => e.call === "box")!.kind).toBe("RECTANGLE"); // ほかは sharp のまま四角
   expect(l.deck.warnings.join()).not.toContain("slides-visual-018"); // quiet が引き継がれる
 });

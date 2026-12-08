@@ -5,19 +5,22 @@ import { ARROW_PAD, G_GROW, GAP, GAP_ARROW, MARK_IMG, STRETCH, VALIGN_LAST } fro
 import { firstPt } from "../../measure.ts";
 import type { Pt } from "../geometry.ts";
 import { specBullets, specMd } from "../md.ts";
-import { has, isDict, type Obj } from "../schema.ts";
-import { fixed, minBy, truth, type Placed, type R, type SpecPage } from "../page.ts";
+import { has, isDict } from "../schema.ts";
+import { fixed, minBy, truth, type AnyElement, type ElementOf, type Merged, type Placed, type R, type SpecElement, type SpecPage } from "../page.ts";
+
+/** row と grid（grid にない arrows・itemRatios・valign と、row にない columns は undefined） */
+export type RowLike = Merged<ElementOf<"row" | "grid">>;
 import { uEnds } from "./arrow.ts";
 
-export function widths(sp: SpecPage, e: Obj, w: number, loc: string): [number[], number] {
-  const items = (e.items as Obj[]).filter((c) => c.type !== "arrow");
+export function widths(sp: SpecPage, e: RowLike, w: number, loc: string): [number[], number] {
+  const items = e.items!.filter((c) => c.type !== "arrow");
   const gap: number = e.gap ?? (truth(e.arrows) ? GAP_ARROW : GAP);
-  if (e.type === "grid") return [Array(items.length).fill((w - gap * (e.columns - 1)) / e.columns), gap];
+  if (e.type === "grid") return [Array(items.length).fill((w - gap * (e.columns! - 1)) / e.columns!), gap];
   const free = w - gap * (items.length - 1);
   const r = e.itemRatios;
-  if (truth(r)) {
+  if (r && truth(r)) {
     if (r.length !== items.length) throw new KumuError(`${loc}: itemRatios の数（${r.length}）が items の数（${items.length}）と違う`);
-    return [(r as number[]).map((x) => (free * x) / sum(r)), gap];
+    return [r.map((x) => (free * x) / sum(r)), gap];
   }
   const fx = items.map((c) => sp.fixedW(c));
   const flex = fx.filter((f) => f === null).length, used = sum(fx.filter((f): f is number => !!f)), rest = free - used;
@@ -25,22 +28,24 @@ export function widths(sp: SpecPage, e: Obj, w: number, loc: string): [number[],
   return [fx.map((f) => (f !== null ? f : rest / flex)), gap];
 }
 
-export function rowsOf(e: Obj): Obj[][] {
-  const items = (e.items as Obj[]).filter((c) => c.type !== "arrow");
-  const n = e.type === "grid" ? e.columns : items.length;
-  const out: Obj[][] = [];
+export function rowsOf(e: RowLike): SpecElement[][] {
+  const items = e.items!.filter((c) => c.type !== "arrow");
+  const n = e.type === "grid" ? e.columns! : items.length;
+  const out: SpecElement[][] = [];
   for (let i = 0; i < items.length; i += n) out.push(items.slice(i, i + n));
   return out;
 }
 
 // ---- 置く ----
 /** items を上から順に gap を空けて並べ、下端を返す。frame を渡すと、部品の x・y を (x, y) からの位置にする。 */
-export function placeItems(sp: SpecPage, items: Obj[], x: number, y: number, w: number, gap: number, loc: string, frame: number | null = null): number {
+export function placeItems(sp: SpecPage, items: unknown[], x: number, y: number, w: number, gap: number, loc: string, frame: number | null = null): number {
   const origin: Pt = [x, y], spans: [number, number][] = [], first = sp.placed.length;
   let bottom = y, arrows = false;
-  items.forEach((e, i) => {
+  items.forEach((item, i) => {
     const l = `${loc}[${i}]`;
-    if (sp.check(e, l, frame !== null) === "arrow") {
+    sp.check(item, l, frame !== null);
+    const e = item as SpecElement, v: AnyElement = e; // check が確かめ、中の形に直した
+    if (e.type === "arrow") {
       sp.arrows.push([e, l, origin, frame ? [w, frame] : null]);
       arrows = true;
       return;
@@ -55,18 +60,18 @@ export function placeItems(sp: SpecPage, items: Obj[], x: number, y: number, w: 
       if (!last) throw new KumuError(`${l}（row）: ${VALIGN_LAST}`);
       y += Math.max(sp.room! - y - eh, 0) / 2;
     }
-    if (frame && (e.x + ew > w + 0.01 || e.y + eh > frame + 0.01))
-      throw new KumuError(`${l}（${e.type}）: frame の外に出る（ページの左上から、部品は右端 ${fixed(x + e.x + ew)} in・下端 ${fixed(y + e.y + eh)} in、`
+    if (frame && (v.x! + ew > w + 0.01 || v.y! + eh > frame + 0.01))
+      throw new KumuError(`${l}（${e.type}）: frame の外に出る（ページの左上から、部品は右端 ${fixed(x + v.x! + ew)} in・下端 ${fixed(y + v.y! + eh)} in、`
         + `frame は右端 ${fixed(x + w)} in・下端 ${fixed(y + frame)} in）`);
-    sp.place(e, frame ? x + e.x : x, frame ? y + e.y : y, ew, eh, l);
-    if (frame) spans.push([e.y, e.y + eh]);
+    sp.place(e, frame ? x + v.x! : x, frame ? y + v.y! : y, ew, eh, l);
+    if (frame) spans.push([v.y!, v.y! + eh]);
     else {
       bottom = y + eh;
       y = bottom + gap;
     }
   });
   if (frame && arrows && spans.length >= 3 && Math.max(...spans.map((s) => s[0])) < Math.min(...spans.map((s) => s[1]))
-    && !items.some((c) => c.type === "arrow" && uEnds(sp, c)))
+    && !(items as SpecElement[]).some((c) => c.type === "arrow" && uEnds(sp, c)))
     sp.warns.push(`${loc}: 横 1 列に並べて矢印でつないだ図は、row の "arrows": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、`
       + "高さと矢印の位置がそろう）");
   if (frame) {
@@ -80,7 +85,7 @@ export function placeItems(sp: SpecPage, items: Obj[], x: number, y: number, w: 
 export function besideMark(sp: SpecPage, placed: Placed[]): void {
   const marks = placed.filter(([k, , r]) => ["icon", "num", "image"].includes(k) && r[3] <= MARK_IMG + 0.01).map(([, l, r, , , e]) => [l, r, e] as const);
   const words = placed.filter(([k]) => k === "text" || k === "tag").map(([, l, r, , plain, e]) => [l, r, plain && (e.valign ?? "top") === "top", e] as const);
-  const pairsM = new Map<string, [string, R, Obj, R, Obj]>();
+  const pairsM = new Map<string, [string, R, AnyElement, R, AnyElement]>();
   for (const [ml, [mx, my, mw, mh], me] of marks) {
     const beside = words.filter((t) => mx + mw / 2 < t[1][0] && t[1][0] <= mx + mw + 0.5 && t[1][1] < my + mh && my < t[1][1] + t[1][3]);
     if (!beside.length) continue;
@@ -88,25 +93,25 @@ export function besideMark(sp: SpecPage, placed: Placed[]): void {
     if (checkable && (!pairsM.has(l) || mx > pairsM.get(l)![1][0])) pairsM.set(l, [ml, [mx, my, mw, mh], me, r, e]);
   }
   for (const [l, [ml, [, my, , mh], me, [, y, w], e]] of pairsM) {
-    const [s, bul] = specBullets(e.text);
+    const [s, bul] = specBullets(e.text!);
     const size = e.fontSize ?? 11;
     const line = (firstPt(specMd(s), size, w - (bul ? (size * 1.3) / 72 : 0), sp.metrics) * 1.2) / 72;
     const d = my + mh / 2 - (y + line / 2);
     if (my >= y + line || roundHalfEven(Math.abs(d), 2) <= 0.02) continue;
-    const fix = ([["text の", e.y + d], ["印の", me.y - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");
+    const fix = ([["text の", e.y! + d], ["印の", me.y! - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");
     sp.warns.push(`${l}（text）: 左の ${ml}（${me.type}）と中心が ${fixed(Math.abs(d))} in ずれる（印が${d > 0 ? "下" : "上"}）。`
       + `${fix} にする（印と文字を list の項目にすれば、印の中心が 1 行目にそろう）`);
   }
 }
 
 /** row・grid: 列の幅を決め、行ごとに高さをそろえる */
-export function placeRow(sp: SpecPage, e: Obj, x: number, y: number, w: number, loc: string): void {
+export function placeRow(sp: SpecPage, e: RowLike, x: number, y: number, w: number, loc: string): void {
   const kind: string = e.type;
   if (rowsOf(e).some((r) => r.some((c) => c.type === "num" || c.type === "icon") && r.some((c) => c.type === "text" && !(truth(c.backgroundColor) || truth(c.borderColor)))))
     sp.warns.push(`${loc}（${kind}）: 番号かアイコンと文字を同じ行に並べた（${kind} は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする`);
   const [ws, gap] = widths(sp, e, w, loc);
   if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("slides-visual-024")) { // 同じ形の列（slides-visual-024）
-    const cols = (e.items as Obj[]).filter((c) => c.type === "stack").map((c) => (c.items as Obj[]).filter((t) => t.type !== "arrow"));
+    const cols = e.items!.filter((c) => c.type === "stack").map((c) => c.items.filter((t) => t.type !== "arrow"));
     const shapes = cols.map((c) => c.map((t) => t.type as string));
     if (cols.length === ws.length && ws.length > 1 && shapes[0]!.length > 1 && shapes.every((s) => s.join("\0") === shapes[0]!.join("\0"))) {
       const hs = cols.map((c, ci) => c.map((t) => sp.measure(t, sp.slotW(t, ws[ci]!), loc)));
@@ -134,12 +139,12 @@ export function placeRow(sp: SpecPage, e: Obj, x: number, y: number, w: number, 
   }
 }
 
-export function measureStack(sp: SpecPage, e: Obj, w: number, loc: string): number {
-  const hs = (e.items as Obj[]).map((c, i) => [c, i] as const).filter(([c]) => c.type !== "arrow").map(([c, i]) => sp.measure(c, sp.slotW(c, w), `${loc}.items[${i}]`));
+export function measureStack(sp: SpecPage, e: ElementOf<"stack">, w: number, loc: string): number {
+  const hs = e.items.map((c, i) => [c, i] as const).filter(([c]) => c.type !== "arrow").map(([c, i]) => sp.measure(c, sp.slotW(c, w), `${loc}.items[${i}]`));
   return sum(hs) + (e.gap ?? GAP) * Math.max(hs.length - 1, 0);
 }
 
-export function measureRow(sp: SpecPage, e: Obj, w: number, loc: string): number {
+export function measureRow(sp: SpecPage, e: RowLike, w: number, loc: string): number {
   const [ws, gap] = widths(sp, e, w, loc);
   let k = 0;
   const rows = rowsOf(e);

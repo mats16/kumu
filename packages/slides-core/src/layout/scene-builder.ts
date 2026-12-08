@@ -30,7 +30,8 @@ import {
   specPlain, tableGrid, tableH, textEnvelope, textFrame, type Cell,
 } from "../measure.ts";
 import { defaultFs, type VirtualFS } from "../read.ts";
-import type { SpecDeck, SpecSources } from "../spec/files.ts";
+import type { ResolvedPage, SpecDeck, SpecSources } from "../spec/files.ts";
+import { draw, type ArrowOptions, type BoxOptions, type CardOptions, type CodeOptions, type DrawCall, type IconOptions, type ImageOptions, type LabelOptions, type NumOptions, type TableOptions, type TextOptions } from "../spec/draw.ts";
 import { rectCross, type Rect } from "../spec/geometry.ts";
 import { imageRatio } from "../spec/image-meta.ts";
 import { DEFAULT_THEME_CONTEXT, fixed, hexOf, numInk, type Dict, type ThemeContext } from "../theme.ts";
@@ -67,7 +68,7 @@ type PageDraft = {
   loc: string | null;
   lay: PageLayout;
   tone?: "dark" | "light";
-  veils?: [[number, number, number, number][], Dict[]];
+  veils?: [[number, number, number, number][], DrawCall[]];
 };
 
 export class SceneBuilder implements SpecDeck {
@@ -86,7 +87,7 @@ export class SceneBuilder implements SpecDeck {
   pageLayouts: Record<string, string> = {};
   textBounds: Record<string, Rect[]> = {};
   readFiles: string[] = [];
-  resolved: Dict[] = [];
+  resolved: ResolvedPage[] = [];
   specSources: Record<string, SpecSources> = {};
   at: string | null = null;
   currentOrigin?: SourceOrigin;
@@ -193,7 +194,7 @@ export class SceneBuilder implements SpecDeck {
     this.draft(sid).notes = text;
   }
 
-  spotlight(sid: string, holes: [number, number, number, number][], els: Dict[] = []): void {
+  spotlight(sid: string, holes: [number, number, number, number][], els: DrawCall[] = []): void {
     this.draft(sid).veils = [holes, els];
   }
 
@@ -365,7 +366,7 @@ export class SceneBuilder implements SpecDeck {
     return [sid, tw, TONES[tone]!, l];
   }
 
-  private fieldText(sid: string, field: string, kw: Dict): string | null {
+  private fieldText(sid: string, field: string, kw: TextOptions): string | null {
     const at = this.at, prevOrigin = this.currentOrigin;
     const base = this.draft(sid).origin;
     this.at = at ? `${at}.${field}` : null;
@@ -449,7 +450,7 @@ export class SceneBuilder implements SpecDeck {
 
   // ---- プリミティブ ----
 
-  private makeBgShape(sid: string, o: Dict): { node: ShapeNode; singleId: string | null } {
+  private makeBgShape(sid: string, o: BoxOptions): { node: ShapeNode; singleId: string | null } {
     const { x, y, w, h, fill = null, line = null, radius = this.radius, dash = false, alt = null, title = null } = o;
     const weight = o.weight || (line === ACCENT ? EMPH_PT : 0.75);
     const kind = o.kind || (fill ? "ROUND_RECTANGLE" : "RECTANGLE");
@@ -475,7 +476,7 @@ export class SceneBuilder implements SpecDeck {
     return { node, singleId: synthRound ? null : id };
   }
 
-  box(sid: string, o: Dict): string {
+  box(sid: string, o: BoxOptions): string {
     const { x, y, w, h, inner = 0 } = o;
     // 内側の枠は、正の inner で、1 つの図形で描く箱（四角か Google 規定の角丸）のときだけ
     const kind = o.kind || (o.fill ? "ROUND_RECTANGLE" : "RECTANGLE");
@@ -502,7 +503,7 @@ export class SceneBuilder implements SpecDeck {
     return frameId;
   }
 
-  text(sid: string, o: Dict, badgeIndex?: number): string | null {
+  text(sid: string, o: TextOptions, badgeIndex?: number): string | null {
     const metrics = this.theme.metrics;
     const frame = textFrame(o as Parameters<typeof textFrame>[0], metrics);
     let { x, y, w, h, spacing, parts, full } = frame;
@@ -563,12 +564,12 @@ export class SceneBuilder implements SpecDeck {
     return textId;
   }
 
-  label(sid: string, o: Dict): string | null {
+  label(sid: string, o: LabelOptions): string | null {
     const { v, x, y, w, h, fill = PANEL, color = HEADING, size = 11, bold = true, align = "CENTER", kind = null, radius = this.radius, pad = null, mono = false } = o;
     return this.text(sid, { x, y, w, h, parts: v, size, color, bold, align, valign: "MIDDLE", fill, kind, radius, pad, mono });
   }
 
-  num(sid: string, { n, cx, cy, size = "medium", fill = ACCENT, shape = "ellipse" }: Dict): string | null {
+  num(sid: string, { n, cx, cy, size = "medium", fill = ACCENT, shape = "ellipse" }: NumOptions): string | null {
     if (!(size in NUM)) throw new KumuError(`番号の大きさ '${size}' は書けない（${Object.keys(NUM).join("・")}）`);
     if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new KumuError(`番号の形 '${shape}' は書けない（${NUM_SHAPES.join("・")}）`);
     const [dia, p] = NUM[size]!;
@@ -577,7 +578,7 @@ export class SceneBuilder implements SpecDeck {
     return this.text(sid, { x: cx - w / 2, y: cy - dia / 2, w, h: dia, parts: String(n), size: p, color: on, bold: true, align: "CENTER", valign: "MIDDLE", fill, kind: SHAPES[shape]!, wide: true });
   }
 
-  code(sid: string, o: Dict): string | null {
+  code(sid: string, o: CodeOptions): string | null {
     const { x, y, w, h, lines, hot = [], size = 11, title = null, kind = null } = o;
     const top = title === null ? 0 : TERM_BAR;
     const square = kind === "RECTANGLE";
@@ -603,7 +604,7 @@ export class SceneBuilder implements SpecDeck {
     return e;
   }
 
-  card(sid: string, o: Dict): number {
+  card(sid: string, o: CardOptions): number {
     const { x, y, w, head = null, body = null, items = null, fill = CARD, line = RULE, step = null, bullets = false, edge = null, edge_color = ACCENT, size = 11, head_size = null } = o;
     const corner = o.corner ?? (edge ? "square" : "round");
     let h = o.h ?? null;
@@ -630,7 +631,7 @@ export class SceneBuilder implements SpecDeck {
     return y + h;
   }
 
-  table(sid: string, o: Dict): number {
+  table(sid: string, o: TableOptions): number {
     const { x, y, widths, rows, size = 11, row_h = 0.36, header = true, first_col = true, zebra = true, align = null, mono_cols = [], fills = [], vlines = null, valign = "middle", borders = "rows" } = o;
     const nr = rows.length, nc = widths.length, nh = Number(header);
     const grid = tableGrid(rows, nc, true);
@@ -714,7 +715,7 @@ export class SceneBuilder implements SpecDeck {
     return y + h;
   }
 
-  arrow(sid: string, o: Dict): string {
+  arrow(sid: string, o: ArrowOptions): string {
     const { x1, y1, x2, y2, color = MUTED, head = true, dash = false, weight = 1.25, link = null, bent = false } = o;
     if (bent && !link) throw new KumuError("折れ線（bent）は、両端を図形につないだときだけ引ける");
     const lid = this.nextId(sid);
@@ -736,7 +737,7 @@ export class SceneBuilder implements SpecDeck {
     return lid;
   }
 
-  image(sid: string, o: Dict): string {
+  image(sid: string, o: ImageOptions): string {
     const { x, y, w, h, alt = null, fit = null } = o;
     const src: string = o.src;
     if (src.startsWith("http") && /\.svg($|[?#])/i.test(src)) throw new KumuError(`Slides API は SVG の URL を読めない: ${src}`);
@@ -755,7 +756,7 @@ export class SceneBuilder implements SpecDeck {
     return iid;
   }
 
-  icon(sid: string, o: Dict): string {
+  icon(sid: string, o: IconOptions): string {
     const { name, x, y, size } = o;
     const colorHex = hexOf(o.color ?? TEXT, this.theme).toUpperCase();
     if (!/^[0-9A-Fa-f]{6}$/.test(colorHex)) throw new KumuError(`アイコンの色は役割の名前か 6 桁で渡す: ${name} に '${colorHex}'`);
@@ -805,10 +806,9 @@ export class SceneBuilder implements SpecDeck {
           d.nodes.push({ kind: "shape", id: this.nextId(sid), rect: { x: r[0] * IN_PT, y: r[1] * IN_PT, w: r[2] * IN_PT, h: r[3] * IN_PT }, shapeType: "RECTANGLE", fill: { hex: SPOTLIGHT[0], alpha: SPOTLIGHT[1] } });
         }
         for (const el of els) {
-          const { call, loc, ...kw } = el;
-          this.at = loc;
+          this.at = el.loc;
           this.currentOrigin = getOrigin(el);
-          (this[call as "text"] as (sid: string, kw: Dict) => unknown).call(this, sid, kw);
+          draw(this, sid, el);
         }
         this.at = null;
         this.currentOrigin = undefined;

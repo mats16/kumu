@@ -2,8 +2,8 @@
 // 書き換えた後は今の部品と同じ道を通るので、自動レイアウトと、Google と SVG の一致は composer によらない。
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, markExpandedOrigins, setOrigin, type SourceOrigin } from "@kumu/core/origin";
-import { NO_H, NO_SIZE, ROLE_COLOR_NAMES, type RoleColor } from "./consts.ts";
-import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specLabel, specOk, type FieldMap, type Obj, type Schema, type SpecEl } from "./spec/schema.ts";
+import { ALIGN_KEYS, NO_H, NO_SIZE, ROLE_COLOR_NAMES, type RoleColor } from "./consts.ts";
+import { _GEO, has, isDict, nearKey, SPEC_EL, specCheck, specLabel, specOk, type BARS_ITEM, type BARS_LINE, type BARS_THRESHOLD, type CARD_ITEM, type FieldMap, type FLOW_EDGE, type FLOW_NODE, type GANTT_BAR, type GANTT_MARK, type GANTT_ROW, type LIST_ITEM, type Obj, type Schema, type SpecEl, type TABLE_CELL } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "./theme.ts";
 import { sharp } from "./composers/sharp.ts";
@@ -11,17 +11,37 @@ import { sharp } from "./composers/sharp.ts";
 /** JSON に書く形の部品（{"type": …, …}）。色は役割の名前（ACCENT など）で書く */
 export type ElementJson = { type: string; [key: string]: any };
 
-// 値の型は TS で書けるものだけ。ほかは unknown にして、組むときの検証に任せる。
+// 値の型は SPEC_TYPE の型名から。範囲（0 以上・1 から）と、並びの長さや組み合わせは、組むときの検証に任せる。
 type Value<T> = T extends "string" | "markup" ? string : T extends "color" ? RoleColor
   : T extends "nonNegativeNumber" | "number" | "positiveNumber" | "integer" | "positiveInteger" | "nonNegativeInteger" ? number
   : T extends "boolean" ? boolean
   : T extends "stringOrNumber" | "stringOrInteger" ? string | number
-  : T extends "width" ? number | "fit" : T extends readonly (infer U)[] ? U : unknown;
+  : T extends "width" ? number | "fit"
+  : T extends "positiveNumbers" | "positiveIntegers" | "barValues" | "barLineValues" ? number[]
+  : T extends "strings" | "periods" | "barSeries" ? string[]
+  : T extends "rowHeight" ? number | number[]
+  : T extends "point" ? string | [number, number]
+  : T extends "lineSpan" ? [number, number]
+  : T extends "columnAligns" ? (typeof ALIGN_KEYS)[number][]
+  : T extends "tableFills" ? [number | "all", number | "all", RoleColor][]
+  : T extends "accentBar" ? { side: "left" | "top"; color: RoleColor }
+  : T extends "barTentative" ? boolean | number[]
+  : T extends "cardItems" ? Fields<typeof CARD_ITEM>[]
+  : T extends "listItems" ? (string | Fields<typeof LIST_ITEM>)[]
+  : T extends "tableRows" ? (string | Fields<typeof TABLE_CELL>)[][]
+  : T extends "ganttRows" ? Fields<typeof GANTT_ROW>[] : T extends "ganttBars" ? Fields<typeof GANTT_BAR>[] : T extends "ganttMarks" ? Fields<typeof GANTT_MARK>[]
+  : T extends "barItems" ? Fields<typeof BARS_ITEM>[] : T extends "barLineChart" ? Fields<typeof BARS_LINE> : T extends "barThreshold" ? Fields<typeof BARS_THRESHOLD>
+  : T extends "flowNodes" ? Fields<typeof FLOW_NODE>[] : T extends "flowEdges" ? Fields<typeof FLOW_EDGE>[]
+  : T extends "elements" | "nonEmptyElements" ? ElementJson[]
+  : T extends readonly (infer U)[] ? U : unknown;
+/** (要るキー, 書けるキー) の形の値 */
+type Fields<S extends Schema> = { -readonly [k in keyof S[0]]: Value<S[0][k]> } & { -readonly [k in keyof S[1]]?: Value<S[1][k]> };
 type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO_SIZE)[number] ? {} : { w?: K extends "tag" ? number | "fit" : number } & (K extends (typeof NO_H)[number] ? {} : { h?: number }));
-type Builtin<K extends keyof SpecEl> = { type: K } & { -readonly [k in keyof SpecEl[K][0]]: Value<SpecEl[K][0][k]> } & { -readonly [k in keyof SpecEl[K][1]]?: Value<SpecEl[K][1][k]> } & Common<K>;
+/** 組み込みの部品 K の、JSON に書く形 */
+export type BuiltinElement<K extends keyof SpecEl> = { type: K } & Fields<SpecEl[K]> & Common<K>;
 /** 組み込みの部品だけの ElementJson。expand が新しく書く部品に satisfies で付けると、キーの書き間違い（fontSzie）を tsc が止める。
  * 返り値の型にはしない: 継いだ composer が使うキーを付けて返すこともあるため */
-export type BuiltinElementJson = { [K in keyof SpecEl]: Builtin<K> }[keyof SpecEl];
+export type BuiltinElementJson = { [K in keyof SpecEl]: BuiltinElement<K> }[keyof SpecEl];
 
 /** 直前の章の扉の情報 */
 export type Chapter = { readonly num: string; readonly title: string };

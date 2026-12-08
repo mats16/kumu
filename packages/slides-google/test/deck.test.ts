@@ -19,7 +19,7 @@ for (const theme of THEMES)
 // biome-ignore lint: SceneDeck のノードを読むだけ
 type N = any;
 /** 本文 1 ページを組み、行を確定した SceneDeck のページ */
-const scenePage = async (page: object) => resolveTextLayout((await compileDeck(page, { copyright: "© Example" })).scene!, new Faces([])).pages[0]!;
+const scenePage = async (page: Record<string, unknown>) => resolveTextLayout((await compileDeck(page, { copyright: "© Example" })).scene!, new Faces([])).pages[0]!;
 const pointer = (n: N): string => (n.origin ? rootOrigin(n.origin).pointer : "");
 const textBox = (n: N): N => (n.kind === "text" ? n : n.children?.map(textBox).find(Boolean));
 const centerY = (n: N): number => n.rect.y + n.rect.h / 2;

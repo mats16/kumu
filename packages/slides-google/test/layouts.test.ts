@@ -313,7 +313,7 @@ describe("本文のページの名前つきの版面と areas", () => {
     expect(short.deck.warnings.some((w) => w.includes("本文が版面の本文の下端に重なる見込み"))).toBe(true);
     for (const source of [undefined, "出典: 例"]) {
       const l = await load([{ ...page, ...(source ? { source } : {}), body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }] }], theme);
-      close([l.deck.resolved[0]!.els.find((e: Dict) => e.call === "box").y], [source ? 3.61 : 3.81]);
+      close([l.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [source ? 3.61 : 3.81]);
     }
     const band = await load([{ ...page, takeaway: "結論" }], theme);
     expect(band.deck.warnings.some((w) => w.includes("本文が結論バンドに重なる見込み"))).toBe(true);
@@ -321,7 +321,7 @@ describe("本文のページの名前つきの版面と areas", () => {
     const both = await load([{ ...page, body: [{ ...box, h: 4 }], source: "出典: 例", takeaway: "結論" }], earlySource);
     expect(both.deck.warnings.some((w) => w.includes("本文が出典の行に重なる見込み"))).toBe(true);
     const centered = await load([{ ...page, body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }], source: "出典: 例", takeaway: "結論" }], earlySource);
-    close([centered.deck.resolved[0]!.els.find((e: Dict) => e.call === "box").y], [3.02]);
+    close([centered.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [3.02]);
   });
 
   test("テーマで名前を足した版面の領域が 2 つ。領域を越えたら警告", async () => {

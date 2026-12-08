@@ -67,7 +67,7 @@ describe("形の差", () => {
           for (let i = 0; i < count; i++) d.box(sid, { x: 1 + i, y: 1, w: 1, h: 1, kind: "RECTANGLE" });
         }
       }, "採番の確認", { run });
-      return presentationOf({ deck, requests: deck.reqs, pages: {}, theme: "navy" }) as Presentation;
+      return presentationOf({ deck, requests: deck.reqs, pages: { masters: [], layouts: [] }, theme: "navy" }) as Presentation;
     };
     const before = make([1, 1, 1], "old"), after = make([2, 1, 2], "new");
     expect(structureDiff(before.slides![1]!, after.slides![1]!, [960, 540])).toEqual([]);

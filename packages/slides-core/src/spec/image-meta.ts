@@ -1,5 +1,5 @@
 // 画像ファイルのヘッダ（PNG・GIF・JPEG・SVG）から縦横比を読み取る。
-import { defaultFs, type VirtualFS } from "../read.ts";
+import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 
 /** 手元の画像の幅 / 高さ（PNG・GIF・JPEG・SVG）。読めなければ null。 */
 export function imageRatio(path: string, fs: VirtualFS = defaultFs): number | null {

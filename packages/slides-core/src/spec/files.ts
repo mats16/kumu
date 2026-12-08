@@ -1,5 +1,5 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
-import { pathBasename as basename } from "../read.ts";
+import { pathBasename as basename } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { codePoints, roundHalfEven } from "@kumu/core/py";
@@ -16,7 +16,7 @@ import { placeItems } from "./elements/container.ts";
 import { imageSrc } from "./elements/image.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
-import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "../read.ts";
+import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "@kumu/core/fs";
 import { BADGE, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
 import { expandBody, expandPage, Origins, resolveComposer, type Chapter, type ResolvedComposer } from "../composer.ts";
 

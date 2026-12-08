@@ -1,0 +1,42 @@
+// doc.json と本文 Markdown から、座標を持たない DocumentIR を作る。
+import { defaultFs, inputFile, trackingFs } from "@kumu/core/fs";
+import { KumuError } from "@kumu/core/errors";
+import { Doc } from "./doc.ts";
+import { parseMarkdown, type MdOptions } from "./md.ts";
+import { validateDocument } from "./schema.ts";
+import { defaultTheme, themeIndex, themeNamed } from "./theme.ts";
+
+export type CompileDocumentOptions = MdOptions & { applyTheme?: boolean };
+export function compileDocument(path: string, options: CompileDocumentOptions = {}): Doc {
+  const reads = new Set<string>(), fs = trackingFs(options.fs ?? defaultFs, reads);
+  const source = fs.resolve(path), base = fs.dirname(source);
+  const meta = validateDocument(inputFile(path, () => JSON.parse(fs.readText(source))), path);
+  const themeName = meta.theme ?? options.defaultTheme ?? "standard";
+  const theme = options.applyTheme === false ? defaultTheme() : themeNamed(themeName, themeIndex(options.themeFiles ?? []), fs);
+  const d = new Doc(meta.name, { ...options, fs, theme, base, lang: options.lang ?? meta.lang });
+  d.themeName = themeName;
+  d.meta = Object.fromEntries(Object.entries(meta).filter(([k, v]) => !["body", "cover"].includes(k) && (typeof v === "string" || Array.isArray(v)))) as Doc["meta"];
+  d.origin = { file: path, pointer: "/cover" };
+  if (meta.cover) d.cover(meta.cover.lines, meta.cover.left ?? null, meta.cover.logo ?? options.logo ?? null);
+  if (meta.title) { d.origin = { file: path, pointer: "/title" }; d.title(meta.title, meta.subtitle); }
+  const seen = new Set<string>();
+  for (const [i, file] of meta.body.entries()) {
+    const origin = { file: path, pointer: `/body/${i}` };
+    if (fs.isAbsolute(file) || !file.endsWith(".md")) throw new KumuError("body には doc.json からの相対 .md パスを書く", origin);
+    const abs = fs.resolve(base, file);
+    if (seen.has(abs)) throw new KumuError(`body に同じファイルを 2 回書けない: ${file}`, origin);
+    seen.add(abs);
+    const body = inputFile(file, () => fs.readText(abs)).replace(/\r\n?/g, "\n");
+    if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(body.replace(/<!--.*?-->/gs, ""))) throw new KumuError("本文の front matter は doc.json に移す。body の .md には本文だけを書く", { file, pointer: "", line: 1 });
+    d.imageBase = fs.dirname(abs);
+    try { parseMarkdown(d, body, file); } catch (error) {
+      if (error instanceof KumuError) throw new KumuError(error.message, error.origin ?? d.origin);
+      throw error;
+    }
+    // ファイルの境界で前置き段落を次ファイルの表や箇条書きに結び付けない。
+    d.imageBase = undefined;
+  }
+  // 監視用の不在候補は、複製する実ファイル一覧に混ぜない。
+  d.readFiles = [...new Set([...reads, ...d.readFiles])].filter((file) => fs.exists(file));
+  return d;
+}

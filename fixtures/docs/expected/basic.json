@@ -1,40 +1,48 @@
 {
  "meta": {
   "name": "試し_Lakebase の検討｜Internal Only",
-  "cover": [
-   "Lakebase の導入の検討",
-   "提案書"
-  ],
-  "cover_left": "Acme 株式会社"
+  "apiVersion": "docs/v1",
+  "kind": "document"
  },
  "blocks": [
-  [
-   "cover",
-   [
+  {
+   "kind": "cover",
+   "lines": [
     "Lakebase の導入の検討",
     "提案書"
    ],
-   "Acme 株式会社",
-   "https://example.com/logo.png"
-  ],
-  [
-   "break"
-  ],
-  [
-   "p",
-   "HEADING_1",
-   [
+   "left": "Acme 株式会社",
+   "logo": "https://example.com/logo.png",
+   "origin": {
+    "file": "basic.json",
+    "pointer": "/cover"
+   }
+  },
+  {
+   "kind": "pageBreak",
+   "origin": {
+    "file": "basic.json",
+    "pointer": "/cover"
+   }
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "runs": [
     [
      "1. 要旨",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 2
+   }
+  },
+  {
+   "kind": "paragraph",
+   "runs": [
     [
      "結論は「",
      {}
@@ -63,12 +71,15 @@
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 4
+   }
+  },
+  {
+   "kind": "paragraph",
+   "runs": [
     [
      "Unity Catalog と ",
      {}
@@ -95,83 +106,117 @@
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "HEADING_2",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 7
+   }
+  },
+  {
+   "kind": "heading",
+   "level": 2,
+   "runs": [
     [
      "1.1 前提",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "list",
-   false,
-   [
-    [
-     [
-      "一つ目",
-      {}
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 10
+   }
+  },
+  {
+   "kind": "list",
+   "ordered": false,
+   "items": [
+    {
+     "level": 1,
+     "runs": [
+      [
+       "一つ目",
+       {}
+      ]
      ]
-    ],
-    [
-     [
-      "\t二段目の続き",
-      {}
+    },
+    {
+     "level": 2,
+     "runs": [
+      [
+       "二段目の続き",
+       {}
+      ]
      ]
-    ],
-    [
-     [
-      "三つ目 ",
-      {}
-     ],
-     [
-      "太字",
-      {
-       "bold": true
-      }
+    },
+    {
+     "level": 1,
+     "runs": [
+      [
+       "三つ目 ",
+       {}
+      ],
+      [
+       "太字",
+       {
+        "bold": true
+       }
+      ]
      ]
-    ]
-   ]
-  ],
-  [
-   "list",
-   true,
-   [
-    [
-     [
-      "番号",
-      {}
+    }
+   ],
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 12
+   }
+  },
+  {
+   "kind": "list",
+   "ordered": true,
+   "items": [
+    {
+     "level": 1,
+     "runs": [
+      [
+       "番号",
+       {}
+      ]
      ]
-    ],
-    [
-     [
-      "次の番号",
-      {}
+    },
+    {
+     "level": 1,
+     "runs": [
+      [
+       "次の番号",
+       {}
+      ]
      ]
-    ]
-   ]
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+    }
+   ],
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 17
+   }
+  },
+  {
+   "kind": "quote",
+   "runs": [
     [
      "引用\u000b二行目続き",
      {}
     ]
    ],
-   {
-    "quote": true
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 20
    }
-  ],
-  [
-   "table",
-   [
+  },
+  {
+   "kind": "table",
+   "rows": [
     [
      [
       [
@@ -228,17 +273,21 @@
      []
     ]
    ],
-   "表 1　いまと移したあとの比較",
-   [
+   "caption": "表 1　いまと移したあとの比較",
+   "widths": [
     35.3,
     57.4,
     57.4
-   ]
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   ],
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 24
+   }
+  },
+  {
+   "kind": "source",
+   "runs": [
     [
      "出典: ",
      {}
@@ -252,13 +301,15 @@
      }
     ]
    ],
-   {
-    "small": true
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 29
    }
-  ],
-  [
-   "table",
-   [
+  },
+  {
+   "kind": "table",
+   "rows": [
     [
      [
       [
@@ -288,12 +339,17 @@
      ]
     ]
    ],
-   null,
-   null
-  ],
-  [
-   "table",
-   [
+   "caption": null,
+   "widths": null,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 31
+   }
+  },
+  {
+   "kind": "table",
+   "rows": [
     [
      [
       [
@@ -323,94 +379,147 @@
      ]
     ]
    ],
-   "表 2　列の数に合わない",
-   null
-  ],
-  [
-   "p",
-   "HEADING_3",
-   [
+   "caption": "表 2　列の数に合わない",
+   "widths": null,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 36
+   }
+  },
+  {
+   "kind": "heading",
+   "level": 3,
+   "runs": [
     [
      "1.1.1 図",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "image",
-   "https://example.com/a.png",
-   "図 1　構成",
-   100
-  ],
-  [
-   "image",
-   "https://wsrv.nl/?url=https%3A%2F%2Fexample.com%2Fb.svg%3Fx%3D1&output=png&w=1024",
-   "図 2　SVG",
-   120
-  ],
-  [
-   "image",
-   "img.png",
-   "図 3　手元",
-   150
-  ],
-  [
-   "image",
-   "mermaid/d4ba775907fd.png",
-   "図 4　写しの流れ",
-   120
-  ],
-  [
-   "image",
-   "mermaid/71d800cf8d7a.png",
-   null,
-   80
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 40
+   }
+  },
+  {
+   "kind": "image",
+   "src": "https://example.com/a.png",
+   "caption": "図 1　構成",
+   "widthMm": 100,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 42
+   }
+  },
+  {
+   "kind": "image",
+   "src": "https://wsrv.nl/?url=https%3A%2F%2Fexample.com%2Fb.svg%3Fx%3D1&output=png&w=1024",
+   "caption": "図 2　SVG",
+   "widthMm": 120,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 44
+   }
+  },
+  {
+   "kind": "image",
+   "src": "img.png",
+   "caption": "図 3　手元",
+   "widthMm": 150,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 46
+   }
+  },
+  {
+   "kind": "image",
+   "src": "mermaid/d4ba775907fd.png",
+   "caption": "図 4　写しの流れ",
+   "widthMm": 120,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 49
+   }
+  },
+  {
+   "kind": "image",
+   "src": "mermaid/71d800cf8d7a.png",
+   "caption": null,
+   "widthMm": 80,
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 54
+   }
+  },
+  {
+   "kind": "paragraph",
+   "runs": [
     [
      "図: 浮いた題",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 59
+   }
+  },
+  {
+   "kind": "paragraph",
+   "runs": [
     [
      "Table: not a caption",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "code",
-   "a = 1\nprint(\"あ\")"
-  ],
-  [
-   "break"
-  ],
-  [
-   "p",
-   "HEADING_1",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 61
+   }
+  },
+  {
+   "kind": "code",
+   "text": "a = 1\nprint(\"あ\")",
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 63
+   }
+  },
+  {
+   "kind": "pageBreak",
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 68
+   }
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "runs": [
     [
      "2. 付録",
      {}
     ]
    ],
-   {}
-  ],
-  [
-   "p",
-   "NORMAL_TEXT",
-   [
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 70
+   }
+  },
+  {
+   "kind": "source",
+   "runs": [
     [
      "Source: ",
      {}
@@ -424,14 +533,30 @@
      }
     ]
    ],
-   {
-    "small": true
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 72
    }
-  ]
+  }
  ],
  "warnings": [
-  "[塊 12] 表の列の幅 [1, 2, 3] が、列の数 2 に合わない。均等にした",
-  "[塊 16] 図の幅 200 mm が本文の幅 150 mm を超える。150 mm にした"
+  {
+   "message": "表の列の幅 [1, 2, 3] が、列の数 2 に合わない。均等にした",
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 36
+   }
+  },
+  {
+   "message": "図の幅 200 mm が本文の幅 150 mm を超える。150 mm にした",
+   "origin": {
+    "file": "basic-body.md",
+    "pointer": "",
+    "line": 46
+   }
+  }
  ],
  "batches": [
   [

@@ -1,9 +1,9 @@
 // テーマと配色のコンテキスト、テーマのファイル。
-import { deepEqual as isDeepStrictEqual, pathBasename as basename } from "./read.ts";
+import { deepEqual as isDeepStrictEqual, pathBasename as basename } from "@kumu/core/fs";
 import blue from "../themes/blue.json" with { type: "json" };
 import navy from "../themes/navy.json" with { type: "json" };
 import white from "../themes/white.json" with { type: "json" };
-import { defaultFs, inputFile, isFile, readJson, type VirtualFS } from "./read.ts";
+import { defaultFs, inputFile, isFile, readJson, type VirtualFS } from "@kumu/core/fs";
 import { FONT, FONT_EM, JP_FONTS, MONO_DEFAULT, themeFont, themeMono, WHITE, TEXT } from "@kumu/core/brand";
 import { contrast } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";

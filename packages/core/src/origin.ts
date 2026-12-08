@@ -9,6 +9,7 @@ export type ExpandedBy = {
 
 export type SourceOrigin = {
   readonly file?: string;
+  readonly line?: number;
   readonly pointer: string; // RFC 6901 JSON Pointer（"" はルート）
   readonly expandedBy?: ExpandedBy;
 };
@@ -33,7 +34,7 @@ export function rootOrigin(origin: SourceOrigin): SourceOrigin {
 
 /** 人間・ログ向けの短い場所表記（例: p1.json#/body/0）。 */
 export const formatOrigin = (origin: SourceOrigin): string =>
-  origin.file ? `${origin.file}${origin.pointer ? `#${origin.pointer}` : ""}` : origin.pointer || "/";
+  origin.line !== undefined ? `${origin.file ?? ""}:${origin.line}` : origin.file ? `${origin.file}${origin.pointer ? `#${origin.pointer}` : ""}` : origin.pointer || "/";
 
 const NODE_ORIGINS = new WeakMap<object, SourceOrigin>();
 

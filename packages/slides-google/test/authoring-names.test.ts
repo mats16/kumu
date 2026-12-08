@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

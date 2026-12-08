@@ -1,6 +1,6 @@
 // fixtures/slides/<theme>/resolved.json（spec が解いた形。spec.test が書く）を、specPage と同じ呼び出し（drawEls）で Deck に流す。
 import { MUTED } from "@kumu/slides-core/consts";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { Deck } from "../src/google/deck.ts";
 import { localJson } from "../src/local.ts";
 import { drawEls } from "@kumu/slides-core/spec/files";

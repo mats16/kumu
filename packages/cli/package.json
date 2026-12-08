@@ -10,7 +10,8 @@
   },
   "type": "module",
   "bin": {
-    "kumu": "./src/cli.ts"
+    "kumu": "./src/cli.ts",
+    "kumu-docs": "./src/docs-bin.ts"
   },
   "exports": {
     ".": "./src/cli.ts",
@@ -18,10 +19,11 @@
   },
   "dependencies": {
     "@kumu/core": "workspace:*",
-    "@kumu/docs": "workspace:*",
     "@kumu/google": "workspace:*",
     "@kumu/slides-core": "workspace:*",
     "@kumu/slides-google": "workspace:*",
-    "@kumu/slides-render": "workspace:*"
+    "@kumu/slides-render": "workspace:*",
+    "@kumu/docs-core": "workspace:*",
+    "@kumu/docs-google": "workspace:*"
   }
 }

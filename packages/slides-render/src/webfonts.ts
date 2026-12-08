@@ -51,6 +51,7 @@ export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
   const walkParas = (ps: readonly TextParagraph[]): void => {
     for (const p of ps) {
       for (const r of p.runs) add(r.fontFamily || FONT, runWeight(r), r.text);
+      if (p.bulletLabel !== undefined && p.runs[0]) add(p.runs[0].fontFamily || FONT, runWeight(p.runs[0]), p.bulletLabel);
     }
   };
   const walkNode = (n: SceneNode): void => {
@@ -65,7 +66,7 @@ export function fontNeeds(deck: SceneDeck): Map<string, Set<string>> {
     for (const n of p.overlayNodes ?? []) walkNode(n);
     if (p.footer !== false) {
       if (deck.copyright) add(footFont, 400, deck.copyright);
-      if (idx > 0) add(footFont, 400, String(idx + 1));
+      if (idx > 0 && deck.pageNumbers !== false) add(footFont, 400, String(idx + 1));
     }
   });
   return out;

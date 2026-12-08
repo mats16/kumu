@@ -4,7 +4,7 @@ import { KumuError } from "@kumu/core/errors";
 import { sum } from "@kumu/core/py";
 import { deckShape, SHAPES, TERM_BAR, TERM_GAP } from "../../consts.ts";
 import { estLines } from "@kumu/core/text";
-import { FileInputError } from "../../read.ts";
+import { FileInputError } from "@kumu/core/fs";
 import { has } from "../schema.ts";
 import type { SpecPage, ElementOf } from "../page.ts";
 

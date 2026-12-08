@@ -28,7 +28,6 @@ test.each([
   [[], "usage: kumu"],
   [["unknown"], "知らないコマンド: unknown"],
   [["rendr", "deck.json"], "知らないコマンド: rendr（render のことなら、そう書く）"],
-  [["check", "pid"], "check は文書のコマンド"],
   [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
   [["build", "pid"], "build の引数が足りない:\n    build <デッキ> <deck.json>"],
   [["new", "folder", "deck"], "new の引数が足りない"],
@@ -53,12 +52,12 @@ test.each([
   expect((e as Error).message).toContain(message);
 });
 
-test("頭に apiVersion: docs/v1 がない .md は、文書として組まずに止める", async () => {
+test("頭に 旧 doc.md .md は、文書として組まずに止める", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-"));
   try {
     const md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 文書\n---\n本文\n");
-    await expect(main(["build", "pid", md])).rejects.toThrow("apiVersion: docs/v1 がない");
+    await expect(main(["build", "pid", md])).rejects.toThrow("旧 doc.md");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -79,9 +78,9 @@ test("文書のコマンドは KUMU_COMPOSER を読まない（壊れたパス�
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-"));
   process.env.KUMU_COMPOSER = "./nope.ts";
   try {
-    const md = join(dir, "doc.md");
-    writeFileSync(md, "---\nname: 文書\n---\n本文\n");
-    await expect(main(["build", "pid", md])).rejects.toThrow("apiVersion: docs/v1 がない");
+    const md = join(dir, "doc.json");
+    writeFileSync(md, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"文書",body:[]}));
+    await expect(main(["build", "pid", md])).rejects.toThrow("body");
   } finally {
     delete process.env.KUMU_COMPOSER;
     rmSync(dir, { recursive: true, force: true });
@@ -290,12 +289,13 @@ test("CLI の終了コード: 0 は成功、2 は動かせなかった（1 は�
 test("文書のコマンドに渡す文書のオプション（--lang）は、kumu の側で止めない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-")), cwd = process.cwd();
   try {
-    const tpl = join(dir, "tpl.md");
-    writeFileSync(tpl, "---\napiVersion: docs/v1\nname: テンプレート\n---\n本文\n");
+    const tpl = join(dir, "tpl.json");
+    writeFileSync(join(dir, "body.md"), "本文\n");
+    writeFileSync(tpl, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"テンプレート",body:["body.md"]}));
     process.chdir(dir);
     console.log = () => {};
-    await main(["init", tpl, "--lang", "en"]); // docs に渡り、Google を呼ばずに ./doc.md を書く
-    expect(existsSync(join(dir, "doc.md"))).toBe(true);
+    await main(["init", tpl, "--out", join(dir, "out"), "--lang", "en"]); // docs に渡り、Google を呼ばずに doc.json と本文を書く
+    expect(existsSync(join(dir, "out/doc.json"))).toBe(true);
   } finally {
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });

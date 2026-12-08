@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node
 import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
+import { roundHalfEven } from "@kumu/core/py";
 import { KumuError } from "@kumu/core/errors";
 import { readFont, type Metrics } from "@kumu/core/font";
 import type { SceneDeck } from "@kumu/core/scene";
@@ -13,6 +14,12 @@ import { RESVG_WASM, WEBP_DEC_WASM, WEBP_WASM } from "./assets.ts";
 
 export type Size = "large" | "medium" | "small";
 export const SIZES: Record<Size, [number, number]> = { large: [1600, 900], medium: [800, 450], small: [200, 113] };
+/** 長辺を揃え、用紙の縦横比を保つ。Slides の既定の画素数も変えない。 */
+export function rasterSize(size: Size, page: { w: number; h: number }): [number, number] {
+  if (Math.abs(page.w / page.h - 16 / 9) < 1e-9) return SIZES[size];
+  const edge = SIZES[size][0];
+  return page.w >= page.h ? [edge, roundHalfEven(edge * page.h / page.w)] : [roundHalfEven(edge * page.w / page.h), edge];
+}
 export const QUALITY = 80; // AI が目で見る画像は品質 80 に固定する（計画の「決めたこと」）
 export type FontFile = { family: string; weight: number; data: Uint8Array };
 export type ImageEntry = { page: number; mimeType: "image/webp"; data: string };
@@ -93,7 +100,9 @@ function sized(svg: string, size: [number, number], fonts: FontFile[]): [string,
 /** SVG を width × height の WebP にする。need を渡すと、先に書体がそろっているかを見る */
 export async function rasterize(svg: string, opts: { size?: Size | [number, number]; fonts: FontFile[]; need?: Iterable<string> }): Promise<Uint8Array> {
   if (opts.need) checkFonts(opts.need, opts.fonts);
-  return (await svgToWebp(...sized(svg, Array.isArray(opts.size) ? opts.size : SIZES[opts.size ?? "medium"], opts.fonts))).data;
+  const box = /\bviewBox="[^" ]+ [^" ]+ ([\d.]+) ([\d.]+)"/.exec(svg);
+  const dimensions = box ? rasterSize(Array.isArray(opts.size) ? "medium" : opts.size ?? "medium", { w: Number(box[1]), h: Number(box[2]) }) : SIZES[Array.isArray(opts.size) ? "medium" : opts.size ?? "medium"];
+  return (await svgToWebp(...sized(svg, Array.isArray(opts.size) ? opts.size : dimensions, opts.fonts))).data;
 }
 
 export type Pixels = { width: number; height: number; rgba: Uint8Array };

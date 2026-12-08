@@ -1,7 +1,7 @@
 // 行を engine（scene.ts）で決め、CLI・ブラウザー・Google で同じ行にする（#6）。書体のファイルの字幅、使う字だけの WOFF2、保存したテンプレート。
 import { describe, expect, test } from "bun:test";
-import { nodeFs } from "@kumu/slides-core/read-node";
-import { memoryFs } from "@kumu/slides-core/read";
+import { nodeFs } from "@kumu/core/fs-node";
+import { memoryFs } from "@kumu/core/fs";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

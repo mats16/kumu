@@ -14,7 +14,7 @@ async function bundle(entrypoints: string[], target: "node" | "browser"): Promis
   const r = await Bun.build({ entrypoints, outdir: out, target, splitting: true, naming: { entry: "[name].[ext]", chunk: "[name]-[hash].[ext]", asset: "[name]-[hash].[ext]" } });
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
 }
-await bundle([join(cliSrc, "index.ts"), join(cliSrc, "cli.ts")], "node");
+await bundle([join(cliSrc, "index.ts"), join(cliSrc, "cli.ts"), join(cliSrc, "docs-bin.ts")], "node");
 await bundle([join(coreSrc, "compile-deck.ts"), join(renderSrc, "viewer.ts")], "browser");
 
 // 型は tsc で書き、@kumu/* と .ts の import を、パッケージの中の .js に向け直す
@@ -53,7 +53,7 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   name: "@mats16/kumu", // npm が kumu を既存のパッケージと似すぎるとして拒んだ（v0.2.0）。CLI のコマンド名は kumu のまま
   license,
   engines: { node: ">=24" },
-  bin: { "kumu": "./cli.js" },
+  bin: { "kumu": "./cli.js", "kumu-docs": "./docs-bin.js" },
   types: "./types/cli/src/index.d.ts",
   exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./package.json": "./package.json" },
 }, null, 2) + "\n");

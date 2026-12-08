@@ -14,10 +14,12 @@
       "version": "0.3.2",
       "bin": {
         "kumu": "./src/cli.ts",
+        "kumu-docs": "./src/docs-bin.ts",
       },
       "dependencies": {
         "@kumu/core": "workspace:*",
-        "@kumu/docs": "workspace:*",
+        "@kumu/docs-core": "workspace:*",
+        "@kumu/docs-google": "workspace:*",
         "@kumu/google": "workspace:*",
         "@kumu/slides-core": "workspace:*",
         "@kumu/slides-google": "workspace:*",
@@ -30,14 +32,17 @@
         "budoux": "0.9.3",
       },
     },
-    "packages/docs": {
-      "name": "@kumu/docs",
-      "version": "0.0.0",
-      "bin": {
-        "kumu-docs": "./src/cli.ts",
-      },
+    "packages/docs-core": {
+      "name": "@kumu/docs-core",
       "dependencies": {
         "@kumu/core": "workspace:*",
+      },
+    },
+    "packages/docs-google": {
+      "name": "@kumu/docs-google",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/docs-core": "workspace:*",
         "@kumu/google": "workspace:*",
       },
     },
@@ -71,7 +76,6 @@
       "dependencies": {
         "@jsquash/webp": "^1.5.0",
         "@kumu/core": "workspace:*",
-        "@kumu/slides-core": "workspace:*",
         "@resvg/resvg-wasm": "^2.6.2",
       },
     },
@@ -83,7 +87,9 @@
 
     "@kumu/core": ["@kumu/core@workspace:packages/core"],
 
-    "@kumu/docs": ["@kumu/docs@workspace:packages/docs"],
+    "@kumu/docs-core": ["@kumu/docs-core@workspace:packages/docs-core"],
+
+    "@kumu/docs-google": ["@kumu/docs-google@workspace:packages/docs-google"],
 
     "@kumu/google": ["@kumu/google@workspace:packages/google"],
 

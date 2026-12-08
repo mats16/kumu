@@ -66,6 +66,7 @@ export type TextParagraph = {
   readonly spaceAbove?: number; // pt
   readonly spaceBelow?: number; // pt
   readonly bullet?: boolean;
+  readonly bulletLabel?: string;
   readonly indentStart?: number; // pt
   readonly indentFirstLine?: number; // pt
   /** 段落を閉じる改行の字の書式（Google は改行にも文字の書式を持つ。書かなければ枠の基準の書式） */
@@ -102,6 +103,7 @@ export type ResolvedTextLine = {
   readonly paraIndex: number;
   readonly align: "START" | "CENTER" | "END" | "JUSTIFIED";
   readonly bullet: boolean;
+  readonly bulletLabel?: string;
   readonly indentFirstLine?: number;
   readonly lineSpacing: number;
   readonly bulletColor?: ResolvedColor;
@@ -228,6 +230,8 @@ export type TableNode<L extends TextLayoutState = TextLayoutState> = {
   readonly kind: "table";
   readonly id: string;
   readonly rect: RectPt;
+  readonly cellPadX?: number;
+  readonly cellPadY?: number;
   readonly colWidths: readonly number[]; // pt
   readonly rowHeights: readonly number[]; // pt（resolved 後は自動伸長済み）
   readonly minRowHeights: readonly number[]; // pt
@@ -302,6 +306,7 @@ export type SceneDeck<L extends TextLayoutState = TextLayoutState> = {
   readonly copyright: string;
   readonly footerCopyright?: RectPt; // pt（テーマの footer 設定から算出）
   readonly footerPageNumber?: RectPt; // pt
+  readonly pageNumbers?: boolean;
   readonly composer: string;
   readonly textLayout: L;
   readonly pages: readonly ScenePage<L>[];
@@ -486,8 +491,12 @@ function wrapRuns(glyphs: Glyphs, runs: readonly TextRun[], avail: number): { pi
   });
 }
 
+export type TextLayoutOptions = {
+  readonly lineHeight?: (ctx: { big: number; asc: number; desc: number; sp: number; family: string; weight: number }) => number;
+};
+
 /** 段落配列を幅 availPt（余白引き後）で行確定する。段落内の \v は強制改行として扱う。 */
-export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[], availPt: number, cell = false): { lines: ResolvedTextLine[]; height: number } {
+export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[], availPt: number, cell = false, options: TextLayoutOptions = {}): { lines: ResolvedTextLine[]; height: number } {
   const lines: ResolvedTextLine[] = [];
   let cy = 0;
   let paraStart = 0;
@@ -499,22 +508,24 @@ export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[]
     wrapRuns(glyphs, p.runs, Math.max(availPt - indent, 1)).forEach(({ pieces, soft }, j) => {
       const lead = pieces.length ? pieces.reduce((a, q) => (q.fontSize > a.fontSize ? q : a)) : null;
       const big = lead ? lead.fontSize : sz0;
-      const lh = big * LINE * sp;
-      const [asc, desc] = glyphs.vertical(lead?.fontFamily ?? p.runs[0]?.fontFamily ?? FONT, lead?.weight ?? 400);
+      const family = lead?.fontFamily ?? p.runs[0]?.fontFamily ?? FONT, weight = lead?.weight ?? 400;
+      const [asc, desc] = glyphs.vertical(family, weight);
+      const lh = options.lineHeight?.({ big, asc, desc, sp, family, weight }) ?? big * LINE * sp;
       lines.push({
         pieces,
         w: pieces.reduce((a, q) => a + q.w, 0),
         big,
         top: cy,
         height: lh,
-        base: cy + big * (LINE * asc / (asc + desc) - 0.02),
-        indent: j === 0 && !p.bullet ? first : indent,
+        base: options.lineHeight ? cy + lh / sp * asc / (asc + desc) - big * 0.02 : cy + big * (LINE * asc / (asc + desc) - 0.02),
+        indent: j === 0 && !(p.bullet || p.bulletLabel) ? first : indent,
         first: j === 0,
         soft,
         at: paraStart + (pieces[0]?.at ?? 0),
         paraIndex,
         align: p.align,
-        bullet: !!p.bullet,
+        bullet: !!(p.bullet || p.bulletLabel),
+        ...(p.bulletLabel !== undefined ? { bulletLabel: p.bulletLabel } : {}),
         ...(p.indentFirstLine !== undefined ? { indentFirstLine: p.indentFirstLine } : {}),
         lineSpacing: p.lineSpacing,
         ...(p.runs[0]?.color ? { bulletColor: p.runs[0].color } : {}),
@@ -525,7 +536,7 @@ export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[]
     paraStart += p.runs.reduce((a, r) => a + r.text.length, 0) + 1; // 段落末の \n 相当
   });
   const last = lines.at(-1);
-  if (cell && last) {
+  if (cell && last && !options.lineHeight) {
     const trimmed = last.big * LINE;
     cy -= last.height - trimmed;
     lines[lines.length - 1] = { ...last, height: trimmed };
@@ -533,46 +544,46 @@ export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[]
   return { lines, height: cy };
 }
 
-function resolveNode(node: SceneNode, glyphs: Glyphs): SceneNode<"resolved"> {
+function resolveNode(node: SceneNode, glyphs: Glyphs, options: TextLayoutOptions): SceneNode<"resolved"> {
   if (node.kind === "text") {
     const frame = shapeTextFrame(node.shapeType, node.rect, node.insetX ?? TEXT_X, node.insetY ?? 7.2);
-    const { lines, height } = layoutParagraphs(glyphs, node.paragraphs, frame.w, false);
+    const { lines, height } = layoutParagraphs(glyphs, node.paragraphs, frame.w, false, options);
     return { ...node, lines, textHeight: height };
   }
   if (node.kind === "table") {
     const rh = [...node.minRowHeights];
     const resolvedCells: TableCellNode<"resolved">[] = node.cells.map((cell) => {
-      const avail = node.colWidths.slice(cell.col, cell.col + cell.colSpan).reduce((a, b) => a + b, 0) - 2 * CELL_X;
-      const { lines, height } = layoutParagraphs(glyphs, cell.paragraphs, avail, true);
+      const avail = node.colWidths.slice(cell.col, cell.col + cell.colSpan).reduce((a, b) => a + b, 0) - 2 * (node.cellPadX ?? CELL_X);
+      const { lines, height } = layoutParagraphs(glyphs, cell.paragraphs, avail, true, options);
       return { ...cell, lines, textHeight: height };
     });
     // 結合の少ないセルから順に、行の高さを Google と同じ自動伸長で確定する（契約 1: 表の行高さのみ変更許可）
     for (const cell of [...resolvedCells].sort((a, b) => a.rowSpan - b.rowSpan)) {
       const hasText = cell.paragraphs.some((p) => p.runs.some((r) => r.text.length > 0));
-      const need = hasText ? (cell.textHeight ?? 0) + 2 * CELL_Y : 14 * LINE + 2 * CELL_Y;
+      const need = hasText ? (cell.textHeight ?? 0) + 2 * (node.cellPadY ?? CELL_Y) : 14 * LINE + 2 * (node.cellPadY ?? CELL_Y);
       const cur = rh.slice(cell.row, cell.row + cell.rowSpan).reduce((a, b) => a + b, 0);
       if (need > cur) rh[cell.row + cell.rowSpan - 1]! += need - cur;
     }
     return { ...node, rowHeights: rh, cells: resolvedCells };
   }
   if (node.kind === "group") {
-    return { ...node, children: node.children.map((c) => resolveNode(c, glyphs)) };
+    return { ...node, children: node.children.map((c) => resolveNode(c, glyphs, options)) };
   }
   return node;
 }
 
 /** SceneDeck の全テキストノード・表セルを実フォント（glyphs）で行確定し、SceneDeck<"resolved"> を返す。
  * 段落内 \v は強制改行として扱い、形状変更は表の行高さのみに限定する（契約 1）。 */
-export function resolveTextLayout(scene: SceneDeck, glyphs: Glyphs): SceneDeck<"resolved"> {
+export function resolveTextLayout(scene: SceneDeck, glyphs: Glyphs, options: TextLayoutOptions = {}): SceneDeck<"resolved"> {
   assertSceneFormat(scene);
   return {
     ...scene,
     textLayout: "resolved",
     pages: scene.pages.map(({ backgroundNodes, overlayNodes, ...page }) => ({
       ...page,
-      ...(backgroundNodes ? { backgroundNodes: backgroundNodes.map((n) => resolveNode(n, glyphs)) } : {}),
-      nodes: page.nodes.map((n) => resolveNode(n, glyphs)),
-      ...(overlayNodes ? { overlayNodes: overlayNodes.map((n) => resolveNode(n, glyphs)) } : {}),
+      ...(backgroundNodes ? { backgroundNodes: backgroundNodes.map((n) => resolveNode(n, glyphs, options)) } : {}),
+      nodes: page.nodes.map((n) => resolveNode(n, glyphs, options)),
+      ...(overlayNodes ? { overlayNodes: overlayNodes.map((n) => resolveNode(n, glyphs, options)) } : {}),
     })),
   };
 }

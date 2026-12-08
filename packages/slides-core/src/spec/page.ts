@@ -1,7 +1,7 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。部品ごとの確かめ・大きさ・置き方は elements/ にある。
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
-import { defaultFs, type VirtualFS } from "../read.ts";
+import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 import { png } from "@kumu/core/icons";
 import { roundHalfEven } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { loadDeck } from "../src/engine.ts";
 import { pagesOf } from "../src/google/build.ts";
-import { FileInputError, readBytes } from "@kumu/slides-core/read";
+import { FileInputError, readBytes } from "@kumu/core/fs";
 import { defineComposer } from "@kumu/slides-core/composer";
 
 const O = { copyright: "© Example", run: "r0" };

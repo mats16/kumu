@@ -3,7 +3,7 @@ import type { Metrics } from "@kumu/core/font";
 import { Deck } from "./google/deck.ts";
 import { compileToSceneDetailed, type DeckInput, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import { localJson } from "./local.ts";
-import { nodeFs } from "@kumu/slides-core/read-node";
+import { nodeFs } from "@kumu/core/fs-node";
 import { resolved, type Dict, type Pages } from "@kumu/slides-core/theme";
 
 // shortcut: requests は Slides API の要求の形を型にしていない（google/encode.ts も Dict で組む）。encode に要求の型を入れるときに直す

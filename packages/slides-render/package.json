@@ -1,0 +1,21 @@
+{
+  "name": "@kumu/slides-render",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Render a SceneDeck to SVG, WebP, PNG and a single-file HTML viewer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mats16/kumu.git",
+    "directory": "packages/slides-render"
+  },
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@jsquash/webp": "^1.5.0",
+    "@kumu/core": "workspace:*",
+    "@kumu/slides-core": "workspace:*",
+    "@resvg/resvg-wasm": "^2.6.2"
+  }
+}

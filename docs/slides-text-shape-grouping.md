@@ -17,7 +17,7 @@ Slides API で決まっていること:
 
 ## いまの形
 
-[packages/slides/src/layout/scene-builder.ts](../packages/slides/src/layout/scene-builder.ts) の `box()` と `text()` は、場合によって次のように描き分けている。
+[packages/slides-core/src/layout/scene-builder.ts](../packages/slides-core/src/layout/scene-builder.ts) の `box()` と `text()` は、場合によって次のように描き分けている。
 
 | 場合 | 背景 | 文字 | グループ |
 |---|---|---|---|
@@ -29,14 +29,14 @@ Slides API で決まっていること:
 カードとコードの状態:
 
 - `Deck.card()` の見出し・本文・項目と `Deck.code()` の文字は、背景とは別の `text()` で置いており、背景とグループになっていない。
-- 印（`icon`・`num`・`image`）のあるカードは、spec の `marked()`（[spec/page.ts:789](../packages/slides/src/spec/page.ts)）が組む。`card()` には背景だけを渡し、印は `${loc}.icon`・`.num`・`.image`、見出しは `${loc}.head`、本文は `${loc}.text` という別の部品として続けて出す。`Deck.card()` を変えるだけでは、これらはグループに入らない。
+- 印（`icon`・`num`・`image`）のあるカードは、spec の `marked()`（[spec/page.ts:789](../packages/slides-core/src/spec/page.ts)）が組む。`card()` には背景だけを渡し、印は `${loc}.icon`・`.num`・`.image`、見出しは `${loc}.head`、本文は `${loc}.text` という別の部品として続けて出す。`Deck.card()` を変えるだけでは、これらはグループに入らない。
 
 矢印のつなぎ先の状態:
 
-- spec の `made`（[spec/files.ts:152](../packages/slides/src/spec/files.ts)）は、`card`・`code` では `d.anchor` を、ほかの部品では呼び出しの戻り値を、つなぎ先の ID にしている。
+- spec の `made`（[spec/files.ts:152](../packages/slides-core/src/spec/files.ts)）は、`card`・`code` では `d.anchor` を、ほかの部品では呼び出しの戻り値を、つなぎ先の ID にしている。
 - `card()`・`code()` は、背景の `box()` の戻り値を `this.anchor` に入れてから中の文字を描く。`text()` は `this.anchor` を触らない。
 - 角丸の `box()` は、文字を入れなくても箱と同じ大きさの透明の枠を作り、それを返す。この枠がつなぎ先になっている。
-- `text()` の戻り値は文字の枠なので、`inner > 0` の箱では、見えている辺より `inner` だけ内側の枠がつなぎ先になる。そのため `SpecPage.place()`（[spec/page.ts:960](../packages/slides/src/spec/page.ts)）の `shrink` は、余白のある左寄せなどの `text`・`label`・`stat` を、つなげる部品（`anchors`）から外している。
+- `text()` の戻り値は文字の枠なので、`inner > 0` の箱では、見えている辺より `inner` だけ内側の枠がつなぎ先になる。そのため `SpecPage.place()`（[spec/page.ts:960](../packages/slides-core/src/spec/page.ts)）の `shrink` は、余白のある左寄せなどの `text`・`label`・`stat` を、つなげる部品（`anchors`）から外している。
   - 外れた部品の間のまっすぐの矢印は、図形につながず、座標で引く。
   - 外れた部品に辺の指定や折れ線を書くと、エラーになる。
 
@@ -52,7 +52,7 @@ Slides API で決まっていること:
    - 正円・番号の丸（`ELLIPSE`・`wide`）は spec でつなぐ部品ではない（`CONNECT` に `num` はなく、楕円の `text` は `OUTLINE` の条件で外れる）。つなぎ先の四角は作らない。`this.anchor` は、背景が図形 1 つならその図形、角丸の部品なら文字の枠にする（今と同じ）。
 3. **文字の枠**: 透明の四角を、文字の座標に置く。座標は今の枠と同じ。
    - 普通の箱は `[x+inner, y, w-2·inner, h]`。
-   - 正円・番号の丸は、今の文字の枠と同じく、`ring` から横に広げた座標にする（[layout/scene-builder.ts](../packages/slides/src/layout/scene-builder.ts)。円の幅か、数字の幅に 0.2 in を足した幅の広いほうに、さらに 0.1 in 足した幅）。背景は `ring` の座標に置く。文字の枠を `ring` に戻すと、数字が折り返すおそれがある。
+   - 正円・番号の丸は、今の文字の枠と同じく、`ring` から横に広げた座標にする（[layout/scene-builder.ts](../packages/slides-core/src/layout/scene-builder.ts)。円の幅か、数字の幅に 0.2 in を足した幅の広いほうに、さらに 0.1 in 足した幅）。背景は `ring` の座標に置く。文字の枠を `ring` に戻すと、数字が折り返すおそれがある。
    - カードは、見出し・本文・項目・印の座標。
 
 これで、角丸あり・なしの違いは背景の部品だけになる。背景・つなぎ先・文字の枠の座標は、どちらも同じになる。
@@ -84,13 +84,13 @@ Slides API で決まっていること:
 
 spec の部品の並び（`sp.out`、`resolved.json` の `els`）を Deck に流す処理は、今は 2 か所に同じ形で書いてある。
 
-- `spec/files.ts` の `for (const c of sp.out)` のループ（[spec/files.ts:145-153](../packages/slides/src/spec/files.ts)）。
-- `deck.test.ts` の `replay()` の中のループ（[deck.test.ts:20-26](../packages/slides/test/deck.test.ts)）。
+- `spec/files.ts` の `for (const c of sp.out)` のループ（[spec/files.ts:145-153](../packages/slides-core/src/spec/files.ts)）。
+- `deck.test.ts` の `replay()` の中のループ（[deck.test.ts:20-26](../packages/slides-google/test/deck.test.ts)）。
 
 印のあるカードのグループと `made`（つなぎ先）の解決を片方だけに足すと、実際に組むデッキと、テストや期待値を書き出すときの再生とで、出力が食い違う。そこで次のようにする。
 
 - `spec/files.ts` のループを、`drawEls(d, sid, els)` として切り出して export する。中身は、矢印の `link` を `made` で ID に直すこと、部品を呼ぶこと、`made` に `d.anchor` を入れること、印のあるカードを `mark`・`groupSince` で囲むこと。
-- `deck.test.ts` の `replay()` は、中のループをやめて `drawEls` を呼ぶ。`replay()` は `packages/slides/test/replay.ts` に移す。
+- `deck.test.ts` の `replay()` は、中のループをやめて `drawEls` を呼ぶ。`replay()` は `packages/slides-google/test/replay.ts` に移す。
 
 これで、実際に組むとき・テスト・期待値の書き出しが、同じグループ化とつなぎ先の解決を通る。
 
@@ -112,7 +112,7 @@ spec の部品の並び（`sp.out`、`resolved.json` の `els`）を Deck に流
 - `spec/page.ts` `place()`
   - `shrink` の条件を消す。どの部品でも、つなぎ先は箱と同じ大きさになるので、余白のある左寄せの `text`・`label`・`stat` もつなげる。
   - 図形の種類の条件（`OUTLINE` は四角と角丸だけ）は残す。
-  - 辺の指定・折れ線のエラーメッセージ（[spec/page.ts:1113](../packages/slides/src/spec/page.ts) 付近）から「中央寄せの」を外す。
+  - 辺の指定・折れ線のエラーメッセージ（[spec/page.ts:1113](../packages/slides-core/src/spec/page.ts) 付近）から「中央寄せの」を外す。
   - spec のスキーマの説明（`SPEC_UNIT` の `route` など）に同じ条件があれば合わせる。
 - `svg.ts`・`local.ts`: 変えない見込み。透明の枠、入れ子のグループ、グループの中の文字は、今の角丸のカードですでに描いている。`svg.ts` を変えたときは `gen_viewer.ts` を回し直す。
 
@@ -135,14 +135,14 @@ TS の出力を Python 版の出力と比べるテストは、新しい期待値
 
 | テスト | 比べているもの | 扱い |
 |---|---|---|
-| `deck.test.ts`（[:44-51](../packages/slides/test/deck.test.ts)） | Deck の `requests`・`local`・`meta`（スライドの ID・画像・ノート・警告・`dark`） | 移す |
-| `engine.test.ts`（[:15-21](../packages/slides/test/engine.test.ts)） | `loadDeck` の `requests` と `meta` のスライドの ID・ノート・警告 | 移す |
-| `role-colors.test.ts`（[:36](../packages/slides/test/role-colors.test.ts)） | v2 の JSON から組んだ `requests` | 移す |
+| `deck.test.ts`（[:44-51](../packages/slides-google/test/deck.test.ts)） | Deck の `requests`・`local`・`meta`（スライドの ID・画像・ノート・警告・`dark`） | 移す |
+| `engine.test.ts`（[:15-21](../packages/slides-google/test/engine.test.ts)） | `loadDeck` の `requests` と `meta` のスライドの ID・ノート・警告 | 移す |
+| `role-colors.test.ts`（[:36](../packages/slides-google/test/role-colors.test.ts)） | v2 の JSON から組んだ `requests` | 移す |
 | `template.test.ts` の見本のページ（`specimen`） | 組み込みのテーマの見本のデッキの要求（`fixtures/template/specimen.json`） | 移す（入力の `theme`・`origin` は今のファイルから読む） |
-| `google.test.ts` の `fixtures/parity` のハッシュ（[:458-477](../packages/slides/test/google.test.ts)） | TS で組んだデッキの `pagesOf` のハッシュ（Python の答えを埋め込み） | 移す（期待値を TS の出力から書き直す） |
-| `google.test.ts` の `pages_of`・`build_plan`（[:446-456](../packages/slides/test/google.test.ts)） | Python の `requests.json` を入力にした `pagesOf`・`buildPlan` | 残す |
+| `google.test.ts` の `fixtures/parity` のハッシュ（[:458-477](../packages/slides-google/test/google.test.ts)） | TS で組んだデッキの `pagesOf` のハッシュ（Python の答えを埋め込み） | 移す（期待値を TS の出力から書き直す） |
+| `google.test.ts` の `pages_of`・`build_plan`（[:446-456](../packages/slides-google/test/google.test.ts)） | Python の `requests.json` を入力にした `pagesOf`・`buildPlan` | 残す |
 | `render.test.ts` | Python の `local.json` を入力にした SVG | 残す |
-| `spec.test.ts`（[:116-117](../packages/slides/test/spec.test.ts)） | 警告とスライドの数 | 残す（この変更で変わらない見込み。変わったら移す） |
+| `spec.test.ts`（[:116-117](../packages/slides-google/test/spec.test.ts)） | 警告とスライドの数 | 残す（この変更で変わらない見込み。変わったら移す） |
 
 - 要素が増えると、`oid()` の番号がずれ、後ろのスライドの ID も変わる。そのため `meta.json` も新しい期待値に含める。
 - `masters.json` は箱を描かないので変わらない見込み。変わらなければ `fixtures/python/` のものを使い続ける。

@@ -16,7 +16,7 @@ try {
   mkdirSync(dest, { recursive: true });
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
-  for (const want of ["cli.js", "index.js", "compile-deck.js", "viewer.js", "types/slides/src/index.d.ts", "types/slides/src/compile-deck.d.ts", "types/slides/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
+  for (const want of ["cli.js", "index.js", "compile-deck.js", "viewer.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/slides-render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
   for (const ext of [/^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
   const tgz = join(dest, packed.filename);
@@ -34,16 +34,16 @@ try {
   // ライブラリ（Node の入口、ブラウザの入口、型）
   writeFileSync(join(d, "lib.mjs"), `
 import assert from "node:assert/strict";
-import { createDeck, lint, loadDeck, presentationOf } from "@mats16/kumu";
+import * as api from "@mats16/kumu";
 import { readFileSync } from "node:fs";
 import { compileDeck, defineComposer } from "@mats16/kumu/compile";
 import { createRenderer } from "@mats16/kumu/viewer";
-const deck = await loadDeck(${JSON.stringify(cover)}, { copyright: "Node smoke", run: "node" });
-assert.ok(JSON.stringify(deck.requests).includes("Node smoke"));
-assert.equal(typeof createDeck, "function");
-const p = presentationOf(deck);
-assert.ok((await lint(p, { copyright: "Node smoke" })).every((d) => d.rule && d.layer));
-assert.ok(createRenderer().renderPage(deck.deck.scene, 0).svg.startsWith("<svg"));
+const deck = await api.compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" }); // Node の入口は、パスを nodeFs で読む
+assert.ok(deck.scene && JSON.stringify(deck.scene).includes("Node smoke"));
+assert.equal(typeof api.htmlSlides, "function");
+// Google の操作と点検は CLI だけ。Node の入口に出ていないことを確かめる
+for (const name of ["loadDeck", "presentationOf", "createDeck", "lint", "build", "compare", "breakLines", "toSvg"]) assert.equal(name in api, false, name + " は Node の入口にない");
+assert.ok(createRenderer().renderPage(deck.scene, 0).svg.startsWith("<svg"));
 // kumu/compile は、渡したファイルだけを読む。kumu/viewer の createRenderer は DOM がなくても描く
 const files = { ${JSON.stringify(cover)}: readFileSync(${JSON.stringify(cover)}) };
 const c = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke", files });
@@ -59,7 +59,7 @@ const sharpDeck = await compileDeck({ title: "sharp", body: [{ type: "card", tit
 assert.ok(sharpDeck.scene && !JSON.stringify(sharpDeck.scene).includes('"shapeType":"ROUND_RECTANGLE"'));
 `);
   run("node", ["lib.mjs"]);
-  writeFileSync(join(d, "types.ts"), `import { loadDeck, htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComposer, type Composer, type PageChrome, type PageExpandContext } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type SceneDeck } from "@mats16/kumu/viewer";\nexport const composer: Composer = defineComposer({ name: "typed", extends: "sharp", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } }, page: { expand: (p: PageChrome, _ctx: PageExpandContext) => p } });\nexport const f: [typeof loadDeck, typeof createRenderer, typeof mountViewer] = [loadDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: SceneDeck | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).scene; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([loadDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([loadDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
+  writeFileSync(join(d, "types.ts"), `import { htmlSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComposer, type Composer, type PageChrome, type PageExpandContext } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type SceneDeck } from "@mats16/kumu/viewer";\nexport const composer: Composer = defineComposer({ name: "typed", extends: "sharp", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } }, page: { expand: (p: PageChrome, _ctx: PageExpandContext) => p } });\nexport const f: [typeof compileDeck, typeof createRenderer, typeof mountViewer] = [compileDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: SceneDeck | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).scene; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const mixed = () => Promise.all([compileDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([compileDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
   // 型付きの composer.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
   writeFileSync(join(d, "composer.ts"), `import { defineComposer, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComposer({ name: "smoke-ts", quiet: ["slides-visual-018"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
   // 配布する宣言でも、組み込みの選択肢が任意の文字列に広がらない。

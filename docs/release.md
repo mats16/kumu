@@ -2,6 +2,7 @@
 
 ## 次回のリリースノート
 
+- 非互換: Node の入口（`@mats16/kumu`）は組む・描く・HTML・Google の要求への変換（`compileDeck`・`htmlSlides`・`createRenderer`・`renderImages`・`encodeGoogleSlides` など）だけを出す。`loadDeck`・`lint`・`createDeck`・`build` などの Google の操作と点検は CLI（`kumu`）だけで行う。
 - 非互換: 色を中でも役割の名前（JSON に書く名前）のまま持つようにした。テーマの目印（`kumu theme=` のあとの JSON）の色のキーも役割の名前（`HEADING`・`ACCENT_SOFT` など）になり、前の版で作ったデッキは、次の build でテーマの色を 1 度書き直す（ページの中身とハッシュは変わらない）。古い色の名前（`NAVY` など）の案内はなくし、役割の名前を並べて止める。
 - 非互換: Google のデッキに書くテーマの目印を `ai-deck-factory theme=…` から `kumu theme=…` に、グラフの棒の目印を `ai-deck-factory bar` から `kumu bar` に改めた。前の目印は読まないので、v0.3.x で作った Google Slides のデッキは `kumu new` で作り直す。
 - 非互換: 組み方の中を `SceneDeck`（`format: "kumu-scene/1"`。座標は pt、ページ・要素ごとに書いた JSON の場所 `origin`）に一本化した。`compileDeck` は `{ scene, diagnostics }` を返し（`presentation` はない）、`mountViewer`・`createRenderer`・`renderImages`・`toHtml` は `SceneDeck` を受ける。`createRenderer` の `masters`・`layouts` はなくした。アイコンは名前と色のまま `resolveIcon` に渡る。保存した `SceneDeck` を別の版の viewer に渡すと、版をそろえるように言って止まる。
@@ -51,7 +52,7 @@ GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Tr
 | `THIRD_PARTY_LICENSES.md` | 単体バイナリに同梱した依存と Bun の許諾、target ごとの SPDX の式、LGPL の部品を組み直す手順（wheel にも入れる。npm の tarball には Bun を除いた版を入れる。[licenses.md](licenses.md)） |
 | `bun-runtime-<target>.txt` | バイナリに埋め込んだ Bun の `--revision` と SHA-256 |
 
-npm の tarball は依存を持たない。非公開の `kumu-core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/slides/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
+npm の tarball は依存を持たない。非公開の `kumu-core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/cli/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
 
 Windows は、使う人が出てから足す。
 
@@ -63,7 +64,7 @@ node tools/smoke_node.mjs dist/release # tarball を dist/release に残す（�
 bun run build:bin && sh tools/smoke_bin.sh dist/kumu   # 手元の OS・CPU のバイナリを、PATH に Node・Bun のない状態で動かす
 # wheel（darwin-arm64 の例）。check_wheel.sh はタグがバイナリの要求を満たすかを見る
 bun tools/licenses.ts dist/THIRD_PARTY_LICENSES.md --binary
-python3 tools/build_wheel.py dist/kumu darwin-arm64 "$(jq -r .version packages/slides/package.json)" dist
+python3 tools/build_wheel.py dist/kumu darwin-arm64 "$(jq -r .version packages/cli/package.json)" dist
 sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl kumu --version
 uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA か（twine を取るのでネットワークが要る）
 ```
@@ -72,7 +73,7 @@ uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA �
 
 ## 出す手順
 
-1. `packages/slides/package.json` の `version` を上げて main に入れる。Bun か `@resvg/resvg-wasm`・`@jsquash/webp` を上げたときは、先に `gen_notices.ts` の固定情報を更新し、`bun tools/gen_notices.ts` で許諾の補いを組み直す。`tools/licenses/sources.json` の `release` が変わったら、main で Actions の Sources を回し、対応するソースの写しを置く（[licenses.md](licenses.md)）。
+1. `packages/cli/package.json` の `version` を上げて main に入れる。Bun か `@resvg/resvg-wasm`・`@jsquash/webp` を上げたときは、先に `gen_notices.ts` の固定情報を更新し、`bun tools/gen_notices.ts` で許諾の補いを組み直す。`tools/licenses/sources.json` の `release` が変わったら、main で Actions の Sources を回し、対応するソースの写しを置く（[licenses.md](licenses.md)）。
 2. `v<版>` のタグを付けて push する。`.github/workflows/release.yml` が、Bun 1.4.5 でテスト・型・npm の tarball の点検をし、3 つの OS・CPU の runner でバイナリを組んで動かす。同じジョブで wheel に詰め、タグと `twine check --strict` で点検し、pip で入れたものと uvx でも動かす（Linux はタグと同じ下限の manylinux のコンテナでも動かす）。タグと版が違えば止まる。
 3. 全部通り、対応するソースの写しのリリース（`sources.json` の `release`）があると、成果物と `SHA256SUMS` を付けた下書きのリリースができる。版に `-` があれば（`1.0.0-rc.1`）GitHub でも prerelease にする。中身を確かめて公開する。
 4. 公開すると `.github/workflows/publish.yml` が、リリースの tarball を `SHA256SUMS` と版で確かめてから `npm publish` する。版に `-` があれば（`1.0.0-rc.1`）dist-tag を `next` にする。

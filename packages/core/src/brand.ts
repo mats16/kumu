@@ -18,7 +18,7 @@ export const WHITE = "FFFFFF", TEXT = "303F47", RULE = "DCE0E2";
 export function themeFont(t: { font?: unknown }): string {
   const f = t.font ?? FONT;
   if (typeof f !== "string" || !(f in FONT_EM))
-    throw new KumuError(`テーマの font ${JSON.stringify(f)} は使える書体にない。次から選ぶ: ${Object.keys(FONT_EM).join("、")}（足すときは packages/slides/tools/gen_fonts.ts）`);
+    throw new KumuError(`テーマの font ${JSON.stringify(f)} は使える書体にない。次から選ぶ: ${Object.keys(FONT_EM).join("、")}（足すときは packages/slides-render/tools/gen_fonts.ts）`);
   return f;
 }
 
@@ -26,7 +26,7 @@ export function themeFont(t: { font?: unknown }): string {
 export function themeMono(t: { mono?: unknown }): string {
   const m = typeof t.mono === "string" ? t.mono.trim() : t.mono ?? MONO_DEFAULT;
   if (typeof m !== "string" || !(m in MONO_EM))
-    throw new KumuError(`テーマの mono ${JSON.stringify(t.mono)} は使える等幅の書体にない。次から選ぶ: ${Object.keys(MONO_EM).join("、")}（リガチャの出る Cascadia Code・Fira Code・JetBrains Mono は使えない。足すときは packages/slides/tools/gen_fonts.ts）`);
+    throw new KumuError(`テーマの mono ${JSON.stringify(t.mono)} は使える等幅の書体にない。次から選ぶ: ${Object.keys(MONO_EM).join("、")}（リガチャの出る Cascadia Code・Fira Code・JetBrains Mono は使えない。足すときは packages/slides-render/tools/gen_fonts.ts）`);
   return m;
 }
 

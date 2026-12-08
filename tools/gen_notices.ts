@@ -11,7 +11,7 @@ const root = join(import.meta.dir, ".."), out = join(root, "tools/licenses");
 const work = process.argv[2] ?? join(root, "tmp/notices");
 mkdirSync(work, { recursive: true });
 const BUN = readFileSync(join(root, ".bun-version"), "utf8").trim();
-const repoUrl = JSON.parse(readFileSync(join(root, "packages/slides/package.json"), "utf8")).repository.url.replace(/^git\+|\.git$/g, "");
+const repoUrl = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")).repository.url.replace(/^git\+|\.git$/g, "");
 // resvg-js の v2.6.2 のタグには Cargo.lock がない。版を固定した lock は、タグの時刻より前に出た版で解き、wasm に残るクレートのパスと突き合わせて作った
 const RESVG = { version: "2.6.2", tag: "v2.6.2", released: "2024-03-26T13:32:20Z", lock: join(out, "resvg-wasm-2.6.2.Cargo.lock") };
 // jSquash の webp の codec/Makefile と tools/build-cpp.sh の既定値（@jsquash/webp 1.5.0 の時点）
@@ -413,7 +413,7 @@ async function bun(): Promise<string> {
     "   tinycc も変えるときは、写しを別の絶対パスに展開し、Bun のルートで `git -C <tinycc の絶対パス> apply <Bun の絶対パス>/patches/tinycc/tcc.h.patch` を適用してから変更する。",
     "   `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<tinycc の絶対パス>` で組む。local-deps は手元の変更を取得し直さずに使い、自動パッチを省くので上の適用が要る。",
     `2. 同じ版の kumu のソース（${repoUrl} の v<版> のタグ）で \`bun install --frozen-lockfile\` し、`,
-    "   `bun build --compile --compile-executable-path <組んだ bun> packages/slides/src/cli.ts --outfile kumu` を走らせる。",
+    "   `bun build --compile --compile-executable-path <組んだ bun> packages/cli/src/slides.ts --outfile kumu` を走らせる。",
     "   `--compile-executable-path` に渡した実行ファイルが、そのまま kumu に入る（渡さずに、組んだ bun で同じ OS・CPU 向けに `--compile` しても、その bun が入る）。",
     "3. `sh tools/smoke_bin.sh ./kumu` で動くことを確かめる。",
     "",

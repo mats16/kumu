@@ -45,7 +45,7 @@ def build(binary: Path, target: str, version: str, out: Path) -> Path:
         if not p.is_file(): sys.exit(f"{p} がない")
     v, tag = pep440(version), TAGS[target]
     info = f"kumu-{v}.dist-info"
-    pkg = json.loads((root / "packages/slides/package.json").read_text())
+    pkg = json.loads((root / "packages/cli/package.json").read_text())
     # 本体の MIT ではなく、wheel に入っているもの全部（Bun を含む）の式。licenses.ts が target ごとに書く（docs/licenses.md）
     expr = re.search(rf"^SPDX-License-Expression {re.escape(target)}: (.+)$", licenses["THIRD_PARTY_LICENSES.md"].read_text(), re.M)
     if not expr: sys.exit(f"{licenses['THIRD_PARTY_LICENSES.md']} に {target} の SPDX-License-Expression がない（licenses.ts の --binary 版か）")

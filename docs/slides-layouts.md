@@ -11,8 +11,8 @@
 下の計画の第 1〜6 段を、1 つの変更でまとめて実装した。新しいキーを書かないデッキでは、`fixtures/slides/` の要求・`local.json`・ページのハッシュは変わっていない（`KUMU_WRITE_FIXTURES` を使わずに `bun test` が通る）。
 変わったのは、書けるキーの一覧を並べるエラーの文（`fixtures/spec/cases.json` の 1 件、`misc.json` の早見表、テーマの知らないキーの文）と、`fixtures/slides/schema.json`（Python 版の `schema.json` から移した比較先）。
 
-- コード: [layouts.ts](../packages/slides/src/layouts.ts)（組み込みの版面とフッター、合わせ方、検証、警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`layout/scene-builder.ts`（版面・`fit`・背景）、`spec/files.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`local.ts`・`svg.ts`、`google/build.ts`。
-- テスト: [layouts.test.ts](../packages/slides/test/layouts.test.ts)、`google.test.ts`（`fit: cover` の画像の使い回し・送り直し・持ち主のページ）、`template.test.ts`（パターンの `pageLayout` とページ番号の枠）、`role-colors.test.ts`。
+- コード: [layouts.ts](../packages/slides-core/src/layouts.ts)（組み込みの版面とフッター、合わせ方、検証、警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`layout/scene-builder.ts`（版面・`fit`・背景）、`spec/files.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`local.ts`・`svg.ts`、`google/build.ts`。
+- テスト: [layouts.test.ts](../packages/slides-google/test/layouts.test.ts)、`google.test.ts`（`fit: cover` の画像の使い回し・送り直し・持ち主のページ）、`template.test.ts`（パターンの `pageLayout` とページ番号の枠）、`role-colors.test.ts`。
 - 見本: `fixtures/parity/deck_layouts.json`（10 ページ。テーマは `fixtures/parity/themes/layouts.json`、画像は `fixtures/parity/img/` の色の帯）。Google の画像と形は `fixtures/compare/parity-layouts`（[compare.md](compare.md)）。
 
 計画と違うところ:
@@ -41,7 +41,7 @@ Google で確かめたこと（2026-12-03。テスト用の一時フォルダで
 ## 方針
 
 - **省略したときの版面は、今と同じにする。** 組み込みの版面とフッターの既定の値は、今の値と同じにする。今の値とは次のもの。
-  - [consts.ts](../packages/slides/src/consts.ts) の `X`・`W`・`Y_KICK`・`Y_TITLE`・`Y_LEAD`・`Y_BODY`・`Y_BODY_NOLEAD`・`BAND_BOTTOM`・`Y_SRC`・`Y_FOOT`
+  - [consts.ts](../packages/slides-core/src/consts.ts) の `X`・`W`・`Y_KICK`・`Y_TITLE`・`Y_LEAD`・`Y_BODY`・`Y_BODY_NOLEAD`・`BAND_BOTTOM`・`Y_SRC`・`Y_FOOT`
   - `Deck.cover()`・`Deck.divider()`・`Deck.finish()` に直接書いた値
   - `template.ts` の `styles()` がページ番号の枠に書く値
 
@@ -384,17 +384,17 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 - `kumu lint deck.json --presentation <URL>` は、いつも同じ JSON から手元のデッキを組み、Google のページと対応づけている（`google` の層。build がページの ID の末尾に付ける中身のハッシュ（`pagesOf`）と、ファイル名のキー（`pageNames`）を使う。[lint.md](lint.md)）。
 - 手元の `Deck` に「ページの ID → 版面の名前」（`Deck.pageLayouts`）を持たせる。lint は、Google のページに対応した手元のページの版面で、本文の領域とフッターの検査をする。
 - 今の `lint()` は `Deck` を受け取らない（`LintOptions` は `copyright`・`metrics`・`warnings`・`local`）。そのため、`LintOptions` に `pageLayouts`（手元のページの ID → 版面の名前）を足し、呼ぶところで渡す。
-  - `cli.ts` の lint（123 行あたり）と、`html.ts` の診断（109 行あたり）。どちらも `l.deck` を持っているので、`l.deck.pageLayouts` を渡す。
+  - `cli.ts` の lint（123 行あたり）と、`html-deck.ts` の診断（109 行あたり）。どちらも `l.deck` を持っているので、`l.deck.pageLayouts` を渡す。
   - 手元のデッキの lint では、ページの ID がそのまま手元のページの ID なので、表を直接引く。Google のデッキでは、`local` で対応づけた手元のページの ID で引く。
   - 版面の名前から領域を出すときは、**組むときに実際に使った版面とフッターの値**を使う。`markValues(p)`（`p` が持つテーマの目印）からは読まない。
     - 理由: `deckContext()`（`theme.ts`）は、保存したテンプレートの masters・layouts（`--template`）とテーマのファイルを一緒に使うとき、配置はテーマのファイルの値で決める。ところが `p` には、テンプレートを作ったときの目印が残る。テーマのファイルの版面を変えたあとは、`p` の目印の版面が古く、描いた位置と lint の基準が食い違う。
-    - `Deck` に、組んだときの値（`Deck.layoutDefs`。組み込みと合わせた `pageLayouts` と `footer`）を残す。`LintOptions` に `layoutDefs` を足し、`cli.ts` と `html.ts` が `l.deck.layoutDefs` を `pageLayouts` と一緒に渡す。lint は自分の `compile()` の中で動き、組んだときの `state` は残っていないので、値で渡す。
+    - `Deck` に、組んだときの値（`Deck.layoutDefs`。組み込みと合わせた `pageLayouts` と `footer`）を残す。`LintOptions` に `layoutDefs` を足し、`cli.ts` と `html-deck.ts` が `l.deck.layoutDefs` を `pageLayouts` と一緒に渡す。lint は自分の `compile()` の中で動き、組んだときの `state` は残っていないので、値で渡す。
     - Google のデッキの lint でも、手元で組んだときの値を使う。Google のデッキが古いテーマで組まれていれば、テーマの目印の違いは今も `google` の層が知らせる。そのうえで、版面の検査は今の JSON とテーマで組むはずの位置を基準にする。
     - `layoutDefs` を渡さない `lint()`（公開 API）は、`markValues(p)` の `pageLayouts`・`footer` を組み込みと合わせて使う。目印もなければ、組み込みの値を使う。
     - テスト（回帰）: `pageLayouts.page.title` を書いたテーマで、テンプレートを作る（疑似 API）。そのあと、テーマのファイルの `title.y` と `footer` を変える。その状態で、`--template` で保存したテンプレートを使って `lint` と `html` を出し、次の 2 つを確かめる。
       - 診断が、変えたあとの版面とフッターで出る。古い目印の値では出ない。
       - `layoutDefs` を渡さない `lint()` は、目印の値で検査する（今の公開 API の動きを保つ）。
-  - テスト: `image-left` のページで、`lint()`（手元）・CLI の lint・`html.ts` の `index.html` の診断が、どれも版面の本文の領域で出る。
+  - テスト: `image-left` のページで、`lint()`（手元）・CLI の lint・`html-deck.ts` の `index.html` の診断が、どれも版面の本文の領域で出る。
 - 対応する手元のページがないとき（画面で足したページ、`lint()` に `local` や `pageLayouts` を渡さないとき）は、`page` の版面で検査する。画面で足したページは、今も `google` の層が知らせている。
 - フッターの位置はデッキ全体で 1 つなので、テーマ（JSON のテーマか、Google のデッキの目印から読んだテーマ）の `footer` で検査する。
 
@@ -428,12 +428,12 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `consts.ts` | 版面の定数を、組み込みの版面とフッターの既定の値に移す（新しく `layouts.ts`）。`consts.ts` には残さない |
 | `theme.ts` | `state.pageLayouts`・`state.footer` を足し、`useTheme` で組み込みとテーマの値を合わせて入れる。`readTheme` で検証する。`themeExtras` に `pageLayouts`・`footer` を、テーマのファイルに書いたとおりに足す（組み込みと合わせない。差も取らない）。テンプレートの目印（`themeMark`）にも書く。`markValues` は色以外のキーをそのまま読むので、そのまま戻る。`state.variants` に、パターンごとの `pageLayout` を足す。`layoutMark`・`LAYOUT_MARK`・`themeFrom()` で、パターンの `pageLayout` を目印に書いて読む（「テンプレートを作り直しても、パターンの `pageLayout` を残す」）。ページ番号の枠を置く式を `numberPlace` にまとめる（`styles()` と build の確かめで使う） |
 | `consts.ts` の `THEME_KEYS`、`spec/schema.ts` の `SPEC_THEME`・`SPEC_PAGE`・`SPEC_TYPE`・`SPEC_UNIT` | `footer`・`pageLayouts`・`pageLayout`・`areas` を足し、表紙と扉のパターン（型の名前 `layouts`）に `pageLayout` を足す |
-| `spec/colors.ts` | v2 のテーマとページにも同じキーを通す。色はないので変換は要らないが、[role-colors.test.ts](../packages/slides/test/role-colors.test.ts) で通ることを確かめる |
+| `spec/colors.ts` | v2 のテーマとページにも同じキーを通す。色はないので変換は要らないが、[role-colors.test.ts](../packages/slides-google/test/role-colors.test.ts) で通ることを確かめる |
 | `layout/scene-builder.ts` | `page()`・`band()`・`source()`・`cover()`・`divider()` が、選んだ版面の値を読む。`finish()` は `state.footer.copyright` を読む。`page()` と `slide()` に `pageLayout` を渡し、`Deck.pageLayouts` に記録する。組んだときの版面とフッターの値を `Deck.layoutDefs` に残す（lint に渡す）。タイトルを 24pt から縮める判定と、リードが 2 行になる見込みの警告は、`W` ではなく `title.w` で測る。`cover()`・`divider()` のタイトルの幅は、「表紙と扉のタイトルの幅」の順で決め、パターンの `w` より右に出れば警告する。`band()` は、版面の `body.x`・`body.w`・下端で描き、高さは `bandH(…, body.w)` で決める（`spec/files.ts` の下端の限りと同じ値）。版面の定数を直接読むところ（今は `page()`・`cover()`・`divider()`・`band()`・`source()`・`finish()` と `variant()` の既定の幅）を残さない |
 | `measure.ts` | `bandH(head, sub)` は、結論バンドの文字の幅を `W − 2·BAND_PAD_X` に決めて行数を見積もる。版面の `body.w` を渡せるようにする（`bandH(head, sub, w = W)`）。幅 5.8 in の版面では、今の式の 0.65 in に対して 0.90 in が要る文がある（レビューで確かめた）。`cols()` の既定の `X`・`W` は、版面を使うところから呼ばない（今の呼び出しは `template.ts` だけで、幅を渡している） |
 | `spec/files.ts` | `specPage()` の本文の上端と下端の限りを版面から取る。結論バンドがあるときの下端の限り（164 行あたり）は、`bandH` に `body.w` を渡す。`areas` を領域ごとに `placeItems` で積む |
 | `template.ts` | `measured()` が、パターンの `w`・`tone` だけを書き換え、`pageLayout` などほかのキーを残す。`styles()` のページ番号の枠を `state.footer.pageNumber` で置く（`themeReqs` と同じ関数を使う）。見本のページが版面の値を読む。第 3 段で、テーマの版面ごとに見本のページを足す |
-| `lint.ts` | `BODY_TOP`・`BODY_BOTTOM` を、ページの版面の値にする。`FOOT_TOP` は `footer` から取る。`LintOptions` に `pageLayouts`（ページの ID → 版面の名前）と `layoutDefs`（組んだときの版面とフッターの値）を足す。`cli.ts`・`html.ts` が `l.deck` から渡す。手元のデッキはページの ID で、Google のデッキは対応づけた手元のページの ID で版面を引く。`layoutDefs` がなければ `markValues(p)`、それもなければ組み込みの値を使う（上の「lint がページの版面を知る方法」） |
+| `lint.ts` | `BODY_TOP`・`BODY_BOTTOM` を、ページの版面の値にする。`FOOT_TOP` は `footer` から取る。`LintOptions` に `pageLayouts`（ページの ID → 版面の名前）と `layoutDefs`（組んだときの版面とフッターの値）を足す。`cli.ts`・`html-deck.ts` が `l.deck` から渡す。手元のデッキはページの ID で、Google のデッキは対応づけた手元のページの ID で版面を引く。`layoutDefs` がなければ `markValues(p)`、それもなければ組み込みの値を使う（上の「lint がページの版面を知る方法」） |
 | `google/notes.ts`（第 2 段） | `DECK_FIELDS` のマスターとレイアウトの `pageElements` に `transform,size` を足す（ページ番号の枠の実際の位置を読むため。`PLAN_FIELDS` と CLI の `remote()` も、これで読むようになる） |
 | `google/build.ts`（第 2 段） | `resolveBuild()` で、`footer.pageNumber` があれば、デッキのページ番号の枠の実際の位置と比べ、違う枠を置き直す要求を作る。テーマの差（`themed`）と別に送り、`plan` に出す（「全体のフッター」） |
 | `test/spec.test.ts` | `specSchema()` の比較先を、Python 版の `fixtures/python/schema.json` から `fixtures/slides/schema.json` に移す。移す PR では、中身を Python 版と同じにしておく |
@@ -452,7 +452,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `local.ts`・`svg.ts` | 上の「手元の形と描画」 |
 | `lint.ts` | `layout/text-on-image` を足す。文字の下の画像と半透明の塗りを探し、黒と白の画像に重ねた 2 色の範囲でコントラストを検査する（上の「lint」） |
 
-`html.ts` は、lint に `pageLayouts` を渡す 1 か所だけを変える（ブラウザーの viewer には入らないので、`gen_viewer.ts` は要らない）。`raster.ts`・`browser.ts` は変えない。`svg.ts` は第 5 段だけで変え、そのときは `gen_viewer.ts` を実行し直す。
+`html-deck.ts` は、lint に `pageLayouts` を渡す 1 か所だけを変える（ブラウザーの viewer には入らないので、`gen_viewer.ts` は要らない）。`raster.ts`・`browser.ts` は変えない。`svg.ts` は第 5 段だけで変え、そのときは `gen_viewer.ts` を実行し直す。
 
 ## 進め方
 

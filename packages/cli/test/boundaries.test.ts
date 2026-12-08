@@ -9,9 +9,11 @@ const PACKAGES = join(import.meta.dir, "../..");
 const ALLOWED: Record<string, readonly string[]> = {
   core: [],
   google: ["@kumu/core"],
-  slides: ["@kumu/core", "@kumu/google"],
+  "slides-core": ["@kumu/core"],
+  "slides-render": ["@kumu/core", "@kumu/slides-core"],
+  "slides-google": ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render"],
   docs: ["@kumu/core", "@kumu/google"],
-  cli: ["@kumu/core", "@kumu/google", "@kumu/slides", "@kumu/docs"],
+  cli: ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs"],
 };
 
 const walk = (dir: string): string[] =>

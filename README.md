@@ -69,6 +69,6 @@ KUMU_WRITE_FIXTURES=1 bun test   # rewrite the expected values in fixtures/ afte
 bun run build:bin   # standalone binary dist/kumu (needs neither Node nor Bun); run it with sh tools/smoke_bin.sh dist/kumu
 bun run build:npm   # the public npm package dist/npm (JS bundling the dependencies and kumu-core, types, wasm and themes)
 bun run test:node   # install the packed tarball of dist/npm in an empty folder and run it with Node, npx and bunx
-KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/slides/test/live.test.ts   # build in real Google (opt-in only; docs/live-check.md)
-KUMU_UPDATE_COMPARE=1 bun test packages/slides/test/compare.test.ts   # after improving rendering and narrowing the gap with Google, rewrite the expected values (docs/compare.md)
+KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/slides-google/test/live.test.ts   # build in real Google (opt-in only; docs/live-check.md)
+KUMU_UPDATE_COMPARE=1 bun test packages/slides-google/test/compare.test.ts   # after improving rendering and narrowing the gap with Google, rewrite the expected values (docs/compare.md)
 ```

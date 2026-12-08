@@ -1,12 +1,12 @@
 // 公開する npm パッケージを dist/npm に組む（bun tools/build_npm.ts）。npm publish はこのフォルダか、npm pack の tarball から行う。
 // 内部ワークスペース（@kumu/*）と依存はまとめて JS に入れ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。入れたものの許諾は THIRD_PARTY_LICENSES.md に書く。
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { writeLicenses } from "./licenses.ts";
 
 const root = join(import.meta.dir, ".."), out = join(root, "dist/npm");
-const slidesSrc = join(root, "packages/slides/src"), cliSrc = join(root, "packages/cli/src");
-const pkg = JSON.parse(readFileSync(join(root, "packages/slides/package.json"), "utf8"));
+const cliSrc = join(root, "packages/cli/src"), coreSrc = join(root, "packages/slides-core/src"), renderSrc = join(root, "packages/slides-render/src");
+const pkg = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8"));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(root, "tmp"), { recursive: true });
 
@@ -14,16 +14,16 @@ async function bundle(entrypoints: string[], target: "node" | "browser"): Promis
   const r = await Bun.build({ entrypoints, outdir: out, target, splitting: true, naming: { entry: "[name].[ext]", chunk: "[name]-[hash].[ext]", asset: "[name]-[hash].[ext]" } });
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
 }
-await bundle([join(slidesSrc, "index.ts"), join(cliSrc, "cli.ts")], "node");
-await bundle([join(slidesSrc, "compile-deck.ts"), join(slidesSrc, "viewer.ts")], "browser");
+await bundle([join(cliSrc, "index.ts"), join(cliSrc, "cli.ts")], "node");
+await bundle([join(coreSrc, "compile-deck.ts"), join(renderSrc, "viewer.ts")], "browser");
 
 // 型は tsc で書き、@kumu/* と .ts の import を、パッケージの中の .js に向け直す
 const tsconfig = join(root, "tmp/tsconfig.npm.json");
 writeFileSync(tsconfig, JSON.stringify({
   extends: "../tsconfig.json",
   compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, rootDir: "../packages", outDir: "../dist/npm/types" },
-  include: ["../packages/core/src", "../packages/google/src"],
-  files: ["index.ts", "compile-deck.ts", "viewer.ts", "files.d.ts"].map((f) => `../packages/slides/src/${f}`),
+  include: ["../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/slides-render/src", "../packages/slides-google/src"],
+  files: [join(cliSrc, "index.ts"), join(coreSrc, "compile-deck.ts"), join(renderSrc, "viewer.ts"), join(renderSrc, "files.d.ts")].map((f) => `../${relative(root, f)}`),
 }));
 const tsc = Bun.spawnSync([join(root, "node_modules/.bin/tsc"), "-p", tsconfig], { stdout: "inherit", stderr: "inherit" });
 if (tsc.exitCode !== 0) throw new Error("型の宣言を書けない");
@@ -46,7 +46,7 @@ const license = writeLicenses(join(out, "THIRD_PARTY_LICENSES.md")).get("")!;
 cpSync(join(root, "README.md"), join(out, "README.md"));
 cpSync(join(root, "README.ja.md"), join(out, "README.ja.md"));
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
-const entry = (n: string) => ({ types: `./types/slides/src/${n}.d.ts`, default: `./${n}.js` });
+const entry = (n: string, types: string) => ({ types: `./types/${types}`, default: `./${n}.js` });
 const { private: _, dependencies: __, bin: ___, exports: ____, imports: _____, ...meta } = pkg; // imports（#host）はまとめるときに解いてある
 writeFileSync(join(out, "package.json"), JSON.stringify({
   ...meta,
@@ -54,7 +54,7 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   license,
   engines: { node: ">=24" },
   bin: { "kumu": "./cli.js" },
-  types: "./types/slides/src/index.d.ts",
-  exports: { ".": entry("index"), "./compile": entry("compile-deck"), "./viewer": entry("viewer"), "./package.json": "./package.json" },
+  types: "./types/cli/src/index.d.ts",
+  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./package.json": "./package.json" },
 }, null, 2) + "\n");
 console.log(`${out} に @mats16/kumu@${pkg.version} を組んだ`);

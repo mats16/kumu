@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// kumu 統合 CLI。doc.md（先頭に apiVersion: docs/v1）は @kumu/docs へ、それ以外は @kumu/slides へ振り分ける。
+// kumu 統合 CLI。doc.md（先頭に apiVersion: docs/v1）は @kumu/docs へ、それ以外は ./slides.ts（Slides の CLI）へ振り分ける。
 import { existsSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
 import { isDoc, main as docsMain } from "@kumu/docs/cli";
 import { ApiError, GoogleClient } from "@kumu/google";
-import { askedHelp, main as slidesMain, parse } from "@kumu/slides/cli";
+import { askedHelp, main as slidesMain, parse } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
   if (argv[0] !== "--version" && askedHelp(argv) === null) {

@@ -1,6 +1,6 @@
 # lint の作り（開発者向け）
 
-`kumu lint` の使い方・3 つの層・指摘の形・規則の一覧は、利用者向けのスキルの [skills/kumu-slides/references/lint.md](../skills/kumu-slides/references/lint.md) に書く（規則を足したり変えたりしたら、そちらの表も直す）。この文書は、点検の仕組みと、規則を持つ決まりを書く（`packages/slides/src/lint.ts`）。
+`kumu lint` の使い方・3 つの層・指摘の形・規則の一覧は、利用者向けのスキルの [skills/kumu-slides/references/lint.md](../skills/kumu-slides/references/lint.md) に書く（規則を足したり変えたりしたら、そちらの表も直す）。この文書は、点検の仕組みと、規則を持つ決まりを書く（`packages/slides-google/src/lint.ts`）。
 
 ## 層の作り
 
@@ -49,5 +49,5 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 ## テスト
 
 - 見本: 正常は `fixtures/python/<テーマ>/local.json`（Python 版が組んだ 3 テーマ、22 ページ。書き直さない入力）、異常は `fixtures/lint/cases.json`（規則ごとに当たるページ）と `chapters.json`（表紙・扉）。
-- `lint.test.ts` は、規則ごとの指摘のページとコントラストの色の組と数を `fixtures/lint/expected/<名前>.json` と比べる。規則を変えて結果が変わるときは `KUMU_WRITE_FIXTURES=1 bun test packages/slides/test/lint.test.ts` で書き直し、PR に理由を書く。
+- `lint.test.ts` は、規則ごとの指摘のページとコントラストの色の組と数を `fixtures/lint/expected/<名前>.json` と比べる。規則を変えて結果が変わるときは `KUMU_WRITE_FIXTURES=1 bun test packages/slides-google/test/lint.test.ts` で書き直し、PR に理由を書く。
 - 行の数と文字の下端は scene の行で数える（禁則・英数字の語の送り・段落の前後の空きも入る）。`layout/contrast` はページごとに出す。

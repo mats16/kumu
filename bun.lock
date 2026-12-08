@@ -19,7 +19,9 @@
         "@kumu/core": "workspace:*",
         "@kumu/docs": "workspace:*",
         "@kumu/google": "workspace:*",
-        "@kumu/slides": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
+        "@kumu/slides-google": "workspace:*",
+        "@kumu/slides-render": "workspace:*",
       },
     },
     "packages/core": {
@@ -46,13 +48,30 @@
         "pptxgenjs": "4.0.1",
       },
     },
-    "packages/slides": {
-      "name": "@kumu/slides",
+    "packages/slides-core": {
+      "name": "@kumu/slides-core",
+      "version": "0.3.2",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+      },
+    },
+    "packages/slides-google": {
+      "name": "@kumu/slides-google",
+      "version": "0.3.2",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/google": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
+        "@kumu/slides-render": "workspace:*",
+      },
+    },
+    "packages/slides-render": {
+      "name": "@kumu/slides-render",
       "version": "0.3.2",
       "dependencies": {
         "@jsquash/webp": "^1.5.0",
         "@kumu/core": "workspace:*",
-        "@kumu/google": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
         "@resvg/resvg-wasm": "^2.6.2",
       },
     },
@@ -68,7 +87,11 @@
 
     "@kumu/google": ["@kumu/google@workspace:packages/google"],
 
-    "@kumu/slides": ["@kumu/slides@workspace:packages/slides"],
+    "@kumu/slides-core": ["@kumu/slides-core@workspace:packages/slides-core"],
+
+    "@kumu/slides-google": ["@kumu/slides-google@workspace:packages/slides-google"],
+
+    "@kumu/slides-render": ["@kumu/slides-render@workspace:packages/slides-render"],
 
     "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "https://npm-proxy.cloud.databricks.com/@resvg/resvg-wasm/-/resvg-wasm-2.6.2.tgz", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
 

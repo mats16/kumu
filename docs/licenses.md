@@ -73,7 +73,7 @@ Linux のバイナリと wheel にだけ GCC の式を足す。macOS の C++ ラ
 
 - 書き換えた `bun` で、同じ OS・CPU 向けに `--compile` する（`--target` なし、または `--target=bun-darwin-arm64`）と、書き換えた `bun` が入る（取りに行かない）。
 - 配布の `bun` に `--compile-executable-path <書き換えた bun>` を渡すと、渡した方が入る。
-- 書き換えた `bun` で `packages/slides/src/cli.ts` を組んだ kumu は、`smoke_bin.sh` を通った。`BUN_BE_BUN=1 ./kumu t.js` では、書き換えた文が出た。
+- 書き換えた `bun` で `packages/cli/src/slides.ts` を組んだ kumu は、`smoke_bin.sh` を通った。`BUN_BE_BUN=1 ./kumu t.js` では、書き換えた文が出た。
 - 書き換えないとき（配布の `bun`）は、元の文のまま。
 
 release.yml は `--compile-executable-path "$(command -v bun)"` を付け、埋め込む Bun を、その runner で走っている bun に決める。その `bun --revision` と SHA-256 は `bun-runtime-<target>.txt` にして、リリースに付ける。
@@ -81,7 +81,7 @@ release.yml は `--compile-executable-path "$(command -v bun)"` を付け、埋�
 組み直す手順は `THIRD_PARTY_LICENSES.md` の Bun の節（`gen_notices.ts` が書く）にある。
 
 1. Bun の CONTRIBUTING.md の前提環境を整え、変えた WebKit で Bun を組む（Bun の LICENSE.md の手順。`sync-webkit-source` の後で変更する）。tinycc も変えるなら、写しを別の絶対パスに展開し、Bun の `patches/tinycc/tcc.h.patch` を `git apply` してから変更する。Bun のルートで `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<tinycc の絶対パス>` を走らせる。`--local-deps` では再取得と自動パッチが省略される。
-2. 同じタグの kumu で、`bun build --compile --compile-executable-path <組んだ bun> packages/slides/src/cli.ts` を走らせる。
+2. 同じタグの kumu で、`bun build --compile --compile-executable-path <組んだ bun> packages/cli/src/slides.ts` を走らせる。
 3. `smoke_bin.sh` で確かめる。
 
 2026-12-04 に手順 1 から 3 まで darwin-arm64 で通した。Bun のタグ `bun-v1.4.5`、保存した WebKit `d6375c72` と tinycc `05f0fafa` の写し、LLVM 23.1.7、Bun が指定する Rust nightly-2026-09-15 を使った。WebKit の `ArrayConstructor.h`・`ArrayPrototype.cpp` のエラー文と、tinycc の `tcc_new()` に識別メッセージを加えた。tinycc には先に Bun の `patches/tinycc/tcc.h.patch` を適用した。

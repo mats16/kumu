@@ -1,5 +1,6 @@
 // row・stack・grid・frame と、部品を上から積む自動の配置（placeItems）。
 import { KumuError } from "@kumu/core/errors";
+import { getOrigin } from "@kumu/core/origin";
 import { roundHalfEven, sum } from "@kumu/core/py";
 import { ARROW_PAD, G_GROW, GAP, GAP_ARROW, MARK_IMG, STRETCH, VALIGN_LAST } from "../../consts.ts";
 import { firstPt } from "../../measure.ts";
@@ -42,7 +43,7 @@ export function rowsOf(e: RowLike): SpecElement[][] {
 export function placeItems(sp: SpecPage, items: unknown[], x: number, y: number, w: number, gap: number, loc: string, frame: number | null = null): number {
   const origin: Pt = [x, y], spans: [number, number][] = [], first = sp.placed.length;
   let bottom = y, arrows = false;
-  items.forEach((item, i) => {
+  items.forEach((item, i) => sp.within(getOrigin(item), () => {
     const l = `${loc}[${i}]`;
     sp.check(item, l, frame !== null);
     const e = item as SpecElement, v: AnyElement = e; // check が確かめ、中の形に直した
@@ -70,7 +71,7 @@ export function placeItems(sp: SpecPage, items: unknown[], x: number, y: number,
       bottom = y + eh;
       y = bottom + gap;
     }
-  });
+  }));
   if (frame && arrows && spans.length >= 3 && Math.max(...spans.map((s) => s[0])) < Math.min(...spans.map((s) => s[1]))
     && !(items as SpecElement[]).some((c) => c.type === "arrow" && uEnds(sp, c)))
     sp.warn(`${loc}: 横 1 列に並べて矢印でつないだ図は、row の "arrows": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、`
@@ -101,7 +102,7 @@ export function besideMark(sp: SpecPage, placed: Placed[]): void {
     if (my >= y + line || roundHalfEven(Math.abs(d), 2) <= 0.02) continue;
     const fix = ([["text の", e.y! + d], ["印の", me.y! - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");
     sp.warn(`${l}（text）: 左の ${ml}（${me.type}）と中心が ${fixed(Math.abs(d))} in ずれる（印が${d > 0 ? "下" : "上"}）。`
-      + `${fix} にする（印と文字を list の項目にすれば、印の中心が 1 行目にそろう）`);
+      + `${fix} にする（印と文字を list の項目にすれば、印の中心が 1 行目にそろう）`, getOrigin(e));
   }
 }
 

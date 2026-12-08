@@ -75,8 +75,8 @@ export type AnyElement = Merged<SpecElement>;
 export type R = [number, number, number, number];
 /** 置いた部品の (種類, 場所, 位置, 塗りの箱か, 塗りのない文字か, 部品) */
 export type Placed = [string, string, R, boolean, boolean, AnyElement];
-/** 引いた矢印の (場所, 折れ点, 矢じりか, 両端の部品の場所, 札の場所, 番号の場所) */
-type Line = [string, Pt[], boolean, Set<string>, string | null, string | null];
+/** 引いた矢印の (場所, 折れ点, 矢じりか, 両端の部品の場所, 札の場所, 番号の場所, 矢印の JSON の場所) */
+type Line = [string, Pt[], boolean, Set<string>, string | null, string | null, SourceOrigin | undefined];
 type ArrowEntry = [ElementOf<"arrow">, string, Pt, [number, number] | null];
 
 
@@ -100,8 +100,8 @@ export class SpecPage {
   arrows: ArrowEntry[] = []; // あとで引く矢印
   /** 組むときの警告と、出したときに確かめ・置いていた部品の場所 */
   warns: { message: string; origin?: SourceOrigin }[] = [];
-  warn(message: string): void {
-    this.warns.push({ message, ...(this.activeOrigin ? { origin: this.activeOrigin } : {}) });
+  warn(message: string, origin: SourceOrigin | undefined = this.activeOrigin): void {
+    this.warns.push({ message, ...(origin ? { origin } : {}) });
   }
   placed: Placed[] = [];
   anchors = new Map<string, string>(); // id → 矢印をつなぐ部品の場所
@@ -149,7 +149,7 @@ export class SpecPage {
   within<T>(origin: SourceOrigin | undefined, f: () => T): T {
     const prev = this.activeOrigin;
     if (origin) this.activeOrigin = origin;
-    try { return f(); } finally { this.activeOrigin = prev; }
+    try { return withOrigin(origin, f); } finally { this.activeOrigin = prev; }
   }
   /** 置いている部品の origin（部品が組む図形に、書いた場所を付ける） */
   activeOrigin?: SourceOrigin;
@@ -271,7 +271,7 @@ export class SpecPage {
       if (!filled) continue;
       const ins = this.placed.filter((p) => p[1] !== loc && rectIn(p[2], r));
       if (ins.length === 1 && ins[0]![4])
-        throw new KumuError(`${ins[0]![1]}（text）: ${loc} の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）`);
+        throw new KumuError(`${ins[0]![1]}（text）: ${loc} の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）`, getOrigin(ins[0]![5]));
     }
   }
 
@@ -344,9 +344,10 @@ export class SpecPage {
   /** 矢印と部品の位置を、解いた形で確かめる（組むときの警告）。 */
   tangles(): void {
     const rs = this.solids();
+    const at = new Map(this.placed.map(([, l, , , , e]) => [l, getOrigin(e)])); // 置いた部品の場所 → JSON の場所
     const rings = new Set(this.placed.filter(([kind, , , , , e]) => (OUTLINE as readonly string[]).includes(kind) && e.shape === "ellipse").map(([, l]) => l));
     rs.forEach(([l1, k1, a], i) => {
-      for (const [l2, k2, b] of rs.slice(i + 1)) if (!rings.has(l1) && partly(a, b)) this.warn(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`);
+      for (const [l2, k2, b] of rs.slice(i + 1)) if (!rings.has(l1) && partly(a, b)) this.warn(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`, at.get(l1));
     });
     const edged = this.placed.filter(([kind, , , , , e]) => (EDGED as readonly string[]).includes(kind) || (kind === "text" && (truth(e.backgroundColor) || truth(e.borderColor)))).map(([kind, loc, r]) => [loc, kind, r] as const);
     for (const [kind, l1, a, , , e] of this.placed) { // 囲みの中の縁のある部品は、4 辺から BOX_IN 以上内側に
@@ -355,21 +356,21 @@ export class SpecPage {
           if (l2 === l1 || !rectIn(b, a)) continue;
           const gap = Math.min(b[0] - a[0], a[0] + a[2] - b[0] - b[2], b[1] - a[1], a[1] + a[3] - b[1] - b[3]);
           if (gap < BOX_IN - 0.005)
-            this.warn(`${l2}（${k2}）が囲みの ${l1} の辺から ${fixed(Math.max(gap, 0))} in。中の部品を細くするか間を詰めて、4 辺から ${BOX_IN} in 以上内側に置く（slides-visual-044、deck-design）`);
+            this.warn(`${l2}（${k2}）が囲みの ${l1} の辺から ${fixed(Math.max(gap, 0))} in。中の部品を細くするか間を詰めて、4 辺から ${BOX_IN} in 以上内側に置く（slides-visual-044、deck-design）`, at.get(l2));
         }
     }
     const circles = new Set(this.placed.filter(([kind, , , , , e]) => kind === "num" && (e.shape ?? "ellipse") === "ellipse").map(([, l]) => l));
     const hits = (p: Pt, q: Pt, l2: string, r: Rect): boolean => (circles.has(l2) ? segDist([r[0] + r[2] / 2, r[1] + r[3] / 2], p, q) < r[3] / 2 - 0.03 : segHits(p, q, r));
-    for (const [loc, pts, , ends, lab, nm] of this.lines)
+    for (const [loc, pts, , ends, lab, nm, origin] of this.lines)
       for (const [l2, k2, r] of rs)
         if (!ends.has(l2) && l2 !== nm && !pointIn(pts[0]!, r) && !pointIn(pts.at(-1)!, r) && pairs(pts).some(([p, q]) => hits(p, q, l2, r)))
           this.warn(l2 === lab ? (pts.length === 2 ? `${loc}: 斜めの線の札（label）が線に重なる。両端の高さをそろえるか、折れ線にする`
             : `${loc}: 折れ線の札（label）が線に重なる。labelSide で反対の側に置くか、札を置く区間を長くする`)
-            : `${loc}: 矢印の線が ${l2}（${k2}）の上を通る。部品か矢印の端を動かす`);
-    const heads = this.lines.filter(([, , head]) => head).map(([loc, pts]) => [loc, pts.at(-1)!] as const);
-    heads.forEach(([l1, p], i) => {
+            : `${loc}: 矢印の線が ${l2}（${k2}）の上を通る。部品か矢印の端を動かす`, origin);
+    const heads = this.lines.filter(([, , head]) => head).map(([loc, pts, , , , , origin]) => [loc, pts.at(-1)!, origin] as const);
+    heads.forEach(([l1, p, origin], i) => {
       // flow の合流の矢じりは同じ点に重なり、1 つに見える
-      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warn(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`);
+      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warn(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`, origin);
     });
   }
 }

@@ -81,3 +81,35 @@ test("棒グラフ・リストの項目が組む図形は、その項目の JSON
   for (const n of c.scene!.pages[0]!.nodes) walk(n);
   expect([...pointers].filter((p) => /^\/body\/[01]\/items\/\d+$/.test(p)).sort()).toEqual(["/body/0/items/0", "/body/0/items/1", "/body/1/items/0", "/body/1/items/1"]);
 });
+
+test("置き終えてからの処理（矢印のつなぎ・番号と札・重なりの点検）も、元の JSON の場所を持つ", async () => {
+  const compile = (body: unknown[]) => compileDeck("/review/page.json", { copyright: "c", logWarnings: false,
+    files: { "/review/page.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Review", body }) } });
+  // つなぎ先のない矢印で止める
+  const missing = await compile([{ type: "tag", id: "a", text: "A" }, { type: "arrow", from: "a", to: "missing" }]);
+  expect(missing.scene).toBeNull();
+  expect([missing.diagnostics[0]?.file, missing.diagnostics[0]?.path]).toEqual(["/review/page.json", "/body/1"]);
+  // 一部だけ重なる警告
+  const overlap = await compile([{ type: "frame", h: 2, items: [{ type: "tag", text: "A", x: 0, y: 0, w: 2, h: 1 }, { type: "tag", text: "B", x: 1, y: 0.5, w: 2, h: 1 }] }]);
+  const w = overlap.diagnostics.find((d) => d.message.includes("一部だけ重なる"));
+  expect([w?.file, w?.path]).toEqual(["/review/page.json", "/body/0/items/0"]);
+  // 矢印の番号と札の文字
+  const marked = await compile([{ type: "frame", h: 2, items: [
+    { type: "tag", id: "a", text: "A", x: 0, y: 0, w: 2, h: 0.6 }, { type: "tag", id: "b", text: "B", x: 4, y: 0, w: 2, h: 0.6 },
+    { type: "arrow", from: "a", to: "b", label: "continue", num: 1 },
+  ] }]);
+  const texts = new Map<string, string | undefined>();
+  const walk = (n: { kind: string; origin?: { pointer: string }; children?: readonly unknown[]; paragraphs?: { runs: { text: string }[] }[] }): void => {
+    if (n.kind === "text") texts.set(n.paragraphs!.map((p) => p.runs.map((r) => r.text).join("")).join(""), n.origin?.pointer);
+    for (const k of n.children ?? []) walk(k as typeof n);
+  };
+  for (const n of marked.scene!.pages[0]!.nodes) walk(n as Parameters<typeof walk>[0]);
+  expect([texts.get("continue"), texts.get("1")]).toEqual(["/body/0/items/2/label", "/body/0/items/2/num"]);
+});
+
+test("frame の外に出る部品は、置く前に止めても、その部品の場所を持つ", async () => {
+  const c = await compileDeck("/review/page.json", { copyright: "c", logWarnings: false,
+    files: { "/review/page.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Review", body: [{ type: "frame", h: 1, items: [{ type: "tag", text: "A", x: 0, y: 0.8, w: 1, h: 0.5 }] }] }) } });
+  expect(c.scene).toBeNull();
+  expect([c.diagnostics[0]?.file, c.diagnostics[0]?.path]).toEqual(["/review/page.json", "/body/0/items/0"]);
+});

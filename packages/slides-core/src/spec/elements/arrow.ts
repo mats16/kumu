@@ -1,5 +1,6 @@
 // arrow（矢印）: id か点の両端を結ぶ線、折れ線、U 字、番号の丸と札。
 import { KumuError } from "@kumu/core/errors";
+import { childOrigin, getOrigin, setOrigin } from "@kumu/core/origin";
 import { ACCENT_TEXT, ARROW_PAD, HEAD_IN, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, OUTLINE, SITE, U_GAP, type RoleColor } from "../../consts.ts";
 import { specTextW } from "../../measure.ts";
 import { dist, partly, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "../geometry.ts";
@@ -22,7 +23,8 @@ export function connectArrows(sp: SpecPage): void {
   // U 字は狭いものから引き、広いものがその外を回る（ほかの矢印は書いた順のまま先に）
   const order = sp.arrows.map((a) => [a, Boolean(uEnds(sp, a[0])), uSpan(sp, a[0])] as const);
   order.sort((x, y) => Number(x[1]) - Number(y[1]) || x[2] - y[2]);
-  for (const [[e, l, origin, bounds]] of order) link(sp, e, l, origin, bounds);
+  // 置き終えてから引くので、矢印ごとにその JSON の場所で引く（止める文・警告・線の図形）
+  for (const [[e, l, origin, bounds]] of order) sp.within(getOrigin(e), () => link(sp, e, l, origin, bounds));
   arrowMarks(sp);
 }
 
@@ -140,7 +142,7 @@ export function arrowPath(sp: SpecPage, e: ElementOf<"arrow">, loc: string, pts:
 export function lineMarks(sp: SpecPage, e: ElementOf<"arrow">, loc: string, pts: Pt[], fa: unknown, fb: unknown, color: RoleColor): void {
   if (has(e, "labelSide") && !has(e, "label")) throw new KumuError(`${loc}（arrow）.labelSide: label がない`);
   const lab = has(e, "label") ? `${loc}.label` : null, nm = has(e, "num") ? `${loc}.num` : null;
-  sp.lines.push([loc, pts, e.arrowhead ?? true, new Set([fa, fb].filter((v): v is string => typeof v === "string").map((v) => sp.idLoc.get(v)!)), lab, nm]);
+  sp.lines.push([loc, pts, e.arrowhead ?? true, new Set([fa, fb].filter((v): v is string => typeof v === "string").map((v) => sp.idLoc.get(v)!)), lab, nm, getOrigin(e) ?? sp.activeOrigin]);
   const half = Math.floor(pts.length / 2);
   if (has(e, "num")) { // 番号の丸と札は、ほかの矢印をすべて引いてから置く
     if (e.num! > 99) throw new KumuError(`${loc}（arrow）.num: ${show(e.num)} は丸に収まらない（2 桁まで）`);
@@ -290,6 +292,7 @@ export function arrowLabel(sp: SpecPage, e: ElementOf<"arrow">, loc: string, mx:
     throw new KumuError(`${loc}（arrow）.labelSide: ${side} は${flat ? "縦" : "横"}の線の置き場所。札を置く区間は${flat ? "横" : "縦"}の線なので、`
       + `${flat ? "top か bottom" : "left か right"}にする`);
   const t: ElementOf<"text"> = { type: "text", text: e.label!, color: "MUTED", align: ({ top: "center", bottom: "center", left: "right", right: "left" } as const)[side as Side] };
+  if (getOrigin(e)) setOrigin(t, childOrigin(getOrigin(e)!, "label"));
   const lw = specTextW(specMd(e.label!, ACCENT_TEXT, loc), 11, false, false, sp.metrics) + 0.06;
   const lh = sp.measure(t, lw, `${loc}.label`);
   const lx = side === "left" ? mx - r - lw - 2 * LABEL_GAP : side === "right" ? mx + r + 2 * LABEL_GAP : mx - lw / 2;
@@ -302,7 +305,7 @@ export function arrowLabel(sp: SpecPage, e: ElementOf<"arrow">, loc: string, mx:
 export function arrowMarks(sp: SpecPage): void {
   const r = NUM.xsmall![0] / 2;
   const end = r + NUM_END, step = 0.01, g = MARK_CLEAR;
-  for (const [e, loc, pts, color] of sp.numbered) {
+  for (const [e, loc, pts, color] of sp.numbered) sp.within(getOrigin(e), () => {
     const segs = pairs(pts);
     const tip = (e.arrowhead ?? true) ? HEAD_IN * (e.lineWidth ?? 1.25) : 0;
     const tips = segs.map((_, i) => (i === segs.length - 1 ? tip : 0)); // 区間の終わりの矢じりの長さ
@@ -380,7 +383,9 @@ export function arrowMarks(sp: SpecPage): void {
           + `${has(e, "label") ? "札がその矢印の折れた先の区間にもかからない点。" : "点。"}線の真ん中に置いた）。箱を離して区間を長くする`
           + (has(e, "label") ? "か、札を短くする" : "") + (has(e, "labelSide") ? "か、labelSide を外す" : ""));
     }
-    sp.place({ type: "num", num: e.num!, size: "xsmall", backgroundColor: color }, c[0] - r, c[1] - r, 2 * r, 2 * r, `${loc}.num`);
+    const mark: ElementOf<"num"> = { type: "num", num: e.num!, size: "xsmall", backgroundColor: color };
+    if (getOrigin(e)) setOrigin(mark, childOrigin(getOrigin(e)!, "num"));
+    sp.place(mark, c[0] - r, c[1] - r, 2 * r, 2 * r, `${loc}.num`);
     if (has(e, "label")) arrowLabel(sp, e, loc, c[0], c[1], flat[i]!, r);
-  }
+  });
 }

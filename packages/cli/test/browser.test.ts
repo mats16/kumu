@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { rootOrigin } from "@kumu/core/origin";
 import { Faces, resolveTextLayout, type SceneDeck, type ScenePage } from "@kumu/core/scene";
 import type { CompileOptions } from "@kumu/slides-core/compile-deck";
-import { iconify, png } from "@kumu/slides-core/icons";
+import { iconify, png } from "@kumu/core/icons";
 import { compileDeck } from "../src/index.ts";
 import { createRenderer } from "@kumu/slides-render/renderer";
 import { loadDeck } from "@kumu/slides-google/engine";

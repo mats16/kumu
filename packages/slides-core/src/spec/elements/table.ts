@@ -5,7 +5,8 @@ import { onGround } from "../../consts.ts";
 import { tableGrid, tableH, type Cell } from "../../measure.ts";
 import { specBullets, specColor, specMd } from "../md.ts";
 import { has, isDict, specCheck, TABLE_CELL } from "../schema.ts";
-import { show, truth, type SpecPage, type ElementOf } from "../page.ts";
+import type { SpecPage, ElementOf } from "../page.ts";
+import { show, truth } from "../util.ts";
 
 /** JSON に書いたセル（文字だけのセルは tableGrid が {text} にする） */
 type TableCell = Exclude<ElementOf<"table">["rows"][number][number], string>;

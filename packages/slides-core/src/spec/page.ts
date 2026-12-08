@@ -1,7 +1,8 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。部品ごとの確かめ・大きさ・置き方は elements/ にある。
 import { KumuError } from "@kumu/core/errors";
-import { descendOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { childOrigin, descendOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { defaultFs, type VirtualFS } from "../read.ts";
+import { png } from "@kumu/core/icons";
 import { roundHalfEven } from "@kumu/core/py";
 import { showValue } from "@kumu/core/schema";
 import { emWidth, type Parts, type TextMetrics } from "@kumu/core/text";
@@ -24,17 +25,8 @@ import { checkList, measureList, placeList } from "./elements/list.ts";
 import { checkStat, measureStat, placeStat } from "./elements/stat.ts";
 import { checkTable, measureTable, placeTable } from "./elements/table.ts";
 import { measureText, placeBox, placeText } from "./elements/text.ts";
+import { fixed, minBy, nonEmpty, pairs, show, showText, TB, truth } from "./util.ts";
 
-export const show = showValue;
-export const showText = (v: unknown): string => (typeof v === "string" ? v : showValue(v));
-export const fixed = (x: number, n = 2): string => (Number.isFinite(x) ? roundHalfEven(x, n).toFixed(n) : String(x));
-
-/** urllib.parse.quote_plus */
-const quotePlus = (s: string): string => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, "+");
-
-/** SVG の URL を、Slides API が読める PNG の URL にする */
-export const defaultPng = (url: string, w = 1024): string =>
-  "https://wsrv.nl/?" + [["url", url], ["output", "png"], ["w", String(w)]].map(([k, v]) => `${quotePlus(k!)}=${quotePlus(v!)}`).join("&");
 
 /** 1 回のコンパイルで SpecPage が受け取る不変コンテキスト。 */
 export type SpecEnv = {
@@ -59,7 +51,7 @@ export function createSpecEnv(o: {
     fs,
     hexOf: o.hexOf ?? ((c) => themeHexOf(c, theme)),
     asset: o.asset ?? ((path: string) => { throw new KumuError(`assets にない: ${path}`); }),
-    png: o.png ?? defaultPng,
+    png: o.png ?? png,
   };
 }
 
@@ -87,16 +79,20 @@ export type Placed = [string, string, R, boolean, boolean, AnyElement];
 type Line = [string, Pt[], boolean, Set<string>, string | null, string | null];
 type ArrowEntry = [ElementOf<"arrow">, string, Pt, [number, number] | null];
 
-/** 値があるか（空の並び・dict・文字列、0、null は偽）。 */
-export const truth = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : isDict(v) ? Object.keys(v).length > 0 : Boolean(v));
-export const nonEmpty = (p: Parts | null | undefined): boolean => p !== null && p !== undefined && p.length > 0;
-/** 横の線の札の置き場所（値は何でも調べられる） */
-export const TB: readonly unknown[] = ["top", "bottom"];
-export const minBy = <T,>(xs: T[], key: (x: T) => number): T => xs.reduce((a, b) => (key(b) < key(a) ? b : a));
-export const pairs = <T,>(xs: T[]): [T, T][] => xs.slice(1).map((q, i) => [xs[i]!, q]);
 
 import { imageRatio } from "./image-meta.ts";
 export { imageRatio };
+
+/** 場所を持たずに止めた誤りに、確かめていた部品の場所を付ける（入れ子では、いちばん内の部品の場所になる）。
+ * 場所を持つ誤りと、KumuError の派生（ファイルの誤りなど）はそのまま投げ直す */
+function withOrigin<T>(origin: SourceOrigin | undefined, f: () => T): T {
+  try {
+    return f();
+  } catch (x) {
+    if (origin && x instanceof KumuError && x.constructor === KumuError && !x.origin) throw new KumuError(x.message, origin);
+    throw x;
+  }
+}
 
 export class SpecPage {
   out: DrawCall[] = []; // 解いた形
@@ -147,8 +143,17 @@ export class SpecPage {
   activeOrigin?: SourceOrigin;
   private active?: { origin: SourceOrigin; loc: string; json: object };
 
+  /** 同じページの地・設定で、何も置いていない試しの組版（置き場所を測るため） */
+  probe(): SpecPage {
+    return new SpecPage(this.base ?? "", this.bg, this.env);
+  }
+
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
+    return withOrigin(getOrigin(e), () => this.checkInner(e, loc, inFrame));
+  }
+
+  private checkInner(e: unknown, loc: string, inFrame: boolean): string {
     const kind = isDict(e) ? e.type : null;
     if (!has(SPEC_EL, kind)) throw new KumuError(`${loc}: 部品は {"type": …} で書き、type は ${Object.keys(SPEC_EL).join("・")}`, getOrigin(e));
     const geo: FieldMap = Object.fromEntries(Object.entries(_GEO).filter(([k]) => !((NO_SIZE as readonly string[]).includes(kind) && (k === "w" || k === "h")) && !((NO_H as readonly string[]).includes(kind) && k === "h") && (inFrame || (k !== "x" && k !== "y"))));
@@ -168,15 +173,15 @@ export class SpecPage {
       case "stat": checkStat(el, loc); break;
       case "list": checkList(el, loc); break;
     }
-    if (e.w === "fit" && kind !== "tag") throw new KumuError(`${loc}（${kind}）.w: "fit"（中身の幅）は tag だけ`);
+    if (e.w === "fit" && kind !== "tag") throw new KumuError(`${loc}（${kind}）.w: "fit"（中身の幅）は tag だけ`, childOrigin(getOrigin(e)!, "w"));
     const noSize = (NO_SIZE as readonly string[]).includes(kind);
     if (inFrame && kind !== "arrow" && (!has(e, "x") || !has(e, "y") || (!has(e, "w") && !noSize)))
       throw new KumuError(`${loc}（${kind}）: frame の中の部品には x・y${!noSize ? "・w" : ""} を書く（frame の左上からの in）`);
     if (["row", "stack", "grid", "frame"].includes(kind))
       (e.items as Obj[]).forEach((c, i) => {
         if (this.check(c, `${loc}.items[${i}]`, kind === "frame") === "arrow" && (kind === "row" || kind === "grid"))
-          throw new KumuError(`${loc}.items[${i}]: row・grid の中の矢印は、row の "arrows": true で引く`);
-        if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new KumuError(`${loc}.items[${i}]（row）: ${VALIGN_LAST}`);
+          throw new KumuError(`${loc}.items[${i}]: row・grid の中の矢印は、row の "arrows": true で引く`, getOrigin(c));
+        if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new KumuError(`${loc}.items[${i}]（row）: ${VALIGN_LAST}`, getOrigin(c) && childOrigin(getOrigin(c)!, "valign"));
       });
     return kind;
   }
@@ -246,7 +251,7 @@ export class SpecPage {
     const prev = this.activeOrigin, prevActive = this.active;
     const orig = getOrigin(e);
     if (orig) { this.activeOrigin = orig; this.active = { origin: orig, loc, json: e }; }
-    try { this.placeInner(e, x, y, w, h, loc); } finally { this.activeOrigin = prev; this.active = prevActive; }
+    try { withOrigin(orig, () => this.placeInner(e, x, y, w, h, loc)); } finally { this.activeOrigin = prev; this.active = prevActive; }
   }
 
   private placeInner(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {

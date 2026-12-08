@@ -6,7 +6,8 @@ import { deckShape, HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM, ON_FILL } from "
 import { firstPt, numW, specTextH } from "../../measure.ts";
 import { specBullets, specColor, specMd, specPlain } from "../md.ts";
 import { has, isDict, LIST_ITEM, specCheck, type Obj } from "../schema.ts";
-import { fixed, nonEmpty, type SpecPage, type ElementOf } from "../page.ts";
+import type { SpecPage, ElementOf } from "../page.ts";
+import { fixed, nonEmpty } from "../util.ts";
 
 type ListItem = Exclude<ElementOf<"list">["items"][number], string>;
 /** 項目の印の (種類, 印)。num は書いた数か桁をそろえた文字 */

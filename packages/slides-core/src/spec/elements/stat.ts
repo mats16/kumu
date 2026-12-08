@@ -6,7 +6,8 @@ import { ALIGN, deckShape, INSET, ON_FILL, SHAPES, STAT_PAD } from "../../consts
 import { specTextH } from "../../measure.ts";
 import { MD, specColor } from "../md.ts";
 import { has } from "../schema.ts";
-import { showText, type SpecPage, type ElementOf } from "../page.ts";
+import type { SpecPage, ElementOf } from "../page.ts";
+import { showText } from "../util.ts";
 
 const MD1 = new RegExp(MD.source, "u");
 

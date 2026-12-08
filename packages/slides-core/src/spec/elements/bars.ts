@@ -8,7 +8,8 @@ import { barTicks, commaNum, decFixed, places } from "../chart-scale.ts";
 import type { Pt } from "../geometry.ts";
 import { specColor } from "../md.ts";
 import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, has, specCheck } from "../schema.ts";
-import { fixed, pairs, show, truth, type SpecPage, type ElementOf } from "../page.ts";
+import type { SpecPage, ElementOf } from "../page.ts";
+import { fixed, pairs, show, truth } from "../util.ts";
 import type { ArrowOptions, BoxOptions, TextOptions } from "../draw.ts";
 
 /** 札の文字の位置と寄せ方 */

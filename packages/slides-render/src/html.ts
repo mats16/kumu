@@ -7,7 +7,7 @@ import { extname, join, resolve } from "node:path";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
 import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
 import type { CompileOptions } from "@kumu/slides-core/compile-deck";
-import { iconify } from "@kumu/slides-core/icons";
+import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, renderScenePageToSvg, type ResolveImage } from "./scene-svg.ts";
 import { VIEWER_JS } from "./viewer.gen.ts";

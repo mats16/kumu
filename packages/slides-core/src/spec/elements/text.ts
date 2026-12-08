@@ -4,7 +4,8 @@ import { ACCENT_TEXT, ALIGN, deckShape, INSET, onGround, SHAPES, VALIGN } from "
 import { boxTextPad, specTextH } from "../../measure.ts";
 import { specBullets, specColor, specMd, specPlain } from "../md.ts";
 import { has } from "../schema.ts";
-import { fixed, truth, type ElementOf, type Merged, type SpecPage } from "../page.ts";
+import type { ElementOf, Merged, SpecPage } from "../page.ts";
+import { fixed, truth } from "../util.ts";
 import type { BoxOptions, TextOptions } from "../draw.ts";
 
 /** text と tag（tag にないキーは undefined） */

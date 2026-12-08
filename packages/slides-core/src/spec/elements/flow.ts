@@ -10,7 +10,8 @@ import { FLOW_EDGE, FLOW_NODE, has, specCheck, type Obj } from "../schema.ts";
 type FlowEdge = ElementOf<"flow">["edges"][number];
 /** 置くノードの (tag, x, y, w, h)（flow の左上から） */
 type FlowNode = [ElementOf<"tag">, number, number, number, number];
-import { fixed, SpecPage, TB, type ElementOf } from "../page.ts";
+import type { ElementOf, SpecPage } from "../page.ts";
+import { fixed, TB } from "../util.ts";
 import { arrowLabel, connectArrows, uEnds } from "./arrow.ts";
 
 /** flow のノードと矢印を確かめる。矢印の両端は、同じ flow のノード。 */
@@ -129,7 +130,7 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
   });
   // 札・番号・U 字の範囲は、実際に引く処理で測る。後続の部品をよけて U 字が伸びないよう、深さもここで確定する。
   const probeArrows = (outside: boolean): SpecPage => {
-    const p = new SpecPage(sp.base ?? "", sp.bg, sp.env);
+    const p = sp.probe();
     out.forEach(([t, nx, ny, nw, nh], i) => p.place(t, nx, ny, nw, nh, `${loc}.nodes[${i}]`));
     arrows.forEach((a, i) => { if (outside || !a._path) p.arrows.push([a, `${loc}.edges[${i}]`, [0, 0], null]); });
     connectArrows(p);

@@ -6,7 +6,8 @@ import { ACCENT, deckShape, G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_
 import { tableH } from "../../measure.ts";
 import { specColor, specMd, specPlain } from "../md.ts";
 import { GANTT_BAR, GANTT_MARK, GANTT_ROW, has, specCheck, type Obj } from "../schema.ts";
-import { fixed, show, type SpecPage, type ElementOf } from "../page.ts";
+import type { SpecPage, ElementOf } from "../page.ts";
+import { fixed, show } from "../util.ts";
 
 type GanttRow = ElementOf<"gantt">["rows"][number];
 type GanttBar = NonNullable<GanttRow["bars"]>[number];

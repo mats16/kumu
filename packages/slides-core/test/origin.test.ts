@@ -54,3 +54,15 @@ test("Composer 展開のエラーと警告が expandedBy チェーンを含む S
   expect(failed.diagnostics[0]?.path).toBe("/body/0");
   expect(failed.diagnostics[0]?.file).toBe("/deck/p1.json");
 });
+
+test("部品の意味の検査（w: fit は tag だけ、表の中の誤りなど）も、元の JSON の場所を持つ", async () => {
+  const page = (body: unknown[]) => ({ "/deck/p1.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body }) });
+  const fit = await compileDeck("/deck/p1.json", { copyright: "c", logWarnings: false, files: page([{ type: "text", text: "本文", w: "fit" }]) });
+  expect(fit.scene).toBeNull();
+  expect([fit.diagnostics[0]?.file, fit.diagnostics[0]?.path]).toEqual(["/deck/p1.json", "/body/0/w"]);
+  // 場所を渡していない検査は、いちばん内の部品の場所になる
+  const table = await compileDeck("/deck/p1.json", { copyright: "c", logWarnings: false,
+    files: page([{ type: "row", items: [{ type: "table", rows: [["a", "b"], ["c"]], columnRatios: [1, 2, 3] }] }]) });
+  expect(table.scene).toBeNull();
+  expect([table.diagnostics[0]?.file, table.diagnostics[0]?.path]).toEqual(["/deck/p1.json", "/body/0/items/0"]);
+});

@@ -1,24 +1,5 @@
-// Iconify アイコンの URL 生成と react-icons 名のエラー案内。
-import { TEXT } from "@kumu/core/brand";
+// react-icons の名前のアイコンを止め、Iconify の名前への書き換え方を示す。
 import { KumuError } from "@kumu/core/errors";
-
-/** urllib.parse.quote_plus（安全な字は英数字と _.-~）。 */
-const quotePlus = (s: string): string =>
-  encodeURIComponent(s)
-    .replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
-    .replace(/%7E/g, "~")
-    .replace(/%20/g, "+");
-
-/** SVG の URL を、Slides API が読める PNG の URL にする（wsrv.nl が幅 w px に描く）。 */
-export function png(url: string, w = 1024): string {
-  return "https://wsrv.nl/?" + [["url", url], ["output", "png"], ["w", String(w)]].map(([k, v]) => `${k}=${quotePlus(v!)}`).join("&");
-}
-
-/** Iconify のアイコン（"tabler:database"）の PNG の URL。color（6 桁）は 1 色のセットにだけ効く。 */
-export function iconify(name: string, color: string = TEXT, w = 512): string {
-  const svg = "https://api.iconify.design/" + name.replace(":", "/") + ".svg";
-  return png(`${svg}?color=%23${color}`, w);
-}
 
 const REACT_SETS: Record<string, string> = { Tb: "tabler", Si: "simple-icons" };
 

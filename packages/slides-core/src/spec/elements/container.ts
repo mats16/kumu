@@ -6,7 +6,8 @@ import { firstPt } from "../../measure.ts";
 import type { Pt } from "../geometry.ts";
 import { specBullets, specMd } from "../md.ts";
 import { has, isDict } from "../schema.ts";
-import { fixed, minBy, truth, type AnyElement, type ElementOf, type Merged, type Placed, type R, type SpecElement, type SpecPage } from "../page.ts";
+import type { AnyElement, ElementOf, Merged, Placed, R, SpecElement, SpecPage } from "../page.ts";
+import { fixed, minBy, truth } from "../util.ts";
 
 /** row と grid（grid にない arrows・itemRatios・valign と、row にない columns は undefined） */
 export type RowLike = Merged<ElementOf<"row" | "grid">>;

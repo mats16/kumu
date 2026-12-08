@@ -8,7 +8,8 @@ import { cardGrow, cardH, firstPt, numW, specTextH } from "../../measure.ts";
 import { specBullets, specColor, specMd } from "../md.ts";
 import { CARD_ITEM, has, specCheck } from "../schema.ts";
 import type { CardOptions } from "../draw.ts";
-import { fixed, nonEmpty, truth, type SpecPage, type ElementOf } from "../page.ts";
+import type { SpecPage, ElementOf } from "../page.ts";
+import { fixed, nonEmpty, truth } from "../util.ts";
 import { imageSrc } from "./image.ts";
 
 /** card の items（書く形はオブジェクトの並び）を、中の形（Python から写した [見出し, 説明]）に直す。 */

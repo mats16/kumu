@@ -14,7 +14,7 @@ import {
 } from "@kumu/core/scene";
 import { COPYRIGHT_PT, SLOTS } from "@kumu/slides-core/consts";
 import { fitImage as fitPng } from "../fit-png.ts";
-import { iconify } from "@kumu/slides-core/icons";
+import { iconify } from "@kumu/core/icons";
 import { newRun } from "@kumu/slides-core/layout/helpers";
 import { footerFrames, layoutDefs } from "@kumu/slides-core/layouts";
 import { deckFont, rgb, scheme as schemeOf, type Dict } from "@kumu/slides-core/theme";

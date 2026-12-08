@@ -5,7 +5,8 @@ import { specTextW } from "../../measure.ts";
 import { dist, partly, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "../geometry.ts";
 import { specColor, specMd } from "../md.ts";
 import { has } from "../schema.ts";
-import { fixed, minBy, pairs, show, showText, TB, type R, type SpecPage, type ElementOf } from "../page.ts";
+import type { R, SpecPage, ElementOf } from "../page.ts";
+import { fixed, minBy, pairs, show, showText, TB } from "../util.ts";
 
 const LR: readonly unknown[] = ["left", "right"];
 /** 箱の辺 */

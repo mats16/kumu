@@ -271,7 +271,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   sp.bg = ground == null ? null : Object.keys(ROLE).find((k) => ROLE[k] === ground) ?? ground;
   const lay: PageLayout = d.layoutDefs.pageLayouts[d.pageLayouts[sid] ?? "page"] ?? BUILTIN.page!;
   if (name) {
-    if (has(d.pageNames, name)) throw new KumuError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`);
+    if (has(d.pageNames, name)) throw new KumuError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`, pageOrigin);
     d.pageNames[name] = sid;
   }
   const band = p.takeaway ?? null;
@@ -410,7 +410,7 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
   });
   for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
-    if (!a) throw new KumuError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`);
+    if (!a) throw new KumuError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`, getOrigin(p.areas) && childOrigin(getOrigin(p.areas)!, n));
     out[n] = [placeItems(sp, fill(items, a), a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
   }
   const file = defs.themeFile, base = sp.base;

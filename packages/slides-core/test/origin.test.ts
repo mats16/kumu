@@ -66,3 +66,18 @@ test("部品の意味の検査（w: fit は tag だけ、表の中の誤りな�
   expect(table.scene).toBeNull();
   expect([table.diagnostics[0]?.file, table.diagnostics[0]?.path]).toEqual(["/deck/p1.json", "/body/0/items/0"]);
 });
+
+test("棒グラフ・リストの項目が組む図形は、その項目の JSON の場所を持つ", async () => {
+  const files = { "/deck/p1.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [
+    { type: "bars", items: [{ name: "A", value: 1 }, { name: "B", value: 2 }] },
+    { type: "list", items: ["一つ目", "二つ目"] },
+  ] }) };
+  const c = await compileDeck("/deck/p1.json", { copyright: "c", logWarnings: false, files });
+  const pointers = new Set<string>();
+  const walk = (n: { origin?: { pointer: string }; children?: readonly unknown[] }): void => {
+    if (n.origin) pointers.add(n.origin.pointer);
+    for (const k of n.children ?? []) walk(k as typeof n);
+  };
+  for (const n of c.scene!.pages[0]!.nodes) walk(n);
+  expect([...pointers].filter((p) => /^\/body\/[01]\/items\/\d+$/.test(p)).sort()).toEqual(["/body/0/items/0", "/body/0/items/1", "/body/1/items/0", "/body/1/items/1"]);
+});

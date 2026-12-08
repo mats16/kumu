@@ -20,9 +20,9 @@ export function cardItems(e: BuiltinElement<"card">, loc: string): void {
 export function checkCard(sp: SpecPage, e: ElementOf<"card">, loc: string): void {
   if (has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc}（card）.numShape: 番号（num）の形なので、num を書いたカードで使う`);
   if (cardBorder(e) && e.shape !== undefined && e.shape !== "rectangle")
-    sp.warns.push(`${loc}（card）: 帯（${cardBorder(e)}）は四角のカードにだけ描くので、shape: ${e.shape} のカードには描かない。帯を描くなら shape を外す`);
+    sp.warn(`${loc}（card）: 帯（${cardBorder(e)}）は四角のカードにだけ描くので、shape: ${e.shape} のカードには描かない。帯を描くなら shape を外す`);
   if (has(e, "num") && e.shape === "round-rectangle" && !has(e, "numShape"))
-    sp.warns.push(`${loc}（card）.shape: カードの輪郭の形になった（round-rectangle は既定の角丸）。番号の形なら numShape に書く`);
+    sp.warn(`${loc}（card）.shape: カードの輪郭の形になった（round-rectangle は既定の角丸）。番号の形なら numShape に書く`);
 }
 
 /** カードの印（icon・num・image のどれか）。2 つ以上なら止める。 */
@@ -79,7 +79,7 @@ export function marked(sp: SpecPage, e: ElementOf<"card">, x: number, y: number,
   const top = valign === "top" || (valign === null && h !== null && h > need - 0.01);
   if (h === null) return { h: need, least: valign === "top" ? start + hi : hi - lo };
   if (!center && valign === null && has(e, "h") && h - need >= 0.1 && hi - lo <= h / 2)
-    sp.warns.push(`${loc}（card）: 中身の高さ ${fixed(hi - lo)} in がカードの高さ ${fixed(h)} in の半分までで、上寄せのため下が上より ${fixed(h - need)} in 広く空く。`
+    sp.warn(`${loc}（card）: 中身の高さ ${fixed(hi - lo)} in がカードの高さ ${fixed(h)} in の半分までで、上寄せのため下が上より ${fixed(h - need)} in 広く空く。`
       + '"valign": "middle" にするか、h を外して中身に合わせる（隣のカードと見出しの高さをそろえるなら "valign": "top" を書く）');
   sp.emit("card", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), ...cardEdge(e) });
   const mx = center ? x + (w - mw) / 2 : x + MARK_IN;
@@ -133,7 +133,7 @@ export function placeCard(sp: SpecPage, e: ElementOf<"card">, x: number, y: numb
     const pill = PILL_MAX * (1 + cardGrow(e.title ? Math.max(e.titleFontSize || bs, bs) : bs) / 0.18);
     const diameter = e.shape === "pill" ? Math.min(w, h) : Math.min(sp.env.theme.radius * 2, w, h);
     if (diameter > pill)
-      sp.warns.push(e.shape === "pill" ? `${loc}（card）: ピルの短い辺が ${fixed(Math.min(w, h))} in で ${fixed(pill)} in より大きく、半円が文字にかかる見込み。`
+      sp.warn(e.shape === "pill" ? `${loc}（card）: ピルの短い辺が ${fixed(Math.min(w, h))} in で ${fixed(pill)} in より大きく、半円が文字にかかる見込み。`
         + "背の高いカードと同じ行に置かない、文字を減らす、shape を外すのどれかにする"
         : `${loc}（card）: 角丸の丸み（テーマの cornerRadius ${fixed(diameter / 2)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
   }

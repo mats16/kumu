@@ -1,6 +1,6 @@
 // 1 ページを解く。部品を in の絶対位置に置き、Deck の呼び出し（解いた形）を out に貯める。部品ごとの確かめ・大きさ・置き方は elements/ にある。
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, descendOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { childOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { defaultFs, type VirtualFS } from "../read.ts";
 import { png } from "@kumu/core/icons";
 import { roundHalfEven } from "@kumu/core/py";
@@ -13,7 +13,7 @@ import { dist, partly, pointIn, rectIn, segDist, segHits, type Pt, type Rect } f
 import { specMd, specPlain } from "./md.ts";
 import type { DrawCall, DrawKind, DrawOptions } from "./draw.ts";
 import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj, type SpecEl } from "./schema.ts";
-import type { BuiltinElement } from "../composer.ts";
+import type { BuiltinElement, Origins } from "../composer.ts";
 import { checkBars, barsItems, measureBars, placeBars } from "./elements/bars.ts";
 import { cardItems, checkCard, measureCard, placeCard } from "./elements/card.ts";
 import { codeSrc, measureCode, placeCode } from "./elements/code.ts";
@@ -98,7 +98,11 @@ export class SpecPage {
   out: DrawCall[] = []; // 解いた形
   ids = new Map<string, R>(); // id → (x, y, w, h)
   arrows: ArrowEntry[] = []; // あとで引く矢印
-  warns: string[] = []; // 組むときの警告
+  /** 組むときの警告と、出したときに確かめ・置いていた部品の場所 */
+  warns: { message: string; origin?: SourceOrigin }[] = [];
+  warn(message: string): void {
+    this.warns.push({ message, ...(this.activeOrigin ? { origin: this.activeOrigin } : {}) });
+  }
   placed: Placed[] = [];
   anchors = new Map<string, string>(); // id → 矢印をつなぐ部品の場所
   body: string | null = null; // 本文の場所
@@ -131,26 +135,49 @@ export class SpecPage {
   }
 
   /** Deck の呼び出しを解いた形に足す。 */
-  emit<K extends DrawKind>(call: K, loc: string, e: object | null, kw: DrawOptions[K]): void {
+  emit<K extends DrawKind>(call: K, loc: string, e: object | null, kw: DrawOptions[K], origin?: SourceOrigin): void {
     const entry = { call, loc, ...Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, typeof v === "number" ? roundHalfEven(v, 4) : v])) } as DrawCall;
-    const active = this.active;
-    const orig = (e ? getOrigin(e) : undefined)
-      ?? (active && loc.startsWith(active.loc) ? descendOrigin(active.origin, loc.slice(active.loc.length), active.json) : this.activeOrigin);
+    const orig = origin ?? (e ? getOrigin(e) : undefined) ?? this.activeOrigin; // 部品の中の図形は、渡された JSON の場所か、置いている部品の場所
     if (orig) setOrigin(entry, orig);
     this.out.push(entry);
   }
+  /** 置いている部品の中のキー・番号の場所（JSON の値をたどる。文字列の場所は読まない） */
+  originAt(...keys: (string | number)[]): SourceOrigin | undefined {
+    return keys.reduce<SourceOrigin | undefined>((o, k) => o && childOrigin(o, k), this.activeOrigin);
+  }
+  /** f の間、部品の中の図形の場所を origin にする（棒グラフの項目、リストの項目） */
+  within<T>(origin: SourceOrigin | undefined, f: () => T): T {
+    const prev = this.activeOrigin;
+    if (origin) this.activeOrigin = origin;
+    try { return f(); } finally { this.activeOrigin = prev; }
+  }
   /** 置いている部品の origin（部品が組む図形に、書いた場所を付ける） */
   activeOrigin?: SourceOrigin;
-  private active?: { origin: SourceOrigin; loc: string; json: object };
 
   /** 同じページの地・設定で、何も置いていない試しの組版（置き場所を測るため） */
   probe(): SpecPage {
-    return new SpecPage(this.base ?? "", this.bg, this.env);
+    const p = new SpecPage(this.base ?? "", this.bg, this.env);
+    p.origins = this.origins;
+    return p;
+  }
+
+  /** composer が書き換えた部品の元の場所（ページと、テーマの領域の中身の書き換え）。止める文と警告は、この場所で書く */
+  origins: Origins[] = [];
+  /** 部品 e の、人が読む場所（書き換えていなければ、組むときの位置 loc のまま） */
+  whereOf(e: unknown, loc: string): string {
+    for (const o of this.origins) {
+      const l = o.locOf(e);
+      if (l) return l;
+    }
+    return loc;
   }
 
   /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
-    return withOrigin(getOrigin(e), () => this.checkInner(e, loc, inFrame));
+    loc = this.whereOf(e, loc);
+    const prev = this.activeOrigin;
+    this.activeOrigin = getOrigin(e) ?? prev;
+    try { return withOrigin(getOrigin(e), () => this.checkInner(e, loc, inFrame)); } finally { this.activeOrigin = prev; }
   }
 
   private checkInner(e: unknown, loc: string, inFrame: boolean): string {
@@ -217,6 +244,7 @@ export class SpecPage {
 
   /** 幅 w に置いたときの高さ（in）。least なら、文字（と印）が箱に収まる最小の高さ。 */
   measure(e: SpecElement, w: number, loc: string, least = false): number {
+    loc = this.whereOf(e, loc);
     if ("h" in e && !least) return e.h!;
     switch (e.type) {
       case "text": case "tag": return measureText(this, e, w, loc, least);
@@ -248,10 +276,10 @@ export class SpecPage {
   }
 
   place(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
-    const prev = this.activeOrigin, prevActive = this.active;
-    const orig = getOrigin(e);
-    if (orig) { this.activeOrigin = orig; this.active = { origin: orig, loc, json: e }; }
-    try { withOrigin(orig, () => this.placeInner(e, x, y, w, h, loc)); } finally { this.activeOrigin = prev; this.active = prevActive; }
+    loc = this.whereOf(e, loc);
+    const prev = this.activeOrigin, orig = getOrigin(e);
+    if (orig) this.activeOrigin = orig;
+    try { withOrigin(orig, () => this.placeInner(e, x, y, w, h, loc)); } finally { this.activeOrigin = prev; }
   }
 
   private placeInner(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
@@ -273,11 +301,11 @@ export class SpecPage {
       const need = this.measure(e, w, loc, true);
       if (need > v.h! + 0.05) {
         const full = this.measure(Object.fromEntries(Object.entries(e).filter(([k]) => k !== "h")) as SpecElement, w, loc);
-        this.warns.push(`${loc}（${kind}）: h ${show(v.h)} in では中身が収まらない見込み（中身に要る高さ ${fixed(need)} in。h を省くと ${fixed(full)} in）。h を外すか、文字を短くする`);
+        this.warn(`${loc}（${kind}）: h ${show(v.h)} in では中身が収まらない見込み（中身に要る高さ ${fixed(need)} in。h を省くと ${fixed(full)} in）。h を外すか、文字を短くする`);
       }
     }
     if (v.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("slides-visual-018"))
-      this.warns.push(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す`);
+      this.warn(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す`);
     switch (kind) {
       case "text": case "tag": return placeText(this, e, x, y, w, h, loc);
       case "card": return placeCard(this, e, x, y, w, h, loc);
@@ -318,7 +346,7 @@ export class SpecPage {
     const rs = this.solids();
     const rings = new Set(this.placed.filter(([kind, , , , , e]) => (OUTLINE as readonly string[]).includes(kind) && e.shape === "ellipse").map(([, l]) => l));
     rs.forEach(([l1, k1, a], i) => {
-      for (const [l2, k2, b] of rs.slice(i + 1)) if (!rings.has(l1) && partly(a, b)) this.warns.push(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`);
+      for (const [l2, k2, b] of rs.slice(i + 1)) if (!rings.has(l1) && partly(a, b)) this.warn(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`);
     });
     const edged = this.placed.filter(([kind, , , , , e]) => (EDGED as readonly string[]).includes(kind) || (kind === "text" && (truth(e.backgroundColor) || truth(e.borderColor)))).map(([kind, loc, r]) => [loc, kind, r] as const);
     for (const [kind, l1, a, , , e] of this.placed) { // 囲みの中の縁のある部品は、4 辺から BOX_IN 以上内側に
@@ -327,7 +355,7 @@ export class SpecPage {
           if (l2 === l1 || !rectIn(b, a)) continue;
           const gap = Math.min(b[0] - a[0], a[0] + a[2] - b[0] - b[2], b[1] - a[1], a[1] + a[3] - b[1] - b[3]);
           if (gap < BOX_IN - 0.005)
-            this.warns.push(`${l2}（${k2}）が囲みの ${l1} の辺から ${fixed(Math.max(gap, 0))} in。中の部品を細くするか間を詰めて、4 辺から ${BOX_IN} in 以上内側に置く（slides-visual-044、deck-design）`);
+            this.warn(`${l2}（${k2}）が囲みの ${l1} の辺から ${fixed(Math.max(gap, 0))} in。中の部品を細くするか間を詰めて、4 辺から ${BOX_IN} in 以上内側に置く（slides-visual-044、deck-design）`);
         }
     }
     const circles = new Set(this.placed.filter(([kind, , , , , e]) => kind === "num" && (e.shape ?? "ellipse") === "ellipse").map(([, l]) => l));
@@ -335,13 +363,13 @@ export class SpecPage {
     for (const [loc, pts, , ends, lab, nm] of this.lines)
       for (const [l2, k2, r] of rs)
         if (!ends.has(l2) && l2 !== nm && !pointIn(pts[0]!, r) && !pointIn(pts.at(-1)!, r) && pairs(pts).some(([p, q]) => hits(p, q, l2, r)))
-          this.warns.push(l2 === lab ? (pts.length === 2 ? `${loc}: 斜めの線の札（label）が線に重なる。両端の高さをそろえるか、折れ線にする`
+          this.warn(l2 === lab ? (pts.length === 2 ? `${loc}: 斜めの線の札（label）が線に重なる。両端の高さをそろえるか、折れ線にする`
             : `${loc}: 折れ線の札（label）が線に重なる。labelSide で反対の側に置くか、札を置く区間を長くする`)
             : `${loc}: 矢印の線が ${l2}（${k2}）の上を通る。部品か矢印の端を動かす`);
     const heads = this.lines.filter(([, , head]) => head).map(([loc, pts]) => [loc, pts.at(-1)!] as const);
     heads.forEach(([l1, p], i) => {
       // flow の合流の矢じりは同じ点に重なり、1 つに見える
-      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warns.push(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`);
+      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warn(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`);
     });
   }
 }

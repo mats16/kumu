@@ -197,48 +197,27 @@ export function resolveComposer(d: string | Composer | undefined): ResolvedCompo
   return { name: d.name, layers, pageLayers, quiet, schemas };
 }
 
-/** 書き換えで場所が変わった部品の、元の場所。from は、その部品を生んだ部品の種類（生んだ部品なら） */
-type Origin = { loc: string; from?: string; inner?: string };
-
 export type ComposerWarning = { message: string; origin?: SourceOrigin };
 
-/** 書き換えた後の場所（組むときの、木の中の位置）→ 元の JSON の場所。警告・エラー・odPath・lint の場所を元に戻す */
+/** 書き換えた後の部品の、元の JSON の場所（人が読む形）。部品の SourceOrigin で引くので、組むときの木の中の位置によらない */
 export class Origins {
-  private map = new Map<string, Origin>();
-  private token: RegExp;
+  private locs = new WeakMap<SourceOrigin, string>();
+  /** 覚えた部品の数 */
+  size = 0;
   /** expand の ctx.warn（ページを作ってから出す） */
   warns: ComposerWarning[] = [];
 
-  constructor(where: string) {
-    this.token = new RegExp(`(?<![\\w./-])${where.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\[\\d+\\]|\\.[A-Za-z0-9_-]+)*`, "g");
+  set(e: object, loc: string): void {
+    const o = getOrigin(e);
+    if (!o) return;
+    this.locs.set(o, loc);
+    this.size++;
   }
 
-  set(at: string, o: Origin): void {
-    // 同じ場所も残し、生成された親の対応が元の子まで及ばないようにする。
-    this.map.set(at, o);
-  }
-
-  get size(): number {
-    return this.map.size;
-  }
-
-  /** 文の中の、書き換えた後の場所を元の場所にする */
-  user(s: string): string {
-    if (!this.map.size) return s;
-    return s.replace(this.token, (tok) => {
-      for (let key = tok; ; ) {
-        const o = this.map.get(key);
-        if (o) {
-          const rest = tok.slice(key.length);
-          if (!o.from) return o.loc + rest;
-          const inner = `${o.inner ?? ""}${rest}`.replace(/^\./, "");
-          return `${o.loc}（${o.from} を書き換えた部品${inner ? `の ${inner}` : ""}）`;
-        }
-        const cut = key.search(/(?:\[\d+\]|\.[A-Za-z0-9_-]+)$/);
-        if (cut <= 0) return tok;
-        key = key.slice(0, cut);
-      }
-    });
+  /** 部品 e の元の場所（書き換えていない部品と、知らない部品は undefined） */
+  locOf(e: unknown): string | undefined {
+    const o = getOrigin(e);
+    return o && this.locs.get(o);
   }
 }
 
@@ -300,7 +279,7 @@ export function expandPage(body: Obj, where: string, pageType: PageType, d: Reso
 /** ページ・テーマの領域（か部品 1 つのファイル）の部品を composer で書き換える。
  * 場所は SpecPage と同じに数える（body[i]・areas.<名前>[i]・items[i]）。部品 1 つのファイルは、型のないページの body[0] に置かれる */
 export function expandBody(body: Obj, where: string, element: boolean, d: ResolvedComposer, chapter: Chapter | null = null, themeContext: ThemeContext = DEFAULT_THEME_CONTEXT): { body: Obj; origins: Origins } {
-  const origins = new Origins(where);
+  const origins = new Origins();
   if (!d.layers.length && !Object.keys(d.schemas).length) return { body, origins };
   const orig = new Map<object, string>();
   if (element) paths(body, `${where}.body[0]`, orig);
@@ -308,6 +287,8 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
   const theme = themeCtx(themeContext);
 
   type Gen = { loc: string; from: string; at: string };
+  /** 書き換えが生んだ部品の場所: 生んだ部品の元の場所と、その中の位置 */
+  const generated = (g: Gen, at: string): string => `${g.loc}（${g.from} を書き換えた部品${at.length > g.at.length ? `の ${at.slice(g.at.length).replace(/^\./, "")}` : ""}）`;
   const node = (e: unknown, at: string, used: Set<string>, gen: Gen | null, ancestors: ReadonlySet<object> = new Set()): unknown => {
     if (!isDict(e)) return e;
     const mine = orig.get(e);
@@ -318,9 +299,9 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
         ancestors = new Set(ancestors).add(e);
       }
       gen = null;
-      origins.set(at, { loc: mine });
-    } else if (gen) origins.set(at, { loc: gen.loc, from: gen.from, inner: at.slice(gen.at.length) });
-    const shown = (): string => mine ?? (gen ? `${gen.loc}（${gen.from} を書き換えた部品${at.length > gen.at.length ? `の ${at.slice(gen.at.length).replace(/^\./, "")}` : ""}）` : at);
+    }
+    const shown = (): string => mine ?? (gen ? generated(gen, at) : at);
+    origins.set(e, shown());
     let cur: Obj = e;
     const added = new Set<string>();
     for (;;) {
@@ -366,7 +347,7 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       }
       if (curOrigin) markExpandedOrigins(carried, { composer: d.name, component: t, origin: curOrigin });
       if (!gen) gen = { loc: mine ?? at, from: e.type as string, at };
-      origins.set(at, { loc: gen.loc, from: gen.from, inner: at.slice(gen.at.length) });
+      origins.set(carried, generated(gen, at));
       cur = carried;
     }
     const t = cur.type;

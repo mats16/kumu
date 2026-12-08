@@ -13,6 +13,8 @@ const o = { copyright: "c", run: "r0" };
 const page = (body: unknown[], extra: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "page", title: "t", ...extra, body });
 const load = (body: unknown[], composer?: string | Composer, extra: Record<string, unknown> = {}) => loadDeck([page(body, extra)], { ...o, ...(composer === undefined ? {} : { composer }) });
 const els = async (body: unknown[], composer?: string | Composer) => (await load(body, composer)).deck.resolved[0]!.els as Record<string, any>[];
+/** 置いた形（場所 loc を除く）。composer で書き換えた部品の loc は「元の場所（〜を書き換えた部品）」になるので、組み込みと形だけを比べる */
+const shapes = async (body: unknown[], composer?: string | Composer) => (await els(body, composer)).map(({ loc: _loc, ...e }) => e);
 
 /** ページの文字のノードを「元の JSON の場所 文字」で並べる（グループの中も開く） */
 // biome-ignore lint: SceneDeck のノードを読むだけ
@@ -86,7 +88,7 @@ test("高さの変わる既定も、測る高さと置く位置に同じに効�
 
 test("新しい部品は今の部品に書き換わり、id・x・y・w・h は頂上に移る", async () => {
   const frame = (el: Record<string, unknown>) => [{ type: "frame", h: 2, items: [{ id: "a", x: 1, y: 0.5, w: 3, h: 1, ...el }] }];
-  expect(await els(frame({ type: "callout", text: "注意", tone: "warn" }), parts)).toEqual(await els(frame({ type: "text", text: "注意", backgroundColor: "ACCENT" })));
+  expect(await shapes(frame({ type: "callout", text: "注意", tone: "warn" }), parts)).toEqual(await shapes(frame({ type: "text", text: "注意", backgroundColor: "ACCENT" })));
   const [r0, r1] = await els([{ type: "row", items: [{ type: "callout", text: "左", w: 2 }, { type: "callout", text: "右" }] }], parts);
   expect(r0!.w).toBe(2);
   expect(r1!.w).toBeGreaterThan(2);
@@ -97,7 +99,7 @@ test("新しい部品は今の部品に書き換わり、id・x・y・w・h は�
 test("矢印は、書き換えた木の id の部品につながる（まっすぐ・辺・折れ線・U 字）", async () => {
   const arrow = async (a: Record<string, unknown>) => (await els([{ type: "callout", id: "a", text: "注意" }, { type: "note", id: "b", text: "メモ" }, { type: "arrow", ...a }], parts)).find((e) => e.call === "arrow")!;
   expect((await arrow({ from: "a", to: "b" })).link).toBeTruthy();
-  expect((await arrow({ from: "a.bottom", to: "b.top" })).link).toEqual(["spec[0].body[0]", "bottom", "spec[0].body[1].items[0]", "top"]);
+  expect((await arrow({ from: "a.bottom", to: "b.top" })).link).toEqual(["spec[0].body[0]（callout を書き換えた部品）", "bottom", "spec[0].body[1]（note を書き換えた部品の items[0]）", "top"]);
   expect((await arrow({ from: "a", to: "b", route: "bent" })).link).toBeTruthy();
   expect((await els([{ type: "row", items: [{ type: "callout", id: "a", text: "左" }, { type: "callout", id: "b", text: "右" }] }, { type: "arrow", from: "a.bottom", to: "b.bottom" }], parts))
     .some((e) => e.call === "arrow")).toBe(true);
@@ -159,7 +161,7 @@ test("書き換えた親の中で位置が変わらない子も、診断とノ�
 test("同じ種類を返すと継いだ composer、最後は組み込みが受け取り、書き換えは回り続けない", async () => {
   const base = defineComposer({ name: "base", components: { box: { expand: (e) => ({ backgroundColor: "PANEL", ...e }) } } });
   const child = defineComposer({ name: "child", extends: base, components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } });
-  expect(await els([{ type: "box", h: 1 }], child)).toEqual(await els([{ type: "box", h: 1, shape: "rectangle", backgroundColor: "PANEL" }]));
+  expect(await shapes([{ type: "box", h: 1 }], child)).toEqual(await shapes([{ type: "box", h: 1, shape: "rectangle", backgroundColor: "PANEL" }]));
   const loop = defineComposer({ name: "loop", components: {
     card: { expand: (e) => ({ type: "callout", text: e.title }) },
     callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "card", title: e.text }) },
@@ -192,7 +194,7 @@ test("継承先で必須キーを使い切ってから、継いだ部品に渡�
   const child = defineComposer({ name: "tone-child", extends: base, components: {
     callout: { schema: { required: { text: "markup", tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, text: `${tone}: ${e.text}` }) },
   } });
-  expect(await els([{ type: "callout", text: "注意", tone: "warn" }], child)).toEqual(await els([{ type: "text", text: "warn: 注意" }]));
+  expect(await shapes([{ type: "callout", text: "注意", tone: "warn" }], child)).toEqual(await shapes([{ type: "text", text: "warn: 注意" }]));
   await expect(load([{ type: "callout", text: "注意" }], child)).rejects.toThrow("tone がない");
   const redirected = defineComposer({ name: "redirected", extends: child, components: {
     notice: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "callout", text: e.text }) },
@@ -245,7 +247,7 @@ test("型の名前と組み込みの部品のキーは tsc でも確かめ、継
   // 継いだ composer が text に足した tone を付けて返す（satisfies を付けなければ通る）
   const base = defineComposer({ name: "tone-text", components: { text: { schema: { optional: { tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, ...(tone === "warn" ? { backgroundColor: "ACCENT_SOFT" } : {}) }) } } });
   const child = defineComposer({ name: "tone-note", extends: base, components: { note: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, tone: "warn" }) } } });
-  expect(await els([{ type: "note", text: "注意" }], child)).toEqual(await els([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT" }]));
+  expect(await shapes([{ type: "note", text: "注意" }], child)).toEqual(await shapes([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT" }]));
 });
 
 test("ctx は元の場所とテーマの値と章を渡し、warn は場所を付けて組むときの警告に出す", async () => {
@@ -285,7 +287,7 @@ test("composer の誤りを、どの composer のどこかを付けて知らせ�
 
 test("今の部品に足したキーは型を確かめ、書き換えた後に残れば止める", async () => {
   const toned = defineComposer({ name: "toned", components: { text: { schema: { optional: { tone: ["info", "warn"], ink: "color" } }, expand: ({ tone, ink, ...e }) => ({ ...e, ...(tone === "warn" ? { backgroundColor: "ACCENT_SOFT" } : {}), ...(ink ? { borderColor: ink } : {}) }) } } });
-  expect(await els([{ type: "text", text: "注意", tone: "warn", ink: "ACCENT" }], toned)).toEqual(await els([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT", borderColor: "ACCENT" }]));
+  expect(await shapes([{ type: "text", text: "注意", tone: "warn", ink: "ACCENT" }], toned)).toEqual(await shapes([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT", borderColor: "ACCENT" }]));
   await expect(load([{ type: "text", text: "注意", ink: "RED" }], toned)).rejects.toThrow("composer「toned」が足したキー");
   const leaky = defineComposer({ name: "leaky", components: { text: { schema: { optional: { tone: "string" } }, expand: (e) => ({ ...e, bold: true }) } } });
   await expect(load([{ type: "text", text: "注意", tone: "x" }], leaky)).rejects.toThrow("足したキー tone が、書き換えた後に残った");
@@ -813,15 +815,15 @@ test("sharp は未指定の箱を四角・キッカーを左上角タブ・札�
   expect(l.deck.resolved[1]!.band).toEqual({ text: "まとめ", shape: "rectangle" });
   const p2Els = l.deck.resolved[1]!.els as Record<string, any>[];
   expect(p2Els.find((e) => e.call === "card")!.corner).toBe("square");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[1]")!.kind).toBe("RECTANGLE"); // backgroundColor 省略の stat も四角
+  expect(p2Els.find((e) => e.loc === "spec[1].body[1]（stat を書き換えた部品）")!.kind).toBe("RECTANGLE"); // backgroundColor 省略の stat も四角
   expect(p2Els.find((e) => e.call === "code")!.kind).toBe("RECTANGLE");
   expect(p2Els.find((e) => e.loc.includes("bars[0]"))!.kind).toBe("RECTANGLE");
   expect(p2Els.find((e) => e.loc === "spec[1].body[4]")!.kind).toBeUndefined(); // backgroundColor なしの box
   expect(p2Els.find((e) => e.loc === "spec[1].body[5]")!.kind).toBeUndefined(); // backgroundColor なしの text
-  expect(p2Els.find((e) => e.loc === "spec[1].body[6]")!.kind).toBe("RECTANGLE");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[7]")!.kind).toBe("RECTANGLE");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[8].nodes[0]")!.kind).toBe("RECTANGLE");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[8].nodes[1]")!.kind).toBe("ROUND_RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[6]（box を書き換えた部品）")!.kind).toBe("RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[7]（text を書き換えた部品）")!.kind).toBe("RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[8]（flow を書き換えた部品）.nodes[0]")!.kind).toBe("RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[8]（flow を書き換えた部品）.nodes[1]")!.kind).toBe("ROUND_RECTANGLE");
   // 扉のあとは直前の扉の num（"03"）が補われる
   expect(l.deck.resolved[3]!.kicker).toEqual({ text: "効果", placement: "corner", num: "03" });
   expect(l.deck.resolved[3]!.badgePlacement).toBe("corner");

@@ -204,7 +204,7 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
 
 /** 解いた形の部品の並び（els）を d に組む。矢印の link を、部品の場所からつなぎ先の ID に直す。
  * 印のあるカードは、card と、同じ場所に . を付けた続きの部品（.icon・.num・.image・.head・.text）を 1 つのグループにする。 */
-export function drawEls(d: SpecDeck, sid: string, els: DrawCall[], user: (loc: string) => string = (l) => l): void {
+export function drawEls(d: SpecDeck, sid: string, els: DrawCall[]): void {
   const made = new Map<string, string | null>(); // 部品の場所 → つなぎ先の ID
   let card: [string, number] | null = null; // 描いている印のあるカードの場所と、描き始めの位置
   for (const c of els) {
@@ -219,7 +219,7 @@ export function drawEls(d: SpecDeck, sid: string, els: DrawCall[], user: (loc: s
       call = { ...c, link: [made.get(a) as string, sa, made.get(z) as string, sz] };
     }
     if (c.call === "card") card = [c.loc, d.mark(sid)];
-    d.at = user(c.loc); // 図形の ID には元の JSON の場所を結ぶ（composer が書き換えた部品も）
+    d.at = c.loc; // 図形の ID には元の JSON の場所を結ぶ（composer が書き換えた部品も、SpecPage が元の場所で書く）
     d.currentOrigin = getOrigin(c);
     d.anchor = null; // 矢印・表・画像はつなぎ先を入れないので、前の部品の値を残さない
     draw(d, sid, call);
@@ -238,6 +238,7 @@ type PrepareContent = (items: unknown[], where: string, chapter: Chapter | null)
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
 export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent: PrepareContent | undefined, spot: Spot | undefined, chapter: Chapter | null, env: SpecEnv): string {
   const pageOrigin = getOrigin(p);
+  const pageAt = (...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((o, k) => o && childOrigin(o, k), pageOrigin);
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
   if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`, pageOrigin ? childOrigin(pageOrigin, "type") : undefined);
   specCheck(p, SPEC_PAGE[kind]!, `${loc}（${kind}）`, null, pageOrigin);
@@ -256,8 +257,8 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const paged = kind === "page" || kind === "blank";
   if (paged) pageLayoutOf(d.layoutDefs, p.pageLayout, loc); // ない版面・本文のページに使えない版面なら、場所を付けて止める
   const sp = new SpecPage(base, p.backgroundColor ?? null, env);
-  const origins = composer ? [composer.origins] : [];
-  const user = (s: string) => origins.reduce((text, o) => o.user(text), s);
+  const origins = sp.origins;
+  if (composer) origins.push(composer.origins);
   if (composer) sp.quiet = composer.quiet;
   if (p.background) { // 画像は部品の image の src と同じ書き方
     const { overlay, src, ...rest } = p.background;
@@ -289,9 +290,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   connectArrows(sp);
   sp.tangles();
   for (const w of origins.flatMap((o) => o.warns)) d.warn(w.message, null, undefined, w.origin); // expand の ctx.warn は、元の場所を付けてある
-  for (const w of sp.warns) d.warn(user(w), null); // 場所は警告が持つ。ページの位置で上書きしない
+  for (const w of sp.warns) d.warn(w.message, null, undefined, w.origin); // 場所は警告が持つ。ページの位置で上書きしない
   const m = d.mark(sid);
-  drawEls(d, sid, sp.out, user);
+  drawEls(d, sid, sp.out);
   if (!paged && Object.keys(areaBottoms).length) d.toBack(sid, m); // 表紙と扉の領域の部品（テーマの既定の中身も）は、タイトルより下（背景はさらに下）
   if (band) {
     d.at = `${loc}.takeaway`;
@@ -304,19 +305,19 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     const rs = badgeBoxes(d.layoutDefs.badgeSlot, badges.map((b) => b.text), `${loc}.badges`, badgePlacement, env.theme.metrics);
     for (const [, l, r] of sp.placed) {
       const i = rs.findIndex((b) => rectCross(b, r));
-      if (i >= 0) d.warn(`右上の札（${loc}.badges[${i}]）が ${user(l)} に重なる。部品を下げるか、札を外す`, `${loc}.badges[${i}]`);
+      if (i >= 0) d.warn(`右上の札（${loc}.badges[${i}]）が ${l} に重なる。部品を下げるか、札を外す`, `${loc}.badges[${i}]`, undefined, pageAt("badges", i));
     }
   }
   if (kind === "page" && isDict(p.kicker) && p.kicker.placement === "corner") {
     const tab = kickerCornerBoxes(p.kicker, env.theme.metrics).all;
     for (const [, l, r] of sp.placed) {
-      if (rectCross(tab, r)) d.warn(`左上のキッカーのタブ（${loc}.kicker）が ${user(l)} に重なる。部品を下げるか、kicker.placement を title にする`, `${loc}.kicker`);
+      if (rectCross(tab, r)) d.warn(`左上のキッカーのタブ（${loc}.kicker）が ${l} に重なる。部品を下げるか、kicker.placement を title にする`, `${loc}.kicker`, undefined, pageAt("kicker"));
     }
   }
   if (p.body?.length && bottom > limit + 0.01)
-    d.warn(`本文が${edge}に重なる見込み（${loc}.body の下端 ${fixed(bottom)} in > ${fixed(limit)} in）。中身を減らすか、ページを分ける`, `${loc}.body`);
+    d.warn(`本文が${edge}に重なる見込み（${loc}.body の下端 ${fixed(bottom)} in > ${fixed(limit)} in）。中身を減らすか、ページを分ける`, `${loc}.body`, undefined, pageAt("body"));
   for (const [n, [bot, a]] of Object.entries(areaBottoms))
-    if (bot > a.y + a.h + 0.01) d.warn(`領域 ${n} の中身が、領域の下端を越える見込み（${loc}.areas.${n} の下端 ${fixed(bot)} in > ${fixed(a.y + a.h)} in）。中身を減らすか、版面の領域を広げる`, `${loc}.areas.${n}`);
+    if (bot > a.y + a.h + 0.01) d.warn(`領域 ${n} の中身が、領域の下端を越える見込み（${loc}.areas.${n} の下端 ${fixed(bot)} in > ${fixed(a.y + a.h)} in）。中身を減らすか、版面の領域を広げる`, `${loc}.areas.${n}`, undefined, pageAt("areas", n));
   const src = p.source;
   if (src) {
     d.at = `${loc}.source`;
@@ -388,7 +389,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
     best = put(y1! + SPOT_TEXT_GAP - shift);
     d.warn(`spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 ${SPOT_TEXT_FAR} in の内にない（${loc}）。穴のすぐ下に置いた。文字を短くするか、fontSize を下げるか、focus の部品を変える`, loc, undefined, textOrigin);
   }
-  for (const m of best.q.warns) d.warn(m.replaceAll(`${loc}[0]`, loc), loc, undefined, textOrigin);
+  for (const m of best.q.warns) d.warn(m.message.replaceAll(`${loc}[0]`, loc), loc, undefined, textOrigin);
   return best.q.out.map((e) => {
     const out = { ...e, loc };
     if (textOrigin) setOrigin(out, textOrigin);
@@ -425,12 +426,6 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
     sp.base = file ? env.fs.dirname(file) : null; // テーマの画像はテーマのファイルから。ファイルがなければ（デッキの目印のテーマ）手元の画像は読めない
     try {
       out[n] = [placeItems(sp, fill(cloneWithOrigins(prepared?.items ?? a.content) as Obj[], a), a.x, a.y, a.w, GAP_BODY, where), a];
-    } catch (e) {
-      if (prepared && e instanceof KumuError) {
-        const message = prepared.origins.user(e.message);
-        throw e instanceof FileInputError ? new FileInputError(message, e.file, prepared.origins.user(e.where)) : new KumuError(message, e.origin);
-      }
-      throw e;
     } finally { sp.base = base; }
   }
   return out;
@@ -454,7 +449,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   let origins: Origins | null = null;
   const rethrow = (e: unknown): never => {
     if (e instanceof FileInputError) throw e;
-    if (e instanceof KumuError) throw new SpecSourceError(origins ? new KumuError(origins.user(e.message), e.origin) : e, sources);
+    if (e instanceof KumuError) throw new SpecSourceError(e, sources);
     throw e;
   };
   // Pass 1（Load）: JSON の読み込みと参照解決のみ（composer は呼ばない）
@@ -528,7 +523,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
       const [p, base, loc, name, spot] = page.spec;
       try {
         // 組版は card の items などを内部形へ変えるので、準備した入力を保つ。
-        const sid = specPage(d, cloneWithOrigins(p), base, loc, name, origins ? { origins, quiet: composer.quiet } : composer.quiet.size ? { origins: new Origins(loc), quiet: composer.quiet } : null, prepareContent, spot, page.chapter, env);
+        const sid = specPage(d, cloneWithOrigins(p), base, loc, name, origins ? { origins, quiet: composer.quiet } : composer.quiet.size ? { origins: new Origins(), quiet: composer.quiet } : null, prepareContent, spot, page.chapter, env);
         pageSources[sid] = sources;
         out.push(sid);
         if (page.file) d.pageFiles[sid] = page.file;

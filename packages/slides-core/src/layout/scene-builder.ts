@@ -3,7 +3,7 @@
 import { FONT, TEXT, WHITE } from "@kumu/core/brand";
 import { contrast } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, descendOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import {
   SCENE_FORMAT,
@@ -137,19 +137,16 @@ export class SceneBuilder implements SpecDeck {
     return d;
   }
 
-  warn(msg: string, where: string | null = this.at, page = this.slides.length, origin: SourceOrigin | undefined = this.originOf(where)): void {
+  warn(msg: string, where: string | null = this.at, page = this.slides.length, origin: SourceOrigin | undefined = this.currentOrigin): void {
     this.warningSources.push({ page, message: msg, where, ...(origin ? { origin } : {}) });
     const full = `[p${page}] ${msg}`;
     this.warnings.push(full);
     if (this.logWarnings) console.error("警告:", full);
   }
 
-  /** 警告の where（組んでいる部品かページの場所の続き）の、JSON の場所 */
-  private originOf(where: string | null): SourceOrigin | undefined {
-    const page = this.pages.get(this.slides.at(-1) ?? "");
-    const bases: [string | null | undefined, SourceOrigin | undefined][] = [[this.at, this.currentOrigin], [page?.loc, page?.origin]];
-    for (const [loc, origin] of bases) if (where && loc && origin && where.startsWith(loc)) return descendOrigin(origin, where.slice(loc.length));
-    return this.currentOrigin;
+  /** 組んでいるページの JSON の中のキー・番号の場所 */
+  private pageAt(...keys: (string | number)[]): SourceOrigin | undefined {
+    return keys.reduce<SourceOrigin | undefined>((o, k) => o && childOrigin(o, k), this.pages.get(this.slides.at(-1) ?? "")?.origin);
   }
 
   mark(sid: string): number {
@@ -384,7 +381,7 @@ export class SceneBuilder implements SpecDeck {
     const titleBox: Rect = [t.x - INSET, snap(t.y + TITLE_GAP), tw + 2 * INSET, 0.5];
     if (badgePlacement === "corner") {
       const hit = badgeRects.findIndex((r) => rectCross(r, titleBox));
-      if (hit >= 0) this.warn(`右上角の札（${this.at ? `${this.at}.badges[${hit}]` : `badges[${hit}]`}）がタイトルに重なる。版面の title.y を下げるか、札を外す`, this.at ? `${this.at}.badges[${hit}]` : null);
+      if (hit >= 0) this.warn(`右上角の札（${this.at ? `${this.at}.badges[${hit}]` : `badges[${hit}]`}）がタイトルに重なる。版面の title.y を下げるか、札を外す`, this.at ? `${this.at}.badges[${hit}]` : null, undefined, this.pageAt("badges", hit));
     }
     if (kicker && typeof kicker === "object" && kicker.placement === "corner") {
       const boxes = kickerCornerBoxes(kicker, metrics);
@@ -401,8 +398,8 @@ export class SceneBuilder implements SpecDeck {
         (this.textBounds[sid] ??= []).push(boxes.text);
       }
       const badgeHit = badgeRects.findIndex((r) => rectCross(boxes.all, r));
-      if (badgeHit >= 0) this.warn(`左上のキッカーのタブが右上の札（${this.at ? `${this.at}.badges[${badgeHit}]` : `badges[${badgeHit}]`}）に重なる。キッカーか札を短くする`, this.at ? `${this.at}.kicker` : null);
-      if (rectCross(boxes.all, titleBox)) this.warn("左上のキッカーのタブがタイトルに重なる。版面の title.y を下げるか、kicker.placement を title にする", this.at ? `${this.at}.kicker` : null);
+      if (badgeHit >= 0) this.warn(`左上のキッカーのタブが右上の札（${this.at ? `${this.at}.badges[${badgeHit}]` : `badges[${badgeHit}]`}）に重なる。キッカーか札を短くする`, this.at ? `${this.at}.kicker` : null, undefined, this.pageAt("kicker"));
+      if (rectCross(boxes.all, titleBox)) this.warn("左上のキッカーのタブがタイトルに重なる。版面の title.y を下げるか、kicker.placement を title にする", this.at ? `${this.at}.kicker` : null, undefined, this.pageAt("kicker"));
     } else if (kicker) {
       const obj = typeof kicker === "object";
       const text = obj ? (kicker.num ? `${kicker.num} ${kicker.text!}` : kicker.text!) : kicker;
@@ -410,15 +407,15 @@ export class SceneBuilder implements SpecDeck {
       const left = badgeRects.find((r) => rectCross(r, [t.x - INSET, t.y, tw + 2 * INSET, 0.26]))?.[0] ?? null;
       const kw = left === null ? tw + 2 * INSET : Math.min(tw + 2 * INSET, left - BADGE_CLEAR - (t.x - INSET));
       if (left !== null && (kw <= 2 * INSET || estLines(text, kw - 2 * INSET, 11, false, true, metrics) > 1))
-        this.warn(`キッカーが右上の札の手前で折り返す見込み「${text}」（使える幅 ${Math.max(kw - 2 * INSET, 0).toFixed(2)} in）。キッカーを短くするか、札を減らす`, this.at ? `${this.at}.${field}` : null);
+        this.warn(`キッカーが右上の札の手前で折り返す見込み「${text}」（使える幅 ${Math.max(kw - 2 * INSET, 0).toFixed(2)} in）。キッカーを短くするか、札を減らす`, this.at ? `${this.at}.${field}` : null, undefined, obj ? this.pageAt("kicker", "text") : this.pageAt("kicker"));
       this.fieldText(sid, field, { x: t.x - INSET, y: t.y, w: Math.max(kw, 2 * INSET + 0.1), h: 0.26, parts: text, size: 11, color: accent, bold: true });
     }
     let sz = 24;
     while ((emWidth(title, false, true, undefined, metrics) * sz) / 72 > tw && sz > 18) sz -= 0.5;
-    if (sz < 24) this.warn(`見出しを ${sz}pt に縮めた「${title}」`, this.at ? `${this.at}.title` : null);
+    if (sz < 24) this.warn(`見出しを ${sz}pt に縮めた「${title}」`, this.at ? `${this.at}.title` : null, undefined, this.pageAt("title"));
     this.fieldText(sid, "title", { x: t.x - INSET, y: snap(t.y + TITLE_GAP), w: tw + 2 * INSET, h: 0.5, parts: title, size: sz, color: head, bold: true });
     if (lead) {
-      if (estLines(lead, tw, 12, false, false, metrics) > 1) this.warn(`リードが 2 行の見込み「${lead}」`, this.at ? `${this.at}.lead` : null);
+      if (estLines(lead, tw, 12, false, false, metrics) > 1) this.warn(`リードが 2 行の見込み「${lead}」`, this.at ? `${this.at}.lead` : null, undefined, this.pageAt("lead"));
       this.fieldText(sid, "lead", { x: t.x - INSET, y: snap(t.y + LEAD_AT), w: tw + 2 * INSET, h: 0.34, parts: lead, size: 12, ...(dark ? { color: ink } : {}) });
     }
     return sid;

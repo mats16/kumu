@@ -42,7 +42,7 @@ export function placeText(sp: SpecPage, e: TextLike, x: number, y: number, w: nu
     const inset = center ? INSET : boxTextPad(parts, e.fontSize ?? 11, e.padding ?? null);
     // 文字の長さによらず、通常の余白の内側の四隅が丸みに入る配置を知らせる。
     if (Math.hypot(Math.max(radius - inset, 0), Math.max(radius - INSET, 0)) > radius)
-      sp.warns.push(e.shape === "pill" ? `${loc}（${kind}）: ピルの丸みが文字領域にかかる見込み。h を減らすか shape を round-rectangle にして、文字が輪郭の内側に収まるか確認する`
+      sp.warn(e.shape === "pill" ? `${loc}（${kind}）: ピルの丸みが文字領域にかかる見込み。h を減らすか shape を round-rectangle にして、文字が輪郭の内側に収まるか確認する`
         : `${loc}（${kind}）: 角丸の丸み（テーマの cornerRadius ${fixed(radius)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
   }
   const kw = { size: e.fontSize ?? 11, color: specColor(e.color ?? (kind === "tag" && !fill ? "HEADING" : on)), align: ALIGN[e.align ?? (kind === "tag" ? "center" : "left")],

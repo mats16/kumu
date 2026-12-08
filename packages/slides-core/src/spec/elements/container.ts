@@ -73,7 +73,7 @@ export function placeItems(sp: SpecPage, items: unknown[], x: number, y: number,
   });
   if (frame && arrows && spans.length >= 3 && Math.max(...spans.map((s) => s[0])) < Math.min(...spans.map((s) => s[1]))
     && !(items as SpecElement[]).some((c) => c.type === "arrow" && uEnds(sp, c)))
-    sp.warns.push(`${loc}: 横 1 列に並べて矢印でつないだ図は、row の "arrows": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、`
+    sp.warn(`${loc}: 横 1 列に並べて矢印でつないだ図は、row の "arrows": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、`
       + "高さと矢印の位置がそろう）");
   if (frame) {
     const mine = new Set(items.map((_, i) => `${loc}[${i}]`));
@@ -100,7 +100,7 @@ export function besideMark(sp: SpecPage, placed: Placed[]): void {
     const d = my + mh / 2 - (y + line / 2);
     if (my >= y + line || roundHalfEven(Math.abs(d), 2) <= 0.02) continue;
     const fix = ([["text の", e.y! + d], ["印の", me.y! - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");
-    sp.warns.push(`${l}（text）: 左の ${ml}（${me.type}）と中心が ${fixed(Math.abs(d))} in ずれる（印が${d > 0 ? "下" : "上"}）。`
+    sp.warn(`${l}（text）: 左の ${ml}（${me.type}）と中心が ${fixed(Math.abs(d))} in ずれる（印が${d > 0 ? "下" : "上"}）。`
       + `${fix} にする（印と文字を list の項目にすれば、印の中心が 1 行目にそろう）`);
   }
 }
@@ -109,7 +109,7 @@ export function besideMark(sp: SpecPage, placed: Placed[]): void {
 export function placeRow(sp: SpecPage, e: RowLike, x: number, y: number, w: number, loc: string): void {
   const kind: string = e.type;
   if (rowsOf(e).some((r) => r.some((c) => c.type === "num" || c.type === "icon") && r.some((c) => c.type === "text" && !(truth(c.backgroundColor) || truth(c.borderColor)))))
-    sp.warns.push(`${loc}（${kind}）: 番号かアイコンと文字を同じ行に並べた（${kind} は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする`);
+    sp.warn(`${loc}（${kind}）: 番号かアイコンと文字を同じ行に並べた（${kind} は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする`);
   const [ws, gap] = widths(sp, e, w, loc);
   if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("slides-visual-024")) { // 同じ形の列（slides-visual-024）
     const cols = e.items!.filter((c) => c.type === "stack").map((c) => c.items.filter((t) => t.type !== "arrow"));
@@ -117,7 +117,7 @@ export function placeRow(sp: SpecPage, e: RowLike, x: number, y: number, w: numb
     if (cols.length === ws.length && ws.length > 1 && shapes[0]!.length > 1 && shapes.every((s) => s.join("\0") === shapes[0]!.join("\0"))) {
       const hs = cols.map((c, ci) => c.map((t) => sp.measure(t, sp.slotW(t, ws[ci]!), loc)));
       if (Array.from({ length: shapes[0]!.length - 1 }, (_, i) => i).some((i) => Math.max(...hs.map((hh) => hh[i]!)) - Math.min(...hs.map((hh) => hh[i]!)) > 0.03))
-        sp.warns.push(`${loc}（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: ${cols.length}）に並べる`
+        sp.warn(`${loc}（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: ${cols.length}）に並べる`
           + "（grid は行ごとに高さをそろえる。slides-visual-024、deck-design）");
     }
   }

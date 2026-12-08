@@ -72,7 +72,7 @@ export function placeList(sp: SpecPage, e: ElementOf<"list">, x: number, y: numb
   const size = e.size ?? "medium";
   const d = NUM[size]![0], mw = listMarkW(e, listMarks(e), sp.metrics);
   const tx = x + mw + MARK_GAP, tw = w - mw - MARK_GAP, mx = x + (mw - d) / 2; // mx はアイコン・画像の左端
-  for (const [l, kind, v, head, body, hh, bh, ty, my, ih] of listRows(sp, e, w, loc)) {
+  listRows(sp, e, w, loc).forEach(([l, kind, v, head, body, hh, bh, ty, my, ih], i) => sp.within(sp.originAt("items", i), () => {
     if (kind === "num") sp.emit("num", `${l}.num`, null, { n: v, cx: x + mw / 2, cy: y + my + d / 2, size, fill: specColor(e.markColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: deckShape(e.shape!) } : {}) });
     else if (kind === "icon") sp.emit("icon", `${l}.icon`, null, { name: v as string, x: mx, y: y + my, size: d, color: sp.env.hexOf(has(e, "markColor") ? specColor(e.markColor!) : on) });
     else sp.emit("image", `${l}.image`, null, { src: imageSrc(sp, { src: v as string }, l), x: mx, y: y + my, w: d, h: d, alt: specPlain(head.length ? head : body) });
@@ -81,7 +81,7 @@ export function placeList(sp: SpecPage, e: ElementOf<"list">, x: number, y: numb
       sp.emit("text", `${l}.text`, null, { x: tx, y: y + ty + hh + (head.length ? HEAD_GAP : 0), w: tw, h: Math.max(bh, 0.2), parts: body, size: 11,
         color: specColor(head.length ? (dark ? "ON_INVERSE_MUTED" : "MUTED") : on), edge: true });
     y += ih + (e.gap ?? LIST_GAP);
-  }
+  }));
 }
 
 export function measureList(sp: SpecPage, e: ElementOf<"list">, w: number, loc: string): number {

@@ -113,10 +113,10 @@ export function link(sp: SpecPage, e: ElementOf<"arrow">, loc: string, origin: P
       if (typeof a2.to === "string" && eid(a2.to) === fb) nTo++;
     }
     if (nFrom === 1 && nTo === 1 && !sp.flowEdges.has(loc))
-      sp.warns.push(`${loc}: 枝分かれでも合流でもない 1 本の流れを折れ線（bent）にした。つなぐ 2 つの箱を同じ行か同じ列に置き直し、まっすぐ引く（slides-visual-043、deck-design）`);
+      sp.warn(`${loc}: 枝分かれでも合流でもない 1 本の流れを折れ線（bent）にした。つなぐ 2 つの箱を同じ行か同じ列に置き直し、まっすぐ引く（slides-visual-043、deck-design）`);
   }
   if (boxed && route === "straight" && !sided && Math.abs(x1 - x2) > 0.01 && Math.abs(y1 - y2) > 0.01)
-    sp.warns.push(`${loc}: 矢印が斜めになる。枝分かれなら、どの枝も "route": "bent" にする（中央が同じ高さの枝はまっすぐ引かれる）か、両端の箱の高さをそろえる`);
+    sp.warn(`${loc}: 矢印が斜めになる。枝分かれなら、どの枝も "route": "bent" にする（中央が同じ高さの枝はまっすぐ引かれる）か、両端の箱の高さをそろえる`);
   const color = e.color ?? "MUTED";
   sp.emit("arrow", loc, e, { x1, y1, x2, y2, color: specColor(color), head: e.arrowhead ?? true, dash: e.dash ?? false, weight: e.lineWidth ?? 1.25,
     ...(a && b ? { link: [a, sites![0], b, sites![1]], bent: bent || elbow } : {}) });
@@ -272,14 +272,14 @@ export function uTurn(sp: SpecPage, e: ElementOf<"arrow">, loc: string, fa: stri
   for (const [l, r] of [...holders, ...(bounds ? [["frame", [origin[0], origin[1], bounds[0], bounds[1]]] as [string, Rect]] : [])]) {
     const over = reach - far(r);
     if (over > 0.01)
-      sp.warns.push(`${loc}: U 字の矢印の${lab ? "底と札" : "底"}が${l === "frame" ? " frame " : `囲みの ${l} `}の外に ${fixed(over)} in 出る。`
+      sp.warn(`${loc}: U 字の矢印の${lab ? "底と札" : "底"}が${l === "frame" ? " frame " : `囲みの ${l} `}の外に ${fixed(over)} in 出る。`
         + `${l === "frame" ? "frame を広げて図を内に寄せる" : "囲みを広げるか、中の部品を辺から離す"}か、`
         + (has(e, "depth") ? "depth を小さくする" : lab ? "札を U 字の内に置く（labelSide）" : "両端の箱を縁から離す"));
   }
   const pts: Pt[] = [p1, q1, q2, p2];
   for (const [l, ps] of sp.lines)
     if (pairs(pts).some(([p, q]) => pairs(ps).some(([a, b]) => segCross(p, q, a, b))))
-      sp.warns.push(`${loc}: U 字の矢印の線が ${l} の線と交わるか重なる。U 字の両端の辺か箱の位置を変える（U 字どうしなら、一方の両端の間にもう一方を収める）`);
+      sp.warn(`${loc}: U 字の矢印の線が ${l} の線と交わるか重なる。U 字の両端の辺か箱の位置を変える（U 字どうしなら、一方の両端の間にもう一方を収める）`);
   arrowPath(sp, e, loc, pts, fa, fb);
 }
 
@@ -362,7 +362,7 @@ export function arrowMarks(sp: SpecPage): void {
     if (!roomy.length) {
       const side = has(e, "labelSide") && segs.some((_, j) => room(j) >= 2 * end) ? `labelSide（${e.labelSide}）の向きの` : "";
       const cut = tip ? `矢じり（${fixed(tip)} in）を除いた` : "";
-      sp.warns.push(`${loc}（arrow）.num: 番号の丸を置ける長さの${side}区間がない（${cut}長さが、いちばん長いもので ${fixed(Math.max(...order.map(room)))} in）。丸が線の端か矢じりに近づく見込み。`
+      sp.warn(`${loc}（arrow）.num: 番号の丸を置ける長さの${side}区間がない（${cut}長さが、いちばん長いもので ${fixed(Math.max(...order.map(room)))} in）。丸が線の端か矢じりに近づく見込み。`
         + `${side}区間のどれかの${cut}長さが ${fixed(2 * end)} in 以上になるよう、箱をその区間の向きに離す` + (side ? "か、labelSide を変える" : ""));
     } else if (!clear(c, i)) {
       let found = false;
@@ -376,7 +376,7 @@ export function arrowMarks(sp: SpecPage): void {
         }
       }
       if (!found)
-        sp.warns.push(`${loc}（arrow）.num: 番号の丸${has(e, "label") ? "と札" : ""}を置ける空いた点がない（ほかの線・番号・札から ${g} in 離し、部品と一部だけ重ならず、`
+        sp.warn(`${loc}（arrow）.num: 番号の丸${has(e, "label") ? "と札" : ""}を置ける空いた点がない（ほかの線・番号・札から ${g} in 離し、部品と一部だけ重ならず、`
           + `${has(e, "label") ? "札がその矢印の折れた先の区間にもかからない点。" : "点。"}線の真ん中に置いた）。箱を離して区間を長くする`
           + (has(e, "label") ? "か、札を短くする" : "") + (has(e, "labelSide") ? "か、labelSide を外す" : ""));
     }

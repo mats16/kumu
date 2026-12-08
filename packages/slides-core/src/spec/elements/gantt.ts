@@ -1,5 +1,6 @@
 // gantt（ガント）。
 import { KumuError } from "@kumu/core/errors";
+import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import { emWidth, estLines, type TextMetrics } from "@kumu/core/text";
 import { ACCENT, deckShape, G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, INSET, MUTED, ON_FILL, SHAPES } from "../../consts.ts";
@@ -96,10 +97,10 @@ export function placeGantt(sp: SpecPage, e: ElementOf<"gantt">, x: number, y: nu
       if ("at" in b) { // 節目
         const l = `${loc}.rows[${i}].marks[${j}]`, [a, , tw, left] = ganttMark(b, cw, n, sp.metrics);
         const mx = x0 + (b.at - 1) * cw;
-        if (left && a < 1 - 1e-9) sp.warns.push(`${l}.text: 節目の言葉「${b.text}」が表の月の列に収まらない見込み。短くする`);
-        sp.emit("box", l, null, { x: mx - G_MARK / 2, y: ly + (G_BAR - G_MARK) / 2, w: G_MARK, h: G_MARK, fill: specColor("ACCENT"), kind: "DIAMOND" });
+        if (left && a < 1 - 1e-9) sp.warn(`${l}.text: 節目の言葉「${b.text}」が表の月の列に収まらない見込み。短くする`);
+        sp.emit("box", l, b, { x: mx - G_MARK / 2, y: ly + (G_BAR - G_MARK) / 2, w: G_MARK, h: G_MARK, fill: specColor("ACCENT"), kind: "DIAMOND" });
         sp.emit("text", `${l}.text`, null, { x: left ? mx - G_MARK / 2 - G_MARK_GAP - tw : mx + G_MARK / 2 + G_MARK_GAP, y: ly, w: tw, h: G_BAR,
-          parts: b.text, size: 11, color: specColor("TEXT"), align: left ? "END" : "START", valign: "MIDDLE", spacing: 100, edge: true });
+          parts: b.text, size: 11, color: specColor("TEXT"), align: left ? "END" : "START", valign: "MIDDLE", spacing: 100, edge: true }, getOrigin(b) && childOrigin(getOrigin(b)!, "text"));
         continue;
       }
       const l = `${loc}.rows[${i}].bars[${j}]`, status = b.status ?? "plan";
@@ -108,8 +109,8 @@ export function placeGantt(sp: SpecPage, e: ElementOf<"gantt">, x: number, y: nu
       const parts = specMd(b.text ?? "", specColor(emph), l);
       const bw = (b.to - b.from + 1) * cw - 2 * G_INSET;
       if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true, sp.metrics))) > 2)
-        sp.warns.push(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
-      sp.emit("text", l, null, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
+        sp.warn(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
+      sp.emit("text", l, b, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
         parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[deckShape(e.shape!)] } : {}) });
     }
     top += rh;

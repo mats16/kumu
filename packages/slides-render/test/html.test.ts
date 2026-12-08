@@ -52,11 +52,14 @@ test("書体の収集は配置を読まず、選んだページの描く字と�
     expect(await families(deck, [2, 0, 1.5, 3, NaN, 2])).toEqual(["Main", "Back", "Body", "Overlay"]);
     expect(geometryReads).toBe(0);
     expect(await families(deck, [])).toEqual(["Main"]);
+    expect(fontNeeds(deck, "layout").has("Empty:400")).toBe(false);
     const resolved = resolveTextLayout({ ...deck, pages: [{ ...deck.pages[0]!, nodes: [body], footer: false }] }, new Faces([]));
     const node = resolved.pages[0]!.nodes[0]!;
     if (node.kind !== "text") throw new Error("文字の見本");
     const fallback: SceneDeck<"resolved"> = { ...resolved, pages: [{ ...resolved.pages[0]!, nodes: [{ ...node, lines: node.lines.map((line) => ({ ...line, pieces: line.pieces.map((piece) => ({ ...piece, fontFamily: "Fallback" })) })) }] }] };
     expect(await families(fallback)).toEqual(["Main", "Fallback"]);
+    const emptyPiece: SceneDeck<"resolved"> = { ...fallback, pages: [{ ...fallback.pages[0]!, nodes: [{ ...node, lines: node.lines.map((line) => ({ ...line, pieces: [{ ...line.pieces[0]!, text: "", fontFamily: "Empty", w: 0 }, ...line.pieces] })) }] }] };
+    expect(fontNeeds(emptyPiece, "layout").has("Empty:400")).toBe(false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

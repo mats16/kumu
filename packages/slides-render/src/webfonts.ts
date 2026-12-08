@@ -48,10 +48,10 @@ export function fontNeeds(deck: SceneDeck, purpose: "draw" | "layout" = "draw"):
     if (!set) out.set(key, set = new Set<string>());
     for (const c of text) if (c !== "\n" && c !== "\v") set.add(c);
   };
-  const walkParas = (ps: readonly TextParagraph[]): void => {
+  const walkParas = (ps: readonly TextParagraph[], visible: boolean): void => {
     for (const p of ps) {
-      for (const r of p.runs) add(r.fontFamily || FONT, runWeight(r), r.text);
-      if (p.bulletLabel !== undefined) {
+      for (const r of p.runs) if (r.text.length) add(r.fontFamily || FONT, runWeight(r), r.text);
+      if (visible && p.bulletLabel !== undefined) {
         const first = p.runs.find((r) => r.text.length), r = first && !/^[\n\v]/.test(first.text) ? first : undefined;
         add(r?.fontFamily || FONT, r ? runWeight(r) : 400, p.bulletLabel);
       }
@@ -60,12 +60,13 @@ export function fontNeeds(deck: SceneDeck, purpose: "draw" | "layout" = "draw"):
   const walkText = (ps: readonly TextParagraph[], lines?: readonly ResolvedTextLine[]): void => {
     // drawLines は空白だけのブロック・セルを描かないが、未確定の行は wrapRuns が空白も測る。
     if (deck.textLayout !== "resolved" || !lines) {
-      if (purpose === "layout" || ps.some((p) => p.runs.some((r) => r.text.trim()))) walkParas(ps);
+      const visible = ps.some((p) => p.runs.some((r) => r.text.trim()));
+      if (purpose === "layout" || visible) walkParas(ps, visible);
       return;
     }
     if (!lines.some((l) => l.pieces.some((p) => p.text.trim()))) return;
     for (const line of lines) {
-      for (const piece of line.pieces) add(piece.fontFamily, piece.weight, piece.text);
+      for (const piece of line.pieces) if (piece.text.length) add(piece.fontFamily, piece.weight, piece.text);
       if (line.first && line.bulletLabel !== undefined) add(line.pieces[0]?.fontFamily ?? FONT, line.pieces[0]?.weight ?? 400, line.bulletLabel);
     }
   };

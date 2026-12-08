@@ -421,17 +421,26 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
     check(!readyBlank.renderPage(blank.scene!, 0).warnings.some((w) => w.includes("renderer.ready")), "ready のあとに空白の等幅文字を未準備としない");
     await readyBlank.ready(blank.scene!);
     check(!readyBlank.renderPage(blank.scene!, 0).warnings.some((w) => w.includes("renderer.ready")), "ready を繰り返しても未準備の警告を残さない");
-    for (const text of ["", " ", "\n", "\v", "\t"]) for (const table of [false, true]) for (const place of ["nodes", "backgroundNodes", "overlayNodes", "group"]) {
-      const rect = { x: 0, y: 0, w: 100, h: 50 };
-      const paragraphs = [{ align: "START" as const, lineSpacing: 100, bulletLabel: "1.", runs: [{ text, fontFamily: "Blank", fontSize: 12, color: { hex: "000000" } }] }];
-      const node: Node = table
-        ? { kind: "table", id: "t", rect, colWidths: [100], rowHeights: [50], minRowHeights: [50], cells: [{ row: 0, col: 0, rowSpan: 1, colSpan: 1, valign: "TOP", paragraphs }] }
-        : { kind: "text", id: "t", rect, valign: "TOP", paragraphs };
-      const page: ScenePage<"estimated"> = { id: "p", pageLayout: "page", notes: "", footer: false, nodes: place === "group" ? [{ kind: "group", id: "g", children: [node] }] : place === "nodes" ? [node] : [], ...(place === "backgroundNodes" || place === "overlayNodes" ? { [place]: [node] } : {}) };
-      const scene: SceneDeck = { ...blank.scene!, pages: [page] };
-      const r = od.createRenderer({ webFonts: false });
-      await r.ready(scene);
-      check(!r.renderPage(scene, 0).warnings.some((w) => w.includes("renderer.ready")), `ready のあとに空白を未準備としない: ${JSON.stringify({ text, table, place })}`);
+    const loads: string[] = [], load = document.fonts.load.bind(document.fonts);
+    document.fonts.load = (font, text) => { loads.push(font); return load(font, text); };
+    try {
+      for (const text of ["", " ", "\n", "\v", "\t"]) for (const numbered of [false, true]) for (const table of [false, true]) for (const place of ["nodes", "backgroundNodes", "overlayNodes", "group"]) {
+        const rect = { x: 0, y: 0, w: 100, h: 50 };
+        const paragraphs = [{ align: "START" as const, lineSpacing: 100, ...(numbered ? { bulletLabel: "1." } : {}), runs: [{ text, fontFamily: "Blank", fontSize: 12, color: { hex: "000000" } }] }];
+        const node: Node = table
+          ? { kind: "table", id: "t", rect, colWidths: [100], rowHeights: [50], minRowHeights: [50], cells: [{ row: 0, col: 0, rowSpan: 1, colSpan: 1, valign: "TOP", paragraphs }] }
+          : { kind: "text", id: "t", rect, valign: "TOP", paragraphs };
+        const page: ScenePage<"estimated"> = { id: "p", pageLayout: "page", notes: "", footer: false, nodes: place === "group" ? [{ kind: "group", id: "g", children: [node] }] : place === "nodes" ? [node] : [], ...(place === "backgroundNodes" || place === "overlayNodes" ? { [place]: [node] } : {}) };
+        const scene: SceneDeck = { ...blank.scene!, pages: [page] };
+        const r = od.createRenderer({ webFonts: false });
+        loads.length = 0;
+        await r.ready(scene);
+        check(!r.renderPage(scene, 0).warnings.some((w) => w.includes("renderer.ready")), `ready のあとに空白を未準備としない: ${JSON.stringify({ text, table, place })}`);
+        check(text !== "" || loads.length === 0, `空文字は書体を読み込まない: ${JSON.stringify({ numbered, table, place, loads })}`);
+        check(text === "" || loads.some((font) => font.includes('"Blank"')), "字幅を測る空白の書体は読み込む");
+      }
+    } finally {
+      document.fonts.load = load;
     }
     return "pass";
   }

@@ -3,12 +3,12 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { breakLines } from "../src/engine.ts";
-import { main } from "@kumu/cli/slides";
-import { loadDeck, presentationOf, type Loaded } from "../src/engine.ts";
-import { lint } from "../src/lint.ts";
+import { breakLines } from "@kumu/slides-google/engine";
+import { main } from "../src/slides.ts";
+import { loadDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
+import { lint } from "@kumu/slides-google/lint";
 import { fetchFonts, fontMetrics, type FontFile } from "@kumu/slides-render/raster";
-import { toSvg, type Presentation } from "../src/svg.ts";
+import { toSvg, type Presentation } from "@kumu/slides-google/svg";
 
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");

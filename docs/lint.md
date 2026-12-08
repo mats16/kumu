@@ -49,5 +49,5 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 ## テスト
 
 - 見本: 正常は `fixtures/python/<テーマ>/local.json`（Python 版が組んだ 3 テーマ、22 ページ。書き直さない入力）、異常は `fixtures/lint/cases.json`（規則ごとに当たるページ）と `chapters.json`（表紙・扉）。
-- `lint.test.ts` は、規則ごとの指摘のページとコントラストの色の組と数を `fixtures/lint/expected/<名前>.json` と比べる。規則を変えて結果が変わるときは `KUMU_WRITE_FIXTURES=1 bun test packages/slides-google/test/lint.test.ts` で書き直し、PR に理由を書く。
+- `lint.test.ts` は、規則ごとの指摘のページとコントラストの色の組と数を `fixtures/lint/expected/<名前>.json` と比べる。規則を変えて結果が変わるときは `KUMU_WRITE_FIXTURES=1 bun test packages/cli/test/lint.test.ts` で書き直し、PR に理由を書く。
 - 行の数と文字の下端は scene の行で数える（禁則・英数字の語の送り・段落の前後の空きも入る）。`layout/contrast` はページごとに出す。

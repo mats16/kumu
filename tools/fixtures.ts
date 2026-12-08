@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../../../fixtures/", import.meta.url);
+const ROOT = new URL("../fixtures/", import.meta.url);
 export const readFx = (path: string) => JSON.parse(readFileSync(new URL(path, ROOT), "utf8"));
 
 export const WRITE = !!process.env.KUMU_WRITE_FIXTURES;

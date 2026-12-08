@@ -1,20 +1,20 @@
 // compare（#5）。保存した Google の画像（fixtures/compare）と手元の描画を、Google を呼ばずに比べる。
 // 期待値（fixtures/compare/expected.json）は見本・ページ・大きさごとの違う画素の割合の上限と、形の差。描画を直して差が減ったら
-// KUMU_UPDATE_COMPARE=1 bun test packages/slides-google/test/compare.test.ts で数を書き直す（notes は残る）。
+// KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts で数を書き直す（notes は残る）。
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main } from "@kumu/cli/slides";
+import { main } from "../src/slides.ts";
 import { imageResolver } from "@kumu/slides-render/html";
-import { bareSvg, compare, googleReference, mismatch, readReference, structureDiff, textLines, TOLERANCE } from "../src/compare.ts";
+import { bareSvg, compare, googleReference, mismatch, readReference, structureDiff, textLines, TOLERANCE } from "@kumu/slides-google/compare";
 import { GoogleClient } from "@kumu/google";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { makeDeck } from "../src/google/deck.ts";
+import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
+import { makeDeck } from "@kumu/slides-google/google/deck";
 import { fetchFonts, fontMetrics, imagePixels, pngToWebp, rasterize, rasterPixels, type FontFile } from "@kumu/slides-render/raster";
-import { toSvg, type Presentation, type ResolveImage, type TextFrame } from "../src/svg.ts";
+import { toSvg, type Presentation, type ResolveImage, type TextFrame } from "@kumu/slides-google/svg";
 import type { SceneDeck } from "@kumu/core/scene";
-import { fromGooglePresentation } from "../src/google/encode.ts";
+import { fromGooglePresentation } from "@kumu/slides-google/google/encode";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const EXPECTED = join(ROOT, "fixtures/compare/expected.json");

@@ -6,7 +6,7 @@ import { localJson } from "../src/local.ts";
 import { drawEls } from "@kumu/slides-core/spec/files";
 import { specColor, specMd } from "@kumu/slides-core/spec/md";
 import { deckContext, resolved, type Dict } from "@kumu/slides-core/theme";
-import { readFx } from "./fixtures.ts";
+import { readFx } from "../../../tools/fixtures.ts";
 
 export const THEMES = ["navy", "white", "blue"] as const;
 const NAME = "JSON のページの見本｜Internal Only"; // fixtures/samples/deck.json の name

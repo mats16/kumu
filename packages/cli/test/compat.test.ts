@@ -4,12 +4,12 @@ import { nodeFs } from "@kumu/slides-core/read-node";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkIcons, chosen, iconsOk, pagesOf } from "../src/google/build.ts";
-import { pageKey } from "../src/google/notes.ts";
+import { checkIcons, chosen, iconsOk, pagesOf } from "@kumu/slides-google/google/build";
+import { pageKey } from "@kumu/slides-google/google/notes";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
-import { main } from "@kumu/cli/slides";
+import { main } from "../src/slides.ts";
 import { renderIcon } from "@kumu/slides-core/icons";
-import { loadDeck } from "../src/engine.ts";
+import { loadDeck } from "@kumu/slides-google/engine";
 import { readTheme, themeDiff, themePages } from "@kumu/slides-core/theme";
 const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
 

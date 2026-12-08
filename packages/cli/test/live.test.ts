@@ -1,13 +1,13 @@
 // Google の実環境での確認（docs/live-check.md）。KUMU_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
 // トークンは CLI と同じ（GOOGLE_OAUTH_ACCESS_TOKEN、なければ GOOGLE_APPLICATION_CREDENTIALS か gcloud の ADC）。作ったデッキは、終わりにゴミ箱に移す。
-// 動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/slides-google/test/live.test.ts
+// 動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/cli/test/live.test.ts
 import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main } from "@kumu/cli/slides";
+import { main } from "../src/slides.ts";
 import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
-import { STAMP, noteText, revision } from "../src/google/notes.ts";
+import { STAMP, noteText, revision } from "@kumu/slides-google/google/notes";
 
 const FOLDER = process.env.KUMU_LIVE_FOLDER;
 const ROOT = join(import.meta.dir, "..", "..", "..");

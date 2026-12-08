@@ -16,7 +16,7 @@ import { createThemeContext } from "@kumu/slides-core/theme";
 import { JsonError, parseJson } from "@kumu/slides-core/spec/json";
 import { showValue } from "@kumu/core/schema";
 import { layoutDefs } from "@kumu/slides-core/layouts";
-import { matchFx } from "./fixtures.ts";
+import { matchFx } from "../../../tools/fixtures.ts";
 import { specBrief, specSchema, type Obj } from "@kumu/slides-core/spec/schema";
 
 const root = join(import.meta.dir, "../../..");

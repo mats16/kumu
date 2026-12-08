@@ -4,7 +4,7 @@ import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { INSET } from "@kumu/slides-core/consts";
 import { rootOrigin } from "@kumu/core/origin";
 import { Faces, resolveTextLayout } from "@kumu/core/scene";
-import { matchFx, readFx } from "./fixtures.ts";
+import { matchFx, readFx } from "../../../tools/fixtures.ts";
 import { replay, THEMES } from "./replay.ts";
 
 for (const theme of THEMES)

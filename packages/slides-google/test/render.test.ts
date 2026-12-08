@@ -8,8 +8,6 @@ import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES,
 import { toSvg, type Presentation } from "../src/svg.ts";
 import { fromGooglePresentation } from "../src/google/encode.ts";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { VIEWER_JS } from "@kumu/slides-render/viewer.gen";
-import { bundleViewer } from "../../slides-render/tools/gen_viewer.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 const FIX = join(ROOT, "fixtures/python/navy");
@@ -82,10 +80,6 @@ describe("svg", () => {
 });
 
 describe("html", () => {
-  test("viewer.gen.ts が今のコードからまとめたものと同じ（違えば bun packages/slides-render/tools/gen_viewer.ts）", async () => {
-    expect(await bundleViewer()).toBe(readFileSync(join(import.meta.dir, "../../slides-render/src/viewer.gen.ts"), "utf8"));
-    expect(VIEWER_JS).not.toMatch(/\beval\(|new Function/);
-  });
   test("1 つのファイルに JSON と JS を埋め込み、CSP をハッシュで書く", () => {
     const html = toHtml({ ...scene, title: "</title><script>x</script>" }, { fonts: [], resolveImage });
     expect(html).toContain("script-src 'sha256-");

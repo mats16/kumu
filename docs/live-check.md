@@ -17,7 +17,7 @@
 ### Google を呼ぶテスト（自動。明示したときだけ）
 
 ```sh
-KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/slides-google/test/live.test.ts
+KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/cli/test/live.test.ts
 ```
 
 `KUMU_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:

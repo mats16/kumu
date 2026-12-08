@@ -10,10 +10,10 @@ import { rootOrigin } from "@kumu/core/origin";
 import { Faces, resolveTextLayout, type SceneDeck, type ScenePage } from "@kumu/core/scene";
 import type { CompileOptions } from "@kumu/slides-core/compile-deck";
 import { iconify, png } from "@kumu/slides-core/icons";
-import { compileDeck } from "@kumu/cli/index";
+import { compileDeck } from "../src/index.ts";
 import { createRenderer } from "@kumu/slides-render/renderer";
-import { loadDeck } from "../src/engine.ts";
-import { sceneDiagnostics } from "../src/html-deck.ts";
+import { loadDeck } from "@kumu/slides-google/engine";
+import { sceneDiagnostics } from "@kumu/slides-google/html-deck";
 import type { mountViewer } from "@kumu/slides-render/viewer";
 
 const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../../slides-render/src"), CORE = join(import.meta.dir, "../../slides-core/src");

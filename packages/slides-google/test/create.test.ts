@@ -11,7 +11,7 @@ import { KumuError } from "@kumu/core/errors";
 import { BACKGROUND, BLANK, COPYRIGHT_PT, DECORATION, INVERSE_BLOCK, PANEL, ACCENT, ACCENT_SOFT, ACCENT_TEXT, ON_STAGE, EMU, FIXED as FIXED_DEFAULT, CARD, HEADING, NAMED, INVERSE, ON_ACCENT, INVERSE_ACCENT, SLOTS, MUTED, ON_INVERSE_MUTED } from "@kumu/slides-core/consts";
 import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD, type FetchInit } from "@kumu/google";
 import { loadDeck } from "../src/engine.ts";
-import { matchFx, WRITE, writeFx } from "./fixtures.ts";
+import { matchFx, WRITE, writeFx } from "../../../tools/fixtures.ts";
 import { BLANK_PPTX } from "../src/assets.ts";
 import { DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
 import { THEME_MARK, deckParts, readTheme, themeDiff, themeFrom, themeNames, themeReqs, type Dict } from "@kumu/slides-core/theme";

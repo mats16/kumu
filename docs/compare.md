@@ -65,7 +65,7 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 
 ## 全見本の期待値
 
-`fixtures/compare/` に、次の見本の Google の画像（small・medium・large、lossless の PNG）と形（`medium/presentation.json`。画像の一時 URL は消してある）を置いた。`packages/slides-google/test/compare.test.ts` が Google を呼ばずに全ページを比べ、`fixtures/compare/expected.json` の値と照らす。
+`fixtures/compare/` に、次の見本の Google の画像（small・medium・large、lossless の PNG）と形（`medium/presentation.json`。画像の一時 URL は消してある）を置いた。`packages/cli/test/compare.test.ts` が Google を呼ばずに全ページを比べ、`fixtures/compare/expected.json` の値と照らす。
 
 Google の画像は、2026-12-03 に、そのときの `template <テーマ> --from-base`（白紙の pptx から作ったテンプレート）の複製に組んで取った。今の `new` は同じ白紙の pptx から作るので、同じものを組める（2026-12-06 に `template` を消した）。
 
@@ -87,7 +87,7 @@ Google の画像は、2026-12-03 に、そのときの `template <テーマ> --f
 
 同日に、折り返す英単語とセルの最終行の高さも計測に合わせ、parity-blue p6 の表を Google で組み直して 3 サイズとそのページの形を取り直した。折り返すガントの見出し・本文も別の 2 ページで Google と比べ、表とオーバーレイの位置がそろうことを確かめた（#29）。
 
-- 違う画素の割合が、ページ・大きさごとの期待値 + 0.2% を超えたら落ちる。描画を直して減ったら `KUMU_UPDATE_COMPARE=1 bun test packages/slides-google/test/compare.test.ts` で数を書き直す（`notes` は残る）。
+- 違う画素の割合が、ページ・大きさごとの期待値 + 0.2% を超えたら落ちる。描画を直して減ったら `KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts` で数を書き直す（`notes` は残る）。
 - 形の差は、期待値と同じでなければ落ちる（減っても落ちるので、直したら書き直す）。
 - `notes` に、目で見た差を直す場所（`svg`・`google`・`engine`）ごとに書いた。全ページ・見本全体に共通するものは最上位の `notes`。
 

@@ -3,9 +3,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { main } from "@kumu/cli/slides";
+import { main } from "../src/slides.ts";
 import { defineComposer } from "@kumu/slides-core/compile-deck";
-import { loadDeck } from "../src/engine.ts";
+import { loadDeck } from "@kumu/slides-google/engine";
 
 const print = console.log;
 afterEach(() => { console.log = print; });

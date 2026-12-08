@@ -61,23 +61,23 @@ bun .agents/skills/tune-svg-google/compare_pages.ts parity --text --out tmp/cmp
 4. 選んだ候補で全見本の small・medium も同じスクリプトの `--size small`・`--size medium` で測り、全サイズ・各ページを作業前の値と比べる。増えたページがあれば採用せず原因を調べる。続けて、**期待値を更新せずに**回帰を確かめる（元の期待値 + 0.2% が上限）。
    差分テストの見本（`fixtures/corpus`。合わせ込みに使わない控えの枠、docs/compare.md）の行の差も、ここで初めて見る。値を選ぶ前に見ない（見て選ぶと控えでなくなる）。一覧から差が消えたか、増えていないかを確かめる。
    ```sh
-   bun test packages/slides-google/test/compare.test.ts -t 見本を保存した
+   bun test packages/cli/test/compare.test.ts -t 見本を保存した
    ```
    行の切れ目は Google の折り返しを予測せず、CLI が `\v` で Google に渡す（`breaks.ts`、docs/rendering.md の「Google に改行を渡す」）。行の差が出たら、仮説 H（Google の幅は送り幅 + 正の kern を超えない）が崩れたかを `fixtures/fit`・`gen_kern_fit.ts` の見本で確かめる。控えで見つけた差を直したら、その種は控えでなくなる。新しい種の見本を作って Google で組み、確かめる（下の 5）。
    ```sh
-   bun test packages/slides-google/test/compare.test.ts
+   bun test packages/cli/test/compare.test.ts
    ```
 5. 採用する候補の比較と回帰確認が済んでから、初めて期待値を更新する。
    ```sh
-   KUMU_UPDATE_COMPARE=1 bun test packages/slides-google/test/compare.test.ts
+   KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts
    diff -u "$tuning_baseline" fixtures/compare/expected.json
-   bun test packages/slides-google/test/compare.test.ts
+   bun test packages/cli/test/compare.test.ts
    ```
    `diff` は差があれば終了コード 1 を返す。採用した測定値だけが変わり、既存の編集・`notes` が残っていることを確認する。更新モードは測定値を代入してから検査するため、それだけでは回帰の検証にならない。退避ファイルは最終確認まで残す。
 
 ## 4. 手元の 3 つの経路を確かめる
 
-- CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。scene の値を変えたら `bun test packages/slides-google/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
+- CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。scene の値を変えたら `bun test packages/cli/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
 - `scene.ts`・`svg.ts`・`renderer.ts`・`viewer.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`scene.ts` も `svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-google/test/render.test.ts -t viewer.gen.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
 - ブラウザーでの幅を見るときは `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` を足し、`drift`（Chrome と engine の行の幅の差、pt）を見る。
 

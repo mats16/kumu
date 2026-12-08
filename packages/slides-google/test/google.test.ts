@@ -10,7 +10,7 @@ import { type BuildDeck, type ChosenDeps, type DeckTheme, type Req, PAGE_HASH, b
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
 import { fixLines } from "../src/html-deck.ts";
-import { matchFx } from "./fixtures.ts";
+import { matchFx } from "../../../tools/fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const json = (o: unknown, status = 200) => new Response(typeof o === "string" ? o : JSON.stringify(o), { status });

@@ -154,6 +154,14 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(compareSkeleton(s, s.slice(0, 2))).toEqual([{ section: "（なし）", accepted: false, message: "節 2: 元「Next」なし ／ 組んだ文書「（なし）」" }]);
   });
 
+  test("骨組みの承認先は理由の文字列によって変わらない", () => {
+    const short = "Intro: Background", long = "Intro: Background: History";
+    const original: [string, string][] = [[short, "なし"], [long, "なし"]], built: [string, string][] = [[short, "表 1×1 1"], [long, "表 1×1 1"]];
+    expect(compareSkeleton(original, built, [{ section: short, reason: "History: approved" }]).map(({ accepted }) => accepted)).toEqual([true, false]);
+    expect(compareSkeleton(original, built, [{ section: long, reason: "approved" }]).map(({ accepted }) => accepted)).toEqual([false, true]);
+    expect(compareSkeleton(original, built, [{ section: "Unknown", reason: `${long}: approved` }]).map(({ accepted }) => accepted)).toEqual([false, false]);
+  });
+
   test("差の形は difflib と同じ", () => {
     expect(unifiedDiff(["a", "b", "c"], ["a", "x", "c", "d"])).toEqual(["@@ -2 +2 @@", "-b", "+x", "@@ -3,0 +4 @@", "+d"]);
     expect(unifiedDiff(["a"], ["a"])).toEqual([]);

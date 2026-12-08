@@ -1,4 +1,4 @@
-export { Doc, runs, type DocBlock, type DocumentIR, type DocumentMeta, type DocumentWarning, type Run, type RunStyle } from "./doc.ts";
+export { Doc, runs, type DocBlock, type DocumentIR, type DocumentMeta, type DocumentWarning, type Run, type RunStyle, type SkeletonApproval } from "./doc.ts";
 export { compileDocument, type CompileDocumentOptions } from "./compile-document.ts";
 export { documentSchema, documentBrief } from "./schema.ts";
 export { defaultTheme, readDocTheme, resolveDocTheme, themeIndex, themeNamed, type Theme } from "./theme.ts";

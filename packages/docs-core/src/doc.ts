@@ -24,7 +24,8 @@ export type DocBlock = Origin & (
 );
 export type Block = DocBlock;
 export type DocumentWarning = { message: string; origin?: SourceOrigin; rule?: string };
-export type DocumentMeta = Record<string, string | string[]>;
+export type SkeletonApproval = { section: string; reason: string };
+export type DocumentMeta = Record<string, string | string[] | SkeletonApproval[]> & { skeletonOk?: SkeletonApproval[] };
 export interface DocumentIR {
   readonly format: "kumu-doc/1";
   readonly name: string;
@@ -99,7 +100,7 @@ export class Doc implements DocumentIR {
   readonly fs: VirtualFS;
   blocks: DocBlock[] = [];
   warnings: DocumentWarning[] = [];
-  meta: Record<string, string | string[]> = {}; // doc.json の先頭（compileDocument）
+  meta: DocumentMeta = {}; // doc.json の先頭（compileDocument）
   fig = 0;
   tab = 0;
   readonly name: string;

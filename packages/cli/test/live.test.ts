@@ -1,6 +1,6 @@
-// Google の実環境での確認（docs/live-check.md）。KUMU_LIVE_FOLDER にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
+// Google の実環境での確認（docs/live-check.md）。KUMU_TEST_DRIVE_FOLDER_ID にテスト専用の Drive のフォルダの ID を渡したときだけ動く（公開 CI は渡さないので、認証も Google への書き込みも要らない）。
 // トークンは CLI と同じ（GOOGLE_OAUTH_ACCESS_TOKEN、なければ GOOGLE_APPLICATION_CREDENTIALS か gcloud の ADC）。作ったデッキは、終わりにゴミ箱に移す。
-// 動かし方: KUMU_LIVE_FOLDER=<フォルダの ID> bun test packages/cli/test/live.test.ts
+// 動かし方: KUMU_TEST_DRIVE_FOLDER_ID=<フォルダの ID> bun test packages/cli/test/live.test.ts
 import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { main } from "../src/slides.ts";
 import { defaultGoogleClient, DRIVE, GoogleClient, request, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
 import { STAMP, noteText, revision } from "@kumu/slides-google/google/notes";
 
-const FOLDER = process.env.KUMU_LIVE_FOLDER;
+const FOLDER_ID = process.env.KUMU_TEST_DRIVE_FOLDER_ID;
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const BRAND = ["--copyright", "© Example", "--company", "Example", "--assets", join(ROOT, "fixtures", "assets")];
 const LONG = 600_000;
@@ -108,11 +108,11 @@ test("後片付けは失敗しても全ファイルを試し、失敗した ID �
   expect(attempted).toEqual(["a", "b", "c", "d"]);
 });
 
-describe.skipIf(!FOLDER)("Google の実環境", () => {
+describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   let pid = "";
 
   test("new: 白紙から作って見本の 21 ページを組み、画像を運ぶ仮のファイルを残さない", async () => {
-    const r = await cli("new", FOLDER!, `${day}_od-live`, deck, "--theme-file", theme);
+    const r = await cli("new", FOLDER_ID!, `${day}_od-live`, deck, "--theme-file", theme);
     pid = r.presentationId;
     made.push(pid);
     expect(r.slides).toBe(21);
@@ -196,8 +196,8 @@ describe.skipIf(!FOLDER)("Google の実環境", () => {
       { type: "image", src: "asset:gcp/bigquery.png", x: 0, y: 0, w: 1, h: 1, alt: "運ぶ画像" },
       { type: "image", src: "https://example.invalid/missing.png", x: 2, y: 0, w: 1, h: 1, alt: "読めない画像" }] }] }));
     writeFileSync(failing, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "失敗の確認", theme: "navy", pages: ["cover.json", "bad.json"] }));
-    await expect(cli("new", FOLDER!, `${day}_od-live-fail`, failing)).rejects.toThrow("createImage");
-    const q = encodeURIComponent(`name = '${day}_od-live-fail' and '${FOLDER}' in parents and trashed = false`);
+    await expect(cli("new", FOLDER_ID!, `${day}_od-live-fail`, failing)).rejects.toThrow("createImage");
+    const q = encodeURIComponent(`name = '${day}_od-live-fail' and '${FOLDER_ID}' in parents and trashed = false`);
     expect((await request("GET", `${DRIVE}/files?q=${q}&fields=files(id)`)).files).toEqual([]);
     expect(await tmpImages()).toEqual([]);
   }, LONG);
@@ -221,7 +221,7 @@ describe.skipIf(!FOLDER)("Google の実環境", () => {
     values.forEach((el, i) => writeFileSync(join(work, `code-${i}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: `コード ${i + 1}`, body: [el] })));
     writeFileSync(source, "omitted-before\r\nselected-first\r\nselected-second\r\nomitted-after\r\n");
     writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "code", theme: "navy", pages: values.map((_, i) => `code-${i}.json`) }));
-    const r = await cli("new", FOLDER!, `${day}_kumu-code-live`, input);
+    const r = await cli("new", FOLDER_ID!, `${day}_kumu-code-live`, input);
     const id = r.presentationId;
     made.push(id);
     const slides = async () => (await request("GET", `${SLIDES}/${id}?fields=slides(objectId,pageElements)`)).slides;

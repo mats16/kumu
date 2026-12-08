@@ -69,6 +69,6 @@ KUMU_WRITE_FIXTURES=1 bun test   # 意図して出力を変えたら fixtures/ �
 bun run build:bin   # 単体バイナリ dist/kumu（Node も Bun も要らない）。sh tools/smoke_bin.sh dist/kumu で動かす
 bun run build:npm   # 公開する npm パッケージ dist/npm（依存と kumu-core をまとめた JS、型、wasm・テーマ）
 bun run test:node   # dist/npm を pack した tarball を空のフォルダに入れ、Node・npx・bunx で動かす
-KUMU_LIVE_FOLDER=<Drive のフォルダの ID> bun test packages/cli/test/live.test.ts   # 本物の Google で組む（渡したときだけ。docs/live-check.md）
+KUMU_TEST_DRIVE_FOLDER_ID=<Drive のフォルダの ID> bun test packages/cli/test/live.test.ts   # 本物の Google で組む（渡したときだけ。docs/live-check.md）
 KUMU_UPDATE_COMPARE=1 bun test packages/cli/test/compare.test.ts   # 描画を直して Google との差が減ったら、期待値を書き直す（docs/compare.md）
 ```

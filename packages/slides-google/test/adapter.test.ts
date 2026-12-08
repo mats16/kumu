@@ -77,7 +77,13 @@ test("Google に書けない表の変形・グループ化と、入れ子の切�
     { scaleX: 1, shearY: 0, shearX: 0, scaleY: 1, translateX: 10, translateY: 20, unit: "PT" },
   ]);
   for (const transform of [undefined, [0, 1, -1, 0, 0, 0] as SceneTransform]) {
-    expect(() => encodeGoogleSlides(sceneOf({ kind: "group", id: "outer", transform, children: [{ kind: "group", id: "inner", children: [table] }] }))).toThrow("グループの外");
+    const grouped = sceneOf({ kind: "group", id: "outer", transform, children: [
+      { kind: "group", id: "inner", children: [table] },
+      { kind: "shape", id: "other", rect: table.rect, shapeType: "RECTANGLE" },
+    ] });
+    const page = grouped.pages[0]!;
+    for (const key of ["nodes", "backgroundNodes", "overlayNodes"] as const)
+      expect(() => encodeGoogleSlides({ ...grouped, pages: [{ ...page, nodes: [], [key]: page.nodes }] })).toThrow("グループの外");
   }
   const origin = { file: "/imported.json", pointer: "/image" };
   const cropped = sceneOf({ kind: "group", id: "group", children: [{ kind: "image", id: "crop", rect: table.rect, ref: "https://example.com/image.png", crop: { bottom: 0.2 }, origin }] });
@@ -87,6 +93,31 @@ test("Google に書けない表の変形・グループ化と、入れ子の切�
     try { encodeGoogleSlides(scene); throw new Error("止まらなかった"); }
     catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); }
   }
+});
+
+test("表を包む子 1 つのグループは展開し、転送される変形だけを検証する", () => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  const table: TableNode<"resolved"> = { kind: "table", id: "table", rect: { x: 0, y: 0, w: 40, h: 20 }, colWidths: [40], rowHeights: [20], minRowHeights: [20], cells: [], origin: { file: "/scene.json", pointer: "/table" } };
+  const encode = (node: SceneNode<"resolved">) => encodeGoogleSlides({ ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] }, { run: "singleton" });
+  const wrap = (node: SceneNode<"resolved">, transform?: SceneTransform): SceneNode<"resolved"> => ({ kind: "group", id: "outer", transform, children: [{ kind: "group", id: "inner", children: [node] }] });
+  const plain = encode(table), wrapped = encode(wrap(table));
+  expect(wrapped.requests).toEqual(plain.requests);
+  for (const id of ["outer", "inner", "table"]) expect(wrapped.idMap.get(id)).toBe(plain.idMap.get("table"));
+  const moved = encode({ kind: "group", id: "outer", transform: [1, 0, 0, 1, 3, 6], children: [
+    { kind: "group", id: "inner", transform: [1, 0, 0, 1, 2, 4], children: [{ ...table, transform: [1, 0, 0, 1, 10, 20] }] },
+  ] });
+  expect(moved.requests.some((r) => r.groupObjects)).toBe(false);
+  expect(moved.requests.filter((r) => r.updatePageElementTransform).map((r) => {
+    const v = r.updatePageElementTransform;
+    expect(v.objectId).toBe(moved.idMap.get("table"));
+    return [v.transform.translateX, v.transform.translateY];
+  })).toEqual([[10, 20], [2, 4], [3, 6]]);
+  const origin = { file: "/scene.json", pointer: "/wrapper" };
+  for (const transform of [[0, 1, -1, 0, 0, 0], [1, 0, 0.5, 1, 0, 0], [-1, 0, 0, 1, 0, 0], [2, 0, 0, 2, 0, 0]] as const) {
+    try { encode({ ...wrap(table, transform), origin }); throw new Error("止まらなかった"); }
+    catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); expect((e as Error).message).toContain("平行移動だけ"); }
+  }
+  expect(() => encode(wrap({ ...table, transform: [2, 0, 0, 2, 0, 0] }, [0.5, 0, 0, 0.5, 0, 0]))).toThrow("平行移動だけ");
 });
 
 test("回転した長方形の四隅と文字の向きを、親グループと再エンコードを通して保つ", async () => {

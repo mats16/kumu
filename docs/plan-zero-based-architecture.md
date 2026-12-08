@@ -375,7 +375,7 @@ export type CompileContext = {
 | npm 配布・Node / CLI 検証 | `bun run test:node`（`build_npm.ts` + `smoke_node.mjs`）＋ `tools/smoke_bin.sh` | 不可 | tarball 構成・`.d.ts` strict 型検査・`npx` / `bunx`・単体バイナリ・ライセンス表記が全件 pass |
 | スキル整合性 | `slides/test/skill.test.ts`・`docs/test/skill.test.ts` | 不可 | スキルの参照キー・JSON 例・ギャラリー画像・Composer 見本が全件 pass |
 | 実 Google 撮り直し（`raw` 撤廃分） | `raw` を削除した見本 7 ファイルの該当ページ | **不可**（Phase 3 必須） | 実 Google で再生成し `fixtures/compare` の画像・`presentation.json`・`expected.json` を更新済みであること |
-| 実 Google 結合検証 | `KUMU_LIVE_FOLDER=<id>` で `slides/test/live.test.ts`・`docs/test/live.test.ts` | opt-in | 実行した場合は pass を記録。未実行の場合は「実 Google 結合検証未完了」と PR に明記し、完了扱いにはしない |
+| 実 Google 結合検証 | `KUMU_TEST_DRIVE_FOLDER_ID=<Drive folder ID>` で `packages/cli/test/live.test.ts`・`packages/docs/test/live.test.ts` | opt-in | 実行した場合は pass を記録。未実行の場合は「実 Google 結合検証未完了」と PR に明記し、完了扱いにはしない |
 
 - **フィクスチャ更新と品質承認の分離:** `KUMU_WRITE_FIXTURES=1` や `KUMU_UPDATE_COMPARE=1` による期待値更新は、意図した仕様変更専用コミットで行い、視覚劣化（画素差増・`wrap` 発生）を期待値書き換えで隠さない。
 

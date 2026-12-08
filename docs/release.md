@@ -3,7 +3,7 @@
 ## 次回のリリースノート
 
 - Google 出力で 100% 未満の行間と段落ごとの行間をそのまま保つ。Google の状態から描くときは、画像の切り抜きと、グループ内も含めた図形・文字の回転・反転・せん断を保つ。
-- Google に書けない読み込み済みの状態（画像の切り抜き、平行移動以外の表の変形、グループ内の表）は、再エンコードで要求を返す前に対処方法付きで止める。これらの手元での描画は維持する。
+- Google に書けない読み込み済みの状態（画像の切り抜き、平行移動以外の表の変形、複数の子を持つグループ内の表）は、再エンコードで要求を返す前に対処方法付きで止める。子が 1 つのグループは展開し、表への平行移動も受け付ける。これらの手元での描画は維持する。
 - 存在しないページへの内部リンクは、ブラウザー向けのコンパイルでも元の JSON の場所を示して止める。
 - 非互換（型だけ）: composer の `BuiltinElementJson` が入れ子の値（card の items、table の rows、flow の nodes など）の型も確かめるようになった。型の検査を通していた composer に、tsc の誤りが出ることがある。組む結果は変わらない。
 - 非互換: Node の入口（`@mats16/kumu`）は組む・描く・HTML・Google の要求への変換（`compileDeck`・`htmlSlides`・`createRenderer`・`renderImages`・`encodeGoogleSlides` など）だけを出す。`loadDeck`・`lint`・`createDeck`・`build` などの Google の操作と点検は CLI（`kumu`）だけで行う。
@@ -27,7 +27,7 @@
 - CLI の組むときの値を環境変数でも渡せる（`KUMU_THEME_FILE`・`KUMU_ASSETS`・`KUMU_FONTS`・`KUMU_COMPOSER`・`KUMU_BROWSER`、文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が勝つ。
 - npm のパッケージ名を `@mats16/kumu` にする（`kumu` は既存のパッケージと似すぎるとして npm に拒まれ、0.2.0 は npm に出ていない）。CLI のコマンド名は `kumu` のまま。PyPI・単体バイナリは `kumu` のまま。
 - 非互換: ブラウザーの入口 `@mats16/kumu/browser` を `@mats16/kumu/compile`（`compileDeck`）に改めた。`createRenderer` と描く型（`Presentation`・`Renderer`・`RenderedPage`・`ResolveImage`）は `@mats16/kumu/viewer` から出す。組んだデッキを見せるだけのページは `@mats16/kumu/viewer` だけを読めばよく、組む部品を読み込まない。
-- 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_LIVE_FOLDER`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。
+- 非互換: 環境変数の頭を `OD_` から `KUMU_` に改めた（`KUMU_COPYRIGHT`・`KUMU_COMPANY`。開発用の `KUMU_WRITE_FIXTURES`・`KUMU_UPDATE_COMPARE`・`KUMU_TEST_DRIVE_FOLDER_ID`・`KUMU_CHROME`・`KUMU_FONTS` も）。`OD_` の名前は読まない。
 - 非互換: appProperties のキーを `dslides_slide_revision`・`dslides_doc_body`・`dslides_doc_fonts` から `kumu_slide_revision`・`kumu_doc_body`・`kumu_doc_fonts` に改めた。古いキーは読まないので、0.2 までに組んだデッキ・文書の次の build は、画面での修正を確かめない（画面で直したものは先に原稿へ戻す）。Python 版のキー（`slides_py_revision`・`docs_py_body`・`docs_py_fonts`）を見て止める処理と、それを読む処理も外した。
 - 非互換: SVG の属性 `data-od-*`（`data-od-id`・`data-od-path`・`data-od-file`・`data-od-w`・`data-od-max`・`data-od-font`・`data-od-state`）を `data-kumu-*` に改めた。SVG の要素から JSON に戻るアプリは、読む属性の名前を変える。`kumu html` のページの `#od-root`・`#od-data` も `#kumu-root`・`#kumu-data` に、ブラウザーで組むときの `fit: cover` の仮の画像のパス `/od-slides-fit/` も `/kumu-slides-fit/` に変わった。
 - 表の空のセルの高さを、Google と同じく既定の 14 pt の 1 行として見込む（#29）。行より長い英単語は新しい行から折り返し、セルの上下の余白と最終行の高さも描画に合わせる。ガントの見出し行が見込みより伸び、バー・節目・今日の線が表の行とずれていた。影響する表とガントのページは、ページのハッシュが変わり、次の build で 1 度組み直す（コメントの位置は外れる）。

@@ -17,10 +17,13 @@
 ### Google を呼ぶテスト（自動。明示したときだけ）
 
 ```sh
-KUMU_LIVE_FOLDER=<テスト専用の Drive のフォルダの ID> bun test packages/cli/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/cli/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/docs/test/live.test.ts
 ```
 
-`KUMU_LIVE_FOLDER` がなければ全部飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:
+値はテストで作るスライド・文書の保存先フォルダの ID だけを渡す。`https://drive.google.com/drive/folders/<ID>` の `<ID>` 部分で、URL 全体ではない。未設定時に Drive root を使うことはない。
+
+`KUMU_TEST_DRIVE_FOLDER_ID` がなければ Google を呼ぶテストをすべて飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:
 
 1. `new` で白紙のデッキを作って 21 ページを組み、画像を運ぶ仮のファイル（My Drive の直下の `tmp_images`）が残らない
 2. 変えていなければ `plan` が何も作り直さない

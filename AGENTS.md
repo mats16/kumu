@@ -27,8 +27,8 @@ bun install
 bun test                      # every *.test.ts
 bunx tsc --noEmit -p .        # must pass
 bun run test:node             # build dist/npm, pack it, install the tarball in an empty folder, run Node, types, npx, bunx
-KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/cli/test/live.test.ts   # real Google; opt-in only, see docs/live-check.md
-KUMU_LIVE_FOLDER=<Drive folder ID> bun test packages/docs/test/live.test.ts     # the same for kumu-docs
+KUMU_TEST_DRIVE_FOLDER_ID=<Drive folder ID> bun test packages/cli/test/live.test.ts   # real Google; opt-in only, see docs/live-check.md
+KUMU_TEST_DRIVE_FOLDER_ID=<Drive folder ID> bun test packages/docs/test/live.test.ts     # the same for kumu-docs
 bun packages/slides-render/tools/gen_viewer.ts   # rerun after editing renderer.ts, viewer.ts, scene-svg.ts, webfonts.ts, html-entry.ts or @kumu/core/scene
 bun packages/slides-google/tools/gen_skill_gallery.ts   # rerun after editing skills/kumu-slides/examples/gallery or the local rendering
 bun packages/slides-render/tools/gen_fonts.ts   # rerun after adding a font to TEXT or MONO (the fonts a theme's font and mono accept)

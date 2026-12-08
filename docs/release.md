@@ -3,6 +3,7 @@
 ## 次回のリリースノート
 
 - Google 出力で 100% 未満の行間と段落ごとの行間をそのまま保つ。Google の状態から描くときは、画像の切り抜きと、グループ内も含めた図形・文字の回転・反転・せん断を保つ。
+- Google に書けない読み込み済みの状態（画像の切り抜き、平行移動以外の表の変形、グループ内の表）は、再エンコードで要求を返す前に対処方法付きで止める。これらの手元での描画は維持する。
 - 存在しないページへの内部リンクは、ブラウザー向けのコンパイルでも元の JSON の場所を示して止める。
 - 非互換（型だけ）: composer の `BuiltinElementJson` が入れ子の値（card の items、table の rows、flow の nodes など）の型も確かめるようになった。型の検査を通していた composer に、tsc の誤りが出ることがある。組む結果は変わらない。
 - 非互換: Node の入口（`@mats16/kumu`）は組む・描く・HTML・Google の要求への変換（`compileDeck`・`htmlSlides`・`createRenderer`・`renderImages`・`encodeGoogleSlides` など）だけを出す。`loadDeck`・`lint`・`createDeck`・`build` などの Google の操作と点検は CLI（`kumu`）だけで行う。

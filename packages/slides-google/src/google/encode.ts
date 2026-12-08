@@ -141,6 +141,21 @@ function runStyles(
 /** SceneDeck<"resolved"> を Google Slides API の batchUpdate 要求列へエンコードする。 */
 export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOptions = {}): EncodedDeck {
   assertSceneFormat(scene);
+  // 読める Google の状態でも、そのまま API で書けるとは限らない。
+  const validateNodes = (nodes: readonly SceneNode<"resolved">[], grouped = false): void => {
+    for (const node of nodes) {
+      if (node.kind === "image" && node.crop && [node.crop.left, node.crop.right, node.crop.top, node.crop.bottom].some((v) => (v ?? 0) !== 0))
+        throw new KumuError(`画像「${node.id}」の切り抜きは Google Slides API で設定できない。元画像を切り抜いたファイルに置き換え、crop を外す`, node.origin);
+      if (node.kind === "table") {
+        if (grouped) throw new KumuError(`表「${node.id}」は Google Slides API でグループにまとめられない。表をグループの外に出す`, node.origin);
+        const [a, b, c, d] = node.transform ?? [1, 0, 0, 1];
+        if (a !== 1 || b !== 0 || c !== 0 || d !== 1)
+          throw new KumuError(`表「${node.id}」の回転・反転・拡大縮小・せん断は Google Slides API で設定できない。transform は平行移動だけにするか、表を画像に置き換える`, node.origin);
+      }
+      if (node.kind === "group") validateNodes(node.children, true);
+    }
+  };
+  for (const page of scene.pages) for (const nodes of [page.backgroundNodes, page.nodes, page.overlayNodes]) validateNodes(nodes ?? []);
   const run = opts.run ?? newRun();
   const layoutId = opts.layoutId ?? "@LAYOUT";
   const deckFontFamily = opts.font ?? scene.font ?? FONT;
@@ -356,10 +371,6 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       } else {
         reqs.push({ createImage: { objectId: oid, url, elementProperties: placePt(sid, node.rect.x, node.rect.y, node.rect.w, node.rect.h) } });
       }
-      if (node.crop) reqs.push({ updateImageProperties: { objectId: oid, imageProperties: { cropProperties: {
-        leftOffset: node.crop.left ?? 0, rightOffset: node.crop.right ?? 0,
-        topOffset: node.crop.top ?? 0, bottomOffset: node.crop.bottom ?? 0,
-      } }, fields: "cropProperties" } });
       if (node.alt) reqs.push({ updatePageElementAltText: { objectId: oid, title: node.alt, description: node.alt } });
       return oid;
     };

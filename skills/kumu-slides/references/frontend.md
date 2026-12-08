@@ -34,6 +34,8 @@ Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`
 
 `compileDeck` returns `SceneDeck<"estimated">`. `resolveDeckFonts(cacheDir, scene)` fetches the required fonts into the specified cache directory and returns `{ fonts, resolved }`; `resolved` is a `SceneDeck<"resolved">` with final text lines. `encodeGoogleSlides` takes that resolved scene and returns requests and asset references. This step does not write to Google.
 
+Some imported scene properties can be rendered locally but cannot be written through Google Slides API. `encodeGoogleSlides` throws `KumuError` before returning requests for images with nonzero crop offsets (Google's crop properties are read-only), tables with a transform other than translation, or tables inside groups. To encode these scenes, crop the source image first and remove its `crop`, use row/column sizes and translation for a table, or replace the transformed table with an image. Move native tables out of groups. Zero crop offsets and table translation are accepted.
+
 ```js
 import { compileDeck, resolveDeckFonts, encodeGoogleSlides } from "@mats16/kumu";
 

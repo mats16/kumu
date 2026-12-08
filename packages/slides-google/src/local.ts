@@ -148,7 +148,6 @@ export function localJson(reqs: Dict[], deck: { name: string; notes: Record<stri
           translateX: aa * bx + ac * by + ax, translateY: ab * bx + ad * by + ay, unit: "PT" };
       }
     }
-    else if (k === "updateImageProperties") merge(els.get(o)![0].image.imageProperties ??= {}, v.imageProperties, v.fields);
     else if (k === "updateShapeProperties") merge(els.get(o)![0].shape.shapeProperties, v.shapeProperties, v.fields);
     else if (k === "updateLineProperties") merge(els.get(o)![0].line.lineProperties, v.lineProperties, v.fields);
     else if (k === "updatePageProperties") merge(els.get(o)![0].pageProperties, v.pageProperties, v.fields);

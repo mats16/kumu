@@ -1,6 +1,7 @@
 // Google と Scene の境界で、指定した組版と幾何を落とさない。
 import { expect, test } from "bun:test";
-import { Faces, pageLinkIndex, resolveTextLayout, type SceneDeck, type TextNode, type TextParagraph } from "@kumu/core/scene";
+import { KumuError } from "@kumu/core/errors";
+import { Faces, pageLinkIndex, resolveTextLayout, type SceneDeck, type SceneNode, type SceneTransform, type TableNode, type TextNode, type TextParagraph } from "@kumu/core/scene";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
 import { rasterPixels } from "@kumu/slides-render/raster";
@@ -35,7 +36,7 @@ test("100% 未満と段落ごとの行間を、本文と表セルの Google 出�
   expect(spacing(only80.slides[0].pageElements.find((e: Dict) => e.shape).shape.text)).toEqual([80]);
 });
 
-test("Google の非対称 crop を画素に反映し、再エンコードでも切り抜きを保つ", async () => {
+test("Google の非対称 crop は画素に反映し、書き戻す前に読み取り専用の制約を伝える", async () => {
   const source = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100"><path fill="red" d="M0 0h100v100H0z"/><path fill="lime" d="M100 0h200v100H100z"/><path fill="blue" d="M300 0h100v100H300z"/></svg>';
   const ref = `data:image/svg+xml;base64,${Buffer.from(source).toString("base64")}`;
   for (const left of [0.25, -0.25]) {
@@ -43,13 +44,48 @@ test("Google の非対称 crop を画素に反映し、再エンコードでも�
       image: { contentUrl: ref, imageProperties: { cropProperties: { leftOffset: left, rightOffset: left < 0 ? 0.25 : 0 } } } }]);
     const scene = fromGooglePresentation(p);
     const croppedCover: SceneDeck = { ...scene, pages: [{ ...scene.pages[0]!, nodes: scene.pages[0]!.nodes.map((n) => n.kind === "image" ? { ...n, fit: "cover", aspectRatio: 4 } : n) }] };
-    expect(encodeGoogleSlides(resolveTextLayout(croppedCover, new Faces([])), { run: "crop" }).imageRatios).toEqual({});
+    expect(() => encodeGoogleSlides(resolveTextLayout(croppedCover, new Faces([])), { run: "crop" })).toThrow("元画像を切り抜いたファイル");
     const draw = async (s: SceneDeck) => rasterPixels(renderScenePageToSvg(s, 0, { resolveImage: () => ref }), { size: [200, 150], fonts: [] });
-    const px = await draw(scene), back = await draw(fromGooglePresentation(roundTrip(scene)));
-    expect(Buffer.compare(Buffer.from(back.rgba), Buffer.from(px.rgba))).toBe(0);
+    const px = await draw(scene);
+    expect(() => encodeGoogleSlides(resolveTextLayout(scene, new Faces([])))).toThrow(KumuError);
     const at = (x: number) => [...px.rgba.slice((50 * 200 + x) * 4, (50 * 200 + x) * 4 + 3)];
     expect(at(10)).toEqual(left > 0 ? [0, 255, 0] : [255, 255, 255]);
     expect(at(140)).toEqual(left > 0 ? [0, 0, 255] : [0, 255, 0]);
+  }
+});
+
+test("切り抜きのない画像と 0 の crop メタデータは、読み取り専用の要求を出さない", () => {
+  for (const cropProperties of [undefined, {}, { leftOffset: 0, rightOffset: 0, topOffset: 0, bottomOffset: 0 }]) {
+    const scene = fromGooglePresentation(presentation([{ objectId: "image", size: size(150, 100), transform: { scaleX: 1, scaleY: 1, unit: "PT" },
+      image: { contentUrl: "https://example.com/image.png", imageProperties: { cropProperties } } }]));
+    const e = encodeGoogleSlides(resolveTextLayout(scene, new Faces([])));
+    expect(e.requests.filter((r) => r.createImage)).toHaveLength(1);
+    expect(JSON.stringify(e.requests)).not.toContain("cropProperties");
+    expect(e.requests.some((r) => r.updateImageProperties)).toBe(false);
+  }
+});
+
+test("Google に書けない表の変形・グループ化と、入れ子の切り抜きを要求生成前に止める", () => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  const table: TableNode<"resolved"> = { kind: "table", id: "table", rect: { x: 0, y: 0, w: 40, h: 20 }, colWidths: [40], rowHeights: [20], minRowHeights: [20], cells: [] };
+  const sceneOf = (node: SceneNode<"resolved">): SceneDeck<"resolved"> => ({ ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] });
+  for (const transform of [[0, 1, -1, 0, 0, 0], [1, 0, 0.5, 1, 0, 0], [-1, 0, 0, 1, 0, 0], [2, 0, 0, 2, 0, 0]] as const) {
+    expect(() => encodeGoogleSlides(sceneOf({ ...table, transform }))).toThrow("平行移動だけ");
+  }
+  const moved = encodeGoogleSlides(sceneOf({ ...table, transform: [1, 0, 0, 1, 10, 20] }));
+  expect(moved.requests.filter((r) => r.updatePageElementTransform).map((r) => r.updatePageElementTransform.transform)).toEqual([
+    { scaleX: 1, shearY: 0, shearX: 0, scaleY: 1, translateX: 10, translateY: 20, unit: "PT" },
+  ]);
+  for (const transform of [undefined, [0, 1, -1, 0, 0, 0] as SceneTransform]) {
+    expect(() => encodeGoogleSlides(sceneOf({ kind: "group", id: "outer", transform, children: [{ kind: "group", id: "inner", children: [table] }] }))).toThrow("グループの外");
+  }
+  const origin = { file: "/imported.json", pointer: "/image" };
+  const cropped = sceneOf({ kind: "group", id: "group", children: [{ kind: "image", id: "crop", rect: table.rect, ref: "https://example.com/image.png", crop: { bottom: 0.2 }, origin }] });
+  const page = cropped.pages[0]!;
+  for (const key of ["nodes", "backgroundNodes", "overlayNodes"] as const) {
+    const scene: SceneDeck<"resolved"> = { ...cropped, pages: [{ ...page, nodes: [], [key]: page.nodes }] };
+    try { encodeGoogleSlides(scene); throw new Error("止まらなかった"); }
+    catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); }
   }
 });
 
@@ -133,7 +169,9 @@ test("画像・表・線も、回転を保持して同じ位置に描く", async
     const scene = fromGooglePresentation(presentation([{ objectId: "element", size: size(40, isLine ? 0 : 20), transform: {
       scaleX: 0, shearY: 1, shearX: -1, scaleY: 0, translateX: 150, translateY: 20, unit: "PT",
     }, ...content }]));
-    for (const s of [scene, fromGooglePresentation(roundTrip(scene))]) {
+    const isTable = "table" in content;
+    if (isTable) expect(() => encodeGoogleSlides(resolveTextLayout(scene, new Faces([])))).toThrow("表を画像に置き換える");
+    for (const s of isTable ? [scene] : [scene, fromGooglePresentation(roundTrip(scene))]) {
       const px = await rasterPixels(renderScenePageToSvg(s, 0, { resolveImage: () => ref }), { size: [200, 150], fonts: [] });
       const at = (x: number, y: number) => [...px.rgba.slice((y * 200 + x) * 4, (y * 200 + x) * 4 + 3)];
       expect({ kind: Object.keys(content)[0], roundtrip: s !== scene, pixel: at(isLine ? 150 : 140, 40) }).toEqual({ kind: Object.keys(content)[0], roundtrip: s !== scene, pixel: [255, 0, 0] });

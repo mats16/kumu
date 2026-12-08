@@ -8,6 +8,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { main } from "../src/docs.ts";
 import { imageSize } from "@kumu/docs-core/images";
+import { compileDocument } from "@kumu/docs-core/compile-document";
+import { nodeFs } from "@kumu/core/fs-node";
+import { documentPreview } from "../src/document-preview.ts";
 
 const quiet = async (fn: () => Promise<number>) => {
   const out: string[] = [], write = process.stdout.write;
@@ -41,6 +44,36 @@ test("Docs は Google 認証や composer なしで WebP・変更差分・単一 
 
 test("Docs の出力指定の誤りは原稿を読む前に止める", async () => {
   for (const args of [["render", "/missing.json"], ["render", "/missing.json", "--out", "a", "--base64"], ["render", "/missing.json", "--changed", "--base64"], ["html", "/missing.json"]]) await expect(main(args)).rejects.toThrow("--out");
+});
+
+test("プレビューは同じ URL の寸法と画素を一度の取得でそろえ、次の描画では失敗も取り直す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-images-")), file = join(dir, "doc.json"), counts = new Map<string, number>();
+  let failed = true;
+  const png = Buffer.alloc(24); png.write("PNG", 1); png.writeUInt32BE(200, 16); png.writeUInt32BE(100, 20);
+  const server = Bun.serve({ port: 0, fetch(req) {
+    const path = new URL(req.url).pathname;
+    counts.set(path, (counts.get(path) ?? 0) + 1);
+    return failed && path === "/retry.png" ? new Response("unavailable", { status: 503 }) : new Response(png, { headers: { "content-type": "image/png; charset=binary" } });
+  } });
+  const url = `http://127.0.0.1:${server.port}/image.png`, retry = `http://127.0.0.1:${server.port}/retry.png`;
+  try {
+    writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", cover: { lines: ["題"], logo: url }, body: ["body.md"] }));
+    writeFileSync(join(dir, "body.md"), `![図](${url})\n\n![同じ図](${url})\n\n![再試行](${retry})\n\n![同じ再試行](${retry})\n`);
+    const doc = compileDocument(file, { fs: nodeFs() }), warnings: string[] = [];
+    const first = await documentPreview(doc, { warn: (w) => warnings.push(w.message) });
+    expect(counts.get("/image.png")).toBe(1); expect(counts.get("/retry.png")).toBe(1);
+    expect(first.resolveImage(url)).toBe(`data:image/png;base64,${png.toString("base64")}`);
+    expect(first.resolveImage(retry)).toBeNull(); expect(warnings).toHaveLength(2);
+    const images = first.scene.pages.flatMap((p) => p.nodes).filter((n) => n.kind === "image");
+    expect(images).toHaveLength(3);
+    for (const n of images) expect(n.rect.w / n.rect.h).toBeCloseTo(2);
+    failed = false; png.writeUInt32BE(400, 20);
+    const second = await documentPreview(doc);
+    expect(counts.get("/image.png")).toBe(2); expect(counts.get("/retry.png")).toBe(2);
+    expect(second.resolveImage(url)).toBe(`data:image/png;base64,${png.toString("base64")}`);
+    expect(second.resolveImage(retry)).toBe(second.resolveImage(url));
+    for (const n of second.scene.pages.flatMap((p) => p.nodes).filter((n) => n.kind === "image")) expect(n.rect.w / n.rect.h).toBeCloseTo(.5);
+  } finally { server.stop(true); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("serve は欠落画像の追加・削除・再配置から復帰し、本文保存でも Viewer を更新する", async () => {

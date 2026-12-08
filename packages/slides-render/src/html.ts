@@ -66,12 +66,12 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml" };
 
 /** SceneDeck が参照するローカル画像と URL（Iconify PNG 含む）を data: URL に解決する。 */
-export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }): Promise<ResolveImage> {
+export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch): Promise<ResolveImage> {
   const map = new Map<string, string>();
   await Promise.all([...sceneImageRefs(deck)].map(async (ref) => {
     try {
       if (/^https?:\/\//.test(ref)) {
-        const r = await fetch(ref);
+        const r = await fetchImage(ref, { signal: AbortSignal.timeout(10_000) });
         if (r.ok) map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`);
       } else {
         const data = fs.readBytes(ref);

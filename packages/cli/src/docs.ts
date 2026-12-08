@@ -109,6 +109,7 @@ function parse(argv: string[]): Args {
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
 const mdOpts = (a: Args): CompileDocumentOptions => ({ fs: nodeFs(), themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
+const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(resolve(file))) });
 const copyright = (a: Args) => one(a, "--copyright") ?? "";
 const say = (s: string) => process.stdout.write(s + "\n");
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}\n`));
@@ -242,7 +243,7 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   writeFileSync(join(out, "document.json"), JSON.stringify(doc));
   writeFileSync(join(out, "text.md"), textOf(doc));
   say(doc.title + "\n");
-  const md = existsSync(mdPath) ? compileDocument(mdPath, { ...mdOpts(a), renderDiagram: diagramPath }) : null;
+  const md = existsSync(mdPath) ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
   const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.json のテーマではない）
   let hard = lint(a, doc, md, font, mono) > 0;
   for (const f of readdirSync(out)) if (/^p-\d+\.png$/.test(f)) rmSync(join(out, f));
@@ -275,7 +276,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   const mdPath = (i: number) => resolve(pos[i] ?? "doc.json");
   const load = (p: string) => {
     if (!existsSync(p)) throw new KumuError(`${p} がない。資料の doc.json を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu-docs init <テンプレートの doc.json>）`);
-    const d = compileDocument(p, { ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(p)) });
+    const d = compileDocument(p, renderedOpts(a, p));
     warn(d);
     return d;
   };
@@ -287,7 +288,8 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     return init(pos[0]!, resolve(out), a), 0;
   }
   if (cmd === "lint" && pos.length === 1) {
-    const d = compileDocument(pos[0]!, { ...mdOpts(a), renderDiagram: diagramPath });
+    const document = one(a, "--document");
+    const d = compileDocument(pos[0]!, document ? renderedOpts(a, pos[0]!) : { ...mdOpts(a), renderDiagram: diagramPath });
     const r = lintDocument(d);
     const imageSizes = await resolveImageSizes(d, nodeFs(), (warning) => r.diagnostics.push({ rule: warning.rule!, severity: "warn", label: RULES[warning.rule!]!.label, message: warning.message, origin: warning.origin }), async () => { throw new Error("オフライン点検では外部画像を取得しない"); });
     r.diagnostics.push(...lintDocumentLayout(paginateDocument(d, undefined, imageSizes), { tb: d.theme.marginTb * 72 / 25.4, lr: d.theme.marginLr * 72 / 25.4 }));
@@ -296,7 +298,6 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       const [hard, soft] = conform(d, compileDocument(tpl, { ...mdOpts(a), applyTheme: false }));
       for (const [xs, severity] of [[hard, "error"], [soft, "warn"]] as const) for (const message of xs) r.diagnostics.push({ rule: "doc/template", severity, label: "テンプレートとの違い", message });
     }
-    const document = one(a, "--document");
     if (document) {
       const doc = existsSync(document) ? JSON.parse(readFileSync(document, "utf8")) : await client.request("GET", `${DOCS}/${fileId(document)}`);
       r.diagnostics.push(...lintGoogle(doc, { font: d.theme.font, mono: d.theme.mono, themePages: themePages(a) }));
@@ -324,7 +325,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     const pages = rawPages?.split(",").map(Number);
     const preview = async (reads?: Set<string>) => {
       const fs = reads ? trackingFs(nodeFs(), reads) : nodeFs();
-      const d = compileDocument(file, { ...mdOpts(a), fs, renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(file)) });
+      const d = compileDocument(file, { ...renderedOpts(a, file), fs });
       for (const f of d.readFiles) reads?.add(f);
       warn(d);
       return documentPreview(d, { copyright: copyright(a), fontsDir: one(a, "--fonts"), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });

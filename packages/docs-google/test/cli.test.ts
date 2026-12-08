@@ -1,7 +1,7 @@
 // 文書の入口・引数・Google 書き込み前の検証。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main as kumu } from "@kumu/cli";
@@ -144,11 +144,12 @@ test("init は本文から親フォルダへ戻るテンプレート内の画像
   expect(copied.blocks.filter((b) => b.kind === "image").map((b) => b.src)).toEqual(["logo.gif", "https://example.com/figure.gif"]);
 });
 
-test("check は Mermaid の既存キャッシュから自然幅を復元し、外部コマンドなしで照合する", async () => {
+test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) => ({ mode, cached }))))("Google 照合は Mermaid の実幅を使う（%j）", async ({ mode, cached }) => {
   const dir = work(), file = join(dir, "doc.json"), code = "flowchart LR; A --> B", t = defaultTheme();
   writeDocument(file, { name: "題" }, "```mermaid\n" + code + "\n```\n");
-  const cached = diagramPath(code, t), png = Buffer.alloc(24);
-  png.writeUInt32BE(600, 16); mkdirSync(join(dir, "mermaid")); writeFileSync(join(dir, cached), png);
+  const image = join(dir, diagramPath(code, t)), png = Buffer.alloc(24), log = join(dir, "npx.log");
+  png.write("PNG", 1); png.writeUInt32BE(600, 16); png.writeUInt32BE(240, 20);
+  if (cached) { mkdirSync(join(dir, "mermaid")); writeFileSync(image, png); }
   const doc = {
     title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
     namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
@@ -156,11 +157,25 @@ test("check は Mermaid の既存キャッシュから自然幅を復元し、�
     inlineObjects: { image: { inlineObjectProperties: { embeddedObject: { size: { width: pt(150) } } } } },
   };
   const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
-  const old = process.env.PATH; process.env.PATH = "";
+  const saved = join(dir, "google.json"); writeFileSync(saved, JSON.stringify(doc));
+  const args = mode === "check" ? ["check", "id", file, "--out", join(dir, "check")] : ["lint", file, "--document", mode === "file" ? saved : "id"];
+  const old = process.env.PATH; process.env.PATH = dir;
   try {
-    const [result, output] = await quiet(() => main(["check", "id", file, "--out", join(dir, "check")], api.client));
+    if (!cached) {
+      const [status, offline] = await quiet(() => main(["lint", file, "--brief"], api.client));
+      expect(status).toBe(0); expect(offline).toContain("doc/diagram-unrendered");
+      expect(existsSync(image)).toBe(false);
+      await expect(quiet(() => main(args, api.client))).rejects.toThrow("Node.js が要る");
+      expect(existsSync(image)).toBe(false);
+      writeFileSync(join(dir, "npx"), `#!${process.execPath}\nconst fs = require("node:fs"); fs.appendFileSync(${JSON.stringify(log)}, "rendered\\n"); fs.writeFileSync(process.argv[process.argv.indexOf("-o") + 1], Buffer.from(${JSON.stringify(png.toString("base64"))}, "base64"));\n`);
+      chmodSync(join(dir, "npx"), 0o755);
+    }
+    const [result, output] = await quiet(() => main(args, api.client));
     expect(result).toBe(0);
-    expect(output).toContain("doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: 0");
+    if (mode === "check") expect(output).toContain("doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: 0");
+    else expect(JSON.parse(output).diagnostics.filter((d: any) => ["doc/fidelity", "doc/diagram-unrendered"].includes(d.rule))).toEqual([]);
+    expect(readFileSync(image)).toEqual(png);
+    expect(cached ? existsSync(log) : readFileSync(log, "utf8")).toBe(cached ? false : "rendered\n");
   } finally { process.env.PATH = old; }
 });
 

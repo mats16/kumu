@@ -30,31 +30,38 @@ export async function servePreview(options: { file: string; port?: number; open?
     });
     watching.set(dir, { watcher, id, recursive });
   };
-  const dependencies = (): void => {
+  const dependencies = (paths: Iterable<string>): void => {
     // リンクの付け替えと実体の編集の両方を拾う。まだない参照先は、書いたパスのまま見張る。
-    for (const p of [...read]) {
-      try { read.add(realpathSync.native(p)); } catch { /* 欠落・不正な参照先も修復を待つ */ }
-    }
-    for (const p of read) {
-      const r = relative(root, p);
-      if (r.startsWith(".." + sep) || isAbsolute(r)) {
-        const dir = dirname(p);
-        look(dir, false);
-        // フォルダ入れ替え用の補助監視に権限がなくても、読める src の表示・監視は続ける
-        try { look(dirname(dir), false); } catch { /* 補助監視は任意 */ }
+    for (const path of [...paths]) {
+      const refs = new Set([path]);
+      try { refs.add(realpathSync.native(path)); } catch { /* 欠落・不正な参照先も修復を待つ */ }
+      for (const p of refs) {
+        read.add(p);
+        const r = relative(root, p);
+        if (r.startsWith(".." + sep) || isAbsolute(r)) {
+          const dir = dirname(p);
+          look(dir, false);
+          // フォルダ入れ替え用の補助監視に権限がなくても、読める src の表示・監視は続ける
+          try { look(dirname(dir), false); } catch { /* 補助監視は任意 */ }
+        }
       }
     }
   };
   const make = serializedRebuild(async () => {
-    const attempted = new Set<string>();
+    // 非同期の描画を待つ間にも保存されるので、読み始める時点で監視する。
+    const attempted = new class extends Set<string> {
+      override add(p: string): this {
+        if (!this.has(p)) { super.add(p); dependencies([p]); }
+        return this;
+      }
+    }();
     try {
       page = (await options.build(attempted)).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
-      read = attempted;
-      dependencies();
+      read = new Set(attempted);
+      dependencies(read);
       error = "";
     } catch (e) {
-      for (const p of attempted) read.add(p);
-      dependencies();
+      dependencies(read);
       error = (e as Error).message;
     }
     for (const c of clients) c.write("data: reload\n\n");

@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { KumuError } from "@kumu/core/errors";
-import { serializedRebuild } from "@kumu/slides-google/rebuild";
+import { serializedRebuild } from "./rebuild.ts";
 
 export async function servePreview(options: { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string> }): Promise<void> {
   const port = options.port ?? 8080;

@@ -46,7 +46,7 @@ PyPI の wheel は macOS arm64・Linux x64・arm64（glibc）向け。rc は Tes
 
 ## 使い方
 
-kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・公開の手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。
+kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・公開の手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
 
 | スキル | 使うとき |
 |---|---|

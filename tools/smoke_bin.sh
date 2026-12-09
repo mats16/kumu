@@ -16,6 +16,9 @@ if bare sh -c 'command -v node || command -v bun' >/dev/null; then echo "注意:
 
 v=$(bare "$bin" --version)
 [ -z "$want" ] || [ "$v" = "$want" ] || { echo "版が $v（期待は $want）" >&2; exit 1; }
+bare "$bin" skills --out "$d/skills" > /dev/null
+[ -s "$d/skills/kumu-slides/SKILL.md" ] && [ -s "$d/skills/kumu-docs/SKILL.md" ] && [ -s "$d/skills/kumu-slides-composers/SKILL.md" ]
+bare "$bin" doctor --brief --fonts "$fonts" > /dev/null
 bare "$bin" schema > "$d/schema.json"
 bare "$bin" lint "$cover" --copyright "Binary smoke" > /dev/null
 bare "$bin" requests "$cover" --copyright "Binary smoke" | grep -q "Binary smoke"

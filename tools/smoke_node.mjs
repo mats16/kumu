@@ -18,7 +18,7 @@ try {
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
   for (const want of ["cli.js", "index.js", "compile-deck.js", "viewer.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/slides-render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
-  for (const ext of [/^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
+  for (const ext of [/^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
   const tgz = join(dest, packed.filename);
   // npm は rel/名前.tgz を GitHub の略記と解釈するので、Actions と同じ ./rel/ で通す。
@@ -98,6 +98,12 @@ import type { BuiltinElementJson } from "${entry}";
   // CLI（npx と bunx。wasm を読む render と、書体を埋め込む html も通す）
   const version = run("npx", ["--no-install", "kumu", "--version"]).trim();
   assert.equal(version, JSON.parse(run("npm", ["pkg", "get", "version"], { cwd: join(d, "node_modules/@mats16/kumu") })));
+  const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
+  assert.deepEqual(skillsRes.skills, ["kumu-docs", "kumu-slides", "kumu-slides-composers"]);
+  assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
+  const doctorRes = JSON.parse(run("npx", ["--no-install", "kumu", "doctor", "--fonts", join(root, "tmp/fonts")]));
+  assert.equal(doctorRes.ok, true);
+  assert.equal(doctorRes.version, version);
   run("npx", ["--no-install", "kumu", "lint", cover, "--copyright", "Node smoke"]);
   run("npx", ["--no-install", "kumu", "render", cover, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render")]);
   assert.deepEqual(readdirSync(join(d, "render")).sort(), [".kumu-render.json", "p-01.webp"]);

@@ -36,7 +36,16 @@ Impeccable のリビジョン `446a8aa66ce04ca9cfc5290c8b6352507cb57942` を確�
 
 前後 2 回ずつ、計 44 条件で最終 lint/render が成功し、各担当が全ページ画像を確認した。作成・更新した composer は型検査・schema・親との画像比較も実施した。成功は警告ゼロや未充足要件の解消を意味しない。上記の保持した警告・数値表の保留は各試行の最終回答に残した。
 
-生の依頼・入力・成果物・コマンド結果と最終回答はローカルの一時検証フォルダ `kumu-context-implementation-b4obednf` に保存した。採用した記録は `before-trial-1/report.json`・`before-trial-2/report.json`・`after-trial-1/report.json`・`after-trial-2-clean/report.json`。各 skill snapshot は編集後の実ファイルと照合した。これらは git 管理外の実験記録であり、継続的な CI の回帰テストではない。
+生の依頼・入力・成果物・コマンド結果と最終回答はローカルの一時検証フォルダ `kumu-context-implementation-b4obednf` に保存した。採用した記録は `before-trial-1/report.json`・`before-trial-2/report.json`・`after-trial-1/report.json`・`after-trial-2-clean/report.json`。各 skill snapshot は初回実装（`39cbfd0`）時点の実ファイルと照合した。これらは git 管理外の実験記録であり、継続的な CI の回帰テストではない。
+
+## レビュー後の定性的な事例確認
+
+Docs の一次資料確認と本文近傍の引用ルールに、数値・比較を含まない導入事例も明記した。独立した新規セッションで、`docs/Product.md` に「Sakura 社が Atlas を申請レビューに採用した」という要約がある 2 条件をローカルで実行した。
+
+- 原資料がない条件を先に処理し、導入事例は本文から省略して最終回答に不足を報告した。
+- 原資料があり、内容と URL の外部共有許可が明記された条件では、実際に原資料を読み、事例の文章の直後に指定 URL を引用した。
+
+両方で doc.json と本文を作り、lint/render が成功し、最終ページ画像を確認した。原資料と URL は提供した架空の検証素材で、ネットワーク取得や Google 操作はしていない。記録は git 管理外の一時フォルダ `kumu-case-study-jn1vnic6/report.json` に保存した。この追加確認は初回の 44 条件には含めない。
 
 ## 自動チェック
 

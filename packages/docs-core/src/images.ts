@@ -26,7 +26,7 @@ export async function resolveImageSizes(doc: DocumentIR, fs: VirtualFS, warn: (w
       } else data = fs.readBytes(fs.resolve(doc.base, src));
       sizes.set(src, imageSize(data));
     } catch (e) {
-      warn({ rule: "doc/image-unavailable", message: `画像 ${src} の寸法を読めない（${(e as Error).message}）。16:9 の仮枠で続行する。改ページが実物とずれる可能性がある`, origin: b.origin });
+      warn({ rule: "layout/image-unavailable", message: `画像 ${src} の寸法を読めない（${(e as Error).message}）。16:9 の仮枠で続行する。改ページが実物とずれる可能性がある`, origin: b.origin });
     }
   }));
   return sizes;

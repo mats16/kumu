@@ -101,7 +101,7 @@ test("最小縦切り（page + text + box）が全バックエンドを貫通し
   expect(svg).toContain('data-kumu-path="/body/2"');
 
   // 3. Lint（CLI の index.html と同じ経路）
-  const ds = await sceneDiagnostics(await loadDeck(page, OPTS), [], OPTS.copyright);
+  const { diagnostics: ds } = await sceneDiagnostics(await loadDeck(page, OPTS), [], OPTS.copyright);
   expect(ds.filter((d) => d.severity === "error")).toEqual([]);
 
   // 4. Google Slides Encoder バックエンド & 契約 2（正規化要求の完全一致）
@@ -129,8 +129,8 @@ test("点検の指摘は node.origin から正確な pointer を返す", async (
       { type: "text", text: "TODO 置き換え忘れ", fontSize: 9 },
     ],
   };
-  const ds = await sceneDiagnostics(await loadDeck(badPage, OPTS), [], OPTS.copyright);
-  const leftover = ds.find((d) => d.rule === "json/leftover");
+  const { diagnostics: ds } = await sceneDiagnostics(await loadDeck(badPage, OPTS), [], OPTS.copyright);
+  const leftover = ds.find((d) => d.rule === "text/leftover");
   const minSize = ds.find((d) => d.rule === "layout/min-size");
   expect(leftover?.origin?.pointer).toBe("/body/0");
   expect(leftover?.path).toBe("/body/0");

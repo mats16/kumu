@@ -6,6 +6,7 @@ import { KumuError } from "@kumu/core/errors";
 import { png } from "@kumu/core/icons";
 import { imageSize } from "@kumu/core/image";
 import { roundHalfEven } from "@kumu/core/py";
+import type { Suppression } from "@kumu/core/suppress";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 
 export type RunStyle = { bold?: true; red?: true; code?: true; link?: { url: string } };
@@ -36,6 +37,8 @@ export interface DocumentIR {
   readonly lang: string;
   readonly base: string;
   readonly meta: DocumentMeta;
+  readonly suppress?: readonly Suppression[];
+  readonly manifestFile?: string;
   readonly blocks: readonly DocBlock[];
   readonly warnings: readonly DocumentWarning[];
   readonly readFiles: readonly string[];
@@ -97,6 +100,8 @@ export class Doc implements DocumentIR {
   readonly format = "kumu-doc/1";
   themeName = "standard";
   readFiles: string[] = [];
+  suppress?: readonly Suppression[];
+  manifestFile?: string;
   origin?: SourceOrigin;
   imageBase?: string;
   fileStart = 0;
@@ -220,7 +225,7 @@ export class Doc implements DocumentIR {
     if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("図の幅は、0 より大きい有限の数にする");
     const path = this.o.renderDiagram?.(code, this.theme) ?? "";
     if (!path || !this.fs.exists(this.path(path))) {
-      this.warn("mermaid の図が未描画のため文字サイズ・幅の点検を省いた。kumu render または kumu build で描画したあとに再点検する", "doc/diagram-unrendered");
+      this.warn("mermaid の図が未描画のため文字サイズ・幅の点検を省いた。kumu render または kumu build で描画したあとに再点検する", "build/diagram-unrendered");
       if (caption) caption = (this.lang === "ja" ? `図 ${++this.fig}　` : `Figure ${++this.fig}. `) + caption;
       this.add({ kind: "image", src: path, caption, widthMm: Math.min((width ?? 120) * this.theme.scale, this.theme.textMm), diagram: true });
       return;

@@ -3,20 +3,20 @@
 // 描くのは kumu/viewer（createRenderer・mountViewer）。wasm（resvg・WebP）・Google API・lint は入れない。
 import { KumuError } from "@kumu/core/errors";
 import { rootOrigin } from "@kumu/core/origin";
-import { SCENE_FORMAT, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";
+import { SCENE_FORMAT, type SceneDeck, type SceneDiagnostic, type SceneSuppressedDiagnostic } from "@kumu/core/scene";
 import { compileToSceneDetailed, type DeckInput, type LoadOptions } from "./layout/compile-scene.ts";
 import { FileInputError, memoryFs, overlayFs, trackingFs, type VirtualFS } from "@kumu/core/fs";
 
 export { memoryFs, overlayFs, SCENE_FORMAT, trackingFs };
-export type { DeckInput, SceneDeck, SceneDiagnostic, VirtualFS };
+export type { DeckInput, SceneDeck, SceneDiagnostic, SceneSuppressedDiagnostic, VirtualFS };
 export type Diagnostic = SceneDiagnostic;
 export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "./composer.ts";
 
 export type CompileOptions = Omit<LoadOptions, "run">;
 export type CompileResult = {
-  /** 組んだデッキ（SceneDeck<"estimated"> IR）。組めなければ null（diagnostics に json/spec の指摘がある） */
+  /** 組んだデッキ（SceneDeck<"estimated"> IR）。組めなければ null（diagnostics に build/spec-error の指摘がある） */
   scene: SceneDeck<"estimated"> | null;
-  /** 形の誤り（json/spec）と組むときの警告（json/build）。AST の origin から直接 path・file を付ける */
+  /** 形の誤り（build/spec-error）と組むときの警告（build/warning）。AST の origin から直接 path・file を付ける */
   diagnostics: SceneDiagnostic[];
 };
 
@@ -43,7 +43,7 @@ export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<
     if (e instanceof FileInputError) {
       return {
         scene: null,
-        diagnostics: [{ rule: "json/spec", layer: "json", severity: "error", page: 0, message, where: e.where, file: e.file, path: "", origin: e.origin }],
+        diagnostics: [{ rule: "build/spec-error", layer: "json", severity: "error", page: 0, message, where: e.where, file: e.file, path: "", origin: e.origin }],
       };
     }
     const origin = e instanceof KumuError ? e.origin : undefined;
@@ -52,7 +52,7 @@ export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<
     const at = message.indexOf(": ");
     return {
       scene: null,
-      diagnostics: [enrichDiagnostic({ rule: "json/spec", layer: "json", severity: "error", page: 0, message, ...(at > 0 ? { where: message.slice(0, at) } : {}), ...(origin ? { origin } : {}) })],
+      diagnostics: [enrichDiagnostic({ rule: "build/spec-error", layer: "json", severity: "error", page: 0, message, ...(at > 0 ? { where: message.slice(0, at) } : {}), ...(origin ? { origin } : {}) })],
     };
   }
 }

@@ -199,51 +199,51 @@ describe("lint", () => {
 
   test("わざと欠陥を入れた文書で、規則がそれぞれ拾う", () => {
     const r = lintDoc(mk(content));
-    for (const k of ["doc/head-skip", "doc/head-deep", "doc/only-child", "doc/empty-head", "doc/mixed-style", "doc/no-source", "doc/empty-paras", "doc/min-size", "doc/font",
-      "doc/no-table-title", "doc/no-figure-title", "doc/wide-figure", "doc/title-about", "doc/no-summary", "doc/summary-end", "doc/head-dup", "doc/bold-head",
-      "doc/colon-end", "doc/one-item", "doc/bullet-period", "doc/bold-colon", "doc/utm-link", "doc/feed-link"]) expect(rules(r)).toContain(k);
-    expect(count(r, "doc/mixed-style")).toBe(1);
-    expect(rules(r)).not.toContain("doc/not-a4");
-    expect(rules(r)).not.toContain("doc/line-chars");
-    expect(RULES["doc/min-size"]!.severity).toBe("warn"); // 小さい字は要確認。表の中・注などで小さくてよいことがある
+    for (const k of ["structure/head-skip", "structure/head-deep", "structure/only-child", "structure/empty-head", "text/mixed-style", "ref/no-source", "structure/empty-paras", "layout/min-size", "layout/font",
+      "structure/no-table-title", "structure/no-figure-title", "layout/wide-figure", "structure/title-about", "structure/no-summary", "structure/summary-end", "structure/head-dup", "structure/bold-head",
+      "text/colon-end", "structure/one-item", "structure/bullet-period", "text/bold-colon", "ref/utm-link", "ref/feed-link"]) expect(rules(r)).toContain(k);
+    expect(count(r, "text/mixed-style")).toBe(1);
+    expect(rules(r)).not.toContain("layout/not-a4");
+    expect(rules(r)).not.toContain("layout/line-chars");
+    expect(RULES["layout/min-size"]!.severity).toBe("warn"); // 小さい字は要確認。表の中・注などで小さくてよいことがある
     expect(r.outline[0]).toBe("H1 1. 背景");
   });
 
   test("見出しの句点と「ください」", () => {
     const r = lintDoc(mk([gp("要旨", "HEADING_1"), gp("本文です。"), gp("移行の順をご確認ください", "HEADING_1"), gp("本文です。"), gp("移行は夜間にする。", "HEADING_1"), gp("本文です。")]));
-    const hits = r.diagnostics.filter((x) => x.rule === "doc/head-polite" || x.rule === "doc/head-period");
-    expect(new Set(hits.map((x) => x.rule))).toEqual(new Set(["doc/head-polite", "doc/head-period"]));
+    const hits = r.diagnostics.filter((x) => x.rule === "structure/head-polite" || x.rule === "structure/head-period");
+    expect(new Set(hits.map((x) => x.rule))).toEqual(new Set(["structure/head-polite", "structure/head-period"]));
     expect(hits.some((x) => x.message.includes("要旨"))).toBe(false);
   });
 
   test("用紙とテーマの版面", () => {
     let r = lintDoc(mk(content, [595.28, 792], 40)); // A4 でも Letter でもない。1 行 49 字
-    expect(rules(r)).toContain("doc/not-a4");
-    expect(rules(r)).toContain("doc/line-chars");
+    expect(rules(r)).toContain("layout/not-a4");
+    expect(rules(r)).toContain("layout/line-chars");
     r = lintDoc(mk(content, [612, 792], 40)); // Letter も、テーマに書いていなければ A4 でない
-    expect(rules(r)).toContain("doc/not-a4");
+    expect(rules(r)).toContain("layout/not-a4");
     r = lintDoc(mk(content, [612, 792], 40), { themePages: [[612, 792]] }); // テーマの用紙と版面なので通す
-    expect(rules(r)).not.toContain("doc/not-a4");
-    expect(rules(r)).not.toContain("doc/line-chars");
+    expect(rules(r)).not.toContain("layout/not-a4");
+    expect(rules(r)).not.toContain("layout/line-chars");
     r = lintDoc(mk(content, [595.28, 841.89], 40), { themePages: [[595.28, 841.89]] }); // A4 をテーマに書いても、1 行の字数は止めない
-    expect(rules(r)).toContain("doc/line-chars");
-    expect(rules(r)).not.toContain("doc/not-a4");
+    expect(rules(r)).toContain("layout/line-chars");
+    expect(rules(r)).not.toContain("layout/not-a4");
   });
 
   test("テンプレート・テーマの書体・表紙のロゴ", () => {
-    expect(rules(lintDoc(mk(content), { template: true }))).not.toContain("doc/no-summary"); // 節の順はテンプレートが決める
+    expect(rules(lintDoc(mk(content), { template: true }))).not.toContain("structure/no-summary"); // 節の順はテンプレートが決める
     const r = lintDoc(mk(content), { font: "Arial", mono: "IBM Plex Mono" });
-    const fonts = r.diagnostics.filter((x) => x.rule === "doc/font");
+    const fonts = r.diagnostics.filter((x) => x.rule === "layout/font");
     expect(fonts.length).toBeGreaterThan(0);
     expect(fonts.every((x) => x.message.includes(FONT) && !x.message.includes("Arial"))).toBe(true); // 既定の書体の段落を出し、テーマの書体の段落は通す
     const br = { paragraph: { elements: [{ pageBreak: {} }, run("\n")], paragraphStyle: {} } };
     const i = content.indexOf(img);
-    expect(rules(lintDoc(mk([...content.slice(0, i + 1), br, ...content.slice(i + 1)])))).not.toContain("doc/no-figure-title"); // すぐ後ろが改ページの図は表紙のロゴ
+    expect(rules(lintDoc(mk([...content.slice(0, i + 1), br, ...content.slice(i + 1)])))).not.toContain("structure/no-figure-title"); // すぐ後ろが改ページの図は表紙のロゴ
   });
 
   test("表記の決まりは段落ごと（スライドと同じ）", () => {
     const r = lintDoc(mk([gp("要旨", "HEADING_1"), gp("TODO を書く。シームレスに使える。")]));
-    expect(r.diagnostics.filter((x) => x.rule.startsWith("text/")).map((x) => [x.rule, x.severity])).toEqual([["text/leftover", "error"], ["text/empty-phrase", "warn"]]);
+    expect(r.diagnostics.filter((x) => ["text/leftover", "text/empty-phrase"].includes(x.rule)).map((x) => [x.rule, x.severity])).toEqual([["text/leftover", "error"], ["text/empty-phrase", "warn"]]);
   });
 
   test("組む前の Doc の表記を render で見る", () => {

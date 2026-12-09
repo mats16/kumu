@@ -3407,6 +3407,10 @@
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
     },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
     "pageLayout": {
      "type": "string",
      "description": "版面の名前（組み込みの page・image-left・image-right か、テーマの pageLayouts に書いた名前。既定は page）"
@@ -3597,6 +3601,10 @@
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
     },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
     "areas": {
      "type": "object",
      "propertyNames": {
@@ -3781,6 +3789,10 @@
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
     },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
     "areas": {
      "type": "object",
      "propertyNames": {
@@ -3928,6 +3940,10 @@
       "type": "string"
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
     }
    },
    "required": [
@@ -4100,6 +4116,10 @@
       "type": "string"
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
     },
     "pageLayout": {
      "type": "string",
@@ -4317,6 +4337,10 @@
       "type": "string"
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
     },
     "references": {
      "type": "object",
@@ -4926,6 +4950,85 @@
    },
    "required": [],
    "additionalProperties": false
+  },
+  "suppress": {
+   "type": "array",
+   "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。抑制した指摘は結果の suppressed に残る",
+   "items": {
+    "type": "object",
+    "required": [
+     "rule",
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "rule": {
+      "enum": [
+       "text/empty-phrase",
+       "text/hype",
+       "text/caps-label",
+       "text/ja-latin-space",
+       "text/punct-space",
+       "text/tbd",
+       "text/confidential",
+       "text/desu-masu",
+       "text/open-bracket",
+       "text/number-unit",
+       "structure/head-claims",
+       "structure/bullet-period",
+       "structure/no-cover",
+       "structure/no-divider",
+       "structure/short-chapter",
+       "ref/unbacked-number",
+       "ref/missing-fact-source",
+       "ref/weak-source",
+       "ref/unverified-fact",
+       "ref/sourceless-fact",
+       "ref/stale-source",
+       "ref/no-source",
+       "ref/source-link",
+       "ref/feed-link",
+       "layout/min-size",
+       "layout/contrast",
+       "layout/box-padding",
+       "layout/arrow-mid",
+       "layout/axis-near",
+       "layout/text-overlap",
+       "layout/body-lines",
+       "layout/two-lines",
+       "layout/text-overflow",
+       "layout/off-page",
+       "layout/wrap-unverified",
+       "layout/text-on-image",
+       "build/warning",
+       "google/added-page",
+       "google/added-element",
+       "google/edited-text",
+       "google/placeholder",
+       "google/layout",
+       "google/theme-mark",
+       "layout/body-chars",
+       "structure/takeaway-repeat",
+       "structure/takeaway-overuse",
+       "layout/orphan-line",
+       "layout/mid-gap",
+       "layout/accent-overuse",
+       "layout/monotone-pages"
+      ],
+      "description": "抑制する warn 規則の ID"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "この例外を残す理由（必須）"
+     },
+     "match": {
+      "type": "string",
+      "minLength": 1,
+      "description": "任意。指摘の message または where に含まれる部分文字列で対象を絞る"
+     }
+    }
+   }
   },
   "themeInline": {
    "type": "object",

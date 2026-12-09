@@ -11,7 +11,7 @@ A **composer** assembles page JSON into built-in components and page chrome (`--
 kumu ships with two built-in composers:
 
 - `default` (the default when omitted): the standard rounded boxes, title-row kickers, and theme-slot badges.
-- `sharp`: an angular look — square boxes (`card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, `takeaway`), top-left corner kicker tabs paired with the preceding divider's chapter number (`"00"` before the first divider), and top-right corner badges. Silences `slides-visual-018`.
+- `sharp`: an angular look — square boxes (`card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, `takeaway`), top-left corner kicker tabs paired with the preceding divider's chapter number (`"00"` before the first divider), and top-right corner badges. Silences `square-box`.
 
 A custom composer (`composer.ts`) can `extends: "sharp"` (or `"default"`, or another composer) to override just a few component or page defaults and add team/company components. Because kumu runs `expand` before layout, measuring, placing, arrows, lint, and the match between Google Slides and local SVG work identically for built-in and custom composers.
 
@@ -120,7 +120,7 @@ npx kumu render 01-defaults.json --copyright "…" --composer sharp --out defaul
 - Fix every `severity: "error"`. Errors inside an element that `expand` made point at the page's element, and say where inside it: `p2.json.body[0]（panel を書き換えた部品の items[0]）（text）.fontSize: …`.
 - Open every image. Compare `defaults-custom` with `defaults-parent`: only the intended overrides should differ. The example extends `sharp`; compare with the actual parent of your module. Use a page containing only built-in components (`01-defaults.json`); pages with added components need the custom composer.
 - A standalone page does not inherit `deck.json`'s theme or preceding divider. Check page chrome and chapter numbers in the full specimen deck. A parent comparison of those needs a built-in-only deck with the same theme and divider order.
-- If a built-in warning contradicts the composer on purpose (square boxes and `slides-visual-018`), add its id to `quiet` (extending `"sharp"` inherits `slides-visual-018` automatically). Do not silence anything else.
+- If a built-in warning contradicts the composer on purpose (square boxes and `square-box`), add its id to `quiet` (extending `"sharp"` inherits `square-box` automatically). Do not silence anything else.
 
 ### 7. Hand it over
 

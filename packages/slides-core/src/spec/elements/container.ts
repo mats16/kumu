@@ -112,14 +112,14 @@ export function placeRow(sp: SpecPage, e: RowLike, x: number, y: number, w: numb
   if (rowsOf(e).some((r) => r.some((c) => c.type === "num" || c.type === "icon") && r.some((c) => c.type === "text" && !(truth(c.backgroundColor) || truth(c.borderColor)))))
     sp.warn(`${loc}（${kind}）: 番号かアイコンと文字を同じ行に並べた（${kind} は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする`);
   const [ws, gap] = widths(sp, e, w, loc);
-  if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("slides-visual-024")) { // 同じ形の列（slides-visual-024）
+  if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("unaligned-row")) { // 同じ形の列（unaligned-row）
     const cols = e.items!.filter((c) => c.type === "stack").map((c) => c.items.filter((t) => t.type !== "arrow"));
     const shapes = cols.map((c) => c.map((t) => t.type as string));
     if (cols.length === ws.length && ws.length > 1 && shapes[0]!.length > 1 && shapes.every((s) => s.join("\0") === shapes[0]!.join("\0"))) {
       const hs = cols.map((c, ci) => c.map((t) => sp.measure(t, sp.slotW(t, ws[ci]!), loc)));
       if (Array.from({ length: shapes[0]!.length - 1 }, (_, i) => i).some((i) => Math.max(...hs.map((hh) => hh[i]!)) - Math.min(...hs.map((hh) => hh[i]!)) > 0.03))
         sp.warn(`${loc}（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: ${cols.length}）に並べる`
-          + "（grid は行ごとに高さをそろえる。slides-visual-024、deck-design）");
+          + "（grid は行ごとに高さをそろえる。unaligned-row）");
     }
   }
   let wi = 0, cy = y, k = 0;

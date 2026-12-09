@@ -121,8 +121,8 @@ describe("版面とフッター", () => {
       const google = structuredClone(p), sid = p.slides[0].objectId, hash = "0123456789abcdef";
       google.slides[0].objectId = `remoteh${hash}`;
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "json/no-source")).toHaveLength(1);
-        expect(ds.filter((d) => d.rule === "json/confidential" && d.page === 1)).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "ref/no-source")).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "text/confidential" && d.page === 1)).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "layout/copyright-size")).toEqual([]);
       }
     }
@@ -132,7 +132,7 @@ describe("版面とフッター", () => {
     const l = await load([{ type: "page", title: "業績", body: [{ type: "text", text: "Revenue increased by 45%." }] }], { footer: { pageNumber: { y: 0.2 } } });
     const p = presentationOf(l), body = p.slides[0].pageElements.find((e: Dict) => JSON.stringify(e.shape?.text ?? {}).includes("Revenue"));
     body.transform.translateY = 0.3 * EMU;
-    expect((await lint(p, { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs })).filter((d) => d.rule === "json/no-source")).toHaveLength(1);
+    expect((await lint(p, { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs })).filter((d) => d.rule === "ref/no-source")).toHaveLength(1);
   });
 
   test("lint: 著作権表示と同じ行のキッカーにも出典と社外秘の点検をかける", async () => {
@@ -142,8 +142,8 @@ describe("版面とフッター", () => {
       const google = structuredClone(p), sid = p.slides[0].objectId, hash = "0123456789abcdef";
       google.slides[0].objectId = `remoteh${hash}`;
       for (const ds of [await lint(p, opts), await lint(p), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "json/no-source")).toHaveLength(1);
-        expect(ds.filter((d) => d.rule === "json/confidential" && d.page === 1)).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "ref/no-source")).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "text/confidential" && d.page === 1)).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "layout/copyright-size")).toEqual([]);
       }
     }
@@ -211,7 +211,7 @@ describe("版面とフッター", () => {
     expect(b.requests).toEqual(a.requests);
     const light = await load([{ ...COVER, variant: 2 }], theme);
     const ds = await lint(presentationOf(light), { pageLayouts: light.deck.pageLayouts, layoutDefs: light.deck.layoutDefs });
-    expect(ds.filter((d) => d.rule === "json/no-cover")).toEqual([]); // 明るい地の表紙も表紙と見る
+    expect(ds.filter((d) => d.rule === "structure/no-cover")).toEqual([]); // 明るい地の表紙も表紙と見る
     await expect(load([{ ...COVER, variant: 3 }], theme)).rejects.toThrow("表紙のパターン 3 がない（テーマの cover にあるのは 1（地: dark）, 2（地: light））");
     await expect(load([{ ...COVER, variant: 2 }])).rejects.toThrow("表紙のパターン 2 がない（テーマの cover にあるのは 1）");
   });
@@ -345,7 +345,7 @@ describe("本文のページの名前つきの版面と areas", () => {
       google.slides[0].objectId = `remoteh${hash}`;
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
         expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("見出し"))).toHaveLength(1);
-        expect(ds.filter((d) => d.rule === "json/head-period")).toEqual([]);
+        expect(ds.filter((d) => d.rule === "structure/head-period")).toEqual([]);
       }
     }
   });
@@ -360,7 +360,7 @@ describe("本文のページの名前つきの版面と areas", () => {
       google.slides[0].objectId = `remoteh${hash}`;
       const opts = { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs };
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "json/head-period")).toEqual([]);
+        expect(ds.filter((d) => d.rule === "structure/head-period")).toEqual([]);
         expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("見出し"))).toHaveLength(1);
       }
     }
@@ -375,7 +375,7 @@ describe("本文のページの名前つきの版面と areas", () => {
       google.slides[0].objectId = `remoteh${hash}`;
       const opts = { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs };
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "json/head-period")).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "structure/head-period")).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("見出し"))).toEqual([]);
       }
     }
@@ -570,7 +570,7 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     expect(JSON.stringify(ok.scene)).toContain("/w/logo.png");
     const bad = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme } });
     expect(bad.scene).toBeNull();
-    expect(bad.diagnostics[0]).toMatchObject({ rule: "json/spec", file: "/w/acme.json" });
+    expect(bad.diagnostics[0]).toMatchObject({ rule: "build/spec-error", file: "/w/acme.json" });
     expect(bad.diagnostics[0]!.message).toContain("画像がない: /w/logo.png");
   });
 });

@@ -82,3 +82,17 @@ test("分岐・条件・逆順・循環を含む flow と未対応要素は明�
   expect(generateVariants({ type: "custom-widget", foo: 1 })).toEqual([]);
   expect(generateVariants(cases[0], 0)).toEqual([]);
 });
+
+
+test("表の縞模様は省略時の既定値も含め、実際の描画が変わる案を出す", async () => {
+  const table = { type: "table", rows: [["地域", "売上"], ["日本", "100"], ["米国", "200"]] };
+  for (const zebra of [undefined, true, false]) {
+    const source = { ...table, ...(zebra === undefined ? {} : { zebra }) };
+    const variant = generateVariants(source).find((v) => v.id === "zebra")!;
+    const original = await compileEl(source);
+    const changed = await compileEl(variant.value);
+    expect(original.scene).not.toBeNull();
+    expect(changed.scene).not.toBeNull();
+    expect(changed.scene!.pages).not.toEqual(original.scene!.pages);
+  }
+});

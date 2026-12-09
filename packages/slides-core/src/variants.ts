@@ -52,7 +52,7 @@ export function generateVariants(element: unknown, maxCount = 6): ElementVariant
       break;
     case "table":
       add("borders", "罫線を切り替える", "格子と横罫線を切り替える", { borders: element.borders === "grid" ? "rows" : "grid" });
-      add("zebra", "行の縞模様を切り替える", "行の背景の交互の塗りを切り替える", { zebra: !element.zebra });
+      add("zebra", "行の縞模様を切り替える", "行の背景の交互の塗りを切り替える", { zebra: !(element.zebra ?? true) });
       break;
     case "list":
       add("mark-shape", "番号の輪郭を変える", "番号の丸型と角丸四角を切り替える", { shape: element.shape === "round-rectangle" ? "ellipse" : "round-rectangle" });

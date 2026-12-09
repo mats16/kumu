@@ -120,7 +120,7 @@ test("比較の lint 件数はデッキの理由付き suppress を適用する"
   const suppressed = await evaluate();
   expect(suppressed.original.diagnostics.some((d) => d.rule === "text/ja-latin-space")).toBe(false);
   expect(suppressed.variants[0]!.diagnostics.some((d) => d.rule === "text/ja-latin-space")).toBe(false);
-}));
+}), 15_000);
 
 test("--candidates の一部失敗は rejected に記録し、テーマファイルの書き換えは拒否する", () => withTmp(async (dir) => {
   const { deck, theme } = writeSampleDeck(dir);

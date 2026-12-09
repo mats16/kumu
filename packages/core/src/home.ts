@@ -1,0 +1,31 @@
+// Node 専用。文書の設定とは別に、ツールのキャッシュと実行状態の保存先を決める。
+import { randomUUID } from "node:crypto";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { KumuError } from "./errors.ts";
+
+export function kumuHome(env: NodeJS.ProcessEnv = process.env): string {
+  return env.KUMU_HOME ? resolve(env.KUMU_HOME) : join(homedir(), ".kumu");
+}
+export const fontsCacheDir = (home = kumuHome()): string => join(home, "cache", "fonts");
+export const iconsCacheDir = (home = kumuHome()): string => join(home, "cache", "icons");
+export const iconsVerifiedPath = (home = kumuHome()): string => join(iconsCacheDir(home), "verified.txt");
+export const fitCacheDir = (home = kumuHome()): string => join(home, "cache", "fit");
+export const thumbnailsPacePath = (home = kumuHome()): string => join(home, "state", "thumbnails-pace");
+export function slidesPlacedPath(pid: string, home = kumuHome()): string {
+  if (!/^[A-Za-z0-9_-]+$/.test(pid)) throw new KumuError(`プレゼンテーション ID が不正: ${pid}。英数字・ハイフン・アンダースコアの ID を指定する`);
+  return join(home, "cache", "slides", pid, "images.json");
+}
+
+/** 同じフォルダで置き換え、並列取得の途中のファイルを読ませない。 */
+export function writeFileAtomic(file: string, data: string | Uint8Array): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(tmp, data, { flag: "wx" });
+    renameSync(tmp, file);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}

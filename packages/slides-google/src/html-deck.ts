@@ -41,7 +41,9 @@ export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright:
     origins.set(pg.id, pg.origin);
     for (const n of [...(pg.backgroundNodes ?? []), ...pg.nodes, ...(pg.overlayNodes ?? [])]) walk(n);
   }
-  const ds = locate(await lint(presentationOf(l), { copyright, metrics, warnings: deck.warningSources, referenceMeta: deck.referenceMeta, today, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds, specLocs: deck.specLocs }), deck);
+  const p = presentationOf(l);
+  const ds = locate(await lint(p, { copyright, metrics, warnings: deck.warningSources, referenceMeta: deck.referenceMeta, today, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds, specLocs: deck.specLocs,
+    textSource: { deck: p, paragraphs: deck.textSources } }), deck);
   const pageOrigin = (d: Diagnostic) => (d.page ? scene.pages[(d.sourcePage ?? d.page) - 1]?.origin : undefined);
   return [...scene.diagnostics.filter((d) => d.rule !== "json/build"), ...ds.map((d): SceneDiagnostic => {
     const id = d.objectId ? logical.get(d.objectId) ?? d.objectId : undefined;

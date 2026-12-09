@@ -20,6 +20,8 @@ import { boxes as elementBoxes, matchBoxes, pt } from "./geometry.ts";
 import { CELL_X, Faces, layoutParagraphs, runWeight, shapeTextFrame } from "@kumu/core/scene";
 import { toTextParagraphs } from "./google/decode.ts";
 import { cells, hexof, solid } from "./create.ts";
+import type { TextSource } from "@kumu/slides-core/layout/scene-builder";
+import type { TextParagraph } from "@kumu/core/scene";
 import { deckFont, deckMark, isBlank, markValues, type Dict } from "@kumu/slides-core/theme";
 
 export type Layer = "json" | "layout" | "google";
@@ -147,6 +149,8 @@ export type LintOptions = {
   codeIds?: string[];
   /** 元の部品の場所（BuiltDeck.specLocs）。外見だけで本文と結論バンドを取り違えないために使う */
   specLocs?: Record<string, string>;
+  /** 自動改行前の段落と、その後にエンコードした比較元。現在の文字・書式・幅が一致するときだけ使う */
+  textSource?: { deck: Dict; paragraphs: ReadonlyMap<string, TextSource> };
 };
 
 // ---- 表記の決まり（kumu-core/textlint。Docs と同じもの） ----
@@ -312,12 +316,20 @@ class Lines {
     const y = f.y * 12700, h = f.h * 12700;
     return a === "MIDDLE" ? y + (h + t.h) / 2 : a === "BOTTOM" ? y + h : y + t.h;
   }
-  /** 自動で折り返した最終行が 1〜2 字の段落。挿入済みの改行は組むときの警告で判断する */
-  orphans(text: Dict | undefined, avail: number, cell = false): { para: string; last: string; len: number }[] {
+  /** 文字と折り返しの書式を比べる。Google が分けた run や色の違いは行の切れ目に影響しない */
+  sameText(a: Dict | undefined, b: Dict | undefined): boolean {
+    const key = (text: Dict | undefined) => toTextParagraphs(text, { defaultFont: this.defaultFont }).map((p) => [
+      p.align, p.lineSpacing, p.spaceAbove ?? 0, p.spaceBelow ?? 0, !!p.bullet, p.indentStart ?? 0, p.indentFirstLine ?? 0,
+      p.runs.flatMap((r) => codePoints(r.text).map((c) => [c, r.fontFamily, r.fontSize, !!r.bold, !!r.italic, r.baselineOffset ?? ""])),
+    ]);
+    return JSON.stringify(key(a)) === JSON.stringify(key(b));
+  }
+  /** 自動で折り返した最終行が 1〜2 字の段落。信頼できる元段落があれば挿入済みの改行を読み戻さない */
+  orphans(text: Dict | undefined, avail: number, cell = false, source?: readonly TextParagraph[]): { para: string; last: string; len: number }[] {
     if (!text || avail <= 0) return [];
     const ps = paras(text);
     if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return [];
-    const { lines } = layoutParagraphs(this.faces, toTextParagraphs(text, { defaultFont: this.defaultFont }), avail, cell);
+    const { lines } = layoutParagraphs(this.faces, source ?? toTextParagraphs(text, { defaultFont: this.defaultFont }), avail, cell);
     const byPara = new Map<number, typeof lines>();
     for (const ln of lines) {
       const list = byPara.get(ln.paraIndex) ?? [];
@@ -489,7 +501,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const targets = o.local && sourcePage
       ? [...matched].filter(([, [, source]]) => source === sourcePage).map(([page]) => page) : [sourcePage];
     for (const page of targets.length ? targets : [0]) {
-      hit(ORPHAN_BUILD_WARN.test(w.message) ? "layout/orphan-line" : "json/build", page, w.message);
+      hit("json/build", page, w.message);
       if (w.origin) out.at(-1)!.origin = w.origin;
       if (w.where) out.at(-1)!.where = w.where;
       if (o.local && sourcePage) out.at(-1)!.sourcePage = sourcePage;
@@ -539,7 +551,9 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const els: [Dict, Box][] = [...bs.values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
     const isSpot = isSpotlightPage(els, scheme, pageW, pageH);
     // 要素のキーはページの中の番号なので、Google のページでも対応づけた手元のページのキーで引ける
-    const localBoxes = elementBoxes(matched.get(i)?.[0] ?? s);
+    const sourcePage = matched.get(i)?.[0] ?? (!o.local ? o.textSource?.deck.slides?.find((pg: Dict) => pg.objectId === s.objectId) : undefined);
+    const localBoxes = elementBoxes(sourcePage ?? s);
+    const sourceBoxes = new Map([...localBoxes.values()].map((b) => [b.e.objectId, b]));
     const sourceElementIds = new Map<Dict, string>();
     for (const [key, b] of bs) {
       const id = o.local ? matched.has(i) ? localBoxes.get(key)?.e.objectId : undefined : b.e.objectId;
@@ -762,15 +776,28 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         if (parts.has(e.objectId) || isFooterEl(e, b) || isBadgeEl(e)) continue;
         if (e.shape && e !== top[1] && !leadShapes.has(e) && !code.has(e) && !isMono(e.shape, mono)) {
           const avail = shapeTextFrame(e.shape.shapeType, { x: 0, y: 0, w: b[2]! / 12700, h: 0 }).w;
-          for (const f of L.orphans(e.shape.text, avail)) {
+          const sourceId = sourceElementIds.get(e), baseline = sourceBoxes.get(sourceId);
+          const before = baseline?.e.shape;
+          const beforeWidth = baseline ? shapeTextFrame(before?.shapeType, { x: 0, y: 0, w: baseline.w, h: 0 }).w : 0;
+          const source = sourcePage && before && Math.abs(beforeWidth - avail) < 0.01 && L.sameText(e.shape.text, before.text)
+            ? o.textSource?.paragraphs.get(sourceId ?? "")?.text : undefined;
+          for (const f of L.orphans(e.shape.text, avail, false, source)) {
             orphanTexts.add(f.para);
             hit("layout/orphan-line", i, `最終行が ${f.len} 字だけになっている「${cut(f.para, 24)}」（最終行「${f.last}」）。言い換えか <br> で行の区切りを整える`, e.objectId);
           }
         }
-        if (e.table) for (const x of tableCells(e).cells) {
-          for (const f of L.orphans(x.cell.text, x.w, true)) {
-            orphanTexts.add(f.para);
-            hit("layout/orphan-line", i, `表の ${x.r + 1} 行 ${x.c + 1} 列目の最終行が ${f.len} 字だけになっている「${cut(f.para, 20)}」（最終行「${f.last}」）。言葉を縮めるか columnRatios で列幅を広げる`, e.objectId);
+        if (e.table) {
+          const sourceId = sourceElementIds.get(e), baseline = sourceBoxes.get(sourceId);
+          const beforeCells = new Map((baseline?.e.table ? tableCells(baseline.e).cells : []).map((c) => [`${c.r},${c.c}`, c]));
+          const authoredCells = new Map((o.textSource?.paragraphs.get(sourceId ?? "")?.cells ?? []).map((c) => [`${c.row},${c.col}`, c.paragraphs]));
+          for (const x of tableCells(e).cells) {
+            const before = beforeCells.get(`${x.r},${x.c}`);
+            const source = sourcePage && before && before.rs === x.rs && before.cs === x.cs && Math.abs(before.w - x.w) < 0.01 && L.sameText(x.cell.text, before.cell.text)
+              ? authoredCells.get(`${x.r},${x.c}`) : undefined;
+            for (const f of L.orphans(x.cell.text, x.w, true, source)) {
+              orphanTexts.add(f.para);
+              hit("layout/orphan-line", i, `表の ${x.r + 1} 行 ${x.c + 1} 列目の最終行が ${f.len} 字だけになっている「${cut(f.para, 20)}」（最終行「${f.last}」）。言葉を縮めるか columnRatios で列幅を広げる`, e.objectId);
+            }
           }
         }
       }
@@ -778,7 +805,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (orphanTexts.size) {
         for (let idx = out.length - 1; idx >= 0; idx--) {
           const d = out[idx]!;
-          if (d.rule === "layout/orphan-line" && d.page === i) {
+          if (d.rule === "json/build" && d.page === i) {
             const m = ORPHAN_BUILD_WARN.exec(d.message);
             if (m && orphanTexts.has(strip(m[1]!))) out.splice(idx, 1);
           }
@@ -990,7 +1017,7 @@ function googleLayer(g: Dict, local: NonNullable<LintOptions["local"]>, out: Dia
     }
   });
   for (const d of out) {
-    if (d.rule === "json/build" || d.rule === "layout/orphan-line" && ORPHAN_BUILD_WARN.test(d.message)) continue; // 組む警告の出典は取り込み時に付けた手元のページ番号
+    if (d.rule === "json/build") continue; // 組む警告の出典は取り込み時に付けた手元のページ番号
     d.sourcePage = sourcePages.get(d.page) ?? 0;
     const id = d.objectId && sourceIds.get(d.objectId);
     if (id) d.sourceObjectId = id;

@@ -60,6 +60,8 @@ Rule ids never change once released, so they are safe to match on.
 | Text on an image whose color falls inside the range of grounds the image can show under the overlay | layout | `layout/text-on-image` (outside that range, `layout/contrast` checks it against the nearer end) |
 | A page or element added on screen, text edited on screen, a layout or placeholder build does not use, a missing or unreadable theme mark | google | `google/added-page` `google/added-element` `google/edited-text` `google/layout` `google/placeholder` `google/theme-mark` |
 
+`layout/orphan-line` uses automatic wrapping or the compiler's orphan-line warning as evidence. It does not guess whether an existing break was automatic from the line widths. `layout/monotone-pages` compares the visible body elements' kinds, positions, and sizes exactly; small geometry changes can therefore break a run, and unknown elements or rotated/sheared pages are excluded. Takeaway rules use the compiled source locations; a presentation without that provenance is not classified by the band's color and position alone.
+
 ### Reference and fact checks
 
 These checks use the explicit ledger and page associations described in

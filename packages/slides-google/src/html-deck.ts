@@ -28,7 +28,7 @@ export async function htmlSlides(input: DeckInput, o: Partial<CompileOptions> & 
 }
 
 /** 組んだデッキ l の点検（lint）の指摘に、部品の場所（where）と JSON の場所（origin・path・file）を付け、ID を SceneDeck の論理 ID にする。
- * 組むときの警告（json/build）は SceneDeck が持つものを使う */
+ * 組むときの警告も lint で同じ規則に分類する */
 export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright: string, today?: string): Promise<SceneDiagnostic[]> {
   const deck = l.deck, scene = deck.scene;
   const logical = new Map([...deck.encoded.idMap].map(([k, v]) => [v, k]));
@@ -41,9 +41,9 @@ export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright:
     origins.set(pg.id, pg.origin);
     for (const n of [...(pg.backgroundNodes ?? []), ...pg.nodes, ...(pg.overlayNodes ?? [])]) walk(n);
   }
-  const ds = locate(await lint(presentationOf(l), { copyright, metrics, referenceMeta: deck.referenceMeta, today, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds }), deck);
+  const ds = locate(await lint(presentationOf(l), { copyright, metrics, warnings: deck.warningSources, referenceMeta: deck.referenceMeta, today, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds, specLocs: deck.specLocs }), deck);
   const pageOrigin = (d: Diagnostic) => (d.page ? scene.pages[(d.sourcePage ?? d.page) - 1]?.origin : undefined);
-  return [...scene.diagnostics, ...ds.map((d): SceneDiagnostic => {
+  return [...scene.diagnostics.filter((d) => d.rule !== "json/build"), ...ds.map((d): SceneDiagnostic => {
     const id = d.objectId ? logical.get(d.objectId) ?? d.objectId : undefined;
     const origin = d.origin ?? (id ? origins.get(id) : undefined) ?? pageOrigin(d);
     return { ...d, ...(id ? { objectId: id } : {}), ...(origin ? { origin } : {}) };

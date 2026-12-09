@@ -16,7 +16,8 @@ import { resolved } from "@kumu/slides-google/google/theme";
 import { structureDiff } from "@kumu/slides-google/compare";
 import { pagesOf, resolveBuild } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
-import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
+import { breakLines, loadDeck, presentationOf } from "@kumu/slides-google/engine";
+import { sceneDiagnostics } from "@kumu/slides-google/html-deck";
 import { toHtml } from "@kumu/slides-render/html";
 import { lint, locate, RULES, type Diagnostic, type RuleId } from "@kumu/slides-google/lint";
 import { matchFx } from "../../../tools/fixtures.ts";
@@ -464,7 +465,7 @@ test("参照と事実の 7 規則は同じ fixtures から再現できる", asyn
 describe("スライド向け slop 検出ルール（最終行孤立・中ほどの空き・強調過多・単調連続・結論バンド・文字数）", () => {
   const check = async (pages: Record<string, unknown>[], extra: Parameters<typeof lint>[1] = {}) => {
     const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
-    const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources, codeIds: l.deck.codeIds, pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, ...extra }), l.deck);
+    const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources, codeIds: l.deck.codeIds, pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, specLocs: l.deck.specLocs, ...extra }), l.deck);
     return ds;
   };
 
@@ -490,6 +491,15 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
             shape: {
               shapeType: "TEXT_BOX",
               text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "見出し\v完了\n", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 14, unit: "PT" } } } }] },
+            },
+          },
+          {
+            objectId: "manual_full_br",
+            size: { width: { magnitude: 160, unit: "PT" }, height: { magnitude: 80, unit: "PT" } },
+            transform: { scaleX: 1, scaleY: 1, translateX: 72, translateY: 320, unit: "PT" },
+            shape: {
+              shapeType: "TEXT_BOX",
+              text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "ああああああああああ\vいい\n", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 14, unit: "PT" } } } }] },
             },
           },
           {
@@ -534,6 +544,23 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       body: [{ type: "row", valign: "middle", items: [{ type: "card", title: "A", text: "短い説明" }, { type: "card", title: "B", text: "短い説明" }] }],
     };
     expect((await check([centered])).filter((d) => d.rule === "layout/mid-gap")).toEqual([]);
+  });
+
+  test("layout/orphan-line: 組むときの自動折り返しの警告を CLI と HTML で使い、手動改行では出さない", async () => {
+    const make = async (text: string, w: number) => {
+      const l = await loadDeck([{ type: "page", title: "改行", body: [{ type: "frame", h: 2,
+        items: [{ type: "text", x: 0, y: 0, w, h: 1, fontSize: 14, text }] }] }], { ...OPTS, logWarnings: false });
+      breakLines(l, []);
+      return l;
+    };
+    const auto = await make("ああああああああ", 1.5);
+    const options = { warnings: auto.deck.warningSources };
+    const ds = await lint(presentationOf(auto), options);
+    expect(ds.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
+    expect(ds.filter((d) => d.rule === "json/build")).toEqual([]);
+    expect((await sceneDiagnostics(auto, [], "© Example")).filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
+    const manual = await make("ああああああああああ<br>いい", 2.22);
+    expect((await lint(presentationOf(manual), { warnings: manual.deck.warningSources })).filter((d) => d.rule === "layout/orphan-line")).toEqual([]);
   });
 
   test("layout/accent-overuse: 強調色 4 か所以上を検出し、連番の num や 2〜3 か所では出さない", async () => {
@@ -610,6 +637,20 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     }
   });
 
+  test("layout/monotone-pages: 同じ要素数でも横並びと縦積みを区別し、未知の図形で連続を切る", async () => {
+    const text = { type: "text", text: "説明の文" };
+    const row = { type: "page", title: "横並び", body: [{ type: "row", items: [text, text] }] };
+    const stack = { type: "page", title: "縦積み", body: [text, text] };
+    expect((await check([row, stack, row, stack])).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+    expect((await check([row, row, row, row])).filter((d) => d.rule === "layout/monotone-pages")).toHaveLength(1);
+    expect((await check([stack, stack, stack, stack])).filter((d) => d.rule === "layout/monotone-pages")).toHaveLength(1);
+    const l = await loadDeck([row, row, row, row], { ...OPTS, logWarnings: false });
+    const p = presentationOf(l);
+    p.slides[2].pageElements.push({ objectId: "unknown", size: { width: { magnitude: 72, unit: "PT" }, height: { magnitude: 72, unit: "PT" } },
+      transform: { scaleX: 1, scaleY: 1, translateX: 72, translateY: 144, unit: "PT" }, video: {} });
+    expect((await lint(p)).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+  });
+
   test("json/takeaway-repeat と json/takeaway-overuse: 言い直しと多すぎを検出する", async () => {
     const cover = { type: "cover", kicker: "見本", title: "表紙" };
     const repeat = {
@@ -636,6 +677,31 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect((await check(many)).filter((d) => d.rule === "json/takeaway-overuse")).toHaveLength(1);
     const moderate = [cover, ...[1, 2, 3, 4].map((n) => mkBody(n, true)), mkBody(5, false), mkBody(6, false)];
     expect((await check(moderate)).filter((d) => d.rule === "json/takeaway-overuse")).toEqual([]);
+  });
+
+  test("結論バンドは元の部品で識別し、本文下部の INVERSE カードや出典不明の帯と取り違えない", async () => {
+    const title = "詳細をまとめた結論";
+    const card = { type: "page", title, body: [{ type: "frame", h: 5,
+      items: [{ type: "card", x: 0, y: 3.8, w: 12, h: 1, title, text: "詳細の説明", backgroundColor: "INVERSE" }] }] };
+    const pages = [card, card, card, card, card, card];
+    const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
+    const p = presentationOf(l);
+    const takeaway = (ds: Diagnostic[]) => ds.filter((d) => d.rule.startsWith("json/takeaway-"));
+    expect(takeaway(await lint(p, { specLocs: l.deck.specLocs }))).toEqual([]);
+    expect(takeaway(await lint(p))).toEqual([]);
+    expect((await lint(p, { specLocs: l.deck.specLocs })).some((d) => d.rule === "layout/monotone-pages")).toBe(true);
+    const band = await loadDeck([{ type: "page", title, takeaway: title }], { ...OPTS, logWarnings: false });
+    const local = presentationOf(band);
+    expect(takeaway(await lint(local))).toEqual([]);
+    expect(takeaway(await lint(local, { specLocs: band.deck.specLocs }))).toHaveLength(1);
+    expect((await sceneDiagnostics(band, [], "© Example")).some((d) => d.rule === "json/takeaway-repeat")).toBe(true);
+    const [, hashes] = pagesOf(band.deck, band.requests);
+    const google = JSON.parse(JSON.stringify(local).replaceAll(band.deck.run, "remote"));
+    google.slides[0].objectId += `h${hashes[band.deck.slides[0]!]}`;
+    const options = { specLocs: band.deck.specLocs, local: { deck: local, hashes } };
+    expect(takeaway(await lint(google, options))).toHaveLength(1);
+    google.slides[0].objectId = "unmatched";
+    expect(takeaway(await lint(google, options))).toEqual([]);
   });
 
   test("json/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {

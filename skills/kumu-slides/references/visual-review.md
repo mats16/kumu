@@ -68,7 +68,7 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, add `<br>` at a natural break, or widen the table column with `columnRatios` |
 | `layout/mid-gap` (large empty band in the middle of the body) | Add missing content, set `valign: "middle"` on the last `row`, or drop `takeaway` if it leaves the middle hollow |
 | `layout/accent-overuse` (4+ accent-colored spots on one page) | Keep accent color and `<mark>` on the 1–2 focal points and return the rest to default colors |
-| `layout/monotone-pages` (3+ identical card pages or 4+ identical layouts in a row) | Break up the sequence by matching each page's content to a different component (`table`, `stat`, `bars`, `list`, diagram, or plain `text`) |
+| `layout/monotone-pages` (3+ identical box layouts or 4+ identical body layouts in a row) | Break up the sequence by matching each page's content to a different component (`table`, `stat`, `bars`, `list`, diagram, or plain `text`); the check compares element kinds, positions, and sizes |
 
 ## After fixing
 

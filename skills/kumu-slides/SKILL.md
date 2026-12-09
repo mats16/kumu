@@ -123,10 +123,12 @@ If the user wants to page through the deck themselves, give them `kumu html deck
 To compare alternative layouts for one element or page before editing the JSON, `kumu variants` renders a self-contained comparison HTML (`<out>/index.html`, grid by default with in-place flip, lint counts and JSON diff; opens without a server in a browser or chat HTML preview) and writes `<out>/manifest.json`:
 
 ```sh
-kumu variants deck.json --target p03.json#/body/0 --out tmp/v1 --copyright "…"                       # built-in deterministic variants (up to 3)
+kumu variants deck.json --target p03.json#/body/0 --out tmp/v1 --copyright "…"                       # automatic display-only alternatives (up to 3)
 kumu variants deck.json --target p03.json#/body/0 --candidates candidates.json --out tmp/v1 --copyright "…"   # 1-8 custom variants (or - for stdin)
 kumu variants deck.json --apply tmp/v1/manifest.json --variant v1 --copyright "…"                    # apply chosen variant (or original to revert)
 ```
+
+Automatic alternatives keep element types, child order, text, links, data, markers and connections unchanged; they adjust only presentation settings such as surfaces, alignment, spacing, columns and table borders. Type changes (for example, a table redesigned as cards) belong in explicit candidates, where the agent can reason about the content. Some targets have fewer than three automatic alternatives or none.
 
 `--target` uses `<file>[#<JSON Pointer>]` (omit `#…` for the whole page; omit `--target` for a single `kind: "element"` file). `--candidates` takes a JSON array of `{"id"?, "label", "description"?, "value"}`. `--apply` checks the file hash and compiles before writing, so it stops on concurrent edits or invalid JSON.
 

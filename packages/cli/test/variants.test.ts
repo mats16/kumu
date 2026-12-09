@@ -1,7 +1,7 @@
 // kumu variants（単一比較 HTML・manifest・安全な書き戻し）とクライアント生成物の鮮度テスト。
 import { afterEach, expect, test } from "bun:test";
 import { execFile } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -67,6 +67,7 @@ test.each([
 test("variants で決定論的比較 HTML と manifest を生成し、--apply と --variant original で往復書き戻しできる", () => withTmp(async (dir) => {
   const { deck, p1 } = writeSampleDeck(dir);
   const before = readFileSync(p1, "utf8");
+  chmodSync(p1, 0o600);
   const outDir = join(dir, "cmp");
   const printed: string[] = [];
   console.log = (s: unknown) => printed.push(String(s));
@@ -85,17 +86,19 @@ test("variants で決定論的比較 HTML と manifest を生成し、--apply �
   expect(html).toContain('id="kumu-compare-data"');
   expect(readFileSync(p1, "utf8")).toBe(before); // 比較生成では元ファイルを汚さない
 
-  // v1（table 等）を適用すると元ファイルが 2 スペースインデント＋末尾改行のまま安全に書き換わる
+  // 表示案を適用しても要素型・ファイル権限を保つ
   const chosenId = summary.variants[0]!.id;
   await main(["variants", deck, "--apply", summary.manifest, "--variant", chosenId, "--copyright", "© Example"]);
   const afterApply = readFileSync(p1, "utf8");
   expect(afterApply).not.toBe(before);
   expect(afterApply.endsWith("\n")).toBe(true);
-  expect(JSON.parse(afterApply).body[0].type).not.toBe("row");
+  expect(JSON.parse(afterApply).body[0].type).toBe("row");
+  expect(statSync(p1).mode & 0o777).toBe(0o600);
 
   // original を指定すると元に戻せる
   await main(["variants", deck, "--apply", summary.manifest, "--variant", "original", "--copyright", "© Example"]);
   expect(readFileSync(p1, "utf8")).toBe(before);
+  expect(statSync(p1).mode & 0o777).toBe(0o600);
 
   // 外部で手動変更された後は楽観ロック（baseHash 不一致）で上書きを拒否する
   writeFileSync(p1, before.replace("導入効果の比較", "手動編集済み"));
@@ -240,18 +243,24 @@ window.fetch = async (url, init) => {
     frame.setPointerCapture = () => {};
     const rect = frame.getBoundingClientRect();
     const pointer = (type, x, y) => frame.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, bubbles: true, clientX: rect.left + x * rect.width, clientY: rect.top + y * rect.height }));
+    pointer('pointerdown', 0.1, 0.2); pointer('pointerup', 0.1, 0.2);
     pointer('pointerdown', 0.25, 0.4); pointer('pointerup', 0.25, 0.4);
-    const comment = document.querySelector('textarea[aria-label="コメント 1"]');
+    const comment = document.querySelector('textarea[aria-label="コメント 2"]');
     comment.value = 'カードを強調'; comment.dispatchEvent(new Event('input'));
     pointer('pointerdown', 0.1, 0.1); pointer('pointermove', 0.3, 0.3); pointer('pointerup', 0.3, 0.3);
     if (!frame.querySelector('polyline')) throw Error('手書きが描けない');
     const variantCount = document.querySelectorAll('section').length;
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
     if (document.querySelectorAll('section').length !== variantCount) throw Error('注釈中に背景の比較が変わった');
-    Array.from(document.querySelectorAll('[role=dialog] button')).find(b => b.textContent === 'Agent に送信').click();
+    const submit = Array.from(document.querySelectorAll('[role=dialog] button')).find(b => b.textContent === 'Agent に送信');
+    submit.click();
+    if (window.sentFeedback.length || !document.body.textContent.includes('コメント 1 に指示を入力するか')) throw Error('空欄を飛ばしてピン番号が変わった');
+    const firstComment = document.querySelector('textarea[aria-label="コメント 1"]');
+    firstComment.value = '見出しを強調'; firstComment.dispatchEvent(new Event('input'));
+    submit.click();
     for (let i = 0; i < 100 && document.querySelector('[role=dialog]'); i++) await new Promise(r => setTimeout(r, 10));
     const sent = window.sentFeedback[0];
-    if (sent?.variantId !== 'next' || sent.proposalId !== 'test' || sent.comments[0]?.text !== 'カードを強調' || sent.strokes.length !== 1) throw Error('表示中の案と注釈が届かない');
+    if (sent?.variantId !== 'next' || sent.proposalId !== 'test' || sent.comments[0]?.text !== '見出しを強調' || sent.comments[1]?.text !== 'カードを強調' || sent.strokes.length !== 1) throw Error('表示中の案と注釈が届かない');
     if (!document.body.textContent.includes('Agent が受信しました')) throw Error('受信状態が反映されない');
     const note = document.querySelector('input[aria-label="Agent への指示"]');
     note.value = 'Enter で送信';

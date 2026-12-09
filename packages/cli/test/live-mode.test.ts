@@ -1,6 +1,6 @@
 // kumu live の HTTP API・SSE・セキュリティガード・Undo・kumu serve との分離テスト。
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -78,6 +78,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
   try {
     const { deck, p1, theme } = writeDeck(dir);
     const originalText = readFileSync(p1, "utf8");
+    chmodSync(p1, 0o600);
     const srv = await startServer(`
       import { main } from ${JSON.stringify(join(import.meta.dir, "../src/slides.ts"))};
       await main(["live", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--copyright", "© Example"]);
@@ -130,6 +131,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       const queued = await (await postFeedback(request)).json() as { id: string; status: string };
       expect(queued.status).toBe("queued");
       expect(readFileSync(p1, "utf8")).toBe(originalText);
+      expect(statSync(p1).mode & 0o777).toBe(0o600);
       const outDir = join(dir, "feedback");
       const cli = Bun.spawn([process.execPath, "packages/cli/src/cli.ts", "live-poll", `${srv.url}/`, "--out", outDir], {
         cwd: join(import.meta.dir, "../../.."), stdout: "pipe", stderr: "pipe",
@@ -185,6 +187,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       });
       expect(badApply.status).toBe(400);
       expect(readFileSync(p1, "utf8")).toBe(originalText);
+      expect(statSync(p1).mode & 0o777).toBe(0o600);
 
       // テーマファイルへの apply は 403
       const themeApply = await fetch(`${srv.url}/api/live/apply`, {
@@ -203,6 +206,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
         }),
       })).json() as { ok: boolean; undoId: string };
       expect(okApply.ok).toBe(true);
+      expect(statSync(p1).mode & 0o777).toBe(0o600);
       expect(JSON.parse(readFileSync(p1, "utf8")).body[0].type).toBe("table");
 
       const waited = await waitPromise as { status: string; acceptedVariantId: string };
@@ -223,6 +227,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       })).json() as { ok: boolean };
       expect(undo.ok).toBe(true);
       expect(readFileSync(p1, "utf8")).toBe(originalText);
+      expect(statSync(p1).mode & 0o777).toBe(0o600);
     } finally { await srv.stop(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);

@@ -14,9 +14,15 @@ export function mountAnnotations(item: CompareItem, prompt: string, send: (annot
   status.setAttribute("role", "status");
   const cancel = btn("比較に戻る (Esc)", close);
   const submit = btn("Agent に送信", () => {
+    const blank = annotations.comments.findIndex((c) => !c.text.trim());
+    if (blank >= 0) {
+      status.textContent = `コメント ${blank + 1} に指示を入力するか、削除してください`;
+      comments.querySelector<HTMLTextAreaElement>(`textarea[aria-label="コメント ${blank + 1}"]`)?.focus();
+      return;
+    }
     submit.disabled = true;
     status.textContent = "送信中…";
-    const payload = { comments: annotations.comments.filter((c) => c.text.trim()), strokes: annotations.strokes };
+    const payload = { comments: annotations.comments, strokes: annotations.strokes };
     void send(payload, note.value).then(close).catch((e) => { status.textContent = (e as Error).message; submit.disabled = false; });
   }, true);
   controls.append(el("span", { fontSize: "10px", letterSpacing: "1.6px", color: "#d9bd82", fontWeight: "700" }, "KUMU / ANNOTATE"), el("strong", { fontSize: "13px", fontWeight: "500", flex: "1" }, item.label), cancel);

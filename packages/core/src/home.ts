@@ -1,6 +1,6 @@
 // Node 専用。文書の設定とは別に、ツールのキャッシュと実行状態の保存先を決める。
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { KumuError } from "./errors.ts";
@@ -21,9 +21,13 @@ export function slidesPlacedPath(pid: string, home = kumuHome()): string {
 /** 同じフォルダで置き換え、並列取得の途中のファイルを読ませない。 */
 export function writeFileAtomic(file: string, data: string | Uint8Array): void {
   mkdirSync(dirname(file), { recursive: true });
+  let mode: number | undefined;
+  try { mode = statSync(file).mode & 0o7777; }
+  catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
   const tmp = `${file}.${randomUUID()}.tmp`;
   try {
-    writeFileSync(tmp, data, { flag: "wx" });
+    writeFileSync(tmp, data, { flag: "wx", ...(mode === undefined ? {} : { mode }) });
+    if (mode !== undefined) chmodSync(tmp, mode);
     renameSync(tmp, file);
   } finally {
     rmSync(tmp, { force: true });

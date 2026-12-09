@@ -24,7 +24,7 @@ Impeccable は要素のバリアント比較を次の 2 つの入り口に分け
 
 1. **ソース位置が標準で埋まっている（`SourceOrigin`）:** `scene-svg.ts` が全 SVG ノードに `data-kumu-id`・`data-kumu-path`（RFC 6901 JSON Pointer）・`data-kumu-file` を `rootOrigin()` で出力済み。Composer 展開後の部品も元の JSON 位置を指す。
 2. **無破壊インメモリ評価（`VirtualFS`）:** `compileToSceneDetailed` へ渡す `fs` の読み取りを実ファイルの同一性で差し替えることで、ディスクを一切触らずに「特定ファイルの特定 JSON Pointer だけ差し替えた案」をデッキ全体の文脈（テーマ・Composer・章・出典・`spotlight`・リンク）のままコンパイル・SVG 描画・lint できる。
-3. **LLM なしの決定論的変換とエージェント作成案の両立:** 宣言的 JSON（`slides/v1`）の構造から「`card` 横並び ↔ `table` ↔ `stat` 群 ↔ `list` ↔ `flow`」等を LLM なしで即座に生成できる一方、エージェントが文言リライトや構成刷新込みで作った任意 JSON 候補も同じパイプラインで比較・反映できる。
+3. **自動表示案とエージェント作成案の両立:** 自動案は元の内容・要素型・接続関係を固定し、面・余白・列数などの表示キーだけを変更する。文言や要素型を組み替える案はエージェントが明示的な候補として作成し、同じ比較・反映パイプラインへ渡す。
 
 ### 単純な `kumu serve` との分離方針: 専用コマンド vs `--live` オプション
 
@@ -163,26 +163,24 @@ SSE（`/events`）は既存 `data: reload\n\n` をそのまま保ち、Live 用�
 
 ### 設計原則
 
-- **情報無欠損:** 見出し・本文・数値・印を削らない。結合セル表（`colspan`/`rowspan`）、`itemPitch` 付きカード、複雑な `arrow` を含むコンテナ等、安全に変換できない構造はスキップする。
-- **重複排除＋コンパイル保証:** 元と同一 JSON・重複案を除外し、サーバ側の `VirtualFS` コンパイルを通過した上位最大 3 案を提示する。
-- **`id` 保全:** 元要素の `id` は置換後のトップ要素へ引き継ぐ。子要素の `id` が `arrow` / `spotlight` から参照されていて壊れる案は `VirtualFS` コンパイル検証で自動的に弾かれる。
+- **内容を再構成しない:** 共通の表示キー許可リストを通すパッチで、元 JSON を複製する。型・本文・表セル・リンク・系列・印・子の順序・接続関係は変更しない。カード群の面を変える場合も、元の各子へ表示パッチだけを適用する。
+- **重複排除＋コンパイル保証:** 元と同一 JSON・重複案を除外し、サーバ側の VirtualFS コンパイルを通過した上位最大 3 案を提示する。
+- **型変換は明示候補:** 型ごとの文字列の解釈（見出しの plain string と本文の markup 等）が異なるため、コンパイル成功だけでは意味保存を保証できない。型を跨ぐ自動変換・数値抽出・印の再解釈は提供しない。
 
-### 変換カタログ
+### 自動表示案の範囲
 
-| 対象要素 | 生成候補（優先順、コンパイル通過の上位最大 3 案） |
+| 対象要素 | 表示設定 |
 |---|---|
-| **`row` / `grid`（全子が `card`、2〜6 個）** | ① `table` 化（`title`＋`text`/`items` を比較表へ） ② `stat` 並び化（各カードから代表数値＋単位が抽出できる場合） ③ `list` 化 ④ 配置・面構成切替（`row` ↔ 2 列 `grid` / `stack`、`PANEL` 面統一、`accentBar` 統一） |
-| **`row` / `grid`（全子が `stat`、2〜6 個）** | ① `card` 並び化 ② `table` 化 ③ `INVERSE` / `PANEL` 強調 ④ `align`（`left` ↔ `center`）または `row` ↔ `grid` 切替 |
-| **`row` / `grid` / `stack`（汎用コンテナ）** | ① `row` ↔ `stack` ↔ 2 列 `grid`（子 2〜6 個） ② `row` の `arrows: true` 切替（2〜4 個） ③ 2 列 `row` の比率切替（`[2, 1]` / `[1, 2]` / 均等） |
-| **`table`（結合なし、データ行 2〜6 行）** | ① `card` 並び化（2〜3 行は `row`、4〜6 行は 2 列 `grid`） ② `list` 化（2 列または `headerColumn` あり） ③ 罫線・縞切替（`borders: "grid"` / `"none"`、`zebra` 反転） |
-| **`list`（項目 2〜6 個）** | ① `card` 並び化（`num`/`icon` 付き `row` / 2 列 `grid`） ② `flow` 化（2〜5 項目の短い見出し） ③ `table` 化（`title`＋`text`） ④ 印スタイル切替 |
-| **単一 `card`** | ① `PANEL` 面 ② 左 `accentBar`（四角化） ③ `INVERSE` 濃い強調 ④ `list` 化（`items` あり時） |
-| **単一 `stat`** | ① `INVERSE` 濃い強調 ② `PANEL` 面 ③ `align` 反転 ④ `card` 化 |
-| **`flow`（ノード 2〜5 個）** | ① 番号付き `list` 化 ② 矢印付き `row`（`card` 並び、直列構成時） |
-| **`text`** | ① `PANEL` カード化 ② `accentBar` コールアウト化 ③ `list` 化（箇条書き `- ` 複数行） ④ `INVERSE` カード化 |
-| **`bars`** | ① `horizontal` 反転（単一系列・`lineChart` なし） ② `ticks` 反転 ③ `table` 化 |
-| **`image`** | ① `fit` 反転（`contain` ↔ `cover`） ② `borderColor: "RULE"` 切替 |
-| **その他（`page`・`code`・`gantt`・カスタム部品等）** | 組み込み変換が 0 件でも、`--candidates` によるエージェント案比較・`kumu live` ピック・パンくず・JSON 確認・安全書き戻しはすべて利用可能 |
+| card / stat とそのコンテナ | PANEL / INVERSE 面、card のアクセント帯、stat の揃え |
+| row / grid / stack | 元の型のまま間隔を変更。2 子の row は比率、grid は列数も変更 |
+| table | 元のセルと結合情報を残し、罫線・縞を切替 |
+| list | 元の印と本文を残し、番号の輪郭・間隔を変更 |
+| text | 元の markup フィールドのまま背景・揃えを変更 |
+| bars | 系列・閾値・見込み値を残し、目盛りと対応する単一系列の向きを変更 |
+| image | 元の fit を残し、枠線だけ変更 |
+| flow / その他 | 自動案はなくても、明示候補の比較・ピック・安全反映は利用可能 |
+
+当初の型変換カタログは、内容・リンクの解釈を一般に維持できないためレビュー後に取り下げた。比較 UX は維持し、構成刷新はエージェント作成の明示候補に集約する。
 
 ---
 
@@ -258,7 +256,7 @@ SSE（`/events`）は既存 `data: reload\n\n` をそのまま保ち、Live 用�
 1. **JSON Pointer ユーティリティ** (`packages/core/src/origin.ts`, `packages/core/test/origin.test.ts`)
    - `unescapePointerToken`, `parsePointer`, `getAtPointer`, `setAtPointer`, `ancestorPointers`（プロトタイプ汚染・配列境界防御付き）。
 2. **決定論的バリアント生成器** (`packages/slides-core/src/variants.ts`, `packages/slides-core/test/variants.test.ts`)
-   - 4 節の変換カタログを実装し、各変換結果が `compileDeck` でスキーマ・レイアウト通過することと非対象構造の安全スキップを検証。
+   - 4 節の自動表示案を実装し、各候補が `compileDeck` でスキーマ・レイアウト通過することと非対象構造の安全スキップを検証。
 3. **共通評価・比較 HTML・安全書き戻しエンジン** (`packages/cli/src/variants.ts`, `packages/cli/src/compare-ui.ts`, `packages/cli/src/variants-client.ts`, `packages/cli/tools/gen_live.ts`, `packages/cli/src/live-client.gen.ts`)
    - `inspectTarget`, `evaluateVariants`, `renderCompareHtml`（初期 Grid＋インプレース切替＋ハイライト＋lint 差分＋JSON 差分、厳格 CSP＋WOFF2 サブセット埋め込み）、`applyVariantPatch`（ホワイトリスト・`baseHash`・`VirtualFS` 事前検証・メタキー保持・フォーマット保持アトミック書込）を実装。
 4. **CLI 組み込み（`kumu variants`）** (`packages/cli/src/slides.ts`, `packages/cli/src/cli.ts`, `packages/cli/test/cli-args.test.ts`, `packages/cli/test/variants.test.ts`)
@@ -292,7 +290,7 @@ SSE（`/events`）は既存 `data: reload\n\n` をそのまま保ち、Live 用�
 3. **実装の進め方（8 節）:**
    - フェーズ 1（`kumu variants`）とフェーズ 2（`kumu live`）をまとめて一気に実装してよいか、フェーズ 1 完了時点で一度チャット上プレビューの実物を見てからフェーズ 2 に進むか。
 4. **決定論的バリアント生成の対象範囲（4 節）:**
-   - `card` 並び ↔ `table` ↔ `stat` 並び ↔ `list` ↔ `flow` の相互変換と単体要素の強調切替を中心に、過不足がないか。
+   - 自動の表示設定変更と、エージェントが明示する構成変更案の境界に過不足がないか。
 
 ## 10. 実装時の選択（2026-12-09）
 
@@ -314,3 +312,8 @@ SSE（`/events`）は既存 `data: reload\n\n` をそのまま保ち、Live 用�
 Impeccable 4.13.1 の Live Mode を一時静的ページで起動し、要素選択、クリックによる位置付きコメント、ドラッグによる線、Generate variants の操作を確認した。実際の live-poll に comments、strokes、screenshotPath が届いた。kumu では比較中の案に対し同じ操作を提供し、サーバーが保持する評価済み SVG とフォントから注釈画像を生成する。ブラウザーから任意の SVG を受け取らない。座標はスライド全体の 0〜1、指示には元の原稿・表示中の案・baseHash を含む。指示だけでは案を反映しない。
 
 指示と提案は Live サーバーのメモリー内にあり、再起動では失われる。指示は未完了 20 件、コメント 50 件、線 100 本を上限にし、超過時は明示的に停止する。Agent の受信を要することをスキルと待機表示で伝える。
+
+
+### レビュー後の保存・コメントの保持
+
+原稿の apply / revert / Undo は、共通の原子書き込みで既存ファイルの permission bits を一時ファイルの作成時から保持し、rename 前に正確な mode に揃える。空欄のコメントは黙って省略せず、入力または削除を求めて送信を止める。画面と受信画像で同じコメント番号を使う。

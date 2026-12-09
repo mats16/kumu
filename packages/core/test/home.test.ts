@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { KumuError } from "../src/errors.ts";
@@ -49,4 +49,21 @@ test("原子書き込みは親を作り、内容を置き換え、成功時と�
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test("原子書き込みは既存ファイルの権限を umask にかかわらず保つ", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-atomic-mode-"));
+  const before = process.umask();
+  try {
+    const file = join(dir, "private.json");
+    writeFileAtomic(file, "first");
+    for (const mode of [0o600, 0o640]) {
+      chmodSync(file, mode);
+      process.umask(0o077);
+      writeFileAtomic(file, "replaced");
+      expect(statSync(file).mode & 0o777).toBe(mode);
+      expect(readFileSync(file, "utf8")).toBe("replaced");
+    }
+  } finally { process.umask(before); rmSync(dir, { recursive: true, force: true }); }
 });

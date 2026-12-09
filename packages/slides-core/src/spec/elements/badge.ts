@@ -9,7 +9,7 @@ import { badgeInk } from "../../theme.ts";
 import type { DrawCall, TextOptions } from "../draw.ts";
 import { rectCross, rectIn, type Rect } from "../geometry.ts";
 import { specColor, specMd, specPlain } from "../md.ts";
-import { imageRatio } from "../image-meta.ts";
+import { imageBounds } from "./image.ts";
 import type { ElementOf, R, SpecPage } from "../page.ts";
 import { ELEMENT_BADGE, specCheck } from "../schema.ts";
 
@@ -40,25 +40,22 @@ export function resolveElementBadges(sp: SpecPage, chrome: Rect[] = []): void {
   const warning = (b: PendingBadge) => sp.warn(`${b.loc}.badge: 札が文字・印・ほかの部品かページの装飾に重なる、または枠内に収まらない。札や見出しの文字を短くするか、部品の幅・高さを広げる`, b.origin && childOrigin(b.origin, "badge"));
   for (const pending of sp.badges) {
     const { e, loc, calls, bounds } = pending;
-    if (e.type === "image" && e.fit !== "cover") {
+    if (e.type === "image") {
       const image = calls.find((c) => c.call === "image");
-      // shortcut: URL・読めない画像形式は縦横比が分からず配置枠を使う。コンパイルへ画像寸法を渡せるようになったら追従する。
-      const ratio = image && !/^https?:/.test(image.src) ? imageRatio(image.src, sp.env.fs) : null;
-      if (ratio) {
-        const [x, y, w, h] = pending.rect, iw = Math.min(w, h * ratio), ih = Math.min(h, w / ratio);
-        pending.rect = [x + (w - iw) / 2, y + (h - ih) / 2, iw, ih];
-      }
+      if (image) pending.rect = imageBounds(sp, image.src, e.fit, pending.rect);
     }
     const [x, y, w, h] = pending.rect;
     const b = typeof e.badge === "string" ? { text: e.badge } : e.badge!;
     const bw = badgeW(b.text, sp.metrics);
     if (bw > w + 0.00001) throw new KumuError(`${loc}.badge: 札の幅 ${bw.toFixed(2)} in が部品の幅 ${w.toFixed(2)} in を超える。札の文字を短くするか、部品の幅を広げる`, pending.origin && childOrigin(pending.origin, "badge"));
     const parentFill = e.type === "card" ? e.backgroundColor ?? "CARD" : null;
+    const border = e.borderColor ?? (parentFill === "CARD" ? "RULE" : null);
+    if (!border) sp.warn(`${loc}.badge: 札は部品の枠線に載せる。枠線のない部品に札を付けた。枠線なしにする理由がなければ borderColor を書く`, pending.origin && childOrigin(pending.origin, "badge"));
     // 札は枠線の上に載るので、枠線（なければ塗りの縁）の色を引き継ぐ。縁と塗りが同じなら、縁の色の枠線札にして塗りと分ける
-    const edge = e.type === "card" && parentFill ? e.borderColor ?? (parentFill === "CARD" ? "RULE" : parentFill) : null;
+    const edge = border ?? parentFill;
     const hex = (c: string) => sp.env.hexOf(specColor(c));
-    const outlined = !b.backgroundColor && !!edge && hex(edge) === hex(parentFill!) && hex(edge) !== hex("CARD");
-    const fill = b.backgroundColor ?? (outlined ? "CARD" : edge && hex(edge) !== hex(parentFill!) ? edge : "INVERSE");
+    const outlined = !b.backgroundColor && !!edge && !!parentFill && hex(edge) === hex(parentFill) && hex(edge) !== hex("CARD");
+    const fill = b.backgroundColor ?? (outlined ? "CARD" : edge && (!parentFill || hex(edge) !== hex(parentFill)) ? edge : "INVERSE");
     const shape = e.type === "card" ? e.shape ?? (e.accentBar ? "rectangle" : "round-rectangle") : sp.env.badgeShape;
     const inside: Rect[] = [];
     if (e.type === "card") for (const c of calls) {

@@ -47,7 +47,7 @@ Rule ids never change once released, so they are safe to match on.
 | A full-width opening bracket at the start of a line after a manual break, a large number without a unit | json | `json/open-bracket` `json/number-unit` |
 | A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `json/font` `json/mono-ja` (on a Google deck, also a font changed on screen) |
 | The first page is not a cover, more than 12 pages without a divider, a chapter with only one page | json | `json/no-cover` `json/no-divider` `json/short-chapter` |
-| A warning while building | json | `json/build` |
+| A warning while building, including an element `badge` on a card or image without a border | json | `json/build` |
 | A line break given to Google that is not verified to line up (an unmeasured font, characters drawn in another font, an unbreakable run wider than its frame) | layout | `layout/wrap-unverified` (table cells too) |
 | Text below 11 pt, a copyright footer below 9 pt (error) | layout | `layout/min-size` `layout/copyright-size` |
 | A pair of colors below the contrast threshold | layout | `layout/contrast` (once per page and color pair) |

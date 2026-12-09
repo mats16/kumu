@@ -69,6 +69,46 @@ test("札の輪郭はカードに追従し、画像では有効な Composer の�
   expect(badges(page([{ ...image, badge: "改善後" }], {}, composer))[0]!.radius).toBe(BADGE_H / 2);
 });
 
+test("枠線のないカードと画像の札だけを警告し、描画を続ける", async () => {
+  for (const [element, warns] of [
+    [{ type: "card", title: "案" }, false],
+    [{ type: "card", title: "案", backgroundColor: "PANEL" }, true],
+    [{ type: "card", title: "案", backgroundColor: "INVERSE" }, true],
+    [{ type: "card", title: "案", backgroundColor: "PANEL", borderColor: "PANEL" }, false],
+    [image, true], [{ ...image, borderColor: "ACCENT" }, false],
+  ] as const) {
+    for (const badge of [undefined, "札", { text: "札", backgroundColor: "ACCENT" }]) {
+      const result = await compileDeck({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ ...element, ...(badge ? { badge } : {}) }] }, opts);
+      expect(result.scene).not.toBeNull();
+      const diagnostics = result.diagnostics.filter((d) => d.message.includes("枠線のない部品"));
+      expect(diagnostics).toHaveLength(warns && badge ? 1 : 0);
+      if (diagnostics.length) expect(diagnostics[0]).toMatchObject({ severity: "warn", path: "/body/0/badge" });
+    }
+  }
+  const b = badges(page([{ ...image, borderColor: "ACCENT", badge: "札" }]))[0]!;
+  expect(b.fill).toBe(specColor("ACCENT"));
+  expect(b.line).toBeUndefined();
+});
+
+test("画像の枠線と札は contain の見える辺と cover の配置枠にそろう", () => {
+  for (const ratio of [2, 0.5]) for (const fit of ["contain", "cover"] as const) {
+    const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 100}" height="100"></svg>` }) }));
+    placeItems(sp, [{ type: "image", src: "image.svg", fit, w: 4, h: 4, borderColor: "ACCENT", badge: "札" }], 0, 1, 4, 0.2, "body");
+    resolveElementBadges(sp);
+    const border = sp.out.find((c) => c.call === "box")! as Extract<DrawCall, { call: "box" }>;
+    expect([border.x, border.y, border.w, border.h]).toEqual(fit === "cover" ? [0, 1, 4, 4] : ratio === 2 ? [0, 2, 4, 2] : [1, 1, 2, 4]);
+    expect(border.line).toBe(specColor("ACCENT"));
+    expect(border.fill).toBeUndefined();
+    const badge = sp.badgeRects[0]![2];
+    expect(badge[1] + badge[3] / 2).toBeCloseTo(border.y);
+    expect(badge[0] + badge[2]).toBeCloseTo(border.x + border.w - 0.2);
+    expect(sp.out.map((c) => c.call)).toEqual(["image", "box", "text"]);
+  }
+  const unknown = solve([{ ...image, x: 0, y: 0, w: 4, h: 4, borderColor: "RULE" }]);
+  expect(unknown.out.find((c) => c.call === "box")).toMatchObject({ x: 0, y: 1, w: 4, h: 4 });
+  expect(solve([{ ...image, x: 0, y: 0, w: 4 }]).out.map((c) => c.call)).toEqual(["image"]);
+});
+
 test("既定輪郭の探りはコンパイルごとに一度、章なし・警告なしで行い、不正な戻り値は既定にする", () => {
   for (const output of [{ type: "row", items: [] }, { type: "card", shape: "ellipse" }, { type: "card" }, null]) {
     let n = 0;

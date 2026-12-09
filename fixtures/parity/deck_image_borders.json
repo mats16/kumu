@@ -1,0 +1,7 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "deck",
+  "name": "画像の枠線を Google と比べる見本",
+  "theme_name": "navy",
+  "pages": ["image_borders.json"]
+}

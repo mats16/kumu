@@ -17,12 +17,12 @@ afterEach(() => {
 
 test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合い、灰色 1 色の画素になる。2 度目は書かずに同じパスを返す", () => {
   const [pw, ph, name] = fitName(7, 3);
-  // Linux の Bun でも保存先を切り替えるため、TMPDIR は起動前に渡す。
+  // ほかのテストの保存先を変えないよう、子プロセスへ渡す。
   const fit = () => execFileSync(process.execPath, ["--eval", `import { fitImage } from ${JSON.stringify(new URL("../src/fit-png.ts", import.meta.url).href)}; process.stdout.write(fitImage(7, 3));`], {
-    env: { ...process.env, TMPDIR: dir }, encoding: "utf8",
+    env: { ...process.env, KUMU_HOME: dir }, encoding: "utf8",
   });
   const f = fit();
-  expect(f).toBe(join(dir, "kumu-slides-fit", name));
+  expect(f).toBe(join(dir, "cache", "fit", name));
   const png = readFileSync(f);
   expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
   const chunks: [string, Buffer][] = [];

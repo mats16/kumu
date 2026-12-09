@@ -80,7 +80,7 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-serve-")), file = join(dir, "doc.json"), body = join(dir, "body.md"), image = join(dir, "later.gif");
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
   writeFileSync(body, "更新前の本文。\n\n![図](later.gif)\n");
-  const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/cli.ts"), "serve", file, "--port", "0", "--no-open"], { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/cli.ts"), "serve", file, "--port", "0", "--no-open"], { env: process.env, stdout: "pipe", stderr: "pipe" });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const reader = child.stderr.getReader(); let stderr = "";

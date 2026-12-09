@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
+import { fontsCacheDir } from "@kumu/core/home";
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
@@ -19,7 +20,7 @@ import { DECK_FIELDS } from "@kumu/slides-google/google/notes";
 import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
 import { compare, googleReference, readReference } from "@kumu/slides-google/compare";
-import { deckFonts as fontsFor, FONTS_DIR, imageResolver } from "@kumu/slides-render/html";
+import { deckFonts as fontsFor, imageResolver } from "@kumu/slides-render/html";
 import { fixLines, htmlLoaded } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
@@ -71,7 +72,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
     --theme-dir <フォルダ>  テーマ名を探すフォルダ（実行時のカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
     --assets <フォルダ>  asset() で探すフォルダ（deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
-    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.cache/kumu/fonts。KUMU_FONTS）
+    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.kumu/cache/fonts。KUMU_FONTS・KUMU_HOME）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
@@ -236,7 +237,7 @@ const need = (a: Args, n: number): void => {
   if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
-const fontsDir = (a: Args) => one(a, "--fonts") ?? FONTS_DIR;
+const fontsDir = (a: Args) => one(a, "--fonts") ?? fontsCacheDir();
 const deckFonts = (a: Args, l: Loaded, _p: Presentation, selection?: number[]) => fontsFor(fontsDir(a), l.deck.scene!, selection);
 const sceneFonts = (a: Args, scene: SceneDeck, selection?: number[]) => fontsFor(fontsDir(a), scene, selection);
 

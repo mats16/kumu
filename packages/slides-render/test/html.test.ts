@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { iconify } from "@kumu/core/icons";
 import { memoryFs } from "@kumu/core/fs";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneNode, type TextNode } from "@kumu/core/scene";
-import { deckFonts, imageResolver } from "../src/html.ts";
+import { deckFonts, iconCacheFile, imageResolver } from "../src/html.ts";
 import { renderScenePageToSvg } from "../src/scene-svg.ts";
 import { fontNeeds } from "../src/webfonts.ts";
 
@@ -80,4 +81,55 @@ test("画像の埋め込みは期限付きで取得し、取得失敗をほか�
   expect(resolve(refs[0]!)).toBe("data:image/gif;base64,cmVtb3Rl");
   expect(resolve(refs[1]!)).toBeNull();
   expect(resolve(refs[2]!)).toBe("data:image/gif;base64,bG9jYWw=");
+});
+
+test("アイコンだけを PNG として保存し、キャッシュがあれば回線なしで読み、無効化と書き込み失敗も扱う", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-icons-"));
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
+  const url = iconify("tabler:database", "000000");
+  const imageUrl = "https://example.com/image.png";
+  const deck: SceneDeck = { format: "kumu-scene/1", title: "", pageSize: { w: 100, h: 100 }, themeName: "standard", font: "", mono: "", cornerRadius: 0, copyright: "", composer: "default", textLayout: "resolved", diagnostics: [],
+    pages: [{ id: "p1", pageLayout: "page", notes: "", nodes: [{ kind: "group", id: "g", children: [
+      { kind: "icon", id: "i", name: "tabler:database", color: { hex: "000000" }, rect: { x: 0, y: 0, w: 10, h: 10 } },
+      { kind: "image", id: "ordinary", ref: imageUrl, rect: { x: 0, y: 0, w: 10, h: 10 } },
+    ] }] }] };
+  let calls: string[] = [];
+  const fetchImage = async (u: string) => { calls.push(u); return new Response(png, { headers: { "content-type": "image/png" } }); };
+  try {
+    const iconsDir = join(dir, "nested", "icons"), file = iconCacheFile(url, iconsDir);
+    const options = { iconsDir };
+    const first = await imageResolver(deck, undefined, fetchImage, options);
+    expect(calls.sort()).toEqual([url, imageUrl].sort());
+    expect(readFileSync(file)).toEqual(png);
+    expect(readdirSync(iconsDir)).toEqual([basename(file)]);
+    expect(first(url)).toBe(`data:image/png;base64,${png.toString("base64")}`);
+    calls = [];
+    const offline = await imageResolver(deck, undefined, async (u) => { calls.push(u); throw new Error("オフライン"); }, options);
+    expect(calls).toEqual([imageUrl]);
+    expect(offline(url)).toBe(first(url));
+    expect(offline(imageUrl)).toBeNull();
+    calls = [];
+    await imageResolver(deck, undefined, fetchImage, { iconsDir: null });
+    expect(calls).toContain(url);
+    const blocked = join(dir, "blocked");
+    writeFileSync(blocked, "file");
+    expect((await imageResolver(deck, undefined, fetchImage, { iconsDir: blocked }))(url)).toBe(first(url));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("エラー応答と PNG でない応答はアイコンキャッシュへ保存しない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-invalid-icon-"));
+  const url = iconify("tabler:database", "000000");
+  const deck: SceneDeck = { format: "kumu-scene/1", title: "", pageSize: { w: 100, h: 100 }, themeName: "standard", font: "", mono: "", cornerRadius: 0, copyright: "", composer: "default", textLayout: "resolved", diagnostics: [],
+    pages: [{ id: "p1", pageLayout: "page", notes: "", nodes: [{ kind: "icon", id: "i", name: "tabler:database", color: { hex: "000000" }, rect: { x: 0, y: 0, w: 10, h: 10 } }] }] };
+  try {
+    for (const status of [200, 500]) {
+      await imageResolver(deck, undefined, async () => new Response("<html>error</html>", { status }), { iconsDir: dir });
+      expect(existsSync(iconCacheFile(url, dir))).toBe(false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

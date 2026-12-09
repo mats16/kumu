@@ -23,7 +23,7 @@ test.each(["initial", "external", "symlink"])("serve は描画待ち中に保存
       return "<body>" + text + "</body>";
     } });
   `;
-  const child = Bun.spawn([process.execPath, "-e", script], { cwd: join(import.meta.dir, "../../.."), stdin: "pipe", stdout: "ignore", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, "-e", script], { env: process.env, cwd: join(import.meta.dir, "../../.."), stdin: "pipe", stdout: "ignore", stderr: "pipe" });
   let stderr = "";
   const log = (async () => {
     const reader = child.stderr.getReader();
@@ -63,7 +63,7 @@ test("serve は references_file の編集だけで出典を再解決する", asy
       const l = prepareDeck(${JSON.stringify(deck)}, { copyright: "", logWarnings: false }, read);
       return JSON.stringify(l.meta.referenceMeta);
     } });`;
-  const child = Bun.spawn([process.execPath, "-e", script], { cwd: join(import.meta.dir, "../../.."), stdout: "ignore", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, "-e", script], { env: process.env, cwd: join(import.meta.dir, "../../.."), stdout: "ignore", stderr: "pipe" });
   let stderr = "";
   const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
   const until = async (check: () => boolean | Promise<boolean>) => {

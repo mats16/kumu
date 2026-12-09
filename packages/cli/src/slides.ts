@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirS
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { servePreview } from "./serve.ts";
+import { update } from "./update.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { loadDeck, prepareDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
@@ -32,6 +33,9 @@ import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelec
 export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   kumu --help・kumu <コマンド> --help     使い方（コマンドを付けると、そのコマンドの行と、受け取る組むときの値）
+  kumu の更新（GitHub かパッケージの索引を呼ぶ）:
+    update                                   入れた経路で最新の正式な版にする（単体バイナリは GitHub Releases から取って SHA256SUMS で確かめて置き換える。
+                                                 npm・bun・uv・pipx・venv の pip はそのコマンドを動かす。npx・bunx・uvx・プロジェクトの依存では、直し方を示して止める）
   手元（Google を呼ばない）:
     schema [--brief] [--composer <名前|パス>]     JSON のページの書く形（JSON Schema か早見表）。--composer の部品と足したキーも入れる
     pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリを基準とするファイル・kicker・num・title・lead・takeaway）。
@@ -99,6 +103,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   thumbnails: ["--size", "--pages", "--lossless", "--out", "--base64"],
   compare: ["--presentation", "--google", "--size", "--pages", "--tolerance", "--browser", "--text", "--out", ...COMPILE],
   inspect: ["--out"],
+  update: [],
 };
 const HELP = ["--help", "-h", "help"];
 
@@ -463,6 +468,9 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
       return out(await compare({ scene, presentation: p }, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(scene), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
+    case "update":
+      if (a.pos.length > 1) throw new KumuError(`update は引数を取らない（${a.pos.slice(1).join(" ")}）。版を選んで入れるときは install.sh に KUMU_VERSION を渡す`);
+      return out(await update());
     case "inspect": {
       need(a, 2);
       return out({ file: await inspect(fileId(a.pos[1]!), outDir(a), client) });

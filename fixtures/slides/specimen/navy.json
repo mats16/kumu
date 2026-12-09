@@ -437,7 +437,7 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0552",
+    "objectId": "r0_0553",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0001",
@@ -463,7 +463,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0552",
+    "objectId": "r0_0553",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -477,7 +477,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0552",
+    "objectId": "r0_0553",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -486,14 +486,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0552",
+    "objectId": "r0_0553",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0552",
+    "objectId": "r0_0553",
     "textRange": {
      "type": "ALL"
     },
@@ -519,7 +519,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0552",
+    "objectId": "r0_0553",
     "textRange": {
      "type": "ALL"
     },
@@ -1333,7 +1333,7 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0553",
+    "objectId": "r0_0554",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0006",
@@ -1359,7 +1359,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0553",
+    "objectId": "r0_0554",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -1373,7 +1373,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0553",
+    "objectId": "r0_0554",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -1382,14 +1382,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0553",
+    "objectId": "r0_0554",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0553",
+    "objectId": "r0_0554",
     "textRange": {
      "type": "ALL"
     },
@@ -1415,7 +1415,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0553",
+    "objectId": "r0_0554",
     "textRange": {
      "type": "ALL"
     },
@@ -6978,7 +6978,7 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0554",
+    "objectId": "r0_0555",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0021",
@@ -7004,7 +7004,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0554",
+    "objectId": "r0_0555",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -7018,7 +7018,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0554",
+    "objectId": "r0_0555",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -7027,14 +7027,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0554",
+    "objectId": "r0_0555",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0554",
+    "objectId": "r0_0555",
     "textRange": {
      "type": "ALL"
     },
@@ -7056,7 +7056,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0554",
+    "objectId": "r0_0555",
     "textRange": {
      "type": "ALL"
     },
@@ -13082,7 +13082,7 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0555",
+    "objectId": "r0_0556",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0143",
@@ -13108,7 +13108,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0555",
+    "objectId": "r0_0556",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -13122,7 +13122,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0555",
+    "objectId": "r0_0556",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -13131,14 +13131,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0555",
+    "objectId": "r0_0556",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0555",
+    "objectId": "r0_0556",
     "textRange": {
      "type": "ALL"
     },
@@ -13160,7 +13160,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0555",
+    "objectId": "r0_0556",
     "textRange": {
      "type": "ALL"
     },
@@ -20343,7 +20343,7 @@
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 786300,
+       "magnitude": 761100,
        "unit": "EMU"
       }
      },
@@ -20351,7 +20351,7 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 685800,
-      "translateY": 5248656,
+      "translateY": 5273802,
       "unit": "EMU"
      }
     }
@@ -20476,7 +20476,7 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0266",
@@ -20502,7 +20502,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -20516,7 +20516,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -20525,14 +20525,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "insertionIndex": 0,
     "text": "出典: Google Slides API のドキュメント（URL へのリンクの例）、p.3 の早見表（ページへのリンクの例）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "textRange": {
      "type": "ALL"
     },
@@ -20554,7 +20554,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "textRange": {
      "type": "ALL"
     },
@@ -20575,7 +20575,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 4,
@@ -20597,7 +20597,7 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0556",
+    "objectId": "r0_0557",
     "shapeType": "RECTANGLE",
     "elementProperties": {
      "pageObjectId": "r0_0266",
@@ -20623,7 +20623,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0556",
+    "objectId": "r0_0557",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -20637,7 +20637,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0556",
+    "objectId": "r0_0557",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -20646,14 +20646,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0556",
+    "objectId": "r0_0557",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0556",
+    "objectId": "r0_0557",
     "textRange": {
      "type": "ALL"
     },
@@ -20675,7 +20675,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0556",
+    "objectId": "r0_0557",
     "textRange": {
      "type": "ALL"
     },
@@ -20736,7 +20736,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0397",
+    "objectId": "r0_0398",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 43,
@@ -21043,8 +21043,17 @@
    }
   },
   {
+   "groupObjects": {
+    "groupObjectId": "r0_0397",
+    "childrenObjectIds": [
+     "r0_0395",
+     "r0_0396"
+    ]
+   }
+  },
+  {
    "createSlide": {
-    "objectId": "r0_0398",
+    "objectId": "r0_0399",
     "slideLayoutReference": {
      "layoutId": "@LAYOUT"
     },
@@ -21053,14 +21062,14 @@
       "layoutPlaceholder": {
        "type": "SLIDE_NUMBER"
       },
-      "objectId": "r0_0398_n"
+      "objectId": "r0_0399_n"
      }
     ]
    }
   },
   {
    "updatePageProperties": {
-    "objectId": "r0_0398",
+    "objectId": "r0_0399",
     "pageProperties": {
      "pageBackgroundFill": {
       "solidFill": {
@@ -21075,10 +21084,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0399",
+    "objectId": "r0_0400",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 11274600,
@@ -21101,7 +21110,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0399",
+    "objectId": "r0_0400",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -21115,7 +21124,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0399",
+    "objectId": "r0_0400",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -21124,14 +21133,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0399",
+    "objectId": "r0_0400",
     "insertionIndex": 0,
     "text": "並べ方は中身で選び、まとまりは塗りのない囲みで示す"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0399",
+    "objectId": "r0_0400",
     "textRange": {
      "type": "ALL"
     },
@@ -21153,7 +21162,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0399",
+    "objectId": "r0_0400",
     "textRange": {
      "type": "ALL"
     },
@@ -21174,10 +21183,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0400",
+    "objectId": "r0_0401",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 11274600,
@@ -21200,7 +21209,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0400",
+    "objectId": "r0_0401",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -21214,7 +21223,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0400",
+    "objectId": "r0_0401",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -21223,14 +21232,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0400",
+    "objectId": "r0_0401",
     "insertionIndex": 0,
     "text": "見出しと説明の組は items、短い並びは bullets にし、白いカードだけ薄い罫線を付ける。"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0400",
+    "objectId": "r0_0401",
     "textRange": {
      "type": "ALL"
     },
@@ -21256,7 +21265,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0400",
+    "objectId": "r0_0401",
     "textRange": {
      "type": "ALL"
     },
@@ -21277,10 +21286,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0401",
+    "objectId": "r0_0402",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -21295,54 +21304,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 548640,
-      "translateY": 1627632,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0401",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 0.8627450980392157,
-         "green": 0.8784313725490196,
-         "blue": 0.8862745098039215
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0402",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 5865876,
       "translateY": 1627632,
       "unit": "EMU"
      }
@@ -21376,7 +21337,7 @@
     "objectId": "r0_0403",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -21390,8 +21351,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 548640,
-      "translateY": 5376672,
+      "translateX": 5865876,
+      "translateY": 1627632,
       "unit": "EMU"
      }
     }
@@ -21424,7 +21385,7 @@
     "objectId": "r0_0404",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -21438,7 +21399,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 5865876,
+      "translateX": 548640,
       "translateY": 5376672,
       "unit": "EMU"
      }
@@ -21470,9 +21431,57 @@
   {
    "createShape": {
     "objectId": "r0_0405",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 5865876,
+      "translateY": 5376672,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0405",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 0.8627450980392157,
+         "green": 0.8784313725490196,
+         "blue": 0.8862745098039215
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0406",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -21495,7 +21504,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0405",
+    "objectId": "r0_0406",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -21517,10 +21526,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0406",
+    "objectId": "r0_0407",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -21543,7 +21552,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0406",
+    "objectId": "r0_0407",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -21565,10 +21574,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0407",
+    "objectId": "r0_0408",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -21583,54 +21592,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 558165,
-      "translateY": 1637157,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0407",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 1,
-         "green": 1,
-         "blue": 1
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0408",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 5875401,
       "translateY": 1637157,
       "unit": "EMU"
      }
@@ -21664,7 +21625,7 @@
     "objectId": "r0_0409",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -21678,8 +21639,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 558165,
-      "translateY": 5386197,
+      "translateX": 5875401,
+      "translateY": 1637157,
       "unit": "EMU"
      }
     }
@@ -21712,7 +21673,7 @@
     "objectId": "r0_0410",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -21726,7 +21687,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 5875401,
+      "translateX": 558165,
       "translateY": 5386197,
       "unit": "EMU"
      }
@@ -21758,9 +21719,57 @@
   {
    "createShape": {
     "objectId": "r0_0411",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 5875401,
+      "translateY": 5386197,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0411",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 1,
+         "green": 1,
+         "blue": 1
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0412",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -21783,7 +21792,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0411",
+    "objectId": "r0_0412",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -21805,10 +21814,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0412",
+    "objectId": "r0_0413",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5389626,
@@ -21831,7 +21840,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0412",
+    "objectId": "r0_0413",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -21853,10 +21862,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0414",
+    "objectId": "r0_0415",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -21879,7 +21888,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0414",
+    "objectId": "r0_0415",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -21893,10 +21902,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0416",
+    "objectId": "r0_0417",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -21919,7 +21928,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0416",
+    "objectId": "r0_0417",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -21933,7 +21942,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0416",
+    "objectId": "r0_0417",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -21942,14 +21951,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0416",
+    "objectId": "r0_0417",
     "insertionIndex": 0,
     "text": "項目のカード（items）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0416",
+    "objectId": "r0_0417",
     "textRange": {
      "type": "ALL"
     },
@@ -21971,7 +21980,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0416",
+    "objectId": "r0_0417",
     "textRange": {
      "type": "ALL"
     },
@@ -21992,10 +22001,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -22018,7 +22027,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -22032,7 +22041,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -22041,14 +22050,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "insertionIndex": 0,
     "text": "items\n見出しと説明の組を、step の間隔で並べる\n\nstep\n既定は 0.95 in。説明が 2 行になるなら広げる\n\n縦の並び\n見出しと説明は 1 つの枠に入れ、改行で分ける\n\n横の並び\n横に並ぶカードは y・h・valign をそろえる"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "textRange": {
      "type": "ALL"
     },
@@ -22074,7 +22083,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "textRange": {
      "type": "ALL"
     },
@@ -22095,7 +22104,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
@@ -22109,7 +22118,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 30,
@@ -22123,7 +22132,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 64,
@@ -22137,7 +22146,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0417",
+    "objectId": "r0_0418",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 94,
@@ -22151,10 +22160,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0419",
+    "objectId": "r0_0420",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -22169,54 +22178,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6231636,
-      "translateY": 1627632,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0419",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 0.8627450980392157,
-         "green": 0.8784313725490196,
-         "blue": 0.8862745098039215
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0420",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11548872,
       "translateY": 1627632,
       "unit": "EMU"
      }
@@ -22250,7 +22211,7 @@
     "objectId": "r0_0421",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -22264,8 +22225,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6231636,
-      "translateY": 2990088,
+      "translateX": 11548872,
+      "translateY": 1627632,
       "unit": "EMU"
      }
     }
@@ -22298,7 +22259,7 @@
     "objectId": "r0_0422",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -22312,7 +22273,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11548872,
+      "translateX": 6231636,
       "translateY": 2990088,
       "unit": "EMU"
      }
@@ -22344,9 +22305,57 @@
   {
    "createShape": {
     "objectId": "r0_0423",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 11548872,
+      "translateY": 2990088,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0423",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 0.8627450980392157,
+         "green": 0.8784313725490196,
+         "blue": 0.8862745098039215
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0424",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -22369,7 +22378,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0423",
+    "objectId": "r0_0424",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -22391,10 +22400,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0424",
+    "objectId": "r0_0425",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -22417,7 +22426,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0424",
+    "objectId": "r0_0425",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -22439,10 +22448,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0425",
+    "objectId": "r0_0426",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -22457,54 +22466,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6241161,
-      "translateY": 1637157,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0425",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 1,
-         "green": 1,
-         "blue": 1
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0426",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11558397,
       "translateY": 1637157,
       "unit": "EMU"
      }
@@ -22538,7 +22499,7 @@
     "objectId": "r0_0427",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -22552,8 +22513,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6241161,
-      "translateY": 2999613,
+      "translateX": 11558397,
+      "translateY": 1637157,
       "unit": "EMU"
      }
     }
@@ -22586,7 +22547,7 @@
     "objectId": "r0_0428",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -22600,7 +22561,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11558397,
+      "translateX": 6241161,
       "translateY": 2999613,
       "unit": "EMU"
      }
@@ -22632,9 +22593,57 @@
   {
    "createShape": {
     "objectId": "r0_0429",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 11558397,
+      "translateY": 2999613,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0429",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 1,
+         "green": 1,
+         "blue": 1
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0430",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -22657,7 +22666,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0429",
+    "objectId": "r0_0430",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -22679,10 +22688,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0430",
+    "objectId": "r0_0431",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5389626,
@@ -22705,7 +22714,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0430",
+    "objectId": "r0_0431",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -22727,10 +22736,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0432",
+    "objectId": "r0_0433",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -22753,7 +22762,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0432",
+    "objectId": "r0_0433",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -22767,10 +22776,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0434",
+    "objectId": "r0_0435",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -22793,7 +22802,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0434",
+    "objectId": "r0_0435",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -22807,7 +22816,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0434",
+    "objectId": "r0_0435",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -22816,14 +22825,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0434",
+    "objectId": "r0_0435",
     "insertionIndex": 0,
     "text": "箇条書き（bullets）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0434",
+    "objectId": "r0_0435",
     "textRange": {
      "type": "ALL"
     },
@@ -22845,7 +22854,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0434",
+    "objectId": "r0_0435",
     "textRange": {
      "type": "ALL"
     },
@@ -22866,10 +22875,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -22892,7 +22901,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -22906,7 +22915,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -22915,14 +22924,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "insertionIndex": 0,
     "text": "短い項目を並べるときに使う\n1 つの枠の本文は 8 行まで\n字下げは文字の大きさの 1.3 倍"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "textRange": {
      "type": "ALL"
     },
@@ -22948,7 +22957,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "textRange": {
      "type": "ALL"
     },
@@ -22969,7 +22978,7 @@
   },
   {
    "createParagraphBullets": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "textRange": {
      "type": "ALL"
     },
@@ -22978,7 +22987,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0435",
+    "objectId": "r0_0436",
     "textRange": {
      "type": "ALL"
     },
@@ -22997,10 +23006,10 @@
   },
   {
    "createLine": {
-    "objectId": "r0_0437",
+    "objectId": "r0_0438",
     "category": "STRAIGHT",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -23016,52 +23025,6 @@
       "scaleY": 1,
       "translateX": 6277356,
       "translateY": 3182112,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateLineProperties": {
-    "objectId": "r0_0437",
-    "lineProperties": {
-     "lineFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "ACCENT5"
-       }
-      }
-     },
-     "weight": {
-      "magnitude": 0.75,
-      "unit": "PT"
-     },
-     "endArrow": "NONE"
-    },
-    "fields": "lineFill,weight,endArrow"
-   }
-  },
-  {
-   "createLine": {
-    "objectId": "r0_0438",
-    "category": "STRAIGHT",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 5317236,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 0,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 6277356,
-      "translateY": 4599432,
       "unit": "EMU"
      }
     }
@@ -23092,7 +23055,53 @@
     "objectId": "r0_0439",
     "category": "STRAIGHT",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 5317236,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 0,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 6277356,
+      "translateY": 4599432,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateLineProperties": {
+    "objectId": "r0_0439",
+    "lineProperties": {
+     "lineFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "ACCENT5"
+       }
+      }
+     },
+     "weight": {
+      "magnitude": 0.75,
+      "unit": "PT"
+     },
+     "endArrow": "NONE"
+    },
+    "fields": "lineFill,weight,endArrow"
+   }
+  },
+  {
+   "createLine": {
+    "objectId": "r0_0440",
+    "category": "STRAIGHT",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 0,
@@ -23115,7 +23124,7 @@
   },
   {
    "updateLineProperties": {
-    "objectId": "r0_0439",
+    "objectId": "r0_0440",
     "lineProperties": {
      "lineFill": {
       "solidFill": {
@@ -23135,10 +23144,10 @@
   },
   {
    "createLine": {
-    "objectId": "r0_0440",
+    "objectId": "r0_0441",
     "category": "STRAIGHT",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 0,
@@ -23161,7 +23170,7 @@
   },
   {
    "updateLineProperties": {
-    "objectId": "r0_0440",
+    "objectId": "r0_0441",
     "lineProperties": {
      "lineFill": {
       "solidFill": {
@@ -23181,10 +23190,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0441",
+    "objectId": "r0_0442",
     "shapeType": "ARC",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23199,56 +23208,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 11548872,
-      "translateY": 3182112,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0441",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "outlineFill": {
-       "solidFill": {
-        "color": {
-         "themeColor": "ACCENT5"
-        }
-       }
-      },
-      "weight": {
-       "magnitude": 0.75,
-       "unit": "PT"
-      }
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0442",
-    "shapeType": "ARC",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": -1,
-      "scaleY": 1,
-      "translateX": 6323076,
       "translateY": 3182112,
       "unit": "EMU"
      }
@@ -23284,7 +23243,7 @@
     "objectId": "r0_0443",
     "shapeType": "ARC",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23296,10 +23255,10 @@
       }
      },
      "transform": {
-      "scaleX": 1,
-      "scaleY": -1,
-      "translateX": 11548872,
-      "translateY": 4599432,
+      "scaleX": -1,
+      "scaleY": 1,
+      "translateX": 6323076,
+      "translateY": 3182112,
       "unit": "EMU"
      }
     }
@@ -23334,7 +23293,7 @@
     "objectId": "r0_0444",
     "shapeType": "ARC",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23346,9 +23305,9 @@
       }
      },
      "transform": {
-      "scaleX": -1,
+      "scaleX": 1,
       "scaleY": -1,
-      "translateX": 6323076,
+      "translateX": 11548872,
       "translateY": 4599432,
       "unit": "EMU"
      }
@@ -23381,10 +23340,60 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0446",
+    "objectId": "r0_0445",
+    "shapeType": "ARC",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": -1,
+      "scaleY": -1,
+      "translateX": 6323076,
+      "translateY": 4599432,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0445",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "outlineFill": {
+       "solidFill": {
+        "color": {
+         "themeColor": "ACCENT5"
+        }
+       }
+      },
+      "weight": {
+       "magnitude": 0.75,
+       "unit": "PT"
+      }
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0447",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -23407,7 +23416,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0446",
+    "objectId": "r0_0447",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -23421,10 +23430,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0448",
+    "objectId": "r0_0449",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -23447,7 +23456,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0448",
+    "objectId": "r0_0449",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -23461,7 +23470,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0448",
+    "objectId": "r0_0449",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -23470,14 +23479,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0448",
+    "objectId": "r0_0449",
     "insertionIndex": 0,
     "text": "塗りのない角丸の囲み（まとまりを示す）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0448",
+    "objectId": "r0_0449",
     "textRange": {
      "type": "ALL"
     },
@@ -23499,7 +23508,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0448",
+    "objectId": "r0_0449",
     "textRange": {
      "type": "ALL"
     },
@@ -23520,10 +23529,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0449",
+    "objectId": "r0_0450",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23538,50 +23547,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6414516,
-      "translateY": 3685032,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0449",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "LIGHT2"
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0450",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 8734806,
       "translateY": 3685032,
       "unit": "EMU"
      }
@@ -23611,7 +23576,7 @@
     "objectId": "r0_0451",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23625,8 +23590,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6414516,
-      "translateY": 4325112,
+      "translateX": 8734806,
+      "translateY": 3685032,
       "unit": "EMU"
      }
     }
@@ -23655,7 +23620,7 @@
     "objectId": "r0_0452",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23669,7 +23634,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 8734806,
+      "translateX": 6414516,
       "translateY": 4325112,
       "unit": "EMU"
      }
@@ -23697,9 +23662,53 @@
   {
    "createShape": {
     "objectId": "r0_0453",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 8734806,
+      "translateY": 4325112,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0453",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "LIGHT2"
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0454",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 2320290,
@@ -23722,7 +23731,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0453",
+    "objectId": "r0_0454",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -23740,10 +23749,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0454",
+    "objectId": "r0_0455",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 2411730,
@@ -23766,7 +23775,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0454",
+    "objectId": "r0_0455",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -23784,10 +23793,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0456",
+    "objectId": "r0_0457",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 2411700,
@@ -23810,7 +23819,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0456",
+    "objectId": "r0_0457",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -23824,7 +23833,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0456",
+    "objectId": "r0_0457",
     "shapeProperties": {
      "contentAlignment": "MIDDLE"
     },
@@ -23833,14 +23842,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0456",
+    "objectId": "r0_0457",
     "insertionIndex": 0,
     "text": "部品 A"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0456",
+    "objectId": "r0_0457",
     "textRange": {
      "type": "ALL"
     },
@@ -23866,7 +23875,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0456",
+    "objectId": "r0_0457",
     "textRange": {
      "type": "ALL"
     },
@@ -23887,10 +23896,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0458",
+    "objectId": "r0_0459",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23905,50 +23914,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 9045702,
-      "translateY": 3685032,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0458",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "LIGHT2"
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0459",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11365992,
       "translateY": 3685032,
       "unit": "EMU"
      }
@@ -23978,7 +23943,7 @@
     "objectId": "r0_0460",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -23992,8 +23957,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 9045702,
-      "translateY": 4325112,
+      "translateX": 11365992,
+      "translateY": 3685032,
       "unit": "EMU"
      }
     }
@@ -24022,7 +23987,7 @@
     "objectId": "r0_0461",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24036,7 +24001,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11365992,
+      "translateX": 9045702,
       "translateY": 4325112,
       "unit": "EMU"
      }
@@ -24064,9 +24029,53 @@
   {
    "createShape": {
     "objectId": "r0_0462",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 11365992,
+      "translateY": 4325112,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0462",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "LIGHT2"
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0463",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 2320290,
@@ -24089,7 +24098,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0462",
+    "objectId": "r0_0463",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -24107,10 +24116,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0463",
+    "objectId": "r0_0464",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 2411730,
@@ -24133,7 +24142,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0463",
+    "objectId": "r0_0464",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -24151,10 +24160,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0465",
+    "objectId": "r0_0466",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 2411700,
@@ -24177,7 +24186,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0465",
+    "objectId": "r0_0466",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -24191,7 +24200,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0465",
+    "objectId": "r0_0466",
     "shapeProperties": {
      "contentAlignment": "MIDDLE"
     },
@@ -24200,14 +24209,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0465",
+    "objectId": "r0_0466",
     "insertionIndex": 0,
     "text": "部品 B"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0465",
+    "objectId": "r0_0466",
     "textRange": {
      "type": "ALL"
     },
@@ -24233,7 +24242,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0465",
+    "objectId": "r0_0466",
     "textRange": {
      "type": "ALL"
     },
@@ -24254,10 +24263,10 @@
   },
   {
    "createLine": {
-    "objectId": "r0_0467",
+    "objectId": "r0_0468",
     "category": "STRAIGHT",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -24273,53 +24282,6 @@
       "scaleY": 1,
       "translateX": 6277356,
       "translateY": 4754880,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateLineProperties": {
-    "objectId": "r0_0467",
-    "lineProperties": {
-     "lineFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "HYPERLINK"
-       }
-      }
-     },
-     "weight": {
-      "magnitude": 2,
-      "unit": "PT"
-     },
-     "endArrow": "NONE",
-     "dashStyle": "DASH"
-    },
-    "fields": "lineFill,weight,endArrow,dashStyle"
-   }
-  },
-  {
-   "createLine": {
-    "objectId": "r0_0468",
-    "category": "STRAIGHT",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 5317236,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 0,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 6277356,
-      "translateY": 6025896,
       "unit": "EMU"
      }
     }
@@ -24351,22 +24313,22 @@
     "objectId": "r0_0469",
     "category": "STRAIGHT",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
-       "magnitude": 0,
+       "magnitude": 5317236,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 1179576,
+       "magnitude": 0,
        "unit": "EMU"
       }
      },
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6231636,
-      "translateY": 4800600,
+      "translateX": 6277356,
+      "translateY": 6025896,
       "unit": "EMU"
      }
     }
@@ -24398,7 +24360,54 @@
     "objectId": "r0_0470",
     "category": "STRAIGHT",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 0,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 1179576,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 6231636,
+      "translateY": 4800600,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateLineProperties": {
+    "objectId": "r0_0470",
+    "lineProperties": {
+     "lineFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "HYPERLINK"
+       }
+      }
+     },
+     "weight": {
+      "magnitude": 2,
+      "unit": "PT"
+     },
+     "endArrow": "NONE",
+     "dashStyle": "DASH"
+    },
+    "fields": "lineFill,weight,endArrow,dashStyle"
+   }
+  },
+  {
+   "createLine": {
+    "objectId": "r0_0471",
+    "category": "STRAIGHT",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 0,
@@ -24421,7 +24430,7 @@
   },
   {
    "updateLineProperties": {
-    "objectId": "r0_0470",
+    "objectId": "r0_0471",
     "lineProperties": {
      "lineFill": {
       "solidFill": {
@@ -24442,10 +24451,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0471",
+    "objectId": "r0_0472",
     "shapeType": "ARC",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24460,57 +24469,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 11548872,
-      "translateY": 4754880,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0471",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "propertyState": "NOT_RENDERED"
-     },
-     "outline": {
-      "outlineFill": {
-       "solidFill": {
-        "color": {
-         "themeColor": "HYPERLINK"
-        }
-       }
-      },
-      "weight": {
-       "magnitude": 2,
-       "unit": "PT"
-      },
-      "dashStyle": "DASH"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0472",
-    "shapeType": "ARC",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": -1,
-      "scaleY": 1,
-      "translateX": 6323076,
       "translateY": 4754880,
       "unit": "EMU"
      }
@@ -24547,7 +24505,7 @@
     "objectId": "r0_0473",
     "shapeType": "ARC",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24559,10 +24517,10 @@
       }
      },
      "transform": {
-      "scaleX": 1,
-      "scaleY": -1,
-      "translateX": 11548872,
-      "translateY": 6025896,
+      "scaleX": -1,
+      "scaleY": 1,
+      "translateX": 6323076,
+      "translateY": 4754880,
       "unit": "EMU"
      }
     }
@@ -24598,7 +24556,7 @@
     "objectId": "r0_0474",
     "shapeType": "ARC",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24610,9 +24568,9 @@
       }
      },
      "transform": {
-      "scaleX": -1,
+      "scaleX": 1,
       "scaleY": -1,
-      "translateX": 6323076,
+      "translateX": 11548872,
       "translateY": 6025896,
       "unit": "EMU"
      }
@@ -24646,10 +24604,61 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0476",
+    "objectId": "r0_0475",
+    "shapeType": "ARC",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": -1,
+      "scaleY": -1,
+      "translateX": 6323076,
+      "translateY": 6025896,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0475",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "propertyState": "NOT_RENDERED"
+     },
+     "outline": {
+      "outlineFill": {
+       "solidFill": {
+        "color": {
+         "themeColor": "HYPERLINK"
+        }
+       }
+      },
+      "weight": {
+       "magnitude": 2,
+       "unit": "PT"
+      },
+      "dashStyle": "DASH"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0477",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -24672,7 +24681,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0476",
+    "objectId": "r0_0477",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -24686,10 +24695,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0478",
+    "objectId": "r0_0479",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24704,54 +24713,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6341364,
-      "translateY": 4864608,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0478",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 0.8627450980392157,
-         "green": 0.8784313725490196,
-         "blue": 0.8862745098039215
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0479",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11439144,
       "translateY": 4864608,
       "unit": "EMU"
      }
@@ -24785,7 +24746,7 @@
     "objectId": "r0_0480",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24799,8 +24760,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6341364,
-      "translateY": 5824728,
+      "translateX": 11439144,
+      "translateY": 4864608,
       "unit": "EMU"
      }
     }
@@ -24833,7 +24794,7 @@
     "objectId": "r0_0481",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -24847,7 +24808,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11439144,
+      "translateX": 6341364,
       "translateY": 5824728,
       "unit": "EMU"
      }
@@ -24879,9 +24840,57 @@
   {
    "createShape": {
     "objectId": "r0_0482",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 11439144,
+      "translateY": 5824728,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0482",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 0.8627450980392157,
+         "green": 0.8784313725490196,
+         "blue": 0.8862745098039215
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0483",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5097780,
@@ -24904,7 +24913,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0482",
+    "objectId": "r0_0483",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -24926,10 +24935,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0483",
+    "objectId": "r0_0484",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5189220,
@@ -24952,7 +24961,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0483",
+    "objectId": "r0_0484",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -24974,10 +24983,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0484",
+    "objectId": "r0_0485",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -24992,54 +25001,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6350889,
-      "translateY": 4874133,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0484",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 1,
-         "green": 1,
-         "blue": 1
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0485",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0398",
-     "size": {
-      "width": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11448669,
       "translateY": 4874133,
       "unit": "EMU"
      }
@@ -25073,7 +25034,7 @@
     "objectId": "r0_0486",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -25087,8 +25048,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6350889,
-      "translateY": 5834253,
+      "translateX": 11448669,
+      "translateY": 4874133,
       "unit": "EMU"
      }
     }
@@ -25121,7 +25082,7 @@
     "objectId": "r0_0487",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -25135,7 +25096,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11448669,
+      "translateX": 6350889,
       "translateY": 5834253,
       "unit": "EMU"
      }
@@ -25167,9 +25128,57 @@
   {
    "createShape": {
     "objectId": "r0_0488",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0399",
+     "size": {
+      "width": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 11448669,
+      "translateY": 5834253,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0488",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 1,
+         "green": 1,
+         "blue": 1
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0489",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5097780,
@@ -25192,7 +25201,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0488",
+    "objectId": "r0_0489",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -25214,10 +25223,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0489",
+    "objectId": "r0_0490",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5170170,
@@ -25240,7 +25249,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0489",
+    "objectId": "r0_0490",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -25262,10 +25271,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0491",
+    "objectId": "r0_0492",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5189220,
@@ -25288,7 +25297,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0491",
+    "objectId": "r0_0492",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -25302,10 +25311,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0493",
+    "objectId": "r0_0494",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5043000,
@@ -25328,7 +25337,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0493",
+    "objectId": "r0_0494",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -25342,7 +25351,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0493",
+    "objectId": "r0_0494",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -25351,14 +25360,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0493",
+    "objectId": "r0_0494",
     "insertionIndex": 0,
     "text": "強調の点線の囲み（dash=True。赤の線は 2pt）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0493",
+    "objectId": "r0_0494",
     "textRange": {
      "type": "ALL"
     },
@@ -25380,7 +25389,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0493",
+    "objectId": "r0_0494",
     "textRange": {
      "type": "ALL"
     },
@@ -25401,10 +25410,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0494",
+    "objectId": "r0_0495",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 5043000,
@@ -25427,7 +25436,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0494",
+    "objectId": "r0_0495",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -25441,7 +25450,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0494",
+    "objectId": "r0_0495",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -25450,14 +25459,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0494",
+    "objectId": "r0_0495",
     "insertionIndex": 0,
     "text": "重なる範囲や、見てほしいところを囲む。角は中のカードと同じ丸み"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0494",
+    "objectId": "r0_0495",
     "textRange": {
      "type": "ALL"
     },
@@ -25483,7 +25492,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0494",
+    "objectId": "r0_0495",
     "textRange": {
      "type": "ALL"
     },
@@ -25504,10 +25513,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0557",
+    "objectId": "r0_0558",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0398",
+     "pageObjectId": "r0_0399",
      "size": {
       "width": {
        "magnitude": 9994500,
@@ -25530,7 +25539,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0557",
+    "objectId": "r0_0558",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -25544,7 +25553,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0557",
+    "objectId": "r0_0558",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -25553,14 +25562,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0557",
+    "objectId": "r0_0558",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0557",
+    "objectId": "r0_0558",
     "textRange": {
      "type": "ALL"
     },
@@ -25582,7 +25591,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0557",
+    "objectId": "r0_0558",
     "textRange": {
      "type": "ALL"
     },
@@ -25603,7 +25612,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0398_n",
+    "objectId": "r0_0399_n",
     "textRange": {
      "type": "ALL"
     },
@@ -25623,7 +25632,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0398_n",
+    "objectId": "r0_0399_n",
     "textRange": {
      "type": "ALL"
     },
@@ -25643,9 +25652,8 @@
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0413",
+    "groupObjectId": "r0_0414",
     "childrenObjectIds": [
-     "r0_0401",
      "r0_0402",
      "r0_0403",
      "r0_0404",
@@ -25656,34 +25664,34 @@
      "r0_0409",
      "r0_0410",
      "r0_0411",
-     "r0_0412"
+     "r0_0412",
+     "r0_0413"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0415",
+    "groupObjectId": "r0_0416",
     "childrenObjectIds": [
-     "r0_0413",
-     "r0_0414"
+     "r0_0414",
+     "r0_0415"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0418",
+    "groupObjectId": "r0_0419",
     "childrenObjectIds": [
-     "r0_0415",
      "r0_0416",
-     "r0_0417"
+     "r0_0417",
+     "r0_0418"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0431",
+    "groupObjectId": "r0_0432",
     "childrenObjectIds": [
-     "r0_0419",
      "r0_0420",
      "r0_0421",
      "r0_0422",
@@ -25694,126 +25702,126 @@
      "r0_0427",
      "r0_0428",
      "r0_0429",
-     "r0_0430"
+     "r0_0430",
+     "r0_0431"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0433",
+    "groupObjectId": "r0_0434",
     "childrenObjectIds": [
-     "r0_0431",
-     "r0_0432"
+     "r0_0432",
+     "r0_0433"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0436",
+    "groupObjectId": "r0_0437",
     "childrenObjectIds": [
-     "r0_0433",
      "r0_0434",
-     "r0_0435"
+     "r0_0435",
+     "r0_0436"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0445",
+    "groupObjectId": "r0_0446",
     "childrenObjectIds": [
-     "r0_0437",
      "r0_0438",
      "r0_0439",
      "r0_0440",
      "r0_0441",
      "r0_0442",
      "r0_0443",
-     "r0_0444"
+     "r0_0444",
+     "r0_0445"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0447",
+    "groupObjectId": "r0_0448",
     "childrenObjectIds": [
-     "r0_0445",
-     "r0_0446"
+     "r0_0446",
+     "r0_0447"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0455",
+    "groupObjectId": "r0_0456",
     "childrenObjectIds": [
-     "r0_0449",
      "r0_0450",
      "r0_0451",
      "r0_0452",
      "r0_0453",
-     "r0_0454"
+     "r0_0454",
+     "r0_0455"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0457",
+    "groupObjectId": "r0_0458",
     "childrenObjectIds": [
-     "r0_0455",
-     "r0_0456"
+     "r0_0456",
+     "r0_0457"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0464",
+    "groupObjectId": "r0_0465",
     "childrenObjectIds": [
-     "r0_0458",
      "r0_0459",
      "r0_0460",
      "r0_0461",
      "r0_0462",
-     "r0_0463"
+     "r0_0463",
+     "r0_0464"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0466",
+    "groupObjectId": "r0_0467",
     "childrenObjectIds": [
-     "r0_0464",
-     "r0_0465"
+     "r0_0465",
+     "r0_0466"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0475",
+    "groupObjectId": "r0_0476",
     "childrenObjectIds": [
-     "r0_0467",
      "r0_0468",
      "r0_0469",
      "r0_0470",
      "r0_0471",
      "r0_0472",
      "r0_0473",
-     "r0_0474"
+     "r0_0474",
+     "r0_0475"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0477",
+    "groupObjectId": "r0_0478",
     "childrenObjectIds": [
-     "r0_0475",
-     "r0_0476"
+     "r0_0476",
+     "r0_0477"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0490",
+    "groupObjectId": "r0_0491",
     "childrenObjectIds": [
-     "r0_0478",
      "r0_0479",
      "r0_0480",
      "r0_0481",
@@ -25824,32 +25832,33 @@
      "r0_0486",
      "r0_0487",
      "r0_0488",
-     "r0_0489"
+     "r0_0489",
+     "r0_0490"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0492",
+    "groupObjectId": "r0_0493",
     "childrenObjectIds": [
-     "r0_0490",
-     "r0_0491"
+     "r0_0491",
+     "r0_0492"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0495",
+    "groupObjectId": "r0_0496",
     "childrenObjectIds": [
-     "r0_0492",
      "r0_0493",
-     "r0_0494"
+     "r0_0494",
+     "r0_0495"
     ]
    }
   },
   {
    "createSlide": {
-    "objectId": "r0_0496",
+    "objectId": "r0_0497",
     "slideLayoutReference": {
      "layoutId": "@LAYOUT"
     },
@@ -25858,14 +25867,14 @@
       "layoutPlaceholder": {
        "type": "SLIDE_NUMBER"
       },
-      "objectId": "r0_0496_n"
+      "objectId": "r0_0497_n"
      }
     ]
    }
   },
   {
    "updatePageProperties": {
-    "objectId": "r0_0496",
+    "objectId": "r0_0497",
     "pageProperties": {
      "pageBackgroundFill": {
       "solidFill": {
@@ -25880,10 +25889,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0497",
+    "objectId": "r0_0498",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 11274600,
@@ -25906,7 +25915,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0497",
+    "objectId": "r0_0498",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -25920,7 +25929,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0497",
+    "objectId": "r0_0498",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -25929,14 +25938,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0497",
+    "objectId": "r0_0498",
     "insertionIndex": 0,
     "text": "本文と等幅の書体は、テーマの font と mono で選ぶ"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0497",
+    "objectId": "r0_0498",
     "textRange": {
      "type": "ALL"
     },
@@ -25958,7 +25967,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0497",
+    "objectId": "r0_0498",
     "textRange": {
      "type": "ALL"
     },
@@ -25979,10 +25988,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0498",
+    "objectId": "r0_0499",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 11274600,
@@ -26005,7 +26014,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0498",
+    "objectId": "r0_0499",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -26019,7 +26028,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0498",
+    "objectId": "r0_0499",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -26028,14 +26037,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0498",
+    "objectId": "r0_0499",
     "insertionIndex": 0,
     "text": "本文は Noto Sans JP、コードは Cascadia Mono。和文と英文、太字の幅と改行をここで見る。"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0498",
+    "objectId": "r0_0499",
     "textRange": {
      "type": "ALL"
     },
@@ -26061,7 +26070,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0498",
+    "objectId": "r0_0499",
     "textRange": {
      "type": "ALL"
     },
@@ -26082,10 +26091,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0499",
+    "objectId": "r0_0500",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -26100,54 +26109,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 548640,
-      "translateY": 1627632,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0499",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 0.8627450980392157,
-         "green": 0.8784313725490196,
-         "blue": 0.8862745098039215
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0500",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0496",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 5865876,
       "translateY": 1627632,
       "unit": "EMU"
      }
@@ -26181,7 +26142,7 @@
     "objectId": "r0_0501",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -26195,8 +26156,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 548640,
-      "translateY": 2990850,
+      "translateX": 5865876,
+      "translateY": 1627632,
       "unit": "EMU"
      }
     }
@@ -26229,7 +26190,7 @@
     "objectId": "r0_0502",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -26243,7 +26204,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 5865876,
+      "translateX": 548640,
       "translateY": 2990850,
       "unit": "EMU"
      }
@@ -26275,9 +26236,57 @@
   {
    "createShape": {
     "objectId": "r0_0503",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0497",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 5865876,
+      "translateY": 2990850,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0503",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 0.8627450980392157,
+         "green": 0.8784313725490196,
+         "blue": 0.8862745098039215
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0504",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -26300,7 +26309,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0503",
+    "objectId": "r0_0504",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -26322,10 +26331,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0504",
+    "objectId": "r0_0505",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -26348,7 +26357,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0504",
+    "objectId": "r0_0505",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -26370,10 +26379,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0505",
+    "objectId": "r0_0506",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -26388,54 +26397,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 558165,
-      "translateY": 1637157,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0505",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "rgbColor": {
-         "red": 1,
-         "green": 1,
-         "blue": 1
-        }
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0506",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0496",
-     "size": {
-      "width": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 72390,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 5875401,
       "translateY": 1637157,
       "unit": "EMU"
      }
@@ -26469,7 +26430,7 @@
     "objectId": "r0_0507",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -26483,8 +26444,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 558165,
-      "translateY": 3000375,
+      "translateX": 5875401,
+      "translateY": 1637157,
       "unit": "EMU"
      }
     }
@@ -26517,7 +26478,7 @@
     "objectId": "r0_0508",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 72390,
@@ -26531,7 +26492,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 5875401,
+      "translateX": 558165,
       "translateY": 3000375,
       "unit": "EMU"
      }
@@ -26563,9 +26524,57 @@
   {
    "createShape": {
     "objectId": "r0_0509",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0497",
+     "size": {
+      "width": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 72390,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 5875401,
+      "translateY": 3000375,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0509",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "rgbColor": {
+         "red": 1,
+         "green": 1,
+         "blue": 1
+        }
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0510",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -26588,7 +26597,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0509",
+    "objectId": "r0_0510",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -26610,10 +26619,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0510",
+    "objectId": "r0_0511",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5389626,
@@ -26636,7 +26645,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0510",
+    "objectId": "r0_0511",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -26658,10 +26667,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0512",
+    "objectId": "r0_0513",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -26684,7 +26693,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0512",
+    "objectId": "r0_0513",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -26698,10 +26707,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0514",
+    "objectId": "r0_0515",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -26724,7 +26733,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0514",
+    "objectId": "r0_0515",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -26738,7 +26747,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0514",
+    "objectId": "r0_0515",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -26747,14 +26756,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0514",
+    "objectId": "r0_0515",
     "insertionIndex": 0,
     "text": "本文の書体（font）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0514",
+    "objectId": "r0_0515",
     "textRange": {
      "type": "ALL"
     },
@@ -26776,7 +26785,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0514",
+    "objectId": "r0_0515",
     "textRange": {
      "type": "ALL"
     },
@@ -26797,10 +26806,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5262300,
@@ -26823,7 +26832,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -26837,7 +26846,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -26846,14 +26855,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "insertionIndex": 0,
     "text": "宣言的に書いたページを、手元と Google で同じ改行で組む。\nSame positions and line breaks in SVG and Google Slides.\nPack my box with five dozen liquor jugs. 0123456789"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "textRange": {
      "type": "ALL"
     },
@@ -26879,7 +26888,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "textRange": {
      "type": "ALL"
     },
@@ -26900,7 +26909,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0515",
+    "objectId": "r0_0516",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 90,
@@ -26914,10 +26923,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0517",
+    "objectId": "r0_0518",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -26932,50 +26941,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6231636,
-      "translateY": 1627632,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0517",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "LIGHT2"
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0518",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0496",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11548872,
       "translateY": 1627632,
       "unit": "EMU"
      }
@@ -27005,7 +26970,7 @@
     "objectId": "r0_0519",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27019,8 +26984,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6231636,
-      "translateY": 2990850,
+      "translateX": 11548872,
+      "translateY": 1627632,
       "unit": "EMU"
      }
     }
@@ -27049,7 +27014,7 @@
     "objectId": "r0_0520",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27063,7 +27028,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11548872,
+      "translateX": 6231636,
       "translateY": 2990850,
       "unit": "EMU"
      }
@@ -27091,24 +27056,24 @@
   {
    "createShape": {
     "objectId": "r0_0521",
-    "shapeType": "RECTANGLE",
+    "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
-       "magnitude": 5317236,
+       "magnitude": 91440,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 1454658,
+       "magnitude": 91440,
        "unit": "EMU"
       }
      },
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6277356,
-      "translateY": 1627632,
+      "translateX": 11548872,
+      "translateY": 2990850,
       "unit": "EMU"
      }
     }
@@ -27137,7 +27102,51 @@
     "objectId": "r0_0522",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
+     "size": {
+      "width": {
+       "magnitude": 5317236,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 1454658,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 6277356,
+      "translateY": 1627632,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0522",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "LIGHT2"
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0523",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -27160,7 +27169,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0522",
+    "objectId": "r0_0523",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -27178,10 +27187,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0524",
+    "objectId": "r0_0525",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -27204,7 +27213,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0524",
+    "objectId": "r0_0525",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -27218,10 +27227,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0526",
+    "objectId": "r0_0527",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27236,50 +27245,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6231636,
-      "translateY": 1901952,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0526",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "DARK1"
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0527",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0496",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11548872,
       "translateY": 1901952,
       "unit": "EMU"
      }
@@ -27309,7 +27274,7 @@
     "objectId": "r0_0528",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27323,8 +27288,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6231636,
-      "translateY": 2990850,
+      "translateX": 11548872,
+      "translateY": 1901952,
       "unit": "EMU"
      }
     }
@@ -27353,7 +27318,7 @@
     "objectId": "r0_0529",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27367,7 +27332,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11548872,
+      "translateX": 6231636,
       "translateY": 2990850,
       "unit": "EMU"
      }
@@ -27395,24 +27360,24 @@
   {
    "createShape": {
     "objectId": "r0_0530",
-    "shapeType": "RECTANGLE",
+    "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
-       "magnitude": 5317236,
+       "magnitude": 91440,
        "unit": "EMU"
       },
       "height": {
-       "magnitude": 1180338,
+       "magnitude": 91440,
        "unit": "EMU"
       }
      },
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6277356,
-      "translateY": 1901952,
+      "translateX": 11548872,
+      "translateY": 2990850,
       "unit": "EMU"
      }
     }
@@ -27441,7 +27406,51 @@
     "objectId": "r0_0531",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
+     "size": {
+      "width": {
+       "magnitude": 5317236,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 1180338,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 6277356,
+      "translateY": 1901952,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0531",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "DARK1"
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0532",
+    "shapeType": "RECTANGLE",
+    "elementProperties": {
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -27464,7 +27473,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0531",
+    "objectId": "r0_0532",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -27482,10 +27491,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0533",
+    "objectId": "r0_0534",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -27508,7 +27517,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0533",
+    "objectId": "r0_0534",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -27522,10 +27531,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0535",
+    "objectId": "r0_0536",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -27548,7 +27557,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0535",
+    "objectId": "r0_0536",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -27566,10 +27575,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0536",
+    "objectId": "r0_0537",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27584,50 +27593,6 @@
       "scaleX": 1,
       "scaleY": 1,
       "translateX": 6231636,
-      "translateY": 1627632,
-      "unit": "EMU"
-     }
-    }
-   }
-  },
-  {
-   "updateShapeProperties": {
-    "objectId": "r0_0536",
-    "shapeProperties": {
-     "shapeBackgroundFill": {
-      "solidFill": {
-       "color": {
-        "themeColor": "LIGHT2"
-       }
-      }
-     },
-     "outline": {
-      "propertyState": "NOT_RENDERED"
-     }
-    },
-    "fields": "shapeBackgroundFill,outline"
-   }
-  },
-  {
-   "createShape": {
-    "objectId": "r0_0537",
-    "shapeType": "ELLIPSE",
-    "elementProperties": {
-     "pageObjectId": "r0_0496",
-     "size": {
-      "width": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      },
-      "height": {
-       "magnitude": 91440,
-       "unit": "EMU"
-      }
-     },
-     "transform": {
-      "scaleX": 1,
-      "scaleY": 1,
-      "translateX": 11548872,
       "translateY": 1627632,
       "unit": "EMU"
      }
@@ -27657,7 +27622,7 @@
     "objectId": "r0_0538",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27671,8 +27636,8 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 6231636,
-      "translateY": 1810512,
+      "translateX": 11548872,
+      "translateY": 1627632,
       "unit": "EMU"
      }
     }
@@ -27701,7 +27666,7 @@
     "objectId": "r0_0539",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 91440,
@@ -27715,7 +27680,7 @@
      "transform": {
       "scaleX": 1,
       "scaleY": 1,
-      "translateX": 11548872,
+      "translateX": 6231636,
       "translateY": 1810512,
       "unit": "EMU"
      }
@@ -27743,9 +27708,53 @@
   {
    "createShape": {
     "objectId": "r0_0540",
+    "shapeType": "ELLIPSE",
+    "elementProperties": {
+     "pageObjectId": "r0_0497",
+     "size": {
+      "width": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      },
+      "height": {
+       "magnitude": 91440,
+       "unit": "EMU"
+      }
+     },
+     "transform": {
+      "scaleX": 1,
+      "scaleY": 1,
+      "translateX": 11548872,
+      "translateY": 1810512,
+      "unit": "EMU"
+     }
+    }
+   }
+  },
+  {
+   "updateShapeProperties": {
+    "objectId": "r0_0540",
+    "shapeProperties": {
+     "shapeBackgroundFill": {
+      "solidFill": {
+       "color": {
+        "themeColor": "LIGHT2"
+       }
+      }
+     },
+     "outline": {
+      "propertyState": "NOT_RENDERED"
+     }
+    },
+    "fields": "shapeBackgroundFill,outline"
+   }
+  },
+  {
+   "createShape": {
+    "objectId": "r0_0541",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5317236,
@@ -27768,7 +27777,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0540",
+    "objectId": "r0_0541",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -27786,10 +27795,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0541",
+    "objectId": "r0_0542",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408676,
@@ -27812,7 +27821,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0541",
+    "objectId": "r0_0542",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -27830,10 +27839,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0543",
+    "objectId": "r0_0544",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5408700,
@@ -27856,7 +27865,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0543",
+    "objectId": "r0_0544",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -27870,7 +27879,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0543",
+    "objectId": "r0_0544",
     "shapeProperties": {
      "contentAlignment": "MIDDLE"
     },
@@ -27879,14 +27888,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0543",
+    "objectId": "r0_0544",
     "insertionIndex": 0,
     "text": "等幅の書体（mono）"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0543",
+    "objectId": "r0_0544",
     "textRange": {
      "type": "ALL"
     },
@@ -27908,7 +27917,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0543",
+    "objectId": "r0_0544",
     "textRange": {
      "type": "ALL"
     },
@@ -27929,10 +27938,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0545",
+    "objectId": "r0_0546",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 100584,
@@ -27955,7 +27964,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0545",
+    "objectId": "r0_0546",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -27977,10 +27986,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0546",
+    "objectId": "r0_0547",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 100584,
@@ -28003,7 +28012,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0546",
+    "objectId": "r0_0547",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -28025,10 +28034,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0547",
+    "objectId": "r0_0548",
     "shapeType": "ELLIPSE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 100584,
@@ -28051,7 +28060,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0547",
+    "objectId": "r0_0548",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "solidFill": {
@@ -28073,10 +28082,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 5225700,
@@ -28099,7 +28108,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -28113,7 +28122,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -28122,14 +28131,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "insertionIndex": 0,
     "text": "$ kumu html deck.json --out site\nconst ok = (x) => x !== null && x >= 0;\ntotal = sum(rows[i].price * qty for i in ids)"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "textRange": {
      "type": "ALL"
     },
@@ -28155,7 +28164,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "textRange": {
      "type": "ALL"
     },
@@ -28176,7 +28185,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
@@ -28199,7 +28208,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 0,
@@ -28213,7 +28222,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 33,
@@ -28227,7 +28236,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0548",
+    "objectId": "r0_0549",
     "textRange": {
      "type": "FIXED_RANGE",
      "startIndex": 73,
@@ -28241,10 +28250,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0550",
+    "objectId": "r0_0551",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 11274600,
@@ -28267,7 +28276,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0550",
+    "objectId": "r0_0551",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -28281,7 +28290,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0550",
+    "objectId": "r0_0551",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -28290,14 +28299,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0550",
+    "objectId": "r0_0551",
     "insertionIndex": 0,
     "text": "Declarative slides, rendered twice"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0550",
+    "objectId": "r0_0551",
     "textRange": {
      "type": "ALL"
     },
@@ -28319,7 +28328,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0550",
+    "objectId": "r0_0551",
     "textRange": {
      "type": "ALL"
     },
@@ -28340,10 +28349,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0551",
+    "objectId": "r0_0552",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 11274600,
@@ -28366,7 +28375,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0551",
+    "objectId": "r0_0552",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -28380,7 +28389,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0551",
+    "objectId": "r0_0552",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -28389,14 +28398,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0551",
+    "objectId": "r0_0552",
     "insertionIndex": 0,
     "text": "Body text at 18pt: the theme font sets every letter width and line break."
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0551",
+    "objectId": "r0_0552",
     "textRange": {
      "type": "ALL"
     },
@@ -28418,7 +28427,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0551",
+    "objectId": "r0_0552",
     "textRange": {
      "type": "ALL"
     },
@@ -28439,10 +28448,10 @@
   },
   {
    "createShape": {
-    "objectId": "r0_0558",
+    "objectId": "r0_0559",
     "shapeType": "RECTANGLE",
     "elementProperties": {
-     "pageObjectId": "r0_0496",
+     "pageObjectId": "r0_0497",
      "size": {
       "width": {
        "magnitude": 9994500,
@@ -28465,7 +28474,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0558",
+    "objectId": "r0_0559",
     "shapeProperties": {
      "shapeBackgroundFill": {
       "propertyState": "NOT_RENDERED"
@@ -28479,7 +28488,7 @@
   },
   {
    "updateShapeProperties": {
-    "objectId": "r0_0558",
+    "objectId": "r0_0559",
     "shapeProperties": {
      "contentAlignment": "TOP"
     },
@@ -28488,14 +28497,14 @@
   },
   {
    "insertText": {
-    "objectId": "r0_0558",
+    "objectId": "r0_0559",
     "insertionIndex": 0,
     "text": "© Example"
    }
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0558",
+    "objectId": "r0_0559",
     "textRange": {
      "type": "ALL"
     },
@@ -28517,7 +28526,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0558",
+    "objectId": "r0_0559",
     "textRange": {
      "type": "ALL"
     },
@@ -28538,7 +28547,7 @@
   },
   {
    "updateTextStyle": {
-    "objectId": "r0_0496_n",
+    "objectId": "r0_0497_n",
     "textRange": {
      "type": "ALL"
     },
@@ -28558,7 +28567,7 @@
   },
   {
    "updateParagraphStyle": {
-    "objectId": "r0_0496_n",
+    "objectId": "r0_0497_n",
     "textRange": {
      "type": "ALL"
     },
@@ -28578,9 +28587,8 @@
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0511",
+    "groupObjectId": "r0_0512",
     "childrenObjectIds": [
-     "r0_0499",
      "r0_0500",
      "r0_0501",
      "r0_0502",
@@ -28591,107 +28599,108 @@
      "r0_0507",
      "r0_0508",
      "r0_0509",
-     "r0_0510"
+     "r0_0510",
+     "r0_0511"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0513",
+    "groupObjectId": "r0_0514",
     "childrenObjectIds": [
-     "r0_0511",
-     "r0_0512"
+     "r0_0512",
+     "r0_0513"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0516",
+    "groupObjectId": "r0_0517",
     "childrenObjectIds": [
-     "r0_0513",
      "r0_0514",
-     "r0_0515"
+     "r0_0515",
+     "r0_0516"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0523",
+    "groupObjectId": "r0_0524",
     "childrenObjectIds": [
-     "r0_0517",
      "r0_0518",
      "r0_0519",
      "r0_0520",
      "r0_0521",
-     "r0_0522"
+     "r0_0522",
+     "r0_0523"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0525",
+    "groupObjectId": "r0_0526",
     "childrenObjectIds": [
-     "r0_0523",
-     "r0_0524"
+     "r0_0524",
+     "r0_0525"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0532",
+    "groupObjectId": "r0_0533",
     "childrenObjectIds": [
-     "r0_0526",
      "r0_0527",
      "r0_0528",
      "r0_0529",
      "r0_0530",
-     "r0_0531"
+     "r0_0531",
+     "r0_0532"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0534",
+    "groupObjectId": "r0_0535",
     "childrenObjectIds": [
-     "r0_0532",
-     "r0_0533"
+     "r0_0533",
+     "r0_0534"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0542",
+    "groupObjectId": "r0_0543",
     "childrenObjectIds": [
-     "r0_0536",
      "r0_0537",
      "r0_0538",
      "r0_0539",
      "r0_0540",
-     "r0_0541"
+     "r0_0541",
+     "r0_0542"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0544",
+    "groupObjectId": "r0_0545",
     "childrenObjectIds": [
-     "r0_0542",
-     "r0_0543"
+     "r0_0543",
+     "r0_0544"
     ]
    }
   },
   {
    "groupObjects": {
-    "groupObjectId": "r0_0549",
+    "groupObjectId": "r0_0550",
     "childrenObjectIds": [
-     "r0_0525",
-     "r0_0534",
+     "r0_0526",
      "r0_0535",
-     "r0_0544",
+     "r0_0536",
      "r0_0545",
      "r0_0546",
      "r0_0547",
-     "r0_0548"
+     "r0_0548",
+     "r0_0549"
     ]
    }
   }
@@ -28702,8 +28711,8 @@
   "r0_0021": "テーマ「navy」の 11 の枠です。キッカーは、このページのように役割を示すときだけ置きます。BACKGROUND は地と同じ色なので、見本だけ罫線を付けています。値はテーマのファイルの colors に書く形（# を付けない 6 桁）です。",
   "r0_0143": "テーマ「navy」の、テーマに入れない 10 の色です。HEADING・CARD・ON_INVERSE_MUTED・ON_ACCENT は、書かなければ INVERSE・白・RULE・白と同じ色です。DECORATION は章の扉が使い、ページには書きません。",
   "r0_0266": "部品の見本です。カード、パネル、大きな数字、札、正円の番号（小・中・大の 3 つ）、表と 1 列の強調の囲み（赤の 2pt）、矢印、結論バンド、出典の行を置いています。結論バンドは、だから何をするかを言うページにだけ置きます。",
-  "r0_0398": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。",
-  "r0_0496": "書体の見本です。左は本文の書体で、和文、英文、太字の英文を並べています。右は等幅の書体で、=>・!==・>= が矢印や記号 1 字にならず、2・3 字のまま並ぶ（リガチャが出ない）かを見ます。下の大きな英文で、本文の書体の欧文の字形と幅を見ます。"
+  "r0_0399": "項目のカード、箇条書き、塗りのない角丸の囲み、強調の点線の囲みの見本です。塗りのない角丸の囲みは辺と弧を線でつないで描くので、部品を直したら、継ぎ目に段が出ていないかと、点線の囲みの角が中のカードと同じ丸みになっているかを、ここで見ます。",
+  "r0_0497": "書体の見本です。左は本文の書体で、和文、英文、太字の英文を並べています。右は等幅の書体で、=>・!==・>= が矢印や記号 1 字にならず、2・3 字のまま並ぶ（リガチャが出ない）かを見ます。下の大きな英文で、本文の書体の欧文の字形と幅を見ます。"
  },
  "slides": [
   "r0_0001",
@@ -28711,8 +28720,8 @@
   "r0_0021",
   "r0_0143",
   "r0_0266",
-  "r0_0398",
-  "r0_0496"
+  "r0_0399",
+  "r0_0497"
  ],
  "images": [],
  "warnings": []

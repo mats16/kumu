@@ -302,7 +302,9 @@ describe("本文のページの名前つきの版面と areas", () => {
     const l = await load([{ type: "page", pageLayout: "image-right", title: "バンド", body: [{ type: "text", text: "本文" }], takeaway: band }]);
     const h = bandH(band, null, 5.663);
     expect(h).toBeGreaterThan(bandH(band));
-    close(at(l.requests, "結論は"), [0.75, 6.6 - h, 5.363]); // バンドの文字の枠（左右に BAND_PAD_X − INSET）
+    const [x, y, w] = at(l.requests, "結論は"); // バンドの文字の枠（左右に BAND_PAD_X − INSET。上は行間の増分だけ下げる）
+    close([x, w], [0.75, 5.363]);
+    expect(y).toBeCloseTo(6.6 - h + (13 * 1.2 * 0.15) / 72, 2);
   });
 
   test("広げた本文の下端は、出典があるときだけ出典の行で制限し、最後の行の中央配置も同じ領域を使う", async () => {

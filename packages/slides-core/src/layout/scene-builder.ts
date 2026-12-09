@@ -7,7 +7,7 @@ import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import {
-  pageLinkIndex, SCENE_FORMAT,
+  LINE, pageLinkIndex, SCENE_FORMAT,
   type GroupNode, type IconNode, type ImageNode, type LineNode, type RectPt,
   type ResolvedColor, type SceneDeck, type SceneDiagnostic, type SceneNode, type ScenePage,
   type ShapeNode, type TableBorder, type TableCellNode, type TableNode, type TextLink,
@@ -781,8 +781,12 @@ export class SceneBuilder implements SpecDeck {
     const b = (this.draft(sid).lay ?? BUILTIN.page!).body ?? BUILTIN.page!.body!;
     const bh = h || bandH(head, sub, b.w, this.theme.metrics);
     const parts: Part[] = [[head, { bold: true, size: 13 }], ...(sub ? [["\n" + sub, { size: 11, color: ON_INVERSE_MUTED }] as Part] : [])];
+    const m = this.mark(sid);
     this.box(sid, { x: b.x, y: b.bottom - bh, w: b.w, h: bh, fill: INVERSE, ...(shape ? { kind: SHAPES[shape] } : {}) });
-    this.text(sid, { x: b.x + BAND_PAD_X - INSET, y: b.bottom - bh, w: b.w - 2 * (BAND_PAD_X - INSET), h: bh, parts, color: WHITE, valign: "MIDDLE", spacing: 115, fit: false });
+    // Google は行間の増分を最終行の下にも足して中央に寄せる。枠の上をその分下げ、字を帯の中央に置く
+    const spacing = 115, drop = ((sub ? 11 : 13) * LINE * (spacing / 100 - 1)) / 72;
+    this.text(sid, { x: b.x + BAND_PAD_X - INSET, y: b.bottom - bh + drop, w: b.w - 2 * (BAND_PAD_X - INSET), h: bh - drop, parts, color: WHITE, valign: "MIDDLE", spacing, fit: false });
+    this.groupSince(sid, m);
     return b.bottom - bh;
   }
 

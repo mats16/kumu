@@ -22,7 +22,7 @@ This reference targets the upcoming release. Use the install and CDN examples be
 | `@mats16/kumu/compile` | `compileDeck`, `defineComposer`, composer types (`Composer`, `PageChrome`, and others) | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
 | `@mats16/kumu` (Node 24 or later) | `compileDeck`, `resolveDeckFonts`, `htmlSlides`, `createRenderer`, `renderImages`, `encodeGoogleSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
 
-On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kumu`) returns the contents of one self-contained `index.html`, the same as `kumu html`: fonts, images and lint results embedded. It also takes the JSON value itself; paths inside it and `assetsDirs` then resolve from the current directory.
+On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kumu`) returns the contents of one self-contained `index.html`, the same as `kumu html`: fonts, images and lint results embedded. It also takes the JSON value itself; paths inside it and `assetsDirs` then resolve from the current directory. Default fonts and Iconify PNGs use `cache/fonts` and `cache/icons` under `KUMU_HOME` (default `~/.kumu`). `fontsDir` and `iconsDir` override those paths; `iconsDir: null` disables icon caching. These defaults are resolved on each call. Other remote images are fetched each time.
 
 Since 0.3.2, `compileDeck` and `htmlSlides` accept `logWarnings: false` to collect build warnings without also printing them to stderr. Warnings stay in the compiled `diagnostics`. The default is `true`.
 

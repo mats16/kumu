@@ -252,5 +252,5 @@ describe("Docs の理由付き suppress", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

@@ -75,15 +75,19 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 | A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `layout/font` `layout/mono-ja` (on a Google deck, also a font changed on screen) |
 | A warning while building, including an element `badge` on a card or image without a border | json | `build/warning` |
 | A `suppress` entry that matched no finding (not suppressible) | json | `build/unused-suppress` |
+| Body text over 300 characters on a slide, a takeaway band that repeats the title, takeaway bands on too many body pages | json | `layout/body-chars` `structure/takeaway-repeat` `structure/takeaway-overuse` |
 | A line break given to Google that is not verified to line up (an unmeasured font, characters drawn in another font, an unbreakable run wider than its frame) | layout | `layout/wrap-unverified` (table cells too) |
 | Text below 11 pt, a copyright footer below 9 pt (error) | layout | `layout/min-size` `layout/copyright-size` |
 | A pair of colors below the contrast threshold | layout | `layout/contrast` (once per page and color pair) |
 | Less than one character of space between a filled box's edge and its text | layout | `layout/box-padding` |
 | A horizontal arrow off the vertical center of the boxes it joins, an arrow between rows of boxes too close to one of them | layout | `layout/arrow-mid` `layout/axis-near` |
-| Text predicted to run out of its frame into the text below, body text over 8 lines, a title or lead on 2 lines | layout | `layout/text-overlap` `layout/body-lines` `layout/two-lines` |
+| Text predicted to run out of its frame into the text below, body text over 8 lines, a title or lead on 2 lines, a wrapped paragraph ending in 1–2 characters | layout | `layout/text-overlap` `layout/body-lines` `layout/two-lines` `layout/orphan-line` (table cells too) |
+| A large vertical gap in the middle of the body, too many accent-colored elements or `<mark>` spans on one page, too many consecutive pages with the same layout | layout | `layout/mid-gap` `layout/accent-overuse` `layout/monotone-pages` |
 | Text overflowing its filled box, an element off the page | layout | `layout/text-overflow` `layout/off-page` |
 | Text on an image whose color falls inside the range of grounds the image can show under the overlay | layout | `layout/text-on-image` (outside that range, `layout/contrast` checks it against the nearer end) |
 | A page or element added on screen, text edited on screen, a layout or placeholder build does not use, a missing or unreadable theme mark | google | `google/added-page` `google/added-element` `google/edited-text` `google/layout` `google/placeholder` `google/theme-mark` |
+
+`layout/orphan-line` uses automatic wrapping as evidence. For compiler-inserted breaks, it keeps the rendered line boundaries and uses the original paragraphs only to distinguish authored breaks from automatic ones. This provenance is used only while the current element or table cell still matches the encoded source text, wrapping styles, and width. A local build warning remains attributed to the source when the Google text has changed. It does not guess whether an existing break was automatic from the line widths. `layout/monotone-pages` compares the visible body elements' kinds, positions, and sizes exactly; small geometry changes can therefore break a run, and unknown elements or rotated/sheared pages are excluded. Takeaway rules use the compiled source locations; a presentation without that provenance is not classified by the band's color and position alone.
 
 ### Reference and fact checks
 

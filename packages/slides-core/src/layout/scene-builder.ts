@@ -53,14 +53,18 @@ function blockWidth(b: Block, fallback: number, where: string, field: string): n
 }
 
 /** コンパイル後に点検・Google エンコードが読む情報（ID は論理 ID のまま）。 */
+export type TextSource = {
+  readonly text?: readonly TextParagraph[];
+  readonly cells?: readonly Pick<TableCellNode<"estimated">, "row" | "col" | "paragraphs">[];
+};
 export type SceneMeta = Readonly<Pick<SceneBuilder,
   "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageLayouts" | "pageBackgrounds"
-  | "textBounds" | "readFiles" | "resolved" | "specSources" | "warnings" | "warningSources" | "nodeLocs" | "codeIds"
+  | "textBounds" | "readFiles" | "resolved" | "specSources" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources"
 >> & { readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
-  const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds } = b;
-  return { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds };
+  const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds, textSources } = b;
+  return { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds, textSources };
 }
 
 type PageDraft = {
@@ -124,6 +128,7 @@ export class SceneBuilder implements SpecDeck {
 
   /** 論理ノードの ID → 組んだ部品の場所（lint の locate が引く） */
   readonly nodeLocs = new Map<string, string>();
+  readonly textSources = new Map<string, TextSource>();
   /** code の文字の枠の論理ノード ID */
   readonly codeIds: string[] = [];
 
@@ -538,6 +543,7 @@ export class SceneBuilder implements SpecDeck {
       }
     }
     if (spacing === null) spacing = estLines(full.replace(/^\n+|\n+$/g, ""), avail, size, mono, allBold(parts, bold), metrics) > 1 ? 125 : 100;
+    const authoredParts = parts;
     parts = phraseParts(parts, avail, size, bold, mono, metrics) as Part[];
     const d = this.draft(sid);
     const m = this.mark(sid);
@@ -556,7 +562,9 @@ export class SceneBuilder implements SpecDeck {
     const fi = ring ? 0 : inner;
     const textCol = this.resolveColor(color);
     const textId = this.nextId(sid);
-    const paragraphs = this.toParagraphs(parts, { fontSize: size, bold, color: textCol, align, lineSpacing: spacing, gap, bullets, mono, spaceAboveByPara: o._spaceAboveByPara });
+    const paragraphStyle = { fontSize: size, bold, color: textCol, align, lineSpacing: spacing, gap, bullets, mono, spaceAboveByPara: o._spaceAboveByPara };
+    const paragraphs = this.toParagraphs(parts, paragraphStyle);
+    this.textSources.set(textId, { text: this.toParagraphs(authoredParts, paragraphStyle) });
     const textNode: TextNode<"estimated"> = {
       kind: "text",
       id: textId,
@@ -655,6 +663,7 @@ export class SceneBuilder implements SpecDeck {
     };
 
     const cells: TableCellNode<"estimated">[] = [];
+    const authoredCells: Pick<TableCellNode<"estimated">, "row" | "col" | "paragraphs">[] = [];
     for (const [r, c, d] of grid as [number, number, Cell][]) {
       const head = r < nh, bul = d.bullets ?? false;
       let parts = cellParts(d);
@@ -665,9 +674,12 @@ export class SceneBuilder implements SpecDeck {
         if (ln && estLines(ln, avail, size, mono, head || first, metrics) > 1) this.warn(`表のセルが折り返す見込み「${ln}」（列の幅 ${(avail + 2 * INSET).toFixed(2)} in）`);
       const color = this.resolveColor(d.color || (head ? WHITE : first ? HEADING : TEXT));
       const spacing = s && estLines(s, avail, size, mono, head || first, metrics) > 1 ? 120 : 100;
+      const authoredParts = parts;
       if (s) parts = phraseParts(parts, avail, size, head || first, mono, metrics) as Part[];
       const cellAlign = ALIGN[d.align || (align || Array(nc).fill("left"))[c]] as "START" | "CENTER" | "END";
       const cellValign = (VALIGN[d.valign || valign] ?? "MIDDLE") as "TOP" | "MIDDLE" | "BOTTOM";
+      const paragraphStyle = { fontSize: size, bold: head || first, color, align: cellAlign, lineSpacing: spacing, bullets: bul, mono };
+      authoredCells.push({ row: r, col: c, paragraphs: s ? this.toParagraphs(authoredParts, paragraphStyle) : [] });
       cells.push({
         row: r,
         col: c,
@@ -675,11 +687,13 @@ export class SceneBuilder implements SpecDeck {
         colSpan: d.colspan ?? 1,
         fill: d.fill ? this.resolveColor(d.fill) : effectiveFill(r, c),
         valign: cellValign,
-        paragraphs: s ? this.toParagraphs(parts, { fontSize: size, bold: head || first, color, align: cellAlign, lineSpacing: spacing, bullets: bul, mono }) : [],
+        paragraphs: s ? this.toParagraphs(parts, paragraphStyle) : [],
         lines: undefined,
         ...(s ? { baseStyle: { fontFamily: FONT, fontSize: size, bold: head || first, color, ...(mono ? { mono: true } : {}) } } : {}),
       });
     }
+
+    this.textSources.set(tid, { cells: authoredCells });
 
     const ruleCol = this.resolveColor(RULE);
     const bStroke: TableBorder = { color: ruleCol, width: 0.75 };

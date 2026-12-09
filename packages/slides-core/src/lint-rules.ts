@@ -78,6 +78,13 @@ export const SLIDES_RULES = {
   "google/placeholder": { layer: "google", severity: "warn" },
   "google/layout": { layer: "google", severity: "warn" },
   "google/theme-mark": { layer: "google", severity: "warn" },
+  "layout/body-chars": { layer: "json", severity: "warn", label: "話す資料の字数が多い" },
+  "structure/takeaway-repeat": { layer: "json", severity: "warn", label: "結論バンドが見出しの言い直し" },
+  "structure/takeaway-overuse": { layer: "json", severity: "warn", label: "結論バンドが多い" },
+  "layout/orphan-line": { layer: "layout", severity: "warn", label: "最終行が 1〜2 字", estimate: true },
+  "layout/mid-gap": { layer: "layout", severity: "warn", label: "本文の中ほどに大きな空き" },
+  "layout/accent-overuse": { layer: "layout", severity: "warn", label: "強調色の使いすぎ" },
+  "layout/monotone-pages": { layer: "layout", severity: "warn", label: "同じ構成のページの連続" },
 } as const satisfies Record<string, Rule>;
 
 export type RuleId = keyof typeof SLIDES_RULES;

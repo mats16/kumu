@@ -5006,7 +5006,14 @@
        "google/edited-text",
        "google/placeholder",
        "google/layout",
-       "google/theme-mark"
+       "google/theme-mark",
+       "layout/body-chars",
+       "structure/takeaway-repeat",
+       "structure/takeaway-overuse",
+       "layout/orphan-line",
+       "layout/mid-gap",
+       "layout/accent-overuse",
+       "layout/monotone-pages"
       ],
       "description": "抑制する warn 規則の ID"
      },

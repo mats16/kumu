@@ -2,6 +2,8 @@
 
 ## 次回のリリースノート
 
+- 非互換: キャッシュと実行状態を `KUMU_HOME`（既定 `~/.kumu`）へ集約した（#137）。フォントは `cache/fonts`、Iconify PNG と確認済み一覧は `cache/icons`、仮 PNG は `cache/fit`、配置済み画像 URL は `cache/slides/<プレゼンテーション ID>/images.json`、サムネイル取得の待機記録は `state/thumbnails-pace` に置く。旧 `~/.cache/kumu/fonts` は読まず、最初の描画で再取得する（旧フォルダは削除可）。`/tmp/slides_*` の `changed.json` 出力・`shots.json` 削除と Python 版とのファイル共有を廃止した。キャッシュを消すときは `~/.kumu/cache`（独自ルートなら `$KUMU_HOME/cache`）だけを削除できる。Iconify の図柄更新も `cache/icons` の削除で再取得する。使い方は [Slides](../skills/kumu-slides/SKILL.md)・[Docs](../skills/kumu-docs/SKILL.md) を参照。ページハッシュと Google の appProperties キーは変わらない。
+
 - curl で入れるインストーラー `install.sh` をリリースに付けた（[使い方](../skills/kumu-slides/references/install.md#standalone-installer)）。OS・CPU を見て単体バイナリを選び、`SHA256SUMS` で確かめてから `~/.local/bin/kumu`（`KUMU_INSTALL_DIR`）に置く。版は `KUMU_VERSION` で選べる。
 - `kumu update` を足した。入れた経路を実行ファイルの場所から見分け、単体バイナリは GitHub Releases の最新の正式な版を `SHA256SUMS` で確かめて置き換え、npm・bun・uv・pipx・venv の pip はそのコマンドを動かす。npx・bunx・uvx・プロジェクトの依存では直し方を示して止める。
 - スライドにデッキ単位の参照管理と事実台帳を追加した。出典・導出元・公開可否・確認状態を明示入力から検証し、lint と HTML プレビューに 7 規則を追加する。使い方は [reference and fact ledgers](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。既存の文字列 source のページ要求・ハッシュと appProperties は変わらない。`docs/architecture/` はラベル統一と補足の整理で 10 ページのハッシュが変わり、次回 build でそのページのコメント位置が外れる。
@@ -84,7 +86,7 @@ sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl
 uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA か（twine を取るのでネットワークが要る）
 ```
 
-どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。render は書体を `~/.cache/kumu/fonts` から読み、なければ Google Fonts から取る。
+どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。点検はシェルの `KUMU_HOME` にかかわらずリポジトリの `tmp/kumu-home` で分離し、書体をその `cache/fonts` から読み、なければ Google Fonts から取る。
 
 ## 出す手順
 

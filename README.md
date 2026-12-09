@@ -32,7 +32,12 @@ On npm the package is `@mats16/kumu` from `v0.2.1` (the library, plus the `kumu`
 Standalone binaries are available from [GitHub Releases](https://github.com/mats16/kumu/releases). They are built for macOS arm64, Linux x64 and arm64 (glibc), and need neither Node nor Bun ([downloading on macOS](docs/release.md#macos-でのダウンロード)). The installer ([tools/install.sh](tools/install.sh)) picks the binary for the host, checks it against `SHA256SUMS` and puts it in `~/.local/bin` (`KUMU_INSTALL_DIR`; `KUMU_VERSION=0.4.2` picks a version). `kumu update` updates through whichever way kumu was installed.
 
 ```sh
-curl -fsSL -o kumu-install.sh https://github.com/mats16/kumu/releases/latest/download/install.sh && sh kumu-install.sh
+(
+  kumu_installer=$(mktemp) || exit
+  trap 'rm -f "$kumu_installer"' EXIT
+  curl -fsSL -o "$kumu_installer" https://github.com/mats16/kumu/releases/latest/download/install.sh &&
+    sh "$kumu_installer"
+)
 uvx kumu --version            # with uv (a PyPI wheel; inside is the standalone binary that needs neither Node nor Bun)
 pip install kumu              # with pip only (pipx run kumu also works)
 ```

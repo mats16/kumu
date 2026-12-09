@@ -1,6 +1,6 @@
 #!/bin/sh
 # kumu の単体バイナリを GitHub Releases から入れる。
-#   curl -fsSL -o kumu-install.sh https://github.com/mats16/kumu/releases/latest/download/install.sh && sh kumu-install.sh
+# 使い方: skills/kumu-slides/references/install.md の Standalone installer
 # 環境変数:
 #   KUMU_VERSION       入れる版（0.5.0 か v0.5.0）。既定は最新の正式な版（prerelease は選ばない）
 #   KUMU_INSTALL_DIR   置くフォルダ。既定は ~/.local/bin

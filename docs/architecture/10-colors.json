@@ -93,5 +93,7 @@
   }
  ],
  "takeaway": "テーマを替えても、ページの JSON は書き直さない",
- "source": "[スキル kumu-slides のテーマのファイル](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/themes.md)"
+ "source": [
+  "S3"
+ ]
 }

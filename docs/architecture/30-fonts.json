@@ -116,5 +116,10 @@
    "text": "CLI は書体が取れなければ止める。ブラウザー単独の表示は、取得に失敗すると代替書体で描き、警告する"
   }
  ],
- "source": "[docs/rendering.md の「書体」](https://github.com/mats16/kumu/blob/main/docs/rendering.md)"
+ "source": [
+  {
+   "id": "S2",
+   "note": "書体"
+  }
+ ]
 }

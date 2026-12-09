@@ -11,5 +11,7 @@
      ["効く先", "Google・SVG・HTML・lint のすべて", "手元の SVG・WebP・index.html。Google は encoder"]]}],
  "takeaway": {"text": "見た目を変えたいなら composer、描き方が Google とずれるなら renderer",
   "subtitle": "composer を変えても renderer は変わらず、renderer を直しても JSON は変わらない"},
- "source": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)",
+ "source": [
+  "S12"
+ ],
  "speakerNotes": "renderer は resolved の行をそのまま描く。compileDeck が返す estimated を渡したときは、共通の resolveTextLayout で行を確定してから描く。ブラウザーでは読み込んだ Web フォントの字幅を使う。"}

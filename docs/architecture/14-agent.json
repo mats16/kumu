@@ -98,5 +98,8 @@
   }
  ],
  "speakerNotes": "知らない名前は、いちばん近い名前を添えて止める。誤りの文は場所（where）と直し方を日本語で書く。画像は --base64 で受け取り、ページごとに読んで直す。",
- "source": "[skills/](https://github.com/mats16/kumu/tree/main/skills)・[docs/agent-first.md](https://github.com/mats16/kumu/blob/main/docs/agent-first.md)"
+ "source": [
+  "S6",
+  "S7"
+ ]
 }

@@ -2,6 +2,9 @@
 
 ## 次回のリリースノート
 
+- スライドにデッキ単位の参照管理と事実台帳を追加した。出典・導出元・公開可否・確認状態を明示入力から検証し、lint と HTML プレビューに 7 規則を追加する。使い方は [reference and fact ledgers](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。既存の文字列 source のページ要求・ハッシュと appProperties は変わらない。`docs/architecture/` はラベル統一と補足の整理で 10 ページのハッシュが変わり、次回 build でそのページのコメント位置が外れる。
+- Slides・Docs 共通の数値検出を修正し、`M2M` 内の `2M` を除外する。和文直後の数字と全角数字は維持し、通貨は小数・複数桁をまとめて検出し、文末の約物を除外する。事実照合では符号と通貨の桁・単位を保持する。
+
 - slides・docs のインライン強調は `<mark>…</mark>`（地に合う強調色＋太字、背景塗りなし）で書く。不正な強調タグ、未対応の HTML 装飾タグは修正方法を示して止める。見出しなど記法を読まないスライドの欄も強調記法を拒否する。強調の描画・ページハッシュ・Google への出力要求・appProperties は変わらない。書き方は [slides](../skills/kumu-slides/references/authoring.md#markup)・[docs](../skills/kumu-docs/references/doc-json.md#body) を参照。
 - 非互換（スライドのみ）: デッキのテーマ指定を用途別の排他キー `theme`（直書き）・`theme_name`（名前）・`theme_file`（パス）に分けた。旧 `theme: "navy"` は `theme_name: "navy"` に変更する。複数キーは内側のデッキでもエラーにする。API も `theme`（直書き）・`themeName`・`themeFile` のうち 1 つだけを受ける。ファイルのパスは deck.json 基準、直書き内の画像も deck.json 基準（値渡しは fs.cwd() 基準）。`inline` は直書き専用の予約名。既存 Google デッキは同じ URL のままテーマを切り替えられ、名前だけの変更も目印を同期する。組み込みテーマのページ要求・ハッシュは変わらない。
 - 非互換（スライドのみ）: `--theme-file`・`KUMU_THEME_FILE`・`LoadOptions.themeFiles` を削除し、探索フォルダの `--theme-dir`・`KUMU_THEME_DIR`・`LoadOptions.themeDirs` に改めた。相対フォルダは cwd 基準。単独ファイルは `theme_file` に書く。旧環境変数を検出・移行する処理はない。文書（kumu-docs）の `--theme-file`・`KUMU_DOCS_THEME_FILE` は引き続き使う。書式は [themes.md](../skills/kumu-slides/references/themes.md)。

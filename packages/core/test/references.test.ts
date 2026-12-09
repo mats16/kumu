@@ -1,0 +1,62 @@
+import { expect, test } from "bun:test";
+import { NUM_ALL } from "../src/textlint.ts";
+import { factClosure, validateReferences, validDate, type PageReferenceMeta } from "../src/references.ts";
+import { findUnbackedNumbers, lintReferences } from "../src/reference-lint.ts";
+
+test("台帳の型・未知キー・ID・実在日付・出典と導出元を検証する", () => {
+  const refs = { S1: { title: "資料", checkedAt: "2024-02-29" } };
+  const facts = { F1: { claim: "3 倍", category: "number", sources: ["S1"] }, F2: { claim: "6 倍", category: "computed", sources: ["S1"], derivedFrom: ["F1"] } };
+  const scope = validateReferences({ references: refs, facts });
+  expect(factClosure(scope.facts!, ["F2", "F1"])).toEqual(["F2", "F1"]);
+  expect(validDate("2025-02-29")).toBe(false);
+  expect(() => validateReferences({ references: { S1: { title: "a", checkedAt: "2025-02-29" } } })).toThrow("日付");
+  expect(() => validateReferences({ references: { S1: { title: "a", titel: "b" } } })).toThrow("titel");
+  expect(() => validateReferences({ references: { "bad id": { title: "a" } } })).toThrow("ID");
+  expect(() => validateReferences({ references: refs, facts: { F1: { ...facts.F1, sources: ["missing"] } } })).toThrow("references");
+  expect(() => validateReferences({ facts: { F1: { claim: "自己参照", category: "computed", derivedFrom: ["F1"] } } })).toThrow("循環");
+  expect(() => validateReferences({ facts: null })).toThrow("定義マップ");
+  expect(() => validateReferences({ references: { S1: { title: "資料", url: "https:example.com" } } })).toThrow("URL");
+  expect(() => validateReferences({ facts: { F1: { claim: "a", category: "computed", derivedFrom: ["F2"] }, F2: { claim: "b", category: "computed", derivedFrom: ["F1"] } } })).toThrow("循環");
+  expect(() => validateReferences({ facts: { H: { claim: "見立て", category: "hypothesis" } } })).not.toThrow();
+});
+test("数字は NFKC・桁区切り・末尾のゼロを正規化し、近似値を混同しない", () => {
+  expect(findUnbackedNumbers("３.０倍 $1,000.00 3.24倍", [{ claim: "3倍 $1000", category: "number" }])).toEqual(["3.24倍"]);
+});
+const meta = (): PageReferenceMeta => ({
+  scope: { references: { S1: { title: "記事", category: "article", checkedAt: "2026-10-01", updatedAt: "2026-10-02" }, S2: { title: "公式", category: "official", external: true } }, facts: {
+    F1: { claim: "3倍", category: "number", sources: ["S1"] }, F2: { claim: "6倍", category: "computed", derivedFrom: ["F1"], status: "checked" },
+    F3: { claim: "4倍", category: "number", status: "verified" }, H: { claim: "予測", category: "hypothesis", status: "checked" },
+  } }, source: "refs", refs: [{ id: "S1", hidden: false }], factIds: ["F2", "F3", "H"],
+});
+test("ページの依存事実だけを点検し、7 規則を分離する", () => {
+  const m = meta(), ds = lintReferences(m, "5倍", { external: true });
+  expect(ds.map((d) => d.rule)).toEqual(["internal-source", "unbacked-number", "weak-source", "unverified-fact", "sourceless-fact", "stale-source"]);
+  m.refs = [];
+  expect(lintReferences(m, "", {}).find((d) => d.rule === "missing-fact-source")?.message).toContain("F2");
+  expect(lintReferences(m, "", { external: true }).some((d) => d.rule === "missing-fact-source")).toBe(false);
+  m.factIds = undefined;
+  expect(lintReferences(m, "6倍")).toEqual([]);
+});
+test("複数出典は代表 1 件で足り、分類省略を弱いとみなさない", () => {
+  const m = meta(); m.factIds = ["F1"]; m.scope.facts!.F1!.sources = ["S1", "S2"]; m.refs = [{ id: "S2", hidden: true }];
+  expect(lintReferences(m, "").some((d) => ["missing-fact-source", "weak-source"].includes(d.rule))).toBe(false);
+  delete m.scope.references.S2!.category;
+  expect(lintReferences(m, "").some((d) => d.rule === "weak-source")).toBe(false);
+});
+test("鮮度は today なしで更新日だけ、14 日を超えたときだけ警告する", () => {
+  const m = meta(); m.factIds = ["F1"]; delete m.scope.references.S1!.updatedAt;
+  const stale = (today?: string) => lintReferences(m, "", { today }).some((d) => d.rule === "stale-source");
+  expect(stale()).toBe(false); expect(stale("2026-10-15")).toBe(false); expect(stale("2026-10-16")).toBe(true);
+});
+
+
+test("通貨の数値は文末の句読点を取り込まない", () => {
+  expect(Array.from("Price is $10. Next is $0.25, then $1,000.00.".matchAll(NUM_ALL), (m) => m[0])).toEqual(["$10", "$0.25", "$1,000.00"]);
+  expect(findUnbackedNumbers("Price is $10. Next is $0.25, then $1,000.00.", [{ claim: "$10 $0.25 $1000", category: "number" }])).toEqual([]);
+});
+test("事実照合は符号と万・億・兆の通貨単位を保持する", () => {
+  for (const [text, claim] of [["-10%", "10%"], ["+10%", "10%"], ["−10%", "10%"], ["10億ドル", "10億円"], ["10万USD", "10万円"], ["10兆円", "10兆ドル"], ["-$10", "$10"], ["$-10", "$10"], ["$10M", "$10"], ["$10B", "$10M"], ["10M USD", "10M円"], ["$10億", "$10"]]) {
+    expect(findUnbackedNumbers(text!, [{ claim: claim!, category: "number" }]), text).toEqual([text!.replace(/\s/g, "")]);
+  }
+  expect(findUnbackedNumbers("－１０.０％ ＄－１０.００ １０億 ドル", [{ claim: "-10% $-10 10億ドル", category: "number" }])).toEqual([]);
+});

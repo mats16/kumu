@@ -1,0 +1,44 @@
+[
+ {
+  "rule": "json/internal-source",
+  "severity": "error",
+  "page": 1,
+  "message": "S1（社外不可）。社外可の出典に替えるか hidden: true で非表示にする"
+ },
+ {
+  "rule": "json/unbacked-number",
+  "severity": "warn",
+  "page": 1,
+  "message": "4倍。事実台帳の claim に数字と根拠を登録し、ページの factIds に対応する事実を指定する"
+ },
+ {
+  "rule": "json/missing-fact-source",
+  "severity": "warn",
+  "page": 1,
+  "message": "F3。各事実の根拠出典を少なくとも 1 件、ページの source に書く（非表示なら hidden: true）"
+ },
+ {
+  "rule": "json/weak-source",
+  "severity": "warn",
+  "page": 1,
+  "message": "F1。製品事実を公式情報や一次データで裏付け、sources に追加する"
+ },
+ {
+  "rule": "json/unverified-fact",
+  "severity": "warn",
+  "page": 1,
+  "message": "F1・F2。出典と照合して status を checked または verified に更新する"
+ },
+ {
+  "rule": "json/sourceless-fact",
+  "severity": "warn",
+  "page": 1,
+  "message": "F2。sources または derivedFrom を付けるか、見立てなら category: hypothesis にする"
+ },
+ {
+  "rule": "json/stale-source",
+  "severity": "warn",
+  "page": 1,
+  "message": "S1（F1）。出典の最新版を確認し、claim と checkedAt を更新する"
+ }
+]

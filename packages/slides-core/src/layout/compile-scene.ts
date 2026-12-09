@@ -113,5 +113,5 @@ export function compileToSceneDetailed(
   for (const w of themeWarnings) builder.warn(w.message, null, 0, w.origin);
   make(builder);
   const scene = builder.build(theme);
-  return { scene, meta: sceneMeta(builder), pages, theme, themeCtx };
+  return { scene, meta: { ...sceneMeta(builder), referenceMeta: make.referenceMeta }, pages, theme, themeCtx };
 }

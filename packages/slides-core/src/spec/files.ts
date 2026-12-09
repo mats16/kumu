@@ -1,4 +1,6 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
+import type { DeckReferenceMeta } from "@kumu/core/references";
+import { loadReferences, resolveReferences, unusedReferences, type ReferenceContext } from "./references.ts";
 import { pathBasename as basename } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
@@ -112,7 +114,7 @@ const SPOT_TEXT_CLEAR = 0.15, SPOT_TEXT_FAR = 2;
 /** 覆いの下の文字に、縦にかぶってよい割合（spotlight の字の高さに対して）。真上に重ならなければ読めるので、端が少しかぶるのは許す */
 const SPOT_TEXT_GRAZE = 1 / 3;
 /** spec_files が出す (ページ, 画像のパスの起点, 場所, 名前, spotlight なら強調する部品, kind: "element" 単体か)。読み込みだけで、composer の展開や色名変換は行わない */
-export type SpecFile = [Obj, string, string, string | null, Spot?, boolean?];
+export type SpecFile = [Obj, string, string, string | null, Spot?, boolean?, ReferenceContext?];
 
 const stem = (p: string): string => {
   const n = basename(p), i = n.lastIndexOf(".");
@@ -126,7 +128,7 @@ function osError(e: NodeJS.ErrnoException, path: string): string {
 }
 
 /** Pass 1（Load）: src（ファイルのパス、dict、そのどちらかの並び）から (展開前のページ, 画像のパスの起点, 場所, 名前, spotlight, element か) を順に出す。composer は呼ばない。 */
-export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string, fs: VirtualFS = defaultFs, opening: Set<string> = new Set(), checkDeck?: CheckDeck): Generator<SpecFile> {
+export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string, fs: VirtualFS = defaultFs, opening: Set<string> = new Set(), checkDeck?: CheckDeck, references?: ReferenceContext, referenceScopes?: ReferenceContext[]): Generator<SpecFile> {
   base = base || fs.cwd();
   if (typeof src === "string") {
     const path = fs.isAbsolute(src) ? src : fs.join(base, src);
@@ -147,13 +149,13 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     }
     attachOrigins(o, input.file);
     if (read !== null) read.push(path);
-    yield* specFiles(o, fs.dirname(path), where, true, read, source, input.file, fs, opening, checkDeck);
+    yield* specFiles(o, fs.dirname(path), where, true, read, source, input.file, fs, opening, checkDeck, references, referenceScopes);
     return;
   }
   where = where || "spec";
   if (Array.isArray(src) && !file) {
     if (!getOrigin(src)) attachOrigins(src);
-    for (const [i, p] of src.entries()) yield* specFiles(p, base, typeof p === "string" ? null : `${where}[${i}]`, false, read, source, undefined, fs, opening, checkDeck);
+    for (const [i, p] of src.entries()) yield* specFiles(p, base, typeof p === "string" ? null : `${where}[${i}]`, false, read, source, undefined, fs, opening, checkDeck, references, referenceScopes);
     return;
   }
   if (!isDict(src)) {
@@ -181,7 +183,7 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     if (opening.has(self)) throw new KumuError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
     opening.add(self);
     let got: SpecFile[];
-    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening, checkDeck)]; } finally { opening.delete(self); }
+    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening, checkDeck, references, referenceScopes)]; } finally { opening.delete(self); }
     const [p, b, w, , spot, element] = got[0]!;
     if (got.length === 1 && spot) throw new KumuError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
     if (got.length !== 1 || w !== body.base) throw new KumuError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
@@ -189,7 +191,7 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     const pOrigin = getOrigin(p);
     const merged = { ...page, ...(has(body, "speakerNotes") ? { speakerNotes: body.speakerNotes } : {}) };
     if (pOrigin) setOrigin(merged, pOrigin);
-    yield [merged, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } }, origin: srcOrigin }, element];
+    yield [merged, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } }, origin: srcOrigin }, element, references];
     return;
   }
   if (kind === "deck") {
@@ -198,14 +200,16 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     const checked = checkDeck ? Object.fromEntries(Object.entries(body).filter(([k]) => !(DECK_THEME_KEYS as readonly string[]).includes(k))) : body;
     specCheck(checked, SPEC_DECK, `${where}（deck）`, null, srcOrigin);
     checkDeck?.(body, base, srcOrigin);
-    for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening, checkDeck);
+    const scope = loadReferences(body, base, fs, read, references);
+    referenceScopes?.push(scope);
+    for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening, checkDeck, scope, referenceScopes);
   } else if (kind === "theme")
     throw new KumuError(`${where}: テーマのファイルはページに並べない（deck.json の theme_file にパスを書くか、--theme-dir のフォルダから名前で選ぶ）`, srcOrigin);
   else if (kind === "element") {
     const wrapped = { type: "blank", body: [body] };
     if (srcOrigin) setOrigin(wrapped, srcOrigin);
-    yield [wrapped, base, where, null, undefined, true]; // 要素 1 つだけのファイルは、型のないページに置く
-  } else yield [body, base, where, file ? stem(where) : null, undefined, false];
+    yield [wrapped, base, where, null, undefined, true, references]; // 要素 1 つだけのファイルは、型のないページに置く
+  } else yield [body, base, where, file ? stem(where) : null, undefined, false, references];
 }
 
 /** 解いた形の部品の並び（els）を d に組む。矢印の link を、部品の場所からつなぎ先の ID に直す。
@@ -242,7 +246,7 @@ type PreparedContent = { items: Obj[]; origins: Origins };
 type PrepareContent = (items: unknown[], where: string, chapter: Chapter | null) => PreparedContent;
 
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
-export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent: PrepareContent | undefined, spot: Spot | undefined, chapter: Chapter | null, env: SpecEnv): string {
+export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent: PrepareContent | undefined, spot: Spot | undefined, chapter: Chapter | null, env: SpecEnv, sourceParts?: Part[]): string {
   const pageOrigin = getOrigin(p);
   const pageAt = (...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((o, k) => o && childOrigin(o, k), pageOrigin);
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
@@ -256,7 +260,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
         if (typeof v[key] === "string") checkNoEmphasis(v[key], `${at}.${key}`, pageAt(k, key));
     }
   }
-  const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "speakerNotes", "authorNotes", "areas"].includes(k))
+  const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "factIds", "speakerNotes", "authorNotes", "areas"].includes(k))
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
   const badges = (p.badges ?? []) as Obj[];
   badges.forEach((b, i) => {
@@ -292,7 +296,8 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const band = p.takeaway ?? null;
   const b: Obj | null = typeof band === "string" ? { text: band } : band;
   const body = lay.body ?? BUILTIN.page!.body!, srcY = (lay.source ?? BUILTIN.page!.source!).y;
-  const srcLimit = p.source ? srcY - 0.08 : Infinity;
+  const hasSource = sourceParts ? sourceParts.length > 0 : !!p.source;
+  const srcLimit = hasSource ? srcY - 0.08 : Infinity;
   const bandLimit = band ? body.bottom - bandH(b!.text, b!.subtitle ?? null, body.w, env.theme.metrics) - 0.2 : Infinity;
   const limit = Math.min(body.bottom, srcLimit, bandLimit);
   // 組み込みの本文の下端と出典の行は同じ高さなので、既存の警告の文を残す
@@ -333,10 +338,10 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   for (const [n, [bot, a]] of Object.entries(areaBottoms))
     if (bot > a.y + a.h + 0.01) d.warn(`領域 ${n} の中身が、領域の下端を越える見込み（${loc}.areas.${n} の下端 ${fixed(bot)} in > ${fixed(a.y + a.h)} in）。中身を減らすか、版面の領域を広げる`, `${loc}.areas.${n}`, undefined, pageAt("areas", n));
   const src = p.source;
-  if (src) {
+  if (hasSource) {
     d.at = `${loc}.source`;
     d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "source") : undefined;
-    const parts = d.source(sid, specMd(src, MUTED, `${loc}.source`)); // 足した先頭も含める
+    d.source(sid, sourceParts ?? specMd(src, MUTED, `${loc}.source`)); // 足した先頭も含める
     d.currentOrigin = undefined;
   }
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
@@ -446,11 +451,12 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 }
 
 /** Pass 1（Load）→ Pass 2（Compose）。元の入力・書き換えたページ・章・場所の対応を組版へ渡す。 */
-export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv, checkDeck?: CheckDeck): (d: SpecDeck) => string[] {
+export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv, checkDeck?: CheckDeck): ((d: SpecDeck) => string[]) & { referenceMeta: DeckReferenceMeta } {
   if (typeof src !== "string") {
     src = cloneWithOrigins(src);
     attachOrigins(src);
   }
+  const referenceScopes: ReferenceContext[] = [];
   const rawPages: { spec: SpecFile; sources: SpecSources; file?: string; base?: string; identity?: FileIdentity; baseIdentity?: FileIdentity }[] = [];
   // 同じ版面と同じ章の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();
@@ -472,7 +478,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   };
   // Pass 1（Load）: JSON の読み込みと参照解決のみ（composer は呼ばない）
   try {
-    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, env.fs, new Set(), checkDeck)) {
+    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, env.fs, new Set(), checkDeck, undefined, referenceScopes)) {
       const spot = spec[4], contentFile = sources[spec[2]]?.file;
       const file = spot ? Object.values(spot.sources)[0]?.file : contentFile;
       rawPages.push({ spec, sources: { ...sources, ...spot?.sources }, file, base: spot ? contentFile : undefined,
@@ -507,7 +513,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file?: string; base?: string; chapter: Chapter | null }[] = [];
   for (let i = 0; i < rawPages.length; i++) {
     const raw = rawPages[i]!, chapter = chapters[i] ?? null;
-    const [p, baseDir, loc, name, spot, element] = raw.spec;
+    const [p, baseDir, loc, name, spot, element, scope] = raw.spec;
     sources = raw.sources;
     origins = null;
     try {
@@ -528,20 +534,24 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         origins = bodyRes.origins.size || bodyRes.origins.warns.length ? bodyRes.origins : null;
         composed = bodyRes.body;
       }
-      pages.push({ spec: [composed, baseDir, loc, name, spot, element], sources: raw.sources, origins, file: raw.file, base: raw.base, chapter });
+      pages.push({ spec: [composed, baseDir, loc, name, spot, element, scope], sources: raw.sources, origins, file: raw.file, base: raw.base, chapter });
     } catch (e) { rethrow(e); }
   }
 
-  return (d) => {
+  const referenceMeta: DeckReferenceMeta = {};
+  return Object.assign((d: SpecDeck) => {
     const out: string[] = [], pageSources = d.specSources ??= {};
     const looks = new Map<string, Map<string, [number, string]>>(); // 札の文字 → 地の色 → (最初のページ, 場所)
     d.readFiles.push(...readFiles);
     for (const page of pages) {
       ({ sources, origins } = page);
-      const [p, base, loc, name, spot] = page.spec;
+      const [p, base, loc, name, spot, , scope] = page.spec;
       try {
         // 組版は card の items などを内部形へ変えるので、準備した入力を保つ。
-        const sid = specPage(d, cloneWithOrigins(p), base, loc, name, origins ? { origins, quiet: composer.quiet } : composer.quiet.size ? { origins: new Origins(), quiet: composer.quiet } : null, prepareContent, spot, page.chapter, env);
+        const resolved = resolveReferences(p, scope);
+        const sid = specPage(d, cloneWithOrigins(p), base, loc, name, origins ? { origins, quiet: composer.quiet } : composer.quiet.size ? { origins: new Origins(), quiet: composer.quiet } : null, prepareContent, spot, page.chapter, env, resolved.parts);
+        if (resolved.meta) referenceMeta[sid] = resolved.meta;
+        for (const w of resolved.warnings) d.warn(w.message, null, undefined, w.origin);
         pageSources[sid] = sources;
         out.push(sid);
         if (page.file) d.pageFiles[sid] = page.file;
@@ -556,8 +566,9 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
       const seen = [...m].map(([c, [n]]) => `p${n}: ${c}`).join("、");
       d.warn(`札「${text}」の地の色がページによって違う（${seen}）。同じ札は同じ backgroundColor にそろえる`, [...m.values()][1]![1], [...m.values()][1]![0]);
     }
+    for (const scope of referenceScopes) for (const w of unusedReferences(scope)) d.warn(w.message, null, 0, w.origin);
     return out;
-  };
+  }, { referenceMeta });
 }
 
 /** Deck.spec: JSON で書いたページを解いて組み、ページの ID の並びを返す。 */

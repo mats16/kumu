@@ -1,0 +1,8 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "約4倍",
+ "source": ["S1"],
+ "factIds": ["F1", "F2", "F3"],
+ "body": []
+}

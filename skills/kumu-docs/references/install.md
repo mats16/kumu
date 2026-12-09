@@ -29,3 +29,20 @@ The command downloads to a private temporary file, runs it only after curl succe
     sh "$kumu_installer"
 )
 ```
+
+## Installing skills into coding agents
+
+`kumu skills` copies the bundled `kumu-slides`, `kumu-slides-composers`, and `kumu-docs` skills matching the installed CLI version into agent skill folders, with a `.kumu-skill.json` version stamp so later runs and `kumu doctor` can detect drift.
+
+- `kumu skills`: auto-detects installed agents in the user scope (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`) and installs or updates the skills there. Deduplicates symlinked directories, refuses to overwrite symlinked skill folders or unrelated folders.
+- `kumu skills --agent claude,codex`: targets specific agents (or `all`).
+- `kumu skills --scope project`: installs into the current project (`.claude/skills`, `.agents/skills`, `.cursor/skills`, `.github/skills`, `.gemini/skills`).
+- `kumu skills --out <folder>`: writes the skills directly under `<folder>` (cannot be combined with `--agent` or `--scope`).
+- `kumu skills --dry-run`: prints the planned target directories and statuses (`installed` / `updated` / `unchanged`) as JSON without writing files.
+
+## Diagnosing the environment
+
+`kumu doctor` checks the local setup offline and prints JSON (`--brief` prints one aligned line per check). Exit code is `0` when there are no errors (`warn` alone still exits `0`), `1` when any check reports `error`, and `2` on invalid arguments.
+
+- Checks: `runtime` (version, install path, Node >= 24 when on Node), `skills` (installed skills and version match across detected user/project agents), `fonts` (font cache and corrupt TTF check), `google` (token env or ADC JSON structure and quota project; never prints secrets), `composer` (`--composer` / `KUMU_COMPOSER` load and `@mats16/kumu` version alignment), `themes` (`--theme-dir` / `KUMU_THEME_DIR` / `KUMU_DOCS_THEME_FILE`), `mermaid` (`npx`), `poppler` (`pdftoppm` / `pdffonts`), and `browser` (`--browser` / `KUMU_BROWSER` or Chrome).
+- Pass `--online` to also check the latest GitHub Release and verify Google ADC token refresh.

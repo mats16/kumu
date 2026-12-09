@@ -3,7 +3,9 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
+import { doctorLines, runDoctor } from "./doctor.ts";
 import { servePreview } from "./serve.ts";
+import { installSkills } from "./skills.ts";
 import { update } from "./update.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
@@ -33,7 +35,14 @@ import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelec
 export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
   kumu --help・kumu <コマンド> --help     使い方（コマンドを付けると、そのコマンドの行と、受け取る組むときの値）
-  kumu の更新（GitHub かパッケージの索引を呼ぶ）:
+  導入・診断・更新:
+    skills [--agent <名前>] [--scope user|project] [--out <フォルダ>] [--dry-run]
+                                                 AI エージェント（claude・codex・cursor・copilot・gemini・agents・all）へ kumu のスキルを配置する。
+                                                 --agent 省略時は環境にあるエージェントを自動検出する（既定は user スコープ。project はカレントディレクトリ配下）。
+                                                 任意のフォルダに出すときは --out（--agent・--scope と併用不可）。--dry-run は書かずに予定だけ返す
+    doctor [--brief] [--online] [--composer <名前|パス>] [--fonts <フォルダ>] [--theme-dir <フォルダ>] [--browser <Chrome>]
+                                                 実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツール（npx・poppler・Chrome）を診断する。
+                                                 既定はオフラインの JSON。--brief は 1 項目 1 行、--online は最新版と Google トークン更新も確認する。error があれば 1 で終わる
     update                                   入れた経路で最新の正式な版にする（単体バイナリは GitHub Releases から取って SHA256SUMS で確かめて置き換える。
                                                  npm・bun・uv・pipx・venv の pip はそのコマンドを動かす。npx・bunx・uvx・プロジェクトの依存では、直し方を示して止める）
   手元（Google を呼ばない）:
@@ -65,7 +74,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  文字の外の画素の割合も出す（large だけ）
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。schema は --composer だけ。
+  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--fonts・--theme-dir・--browser。
   括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
@@ -76,20 +85,22 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
-  終了コード: 0 = 成功、1 = 点検（lint・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
+  終了コード: 0 = 成功、1 = 点検（lint・doctor・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
-const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external"]);
+const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external", "--dry-run", "--online"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
-  "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"]);
+  "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer", "--agent", "--scope"]);
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
   "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--composer": "KUMU_COMPOSER" };
 const MANY = new Set(["--theme-dir", "--assets"]);
 const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
+  skills: ["--agent", "--scope", "--out", "--dry-run"],
+  doctor: ["--brief", "--online", "--composer", "--fonts", "--theme-dir", "--browser"],
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", ...COMPILE],
@@ -366,19 +377,38 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   if (!Object.hasOwn(COMMANDS, cmd)) throw unknownCommand(cmd);
   checkFlags(a, cmd); // 読むのは、知らないオプションで止めた後（書き損じたまま、モジュールの誤りで止めない）
   checkOut(a, cmd);
-  for (const dir of a.flags.get("--theme-dir") ?? []) {
-    let directory: boolean;
-    try { directory = statSync(resolve(dir)).isDirectory(); }
-    catch { throw new KumuError(`--theme-dir ${dir}: フォルダがないか読めない。存在する探索フォルダを渡す`); }
-    if (!directory) throw new KumuError(`--theme-dir ${dir}: フォルダでなくファイル。探索フォルダを渡すか、deck.json の theme_file にファイルのパスを書く`);
+  if (cmd !== "doctor") {
+    for (const dir of a.flags.get("--theme-dir") ?? []) {
+      let directory: boolean;
+      try { directory = statSync(resolve(dir)).isDirectory(); }
+      catch { throw new KumuError(`--theme-dir ${dir}: フォルダがないか読めない。存在する探索フォルダを渡す`); }
+      if (!directory) throw new KumuError(`--theme-dir ${dir}: フォルダでなくファイル。探索フォルダを渡すか、deck.json の theme_file にファイルのパスを書く`);
+    }
   }
   fillEnv(a);
-  // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。
-  if (COMMANDS[cmd]!.includes("--composer")) {
+  // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。doctor は診断項目として報告する。
+  if (cmd !== "doctor" && COMMANDS[cmd]!.includes("--composer")) {
     const dv = one(a, "--composer");
     if (dv !== undefined) a.composer = await composerArg(dv);
   }
   switch (cmd) {
+    case "skills":
+      if (a.pos.length > 1) throw new KumuError(`skills は位置引数を取らない（${a.pos.slice(1).join(" ")}）。エージェントは --agent、任意のフォルダは --out で渡す`);
+      return out(installSkills({ agents: a.flags.get("--agent"), scope: one(a, "--scope"), out: one(a, "--out"), dryRun: a.bools.has("--dry-run") }));
+    case "doctor": {
+      if (a.pos.length > 1) throw new KumuError(`doctor は位置引数を取らない（${a.pos.slice(1).join(" ")}）`);
+      const report = await runDoctor({
+        online: a.bools.has("--online"),
+        composer: one(a, "--composer"),
+        fontsDir: one(a, "--fonts"),
+        themeDirs: a.flags.get("--theme-dir"),
+        browser: one(a, "--browser"),
+        loadComposer: composerArg,
+      });
+      out(a.bools.has("--brief") ? doctorLines(report) : report);
+      if (!report.ok) process.exitCode = 1;
+      return;
+    }
     case "schema":
       return out(a.bools.has("--brief") ? specBrief(resolveComposer(a.composer).schemas) : specSchema(resolveComposer(a.composer).schemas));
     case "pages": {

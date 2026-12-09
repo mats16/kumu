@@ -46,7 +46,7 @@ The PyPI wheels are for macOS arm64 and Linux x64 and arm64 (glibc). Release can
 
 ## Usage
 
-kumu is used mainly by AI agents (such as Claude Code). How to write, check and publish is in the skills you install in the agent; people can read them too.
+kumu is used mainly by AI agents (such as Claude Code). How to write, check and publish is in the skills you install in the agent; people can read them too. Run `kumu skills` to install the bundled skills into detected coding agents (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`), and `kumu doctor --brief` to diagnose the environment (skills, fonts, Google auth, composer, themes, npx, poppler, Chrome).
 
 | Skill | Use it to |
 |---|---|

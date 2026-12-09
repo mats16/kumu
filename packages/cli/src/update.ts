@@ -67,13 +67,19 @@ export function newer(a: string, b: string): boolean {
   return x[4].localeCompare(y[4], "en", { numeric: true }) > 0;
 }
 
-/** 最新の正式な版（GitHub の latest。prerelease は選ばない）を取り、SHA256SUMS で確かめてから exe を置き換える。 */
-export async function updateBinary(exe: string, current: string, target: string, f: typeof fetch = fetch) {
-  if (!TARGETS.includes(target)) throw new KumuError(`${target} 向けのバイナリはない（${TARGETS.join("・")} だけ）`);
+/** GitHub Releases の最新の正式な版（v を除いた semver）を返す。 */
+export async function latestRelease(f: typeof fetch = fetch): Promise<string> {
   const latest = await f(`${REPO}/releases/latest`, { redirect: "manual" });
   const tag = latest.headers.get("location")?.match(/\/releases\/tag\/(v[^/?#]+)$/)?.[1];
   if (!tag) throw new KumuError(`最新の版を読めない（${REPO}/releases/latest が ${latest.status}）。ネットワークを確かめるか、${REPO}/releases から入れる`);
-  const to = tag.slice(1);
+  return tag.slice(1);
+}
+
+/** 最新の正式な版（GitHub の latest。prerelease は選ばない）を取り、SHA256SUMS で確かめてから exe を置き換える。 */
+export async function updateBinary(exe: string, current: string, target: string, f: typeof fetch = fetch) {
+  if (!TARGETS.includes(target)) throw new KumuError(`${target} 向けのバイナリはない（${TARGETS.join("・")} だけ）`);
+  const to = await latestRelease(f);
+  const tag = `v${to}`;
   if (!newer(to, current)) return { via: "binary", path: exe, from: current, to: current, updated: false };
   const name = `kumu-${target}`;
   const get = async (file: string) => {
@@ -117,9 +123,15 @@ function installPath(via: InstallPath): string | undefined {
   } catch { return undefined; }
 }
 
-export async function update() {
+/** 実行中の kumu がどの経路で入ったかを判定する。 */
+export function detectInstall(): { compiled: boolean; path: string; install: Install } {
   const compiled = import.meta.url.startsWith("file:///$bunfs/");
-  const install = installOf(compiled, realpathSync(compiled ? process.execPath : fileURLToPath(import.meta.url)), installPath);
+  const path = realpathSync(compiled ? process.execPath : fileURLToPath(import.meta.url));
+  return { compiled, path, install: installOf(compiled, path, installPath) };
+}
+
+export async function update() {
+  const { install } = detectInstall();
   if ("hint" in install) throw new KumuError(install.hint);
   if (install.via === "binary") return updateBinary(install.path, version, `${process.platform}-${process.arch}`);
   // 標準出力は結果の JSON だけにするため、パッケージマネージャーの出力は標準エラーに流す

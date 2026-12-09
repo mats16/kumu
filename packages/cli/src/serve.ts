@@ -2,12 +2,24 @@
 import { spawn } from "node:child_process";
 import { existsSync, realpathSync, statSync, watch, type FSWatcher } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { KumuError } from "@kumu/core/errors";
 import { serializedRebuild } from "./rebuild.ts";
 
-export async function servePreview(options: { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string> }): Promise<void> {
+export type ServeLiveContext = {
+  readonly port: number;
+  broadcast(event: string, data: unknown): void;
+  rebuild(): Promise<void>;
+};
+
+export type ServeLiveHook = {
+  readonly scriptUrl?: string;
+  handle(req: IncomingMessage, res: ServerResponse, ctx: ServeLiveContext): Promise<boolean>;
+  onBuild?(error: string): void;
+};
+
+export async function servePreview(options: { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string>; live?: ServeLiveHook }): Promise<void> {
   const port = options.port ?? 8080;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
   const file = resolve(options.file), root = dirname(file);
@@ -24,7 +36,7 @@ export async function servePreview(options: { file: string; port?: number; open?
     // 保存で入れ替わるファイルは見張りが外れるので、フォルダを見張ってパスで選ぶ
     const watcher = watch(dir, { recursive }, (_, f) => {
       const p = f ? join(dir, String(f)) : "";
-      if (f && !(recursive && p.endsWith(".json")) && ![...read].some((src) => src === p || src.startsWith(p + sep))) return;
+      if (f && ![...read].some((src) => src === p || src.startsWith(p + sep))) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(make, 150);
     });
@@ -56,7 +68,8 @@ export async function servePreview(options: { file: string; port?: number; open?
       }
     }();
     try {
-      page = (await options.build(attempted)).replace("</body>", '<script src="/reload.js"></script></body>').replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
+      const extra = options.live?.scriptUrl ? `<script src="${options.live.scriptUrl}"></script>` : "";
+      page = (await options.build(attempted)).replace("</body>", `<script src="/reload.js"></script>${extra}</body>`).replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
       read = new Set(attempted);
       dependencies(read);
       error = "";
@@ -64,11 +77,32 @@ export async function servePreview(options: { file: string; port?: number; open?
       dependencies(read);
       error = (e as Error).message;
     }
+    options.live?.onBuild?.(error);
     for (const c of clients) c.write("data: reload\n\n");
   });
   look(root, true);
   await make();
-  const server = createServer((req, res) => {
+  let actualPort = port;
+  const liveCtx: ServeLiveContext = {
+    get port() { return actualPort; },
+    broadcast(event: string, data: unknown) {
+      const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+      for (const c of clients) c.write(payload);
+    },
+    rebuild: make,
+  };
+  const server = createServer(async (req, res) => {
+    if (options.live) {
+      try {
+        if (await options.live.handle(req, res, liveCtx)) return;
+      } catch (e) {
+        if (!res.headersSent) {
+          res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ error: (e as Error).message }));
+        }
+        return;
+      }
+    }
     if (req.url === "/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
       clients.add(res);
@@ -82,8 +116,9 @@ export async function servePreview(options: { file: string; port?: number; open?
     }
   });
   server.listen(port, "127.0.0.1", () => {
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    console.error(`${url} （${file} を見張る）`);
+    actualPort = (server.address() as AddressInfo).port;
+    const url = `http://127.0.0.1:${actualPort}/`;
+    console.error(`${url} （${file} ${options.live ? "を Live Mode で見張る" : "を見張る"}）`);
     if (options.open !== false) openBrowser(url);
   });
 }

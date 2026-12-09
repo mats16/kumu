@@ -24,10 +24,13 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     await slidesMain(args, client); return;
   }
   let input: string | undefined;
-  if (["lint", "render", "html", "serve", "init"].includes(cmd ?? "")) input = a.pos[1];
+  if (["lint", "render", "html", "serve", "init", "variants", "live"].includes(cmd ?? "")) input = a.pos[1];
   else if (cmd === "new") input = a.pos[3];
   else if (cmd === "build" || cmd === "check") input = a.pos[2];
   if (input?.endsWith(".md")) throw new KumuError(`${input}: 旧 doc.md は使えない。apiVersion: docs/v1 の doc.json と body の Markdown に分ける`);
+  if ((cmd === "variants" || cmd === "live") && input && existsSync(input) && isDoc(input)) {
+    throw new KumuError(`${cmd} はスライド（slides/v1）のコマンド。文書（docs/v1）のプレビューは kumu serve ${input} を使う`);
+  }
   if (["themes", "export", "check"].includes(cmd ?? "") || (input && existsSync(input) && isDoc(input))) {
     process.exitCode = await docsMain(argv, client); return;
   }

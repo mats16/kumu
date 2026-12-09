@@ -26,7 +26,7 @@ const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     if (e.isDirectory()) return walk(p);
-    return e.name.endsWith(".ts") && e.name !== "viewer.gen.ts" ? [p] : [];
+    return e.name.endsWith(".ts") && !e.name.endsWith(".gen.ts") ? [p] : [];
   });
 
 const SPEC = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;

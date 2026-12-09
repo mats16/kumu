@@ -6,12 +6,12 @@ import { homedir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { readFont } from "@kumu/core/font";
+import { fontsCacheDir, kumuHome } from "@kumu/core/home";
 import { nodeFs } from "@kumu/core/fs-node";
 import { readDocTheme } from "@kumu/docs-core/theme";
 import { LOGIN, refresh } from "@kumu/google";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { loadTheme } from "@kumu/slides-core/theme";
-import { FONTS_DIR } from "@kumu/slides-render/html";
 import { version as CLI_VERSION } from "../package.json";
 import { inspectInstalledSkills, readSkillBundle, whichInPath, type SkillBundle } from "./skills.ts";
 import { detectInstall, latestRelease, newer, type Install } from "./update.ts";
@@ -547,7 +547,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const ver = opts.version ?? CLI_VERSION;
   const which = opts.which ?? ((cmd: string) => whichInPath(cmd, env.PATH ?? ""));
 
-  const fonts = opts.fontsDir ?? env.KUMU_FONTS ?? (opts.home ? join(home, ".cache", "kumu", "fonts") : FONTS_DIR);
+  const fonts = opts.fontsDir ?? env.KUMU_FONTS ?? fontsCacheDir(env.KUMU_HOME ? kumuHome(env) : join(home, ".kumu"));
   const themeDirs = opts.themeDirs?.length ? opts.themeDirs : (env.KUMU_THEME_DIR ? env.KUMU_THEME_DIR.split(delimiter).filter(Boolean) : []);
   const docsThemeFiles = env.KUMU_DOCS_THEME_FILE ? env.KUMU_DOCS_THEME_FILE.split(delimiter).filter(Boolean) : [];
   const composerValue = opts.composer ?? env.KUMU_COMPOSER;

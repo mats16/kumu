@@ -121,6 +121,22 @@ test("GOOGLE_OAUTH_ACCESS_TOKEN は値を出さずに ok と報告する", async
   }
 });
 
+test("書体の診断先は明示パス・KUMU_FONTS・KUMU_HOME・既定の順で決まる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-home-"));
+  try {
+    const { opts, home, fontsDir } = makeHealthyEnv(dir);
+    const fonts = async (env: NodeJS.ProcessEnv, explicit?: string) =>
+      (await runDoctor({ ...opts, fontsDir: explicit, env })).checks.find((c) => c.id === "fonts")!;
+    expect((await fonts({})).detail!.dir).toBe(join(home, ".kumu", "cache", "fonts"));
+    const customHome = join(dir, "custom");
+    expect((await fonts({ KUMU_HOME: customHome })).detail!.dir).toBe(join(customHome, "cache", "fonts"));
+    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: fontsDir })).status).toBe("ok");
+    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: join(dir, "missing") }, fontsDir)).status).toBe("ok");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("別エージェントの全未配置も検出し、未配置のスコープへ配置するコマンドを示す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-skill-targets-"));
   try {

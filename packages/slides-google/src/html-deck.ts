@@ -29,7 +29,7 @@ export async function htmlSlides(input: DeckInput, o: Partial<CompileOptions> & 
 
 /** 組んだデッキ l の点検（lint）の指摘に、部品の場所（where）と JSON の場所（origin・path・file）を付け、ID を SceneDeck の論理 ID にする。
  * 組むときの警告（json/build）は SceneDeck が持つものを使う */
-export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright: string): Promise<SceneDiagnostic[]> {
+export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright: string, today?: string): Promise<SceneDiagnostic[]> {
   const deck = l.deck, scene = deck.scene;
   const logical = new Map([...deck.encoded.idMap].map(([k, v]) => [v, k]));
   const origins = new Map<string, SourceOrigin | undefined>();
@@ -41,7 +41,7 @@ export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright:
     origins.set(pg.id, pg.origin);
     for (const n of [...(pg.backgroundNodes ?? []), ...pg.nodes, ...(pg.overlayNodes ?? [])]) walk(n);
   }
-  const ds = locate(await lint(presentationOf(l), { copyright, metrics, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds }), deck);
+  const ds = locate(await lint(presentationOf(l), { copyright, metrics, referenceMeta: deck.referenceMeta, today, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds }), deck);
   const pageOrigin = (d: Diagnostic) => (d.page ? scene.pages[(d.sourcePage ?? d.page) - 1]?.origin : undefined);
   return [...scene.diagnostics, ...ds.map((d): SceneDiagnostic => {
     const id = d.objectId ? logical.get(d.objectId) ?? d.objectId : undefined;
@@ -51,7 +51,7 @@ export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright:
 }
 
 /** 組んだデッキ l の index.html の中身（serve は読み込んだファイルを見張るので、組むのと分ける） */
-export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOptions> & { fontsDir?: string; title?: string } = {}): Promise<string> {
+export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOptions> & { fontsDir?: string; title?: string; today?: string } = {}): Promise<string> {
   const { scene, meta, run } = "deck" in input ? input.deck : input;
   // Google と同じ行（書体のファイルの字幅で決めた行）で描く。ブラウザーは自分の字幅で収まらないときだけさらに折り返す
   const fonts = await deckFonts(o.fontsDir ?? FONTS_DIR, scene);
@@ -59,6 +59,6 @@ export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOpt
   const resolved = resolveTextLayout(scene, new Faces(metrics));
   const deck = builtDeck(scene, meta, encodeGoogleSlides(resolved, { run, font: FONT, insertSoftBreaks: true }));
   const l: Loaded = { deck, pages: input.pages, theme: input.theme, requests: resolvedRequests(deck, input.pages) };
-  const diagnostics = await sceneDiagnostics(l, metrics, o.copyright ?? "");
+  const diagnostics = await sceneDiagnostics(l, metrics, o.copyright ?? "", o.today);
   return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, meta.fs), title: o.title ?? meta.name, diagnostics });
 }

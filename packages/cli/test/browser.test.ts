@@ -45,7 +45,7 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
   expect(r.outputs.length).toBe(1); // 隣に置くファイル（wasm・テーマ）がない
   const js = await r.outputs[0]!.text();
   // Google の API と、書体のファイルを読む処理（font.ts の readFont・gposKern）は入れない。描く部品（renderer・webfonts）は kumu/viewer に置く
-  for (const re of [/["']node:/, /(?<!fonts\.)googleapis/, /\.wasm/, /^\/\/ \S*\/(lint|raster|font|subset|google\/\w+|renderer|webfonts|viewer)\.ts$/m]) expect(js).not.toMatch(re);
+  for (const re of [/["']node:/, /(?<!fonts\.)googleapis/, /\.wasm/, /^\/\/ \S*\/(lint|reference-lint|textlint|raster|font|subset|google\/\w+|renderer|webfonts|viewer)\.ts$/m]) expect(js).not.toMatch(re);
   writeFileSync(join(dir, "browser.mjs"), js);
   const web = (await import(join(dir, "browser.mjs"))) as typeof import("@kumu/slides-core/compile-deck");
 
@@ -55,6 +55,14 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
   const got = await web.compileDeck(deck, { ...o, files });
   expect(got).toEqual(await compileDeck(deck, o));
   expect(got.scene!.pages.length).toBe(22);
+  const ledgerOptions = { ...B, files: {
+    "/v/ref-deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", references_file: "refs.json", pages: ["ref-page.json"] }),
+    "/v/refs.json": JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title: "資料", url: "https://example.com" } } }),
+    "/v/ref-page.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "参照", source: ["S1"], body: [] }),
+  } };
+  const ledger = await web.compileDeck("/v/ref-deck.json", ledgerOptions);
+  expect(ledger.scene).not.toBeNull();
+  expect(ledger).toEqual(await compileDeck("/v/ref-deck.json", ledgerOptions));
   const image = "/virtual/photo.png", imageBytes = readFileSync(join(ROOT, "fixtures/parity/img/wide.png"));
   for (const compile of [web.compileDeck, compileDeck]) for (const page of [
     { type: "blank", body: [{ type: "image", src: image, w: 2, h: 4, fit: "cover" }] },

@@ -32,7 +32,7 @@ Names: `title` is a page or component heading; `name` identifies a deck, series,
 
 ### `page`
 
-A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band at the bottom), source. `type` may be left out. Almost every gallery page is one ([cards.json](../examples/gallery/cards.json)).
+A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band at the bottom), source. `source` also accepts ledger IDs; `factIds` associates claims without drawing them ([reference and fact ledgers](authoring.md#reference-and-fact-ledgers)). `type` may be left out. Almost every gallery page is one ([cards.json](../examples/gallery/cards.json)).
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page",
@@ -42,7 +42,7 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
  "source": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `source`, `factIds`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
 
 Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
 
@@ -84,7 +84,7 @@ A free page without a title, for a full-page diagram or statement. [slide.json](
  "body": [{"type": "text", "text": "{28:**濃い地の型のないページ**}"}]}
 ```
 
-Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
+Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `factIds`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
 
 ### `spotlight`
 

@@ -48,7 +48,7 @@ Keys of a body page:
 - `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
 - `body`: list of components, placed top to bottom. Normally omit `shape` on boxes and let the active composer (`default`, `sharp`, or a custom composer) decide.
 - `takeaway`: conclusion in a dark band at the bottom. Normally write `"text"` or `{"text": …, "subtitle": …}` and let the composer decide the shape. Leave it out if it only repeats the title.
-- `source`: source line (markup allowed). Always add it, with a link, on pages that show numbers.
+- `source`: source line (markup or ledger-reference array). Visible links let readers verify numbers; hidden ledger entries retain internal backing without displaying it. See [reference and fact ledgers](#reference-and-fact-ledgers).
 - `pageLayout`: `image-left` or `image-right` reserves one side for an image (put `{"image": [{"type": "image", …}]}` in `areas`). `background` lays an image over the whole page.
 
 Per-page overrides and composer expansion targets (normally omitted on everyday pages; use only when one page needs to break the active composer's default, or as the output of a composer's `expand`): object `kicker` (`{"text", "num", "placement": "title" | "corner"}`), `badgePlacement` (`"slot" | "corner"`), and `shape` on `takeaway`, `stat`, `code`, and `gantt` — see [components.md](components.md).
@@ -186,3 +186,101 @@ The messages in the first column are what the CLI prints (in Japanese).
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
 | Body text overflows (`layout/text-over`, `layout/text-overflow`) | Cut text or split the page. Do not cram it in by lowering `fontSize` |
+
+## Reference and fact ledgers
+
+A deck can define `references` (source definitions) and `facts` (claims), or load
+both from `references_file`. `kumu schema --brief` lists the available keys.
+`references_file` is a nonempty path relative to the deck file (or `fs.cwd()` for
+an in-memory deck). It cannot appear alongside either inline map, even an empty
+one. The compiler reads only explicitly supplied files; it does not search parent
+folders for a ledger.
+
+```json
+{
+  "apiVersion": "slides/v1",
+  "kind": "deck",
+  "name": "Results",
+  "external": true,
+  "references": {
+    "S1": {
+      "title": "Official benchmark",
+      "url": "https://example.com/benchmark",
+      "category": "official",
+      "external": true,
+      "checkedAt": "2026-12-09"
+    }
+  },
+  "facts": {
+    "F1": {
+      "claim": "3.2 倍",
+      "category": "number",
+      "sources": ["S1"],
+      "status": "verified"
+    }
+  },
+  "pages": ["results.json"]
+}
+```
+
+`results.json`:
+
+```json
+{
+  "apiVersion": "slides/v1",
+  "kind": "page",
+  "title": "処理速度は 3.2 倍",
+  "factIds": ["F1"],
+  "source": [{ "id": "S1", "note": "同一条件での比較" }],
+  "body": []
+}
+```
+
+`source` accepts the existing markup string or a nonempty array of IDs and
+`{ "id": "S1", "note": "...", "hidden": false }` entries. Arrays resolve titles
+and URLs from the ledger, separated by `・`; notes appear outside the link in
+`（…）`. Duplicate IDs merge in their original order and produce a build warning.
+A visible entry wins over a hidden duplicate; distinct visible notes merge.
+A string equal to a defined ID produces a warning suggesting `["S1"]`.
+
+`hidden: true` retains the source association without drawing a source line or
+reserving its space. A hidden entry's `note` is ignored with a warning. Hidden
+sources satisfy `json/no-source` only for material that is not external.
+`factIds` never draws sources automatically: the page controls visible sources
+through `source`. To check one page with reference arrays or `factIds`, make a
+one-page deck with the same ledger and run lint on that deck; a standalone page
+has no deck ledger.
+
+`deck.external: true` means the **material is external-facing**, including all
+nested pages. A child deck cannot disable an external ancestor with `false`.
+`references.S1.external: true` means the **source may be shared externally**.
+A visible source in external-facing material must explicitly allow external use;
+`false` and omission both produce an error. `kumu lint --external` (or
+`KUMU_EXTERNAL=true`) overrides the deck setting for that check.
+
+Reference IDs and fact IDs start with an ASCII letter or digit and contain only
+ASCII letters, digits, `_`, and `-`. Source titles are nonempty single lines;
+URLs are optional HTTP(S) URLs. `category` is optional for sources and accepts
+`official`, `article`, `internal`, `meeting`, `chat`, `data`, or `oral`.
+`checkedAt` and `updatedAt` are optional real `YYYY-MM-DD` dates.
+
+Each fact has a nonempty `claim` and a required `category`: `availability`,
+`computed`, `number`, `customer`, `name`, or `hypothesis`. Optional `sources` is a
+nonempty source-ID array; optional `derivedFrom` is a nonempty fact-ID array.
+Both may coexist. Derivation must form a DAG: unknown IDs, self references, and
+cycles stop compilation. `status` is `unverified` (default), `checked`, or
+`verified`; changing the status records the author's check, without fetching or
+verifying the source automatically.
+
+Page `factIds` is a nonempty array. Fact lint checks those facts and their
+transitive derivation dependencies. Number matching excludes rendered source titles and notes, and uses only that closure;
+omitting `factIds` compares numbers against the entire fact map but skips the
+five fact/source checks described in [lint.md](lint.md).
+
+An external ledger has `apiVersion: "references/v1"`, `kind: "references"`,
+a required `references` map, and an optional `facts` map. Parent and nested decks
+can each specify the same `references_file`; nested decks see only their own
+ledger, with no inheritance of IDs. The external audience applies across nested decks. `serve` watches the ledger as an input. Inline
+unused source definitions produce warnings; file-based ledgers do not, allowing
+a page-author's child deck to use only its part of the shared ledger. A source is
+used when any page cites it (including hidden entries) or any fact lists it.

@@ -44,5 +44,10 @@
    ]
   }
  ],
- "source": "[composer の API の「What composers cannot do」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
+ "source": [
+  {
+   "id": "S13",
+   "note": "What composers cannot do"
+  }
+ ]
 }

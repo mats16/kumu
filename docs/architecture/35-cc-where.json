@@ -123,5 +123,7 @@
    "text": "自動レイアウト（高さの見積もり・列の幅・矢印の経路）、Google と SVG の一致、lint は、composer によらず同じに働く"
   }
  ],
- "source": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"
+ "source": [
+  "S12"
+ ]
 }

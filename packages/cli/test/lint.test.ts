@@ -18,7 +18,7 @@ import { pagesOf, resolveBuild } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
 import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
 import { toHtml } from "@kumu/slides-render/html";
-import { lint, locate, RULES, type Diagnostic } from "@kumu/slides-google/lint";
+import { lint, locate, RULES, type Diagnostic, type RuleId } from "@kumu/slides-google/lint";
 import { matchFx } from "../../../tools/fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -451,3 +451,12 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);
+
+test("参照と事実の 7 規則は同じ fixtures から再現できる", async () => {
+  const l = await loadDeck(join(ROOT, "fixtures/lint/reference-deck.json"), OPTS);
+  const rules = ["internal-source", "unbacked-number", "missing-fact-source", "weak-source", "unverified-fact", "sourceless-fact", "stale-source"].map((s) => `json/${s}` as RuleId);
+  const ds = await lint(presentationOf(l), { referenceMeta: l.deck.referenceMeta, today: "2026-10-16" });
+  const got = ds.filter((d) => rules.includes(d.rule)).map(({ rule, severity, page, message }) => ({ rule, severity, page, message }));
+  expect(got.map((d) => d.rule).sort()).toEqual(rules.sort());
+  matchFx("lint/expected/references.json", got);
+});

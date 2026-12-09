@@ -57,3 +57,31 @@ Rule ids never change once released, so they are safe to match on.
 | Text overflowing its filled box, an element off the page | layout | `layout/text-overflow` `layout/off-page` |
 | Text on an image whose color falls inside the range of grounds the image can show under the overlay | layout | `layout/text-on-image` (outside that range, `layout/contrast` checks it against the nearer end) |
 | A page or element added on screen, text edited on screen, a layout or placeholder build does not use, a missing or unreadable theme mark | google | `google/added-page` `google/added-element` `google/edited-text` `google/layout` `google/placeholder` `google/theme-mark` |
+
+### Reference and fact checks
+
+These checks use the explicit ledger and page associations described in
+[authoring.md](authoring.md#reference-and-fact-ledgers). They do not fetch source
+contents. Google-only lint without the local deck has no ledger metadata and
+skips these rules.
+
+| Rule | Severity | Meaning and repair |
+|---|---|---|
+| `json/internal-source` | error | External-facing material visibly cites a source whose `external` is false or omitted. Choose a shareable source or hide the entry. |
+| `json/unbacked-number` | warn | A statistical number in non-code content (excluding rendered citations) is absent from the applicable facts' `claim` fields. Register the claim and associate the page with its facts. Matching normalizes NFKC, valid thousands separators, and trailing fractional zeros; it does not accept approximate values. |
+| `json/missing-fact-source` | warn | A fact in `factIds` has backing sources but none is associated with the page. Add at least one representative source per fact, visibly or hidden. For external-facing material only explicitly shareable backing sources count. A markup-string `source` skips this association check. |
+| `json/weak-source` | warn | A dependent product fact (`availability`, `number`, `name`) has only `article`, `meeting`, `chat`, or `oral` sources. Add official information or primary data. An omitted source category is not treated as weak. |
+| `json/unverified-fact` | warn | A dependent fact is `unverified`, including omitted status. Check it against its sources and update `status`. |
+| `json/sourceless-fact` | warn | A dependent non-hypothesis fact has neither `sources` nor `derivedFrom`. Add backing or identify it as a hypothesis. |
+| `json/stale-source` | warn | A source for a dependent `availability` or `number` fact changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
+
+The last five rules require page `factIds` and consider its derivation closure;
+they do not audit unused ledger facts. Multiple findings of the same rule are
+aggregated per page. Source associations do not require showing every backing
+source. External-facing pages with numbers and no visible source still receive
+`json/no-source`, including pages backed only by internal or hidden sources.
+
+CLI `lint`, `html`, and `serve` supply the current local date for the 14-day
+check. Library HTML generation omits that elapsed-time check, keeping the same
+input deterministic; `updatedAt > checkedAt` still applies. Missing dates are
+not guessed.

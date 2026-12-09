@@ -3226,8 +3226,53 @@
      "description": "ページの下の濃い帯に書く結論（\"文字\" か {\"text\": 結論, \"subtitle\": 補足, \"shape\": \"rectangle\"・\"round-rectangle\"}）"
     },
     "source": {
-     "type": "string",
-     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+         },
+         {
+          "type": "object",
+          "required": [
+           "id"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+           },
+           "note": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+           },
+           "hidden": {
+            "type": "boolean"
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "factIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "minItems": 1,
+     "description": "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）"
     },
     "speakerNotes": {
      "type": "string"
@@ -3875,8 +3920,53 @@
      }
     },
     "source": {
-     "type": "string",
-     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+         },
+         {
+          "type": "object",
+          "required": [
+           "id"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+           },
+           "note": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+           },
+           "hidden": {
+            "type": "boolean"
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "factIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "minItems": 1,
+     "description": "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）"
     },
     "speakerNotes": {
      "type": "string"
@@ -4104,6 +4194,117 @@
       "type": "string"
      },
      "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "references": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "title"
+      ],
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+       },
+       "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://"
+       },
+       "category": {
+        "enum": [
+         "official",
+         "article",
+         "internal",
+         "meeting",
+         "chat",
+         "data",
+         "oral"
+        ]
+       },
+       "external": {
+        "type": "boolean"
+       },
+       "checkedAt": {
+        "type": "string",
+        "format": "date"
+       },
+       "updatedAt": {
+        "type": "string",
+        "format": "date"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "出典 ID → 定義（references_file と同時に書けない）"
+    },
+    "facts": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "claim",
+       "category"
+      ],
+      "properties": {
+       "claim": {
+        "type": "string",
+        "minLength": 1
+       },
+       "category": {
+        "enum": [
+         "availability",
+         "computed",
+         "number",
+         "customer",
+         "name",
+         "hypothesis"
+        ]
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "minItems": 1
+       },
+       "derivedFrom": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "minItems": 1
+       },
+       "status": {
+        "enum": [
+         "unverified",
+         "checked",
+         "verified"
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "事実 ID → claim・根拠・確認状態（references_file と同時に書けない）"
+    },
+    "references_file": {
+     "type": "string",
+     "minLength": 1,
+     "description": "references/v1 の台帳のパス（deck.json 基準。references・facts と同時に書けない）"
+    },
+    "external": {
+     "type": "boolean",
+     "description": "true は社外向け資料。可視出典は external: true のものだけ（既定 false）"
     }
    },
    "required": [
@@ -4133,6 +4334,22 @@
       "required": [
        "theme_name",
        "theme_file"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "references",
+       "references_file"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "facts",
+       "references_file"
       ]
      }
     }

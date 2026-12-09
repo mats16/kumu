@@ -833,7 +833,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             if (!m || !d.where) continue;
             const para = strip(m[1]!);
             const owners = [...sourceBoxes.values()].filter(({ e }) => o.specLocs?.[e.objectId] === d.where
-              && e.shape && paras(e.shape.text).some((p) => strip(ptext(p).replaceAll("\v", "")) === para));
+              && e.shape && paras(e.shape.text).some((p) => strip(p[1].map(([c]) => c).join("").replaceAll("\v", "")) === para));
             if (owners.length === 1 && orphanOwners.get(owners[0]!.e.objectId)?.has(para)) out.splice(idx, 1);
           }
         }

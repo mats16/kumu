@@ -684,6 +684,26 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect((await lint(g, { ...options, specLocs: shared, warnings })).filter((d) => d.rule === "json/build")).toHaveLength(2);
   });
 
+  test("layout/orphan-line: 英単語内の自動改行で空白を足さず、組版警告とまとめる", async () => {
+    const fonts = await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP", "Cascadia Mono"]);
+    const metrics = fontMetrics(fonts);
+    const l = await loadDeck([{ type: "page", title: "英単語の改行", body: [{ type: "frame", h: 2, items: [
+      { type: "text", x: 0, y: 0, w: 1.3, h: 1, fontSize: 14, text: "ABCDEFGHIJKLM" },
+    ] }] }], { ...OPTS, logWarnings: false });
+    breakLines(l, metrics);
+    const p = presentationOf(l);
+    const shape = p.slides[0].pageElements.find((e: any) => e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("ABC"))).shape;
+    expect(shape.text.textElements.map((t: any) => t.textRun?.content ?? "").join("")).toBe("ABCDEFGHIJK\vLM\n");
+    expect(l.deck.warningSources.some((w) => w.message.includes("ABCDEFGHIJKLM"))).toBe(true);
+    const ds = await lint(p, { metrics, warnings: l.deck.warningSources, specLocs: l.deck.specLocs,
+      textSource: { deck: p, paragraphs: l.deck.textSources } });
+    for (const diagnostics of [ds, await sceneDiagnostics(l, metrics, "© Example")]) {
+      expect(diagnostics.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
+      expect(diagnostics.some((d) => d.rule === "layout/orphan-line" && d.message.includes("最終行「LM」"))).toBe(true);
+      expect(diagnostics.filter((d) => d.rule === "json/build")).toEqual([]);
+    }
+  });
+
   test("layout/accent-overuse: 強調色 4 か所以上を検出し、連番の num や 2〜3 か所では出さない", async () => {
     const overuse = {
       type: "page", title: "強調の多すぎる例",

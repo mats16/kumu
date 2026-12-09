@@ -1,5 +1,6 @@
 // SVG を画像（WebP の品質 80）にする。resvg と WebP の符号器は wasm なので、node でも Bun でも native のモジュールなしで動く。
 // 書体は渡したファイルだけを使う（OS の書体を読まない）。要る書体がなければ止め、代わりの書体では描かない。
+import { writeFileAtomic } from "@kumu/core/home";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -274,7 +275,7 @@ export async function fetchFonts(cacheDir: string, families: string[] = [FONT, M
       const buf = new Uint8Array(await r.arrayBuffer());
       const magic = new TextDecoder("latin1").decode(buf.slice(0, 4));
       if (!r.ok || !(magic === "\u0000\u0001\u0000\u0000" || magic === "OTTO" || magic === "true")) throw new KumuError(`書体のファイルが壊れている（${fam} ${w}: ${src}）`);
-      writeFileSync(file(fam, w), buf);
+      writeFileAtomic(file(fam, w), buf);
     }
   }
   return want.map(([f, w]) => {

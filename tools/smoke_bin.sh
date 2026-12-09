@@ -9,12 +9,16 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cover=$root/fixtures/samples/cover.json
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
-fonts=${KUMU_FONTS:-$HOME/.cache/kumu/fonts}
-bare() { env -i HOME="$HOME" PATH=/usr/bin:/bin "$@"; }
+KUMU_HOME=$root/tmp/kumu-home
+fonts=${KUMU_FONTS:-$KUMU_HOME/cache/fonts}
+bare() { env -i HOME="$HOME" PATH=/usr/bin:/bin KUMU_HOME="$KUMU_HOME" "$@"; }
 if bare sh -c 'command -v node || command -v bun' >/dev/null; then echo "注意: /usr/bin か /bin に node か bun がある" >&2; fi
 
 v=$(bare "$bin" --version)
 [ -z "$want" ] || [ "$v" = "$want" ] || { echo "版が $v（期待は $want）" >&2; exit 1; }
+bare "$bin" skills --out "$d/skills" > /dev/null
+[ -s "$d/skills/kumu-slides/SKILL.md" ] && [ -s "$d/skills/kumu-docs/SKILL.md" ] && [ -s "$d/skills/kumu-slides-composers/SKILL.md" ]
+bare "$bin" doctor --brief --fonts "$fonts" > /dev/null
 bare "$bin" schema > "$d/schema.json"
 bare "$bin" lint "$cover" --copyright "Binary smoke" > /dev/null
 bare "$bin" requests "$cover" --copyright "Binary smoke" | grep -q "Binary smoke"

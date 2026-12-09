@@ -46,6 +46,13 @@ test.each([
   [["lint", "deck.json", "--copyright"], "--copyright の値がない"],
   [["requests", "deck.json", "--copyright", "--composr", "./acme.ts"], "--copyright の値がない"],
   [["schema", "--composer", "--brief"], "--composer の値がない"],
+  [["skills", "extra"], "skills は位置引数を取らない"],
+  [["skills", "--agent", "claud"], "知らないエージェント: claud（claude のことなら、そう書く）"],
+  [["skills", "--scope", "global"], "--scope は user か project"],
+  [["skills", "--out", "dir", "--agent", "claude"], "--out は --agent・--scope と一緒に書けない"],
+  [["skills", "--out", "dir", "--scope", "project"], "--out は --agent・--scope と一緒に書けない"],
+  [["skills", "--out", ""], "--out は空にできない"],
+  [["doctor", "extra"], "doctor は位置引数を取らない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
   const e = await main(argv, noGoogle()).catch((x: unknown) => x);
   expect(e).toBeInstanceOf(KumuError);
@@ -155,14 +162,14 @@ test("USAGE に載せたオプションと、受け取るオプションの一�
 });
 
 test("composer を読むコマンドは、テストの並びと同じ", () => {
-  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["schema", "lint", "requests", "render", "html", "serve", "new", "plan", "build", "compare"]);
+  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "serve", "new", "plan", "build", "compare"]);
 });
 
 const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
 test.each(Object.keys(COMMANDS))("%s: 受け取るオプションは、USAGE のコマンドの行（と組むときの値）と同じ", (cmd) => {
   const line = usageOf(cmd);
   expect(line.startsWith(`    ${cmd} `)).toBe(true);
-  const own = (ks: readonly string[]) => [...new Set(ks)].filter((k) => !COMPILE.includes(k) || cmd === "schema").sort();
+  const own = (ks: readonly string[]) => [...new Set(ks)].filter((k) => !COMPILE.includes(k) || cmd === "schema" || cmd === "doctor").sort();
   expect(own(line.match(/--[a-z][a-z0-9-]*/g) ?? [])).toEqual(own(COMMANDS[cmd]!));
 });
 

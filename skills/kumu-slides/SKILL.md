@@ -44,7 +44,9 @@ kumu --version
 
 If the command is not found, install it by following [references/install.md](references/install.md) (also covers PATH fixes, version pinning and running without installing). Every command in this skill is written as `kumu`.
 
-The first render downloads fonts (Noto Sans JP and others) from Google Fonts into `~/.cache/kumu/fonts`. Without network access it stops.
+Local rendering (`render`, `html`, `serve`, `compare`) downloads missing fonts from Google Fonts into `~/.kumu/cache/fonts` and caches Iconify PNGs in `~/.kumu/cache/icons`. Cached fonts and icons work offline; missing fonts stop rendering. Other remote images are fetched each time.
+
+`KUMU_HOME` changes the root (default `~/.kumu`); relative paths resolve from the working directory. `--fonts` overrides `KUMU_FONTS`, and both override `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; the next use downloads them again. Deleting `cache/icons` also fetches updated Iconify artwork. Thumbnail pacing state stays in `state/`; future configuration can live outside `cache/`.
 
 Every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`) takes the copyright notice shown at the bottom left of each page (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it.
 

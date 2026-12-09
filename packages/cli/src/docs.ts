@@ -1,5 +1,6 @@
 // kumu-docs の CLI。doc.json（markdown）を Google Docs に組み、組んだ文書を確かめる。
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { paginateDocument } from "@kumu/docs-core/paginate";
@@ -14,7 +15,7 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { diagramPath, mermaidPng } from "@kumu/docs-google/mermaid";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
-import { DOCS, fileId, GoogleClient, needBrand, tempDir, trash } from "@kumu/google";
+import { DOCS, fileId, GoogleClient, needBrand, trash } from "@kumu/google";
 import { version } from "../package.json";
 import { compareSkeleton, fidelity, skeleton, textOf } from "@kumu/docs-google/check";
 import { conform } from "@kumu/docs-core/conform";
@@ -61,7 +62,7 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     --assets <フォルダ>    原稿の隣にない画像（繰り返し可。KUMU_ASSETS）
     --logo <URL かパス>    cover.logo の省略値（KUMU_DOCS_LOGO）
     --lang <言語>          図表の題・出典の言語（KUMU_DOCS_LANG）
-    --fonts <フォルダ>     書体キャッシュ（KUMU_FONTS）
+    --fonts <フォルダ>     書体キャッシュ（既定 ~/.kumu/cache/fonts。KUMU_FONTS・KUMU_HOME）
   終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
@@ -237,7 +238,7 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
 async function check(a: Args, src: string, mdPath: string, client: GoogleClient): Promise<number> {
   const did = fileId(src);
   const doc = await client.request("GET", `${DOCS}/${did}`);
-  const out = one(a, "--out") ?? join(tempDir(), `docs_${did.slice(0, 8)}`);
+  const out = one(a, "--out") ?? join(tmpdir(), `docs_${did.slice(0, 8)}`);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "document.json"), JSON.stringify(doc));
   writeFileSync(join(out, "text.md"), textOf(doc));

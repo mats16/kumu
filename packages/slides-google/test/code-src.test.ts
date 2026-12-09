@@ -160,7 +160,7 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
     writeFileSync(join(dir, "shared", "a.ts"), "initial\n");
     if (mode === "symlink") symlinkSync(join(dir, "shared", "a.ts"), source);
   }
-  const child = Bun.spawn([process.execPath, new URL("../../cli/src/slides.ts", import.meta.url).pathname, "serve", input, "--port", "0", "--no-open", ...theme], { stdout: "ignore", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, new URL("../../cli/src/slides.ts", import.meta.url).pathname, "serve", input, "--port", "0", "--no-open", ...theme], { env: process.env, stdout: "ignore", stderr: "pipe" });
   try {
     const reader = child.stderr.getReader();
     let log = "", url = "";

@@ -55,4 +55,10 @@ Docs の一次資料確認と本文近傍の引用ルールに、数値・比較
 - `git diff --check` と変更 Markdown の相対リンク存在確認: 成功。Docs スキルのリンク検査は全テストにも含まれる。
 - `bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright '© 2026 mats16'`: 前後とも error なし、既存 warn 2 件（`json/punct-space`、`layout/arrow-mid`）。生成される `objectId` を除いた診断は一致した。
 
-CLI・公開 API・パッケージング・描画・fixtures は変更していないため `bun run test:node` と生成物の再生成は対象外。Google への実ビルドと Impeccable の doctor は実行していない。
+初回実装時は CLI・公開 API・パッケージング・描画・fixtures を変更せず、`bun run test:node` と生成物の再生成は対象外だった。Google への実ビルドと Impeccable の doctor は実行していない。
+
+## main 統合後の配布バンドル検証
+
+CI が検査する main との統合状態では、別 PR で追加された `skills.bundle` と今回の `skills/` の変更が一致せず、同梱スキルの鮮度テストが失敗した。main（`9b8eec1`）を取り込み、既存の `bun packages/cli/tools/gen_skills.ts` でバンドルを再生成した。生成器・CLI の実装は変更しない。
+
+3 スキル・97 ファイルを収録し、既存のバイト一致テストを含むスキル関連 17 テストと型チェックが成功した。`bun run test:node` も成功し、npm tarball に更新したバンドルが含まれ、Node・型・npx・bunx とインストール後のスキル配置が動くことを確認した。統合後の `bun test` は 1,310 pass / 12 skip / 0 fail（83 ファイル、1,322 テスト）で成功した。

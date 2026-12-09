@@ -1,8 +1,8 @@
 // Google の API を呼ぶクライアント（GoogleClient）。認証トークン・待機計測・429 の枠待ちをインスタンスごとに保持する。
 // Databricks の Unity Catalog の connection の proxy（route・uc・databricks_token・cli_token・rejected）は持たない（ユーザーが範囲の外と決めた）。
-import { closeSync, constants, ftruncateSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from "node:fs";
-import { userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { closeSync, constants, ftruncateSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from "node:fs";
+import { dirname } from "node:path";
+import { thumbnailsPacePath } from "@kumu/core/home";
 import { roundHalfEven } from "@kumu/core/py";
 import { ApiError, fileToken, quotaProject, refresh } from "./auth.ts";
 import { defaultErr, defaultFetch, defaultNow, defaultSleep, SLOW, TIMEOUT, type Fetch } from "./net.ts";
@@ -90,24 +90,7 @@ export interface RequestOptions {
   paced?: boolean; // ページの画像。送るたびに（429 の取り直しも）上限を見越して待つ（pace）
 }
 
-/** この機械の使っている人の名前（Python の getpass.getuser: LOGNAME・USER・LNAME・USERNAME、なければ passwd）。取れなければ "user"。 */
-export function user(): string {
-  for (const k of ["LOGNAME", "USER", "LNAME", "USERNAME"]) if (process.env[k]) return process.env[k]!;
-  try {
-    return userInfo().username;
-  } catch {
-    return "user";
-  }
-}
-
-/** Python の tempfile.gettempdir()（TMPDIR・TEMP・TMP、なければ /tmp）。Python と同じファイルを分け合うため、Node の os.tmpdir() の順（TMP が TEMP より先）を使わない。 */
-export function tempDir(): string {
-  for (const k of ["TMPDIR", "TEMP", "TMP"]) if (process.env[k]) return resolve(process.env[k]!);
-  return "/tmp";
-}
-
 export const THUMB_PER_MIN = 60; // ページの画像は 1 人 1 分 60 回まで（Slides API の expensive read）
-export const THUMB_LOG = join(tempDir(), `gapi_thumbnails_${user()}`); // この機械で画像を取った時刻
 // macOS の open(2) の O_EXLOCK は 0x20。flock と同じ錠になる（Node の fs.constants にない）
 const DEFAULT_LOCK = process.platform === "darwin" ? 0x20 : 0;
 const PRUNE = 1000; // 錠のない OS で、窓を出た時刻がこれより多ければファイルを置き換える（読むたびの大きさを抑える）
@@ -144,7 +127,7 @@ export class GoogleClient {
     this.now = o.now ?? defaultNow;
     this.err = o.err ?? defaultErr;
     this.quotaProject = o.quotaProject;
-    this.thumbsLog = o.thumbsLog ?? THUMB_LOG;
+    this.thumbsLog = o.thumbsLog ?? thumbnailsPacePath();
     this.thumbsLock = o.thumbsLock ?? DEFAULT_LOCK;
     if (o.token !== undefined && o.token !== null) this.tokenCache = Promise.resolve(o.token);
     this.clock = new Clock(this.waited, this.paced, (line) => this.err(line));
@@ -241,6 +224,7 @@ export class GoogleClient {
     for (;;) {
       let w: number;
       try {
+        mkdirSync(dirname(path), { recursive: true });
         const fd = openSync(path, constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | this.thumbsLock, 0o666);
         try {
           const now = this.now();

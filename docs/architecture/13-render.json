@@ -55,5 +55,10 @@
   }
  ],
  "takeaway": "直して見る 1 周が短いほど、ページは良くなる",
- "source": "[このデッキ](https://github.com/mats16/kumu/blob/main/docs/architecture/deck.json)を Apple M4 Pro で render・lint した経過時間の中央値（2026-12-08、書体を取ったあと）"
+ "source": [
+  {
+   "id": "S5",
+   "note": " Apple M4 Pro で render・lint した経過時間の中央値（2026-12-08、書体を取ったあと）"
+  }
+ ]
 }

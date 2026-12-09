@@ -49,3 +49,32 @@ test.each(["initial", "external", "symlink"])("serve は描画待ち中に保存
     expect(stderr).toContain("を見張る");
   } finally { child.kill(); await child.exited; await log; rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);
+
+test("serve は references_file の編集だけで出典を再解決する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-serve-references-")), deck = join(dir, "deck.json"), refs = join(dir, "refs.json");
+  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", references_file: "refs.json", pages: ["page.json"] }));
+  writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "出典", source: ["S1"], body: [] }));
+  const ledger = (title: string) => JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title } } });
+  writeFileSync(refs, ledger("変更前"));
+  const script = `
+    import { servePreview } from ${JSON.stringify(join(import.meta.dir, "../src/serve.ts"))};
+    import { prepareDeck } from "@kumu/slides-google/engine";
+    await servePreview({ file: ${JSON.stringify(deck)}, port: 0, open: false, build: async (read) => {
+      const l = prepareDeck(${JSON.stringify(deck)}, { copyright: "", logWarnings: false }, read);
+      return JSON.stringify(l.meta.referenceMeta);
+    } });`;
+  const child = Bun.spawn([process.execPath, "-e", script], { cwd: join(import.meta.dir, "../../.."), stdout: "ignore", stderr: "pipe" });
+  let stderr = "";
+  const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
+  const until = async (check: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 120; i++) { if (await check()) return; await Bun.sleep(25); }
+    throw new Error("参照ファイルの監視待ち: " + stderr);
+  };
+  try {
+    await until(() => /http:\/\/127\.0\.0\.1:\d+\//.test(stderr));
+    const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(stderr)![0];
+    expect(await (await fetch(url)).text()).toContain("変更前");
+    writeFileSync(refs, ledger("出典だけを変更"));
+    await until(async () => (await (await fetch(url)).text()).includes("出典だけを変更"));
+  } finally { child.kill(); await child.exited; await log; rmSync(dir, { recursive: true, force: true }); }
+}, 10_000);

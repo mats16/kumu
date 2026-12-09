@@ -50,5 +50,6 @@
   "44-composer-renderer.json",
   "45-where-to-change.json",
   "46-summary.json"
- ]
+ ],
+ "references_file": "references.json"
 }

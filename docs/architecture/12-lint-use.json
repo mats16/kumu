@@ -67,6 +67,8 @@
    ]
   }
  ],
- "source": "[スキル kumu-slides の lint の規則](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)",
+ "source": [
+  "S4"
+ ],
  "speakerNotes": "error が 1 つでもあれば終了コードは 1。where がそのまま直す場所になるので、エージェントも読んで直せる。"
 }

@@ -67,5 +67,7 @@
    ]
   }
  ],
- "source": "[composer の API の「How components.*.expand(e, ctx) runs」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
+ "source": [
+  "S13"
+ ]
 }

@@ -138,5 +138,10 @@
    ]
   }
  ],
- "source": "[docs/rendering.md の「禁則・kern・行に収める余裕」](https://github.com/mats16/kumu/blob/main/docs/rendering.md)"
+ "source": [
+  {
+   "id": "S2",
+   "note": "禁則・kern・行に収める余裕"
+  }
+ ]
 }

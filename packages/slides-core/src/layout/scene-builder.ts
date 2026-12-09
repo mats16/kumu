@@ -1,5 +1,6 @@
 // SpecDeck インターフェースを実装し、Google batchUpdate ではなく型付き SceneDeck<"estimated"> IR を直接構築するビルダー。
 // 座標単位はすべて pt。EMU 変換・角丸合成・wsrv.nl Iconify URL 化・fit:cover 仮画像は Google Encoder に閉じ込める。
+import type { DeckReferenceMeta } from "@kumu/core/references";
 import { FONT, TEXT, WHITE } from "@kumu/core/brand";
 import { contrast } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
@@ -55,7 +56,7 @@ function blockWidth(b: Block, fallback: number, where: string, field: string): n
 export type SceneMeta = Readonly<Pick<SceneBuilder,
   "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageLayouts" | "pageBackgrounds"
   | "textBounds" | "readFiles" | "resolved" | "specSources" | "warnings" | "warningSources" | "nodeLocs" | "codeIds"
->>;
+>> & { readonly referenceMeta?: DeckReferenceMeta };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
   const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds } = b;

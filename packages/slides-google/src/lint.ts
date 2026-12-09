@@ -1,6 +1,8 @@
 // 組んだデッキ（presentations.get の形）の点検。規則の一覧は skills/kumu-slides/references/lint.md、作りは docs/lint.md。
 // 規則は 3 層に分ける: json（JSON の文と組み方で決まる）、layout（scene の行と位置で決まる。描く形式によらない）、google（保存したデッキの状態）。
 // 手元のデッキ（localJson）には json・layout を、Google のデッキには 3 層ともかける。結果はデータ（Diagnostic）で返し、CLI と viewer が同じものを見せる。
+import { lintReferences } from "@kumu/core/reference-lint";
+import type { DeckReferenceMeta } from "@kumu/core/references";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import type { Metrics } from "@kumu/core/font";
@@ -51,6 +53,13 @@ export const RULES = {
   "json/head-polite": { layer: "json", severity: "error", label: "見出しが「ください・します」で終わる" },
   "json/head-claims": { layer: "json", severity: "warn", label: "言い切りの見出しが多い", cite: "deck-lint-023" },
   "json/bullet-period": { layer: "json", severity: "warn", label: "箇条書きの句点の混在" },
+  "json/internal-source": { layer: "json", severity: "error", label: "社外向け資料に社外可でない出典", cite: "deck-content-033" },
+  "json/unbacked-number": { layer: "json", severity: "warn", label: "事実台帳にない数字", cite: "deck-lint-026" },
+  "json/missing-fact-source": { layer: "json", severity: "warn", label: "事実の出典がページにない", cite: "deck-content-033" },
+  "json/weak-source": { layer: "json", severity: "warn", label: "製品事実の出典が弱い", cite: "deck-content-064" },
+  "json/unverified-fact": { layer: "json", severity: "warn", label: "未確認の事実", cite: "deck-content-064" },
+  "json/sourceless-fact": { layer: "json", severity: "warn", label: "出典のない事実", cite: "deck-content-064" },
+  "json/stale-source": { layer: "json", severity: "warn", label: "古い出典", cite: "deck-content-064" },
   "json/no-source": { layer: "json", severity: "warn", label: "数字に出典の行がない" },
   "json/source-link": { layer: "json", severity: "warn", label: "出典の行にリンクがない", cite: "slides-lint-015" },
   "json/feed-link": { layer: "json", severity: "warn", label: "人の読むページでないリンク", cite: "deck-lint-029" },
@@ -111,6 +120,9 @@ export type Diagnostic = {
 };
 
 export type LintOptions = {
+  referenceMeta?: DeckReferenceMeta;
+  external?: boolean;
+  today?: string;
   /** デッキのテーマに copyright がないときの著作権表示（組むときの --copyright） */
   copyright?: string;
   /** 行を決める書体の字幅（描くときと同じもの）。なければ字幅の見積もり */
@@ -383,6 +395,8 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
 
   (p.slides ?? []).forEach((s: Dict, k: number) => {
     const i = k + 1;
+    const reference = o.referenceMeta?.[matched.get(i)?.[0].objectId ?? s.objectId];
+    const referenceText: string[] = [];
     const selected = layoutOf(s, k), lay = selected.extends === "page" ? selected : defs!.pageLayouts.page ?? BUILTIN.page!;
     const BODY_TOP = lay.body!.y * EMU, BODY_BOTTOM = lay.body!.bottom * EMU, LEAD_Y = snap(lay.title.y + LEAD_AT);
     const TITLE_Y = snap(selected.title.y + (selected.extends === "cover" ? COVER_TITLE_GAP : selected.extends === "section" ? SECTION_TITLE_GAP : TITLE_GAP));
@@ -392,7 +406,11 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const bs = elementBoxes(s);
     const els: [Dict, Box][] = [...bs.values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
     // 要素のキーはページの中の番号なので、Google のページでも対応づけた手元のページのキーで引ける
-    const codeKeys = new Set([...elementBoxes(matched.get(i)?.[0] ?? s)].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
+    const localBoxes = elementBoxes(matched.get(i)?.[0] ?? s);
+    const codeKeys = new Set([...localBoxes].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
+    const sourceIds = new Set(reference?.sourceIds ?? []);
+    const sourceKeys = new Set([...localBoxes].filter(([, b]) => sourceIds.has(b.e.objectId)).map(([key]) => key));
+    const sources = new Set([...bs].filter(([key]) => sourceKeys.has(key)).map(([, b]) => b.e));
     const code = new Set([...bs].filter(([key]) => codeKeys.has(key)).map(([, b]) => b.e));
     const ups = new Map(ancestry(s.pageElements ?? []));
     const parts = new Set(groupLines(s.pageElements ?? []));
@@ -482,6 +500,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
           }
           if (!dark.at(-1) && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)
             hit("json/number-unit", i, `大きな数字に単位がない「${st0}」。単位と何の数かを数字と同じ枠に書く（stat なら unit と caption。例: 16 モデル）`, e.objectId);
+          if (!footer && !monoPara && !sources.has(e)) referenceText.push(pt);
           if (pt.includes("出典") || SOURCE_IN.test(pt)) hasSrc = true;
           else if (!footer && !monoPara && NUM.test(pt)) nums.push([pt, e.objectId]);
           for (const [c, st] of para[1]) {
@@ -587,7 +606,15 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (b[0]! < -tol || b[1]! < -tol || b[0]! + b[2]! > pageW + tol || b[1]! + b[3]! > pageH + tol)
         hit("layout/off-page", i, `${e.table ? "表" : e.line ? "線" : e.image ? "画像" : "図形"}がページからはみ出す（${f2(b[0]! / EMU)}, ${f2(b[1]! / EMU)} in から ${f2(b[2]! / EMU)} × ${f2(b[3]! / EMU)} in）。frame の x・y・w・h を見直す`, e.objectId);
     }
-    if (nums.length && !hasSrc) hit("json/no-source", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
+    const visibleSource = reference?.refs.some((r) => !r.hidden);
+    const hiddenSource = reference?.refs.some((r) => r.hidden) && !visibleSource;
+    const external = o.external ?? reference?.scope.external;
+    const sourcePresent = (reference?.source === "refs" && !o.local ? visibleSource : hasSrc) || !!hiddenSource && !external;
+    if (nums.length && !sourcePresent) hit("json/no-source", i, `数字があるのに${hiddenSource && external ? "画面に可視の出典がない（すべて hidden）" : "出典がない"}「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
+    if (reference) for (const d of lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today })) {
+      hit(`json/${d.rule}`, i, d.message);
+      if (reference.origin) out.at(-1)!.origin = reference.origin;
+    }
     for (const line of noteText(s).split("\n"))
       if (strip(line)) for (const [k, m] of scan(line, TEXT_RULES)) hit(k, i, `speakerNotes: ${say(k, m)}`);
   });

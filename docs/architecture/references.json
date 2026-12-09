@@ -1,0 +1,62 @@
+{
+ "apiVersion": "references/v1",
+ "kind": "references",
+ "references": {
+  "S1": {
+   "title": "skills/kumu-slides/references/components.md",
+   "url": "https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/components.md"
+  },
+  "S2": {
+   "title": "docs/rendering.md",
+   "url": "https://github.com/mats16/kumu/blob/main/docs/rendering.md"
+  },
+  "S3": {
+   "title": "スキル kumu-slides のテーマのファイル",
+   "url": "https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/themes.md"
+  },
+  "S4": {
+   "title": "スキル kumu-slides の lint の規則",
+   "url": "https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md"
+  },
+  "S5": {
+   "title": "このデッキ",
+   "url": "https://github.com/mats16/kumu/blob/main/docs/architecture/deck.json"
+  },
+  "S6": {
+   "title": "skills/",
+   "url": "https://github.com/mats16/kumu/tree/main/skills"
+  },
+  "S7": {
+   "title": "docs/agent-first.md",
+   "url": "https://github.com/mats16/kumu/blob/main/docs/agent-first.md"
+  },
+  "S8": {
+   "title": "AGENTS.md の Layout",
+   "url": "https://github.com/mats16/kumu/blob/main/AGENTS.md"
+  },
+  "S9": {
+   "title": "fixtures/slides/schema.json",
+   "url": "https://github.com/mats16/kumu/blob/main/fixtures/slides/schema.json"
+  },
+  "S10": {
+   "title": "docs/compare.md",
+   "url": "https://github.com/mats16/kumu/blob/main/docs/compare.md"
+  },
+  "S11": {
+   "title": ".github/workflows/pages.yml",
+   "url": "https://github.com/mats16/kumu/blob/main/.github/workflows/pages.yml"
+  },
+  "S12": {
+   "title": "スキル kumu-slides-composers",
+   "url": "https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md"
+  },
+  "S13": {
+   "title": "composer の API の「How components.*.expand(e, ctx) runs」",
+   "url": "https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md"
+  },
+  "S14": {
+   "title": "github.com/mats16/kumu",
+   "url": "https://github.com/mats16/kumu"
+  }
+ }
+}

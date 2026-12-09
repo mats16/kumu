@@ -19,7 +19,7 @@ import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
 import { compare, googleReference, readReference } from "@kumu/slides-google/compare";
 import { deckFonts as fontsFor, FONTS_DIR, imageResolver } from "@kumu/slides-render/html";
-import { fixLines, htmlLoaded, htmlSlides } from "@kumu/slides-google/html-deck";
+import { fixLines, htmlLoaded } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
 import { lint, locate, type Diagnostic } from "@kumu/slides-google/lint";
@@ -36,9 +36,10 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     schema [--brief] [--composer <名前|パス>]     JSON のページの書く形（JSON Schema か早見表）。--composer の部品と足したキーも入れる
     pages <deck.json> [--brief]               ページの一覧（lint・render の page と同じ番号・type・deck.json の実ディレクトリを基準とするファイル・kicker・num・title・lead・takeaway）。
                                                  入れ子のデッキも展開する。相対にできないファイルは絶対パス。--brief は 1 ページ 1 行の表（番号・type・ファイル・kicker か num・title）
-    lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
+    lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief] [--external]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる
+                                                 --external は社外向けとして点検する（KUMU_EXTERNAL=true）。deck.json の external より優先
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
                                                  --out は画像を書き、{rendered, unchanged, removed}（絶対パス）を返す。--changed は、前に --out に描いたときから
@@ -73,8 +74,10 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
   終了コード: 0 = 成功、1 = 点検（lint・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
+const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
-const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open"]);
+const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"]);
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
@@ -85,7 +88,7 @@ const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
-  lint: ["--presentation", "--pages", "--brief", ...COMPILE],
+  lint: ["--presentation", "--pages", "--brief", "--external", ...COMPILE],
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
@@ -115,6 +118,10 @@ export function parse(argv: string[]): Args {
 }
 
 function fillEnv(a: Args): void {
+  if (a.pos[0] === "lint" && process.env.KUMU_EXTERNAL && !a.bools.has("--external")) {
+    if (!["true", "false"].includes(process.env.KUMU_EXTERNAL)) throw new KumuError("KUMU_EXTERNAL は true または false で書く");
+    if (process.env.KUMU_EXTERNAL === "true") a.bools.add("--external");
+  }
   for (const [k, e] of Object.entries(ENV)) { // 引数で渡していない値を環境変数から埋める（docs/cli.ts も同じ）
     const v = process.env[e];
     if (v && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
@@ -241,6 +248,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
   return locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warningSources, local,
+    referenceMeta: l.deck.referenceMeta, today: today(), external: a.bools.has("--external") ? true : undefined,
     pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, codeIds: l.deck.codeIds }), l.deck);
 }
 
@@ -287,7 +295,9 @@ function only(a: Args, l: Loaded, theme: ResolvedTheme): Set<string> | null {
   return chosen(files, l.deck, theme.name, {
     fileKind: (f) => {
       try {
-        return JSON.parse(readFileSync(f, "utf8")).kind ?? null;
+        const data = JSON.parse(readFileSync(f, "utf8"));
+        if (data.kind === "references" && data.apiVersion !== "references/v1") return null;
+        return data.kind ?? null;
       } catch {
         return null;
       }
@@ -410,7 +420,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "html": {
       need(a, 2);
       const dir = outDir(a);
-      const html = await htmlSlides(a.pos[1]!, { ...loadOpts(a), fontsDir: fontsDir(a) });
+      const html = await htmlLoaded(prepareDeck(a.pos[1]!, loadOpts(a)), { ...loadOpts(a), fontsDir: fontsDir(a), today: today() });
       mkdirSync(dir, { recursive: true });
       const f = join(dir, "index.html");
       writeFileSync(f, html);
@@ -466,7 +476,7 @@ async function serve(a: Args): Promise<void> {
   const file = resolve(a.pos[1]!);
   return servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => {
     const l = prepareDeck(file, loadOpts(a), read);
-    return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a) });
+    return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a), today: today() });
   } });
 }
 

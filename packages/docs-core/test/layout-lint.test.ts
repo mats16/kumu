@@ -1,3 +1,4 @@
+import { lintParagraphs } from "../src/lint.ts";
 import { expect, test } from "bun:test";
 import type { SceneDeck } from "@kumu/core/scene";
 import { Doc } from "../src/doc.ts";
@@ -61,4 +62,13 @@ test("表の見出しの札は改行を含む空でない値に合い、固定�
     ["Acme<br>Japan", "Acme Japan", false],
     ["[Company]", "", false],
   ] as const) expect(conform(source(header), source(template))[0].length).toBe(matches ? 0 : 1);
+});
+
+
+test("文書の出典検出も和文直後と通貨を拾い、識別子の数字を除く", () => {
+  const check = (text: string) => lintParagraphs([{ runs: [{ text }], style: "NORMAL_TEXT" }], 450, 11).diagnostics.some((d) => d.rule === "doc/no-source");
+  expect(check("約3倍")).toBe(true);
+  expect(check("３倍")).toBe(true);
+  expect(check("$0.25 と $10")).toBe(true);
+  expect(check("M2M")).toBe(false);
 });

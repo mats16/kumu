@@ -17,7 +17,7 @@ import { resolveElementBadges } from "./elements/badge.ts";
 import { connectArrows } from "./elements/arrow.ts";
 import { placeItems } from "./elements/container.ts";
 import { imageSrc } from "./elements/image.ts";
-import { rectCross, rectIn, type Rect } from "./geometry.ts";
+import { rectCross, type Rect } from "./geometry.ts";
 import { JsonError, parseJson } from "./json.ts";
 import { defaultFs, FileInputError, type FileIdentity, type VirtualFS } from "@kumu/core/fs";
 import { BADGE, checkThemeSelection, DECK_THEME_KEYS, has, isDict, SPEC_DECK, SPEC_EL, SPEC_PAGE, specCheck, type Obj } from "./schema.ts";
@@ -355,7 +355,9 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     const rects = spot.focus.map((id, i) => {
       const r = sp.ids.get(id);
       if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`, spot.origin ? childOrigin(childOrigin(spot.origin, "focus"), i) : undefined);
-      const attached = sp.badges.filter((b) => rectIn(b.rect, r)).map((b) => sp.badgeRects.find(([l]) => l === `${b.loc}.badge`)![2]);
+      const focusedLoc = sp.idLoc.get(id)!;
+      const attached = sp.badges.filter((b) => b.loc === focusedLoc || b.loc.startsWith(`${focusedLoc}.`))
+        .map((b) => sp.badgeRects.find(([l]) => l === `${b.loc}.badge`)![2]);
       const rs = [r, ...attached];
       return [Math.min(...rs.map((a) => a[0])), Math.min(...rs.map((a) => a[1])),
         Math.max(...rs.map((a) => a[0] + a[2])), Math.max(...rs.map((a) => a[1] + a[3]))];

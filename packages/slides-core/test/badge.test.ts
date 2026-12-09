@@ -187,8 +187,8 @@ test("札は入れ子の frame を越えず、grid の列ごとに右端をそ�
 
 test("contain 画像の札は縦横の余白を除いた画像の辺に付き、cover と寸法不明 URL は配置枠を使う", () => {
   for (const [ratio, expected] of [[2, [0, 2, 4, 2]], [0.5, [1, 1, 2, 4]]] as const) {
-    for (const fit of ["contain", "cover"] as const) {
-      const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 100}" height="100"></svg>` }) }));
+    for (const fit of ["contain", "cover"] as const) for (const viewBox of ["", ` viewBox="0 0 100 ${ratio * 100}" preserveAspectRatio="none"`]) {
+      const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 100}" height="100"${viewBox}></svg>` }) }));
       placeItems(sp, [{ type: "image", id: "image", src: "image.svg", fit, w: 4, h: 4, badge: "札" }], 0, 1, 4, 0.2, "body");
       resolveElementBadges(sp);
       const [x, y, w] = fit === "cover" ? [0, 1, 4] : expected;
@@ -213,6 +213,23 @@ test("spotlight の小さい余白でも親と子の札全体を明るく残す"
     const b = p.meta.resolved[1]!.els.find((c) => c.call === "text" && c.loc.endsWith(".badge"))! as Extract<DrawCall, {call: "text"}>;
     for (const n of p.scene.pages[1]!.overlayNodes ?? []) if (n.kind === "shape")
       expect(rectCross([b.x * 72, b.y * 72, b.w * 72, b.h * 72], [n.rect.x, n.rect.y, n.rect.w, n.rect.h])).toBe(false);
+  }
+});
+
+test("spotlight は重なる別の兄弟の札を明るくしない", () => {
+  for (const separate of [false, true]) for (const focus of ["box", "nested", "frame"]) {
+    const p = compileToSceneDetailed("/deck.json", { ...opts, files: {
+      "/deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: ["base.json", "spot.json"] }),
+      "/base.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "frame", id: "frame", h: 3, items: [
+        { type: "stack", id: "nested", x: 0, y: 0, w: 4, items: [{ type: "box", id: "box", h: 1 }] },
+        { type: "card", x: 0, y: 0, w: 4, h: 1, title: "案", badge: "推奨" },
+      ] }] }),
+      "/spot.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "spotlight", base: "base.json", focus: [focus], margin: 0.02, separate }),
+    } });
+    const b = p.meta.resolved[1]!.els.find((c) => c.call === "text" && c.loc.endsWith(".badge"))! as Extract<DrawCall, {call: "text"}>;
+    const covered = (p.scene.pages[1]!.overlayNodes ?? []).some((n) => n.kind === "shape" &&
+      rectCross([b.x * 72, b.y * 72, b.w * 72, b.h * 72], [n.rect.x, n.rect.y, n.rect.w, n.rect.h]));
+    expect(covered).toBe(focus !== "frame");
   }
 });
 

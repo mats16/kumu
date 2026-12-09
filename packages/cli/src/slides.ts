@@ -6,9 +6,12 @@ import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
+import { createSlidesLive } from "./live.ts";
+import { pollLiveFeedback } from "./live-feedback.ts";
 import { servePreview } from "./serve.ts";
 import { installSkills } from "./skills.ts";
 import { update } from "./update.ts";
+import { applyManifestVariant, evaluateVariants, inspectTarget, parseCandidates, resolveTargetSpec, writeVariantOutput } from "./variants.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { loadDeck, prepareDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
@@ -64,6 +67,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --base64 はファイルを書かず、[{page, mimeType, data}] を返す（画像を MCP・SDK のツールで返す経路だけ）
     html <deck.json> --out <フォルダ>         JSON・JS・書体を埋め込んだ index.html を 1 つ書く
     serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
+    variants <deck.json> ([--target <場所>] [--candidates <JSON|->] --out <フォルダ> | --apply <manifest.json> --variant <ID>)
+                                                 要素やページの複数案を並べて比べる単一 HTML と manifest.json を --out に書く（--candidates 省略時は組み込み変換で最大 3 案を生成、- は標準入力）。
+                                                 --apply と --variant で選んだ案（original で元に戻す）を元の JSON に安全に書き戻す
+    live <deck.json> [--port 8080] [--no-open]   要素をピックして複数案を比較・ソース反映できる対話プレビューを開く（--no-open は URL を出すだけ）
+    live-poll <URL> (--out <フォルダ> | --ack <指示ID>)   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す。--ack は処理完了を伝える
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
     new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
     plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）
@@ -77,7 +85,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  文字の外の画素の割合も出す（large だけ）
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--fonts・--theme-dir・--browser。
+  組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--fonts・--theme-dir・--browser。
   括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
@@ -95,6 +103,7 @@ const today = (): string => { const d = new Date(); return `${d.getFullYear()}-$
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
 const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external", "--dry-run", "--online", "--execute-composer"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
+  "--target", "--candidates", "--apply", "--variant", "--ack",
   "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer", "--agent", "--scope"]);
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
   "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--composer": "KUMU_COMPOSER" };
@@ -111,6 +120,9 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
   serve: ["--port", "--no-open", ...COMPILE],
+  variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
+  live: ["--port", "--no-open", ...COMPILE],
+  "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: COMPILE,
   build: ["--force", ...COMPILE],
@@ -182,6 +194,15 @@ function checkFlags(a: Args, cmd: string): void {
     throw new KumuError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。${cmd} で使えるものは kumu ${cmd} --help で出る`);
   }
   if (cmd === "compare" && a.flags.has("--google") && a.flags.has("--size")) throw new KumuError("--google と --size は一緒に書けない。保存画像の幅・高さで比べるので、必要な大きさの画像があるフォルダを --google に渡す（--size は --presentation と使う）");
+  if (cmd === "variants") {
+    const hasOut = a.flags.has("--out"), hasApply = a.flags.has("--apply"), hasVar = a.flags.has("--variant");
+    if (hasOut && one(a, "--out") === "") throw new KumuError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
+    if (hasOut && hasApply) throw new KumuError("variants には --out（比較 HTML の生成）と --apply（選択案の反映）のどちらか 1 つを渡す");
+    if (!hasOut && !hasApply) throw new KumuError("variants は比較 HTML を書き出す --out <フォルダ> か、案を反映する --apply <manifest.json> --variant <ID> のどちらか 1 つを渡す");
+    if (hasApply && !hasVar) throw new KumuError("--apply には反映する案を --variant <ID> で渡す（元に戻すなら --variant original）");
+    if (hasApply && (a.flags.has("--target") || a.flags.has("--candidates"))) throw new KumuError("--apply と --target・--candidates は一緒に書けない（生成済みの manifest.json と --variant <ID> だけを渡す）");
+    if (hasOut && hasVar) throw new KumuError("--variant は --apply と一緒に使う（比較 HTML の生成では書かない）");
+  }
 }
 
 const OUT_EXAMPLE: Record<string, string> = {
@@ -465,6 +486,13 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     case "serve":
       return serve(a);
+    case "variants":
+      return cmdVariants(a);
+    case "live":
+      return live(a);
+    case "live-poll":
+      need(a, 2);
+      return out(await pollLiveFeedback(a.pos[1]!, one(a, "--out"), one(a, "--ack")));
     case "new": {
       need(a, 4);
       const [, folder, name, file] = a.pos as [string, string, string, string];
@@ -518,6 +546,62 @@ async function serve(a: Args): Promise<void> {
     const l = prepareDeck(file, loadOpts(a), read);
     return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a), today: today() });
   } });
+}
+
+/** 複数バリアント比較 HTML の生成（--out）または選択案の安全なソース反映（--apply --variant）。 */
+async function cmdVariants(a: Args): Promise<void> {
+  need(a, 2);
+  const file = resolve(a.pos[1]!);
+  const opts = loadOpts(a);
+  const applyFile = one(a, "--apply");
+  if (applyFile !== undefined) {
+    return out(applyManifestVariant(file, applyFile, one(a, "--variant")!, opts));
+  }
+  const prepared = prepareDeck(file, { ...opts, logWarnings: false });
+  const spec = resolveTargetSpec(file, one(a, "--target"), prepared);
+  const target = inspectTarget(file, spec.file, spec.pointer, prepared, spec.page);
+  const candArg = one(a, "--candidates");
+  let candidates;
+  if (candArg !== undefined) {
+    const raw = candArg === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(candArg), "utf8");
+    candidates = parseCandidates(raw, candArg === "-" ? "stdin" : candArg);
+  }
+  const evaluated = await evaluateVariants(file, target, candidates, { loadOpts: opts, fontsDir: fontsDir(a), today: today() });
+  if (!evaluated.variants.length) throw new KumuError(`${target.target}: 組み込みの変換で生成できるバリアント案がない。--candidates <JSON> で案を渡す`);
+  const { html, manifest, manifestData } = writeVariantOutput(file, outDir(a), evaluated);
+  return out({
+    html,
+    manifest,
+    file: manifestData.file,
+    target: manifestData.target,
+    pointer: manifestData.pointer,
+    page: manifestData.page,
+    baseHash: manifestData.baseHash,
+    original: { errors: manifestData.original.errors, warnings: manifestData.original.warnings },
+    variants: manifestData.variants.map((v) => ({
+      id: v.id, label: v.label, description: v.description,
+      errors: v.errors, warnings: v.warnings, deltaErrors: v.deltaErrors, deltaWarnings: v.deltaWarnings,
+    })),
+    rejected: manifestData.rejected,
+  });
+}
+
+/** 要素ピック・複数案比較・ソース反映ができる Live Mode 対話サーバを開く。 */
+async function live(a: Args): Promise<void> {
+  need(a, 2);
+  const file = resolve(a.pos[1]!);
+  const opts = loadOpts(a);
+  const liveHook = createSlidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsDir(a), today: today() });
+  return servePreview({
+    file,
+    port: Number(one(a, "--port") ?? 8080),
+    open: !a.bools.has("--no-open"),
+    live: liveHook,
+    build: async (read) => {
+      const l = prepareDeck(file, opts, read);
+      return htmlLoaded(l, { ...opts, fontsDir: fontsDir(a), today: today() });
+    },
+  });
 }
 
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)

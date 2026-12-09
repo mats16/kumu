@@ -45,7 +45,7 @@ Local rendering (`render`, `html`, `serve`, `compare`) downloads missing fonts f
 
 `KUMU_HOME` changes the root (default `~/.kumu`); relative paths resolve from the working directory. `--fonts` overrides `KUMU_FONTS`, and both override `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; the next use downloads them again. Deleting `cache/icons` also fetches updated Iconify artwork. Thumbnail pacing state stays in `state/`; future configuration can live outside `cache/`.
 
-Every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`) takes the copyright notice shown at the bottom left of each page (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it.
+Every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `variants`, `live`, `new`, `plan`, `build`, `compare`) takes the copyright notice shown at the bottom left of each page (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it.
 
 If the cover should show a company name, set `export KUMU_COMPANY="<company name>"` in the shell used for the workflow. Keep the same value for local lint/render and Google new/plan/build/compare; the CLI defaults it to empty on each invocation and does not read it back from an existing deck. You can instead pass `--company "<company name>"` to every compiling command (the list above).
 
@@ -90,7 +90,7 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 - Choosing components, markup, images and icons, and common mistakes: [references/authoring.md](references/authoring.md).
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
-- If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPOSER` once. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
+- If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `variants`, `live`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPOSER` once. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
 - A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).
 
 ### 3. Fix what lint reports
@@ -118,7 +118,19 @@ kumu render deck.json --copyright "…" --pages 2 --size large --out render-larg
 
 After checking every baseline page, fix the JSON, go back to step 3 and repeat until both lint and the images pass. Run the same `render … --out render --changed` again and inspect the images in `rendered`. Use this shorter pass only when the other pages' current images have already been inspected; otherwise include those pages from `unchanged` too. A page that moved to a new number (you added or removed a page before it) is drawn again under its new name and listed in `rendered`. When the deck has fewer pages, the leftover images kumu drew are deleted and listed in `removed`. With `--pages`, an unselected page keeps its old filename if padding changes, until that page is rendered under its new name. kumu keeps what it drew in `render/.kumu-render.json` (every `--out` render writes it); if that file is missing or broken, every page is drawn. Changing `--size`, the fonts or the kumu version also draws every page, so render other sizes into another folder. Without `--changed`, every page is drawn and `unchanged` and `removed` are empty. `--changed` cannot be combined with `--base64`; with `--pages`, only the chosen pages that changed are drawn.
 
-If the user wants to page through the deck themselves, give them `kumu html deck.json --copyright "…" --out view` (a single `view/index.html` that opens on its own) or `kumu serve deck.json --copyright "…"` (re-renders each time the JSON is saved; http://localhost:8080 by default).
+If the user wants to page through the deck themselves, give them `kumu html deck.json --copyright "…" --out view` (a single `view/index.html` that opens on its own) or `kumu serve deck.json --copyright "…"` (read-only preview that re-renders when the JSON is saved; http://localhost:8080 by default).
+
+To compare alternative layouts for one element or page before editing the JSON, `kumu variants` renders a self-contained comparison HTML (`<out>/index.html`, grid by default with in-place flip, lint counts and JSON diff; opens without a server in a browser or chat HTML preview) and writes `<out>/manifest.json`:
+
+```sh
+kumu variants deck.json --target p03.json#/body/0 --out tmp/v1 --copyright "…"                       # built-in deterministic variants (up to 3)
+kumu variants deck.json --target p03.json#/body/0 --candidates candidates.json --out tmp/v1 --copyright "…"   # 1-8 custom variants (or - for stdin)
+kumu variants deck.json --apply tmp/v1/manifest.json --variant v1 --copyright "…"                    # apply chosen variant (or original to revert)
+```
+
+`--target` uses `<file>[#<JSON Pointer>]` (omit `#…` for the whole page; omit `--target` for a single `kind: "element"` file). `--candidates` takes a JSON array of `{"id"?, "label", "description"?, "value"}`. `--apply` checks the file hash and compiles before writing, so it stops on concurrent edits or invalid JSON.
+
+To let the user pick elements visually, compare alternatives, send comments or hand-drawn instructions, and apply or undo from the browser, run `kumu live deck.json --copyright "…"` (`--port`, `--no-open`). Read [Live Mode feedback](references/live.md) before starting a session: keep receiving user instructions with `kumu live-poll <URL> --out <folder>` in this agent session. Starting the server alone does not deliver instructions to an agent. Unlike `serve`, `live` exposes local writeback endpoints scoped to the deck's page and element JSON files.
 
 To put the deck inside the user's own web page or app instead, see [references/frontend.md](references/frontend.md).
 

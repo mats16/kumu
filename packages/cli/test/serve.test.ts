@@ -20,7 +20,7 @@ test.each(["initial", "external", "symlink"])("serve は描画待ち中に保存
         console.error("build paused");
         await new Promise((resolve) => process.stdin.once("data", resolve));
       }
-      return "<body>" + text + "</body>";
+      return "<body>" + text + "<!-- build " + builds + " --></body>";
     } });
   `;
   const child = Bun.spawn([process.execPath, "-e", script], { env: process.env, cwd: join(import.meta.dir, "../../.."), stdin: "pipe", stdout: "ignore", stderr: "pipe" });
@@ -46,6 +46,11 @@ test.each(["initial", "external", "symlink"])("serve は描画待ち中に保存
     await until(() => /http:\/\/127\.0\.0\.1:\d+\//.test(stderr));
     const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(stderr)![0];
     await until(async () => (await (await fetch(url)).text()).includes("saved during build"));
+    const before = await (await fetch(url)).text();
+    mkdirSync(join(root, "received"));
+    writeFileSync(join(root, "received", "feedback.json"), "{}");
+    await Bun.sleep(350);
+    expect(await (await fetch(url)).text()).toBe(before);
     expect(stderr).toContain("を見張る");
   } finally { child.kill(); await child.exited; await log; rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);

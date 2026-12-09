@@ -86,7 +86,7 @@ sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl
 uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA か（twine を取るのでネットワークが要る）
 ```
 
-どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。点検は `KUMU_HOME`（未指定ならリポジトリの `tmp/kumu-home`）で分離し、書体をその `cache/fonts` から読み、なければ Google Fonts から取る。
+どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。点検はシェルの `KUMU_HOME` にかかわらずリポジトリの `tmp/kumu-home` で分離し、書体をその `cache/fonts` から読み、なければ Google Fonts から取る。
 
 ## 出す手順
 

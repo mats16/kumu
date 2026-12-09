@@ -1,5 +1,6 @@
 // fit: cover の仮の画像（灰色 1 色の PNG）を、キャッシュフォルダに大きさの名前で 1 回だけ書く（Node だけ）。
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fitCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -34,6 +35,14 @@ export function fitImage(w: number, h: number): string {
   const raw = Buffer.alloc((pw + 1) * ph, 0xc0);
   for (let y = 0; y < ph; y++) raw[y * (pw + 1)] = 0; // 行ごとのフィルターなし
   const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
-  writeFileAtomic(f, png);
-  return f;
+  try {
+    writeFileAtomic(f, png);
+    return f;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === undefined) throw e;
+    // HTML を作るだけでも使う仮画像なので、任意のキャッシュ先が書けなくても組めるようにする。
+    const fallback = join(tmpdir(), "kumu-slides-fit", name);
+    if (!existsSync(fallback)) writeFileAtomic(fallback, png);
+    return fallback;
+  }
 }

@@ -1,7 +1,7 @@
 // fit: cover の仮の画像。Google は壊れた PNG を読まないので、チャンクの長さ・CRC と画素を解いて確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -44,4 +44,19 @@ test("fitImage: 大きさの名前の PNG を書き、チャンクの CRC が合
   const mtime = Bun.file(f).lastModified;
   expect(fit()).toBe(f);
   expect(Bun.file(f).lastModified).toBe(mtime);
+});
+
+
+test("fitImage: キャッシュを書けなくても OS の一時領域で同じ PNG を作り、次も再利用する", () => {
+  const blocked = join(dir, "blocked"), temp = join(dir, "temp");
+  writeFileSync(blocked, "キャッシュ先の親がファイル");
+  mkdirSync(temp);
+  const code = `import { fitImage } from ${JSON.stringify(new URL("../src/fit-png.ts", import.meta.url).href)}; process.stdout.write(fitImage(7, 3));`;
+  const fit = (home: string) => execFileSync(process.execPath, ["--eval", code], { env: { ...process.env, KUMU_HOME: home, TMPDIR: temp, TMP: temp, TEMP: temp }, encoding: "utf8" });
+  const normal = fit(join(dir, "normal")), fallback = fit(blocked);
+  expect(fallback).toBe(join(temp, "kumu-slides-fit", fitName(7, 3)[2]));
+  expect(readFileSync(fallback)).toEqual(readFileSync(normal));
+  const mtime = Bun.file(fallback).lastModified;
+  expect(fit(blocked)).toBe(fallback);
+  expect(Bun.file(fallback).lastModified).toBe(mtime);
 });

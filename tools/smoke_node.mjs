@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-process.env.KUMU_HOME ||= join(root, "tmp/kumu-home");
+process.env.KUMU_HOME = join(root, "tmp/kumu-home");
 const cover = join(root, "fixtures/samples/cover.json");
 const d = mkdtempSync(join(tmpdir(), "kumu-npm-smoke-"));
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { cwd: d, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...o });

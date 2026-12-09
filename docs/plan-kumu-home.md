@@ -137,8 +137,8 @@ export function writeFileAtomic(file: string, data: string | Uint8Array): void {
   - `checkIcons()`（`packages/slides-google/src/google/build.ts:307-309`）も `appendFileSync` のエラーを飲むため、`icons/` がないと確認済み一覧が永遠に溜まらない。`try` ブロックを `mkdirSync(dirname(iconsCacheFile), { recursive: true })` まで広げて親ディレクトリ作成＋追記を行い、作成・書き込みに失敗しても描画・ビルド自体は止めずに続行する。
 - **原子書き込みと破損防止:**
   - フォント TTF（`fetchFonts`）・アイコン PNG（`imageResolver`）・`fit` PNG（`fit-png.ts`）・`images.json`（`writePlaced`）の 4 か所すべてで、`packages/core/src/home.ts` の `writeFileAtomic(file, data)` を使う（親ディレクトリ作成 → 同一ディレクトリの一時ファイル書き出し → `renameSync`、失敗時は一時ファイルを掃除）。既存の `fit-png.ts:38-40`・`build.ts:112-114` のインライン処理もこれに統一する。
-  - アイコン PNG は**書き込み時のみ** PNG シグネチャ（`\x89PNG\r\n\x1a\n`）を検証し、HTML エラーページ等の誤キャッシュを防ぐ（原子置換で破損ファイルが残らないため、読み込み時の再検証は不要）。
-  - アイコンキャッシュ・`verified.txt`・`placed` の書き込みが権限エラー等で失敗しても、描画やビルド自体は止めずに続行する（フォントだけは既存どおり取得失敗時に停止する）。
+  - アイコン PNG は読み込み・書き込み時にシグネチャ・IHDR 寸法・チャンク境界と CRC・IDAT・末尾の IEND を検証し、HTML エラーページや切れた HTTP 応答の永続化を防ぐ。不完全な既存キャッシュはミスとして再取得する（PR レビューで原子置換だけでは応答自体の欠損を防げないと確認）。
+  - アイコンキャッシュ・`verified.txt`・`placed` の書き込みが権限エラー等で失敗しても、描画やビルド自体は止めずに続行する（フォントだけは既存どおり取得失敗時に停止する）。`fit` PNG はキャッシュへの書き込みが失敗したら OS 一時領域へ原子書き込みして返す。
 
 ### 5.3 `imageResolver` のキャッシュ設計
 
@@ -146,7 +146,7 @@ export function writeFileAtomic(file: string, data: string | Uint8Array): void {
 - キャッシュのファイルパスを返すヘルパー **`iconCacheFile(url, dir = iconsCacheDir())`** を `html.ts` から export し、オフラインテスト等で事前キャッシュを直接配置しやすくする。
 - シグネチャは `imageResolver(deck, fs?, fetchImage?, options?)`（`options?: { iconsDir?: string | null }`）とし、省略時は `iconsCacheDir()` を使う。`iconsDir: null` でキャッシュ無効化、任意パス指定でテスト分離ができる。
 - ヒット時: ローカル PNG を読んで `data:image/png;base64,...` を返す（ネットワーク通信なし）。
-- ミス時: `fetchImage` で取得 → `r.ok` かつ PNG シグネチャ一致なら `iconsDir` に `writeFileAtomic` で保存 → `data:image/png;base64,...` を返す（非 PNG やエラー応答はキャッシュしない）。
+- ミス時: `fetchImage` で取得 → `r.ok` かつ PNG チャンクの完全性検証を通れば `iconsDir` に `writeFileAtomic` で保存 → `data:image/png;base64,...` を返す（非 PNG やエラー応答はキャッシュしない）。
 
 ---
 
@@ -159,7 +159,7 @@ export function writeFileAtomic(file: string, data: string | Uint8Array): void {
   - `packages/core/src/home.ts`（パス解決関数群と `writeFileAtomic`）
   - `packages/core/test/home.test.ts`
   - `bunfig.toml`（`[test] preload = ["./tools/test_preload.ts"]`）
-  - `tools/test_preload.ts`（`process.env.KUMU_HOME ||= join(ROOT, "tmp/kumu-home")` を設定。`tmp/` は `.gitignore` 済み。これにより `docs-preview.test.ts:33,36,119` や `scene.test.ts:148-156`、さらに子プロセスを含め、すべての `bun test` が実 `~/.kumu` に書き込まないことを構造的に保証する。実装時の検証で Bun 1.4.5 の `Bun.spawn` は preload の環境変数変更を既定では継承しないと判明したため、CLI を動かすテストの起動箇所に `env: process.env` も明示した）
+  - `tools/test_preload.ts`（`process.env.KUMU_HOME = join(ROOT, "tmp/kumu-home")` を設定。`tmp/` は `.gitignore` 済み。これにより `docs-preview.test.ts:33,36,119` や `scene.test.ts:148-156`、さらに子プロセスを含め、すべての `bun test` が実 `~/.kumu` に書き込まないことを構造的に保証する。実装時の検証で Bun 1.4.5 の `Bun.spawn` は preload の環境変数変更を既定では継承しないと判明したため、CLI を動かすテストの起動箇所に `env: process.env` も明示した）
 - **更新:** `packages/cli/test/boundaries.test.ts`（`home.ts` を Node 専用ファイル一覧に追加）
 - **テスト:** `kumuHome({})` での既定パス（`~/.kumu/...`）、`KUMU_HOME` 上書き（相対パスの `resolve` 含む）、不正 `pid` 拒否、`writeFileAtomic`（親ディレクトリ作成・原子置換・一時ファイル残留なし）の単体テスト。
 
@@ -174,8 +174,8 @@ export function writeFileAtomic(file: string, data: string | Uint8Array): void {
     - `packages/slides-google/tools/gen_skill_gallery.ts:17`
   - `packages/cli/src/docs.ts:64`（`USAGE` の `--fonts` 説明に既定 `~/.kumu/cache/fonts`・`KUMU_FONTS`・`KUMU_HOME` を明記）
   - `packages/slides-render/src/raster.ts`（`fetchFonts` の書き込みを `writeFileAtomic` に変更）
-  - `tools/smoke_bin.sh`: L12 を `fonts=${KUMU_FONTS:-${KUMU_HOME:-$HOME/.kumu}/cache/fonts}` とし、`bare()` でも `${KUMU_HOME:+KUMU_HOME="$KUMU_HOME"}` を引き継ぐ（アイコンキャッシュ先も揃える）
-  - `tools/smoke_node.mjs:101,132,138`: 既定の書体フォルダで描画するため、変更後は `~/.kumu/cache/fonts`（または指定 `KUMU_HOME`）を参照する（`bun run test:node` で動作確認）
+  - `tools/smoke_bin.sh`: `KUMU_HOME` をシェルの設定に関係なくリポジトリの `tmp/kumu-home` にし、`fonts=${KUMU_FONTS:-$KUMU_HOME/cache/fonts}` とする。`bare()` にも `KUMU_HOME` を渡してアイコンキャッシュ先を揃える
+  - `tools/smoke_node.mjs`: 同じく `KUMU_HOME` をリポジトリの `tmp/kumu-home` に固定し、その配下の書体キャッシュで描画する（`bun run test:node` で動作確認）
   - `packages/cli/test/scene.test.ts:65-90`: `mock.module("node:os")` をやめ、子プロセスへ `KUMU_HOME: dir` を渡して `join(dir, "cache/fonts")` に配置する簡素な形へ更新
 
 ### Step 3: アイコン画像キャッシュ新設＋アイコン存在確認の移設（`~/.kumu/cache/icons/`）
@@ -189,7 +189,7 @@ export function writeFileAtomic(file: string, data: string | Uint8Array): void {
 
 ### Step 4: `fit` PNG・`placed`・`THUMB_LOG` の移設と旧 `ai-desktools` 遺物の削除
 - **更新:**
-  - `packages/slides-google/src/fit-png.ts`: 保存先を `fitCacheDir()` に変更し、L38-40 の一時ファイル＋`renameSync` を `writeFileAtomic` に置換
+  - `packages/slides-google/src/fit-png.ts`: 保存先を `fitCacheDir()` に変更し、L38-40 の一時ファイル＋`renameSync` を `writeFileAtomic` に置換。書き込めない場合は OS 一時領域へフォールバック
   - `packages/slides-google/test/fit-png.test.ts`: `TMPDIR` ではなく一時 `KUMU_HOME` を渡してテスト
   - `packages/slides-google/src/google/build.ts`: `placedPath` を `slidesPlacedPath(pid)` へ移設、`writePlaced`（L112-114）を `writeFileAtomic` に置換、`shots.json` 削除（L421）と `changed.json` 書き出し（L495-499）を削除
   - `packages/google/src/request.ts`: 定数 `THUMB_LOG` と `tempDir()`・`user()` を削除、`GoogleClient` の既定 `thumbsLog` を `thumbnailsPacePath()` に変更、`pace()` で `openSync` 前に `mkdirSync(dirname(path), { recursive: true })` を実行

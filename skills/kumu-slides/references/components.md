@@ -454,6 +454,8 @@ When positive height remains in the body, its last image without `h` is capped t
 
 Local files can be PNG, JPEG, GIF or SVG. For `https://` images the ratio is unknown: write `w` and `h`, and `cover` is drawn locally with the overflow cut but without exact crop values. Card and list marks (`image` key) are drawn at a fixed square size.
 
+SVG sizing does not expand custom DTD entities: a reference in the root opening tag, including namespace metadata such as `xmlns:i="&ns_ai;"`, makes its dimensions unreadable even with a literal `viewBox`. Replace the reference with its declared literal value (for example, `xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"`) to restore automatic height and fitted border/badge placement. Writing `h` instead allows placement, but the border and badge use the allocated frame while the ratio remains unreadable.
+
 ## Element files
 
 A file with `"kind": "element"` holds one element (one component written as JSON), to render it alone while trying it out. [element.json](../examples/gallery/element.json)

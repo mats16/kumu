@@ -1,21 +1,19 @@
 ---
 name: kumu-slides
 description: >-
-  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, when choosing or using an existing composer such as sharp, when creating a slide theme from DESIGN.md, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」. Creating or customizing reusable composer.ts rules belongs to kumu-slides-composers.
+  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, when choosing or using an existing composer such as sharp, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」. Creating or customizing reusable composer.ts rules belongs to kumu-slides-composers.
 ---
 
 # Building slides from declarative JSON (kumu)
 
 Write each page as JSON, then render it locally with `kumu` to check it. kumu decides positions, sizes, line breaks and colors, so the JSON only says what to show and with which component.
 
-This skill covers separate tasks:
+This skill covers four separate tasks:
 
 - **Build the slides**: write the JSON, then finish it with lint and by looking at the WebP images rendered from SVG. The steps under "Build the slides" below are all this task needs.
 - **Publish to Google Slides**: only when the user asks, build the finished deck.json into Google Slides and check the images Google draws. See [references/google-slides.md](references/google-slides.md).
 - **Show decks in a web page or app**: only when the user is building one, use the frontend library (`@mats16/kumu/viewer` and `@mats16/kumu/compile`) instead of the CLI. See [references/frontend.md](references/frontend.md).
 - **Make a theme from an existing Google Slides deck**: only when the user wants decks that look like a company deck, read it with `kumu inspect` and write a theme file (colors, font, cover and section decorations). See [references/theme-from-deck.md](references/theme-from-deck.md).
-
-- **Create or update a theme from `DESIGN.md`**: translate an existing visual system into reusable theme assets; see [references/themes.md](references/themes.md#starting-from-designmd). Reusable composition code belongs to [kumu-slides-composers](../kumu-slides-composers/SKILL.md). Ordinary decks reuse the resulting definitions.
 
 ## Theme, composer, or page change
 
@@ -32,7 +30,6 @@ Tell themes and composers apart by what changes:
 | Add a reusable team or company component (a callout, a titled panel, a numbered step) | [kumu-slides-composers](../kumu-slides-composers/SKILL.md): a new component type with `schema` and `expand` |
 | Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | `kumu-slides`: write the keys on those pages |
 | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json). A composer does not change theme assets |
-| Create reusable definitions from `DESIGN.md` | Colors, fonts and page geometry go to the theme; reusable component/page rules go to `kumu-slides-composers`. Reuse existing definitions where they suffice |
 | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
 | Which components exist (「使える部品を教えて」) | `kumu schema --brief` with the active composer, and `kumu-slides` `references/components.md` |
 
@@ -67,10 +64,8 @@ Copy this checklist and check off each step as you go.
 
 ### 1. Decide the order of pages
 
-An optional project `PRODUCT.md` supplies audience, terminology, constraints and evidence alongside the user's material; the current brief takes precedence. [Upstream context](references/authoring.md#upstream-context) explains discovery and source checks. Missing context files do not require creating them. Reuse an existing theme/composer for ordinary decks; `DESIGN.md` is input to definition creation or an explicitly requested update, not a file to reinterpret for every deck.
-
 - Each page says one thing. The title is a short sentence stating that page's conclusion (not 「現状」 but 「集計を待つ時間が半分になった」).
-- The first page is a cover (`type: "cover"`). Past 12 pages, mark each chapter transition with a divider (`type: "divider"`) or a spotlight on the next agenda item (see [authoring.md](references/authoring.md#when-to-use-spotlight-pages)). Lint infers chapter boundaries from layouts and backgrounds, so agenda spotlights can still receive `json/no-divider`. When the spotlights already mark the chapter transitions, keep them and explain this retained advisory warning to the user.
+- The first page is a cover (`type: "cover"`). Past 12 pages, mark each chapter transition with a divider (`type: "divider"`) or a spotlight on the next agenda item (see [authoring.md](references/authoring.md#when-to-use-spotlight-pages)). Lint infers chapter boundaries from layouts and backgrounds, so agenda spotlights can still receive `structure/no-divider`. When the spotlights already mark the chapter transitions, keep them and record the reason in `deck.json`'s `suppress` (or explain the retained warning to the user).
 - Plan spotlight pages (`type: "spotlight"`) together with the page order. They darken a page except the part you name, which leads the audience's eye without a pointer but loses force with each use. What they do and cost, and examples: [references/authoring.md](references/authoring.md#when-to-use-spotlight-pages).
 - You may show the page order to the user before writing JSON (the longer the deck, the more it pays to agree first).
 - To review the flow of a deck that already exists (where the dividers fall, whether every title states a conclusion, whether kickers use the same words), run `kumu pages deck.json --brief`: one line per page with the number, type, file, kicker (`num` for a divider) and title. It reads only the JSON (no fonts, images or Google), so it is fast. Without `--brief` it prints JSON with `lead` and `takeaway` too.
@@ -130,6 +125,6 @@ To put the deck inside the user's own web page or app instead, see [references/f
 ## Rules
 
 - Do not tune the look by writing positions (`x`, `y`) or color values (`#FF0000`). With components and color roles (`ACCENT`, `PANEL`, and so on), pages stay intact when the theme changes. Use `x` and `y` only inside a `frame`.
-- Write only words, numbers and names found in the user's material, including optional project `PRODUCT.md` under [upstream context](references/authoring.md#upstream-context); respect a brief that limits sources. Verify numerical/comparative claims against their primary sources. Put a source line (`source`) on pages with numbers.
+- Write only words, numbers and names found in the material the user gave you. Put a source line (`source`) on pages with numbers.
 - Always fix the JSON, never the output.
 - When the JSON is right and the result is still wrong (Google and local differ, a lint false positive, an automatic color that does not fit its ground), the fix belongs in kumu. Work around it in the JSON only as far as the user needs, and leave an issue: [references/reporting-issues.md](references/reporting-issues.md).

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { iconsCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { extname, join } from "node:path";
 import { crc32 } from "node:zlib";
-import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
+import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode, type SceneSuppressedDiagnostic } from "@kumu/core/scene";
 import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
 import type { VirtualFS } from "@kumu/core/fs";
 import { iconify } from "@kumu/core/icons";
@@ -42,7 +42,7 @@ export function sceneImageRefs(deck: SceneDeck): Set<string> {
 }
 
 /** SceneDeck を 1 ファイルの index.html にする。 */
-export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[] }): string {
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[] }): string {
   const images: Record<string, string> = {};
   for (const ref of sceneImageRefs(deck)) {
     const u = opts.resolveImage?.(ref);
@@ -57,7 +57,7 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
     return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
   }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
-  const data = JSON.stringify({ deck, images, diagnostics: opts.diagnostics ?? [] }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ deck, images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
   const csp = [`default-src 'none'`, `script-src ${sha(js)}`, `style-src ${sha(css)}`, `font-src data:`, `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">

@@ -14,12 +14,12 @@ export function lintDocumentLayout(scene: SceneDeck<"resolved">, margins: { tb: 
       if (!("rect" in n)) continue;
       const r = n.rect; end = Math.max(end, r.y + r.h);
       if (r.x < margins.lr - 1 || r.x + r.w > w - margins.lr + 1 || r.y + r.h > bottom + 1)
-        hit("doc/layout-overflow", i + 1, "本文領域からはみ出す。図を縮めるか、長い行・表を分ける", n);
+        hit("layout/page-overflow", i + 1, "本文領域からはみ出す。図を縮めるか、長い行・表を分ける", n);
     }
     const last = nodes.at(-1);
-    if (last?.id.startsWith("heading_")) hit("doc/layout-heading", i + 1, "見出しの後に本文がない。後続の本文と同じページに置く", last);
+    if (last?.id.startsWith("heading_")) hit("layout/page-heading", i + 1, "見出しの後に本文がない。後続の本文と同じページに置く", last);
     if (i < scene.pages.length - 1 && page.pageLayout !== "document-break" && nodes.length && bottom - end > available * 0.4)
-      hit("doc/layout-gap", i + 1, "ページ下に大きな空きがある。次の図表の大きさや改ページ位置を確認する", last);
+      hit("layout/page-gap", i + 1, "ページ下に大きな空きがある。次の図表の大きさや改ページ位置を確認する", last);
   });
   return out;
 }

@@ -279,6 +279,12 @@ export type SceneDiagnostic = {
   readonly origin?: SourceOrigin;
 };
 
+export type SceneSuppressedDiagnostic = SceneDiagnostic & {
+  readonly reason: string;
+  readonly scope: "deck" | "page" | "document";
+  readonly match?: string;
+};
+
 export type ScenePage<L extends TextLayoutState = TextLayoutState> = {
   readonly id: string; // Scene 論理 ID（例: "p1"）
   readonly pageName?: string; // ファイル名 stem（pageKey・リンク用）

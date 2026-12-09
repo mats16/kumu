@@ -46,7 +46,6 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 
 - Page 1 is the cover, and a long deck has a divider for each chapter.
 - Reading only the titles in order, the story holds together.
-- Terms and claims match the brief and any project `PRODUCT.md`, with primary-source support. Ordinary decks use the selected theme/composer. When creating or updating those definitions from `DESIGN.md`, compare the specimen images with that input and report intentional adaptations or unsupported effects.
 - Titles are consistent in ending and length (not a jumble of full statements and noun phrases).
 - The same kind of content uses the same component (not cards on one page and bullets on another).
 - Not too many similar pages in a row.
@@ -59,13 +58,13 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 |---|---|
 | `layout/two-lines` (title or lead on two lines) | Shorten the statement; move details to `lead` or the body |
 | `layout/body-lines` (body over 8 lines) | Cut text or split the page |
-| `layout/text-over`, `layout/text-overflow` (text overflows) | Cut text. Widen the text-heavy component with the `row`'s `itemRatios`. Do not cram it in by lowering `fontSize` |
+| `layout/text-overlap`, `layout/text-overflow` (text overflows) | Cut text. Widen the text-heavy component with the `row`'s `itemRatios`. Do not cram it in by lowering `fontSize` |
 | `layout/min-size` (under 11pt) | Set `fontSize` to 11 or more. If it no longer fits, cut text |
 | `layout/contrast` (text and background too close) | Remove the text color and let the `backgroundColor` decide it. Use a different role for the background, such as `PANEL` or `INVERSE` |
 | `layout/text-on-image` (text on an image is hard to read) | Make the `overlay` of `background` stronger, or move the text off the image |
 | `layout/off-page` (outside the page) | Check `x`, `y`, `w`, `h` in the `frame` |
 | `layout/arrow-mid`, `layout/axis-near` (arrows out of place) | Connect both ends of the arrow by `id`, and lay boxes out with `arrows: true` on a `row` |
-| `layout/pad` (text too close to the edge of a filled box) | Increase `padding` or shorten the text |
+| `layout/box-padding` (text too close to the edge of a filled box) | Increase `padding` or shorten the text |
 | `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, add `<br>` at a natural break, or widen the table column with `columnRatios` |
 | `layout/mid-gap` (large empty band in the middle of the body) | Add missing content, set `valign: "middle"` on the last `row`, or drop `takeaway` if it leaves the middle hollow |
 | `layout/accent-overuse` (4+ accent-colored spots on one page) | Keep accent color and `<mark>` on the 1–2 focal points and return the rest to default colors |

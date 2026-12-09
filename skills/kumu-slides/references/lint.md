@@ -3,11 +3,12 @@
 `kumu lint` builds the deck into the same shape Google returns (presentations.get) and checks the rules below against it. It returns its findings as JSON.
 
 ```sh
-kumu lint deck.json --copyright "…"                                   # the json and layout layers, plus build warnings (json/build)
+kumu lint deck.json --copyright "…"                                   # the json and layout layers, plus build warnings (build/warning)
 kumu lint deck.json --copyright "…" --presentation <Google Slides URL>   # also the google layer, against the saved deck
+kumu lint deck.json --copyright "…" --no-suppress                     # ignore suppress entries and show every finding
 ```
 
-It exits with 1 when any displayed finding has `severity: "error"`. With `--pages`, it still checks the whole deck (cover, divider, chapter and title-count rules need every page), but displays only the selected pages and whole-deck findings (`page: 0`). Errors on other pages are counted in one line on stderr. The JSON adds `pages` only when a selection is given; `--brief` prints one finding per line. Run once without `--pages` before handing the deck back. `kumu html` and `kumu serve` show the same findings for each page in the viewer's checks panel (the ⋮ menu or the C key).
+It exits with 1 when any displayed finding has `severity: "error"`. With `--pages`, it still checks the whole deck (cover, divider, chapter and title-count rules need every page), but displays only the selected pages and whole-deck findings (`page: 0`). Errors on other pages are counted in one line on stderr. The JSON adds `pages` only when a selection is given, and always returns both `diagnostics` and `suppressed`; `--brief` prints one finding per line and appends suppressed findings with their reasons. Run once without `--pages` before handing the deck back. `kumu html` and `kumu serve` show the same findings and suppressed entries for each page in the viewer's checks panel (the ⋮ menu or the C key).
 
 ## The three layers
 
@@ -23,38 +24,64 @@ It exits with 1 when any displayed finding has `severity: "error"`. With `--page
 ## A finding
 
 ```json
-{"rule": "json/head-period", "layer": "json", "severity": "error", "page": 1,
+{"rule": "structure/head-period", "layer": "json", "severity": "error", "page": 1,
  "message": "見出しに句点がある「取り込みを 1 本の流れにする。」。句点を消す",
  "where": "02-flow.json.title"}
 ```
 
+- `rule` uses a semantic category prefix (`text/`, `structure/`, `ref/`, `layout/`, `build/`, `google/`) shared across Slides and Docs; the evaluation layer is carried separately in `layer`.
 - `page` counts from 1; `0` is a finding about the whole deck. With `--presentation`, page numbers follow the saved deck, including build warnings for reordered or duplicated pages. A build warning whose source page has no unique match is shown as a whole-deck finding, with its local `sourcePage` preserved.
 - `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON.
 - `where` is the place to fix in the page JSON (`02-flow.json.body[1].items[0]`). For a deck in Google it points at the local element the saved page matched. `path` is the same place as a JSON Pointer (`/body/1/items/0`), and `file` is the page file it came from.
 - `estimate: true` means the finding comes from predicted glyph widths and line heights. Confirm it in the rendered image.
-- The same shape also carries findings that are not lint rules: JSON that cannot be built (`json/spec`, returned by `compileDeck` instead of throwing), something that could not be drawn (`layout/render`), and, from the viewer, a font the browser cannot use (`layout/font-missing`) or a line drawn more than 0.5 pt wider than its frame (`layout/width-drift`).
+- The same shape also carries findings that are not lint rules: JSON that cannot be built (`build/spec-error`, returned by `compileDeck` instead of throwing), something that could not be drawn (`layout/render-warning`), and, from the viewer, a font the browser cannot use (`layout/font-missing`) or a line drawn more than 0.5 pt wider than its frame (`layout/width-drift`).
 
-Rule ids never change once released, so they are safe to match on.
+## Reasoned suppression (`suppress`)
+
+A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`) may carry a `suppress` array to record intentional `warn` exceptions with a required `reason`:
+
+```json
+"suppress": [
+  {
+    "rule": "structure/no-divider",
+    "reason": "スポットライト目次で章の区切りを示しているため扉ページを置かない"
+  },
+  {
+    "rule": "text/ja-latin-space",
+    "match": "AIエージェント",
+    "reason": "製品名の公式表記に合わせる"
+  }
+]
+```
+
+- **Scope:** A `deck.json` entry applies to whole-deck findings (`page: 0`) and every page in that deck (a nested deck's `suppress` applies to its own pages and source diagnostics, including its unused inline references). A page entry applies to that page; a `spotlight` page inherits its `base` page's `suppress` and may add its own. Multiple spotlights using the same base share the inherited entry's usage, even when the base is absent from the page list. Editing `suppress` does not change page hashes or trigger rebuilds.
+- **Fields:** `rule` (required, must be a known suppressible `warn` rule id), `reason` (required, nonempty string), and `match` (optional nonempty substring matched against the finding's `message` or `where` to narrow the exception).
+- **Hard limits:** Unknown rule ids stop at schema validation with the nearest rule id. `severity: "error"` rules, `build/unused-suppress`, and the browser-only `layout/render-warning`, `layout/font-missing`, and `layout/width-drift` diagnostics cannot be suppressed and stop validation. Browser diagnostics are evaluated after lint and have no suppression policy at runtime.
+- **No silent hiding:** Every suppressed finding is moved from `diagnostics` to `suppressed` with its `reason` and `scope`, and is shown in JSON output, `--brief`, and the HTML viewer's checks panel. Pass `--no-suppress` to ignore all `suppress` entries for a strict check.
+- **Stale entries:** A `suppress` entry that matches no finding produces a `build/unused-suppress` warning (entries for unrun layers, such as `google/*` rules during local-only lint, are not flagged as unused).
+- **Trade-off:** Prefer fixing the underlying issue; a broad deck-level `suppress` without `match` hides future regressions of the same rule on other pages.
 
 ## The rules
 
 | Finding | Layer | Rule |
 |---|---|---|
-| Emoji, long dash, leftover placeholder, stub page (error) | json | `json/emoji` `json/long-dash` `json/leftover` `json/stub-page` (notes are checked too) |
-| Empty phrases, hype, an all-caps English label, missing space between Japanese and Latin text, spaces around punctuation, 要確認 or TBD left in, a confidential mark, です・ます on a slide | json | `json/empty-phrase` `json/hype` `json/caps-label` `json/ja-latin-space` `json/punct-space` `json/tbd` `json/confidential` `json/desu-masu` (a confidential mark in the page [`badges`](components.md#badges) or the copyright footer is reported once for the deck with the pages) |
-| A period in a title, a title ending in 「ください・します」 (error) | json | `json/head-period` `json/head-polite` |
-| Too many titles that state a claim, mixed periods in bullets, numbers without a source line, a source line without a link, a link to a page not meant for people | json | `json/head-claims` `json/bullet-period` `json/no-source` `json/source-link` `json/feed-link` |
-| A full-width opening bracket at the start of a line after a manual break, a large number without a unit | json | `json/open-bracket` `json/number-unit` |
-| A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `json/font` `json/mono-ja` (on a Google deck, also a font changed on screen) |
-| The first page is not a cover, more than 12 pages without a divider, a chapter with only one page | json | `json/no-cover` `json/no-divider` `json/short-chapter` |
-| Body text over 300 characters on a slide, a takeaway band that repeats the title, takeaway bands on too many body pages | json | `json/body-chars` `json/takeaway-repeat` `json/takeaway-overuse` |
-| A warning while building, including an element `badge` on a card or image without a border | json | `json/build` |
+| Emoji, long dash, leftover placeholder, stub page (error) | json | `text/emoji` `text/long-dash` `text/leftover` `text/stub-page` (notes are checked too) |
+| Empty phrases, hype, an all-caps English label, missing space between Japanese and Latin text, spaces around punctuation, 要確認 or TBD left in, a confidential mark, です・ます on a slide | json | `text/empty-phrase` `text/hype` `text/caps-label` `text/ja-latin-space` `text/punct-space` `text/tbd` `text/confidential` `text/desu-masu` (a confidential mark in the page [`badges`](components.md#badges) or the copyright footer is reported once for the deck with the pages) |
+| A full-width opening bracket at the start of a line after a manual break, a large number without a unit | json | `text/open-bracket` `text/number-unit` |
+| A period in a title, a title ending in 「ください・します」 (error) | json | `structure/head-period` `structure/head-polite` |
+| Too many titles that state a claim, mixed periods in bullets | json | `structure/head-claims` `structure/bullet-period` |
+| The first page is not a cover, more than 12 pages without a divider, a chapter with only one page | json | `structure/no-cover` `structure/no-divider` `structure/short-chapter` |
+| Numbers without a source line, a source line without a link, a link to a page not meant for people | json | `ref/no-source` `ref/source-link` `ref/feed-link` |
+| A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `layout/font` `layout/mono-ja` (on a Google deck, also a font changed on screen) |
+| A warning while building, including an element `badge` on a card or image without a border | json | `build/warning` |
+| A `suppress` entry that matched no finding (not suppressible) | json | `build/unused-suppress` |
+| Body text over 300 characters on a slide, a takeaway band that repeats the title, takeaway bands on too many body pages | json | `layout/body-chars` `structure/takeaway-repeat` `structure/takeaway-overuse` |
 | A line break given to Google that is not verified to line up (an unmeasured font, characters drawn in another font, an unbreakable run wider than its frame) | layout | `layout/wrap-unverified` (table cells too) |
 | Text below 11 pt, a copyright footer below 9 pt (error) | layout | `layout/min-size` `layout/copyright-size` |
 | A pair of colors below the contrast threshold | layout | `layout/contrast` (once per page and color pair) |
-| Less than one character of space between a filled box's edge and its text | layout | `layout/pad` |
+| Less than one character of space between a filled box's edge and its text | layout | `layout/box-padding` |
 | A horizontal arrow off the vertical center of the boxes it joins, an arrow between rows of boxes too close to one of them | layout | `layout/arrow-mid` `layout/axis-near` |
-| Text predicted to run out of its frame into the text below, body text over 8 lines, a title or lead on 2 lines, a wrapped paragraph ending in 1–2 characters | layout | `layout/text-over` `layout/body-lines` `layout/two-lines` `layout/orphan-line` (table cells too) |
+| Text predicted to run out of its frame into the text below, body text over 8 lines, a title or lead on 2 lines, a wrapped paragraph ending in 1–2 characters | layout | `layout/text-overlap` `layout/body-lines` `layout/two-lines` `layout/orphan-line` (table cells too) |
 | A large vertical gap in the middle of the body, too many accent-colored elements or `<mark>` spans on one page, too many consecutive pages with the same layout | layout | `layout/mid-gap` `layout/accent-overuse` `layout/monotone-pages` |
 | Text overflowing its filled box, an element off the page | layout | `layout/text-overflow` `layout/off-page` |
 | Text on an image whose color falls inside the range of grounds the image can show under the overlay | layout | `layout/text-on-image` (outside that range, `layout/contrast` checks it against the nearer end) |
@@ -71,19 +98,19 @@ skips these rules.
 
 | Rule | Severity | Meaning and repair |
 |---|---|---|
-| `json/internal-source` | error | External-facing material visibly cites a source whose `external` is false or omitted. Choose a shareable source or hide the entry. |
-| `json/unbacked-number` | warn | A statistical number in non-code content (excluding rendered citations) is absent from the applicable facts' `claim` fields. Register the claim and associate the page with its facts. Matching normalizes NFKC, valid thousands separators, and trailing fractional zeros; it does not accept approximate values. |
-| `json/missing-fact-source` | warn | A fact in `factIds` has backing sources but none is associated with the page. Add at least one representative source per fact, visibly or hidden. For external-facing material only explicitly shareable backing sources count. A markup-string `source` skips this association check. |
-| `json/weak-source` | warn | A dependent product fact (`availability`, `number`, `name`) has only `article`, `meeting`, `chat`, or `oral` sources. Add official information or primary data. An omitted source category is not treated as weak. |
-| `json/unverified-fact` | warn | A dependent fact is `unverified`, including omitted status. Check it against its sources and update `status`. |
-| `json/sourceless-fact` | warn | A dependent non-hypothesis fact has neither `sources` nor `derivedFrom`. Add backing or identify it as a hypothesis. |
-| `json/stale-source` | warn | A source for a dependent `availability` or `number` fact changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
+| `ref/internal-source` | error | External-facing material visibly cites a source whose `external` is false or omitted. Choose a shareable source or hide the entry. |
+| `ref/unbacked-number` | warn | A statistical number in non-code content (excluding rendered citations) is absent from the applicable facts' `claim` fields. Register the claim and associate the page with its facts. Matching normalizes NFKC, valid thousands separators, and trailing fractional zeros; it does not accept approximate values. |
+| `ref/missing-fact-source` | warn | A fact in `factIds` has backing sources but none is associated with the page. Add at least one representative source per fact, visibly or hidden. For external-facing material only explicitly shareable backing sources count. A markup-string `source` skips this association check. |
+| `ref/weak-source` | warn | A dependent product fact (`availability`, `number`, `name`) has only `article`, `meeting`, `chat`, or `oral` sources. Add official information or primary data. An omitted source category is not treated as weak. |
+| `ref/unverified-fact` | warn | A dependent fact is `unverified`, including omitted status. Check it against its sources and update `status`. |
+| `ref/sourceless-fact` | warn | A dependent non-hypothesis fact has neither `sources` nor `derivedFrom`. Add backing or identify it as a hypothesis. |
+| `ref/stale-source` | warn | A source for a dependent `availability` or `number` fact changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
 
 The last five rules require page `factIds` and consider its derivation closure;
 they do not audit unused ledger facts. Multiple findings of the same rule are
 aggregated per page. Source associations do not require showing every backing
 source. External-facing pages with numbers and no visible source still receive
-`json/no-source`, including pages backed only by internal or hidden sources.
+`ref/no-source`, including pages backed only by internal or hidden sources.
 
 CLI `lint`, `html`, and `serve` supply the current local date for the 14-day
 check. Library HTML generation omits that elapsed-time check, keeping the same

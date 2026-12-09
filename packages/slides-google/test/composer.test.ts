@@ -28,7 +28,7 @@ const sceneTexts = (nodes: readonly any[], sep = " ", out: string[] = []): strin
 
 const square = defineComposer({
   name: "acme-square",
-  quiet: ["slides-visual-018"],
+  quiet: ["square-box"],
   components: {
     box: { expand: (e) => ({ shape: "rectangle", ...e }) },
     text: { expand: (e) => (e.backgroundColor && !e.shape ? { ...e, shape: "rectangle" } : e) },
@@ -73,8 +73,8 @@ test("書いていないキーを埋めて既定を変える。書いたキー�
 
 test("quiet は、composer で当てはまらない組み込みの決まりの警告だけを止める", async () => {
   const body = [{ type: "box", backgroundColor: "PANEL", h: 1, shape: "rectangle" }];
-  expect((await load(body)).deck.warnings.join()).toContain("slides-visual-018");
-  expect((await load(body, square)).deck.warnings.join()).not.toContain("slides-visual-018");
+  expect((await load(body)).deck.warnings.join()).toContain("square-box");
+  expect((await load(body, square)).deck.warnings.join()).not.toContain("square-box");
 });
 
 test("高さの変わる既定も、測る高さと置く位置に同じに効く", async () => {
@@ -805,8 +805,8 @@ test("sharp は未指定の箱を四角・キッカーを左上角タブ・札�
   ];
   const l = await loadDeck(deck, { ...o, composer: "sharp" });
   expect(l.deck.composer).toBe("sharp");
-  // slides-visual-018 が quiet で抑止されている
-  expect(l.deck.warnings.join()).not.toContain("slides-visual-018");
+  // square-box が quiet で抑止されている
+  expect(l.deck.warnings.join()).not.toContain("square-box");
   // 表紙の kicker は文字列のまま、badges は corner
   expect(l.deck.resolved[0]!.kicker).toBe("発表");
   expect(l.deck.resolved[0]!.badgePlacement).toBe("corner");
@@ -860,5 +860,5 @@ test("extends: sharp で子の部品・ページ書き換えが先に通り、�
   expect(resolved.kicker).toEqual({ placement: "corner", num: "00" }); // sharp のページ既定はそのまま効く
   expect(resolved.els.find((e) => e.call === "card")!.corner).toBe("round"); // 子が角丸に戻した
   expect(resolved.els.find((e) => e.call === "box")!.kind).toBe("RECTANGLE"); // ほかは sharp のまま四角
-  expect(l.deck.warnings.join()).not.toContain("slides-visual-018"); // quiet が引き継がれる
+  expect(l.deck.warnings.join()).not.toContain("square-box"); // quiet が引き継がれる
 });

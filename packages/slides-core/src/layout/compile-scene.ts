@@ -119,5 +119,5 @@ export function compileToSceneDetailed(
     const reference = make.referenceMeta[page.id];
     if (reference) reference.sourceIds = page.nodes.filter((n) => builder.nodeLocs.get(n.id)?.endsWith(".source")).map((n) => n.id);
   }
-  return { scene, meta: { ...sceneMeta(builder), referenceMeta: make.referenceMeta }, pages, theme, themeCtx };
+  return { scene, meta: { ...sceneMeta(builder), referenceMeta: make.referenceMeta, suppressions: make.suppressions }, pages, theme, themeCtx };
 }

@@ -498,6 +498,41 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
   });
 }, 60_000);
 
+test.skipIf(!existsSync(CHROME))("点検パネルは抑制した指摘の件数と理由を表示し、update でも更新する", async () => {
+  await inBrowser(async (mount) => {
+    const root = document.getElementById("root")!;
+    const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
+    const deck = ({ format: "kumu-scene/1", pages: [{}, {}] } as never);
+    const viewer = mount(root, deck, {
+      renderer: {
+        ready: async () => ({}),
+        pageCount: (d) => d.pages.length,
+        renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="p${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
+      },
+      diagnostics: [{ rule: "layout/body-lines", layer: "layout", severity: "warn", page: 1, message: "本文が 9 行" }],
+      suppressed: [
+        { rule: "structure/no-divider", layer: "json", severity: "warn", page: 0, message: "扉がない", reason: "スポットライト目次で代替", scope: "deck" },
+        { rule: "text/desu-masu", layer: "json", severity: "warn", page: 2, message: "敬体", reason: "引用のため", scope: "page" },
+      ],
+    });
+    await Promise.resolve();
+    const checks = root.querySelectorAll("aside")[1]!;
+    const items = Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const checkItem = items.find((b) => b.textContent?.includes("点検"))!;
+    check(checkItem.textContent!.includes("点検 1（抑制 1）"), `p1 のラベル: ${checkItem.textContent}`);
+    check(checks.textContent!.includes("-- 抑制 1 件 --") && checks.textContent!.includes("スポットライト目次で代替"), `p1 の内容: ${checks.textContent}`);
+    viewer.show(1);
+    await Promise.resolve();
+    check(checkItem.textContent!.includes("点検 0（抑制 2）"), `p2 のラベル: ${checkItem.textContent}`);
+    check(checks.textContent!.includes("引用のため") && checks.textContent!.includes("スポットライト目次で代替"), `p2 の内容: ${checks.textContent}`);
+    viewer.update(deck, [], []);
+    await Promise.resolve();
+    check(checkItem.textContent!.includes("点検 0") && !checkItem.textContent!.includes("抑制"), `更新後のラベル: ${checkItem.textContent}`);
+    check(checks.textContent === "（指摘なし）", `更新後の内容: ${checks.textContent}`);
+    viewer.destroy();
+  });
+}, 60_000);
+
 
 test.skipIf(!existsSync(CHROME))("連続するページ送り・更新・破棄は前のアニメーションを残さない", async () => {
   await inBrowser(async (mount) => {

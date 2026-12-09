@@ -39,7 +39,7 @@ test("保存済みの目印の等幅書体が許可リストになくても調�
     p.slides[0]!.pageElements.push({ objectId: "code", shape: { shapeType: "TEXT_BOX", text: { textElements: [
       { paragraphMarker: { style: {} } }, { textRun: { content: "和文\n", style: { fontFamily: mono } } },
     ] } } });
-    expect((await lint(p)).some((d) => d.rule === "json/mono-ja")).toBe(true);
+    expect((await lint(p)).some((d) => d.rule === "layout/mono-ja")).toBe(true);
   }
 });
 
@@ -62,11 +62,11 @@ describe("見本ごとに、規則ごとの指摘のページが期待値（fixt
     const ds = [...await lint(read("fixtures/lint/cases.json")), ...await lint(read("fixtures/lint/chapters.json"))];
     expect(new Set(ds.map((d) => d.rule)).size).toBeGreaterThan(30);
     expect(ds.filter((d) => /^「|濃紺|deck-(content|writing|lint)|slides-lint/u.test(d.message)).map((d) => d.message)).toEqual([]);
-    expect(ds.find((d) => d.rule === "json/emoji")?.message).toBe("絵文字がある「できた✅」。言葉にするか、icon の部品を使う");
-    expect(ds.find((d) => d.rule === "json/no-cover")?.message).toBe("1 枚目が表紙でない。pages の先頭に type: cover のページを置く（定例の資料も）");
-    expect(ds.find((d) => d.rule === "json/font")?.message).toContain("画面で替えた書体を戻す");
-    expect(ds.find((d) => d.rule === "json/font")?.message).not.toContain("raw");
-    for (const [rule, key] of [["layout/min-size", "fontSize"], ["layout/pad", "padding"], ["json/number-unit", "caption"]])
+    expect(ds.find((d) => d.rule === "text/emoji")?.message).toBe("絵文字がある「できた✅」。言葉にするか、icon の部品を使う");
+    expect(ds.find((d) => d.rule === "structure/no-cover")?.message).toBe("1 枚目が表紙でない。pages の先頭に type: cover のページを置く（定例の資料も）");
+    expect(ds.find((d) => d.rule === "layout/font")?.message).toContain("画面で替えた書体を戻す");
+    expect(ds.find((d) => d.rule === "layout/font")?.message).not.toContain("raw");
+    for (const [rule, key] of [["layout/min-size", "fontSize"], ["layout/box-padding", "padding"], ["text/number-unit", "caption"]])
       expect(ds.find((d) => d.rule === rule)?.message).toContain(key!);
   });
 
@@ -80,7 +80,7 @@ test("出典のリンクは指摘された本文に付けるか、本文から s
   const check = async (text: string | null, source = "") => {
     const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "資料", source,
       body: text ? [{ type: "text", text }] : [] }, OPTS);
-    return locate((await lint(presentationOf(l))).filter((d) => d.rule === "json/source-link"), l.deck);
+    return locate((await lint(presentationOf(l))).filter((d) => d.rule === "ref/source-link"), l.deck);
   };
   const link = "[Example](https://example.com)";
   const flagged = await check("出典: Example", link);
@@ -112,7 +112,7 @@ test("社外秘の表示は、右上の札と著作権表示のものをデッ�
     const l = await loadDeck({ apiVersion: "slides/v1", kind: "deck", name, pages: [file, file2] }, {
       ...OPTS, copyright, files: { [file]: page(1), [file2]: page(2) },
     });
-    return (await lint(presentationOf(l))).filter((d) => d.rule === "json/confidential");
+    return (await lint(presentationOf(l))).filter((d) => d.rule === "text/confidential");
   };
   for (const name of ["例｜Confidential", "例|Internal Only"]) expect(await check(name)).toEqual([]); // 名前はただの名前
   const foot = await check("例", "© Example｜Confidential");
@@ -133,7 +133,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
   test("図形の ID から、ページのファイルと部品の場所を引く", async () => {
     const l = await loadDeck(join(ROOT, "fixtures/samples/deck.json"), OPTS);
     const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources }), l.deck);
-    expect(ds.filter((d) => d.page === 17).map((d) => [d.rule, d.where])).toEqual([["json/no-source", "bars_max.json.body[0].items[0].value"]]); // 数字を書いた図形から
+    expect(ds.filter((d) => d.page === 17).map((d) => [d.rule, d.where])).toEqual([["ref/no-source", "bars_max.json.body[0].items[0].value"]]); // 数字を書いた図形から
     const dir = mkdtempSync(join(tmpdir(), "odo_locate_"));
     try {
       writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "見出しの文",
@@ -142,8 +142,8 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
       const m = await loadDeck(join(dir, "deck.json"), OPTS);
       const es = locate(await lint(presentationOf(m), { copyright: "© Example" }), m.deck);
       // 図形の ID から引く。<br> の前後は別の行なので、和欧の間の空きを見ない
-      expect(es.filter((d) => d.rule === "json/ja-latin-space").map((d) => d.where)).toEqual(["p.json.body[1]"]);
-      expect(es.filter((d) => d.rule === "json/punct-space").map((d) => d.where)).toEqual(["p.json.body[4]", "p.json.body[5]"]);
+      expect(es.filter((d) => d.rule === "text/ja-latin-space").map((d) => d.where)).toEqual(["p.json.body[1]"]);
+      expect(es.filter((d) => d.rule === "text/punct-space").map((d) => d.where)).toEqual(["p.json.body[4]", "p.json.body[5]"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -155,7 +155,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
 
   test("組むときの警告もページの指摘にする", async () => {
     const ds = await lint({ slides: [] }, { warnings: [{ page: 3, message: "見出しを 20pt に縮めた「長い見出し」", where: "a.json.title" }, { page: 0, message: "全体の警告", where: null }] });
-    expect(ds.map((d) => [d.rule, d.page, d.message, d.where])).toEqual([["json/build", 3, "見出しを 20pt に縮めた「長い見出し」", "a.json.title"], ["json/build", 0, "全体の警告", undefined]]);
+    expect(ds.map((d) => [d.rule, d.page, d.message, d.where])).toEqual([["build/warning", 3, "見出しを 20pt に縮めた「長い見出し」", "a.json.title"], ["build/warning", 0, "全体の警告", undefined]]);
   });
 });
 
@@ -292,8 +292,8 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       const edits = ds.filter((d) => d.rule === "google/edited-text");
       expect(edits.map((d) => [d.page, d.objectId, d.sourcePage, d.where])).toEqual([[2, changed.objectId, 1, "first.json.body[0]"]]);
       expect(edits[0]!.sourceObjectId).toBeTruthy();
-      expect(ds.find((d) => d.rule === "json/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
-      const build = ds.find((d) => d.rule === "json/build" && d.message.startsWith("見出しを"));
+      expect(ds.find((d) => d.rule === "text/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
+      const build = ds.find((d) => d.rule === "build/warning" && d.message.startsWith("見出しを"));
       expect(build).toBeDefined();
       expect([build!.page, build!.sourcePage, build!.where]).toEqual([2, 1, "first.json.title"]);
       for (const page of [1, 2]) {
@@ -326,8 +326,8 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
           console.log = print;
           const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
           expect(ds.some((d) => d.rule === "google/theme-mark")).toBe(marker === null);
-          expect(ds.some((d) => d.rule === "json/tbd")).toBe(true);
-          expect(ds.find((d) => d.rule === "json/tbd")?.where).toBeUndefined();
+          expect(ds.some((d) => d.rule === "text/tbd")).toBe(true);
+          expect(ds.find((d) => d.rule === "text/tbd")?.where).toBeUndefined();
         }
       }
     }
@@ -343,10 +343,10 @@ test("保存先の複製には各ページの組版警告を出し、対応先�
   const local = { deck: { slides: [{ objectId: "first", pageElements: [] }] }, hashes: { first: "0123456789abcdef" } };
   const warnings = [{ page: 1, message: "元ページの警告", where: null }, { page: 0, message: "デッキ全体の警告", where: null }];
   const google = { slides: [{ objectId: "a_h0123456789abcdef", pageElements: [] }, { objectId: "b_h0123456789abcdef", pageElements: [] }] };
-  const builds = async (p: typeof google) => (await lint(p, { local, warnings })).filter((d) => d.rule === "json/build");
+  const builds = async (p: typeof google) => (await lint(p, { local, warnings })).filter((d) => d.rule === "build/warning");
   expect((await builds(google)).map((d) => [d.page, d.sourcePage])).toEqual([[1, 1], [2, 1], [0, undefined]]);
   expect((await builds({ slides: [] })).map((d) => [d.page, d.sourcePage])).toEqual([[0, 1], [0, undefined]]);
-  expect((await lint(local.deck, { warnings })).filter((d) => d.rule === "json/build").map((d) => [d.page, d.sourcePage])).toEqual([[1, undefined], [0, undefined]]);
+  expect((await lint(local.deck, { warnings })).filter((d) => d.rule === "build/warning").map((d) => [d.page, d.sourcePage])).toEqual([[1, undefined], [0, undefined]]);
 });
 
 test("同じ中身でもファイル名キーで元ページを区別し、一意でなければ元の場所を推測しない", async () => {
@@ -370,15 +370,15 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
       const run = () => lint(g, opts).then((ds) => locate(ds, l.deck));
       const ds = await run();
       expect(ds.filter((d) => d.rule === "google/edited-text").map((d) => [d.page, d.sourcePage, d.where])).toEqual([[2, 1, "first.json.body[0]"]]);
-      expect(ds.find((d) => d.rule === "json/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
+      expect(ds.find((d) => d.rule === "text/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
       const { pageNames, ...withoutNames } = opts.local;
       const ambiguous = locate(await lint(g, { local: withoutNames }), l.deck);
       expect(ambiguous.some((d) => d.rule === "google/edited-text")).toBe(false);
-      expect(ambiguous.find((d) => d.rule === "json/tbd")?.where).toBeUndefined();
+      expect(ambiguous.find((d) => d.rule === "text/tbd")?.where).toBeUndefined();
       for (const key of ["", `k${pageKey("unknown")}`]) {
         g.slides.forEach((s: any) => { s.objectId = s.objectId.replace(/(?:k[0-9a-f]{8})?h[0-9a-f]{16}$/, `${key}h${hash}`); });
         // 同じ run の図形 ID でも、曖昧なページの出典として流用しない。
-        const ds = await run(), tbd = ds.find((d) => d.rule === "json/tbd" && d.objectId === changed.objectId)!;
+        const ds = await run(), tbd = ds.find((d) => d.rule === "text/tbd" && d.objectId === changed.objectId)!;
         expect(tbd).toBeDefined();
         expect([tbd.sourcePage, tbd.sourceObjectId, tbd.where]).toEqual([0, undefined, undefined]);
         expect(ds.some((d) => d.rule === "google/edited-text")).toBe(false);
@@ -393,7 +393,7 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
       const { pageNames: names, ...uniqueWithoutNames } = opts.local;
       const unique = locate(await lint(g, { local: uniqueWithoutNames }), l.deck);
       expect(unique.filter((d) => d.rule === "google/edited-text").map((d) => [d.page, d.where])).toEqual([[2, "first.json.body[0]"]]);
-      expect(unique.find((d) => d.rule === "json/tbd")?.where).toBe("first.json.body[0]");
+      expect(unique.find((d) => d.rule === "text/tbd")?.where).toBe("first.json.body[0]");
       g.slides[1].objectId = `${first}k${pageKey("first")}h${hash}`;
       for (const pageNames of [{}, { second }] as Record<string, string>[])
         expect((await lint(g, { local: { ...opts.local, pageNames } })).some((d) => d.rule === "google/edited-text")).toBe(false);
@@ -423,11 +423,11 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text: "本文" }] }));
     const all = await run();
     const ds: Diagnostic[] = JSON.parse(all.out).diagnostics;
-    expect(ds.filter((d) => d.rule === "json/head-period").map((d) => d.page)).toEqual([1, 3]);
+    expect(ds.filter((d) => d.rule === "structure/head-period").map((d) => d.page)).toEqual([1, 3]);
     expect(JSON.parse(all.out).pages).toBeUndefined();
     expect(all.code).toBe(1);
     expect(all.err).toBe("");
-    expect(ds.some((d) => d.rule === "json/build" && d.page === 1)).toBe(true);
+    expect(ds.some((d) => d.rule === "build/warning" && d.page === 1)).toBe(true);
 
     const two = await run("--pages", "2");
     const shown: Diagnostic[] = JSON.parse(two.out).diagnostics;
@@ -443,7 +443,7 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
     const lines = one.out.split("\n");
     expect(lines.map((s) => s.split(/ {2,}/)[0])).toEqual([...ds.filter((d) => d.page === 0).map(() => "deck"), ...ds.filter((d) => d.page === 1).map(() => "p1")]);
     const p1 = lines.filter((s) => s.startsWith("p1"));
-    expect(p1[0]!.split(/ +/).slice(0, 3)).toEqual(["p1", "error", "json/head-period"]);
+    expect(p1[0]!.split(/ +/).slice(0, 3)).toEqual(["p1", "error", "structure/head-period"]);
     expect(p1[0]).toContain("a.json.title");
     expect(new Set(lines.map((s) => s.indexOf(s.split(/ {2,}/)[4]!))).size).toBe(1); // where のない指摘も - で列をそろえる
 
@@ -456,7 +456,7 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
 
 test("参照と事実の 7 規則は同じ fixtures から再現できる", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/lint/reference-deck.json"), OPTS);
-  const rules = ["internal-source", "unbacked-number", "missing-fact-source", "weak-source", "unverified-fact", "sourceless-fact", "stale-source"].map((s) => `json/${s}` as RuleId);
+  const rules: RuleId[] = ["ref/internal-source", "ref/unbacked-number", "ref/missing-fact-source", "ref/weak-source", "ref/unverified-fact", "ref/sourceless-fact", "ref/stale-source"];
   const ds = await lint(presentationOf(l), { referenceMeta: l.deck.referenceMeta, today: "2026-10-16" });
   const got = ds.filter((d) => rules.includes(d.rule)).map(({ rule, severity, page, message }) => ({ rule, severity, page, message }));
   expect(got.map((d) => d.rule).sort()).toEqual(rules.sort());
@@ -531,7 +531,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(orphans.map((d) => [d.objectId, d.estimate])).toEqual([["orphan_box", true], ["orphan_table", true]]);
     expect(orphans[0]!.message).toContain("最終行「いい」");
     expect(orphans[1]!.message).toContain("表の 1 行 1 列目");
-    expect(ds.filter((d) => d.rule === "json/build")).toEqual([]);
+    expect(ds.filter((d) => d.rule === "build/warning")).toEqual([]);
   });
 
   test("layout/mid-gap: 本文の中ほどの大きな空きを検出し、valign: middle や takeaway 削除で解消する", async () => {
@@ -562,8 +562,8 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const options = { warnings: auto.deck.warningSources, specLocs: auto.deck.specLocs, textSource: { deck: p, paragraphs: auto.deck.textSources } };
     const ds = await lint(p, options);
     expect(ds.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
-    expect(ds.filter((d) => d.rule === "json/build")).toEqual([]);
-    expect((await sceneDiagnostics(auto, [], "© Example")).filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
+    expect(ds.filter((d) => d.rule === "build/warning")).toEqual([]);
+    expect(((await sceneDiagnostics(auto, [], "© Example")).diagnostics).filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
     const manual = await make("ああああああああああ<br>いい", 2.22);
     const mp = presentationOf(manual);
     expect((await lint(mp, { warnings: manual.deck.warningSources, textSource: { deck: mp, paragraphs: manual.deck.textSources } })).filter((d) => d.rule === "layout/orphan-line")).toEqual([]);
@@ -583,7 +583,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       const content = table.tableRows[0].tableCells[0].text.textElements.map((e: any) => e.textRun?.content ?? "").join("");
       expect(content).toContain(tail === null && text.includes("\n") ? "\n" : "\v");
       const ds = await lint(p, { metrics, warnings: l.deck.warningSources, textSource: { deck: p, paragraphs: l.deck.textSources } });
-      const htmlDs = await sceneDiagnostics(l, metrics, "© Example");
+      const htmlDs = (await sceneDiagnostics(l, metrics, "© Example")).diagnostics;
       for (const diagnostics of [ds, htmlDs]) {
         const orphans = diagnostics.filter((d) => d.rule === "layout/orphan-line");
         expect(orphans).toHaveLength(tail === null ? 0 : 1);
@@ -618,7 +618,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       const ds = await lint(g, options), orphans = ds.filter((d) => d.rule === "layout/orphan-line");
       expect(orphans).toHaveLength(3);
       expect(orphans.some((d) => d.objectId === e.objectId)).toBe(false);
-      expect(ds.some((d) => d.rule === "json/build" && d.message.includes("ああああああああ") && d.sourcePage === 1)).toBe(true);
+      expect(ds.some((d) => d.rule === "build/warning" && d.message.includes("ああああああああ") && d.sourcePage === 1)).toBe(true);
       if (e.shape.text.textElements.some((t: any) => t.textRun?.content === "短い\n"))
         expect(ds.some((d) => d.rule === "google/edited-text" && d.objectId === e.objectId)).toBe(true);
     }
@@ -650,7 +650,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       expect(rendered?.at(-1)?.pieces.map((p) => p.text).join("")).toBe(lines.at(-1));
       const diagnostics = await lint(p, { metrics, warnings: l.deck.warningSources, specLocs: l.deck.specLocs,
         textSource: { deck: p, paragraphs: l.deck.textSources } });
-      for (const ds of [diagnostics, await sceneDiagnostics(l, metrics, "© Example")]) {
+      for (const ds of [diagnostics, (await sceneDiagnostics(l, metrics, "© Example")).diagnostics]) {
         const orphans = ds.filter((d) => d.rule === "layout/orphan-line");
         expect(orphans).toHaveLength(table ? 1 : 0);
         if (table) expect(orphans[0]!.message).toContain(`最終行「${lines.at(-1)}」`);
@@ -673,15 +673,15 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const options = { warnings: l.deck.warningSources, specLocs: l.deck.specLocs, local: { deck: p, hashes }, textSource: { deck: p, paragraphs: l.deck.textSources } };
     const ds = await lint(g, options);
     expect(ds.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
-    const build = ds.filter((d) => d.rule === "json/build");
+    const build = ds.filter((d) => d.rule === "build/warning");
     expect(build).toHaveLength(1);
     expect(build[0]!.where).toBe(l.deck.warningSources[0]!.where!);
     expect(build[0]!.sourcePage).toBe(1);
     expect(ds.some((d) => d.rule === "google/edited-text" && d.objectId === e.objectId)).toBe(true);
-    expect((await lint(g, { ...options, specLocs: undefined })).filter((d) => d.rule === "json/build")).toHaveLength(2);
+    expect((await lint(g, { ...options, specLocs: undefined })).filter((d) => d.rule === "build/warning")).toHaveLength(2);
     const shared = Object.fromEntries(Object.keys(l.deck.specLocs).map((id) => [id, "shared"]));
     const warnings = l.deck.warningSources.map((w) => ({ ...w, where: "shared" }));
-    expect((await lint(g, { ...options, specLocs: shared, warnings })).filter((d) => d.rule === "json/build")).toHaveLength(2);
+    expect((await lint(g, { ...options, specLocs: shared, warnings })).filter((d) => d.rule === "build/warning")).toHaveLength(2);
   });
 
   test("layout/orphan-line: 英単語内の自動改行で空白を足さず、組版警告とまとめる", async () => {
@@ -697,10 +697,10 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(l.deck.warningSources.some((w) => w.message.includes("ABCDEFGHIJKLM"))).toBe(true);
     const ds = await lint(p, { metrics, warnings: l.deck.warningSources, specLocs: l.deck.specLocs,
       textSource: { deck: p, paragraphs: l.deck.textSources } });
-    for (const diagnostics of [ds, await sceneDiagnostics(l, metrics, "© Example")]) {
+    for (const diagnostics of [ds, (await sceneDiagnostics(l, metrics, "© Example")).diagnostics]) {
       expect(diagnostics.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
       expect(diagnostics.some((d) => d.rule === "layout/orphan-line" && d.message.includes("最終行「LM」"))).toBe(true);
-      expect(diagnostics.filter((d) => d.rule === "json/build")).toEqual([]);
+      expect(diagnostics.filter((d) => d.rule === "build/warning")).toEqual([]);
     }
   });
 
@@ -792,7 +792,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect((await lint(p)).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
   });
 
-  test("json/takeaway-repeat と json/takeaway-overuse: 言い直しと多すぎを検出する", async () => {
+  test("structure/takeaway-repeat と structure/takeaway-overuse: 言い直しと多すぎを検出する", async () => {
     const cover = { type: "cover", kicker: "見本", title: "表紙" };
     const repeat = {
       type: "page", title: "夜間の処理時間を 3 分の 1 に短縮した",
@@ -805,7 +805,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       takeaway: "印のあるカードは、見出しと本文を印の横にそろえる",
     };
     const dsRepeat = await check([cover, repeat, distinct]);
-    const reps = dsRepeat.filter((d) => d.rule === "json/takeaway-repeat");
+    const reps = dsRepeat.filter((d) => d.rule === "structure/takeaway-repeat");
     expect(reps.map((d) => d.page)).toEqual([2]);
     expect(reps[0]!.where).toContain(".takeaway");
 
@@ -815,9 +815,9 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       ...(withTakeaway ? { takeaway: `別の角度から見た結論 ${n}` } : {}),
     });
     const many = [cover, ...[1, 2, 3, 4, 5].map((n) => mkBody(n, true)), mkBody(6, false)];
-    expect((await check(many)).filter((d) => d.rule === "json/takeaway-overuse")).toHaveLength(1);
+    expect((await check(many)).filter((d) => d.rule === "structure/takeaway-overuse")).toHaveLength(1);
     const moderate = [cover, ...[1, 2, 3, 4].map((n) => mkBody(n, true)), mkBody(5, false), mkBody(6, false)];
-    expect((await check(moderate)).filter((d) => d.rule === "json/takeaway-overuse")).toEqual([]);
+    expect((await check(moderate)).filter((d) => d.rule === "structure/takeaway-overuse")).toEqual([]);
   });
 
   test("結論バンドは元の部品で識別し、本文下部の INVERSE カードや出典不明の帯と取り違えない", async () => {
@@ -827,7 +827,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const pages = [card, card, card, card, card, card];
     const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
     const p = presentationOf(l);
-    const takeaway = (ds: Diagnostic[]) => ds.filter((d) => d.rule.startsWith("json/takeaway-"));
+    const takeaway = (ds: Diagnostic[]) => ds.filter((d) => d.rule.startsWith("structure/takeaway-"));
     expect(takeaway(await lint(p, { specLocs: l.deck.specLocs }))).toEqual([]);
     expect(takeaway(await lint(p))).toEqual([]);
     expect((await lint(p, { specLocs: l.deck.specLocs })).some((d) => d.rule === "layout/monotone-pages")).toBe(true);
@@ -835,7 +835,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const local = presentationOf(band);
     expect(takeaway(await lint(local))).toEqual([]);
     expect(takeaway(await lint(local, { specLocs: band.deck.specLocs }))).toHaveLength(1);
-    expect((await sceneDiagnostics(band, [], "© Example")).some((d) => d.rule === "json/takeaway-repeat")).toBe(true);
+    expect(((await sceneDiagnostics(band, [], "© Example")).diagnostics).some((d) => d.rule === "structure/takeaway-repeat")).toBe(true);
     const [, hashes] = pagesOf(band.deck, band.requests);
     const google = JSON.parse(JSON.stringify(local).replaceAll(band.deck.run, "remote"));
     google.slides[0].objectId += `h${hashes[band.deck.slides[0]!]}`;
@@ -845,7 +845,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(takeaway(await lint(google, options))).toEqual([]);
   });
 
-  test("json/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {
+  test("layout/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {
     const dense = {
       type: "page", title: "文字を詰め込んだページ",
       body: [{
@@ -854,13 +854,13 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       }],
     };
     const dsDense = await check([dense]);
-    expect(dsDense.filter((d) => d.rule === "json/body-chars")).toHaveLength(1);
+    expect(dsDense.filter((d) => d.rule === "layout/body-chars")).toHaveLength(1);
     expect(dsDense.filter((d) => d.rule === "layout/body-lines")).toEqual([]);
 
     const codeOnly = {
       type: "page", title: "コードのページ",
       body: [{ type: "code", code: "const value = 1234567890;\n".repeat(18) }],
     };
-    expect((await check([codeOnly])).filter((d) => d.rule === "json/body-chars")).toEqual([]);
+    expect((await check([codeOnly])).filter((d) => d.rule === "layout/body-chars")).toEqual([]);
   });
 });

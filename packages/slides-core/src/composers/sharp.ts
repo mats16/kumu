@@ -7,7 +7,7 @@ const rectIfFilled = (e: ElementJson): ElementJson => (e.backgroundColor && !e.s
 
 export const sharp: Composer = {
   name: "sharp",
-  quiet: ["slides-visual-018"],
+  quiet: ["square-box"],
   components: {
     card: { expand: rect },
     tag: { expand: rect },

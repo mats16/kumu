@@ -1,4 +1,4 @@
-// Google に渡す行の切れ目の \v（breaks.ts）と、行がそろうと確かめていない形の警告（lint の layout/wrap-unverified）
+// Google に渡す行の切れ目の \v（breaks.ts）と、行がそろうと確かめていない形の警告（lint の wrap-unverified）
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,7 +102,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     }
   });
 
-  test("Google で確かめていない書体の折り返した行は、layout/wrap-unverified を出す。書体のファイルで測らなければ出さない", async () => {
+  test("Google で確かめていない書体の折り返した行は、wrap-unverified を出す。書体のファイルで測らなければ出さない", async () => {
     const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "書体", body: [{ type: "text", text: "Tableau, AWS, and Azure keep data in the lakehouse while governance stays with the team", w: 3 }] }, B);
     // 同じ書体のファイルを別の名前で渡し、行は同じまま書体の名前だけを替える
     const as = (font: string) => [JSON.parse(JSON.stringify(presentationOf(l)).replaceAll('"Noto Sans JP"', JSON.stringify(font))), fontMetrics(fonts.map((f) => ({ ...f, family: f.family === "Noto Sans JP" ? font : f.family })))] as const;
@@ -122,7 +122,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     expect(await rules("Other Face", false)).toEqual([]);
   });
 
-  test("折り返しも明示の改行もない 1 字が枠より広いときも、layout/wrap-unverified を出す", async () => {
+  test("折り返しも明示の改行もない 1 字が枠より広いときも、wrap-unverified を出す", async () => {
     const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "字", body: [] }, B);
     const p = presentationOf(l) as Presentation;
     p.slides![0]!.pageElements!.push({ objectId: "wide", size: { width: { magnitude: 20, unit: "PT" }, height: { magnitude: 100, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
@@ -131,7 +131,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     expect(ds.filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message)).toEqual([expect.stringContaining("枠より広い")]);
   });
 
-  test("表のセルも、確かめていない書体・どの書体にもない字・代わりの書体で描く字を、改行を入れる前も後も layout/wrap-unverified で知らせる", async () => {
+  test("表のセルも、確かめていない書体・どの書体にもない字・代わりの書体で描く字を、改行を入れる前も後も wrap-unverified で知らせる", async () => {
     for (const [font, text, reason] of [["Other Face", "Tableau, AWS, and Azure keep data in the lakehouse while governance stays with the team", "書体 Other Face の行"], ["Noto Sans JP", "😀".repeat(40), "字幅を見積もっている"], ["Cascadia Mono", "和文の見本".repeat(12), "ほかの書体"]]) {
       const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "表", body: [{ type: "table", rows: [["項目", "値"], ["a", text]] }] }, B);
       const metrics = fontMetrics(fonts.map((f) => ({ ...f, family: f.family === "Noto Sans JP" && font === "Other Face" ? font : f.family })));

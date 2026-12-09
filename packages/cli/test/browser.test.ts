@@ -99,7 +99,7 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
   // 渡していないファイルはホストから読まず、形の誤りとして返す
   const miss = await web.compileDeck(JSON.parse(readFileSync(deck, "utf8")), o);
   expect(miss.scene).toBeNull();
-  expect(miss.diagnostics).toMatchObject([{ rule: "json/spec", severity: "error", file: "/cover.json", path: "" }]);
+  expect(miss.diagnostics).toMatchObject([{ rule: "build/spec-error", severity: "error", file: "/cover.json", path: "" }]);
 
   const source = "/kumu-source/page.json";
   for (const compile of [web.compileDeck, compileDeck]) for (const ref of ["/kumu-source/chapters/../page.json", "/kumu-source//./page.json"]) {
@@ -219,7 +219,7 @@ test("先頭の JSON・参照したページ・テーマが壊れていても、
   for (const text of ["{", "null", "42", '"文字列"']) {
     const c = await compileDeck("bad.json", { ...B, files: { "bad.json": text } });
     expect(c.scene).toBeNull();
-    expect(c.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve("bad.json"), path: "" }]);
+    expect(c.diagnostics).toMatchObject([{ rule: "build/spec-error", file: resolve("bad.json"), path: "" }]);
   }
   const badOptions: Partial<CompileOptions>[] = [
     { themeName: "bad", themeDirs: ["."], files: { "bad.json": "{" } },
@@ -251,13 +251,13 @@ test("部品のラッパーとカードの合成した文字も、展開前の J
 test("組めない部品の診断も、合成した body でなく元の JSON の場所を返す", async () => {
   const bad = { type: "text", txt: "誤り" };
   const direct = await compileDeck(bad, B);
-  expect(direct.diagnostics).toMatchObject([{ rule: "json/spec", path: "/txt" }]);
+  expect(direct.diagnostics).toMatchObject([{ rule: "build/spec-error", path: "/txt" }]);
   const array = await compileDeck([{ title: "先のページ", body: [] }, bad], B);
-  expect(array.diagnostics).toMatchObject([{ rule: "json/spec", path: "/1/txt" }]);
+  expect(array.diagnostics).toMatchObject([{ rule: "build/spec-error", path: "/1/txt" }]);
   const file = await compileDeck("bad.json", { ...B, files: { "bad.json": JSON.stringify({ apiVersion: "slides/v1", kind: "element", ...bad }) } });
-  expect(file.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve("bad.json"), path: "/txt" }]);
+  expect(file.diagnostics).toMatchObject([{ rule: "build/spec-error", file: resolve("bad.json"), path: "/txt" }]);
   const card = await compileDeck({ type: "card", items: "配列でない" }, B);
-  expect(card.diagnostics).toMatchObject([{ rule: "json/spec", path: "/items" }]);
+  expect(card.diagnostics).toMatchObject([{ rule: "build/spec-error", path: "/items" }]);
 });
 
 test("読めないファイルの名前は、JSON を読める前でも文字から推測せずに返す", async () => {
@@ -265,9 +265,9 @@ test("読めないファイルの名前は、JSON を読める前でも文字か
   for (const text of ["{", "null", "{}", '{"apiVersion":"unknown","kind":"page"}']) {
     const files = { [file]: text };
     const root = await compileDeck(file, { ...B, files });
-    expect(root.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve(file), path: "" }]);
+    expect(root.diagnostics).toMatchObject([{ rule: "build/spec-error", file: resolve(file), path: "" }]);
     const child = await compileDeck({ name: "参照", pages: [file] }, { ...B, files });
-    expect(child.diagnostics).toMatchObject([{ rule: "json/spec", file: resolve(file), path: "" }]);
+    expect(child.diagnostics).toMatchObject([{ rule: "build/spec-error", file: resolve(file), path: "" }]);
   }
   const theme = await compileDeck({ title: "本文", body: [] }, { ...B, themeName: "bad", themeDirs: ["配色（改）"], files: { "配色（改）/bad.json": "{" } });
   expect(theme.diagnostics).toMatchObject([{ file: resolve("配色（改）/bad.json"), path: "" }]);
@@ -278,11 +278,11 @@ test("場所を文中に書かない警告と同じ文の警告も、ブラウ�
   const { compileDeck: browserCompile } = await import("@kumu/slides-core/compile-deck");
   const browser = await browserCompile(input, B);
   // CLI の index.html の指摘（htmlLoaded と同じ）
-  const cli = await sceneDiagnostics(await loadDeck(input, B), [], B.copyright);
-  const build = browser.diagnostics.filter((d) => d.rule === "json/build");
+  const { diagnostics: cli } = await sceneDiagnostics(await loadDeck(input, B), [], B.copyright);
+  const build = browser.diagnostics.filter((d) => d.rule === "build/warning");
   expect(build.find((d) => d.message.startsWith("見出しを"))?.path).toBe("/title");
   expect(build.filter((d) => d.message.startsWith("表のセル")).map((d) => d.path)).toEqual(["/body/0", "/body/1"]);
-  expect(cli.filter((d) => d.rule === "json/build").map((d) => [d.where, d.path, d.file])).toEqual(build.map((d) => [d.where, d.path, d.file]));
+  expect(cli.filter((d) => d.rule === "build/warning").map((d) => [d.where, d.path, d.file])).toEqual(build.map((d) => [d.where, d.path, d.file]));
 });
 
 test("ID と画像参照の置き換えは、同じ文字列の見出し・本文・ノートを変えない", async () => {
@@ -372,7 +372,7 @@ test("1 ページを直しても、ほかのページの ID と SVG は変わら
 
   const bad = await compileDeck([before[0], { title: "二", body: [{ type: "text", txt: "x" }] }], B);
   expect(bad.scene).toBeNull();
-  expect(bad.diagnostics).toMatchObject([{ rule: "json/spec", severity: "error", where: "spec[1].body[0]（text）", path: "/1/body/0/txt" }]);
+  expect(bad.diagnostics).toMatchObject([{ rule: "build/spec-error", severity: "error", where: "spec[1].body[0]（text）", path: "/1/body/0/txt" }]);
 }, 60_000);
 
 type Od = { compileDeck: typeof import("@kumu/slides-core/compile-deck").compileDeck; createRenderer: typeof createRenderer; mountViewer: typeof mountViewer };
@@ -455,7 +455,7 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
 
   const png = [...readFileSync(join(ROOT, "fixtures/assets/gcp/bigquery.png"))];
   const test = `const violations = [];
-// Google Fonts は CSP で止まる（止まったことを layout/font-missing で返すかを見る）。ほかの違反は出さない
+// Google Fonts は CSP で止まる（止まったことを font-missing で返すかを見る）。ほかの違反は出さない
 document.addEventListener("securitypolicyviolation", (e) => { if (!e.blockedURI.startsWith("https://fonts.googleapis.com/")) violations.push(e.violatedDirective + " " + e.blockedURI); });
 const out = document.createElement("pre"); out.id = "result";
 (${run.toString()})(globalThis.od, ${JSON.stringify(png)})

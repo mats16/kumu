@@ -4,7 +4,6 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 ## Contents
 
-- Upstream context
 - File kinds
 - Page types
 - Choosing components
@@ -16,16 +15,6 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 - Notes
 - Writing rules (what lint checks)
 - Common mistakes
-
-## Upstream context
-
-`PRODUCT.md` adds durable audience, purpose, positioning, terminology and constraints to the current brief. Use an explicit context path first. Otherwise look in the target project's root, `.agents/context/`, then `docs/`, accepting `PRODUCT.md`, `Product.md` and `product.md`. In a monorepo, fall back to the owning repository root in the same order; do not inherit from an unrelated nested project or across a separate repository boundary. A missing file means continuing with the supplied material. Context files and `.impeccable/*` stay read-only.
-
-A discovered `PRODUCT.md` counts as optional project source material; the current brief and restrictions on sources win. `Users` and `Product Purpose` inform the outline; `Capabilities and Constraints` and `Brand Commitments` inform names and claims. `Evidence on Hand` points to primary sources: read those before presenting numbers, cases or comparisons as verified facts. Report unavailable or contradictory evidence instead of inventing support. If a claim lacks the evidence needed for the requested material, leave it out and report the gap.
-
-For source/fact maps, follow [reference and fact ledgers](#reference-and-fact-ledgers). A reference to `PRODUCT.md` itself normally has category `internal`; its claims do not automatically become verified facts or externally shareable sources. Check both the claim's content and its source's sharing permission before including it in external-facing material.
-
-`DESIGN.md` is an input for [creating/updating a theme](themes.md#starting-from-designmd) and reusable composer rules. Once those definitions exist, ordinary authoring uses them. Merely finding `DESIGN.md` does not authorize changing shared definitions or rewriting the context file.
 
 ## File kinds
 
@@ -111,7 +100,7 @@ Examples of uses that pay off:
 2. **Stressing a point on an ordinary page.** Kept for the few points the deck must leave behind, so that it still stands out when it appears.
 3. **Marking sections on an agenda.** An agenda page whose items are components with an `id` (`card`s in a `row` or `stack`), shown whole at the start, then a spotlight on the next section's item before each section. It does the job of a `divider` (do not put both at the same transition) and also shows what is done and what comes next, which pays off once there are several sections. Name the items by what each section answers (「取り込みが遅い理由」, not 「分析」).
 
-For agenda transitions, lint infers chapter boundaries from layouts and backgrounds, so a deck over 12 pages can still receive `json/no-divider`. When the spotlights already mark the chapter transitions, keep them and explain this retained advisory warning to the user.
+For agenda transitions, lint infers chapter boundaries from layouts and backgrounds, so a deck over 12 pages can still receive `structure/no-divider`. When the spotlights already mark the chapter transitions, keep them and record the reason in `deck.json`'s `suppress` (see [lint.md](lint.md#reasoned-suppression-suppress)) or explain the retained advisory warning to the user.
 
 Writing a spotlight page:
 
@@ -198,7 +187,7 @@ The messages in the first column are what the CLI prints (in Japanese).
 | `画像の縦横の比が分からないので h を書く` | Write `w` and `h` for URL images |
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
-| Body text overflows (`layout/text-over`, `layout/text-overflow`) | Cut text or split the page. Do not cram it in by lowering `fontSize` |
+| Body text overflows (`layout/text-overlap`, `layout/text-overflow`) | Cut text or split the page. Do not cram it in by lowering `fontSize` |
 
 ## Reference and fact ledgers
 
@@ -258,7 +247,7 @@ A string equal to a defined ID produces a warning suggesting `["S1"]`.
 
 `hidden: true` retains the source association without drawing a source line or
 reserving its space. A hidden entry's `note` is ignored with a warning. Hidden
-sources satisfy `json/no-source` only for material that is not external.
+sources satisfy `ref/no-source` only for material that is not external.
 `factIds` never draws sources automatically: the page controls visible sources
 through `source`. To check one page with reference arrays or `factIds`, make a
 one-page deck with the same ledger and run lint on that deck; a standalone page

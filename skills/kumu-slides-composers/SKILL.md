@@ -1,7 +1,7 @@
 ---
 name: kumu-slides-composers
 description: >-
-  Create or customize a reusable kumu composer.ts: change component or page defaults across decks, extend a built-in composer, or add team components such as callout and panel, including reusable composition rules derived from DESIGN.md. Type-check the module and validate a rendered specimen deck. Use for 「composer を作って」「composer.ts を直して」「sharp のままカードの字だけ大きく」「会社の callout を足したい」. Choosing or using an existing composer and editing individual decks belong to kumu-slides; brand colors, fonts and assets belong to the theme.
+  Create or customize a reusable kumu composer.ts: change component or page defaults across decks, extend a built-in composer, or add team components such as callout and panel. Type-check the module and validate a rendered specimen deck. Use for 「composer を作って」「composer.ts を直して」「sharp のままカードの字だけ大きく」「会社の callout を足したい」. Choosing or using an existing composer and editing individual decks belong to kumu-slides; brand colors, fonts and assets belong to the theme.
 ---
 
 # Composers
@@ -11,7 +11,7 @@ A **composer** assembles page JSON into built-in components and page chrome (`--
 kumu ships with two built-in composers:
 
 - `default` (the default when omitted): the standard rounded boxes, title-row kickers, and theme-slot badges.
-- `sharp`: an angular look — square boxes (`card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, `takeaway`), top-left corner kicker tabs paired with the preceding divider's chapter number (`"00"` before the first divider), and top-right corner badges. Silences `slides-visual-018`.
+- `sharp`: an angular look — square boxes (`card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, `takeaway`), top-left corner kicker tabs paired with the preceding divider's chapter number (`"00"` before the first divider), and top-right corner badges. Silences `square-box`.
 
 A custom composer (`composer.ts`) can `extends: "sharp"` (or `"default"`, or another composer) to override just a few component or page defaults and add team/company components. Because kumu runs `expand` before layout, measuring, placing, arrows, lint, and the match between Google Slides and local SVG work identically for built-in and custom composers.
 
@@ -38,7 +38,6 @@ Tell themes and composers apart by what changes:
 | Add a reusable team or company component (a callout, a titled panel, a numbered step) | `kumu-slides-composers`: a new component type with `schema` and `expand` |
 | Change this page or this deck only (「このページの箱だけ四角に」「左上に章番号を出して」 on one page) | `kumu-slides`: write the keys on those pages |
 | Brand assets: colors, fonts, template, logo (「ブランドの色にして」) | The theme (`theme` / `theme_name` / `theme_file` in deck.json). A composer does not change theme assets |
-| Create reusable definitions from `DESIGN.md` | Colors, fonts and page geometry go to the theme; reusable component/page rules go to `kumu-slides-composers`. Reuse existing definitions where they suffice |
 | Vague or missing scope (「デザインを変えて」「箱を四角にしたい」) | Ask: this page only, or every deck from now on? Do not create a composer unasked |
 | Which components exist (「使える部品を教えて」) | `kumu schema --brief` with the active composer, and `kumu-slides` `references/components.md` |
 
@@ -75,11 +74,7 @@ Copy this checklist and check off each step as you go.
 
 ### 1. Define the changes
 
-For a request to derive reusable rules from `DESIGN.md`, read the explicit path first; otherwise look in the target project root, `.agents/context/`, then `docs/` for `DESIGN.md`, `Design.md` or `design.md`. In a monorepo, fall back to the owning repository root in that order, not an unrelated project or separate repository. Missing context does not require creating it. Plain Markdown/frontmatter are both inputs; if a compact file points to `.impeccable/design.json` / `.impeccable/design-full.md`, those may supply missing details. Keep context files read-only; no Impeccable command or schema marker is required.
-
-Map colors, fonts, page geometry and rounded-box radius to the [theme](../kumu-slides/references/themes.md#starting-from-designmd); keep role names in composer output. Map reusable shape choices, component expansion and page chrome to this module. Reuse `default`, `sharp` or an existing module when it covers the request. `sharp` also moves kickers/badges and silences `slides-visual-018`; extending `default` for square boxes alone preserves the other defaults. One-page changes belong in page JSON. A request to create a common composer from `DESIGN.md` already includes that implementation; routine choices do not need another approval.
-
-For updates, compare the context with current definitions and identify affected decks before changing shared rules. Explain page-rebuild/comment-anchor effects (theme-only font/layout changes can also cause them). Preserve the handoff rules below for composer changes and forced rebuilds. Record the input path/revision (or date), implemented scope, substitutions and omissions in the asset README or handoff. Later ordinary decks reuse the validated module; they do not synchronize it from `DESIGN.md` on every run.
+When creating or updating a composer, read the project's existing `DESIGN.md` if available. Put colors, fonts and page geometry in the [theme](../kumu-slides/references/themes.md), and reusable component/page rules in the composer. Keep `DESIGN.md` unchanged. Ordinary decks reuse the validated theme and composer.
 
 Record the `name` (stable because Google decks record it), base composer in `extends`, component/page defaults to change, and each new component's type name, keys, and built-in output. Naming constraints are in [references/api.md](references/api.md). Resolve routine choices from the request and existing module; ask only about missing decisions that change scope or existing-deck behavior.
 
@@ -127,7 +122,7 @@ npx kumu render 01-defaults.json --copyright "…" --composer sharp --out defaul
 - Fix every `severity: "error"`. Errors inside an element that `expand` made point at the page's element, and say where inside it: `p2.json.body[0]（panel を書き換えた部品の items[0]）（text）.fontSize: …`.
 - Open every image. Compare `defaults-custom` with `defaults-parent`: only the intended overrides should differ. The example extends `sharp`; compare with the actual parent of your module. Use a page containing only built-in components (`01-defaults.json`); pages with added components need the custom composer.
 - A standalone page does not inherit `deck.json`'s theme or preceding divider. Check page chrome and chapter numbers in the full specimen deck. A parent comparison of those needs a built-in-only deck with the same theme and divider order.
-- If a built-in warning contradicts the composer on purpose (square boxes and `slides-visual-018`), add its id to `quiet` (extending `"sharp"` inherits `slides-visual-018` automatically). Do not silence anything else.
+- If a built-in warning contradicts the composer on purpose (square boxes and `square-box`), add its id to `quiet` (extending `"sharp"` inherits `square-box` automatically). Do not silence anything else.
 
 ### 7. Hand it over
 

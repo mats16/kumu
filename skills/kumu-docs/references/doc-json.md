@@ -18,7 +18,7 @@
 
 `cover: {"lines": ["Title", "Proposal"], "left": "Acme", "logo": "logo.png"}` adds a cover followed by a page break. It cannot be combined with `title` or `subtitle`. A subtitle needs a title. The cover logo is relative to `doc.json`; body images are relative to the Markdown file that names them. Missing paths are also searched in the `--assets` directories.
 
-The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to the copyright footer. `template`, `source`, `omit` and `skeletonOk` support template checks (below).
+The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to the copyright footer. `template`, `source`, `omit` and `skeletonOk` support template checks (below). `suppress` records reasoned `warn` exceptions (`[{"rule": "structure/no-summary", "reason": "…", "match"?: "…"}]`; `error` rules and `build/unused-suppress` cannot be suppressed). Suppressed findings remain visible in `lint` JSON (`suppressed`), `--brief`, `check`, and the HTML viewer's checks panel; pass `--no-suppress` to ignore `suppress` entries, and unused entries produce `build/unused-suppress`.
 
 ## Body
 
@@ -68,6 +68,6 @@ flowchart LR
 
 A template is a `doc.json` and its body files, containing H1 sections, example tables, `[company]` placeholders and `> <担当: …>` writer notes.
 
-- `kumu init template/doc.json --out draft` copies the manifest, body files and local images. It checks the destination files before writing: body files must stay inside the template folder, and local images must resolve from the copied Markdown file (or manifest for the cover) without relying on the original folder or `--assets`. URL images remain references. It sets a placeholder `name`, adds `template`, removes `source` and `skeletonOk`, and stops before writing if any output file already exists.
+- `kumu init template/doc.json --out draft` copies the manifest, body files and local images. It checks the destination files before writing: body files must stay inside the template folder, and local images must resolve from the copied Markdown file (or manifest for the cover) without relying on the original folder or `--assets`. URL images remain references. It sets a placeholder `name`, adds `template`, removes `source`, `skeletonOk` and `suppress`, and stops before writing if any output file already exists.
 - `kumu lint draft/doc.json --template template/doc.json` checks the cover, theme, section order, table columns and remaining placeholders. `omit` lists intentionally omitted H1 sections by their visible heading text, without markup or backslash escapes.
 - `kumu check <URL> draft/doc.json --template template/doc.json` also compares the built document. Set `source` to an original Google Docs URL for skeleton comparison; `"skeletonOk": [{"section": "Intro: Background", "reason": "History: approved"}]` records accepted differences. Both fields must be nonblank. `section` matches the complete visible heading from the built document exactly, including any soft break as `\n` in JSON; report messages may shorten long headings. `reason` explains the accepted difference and does not affect which section is approved.

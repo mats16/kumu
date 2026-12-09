@@ -14,7 +14,7 @@ import { main } from "../src/slides.ts";
 import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
 import { GoogleClient } from "@kumu/google";
 import { inspect } from "@kumu/slides-google/google/pages";
-import { deckFonts, imageResolver, toHtml } from "@kumu/slides-render/html";
+import { deckFonts, iconCacheFile, imageResolver, sceneImageRefs, toHtml } from "@kumu/slides-render/html";
 import { htmlLoaded, htmlSlides } from "@kumu/slides-google/html-deck";
 import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "@kumu/slides-render/raster";
 import { breakLines } from "@kumu/slides-google/engine";
@@ -57,32 +57,41 @@ mock.module(${JSON.stringify(join(ROOT, "packages/slides-render/src/raster.ts"))
 }));
 await import(${JSON.stringify(join(ROOT, "packages/slides-render/tools/gen_fonts.ts"))});
 `;
-  const result = Bun.spawnSync([process.execPath, "--eval", code], { cwd: ROOT });
+  const result = Bun.spawnSync([process.execPath, "--eval", code], { cwd: ROOT, env: process.env });
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr.toString()).toContain("bold-download-failed");
   expect(readFileSync(generated)).toEqual(before);
 });
-test.skipIf(!fonts.length)("書体のキャッシュだけで CLI とライブラリをオフラインで描ける", () => {
+test.skipIf(!fonts.length)("書体とアイコンのキャッシュだけで CLI とライブラリをオフラインで描ける", async () => {
   const root = join(import.meta.dir, "../../..");
   const dir = mkdtempSync(join(tmpdir(), "kumu-font-cache-"));
   try {
-    cpSync(join(root, "tmp/fonts"), join(dir, ".cache/kumu/fonts"), { recursive: true });
-    // homedir の差し替えとネット禁止を、ほかのテストに持ち込まない。
+    cpSync(join(root, "tmp/fonts"), join(dir, "cache/fonts"), { recursive: true });
+    const scene = (await loadDeck(join(root, "fixtures/parity/arch_dark.json"), { copyright: "" })).deck.scene;
+    const refs = [...sceneImageRefs(scene)];
+    expect(refs.length).toBeGreaterThan(0);
+    mkdirSync(join(dir, "cache/icons"), { recursive: true });
+    const png = readFileSync(join(root, "fixtures/compare/parity/medium/p-03.png"));
+    for (const ref of refs) writeFileSync(iconCacheFile(ref, join(dir, "cache/icons")), png);
+    // ネット禁止を、ほかのテストに持ち込まない。
     const code = `
-import { mock } from "bun:test";
-import * as os from "node:os";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-mock.module("node:os", () => ({ ...os, homedir: () => ${JSON.stringify(dir)} }));
-globalThis.fetch = async () => { throw new Error("ネット接続は禁止"); };
+let fetched = 0;
+globalThis.fetch = async () => { fetched++; throw new Error("ネット接続は禁止"); };
 const { htmlSlides } = await import(${JSON.stringify(join(root, "packages/slides-google/src/html-deck.ts"))});
 const { main } = await import(${JSON.stringify(join(root, "packages/cli/src/slides.ts"))});
 const file = ${JSON.stringify(join(root, "fixtures/parity/arch_dark.json"))};
-assert.ok((await htmlSlides(file)).includes("data:font/woff2;base64,"));
+const html = await htmlSlides(file);
+assert.ok(html.includes("data:font/woff2;base64,"));
+assert.ok(html.includes("data:image/png;base64,"));
+await main(["html", file, "--out", ${JSON.stringify(join(dir, "html"))}]);
+assert.ok(existsSync(${JSON.stringify(join(dir, "html/index.html"))}));
 await main(["render", file, "--out", ${JSON.stringify(join(dir, "render"))}, "--size", "small"]);
 assert.ok(existsSync(${JSON.stringify(join(dir, "render/p-01.webp"))}));
+assert.equal(fetched, 0);
 `;
-    const result = Bun.spawnSync([process.execPath, "--eval", code], { cwd: root });
+    const result = Bun.spawnSync([process.execPath, "--eval", code], { cwd: root, env: { ...process.env, KUMU_HOME: dir } });
     expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
   } finally {
     rmSync(dir, { recursive: true, force: true });

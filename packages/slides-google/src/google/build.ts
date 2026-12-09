@@ -1,10 +1,11 @@
 // 変わったページだけを組む build。
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
+import { iconsVerifiedPath, slidesPlacedPath, writeFileAtomic } from "@kumu/core/home";
 import { canonJson } from "@kumu/core/json";
-import { ApiError, carry, COMPOSER_KEY, composerChange, del, DRIVE, guard, lastComposer, needBrand, SLIDES, stamp, tempDir, user, type GoogleClient } from "@kumu/google";
+import { ApiError, carry, COMPOSER_KEY, composerChange, del, DRIVE, guard, lastComposer, needBrand, SLIDES, stamp, type GoogleClient } from "@kumu/google";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
 import { deckFont, themePages } from "@kumu/slides-core/theme";
 import { deckParts, numberReqs, resolved, themeDiff, themeReqs } from "./theme.ts";
@@ -93,13 +94,11 @@ export const PLAN_FIELDS = "revisionId,slides(objectId,slideProperties(notesPage
   + `pageElements(objectId,image(contentUrl,sourceUrl),elementGroup(children(objectId,image(contentUrl,sourceUrl))))),${DECK_FIELDS}`; // テーマ・差分・前のノート・前に組んだ画像を 1 回の GET で読む
 export const IMG_SHA = /i([0-9a-f]{12})$/; // build が手元の画像の ID の末尾に付ける、画像の中身のハッシュ
 
-/** この機械の build が入れた手元の画像（ID → createImage に渡した URL）。組んだあとに点検する道具（ai-desktools の check_slides.py）も読む。 */
-export const placedPath = (pid: string): string => `/tmp/slides_${pid.slice(0, 8)}/images.json`;
-
 export function readPlaced(pid: string): Record<string, string> {
+  const file = slidesPlacedPath(pid);
   let d: any;
   try {
-    d = JSON.parse(readFileSync(placedPath(pid), "utf8"));
+    d = JSON.parse(readFileSync(file, "utf8"));
   } catch {
     return {};
   }
@@ -107,11 +106,7 @@ export function readPlaced(pid: string): Record<string, string> {
 }
 
 export function writePlaced(pid: string, images: Record<string, string>): void {
-  const f = placedPath(pid);
-  mkdirSync(dirname(f), { recursive: true });
-  const tmp = `${f}.${process.pid}`;
-  writeFileSync(tmp, JSON.stringify({ pid, images }));
-  renameSync(tmp, f);
+  writeFileAtomic(slidesPlacedPath(pid), JSON.stringify({ pid, images }));
 }
 
 /** ページの要素（群の中は 1 段）。 */
@@ -281,12 +276,9 @@ export async function warm(requests: readonly Req[], get: ((u: string) => Promis
   return urls;
 }
 
-/** あると確かめた Iconify の名前（1 行に 1 つ）。組み直すたびに問い合わせない（ai-desktools の build_slides.py と同じファイルを分け合う） */
-const ICONS_CACHE_FILE = join(tempDir(), `slides_iconify_ok_${user()}`);
-
 /** [slides-component-004] Iconify のアイコンの名前があるかを、名前ごとに 1 回だけ HEADING で確かめる（間違いは、組むときに Slides API の「画像を取れない」としか出ない）。
  * 404 なら止める。ほかの失敗（回線・5xx）は警告だけにして組む（Slides API が取れなければ、そこで止まる）。 */
-export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<string> | undefined, client: GoogleClient, iconsCacheFile = ICONS_CACHE_FILE): Promise<Set<string>> {
+export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<string> | undefined, client: GoogleClient, iconsCacheFile = iconsVerifiedPath()): Promise<Set<string>> {
   const unique = new Set(names);
   let ok: Set<string>;
   try {
@@ -305,6 +297,7 @@ export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<s
     if (status === 404) throw new KumuError(`アイコンがない: ${name}。名前は https://icon-sets.iconify.design/ で探す`);
     if (typeof status === "number" && status < 400) {
       try {
+        mkdirSync(dirname(iconsCacheFile), { recursive: true });
         appendFileSync(iconsCacheFile, name + "\n");
       } catch { /* 書けなければ、次の回も問い合わせるだけ */ }
     } else client.err(`警告: アイコンの名前を確かめられなかった: ${name}（${status}）。組むときに Slides API が取れなければ止まる`);
@@ -418,8 +411,6 @@ export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Prom
     if (x.themed.length || x.numbered.length) {
       await write([...(x.themed.length ? themeReqs(theme![0], theme![1], ...deckParts(x.p)) : []), ...x.numbered]);
       if (!force) await record(); // 自分の書き込みのリビジョンを残す（このあとページを組めずに止まっても、次の build が取り違えない）
-      const shots = `/tmp/slides_${pid.slice(0, 8)}/shots.json`; // ID の変わらないページも色が替わるので、check が前の画像を使わずに全ページを取る
-      if (existsSync(shots)) rmSync(shots);
       client.err(`テーマ ${theme![0]} のファイルの値（${[...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])].join("・")}）を、デッキのマスターに書いた`);
     }
     if (carried) {
@@ -492,11 +483,7 @@ export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Prom
       if ((e as { code?: unknown }).code === undefined) throw e; // ファイルのエラーだけを飲む
     }
   }
-  const d = `/tmp/slides_${pid.slice(0, 8)}`; // 組み直したページを、組んだあとに点検する道具（ai-desktools の check_slides.py）に渡す
-  mkdirSync(d, { recursive: true });
   const url = `https://docs.google.com/presentation/d/${pid}/edit`;
-  writeFileSync(`${d}/changed.json`, JSON.stringify({ url, by: "build", slides: deck.slides.length,
-    pages: deck.slides.flatMap((s, k) => (s in keep ? [] : [{ page: k + 1, objectId: ids[s] }])) }, null, 1));
   const out: BuildResult = { presentationId: pid, url, slides: deck.slides.length, rebuilt: x.rebuilt,
     frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])), removed: old.length, requests: send.length + nreqs.length,
     notes_rewritten: renoted, warnings: deck.warnings.length };

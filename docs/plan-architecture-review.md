@@ -208,7 +208,7 @@ Step 1 で合わせて直す旧表記：
 | # | 判断事項 | 対象箇所 | 確認すべきポイント |
 |---|---|---|---|
 | **D1** | **`themeFromDeck` の公開 API 扱いと `slides-core/theme.ts` 残部（`themePages`・`scheme`・`deckFont` 等）の移設**（旧 Step 2c） | `packages/slides-core/src/theme.ts`, `layout/compile-scene.ts` | `@mats16/kumu/compile` の `CompileOptions` から `themeFromDeck` を外してよいか。`createThemeContext` を `themeSlots(t)` 直接参照へ作り直し、`themeName` と検証規則（`checkInlineTheme` との兼ね合い）をどう保つべきか |
-| **D2** | **`ai-desktools` と共有するキャッシュ・配置パスの廃止**（A7） | `packages/slides-google/src/google/build.ts:107,293` (`placedPath`, `iconsOk`) | `ai-desktools` の `check_slides.py`・`build_slides.py` とのファイル共有（`/tmp/slides_*`・`slides_iconify_ok_*`）を終了し、kumu 独自の `tempDir()` 配下へ移してよいか |
+| **D2（#137 で実装済み）** | **`ai-desktools` と共有するキャッシュ・配置パスの廃止**（A7） | `packages/slides-google/src/google/build.ts:107,293` (`placedPath`, `iconsOk`) | `ai-desktools` の `check_slides.py`・`build_slides.py` とのファイル共有（`/tmp/slides_*`・`slides_iconify_ok_*`）を終了し、`KUMU_HOME` 配下へ集約し、`changed.json`・`shots.json` と `tempDir()`・`user()` を廃止（[設計](plan-kumu-home.md)） |
 | **D3** | **Docs の `--theme-file` → `--theme-dir` 統一と CLI パーサー整理**（A8） | `packages/cli/src/docs.ts`, `slides.ts:151`, `cli.ts`, `skills/kumu-docs/` | Slides（#123）に合わせて Docs の CLI オプションと `doc.json` テーマ指定を破壊的に統一するか |
 | **D4** | **`@kumu/slides-render` の改名**（A8） | `packages/slides-render/` および全ワークスペースの import | Slides / Docs 共通レンダラの実態に合わせて `@kumu/render`（または `@kumu/scene-render`）へ改名するか |
 | **D5** | **`legacyFooter` 分岐と `compile-deck.ts:51` shortcut の扱い**（A6） | `packages/slides-google/src/lint.ts:371,449`, `packages/slides-core/src/compile-deck.ts:51` | `layouts.test.ts:143, 388` が `layoutDefs` なしで `lint(p)` を呼ぶ意図を残すべきか。`compile-deck.ts:51` の `where` 表記変更（`fixtures/lint/expected/` の差分）を許容するか |

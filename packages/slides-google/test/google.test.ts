@@ -3,10 +3,11 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { dirname, join } from "node:path";
+import { slidesPlacedPath, thumbnailsPacePath } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
-import { ApiError, composerChange, DRIVE, fileId, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, THUMB_LOG, TIMEOUT, UPLOAD, user, windowEnd, type FetchInit } from "@kumu/google";
-import { type BuildDeck, type ChosenDeps, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, placedPath, readPlaced, warm, writePlaced } from "../src/google/build.ts";
+import { ApiError, composerChange, DRIVE, fileId, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
+import { type BuildDeck, type ChosenDeps, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, checkIcons, readPlaced, warm, writePlaced } from "../src/google/build.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
 import { fixLines } from "../src/html-deck.ts";
@@ -202,8 +203,13 @@ describe("gapi", () => {
       writeFileSync(log, "x 1.5.6"); // 壊れた中身は読み飛ばす
       await client.pace(log, 3, 0.75);
       expect(client.paced.length).toBe(1);
-      await client.pace(join(d, "no", "such"), 3); // 書けないところでも止まらない
-      expect(basename(THUMB_LOG)).toBe(`gapi_thumbnails_${user()}`); // Python と同じファイルの名前
+      const fresh = join(d, "state", "thumbnails-pace");
+      for (let i = 0; i < 4; i++) await client.pace(fresh, 3, 0.75);
+      expect(existsSync(fresh)).toBe(true);
+      expect(client.paced).toEqual([0.25, 0.75]);
+      await client.pace(join(fresh, "blocked"), 3); // 親がファイルで書けなくても止まらない
+      expect(new GoogleClient().thumbsLog).toBe(thumbnailsPacePath());
+      expect(new GoogleClient({ thumbsLog: fresh }).thumbsLog).toBe(fresh);
     } finally {
       rmSync(d, { recursive: true, force: true });
     }
@@ -383,10 +389,10 @@ class FakeGoogle {
   client = new GoogleClient({ token: "t", err: () => {}, fetch: (url, init) => this.fetch(url, init) });
 }
 
-const PID = "tsgoogle01"; // /tmp/slides_tsgoogle（Python の selftest の x * 10 と分ける）
+const PID = `tsgoogle-${process.pid}`;
 const pptx = (g: FakeGoogle) => (paths: string[]) => { g.made.push(paths); return new Uint8Array([1]); };
 const run = (g: FakeGoogle, d: BuildDeck, o: Omit<Parameters<typeof build>[2], "client"> = {}) => build(PID, d, { make: pptx(g), client: g.client, ...o });
-afterAll(() => rmSync(`/tmp/slides_${PID.slice(0, 8)}`, { recursive: true, force: true }));
+afterAll(() => rmSync(dirname(slidesPlacedPath(PID)), { recursive: true, force: true }));
 
 describe("pages_of", () => {
   const make = (lead: string) => (d: FakeDeck) => {
@@ -481,7 +487,7 @@ describe("build", () => {
 
   test("手元の画像: 前に入れた URL と今の sourceUrl が同じ要素だけ、その contentUrl を使って運ばない", async () => {
     const t = mkdtempSync(join(tmpdir(), "build_"));
-    const saved = existsSync(placedPath(PID)) ? readFileSync(placedPath(PID)) : null;
+    const saved = existsSync(slidesPlacedPath(PID)) ? readFileSync(slidesPlacedPath(PID)) : null;
     try {
       const img = join(t, "x.png");
       writeFileSync(img, "png");
@@ -518,21 +524,21 @@ describe("build", () => {
       expect(await fails(() => run(g, deck()))).toBeInstanceOf(ApiError);
       expect(g.made.length).toBe(0);
       // 記録を書けなくても、組んだリビジョンは残す（次の build が画面での修正と取り違えない）
-      rmSync(placedPath(PID), { force: true });
-      mkdirSync(join(placedPath(PID), "x"), { recursive: true }); // 記録のファイルの場所がフォルダ（書けない）
+      rmSync(slidesPlacedPath(PID), { force: true });
+      mkdirSync(join(slidesPlacedPath(PID), "x"), { recursive: true }); // 記録のファイルの場所がフォルダ（書けない）
       g.stamps.length = 0;
       await run(g, deck());
       expect(g.stamps.length).toBe(1);
     } finally {
-      rmSync(placedPath(PID), { recursive: true, force: true });
-      if (saved) writeFileSync(placedPath(PID), saved);
+      rmSync(slidesPlacedPath(PID), { recursive: true, force: true });
+      if (saved) writeFileSync(slidesPlacedPath(PID), saved);
       rmSync(t, { recursive: true, force: true });
     }
   });
 
   test("fit: cover の画像: ID のハッシュは本物の画像と枠の比、記録は置き換えた URL。同じ比なら使い回し、仮の画像は毎回運ぶ。置き換えの URL が読めなければ 1 回だけ運び直す", async () => {
     const t = mkdtempSync(join(tmpdir(), "build_"));
-    const saved = existsSync(placedPath(PID)) ? readFileSync(placedPath(PID)) : null;
+    const saved = existsSync(slidesPlacedPath(PID)) ? readFileSync(slidesPlacedPath(PID)) : null;
     try {
       const img = join(t, "photo.png"), wide = join(t, "4096x2304.png"), tall = join(t, "2304x4096.png");
       writeFileSync(img, "photo");
@@ -582,8 +588,8 @@ describe("build", () => {
       expect(ids()[0]).not.toMatch(/i[0-9a-f]{12}$/);
       expect(readPlaced(PID)).toEqual({});
     } finally {
-      rmSync(placedPath(PID), { recursive: true, force: true });
-      if (saved) writeFileSync(placedPath(PID), saved);
+      rmSync(slidesPlacedPath(PID), { recursive: true, force: true });
+      if (saved) writeFileSync(slidesPlacedPath(PID), saved);
       rmSync(t, { recursive: true, force: true });
     }
   });
@@ -633,7 +639,6 @@ describe("build", () => {
     expect(g.live).toEqual([made[0]!, ...nw]); // 2 枚目と、そこへリンクする 3 枚目を作り直し、古い 2 枚を消す
     expect(g.sent[0]!.find((r) => r.updateTextStyle?.style?.link)!.updateTextStyle.style.link).toEqual({ pageObjectId: nw[0] });
     expect(g.sent[0]!.some((r) => JSON.stringify(r).includes(made[0]!))).toBe(false); // 1 枚目には触らない
-    expect(JSON.parse(readFileSync(`/tmp/slides_${PID.slice(0, 8)}/changed.json`, "utf8")).pages).toEqual([{ page: 2, objectId: nw[0] }, { page: 3, objectId: nw[1] }]);
     g.clear();
     await run(g, deckOf(make("別のリード"))); // 変えていない
     expect(g.sent).toEqual([]); // ノートも書かない
@@ -779,12 +784,9 @@ describe("build", () => {
     // テーマを書いたあとでページを組めずに止まっても、次の build が自分の書き込みを画面での修正と取り違えない（書いたすぐあとにリビジョンを残す）
     g.stamps.length = 0;
     g.failBatch = (reqs) => !reqs.some((r) => r.updatePageProperties?.objectId === "M");
-    mkdirSync(`/tmp/slides_${PID.slice(0, 8)}`, { recursive: true });
-    writeFileSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`, "[]"); // 前に取った画像の記録
     expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000", font: "M PLUS 2" }] }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
     expect(g.stamps.length).toBe(1);
-    expect(existsSync(`/tmp/slides_${PID.slice(0, 8)}/shots.json`)).toBe(false); // マスターを書いたら、次の check は全ページを取る
     const e = await fails(async () => chosen(["p2.json"], deckOf((x) => { x.page("pages.py の"); }), null, deps));
     expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toContain("ページに名前のあるデッキだけ");
@@ -904,4 +906,26 @@ test("theme・ページ・ノートの書き込みはリビジョンを引き継
   };
   await expect(run(h, deck)).rejects.toThrow("共同編集");
   expect(h.stamps.length).toBe(0);
+});
+
+
+test("アイコン確認は親フォルダを作り、2 回目は HEAD せず、保存できなくても続ける", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-verified-"));
+  let heads = 0;
+  const client = new GoogleClient({ fetch: async (_url, init) => {
+    expect(init.method).toBe("HEAD");
+    heads++;
+    return new Response("", { status: 200 });
+  } });
+  try {
+    const file = join(dir, "nested", "icons", "verified.txt");
+    await checkIcons(["tabler:database"], undefined, client, file);
+    expect(readFileSync(file, "utf8")).toBe("tabler:database\n");
+    await checkIcons(["tabler:database"], undefined, client, file);
+    expect(heads).toBe(1);
+    await checkIcons(["tabler:database"], undefined, client, join(file, "blocked"));
+    expect(heads).toBe(2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

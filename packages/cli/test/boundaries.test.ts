@@ -19,7 +19,7 @@ const ALLOWED: Record<string, readonly string[]> = {
 
 const browserSource = (pkg: string, file: string): boolean =>
   pkg === "slides-core" || pkg === "docs-core"
-  || pkg === "core" && !["fs-node.ts", "subset.ts"].includes(file)
+  || pkg === "core" && !["fs-node.ts", "subset.ts", "home.ts"].includes(file)
   || pkg === "slides-render" && ["viewer.ts", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
 
 const walk = (dir: string): string[] =>
@@ -43,6 +43,9 @@ test("src・test・tools の内部依存が許可 DAG に収まり、ブラウ�
         const source = relative(join(pkgDir, "src"), file);
         if (spec.startsWith("node:") && !source.startsWith("..") && browserSource(pkg, source))
           violations.push(`${relative(PACKAGES, file)}: ブラウザー層は node: を読めない`);
+        if (!source.startsWith("..") && browserSource(pkg, source)
+          && (spec === "@kumu/core/home" || spec.startsWith(".") && resolve(dirname(file), spec) === join(PACKAGES, "core/src/home.ts")))
+          violations.push(`${relative(PACKAGES, file)}: ブラウザー層は Node 専用の home.ts を読めない`);
         if (spec.startsWith(".")) {
           const target = resolve(dirname(file), spec);
           const rel = relative(pkgDir, target), top = relative(join(PACKAGES, ".."), target);

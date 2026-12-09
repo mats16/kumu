@@ -2,8 +2,9 @@
 // スクリプトとスタイルはハッシュで CSP に載せるので、'unsafe-inline' なしで動く。
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { iconsCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { extname, join } from "node:path";
+import { crc32 } from "node:zlib";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
 import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
 import type { VirtualFS } from "@kumu/core/fs";
@@ -17,11 +18,15 @@ const SUBSET = /^Noto (Sans|Serif)( |$)/;
 const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
 
 /** SceneDeck 内の画像参照（ローカルファイル・URL）および Iconify URL を収集する。 */
-export function sceneImageRefs(deck: SceneDeck): Set<string> {
-  const out = new Set<string>();
+function sceneImages(deck: SceneDeck): { refs: Set<string>; icons: Set<string> } {
+  const out = new Set<string>(), icons = new Set<string>();
   const walk = (node: SceneNode): void => {
     if (node.kind === "image") out.add(node.ref);
-    else if (node.kind === "icon") out.add(iconify(node.name, node.color.hex));
+    else if (node.kind === "icon") {
+      const url = iconify(node.name, node.color.hex);
+      out.add(url);
+      icons.add(url);
+    }
     else if (node.kind === "group") for (const c of node.children) walk(c);
   };
   for (const p of deck.pages) {
@@ -29,7 +34,11 @@ export function sceneImageRefs(deck: SceneDeck): Set<string> {
     for (const n of p.nodes) walk(n);
     for (const n of p.overlayNodes ?? []) walk(n);
   }
-  return out;
+  return { refs: out, icons };
+}
+
+export function sceneImageRefs(deck: SceneDeck): Set<string> {
+  return sceneImages(deck).refs;
 }
 
 /** SceneDeck を 1 ファイルの index.html にする。 */
@@ -65,14 +74,53 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
 
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml" };
 
+/** URL 全体のハッシュにして、名前・色・解像度を別々に保存する。 */
+export function iconCacheFile(url: string, dir = iconsCacheDir()): string {
+  return join(dir, createHash("sha256").update(url).digest("hex") + ".png");
+}
+
+// HTTP 応答自体が途中で切れた場合もあるので、原子書き込みだけでなくチャンクの終端と CRC も確かめる。
+function completePng(data: Buffer): boolean {
+  if (data.length < 33 || !data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return false;
+  if (data.readUInt32BE(8) !== 13 || data.toString("ascii", 12, 16) !== "IHDR" || !data.readUInt32BE(16) || !data.readUInt32BE(20)) return false;
+  let pixels = false;
+  for (let at = 8; at + 12 <= data.length;) {
+    const n = data.readUInt32BE(at), end = at + 12 + n;
+    if (end > data.length || crc32(data.subarray(at + 4, end - 4)) !== data.readUInt32BE(end - 4)) return false;
+    const type = data.toString("ascii", at + 4, at + 8);
+    if (type === "IDAT" && n > 0) pixels = true;
+    if (type === "IEND") return n === 0 && pixels && end === data.length;
+    at = end;
+  }
+  return false;
+}
+
 /** SceneDeck が参照するローカル画像と URL（Iconify PNG 含む）を data: URL に解決する。 */
-export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch): Promise<ResolveImage> {
+export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch, options: { iconsDir?: string | null } = {}): Promise<ResolveImage> {
   const map = new Map<string, string>();
-  await Promise.all([...sceneImageRefs(deck)].map(async (ref) => {
+  const { refs, icons } = sceneImages(deck);
+  const dir = options.iconsDir === undefined ? iconsCacheDir() : options.iconsDir;
+  await Promise.all([...refs].map(async (ref) => {
     try {
       if (/^https?:\/\//.test(ref)) {
+        const file = dir !== null && icons.has(ref) ? iconCacheFile(ref, dir) : undefined;
+        if (file) {
+          try {
+            const data = readFileSync(file);
+            if (completePng(data)) {
+              map.set(ref, `data:image/png;base64,${data.toString("base64")}`);
+              return;
+            }
+          } catch { /* なければ取得し、書き込めなくても描く */ }
+        }
         const r = await fetchImage(ref, { signal: AbortSignal.timeout(10_000) });
-        if (r.ok) map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`);
+        if (r.ok) {
+          const data = Buffer.from(await r.arrayBuffer());
+          map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${data.toString("base64")}`);
+          if (file && completePng(data)) {
+            try { writeFileAtomic(file, data); } catch { /* キャッシュが書けなくても取得済みの画像で描く */ }
+          }
+        }
       } else {
         const data = fs.readBytes(ref);
         map.set(ref, `data:${MIME[extname(ref).toLowerCase()] ?? "image/png"};base64,${Buffer.from(data).toString("base64")}`);
@@ -83,8 +131,6 @@ export async function imageResolver(deck: SceneDeck, fs: Pick<VirtualFS, "readBy
   }));
   return (u) => map.get(u) ?? null;
 }
-
-export const FONTS_DIR = join(homedir(), ".cache", "kumu", "fonts");
 
 /** デッキが使う書体をそろえる（dir に置き、なければ Google Fonts から取る） */
 export function deckFonts(dir: string, deck: SceneDeck, selection?: number[]): Promise<FontFile[]> {

@@ -172,7 +172,7 @@ for (const source of ["path", "directory"] as const) test(`serve „ÅØ ${source} „
   writeFileSync(imageFile, readFileSync(join(ROOT, "fixtures/parity/img/wide.png")));
   write(file, deck(source === "path" ? { theme_file: `../shared-${source}/acme.json` } : { theme_name: "acme" }));
   const child = Bun.spawn([process.execPath, join(ROOT, "packages/cli/src/cli.ts"), "serve", file, "--no-open", "--port", "0", "--fonts", fonts,
-    ...(source === "directory" ? ["--theme-dir", shared] : [])], { stdout: "pipe", stderr: "pipe" });
+    ...(source === "directory" ? ["--theme-dir", shared] : [])], { env: process.env, stdout: "pipe", stderr: "pipe" });
   try {
     const reader = child.stderr.getReader();
     let log = "", url = "";

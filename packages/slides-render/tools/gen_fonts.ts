@@ -1,10 +1,10 @@
 // テーマの font・mono に書ける書体の表（packages/core/src/fonts.gen.ts）を、Google Fonts の TTF から作る。
 // 書体を足すときは TEXT か MONO に名前を足して回す（bun packages/slides-render/tools/gen_fonts.ts）。
+import { fontsCacheDir } from "@kumu/core/home";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cmap, readFont, sfnt, type Metrics } from "@kumu/core/font";
 import { roundHalfEven } from "@kumu/core/py";
-import { FONTS_DIR } from "../src/html.ts";
 import { fetchFonts } from "../src/raster.ts";
 
 /** 本文の書体。和文を描けるかは書体のファイルから決める（描けない書体は、和文が Google の代わりのゴシックになる） */
@@ -18,7 +18,7 @@ const KANA = [[0x3041, 0x3093], [0x30a1, 0x30f6]];
 // 700 のない書体は実在する太さで測る。取得失敗を「太字なし」と誤認しない。
 const BOLD_WEIGHT: Record<string, number> = { "Klee One": 400, "Kosugi Maru": 400, "Sawarabi Gothic": 400 };
 const metrics = async (f: string, w: number): Promise<[Metrics, Uint8Array]> => {
-  const [file] = await fetchFonts(FONTS_DIR, [f], [w]);
+  const [file] = await fetchFonts(fontsCacheDir(), [f], [w]);
   return [readFont(file!.data, f, w), file!.data];
 };
 const widths = (m: Metrics, f: string) => ASCII.map((c) => {

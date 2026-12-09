@@ -57,7 +57,7 @@ const c = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke",
 assert.ok(createRenderer().renderPage(c.scene, 0).svg.includes('data-kumu-id="p1"'));
 const missing = await compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" });
 assert.equal(missing.scene, null);
-assert.equal(missing.diagnostics[0].rule, "json/spec");
+assert.equal(missing.diagnostics[0].rule, "build/spec-error");
 // composer は呼ぶ側でその場で渡す（組み込みの sharp も名前で選べる）
 const composer = defineComposer({ name: "smoke", extends: "sharp", components: { callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, backgroundColor: "PANEL" }) } } });
 const d = await compileDeck({ title: "composer", body: [{ type: "callout", text: "Node smoke composer" }] }, { copyright: "Node smoke", composer });
@@ -68,7 +68,7 @@ assert.ok(sharpDeck.scene && !JSON.stringify(sharpDeck.scene).includes('"shapeTy
   run("node", ["lib.mjs"]);
   writeFileSync(join(d, "types.ts"), `import { htmlSlides, resolveDeckFonts, encodeGoogleSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComposer, type Composer, type PageChrome, type PageExpandContext } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type SceneDeck } from "@mats16/kumu/viewer";\nexport const composer: Composer = defineComposer({ name: "typed", extends: "sharp", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } }, page: { expand: (p: PageChrome, _ctx: PageExpandContext) => p } });\nexport const f: [typeof compileDeck, typeof createRenderer, typeof mountViewer] = [compileDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: SceneDeck | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).scene; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const encode = async (scene: SceneDeck<"estimated">) => encodeGoogleSlides((await resolveDeckFonts("./fonts", scene)).resolved);\nexport const mixed = () => Promise.all([compileDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([compileDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
   // 型付きの composer.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
-  writeFileSync(join(d, "composer.ts"), `import { defineComposer, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComposer({ name: "smoke-ts", quiet: ["slides-visual-018"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
+  writeFileSync(join(d, "composer.ts"), `import { defineComposer, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComposer({ name: "smoke-ts", quiet: ["square-box"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
   // 配布する宣言でも、組み込みの選択肢が任意の文字列に広がらない。
   for (const entry of ["@mats16/kumu", "@mats16/kumu/compile"]) {
     writeFileSync(join(d, "builtin-types.ts"), `

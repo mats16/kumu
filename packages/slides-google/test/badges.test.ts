@@ -119,7 +119,7 @@ test("ファイルと値の札の社外秘はデッキで 1 つにまとめ、�
     await loadDeck(pages, opts),
     await loadDeck({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: Object.keys(files) }, { ...opts, files }),
   ]) {
-    const ds = (await lint(presentationOf(c))).filter((d) => d.rule === "json/confidential");
+    const ds = (await lint(presentationOf(c))).filter((d) => d.rule === "text/confidential");
     expect(ds).toHaveLength(2);
     expect(ds.find((d) => d.page === 0)?.message).toBe("右上の札に社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら、その札を外す");
     expect(ds.find((d) => d.page === 3)?.message).toContain("Confidential");
@@ -177,5 +177,5 @@ test("札の見本（fixtures/parity/deck_badges.json）は lint の error な�
   const l = await loadDeck(join(import.meta.dir, "../../../fixtures/parity/deck_badges.json"), opts);
   const ds = await lint(presentationOf(l), { warnings: l.deck.warningSources });
   expect(ds.filter((x) => x.severity === "error")).toEqual([]);
-  expect(ds.filter((x) => x.rule === "json/confidential").map((x) => x.message)).toEqual(["右上の札に社外秘の表示: 1 ページ（p2）。社内向けなら意図どおり。顧客向けなら、その札を外す"]);
+  expect(ds.filter((x) => x.rule === "text/confidential").map((x) => x.message)).toEqual(["右上の札に社外秘の表示: 1 ページ（p2）。社内向けなら意図どおり。顧客向けなら、その札を外す"]);
 });

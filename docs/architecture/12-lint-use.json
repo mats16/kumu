@@ -34,7 +34,7 @@
       {
        "type": "code",
        "fontSize": 10,
-       "code": "{\"rule\": \"json/head-period\",\n \"severity\": \"error\",\n \"message\": \"見出しに句点がある「…」。句点を消す\",\n \"where\": \"02-flow.json.title\"}"
+       "code": "{\"rule\": \"head-period\",\n \"severity\": \"error\",\n \"message\": \"見出しに句点がある「…」。句点を消す\",\n \"where\": \"02-flow.json.title\"}"
       }
      ]
     }

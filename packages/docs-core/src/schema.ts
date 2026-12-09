@@ -2,6 +2,8 @@
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, getOrigin } from "@kumu/core/origin";
 import { s, validateObject } from "@kumu/core/schema";
+import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
+import { RULES } from "./lint.ts";
 
 const COVER_REQUIRED = { lines: s.array(s.nonEmptyString(), { min: 1 }) };
 const COVER_OPTIONAL = { left: s.string(), logo: s.nonEmptyString() };
@@ -20,6 +22,7 @@ const OPTIONAL = {
   title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), source: s.nonEmptyString(),
   omit: s.array(s.nonEmptyString()),
   skeletonOk: s.array(s.custom<Record<string, unknown>>("skeletonApproval", '{"section": "節名", "reason": "理由"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(APPROVAL_REQUIRED, {}))),
+  suppress: suppressType(RULES),
 };
 export const documentSchema = () => ({
   $schema: "https://json-schema.org/draft/2020-12/schema", ...objectSchema(REQUIRED, OPTIONAL),
@@ -37,7 +40,8 @@ export function validateDocument(value: unknown, file: string) {
   const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file });
   if (v.cover !== undefined) validateObject(v.cover, COVER_REQUIRED, COVER_OPTIONAL, { loc: `${file}.cover`, origin: getOrigin(v.cover) });
   for (const [i, entry] of (v.skeletonOk ?? []).entries()) validateObject(entry, APPROVAL_REQUIRED, {}, { loc: `${file}.skeletonOk[${i}]`, origin: getOrigin(entry) });
+  const suppress = v.suppress !== undefined ? validateSuppressions(v.suppress, RULES, `${file}.suppress`, childOrigin(getOrigin(v)!, "suppress")) : undefined;
   if (v.cover && (v.title !== undefined || v.subtitle !== undefined)) throw new KumuError("cover と title / subtitle は一緒に書けない。表紙か先頭の題のどちらかを選ぶ", childOrigin(getOrigin(v)!, "cover"));
   if (v.subtitle && !v.title) throw new KumuError("subtitle には title も書く", childOrigin(getOrigin(v)!, "subtitle"));
-  return v as typeof v & { cover?: { lines: string[]; left?: string; logo?: string } };
+  return { ...v, ...(suppress !== undefined ? { suppress } : {}) } as typeof v & { cover?: { lines: string[]; left?: string; logo?: string }; suppress?: Suppression[] };
 }

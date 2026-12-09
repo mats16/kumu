@@ -1,18 +1,18 @@
 {
  "pages": {
-  "json/confidential": [
+  "text/confidential": [
    0
   ],
-  "json/head-claims": [
+  "structure/head-claims": [
    0
   ],
-  "json/no-source": [
+  "structure/short-chapter": [
+   22
+  ],
+  "ref/no-source": [
    17,
    19,
    20
-  ],
-  "json/short-chapter": [
-   22
   ]
  },
  "contrast": {},

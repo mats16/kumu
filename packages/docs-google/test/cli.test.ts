@@ -163,7 +163,7 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
   try {
     if (!cached) {
       const [status, offline] = await quiet(() => main(["lint", file, "--brief"], api.client));
-      expect(status).toBe(0); expect(offline).toContain("doc/diagram-unrendered");
+      expect(status).toBe(0); expect(offline).toContain("build/diagram-unrendered");
       expect(existsSync(image)).toBe(false);
       await expect(quiet(() => main(args, api.client))).rejects.toThrow("Node.js が要る");
       expect(existsSync(image)).toBe(false);
@@ -172,8 +172,8 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
     }
     const [result, output] = await quiet(() => main(args, api.client));
     expect(result).toBe(0);
-    if (mode === "check") expect(output).toContain("doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: 0");
-    else expect(JSON.parse(output).diagnostics.filter((d: any) => ["doc/fidelity", "doc/diagram-unrendered"].includes(d.rule))).toEqual([]);
+    if (mode === "check") expect(output).not.toContain("[組んだ文書との違い]");
+    else expect(JSON.parse(output).diagnostics.filter((d: any) => ["google/fidelity", "build/diagram-unrendered"].includes(d.rule))).toEqual([]);
     expect(readFileSync(image)).toEqual(png);
     expect(cached ? existsSync(log) : readFileSync(log, "utf8")).toBe(cached ? false : "rendered\n");
   } finally { process.env.PATH = old; }
@@ -206,8 +206,8 @@ test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背�
       writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
       const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
       expect(result).toBe(0);
-      if (mode === "check") expect(output).toContain(`）: ${accepted ? 0 : 1}（skeletonOk: で認めた違い ${accepted ? 1 : 0}）`);
-      else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "doc/skeleton").length).toBe(accepted ? 0 : 1);
+      if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(accepted ? 0 : 1);
+      else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "google/skeleton").length).toBe(accepted ? 0 : 1);
     }
   } finally { process.env.PATH = old; }
 });
@@ -232,8 +232,8 @@ test.each(["check", "lint"])("骨組みの承認は接頭辞が同じ別の節�
         writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
         const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
         expect(result).toBe(0);
-        if (mode === "check") expect(output).toContain(`）: ${pending}（skeletonOk: で認めた違い ${(longerChanged ? 2 : 1) - pending}）`);
-        else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "doc/skeleton").length).toBe(pending);
+        if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(pending);
+        else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "google/skeleton").length).toBe(pending);
         if (names.length === 1 && names[0] === long) expect(output).toContain("組んだ文書「Intro: Background」");
       }
     }
@@ -247,4 +247,36 @@ test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
   expect(run("--version").status).toBe(0);
   expect(run("lint", "missing.json").status).toBe(2);
   expect(run("init", "missing.json").status).toBe(2);
+});
+
+test("check はテンプレートと元文書の警告を集めてから一度だけ suppress を適用する", async () => {
+  const dir = work(), file = join(dir, "doc.json"), template = join(dir, "template.json"), t = defaultTheme();
+  writeDocument(template, { name: "ひな型" }, "# 要旨\n\n本文\n");
+  writeDocument(file, { name: "題", template: "ひな型", source: "https://docs.google.com/document/d/source", suppress: [
+    { rule: "build/template", reason: "追加の節を承認した" },
+    { rule: "google/skeleton", reason: "元文書からの追加を承認した" },
+    { rule: "build/warning", reason: "原稿の点検で扱う" },
+    { rule: "build/diagram-unrendered", reason: "図の原稿の点検で扱う" },
+    { rule: "layout/image-unavailable", reason: "画像の原稿の点検で扱う" },
+  ] }, "# 要旨\n\n本文\n\n# 追加\n\n追記\n");
+  const paragraph = (text: string, style = "NORMAL_TEXT") => ({ paragraph: { elements: [{ textRun: { content: text + "\n" } }], paragraphStyle: { namedStyleType: style } } });
+  const doc = {
+    title: "題", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
+    namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
+    body: { content: [paragraph("要旨", "HEADING_1"), paragraph("本文"), paragraph("追加", "HEADING_1"), paragraph("追記")] },
+  };
+  const original = { ...doc, body: { content: doc.body.content.slice(0, 2) } };
+  const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+  const old = process.env.PATH; process.env.PATH = "";
+  try {
+    const [result, output] = await quiet(() => main(["check", "id", file, "--template", template, "--out", join(dir, "out")], api.client));
+    expect(result).toBe(0);
+    expect(output).toContain("[build/template]");
+    expect(output).toContain("追加の節を承認した");
+    expect(output).toContain("[google/skeleton]");
+    expect(output).toContain("元文書からの追加を承認した");
+    expect(output).not.toContain("使われていない suppress");
+    expect(output).not.toContain("[テンプレートとの違い]");
+    expect(output).not.toContain("[元の文書との骨組みの違い]");
+  } finally { process.env.PATH = old; }
 });

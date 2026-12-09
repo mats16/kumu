@@ -14,7 +14,7 @@ Choose at most one of `theme`, `theme_name`, and `theme_file`. Supplying two or 
 
 `theme` accepts only an object, `theme_name` only a name (letters, digits, `-`, `_`), and `theme_file` a nonempty file path. Paths are never inferred from names. A file path resolves from deck.json, or from `fs.cwd()` for a deck passed as a value (browser default `/`). Absolute paths are accepted.
 
-One theme applies to the whole compilation. Inner decks cannot change it; a different or unreadable inner theme produces a `json/build` warning. Equivalent file paths and identical inline values produce no warning. The exclusivity rule still applies to inner decks.
+One theme applies to the whole compilation. Inner decks cannot change it; a different or unreadable inner theme produces a `build/warning` warning. Equivalent file paths and identical inline values produce no warning. The exclusivity rule still applies to inner decks.
 
 Name lookup checks each `--theme-dir <folder>` in order, then built-in `blue`, `navy`, `white`. The first matching `<folder>/<name>.json` wins, including built-in names. When all three keys are omitted, local compilation and `new` look up `navy` the same way. `--theme-dir` can be repeated; `KUMU_THEME_DIR` separates folders with `:` on macOS/Linux or `;` on Windows. CLI arguments replace the environment list. Relative search folders resolve from the command's working directory; `--assets` resolves from deck.json instead.
 

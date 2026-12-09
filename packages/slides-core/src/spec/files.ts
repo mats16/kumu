@@ -1,5 +1,7 @@
 // JSON のページのファイルを読んで、ページごとに Deck を呼ぶ。
 import type { DeckReferenceMeta } from "@kumu/core/references";
+import { validateSuppressions, type Suppression } from "@kumu/core/suppress";
+import { SLIDES_RULES } from "../lint-rules.ts";
 import { loadReferences, resolveReferences, unusedReferences, type ReferenceContext } from "./references.ts";
 import { pathBasename as basename } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
@@ -89,8 +91,23 @@ export interface SpecDeck extends DrawTarget {
   spotlight(sid: string, holes: [number, number, number, number][], els: DrawCall[]): void;
 }
 
+/** デッキ・ページから集めた理由付き suppress 項目（論理 ID。builtDeck が物理 ID へ写像する）。 */
+export type DeckSuppressionItem = {
+  readonly rule: string;
+  readonly reason: string;
+  readonly match?: string;
+  readonly scope: "deck" | "page";
+  /** 対象スライド ID（外側 deck は undefined = デッキ全体と全ページ） */
+  readonly slideIds?: string[];
+  /** page スコープで unused-suppress を結び付ける元ページのスライド ID */
+  readonly ownerSlideId?: string;
+  readonly where: string;
+  readonly origin?: SourceOrigin;
+};
+type DeckSuppressScope = { readonly outer: boolean; readonly loc: string; readonly origin?: SourceOrigin; readonly items: Suppression[] };
+
 /** spotlight のページで強調する部品の id と、それを書いた場所 */
-export type Spot = { focus: string[]; separate: boolean; margin: number; text?: string; fontSize: number; loc: string; sources: SpecSources; origin?: SourceOrigin };
+export type Spot = { focus: string[]; separate: boolean; margin: number; text?: string; fontSize: number; loc: string; sources: SpecSources; origin?: SourceOrigin; suppress?: Suppression[]; baseSuppress?: { items: Suppression[]; loc: string; origin?: SourceOrigin } };
 /** spotlight の穴の、部品からの余白の既定（in）。separate の穴どうしの間がこれより狭くなれば、両方を囲む 1 つの穴にする（細い覆いの帯は見づらい） */
 const SPOT_PAD = 0.3, SPOT_MERGE = 0.3;
 /** 穴（[左, 上, 右, 下] in）のうち、間が SPOT_MERGE より狭いものを、囲む 1 つの穴にまとめる */
@@ -114,8 +131,8 @@ const SPOT_TEXT_PT = 24, SPOT_TEXT_W = 4, SPOT_TEXT_GAP = 0.5, SPOT_TEXT_TOP = 0
 const SPOT_TEXT_CLEAR = 0.15, SPOT_TEXT_FAR = 2;
 /** 覆いの下の文字に、縦にかぶってよい割合（spotlight の字の高さに対して）。真上に重ならなければ読めるので、端が少しかぶるのは許す */
 const SPOT_TEXT_GRAZE = 1 / 3;
-/** spec_files が出す (ページ, 画像のパスの起点, 場所, 名前, spotlight なら強調する部品, kind: "element" 単体か)。読み込みだけで、composer の展開や色名変換は行わない */
-export type SpecFile = [Obj, string, string, string | null, Spot?, boolean?, ReferenceContext?];
+/** spec_files が出す (ページ, 画像のパスの起点, 場所, 名前, spotlight なら強調する部品, kind: "element" 単体か, 参照スコープ, 所属デッキの suppress スコープ)。読み込みだけで、composer の展開や色名変換は行わない */
+export type SpecFile = [Obj, string, string, string | null, Spot?, boolean?, ReferenceContext?, DeckSuppressScope[]?];
 
 const stem = (p: string): string => {
   const n = basename(p), i = n.lastIndexOf(".");
@@ -129,7 +146,7 @@ function osError(e: NodeJS.ErrnoException, path: string): string {
 }
 
 /** Pass 1（Load）: src（ファイルのパス、dict、そのどちらかの並び）から (展開前のページ, 画像のパスの起点, 場所, 名前, spotlight, element か) を順に出す。composer は呼ばない。 */
-export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string, fs: VirtualFS = defaultFs, opening: Set<string> = new Set(), checkDeck?: CheckDeck, references?: ReferenceContext, referenceScopes?: ReferenceContext[]): Generator<SpecFile> {
+export function* specFiles(src: unknown, base: string | null = null, where: string | null = null, file = false, read: string[] | null = null, source?: (loc: string, value: SpecSources[string]) => void, sourceFile?: string, fs: VirtualFS = defaultFs, opening: Set<string> = new Set(), checkDeck?: CheckDeck, references?: ReferenceContext, referenceScopes?: ReferenceContext[], suppressScopes: DeckSuppressScope[] = [], allSuppressScopes?: DeckSuppressScope[], wholeDeck = true): Generator<SpecFile> {
   base = base || fs.cwd();
   if (typeof src === "string") {
     const path = fs.isAbsolute(src) ? src : fs.join(base, src);
@@ -150,13 +167,13 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     }
     attachOrigins(o, input.file);
     if (read !== null) read.push(path);
-    yield* specFiles(o, fs.dirname(path), where, true, read, source, input.file, fs, opening, checkDeck, references, referenceScopes);
+    yield* specFiles(o, fs.dirname(path), where, true, read, source, input.file, fs, opening, checkDeck, references, referenceScopes, suppressScopes, allSuppressScopes, wholeDeck);
     return;
   }
   where = where || "spec";
   if (Array.isArray(src) && !file) {
     if (!getOrigin(src)) attachOrigins(src);
-    for (const [i, p] of src.entries()) yield* specFiles(p, base, typeof p === "string" ? null : `${where}[${i}]`, false, read, source, undefined, fs, opening, checkDeck, references, referenceScopes);
+    for (const [i, p] of src.entries()) yield* specFiles(p, base, typeof p === "string" ? null : `${where}[${i}]`, false, read, source, undefined, fs, opening, checkDeck, references, referenceScopes, suppressScopes, allSuppressScopes, false);
     return;
   }
   if (!isDict(src)) {
@@ -184,15 +201,17 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     if (opening.has(self)) throw new KumuError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
     opening.add(self);
     let got: SpecFile[];
-    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening, checkDeck, references, referenceScopes)]; } finally { opening.delete(self); }
+    try { got = [...specFiles(body.base, base, null, false, read, source, undefined, fs, opening, checkDeck, references, referenceScopes, suppressScopes)]; } finally { opening.delete(self); }
     const [p, b, w, , spot, element] = got[0]!;
     if (got.length === 1 && spot) throw new KumuError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
     if (got.length !== 1 || w !== body.base) throw new KumuError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
-    const { speakerNotes: _, authorNotes: __, ...page } = p; // ノートは元のページのものを引き継がない（話すことはページごとに違う）
+    const { speakerNotes: _, authorNotes: __, suppress: baseRawSuppress, ...page } = p; // ノートは元のページのものを引き継がない。suppress は元ページの参照として引き継ぐ
     const pOrigin = getOrigin(p);
+    const baseSuppress = baseRawSuppress !== undefined ? { items: validateSuppressions(baseRawSuppress, SLIDES_RULES, `${w}.suppress`, pOrigin ? childOrigin(pOrigin, "suppress") : undefined), loc: w, origin: pOrigin } : undefined;
+    const ownSuppress = has(body, "suppress") ? validateSuppressions(body.suppress, SLIDES_RULES, `${where}.suppress`, srcOrigin ? childOrigin(srcOrigin, "suppress") : undefined) : undefined;
     const merged = { ...page, ...(has(body, "speakerNotes") ? { speakerNotes: body.speakerNotes } : {}) };
     if (pOrigin) setOrigin(merged, pOrigin);
-    yield [merged, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } }, origin: srcOrigin }, element, references];
+    yield [merged, b, w, file ? stem(where) : null, { focus: body.focus as string[], separate: body.separate === true, margin: body.margin ?? SPOT_PAD, text: body.text, fontSize: body.fontSize ?? SPOT_TEXT_PT, loc: at, sources: { [where]: { json: src, element: false, file: sourceFile } }, origin: srcOrigin, ...(ownSuppress ? { suppress: ownSuppress } : {}), ...(baseSuppress ? { baseSuppress } : {}) }, element, references, suppressScopes];
     return;
   }
   if (kind === "deck") {
@@ -203,14 +222,19 @@ export function* specFiles(src: unknown, base: string | null = null, where: stri
     checkDeck?.(body, base, srcOrigin);
     const scope = loadReferences(body, base, fs, read, references);
     referenceScopes?.push(scope);
-    for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening, checkDeck, scope, referenceScopes);
+    const deckSupScope: DeckSuppressScope | null = has(body, "suppress")
+      ? { outer: wholeDeck, loc: where, origin: srcOrigin, items: validateSuppressions(body.suppress, SLIDES_RULES, `${where}（deck）.suppress`, srcOrigin ? childOrigin(srcOrigin, "suppress") : undefined) }
+      : null;
+    if (deckSupScope) allSuppressScopes?.push(deckSupScope);
+    const nextSupScopes = deckSupScope ? [...suppressScopes, deckSupScope] : suppressScopes;
+    for (const p of body.pages as string[]) yield* specFiles(p, base, p, false, read, source, undefined, fs, opening, checkDeck, scope, referenceScopes, nextSupScopes, allSuppressScopes, false);
   } else if (kind === "theme")
     throw new KumuError(`${where}: テーマのファイルはページに並べない（deck.json の theme_file にパスを書くか、--theme-dir のフォルダから名前で選ぶ）`, srcOrigin);
   else if (kind === "element") {
     const wrapped = { type: "blank", body: [body] };
     if (srcOrigin) setOrigin(wrapped, srcOrigin);
-    yield [wrapped, base, where, null, undefined, true, references]; // 要素 1 つだけのファイルは、型のないページに置く
-  } else yield [body, base, where, file ? stem(where) : null, undefined, false, references];
+    yield [wrapped, base, where, null, undefined, true, references, suppressScopes]; // 要素 1 つだけのファイルは、型のないページに置く
+  } else yield [body, base, where, file ? stem(where) : null, undefined, false, references, suppressScopes];
 }
 
 /** 解いた形の部品の並び（els）を d に組む。矢印の link を、部品の場所からつなぎ先の ID に直す。
@@ -261,7 +285,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
         if (typeof v[key] === "string") checkNoEmphasis(v[key], `${at}.${key}`, pageAt(k, key));
     }
   }
-  const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "factIds", "speakerNotes", "authorNotes", "areas"].includes(k))
+  const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "factIds", "speakerNotes", "authorNotes", "suppress", "areas"].includes(k))
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
   const badges = (p.badges ?? []) as Obj[];
   badges.forEach((b, i) => {
@@ -463,12 +487,13 @@ function placeAreas(sp: SpecPage, p: Obj, lay: PageLayout, layName: string, defs
 }
 
 /** Pass 1（Load）→ Pass 2（Compose）。元の入力・書き換えたページ・章・場所の対応を組版へ渡す。 */
-export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv, checkDeck?: CheckDeck): ((d: SpecDeck) => string[]) & { referenceMeta: DeckReferenceMeta } {
+export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveComposer(undefined), env: SpecEnv, checkDeck?: CheckDeck): ((d: SpecDeck) => string[]) & { referenceMeta: DeckReferenceMeta; suppressions: DeckSuppressionItem[] } {
   if (typeof src !== "string") {
     src = cloneWithOrigins(src);
     attachOrigins(src);
   }
   const referenceScopes: ReferenceContext[] = [];
+  const allSuppressScopes: DeckSuppressScope[] = [];
   const rawPages: { spec: SpecFile; sources: SpecSources; file?: string; base?: string; identity?: FileIdentity; baseIdentity?: FileIdentity }[] = [];
   // 同じ版面と同じ章の別ページで expand を繰り返さず、テーマの目印の値は変えない。
   const content = new Map<string, PreparedContent>();
@@ -490,7 +515,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
   };
   // Pass 1（Load）: JSON の読み込みと参照解決のみ（composer は呼ばない）
   try {
-    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, env.fs, new Set(), checkDeck, undefined, referenceScopes)) {
+    for (const spec of specFiles(src, null, null, false, readFiles, (loc, value) => { sources = { [loc]: value }; origins = null; }, undefined, env.fs, new Set(), checkDeck, undefined, referenceScopes, [], allSuppressScopes)) {
       const spot = spec[4], contentFile = sources[spec[2]]?.file;
       const file = spot ? Object.values(spot.sources)[0]?.file : contentFile;
       rawPages.push({ spec, sources: { ...sources, ...spot?.sources }, file, base: spot ? contentFile : undefined,
@@ -522,10 +547,10 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
     }
   });
 
-  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file?: string; base?: string; chapter: Chapter | null }[] = [];
+  const pages: { spec: SpecFile; sources: SpecSources; origins: Origins | null; file?: string; base?: string; identity?: FileIdentity; baseIdentity?: FileIdentity; chapter: Chapter | null }[] = [];
   for (let i = 0; i < rawPages.length; i++) {
     const raw = rawPages[i]!, chapter = chapters[i] ?? null;
-    const [p, baseDir, loc, name, spot, element, scope] = raw.spec;
+    const [p, baseDir, loc, name, spot, element, scope, supScopes] = raw.spec;
     sources = raw.sources;
     origins = null;
     try {
@@ -546,18 +571,24 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         origins = bodyRes.origins.size || bodyRes.origins.warns.length ? bodyRes.origins : null;
         composed = bodyRes.body;
       }
-      pages.push({ spec: [composed, baseDir, loc, name, spot, element, scope], sources: raw.sources, origins, file: raw.file, base: raw.base, chapter });
+      pages.push({ spec: [composed, baseDir, loc, name, spot, element, scope, supScopes], sources: raw.sources, origins, file: raw.file, base: raw.base, identity: raw.identity, baseIdentity: raw.baseIdentity, chapter });
     } catch (e) { rethrow(e); }
   }
 
   const referenceMeta: DeckReferenceMeta = {};
+  const suppressions: DeckSuppressionItem[] = [];
   return Object.assign((d: SpecDeck) => {
     const out: string[] = [], pageSources = d.specSources ??= {};
     const looks = new Map<string, Map<string, [number, string]>>(); // 札の文字 → 地の色 → (最初のページ, 場所)
+    const scopeSlides = new Map<DeckSuppressScope, string[]>();
+    const pageSuppressByEntry = new Map<string, { slideIds: string[] }[]>();
+    const pageSuppressByTarget = new Map<string, { slideIds: string[] }[]>();
+    const builtSuppressions: DeckSuppressionItem[] = [];
+    const spotlights: { sid: string; spot: Spot; baseIdentity?: FileIdentity }[] = [];
     d.readFiles.push(...readFiles);
     for (const page of pages) {
       ({ sources, origins } = page);
-      const [p, base, loc, name, spot, , scope] = page.spec;
+      const [p, base, loc, name, spot, , scope, supScopes] = page.spec;
       try {
         // 組版は card の items などを内部形へ変えるので、準備した入力を保つ。
         const resolved = resolveReferences(p, scope);
@@ -568,19 +599,68 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         out.push(sid);
         if (page.file) d.pageFiles[sid] = page.file;
         if (page.base) d.pageBases[sid] = page.base;
+        for (const sc of supScopes ?? []) {
+          const list = scopeSlides.get(sc) ?? [];
+          list.push(sid);
+          scopeSlides.set(sc, list);
+        }
+        if (spot) {
+          spotlights.push({ sid, spot, baseIdentity: page.baseIdentity });
+        } else if (isDict(p) && has(p, "suppress")) {
+          const pageOrigin = getOrigin(p);
+          const validated = validateSuppressions(p.suppress, SLIDES_RULES, `${loc}.suppress`, pageOrigin ? childOrigin(pageOrigin, "suppress") : undefined);
+          const shared: { slideIds: string[] }[] = [];
+          validated.forEach((s, idx) => {
+            const slideIds = [sid];
+            const entry = { ...s, scope: "page" as const, slideIds, ownerSlideId: sid, where: `${loc}.suppress[${idx}]`, origin: pageOrigin ? childOrigin(childOrigin(pageOrigin, "suppress"), idx) : undefined };
+            builtSuppressions.push(entry);
+            shared.push(entry);
+          });
+          if (page.identity && shared.length) {
+            pageSuppressByEntry.set(page.identity.entry, shared);
+            if (!pageSuppressByTarget.has(page.identity.target)) pageSuppressByTarget.set(page.identity.target, shared);
+          }
+        }
         ((isDict(p) && Array.isArray(p.badges) ? p.badges : []) as Obj[]).forEach((b, i) => {
           const m = looks.get(b.text) ?? looks.set(b.text, new Map()).get(b.text)!, c = b.backgroundColor ? b.backgroundColor : "枠線だけ";
           if (!m.has(c)) m.set(c, [d.slides.indexOf(sid) + 1, `${loc}.badges[${i}]`]);
         });
       } catch (e) { rethrow(e); }
     }
+    // spotlight は元ページの suppress を引き継ぎ（同じファイルがデッキにあれば共有、単独なら spotlight に紐付ける）、自身の suppress も足す
+    for (const { sid, spot, baseIdentity } of spotlights) {
+      const inherited = baseIdentity ? (pageSuppressByEntry.get(baseIdentity.entry) ?? pageSuppressByTarget.get(baseIdentity.target)) : undefined;
+      if (inherited) {
+        for (const e of inherited) e.slideIds.push(sid);
+      } else if (spot.baseSuppress) {
+        const { items, loc, origin } = spot.baseSuppress;
+        items.forEach((s, idx) => builtSuppressions.push({ ...s, scope: "page", slideIds: [sid], ownerSlideId: sid, where: `${loc}.suppress[${idx}]`, origin: origin ? childOrigin(childOrigin(origin, "suppress"), idx) : undefined }));
+      }
+      if (spot.suppress) {
+        spot.suppress.forEach((s, idx) => builtSuppressions.push({ ...s, scope: "page", slideIds: [sid], ownerSlideId: sid, where: `${spot.loc}.suppress[${idx}]`, origin: spot.origin ? childOrigin(childOrigin(spot.origin, "suppress"), idx) : undefined }));
+      }
+    }
+    const deckSuppressions: DeckSuppressionItem[] = [];
+    for (const sc of allSuppressScopes) {
+      sc.items.forEach((s, idx) => {
+        deckSuppressions.push({
+          ...s, scope: "deck",
+          ...(sc.outer ? {} : { slideIds: scopeSlides.get(sc) ?? [] }),
+          where: `${sc.loc}.suppress[${idx}]`,
+          origin: sc.origin ? childOrigin(childOrigin(sc.origin, "suppress"), idx) : undefined,
+        });
+      });
+    }
+    suppressions.length = 0;
+    // page スコープを先に並べることで、同じ規則がページとデッキ両方にあれば、より狭いページ側の理由が優先される
+    suppressions.push(...builtSuppressions, ...deckSuppressions);
     for (const [text, m] of looks) if (m.size > 1) { // エージェントがページごとに札の色を考え直してばらつくのを防ぐ
       const seen = [...m].map(([c, [n]]) => `p${n}: ${c}`).join("、");
       d.warn(`札「${text}」の地の色がページによって違う（${seen}）。同じ札は同じ backgroundColor にそろえる`, [...m.values()][1]![1], [...m.values()][1]![0]);
     }
     for (const scope of referenceScopes) for (const w of unusedReferences(scope)) d.warn(w.message, null, 0, w.origin);
     return out;
-  }, { referenceMeta });
+  }, { referenceMeta, suppressions });
 }
 
 /** Deck.spec: JSON で書いたページを解いて組み、ページの ID の並びを返す。 */

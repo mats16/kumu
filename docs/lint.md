@@ -20,20 +20,26 @@ type Diagnostic = { rule: RuleId; layer: "json" | "layout" | "google"; severity:
 - `message` は、何が問題か・引用（「…」）・JSON（slides/v1）での直し方の順の文。ページの番号は `page` に持つので書かない。引用より前に「」を書かない（`where` を引用した文から引くため）。
 - `where` は組んだ図形の ID から引き（`BuiltDeck.specLocs`）、組むときの警告は警告が持つ場所を使う。Google のデッキは、照合した手元の要素の `sourceObjectId` と `sourcePage` から引く。`objectId` と `page` は Google 側のまま保つので、全文を置換したり、保存先でページを並べ替えたりしても元の場所を返す。
 - `path`・`file` は `where` の表示名を変えず、`html` と `compileDeck` が付ける。`file` は、仮想ファイルなら正規化したキー、ディスクなら symlink の解釈を保つ読込時の絶対パス（値で渡した JSON ならない）。
-- ビューアーが描いたページで見つける指摘（`layout/render`・`layout/font-missing`・`layout/width-drift`）は、`mountViewer` の `onDiagnostics` に渡す（docs/rendering.md の「アプリに組み込む」）。
+- ビューアーが描いたページで見つける指摘（`layout/render-warning`・`layout/font-missing`・`layout/width-drift`）は、`mountViewer` の `onDiagnostics` に渡す（docs/rendering.md の「アプリに組み込む」）。
 
 ## 決まりの ID
 
-- ID はこのリポジトリが持つ（`lint.ts` の `RULES`）。形は `<層>/<名前>`。一度出したら変えない（中身を直しても、層を移しても同じ ID のまま。要らなくなった ID は使い回さない）。
-- 各 ID は、短い名前（`[名前]` に出すもの）を `label` に、決まりの出どころ（`slides-lint-001` など）を `cite` に持つ。`label` は 0.1 では `python` という名前だった（ai-desktools の lint.py の指摘の名前と同じ値）。
-- ai-desktools は使う kumu のバージョンを固定し、`rule`・`label`・`Diagnostic` の形を互換テストで追う（#9）。
+- ID はこのリポジトリが持ち、Slides は `@kumu/slides-core/lint-rules`（`SLIDES_RULES`）、Docs は `@kumu/docs-core/lint`（`RULES`）に置く。形は意味カテゴリによる `<カテゴリ>/<名前>`（`text/`・`structure/`・`ref/`・`layout/`・`build/`・`google/`）とし、評価層は `layer` フィールドで持つ（Slides と Docs で同じ意味の規則は同じ ID にそろえる）。
+- 各 ID は、短い名前（`[名前]` に出すもの）を `label` に、決まりの出どころ（`slides-lint-001` など）を `cite` に持つ。
+
+## 理由付きの抑制（`suppress`）
+
+- 共通の検証と適用は `@kumu/core/suppress`（`validateSuppressions`・`applySuppressions`・`suppressType`）に置く。
+- `deck.json`・各ページ JSON（Slides）および `doc.json`（Docs）の `suppress` 配列に `{ rule, reason, match? }` を書ける。`reason` は必須（空・空白のみ不可）。未知の規則 ID は末尾名一致や `nearKey` 付きで止め、`severity: "error"` の規則と `build/unused-suppress` は抑制を禁止する。
+- 抑制した指摘は消さず `suppressed` に `reason`・`scope`（`"deck" | "page" | "document"`）付きで残し、JSON 出力・`--brief`・HTML ビューアーの checks パネルに必ず表示する。`--no-suppress` で例外を無視して全件表示できる。
+- どの指摘にも当たらなかった `suppress` は `build/unused-suppress`（warn）を出す。未実行の層（ローカル点検時の `google/*`、CLI 点検時のビューアー専用規則など）は未使用にしない。`suppress` を書き換えてもページハッシュは変わらない。
 
 ## 文と言い回しの点検をどこが持つか
 
 - 表記の決まり（絵文字・長いダッシュ・置き換え忘れ・空疎な言い回し・和欧間のスペースなど、正規表現で決まるもの）は `json` の層にある。引用は前後 12 字を抜き出す。
 - yomiyasu の言い回し（動詞を名詞にした語・直訳の語・たとえの動詞・見出しと箇条の間の読点。deck-lint-027）と、その記録（wording.py、deck-lint-028）は ai-desktools に残す。yomiyasu を取り込み、判断（keep・ask・ok）をワークスペースのファイルに残す仕組みなので、ライブラリに入れない。
 - 事実台帳にない数字（deck-lint-026）は `@kumu/core/reference-lint` で検証し、Slides lint に配線する。台帳の書き出しとワークスペースの点検（`checks.py`）は ai-desktools に残す。使い方は [スキル](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。
-- 表記の決まりは `@kumu/core/textlint` にあり、kumu-docs の lint（`packages/docs-core/src/lint.ts`。ID は `text/…`）と分け合う。
+- 表記の決まりは `@kumu/core/textlint` にあり、kumu-docs の lint（`packages/docs-core/src/lint.ts`）と ID ごと分け合う。
 
 ## まだない規則
 

@@ -42,7 +42,7 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
  "source": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `source`, `factIds`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `source`, `factIds`, `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](lint.md#reasoned-suppression-suppress)), `pageLayout`, `areas`, `background`.
 
 Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
 
@@ -59,7 +59,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
  "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
 ```
 
-Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required, string only), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
+Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required, string only), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
 ### `divider`
 
@@ -71,7 +71,7 @@ A chapter divider. [divider.json](../examples/gallery/divider.json)
 {"apiVersion": "slides/v1", "kind": "page", "type": "divider", "num": "01", "title": "部品と並べ方", "subtitle": "文字・カード・数字・表・図"}
 ```
 
-Keys: `num` (required, a string such as `"01"`), `title` (required), `badges`, `subtitle`, `variant`, `speakerNotes`, `authorNotes`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
+Keys: `num` (required, a string such as `"01"`), `title` (required), `badges`, `subtitle`, `variant`, `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
 ### `blank`
 
@@ -84,7 +84,7 @@ A free page without a title, for a full-page diagram or statement. [slide.json](
  "body": [{"type": "text", "text": "{28:**濃い地の型のないページ**}"}]}
 ```
 
-Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `factIds`, `speakerNotes`, `authorNotes`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
+Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `factIds`, `speakerNotes`, `authorNotes`, `suppress`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
 
 ### `spotlight`
 
@@ -97,10 +97,10 @@ Repeats another page and covers everything except the components you name with s
  "text": "**毎晩、取り込んだデータをデータレイクに集める**", "speakerNotes": "毎晩の取り込みを話す"}
 ```
 
-Keys: `base` (required; the page file to repeat, relative to this file), `focus` (required; one or more `id`s on the base page, including `flow` node ids), `separate`, `margin`, `text`, `fontSize`, `speakerNotes`, `authorNotes`.
+Keys: `base` (required; the page file to repeat, relative to this file), `focus` (required; one or more `id`s on the base page, including `flow` node ids), `separate`, `margin`, `text`, `fontSize`, `speakerNotes`, `authorNotes`, `suppress`.
 
 - By default all `focus` components are left uncovered in one rectangle that encloses them with a margin (`margin`, in inches; 0.3 by default), so the arrows and space between them stay visible too.
-- `text` writes one statement on top of the cover in white bold (markup allowed; `fontSize` sets its size in pt, 24 by default). It goes 0.5 in below the uncovered area, centered left to right on it. If the middle of the text would sit on the base page's text, it moves further down past that text. It avoids text frames inside components, including chart labels; for tables it reserves the whole laid-out table, including empty cells, because text can expand its rows. Images, icons and outlines are ignored. A slight overlap is allowed: the ends of a long line, or up to a third of the text's height. Only when that takes it more than 2 in away from the uncovered area, or off the page, does it go above instead. Its frame is centered on the uncovered area and as wide as the body allows, so the line stays centered under the area and wraps only when it is longer than that. Vertically it can use space outside the body, while avoiding text in other areas and the footer. Keep it to one or two lines: say what to look at, not a second title. When it fits on neither side, it goes just below the area and lint shows a `json/build` warning; shorten the text, lower `fontSize`, or change `focus`.
+- `text` writes one statement on top of the cover in white bold (markup allowed; `fontSize` sets its size in pt, 24 by default). It goes 0.5 in below the uncovered area, centered left to right on it. If the middle of the text would sit on the base page's text, it moves further down past that text. It avoids text frames inside components, including chart labels; for tables it reserves the whole laid-out table, including empty cells, because text can expand its rows. Images, icons and outlines are ignored. A slight overlap is allowed: the ends of a long line, or up to a third of the text's height. Only when that takes it more than 2 in away from the uncovered area, or off the page, does it go above instead. Its frame is centered on the uncovered area and as wide as the body allows, so the line stays centered under the area and wraps only when it is longer than that. Vertically it can use space outside the body, while avoiding text in other areas and the footer. Keep it to one or two lines: say what to look at, not a second title. When it fits on neither side, it goes just below the area and lint shows a `build/warning` warning; shorten the text, lower `fontSize`, or change `focus`.
 - `"separate": true` leaves each component uncovered on its own with the same margin and covers what lies between them. Uncovered areas that would end up less than 0.3 in apart are joined into one rectangle that encloses them. Use it for components far apart on the page.
 
 - The page is built from the base page every time, so fix text and layout in the base page; the spotlight page follows. A targeted `plan` or `build` selecting the base page or element file also selects its spotlight pages. Paths through symlinks that read the same file select the same pages; a different file with the same name stays unselected. Selecting a spotlight file alone selects that step. List the spotlight page in `pages` of `deck.json` where it should appear, usually right after the base page.
@@ -125,7 +125,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 - Badges are right-aligned in the theme's `badgeSlot` and drawn left to right in the order written. The size is fixed (10 pt bold, 0.26 in high), so the same badge looks the same on every page.
 - On a `page`, a badge intersecting the kicker frame shortens that frame to 0.15 in before the leftmost intersecting badge; the title keeps its full width. Moving badges to another row leaves the kicker width unchanged. A kicker that would wrap there gives a warning: shorten the kicker or drop a badge. Badges that do not fit in the `badgeSlot` width stop the build.
 - Badges are page properties, not deck settings: write them on every page they belong to. The same `text` with a different `backgroundColor` on another page gives a warning, so a badge keeps one look across the deck.
-- A badge whose text reads as a confidentiality mark (`Confidential`, `Internal Only`, `社外秘`, …) gives one `json/confidential` warning for the deck, listing the pages. The deck `name` is only a name: a suffix such as `｜Internal Only` no longer goes into the footer.
+- A badge whose text reads as a confidentiality mark (`Confidential`, `Internal Only`, `社外秘`, …) gives one `text/confidential` warning for the deck, listing the pages. The deck `name` is only a name: a suffix such as `｜Internal Only` no longer goes into the footer.
 - A body or area component under the badge row (on a `blank` page with a full-page image, for example) gives a warning.
 
 ### Page layouts and backgrounds
@@ -193,7 +193,7 @@ The label straddles the top border near the right corner: its vertical center si
 
 The label sits on the parent's top edge, a little in from the right corner. With no `backgroundColor`, it is filled with the parent's border color (`RULE` for a default card), so label and frame read as one. A card without a border, or whose border matches its fill, has no visible edge apart from the fill; the label then becomes an outline in that color with a `CARD` fill, so it stays joined to the frame and stands apart from the fill. Images inherit their `borderColor`, or get `INVERSE` without one. The default `RULE` label is deliberately subtle. Text color follows the page-badge rule (white on `ACCENT`, as on number marks). A card passes its outline to the label, including `accentBar`'s square outline; an image uses the active composer's default card outline (`sharp` gives square corners). Chapter- or content-dependent card shapes are represented by the composer's empty-card default.
 
-A label on a parent without a border produces a build/lint warning (`json/build`), but still renders. This applies to images without `borderColor` and cards whose `backgroundColor` is not `CARD` and have no `borderColor`. Default cards already have a `RULE` border. An intentional borderless label keeps the warning; there is no individual suppression key.
+A label on a parent without a border produces a build/lint warning (`build/warning`), but still renders. This applies to images without `borderColor` and cards whose `backgroundColor` is not `CARD` and have no `borderColor`. Default cards already have a `RULE` border. An intentional borderless label can record its reason in the page's `suppress` (`rule: "build/warning"`, with `match` narrowing to the element).
 
 The three label forms have different costs: page `badges` describe the whole page and default to an outline without fill; element `badge` attaches one filled label automatically; `tag` has its own layout slot and accepts text styling and sizing. Element badges cannot be attached to other component types.
 

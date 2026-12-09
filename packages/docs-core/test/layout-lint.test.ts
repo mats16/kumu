@@ -14,11 +14,11 @@ test("配置 lint は警告のみで、孤立見出し・はみ出し・大空�
   const base = paginateDocument(d), first = base.pages[0]!, heading = first.nodes[0]!;
   const scene: SceneDeck<"resolved"> = { ...base, pages: [{ ...first, pageLayout: "document", nodes: [heading, { kind: "shape", id: "overflow", rect: { x: 0, y: 20, w: 40, h: 40 }, shapeType: "RECTANGLE", origin: heading.origin }] }, base.pages[1]!] };
   const ds = lintDocumentLayout(scene, { tb: 70, lr: 85 });
-  expect(ds.some((d) => d.rule === "doc/layout-overflow")).toBe(true);
-  expect(ds.some((d) => d.rule === "doc/layout-gap")).toBe(true);
+  expect(ds.some((d) => d.rule === "layout/page-overflow")).toBe(true);
+  expect(ds.some((d) => d.rule === "layout/page-gap")).toBe(true);
   expect(ds.every((d) => d.severity === "warn" && d.origin?.file === "body.md" && d.page === 1)).toBe(true);
-  expect(lintDocumentLayout(base, { tb: 70, lr: 85 }).map((d) => d.rule)).toContain("doc/layout-heading");
-  expect(lintDocumentLayout(base, { tb: 70, lr: 85 }).map((d) => d.rule)).not.toContain("doc/layout-gap");
+  expect(lintDocumentLayout(base, { tb: 70, lr: 85 }).map((d) => d.rule)).toContain("layout/page-heading");
+  expect(lintDocumentLayout(base, { tb: 70, lr: 85 }).map((d) => d.rule)).not.toContain("layout/page-gap");
 });
 
 test("テンプレート照合は環境非依存の原稿だけで動く", () => {
@@ -66,7 +66,7 @@ test("表の見出しの札は改行を含む空でない値に合い、固定�
 
 
 test("文書の出典検出も和文直後と通貨を拾い、識別子の数字を除く", () => {
-  const check = (text: string) => lintParagraphs([{ runs: [{ text }], style: "NORMAL_TEXT" }], 450, 11).diagnostics.some((d) => d.rule === "doc/no-source");
+  const check = (text: string) => lintParagraphs([{ runs: [{ text }], style: "NORMAL_TEXT" }], 450, 11).diagnostics.some((d) => d.rule === "ref/no-source");
   expect(check("約3倍")).toBe(true);
   expect(check("３倍")).toBe(true);
   expect(check("$0.25 と $10")).toBe(true);

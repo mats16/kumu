@@ -3,14 +3,14 @@
 import type { Metrics } from "@kumu/core/font";
 import { FONT } from "@kumu/core/brand";
 import type { SourceOrigin } from "@kumu/core/origin";
-import { Faces, resolveTextLayout, type SceneDiagnostic, type SceneNode } from "@kumu/core/scene";
+import { Faces, resolveTextLayout, type SceneDiagnostic, type SceneNode, type SceneSuppressedDiagnostic } from "@kumu/core/scene";
 import { enrichDiagnostic, type CompileOptions } from "@kumu/slides-core/compile-deck";
 import type { DeckInput } from "@kumu/slides-core/layout/compile-scene";
 import { breakLines, prepareDeck, presentationOf, type Loaded, type Prepared } from "./engine.ts";
 import { builtDeck } from "./google/deck.ts";
 import { encodeGoogleSlides } from "./google/encode.ts";
 import { resolved as resolvedRequests } from "./google/theme.ts";
-import { lint, locate, type Diagnostic } from "./lint.ts";
+import { lint, locate, suppressDiagnostics, type Diagnostic } from "./lint.ts";
 import { deckFonts, FONTS_DIR, imageResolver, toHtml } from "@kumu/slides-render/html";
 import { fontMetrics, type FontFile } from "@kumu/slides-render/raster";
 
@@ -28,8 +28,8 @@ export async function htmlSlides(input: DeckInput, o: Partial<CompileOptions> & 
 }
 
 /** 組んだデッキ l の点検（lint）の指摘に、部品の場所（where）と JSON の場所（origin・path・file）を付け、ID を SceneDeck の論理 ID にする。
- * 組むときの警告（json/build）は SceneDeck が持つものを使う */
-export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright: string, today?: string): Promise<SceneDiagnostic[]> {
+ * 組むときの警告（build-warning）は SceneDeck が持つものを使い、デッキ・ページの suppress を適用して返す */
+export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright: string, today?: string): Promise<{ diagnostics: SceneDiagnostic[]; suppressed: SceneSuppressedDiagnostic[] }> {
   const deck = l.deck, scene = deck.scene;
   const logical = new Map([...deck.encoded.idMap].map(([k, v]) => [v, k]));
   const origins = new Map<string, SourceOrigin | undefined>();
@@ -42,12 +42,21 @@ export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright:
     for (const n of [...(pg.backgroundNodes ?? []), ...pg.nodes, ...(pg.overlayNodes ?? [])]) walk(n);
   }
   const ds = locate(await lint(presentationOf(l), { copyright, metrics, referenceMeta: deck.referenceMeta, today, pageLayouts: deck.pageLayouts, layoutDefs: deck.layoutDefs, codeIds: deck.codeIds }), deck);
-  const pageOrigin = (d: Diagnostic) => (d.page ? scene.pages[(d.sourcePage ?? d.page) - 1]?.origin : undefined);
-  return [...scene.diagnostics, ...ds.map((d): SceneDiagnostic => {
+  const pageOrigin = (d: Pick<Diagnostic, "page" | "sourcePage">) => (d.page ? scene.pages[(d.sourcePage ?? d.page) - 1]?.origin : undefined);
+  const combined: Diagnostic[] = [
+    ...scene.diagnostics.map((d): Diagnostic => ({ ...d, rule: d.rule as Diagnostic["rule"] })),
+    ...ds,
+  ];
+  const { diagnostics, suppressed } = suppressDiagnostics(combined, deck);
+  const toScene = (d: Diagnostic): SceneDiagnostic => {
     const id = d.objectId ? logical.get(d.objectId) ?? d.objectId : undefined;
     const origin = d.origin ?? (id ? origins.get(id) : undefined) ?? pageOrigin(d);
-    return { ...d, ...(id ? { objectId: id } : {}), ...(origin ? { origin } : {}) };
-  })].map(enrichDiagnostic);
+    return enrichDiagnostic({ ...d, ...(id ? { objectId: id } : {}), ...(origin ? { origin } : {}) });
+  };
+  return {
+    diagnostics: diagnostics.map(toScene),
+    suppressed: suppressed.map((d): SceneSuppressedDiagnostic => ({ ...toScene(d), reason: d.reason, scope: d.scope, ...(d.match ? { match: d.match } : {}) })),
+  };
 }
 
 /** 組んだデッキ l の index.html の中身（serve は読み込んだファイルを見張るので、組むのと分ける） */
@@ -59,6 +68,6 @@ export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOpt
   const resolved = resolveTextLayout(scene, new Faces(metrics));
   const deck = builtDeck(scene, meta, encodeGoogleSlides(resolved, { run, font: FONT, insertSoftBreaks: true }));
   const l: Loaded = { deck, pages: input.pages, theme: input.theme, requests: resolvedRequests(deck, input.pages) };
-  const diagnostics = await sceneDiagnostics(l, metrics, o.copyright ?? "", o.today);
-  return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, meta.fs), title: o.title ?? meta.name, diagnostics });
+  const { diagnostics, suppressed } = await sceneDiagnostics(l, metrics, o.copyright ?? "", o.today);
+  return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, meta.fs), title: o.title ?? meta.name, diagnostics, suppressed });
 }

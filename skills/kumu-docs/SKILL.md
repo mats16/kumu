@@ -80,6 +80,7 @@ Replace the `[ ]` tags and the `> <担当: …>` notes with content; `check --te
 
 ```sh
 kumu lint doc.json --brief
+kumu lint doc.json --no-suppress --brief
 kumu render doc.json --out preview --changed
 kumu html doc.json --out viewer
 kumu serve doc.json --no-open

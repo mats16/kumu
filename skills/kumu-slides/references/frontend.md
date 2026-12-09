@@ -93,7 +93,7 @@ const files = {
 };
 const c = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files });
 if (!c.scene) {
-  showErrors(c.diagnostics); // json/spec: the JSON is wrong. compileDeck returns them instead of throwing
+  showErrors(c.diagnostics); // build/spec-error: the JSON is wrong. compileDeck returns them instead of throwing
   throw new Error("デッキを組めませんでした");
 }
 
@@ -149,7 +149,7 @@ const renderer = createRenderer({
 
 ## Viewer and renderer
 
-`mountViewer(root, scene, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `onDiagnostics(page, ds)` (what drawing found: `layout/render`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(scene, diagnostics?), page, destroy() }`.
+`mountViewer(root, scene, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `suppressed`, `onDiagnostics(page, ds)` (what drawing found: `layout/render-warning`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(scene, diagnostics?, suppressed?), page, destroy() }`.
 
 Full screen is available only where the page may go full screen; otherwise the menu has no 全画面 and F does nothing. A WKWebView needs `WKPreferences.isElementFullscreenEnabled = true`. Same-origin iframes inherit access when the parent policy permits it. For cross-origin iframes, hosts can delegate fullscreen with `allow="fullscreen"`, subject to the ancestor permissions policy.
 

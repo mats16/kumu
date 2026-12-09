@@ -21,7 +21,7 @@ import { conform } from "@kumu/docs-core/conform";
 import type { Doc } from "@kumu/docs-core/doc";
 import { build, builtFonts, exportDoc, newDoc } from "@kumu/docs-google/google";
 import { lintDoc, lintGoogle } from "@kumu/docs-google/google-lint";
-import { lintDocument, RULES, type Diagnostic } from "@kumu/docs-core/lint";
+import { lintDocument, RULES, suppressDocDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/docs-core/lint";
 import { compileDocument, type CompileDocumentOptions } from "@kumu/docs-core/compile-document";
 import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
 import { nearKey } from "@kumu/core/schema";
@@ -32,7 +32,7 @@ const COMPILE = ["--copyright", "--theme-file", "--default-theme", "--assets", "
 export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
-  lint: ["--document", "--template", "--brief", ...COMPILE],
+  lint: ["--document", "--template", "--brief", "--no-suppress", ...COMPILE],
   render: ["--out", "--size", "--pages", "--changed", "--base64", "--fonts", ...COMPILE],
   html: ["--out", "--fonts", ...COMPILE], serve: ["--port", "--no-open", "--fonts", ...COMPILE],
   new: COMPILE, build: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
@@ -44,7 +44,7 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     schema [--brief]                          doc.json の JSON Schema / 早見表（kumu schema docs）
     themes                                    テーマの一覧（standard と --theme-file）
     init <テンプレートの doc.json> --out <フォルダ>  doc.json と body の原稿・画像を写す。既存ファイルは上書きしない
-    lint <doc.json> [--document <文書>] [--template <doc.json>] [--brief]  構造・表記・配置を点検。--document は Google 固有点検を追加
+    lint <doc.json> [--document <文書>] [--template <doc.json>] [--brief] [--no-suppress]  構造・表記・配置を点検。--document は Google 固有点検を追加。--no-suppress は suppress を無視して全件出す
     render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <フォルダ> [--changed] | --base64)
                                                WebP の絶対パス {rendered, unchanged, removed} または base64 を返す
     html <doc.json> --out <フォルダ>           書体・画像と Viewer を埋め込んだ index.html
@@ -69,7 +69,7 @@ type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--theme-file": "KUMU_DOCS_THEME_FILE", "--default-theme": "KUMU_DOCS_DEFAULT_THEME",
   "--assets": "KUMU_ASSETS", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG", "--fonts": "KUMU_FONTS" };
 const MANY = new Set(["--theme-file", "--assets"]);
-const BOOLS = new Set(["--force", "--version", "--brief", "--changed", "--base64", "--no-open"]);
+const BOOLS = new Set(["--force", "--version", "--brief", "--no-suppress", "--changed", "--base64", "--no-open"]);
 const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--fonts", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 function parse(argv: string[]): Args {
@@ -144,7 +144,7 @@ function init(path: string, out: string, a: Args): void {
   for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`init はテンプレートの外の原稿を写せない: ${name}。doc.json のフォルダ内に移す`);
   const manifest = join(out, "doc.json");
   for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} がもうある。空の --out フォルダを指定する`);
-  const { source, skeletonOk, ...meta } = root;
+  const { source, skeletonOk, suppress, ...meta } = root;
   meta.name = "<資料名>";
   meta.template = basename(base);
   const files: Record<string, string | Uint8Array> = Object.fromEntries(copies.map((c) => [resolve(c.to), readFileSync(c.from)]));
@@ -160,8 +160,8 @@ function init(path: string, out: string, a: Args): void {
   say(resolve(manifest));
 }
 
-/** 指摘を、決まりごとに 6 件まで出す。戻り: 要修正の数。 */
-function show(ds: Diagnostic[]): number {
+/** 指摘を、決まりごとに 6 件まで出す。抑制した指摘も理由つきで出す。戻り: 要修正の数。 */
+function show(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] = []): number {
   let hard = 0;
   for (const [sev, title] of [["error", "要修正"], ["warn", "要確認"]] as const) {
     const xs = ds.filter((d) => d.severity === sev);
@@ -172,6 +172,10 @@ function show(ds: Diagnostic[]): number {
       for (const d of hits.slice(0, 6)) say(`[${d.label}] ${d.message}`);
       if (hits.length > 6) say(`[${RULES[rule]!.label}] ほか ${hits.length - 6} 件`);
     }
+  }
+  if (suppressed.length) {
+    say(`\n== 抑制: ${suppressed.length} ==`);
+    for (const d of suppressed) say(`[${d.rule}] ${d.message}（理由: ${d.reason}）`);
   }
   return hard;
 }
@@ -186,12 +190,13 @@ const themePages = (a: Args): [number, number][] =>
     }
   });
 
-function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAULT): number {
+function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAULT, comparisons: { diagnostics: Diagnostic[]; hasTemplate: boolean; hasDocument: boolean } = { diagnostics: [], hasTemplate: false, hasDocument: false }): number {
   const r = lintDoc(doc, { template: !!(md && (md.meta.template || md.meta.source)), font, mono, themePages: themePages(a) });
+  const { diagnostics, suppressed } = suppressDocDiagnostics([...r.diagnostics, ...comparisons.diagnostics], md?.suppress, { file: md?.manifestFile, hasLayout: false, hasSource: false, hasTemplate: comparisons.hasTemplate, hasDocument: comparisons.hasDocument });
   say("== 見出しと段落の 1 文目。見出しだけで話が通るか、1 文目を順に読んで要約になるか ==");
   say(r.outline.join("\n") || "（見出しも本文もない）");
   say(`\n== 本文の字数: ${r.bodyChars} 字（見出し・表・図表の題・出典・引用を除く）、1 行 約 ${roundHalfEven(r.perLine)} 字 ==`);
-  return show(r.diagnostics);
+  return show(diagnostics, suppressed);
 }
 
 /** kumu が文書として組むファイルか（doc.json の頭の apiVersion が docs/v1）。 */
@@ -202,36 +207,35 @@ export const isDoc = (path: string) => {
 
 const has = (cmd: string) => spawnSync(cmd, ["-v"], { stdio: "ignore" }).error === undefined;
 
-/** doc.json と比べる（doc.json と組んだ文書の照合、テンプレートとの照合、元の文書との骨組みの比較）。戻り: 要修正があるか。 */
-async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClient): Promise<boolean> {
+/** doc.json とテンプレート・元文書との照合を集め、本文 lint と一緒に suppress へ渡す。 */
+async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClient) {
+  const result = { diagnostics: [] as Diagnostic[], hasTemplate: false, hasDocument: false };
+  const add = (rule: string, severity: "error" | "warn", message: string) => result.diagnostics.push({ rule, severity, label: RULES[rule]!.label, message });
   if (!d) {
     say("\n== 要確認（照合）: doc.json が見つからないので、doc.json とテンプレートとの照合をしなかった。資料の doc.json を渡すか、そのフォルダで動かす ==");
-    return false;
+    return result;
   }
   if (!doc.title.includes(d.name.split("｜")[0])) {
     say(`\n（doc.json の name「${d.name}」が文書の名前「${doc.title}」にないので、照合をしなかった。資料の doc.json を渡しているか）`);
-    return false;
+    return result;
   }
-  const diff = fidelity(d, doc);
-  say(`\n== 要修正（doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: ${diff.filter((x) => "+-".includes(x[0]!)).length} ==`);
-  if (diff.length) say(diff.slice(0, 60).join("\n") + (diff.length > 60 ? "\n…" : ""));
-  let hard = diff.length > 0;
+  for (const message of fidelity(d, doc)) add("google/fidelity", "error", message);
   if (d.meta.template) {
     const tpl = one(a, "--template");
     if (!tpl) say(`\n== 要確認（テンプレートとの照合）: テンプレート ${d.meta.template} の doc.json を --template で渡していないので、照合をしなかった ==`);
     else {
-      const [h, soft] = conform(d, compileDocument(tpl, { ...mdOpts(a), applyTheme: false }));
-      say([`\n== 要修正（テンプレート ${d.meta.template} との照合）: ${h.length} ==`, ...h].join("\n"));
-      say([`\n== 要確認（テンプレートとの照合）: ${soft.length} ==`, ...soft].join("\n"));
-      hard ||= h.length > 0;
+      const [hard, soft] = conform(d, compileDocument(tpl, { ...mdOpts(a), applyTheme: false }));
+      result.hasTemplate = true;
+      for (const message of hard) add("build/template", "error", message);
+      for (const message of soft) add("build/template", "warn", message);
     }
   }
   if (d.meta.source) {
     const all = compareSkeleton(skeleton(await client.request("GET", `${DOCS}/${fileId(d.meta.source as string)}`), d.theme), skeleton(doc, d.theme), d.meta.skeletonOk);
-    const left = all.filter(({ accepted }) => !accepted);
-    say([`\n== 要確認（元の文書との骨組みの違い。${d.meta.source}）: ${left.length}（skeletonOk: で認めた違い ${all.length - left.length}）==`, ...left.map(({ message }) => message)].join("\n"));
+    result.hasDocument = true;
+    for (const { accepted, message } of all) if (!accepted) add("google/skeleton", "warn", message);
   }
-  return hard;
+  return result;
 }
 
 async function check(a: Args, src: string, mdPath: string, client: GoogleClient): Promise<number> {
@@ -244,7 +248,8 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   say(doc.title + "\n");
   const md = existsSync(mdPath) ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
   const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.json のテーマではない）
-  let hard = lint(a, doc, md, font, mono) > 0;
+  const comparisons = await sourceChecks(a, doc, md, client);
+  const hard = lint(a, doc, md, font, mono, comparisons) > 0;
   for (const f of readdirSync(out)) if (/^p-\d+\.png$/.test(f)) rmSync(join(out, f));
   writeFileSync(join(out, "doc.pdf"), await exportDoc(did, "pdf", client));
   let pages = 0;
@@ -254,7 +259,6 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
     const fonts = spawnSync("pdffonts", [join(out, "doc.pdf")], { encoding: "utf8" }).stdout?.split("\n").slice(2).filter(Boolean) ?? [];
     say(`\nPDF の書体: ${[...new Set(fonts.map((x) => x.split(/\s+/)[0]!.replace(/^[A-Z]{6}\+/, "").split("-")[0]))].sort().join(", ")}（箇条書きの記号と番号は Arial になる。API で変えられない）`);
   } else say("\n（pdftoppm がないので、ページの画像を作らなかった。poppler を入れるか、doc.pdf を開いて見る）");
-  hard = (await sourceChecks(a, doc, md, client)) || hard;
   say(`\nテキスト: ${join(out, "text.md")}\n画像: ${join(out, "p-N.png")}（${pages} ページ）\nPDF: ${join(out, "doc.pdf")}\nJSON: ${join(out, "document.json")}`);
   if (hard) process.stderr.write("要修正が残っている（上の出力を直す）\n");
   return hard ? 1 : 0;
@@ -295,22 +299,30 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     const tpl = one(a, "--template");
     if (tpl) {
       const [hard, soft] = conform(d, compileDocument(tpl, { ...mdOpts(a), applyTheme: false }));
-      for (const [xs, severity] of [[hard, "error"], [soft, "warn"]] as const) for (const message of xs) r.diagnostics.push({ rule: "doc/template", severity, label: "テンプレートとの違い", message });
+      for (const [xs, severity] of [[hard, "error"], [soft, "warn"]] as const) for (const message of xs) r.diagnostics.push({ rule: "build/template", severity, label: RULES["build/template"]!.label, message });
     }
     if (document) {
       const doc = existsSync(document) ? JSON.parse(readFileSync(document, "utf8")) : await client.request("GET", `${DOCS}/${fileId(document)}`);
       r.diagnostics.push(...lintGoogle(doc, { font: d.theme.font, mono: d.theme.mono, themePages: themePages(a) }));
-      for (const message of fidelity(d, doc)) r.diagnostics.push({ rule: "doc/fidelity", severity: "error", label: "組んだ文書との違い", message });
+      for (const message of fidelity(d, doc)) r.diagnostics.push({ rule: "google/fidelity", severity: "error", label: RULES["google/fidelity"]!.label, message });
       if (d.meta.source) {
         const original = await client.request("GET", `${DOCS}/${fileId(d.meta.source as string)}`);
         for (const { accepted, message } of compareSkeleton(skeleton(original, d.theme), skeleton(doc, d.theme), d.meta.skeletonOk)) {
-          if (!accepted) r.diagnostics.push({ rule: "doc/skeleton", severity: "warn", label: "元の文書との骨組みの違い", message });
+          if (!accepted) r.diagnostics.push({ rule: "google/skeleton", severity: "warn", label: RULES["google/skeleton"]!.label, message });
         }
       }
     }
-    if (a.bools.has("--brief")) for (const x of r.diagnostics) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\t${x.severity}\t${x.rule}\t${x.message}`);
-    else say(JSON.stringify(r, null, 2));
-    return r.diagnostics.some((x) => x.severity === "error") ? 1 : 0;
+    const applied = a.bools.has("--no-suppress")
+      ? { diagnostics: r.diagnostics, suppressed: [] }
+      : suppressDocDiagnostics(r.diagnostics, d.suppress, { file: d.manifestFile, hasLayout: true, hasTemplate: !!tpl, hasDocument: !!document && !!d.meta.source });
+    if (a.bools.has("--brief")) {
+      for (const x of applied.diagnostics) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\t${x.severity}\t${x.rule}\t${x.message}`);
+      if (applied.suppressed.length) {
+        say(`\n-- 抑制 ${applied.suppressed.length} 件 --`);
+        for (const x of applied.suppressed) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\tsuppressed\t${x.rule}\t理由: ${x.reason}（${x.message}）`);
+      }
+    } else say(JSON.stringify({ ...r, diagnostics: applied.diagnostics, suppressed: applied.suppressed }, null, 2));
+    return applied.diagnostics.some((x) => x.severity === "error") ? 1 : 0;
   }
   if (["render", "html", "serve"].includes(cmd ?? "") && pos.length === 1) {
     const file = mdPath(0), out = one(a, "--out"), base64 = a.bools.has("--base64"), changed = a.bools.has("--changed");

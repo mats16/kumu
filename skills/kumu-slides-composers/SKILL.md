@@ -74,6 +74,8 @@ Copy this checklist and check off each step as you go.
 
 ### 1. Define the changes
 
+When creating or updating a composer, read the project's existing `DESIGN.md` if available. Put colors, fonts and page geometry in the [theme](../kumu-slides/references/themes.md), and reusable component/page rules in the composer. Keep `DESIGN.md` unchanged. Ordinary decks reuse the validated theme and composer.
+
 Record the `name` (stable because Google decks record it), base composer in `extends`, component/page defaults to change, and each new component's type name, keys, and built-in output. Naming constraints are in [references/api.md](references/api.md). Resolve routine choices from the request and existing module; ask only about missing decisions that change scope or existing-deck behavior.
 
 ### 2. Write composer.ts

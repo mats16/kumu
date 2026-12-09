@@ -37,8 +37,8 @@ export function imageSize(b: Uint8Array, o: { allow: readonly ImageFormat[] }): 
     const head = text(0, 4096);
     const m = /viewBox="[\d.\-]+[ ,]+[\d.\-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(head);
     const mw = /<svg[^>]*\swidth="([\d.]+)(?:px)?"/.exec(head), mh = /<svg[^>]*\sheight="([\d.]+)(?:px)?"/.exec(head);
-    if (m) [w, h] = [Number(m[1]), Number(m[2])];
-    else if (mw && mh) [w, h] = [Number(mw[1]), Number(mh[1])];
+    if (mw && mh) [w, h] = [Number(mw[1]), Number(mh[1])];
+    else if (m) [w, h] = [Number(m[1]), Number(m[2])];
   }
   return o.allow.includes(format) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
 }

@@ -1,0 +1,72 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "page",
+  "title": "カードと画像に札を付ける",
+  "kicker": "badge",
+  "lead": "札は部品に追従し、位置・輪郭・文字色が自動で決まる",
+  "body": [
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "card",
+          "title": "標準のカード",
+          "text": "枠線の色を札に引き継ぐ",
+          "badge": "基本"
+        },
+        {
+          "type": "card",
+          "num": 2,
+          "title": "推奨案",
+          "text": "枠線と札の色をそろえる",
+          "borderColor": "ACCENT",
+          "badge": "推奨"
+        },
+        {
+          "type": "card",
+          "title": "濃い地",
+          "text": "縁の色の枠線札で塗りと分ける",
+          "backgroundColor": "INVERSE",
+          "badge": "更新"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "stack",
+          "items": [
+            {
+              "type": "card",
+              "title": "自動取り込み",
+              "text": "定時にデータを取り込む",
+              "badge": "NEW"
+            },
+            {
+              "type": "card",
+              "title": "自動チェック",
+              "text": "失敗時に通知する",
+              "badge": {
+                "text": "Beta",
+                "backgroundColor": "STAGE_PREVIEW"
+              }
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "src": "img/logo.png",
+          "w": 3.5,
+          "h": 2,
+          "alt": "画像の札",
+          "badge": {
+            "text": "改善後",
+            "backgroundColor": "ACCENT"
+          }
+        }
+      ]
+    }
+  ],
+  "takeaway": "札は部品の一部。別の座標や参照 ID を書く必要はない"
+}

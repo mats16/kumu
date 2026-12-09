@@ -1,0 +1,11 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "page",
+  "base": "element_badges_image.json",
+  "focus": [
+    "choice"
+  ],
+  "text": "札もカードと一緒に強調される",
+  "margin": 0.02,
+  "type": "spotlight"
+}

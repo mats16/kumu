@@ -13,6 +13,7 @@ import { bandH } from "../measure.ts";
 import { checkNoEmphasis, specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage, type SpecEnv } from "./page.ts";
 import { draw, type DrawCall, type DrawTarget } from "./draw.ts";
+import { resolveElementBadges } from "./elements/badge.ts";
 import { connectArrows } from "./elements/arrow.ts";
 import { placeItems } from "./elements/container.ts";
 import { imageSrc } from "./elements/image.ts";
@@ -306,6 +307,12 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const areaBottoms = placeAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc, prepareContent, origins, chapter, env);
   const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`);
   sp.loneText();
+  const chrome: Rect[] = [...(d.textBounds[sid] ?? [])];
+  if (badges.length) chrome.push(...badgeBoxes(d.layoutDefs.badgeSlot, badges.map((b) => b.text), `${loc}.badges`, (p.badgePlacement ?? "slot") as BadgePlacement, env.theme.metrics));
+  if (kind !== "blank" || p.footer !== false) chrome.push(...Object.values(footerFrames(d.layoutDefs.footer)));
+  if (p.source) chrome.push([body.x, srcY, body.w, 0.3]);
+  if (band) chrome.push([body.x, bandLimit + 0.2, body.w, body.bottom - bandLimit - 0.2]);
+  resolveElementBadges(sp, chrome);
   connectArrows(sp);
   sp.tangles();
   for (const w of origins.flatMap((o) => o.warns)) d.warn(w.message, null, undefined, w.origin); // expand の ctx.warn は、元の場所を付けてある
@@ -348,7 +355,12 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     const rects = spot.focus.map((id, i) => {
       const r = sp.ids.get(id);
       if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`, spot.origin ? childOrigin(childOrigin(spot.origin, "focus"), i) : undefined);
-      return [r[0], r[1], r[0] + r[2], r[1] + r[3]];
+      const focusedLoc = sp.idLoc.get(id)!;
+      const attached = sp.badges.filter((b) => b.loc === focusedLoc || b.loc.startsWith(`${focusedLoc}.`))
+        .map((b) => sp.badgeRects.find(([l]) => l === `${b.loc}.badge`)![2]);
+      const rs = [r, ...attached];
+      return [Math.min(...rs.map((a) => a[0])), Math.min(...rs.map((a) => a[1])),
+        Math.max(...rs.map((a) => a[0] + a[2])), Math.max(...rs.map((a) => a[1] + a[3]))];
     });
     const m = spot.margin; // 枠の線と角丸を切らない
     const grown = (spot.separate ? rects : [[0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...rects.map((r) => r[k]!)))])

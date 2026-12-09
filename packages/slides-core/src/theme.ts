@@ -12,7 +12,7 @@ import { roundHalfEven } from "@kumu/core/py";
 import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { checkInlineTheme, checkThemeSelection, DECK_THEME_KEYS, isDict, SPEC_THEME, specCheck } from "./spec/schema.ts";
 import { specColor } from "./spec/md.ts";
-import { API_VERSION, BLANK, CORNER_RADIUS, FIXED, NAMED, INVERSE, ROLE, VISUAL } from "./consts.ts";
+import { API_VERSION, BLANK, CORNER_RADIUS, FIXED, NAMED, INVERSE, ROLE, VISUAL, ACCENT, ON_ACCENT } from "./consts.ts";
 import { checkPattern, footerFrames, layoutDefs, layoutWarnings, type Footer, type LayoutDefs } from "./layouts.ts";
 
 export type Dict = Record<string, any>;
@@ -122,6 +122,16 @@ export function numInk(fill: string, need = 3, ctx: ThemeContext = DEFAULT_THEME
     score[ink] = HEX6.test(h) ? contrast(h, hx) : 0;
   }
   return [WHITE, TEXT, INVERSE].find((ink) => score[ink]! >= need) ?? (score["000000"]! > score[WHITE]! ? "000000" : WHITE);
+}
+
+/** 番号の丸と札の文字色。ACCENT の地は ON_ACCENT、ほかは pt に応じたコントラストで numInk が選ぶ。 */
+export function markInk(fill: string, pt: number, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): string {
+  return fill === ACCENT ? ON_ACCENT : numInk(fill, pt >= 11 ? 3 : 4.5, ctx);
+}
+
+/** 札の文字色。候補の色が 4.5:1 に届かないか ACCENT の地なら、番号の丸と同じ markInk で選ぶ。 */
+export function badgeInk(fill: string, ink: string, pt: number, ctx: ThemeContext = DEFAULT_THEME_CONTEXT): string {
+  return fill !== ACCENT && contrast(hexOf(ink, ctx), hexOf(fill, ctx)) >= 4.5 ? ink : markInk(fill, pt, ctx);
 }
 
 /** デッキ p のマスターの配色（枠 → 6 桁）。 */

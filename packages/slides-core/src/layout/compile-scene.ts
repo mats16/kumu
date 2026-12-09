@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import type { SceneDeck } from "@kumu/core/scene";
-import { resolveComposer, type Composer } from "../composer.ts";
+import { composerCardShape, resolveComposer, type Composer } from "../composer.ts";
 import { deepEqual, memoryFs, overlayFs, readJson, type VirtualFS } from "@kumu/core/fs";
 import { prepareSpec } from "../spec/files.ts";
 import { createSpecEnv } from "../spec/page.ts";
@@ -69,7 +69,10 @@ export function compileToSceneDetailed(
     company: o.company ?? "",
     fs,
   });
+  const composer = resolveComposer(o.composer);
+  let badgeShape: ReturnType<typeof composerCardShape> | undefined;
   const env = createSpecEnv({
+    badgeShape: () => badgeShape ??= composerCardShape(composer, themeCtx),
     theme: themeCtx,
     fs,
     asset: (p: string) => {
@@ -80,7 +83,6 @@ export function compileToSceneDetailed(
       throw new KumuError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
     },
   });
-  const composer = resolveComposer(o.composer);
   const themeWarnings: { message: string; origin?: SourceOrigin }[] = [];
   let outer = outerDeck;
   const identity = (path?: string): string | undefined => {

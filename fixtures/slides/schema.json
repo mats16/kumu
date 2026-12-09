@@ -608,6 +608,54 @@
      "additionalProperties": false,
      "description": "カードの内側の装飾帯。side は left・top、color は色の役割。四角のカードにだけ描く"
     },
+    "badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "部品の札の文字（空でない、記法なしの 1 行）"
+        },
+        "backgroundColor": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        }
+       }
+      }
+     ],
+     "description": "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる"
+    },
     "id": {
      "type": "string",
      "description": "矢印の from・to で指す名前"
@@ -1439,6 +1487,54 @@
       "cover"
      ],
      "description": "画像の収め方。contain（既定。全体を見せる）か cover（枠を埋めて、はみ出しを中央で切る）"
+    },
+    "badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "部品の札の文字（空でない、記法なしの 1 行）"
+        },
+        "backgroundColor": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        }
+       }
+      }
+     ],
+     "description": "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる"
     },
     "id": {
      "type": "string",

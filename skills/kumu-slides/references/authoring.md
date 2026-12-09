@@ -67,7 +67,8 @@ Per-page overrides and composer expansion targets (normally omitted on everyday 
 | Code, commands | `code` (with `title` it becomes a terminal window) |
 | Flow that branches, merges or loops back (a → b → c with a return arrow, one box feeding two) | `flow`: write `nodes` and `edges`; no coordinates. A straight chain without branches is a `row` with `arrows: true` |
 | Architecture diagram | Give `box` or `card` an `id` and connect them with `arrow` `from`/`to`. Place them with `row`, `stack`, `grid`; write `x`/`y` in a `frame` only when nothing else works |
-| Small tags (GA, Preview, etc.) next to what they describe in the body | `tag` |
+| An attached label on a card or image | The element’s `badge`: one filled label; automatic placement and contrast, fixed size |
+| Small tags (GA, Preview, etc.) with their own place in the body | `tag`: independent layout slot, adjustable text styling and size |
 | A label for the whole page (its release stage, audience or handling) | the page's `badges` |
 
 When unsure, put `card`s in a `row`. Fewer components on a page get the point across better than an elaborate diagram.

@@ -261,3 +261,13 @@ test("地の色のある text・tag・表のセルに color を書けば止め�
   await table(cell, { zebra: true, headerColumn: true });
   await table(cell, { backgroundColors: [[3, "all", "PANEL"]] });
 });
+
+test("部品の札も地色を役割名で検証し、Google の図形と文字に変換する", async () => {
+  const source = (badge: unknown) => ({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "card", title: "案", badge }] });
+  await expect(loadDeck(source({ text: "推奨", backgroundColor: "PINK" }), opts)).rejects.toThrow(".badge.backgroundColor");
+  const l = await loadDeck(source({ text: "推奨", backgroundColor: "ACCENT" }), opts);
+  const b = l.deck.resolved[0]!.els.find((e) => e.call === "text" && e.loc.endsWith(".badge"));
+  expect(b?.call === "text" && b.fill).toBe("HYPERLINK");
+  expect(JSON.stringify(l.requests)).toContain("推奨");
+  expect(l.requests.some((r: any) => r.groupObjects)).toBe(true);
+});

@@ -526,7 +526,8 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
               } else ground = l > hi ? onImage[1] : onImage[0];
             }
             if (col && ground) {
-              const need = sz >= 18 || (sz >= 11 && st.bold) ? 3 : 4.5, key = `${col}/${ground}/${need}`;
+              // ACCENT の地の太字は、番号の丸と札が markInk で白にする組なので、大きな文字と同じ 3:1 で見る
+              const need = sz >= 18 || (sz >= 11 && st.bold) || (st.bold && ground === scheme.HYPERLINK) ? 3 : 4.5, key = `${col}/${ground}/${need}`;
               const v = pairs.get(key) ?? pairs.set(key, [col, ground, need, []]).get(key)!;
               v[3].push(txt);
             }

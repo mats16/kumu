@@ -24,3 +24,11 @@ test("途中で切れたヘッダとゼロ寸法は例外を出さず null に�
   expect(imageSize(new TextEncoder().encode('<svg width="0" height="20"></svg>'), { allow: ["svg"] })).toBeNull();
   expect(imageSize(new Uint8Array(24), { allow: ["png"] })).toBeNull();
 });
+
+
+test("SVG の寸法は viewBox より viewport を優先する", () => {
+  for (const units of ["", "px"]) {
+    const bytes = new TextEncoder().encode(`<svg width="100${units}" height="200${units}" viewBox="0 0 200 100" preserveAspectRatio="none"></svg>`);
+    expect(imageSize(bytes, { allow: ["svg"] })).toEqual({ w: 100, h: 200 });
+  }
+});

@@ -15,4 +15,6 @@ export const COMPARE_SOURCES: Readonly<Record<string, readonly [string, Partial<
   "parity-white": ["parity/deck_themes.json", { themeName: "white", ...referenceTheme("white") }],
   "parity-blue": ["parity/deck_themes.json", { themeName: "blue", ...referenceTheme("blue") }],
   "parity-layouts": ["parity/deck_layouts.json", { themeDirs: [join(ROOT, "fixtures/parity/themes")], ...referenceTheme("layouts", [join(ROOT, "fixtures/parity/themes")]) }],
+  "element-badges": ["parity/deck_element_badges.json", { copyright: "© Example", themeFromDeck: undefined }],
+  "element-badges-sharp": ["parity/deck_element_badges.json", { copyright: "© Example", themeFromDeck: undefined, composer: "sharp" }],
 };

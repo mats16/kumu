@@ -28,6 +28,10 @@
   {
    "cause": "engine",
    "note": "行の切れ目を Google に合わせた（2026-12-04、scene.ts の wrap・KERN_FIT・FIT・NO_END・NO_BOLD）。行より長い英字の語は次の行の頭から字で切る、「¥」と数字の間で切らない、行に収めるかは kern を 0.83 倍に数えて箱を 0.89 pt 超えるまで収める、Cascadia Mono の太字は普通の太さで描く。parity p8・samples p9 の small・medium は等幅の赤の行を普通の太さにして 0.04〜0.39% 増えた（large は parity p8 で減り、samples p9 で変わらない。small は字が数画素で、Google の縮小の差が大きい）。docs/compare.md の「差分テストの見本」"
+  },
+  {
+   "cause": "google",
+   "note": "element-badges・element-badges-sharp の contain 画像は、Google が指定枠を画像比に狭める（p1: x +54 pt、w −108 pt。p4 も縦横を補正）。見える画像の位置・大きさは一致し、札は見える辺に付く。2026-12-09 の実出力で確認。"
   }
  ],
  "parity": {
@@ -690,6 +694,78 @@
    "large": 0.0007,
    "structure": [
     "google google-only Google だけにある placeholder SLIDE_NUMBER"
+   ]
+  }
+ },
+ "element-badges": {
+  "1": {
+   "small": 0.0737,
+   "medium": 0.0225,
+   "large": 0.0052,
+   "structure": [
+    "google moved image の x +54.0pt、w -108.0pt"
+   ]
+  },
+  "2": {
+   "small": 0.0094,
+   "medium": 0.0044,
+   "large": 0.0006,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER"
+   ]
+  },
+  "3": {
+   "small": 0.0108,
+   "medium": 0.0038,
+   "large": 0.0004,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER"
+   ]
+  },
+  "4": {
+   "small": 0.0389,
+   "medium": 0.0111,
+   "large": 0.0034,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER",
+    "google moved image の y +23.6pt、h -47.2pt",
+    "google moved image の x +133.0pt、w -266.0pt"
+   ]
+  }
+ },
+ "element-badges-sharp": {
+  "1": {
+   "small": 0.0784,
+   "medium": 0.0218,
+   "large": 0.0045,
+   "structure": [
+    "google moved image の x +54.0pt、w -108.0pt"
+   ]
+  },
+  "2": {
+   "small": 0.0109,
+   "medium": 0.0048,
+   "large": 0.0006,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER"
+   ]
+  },
+  "3": {
+   "small": 0.0107,
+   "medium": 0.0038,
+   "large": 0.0004,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER"
+   ]
+  },
+  "4": {
+   "small": 0.0403,
+   "medium": 0.0114,
+   "large": 0.0034,
+   "structure": [
+    "google google-only Google だけにある placeholder SLIDE_NUMBER",
+    "google moved image の y +23.6pt、h -47.2pt",
+    "google moved image の x +133.0pt、w -266.0pt"
    ]
   }
  }

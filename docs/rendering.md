@@ -81,6 +81,10 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 - 太字・中央寄せにし、下の部品をよけて下へずらした文字（穴の余白 0.3 in、穴との間 0.5 in）も、外接の四角と左右の中央が 1 px 以内（0.008 in）で、行の数も同じ（2026-12-07、同じ 2 ページ）。
 - 直す値はなかった。
 
+## 部品の札（2026-12-09、large）
+
+標準・sharp の各 4 ページを Google と比較し、枠線をまたぐ 10 pt の札・赤地の白字・枠線札・画像の札を確認した。測定できた札の文字位置は 0.5 pt 以内で、枠の輪郭も一致したため、文字の余白・ベースライン・角丸の共通値は変更していない。small・medium も測り、今後の比較用に 3 サイズを保存した。数値と測定できない暗幕の下の枠は [compare.md](compare.md#部品の札の実-google-確認2026-12-09) に記録した。
+
 ## 3 つの経路の行
 
 - CLI とブラウザー: 同じ scene で、同じ書体を測る。`index.html` は字幅を埋め込まず、埋め込んだ WOFF2 をブラウザーが測る。CLI は `index.html` に、行の切れ目に `\v` を入れた presentation を渡すので（下の「Google に改行を渡す」）、ブラウザーは CLI の行で改行し、自分の字幅で収まらないときだけさらに折り返す（`scene.test.ts` が headless Chrome で、parity・samples・corpus 1 の全ページの行が CLI と同じことを見る）。

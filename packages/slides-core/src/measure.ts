@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { codePoints, strip, sum } from "@kumu/core/py";
 import { DEFAULT_TEXT_METRICS, emWidth, estLines, runLines, type Part, type Parts, type TextMetrics } from "@kumu/core/text";
-import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEAD_PT, INSET, NUM, PAD, W, X } from "./consts.ts";
+import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEADING, HEAD_PT, INSET, NUM, PAD, W, X } from "./consts.ts";
 
 const list = (parts: Parts): Part[] => (typeof parts === "string" ? [parts] : parts);
 const text = (p: Part): string => (typeof p === "string" ? p : p[0]);
@@ -94,6 +94,20 @@ export function cardItems(items: [string, string][]): Part[] {
 }
 
 export type CardHOptions = { head?: string | null; body?: Parts | null; items?: [string, string][] | null; step?: number | null; bullets?: boolean; size?: number; least?: boolean; hs?: number | null };
+
+/** カード内の文字枠。描画と札の干渉判定で同じ位置・占有幅を使う。 */
+export function cardTextFrames(o: CardHOptions & { x: number; y: number; w: number; h: number }, metrics: TextMetrics = DEFAULT_TEXT_METRICS): (TextFrameOptions & { color?: string; bold?: boolean })[] {
+  const { x, y, w, h, head = null, body = null, items = null, step = null, bullets = false, size = 11 } = o;
+  const hs = o.hs || size, big = head ? Math.max(hs, size) : size;
+  const g = cardGrow(big), px = cardPx(big), top = y + cardTop(w, head, hs, big, metrics);
+  const frames: (TextFrameOptions & { color?: string; bold?: boolean })[] = [];
+  if (head) frames.push({ x: x + px, y: y + 0.1 + CARD_DOWN + g, w: w - 2 * px, h: top - y - 0.16 - CARD_DOWN - g, parts: head, size: hs, color: HEADING, bold: true, spacing: 100 });
+  const bh = Math.max(h - (top - y) - 0.1 - g, 0.2);
+  if (items?.length && step === null) frames.push({ x: x + px, y: top, w: w - 2 * px, h: bh, parts: cardItems(items), size, spacing: 125 });
+  (step !== null ? items ?? [] : []).forEach((item, i) => frames.push({ x: x + px, y: top + i * step!, w: w - 2 * px, h: step! - 0.08, parts: cardItems([item]), size, spacing: 125 }));
+  if (typeof body === "string" ? body.length : body?.length) frames.push({ x: x + px, y: top, w: w - 2 * px, h: bh, parts: body!, size, spacing: 125, bullets });
+  return frames;
+}
 
 /** d.card の高さの見込み（in）。 */
 export function cardH(w: number, o: CardHOptions = {}, metrics: TextMetrics = DEFAULT_TEXT_METRICS): number {

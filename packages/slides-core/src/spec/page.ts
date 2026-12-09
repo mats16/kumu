@@ -8,6 +8,7 @@ import { showValue } from "@kumu/core/schema";
 import { emWidth, type Parts, type TextMetrics } from "@kumu/core/text";
 import { type RoleColor, BOX_IN, CONNECT, CONTAINERS, EDGED, GAP, NO_H, NO_SIZE, NUM, OUTLINE, VALIGN_LAST } from "../consts.ts";
 import { DEFAULT_THEME_CONTEXT, hexOf as themeHexOf, type ThemeContext } from "../theme.ts";
+import { PAGE_W, PAGE_H } from "../layouts.ts";
 import { numW, textEnvelope } from "../measure.ts";
 import { dist, partly, pointIn, rectIn, segDist, segHits, type Pt, type Rect } from "./geometry.ts";
 import { checkNoEmphasis, specMd, specPlain } from "./md.ts";
@@ -15,6 +16,7 @@ import type { DrawCall, DrawKind, DrawOptions } from "./draw.ts";
 import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj, type SpecEl } from "./schema.ts";
 import type { BuiltinElement, Origins } from "../composer.ts";
 import { checkBars, barsItems, measureBars, placeBars } from "./elements/bars.ts";
+import { checkElementBadge, type BadgeContainer, type PendingBadge } from "./elements/badge.ts";
 import { cardItems, checkCard, measureCard, placeCard } from "./elements/card.ts";
 import { codeSrc, measureCode, placeCode } from "./elements/code.ts";
 import { measureRow, measureStack, placeItems, placeRow } from "./elements/container.ts";
@@ -30,6 +32,7 @@ import { fixed, minBy, nonEmpty, pairs, show, showText, TB, truth } from "./util
 
 /** 1 回のコンパイルで SpecPage が受け取る不変コンテキスト。 */
 export type SpecEnv = {
+  readonly badgeShape: "round-rectangle" | "rectangle" | "pill";
   readonly theme: ThemeContext;
   readonly fs: VirtualFS;
   readonly hexOf: (c: string) => string;
@@ -38,6 +41,7 @@ export type SpecEnv = {
 };
 
 export function createSpecEnv(o: {
+  badgeShape?: () => "round-rectangle" | "rectangle" | "pill";
   theme?: ThemeContext;
   fs?: VirtualFS;
   hexOf?: (c: string) => string;
@@ -49,6 +53,7 @@ export function createSpecEnv(o: {
   return {
     theme,
     fs,
+    get badgeShape() { return o.badgeShape?.() ?? "round-rectangle"; },
     hexOf: o.hexOf ?? ((c) => themeHexOf(c, theme)),
     asset: o.asset ?? ((path: string) => { throw new KumuError(`assets にない: ${path}`); }),
     png: o.png ?? png,
@@ -95,6 +100,10 @@ function withOrigin<T>(origin: SourceOrigin | undefined, f: () => T): T {
 }
 
 export class SpecPage {
+  badges: PendingBadge[] = [];
+  badgeRects: [string, string, Rect][] = [];
+  private container: BadgeContainer | null = null;
+  private frameBounds: R = [0, 0, PAGE_W, PAGE_H];
   out: DrawCall[] = []; // 解いた形
   ids = new Map<string, R>(); // id → (x, y, w, h)
   arrows: ArrowEntry[] = []; // あとで引く矢印
@@ -191,6 +200,7 @@ export class SpecPage {
     if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, geo, getOrigin(e));
     if (typeof e.num === "string") checkNoEmphasis(e.num, `${loc}（${kind}）.num`, this.originAt("num"));
     const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
+    if (el.type === "card" || el.type === "image") checkElementBadge(el, loc);
     switch (el.type) {
       case "code": codeSrc(this, el, loc); break;
       case "card": this.inItems(e, kind, loc); checkCard(this, el, loc); break;
@@ -280,7 +290,14 @@ export class SpecPage {
     loc = this.whereOf(e, loc);
     const prev = this.activeOrigin, orig = getOrigin(e);
     if (orig) this.activeOrigin = orig;
-    try { withOrigin(orig, () => this.placeInner(e, x, y, w, h, loc)); } finally { this.activeOrigin = prev; }
+    const start = this.out.length, parent = this.container, bounds = this.frameBounds;
+    if (["row", "stack", "grid", "frame"].includes(e.type)) this.container = { loc, type: e.type };
+    if (e.type === "frame") this.frameBounds = [x, y, w, h];
+    try {
+      withOrigin(orig, () => this.placeInner(e, x, y, w, h, loc));
+      if ((e.type === "card" || e.type === "image") && e.badge !== undefined)
+        this.badges.push({ e, loc, rect: [x, y, w, h], calls: this.out.slice(start), parent, bounds, origin: orig });
+    } finally { this.activeOrigin = prev; this.container = parent; this.frameBounds = bounds; }
   }
 
   private placeInner(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
@@ -339,7 +356,7 @@ export class SpecPage {
       if (r[2] <= 0 || r[3] <= 0) return [];
       const rect = ink(kind, loc, r);
       return rect ? [[loc, kind, rect] as [string, string, Rect]] : [];
-    });
+    }).concat(this.badgeRects);
   }
 
   /** 矢印と部品の位置を、解いた形で確かめる（組むときの警告）。 */
@@ -348,7 +365,10 @@ export class SpecPage {
     const at = new Map(this.placed.map(([, l, , , , e]) => [l, getOrigin(e)])); // 置いた部品の場所 → JSON の場所
     const rings = new Set(this.placed.filter(([kind, , , , , e]) => (OUTLINE as readonly string[]).includes(kind) && e.shape === "ellipse").map(([, l]) => l));
     rs.forEach(([l1, k1, a], i) => {
-      for (const [l2, k2, b] of rs.slice(i + 1)) if (!rings.has(l1) && partly(a, b)) this.warn(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`, at.get(l1));
+      for (const [l2, k2, b] of rs.slice(i + 1)) {
+        if (k2 === "badge" && l2 === `${l1}.badge` || k1 === "badge" && l1 === `${l2}.badge`) continue;
+        if (!rings.has(l1) && partly(a, b)) this.warn(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`, at.get(l1));
+      }
     });
     const edged = this.placed.filter(([kind, , , , , e]) => (EDGED as readonly string[]).includes(kind) || (kind === "text" && (truth(e.backgroundColor) || truth(e.borderColor)))).map(([kind, loc, r]) => [loc, kind, r] as const);
     for (const [kind, l1, a, , , e] of this.placed) { // 囲みの中の縁のある部品は、4 辺から BOX_IN 以上内側に

@@ -22,11 +22,11 @@ export const _GEO: FieldMap = { id: "string", w: "width", h: "positiveNumber", x
 const EL = {
   text: [{ text: "markup" }, { fontSize: "positiveNumber", color: "color", bold: "boolean", align: ALIGN_KEYS, mono: "boolean", padding: "nonNegativeNumber", lineSpacing: "positiveNumber", paragraphSpacing: "nonNegativeNumber", backgroundColor: "color", borderColor: "color", dash: "boolean", borderWidth: "positiveNumber", shape: SHAPE_KEYS, valign: VALIGN_KEYS }],
   tag: [{ text: "markup" }, { fontSize: "positiveNumber", color: "color", bold: "boolean", align: ALIGN_KEYS, mono: "boolean", padding: "nonNegativeNumber", backgroundColor: "color", shape: BOX_SHAPES }],
-  card: [{}, { title: "string", text: "markup", items: "cardItems", backgroundColor: "color", borderColor: "color", itemPitch: "positiveNumber", fontSize: "positiveNumber", titleFontSize: "positiveNumber", icon: "string", num: "stringOrInteger", image: "string", numShape: NUM_SHAPE_KEYS, align: ["left", "center"] as const, valign: ["top", "middle"] as const, shape: BOX_SHAPES, accentBar: "accentBar" }],
+  card: [{}, { title: "string", text: "markup", items: "cardItems", backgroundColor: "color", borderColor: "color", itemPitch: "positiveNumber", fontSize: "positiveNumber", titleFontSize: "positiveNumber", icon: "string", num: "stringOrInteger", image: "string", numShape: NUM_SHAPE_KEYS, align: ["left", "center"] as const, valign: ["top", "middle"] as const, shape: BOX_SHAPES, accentBar: "accentBar", badge: "elementBadge" }],
   stat: [{ value: "stringOrNumber" }, { unit: "string", caption: "string", subtitle: "string", fontSize: "positiveNumber", color: "color", backgroundColor: "color", borderColor: "color", align: ["left", "center"] as const, shape: RECT_SHAPES }],
   code: [{}, { code: "string", src: "string", json: "json", lines: "lineSpan", highlightLines: "positiveIntegers", fontSize: "positiveNumber", title: "string", shape: RECT_SHAPES }],
   table: [{ rows: "tableRows" }, { columnRatios: "positiveNumbers", headerRows: "nonNegativeInteger", headerColumn: "boolean", zebra: "boolean", columnAlign: "columnAligns", valign: VALIGN_KEYS, borders: TABLE_BORDERS, monoColumns: "positiveIntegers", fontSize: "positiveNumber", rowHeight: "rowHeight", backgroundColors: "tableFills" }],
-  image: [{ src: "string" }, { alt: "string", fit: ["contain", "cover"] as const }],
+  image: [{ src: "string" }, { alt: "string", fit: ["contain", "cover"] as const, badge: "elementBadge" }],
   icon: [{ icon: "string" }, { size: "positiveNumber", color: "color" }],
   num: [{ num: "stringOrInteger" }, { size: NUM_KEYS, backgroundColor: "color", shape: NUM_SHAPE_KEYS }],
   list: [{ items: "listItems" }, { icon: "string", start: "positiveInteger", digits: "positiveInteger", size: NUM_KEYS, shape: NUM_SHAPE_KEYS, gap: "nonNegativeNumber", markColor: "color" }],
@@ -56,7 +56,8 @@ export const CARD_ITEM = [{ title: "string", text: "markup" }, {}] as const sati
 export const BARS_ITEM = [{ name: "string" }, { value: "nonNegativeNumber", values: "barValues", highlight: "boolean", tentative: "barTentative" }] as const satisfies Schema;
 export const BARS_LINE = [{ values: "barLineValues" }, { unit: "string", caption: "string" }] as const satisfies Schema;
 /** ページの右上の札。文字の色は地の色から決まる */
-export const BADGE: Schema = [{ text: "string" }, { backgroundColor: "color" }];
+export const BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const satisfies Schema;
+export const ELEMENT_BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const satisfies Schema;
 export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
 export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
 export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", references: "references", facts: "facts", references_file: "referenceFile", external: "boolean" }];
@@ -104,6 +105,9 @@ export const SPEC_UNIT: Record<string, string> = {
   badges: "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag",
   badgePlacement: "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）",
   "page.kicker": '見出しの上の小さな見出し（"文字" か {"text": …, "num": …, "placement": "title"・"corner"}。corner は左上の角のタブ）',
+  badge: "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる",
+  "elementBadge.text": "部品の札の文字（空でない、記法なしの 1 行）",
+  "elementBadge.backgroundColor": "部品の札の地の色。省略時は親の枠線色。同じ地色なら淡い地・濃い地に合わせて自動で変える（ページの badges は省略時に枠線だけ）",
   "badge.text": "札の文字（記法なしの 1 行）",
   "badge.backgroundColor": "札の地の色（文字の色は地の色から決まる）。書かなければ枠線だけの札",
   badgeSlot: "ページの右上の札の置き場所（in）。札は右端にそろえて並べる。既定は本文のページのキッカーの行の右端（9.73・0.4・3.0）",
@@ -224,6 +228,7 @@ export interface SpecTypes {
   barItems: Fields<typeof BARS_ITEM>[]; barLineChart: Fields<typeof BARS_LINE>; barThreshold: Fields<typeof BARS_THRESHOLD>;
   flowNodes: Fields<typeof FLOW_NODE>[]; flowEdges: Fields<typeof FLOW_EDGE>[]; elements: ElementJson[]; nonEmptyElements: ElementJson[];
   json: unknown; takeaway: unknown; kicker: unknown; themeColors: unknown; themeVariants: unknown; themeFooter: unknown; themeSlot: unknown;
+  elementBadge: string | Fields<typeof ELEMENT_BADGE>;
   badges: unknown; themePageLayouts: unknown; areas: unknown; background: unknown;
 }
 /** 型 T（型の名前か、選ぶ値の並び）の値の TS の型 */
@@ -354,6 +359,7 @@ export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]
     () => ({ type: "object", properties: { copyright: J_SPOT, pageNumber: J_SPOT }, additionalProperties: false,
       description: "デッキ全体のフッター。copyright は著作権表示の文字の左端・上端・幅、pageNumber はページ番号の枠（in）。書かない値は既定（0.6・7.08・10.73 と 11.73・7.08・1.0）" })),
   themeSlot: ty("themeSlot", "{x, y, w}（in）", isDict, () => J_SPOT),
+  elementBadge: ty("elementBadge", '"札の文字" または {"text": 札の文字, "backgroundColor": 色}', (v) => typeof v === "string" || isDict(v), () => ({ anyOf: [{ type: "string" }, jsSub(ELEMENT_BADGE, "elementBadge")] })),
   badges: ty("badges", '[{"text": 札の文字, "backgroundColor": 色}, …]（1 つ以上）', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(BADGE, "badge"), minItems: 1 })),
   themePageLayouts: ty("themePageLayouts", '版面の名前 → {"extends": "page"・"cover"・"divider", "title": {x, y, w}, "body": {x, y, w, h}, "source"・"company"・"speaker": {x, y, w}, "areas": {名前: {x, y, w, h, content: 既定の中身の部品の並び}}}',
     (v) => isDict(v) && Object.values(v).every(isDict),
@@ -395,6 +401,12 @@ export const nearKey = (k: string, keys: string[]): string | undefined => coreNe
 /** o（dict）が schema の (要るキー, 書けるキー) と extra に合うか。合わなければ SourceOrigin 付きの KumuError で止める（@kumu/core/schema の validateObject）。 */
 export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o)): asserts o is Obj {
   if (schema === SPEC_DECK && isDict(o)) { checkThemeSelection(o, loc, origin); checkReferenceSelection(o, origin); }
+  if (isDict(o)) {
+    if (has(schema[1], "badge") && has(o, "badges"))
+      throw new KumuError(`${loc}.badges: 部品の札は badge（1 つ。文字列か {text, backgroundColor?}）。ページ右上の複数札はページの badges`, origin && childOrigin(origin, "badges"));
+    if (has(schema[1], "badges") && has(o, "badge"))
+      throw new KumuError(`${loc}.badge: ページの札は badges（[{"text": …}] の配列）。部品の角・辺ならその部品の badge`, origin && childOrigin(origin, "badge"));
+  }
   const fields = (m: FieldMap) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, specType(v)]));
   validateObject(o, fields(schema[0]), fields({ ...schema[1], ...(extra ?? {}) }), {
     loc, origin, synonyms: SYNONYMS, updateHint: true, allowTypeKey: schema !== SPEC_DECK && schema !== SPEC_THEME, // デッキとテーマに型はない

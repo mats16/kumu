@@ -1,6 +1,6 @@
 #!/bin/sh
 # kumu の単体バイナリを GitHub Releases から入れる。
-#   curl -fsSL https://github.com/mats16/kumu/releases/latest/download/install.sh | sh
+#   curl -fsSL -o kumu-install.sh https://github.com/mats16/kumu/releases/latest/download/install.sh && sh kumu-install.sh
 # 環境変数:
 #   KUMU_VERSION       入れる版（0.5.0 か v0.5.0）。既定は最新の正式な版（prerelease は選ばない）
 #   KUMU_INSTALL_DIR   置くフォルダ。既定は ~/.local/bin
@@ -39,6 +39,7 @@ dir=${KUMU_INSTALL_DIR:-$HOME/.local/bin}
 name=kumu-$target
 
 mkdir -p "$dir" || err "$dir を作れない。KUMU_INSTALL_DIR に書けるフォルダを渡す"
+[ ! -d "$dir/kumu" ] || err "$dir/kumu はディレクトリ。KUMU_INSTALL_DIR に別のフォルダを渡す"
 # 同じフォルダに落としてから mv で置き換える。動いている kumu があっても壊さない
 tmp=$(mktemp "$dir/.kumu.XXXXXX") || err "$dir に書けない。KUMU_INSTALL_DIR に書けるフォルダを渡す"
 sums=$(mktemp)
@@ -58,6 +59,7 @@ else err "sha256sum か shasum が要る（取ったバイナリを確かめる�
 
 chmod 755 "$tmp"
 v=$("$tmp" --version) || err "取った $name が起動しない。入れずに止めた"
+[ ! -d "$dir/kumu" ] || err "$dir/kumu はディレクトリ。KUMU_INSTALL_DIR に別のフォルダを渡す"
 mv -f "$tmp" "$dir/kumu"
 echo "kumu $v を $dir/kumu に入れた" >&2
 

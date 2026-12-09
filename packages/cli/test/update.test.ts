@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { installOf, newer, updateBinary } from "../src/update.ts";
 
 const H = "/home/u";
@@ -24,18 +24,58 @@ test.each([
 test("venv の bin にあるバイナリは、uv・pipx の記録があればそのツール、なければその venv の pip で上げる", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-venv-"));
   try {
-    const of = () => installOf(true, join(dir, "bin/kumu"), () => undefined);
+    const of = () => installOf(true, join(dir, "bin/kumu"), (via) => via === "uv-tools" || via === "pipx-venvs" ? dirname(dir) : undefined);
     writeFileSync(join(dir, "pyvenv.cfg"), "");
     expect(of()).toEqual({ via: "pip", command: [join(dir, "bin/python"), "-m", "pip", "install", "--upgrade", "kumu"] });
     expect(installOf(true, join(dir, "bin/kumu"), (via) => via === "uv" ? dir : undefined).via).toBe("uvx");
     writeFileSync(join(dir, "pipx_metadata.json"), "{}");
     expect(of().via).toBe("pipx");
+    expect(of()).toEqual({ via: "pipx", command: ["pipx", "upgrade", basename(dir)] });
     expect(installOf(true, join(dir, "bin/kumu"), (via) => via === "pipx" ? dir : undefined).via).toBe("pipx run");
     expect(installOf(true, join(dir, "bin/kumu"), (via) => via === "pipx" ? `${dir}-other` : undefined).via).toBe("pipx");
     writeFileSync(join(dir, "uv-receipt.toml"), "");
     expect(of().via).toBe("uv");
+    expect(of()).toEqual({ via: "uv", command: ["uv", "tool", "upgrade", basename(dir)] });
+    for (const root of [undefined, `${dir}-other`]) {
+      const refused = installOf(true, join(dir, "bin/kumu"), () => root);
+      expect(refused).toHaveProperty("hint");
+      expect(refused).not.toHaveProperty("command");
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("実バイナリは uv・pipx のホームが違うと更新せず、一致すると所有する環境だけを更新する", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-update-scope-"));
+  try {
+    const compiled = join(dir, "compiled"), bin = join(dir, "bin"), log = join(dir, "upgrade.log");
+    mkdirSync(bin);
+    const build = Bun.spawnSync([process.execPath, "build", "--compile", join(import.meta.dir, "../src/cli.ts"), "--outfile", compiled], { stdout: "pipe", stderr: "pipe" });
+    expect(build.exitCode).toBe(0);
+    writeFileSync(join(bin, "uv"), '#!/bin/sh\nif [ "$1 $2" = "tool dir" ]; then echo "$UV_TOOL_DIR"; else echo "$*" >> "$UPGRADE_LOG"; fi\n', { mode: 0o755 });
+    writeFileSync(join(bin, "pipx"), '#!/bin/sh\nif [ "$1" = environment ]; then\ncase "$3" in\nPIPX_VENV_CACHEDIR) echo "$PIPX_HOME/.cache" ;;\nPIPX_LOCAL_VENVS) echo "$PIPX_HOME/venvs" ;;\nesac\nelse echo "$*" >> "$UPGRADE_LOG"; fi\n', { mode: 0o755 });
+    for (const via of ["uv", "pipx"] as const) {
+      const home = join(dir, via), other = join(dir, `${via}-other`);
+      const root = via === "uv" ? home : join(home, "venvs");
+      const venv = join(root, "kumu"), exe = join(venv, "bin/kumu");
+      mkdirSync(dirname(exe), { recursive: true });
+      mkdirSync(via === "uv" ? other : join(other, "venvs"), { recursive: true });
+      for (const h of [home, other]) mkdirSync(join(h, ".cache"));
+      copyFileSync(compiled, exe);
+      writeFileSync(join(venv, via === "uv" ? "uv-receipt.toml" : "pipx_metadata.json"), "");
+      const run = (selected: string) => Bun.spawnSync([exe, "update"], {
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, UPGRADE_LOG: log, [via === "uv" ? "UV_TOOL_DIR" : "PIPX_HOME"]: selected },
+        stdout: "pipe", stderr: "pipe",
+      });
+      const refused = run(other);
+      expect(refused.exitCode).toBe(2);
+      expect(refused.stderr.toString()).toContain("一致しない");
+      expect(existsSync(log)).toBe(false);
+      expect(run(home).exitCode).toBe(0);
+      expect(readFileSync(log, "utf8")).toBe(via === "uv" ? "tool upgrade kumu\n" : "upgrade kumu\n");
+      rmSync(log);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test("版の新旧は semver で比べ、prerelease は同じ番号の正式な版より古い", () => {
   expect(newer("0.10.0", "0.9.9")).toBe(true);

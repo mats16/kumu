@@ -32,7 +32,7 @@ npm のパッケージは `v0.2.1` から `@mats16/kumu`（ライブラリと `k
 [GitHub Releases](https://github.com/mats16/kumu/releases) の単体バイナリを使える。macOS arm64・Linux x64・arm64（glibc）向けで、Node も Bun も要らない（[macOS でのダウンロード](docs/release.md#macos-でのダウンロード)）。インストーラー（[tools/install.sh](tools/install.sh)）は OS・CPU に合うバイナリを選び、`SHA256SUMS` で確かめて `~/.local/bin`（`KUMU_INSTALL_DIR`）に置く（版は `KUMU_VERSION=0.4.2` で選ぶ）。`kumu update` は入れた経路で最新にする。
 
 ```sh
-curl -fsSL https://github.com/mats16/kumu/releases/latest/download/install.sh | sh
+curl -fsSL -o kumu-install.sh https://github.com/mats16/kumu/releases/latest/download/install.sh && sh kumu-install.sh
 uvx kumu --version            # uv がある環境（PyPI の wheel。中身は Node も Bun も要らない単体バイナリ）
 pip install kumu              # pip しかない環境（pipx run kumu でもよい）
 ```

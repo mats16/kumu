@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TARGETS } from "../packages/cli/src/update.ts";
@@ -34,6 +34,18 @@ test.skipIf(!TARGETS.includes(target))("install.sh: SHA256SUMS で確かめて�
     expect(failed.exitCode).toBe(2);
     expect(failed.stderr.toString()).toContain("起動しない");
     expect(readFileSync(join(bin, "kumu"), "utf8")).toBe(body);
+    rmSync(join(bin, "kumu"));
+    const folder = join(dir, "folder");
+    mkdirSync(folder);
+    for (const symlink of [false, true]) {
+      if (symlink) symlinkSync(folder, join(bin, "kumu"));
+      else mkdirSync(join(bin, "kumu"));
+      const rejected = run(createHash("sha256").update(broken).digest("hex"));
+      expect(rejected.exitCode).toBe(2);
+      expect(rejected.stderr.toString()).toContain("はディレクトリ");
+      expect(readdirSync(join(bin, "kumu"))).toEqual([]);
+      rmSync(join(bin, "kumu"), { recursive: true });
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

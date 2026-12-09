@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KumuError } from "@kumu/core/errors";
 import { version } from "../package.json";
@@ -14,20 +14,30 @@ export const TARGETS = ["darwin-arm64", "linux-x64", "linux-arm64"];
 export type Install =
   | { via: "binary"; path: string }
   | { via: "npm" | "bun" | "uv" | "pipx" | "pip"; command: string[] }
-  | { via: "npx" | "bunx" | "uvx" | "pipx run" | "project" | "source"; hint: string };
+  | { via: "npx" | "bunx" | "uvx" | "pipx run" | "project" | "source" | "uv" | "pipx"; hint: string };
+
+type InstallPath = "npm" | "bun" | "pipx" | "uv" | "uv-tools" | "pipx-venvs";
+
+function managedInstall(via: "uv" | "pipx", venv: string, root: string | undefined): Install {
+  const name = basename(venv);
+  if (root === dirname(venv)) return { via, command: via === "uv" ? ["uv", "tool", "upgrade", name] : ["pipx", "upgrade", name] };
+  const setting = via === "uv" ? "UV_TOOL_DIR" : "PIPX_HOME";
+  const home = via === "uv" ? dirname(venv) : dirname(dirname(venv));
+  return { via, hint: `${via} の現在の保存先（${root ?? "読めない"}）は実行中の環境（${venv}）と一致しない。別のインストールを変えずに止めた。この環境を作った設定（${setting}: ${home}）に戻して kumu update を動かす` };
+}
 
 /** compiled は bun build --compile の単体バイナリ（wheel の中身も同じ）。path はそのとき実行ファイル、でなければこのモジュールの実パス。 */
-export function installOf(compiled: boolean, path: string, installPath: (via: "npm" | "bun" | "pipx" | "uv") => string | undefined): Install {
+export function installOf(compiled: boolean, path: string, installPath: (via: InstallPath) => string | undefined): Install {
   if (compiled) {
     if (path.includes("/uv/archive-v")) return { via: "uvx", hint: "uvx で動いている（入れていない）。最新の版は uvx kumu@latest で動かす" };
     if (path.includes("/pipx/.cache/")) return { via: "pipx run", hint: "pipx run で動いている（入れていない）。最新の版は pipx run --no-cache kumu で動かす" };
     // uv・pipx が venv に置く記録で見分ける。UV_TOOL_DIR・PIPX_HOME で場所を変えても効く
     const venv = join(dirname(path), "..");
-    if (existsSync(join(venv, "uv-receipt.toml"))) return { via: "uv", command: ["uv", "tool", "upgrade", "kumu"] };
+    if (existsSync(join(venv, "uv-receipt.toml"))) return managedInstall("uv", venv, installPath("uv-tools"));
     if (existsSync(join(venv, "pipx_metadata.json"))) {
       const cache = installPath("pipx");
       if (cache && path.startsWith(`${cache}/`)) return { via: "pipx run", hint: "pipx run で動いている（入れていない）。最新の版は pipx run --no-cache kumu で動かす" };
-      return { via: "pipx", command: ["pipx", "upgrade", "kumu"] };
+      return managedInstall("pipx", venv, installPath("pipx-venvs"));
     }
     if (existsSync(join(venv, "pyvenv.cfg"))) {
       const cache = installPath("uv");
@@ -93,9 +103,14 @@ export async function updateBinary(exe: string, current: string, target: string,
   return { via: "binary", path: exe, from: current, to, updated: true };
 }
 
-function installPath(via: "npm" | "bun" | "pipx" | "uv"): string | undefined {
-  const args = { npm: ["root", "-g"], bun: ["pm", "bin", "-g"], pipx: ["environment", "--value", "PIPX_VENV_CACHEDIR"], uv: ["cache", "dir"] };
-  const r = spawnSync(via, args[via], { encoding: "utf8" });
+function installPath(via: InstallPath): string | undefined {
+  const commands = {
+    npm: ["npm", "root", "-g"], bun: ["bun", "pm", "bin", "-g"],
+    pipx: ["pipx", "environment", "--value", "PIPX_VENV_CACHEDIR"], uv: ["uv", "cache", "dir"],
+    "uv-tools": ["uv", "tool", "dir"], "pipx-venvs": ["pipx", "environment", "--value", "PIPX_LOCAL_VENVS"],
+  };
+  const [command, ...args] = commands[via];
+  const r = spawnSync(command!, args, { encoding: "utf8" });
   try {
     if (r.status !== 0 || !r.stdout.trim()) return undefined;
     return realpathSync(via === "bun" ? join(r.stdout.trim(), "kumu") : r.stdout.trim());

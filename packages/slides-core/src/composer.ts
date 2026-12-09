@@ -378,3 +378,18 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
   if (isDict(body.areas)) out.areas = Object.fromEntries(Object.entries(body.areas).map(([n, xs]) => [n, list(xs, `${where}.areas.${n}`)]));
   return { body: out, origins };
 }
+
+/** shape を持たない部品の札に使う、空のカードの既定輪郭。 */
+export function composerCardShape(d: ResolvedComposer, theme: ThemeContext): "round-rectangle" | "rectangle" | "pill" {
+  let card: ElementJson = { type: "card" };
+  try {
+    // shortcut: 章・地色・中身で変わる輪郭は空カードでは分からない。それらへの追従が必要になったら文脈を渡す。
+    for (const layer of d.layers) {
+      if (layer.card) card = layer.card.expand(card, { loc: "composer.card", theme: themeCtx(theme), chapter: null, warn: () => {} });
+      if (!isDict(card) || card.type !== "card") return "round-rectangle";
+    }
+  } catch (x) {
+    throw new KumuError(`composer「${d.name}」の card.expand が既定輪郭の取得で止まった（${x instanceof Error ? x.message : String(x)}）。空の {type: "card"} でも展開できるよう Composer を直す`);
+  }
+  return card.shape === "rectangle" || card.shape === "pill" ? card.shape : "round-rectangle";
+}

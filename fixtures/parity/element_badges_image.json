@@ -1,0 +1,28 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "page",
+  "title": "画像領域にも札が付く",
+  "pageLayout": "image-right",
+  "areas": {
+    "image": [
+      {
+        "type": "image",
+        "src": "../../skills/kumu-slides/examples/gallery/img/logo.png",
+        "fit": "cover",
+        "badge": {
+          "text": "改善後",
+          "backgroundColor": "ACCENT"
+        }
+      }
+    ]
+  },
+  "body": [
+    {
+      "type": "card",
+      "id": "choice",
+      "title": "札は画像とカードに追従",
+      "text": "領域の中でも同じ記法を使う",
+      "badge": "推奨"
+    }
+  ]
+}

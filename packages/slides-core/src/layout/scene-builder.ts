@@ -14,7 +14,7 @@ import {
 } from "@kumu/core/scene";
 import { emWidth, estLines, phraseParts, wrapLines, type Part, type Parts } from "@kumu/core/text";
 import {
-  ALIGN, BAND_PAD_X, BACKGROUND, CARD, CARD_DOWN, CARD_EDGE_W, CARD_EDGES, CORNERS, EMPH_PT,
+  ALIGN, BAND_PAD_X, BACKGROUND, CARD, CARD_EDGE_W, CARD_EDGES, CORNERS, EMPH_PT,
   HEADING, INSET, NAMED, INVERSE, NUM, NUM_SHAPES, ON_ACCENT, PANEL, ACCENT, INVERSE_ACCENT, ACCENT_TEXT, RULE,
   SHAPES, SITE, SLOTS, MUTED, ON_INVERSE_MUTED, TERM_BAR, TERM_GAP, TERM_LIGHTS, TONES, VALIGN, W, X,
 } from "../consts.ts";
@@ -26,7 +26,7 @@ import {
   type BadgePlacement, type Block, type KickerSpec, type LayoutDefs, type PageLayout,
 } from "../layouts.ts";
 import {
-  allBold, bandH, bulletIndent, cardGrow, cardH, cardItems, cardPx, cardTop, cellParts, numW,
+  allBold, bandH, bulletIndent, cardH, cardTextFrames, cellParts, numW,
   specPlain, tableGrid, tableH, textEnvelope, textFrame, type Cell,
 } from "../measure.ts";
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
@@ -34,7 +34,7 @@ import type { ResolvedPage, SpecDeck, SpecSources } from "../spec/files.ts";
 import { draw, type ArrowOptions, type BoxOptions, type CardOptions, type CodeOptions, type DrawCall, type IconOptions, type ImageOptions, type LabelOptions, type NumOptions, type TableOptions, type TextOptions } from "../spec/draw.ts";
 import { rectCross, type Rect } from "../spec/geometry.ts";
 import { imageRatio } from "../spec/image-meta.ts";
-import { DEFAULT_THEME_CONTEXT, fixed, hexOf, numInk, type Dict, type ThemeContext } from "../theme.ts";
+import { DEFAULT_THEME_CONTEXT, fixed, hexOf, badgeInk, markInk, numInk, type Dict, type ThemeContext } from "../theme.ts";
 
 const IN_PT = 72;
 const PAGE_W_PT = (12192000 / 914400) * IN_PT;
@@ -343,7 +343,7 @@ export class SceneBuilder implements SpecDeck {
       const ink = b.color ?? TEXT;
       this.text(sid, {
         x, y, w, h, parts: b.text, size: BADGE_PT, bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fit: false, ...shape,
-        ...(b.fill ? { fill: b.fill, color: contrast(hexOf(ink, this.theme), hexOf(b.fill, this.theme)) >= 4.5 ? ink : numInk(b.fill, 4.5, this.theme) } : { line: d.dark ? ON_INVERSE_MUTED : RULE, color: d.dark ? WHITE : TEXT }),
+        ...(b.fill ? { fill: b.fill, color: badgeInk(b.fill, ink, BADGE_PT, this.theme) } : { line: d.dark ? ON_INVERSE_MUTED : RULE, color: d.dark ? WHITE : TEXT }),
       }, i + 1);
       if (placement === "corner") (this.textBounds[sid] ??= []).push([x, y, w, h]);
     });
@@ -582,7 +582,7 @@ export class SceneBuilder implements SpecDeck {
     if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new KumuError(`番号の形 '${shape}' は書けない（${NUM_SHAPES.join("・")}）`);
     const [dia, p] = NUM[size]!;
     const w = numW(n, size, shape, this.theme.metrics);
-    const on = fill === ACCENT ? ON_ACCENT : numInk(fill, p >= 11 ? 3 : 4.5, this.theme);
+    const on = markInk(fill, p, this.theme);
     return this.text(sid, { x: cx - w / 2, y: cy - dia / 2, w, h: dia, parts: String(n), size: p, color: on, bold: true, align: "CENTER", valign: "MIDDLE", fill, kind: SHAPES[shape]!, wide: true });
   }
 
@@ -626,14 +626,8 @@ export class SceneBuilder implements SpecDeck {
     const m = this.mark(sid);
     const a = this.box(sid, { x, y, w, h, fill, line, kind: ({ square: "RECTANGLE", pill: "ROUND_RECTANGLE" } as Record<string, string>)[corner] ?? null, radius: corner === "pill" ? Math.min(w, h) / 2 : this.radius });
     if (edge !== null) this.box(sid, { x, y, w: edge === "left" ? Math.min(CARD_EDGE_W, w) : w, h: edge === "top" ? Math.min(CARD_EDGE_W, h) : h, fill: edge_color, kind: "RECTANGLE" });
-    const hs = head_size || size;
-    const big = head ? Math.max(hs, size) : size;
-    const g = cardGrow(big), px = cardPx(big), top = y + cardTop(w, head, hs, big, this.theme.metrics);
-    if (head) this.text(sid, { x: x + px, y: y + 0.1 + CARD_DOWN + g, w: w - 2 * px, h: top - y - 0.16 - CARD_DOWN - g, parts: head, size: hs, color: HEADING, bold: true, spacing: 100 });
-    const bh = Math.max(h - (top - y) - 0.1 - g, 0.2);
-    if (truthy(items) && step === null) this.text(sid, { x: x + px, y: top, w: w - 2 * px, h: bh, parts: cardItems(items!), size, spacing: 125 });
-    (step !== null ? items ?? [] : []).forEach((item: [string, string], i: number) => this.text(sid, { x: x + px, y: top + i * step!, w: w - 2 * px, h: step! - 0.08, parts: cardItems([item]), size, spacing: 125 }));
-    if (truthy(body)) this.text(sid, { x: x + px, y: top, w: w - 2 * px, h: bh, parts: body!, size, spacing: 125, bullets });
+    for (const frame of cardTextFrames({ x, y, w, h, head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics))
+      this.text(sid, frame as TextOptions);
     this.groupSince(sid, m, "card");
     this.anchor = a;
     return y + h;

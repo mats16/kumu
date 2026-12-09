@@ -1,0 +1,199 @@
+import { expect, test } from "bun:test";
+import { contrast } from "@kumu/core/color";
+import type { SceneNode } from "@kumu/core/scene";
+import { compileDeck, defineComposer, type Composer } from "../src/compile-deck.ts";
+import { compileToSceneDetailed } from "../src/layout/compile-scene.ts";
+import { composerCardShape, resolveComposer } from "../src/composer.ts";
+import { badgeW, BADGE_H } from "../src/layouts.ts";
+import { DEFAULT_THEME_CONTEXT, hexOf } from "../src/theme.ts";
+import { specColor } from "../src/spec/md.ts";
+import { createSpecEnv, SpecPage } from "../src/spec/page.ts";
+import { resolveElementBadges } from "../src/spec/elements/badge.ts";
+import { placeItems } from "../src/spec/elements/container.ts";
+import { connectArrows } from "../src/spec/elements/arrow.ts";
+import type { DrawCall } from "../src/spec/draw.ts";
+import { rectCross, type Rect } from "../src/spec/geometry.ts";
+
+const opts = { copyright: "© Example", logWarnings: false };
+const image = { type: "image", src: "https://example.com/image.png", h: 1 };
+const page = (body: object[], extra: object = {}, composer?: string | Composer) => compileToSceneDetailed({ apiVersion: "slides/v1", kind: "page", title: "題", body, ...extra }, { ...opts, composer });
+const badges = (p: ReturnType<typeof page>) => p.meta.resolved[0]!.els.filter((c): c is Extract<DrawCall, {call: "text"}> => c.call === "text" && c.loc.endsWith(".badge"));
+const solve = (items: object[], chrome: Rect[] = []) => {
+  const sp = new SpecPage("", null, createSpecEnv());
+  placeItems(sp, items, 0, 1, 10, 0.2, "body", 5);
+  resolveElementBadges(sp, chrome.map(([x, y, w, h]) => [x, y + 1, w, h]));
+  return sp;
+};
+const flatten = (ns: readonly SceneNode[]): SceneNode[] => ns.flatMap((n) => n.kind === "group" ? [n, ...flatten(n.children)] : [n]);
+
+test("部品の札は文字列とオブジェクトで同じ出力になり、ページの札とは既定色が異なる", () => {
+  expect(page([{ type: "card", title: "案", badge: "推奨" }]).scene).toEqual(page([{ type: "card", title: "案", badge: { text: "推奨" } }]).scene);
+  const p = page([{ type: "card", title: "案", badge: "推奨" }], { badges: [{ text: "Beta" }] });
+  expect(badges(p)[0]!.fill).toBe(specColor("RULE"));
+  expect(badges(p)[0]!.size).toBe(10);
+  expect(badges(p)[0]!.fit).toBe(false);
+});
+
+test("札は枠線色に連動し、縁と塗りが同じなら縁の色の枠線札にし、文字は番号の丸と同じ markInk で選ぶ", () => {
+  for (const [extra, fill, line] of [
+    [{}, "RULE", undefined], [{ borderColor: "ACCENT" }, "ACCENT", undefined],
+    [{ backgroundColor: "INVERSE", borderColor: "INVERSE" }, "CARD", "INVERSE"],
+    [{ backgroundColor: "ACCENT", borderColor: "ACCENT" }, "CARD", "ACCENT"],
+    [{ backgroundColor: "PANEL" }, "CARD", "PANEL"], [{ backgroundColor: "INVERSE" }, "CARD", "INVERSE"],
+    [{ borderColor: "ACCENT", badge: { text: "推奨", backgroundColor: "STAGE_PREVIEW" } }, "STAGE_PREVIEW", undefined],
+  ] as const) {
+    const p = page([{ type: "card", title: "案", badge: "推奨", ...extra }]);
+    const b = badges(p)[0]!;
+    expect(b.fill).toBe(specColor(fill));
+    expect(b.line).toBe(line && specColor(line));
+    expect(contrast(hexOf(b.fill!, p.themeCtx), hexOf(b.color!, p.themeCtx))).toBeGreaterThanOrEqual(fill === "ACCENT" ? 3 : 4.5);
+  }
+  // ACCENT の地は番号の丸と同じく白
+  expect(hexOf(badges(page([{ type: "card", title: "案", borderColor: "ACCENT", badge: "推奨" }]))[0]!.color!)).toBe("FFFFFF");
+  expect(badges(page([{ ...image, badge: "改善後" }]))[0]!.fill).toBe(specColor("INVERSE"));
+  const sameHex = compileToSceneDetailed({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "card", backgroundColor: "CARD", borderColor: "RULE", badge: "案" }] }, { ...opts, theme: { colors: { CARD: "FFFFFF", RULE: "FFFFFF" } } });
+  expect(badges(sameHex)[0]!.fill).toBe(specColor("INVERSE"));
+});
+
+test("札の輪郭はカードに追従し、画像では有効な Composer の既定カードに追従する", () => {
+  for (const shape of ["rectangle", "round-rectangle", "pill"]) {
+    const b = badges(page([{ type: "card", title: "案", badge: "推奨", shape }]))[0]!;
+    expect(b.kind).toBe(shape === "rectangle" ? "RECTANGLE" : undefined);
+    expect(b.radius).toBe(shape === "pill" ? BADGE_H / 2 : undefined);
+  }
+  expect(badges(page([{ type: "card", title: "案", accentBar: { side: "top", color: "ACCENT" }, badge: "推奨" }]))[0]!.kind).toBe("RECTANGLE");
+  expect(badges(page([{ ...image, badge: "改善後" }], {}, "sharp"))[0]!.kind).toBe("RECTANGLE");
+  expect(badges(page([{ ...image, badge: "改善後" }]))[0]!.kind).toBeUndefined();
+  const composer = defineComposer({ name: "pill", components: { card: { expand: (e) => ({ ...e, shape: "pill" }) } } });
+  expect(badges(page([{ ...image, badge: "改善後" }], {}, composer))[0]!.radius).toBe(BADGE_H / 2);
+});
+
+test("既定輪郭の探りはコンパイルごとに一度、章なし・警告なしで行い、不正な戻り値は既定にする", () => {
+  for (const output of [{ type: "row", items: [] }, { type: "card", shape: "ellipse" }, { type: "card" }, null]) {
+    let n = 0;
+    const composer = defineComposer({ name: "probe", components: { card: { expand: (_, ctx) => {
+      n++; expect(ctx.chapter).toBeNull(); expect(ctx.theme.colors).toBeDefined(); ctx.warn("探りの警告");
+      return output as any;
+    } } } });
+    const p = page([{ ...image, badge: "前" }, { ...image, badge: "後" }], {}, composer);
+    expect(n).toBe(1);
+    expect(p.scene.diagnostics.some((d) => d.message.includes("探りの警告"))).toBe(false);
+    expect(badges(p).every((b) => b.kind === undefined && b.radius === undefined)).toBe(true);
+  }
+  const bad = defineComposer({ name: "broken", components: { card: { expand: () => { throw new Error("boom"); } } } });
+  expect(() => composerCardShape(resolveComposer(bad), DEFAULT_THEME_CONTEXT)).toThrow("composer「broken」");
+});
+
+test("Composer は札の地色を補完・上書きできる", () => {
+  const composer = defineComposer({ name: "brand", components: { card: { expand: (e) => ({ ...e, badge: { text: typeof e.badge === "string" ? e.badge : e.badge?.text ?? "案", backgroundColor: "ACCENT" } }) } } });
+  expect(badges(page([{ type: "card", title: "案", badge: { text: "推奨", backgroundColor: "INVERSE" } }], {}, composer))[0]!.fill).toBe(specColor("ACCENT"));
+});
+
+test("空白・改行・記法・未知キー・対象外を元の JSON の場所で止める", async () => {
+  for (const badge of ["", "  ", "a\nb", "a\rb", "a<br>b", "**a**", "<mark>a</mark>", "[a](https://example.com)", "{20:a}", { text: "a", backgroundColor: "pink" }, { text: "a", position: "left" }, { text: 1 }]) {
+    const p = await compileDeck({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "card", badge }] }, opts);
+    expect(p.scene).toBeNull();
+    expect(p.diagnostics[0]!.path).toStartWith("/body/0/badge");
+  }
+  expect(() => page([{ type: "text", text: "a", badge: "a" }])).toThrow("知らないキー badge");
+  expect(() => page([{ type: "card", badges: [{ text: "a" }] }])).toThrow("部品の札は badge");
+  expect(() => page([], { badge: "a" })).toThrow("ページの札は badges");
+  expect(() => page([{ type: "card", w: 0.4, badge: "長い札の文字" }])).toThrow("札の文字を短くするか、部品の幅を広げる");
+});
+
+test("札の中心は枠線上にあり、上辺が塞がると下辺へ回り、両辺が塞がると警告する", () => {
+  const short = solve([{ type: "card", x: 0, y: 0, w: 4, h: 1, title: "案", badge: "推奨" }]);
+  expect(short.badgeRects[0]![2][1]).toBeCloseTo(1 - BADGE_H / 2);
+  const long = solve([{ type: "card", x: 0, y: 0, w: 2, h: 2, title: "案", badge: "推奨" }], [[-1, -0.2, 4, 0.4]]);
+  expect(long.badgeRects[0]![2][1]).toBeCloseTo(3 - BADGE_H / 2);
+  const full = solve([{ type: "card", x: 0, y: 0, w: 2, h: 0.3, title: "案", badge: "推奨" }], [[-1, -0.2, 4, 1]]);
+  expect(full.warns.some((w) => w.message.includes(".badge:"))).toBe(true);
+});
+
+test("上端の障害物の手前までだけ水平スライドし、ページ札やフッターも避ける", () => {
+  const obstacle: Rect = [3.2, 0, 0.8, 0.32];
+  const sp = solve([{ ...image, x: 0, y: 0, w: 4, h: 1, badge: "推奨" }], [obstacle]);
+  const r = sp.badgeRects[0]![2];
+  expect(r[0] + r[2]).toBeCloseTo(3.2 - 0.03);
+  expect(r[1]).toBeCloseTo(1 - BADGE_H / 2);
+  const p = page([], { pageLayout: "image-right", badges: [{ text: "ページ札" }], areas: { image: [{ ...image, badge: "画像札" }] } });
+  expect(badges(p)).toHaveLength(1);
+});
+
+test("縦の兄弟は同じ帯の右端をそろえ、横の兄弟は独立し、ID の矩形を変えない", () => {
+  const sp = new SpecPage("", null, createSpecEnv());
+  placeItems(sp, [{ type: "stack", items: [
+    { ...image, id: "a", badge: "A", h: 1 }, { ...image, id: "b", badge: "長い札", h: 1 },
+  ] }], 0, 1, 4, 0.2, "body");
+  resolveElementBadges(sp, [[3, 0.8, 1, 0.5]]);
+  const [a, b] = sp.badgeRects.map(([, , r]) => r);
+  expect(a![0] + a![2]).toBeCloseTo(b![0] + b![2]);
+  expect(sp.ids.get("a")).toEqual([0, 1, 4, 1]);
+  expect(sp.ids.get("b")).toEqual([0, 2.24, 4, 1]);
+  const row = page([{ type: "row", items: [{ ...image, badge: "A" }, { ...image, badge: "B" }] }]);
+  expect(badges(row)[1]!.x - badges(row)[0]!.x).toBeGreaterThan(5);
+});
+
+test("通常・印あり・濃い地カードは札とグループになり、文字の障害物へ登録する", () => {
+  for (const extra of [{}, { num: "1" }, { backgroundColor: "INVERSE" }]) {
+    const p = page([{ type: "card", title: "案", badge: "推奨", ...extra }]);
+    const groups = flatten(p.scene.pages[0]!.nodes).filter((n) => n.kind === "group");
+    expect(groups.some((n) => n.kind === "group" && flatten(n.children).filter((c) => c.kind === "text").length >= 2)).toBe(true);
+    const b = badges(p)[0]!;
+    expect(p.meta.textBounds.p1!.some((r) => rectCross(r, [b.x, b.y, b.w, b.h]))).toBe(true);
+  }
+});
+
+test("札を矢印の番号・ラベルの障害物へ登録する", () => {
+  const sp = solve([{ ...image, x: 0, y: 0, w: 4, h: 1, badge: "推奨" }]);
+  expect(sp.solids().some(([l]) => l === "body[0].badge")).toBe(true);
+  sp.arrows.push([{ type: "arrow", from: [0, 2], to: [4, 2], label: "処理", num: 1 }, "arrow", [0, 0], null]);
+  connectArrows(sp);
+  expect(sp.out.some((c) => c.loc === "arrow.label")).toBe(true);
+  expect(sp.badgeRects[0]![2][2]).toBeCloseTo(badgeW("推奨"));
+});
+
+
+test("番号とラベルは要素の札を避けて線上を移動する", () => {
+  const build = (obstacle: boolean) => {
+    const sp = new SpecPage("", null, createSpecEnv());
+    if (obstacle) sp.badgeRects.push(["card.badge", "badge", [1.5, 1.8, 1, 0.4]]);
+    sp.arrows.push([{ type: "arrow", from: [0, 2], to: [4, 2], label: "処理", num: 1 }, "arrow", [0, 0], null]);
+    connectArrows(sp);
+    return sp.out;
+  };
+  const before = build(false), after = build(true);
+  const num = (out: DrawCall[]) => out.find((c): c is Extract<DrawCall, {call: "num"}> => c.call === "num")!;
+  expect(num(before).cx).not.toBe(num(after).cx);
+  const n = num(after);
+  expect(rectCross([n.cx - 0.12, n.cy - 0.12, 0.24, 0.24], [1.5, 1.8, 1, 0.4])).toBe(false);
+});
+
+test("札は入れ子の frame を越えず、grid の列ごとに右端をそろえる", () => {
+  const sp = new SpecPage("", null, createSpecEnv());
+  placeItems(sp, [{ type: "frame", h: 4, items: [
+    { type: "grid", x: 1, y: 0.5, w: 6, columns: 2, items: [
+      { ...image, badge: "A" }, { ...image, badge: "B" }, { ...image, badge: "長い札" }, { ...image, badge: "D" },
+    ] },
+  ] }], 0, 0, 8, 0.2, "body");
+  resolveElementBadges(sp, [[3.2, 0.5, 0.68, 0.32]]);
+  const rs = sp.badgeRects.map(([, , r]) => r);
+  for (const r of rs) expect(r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= 8 && r[1] + r[3] <= 4).toBe(true);
+  expect(rs[0]![0] + rs[0]![2]).toBeCloseTo(rs[2]![0] + rs[2]![2]);
+  expect(rs[1]![0] + rs[1]![2]).toBeCloseTo(rs[3]![0] + rs[3]![2]);
+  expect(rs[1]![0]).toBeGreaterThan(rs[0]![0] + rs[0]![2]);
+});
+
+test("spotlight は親と札を組んでから覆いを重ねる", () => {
+  const p = compileToSceneDetailed("/deck/deck.json", { ...opts, files: {
+    "/deck/deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: ["base.json", "spot.json"] }),
+    "/deck/base.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "row", items: [
+      { type: "card", id: "a", title: "A", badge: "推奨" }, { type: "card", id: "b", title: "B", badge: "更新" },
+    ] }] }),
+    "/deck/spot.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "spotlight", base: "base.json", focus: ["a"] }),
+  } });
+  const spot = p.scene.pages[1]!;
+  expect(flatten(spot.nodes).filter((n) => n.kind === "text" && n.paragraphs.some((p) => p.runs.some((r) => r.text === "更新")))).toHaveLength(1);
+  expect(spot.overlayNodes!.length).toBeGreaterThan(0);
+  expect(spot.overlayNodes!.every((n) => n.kind === "shape")).toBe(true);
+});

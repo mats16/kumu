@@ -1,6 +1,6 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 29-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 30-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
 
 The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
 
@@ -110,7 +110,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 
 ### Badges
 
-`badges` puts small labels at the top right of a page, in the kicker row: what the page is about (`GA`, `Beta`), who it is for (`社内向け`, `ワークショップ`), or how to handle it (`Confidential`). They describe the page itself, so they sit outside the body. A label inside the body, such as a status next to a feature name, is a `tag`.
+`badges` puts small labels at the top right of a page, in the kicker row: what the page is about (`GA`, `Beta`), who it is for (`社内向け`, `ワークショップ`), or how to handle it (`Confidential`). They describe the page itself, so they sit outside the body. An element’s `badge` follows a card or image; a `tag` occupies its own place in the body.
 [badges.json](../examples/gallery/badges.json)
 
 ![badges](../examples/gallery/images/badges.webp)
@@ -121,7 +121,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
  "body": [{"type": "text", "text": "毎晩の取り込みを、時刻を決めて予約できる"}]}
 ```
 
-- Each badge is `{"text", "backgroundColor"}`; `text` is required and is one line without markup. The text color follows from `backgroundColor`: the preferred role is kept when its contrast against the resolved theme color reaches 4.5:1; otherwise readable light or dark ink is selected. Without `backgroundColor` the badge is an outline (text `TEXT`, border `RULE`; on dark grounds `ON_INVERSE` and `ON_INVERSE_MUTED`). For release stages use `STAGE_GA`, `STAGE_PREVIEW`, `STAGE_PUBLIC_PREVIEW` and `STAGE_OSS`.
+- Each badge is `{"text", "backgroundColor"}`; `text` is required and is one line without markup. The text color follows from `backgroundColor`: the preferred role is kept when its contrast against the resolved theme color reaches 4.5:1; otherwise readable light or dark ink is selected. On `ACCENT` the text is `ON_ACCENT` (white), the same as number marks; lint checks bold text on `ACCENT` against 3:1. Without `backgroundColor` the badge is an outline (text `TEXT`, border `RULE`; on dark grounds `ON_INVERSE` and `ON_INVERSE_MUTED`). For release stages use `STAGE_GA`, `STAGE_PREVIEW`, `STAGE_PUBLIC_PREVIEW` and `STAGE_OSS`.
 - Badges are right-aligned in the theme's `badgeSlot` and drawn left to right in the order written. The size is fixed (10 pt bold, 0.26 in high), so the same badge looks the same on every page.
 - On a `page`, a badge intersecting the kicker frame shortens that frame to 0.15 in before the leftmost intersecting badge; the title keeps its full width. Moving badges to another row leaves the kicker width unchanged. A kicker that would wrap there gives a warning: shorten the kicker or drop a badge. Badges that do not fit in the `badgeSlot` width stop the build.
 - Badges are page properties, not deck settings: write them on every page they belong to. The same `text` with a different `backgroundColor` on another page gives a warning, so a badge keeps one look across the deck.
@@ -176,6 +176,25 @@ A small tag or pill: release stage, a command name, a node in a diagram. Same pa
 
 Keys: `text` (required), `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `backgroundColor` (`PANEL` when left out; cannot be written with `color`), `shape` (`round-rectangle` default, `rectangle`, `pill`).
 
+### Element `badge`
+
+One filled label attached to a `card` or `image`, including elements inside `areas`. It follows the element through layout changes. [element_badges.json](../examples/gallery/element_badges.json)
+
+![element badges](../examples/gallery/images/element_badges.webp)
+
+```json
+{"type": "card", "title": "自動化", "borderColor": "ACCENT", "badge": "推奨"}
+{"type": "image", "src": "img/after.png", "badge": {"text": "改善後", "backgroundColor": "ACCENT"}}
+```
+
+`badge` is a string or `{"text", "backgroundColor"?}`. Text is one nonempty plain line; markup, links and line breaks stop the build. The label is 10pt bold, 0.26 in tall, with width measured from its text. Its width must fit the parent. Position, shape, font size and text color have no individual overrides.
+
+The label straddles the top border near the right corner: its vertical center sits on the border, so the label extends 0.13 in outside the parent. It slides left to avoid text, marks and nearby elements, then tries the bottom border. Labels on vertically aligned siblings share their right edge within each top/bottom band; horizontal rows stay independent. Other elements, frame/page bounds, page badges and footers are obstacles; a label may move to the bottom if the top border touches a frame or page boundary. If no place fits, the build warns with ways to shorten the text or enlarge the parent. Image subjects are not detected.
+
+The label sits on the parent's top edge, a little in from the right corner. With no `backgroundColor`, it is filled with the parent's border color (`RULE` for a default card), so label and frame read as one. A card without a border, or whose border matches its fill, has no visible edge apart from the fill; the label then becomes an outline in that color with a `CARD` fill, so it stays joined to the frame and stands apart from the fill. Images get `INVERSE`. The default `RULE` label is deliberately subtle. Text color follows the page-badge rule (white on `ACCENT`, as on number marks). A card passes its outline to the label, including `accentBar`'s square outline; an image uses the active composer's default card outline (`sharp` gives square corners). Chapter- or content-dependent card shapes are represented by the composer's empty-card default.
+
+The three label forms have different costs: page `badges` describe the whole page and default to an outline without fill; element `badge` attaches one filled label automatically; `tag` has its own layout slot and accepts text styling and sizing. Element badges cannot be attached to other component types.
+
 ## Cards and numbers
 
 ### `card`
@@ -192,7 +211,7 @@ A heading with text, optionally led by an icon, number or logo. The default buil
 {"type": "card", "title": "今", "items": [{"title": "取り込み", "text": "手で回す"}, {"title": "確かめ", "text": "目で見る"}]}
 ```
 
-Keys: `title`, `text` (markup), `items` (`[{"title", "text"}, …]` instead of `text`), `icon` (Iconify name), `num`, `image` (logo; same as `image` `src`), `backgroundColor`, `borderColor`, `fontSize` (body pt, default 11), `titleFontSize` (pt), `itemPitch` (in from the top of one of the `items` to the top of the next), `numShape` (`ellipse`/`round-rectangle`, for the number), `align` (`left`/`center`), `valign` (`top`/`middle`), `shape` (`round-rectangle` default, `rectangle`, `pill`), `accentBar` (`{"side":"left","color":"ACCENT"}`; `side` is `left` or `top`, the bar is inside that side; the card becomes `rectangle`, and a `round-rectangle` or `pill` card skips the bar with a warning). Cards side by side keep the same size; set `fontSize`/`titleFontSize` on all of them.
+Keys: `badge` ([element badge](#element-badge)), `title`, `text` (markup), `items` (`[{"title", "text"}, …]` instead of `text`), `icon` (Iconify name), `num`, `image` (logo; same as `image` `src`), `backgroundColor`, `borderColor`, `fontSize` (body pt, default 11), `titleFontSize` (pt), `itemPitch` (in from the top of one of the `items` to the top of the next), `numShape` (`ellipse`/`round-rectangle`, for the number), `align` (`left`/`center`), `valign` (`top`/`middle`), `shape` (`round-rectangle` default, `rectangle`, `pill`), `accentBar` (`{"side":"left","color":"ACCENT"}`; `side` is `left` or `top`, the bar is inside that side; the card becomes `rectangle`, and a `round-rectangle` or `pill` card skips the bar with a warning). Cards side by side keep the same size; set `fontSize`/`titleFontSize` on all of them.
 
 `align` and `valign` work on cards with an `icon`, `num` or `image`, or with a dark `backgroundColor` such as `INVERSE`. Do not combine `align: "center"` and `valign: "middle"`. `itemPitch` requires `items` with plain text and a light `backgroundColor` such as `CARD` or `PANEL`; it is not the `gap` between components.
 
@@ -415,7 +434,7 @@ A picture or logo. In a body ([diagram.json](../examples/gallery/diagram.json)),
 {"type": "image", "src": "img/arch.png", "alt": "全体の構成図", "w": 6, "h": 3.5, "fit": "cover"}
 ```
 
-Keys: `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center).
+Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center).
 
 The image keeps its aspect ratio; it is never stretched. The size follows from what you write:
 

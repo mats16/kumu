@@ -11,6 +11,7 @@ import { bandH } from "../measure.ts";
 import { checkNoEmphasis, specColor, specMd, specPlain } from "./md.ts";
 import { SpecPage, type SpecEnv } from "./page.ts";
 import { draw, type DrawCall, type DrawTarget } from "./draw.ts";
+import { resolveElementBadges } from "./elements/badge.ts";
 import { connectArrows } from "./elements/arrow.ts";
 import { placeItems } from "./elements/container.ts";
 import { imageSrc } from "./elements/image.ts";
@@ -301,6 +302,12 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const areaBottoms = placeAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc, prepareContent, origins, chapter, env);
   const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`);
   sp.loneText();
+  const chrome: Rect[] = [...(d.textBounds[sid] ?? [])];
+  if (badges.length) chrome.push(...badgeBoxes(d.layoutDefs.badgeSlot, badges.map((b) => b.text), `${loc}.badges`, (p.badgePlacement ?? "slot") as BadgePlacement, env.theme.metrics));
+  if (kind !== "blank" || p.footer !== false) chrome.push(...Object.values(footerFrames(d.layoutDefs.footer)));
+  if (p.source) chrome.push([body.x, srcY, body.w, 0.3]);
+  if (band) chrome.push([body.x, bandLimit + 0.2, body.w, body.bottom - bandLimit - 0.2]);
+  resolveElementBadges(sp, chrome);
   connectArrows(sp);
   sp.tangles();
   for (const w of origins.flatMap((o) => o.warns)) d.warn(w.message, null, undefined, w.origin); // expand の ctx.warn は、元の場所を付けてある

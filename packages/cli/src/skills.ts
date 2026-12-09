@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, join, relative, resolve } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
@@ -33,7 +33,7 @@ const AGENT_DEFS: Record<AgentName, AgentDef> = {
     detectProject: (c) => existsSync(join(c, ".claude")),
   },
   codex: {
-    userDir: (h) => join(h, ".codex", "skills"),
+    userDir: (h) => join(h, ".agents", "skills"),
     projectDir: (c) => join(c, ".agents", "skills"),
     detectUser: (h, which) => existsSync(join(h, ".codex")) || which("codex") !== null,
     detectProject: (c) => existsSync(join(c, ".codex")),
@@ -150,7 +150,7 @@ function listDirFiles(dir: string, base: string = dir, out: Map<string, Uint8Arr
     else if (e.isFile()) {
       const rel = relative(base, p).replace(/\\/g, "/");
       if (rel !== SKILL_STAMP) out.set(rel, new Uint8Array(readFileSync(p)));
-    }
+    } else throw new KumuError(`${p}: 通常のファイルではないためスキルの自動更新を止めた`);
   }
   return out;
 }
@@ -171,14 +171,33 @@ function readStamp(skillDir: string): SkillStamp | null {
 
 function matchesInstalled(skillDir: string, entry: SkillEntry, ver: string): boolean {
   const stamp = readStamp(skillDir);
-  if (!stamp || stamp.version !== ver || stamp.sha256 !== entry.sha256) return false;
-  const current = listDirFiles(skillDir);
-  if (current.size !== entry.files.size) return false;
-  for (const [rel, data] of entry.files) {
-    const got = current.get(rel);
-    if (!got || got.length !== data.length || Buffer.compare(got, data) !== 0) return false;
+  return stamp?.version === ver && stamp.sha256 === entry.sha256 && unmodifiedSkill(skillDir);
+}
+
+function unmodifiedSkill(skillDir: string): boolean {
+  const stamp = readStamp(skillDir);
+  if (!stamp || stamp.skill !== basename(skillDir)) return false;
+  try { return hashSkillFiles(listDirFiles(skillDir)) === stamp.sha256; }
+  catch { return false; }
+}
+
+function assertSkillParent(dir: string): void {
+  let cur = dir;
+  while (true) {
+    try {
+      lstatSync(cur);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT" && dirname(cur) !== cur) {
+        cur = dirname(cur);
+        continue;
+      }
+      throw new KumuError(`${dir}: 配置先の親フォルダを読めない。存在するフォルダを --out で指定する`);
+    }
+    try {
+      if (statSync(cur).isDirectory()) return;
+    } catch { /* 切れたリンクも配置先にしない */ }
+    throw new KumuError(`${dir}: 配置先の親がフォルダではないかリンクが切れている（${cur}）。別の配置先を指定する`);
   }
-  return true;
 }
 
 /** 既存の配置先が安全に更新できるか確かめる（シンボリックリンクや無関係なディレクトリは壊さない）。 */
@@ -191,8 +210,8 @@ function assertWritableSkillDir(dest: string): "new" | "existing" {
   }
   if (st.isSymbolicLink()) throw new KumuError(`${dest}: シンボリックリンクのため上書きを止めた。リンクを外すか、別の配置先を指定する`);
   if (!st.isDirectory()) throw new KumuError(`${dest}: ディレクトリではないため配置できない`);
-  if (!existsSync(join(dest, SKILL_STAMP)) && !existsSync(join(dest, "SKILL.md"))) {
-    throw new KumuError(`${dest}: kumu のスキルではない既存のフォルダがあるため止めた（SKILL.md も ${SKILL_STAMP} もない）。別の配置先にするか、中身を確かめてから空にする`);
+  if (!unmodifiedSkill(dest)) {
+    throw new KumuError(`${dest}: 未管理またはローカルで変更されたスキルのため上書きを止めた。フォルダを別の場所へ移して保管するか、--out で別の配置先を指定する`);
   }
   return "existing";
 }
@@ -212,6 +231,9 @@ function writeSkillAtomic(parentDir: string, entry: SkillEntry, ver: string, exi
     }
     const stamp: SkillStamp = { version: ver, skill: entry.name, sha256: entry.sha256 };
     writeFileSync(join(staged, SKILL_STAMP), JSON.stringify(stamp, null, 2) + "\n");
+    if ((assertWritableSkillDir(dest) === "existing") !== existed) {
+      throw new KumuError(`${dest}: 配置先が検査後に変わったため止めた。中身を確かめてからやり直す`);
+    }
     if (existed) {
       renameSync(dest, backup);
       try {
@@ -304,6 +326,7 @@ export function installSkills(opts: InstallSkillsOptions = {}): SkillInstallResu
   }
 
   // 書き込みを始める前に全配置先を検査し、途中で止まって半端な状態にならないようにする
+  for (const target of targets) assertSkillParent(target.dir);
   const planned = targets.map((target) => ({
     target,
     items: skillNames.map((name) => {

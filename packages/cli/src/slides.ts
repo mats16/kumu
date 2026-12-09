@@ -41,9 +41,10 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  AI エージェント（claude・codex・cursor・copilot・gemini・agents・all）へ kumu のスキルを配置する。
                                                  --agent 省略時は環境にあるエージェントを自動検出する（既定は user スコープ。project はカレントディレクトリ配下）。
                                                  任意のフォルダに出すときは --out（--agent・--scope と併用不可）。--dry-run は書かずに予定だけ返す
-    doctor [--brief] [--online] [--composer <名前|パス>] [--fonts <フォルダ>] [--theme-dir <フォルダ>] [--browser <Chrome>]
+    doctor [--brief] [--online] [--execute-composer] [--composer <名前|パス>] [--fonts <フォルダ>] [--theme-dir <フォルダ>] [--browser <Chrome>]
                                                  実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツール（npx・poppler・Chrome）を診断する。
-                                                 既定はオフラインの JSON。--brief は 1 項目 1 行、--online は最新版と Google トークン更新も確認する。error があれば 1 で終わる
+                                                 既定はオフラインの JSON。--brief は 1 項目 1 行、--online は最新版と Google トークン更新も確認する。
+                                                 custom composer は既定ではパスと依存の版だけ調べる。--execute-composer はモジュールのコードを実行して読み込みも検証する。error があれば 1 で終わる
     update                                   入れた経路で最新の正式な版にする（単体バイナリは GitHub Releases から取って SHA256SUMS で確かめて置き換える。
                                                  npm・bun・uv・pipx・venv の pip はそのコマンドを動かす。npx・bunx・uvx・プロジェクトの依存では、直し方を示して止める）
   手元（Google を呼ばない）:
@@ -91,7 +92,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
-const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external", "--dry-run", "--online"]);
+const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external", "--dry-run", "--online", "--execute-composer"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer", "--agent", "--scope"]);
 const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
@@ -101,7 +102,7 @@ const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   skills: ["--agent", "--scope", "--out", "--dry-run"],
-  doctor: ["--brief", "--online", "--composer", "--fonts", "--theme-dir", "--browser"],
+  doctor: ["--brief", "--online", "--execute-composer", "--composer", "--fonts", "--theme-dir", "--browser"],
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", ...COMPILE],
@@ -400,6 +401,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (a.pos.length > 1) throw new KumuError(`doctor は位置引数を取らない（${a.pos.slice(1).join(" ")}）`);
       const report = await runDoctor({
         online: a.bools.has("--online"),
+        executeComposer: a.bools.has("--execute-composer"),
         composer: one(a, "--composer"),
         fontsDir: one(a, "--fonts"),
         themeDirs: a.flags.get("--theme-dir"),

@@ -1,6 +1,6 @@
 // kumu skills のテスト: 同梱バンドルの鮮度、エージェント自動検出、重複統合、安全性、冪等性。
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
@@ -92,11 +92,9 @@ test("配置・再実行（unchanged）・版更新（updated）・doctor 向け
     expect(inspectedOld[0]!.outdated.length).toBe(3);
     expect(inspectedOld[0]!.outdated[0]!.installedVersion).toBe("0.4.1");
 
-    // 0.4.2 で更新 → updated、余計な旧ファイルも掃除される
-    writeFileSync(join(home, ".claude", "skills", "kumu-slides", "stale.md"), "old");
+    // 未編集の管理済みコピーだけを更新する
     const updated = installSkills({ scope: "user", home, cwd, which: () => null, version: "0.4.2" });
     expect(updated.targets[0]!.results.every((r) => r.status === "updated")).toBe(true);
-    expect(existsSync(join(home, ".claude", "skills", "kumu-slides", "stale.md"))).toBe(false);
 
     // 更新後の検査 → outdated ゼロ
     const inspectedNew = inspectInstalledSkills({ home, cwd, which: () => null, version: "0.4.2" });
@@ -123,7 +121,7 @@ test("シンボリックリンクや無関係な既存フォルダは上書き�
     const out2 = join(dir, "out-unrelated");
     mkdirSync(join(out2, "kumu-slides"), { recursive: true });
     writeFileSync(join(out2, "kumu-slides", "notes.txt"), "keep me");
-    expect(() => installSkills({ out: out2, version: "0.4.2" })).toThrow("kumu のスキルではない既存のフォルダ");
+    expect(() => installSkills({ out: out2, version: "0.4.2" })).toThrow("未管理またはローカルで変更");
     expect(readFileSync(join(out2, "kumu-slides", "notes.txt"), "utf8")).toBe("keep me");
     expect(existsSync(join(out2, "kumu-docs"))).toBe(false);
   } finally {
@@ -173,6 +171,72 @@ test("スキルのリンク先も版と内容を確かめ、切れたリンク�
     expect(inspect().missing).toEqual(["kumu-docs", "kumu-slides-composers"]);
     expect(() => installSkills({ home, cwd, which: () => null })).toThrow("シンボリックリンク");
     expect(readFileSync(join(source, "kumu-slides", "SKILL.md"), "utf8")).toBe("changed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(["unmanaged", "edited", "added", "symlink", "stamp"])("%s の既存スキルを削除せず、他のスキルも更新しない", (kind) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-skills-preserve-"));
+  try {
+    const out = join(dir, "out"), skill = join(out, "kumu-slides");
+    if (kind === "unmanaged") {
+      mkdirSync(skill, { recursive: true });
+      writeFileSync(join(skill, "SKILL.md"), "local skill");
+      writeFileSync(join(skill, "notes.md"), "local notes");
+    } else {
+      installSkills({ out, version: "0.4.1" });
+      if (kind === "edited") writeFileSync(join(skill, "SKILL.md"), "edited");
+      if (kind === "added") writeFileSync(join(skill, "notes.md"), "local notes");
+      if (kind === "symlink") symlinkSync(join(dir, "missing"), join(skill, "local-link"));
+      if (kind === "stamp") writeFileSync(join(skill, SKILL_STAMP), JSON.stringify({ version: "0.4.1", skill: "other", sha256: "wrong" }));
+    }
+    const before = readFileSync(join(skill, "SKILL.md"), "utf8");
+    for (const dryRun of [true, false]) {
+      expect(() => installSkills({ out, version: "0.4.2", dryRun })).toThrow("未管理またはローカルで変更");
+      expect(readFileSync(join(skill, "SKILL.md"), "utf8")).toBe(before);
+      if (kind === "unmanaged") expect(existsSync(join(out, "kumu-docs"))).toBe(false);
+      else expect(JSON.parse(readFileSync(join(out, "kumu-docs", SKILL_STAMP), "utf8")).version).toBe("0.4.1");
+      if (kind === "unmanaged" || kind === "added") expect(readFileSync(join(skill, "notes.md"), "utf8")).toBe("local notes");
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("配置先の親がファイルや切れたリンクなら dry-run と実配置の両方で全書き込みより前に止まる", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-skills-parent-"));
+  try {
+    const home = join(dir, "home"), cwd = join(dir, "proj");
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    mkdirSync(cwd);
+    writeFileSync(join(home, ".cursor"), "keep");
+    const broken = join(dir, "broken");
+    symlinkSync(join(dir, "missing"), broken);
+    for (const dryRun of [true, false]) {
+      expect(() => installSkills({ home, cwd, agents: ["claude", "cursor"], dryRun })).toThrow("親");
+      expect(existsSync(join(home, ".claude", "skills"))).toBe(false);
+      expect(() => installSkills({ out: broken, dryRun })).toThrow("リンク");
+    }
+    expect(readFileSync(join(home, ".cursor"), "utf8")).toBe("keep");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Codex の user スキルは agents と同じ .agents/skills に一度だけ配置する", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-skills-codex-"));
+  try {
+    const home = join(dir, "home"), cwd = join(dir, "proj");
+    mkdirSync(join(home, ".codex"), { recursive: true });
+    mkdirSync(join(home, ".agents"));
+    mkdirSync(cwd);
+    const result = installSkills({ home, cwd, which: () => null });
+    expect(result.targets).toHaveLength(1);
+    expect(result.targets[0]!.agents).toEqual(["codex", "agents"]);
+    expect(result.targets[0]!.dir).toBe(realpathSync(join(home, ".agents", "skills")));
+    expect(existsSync(join(home, ".codex", "skills"))).toBe(false);
+    expect(inspectInstalledSkills({ home, cwd, which: () => null })[0]!.missing).toEqual([]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

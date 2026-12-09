@@ -33,6 +33,7 @@ export type DoctorReport = {
 
 export type DoctorOptions = {
   online?: boolean;
+  executeComposer?: boolean;
   composer?: string;
   fontsDir?: string;
   themeDirs?: string[];
@@ -292,6 +293,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
   let creds: Record<string, unknown>;
   try {
     creds = JSON.parse(readFileSync(credsPath, "utf8")) as Record<string, unknown>;
+    if (!creds || typeof creds !== "object" || Array.isArray(creds)) throw new Error("object expected");
   } catch {
     return {
       id: "google",
@@ -347,14 +349,16 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
     return { id: "composer", status: "ok", message: "既定の default を使用", detail: { name: "default", builtin: true } };
   }
   try {
-    const loaded = await opts.loadComposer(value);
-    const resolved = resolveComposer(loaded);
     const builtin = Object.hasOwn(BUILTIN_COMPOSERS, value);
+    if (!builtin && !statSync(resolve(value)).isFile()) throw new Error(`composer のファイルではない: ${resolve(value)}`);
+    const resolved = builtin || opts.executeComposer ? resolveComposer(builtin ? value : await opts.loadComposer(value)) : undefined;
+    const name = resolved?.name ?? value;
     const detail: Record<string, unknown> = {
       input: value,
-      name: resolved.name,
+      name,
       builtin,
-      components: Object.keys(resolved.schemas).length,
+      verified: !!resolved,
+      ...(resolved ? { components: Object.keys(resolved.schemas).length } : { path: resolve(value) }),
     };
     if (!builtin) {
       const dep = findComposerKumuVersion(value);
@@ -362,7 +366,7 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
         return {
           id: "composer",
           status: "warn",
-          message: `composer「${resolved.name}」は読めるが、隣接する @mats16/kumu（${dep.installed}）と実行中の kumu（${ver}）の版が違う`,
+          message: `composer「${name}」の隣接する @mats16/kumu（${dep.installed}）と実行中の kumu（${ver}）の版が違う`,
           detail: { ...detail, composerKumuVersion: dep.installed, cliVersion: ver, packageJson: dep.packageJson },
           fix: `composer 側の @mats16/kumu を ${ver} に揃えるか、kumu update で本体を合わせる`,
         };
@@ -373,7 +377,7 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
           return {
             id: "composer",
             status: "warn",
-            message: `composer「${resolved.name}」は読めるが、package.json の @mats16/kumu（${dep.declared}）と実行中の kumu（${ver}）の版系列が違う`,
+            message: `composer「${name}」の package.json の @mats16/kumu（${dep.declared}）と実行中の kumu（${ver}）の版系列が違う`,
             detail: { ...detail, composerKumuDeclared: dep.declared, cliVersion: ver, packageJson: dep.packageJson },
             fix: `package.json の @mats16/kumu の版と実行中の kumu（${ver}）を揃える`,
           };
@@ -383,7 +387,7 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
     return {
       id: "composer",
       status: "ok",
-      message: `composer「${resolved.name}」読み込み OK（${builtin ? "組み込み" : resolve(value)}）`,
+      message: resolved ? `composer「${name}」読み込み OK（${builtin ? "組み込み" : resolve(value)}）` : `composer のパス確認済み（${resolve(value)}）。モジュールは未実行（実行して検証するには --execute-composer）`,
       detail,
     };
   } catch (e) {

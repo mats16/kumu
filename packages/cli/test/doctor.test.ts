@@ -1,7 +1,7 @@
 // kumu doctor のテスト: 環境・スキル・書体・Google 認証・composer・テーマ・外部ツール・--online・終了コード。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { doctorLines, runDoctor, type DoctorOptions } from "../src/doctor.ts";
@@ -216,6 +216,47 @@ test("composer の読み込み失敗と @mats16/kumu バージョン不整合を
     expect(check.status).toBe("warn");
     expect(check.message).toContain("0.3.0");
     expect(check.message).toContain("0.4.2");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("composer は既定と --online では実行せず、--execute-composer の明示時だけ読み込む", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-composer-effects-"));
+  try {
+    const { opts } = makeHealthyEnv(dir);
+    const composer = join(dir, "composer.mjs"), marker = join(dir, "executed");
+    writeFileSync(composer, `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "ran");\nexport default { name: "side-effect" };\n`);
+    const mockFetch = (async (url: string) => url.endsWith("/releases/latest")
+      ? new Response(null, { status: 302, headers: { location: "https://github.com/mats16/kumu/releases/tag/v0.4.2" } })
+      : new Response(JSON.stringify({ access_token: "test" }))) as typeof fetch;
+    for (const online of [false, true]) {
+      const report = await runDoctor({ ...opts, env: { KUMU_COMPOSER: composer }, online, fetch: mockFetch });
+      expect(report.checks.find((c) => c.id === "composer")!.detail!.verified).toBe(false);
+      expect(existsSync(marker)).toBe(false);
+    }
+    const cli = join(import.meta.dir, "../src/cli.ts");
+    const base = [cli, "doctor", "--composer", composer];
+    const inspected = spawnSync(process.execPath, base, { encoding: "utf8" });
+    expect(JSON.parse(inspected.stdout).checks.find((c: { id: string }) => c.id === "composer").detail.verified).toBe(false);
+    expect(existsSync(marker)).toBe(false);
+    const executed = spawnSync(process.execPath, [...base, "--execute-composer"], { encoding: "utf8" });
+    expect(JSON.parse(executed.stdout).checks.find((c: { id: string }) => c.id === "composer").detail.verified).toBe(true);
+    expect(existsSync(marker)).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(["null", "[]", "42", '"credential-secret"'])("ADC がオブジェクトでない %s でも Google のエラーを報告して残りを診断する", async (json) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-adc-type-"));
+  try {
+    const { opts, credsPath } = makeHealthyEnv(dir);
+    writeFileSync(credsPath, json);
+    const report = await runDoctor(opts);
+    expect(report.checks.find((c) => c.id === "google")!.status).toBe("error");
+    expect(report.checks.find((c) => c.id === "browser")!.status).toBe("ok");
+    expect(JSON.stringify(report)).not.toContain("credential-secret");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

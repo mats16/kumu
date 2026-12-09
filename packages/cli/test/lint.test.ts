@@ -2,6 +2,7 @@
 // 見本は正常（fixtures/python/<テーマ>/local.json）と異常（fixtures/lint/cases.json・chapters.json）。字幅の見積もり（metrics なし）で見る。
 import { describe, expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
+import { Faces, resolveTextLayout } from "@kumu/core/scene";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/slides.ts";
@@ -523,6 +524,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       }],
     };
     const ds = await lint(p, {
+      specLocs: { orphan_box: "p1.body[0]" },
       warnings: [{ page: 1, message: "折り返した最終行が 2 字以下の見込み「ああああああああああいい」（2 行。言い換えか <br> で行を決める）", where: "p1.body[0]" }],
     });
     const orphans = ds.filter((d) => d.rule === "layout/orphan-line");
@@ -548,7 +550,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect((await check([centered])).filter((d) => d.rule === "layout/mid-gap")).toEqual([]);
   });
 
-  test("layout/orphan-line: 改行前の元段落を CLI と HTML で使い、手動改行では出さない", async () => {
+  test("layout/orphan-line: 元段落の改行位置を CLI と HTML で照合し、手動改行では出さない", async () => {
     const make = async (text: string, w: number) => {
       const l = await loadDeck([{ type: "page", title: "改行", body: [{ type: "frame", h: 2,
         items: [{ type: "text", x: 0, y: 0, w, h: 1, fontSize: 14, text }] }] }], { ...OPTS, logWarnings: false });
@@ -557,7 +559,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     };
     const auto = await make("ああああああああ", 1.5);
     const p = presentationOf(auto);
-    const options = { warnings: auto.deck.warningSources, textSource: { deck: p, paragraphs: auto.deck.textSources } };
+    const options = { warnings: auto.deck.warningSources, specLocs: auto.deck.specLocs, textSource: { deck: p, paragraphs: auto.deck.textSources } };
     const ds = await lint(p, options);
     expect(ds.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
     expect(ds.filter((d) => d.rule === "json/build")).toEqual([]);
@@ -627,6 +629,59 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const editedCell = g.slides[0].pageElements.find((e: any) => e.table).table.tableRows[0].tableCells[0];
     editedCell.text.textElements = [{ paragraphMarker: {} }, { textRun: { content: "短い\n", style: { fontSize: { magnitude: 14, unit: "PT" } } } }];
     expect((await lint(g, options)).filter((d) => d.rule === "layout/orphan-line")).toHaveLength(3);
+  });
+
+  test("layout/orphan-line: 文節改行を保った出力の最終行を調べ、元段落を組み直さない", async () => {
+    const fonts = await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP", "Cascadia Mono"]);
+    const metrics = fontMetrics(fonts), text = "この施策について、次回までに確認してください。";
+    for (const table of [false, true]) {
+      const item = table ? { type: "table", w: 1.5, fontSize: 14, headerRows: 0, rows: [[text]] }
+        : { type: "frame", h: 2, items: [{ type: "text", x: 0, y: 0, w: 1.5, h: 1, fontSize: 14, text }] };
+      const l = await loadDeck([{ type: "page", title: "文節の改行", body: [item] }], { ...OPTS, logWarnings: false });
+      breakLines(l, metrics);
+      const p = presentationOf(l);
+      const e = p.slides[0].pageElements.find((e: any) => table ? e.table : e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("この施策")));
+      const encoded = table ? e.table.tableRows[0].tableCells[0].text : e.shape.text;
+      const lines = encoded.textElements.map((t: any) => t.textRun?.content ?? "").join("").trimEnd().split(/[\v\n]/);
+      expect(lines.at(-1)).toBe(table ? "い。" : "してください。");
+      const rendered = resolveTextLayout(l.deck.scene, new Faces(metrics)).pages[0]!.nodes
+        .flatMap((n) => n.kind === "text" ? [n.lines] : n.kind === "table" ? n.cells.map((c) => c.lines) : [])
+        .find((lines) => lines[0]?.pieces.map((p) => p.text).join("").startsWith("この施策"));
+      expect(rendered?.at(-1)?.pieces.map((p) => p.text).join("")).toBe(lines.at(-1));
+      const diagnostics = await lint(p, { metrics, warnings: l.deck.warningSources, specLocs: l.deck.specLocs,
+        textSource: { deck: p, paragraphs: l.deck.textSources } });
+      for (const ds of [diagnostics, await sceneDiagnostics(l, metrics, "© Example")]) {
+        const orphans = ds.filter((d) => d.rule === "layout/orphan-line");
+        expect(orphans).toHaveLength(table ? 1 : 0);
+        if (table) expect(orphans[0]!.message).toContain(`最終行「${lines.at(-1)}」`);
+      }
+    }
+  });
+
+  test("layout/orphan-line: 同文の箱を片方だけ編集しても、別の出典の組版警告を消さない", async () => {
+    const text = "あ".repeat(8);
+    const l = await loadDeck([{ type: "page", title: "同文の箱", body: [{ type: "frame", h: 2, items: [
+      { type: "text", x: 0, y: 0, w: 1.5, h: 1, fontSize: 14, text },
+      { type: "text", x: 2, y: 0, w: 1.5, h: 1, fontSize: 14, text },
+    ] }] }], { ...OPTS, logWarnings: false });
+    breakLines(l, []);
+    const p = presentationOf(l), [, hashes] = pagesOf(l.deck, l.requests);
+    const g = JSON.parse(JSON.stringify(p).replaceAll(l.deck.run, "remote"));
+    g.slides[0].objectId += `h${hashes[l.deck.slides[0]!]}`;
+    const e = g.slides[0].pageElements.find((e: any) => e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("あ")));
+    e.shape.text.textElements[1].textRun.content = "短い\n";
+    const options = { warnings: l.deck.warningSources, specLocs: l.deck.specLocs, local: { deck: p, hashes }, textSource: { deck: p, paragraphs: l.deck.textSources } };
+    const ds = await lint(g, options);
+    expect(ds.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
+    const build = ds.filter((d) => d.rule === "json/build");
+    expect(build).toHaveLength(1);
+    expect(build[0]!.where).toBe(l.deck.warningSources[0]!.where!);
+    expect(build[0]!.sourcePage).toBe(1);
+    expect(ds.some((d) => d.rule === "google/edited-text" && d.objectId === e.objectId)).toBe(true);
+    expect((await lint(g, { ...options, specLocs: undefined })).filter((d) => d.rule === "json/build")).toHaveLength(2);
+    const shared = Object.fromEntries(Object.keys(l.deck.specLocs).map((id) => [id, "shared"]));
+    const warnings = l.deck.warningSources.map((w) => ({ ...w, where: "shared" }));
+    expect((await lint(g, { ...options, specLocs: shared, warnings })).filter((d) => d.rule === "json/build")).toHaveLength(2);
   });
 
   test("layout/accent-overuse: 強調色 4 か所以上を検出し、連番の num や 2〜3 か所では出さない", async () => {

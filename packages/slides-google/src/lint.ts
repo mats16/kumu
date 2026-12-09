@@ -324,12 +324,13 @@ class Lines {
     ]);
     return JSON.stringify(key(a)) === JSON.stringify(key(b));
   }
-  /** 自動で折り返した最終行が 1〜2 字の段落。信頼できる元段落があれば挿入済みの改行を読み戻さない */
+  /** 自動で折り返した最終行が 1〜2 字の段落。現在の行を保ち、元段落は手動改行の由来だけに使う */
   orphans(text: Dict | undefined, avail: number, cell = false, source?: readonly TextParagraph[]): { para: string; last: string; len: number }[] {
     if (!text || avail <= 0) return [];
     const ps = paras(text);
     if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return [];
-    const { lines } = layoutParagraphs(this.faces, source ?? toTextParagraphs(text, { defaultFont: this.defaultFont }), avail, cell);
+    const paragraphs = toTextParagraphs(text, { defaultFont: this.defaultFont });
+    const { lines } = layoutParagraphs(this.faces, paragraphs, avail, cell);
     const byPara = new Map<number, typeof lines>();
     for (const ln of lines) {
       const list = byPara.get(ln.paraIndex) ?? [];
@@ -337,12 +338,27 @@ class Lines {
       byPara.set(ln.paraIndex, list);
     }
     const out: { para: string; last: string; len: number }[] = [];
-    for (const plines of byPara.values()) {
+    for (const [pi, plines] of byPara) {
       if (plines.length < 2) continue;
       const last = plines.at(-1)!;
       const ltxt = strip(last.pieces.map((q) => q.text).join(""));
       const len = codePoints(ltxt).length;
-      if (len >= 1 && len <= 2 && last.soft) {
+      if (len < 1 || len > 2) continue;
+      let automatic = last.soft;
+      if (!automatic && source?.[pi]) {
+        const current = paragraphs[pi]!.runs.map((r) => r.text).join("");
+        const authored = source[pi]!.runs.map((r) => r.text).join("");
+        // pieces.at は段落内の UTF-16 位置。挿入された改行を除く同じ文字位置で、手動改行の有無を照合する。
+        const start = last.pieces[0]!.at;
+        const offset = codePoints(current.slice(0, start).replaceAll("\v", "")).length;
+        let at = 0, manual = false;
+        for (const c of codePoints(authored)) {
+          if (c === "\v") { if (at === offset) manual = true; }
+          else at++;
+        }
+        automatic = current[start - 1] === "\v" && !manual && current.replaceAll("\v", "") === authored.replaceAll("\v", "");
+      }
+      if (automatic) {
         const para = strip(plines.flatMap((l) => l.pieces.map((q) => q.text)).join(""));
         out.push({ para, last: ltxt, len });
       }
@@ -771,7 +787,14 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     }
     // 最終行が 1〜2 字の孤立行（見出し・リード・フッター・札・コード・spotlight を除く）
     if (!isSpot) {
-      const orphanTexts = new Set<string>();
+      const orphanOwners = new Map<string, Set<string>>();
+      const recordOrphan = (e: Dict, para: string) => {
+        const id = sourceElementIds.get(e);
+        if (!id) return;
+        const texts = orphanOwners.get(id) ?? new Set<string>();
+        texts.add(para);
+        orphanOwners.set(id, texts);
+      };
       for (const [e, b] of els) {
         if (parts.has(e.objectId) || isFooterEl(e, b) || isBadgeEl(e)) continue;
         if (e.shape && e !== top[1] && !leadShapes.has(e) && !code.has(e) && !isMono(e.shape, mono)) {
@@ -782,7 +805,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
           const source = sourcePage && before && Math.abs(beforeWidth - avail) < 0.01 && L.sameText(e.shape.text, before.text)
             ? o.textSource?.paragraphs.get(sourceId ?? "")?.text : undefined;
           for (const f of L.orphans(e.shape.text, avail, false, source)) {
-            orphanTexts.add(f.para);
+            recordOrphan(e, f.para);
             hit("layout/orphan-line", i, `最終行が ${f.len} 字だけになっている「${cut(f.para, 24)}」（最終行「${f.last}」）。言い換えか <br> で行の区切りを整える`, e.objectId);
           }
         }
@@ -795,19 +818,23 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             const source = sourcePage && before && before.rs === x.rs && before.cs === x.cs && Math.abs(before.w - x.w) < 0.01 && L.sameText(x.cell.text, before.cell.text)
               ? authoredCells.get(`${x.r},${x.c}`) : undefined;
             for (const f of L.orphans(x.cell.text, x.w, true, source)) {
-              orphanTexts.add(f.para);
+              recordOrphan(e, f.para);
               hit("layout/orphan-line", i, `表の ${x.r + 1} 行 ${x.c + 1} 列目の最終行が ${f.len} 字だけになっている「${cut(f.para, 20)}」（最終行「${f.last}」）。言葉を縮めるか columnRatios で列幅を広げる`, e.objectId);
             }
           }
         }
       }
-      // 同じページの同じ文が組むときの警告にも出ている場合は二重に知らせない
-      if (orphanTexts.size) {
+      // 同文の別要素の警告を消さないため、元の場所と文から所有者が一意に決まる場合だけまとめる
+      if (orphanOwners.size) {
         for (let idx = out.length - 1; idx >= 0; idx--) {
           const d = out[idx]!;
           if (d.rule === "json/build" && d.page === i) {
             const m = ORPHAN_BUILD_WARN.exec(d.message);
-            if (m && orphanTexts.has(strip(m[1]!))) out.splice(idx, 1);
+            if (!m || !d.where) continue;
+            const para = strip(m[1]!);
+            const owners = [...sourceBoxes.values()].filter(({ e }) => o.specLocs?.[e.objectId] === d.where
+              && e.shape && paras(e.shape.text).some((p) => strip(ptext(p).replaceAll("\v", "")) === para));
+            if (owners.length === 1 && orphanOwners.get(owners[0]!.e.objectId)?.has(para)) out.splice(idx, 1);
           }
         }
       }

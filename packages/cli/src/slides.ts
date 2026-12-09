@@ -4,6 +4,7 @@ import { fontsCacheDir } from "@kumu/core/home";
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
+import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
 import { servePreview } from "./serve.ts";
 import { installSkills } from "./skills.ts";
@@ -14,7 +15,7 @@ import { loadDeck, prepareDeck, presentationOf, type Loaded } from "@kumu/slides
 import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
-import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/slides-core/composer";
+import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { pathToFileURL } from "node:url";
 import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "@kumu/slides-google/google/build";
@@ -225,11 +226,8 @@ function loadOpts(a: Args): LoadOptions {
 
 /** --composer の値。組み込みの名前でなければ、モジュールのパスとして読む（default か composer を export したもの） */
 export async function composerArg(v: string): Promise<string | Composer> {
-  if (Object.hasOwn(BUILTIN_COMPOSERS, v)) return v;
-  if (/\.json$/i.test(v)) throw new KumuError(`--composer ${v}: --composer に渡すのは、defineComposer で作った .ts・.mjs・.js（PHP の composer.json やスライドの JSON ではない）。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --composer ./composer.ts --out render）`);
-  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new KumuError(`--composer ${v}: 組み込みの composer にない（${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer はモジュールのパス（./composer.ts）で渡す`);
-  const f = resolve(v);
-  if (!existsSync(f)) throw new KumuError(`--composer ${v}: ファイルがない（${f}）`);
+  const f = composerModulePath(v);
+  if (f === null) return v;
   let m: Record<string, unknown>;
   try {
     m = await import(pathToFileURL(f).href);

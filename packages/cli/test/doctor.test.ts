@@ -1,11 +1,11 @@
 // kumu doctor のテスト: 環境・スキル・書体・Google 認証・composer・テーマ・外部ツール・--online・終了コード。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { doctorLines, runDoctor, type DoctorOptions } from "../src/doctor.ts";
-import { installSkills } from "../src/skills.ts";
+import { installSkills, SKILL_STAMP } from "../src/skills.ts";
 import { composerArg, main } from "../src/slides.ts";
 
 const print = console.log;
@@ -162,6 +162,58 @@ test("別エージェントの全未配置も検出し、未配置のスコー�
   }
 });
 
+test.each(["user", "project"] as const)("%s の保護対象を保管してから配置すれば診断が解消し、管理済みの旧版だけなら直接更新を案内する", async (scope) => {
+  for (const kind of ["unmanaged", "modified", "invalid-stamp", "file", "missing-entry", "symlink-current", "symlink-old", "pristine"]) {
+    const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-remedy-"));
+    try {
+      const { opts, home, cwd } = makeHealthyEnv(dir);
+      const target = join(scope === "user" ? home : cwd, ".claude", "skills");
+      installSkills({ home, cwd, agents: ["claude"], scope, version: kind === "pristine" || kind === "symlink-old" ? "0.4.1" : "0.4.2" });
+      const skill = join(realpathSync(target), "kumu-slides");
+      if (kind === "unmanaged") {
+        rmSync(join(skill, SKILL_STAMP));
+        writeFileSync(join(skill, "notes.md"), "local notes");
+      }
+      if (kind === "modified") writeFileSync(join(skill, "SKILL.md"), "local edits");
+      if (kind === "invalid-stamp") writeFileSync(join(skill, SKILL_STAMP), "{");
+      if (kind === "missing-entry") rmSync(join(skill, "SKILL.md"));
+      if (kind === "file") {
+        rmSync(skill, { recursive: true });
+        writeFileSync(skill, "local file");
+      }
+      if (kind.startsWith("symlink")) {
+        const source = join(dir, "source");
+        renameSync(skill, source);
+        symlinkSync(source, skill);
+      }
+      rmSync(join(target, "kumu-docs"), { recursive: true });
+      const check = (await runDoctor(opts)).checks.find((c) => c.id === "skills")!;
+      const command = scope === "user" ? "kumu skills" : "kumu skills --scope project";
+      expect(check.status).toBe("warn");
+      expect(check.fix).toContain(command);
+      const states = check.detail!.targets as Array<{ scope: string; protected: string[] }>;
+      if (kind === "pristine") {
+        expect(check.fix).toBe(command);
+        expect(states.find((s) => s.scope === scope)!.protected).toEqual([]);
+      } else {
+        expect(check.fix).toContain(skill);
+        expect(check.fix).toContain("別の場所へ移して保管");
+        expect(states.find((s) => s.scope === scope)!.protected).toContain("kumu-slides");
+        expect(() => installSkills({ home, cwd, agents: ["claude"], scope, version: "0.4.2" })).toThrow();
+        const saved = join(dir, "saved");
+        renameSync(skill, saved);
+        if (kind.startsWith("symlink")) expect(lstatSync(saved).isSymbolicLink()).toBe(true);
+        if (kind === "unmanaged") expect(readFileSync(join(saved, "notes.md"), "utf8")).toBe("local notes");
+        if (kind === "modified") expect(readFileSync(join(saved, "SKILL.md"), "utf8")).toBe("local edits");
+      }
+      installSkills({ home, cwd, agents: ["claude"], scope, version: "0.4.2" });
+      expect((await runDoctor(opts)).checks.find((c) => c.id === "skills")!.status).toBe("ok");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test("古いスキル・未配置スキル・壊れた書体・壊れた ADC・外部ツール欠如を的確に診断する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-issues-"));
   try {
@@ -216,6 +268,26 @@ test("composer の読み込み失敗と @mats16/kumu バージョン不整合を
     expect(check.status).toBe("warn");
     expect(check.message).toContain("0.3.0");
     expect(check.message).toContain("0.4.2");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("既定の composer 診断は通常コマンドと同じ入力検証をモジュールの評価なしで行う", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-composer-input-"));
+  try {
+    const { opts } = makeHealthyEnv(dir);
+    const json = join(dir, "composer.json");
+    writeFileSync(json, "{}");
+    for (const input of [json, "defaul", "", dir]) {
+      const error = await composerArg(input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      const report = await runDoctor({ ...opts, composer: input, loadComposer: async () => { throw new Error("実行してはいけない"); } });
+      const check = report.checks.find((c) => c.id === "composer")!;
+      expect(check.status).toBe("error");
+      expect(check.message).toBe((error as Error).message);
+    }
+    expect((await runDoctor({ ...opts, env: { KUMU_COMPOSER: "" } })).checks.find((c) => c.id === "composer")!.status).toBe("ok");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

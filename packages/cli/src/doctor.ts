@@ -10,9 +10,10 @@ import { fontsCacheDir, kumuHome } from "@kumu/core/home";
 import { nodeFs } from "@kumu/core/fs-node";
 import { readDocTheme } from "@kumu/docs-core/theme";
 import { LOGIN, refresh } from "@kumu/google";
-import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/slides-core/composer";
+import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { loadTheme } from "@kumu/slides-core/theme";
 import { version as CLI_VERSION } from "../package.json";
+import { composerModulePath } from "./composer-input.ts";
 import { inspectInstalledSkills, readSkillBundle, whichInPath, type SkillBundle } from "./skills.ts";
 import { detectInstall, latestRelease, newer, type Install } from "./update.ts";
 
@@ -171,7 +172,6 @@ function checkSkills(opts: DoctorOptions, ver: string, home: string, cwd: string
   }
   const problems: string[] = [];
   const scopes = new Set<string>();
-  let linkedProblem = false;
   for (const s of states) {
     const label = `${s.agents.join("/")}（${s.dir}）`;
     if (s.outdated.length) {
@@ -183,16 +183,16 @@ function checkSkills(opts: DoctorOptions, ver: string, home: string, cwd: string
       scopes.add(s.scope);
       problems.push(`${label} に不足あり（${s.missing.join("・")}）`);
     }
-    if ([...s.missing, ...s.outdated.map((o) => o.skill)].some((name) => s.symlinked.includes(name))) linkedProblem = true;
   }
   if (problems.length) {
     const fix = [...scopes].map((sc) => (sc === "project" ? "kumu skills --scope project" : "kumu skills")).join(" / ");
+    const protectedPaths = [...new Set(states.filter((s) => scopes.has(s.scope)).flatMap((s) => s.protected.map((name) => join(s.dir, name))))];
     return {
       id: "skills",
       status: "warn",
       message: problems.join(" / "),
       detail: { targets: states },
-      fix: linkedProblem ? `スキルのリンク先を直すか、リンクを外してから ${fix}` : fix,
+      fix: protectedPaths.length ? `保護対象（${protectedPaths.join("・")}）を別の場所へ移して保管（リンクはリンク自体）してから ${fix}` : fix,
     };
   }
   const covered = states.filter((s) => s.installed.length > 0).map((s) => `${s.agents.join("/")}(${s.scope})`).join("・");
@@ -345,12 +345,11 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
 }
 
 async function checkComposer(opts: DoctorOptions, value: string | undefined, ver: string): Promise<DoctorCheck> {
-  if (!value) {
+  if (value === undefined) {
     return { id: "composer", status: "ok", message: "既定の default を使用", detail: { name: "default", builtin: true } };
   }
   try {
-    const builtin = Object.hasOwn(BUILTIN_COMPOSERS, value);
-    if (!builtin && !statSync(resolve(value)).isFile()) throw new Error(`composer のファイルではない: ${resolve(value)}`);
+    const builtin = composerModulePath(value) === null;
     const resolved = builtin || opts.executeComposer ? resolveComposer(builtin ? value : await opts.loadComposer(value)) : undefined;
     const name = resolved?.name ?? value;
     const detail: Record<string, unknown> = {
@@ -554,7 +553,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const fonts = opts.fontsDir ?? env.KUMU_FONTS ?? fontsCacheDir(env.KUMU_HOME ? kumuHome(env) : join(home, ".kumu"));
   const themeDirs = opts.themeDirs?.length ? opts.themeDirs : (env.KUMU_THEME_DIR ? env.KUMU_THEME_DIR.split(delimiter).filter(Boolean) : []);
   const docsThemeFiles = env.KUMU_DOCS_THEME_FILE ? env.KUMU_DOCS_THEME_FILE.split(delimiter).filter(Boolean) : [];
-  const composerValue = opts.composer ?? env.KUMU_COMPOSER;
+  const composerValue = opts.composer ?? (env.KUMU_COMPOSER || undefined);
   const browserValue = opts.browser ?? env.KUMU_BROWSER;
 
   const checks: DoctorCheck[] = [

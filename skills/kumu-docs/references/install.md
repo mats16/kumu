@@ -48,3 +48,5 @@ The command downloads to a private temporary file, runs it only after curl succe
 - Pass `--online` to also check the latest GitHub Release and verify Google ADC token refresh.
 
 - `--execute-composer` opts into loading the configured custom composer and validating its exports. This executes module code, including top-level side effects. `--online` alone does not enable composer execution.
+
+- The `skills` diagnostic reports protected skill names in each target. Its remedy lists the affected absolute paths to move aside and preserve (move a symlink itself, not its target) before running the scope-specific install command. Unmodified managed copies only need the install command.

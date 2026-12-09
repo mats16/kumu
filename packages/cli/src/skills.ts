@@ -362,6 +362,7 @@ export type InstalledSkillState = {
   missing: string[];
   outdated: Array<{ skill: string; installedVersion: string | null; expectedVersion: string }>;
   symlinked: string[];
+  protected: string[];
 };
 
 /** 検出されたエージェント（user・project）でのスキル配置と版の整合を調べる（kumu doctor 用）。 */
@@ -382,11 +383,13 @@ export function inspectInstalledSkills(opts: {
     for (const target of dedupeTargets(detected, scope, opts)) {
       const installed: string[] = [], missing: string[] = [], symlinked: string[] = [];
       const outdated: InstalledSkillState["outdated"] = [];
+      const protectedSkills: string[] = [];
       for (const name of skillNames) {
         const entry = bundle.get(name)!;
         const dest = join(target.dir, name);
         let st;
         try { st = lstatSync(dest); } catch { missing.push(name); continue; }
+        try { assertWritableSkillDir(dest); } catch { protectedSkills.push(name); }
         if (st.isSymbolicLink()) {
           symlinked.push(name);
           try { st = statSync(dest); } catch { missing.push(name); continue; }
@@ -401,7 +404,7 @@ export function inspectInstalledSkills(opts: {
           outdated.push({ skill: name, installedVersion: stamp?.version ?? null, expectedVersion: ver });
         }
       }
-      out.push({ scope, agents: target.agents, dir: target.dir, installed, missing, outdated, symlinked });
+      out.push({ scope, agents: target.agents, dir: target.dir, installed, missing, outdated, symlinked, protected: protectedSkills });
     }
   }
   return out;

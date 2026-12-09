@@ -1,5 +1,6 @@
 // Google presentations.get の形を、行決定と描画に渡す SceneDeck に変換する。
 import { FONT } from "@kumu/core/brand";
+import { CORNER_RADIUS } from "@kumu/slides-core/consts";
 import {
   SCENE_FORMAT, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ScenePage,
   type SceneTransform, type TableBorder, type TableCellNode, type TextLink, type TextParagraph, type TextRun,
@@ -226,7 +227,7 @@ export function fromGooglePresentation(p: Dict): SceneDeck<"estimated"> {
     themeName: "google",
     font,
     mono: "Cascadia Mono",
-    cornerRadius: 7.2,
+    cornerRadius: CORNER_RADIUS * 72,
     copyright: "",
     composer: "default",
     textLayout: "estimated",

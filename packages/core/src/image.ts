@@ -36,8 +36,13 @@ export function imageSize(b: Uint8Array, o: { allow: readonly ImageFormat[] }): 
     format = "svg";
     const head = text(0, 4096);
     const m = /viewBox="[\d.\-]+[ ,]+[\d.\-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(head);
-    const mw = /<svg[^>]*\swidth="([\d.]+)(?:px)?"/.exec(head), mh = /<svg[^>]*\sheight="([\d.]+)(?:px)?"/.exec(head);
-    if (mw && mh) [w, h] = [Number(mw[1]), Number(mh[1])];
+    const units: Record<string, number> = { "": 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
+    const length = (name: string): number | null => {
+      const match = new RegExp(`<svg[^>]*\\s${name}\\s*=\\s*(["'])\\s*((?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?)\\s*(px|in|cm|mm|q|pt|pc)?\\s*\\1`, "i").exec(head);
+      return match ? Number(match[2]) * units[(match[3] ?? "").toLowerCase()]! : null;
+    };
+    const width = length("width"), height = length("height");
+    if (width !== null && height !== null) [w, h] = [width, height];
     else if (m) [w, h] = [Number(m[1]), Number(m[2])];
   }
   return o.allow.includes(format) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;

@@ -32,3 +32,16 @@ test("SVG の寸法は viewBox より viewport を優先する", () => {
     expect(imageSize(bytes, { allow: ["svg"] })).toEqual({ w: 100, h: 200 });
   }
 });
+
+test("SVG の絶対単位は 96dpi の画素に直し、相対単位は viewBox に戻る", () => {
+  const size = (dimensions: string) => imageSize(new TextEncoder().encode(`<svg ${dimensions} viewBox="0 0 100 100"></svg>`), { allow: ["svg"] });
+  for (const [unit, value] of [["", 96], ["px", 96], ["in", 1], ["cm", 2.54], ["mm", 25.4], ["Q", 101.6], ["pt", 72], ["pc", 6]] as const) {
+    const s = size(`width="${value * 2}${unit}" height="${value}${unit}"`)!;
+    expect(s.w).toBeCloseTo(192);
+    expect(s.h).toBeCloseTo(96);
+  }
+  expect(size("width='4in' height='144pt'")).toEqual({ w: 384, h: 192 });
+  expect(size('width=" 4e0in " height=" 2IN "')).toEqual({ w: 384, h: 192 });
+  for (const unit of ["%", "em", "rem"]) expect(size(`width="4${unit}" height="2${unit}"`)).toEqual({ w: 100, h: 100 });
+  for (const dimensions of ['width="0in" height="2in"', 'width="1e999in" height="2in"']) expect(size(dimensions)).toBeNull();
+});

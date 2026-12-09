@@ -10,7 +10,7 @@ import type { SourceOrigin } from "@kumu/core/origin";
 import { codePoints, roundHalfEven, strip } from "@kumu/core/py";
 import { createTextMetrics, type TextMetrics } from "@kumu/core/text";
 import { FEED, NUM, POLITE_END, scan, TEXT_RULES as CORE_RULES, W_CHAR } from "@kumu/core/textlint";
-import { COPYRIGHT_PT, EMU, INSET } from "@kumu/slides-core/consts";
+import { ACCENT_SOFT, BAR_MARK, COPYRIGHT_PT, EMU, INSET } from "@kumu/slides-core/consts";
 
 const CLASSIFICATION = /\s*｜\s*(?:Internal Only|Confidential)\s*$/i;
 import { BUILTIN, COVER_TITLE_GAP, FOOTER, footerFrames, LEAD_AT, SECTION_TITLE_GAP, TITLE_GAP, layoutDefs, snap, type LayoutDefs } from "@kumu/slides-core/layouts";
@@ -70,6 +70,9 @@ export const RULES = {
   "json/no-cover": { layer: "json", severity: "warn", label: "1 枚目が表紙（濃紺の地）でない", cite: "slides-lint-018" },
   "json/no-divider": { layer: "json", severity: "warn", label: "12 枚を超えるのに章の扉がない", cite: "slides-lint-003" },
   "json/short-chapter": { layer: "json", severity: "warn", label: "扉のあとが 1 枚だけの章", cite: "slides-lint-003" },
+  "json/body-chars": { layer: "json", severity: "warn", label: "話す資料の字数が多い" },
+  "json/takeaway-repeat": { layer: "json", severity: "warn", label: "結論バンドが見出しの言い直し" },
+  "json/takeaway-overuse": { layer: "json", severity: "warn", label: "結論バンドが多い" },
   "json/build": { layer: "json", severity: "warn" },
   "json/spec": { layer: "json", severity: "error" },
   "layout/min-size": { layer: "layout", severity: "warn", label: "11pt 未満の文字", cite: "slides-lint-001" },
@@ -81,6 +84,10 @@ export const RULES = {
   "layout/text-over": { layer: "layout", severity: "warn", label: "文字が枠の下からはみ出し、下の文字に重なる見込み", cite: "slides-lint-025", estimate: true },
   "layout/body-lines": { layer: "layout", severity: "warn", label: "本文が 8 行を超える見込み", estimate: true },
   "layout/two-lines": { layer: "layout", severity: "warn", label: "見出しかリードが 2 行の見込み", estimate: true },
+  "layout/orphan-line": { layer: "layout", severity: "warn", label: "最終行が 1〜2 字", estimate: true },
+  "layout/mid-gap": { layer: "layout", severity: "warn", label: "本文の中ほどに大きな空き" },
+  "layout/accent-overuse": { layer: "layout", severity: "warn", label: "強調色の使いすぎ" },
+  "layout/monotone-pages": { layer: "layout", severity: "warn", label: "同じ構成のページの連続" },
   "layout/text-overflow": { layer: "layout", severity: "warn", estimate: true },
   "layout/off-page": { layer: "layout", severity: "warn" },
   "layout/render": { layer: "layout", severity: "warn" },
@@ -170,6 +177,9 @@ const SOURCE_HEAD = /^(出典|Sources?)[：:]/iu;
 const SOURCE_IN = new RegExp(`(?<!${W_CHAR})Sources?\\s*[：:]`, "iu");
 
 const MIN_PT = 11, FIG_MIN_PT = MIN_PT - 2, BIG_NUM_PT = 28, DIVIDER_MIN = 12, CLAIM_MAX = 3;
+const BODY_CHARS_MAX = 300, TAKEAWAY_MIN_PAGES = 6, TAKEAWAY_MAX_RATIO = 0.7;
+const MID_GAP_MAX = 1.5 * EMU, ACCENT_MAX = 3, MONOTONE_CARDS = 3, MONOTONE_OTHER = 4;
+const ORPHAN_BUILD_WARN = /^折り返した最終行が 2 字以下の見込み「([^」]+)」/u;
 const THIN = 0.05 * EMU, AXIS_GAP = 0.2 * EMU;
 const PAGE_W = 12192000, PAGE_H = 6858000;
 
@@ -300,6 +310,153 @@ class Lines {
     const y = f.y * 12700, h = f.h * 12700;
     return a === "MIDDLE" ? y + (h + t.h) / 2 : a === "BOTTOM" ? y + h : y + t.h;
   }
+  /** 2 行以上に折り返した段落のうち、最終行が 1〜2 字で孤立している箇所。手動 <br> による短い 2 行目は前の行の空きで除外する */
+  orphans(text: Dict | undefined, avail: number, cell = false): { para: string; last: string; len: number }[] {
+    if (!text || avail <= 0) return [];
+    const ps = paras(text);
+    if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return [];
+    const { lines } = layoutParagraphs(this.faces, toTextParagraphs(text, { defaultFont: this.defaultFont }), avail, cell);
+    const byPara = new Map<number, typeof lines>();
+    for (const ln of lines) {
+      const list = byPara.get(ln.paraIndex) ?? [];
+      list.push(ln);
+      byPara.set(ln.paraIndex, list);
+    }
+    const out: { para: string; last: string; len: number }[] = [];
+    for (const plines of byPara.values()) {
+      if (plines.length < 2) continue;
+      const last = plines.at(-1)!, prev = plines.at(-2)!;
+      const ltxt = strip(last.pieces.map((q) => q.text).join(""));
+      const len = codePoints(ltxt).length;
+      if (len >= 1 && len <= 2 && (last.soft || prev.w + last.w > avail * 0.92)) {
+        const para = strip(plines.flatMap((l) => l.pieces.map((q) => q.text)).join(""));
+        out.push({ para, last: ltxt, len });
+      }
+    }
+    return out;
+  }
+}
+
+/** 記号と空白を除いた文字 2-gram の Jaccard 係数（結論バンドが見出しの言い直しかを見る） */
+function textSimilarity(a: string, b: string): number {
+  const grams = (s: string) => {
+    const cs = codePoints(s.replace(/[\s、。，．・！？!?（）()「」『』\[\]【】\-—―:：/／]/gu, "").toLowerCase());
+    const set = new Set<string>();
+    for (let i = 0; i + 1 < cs.length; i++) set.add(cs[i]! + cs[i + 1]!);
+    return { len: cs.length, set };
+  };
+  const A = grams(a), B = grams(b);
+  if (A.len < 6 || B.len < 6 || !A.set.size || !B.set.size) return 0;
+  let inter = 0;
+  for (const x of A.set) if (B.set.has(x)) inter++;
+  return inter / (A.set.size + B.set.size - inter);
+}
+
+/** 垂直区間 [y0, y1] を統合し、隣接する区間どうしの最大の空き [gap, y1, y2] を返す */
+function maxMidGap(intervals: [number, number][]): [number, number, number] | null {
+  if (intervals.length < 2) return null;
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [sorted[0]!];
+  for (const [a, b] of sorted.slice(1)) {
+    const last = merged.at(-1)!;
+    if (a <= last[1]) last[1] = Math.max(last[1], b);
+    else merged.push([a, b]);
+  }
+  let best: [number, number, number] | null = null;
+  for (let i = 1; i < merged.length; i++) {
+    const gap = merged[i]![0] - merged[i - 1]![1];
+    if (!best || gap > best[0]) best = [gap, merged[i - 1]![1], merged[i]![0]];
+  }
+  return best;
+}
+
+/** spotlight ページか（穴の空いた半透明の黒の覆いがある。全面 1 枚の背景オーバーレイとは区別する） */
+function isSpotlightPage(els: [Dict, Box][], scheme: Record<string, string>, pageW: number, pageH: number): boolean {
+  let area = 0;
+  for (const [e, b] of els) {
+    if (e.shape?.shapeType !== "RECTANGLE" || hasText(e)) continue;
+    const sf = e.shape.shapeProperties?.shapeBackgroundFill?.solidFill;
+    if (!sf || (sf.alpha ?? 1) >= 1) continue;
+    if (hexof(sf.color, scheme) !== "000000") continue;
+    if (b[2]! >= pageW - 0.1 * EMU && b[3]! >= pageH - 0.1 * EMU) continue;
+    area += b[2]! * b[3]!;
+  }
+  return area >= pageW * pageH * 0.2;
+}
+
+/** 本文ページの構成の型（同じカード配置や同じ単調構成の連続を見つける） */
+function pageSignature(
+  els: [Dict, Box][],
+  parts: Set<string>,
+  ups: Map<string, string[]>,
+  rootBox: Map<string, number[]>,
+  scheme: Record<string, string>,
+  bodyBox: [number, number, number, number],
+  takeawayBox: Box | null,
+  hasBodyContent: boolean,
+): string | null {
+  if (!hasBodyContent) return null;
+  const [bx0, by0, bx1, by1] = bodyBox;
+  let hasTable = false, hasImage = false, arrowCount = 0, barCount = 0, textBlocks = 0, bulletParagraphs = 0;
+  const seenRoots = new Set<string>(), bigBoxes: Box[] = [];
+  const bodyParts: string[] = [];
+  for (const [e, b] of els) {
+    if (parts.has(e.objectId)) continue;
+    const inBody = b[0]! + b[2]! > bx0 && b[0]! < bx1 && b[1]! >= by0 - 0.1 * EMU && b[1]! < by1
+      && !(takeawayBox && centerIn(b, takeawayBox));
+    if (e.line) {
+      if (inBody) bodyParts.push("line");
+      const lp = e.line.lineProperties ?? {};
+      if ((lp.startArrow ?? "NONE") !== "NONE" || (lp.endArrow ?? "NONE") !== "NONE") arrowCount++;
+      continue;
+    }
+    if (e.table) { hasTable = true; continue; }
+    if (e.image) {
+      if (inBody) bodyParts.push("image");
+      if (b[2]! >= 1.5 * EMU || b[3]! >= 1.5 * EMU) hasImage = true;
+      continue;
+    }
+    if (!e.shape) continue;
+    if (inBody && hasText(e) && !SOURCE_HEAD.test(shapeText(e))) {
+      textBlocks++;
+      bulletParagraphs += (e.shape.text?.textElements ?? []).filter((t: Dict) => t.paragraphMarker?.bullet).length;
+    }
+    if (e.description === BAR_MARK) { barCount++; continue; }
+    const fill = solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme);
+    const outCol = hexof(e.shape.shapeProperties?.outline?.outlineFill?.solidFill?.color, scheme);
+    if (inBody && (fill || outCol)) bodyParts.push(e.shape.shapeType);
+    if (fill && !hasText(e) && b[1]! >= by0 && b[1]! + b[3]! <= by1 && Math.min(b[2]!, b[3]!) >= 0.15 * EMU && Math.min(b[2]!, b[3]!) <= 1.2 * EMU && Math.max(b[2]!, b[3]!) >= 0.3 * EMU) {
+      // 棒グラフの棒（旧形式など BAR_MARK がない場合も数える）
+      if (e.shape.shapeType === "RECTANGLE" && !outCol && !(ups.get(e.objectId)?.length)) barCount++;
+    }
+    if (!fill && !outCol) continue;
+    const up = ups.get(e.objectId), root = up?.[0] ?? e.objectId;
+    if (seenRoots.has(root)) continue;
+    const r = rootBox.get(root);
+    const rb: Box = r ? [r[0]!, r[1]!, r[2]! - r[0]!, r[3]! - r[1]!] : b;
+    if (rb[0]! + rb[2]! <= bx0 || rb[0]! >= bx1 || rb[1]! < by0 - 0.1 * EMU || rb[1]! > by1) continue;
+    if (rb[2]! < 1.5 * EMU || rb[3]! < 0.6 * EMU) continue;
+    if (takeawayBox && Math.abs(rb[1]! - takeawayBox[1]!) < 0.15 * EMU && Math.abs(rb[2]! - takeawayBox[2]!) < 0.2 * EMU) continue;
+    seenRoots.add(root);
+    bigBoxes.push(rb);
+  }
+  // 複数の箱を囲む外枠を除く
+  const cards = bigBoxes.filter((a) => bigBoxes.filter((b) => b !== a && b[0]! >= a[0]! - 0.05 * EMU && b[1]! >= a[1]! - 0.05 * EMU && b[0]! + b[2]! <= a[0]! + a[2]! + 0.05 * EMU && b[1]! + b[3]! <= a[1]! + a[3]! + 0.05 * EMU).length < 2);
+  const rows: Box[][] = [];
+  for (const c of [...cards].sort((a, b) => a[1]! - b[1]!)) {
+    const row = rows.find((rr) => Math.abs(rr[0]![1]! - c[1]!) < 0.5 * EMU);
+    if (row) row.push(c); else rows.push([c]);
+  }
+  const hasStat = cards.length > 0 && els.some(([e, b]) => e.shape && cards.some((c) => centerIn(b, c))
+    && paras(e.shape.text).some((px) => px[1].some(([ch, st]) => /\p{Nd}/u.test(ch) && (size(st) ?? 0) >= BIG_NUM_PT)));
+  const sigParts = [
+    hasTable ? "table" : "",
+    hasImage ? "image" : "",
+    barCount >= 3 ? "chart" : "",
+    arrowCount >= 2 ? "flow" : "",
+    cards.length ? `${hasStat ? "stats" : "cards"}:${rows.map((r) => r.length).join("+")}` : "",
+  ].filter(Boolean);
+  return sigParts.length ? sigParts.join("|") : `text:${textBlocks}|bullets:${bulletParagraphs}|parts:${bodyParts.sort().join(",")}`;
 }
 
 /** 2 つの箱をつなぐ横の線の高さが、どちらかの箱の上下の中央からずれている */
@@ -390,7 +547,10 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const crights = new Set([copyright, copyright.replace(CLASSIFICATION, "")].filter(Boolean));
   const L = new Lines(o.metrics ?? [], createTextMetrics(font, mono), font);
   const codeIds = new Set(o.codeIds ?? []);
+  const accentSoft = typeof t.ACCENT_SOFT === "string" && t.ACCENT_SOFT.trim() ? t.ACCENT_SOFT.trim().toUpperCase() : ACCENT_SOFT;
   const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [], badgeSecret: number[] = [];
+  const takeawayPages: number[] = [], pageSigs: [number, string | null][] = [];
+  let bodyPageCount = 0;
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;
 
   (p.slides ?? []).forEach((s: Dict, k: number) => {
@@ -399,12 +559,14 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const referenceText: string[] = [];
     const selected = layoutOf(s, k), lay = selected.extends === "page" ? selected : defs!.pageLayouts.page ?? BUILTIN.page!;
     const BODY_TOP = lay.body!.y * EMU, BODY_BOTTOM = lay.body!.bottom * EMU, LEAD_Y = snap(lay.title.y + LEAD_AT);
+    const BODY_X = lay.body!.x * EMU, BODY_W = lay.body!.w * EMU;
     const TITLE_Y = snap(selected.title.y + (selected.extends === "cover" ? COVER_TITLE_GAP : selected.extends === "section" ? SECTION_TITLE_GAP : TITLE_GAP));
     const scheme = schemeOf(p, s.slideProperties?.masterObjectId);
     const bg = hexof(pageFill(p, s, scheme), scheme) ?? "FFFFFF";
     dark.push(selected.extends !== "page" || isDark(p, s, scheme)); // 表紙・扉のパターンの地は明るいこともあるので、版面の系統を先に見る
     const bs = elementBoxes(s);
     const els: [Dict, Box][] = [...bs.values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
+    const isSpot = isSpotlightPage(els, scheme, pageW, pageH);
     // 要素のキーはページの中の番号なので、Google のページでも対応づけた手元のページのキーで引ける
     const localBoxes = elementBoxes(matched.get(i)?.[0] ?? s);
     const codeKeys = new Set([...localBoxes].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
@@ -414,12 +576,14 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const code = new Set([...bs].filter(([key]) => codeKeys.has(key)).map(([, b]) => b.e));
     const ups = new Map(ancestry(s.pageElements ?? []));
     const parts = new Set(groupLines(s.pageElements ?? []));
-    const gbox = new Map<string, number[]>();
+    const gbox = new Map<string, number[]>(), rootBox = new Map<string, number[]>();
     for (const [e, b] of els) {
       const g = ups.get(e.objectId);
       if (!g?.length) continue;
-      const [x0, y0, x1, y1] = gbox.get(g.at(-1)!) ?? [b[0]!, b[1]!, b[0]! + b[2]!, b[1]! + b[3]!];
-      gbox.set(g.at(-1)!, [Math.min(x0!, b[0]!), Math.min(y0!, b[1]!), Math.max(x1!, b[0]! + b[2]!), Math.max(y1!, b[1]! + b[3]!)]);
+      for (const [map, gid] of [[gbox, g.at(-1)!], [rootBox, g[0]!]] as const) {
+        const [x0, y0, x1, y1] = map.get(gid) ?? [b[0]!, b[1]!, b[0]! + b[2]!, b[1]! + b[3]!];
+        map.set(gid, [Math.min(x0!, b[0]!), Math.min(y0!, b[1]!), Math.max(x1!, b[0]! + b[2]!), Math.max(y1!, b[1]! + b[3]!)]);
+      }
     }
     const outer = (oid: string | null): Box | null => {
       const g = oid ? ups.get(oid) : undefined;
@@ -427,6 +591,15 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       const t = gbox.get(g.at(-1)!)!;
       return [t[0]!, t[1]!, t[2]! - t[0]!, t[3]! - t[1]!];
     };
+    const isFooterEl = (e: Dict, b: Box): boolean => {
+      const sh: Dict = e.shape ?? {};
+      const notice = shapeText(e);
+      const copyrightShape = Math.abs(b[0]! / EMU - copyrightX) < 0.02 && Math.abs(b[1]! / EMU - copyrightY) < 0.02
+        && (COPYRIGHT_FOOTER.test(notice) || crights.has(notice.replace(CLASSIFICATION, "")));
+      return sh.placeholder?.type === "SLIDE_NUMBER" || copyrightShape
+        || (legacyFooter && b[1]! >= (FOOTER.copyright.y - 0.13) * EMU);
+    };
+    const isBadgeEl = (e: Dict): boolean => !!ups.get(e.objectId)?.some((g) => BADGE_ID.test(g));
     const shapes: [Box, string | null, string | null, number][] = [], lines: Box[] = [], arrows: Box[] = [], boxes: Box[] = [];
     const pairs = new Map<string, [string, string, number, string[]]>();
     let best: [number, Dict | null, Box | null] = [0, null, null], top: [number, Dict | null, Box | null] = [0, null, null], hasSrc = false;
@@ -458,13 +631,9 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         }
       let warnedImage = false;
       const up = ups.get(e.objectId);
-      const badge = !!up?.some((g) => BADGE_ID.test(g)); // compileDeck は ID を振り直すが、元の場所は残す
+      const badge = isBadgeEl(e); // compileDeck は ID を振り直すが、元の場所は残す
       const framed = !!(up?.length && uid && (ups.get(uid) ?? []).includes(up.at(-1)!)); // 下の塗りと同じグループの文字（角丸の札）
-      const notice = shapeText(e);
-      const copyrightShape = Math.abs(b[0]! / EMU - copyrightX) < 0.02 && Math.abs(b[1]! / EMU - copyrightY) < 0.02
-        && (COPYRIGHT_FOOTER.test(notice) || crights.has(notice.replace(CLASSIFICATION, "")));
-      const footer = sh.placeholder?.type === "SLIDE_NUMBER" || copyrightShape
-        || (legacyFooter && b[1]! >= (FOOTER.copyright.y - 0.13) * EMU);
+      const footer = isFooterEl(e, b);
       if (e.shape && !footer && !reuse) {
         const m = tightPad(e.shape, b, own ? b : (outer(uid) ?? ub));
         if (m) hit("layout/pad", i, `塗りの箱の端と文字の間が 1 字分より狭い: ${m}。padding を広げるか、言葉を削る`, e.objectId);
@@ -544,10 +713,12 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (c < need) hit("layout/contrast", i, `文字と地のコントラストが足りない: ${fg} / ${ground}  ${f2(c)}（基準 ${need}）  ${ts.length} か所  例:「${cut(ts[0]!, 20)}」。文字の color を書かずに塗りから決めるか、地の色を替える`);
     }
     if (top[1]) best = top;
+    let headText = "";
     if (best[1]) {
       const [, e, b] = best as [number, Dict, Box];
       const ps = cells(e).flatMap(([text]) => paras(text)).filter((x) => strip(ptext(x)));
       const ts = ps.map(ptext), head = ts.join("").replace(/\s+$/u, ""), shown = cut(ts.join(" / "), 30);
+      headText = head;
       if (head.includes("。")) hit("json/head-period", i, `見出しに句点がある「${shown}」。句点を消す`, e.objectId);
       if (POLITE_END.test(head)) hit("json/head-polite", i, `見出しが ください・します で終わる「${shown}」。頼みごとは lead か本文で言う`, e.objectId);
       if (!dark.at(-1) && head.includes("、") && CLAIM_END.test(head) && !/\p{Nd}+ つ$/u.test(head)) claims.push(i);
@@ -555,8 +726,10 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       const n = e.shape ? L.of(e.shape, b[2]!)?.n ?? 1 : 1;
       if (top[1] && selected.extends === "page" && n > 1) hit("layout/two-lines", i, `見出しが 2 行になる見込み「${shown}」。言い方を縮め、細かいことは lead か本文に移す`, e.objectId);
     }
+    const leadShapes = new Set<Dict>();
     for (const [e, b] of els) // リード（組み込みの版面は上端 1.20 in）
       if (e.shape && e !== best[1] && Math.abs(b[1]! / EMU - LEAD_Y) < 0.12) {
+        leadShapes.add(e);
         const lead = shapeText(e);
         if ((L.of(e.shape, b[2]!)?.n ?? 0) > 1) hit("layout/two-lines", i, `リードが 2 行になる見込み「${cut(lead, 30)}」。言い方を縮める`, e.objectId);
       }
@@ -606,6 +779,133 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (b[0]! < -tol || b[1]! < -tol || b[0]! + b[2]! > pageW + tol || b[1]! + b[3]! > pageH + tol)
         hit("layout/off-page", i, `${e.table ? "表" : e.line ? "線" : e.image ? "画像" : "図形"}がページからはみ出す（${f2(b[0]! / EMU)}, ${f2(b[1]! / EMU)} in から ${f2(b[2]! / EMU)} × ${f2(b[3]! / EMU)} in）。frame の x・y・w・h を見直す`, e.objectId);
     }
+    // 最終行が 1〜2 字の孤立行（見出し・リード・フッター・札・コード・spotlight を除く）
+    if (!isSpot) {
+      const orphanTexts = new Set<string>();
+      for (const [e, b] of els) {
+        if (parts.has(e.objectId) || isFooterEl(e, b) || isBadgeEl(e)) continue;
+        if (e.shape && e !== top[1] && !leadShapes.has(e) && !code.has(e) && !isMono(e.shape, mono)) {
+          const avail = shapeTextFrame(e.shape.shapeType, { x: 0, y: 0, w: b[2]! / 12700, h: 0 }).w;
+          for (const f of L.orphans(e.shape.text, avail)) {
+            orphanTexts.add(f.para);
+            hit("layout/orphan-line", i, `最終行が ${f.len} 字だけになっている「${cut(f.para, 24)}」（最終行「${f.last}」）。言い換えか <br> で行の区切りを整える`, e.objectId);
+          }
+        }
+        if (e.table) for (const x of tableCells(e).cells)
+          for (const f of L.orphans(x.cell.text, x.w, true)) {
+            orphanTexts.add(f.para);
+            hit("layout/orphan-line", i, `表の ${x.r + 1} 行 ${x.c + 1} 列目の最終行が ${f.len} 字だけになっている「${cut(f.para, 20)}」（最終行「${f.last}」）。言葉を縮めるか columnRatios で列幅を広げる`, e.objectId);
+          }
+      }
+      // 同じページの同じ文が build 警告（json/build）にも出ている場合は二重に知らせない
+      if (orphanTexts.size) {
+        for (let idx = out.length - 1; idx >= 0; idx--) {
+          const d = out[idx]!;
+          if (d.rule === "json/build" && d.page === i) {
+            const m = ORPHAN_BUILD_WARN.exec(d.message);
+            if (m && orphanTexts.has(strip(m[1]!))) out.splice(idx, 1);
+          }
+        }
+      }
+    }
+    if (!dark.at(-1) && !isSpot) {
+      bodyPageCount++;
+      const darkHex = scheme.DARK1 ?? "1B3139";
+      // 結論バンド（takeaway）: 本文下端付近の INVERSE 塗りの帯
+      let takeawayBox: Box | null = null;
+      let takeawayText = "", takeawayId: string | undefined;
+      for (const [e, b] of els) {
+        if (!e.shape || parts.has(e.objectId)) continue;
+        if (solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme) !== darkHex) continue;
+        const up = ups.get(e.objectId);
+        const r = up?.length ? rootBox.get(up[0]!) : undefined;
+        const rb: Box = r ? [r[0]!, r[1]!, r[2]! - r[0]!, r[3]! - r[1]!] : b;
+        if (rb[2]! >= BODY_W * 0.8 && rb[3]! >= 0.35 * EMU && rb[3]! <= 1.5 * EMU && Math.abs(rb[1]! + rb[3]! - BODY_BOTTOM) <= 0.35 * EMU) {
+          takeawayBox = rb;
+          break;
+        }
+      }
+      if (takeawayBox) {
+        for (const [e, b] of ts) {
+          if (centerIn(b, takeawayBox)) {
+            const first = paras(e.shape.text).map(ptext).map(strip).find(Boolean);
+            if (first) { takeawayText = first; takeawayId = e.objectId; break; }
+          }
+        }
+        if (takeawayText) {
+          takeawayPages.push(i);
+          if (headText && textSimilarity(headText, takeawayText) >= 0.5)
+            hit("json/takeaway-repeat", i, `結論バンドが見出しの言い直しになっている「${cut(takeawayText, 30)}」。別の気づきを書くか、takeaway を外す`, takeawayId);
+        }
+      }
+      // 本文の文字数・中ほどの空き・強調色の使いすぎ
+      let bodyChars = 0;
+      const bodyIntervals: [number, number][] = [];
+      const accentGroups = new Set<string>();
+      let accentMarks = 0;
+      const accentTextCols = new Set([scheme.HYPERLINK, scheme.ACCENT3, scheme.DARK2].filter(Boolean));
+      const accentFillCols = new Set([scheme.HYPERLINK, accentSoft].filter(Boolean));
+      const hotBars = els.filter(([e]) => e.shape && e.description === BAR_MARK && accentFillCols.has(solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme) ?? "")).map(([, b]) => b);
+      for (const [e, b] of els) {
+        if (parts.has(e.objectId) || isFooterEl(e, b) || isBadgeEl(e)) continue;
+        const txt = e.shape ? shapeText(e) : "";
+        const isSource = sources.has(e) || (txt !== "" && SOURCE_HEAD.test(txt));
+        const fill = e.shape ? solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme) : null;
+        const outCol = e.shape ? hexof(e.shape.shapeProperties?.outline?.outlineFill?.solidFill?.color, scheme) : null;
+        const visible = !!(e.table || e.image || fill || outCol || txt);
+        if (e.shape && e !== top[1] && !leadShapes.has(e) && !isSource && !code.has(e) && !isMono(e.shape, mono) && b[1]! >= BODY_TOP - 0.1 * EMU && b[1]! < BODY_BOTTOM)
+          bodyChars += codePoints(txt.replace(/\s+/gu, "")).length;
+        if (visible && !e.line && e !== top[1] && !leadShapes.has(e) && !isSource && b[0]! + b[2]! > BODY_X && b[0]! < BODY_X + BODY_W && b[1]! + b[3]! > BODY_TOP && b[1]! < BODY_BOTTOM + 0.1 * EMU)
+          bodyIntervals.push([Math.max(b[1]!, BODY_TOP), Math.min(b[1]! + b[3]!, BODY_BOTTOM)]);
+        if (!reuse && !e.line && b[1]! >= BODY_TOP - 0.15 * EMU && b[1]! < BODY_BOTTOM + 0.1 * EMU) {
+          const up = ups.get(e.objectId), root = up?.[0] ?? e.objectId;
+          const r = up?.length ? rootBox.get(root) : undefined;
+          const rw = r ? r[2]! - r[0]! : b[2]!, rh = r ? r[3]! - r[1]! : b[3]!;
+          const isSmallNum = rw <= 0.6 * EMU && rh <= 0.6 * EMU && /^[\p{Nd}A-Za-z]{0,2}$/u.test(txt);
+          const isBarLabel = !fill && !outCol && txt !== "" && hotBars.some((hb) =>
+            b[0]! < hb[0]! + hb[2]! + 0.4 * EMU && b[0]! + b[2]! > hb[0]! - 0.4 * EMU
+            && b[1]! < hb[1]! + hb[3]! + 0.4 * EMU && b[1]! + b[3]! > hb[1]! - 0.4 * EMU);
+          if (!isSmallNum && !isBarLabel) {
+            if (fill && accentFillCols.has(fill)) accentGroups.add(root);
+            if (outCol && outCol === scheme.HYPERLINK) accentGroups.add(root);
+            if (e.shape || e.table) {
+              for (const [text] of cells(e, scheme)) {
+                const ps = paras(text).filter((px) => px[1].some(([c]) => strip(c)));
+                if (!ps.length) continue;
+                const allAccent = e.shape && ps.every((px) => px[1].filter(([c]) => strip(c)).every(([, st]) => {
+                  const col = hexof(st.foregroundColor as Dict, scheme);
+                  return !!col && accentTextCols.has(col);
+                }));
+                if (allAccent) accentGroups.add(root);
+                else for (const px of ps) {
+                  let inAcc = false;
+                  for (const [c, st] of px[1]) {
+                    if (!strip(c)) continue;
+                    const col = hexof(st.foregroundColor as Dict, scheme);
+                    const isAcc = !!col && accentTextCols.has(col);
+                    if (isAcc && !inAcc) { accentMarks++; inAcc = true; }
+                    else if (!isAcc) inAcc = false;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      if (!reuse && bodyChars > BODY_CHARS_MAX)
+        hit("json/body-chars", i, `本文の文字が ${bodyChars} 字ある（話す資料は ${BODY_CHARS_MAX} 字まで）。言い方を削るか、ページを分ける`);
+      if (!reuse && selected.extends === "page") {
+        const gap = maxMidGap(bodyIntervals);
+        if (gap && gap[0] > MID_GAP_MAX)
+          hit("layout/mid-gap", i, `本文の中ほどに ${f2(gap[0] / EMU)} in の空きがある（y=${f2(gap[1] / EMU)}〜${f2(gap[2] / EMU)} in）。中身を足すか、最後の row に valign: "middle" を付けるか、takeaway を外す`);
+      }
+      const accentCount = accentGroups.size + accentMarks;
+      if (!reuse && accentCount > ACCENT_MAX)
+        hit("layout/accent-overuse", i, `強調色（ACCENT・<mark>）が ${accentCount} か所ある（1〜2 か所に絞る）。本当に目立たせたい場所だけ残し、ほかは既定の色に戻す`);
+      pageSigs.push([i, pageSignature(els, parts, ups, rootBox, scheme, [BODY_X, BODY_TOP, BODY_X + BODY_W, BODY_BOTTOM], takeawayBox, bodyIntervals.length > 0)]);
+    } else {
+      pageSigs.push([i, null]);
+    }
     const visibleSource = reference?.refs.some((r) => !r.hidden);
     const hiddenSource = reference?.refs.some((r) => r.hidden) && !visibleSource;
     const external = o.external ?? reference?.scope.external;
@@ -629,6 +929,22 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   if (claims.length > CLAIM_MAX)
     hit("json/head-claims", 0, `言い切りの見出しが ${claims.length} 枚（${claims.map((k) => `p${k}`).join(", ")}）。名詞句にし、言い切りは判断を頼むページと数字の結論のページの 2〜3 枚に絞る`);
   const span = (ps: number[]) => (ps.length === 1 ? `p${ps[0]}` : `p${ps[0]}〜p${ps.at(-1)}`);
+  if (!reuse && bodyPageCount >= TAKEAWAY_MIN_PAGES && takeawayPages.length / bodyPageCount > TAKEAWAY_MAX_RATIO)
+    hit("json/takeaway-overuse", 0, `結論バンドが ${bodyPageCount} 枚中 ${takeawayPages.length} 枚にある（どのページにも置くと埋もれる）。本当に言い切りたいページだけに takeaway を残す`);
+  if (!reuse) {
+    let curSig: string | null = null, run: number[] = [];
+    const flush = () => {
+      if (!curSig) return;
+      const limit = curSig.includes("cards:") || curSig.includes("stats:") ? MONOTONE_CARDS : MONOTONE_OTHER;
+      if (run.length >= limit)
+        hit("layout/monotone-pages", 0, `同じ構成のページが ${run.length} 枚続いている（${span(run)}）。箇条書き・表・数字・図など、中身に合う別の部品を混ぜて単調さを崩す`);
+    };
+    for (const [page, sig] of pageSigs) {
+      if (sig && sig === curSig) run.push(page);
+      else { flush(); curSig = sig; run = sig ? [page] : []; }
+    }
+    flush();
+  }
   if (badgeSecret.length)
     hit("json/confidential", 0, `右上の札に社外秘の表示: ${badgeSecret.length} ページ（${span(badgeSecret)}）。社内向けなら意図どおり。顧客向けなら、その札を外す`);
   if (footSecret.length)

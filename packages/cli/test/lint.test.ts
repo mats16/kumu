@@ -460,3 +460,200 @@ test("参照と事実の 7 規則は同じ fixtures から再現できる", asyn
   expect(got.map((d) => d.rule).sort()).toEqual(rules.sort());
   matchFx("lint/expected/references.json", got);
 });
+
+describe("スライド向け slop 検出ルール（最終行孤立・中ほどの空き・強調過多・単調連続・結論バンド・文字数）", () => {
+  const check = async (pages: Record<string, unknown>[], extra: Parameters<typeof lint>[1] = {}) => {
+    const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
+    const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources, codeIds: l.deck.codeIds, pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, ...extra }), l.deck);
+    return ds;
+  };
+
+  test("layout/orphan-line: 折り返した最終行が 1〜2 字の図形と表セルを検出し、意図的な <br> と二重警告を避ける", async () => {
+    // 18pt 相当の狭い枠で 12 文字＋2 文字に折り返す段落（<br> による短い 2 行目は対象外）
+    const p = {
+      slides: [{
+        objectId: "s1",
+        pageElements: [
+          {
+            objectId: "orphan_box",
+            size: { width: { magnitude: 160, unit: "PT" }, height: { magnitude: 80, unit: "PT" } },
+            transform: { scaleX: 1, scaleY: 1, translateX: 72, translateY: 144, unit: "PT" },
+            shape: {
+              shapeType: "TEXT_BOX",
+              text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "ああああああああああいい\n", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 14, unit: "PT" } } } }] },
+            },
+          },
+          {
+            objectId: "manual_br",
+            size: { width: { magnitude: 300, unit: "PT" }, height: { magnitude: 80, unit: "PT" } },
+            transform: { scaleX: 1, scaleY: 1, translateX: 72, translateY: 240, unit: "PT" },
+            shape: {
+              shapeType: "TEXT_BOX",
+              text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "見出し\v完了\n", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 14, unit: "PT" } } } }] },
+            },
+          },
+          {
+            objectId: "orphan_table",
+            size: { width: { magnitude: 160, unit: "PT" }, height: { magnitude: 80, unit: "PT" } },
+            transform: { scaleX: 1, scaleY: 1, translateX: 300, translateY: 144, unit: "PT" },
+            table: {
+              columns: 1,
+              tableColumns: [{ columnWidth: { magnitude: 160, unit: "PT" } }],
+              tableRows: [{
+                tableCells: [{
+                  location: { rowIndex: 0, columnIndex: 0 },
+                  text: { textElements: [{ paragraphMarker: {} }, { textRun: { content: "ああああああああああうう\n", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 14, unit: "PT" } } } }] },
+                }],
+              }],
+            },
+          },
+        ],
+      }],
+    };
+    const ds = await lint(p, {
+      warnings: [{ page: 1, message: "折り返した最終行が 2 字以下の見込み「ああああああああああいい」（2 行。言い換えか <br> で行を決める）", where: "p1.body[0]" }],
+    });
+    const orphans = ds.filter((d) => d.rule === "layout/orphan-line");
+    expect(orphans.map((d) => [d.objectId, d.estimate])).toEqual([["orphan_box", true], ["orphan_table", true]]);
+    expect(orphans[0]!.message).toContain("最終行「いい」");
+    expect(orphans[1]!.message).toContain("表の 1 行 1 列目");
+    expect(ds.filter((d) => d.rule === "json/build")).toEqual([]);
+  });
+
+  test("layout/mid-gap: 本文の中ほどの大きな空きを検出し、valign: middle や takeaway 削除で解消する", async () => {
+    const gapPage = {
+      type: "page", title: "中ほどが空く例",
+      body: [{ type: "row", items: [{ type: "card", title: "A", text: "短い説明" }, { type: "card", title: "B", text: "短い説明" }] }],
+      takeaway: "結論の帯",
+    };
+    expect((await check([gapPage])).filter((d) => d.rule === "layout/mid-gap")).toHaveLength(1);
+    const noTakeaway = { type: "page", title: "空きがない例", body: gapPage.body };
+    expect((await check([noTakeaway])).filter((d) => d.rule === "layout/mid-gap")).toEqual([]);
+    const centered = {
+      type: "page", title: "中央寄せの例",
+      body: [{ type: "row", valign: "middle", items: [{ type: "card", title: "A", text: "短い説明" }, { type: "card", title: "B", text: "短い説明" }] }],
+    };
+    expect((await check([centered])).filter((d) => d.rule === "layout/mid-gap")).toEqual([]);
+  });
+
+  test("layout/accent-overuse: 強調色 4 か所以上を検出し、連番の num や 2〜3 か所では出さない", async () => {
+    const overuse = {
+      type: "page", title: "強調の多すぎる例",
+      body: [{
+        type: "text",
+        text: "<mark>強調 1</mark> の文と <mark>強調 2</mark> の文。\n<mark>強調 3</mark> の文と <mark>強調 4</mark> の文。",
+      }],
+    };
+    expect((await check([overuse])).filter((d) => d.rule === "layout/accent-overuse")).toHaveLength(1);
+    const okMarks = {
+      type: "page", title: "強調を絞った例",
+      body: [{ type: "text", text: "<mark>強調 1</mark> の文と <mark>強調 2</mark> の文。" }],
+    };
+    expect((await check([okMarks])).filter((d) => d.rule === "layout/accent-overuse")).toEqual([]);
+    const numberedList = {
+      type: "page", title: "連番のリスト",
+      body: [{
+        type: "list",
+        items: [1, 2, 3, 4, 5].map((n) => ({ title: `手順 ${n}`, text: `説明 ${n}` })),
+      }],
+    };
+    expect((await check([numberedList])).filter((d) => d.rule === "layout/accent-overuse")).toEqual([]);
+  });
+
+  test("layout/monotone-pages: 同一カード構成の 3 枚連続とテキストの 4 枚連続を検出し、扉や別構成で区切る", async () => {
+    const cards3 = (n: number) => ({
+      type: "page", title: `カード ${n}`,
+      body: [{ type: "row", items: [1, 2, 3].map((k) => ({ type: "card", title: `項目 ${k}`, text: "短い説明" })) }],
+    });
+    const stat3 = {
+      type: "page", title: "数字のページ",
+      body: [{ type: "row", items: [1, 2, 3].map((k) => ({ type: "stat", value: `${k}0`, unit: "件", caption: `指標 ${k}` })) }],
+      source: "[Example](https://example.com)",
+    };
+    const cover = { type: "cover", kicker: "見本", title: "表紙" };
+    const divider = { type: "divider", num: "01", title: "章の扉" };
+    const textPage = (n: number) => ({ type: "page", title: `本文 ${n}`, body: [{ type: "text", text: `説明の文 ${n}` }] });
+
+    expect((await check([cover, cards3(1), cards3(2), cards3(3)])).filter((d) => d.rule === "layout/monotone-pages")).toHaveLength(1);
+    expect((await check([cover, cards3(1), cards3(2), divider, cards3(3)])).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+    expect((await check([cover, cards3(1), stat3, cards3(2)])).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+    expect((await check([cover, textPage(1), textPage(2), textPage(3)])).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+    expect((await check([cover, textPage(1), textPage(2), textPage(3), textPage(4)])).filter((d) => d.rule === "layout/monotone-pages")).toHaveLength(1);
+  });
+
+  test("layout/monotone-pages: 番号・アイコンのリストや箇条書きと本文だけの構成を区別する", async () => {
+    const plain = { type: "page", title: "本文", body: [{ type: "text", text: "説明の文" }] };
+    const lists = [
+      { type: "list", items: ["項目一", "項目二", "項目三"] },
+      { type: "list", icon: "lucide:check", items: ["項目一", "項目二", "項目三"] },
+      { type: "list", items: ["項目一", "項目二", "項目三"].map((text) => ({ image: "fixtures/assets/gcp/bigquery.png", text })) },
+      { type: "text", text: "- 項目一\n- 項目二\n- 項目三" },
+    ];
+    for (const body of lists) {
+      const list = { type: "page", title: "項目", body: [body] };
+      expect((await check([plain, list, plain, list])).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+      expect((await check([list, list, list, list])).filter((d) => d.rule === "layout/monotone-pages")).toHaveLength(1);
+    }
+  });
+
+  test("layout/monotone-pages: 小さいコード枠・画像・塗りの箱も本文だけの構成と区別する", async () => {
+    const plain = { type: "page", title: "本文", body: [{ type: "text", text: "説明の文" }] };
+    const bodies = [
+      [{ type: "code", code: "const value = 1;" }],
+      [{ type: "image", src: "fixtures/assets/gcp/bigquery.png", w: 1, h: 1 }, ...plain.body],
+      [{ type: "box", h: 0.3, backgroundColor: "PANEL" }, ...plain.body],
+    ];
+    for (const body of bodies) {
+      const decorated = { type: "page", title: "部品のある本文", body };
+      expect((await check([plain, decorated, plain, decorated])).filter((d) => d.rule === "layout/monotone-pages")).toEqual([]);
+      expect((await check([decorated, decorated, decorated, decorated])).filter((d) => d.rule === "layout/monotone-pages")).toHaveLength(1);
+    }
+  });
+
+  test("json/takeaway-repeat と json/takeaway-overuse: 言い直しと多すぎを検出する", async () => {
+    const cover = { type: "cover", kicker: "見本", title: "表紙" };
+    const repeat = {
+      type: "page", title: "夜間の処理時間を 3 分の 1 に短縮した",
+      body: [{ type: "text", text: "詳細の説明" }],
+      takeaway: "夜間の処理時間は 3 分の 1 に短縮できた",
+    };
+    const distinct = {
+      type: "page", title: "印のあるカードを並べる",
+      body: [{ type: "text", text: "詳細の説明" }],
+      takeaway: "印のあるカードは、見出しと本文を印の横にそろえる",
+    };
+    const dsRepeat = await check([cover, repeat, distinct]);
+    const reps = dsRepeat.filter((d) => d.rule === "json/takeaway-repeat");
+    expect(reps.map((d) => d.page)).toEqual([2]);
+    expect(reps[0]!.where).toContain(".takeaway");
+
+    const mkBody = (n: number, withTakeaway: boolean) => ({
+      type: "page", title: `論点 ${n}`,
+      body: [{ type: "text", text: `中身 ${n}` }],
+      ...(withTakeaway ? { takeaway: `別の角度から見た結論 ${n}` } : {}),
+    });
+    const many = [cover, ...[1, 2, 3, 4, 5].map((n) => mkBody(n, true)), mkBody(6, false)];
+    expect((await check(many)).filter((d) => d.rule === "json/takeaway-overuse")).toHaveLength(1);
+    const moderate = [cover, ...[1, 2, 3, 4].map((n) => mkBody(n, true)), mkBody(5, false), mkBody(6, false)];
+    expect((await check(moderate)).filter((d) => d.rule === "json/takeaway-overuse")).toEqual([]);
+  });
+
+  test("json/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {
+    const dense = {
+      type: "page", title: "文字を詰め込んだページ",
+      body: [{
+        type: "row",
+        items: [1, 2, 3].map((n) => ({ type: "card", title: `観点 ${n}`, text: "あいうえおかきくけこ".repeat(11) })),
+      }],
+    };
+    const dsDense = await check([dense]);
+    expect(dsDense.filter((d) => d.rule === "json/body-chars")).toHaveLength(1);
+    expect(dsDense.filter((d) => d.rule === "layout/body-lines")).toEqual([]);
+
+    const codeOnly = {
+      type: "page", title: "コードのページ",
+      body: [{ type: "code", code: "const value = 1234567890;\n".repeat(18) }],
+    };
+    expect((await check([codeOnly])).filter((d) => d.rule === "json/body-chars")).toEqual([]);
+  });
+});

@@ -23,16 +23,17 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 
 ## Order of review
 
-1. Open every page one at a time and go through the per-page checklist below. Write down what you find with the page number; do not fix it yet.
-2. When you reach the end, go through the whole-deck checklist.
-3. Fix everything you wrote down in the JSON, then rerun lint and `render --pages` for the pages you changed.
+1. Look at the rendered images before reading `kumu lint` output. Reading lint diagnostics first anchors attention on mechanical findings and makes it easy to miss higher-level design issues (unclear message, weak visual hierarchy, awkward pacing, or monotonous rhythm) that only show up in the images.
+2. Open every page one at a time and go through the per-page checklist below. Write down what you find with the page number; do not fix it yet.
+3. When you reach the end, go through the whole-deck checklist.
+4. Merge your visual notes with `kumu lint` findings (confirming any `estimate: true` layout warnings against the images), fix everything in the JSON, then rerun lint and `render --pages` for the pages you changed.
 
 ## Per-page checklist
 
 - **Gets the point across**: reading only the title tells you what the page says. The body backs it up.
 - **Title and lead**: each fits on one line.
 - **Clipping and overflow**: no text sticks out of a box, card or the page. No text overlaps other text or shapes.
-- **Line breaks**: no break in the middle of a word or number. The last line is not just 1–2 characters (lint does not check this; look at the image).
+- **Line breaks**: no break in the middle of a word or number. The last line is not just 1–2 characters (`layout/orphan-line` predicts this, and you still confirm line breaks in the image).
 - **Space**: no large empty area, such as an empty lower half or everything pushed to one side. If a page is sparse, add content or merge it with a neighboring page rather than enlarging components.
 - **Crowding**: not so many components that the text looks small. If there are too many, split the page.
 - **Emphasis**: the accent color (`<mark>emphasis</mark>`, `highlight`, red numbers) appears in 1–2 places per page. Too many and nothing stands out.
@@ -64,6 +65,10 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/off-page` (outside the page) | Check `x`, `y`, `w`, `h` in the `frame` |
 | `layout/arrow-mid`, `layout/axis-near` (arrows out of place) | Connect both ends of the arrow by `id`, and lay boxes out with `arrows: true` on a `row` |
 | `layout/pad` (text too close to the edge of a filled box) | Increase `padding` or shorten the text |
+| `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, add `<br>` at a natural break, or widen the table column with `columnRatios` |
+| `layout/mid-gap` (large empty band in the middle of the body) | Add missing content, set `valign: "middle"` on the last `row`, or drop `takeaway` if it leaves the middle hollow |
+| `layout/accent-overuse` (4+ accent-colored spots on one page) | Keep accent color and `<mark>` on the 1–2 focal points and return the rest to default colors |
+| `layout/monotone-pages` (3+ identical card pages or 4+ identical layouts in a row) | Break up the sequence by matching each page's content to a different component (`table`, `stat`, `bars`, `list`, diagram, or plain `text`) |
 
 ## After fixing
 

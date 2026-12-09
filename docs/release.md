@@ -2,7 +2,10 @@
 
 ## 次回のリリースノート
 
+- curl で入れるインストーラー `install.sh` をリリースに付けた（[使い方](../skills/kumu-slides/references/install.md#standalone-installer)）。OS・CPU を見て単体バイナリを選び、`SHA256SUMS` で確かめてから `~/.local/bin/kumu`（`KUMU_INSTALL_DIR`）に置く。版は `KUMU_VERSION` で選べる。
+- `kumu update` を足した。入れた経路を実行ファイルの場所から見分け、単体バイナリは GitHub Releases の最新の正式な版を `SHA256SUMS` で確かめて置き換え、npm・bun・uv・pipx・venv の pip はそのコマンドを動かす。npx・bunx・uvx・プロジェクトの依存では直し方を示して止める。
 - スライドにデッキ単位の参照管理と事実台帳を追加した。出典・導出元・公開可否・確認状態を明示入力から検証し、lint と HTML プレビューに 7 規則を追加する。使い方は [reference and fact ledgers](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。既存の文字列 source のページ要求・ハッシュと appProperties は変わらない。`docs/architecture/` はラベル統一と補足の整理で 10 ページのハッシュが変わり、次回 build でそのページのコメント位置が外れる。
+- 結論バンド（`takeaway`）の帯と文字をグループにまとめ、Google Slides で一緒に動くようにした。あわせて、行間 115% の増分を最終行の下にも足す Google の中央寄せで字が約 1〜1.5 pt 上に寄っていたのを、文字の枠の上端をその分下げて帯の中央にそろえた。結論バンドのあるページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
 - Slides・Docs 共通の数値検出を修正し、`M2M` 内の `2M` を除外する。和文直後の数字と全角数字は維持し、通貨は小数・複数桁をまとめて検出し、文末の約物を除外する。事実照合では符号と通貨の桁・単位を保持する。
 
 - 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値を 0.1 in から 0.05 in（3.6 pt）にした。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
@@ -59,6 +62,7 @@ GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Tr
 | `kumu-<版>-py3-none-<タグ>.whl`（3 つ） | 単体バイナリを OS・CPU ごとの wheel に詰めたもの。版は PEP 440（`0.1.0-rc.1` → `0.1.0rc1`）。prerelease は TestPyPI、正式な版は PyPI に出す（変数 `PYPI_PUBLISH` を入れるまでは出さない。[pypi.md](pypi.md)） |
 | `mats16-kumu-<版>.tgz` | npm に出す tarball（`dist/npm` を `npm pack` したもの） |
 | `slides-v1.schema.json` | `kumu schema` の JSON Schema |
+| `install.sh` | curl で入れるインストーラー（`tools/install.sh` の写し。`kumu update` も同じ資産を取る） |
 | `SHA256SUMS` | 上の全部の SHA-256 |
 | `THIRD_PARTY_LICENSES.md` | 単体バイナリに同梱した依存と Bun の許諾、target ごとの SPDX の式、LGPL の部品を組み直す手順（wheel にも入れる。npm の tarball には Bun を除いた版を入れる。[licenses.md](licenses.md)） |
 | `bun-runtime-<target>.txt` | バイナリに埋め込んだ Bun の `--revision` と SHA-256 |
@@ -130,6 +134,6 @@ Docs 入力は `doc.json` + Markdown 本文列へ変わった。旧 front matter
 
 ## macOS でのダウンロード
 
-バイナリは Bun が付ける ad-hoc 署名だけで、Developer ID の署名と公証はしていない。ブラウザーで落とすと検疫の属性が付き、Gatekeeper に止められることがある。`curl -LO` で落とすか、`xattr -d com.apple.quarantine kumu-darwin-arm64` で属性を外す。どちらの場合も、ダウンロード後に `chmod +x kumu-darwin-arm64` で実行権限を付けてから `./kumu-darwin-arm64 --version` で確かめる。Intel の Mac 向けは出さない。公証は Apple Developer Program のアカウントを用意してから足す。
+バイナリは Bun が付ける ad-hoc 署名だけで、Developer ID の署名と公証はしていない。ブラウザーで落とすと検疫の属性が付き、Gatekeeper に止められることがある。`install.sh`・`kumu update`・`curl -LO` で落とすか、`xattr -d com.apple.quarantine kumu-darwin-arm64` で属性を外す。どちらの場合も、ダウンロード後に `chmod +x kumu-darwin-arm64` で実行権限を付けてから `./kumu-darwin-arm64 --version` で確かめる。Intel の Mac 向けは出さない。公証は Apple Developer Program のアカウントを用意してから足す。
 
 手元の確認（2026-12-03、macOS 26.7、社用の端末）では、検疫の属性を付けたバイナリが 1 度目は終了コード 137 で止められて消え、2 度目は動いた。端末の保護ソフトの影響を切り分けていないので、利用者の環境での結果とはみなさない。

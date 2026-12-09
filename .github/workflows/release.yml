@@ -148,6 +148,7 @@ jobs:
       - name: SHA256SUMS
         working-directory: dist/release
         run: |
+          cp ../../tools/install.sh .
           chmod +x kumu-*-*64
           sha256sum * > SHA256SUMS
           cat SHA256SUMS

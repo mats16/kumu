@@ -2,6 +2,8 @@
 
 A theme file (`kind: theme`) holds everything about the look that is the same on every page: colors, fonts, where the title, body and footer go, and the cover and divider patterns. Pages write color roles and layout names; the theme gives them values. To copy the look of an existing company deck into a theme, follow [theme-from-deck.md](theme-from-deck.md).
 
+Use an existing project `DESIGN.md` as input when creating or updating a theme. Reusable component/page composition belongs to [kumu-slides-composers](../../kumu-slides-composers/SKILL.md). Ordinary decks reuse the resulting definitions.
+
 ## Selecting a theme in deck.json
 
 Choose at most one of `theme`, `theme_name`, and `theme_file`. Supplying two or three is an error, even when a value is empty or null. The keys have distinct meanings:

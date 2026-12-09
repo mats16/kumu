@@ -1,3 +1,5 @@
+import { SaxesParser } from "saxes";
+
 // ブラウザーの画像復号器を使わず、ヘッダから寸法を読む。
 export type ImageSize = { w: number; h: number };
 export type ImageFormat = "png" | "gif" | "jpeg" | "webp" | "svg";
@@ -34,7 +36,7 @@ export function imageSize(b: Uint8Array, o: { allow: readonly ImageFormat[] }): 
     }
   } else {
     format = "svg";
-    const attrs = svgAttributes(new TextDecoder().decode(b.subarray(0, 4096)));
+    const attrs = svgAttributes(b);
     const m = /^\s*[\d.\-]+[\s,]+[\d.\-]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*$/.exec(attrs?.get("viewBox") ?? "");
     const units: Record<string, number> = { "": 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
     const length = (name: string): number | null => {
@@ -48,37 +50,24 @@ export function imageSize(b: Uint8Array, o: { allow: readonly ImageFormat[] }): 
   return o.allow.includes(format) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
 }
 
-/** 子の SVG やコメント内の寸法を拾わず、文書ルートの開始タグだけを読む。 */
-function svgAttributes(head: string): Map<string, string> | null {
-  let i = 0;
-  while (i < head.length) {
-    if (/\s/.test(head[i]!)) { i++; continue; }
-    const end = head.startsWith("<!--", i) ? "-->" : head.startsWith("<?", i) ? "?>" : null;
-    if (end) {
-      const at = head.indexOf(end, i + 2);
-      if (at < 0) return null;
-      i = at + end.length;
-      continue;
+/** 子や本文を解析せず、XML の名前空間を解決した文書ルートだけから読む。 */
+function svgAttributes(bytes: Uint8Array): Map<string, string> | null {
+  const parser = new SaxesParser({ xmlns: true }), decoder = new TextDecoder(), done = {};
+  let attrs: Map<string, string> | null = null;
+  parser.on("opentag", (tag) => {
+    if (tag.local === "svg" && (tag.uri === "http://www.w3.org/2000/svg" || (!tag.prefix && !tag.uri))) {
+      attrs = new Map(Object.values(tag.attributes).filter((a) => !a.uri).map((a) => [a.local, a.value]));
     }
-    if (head.startsWith("<!DOCTYPE", i)) {
-      let quote = "", depth = 0;
-      for (i += 9; i < head.length; i++) {
-        const c = head[i]!;
-        if (quote) { if (c === quote) quote = ""; continue; }
-        if (head.startsWith("<!--", i)) {
-          const at = head.indexOf("-->", i + 4);
-          if (at < 0) return null;
-          i = at + 2;
-        } else if (c === '"' || c === "'") quote = c;
-        else if (c === "[") depth++;
-        else if (c === "]") depth--;
-        else if (c === ">" && depth === 0) { i++; break; }
-      }
-      continue;
+    // 開始タグの後の本文は寸法取得に不要で、壊れていてもヘッダの結果を変えない。
+    throw done;
+  });
+  try {
+    for (let i = 0; i < bytes.length; i += 4096) {
+      parser.write(decoder.decode(bytes.subarray(i, i + 4096), { stream: true }));
     }
-    const root = /^<svg(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/.exec(head.slice(i));
-    if (!root) return null;
-    return new Map(Array.from(root[0].matchAll(/([^\s=<>"'/]+)\s*=\s*(["'])([\s\S]*?)\2/g), (a) => [a[1]!, a[3]!]));
+    parser.write(decoder.decode()).close();
+  } catch (error) {
+    if (error !== done) return null;
   }
-  return null;
+  return attrs;
 }

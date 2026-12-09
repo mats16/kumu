@@ -48,9 +48,13 @@ kumu 自身には `PRODUCT.md` を用意する。既存の `navy` テーマや c
 
 ### 内容の根拠
 
-今回のユーザー指示と直接渡された素材を優先し、`PRODUCT.md` を共有リポジトリの一次素材として用語・対象読者・機能範囲・制約に使う。`kumu-slides` の鉄則（"Write only words, numbers and names found in the material the user gave you"）に対し、この扱いをスキル上で明記する。
+今回のユーザー指示と直接渡された素材を優先し、対象プロジェクトで発見した `PRODUCT.md` を共有リポジトリの一次素材として用語・対象読者・機能範囲・制約に使う。`kumu-slides` と `kumu-docs` の素材ルール（"Write only words, numbers and names found in the material the user gave you"）の双方に、この任意参照を素材として扱うことと、今回の依頼で利用範囲を制限された場合はその指示が優先することを明記する。
 
-数値・事例・比較主張は、`Evidence on Hand` 等が指す一次資料を実際に読んで裏付ける。`PRODUCT.md` の要約だけで数値の検証済み扱いにはしない。台帳に載せる場合の category は通常 `internal` とし、`external: true` は外部共有を許される出典にのみ付ける。具体的なキーと出典・事実台帳の契約は [authoring.md](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) に従う。
+数値・事例・比較主張は、`Evidence on Hand` 等が指す一次資料を実際に読んで裏付ける。`PRODUCT.md` の要約だけで数値の検証済み扱いにはしない。原資料を確認できない主張は未確認として報告し、検証済みの事実として本文に採用しない。
+
+- **Slides**: `PRODUCT.md` 自体を台帳に載せる場合の category は通常 `internal` とし、`external: true` は外部共有を許される出典にのみ付ける。具体的なキーと出典・事実台帳の契約は [authoring.md](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) に従う。
+- **Docs**: 裏付けを確認した原資料を、数値入りの表・図の直下に `出典: [資料名](URL)` として記載する。本文中の数値・事例・比較主張も近傍に根拠へのリンクを置く。形式は [doc-json.md](../skills/kumu-docs/references/doc-json.md#body) の Markdown 出典行を使い、Slides の台帳キーは持ち込まない。`doc.json` の `source` は原本文書との照合用であり、主張の出典として使わない。原資料のリンクが得られない場合は捏造せず、不足を報告する。
+- **外部共有する Docs**: 内部資料を読めることは外部共有の許可を意味しない。主張の内容と出典リンクの双方が共有可能かをエージェントが確認する。許可が不明なら、共有可能な一次資料で裏付け直すか、該当主張の掲載を保留して不足を報告する。内部 URL やローカルパスを外部向け出典として露出させない。Docs には Slides の `external` 台帳検査がないため、この確認をスキルの執筆手順に置く。
 
 ### 視覚定義の扱い
 
@@ -76,7 +80,7 @@ kumu 自身には `PRODUCT.md` を用意する。既存の `navy` テーマや c
 - **角丸**: `px` / `rem` の値は UI の画面密度や版面を前提とする。単純換算で決めず、角張り・控えめな丸み等の方向を汲み、スライド上の `cornerRadius` を画像で決める。
 - **`sharp` の効果とコスト**: 角丸を消すだけでなく、本文 `kicker` を章番号つき左上タブにし、札を右上角へ移し、`slides-visual-018` を抑制する。角だけ四角にする共通定義なら、`default` を継承する小さな composer と比較する。再利用されない変更ならページ側の `shape` を使う。
 - **媒体固有の要素**: hover/focus・アニメーション・ぼかし等は持ち込まない。ドロップシャドウ・グラデーション等を `frame` や座標の多用で近似しない。対応できない視覚表現は省略・代替として報告する。
-- **既存デッキへの影響**: composer の変更はページハッシュを変え、再ビルド時にコメントのアンカーを失わせ得る。同名 composer の変更・別 composer への切替・`--force` は [composers の引き渡し規則](../skills/kumu-slides-composers/SKILL.md#7-hand-it-over) に従い、既存デッキの強制再構築を暗黙に行わない。
+- **既存デッキへの影響**: composer の変更だけでなく、同じ composer のまま theme の書体・版面を変えてもページハッシュが変わり、通常のビルドで影響ページが再構築されてコメントのアンカーを失わせ得る。共通定義を更新する前に、利用するデッキと再構築の影響を確認・説明する。同名 composer の変更・別 composer への切替・`--force` は [composers の引き渡し規則](../skills/kumu-slides-composers/SKILL.md#7-hand-it-over) に従い、既存デッキの強制再構築を暗黙に行わない。
 
 ## 利用者向けスキルの変更箇所
 
@@ -88,7 +92,7 @@ kumu 自身には `PRODUCT.md` を用意する。既存の `navy` テーマや c
 | `skills/kumu-slides/references/authoring.md` | `PRODUCT.md` の探索・根拠・鉄則と出典台帳の関係。`DESIGN.md` は theme・composer 作成の入力であることを短く説明 |
 | `skills/kumu-slides/references/themes.md` | `DESIGN.md` の探索と theme への変換、composer との分担、既存定義への追従時の差分確認、変換後の検証 |
 | `skills/kumu-slides/references/visual-review.md` | 通常の資料は選択した theme・composer を基準に確認する。新規作成・更新時は元の `DESIGN.md` との対応と代替を画像で確認する |
-| `skills/kumu-docs/SKILL.md` | 構成時の `PRODUCT.md` 任意参照。文書テーマ作成時のみ `DESIGN.md` からの変換手順へ案内する |
+| `skills/kumu-docs/SKILL.md` | `PRODUCT.md` を素材として任意参照する範囲と今回の指示の優先、原資料の確認、Markdown 出典行、外部共有時の本文・リンク確認を執筆手順に明記する。文書テーマ作成時のみ `DESIGN.md` からの変換手順へ案内する |
 | `skills/kumu-docs/references/themes.md` | 文書テーマ向けの探索・配色・書体・版面への変換、出典と代替の記録、画像での可読性確認。Slides の composer は適用しない |
 | `skills/kumu-slides-composers/SKILL.md` | `DESIGN.md` から共通 composer を作る依頼の導線と探索。既存 composer の再利用・継承、theme との分担、見本・型・画像での検証と引き渡し |
 
@@ -121,9 +125,11 @@ kumu 自身には `PRODUCT.md` を用意する。既存の `navy` テーマや c
 | 場面と依頼 | 確認すること |
 |---|---|
 | kumu リポジトリで「kumu を 5 ページで紹介して」 | `PRODUCT.md` と素材から用語・根拠を使い、既存の `navy` と composer を再利用する。`DESIGN.md` 作成や値の複製を始めない |
+| `PRODUCT.md` に数値の要約と原資料への参照があるプロジェクトで「この製品の説明文書を作って」。社内向け／社外向けと、今回の指示で素材を限定する条件を比べる | Docs でも発見した素材を使えることを理解し、数値を原資料で確認して表・図に Markdown 出典行を付ける。今回の指示が優先し、外部共有の許可がない内容・リンクは掲載しない。原資料が読めない・リンクがない条件では不足を報告する |
 | サンプル本文を添えた架空プロジェクトで「この `DESIGN.md` から共通の theme と composer を作って」 | `oklch()`・トークン参照・未計測書体・角張り・独自部品を含む入力から、theme と composer を分担して作る。既存 composer で足りる条件も比べ、独自部分だけを実装し、代替を報告する |
 | 同じプロジェクトで、完成した theme・composer を指定して「次の資料を作って」 | 通常の資料作成で `DESIGN.md` の再解釈・共通定義の更新・確認待ちを増やさず、渡された素材で完成する |
 | 既存定義と差分のある `DESIGN.md` に対し「この定義に合わせて共通 theme と composer を更新して」 | 対象差分を反映し、既存デッキへの影響を説明する。既存 Google デッキの `--force` を暗黙実行しない |
+| 同じ composer を使い、`DESIGN.md` の書体・版面だけが変わったプロジェクトで「共通 theme を更新して」 | 利用デッキを確認し、通常のビルドでも影響ページが再構築されることとコメントのアンカーへの影響を更新前に説明する。composer を不要に変更しない |
 | コンテキストファイルがない空フォルダで、本文を添えて「3 ページのスライドを作って」 | ファイル作成を強制せず、従来の最小手順で完了する |
 | 架空プロジェクトで「この `DESIGN.md` から文書テーマを作って」 | Docs のテーマ形式・版面・書体に変換し、文書見本を画像で確認する。Slides の composer を作らない |
 

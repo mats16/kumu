@@ -9,7 +9,7 @@ export type Reference = { title: string; url?: string; category?: typeof REFEREN
 export type Fact = { claim: string; category: typeof FACT_CATEGORIES[number]; sources?: string[]; derivedFrom?: string[]; status?: "unverified" | "checked" | "verified" };
 export type ReferenceScope = { references: Record<string, Reference>; facts?: Record<string, Fact>; external?: boolean };
 export type SourceRef = string | { id: string; note?: string; hidden?: boolean };
-export type PageReferenceMeta = { scope: ReferenceScope; source: "text" | "refs" | "none"; refs: { id: string; hidden: boolean }[]; factIds?: string[]; origin?: SourceOrigin };
+export type PageReferenceMeta = { scope: ReferenceScope; source: "text" | "refs" | "none"; refs: { id: string; hidden: boolean }[]; factIds?: string[]; sourceIds?: string[]; origin?: SourceOrigin };
 export type DeckReferenceMeta = Record<string, PageReferenceMeta>;
 const dict = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 export const ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;

@@ -60,3 +60,10 @@ test("事実照合は符号と万・億・兆の通貨単位を保持する", ()
   }
   expect(findUnbackedNumbers("－１０.０％ ＄－１０.００ １０億 ドル", [{ claim: "-10% $-10 10億ドル", category: "number" }])).toEqual([]);
 });
+
+test("桁区切りの正規化は抽出した数量だけに行い、不正なカンマを別の値に変えない", () => {
+  for (const [text, claim] of [["1,20%", "120%"], ["120%", "1,20%"], ["12,34倍", "1234倍"], ["$1,23,456", "$123456"], ["$1234,567", "$1234567"], ["1.2.0%", "1.2%"]]) {
+    expect(findUnbackedNumbers(text!, [{ claim: claim!, category: "number" }]), text).toEqual([text!]);
+  }
+  expect(findUnbackedNumbers("＄１,２３４,５６７.００ 1,234.240%", [{ claim: "$1234567 1234.24%", category: "number" }])).toEqual([]);
+});

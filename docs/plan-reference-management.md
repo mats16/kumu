@@ -180,7 +180,7 @@ GitHub issue [#129](https://github.com/mats16/kumu/issues/129) の「1. デッ�
 
 ## スコープ規則（ネストしたデッキ・単体ページ・`spotlight`）
 
-- **直近デッキスコープ（継承なし）**: ページは自分を直接列挙する `deck` の参照・事実定義だけを見る。親デッキの定義で子デッキの意味が変わらないため、子デッキ単体（`pages_<owner>.json`）でも親デッキ経由でも同じ結果になる。
+- **直近デッキスコープ（継承なし）**: ページは自分を直接列挙する `deck` の参照・事実定義だけを見る。子デッキ単体（`pages_<owner>.json`）でも親デッキ経由でも同じ定義を参照する。社外向け判定は別で、いずれかの祖先または直近デッキが `external: true` ならそのページを社外向けとして扱う（子の `false` では解除しない）。
 - **親デッキと子デッキの共有**: 双方で同じ `"references_file": "references.json"` を指定すれば二重管理なしで共有できる。`readFiles`（`trackingFs`）に記録されるため `kumu serve` の変更監視も自動で効く。
 - **未知 ID の案内**: ページが未知の出典 ID または事実 ID を参照したとき、`SourceOrigin` を該当要素に結び、`nearKey` の候補と定義済み一覧を出す。内側のデッキで未知だが外側のデッキに同名 ID がある場合は「内側のデッキは外側の `references` / `facts` を引き継がない。同じ `references_file` を内側にも指定する」と案内する。
 - **単体ページ入力**: `deck` なしで配列 `source` または `factIds` を書いたら `KumuError` で「単体ページにはデッキの `references` / `facts` がない。`deck.json` を渡すか `source` に文字列で書く」と止める。
@@ -206,7 +206,7 @@ GitHub issue [#129](https://github.com/mats16/kumu/issues/129) の「1. デッ�
 | 規則 ID | severity | label | cite | 発火条件と集約 |
 |---|---|---|---|---|
 | `json/internal-source` | **error** | `社外向け資料に社外可でない出典` | `deck-content-033` | `deck.external === true` で、ページの可視 `source`（`hidden !== true`）が `ref.external !== true`（`false` または省略）の出典を参照。メッセージで「社外不可」と「社外可否（external）が未指定」を区別する |
-| `json/unbacked-number` | warn | `事実台帳にない数字` | `deck-lint-026` | `facts` があり、ページ本文（フッター・等幅段落を除く）の統計的数字が照合対象の `facts[*].claim` に含まれない（NFKC・桁区切り・末尾 `.0` 正規化）。ページに `factIds` があればその依存事実（`factIds`＋`derivedFrom` 閉包）のみ、なければデッキ全体の `facts` と照合 |
+| `json/unbacked-number` | warn | `事実台帳にない数字` | `deck-lint-026` | `facts` があり、ページ本文（フッター・等幅段落・描画された出典の題名と補足を除く）の統計的数字が照合対象の `facts[*].claim` に含まれない（NFKC・正しい 3 桁区切り・小数部の末尾ゼロを数量ごとに正規化）。ページに `factIds` があればその依存事実（`factIds`＋`derivedFrom` 閉包）のみ、なければデッキ全体の `facts` と照合 |
 | `json/missing-fact-source` | warn | `事実の出典がページにない` | `deck-content-033` | `factIds` があり `source` が文字列でない（未指定または参照配列の）ページで、`factIds` の各事実のうち「根拠出典（自身の `sources`＋`derivedFrom` 閉包。`deck.external === true` のときは `ref.external === true` のみ）が 1 つ以上あるのに、そのどれ 1 つもページの `source`（可視・`hidden` 問わず）に含まれない事実」がある。複数出典が付く事実は代表 1 つがあれば足りる。ページごとに 1 件にまとめて事実 ID を列挙（上限 5 件＋ほか N 件）。なお `deck.external === true` で社内出典しかない事実は本規則の対象外だが、数字を含み可視出典がなければ `json/no-source`（warn）で拾われるため抜け道にはならない |
 | `json/weak-source` | warn | `製品事実の出典が弱い` | `deck-content-064` | ページの依存事実のうち `availability` / `number` / `name` が参照する `sources` がすべて弱い分類（`article` / `meeting` / `chat` / `oral`）のみ（`category` 未指定は対象外）。ページごとに 1 件にまとめて事実 ID を列挙（上限 5 件＋ほか N 件） |
 | `json/unverified-fact` | warn | `未確認の事実` | `deck-content-064` | ページの依存事実に `status === "unverified"` の事実がある（直し方：出典と照合して `status` を更新する）。ページごとに 1 件にまとめて事実 ID を列挙（上限 5 件＋ほか N 件） |

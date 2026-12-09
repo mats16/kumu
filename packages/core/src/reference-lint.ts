@@ -2,8 +2,12 @@
 import { factClosure, type PageReferenceMeta, type Fact } from "./references.ts";
 import { NUM_ALL } from "./textlint.ts";
 
-const normalize = (v: string) => v.normalize("NFKC").replace(/,/g, "").replace(/(\d+)\.0+(?!\d)/g, "$1");
-const numbers = (text: string) => Array.from(normalize(text).matchAll(NUM_ALL), (m) => m[0].replace(/\s/g, ""));
+const normalizeQuantity = (token: string) => token.replace(/\s/g, "").replace(/[0-9][0-9,.]*/g, (value) => {
+  const number = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(value) ? value.replaceAll(",", "") : value;
+  if (!/^\d+(?:\.\d+)?$/.test(number)) return value;
+  return number.includes(".") ? number.replace(/0+$/, "").replace(/\.$/, "") : number;
+});
+const numbers = (text: string) => Array.from(text.normalize("NFKC").matchAll(NUM_ALL), (m) => normalizeQuantity(m[0]));
 export function findUnbackedNumbers(text: string, facts: Fact[]): string[] {
   const known = new Set(facts.flatMap((f) => numbers(f.claim)));
   return [...new Set(numbers(text).filter((n) => !known.has(n)))];

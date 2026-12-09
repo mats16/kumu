@@ -251,7 +251,8 @@ through `source`. To check one page with reference arrays or `factIds`, make a
 one-page deck with the same ledger and run lint on that deck; a standalone page
 has no deck ledger.
 
-`deck.external: true` means the **material is external-facing**.
+`deck.external: true` means the **material is external-facing**, including all
+nested pages. A child deck cannot disable an external ancestor with `false`.
 `references.S1.external: true` means the **source may be shared externally**.
 A visible source in external-facing material must explicitly allow external use;
 `false` and omission both produce an error. `kumu lint --external` (or
@@ -272,14 +273,14 @@ cycles stop compilation. `status` is `unverified` (default), `checked`, or
 verifying the source automatically.
 
 Page `factIds` is a nonempty array. Fact lint checks those facts and their
-transitive derivation dependencies. Number matching uses only that closure;
+transitive derivation dependencies. Number matching excludes rendered source titles and notes, and uses only that closure;
 omitting `factIds` compares numbers against the entire fact map but skips the
 five fact/source checks described in [lint.md](lint.md).
 
 An external ledger has `apiVersion: "references/v1"`, `kind: "references"`,
 a required `references` map, and an optional `facts` map. Parent and nested decks
 can each specify the same `references_file`; nested decks see only their own
-ledger, with no inheritance. `serve` watches the ledger as an input. Inline
+ledger, with no inheritance of IDs. The external audience applies across nested decks. `serve` watches the ledger as an input. Inline
 unused source definitions produce warnings; file-based ledgers do not, allowing
 a page-author's child deck to use only its part of the shared ledger. A source is
 used when any page cites it (including hidden entries) or any fact lists it.

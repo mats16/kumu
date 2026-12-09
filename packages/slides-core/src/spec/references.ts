@@ -16,8 +16,9 @@ export function loadReferences(deck: Record<string, unknown>, base: string, fs: 
     const file = fs.resolve(base, deck.references_file);
     const data = readJson(file, fs);
     read?.push(file);
-    scope = { ...validateReferences(data, getOrigin(data) ?? { file, pointer: "" }, true), external: deck.external === true };
+    scope = validateReferences(data, getOrigin(data) ?? { file, pointer: "" }, true);
   } else scope = validateReferences(deck, origin);
+  scope.external = parent?.scope.external === true || deck.external === true;
   const used = new Set(Object.values(scope.facts ?? {}).flatMap((f) => f.sources ?? []));
   return { scope, parent, inline: Object.hasOwn(deck, "references"), used, origin };
 }

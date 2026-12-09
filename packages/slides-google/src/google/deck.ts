@@ -33,7 +33,7 @@ export function builtDeck(scene: SceneDeck<"estimated">, meta: SceneMeta, encode
     slides: encoded.slides, pageNames: encoded.pageNames,
     notes: Object.fromEntries(Object.entries(encoded.notes).filter(([, v]) => v)),
     images: encoded.images, imageRatios: encoded.imageRatios, icons: encoded.icons,
-    referenceMeta: meta.referenceMeta ? remap(meta.referenceMeta) : undefined,
+    referenceMeta: meta.referenceMeta ? Object.fromEntries(Object.entries(meta.referenceMeta).map(([k, v]) => [sid(k), { ...v, sourceIds: v.sourceIds?.map(sid) }])) : undefined,
     pageFiles: remap(meta.pageFiles), pageBases: remap(meta.pageBases), pageLayouts: remap(meta.pageLayouts),
     pageBackgrounds: remap(meta.pageBackgrounds), textBounds: remap(meta.textBounds), specSources: remap(meta.specSources),
     specLocs: Object.fromEntries([...meta.nodeLocs].filter(([id]) => encoded.idMap.has(id)).map(([id, loc]) => [sid(id), loc])),

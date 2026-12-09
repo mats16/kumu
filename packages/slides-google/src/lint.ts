@@ -406,7 +406,11 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const bs = elementBoxes(s);
     const els: [Dict, Box][] = [...bs.values()].map(({ e, x, y, w, h }) => [e, [x, y, w, h].map((v) => v * 12700)]);
     // 要素のキーはページの中の番号なので、Google のページでも対応づけた手元のページのキーで引ける
-    const codeKeys = new Set([...elementBoxes(matched.get(i)?.[0] ?? s)].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
+    const localBoxes = elementBoxes(matched.get(i)?.[0] ?? s);
+    const codeKeys = new Set([...localBoxes].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
+    const sourceIds = new Set(reference?.sourceIds ?? []);
+    const sourceKeys = new Set([...localBoxes].filter(([, b]) => sourceIds.has(b.e.objectId)).map(([key]) => key));
+    const sources = new Set([...bs].filter(([key]) => sourceKeys.has(key)).map(([, b]) => b.e));
     const code = new Set([...bs].filter(([key]) => codeKeys.has(key)).map(([, b]) => b.e));
     const ups = new Map(ancestry(s.pageElements ?? []));
     const parts = new Set(groupLines(s.pageElements ?? []));
@@ -496,7 +500,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
           }
           if (!dark.at(-1) && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)
             hit("json/number-unit", i, `大きな数字に単位がない「${st0}」。単位と何の数かを数字と同じ枠に書く（stat なら unit と caption。例: 16 モデル）`, e.objectId);
-          if (!footer && !monoPara) referenceText.push(pt);
+          if (!footer && !monoPara && !sources.has(e)) referenceText.push(pt);
           if (pt.includes("出典") || SOURCE_IN.test(pt)) hasSrc = true;
           else if (!footer && !monoPara && NUM.test(pt)) nums.push([pt, e.objectId]);
           for (const [c, st] of para[1]) {

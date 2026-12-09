@@ -4386,7 +4386,7 @@
     "cornerRadius": {
      "type": "number",
      "minimum": 0,
-     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.1。pill には効かない）"
+     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.05。pill には効かない）"
     },
     "colors": {
      "type": "object",
@@ -4825,7 +4825,7 @@
     "cornerRadius": {
      "type": "number",
      "minimum": 0,
-     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.1。pill には効かない）"
+     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.05。pill には効かない）"
     },
     "colors": {
      "type": "object",

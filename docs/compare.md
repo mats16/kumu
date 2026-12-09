@@ -99,6 +99,8 @@ Google の画像は、2026-12-03 に、そのときの `template <テーマ> --f
 
 `badges` のほかの画像は、前の版の kumu がデッキの name の末尾（`｜Internal Only`）をフッターに付けて組んだもの。今の版はこの付記を付けないので、`compare.test.ts` は撮ったときのフッターの文字（`© Example｜Internal Only`）を著作権表示として渡して比べる。`badges` は 2026-12-07 に今の版の `new` で組んで取ったので `© Example` で比べる。samples p7 は、list の `markColor` を番号の丸にもかけるようにした分だけ、Google の画像と丸の色が違う（`expected.json` の注記）。
 
+保存画像の角丸半径は 0.1 in。製品の既定値は 0.05 in に変わったが、`tools/compare_samples.ts` は撮影時の半径をテーマに明記して、同じ形どうしを比べる。保存画像と比較の許容値は変えない。
+
 会社のテンプレートの表紙・扉の装飾まで比べた `parity-template`（5 ページ）は、2026-12-06 に外した（テンプレートから組む道をなくしたため）。
 
 2026-12-03 に、箱の背景と文字の枠をグループにした今の構造（[slides-text-shape-grouping.md](slides-text-shape-grouping.md)）で 5 つとも組み直し、3 つの大きさを取り直した。前の構造と画像が変わったのは、円柱のあるページ（parity p4・p14〜16、white・blue p4）と矢羽根（CHEVRON・HOME_PLATE）のある samples p3 だけだった。前は字をこれらの図形の中に書いていて、Google は字を図形ごとの文字の枠（円柱ならふたの下）に置いていた。今は字を重ねた四角の枠に書くので、手元と同じ位置になる。ほかのページはファイルまで同じ。

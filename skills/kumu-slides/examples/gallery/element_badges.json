@@ -27,6 +27,7 @@
           "title": "濃い地",
           "text": "縁の色の枠線札で塗りと分ける",
           "backgroundColor": "INVERSE",
+          "borderColor": "INVERSE",
           "badge": "更新"
         }
       ]
@@ -60,6 +61,7 @@
           "w": 3.5,
           "h": 2,
           "alt": "画像の札",
+          "borderColor": "ACCENT",
           "badge": {
             "text": "改善後",
             "backgroundColor": "ACCENT"

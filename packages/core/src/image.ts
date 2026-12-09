@@ -1,3 +1,5 @@
+import { SaxesParser } from "saxes";
+
 // ブラウザーの画像復号器を使わず、ヘッダから寸法を読む。
 export type ImageSize = { w: number; h: number };
 export type ImageFormat = "png" | "gif" | "jpeg" | "webp" | "svg";
@@ -34,11 +36,38 @@ export function imageSize(b: Uint8Array, o: { allow: readonly ImageFormat[] }): 
     }
   } else {
     format = "svg";
-    const head = text(0, 4096);
-    const m = /viewBox="[\d.\-]+[ ,]+[\d.\-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(head);
-    const mw = /<svg[^>]*\swidth="([\d.]+)(?:px)?"/.exec(head), mh = /<svg[^>]*\sheight="([\d.]+)(?:px)?"/.exec(head);
-    if (mw && mh) [w, h] = [Number(mw[1]), Number(mh[1])];
+    const attrs = svgAttributes(b);
+    const m = /^\s*[\d.\-]+[\s,]+[\d.\-]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*$/.exec(attrs?.get("viewBox") ?? "");
+    const units: Record<string, number> = { "": 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
+    const length = (name: string): number | null => {
+      const match = /^\s*((?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*(px|in|cm|mm|q|pt|pc)?\s*$/i.exec(attrs?.get(name) ?? "");
+      return match ? Number(match[1]) * units[(match[2] ?? "").toLowerCase()]! : null;
+    };
+    const width = length("width"), height = length("height");
+    if (width !== null && height !== null) [w, h] = [width, height];
     else if (m) [w, h] = [Number(m[1]), Number(m[2])];
   }
   return o.allow.includes(format) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
+}
+
+/** 子や本文を解析せず、XML の名前空間を解決した文書ルートだけから読む。 */
+function svgAttributes(bytes: Uint8Array): Map<string, string> | null {
+  const parser = new SaxesParser({ xmlns: true }), decoder = new TextDecoder(), done = {};
+  let attrs: Map<string, string> | null = null;
+  parser.on("opentag", (tag) => {
+    if (tag.local === "svg" && (tag.uri === "http://www.w3.org/2000/svg" || (!tag.prefix && !tag.uri))) {
+      attrs = new Map(Object.values(tag.attributes).filter((a) => !a.uri).map((a) => [a.local, a.value]));
+    }
+    // 開始タグの後の本文は寸法取得に不要で、壊れていてもヘッダの結果を変えない。
+    throw done;
+  });
+  try {
+    for (let i = 0; i < bytes.length; i += 4096) {
+      parser.write(decoder.decode(bytes.subarray(i, i + 4096), { stream: true }));
+    }
+    parser.write(decoder.decode()).close();
+  } catch (error) {
+    if (error !== done) return null;
+  }
+  return attrs;
 }

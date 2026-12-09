@@ -1,0 +1,22 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "page",
+  "title": "画像の枠線と札をそろえる",
+  "lead": "contain は画像の辺、cover は配置枠に線を引く",
+  "body": [
+    {
+      "type": "row",
+      "items": [
+        { "type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/wide.png", "h": 1.8, "borderColor": "ACCENT", "badge": "横長" },
+        { "type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/tall.png", "h": 1.8, "borderColor": "INVERSE", "badge": "縦長" }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        { "type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/wide.png", "h": 1.8, "fit": "cover", "borderColor": "ACCENT", "badge": "横長" },
+        { "type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/tall.png", "h": 1.8, "fit": "cover", "borderColor": "INVERSE", "badge": "縦長" }
+      ]
+    }
+  ]
+}

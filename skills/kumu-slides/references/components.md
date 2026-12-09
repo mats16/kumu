@@ -184,14 +184,16 @@ One filled label attached to a `card` or `image`, including elements inside `are
 
 ```json
 {"type": "card", "title": "自動化", "borderColor": "ACCENT", "badge": "推奨"}
-{"type": "image", "src": "img/after.png", "badge": {"text": "改善後", "backgroundColor": "ACCENT"}}
+{"type": "image", "src": "img/after.png", "borderColor": "ACCENT", "badge": "改善後"}
 ```
 
 `badge` is a string or `{"text", "backgroundColor"?}`. Text is one nonempty plain line; markup, links and line breaks stop the build. The label is 10pt bold, 0.26 in tall, with width measured from its text. Its width must fit the parent. Position, shape, font size and text color have no individual overrides.
 
 The label straddles the top border near the right corner: its vertical center sits on the border, so the label extends 0.13 in outside the parent. It slides left to avoid text, marks and nearby elements, then tries the bottom border. Labels on vertically aligned siblings share their right edge within each top/bottom band; horizontal rows stay independent. Other elements, frame/page bounds, page badges and footers are obstacles; a label may move to the bottom if the top border touches a frame or page boundary. If no place fits, the build warns with ways to shorten the text or enlarge the parent. For `contain` images with readable local dimensions, the label follows the visible image bounds after fitting; `cover` uses the full slot. URL images and formats without readable dimensions use the allocated slot. Image subjects are not detected. Spotlight holes include the attached label, even with a small margin.
 
-The label sits on the parent's top edge, a little in from the right corner. With no `backgroundColor`, it is filled with the parent's border color (`RULE` for a default card), so label and frame read as one. A card without a border, or whose border matches its fill, has no visible edge apart from the fill; the label then becomes an outline in that color with a `CARD` fill, so it stays joined to the frame and stands apart from the fill. Images get `INVERSE`. The default `RULE` label is deliberately subtle. Text color follows the page-badge rule (white on `ACCENT`, as on number marks). A card passes its outline to the label, including `accentBar`'s square outline; an image uses the active composer's default card outline (`sharp` gives square corners). Chapter- or content-dependent card shapes are represented by the composer's empty-card default.
+The label sits on the parent's top edge, a little in from the right corner. With no `backgroundColor`, it is filled with the parent's border color (`RULE` for a default card), so label and frame read as one. A card without a border, or whose border matches its fill, has no visible edge apart from the fill; the label then becomes an outline in that color with a `CARD` fill, so it stays joined to the frame and stands apart from the fill. Images inherit their `borderColor`, or get `INVERSE` without one. The default `RULE` label is deliberately subtle. Text color follows the page-badge rule (white on `ACCENT`, as on number marks). A card passes its outline to the label, including `accentBar`'s square outline; an image uses the active composer's default card outline (`sharp` gives square corners). Chapter- or content-dependent card shapes are represented by the composer's empty-card default.
+
+A label on a parent without a border produces a build/lint warning (`json/build`), but still renders. This applies to images without `borderColor` and cards whose `backgroundColor` is not `CARD` and have no `borderColor`. Default cards already have a `RULE` border. An intentional borderless label keeps the warning; there is no individual suppression key.
 
 The three label forms have different costs: page `badges` describe the whole page and default to an outline without fill; element `badge` attaches one filled label automatically; `tag` has its own layout slot and accepts text styling and sizing. Element badges cannot be attached to other component types.
 
@@ -434,7 +436,9 @@ A picture or logo. In a body ([diagram.json](../examples/gallery/diagram.json)),
 {"type": "image", "src": "img/arch.png", "alt": "全体の構成図", "w": 6, "h": 3.5, "fit": "cover"}
 ```
 
-Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center).
+Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center), `borderColor` (optional role color; omitted means no border).
+
+`borderColor` draws a rectangular outline, using the same line widths as cards (2 pt for `ACCENT`, otherwise 0.75 pt). With `contain` and readable local dimensions, it follows the visible image after fitting; `cover` uses the full frame. URL images and formats without readable dimensions use the allocated frame, as their badges do; downloading a URL image to a local file lets its border and badge follow the visible edges.
 
 The image keeps its aspect ratio; it is never stretched. The size follows from what you write:
 
@@ -449,6 +453,8 @@ The image keeps its aspect ratio; it is never stretched. The size follows from w
 When positive height remains in the body, its last image without `h` is capped to that remaining height. This also applies when only `w` is written; with `contain`, the visible image becomes narrower to keep its aspect ratio. If earlier content has filled the body, the image keeps its inferred height and produces an overflow warning; move content to another slide.
 
 Local files can be PNG, JPEG, GIF or SVG. For `https://` images the ratio is unknown: write `w` and `h`, and `cover` is drawn locally with the overflow cut but without exact crop values. Card and list marks (`image` key) are drawn at a fixed square size.
+
+SVG sizing does not expand custom DTD entities: a reference in the root opening tag, including namespace metadata such as `xmlns:i="&ns_ai;"`, makes its dimensions unreadable even with a literal `viewBox`. Replace the reference with its declared literal value (for example, `xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"`) to restore automatic height and fitted border/badge placement. Writing `h` instead allows placement, but the border and badge use the allocated frame while the ratio remains unreadable.
 
 ## Element files
 

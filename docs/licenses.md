@@ -11,6 +11,7 @@ npm の tarball・単体バイナリ・wheel に入れた依存の許諾の表�
 | `gcc-13.1.0-ubuntu.txt` | Bun の GNU Linux sysroot に入る Ubuntu GCC パッケージの copyright 原文（両 CPU で同一） | 下の「GCC ランタイム」 |
 | `bun-1.4.5.txt` | Bun の LICENSE.md と、その表に抜けている部品、各部品のソースにある著作権の行と本文 | `gen_notices.ts` |
 | `budoux-0.9.3.txt` | npm に入っていない LICENSE | 手で置いた |
+| `saxes-6.0.0.txt` | npm に入っていない LICENSE | 上流の v6.0.0 タグから取得 |
 | `resvg-wasm-2.6.2.Cargo.lock` | resvg-js v2.6.2 を組んだときの依存の版（組み直したもの） | 下の「resvg-wasm」 |
 | `sources.json` | 対応するソースの写しの中身 | `gen_notices.ts` |
 

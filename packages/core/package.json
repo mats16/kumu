@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts", "./*": "./src/*.ts" },
-  "dependencies": { "budoux": "0.9.3" }
+  "dependencies": { "budoux": "0.9.3", "saxes": "6.0.0" }
 }

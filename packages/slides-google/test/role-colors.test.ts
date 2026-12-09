@@ -19,6 +19,29 @@ const copy = () => {
   return d;
 };
 
+test("画像の枠線は役割色で Google の要求と SVG に残り、不正な色は元の場所で止める", async () => {
+  const page = (borderColor?: string) => ({ apiVersion: "slides/v1", kind: "page", title: "題", body: [
+    { type: "image", src: "https://example.com/image.png", w: 4, h: 2, ...(borderColor ? { borderColor } : {}) },
+  ] });
+  const l = await loadDeck(page("ACCENT"), opts);
+  const border = l.requests.find((r: any) => r.updateShapeProperties?.shapeProperties?.outline?.outlineFill?.solidFill?.color?.themeColor === "HYPERLINK") as any;
+  expect(border).toBeDefined();
+  const p = presentationOf(l);
+  const shape = p.slides[0].pageElements.find((e: any) => e.objectId === border.updateShapeProperties.objectId);
+  expect(shape.shape.shapeProperties.outline.propertyState).not.toBe("NOT_RENDERED");
+  const svg = renderScenePageToSvg(fromGooglePresentation(p), 0, { resolveImage: (ref) => ref });
+  expect(svg).toContain('stroke="#ff3621"');
+  expect((await loadDeck(page(), opts)).requests.length).toBeLessThan(l.requests.length);
+  await expect(loadDeck(page("pink"), opts)).rejects.toThrow(".borderColor");
+});
+
+test("画像の枠線の見本は縦横の contain・cover を組め、札の枠線警告を出さない", async () => {
+  const l = await loadDeck(join(root, "fixtures/parity/deck_image_borders.json"), { ...opts, logWarnings: false });
+  expect(l.requests.filter((r: any) => r.createImage)).toHaveLength(4);
+  expect(l.requests.filter((r: any) => r.updateShapeProperties?.shapeProperties?.outline?.outlineFill)).toHaveLength(4);
+  expect(l.deck.warnings.filter((w) => w.includes("枠線のない部品"))).toEqual([]);
+});
+
 for (const theme of ["navy", "white", "blue"])
   test(`見本は期待値と同じ要求になる（${theme}）`, async () => {
     const d = join(root, "fixtures/samples");

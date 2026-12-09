@@ -26,7 +26,7 @@ const EL = {
   stat: [{ value: "stringOrNumber" }, { unit: "string", caption: "string", subtitle: "string", fontSize: "positiveNumber", color: "color", backgroundColor: "color", borderColor: "color", align: ["left", "center"] as const, shape: RECT_SHAPES }],
   code: [{}, { code: "string", src: "string", json: "json", lines: "lineSpan", highlightLines: "positiveIntegers", fontSize: "positiveNumber", title: "string", shape: RECT_SHAPES }],
   table: [{ rows: "tableRows" }, { columnRatios: "positiveNumbers", headerRows: "nonNegativeInteger", headerColumn: "boolean", zebra: "boolean", columnAlign: "columnAligns", valign: VALIGN_KEYS, borders: TABLE_BORDERS, monoColumns: "positiveIntegers", fontSize: "positiveNumber", rowHeight: "rowHeight", backgroundColors: "tableFills" }],
-  image: [{ src: "string" }, { alt: "string", fit: ["contain", "cover"] as const, badge: "elementBadge" }],
+  image: [{ src: "string" }, { alt: "string", fit: ["contain", "cover"] as const, borderColor: "color", badge: "elementBadge" }],
   icon: [{ icon: "string" }, { size: "positiveNumber", color: "color" }],
   num: [{ num: "stringOrInteger" }, { size: NUM_KEYS, backgroundColor: "color", shape: NUM_SHAPE_KEYS }],
   list: [{ items: "listItems" }, { icon: "string", start: "positiveInteger", digits: "positiveInteger", size: NUM_KEYS, shape: NUM_SHAPE_KEYS, gap: "nonNegativeNumber", markColor: "color" }],

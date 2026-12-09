@@ -210,7 +210,7 @@ const has = (cmd: string) => spawnSync(cmd, ["-v"], { stdio: "ignore" }).error =
 
 /** doc.json とテンプレート・元文書との照合を集め、本文 lint と一緒に suppress へ渡す。 */
 async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClient) {
-  const result = { diagnostics: [] as Diagnostic[], hasTemplate: false, hasDocument: false };
+  const result = { manifest: null as Doc | null, diagnostics: [] as Diagnostic[], hasTemplate: false, hasDocument: false };
   const add = (rule: string, severity: "error" | "warn", message: string) => result.diagnostics.push({ rule, severity, label: RULES[rule]!.label, message });
   if (!d) {
     say("\n== 要確認（照合）: doc.json が見つからないので、doc.json とテンプレートとの照合をしなかった。資料の doc.json を渡すか、そのフォルダで動かす ==");
@@ -220,6 +220,7 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
     say(`\n（doc.json の name「${d.name}」が文書の名前「${doc.title}」にないので、照合をしなかった。資料の doc.json を渡しているか）`);
     return result;
   }
+  result.manifest = d;
   for (const message of fidelity(d, doc)) add("google/fidelity", "error", message);
   if (d.meta.template) {
     const tpl = one(a, "--template");
@@ -250,7 +251,7 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   const md = existsSync(mdPath) ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
   const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.json のテーマではない）
   const comparisons = await sourceChecks(a, doc, md, client);
-  const hard = lint(a, doc, md, font, mono, comparisons) > 0;
+  const hard = lint(a, doc, comparisons.manifest, font, mono, comparisons) > 0;
   for (const f of readdirSync(out)) if (/^p-\d+\.png$/.test(f)) rmSync(join(out, f));
   writeFileSync(join(out, "doc.pdf"), await exportDoc(did, "pdf", client));
   let pages = 0;

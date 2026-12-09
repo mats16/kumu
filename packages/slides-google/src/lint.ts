@@ -1013,6 +1013,7 @@ export function suppressDiagnostics(
       scope: s.scope,
       ...(owner !== undefined ? { page: owner } : {}),
       ...(pages !== undefined ? { pages } : {}),
+      ...(s.ownerOrigin ? { ownerOrigin: s.ownerOrigin } : {}),
       where: s.where,
       ...(s.origin ? { origin: s.origin } : {}),
     };

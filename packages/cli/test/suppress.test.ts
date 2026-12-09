@@ -1,6 +1,6 @@
 // Slides・Docs の理由付き suppress と --no-suppress の結合試験。
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileDocument } from "@kumu/docs-core/compile-document";
@@ -142,6 +142,48 @@ describe("Slides の理由付き suppress", () => {
       const arrayInput = await loadDeck([join(dir, "nested.json"), join(dir, "outside.json")], OPTS);
       expect(suppressDiagnostics(ds, arrayInput.deck).suppressed.map((d) => d.page)).toEqual([1]);
       expect(result.diagnostics.filter((d) => d.rule === "text/ja-latin-space").map((d) => d.page)).toEqual([2]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test("子デッキ自身の未使用出典だけを抑制し、親・兄弟の警告は残す", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kumu-suppress-owner-"));
+    try {
+      const write = (name: string, value: object) => writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", ...value }));
+      write("p.json", { kind: "page", title: "本文", body: [{ type: "text", text: "本文" }] });
+      const references = { S1: { title: "未使用出典", category: "article" } };
+      write("child.json", { kind: "deck", name: "子", pages: ["p.json"], references, suppress: [{ rule: "build/warning", reason: "子の出典だけ保持する" }] });
+      write("q.json", { kind: "page", title: "兄弟の本文", body: [{ type: "text", text: "本文" }] });
+      write("sibling.json", { kind: "deck", name: "兄弟", pages: ["q.json"], references });
+      write("deck.json", { kind: "deck", name: "親", pages: ["child.json", "sibling.json"], references });
+      const l = await loadDeck(join(dir, "deck.json"), OPTS);
+      const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources }), l.deck);
+      const r = suppressDiagnostics(ds, l.deck);
+      expect(r.suppressed.filter((d) => d.rule === "build/warning").map((d) => d.origin?.file)).toEqual([join(dir, "child.json")]);
+      expect(r.diagnostics.filter((d) => d.rule === "build/warning").map((d) => d.origin?.file).sort()).toEqual([join(dir, "deck.json"), join(dir, "sibling.json")]);
+      expect(r.diagnostics.some((d) => d.rule === "build/unused-suppress")).toBe(false);
+      const html = await sceneDiagnostics(l, [], "© Example");
+      expect(html.suppressed.filter((d) => d.rule === "build/warning")).toHaveLength(1);
+      expect(html.diagnostics.filter((d) => d.rule === "build/warning")).toHaveLength(2);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test("一覧にない同じ base を使う spotlight は例外の使用状況を共有する", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kumu-suppress-shared-"));
+    try {
+      const write = (name: string, value: object) => writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", ...value }));
+      write("base.json", { kind: "page", title: "本文", body: [{ type: "text", id: "t", text: "本文" }], suppress: [{ rule: "text/ja-latin-space", reason: "共有した表記" }] });
+      symlinkSync("base.json", join(dir, "alias.json"));
+      for (const name of ["a", "b"]) write(`${name}.json`, { kind: "page", type: "spotlight", base: name === "a" ? "base.json" : "alias.json", focus: ["t"], suppress: [{ rule: "text/desu-masu", reason: `${name}だけの例外` }] });
+      write("deck.json", { kind: "deck", name: "共有", pages: ["a.json", "b.json"] });
+      const l = await loadDeck(join(dir, "deck.json"), OPTS);
+      const ds = [{ rule: "text/ja-latin-space" as const, layer: "json" as const, severity: "warn" as const, page: 2, message: "AIエージェント" }];
+      const r = suppressDiagnostics(ds, l.deck);
+      expect(r.suppressed.map((d) => d.reason)).toEqual(["共有した表記"]);
+      const unused = r.diagnostics.filter((d) => d.rule === "build/unused-suppress");
+      expect(unused).toHaveLength(2);
+      expect(unused.map((d) => d.page)).toEqual([1, 2]);
+      expect(unused.every((d) => !d.where?.includes("base.json"))).toBe(true);
+      expect(l.deck.suppressions?.filter((e) => e.rule === "text/ja-latin-space")).toHaveLength(1);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 

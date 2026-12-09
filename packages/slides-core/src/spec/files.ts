@@ -101,6 +101,7 @@ export type DeckSuppressionItem = {
   readonly slideIds?: string[];
   /** page スコープで unused-suppress を結び付ける元ページのスライド ID */
   readonly ownerSlideId?: string;
+  readonly ownerOrigin?: SourceOrigin;
   readonly where: string;
   readonly origin?: SourceOrigin;
 };
@@ -634,7 +635,12 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         for (const e of inherited) e.slideIds.push(sid);
       } else if (spot.baseSuppress) {
         const { items, loc, origin } = spot.baseSuppress;
-        items.forEach((s, idx) => builtSuppressions.push({ ...s, scope: "page", slideIds: [sid], ownerSlideId: sid, where: `${loc}.suppress[${idx}]`, origin: origin ? childOrigin(childOrigin(origin, "suppress"), idx) : undefined }));
+        const shared = items.map((s, idx): DeckSuppressionItem & { slideIds: string[] } => ({ ...s, scope: "page", slideIds: [sid], ownerSlideId: sid, where: `${loc}.suppress[${idx}]`, origin: origin ? childOrigin(childOrigin(origin, "suppress"), idx) : undefined }));
+        builtSuppressions.push(...shared);
+        if (baseIdentity) {
+          pageSuppressByEntry.set(baseIdentity.entry, shared);
+          pageSuppressByTarget.set(baseIdentity.target, shared);
+        }
       }
       if (spot.suppress) {
         spot.suppress.forEach((s, idx) => builtSuppressions.push({ ...s, scope: "page", slideIds: [sid], ownerSlideId: sid, where: `${spot.loc}.suppress[${idx}]`, origin: spot.origin ? childOrigin(childOrigin(spot.origin, "suppress"), idx) : undefined }));
@@ -646,6 +652,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
         deckSuppressions.push({
           ...s, scope: "deck",
           ...(sc.outer ? {} : { slideIds: scopeSlides.get(sc) ?? [] }),
+          ownerOrigin: sc.origin,
           where: `${sc.loc}.suppress[${idx}]`,
           origin: sc.origin ? childOrigin(childOrigin(sc.origin, "suppress"), idx) : undefined,
         });

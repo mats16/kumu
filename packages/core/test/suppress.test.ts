@@ -40,7 +40,7 @@ describe("validateSuppressions", () => {
 });
 
 describe("applySuppressions", () => {
-  type D = { rule: string; severity: "error" | "warn"; page: number; sourcePage?: number; message: string; where?: string };
+  type D = { rule: string; severity: "error" | "warn"; page: number; sourcePage?: number; message: string; where?: string; origin?: { file?: string; pointer: string } };
   const makeUnused = (entry: SuppressionEntry): D => ({
     rule: "build/unused-suppress", severity: "warn", page: entry.page ?? 0, message: unusedSuppressMessage(entry), where: entry.where,
   });
@@ -72,6 +72,22 @@ describe("applySuppressions", () => {
       ["text/ja-latin-space", 2, "p2.json.body[1]"],
       ["build/unused-suppress", 2, "p2.json.suppress[1]"],
     ]);
+  });
+
+  test("子デッキのページなし指摘は同じソースの配下だけに適用する", () => {
+    const entry: SuppressionEntry = { rule: "structure/no-divider", reason: "子の例外", scope: "deck", pages: new Set([2]), ownerOrigin: { file: "deck.json", pointer: "/pages/1" } };
+    const origins = [
+      { file: "deck.json", pointer: "/pages/1/references/S1" },
+      { file: "deck.json", pointer: "/pages/1" },
+      { file: "deck.json", pointer: "/pages/10/references/S1" },
+      { file: "deck.json", pointer: "/references/S1" },
+      { file: "other.json", pointer: "/pages/1/references/S1" },
+      undefined,
+    ];
+    const ds: D[] = origins.map((origin, i) => ({ rule: entry.rule, severity: "warn" as const, page: 0, message: String(i), origin }));
+    const r = applySuppressions(ds, [entry], { makeUnused });
+    expect(r.suppressed.map((d) => d.message)).toEqual(["0", "1"]);
+    expect(r.diagnostics.map((d) => d.message)).toEqual(["2", "3", "4", "5"]);
   });
 
   test("Google でページが並べ替わっても sourcePage で page スコープを照合する", () => {

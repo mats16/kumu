@@ -280,3 +280,32 @@ test("check はテンプレートと元文書の警告を集めてから一度�
     expect(output).not.toContain("[元の文書との骨組みの違い]");
   } finally { process.env.PATH = old; }
 });
+
+
+test("check は名前が一致しない暗黙の doc.json の例外とテンプレート設定を適用しない", async () => {
+  const dir = work(), t = defaultTheme();
+  writeDocument(join(dir, "doc.json"), { name: "ローカル資料", template: "ひな型", source: "https://docs.google.com/document/d/source", suppress: [
+    { rule: "text/ja-latin-space", reason: "この資料だけの表記" },
+  ] }, "# 背景\n\nAIエージェント\n");
+  const paragraph = (text: string, style = "NORMAL_TEXT") => ({ paragraph: { elements: [{ textRun: { content: text + "\n" } }], paragraphStyle: { namedStyleType: style } } });
+  const doc = {
+    title: "別の資料", documentStyle: { pageSize: { width: mm(t.page[0]), height: mm(t.page[1]) }, marginTop: mm(t.marginTb), marginLeft: mm(t.marginLr) },
+    namedStyles: { styles: Object.entries(t.styles).map(([namedStyleType, [size, bold, c]]) => ({ namedStyleType, textStyle: { ...font(t.font), fontSize: pt(size), bold, foregroundColor: color(c) } })) },
+    body: { content: [paragraph("背景", "HEADING_1"), paragraph("AIエージェント")] },
+  };
+  const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+  const oldPath = process.env.PATH, oldCwd = process.cwd();
+  process.env.PATH = ""; process.chdir(dir);
+  try {
+    const [, output] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
+    expect(output).toContain("照合をしなかった");
+    expect(output).toContain("AIエージェント");
+    expect(output).not.toContain("== 抑制:");
+    expect(output).not.toContain("この資料だけの表記");
+    doc.title = "ローカル資料";
+    writeDocument(join(dir, "doc.json"), { name: "ローカル資料", suppress: [{ rule: "text/ja-latin-space", reason: "この資料だけの表記" }] }, "# 背景\n\nAIエージェント\n");
+    const [, matched] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
+    expect(matched).toContain("== 抑制: 1 ==");
+    expect(matched).toContain("この資料だけの表記");
+  } finally { process.chdir(oldCwd); process.env.PATH = oldPath; }
+});

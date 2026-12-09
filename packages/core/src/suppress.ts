@@ -16,6 +16,8 @@ export type SuppressionEntry = Suppression & {
   readonly page?: number;
   /** 対象ページの集合（入れ子デッキ・spotlight 継承など複数ページに効くとき） */
   readonly pages?: ReadonlySet<number>;
+  /** ページ番号を持たない指摘が所属するデッキのソース位置 */
+  readonly ownerOrigin?: SourceOrigin;
   readonly where?: string;
   readonly origin?: SourceOrigin;
 };
@@ -98,13 +100,19 @@ type MatchableDiagnostic = {
   readonly page?: number;
   readonly sourcePage?: number;
   readonly where?: string;
+  readonly origin?: SourceOrigin;
 };
 
 function matchesScope(d: MatchableDiagnostic, entry: SuppressionEntry): boolean {
   if (entry.scope === "document") return true;
   // Google 側でページが並べ替え・複製されていても、元ページ（sourcePage）で判定する
   const page = d.sourcePage ?? d.page ?? 0;
-  if (entry.scope === "deck") return entry.pages === undefined || entry.pages.has(page);
+  if (entry.scope === "deck") {
+    if (entry.pages === undefined || entry.pages.has(page)) return true;
+    const owner = entry.ownerOrigin, origin = d.origin;
+    return page === 0 && !!owner && !!origin && owner.file === origin.file
+      && (origin.pointer === owner.pointer || origin.pointer.startsWith(`${owner.pointer}/`));
+  }
   if (entry.pages) return entry.pages.has(page);
   return entry.page !== undefined && entry.page === page;
 }

@@ -1,6 +1,6 @@
 # 計画: `PRODUCT.md` と `DESIGN.md` から資料の内容と実行可能な視覚定義を作る
 
-状態: 案（2026-12-09、改訂 3）。`DESIGN.md` から theme・composer を作る方針を反映。今回の PR は計画書のみで、以下は実装時のスコープ。
+状態: 実装・ローカル検証済み（2026-12-10）。`DESIGN.md` から theme・composer を作る方針を、3 スキルとルートの `PRODUCT.md` に反映した。検証記録は [product-design-context-validation.md](product-design-context-validation.md) を参照。
 
 ## 目的と方針
 
@@ -32,7 +32,7 @@ kumu 自身には `PRODUCT.md` を用意する。既存の `navy` テーマや c
 - 利用者への `PRODUCT.md` / `DESIGN.md` 作成の強制。存在しなければ従来の素材と定義で進める。
 - `PRODUCT.md`・`DESIGN.md`・`.impeccable/*` の変更。共有元を資料作成のついでに書き換えない。
 
-計画レビューは [Issue #139](https://github.com/mats16/kumu/issues/139) で扱う。承認後の実装は別 Issue にまとめ、ロードマップ #12 との関係を記録する。[AGENTS.md](../AGENTS.md) の One issue per PR に従い、実装 Issue にスキル追記・`PRODUCT.md`・検証をまとめる。
+[Issue #139](https://github.com/mats16/kumu/issues/139) と PR #141 にスキル追記・`PRODUCT.md`・検証までまとめる。ユーザーの訂正を受け、計画のみの PR から実装 PR に範囲を更新した。[AGENTS.md](../AGENTS.md) の One issue per PR を維持し、ロードマップ #12 に対応する。
 
 ## 入力を読む範囲と優先順位
 
@@ -44,7 +44,7 @@ kumu 自身には `PRODUCT.md` を用意する。既存の `navy` テーマや c
 - `PRODUCT.md` / `Product.md` / `product.md`、`DESIGN.md` / `Design.md` / `design.md` の名前を認識する。
 - 圧縮版の `DESIGN.md` が元の定義を案内している場合、同プロジェクトの `.impeccable/design.json` / `.impeccable/design-full.md` を補助参照できる。Impeccable 固有ファイルは必須にしない。
 
-これは共有ファイルを読むスキルの規約であり、Impeccable の実行や特定バージョンへの依存を増やさない。前段調査で参照した [context.rs](https://github.com/pbakaus/impeccable/blob/main/crates/detect/src/context.rs)・[design_system.rs](https://github.com/pbakaus/impeccable/blob/main/crates/detect/src/design_system.rs)・`design_parser.rs` の探索・圧縮形式は、実装時に対象リビジョンを記録して再確認する。手書きの Markdown も受け入れ、schema marker や frontmatter の追加・修正を要求しない。
+これは共有ファイルを読むスキルの規約であり、Impeccable の実行や特定バージョンへの依存を増やさない。探索・圧縮形式はリビジョンを固定して再確認した。参照した `context.rs`・`design_system.rs`・`design_parser.rs` と仕様上の制約は [検証記録](product-design-context-validation.md#外部仕様の確認) に記録する。手書きの Markdown も受け入れ、schema marker や frontmatter の追加・修正を要求しない。
 
 ### 内容の根拠
 

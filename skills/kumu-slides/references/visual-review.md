@@ -45,6 +45,7 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 
 - Page 1 is the cover, and a long deck has a divider for each chapter.
 - Reading only the titles in order, the story holds together.
+- Terms and claims match the brief and any project `PRODUCT.md`, with primary-source support. Ordinary decks use the selected theme/composer. When creating or updating those definitions from `DESIGN.md`, compare the specimen images with that input and report intentional adaptations or unsupported effects.
 - Titles are consistent in ending and length (not a jumble of full statements and noun phrases).
 - The same kind of content uses the same component (not cards on one page and bullets on another).
 - Not too many similar pages in a row.

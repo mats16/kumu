@@ -1,7 +1,7 @@
 ---
 name: kumu-docs
 description: >-
-  Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.json with apiVersion docs/v1 and Markdown body files), build them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.json and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, or when a folder has a doc.json whose apiVersion is docs/v1.
+  Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.json with apiVersion docs/v1 and Markdown body files), build them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.json and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, when creating a document theme from DESIGN.md, or when a folder has a doc.json whose apiVersion is docs/v1. Slides composers are not document themes.
 ---
 
 # Building Google Docs from Markdown (kumu)
@@ -48,6 +48,14 @@ Copy this checklist and check off each step as you go.
 
 ### 1. Decide the order of sections
 
+Optional project `PRODUCT.md` adds audience, terminology, constraints and evidence to the supplied material. Use an explicit path first; otherwise look in the target project root, `.agents/context/`, then `docs/`, accepting `PRODUCT.md`, `Product.md` and `product.md`. For a monorepo child, fall back to the owning repository root in the same order, not an unrelated project or separate repository. If absent, continue without creating it. Keep context files and `.impeccable/*` read-only.
+
+A discovered `PRODUCT.md` counts as project source material under the material-only rule below; the current brief and source restrictions win. Read primary sources linked from `Evidence on Hand` before using numerical/comparative claims. An inaccessible source or unsupported claim is a gap to report, not a verified fact to include. Cite the checked primary source beneath numerical tables/figures as `出典: [title](URL)` and link evidence near numerical/comparative prose too. Do not invent a missing link; report it. `doc.json.source` compares an original document/template, not claim evidence; Slides' reference/fact ledger keys do not apply to Docs.
+
+For an externally shared document, check that **both claim content and source links** may be shared: being able to read an internal file is not permission. Use shareable primary evidence or withhold the claim and report the gap; do not expose private URLs or local paths as external citations. Docs has no Slides-style `external` ledger check, so this is an authoring check.
+
+Reuse an existing document theme for ordinary writing. For a requested theme creation/update from `DESIGN.md`, follow [document themes](references/themes.md#starting-from-designmd); no Slides composer is involved.
+
 - Start with the conclusion. The first H1 is a summary (「1. 要旨」) that states the conclusion and what the reader should decide.
 - Each heading is a short statement, without 「。」 and without 「ください」「します」 at the end. Reading only the headings and the first sentence of each paragraph should tell the whole story.
 - You may show the outline to the user before writing (the longer the document, the more it pays to agree first).
@@ -66,7 +74,7 @@ Copy this checklist and check off each step as you go.
 
 Write `body.md` as Markdown, beginning for example with `# 1. 要旨`. It has no front matter.
 
-The whole format (manifest keys, tables, figures, mermaid, sources, quotes, page breaks) is in [references/doc-json.md](references/doc-json.md). A sample that builds as is: [examples/doc.json](examples/doc.json). Write only words, numbers and names found in the material the user gave you, and put a `出典:` line with a link under tables and figures with numbers.
+The whole format (manifest keys, tables, figures, mermaid, sources, quotes, page breaks) is in [references/doc-json.md](references/doc-json.md). A sample that builds as is: [examples/doc.json](examples/doc.json). Write only words, numbers and names found in the user's material (including project `PRODUCT.md` under step 1, unless the brief excludes it), and put a `出典:` line with a link to the checked source under tables and figures with numbers.
 
 If the user gives a company document template as a doc.json, start from it instead of a blank file:
 

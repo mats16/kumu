@@ -4,6 +4,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 ## Contents
 
+- Upstream context
 - File kinds
 - Page types
 - Choosing components
@@ -15,6 +16,16 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 - Notes
 - Writing rules (what lint checks)
 - Common mistakes
+
+## Upstream context
+
+`PRODUCT.md` adds durable audience, purpose, positioning, terminology and constraints to the current brief. Use an explicit context path first. Otherwise look in the target project's root, `.agents/context/`, then `docs/`, accepting `PRODUCT.md`, `Product.md` and `product.md`. In a monorepo, fall back to the owning repository root in the same order; do not inherit from an unrelated nested project or across a separate repository boundary. A missing file means continuing with the supplied material. Context files and `.impeccable/*` stay read-only.
+
+A discovered `PRODUCT.md` counts as optional project source material; the current brief and restrictions on sources win. `Users` and `Product Purpose` inform the outline; `Capabilities and Constraints` and `Brand Commitments` inform names and claims. `Evidence on Hand` points to primary sources: read those before presenting numbers, cases or comparisons as verified facts. Report unavailable or contradictory evidence instead of inventing support. If a claim lacks the evidence needed for the requested material, leave it out and report the gap.
+
+For source/fact maps, follow [reference and fact ledgers](#reference-and-fact-ledgers). A reference to `PRODUCT.md` itself normally has category `internal`; its claims do not automatically become verified facts or externally shareable sources. Check both the claim's content and its source's sharing permission before including it in external-facing material.
+
+`DESIGN.md` is an input for [creating/updating a theme](themes.md#starting-from-designmd) and reusable composer rules. Once those definitions exist, ordinary authoring uses them. Merely finding `DESIGN.md` does not authorize changing shared definitions or rewriting the context file.
 
 ## File kinds
 

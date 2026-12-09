@@ -45,3 +45,19 @@ test("SVG の絶対単位は 96dpi の画素に直し、相対単位は viewBox 
   for (const unit of ["%", "em", "rem"]) expect(size(`width="4${unit}" height="2${unit}"`)).toEqual({ w: 100, h: 100 });
   for (const dimensions of ['width="0in" height="2in"', 'width="1e999in" height="2in"']) expect(size(dimensions)).toBeNull();
 });
+
+test("SVG の寸法と viewBox は文書ルートだけから読み、子や別属性の文字列を混ぜない", () => {
+  const size = (svg: string) => imageSize(new TextEncoder().encode(svg), { allow: ["svg"] });
+  const child = '<svg width="1in" height="1in" viewBox="0 0 1 1"/>';
+  for (const dimensions of ['width="100%" height="100%"', 'width="4in"', 'height="2in"', ""]) {
+    for (const prefix of ["", '\uFEFF <?xml version="1.0"?>', `<!-- ${child} -->`, `<?meta ${child} ?>`,
+      '<!DOCTYPE svg SYSTEM "example>file.dtd">', `<!DOCTYPE svg [<!-- ] > --> <!ENTITY sample '${child}'>]>`]) {
+      expect(size(`${prefix}<svg ${dimensions} viewBox='0 0 200 100'>${child}</svg>`)).toEqual({ w: 200, h: 100 });
+    }
+  }
+  expect(size(`<svg>${child}</svg>`)).toBeNull();
+  expect(size(`<svg width="4in">${child}</svg>`)).toBeNull();
+  expect(size(`<svg width="4in" height="2in">${child}</svg>`)).toEqual({ w: 384, h: 192 });
+  expect(size(`<svg data-note=" > width='1in' height='1in' viewBox='0 0 1 1' " viewBox="0 0 200 100">${child}</svg>`)).toEqual({ w: 200, h: 100 });
+  expect(size(`<svg data-note="${"x".repeat(4096)}" width="4in" height="2in">${child}</svg>`)).toBeNull();
+});

@@ -34,16 +34,51 @@ export function imageSize(b: Uint8Array, o: { allow: readonly ImageFormat[] }): 
     }
   } else {
     format = "svg";
-    const head = text(0, 4096);
-    const m = /viewBox="[\d.\-]+[ ,]+[\d.\-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(head);
+    const attrs = svgAttributes(new TextDecoder().decode(b.subarray(0, 4096)));
+    const m = /^\s*[\d.\-]+[\s,]+[\d.\-]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*$/.exec(attrs?.get("viewBox") ?? "");
     const units: Record<string, number> = { "": 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
     const length = (name: string): number | null => {
-      const match = new RegExp(`<svg[^>]*\\s${name}\\s*=\\s*(["'])\\s*((?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?)\\s*(px|in|cm|mm|q|pt|pc)?\\s*\\1`, "i").exec(head);
-      return match ? Number(match[2]) * units[(match[3] ?? "").toLowerCase()]! : null;
+      const match = /^\s*((?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*(px|in|cm|mm|q|pt|pc)?\s*$/i.exec(attrs?.get(name) ?? "");
+      return match ? Number(match[1]) * units[(match[2] ?? "").toLowerCase()]! : null;
     };
     const width = length("width"), height = length("height");
     if (width !== null && height !== null) [w, h] = [width, height];
     else if (m) [w, h] = [Number(m[1]), Number(m[2])];
   }
   return o.allow.includes(format) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
+}
+
+/** 子の SVG やコメント内の寸法を拾わず、文書ルートの開始タグだけを読む。 */
+function svgAttributes(head: string): Map<string, string> | null {
+  let i = 0;
+  while (i < head.length) {
+    if (/\s/.test(head[i]!)) { i++; continue; }
+    const end = head.startsWith("<!--", i) ? "-->" : head.startsWith("<?", i) ? "?>" : null;
+    if (end) {
+      const at = head.indexOf(end, i + 2);
+      if (at < 0) return null;
+      i = at + end.length;
+      continue;
+    }
+    if (head.startsWith("<!DOCTYPE", i)) {
+      let quote = "", depth = 0;
+      for (i += 9; i < head.length; i++) {
+        const c = head[i]!;
+        if (quote) { if (c === quote) quote = ""; continue; }
+        if (head.startsWith("<!--", i)) {
+          const at = head.indexOf("-->", i + 4);
+          if (at < 0) return null;
+          i = at + 2;
+        } else if (c === '"' || c === "'") quote = c;
+        else if (c === "[") depth++;
+        else if (c === "]") depth--;
+        else if (c === ">" && depth === 0) { i++; break; }
+      }
+      continue;
+    }
+    const root = /^<svg(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/.exec(head.slice(i));
+    if (!root) return null;
+    return new Map(Array.from(root[0].matchAll(/([^\s=<>"'/]+)\s*=\s*(["'])([\s\S]*?)\2/g), (a) => [a[1]!, a[3]!]));
+  }
+  return null;
 }

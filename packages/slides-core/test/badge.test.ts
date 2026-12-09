@@ -91,8 +91,11 @@ test("枠線のないカードと画像の札だけを警告し、描画を続�
 });
 
 test("画像の枠線と札は contain の見える辺と cover の配置枠にそろう", () => {
-  for (const ratio of [2, 0.5]) for (const fit of ["contain", "cover"] as const) for (const unit of ["", "in"]) {
-    const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 2}${unit}" height="2${unit}" viewBox="0 0 100 100"></svg>` }) }));
+  for (const ratio of [2, 0.5]) for (const fit of ["contain", "cover"] as const) for (const unit of ["", "in", "%"]) {
+    const svg = unit === "%"
+      ? `<svg width="100%" height="100%" viewBox="0 0 ${ratio * 100} 100"><svg width="1in" height="1in"/></svg>`
+      : `<svg width="${ratio * 2}${unit}" height="2${unit}" viewBox="0 0 100 100"></svg>`;
+    const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": svg }) }));
     expect(sp.measure({ type: "image", src: "image.svg" }, 4, "image")).toBeCloseTo(4 / ratio);
     placeItems(sp, [{ type: "image", src: "image.svg", fit, w: 4, h: 4, borderColor: "ACCENT", badge: "札" }], 0, 1, 4, 0.2, "body");
     resolveElementBadges(sp);

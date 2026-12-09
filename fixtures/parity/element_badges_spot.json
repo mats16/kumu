@@ -6,5 +6,6 @@
     "choice"
   ],
   "text": "札もカードと一緒に強調される",
+  "margin": 0.02,
   "type": "spotlight"
 }

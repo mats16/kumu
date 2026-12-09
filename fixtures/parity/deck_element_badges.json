@@ -6,6 +6,7 @@
   "pages": [
     "element_badges.json",
     "element_badges_image.json",
-    "element_badges_spot.json"
+    "element_badges_spot.json",
+    "element_badges_contain.json"
   ]
 }

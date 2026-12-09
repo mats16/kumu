@@ -9,6 +9,7 @@ import { badgeInk } from "../../theme.ts";
 import type { DrawCall, TextOptions } from "../draw.ts";
 import { rectCross, rectIn, type Rect } from "../geometry.ts";
 import { specColor, specMd, specPlain } from "../md.ts";
+import { imageRatio } from "../image-meta.ts";
 import type { ElementOf, R, SpecPage } from "../page.ts";
 import { ELEMENT_BADGE, specCheck } from "../schema.ts";
 
@@ -38,7 +39,17 @@ export function resolveElementBadges(sp: SpecPage, chrome: Rect[] = []): void {
   const result: { pending: PendingBadge; draw: DrawCall & TextOptions; band: number; fits: boolean; obstacles: Rect[]; minX: number }[] = [];
   const warning = (b: PendingBadge) => sp.warn(`${b.loc}.badge: 札が文字・印・ほかの部品かページの装飾に重なる、または枠内に収まらない。札や見出しの文字を短くするか、部品の幅・高さを広げる`, b.origin && childOrigin(b.origin, "badge"));
   for (const pending of sp.badges) {
-    const { e, loc, rect: [x, y, w, h], calls, bounds } = pending;
+    const { e, loc, calls, bounds } = pending;
+    if (e.type === "image" && e.fit !== "cover") {
+      const image = calls.find((c) => c.call === "image");
+      // shortcut: URL・読めない画像形式は縦横比が分からず配置枠を使う。コンパイルへ画像寸法を渡せるようになったら追従する。
+      const ratio = image && !/^https?:/.test(image.src) ? imageRatio(image.src, sp.env.fs) : null;
+      if (ratio) {
+        const [x, y, w, h] = pending.rect, iw = Math.min(w, h * ratio), ih = Math.min(h, w / ratio);
+        pending.rect = [x + (w - iw) / 2, y + (h - ih) / 2, iw, ih];
+      }
+    }
+    const [x, y, w, h] = pending.rect;
     const b = typeof e.badge === "string" ? { text: e.badge } : e.badge!;
     const bw = badgeW(b.text, sp.metrics);
     if (bw > w + 0.00001) throw new KumuError(`${loc}.badge: 札の幅 ${bw.toFixed(2)} in が部品の幅 ${w.toFixed(2)} in を超える。札の文字を短くするか、部品の幅を広げる`, pending.origin && childOrigin(pending.origin, "badge"));

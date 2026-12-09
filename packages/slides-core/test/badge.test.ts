@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { contrast } from "@kumu/core/color";
+import { memoryFs } from "@kumu/core/fs";
 import type { SceneNode } from "@kumu/core/scene";
 import { compileDeck, defineComposer, type Composer } from "../src/compile-deck.ts";
 import { compileToSceneDetailed } from "../src/layout/compile-scene.ts";
@@ -182,6 +183,37 @@ test("札は入れ子の frame を越えず、grid の列ごとに右端をそ�
   expect(rs[0]![0] + rs[0]![2]).toBeCloseTo(rs[2]![0] + rs[2]![2]);
   expect(rs[1]![0] + rs[1]![2]).toBeCloseTo(rs[3]![0] + rs[3]![2]);
   expect(rs[1]![0]).toBeGreaterThan(rs[0]![0] + rs[0]![2]);
+});
+
+test("contain 画像の札は縦横の余白を除いた画像の辺に付き、cover と寸法不明 URL は配置枠を使う", () => {
+  for (const [ratio, expected] of [[2, [0, 2, 4, 2]], [0.5, [1, 1, 2, 4]]] as const) {
+    for (const fit of ["contain", "cover"] as const) {
+      const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 100}" height="100"></svg>` }) }));
+      placeItems(sp, [{ type: "image", id: "image", src: "image.svg", fit, w: 4, h: 4, badge: "札" }], 0, 1, 4, 0.2, "body");
+      resolveElementBadges(sp);
+      const [x, y, w] = fit === "cover" ? [0, 1, 4] : expected;
+      const b = sp.badgeRects[0]![2];
+      expect(b[0] + b[2]).toBeCloseTo(x + w - 0.2);
+      expect(b[1] + b[3] / 2).toBeCloseTo(y);
+      expect(sp.ids.get("image")).toEqual([0, 1, 4, 4]);
+    }
+  }
+  const unknown = solve([{ ...image, x: 0, y: 0, w: 4, h: 4, badge: "札" }]);
+  expect(unknown.badgeRects[0]![2][1]).toBeCloseTo(1 - BADGE_H / 2);
+});
+
+test("spotlight の小さい余白でも親と子の札全体を明るく残す", () => {
+  for (const separate of [false, true]) for (const container of [false, true]) {
+    const card = { type: "card", id: "card", title: "案", badge: "推奨" };
+    const p = compileToSceneDetailed("/deck.json", { ...opts, files: {
+      "/deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: ["base.json", "spot.json"] }),
+      "/base.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題", body: [container ? { type: "stack", id: "parent", items: [card] } : card] }),
+      "/spot.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "spotlight", base: "base.json", focus: [container ? "parent" : "card"], margin: 0.02, separate }),
+    } });
+    const b = p.meta.resolved[1]!.els.find((c) => c.call === "text" && c.loc.endsWith(".badge"))! as Extract<DrawCall, {call: "text"}>;
+    for (const n of p.scene.pages[1]!.overlayNodes ?? []) if (n.kind === "shape")
+      expect(rectCross([b.x * 72, b.y * 72, b.w * 72, b.h * 72], [n.rect.x, n.rect.y, n.rect.w, n.rect.h])).toBe(false);
+  }
 });
 
 test("spotlight は親と札を組んでから覆いを重ねる", () => {

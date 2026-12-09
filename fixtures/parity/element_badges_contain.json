@@ -1,0 +1,14 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "page",
+  "title": "札は contain 画像の見える辺に付く",
+  "body": [
+    {
+      "type": "row",
+      "items": [
+        {"type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/wide.png", "h": 4, "badge": "横長"},
+        {"type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/tall.png", "h": 4, "badge": "縦長"}
+      ]
+    }
+  ]
+}

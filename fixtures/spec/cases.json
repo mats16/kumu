@@ -6,7 +6,7 @@
    "foo": 1
   },
   "ok": false,
-  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・source・factIds・speakerNotes・authorNotes・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・source・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -10853,7 +10853,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: 2）に並べる（grid は行ごとに高さをそろえる。slides-visual-024、deck-design）"
+   "[p1] spec.body[0]（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: 2）に並べる（grid は行ごとに高さをそろえる。unaligned-row）"
   ],
   "resolved": [
    {
@@ -11140,7 +11140,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す"
+   "[p1] spec.body[0]: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（square-box）。四角にする理由がなければ shape を外す"
   ],
   "resolved": [
    {

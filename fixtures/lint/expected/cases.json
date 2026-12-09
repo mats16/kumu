@@ -1,69 +1,69 @@
 {
  "pages": {
-  "json/emoji": [
+  "text/emoji": [
    4
   ],
-  "json/long-dash": [
+  "text/long-dash": [
    4
   ],
-  "json/leftover": [
+  "text/leftover": [
    1,
    1
   ],
-  "json/empty-phrase": [
+  "text/empty-phrase": [
    4
   ],
-  "json/ja-latin-space": [
+  "text/ja-latin-space": [
    4
   ],
-  "json/punct-space": [
+  "text/punct-space": [
    4
   ],
-  "json/confidential": [
+  "text/confidential": [
    0
   ],
-  "json/desu-masu": [
+  "text/desu-masu": [
    2,
    2
   ],
-  "json/head-period": [
+  "text/open-bracket": [
+   3
+  ],
+  "text/number-unit": [
+   3
+  ],
+  "structure/head-period": [
    1
   ],
-  "json/head-polite": [
+  "structure/head-polite": [
    2
   ],
-  "json/head-claims": [
+  "structure/head-claims": [
    0
   ],
-  "json/bullet-period": [
+  "structure/bullet-period": [
    2
   ],
-  "json/no-source": [
+  "structure/no-cover": [
    1
   ],
-  "json/source-link": [
-   2
-  ],
-  "json/feed-link": [
-   3
-  ],
-  "json/open-bracket": [
-   3
-  ],
-  "json/number-unit": [
-   3
-  ],
-  "json/font": [
-   4
-  ],
-  "json/mono-ja": [
-   4
-  ],
-  "json/no-cover": [
-   1
-  ],
-  "json/no-divider": [
+  "structure/no-divider": [
    0
+  ],
+  "ref/no-source": [
+   1
+  ],
+  "ref/source-link": [
+   2
+  ],
+  "ref/feed-link": [
+   3
+  ],
+  "layout/font": [
+   4
+  ],
+  "layout/mono-ja": [
+   4
   ],
   "layout/min-size": [
    5,
@@ -73,7 +73,7 @@
   "layout/copyright-size": [
    5
   ],
-  "layout/pad": [
+  "layout/box-padding": [
    5,
    6,
    10
@@ -84,7 +84,7 @@
   "layout/axis-near": [
    7
   ],
-  "layout/text-over": [
+  "layout/text-overlap": [
    8,
    9
   ],

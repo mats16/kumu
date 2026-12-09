@@ -341,7 +341,7 @@ async function renderEvaluatedPage(
   const resolved = resolveTextLayout(pageScene, new Faces(metrics));
   const deck = builtDeck(pageScene, prepared.meta, encodeGoogleSlides(resolved, { run: prepared.run, font: FONT, insertSoftBreaks: true }));
   const loaded: Loaded = { deck, pages: prepared.pages, theme: prepared.theme, requests: resolvedRequests(deck, prepared.pages) };
-  const allDiags = await sceneDiagnostics(loaded, metrics, opts.loadOpts.copyright ?? "", opts.today);
+  const { diagnostics: allDiags } = await sceneDiagnostics(loaded, metrics, opts.loadOpts.copyright ?? "", opts.today);
   const pageNo = pageIndex + 1;
   const pageDiags = allDiags.filter((d) => d.page === pageNo).map(toCompareDiag);
   const resolveImage: ResolveImage = await imageResolver({ ...resolved, pages: [resolved.pages[pageIndex]!] }, prepared.meta.fs);

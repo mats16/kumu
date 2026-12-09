@@ -31,7 +31,7 @@ export type ExpandContext = {
   };
   /** 直前の章の扉（最初の扉より前は null） */
   readonly chapter: Chapter | null;
-  /** 組むときの警告（json/build）に出す。場所は部品の場所を付ける */
+  /** 組むときの警告（build/warning）に出す。場所は部品の場所を付ける */
   warn(message: string): void;
 };
 
@@ -82,8 +82,8 @@ export type Composer = {
   page?: PageComposer;
 };
 
-/** quiet に書ける、組み込みの決まりの警告の ID（deck-design の決まり） */
-export const QUIET_RULES = ["slides-visual-018", "slides-visual-024"] as const;
+/** quiet に書ける、組み込みの決まりの警告の ID */
+export const QUIET_RULES = ["square-box", "unaligned-row"] as const;
 
 /** schema に書ける型の名前 → SPEC_TYPE の自己説明的な型名 */
 export const SCHEMA_TYPES = Object.freeze({

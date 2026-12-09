@@ -12,7 +12,7 @@ const raw = { colors: { ACCENT: "123ABC" }, font: "Noto Sans JP", cornerRadius: 
 const themeFile = (body: object = raw) => JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...body });
 const opts = { copyright: "", logWarnings: false };
 const files = { "/work/p.json": JSON.stringify(page), "/work/themes/acme.json": themeFile() };
-const warnings = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "json/build" && d.message.includes("内側のデッキ"));
+const warnings = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "build/warning" && d.message.includes("内側のデッキ"));
 
 for (const input of ["./themes/acme.json", "themes/acme.json", "../work/themes/acme.json", "/work/themes/acme.json"])
   test(`ブラウザーの files だけで ${input} のテーマを解き、stem を名前にする`, async () => {

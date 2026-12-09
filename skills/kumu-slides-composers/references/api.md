@@ -13,7 +13,7 @@
 defineComposer({
   name: "acme",                       // recorded on Google decks (appProperties kumu_slide_composer)
   extends: "sharp",                   // a built-in composer name ("default" | "sharp") or another Composer; omitted means "default"
-  quiet: ["slides-visual-024"],       // built-in warnings this composer reverses on purpose (parent's quiet is inherited)
+  quiet: ["unaligned-row"],           // built-in warnings this composer reverses on purpose (parent's quiet is inherited)
   components: {
     card: { expand: (e) => ({ fontSize: 12, ...e }) }, // override a default on top of sharp
     callout: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text, backgroundColor: "PANEL" }) satisfies BuiltinElementJson },
@@ -32,7 +32,7 @@ defineComposer({
 ## Built-in composers
 
 - `default` (the default when omitted): leaves every key as written.
-- `sharp`: fills `"shape": "rectangle"` on `card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, and `takeaway`; on body pages (`pageType === "page"`), defaults `kicker` to corner placement with the chapter number (`"00"` before the first divider or when its number is blank). Blank string kickers omit `text`; explicit structured `text`, `num`, or `placement: "title"` are preserved. On every page with `badges`, defaults `badgePlacement` to `"corner"`; silences `slides-visual-018`.
+- `sharp`: fills `"shape": "rectangle"` on `card`, `tag`, `stat`, `code`, `gantt`, filled `box`/`text`, `flow` nodes, and `takeaway`; on body pages (`pageType === "page"`), defaults `kicker` to corner placement with the chapter number (`"00"` before the first divider or when its number is blank). Blank string kickers omit `text`; explicit structured `text`, `num`, or `placement: "title"` are preserved. On every page with `badges`, defaults `badgePlacement` to `"corner"`; silences `square-box`.
 
 Built-in composers follow the same page-hash stability contract as `default`: because Google Slides stores only the composer's name (`kumu_slide_composer`), released built-in defaults are kept stable so existing decks do not rebuild unexpectedly.
 
@@ -118,13 +118,13 @@ Only these names are accepted; an unknown name stops with the nearest one.
 | `ctx.theme.colors` | color role → 6-digit hex without `#`. Read these values to choose a role (for example by brightness); returned JSON still uses role names, never these hex values. |
 | `ctx.chapter` | preceding divider `{ num, title }` or `null` before the first divider. On a divider itself, that divider. A `spotlight` inherits its `base` page's chapter if the base is in the deck, else `null`; it never advances the deck's chapter progression. A standalone page has no preceding divider. |
 | `ctx.pageType` | (`PageExpandContext` only) `"page" | "cover" | "divider" | "blank"` |
-| `ctx.warn(message)` | a build warning (`json/build`) prefixed with the element or page location |
+| `ctx.warn(message)` | a build warning (`build/warning`) prefixed with the element or page location |
 
 There is no function to measure or place: write what you want as the returned JSON.
 
 ## `quiet`
 
-`QUIET_RULES` lists the ids that can be silenced: `slides-visual-018` (a filled box made square) and `slides-visual-024` (stacks of the same shape whose rows do not line up). Other warnings and lint findings stay. A composer inherits all `quiet` ids from the composer in `extends`.
+`QUIET_RULES` lists the ids that can be silenced: `square-box` (a filled box made square) and `unaligned-row` (stacks of the same shape whose rows do not line up). Other warnings and lint findings stay. A composer inherits all `quiet` ids from the composer in `extends`.
 
 ## Errors
 

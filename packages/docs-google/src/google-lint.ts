@@ -34,7 +34,7 @@ function googleInput(doc: J, o: LintOptions) {
   const width = pw - ["Left", "Right"].reduce((a, s) => a + (ds[`margin${s}`]?.magnitude ?? 72), 0);
   const a4 = Math.abs(pw - 595.28) <= 1 && Math.abs(ph - 841.89) <= 1;
   const themed = !a4 && (o.themePages ?? []).some(([w, h]) => Math.abs(pw - w) <= 1 && Math.abs(ph - h) <= 1);
-  if (!a4 && !themed) hit("doc/not-a4", `用紙 ${f0(pw)} × ${f0(ph)}pt（A4 は 595 × 842。テーマの用紙はテーマのファイルの page）。組み直す`);
+  if (!a4 && !themed) hit("layout/not-a4", `用紙 ${f0(pw)} × ${f0(ph)}pt（A4 は 595 × 842。テーマの用紙はテーマのファイルの page）。組み直す`);
 
 
   const images: Record<string, J> = Object.fromEntries(Object.entries(doc.inlineObjects ?? {}).map(([k, v]: [string, any]) => [k, v.inlineObjectProperties.embeddedObject]));
@@ -44,9 +44,9 @@ function googleInput(doc: J, o: LintOptions) {
     for (const x of rs) {
       const st = x.textStyle ?? {}, t = x.content.trim();
       const f: string = eff(p, st, "weightedFontFamily").fontFamily ?? "", size: number = eff(p, st, "fontSize").magnitude ?? 11;
-      if (f === mono && new RegExp(`[${JA}]`, "u").test(t)) hit("doc/mono-ja", `${where}: 「${cut(t, 20)}」`);
-      else if (f !== font && f !== mono) hit("doc/font", `${where}: ${f || "（既定）"}「${cut(t, 20)}」`);
-      if (size < DOC_MIN_PT) hit("doc/min-size", `${where}: ${size}pt「${cut(t, 20)}」`);
+      if (f === mono && new RegExp(`[${JA}]`, "u").test(t)) hit("layout/mono-ja", `${where}: 「${cut(t, 20)}」`);
+      else if (f !== font && f !== mono) hit("layout/font", `${where}: ${f || "（既定）"}「${cut(t, 20)}」`);
+      if (size < DOC_MIN_PT) hit("layout/min-size", `${where}: ${size}pt「${cut(t, 20)}」`);
     }
     const img = (p.elements ?? []).find((x: J) => x.inlineObjectElement)?.inlineObjectElement;
     const next = raw[k + 1]?.[1];

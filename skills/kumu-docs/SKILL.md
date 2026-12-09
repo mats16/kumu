@@ -80,6 +80,7 @@ Replace the `[ ]` tags and the `> <担当: …>` notes with content; `check --te
 
 ```sh
 kumu lint doc.json --brief
+kumu lint doc.json --no-suppress --brief
 kumu render doc.json --out preview --changed
 kumu html doc.json --out viewer
 kumu serve doc.json --no-open
@@ -93,7 +94,7 @@ Offline `lint` does not start Mermaid CLI. A missing cached diagram produces a w
 
 This creates files in Drive and rewrites documents. Ask the following and wait for answers before running anything: the Drive folder (URL or ID), the document name (`YYYYMMDD_name`; it stops if the name does not start with a date), and the copyright notice. When rebuilding an existing document, confirm which document will be rewritten.
 
-Before `new`, set the manifest `name` to the approved Drive title, preserving any confidentiality suffix after `｜` (for example, `name: 20261204_データ基盤の見直し｜Internal Only` for the Drive title `20261204_データ基盤の見直し`). `check` compares the source only when the Drive title contains the part of `name` before `｜`.
+Before `new`, set the manifest `name` to the approved Drive title, preserving any confidentiality suffix after `｜` (for example, `name: 20261204_データ基盤の見直し｜Internal Only` for the Drive title `20261204_データ基盤の見直し`). `check` applies the local manifest (source comparisons, template settings, and `suppress`) only when the Drive title contains the part of `name` before `｜`.
 
 ```sh
 kumu new <Drive folder> 20261204_データ基盤の見直し doc.json --copyright "…"   # first build. Prints {"documentId", "url", …}

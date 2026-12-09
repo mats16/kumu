@@ -3,7 +3,7 @@
 import { compileDeck as compileDeckCore, type CompileOptions, type CompileResult, type DeckInput } from "@kumu/slides-core/compile-deck";
 import { nodeFs } from "@kumu/core/fs-node";
 
-export { memoryFs, overlayFs, SCENE_FORMAT, trackingFs, type CompileOptions, type CompileResult, type DeckInput, type SceneDeck, type SceneDiagnostic, type VirtualFS } from "@kumu/slides-core/compile-deck";
+export { memoryFs, overlayFs, SCENE_FORMAT, trackingFs, type CompileOptions, type CompileResult, type DeckInput, type SceneDeck, type SceneDiagnostic, type SceneSuppressedDiagnostic, type VirtualFS } from "@kumu/slides-core/compile-deck";
 export { nodeFs } from "@kumu/core/fs-node";
 export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "@kumu/slides-core/composer";
 export { createRenderer, type Renderer, type RendererOptions, type RenderedPage, type ResolveIcon, type ResolveImage } from "@kumu/slides-render/renderer";

@@ -31,7 +31,7 @@ import {
   specPlain, tableGrid, tableH, textEnvelope, textFrame, type Cell,
 } from "../measure.ts";
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
-import type { ResolvedPage, SpecDeck, SpecSources } from "../spec/files.ts";
+import type { DeckSuppressionItem, ResolvedPage, SpecDeck, SpecSources } from "../spec/files.ts";
 import { draw, type ArrowOptions, type BoxOptions, type CardOptions, type CodeOptions, type DrawCall, type IconOptions, type ImageOptions, type LabelOptions, type NumOptions, type TableOptions, type TextOptions } from "../spec/draw.ts";
 import { rectCross, type Rect } from "../spec/geometry.ts";
 import { imageRatio } from "../spec/image-meta.ts";
@@ -60,7 +60,7 @@ export type TextSource = {
 export type SceneMeta = Readonly<Pick<SceneBuilder,
   "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageLayouts" | "pageBackgrounds"
   | "textBounds" | "readFiles" | "resolved" | "specSources" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources"
->> & { readonly referenceMeta?: DeckReferenceMeta };
+>> & { readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
   const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds, textSources } = b;
@@ -877,7 +877,7 @@ export class SceneBuilder implements SpecDeck {
     for (const p of pages) for (const ns of [p.backgroundNodes, p.nodes, p.overlayNodes]) validateLinks(ns ?? [], p.origin);
 
     const diagnostics: SceneDiagnostic[] = this.warningSources.map((w) => ({
-      rule: "json/build",
+      rule: "build/warning",
       layer: "json",
       severity: "warn",
       page: w.page,

@@ -62,21 +62,21 @@ test("外部台帳を VirtualFS だけで共有し依存ファイルを記録す
 test("非表示と社外可否で no-source と internal-source を判定する", async () => {
   for (const external of [false, true]) {
     const { ds } = await check(page({ source: [{ id: "S2", hidden: true }], factIds: ["F1"] }), deck({ external }));
-    expect(ds.some((d) => d.rule === "json/no-source")).toBe(external);
-    expect(ds.some((d) => d.rule === "json/internal-source")).toBe(false);
+    expect(ds.some((d) => d.rule === "ref/no-source")).toBe(external);
+    expect(ds.some((d) => d.rule === "ref/internal-source")).toBe(false);
   }
   for (const externalValue of [false, undefined]) {
     const { ds } = await check(page({ source: ["S2"] }), deck({ external: true, references: { ...refs, S2: { title: "社内", ...(externalValue === undefined ? {} : { external: externalValue }) } } }));
-    expect(ds.find((d) => d.rule === "json/internal-source")?.severity).toBe("error");
+    expect(ds.find((d) => d.rule === "ref/internal-source")?.severity).toBe("error");
   }
 });
 test("事実照合はページの閉包に絞り、factIds 省略時は全台帳に戻る。HTML も同じ診断を返す", async () => {
   const { l, ds } = await check(page({ factIds: ["F1"], source: ["S1"], body: [{ type: "text", text: "6倍" }] }));
-  expect(ds.some((d) => d.rule === "json/unbacked-number")).toBe(true);
-  expect((await sceneDiagnostics(l, [], "")).some((d) => d.rule === "json/unbacked-number")).toBe(true);
+  expect(ds.some((d) => d.rule === "ref/unbacked-number")).toBe(true);
+  expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.rule === "ref/unbacked-number")).toBe(true);
   const fallback = await check(page({ source: ["S1"], body: [{ type: "text", text: "6倍" }] }));
-  expect(fallback.ds.some((d) => d.rule === "json/unbacked-number")).toBe(false);
-  expect((await lint(presentationOf(l))).some((d) => d.rule === "json/unbacked-number")).toBe(false);
+  expect(fallback.ds.some((d) => d.rule === "ref/unbacked-number")).toBe(false);
+  expect((await lint(presentationOf(l))).some((d) => d.rule === "ref/unbacked-number")).toBe(false);
 });
 
 test("spotlight は元ページの参照と事実を引き継ぐ", () => {
@@ -93,7 +93,7 @@ test("Google の並べ替え後も対応する手元ページの事実だけを�
   const names = Object.fromEntries(Object.entries(l.deck.pageNames).map(([name, id]) => [id, name]));
   const google = { ...local, slides: [...local.slides].reverse().map((p: any, i: number) => ({ ...p, objectId: `google_${i}k${pageKey(names[p.objectId]!)}h${hashes[p.objectId]}` })) };
   const ds = await lint(google, { local: { deck: local, hashes: pagesOf(l.deck, l.requests)[1], pageNames: l.deck.pageNames }, referenceMeta: l.deck.referenceMeta });
-  expect(ds.filter((d) => d.rule === "json/unbacked-number").map((d) => d.page)).toEqual([2]);
+  expect(ds.filter((d) => d.rule === "ref/unbacked-number").map((d) => d.page)).toEqual([2]);
 });
 
 
@@ -109,12 +109,12 @@ test("Google 側で出典行を消した場合は、手元の可視宣言で no-
     const slide = saved.slides[0]!;
     slide.objectId += `h${hashes[slide.objectId]}`;
     const opts = { referenceMeta: l.deck.referenceMeta, local: { deck: local, hashes, pageNames: l.deck.pageNames } };
-    expect((await lint(saved, opts)).some((d) => d.rule === "json/no-source")).toBe(hidden && external);
+    expect((await lint(saved, opts)).some((d) => d.rule === "ref/no-source")).toBe(hidden && external);
     const before = slide.pageElements.length;
     slide.pageElements = slide.pageElements.filter((e: any) => !JSON.stringify(e.shape?.text ?? {}).includes("出典"));
     expect(before - slide.pageElements.length).toBe(hidden ? 0 : 1);
-    expect((await lint(saved, opts)).some((d) => d.rule === "json/no-source")).toBe(!hidden || external);
-    expect((await lint(saved)).some((d) => d.rule === "json/no-source")).toBe(true);
+    expect((await lint(saved, opts)).some((d) => d.rule === "ref/no-source")).toBe(!hidden || external);
+    expect((await lint(saved)).some((d) => d.rule === "ref/no-source")).toBe(true);
   }
 });
 
@@ -131,12 +131,12 @@ test("社外向けの親は子の台帳形式・明示 false にかかわらず�
     } });
     const effective = external || childExternal === true;
     const ds = await lint(presentationOf(l), { referenceMeta: l.deck.referenceMeta });
-    expect(ds.some((d) => d.page === 1 && d.rule === "json/internal-source")).toBe(effective && !hidden);
-    expect(ds.some((d) => d.page === 1 && d.rule === "json/no-source")).toBe(effective && hidden);
+    expect(ds.some((d) => d.page === 1 && d.rule === "ref/internal-source")).toBe(effective && !hidden);
+    expect(ds.some((d) => d.page === 1 && d.rule === "ref/no-source")).toBe(effective && hidden);
     const [nested, sibling] = Object.values(l.deck.referenceMeta!);
     expect(nested?.scope.references.S1?.title).toBe("内部の子資料");
     expect(sibling?.scope.external).toBe(external);
-    expect((await sceneDiagnostics(l, [], "")).some((d) => d.page === 1 && d.rule === "json/internal-source")).toBe(effective && !hidden);
+    expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.page === 1 && d.rule === "ref/internal-source")).toBe(effective && !hidden);
   }
 });
 
@@ -146,8 +146,8 @@ test("引用の題名・補足・複数段落は事実照合から除き、同�
     const hasBodyNumbers = body.includes("$50M");
     const local = presentationOf(l), hashes = pagesOf(l.deck, l.requests)[1];
     const options = { referenceMeta: l.deck.referenceMeta, local: { deck: local, hashes, pageNames: l.deck.pageNames } };
-    expect((await lint(local, { referenceMeta: l.deck.referenceMeta })).some((d) => d.rule === "json/unbacked-number")).toBe(hasBodyNumbers);
-    expect((await sceneDiagnostics(l, [], "")).some((d) => d.rule === "json/unbacked-number")).toBe(hasBodyNumbers);
+    expect((await lint(local, { referenceMeta: l.deck.referenceMeta })).some((d) => d.rule === "ref/unbacked-number")).toBe(hasBodyNumbers);
+    expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.rule === "ref/unbacked-number")).toBe(hasBodyNumbers);
     const run = /^(.*)_\d+$/.exec(local.slides[0]!.objectId)![1]!;
     const saved = JSON.parse(JSON.stringify(local).replaceAll(`${run}_`, "saved_")), slide = saved.slides[0]!;
     slide.objectId += `h${hashes[local.slides[0]!.objectId]}`;
@@ -156,6 +156,6 @@ test("引用の題名・補足・複数段落は事実照合から除き、同�
     for (const e of slide.pageElements) if (ids.includes(e.objectId)) {
       for (const t of e.shape.text.textElements) if (t.textRun) t.textRun.content = t.textRun.content.replace("出典:", "資料:");
     }
-    expect((await lint(saved, options)).some((d) => d.rule === "json/unbacked-number")).toBe(hasBodyNumbers);
+    expect((await lint(saved, options)).some((d) => d.rule === "ref/unbacked-number")).toBe(hasBodyNumbers);
   }
 });

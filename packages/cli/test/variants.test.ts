@@ -103,6 +103,22 @@ test("variants で決定論的比較 HTML と manifest を生成し、--apply �
     .rejects.toThrow("外部で変更された");
 }));
 
+test("比較の lint 件数はデッキの理由付き suppress を適用する", () => withTmp(async (dir) => {
+  const { deck, p1 } = writeSampleDeck(dir);
+  const page = JSON.parse(readFileSync(p1, "utf8"));
+  page.body = [{ type: "text", text: "AIエージェントで運用する" }];
+  writeFileSync(p1, JSON.stringify(page));
+  const opts = { copyright: "© Example" };
+  const evaluate = () => evaluateVariants(deck, inspectTarget(deck, p1, "/body/0", prepareDeck(deck, opts), 1),
+    [{ label: "別案", value: { type: "text", text: "AIエージェントで構築する" } }], { loadOpts: opts });
+  expect((await evaluate()).original.diagnostics.some((d) => d.rule === "text/ja-latin-space")).toBe(true);
+  page.suppress = [{ rule: "text/ja-latin-space", reason: "製品名の公式表記" }];
+  writeFileSync(p1, JSON.stringify(page));
+  const suppressed = await evaluate();
+  expect(suppressed.original.diagnostics.some((d) => d.rule === "text/ja-latin-space")).toBe(false);
+  expect(suppressed.variants[0]!.diagnostics.some((d) => d.rule === "text/ja-latin-space")).toBe(false);
+}));
+
 test("--candidates の一部失敗は rejected に記録し、テーマファイルの書き換えは拒否する", () => withTmp(async (dir) => {
   const { deck, theme } = writeSampleDeck(dir);
   const cands = join(dir, "cands.json");

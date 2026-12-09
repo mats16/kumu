@@ -19,14 +19,14 @@ test("CLI の社外指定・環境変数と HTML の新規診断が届く", asyn
   try {
     const normal = await run(["lint", file]);
     expect(normal.code, normal.stderr).toBe(0);
-    expect(normal.stdout).not.toContain('"json/internal-source"');
+    expect(normal.stdout).not.toContain('"ref/internal-source"');
     for (const [args, env] of [[["--external"], ""], [[], "true"]] as const) {
       const result = await run(["lint", file, ...args], env);
       expect(result.code, result.stderr).toBe(1);
-      expect(result.stdout).toContain('"json/internal-source"');
+      expect(result.stdout).toContain('"ref/internal-source"');
     }
     const out = join(dir, "html"), html = await run(["html", file, "--out", out]);
     expect(html.code, html.stderr).toBe(0);
-    expect(readFileSync(join(out, "index.html"), "utf8")).toContain("json/weak-source");
+    expect(readFileSync(join(out, "index.html"), "utf8")).toContain("ref/weak-source");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);

@@ -15,7 +15,9 @@ export function compileDocument(path: string, options: CompileDocumentOptions = 
   const theme = options.applyTheme === false ? defaultTheme() : themeNamed(themeName, themeIndex(options.themeFiles ?? []), fs);
   const d = new Doc(meta.name, { ...options, fs, theme, base, lang: options.lang ?? meta.lang });
   d.themeName = themeName;
-  d.meta = Object.fromEntries(Object.entries(meta).filter(([k, v]) => !["body", "cover"].includes(k) && (typeof v === "string" || Array.isArray(v)))) as Doc["meta"];
+  d.meta = Object.fromEntries(Object.entries(meta).filter(([k, v]) => !["body", "cover", "suppress"].includes(k) && (typeof v === "string" || Array.isArray(v)))) as Doc["meta"];
+  if (meta.suppress) d.suppress = meta.suppress;
+  d.manifestFile = path;
   d.origin = { file: path, pointer: "/cover" };
   if (meta.cover) d.cover(meta.cover.lines, meta.cover.left ?? null, meta.cover.logo ?? options.logo ?? null);
   if (meta.title) { d.origin = { file: path, pointer: "/title" }; d.title(meta.title, meta.subtitle); }

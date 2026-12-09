@@ -322,8 +322,8 @@ export class SpecPage {
         this.warn(`${loc}（${kind}）: h ${show(v.h)} in では中身が収まらない見込み（中身に要る高さ ${fixed(need)} in。h を省くと ${fixed(full)} in）。h を外すか、文字を短くする`);
       }
     }
-    if (v.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("slides-visual-018"))
-      this.warn(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（slides-visual-018、deck-design）。四角にする理由がなければ shape を外す`);
+    if (v.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("square-box"))
+      this.warn(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（square-box）。四角にする理由がなければ shape を外す`);
     switch (kind) {
       case "text": case "tag": return placeText(this, e, x, y, w, h, loc);
       case "card": return placeCard(this, e, x, y, w, h, loc);

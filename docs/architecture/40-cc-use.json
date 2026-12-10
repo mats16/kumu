@@ -44,10 +44,5 @@
    ]
   }
  ],
- "source": [
-  {
-   "id": "S13",
-   "note": "What composers cannot do"
-  }
- ]
+ "source": "[composer の API の「How components.*.expand(e, ctx) runs」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)（What composers cannot do）"
 }

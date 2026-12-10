@@ -46,10 +46,5 @@
    "text": "highlight を書いた棒だけが強調の色になり、ほかの棒は灰色になる。series で系列を、lineChart で折れ線を足せる"
   }
  ],
- "source": [
-  {
-   "id": "S2",
-   "note": "Google に改行を渡す・2026-12-05 に測った値"
-  }
- ]
+ "source": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（Google に改行を渡す・2026-12-05 に測った値）"
 }

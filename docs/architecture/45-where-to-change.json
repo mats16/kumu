@@ -8,9 +8,4 @@
     {"type": "card", "num": 2, "title": "テーマ", "text": "ブランドが変われば変わるもの。色・書体・版面・角丸の半径・ロゴ"},
     {"type": "card", "num": 3, "title": "composer", "text": "同じブランドの中で変わる組み方。いつも四角い箱、会社の callout、黙らせる lint"},
     {"type": "card", "num": 4, "title": "kumu 本体", "text": "JSON で言えないこと。新しい線の種類、幅で変わる組み方（layout）、Google との描き方の差（renderer・encoder）"}]}],
- "source": [
-  {
-   "id": "S12",
-   "note": "Theme vs. composer"
-  }
- ]}
+ "source": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)（Theme vs. composer）"}

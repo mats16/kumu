@@ -98,19 +98,29 @@ skips these rules.
 
 | Rule | Severity | Meaning and repair |
 |---|---|---|
-| `ref/internal-source` | error | External-facing material visibly cites a source whose `external` is false or omitted. Choose a shareable source or hide the entry. |
+| `ref/nonpublic-source` | error | External-facing material links (source line or body) to the HTTP(S) `location` of a source whose `public` is false or omitted. Link a public source instead, or remove the link. |
 | `ref/unbacked-number` | warn | A statistical number in non-code content (excluding rendered citations) is absent from the applicable facts' `claim` fields. Register the claim and associate the page with its facts. Matching normalizes NFKC, valid thousands separators, and trailing fractional zeros; it does not accept approximate values. |
-| `ref/missing-fact-source` | warn | A fact in `factIds` has backing sources but none is associated with the page. Add at least one representative source per fact, visibly or hidden. For external-facing material only explicitly shareable backing sources count. A markup-string `source` skips this association check. |
-| `ref/weak-source` | warn | A dependent product fact (`availability`, `number`, `name`) has only `article`, `meeting`, `chat`, or `oral` sources. Add official information or primary data. An omitted source category is not treated as weak. |
-| `ref/unverified-fact` | warn | A dependent fact is `unverified`, including omitted status. Check it against its sources and update `status`. |
-| `ref/sourceless-fact` | warn | A dependent non-hypothesis fact has neither `sources` nor `derivedFrom`. Add backing or identify it as a hypothesis. |
-| `ref/stale-source` | warn | A source for a dependent `availability` or `number` fact changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
+| `ref/weak-source` | warn | A product fact in `factIds` (`availability`, `number`, `name`) has only `article`, `meeting`, `chat`, or `oral` sources in `basis.refs`. Add official information or primary data. An omitted source category is not treated as weak. |
+| `ref/unverified-fact` | warn | A non-hypothesis fact in `factIds` is `unverified`, including omitted status. Check it against its sources and update `status`. |
+| `ref/sourceless-fact` | warn | A non-hypothesis fact in `factIds` has no `basis`. Add `basis.refs` or identify it as a hypothesis. |
+| `ref/stale-source` | warn | A source in `basis.refs` of an `availability` or `number` fact in `factIds` changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
 
-The last five rules require page `factIds` and consider its derivation closure;
-they do not audit unused ledger facts. Multiple findings of the same rule are
-aggregated per page. Source associations do not require showing every backing
-source. External-facing pages with numbers and no visible source still receive
-`ref/no-source`, including pages backed only by internal or hidden sources.
+Saved Google pages without a unique local match still have their links checked
+against all supplied page ledgers. They receive no fact checks, since their
+`factIds` cannot be attributed to a local page.
+
+In a deck lint the last four rules require page `factIds` and check exactly
+those facts; they do not audit unused ledger facts. `kumu lint
+references.json` lints a ledger file on its own: it validates the file (exit 2
+with the place to fix) and reports `ref/weak-source`, `ref/unverified-fact`,
+`ref/sourceless-fact` and `ref/stale-source` for every fact, used by a page or
+not, one finding per fact and rule, as whole-file findings (`page: 0`, shown as
+`ledger` in `--brief`) with `where` set to `<file>.facts.<ID>`. It accepts `--brief`; the deck options
+(`--presentation`, `--pages`, `--external`, `--no-suppress`) stop it, and the
+page rules need a deck. In a deck lint, multiple findings of the same rule are
+aggregated per page. What the source line says is the page's choice: no rule
+requires it to name a fact's sources, but a page with numbers and no source line
+receives `ref/no-source`.
 
 CLI `lint`, `html`, and `serve` supply the current local date for the 14-day
 check. Library HTML generation omits that elapsed-time check, keeping the same

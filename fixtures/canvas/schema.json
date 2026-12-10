@@ -3511,44 +3511,8 @@
      "description": "ページの下の濃い帯に書く結論（\"文字\" か {\"text\": 結論, \"subtitle\": 補足, \"shape\": \"rectangle\"・\"round-rectangle\"}）"
     },
     "source": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "array",
-       "minItems": 1,
-       "items": {
-        "anyOf": [
-         {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
-         },
-         {
-          "type": "object",
-          "required": [
-           "id"
-          ],
-          "properties": {
-           "id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
-           },
-           "note": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
-           },
-           "hidden": {
-            "type": "boolean"
-           }
-          },
-          "additionalProperties": false
-         }
-        ]
-       }
-      }
-     ]
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
     },
     "factIds": {
      "type": "array",
@@ -3557,7 +3521,7 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
      },
      "minItems": 1,
-     "description": "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）"
+     "description": "このページの事実 ID（指定した事実だけを点検する。可視出典は自動で増やさない）"
     },
     "speakerNotes": {
      "type": "string"
@@ -4221,44 +4185,8 @@
      }
     },
     "source": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "array",
-       "minItems": 1,
-       "items": {
-        "anyOf": [
-         {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
-         },
-         {
-          "type": "object",
-          "required": [
-           "id"
-          ],
-          "properties": {
-           "id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
-           },
-           "note": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
-           },
-           "hidden": {
-            "type": "boolean"
-           }
-          },
-          "additionalProperties": false
-         }
-        ]
-       }
-      }
-     ]
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
     },
     "factIds": {
      "type": "array",
@@ -4267,7 +4195,7 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
      },
      "minItems": 1,
-     "description": "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）"
+     "description": "このページの事実 ID（指定した事実だけを点検する。可視出典は自動で増やさない）"
     },
     "speakerNotes": {
      "type": "string"
@@ -4520,10 +4448,14 @@
         "minLength": 1,
         "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
        },
-       "url": {
+       "location": {
         "type": "string",
-        "format": "uri",
-        "pattern": "^https?://"
+        "minLength": 1,
+        "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+       },
+       "note": {
+        "type": "string",
+        "minLength": 1
        },
        "category": {
         "enum": [
@@ -4536,7 +4468,7 @@
          "oral"
         ]
        },
-       "external": {
+       "public": {
         "type": "boolean"
        },
        "checkedAt": {
@@ -4578,21 +4510,26 @@
          "hypothesis"
         ]
        },
-       "sources": {
-        "type": "array",
-        "items": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+       "basis": {
+        "type": "object",
+        "required": [
+         "refs"
+        ],
+        "properties": {
+         "refs": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "minItems": 1
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1
+         }
         },
-        "minItems": 1
-       },
-       "derivedFrom": {
-        "type": "array",
-        "items": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
-        },
-        "minItems": 1
+        "additionalProperties": false
        },
        "status": {
         "enum": [
@@ -5138,7 +5075,6 @@
        "structure/no-divider",
        "structure/short-chapter",
        "ref/unbacked-number",
-       "ref/missing-fact-source",
        "ref/weak-source",
        "ref/unverified-fact",
        "ref/sourceless-fact",

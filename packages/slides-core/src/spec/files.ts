@@ -272,7 +272,7 @@ type PreparedContent = { items: Obj[]; origins: Origins };
 type PrepareContent = (items: unknown[], where: string, chapter: Chapter | null) => PreparedContent;
 
 /** 1 ページを解いて d に組み、ページの ID を返す。 */
-export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent: PrepareContent | undefined, spot: Spot | undefined, chapter: Chapter | null, env: SpecEnv, sourceParts?: Part[]): string {
+export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, name: string | null = null, composer: { origins: Origins; quiet: ReadonlySet<string> } | null = null, prepareContent: PrepareContent | undefined, spot: Spot | undefined, chapter: Chapter | null, env: SpecEnv): string {
   const pageOrigin = getOrigin(p);
   const pageAt = (...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((o, k) => o && childOrigin(o, k), pageOrigin);
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
@@ -322,7 +322,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const band = p.takeaway ?? null;
   const b: Obj | null = typeof band === "string" ? { text: band } : band;
   const body = lay.body ?? BUILTIN.page!.body!, srcY = (lay.source ?? BUILTIN.page!.source!).y;
-  const hasSource = sourceParts ? sourceParts.length > 0 : !!p.source;
+  const hasSource = !!p.source;
   const srcLimit = hasSource ? srcY - 0.08 : Infinity;
   const bandLimit = band ? body.bottom - bandH(b!.text, b!.subtitle ?? null, body.w, env.theme.metrics) - 0.2 : Infinity;
   const limit = Math.min(body.bottom, srcLimit, bandLimit);
@@ -373,7 +373,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   if (hasSource) {
     d.at = `${loc}.source`;
     d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "source") : undefined;
-    d.source(sid, sourceParts ?? specMd(src, MUTED, `${loc}.source`)); // 足した先頭も含める
+    d.source(sid, specMd(src, MUTED, `${loc}.source`)); // 足した先頭も含める
     d.currentOrigin = undefined;
   }
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
@@ -593,7 +593,7 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
       try {
         // 組版は card の items などを内部形へ変えるので、準備した入力を保つ。
         const resolved = resolveReferences(p, scope);
-        const sid = specPage(d, cloneWithOrigins(p), base, loc, name, origins ? { origins, quiet: composer.quiet } : composer.quiet.size ? { origins: new Origins(), quiet: composer.quiet } : null, prepareContent, spot, page.chapter, env, resolved.parts);
+        const sid = specPage(d, cloneWithOrigins(p), base, loc, name, origins ? { origins, quiet: composer.quiet } : composer.quiet.size ? { origins: new Origins(), quiet: composer.quiet } : null, prepareContent, spot, page.chapter, env);
         if (resolved.meta) referenceMeta[sid] = resolved.meta;
         for (const w of resolved.warnings) d.warn(w.message, null, undefined, w.origin);
         pageSources[sid] = sources;

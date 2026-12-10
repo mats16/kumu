@@ -5,11 +5,14 @@ import { nearKey, s, validateObject, type SchemaType, type ObjectFields } from "
 
 export const REFERENCE_CATEGORIES = ["official", "article", "internal", "meeting", "chat", "data", "oral"] as const;
 export const FACT_CATEGORIES = ["availability", "computed", "number", "customer", "name", "hypothesis"] as const;
-export type Reference = { title: string; url?: string; category?: typeof REFERENCE_CATEGORIES[number]; external?: boolean; checkedAt?: string; updatedAt?: string };
-export type Fact = { claim: string; category: typeof FACT_CATEGORIES[number]; sources?: string[]; derivedFrom?: string[]; status?: "unverified" | "checked" | "verified" };
+/** public は「公開されていて、誰に見せてもよい」。省略は false と同じ */
+export type Reference = { title: string; location?: string; note?: string; category?: typeof REFERENCE_CATEGORIES[number]; public?: boolean; checkedAt?: string; updatedAt?: string };
+/** basis.refs は根拠の出典 ID。計算の事実も、元の値が頼る出典を直接並べ、計算は basis.note に書く（事実から事実はたどらない） */
+export type Basis = { refs: string[]; note?: string };
+export type Fact = { claim: string; category: typeof FACT_CATEGORIES[number]; basis?: Basis; status?: "unverified" | "checked" | "verified" };
 export type ReferenceScope = { references: Record<string, Reference>; facts?: Record<string, Fact> };
-export type SourceRef = string | { id: string; note?: string; hidden?: boolean };
-export type PageReferenceMeta = { scope: ReferenceScope; source: "text" | "refs" | "none"; refs: { id: string; hidden: boolean }[]; factIds?: string[]; sourceIds?: string[]; origin?: SourceOrigin };
+/** ページと台帳のつながりは factIds だけ。画面に何と書くかはページの source（記法）が決める。sourceIds は描いた出典行の要素 */
+export type PageReferenceMeta = { scope: ReferenceScope; factIds?: string[]; sourceIds?: string[]; origin?: SourceOrigin };
 export type DeckReferenceMeta = Record<string, PageReferenceMeta>;
 const dict = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 export const ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -19,16 +22,23 @@ const oneLine = s.custom<string>("oneLine", "空でない 1 行の文字列", (v
 const date = s.custom<string>("date", "実在する YYYY-MM-DD の日付", validDate, () => ({ type: "string", format: "date" }));
 const id = s.custom<string>("referenceId", "英数字で始まる ID（英数字・_・-）", (v): v is string => typeof v === "string" && ID.test(v), () => ({ type: "string", pattern: ID.source }));
 export const referenceIds = s.array(id, { min: 1 });
-const url = s.custom<string>("httpUrl", "http:// または https:// の URL", (v): v is string => { try { return typeof v === "string" && /^https?:\/\//.test(v) && ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; } }, () => ({ type: "string", format: "uri", pattern: "^https?://" }));
-const referenceNeed = { title: oneLine }, referenceOpt = { url, category: s.enum(REFERENCE_CATEGORIES), external: s.boolean(), checkedAt: date, updatedAt: date };
-const factNeed = { claim: s.nonEmptyString(), category: s.enum(FACT_CATEGORIES) }, factOpt = { sources: referenceIds, derivedFrom: referenceIds, status: s.enum(["unverified", "checked", "verified"] as const) };
-const sourceNeed = { id }, sourceOpt = { note: oneLine, hidden: s.boolean() };
+const HTTP = /^https?:\/\//i;
+/** ページのリンクになり得る location（読み手が開けるのは http(s) だけ）。社外向けの点検でページのリンクと突き合わせる */
+export const linkOf = (r: Reference): string | undefined => r.location && HTTP.test(r.location) ? r.location : undefined;
+// http(s) は書き損じ（https:example.com）を止めるため URL として読めるかも見る
+const location = s.custom<string>("location", "出典を確かめに開く 1 行の場所（http(s) の URL・アプリのリンク・ファイルのパス・誰がいつ言ったか）。http(s) なら正しい URL", (v): v is string => {
+  if (!oneLine.check(v)) return false;
+  if (!/^https?:/i.test(v)) return true;
+  try { return HTTP.test(v) && ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; }
+}, () => ({ type: "string", minLength: 1, pattern: "^[^\\r\\n\\u000b\\u2028\\u2029]+$" }));
+const referenceNeed = { title: oneLine }, referenceOpt = { location, note: s.nonEmptyString(), category: s.enum(REFERENCE_CATEGORIES), public: s.boolean(), checkedAt: date, updatedAt: date };
+const basisNeed = { refs: referenceIds }, basisOpt = { note: s.nonEmptyString() };
 const objectSchema = (need: ObjectFields, opt: ObjectFields) => ({ type: "object", required: Object.keys(need), properties: Object.fromEntries(Object.entries({ ...need, ...opt }).map(([k, t]) => [k, t.jsonSchema?.() ?? {}])), additionalProperties: false });
 const mapType = <T>(name: string, need: ObjectFields, opt: ObjectFields): SchemaType<Record<string, T>> => s.custom(name, "ID をキーにした定義マップ", (v): v is Record<string, T> => dict(v), () => ({ type: "object", propertyNames: { pattern: ID.source }, additionalProperties: objectSchema(need, opt) }));
+const basis = s.custom<Basis>("basis", "{ refs: [出典 ID, …], note?: 根拠をどう読んだか }", (v): v is Basis => dict(v), () => objectSchema(basisNeed, basisOpt));
+const factNeed = { claim: s.nonEmptyString(), category: s.enum(FACT_CATEGORIES) }, factOpt = { basis, status: s.enum(["unverified", "checked", "verified"] as const) };
 export const referencesType = mapType<Reference>("references", referenceNeed, referenceOpt);
 export const factsType = mapType<Fact>("facts", factNeed, factOpt);
-export const sourceType = s.custom<string | SourceRef[]>("source", "記法文字列か 1 件以上の出典 ID／{ id, note?, hidden? } の配列", (v): v is string | SourceRef[] => typeof v === "string" || Array.isArray(v) && v.length > 0, () => ({ anyOf: [{ type: "string" }, { type: "array", minItems: 1, items: { anyOf: [id.jsonSchema!(), objectSchema(sourceNeed, sourceOpt)] } }] }));
-export function checkSourceRef(v: unknown, origin?: SourceOrigin): asserts v is Exclude<SourceRef, string> { validateObject(v, sourceNeed, sourceOpt, { loc: "source", origin }); }
 export function requireId(id: string, values: object, kind: string, origin?: SourceOrigin, hint = ""): void {
   if (Object.hasOwn(values, id)) return;
   const keys = Object.keys(values), near = nearKey(id, keys);
@@ -45,28 +55,11 @@ export function validateReferences(v: Record<string, unknown>, origin?: SourceOr
     for (const [name, value] of Object.entries(values)) {
       if (!ID.test(name)) throw new KumuError(`${key} の ID「${name}」は英数字で始め、英数字・_・- で書く`, at(origin, key, name));
       validateObject(value, need, opt, { loc: `${key}.${name}`, origin: at(origin, key, name) });
+      if (key === "facts" && dict(value) && value.basis !== undefined) validateObject(value.basis, basisNeed, basisOpt, { loc: `facts.${name}.basis`, origin: at(origin, key, name, "basis") });
     }
   }
   const scope: ReferenceScope = { references: refs as Record<string, Reference>, ...(facts !== undefined ? { facts: facts as Record<string, Fact> } : {}) };
-  for (const [name, f] of Object.entries(scope.facts ?? {})) {
-    for (const [key, values, target] of [["sources", f.sources, scope.references], ["derivedFrom", f.derivedFrom, scope.facts!]] as const)
-      values?.forEach((id, i) => requireId(id, target, key === "sources" ? "references" : "facts", at(origin, "facts", name, key, i)));
-  }
-  const done = new Set<string>(), active = new Set<string>();
-  const visit = (id: string): void => {
-    if (active.has(id)) throw new KumuError(`facts の derivedFrom が循環する: ${[...active, id].join(" → ")}。導出元から自分へ戻る参照を外す`, at(origin, "facts", [...active].at(-1)!, "derivedFrom"));
-    if (done.has(id)) return;
-    active.add(id);
-    for (const next of scope.facts![id]!.derivedFrom ?? []) visit(next);
-    active.delete(id); done.add(id);
-  };
-  Object.keys(scope.facts ?? {}).forEach(visit);
+  for (const [name, f] of Object.entries(scope.facts ?? {}))
+    f.basis?.refs.forEach((id, i) => requireId(id, scope.references, "references", at(origin, "facts", name, "basis", "refs", i)));
   return scope;
-}
-/** 事実 ID 自身と導出元を、初出順で 1 回ずつ返す（検証済み DAG）。 */
-export function factClosure(facts: Record<string, Fact>, ids: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const visit = (id: string): void => { if (seen.has(id)) return; seen.add(id); for (const next of facts[id]?.derivedFrom ?? []) visit(next); };
-  ids.forEach(visit);
-  return [...seen];
 }

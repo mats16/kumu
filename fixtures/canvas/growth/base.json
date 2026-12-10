@@ -1,0 +1,35 @@
+{
+ "apiVersion": "canvas/v1",
+ "kind": "canvas",
+ "name": "配置",
+ "nodes": [
+  {
+   "id": "a",
+   "type": "tag",
+   "text": "根"
+  },
+  {
+   "id": "b",
+   "type": "tag",
+   "text": "枝"
+  },
+  {
+   "id": "c",
+   "type": "tag",
+   "text": "独立"
+  }
+ ],
+ "edges": [
+  {
+   "id": "ab",
+   "from": "a",
+   "to": "b"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g",
+   "title": "まとまり"
+  }
+ ]
+}

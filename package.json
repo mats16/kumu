@@ -17,5 +17,8 @@
     "@types/bun": "latest",
     "typescript": "^5.8.0"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "patchedDependencies": {
+    "elkjs@0.11.0": "patches/elkjs@0.11.0.patch"
+  }
 }

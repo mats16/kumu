@@ -82,7 +82,7 @@ export const SPEC_UNIT: Record<string, string> = {
   "deck.theme_name": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）",
   "deck.theme_file": "deck.json からのテーマファイルのパス（theme・theme_name と同時に書けない）",
   w: "幅（in）", h: "高さ（in）", x: "frame の左上からの位置（in。frame の中だけ）",
-  cornerRadius: "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.05。pill には効かない）",
+  cornerRadius: "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.1。pill には効かない）",
   y: "frame の左上からの位置（in。frame の中だけ）", fontSize: "文字の大きさ（pt）", "icon.size": "アイコンの大きさ（in）",
   "num.size": "xsmall は矢印の上の番号とその凡例、small は図の中の印、medium はカードと手順（既定）、large は大きな段",
   base: "元にするページのファイル（このファイルからのパス。表紙・扉・blank も書ける）。そのページをそのまま組み、focus の部品のほかを半透明の黒で覆う。元のページを直せば、このページも変わる",

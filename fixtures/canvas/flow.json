@@ -1,0 +1,20 @@
+{
+  "apiVersion": "canvas/v1", "kind": "canvas", "name": "注文データの流れ", "theme_name": "navy",
+  "groups": [
+    { "id": "ingest", "title": "01  取り込みと処理", "direction": "down" },
+    { "id": "serve", "title": "02  データの活用", "direction": "down" }
+  ],
+  "nodes": [
+    { "id": "kafka", "group": "ingest", "type": "card", "w": 3.4, "title": "注文イベント", "text": "Kafka から継続して取り込む", "fontSize": 14, "titleFontSize": 16 },
+    { "id": "job", "group": "ingest", "type": "card", "w": 3.4, "title": "ストリーミング処理", "text": "重複を除き、注文データを整える", "fontSize": 14, "titleFontSize": 16, "backgroundColor": "PANEL" },
+    { "id": "spec", "group": "ingest", "type": "table", "w": 3.4, "fontSize": 12, "rows": [["保存するデータ", "保持期間"], ["注文イベント", "7 日"], ["集計テーブル", "90 日"]] },
+    { "id": "dashboard", "group": "serve", "type": "card", "w": 3.4, "title": "売上ダッシュボード", "text": "最新の注文と売上を確認する", "fontSize": 14, "titleFontSize": 16 },
+    { "id": "lag", "group": "serve", "type": "stat", "w": 3.4, "value": "2", "unit": "秒", "caption": "注文から画面への反映まで", "color": "STAGE_OSS" }
+  ],
+  "edges": [
+    { "id": "kafka-job", "from": "kafka", "to": "job", "label": "取り込み" },
+    { "id": "job-spec", "from": "job", "to": "spec", "label": "保存" },
+    { "id": "spec-dashboard", "from": "spec", "to": "dashboard", "label": "集計して提供" },
+    { "id": "dashboard-lag", "from": "dashboard", "to": "lag", "dash": true }
+  ]
+}

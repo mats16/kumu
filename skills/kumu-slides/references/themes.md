@@ -50,7 +50,7 @@ File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, 
 | `description` | what the theme is for (one sentence) |
 | `font`, `mono` | the text font and the monospace font. Only fonts kumu has measured are accepted; another name stops and lists them |
 | `colors` | color role → 6 hex digits (`"ACCENT": "E4002B"`). Roles you leave out keep the navy values. `kumu schema --brief` lists every role |
-| `cornerRadius` | the corner radius of rounded boxes in inches (default `0.05`), the same for the whole deck |
+| `cornerRadius` | the corner radius of rounded boxes in inches (default `0.1`), the same for the whole deck |
 | `copyright`, `company` | a fixed copyright notice and cover company name. Write them only when every deck with this theme must show them; they win over `--copyright` and `--company` |
 | `footer` | where the copyright notice and the page number go (below) |
 | `badgeSlot` | where the page badges go (below) |
@@ -135,3 +135,7 @@ Each is a list of patterns; a page picks one with `variant` (1 is the first; wit
 A page's own `background` (an image over the whole page, [components.md](components.md)) can be laid over any pattern.
 
 The CLI searches `$KUMU_HOME/theme` (default `~/.kumu/theme`) for named slide themes before built-in themes. `--theme-dir` and `KUMU_THEME_DIR` add directories ahead of that fixed directory, in that order. Store reusable images in `$KUMU_HOME/assets` and reference them as `asset:logo.png`; theme-relative image paths still resolve beside the theme file.
+
+## Color meaning
+
+Color roles describe a theme, not fixed semantic statuses. Read the selected theme's colors (`kumu themes` or the theme file) and choose the closest role: blue tones can suggest positive/completed states, yellow caution, red blocked/critical states, and gray supporting context. If the theme has no suitable hue, `ACCENT` can mark the focus and `MUTED` supporting information. Keep a meaning mapped to the same role within one deck or Canvas, and add words or marks so color alone does not carry the meaning. No additional status color keys are needed.

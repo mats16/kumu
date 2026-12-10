@@ -9,14 +9,23 @@
         "typescript": "^5.8.0",
       },
     },
+    "packages/canvas-core": {
+      "name": "@kumu/canvas-core",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
+        "elkjs": "0.11.0",
+      },
+    },
     "packages/cli": {
       "name": "@kumu/cli",
-      "version": "0.3.2",
+      "version": "0.5.1",
       "bin": {
         "kumu": "./src/cli.ts",
         "kumu-docs": "./src/docs-bin.ts",
       },
       "dependencies": {
+        "@kumu/canvas-core": "workspace:*",
         "@kumu/core": "workspace:*",
         "@kumu/docs-core": "workspace:*",
         "@kumu/docs-google": "workspace:*",
@@ -81,8 +90,13 @@
       },
     },
   },
+  "patchedDependencies": {
+    "elkjs@0.11.0": "patches/elkjs@0.11.0.patch",
+  },
   "packages": {
     "@jsquash/webp": ["@jsquash/webp@1.5.0", "", { "dependencies": { "wasm-feature-detect": "^1.2.11" } }, "sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw=="],
+
+    "@kumu/canvas-core": ["@kumu/canvas-core@workspace:packages/canvas-core"],
 
     "@kumu/cli": ["@kumu/cli@workspace:packages/cli"],
 
@@ -129,6 +143,8 @@
     "domhandler": ["domhandler@6.0.1", "", { "dependencies": { "domelementtype": "^3.0.0" } }, "sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg=="],
 
     "domutils": ["domutils@4.0.2", "", { "dependencies": { "dom-serializer": "^3.0.0", "domelementtype": "^3.0.0", "domhandler": "^6.0.0" } }, "sha512-qI4JLRKnSzqFqr7hAlS5xQDusBCjKSEG4t4+7aNrIQMHBcsC2TGEhuyABJdYkgSewL57PNLYEiibY2iPKhKpaA=="],
+
+    "elkjs": ["elkjs@0.11.0", "", {}, "sha512-u4J8h9mwEDaYMqo0RYJpqNMFDoMK7f+pu4GjcV+N8jIC7TRdORgzkfSjTJemhqONFfH6fBI3wpysgWbhgVWIXw=="],
 
     "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 

@@ -1,5 +1,6 @@
 // SceneDeck を 1 つの index.html にする（JSON、renderer と viewer の JS、書体、画像を埋め込む）。file:// で開いても、外のファイルもネットも読まない。
 // スクリプトとスタイルはハッシュで CSP に載せるので、'unsafe-inline' なしで動く。
+import { canvasResources, type CanvasScene } from "@kumu/core/canvas";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { iconsCacheDir, writeFileAtomic } from "@kumu/core/home";
@@ -12,7 +13,7 @@ import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, type ResolveImage } from "./scene-svg.ts";
 import { VIEWER_JS } from "./viewer.gen.ts";
-import { fontNeeds } from "./webfonts.ts";
+import { fontNeeds, fontSignature } from "./webfonts.ts";
 
 const SUBSET = /^Noto (Sans|Serif)( |$)/;
 const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
@@ -42,7 +43,7 @@ export function sceneImageRefs(deck: SceneDeck): Set<string> {
 }
 
 /** SceneDeck を 1 ファイルの index.html にする。 */
-export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[] }): string {
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; canvas?: CanvasScene }): string {
   const images: Record<string, string> = {};
   for (const ref of sceneImageRefs(deck)) {
     const u = opts.resolveImage?.(ref);
@@ -52,12 +53,12 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
   // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
   const used = new Set(["●", ...[...fontNeeds(deck).values()].flatMap((cs) => [...cs])]);
   const css = opts.fonts.map((f) => {
-    const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
+    const ts = (!opts.canvas && SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
     const src = Buffer.from(toWoff2(ts)).toString("base64");
     return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
   }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
-  const data = JSON.stringify({ deck, images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas, shell: fontSignature(deck) } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
   const csp = [`default-src 'none'`, `script-src ${sha(js)}`, `style-src ${sha(css)}`, `font-src data:`, `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
@@ -144,4 +145,9 @@ export async function resolveDeckFonts(dir: string, scene: SceneDeck<"estimated"
   const fonts = await deckFonts(dir, scene, selection);
   const resolved = resolveTextLayout(scene, new Faces(fontMetrics(fonts)));
   return { fonts, resolved };
+}
+
+/** Canvas を単一 HTML にする。画像・書体の収集はスライドと共有する。 */
+export function toCanvasHtml(canvas: CanvasScene, opts: Parameters<typeof toHtml>[1]): string {
+  return toHtml(canvasResources(canvas), { ...opts, canvas });
 }

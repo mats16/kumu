@@ -31,7 +31,7 @@
   },
   {
    "cause": "google",
-   "note": "element-badges・element-badges-sharp の contain 画像は、Google が指定枠を画像比に狭める（p1: x +54 pt、w −108 pt。p4 も縦横を補正）。見える画像の位置・大きさは一致し、札は見える辺に付く。2026-12-09 の実出力で確認。"
+   "note": "element-badges・element-badges-sharp の contain 画像は、Google が指定枠を画像比に狭める（p1: x +54 pt、w −108 pt。p4 も縦横を補正）。見える画像の位置・大きさは一致し、札は見える辺に付く。2026-12-10 の実出力で確認。"
   }
  ],
  "parity": {
@@ -709,12 +709,11 @@
  },
  "element-badges": {
   "1": {
-   "small": 0.0737,
-   "medium": 0.0226,
-   "large": 0.0053,
+   "small": 0.0729,
+   "medium": 0.0222,
+   "large": 0.005,
    "structure": [
-    "google moved image の x +54.0pt、w -108.0pt",
-    "google moved RECTANGLE の y -2.3pt、h +2.3pt"
+    "google moved image の x +54.0pt、w -108.0pt"
    ]
   },
   "2": {
@@ -734,7 +733,7 @@
    ]
   },
   "4": {
-   "small": 0.0389,
+   "small": 0.039,
    "medium": 0.0111,
    "large": 0.0034,
    "structure": [
@@ -747,11 +746,10 @@
  "element-badges-sharp": {
   "1": {
    "small": 0.0784,
-   "medium": 0.0219,
-   "large": 0.0046,
+   "medium": 0.0218,
+   "large": 0.0045,
    "structure": [
-    "google moved image の x +54.0pt、w -108.0pt",
-    "google moved RECTANGLE の y -2.3pt、h +2.3pt"
+    "google moved image の x +54.0pt、w -108.0pt"
    ]
   },
   "2": {

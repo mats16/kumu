@@ -217,7 +217,7 @@ Keys: `badge` ([element badge](#element-badge)), `title`, `text` (markup), `item
 
 `align` and `valign` work on cards with an `icon`, `num` or `image`, or with a dark `backgroundColor` such as `INVERSE`. Do not combine `align: "center"` and `valign: "middle"`. `itemPitch` requires `items` with plain text and a light `backgroundColor` such as `CARD` or `PANEL`; it is not the `gap` between components.
 
-One deck uses one corner radius: the theme's `cornerRadius` (in, default 0.05; `0` draws every rounded box square). It applies to `round-rectangle` and to filled boxes left without a `shape`, not to `pill`. Titled code windows clamp the radius to half the title-band height so the band and body share a smooth outline. Keep one `shape` among parts of the same level, such as cards in one row or nodes joined by arrows; an enclosure around them may take another shape.
+One deck uses one corner radius: the theme's `cornerRadius` (in, default 0.1; `0` draws every rounded box square). It applies to `round-rectangle` and to filled boxes left without a `shape`, not to `pill`. Titled code windows clamp the radius to half the title-band height so the band and body share a smooth outline. Keep one `shape` among parts of the same level, such as cards in one row or nodes joined by arrows; an enclosure around them may take another shape.
 
 ### `stat`
 

@@ -1,0 +1,32 @@
+diff --git a/lib/elk-api.js b/lib/elk-api.js
+index 790b8765921e43ae8e374ffebae38ed0e2c97aa0..e25e7cee7ae2de32da66c7d978d4b103d1126a67 100644
+--- a/lib/elk-api.js
++++ b/lib/elk-api.js
+@@ -1,4 +1,4 @@
+-(function(f){if(typeof exports==="object"&&typeof module!=="undefined"){module.exports=f()}else if(typeof define==="function"&&define.amd){define([],f)}else{var g;if(typeof window!=="undefined"){g=window}else if(typeof global!=="undefined"){g=global}else if(typeof self!=="undefined"){g=self}else{g=this}g.ELK = f()}})(function(){var define,module,exports;return (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof require&&require;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof require&&require,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
++(function(f){if(typeof exports==="object"&&typeof module!=="undefined"){module.exports=f()}else if(typeof define==="function"&&define.amd){define([],f)}else{var g;if(typeof window!=="undefined"){g=window}else if(typeof global!=="undefined"){g=global}else if(typeof self!=="undefined"){g=self}else{g=this}g.ELK = f()}})(function(){var define,module,exports;return (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c=undefined;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u=undefined,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
+ "use strict";
+ 
+ Object.defineProperty(exports, "__esModule", {
+diff --git a/lib/elk-worker.js b/lib/elk-worker.js
+index 11ca100d0b3267b48ddf66977a290b069451ff00..64e6bd6a55d84911ef1020f20e7405cb9036aeae 100644
+--- a/lib/elk-worker.js
++++ b/lib/elk-worker.js
+@@ -8,6 +8,8 @@ else if (typeof global !== 'undefined')
+     $wnd = global // nodejs
+ else if (typeof self !== 'undefined')
+     $wnd = self // web worker
++else
++    $wnd = globalThis // JavaScriptCore
+ 
+ var $moduleName,
+     $moduleBase;
+@@ -80585,7 +80587,7 @@ function exportLayout(){
+     ;
+   }
+ 
+-  if (typeof document === 'undefined' && typeof self !== 'undefined') {
++  if (typeof module === 'undefined' && typeof document === 'undefined' && typeof self !== 'undefined') {
+     var dispatcher = new Dispatcher(self);
+     self.onmessage = dispatcher.saveDispatch;
+   }

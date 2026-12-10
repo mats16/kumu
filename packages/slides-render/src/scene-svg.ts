@@ -408,3 +408,39 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: S
   const overlays = (page.overlayNodes ?? []).map((n) => drawNode(n, deck.pages, opts, pageFile)).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(w)} ${num(h)}" width="${num(w)}" height="${num(h)}"${rootAttrs}>${bg}${bgNodes}${nodes}${footerSvg}${overlays}</svg>`;
 }
+
+function roundedCanvasPath(points: readonly { x: number; y: number }[]): string {
+  const ps = points.filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y);
+  if (ps.length < 2) return "";
+  let path = `M${num(ps[0]!.x)} ${num(ps[0]!.y)}`;
+  for (let i = 1; i < ps.length - 1; i++) {
+    const a = ps[i - 1]!, b = ps[i]!, c = ps[i + 1]!;
+    const before = Math.hypot(b.x - a.x, b.y - a.y), after = Math.hypot(c.x - b.x, c.y - b.y);
+    const radius = Math.min(12, before / 2, after / 2);
+    if (Math.abs((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) < 0.001) { path += `L${num(b.x)} ${num(b.y)}`; continue; }
+    path += `L${num(b.x + (a.x - b.x) * radius / before)} ${num(b.y + (a.y - b.y) * radius / before)}`
+      + `Q${num(b.x)} ${num(b.y)} ${num(b.x + (c.x - b.x) * radius / after)} ${num(b.y + (c.y - b.y) * radius / after)}`;
+  }
+  return path + `L${num(ps.at(-1)!.x)} ${num(ps.at(-1)!.y)}`;
+}
+
+/** 行確定済みの Canvas を SVG にする。切り出しても全体の配置は変えない。 */
+export function renderCanvasToSvg(canvas: import("@kumu/core/canvas").CanvasScene, opts: SceneSvgOptions & { crop?: string } = {}): string {
+  if (canvas.format !== "kumu-canvas/1" || canvas.textLayout !== "resolved") throw new KumuError("Canvas の形式が違う。compileCanvas で組み直す");
+  const selected = opts.crop && [...canvas.nodes, ...canvas.groups].find((n) => n.id === opts.crop);
+  if (opts.crop && !selected) throw new KumuError(`切り出す id「${opts.crop}」がない。nodes・groups の id を --crop に書く`);
+  const rect = selected ? { x: selected.rect.x - 12, y: selected.rect.y - 12, w: selected.rect.w + 24, h: selected.rect.h + 24 } : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  const groups = canvas.groups.map((item) => `<g data-canvas-item="${esc(item.id)}" transform="translate(${num(item.rect.x)} ${num(item.rect.y)})"><rect width="${num(item.rect.w)}" height="${num(item.rect.h)}" rx="12" fill="${hexCss(canvas.background)}" fill-opacity="0.94" stroke="#dce1e5" stroke-width="1"/><g transform="translate(24 12)">${item.nodes.map((n) => drawNode(n, [], opts)).join("")}</g></g>`).join("");
+  const edges = canvas.edges.map((edge) => {
+    const p = edge.points;
+    if (p.length < 2) return "";
+    const first = p[0]!, last = p.at(-1)!;
+    const path = edge.curved && p.length === 4
+      ? `M${num(first.x)} ${num(first.y)}C${p.slice(1).map((q) => `${num(q.x)} ${num(q.y)}`).join(" ")}`
+      : roundedCanvasPath(p);
+    const head = edge.arrowhead ? arrowHead("FILL_ARROW", [last.x, last.y], [p.at(-2)!.x, p.at(-2)!.y], edge.width, hexCss(edge.color))[0] : "";
+    return `<g data-canvas-edge="${esc(edge.id)}"><path d="${path}" fill="none" stroke-linecap="round" stroke-linejoin="round"${strokeAttrs({ color: edge.color, width: edge.width, ...(edge.dash ? { dash: "DASH" } : {}) })}/>${head}${edge.label.map((n) => drawNode(n, [], opts)).join("")}</g>`;
+  }).join("");
+  const nodes = canvas.nodes.map((item) => `<g data-canvas-item="${esc(item.id)}" transform="translate(${num(item.rect.x)} ${num(item.rect.y)})">${item.nodes.map((n) => drawNode(n, [], opts)).join("")}</g>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${num(rect.x)} ${num(rect.y)} ${num(rect.w)} ${num(rect.h)}" width="${num(rect.w)}" height="${num(rect.h)}"><rect x="${num(rect.x)}" y="${num(rect.y)}" width="${num(rect.w)}" height="${num(rect.h)}" fill="${hexCss(canvas.background)}"/>${groups}${edges}${nodes}</svg>`;
+}

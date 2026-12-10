@@ -1,0 +1,179 @@
+{
+ "nodes": [
+  {
+   "id": "root",
+   "rect": {
+    "x": 288,
+    "y": 95.8304,
+    "w": 216,
+    "h": 81.54
+   }
+  },
+  {
+   "id": "quality",
+   "rect": {
+    "x": 600,
+    "y": 24,
+    "w": 216,
+    "h": 35.2008
+   }
+  },
+  {
+   "id": "speed",
+   "rect": {
+    "x": 24,
+    "y": 119,
+    "w": 216,
+    "h": 35.2008
+   }
+  },
+  {
+   "id": "dashboard",
+   "rect": {
+    "x": 576,
+    "y": 165.31534803149606,
+    "w": 216,
+    "h": 35.2008
+   }
+  },
+  {
+   "id": "api",
+   "rect": {
+    "x": 576,
+    "y": 248.51614803149604,
+    "w": 216,
+    "h": 35.2008
+   }
+  }
+ ],
+ "groups": [
+  {
+   "id": "delivery",
+   "rect": {
+    "x": 552,
+    "y": 107.48385196850393,
+    "w": 312,
+    "h": 248.23309606299213
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "root-quality",
+   "from": "root",
+   "to": "quality",
+   "points": [
+    {
+     "x": 504,
+     "y": 136.6004
+    },
+    {
+     "x": 552,
+     "y": 136.6004
+    },
+    {
+     "x": 552,
+     "y": 41.6004
+    },
+    {
+     "x": 600,
+     "y": 41.6004
+    }
+   ],
+   "curved": true,
+   "color": {
+    "hex": "615D59"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": false,
+   "label": []
+  },
+  {
+   "id": "root-speed",
+   "from": "root",
+   "to": "speed",
+   "points": [
+    {
+     "x": 288,
+     "y": 136.6004
+    },
+    {
+     "x": 264,
+     "y": 136.6004
+    },
+    {
+     "x": 264,
+     "y": 136.6004
+    },
+    {
+     "x": 240,
+     "y": 136.6004
+    }
+   ],
+   "curved": true,
+   "color": {
+    "hex": "615D59"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": false,
+   "label": []
+  },
+  {
+   "id": "root-delivery",
+   "from": "root",
+   "to": "delivery",
+   "points": [
+    {
+     "x": 504,
+     "y": 136.6004
+    },
+    {
+     "x": 528,
+     "y": 136.6004
+    },
+    {
+     "x": 528,
+     "y": 231.60039999999998
+    },
+    {
+     "x": 552,
+     "y": 231.60039999999998
+    }
+   ],
+   "curved": true,
+   "color": {
+    "hex": "615D59"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": false,
+   "label": []
+  },
+  {
+   "id": "dashboard-api",
+   "from": "dashboard",
+   "to": "api",
+   "points": [
+    {
+     "x": 684,
+     "y": 200.51614803149607
+    },
+    {
+     "x": 684,
+     "y": 248.51614803149607
+    }
+   ],
+   "curved": false,
+   "color": {
+    "hex": "615D59"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": true,
+   "label": []
+  }
+ ],
+ "diagnostics": []
+}

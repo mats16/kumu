@@ -4,16 +4,17 @@ English | [日本語](README.ja.md)
 
 Create office documents declaratively (slides and docs).
 
-Write slides as `slides/v1` JSON, and documents as a `docs/v1` `doc.json` manifest with Markdown body files. The inputs compile into typed intermediate representations (`SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or build in Google Slides and Google Docs.
+Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and documents as a `docs/v1` `doc.json` manifest with Markdown body files. The inputs compile into typed intermediate representations (`CanvasScene` / `SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or build in Google Slides and Google Docs.
 
 | Public entry | Contents |
 |---|---|
 | `@mats16/kumu` | Node compilation, rendering, HTML output and Google Slides request encoding |
 | `@mats16/kumu/compile` | Compile slide JSON into `SceneDeck` in the browser |
-| `@mats16/kumu/viewer` | Display a compiled `SceneDeck` in the browser |
+| `@mats16/kumu/canvas` | Compile an unbounded whiteboard with automatic flow or mind map layout |
+| `@mats16/kumu/viewer` | Display compiled slides and Canvas in the browser |
 | `kumu` / `kumu-docs` | CLI for Slides and Docs / document-only entry |
 
-The eight internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).
+The nine internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).
 
 Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`@mats16/kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app only needs the library and the JSON. To show a deck that is already compiled, a page imports only `@mats16/kumu/viewer` (`mountViewer`, `createRenderer`); `@mats16/kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When building in Google Slides (`new`, `build`, `plan`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
@@ -60,6 +61,7 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 
 | Skill | Use it to |
 |---|---|
+| [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | write whiteboards and mind maps with shared slide components, preview interactive HTML, and render images for inspection |
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json and Markdown, preview locally with lint, render, html and serve, then build in Google Docs and verify with `check` |

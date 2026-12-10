@@ -24,6 +24,7 @@
     "@kumu/slides-google": "workspace:*",
     "@kumu/slides-render": "workspace:*",
     "@kumu/docs-core": "workspace:*",
-    "@kumu/docs-google": "workspace:*"
+    "@kumu/docs-google": "workspace:*",
+    "@kumu/canvas-core": "workspace:*"
   }
 }

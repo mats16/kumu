@@ -2,11 +2,13 @@
 // kumu 統合 CLI。JSON の apiVersion とコマンドで Docs / Slides へ振り分ける。
 import { existsSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
+import { isCanvas, main as canvasMain } from "./canvas.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
 import { askedHelp, main as slidesMain, parse } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
+  if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => x.endsWith(".json") && existsSync(x) && isCanvas(x))) return canvasMain(argv);
   if (argv[0] === "--version") return slidesMain(argv, client);
   if (askedHelp(argv) !== null) {
     const input = argv.find((x) => x.endsWith(".json") && existsSync(x));

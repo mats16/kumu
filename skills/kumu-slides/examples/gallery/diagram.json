@@ -10,7 +10,7 @@
     {"type": "tag", "id": "bi", "text": "画面と報告", "x": 9.75, "y": 0.2, "w": 2.1, "h": 0.6},
     {"type": "tag", "id": "ml", "text": "予測のモデル", "x": 9.75, "y": 1.6, "w": 2.1, "h": 0.6},
     {"type": "icon", "icon": "tabler:cloud", "x": 7.55, "y": 0.35, "size": 0.5, "color": "INVERSE"},
-    {"type": "image", "src": "img/logo.png", "x": 11.5, "y": 0.95, "w": 0.4, "h": 0.4, "alt": "ロゴ"},
+    {"type": "image", "src": "assets/logo.png", "x": 11.5, "y": 0.95, "w": 0.4, "h": 0.4, "alt": "ロゴ"},
     {"type": "num", "num": 1, "x": 0.3, "y": 0.7, "size": "small", "backgroundColor": "INVERSE"},
     {"type": "box", "x": 9.5, "y": 0, "w": 2.6, "h": 2.4, "borderColor": "MUTED", "dash": true, "borderWidth": 1, "shape": "round-rectangle"},
     {"type": "arrow", "from": "db", "to": "etl"},

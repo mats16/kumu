@@ -7,7 +7,7 @@ export const REFERENCE_CATEGORIES = ["official", "article", "internal", "meeting
 export const FACT_CATEGORIES = ["availability", "computed", "number", "customer", "name", "hypothesis"] as const;
 export type Reference = { title: string; url?: string; category?: typeof REFERENCE_CATEGORIES[number]; external?: boolean; checkedAt?: string; updatedAt?: string };
 export type Fact = { claim: string; category: typeof FACT_CATEGORIES[number]; sources?: string[]; derivedFrom?: string[]; status?: "unverified" | "checked" | "verified" };
-export type ReferenceScope = { references: Record<string, Reference>; facts?: Record<string, Fact>; external?: boolean };
+export type ReferenceScope = { references: Record<string, Reference>; facts?: Record<string, Fact> };
 export type SourceRef = string | { id: string; note?: string; hidden?: boolean };
 export type PageReferenceMeta = { scope: ReferenceScope; source: "text" | "refs" | "none"; refs: { id: string; hidden: boolean }[]; factIds?: string[]; sourceIds?: string[]; origin?: SourceOrigin };
 export type DeckReferenceMeta = Record<string, PageReferenceMeta>;
@@ -47,7 +47,7 @@ export function validateReferences(v: Record<string, unknown>, origin?: SourceOr
       validateObject(value, need, opt, { loc: `${key}.${name}`, origin: at(origin, key, name) });
     }
   }
-  const scope: ReferenceScope = { references: refs as Record<string, Reference>, ...(facts !== undefined ? { facts: facts as Record<string, Fact> } : {}), ...(typeof v.external === "boolean" ? { external: v.external } : {}) };
+  const scope: ReferenceScope = { references: refs as Record<string, Reference>, ...(facts !== undefined ? { facts: facts as Record<string, Fact> } : {}) };
   for (const [name, f] of Object.entries(scope.facts ?? {})) {
     for (const [key, values, target] of [["sources", f.sources, scope.references], ["derivedFrom", f.derivedFrom, scope.facts!]] as const)
       values?.forEach((id, i) => requireId(id, target, key === "sources" ? "references" : "facts", at(origin, "facts", name, key, i)));

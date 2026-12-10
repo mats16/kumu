@@ -57,7 +57,7 @@
         },
         {
           "type": "image",
-          "src": "img/logo.png",
+          "src": "assets/logo.png",
           "w": 3.5,
           "h": 2,
           "alt": "画像の札",

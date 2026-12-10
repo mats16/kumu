@@ -18,7 +18,7 @@ Choose at most one of `theme`, `theme_name`, and `theme_file`. Supplying two or 
 
 One theme applies to the whole compilation. Inner decks cannot change it; a different or unreadable inner theme produces a `build/warning` warning. Equivalent file paths and identical inline values produce no warning. The exclusivity rule still applies to inner decks.
 
-Name lookup checks each `--theme-dir <folder>` in order, then built-in `blue`, `navy`, `white`. The first matching `<folder>/<name>.json` wins, including built-in names. When all three keys are omitted, local compilation and `new` look up `navy` the same way. `--theme-dir` can be repeated; `KUMU_THEME_DIR` separates folders with `:` on macOS/Linux or `;` on Windows. CLI arguments replace the environment list. Relative search folders resolve from the command's working directory; `--assets` resolves from deck.json instead.
+Name lookup checks each `--theme-dir <folder>` in order, then each `KUMU_THEME_DIR` folder, then `$KUMU_HOME/theme` (default `~/.kumu/theme`), then built-in `blue`, `navy`, `white`. The first matching `<folder>/<name>.json` wins, including built-in names. When all three keys are omitted, local compilation and `new` look up `navy` the same way. `--theme-dir` can be repeated; `KUMU_THEME_DIR` separates folders with `:` on macOS/Linux or `;` on Windows. Flags and environment variables add search directories; both contribute, and the fixed directory remains available. `theme_dir` is not accepted in [config.json](install.md#user-settings). Relative flag and environment search folders resolve from the command's working directory; `--assets` resolves from deck.json instead.
 
 CLI `--theme-dir` values must be existing folders. Environment folders may be absent: lookup falls back to built-ins or reports the searched paths for an unknown name. A search entry ending in `.json` stops name lookup with instructions to pass a folder. This also applies when all theme keys are omitted (`navy` lookup). File and inline themes do not use or validate the environment search list. Explicit CLI folders are checked at entry even with those themes. No parent folders are searched automatically.
 
@@ -86,7 +86,7 @@ A page picks its layout with `pageLayout` (`page` and `blank` pages; covers and 
 
 ```json
 {"type": "page", "title": "…", "pageLayout": "image-left",
- "areas": {"image": [{"type": "image", "src": "img/photo.png", "fit": "cover"}]}}
+ "areas": {"image": [{"type": "image", "src": "assets/photo.png", "fit": "cover"}]}}
 ```
 
 Elements in an area stack from its top left like the body, and arrows can join elements in the body and in areas. On covers and dividers, area elements go under the title.
@@ -133,3 +133,5 @@ Each is a list of patterns; a page picks one with `variant` (1 is the first; wit
 | `backgroundColor` | the ground color role (default `INVERSE`) |
 
 A page's own `background` (an image over the whole page, [components.md](components.md)) can be laid over any pattern.
+
+The CLI searches `$KUMU_HOME/theme` (default `~/.kumu/theme`) for named slide themes before built-in themes. `--theme-dir` and `KUMU_THEME_DIR` add directories ahead of that fixed directory, in that order. Store reusable images in `$KUMU_HOME/assets` and reference them as `asset:logo.png`; theme-relative image paths still resolve beside the theme file.

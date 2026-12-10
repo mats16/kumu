@@ -152,9 +152,11 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
   });
 
   test("CLI の render と compare は選ばなかったページだけの書体を読まない", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-selection-")), print = console.log, realFetch = globalThis.fetch;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-selection-")), print = console.log, realFetch = globalThis.fetch, originalHome = process.env.KUMU_HOME;
     try {
-      const flags = ["--fonts", join(ROOT, "tmp/fonts"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!];
+      process.env.KUMU_HOME = dir;
+      cpSync(join(ROOT, "tmp/fonts"), join(dir, "cache/fonts"), { recursive: true });
+      const flags = ["--copyright", B.copyright, "--assets", B.assetsDirs[0]!];
       const file = join(ROOT, "fixtures/parity/deck.json"), logs: string[] = [];
       console.log = (s: string) => { logs.push(s); };
       globalThis.fetch = Object.assign(async () => { throw new Error("このテストではネットを使わない"); }, { preconnect: realFetch.preconnect });
@@ -175,6 +177,8 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       expect((await deckFonts(join(ROOT, "tmp/fonts"), covered, [3])).length).toBeGreaterThan(0);
       await expect(deckFonts(join(ROOT, "tmp/fonts"), covered, [1])).rejects.toThrow("Unavailable Cover Face");
     } finally {
+      if (originalHome === undefined) delete process.env.KUMU_HOME;
+      else process.env.KUMU_HOME = originalHome;
       console.log = print;
       globalThis.fetch = realFetch;
       rmSync(dir, { recursive: true, force: true });

@@ -32,7 +32,7 @@ When unsure, check the key in `kumu schema --brief` and the sample pages in [com
 ## Making a small reproduction
 
 1. Make a new, empty folder with a `deck.json` and one page file.
-2. Copy only what still shows the problem, and remove the rest. Replace customer names, numbers and wording with neutral text (「見出しの文」「本文」). Use the images in [examples/gallery/img/](../examples/gallery/img/) instead of the user's images when the image itself is not the cause.
+2. Copy only what still shows the problem, and remove the rest. Replace customer names, numbers and wording with neutral text (「見出しの文」「本文」). Use the images in [examples/gallery/assets/](../examples/gallery/assets/) instead of the user's images when the image itself is not the cause.
 3. Run the same commands again in that folder and confirm the problem is still there: `lint`, `render` (and `compare` for a Google difference).
 4. Record `kumu --version`, how it was installed (uv, pip, npm, Bun, or the standalone binary), the OS, and the theme.
 

@@ -21,7 +21,9 @@ If the command is not found, install it by following [references/install.md](ref
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.
 
-Every build takes the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it. Unlike slide themes, document theme files cannot set it.
+Every build takes the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."`, the `KUMU_COPYRIGHT` environment variable, or `copyright` in config.json). Ask the user if it is not already configured. Do not guess it. Unlike slide themes, document theme files cannot set it.
+
+Persistent CLI settings live in `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). Flags override environment variables, then file values, then defaults. Document-specific values are under `docs`; paths in the file resolve from its directory. The file persists across shells. See [user settings](references/install.md#user-settings) for the complete format and validation rules.
 
 **kumu routes JSON with `apiVersion: "docs/v1"` to document commands.** Old single-file Markdown inputs are no longer accepted.
 
@@ -86,7 +88,7 @@ kumu html doc.json --out viewer
 kumu serve doc.json --no-open
 ```
 
-`render`, `html`, and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. Cached fonts work offline; missing fonts require a network connection. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). `--fonts` overrides `KUMU_FONTS`, and both override `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
+`render`, `html`, and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. Cached fonts work offline; missing fonts require a network connection. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
 
 `render` writes WebP page images and returns absolute paths. Open the images for visual review. `--pages 1,3` limits the output; `--size large|medium|small` selects the long edge (1600/800/200 px). `--base64` returns images for MCP/SDK image blocks and cannot be combined with `--out` or `--changed`. The HTML viewer embeds its fonts and available images in a single file. A remote image that cannot be fetched produces a warning and a 16:9 placeholder; pagination can change when the image becomes available. Local pagination is an estimate; use Google `check` for the final layout. Local PDF generation is not provided.
 

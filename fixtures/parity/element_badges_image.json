@@ -7,7 +7,7 @@
     "image": [
       {
         "type": "image",
-        "src": "../../skills/kumu-slides/examples/gallery/img/logo.png",
+        "src": "../../skills/kumu-slides/examples/gallery/assets/logo.png",
         "fit": "cover",
         "badge": {
           "text": "改善後",

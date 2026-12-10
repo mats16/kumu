@@ -1,8 +1,9 @@
 // kumu-docs の CLI。doc.json（markdown）を Google Docs に組み、組んだ文書を確かめる。
+import { applySettings, resolveSettings } from "./config.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { paginateDocument } from "@kumu/docs-core/paginate";
 import { resolveImageSizes } from "@kumu/docs-core/images";
 import { lintDocumentLayout } from "@kumu/docs-core/layout-lint";
@@ -34,8 +35,8 @@ export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
   lint: ["--document", "--template", "--brief", "--no-suppress", ...COMPILE],
-  render: ["--out", "--size", "--pages", "--changed", "--base64", "--fonts", ...COMPILE],
-  html: ["--out", "--fonts", ...COMPILE], serve: ["--port", "--no-open", "--fonts", ...COMPILE],
+  render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
+  html: ["--out", ...COMPILE], serve: ["--port", "--no-open", ...COMPILE],
   new: COMPILE, build: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
@@ -55,23 +56,18 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     build <文書> [doc.json] [--force]           本文を置き換える。画面での修正・未解決コメントがあれば止まる
     check <文書> [doc.json] [--template <doc.json>] [--out <フォルダ>]  document.json・text.md・doc.pdf・ページ画像と実物の点検
     export <文書> <出力.docx か .pdf>          Word / PDF で書き出す
-  組むときの値（引数が環境変数に優先。繰り返すパスは環境変数では : か ; で区切る）:
+  組むときの値（--assets は探索先の追加。それ以外は引数 > 環境変数 > $KUMU_HOME/config.json（既定 ~/.kumu/config.json）> 既定値。繰り返すパスは環境変数では : か ; で区切る）:
     --copyright <文>       著作権表示（KUMU_COPYRIGHT）
     --theme-file <パス>    テーマ JSON（繰り返し可。KUMU_DOCS_THEME_FILE）
     --default-theme <名前> theme の省略値（KUMU_DOCS_DEFAULT_THEME）
-    --assets <フォルダ>    原稿の隣にない画像（繰り返し可。KUMU_ASSETS）
+    --assets <フォルダ>    原稿の隣にない素材の追加探索先（引数 → KUMU_ASSETS → $KUMU_HOME/assets の順。繰り返し可。KUMU_ASSETS）
     --logo <URL かパス>    cover.logo の省略値（KUMU_DOCS_LOGO）
     --lang <言語>          図表の題・出典の言語（KUMU_DOCS_LANG）
-    --fonts <フォルダ>     書体キャッシュ（既定 ~/.kumu/cache/fonts。KUMU_FONTS・KUMU_HOME）
   終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
-// テーマのファイルはスライドと形が違うので、文書だけの値は KUMU_DOCS_ にする
-const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--theme-file": "KUMU_DOCS_THEME_FILE", "--default-theme": "KUMU_DOCS_DEFAULT_THEME",
-  "--assets": "KUMU_ASSETS", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG", "--fonts": "KUMU_FONTS" };
-const MANY = new Set(["--theme-file", "--assets"]);
 const BOOLS = new Set(["--force", "--version", "--brief", "--no-suppress", "--changed", "--base64", "--no-open"]);
-const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--fonts", "--size", "--pages", "--port"]);
+const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
@@ -102,10 +98,7 @@ function parse(argv: string[]): Args {
       throw new KumuError(`${key} は ${owners.join("・")} のオプション（${cmd} では使えない）`);
     }
   }
-  for (const [k, e] of Object.entries(ENV)) {
-    const v = process.env[e];
-    if (v && DOCS_COMMANDS[cmd]?.includes(k) && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
-  }
+  applySettings(a, resolveSettings(a, DOCS_COMMANDS[cmd] ?? []));
   return a;
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
@@ -138,7 +131,9 @@ function needTheme(a: Args, d: Doc): void {
 
 /** 全ファイルの競合を先に確認してから、依存する原稿と画像を写す。 */
 function init(path: string, out: string, a: Args): void {
-  const base = dirname(resolve(path)), d = compileDocument(path, { ...mdOpts(a), applyTheme: false });
+  // 既定ロゴは組むときに補う値なので、テンプレート内の依存ファイルには含めない。
+  const options = { ...mdOpts(a), logo: undefined, applyTheme: false };
+  const base = dirname(resolve(path)), d = compileDocument(path, options);
   const root = JSON.parse(readFileSync(path, "utf8"));
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const copies = d.readFiles.filter(inside).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
@@ -152,7 +147,7 @@ function init(path: string, out: string, a: Args): void {
   files[resolve(manifest)] = JSON.stringify(meta, null, 2) + "\n";
   const absent = (file: string): never => { throw new KumuError(`複製予定のファイルにない: ${file}`); };
   const fs = overlayFs({ ...nodeFs(), exists: () => false, readText: absent, readBytes: absent, textSource: (file) => ({ file, read: () => absent(file) }) }, files);
-  try { compileDocument(resolve(manifest), { ...mdOpts(a), fs, applyTheme: false }); } catch (error) {
+  try { compileDocument(resolve(manifest), { ...options, fs }); } catch (error) {
     throw new KumuError(`init は複製先だけで解決できない原稿・画像を写せない。ローカル画像をテンプレート内に置き、原稿からの相対パスで参照する（${(error as Error).message}）`, error instanceof KumuError ? error.origin : undefined);
   }
   mkdirSync(out, { recursive: true });
@@ -340,7 +335,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       const d = compileDocument(file, { ...renderedOpts(a, file), fs });
       for (const f of d.readFiles) reads?.add(f);
       warn(d);
-      return documentPreview(d, { copyright: copyright(a), fontsDir: one(a, "--fonts"), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
+      return documentPreview(d, { copyright: copyright(a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
     };
     if (cmd === "serve") { await servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => (await preview(read)).html() }); return 0; }
     const p = await preview();

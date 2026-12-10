@@ -61,12 +61,12 @@ test("外部台帳を VirtualFS だけで共有し依存ファイルを記録す
 });
 test("非表示と社外可否で no-source と internal-source を判定する", async () => {
   for (const external of [false, true]) {
-    const { ds } = await check(page({ source: [{ id: "S2", hidden: true }], factIds: ["F1"] }), deck({ external }));
+    const { ds } = await check(page({ source: [{ id: "S2", hidden: true }], factIds: ["F1"] }), deck(), { external });
     expect(ds.some((d) => d.rule === "ref/no-source")).toBe(external);
     expect(ds.some((d) => d.rule === "ref/internal-source")).toBe(false);
   }
   for (const externalValue of [false, undefined]) {
-    const { ds } = await check(page({ source: ["S2"] }), deck({ external: true, references: { ...refs, S2: { title: "社内", ...(externalValue === undefined ? {} : { external: externalValue }) } } }));
+    const { ds } = await check(page({ source: ["S2"] }), deck({ references: { ...refs, S2: { title: "社内", ...(externalValue === undefined ? {} : { external: externalValue }) } } }), { external: true });
     expect(ds.find((d) => d.rule === "ref/internal-source")?.severity).toBe("error");
   }
 });
@@ -104,11 +104,11 @@ test("参照ファイルを部分ビルド対象にすると、自動差分ビ�
 
 test("Google 側で出典行を消した場合は、手元の可視宣言で no-source を抑制しない", async () => {
   for (const external of [false, true]) for (const hidden of [false, true]) {
-    const { l } = await check(page({ source: [{ id: "S1", hidden }] }), deck({ external }));
+    const { l } = await check(page({ source: [{ id: "S1", hidden }] }), deck(), { external });
     const local = presentationOf(l), hashes = pagesOf(l.deck, l.requests)[1], saved = structuredClone(local);
     const slide = saved.slides[0]!;
     slide.objectId += `h${hashes[slide.objectId]}`;
-    const opts = { referenceMeta: l.deck.referenceMeta, local: { deck: local, hashes, pageNames: l.deck.pageNames } };
+    const opts = { external, referenceMeta: l.deck.referenceMeta, local: { deck: local, hashes, pageNames: l.deck.pageNames } };
     expect((await lint(saved, opts)).some((d) => d.rule === "ref/no-source")).toBe(hidden && external);
     const before = slide.pageElements.length;
     slide.pageElements = slide.pageElements.filter((e: any) => !JSON.stringify(e.shape?.text ?? {}).includes("出典"));
@@ -118,25 +118,32 @@ test("Google 側で出典行を消した場合は、手元の可視宣言で no-
   }
 });
 
-test("社外向けの親は子の台帳形式・明示 false にかかわらず孫まで社外として点検する", async () => {
-  for (const external of [false, true]) for (const fileLedger of [false, true]) for (const childExternal of [undefined, false, true]) for (const hidden of [false, true]) {
-    const child = { apiVersion: "slides/v1", kind: "deck", name: "子", pages: ["grand.json"], ...(childExternal === undefined ? {} : { external: childExternal }) };
+test("社外向けの判定は lint の指定だけを使い、子と孫にも同じ条件を適用する", async () => {
+  for (const external of [false, true]) for (const fileLedger of [false, true]) for (const hidden of [false, true]) {
+    const child = { apiVersion: "slides/v1", kind: "deck", name: "子", pages: ["grand.json"] };
     const ownRefs = { S1: { title: "内部の子資料", external: false } };
     const grand = { apiVersion: "slides/v1", kind: "deck", name: "孫", pages: ["p.json"], ...(fileLedger ? { references_file: "refs.json" } : { references: ownRefs }) };
-    const l = await loadDeck(deck({ external, pages: ["child.json", "sibling.json"] }), { copyright: "", logWarnings: false, files: {
+    const l = await loadDeck(deck({ pages: ["child.json", "sibling.json"] }), { copyright: "", logWarnings: false, files: {
       "child.json": JSON.stringify(child), "grand.json": JSON.stringify(grand),
       "refs.json": JSON.stringify({ apiVersion: "references/v1", kind: "references", references: ownRefs }),
       "p.json": JSON.stringify(page({ source: [{ id: "S1", hidden }] })),
       "sibling.json": JSON.stringify(page({ source: ["S1"] })),
     } });
-    const effective = external || childExternal === true;
-    const ds = await lint(presentationOf(l), { referenceMeta: l.deck.referenceMeta });
-    expect(ds.some((d) => d.page === 1 && d.rule === "ref/internal-source")).toBe(effective && !hidden);
-    expect(ds.some((d) => d.page === 1 && d.rule === "ref/no-source")).toBe(effective && hidden);
-    const [nested, sibling] = Object.values(l.deck.referenceMeta!);
+    const ds = await lint(presentationOf(l), { external, referenceMeta: l.deck.referenceMeta });
+    expect(ds.some((d) => d.page === 1 && d.rule === "ref/internal-source")).toBe(external && !hidden);
+    expect(ds.some((d) => d.page === 1 && d.rule === "ref/no-source")).toBe(external && hidden);
+    const [nested] = Object.values(l.deck.referenceMeta!);
     expect(nested?.scope.references.S1?.title).toBe("内部の子資料");
-    expect(sibling?.scope.external).toBe(external);
-    expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.page === 1 && d.rule === "ref/internal-source")).toBe(effective && !hidden);
+    expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.page === 1 && d.rule === "ref/internal-source")).toBe(false);
+  }
+});
+
+test("deck.json の external は親でも子でも未知キーとして拒否する", async () => {
+  for (const external of [false, true]) {
+    await expect(check(page(), deck({ external }))).rejects.toThrow("external");
+    await expect(loadDeck(deck({ pages: ["child.json"] }), { copyright: "", files: {
+      "child.json": JSON.stringify(deck({ external })), "p.json": JSON.stringify(page()),
+    } })).rejects.toThrow("external");
   }
 });
 

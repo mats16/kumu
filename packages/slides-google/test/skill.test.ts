@@ -34,7 +34,7 @@ test("リファレンスは、どのページの型と部品にも節があり�
 test("見本のデッキは lint の error なしに組め、どのページにも画像がある", async () => {
   expect(await errors(join(GALLERY, "deck.json"))).toEqual([]);
   const pages: string[] = JSON.parse(readFileSync(join(GALLERY, "deck.json"), "utf8")).pages;
-  expect(readdirSync(join(GALLERY, "images")).sort()).toEqual(pages.map((p) => `${basename(p, ".json")}.webp`).sort());
+  expect(readdirSync(join(GALLERY, "previews")).sort()).toEqual(pages.map((p) => `${basename(p, ".json")}.webp`).sort());
   for (const [, path] of REF.matchAll(/\]\(\.\.\/examples\/gallery\/([^)]+)\)/gu)) expect(existsSync(join(GALLERY, path!)), path).toBe(true);
 });
 
@@ -48,11 +48,11 @@ test("リファレンスの JSON の例は、そのまま組める", async () =>
       pages.push(f);
     };
     // 例が指す画像と id は、ここで置く
-    writeFileSync(join(dir, "photo.png"), readFileSync(join(GALLERY, "img/logo.png")));
+    writeFileSync(join(dir, "photo.png"), readFileSync(join(GALLERY, "assets/logo.png")));
     mkdirSync(join(dir, "examples"));
     writeFileSync(join(dir, "examples", "composer.ts"), Array.from({ length: 20 }, (_, i) => `// ${i + 1}`).join("\n"));
     for (const [, block] of REF.matchAll(/```json\n([^]*?)```/gu)) {
-      const src = block!.replaceAll(/img\/\w+\.png/gu, "photo.png");
+      const src = block!.replaceAll(/assets\/\w+\.png/gu, "photo.png");
       // 1 つのブロックに例を並べるときは、どの例も行の頭の { から書く（続きの行は字下げする）
       for (const o of src.trim().split(/\n(?=\{)/u).map((s): Record<string, any> => JSON.parse(s))) {
         if (o.kind === "element") continue;

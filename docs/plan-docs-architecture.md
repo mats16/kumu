@@ -300,7 +300,7 @@ export interface DocumentIR {
 
 - [packages/cli/src/slides.ts](../packages/cli/src/slides.ts) の `COMMANDS`（Slides 用）と対になる **Docs 用のコマンド別オプション表 `DOCS_COMMANDS`** を単一ソースとして持ち、`cli-args.test.ts` で Slides / Docs 双方の `USAGE` とオプション表の一致を自動検査する。
 - **他方の専用オプションは必ず止める:** Docs コマンドに `--composer`・`--company`・`--presentation`・`--lossless` 等を渡されたら「スライド用のオプション（文書では使えない）」と案内して終了コード 2 で止める（逆も同様）。
-- **環境変数は振り分け後に読む:** `KUMU_COMPOSER` / `KUMU_COMPANY` / `KUMU_THEME_FILE` 等の環境変数は、コマンドと `apiVersion` が Slides と確定してから `fillEnv` する。壊れた `KUMU_COMPOSER` が設定されていても Docs コマンドは一切止めない。Docs 用の環境変数（`KUMU_DOCS_THEME_FILE` / `KUMU_DOCS_DEFAULT_THEME` / `KUMU_DOCS_LOGO` / `KUMU_DOCS_LANG` / `KUMU_COPYRIGHT` / `KUMU_ASSETS` / `KUMU_FONTS`）も同様に Docs 確定後のみ読む。
+- **環境変数は振り分け後に読む:** `KUMU_COMPOSER` / `KUMU_COMPANY` / `KUMU_THEME_FILE` 等の環境変数は、コマンドと `apiVersion` が Slides と確定してから `fillEnv` する。壊れた `KUMU_COMPOSER` が設定されていても Docs コマンドは一切止めない。Docs 用の環境変数（`KUMU_DOCS_THEME_FILE` / `KUMU_DOCS_DEFAULT_THEME` / `KUMU_DOCS_LOGO` / `KUMU_DOCS_LANG` / `KUMU_COPYRIGHT` / `KUMU_ASSETS`）も同様に Docs 確定後のみ読む。
 
 ### 5.3 Docs コマンド一覧
 

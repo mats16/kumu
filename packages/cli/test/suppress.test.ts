@@ -89,7 +89,7 @@ describe("Slides の理由付き suppress", () => {
       expect(after.deck.slides.map((s) => hashesAfter[s])).toEqual(before.deck.slides.map((s) => hashesBefore[s]));
 
       // CLI lint JSON
-      const jsonOut = JSON.parse(await captureSlides(["lint", deckFile, "--fonts", FONTS, "--copyright", "© Example"]));
+      const jsonOut = JSON.parse(await captureSlides(["lint", deckFile, "--copyright", "© Example"]));
       expect(jsonOut.diagnostics.some((d: any) => d.rule === "structure/no-divider")).toBe(false);
       // 02-body.json の AIエージェントは抑制され、2026年Q1 はアクティブに残る
       expect(jsonOut.diagnostics.filter((d: any) => d.rule === "text/ja-latin-space" && d.page === 2)).toHaveLength(1);
@@ -106,13 +106,13 @@ describe("Slides の理由付き suppress", () => {
       expect(jsonOut.suppressed.filter((d: any) => d.rule === "text/ja-latin-space" && d.page === 3).map((d: any) => d.reason).sort()).toEqual(["スポットライト側だけ明示的に残す", "製品名の公式表記"]);
 
       // CLI lint --brief でも理由付きで出る
-      const brief = await captureSlides(["lint", deckFile, "--fonts", FONTS, "--copyright", "© Example", "--brief"]);
+      const brief = await captureSlides(["lint", deckFile, "--copyright", "© Example", "--brief"]);
       expect(brief).toContain("-- 抑制 ");
       expect(brief).toContain("スポットライト目次で章を区切っている");
       expect(brief).toContain("製品名の公式表記");
 
       // --no-suppress で全件が diagnostics に戻り、suppressed は空・build/unused-suppress も出ない
-      const strict = JSON.parse(await captureSlides(["lint", deckFile, "--fonts", FONTS, "--copyright", "© Example", "--no-suppress"]));
+      const strict = JSON.parse(await captureSlides(["lint", deckFile, "--copyright", "© Example", "--no-suppress"]));
       expect(strict.suppressed).toEqual([]);
       expect(strict.diagnostics.some((d: any) => d.rule === "structure/no-divider")).toBe(true);
       expect(strict.diagnostics.some((d: any) => d.rule === "build/unused-suppress")).toBe(false);

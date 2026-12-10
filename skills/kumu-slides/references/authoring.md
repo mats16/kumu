@@ -148,7 +148,7 @@ Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, `speaker`, number labels
 ## Images and icons
 
 - `src` of `image`:
-  - A path relative to the page JSON (`img/arch.png`)
+  - A path relative to the page JSON (`assets/arch.png`)
   - `asset:gcp/bigquery.png`: looked up in the folders passed with `--assets <folder>` (repeatable). For images reused across decks, such as logos
   - `https://…`: used as is (SVG is converted to PNG). The aspect ratio is unknown, so write `w` and `h`
 - Put what the image shows in `alt`.
@@ -203,7 +203,6 @@ folders for a ledger.
   "apiVersion": "slides/v1",
   "kind": "deck",
   "name": "Results",
-  "external": true,
   "references": {
     "S1": {
       "title": "Official benchmark",
@@ -253,12 +252,15 @@ through `source`. To check one page with reference arrays or `factIds`, make a
 one-page deck with the same ledger and run lint on that deck; a standalone page
 has no deck ledger.
 
-`deck.external: true` means the **material is external-facing**, including all
-nested pages. A child deck cannot disable an external ancestor with `false`.
+`kumu lint --external` checks the material as **external-facing**, including
+nested pages. Omitting the flag selects internal-facing checks. The audience is
+chosen for each invocation; config.json and deck.json have no `external` setting,
+and there is no environment setting.
 `references.S1.external: true` means the **source may be shared externally**.
 A visible source in external-facing material must explicitly allow external use;
-`false` and omission both produce an error. `kumu lint --external` (or
-`KUMU_EXTERNAL=true`) overrides the deck setting for that check.
+false and omission both produce an error. This is an offline check of declared
+metadata; it does not change file permissions, publish material, or verify source
+contents. A free-text `source` has no per-source metadata to check.
 
 Reference IDs and fact IDs start with an ASCII letter or digit and contain only
 ASCII letters, digits, `_`, and `-`. Source titles are nonempty single lines;

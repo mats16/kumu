@@ -192,12 +192,15 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
   });
 
   test("書体を取れなければ、Google に送る要求を組まずに止める", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kumu-nofonts-")), realFetch = globalThis.fetch, print = console.log;
+    const dir = mkdtempSync(join(tmpdir(), "kumu-nofonts-")), realFetch = globalThis.fetch, print = console.log, originalHome = process.env.KUMU_HOME;
     try {
+      process.env.KUMU_HOME = dir;
       globalThis.fetch = Object.assign(async () => { throw new Error("ネットなし"); }, { preconnect: realFetch.preconnect });
       console.log = () => {};
-      await expect(main(["requests", join(ROOT, "fixtures/parity/deck.json"), "--fonts", dir, "--copyright", B.copyright, "--assets", B.assetsDirs[0]!])).rejects.toThrow("書体を取れなかった");
+      await expect(main(["requests", join(ROOT, "fixtures/parity/deck.json"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!])).rejects.toThrow("書体を取れなかった");
     } finally {
+      if (originalHome === undefined) delete process.env.KUMU_HOME;
+      else process.env.KUMU_HOME = originalHome;
       globalThis.fetch = realFetch;
       console.log = print;
       rmSync(dir, { recursive: true, force: true });

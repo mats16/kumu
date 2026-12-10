@@ -62,7 +62,7 @@ export const BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const
 export const ELEMENT_BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const satisfies Schema;
 export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
 export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
-export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", references: "references", facts: "facts", references_file: "referenceFile", external: "boolean" }];
+export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", references: "references", facts: "facts", references_file: "referenceFile" }];
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;
 export const SPEC_PAGE: Record<string, Schema> = {
@@ -78,7 +78,6 @@ export const SPEC_UNIT: Record<string, string> = {
   "deck.references": "出典 ID → 定義（references_file と同時に書けない）",
   "deck.facts": "事実 ID → claim・根拠・確認状態（references_file と同時に書けない）",
   "deck.references_file": "references/v1 の台帳のパス（deck.json 基準。references・facts と同時に書けない）",
-  "deck.external": "true は社外向け資料。可視出典は external: true のものだけ（既定 false）",
   factIds: "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）",
   "deck.theme_name": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）",
   "deck.theme_file": "deck.json からのテーマファイルのパス（theme・theme_name と同時に書けない）",

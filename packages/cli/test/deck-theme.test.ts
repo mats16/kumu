@@ -28,7 +28,7 @@ const noGoogle = () => new GoogleClient({ token: "t", fetch: async (url) => { th
 async function cli(argv: string[], client = noGoogle()): Promise<any> {
   const lines: string[] = [];
   console.log = (s) => { lines.push(s); };
-  try { await main([...argv, "--copyright", "© Example", "--fonts", fonts], client); }
+  try { await main([...argv, "--copyright", "© Example"], client); }
   finally { console.log = print; }
   return JSON.parse(lines.join("\n"));
 }
@@ -118,6 +118,7 @@ test("KUMU_THEME_DIR は区切り文字で並べ、CLI 引数と先頭のフォ�
   process.env.KUMU_THEME_DIR = [relative(process.cwd(), second), join(dir, "missing")].join(delimiter);
   expect(JSON.stringify(await cli(["requests", file]))).toContain("second-theme");
   expect(JSON.stringify(await cli(["requests", file, "--theme-dir", relative(process.cwd(), first)]))).toContain("first-theme");
+  expect(JSON.stringify(await cli(["requests", file, "--theme-dir", folder]))).toContain("second-theme");
   expect(JSON.stringify(await cli(["requests", file, "--theme-dir", second, "--theme-dir", first]))).toContain("second-theme");
   process.env.KUMU_THEME_DIR = join(dir, "missing");
   expect(Array.isArray(await cli(["requests", file]))).toBe(true);
@@ -171,7 +172,7 @@ for (const source of ["path", "directory"] as const) test(`serve は ${source} �
   write(themeFile, theme("initial-theme"));
   writeFileSync(imageFile, readFileSync(join(ROOT, "fixtures/parity/img/wide.png")));
   write(file, deck(source === "path" ? { theme_file: `../shared-${source}/acme.json` } : { theme_name: "acme" }));
-  const child = Bun.spawn([process.execPath, join(ROOT, "packages/cli/src/cli.ts"), "serve", file, "--no-open", "--port", "0", "--fonts", fonts,
+  const child = Bun.spawn([process.execPath, join(ROOT, "packages/cli/src/cli.ts"), "serve", file, "--no-open", "--port", "0",
     ...(source === "directory" ? ["--theme-dir", shared] : [])], { env: process.env, stdout: "pipe", stderr: "pipe" });
   try {
     const reader = child.stderr.getReader();

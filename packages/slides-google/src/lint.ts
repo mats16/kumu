@@ -859,7 +859,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     }
     const visibleSource = reference?.refs.some((r) => !r.hidden);
     const hiddenSource = reference?.refs.some((r) => r.hidden) && !visibleSource;
-    const external = o.external ?? reference?.scope.external;
+    const external = o.external ?? false;
     const sourcePresent = (reference?.source === "refs" && !o.local ? visibleSource : hasSrc) || !!hiddenSource && !external;
     if (nums.length && !sourcePresent) hit("ref/no-source", i, `数字があるのに${hiddenSource && external ? "画面に可視の出典がない（すべて hidden）" : "出典がない"}「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
     if (reference) for (const d of lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today })) {

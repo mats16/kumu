@@ -52,6 +52,7 @@ test.each([
   [["skills", "--out", "dir", "--agent", "claude"], "--out は --agent・--scope と一緒に書けない"],
   [["skills", "--out", "dir", "--scope", "project"], "--out は --agent・--scope と一緒に書けない"],
   [["skills", "--out", ""], "--out は空にできない"],
+  [["doctor", "--browser", "/unused/chrome"], "--browser は compare のオプション"],
   [["doctor", "extra"], "doctor は位置引数を取らない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
   const e = await main(argv, noGoogle()).catch((x: unknown) => x);
@@ -165,7 +166,7 @@ test("composer を読むコマンドは、テストの並びと同じ", () => {
   expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "serve", "variants", "live", "new", "plan", "build", "compare"]);
 });
 
-const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
+const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
 test.each(Object.keys(COMMANDS))("%s: 受け取るオプションは、USAGE のコマンドの行（と組むときの値）と同じ", (cmd) => {
   const line = usageOf(cmd);
   expect(line.startsWith(`    ${cmd} `)).toBe(true);

@@ -252,8 +252,8 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
   const dir = mkdtempSync(join(tmpdir(), "kumu-lint-target-"));
   const print = console.log, printErr = console.error, exitCode = process.exitCode;
   try {
-    const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
-    await fetchFonts(fonts);
+    const file = join(dir, "deck.json");
+    await fetchFonts(join(process.env.KUMU_HOME!, "cache/fonts"));
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["first.json", "second.json"] }));
     for (const [name, title, text] of [["first", "長い見出し".repeat(20), "元の本文"], ["second", "後のページ", "別の本文"]])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text }] }));
@@ -284,7 +284,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       });
       console.log = (s: string) => { logs.push(s); };
       console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
-      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"], client);
+      await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example"], client);
       console.log = print;
       expect(calls).toEqual(["https://slides.googleapis.com/v1/presentations/target_deck"]);
       const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
@@ -300,7 +300,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
         logs.length = 0;
         errs.length = 0;
         console.log = (s: string) => { logs.push(s); };
-        await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"], client);
+        await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"], client);
         console.log = print;
         expect(logs.join("\n").includes(build!.message)).toBe(page === 2);
         expect(errs.join("\n")).not.toContain("警告:");
@@ -308,7 +308,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       google.slides.push({ objectId: "added_page", pageElements: [] });
       logs.length = 0;
       console.log = (s: string) => { logs.push(s); };
-      await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example", "--pages", "3"], client);
+      await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example", "--pages", "3"], client);
       console.log = print;
       const selected = JSON.parse(logs.join("\n"));
       expect([selected.slides, selected.pages]).toEqual([3, [3]]);
@@ -322,7 +322,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
           google.masters[0].pageElements[0].description = marker;
           logs.length = 0;
           console.log = (s: string) => { logs.push(s); };
-          await main(["lint", file, "--presentation", "target_deck", "--fonts", fonts, "--copyright", "© Example", "--company", "Example"], client);
+          await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example"], client);
           console.log = print;
           const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
           expect(ds.some((d) => d.rule === "google/theme-mark")).toBe(marker === null);
@@ -412,12 +412,12 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
     console.log = (s: string) => { logs.push(s); };
     console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
     process.exitCode = 0;
-    try { await main(["lint", file, "--fonts", fonts, "--copyright", "© Example Confidential", ...args]); } finally { console.log = print; console.error = printErr; }
+    try { await main(["lint", file, "--copyright", "© Example Confidential", ...args]); } finally { console.log = print; console.error = printErr; }
     return { out: logs.join("\n"), err: errs.join("\n"), code: process.exitCode };
   };
-  const file = join(dir, "deck.json"), fonts = join(ROOT, "tmp/fonts");
+  const file = join(dir, "deck.json");
   try {
-    await fetchFonts(fonts);
+    await fetchFonts(join(process.env.KUMU_HOME!, "cache/fonts"));
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["a.json", "b.json", "c.json"] }));
     for (const [name, title] of [["a", "長い見出し".repeat(20) + "。"], ["b", "直したページ"], ["c", "もう一つの見出し。"]])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text: "本文" }] }));
@@ -457,7 +457,7 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
 test("参照と事実の 7 規則は同じ fixtures から再現できる", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/lint/reference-deck.json"), OPTS);
   const rules: RuleId[] = ["ref/internal-source", "ref/unbacked-number", "ref/missing-fact-source", "ref/weak-source", "ref/unverified-fact", "ref/sourceless-fact", "ref/stale-source"];
-  const ds = await lint(presentationOf(l), { referenceMeta: l.deck.referenceMeta, today: "2026-10-16" });
+  const ds = await lint(presentationOf(l), { external: true, referenceMeta: l.deck.referenceMeta, today: "2026-10-16" });
   const got = ds.filter((d) => rules.includes(d.rule)).map(({ rule, severity, page, message }) => ({ rule, severity, page, message }));
   expect(got.map((d) => d.rule).sort()).toEqual(rules.sort());
   matchFx("lint/expected/references.json", got);

@@ -30,8 +30,8 @@ export type PageReport = {
   page: number;
   width: number;
   height: number;
-  /** 違う画素の割合（許容値の距離の中に同じ色がない画素）。local は手元の SVG、browser は headless ブラウザーが描いた同じ SVG */
-  pixels: { local: number; browser?: number; outsideText?: number; outsideArea?: number };
+  /** 違う画素の割合（許容値の距離の中に同じ色がない画素）。gslides は Google ↔ resvg、browser は headless Chrome ↔ resvg（同じ SVG） */
+  pixels: { gslides: number; browser?: number; outsideText?: number; outsideArea?: number };
   structure: Finding[];
   /** 行の比較（text を渡したとき）。pixels の outsideText は文字の印を除いた違う画素の割合、outsideArea は比べた面積のページに対する割合 */
   text?: TextReport;
@@ -246,7 +246,7 @@ export async function compare({ scene, presentation: deck }: { scene: SceneDeck;
       const local = await rasterPixels(svgs[k]!, { size, fonts: o.fonts });
       const mask = mismatch(g, local, rx, ry);
       const shots = [local];
-      const rep: PageReport = { page: r.page, width: g.width, height: g.height, pixels: { local: ratio(mask) },
+      const rep: PageReport = { page: r.page, width: g.width, height: g.height, pixels: { gslides: ratio(mask) },
         structure: gs ? structureDiff(gs[r.page - 1]!, deck.slides![r.page - 1]!, page, tol) : [] };
       let marked: Rect[] = [];
       if (o.text) {
@@ -260,7 +260,7 @@ export async function compare({ scene, presentation: deck }: { scene: SceneDeck;
       }
       if (o.browser) {
         const b = await browserPixels(o.browser, dir, svgs[k]!, size);
-        rep.pixels.browser = ratio(mismatch(g, b, rx, ry));
+        rep.pixels.browser = ratio(mismatch(local, b, rx, ry));
         rep.drift = await browserDrift(o.browser, dir, svgs[k]!);
         shots.push(b);
       }

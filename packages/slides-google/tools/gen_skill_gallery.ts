@@ -1,4 +1,4 @@
-// スキルの見本（skills/kumu-slides/examples/gallery）を描いた画像を images/<ページのファイル名>.webp に書く。見本か描画を直したら回す:
+// スキルの見本（skills/kumu-slides/examples/gallery）を描いた画像を previews/<ページのファイル名>.webp に書く。見本か描画を直したら回す:
 //   bun packages/slides-google/tools/gen_skill_gallery.ts
 // ファイル名にするのは、ページを足しても並べ替えても、リファレンスの画像の参照がずれないようにするため。
 import { fontsCacheDir } from "@kumu/core/home";
@@ -10,7 +10,7 @@ import { renderImages } from "@kumu/slides-render/raster";
 
 const dir = join(import.meta.dir, "../../../skills/kumu-slides/examples/gallery");
 const deck = join(dir, "deck.json");
-const out = join(dir, "images");
+const out = join(dir, "previews");
 const tmp = mkdtempSync(join(dir, ".gallery-"));
 try {
   const l = await loadDeck(deck, { copyright: "© 2026 Example, Inc." });
@@ -18,7 +18,7 @@ try {
   const rendered = await renderImages(p, { fonts: await deckFonts(fontsCacheDir(), p), resolveImage: await imageResolver(p, l.deck.fs), out: join(tmp, "render"), warnings });
   if (warnings.length) throw new Error(warnings.join("\n"));
   const pages: string[] = JSON.parse(readFileSync(deck, "utf8")).pages;
-  const staged = join(tmp, "images");
+  const staged = join(tmp, "previews");
   mkdirSync(staged);
   pages.forEach((p, i) => renameSync(rendered[i]!, join(staged, `${basename(p, ".json")}.webp`)));
   rmSync(out, { recursive: true, force: true });

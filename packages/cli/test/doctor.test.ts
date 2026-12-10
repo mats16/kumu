@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { doctorLines, runDoctor, type DoctorOptions } from "../src/doctor.ts";
 import { installSkills, SKILL_STAMP } from "../src/skills.ts";
 import { composerArg, main } from "../src/slides.ts";
@@ -50,8 +50,8 @@ function makeValidFont(): Uint8Array {
   return buf;
 }
 
-function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: string; fontsDir: string; credsPath: string; browser: string } {
-  const home = join(dir, "home"), cwd = join(dir, "proj"), fontsDir = join(dir, "fonts"), bin = join(dir, "bin");
+function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: string; fontsDir: string; credsPath: string } {
+  const home = join(dir, "home"), cwd = join(dir, "proj"), fontsDir = join(home, ".kumu", "cache", "fonts"), bin = join(dir, "bin");
   mkdirSync(join(home, ".claude"), { recursive: true });
   mkdirSync(join(home, ".config", "gcloud"), { recursive: true });
   mkdirSync(cwd, { recursive: true });
@@ -79,15 +79,13 @@ function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: 
     env: {},
     home,
     cwd,
-    fontsDir,
-    browser,
     platform: "linux",
     arch: "x64",
     version: "0.4.2",
     install: { compiled: true, path: "/usr/local/bin/kumu", install: { via: "binary", path: "/usr/local/bin/kumu" } },
-    which: (cmd) => (["npx", "pdftoppm", "pdffonts"].includes(cmd) ? `/usr/bin/${cmd}` : null),
+    which: (cmd) => cmd === "google-chrome" ? browser : (["npx", "pdftoppm", "pdffonts"].includes(cmd) ? `/usr/bin/${cmd}` : null),
   };
-  return { opts, home, cwd, fontsDir, credsPath, browser };
+  return { opts, home, cwd, fontsDir, credsPath };
 }
 
 test("すべて揃った環境では全項目 ok になり、シークレットを出力しない", async () => {
@@ -96,7 +94,7 @@ test("すべて揃った環境では全項目 ok になり、シークレット�
     const { opts } = makeHealthyEnv(dir);
     const report = await runDoctor(opts);
     expect(report.ok).toBe(true);
-    expect(report.summary).toEqual({ ok: 9, warn: 0, error: 0 });
+    expect(report.summary).toEqual({ ok: 10, warn: 0, error: 0 });
     const serialized = JSON.stringify(report) + "\n" + doctorLines(report);
     for (const secret of ["cid-secret-123", "csec-secret-456", "rtok-secret-789"]) {
       expect(serialized).not.toContain(secret);
@@ -121,17 +119,17 @@ test("GOOGLE_OAUTH_ACCESS_TOKEN は値を出さずに ok と報告する", async
   }
 });
 
-test("書体の診断先は明示パス・KUMU_FONTS・KUMU_HOME・既定の順で決まる", async () => {
+test("書体の診断先は KUMU_HOME の cache/fonts に固定する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-home-"));
   try {
     const { opts, home, fontsDir } = makeHealthyEnv(dir);
-    const fonts = async (env: NodeJS.ProcessEnv, explicit?: string) =>
-      (await runDoctor({ ...opts, fontsDir: explicit, env })).checks.find((c) => c.id === "fonts")!;
+    const fonts = async (env: NodeJS.ProcessEnv) =>
+      (await runDoctor({ ...opts, env })).checks.find((c) => c.id === "fonts")!;
     expect((await fonts({})).detail!.dir).toBe(join(home, ".kumu", "cache", "fonts"));
     const customHome = join(dir, "custom");
     expect((await fonts({ KUMU_HOME: customHome })).detail!.dir).toBe(join(customHome, "cache", "fonts"));
-    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: fontsDir })).status).toBe("ok");
-    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: join(dir, "missing") }, fontsDir)).status).toBe("ok");
+    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: fontsDir })).detail!.dir).toBe(join(customHome, "cache", "fonts"));
+    expect((await fonts({ KUMU_FONTS: join(dir, "missing") })).status).toBe("ok");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -225,7 +223,6 @@ test("古いスキル・未配置スキル・壊れた書体・壊れた ADC・�
     const report = await runDoctor({
       ...opts,
       version: "0.5.0",
-      browser: undefined,
       which: () => null,
     });
     expect(report.ok).toBe(false);
@@ -334,7 +331,7 @@ test.each(["null", "[]", "42", '"credential-secret"'])("ADC がオブジェク�
   }
 });
 
-test("Node 24 未満・不正なテーマ・不正な --browser・不正な KUMU_EXTERNAL を error として報告する", async () => {
+test("Node 24 未満・不正なテーマを error として報告する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-errors-"));
   try {
     const { opts } = makeHealthyEnv(dir);
@@ -344,15 +341,12 @@ test("Node 24 未満・不正なテーマ・不正な --browser・不正な KUMU
       bunVersion: "",
       nodeVersion: "22.14.0",
       themeDirs: [join(dir, "no-such-theme-dir")],
-      browser: join(dir, "no-such-chrome"),
-      env: { KUMU_EXTERNAL: "maybe", KUMU_DOCS_THEME_FILE: join(dir, "no-such-doc-theme.json") },
+      env: { KUMU_DOCS_THEME_FILE: join(dir, "no-such-doc-theme.json") },
     });
     expect(report.ok).toBe(false);
     const byId = Object.fromEntries(report.checks.map((c) => [c.id, c]));
     expect(byId.runtime!.status).toBe("error");
     expect(byId.themes!.status).toBe("error");
-    expect(byId.browser!.status).toBe("error");
-    expect(byId.env!.status).toBe("error");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -410,4 +404,128 @@ test("CLI 経由の doctor は壊れた KUMU_COMPOSER でも止まらず error �
   expect(r.status).toBe(1);
   expect(r.stdout).toContain("error");
   expect(r.stdout).toContain("composer");
+});
+
+
+test("既定のテーマフォルダは未作成でも正常で、中の不正なテーマは診断する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-default-theme-"));
+  try {
+    const { opts, home } = makeHealthyEnv(dir);
+    const themeDir = join(home, ".kumu", "theme");
+    const initial = await runDoctor(opts);
+    expect(initial.checks.find((c) => c.id === "themes")!.status).toBe("ok");
+    expect(initial.checks.find((c) => c.id === "themes")!.detail!.slidesThemeDirs).toEqual([themeDir]);
+    const extra = join(dir, "extra"); mkdirSync(extra);
+    const withExtras = await runDoctor({ ...opts, themeDirs: [extra], env: { ...opts.env, KUMU_THEME_DIR: extra } });
+    expect(withExtras.checks.find((c) => c.id === "themes")!.status).toBe("ok");
+    expect(withExtras.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
+      "--theme-dir": { value: [extra, extra, themeDir], source: ["flag", "env", "default"] },
+    });
+    expect(doctorLines(withExtras)).toContain("--theme-dir=flag+env+default");
+    const missing = await runDoctor({ ...opts, themeDirs: [themeDir] });
+    expect(missing.checks.find((c) => c.id === "themes")!.status).toBe("error");
+    mkdirSync(themeDir);
+    writeFileSync(join(themeDir, "broken.json"), "{");
+    const broken = await runDoctor(opts);
+    expect(broken.checks.find((c) => c.id === "themes")!.status).toBe("error");
+    expect(broken.checks.find((c) => c.id === "themes")!.message).toContain("broken.json");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めないテーマフォルダは診断にして JSON と brief の他項目も返す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-permissions-"));
+  const themeDir = join(dir, "home", ".kumu", "theme");
+  try {
+    const { opts } = makeHealthyEnv(dir);
+    mkdirSync(themeDir);
+    chmodSync(themeDir, 0);
+    const report = await runDoctor(opts);
+    const themes = report.checks.find((c) => c.id === "themes")!;
+    expect(themes.status).toBe("error");
+    expect(themes.message).toContain(themeDir);
+    expect(themes.message).toContain("EACCES");
+    expect(report.checks.some((c) => c.id === "mermaid")).toBe(true);
+    const other = join(dir, "other"); mkdirSync(other);
+    writeFileSync(join(other, "broken.json"), "{");
+    const explicit = await runDoctor({ ...opts, themeDirs: [themeDir, other] });
+    const errors = explicit.checks.find((c) => c.id === "themes")!.message;
+    expect(errors).toContain("EACCES");
+    expect(errors).toContain("broken.json");
+    for (const brief of [false, true]) {
+      const result = spawnSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), "doctor", ...(brief ? ["--brief"] : [])], {
+        env: { ...process.env, KUMU_HOME: join(dir, "home", ".kumu"), KUMU_THEME_DIR: "" }, encoding: "utf8",
+      });
+      expect(result.status).toBe(1);
+      if (brief) {
+        expect(result.stdout).toMatch(/error\s+themes/);
+        expect(result.stdout).toContain("mermaid");
+      } else {
+        const parsed = JSON.parse(result.stdout);
+        expect(parsed.checks.find((c: { id: string }) => c.id === "themes").status).toBe("error");
+        expect(parsed.checks.some((c: { id: string }) => c.id === "mermaid")).toBe(true);
+      }
+    }
+  } finally {
+    if (existsSync(themeDir)) chmodSync(themeDir, 0o755);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test.each(["絶対パス", "シンボリックリンク"])("doctor は同じテーマフォルダの %s を一度だけ走査し、設定の出どころはすべて残す", async (source) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-overlapping-theme-"));
+  try {
+    const { opts, home } = makeHealthyEnv(dir);
+    const themeDir = join(home, ".kumu", "theme"), flagDir = relative(process.cwd(), themeDir);
+    mkdirSync(themeDir);
+    const theme = join(themeDir, "brand.json");
+    writeFileSync(theme, readFileSync("packages/slides-core/themes/navy.json"));
+    const envDir = source === "絶対パス" ? themeDir : join(dir, "theme-link");
+    if (source === "シンボリックリンク") symlinkSync(themeDir, envDir, process.platform === "win32" ? "junction" : "dir");
+    const options = { ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: envDir } };
+    const report = await runDoctor(options);
+    const themes = report.checks.find((c) => c.id === "themes")!;
+    expect(themes.status).toBe("ok");
+    expect(themes.detail!.slideCount).toBe(1);
+    expect(themes.message).toContain("探索フォルダ 1 件・1 テーマ");
+    expect(report.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
+      "--theme-dir": { value: [flagDir, envDir, themeDir], source: ["flag", "env", "default"] },
+    });
+    expect(doctorLines(report)).toContain("探索フォルダ 1 件・1 テーマ");
+    writeFileSync(theme, "{");
+    const broken = await runDoctor(options);
+    expect(broken.checks.find((c) => c.id === "themes")!.detail!.errors).toHaveLength(1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test.each(["未作成", "通常ファイル", "壊れたリンク"])("doctor は重複した %s のテーマパスのエラーを一度だけ示す", async (state) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-invalid-theme-path-"));
+  try {
+    const { opts, home } = makeHealthyEnv(dir);
+    const themeDir = join(home, ".kumu", "theme"), flagDir = relative(process.cwd(), themeDir);
+    if (state === "通常ファイル") writeFileSync(themeDir, "theme");
+    if (state === "壊れたリンク") symlinkSync(join(dir, "missing"), themeDir, process.platform === "win32" ? "junction" : "dir");
+    const report = await runDoctor({ ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: themeDir } });
+    const themes = report.checks.find((c) => c.id === "themes")!;
+    expect(themes.status).toBe("error");
+    expect(themes.detail!.errors).toHaveLength(1);
+    expect(doctorLines(report).match(/--theme-dir /g)).toHaveLength(1);
+    expect(report.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
+      "--theme-dir": { value: [flagDir, themeDir, themeDir], source: ["flag", "env", "default"] },
+    });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test.each([["KUMU_EXTERNAL", "--external"], ["KUMU_BROWSER", "--browser"]])("doctor は廃止した %s を読まず、保存設定 %s としても表示しない", async (variable, flag) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-no-external-env-"));
+  try {
+    const { opts } = makeHealthyEnv(dir);
+    for (const value of ["true", "false", "maybe"]) {
+      const report = await runDoctor({ ...opts, env: { ...opts.env, [variable!]: value } });
+      expect(report.ok).toBe(true);
+      expect(report.checks.find((c) => c.id === "config")!.detail!.settings).not.toHaveProperty(flag!);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

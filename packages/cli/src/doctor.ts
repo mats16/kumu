@@ -1,9 +1,10 @@
 // kumu doctor: 実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツールをまとめて診断する。
 // 既定はオフライン・読み取り専用。--online を付けたときだけ GitHub Releases と Google トークン更新を確認する。
+import { resolveSettings } from "./config.ts";
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { readFont } from "@kumu/core/font";
 import { fontsCacheDir, kumuHome } from "@kumu/core/home";
@@ -36,9 +37,7 @@ export type DoctorOptions = {
   online?: boolean;
   executeComposer?: boolean;
   composer?: string;
-  fontsDir?: string;
   themeDirs?: string[];
-  browser?: string;
   loadComposer: (v: string) => Promise<string | Composer>;
   // テスト用の依存注入（省略時は実環境を読む）
   env?: NodeJS.ProcessEnv;
@@ -220,7 +219,7 @@ function checkFonts(dir: string): DoctorCheck {
       status: "error",
       message: `書体キャッシュのパスがフォルダではない: ${dir}`,
       detail: { dir },
-      fix: "--fonts か KUMU_FONTS にフォルダのパスを渡す",
+      fix: `${dir} のファイルを移動して、同じ場所にフォルダを作る`,
     };
   }
   const entries = readdirSync(dir).filter((f) => f.endsWith(".ttf")).sort();
@@ -400,36 +399,47 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
   }
 }
 
-function checkThemes(themeDirs: string[], docsThemeFiles: string[]): DoctorCheck {
+function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefaultIndex = -1): DoctorCheck {
   if (!themeDirs.length && !docsThemeFiles.length) {
     return { id: "themes", status: "ok", message: "組み込みのテーマだけ使用", detail: { slidesThemeDirs: [], docsThemeFiles: [] } };
   }
   const errors: string[] = [];
   const fs = nodeFs();
   let slideCount = 0;
-  for (const dir of themeDirs) {
+  const checked = new Set<string>(), scanned = new Set<string>();
+  for (const [index, dir] of themeDirs.entries()) {
     const abs = resolve(dir);
-    if (!existsSync(abs) || !statSync(abs).isDirectory()) {
-      errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
-      continue;
-    }
-    for (const f of readdirSync(abs).filter((x) => x.endsWith(".json")).sort()) {
-      const name = basename(f, ".json");
-      try {
-        loadTheme(name, [abs], fs);
-        slideCount++;
-      } catch (e) {
-        errors.push(`${join(abs, f)}: ${e instanceof Error ? e.message : String(e)}`);
+    if (checked.has(abs)) continue;
+    checked.add(abs);
+    try {
+      if (index === optionalDefaultIndex && !existsSync(abs)) continue;
+      if (!existsSync(abs) || !statSync(abs).isDirectory()) {
+        errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
+        continue;
       }
+      const canonical = realpathSync(abs);
+      if (scanned.has(canonical)) continue;
+      scanned.add(canonical);
+      for (const f of readdirSync(abs).filter((x) => x.endsWith(".json")).sort()) {
+        const name = basename(f, ".json");
+        try {
+          loadTheme(name, [abs], fs);
+          slideCount++;
+        } catch (e) {
+          errors.push(`${join(abs, f)}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    } catch (e) {
+      errors.push(`${abs}: テーマフォルダを読めない（${e instanceof Error ? e.message : String(e)}）`);
     }
   }
   for (const file of docsThemeFiles) {
     const abs = resolve(file);
-    if (!existsSync(abs) || !statSync(abs).isFile()) {
-      errors.push(`KUMU_DOCS_THEME_FILE ${file}: ファイルがないか読めない（${abs}）`);
-      continue;
-    }
     try {
+      if (!existsSync(abs) || !statSync(abs).isFile()) {
+        errors.push(`KUMU_DOCS_THEME_FILE ${file}: ファイルがないか読めない（${abs}）`);
+        continue;
+      }
       readDocTheme(abs, fs);
     } catch (e) {
       errors.push(`${abs}: ${e instanceof Error ? e.message : String(e)}`);
@@ -441,13 +451,13 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[]): DoctorCheck
       status: "error",
       message: errors.join(" / "),
       detail: { slidesThemeDirs: themeDirs, docsThemeFiles, errors },
-      fix: "テーマのパスと JSON の中身を直す",
+      fix: "テーマのパス・読み取り権限・JSON の中身を直す",
     };
   }
   return {
     id: "themes",
     status: "ok",
-    message: `テーマ設定 OK（スライド探索フォルダ ${themeDirs.length} 件・${slideCount} テーマ、文書テーマ ${docsThemeFiles.length} 件）`,
+    message: `テーマ設定 OK（スライド探索フォルダ ${scanned.size} 件・${slideCount} テーマ、文書テーマ ${docsThemeFiles.length} 件）`,
     detail: { slidesThemeDirs: themeDirs, docsThemeFiles, slideCount },
   };
 }
@@ -498,25 +508,7 @@ function checkPoppler(which: (cmd: string) => string | null): DoctorCheck {
   };
 }
 
-function checkBrowser(explicit: string | undefined, platform: NodeJS.Platform, which: (cmd: string) => string | null): DoctorCheck {
-  if (explicit) {
-    const found = isExecutableFile(explicit) ? explicit : which(explicit);
-    if (!found) {
-      return {
-        id: "browser",
-        status: "error",
-        message: `指定されたブラウザーが見つからないか実行できない: ${explicit}`,
-        detail: { browser: explicit, explicit: true },
-        fix: "--browser か KUMU_BROWSER に Chrome の実行ファイルパスを渡す",
-      };
-    }
-    return {
-      id: "browser",
-      status: "ok",
-      message: `ブラウザーあり（${found}）`,
-      detail: { browser: found, explicit: true },
-    };
-  }
+function checkBrowser(platform: NodeJS.Platform, which: (cmd: string) => string | null): DoctorCheck {
   const candidates = platform === "darwin"
     ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"]
     : [];
@@ -530,7 +522,7 @@ function checkBrowser(explicit: string | undefined, platform: NodeJS.Platform, w
       status: "warn",
       message: "Chrome / Chromium が見つからない（kumu compare --browser を使わなければ不要）",
       detail: { browser: null, explicit: false },
-      fix: "compare --browser を使うなら Chrome を入れるか KUMU_BROWSER にパスを設定する",
+      fix: "compare --browser を使うなら Chrome を入れ、その実行ファイルのパスを渡す",
     };
   }
   return {
@@ -550,33 +542,39 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const ver = opts.version ?? CLI_VERSION;
   const which = opts.which ?? ((cmd: string) => whichInPath(cmd, env.PATH ?? ""));
 
-  const fonts = opts.fontsDir ?? env.KUMU_FONTS ?? fontsCacheDir(env.KUMU_HOME ? kumuHome(env) : join(home, ".kumu"));
-  const themeDirs = opts.themeDirs?.length ? opts.themeDirs : (env.KUMU_THEME_DIR ? env.KUMU_THEME_DIR.split(delimiter).filter(Boolean) : []);
-  const docsThemeFiles = env.KUMU_DOCS_THEME_FILE ? env.KUMU_DOCS_THEME_FILE.split(delimiter).filter(Boolean) : [];
-  const composerValue = opts.composer ?? (env.KUMU_COMPOSER || undefined);
-  const browserValue = opts.browser ?? env.KUMU_BROWSER;
+  const flags = new Map<string, string[]>();
+  if (opts.composer !== undefined) flags.set("--composer", [opts.composer]);
+  if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
+  const settingsEnv = { ...env, KUMU_HOME: env.KUMU_HOME || join(home, ".kumu") };
+  const settings = resolveSettings({ flags }, undefined, settingsEnv);
+  const configErrors = settings.errors.filter((e) => e.origin !== undefined);
+  const strings = (flag: string): string[] => {
+    const value = settings.values[flag]?.value;
+    return Array.isArray(value) ? value : [];
+  };
+  const fonts = fontsCacheDir(kumuHome(settingsEnv));
+  const themeDirs = strings("--theme-dir"), docsThemeFiles = strings("--theme-file");
+  const composerValue = strings("--composer").at(-1);
+  settings.values["--composer"]!.value ??= ["default"];
+  const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${Array.isArray(value.source) ? value.source.join("+") : value.source}`).join("・");
 
   const checks: DoctorCheck[] = [
+    {
+      id: "config", status: configErrors.length ? "error" : "ok",
+      message: `${settings.config.path}（${settings.config.exists ? "設定あり" : "ファイルなし"}）。${configErrors.map((e) => e.message).join("・") || sources}`,
+      detail: { path: settings.config.path, settings: settings.values },
+      ...(configErrors.length ? { fix: "表示された設定のキー・値・JSON の構文を直す" } : {}),
+    },
     await checkRuntime(opts, ver),
     checkSkills(opts, ver, home, cwd, which),
     checkFonts(fonts),
     await checkGoogle(opts, env, home),
     await checkComposer(opts, composerValue, ver),
-    checkThemes(themeDirs, docsThemeFiles),
+    checkThemes(themeDirs, docsThemeFiles, themeDirs.length - 1),
     checkMermaid(which),
     checkPoppler(which),
-    checkBrowser(browserValue, platform, which),
+    checkBrowser(platform, which),
   ];
-
-  if (env.KUMU_EXTERNAL && !["true", "false"].includes(env.KUMU_EXTERNAL)) {
-    checks.push({
-      id: "env",
-      status: "error",
-      message: `KUMU_EXTERNAL の値が不正（${env.KUMU_EXTERNAL}）。true または false で書く`,
-      detail: { KUMU_EXTERNAL: env.KUMU_EXTERNAL },
-      fix: "KUMU_EXTERNAL を true・false に直すか、設定を外す",
-    });
-  }
 
   const summary = {
     ok: checks.filter((c) => c.status === "ok").length,

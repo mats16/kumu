@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
+import { applySettings, resolveSettings } from "./config.ts";
 import { fontsCacheDir } from "@kumu/core/home";
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
-import { delimiter, dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
@@ -45,7 +46,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  AI エージェント（claude・codex・cursor・copilot・gemini・agents・all）へ kumu のスキルを配置する。
                                                  --agent 省略時は環境にあるエージェントを自動検出する（既定は user スコープ。project はカレントディレクトリ配下）。
                                                  任意のフォルダに出すときは --out（--agent・--scope と併用不可）。--dry-run は書かずに予定だけ返す
-    doctor [--brief] [--online] [--execute-composer] [--composer <名前|パス>] [--fonts <フォルダ>] [--theme-dir <フォルダ>] [--browser <Chrome>]
+    doctor [--brief] [--online] [--execute-composer] [--composer <名前|パス>] [--theme-dir <フォルダ>]
                                                  実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツール（npx・poppler・Chrome）を診断する。
                                                  既定はオフラインの JSON。--brief は 1 項目 1 行、--online は最新版と Google トークン更新も確認する。
                                                  custom composer は既定ではパスと依存の版だけ調べる。--execute-composer はモジュールのコードを実行して読み込みも検証する。error があれば 1 で終わる
@@ -58,7 +59,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief] [--external] [--no-suppress]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる。
-                                                 --external は社外向けとして点検する（KUMU_EXTERNAL=true）。deck.json の external より優先。
+                                                 --external は社外向けとして点検する。省略時は社内向け。環境変数・config.json・deck.json では指定しない。
                                                  --no-suppress は deck.json・ページの suppress を無視して全件出す
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
@@ -83,17 +84,16 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  Google の画像の幅・高さで手元を描いて比べる。--presentation は Google の画像と形を <out>/google/<size> に保存し、
                                                  デッキのリビジョンが同じなら次から取り直さない。--google は保存したもの（thumbnails --out の
                                                  p-NN.png・webp と presentation.json）を読む（Google を呼ばない）。--text は文字を行の単位（改行・位置・字の比）で比べ、
-                                                 文字の外の画素の割合も出す（large だけ）
+                                                 文字の外の画素の割合も出す（large だけ）。pixels.gslides は Google ↔ resvg。--browser は
+                                                 Chrome ↔ resvg（pixels.browser）と Chrome ↔ engine の字幅差（drift、pt）を追加する
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--fonts・--theme-dir・--browser。
-  括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
+  組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。
+  探索先の追加は括弧の環境変数で渡せる。それ以外は環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
-    --theme-dir <フォルダ>  テーマ名を探すフォルダ（実行時のカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
-    --assets <フォルダ>  asset() で探すフォルダ（deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
-    --fonts <フォルダ>   書体のファイルを置く・取ってくるフォルダ（既定 ~/.kumu/cache/fonts。KUMU_FONTS・KUMU_HOME）
-    --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
+    --theme-dir <フォルダ>  テーマ名の追加探索先（引数 → KUMU_THEME_DIR → $KUMU_HOME/theme → 組み込みの順。指定時はカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
+    --assets <フォルダ>  asset() の追加探索先（引数 → KUMU_ASSETS → $KUMU_HOME/assets の順。指定時は deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
@@ -105,15 +105,12 @@ type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; c
 const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
-  "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer", "--agent", "--scope"]);
-const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
-  "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--composer": "KUMU_COMPOSER" };
-const MANY = new Set(["--theme-dir", "--assets"]);
-const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
+  "--copyright", "--company", "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
+const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   skills: ["--agent", "--scope", "--out", "--dry-run"],
-  doctor: ["--brief", "--online", "--execute-composer", "--composer", "--fonts", "--theme-dir", "--browser"],
+  doctor: ["--brief", "--online", "--execute-composer", "--composer", "--theme-dir"],
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", ...COMPILE],
@@ -134,7 +131,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
 };
 const HELP = ["--help", "-h", "help"];
 
-/** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に fillEnv で埋める（使わないコマンドを止めないように）。 */
+/** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に設定を埋める（使わないコマンドを止めないように）。 */
 export function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < argv.length; i++) {
@@ -147,17 +144,6 @@ export function parse(argv: string[]): Args {
     } else a.pos.push(x);
   }
   return a;
-}
-
-function fillEnv(a: Args): void {
-  if (a.pos[0] === "lint" && process.env.KUMU_EXTERNAL && !a.bools.has("--external")) {
-    if (!["true", "false"].includes(process.env.KUMU_EXTERNAL)) throw new KumuError("KUMU_EXTERNAL は true または false で書く");
-    if (process.env.KUMU_EXTERNAL === "true") a.bools.add("--external");
-  }
-  for (const [k, e] of Object.entries(ENV)) { // 引数で渡していない値を環境変数から埋める（docs/cli.ts も同じ）
-    const v = process.env[e];
-    if (v && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
-  }
 }
 
 /** USAGE からコマンドの行（と続く説明の行）だけを抜く。 */
@@ -269,13 +255,12 @@ const need = (a: Args, n: number): void => {
   if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
-const fontsDir = (a: Args) => one(a, "--fonts") ?? fontsCacheDir();
-const deckFonts = (a: Args, l: Loaded, _p: Presentation, selection?: number[]) => fontsFor(fontsDir(a), l.deck.scene!, selection);
-const sceneFonts = (a: Args, scene: SceneDeck, selection?: number[]) => fontsFor(fontsDir(a), scene, selection);
+const deckFonts = (l: Loaded, _p: Presentation, selection?: number[]) => fontsFor(fontsCacheDir(), l.deck.scene!, selection);
+const sceneFonts = (scene: SceneDeck, selection?: number[]) => fontsFor(fontsCacheDir(), scene, selection);
 
 /** 描くのと同じ書体の字幅で行を決めて点検し、元の JSON の場所を付ける。google を渡すと、保存したデッキを点検する */
 async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, fonts?: FontFile[], targetTheme?: [string, Dict]): Promise<{ diagnostics: Diagnostic[]; suppressed: SuppressedDiagnostic[] }> {
-  const metrics = (fonts ?? await deckFonts(a, l, p)).map((f) => readFont(f.data, f.family, f.weight));
+  const metrics = (fonts ?? await deckFonts(l, p)).map((f) => readFont(f.data, f.family, f.weight));
   let local;
   if (google) {
     let hashes: Record<string, string> = {};
@@ -286,7 +271,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
   const located = locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warningSources, local,
-    referenceMeta: l.deck.referenceMeta, today: today(), external: a.bools.has("--external") ? true : undefined,
+    referenceMeta: l.deck.referenceMeta, today: today(), external: a.bools.has("--external"),
     pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, codeIds: l.deck.codeIds, specLocs: l.deck.specLocs,
     textSource: { deck: p, paragraphs: l.deck.textSources } }), l.deck);
   if (a.bools.has("--no-suppress")) return { diagnostics: located, suppressed: [] };
@@ -298,7 +283,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
 async function local(a: Args, fix = false): Promise<[Loaded, Presentation]> {
   need(a, 2);
   const l = await loadDeck(a.pos[1]!, loadOpts(a));
-  if (fix) await fixLines(fontsDir(a), l);
+  if (fix) await fixLines(fontsCacheDir(), l);
   return [l, presentationOf(l) as Presentation];
 }
 
@@ -327,7 +312,7 @@ async function remote(a: Args, pid: string, file: string, fields: string, client
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=${fields}`);
   const { resolved, own, o } = targetOpts(a, p, file);
   const l = await loadDeck(file, o);
-  await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
+  await fixLines(fontsCacheDir(), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
   return { p, resolved, own, l };
 }
 
@@ -418,7 +403,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (!directory) throw new KumuError(`--theme-dir ${dir}: フォルダでなくファイル。探索フォルダを渡すか、deck.json の theme_file にファイルのパスを書く`);
     }
   }
-  fillEnv(a);
+  if (cmd !== "doctor") applySettings(a, resolveSettings(a, COMMANDS[cmd]!));
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。doctor は診断項目として報告する。
   if (cmd !== "doctor" && COMMANDS[cmd]!.includes("--composer")) {
     const dv = one(a, "--composer");
@@ -434,9 +419,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
         online: a.bools.has("--online"),
         executeComposer: a.bools.has("--execute-composer"),
         composer: one(a, "--composer"),
-        fontsDir: one(a, "--fonts"),
         themeDirs: a.flags.get("--theme-dir"),
-        browser: one(a, "--browser"),
         loadComposer: composerArg,
       });
       out(a.bools.has("--brief") ? doctorLines(report) : report);
@@ -461,7 +444,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       // Blank が壊れたデッキも点検できるよう、読み取り用の要求には仮のレイアウトを使う。
       if (target && opts.themeFromDeck && !opts.themeFromDeck.layouts?.some(isBlank))
         opts.themeFromDeck = { masters: opts.themeFromDeck.masters, layouts: themePages(target.resolved.name, target.resolved.table).layouts };
-      const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsDir(a), l), p = presentationOf(l);
+      const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsCacheDir(), l), p = presentationOf(l);
       const { diagnostics: ds, suppressed: sp } = await deckLint(a, l, p, google, fonts, target?.own ?? undefined);
       const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
       const over = sel?.filter((x) => x > n) ?? [];
@@ -483,14 +466,14 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       need(a, 2);
       const { scene } = compileToSceneDetailed(a.pos[1]!, { ...loadOpts(a), fs: nodeFs() });
       const selected = pages(a);
-      const o = { size: size(a), pages: selected, fonts: await sceneFonts(a, scene, selected), resolveImage: await imageResolver(scene) };
+      const o = { size: size(a), pages: selected, fonts: await sceneFonts(scene, selected), resolveImage: await imageResolver(scene) };
       if (a.bools.has("--base64")) return out(await renderImages(scene, o));
       return out(await renderChanged(scene, { ...o, out: outDir(a), version, all: !a.bools.has("--changed") }));
     }
     case "html": {
       need(a, 2);
       const dir = outDir(a);
-      const html = await htmlLoaded(prepareDeck(a.pos[1]!, loadOpts(a)), { ...loadOpts(a), fontsDir: fontsDir(a), today: today() });
+      const html = await htmlLoaded(prepareDeck(a.pos[1]!, loadOpts(a)), { ...loadOpts(a), fontsDir: fontsCacheDir(), today: today() });
       mkdirSync(dir, { recursive: true });
       const f = join(dir, "index.html");
       writeFileSync(f, html);
@@ -510,7 +493,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const [, folder, name, file] = a.pos as [string, string, string, string];
       if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
       const l = await loadDeck(file, loadOpts(a));
-      await fixLines(fontsDir(a), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
+      await fixLines(fontsCacheDir(), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
       const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client, o.iconsCacheFile); // 作る前に止める
       return out(await createDeck(folder, name, l, { checkedIcons, client, iconsCacheFile: o.iconsCacheFile }));
     }
@@ -538,7 +521,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
-      return out(await compare({ scene, presentation: p }, ref, { fonts: await deckFonts(a, l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(scene), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
+      return out(await compare({ scene, presentation: p }, ref, { fonts: await deckFonts(l, p, ref.images.map((r) => r.page)), resolveImage: await imageResolver(scene), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "update":
       if (a.pos.length > 1) throw new KumuError(`update は引数を取らない（${a.pos.slice(1).join(" ")}）。版を選んで入れるときは install.sh に KUMU_VERSION を渡す`);
@@ -556,7 +539,7 @@ async function serve(a: Args): Promise<void> {
   const file = resolve(a.pos[1]!);
   return servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => {
     const l = prepareDeck(file, loadOpts(a), read);
-    return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsDir(a), today: today() });
+    return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsCacheDir(), today: today() });
   } });
 }
 
@@ -578,7 +561,7 @@ async function cmdVariants(a: Args): Promise<void> {
     const raw = candArg === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(candArg), "utf8");
     candidates = parseCandidates(raw, candArg === "-" ? "stdin" : candArg);
   }
-  const evaluated = await evaluateVariants(file, target, candidates, { loadOpts: opts, fontsDir: fontsDir(a), today: today() });
+  const evaluated = await evaluateVariants(file, target, candidates, { loadOpts: opts, fontsDir: fontsCacheDir(), today: today() });
   if (!evaluated.variants.length) throw new KumuError(`${target.target}: 組み込みの変換で生成できるバリアント案がない。--candidates <JSON> で案を渡す`);
   const { html, manifest, manifestData } = writeVariantOutput(file, outDir(a), evaluated);
   return out({
@@ -603,7 +586,7 @@ async function live(a: Args): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = loadOpts(a);
-  const liveHook = createSlidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsDir(a), today: today() });
+  const liveHook = createSlidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsCacheDir(), today: today() });
   return servePreview({
     file,
     port: Number(one(a, "--port") ?? 8080),
@@ -611,7 +594,7 @@ async function live(a: Args): Promise<void> {
     live: liveHook,
     build: async (read) => {
       const l = prepareDeck(file, opts, read);
-      return htmlLoaded(l, { ...opts, fontsDir: fontsDir(a), today: today() });
+      return htmlLoaded(l, { ...opts, fontsDir: fontsCacheDir(), today: today() });
     },
   });
 }

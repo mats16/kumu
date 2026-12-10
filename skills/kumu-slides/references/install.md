@@ -40,13 +40,41 @@ The command downloads to a private temporary file, runs it only after curl succe
 - `kumu skills --out <folder>`: writes the skills directly under `<folder>` (cannot be combined with `--agent` or `--scope`).
 - `kumu skills --dry-run`: prints the planned target directories and statuses (`installed` / `updated` / `unchanged`) as JSON without writing files.
 
+## User settings
+
+The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missing file has no effect. Flags override nonempty environment variables, which override this file, which overrides defaults. `docs.theme_file` is replaced as a whole. Resource search directories follow the additive order below. Files persist across shells; environment variables affect their process and child processes; flags affect one invocation. The library does not read this file. No project configuration is searched.
+
+```json
+{
+  "copyright": "© 2026 Example, Inc. All rights reserved.",
+  "company": "Example, Inc.",
+  "composer": "sharp",
+  "docs": {
+    "theme_file": ["./themes/document.json"],
+    "default_theme": "example",
+    "logo": "https://example.com/logo.png",
+    "lang": "ja"
+  }
+}
+```
+
+All keys are optional. `docs.theme_file` is a nonempty array of nonempty strings; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
+
+`copyright` is shared; `company` and `composer` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `references.<id>.external` still records whether a source may be shared.
+
+Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
+
 ## Diagnosing the environment
 
 `kumu doctor` checks the local setup offline and prints JSON (`--brief` prints one aligned line per check). Exit code is `0` when there are no errors (`warn` alone still exits `0`), `1` when any check reports `error`, and `2` on invalid arguments.
 
-- Checks: `runtime` (version, install path, Node >= 24 when on Node), `skills` (installed skills and version match across detected user/project agents), `fonts` (font cache and corrupt TTF check), `google` (token env or ADC JSON structure and quota project; never prints secrets), `composer` (`--composer` / `KUMU_COMPOSER` file existence and `@mats16/kumu` version alignment; custom modules are not evaluated by default), `themes` (`--theme-dir` / `KUMU_THEME_DIR` / `KUMU_DOCS_THEME_FILE`), `mermaid` (`npx`), `poppler` (`pdftoppm` / `pdffonts`), and `browser` (`--browser` / `KUMU_BROWSER` or Chrome).
+- Checks: `config` (file errors and the `flag` / `env` / `config` / `default` source of all build settings; JSON includes values and sources; resource sources are arrays aligned with their path values, and `--brief` joins them with `+`), `runtime` (version, install path, Node >= 24 when on Node), `skills` (installed skills and version match across detected user/project agents), `fonts` (font cache and corrupt TTF check), `google` (token env or ADC JSON structure and quota project; never prints secrets), `composer` (`--composer` / `KUMU_COMPOSER` file existence and `@mats16/kumu` version alignment; custom modules are not evaluated by default), `themes` (`--theme-dir` / `KUMU_THEME_DIR` / `KUMU_DOCS_THEME_FILE`), `mermaid` (`npx`), `poppler` (`pdftoppm` / `pdffonts`), and `browser` (auto-detected Chrome/Chromium availability for the optional `compare --browser` diagnostic).
 - Pass `--online` to also check the latest GitHub Release and verify Google ADC token refresh.
 
 - `--execute-composer` opts into loading the configured custom composer and validating its exports. This executes module code, including top-level side effects. `--online` alone does not enable composer execution.
 
 - The `skills` diagnostic reports protected skill names in each target. Its remedy lists the affected absolute paths to move aside and preserve (move a symlink itself, not its target) before running the scope-specific install command. Unmodified managed copies only need the install command.
+
+The default slide theme search directory is `$KUMU_HOME/theme`, and the default shared asset search directory for Slides and Docs is `$KUMU_HOME/assets` (default root `~/.kumu`). They may be absent until you add files. Search order is all flag directories in supplied order, all environment directories in supplied order, then the fixed directory. The first matching file wins; flags add directories without hiding environment or fixed directories. `--theme-dir` / `KUMU_THEME_DIR` add theme directories; `--assets` / `KUMU_ASSETS` add asset directories. Separate environment directories with `:` on macOS/Linux or `;` on Windows. `theme_dir` and `assets` are not accepted in config.json. Theme files are `<name>.json`; the built-in themes remain available. Assets are reusable input files such as logos and diagrams. Slides resolve `asset:logo.png` from the asset search list; Docs first try the path beside the Markdown or manifest, then the asset search list. Local input folders in examples are named `assets`; rendered gallery pictures are `previews`, while downloaded Google page images remain output images. These user files live outside `cache/` and are not removed when clearing caches. Library callers pass explicit search directories and do not read these CLI defaults.
+
+`browser` is not accepted in config.json and has no environment setting. `compare --browser <Chrome executable>` adds Chrome-versus-resvg pixel differences (`pixels.browser`) and Chrome-versus-engine text-width drift (`drift`, pt); the main Google-versus-resvg metric (`pixels.gslides`) still runs. Pixel disagreement alone does not identify which renderer needs correction. Omitting the flag skips those browser diagnostics. `doctor` only auto-detects Chrome/Chromium availability and does not accept this option.

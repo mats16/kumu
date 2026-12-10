@@ -1,6 +1,6 @@
 {
   "name": "@kumu/cli",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "description": "Unified CLI and Node library entry for declarative slides and docs",
   "repository": {

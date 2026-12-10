@@ -2,6 +2,7 @@
 
 ## 次回のリリースノート
 
+- 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値を 0.05 in から 0.1 in（7.2 pt）に戻した。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
 - CLI のユーザー設定ファイル `$KUMU_HOME/config.json`（既定 `~/.kumu/config.json`）を追加した。優先順位は引数・環境変数・設定ファイル・既定値。doctor は設定の誤りと値の出どころを診断する。使い方は [user settings](../skills/kumu-slides/references/install.md#user-settings)。ライブラリ・ページハッシュ・appProperties のキーは変わらない。
 
 - 非互換: キャッシュと実行状態を `KUMU_HOME`（既定 `~/.kumu`）へ集約した（#137）。フォントは `cache/fonts`、Iconify PNG と確認済み一覧は `cache/icons`、仮 PNG は `cache/fit`、配置済み画像 URL は `cache/slides/<プレゼンテーション ID>/images.json`、サムネイル取得の待機記録は `state/thumbnails-pace` に置く。旧 `~/.cache/kumu/fonts` は読まず、最初の描画で再取得する（旧フォルダは削除可）。`/tmp/slides_*` の `changed.json` 出力・`shots.json` 削除と Python 版とのファイル共有を廃止した。キャッシュを消すときは `~/.kumu/cache`（独自ルートなら `$KUMU_HOME/cache`）だけを削除できる。Iconify の図柄更新も `cache/icons` の削除で再取得する。使い方は [Slides](../skills/kumu-slides/SKILL.md)・[Docs](../skills/kumu-docs/SKILL.md) を参照。ページハッシュと Google の appProperties キーは変わらない。

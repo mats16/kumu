@@ -27,9 +27,9 @@ const circles = async (el: Record<string, unknown>, radius?: unknown) =>
   ((await page(el, radius)).requests as any[]).filter((r) => r.createShape?.shapeType === "ELLIPSE")
     .map((r) => Math.round((r.createShape.elementProperties.size.height.magnitude / EMU) * 1000) / 1000);
 
-test("角丸の半径はテーマの cornerRadius。書かなければ 0.05 in、pill には効かない", async () => {
+test("角丸の半径はテーマの cornerRadius。書かなければ 0.1 in、pill には効かない", async () => {
   const card = { type: "card", title: "h", text: "b" };
-  expect(Math.max(...(await circles(card)))).toBe(0.1);
+  expect(Math.max(...(await circles(card)))).toBe(0.2);
   expect(Math.max(...(await circles(card, 0.2)))).toBe(0.4);
   expect(new Set(await circles({ type: "tag", text: "札", w: 2 }, 0.2))).toEqual(new Set([0.4]));
   expect(await circles({ type: "tag", text: "札", w: 2, h: 0.5, shape: "pill" }, 0.2)).toEqual([0.5, 0.5]);
@@ -54,7 +54,7 @@ test("cornerRadius はデッキの目印に残り、テーマのファイルが�
   expect(byDeck.requests).toEqual(byFile.requests);
 });
 
-test("大きな cornerRadius の丸みが文字にかかる見込みを知らせ、既定の 0.05 in では知らせない", async () => {
+test("大きな cornerRadius の丸みが文字にかかる見込みを知らせ、既定の 0.1 in では知らせない", async () => {
   const label = { type: "tag", text: "長めの札の文字", align: "left", w: 3, h: 1.2 };
   expect((await page(label, 0.6)).deck.warnings.join()).toContain("角丸の丸み（テーマの cornerRadius 0.60 in）が文字領域にかかる見込み");
   expect((await page(label, 0.3)).deck.warnings.join()).not.toContain("角丸の丸み");
@@ -76,7 +76,7 @@ test("テーマの半径は単独の SceneBuilder と makeDeck、および先に
   const held = new SceneBuilder("held");
   const before = new SceneBuilder("before"); draw(before);
   const original = diameters(before);
-  expect(new Set(original)).toEqual(new Set([0.1]));
+  expect(new Set(original)).toEqual(new Set([0.2]));
   await page({ type: "card", title: "h" }, 0.3);
   const after = new SceneBuilder("after"); draw(after); draw(held);
   expect(diameters(after)).toEqual(original);

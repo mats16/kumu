@@ -141,11 +141,11 @@ Google の画像は、2026-12-03 に、そのときの `template <テーマ> --f
 | `parity-white`・`parity-blue` | `fixtures/parity/deck_themes.json`（8 ページ。テーマを書かない） | white・blue |
 | `parity-layouts` | `fixtures/parity/deck_layouts.json`（10 ページ。版面・フッター・領域・背景・画像の fit） | `fixtures/parity/themes/layouts.json` |
 | `badges` | `fixtures/parity/deck_badges.json`（3 ページ。ページの右上の札: 本文のページ・表紙・spotlight） | navy |
-| `element-badges`・`element-badges-sharp` | `fixtures/parity/deck_element_badges.json`（各 4 ページ。部品の札・画像領域・spotlight・contain） | navy（現在の半径 0.05 in） |
+| `element-badges`・`element-badges-sharp` | `fixtures/parity/deck_element_badges.json`（各 4 ページ。部品の札・画像領域・spotlight・contain） | navy（撮影時の半径 0.05 in） |
 
 `badges` のほかの画像は、前の版の kumu がデッキの name の末尾（`｜Internal Only`）をフッターに付けて組んだもの。今の版はこの付記を付けないので、`compare.test.ts` は撮ったときのフッターの文字（`© Example｜Internal Only`）を著作権表示として渡して比べる。`badges` は 2026-12-07 に今の版の `new` で組んで取ったので `© Example` で比べる。samples p7 は、list の `markColor` を番号の丸にもかけるようにした分だけ、Google の画像と丸の色が違う（`expected.json` の注記）。
 
-保存画像の角丸半径は 0.1 in。製品の既定値は 0.05 in に変わったが、`tools/compare_samples.ts` は撮影時の半径をテーマに明記して、同じ形どうしを比べる。保存画像と比較の許容値は変えない。
+`element-badges`・`element-badges-sharp` の保存画像は角丸半径 0.05 in で組んだもの（ほかは製品の既定値と同じ 0.1 in）。`tools/compare_samples.ts` はこの 2 つだけ撮影時の半径をテーマに明記して、同じ形どうしを比べる。保存画像と比較の許容値は変えない。
 
 会社のテンプレートの表紙・扉の装飾まで比べた `parity-template`（5 ページ）は、2026-12-06 に外した（テンプレートから組む道をなくしたため）。
 

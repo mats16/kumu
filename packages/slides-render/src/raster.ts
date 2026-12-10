@@ -144,9 +144,9 @@ async function webpPixels(data: Uint8Array): Promise<Pixels> {
 }
 
 /** Google に運ぶ SVG を PNG にする。画像用の既存 wasm を使い、外部プログラムを呼ばない。 */
-export async function svgToPng(svg: string, fonts: FontFile[] = []): Promise<Uint8Array> {
+export async function svgToPng(svg: string, fonts: FontFile[] = [], width = 1600): Promise<Uint8Array> {
   await codecs();
-  const r = await stage("resvg の読み込み", "", () => new Resvg(svg, { fitTo: { mode: "width", value: 1600 }, font: { loadSystemFonts: false, fontBuffers: fonts.map((f) => f.data) } as never }));
+  const r = await stage("resvg の読み込み", "", () => new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { loadSystemFonts: false, fontBuffers: fonts.map((f) => f.data) } as never }));
   try {
     const img = await stage("resvg の描画", "", () => r.render());
     try { return img.asPng(); } finally { img.free(); }

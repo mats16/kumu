@@ -135,3 +135,7 @@ Each is a list of patterns; a page picks one with `variant` (1 is the first; wit
 A page's own `background` (an image over the whole page, [components.md](components.md)) can be laid over any pattern.
 
 The CLI searches `$KUMU_HOME/theme` (default `~/.kumu/theme`) for named slide themes before built-in themes. `--theme-dir` and `KUMU_THEME_DIR` add directories ahead of that fixed directory, in that order. Store reusable images in `$KUMU_HOME/assets` and reference them as `asset:logo.png`; theme-relative image paths still resolve beside the theme file.
+
+## Color meaning
+
+Color roles describe a theme, not fixed semantic statuses. Read the selected theme's colors (`kumu themes` or the theme file) and choose the closest role: blue tones can suggest positive/completed states, yellow caution, red blocked/critical states, and gray supporting context. If the theme has no suitable hue, `ACCENT` can mark the focus and `MUTED` supporting information. Keep a meaning mapped to the same role within one deck or Canvas, and add words or marks so color alone does not carry the meaning. No additional status color keys are needed.

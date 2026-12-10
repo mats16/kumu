@@ -18,3 +18,7 @@ export { fromGooglePresentation } from "@kumu/slides-google/google/decode";
 export function compileDeck(input: DeckInput, o: CompileOptions): Promise<CompileResult> {
   return compileDeckCore(input, { ...o, fs: o.fs ?? nodeFs() });
 }
+
+export { compileCanvas, htmlCanvas, renderCanvasImage, type CanvasCompileOptions, type CanvasCompileResult, type CanvasScene } from "./canvas-api.ts";
+export { toCanvasHtml } from "@kumu/slides-render/html";
+export { renderCanvasToSvg } from "@kumu/slides-render/scene-svg";

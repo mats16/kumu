@@ -490,3 +490,5 @@ export function mountViewer(root: HTMLElement, deck: SceneDeck, o: ViewerOptions
     destroy() { stopTurn(); generation++; document.fonts.removeEventListener("loadingdone", onFonts); root.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); document.removeEventListener("pointerdown", press, true); document.removeEventListener("pointerup", release); document.removeEventListener("pointercancel", release); window.removeEventListener("hashchange", onHash); root.replaceChildren(); },
   };
 }
+
+export { mountCanvasViewer, renderCanvasToSvg, type CanvasViewer, type CanvasScene } from "./canvas-viewer.ts";

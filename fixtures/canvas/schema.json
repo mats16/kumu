@@ -1,0 +1,8557 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "kumu Canvas（canvas/v1）",
+ "type": "object",
+ "properties": {
+  "$schema": {
+   "type": "string"
+  },
+  "apiVersion": {
+   "const": "canvas/v1"
+  },
+  "kind": {
+   "const": "canvas"
+  },
+  "name": {
+   "type": "string"
+  },
+  "layout": {
+   "enum": [
+    "flow",
+    "mindmap"
+   ]
+  },
+  "direction": {
+   "enum": [
+    "right",
+    "down"
+   ]
+  },
+  "theme": {
+   "$ref": "#/$defs/themeInline"
+  },
+  "theme_name": {
+   "type": "string"
+  },
+  "theme_file": {
+   "type": "string"
+  },
+  "nodes": {
+   "type": "array",
+   "items": {
+    "oneOf": [
+     {
+      "$ref": "#/$defs/canvas_el_text"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_tag"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_card"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_stat"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_code"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_table"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_image"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_icon"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_num"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_list"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_gantt"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_bars"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_row"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_stack"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_grid"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_frame"
+     },
+     {
+      "$ref": "#/$defs/canvas_el_flow"
+     }
+    ]
+   }
+  },
+  "groups": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+     },
+     "title": {
+      "type": "string"
+     },
+     "group": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+     },
+     "layout": {
+      "enum": [
+       "flow",
+       "mindmap"
+      ]
+     },
+     "direction": {
+      "enum": [
+       "right",
+       "down"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "title"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "edges": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+     },
+     "from": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+     },
+     "to": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+     },
+     "label": {
+      "type": "string"
+     },
+     "color": {
+      "enum": [
+       "TEXT",
+       "BACKGROUND",
+       "INVERSE",
+       "PANEL",
+       "ACCENT",
+       "ACCENT_TEXT",
+       "INVERSE_BLOCK",
+       "MUTED",
+       "STAGE_GA",
+       "STAGE_PREVIEW",
+       "STAGE_OSS",
+       "STAGE_PUBLIC_PREVIEW",
+       "ON_STAGE",
+       "INVERSE_ACCENT",
+       "ACCENT_SOFT",
+       "ON_ACCENT",
+       "HEADING",
+       "CARD",
+       "RULE",
+       "ON_INVERSE_MUTED",
+       "ON_INVERSE",
+       "DECORATION"
+      ],
+      "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+     },
+     "arrowhead": {
+      "type": "boolean"
+     },
+     "dash": {
+      "type": "boolean"
+     },
+     "lineWidth": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     }
+    },
+    "required": [
+     "id",
+     "from",
+     "to"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "apiVersion",
+  "kind",
+  "name",
+  "nodes"
+ ],
+ "additionalProperties": false,
+ "allOf": [
+  {
+   "not": {
+    "required": [
+     "theme",
+     "theme_name"
+    ]
+   }
+  },
+  {
+   "not": {
+    "required": [
+     "theme",
+     "theme_file"
+    ]
+   }
+  },
+  {
+   "not": {
+    "required": [
+     "theme_name",
+     "theme_file"
+    ]
+   }
+  }
+ ],
+ "$defs": {
+  "el_text": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "text"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "bold": {
+     "type": "boolean"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center",
+      "right"
+     ]
+    },
+    "mono": {
+     "type": "boolean"
+    },
+    "padding": {
+     "type": "number",
+     "minimum": 0,
+     "description": "箱の端と文字の間（in）"
+    },
+    "lineSpacing": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "行間（%。100 で 1 行の高さ）"
+    },
+    "paragraphSpacing": {
+     "type": "number",
+     "minimum": 0,
+     "description": "段落の間（pt。文字の大きさと同じ単位）"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "dash": {
+     "type": "boolean"
+    },
+    "borderWidth": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "枠の線の太さ（pt）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "ellipse",
+      "chevron",
+      "home-plate",
+      "folded-corner",
+      "can",
+      "pill"
+     ],
+     "description": "pill は短い辺の半分の丸み"
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle",
+      "bottom"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": false
+  },
+  "el_tag": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "tag"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "bold": {
+     "type": "boolean"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center",
+      "right"
+     ]
+    },
+    "mono": {
+     "type": "boolean"
+    },
+    "padding": {
+     "type": "number",
+     "minimum": 0,
+     "description": "箱の端と文字の間（in）"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "pill"
+     ],
+     "description": "既定は round-rectangle。pill は短い辺の半分の丸み"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "text"
+   ],
+   "additionalProperties": false
+  },
+  "el_card": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "card"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "title": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "description": "見出し"
+       },
+       "text": {
+        "type": "string",
+        "description": "説明（記法つき）"
+       }
+      },
+      "required": [
+       "title",
+       "text"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "itemPitch": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "items の項目の上端から次の項目の上端まで（in）。items と使い、説明に記法を書かず、淡い地（CARD・PANEL）のカードだけ。部品の間の gap とは別"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "本文の大きさ（pt。既定 11）"
+    },
+    "titleFontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "見出しの大きさ（pt。既定は fontSize と同じ大きさの太字）"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "num": {
+     "type": [
+      "string",
+      "integer"
+     ]
+    },
+    "image": {
+     "type": "string"
+    },
+    "numShape": {
+     "enum": [
+      "ellipse",
+      "round-rectangle"
+     ],
+     "description": "番号（num）の形"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center"
+     ]
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle"
+     ]
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "pill"
+     ],
+     "description": "カードの輪郭（既定は round-rectangle。帯を書けば rectangle）。pill は短い辺の半分の丸み"
+    },
+    "accentBar": {
+     "type": "object",
+     "properties": {
+      "side": {
+       "enum": [
+        "left",
+        "top"
+       ]
+      },
+      "color": {
+       "enum": [
+        "TEXT",
+        "BACKGROUND",
+        "INVERSE",
+        "PANEL",
+        "ACCENT",
+        "ACCENT_TEXT",
+        "INVERSE_BLOCK",
+        "MUTED",
+        "STAGE_GA",
+        "STAGE_PREVIEW",
+        "STAGE_OSS",
+        "STAGE_PUBLIC_PREVIEW",
+        "ON_STAGE",
+        "INVERSE_ACCENT",
+        "ACCENT_SOFT",
+        "ON_ACCENT",
+        "HEADING",
+        "CARD",
+        "RULE",
+        "ON_INVERSE_MUTED",
+        "ON_INVERSE",
+        "DECORATION"
+       ],
+       "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+      }
+     },
+     "required": [
+      "side",
+      "color"
+     ],
+     "additionalProperties": false,
+     "description": "カードの内側の装飾帯。side は left・top、color は色の役割。四角のカードにだけ描く"
+    },
+    "badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "部品の札の文字（空でない、記法なしの 1 行）"
+        },
+        "backgroundColor": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        }
+       }
+      }
+     ],
+     "description": "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "not": {
+      "required": [
+       "icon",
+       "num"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "icon",
+       "image"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "num",
+       "image"
+      ]
+     }
+    }
+   ]
+  },
+  "el_stat": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "stat"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "value": {
+     "type": [
+      "string",
+      "number"
+     ]
+    },
+    "unit": {
+     "type": "string",
+     "description": "単位（数字の半分の大きさ）"
+    },
+    "caption": {
+     "type": "string",
+     "description": "何の数か（数字の下の 1 行）"
+    },
+    "subtitle": {
+     "type": "string",
+     "description": "補足（caption の下の小さな文字）"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center"
+     ]
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "箱の輪郭（既定は round-rectangle）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "value"
+   ],
+   "additionalProperties": false
+  },
+  "el_code": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "code"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "code": {
+     "type": "string",
+     "description": "見せるコード（記法なしでそのまま見せる。code・src・json のどれか 1 つ）"
+    },
+    "src": {
+     "type": "string",
+     "description": "見せるコードのファイル（そのページの JSON のフォルダから。UTF-8。code・src・json のどれか 1 つ）"
+    },
+    "json": {
+     "description": "JSON の値（オブジェクト・配列など）"
+    },
+    "lines": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "[始め, 終わり]（1 から数える行の番号。両端を含む）"
+    },
+    "highlightLines": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "description": "1 から始まる番号"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "title": {
+     "type": "string",
+     "description": "ターミナルの窓の帯の文字。書くと上に信号の丸と帯を置き、「$ 」で始まる行をコマンドとして ON_INVERSE の太字に、ほかの行を出力として灰色にする"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "コードの箱の輪郭（既定は round-rectangle）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "code"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "src"
+        ]
+       },
+       {
+        "required": [
+         "json"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "src"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "code"
+        ]
+       },
+       {
+        "required": [
+         "json"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "json"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "code"
+        ]
+       },
+       {
+        "required": [
+         "src"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "dependentRequired": {
+    "lines": [
+     "src"
+    ]
+   }
+  },
+  "el_table": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "table"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "rows": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "array",
+       "items": {
+        "anyOf": [
+         {
+          "type": "string",
+          "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+         },
+         {
+          "type": "object",
+          "required": [
+           "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+           },
+           "colspan": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "右へ結合する列の数（覆う位置にはセルを書かない。HTML と同じ）"
+           },
+           "rowspan": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "下へ結合する行の数（下の行の、覆う位置にはセルを書かない）"
+           },
+           "backgroundColor": {
+            "enum": [
+             "TEXT",
+             "BACKGROUND",
+             "INVERSE",
+             "PANEL",
+             "ACCENT",
+             "ACCENT_TEXT",
+             "INVERSE_BLOCK",
+             "MUTED",
+             "STAGE_GA",
+             "STAGE_PREVIEW",
+             "STAGE_OSS",
+             "STAGE_PUBLIC_PREVIEW",
+             "ON_STAGE",
+             "INVERSE_ACCENT",
+             "ACCENT_SOFT",
+             "ON_ACCENT",
+             "HEADING",
+             "CARD",
+             "RULE",
+             "ON_INVERSE_MUTED",
+             "ON_INVERSE",
+             "DECORATION"
+            ],
+            "description": "そのセルの地の色（文字の色は地から決まる。濃い色なら ON_INVERSE）。行か列の全部は表の backgroundColors"
+           },
+           "color": {
+            "enum": [
+             "TEXT",
+             "BACKGROUND",
+             "INVERSE",
+             "PANEL",
+             "ACCENT",
+             "ACCENT_TEXT",
+             "INVERSE_BLOCK",
+             "MUTED",
+             "STAGE_GA",
+             "STAGE_PREVIEW",
+             "STAGE_OSS",
+             "STAGE_PUBLIC_PREVIEW",
+             "ON_STAGE",
+             "INVERSE_ACCENT",
+             "ACCENT_SOFT",
+             "ON_ACCENT",
+             "HEADING",
+             "CARD",
+             "RULE",
+             "ON_INVERSE_MUTED",
+             "ON_INVERSE",
+             "DECORATION"
+            ],
+            "description": "文字の色。地の色のあるセル（セルの backgroundColor、表の backgroundColors、見出しの行）には書けない"
+           },
+           "align": {
+            "enum": [
+             "left",
+             "center",
+             "right"
+            ],
+            "description": "そのセルの横の寄せ（書かなければ columnAlign）"
+           },
+           "valign": {
+            "enum": [
+             "top",
+             "middle",
+             "bottom"
+            ],
+            "description": "そのセルの上下の寄せ（書かなければ表の valign）"
+           }
+          }
+         }
+        ]
+       },
+       "minItems": 1
+      }
+     ],
+     "items": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string",
+         "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+        },
+        {
+         "type": "object",
+         "required": [
+          "text"
+         ],
+         "additionalProperties": false,
+         "properties": {
+          "text": {
+           "type": "string",
+           "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+          },
+          "colspan": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "右へ結合する列の数（覆う位置にはセルを書かない。HTML と同じ）"
+          },
+          "rowspan": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "下へ結合する行の数（下の行の、覆う位置にはセルを書かない）"
+          },
+          "backgroundColor": {
+           "enum": [
+            "TEXT",
+            "BACKGROUND",
+            "INVERSE",
+            "PANEL",
+            "ACCENT",
+            "ACCENT_TEXT",
+            "INVERSE_BLOCK",
+            "MUTED",
+            "STAGE_GA",
+            "STAGE_PREVIEW",
+            "STAGE_OSS",
+            "STAGE_PUBLIC_PREVIEW",
+            "ON_STAGE",
+            "INVERSE_ACCENT",
+            "ACCENT_SOFT",
+            "ON_ACCENT",
+            "HEADING",
+            "CARD",
+            "RULE",
+            "ON_INVERSE_MUTED",
+            "ON_INVERSE",
+            "DECORATION"
+           ],
+           "description": "そのセルの地の色（文字の色は地から決まる。濃い色なら ON_INVERSE）。行か列の全部は表の backgroundColors"
+          },
+          "color": {
+           "enum": [
+            "TEXT",
+            "BACKGROUND",
+            "INVERSE",
+            "PANEL",
+            "ACCENT",
+            "ACCENT_TEXT",
+            "INVERSE_BLOCK",
+            "MUTED",
+            "STAGE_GA",
+            "STAGE_PREVIEW",
+            "STAGE_OSS",
+            "STAGE_PUBLIC_PREVIEW",
+            "ON_STAGE",
+            "INVERSE_ACCENT",
+            "ACCENT_SOFT",
+            "ON_ACCENT",
+            "HEADING",
+            "CARD",
+            "RULE",
+            "ON_INVERSE_MUTED",
+            "ON_INVERSE",
+            "DECORATION"
+           ],
+           "description": "文字の色。地の色のあるセル（セルの backgroundColor、表の backgroundColors、見出しの行）には書けない"
+          },
+          "align": {
+           "enum": [
+            "left",
+            "center",
+            "right"
+           ],
+           "description": "そのセルの横の寄せ（書かなければ columnAlign）"
+          },
+          "valign": {
+           "enum": [
+            "top",
+            "middle",
+            "bottom"
+           ],
+           "description": "そのセルの上下の寄せ（書かなければ表の valign）"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "minItems": 1,
+     "description": "1 行目が見出しの行。セルは記法つきの文字か {\"text\": …}。結合したセルが覆う位置には、セルを書かない（HTML と同じ。上の rowspan が全部の列を覆う行は []）"
+    },
+    "columnRatios": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "description": "比"
+    },
+    "headerRows": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "見出しの行の数（0 以上の整数。0 はなし、既定 1）"
+    },
+    "headerColumn": {
+     "type": "boolean",
+     "description": "1 列目を見出しの列にする（既定 true）"
+    },
+    "zebra": {
+     "type": "boolean"
+    },
+    "columnAlign": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "left",
+       "center",
+       "right"
+      ]
+     },
+     "minItems": 1,
+     "description": "列ごとの寄せ"
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle",
+      "bottom"
+     ],
+     "description": "セルの上下の寄せ（既定は middle）"
+    },
+    "borders": {
+     "enum": [
+      "rows",
+      "grid",
+      "none"
+     ],
+     "description": "罫線。rows は横の罫線だけ（既定）、grid は縦横と外枠（結合したセルの区切りを見せるとき）、none はなし"
+    },
+    "monoColumns": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "description": "1 から始まる番号"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "rowHeight": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     ],
+     "description": "行の高さの最小（in）。行ごとに並べてもよい"
+    },
+    "backgroundColors": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 1
+         },
+         {
+          "const": "all"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 1
+         },
+         {
+          "const": "all"
+         }
+        ]
+       },
+       {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "description": "[行, 列, 色]。rows の何番目かで数え、見出しの行が 1 行目、いちばん左の列が 1 列目。\"all\" はその列か行の全部（[3, \"all\", \"ACCENT_SOFT\"] は見出しの次の次の行）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "rows"
+   ],
+   "additionalProperties": false
+  },
+  "el_image": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "image"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "src": {
+     "type": "string"
+    },
+    "alt": {
+     "type": "string"
+    },
+    "fit": {
+     "enum": [
+      "contain",
+      "cover"
+     ],
+     "description": "画像の収め方。contain（既定。全体を見せる）か cover（枠を埋めて、はみ出しを中央で切る）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "部品の札の文字（空でない、記法なしの 1 行）"
+        },
+        "backgroundColor": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        }
+       }
+      }
+     ],
+     "description": "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "src"
+   ],
+   "additionalProperties": false
+  },
+  "el_icon": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "icon"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "icon": {
+     "type": "string",
+     "description": "Iconify の名前（tabler:cloud）"
+    },
+    "size": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "アイコンの大きさ（in）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "icon"
+   ],
+   "additionalProperties": false
+  },
+  "el_num": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "num"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "num": {
+     "type": [
+      "string",
+      "integer"
+     ],
+     "description": "丸の中の番号"
+    },
+    "size": {
+     "enum": [
+      "xsmall",
+      "small",
+      "medium",
+      "large"
+     ],
+     "description": "xsmall は矢印の上の番号とその凡例、small は図の中の印、medium はカードと手順（既定）、large は大きな段"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "shape": {
+     "enum": [
+      "ellipse",
+      "round-rectangle"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "num"
+   ],
+   "additionalProperties": false
+  },
+  "el_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "list"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "anyOf": [
+       {
+        "type": "string",
+        "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "description": "本文（見出しがあれば灰色の補足）"
+         },
+         "title": {
+          "type": "string",
+          "description": "見出し（太字。本文と同じ大きさ）"
+         },
+         "icon": {
+          "type": "string",
+          "description": "その項目の印（Iconify の名前）"
+         },
+         "num": {
+          "type": [
+           "string",
+           "integer"
+          ],
+          "description": "その項目の番号"
+         },
+         "image": {
+          "type": "string",
+          "description": "その項目の印の画像（ロゴなど。image の src と同じ書き方）"
+         }
+        },
+        "anyOf": [
+         {
+          "required": [
+           "text"
+          ]
+         },
+         {
+          "required": [
+           "title"
+          ]
+         }
+        ],
+        "additionalProperties": false,
+        "allOf": [
+         {
+          "not": {
+           "required": [
+            "icon",
+            "num"
+           ]
+          }
+         },
+         {
+          "not": {
+           "required": [
+            "icon",
+            "image"
+           ]
+          }
+         },
+         {
+          "not": {
+           "required": [
+            "num",
+            "image"
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "minItems": 1,
+     "description": "項目。文字だけなら記法つきの文字で書く"
+    },
+    "icon": {
+     "type": "string",
+     "description": "全部の項目の印（Iconify の名前）。書かなければ番号"
+    },
+    "start": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "最初の番号（既定 1。印を書いた項目も 1 つと数える）"
+    },
+    "digits": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "size": {
+     "enum": [
+      "xsmall",
+      "small",
+      "medium",
+      "large"
+     ],
+     "description": "印の大きさ（num と同じ。既定は medium）"
+    },
+    "shape": {
+     "enum": [
+      "ellipse",
+      "round-rectangle"
+     ]
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "項目の間（in。既定 0.16）"
+    },
+    "markColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "items"
+   ],
+   "additionalProperties": false
+  },
+  "el_box": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "box"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "dash": {
+     "type": "boolean"
+    },
+    "borderWidth": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "枠の線の太さ（pt）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "ellipse",
+      "chevron",
+      "home-plate",
+      "folded-corner",
+      "can",
+      "pill"
+     ],
+     "description": "pill は短い辺の半分の丸み"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false
+  },
+  "el_arrow": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "arrow"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "from": {
+     "anyOf": [
+      {
+       "type": "string",
+       "description": "部品の id。\"<id>.<辺>\"（辺は top・bottom・left・right）で出る辺・入る辺を指す（両端に書く）"
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     ]
+    },
+    "to": {
+     "anyOf": [
+      {
+       "type": "string",
+       "description": "部品の id。\"<id>.<辺>\"（辺は top・bottom・left・right）で出る辺・入る辺を指す（両端に書く）"
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     ]
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "arrowhead": {
+     "type": "boolean",
+     "description": "矢じり（既定 true）"
+    },
+    "dash": {
+     "type": "boolean"
+    },
+    "lineWidth": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "線の太さ（pt）"
+    },
+    "route": {
+     "enum": [
+      "straight",
+      "bent"
+     ],
+     "description": "bent は折れ線（両端を id でつないだとき）。id の両端が箱なら、線は箱につながる。出る辺・入る辺を決めるときは、route を書かずに from・to を \"<id>.<辺>\" にする"
+    },
+    "label": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "labelSide": {
+     "enum": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+     ],
+     "description": "札の置き場所。横の線は top（既定）か bottom、縦の線は right（既定）か left"
+    },
+    "offset": {
+     "type": "number",
+     "description": "線を箱の中央からずらす in。横の線は下が正、縦の線は右が正。ずらした線は箱につながない（同じ 2 つの箱の間に 2 本引くとき）"
+    },
+    "num": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "線の上の番号（1〜99）。線の色の小さな丸（num の xsmall）で、ほかの線がかからない点（まず札を置く区間の、矢じりを除いた真ん中）に置く。説明は図の下の list に同じ番号で書く"
+    },
+    "depth": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "U 字の矢印（両端が同じ向きの辺）の深さ in。両端の辺の外側にあるほうから底の線まで。書かなければ、ほかの部品・線・札をよける深さに決まる"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "from",
+    "to"
+   ],
+   "additionalProperties": false
+  },
+  "el_gantt": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "gantt"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "periods": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "列の名前（月・週）。左から 1 列目"
+    },
+    "rows": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "項目（表のセル。記法なし）"
+       },
+       "bars": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "from": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "to": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "text": {
+           "type": "string",
+           "description": "9pt。1 行 5 字・2 行まで（改行は \\n）"
+          },
+          "status": {
+           "enum": [
+            "plan",
+            "tbd",
+            "done",
+            "critical"
+           ],
+           "description": "plan（決まった予定。既定、INVERSE の地）・tbd（未定。点線の枠）・done（終わった。淡い灰色）・critical（遅らせられないもの。淡い強調の地に強調の文字）"
+          }
+         },
+         "required": [
+          "from",
+          "to"
+         ],
+         "additionalProperties": false
+        },
+        "description": "何列目から何列目まで（1 から、両端を含む）。重なるバーは下の段に回る"
+       },
+       "marks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "text": {
+           "type": "string",
+           "description": "11pt の 1 行（印の右。表の右端を越えるなら左）。記法なし"
+          }
+         },
+         "required": [
+          "at",
+          "text"
+         ],
+         "additionalProperties": false
+        },
+        "description": "節目（ACCENT の菱形と言葉）。at は today と同じ位置で、3 は 3 列目の左端、3.5 は 3 列目の中ほど。バーと重なれば下の段に回る"
+       },
+       "note": {
+        "type": "string",
+        "description": "補足（右の列。記法なし）"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "today": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "今日の縦線の位置（1 が 1 列目の左端、1.5 が 1 列目の中ほど）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "ガントのバーの輪郭（既定は round-rectangle）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "periods",
+    "rows"
+   ],
+   "additionalProperties": false
+  },
+  "el_bars": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "bars"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "棒の名前"
+       },
+       "value": {
+        "type": "number",
+        "minimum": 0,
+        "description": "数（棒の端に書く。1 系列のとき）"
+       },
+       "values": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1000000000000000
+        },
+        "minItems": 2,
+        "maxItems": 4,
+        "description": "系列ごとの数（series の順に、系列の数だけ）"
+       },
+       "highlight": {
+        "type": "boolean",
+        "description": "この棒を強調する（ACCENT の色。ほかの棒は灰色になる。series とは書けない）"
+       },
+       "tentative": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "minItems": 1
+         }
+        ],
+        "description": "確定していない数（仮・見込み・予想）。点線で描く。series を書いたら、系列の番号（1 から）の並びでその系列だけを指せる"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "oneOf": [
+       {
+        "required": [
+         "value"
+        ],
+        "not": {
+         "required": [
+          "values"
+         ]
+        }
+       },
+       {
+        "required": [
+         "values"
+        ],
+        "not": {
+         "required": [
+          "value"
+         ]
+        }
+       }
+      ],
+      "additionalProperties": false
+     }
+    },
+    "unit": {
+     "type": "string",
+     "description": "数のあとに付ける単位"
+    },
+    "caption": {
+     "type": "string",
+     "description": "何の数か（棒の上の中央の 1 行。見出しやリードで言えていれば書かない）"
+    },
+    "max": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "目盛りの上限（割合の 100、満点。書かなければ、いちばん大きい数が棒の段いっぱい）"
+    },
+    "ticks": {
+     "type": "boolean",
+     "description": "目盛りを出す（軸の線と灰色の数。横の棒は下、縦の棒は左。間隔は部品が決める。max を書かなければ、いちばん大きい数に届くきりのよい数が上限になる。max はきりのよい数にすると、最後の目盛りが max になる）。棒の端の数字で足りるなら書かない"
+    },
+    "horizontal": {
+     "type": "boolean",
+     "description": "横の棒（名前が長い・順位）。既定は縦の棒（時の流れ）"
+    },
+    "lineChart": {
+     "type": "object",
+     "properties": {
+      "values": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": 0
+       },
+       "minItems": 1,
+       "description": "棒ごとの数（items の順。数は棒と同じだけ）"
+      },
+      "unit": {
+       "type": "string"
+      },
+      "caption": {
+       "type": "string",
+       "description": "何の数か（段の左上に書く）"
+      }
+     },
+     "required": [
+      "values"
+     ],
+     "additionalProperties": false,
+     "description": "折れ線（縦の棒だけ）。棒と別の目盛りで、棒の上の段に引く（率・累計など単位の違う数）。threshold と一緒に書ける"
+    },
+    "threshold": {
+     "type": "object",
+     "properties": {
+      "value": {
+       "type": "number",
+       "minimum": 0
+      },
+      "label": {
+       "type": "string",
+       "description": "何の線か（「目標」。札は「目標 90 分」）"
+      }
+     },
+     "required": [
+      "value"
+     ],
+     "additionalProperties": false,
+     "description": "目標・上限などの直線（いつも棒と同じ目盛り。ACCENT の点線）。折れ線の目盛りの線は引けない"
+    },
+    "series": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 2,
+     "maxItems": 4,
+     "uniqueItems": true,
+     "description": "系列の名前（凡例に書く）"
+    },
+    "stacked": {
+     "type": "boolean",
+     "description": "積み上げる（series と書く）。合計を棒の上に、段の数を段の中に書く。既定は束ねて並べる"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "items"
+   ],
+   "additionalProperties": false,
+   "if": {
+    "required": [
+     "series"
+    ]
+   },
+   "then": {
+    "properties": {
+     "items": {
+      "items": {
+       "required": [
+        "values"
+       ]
+      }
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "series": {
+         "minItems": 2,
+         "maxItems": 2
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "items": {
+         "items": {
+          "properties": {
+           "values": {
+            "minItems": 2,
+            "maxItems": 2
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "series": {
+         "minItems": 3,
+         "maxItems": 3
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "items": {
+         "items": {
+          "properties": {
+           "values": {
+            "minItems": 3,
+            "maxItems": 3
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "series": {
+         "minItems": 4,
+         "maxItems": 4
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "items": {
+         "items": {
+          "properties": {
+           "values": {
+            "minItems": 4,
+            "maxItems": 4
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "else": {
+    "properties": {
+     "items": {
+      "items": {
+       "required": [
+        "value"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "el_row": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "row"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "部品の間（in）"
+    },
+    "itemRatios": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "description": "比"
+    },
+    "arrows": {
+     "type": "boolean"
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "items"
+   ],
+   "additionalProperties": false
+  },
+  "el_stack": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "stack"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "部品の間（in）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "items"
+   ],
+   "additionalProperties": false
+  },
+  "el_grid": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "grid"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "columns": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "列の数"
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "部品の間（in）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "columns"
+   ],
+   "additionalProperties": false
+  },
+  "el_frame": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "frame"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "h"
+   ],
+   "additionalProperties": false
+  },
+  "el_flow": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "flow"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "nodes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "edges の from・to と、flow の外の arrow で指す名前（ページの中の id と重ねない）"
+       },
+       "text": {
+        "type": "string",
+        "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       "fontSize": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "文字の大きさ（pt）"
+       },
+       "color": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "bold": {
+        "type": "boolean"
+       },
+       "align": {
+        "enum": [
+         "left",
+         "center",
+         "right"
+        ]
+       },
+       "mono": {
+        "type": "boolean"
+       },
+       "padding": {
+        "type": "number",
+        "minimum": 0,
+        "description": "箱の端と文字の間（in）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "shape": {
+        "enum": [
+         "rectangle",
+         "round-rectangle",
+         "pill"
+        ]
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "箱（tag）。座標は書かず、edges の向きから左から右へ段に分けて置く（段の中は書いた順に上から）。幅は本文の幅を段の数で分け、文字の 1 行（<br> で分けた行）が 1 段の幅に収まらなければ止まる"
+    },
+    "edges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "from",
+       "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "type": "string",
+        "description": "出るノードの id。\"<id>.<辺>\" で出る辺を選べる（to にも辺を書く。辺は top・bottom・left・right）"
+       },
+       "to": {
+        "type": "string",
+        "description": "入るノードの id（from に辺を書いたら、こちらにも \"<id>.<辺>\" で書く）"
+       },
+       "color": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "arrowhead": {
+        "type": "boolean",
+        "description": "矢じり（既定 true）"
+       },
+       "dash": {
+        "type": "boolean"
+       },
+       "lineWidth": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "label": {
+        "type": "string",
+        "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       "labelSide": {
+        "enum": [
+         "top",
+         "bottom",
+         "left",
+         "right"
+        ],
+        "description": "札の置き場所。横の線は top（既定）か bottom、縦の線は right（既定）か left"
+       },
+       "num": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ノードをつなぐ矢印。経路は flow が決める（隣の段はまっすぐか折れ線、戻る矢印と段を飛ばす矢印は、同じ段のノードをよけて外を回る）"
+    },
+    "id": {
+     "type": "string",
+     "description": "矢印の from・to で指す名前"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    }
+   },
+   "required": [
+    "type",
+    "nodes",
+    "edges"
+   ],
+   "additionalProperties": false
+  },
+  "page_page": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "page"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "page"
+    },
+    "title": {
+     "type": "string"
+    },
+    "lead": {
+     "type": "string"
+    },
+    "kicker": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "properties": {
+        "text": {
+         "type": "string",
+         "minLength": 1
+        },
+        "num": {
+         "type": "string",
+         "minLength": 1
+        },
+        "placement": {
+         "enum": [
+          "title",
+          "corner"
+         ]
+        }
+       },
+       "additionalProperties": false,
+       "if": {
+        "properties": {
+         "placement": {
+          "const": "corner"
+         }
+        },
+        "required": [
+         "placement"
+        ]
+       },
+       "then": {
+        "anyOf": [
+         {
+          "required": [
+           "text"
+          ]
+         },
+         {
+          "required": [
+           "num"
+          ]
+         }
+        ]
+       },
+       "else": {
+        "required": [
+         "text"
+        ]
+       }
+      }
+     ],
+     "description": "見出しの上の小さな見出し（\"文字\" か {\"text\": …, \"num\": …, \"placement\": \"title\"・\"corner\"}。corner は左上の角のタブ）"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
+    },
+    "body": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     }
+    },
+    "takeaway": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "subtitle": {
+         "type": "string"
+        },
+        "shape": {
+         "enum": [
+          "rectangle",
+          "round-rectangle"
+         ],
+         "description": "帯の輪郭（既定は round-rectangle）"
+        }
+       },
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     ],
+     "description": "ページの下の濃い帯に書く結論（\"文字\" か {\"text\": 結論, \"subtitle\": 補足, \"shape\": \"rectangle\"・\"round-rectangle\"}）"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+         },
+         {
+          "type": "object",
+          "required": [
+           "id"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+           },
+           "note": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+           },
+           "hidden": {
+            "type": "boolean"
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "factIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "minItems": 1,
+     "description": "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）"
+    },
+    "speakerNotes": {
+     "type": "string"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
+    "pageLayout": {
+     "type": "string",
+     "description": "版面の名前（組み込みの page・image-left・image-right か、テーマの pageLayouts に書いた名前。既定は page）"
+    },
+    "areas": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/element"
+      }
+     },
+     "description": "版面の領域の名前 → 部品の並び。領域の左上から本文と同じ決まりで積む。画像で w・h を書かなければ領域の大きさ"
+    },
+    "background": {
+     "type": "object",
+     "properties": {
+      "src": {
+       "type": "string",
+       "description": "image の src と同じ書き方"
+      },
+      "fit": {
+       "enum": [
+        "cover",
+        "contain"
+       ],
+       "description": "既定は cover"
+      },
+      "overlay": {
+       "type": "object",
+       "properties": {
+        "color": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        },
+        "opacity": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       },
+       "required": [
+        "color",
+        "opacity"
+       ],
+       "additionalProperties": false
+      },
+      "tone": {
+       "enum": [
+        "dark",
+        "light"
+       ],
+       "description": "文字とフッターの色を決める地の明るさ。書かなければ overlay の色から"
+      }
+     },
+     "required": [
+      "src"
+     ],
+     "additionalProperties": false,
+     "description": "ページ全面に敷く背景の画像。文字は画像の上に載る"
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "additionalProperties": false
+  },
+  "page_cover": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "cover"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "page"
+    },
+    "title": {
+     "type": "string"
+    },
+    "kicker": {
+     "type": "string"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
+    },
+    "subtitle": {
+     "type": "string",
+     "description": "副題（見出しの下の 1 行）"
+    },
+    "speaker": {
+     "type": "string",
+     "description": "話す人（表紙の版面の speaker の位置）"
+    },
+    "variant": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "表紙・扉のパターンの番号（テーマの cover・divider の並びの順。書いていなければ 1 だけ）"
+    },
+    "speakerNotes": {
+     "type": "string"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
+    "areas": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/element"
+      }
+     },
+     "description": "版面の領域の名前 → 部品の並び。領域の左上から本文と同じ決まりで積む。画像で w・h を書かなければ領域の大きさ"
+    },
+    "background": {
+     "type": "object",
+     "properties": {
+      "src": {
+       "type": "string",
+       "description": "image の src と同じ書き方"
+      },
+      "fit": {
+       "enum": [
+        "cover",
+        "contain"
+       ],
+       "description": "既定は cover"
+      },
+      "overlay": {
+       "type": "object",
+       "properties": {
+        "color": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        },
+        "opacity": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       },
+       "required": [
+        "color",
+        "opacity"
+       ],
+       "additionalProperties": false
+      },
+      "tone": {
+       "enum": [
+        "dark",
+        "light"
+       ],
+       "description": "文字とフッターの色を決める地の明るさ。書かなければ overlay の色から"
+      }
+     },
+     "required": [
+      "src"
+     ],
+     "additionalProperties": false,
+     "description": "ページ全面に敷く背景の画像。文字は画像の上に載る"
+    }
+   },
+   "required": [
+    "type",
+    "title",
+    "kicker"
+   ],
+   "additionalProperties": false
+  },
+  "page_divider": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "divider"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "page"
+    },
+    "num": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
+    },
+    "subtitle": {
+     "type": "string",
+     "description": "副題（見出しの下の 1 行）"
+    },
+    "variant": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "表紙・扉のパターンの番号（テーマの cover・divider の並びの順。書いていなければ 1 だけ）"
+    },
+    "speakerNotes": {
+     "type": "string"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
+    "areas": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/element"
+      }
+     },
+     "description": "版面の領域の名前 → 部品の並び。領域の左上から本文と同じ決まりで積む。画像で w・h を書かなければ領域の大きさ"
+    },
+    "background": {
+     "type": "object",
+     "properties": {
+      "src": {
+       "type": "string",
+       "description": "image の src と同じ書き方"
+      },
+      "fit": {
+       "enum": [
+        "cover",
+        "contain"
+       ],
+       "description": "既定は cover"
+      },
+      "overlay": {
+       "type": "object",
+       "properties": {
+        "color": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        },
+        "opacity": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       },
+       "required": [
+        "color",
+        "opacity"
+       ],
+       "additionalProperties": false
+      },
+      "tone": {
+       "enum": [
+        "dark",
+        "light"
+       ],
+       "description": "文字とフッターの色を決める地の明るさ。書かなければ overlay の色から"
+      }
+     },
+     "required": [
+      "src"
+     ],
+     "additionalProperties": false,
+     "description": "ページ全面に敷く背景の画像。文字は画像の上に載る"
+    }
+   },
+   "required": [
+    "type",
+    "num",
+    "title"
+   ],
+   "additionalProperties": false
+  },
+  "page_spotlight": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "spotlight"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "page"
+    },
+    "base": {
+     "type": "string",
+     "pattern": "\\.json$",
+     "description": "元にするページのファイル（このファイルからのパス。表紙・扉・blank も書ける）。そのページをそのまま組み、focus の部品のほかを半透明の黒で覆う。元のページを直せば、このページも変わる"
+    },
+    "focus": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "強調する部品の id（base のページの部品に書いた id。flow のノードの id も書ける）。2 つ以上書けば、全部を囲む 1 つの四角で抜く"
+    },
+    "separate": {
+     "type": "boolean",
+     "description": "true で focus の部品を 1 つずつ別の四角で抜く（離れた部品を、間を覆って見せる）。間が 0.3 in より狭くなる四角どうしは、囲む 1 つの四角にまとめる。既定は全部を囲む 1 つの四角"
+    },
+    "margin": {
+     "type": "number",
+     "minimum": 0,
+     "description": "穴の、部品からの余白（in。既定 0.3）"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "text の文字の大きさ（pt。既定 24）"
+    },
+    "speakerNotes": {
+     "type": "string"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    }
+   },
+   "required": [
+    "type",
+    "base",
+    "focus"
+   ],
+   "additionalProperties": false
+  },
+  "page_blank": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "blank"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "page"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "札の文字（記法なしの 1 行）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ページの右上（テーマの badgeSlot、または badgePlacement: corner で右上角）に右寄せで、左から並べる札（GA・Beta・Confidential など、ページの性質）。大きさは決まっている（10pt の太字）。本文の中の札は tag"
+    },
+    "badgePlacement": {
+     "enum": [
+      "slot",
+      "corner"
+     ],
+     "description": "札の置き場所。slot（既定。テーマの badgeSlot、角丸・高さ 0.26 in）か corner（ページの右上角、四角・高さ 0.34 in）"
+    },
+    "footer": {
+     "type": "boolean",
+     "description": "false でフッターとページ番号を外す"
+    },
+    "body": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     }
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+         },
+         {
+          "type": "object",
+          "required": [
+           "id"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+           },
+           "note": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+           },
+           "hidden": {
+            "type": "boolean"
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "factIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "minItems": 1,
+     "description": "このページの事実 ID（導出元も点検する。可視出典は自動で増やさない）"
+    },
+    "speakerNotes": {
+     "type": "string"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
+    "pageLayout": {
+     "type": "string",
+     "description": "版面の名前（組み込みの page・image-left・image-right か、テーマの pageLayouts に書いた名前。既定は page）"
+    },
+    "areas": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/element"
+      }
+     },
+     "description": "版面の領域の名前 → 部品の並び。領域の左上から本文と同じ決まりで積む。画像で w・h を書かなければ領域の大きさ"
+    },
+    "background": {
+     "type": "object",
+     "properties": {
+      "src": {
+       "type": "string",
+       "description": "image の src と同じ書き方"
+      },
+      "fit": {
+       "enum": [
+        "cover",
+        "contain"
+       ],
+       "description": "既定は cover"
+      },
+      "overlay": {
+       "type": "object",
+       "properties": {
+        "color": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        },
+        "opacity": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       },
+       "required": [
+        "color",
+        "opacity"
+       ],
+       "additionalProperties": false
+      },
+      "tone": {
+       "enum": [
+        "dark",
+        "light"
+       ],
+       "description": "文字とフッターの色を決める地の明るさ。書かなければ overlay の色から"
+      }
+     },
+     "required": [
+      "src"
+     ],
+     "additionalProperties": false,
+     "description": "ページ全面に敷く背景の画像。文字は画像の上に載る"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": false
+  },
+  "element": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/el_text"
+    },
+    {
+     "$ref": "#/$defs/el_tag"
+    },
+    {
+     "$ref": "#/$defs/el_card"
+    },
+    {
+     "$ref": "#/$defs/el_stat"
+    },
+    {
+     "$ref": "#/$defs/el_code"
+    },
+    {
+     "$ref": "#/$defs/el_table"
+    },
+    {
+     "$ref": "#/$defs/el_image"
+    },
+    {
+     "$ref": "#/$defs/el_icon"
+    },
+    {
+     "$ref": "#/$defs/el_num"
+    },
+    {
+     "$ref": "#/$defs/el_list"
+    },
+    {
+     "$ref": "#/$defs/el_box"
+    },
+    {
+     "$ref": "#/$defs/el_arrow"
+    },
+    {
+     "$ref": "#/$defs/el_gantt"
+    },
+    {
+     "$ref": "#/$defs/el_bars"
+    },
+    {
+     "$ref": "#/$defs/el_row"
+    },
+    {
+     "$ref": "#/$defs/el_stack"
+    },
+    {
+     "$ref": "#/$defs/el_grid"
+    },
+    {
+     "$ref": "#/$defs/el_frame"
+    },
+    {
+     "$ref": "#/$defs/el_flow"
+    }
+   ]
+  },
+  "page": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/page_page"
+    },
+    {
+     "$ref": "#/$defs/page_cover"
+    },
+    {
+     "$ref": "#/$defs/page_divider"
+    },
+    {
+     "$ref": "#/$defs/page_spotlight"
+    },
+    {
+     "$ref": "#/$defs/page_blank"
+    }
+   ]
+  },
+  "deck": {
+   "type": "object",
+   "properties": {
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "deck"
+    },
+    "name": {
+     "type": "string"
+    },
+    "pages": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "\\.json$"
+     },
+     "minItems": 1,
+     "description": "ページかデッキのファイルのパス"
+    },
+    "theme": {
+     "$ref": "#/$defs/themeInline",
+     "description": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）"
+    },
+    "theme_name": {
+     "type": "string",
+     "description": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）"
+    },
+    "theme_file": {
+     "type": "string",
+     "description": "deck.json からのテーマファイルのパス（theme・theme_name と同時に書けない）"
+    },
+    "authorNotes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "スライドにもノートにも組まない注記（スライドから外した事実・断り書き・そのページで言いたいこと）。書き換えてもページを作り直さない"
+    },
+    "suppress": {
+     "$ref": "#/$defs/suppress",
+     "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。書き換えてもページを作り直さない"
+    },
+    "references": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "title"
+      ],
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\r\\n\\u000b\\u2028\\u2029]+$"
+       },
+       "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://"
+       },
+       "category": {
+        "enum": [
+         "official",
+         "article",
+         "internal",
+         "meeting",
+         "chat",
+         "data",
+         "oral"
+        ]
+       },
+       "external": {
+        "type": "boolean"
+       },
+       "checkedAt": {
+        "type": "string",
+        "format": "date"
+       },
+       "updatedAt": {
+        "type": "string",
+        "format": "date"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "出典 ID → 定義（references_file と同時に書けない）"
+    },
+    "facts": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "claim",
+       "category"
+      ],
+      "properties": {
+       "claim": {
+        "type": "string",
+        "minLength": 1
+       },
+       "category": {
+        "enum": [
+         "availability",
+         "computed",
+         "number",
+         "customer",
+         "name",
+         "hypothesis"
+        ]
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "minItems": 1
+       },
+       "derivedFrom": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "minItems": 1
+       },
+       "status": {
+        "enum": [
+         "unverified",
+         "checked",
+         "verified"
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "事実 ID → claim・根拠・確認状態（references_file と同時に書けない）"
+    },
+    "references_file": {
+     "type": "string",
+     "minLength": 1,
+     "description": "references/v1 の台帳のパス（deck.json 基準。references・facts と同時に書けない）"
+    }
+   },
+   "required": [
+    "name",
+    "pages"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "not": {
+      "required": [
+       "theme",
+       "theme_name"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "theme",
+       "theme_file"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "theme_name",
+       "theme_file"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "references",
+       "references_file"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "facts",
+       "references_file"
+      ]
+     }
+    }
+   ]
+  },
+  "theme": {
+   "type": "object",
+   "properties": {
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "theme"
+    },
+    "description": {
+     "type": "string"
+    },
+    "font": {
+     "type": "string"
+    },
+    "mono": {
+     "type": "string"
+    },
+    "copyright": {
+     "type": "string"
+    },
+    "company": {
+     "type": "string"
+    },
+    "cornerRadius": {
+     "type": "number",
+     "minimum": 0,
+     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.05。pill には効かない）"
+    },
+    "colors": {
+     "type": "object",
+     "properties": {
+      "INVERSE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "BACKGROUND": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "INVERSE_ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "PANEL": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "INVERSE_BLOCK": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_GA": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT_TEXT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_PREVIEW": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "MUTED": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_OSS": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "TEXT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "RULE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT_SOFT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_STAGE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "DECORATION": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "HEADING": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "CARD": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_INVERSE_MUTED": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      }
+     },
+     "additionalProperties": false,
+     "description": "役割の名前 → 6 桁の色（# は付けない）。書かない役割は navy の色、テーマに入れない色は既定の値"
+    },
+    "footer": {
+     "type": "object",
+     "properties": {
+      "copyright": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0
+        },
+        "w": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       },
+       "additionalProperties": false
+      },
+      "pageNumber": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0
+        },
+        "w": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "additionalProperties": false,
+     "description": "デッキ全体のフッター。copyright は著作権表示の文字の左端・上端・幅、pageNumber はページ番号の枠（in）。書かない値は既定（0.6・7.08・10.73 と 11.73・7.08・1.0）"
+    },
+    "badgeSlot": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "number",
+       "minimum": 0
+      },
+      "y": {
+       "type": "number",
+       "minimum": 0
+      },
+      "w": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "additionalProperties": false,
+     "description": "ページの右上の札の置き場所（in）。札は右端にそろえて並べる。既定は本文のページのキッカーの行の右端（9.73・0.4・3.0）"
+    },
+    "pageLayouts": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$",
+      "not": {
+       "const": "section"
+      }
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "extends": {
+        "enum": [
+         "page",
+         "cover",
+         "divider"
+        ],
+        "description": "元にする組み込みの版面（組み込みの名前の上書きには書かない）"
+       },
+       "title": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "body": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "source": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "company": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "speaker": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "areas": {
+        "type": "object",
+        "propertyNames": {
+         "pattern": "^[a-z0-9-]+$"
+        },
+        "additionalProperties": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "number",
+           "minimum": 0
+          },
+          "y": {
+           "type": "number",
+           "minimum": 0
+          },
+          "w": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "h": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "content": {
+           "type": "array",
+           "items": {
+            "$ref": "#/$defs/element"
+           },
+           "description": "この領域の既定の中身（ロゴ・装飾の画像や図形）。ページが同じ名前の領域を書けば替わり、[] で消える。画像のパスはテーマのファイルから"
+          }
+         },
+         "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "名前つきの版面。組み込み（page・cover・divider・image-left・image-right）と同じ名前は上書きし、新しい名前は extends を書く。x は見えている文字の左端、y は文字の枠の上端（in）"
+    },
+    "cover": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
+        },
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
+        ],
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
+    },
+    "divider": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
+        },
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
+        ],
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "suppress": {
+   "type": "array",
+   "description": "理由付きで lint の warn を抑制する（error の規則は抑制できない）。抑制した指摘は結果の suppressed に残る",
+   "items": {
+    "type": "object",
+    "required": [
+     "rule",
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "rule": {
+      "enum": [
+       "text/empty-phrase",
+       "text/hype",
+       "text/caps-label",
+       "text/ja-latin-space",
+       "text/punct-space",
+       "text/tbd",
+       "text/confidential",
+       "text/desu-masu",
+       "text/open-bracket",
+       "text/number-unit",
+       "structure/head-claims",
+       "structure/bullet-period",
+       "structure/no-cover",
+       "structure/no-divider",
+       "structure/short-chapter",
+       "ref/unbacked-number",
+       "ref/missing-fact-source",
+       "ref/weak-source",
+       "ref/unverified-fact",
+       "ref/sourceless-fact",
+       "ref/stale-source",
+       "ref/no-source",
+       "ref/source-link",
+       "ref/feed-link",
+       "layout/min-size",
+       "layout/contrast",
+       "layout/box-padding",
+       "layout/arrow-mid",
+       "layout/axis-near",
+       "layout/text-overlap",
+       "layout/body-lines",
+       "layout/two-lines",
+       "layout/text-overflow",
+       "layout/off-page",
+       "layout/wrap-unverified",
+       "layout/text-on-image",
+       "build/warning",
+       "google/added-page",
+       "google/added-element",
+       "google/edited-text",
+       "google/placeholder",
+       "google/layout",
+       "google/theme-mark",
+       "layout/body-chars",
+       "structure/takeaway-repeat",
+       "structure/takeaway-overuse",
+       "layout/orphan-line",
+       "layout/mid-gap",
+       "layout/accent-overuse",
+       "layout/monotone-pages"
+      ],
+      "description": "抑制する warn 規則の ID"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "この例外を残す理由（必須）"
+     },
+     "match": {
+      "type": "string",
+      "minLength": 1,
+      "description": "任意。指摘の message または where に含まれる部分文字列で対象を絞る"
+     }
+    }
+   }
+  },
+  "themeInline": {
+   "type": "object",
+   "properties": {
+    "description": {
+     "type": "string"
+    },
+    "font": {
+     "type": "string"
+    },
+    "mono": {
+     "type": "string"
+    },
+    "copyright": {
+     "type": "string"
+    },
+    "company": {
+     "type": "string"
+    },
+    "cornerRadius": {
+     "type": "number",
+     "minimum": 0,
+     "description": "角丸（shape: round-rectangle と、塗りの箱の既定）の半径（in。既定 0.05。pill には効かない）"
+    },
+    "colors": {
+     "type": "object",
+     "properties": {
+      "INVERSE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "BACKGROUND": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "INVERSE_ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "PANEL": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "INVERSE_BLOCK": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_GA": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT_TEXT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_PREVIEW": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "MUTED": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "STAGE_OSS": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "TEXT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "RULE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ACCENT_SOFT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_STAGE": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "DECORATION": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "HEADING": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "CARD": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_INVERSE_MUTED": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      },
+      "ON_ACCENT": {
+       "type": "string",
+       "pattern": "^[0-9A-Fa-f]{6}$"
+      }
+     },
+     "additionalProperties": false,
+     "description": "役割の名前 → 6 桁の色（# は付けない）。書かない役割は navy の色、テーマに入れない色は既定の値"
+    },
+    "footer": {
+     "type": "object",
+     "properties": {
+      "copyright": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0
+        },
+        "w": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       },
+       "additionalProperties": false
+      },
+      "pageNumber": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number",
+         "minimum": 0
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0
+        },
+        "w": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "additionalProperties": false,
+     "description": "デッキ全体のフッター。copyright は著作権表示の文字の左端・上端・幅、pageNumber はページ番号の枠（in）。書かない値は既定（0.6・7.08・10.73 と 11.73・7.08・1.0）"
+    },
+    "badgeSlot": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "number",
+       "minimum": 0
+      },
+      "y": {
+       "type": "number",
+       "minimum": 0
+      },
+      "w": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "additionalProperties": false,
+     "description": "ページの右上の札の置き場所（in）。札は右端にそろえて並べる。既定は本文のページのキッカーの行の右端（9.73・0.4・3.0）"
+    },
+    "pageLayouts": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[a-z0-9-]+$",
+      "not": {
+       "const": "section"
+      }
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "extends": {
+        "enum": [
+         "page",
+         "cover",
+         "divider"
+        ],
+        "description": "元にする組み込みの版面（組み込みの名前の上書きには書かない）"
+       },
+       "title": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "body": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "source": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "company": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "speaker": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number",
+          "minimum": 0
+         },
+         "y": {
+          "type": "number",
+          "minimum": 0
+         },
+         "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "areas": {
+        "type": "object",
+        "propertyNames": {
+         "pattern": "^[a-z0-9-]+$"
+        },
+        "additionalProperties": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "number",
+           "minimum": 0
+          },
+          "y": {
+           "type": "number",
+           "minimum": 0
+          },
+          "w": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "h": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "content": {
+           "type": "array",
+           "items": {
+            "$ref": "#/$defs/element"
+           },
+           "description": "この領域の既定の中身（ロゴ・装飾の画像や図形）。ページが同じ名前の領域を書けば替わり、[] で消える。画像のパスはテーマのファイルから"
+          }
+         },
+         "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "名前つきの版面。組み込み（page・cover・divider・image-left・image-right）と同じ名前は上書きし、新しい名前は extends を書く。x は見えている文字の左端、y は文字の枠の上端（in）"
+    },
+    "cover": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
+        },
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
+        ],
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
+    },
+    "divider": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pageLayout": {
+        "type": "string",
+        "not": {
+         "const": "section"
+        },
+        "description": "このパターンの版面（cover 系・divider 系の版面の名前。既定は cover・divider）。置き物は版面の areas の content に書く"
+       },
+       "tone": {
+        "enum": [
+         "dark",
+         "accent",
+         "light"
+        ],
+        "description": "地の明るさ（文字とフッターの色）。既定は dark"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "地の色。既定は INVERSE"
+       }
+      },
+      "additionalProperties": false
+     },
+     "description": "表紙・扉のパターン（並びの順が variant の番号）。書かなければ 1 番だけ（地は INVERSE、tone は dark、版面は cover・divider）"
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "canvas_el_text": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "text"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "bold": {
+     "type": "boolean"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center",
+      "right"
+     ]
+    },
+    "mono": {
+     "type": "boolean"
+    },
+    "padding": {
+     "type": "number",
+     "minimum": 0,
+     "description": "箱の端と文字の間（in）"
+    },
+    "lineSpacing": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "行間（%。100 で 1 行の高さ）"
+    },
+    "paragraphSpacing": {
+     "type": "number",
+     "minimum": 0,
+     "description": "段落の間（pt。文字の大きさと同じ単位）"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "dash": {
+     "type": "boolean"
+    },
+    "borderWidth": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "枠の線の太さ（pt）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "ellipse",
+      "chevron",
+      "home-plate",
+      "folded-corner",
+      "can",
+      "pill"
+     ],
+     "description": "pill は短い辺の半分の丸み"
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle",
+      "bottom"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "text",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_tag": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "tag"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "bold": {
+     "type": "boolean"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center",
+      "right"
+     ]
+    },
+    "mono": {
+     "type": "boolean"
+    },
+    "padding": {
+     "type": "number",
+     "minimum": 0,
+     "description": "箱の端と文字の間（in）"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "pill"
+     ],
+     "description": "既定は round-rectangle。pill は短い辺の半分の丸み"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "text",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_card": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "card"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "title": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string",
+     "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "description": "見出し"
+       },
+       "text": {
+        "type": "string",
+        "description": "説明（記法つき）"
+       }
+      },
+      "required": [
+       "title",
+       "text"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "itemPitch": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "items の項目の上端から次の項目の上端まで（in）。items と使い、説明に記法を書かず、淡い地（CARD・PANEL）のカードだけ。部品の間の gap とは別"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "本文の大きさ（pt。既定 11）"
+    },
+    "titleFontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "見出しの大きさ（pt。既定は fontSize と同じ大きさの太字）"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "num": {
+     "type": [
+      "string",
+      "integer"
+     ]
+    },
+    "image": {
+     "type": "string"
+    },
+    "numShape": {
+     "enum": [
+      "ellipse",
+      "round-rectangle"
+     ],
+     "description": "番号（num）の形"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center"
+     ]
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle"
+     ]
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle",
+      "pill"
+     ],
+     "description": "カードの輪郭（既定は round-rectangle。帯を書けば rectangle）。pill は短い辺の半分の丸み"
+    },
+    "accentBar": {
+     "type": "object",
+     "properties": {
+      "side": {
+       "enum": [
+        "left",
+        "top"
+       ]
+      },
+      "color": {
+       "enum": [
+        "TEXT",
+        "BACKGROUND",
+        "INVERSE",
+        "PANEL",
+        "ACCENT",
+        "ACCENT_TEXT",
+        "INVERSE_BLOCK",
+        "MUTED",
+        "STAGE_GA",
+        "STAGE_PREVIEW",
+        "STAGE_OSS",
+        "STAGE_PUBLIC_PREVIEW",
+        "ON_STAGE",
+        "INVERSE_ACCENT",
+        "ACCENT_SOFT",
+        "ON_ACCENT",
+        "HEADING",
+        "CARD",
+        "RULE",
+        "ON_INVERSE_MUTED",
+        "ON_INVERSE",
+        "DECORATION"
+       ],
+       "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+      }
+     },
+     "required": [
+      "side",
+      "color"
+     ],
+     "additionalProperties": false,
+     "description": "カードの内側の装飾帯。side は left・top、color は色の役割。四角のカードにだけ描く"
+    },
+    "badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "部品の札の文字（空でない、記法なしの 1 行）"
+        },
+        "backgroundColor": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        }
+       }
+      }
+     ],
+     "description": "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "id"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "not": {
+      "required": [
+       "icon",
+       "num"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "icon",
+       "image"
+      ]
+     }
+    },
+    {
+     "not": {
+      "required": [
+       "num",
+       "image"
+      ]
+     }
+    }
+   ]
+  },
+  "canvas_el_stat": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "stat"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "value": {
+     "type": [
+      "string",
+      "number"
+     ]
+    },
+    "unit": {
+     "type": "string",
+     "description": "単位（数字の半分の大きさ）"
+    },
+    "caption": {
+     "type": "string",
+     "description": "何の数か（数字の下の 1 行）"
+    },
+    "subtitle": {
+     "type": "string",
+     "description": "補足（caption の下の小さな文字）"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center"
+     ]
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "箱の輪郭（既定は round-rectangle）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "value",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_code": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "code"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "code": {
+     "type": "string",
+     "description": "見せるコード（記法なしでそのまま見せる。code・src・json のどれか 1 つ）"
+    },
+    "src": {
+     "type": "string",
+     "description": "見せるコードのファイル（そのページの JSON のフォルダから。UTF-8。code・src・json のどれか 1 つ）"
+    },
+    "json": {
+     "description": "JSON の値（オブジェクト・配列など）"
+    },
+    "lines": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "[始め, 終わり]（1 から数える行の番号。両端を含む）"
+    },
+    "highlightLines": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "description": "1 から始まる番号"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "title": {
+     "type": "string",
+     "description": "ターミナルの窓の帯の文字。書くと上に信号の丸と帯を置き、「$ 」で始まる行をコマンドとして ON_INVERSE の太字に、ほかの行を出力として灰色にする"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "コードの箱の輪郭（既定は round-rectangle）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "id"
+   ],
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "code"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "src"
+        ]
+       },
+       {
+        "required": [
+         "json"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "src"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "code"
+        ]
+       },
+       {
+        "required": [
+         "json"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "json"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "code"
+        ]
+       },
+       {
+        "required": [
+         "src"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "dependentRequired": {
+    "lines": [
+     "src"
+    ]
+   }
+  },
+  "canvas_el_table": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "table"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "rows": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "array",
+       "items": {
+        "anyOf": [
+         {
+          "type": "string",
+          "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+         },
+         {
+          "type": "object",
+          "required": [
+           "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+           },
+           "colspan": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "右へ結合する列の数（覆う位置にはセルを書かない。HTML と同じ）"
+           },
+           "rowspan": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "下へ結合する行の数（下の行の、覆う位置にはセルを書かない）"
+           },
+           "backgroundColor": {
+            "enum": [
+             "TEXT",
+             "BACKGROUND",
+             "INVERSE",
+             "PANEL",
+             "ACCENT",
+             "ACCENT_TEXT",
+             "INVERSE_BLOCK",
+             "MUTED",
+             "STAGE_GA",
+             "STAGE_PREVIEW",
+             "STAGE_OSS",
+             "STAGE_PUBLIC_PREVIEW",
+             "ON_STAGE",
+             "INVERSE_ACCENT",
+             "ACCENT_SOFT",
+             "ON_ACCENT",
+             "HEADING",
+             "CARD",
+             "RULE",
+             "ON_INVERSE_MUTED",
+             "ON_INVERSE",
+             "DECORATION"
+            ],
+            "description": "そのセルの地の色（文字の色は地から決まる。濃い色なら ON_INVERSE）。行か列の全部は表の backgroundColors"
+           },
+           "color": {
+            "enum": [
+             "TEXT",
+             "BACKGROUND",
+             "INVERSE",
+             "PANEL",
+             "ACCENT",
+             "ACCENT_TEXT",
+             "INVERSE_BLOCK",
+             "MUTED",
+             "STAGE_GA",
+             "STAGE_PREVIEW",
+             "STAGE_OSS",
+             "STAGE_PUBLIC_PREVIEW",
+             "ON_STAGE",
+             "INVERSE_ACCENT",
+             "ACCENT_SOFT",
+             "ON_ACCENT",
+             "HEADING",
+             "CARD",
+             "RULE",
+             "ON_INVERSE_MUTED",
+             "ON_INVERSE",
+             "DECORATION"
+            ],
+            "description": "文字の色。地の色のあるセル（セルの backgroundColor、表の backgroundColors、見出しの行）には書けない"
+           },
+           "align": {
+            "enum": [
+             "left",
+             "center",
+             "right"
+            ],
+            "description": "そのセルの横の寄せ（書かなければ columnAlign）"
+           },
+           "valign": {
+            "enum": [
+             "top",
+             "middle",
+             "bottom"
+            ],
+            "description": "そのセルの上下の寄せ（書かなければ表の valign）"
+           }
+          }
+         }
+        ]
+       },
+       "minItems": 1
+      }
+     ],
+     "items": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string",
+         "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+        },
+        {
+         "type": "object",
+         "required": [
+          "text"
+         ],
+         "additionalProperties": false,
+         "properties": {
+          "text": {
+           "type": "string",
+           "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+          },
+          "colspan": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "右へ結合する列の数（覆う位置にはセルを書かない。HTML と同じ）"
+          },
+          "rowspan": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "下へ結合する行の数（下の行の、覆う位置にはセルを書かない）"
+          },
+          "backgroundColor": {
+           "enum": [
+            "TEXT",
+            "BACKGROUND",
+            "INVERSE",
+            "PANEL",
+            "ACCENT",
+            "ACCENT_TEXT",
+            "INVERSE_BLOCK",
+            "MUTED",
+            "STAGE_GA",
+            "STAGE_PREVIEW",
+            "STAGE_OSS",
+            "STAGE_PUBLIC_PREVIEW",
+            "ON_STAGE",
+            "INVERSE_ACCENT",
+            "ACCENT_SOFT",
+            "ON_ACCENT",
+            "HEADING",
+            "CARD",
+            "RULE",
+            "ON_INVERSE_MUTED",
+            "ON_INVERSE",
+            "DECORATION"
+           ],
+           "description": "そのセルの地の色（文字の色は地から決まる。濃い色なら ON_INVERSE）。行か列の全部は表の backgroundColors"
+          },
+          "color": {
+           "enum": [
+            "TEXT",
+            "BACKGROUND",
+            "INVERSE",
+            "PANEL",
+            "ACCENT",
+            "ACCENT_TEXT",
+            "INVERSE_BLOCK",
+            "MUTED",
+            "STAGE_GA",
+            "STAGE_PREVIEW",
+            "STAGE_OSS",
+            "STAGE_PUBLIC_PREVIEW",
+            "ON_STAGE",
+            "INVERSE_ACCENT",
+            "ACCENT_SOFT",
+            "ON_ACCENT",
+            "HEADING",
+            "CARD",
+            "RULE",
+            "ON_INVERSE_MUTED",
+            "ON_INVERSE",
+            "DECORATION"
+           ],
+           "description": "文字の色。地の色のあるセル（セルの backgroundColor、表の backgroundColors、見出しの行）には書けない"
+          },
+          "align": {
+           "enum": [
+            "left",
+            "center",
+            "right"
+           ],
+           "description": "そのセルの横の寄せ（書かなければ columnAlign）"
+          },
+          "valign": {
+           "enum": [
+            "top",
+            "middle",
+            "bottom"
+           ],
+           "description": "そのセルの上下の寄せ（書かなければ表の valign）"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "minItems": 1,
+     "description": "1 行目が見出しの行。セルは記法つきの文字か {\"text\": …}。結合したセルが覆う位置には、セルを書かない（HTML と同じ。上の rowspan が全部の列を覆う行は []）"
+    },
+    "columnRatios": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "description": "比"
+    },
+    "headerRows": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "見出しの行の数（0 以上の整数。0 はなし、既定 1）"
+    },
+    "headerColumn": {
+     "type": "boolean",
+     "description": "1 列目を見出しの列にする（既定 true）"
+    },
+    "zebra": {
+     "type": "boolean"
+    },
+    "columnAlign": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "left",
+       "center",
+       "right"
+      ]
+     },
+     "minItems": 1,
+     "description": "列ごとの寄せ"
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle",
+      "bottom"
+     ],
+     "description": "セルの上下の寄せ（既定は middle）"
+    },
+    "borders": {
+     "enum": [
+      "rows",
+      "grid",
+      "none"
+     ],
+     "description": "罫線。rows は横の罫線だけ（既定）、grid は縦横と外枠（結合したセルの区切りを見せるとき）、none はなし"
+    },
+    "monoColumns": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "description": "1 から始まる番号"
+    },
+    "fontSize": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "文字の大きさ（pt）"
+    },
+    "rowHeight": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      }
+     ],
+     "description": "行の高さの最小（in）。行ごとに並べてもよい"
+    },
+    "backgroundColors": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 1
+         },
+         {
+          "const": "all"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 1
+         },
+         {
+          "const": "all"
+         }
+        ]
+       },
+       {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "description": "[行, 列, 色]。rows の何番目かで数え、見出しの行が 1 行目、いちばん左の列が 1 列目。\"all\" はその列か行の全部（[3, \"all\", \"ACCENT_SOFT\"] は見出しの次の次の行）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "rows",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_image": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "image"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "src": {
+     "type": "string"
+    },
+    "alt": {
+     "type": "string"
+    },
+    "fit": {
+     "enum": [
+      "contain",
+      "cover"
+     ],
+     "description": "画像の収め方。contain（既定。全体を見せる）か cover（枠を埋めて、はみ出しを中央で切る）"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "badge": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "部品の札の文字（空でない、記法なしの 1 行）"
+        },
+        "backgroundColor": {
+         "enum": [
+          "TEXT",
+          "BACKGROUND",
+          "INVERSE",
+          "PANEL",
+          "ACCENT",
+          "ACCENT_TEXT",
+          "INVERSE_BLOCK",
+          "MUTED",
+          "STAGE_GA",
+          "STAGE_PREVIEW",
+          "STAGE_OSS",
+          "STAGE_PUBLIC_PREVIEW",
+          "ON_STAGE",
+          "INVERSE_ACCENT",
+          "ACCENT_SOFT",
+          "ON_ACCENT",
+          "HEADING",
+          "CARD",
+          "RULE",
+          "ON_INVERSE_MUTED",
+          "ON_INVERSE",
+          "DECORATION"
+         ],
+         "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+        }
+       }
+      }
+     ],
+     "description": "card・image に追従する札（文字列か {text, backgroundColor?}）。1 つまで。位置・輪郭・文字色・大きさは自動で決まる"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "src",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_icon": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "icon"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "icon": {
+     "type": "string",
+     "description": "Iconify の名前（tabler:cloud）"
+    },
+    "size": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "アイコンの大きさ（in）"
+    },
+    "color": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "icon",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_num": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "num"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "num": {
+     "type": [
+      "string",
+      "integer"
+     ],
+     "description": "丸の中の番号"
+    },
+    "size": {
+     "enum": [
+      "xsmall",
+      "small",
+      "medium",
+      "large"
+     ],
+     "description": "xsmall は矢印の上の番号とその凡例、small は図の中の印、medium はカードと手順（既定）、large は大きな段"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "shape": {
+     "enum": [
+      "ellipse",
+      "round-rectangle"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "num",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_list": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "list"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "anyOf": [
+       {
+        "type": "string",
+        "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "description": "本文（見出しがあれば灰色の補足）"
+         },
+         "title": {
+          "type": "string",
+          "description": "見出し（太字。本文と同じ大きさ）"
+         },
+         "icon": {
+          "type": "string",
+          "description": "その項目の印（Iconify の名前）"
+         },
+         "num": {
+          "type": [
+           "string",
+           "integer"
+          ],
+          "description": "その項目の番号"
+         },
+         "image": {
+          "type": "string",
+          "description": "その項目の印の画像（ロゴなど。image の src と同じ書き方）"
+         }
+        },
+        "anyOf": [
+         {
+          "required": [
+           "text"
+          ]
+         },
+         {
+          "required": [
+           "title"
+          ]
+         }
+        ],
+        "additionalProperties": false,
+        "allOf": [
+         {
+          "not": {
+           "required": [
+            "icon",
+            "num"
+           ]
+          }
+         },
+         {
+          "not": {
+           "required": [
+            "icon",
+            "image"
+           ]
+          }
+         },
+         {
+          "not": {
+           "required": [
+            "num",
+            "image"
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "minItems": 1,
+     "description": "項目。文字だけなら記法つきの文字で書く"
+    },
+    "icon": {
+     "type": "string",
+     "description": "全部の項目の印（Iconify の名前）。書かなければ番号"
+    },
+    "start": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "最初の番号（既定 1。印を書いた項目も 1 つと数える）"
+    },
+    "digits": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "size": {
+     "enum": [
+      "xsmall",
+      "small",
+      "medium",
+      "large"
+     ],
+     "description": "印の大きさ（num と同じ。既定は medium）"
+    },
+    "shape": {
+     "enum": [
+      "ellipse",
+      "round-rectangle"
+     ]
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "項目の間（in。既定 0.16）"
+    },
+    "markColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_gantt": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "gantt"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "periods": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "列の名前（月・週）。左から 1 列目"
+    },
+    "rows": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "項目（表のセル。記法なし）"
+       },
+       "bars": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "from": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "to": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "text": {
+           "type": "string",
+           "description": "9pt。1 行 5 字・2 行まで（改行は \\n）"
+          },
+          "status": {
+           "enum": [
+            "plan",
+            "tbd",
+            "done",
+            "critical"
+           ],
+           "description": "plan（決まった予定。既定、INVERSE の地）・tbd（未定。点線の枠）・done（終わった。淡い灰色）・critical（遅らせられないもの。淡い強調の地に強調の文字）"
+          }
+         },
+         "required": [
+          "from",
+          "to"
+         ],
+         "additionalProperties": false
+        },
+        "description": "何列目から何列目まで（1 から、両端を含む）。重なるバーは下の段に回る"
+       },
+       "marks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          },
+          "text": {
+           "type": "string",
+           "description": "11pt の 1 行（印の右。表の右端を越えるなら左）。記法なし"
+          }
+         },
+         "required": [
+          "at",
+          "text"
+         ],
+         "additionalProperties": false
+        },
+        "description": "節目（ACCENT の菱形と言葉）。at は today と同じ位置で、3 は 3 列目の左端、3.5 は 3 列目の中ほど。バーと重なれば下の段に回る"
+       },
+       "note": {
+        "type": "string",
+        "description": "補足（右の列。記法なし）"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "today": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "今日の縦線の位置（1 が 1 列目の左端、1.5 が 1 列目の中ほど）"
+    },
+    "shape": {
+     "enum": [
+      "rectangle",
+      "round-rectangle"
+     ],
+     "description": "ガントのバーの輪郭（既定は round-rectangle）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "periods",
+    "rows",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_bars": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "bars"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "棒の名前"
+       },
+       "value": {
+        "type": "number",
+        "minimum": 0,
+        "description": "数（棒の端に書く。1 系列のとき）"
+       },
+       "values": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1000000000000000
+        },
+        "minItems": 2,
+        "maxItems": 4,
+        "description": "系列ごとの数（series の順に、系列の数だけ）"
+       },
+       "highlight": {
+        "type": "boolean",
+        "description": "この棒を強調する（ACCENT の色。ほかの棒は灰色になる。series とは書けない）"
+       },
+       "tentative": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "minItems": 1
+         }
+        ],
+        "description": "確定していない数（仮・見込み・予想）。点線で描く。series を書いたら、系列の番号（1 から）の並びでその系列だけを指せる"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "oneOf": [
+       {
+        "required": [
+         "value"
+        ],
+        "not": {
+         "required": [
+          "values"
+         ]
+        }
+       },
+       {
+        "required": [
+         "values"
+        ],
+        "not": {
+         "required": [
+          "value"
+         ]
+        }
+       }
+      ],
+      "additionalProperties": false
+     }
+    },
+    "unit": {
+     "type": "string",
+     "description": "数のあとに付ける単位"
+    },
+    "caption": {
+     "type": "string",
+     "description": "何の数か（棒の上の中央の 1 行。見出しやリードで言えていれば書かない）"
+    },
+    "max": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "目盛りの上限（割合の 100、満点。書かなければ、いちばん大きい数が棒の段いっぱい）"
+    },
+    "ticks": {
+     "type": "boolean",
+     "description": "目盛りを出す（軸の線と灰色の数。横の棒は下、縦の棒は左。間隔は部品が決める。max を書かなければ、いちばん大きい数に届くきりのよい数が上限になる。max はきりのよい数にすると、最後の目盛りが max になる）。棒の端の数字で足りるなら書かない"
+    },
+    "horizontal": {
+     "type": "boolean",
+     "description": "横の棒（名前が長い・順位）。既定は縦の棒（時の流れ）"
+    },
+    "lineChart": {
+     "type": "object",
+     "properties": {
+      "values": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": 0
+       },
+       "minItems": 1,
+       "description": "棒ごとの数（items の順。数は棒と同じだけ）"
+      },
+      "unit": {
+       "type": "string"
+      },
+      "caption": {
+       "type": "string",
+       "description": "何の数か（段の左上に書く）"
+      }
+     },
+     "required": [
+      "values"
+     ],
+     "additionalProperties": false,
+     "description": "折れ線（縦の棒だけ）。棒と別の目盛りで、棒の上の段に引く（率・累計など単位の違う数）。threshold と一緒に書ける"
+    },
+    "threshold": {
+     "type": "object",
+     "properties": {
+      "value": {
+       "type": "number",
+       "minimum": 0
+      },
+      "label": {
+       "type": "string",
+       "description": "何の線か（「目標」。札は「目標 90 分」）"
+      }
+     },
+     "required": [
+      "value"
+     ],
+     "additionalProperties": false,
+     "description": "目標・上限などの直線（いつも棒と同じ目盛り。ACCENT の点線）。折れ線の目盛りの線は引けない"
+    },
+    "series": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 2,
+     "maxItems": 4,
+     "uniqueItems": true,
+     "description": "系列の名前（凡例に書く）"
+    },
+    "stacked": {
+     "type": "boolean",
+     "description": "積み上げる（series と書く）。合計を棒の上に、段の数を段の中に書く。既定は束ねて並べる"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "id"
+   ],
+   "additionalProperties": false,
+   "if": {
+    "required": [
+     "series"
+    ]
+   },
+   "then": {
+    "properties": {
+     "items": {
+      "items": {
+       "required": [
+        "values"
+       ]
+      }
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "series": {
+         "minItems": 2,
+         "maxItems": 2
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "items": {
+         "items": {
+          "properties": {
+           "values": {
+            "minItems": 2,
+            "maxItems": 2
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "series": {
+         "minItems": 3,
+         "maxItems": 3
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "items": {
+         "items": {
+          "properties": {
+           "values": {
+            "minItems": 3,
+            "maxItems": 3
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "series": {
+         "minItems": 4,
+         "maxItems": 4
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "items": {
+         "items": {
+          "properties": {
+           "values": {
+            "minItems": 4,
+            "maxItems": 4
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "else": {
+    "properties": {
+     "items": {
+      "items": {
+       "required": [
+        "value"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "canvas_el_row": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "row"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "部品の間（in）"
+    },
+    "itemRatios": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "description": "比"
+    },
+    "arrows": {
+     "type": "boolean"
+    },
+    "valign": {
+     "enum": [
+      "top",
+      "middle"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_stack": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "stack"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "部品の間（in）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_grid": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "grid"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "columns": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "列の数"
+    },
+    "gap": {
+     "type": "number",
+     "minimum": 0,
+     "description": "部品の間（in）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "columns",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_frame": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "frame"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "高さ（in）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "h",
+    "id"
+   ],
+   "additionalProperties": false
+  },
+  "canvas_el_flow": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "flow"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "この JSON Schema の場所（エディターの補完用。組むときは読まない）"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "nodes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "edges の from・to と、flow の外の arrow で指す名前（ページの中の id と重ねない）"
+       },
+       "text": {
+        "type": "string",
+        "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       "fontSize": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "文字の大きさ（pt）"
+       },
+       "color": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "bold": {
+        "type": "boolean"
+       },
+       "align": {
+        "enum": [
+         "left",
+         "center",
+         "right"
+        ]
+       },
+       "mono": {
+        "type": "boolean"
+       },
+       "padding": {
+        "type": "number",
+        "minimum": 0,
+        "description": "箱の端と文字の間（in）"
+       },
+       "backgroundColor": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "shape": {
+        "enum": [
+         "rectangle",
+         "round-rectangle",
+         "pill"
+        ]
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "箱（tag）。座標は書かず、edges の向きから左から右へ段に分けて置く（段の中は書いた順に上から）。幅は本文の幅を段の数で分け、文字の 1 行（<br> で分けた行）が 1 段の幅に収まらなければ止まる"
+    },
+    "edges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "from",
+       "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "type": "string",
+        "description": "出るノードの id。\"<id>.<辺>\" で出る辺を選べる（to にも辺を書く。辺は top・bottom・left・right）"
+       },
+       "to": {
+        "type": "string",
+        "description": "入るノードの id（from に辺を書いたら、こちらにも \"<id>.<辺>\" で書く）"
+       },
+       "color": {
+        "enum": [
+         "TEXT",
+         "BACKGROUND",
+         "INVERSE",
+         "PANEL",
+         "ACCENT",
+         "ACCENT_TEXT",
+         "INVERSE_BLOCK",
+         "MUTED",
+         "STAGE_GA",
+         "STAGE_PREVIEW",
+         "STAGE_OSS",
+         "STAGE_PUBLIC_PREVIEW",
+         "ON_STAGE",
+         "INVERSE_ACCENT",
+         "ACCENT_SOFT",
+         "ON_ACCENT",
+         "HEADING",
+         "CARD",
+         "RULE",
+         "ON_INVERSE_MUTED",
+         "ON_INVERSE",
+         "DECORATION"
+        ],
+        "description": "役割の名前。値はテーマのファイルが決める（6 桁は書けない）"
+       },
+       "arrowhead": {
+        "type": "boolean",
+        "description": "矢じり（既定 true）"
+       },
+       "dash": {
+        "type": "boolean"
+       },
+       "lineWidth": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "label": {
+        "type": "string",
+        "description": "記法: **太字** <mark>強調</mark>（地に合う強調色＋太字、背景塗りなし） {32:文字}（32pt） [名前](URL) [名前](#p12) <br>（段落の中の改行）。太字・強調・大きさの中に書式を入れられる（**{32:48}**）。\\n で段落、どの段落も「- 」で始めると箇条書き。`コード` は ` を外して本文の書体のまま"
+       },
+       "labelSide": {
+        "enum": [
+         "top",
+         "bottom",
+         "left",
+         "right"
+        ],
+        "description": "札の置き場所。横の線は top（既定）か bottom、縦の線は right（既定）か left"
+       },
+       "num": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     "minItems": 1,
+     "description": "ノードをつなぐ矢印。経路は flow が決める（隣の段はまっすぐか折れ線、戻る矢印と段を飛ばす矢印は、同じ段のノードをよけて外を回る）"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "幅（in）。tag は \"fit\" で中身の文字の幅"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "frame の左上からの位置（in。frame の中だけ）"
+    },
+    "group": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+   },
+   "required": [
+    "type",
+    "nodes",
+    "edges",
+    "id"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

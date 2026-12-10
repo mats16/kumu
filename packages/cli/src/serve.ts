@@ -19,11 +19,12 @@ export type ServeLiveHook = {
   onBuild?(error: string): void;
 };
 
-export async function servePreview(options: { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string>; live?: ServeLiveHook }): Promise<void> {
+export async function servePreview(options: { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string>; update?: (error: string) => unknown; live?: ServeLiveHook }): Promise<void> {
   const port = options.port ?? 8080;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
   const file = resolve(options.file), root = dirname(file);
   let page = "", error = "", read = new Set<string>();
+  let updatePayload: unknown;
   const clients = new Set<import("node:http").ServerResponse>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   const watching = new Map<string, { watcher: FSWatcher; id: string; recursive: boolean }>();
@@ -78,7 +79,8 @@ export async function servePreview(options: { file: string; port?: number; open?
       error = (e as Error).message;
     }
     options.live?.onBuild?.(error);
-    for (const c of clients) c.write("data: reload\n\n");
+    updatePayload = options.update?.(error);
+    for (const c of clients) c.write(options.update ? `event: canvas\ndata: ${JSON.stringify(updatePayload)}\n\n` : "data: reload\n\n");
   });
   look(root, true);
   await make();
@@ -106,13 +108,17 @@ export async function servePreview(options: { file: string; port?: number; open?
     if (req.url === "/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
       clients.add(res);
+      if (options.update) res.write(`event: canvas\ndata: ${JSON.stringify(updatePayload)}\n\n`);
       req.on("close", () => clients.delete(res));
     } else if (req.url === "/reload.js") {
       res.writeHead(200, { "content-type": "text/javascript" });
-      res.end('new EventSource("/events").onmessage = () => location.reload();');
+      res.end(options.update
+        ? 'new EventSource("/events").addEventListener("canvas",e=>{const d=JSON.parse(e.data);if(!document.getElementById("kumu-root")){if(d.canvas)location.reload();return}window.dispatchEvent(new CustomEvent("kumu-canvas",{detail:d}))});'
+        : 'new EventSource("/events").onmessage = () => location.reload();');
     } else {
-      res.writeHead(error ? 500 : 200, { "content-type": "text/html; charset=utf-8" });
-      res.end(error ? `<pre>${error.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre><script src="/reload.js"></script>` : page);
+      const showError = error && (!options.update || !page);
+      res.writeHead(showError ? 500 : 200, { "content-type": "text/html; charset=utf-8" });
+      res.end(showError ? `<pre>${error.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</pre><script src="/reload.js"></script>` : page);
     }
   });
   server.listen(port, "127.0.0.1", () => {

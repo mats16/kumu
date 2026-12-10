@@ -1,11 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { nodeFs } from "@kumu/core/fs-node";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
+import { fetchFonts } from "@kumu/slides-render/raster";
 import { KumuError } from "@kumu/core/errors";
 import { applySettings, readConfig, resolveSettings } from "../src/config.ts";
 
@@ -227,7 +228,7 @@ test("テーマと素材は引数・環境変数・固定先の順に連結し�
   }
 });
 
-test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フォルダを使う", () => {
+test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フォルダを使う", async () => {
   const { env, home, dir } = setup();
   mkdirSync(join(home, "theme")); mkdirSync(join(home, "assets"));
   writeFileSync(join(home, "theme", "brand.json"), readFileSync("packages/slides-core/themes/navy.json", "utf8"));
@@ -235,7 +236,7 @@ test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フ�
   const deck = join(dir, "deck.json");
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "既定", theme_name: "brand", pages: ["p.json"] }));
   writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "素材", body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
-  cpSync("tmp/fonts", join(home, "cache/fonts"), { recursive: true });
+  await fetchFonts(join(home, "cache/fonts"));
   const slide = cli(["requests", deck, "--theme-dir", dir, "--assets", "missing"], { ...env, KUMU_THEME_DIR: dir, KUMU_ASSETS: "also-missing" });
   expect(slide.status, slide.stderr).toBe(0);
   expect(JSON.parse(slide.stdout).some((r: { createImage?: unknown }) => r.createImage)).toBe(true);
@@ -275,9 +276,9 @@ test("Slides と Docs は追加先の同名素材を優先し、不在なら次�
   }
 });
 
-test("compare のブラウザー比較は CLI オプションだけで追加する", () => {
+test("compare のブラウザー比較は CLI オプションだけで追加する", async () => {
   const { env, home, dir } = setup();
-  cpSync("tmp/fonts", join(home, "cache/fonts"), { recursive: true });
+  await fetchFonts(join(home, "cache/fonts"));
   const missingBrowser = join(dir, "missing-chrome");
   env.KUMU_BROWSER = missingBrowser;
   const base = ["compare", "fixtures/parity/deck.json", "--pages", "3", "--google", "fixtures/compare/parity/medium", "--out", join(dir, "compare"), "--copyright", "© Example", "--company", "Example", "--assets", resolve("fixtures/assets")];

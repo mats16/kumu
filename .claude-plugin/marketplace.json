@@ -6,7 +6,7 @@
     {
       "name": "kumu",
       "description": "Skills for kumu: write slides as JSON and documents as Markdown, check them locally, and build them in Google Slides and Google Docs. The kumu CLI is installed separately.",
-      "source": "./",
+      "source": "./skills",
       "category": "productivity"
     }
   ]

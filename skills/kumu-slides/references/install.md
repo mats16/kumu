@@ -50,6 +50,8 @@ The same skills install as a plugin, without `kumu skills`. A plugin carries the
 | Codex | `codex plugin marketplace add mats16/kumu && codex plugin add kumu@kumu` | the default branch of the repository |
 | pi | `pi install npm:@mats16/kumu` | the npm version. Its `kumu` command stays inside pi's package folder and is not on PATH |
 
+The pi skills require the next npm release after 0.5.1; 0.5.1 does not include them. If you already installed that package in pi, run `pi update npm:@mats16/kumu` after the release.
+
 - Plugin skills carry no `.kumu-skill.json` stamp, and `kumu doctor` checks only skill folders, so it may report the skills as missing for an agent that has the plugin. Running `kumu skills` for that agent then loads each skill twice.
 - The plugin's skills and the installed CLI can be different versions. `kumu schema --brief` prints the keys of the installed CLI.
 

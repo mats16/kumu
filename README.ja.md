@@ -56,6 +56,8 @@ codex plugin marketplace add mats16/kumu && codex plugin add kumu@kumu         #
 pi install npm:@mats16/kumu                                                    # pi（npm のパッケージ。中の kumu コマンドは pi の中に置かれ、PATH には入らない）
 ```
 
+pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1 には含まれない）。すでに pi へ入れた場合は、リリース後に `pi update npm:@mats16/kumu` で更新する。
+
 | スキル | 使うとき |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |

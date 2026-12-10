@@ -407,8 +407,11 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
   const errors: string[] = [];
   const fs = nodeFs();
   let slideCount = 0;
+  const scanned = new Set<string>();
   for (const [index, dir] of themeDirs.entries()) {
     const abs = resolve(dir);
+    if (scanned.has(abs)) continue;
+    scanned.add(abs);
     try {
       if (index === optionalDefaultIndex && !existsSync(abs)) continue;
       if (!existsSync(abs) || !statSync(abs).isDirectory()) {
@@ -452,7 +455,7 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
   return {
     id: "themes",
     status: "ok",
-    message: `テーマ設定 OK（スライド探索フォルダ ${themeDirs.length} 件・${slideCount} テーマ、文書テーマ ${docsThemeFiles.length} 件）`,
+    message: `テーマ設定 OK（スライド探索フォルダ ${scanned.size} 件・${slideCount} テーマ、文書テーマ ${docsThemeFiles.length} 件）`,
     detail: { slidesThemeDirs: themeDirs, docsThemeFiles, slideCount },
   };
 }

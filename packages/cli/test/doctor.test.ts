@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { doctorLines, runDoctor, type DoctorOptions } from "../src/doctor.ts";
 import { installSkills, SKILL_STAMP } from "../src/skills.ts";
 import { composerArg, main } from "../src/slides.ts";
@@ -474,4 +474,29 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めな
     if (existsSync(themeDir)) chmodSync(themeDir, 0o755);
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test("doctor は同じテーマフォルダを一度だけ走査し、設定の出どころはすべて残す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-overlapping-theme-"));
+  try {
+    const { opts, home } = makeHealthyEnv(dir);
+    const themeDir = join(home, ".kumu", "theme"), flagDir = relative(process.cwd(), themeDir);
+    mkdirSync(themeDir);
+    const theme = join(themeDir, "brand.json");
+    writeFileSync(theme, readFileSync("packages/slides-core/themes/navy.json"));
+    const options = { ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: themeDir } };
+    const report = await runDoctor(options);
+    const themes = report.checks.find((c) => c.id === "themes")!;
+    expect(themes.status).toBe("ok");
+    expect(themes.detail!.slideCount).toBe(1);
+    expect(themes.message).toContain("探索フォルダ 1 件・1 テーマ");
+    expect(report.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
+      "--theme-dir": { value: [flagDir, themeDir, themeDir], source: ["flag", "env", "default"] },
+    });
+    expect(doctorLines(report)).toContain("探索フォルダ 1 件・1 テーマ");
+    writeFileSync(theme, "{");
+    const broken = await runDoctor(options);
+    expect(broken.checks.find((c) => c.id === "themes")!.detail!.errors).toHaveLength(1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

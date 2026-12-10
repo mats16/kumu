@@ -52,7 +52,7 @@ The root and each group independently accept:
 
 | Setting | Effect and cost |
 |---|---|
-| `layout: "flow"` (default) | Layers boxes along connections; disconnected boxes are packed. Connectors follow right-angle routes with rounded bends and have arrowheads by default. The default line width is 2.25 pt; labels use 13 pt text without a background beside vertical connector segments or above horizontal segments. |
+| `layout: "flow"` (default) | Layers boxes along connections; disconnected boxes are packed. Connectors follow right-angle routes with rounded bends and have arrowheads by default. The default line width is 2.25 pt; labels use 13 pt text without a background beside vertical connector segments or above/below horizontal segments. Flow layout reserves the label positions so parallel multiline labels stay separate. |
 | `direction: "right"` (default) or `"down"` | Changes the direction of a flow. |
 | `layout: "mindmap"` | One root, children alternating right and left in input order. Curved branches have no arrowheads by default. Each non-root member needs exactly one incoming edge, and all members must be reachable from the root. `direction` does not affect mind maps. |
 

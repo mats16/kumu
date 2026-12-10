@@ -48,6 +48,8 @@ assert.ok(renderCanvasToSvg(canvas.canvas).includes('data-canvas-item="a"'));
 assert.equal(typeof mountCanvasViewer, "function");
 assert.equal(typeof api.htmlCanvas, "function");
 assert.equal(typeof api.renderCanvasImage, "function");
+const canvasImage = await api.renderCanvasImage(canvas.canvas, { fonts: [] });
+assert.equal(Buffer.from(canvasImage.data).subarray(8, 12).toString(), "WEBP");
 const deck = await api.compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" }); // Node の入口は、パスを nodeFs で読む
 assert.ok(deck.scene && JSON.stringify(deck.scene).includes("Node smoke"));
 const { resolved } = await api.resolveDeckFonts(${JSON.stringify(join(root, "tmp/fonts"))}, deck.scene);

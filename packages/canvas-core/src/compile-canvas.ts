@@ -124,7 +124,7 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
   const WorkerClass = (workerModule as unknown as { Worker: new () => Worker }).Worker;
   const elk = new ELK({ workerFactory: () => new WorkerClass() });
   const headers = new Map<string, number>();
-  const routes = new Map<string, { points: ElkPoint[] }>();
+  const routes = new Map<string, { points: ElkPoint[]; label?: ElkPoint }>();
   const edgeLabels = new Map<string, SceneNode<"resolved">[]>();
   for (const e of edges) if (e.label) edgeLabels.set(e.id, fragment({ type: "text", text: e.label, fontSize: 13 }, 3, e).map((n) => n.kind === "text" ? { ...n, rect: { x: 0, y: 0, w: Math.max(1, ...n.lines.map((l) => l.w)) + 16, h: (n.textHeight ?? 16) + 10 }, insetX: 8, insetY: 5 } : n));
   const childrenOf = (scope: string) => [...parents].filter(([, parent]) => parent === scope).map(([key]) => key);
@@ -176,7 +176,11 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
     for (const n of graph.children ?? []) { const item = items.get(n.id)!; item.rect = { ...item.rect, x: n.x! + PAD, y: n.y! + PAD }; }
     for (const e of graph.edges ?? []) {
       const section = e.sections?.[0];
-      if (section) routes.set(e.id, { points: [section.startPoint, ...section.bendPoints ?? [], section.endPoint].map((p) => ({ x: p.x + PAD, y: p.y + PAD })) });
+      const label = e.labels?.[0];
+      if (section) routes.set(e.id, {
+        points: [section.startPoint, ...section.bendPoints ?? [], section.endPoint].map((p) => ({ x: p.x + PAD, y: p.y + PAD })),
+        ...(label?.x !== undefined && label.y !== undefined ? { label: { x: label.x + PAD, y: label.y + PAD } } : {}),
+      });
     }
     return { w: (graph.width ?? 1) + PAD * 2, h: (graph.height ?? 1) + PAD * 2 };
   };
@@ -211,8 +215,9 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
       middle = { x: (points[0]!.x + 3 * points[1]!.x + 3 * points[2]!.x + points[3]!.x) / 8, y: (points[0]!.y + 3 * points[1]!.y + 3 * points[2]!.y + points[3]!.y) / 8 };
       vertical = false;
     }
-    const labelGroup: SceneNode<"resolved">[] = label.length ? [{ kind: "group", id: `${e.id}_label`, transform: [1, 0, 0, 1, middle.x + (vertical ? 8 : -b.w / 2), middle.y - (vertical ? b.h / 2 : b.h + 8)], children: label }] : [];
-    if (labelGroup.length) labelRects.push({ x: middle.x + (vertical ? 8 : -b.w / 2), y: middle.y - (vertical ? b.h / 2 : b.h + 8), ...b });
+    const position = direct && route.label ? { x: route.label.x + offset.x, y: route.label.y + offset.y } : { x: middle.x + (vertical ? 8 : -b.w / 2), y: middle.y - (vertical ? b.h / 2 : b.h + 8) };
+    const labelGroup: SceneNode<"resolved">[] = label.length ? [{ kind: "group", id: `${e.id}_label`, transform: [1, 0, 0, 1, position.x, position.y], children: label }] : [];
+    if (labelGroup.length) labelRects.push({ ...position, ...b });
     return { id: e.id, from: e.from, to: e.to, points, curved, color: color(e.color ?? "MUTED"), width: e.lineWidth ?? 2.25, dash: e.dash ?? false, arrowhead: e.arrowhead ?? !curved, label: labelGroup };
   });
   // ラベルは配置後に線の横へ置くので、最後に平面の範囲へ含める。

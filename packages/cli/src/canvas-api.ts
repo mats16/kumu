@@ -26,7 +26,6 @@ export async function renderCanvasImage(canvas: CanvasScene, options: Omit<Scene
   const w = rect ? rect.w + 24 : canvas.width, h = rect ? rect.h + 24 : canvas.height;
   const scale = Math.min(2, 16383 / Math.max(w, h));
   const width = Math.max(1, Math.floor(w * scale)), height = Math.max(1, Math.floor(h * scale));
-  const sized = sizeSvg(svg, [width, height]);
-  const data = options.format === "svg" ? new TextEncoder().encode(svg) : options.format === "png" ? await svgToPng(sized, fonts, width) : await rasterize(sized, { size: [width, height], fonts });
+  const data = options.format === "svg" ? new TextEncoder().encode(svg) : options.format === "png" ? await svgToPng(sizeSvg(svg, [width, height]), fonts, width) : await rasterize(svg, { size: [width, height], fonts });
   return { data, width, height, scale, warnings };
 }

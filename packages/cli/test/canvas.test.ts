@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { compileCanvas } from "@kumu/canvas-core/compile-canvas";
 import { renderCanvasToSvg } from "@kumu/slides-render/scene-svg";
 import { toCanvasHtml } from "@kumu/slides-render/html";
+import { imagePixels } from "@kumu/slides-render/raster";
 import { renderCanvasImage } from "../src/canvas-api.ts";
 import { main } from "../src/cli.ts";
 const ROOT = join(import.meta.dir, "../../.."), CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -35,7 +36,19 @@ test("Canvas CLI は schema と出力先・未知オプションを Google な�
     expect(child.exitCode).toBe(0); expect(JSON.parse(child.stdout.toString()).properties.apiVersion.const).toBe("canvas/v1");
     await main(["render", file, "--out", dir, "--format", "svg"]);
     expect(readFileSync(join(dir, "canvas.svg"), "utf8")).toContain("data-canvas-item");
+    await main(["render", file, "--out", dir]);
+    expect(readFileSync(join(dir, "canvas.webp")).subarray(8, 12).toString()).toBe("WEBP");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Canvas の既定 WebP と PNG は全体・切り出しを指定寸法で描く", async () => {
+  const canvas = (await compileCanvas(input())).canvas!;
+  for (const format of [undefined, "webp", "png"] as const) for (const crop of [undefined, "a"]) {
+    const result = await renderCanvasImage(canvas, { fonts: [], format, crop });
+    const decoded = await imagePixels(result.data);
+    expect([decoded.width, decoded.height]).toEqual([result.width, result.height]);
+    if (format !== "png") expect(new TextDecoder().decode(result.data.subarray(8, 12))).toBe("WEBP");
+  }
 });
 
 test("bent の折れ曲がりを丸め、短い区間では角丸を収まる大きさにする", async () => {

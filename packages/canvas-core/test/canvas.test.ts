@@ -142,7 +142,9 @@ test("矢印のラベルは文字の幅で線の近くに置き、既定の線�
   expect(text.rect.w).toBeLessThan(80);
   expect(text.lines[0]!.pieces[0]!.fontSize).toBe(13);
   expect(label.transform![4]! + text.rect.w / 2).toBeCloseTo((e.points[0]!.x + e.points.at(-1)!.x) / 2);
-  expect(label.transform![5]! + text.rect.h + 8).toBeCloseTo((e.points[0]!.y + e.points.at(-1)!.y) / 2);
+  const lineY = (e.points[0]!.y + e.points.at(-1)!.y) / 2, top = label.transform![5]!, bottom = top + text.rect.h;
+  expect(top >= lineY || bottom <= lineY).toBe(true);
+  expect(Math.min(Math.abs(top - lineY), Math.abs(bottom - lineY))).toBeLessThanOrEqual(8);
   expect((await compileCanvas({ ...v, edges: [{ ...v.edges[0], lineWidth: 1 }] })).canvas!.edges[0]!.width).toBe(1);
 });
 
@@ -177,6 +179,28 @@ test.each([false, true])("mindmap の長いラベルを左右・複数階層の�
     const endpoints = [edge.from, edge.to].map((id) => c.nodes.find((n) => n.id === id)!.rect).sort((a, b) => a.x - b.x);
     expect(x).toBeGreaterThanOrEqual(endpoints[0]!.x + endpoints[0]!.w);
     expect(x + w).toBeLessThanOrEqual(endpoints[1]!.x);
+  }
+});
+
+test.each([{ direction: "right", nested: false }, { direction: "down", nested: false }, { direction: "right", nested: true }, { direction: "down", nested: true }])("flow の並行する複数行ラベルは重ならない（$direction、入れ子: $nested）", async ({ direction, nested }) => {
+  const c = (await compileCanvas({
+    ...basic(), direction,
+    groups: nested ? [{ id: "g", title: "内側", direction }] : [],
+    nodes: ["a", "b"].map((id) => ({ id, type: "card", title: id, ...(nested ? { group: "g" } : {}) })),
+    edges: [0, 1].map((i) => ({ id: `edge${i}`, from: "a", to: "b", label: "first<br>second<br>third<br>fourth" })),
+  })).canvas!;
+  const boxes = c.edges.map((e) => {
+    const group = e.label[0]!;
+    if (group.kind !== "group" || group.children[0]!.kind !== "text") throw new Error("ラベルがない");
+    const rect = group.children[0]!.rect;
+    return { x: group.transform![4]!, y: group.transform![5]!, w: rect.w, h: rect.h };
+  });
+  const [a, b] = boxes;
+  expect(a!.x + a!.w <= b!.x || b!.x + b!.w <= a!.x || a!.y + a!.h <= b!.y || b!.y + b!.h <= a!.y).toBe(true);
+  if (nested) for (const box of boxes) {
+    const scope = c.groups[0]!.rect;
+    expect(box.x).toBeGreaterThanOrEqual(scope.x); expect(box.y).toBeGreaterThanOrEqual(scope.y);
+    expect(box.x + box.w).toBeLessThanOrEqual(scope.x + scope.w); expect(box.y + box.h).toBeLessThanOrEqual(scope.y + scope.h);
   }
 });
 

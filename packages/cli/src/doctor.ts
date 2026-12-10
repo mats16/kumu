@@ -557,9 +557,8 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   }
   if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
   const settingsEnv = { ...env, KUMU_HOME: env.KUMU_HOME || join(home, ".kumu") };
-  const settings = resolveSettings({ flags, bools: new Set() },
-    ["--fonts", "--theme-dir", "--theme-file", "--composer", "--browser"],
-    settingsEnv);
+  const settings = resolveSettings({ flags, bools: new Set() }, undefined, settingsEnv);
+  const configErrors = settings.errors.filter((e) => e.origin !== undefined);
   const strings = (flag: string): string[] => {
     const value = settings.values[flag]?.value;
     return Array.isArray(value) ? value : [];
@@ -573,10 +572,10 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
 
   const checks: DoctorCheck[] = [
     {
-      id: "config", status: settings.errors.length ? "error" : "ok",
-      message: `${settings.config.path}（${settings.config.exists ? "設定あり" : "ファイルなし"}）。${settings.errors.map((e) => e.message).join("・") || sources}`,
+      id: "config", status: configErrors.length ? "error" : "ok",
+      message: `${settings.config.path}（${settings.config.exists ? "設定あり" : "ファイルなし"}）。${configErrors.map((e) => e.message).join("・") || sources}`,
       detail: { path: settings.config.path, settings: settings.values },
-      ...(settings.errors.length ? { fix: "表示された設定のキー・値・JSON の構文を直す" } : {}),
+      ...(configErrors.length ? { fix: "表示された設定のキー・値・JSON の構文を直す" } : {}),
     },
     await checkRuntime(opts, ver),
     checkSkills(opts, ver, home, cwd, which),

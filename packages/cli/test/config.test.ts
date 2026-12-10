@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { nodeFs } from "@kumu/core/fs-node";
+import { compileDocument } from "@kumu/docs-core/compile-document";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { KumuError } from "@kumu/core/errors";
 import { applySettings, readConfig, resolveSettings } from "../src/config.ts";
@@ -158,4 +159,53 @@ test("Docs のテーマ一覧も設定ファイルと環境変数・引数の優
   expect(overridden.stdout).toContain("brand（既定）");
   const fromEnv = cli(["themes"], { ...env, KUMU_DOCS_DEFAULT_THEME: "standard" });
   expect(fromEnv.stdout).toContain("standard（既定）");
+});
+
+
+test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレートの依存に含めない", (source) => {
+  const { env, dir, home, path } = setup();
+  const logo = join(home, "logo.png");
+  writeFileSync(logo, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
+  if (source === "config") writeFileSync(path, JSON.stringify({ docs: { logo: "logo.png" } }));
+  if (source === "env") env.KUMU_DOCS_LOGO = logo;
+  const extra = source === "flag" ? ["--logo", logo] : [];
+  const template = join(dir, "template"); mkdirSync(template);
+  const manifest = join(template, "doc.json"), out = join(dir, "out");
+  const meta = { apiVersion: "docs/v1", kind: "document", name: "雛形", cover: { lines: ["題"] }, body: ["body.md"] };
+  writeFileSync(manifest, JSON.stringify(meta));
+  writeFileSync(join(template, "body.md"), "# 要旨\n\n本文です。\n");
+  const result = cli(["init", manifest, "--out", out, ...extra], env);
+  expect(result.stderr).toBe("");
+  expect(result.status).toBe(0);
+  expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8")).cover).toEqual({ lines: ["題"] });
+  expect(readFileSync(join(out, "body.md"), "utf8")).toContain("本文です");
+  expect(existsSync(join(out, "logo.png"))).toBe(false);
+  const document = compileDocument(join(out, "doc.json"), { fs: nodeFs(), logo });
+  expect(document.blocks.find((b) => b.kind === "cover")).toMatchObject({ logo });
+  writeFileSync(manifest, JSON.stringify({ ...meta, cover: { ...meta.cover, logo } }));
+  const blocked = join(dir, "blocked");
+  const explicit = cli(["init", manifest, "--out", blocked, ...extra], env);
+  expect(explicit.status).toBe(2);
+  expect(explicit.stderr).toContain("複製先だけで解決できない");
+  expect(existsSync(blocked)).toBe(false);
+});
+
+test("doctor は全設定キーを検証し、JSON と brief にすべての不正な位置を示す", () => {
+  const invalid = {
+    copyright: null, company: "", theme_dir: [], assets: "images", fonts: false, browser: 1,
+    composer: [], external: "false", docs: { theme_file: [], default_theme: null, logo: "", lang: false },
+  };
+  const { env } = setup(invalid);
+  const result = cli(["doctor"], env);
+  expect(result.status).toBe(1);
+  const report = JSON.parse(result.stdout), config = report.checks.find((c: { id: string }) => c.id === "config");
+  expect(config.status).toBe("error");
+  const brief = cli(["doctor", "--brief"], env);
+  expect(brief.status).toBe(1);
+  for (const pointer of ["/copyright", "/company", "/theme_dir", "/assets", "/fonts", "/browser", "/composer", "/external", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
+    expect(config.message).toContain(pointer);
+    expect(brief.stdout).toContain(pointer);
+  }
+  expect(report.checks.find((c: { id: string }) => c.id === "runtime")).toBeDefined();
+  expect(brief.stdout).toContain("runtime");
 });

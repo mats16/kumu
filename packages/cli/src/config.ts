@@ -56,7 +56,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return result;
 }
 
-export function resolveSettings(args: SettingsArgs, keys: readonly string[], env: NodeJS.ProcessEnv = process.env, config?: Config): Settings {
+export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Object.keys(ENV), env: NodeJS.ProcessEnv = process.env, config?: Config): Settings {
   const selected = Object.entries(ENV).filter(([flag]) => keys.includes(flag));
   config ??= selected.length ? readConfig(env) : { path: join(kumuHome(env), "config.json"), errors: [], exists: false };
   const errors = [...config.errors], values: Record<string, Setting> = {};

@@ -132,7 +132,9 @@ function needTheme(a: Args, d: Doc): void {
 
 /** 全ファイルの競合を先に確認してから、依存する原稿と画像を写す。 */
 function init(path: string, out: string, a: Args): void {
-  const base = dirname(resolve(path)), d = compileDocument(path, { ...mdOpts(a), applyTheme: false });
+  // 既定ロゴは組むときに補う値なので、テンプレート内の依存ファイルには含めない。
+  const options = { ...mdOpts(a), logo: undefined, applyTheme: false };
+  const base = dirname(resolve(path)), d = compileDocument(path, options);
   const root = JSON.parse(readFileSync(path, "utf8"));
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const copies = d.readFiles.filter(inside).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
@@ -146,7 +148,7 @@ function init(path: string, out: string, a: Args): void {
   files[resolve(manifest)] = JSON.stringify(meta, null, 2) + "\n";
   const absent = (file: string): never => { throw new KumuError(`複製予定のファイルにない: ${file}`); };
   const fs = overlayFs({ ...nodeFs(), exists: () => false, readText: absent, readBytes: absent, textSource: (file) => ({ file, read: () => absent(file) }) }, files);
-  try { compileDocument(resolve(manifest), { ...mdOpts(a), fs, applyTheme: false }); } catch (error) {
+  try { compileDocument(resolve(manifest), { ...options, fs }); } catch (error) {
     throw new KumuError(`init は複製先だけで解決できない原稿・画像を写せない。ローカル画像をテンプレート内に置き、原稿からの相対パスで参照する（${(error as Error).message}）`, error instanceof KumuError ? error.origin : undefined);
   }
   mkdirSync(out, { recursive: true });

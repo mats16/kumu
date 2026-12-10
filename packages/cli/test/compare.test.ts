@@ -292,17 +292,17 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
         const out = join(dir, `${theme}-${marker ?? "unmarked"}`);
         await main(["compare", file, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client);
         const [report] = JSON.parse(lines.at(-1)!);
-        expect(report.pixels.local).toBeLessThan(0.01);
+        expect(report.pixels.gslides).toBeLessThan(0.01);
         if (marker === "white") {
           const explicit = join(dir, "explicit.json");
           writeFileSync(explicit, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), theme_name: "navy" }));
           await main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client);
-          expect(JSON.parse(lines.at(-1)!)[0].pixels.local).toBeGreaterThan(0.01);
+          expect(JSON.parse(lines.at(-1)!)[0].pixels.gslides).toBeGreaterThan(0.01);
         }
         if (theme === "navy") {
           const offline = new GoogleClient({ token: "test", fetch: async () => { throw new Error("保存画像の比較は Google を呼ばない"); } });
           await main(["compare", file, "--google", join(out, "google/small"), "--out", join(dir, "offline"), ...flags], offline);
-          expect(JSON.parse(lines.at(-1)!)[0].pixels.local).toBeLessThan(0.01);
+          expect(JSON.parse(lines.at(-1)!)[0].pixels.gslides).toBeLessThan(0.01);
         }
       }
     } finally {
@@ -324,9 +324,9 @@ describe.skipIf(!fonts.length)("全見本を保存した Google の画像と比�
       for (const r of got) {
         const w = (want[r.page] ??= { small: 1, medium: 1, large: 1, structure: [] });
         const structure = r.structure.map((f) => `${f.cause} ${f.kind} ${f.what}`);
-        if (UPDATE) Object.assign(w, { [size]: r.pixels.local, structure });
+        if (UPDATE) Object.assign(w, { [size]: r.pixels.gslides, structure });
         expect({ page: r.page, structure }).toEqual({ page: r.page, structure: w.structure });
-        expect({ page: r.page, local: r.pixels.local, within: r.pixels.local <= w[size] + SLACK }).toEqual({ page: r.page, local: r.pixels.local, within: true });
+        expect({ page: r.page, gslides: r.pixels.gslides, within: r.pixels.gslides <= w[size] + SLACK }).toEqual({ page: r.page, gslides: r.pixels.gslides, within: true });
       }
       expect(Object.keys(want).map(Number)).toEqual(got.map((r) => r.page));
       if (UPDATE) writeFileSync(EXPECTED, `${JSON.stringify(expected, null, 1)}\n`);
@@ -370,12 +370,12 @@ describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの
     const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts: [], size: "medium" });
     const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data }] }, { fonts: [], browser: CHROME });
     expect([r!.width, r!.height]).toEqual([800, 450]);
-    expect(r!.pixels).toEqual({ local: 0, browserVsLocal: 0 });
+    expect(r!.pixels).toEqual({ gslides: 0, browser: 0 });
     const white = await rasterize(renderScenePageToSvg(fromGooglePresentation({ slides: [{ pageElements: [] }] }), 0), { fonts: [], size: "medium" });
     const [differentGoogle] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data: white }] }, { fonts: [], browser: CHROME });
-    expect(differentGoogle!.pixels.local).toBeGreaterThan(0.4);
-    expect(differentGoogle!.pixels.browserVsLocal).toBe(0);
-    expect(differentGoogle!.pixels).not.toHaveProperty("browser");
+    expect(differentGoogle!.pixels.gslides).toBeGreaterThan(0.4);
+    expect(differentGoogle!.pixels.browser).toBe(0);
+    expect(differentGoogle!.pixels).not.toHaveProperty("local");
   }, 120_000);
 });
 
@@ -383,8 +383,8 @@ describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー"
   test("同じ SVG を Google の画像の大きさで撮り、並べた画像に足す", async () => {
     const p = await load("parity"), out = mkdtempSync(join(tmpdir(), "kumu-cmp-"));
     const [r] = await compare({ scene: p.scene, presentation: p }, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imagesOf(p), browser: CHROME, out });
-    expect(r!.pixels.browserVsLocal!).toBeGreaterThanOrEqual(0);
-    expect(r!.pixels.browserVsLocal!).toBeLessThanOrEqual(1);
+    expect(r!.pixels.browser!).toBeGreaterThanOrEqual(0);
+    expect(r!.pixels.browser!).toBeLessThanOrEqual(1);
     expect(Math.abs(r!.drift!.pt)).toBeLessThan(0.5); // engine も kern を数える
     const shot = await imagePixels(new Uint8Array(readFileSync(r!.image!)));
     expect([shot.width, shot.height]).toEqual([800 * 4 + 8 * 3, 450]); // Google・手元・ブラウザー・差
@@ -764,7 +764,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     expect(r!.text!.frames).toBeGreaterThan(10);
     expect(r!.text!.unmeasured).toEqual([]);
     expect(r!.text!.findings.filter((f) => f.kind !== "moved")).toEqual([]);
-    expect(r!.pixels.outsideText!).toBeLessThan(r!.pixels.local);
+    expect(r!.pixels.outsideText!).toBeLessThan(r!.pixels.gslides);
     await expect(compare({ scene: p.scene, presentation: p }, readReference(join(dir, "medium"), [19]), { fonts, resolveImage, text: true })).rejects.toThrow("large（幅 1600 px）の画像で測る");
   }, 60_000);
 });

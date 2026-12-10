@@ -79,8 +79,8 @@ bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
 
 - CLI・`createRenderer`・`index.html` は同じ scene で同じ SVG を描く（`scene.test.ts`）。行決定の単体テストは `packages/core/test/scene.test.ts`。scene の値を変えたら、これと `packages/cli/test/scene.test.ts` を見る。`scene.test.ts` が固定した Google の行が変わったら、その変更は Google から離れている。
 - `@kumu/core/scene`・`scene-svg.ts`・`renderer.ts`・`viewer.ts`・`webfonts.ts`・`html-entry.ts` など、HTML viewer に入る依存先を変えたら `bun packages/slides-render/tools/gen_viewer.ts` で `viewer.gen.ts` を作り直す。`@kumu/core/scene` も `scene-svg.ts`・`renderer.ts` を通じて入る。続けて `bun test packages/slides-render/test/viewer-gen.test.ts` で、生成済みの bundle が今のコードと一致することを確かめる。
-- ブラウザーでの幅を見るときは `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` を足す。`drift`（Chrome の実測幅 − engine の幅、pt）は、描画の縁のぼかしを含まない字幅の主指標。`pixels.browserVsLocal` は Chrome ↔ resvg の画素差で、Google ↔ resvg の主指標 `pixels.local` と分けて見る。`compare_pages.ts` も `--browser` を受け取る。
-- Google に手元を合わせるのが校正の向き。ブラウザー側の差を直すときは engine と scene（改行・字幅・位置）を固定し、`webfonts.ts` の `DomGlyphs`・CSS・`renderer.ts` で補正する。共通の `scene-svg.ts` を変えるなら `pixels.local` が悪化しないことを確かめる。
+- ブラウザーでの幅を見るときは `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` を足す。`drift`（Chrome の実測幅 − engine の幅、pt）は、描画の縁のぼかしを含まない字幅の主指標。`pixels.browser` は Chrome ↔ resvg の画素差で、Google ↔ resvg の主指標 `pixels.gslides` と分けて見る。`compare_pages.ts` も `--browser` を受け取る。
+- Google に手元を合わせるのが校正の向き。ブラウザー側の差を直すときは engine と scene（改行・字幅・位置）を固定し、`webfonts.ts` の `DomGlyphs`・CSS・`renderer.ts` で補正する。共通の `scene-svg.ts` を変えるなら `pixels.gslides` が悪化しないことを確かめる。
 - Chrome ↔ resvg の画素差だけでは、直す側は決まらない。resvg のアイコン縮小の粗さなど、既知の resvg 側の問題は `raster.ts` で調べる（compare.md）。
 
 ## 5. Google 側を取り直すとき

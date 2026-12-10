@@ -27,7 +27,7 @@ const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 const by = (v: Record<string, number | undefined>) => Object.entries(v).map(([k, x]) => `${k} ${x! > 0 ? "+" : ""}${x!.toFixed(2)}`).join(" / ") || "-";
 for (const r of rows) {
   const t = r.text, line = t ? `\t文字の外 ${pct(r.pixels.outsideText!)}・行 ${t.frames} 枠（測れない ${t.unmeasured.length}）・行の差 ${t.findings.length}・dx ${by(t.dx)} pt・dy ${by(t.dy)} pt` : "";
-  console.log(`p${r.page}\t${pct(r.pixels.local)}\t${r.structure.length} 件の形の差${r.pixels.browserVsLocal === undefined ? "" : `\tChrome ↔ resvg ${pct(r.pixels.browserVsLocal)}・字幅差 ${r.drift!.pt} pt`}${line}${r.image ? `\t${r.image}` : ""}`);
+  console.log(`p${r.page}\t${pct(r.pixels.gslides)}\t${r.structure.length} 件の形の差${r.pixels.browser === undefined ? "" : `\tChrome ↔ resvg ${pct(r.pixels.browser)}・字幅差 ${r.drift!.pt} pt`}${line}${r.image ? `\t${r.image}` : ""}`);
   for (const f of t?.findings ?? []) console.log(`\t${f.cause} ${f.kind}「${f.text}」${f.what}`);
   for (const u of t?.unmeasured ?? []) console.log(`\t測れない「${u.text}」${u.reason}`);
 }

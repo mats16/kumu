@@ -370,7 +370,7 @@ export type CompileContext = {
 | Google の状態の同値性（Slides） | 旧実装と新実装の要求を `localJson` に写した全 fixture デッキ（172 ページ）。`fixtures/slides/{navy,blue,white}/requests.json`・`parity.json` は新しい要求の期待値 | 不可 | 写した状態の差分 0。差のあるページは実 Google で撮り直し、画素が期待値以内（実施: 168 ページ一致、残り 4 ページは samples p6 を撮り直し） |
 | Docs 出力の同値性 | `fixtures/docs/expected/{basic,themed}.json` | 不可 | Phase 1〜7 を通して差分 0 |
 | バンドル境界・ブラウザー検証 | `browser.test.ts`（Chrome 必須）・`webfonts.test.ts` | **不可**（Chrome 必須） | `/compile`・`/viewer` の禁止モジュール混入 0、Node との配置同値、Web フォント読込・再描画テスト全件 pass |
-| 描画一致（画素・構造） | `compare.test.ts`（`parity`, `samples`, `parity-white`, `parity-blue`, `parity-layouts`, `badges`） | **不可**（フォント必須） | フォント欠如による skip が 0 件。`pixels.local` が既存期待値 + `SLACK` 以内、`structure`（オフライン Encoder 経由照合）の想定外差分 0 |
+| 描画一致（画素・構造） | `compare.test.ts`（`parity`, `samples`, `parity-white`, `parity-blue`, `parity-layouts`, `badges`） | **不可**（フォント必須） | フォント欠如による skip が 0 件。`pixels.gslides` が既存期待値 + `SLACK` 以内、`structure`（オフライン Encoder 経由照合）の想定外差分 0 |
 | 改行一致（調整用＋ホールドアウト） | `compare.test.ts` の `fit` および `corpus`（`--text`） | **不可**（フォント必須） | `wrap`・`wrap?` が **0 件**。`corpus` は設計調整に使わず最終検証のみに使用（調整に使った場合は新 seed で再生成） |
 | npm 配布・Node / CLI 検証 | `bun run test:node`（`build_npm.ts` + `smoke_node.mjs`）＋ `tools/smoke_bin.sh` | 不可 | tarball 構成・`.d.ts` strict 型検査・`npx` / `bunx`・単体バイナリ・ライセンス表記が全件 pass |
 | スキル整合性 | `slides/test/skill.test.ts`・`docs/test/skill.test.ts` | 不可 | スキルの参照キー・JSON 例・ギャラリー画像・Composer 見本が全件 pass |

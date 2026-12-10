@@ -2,7 +2,7 @@
 
 ## 次回のリリースノート
 
-- 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値を 0.05 in から 0.1 in（7.2 pt）に戻した。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
+- 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値は 0.1 in（7.2 pt）。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わるため、build が進むと該当ページを 1 度組み直し、そのページのコメントは付け先を失う。通常の build は未解決コメントや手動編集を検出すると置き換える前に停止する。appProperties のキーは変わらない。
 - CLI のユーザー設定ファイル `$KUMU_HOME/config.json`（既定 `~/.kumu/config.json`）を追加した。優先順位は引数・環境変数・設定ファイル・既定値。doctor は設定の誤りと値の出どころを診断する。使い方は [user settings](../skills/kumu-slides/references/install.md#user-settings)。ライブラリ・ページハッシュ・appProperties のキーは変わらない。
 
 - 非互換: キャッシュと実行状態を `KUMU_HOME`（既定 `~/.kumu`）へ集約した（#137）。フォントは `cache/fonts`、Iconify PNG と確認済み一覧は `cache/icons`、仮 PNG は `cache/fit`、配置済み画像 URL は `cache/slides/<プレゼンテーション ID>/images.json`、サムネイル取得の待機記録は `state/thumbnails-pace` に置く。旧 `~/.cache/kumu/fonts` は読まず、最初の描画で再取得する（旧フォルダは削除可）。`/tmp/slides_*` の `changed.json` 出力・`shots.json` 削除と Python 版とのファイル共有を廃止した。キャッシュを消すときは `~/.kumu/cache`（独自ルートなら `$KUMU_HOME/cache`）だけを削除できる。Iconify の図柄更新も `cache/icons` の削除で再取得する。使い方は [Slides](../skills/kumu-slides/SKILL.md)・[Docs](../skills/kumu-docs/SKILL.md) を参照。ページハッシュと Google の appProperties キーは変わらない。
@@ -13,7 +13,6 @@
 - 結論バンド（`takeaway`）の帯と文字をグループにまとめ、Google Slides で一緒に動くようにした。あわせて、行間 115% の増分を最終行の下にも足す Google の中央寄せで字が約 1〜1.5 pt 上に寄っていたのを、文字の枠の上端をその分下げて帯の中央にそろえた。結論バンドのあるページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
 - Slides・Docs 共通の数値検出を修正し、`M2M` 内の `2M` を除外する。和文直後の数字と全角数字は維持し、通貨は小数・複数桁をまとめて検出し、文末の約物を除外する。事実照合では符号と通貨の桁・単位を保持する。
 
-- 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値を 0.1 in から 0.05 in（3.6 pt）にした。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
 - slides・docs のインライン強調は `<mark>…</mark>`（地に合う強調色＋太字、背景塗りなし）で書く。不正な強調タグ、未対応の HTML 装飾タグは修正方法を示して止める。見出しなど記法を読まないスライドの欄も強調記法を拒否する。強調の描画・ページハッシュ・Google への出力要求・appProperties は変わらない。書き方は [slides](../skills/kumu-slides/references/authoring.md#markup)・[docs](../skills/kumu-docs/references/doc-json.md#body) を参照。
 - 非互換（スライドのみ）: デッキのテーマ指定を用途別の排他キー `theme`（直書き）・`theme_name`（名前）・`theme_file`（パス）に分けた。旧 `theme: "navy"` は `theme_name: "navy"` に変更する。複数キーは内側のデッキでもエラーにする。API も `theme`（直書き）・`themeName`・`themeFile` のうち 1 つだけを受ける。ファイルのパスは deck.json 基準、直書き内の画像も deck.json 基準（値渡しは fs.cwd() 基準）。`inline` は直書き専用の予約名。既存 Google デッキは同じ URL のままテーマを切り替えられ、名前だけの変更も目印を同期する。組み込みテーマのページ要求・ハッシュは変わらない。
 - 非互換（スライドのみ）: `--theme-file`・`KUMU_THEME_FILE`・`LoadOptions.themeFiles` を削除し、探索フォルダの `--theme-dir`・`KUMU_THEME_DIR`・`LoadOptions.themeDirs` に改めた。相対フォルダは cwd 基準。単独ファイルは `theme_file` に書く。旧環境変数を検出・移行する処理はない。文書（kumu-docs）の `--theme-file`・`KUMU_DOCS_THEME_FILE` は引き続き使う。書式は [themes.md](../skills/kumu-slides/references/themes.md)。

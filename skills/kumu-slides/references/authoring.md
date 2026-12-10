@@ -288,3 +288,36 @@ ledger, with no inheritance of IDs. The external audience applies across nested 
 unused source definitions produce warnings; file-based ledgers do not, allowing
 a page-author's child deck to use only its part of the shared ledger. A source is
 used when any page cites it (including hidden entries) or any fact lists it.
+
+### Checking facts against sources (`kumu facts`)
+
+`kumu facts deck.json [--pages 3,5]` prints one Markdown sheet for a checker to
+read: the ledger and the pages side by side, so the checker does not have to
+open every page file and trace IDs by hand. It reads only the JSON (no fonts,
+images or Google), so it is fast. It does not open the sources and does not
+judge whether a source supports a claim or whether a page says what its facts
+say; that is the reader's work. It exits 0 whatever the ledger holds (use
+`kumu lint` for the checks and their exit code).
+
+- **Facts**: one line per fact with `claim`, `category`, `status` (omission
+  reads as `unverified`), `sources`, `derivedFrom`, `pages` (pages whose
+  `factIds` reach the fact, through `derivedFrom` too) and `lint`: the rules
+  decided by the fact alone (`ref/weak-source`, `ref/unverified-fact`,
+  `ref/sourceless-fact`, `ref/stale-source` with the stale source IDs).
+- **Sources**: one line per source with its ledger values (only the keys
+  written), `facts` (facts that list it in `sources`) and `pages` (pages that
+  list it in `source`, hidden entries included). One opening of a source covers
+  every fact on its line.
+- **Pages**: each page's JSON as written (without `apiVersion` and `kind`),
+  including `speakerNotes` and `authorNotes`. A spotlight page shows its own
+  JSON (`text`, notes) and then the base page it covers, which holds the
+  `factIds` and `source`.
+
+Page rules (`ref/unbacked-number`, `ref/missing-fact-source`,
+`ref/internal-source`, `ref/no-source`) need the laid-out text and stay in
+`kumu lint`. `--pages` keeps those pages, the facts their `factIds` reach and
+the sources of those facts and pages; without it the sheet lists the whole
+ledger of every deck, including facts no page uses (`pages: なし`) and a parent
+deck's ledger. Nested decks' ledgers are merged by ID; the same ID defined
+differently in two ledgers stops the command. Page IDs are checked as the build
+checks them: a wrong type or an ID the page's ledger lacks stops the command.

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { NUM_ALL } from "../src/textlint.ts";
 import { factClosure, validateReferences, validDate, type PageReferenceMeta } from "../src/references.ts";
 import { findUnbackedNumbers, lintReferences } from "../src/reference-lint.ts";
+import { factSheet } from "../src/fact-sheet.ts";
 
 test("台帳の型・未知キー・ID・実在日付・出典と導出元を検証する", () => {
   const refs = { S1: { title: "資料", checkedAt: "2024-02-29" } };
@@ -66,4 +67,45 @@ test("桁区切りの正規化は抽出した数量だけに行い、不正な�
     expect(findUnbackedNumbers(text!, [{ claim: claim!, category: "number" }]), text).toEqual([text!]);
   }
   expect(findUnbackedNumbers("＄１,２３４,５６７.００ 1,234.240%", [{ claim: "$1234567 1234.24%", category: "number" }])).toEqual([]);
+});
+
+test("照合の Markdown は事実・出典・書いたページ JSON を並べ、--pages で届く事実と出典に絞る", () => {
+  const { scope } = meta(), ledgers = [{ scope }];
+  const p1 = { title: "6倍", factIds: ["F2"], source: ["S1"], authorNotes: ["社内調査"], body: [{ type: "code", code: "```" }] };
+  const input = [{ page: 1, file: "a.json", json: p1, factIds: ["F2"], sources: ["S1"] },
+    { page: 2, file: "s.json", json: { type: "spotlight", base: "b.json", text: "4倍", authorNotes: ["仮置き"] }, base: { file: "b.json", json: { title: "4倍", factIds: ["F3"] } }, factIds: ["F3"], sources: [] }];
+  const all = factSheet(input, { file: "deck.json", ledgers, today: "2026-12-10" });
+  expect(all).toContain('- F1 "3倍" — category: number・status: unverified・sources: S1・derivedFrom: なし・pages: p1・lint: ref/weak-source・ref/unverified-fact・ref/stale-source（S1）');
+  // どのページも使わない事実も、--pages がなければ出す
+  expect(all).toContain('- H "予測" — category: hypothesis・status: checked・sources: なし・derivedFrom: なし・pages: なし');
+  expect(all).toContain("- S1 記事 — category: article・checkedAt: 2026-10-01・updatedAt: 2026-10-02・facts: F1・pages: p1・lint: ref/stale-source");
+  // 中に ``` があっても囲みが閉じないよう、囲みを長くする
+  expect(all).toContain(`### p1（a.json）\n\n\`\`\`\`json\n${JSON.stringify(p1, null, 2)}\n\`\`\`\``);
+  // spotlight は自分の text・authorNotes と、事実を持つ元のページの両方を出す
+  expect(all).toContain("### p2（s.json・spotlight）");
+  expect(all).toContain('"authorNotes": [\n    "仮置き"');
+  expect(all).toContain("覆う前の元のページ（b.json。factIds と source はこちら）");
+  const two = factSheet(input, { file: "deck.json", ledgers, pages: [2] });
+  expect(two).toContain("- F3 ");
+  expect(two).not.toContain("- F1 ");
+  expect(two).not.toContain("- S1 ");
+  expect(two).not.toContain("### p1");
+  expect(() => factSheet(input, { file: "deck.json", ledgers: [...ledgers, { scope: { references: { S1: { title: "別の資料" } } } }] })).toThrow("S1");
+  // Object.prototype にある名前の ID を、定義の衝突と取り違えない
+  expect(factSheet([], { file: "deck.json", ledgers: [{ scope: { references: { constructor: { title: "資料" } } } }] })).toContain("- constructor 資料");
+});
+
+test("照合の Markdown を描画しても主張・出典名・ファイル名の記号を失わず、空白を含む URL を開ける", () => {
+  const scope = validateReferences({ references: { S_1_x: { title: "<Widget> &amp; **資料**", url: "https://example.com/Annual Report.pdf" } },
+    facts: { F_1_x: { claim: "All <Widget> &amp; **fast** _calls_ succeeded", category: "name", sources: ["S_1_x"] } } });
+  const sheet = factSheet([{ page: 1, file: "<page>.json", json: {}, factIds: ["F_1_x"], sources: ["S_1_x"] }], { file: "<deck>.json", ledgers: [{ scope }] });
+  const html = Bun.markdown.html(sheet);
+  expect(html).toContain("All &lt;Widget&gt; &amp;amp; **fast** _calls_ succeeded");
+  expect(html).toContain("&lt;Widget&gt; &amp;amp; **資料**");
+  expect(html).toContain("&lt;deck&gt;.json");
+  expect(html).toContain("&lt;page&gt;.json");
+  expect(html).toContain('href="https://example.com/Annual%20Report.pdf"');
+  expect(html).toContain("F_1_x");
+  expect(html).not.toContain("<strong>");
+  expect(html).not.toContain("<em>");
 });

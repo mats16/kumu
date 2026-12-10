@@ -1,5 +1,5 @@
 // 明示された事実と出典だけを使うオフライン検証。
-import { factClosure, type PageReferenceMeta, type Fact } from "./references.ts";
+import { factClosure, type PageReferenceMeta, type Fact, type ReferenceScope } from "./references.ts";
 import { NUM_ALL } from "./textlint.ts";
 
 const normalizeQuantity = (token: string) => token.replace(/\s/g, "").replace(/[0-9][0-9,.]*/g, (value) => {
@@ -14,6 +14,22 @@ export function findUnbackedNumbers(text: string, facts: Fact[]): string[] {
 }
 export type ReferenceRule = "internal-source" | "unbacked-number" | "missing-fact-source" | "weak-source" | "unverified-fact" | "sourceless-fact" | "stale-source";
 export type ReferenceFinding = { rule: ReferenceRule; message: string };
+const WEAK = new Set(["article", "meeting", "chat", "oral"]);
+/** 事実と導出元が頼る出典（初出順） */
+const factSources = (facts: Record<string, Fact>, id: string) => [...new Set(factClosure(facts, [id]).flatMap((f) => facts[f]!.sources ?? []))];
+/** ページによらず事実 1 件だけで決まる規則と、その事実で鮮度切れの出典 ID。lint とシートの両方がこれで判定する */
+export function factIssues(scope: ReferenceScope, id: string, today?: string): { rules: ReferenceRule[]; stale: string[] } {
+  const facts = scope.facts ?? {}, f = facts[id]!, ids = factSources(facts, id), rules: ReferenceRule[] = [];
+  if (["availability", "number", "name"].includes(f.category) && ids.length > 0 && ids.every((s) => WEAK.has(scope.references[s]!.category ?? ""))) rules.push("weak-source");
+  if ((f.status ?? "unverified") === "unverified") rules.push("unverified-fact");
+  if (f.category !== "hypothesis" && !f.sources?.length && !f.derivedFrom?.length) rules.push("sourceless-fact");
+  const stale = !["availability", "number"].includes(f.category) ? [] : ids.filter((sid) => {
+    const ref = scope.references[sid]!;
+    return !!ref.checkedAt && (!!ref.updatedAt && ref.updatedAt > ref.checkedAt || !!today && Date.parse(today) - Date.parse(ref.checkedAt) > 14 * 86400000);
+  });
+  if (stale.length) rules.push("stale-source");
+  return { rules, stale };
+}
 const summary = (ids: string[]) => ids.slice(0, 5).join("・") + (ids.length > 5 ? ` ほか ${ids.length - 5} 件` : "");
 export function lintReferences(meta: PageReferenceMeta, text: string, o: { external?: boolean; today?: string } = {}): ReferenceFinding[] {
   const out: ReferenceFinding[] = [], { scope, refs } = meta, facts = scope.facts ?? {}, external = o.external ?? false;
@@ -23,23 +39,15 @@ export function lintReferences(meta: PageReferenceMeta, text: string, o: { exter
   const dependency = factClosure(facts, meta.factIds ?? []);
   if (scope.facts) hit("unbacked-number", findUnbackedNumbers(text, (meta.factIds ? dependency : Object.keys(facts)).map((id) => facts[id]!)), "事実台帳の claim に数字と根拠を登録し、ページの factIds に対応する事実を指定する");
   if (!meta.factIds) return out;
-  const sources = (id: string) => [...new Set(factClosure(facts, [id]).flatMap((f) => facts[f]!.sources ?? []))];
   if (meta.source !== "text") hit("missing-fact-source", meta.factIds.filter((id) => {
-    const ids = sources(id).filter((s) => !external || scope.references[s]!.external === true);
+    const ids = factSources(facts, id).filter((s) => !external || scope.references[s]!.external === true);
     return ids.length > 0 && !ids.some((s) => refs.some((r) => r.id === s));
   }), "各事実の根拠出典を少なくとも 1 件、ページの source に書く（非表示なら hidden: true）");
-  const weak = new Set(["article", "meeting", "chat", "oral"]);
-  hit("weak-source", dependency.filter((id) => {
-    const f = facts[id]!, ids = sources(id);
-    return ["availability", "number", "name"].includes(f.category) && ids.length > 0 && ids.every((s) => weak.has(scope.references[s]!.category ?? ""));
-  }), "製品事実を公式情報や一次データで裏付け、sources に追加する");
-  hit("unverified-fact", dependency.filter((id) => (facts[id]!.status ?? "unverified") === "unverified"), "出典と照合して status を checked または verified に更新する");
-  hit("sourceless-fact", dependency.filter((id) => { const f = facts[id]!; return f.category !== "hypothesis" && !f.sources?.length && !f.derivedFrom?.length; }), "sources または derivedFrom を付けるか、見立てなら category: hypothesis にする");
-  const stale: string[] = [];
-  for (const id of dependency) if (["availability", "number"].includes(facts[id]!.category)) for (const sid of sources(id)) {
-    const ref = scope.references[sid]!;
-    if (ref.checkedAt && (ref.updatedAt && ref.updatedAt > ref.checkedAt || o.today && Date.parse(o.today) - Date.parse(ref.checkedAt) > 14 * 86400000)) stale.push(`${sid}（${id}）`);
-  }
-  hit("stale-source", [...new Set(stale)], "出典の最新版を確認し、claim と checkedAt を更新する");
+  const issues = dependency.map((id) => [id, factIssues(scope, id, o.today)] as const);
+  const having = (rule: ReferenceRule) => issues.filter(([, x]) => x.rules.includes(rule)).map(([id]) => id);
+  hit("weak-source", having("weak-source"), "製品事実を公式情報や一次データで裏付け、sources に追加する");
+  hit("unverified-fact", having("unverified-fact"), "出典と照合して status を checked または verified に更新する");
+  hit("sourceless-fact", having("sourceless-fact"), "sources または derivedFrom を付けるか、見立てなら category: hypothesis にする");
+  hit("stale-source", [...new Set(issues.flatMap(([id, x]) => x.stale.map((sid) => `${sid}（${id}）`)))], "出典の最新版を確認し、claim と checkedAt を更新する");
   return out;
 }

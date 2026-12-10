@@ -88,6 +88,11 @@ export function fontNeeds(deck: SceneDeck, purpose: "draw" | "layout" = "draw"):
   return out;
 }
 
+/** 埋め込む書体の構成。文字の追加だけでは、全文字を埋め込む Canvas の画面を再読み込みしない。 */
+export function fontSignature(deck: SceneDeck): string {
+  return JSON.stringify([...fontNeeds(deck).keys()].sort());
+}
+
 /** 読み込んだ Web フォントの字幅を、描くのと同じ条件の SVG の <text> で測る。
  * ready（書体をそろえた書体・太さ）にない書体は、まだ届いていない書体で測らないよう、字幅の見積もりで測って unready に足す */
 export class DomGlyphs implements Glyphs {

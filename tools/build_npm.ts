@@ -15,14 +15,14 @@ async function bundle(entrypoints: string[], target: "node" | "browser"): Promis
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
 }
 await bundle([join(cliSrc, "index.ts"), join(cliSrc, "cli.ts"), join(cliSrc, "docs-bin.ts")], "node");
-await bundle([join(coreSrc, "compile-deck.ts"), join(renderSrc, "viewer.ts")], "browser");
+await bundle([join(coreSrc, "compile-deck.ts"), join(root, "packages/canvas-core/src/compile-canvas.ts"), join(renderSrc, "viewer.ts")], "browser");
 
 // 型は tsc で書き、@kumu/* と .ts の import を、パッケージの中の .js に向け直す
 const tsconfig = join(root, "tmp/tsconfig.npm.json");
 writeFileSync(tsconfig, JSON.stringify({
   extends: "../tsconfig.json",
   compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, rootDir: "../packages", outDir: "../dist/npm/types" },
-  include: ["../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/slides-render/src", "../packages/slides-google/src"],
+  include: ["../packages/canvas-core/src", "../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/slides-render/src", "../packages/slides-google/src"],
   files: [join(cliSrc, "index.ts"), join(coreSrc, "compile-deck.ts"), join(renderSrc, "viewer.ts"), join(renderSrc, "files.d.ts")].map((f) => `../${relative(root, f)}`),
 }));
 const tsc = Bun.spawnSync([join(root, "node_modules/.bin/tsc"), "-p", tsconfig], { stdout: "inherit", stderr: "inherit" });
@@ -43,6 +43,9 @@ if (unresolved.length) throw new Error(`向け直していない import があ�
 // license は本体の MIT ではなく、tarball にまとめたもの全部の式にする（docs/licenses.md）
 const license = writeLicenses(join(out, "THIRD_PARTY_LICENSES.md")).get("")!;
 
+mkdirSync(join(out, "sources/elkjs"), { recursive: true });
+for (const file of ["elk-worker.js", "elk-api.js"]) cpSync(join(root, "node_modules/elkjs/lib", file), join(out, "sources/elkjs", file));
+cpSync(join(root, "patches/elkjs@0.11.0.patch"), join(out, "sources/elkjs/kumu.patch"));
 cpSync(join(root, "README.md"), join(out, "README.md"));
 cpSync(join(root, "README.ja.md"), join(out, "README.ja.md"));
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
@@ -59,6 +62,6 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   pi: { skills: ["./skills"] },
   bin: { "kumu": "./cli.js", "kumu-docs": "./docs-bin.js" },
   types: "./types/cli/src/index.d.ts",
-  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./package.json": "./package.json" },
+  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./package.json": "./package.json" },
 }, null, 2) + "\n");
 console.log(`${out} に @mats16/kumu@${pkg.version} を組んだ`);

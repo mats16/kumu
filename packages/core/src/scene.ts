@@ -550,7 +550,7 @@ export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[]
   return { lines, height: cy };
 }
 
-function resolveNode(node: SceneNode, glyphs: Glyphs, options: TextLayoutOptions): SceneNode<"resolved"> {
+export function resolveNode(node: SceneNode, glyphs: Glyphs, options: TextLayoutOptions = {}): SceneNode<"resolved"> {
   if (node.kind === "text") {
     const frame = shapeTextFrame(node.shapeType, node.rect, node.insetX ?? TEXT_X, node.insetY ?? 7.2);
     const { lines, height } = layoutParagraphs(glyphs, node.paragraphs, frame.w, false, options);

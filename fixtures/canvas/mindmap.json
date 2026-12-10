@@ -1,0 +1,17 @@
+{
+  "apiVersion": "canvas/v1", "kind": "canvas", "name": "議題の整理", "layout": "mindmap", "theme_name": "white",
+  "groups": [{ "id": "delivery", "title": "提供の方法", "direction": "down" }],
+  "nodes": [
+    { "id": "root", "type": "card", "title": "検討すること", "text": "注文データの活用" },
+    { "id": "quality", "type": "tag", "text": "品質" },
+    { "id": "speed", "type": "tag", "text": "速さ" },
+    { "id": "dashboard", "group": "delivery", "type": "tag", "text": "ダッシュボード" },
+    { "id": "api", "group": "delivery", "type": "tag", "text": "API" }
+  ],
+  "edges": [
+    { "id": "root-quality", "from": "root", "to": "quality" },
+    { "id": "root-speed", "from": "root", "to": "speed" },
+    { "id": "root-delivery", "from": "root", "to": "delivery" },
+    { "id": "dashboard-api", "from": "dashboard", "to": "api" }
+  ]
+}

@@ -4,16 +4,17 @@
 
 オフィス文書（スライドと文書）を宣言的に作る。
 
-スライドは `slides/v1` JSON、文書は `docs/v1` の `doc.json` と Markdown で書く。入力を型付きの中間表現（`SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
+ホワイトボードは `canvas/v1` JSON、スライドは `slides/v1` JSON、文書は `docs/v1` の `doc.json` と Markdown で書く。入力を型付きの中間表現（`CanvasScene` / `SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
 
 | 公開入口 | 中身 |
 |---|---|
 | `@mats16/kumu` | Node 向けのコンパイル・描画・HTML 出力・Google Slides 要求へのエンコード |
 | `@mats16/kumu/compile` | ブラウザーでスライドの JSON を `SceneDeck` に組む |
-| `@mats16/kumu/viewer` | コンパイル済みの `SceneDeck` をブラウザーで表示する |
+| `@mats16/kumu/canvas` | 自動配置のホワイトボードとマインドマップを `CanvasScene` に組む |
+| `@mats16/kumu/viewer` | コンパイル済みのスライド・Canvas をブラウザーで表示する |
 | `kumu` / `kumu-docs` | Slides と Docs を扱う CLI / 文書専用の入口 |
 
-内部の 8 パッケージの役割と依存の境界は [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md)、文書のコンパイラは [packages/docs-core](packages/docs-core/README.md) を参照する。
+内部の 9 パッケージの役割と依存の境界は [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md)、文書のコンパイラは [packages/docs-core](packages/docs-core/README.md) を参照する。
 
 手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`@mats16/kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリと JSON だけで描ける。組んだデッキを見せるだけなら、ページは `@mats16/kumu/viewer`（`mountViewer`・`createRenderer`）だけを読む。`@mats16/kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`build`・`plan`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
 
@@ -60,6 +61,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 
 | スキル | 使うとき |
 |---|---|
+| [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | `canvas/v1` のホワイトボードとマインドマップ。スライドの部品を共有し、HTML で操作、画像で確認する |
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json と Markdown を書き、lint・render・html・serve で手元を確かめ、Google Docs に組んで check で照合する |

@@ -1,0 +1,60 @@
+{
+ "input": {
+  "apiVersion": "canvas/v1",
+  "kind": "canvas",
+  "name": "配置",
+  "nodes": [
+   {
+    "id": "a",
+    "type": "tag",
+    "text": "根"
+   },
+   {
+    "id": "b",
+    "type": "tag",
+    "text": "枝"
+   }
+  ],
+  "edges": [
+   {
+    "id": "ab",
+    "from": "a",
+    "to": "b"
+   }
+  ],
+  "groups": [
+   {
+    "id": "g",
+    "title": "まとまり"
+   }
+  ]
+ },
+ "movement": {
+  "average": 0,
+  "max": 0
+ },
+ "relativeMovement": {
+  "average": 0,
+  "max": 0
+ },
+ "nodes": [
+  {
+   "id": "a",
+   "rect": {
+    "x": 24,
+    "y": 161.83149606299213,
+    "w": 216,
+    "h": 35.2008
+   }
+  },
+  {
+   "id": "b",
+   "rect": {
+    "x": 288,
+    "y": 161.83149606299213,
+    "w": 216,
+    "h": 35.2008
+   }
+  }
+ ]
+}

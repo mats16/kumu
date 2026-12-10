@@ -141,3 +141,7 @@ MPL-2.0 は、実行形式で配るときにソースの取り方を知らせる
 - バイナリ：上に加えて、Bun の部品の原文、LGPL の本文、ソースの写しも抜けている。
 
 次の版で置き換える。sources.yml で写しを置けば、それは rc.2 のバイナリの写しにもなる（Bun 1.4.5 と resvg-wasm 2.6.2 は同じ）。ただし、rc.2 の THIRD_PARTY_LICENSES.md と npm の `license` は後から書き換えられない。だから次の rc を出し、rc.2 は `npm deprecate` で新しい版へ案内する（権限のある人が行う）。
+
+### elkjs 0.11.0
+
+Canvas の配置に EPL-2.0 の elkjs を使う。Bun の環境判定、browser bundle の不要な外部 require、JavaScriptCore の globalThis を `patches/elkjs@0.11.0.patch` で補う。Bun はインストール時にこのパッチを適用する。版を上げるときはパッチと `tools/licenses/elkjs-0.11.0.txt` を更新し、Bun・Node の配布物・ブラウザーで検証する。npm には変更した worker と API のソース、パッチを `sources/elkjs/` に同梱する。スライド用 compile の依存には入れない。

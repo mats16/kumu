@@ -9,18 +9,19 @@ const PACKAGES = join(import.meta.dir, "../..");
 const ALLOWED: Record<string, readonly string[]> = {
   core: [],
   google: ["@kumu/core"],
+  "canvas-core": ["@kumu/core", "@kumu/slides-core"],
   "slides-core": ["@kumu/core"],
   "slides-render": ["@kumu/core"],
   "slides-google": ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render"],
   "docs-core": ["@kumu/core"],
   "docs-google": ["@kumu/core", "@kumu/google", "@kumu/docs-core"],
-  cli: ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
+  cli: ["@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
 const browserSource = (pkg: string, file: string): boolean =>
-  pkg === "slides-core" || pkg === "docs-core"
+  pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core"
   || pkg === "core" && !["fs-node.ts", "subset.ts", "home.ts"].includes(file)
-  || pkg === "slides-render" && ["viewer.ts", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
+  || pkg === "slides-render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

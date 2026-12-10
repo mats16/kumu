@@ -6,7 +6,7 @@
   "repository": "https://github.com/mats16/kumu",
   "license": "MIT",
   "keywords": ["slides", "google-slides", "google-docs", "presentation", "documents"],
-  "skills": ["./kumu-docs", "./kumu-slides", "./kumu-slides-composers"],
+  "skills": ["./kumu-docs", "./kumu-slides", "./kumu-slides-composers", "./kumu-canvas"],
   "interface": {
     "displayName": "kumu",
     "shortDescription": "Slides and documents from JSON and Markdown",

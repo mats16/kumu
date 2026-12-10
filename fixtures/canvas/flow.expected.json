@@ -1,0 +1,442 @@
+{
+ "nodes": [
+  {
+   "id": "kafka",
+   "rect": {
+    "x": 48,
+    "y": 81.83149606299213,
+    "w": 244.79999999999998,
+    "h": 100.0368
+   }
+  },
+  {
+   "id": "job",
+   "rect": {
+    "x": 48,
+    "y": 303.4682960629921,
+    "w": 244.79999999999998,
+    "h": 100.0368
+   }
+  },
+  {
+   "id": "spec",
+   "rect": {
+    "x": 48,
+    "y": 525.1050960629921,
+    "w": 244.79999999999998,
+    "h": 86.39999999999999
+   }
+  },
+  {
+   "id": "dashboard",
+   "rect": {
+    "x": 578.8,
+    "y": 226.52784881889758,
+    "w": 244.79999999999998,
+    "h": 100.0368
+   }
+  },
+  {
+   "id": "lag",
+   "rect": {
+    "x": 578.8,
+    "y": 374.5646488188976,
+    "w": 244.79999999999998,
+    "h": 92.24409448818898
+   }
+  }
+ ],
+ "groups": [
+  {
+   "id": "ingest",
+   "rect": {
+    "x": 24,
+    "y": 24,
+    "w": 340.79999999999995,
+    "h": 659.505096062992
+   }
+  },
+  {
+   "id": "serve",
+   "rect": {
+    "x": 554.8,
+    "y": 168.69635275590545,
+    "w": 340.79999999999995,
+    "h": 370.11239055118114
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "kafka-job",
+   "from": "kafka",
+   "to": "job",
+   "points": [
+    {
+     "x": 170.39999999999998,
+     "y": 181.86829606299213
+    },
+    {
+     "x": 170.39999999999998,
+     "y": 303.4682960629921
+    }
+   ],
+   "curved": false,
+   "color": {
+    "hex": "5A6F77"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": true,
+   "label": [
+    {
+     "kind": "group",
+     "id": "kafka-job_label",
+     "transform": [
+      1,
+      0,
+      0,
+      1,
+      100.39999999999999,
+      229.86829606299213
+     ],
+     "children": [
+      {
+       "kind": "text",
+       "id": "p1_1",
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 68,
+        "h": 25.6
+       },
+       "valign": "TOP",
+       "paragraphs": [
+        {
+         "runs": [
+          {
+           "text": "取り込み",
+           "fontFamily": "Noto Sans JP",
+           "fontSize": 13,
+           "color": {
+            "hex": "303F47"
+           }
+          }
+         ],
+         "align": "START",
+         "lineSpacing": 100
+        }
+       ],
+       "lines": [
+        {
+         "pieces": [
+          {
+           "text": "取り込み",
+           "fontFamily": "Noto Sans JP",
+           "fontSize": 13,
+           "drawSize": 13,
+           "weight": 400,
+           "color": {
+            "hex": "303F47"
+           },
+           "w": 52,
+           "at": 0
+          }
+         ],
+         "w": 52,
+         "big": 13,
+         "top": 0,
+         "height": 15.6,
+         "base": 12.237237569060774,
+         "indent": 0,
+         "first": true,
+         "soft": false,
+         "at": 0,
+         "paraIndex": 0,
+         "align": "START",
+         "bullet": false,
+         "lineSpacing": 100,
+         "bulletColor": {
+          "hex": "303F47"
+         }
+        }
+       ],
+       "baseStyle": {
+        "fontFamily": "Noto Sans JP",
+        "fontSize": 13,
+        "bold": false,
+        "color": {
+         "hex": "303F47"
+        }
+       },
+       "origin": {
+        "pointer": "/edges/0"
+       },
+       "textHeight": 15.6,
+       "insetX": 8,
+       "insetY": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "job-spec",
+   "from": "job",
+   "to": "spec",
+   "points": [
+    {
+     "x": 170.39999999999998,
+     "y": 403.5050960629921
+    },
+    {
+     "x": 170.39999999999998,
+     "y": 525.1050960629921
+    }
+   ],
+   "curved": false,
+   "color": {
+    "hex": "5A6F77"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": true,
+   "label": [
+    {
+     "kind": "group",
+     "id": "job-spec_label",
+     "transform": [
+      1,
+      0,
+      0,
+      1,
+      126.39999999999999,
+      451.5050960629921
+     ],
+     "children": [
+      {
+       "kind": "text",
+       "id": "p1_1",
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 42,
+        "h": 25.6
+       },
+       "valign": "TOP",
+       "paragraphs": [
+        {
+         "runs": [
+          {
+           "text": "保存",
+           "fontFamily": "Noto Sans JP",
+           "fontSize": 13,
+           "color": {
+            "hex": "303F47"
+           }
+          }
+         ],
+         "align": "START",
+         "lineSpacing": 100
+        }
+       ],
+       "lines": [
+        {
+         "pieces": [
+          {
+           "text": "保存",
+           "fontFamily": "Noto Sans JP",
+           "fontSize": 13,
+           "drawSize": 13,
+           "weight": 400,
+           "color": {
+            "hex": "303F47"
+           },
+           "w": 26,
+           "at": 0
+          }
+         ],
+         "w": 26,
+         "big": 13,
+         "top": 0,
+         "height": 15.6,
+         "base": 12.237237569060774,
+         "indent": 0,
+         "first": true,
+         "soft": false,
+         "at": 0,
+         "paraIndex": 0,
+         "align": "START",
+         "bullet": false,
+         "lineSpacing": 100,
+         "bulletColor": {
+          "hex": "303F47"
+         }
+        }
+       ],
+       "baseStyle": {
+        "fontFamily": "Noto Sans JP",
+        "fontSize": 13,
+        "bold": false,
+        "color": {
+         "hex": "303F47"
+        }
+       },
+       "origin": {
+        "pointer": "/edges/1"
+       },
+       "textHeight": 15.6,
+       "insetX": 8,
+       "insetY": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "spec-dashboard",
+   "from": "spec",
+   "to": "dashboard",
+   "points": [
+    {
+     "x": 292.79999999999995,
+     "y": 568.3050960629921
+    },
+    {
+     "x": 435.79999999999995,
+     "y": 568.3050960629921
+    },
+    {
+     "x": 435.79999999999995,
+     "y": 276.5462488188976
+    },
+    {
+     "x": 578.8,
+     "y": 276.5462488188976
+    }
+   ],
+   "curved": false,
+   "color": {
+    "hex": "5A6F77"
+   },
+   "width": 2.25,
+   "dash": false,
+   "arrowhead": true,
+   "label": [
+    {
+     "kind": "group",
+     "id": "spec-dashboard_label",
+     "transform": [
+      1,
+      0,
+      0,
+      1,
+      443.79999999999995,
+      409.6256724409448
+     ],
+     "children": [
+      {
+       "kind": "text",
+       "id": "p1_1",
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 94,
+        "h": 25.6
+       },
+       "valign": "TOP",
+       "paragraphs": [
+        {
+         "runs": [
+          {
+           "text": "集計して提供",
+           "fontFamily": "Noto Sans JP",
+           "fontSize": 13,
+           "color": {
+            "hex": "303F47"
+           }
+          }
+         ],
+         "align": "START",
+         "lineSpacing": 100
+        }
+       ],
+       "lines": [
+        {
+         "pieces": [
+          {
+           "text": "集計して提供",
+           "fontFamily": "Noto Sans JP",
+           "fontSize": 13,
+           "drawSize": 13,
+           "weight": 400,
+           "color": {
+            "hex": "303F47"
+           },
+           "w": 78,
+           "at": 0
+          }
+         ],
+         "w": 78,
+         "big": 13,
+         "top": 0,
+         "height": 15.6,
+         "base": 12.237237569060774,
+         "indent": 0,
+         "first": true,
+         "soft": false,
+         "at": 0,
+         "paraIndex": 0,
+         "align": "START",
+         "bullet": false,
+         "lineSpacing": 100,
+         "bulletColor": {
+          "hex": "303F47"
+         }
+        }
+       ],
+       "baseStyle": {
+        "fontFamily": "Noto Sans JP",
+        "fontSize": 13,
+        "bold": false,
+        "color": {
+         "hex": "303F47"
+        }
+       },
+       "origin": {
+        "pointer": "/edges/2"
+       },
+       "textHeight": 15.6,
+       "insetX": 8,
+       "insetY": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dashboard-lag",
+   "from": "dashboard",
+   "to": "lag",
+   "points": [
+    {
+     "x": 701.1999999999999,
+     "y": 326.5646488188976
+    },
+    {
+     "x": 701.1999999999999,
+     "y": 374.5646488188976
+    }
+   ],
+   "curved": false,
+   "color": {
+    "hex": "5A6F77"
+   },
+   "width": 2.25,
+   "dash": true,
+   "arrowhead": true,
+   "label": []
+  }
+ ],
+ "diagnostics": []
+}

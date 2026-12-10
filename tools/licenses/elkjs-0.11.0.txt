@@ -1,0 +1,9 @@
+elkjs 0.11.0 is distributed under EPL-2.0.
+Source: https://github.com/kieler/elkjs/tree/0.11.0
+Original npm source: https://registry.npmjs.org/elkjs/-/elkjs-0.11.0.tgz
+Kumu modifies lib/elk-worker.js to prefer CommonJS exports over the worker
+heuristic when the runtime provides self without document (Bun), and to
+fall back to globalThis in JavaScriptCore. The API removes unused Browserify
+external-require fallbacks so bundlers do not inject a runtime require call.
+The modified worker, its API source, and the patch accompany this npm package
+in sources/elkjs/. They remain available under EPL-2.0.

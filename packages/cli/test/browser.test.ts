@@ -33,7 +33,7 @@ test("kumu/viewer は描く部品だけを持ち、組む部品（engine・spec�
   const r = await Bun.build({ entrypoints: [join(SRC, "viewer.ts")], target: "browser", format: "esm" });
   expect(r.success).toBe(true);
   const js = await r.outputs[0]!.text(), modules = js.match(/^\/\/ \S+\.ts$/gm)!.map((m) => relative(SRC, resolve(m.slice(3))));
-  expect(modules.filter((m) => !m.startsWith("../")).sort()).toEqual(["renderer", "scene-svg", "viewer", "webfonts"].map((f) => `${f}.ts`));
+  expect(modules.filter((m) => !m.startsWith("../")).sort()).toEqual(["canvas-export", "canvas-viewer", "renderer", "scene-svg", "viewer", "webfonts"].map((f) => `${f}.ts`));
   expect(js).not.toMatch(/["']node:|\.wasm/);
   const web = await import(join(SRC, "viewer.ts"));
   expect([typeof web.createRenderer, typeof web.mountViewer, typeof web.missingFonts]).toEqual(["function", "function", "function"]);

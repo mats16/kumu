@@ -17,7 +17,7 @@ try {
   mkdirSync(dest, { recursive: true });
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
-  for (const want of ["cli.js", "index.js", "compile-deck.js", "viewer.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/slides-render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
+  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/slides-render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
   for (const ext of [/^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
   const tgz = join(dest, packed.filename);
@@ -38,7 +38,18 @@ import assert from "node:assert/strict";
 import * as api from "@mats16/kumu";
 import { readFileSync } from "node:fs";
 import { compileDeck, defineComposer } from "@mats16/kumu/compile";
-import { createRenderer } from "@mats16/kumu/viewer";
+import { createRenderer, renderCanvasToSvg, mountCanvasViewer } from "@mats16/kumu/viewer";
+import { compileCanvas } from "@mats16/kumu/canvas";
+const canvasInput = { apiVersion: "canvas/v1", kind: "canvas", name: "Canvas smoke", layout: "mindmap", nodes: [{ id: "a", type: "tag", text: "root" }, { id: "b", type: "tag", text: "branch" }], edges: [{ id: "ab", from: "a", to: "b" }] };
+const canvas = await compileCanvas(canvasInput);
+assert.ok(canvas.canvas, JSON.stringify(canvas.diagnostics));
+assert.deepEqual(canvas, await api.compileCanvas(canvasInput));
+assert.ok(renderCanvasToSvg(canvas.canvas).includes('data-canvas-item="a"'));
+assert.equal(typeof mountCanvasViewer, "function");
+assert.equal(typeof api.htmlCanvas, "function");
+assert.equal(typeof api.renderCanvasImage, "function");
+const canvasImage = await api.renderCanvasImage(canvas.canvas, { fonts: [] });
+assert.equal(Buffer.from(canvasImage.data).subarray(8, 12).toString(), "WEBP");
 const deck = await api.compileDeck(${JSON.stringify(cover)}, { copyright: "Node smoke" }); // Node の入口は、パスを nodeFs で読む
 assert.ok(deck.scene && JSON.stringify(deck.scene).includes("Node smoke"));
 const { resolved } = await api.resolveDeckFonts(${JSON.stringify(join(root, "tmp/fonts"))}, deck.scene);
@@ -67,7 +78,7 @@ const sharpDeck = await compileDeck({ title: "sharp", body: [{ type: "card", tit
 assert.ok(sharpDeck.scene && !JSON.stringify(sharpDeck.scene).includes('"shapeType":"ROUND_RECTANGLE"'));
 `);
   run("node", ["lib.mjs"]);
-  writeFileSync(join(d, "types.ts"), `import { htmlSlides, resolveDeckFonts, encodeGoogleSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComposer, type Composer, type PageChrome, type PageExpandContext } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type SceneDeck } from "@mats16/kumu/viewer";\nexport const composer: Composer = defineComposer({ name: "typed", extends: "sharp", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } }, page: { expand: (p: PageChrome, _ctx: PageExpandContext) => p } });\nexport const f: [typeof compileDeck, typeof createRenderer, typeof mountViewer] = [compileDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: SceneDeck | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).scene; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const encode = async (scene: SceneDeck<"estimated">) => encodeGoogleSlides((await resolveDeckFonts("./fonts", scene)).resolved);\nexport const mixed = () => Promise.all([compileDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([compileDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
+  writeFileSync(join(d, "types.ts"), `import { compileCanvas as compileCanvasNode, htmlCanvas, renderCanvasImage, type CanvasScene } from "@mats16/kumu";\nimport { compileCanvas as compileCanvasBrowser } from "@mats16/kumu/canvas";\nimport { mountCanvasViewer, renderCanvasToSvg } from "@mats16/kumu/viewer";\nexport const canvasFunctions = [compileCanvasNode, compileCanvasBrowser, htmlCanvas, renderCanvasImage, mountCanvasViewer, renderCanvasToSvg];\nimport { htmlSlides, resolveDeckFonts, encodeGoogleSlides, type DeckInput } from "@mats16/kumu";\nimport { compileDeck, defineComposer, type Composer, type PageChrome, type PageExpandContext } from "@mats16/kumu/compile";\nimport { createRenderer, mountViewer, type SceneDeck } from "@mats16/kumu/viewer";\nexport const composer: Composer = defineComposer({ name: "typed", extends: "sharp", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } }, page: { expand: (p: PageChrome, _ctx: PageExpandContext) => p } });\nexport const f: [typeof compileDeck, typeof createRenderer, typeof mountViewer] = [compileDeck, createRenderer, mountViewer];\nexport const show = async (root: HTMLElement) => { const p: SceneDeck | null = (await compileDeck({ title: \"型\" }, { copyright: \"\" })).scene; if (p) mountViewer(root, p, { renderer: createRenderer() }); };\nconst input: DeckInput = [${JSON.stringify(cover)}, { title: "値のページ", body: [] }];\nexport const encode = async (scene: SceneDeck<"estimated">) => encodeGoogleSlides((await resolveDeckFonts("./fonts", scene)).resolved);\nexport const mixed = () => Promise.all([compileDeck(input, { copyright: "" }), htmlSlides(input)]);\nexport const paths = () => Promise.all([compileDeck([${JSON.stringify(cover)}], { copyright: "" }), htmlSlides([${JSON.stringify(cover)}])]);\n`);
   // 型付きの composer.ts を、型を確かめてから、Node の CLI にそのまま渡す（Node は .ts の型を消して読む）
   writeFileSync(join(d, "composer.ts"), `import { defineComposer, type ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default defineComposer({ name: "smoke-ts", quiet: ["square-box"], components: { box: { expand: square }, tag: { expand: (e) => ({ ...e, shape: "rectangle" }) } } });\n`);
   // 配布する宣言でも、組み込みの選択肢が任意の文字列に広がらない。
@@ -99,7 +110,7 @@ import type { BuiltinElementJson } from "${entry}";
   const version = run("npx", ["--no-install", "kumu", "--version"]).trim();
   assert.equal(version, JSON.parse(run("npm", ["pkg", "get", "version"], { cwd: join(d, "node_modules/@mats16/kumu") })));
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
-  assert.deepEqual(skillsRes.skills, ["kumu-docs", "kumu-slides", "kumu-slides-composers"]);
+  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-docs", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
   const doctorRes = JSON.parse(run("npx", ["--no-install", "kumu", "doctor"]));
   assert.equal(doctorRes.ok, true);
@@ -149,6 +160,11 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(docRender.rendered.length, 1);
   run("npx", ["--no-install", "kumu-docs", "html", "doc.json", "--out", join(d, "docs-html")]);
   assert.ok(readFileSync(join(d, "docs-html/index.html"), "utf8").includes('"pageNumbers":false'));
+  writeFileSync(join(d, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "Canvas CLI", nodes: [{ id: "a", type: "tag", text: "root" }] }));
+  assert.equal(JSON.parse(run("npx", ["--no-install", "kumu", "schema", "canvas"])).properties.apiVersion.const, "canvas/v1");
+  run("npx", ["--no-install", "kumu", "render", "canvas.json", "--format", "svg", "--out", join(d, "canvas-svg")]);
+  run("npx", ["--no-install", "kumu", "html", "canvas.json", "--out", join(d, "canvas-html")]);
+  run("bunx", ["--bun", "kumu", "render", "canvas.json", "--format", "png", "--out", join(d, "canvas-png")]);
   // --bun がないと、bunx は cli.js の #!/usr/bin/env node に従い PATH の node で動かすので、Bun では確かめられない
   assert.equal(run("bunx", ["--bun", "kumu", "--version"]).trim(), version);
   run("bunx", ["--bun", "kumu", "render", cover, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);

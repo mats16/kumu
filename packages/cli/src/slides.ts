@@ -483,7 +483,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
         // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
         const own = r.spot ? Object.values(r.spot.sources)[0] : undefined;
         return { page: r.json.page, factIds: meta?.factIds ?? [], sources: meta?.refs.map((x) => x.id) ?? [],
-          ...(own?.file ? { file: relative(root, realpathSync.native(own.file)), json: written(own.json as Dict), base: { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) } } : { file: r.json.file, json: r.page }) };
+          ...(own?.file ? { file: relative(root, realpathSync.native(own.file)), json: written(own.json as Dict), base: { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) } } : { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) }) };
       }), { file: a.pos[1]!, today: today(), pages: sel, ledgers }));
     }
     case "requests":

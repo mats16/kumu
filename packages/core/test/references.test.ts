@@ -94,3 +94,18 @@ test("照合の Markdown は事実・出典・書いたページ JSON を並べ�
   // Object.prototype にある名前の ID を、定義の衝突と取り違えない
   expect(factSheet([], { file: "deck.json", ledgers: [{ scope: { references: { constructor: { title: "資料" } } } }] })).toContain("- constructor 資料");
 });
+
+test("照合の Markdown を描画しても主張・出典名・ファイル名の記号を失わず、空白を含む URL を開ける", () => {
+  const scope = validateReferences({ references: { S_1_x: { title: "<Widget> &amp; **資料**", url: "https://example.com/Annual Report.pdf" } },
+    facts: { F_1_x: { claim: "All <Widget> &amp; **fast** _calls_ succeeded", category: "name", sources: ["S_1_x"] } } });
+  const sheet = factSheet([{ page: 1, file: "<page>.json", json: {}, factIds: ["F_1_x"], sources: ["S_1_x"] }], { file: "<deck>.json", ledgers: [{ scope }] });
+  const html = Bun.markdown.html(sheet);
+  expect(html).toContain("All &lt;Widget&gt; &amp;amp; **fast** _calls_ succeeded");
+  expect(html).toContain("&lt;Widget&gt; &amp;amp; **資料**");
+  expect(html).toContain("&lt;deck&gt;.json");
+  expect(html).toContain("&lt;page&gt;.json");
+  expect(html).toContain('href="https://example.com/Annual%20Report.pdf"');
+  expect(html).toContain("F_1_x");
+  expect(html).not.toContain("<strong>");
+  expect(html).not.toContain("<em>");
+});

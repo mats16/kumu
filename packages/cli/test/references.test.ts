@@ -53,13 +53,16 @@ test("facts は親デッキの台帳と spotlight 自身の JSON も出し、fac
   try {
     const page = { apiVersion: "slides/v1", kind: "page" };
     write("parent.json", { apiVersion: "slides/v1", kind: "deck", name: "親", references: { ROOT: { title: "親の資料" } }, facts: { FROOT: { claim: "親の事実", category: "hypothesis" } }, pages: ["child.json"] });
-    write("child.json", { apiVersion: "slides/v1", kind: "deck", name: "子", references: { S1: { title: "子の資料" } }, facts: { F1: { claim: "10倍", category: "number", sources: ["S1"] } }, pages: ["base.json", "spot.json"] });
+    write("child.json", { apiVersion: "slides/v1", kind: "deck", name: "子", references: { S1: { title: "子の資料" } }, facts: { F1: { claim: "10倍", category: "number", sources: ["S1"] } }, pages: ["base.json", "spot.json", "element.json"] });
     write("base.json", { ...page, title: "10倍", source: ["S1"], factIds: ["F1"], body: [{ type: "text", id: "result", text: "10倍" }] });
     write("spot.json", { ...page, type: "spotlight", base: "base.json", focus: ["result"], text: "20倍高速", authorNotes: ["この主張は仮置き"] });
+    const element = { type: "text", text: "単体の部品" };
+    write("element.json", { apiVersion: "slides/v1", kind: "element", ...element });
     const all = await run("facts", join(dir, "parent.json"));
     expect(all.code, all.stderr).toBe(0);
     expect(all.stdout).toContain("- FROOT ");
     expect(all.stdout).toContain("- ROOT 親の資料");
+    expect(all.stdout).toContain(`### p3（element.json）\n\n\`\`\`json\n${JSON.stringify(element, null, 2)}\n\`\`\``);
     const spot = await run("facts", join(dir, "parent.json"), "--pages", "2");
     expect(spot.stdout).toContain("### p2（spot.json・spotlight）");
     expect(spot.stdout).toContain('"text": "20倍高速"');

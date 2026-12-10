@@ -252,10 +252,10 @@ through `source`. To check one page with reference arrays or `factIds`, make a
 one-page deck with the same ledger and run lint on that deck; a standalone page
 has no deck ledger.
 
-`kumu lint --external`, `KUMU_EXTERNAL=true`, or `external: true` in
-`$KUMU_HOME/config.json` checks the material as **external-facing**, including
-nested pages. Precedence is flag > environment > config > false. False selects
-internal-facing checks. deck.json has no `external` setting.
+`kumu lint --external` checks the material as **external-facing**, including
+nested pages. Omitting the flag selects internal-facing checks. The audience is
+chosen for each invocation; config.json and deck.json have no `external` setting,
+and there is no environment setting.
 `references.S1.external: true` means the **source may be shared externally**.
 A visible source in external-facing material must explicitly allow external use;
 false and omission both produce an error. This is an offline check of declared

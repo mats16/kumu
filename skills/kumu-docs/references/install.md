@@ -50,7 +50,6 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
   "company": "Example, Inc.",
   "browser": "./bin/chrome",
   "composer": "sharp",
-  "external": true,
   "docs": {
     "theme_file": ["./themes/document.json"],
     "default_theme": "example",
@@ -60,9 +59,9 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 }
 ```
 
-All keys are optional. `docs.theme_file` is a nonempty array of nonempty strings; `external` is a boolean; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
+All keys are optional. `docs.theme_file` is a nonempty array of nonempty strings; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
-`copyright` is shared; `company`, `browser`, `composer` and `external` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `external` controls only `kumu lint`: true checks all pages, including nested decks, as external-facing; false or omission uses internal-facing checks. Precedence is `--external` > `KUMU_EXTERNAL` > config > false. deck.json does not accept `external`; per-source `references.<id>.external` still records whether a source may be shared.
+`copyright` is shared; `company`, `browser` and `composer` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `references.<id>.external` still records whether a source may be shared.
 
 Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
 

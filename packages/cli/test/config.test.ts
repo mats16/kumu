@@ -36,20 +36,6 @@ test("ファイルがなくても既定値で動き、環境変数と引数は�
   expect(settings.values["--theme-file"]).toEqual({ value: ["env"], source: "env" });
 });
 
-test.each([
-  [false, undefined, true, true, "flag"],
-  [true, "false", false, false, "env"],
-  [true, undefined, false, true, "config"],
-  [false, undefined, false, false, "config"],
-] as const)("external=%s env=%s flag=%s を設定の優先順位で解く", (external, envValue, flag, expected, source) => {
-  const { env } = setup({ external });
-  if (envValue) env.KUMU_EXTERNAL = envValue;
-  const a = args([], flag ? ["--external"] : []), settings = resolveSettings(a, ["--external"], env);
-  expect(settings.values["--external"]).toEqual({ value: expected, source });
-  applySettings(a, settings);
-  expect(a.bools.has("--external")).toBe(expected);
-});
-
 test("パスは設定ファイルの位置から解き、URL・組み込み名・絶対パスは保つ", () => {
   const { env, home } = setup({ browser: "/absolute/chrome", composer: "sharp", docs: { logo: "https://example.com/logo.png", theme_file: ["themes/doc.json"] } });
   const settings = resolveSettings(args(), ["--theme-dir", "--assets", "--browser", "--composer", "--logo", "--theme-file"], env);
@@ -193,7 +179,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
 test("doctor は全設定キーを検証し、JSON と brief にすべての不正な位置を示す", () => {
   const invalid = {
     copyright: null, company: "", browser: 1,
-    composer: [], external: "false", docs: { theme_file: [], default_theme: null, logo: "", lang: false },
+    composer: [], docs: { theme_file: [], default_theme: null, logo: "", lang: false },
   };
   const { env } = setup(invalid);
   const result = cli(["doctor"], env);
@@ -202,7 +188,7 @@ test("doctor は全設定キーを検証し、JSON と brief にすべての不�
   expect(config.status).toBe("error");
   const brief = cli(["doctor", "--brief"], env);
   expect(brief.status).toBe(1);
-  for (const pointer of ["/copyright", "/company", "/browser", "/composer", "/external", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
+  for (const pointer of ["/copyright", "/company", "/browser", "/composer", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
     expect(config.message).toContain(pointer);
     expect(brief.stdout).toContain(pointer);
   }
@@ -225,12 +211,11 @@ test("書体の保存先は設定できず、CLI の --fonts も受け取らな�
 
 test("テーマと素材は引数・環境変数・固定先の順に連結し、出どころを保持する", () => {
   const { env, home } = setup();
-  const keys = ["--theme-dir", "--assets", "--external"];
+  const keys = ["--theme-dir", "--assets"];
   const defaults = resolveSettings(args(), keys, env);
   expect(defaults.values).toEqual({
     "--theme-dir": { value: [join(home, "theme")], source: ["default"] },
     "--assets": { value: [join(home, "assets")], source: ["default"] },
-    "--external": { value: false, source: "default" },
   });
   for (const flag of ["--theme-dir", "--assets"]) {
     const variable = flag === "--theme-dir" ? "KUMU_THEME_DIR" : "KUMU_ASSETS";
@@ -261,8 +246,8 @@ test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フ�
   expect(docs.stderr).not.toContain("assets にない");
 });
 
-test.each(["theme_dir", "assets"])("%s は設定ファイルから指定できない", (key) => {
-  const { env } = setup({ [key]: ["custom"] });
+test.each(["theme_dir", "assets", "external"])("%s は設定ファイルから指定できない", (key) => {
+  const { env } = setup({ [key]: key === "external" ? true : ["custom"] });
   expect(readConfig(env).errors[0]!.origin?.pointer).toBe(`/${key}`);
 });
 

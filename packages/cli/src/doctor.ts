@@ -407,9 +407,11 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
   const errors: string[] = [];
   const fs = nodeFs();
   let slideCount = 0;
-  const scanned = new Set<string>();
+  const checked = new Set<string>(), scanned = new Set<string>();
   for (const [index, dir] of themeDirs.entries()) {
     const abs = resolve(dir);
+    if (checked.has(abs)) continue;
+    checked.add(abs);
     try {
       if (index === optionalDefaultIndex && !existsSync(abs)) continue;
       if (!existsSync(abs) || !statSync(abs).isDirectory()) {
@@ -565,7 +567,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   }
   if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
   const settingsEnv = { ...env, KUMU_HOME: env.KUMU_HOME || join(home, ".kumu") };
-  const settings = resolveSettings({ flags, bools: new Set() }, undefined, settingsEnv);
+  const settings = resolveSettings({ flags }, undefined, settingsEnv);
   const configErrors = settings.errors.filter((e) => e.origin !== undefined);
   const strings = (flag: string): string[] => {
     const value = settings.values[flag]?.value;
@@ -594,16 +596,6 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
     checkPoppler(which),
     checkBrowser(browserValue, platform, which),
   ];
-
-  if (env.KUMU_EXTERNAL && !["true", "false"].includes(env.KUMU_EXTERNAL)) {
-    checks.push({
-      id: "env",
-      status: "error",
-      message: `KUMU_EXTERNAL の値が不正（${env.KUMU_EXTERNAL}）。true または false で書く`,
-      detail: { KUMU_EXTERNAL: env.KUMU_EXTERNAL },
-      fix: "KUMU_EXTERNAL を true・false に直すか、設定を外す",
-    });
-  }
 
   const summary = {
     ok: checks.filter((c) => c.status === "ok").length,

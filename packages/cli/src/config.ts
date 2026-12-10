@@ -11,7 +11,7 @@ import { parseJson } from "@kumu/slides-core/spec/json";
 const ENV: Readonly<Record<string, string>> = {
   "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR",
   "--assets": "KUMU_ASSETS", "--browser": "KUMU_BROWSER",
-  "--composer": "KUMU_COMPOSER", "--external": "KUMU_EXTERNAL", "--theme-file": "KUMU_DOCS_THEME_FILE",
+  "--composer": "KUMU_COMPOSER", "--theme-file": "KUMU_DOCS_THEME_FILE",
   "--default-theme": "KUMU_DOCS_DEFAULT_THEME", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG",
 };
 const ADDITIVE = new Set(["--theme-dir", "--assets"]);
@@ -20,8 +20,8 @@ const PATHS = new Set(["--browser", "--theme-file", "--logo"]);
 const keyOf = (name: string) => name.replace(/^KUMU_/, "").toLowerCase().replace(/^docs_/, "docs.");
 const dict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 type SettingSource = "flag" | "env" | "config" | "default";
-export type Setting = { value: string[] | boolean | null; source: SettingSource | SettingSource[] };
-export type SettingsArgs = { flags: Map<string, string[]>; bools: Set<string> };
+export type Setting = { value: string[] | null; source: SettingSource | SettingSource[] };
+export type SettingsArgs = { flags: Map<string, string[]> };
 export type Config = { path: string; raw?: Record<string, unknown>; errors: KumuError[]; exists: boolean };
 export type Settings = { config: Config; values: Record<string, Setting>; errors: KumuError[] };
 
@@ -75,33 +75,26 @@ export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Ob
     }
     const key = keyOf(name), parts = key.split("."), raw = config.raw;
     const v = parts.length === 2 ? (dict(raw?.docs) ? raw.docs[parts[1]!] : undefined) : raw?.[key];
-    let fromConfig: string[] | boolean | undefined;
+    let fromConfig: string[] | undefined;
     if (v !== undefined) {
-      const valid = flag === "--external" ? typeof v === "boolean" : MANY.has(flag)
+      const valid = MANY.has(flag)
         ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.trim().length > 0)
         : typeof v === "string" && v.trim().length > 0;
       if (!valid) {
-        const example = flag === "--external" ? `"${parts.at(-1)}": true` : MANY.has(flag) ? `"${parts.at(-1)}": ["./themes"]` : `"${parts.at(-1)}": "値"`;
-        errors.push(configError(config.path, `/${parts.join("/")}`, `${flag === "--external" ? "真偽値" : MANY.has(flag) ? "空でない文字列の配列" : "空でない文字列"}で書く（例: ${example}）。使わないならキーを消す`));
-      } else if (typeof v === "boolean") fromConfig = v;
-      else fromConfig = (Array.isArray(v) ? v : [v as string]).map((s: string) => {
+        const example = MANY.has(flag) ? `"${parts.at(-1)}": ["./themes"]` : `"${parts.at(-1)}": "値"`;
+        errors.push(configError(config.path, `/${parts.join("/")}`, `${MANY.has(flag) ? "空でない文字列の配列" : "空でない文字列"}で書く（例: ${example}）。使わないならキーを消す`));
+      } else fromConfig = (Array.isArray(v) ? v : [v as string]).map((s: string) => {
         const path = PATHS.has(flag) && !(flag === "--logo" && /^https?:\/\//.test(s))
           || flag === "--composer" && !Object.hasOwn(BUILTIN_COMPOSERS, s) && /[\\/]|\.(m?js|cjs|m?ts)$/.test(s);
         return path ? resolve(dirname(config.path), s) : s;
       });
     }
-    const defaults = flag === "--external" ? false : null;
-    let setting: Setting = { value: defaults, source: "default" };
+    let setting: Setting = { value: null, source: "default" };
     if (fromConfig !== undefined) setting = { value: fromConfig, source: "config" };
     const fromEnv = env[name];
-    const explicit = flag === "--external" ? args.bools.has(flag) : args.flags.has(flag);
-    if (fromEnv && !explicit) {
-      if (flag === "--external") {
-        if (!["true", "false"].includes(fromEnv)) errors.push(new KumuError("KUMU_EXTERNAL は true または false で書く"));
-        else setting = { value: fromEnv === "true", source: "env" };
-      } else setting = { value: MANY.has(flag) ? fromEnv.split(delimiter).filter(Boolean) : [fromEnv], source: "env" };
-    }
-    if (explicit) setting = { value: flag === "--external" ? true : args.flags.get(flag)!, source: "flag" };
+    const explicit = args.flags.has(flag);
+    if (fromEnv && !explicit) setting = { value: MANY.has(flag) ? fromEnv.split(delimiter).filter(Boolean) : [fromEnv], source: "env" };
+    if (explicit) setting = { value: args.flags.get(flag)!, source: "flag" };
     values[flag] = setting;
   }
   return { config, values, errors };
@@ -111,6 +104,5 @@ export function applySettings(args: SettingsArgs, settings: Settings): void {
   if (settings.errors.length) throw settings.errors[0];
   for (const [flag, { value }] of Object.entries(settings.values)) {
     if (Array.isArray(value)) args.flags.set(flag, value);
-    else if (value === true) args.bools.add(flag);
   }
 }

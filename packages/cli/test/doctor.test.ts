@@ -333,7 +333,7 @@ test.each(["null", "[]", "42", '"credential-secret"'])("ADC がオブジェク�
   }
 });
 
-test("Node 24 未満・不正なテーマ・不正な --browser・不正な KUMU_EXTERNAL を error として報告する", async () => {
+test("Node 24 未満・不正なテーマ・不正な --browser を error として報告する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-errors-"));
   try {
     const { opts } = makeHealthyEnv(dir);
@@ -344,14 +344,13 @@ test("Node 24 未満・不正なテーマ・不正な --browser・不正な KUMU
       nodeVersion: "22.14.0",
       themeDirs: [join(dir, "no-such-theme-dir")],
       browser: join(dir, "no-such-chrome"),
-      env: { KUMU_EXTERNAL: "maybe", KUMU_DOCS_THEME_FILE: join(dir, "no-such-doc-theme.json") },
+      env: { KUMU_DOCS_THEME_FILE: join(dir, "no-such-doc-theme.json") },
     });
     expect(report.ok).toBe(false);
     const byId = Object.fromEntries(report.checks.map((c) => [c.id, c]));
     expect(byId.runtime!.status).toBe("error");
     expect(byId.themes!.status).toBe("error");
     expect(byId.browser!.status).toBe("error");
-    expect(byId.env!.status).toBe("error");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -500,5 +499,37 @@ test.each(["絶対パス", "シンボリックリンク"])("doctor は同じテ�
     writeFileSync(theme, "{");
     const broken = await runDoctor(options);
     expect(broken.checks.find((c) => c.id === "themes")!.detail!.errors).toHaveLength(1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test.each(["未作成", "通常ファイル", "壊れたリンク"])("doctor は重複した %s のテーマパスのエラーを一度だけ示す", async (state) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-invalid-theme-path-"));
+  try {
+    const { opts, home } = makeHealthyEnv(dir);
+    const themeDir = join(home, ".kumu", "theme"), flagDir = relative(process.cwd(), themeDir);
+    if (state === "通常ファイル") writeFileSync(themeDir, "theme");
+    if (state === "壊れたリンク") symlinkSync(join(dir, "missing"), themeDir, process.platform === "win32" ? "junction" : "dir");
+    const report = await runDoctor({ ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: themeDir } });
+    const themes = report.checks.find((c) => c.id === "themes")!;
+    expect(themes.status).toBe("error");
+    expect(themes.detail!.errors).toHaveLength(1);
+    expect(doctorLines(report).match(/--theme-dir /g)).toHaveLength(1);
+    expect(report.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
+      "--theme-dir": { value: [flagDir, themeDir, themeDir], source: ["flag", "env", "default"] },
+    });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test("doctor は廃止した社外指定の環境変数を読まず、保存設定としても表示しない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-no-external-env-"));
+  try {
+    const { opts } = makeHealthyEnv(dir);
+    for (const value of ["true", "false", "maybe"]) {
+      const report = await runDoctor({ ...opts, env: { ...opts.env, KUMU_EXTERNAL: value } });
+      expect(report.ok).toBe(true);
+      expect(report.checks.find((c) => c.id === "config")!.detail!.settings).not.toHaveProperty("--external");
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

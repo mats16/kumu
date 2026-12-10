@@ -59,7 +59,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief] [--external] [--no-suppress]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる。
-                                                 --external は社外向けとして点検する（KUMU_EXTERNAL=true）。既定は false。deck.json には書かない。
+                                                 --external は社外向けとして点検する。省略時は社内向け。環境変数・config.json・deck.json では指定しない。
                                                  --no-suppress は deck.json・ページの suppress を無視して全件出す
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)

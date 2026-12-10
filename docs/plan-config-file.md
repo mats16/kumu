@@ -11,7 +11,7 @@
 ビルド設定は、今はコマンドのオプションと環境変数で渡している（`packages/cli/src/slides.ts:109` と `packages/cli/src/docs.ts:70` の `ENV`）。この渡し方には、次の問題がある。
 
 - **エージェントのシェルでは環境変数が残らないことがある。** 呼び出しごとにシェルが新しくなると `KUMU_COPYRIGHT` や `KUMU_COMPANY` が消え、著作権表示が空のデッキや、表紙に会社名のないデッキを、そうと気づかないまま組んでしまう（スキルの `kumu-slides/SKILL.md` は「同じシェルで export する」ことを前提に書かれている）。
-- **値が 9 個あり、環境変数で持つには多い。** シェルの起動ファイルに書くと、kumu の設定がほかの設定に混ざって見つけにくくなる。
+- **値が 8 個あり、環境変数で持つには多い。** シェルの起動ファイルに書くと、kumu の設定がほかの設定に混ざって見つけにくくなる。
 - **何がどこから来たかを確かめにくい。** `kumu doctor` は環境変数を一部しか見ていない。
 
 [plan-kumu-home.md](plan-kumu-home.md) の §3.2 で、`~/.kumu` の直下（`cache/` と `state/` の外）に将来、設定ファイルを置くことにしてある。本計画はその設定ファイルを決める。
@@ -26,7 +26,6 @@
 | `company` | `--company` | `KUMU_COMPANY` | スライド |
 | `browser` | `--browser` | `KUMU_BROWSER` | スライド（`compare`・`doctor`） |
 | `composer` | `--composer` | `KUMU_COMPOSER` | スライド |
-| `external`（真偽値） | `--external` | `KUMU_EXTERNAL` | スライドの `lint` |
 | `docs.theme_file`（配列） | `--theme-file` | `KUMU_DOCS_THEME_FILE` | 文書 |
 | `docs.default_theme` | `--default-theme` | `KUMU_DOCS_DEFAULT_THEME` | 文書 |
 | `docs.logo` | `--logo` | `KUMU_DOCS_LOGO` | 文書 |
@@ -39,6 +38,7 @@
 | 値 | 理由 |
 |---|---|
 | `theme_dir`・`assets` | 永続探索先は KUMU_HOME からの相対パスに固定する。引数と環境変数で一時的な探索先を追加する |
+| `external` | 成果物に依存する点検条件。ユーザー設定に保存せず CLI オプションだけで指定する |
 | `KUMU_HOME` | 設定ファイルの置き場所そのもの |
 | `GOOGLE_APPLICATION_CREDENTIALS`・`GOOGLE_CLOUD_QUOTA_PROJECT`・`GOOGLE_OAUTH_ACCESS_TOKEN` | gcloud と Google の慣例どおり環境変数に任せる。認証情報を kumu のファイルに写させない |
 | `KUMU_INSTALL_DIR`・`KUMU_VERSION` | インストールスクリプトだけが読む値 |
@@ -110,13 +110,13 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 | 層 | 値を持つ | 値を持たない（下の層へ進む） |
 |---|---|---|
-| オプション | 書いてある（`--external` は書いてあれば `true`） | 書いていない |
-| 環境変数 | 空でない文字列（`KUMU_EXTERNAL` は `true`・`false`） | ない、または空文字（今と同じ） |
+| オプション | 書いてある | 書いていない |
+| 環境変数 | 空でない文字列 | ない、または空文字（今と同じ） |
 | `config.json` | キーがある | キーがない |
 
   `config.json` では `null`・空文字・空配列を書けない。書くと「使わないならキーを消す」と言って止める。環境変数の空文字は「ない」と同じ扱いなのに、ファイルの空文字を「空の値」として通すと、2 つの層で意味が変わってしまうためである。
 
-- **`external` は実行時の点検設定に限定する。** `--external` > `KUMU_EXTERNAL` > config.json > false。deck.json のキーと親子間の継承は廃止する。出典の社外利用可否を示す `references.<id>.external` は維持する。
+- **`external` は実行時の点検オプションだけにする。** `--external` があれば社外向け、省略時は社内向け。config.json・環境変数からは指定できない。deck.json のキーと親子間の継承は廃止する。出典の社外利用可否を示す `references.<id>.external` は維持する。
 
 
 ### 4.3 形
@@ -126,7 +126,6 @@ JSON の弱点はコメントが書けないことである。値の意味はス
   "copyright": "© 2026 Example, Inc. All rights reserved.",
   "company": "Example, Inc.",
   "composer": "sharp",
-  "external": true,
   "docs": { "default_theme": "navy", "lang": "ja", "logo": "https://example.com/logo.png" }
 }
 ```
@@ -170,17 +169,17 @@ JSON の弱点はコメントが書けないことである。値の意味はス
    - `resolveSettings(args, keys, env, config)` → オプション名ごとの `{ value, source }` と、キーごとの検査の誤り。`keys` はそのコマンドが受け取るオプションで、`COMMANDS[cmd]` か `DOCS_COMMANDS[cmd]` から渡す。
    - 組むコマンドは、誤りがあれば最初の 1 つを `KumuError` にして投げる。`doctor` は誤りを診断項目に変える。
    - キーとオプションの対応は `slides.ts` と `docs.ts` の `ENV` から導き、表を二重に持たない（`ENV` を 1 か所にまとめ、両方から import する）。
-2. **`packages/cli/src/slides.ts`**: `fillEnv` を `resolveSettings` に置き換え、その結果から `a.flags`・`a.bools` を埋める。`external` は §4.2 の優先順位で解決する。
+2. **`packages/cli/src/slides.ts`**: `fillEnv` を `resolveSettings` に置き換え、その結果から `a.flags` を埋める。`external` は設定解決を通さず、引数の有無だけを見る。
 3. **`packages/cli/src/docs.ts`**: `parse` で環境変数を埋めているループを、同じ関数に置き換える。
 4. **`packages/cli/src/doctor.ts`**: §4.5。`DoctorOptions` に解決結果と、設定の誤りを受け取る欄を足す。
 5. **テスト**（`packages/cli/test/`。`KUMU_HOME` を一時フォルダに向ける）。受け入れ条件:
    - 優先順位: オプション > 環境変数 > ファイル。環境変数の空文字はファイルの値を通す。
-   - `external`: 引数・環境変数・設定の true/false と既定値。
+   - `external`: `--external` の有無だけで対象が変わる。config.json の external は未知キー、廃止した環境変数は読まない。
    - パス: cwd・deck.json・config.json がそれぞれ別のフォルダにあるとき、設定ファイルの相対パスは config.json のフォルダから解け、`--assets`・`KUMU_ASSETS` の相対パスは今までどおり deck.json のフォルダから解ける。絶対パス、組み込みの `composer` 名、`docs.logo` の `https://` URL はそのまま使う。
    - 止まり方: 知らないキーは近い名前を示す。型の誤り・`null`・空文字・空配列・配列のキーへの文字列は、JSON Pointer と直し方を示す。構文の誤りは行と字を示す。
    - 使わないコマンドは止めない: 壊れたファイルでも `pages`・`thumbnails`・`inspect` が動く。`docs.lang` の誤りでスライドの `render` が止まらない（`cli-args.test.ts:74-115` の `KUMU_COMPOSER` のテストと同じ形）。
    - `doctor`: 構文の誤り・知らないキー・型の誤りのそれぞれで、`config` の項目が `error` になり、ほかの項目も出て、終了コードが 1 になる。JSON の出力と `--brief` の両方で確かめる。値の出どころ（`flag`・`env`・`config`・`default`）が出る。
-6. **スキル**（AGENTS.md: 使い方は `skills/` だけに書く）: `kumu-slides/SKILL.md` の 46-52 行目と 93 行目、`kumu-docs/SKILL.md`、`*/references/install.md`、`kumu-slides/references/themes.md` に設定ファイルを書き足す。「同じシェルで export する」の前提は、設定ファイルでも渡せるように書き換える。スキルには渡し方ごとに何が起きるか（ファイルの値はシェルが変わっても残る、環境変数とオプションはそのシェルとその実行だけに効く、テーマの `copyright` はすべてに優先する、`external: false` は社内向けとして点検する）を並べ、どれを使うかは指示しない（agent-first.md）。編集後に `bun packages/cli/tools/gen_skills.ts` を実行する。
+6. **スキル**（AGENTS.md: 使い方は `skills/` だけに書く）: `kumu-slides/SKILL.md` の 46-52 行目と 93 行目、`kumu-docs/SKILL.md`、`*/references/install.md`、`kumu-slides/references/themes.md` に設定ファイルを書き足す。「同じシェルで export する」の前提は、設定ファイルでも渡せるように書き換える。スキルには渡し方ごとに何が起きるか（ファイルの値はシェルが変わっても残る、環境変数とオプションはそのシェルとその実行だけに効く、テーマの `copyright` はすべてに優先する、`--external` の省略時は社内向けとして点検する）を並べ、どれを使うかは指示しない（agent-first.md）。編集後に `bun packages/cli/tools/gen_skills.ts` を実行する。
 7. **リリースノート**（`docs/release.md` の手順）: 新しい機能として載せる。探索先は置き換えから追加へ変わり、config.json の `theme_dir`・`assets` は未知キーとして拒否する（非互換変更）。
 8. **確認**: `bun test`、`bunx tsc --noEmit -p .`。CLI の入口に触れるので `bun run test:node` も。
 
@@ -192,7 +191,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 |---|---|---|
 | 作業場所ごとの設定ファイル（cwd から上へ探す `kumu.json`） | `composer` は `.ts` のモジュールを実行するため、取ってきたリポジトリの中の設定で任意のコードが動く（direnv の「許可するまで読まない」のような仕組みが要る）。会社ごとの固定の値は、すでにテーマの `copyright`・`company` で持てる | 顧客ごとに作業場所を分ける運用で、`KUMU_HOME` の切り替えでは足りないと分かったとき |
 | `kumu config set` などの書き込みコマンド | エージェントは JSON をツールで直接書ける | 手で書いた誤りが多いと分かったとき |
-| `config.json` の JSON スキーマの公開 | 値が 9 個で、キーは環境変数と 1 対 1 | エディターの補完を求められたとき |
+| `config.json` の JSON スキーマの公開 | 値が 8 個で、キーは環境変数と 1 対 1 | エディターの補完を求められたとき |
 | `KUMU_CONFIG`（設定ファイルのパスを変える環境変数） | `KUMU_HOME` で足りる | — |
 
 ## 7. 推奨案と未決の点
@@ -202,14 +201,14 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 - 形式は JSON にする（§3.4。次の候補は TOML）。
 - 作業場所ごとの設定ファイルは見送る（§6）。
 - `docs.theme_file` は上の層で丸ごと置き換える。テーマ・素材の探索先は追加する（§4.2）。
-- `external` は CLI の実行時設定だけで解決し、既定は false。deck.json には書かない。
+- `external` は CLI オプションだけで指定し、省略時は社内向け。config.json・環境変数・deck.json には指定しない。
 
 未決の点はない。
 
 ## PR レビューで補った境界
 
 - `init` のテンプレート複製では、設定ファイル・環境変数・引数の既定ロゴを読み込みと複製先検証の両方から除く。既定ロゴは後のビルドで補い、テンプレートに明示された画像の閉包検査は維持する。
-- doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 9 項目へ広げた。設定に由来するエラーと既存の環境変数エラーの診断を分ける。
+- doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 8 項目へ広げた。設定に由来するエラーを他の診断と区別する。
 
 - 利用者の指定により書体キャッシュの設定は削除し、CLI は `$KUMU_HOME/cache/fonts` に固定する。`fonts`・`KUMU_FONTS`・`--fonts` は提供しない。
 

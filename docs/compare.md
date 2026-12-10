@@ -115,18 +115,18 @@ large 全体の画素差は平均 0.313%、中央値 0.31%、最大 0.70%。`--t
 
 取得画像・行別の JSON・横並びの比較画像・各候補の測定値は `tmp/calibration-20261208/` に残した（`google/`、`fresh-baseline-all-sizes/`、`decode/`、`candidate-*/`）。Google 上の 5 デッキと背景検証の 2 ページは専用フォルダーに残してある。既存の `fixtures/compare` と期待値・注記は変更せず、そのまま回帰テストに使う。corpus は値を選んだあとの回帰確認にだけ使い、Google では組み直していない。
 
-## 部品の札の実 Google 確認（2026-12-09）
+## 部品の札の実 Google 確認（2026-12-10）
 
-[標準 Composer の 4 ページ](https://docs.google.com/presentation/d/1mFJc7QAkg9Tm90oDiZ2p3emCEz9vbyiBQMXnIJ_mTMA/edit)と [sharp の 4 ページ](https://docs.google.com/presentation/d/1FmwyIJ9jPMqW017FruYnWGoTATy_mKozDSSnJ6PhL14/edit)を既存の検証専用フォルダーに作成した。枠線をまたぐ札、赤地の白字、濃い地の枠線札、縦並び、画像領域、spotlight を large の横並び画像で確認した。
+[標準 Composer の 4 ページ](https://docs.google.com/presentation/d/1l2B_kJrO_WRSPF35Qlo2xbQaE8x5engyA8B5l5bCI44/edit)と [sharp の 4 ページ](https://docs.google.com/presentation/d/14nbWp_p16eKqCBYGl78PnmSyStzmzcUZ9enGt5_izbU/edit)を既存の検証専用フォルダーに作成し、3 サイズの参照画像と形の期待値を更新した。枠線をまたぐ札、赤地の白字、濃い地の枠線札、縦並び、画像領域、spotlight を Google の画像で全 8 ページ確認した。
 
 | 見本 | small の範囲 | medium の範囲 | large の範囲 |
 |---|---|---|---|
-| element-badges | 0.94–7.37% | 0.38–2.25% | 0.04–0.52% |
+| element-badges | 0.94–7.29% | 0.38–2.22% | 0.04–0.50% |
 | element-badges-sharp | 1.07–7.84% | 0.38–2.18% | 0.04–0.45% |
 
 large の行比較で折り返し・幅・縮小の差はない。通常カード本文の 1 行だけ、両 Composer で横 +0.52 pt（縦 −0.22 pt）の指摘が残る。測定できた札の文字は移動のしきい値 0.5 pt 以内。spotlight の暗幕の下は標準 4 枠・sharp 5 枠を字と図形に分離できないため、画像で確認した。contain 画像は寸法から求めた見える辺へ札を寄せ、spotlight は札を含めた外接矩形に余白を足すよう修正した。横長・縦長の画像と margin: 0.02 の見本で Google 出力を確認した。共有レンダラーの値は維持した。
 
-形の比較では p1 の contain 画像を、Google が 3.5 × 2 in の指定枠を中央の 2 × 2 in の画像枠へ狭める（x +54 pt、w −108 pt）。p4 でも横長・縦長の画像枠が画像比に狭まる。見える画像は同じ位置・大きさで、札はその辺に付く。p2・p3 の形の差は Google のページ番号 placeholder のみ。3 サイズの PNG と medium の形を `fixtures/compare/element-badges{,-sharp}/` に保存し、期待値にはこの 2 見本だけを追加した。既存の画像・測定値・許容値は変更していない。
+形の比較では p1 の contain 画像を、Google が 3.5 × 2 in の指定枠を中央の 2 × 2 in の画像枠へ狭める（x +54 pt、w −108 pt）。p4 でも横長・縦長の画像枠が画像比に狭まる。見える画像は同じ位置・大きさで、札はその辺に付く。p2・p3 の形の差は Google のページ番号 placeholder のみ。3 サイズの PNG と medium の形を `fixtures/compare/element-badges{,-sharp}/` に保存し、この 2 見本の期待値を更新した。ほかの見本の画像・期待値と比較の許容値は変更していない。
 
 ## 全見本の期待値
 
@@ -141,11 +141,11 @@ Google の画像は、2026-12-03 に、そのときの `template <テーマ> --f
 | `parity-white`・`parity-blue` | `fixtures/parity/deck_themes.json`（8 ページ。テーマを書かない） | white・blue |
 | `parity-layouts` | `fixtures/parity/deck_layouts.json`（10 ページ。版面・フッター・領域・背景・画像の fit） | `fixtures/parity/themes/layouts.json` |
 | `badges` | `fixtures/parity/deck_badges.json`（3 ページ。ページの右上の札: 本文のページ・表紙・spotlight） | navy |
-| `element-badges`・`element-badges-sharp` | `fixtures/parity/deck_element_badges.json`（各 4 ページ。部品の札・画像領域・spotlight・contain） | navy（現在の半径 0.05 in） |
+| `element-badges`・`element-badges-sharp` | `fixtures/parity/deck_element_badges.json`（各 4 ページ。部品の札・画像領域・spotlight・contain） | navy |
 
 `badges` のほかの画像は、前の版の kumu がデッキの name の末尾（`｜Internal Only`）をフッターに付けて組んだもの。今の版はこの付記を付けないので、`compare.test.ts` は撮ったときのフッターの文字（`© Example｜Internal Only`）を著作権表示として渡して比べる。`badges` は 2026-12-07 に今の版の `new` で組んで取ったので `© Example` で比べる。samples p7 は、list の `markColor` を番号の丸にもかけるようにした分だけ、Google の画像と丸の色が違う（`expected.json` の注記）。
 
-保存画像の角丸半径は 0.1 in。製品の既定値は 0.05 in に変わったが、`tools/compare_samples.ts` は撮影時の半径をテーマに明記して、同じ形どうしを比べる。保存画像と比較の許容値は変えない。
+保存画像の角丸半径は、全デッキで製品の既定値と同じ 0.1 in。`tools/compare_samples.ts` は各デッキの撮影時の半径をテーマに明記して、製品の既定値が変わっても同じ形どうしを比べる。`element-badges`・`element-badges-sharp` の参照画像は現在の半径で再取得した。比較の許容値は変えていない。
 
 会社のテンプレートの表紙・扉の装飾まで比べた `parity-template`（5 ページ）は、2026-12-06 に外した（テンプレートから組む道をなくしたため）。
 

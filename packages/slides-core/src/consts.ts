@@ -7,7 +7,7 @@ export const COPYRIGHT_PT = 9;
 export const EMU = 914400;
 export const INSET = 0.1;
 export const PAD = 0.08;
-export const CORNER_RADIUS = 0.05;
+export const CORNER_RADIUS = 0.1;
 export const TERM_BAR = 0.3, TERM_GAP = 6;
 export const TERM_LIGHTS = ["FF5F57", "FEBC2E", "28C840"] as const;
 export const X = 0.6, W = 12.13; // 版面のほかの位置は layouts.ts（テーマの pageLayouts・footer で変わる）

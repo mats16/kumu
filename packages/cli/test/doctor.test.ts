@@ -477,7 +477,7 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めな
 });
 
 
-test("doctor は同じテーマフォルダを一度だけ走査し、設定の出どころはすべて残す", async () => {
+test.each(["絶対パス", "シンボリックリンク"])("doctor は同じテーマフォルダの %s を一度だけ走査し、設定の出どころはすべて残す", async (source) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-overlapping-theme-"));
   try {
     const { opts, home } = makeHealthyEnv(dir);
@@ -485,14 +485,16 @@ test("doctor は同じテーマフォルダを一度だけ走査し、設定の�
     mkdirSync(themeDir);
     const theme = join(themeDir, "brand.json");
     writeFileSync(theme, readFileSync("packages/slides-core/themes/navy.json"));
-    const options = { ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: themeDir } };
+    const envDir = source === "絶対パス" ? themeDir : join(dir, "theme-link");
+    if (source === "シンボリックリンク") symlinkSync(themeDir, envDir, process.platform === "win32" ? "junction" : "dir");
+    const options = { ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: envDir } };
     const report = await runDoctor(options);
     const themes = report.checks.find((c) => c.id === "themes")!;
     expect(themes.status).toBe("ok");
     expect(themes.detail!.slideCount).toBe(1);
     expect(themes.message).toContain("探索フォルダ 1 件・1 テーマ");
     expect(report.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
-      "--theme-dir": { value: [flagDir, themeDir, themeDir], source: ["flag", "env", "default"] },
+      "--theme-dir": { value: [flagDir, envDir, themeDir], source: ["flag", "env", "default"] },
     });
     expect(doctorLines(report)).toContain("探索フォルダ 1 件・1 テーマ");
     writeFileSync(theme, "{");

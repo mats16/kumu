@@ -2,7 +2,7 @@
 // 既定はオフライン・読み取り専用。--online を付けたときだけ GitHub Releases と Google トークン更新を確認する。
 import { resolveSettings } from "./config.ts";
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
@@ -410,14 +410,15 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
   const scanned = new Set<string>();
   for (const [index, dir] of themeDirs.entries()) {
     const abs = resolve(dir);
-    if (scanned.has(abs)) continue;
-    scanned.add(abs);
     try {
       if (index === optionalDefaultIndex && !existsSync(abs)) continue;
       if (!existsSync(abs) || !statSync(abs).isDirectory()) {
         errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
         continue;
       }
+      const canonical = realpathSync(abs);
+      if (scanned.has(canonical)) continue;
+      scanned.add(canonical);
       for (const f of readdirSync(abs).filter((x) => x.endsWith(".json")).sort()) {
         const name = basename(f, ".json");
         try {

@@ -409,28 +409,32 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
   let slideCount = 0;
   for (const dir of themeDirs) {
     const abs = resolve(dir);
-    if (optionalDefault && !existsSync(abs)) continue;
-    if (!existsSync(abs) || !statSync(abs).isDirectory()) {
-      errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
-      continue;
-    }
-    for (const f of readdirSync(abs).filter((x) => x.endsWith(".json")).sort()) {
-      const name = basename(f, ".json");
-      try {
-        loadTheme(name, [abs], fs);
-        slideCount++;
-      } catch (e) {
-        errors.push(`${join(abs, f)}: ${e instanceof Error ? e.message : String(e)}`);
+    try {
+      if (optionalDefault && !existsSync(abs)) continue;
+      if (!existsSync(abs) || !statSync(abs).isDirectory()) {
+        errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
+        continue;
       }
+      for (const f of readdirSync(abs).filter((x) => x.endsWith(".json")).sort()) {
+        const name = basename(f, ".json");
+        try {
+          loadTheme(name, [abs], fs);
+          slideCount++;
+        } catch (e) {
+          errors.push(`${join(abs, f)}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    } catch (e) {
+      errors.push(`${abs}: テーマフォルダを読めない（${e instanceof Error ? e.message : String(e)}）`);
     }
   }
   for (const file of docsThemeFiles) {
     const abs = resolve(file);
-    if (!existsSync(abs) || !statSync(abs).isFile()) {
-      errors.push(`KUMU_DOCS_THEME_FILE ${file}: ファイルがないか読めない（${abs}）`);
-      continue;
-    }
     try {
+      if (!existsSync(abs) || !statSync(abs).isFile()) {
+        errors.push(`KUMU_DOCS_THEME_FILE ${file}: ファイルがないか読めない（${abs}）`);
+        continue;
+      }
       readDocTheme(abs, fs);
     } catch (e) {
       errors.push(`${abs}: ${e instanceof Error ? e.message : String(e)}`);
@@ -442,7 +446,7 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
       status: "error",
       message: errors.join(" / "),
       detail: { slidesThemeDirs: themeDirs, docsThemeFiles, errors },
-      fix: "テーマのパスと JSON の中身を直す",
+      fix: "テーマのパス・読み取り権限・JSON の中身を直す",
     };
   }
   return {

@@ -427,3 +427,42 @@ test("既定のテーマフォルダは未作成でも正常で、中の不正�
     expect(broken.checks.find((c) => c.id === "themes")!.message).toContain("broken.json");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めないテーマフォルダは診断にして JSON と brief の他項目も返す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-permissions-"));
+  const themeDir = join(dir, "home", ".kumu", "theme");
+  try {
+    const { opts } = makeHealthyEnv(dir);
+    mkdirSync(themeDir);
+    chmodSync(themeDir, 0);
+    const report = await runDoctor(opts);
+    const themes = report.checks.find((c) => c.id === "themes")!;
+    expect(themes.status).toBe("error");
+    expect(themes.message).toContain(themeDir);
+    expect(themes.message).toContain("EACCES");
+    expect(report.checks.some((c) => c.id === "mermaid")).toBe(true);
+    const other = join(dir, "other"); mkdirSync(other);
+    writeFileSync(join(other, "broken.json"), "{");
+    const explicit = await runDoctor({ ...opts, themeDirs: [themeDir, other] });
+    const errors = explicit.checks.find((c) => c.id === "themes")!.message;
+    expect(errors).toContain("EACCES");
+    expect(errors).toContain("broken.json");
+    for (const brief of [false, true]) {
+      const result = spawnSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), "doctor", ...(brief ? ["--brief"] : [])], {
+        env: { ...process.env, KUMU_HOME: join(dir, "home", ".kumu"), KUMU_THEME_DIR: "" }, encoding: "utf8",
+      });
+      expect(result.status).toBe(1);
+      if (brief) {
+        expect(result.stdout).toMatch(/error\s+themes/);
+        expect(result.stdout).toContain("mermaid");
+      } else {
+        const parsed = JSON.parse(result.stdout);
+        expect(parsed.checks.find((c: { id: string }) => c.id === "themes").status).toBe("error");
+        expect(parsed.checks.some((c: { id: string }) => c.id === "mermaid")).toBe(true);
+      }
+    }
+  } finally {
+    if (existsSync(themeDir)) chmodSync(themeDir, 0o755);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

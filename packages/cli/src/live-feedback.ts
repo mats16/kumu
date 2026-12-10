@@ -6,6 +6,7 @@ export type Point = { x: number; y: number };
 export type Annotations = { comments: (Point & { text: string })[]; strokes: Point[][] };
 export type Feedback = Annotations & {
   id: string;
+  kind: "slides";
   status: "queued" | "received" | "completed";
   file: string;
   pointer: string;
@@ -73,14 +74,14 @@ export async function pollLiveFeedback(address: string, outDir?: string, ack?: s
     return data as T;
   };
   if (ack) return request(`/api/live/feedback/${ack}`, "completed");
-  const { feedback } = await request<{ feedback: Feedback | null }>("/api/live/feedback?wait=1");
+  const { feedback } = await request<{ feedback: { id: string; image: string } | null }>("/api/live/feedback?wait=1");
   if (!feedback) return { type: "timeout" };
   if (!/^[a-f0-9]{12}$/.test(feedback.id) || typeof feedback.image !== "string") throw new KumuError("Live API の指示形式が不正。kumu live の版を揃える");
   const dir = resolve(outDir!);
   mkdirSync(dir, { recursive: true });
   const imagePath = join(dir, `${feedback.id}.png`);
   writeFileSync(imagePath, Buffer.from(feedback.image, "base64"));
-  const { image: _, ...data } = feedback as Feedback;
+  const { image: _, ...data } = feedback;
   const result = { ...data, status: "received", imagePath };
   const feedbackPath = join(dir, `${feedback.id}.json`);
   writeFileSync(feedbackPath, JSON.stringify(result, null, 2) + "\n");

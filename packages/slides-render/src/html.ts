@@ -13,7 +13,7 @@ import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, type ResolveImage } from "./scene-svg.ts";
 import { VIEWER_JS } from "./viewer.gen.ts";
-import { fontNeeds, fontSignature } from "./webfonts.ts";
+import { fontNeeds } from "./webfonts.ts";
 
 const SUBSET = /^Noto (Sans|Serif)( |$)/;
 const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
@@ -52,14 +52,16 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
   const origins = new Set(Object.values(images).filter((u) => /^https?:/i.test(u)).map((u) => new URL(u).origin));
   // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
   const used = new Set(["●", ...[...fontNeeds(deck).values()].flatMap((cs) => [...cs])]);
-  const css = opts.fonts.map((f) => {
-    const ts = (!opts.canvas && SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
+  // Canvas は描画の一致を求めないので、書体は埋め込まずビューアーが Google Fonts から読む。
+  const css = (opts.canvas ? [] : opts.fonts).map((f) => {
+    const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
     const src = Buffer.from(toWoff2(ts)).toString("base64");
     return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
   }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
-  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas, shell: fontSignature(deck) } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
-  const csp = [`default-src 'none'`, `script-src ${sha(js)}`, `style-src ${sha(css)}`, `font-src data:`, `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
+  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
+  // Canvas の画像出力は、読み込んだ Web フォントを fetch して画像に入れる。
+  const csp = [`default-src 'none'`, `script-src ${sha(js)}`, opts.canvas ? `style-src ${sha(css)} https://fonts.googleapis.com` : `style-src ${sha(css)}`, opts.canvas ? "font-src https://fonts.gstatic.com" : "font-src data:", ...(opts.canvas ? ["connect-src https://fonts.gstatic.com"] : []), `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, "&quot;")}">
@@ -147,7 +149,7 @@ export async function resolveDeckFonts(dir: string, scene: SceneDeck<"estimated"
   return { fonts, resolved };
 }
 
-/** Canvas を単一 HTML にする。画像・書体の収集はスライドと共有する。 */
-export function toCanvasHtml(canvas: CanvasScene, opts: Parameters<typeof toHtml>[1]): string {
-  return toHtml(canvasResources(canvas), { ...opts, canvas });
+/** Canvas を単一 HTML にする。画像の収集はスライドと共有し、書体はビューアーが Google Fonts から読む。 */
+export function toCanvasHtml(canvas: CanvasScene, opts: Omit<Parameters<typeof toHtml>[1], "fonts" | "canvas"> = {}): string {
+  return toHtml(canvasResources(canvas), { ...opts, fonts: [], canvas });
 }

@@ -8,8 +8,9 @@ import { canvasResources, type CanvasScene } from "@kumu/core/canvas";
 import { compileCanvas, renderCanvasImage } from "./canvas-api.ts";
 import { canvasSchema } from "@kumu/canvas-core/schema";
 import { deckFonts, imageResolver, sceneImageRefs, toCanvasHtml } from "@kumu/slides-render/html";
-import { fontSignature } from "@kumu/slides-render/webfonts";
 import { servePreview } from "./serve.ts";
+import { createCanvasLive } from "./canvas-live.ts";
+import { sha256 } from "./variants.ts";
 import { applySettings, resolveSettings } from "./config.ts";
 import { nearKey } from "@kumu/core/schema";
 import { parse, askedHelp, composerArg } from "./slides.ts";
@@ -20,17 +21,18 @@ export function isCanvas(file: string): boolean {
 }
 const HELP = `usage: kumu <コマンド> canvas.json
   html canvas.json --out <フォルダ>       単一の index.html
-  serve canvas.json [--port 8080] [--no-open]  保存で更新（表示の位置・倍率を保つ）
+  live canvas.json [--port 8080] [--no-open]  保存で更新（表示の位置・倍率を保つ）し、画面からの指示を受け付ける
+  live-poll <URL> (--out <フォルダ> | --ack <指示ID>)  画面の指示を最大 50 秒待ち、画像と JSON を保存して返す
   render canvas.json --out <フォルダ> [--format webp|png|svg] [--crop <id>]  全体か箱の周りの画像
   lint canvas.json [--brief]               形と文字を点検（要修正は終了コード 1）
   schema canvas                           JSON Schema
   組むときの値: --theme-dir <フォルダ>・--composer <名前|モジュール>・--assets <素材のフォルダ>
   環境変数: KUMU_THEME_DIR・KUMU_COMPOSER・KUMU_ASSETS（引数が優先）`;
-const FLAGS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], serve: ["--port", "--no-open", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
+const FLAGS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[]): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }
   const args = parse(argv), cmd = args.pos[0] ?? "", allowed = FLAGS[cmd];
-  if (!allowed) throw new KumuError(`Canvas に ${cmd} は使えない。表示は kumu html・serve、画像は kumu render、点検は kumu lint を使う`);
+  if (!allowed) throw new KumuError(`Canvas に ${cmd} は使えない。表示は kumu html・live、画像は kumu render、点検は kumu lint を使う`);
   const one = (key: string) => args.flags.get(key)?.at(-1);
   for (const key of [...args.flags.keys(), ...args.bools]) if (!allowed.includes(key)) { const near = nearKey(key, allowed); throw new KumuError(`Canvas の ${cmd} に ${key} は使えない${near ? `。${near} のことなら、そう書く` : "。使えるものは kumu " + cmd + " canvas.json --help"}`); }
   if (cmd === "schema") { if (args.pos.length !== 2 || args.pos[1] !== "canvas") throw new KumuError("kumu schema canvas と書く"); console.log(JSON.stringify(canvasSchema(), null, 2)); return; }
@@ -43,21 +45,30 @@ export async function main(argv: string[]): Promise<void> {
   const composer = one("--composer") === undefined ? undefined : await composerArg(one("--composer")!);
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。
   resolveComposer(composer);
-  let latest: { canvas: CanvasScene; images: Record<string, string>; shell: string } | undefined;
+  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string } | undefined;
   const build = async (read: Set<string>) => {
-    const fs = trackingFs(nodeFs(), read), result = await compileCanvas(file, { fs, themeDirs, composer, assetsDirs: args.flags.get("--assets") });
-    return { fs, ...result };
+    const fs = trackingFs(nodeFs(), read), source = fs.readText(file);
+    const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets") });
+    return { fs, baseHash: sha256(source), ...result };
   };
   const html = async (read: Set<string>): Promise<string> => {
-    const { fs, canvas, diagnostics } = await build(read);
+    const { fs, canvas, diagnostics, baseHash } = await build(read);
     if (!canvas) throw new KumuError(diagnostics.map((d) => d.message).join("\n"));
-    const resources = canvasResources(canvas), fonts = await deckFonts(fontsCacheDir(), resources), resolveImage = await imageResolver(resources, fs);
+    const resources = canvasResources(canvas), resolveImage = await imageResolver(resources, fs);
     const images = Object.fromEntries([...sceneImageRefs(resources)].flatMap((ref) => { const url = resolveImage(ref); return url ? [[ref, url]] : []; }));
-    latest = { canvas, images, shell: fontSignature(resources) };
-    return toCanvasHtml(canvas, { fonts, resolveImage });
+    latest = { canvas, images, baseHash };
+    return toCanvasHtml(canvas, { resolveImage });
   };
-  if (cmd === "serve") {
-    await servePreview({ file, port: one("--port") === undefined ? 8080 : Number(one("--port")), open: !args.bools.has("--no-open"), build: html, update: (error) => error ? { error } : latest }); return;
+  if (cmd === "live") {
+    const live = createCanvasLive({
+      file, current: () => latest,
+      // 指示の画像は Agent が字を読むので、手元の書体で描く。
+      image: async (canvas, crop) => {
+        const images = latest!.images;
+        return (await renderCanvasImage(canvas, { fonts: await deckFonts(fontsCacheDir(), canvasResources(canvas)), resolveImage: (ref) => images[ref] ?? null, crop, format: "png" })).data;
+      },
+    });
+    await servePreview({ file, port: one("--port") === undefined ? 8080 : Number(one("--port")), open: !args.bools.has("--no-open"), build: html, update: (error) => error ? { error } : latest, live }); return;
   }
   const out = one("--out") && resolve(one("--out")!);
   if (cmd === "html") { const page = await html(new Set()); mkdirSync(out!, { recursive: true }); const dest = join(out!, "index.html"); writeFileSync(dest, page); console.log(JSON.stringify({ path: dest, diagnostics: latest!.canvas.diagnostics })); return; }

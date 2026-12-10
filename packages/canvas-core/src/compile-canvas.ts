@@ -6,14 +6,15 @@ import { KumuError } from "@kumu/core/errors";
 import { cloneWithOrigins, attachOrigins, getOrigin, setOrigin, rootOrigin } from "@kumu/core/origin";
 import { memoryFs, overlayFs, readJson } from "@kumu/core/fs";
 import { CANVAS_FORMAT, type CanvasScene, type CanvasItem, type CanvasEdge } from "@kumu/core/canvas";
-import { Faces, resolveNode, type SceneNode, type SceneDiagnostic, type RectPt } from "@kumu/core/scene";
+import { Faces, resolveNode, shapeTextFrame, TEXT_X, type SceneNode, type SceneDiagnostic, type RectPt } from "@kumu/core/scene";
 import { scan, TEXT_RULES } from "@kumu/core/textlint";
 import { compileElements } from "@kumu/slides-core/compile-elements";
 import { COLOR_VALUE } from "@kumu/slides-core/consts";
 import type { CompileOptions } from "@kumu/slides-core/compile-deck";
 import { deckContext, themeSelection, hexOf } from "@kumu/slides-core/theme";
-import { isDict, specCheck } from "@kumu/slides-core/spec/schema";
-import { CANVAS_SCHEMA, GROUP_SCHEMA, EDGE_SCHEMA } from "./schema.ts";
+import { isDict, specCheck, SPEC_EL } from "@kumu/slides-core/spec/schema";
+import { CANVAS_SCHEMA, GROUP_SCHEMA, EDGE_SCHEMA, CANVAS_ELEMENTS } from "./schema.ts";
+import { routeAround } from "./route.ts";
 export { canvasSchema } from "./schema.ts";
 export { CANVAS_FORMAT, memoryFs, overlayFs };
 export type { CanvasScene, CanvasItem, CanvasEdge };
@@ -22,6 +23,20 @@ export type CanvasCompileResult = { canvas: CanvasScene | null; diagnostics: Sce
 type Scope = { id: string; group?: string; title?: string; layout?: "flow" | "mindmap"; direction?: "right" | "down" };
 type Edge = { id: string; from: string; to: string; label?: string; color?: string; arrowhead?: boolean; dash?: boolean; lineWidth?: number };
 const PAD = 24, GAP = 48;
+
+/** 箱の右端まで伸びる文字の枠で、右に余った幅のうち一番狭いところ。文字がなければ 0。
+ * 番号の丸のように右端に届かない枠は、箱を縮めても狭まらないので数えない。 */
+function textSlack(nodes: readonly SceneNode<"resolved">[]): number {
+  const texts: Extract<SceneNode<"resolved">, { kind: "text" }>[] = [];
+  const walk = (n: SceneNode<"resolved">): void => {
+    if (n.kind === "group") n.children.forEach(walk);
+    else if (n.kind === "text" && n.lines.length) texts.push(n);
+  };
+  nodes.forEach(walk);
+  const right = Math.max(...texts.map((n) => n.rect.x + n.rect.w));
+  const slack = Math.min(...texts.filter((n) => n.rect.x + n.rect.w >= right - 1).map((n) => shapeTextFrame(n.shapeType, n.rect, n.insetX ?? TEXT_X).w - Math.max(...n.lines.map((l) => l.indent + l.w))));
+  return Number.isFinite(slack) ? Math.max(0, slack) : 0;
+}
 
 function bounds(nodes: readonly SceneNode<"resolved">[]): { w: number; h: number } {
   let w = 1, h = 1;
@@ -99,19 +114,20 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
     nodes.forEach(lintText);
     return nodes;
   };
-  const nestedIds = (value: unknown, top = false): void => {
-    if (Array.isArray(value)) { value.forEach((v) => nestedIds(v)); return; }
-    if (!isDict(value)) return;
-    if (!top && value.id !== undefined) id(value);
-    if (["row", "stack", "grid", "frame"].includes(value.type)) nestedIds(value.items);
-    if (value.type === "flow") { nestedIds(value.nodes); nestedIds(value.edges); }
-  };
   for (const n of data.nodes) {
-    if (["box", "arrow", "kicker", "takeaway", "spotlight"].includes(n.type)) fail(`${n.id}: ${n.type} は独立ノードに使えない。box・arrow は frame の items、接続は edges に書く`, n);
-    nestedIds(n, true);
+    // composer が足した部品は通し、組み込みの部品だけを絞る。
+    if ((n.type in SPEC_EL || ["kicker", "takeaway", "spotlight"].includes(n.type)) && !(CANVAS_ELEMENTS as readonly string[]).includes(n.type)) fail(`${n.id}: ${n.type} は Canvas の node に使えない。${CANVAS_ELEMENTS.join("・")} のどれかで書く（短い言葉やアイコンも card で書く）`, n);
     const { group, ...element } = n;
     if (getOrigin(n)) setOrigin(element, getOrigin(n)!);
-    const nodes = fragment(element, typeof n.w === "number" ? n.w : ["table", "grid", "row", "flow", "gantt", "code"].includes(n.type) ? 6 : 3);
+    const width = typeof n.w === "number" ? n.w : ["table", "gantt", "code"].includes(n.type) ? 6 : 3;
+    const before = diagnostics.length;
+    let nodes = fragment(element, width);
+    // card は幅を書かなければ文字に合わせる（slides と違う）。3 in で折り返した行の一番長いところまで縮める。画像の幅は文字で決まらないので縮めない。
+    const slack = n.type === "card" && n.w === undefined && n.image === undefined ? textSlack(nodes) : 0;
+    if (slack > 1) {
+      diagnostics.length = before; // 測るために組んだ分の指摘は捨てる（組み直した分で数える）
+      nodes = fragment(element, (width * 72 - slack + 1) / 72);
+    }
     const b = bounds(nodes);
     items.set(n.id, { id: n.id, ...(group ? { group } : {}), rect: { x: 0, y: 0, ...b }, nodes });
   }
@@ -165,7 +181,8 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
       for (let i = 0; i < branches.length; i++) { visited.clear(); sides[i % 2]!.push(...descendants(branches[i]!.to)); }
       const graphs = await Promise.all(sides.map((keys) => run([origin, ...keys], localEdges.filter((p) => keys.includes(p.to)), "RIGHT", "mrtree")));
       const centers = graphs.map((g) => { const r = g.children!.find((n) => n.id === origin)!; return r.y! + r.height! / 2; });
-      const leftWidth = (graphs[1]! as ElkNode).width!, rootRect = items.get(origin)!.rect, centerY = Math.max(...centers);
+      // mrtree の幅は、根より広い子の右端に届かないことがあるので、子の右端から測る。
+      const leftWidth = Math.max(...graphs[1]!.children!.map((n) => n.x! + n.width!)), rootRect = items.get(origin)!.rect, centerY = Math.max(...centers);
       const nodes: ElkNode[] = [];
       graphs.forEach((g, side) => g.children!.forEach((n) => {
         if (side && n.id === origin) return;
@@ -201,15 +218,18 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
     const direct = p.from === e.from && p.to === e.to && route;
     const base = p.scope ? items.get(p.scope)!.rect : { x: 0, y: 0 };
     const offset = { x: base.x, y: base.y + (headers.get(p.scope) ?? 0) };
-    // shortcut: 単位をまたぐ線は箱を避けない。交差が読みにくくなったら階層ルーターを入れる。
-    const points = direct ? route.points.map((q) => ({ x: q.x + offset.x, y: q.y + offset.y })) : fallback(items.get(e.from)!.rect, items.get(e.to)!.rect, !curved && scope.direction === "down");
+    // 単位をまたぐ直角の線は、両端と、両端を含むグループ以外の箱を避ける。曲線（mindmap）は両端を結ぶだけにする。
+    const passable = new Set([...chain(e.from), ...chain(e.to)]);
+    const around = !direct && !curved ? routeAround(items.get(e.from)!.rect, items.get(e.to)!.rect, [...items.values()].filter((it) => !passable.has(it.id)).map((it) => it.rect), [...passable].filter((key) => key && scopes.has(key)).map((key) => items.get(key)!.rect)) : null;
+    const points = direct ? route.points.map((q) => ({ x: q.x + offset.x, y: q.y + offset.y })) : around ?? fallback(items.get(e.from)!.rect, items.get(e.to)!.rect, !curved && scope.direction === "down");
     const label = edgeLabels.get(e.id) ?? [], b = bounds(label);
-    const lengths = points.slice(1).map((q, i) => Math.hypot(q.x - points[i]!.x, q.y - points[i]!.y));
-    let remaining = lengths.reduce((a, v) => a + v, 0) / 2, middle = points[0]!, vertical = false;
-    for (let i = 0; i < lengths.length; i++) {
-      const length = lengths[i]!, a = points[i]!, z = points[i + 1]!;
-      if (remaining <= length) { const t = length ? remaining / length : 0; middle = { x: a.x + (z.x - a.x) * t, y: a.y + (z.y - a.y) * t }; vertical = Math.abs(z.y - a.y) > Math.abs(z.x - a.x); break; }
-      remaining -= length;
+    // ラベルは文字が収まる横の区間の中ほど（上に置く）を選び、なければ一番長い区間に置く。
+    // 線の半分の位置だと短い曲がりの区間に来て線に重なり、縦の区間の横だと隣の箱に隠れやすい。
+    let middle = points[0]!, vertical = false, score = -1;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!, z = points[i]!, length = Math.hypot(z.x - a.x, z.y - a.y), down = Math.abs(z.y - a.y) > Math.abs(z.x - a.x);
+      const fit = !down && length >= b.w ? length + 1e6 : length;
+      if (fit > score) { score = fit; middle = { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 }; vertical = down; }
     }
     if (curved && points.length === 4) {
       middle = { x: (points[0]!.x + 3 * points[1]!.x + 3 * points[2]!.x + points[3]!.x) / 8, y: (points[0]!.y + 3 * points[1]!.y + 3 * points[2]!.y + points[3]!.y) / 8 };

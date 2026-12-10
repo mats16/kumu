@@ -5,18 +5,18 @@
  "nodes": [
   {
    "id": "a",
-   "type": "tag",
-   "text": "根"
+   "type": "card",
+   "title": "根"
   },
   {
    "id": "b",
-   "type": "tag",
-   "text": "枝"
+   "type": "card",
+   "title": "枝"
   },
   {
    "id": "c",
-   "type": "tag",
-   "text": "独立"
+   "type": "card",
+   "title": "独立"
   }
  ],
  "edges": [

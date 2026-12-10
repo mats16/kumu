@@ -4,24 +4,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { pathToFileURL } from "node:url";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { compileCanvas } from "@kumu/canvas-core/compile-canvas";
 import { renderCanvasToSvg } from "@kumu/slides-render/scene-svg";
 import { toCanvasHtml } from "@kumu/slides-render/html";
 import { imagePixels } from "@kumu/slides-render/raster";
 import { renderCanvasImage } from "../src/canvas-api.ts";
 import { main } from "../src/cli.ts";
+import { createCanvasLive } from "../src/canvas-live.ts";
 const ROOT = join(import.meta.dir, "../../.."), CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "tag", text: "根" }, { id: "b", type: "tag", text: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
+const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
 test("Canvas の曲線・切り出し・画像の代替・危ないリンクの除去を SVG で確認できる", async () => {
   const canvas = (await compileCanvas({ ...input(), nodes: [...input().nodes, { id: "photo", type: "image", src: "https://example.com/image.png", w: 2, h: 1 }], edges: [...input().edges, { id: "ap", from: "a", to: "photo" }] })).canvas!;
   const warnings: string[] = [], svg = renderCanvasToSvg(canvas, { warnings });
   expect(svg).toMatch(/<path d="M[^\"]+C/); expect(warnings).toContain("画像を描けない: https://example.com/image.png");
-  expect(renderCanvasToSvg(canvas, { crop: "a" })).toContain(`width="${canvas.nodes[0]!.rect.w + 24}"`);
+  expect(renderCanvasToSvg(canvas, { crop: "a" })).toContain(`width="${Math.round((canvas.nodes[0]!.rect.w + 24) * 100) / 100}"`);
   expect(() => renderCanvasToSvg(canvas, { crop: "../absent" })).toThrow("id");
   const data = await renderCanvasImage(canvas, { fonts: [], format: "svg" });
   expect(new TextDecoder().decode(data.data)).toContain("<svg"); expect(data.scale).toBe(2);
-  const linked = (await compileCanvas({ ...input(), nodes: [{ id: "a", type: "text", text: "[危険](javascript:alert(1))" }], edges: [] })).canvas!;
+  const linked = (await compileCanvas({ ...input(), nodes: [{ id: "a", type: "card", text: "[危険](javascript:alert(1))" }], edges: [] })).canvas!;
   expect(renderCanvasToSvg(linked)).not.toContain('href="javascript:');
 });
 
@@ -120,7 +123,7 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         svg.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
         svg.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2 }));
         const viewport = JSON.stringify(viewer.viewport);
-        const next = await compileCanvas({...input,nodes:[...input.nodes,{id:"c",type:"tag",text:"追加"}],edges:[...input.edges,{id:"ac",from:"a",to:"c"}]});
+        const next = await compileCanvas({...input,nodes:[...input.nodes,{id:"c",type:"card",title:"追加"}],edges:[...input.edges,{id:"ac",from:"a",to:"c"}]});
         viewer.update(next.canvas);
         check(root.querySelector('[data-canvas-item="a"]') === a, "keyed DOM");
         check(JSON.stringify(viewer.viewport) === viewport, "viewport");
@@ -192,29 +195,23 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);
 
-test("単一 HTML は Canvas と画像を埋め込み、スクリプト終端をエスケープする", async () => {
+test("単一 HTML は Canvas と画像を埋め込み、書体は Google Fonts から読み、スクリプト終端をエスケープする", async () => {
   const canvas = (await compileCanvas({ ...input(), name: '</script><script>alert(1)</script>' })).canvas!;
-  const html = toCanvasHtml(canvas, { fonts: [] });
+  const html = toCanvasHtml(canvas);
   expect(html).toContain('"canvas":'); expect(html).toContain('\\u003c/script>');
   expect(html).not.toContain('<script>alert(1)</script>'); expect(html).toContain("Content-Security-Policy");
-  const shell = (page: string) => JSON.parse(/<script type="application\/json" id="kumu-data">([^]*?)<\/script>/.exec(page)![1]!).shell;
-  const text = async (bold: boolean) => toCanvasHtml((await compileCanvas({ ...input(), nodes: [{ id: "a", type: "text", text: "本文", bold }], edges: [] })).canvas!, { fonts: [] });
-  expect(shell(await text(false))).not.toBe(shell(await text(true)));
+  expect(/<style>([^<]*)<\/style>/.exec(html)![1]).not.toContain("@font-face");
+  expect(html).toContain("https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://fonts.gstatic.com;");
 });
 
-test.skipIf(!existsSync(CHROME))("Canvas serve は同じ画面にデータを送り、倍率・DOM・失敗前の図を保つ", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-serve-")), file = join(dir, "canvas.json"), serverFile = join(dir, "server.ts");
+test.skipIf(!existsSync(CHROME))("Canvas の live は同じ画面にデータを送り、倍率・DOM・失敗前の図を保つ", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-update-")), file = join(dir, "canvas.json"), serverFile = join(dir, "server.ts");
   writeFileSync(file, JSON.stringify(input()));
   const browserScript = `
     (async()=>{
       const result=document.createElement('pre');result.id='test-result';document.body.append(result);
       const check=(ok,why)=>{if(!ok)throw Error(why)};
       try {
-        if(sessionStorage.getItem('font-reloaded')) {
-          await new Promise(resolve=>setTimeout(resolve,300));
-          check((await (await fetch('/test/status')).json()).visits===2,'font change reloads exactly once');
-          result.textContent='pass';return;
-        }
         const root=document.getElementById('kumu-root'), svg=root.querySelector('svg');
         const item=root.querySelector('[data-canvas-item="a"]'), world=item.parentElement;
         svg.dispatchEvent(new WheelEvent('wheel',{deltaY:-200,ctrlKey:true,clientX:180,clientY:180,cancelable:true}));
@@ -228,8 +225,12 @@ test.skipIf(!existsSync(CHROME))("Canvas serve は同じ画面にデータを送
         await fetch('/test/break');await failed;
         check(root.querySelector('[data-canvas-item="c"]'),'last valid scene');
         check(document.body.textContent.includes('id'),'error overlay');
-        sessionStorage.setItem('font-reloaded','1');
-        await fetch('/test/font');
+        const links=document.querySelectorAll('link[data-kumu-font]').length;
+        const fontChanged=new Promise(resolve=>window.addEventListener('kumu-canvas',function on(e){if(e.detail.canvas){window.removeEventListener('kumu-canvas',on);resolve()}}));
+        await fetch('/test/font');await fontChanged;
+        check(document.querySelectorAll('link[data-kumu-font]').length>links,'font change loads the web fonts');
+        check((await (await fetch('/test/status')).json()).visits===1,'font change keeps the page');
+        result.textContent='pass';
       }catch(e){result.textContent=String(e)}
     })();`;
   writeFileSync(serverFile, `
@@ -238,18 +239,17 @@ test.skipIf(!existsSync(CHROME))("Canvas serve は同じ画面にデータを送
     import {toCanvasHtml} from ${JSON.stringify(join(ROOT, "packages/slides-render/src/html.ts"))};
     import {servePreview} from ${JSON.stringify(join(ROOT, "packages/cli/src/serve.ts"))};
     import {canvasResources} from ${JSON.stringify(join(ROOT, "packages/core/src/canvas.ts"))};
-    import {fontSignature} from ${JSON.stringify(join(ROOT, "packages/slides-render/src/webfonts.ts"))};
-    const file=${JSON.stringify(file)};let canvas,shell,visits=0;
+    const file=${JSON.stringify(file)};let canvas,visits=0;
     await servePreview({file,port:0,open:false,build:async read=>{
       read.add(file);const r=await compileCanvas(file);if(!r.canvas)throw Error(r.diagnostics.map(d=>d.message).join('\\n'));
-      canvas=r.canvas;shell=fontSignature(canvasResources(canvas));return toCanvasHtml(canvas,{fonts:[]});
-    },update:error=>error?{error}:{canvas,shell,images:{}},live:{scriptUrl:'/test.js',async handle(req,res,ctx){
+      canvas=r.canvas;return toCanvasHtml(canvas);
+    },update:error=>error?{error}:{canvas,images:{}},live:{scriptUrl:'/test.js',async handle(req,res,ctx){
       if(req.url==='/')visits++;
       if(req.url==='/test/status'){res.setHeader('content-type','application/json');res.end(JSON.stringify({visits}));return true}
       if(req.url==='/test.js'){res.writeHead(200,{'content-type':'text/javascript'});res.end(${JSON.stringify(browserScript)});return true}
       if(req.url==='/test/change'||req.url==='/test/break'||req.url==='/test/font'){
         const v=JSON.parse(readFileSync(file,'utf8'));
-        if(req.url==='/test/change'){v.nodes.push({id:'c',type:'tag',text:'追加'});v.edges.push({id:'ac',from:'a',to:'c'})}else if(req.url==='/test/font'){v.nodes[0]={id:'a',type:'text',text:'変更後',bold:false}}else delete v.nodes[0].id;
+        if(req.url==='/test/change'){v.nodes.push({id:'c',type:'card',title:'追加'});v.edges.push({id:'ac',from:'a',to:'c'})}else if(req.url==='/test/font'){v.nodes[0]={id:'a',type:'card',title:'変更後',text:'本文は通常の太さ'}}else delete v.nodes[0].id;
         writeFileSync(file,JSON.stringify(v));await ctx.rebuild();res.end('ok');return true
       }return false
     }}});
@@ -281,13 +281,13 @@ test.skipIf(!existsSync(CHROME))("Canvas serve は同じ画面にデータを送
     socket = new WebSocket(pages.find((p) => p.type === "page")!.webSocketDebuggerUrl);
     await new Promise<void>((resolve, reject) => { socket!.onopen = () => resolve(); socket!.onerror = reject; });
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Canvas serve のページが開かない")), 10_000);
+      const timer = setTimeout(() => reject(new Error("Canvas live のページが開かない")), 10_000);
       socket!.onmessage = (event) => { if (JSON.parse(String(event.data)).method === "Page.loadEventFired") { clearTimeout(timer); resolve(); } };
       socket!.send(JSON.stringify({ id: 9, method: "Page.enable" }));
       socket!.send(JSON.stringify({ id: 10, method: "Page.navigate", params: { url } }));
     });
     const result = await new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Canvas serve の画面の結果が届かない: " + stderr)), 20_000);
+      const timer = setTimeout(() => reject(new Error("Canvas live の画面の結果が届かない: " + stderr)), 20_000);
       const poll = () => socket!.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: "document.getElementById('test-result')?.textContent", returnByValue: true } }));
       socket!.onmessage = (event) => { const message = JSON.parse(String(event.data)); if (message.id === 1) { const value = message.result?.result?.value; if (value) { clearTimeout(timer); resolve(value); } else setTimeout(poll, 50); } };
       poll();
@@ -296,3 +296,130 @@ test.skipIf(!existsSync(CHROME))("Canvas serve は同じ画面にデータを送
     const response = await fetch(url!); expect(response.status).toBe(200); expect(await response.text()).toContain('"id":"c"');
   } finally { socket?.close(); chrome?.kill(); if (chrome) await chrome.exited; child.kill(); await child.exited; await log; rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);
+
+/** kumu live canvas.json を別プロセスで起動し、出した URL を返す。 */
+async function startCanvasLive(file: string) {
+  const child = Bun.spawn([process.execPath, "packages/cli/src/cli.ts", "live", file, "--port", "0", "--no-open"], { cwd: ROOT, env: process.env, stdout: "ignore", stderr: "pipe" });
+  let stderr = "";
+  const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
+  for (let i = 0; i < 400 && !/http:\/\/127\.0\.0\.1:\d+\//.test(stderr); i++) await Bun.sleep(25);
+  const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(stderr)?.[0];
+  if (!url) { child.kill(); await child.exited; await log; throw new Error("kumu live が起動しない: " + stderr); }
+  return { url, async stop() { child.kill(); await child.exited; await log; } };
+}
+const poll = (args: string[]) => {
+  const child = Bun.spawnSync([process.execPath, "packages/cli/src/cli.ts", "live-poll", ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+  if (child.exitCode !== 0) throw new Error(child.stderr.toString());
+  return JSON.parse(child.stdout.toString());
+};
+
+test("Canvas の指示は画像の描画中に原稿が変わっても、その図を組んだハッシュを保つ", async () => {
+  const canvas = (await compileCanvas(input())).canvas!;
+  let current = { canvas, baseHash: "sha256:before" }, release!: () => void, started!: () => void;
+  const rendering = new Promise<void>((resolve) => { started = resolve; });
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const live = createCanvasLive({ file: "/canvas.json", current: () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
+  const ctx = { port: 0, broadcast() {}, async rebuild() {} };
+  const server = createServer((req, res) => { void live.handle(req, res, ctx); });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  ctx.port = (server.address() as AddressInfo).port;
+  const url = `http://127.0.0.1:${ctx.port}/api/live/feedback`;
+  try {
+    const sent = fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "直して", ids: ["a"] }) });
+    await rendering;
+    current = { canvas, baseHash: "sha256:after" };
+    release();
+    expect((await sent).status).toBe(200);
+    expect((await (await fetch(url)).json()).feedback.baseHash).toBe("sha256:before");
+  } finally { release(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
+});
+
+test("Canvas の live は指示を受け付け、live-poll が画像付きで受け取り、--ack で完了にする", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-")), file = join(dir, "canvas.json"), out = join(dir, "inbox");
+  writeFileSync(file, JSON.stringify(input()));
+  await expect(main(["serve", file])).rejects.toThrow("live");
+  const srv = await startCanvasLive(file);
+  try {
+    const page = await (await fetch(srv.url)).text();
+    expect(page).toContain('<script src="/live.js">');
+    // SSE・Live API の同じオリジンと、Web フォントを画像に入れる fetch の両方を許可する
+    expect(page).toContain("connect-src 'self' https://fonts.gstatic.com;"); expect(/<style>([^<]*)<\/style>/.exec(page)![1]).not.toContain("@font-face");
+    expect(await (await fetch(srv.url + "live.js")).text()).toContain("Agent に送信");
+    const post = (body: unknown, headers: Record<string, string> = {}) => fetch(srv.url + "api/live/feedback", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    expect((await post({ prompt: "x", ids: [] }, { origin: "https://evil.example" })).status).toBe(403);
+    expect((await post({ prompt: " ", ids: [] })).status).toBe(400);
+    const unknown = await post({ prompt: "強調して", ids: ["zz"] });
+    expect(unknown.status).toBe(400); expect((await unknown.json()).error).toContain("id「zz」");
+    const queued = await (await post({ prompt: "根を強調して", ids: ["a", "a"] })).json();
+    expect(queued).toMatchObject({ status: "queued", ids: ["a"] });
+    const received = poll([srv.url, "--out", out]);
+    expect(received).toMatchObject({ type: "feedback", kind: "canvas", id: queued.id, file, prompt: "根を強調して", ids: ["a"], status: "received" });
+    expect(received.baseHash).toBe("sha256:" + new Bun.CryptoHasher("sha256").update(readFileSync(file, "utf8")).digest("hex"));
+    expect(readFileSync(received.imagePath).subarray(1, 4).toString()).toBe("PNG");
+    expect(JSON.parse(readFileSync(received.feedbackPath, "utf8")).ids).toEqual(["a"]);
+    expect(poll([srv.url, "--ack", queued.id]).status).toBe("completed");
+    expect((await (await fetch(srv.url + "api/live/feedback")).json()).feedback).toBeNull();
+    // 保存に失敗して図が残るときも、失敗した原稿のハッシュにすり替えない
+    const baseHash = received.baseHash;
+    writeFileSync(file, "{");
+    expect((await post({ prompt: "表示中の図を直して", ids: ["a"] })).status).toBe(200);
+    expect(poll([srv.url, "--out", out]).baseHash).toBe(baseHash);
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 40_000);
+
+test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象を選び、チャット欄の指示と受信状況を画面に出す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-ui-")), file = join(dir, "canvas.json");
+  writeFileSync(file, JSON.stringify(input()));
+  const srv = await startCanvasLive(file);
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "ignore" });
+  let socket: WebSocket | undefined;
+  try {
+    const portFile = join(dir, "profile/DevToolsActivePort");
+    for (let i = 0; i < 300 && !existsSync(portFile); i++) await Bun.sleep(25);
+    const port = readFileSync(portFile, "utf8").split("\n")[0];
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
+    socket = new WebSocket(pages.find((p) => p.type === "page")!.webSocketDebuggerUrl);
+    await new Promise<void>((resolve, reject) => { socket!.onopen = () => resolve(); socket!.onerror = reject; });
+    let seq = 0, loaded = () => {};
+    const replies = new Map<number, (m: { result?: { result?: { value?: unknown } } }) => void>();
+    socket.onmessage = (event) => { const m = JSON.parse(String(event.data)); if (m.method === "Page.loadEventFired") loaded(); replies.get(m.id)?.(m); replies.delete(m.id); };
+    const send = (method: string, params: object = {}) => new Promise<{ result?: { result?: { value?: unknown } } }>((resolve) => { const id = ++seq; replies.set(id, resolve); socket!.send(JSON.stringify({ id, method, params })); });
+    const evaluate = async <T>(expression: string) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.result?.value as T;
+    const until = async (expression: string, why: string) => { for (let i = 0; i < 200; i++) { if (await evaluate<boolean>(expression)) return; await Bun.sleep(50); } throw new Error(why); };
+    await send("Page.enable");
+    const load = new Promise<void>((resolve) => { loaded = resolve; });
+    await send("Page.navigate", { url: srv.url }); await load;
+    const status = `document.querySelector('form[aria-label="Agent への指示"] [role=status]').textContent`;
+    const point = await evaluate<{ x: number; y: number; hit: string | undefined }>(`(()=>{const r=document.querySelector('[data-canvas-item="a"]').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:document.elementFromPoint(x,y)?.closest('[data-canvas-item]')?.dataset.canvasItem}})()`);
+    expect(point.hit).toBe("a");
+    expect(await evaluate<boolean>(`!!document.querySelector('link[data-kumu-font^="Noto Sans JP"]')`)).toBe(true);
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: "left", clickCount: 1 });
+    expect(await evaluate<string>(`document.querySelector('[data-canvas-item="a"]').style.filter`)).toContain("drop-shadow");
+    expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] button[type=button]').textContent`)).toBe("a ×");
+    // Shift+Enter は改行、Enter は送信
+    await evaluate(`document.querySelector('form[aria-label="Agent への指示"] textarea').focus()`);
+    const key = (modifiers: number) => ["keyDown", "keyUp"].reduce((p, type) => p.then(() => send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers, ...(type === "keyDown" ? { text: "\r" } : {}) })), Promise.resolve({}));
+    const disabled = `document.querySelector('form[aria-label="Agent への指示"] button[type=submit]').disabled`;
+    expect(await evaluate<boolean>(disabled)).toBe(true);
+    await send("Input.insertText", { text: "根を" }); await key(8);
+    expect(await evaluate<boolean>(disabled)).toBe(false); await send("Input.insertText", { text: "強調して" });
+    expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] textarea').value`)).toBe("根を\n強調して");
+    await key(0);
+    await until(`${status}==='Agent の受信待ち'`, "Enter で送信されない");
+    const received = poll([srv.url, "--out", join(dir, "inbox")]);
+    expect(received).toMatchObject({ kind: "canvas", prompt: "根を\n強調して", ids: ["a"] });
+    await until(`${status}==='Agent が受信しました'`, "受信を画面に出さない");
+    poll([srv.url, "--ack", received.id]);
+    await until(`${status}==='Agent が処理を完了しました'`, "完了を画面に出さない");
+    // 消える箱の DOM がアニメーション中でも、選択は新しい図の id で外す
+    expect(await evaluate<boolean>(`(() => {
+      const canvas=JSON.parse(document.getElementById('kumu-data').textContent).canvas;
+      window.dispatchEvent(new CustomEvent('kumu-canvas',{detail:{canvas:{...canvas,nodes:canvas.nodes.filter(n=>n.id!=='a'),edges:[]}}}));
+      return !document.querySelector('form[aria-label="Agent への指示"] button[type=button]');
+    })()`)).toBe(true);
+    await send("Input.insertText", { text: "続けて" }); await key(0);
+    await until(`${status}==='Agent の受信待ち'`, "削除後に指示を送れない");
+    const next = poll([srv.url, "--out", join(dir, "inbox")]);
+    expect(next.ids).toEqual([]); poll([srv.url, "--ack", next.id]);
+  } finally { socket?.close(); chrome.kill(); await chrome.exited; await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 60_000);

@@ -410,3 +410,20 @@ test("CLI 経由の doctor は壊れた KUMU_COMPOSER でも止まらず error �
   expect(r.stdout).toContain("error");
   expect(r.stdout).toContain("composer");
 });
+
+
+test("既定のテーマフォルダは未作成でも正常で、中の不正なテーマは診断する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-default-theme-"));
+  try {
+    const { opts, home } = makeHealthyEnv(dir);
+    const themeDir = join(home, ".kumu", "theme");
+    const initial = await runDoctor(opts);
+    expect(initial.checks.find((c) => c.id === "themes")!.status).toBe("ok");
+    expect(initial.checks.find((c) => c.id === "themes")!.detail!.slidesThemeDirs).toEqual([themeDir]);
+    mkdirSync(themeDir);
+    writeFileSync(join(themeDir, "broken.json"), "{");
+    const broken = await runDoctor(opts);
+    expect(broken.checks.find((c) => c.id === "themes")!.status).toBe("error");
+    expect(broken.checks.find((c) => c.id === "themes")!.message).toContain("broken.json");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

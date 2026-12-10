@@ -123,7 +123,7 @@ test("init はテンプレート外の本文画像・表紙ロゴ・assets を�
 
 test("init は元のテンプレート内でも絶対パスや assets に依存した画像を拒否する", async () => {
   for (const assets of [false, true]) {
-    const dir = work(), base = join(dir, "tpl"), file = join(base, "doc.json"), images = join(base, "images"), out = join(dir, "out");
+    const dir = work(), base = join(dir, "tpl"), file = join(base, "doc.json"), images = join(base, "assets"), out = join(dir, "out");
     mkdirSync(images, { recursive: true }); writeFileSync(join(images, "logo.gif"), "image");
     writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
     writeFileSync(join(base, "body.md"), `![図](${assets ? "logo.gif" : join(images, "logo.gif")})`);

@@ -86,7 +86,7 @@ A page picks its layout with `pageLayout` (`page` and `blank` pages; covers and 
 
 ```json
 {"type": "page", "title": "…", "pageLayout": "image-left",
- "areas": {"image": [{"type": "image", "src": "img/photo.png", "fit": "cover"}]}}
+ "areas": {"image": [{"type": "image", "src": "assets/photo.png", "fit": "cover"}]}}
 ```
 
 Elements in an area stack from its top left like the body, and arrows can join elements in the body and in areas. On covers and dividers, area elements go under the title.
@@ -133,3 +133,5 @@ Each is a list of patterns; a page picks one with `variant` (1 is the first; wit
 | `backgroundColor` | the ground color role (default `INVERSE`) |
 
 A page's own `background` (an image over the whole page, [components.md](components.md)) can be laid over any pattern.
+
+The CLI searches `$KUMU_HOME/theme` (default `~/.kumu/theme`) for named slide themes before built-in themes. `--theme-dir`, `KUMU_THEME_DIR`, or `theme_dir` in config replaces that directory list. Store reusable images in `$KUMU_HOME/assets` and reference them as `asset:logo.png`; theme-relative image paths still resolve beside the theme file.

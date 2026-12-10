@@ -46,13 +46,13 @@ Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badge
 
 Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
 
-![sharp](../examples/gallery/images/sharp.webp)
+![sharp](../examples/gallery/previews/sharp.webp)
 
 ### `cover`
 
 The first page. [cover.json](../examples/gallery/cover.json)
 
-![cover](../examples/gallery/images/cover.webp)
+![cover](../examples/gallery/previews/cover.webp)
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page", "type": "cover",
@@ -65,7 +65,7 @@ Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker`
 
 A chapter divider. [divider.json](../examples/gallery/divider.json)
 
-![divider](../examples/gallery/images/divider.webp)
+![divider](../examples/gallery/previews/divider.webp)
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page", "type": "divider", "num": "01", "title": "部品と並べ方", "subtitle": "文字・カード・数字・表・図"}
@@ -77,7 +77,7 @@ Keys: `num` (required, a string such as `"01"`), `title` (required), `badges`, `
 
 A free page without a title, for a full-page diagram or statement. [slide.json](../examples/gallery/slide.json), on a dark ground: [dark.json](../examples/gallery/dark.json)
 
-![slide](../examples/gallery/images/slide.webp) ![dark slide](../examples/gallery/images/dark.webp)
+![slide](../examples/gallery/previews/slide.webp) ![dark slide](../examples/gallery/previews/dark.webp)
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page", "type": "blank", "backgroundColor": "INVERSE", "footer": false,
@@ -90,7 +90,7 @@ Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the fo
 
 Repeats another page and covers everything except the components you name with semi-transparent black (60% opacity), to lead the eye to them while you talk (the title, takeaway band and footer are covered too). Give the components an `id` on the base page, then write one small file per highlight. [spotlight.json](../examples/gallery/spotlight.json) covers [diagram.json](../examples/gallery/diagram.json) except `etl`, `lake` and the arrow between them, and writes a line below them. When to use it (walking through a diagram, marking sections on an agenda, emphasis): [authoring.md](authoring.md#when-to-use-spotlight-pages).
 
-![spotlight](../examples/gallery/images/spotlight.webp)
+![spotlight](../examples/gallery/previews/spotlight.webp)
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page", "type": "spotlight", "base": "03-arch.json", "focus": ["etl", "lake"],
@@ -113,7 +113,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 `badges` puts small labels at the top right of a page, in the kicker row: what the page is about (`GA`, `Beta`), who it is for (`社内向け`, `ワークショップ`), or how to handle it (`Confidential`). They describe the page itself, so they sit outside the body. An element’s `badge` follows a card or image; a `tag` occupies its own place in the body.
 [badges.json](../examples/gallery/badges.json)
 
-![badges](../examples/gallery/images/badges.webp)
+![badges](../examples/gallery/previews/badges.webp)
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page", "kicker": "新機能", "title": "取り込みの予約",
@@ -134,15 +134,15 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 
 `background` lays an image under the whole page. With a dark `overlay` (or `"tone": "dark"`), the title, body text without a `backgroundColor`, and footer turn white. [background.json](../examples/gallery/background.json)
 
-![image-left](../examples/gallery/images/image_left.webp) ![background](../examples/gallery/images/background.webp)
+![image-left](../examples/gallery/previews/image_left.webp) ![background](../examples/gallery/previews/background.webp)
 
 ```json
 {"pageLayout": "image-left",
- "areas": {"image": [{"type": "image", "src": "img/photo.png", "fit": "cover", "alt": "作業の写真"}]}}
+ "areas": {"image": [{"type": "image", "src": "assets/photo.png", "fit": "cover", "alt": "作業の写真"}]}}
 ```
 
 ```json
-{"background": {"src": "img/wide.png", "fit": "cover", "overlay": {"color": "INVERSE", "opacity": 0.9}, "tone": "dark"}}
+{"background": {"src": "assets/wide.png", "fit": "cover", "overlay": {"color": "INVERSE", "opacity": 0.9}, "tone": "dark"}}
 ```
 
 `background` keys: `src` (required; written like `image` `src`), `fit` (`cover` or `contain`), `overlay` (`{"color", "opacity"}`), `tone` (`dark` or `light`; decided from the overlay when left out). A theme can name more layouts in `pageLayouts`; `cover` and `divider` take `areas` and `background` but not `pageLayout`.
@@ -153,7 +153,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 
 Paragraphs, bullets and boxed text. [text.json](../examples/gallery/text.json)
 
-![text and label](../examples/gallery/images/text.webp)
+![text and label](../examples/gallery/previews/text.webp)
 
 ```json
 {"type": "text", "text": "- 型をそろえる\n- 重複を外す", "backgroundColor": "PANEL", "padding": 0.2}
@@ -180,11 +180,11 @@ Keys: `text` (required), `fontSize`, `color`, `bold`, `align`, `mono`, `padding`
 
 One filled label attached to a `card` or `image`, including elements inside `areas`. It follows the element through layout changes. [element_badges.json](../examples/gallery/element_badges.json)
 
-![element badges](../examples/gallery/images/element_badges.webp)
+![element badges](../examples/gallery/previews/element_badges.webp)
 
 ```json
 {"type": "card", "title": "自動化", "borderColor": "ACCENT", "badge": "推奨"}
-{"type": "image", "src": "img/after.png", "borderColor": "ACCENT", "badge": "改善後"}
+{"type": "image", "src": "assets/after.png", "borderColor": "ACCENT", "badge": "改善後"}
 ```
 
 `badge` is a string or `{"text", "backgroundColor"?}`. Text is one nonempty plain line; markup, links and line breaks stop the build. The label is 10pt bold, 0.26 in tall, with width measured from its text. Its width must fit the parent. Position, shape, font size and text color have no individual overrides.
@@ -203,9 +203,9 @@ The three label forms have different costs: page `badges` describe the whole pag
 
 A heading with text, optionally led by an icon, number or logo. The default building block. [cards.json](../examples/gallery/cards.json), centered choices: [choices.json](../examples/gallery/choices.json), corners: [corners.json](../examples/gallery/corners.json), edges: [edges.json](../examples/gallery/edges.json)
 
-![cards](../examples/gallery/images/cards.webp)
+![cards](../examples/gallery/previews/cards.webp)
 
-![choices](../examples/gallery/images/choices.webp) ![corners](../examples/gallery/images/corners.webp) ![edges](../examples/gallery/images/edges.webp)
+![choices](../examples/gallery/previews/choices.webp) ![corners](../examples/gallery/previews/corners.webp) ![edges](../examples/gallery/previews/edges.webp)
 
 ```json
 {"type": "card", "icon": "tabler:database", "title": "取り込む", "text": "届いたままの形で残す"}
@@ -223,7 +223,7 @@ One deck uses one corner radius: the theme's `cornerRadius` (in, default 0.05; `
 
 One big number with its unit and what it counts. [stat.json](../examples/gallery/stat.json)
 
-![stat](../examples/gallery/images/stat.webp)
+![stat](../examples/gallery/previews/stat.webp)
 
 ```json
 {"type": "row", "items": [
@@ -239,7 +239,7 @@ Keys: `value` (required, a string or a number), `unit` (half the size of the num
 
 A vertical list led by numbers, icons or logos. [list.json](../examples/gallery/list.json)
 
-![list](../examples/gallery/images/list.webp)
+![list](../examples/gallery/previews/list.webp)
 
 ```json
 {"type": "list", "items": ["利用者数を数える", {"title": "見出しのある項目", "text": "本文は灰色の補足になる"}, {"icon": "tabler:database", "text": "アイコンも交ぜられる"}]}
@@ -274,7 +274,7 @@ Keys: `icon` (required, such as `tabler:cloud`), `size` (in), `color`. Keep to o
 
 A comparison table. [table.json](../examples/gallery/table.json), merged cells: [table_merge.json](../examples/gallery/table_merge.json)
 
-![table and code](../examples/gallery/images/table.webp) ![merged table](../examples/gallery/images/table_merge.webp)
+![table and code](../examples/gallery/previews/table.webp) ![merged table](../examples/gallery/previews/table_merge.webp)
 
 ```json
 {"type": "table", "columnRatios": [1, 2, 2], "headerColumn": true,
@@ -310,9 +310,9 @@ A `src` file is read on every build: editing it changes the page, so the next `b
 
 Bar charts. Vertical for time, `horizontal` for rankings and long names. [bars.json](../examples/gallery/bars.json), scale and ticks: [bars_max.json](../examples/gallery/bars_max.json), series and stacks: [series.json](../examples/gallery/series.json), line and target: [combo.json](../examples/gallery/combo.json)
 
-![bars](../examples/gallery/images/bars.webp) ![bars max](../examples/gallery/images/bars_max.webp)
+![bars](../examples/gallery/previews/bars.webp) ![bars max](../examples/gallery/previews/bars_max.webp)
 
-![series](../examples/gallery/images/series.webp) ![combo](../examples/gallery/images/combo.webp)
+![series](../examples/gallery/previews/series.webp) ![combo](../examples/gallery/previews/combo.webp)
 
 ```json
 {"type": "bars", "items": [{"name": "2024", "value": 180}, {"name": "2025", "value": 120}, {"name": "2026", "value": 60, "highlight": true}], "unit": "分"}
@@ -326,7 +326,7 @@ Keys: `items` (required; each `{"name", "value"}`, or `{"name", "values": [numbe
 
 A schedule by month or quarter. [gantt.json](../examples/gallery/gantt.json), without notes, under a chart: [charts.json](../examples/gallery/charts.json)
 
-![gantt](../examples/gallery/images/gantt.webp) ![charts](../examples/gallery/images/charts.webp)
+![gantt](../examples/gallery/previews/gantt.webp) ![charts](../examples/gallery/previews/charts.webp)
 
 ```json
 {"type": "gantt", "periods": ["10 月", "11 月", "12 月", "1 月"], "today": 2.5,
@@ -360,7 +360,7 @@ Components in `columns` columns, wrapping to new rows ([dark.json](../examples/g
 
 Components placed by `x`/`y` for diagrams that `row`, `stack` and `grid` cannot express. [diagram.json](../examples/gallery/diagram.json)
 
-![diagram](../examples/gallery/images/diagram.webp)
+![diagram](../examples/gallery/previews/diagram.webp)
 
 ```json
 {"type": "frame", "h": 2.4, "items": [
@@ -382,7 +382,7 @@ Keys: `items` (required), `h` (required). Every child except `arrow` requires `x
 
 Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the arrows between them (`edges`). kumu works out the columns from the arrow directions ([flow.json](../examples/gallery/flow.json)). Use it for a flow that branches, merges or loops back. A straight chain is a `row` with `arrows: true`. Use a `frame` only for layouts that are not a left-to-right flow.
 
-![flow](../examples/gallery/images/flow.webp)
+![flow](../examples/gallery/previews/flow.webp)
 
 ```json
 {"type": "flow",
@@ -416,9 +416,9 @@ Keys: `backgroundColor`, `borderColor`, `dash`, `borderWidth` (pt), `shape` (sam
 
 A line between two components with an `id`, or between points `[x, y]` in a `frame`. Straight and bent: [arrows.json](../examples/gallery/arrows.json), numbered steps: [arrow_steps.json](../examples/gallery/arrow_steps.json), U-shaped returns: [arrow_return.json](../examples/gallery/arrow_return.json)
 
-![arrows](../examples/gallery/images/arrows.webp)
+![arrows](../examples/gallery/previews/arrows.webp)
 
-![arrow steps](../examples/gallery/images/arrow_steps.webp) ![arrow return](../examples/gallery/images/arrow_return.webp)
+![arrow steps](../examples/gallery/previews/arrow_steps.webp) ![arrow return](../examples/gallery/previews/arrow_return.webp)
 
 ```json
 {"type": "arrow", "from": "split", "to": "right", "route": "bent", "color": "ACCENT"}
@@ -433,7 +433,7 @@ Keys: `from`, `to` (required; `"id"`, `"id.side"` with side `top`/`bottom`/`left
 A picture or logo. In a body ([diagram.json](../examples/gallery/diagram.json)), in a page layout area ([image_left.json](../examples/gallery/image_left.json)), as a card or list mark (`image` key; [cards.json](../examples/gallery/cards.json), [list.json](../examples/gallery/list.json)).
 
 ```json
-{"type": "image", "src": "img/arch.png", "alt": "全体の構成図", "w": 6, "h": 3.5, "fit": "cover"}
+{"type": "image", "src": "assets/arch.png", "alt": "全体の構成図", "w": 6, "h": 3.5, "fit": "cover"}
 ```
 
 Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center), `borderColor` (optional role color; omitted means no border).

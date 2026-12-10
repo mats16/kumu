@@ -78,7 +78,8 @@ export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Ob
         return path ? resolve(dirname(config.path), s) : s;
       });
     }
-    let setting: Setting = { value: null, source: "default" };
+    const defaults = flag === "--theme-dir" ? [join(kumuHome(env), "theme")] : flag === "--assets" ? [join(kumuHome(env), "assets")] : flag === "--external" ? false : null;
+    let setting: Setting = { value: defaults, source: "default" };
     if (fromConfig !== undefined) setting = { value: fromConfig, source: "config" };
     const fromEnv = env[name];
     const explicit = flag === "--external" ? args.bools.has(flag) : args.flags.has(flag);

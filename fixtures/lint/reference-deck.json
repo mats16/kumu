@@ -2,7 +2,6 @@
  "apiVersion": "slides/v1",
  "kind": "deck",
  "name": "参照と事実の点検",
- "external": true,
  "references": {
   "S1": { "title": "記事", "category": "article", "external": false, "checkedAt": "2026-10-01", "updatedAt": "2026-10-02" },
   "S2": { "title": "公式", "category": "official", "external": true }

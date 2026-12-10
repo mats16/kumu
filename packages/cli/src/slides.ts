@@ -59,7 +59,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     lint <deck.json> [--presentation <デッキ>] [--pages 3,5] [--brief] [--external] [--no-suppress]   JSON・配置の点検と組むときの警告（規則は kumu-slides スキルの references/lint.md）。--presentation は保存したデッキに
                                                  Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる。
-                                                 --external は社外向けとして点検する（KUMU_EXTERNAL=true）。deck.json の external より優先。
+                                                 --external は社外向けとして点検する（KUMU_EXTERNAL=true）。既定は false。deck.json には書かない。
                                                  --no-suppress は deck.json・ページの suppress を無視して全件出す
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
@@ -91,8 +91,8 @@ export const USAGE = `usage: kumu <コマンド> [引数]
   括弧の環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
-    --theme-dir <フォルダ>  テーマ名を探すフォルダ（実行時のカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
-    --assets <フォルダ>  asset() で探すフォルダ（deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
+    --theme-dir <フォルダ>  テーマ名を探すフォルダ（既定 $KUMU_HOME/theme。指定時はカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
+    --assets <フォルダ>  asset() で探す素材フォルダ（既定 $KUMU_HOME/assets。指定時は deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
@@ -271,7 +271,7 @@ async function deckLint(a: Args, l: Loaded, p: Presentation, google?: Dict, font
     local = { deck: p, hashes, pageNames: l.deck.pageNames };
   }
   const located = locate(await lint(google ?? p, { copyright: loadOpts(a).copyright, metrics, warnings: l.deck.warningSources, local,
-    referenceMeta: l.deck.referenceMeta, today: today(), external: a.bools.has("--external") ? true : undefined,
+    referenceMeta: l.deck.referenceMeta, today: today(), external: a.bools.has("--external"),
     pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs, codeIds: l.deck.codeIds, specLocs: l.deck.specLocs,
     textSource: { deck: p, paragraphs: l.deck.textSources } }), l.deck);
   if (a.bools.has("--no-suppress")) return { diagnostics: located, suppressed: [] };

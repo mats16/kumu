@@ -117,16 +117,8 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
   `config.json` では `null`・空文字・空配列を書けない。書くと「使わないならキーを消す」と言って止める。環境変数の空文字は「ない」と同じ扱いなのに、ファイルの空文字を「空の値」として通すと、2 つの層で意味が変わってしまうためである。
 
-- **`external` の意味は今と同じにする。** 今の CLI は `--external` か `KUMU_EXTERNAL=true` のとき lint に `true` を渡し、それ以外は `undefined` を渡して deck.json の `external` に任せている（`slides.ts:153-155,289`、`lint.ts:862`）。設定ファイルの `false` もこれと同じく「CLI からは決めない」の意味で、deck.json の `external: true` を打ち消さない。
+- **`external` は実行時の点検設定に限定する。** `--external` > `KUMU_EXTERNAL` > config.json > false。deck.json のキーと親子間の継承は廃止する。出典の社外利用可否を示す `references.<id>.external` は維持する。
 
-| オプション | 環境変数 | config.json | lint に渡す値 |
-|---|---|---|---|
-| `--external` | なし | `false` | `true`（オプションが勝つ） |
-| なし | `false` | `true` | `undefined`（環境変数が勝つ。今の `false` の意味のまま） |
-| なし | なし | `true` | `true` |
-| なし | なし | `false` | `undefined`（deck.json の `external: true` はそのまま効く） |
-
-  `false` で deck.json の `true` を打ち消せるようにすると、今の `KUMU_EXTERNAL=false` の意味が変わる。今回は変えない。
 
 ### 4.3 形
 
@@ -180,17 +172,17 @@ JSON の弱点はコメントが書けないことである。値の意味はス
    - `resolveSettings(args, keys, env, config)` → オプション名ごとの `{ value, source }` と、キーごとの検査の誤り。`keys` はそのコマンドが受け取るオプションで、`COMMANDS[cmd]` か `DOCS_COMMANDS[cmd]` から渡す。
    - 組むコマンドは、誤りがあれば最初の 1 つを `KumuError` にして投げる。`doctor` は誤りを診断項目に変える。
    - キーとオプションの対応は `slides.ts` と `docs.ts` の `ENV` から導き、表を二重に持たない（`ENV` を 1 か所にまとめ、両方から import する）。
-2. **`packages/cli/src/slides.ts`**: `fillEnv` を `resolveSettings` に置き換え、その結果から `a.flags`・`a.bools` を埋める。`external` は §4.2 の表どおりにする。
+2. **`packages/cli/src/slides.ts`**: `fillEnv` を `resolveSettings` に置き換え、その結果から `a.flags`・`a.bools` を埋める。`external` は §4.2 の優先順位で解決する。
 3. **`packages/cli/src/docs.ts`**: `parse` で環境変数を埋めているループを、同じ関数に置き換える。
 4. **`packages/cli/src/doctor.ts`**: §4.5。`DoctorOptions` に解決結果と、設定の誤りを受け取る欄を足す。
 5. **テスト**（`packages/cli/test/`。`KUMU_HOME` を一時フォルダに向ける）。受け入れ条件:
    - 優先順位: オプション > 環境変数 > ファイル。環境変数の空文字はファイルの値を通す。
-   - `external`: §4.2 の表の 4 通り。
+   - `external`: 引数・環境変数・設定の true/false と既定値。
    - パス: cwd・deck.json・config.json がそれぞれ別のフォルダにあるとき、設定ファイルの相対パスは config.json のフォルダから解け、`--assets`・`KUMU_ASSETS` の相対パスは今までどおり deck.json のフォルダから解ける。絶対パス、組み込みの `composer` 名、`docs.logo` の `https://` URL はそのまま使う。
    - 止まり方: 知らないキーは近い名前を示す。型の誤り・`null`・空文字・空配列・配列のキーへの文字列は、JSON Pointer と直し方を示す。構文の誤りは行と字を示す。
    - 使わないコマンドは止めない: 壊れたファイルでも `pages`・`thumbnails`・`inspect` が動く。`docs.lang` の誤りでスライドの `render` が止まらない（`cli-args.test.ts:74-115` の `KUMU_COMPOSER` のテストと同じ形）。
    - `doctor`: 構文の誤り・知らないキー・型の誤りのそれぞれで、`config` の項目が `error` になり、ほかの項目も出て、終了コードが 1 になる。JSON の出力と `--brief` の両方で確かめる。値の出どころ（`flag`・`env`・`config`・`default`）が出る。
-6. **スキル**（AGENTS.md: 使い方は `skills/` だけに書く）: `kumu-slides/SKILL.md` の 46-52 行目と 93 行目、`kumu-docs/SKILL.md`、`*/references/install.md`、`kumu-slides/references/themes.md` に設定ファイルを書き足す。「同じシェルで export する」の前提は、設定ファイルでも渡せるように書き換える。スキルには渡し方ごとに何が起きるか（ファイルの値はシェルが変わっても残る、環境変数とオプションはそのシェルとその実行だけに効く、テーマの `copyright` はすべてに優先する、`external: false` は deck.json を打ち消さない）を並べ、どれを使うかは指示しない（agent-first.md）。編集後に `bun packages/cli/tools/gen_skills.ts` を実行する。
+6. **スキル**（AGENTS.md: 使い方は `skills/` だけに書く）: `kumu-slides/SKILL.md` の 46-52 行目と 93 行目、`kumu-docs/SKILL.md`、`*/references/install.md`、`kumu-slides/references/themes.md` に設定ファイルを書き足す。「同じシェルで export する」の前提は、設定ファイルでも渡せるように書き換える。スキルには渡し方ごとに何が起きるか（ファイルの値はシェルが変わっても残る、環境変数とオプションはそのシェルとその実行だけに効く、テーマの `copyright` はすべてに優先する、`external: false` は社内向けとして点検する）を並べ、どれを使うかは指示しない（agent-first.md）。編集後に `bun packages/cli/tools/gen_skills.ts` を実行する。
 7. **リリースノート**（`docs/release.md` の手順）: 新しい機能として載せる。既存の環境変数とオプションの意味は変えないので、壊れる変更はない。
 8. **確認**: `bun test`、`bunx tsc --noEmit -p .`。CLI の入口に触れるので `bun run test:node` も。
 
@@ -212,7 +204,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 - 形式は JSON にする（§3.4。次の候補は TOML）。
 - 作業場所ごとの設定ファイルは見送る（§6）。
 - 配列の値は上の層で丸ごと置き換え、連結しない（§4.2）。
-- `external: false` は「CLI からは決めない」の意味にし、deck.json の `true` を打ち消さない（§4.2。今の `KUMU_EXTERNAL=false` と同じ）。
+- `external` は CLI の実行時設定だけで解決し、既定は false。deck.json には書かない。
 
 未決の点はない。
 
@@ -222,3 +214,5 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 - doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 11 項目へ広げた。設定に由来するエラーと既存の環境変数エラーの診断を分ける。
 
 - 利用者の指定により書体キャッシュの設定は削除し、CLI は `$KUMU_HOME/cache/fonts` に固定する。`fonts`・`KUMU_FONTS`・`--fonts` は提供しない。
+
+- テーマは `$KUMU_HOME/theme`、共有素材は `$KUMU_HOME/assets` を CLI の既定探索先とする。明示値は配列全体を置き換え、ライブラリはこれらのホスト設定を読まない。入力素材と描画見本のフォルダ名を assets と previews に区別する。

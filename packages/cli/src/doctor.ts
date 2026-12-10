@@ -400,7 +400,7 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
   }
 }
 
-function checkThemes(themeDirs: string[], docsThemeFiles: string[]): DoctorCheck {
+function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefault = false): DoctorCheck {
   if (!themeDirs.length && !docsThemeFiles.length) {
     return { id: "themes", status: "ok", message: "組み込みのテーマだけ使用", detail: { slidesThemeDirs: [], docsThemeFiles: [] } };
   }
@@ -409,6 +409,7 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[]): DoctorCheck
   let slideCount = 0;
   for (const dir of themeDirs) {
     const abs = resolve(dir);
+    if (optionalDefault && !existsSync(abs)) continue;
     if (!existsSync(abs) || !statSync(abs).isDirectory()) {
       errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
       continue;
@@ -580,7 +581,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
     checkFonts(fonts),
     await checkGoogle(opts, env, home),
     await checkComposer(opts, composerValue, ver),
-    checkThemes(themeDirs, docsThemeFiles),
+    checkThemes(themeDirs, docsThemeFiles, settings.values["--theme-dir"]?.source === "default"),
     checkMermaid(which),
     checkPoppler(which),
     checkBrowser(browserValue, platform, which),

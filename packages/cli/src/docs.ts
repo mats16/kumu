@@ -60,7 +60,7 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     --copyright <文>       著作権表示（KUMU_COPYRIGHT）
     --theme-file <パス>    テーマ JSON（繰り返し可。KUMU_DOCS_THEME_FILE）
     --default-theme <名前> theme の省略値（KUMU_DOCS_DEFAULT_THEME）
-    --assets <フォルダ>    原稿の隣にない画像（繰り返し可。KUMU_ASSETS）
+    --assets <フォルダ>    原稿の隣にない素材の探索先（既定 $KUMU_HOME/assets。繰り返し可。KUMU_ASSETS）
     --logo <URL かパス>    cover.logo の省略値（KUMU_DOCS_LOGO）
     --lang <言語>          図表の題・出典の言語（KUMU_DOCS_LANG）
   終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { nodeFs } from "@kumu/core/fs-node";
@@ -41,7 +41,7 @@ test.each([
   [true, "false", false, false, "env"],
   [true, undefined, false, true, "config"],
   [false, undefined, false, false, "config"],
-] as const)("external=%s env=%s flag=%s は true だけ lint に渡す", (external, envValue, flag, expected, source) => {
+] as const)("external=%s env=%s flag=%s を設定の優先順位で解く", (external, envValue, flag, expected, source) => {
   const { env } = setup({ external });
   if (envValue) env.KUMU_EXTERNAL = envValue;
   const a = args([], flag ? ["--external"] : []), settings = resolveSettings(a, ["--external"], env);
@@ -127,24 +127,24 @@ test("doctor は flag・env・config・default の出どころを返す", () => 
 });
 
 test("cwd・deck・config が別でも assets は各入力元の基準から探す", async () => {
-  const { env, dir, home } = setup({ assets: ["images"] });
+  const { env, dir, home } = setup({ assets: ["assets"] });
   const deckDir = join(dir, "deck");
   mkdirSync(deckDir);
   for (const base of [home, deckDir]) {
-    mkdirSync(join(base, "images"));
-    writeFileSync(join(base, "images", "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
+    mkdirSync(join(base, "assets"));
+    writeFileSync(join(base, "assets", "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
   }
   const deck = join(deckDir, "deck.json");
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "設定", pages: ["page.json"] }));
   writeFileSync(join(deckDir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "画像", body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
-  for (const [explicit, childEnv] of [[false, env], [true, env], [false, { ...env, KUMU_ASSETS: "images" }]] as [boolean, NodeJS.ProcessEnv][]) {
-    const a = args(explicit ? [["--assets", ["images"]]] : []);
+  for (const [explicit, childEnv] of [[false, env], [true, env], [false, { ...env, KUMU_ASSETS: "assets" }]] as [boolean, NodeJS.ProcessEnv][]) {
+    const a = args(explicit ? [["--assets", ["assets"]]] : []);
     applySettings(a, resolveSettings(a, ["--assets"], childEnv));
     const result = await compileDeck(deck, { fs: nodeFs(), copyright: "", assetsDirs: a.flags.get("--assets") });
     expect(result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(result.scene).not.toBeNull();
     const expected = explicit || childEnv.KUMU_ASSETS ? deckDir : home;
-    expect(JSON.stringify(result.scene)).toContain(join(expected, "images", "logo.png"));
+    expect(JSON.stringify(result.scene)).toContain(join(expected, "assets", "logo.png"));
   }
 });
 
@@ -192,7 +192,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
 
 test("doctor は全設定キーを検証し、JSON と brief にすべての不正な位置を示す", () => {
   const invalid = {
-    copyright: null, company: "", theme_dir: [], assets: "images", browser: 1,
+    copyright: null, company: "", theme_dir: [], assets: "assets", browser: 1,
     composer: [], external: "false", docs: { theme_file: [], default_theme: null, logo: "", lang: false },
   };
   const { env } = setup(invalid);
@@ -220,4 +220,39 @@ test("書体の保存先は設定できず、CLI の --fonts も受け取らな�
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("--fonts");
   }
+});
+
+
+test("テーマと素材の探索先は KUMU_HOME の直下を既定とし、明示値で置き換える", () => {
+  const { env, home } = setup();
+  const keys = ["--theme-dir", "--assets", "--external"];
+  const defaults = resolveSettings(args(), keys, env);
+  expect(defaults.values).toEqual({
+    "--theme-dir": { value: [join(home, "theme")], source: "default" },
+    "--assets": { value: [join(home, "assets")], source: "default" },
+    "--external": { value: false, source: "default" },
+  });
+  for (const flag of ["--theme-dir", "--assets"]) {
+    expect(resolveSettings(args([[flag, ["custom"]]]), keys, env).values[flag]!.value).toEqual(["custom"]);
+  }
+});
+
+test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フォルダを使う", () => {
+  const { env, home, dir } = setup();
+  mkdirSync(join(home, "theme")); mkdirSync(join(home, "assets"));
+  writeFileSync(join(home, "theme", "brand.json"), readFileSync("packages/slides-core/themes/navy.json", "utf8"));
+  writeFileSync(join(home, "assets", "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
+  const deck = join(dir, "deck.json");
+  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "既定", theme_name: "brand", pages: ["p.json"] }));
+  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "素材", body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
+  cpSync("tmp/fonts", join(home, "cache/fonts"), { recursive: true });
+  const slide = cli(["requests", deck], env);
+  expect(slide.status, slide.stderr).toBe(0);
+  expect(JSON.parse(slide.stdout).some((r: { createImage?: unknown }) => r.createImage)).toBe(true);
+  const doc = join(dir, "doc.json");
+  writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "素材", body: ["body.md"] }));
+  writeFileSync(join(dir, "body.md"), "# 素材\n\n![ロゴ](logo.png)\n");
+  const docs = cli(["lint", doc], env);
+  expect(docs.status).not.toBe(2);
+  expect(docs.stderr).not.toContain("assets にない");
 });

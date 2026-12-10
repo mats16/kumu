@@ -89,7 +89,7 @@ import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
 const files = {
   "deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "例", theme: { colors: { ACCENT: "E4002B" } }, pages: ["01-cover.json"] }),
   "01-cover.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", kicker: "勉強会", title: "データ基盤の見直し" }),
-  "img/logo.png": logoBytes, // Uint8Array
+  "assets/logo.png": logoBytes, // Uint8Array
 };
 const c = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files });
 if (!c.scene) {
@@ -118,7 +118,7 @@ Every image, icons included, is drawn through `resolveImage`. Without it, or whe
 ```js
 import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
 
-const urls = { "/img/logo.png": "/assets/logo.png" };
+const urls = { "/assets/logo.png": "/assets/logo.png" };
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : urls[ref] ?? null) });
 mountViewer(document.getElementById("deck"), scene, { renderer });
 ```

@@ -16,7 +16,7 @@ export type ReferenceRule = "internal-source" | "unbacked-number" | "missing-fac
 export type ReferenceFinding = { rule: ReferenceRule; message: string };
 const summary = (ids: string[]) => ids.slice(0, 5).join("・") + (ids.length > 5 ? ` ほか ${ids.length - 5} 件` : "");
 export function lintReferences(meta: PageReferenceMeta, text: string, o: { external?: boolean; today?: string } = {}): ReferenceFinding[] {
-  const out: ReferenceFinding[] = [], { scope, refs } = meta, facts = scope.facts ?? {}, external = o.external ?? scope.external;
+  const out: ReferenceFinding[] = [], { scope, refs } = meta, facts = scope.facts ?? {}, external = o.external ?? false;
   const hit = (rule: ReferenceRule, ids: string[], fix: string) => { if (ids.length) out.push({ rule, message: `${summary(ids)}。${fix}` }); };
   const internal = refs.filter((r) => !r.hidden && external && scope.references[r.id]!.external !== true);
   if (internal.length) out.push({ rule: "internal-source", message: internal.map((r) => `${r.id}（${scope.references[r.id]!.external === false ? "社外不可" : "社外可否（external）が未指定"}）`).join("・") + "。社外可の出典に替えるか hidden: true で非表示にする" });

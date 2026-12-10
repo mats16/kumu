@@ -48,8 +48,6 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 {
   "copyright": "© 2026 Example, Inc. All rights reserved.",
   "company": "Example, Inc.",
-  "theme_dir": ["./themes"],
-  "assets": ["./assets"],
   "browser": "./bin/chrome",
   "composer": "sharp",
   "external": true,
@@ -64,7 +62,7 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 
 All keys are optional. `theme_dir`, `assets` and `docs.theme_file` are nonempty arrays of nonempty strings; `external` is a boolean; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
-`copyright` and `assets` are shared; `company`, `theme_dir`, `browser`, `composer` and `external` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `external: false`, like `KUMU_EXTERNAL=false`, defers to deck.json and does not cancel its `external: true`.
+`copyright` and `assets` are shared; `company`, `theme_dir`, `browser`, `composer` and `external` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `external` controls only `kumu lint`: true checks all pages, including nested decks, as external-facing; false or omission uses internal-facing checks. Precedence is `--external` > `KUMU_EXTERNAL` > config > false. deck.json does not accept `external`; per-source `references.<id>.external` still records whether a source may be shared.
 
 Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
 
@@ -78,3 +76,5 @@ Unknown keys and malformed JSON stop commands that read settings. Each command v
 - `--execute-composer` opts into loading the configured custom composer and validating its exports. This executes module code, including top-level side effects. `--online` alone does not enable composer execution.
 
 - The `skills` diagnostic reports protected skill names in each target. Its remedy lists the affected absolute paths to move aside and preserve (move a symlink itself, not its target) before running the scope-specific install command. Unmodified managed copies only need the install command.
+
+The default slide theme search directory is `$KUMU_HOME/theme`, and the default shared asset search directory for Slides and Docs is `$KUMU_HOME/assets` (default root `~/.kumu`). They may be absent until you add files. A supplied flag, environment variable, or config array replaces the default search list. Theme files are `<name>.json`; the built-in themes remain available. Assets are reusable input files such as logos and diagrams. Slides resolve `asset:logo.png` from the asset search list; Docs first try the path beside the Markdown or manifest, then the asset search list. Local input folders in examples are named `assets`; rendered gallery pictures are `previews`, while downloaded Google page images remain output images. These user files live outside `cache/` and are not removed when clearing caches. Library callers pass explicit search directories and do not read these CLI defaults.

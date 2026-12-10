@@ -4,7 +4,7 @@
   {"type": "row", "arrows": true, "items": [
     {"type": "card", "icon": "tabler:database", "title": "取り込む", "text": "届いたままの形で残す"},
     {"type": "card", "num": 2, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"},
-    {"type": "card", "image": "img/logo.png", "title": "ロゴ", "text": "image に画像を置く", "align": "center"}]},
+    {"type": "card", "image": "assets/logo.png", "title": "ロゴ", "text": "image に画像を置く", "align": "center"}]},
   {"type": "row", "items": [
     {"type": "card", "title": "今", "items": [{"title": "取り込み", "text": "手で回す"}, {"title": "確かめ", "text": "目で見る"}], "itemPitch": 0.5, "borderColor": "RULE"},
     {"type": "card", "title": "これから", "items": [{"title": "取り込み", "text": "毎日の定時に回す"}, {"title": "確かめ", "text": "lint と画像で見る"}], "itemPitch": 0.5},

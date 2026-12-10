@@ -6,8 +6,8 @@
     {
       "type": "row",
       "items": [
-        {"type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/wide.png", "h": 4, "badge": "横長"},
-        {"type": "image", "src": "../../skills/kumu-slides/examples/gallery/img/tall.png", "h": 4, "badge": "縦長"}
+        {"type": "image", "src": "../../skills/kumu-slides/examples/gallery/assets/wide.png", "h": 4, "badge": "横長"},
+        {"type": "image", "src": "../../skills/kumu-slides/examples/gallery/assets/tall.png", "h": 4, "badge": "縦長"}
       ]
     }
   ]

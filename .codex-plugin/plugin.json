@@ -1,0 +1,18 @@
+{
+  "name": "kumu",
+  "description": "Skills for kumu: write slides as JSON and documents as Markdown, check them locally, and build them in Google Slides and Google Docs. The kumu CLI is installed separately.",
+  "author": { "name": "mats16", "url": "https://github.com/mats16" },
+  "homepage": "https://github.com/mats16/kumu",
+  "repository": "https://github.com/mats16/kumu",
+  "license": "MIT",
+  "keywords": ["slides", "google-slides", "google-docs", "presentation", "documents"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "kumu",
+    "shortDescription": "Slides and documents from JSON and Markdown",
+    "developerName": "mats16",
+    "category": "Productivity",
+    "capabilities": ["Instructions"],
+    "websiteURL": "https://github.com/mats16/kumu"
+  }
+}

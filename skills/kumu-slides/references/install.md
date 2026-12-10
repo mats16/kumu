@@ -40,6 +40,19 @@ The command downloads to a private temporary file, runs it only after curl succe
 - `kumu skills --out <folder>`: writes the skills directly under `<folder>` (cannot be combined with `--agent` or `--scope`).
 - `kumu skills --dry-run`: prints the planned target directories and statuses (`installed` / `updated` / `unchanged`) as JSON without writing files.
 
+## Installing skills as a plugin
+
+The same skills install as a plugin, without `kumu skills`. A plugin carries the skills only, not the CLI: install the CLI as above.
+
+| Agent | Install | Skills follow |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu` | the default branch of the repository |
+| Codex | `codex plugin marketplace add mats16/kumu && codex plugin add kumu@kumu` | the default branch of the repository |
+| pi | `pi install npm:@mats16/kumu` | the npm version. Its `kumu` command stays inside pi's package folder and is not on PATH |
+
+- Plugin skills carry no `.kumu-skill.json` stamp, and `kumu doctor` checks only skill folders, so it may report the skills as missing for an agent that has the plugin. Running `kumu skills` for that agent then loads each skill twice.
+- The plugin's skills and the installed CLI can be different versions. `kumu schema --brief` prints the keys of the installed CLI.
+
 ## User settings
 
 The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missing file has no effect. Flags override nonempty environment variables, which override this file, which overrides defaults. `docs.theme_file` is replaced as a whole. Resource search directories follow the additive order below. Files persist across shells; environment variables affect their process and child processes; flags affect one invocation. The library does not read this file. No project configuration is searched.

@@ -48,6 +48,14 @@ PyPI の wheel は macOS arm64・Linux x64・arm64（glibc）向け。rc は Tes
 
 kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・公開の手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
 
+スキルはプラグインとしても入れられる。プラグインが運ぶのはスキルだけで、`kumu --version` が通らなければ、エージェントがスキルのセットアップに従って CLI を入れる。
+
+```sh
+claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code（セッションの中では /plugin install kumu --marketplace mats16/kumu）
+codex plugin marketplace add mats16/kumu && codex plugin add kumu@kumu         # Codex
+pi install npm:@mats16/kumu                                                    # pi（npm のパッケージ。中の kumu コマンドは pi の中に置かれ、PATH には入らない）
+```
+
 | スキル | 使うとき |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |

@@ -46,6 +46,8 @@ const license = writeLicenses(join(out, "THIRD_PARTY_LICENSES.md")).get("")!;
 cpSync(join(root, "README.md"), join(out, "README.md"));
 cpSync(join(root, "README.ja.md"), join(out, "README.ja.md"));
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
+// pi は npm のパッケージからスキルを読む（pi install npm:@mats16/kumu）。git のままでは pi が workspace: の依存を npm で入れられない
+cpSync(join(root, "skills"), join(out, "skills"), { recursive: true });
 const entry = (n: string, types: string) => ({ types: `./types/${types}`, default: `./${n}.js` });
 const { private: _, dependencies: __, bin: ___, exports: ____, imports: _____, ...meta } = pkg;
 writeFileSync(join(out, "package.json"), JSON.stringify({
@@ -53,6 +55,8 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   name: "@mats16/kumu", // npm が kumu を既存のパッケージと似すぎるとして拒んだ（v0.2.0）。CLI のコマンド名は kumu のまま
   license,
   engines: { node: ">=24" },
+  keywords: ["pi-package"],
+  pi: { skills: ["./skills"] },
   bin: { "kumu": "./cli.js", "kumu-docs": "./docs-bin.js" },
   types: "./types/cli/src/index.d.ts",
   exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./package.json": "./package.json" },

@@ -48,6 +48,14 @@ The PyPI wheels are for macOS arm64 and Linux x64 and arm64 (glibc). Release can
 
 kumu is used mainly by AI agents (such as Claude Code). How to write, check and publish is in the skills you install in the agent; people can read them too. Run `kumu skills` to install the bundled skills into detected coding agents (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`), and `kumu doctor --brief` to diagnose the environment (skills, fonts, Google auth, composer, themes, npx, poppler, Chrome).
 
+The skills also install as a plugin. A plugin carries the skills only; when `kumu --version` fails, the agent installs the CLI as the skill's setup says.
+
+```sh
+claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code (in a session: /plugin install kumu --marketplace mats16/kumu)
+codex plugin marketplace add mats16/kumu && codex plugin add kumu@kumu         # Codex
+pi install npm:@mats16/kumu                                                    # pi (the npm package; its kumu command stays inside pi and is not put on PATH)
+```
+
 | Skill | Use it to |
 |---|---|
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |

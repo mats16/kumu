@@ -29,6 +29,8 @@ test.each([
   [["unknown"], "知らないコマンド: unknown"],
   [["rendr", "deck.json"], "知らないコマンド: rendr（render のことなら、そう書く）"],
   [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
+  [["facts", "deck.json"], "知らないコマンド: facts（fact-dump のことなら、そう書く）"],
+  [["fact-search", "unity"], "fact-search の引数が足りない:\n    fact-search <語> <フォルダ|台帳>…"],
   [["build", "pid"], "build の引数が足りない:\n    build <デッキ> <deck.json>"],
   [["new", "folder", "deck"], "new の引数が足りない"],
   [["inspect", "pid"], "inspect は書き出すフォルダを --out <フォルダ> で渡す（例: --out src"],

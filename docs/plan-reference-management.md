@@ -314,3 +314,12 @@ GitHub issue [#129](https://github.com/mats16/kumu/issues/129) の「1. デッ�
   - 出典と事実の `authorNotes` はやめ、出典は `note`（文字列 1 つ）、事実は `basis.note`（根拠をどう読んだか: 箇所・計算式）にした。ページの `authorNotes` は `speakerNotes` との対比の名前で、台帳には合わない。
   - 事実の `sources` と `derivedFrom` は `basis.refs`（出典 ID だけ）にまとめた。事実が事実を根拠にする形をなくしたので、`factClosure` と循環の検出も消え、事実の点検の範囲はページの `factIds` そのものになった。計算の事実は、元の値が頼る出典を `refs` に直接並べ、計算を `basis.note` に書く。失うもの: 元の事実が未確認のまま計算の事実だけ確認済みにしても気づけない。ページが計算の事実だけを `factIds` に書くと元の事実の点検が届かない（両方書けば補える）。実データ（`~/Documents` の構成案 400 本・事実の行 8,252 件）で事実だけを根拠にする行は 218 件（2.6%）、出典と事実の両方は 5 件だった。名前を `source` にしないのは、ページの `source`（出典行）と別の意味になるため。
   - 前の形のキー（`external`・`authorNotes`・`sources`・`derivedFrom`・`url`）を今の名前へ案内する対応は置かない（1.0 までは後方互換を持たない）。ほかの知らないキーと同じく、書けるキーの一覧を出して止まる。
+
+## ワークスペースの台帳を探す（2026-12-11）
+
+- ai-desktools が `references_index.md` をやめ、前に使った出典を `grep` で探すと、同じ出典が台帳の数だけ別々に当たる・1 件の値が複数行に割れる・古い記録が先に出る・同じ文書の別の URL がまとまらない、の 4 点で困る。そこで `kumu fact-search <語> <フォルダ|台帳>…` を足した。上の「ワークスペース全体の索引は ai-desktools に残る」は、索引のファイルを書かず、その場で出すこの形に置き換わる。
+- 名前はユーザーと決めた（2026-12-11）。OSS の `gh search`・`npm search`・`cargo search`・`qmd search`・`bd search` に合わせて語を位置引数にした。`search` だけにしないのは、台帳しか探さないのに「フォルダに語がない」と読み違えるため。`references` はスキルの `references/` フォルダと紛れる。
+- 同時に `kumu facts` を `kumu fact-dump` に改名した（別名は置かない）。`facts` だけでは「事実の一覧」と読め、ページの JSON まで判定せずに書き出すことが伝わらない。`facts` と `facts-search` を並べると親子のコマンドに見える（`live` と `live-poll` のように）。`fact-check` は「kumu が真偽を判定した」と読まれ、`facts-sheet` は表計算に見え、`fact-export` は kumu-docs の `export` と、`fact-inventory` は上の「台帳の棚卸し」（`kumu lint references.json`）とぶつかる。dump は `pg_dump` のように「加工も判定もせず中身を全部出す」の意味で通じる。コードの名前も `factDump`（`fact-dump.ts`）にそろえた。v0.5.3 の `kumu facts` を使う手順（ai-desktools の照合の子のプロンプト）は書き換えが要るので、リリースノートに書く。
+- 台帳をまたぐ出典の集約は `scheme://…` 形式の URL だけに限り、`ref/nonpublic-source` と同じ `sameLink` で決める（Google の文書はファイルの ID、ほかは `#…` と末尾の `/` を除く）。相対パスや会話のメモ（`Interview: weekly sync` のように URL と解釈できるものも）は別の台帳で同じ文字列でも別の出典になりうるので、同じ台帳内だけでまとめる。場所のない出典は題が同じでもまとめない。
+- 読めない台帳は飛ばして末尾に出し、探すこと自体は止めない。古い台帳が 1 つ壊れているだけでワークスペース全体を探せなくなるのを避けつつ、黙って落として「前に使っていない」と読み違えるのも避ける。
+- ページや文書の本文は探さない。本文は `grep` で足り、台帳だけが「1 件を 1 行にまとめる」の要る構造を持つ。

@@ -3,7 +3,7 @@ import { linkOf, type PageReferenceMeta, type Fact, type ReferenceScope } from "
 import { NUM_ALL } from "./textlint.ts";
 
 // 同じ出典へのリンクか。Google の文書は /edit・/view・#slide= が違ってもファイルの ID で、ほかは #… と末尾の / を除いて比べる
-const sameLink = (u: string) => {
+export const sameLink = (u: string) => {
   try {
     const url = new URL(u);
     const id = ["docs.google.com", "drive.google.com"].includes(url.hostname)

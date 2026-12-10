@@ -2,6 +2,8 @@
 
 ## 次回のリリースノート
 
+- 非互換: `kumu facts` を `kumu fact-dump` に改名した。旧名の別名は置かない。台帳をフォルダから検索する `kumu fact-search` も追加した。使い方は [fact ledgers](../skills/kumu-slides/references/authoring.md#checking-facts-against-sources-kumu-fact-dump) を参照。ページハッシュと appProperties のキーは変わらない。
+
 - 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値は 0.1 in（7.2 pt）。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わるため、build が進むと該当ページを 1 度組み直し、そのページのコメントは付け先を失う。通常の build は未解決コメントや手動編集を検出すると置き換える前に停止する。appProperties のキーは変わらない。
 - CLI のユーザー設定ファイル `$KUMU_HOME/config.json`（既定 `~/.kumu/config.json`）を追加した。優先順位は引数・環境変数・設定ファイル・既定値。doctor は設定の誤りと値の出どころを診断する。使い方は [user settings](../skills/kumu-slides/references/install.md#user-settings)。ライブラリ・ページハッシュ・appProperties のキーは変わらない。
 

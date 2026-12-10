@@ -11,7 +11,7 @@
 ビルド設定は、今はコマンドのオプションと環境変数で渡している（`packages/cli/src/slides.ts:109` と `packages/cli/src/docs.ts:70` の `ENV`）。この渡し方には、次の問題がある。
 
 - **エージェントのシェルでは環境変数が残らないことがある。** 呼び出しごとにシェルが新しくなると `KUMU_COPYRIGHT` や `KUMU_COMPANY` が消え、著作権表示が空のデッキや、表紙に会社名のないデッキを、そうと気づかないまま組んでしまう（スキルの `kumu-slides/SKILL.md` は「同じシェルで export する」ことを前提に書かれている）。
-- **値が 11 個あり、環境変数で持つには多い。** シェルの起動ファイルに書くと、kumu の設定がほかの設定に混ざって見つけにくくなる。
+- **値が 9 個あり、環境変数で持つには多い。** シェルの起動ファイルに書くと、kumu の設定がほかの設定に混ざって見つけにくくなる。
 - **何がどこから来たかを確かめにくい。** `kumu doctor` は環境変数を一部しか見ていない。
 
 [plan-kumu-home.md](plan-kumu-home.md) の §3.2 で、`~/.kumu` の直下（`cache/` と `state/` の外）に将来、設定ファイルを置くことにしてある。本計画はその設定ファイルを決める。
@@ -24,8 +24,6 @@
 |---|---|---|---|
 | `copyright` | `--copyright` | `KUMU_COPYRIGHT` | スライドと文書 |
 | `company` | `--company` | `KUMU_COMPANY` | スライド |
-| `theme_dir`（配列） | `--theme-dir` | `KUMU_THEME_DIR` | スライド |
-| `assets`（配列） | `--assets` | `KUMU_ASSETS` | スライドと文書 |
 | `browser` | `--browser` | `KUMU_BROWSER` | スライド（`compare`・`doctor`） |
 | `composer` | `--composer` | `KUMU_COMPOSER` | スライド |
 | `external`（真偽値） | `--external` | `KUMU_EXTERNAL` | スライドの `lint` |
@@ -40,6 +38,7 @@
 
 | 値 | 理由 |
 |---|---|
+| `theme_dir`・`assets` | 永続探索先は KUMU_HOME からの相対パスに固定する。引数と環境変数で一時的な探索先を追加する |
 | `KUMU_HOME` | 設定ファイルの置き場所そのもの |
 | `GOOGLE_APPLICATION_CREDENTIALS`・`GOOGLE_CLOUD_QUOTA_PROJECT`・`GOOGLE_OAUTH_ACCESS_TOKEN` | gcloud と Google の慣例どおり環境変数に任せる。認証情報を kumu のファイルに写させない |
 | `KUMU_INSTALL_DIR`・`KUMU_VERSION` | インストールスクリプトだけが読む値 |
@@ -105,7 +104,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 コマンドのオプション > 環境変数 > `config.json` > 既定値
 
-- **値を持つ層のうち、いちばん上の層の値を使う。** 配列（`theme_dir` など）も丸ごと置き換え、連結はしない（連結すると、どのフォルダから引いたかが読みにくくなる）。
+- **値を持つ層のうち、いちばん上の層の値を使う。** 配列の `docs.theme_file` も丸ごと置き換える。探索先の `--theme-dir`・`--assets` はこの優先順位とは別に、引数 → 環境変数 → `$KUMU_HOME/theme`・`$KUMU_HOME/assets` の固定先の順で連結する。最初に見つかったファイルを使い、テーマの組み込み名は最後に探す。この 2 つは config.json では指定できない。
 - **テーマ JSON の `copyright`・`company` は今までどおり、すべての層に優先する**（`kumu-slides/SKILL.md`）。
 - **層が「値を持つ」とは:**
 
@@ -126,7 +125,6 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 {
   "copyright": "© 2026 Example, Inc. All rights reserved.",
   "company": "Example, Inc.",
-  "theme_dir": ["./themes"],
   "composer": "sharp",
   "external": true,
   "docs": { "default_theme": "navy", "lang": "ja", "logo": "https://example.com/logo.png" }
@@ -137,11 +135,11 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 | キー | 解かないもの |
 |---|---|
-| `theme_dir`・`assets`・`browser`・`docs.theme_file` | — |
+| `browser`・`docs.theme_file` | — |
 | `composer` | 組み込みの名前（`composerModulePath` が `null` を返すもの。`sharp` など） |
 | `docs.logo` | `http://`・`https://` の URL（`docs-core/src/doc.ts:76` の `URLISH` と同じ判定。`cover` が URL とパスを分けて扱っている） |
 
-- 配列のキー（`theme_dir`・`assets`・`docs.theme_file`）には配列だけを渡せる。文字列を渡すと「配列で書く（例: `"theme_dir": ["./themes"]`）」と言って止める。
+- 配列のキー（`docs.theme_file`）には配列だけを渡せる。文字列を渡すと「配列で書く（例: `"theme_file": ["./themes/doc.json"]`）」と言って止める。
 - `external` は真偽値だけを渡せる。
 
 ### 4.4 検査と誤り（agent-first.md）
@@ -150,7 +148,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 1. **ファイル全体の検査**（ファイルを読むコマンドなら毎回行う）: JSON の構文、知らないキー、`docs` がオブジェクトであること。
    - 構文の誤りは、`parseJson` の行と字にファイルのパスを添えて止める。
-   - 知らないキーは、`nearKey` でいちばん近いキーを示して止める（`"theme-dir"` なら `theme_dir`、環境変数の名前 `KUMU_COPYRIGHT` なら `copyright`）。ファイルのどのキーを書き損じたかは分からないので、ファイルを読むコマンドはすべて止める。
+   - 知らないキーは、`nearKey` でいちばん近いキーを示して止める（`"theme-file"` なら `theme_file`、環境変数の名前 `KUMU_COPYRIGHT` なら `copyright`）。ファイルのどのキーを書き損じたかは分からないので、ファイルを読むコマンドはすべて止める。
 2. **キーごとの検査**（そのコマンドが受け取るキーだけ）: 型、`null`・空の値、パスの解決。上の層で上書きされていても、受け取るキーは検査する。上書きで隠れた誤りが、上書きをやめたときに初めて出てくることがないようにするため。
 
 使わないコマンドは止めない。`pages`・`thumbnails`・`inspect`・`skills`・`update` はファイルを開かない。`docs.lang` が壊れていても、スライドの `render` は止めない。
@@ -163,7 +161,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 - `doctor` も今は `fillEnv` の後に呼ばれる（`slides.ts:421,432`）。このまま設定ファイルの誤りで止めると、壊れた設定を診断として見せられない。そこで `doctor` だけは、設定の読み込み・構文・検査の誤りを止めずに `config` の診断項目（`status: "error"`、直し方付き）にして、残りの点検を続ける。値の読めたキーはそのまま使い、読めなかったキーは無いものとして扱う。
 - 終了コードは診断の決まりどおり 1 にする（`slides.ts:443`。組むコマンドの 2 とは分ける）。
-- 値の出どころを出すには、`a.flags` に値だけを詰めた後では、オプション・環境変数・ファイルのどれから来たかが分からない。そこで解決の結果を `{ value, source: "flag" | "env" | "config" | "default" }` で持ち、`runDoctor` に渡す。今 `env` を直接見ている値（`doctor.ts:553-557`。`theme_dir`・`docs.theme_file`・`composer`・`browser`）も、同じ解決結果から取る。
+- 値の出どころを出すには、`a.flags` に値だけを詰めた後では、オプション・環境変数・ファイルのどれから来たかが分からない。そこで解決の結果を `{ value, source: "flag" | "env" | "config" | "default" }` で持つ。追加探索先の source は value の各パスに対応する配列で保持し、brief では `+` で連結する。`runDoctor` 自身がこの結果を解決する。今 `env` を直接見ている値（`doctor.ts:553-557`。テーマ探索先・`docs.theme_file`・`composer`・`browser`）も、同じ解決結果から取る。
 
 ## 5. 実装
 
@@ -183,7 +181,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
    - 使わないコマンドは止めない: 壊れたファイルでも `pages`・`thumbnails`・`inspect` が動く。`docs.lang` の誤りでスライドの `render` が止まらない（`cli-args.test.ts:74-115` の `KUMU_COMPOSER` のテストと同じ形）。
    - `doctor`: 構文の誤り・知らないキー・型の誤りのそれぞれで、`config` の項目が `error` になり、ほかの項目も出て、終了コードが 1 になる。JSON の出力と `--brief` の両方で確かめる。値の出どころ（`flag`・`env`・`config`・`default`）が出る。
 6. **スキル**（AGENTS.md: 使い方は `skills/` だけに書く）: `kumu-slides/SKILL.md` の 46-52 行目と 93 行目、`kumu-docs/SKILL.md`、`*/references/install.md`、`kumu-slides/references/themes.md` に設定ファイルを書き足す。「同じシェルで export する」の前提は、設定ファイルでも渡せるように書き換える。スキルには渡し方ごとに何が起きるか（ファイルの値はシェルが変わっても残る、環境変数とオプションはそのシェルとその実行だけに効く、テーマの `copyright` はすべてに優先する、`external: false` は社内向けとして点検する）を並べ、どれを使うかは指示しない（agent-first.md）。編集後に `bun packages/cli/tools/gen_skills.ts` を実行する。
-7. **リリースノート**（`docs/release.md` の手順）: 新しい機能として載せる。既存の環境変数とオプションの意味は変えないので、壊れる変更はない。
+7. **リリースノート**（`docs/release.md` の手順）: 新しい機能として載せる。探索先は置き換えから追加へ変わり、config.json の `theme_dir`・`assets` は未知キーとして拒否する（非互換変更）。
 8. **確認**: `bun test`、`bunx tsc --noEmit -p .`。CLI の入口に触れるので `bun run test:node` も。
 
 `fixtures/` の期待値とページのハッシュは変わらない。組む値の渡し方が増えるだけで、値そのものは変わらないためである。
@@ -194,7 +192,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 |---|---|---|
 | 作業場所ごとの設定ファイル（cwd から上へ探す `kumu.json`） | `composer` は `.ts` のモジュールを実行するため、取ってきたリポジトリの中の設定で任意のコードが動く（direnv の「許可するまで読まない」のような仕組みが要る）。会社ごとの固定の値は、すでにテーマの `copyright`・`company` で持てる | 顧客ごとに作業場所を分ける運用で、`KUMU_HOME` の切り替えでは足りないと分かったとき |
 | `kumu config set` などの書き込みコマンド | エージェントは JSON をツールで直接書ける | 手で書いた誤りが多いと分かったとき |
-| `config.json` の JSON スキーマの公開 | 値が 11 個で、キーは環境変数と 1 対 1 | エディターの補完を求められたとき |
+| `config.json` の JSON スキーマの公開 | 値が 9 個で、キーは環境変数と 1 対 1 | エディターの補完を求められたとき |
 | `KUMU_CONFIG`（設定ファイルのパスを変える環境変数） | `KUMU_HOME` で足りる | — |
 
 ## 7. 推奨案と未決の点
@@ -203,7 +201,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 - 形式は JSON にする（§3.4。次の候補は TOML）。
 - 作業場所ごとの設定ファイルは見送る（§6）。
-- 配列の値は上の層で丸ごと置き換え、連結しない（§4.2）。
+- `docs.theme_file` は上の層で丸ごと置き換える。テーマ・素材の探索先は追加する（§4.2）。
 - `external` は CLI の実行時設定だけで解決し、既定は false。deck.json には書かない。
 
 未決の点はない。
@@ -211,8 +209,8 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 ## PR レビューで補った境界
 
 - `init` のテンプレート複製では、設定ファイル・環境変数・引数の既定ロゴを読み込みと複製先検証の両方から除く。既定ロゴは後のビルドで補い、テンプレートに明示された画像の閉包検査は維持する。
-- doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 11 項目へ広げた。設定に由来するエラーと既存の環境変数エラーの診断を分ける。
+- doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 9 項目へ広げた。設定に由来するエラーと既存の環境変数エラーの診断を分ける。
 
 - 利用者の指定により書体キャッシュの設定は削除し、CLI は `$KUMU_HOME/cache/fonts` に固定する。`fonts`・`KUMU_FONTS`・`--fonts` は提供しない。
 
-- テーマは `$KUMU_HOME/theme`、共有素材は `$KUMU_HOME/assets` を CLI の既定探索先とする。明示値は配列全体を置き換え、ライブラリはこれらのホスト設定を読まない。入力素材と描画見本のフォルダ名を assets と previews に区別する。
+- テーマは `$KUMU_HOME/theme`、共有素材は `$KUMU_HOME/assets` を CLI の既定探索先とする。引数と環境変数の探索先を固定先の前に追加する。config.json からは指定できず、ライブラリはこれらのホスト設定を読まない。入力素材と描画見本のフォルダ名を assets と previews に区別する。

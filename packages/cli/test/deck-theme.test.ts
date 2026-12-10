@@ -118,6 +118,7 @@ test("KUMU_THEME_DIR は区切り文字で並べ、CLI 引数と先頭のフォ�
   process.env.KUMU_THEME_DIR = [relative(process.cwd(), second), join(dir, "missing")].join(delimiter);
   expect(JSON.stringify(await cli(["requests", file]))).toContain("second-theme");
   expect(JSON.stringify(await cli(["requests", file, "--theme-dir", relative(process.cwd(), first)]))).toContain("first-theme");
+  expect(JSON.stringify(await cli(["requests", file, "--theme-dir", folder]))).toContain("second-theme");
   expect(JSON.stringify(await cli(["requests", file, "--theme-dir", second, "--theme-dir", first]))).toContain("second-theme");
   process.env.KUMU_THEME_DIR = join(dir, "missing");
   expect(Array.isArray(await cli(["requests", file]))).toBe(true);

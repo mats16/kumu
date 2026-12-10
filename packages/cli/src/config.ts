@@ -14,11 +14,13 @@ const ENV: Readonly<Record<string, string>> = {
   "--composer": "KUMU_COMPOSER", "--external": "KUMU_EXTERNAL", "--theme-file": "KUMU_DOCS_THEME_FILE",
   "--default-theme": "KUMU_DOCS_DEFAULT_THEME", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG",
 };
-const MANY = new Set(["--theme-dir", "--assets", "--theme-file"]);
-const PATHS = new Set(["--theme-dir", "--assets", "--browser", "--theme-file", "--logo"]);
+const ADDITIVE = new Set(["--theme-dir", "--assets"]);
+const MANY = new Set(["--theme-file"]);
+const PATHS = new Set(["--browser", "--theme-file", "--logo"]);
 const keyOf = (name: string) => name.replace(/^KUMU_/, "").toLowerCase().replace(/^docs_/, "docs.");
 const dict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
-export type Setting = { value: string[] | boolean | null; source: "flag" | "env" | "config" | "default" };
+type SettingSource = "flag" | "env" | "config" | "default";
+export type Setting = { value: string[] | boolean | null; source: SettingSource | SettingSource[] };
 export type SettingsArgs = { flags: Map<string, string[]>; bools: Set<string> };
 export type Config = { path: string; raw?: Record<string, unknown>; errors: KumuError[]; exists: boolean };
 export type Settings = { config: Config; values: Record<string, Setting>; errors: KumuError[] };
@@ -43,7 +45,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   catch (e) { result.errors.push(configError(path, "", `${(e as Error).message}。JSON の構文を直す`)); return result; }
   if (!dict(raw)) { result.errors.push(configError(path, "", 'オブジェクトで書く（例: {"copyright": "© Example"}）')); return result; }
   result.raw = raw;
-  const keys = Object.values(ENV).map(keyOf);
+  const keys = Object.entries(ENV).filter(([flag]) => !ADDITIVE.has(flag)).map(([, name]) => keyOf(name));
   for (const [obj, prefix] of [[raw, ""], ...(dict(raw.docs) ? [[raw.docs, "docs."]] : [])] as [Record<string, unknown>, string][]) {
     const allowed = [...new Set(keys.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length).split(".")[0]!))];
     for (const key of Object.keys(obj)) if (!allowed.includes(key)) {
@@ -61,6 +63,16 @@ export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Ob
   config ??= selected.length ? readConfig(env) : { path: join(kumuHome(env), "config.json"), errors: [], exists: false };
   const errors = [...config.errors], values: Record<string, Setting> = {};
   for (const [flag, name] of selected) {
+    if (ADDITIVE.has(flag)) {
+      const flags = args.flags.get(flag) ?? [];
+      const extra = (env[name] ?? "").split(delimiter).filter(Boolean);
+      const fixed = join(kumuHome(env), flag === "--theme-dir" ? "theme" : "assets");
+      values[flag] = {
+        value: [...flags, ...extra, fixed],
+        source: [...flags.map(() => "flag" as const), ...extra.map(() => "env" as const), "default"],
+      };
+      continue;
+    }
     const key = keyOf(name), parts = key.split("."), raw = config.raw;
     const v = parts.length === 2 ? (dict(raw?.docs) ? raw.docs[parts[1]!] : undefined) : raw?.[key];
     let fromConfig: string[] | boolean | undefined;
@@ -78,7 +90,7 @@ export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Ob
         return path ? resolve(dirname(config.path), s) : s;
       });
     }
-    const defaults = flag === "--theme-dir" ? [join(kumuHome(env), "theme")] : flag === "--assets" ? [join(kumuHome(env), "assets")] : flag === "--external" ? false : null;
+    const defaults = flag === "--external" ? false : null;
     let setting: Setting = { value: defaults, source: "default" };
     if (fromConfig !== undefined) setting = { value: fromConfig, source: "config" };
     const fromEnv = env[name];

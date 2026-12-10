@@ -38,7 +38,7 @@
 - 非互換: custom components を **composer** に改め、組み込みの角張った composer `sharp`（`--composer sharp`）と、ページの装飾を書き換える `page.expand`・章の情報 `ctx.chapter` を足した（skills/kumu-slides-composers）。CLI は `--composer`・`KUMU_COMPOSER`、API は `composer`・`defineComposer`、appProperties のキーは `kumu_composer` に変わった（旧キー `kumu_components` は読まない。v0.3.x で `--components` を使って組んだデッキは、組み直すときに同じ composer を `--composer` で渡す）。`default` での出力・ページのハッシュは変わらない。あわせて、`kicker` のオブジェクト形式（`{"text", "num", "placement": "title" | "corner"}`）、`badgePlacement`（`"slot" | "corner"`）、`takeaway`・`code`・`stat`・`gantt` の `shape` を JSON に足した。
 - 非互換: 要素 1 つのファイルの `"kind": "component"` を `"kind": "element"` に改めた。ファイルでは kind が要るので、v0.2.1 までに書いた要素 1 つのファイルは、どれも kind を直す（`apiVersion`・`kind` のないオブジェクトを API に直接渡すときは変わらない）。
 - 非互換: CLI は知らないオプションで止まる（`知らないオプション: --x`。近い名前があれば示す）。今までは黙って捨てていたので、書き損じたオプションのまま組んでいた。
-- CLI のテーマ探索先は `$KUMU_HOME/theme`、共有素材探索先は `$KUMU_HOME/assets` を既定とする。明示した配列で置き換える。素材は `assets`、スキルの描画見本は `previews` に統一した。
+- CLI のテーマ探索先は `$KUMU_HOME/theme`、共有素材探索先は `$KUMU_HOME/assets` を既定とする。探索先は引数 → 環境変数 → 固定先の順に追加し、最初に見つかったファイルを使う。`theme_dir` と `assets` は config.json から削除した（非互換変更）。素材は `assets`、スキルの描画見本は `previews` に統一した。
 - 非互換: deck.json の `external` を廃止。社外向け lint は `--external`・`KUMU_EXTERNAL`・ユーザー設定の優先順位で決める（既定 false）。`false` は社内向けとして点検する。出典ごとの `references.<id>.external` は維持する。ページの描画・ハッシュは変わらない。
 - 非互換: CLI の書体キャッシュは `$KUMU_HOME/cache/fonts`（既定 `~/.kumu/cache/fonts`）に固定した。`--fonts`・`KUMU_FONTS`・設定ファイルの `fonts` は削除。
 - CLI の組むときの値を環境変数でも渡せる（`KUMU_THEME_DIR`・`KUMU_ASSETS`・`KUMU_COMPOSER`・`KUMU_BROWSER`、文書は `KUMU_DOCS_THEME_FILE`・`KUMU_DOCS_DEFAULT_THEME`・`KUMU_DOCS_LOGO`・`KUMU_DOCS_LANG`）。引数が勝つ。

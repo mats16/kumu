@@ -400,17 +400,17 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
   }
 }
 
-function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefault = false): DoctorCheck {
+function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefaultIndex = -1): DoctorCheck {
   if (!themeDirs.length && !docsThemeFiles.length) {
     return { id: "themes", status: "ok", message: "組み込みのテーマだけ使用", detail: { slidesThemeDirs: [], docsThemeFiles: [] } };
   }
   const errors: string[] = [];
   const fs = nodeFs();
   let slideCount = 0;
-  for (const dir of themeDirs) {
+  for (const [index, dir] of themeDirs.entries()) {
     const abs = resolve(dir);
     try {
-      if (optionalDefault && !existsSync(abs)) continue;
+      if (index === optionalDefaultIndex && !existsSync(abs)) continue;
       if (!existsSync(abs) || !statSync(abs).isDirectory()) {
         errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
         continue;
@@ -571,7 +571,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const themeDirs = strings("--theme-dir"), docsThemeFiles = strings("--theme-file");
   const composerValue = strings("--composer").at(-1), browserValue = strings("--browser").at(-1);
   settings.values["--composer"]!.value ??= ["default"];
-  const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${value.source}`).join("・");
+  const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${Array.isArray(value.source) ? value.source.join("+") : value.source}`).join("・");
 
   const checks: DoctorCheck[] = [
     {
@@ -585,7 +585,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
     checkFonts(fonts),
     await checkGoogle(opts, env, home),
     await checkComposer(opts, composerValue, ver),
-    checkThemes(themeDirs, docsThemeFiles, settings.values["--theme-dir"]?.source === "default"),
+    checkThemes(themeDirs, docsThemeFiles, themeDirs.length - 1),
     checkMermaid(which),
     checkPoppler(which),
     checkBrowser(browserValue, platform, which),

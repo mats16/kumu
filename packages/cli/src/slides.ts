@@ -88,11 +88,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
   組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir・--browser。
-  括弧の環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
+  探索先の追加は括弧の環境変数で渡せる。それ以外は環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
-    --theme-dir <フォルダ>  テーマ名を探すフォルダ（既定 $KUMU_HOME/theme。指定時はカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
-    --assets <フォルダ>  asset() で探す素材フォルダ（既定 $KUMU_HOME/assets。指定時は deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
+    --theme-dir <フォルダ>  テーマ名の追加探索先（引数 → KUMU_THEME_DIR → $KUMU_HOME/theme → 組み込みの順。指定時はカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
+    --assets <フォルダ>  asset() の追加探索先（引数 → KUMU_ASSETS → $KUMU_HOME/assets の順。指定時は deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
     --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）

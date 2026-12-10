@@ -420,6 +420,15 @@ test("既定のテーマフォルダは未作成でも正常で、中の不正�
     const initial = await runDoctor(opts);
     expect(initial.checks.find((c) => c.id === "themes")!.status).toBe("ok");
     expect(initial.checks.find((c) => c.id === "themes")!.detail!.slidesThemeDirs).toEqual([themeDir]);
+    const extra = join(dir, "extra"); mkdirSync(extra);
+    const withExtras = await runDoctor({ ...opts, themeDirs: [extra], env: { ...opts.env, KUMU_THEME_DIR: extra } });
+    expect(withExtras.checks.find((c) => c.id === "themes")!.status).toBe("ok");
+    expect(withExtras.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
+      "--theme-dir": { value: [extra, extra, themeDir], source: ["flag", "env", "default"] },
+    });
+    expect(doctorLines(withExtras)).toContain("--theme-dir=flag+env+default");
+    const missing = await runDoctor({ ...opts, themeDirs: [themeDir] });
+    expect(missing.checks.find((c) => c.id === "themes")!.status).toBe("error");
     mkdirSync(themeDir);
     writeFileSync(join(themeDir, "broken.json"), "{");
     const broken = await runDoctor(opts);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fetchFonts } from "@kumu/slides-render/raster";
@@ -30,8 +30,8 @@ test("CLI の社外指定だけが lint の対象を変え、HTML の新規診�
         expect(result.stdout.includes('"ref/nonpublic-source"')).toBe(flags.length > 0);
       }
     }
-    // facts は読む材料なので、lint が 1 で終わる台帳でも 0 で終わり、書いたページの JSON（apiVersion・kind は除く）を入れる
-    const facts = await run(["facts", file]);
+    // fact-dump は読む材料なので、lint が 1 で終わる台帳でも 0 で終わり、書いたページの JSON（apiVersion・kind は除く）を入れる
+    const facts = await run(["fact-dump", file]);
     expect(facts.code, facts.stderr).toBe(0);
     expect(facts.stdout).toContain("- F1 \"3倍\" — category: number・status: unverified・basis: S1・pages: p1・lint: ref/weak-source・ref/unverified-fact");
     expect(facts.stdout).toContain("- S1 内部 <https://intra.example.com/r> — category: article・facts: F1・pages: p1");
@@ -42,8 +42,8 @@ test("CLI の社外指定だけが lint の対象を変え、HTML の新規診�
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
-test("facts は親デッキの台帳と spotlight 自身の JSON も出し、factIds の型の誤りは組むときと同じく止める", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-facts-cli-"));
+test("fact-dump は親デッキの台帳と spotlight 自身の JSON も出し、factIds の型の誤りは組むときと同じく止める", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-fact-dump-cli-"));
   const write = (name: string, v: unknown) => writeFileSync(join(dir, name), JSON.stringify(v));
   const run = async (...args: string[]) => {
     const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
@@ -58,22 +58,102 @@ test("facts は親デッキの台帳と spotlight 自身の JSON も出し、fac
     write("spot.json", { ...page, type: "spotlight", base: "base.json", focus: ["result"], text: "20倍高速", authorNotes: ["この主張は仮置き"] });
     const element = { type: "text", text: "単体の部品" };
     write("element.json", { apiVersion: "slides/v1", kind: "element", ...element });
-    const all = await run("facts", join(dir, "parent.json"));
+    const all = await run("fact-dump", join(dir, "parent.json"));
     expect(all.code, all.stderr).toBe(0);
     expect(all.stdout).toContain("- FROOT ");
     expect(all.stdout).toContain("- ROOT 親の資料");
     expect(all.stdout).toContain(`### p3（element.json）\n\n\`\`\`json\n${JSON.stringify(element, null, 2)}\n\`\`\``);
-    const spot = await run("facts", join(dir, "parent.json"), "--pages", "2");
+    const spot = await run("fact-dump", join(dir, "parent.json"), "--pages", "2");
     expect(spot.stdout).toContain("### p2（spot.json・spotlight）");
     expect(spot.stdout).toContain('"text": "20倍高速"');
     expect(spot.stdout).toContain("この主張は仮置き");
     expect(spot.stdout).toContain("覆う前の元のページ（base.json。factIds と source はこちら）");
     expect(spot.stdout).toContain("- F1 \"10倍\" — category: number・status: unverified・basis: S1・pages: p2");
     write("base.json", { ...page, title: "10倍", factIds: "F1", body: [] });
-    const bad = await run("facts", join(dir, "child.json"), "--pages", "1");
+    const bad = await run("fact-dump", join(dir, "child.json"), "--pages", "1");
     expect(bad.code).toBe(2);
     expect(bad.stderr).toContain("factIds は 1 件以上の事実 ID の配列で書く");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fact-search はフォルダの下の台帳から語で探し、同じ文書の出典を新しい記録を先にして 1 行にまとめる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-fact-search-"));
+  const write = (name: string, v: unknown) => { mkdirSync(join(dir, name, ".."), { recursive: true }); writeFileSync(join(dir, name), typeof v === "string" ? v : JSON.stringify(v)); };
+  const run = async (...args: string[]) => {
+    const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+    return { stdout, stderr, code };
+  };
+  const ledger = (references: unknown, facts?: unknown) => ({ apiVersion: "references/v1", kind: "references", references, ...(facts ? { facts } : {}) });
+  try {
+    write("Customers/acme/references.json", ledger({ S1: { title: "Unity Catalog の概要", location: "https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/edit#slide=id.p3", checkedAt: "2026-10-01", note: "古いメモ" }, S2: { title: "社内ヒアリング", location: "山田さん 2026-09" } },
+      { F1: { claim: "ＵＮＩＴＹ catalog は 3 リージョンで使える", category: "availability", basis: { refs: ["S1"] }, status: "verified" } }));
+    write("Research/uc/references.json", ledger({ R9: { title: "Unity Catalog overview", location: "https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view", checkedAt: "2026-12-01", note: "新しいメモ" } }));
+    write("Customers/deck/deck.json", { apiVersion: "slides/v1", kind: "deck", name: "直書き", references: { D1: { title: "Unity の価格表", location: "https://example.com/price" } }, pages: [] });
+    write("Customers/old/references.json", ledger({ X: {} }));
+    write("Customers/acme/.git/references.json", ledger({ Z: { title: "Unity hidden" } }));
+    const r = await run("fact-search", "unity", "Customers", "Research");
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toContain("（台帳 3 件・出典 2 件・事実 1 件）");
+    expect(r.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）・note: \"新しいメモ\"");
+    expect(r.stdout).toContain("- Unity の価格表 <https://example.com/price> — in: Customers/deck/deck.json#D1");
+    // 全角・大文字の claim も小文字の語で当たる
+    expect(r.stdout).toContain("- \"ＵＮＩＴＹ catalog は 3 リージョンで使える\" — category: availability・status: verified・basis: S1 Unity Catalog の概要・in: Customers/acme/references.json#F1");
+    expect(r.stdout).toContain("- Customers/old/references.json: references.X: title がない");
+    expect(r.stdout).not.toContain("hidden");
+    // 古い記録の題だけに当たっても、同じ文書の新しい記録を先に出す
+    const old = await run("fact-search", "概要", "Customers", "Research");
+    expect(old.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）");
+    // 空白で区切った語はすべてを含むものだけ
+    const both = await run("fact-search", "unity 価格", "Customers");
+    expect(both.stdout).toContain("（台帳 2 件・出典 1 件・事実 0 件）");
+    const none = await run("fact-search", "存在しない語", "Customers/acme/references.json");
+    expect(none.code).toBe(0);
+    expect(none.stdout).toContain("## 出典（references）\n\nなし");
+    write("page.json", { apiVersion: "slides/v1", kind: "page", title: "Unity" });
+    const notLedger = await run("fact-search", "unity", "page.json");
+    expect(notLedger.code).toBe(2);
+    expect(notLedger.stderr).toContain("page.json は台帳ではない");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("fact-search は読めないファイル・フォルダと壊れたインライン台帳を報告し、ほかの台帳を探し続ける", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-fact-search-errors-"));
+  const deniedFile = join(dir, "denied.json"), deniedDir = join(dir, "denied");
+  const ledger = JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title: "Unity" } } });
+  try {
+    writeFileSync(join(dir, "good.json"), ledger);
+    writeFileSync(deniedFile, ledger);
+    mkdirSync(deniedDir);
+    writeFileSync(join(deniedDir, "references.json"), ledger);
+    writeFileSync(join(dir, "deck.json"), '{"apiVersion":"slides/v1","kind":"deck","references":{"S1":{"title":"Unity"}},}');
+    writeFileSync(join(dir, "broken.json"), '{"apiVersion":"references/v1","references":');
+    writeFileSync(join(dir, "truncated.json"), '{"apiVersion":"references/v1",');
+    writeFileSync(join(dir, "missing.json"), '{"apiVersion":"references/v1"}');
+    writeFileSync(join(dir, "kind-only.json"), '{"kind":"references",');
+    chmodSync(deniedFile, 0);
+    chmodSync(deniedDir, 0);
+    for (const paths of [[dir], [deniedFile, join(dir, "good.json")]]) {
+      const p = Bun.spawn([process.execPath, CLI, "fact-search", "unity", ...paths], { stdout: "pipe", stderr: "pipe" });
+      const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+      expect(code, stderr).toBe(0);
+      expect(stdout).toContain("台帳 1 件・出典 1 件");
+      expect(stdout).toContain(`${deniedFile}: ファイルを読めない`);
+      if (paths.length === 1) {
+        expect(stdout).toContain(`${deniedDir}: フォルダを読めない`);
+        expect(stdout).toContain(`${join(dir, "deck.json")}: JSON として読めない`);
+        expect(stdout).toContain(`${join(dir, "broken.json")}: JSON として読めない`);
+        expect(stdout).toContain(`${join(dir, "truncated.json")}: JSON として読めない`);
+        expect(stdout).toContain(`${join(dir, "missing.json")}:`);
+        expect(stdout).toContain("references がない");
+        expect(stdout).toContain(`${join(dir, "kind-only.json")}: JSON として読めない`);
+      }
+    }
+  } finally {
+    chmodSync(deniedFile, 0o600);
+    chmodSync(deniedDir, 0o700);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("lint は台帳のファイルだけでも検証し、どのページも使っていない事実も事実ごとに出す", async () => {

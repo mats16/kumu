@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { NUM_ALL } from "../src/textlint.ts";
 import { validateReferences, validDate, type PageReferenceMeta } from "../src/references.ts";
 import { findUnbackedNumbers, lintNonpublicLinks, lintReferences } from "../src/reference-lint.ts";
-import { factSheet } from "../src/fact-sheet.ts";
+import { factDump } from "../src/fact-dump.ts";
 
 test("台帳の型・未知キー・ID・実在日付・根拠の出典を検証する", () => {
   const refs = { S1: { title: "資料", checkedAt: "2024-02-29", public: true, note: "表 3 を使う" } };
@@ -98,7 +98,7 @@ test("照合の Markdown は事実・出典・書いたページ JSON を並べ�
   const p1 = { title: "6倍", factIds: ["F2"], source: "[記事](https://example.com/a)", authorNotes: ["社内調査"], body: [{ type: "code", code: "```" }] };
   const input = [{ page: 1, file: "a.json", json: p1, factIds: ["F2"] },
     { page: 2, file: "s.json", json: { type: "spotlight", base: "b.json", text: "4倍", authorNotes: ["仮置き"] }, base: { file: "b.json", json: { title: "4倍", factIds: ["F3"] } }, factIds: ["F3"] }];
-  const all = factSheet(input, { file: "deck.json", ledgers, today: "2026-12-10" });
+  const all = factDump(input, { file: "deck.json", ledgers, today: "2026-12-10" });
   // 計算の事実は元の事実をたどらない。p1 が書いたのは F2 だけなので、F1 はどのページにも載らない
   expect(all).toContain('- F1 "3倍" — category: number・status: unverified・basis: S1・pages: なし・lint: ref/weak-source・ref/unverified-fact・ref/stale-source（S1）');
   expect(all).toContain('- F2 "6倍" — category: computed・status: checked・basis: S1・basis.note: "F1 の 2 倍"・pages: p1');
@@ -112,24 +112,24 @@ test("照合の Markdown は事実・出典・書いたページ JSON を並べ�
   expect(all).toContain('"authorNotes": [\n    "仮置き"');
   expect(all).toContain("覆う前の元のページ（b.json。factIds と source はこちら）");
   // URL でない場所はエスケープして、スキームのあるアプリのリンクは autolink で出す
-  const where = factSheet([], { file: "deck.json", ledgers: [{ scope: { references: { M: { title: "定例", location: "dahlia://meetings/mtg_01" }, O: { title: "口頭", location: "ユーザー_12/10 の会話", note: "予算の話" } } } }] });
+  const where = factDump([], { file: "deck.json", ledgers: [{ scope: { references: { M: { title: "定例", location: "dahlia://meetings/mtg_01" }, O: { title: "口頭", location: "ユーザー_12/10 の会話", note: "予算の話" } } } }] });
   expect(where).toContain("- M 定例 <dahlia://meetings/mtg_01> — ");
   expect(where).toContain("- O 口頭 — location: ユーザー\\_12/10 の会話・facts: なし・pages: なし・note: \"予算の話\"");
-  const two = factSheet(input, { file: "deck.json", ledgers, pages: [2] });
+  const two = factDump(input, { file: "deck.json", ledgers, pages: [2] });
   expect(two).toContain("- F3 ");
   expect(two).not.toContain("- F1 ");
   expect(two).not.toContain("- S1 ");
   expect(two).not.toContain("### p1");
-  expect(() => factSheet(input, { file: "deck.json", ledgers: [...ledgers, { scope: { references: { S1: { title: "別の資料" } } } }] })).toThrow("S1");
+  expect(() => factDump(input, { file: "deck.json", ledgers: [...ledgers, { scope: { references: { S1: { title: "別の資料" } } } }] })).toThrow("S1");
   // Object.prototype にある名前の ID を、定義の衝突と取り違えない
-  expect(factSheet([], { file: "deck.json", ledgers: [{ scope: { references: { constructor: { title: "資料" } } } }] })).toContain("- constructor 資料");
+  expect(factDump([], { file: "deck.json", ledgers: [{ scope: { references: { constructor: { title: "資料" } } } }] })).toContain("- constructor 資料");
 });
 
 test("照合の Markdown を描画しても主張・出典名・ファイル名の記号を失わず、空白を含む URL を開ける", () => {
   const scope = validateReferences({ references: { S_1_x: { title: "<Widget> &amp; **資料**", location: "https://example.com/Annual Report.pdf" } },
     facts: { F_1_x: { claim: "All <Widget> &amp; **fast** _calls_ succeeded", category: "name", basis: { refs: ["S_1_x"] } } } });
-  const sheet = factSheet([{ page: 1, file: "<page>.json", json: {}, factIds: ["F_1_x"] }], { file: "<deck>.json", ledgers: [{ scope }] });
-  const html = Bun.markdown.html(sheet);
+  const dump = factDump([{ page: 1, file: "<page>.json", json: {}, factIds: ["F_1_x"] }], { file: "<deck>.json", ledgers: [{ scope }] });
+  const html = Bun.markdown.html(dump);
   expect(html).toContain("All &lt;Widget&gt; &amp;amp; **fast** _calls_ succeeded");
   expect(html).toContain("&lt;Widget&gt; &amp;amp; **資料**");
   expect(html).toContain("&lt;deck&gt;.json");

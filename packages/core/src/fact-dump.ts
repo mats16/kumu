@@ -1,4 +1,4 @@
-// 出典の照合に使う Markdown（kumu facts）。台帳と書いたページの JSON を並べるだけで、中身が出典と合うかは判定しない。
+// 出典の照合に使う Markdown（kumu fact-dump）。台帳と書いたページの JSON を並べるだけで、中身が出典と合うかは判定しない。
 import { KumuError } from "./errors.ts";
 import { canonJson } from "./json.ts";
 import { factIssues } from "./reference-lint.ts";
@@ -7,16 +7,22 @@ import type { Fact, Reference, ReferenceScope } from "./references.ts";
 
 type Json = Record<string, unknown>;
 /** factIds は組むときと同じ検証（resolveReferences）を通した ID。spotlight は自分の JSON と、factIds を持つ元のページ（base）を持つ */
-export type FactSheetPage = { page: number; file: string; json: Json; base?: { file: string; json: Json }; factIds: string[] };
-const escapeInline = (text: string) => text.replace(/[\\*`_[\]<>()~&]/gu, "\\$&");
-const list = (xs: string[]) => xs.length ? xs.map(escapeInline).join("・") : "なし";
+export type FactDumpPage = { page: number; file: string; json: Json; base?: { file: string; json: Json }; factIds: string[] };
+export const escapeInline = (text: string) => text.replace(/[\\*`_[\]<>()~&]/gu, "\\$&");
+export const list = (xs: string[]) => xs.length ? xs.map(escapeInline).join("・") : "なし";
 // スキーム付きの場所は CommonMark の autolink にし、照合する人がそのまま開けるように \ でエスケープしない
 const URI = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*$/u, HTTP_LOC = /^https?:/i;
-const note = (key: string, x?: string) => x ? `・${key}: ${escapeInline(JSON.stringify(x))}` : "";
+export const note = (key: string, x?: string) => x ? `・${key}: ${escapeInline(JSON.stringify(x))}` : "";
+/** 出典の題と開ける場所（autolink）、それ以外の台帳の値（書いたキーだけ）。kumu fact-dump と kumu fact-search で同じ形にする */
+export function sourceText(r: Reference): { head: string; keys: string[] } {
+  const uri = r.location && (URI.test(r.location) || HTTP_LOC.test(r.location)) ? r.location : undefined;
+  const keys = (["location", "category", "public", "checkedAt", "updatedAt"] as const).filter((k) => r[k] !== undefined && !(k === "location" && uri)).map((k) => `${k}: ${escapeInline(String(r[k]))}`);
+  return { head: `${escapeInline(r.title)}${uri ? ` <${HTTP_LOC.test(uri) ? new URL(uri).href : uri}>` : ""}`, keys };
+}
 const fenced = (text: string) => { const f = "`".repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length + 1))); return `${f}json\n${text}\n${f}`; };
 
 /** ledgers はデッキごとの台帳（入れ子も、ページのない親も） */
-export function factSheet(input: FactSheetPage[], o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; pages?: readonly number[] }): string {
+export function factDump(input: FactDumpPage[], o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; pages?: readonly number[] }): string {
   // shortcut: 入れ子のデッキの台帳を ID で 1 つにまとめるので、同じ ID を別の定義にしたデッキは出せない. 別々の台帳を並べたい使い方が出たら台帳ごとに分ける
   const merged: Required<ReferenceScope> = { references: {}, facts: {} };
   for (const { scope, origin } of o.ledgers) for (const kind of ["references", "facts"] as const)
@@ -38,9 +44,8 @@ export function factSheet(input: FactSheetPage[], o: { file: string; ledgers: re
     return `- ${escapeInline(id)} ${escapeInline(JSON.stringify(f.claim))} — category: ${f.category}・status: ${f.status ?? "unverified"}・basis: ${list(f.basis?.refs ?? [])}${note("basis.note", f.basis?.note)}・pages: ${pageList(pages.filter((p) => p.factIds.includes(id)))}${rules.length ? `・lint: ${rules.join("・")}` : ""}`;
   });
   const refLines = refIds.map((id) => {
-    const r = merged.references[id]!, uri = r.location && (URI.test(r.location) || HTTP_LOC.test(r.location)) ? r.location : undefined;
-    const keys = (["location", "category", "public", "checkedAt", "updatedAt"] as const).filter((k) => r[k] !== undefined && !(k === "location" && uri)).map((k) => `${k}: ${escapeInline(String(r[k]))}`);
-    return `- ${escapeInline(id)} ${escapeInline(r.title)}${uri ? ` <${HTTP_LOC.test(uri) ? new URL(uri).href : uri}>` : ""} — ${[...keys, `facts: ${list(factIds.filter((f) => cites(f, id)))}`, `pages: ${pageList(pages.filter((p) => relies(p, id)))}`].join("・")}${note("note", r.note)}${stale.has(id) ? "・lint: ref/stale-source" : ""}`;
+    const r = merged.references[id]!, { head, keys } = sourceText(r);
+    return `- ${escapeInline(id)} ${head} — ${[...keys, `facts: ${list(factIds.filter((f) => cites(f, id)))}`, `pages: ${pageList(pages.filter((p) => relies(p, id)))}`].join("・")}${note("note", r.note)}${stale.has(id) ? "・lint: ref/stale-source" : ""}`;
   });
   return [
     `# 出典と事実: ${escapeInline(o.file)}${o.today ? `（${o.today}）` : ""}`,

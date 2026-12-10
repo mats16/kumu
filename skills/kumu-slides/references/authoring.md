@@ -287,7 +287,7 @@ it in which conversation. `location` is never drawn automatically: the page
 writes its visible links in `source`. The external-facing check compares those
 links with HTTP(S) `location` values in the ledger. A value starting with
 `http:` or `https:` must be a valid URL. `note` is a string that is never drawn
-(what the source is for); `kumu facts` shows `location` and `note` to the
+(what the source is for); `kumu fact-dump` shows `location` and `note` to the
 checker. `category` is optional for sources and accepts
 `official`, `article`, `internal`, `meeting`, `chat`, `data`, or `oral`.
 `checkedAt` and `updatedAt` are optional real `YYYY-MM-DD` dates.
@@ -320,9 +320,9 @@ ledger, with no inheritance of IDs. The external audience applies across nested 
 inline source that no fact lists in `basis.refs` produces a warning; a ledger file
 does not, so a source can be recorded before the facts that use it are written.
 
-### Checking facts against sources (`kumu facts`)
+### Checking facts against sources (`kumu fact-dump`)
 
-`kumu facts deck.json [--pages 3,5]` prints one Markdown sheet for a checker to
+`kumu fact-dump deck.json [--pages 3,5]` prints one Markdown dump for a checker to
 read: the ledger and the pages side by side, so the checker does not have to
 open every page file and trace IDs by hand. It reads only the JSON (no fonts,
 images or Google), so it is fast. It does not open the sources and does not
@@ -347,8 +347,39 @@ say; that is the reader's work. It exits 0 whatever the ledger holds (use
 
 Page rules (`ref/unbacked-number`, `ref/nonpublic-source`, `ref/no-source`) need the laid-out text and stay in
 `kumu lint`. `--pages` keeps those pages, the facts in their `factIds` and the
-sources in those facts' `basis.refs`; without it the sheet lists the whole
+sources in those facts' `basis.refs`; without it the dump lists the whole
 ledger of every deck, including facts no page uses (`pages: なし`) and a parent
 deck's ledger. Nested decks' ledgers are merged by ID; the same ID defined
 differently in two ledgers stops the command. Page IDs are checked as the build
 checks them: a wrong type or an ID the page's ledger lacks stops the command.
+
+### Finding sources and facts used before (`kumu fact-search`)
+
+`kumu fact-search <words> <folder|ledger>…` prints one Markdown list of the
+sources and facts in every ledger under the given folders: files with
+`apiVersion: references/v1`, and `deck.json` files that write `references` or
+`facts` inline. It reads only the ledgers, not pages or documents, so a word
+missing from the output may still appear in a page's text (`grep` finds that).
+Folders starting with `.` and `node_modules` are skipped; at least one folder or
+ledger is required.
+
+- **Matching**: an entry matches when it contains every space-separated word,
+  ignoring case and full-width/half-width differences. Sources are matched on
+  ID, `title`, `location`, `note` and `category`; facts on ID, `claim`,
+  `category`, `status` and `basis.note`.
+- **Sources**: one line per document. Entries with the same `location` are
+  merged (Google Docs, Slides and Drive URLs by file ID, so `/edit` and
+  `#slide=` do not split them; other URLs ignore the `#` part and a trailing `/`); entries without
+  a `location` are never merged. When one entry matches, the whole document's line is shown, so a renamed newer entry is not missed. The line shows the values of the entry with the
+  newest `checkedAt`, and `in` lists every ledger and ID that holds it, newest
+  `checkedAt` first. Lines are ordered by newest `checkedAt`.
+- **Facts**: one line per fact with `claim`, `category`, `status`, `basis` (the
+  source IDs and titles), `basis.note` and `in`, ordered by the newest
+  `checkedAt` of their sources. Facts are not merged: the same claim in two
+  ledgers shows twice.
+- **Unreadable ledgers** are skipped and listed at the end with the error;
+  `kumu lint <file>` shows where to fix them.
+
+It exits 0 when nothing matches. A broad word over a large workspace still
+prints every match; narrowing with a second word, a URL or a file ID shortens
+the list.

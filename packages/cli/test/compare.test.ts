@@ -363,14 +363,19 @@ for (const set of ["corpus", "fit"]) {
 
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 describe.skipIf(!existsSync(CHROME))("書体に依存しないブラウザーの画素", () => {
-  test("半分だけ黒いページを同じ大きさ・画素で撮る", async () => {
+  test("Chrome ↔ resvg は同じ画素で、Google の参照画像を変えても変わらない", async () => {
     const p = { slides: [{ pageElements: [box("half", 0, 0, 480, 540, { shape: { shapeType: "RECTANGLE", shapeProperties: {
       shapeBackgroundFill: { solidFill: { color: { rgbColor: { red: 0, green: 0, blue: 0 } } } }, outline: { propertyState: "NOT_RENDERED" },
     } } })] }] };
     const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts: [], size: "medium" });
     const [r] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data }] }, { fonts: [], browser: CHROME });
     expect([r!.width, r!.height]).toEqual([800, 450]);
-    expect(r!.pixels).toEqual({ local: 0, browser: 0 });
+    expect(r!.pixels).toEqual({ local: 0, browserVsLocal: 0 });
+    const white = await rasterize(renderScenePageToSvg(fromGooglePresentation({ slides: [{ pageElements: [] }] }), 0), { fonts: [], size: "medium" });
+    const [differentGoogle] = await compare({ scene: fromGooglePresentation(p), presentation: p }, { images: [{ page: 1, data: white }] }, { fonts: [], browser: CHROME });
+    expect(differentGoogle!.pixels.local).toBeGreaterThan(0.4);
+    expect(differentGoogle!.pixels.browserVsLocal).toBe(0);
+    expect(differentGoogle!.pixels).not.toHaveProperty("browser");
   }, 120_000);
 });
 
@@ -378,8 +383,8 @@ describe.skipIf(!fonts.length || !existsSync(CHROME))("headless ブラウザー"
   test("同じ SVG を Google の画像の大きさで撮り、並べた画像に足す", async () => {
     const p = await load("parity"), out = mkdtempSync(join(tmpdir(), "kumu-cmp-"));
     const [r] = await compare({ scene: p.scene, presentation: p }, readReference(join(ROOT, "fixtures/compare/parity/medium"), [8]), { fonts, resolveImage: await imagesOf(p), browser: CHROME, out });
-    expect(r!.pixels.browser!).toBeGreaterThanOrEqual(0);
-    expect(r!.pixels.browser!).toBeLessThanOrEqual(1);
+    expect(r!.pixels.browserVsLocal!).toBeGreaterThanOrEqual(0);
+    expect(r!.pixels.browserVsLocal!).toBeLessThanOrEqual(1);
     expect(Math.abs(r!.drift!.pt)).toBeLessThan(0.5); // engine も kern を数える
     const shot = await imagePixels(new Uint8Array(readFileSync(r!.image!)));
     expect([shot.width, shot.height]).toEqual([800 * 4 + 8 * 3, 450]); // Google・手元・ブラウザー・差

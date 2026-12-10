@@ -16,7 +16,7 @@ kumu compare … --browser "/Applications/Google Chrome.app/Contents/MacOS/Googl
 kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --text --out cmp "${B[@]}"
 ```
 
-標準出力はページごとの `pixels`（違う画素の割合。`local` は resvg、`browser` は Chrome）と `structure`（形の差）。`--browser` を付けると、Chrome が描いた行の幅と engine が決めた行の幅の差がいちばん大きい行も `drift`（pt）に出す。`--out` には、Google・手元・（ブラウザー）・差（Google を薄くして、違う画素を赤）を横に並べた `compare-p-NN.webp` を書く。参照画像の `p-NN.webp` と名前を分けるので、同じフォルダを渡しても参照を上書きしない。
+標準出力はページごとの `pixels`（違う画素の割合）と `structure`（形の差）。`pixels.local` は Google ↔ resvg、`pixels.browserVsLocal` は Chrome ↔ resvg（同じ SVG）の差で、後者は `--browser` を付けたときだけ出る。`--browser` を付けると、Chrome が描いた行の幅と engine が決めた行の幅の差がいちばん大きい行も `drift`（pt）に出す。`--out` には、Google・手元・（ブラウザー）・差（Google ↔ resvg。Google を薄くして、違う画素を赤）を横に並べた `compare-p-NN.webp` を書く。参照画像の `p-NN.webp` と名前を分けるので、同じフォルダを渡しても参照を上書きしない。
 
 内部の API（`@kumu/slides-google`）では `googleReference(pid, { size, out })` か `readReference(dir)` で比べる相手を作り、`compare({ scene: loaded.deck.scene, presentation: presentationOf(loaded) }, ref, { fonts, resolveImage })` に渡す。画素は出荷する描画（`scene`）で描き、形の差は Google が持つはずの形（`presentation`）と比べる。`build` → `googleReference` → `compare` が Google を呼ぶ流れ、`readReference` → `compare` が Google を呼ばない流れ。
 
@@ -31,6 +31,38 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 - 画素: 手元の画素が Google の画像の許容値の距離の中に同じ色（各色の差が 24 以下）を持たない、またはその逆の画素を数える。縁の 1 画素のずれは数えない。`small` は大きな配置の差、改行は `medium` 以上で見る。
 - 形: 生成された要素はページの ID からの採番差で対応づけ、要素が消えても採番の穴を残す。別のページの変更でデッキ全体の連番がずれても対応は変わらない。後から採番されるフッターなどは、対応がまだなく、同じ種類・位置・大きさの相手が許容値内で双方一意に見つかる場合だけ対応づける。曖昧なものは片側だけの要素として出す。独自の ID はそのまま照合し、ページ番号の placeholder は別に扱う。表は列の幅と行の高さの和で比べる。`cause` は直す場所で、`google` は Google の挙動への合わせ込み（受け継いだ placeholder・ページ番号、Google だけにある要素）、`engine` は共通の engine（表の行の高さ）。
 - はみ出し: 両方の出力が同じように崩れても差には出ないので、ページからはみ出す要素は出力ごとに出す（`off-page`）。重なり・切れは lint の layout の層で見る（[lint.md](lint.md)）。
+
+## 校正の向き
+
+主指標は `pixels.local`（Google ↔ resvg）で、手元の出力を Google に合わせる。Chrome の表示との差を直すときは、engine と scene の改行・字幅・位置を固定し、ブラウザー固有の層（`webfonts.ts` の `DomGlyphs`、CSS、`renderer.ts`）で補正する。`scene-svg.ts` は resvg と Chrome の両方に効くので、変更するなら `pixels.local` が悪化しないことを確かめる。
+
+固定した字幅の基準との比較は `drift`（Chrome の実測幅 − engine の幅、pt）を主に見る。画素の縁のぼかしを含まず、最も差の大きい行とその値が分かる。ただし行幅が一致しても、描画全体の一致は保証しない。
+
+`pixels.browserVsLocal` は 2 つの描画の不一致を示すだけで、直す側を決める指標ではない。たとえば 512 px のアイコンを縮めたときの resvg の粗さは `raster.ts` 側で調べる対象で、Chrome の誤差と扱わない。比較画像の赤いパネルは引き続き Google ↔ resvg なので、Chrome の差は中央の resvg・Chrome のパネルと `drift` を合わせて確認する。
+
+## Chrome ↔ resvg の実測（2026-12-10）
+
+parity 全 21 ページを保存済みの Google 画像と同じ大きさで測定した。macOS 26.7.3 arm64、Bun 1.4.5、Chrome 158.0.8127.108。書体と入力は `COMPARE_OPTIONS`・`COMPARE_SOURCES.parity` を使い、Chrome は device scale 1、共通の SVG・埋め込み TTF で描いた。距離の許容値は幅・高さの 0.25%（切り上げ）、各色の許容差は 24。`compare_pages.ts parity --size <size> --browser <Chrome>` で再測定できる。
+
+| 大きさ | Chrome ↔ resvg の範囲 | 中央値 | 平均 |
+|---|---|---|---|
+| small（200×112） | 0.66–2.51% | 1.08% | 1.23% |
+| medium（800×450） | 0.21–0.77% | 0.46% | 0.46% |
+| large（1600×900） | 0.09–0.32% | 0.17% | 0.18% |
+
+`drift` の絶対値は全サイズで最大 0.04 pt。同じ字幅でも画素は一致しない。例として p8 の Chrome ↔ resvg は small 2.51%、medium 0.77%、large 0.23%。画像・アイコンを含む p15 は 2.12%、0.61%、0.28% だった。この測定では字幅と画素差を分けて確認できたが、ページ全体の差をアンチエイリアスと画像縮小の寄与に分解したわけではない。
+
+書体のない白いページに単一の図形・画像を置く対照も測った。以下は対象部分ではなく**ページ全体**を分母とする割合。
+
+| 対照 | small | medium | large |
+|---|---|---|---|
+| 黒い四角（200×200 pt） | 0.00% | 0.00% | 0.00% |
+| 黒い円（200×200 pt） | 0.11% | 0.01% | 0.00% |
+| 512×512 PNG を 48×48 pt に縮小（`fixtures/assets/gcp/bigquery.png`） | 0.19% | 0.05% | 0.02% |
+
+図形・画像はいずれも (100, 100) pt に置き、図形の線は描かない。円の縁の描画と画像縮小だけでも差が残り、小さい画像ほど割合が大きくなった。0.00% は許容距離・色差と報告値の小数第 4 位丸めの結果で、画素の完全一致を意味しない。
+
+この 1 環境・1 見本の値を合否のしきい値にはしない。large を主に見て、字幅は `drift`、表示の不一致は `pixels.browserVsLocal` で切り分ける。`compare --browser` が測るのは静的な SVG の描画であり、viewer の再レイアウトや操作まで検証するものではない。Google の再取得、期待値の更新、描画の値の調整は行っていない。行別の JSON と比較画像は `tmp/browser-vs-local-20261210/` に保存した（Git 管理外）。
 
 ## 行の比較（`--text`）
 

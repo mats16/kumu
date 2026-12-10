@@ -286,6 +286,7 @@ test("compare のブラウザー比較は CLI オプションだけで追加す�
   expect(without.status, without.stderr).toBe(0);
   const report = JSON.parse(without.stdout)[0];
   expect(report.pixels).toHaveProperty("local");
+  expect(report.pixels).not.toHaveProperty("browserVsLocal");
   expect(report.pixels).not.toHaveProperty("browser");
   expect(report).not.toHaveProperty("drift");
   const explicit = cli([...base, "--browser", missingBrowser], env);

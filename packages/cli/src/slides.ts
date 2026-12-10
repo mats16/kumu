@@ -84,7 +84,8 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  Google の画像の幅・高さで手元を描いて比べる。--presentation は Google の画像と形を <out>/google/<size> に保存し、
                                                  デッキのリビジョンが同じなら次から取り直さない。--google は保存したもの（thumbnails --out の
                                                  p-NN.png・webp と presentation.json）を読む（Google を呼ばない）。--text は文字を行の単位（改行・位置・字の比）で比べ、
-                                                 文字の外の画素の割合も出す（large だけ）
+                                                 文字の外の画素の割合も出す（large だけ）。pixels.local は Google ↔ resvg。--browser は
+                                                 Chrome ↔ resvg（pixels.browserVsLocal）と Chrome ↔ engine の字幅差（drift、pt）を追加する
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
   組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。

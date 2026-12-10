@@ -1,5 +1,7 @@
 # デッキレベルの参照管理と事実台帳による出典検証
 
+> 2026-12-10 に形を変えた。今の形は末尾の「記録するときから台帳を使う」の節で、そこまでの本文（`derivedFrom`・`external`・`hidden`・ページの出典 ID の配列・`json/internal-source`・`json/missing-fact-source`・`refs.py` からの書き出し）は前の設計の記録として残している。
+
 GitHub issue [#129](https://github.com/mats16/kumu/issues/129) の「1. デッキレベルの参照管理」と、`ai-desktools` の出典・事実管理（`references.md`・構成案の `## 出典の表`・`refs.py`・`deck-lint-026`）との整合および取り込みを、単一 PR で実装するための設計プラン。
 
 ## 背景と実データから確認した要件
@@ -294,3 +296,21 @@ GitHub issue [#129](https://github.com/mats16/kumu/issues/129) の「1. デッ�
 - ブラウザーバンドルの lint 非混入、外部台帳だけの編集による serve 再解決、Google の並べ替え後のページ対応、CLI／環境変数の社外指定、HTML の診断埋め込みをテストに含めた。
 - 実 Google への書き込みと、フレッシュなモデルセッションでの複数回生成・1 回修復率の測定は行っていない。モデル生成の評価を、決定論的なコンパイル／CLI テストで実施したとみなさない。
 - 必須チェック: Bun 1.4.5 の `bun test`（1,184 pass / 12 skip / 0 fail）、`bunx tsc --noEmit -p .`、`bun run test:node` が成功した。書体取得・Chrome 起動・ローカルサーバーを使うテストはサンドボックス外で実行した。
+
+## 記録するときから台帳を使う（2026-12-10）
+
+- 台帳は `references/v1` のファイルを正本にする。デッキや文書がなくても出典を読んだときに書き、デッキは `references_file` で読む（文書からの読み込みは別の PR）。上の「`ai-desktools`（`refs.py`）との契約」にある `references.md` からの書き出しは要らなくなる。
+- `kumu lint references.json` が台帳だけを検証し、事実だけで決まる 4 規則（`ref/weak-source`・`ref/unverified-fact`・`ref/sourceless-fact`・`ref/stale-source`）を、ページが使っていない事実も含めて事実ごとに出す（`page: 0`、`where` は `<ファイル>.facts.<ID>`）。デッキの lint はページの `factIds` から届く事実だけを見るので、台帳の棚卸し（`refs.py check` が持っていた役割）はこちらが受け持つ。`kumu facts` は台帳とページを並べて読むものに保つ。
+- 足す・書き換えるコマンドは作らなかった。エージェントは JSON を直接書け、検証は lint で止まる。コマンドでしか守れないのは並んで書くときの ID の衝突と上書きだけで、ID の頭を書き手ごとに分ける（`A1`・`B1`）か 1 人がまとめれば避けられる。並んで書く使い方で実際にぶつかったら、ロック付きの追記コマンドを足す。
+- kumu はオフラインのまま。出典の更新日を取り直す（`refs.py check --fetch`）と、ワークスペース全体の索引（`references_index.md`）は ai-desktools に残る。
+- 出典の `url` をやめ、確かめに開く場所を `location` 1 つにした（http(s) の URL・アプリのリンク `dahlia://…`・パス・口頭）。出典行のリンクになるのは http(s) だけ（スライドの読み手が開けるのはそれだけ）。`url` と書くと `location` を案内して止まる。出典と事実に `authorNotes`（描かないメモ: 使い道・計算式）を足した。どちらも `kumu facts` が照合する人に見せる。上の「Reference」の `url` の記述はこれで置き換わる。
+- `ref/unverified-fact` は見立て（`hypothesis`）に出さない。照らす出典がないので消せない警告になり、規則ごと読み流されるため（`refs.py` も見立てを照合しなかった）。
+- 「うち 5 時間」に `ref/unbacked-number` が出ないのは作りどおり。`NUM` は時間・個数（「2 時間」「3 社」）を統計の数字に数えない。`ref/no-source` と同じ式なので、広げるならすべてのデッキで数字の点検が増える。
+- ページの `source` は記法の文字列だけに戻した（出典 ID の配列・`note`・`hidden`・重複の統合をなくした）。台帳とページのつながりは `factIds` だけで、出典行に何と書くかはページの責務。`hidden` は「画面に出せない出典」を表していたが、それは出典の性質なので台帳の `external` に任せる。
+- そのため `ref/missing-fact-source` をなくした（どの出典を画面に出すかをページが決めるので、点検する根拠がない）。`ref/internal-source` は、社外向けの点検で、ページのリンク（出典行と本文）が台帳の社外可でない出典の http(s) の `location` と同じかで見る（Google の文書はファイルの ID、ほかは `#…` と末尾の `/` を除いて比べる）。リンクのない出典名は読み手が開けないので見ない。インラインの出典の未使用の警告は、どの事実の `sources` にもないときに出す。
+- `docs/architecture/` の 23 ページを記法の文字列に書き換えた。事実のない台帳だけが残るので、`references.json` と `references_file` を外した。Google への要求は書き換え前と同じ（組むごとの ID の頭を除いて一致）で、ページのハッシュも変わらない。
+- 台帳のキーをユーザーの判断で次の形にした（2026-12-10）。出典は `title`・`location`・`category`・`public`・`checkedAt`・`updatedAt`・`note`、事実は `claim`・`category`・`basis: { refs, note? }`・`status`。
+  - 出典の `external` は `public`（公開されていて誰に見せてもよい）にした。ai-desktools の「社外」も実際は公開かどうかで使われていて（顧客との議事録も不可）、lint の `--external`（社外向けの資料として点検する）と語が分かれる。規則も `ref/internal-source` を `ref/nonpublic-source` にした（`internal` は出典の category の値でもあるため）。
+  - 出典と事実の `authorNotes` はやめ、出典は `note`（文字列 1 つ）、事実は `basis.note`（根拠をどう読んだか: 箇所・計算式）にした。ページの `authorNotes` は `speakerNotes` との対比の名前で、台帳には合わない。
+  - 事実の `sources` と `derivedFrom` は `basis.refs`（出典 ID だけ）にまとめた。事実が事実を根拠にする形をなくしたので、`factClosure` と循環の検出も消え、事実の点検の範囲はページの `factIds` そのものになった。計算の事実は、元の値が頼る出典を `refs` に直接並べ、計算を `basis.note` に書く。失うもの: 元の事実が未確認のまま計算の事実だけ確認済みにしても気づけない。ページが計算の事実だけを `factIds` に書くと元の事実の点検が届かない（両方書けば補える）。実データ（`~/Documents` の構成案 400 本・事実の行 8,252 件）で事実だけを根拠にする行は 218 件（2.6%）、出典と事実の両方は 5 件だった。名前を `source` にしないのは、ページの `source`（出典行）と別の意味になるため。
+  - 前の形のキー（`external`・`authorNotes`・`sources`・`derivedFrom`・`url`）を今の名前へ案内する対応は置かない（1.0 までは後方互換を持たない）。ほかの知らないキーと同じく、書けるキーの一覧を出して止まる。

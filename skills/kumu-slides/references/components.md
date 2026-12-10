@@ -32,7 +32,7 @@ Names: `title` is a page or component heading; `name` identifies a deck, series,
 
 ### `page`
 
-A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band at the bottom), source. `source` also accepts ledger IDs; `factIds` associates claims without drawing them ([reference and fact ledgers](authoring.md#reference-and-fact-ledgers)). `type` may be left out. Almost every gallery page is one ([cards.json](../examples/gallery/cards.json)).
+A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band at the bottom), source. `factIds` ties the page to ledger facts without drawing anything ([reference and fact ledgers](authoring.md#reference-and-fact-ledgers)). `type` may be left out. Almost every gallery page is one ([cards.json](../examples/gallery/cards.json)).
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page",

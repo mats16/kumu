@@ -28,11 +28,6 @@
   "text": "そろえるのは字の描き方だけに絞れる",
   "subtitle": "新しいデザインは composer か layout が SceneDeck を作れば、描画を書かなくてよい"
  },
- "source": [
-  {
-   "id": "S2",
-   "note": "構成"
-  }
- ],
+ "source": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（構成）",
  "speakerNotes": "lint は Encoder が送る要求を Google の状態の形（presentations.get）に写して読むので、手元のデッキも Google のデッキも同じ規則で点検できる。"
 }

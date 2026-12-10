@@ -10,7 +10,4 @@
      ["表のセルの最後の行の行間", "数えない", "行ごとの比べで、セルの字が 2.5〜2.9 pt 下にずれていた"],
      ["箇条書きの黒丸", "字の 0.44 倍", "書体の「●」でなく円で描き、Google の位置に合わせる"]]},
   {"type": "text", "text": "corpus の見本は値を選ぶのに使わず、確かめるためだけに取っておく（holdout）"}],
- "source": [
-  "S2",
-  "S10"
- ]}
+ "source": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)・[docs/compare.md](https://github.com/mats16/kumu/blob/main/docs/compare.md)"}

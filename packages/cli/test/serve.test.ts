@@ -55,10 +55,10 @@ test.each(["initial", "external", "symlink"])("serve は描画待ち中に保存
   } finally { child.kill(); await child.exited; await log; rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);
 
-test("serve は references_file の編集だけで出典を再解決する", async () => {
+test("serve は references_file の編集だけで台帳を読み直す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-serve-references-")), deck = join(dir, "deck.json"), refs = join(dir, "refs.json");
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", references_file: "refs.json", pages: ["page.json"] }));
-  writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "出典", source: ["S1"], body: [] }));
+  writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "出典", source: "資料", body: [] }));
   const ledger = (title: string) => JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title } } });
   writeFileSync(refs, ledger("変更前"));
   const script = `

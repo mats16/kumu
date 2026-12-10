@@ -4,8 +4,8 @@
 import { applySuppressions, unusedSuppressMessage, type SuppressedDiagnostic as CoreSuppressed, type SuppressionEntry } from "@kumu/core/suppress";
 import { SLIDES_RULES as RULES, type Layer, type Rule, type RuleId } from "@kumu/slides-core/lint-rules";
 import type { DeckSuppressionItem } from "@kumu/slides-core/spec/files";
-import { lintReferences } from "@kumu/core/reference-lint";
-import type { DeckReferenceMeta } from "@kumu/core/references";
+import { lintLedger, lintNonpublicLinks, lintReferences } from "@kumu/core/reference-lint";
+import type { DeckReferenceMeta, ReferenceScope } from "@kumu/core/references";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import type { Metrics } from "@kumu/core/font";
@@ -50,6 +50,14 @@ export type Diagnostic = {
   origin?: SourceOrigin;
   estimate?: boolean;
 };
+
+/** 台帳のファイル（references/v1）の lint。デッキ全体の指摘（page: 0）として、where に facts.<ID> を出す */
+export function lintLedgerFile(scope: ReferenceScope, file: string, today?: string): Diagnostic[] {
+  return lintLedger(scope, today).map(({ id, rule, message }) => {
+    const r = RULES[`ref/${rule}`];
+    return { rule: `ref/${rule}`, layer: r.layer, severity: r.severity, page: 0, message, where: `${file}.facts.${id}`, path: `/facts/${id}`, file };
+  });
+}
 
 export type LintOptions = {
   referenceMeta?: DeckReferenceMeta;
@@ -430,6 +438,7 @@ export const lint = async (p: Dict, o: LintOptions = {}): Promise<Diagnostic[]> 
 function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const out: Diagnostic[] = [];
   const matched = o.local ? localPages(p, o.local) : new Map<number, [Dict, number]>();
+  const referenceScopes = [...new Set(Object.values(o.referenceMeta ?? {}).map((meta) => meta.scope))];
   const hit = (rule: RuleId, page: number, message: string, objectId?: string) => {
     const r: Rule = RULES[rule];
     out.push({ rule, layer: r.layer, severity: r.severity, page, message, ...(objectId ? { objectId } : {}), ...(r.estimate ? { estimate: true } : {}) });
@@ -477,8 +486,9 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
 
   (p.slides ?? []).forEach((s: Dict, k: number) => {
     const i = k + 1;
-    const reference = o.referenceMeta?.[matched.get(i)?.[0].objectId ?? s.objectId];
-    const referenceText: string[] = [];
+    const referenceId = o.local ? matched.get(i)?.[0].objectId : s.objectId;
+    const reference = referenceId ? o.referenceMeta?.[referenceId] : undefined;
+    const referenceText: string[] = [], pageLinks: string[] = [];
     const selected = layoutOf(s, k), lay = selected.extends === "page" ? selected : defs!.pageLayouts.page ?? BUILTIN.page!;
     const BODY_TOP = lay.body!.y * EMU, BODY_BOTTOM = lay.body!.bottom * EMU, LEAD_Y = snap(lay.title.y + LEAD_AT);
     const BODY_X = lay.body!.x * EMU, BODY_W = lay.body!.w * EMU;
@@ -535,6 +545,9 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     const nums: [string, string | undefined][] = []; // 文と、その図形の ID（場所を図形から引く）
     for (const [e, b] of els) {
       const sh: Dict = e.shape ?? {};
+      const texts = cells(e, scheme);
+      const urls = new Set(texts.flatMap(([text]) => paras(text).flatMap((x) => x[1].filter(([, st]) => "link" in st).map(([, st]) => String((st.link as Dict).url ?? "")))));
+      pageLinks.push(...urls, ...[sh.shapeProperties, e.image?.imageProperties, e.line?.lineProperties, e.sheetsChart?.sheetsChartProperties?.chartImageProperties].flatMap((p) => p?.link?.url ? [String(p.link.url)] : []));
       if (parts.has(e.objectId)) continue;
       if (e.line || (sh.shapeType === "RECTANGLE" && !sh.text && Math.min(b[2]!, b[3]!) < THIN)) {
         lines.push([b[0]!, b[1]!, b[2]! >= THIN ? b[2]! : 0, b[3]! >= THIN ? b[3]! : 0]);
@@ -546,7 +559,6 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         shapes.push([b, "IMAGE", null, 1]);
         continue;
       }
-      const texts = cells(e, scheme);
       const own = e.shape ? texts[0]![1] : null;
       if (e.shape && ["RECTANGLE", "ROUND_RECTANGLE"].includes(sh.shapeType) && b[3]! > 0) boxes.push(b);
       const cx = b[0]! + b[2]! / 2, cy = b[1]! + b[3]! / 2;
@@ -572,7 +584,6 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         if (!isMono(sh, mono) && ps.some((x) => SOURCE_HEAD.test(strip(ptext(x)))) && !ps.some((x) => x[1].some(([, st]) => "link" in st)))
           hit("ref/source-link", i, `出典にリンクがない「${cut(shapeText(e), 30)}」。この出典を [名前](URL) でリンクにするか、本文から外してページの source にリンク付きで移す`, e.objectId);
       }
-      const urls = new Set(texts.flatMap(([text]) => paras(text).flatMap((x) => x[1].filter(([, st]) => "link" in st).map(([, st]) => String((st.link as Dict).url ?? "")))));
       for (const u of urls) if (FEED.test(u)) hit("ref/feed-link", i, `人の読むページでないリンク（RSS・Atom など）${cut(u, 80)}。フィードやデータでなく、人の読むページにつなぐ`, e.objectId);
       for (const [text, f] of texts) {
         const items = paras(text).filter((x) => x[0].bullet && strip(ptext(x))).map((x) => strip(ptext(x)));
@@ -857,14 +868,12 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
     } else {
       pageSigs.push([i, null]);
     }
-    const visibleSource = reference?.refs.some((r) => !r.hidden);
-    const hiddenSource = reference?.refs.some((r) => r.hidden) && !visibleSource;
-    const external = o.external ?? false;
-    const sourcePresent = (reference?.source === "refs" && !o.local ? visibleSource : hasSrc) || !!hiddenSource && !external;
-    if (nums.length && !sourcePresent) hit("ref/no-source", i, `数字があるのに${hiddenSource && external ? "画面に可視の出典がない（すべて hidden）" : "出典がない"}「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
-    if (reference) for (const d of lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today })) {
+    if (nums.length && !hasSrc) hit("ref/no-source", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
+    const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
+    if (!reference && o.external) referenceFindings.push(...lintNonpublicLinks(referenceScopes, pageLinks));
+    for (const d of referenceFindings) {
       hit(`ref/${d.rule}`, i, d.message);
-      if (reference.origin) out.at(-1)!.origin = reference.origin;
+      if (reference?.origin) out.at(-1)!.origin = reference.origin;
     }
     for (const line of noteText(s).split("\n"))
       if (strip(line)) for (const [k, m] of scan(line, TEXT_RULES)) hit(k, i, `speakerNotes: ${say(k, m)}`);

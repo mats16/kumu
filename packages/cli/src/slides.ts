@@ -31,8 +31,9 @@ import { deckFonts as fontsFor, imageResolver } from "@kumu/slides-render/html";
 import { fixLines, htmlLoaded } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
-import { lint, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
+import { lint, lintLedgerFile, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
 import { factSheet } from "@kumu/core/fact-sheet";
+import { validateReferences } from "@kumu/core/references";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
 import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
@@ -62,9 +63,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  Google 固有の点検も足す。--pages は点検をデッキ全体で行い、出すのを選んだページとデッキ全体の指摘に絞る。
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる。
                                                  --external は社外向けとして点検する。省略時は社内向け。環境変数・config.json・deck.json では指定しない。
-                                                 --no-suppress は deck.json・ページの suppress を無視して全件出す
-    facts <deck.json> [--pages 3,5]          出典の照合に読む Markdown。事実（claim・category・status・sources・derivedFrom・頼るページ）、出典（台帳の値・それを sources に持つ事実・
-                                                 source に書いたページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
+                                                 --no-suppress は deck.json・ページの suppress を無視して全件出す。
+                                                 台帳のファイル（apiVersion: references/v1）を渡すと、デッキがなくても台帳だけを検証し、どのページも使っていない事実も含めて
+                                                 事実と出典だけで決まる ref/* の規則を事実ごとに出す（where は <ファイル>.facts.<ID>）
+    facts <deck.json> [--pages 3,5]          出典の照合に読む Markdown。事実（claim・category・status・basis の refs と note・factIds に書いたページ）、出典（台帳の値・それを basis.refs に持つ事実・
+                                                 その事実のページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
                                                  JSON だけを読む（書体・画像・Google を使わない）。出典が事実を裏づけるかは判定しない。--pages は出すページと、そこから届く事実・出典に絞る
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
@@ -348,14 +351,14 @@ function only(a: Args, l: Loaded, theme: ResolvedTheme): Set<string> | null {
 }
 
 /** lint --brief の 1 件 1 行。ページの順、同じページは error を先に。where のない指摘は - にして列をそろえる。抑制した指摘も理由つきで末尾に出す */
-export function lintLines(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] = []): string {
+export function lintLines(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] = [], whole = "deck"): string {
   const format = (rows: string[][]) => {
     const w = [0, 1, 2, 3].map((c) => Math.max(...rows.map((r) => r[c]!.length)));
     return rows.map((r) => r.map((x, c) => (c < 4 ? x.padEnd(w[c]!) : x)).join("  ")).join("\n");
   };
   const body = ds.length
     ? format([...ds].sort((x, y) => x.page - y.page || +(x.severity !== "error") - +(y.severity !== "error"))
-        .map((d) => [d.page ? `p${d.page}` : "deck", d.severity, d.rule, d.where ?? "-", d.message.replace(/\r?\n/g, "\\n")]))
+        .map((d) => [d.page ? `p${d.page}` : whole, d.severity, d.rule, d.where ?? "-", d.message.replace(/\r?\n/g, "\\n")]))
     : "指摘なし";
   if (!suppressed.length) return body;
   const sup = format([...suppressed].sort((x, y) => x.page - y.page)
@@ -452,6 +455,16 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     case "lint": {
       need(a, 2);
+      const input = readJson(resolve(a.pos[1]!), nodeFs());
+      if (input?.kind === "references") {
+        const deckOnly = ["--presentation", "--pages", "--external", "--no-suppress"].filter((k) => a.flags.has(k) || a.bools.has(k));
+        if (deckOnly.length) throw new KumuError(`${deckOnly.join("・")} はデッキの lint のオプション。台帳のファイルの lint では使えない（ページも点検するなら deck.json を渡す）`);
+        const origin = { file: resolve(a.pos[1]!), pointer: "" };
+        const ds = lintLedgerFile(validateReferences(input, origin, true), a.pos[1]!, today());
+        out(a.bools.has("--brief") ? lintLines(ds, [], "ledger") : { file: a.pos[1], diagnostics: ds, suppressed: [] });
+        if (ds.some((d) => d.severity === "error")) process.exitCode = 1;
+        return;
+      }
       const pid = one(a, "--presentation");
       const google = pid ? await client.request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
       const target = google ? targetOpts(a, google, a.pos[1]!) : undefined;
@@ -483,7 +496,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
         const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
         // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
         const own = r.spot ? Object.values(r.spot.sources)[0] : undefined;
-        return { page: r.json.page, factIds: meta?.factIds ?? [], sources: meta?.refs.map((x) => x.id) ?? [],
+        return { page: r.json.page, factIds: meta?.factIds ?? [],
           ...(own?.file ? { file: relative(root, realpathSync.native(own.file)), json: written(own.json as Dict), base: { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) } } : { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) }) };
       }), { file: a.pos[1]!, today: today(), pages: sel, ledgers }));
     }

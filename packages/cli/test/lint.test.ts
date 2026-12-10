@@ -454,9 +454,9 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
   }
 }, 120_000);
 
-test("参照と事実の 7 規則は同じ fixtures から再現できる", async () => {
+test("参照と事実の 6 規則は同じ fixtures から再現できる", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/lint/reference-deck.json"), OPTS);
-  const rules: RuleId[] = ["ref/internal-source", "ref/unbacked-number", "ref/missing-fact-source", "ref/weak-source", "ref/unverified-fact", "ref/sourceless-fact", "ref/stale-source"];
+  const rules: RuleId[] = ["ref/nonpublic-source", "ref/unbacked-number", "ref/weak-source", "ref/unverified-fact", "ref/sourceless-fact", "ref/stale-source"];
   const ds = await lint(presentationOf(l), { external: true, referenceMeta: l.deck.referenceMeta, today: "2026-10-16" });
   const got = ds.filter((d) => rules.includes(d.rule)).map(({ rule, severity, page, message }) => ({ rule, severity, page, message }));
   expect(got.map((d) => d.rule).sort()).toEqual(rules.sort());

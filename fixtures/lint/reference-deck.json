@@ -3,13 +3,13 @@
  "kind": "deck",
  "name": "参照と事実の点検",
  "references": {
-  "S1": { "title": "記事", "category": "article", "external": false, "checkedAt": "2026-10-01", "updatedAt": "2026-10-02" },
-  "S2": { "title": "公式", "category": "official", "external": true }
+  "S1": { "title": "記事", "location": "https://example.com/article", "category": "article", "public": false, "checkedAt": "2026-10-01", "updatedAt": "2026-10-02" },
+  "S2": { "title": "公式", "category": "official", "public": true }
  },
  "facts": {
-  "F1": { "claim": "3倍", "category": "number", "sources": ["S1"] },
+  "F1": { "claim": "3倍", "category": "number", "basis": { "refs": ["S1"] } },
   "F2": { "claim": "顧客の事実", "category": "customer" },
-  "F3": { "claim": "6倍", "category": "number", "sources": ["S2"], "status": "verified" }
+  "F3": { "claim": "6倍", "category": "number", "basis": { "refs": ["S2"] }, "status": "verified" }
  },
  "pages": ["reference-page.json"]
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { NUM_ALL } from "../src/textlint.ts";
 import { validateReferences, validDate, type PageReferenceMeta } from "../src/references.ts";
-import { findUnbackedNumbers, lintReferences } from "../src/reference-lint.ts";
+import { findUnbackedNumbers, lintNonpublicLinks, lintReferences } from "../src/reference-lint.ts";
 import { factSheet } from "../src/fact-sheet.ts";
 
 test("台帳の型・未知キー・ID・実在日付・根拠の出典を検証する", () => {
@@ -52,15 +52,26 @@ test("非公開の出典は URL の正規化と Google のファイル ID で照
   for (const [location, link] of [
     ["https://example.com/Annual Report.pdf", "https://example.com/Annual%20Report.pdf"],
     ["https://EXAMPLE.com:443/a/../report/", "https://example.com/report#table"],
+    ["https://example.com/report/?id=1", "https://example.com/report?id=1"],
     [`https://docs.google.com/document/d/${googleId}/edit`, `https://drive.google.com/open?id=${googleId}#page=2`],
   ]) expect(check(location!, link!)).toBe(true);
   expect(check(`https://docs.google.com/document/d/${googleId}/edit`, `https://example.com/docs.google.com/document/d/${googleId}/edit`)).toBe(false);
   expect(check("https://example.com/report", "http://[")).toBe(false);
+  expect(check("https://example.com/report?file=/draft/", "https://example.com/report?file=/draft")).toBe(false);
 });
 test("鮮度は today なしで更新日だけ、14 日を超えたときだけ警告する", () => {
   const m = meta(); m.factIds = ["F1"]; delete m.scope.references.S1!.updatedAt;
   const stale = (today?: string) => lintReferences(m, "", { today }).some((d) => d.rule === "stale-source");
   expect(stale()).toBe(false); expect(stale("2026-10-15")).toBe(false); expect(stale("2026-10-16")).toBe(true);
+});
+
+test("複数台帳の非公開リンクは同じ出典 ID でも別々に点検し、同じ指摘を重ねない", () => {
+  const scopes = ["a", "b"].map((name) => validateReferences({ references: { S1: { title: name, location: `https://example.com/${name}`, public: false } } }));
+  const links = ["https://example.com/a", "https://example.com/b"];
+  const ds = lintNonpublicLinks([...scopes, scopes[0]!], links);
+  expect(ds).toHaveLength(1);
+  for (const url of links) expect(ds[0]!.message.split(url)).toHaveLength(2);
+  expect(lintNonpublicLinks([], links)).toEqual([]);
 });
 
 

@@ -4,7 +4,7 @@
 import { applySuppressions, unusedSuppressMessage, type SuppressedDiagnostic as CoreSuppressed, type SuppressionEntry } from "@kumu/core/suppress";
 import { SLIDES_RULES as RULES, type Layer, type Rule, type RuleId } from "@kumu/slides-core/lint-rules";
 import type { DeckSuppressionItem } from "@kumu/slides-core/spec/files";
-import { lintLedger, lintReferences } from "@kumu/core/reference-lint";
+import { lintLedger, lintNonpublicLinks, lintReferences } from "@kumu/core/reference-lint";
 import type { DeckReferenceMeta, ReferenceScope } from "@kumu/core/references";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
@@ -438,6 +438,7 @@ export const lint = async (p: Dict, o: LintOptions = {}): Promise<Diagnostic[]> 
 function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const out: Diagnostic[] = [];
   const matched = o.local ? localPages(p, o.local) : new Map<number, [Dict, number]>();
+  const referenceScopes = [...new Set(Object.values(o.referenceMeta ?? {}).map((meta) => meta.scope))];
   const hit = (rule: RuleId, page: number, message: string, objectId?: string) => {
     const r: Rule = RULES[rule];
     out.push({ rule, layer: r.layer, severity: r.severity, page, message, ...(objectId ? { objectId } : {}), ...(r.estimate ? { estimate: true } : {}) });
@@ -485,7 +486,8 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
 
   (p.slides ?? []).forEach((s: Dict, k: number) => {
     const i = k + 1;
-    const reference = o.referenceMeta?.[matched.get(i)?.[0].objectId ?? s.objectId];
+    const referenceId = o.local ? matched.get(i)?.[0].objectId : s.objectId;
+    const reference = referenceId ? o.referenceMeta?.[referenceId] : undefined;
     const referenceText: string[] = [], pageLinks: string[] = [];
     const selected = layoutOf(s, k), lay = selected.extends === "page" ? selected : defs!.pageLayouts.page ?? BUILTIN.page!;
     const BODY_TOP = lay.body!.y * EMU, BODY_BOTTOM = lay.body!.bottom * EMU, LEAD_Y = snap(lay.title.y + LEAD_AT);
@@ -867,9 +869,11 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       pageSigs.push([i, null]);
     }
     if (nums.length && !hasSrc) hit("ref/no-source", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
-    if (reference) for (const d of lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks })) {
+    const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
+    if (!reference && o.external) referenceFindings.push(...lintNonpublicLinks(referenceScopes, pageLinks));
+    for (const d of referenceFindings) {
       hit(`ref/${d.rule}`, i, d.message);
-      if (reference.origin) out.at(-1)!.origin = reference.origin;
+      if (reference?.origin) out.at(-1)!.origin = reference.origin;
     }
     for (const line of noteText(s).split("\n"))
       if (strip(line)) for (const [k, m] of scan(line, TEXT_RULES)) hit(k, i, `speakerNotes: ${say(k, m)}`);

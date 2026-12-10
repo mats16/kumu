@@ -105,6 +105,10 @@ skips these rules.
 | `ref/sourceless-fact` | warn | A non-hypothesis fact in `factIds` has no `basis`. Add `basis.refs` or identify it as a hypothesis. |
 | `ref/stale-source` | warn | A source in `basis.refs` of an `availability` or `number` fact in `factIds` changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
 
+Saved Google pages without a unique local match still have their links checked
+against all supplied page ledgers. They receive no fact checks, since their
+`factIds` cannot be attributed to a local page.
+
 In a deck lint the last four rules require page `factIds` and check exactly
 those facts; they do not audit unused ledger facts. `kumu lint
 references.json` lints a ledger file on its own: it validates the file (exit 2

@@ -107,6 +107,32 @@ test("Google の並べ替え後も対応する手元ページの事実だけを�
   expect(ds.filter((d) => d.rule === "ref/unbacked-number").map((d) => d.page)).toEqual([2]);
 });
 
+test("対応先がない・一意でない Google ページも非公開リンクを点検し、別ページの事実は借りない", async () => {
+  const url = "https://intra.example.com/report";
+  const { l } = await check(page({ source: `[内部](${url})`, factIds: ["F1"], body: [{ type: "text", text: "25%" }] }), deck({ references: { S1: { title: "内部", location: url, public: false } }, facts: { F1: { claim: "3倍", category: "number", basis: { refs: ["S1"] } } } }));
+  const original = presentationOf(l), source = original.slides[0]!, hashes = pagesOf(l.deck, l.requests)[1], hash = hashes[source.objectId];
+  for (const mode of ["added", "ambiguous", "unhashed-id"]) {
+    const local = { deck: structuredClone(original), hashes: { ...hashes } };
+    const saved = structuredClone(original);
+    saved.slides[0]!.objectId += `h${hash}`;
+    const added = structuredClone(source);
+    added.objectId = mode === "unhashed-id" ? source.objectId : "google_added";
+    saved.slides.push(added);
+    if (mode === "ambiguous") {
+      const duplicate = structuredClone(source);
+      duplicate.objectId = "local_duplicate";
+      local.deck.slides.push(duplicate);
+      local.hashes[duplicate.objectId] = hash!;
+    }
+    for (const external of [false, true]) {
+      const ds = await lint(saved, { local, external, referenceMeta: l.deck.referenceMeta });
+      expect(ds.filter((d) => d.rule === "ref/nonpublic-source").map((d) => d.page)).toEqual(external ? [1, 2] : []);
+      expect(ds.some((d) => d.page === 1 && d.rule === "ref/unverified-fact")).toBe(mode !== "ambiguous");
+      expect(ds.filter((d) => d.page === 2 && d.rule.startsWith("ref/") && !["ref/nonpublic-source", "ref/no-source", "ref/source-link"].includes(d.rule))).toEqual([]);
+    }
+  }
+});
+
 
 test("参照ファイルを部分ビルド対象にすると、自動差分ビルドへの案内で止める", async () => {
   const { l } = await check(page());

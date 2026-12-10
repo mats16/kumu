@@ -8,7 +8,10 @@ const sameLink = (u: string) => {
     const url = new URL(u);
     const id = ["docs.google.com", "drive.google.com"].includes(url.hostname)
       ? /\/d\/([\w-]{20,})(?:\/|$)/.exec(url.pathname)?.[1] ?? url.searchParams.get("id") : null;
-    return id ? `google:${id}` : url.href.replace(/#.*$/, "").replace(/\/+$/, "");
+    if (id) return `google:${id}`;
+    url.hash = "";
+    url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+    return url.href;
   } catch { return u; }
 };
 
@@ -53,15 +56,20 @@ export function lintLedger(scope: ReferenceScope, today?: string): (ReferenceFin
   });
 }
 const summary = (ids: string[]) => ids.slice(0, 5).join("・") + (ids.length > 5 ? ` ほか ${ids.length - 5} 件` : "");
+/** ページの対応づけに頼らず、渡された台帳の非公開リンクだけを点検する。出典 ID は台帳ごとに独立して扱う */
+export function lintNonpublicLinks(scopes: readonly ReferenceScope[], links: readonly string[]): ReferenceFinding[] {
+  const shown = new Set(links.map(sameLink));
+  const hidden = [...new Set(scopes.flatMap((scope) => Object.entries(scope.references).flatMap(([id, r]) => {
+    const url = linkOf(r);
+    return r.public !== true && url && shown.has(sameLink(url)) ? [`${id}（${r.public === false ? "公開でない" : "public が未指定"}）へのリンク <${url}>`] : [];
+  })))];
+  return hidden.length ? [{ rule: "nonpublic-source", message: hidden.join("・") + "。公開の出典に替えるか、リンクを外す" }] : [];
+}
 /** links はページに描いたリンクの URL。社外向けでは、台帳で public でない出典の location へのリンクを止める */
 export function lintReferences(meta: PageReferenceMeta, text: string, o: { external?: boolean; today?: string; links?: readonly string[] } = {}): ReferenceFinding[] {
   const out: ReferenceFinding[] = [], { scope } = meta, facts = scope.facts ?? {};
   const hit = (rule: ReferenceRule, ids: string[], fix: string) => { if (ids.length) out.push({ rule, message: `${summary(ids)}。${fix}` }); };
-  if (o.external) {
-    const shown = new Set((o.links ?? []).map(sameLink));
-    const hidden = Object.entries(scope.references).filter(([, r]) => r.public !== true && linkOf(r) && shown.has(sameLink(linkOf(r)!)));
-    if (hidden.length) out.push({ rule: "nonpublic-source", message: hidden.map(([id, r]) => `${id}（${r.public === false ? "公開でない" : "public が未指定"}）へのリンク <${linkOf(r)}>`).join("・") + "。公開の出典に替えるか、リンクを外す" });
-  }
+  if (o.external) out.push(...lintNonpublicLinks([scope], o.links ?? []));
   const dependency = meta.factIds ?? [];
   if (scope.facts) hit("unbacked-number", findUnbackedNumbers(text, (meta.factIds ? dependency : Object.keys(facts)).map((id) => facts[id]!)), "事実台帳の claim に数字と根拠を登録し、ページの factIds に対応する事実を指定する");
   if (!meta.factIds) return out;

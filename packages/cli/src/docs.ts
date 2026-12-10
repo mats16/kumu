@@ -1,8 +1,9 @@
 // kumu-docs の CLI。doc.json（markdown）を Google Docs に組み、組んだ文書を確かめる。
+import { applySettings, resolveSettings } from "./config.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { paginateDocument } from "@kumu/docs-core/paginate";
 import { resolveImageSizes } from "@kumu/docs-core/images";
 import { lintDocumentLayout } from "@kumu/docs-core/layout-lint";
@@ -55,7 +56,7 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     build <文書> [doc.json] [--force]           本文を置き換える。画面での修正・未解決コメントがあれば止まる
     check <文書> [doc.json] [--template <doc.json>] [--out <フォルダ>]  document.json・text.md・doc.pdf・ページ画像と実物の点検
     export <文書> <出力.docx か .pdf>          Word / PDF で書き出す
-  組むときの値（引数が環境変数に優先。繰り返すパスは環境変数では : か ; で区切る）:
+  組むときの値（引数 > 環境変数 > $KUMU_HOME/config.json（既定 ~/.kumu/config.json）> 既定値。繰り返すパスは環境変数では : か ; で区切る）:
     --copyright <文>       著作権表示（KUMU_COPYRIGHT）
     --theme-file <パス>    テーマ JSON（繰り返し可。KUMU_DOCS_THEME_FILE）
     --default-theme <名前> theme の省略値（KUMU_DOCS_DEFAULT_THEME）
@@ -66,10 +67,6 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
   終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
-// テーマのファイルはスライドと形が違うので、文書だけの値は KUMU_DOCS_ にする
-const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--theme-file": "KUMU_DOCS_THEME_FILE", "--default-theme": "KUMU_DOCS_DEFAULT_THEME",
-  "--assets": "KUMU_ASSETS", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG", "--fonts": "KUMU_FONTS" };
-const MANY = new Set(["--theme-file", "--assets"]);
 const BOOLS = new Set(["--force", "--version", "--brief", "--no-suppress", "--changed", "--base64", "--no-open"]);
 const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--fonts", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
@@ -102,10 +99,7 @@ function parse(argv: string[]): Args {
       throw new KumuError(`${key} は ${owners.join("・")} のオプション（${cmd} では使えない）`);
     }
   }
-  for (const [k, e] of Object.entries(ENV)) {
-    const v = process.env[e];
-    if (v && DOCS_COMMANDS[cmd]?.includes(k) && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
-  }
+  applySettings(a, resolveSettings(a, DOCS_COMMANDS[cmd] ?? []));
   return a;
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);

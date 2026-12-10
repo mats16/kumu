@@ -1,9 +1,10 @@
 // kumu doctor: 実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツールをまとめて診断する。
 // 既定はオフライン・読み取り専用。--online を付けたときだけ GitHub Releases と Google トークン更新を確認する。
+import { resolveSettings } from "./config.ts";
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { readFont } from "@kumu/core/font";
 import { fontsCacheDir, kumuHome } from "@kumu/core/home";
@@ -550,13 +551,33 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const ver = opts.version ?? CLI_VERSION;
   const which = opts.which ?? ((cmd: string) => whichInPath(cmd, env.PATH ?? ""));
 
-  const fonts = opts.fontsDir ?? env.KUMU_FONTS ?? fontsCacheDir(env.KUMU_HOME ? kumuHome(env) : join(home, ".kumu"));
-  const themeDirs = opts.themeDirs?.length ? opts.themeDirs : (env.KUMU_THEME_DIR ? env.KUMU_THEME_DIR.split(delimiter).filter(Boolean) : []);
-  const docsThemeFiles = env.KUMU_DOCS_THEME_FILE ? env.KUMU_DOCS_THEME_FILE.split(delimiter).filter(Boolean) : [];
-  const composerValue = opts.composer ?? (env.KUMU_COMPOSER || undefined);
-  const browserValue = opts.browser ?? env.KUMU_BROWSER;
+  const flags = new Map<string, string[]>();
+  for (const [flag, value] of [["--fonts", opts.fontsDir], ["--composer", opts.composer], ["--browser", opts.browser]] as const) {
+    if (value !== undefined) flags.set(flag, [value]);
+  }
+  if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
+  const settingsEnv = { ...env, KUMU_HOME: env.KUMU_HOME || join(home, ".kumu") };
+  const settings = resolveSettings({ flags, bools: new Set() },
+    ["--fonts", "--theme-dir", "--theme-file", "--composer", "--browser"],
+    settingsEnv);
+  const strings = (flag: string): string[] => {
+    const value = settings.values[flag]?.value;
+    return Array.isArray(value) ? value : [];
+  };
+  const fonts = strings("--fonts").at(-1) ?? fontsCacheDir(kumuHome(settingsEnv));
+  const themeDirs = strings("--theme-dir"), docsThemeFiles = strings("--theme-file");
+  const composerValue = strings("--composer").at(-1), browserValue = strings("--browser").at(-1);
+  settings.values["--fonts"]!.value ??= [fonts];
+  settings.values["--composer"]!.value ??= ["default"];
+  const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${value.source}`).join("・");
 
   const checks: DoctorCheck[] = [
+    {
+      id: "config", status: settings.errors.length ? "error" : "ok",
+      message: `${settings.config.path}（${settings.config.exists ? "設定あり" : "ファイルなし"}）。${settings.errors.map((e) => e.message).join("・") || sources}`,
+      detail: { path: settings.config.path, settings: settings.values },
+      ...(settings.errors.length ? { fix: "表示された設定のキー・値・JSON の構文を直す" } : {}),
+    },
     await checkRuntime(opts, ver),
     checkSkills(opts, ver, home, cwd, which),
     checkFonts(fonts),

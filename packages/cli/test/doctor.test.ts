@@ -96,7 +96,7 @@ test("すべて揃った環境では全項目 ok になり、シークレット�
     const { opts } = makeHealthyEnv(dir);
     const report = await runDoctor(opts);
     expect(report.ok).toBe(true);
-    expect(report.summary).toEqual({ ok: 9, warn: 0, error: 0 });
+    expect(report.summary).toEqual({ ok: 10, warn: 0, error: 0 });
     const serialized = JSON.stringify(report) + "\n" + doctorLines(report);
     for (const secret of ["cid-secret-123", "csec-secret-456", "rtok-secret-789"]) {
       expect(serialized).not.toContain(secret);

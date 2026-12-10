@@ -40,11 +40,40 @@ The command downloads to a private temporary file, runs it only after curl succe
 - `kumu skills --out <folder>`: writes the skills directly under `<folder>` (cannot be combined with `--agent` or `--scope`).
 - `kumu skills --dry-run`: prints the planned target directories and statuses (`installed` / `updated` / `unchanged`) as JSON without writing files.
 
+## User settings
+
+The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missing file has no effect. Flags override nonempty environment variables, which override this file, which overrides defaults. Repeated path lists are replaced as a whole, never concatenated. Files persist across shells; environment variables affect their process and child processes; flags affect one invocation. The library does not read this file. No project configuration is searched.
+
+```json
+{
+  "copyright": "© 2026 Example, Inc. All rights reserved.",
+  "company": "Example, Inc.",
+  "theme_dir": ["./themes"],
+  "assets": ["./assets"],
+  "fonts": "./cache/fonts",
+  "browser": "./bin/chrome",
+  "composer": "sharp",
+  "external": true,
+  "docs": {
+    "theme_file": ["./themes/document.json"],
+    "default_theme": "example",
+    "logo": "https://example.com/logo.png",
+    "lang": "ja"
+  }
+}
+```
+
+All keys are optional. `theme_dir`, `assets` and `docs.theme_file` are nonempty arrays of nonempty strings; `external` is a boolean; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
+
+`copyright`, `assets` and `fonts` are shared; `company`, `theme_dir`, `browser`, `composer` and `external` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `external: false`, like `KUMU_EXTERNAL=false`, defers to deck.json and does not cancel its `external: true`.
+
+Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` diagnoses configuration errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
+
 ## Diagnosing the environment
 
 `kumu doctor` checks the local setup offline and prints JSON (`--brief` prints one aligned line per check). Exit code is `0` when there are no errors (`warn` alone still exits `0`), `1` when any check reports `error`, and `2` on invalid arguments.
 
-- Checks: `runtime` (version, install path, Node >= 24 when on Node), `skills` (installed skills and version match across detected user/project agents), `fonts` (font cache and corrupt TTF check), `google` (token env or ADC JSON structure and quota project; never prints secrets), `composer` (`--composer` / `KUMU_COMPOSER` file existence and `@mats16/kumu` version alignment; custom modules are not evaluated by default), `themes` (`--theme-dir` / `KUMU_THEME_DIR` / `KUMU_DOCS_THEME_FILE`), `mermaid` (`npx`), `poppler` (`pdftoppm` / `pdffonts`), and `browser` (`--browser` / `KUMU_BROWSER` or Chrome).
+- Checks: `config` (file errors and the `flag` / `env` / `config` / `default` source of fonts, theme folders, document theme files, composer and browser; JSON includes values, `--brief` includes sources), `runtime` (version, install path, Node >= 24 when on Node), `skills` (installed skills and version match across detected user/project agents), `fonts` (font cache and corrupt TTF check), `google` (token env or ADC JSON structure and quota project; never prints secrets), `composer` (`--composer` / `KUMU_COMPOSER` file existence and `@mats16/kumu` version alignment; custom modules are not evaluated by default), `themes` (`--theme-dir` / `KUMU_THEME_DIR` / `KUMU_DOCS_THEME_FILE`), `mermaid` (`npx`), `poppler` (`pdftoppm` / `pdffonts`), and `browser` (`--browser` / `KUMU_BROWSER` or Chrome).
 - Pass `--online` to also check the latest GitHub Release and verify Google ADC token refresh.
 
 - `--execute-composer` opts into loading the configured custom composer and validating its exports. This executes module code, including top-level side effects. `--online` alone does not enable composer execution.

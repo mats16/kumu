@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
+import { applySettings, resolveSettings } from "./config.ts";
 import { fontsCacheDir } from "@kumu/core/home";
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
-import { delimiter, dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
@@ -87,7 +88,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
   組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--fonts・--theme-dir・--browser。
-  括弧の環境変数でも渡せる。引数が勝ち、環境変数は使わないコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
+  括弧の環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
     --theme-dir <フォルダ>  テーマ名を探すフォルダ（実行時のカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
@@ -106,9 +107,6 @@ const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--forc
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
   "--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer", "--agent", "--scope"]);
-const ENV: Record<string, string> = { "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR", "--assets": "KUMU_ASSETS",
-  "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER", "--composer": "KUMU_COMPOSER" };
-const MANY = new Set(["--theme-dir", "--assets"]);
 const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--fonts", "--composer"];
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
@@ -134,7 +132,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
 };
 const HELP = ["--help", "-h", "help"];
 
-/** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に fillEnv で埋める（使わないコマンドを止めないように）。 */
+/** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に設定を埋める（使わないコマンドを止めないように）。 */
 export function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
   for (let i = 0; i < argv.length; i++) {
@@ -147,17 +145,6 @@ export function parse(argv: string[]): Args {
     } else a.pos.push(x);
   }
   return a;
-}
-
-function fillEnv(a: Args): void {
-  if (a.pos[0] === "lint" && process.env.KUMU_EXTERNAL && !a.bools.has("--external")) {
-    if (!["true", "false"].includes(process.env.KUMU_EXTERNAL)) throw new KumuError("KUMU_EXTERNAL は true または false で書く");
-    if (process.env.KUMU_EXTERNAL === "true") a.bools.add("--external");
-  }
-  for (const [k, e] of Object.entries(ENV)) { // 引数で渡していない値を環境変数から埋める（docs/cli.ts も同じ）
-    const v = process.env[e];
-    if (v && !a.flags.has(k)) a.flags.set(k, MANY.has(k) ? v.split(delimiter).filter(Boolean) : [v]);
-  }
 }
 
 /** USAGE からコマンドの行（と続く説明の行）だけを抜く。 */
@@ -418,7 +405,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (!directory) throw new KumuError(`--theme-dir ${dir}: フォルダでなくファイル。探索フォルダを渡すか、deck.json の theme_file にファイルのパスを書く`);
     }
   }
-  fillEnv(a);
+  if (cmd !== "doctor") applySettings(a, resolveSettings(a, COMMANDS[cmd]!));
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。doctor は診断項目として報告する。
   if (cmd !== "doctor" && COMMANDS[cmd]!.includes("--composer")) {
     const dv = one(a, "--composer");

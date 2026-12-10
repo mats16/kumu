@@ -21,7 +21,9 @@ If the command is not found, install it by following [references/install.md](ref
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.
 
-Every build takes the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."` or the `KUMU_COPYRIGHT` environment variable). Ask the user for the value. Do not guess it. Unlike slide themes, document theme files cannot set it.
+Every build takes the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."`, the `KUMU_COPYRIGHT` environment variable, or `copyright` in config.json). Ask the user if it is not already configured. Do not guess it. Unlike slide themes, document theme files cannot set it.
+
+Persistent CLI settings live in `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). Flags override environment variables, then file values, then defaults. Document-specific values are under `docs`; paths in the file resolve from its directory. The file persists across shells. See [user settings](references/install.md#user-settings) for the complete format and validation rules.
 
 **kumu routes JSON with `apiVersion: "docs/v1"` to document commands.** Old single-file Markdown inputs are no longer accepted.
 

@@ -1,0 +1,161 @@
+import { afterEach, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { nodeFs } from "@kumu/core/fs-node";
+import { compileDeck } from "@kumu/slides-core/compile-deck";
+import { KumuError } from "@kumu/core/errors";
+import { applySettings, readConfig, resolveSettings } from "../src/config.ts";
+
+const dirs: string[] = [];
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+function setup(raw?: unknown) {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-config-")); dirs.push(dir);
+  const home = join(dir, "home"); mkdirSync(home);
+  const path = join(home, "config.json");
+  if (raw !== undefined) writeFileSync(path, JSON.stringify(raw));
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("KUMU_")));
+  env.KUMU_HOME = home;
+  return { dir, home, path, env };
+}
+const args = (flags: [string, string[]][] = [], bools: string[] = []) => ({ flags: new Map(flags), bools: new Set(bools) });
+function cli(argv: string[], env: NodeJS.ProcessEnv) {
+  return spawnSync(process.execPath, [resolve("packages/cli/src/cli.ts"), ...argv], { env, encoding: "utf8" });
+}
+
+test("ファイルがなくても既定値で動き、環境変数と引数は配列ごと置き換える", () => {
+  const { env, path } = setup();
+  expect(readConfig(env)).toMatchObject({ exists: false, errors: [] });
+  expect(resolveSettings(args(), ["--company"], env).values["--company"]).toEqual({ value: null, source: "default" });
+  writeFileSync(path, JSON.stringify({ company: "設定", theme_dir: ["a", "b"] }));
+  expect(resolveSettings(args(), ["--company"], { ...env, KUMU_COMPANY: "" }).values["--company"]).toEqual({ value: ["設定"], source: "config" });
+  const settings = resolveSettings(args([["--company", ["引数"]]]), ["--company", "--theme-dir"], { ...env, KUMU_COMPANY: "環境", KUMU_THEME_DIR: "env" });
+  expect(settings.values["--company"]).toEqual({ value: ["引数"], source: "flag" });
+  expect(settings.values["--theme-dir"]).toEqual({ value: ["env"], source: "env" });
+});
+
+test.each([
+  [false, undefined, true, true, "flag"],
+  [true, "false", false, false, "env"],
+  [true, undefined, false, true, "config"],
+  [false, undefined, false, false, "config"],
+] as const)("external=%s env=%s flag=%s は true だけ lint に渡す", (external, envValue, flag, expected, source) => {
+  const { env } = setup({ external });
+  if (envValue) env.KUMU_EXTERNAL = envValue;
+  const a = args([], flag ? ["--external"] : []), settings = resolveSettings(a, ["--external"], env);
+  expect(settings.values["--external"]).toEqual({ value: expected, source });
+  applySettings(a, settings);
+  expect(a.bools.has("--external")).toBe(expected);
+});
+
+test("パスは設定ファイルの位置から解き、URL・組み込み名・絶対パスは保つ", () => {
+  const { env, home } = setup({ theme_dir: ["themes"], assets: ["assets"], fonts: "/absolute/fonts", browser: "bin/chrome", composer: "sharp", docs: { logo: "https://example.com/logo.png", theme_file: ["themes/doc.json"] } });
+  const settings = resolveSettings(args(), ["--theme-dir", "--assets", "--fonts", "--browser", "--composer", "--logo", "--theme-file"], env);
+  expect(settings.errors).toEqual([]);
+  for (const [flag, value] of [["--theme-dir", "themes"], ["--assets", "assets"], ["--browser", "bin/chrome"], ["--theme-file", "themes/doc.json"]]) {
+    expect(settings.values[flag!]!.value).toEqual([join(home, value!)]);
+  }
+  expect(settings.values["--logo"]!.value).toEqual(["https://example.com/logo.png"]);
+  expect(settings.values["--composer"]!.value).toEqual(["sharp"]);
+  expect(settings.values["--fonts"]!.value).toEqual(["/absolute/fonts"]);
+  const local = setup({ composer: "./composer.mjs", docs: { logo: "logo.png" } });
+  expect(resolveSettings(args(), ["--composer", "--logo"], local.env).values).toMatchObject({ "--composer": { value: [join(local.home, "composer.mjs")] }, "--logo": { value: [join(local.home, "logo.png")] } });
+});
+
+test.each([null, "", [], 1, [""]].map((value) => [value]))("不正な型や空の値 %j は上書きされても位置と修正方法を示す", (value) => {
+  const { env, path } = setup({ docs: { lang: value } });
+  const settings = resolveSettings(args([["--lang", ["ja"]]]), ["--lang"], env);
+  expect(settings.errors[0]).toBeInstanceOf(KumuError);
+  expect(settings.errors[0]!.origin).toEqual({ file: path, pointer: "/docs/lang" });
+  expect(settings.errors[0]!.message).toContain("使わないならキーを消す");
+  expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
+});
+
+test.each([{ "theme-dir": [] }, { KUMU_COPYRIGHT: "x" }, { docs: { langage: "ja" } }, { docs: [] }, []].map((value) => [value]))("全体の誤り %j は構造とキーを点検する", (value) => {
+  const { env } = setup(value);
+  expect(readConfig(env).errors.length).toBeGreaterThan(0);
+});
+
+test("配列に文字列は渡せず、近いキーと構文位置を示す", () => {
+  const { env, path } = setup({ theme_dir: "themes" });
+  expect(resolveSettings(args(), ["--theme-dir"], env).errors[0]!.message).toContain('"theme_dir": ["./themes"]');
+  writeFileSync(path, '{"theme-dir": []}');
+  expect(readConfig(env).errors[0]!.message).toContain("theme_dir に書き直す");
+  writeFileSync(path, '{\n "company": }');
+  expect(readConfig(env).errors[0]!.message).toMatch(/2 行 \d+ 字目/);
+});
+
+test("設定を使わないコマンドと help は壊れたファイルを読まない", () => {
+  const { env, path } = setup(); writeFileSync(path, "broken");
+  for (const argv of [["--help"], ["schema", "docs", "--brief"], ["pages", "skills/kumu-slides/examples/minimal/deck.json"]]) {
+    expect(cli(argv, env).status).toBe(0);
+  }
+  expect(cli(["schema", "--brief"], env).stderr).toContain("JSON");
+});
+
+test("Slides と Docs が同じ設定解決を使い、使わないキーの値は検査しない", () => {
+  const { env } = setup({ composer: "sharp", docs: { lang: null } });
+  const slides = cli(["schema", "--brief"], env);
+  expect(slides.status).toBe(0);
+  const docs = cli(["themes"], env);
+  expect(docs.status).toBe(0);
+  const broken = cli(["lint", "skills/kumu-docs/examples/doc.json"], env);
+  expect(broken.status).toBe(2);
+  expect(broken.stderr).toContain("/docs/lang");
+});
+
+test.each(['{', '{"typo": 1}', '{"fonts": null}'])("doctor は %s を診断にして他の点検を続ける", (text) => {
+  const { env, path } = setup(); writeFileSync(path, text);
+  const result = cli(["doctor"], env);
+  expect(result.status).toBe(1);
+  const report = JSON.parse(result.stdout);
+  expect(report.checks.find((c: { id: string }) => c.id === "config").status).toBe("error");
+  expect(report.checks.length).toBeGreaterThanOrEqual(10);
+  const brief = cli(["doctor", "--brief"], env);
+  expect(brief.status).toBe(1);
+  expect(brief.stdout).toMatch(/error\s+config/);
+  expect(brief.stdout).toContain("runtime");
+});
+
+test("doctor は flag・env・config・default の出どころを返す", () => {
+  const { env } = setup({ browser: "chrome" }); env.KUMU_COMPOSER = "sharp";
+  const result = cli(["doctor", "--fonts", "/missing/fonts"], env);
+  const config = JSON.parse(result.stdout).checks.find((c: { id: string }) => c.id === "config");
+  expect(config.detail.settings).toMatchObject({ "--fonts": { source: "flag" }, "--composer": { source: "env" }, "--browser": { source: "config" }, "--theme-dir": { source: "default" } });
+});
+
+test("cwd・deck・config が別でも assets は各入力元の基準から探す", async () => {
+  const { env, dir, home } = setup({ assets: ["images"] });
+  const deckDir = join(dir, "deck");
+  mkdirSync(deckDir);
+  for (const base of [home, deckDir]) {
+    mkdirSync(join(base, "images"));
+    writeFileSync(join(base, "images", "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
+  }
+  const deck = join(deckDir, "deck.json");
+  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "設定", pages: ["page.json"] }));
+  writeFileSync(join(deckDir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "画像", body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
+  for (const [explicit, childEnv] of [[false, env], [true, env], [false, { ...env, KUMU_ASSETS: "images" }]] as [boolean, NodeJS.ProcessEnv][]) {
+    const a = args(explicit ? [["--assets", ["images"]]] : []);
+    applySettings(a, resolveSettings(a, ["--assets"], childEnv));
+    const result = await compileDeck(deck, { fs: nodeFs(), copyright: "", assetsDirs: a.flags.get("--assets") });
+    expect(result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(result.scene).not.toBeNull();
+    const expected = explicit || childEnv.KUMU_ASSETS ? deckDir : home;
+    expect(JSON.stringify(result.scene)).toContain(join(expected, "images", "logo.png"));
+  }
+});
+
+
+test("Docs のテーマ一覧も設定ファイルと環境変数・引数の優先順位を使う", () => {
+  const { env, home } = setup({ docs: { theme_file: ["brand.json"], default_theme: "brand" } });
+  writeFileSync(join(home, "brand.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "theme", description: "設定のテーマ" }));
+  const configured = cli(["themes"], env);
+  expect(configured.status).toBe(0);
+  expect(configured.stdout).toContain("brand（既定）");
+  const overridden = cli(["themes", "--default-theme", "brand"], { ...env, KUMU_DOCS_DEFAULT_THEME: "standard" });
+  expect(overridden.stdout).toContain("brand（既定）");
+  const fromEnv = cli(["themes"], { ...env, KUMU_DOCS_DEFAULT_THEME: "standard" });
+  expect(fromEnv.stdout).toContain("standard（既定）");
+});

@@ -258,7 +258,7 @@ test("ctx は元の場所とテーマの値と章を渡し、warn は場所を�
     return { type: "text", text: e.text };
   } } } });
   const l = await load([{ type: "callout", text: "注意" }], d);
-  expect(seen).toEqual(["spec[0].body[0]", 0.05, expect.stringMatching(/^[0-9A-F]{6}$/i), null]);
+  expect(seen).toEqual(["spec[0].body[0]", 0.1, expect.stringMatching(/^[0-9A-F]{6}$/i), null]);
   expect(l.deck.warnings.join()).toContain("spec[0].body[0]（callout）: 短くする");
 });
 

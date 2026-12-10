@@ -50,7 +50,7 @@ File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, 
 | `description` | what the theme is for (one sentence) |
 | `font`, `mono` | the text font and the monospace font. Only fonts kumu has measured are accepted; another name stops and lists them |
 | `colors` | color role → 6 hex digits (`"ACCENT": "E4002B"`). Roles you leave out keep the navy values. `kumu schema --brief` lists every role |
-| `cornerRadius` | the corner radius of rounded boxes in inches (default `0.05`), the same for the whole deck |
+| `cornerRadius` | the corner radius of rounded boxes in inches (default `0.1`), the same for the whole deck |
 | `copyright`, `company` | a fixed copyright notice and cover company name. Write them only when every deck with this theme must show them; they win over `--copyright` and `--company` |
 | `footer` | where the copyright notice and the page number go (below) |
 | `badgeSlot` | where the page badges go (below) |

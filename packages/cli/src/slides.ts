@@ -85,8 +85,9 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     variants <deck.json> ([--target <場所>] [--candidates <JSON|->] --out <フォルダ> | --apply <manifest.json> --variant <ID>)
                                                  要素やページの複数案を並べて比べる単一 HTML と manifest.json を --out に書く（--candidates 省略時は組み込み変換で最大 3 案を生成、- は標準入力）。
                                                  --apply と --variant で選んだ案（original で元に戻す）を元の JSON に安全に書き戻す
-    live <deck.json> [--port 8080] [--no-open]   要素をピックして複数案を比較・ソース反映できる対話プレビューを開く（--no-open は URL を出すだけ）
-    live-poll <URL> (--out <フォルダ> | --ack <指示ID>)   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す。--ack は処理完了を伝える
+    live <deck.json> [--port 8080] [--no-open]   要素をピックして複数案を比較・ソース反映できる対話プレビューを開く（--no-open は URL を出すだけ。
+                                                 canvas.json を渡すと Canvas の live になり、画面のチャット欄から指示を送る）
+    live-poll <URL> (--out <フォルダ> | --ack <指示ID>)   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
     new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
     plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）

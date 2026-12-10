@@ -3,10 +3,10 @@
   "groups": [{ "id": "delivery", "title": "提供の方法", "direction": "down" }],
   "nodes": [
     { "id": "root", "type": "card", "title": "検討すること", "text": "注文データの活用" },
-    { "id": "quality", "type": "tag", "text": "品質" },
-    { "id": "speed", "type": "tag", "text": "速さ" },
-    { "id": "dashboard", "group": "delivery", "type": "tag", "text": "ダッシュボード" },
-    { "id": "api", "group": "delivery", "type": "tag", "text": "API" }
+    { "id": "quality", "type": "card", "title": "品質" },
+    { "id": "speed", "type": "card", "title": "速さ" },
+    { "id": "dashboard", "group": "delivery", "type": "card", "title": "ダッシュボード" },
+    { "id": "api", "group": "delivery", "type": "card", "title": "API" }
   ],
   "edges": [
     { "id": "root-quality", "from": "root", "to": "quality" },

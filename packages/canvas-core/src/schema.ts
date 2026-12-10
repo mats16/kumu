@@ -1,6 +1,8 @@
 import { specSchema, type Schema } from "@kumu/slides-core/spec/schema";
 export const CANVAS_SCHEMA: Schema = [{ apiVersion: ["canvas/v1"], kind: ["canvas"], name: "string", nodes: "elements" }, { $schema: "string", groups: "elements", edges: "elements", layout: ["flow", "mindmap"], direction: ["right", "down"], theme: "inlineTheme", theme_name: "string", theme_file: "string" }];
 export const GROUP_SCHEMA: Schema = [{ id: "string", title: "string" }, { group: "string", layout: ["flow", "mindmap"], direction: ["right", "down"] }];
+/** Canvas の node に置ける部品。ホワイトボードは card を基本にし、図形で表せない中身（数・表・コード・画像・日程・グラフ）だけを足す。 */
+export const CANVAS_ELEMENTS = ["card", "stat", "code", "table", "image", "gantt", "bars"] as const;
 export const EDGE_SCHEMA: Schema = [{ id: "string", from: "string", to: "string" }, { label: "string", color: "color", arrowhead: "boolean", dash: "boolean", lineWidth: "positiveNumber" }];
 
 export function canvasSchema(): Record<string, unknown> {
@@ -8,7 +10,7 @@ export function canvasSchema(): Record<string, unknown> {
   const id = { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" };
   const scope = { layout: { enum: ["flow", "mindmap"] }, direction: { enum: ["right", "down"] } };
   const object = (properties: object, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });
-  const allowed = Object.keys(defs).filter((k) => k.startsWith("el_") && !["el_box", "el_arrow"].includes(k));
+  const allowed = CANVAS_ELEMENTS.map((k) => `el_${k}`);
   for (const k of allowed) defs[`canvas_${k}`] = { ...defs[k], properties: { ...defs[k].properties, id, group: id }, required: [...new Set([...defs[k].required, "id"])] };
   return {
     $schema: slides.$schema, title: "kumu Canvas（canvas/v1）", ...object({

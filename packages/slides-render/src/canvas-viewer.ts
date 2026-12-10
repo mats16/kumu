@@ -2,7 +2,7 @@
 import { canvasResources, type CanvasScene } from "@kumu/core/canvas";
 import { renderCanvasToSvg } from "./scene-svg.ts";
 import type { RendererOptions } from "./renderer.ts";
-import { fontNeeds, loadWebFonts } from "./webfonts.ts";
+import { fontNeeds, fontSignature, loadWebFonts } from "./webfonts.ts";
 import { canvasPng } from "./canvas-export.ts";
 export { renderCanvasToSvg } from "./scene-svg.ts";
 export type { CanvasScene } from "@kumu/core/canvas";
@@ -129,7 +129,9 @@ export function mountCanvasViewer(el: HTMLElement, initial: CanvasScene, options
     for (const node of old.values()) {
       if (animate && node.animate) { world.append(node); const a = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }); a.onfinish = () => node.remove(); }
     }
-    if (next.font !== canvas.font || next.mono !== canvas.mono) void loadWebFonts(fontNeeds(canvasResources(next)), options.webFonts);
+    // 字が増えるだけならブラウザーが unicode-range で取るので、書体か太さが変わったときだけ取り直す。
+    const resources = canvasResources(next);
+    if (fontSignature(resources) !== fontSignature(canvasResources(canvas))) void loadWebFonts(fontNeeds(resources), options.webFonts);
     canvas = next; root.setAttribute("aria-label", canvas.title); title.textContent = canvas.title; root.style.backgroundColor = `#${canvas.background.hex}`;
     if (!touched) fit();
     lastWarnings = warnings;

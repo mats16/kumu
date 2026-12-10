@@ -70,7 +70,9 @@ export async function servePreview(options: { file: string; port?: number; open?
     }();
     try {
       const extra = options.live?.scriptUrl ? `<script src="${options.live.scriptUrl}"></script>` : "";
-      page = (await options.build(attempted)).replace("</body>", `<script src="/reload.js"></script>${extra}</body>`).replace("script-src ", "script-src 'self' ").replace("default-src 'none'", "default-src 'none'; connect-src 'self'");
+      // SSE と Live API のために同じオリジンを許可する。ページが connect-src を持つ（Canvas の Web フォント）なら、そこに足す。
+      const csp = (c: string) => (c.includes("connect-src ") ? c.replace("connect-src ", "connect-src 'self' ") : c.replace("default-src 'none'", "default-src 'none'; connect-src 'self'")).replace("script-src ", "script-src 'self' ");
+      page = (await options.build(attempted)).replace("</body>", `<script src="/reload.js"></script>${extra}</body>`).replace(/(http-equiv="Content-Security-Policy" content=")([^"]*)/, (_, head: string, c: string) => head + csp(c));
       read = new Set(attempted);
       dependencies(read);
       error = "";

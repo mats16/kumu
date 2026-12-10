@@ -1,12 +1,12 @@
 ---
 name: kumu-canvas
 description: >-
-  Create and revise unbounded whiteboards, architecture diagrams, and mind maps as canvas/v1 JSON with kumu. Share slide components and themes while kumu arranges nodes, groups, and edges. Preview interactive HTML locally or embed it in an app. Page-based presentations belong to kumu-slides; documents belong to kumu-docs.
+  Create and revise unbounded whiteboards, architecture diagrams, and mind maps as canvas/v1 JSON with kumu. Share slide components and themes while kumu arranges nodes, groups, and edges. Preview interactive HTML locally, take instructions from the board with `kumu live`, or embed it in an app. Page-based presentations belong to kumu-slides; documents belong to kumu-docs.
 ---
 
 # Canvas with kumu
 
-Canvas grows in both dimensions. HTML is the main output: drag or scroll with two fingers to pan, pinch or Ctrl/⌘+scroll to zoom, and the fit button to show the whole board. Text selection is disabled so dragging from text also pans the board. A quiet dot grid surrounds the drawing. The horizontal board bar sits at the top left and zoom controls at the bottom right. The top-right options menu downloads the whole board as PNG or copies it as an image. These exports omit viewer controls and the dot grid; they cap the long edge at 8192 px and the area at 16 million pixels. Copy requires a browser with image clipboard support and clipboard permission. Remote assets must allow fetching from the host; standalone HTML already embeds its assets. The keyboard supports arrows, +/−, and 0 to fit. Images let an agent inspect the result; they are not a pixel-parity contract with HTML.
+Canvas grows in both dimensions. HTML is the main output: drag or scroll with two fingers to pan, pinch or Ctrl/⌘+scroll to zoom, and the fit button to show the whole board. Text selection is disabled so dragging from text also pans the board. A quiet dot grid surrounds the drawing. The horizontal board bar sits at the top left and zoom controls at the bottom right. The top-right options menu downloads the whole board as PNG or copies it as an image. These exports omit viewer controls and the dot grid; they cap the long edge at 8192 px and the area at 16 million pixels. Copy requires a browser with image clipboard support and clipboard permission. Remote assets must allow fetching from the host. The HTML embeds images and icons, but not fonts: like an ordinary website, the page loads its fonts from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`). Without network access the browser draws the text with a fallback font, so line widths may look different; the layout itself does not change. Image export embeds the fonts the page has loaded. The keyboard supports arrows, +/−, and 0 to fit. Images let an agent inspect the result; they are not a pixel-parity contract with HTML.
 
 ## Write and inspect
 
@@ -14,12 +14,25 @@ Canvas grows in both dimensions. HTML is the main output: drag or scroll with tw
 kumu schema canvas
 kumu lint canvas.json
 kumu html canvas.json --out canvas-preview
-kumu serve canvas.json
+kumu live canvas.json
 kumu render canvas.json --out canvas-images
 kumu render canvas.json --crop source --format png --out canvas-detail
 ```
 
-Outputs report absolute paths. `html` writes `index.html`; `render` writes `canvas.webp` (or `.png` / `.svg` with `--format`). A crop keeps the full layout and adds 12 pt around the selected node or group. Raster output starts at 2 pixels per point and scales down if either dimension exceeds 16383 pixels; the result reports `scale`. Rendering a very large plane may still require substantial memory; crops show details at a manageable size. `serve` keeps the viewport after manual interaction for ordinary content updates, animates moved boxes by id, and leaves the last valid scene visible if a save cannot compile. Changing the required font families or weights reloads the HTML once to embed those fonts and resets the viewport.
+Outputs report absolute paths. `html` writes `index.html`; `render` writes `canvas.webp` (or `.png` / `.svg` with `--format`). A crop keeps the full layout and adds 12 pt around the selected node or group. Raster output starts at 2 pixels per point and scales down if either dimension exceeds 16383 pixels; the result reports `scale`. Rendering a very large plane may still require substantial memory; crops show details at a manageable size. `live` keeps the viewport after manual interaction for ordinary content updates, animates moved boxes by id, and leaves the last valid scene visible if a save cannot compile. Changing the required font families or weights loads the new web fonts in place and preserves the viewport.
+
+Canvas has no `serve`; `kumu live canvas.json` is the watching preview.
+
+## Instructions from the board
+
+`kumu live canvas.json --no-open` prints a local URL (`--port`, default 8080; `--port 0` picks a free one). The page adds a chat box at the bottom. Clicking a node or group selects it (click again to clear, or remove its chip); dragging still pans. The send button (↑, labeled **Agent に送信**) or Enter queues the text with the selected ids; Shift+Enter adds a line break, and the button stays disabled while the box is empty. If the server has rebuilt a newer scene than the tab displays, sending keeps the draft and asks you to wait for the view to update, then send again. Starting the server does not deliver anything to an agent: receive in the active agent session with the same one-shot command as slides.
+
+```sh
+kumu live-poll http://127.0.0.1:8080/ --out tmp/canvas-inbox
+kumu live-poll http://127.0.0.1:8080/ --ack <id>
+```
+
+`live-poll` waits up to 50 seconds and prints `{type:"feedback", kind:"canvas", id, file, baseHash, prompt, ids, createdAt, imagePath, feedbackPath}` or `{type:"timeout"}`. `ids` are the selected node and group ids at send time, possibly empty. `imagePath` is a PNG of the selected box when exactly one is selected, otherwise of the whole board. `baseHash` is the canvas.json hash used to compile that image's scene; if it differs from the current file, read it again and reconcile instead of overwriting. Edit canvas.json to handle the request; the open page updates in place. Then `--ack` it, which the page shows as completed, and receive again while the user keeps working on the board. Unacknowledged requests are returned again; at most 20 can wait, and they live only in the server memory, so keep the server running until they are handled.
 
 Lint finds schema, reference, tree, and text issues. Open the HTML for interaction. View the rendered image to assess hierarchy, readable text, grouping, and connectors; crop dense areas and revise the input when necessary. Text uses estimated widths and fixed lines on every platform, so font substitution can change how much space a line appears to occupy.
 
@@ -34,7 +47,7 @@ Lint finds schema, reference, tree, and text issues. Open the HTML for interacti
   "groups": [{ "id": "ingest", "title": "取り込み", "direction": "down" }],
   "nodes": [
     { "id": "source", "group": "ingest", "type": "card", "title": "受注", "text": "注文のイベント" },
-    { "id": "job", "group": "ingest", "type": "tag", "text": "Streaming job", "w": "fit" },
+    { "id": "job", "group": "ingest", "type": "card", "icon": "tabler:database", "title": "Streaming job" },
     { "id": "consumer", "type": "card", "title": "提供", "text": "集計したデータ" }
   ],
   "edges": [
@@ -44,9 +57,9 @@ Lint finds schema, reference, tree, and text issues. Open the HTML for interacti
 }
 ```
 
-`name` labels the file/window, not the drawing. Nodes, groups, and edges require globally unique `id` values (1–64 letters, digits, `-`, `_`). Nested component ids also share that namespace. Keep ids stable across updates. The host owns persistence and any add/replace/delete operations; kumu compiles a complete snapshot.
+`name` labels the file/window, not the drawing. Nodes, groups, and edges require globally unique `id` values (1–64 letters, digits, `-`, `_`). Keep ids stable across updates. The host owns persistence and any add/replace/delete operations; kumu compiles a complete snapshot.
 
-A node is a slide component plus `id` and optional `group`. See [slide components](../kumu-slides/references/components.md) rather than duplicating their syntax. `w` is inches, including `w: "fit"` for a tag. Default width is 3 in, or 6 in for table/grid/row/flow/gantt/code. Height follows content. Containers can combine multiple slide components in one node. `box` and `arrow` belong inside `frame`; top-level connections use `edges`. `row.valign: "middle"`, page links, and `spotlight` are unavailable because Canvas has no remaining page height or other pages. URL links remain available. Custom composers work through `--composer <name|module>`.
+A node is one of the slide components `card`, `stat`, `code`, `table`, `image`, `gantt`, or `bars`, plus `id` and optional `group`; see [slide components](../kumu-slides/references/components.md) for their syntax. Cards carry most of a board: a card with only `title` reads as a short label, `icon` adds a pictogram in front of it, `text` adds a line of explanation, `num` a step number, `items` a short list, and `backgroundColor` / `borderColor` set it apart. The other six components hold what a card cannot show: a figure, code, a table, a picture, a schedule, or a chart. Any other slide component (`text`, `tag`, `list`, `num`, `icon`, `row`, `stack`, `grid`, `flow`, `frame`, `box`, `arrow`) stops with an error. Separate boxes are separate nodes, arranged by groups and connected by edges, so each one can be selected in `live` and connected on its own. A card without `w` takes the width of its text and wraps at 3 in (unlike slides, where a card fills its column); a card with an image keeps the default width; other nodes default to 3 in, or 6 in for table/gantt/code. A number `w` (inches) fixes the width. Height follows content. Page links and `spotlight` are unavailable because Canvas has no other pages; URL links remain available. Custom composers work through `--composer <name|module>`; components a composer adds are not restricted.
 
 The root and each group independently accept:
 
@@ -56,7 +69,7 @@ The root and each group independently accept:
 | `direction: "right"` (default) or `"down"` | Changes the direction of a flow. |
 | `layout: "mindmap"` | One root, children alternating right and left in input order. Curved branches have no arrowheads by default. Each non-root member needs exactly one incoming edge, and all members must be reachable from the root. `direction` does not affect mind maps. |
 
-Groups nest through `group`, just like nodes. Each scope arranges its immediate nodes and child groups. An edge affects the smallest common containing scope, connecting the immediate members containing its endpoints; external edges do not affect a nested mind map’s root. Edges can connect nodes or group frames. Cross-group connectors currently join the actual boxes without avoiding intervening boxes; grouping or a different flow direction can reduce crossings.
+Groups nest through `group`, just like nodes. Each scope arranges its immediate nodes and child groups. An edge affects the smallest common containing scope, connecting the immediate members containing its endpoints; external edges do not affect a nested mind map’s root. Edges can connect nodes or group frames. Right-angle connectors between groups route around the other boxes and cross group frames instead of running along them; a label sits above the horizontal segment long enough for it. Curved connectors between groups (a mind map scope) join the boxes directly without avoiding others. Grouping or a different flow direction can still reduce crossings and detours.
 
 Edge styling reuses `color`, `arrowhead` (boolean), `dash` (boolean), `lineWidth` (pt), and `label` from slide flow edges. The layout owns routing. Node coordinates, manual pinning, Google publication, and slide-specific routing overrides are not available.
 
@@ -83,7 +96,7 @@ if (result.canvas) {
 }
 ```
 
-The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for a self-contained HTML string, and `renderCanvasImage` for bytes. `CanvasScene` contains resolved text and global node/group rectangles; each item's content nodes are local to that box. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
+The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for an HTML string with embedded images that loads its fonts from Google Fonts, and `renderCanvasImage` for bytes. `CanvasScene` contains resolved text and global node/group rectangles; each item's content nodes are local to that box. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
 
 Embedding in JavaScriptCore requires host-provided `setTimeout`, `clearTimeout`, and `structuredClone`, as well as the browser bundle.
 

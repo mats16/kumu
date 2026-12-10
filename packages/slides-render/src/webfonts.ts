@@ -88,7 +88,7 @@ export function fontNeeds(deck: SceneDeck, purpose: "draw" | "layout" = "draw"):
   return out;
 }
 
-/** 埋め込む書体の構成。文字の追加だけでは、全文字を埋め込む Canvas の画面を再読み込みしない。 */
+/** 使う書体と太さの構成。Canvas のビューアーは、これが変わったときだけ Web フォントを取り直す。 */
 export function fontSignature(deck: SceneDeck): string {
   return JSON.stringify([...fontNeeds(deck).keys()].sort());
 }
@@ -203,6 +203,8 @@ const linksOf = (key: string): HTMLLinkElement[] => allLinks().filter((l) => l.d
 function addLink(base: string, key: string): HTMLLinkElement {
   const [fam, w] = split(key), l = document.createElement("link");
   l.rel = "stylesheet";
+  // Canvas の画像出力が @font-face を読めるように、CORS に答える Google Fonts だけ crossorigin で取る（写しは答えないことがある）。
+  if (base === CSS2) l.crossOrigin = "anonymous";
   l.href = `${base}?family=${encodeURIComponent(fam).replace(/%20/g, "+")}:wght@${w}`;
   l.dataset.kumuFont = key;
   l.dataset.kumuState = "loading";

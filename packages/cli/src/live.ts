@@ -47,12 +47,12 @@ type ProposalRecord = {
   waiters: Set<() => void>;
 };
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+export function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const ct = String(req.headers["content-type"] ?? "").toLowerCase();
   if (!ct.startsWith("application/json")) throw Object.assign(new KumuError("Content-Type は application/json を指定する"), { httpStatus: 415 });
   const chunks: Buffer[] = [];
@@ -72,7 +72,7 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 }
 
 /** DNS Rebinding と別タブからの CSRF を防ぐローカル通信ガード。 */
-function checkLocalGuard(req: IncomingMessage, port: number): void {
+export function checkLocalGuard(req: IncomingMessage, port: number): void {
   const host = String(req.headers.host ?? "").toLowerCase();
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   if (!allowedHosts.has(host)) throw new ForbiddenError(`許可されない Host ヘッダ: ${host}`);
@@ -84,6 +84,65 @@ function checkLocalGuard(req: IncomingMessage, port: number): void {
       if (!allowedOrigins.has(origin.toLowerCase())) throw new ForbiddenError(`許可されない Origin ヘッダ: ${origin}`);
     }
   }
+}
+
+type FeedbackStatus = "queued" | "received" | "completed";
+
+/** ブラウザーの指示を Agent が受け取るまで保つ。slides と canvas の live が共有し、live-poll は id と image だけを前提にする。 */
+export function createFeedbackQueue<T extends { id: string; status: FeedbackStatus }>(summary: (item: T) => unknown) {
+  const items = new Map<string, T>();
+  const waiters = new Set<() => void>();
+  return {
+    summaries: () => [...items.values()].map(summary),
+    newId: () => randomBytes(6).toString("hex"),
+    checkRoom(): void {
+      if ([...items.values()].filter((f) => f.status !== "completed").length >= 20) throw new KumuError("未処理の指示が 20 件ある。Agent が処理してから送り直す");
+    },
+    add(entry: T, ctx: ServeLiveContext): unknown {
+      items.set(entry.id, entry);
+      for (const [key, value] of items) if (value.status === "completed") items.delete(key);
+      for (const wake of waiters) wake();
+      ctx.broadcast("feedback", summary(entry));
+      return summary(entry);
+    },
+    /** GET /api/live/feedback（wait=1 で最大 50 秒待つ）と /api/live/feedback/<id> の参照・状態更新を受ける。 */
+    async handle(path: string, method: string, url: URL, req: IncomingMessage, res: ServerResponse, ctx: ServeLiveContext): Promise<boolean> {
+      if (path === "/api/live/feedback" && method === "GET") {
+        const next = () => [...items.values()].find((f) => f.status !== "completed");
+        if (!next() && url.searchParams.get("wait") === "1") {
+          await new Promise<void>((done) => {
+            const finish = () => { clearTimeout(timer); waiters.delete(finish); res.off("close", finish); done(); };
+            const timer = setTimeout(finish, 50_000);
+            waiters.add(finish);
+            res.once("close", finish);
+          });
+        }
+        if (!res.destroyed) sendJson(res, 200, { feedback: next() ?? null });
+        return true;
+      }
+      const match = /^\/api\/live\/feedback\/([a-f0-9]{12})$/.exec(path);
+      if (!match) return false;
+      const entry = items.get(match[1]!);
+      if (!entry) { sendJson(res, 404, { error: "指示が見つからない。受信した id を確かめる" }); return true; }
+      if (method === "GET") { sendJson(res, 200, summary(entry)); return true; }
+      if (method !== "POST") return false;
+      const body = await readJsonBody(req);
+      if (body.status !== "received" && body.status !== "completed") throw new KumuError("status は received か completed にする");
+      if (entry.status !== "completed") entry.status = body.status;
+      ctx.broadcast("feedback", summary(entry));
+      sendJson(res, 200, summary(entry));
+      return true;
+    },
+  };
+}
+
+/** Live API の失敗を HTTP の状態コードに分ける。 */
+export function liveErrorStatus(e: unknown): number {
+  return e instanceof ForbiddenError ? 403
+    : e instanceof ConflictError ? 409
+      : typeof (e as { httpStatus?: unknown }).httpStatus === "number" ? (e as { httpStatus: number }).httpStatus
+        : e instanceof KumuError ? 400
+          : 500;
 }
 
 export function createSlidesLive(options: {
@@ -98,9 +157,7 @@ export function createSlidesLive(options: {
   let activeProposalId: string | undefined;
   const proposals = new Map<string, ProposalRecord>();
   const undoStack: UndoEntry[] = [];
-  const feedback = new Map<string, Feedback>();
-  const feedbackWaiters = new Set<() => void>();
-  const feedbackSummary = (item: Feedback) => ({ id: item.id, status: item.status, target: item.target });
+  const feedback = createFeedbackQueue<Feedback>((item) => ({ id: item.id, status: item.status, target: item.target }));
 
   const makeProposal = async (target: TargetInspection, candidates?: VariantCandidate[], title?: string): Promise<ProposalRecord> => {
     let fonts: FontFile[] = [];
@@ -167,7 +224,7 @@ export function createSlidesLive(options: {
             canUndo: Boolean(topUndo),
             ...(topUndo ? { undoId: topUndo.id, undoFile: topUndo.file } : {}),
             error: buildError || undefined,
-            feedback: [...feedback.values()].map(feedbackSummary),
+            feedback: feedback.summaries(),
           });
           return true;
         }
@@ -194,63 +251,29 @@ export function createSlidesLive(options: {
           return true;
         }
 
-        if (path === "/api/live/feedback") {
-          if (method === "GET") {
-            const next = () => [...feedback.values()].find((f) => f.status !== "completed");
-            if (!next() && url.searchParams.get("wait") === "1") {
-              await new Promise<void>((done) => {
-                const finish = () => { clearTimeout(timer); feedbackWaiters.delete(finish); res.off("close", finish); done(); };
-                const timer = setTimeout(finish, 50_000);
-                feedbackWaiters.add(finish);
-                res.once("close", finish);
-              });
-            }
-            if (!res.destroyed) sendJson(res, 200, { feedback: next() ?? null });
-            return true;
-          }
-          if (method === "POST") {
-            const body = await readJsonBody(req);
-            if (typeof body.prompt !== "string" || body.prompt.length > 8000) throw new KumuError("指示は 8000 文字までの文字列で送る");
-            const annotations = parseAnnotations(body);
-            if (!body.prompt.trim() && !annotations.comments.length && !annotations.strokes.length) throw new KumuError("指示・コメント・手書きのいずれかを加える");
-            if ([...feedback.values()].filter((f) => f.status !== "completed").length >= 20) throw new KumuError("未処理の指示が 20 件ある。Agent が処理してから送り直す");
-            const proposal = typeof body.proposalId === "string" ? proposals.get(body.proposalId) : undefined;
-            if (!proposal) throw new KumuError("比較対象が見つからない。要素を選び直す");
-            const evaluated = proposal.evaluated;
-            const item = [evaluated.original, ...evaluated.variants].find((v) => v.id === body.variantId);
-            if (!item) throw new KumuError("指示対象の案が見つからない。表示中の案を選び直す");
-            if (sha256(readFileSync(evaluated.file, "utf8")) !== evaluated.baseHash) throw new ConflictError("原稿が変更された。要素を選び直して指示を送る");
-            const image = Buffer.from(await svgToPng(annotateSvg(item.svg, annotations), proposal.fonts)).toString("base64");
-            const id = randomBytes(6).toString("hex");
-            const entry: Feedback = {
-              id, status: "queued", file: evaluated.file, pointer: evaluated.pointer, page: evaluated.page,
-              target: evaluated.target, baseHash: evaluated.baseHash, prompt: body.prompt,
-              variantId: item.id, variantLabel: item.label, original: evaluated.original.value, value: item.value,
-              createdAt: new Date().toISOString(), image, ...annotations,
-            };
-            feedback.set(id, entry);
-            for (const [key, value] of feedback) if (value.status === "completed") feedback.delete(key);
-            for (const wake of feedbackWaiters) wake();
-            ctx.broadcast("feedback", feedbackSummary(entry));
-            sendJson(res, 200, feedbackSummary(entry));
-            return true;
-          }
+        if (await feedback.handle(path, method, url, req, res, ctx)) return true;
+        if (path === "/api/live/feedback" && method === "POST") {
+          const body = await readJsonBody(req);
+          if (typeof body.prompt !== "string" || body.prompt.length > 8000) throw new KumuError("指示は 8000 文字までの文字列で送る");
+          const annotations = parseAnnotations(body);
+          if (!body.prompt.trim() && !annotations.comments.length && !annotations.strokes.length) throw new KumuError("指示・コメント・手書きのいずれかを加える");
+          feedback.checkRoom();
+          const proposal = typeof body.proposalId === "string" ? proposals.get(body.proposalId) : undefined;
+          if (!proposal) throw new KumuError("比較対象が見つからない。要素を選び直す");
+          const evaluated = proposal.evaluated;
+          const item = [evaluated.original, ...evaluated.variants].find((v) => v.id === body.variantId);
+          if (!item) throw new KumuError("指示対象の案が見つからない。表示中の案を選び直す");
+          if (sha256(readFileSync(evaluated.file, "utf8")) !== evaluated.baseHash) throw new ConflictError("原稿が変更された。要素を選び直して指示を送る");
+          const image = Buffer.from(await svgToPng(annotateSvg(item.svg, annotations), proposal.fonts)).toString("base64");
+          const entry: Feedback = {
+            id: feedback.newId(), kind: "slides", status: "queued", file: evaluated.file, pointer: evaluated.pointer, page: evaluated.page,
+            target: evaluated.target, baseHash: evaluated.baseHash, prompt: body.prompt,
+            variantId: item.id, variantLabel: item.label, original: evaluated.original.value, value: item.value,
+            createdAt: new Date().toISOString(), image, ...annotations,
+          };
+          sendJson(res, 200, feedback.add(entry, ctx));
+          return true;
         }
-        const feedbackMatch = /^\/api\/live\/feedback\/([a-f0-9]{12})$/.exec(path);
-        if (feedbackMatch) {
-          const entry = feedback.get(feedbackMatch[1]!);
-          if (!entry) { sendJson(res, 404, { error: "指示が見つからない。受信した id を確かめる" }); return true; }
-          if (method === "GET") { sendJson(res, 200, feedbackSummary(entry)); return true; }
-          if (method === "POST") {
-            const body = await readJsonBody(req);
-            if (body.status !== "received" && body.status !== "completed") throw new KumuError("status は received か completed にする");
-            if (entry.status !== "completed") entry.status = body.status;
-            ctx.broadcast("feedback", feedbackSummary(entry));
-            sendJson(res, 200, feedbackSummary(entry));
-            return true;
-          }
-        }
-
         if (path === "/api/live/selection") {
           if (method === "GET") {
             sendJson(res, 200, { selection });
@@ -374,12 +397,7 @@ export function createSlidesLive(options: {
         sendJson(res, 404, { error: `未知の Live API: ${method} ${path}` });
         return true;
       } catch (e) {
-        const status = e instanceof ForbiddenError ? 403
-          : e instanceof ConflictError ? 409
-            : typeof (e as { httpStatus?: unknown }).httpStatus === "number" ? (e as { httpStatus: number }).httpStatus
-              : e instanceof KumuError ? 400
-                : 500;
-        sendJson(res, status, { error: (e as Error).message });
+        sendJson(res, liveErrorStatus(e), { error: (e as Error).message });
         return true;
       }
     },

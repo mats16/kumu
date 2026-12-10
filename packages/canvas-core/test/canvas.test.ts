@@ -6,7 +6,7 @@ import { defineComposer } from "@kumu/slides-core/composer";
 import type { SceneNode } from "@kumu/core/scene";
 import { matchFx } from "../../../tools/fixtures.ts";
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "../../../fixtures/canvas", name + ".json"), "utf8"));
-const basic = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "配置", nodes: [{ id: "a", type: "tag", text: "根" }, { id: "b", type: "tag", text: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
+const basic = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "配置", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
 test.each(["flow", "mindmap"])("%s の寸法・道筋・schema は同じ入力から再現できる", async (name) => {
   const input = fixture(name), r = await compileCanvas(input);
@@ -23,12 +23,12 @@ test.each(["flow", "mindmap"])("%s の寸法・道筋・schema は同じ入力�
 });
 
 test.each([
-  { change: (v: any) => v.nodes.push({ id: "a", type: "text", text: "重複" }), error: "重複" },
+  { change: (v: any) => v.nodes.push({ id: "a", type: "card", title: "重複" }), error: "重複" },
   { change: (v: any) => delete v.edges[0].id, error: "id" },
   { change: (v: any) => v.edges[0].to = "missing", error: "つなぎ先" },
   { change: (v: any) => v.nodes[0].group = "missing", error: "グループ" },
-  { change: (v: any) => v.nodes[0].colour = "ACCENT", error: "color" },
-  { change: (v: any) => v.nodes[0] = { id: "a", type: "row", valign: "middle", items: [{ type: "text", text: "文字" }] }, error: "valign" },
+  { change: (v: any) => v.nodes[0].borderColour = "ACCENT", error: "borderColor" },
+  { change: (v: any) => v.nodes[0] = { id: "a", type: "row", items: [{ type: "card", title: "文字" }] }, error: "card・stat・code" },
   { change: (v: any) => v.nodes[0] = { id: "a", type: "html", html: "<p>文字</p>" }, error: "部品" },
   { change: (v: any) => v.groups = [{ id: "x", title: "X", group: "y" }, { id: "y", title: "Y", group: "x" }], error: "輪" },
   { change: (v: any) => { v.layout = "mindmap"; v.edges = []; }, error: "根" },
@@ -38,7 +38,7 @@ test.each([
 });
 
 test("見積もりで表の行を確定してから箱の高さを決め、明示した幅を保つ", async () => {
-  const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "table", w: 8, rows: [["列", "値"], ["長い文字".repeat(100), "行が増える"]] }, { id: "b", type: "tag", text: "次" }], direction: "down" });
+  const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "table", w: 8, rows: [["列", "値"], ["長い文字".repeat(100), "行が増える"]] }, { id: "b", type: "card", title: "次" }], direction: "down" });
   expect(r.canvas).not.toBeNull(); const [a, b] = r.canvas!.nodes;
   expect(a!.rect.w).toBeGreaterThanOrEqual(576);
   expect(b!.rect.y).toBeGreaterThan(a!.rect.y + a!.rect.h);
@@ -48,7 +48,7 @@ test("見積もりで表の行を確定してから箱の高さを決め、明�
 
 test("flow 内の mindmap は外から入る辺を根判定に数えず、内側の接続位置も題の下に収まる", async () => {
   const v = basic();
-  const r = await compileCanvas({ ...v, groups: [{ id: "g", title: "内側", layout: "mindmap" }], nodes: [...v.nodes.map((n) => ({ ...n, group: "g" })), { id: "c", type: "tag", text: "外" }], edges: [...v.edges, { id: "ca", from: "c", to: "a" }] });
+  const r = await compileCanvas({ ...v, groups: [{ id: "g", title: "内側", layout: "mindmap" }], nodes: [...v.nodes.map((n) => ({ ...n, group: "g" })), { id: "c", type: "card", title: "外" }], edges: [...v.edges, { id: "ca", from: "c", to: "a" }] });
   expect(r.canvas).not.toBeNull(); const c = r.canvas!;
   expect(c.edges[0]!.curved).toBe(true); expect(c.edges[1]!.curved).toBe(false);
   expect(c.edges[0]!.points[0]!.y).toBeGreaterThan(c.groups[0]!.rect.y + 24);
@@ -59,21 +59,21 @@ test("composer の部品・仮想ファイルと誤りの場所を使える", as
   const v = { ...basic(), nodes: [{ id: "a", type: "note", text: "メモ" }], edges: [] };
   const r = await compileCanvas("/v/canvas.json", { composer, files: { "/v/canvas.json": JSON.stringify(v) } });
   expect(r.canvas).not.toBeNull(); expect(r.canvas!.nodes[0]!.rect.w).toBeLessThan(216);
-  const bad = await compileCanvas("/v/canvas.json", { files: { "/v/canvas.json": JSON.stringify({ ...basic(), nodes: [{ id: "a", type: "tag", text: 12 }], edges: [] }) } });
+  const bad = await compileCanvas("/v/canvas.json", { files: { "/v/canvas.json": JSON.stringify({ ...basic(), nodes: [{ id: "a", type: "card", title: 12 }], edges: [] }) } });
   expect(bad.diagnostics[0]!.file).toBe("/v/canvas.json"); expect(bad.diagnostics[0]!.path).toContain("/nodes/0");
 });
 
-test("入れ子の id も全体で一意にし、独立ノードだけを外の矢印の端にできる", async () => {
-  const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "stack", items: [{ id: "b", type: "tag", text: "内側" }] }, { id: "b", type: "tag", text: "外側" }] });
-  expect(r.canvas).toBeNull(); expect(r.diagnostics[0]!.message).toContain("重複");
+test.each(["text", "tag", "list", "num", "icon", "row", "stack", "grid", "flow", "frame", "box", "arrow", "kicker", "takeaway", "spotlight"])("%s は Canvas の node に使えず、使える部品を示して止める", async (type) => {
+  const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type, text: "文字", items: [], icon: "tabler:cloud", num: 1 }], edges: [] });
+  expect(r.canvas).toBeNull(); expect(r.diagnostics[0]!.message).toContain(`${type} は Canvas の node に使えない`); expect(r.diagnostics[0]!.message).toContain("card・stat・code・table・image・gantt・bars");
 });
 
 test("描き足し・接続の変更・削除・再グループ化による移動を記録する", async () => {
-  const v = { ...basic(), groups: [{ id: "g", title: "まとまり" }], nodes: [...basic().nodes, { id: "c", type: "tag", text: "独立" }] };
+  const v = { ...basic(), groups: [{ id: "g", title: "まとまり" }], nodes: [...basic().nodes, { id: "c", type: "card", title: "独立" }] };
   const before = (await compileCanvas(v)).canvas!;
   matchFx("canvas/growth/base.json", v);
   const changes = {
-    append: { ...v, nodes: [...v.nodes, { id: "d", type: "tag", text: "追加" }] },
+    append: { ...v, nodes: [...v.nodes, { id: "d", type: "card", title: "追加" }] },
     connect: { ...v, edges: [...v.edges, { id: "bc", from: "b", to: "c" }] },
     disconnect: { ...v, edges: [] },
     remove: { ...v, nodes: v.nodes.filter((n) => n.id !== "c") },
@@ -102,9 +102,23 @@ test("空の Canvas と入れ子のグループを扱い、親の枠を先に描
   expect(r.canvas).not.toBeNull(); expect(r.canvas!.groups.map((g) => g.id)).toEqual(["outer", "inner"]);
 });
 
-test("w: fit の札は既定幅より長くても文字の自然幅を使う", async () => {
-  const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "tag", w: "fit", text: "長い見出しでも幅を固定せずに一行で表示する札" }], edges: [] });
-  expect(r.canvas).not.toBeNull(); expect(r.canvas!.nodes[0]!.rect.w).toBeGreaterThan(216);
+test("card は幅を書かなければ文字に合わせ、長い文は 3 in で折り返す。幅を書けばそのまま使う", async () => {
+  const width = async (node: Record<string, unknown>) => (await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "card", ...node }], edges: [] })).canvas!.nodes[0]!.rect.w;
+  const short = await width({ title: "短い" }), icon = await width({ title: "短い", icon: "tabler:database" });
+  expect(short).toBeLessThan(100); expect(icon).toBeGreaterThan(short); expect(icon).toBeLessThan(150);
+  const long = await width({ title: "長い文", text: "長い本文が続いて 3 in で折り返されるはずの文章をここに書いておくので幅は 3 in を超えない" });
+  expect(long).toBeLessThanOrEqual(216); expect(long).toBeGreaterThan(150);
+  expect(await width({ title: "短い", w: 3 })).toBe(216);
+  // 番号の丸は右端に届かないので、縮める幅を決めない
+  expect(await width({ title: "番号付き", text: "手順の 1 つ目", num: 1 })).toBeLessThan(150);
+});
+
+test("card の文字幅は箇条書きの字下げも含め、短い単語を折り返さない", async () => {
+  const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "card", text: "- Hello" }], edges: [] });
+  const texts: Extract<SceneNode<"resolved">, { kind: "text" }>[] = [];
+  const walk = (n: SceneNode<"resolved">): void => { if (n.kind === "group") n.children.forEach(walk); else if (n.kind === "text") texts.push(n); };
+  result.canvas!.nodes[0]!.nodes.forEach(walk);
+  expect(texts.flatMap((n) => n.lines)).toHaveLength(1);
 });
 
 test("背景・接続線の配色キーを解決し、既定はクリーム色にする", async () => {
@@ -207,7 +221,6 @@ test.each([{ direction: "right", nested: false }, { direction: "down", nested: f
 test("文字 lint は表・リスト・値・図の表示文字と composer の展開後を検査する", async () => {
   for (const element of [
     { type: "table", rows: [["TODO"]] },
-    { type: "list", items: ["TODO"] },
     { type: "stat", value: "TODO", subtitle: "補足" },
     { type: "card", title: "見出し", text: "**TO**DO" },
     { type: "bars", items: [{ name: "TODO", value: 1 }] },
@@ -226,4 +239,56 @@ test("文字 lint は表・リスト・値・図の表示文字と composer の�
   const labels = await compileCanvas({ ...basic(), groups: [{ id: "g", title: "TODO" }], edges: [{ ...basic().edges[0], label: "TODO" }] });
   expect(labels.diagnostics.filter((d) => d.rule === "text/leftover")).toHaveLength(2);
   expect(labels.diagnostics.filter((d) => d.rule === "text/leftover").map((d) => d.path).sort()).toEqual(["/edges/0", "/groups/0"]);
+});
+
+test("単位をまたぐ線は、間の箱を避けて直角に引き、並んだ箱は曲がらずにつなぐ", async () => {
+  const { routeAround } = await import("../src/route.ts");
+  const a = { x: 0, y: 0, w: 100, h: 60 }, b = { x: 400, y: 10, w: 100, h: 60 }, wall = { x: 200, y: -20, w: 60, h: 120 };
+  expect(routeAround(a, b, [])).toEqual([{ x: 100, y: 35 }, { x: 400, y: 35 }]);
+  const around = routeAround(a, b, [wall])!;
+  expect(around[0]!.x === 100 || around[0]!.y === 60 || around[0]!.y === 0).toBe(true);
+  const last = around.at(-1)!;
+  expect(last.x === b.x || last.x === b.x + b.w || last.y === b.y || last.y === b.y + b.h).toBe(true);
+  // どの区間も、広げた壁の内側を通らない
+  for (let i = 1; i < around.length; i++) {
+    const p = around[i - 1]!, q = around[i]!, horizontal = p.y === q.y;
+    expect(horizontal || p.x === q.x).toBe(true);
+    const lo = Math.min(horizontal ? p.x : p.y, horizontal ? q.x : q.y), hi = Math.max(horizontal ? p.x : p.y, horizontal ? q.x : q.y);
+    const crosses = horizontal ? p.y > wall.y && p.y < wall.y + wall.h && lo < wall.x + wall.w && hi > wall.x : p.x > wall.x && p.x < wall.x + wall.w && lo < wall.y + wall.h && hi > wall.y;
+    expect(crosses).toBe(false);
+  }
+});
+
+test("グループをまたぐ線はほかの箱の後ろを通らず、ラベルは横の区間の上に置く", async () => {
+  const r = await compileCanvas({ ...basic(), groups: [{ id: "g1", title: "左" }, { id: "g2", title: "右" }], nodes: [{ id: "a", group: "g1", type: "card", title: "始点" }, { id: "m", type: "card", title: "間の箱" }, { id: "b", group: "g2", type: "card", title: "終点" }], edges: [{ id: "am", from: "a", to: "m" }, { id: "mb", from: "m", to: "b" }, { id: "ab", from: "a", to: "b", label: "またぐ" }] });
+  const c = r.canvas!, m = c.nodes.find((n) => n.id === "m")!.rect, edge = c.edges.find((e) => e.id === "ab")!;
+  for (let i = 1; i < edge.points.length; i++) {
+    const p = edge.points[i - 1]!, q = edge.points[i]!;
+    const inside = (x: number, y: number) => x > m.x && x < m.x + m.w && y > m.y && y < m.y + m.h;
+    expect(inside((p.x + q.x) / 2, (p.y + q.y) / 2)).toBe(false);
+  }
+  const label = edge.label[0]!, ly = label.kind === "group" ? label.transform![5] : 0;
+  expect(edge.points.some((p, i) => i > 0 && p.y === edge.points[i - 1]!.y && ly < p.y)).toBe(true);
+});
+
+test("近い箱の接続は遠くの箱に影響されず、長い壁では探索範囲を広げて迂回する", async () => {
+  const { routeAround } = await import("../src/route.ts");
+  const a = { x: 0, y: 0, w: 100, h: 60 }, b = { x: 400, y: 10, w: 100, h: 60 };
+  const distant = Array.from({ length: 120 }, (_, i) => ({ x: 10000 + i * 137, y: 5000 + i * 53, w: 100 + i, h: 40 + i }));
+  expect(routeAround(a, b, distant)).toEqual(routeAround(a, b, []));
+  const path = routeAround(a, b, [{ x: 200, y: -1000, w: 60, h: 2000 }])!;
+  expect(path).not.toBeNull();
+  expect(path.some((p) => p.y <= -1012 || p.y >= 1012)).toBe(true);
+});
+
+test("120 枚と 21 本のグループ間接続を持つ図をライブ更新の時間内に組める", async () => {
+  const groups = Array.from({ length: 8 }, (_, i) => ({ id: `g${i}`, title: `Group ${i}`, direction: "down" }));
+  const nodes = groups.flatMap((g, i) => Array.from({ length: 15 }, (_, j) => ({ id: `n${i}_${j}`, group: g.id, type: "card", w: 1.2 + (i * 15 + j) * .013, title: `Node ${i}-${j}`, text: "content<br>".repeat(1 + (i * 15 + j) % 13) + "end" })));
+  const local = groups.flatMap((_, i) => Array.from({ length: 14 }, (_, j) => ({ id: `l${i}_${j}`, from: `n${i}_${j}`, to: `n${i}_${j + 1}` })));
+  const cross = groups.slice(1).flatMap((_, i) => [0, 7, 14].map((j) => ({ id: `x${i}_${j}`, from: `n${i}_${j}`, to: `n${i + 1}_${j}` })));
+  const start = performance.now();
+  const result = await compileCanvas({ ...basic(), groups, nodes, edges: [...local, ...cross] });
+  expect(result.canvas).not.toBeNull();
+  // 以前は約 6 秒。通常は 0.1 秒程度なので、低速な CI にも余裕を残す。
+  expect(performance.now() - start).toBeLessThan(2000);
 });

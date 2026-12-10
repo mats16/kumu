@@ -32,8 +32,10 @@ import { fixLines, htmlLoaded } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
 import { lint, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
+import { factSheet } from "@kumu/core/fact-sheet";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
+import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
 import { checkThemeSelection, nearKey, specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/google/decode";
 import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelection, type ResolvedTheme, type Dict } from "@kumu/slides-core/theme";
@@ -61,6 +63,9 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる。
                                                  --external は社外向けとして点検する。省略時は社内向け。環境変数・config.json・deck.json では指定しない。
                                                  --no-suppress は deck.json・ページの suppress を無視して全件出す
+    facts <deck.json> [--pages 3,5]          出典の照合に読む Markdown。事実（claim・category・status・sources・derivedFrom・頼るページ）、出典（台帳の値・それを sources に持つ事実・
+                                                 source に書いたページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
+                                                 JSON だけを読む（書体・画像・Google を使わない）。出典が事実を裏づけるかは判定しない。--pages は出すページと、そこから届く事実・出典に絞る
     requests <deck.json>                      Google Slides の batchUpdate の要求
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <フォルダ> [--changed] | --base64)
                                                  --out は画像を書き、{rendered, unchanged, removed}（絶対パス）を返す。--changed は、前に --out に描いたときから
@@ -114,6 +119,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", ...COMPILE],
+  facts: ["--pages"],
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
@@ -220,6 +226,11 @@ const pages = (a: Args): number[] | undefined => {
   const ns = v.split(",").map((s) => Number(s.trim()));
   if (ns.some((n) => !Number.isInteger(n) || n < 1)) throw new KumuError(`--pages は 1 から始まる番号をカンマで並べる（3,5）: ${v}`);
   return ns;
+};
+/** --pages の番号がデッキにあるか（ない番号を黙って落とすと、そのページを点検したと読み違える） */
+const pagesIn = (sel: number[] | undefined, n: number): void => {
+  const over = sel?.filter((x) => x > n) ?? [];
+  if (over.length) throw new KumuError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
 };
 const size = (a: Args): Size => {
   const s = one(a, "--size") ?? "medium";
@@ -352,10 +363,10 @@ export function lintLines(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] =
 }
 
 /** 書体・画像・composer を読まずに、ページのファイルを並べるだけ（lint の page と同じ順）。 */
-function readDeckPages(file: string) {
+function readDeckPages(file: string, ledgers?: ReferenceContext[]) {
   const root = dirname(resolve(file)), read: string[] = [], s = (v: unknown) => (typeof v === "string" ? v : null);
   // realpathSync は symlink/.. を先に正規化するので、OS と同じ順で解く native を使う。
-  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, nodeFs(), new Set(), () => {}), ([p], i) => {
+  return Array.from(specFiles(resolve(file), null, null, false, read, undefined, undefined, nodeFs(), new Set(), () => {}, undefined, ledgers), ([p, , , , spot, , references], i) => {
     const kObj = p.kicker && typeof p.kicker === "object" && !Array.isArray(p.kicker) ? p.kicker as Dict : null;
     const kicker = s(p.kicker) ?? s(kObj?.text) ?? s(kObj?.num);
     const kickerBrief = s(p.kicker) ?? ([s(kObj?.num), s(kObj?.text)].filter(Boolean).join(" ") || null);
@@ -363,6 +374,9 @@ function readDeckPages(file: string) {
       json: { page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(read.at(-1)!)), kicker, num: s(p.num), title: s(p.title), lead: s(p.lead),
         takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) },
       kickerBrief,
+      page: p as Dict,
+      spot,
+      references,
     };
   });
 }
@@ -447,8 +461,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const l = await loadDeck(a.pos[1]!, { ...opts, logWarnings: false }), fonts = await fixLines(fontsCacheDir(), l), p = presentationOf(l);
       const { diagnostics: ds, suppressed: sp } = await deckLint(a, l, p, google, fonts, target?.own ?? undefined);
       const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
-      const over = sel?.filter((x) => x > n) ?? [];
-      if (over.length) throw new KumuError(`--pages ${over.join(",")}: デッキは ${n} ページ（1〜${n} の番号で書く）`);
+      pagesIn(sel, n);
       // デッキ全体を見る規則（見出しの数・表紙・扉・章）のため、点検は全ページで行い、出すものだけを絞る
       const shown = sel ? ds.filter((d) => d.page === 0 || sel.includes(d.page)) : ds;
       const shownSuppressed = sel ? sp.filter((d) => d.page === 0 || sel.includes(d.page)) : sp;
@@ -459,6 +472,19 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (hidden.length) console.error(`ほかのページに error が ${hidden.length} 件（${[...new Set(hidden.map((d) => `p${d.page}`))].join(", ")}）。--pages を外すと出る`);
       if (shown.some((d) => d.severity === "error")) process.exitCode = 1;
       return;
+    }
+    case "facts": {
+      need(a, 2);
+      const sel = pages(a), ledgers: ReferenceContext[] = [], rows = readDeckPages(a.pos[1]!, ledgers), root = realpathSync.native(dirname(resolve(a.pos[1]!)));
+      pagesIn(sel, rows.length);
+      const written = (json: Dict) => Object.fromEntries(Object.entries(json).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k)));
+      return out(factSheet(rows.map((r) => {
+        const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
+        // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
+        const own = r.spot ? Object.values(r.spot.sources)[0] : undefined;
+        return { page: r.json.page, factIds: meta?.factIds ?? [], sources: meta?.refs.map((x) => x.id) ?? [],
+          ...(own?.file ? { file: relative(root, realpathSync.native(own.file)), json: written(own.json as Dict), base: { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) } } : { file: r.json.file, json: r.page }) };
+      }), { file: a.pos[1]!, today: today(), pages: sel, ledgers }));
     }
     case "requests":
       return out((await local(a, true))[0].requests);

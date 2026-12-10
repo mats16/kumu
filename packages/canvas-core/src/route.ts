@@ -16,6 +16,19 @@ const OFF_CENTER = 0.5;
 /** a から b へ、obstacles の内側を通らない直角の道。見つからなければ null。
  * borders（両端を含むグループ）の枠線は横切ってよいが、枠線に重ねて沿わせない。 */
 export function routeAround(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders: readonly RectPt[] = []): Point[] | null {
+  const all = [a, b, ...obstacles, ...borders];
+  const extent = { l: Math.min(...all.map((r) => r.x)) - ARRIVE, r: Math.max(...all.map((r) => r.x + r.w)) + ARRIVE, t: Math.min(...all.map((r) => r.y)) - ARRIVE, b: Math.max(...all.map((r) => r.y + r.h)) + ARRIVE };
+  // 近い箱の接続に遠くの箱の座標を混ぜない。道がなければ探索範囲を広げ、壁の外を回れるまで試す。
+  for (let padding = ARRIVE * 2; ; padding *= 2) {
+    const window = { l: Math.min(a.x, b.x) - padding, r: Math.max(a.x + a.w, b.x + b.w) + padding, t: Math.min(a.y, b.y) - padding, b: Math.max(a.y + a.h, b.y + b.h) + padding };
+    const intersects = (r: RectPt, margin: number) => r.x - margin <= window.r && r.x + r.w + margin >= window.l && r.y - margin <= window.b && r.y + r.h + margin >= window.t;
+    const path = routeWithin(a, b, obstacles.filter((r) => intersects(r, MARGIN)), borders.filter((r) => intersects(r, MARGIN * 2)), window);
+    if (path) return path;
+    if (window.l <= extent.l && window.r >= extent.r && window.t <= extent.t && window.b >= extent.b) return null;
+  }
+}
+
+function routeWithin(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders: readonly RectPt[], window: { l: number; r: number; t: number; b: number }): Point[] | null {
   const grown = [...obstacles, a, b].map((r) => ({ l: r.x - MARGIN, r: r.x + r.w + MARGIN, t: r.y - MARGIN, b: r.y + r.h + MARGIN }));
   // 重なる範囲があれば、その中央でも出入りできるようにして、横並びの箱を曲がらずにつなぐ。
   const lo = { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) }, hi = { x: Math.min(a.x + a.w, b.x + b.w), y: Math.min(a.y + a.h, b.y + b.h) };
@@ -26,8 +39,8 @@ export function routeAround(a: RectPt, b: RectPt, obstacles: readonly RectPt[], 
   };
   // 箱の縁と、その間の通り道の中央を格子にする。
   const lanes = {
-    x: axis([...grown.flatMap((o) => [o.l, o.r]), ...borders.flatMap((g) => [g.x - MARGIN, g.x + MARGIN, g.x + g.w - MARGIN, g.x + g.w + MARGIN])]),
-    y: axis([...grown.flatMap((o) => [o.t, o.b]), ...borders.flatMap((g) => [g.y - MARGIN, g.y + MARGIN, g.y + g.h - MARGIN, g.y + g.h + MARGIN])]),
+    x: axis([window.l, window.r, ...grown.flatMap((o) => [o.l, o.r]), ...borders.flatMap((g) => [g.x - MARGIN, g.x + MARGIN, g.x + g.w - MARGIN, g.x + g.w + MARGIN])].filter((v) => v >= window.l && v <= window.r)),
+    y: axis([window.t, window.b, ...grown.flatMap((o) => [o.t, o.b]), ...borders.flatMap((g) => [g.y - MARGIN, g.y + MARGIN, g.y + g.h - MARGIN, g.y + g.h + MARGIN])].filter((v) => v >= window.t && v <= window.b)),
   };
   // 出入り口は辺の中央、重なりの中央、辺に当たる格子の線（角から CORNER 以上内側）。通ってきた線のまま入れるようにする。
   const ports = (r: RectPt, out: number) => {

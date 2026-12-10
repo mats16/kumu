@@ -315,7 +315,7 @@ const poll = (args: string[]) => {
 
 test("Canvas の指示は画像の描画中に原稿が変わっても、その図を組んだハッシュを保つ", async () => {
   const canvas = (await compileCanvas(input())).canvas!;
-  let current = { canvas, baseHash: "sha256:before" }, release!: () => void, started!: () => void;
+  let current = { canvas, baseHash: "sha256:before", canvasRevision: "before" }, release!: () => void, started!: () => void;
   const rendering = new Promise<void>((resolve) => { started = resolve; });
   const pending = new Promise<void>((resolve) => { release = resolve; });
   const live = createCanvasLive({ file: "/canvas.json", current: () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
@@ -325,12 +325,20 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   ctx.port = (server.address() as AddressInfo).port;
   const url = `http://127.0.0.1:${ctx.port}/api/live/feedback`;
   try {
-    const sent = fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "直して", ids: ["a"] }) });
+    const sent = fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "直して", ids: ["a"], canvasRevision: "before" }) });
     await rendering;
-    current = { canvas, baseHash: "sha256:after" };
+    current = { canvas, baseHash: "sha256:after", canvasRevision: "after" };
     release();
     expect((await sent).status).toBe(200);
     expect((await (await fetch(url)).json()).feedback.baseHash).toBe("sha256:before");
+    const stale = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "古い画面からの指示", ids: ["a"], canvasRevision: "before" }) });
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).error).toContain("画面の更新を待って");
+    current = { ...current, baseHash: "sha256:before" };
+    for (const canvasRevision of ["before", undefined]) {
+      const stale = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "依存ファイルだけ変わった画面", ids: ["a"], canvasRevision }) });
+      expect(stale.status).toBe(409);
+    }
   } finally { release(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
 });
 
@@ -345,7 +353,9 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
     // SSE・Live API の同じオリジンと、Web フォントを画像に入れる fetch の両方を許可する
     expect(page).toContain("connect-src 'self' https://fonts.gstatic.com;"); expect(/<style>([^<]*)<\/style>/.exec(page)![1]).not.toContain("@font-face");
     expect(await (await fetch(srv.url + "live.js")).text()).toContain("Agent に送信");
-    const post = (body: unknown, headers: Record<string, string> = {}) => fetch(srv.url + "api/live/feedback", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    const canvasRevision = JSON.parse(/id="kumu-data">([^<]*)<\/script>/.exec(page)![1]!).canvasRevision;
+    expect(canvasRevision).toMatch(/^sha256:/);
+    const post = (body: object, headers: Record<string, string> = {}) => fetch(srv.url + "api/live/feedback", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ canvasRevision, ...body }) });
     expect((await post({ prompt: "x", ids: [] }, { origin: "https://evil.example" })).status).toBe(403);
     expect((await post({ prompt: " ", ids: [] })).status).toBe(400);
     const unknown = await post({ prompt: "強調して", ids: ["zz"] });
@@ -388,6 +398,7 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
     const until = async (expression: string, why: string) => { for (let i = 0; i < 200; i++) { if (await evaluate<boolean>(expression)) return; await Bun.sleep(50); } throw new Error(why); };
     await send("Page.enable");
     const load = new Promise<void>((resolve) => { loaded = resolve; });
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.liveEventStatuses=[];const OriginalEvents=window.EventSource;window.EventSource=class extends OriginalEvents{constructor(...args){super(...args);this.addEventListener('feedback',event=>window.liveEventStatuses.push(JSON.parse(event.data)))}}` });
     await send("Page.navigate", { url: srv.url }); await load;
     const status = `document.querySelector('form[aria-label="Agent への指示"] [role=status]').textContent`;
     const point = await evaluate<{ x: number; y: number; hit: string | undefined }>(`(()=>{const r=document.querySelector('[data-canvas-item="a"]').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:document.elementFromPoint(x,y)?.closest('[data-canvas-item]')?.dataset.canvasItem}})()`);
@@ -413,14 +424,13 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
     await key(0);
     await until(`!!window.releaseFeedback`, "送信応答を待てない");
     expect(await evaluate<boolean>(disabled)).toBe(true);
-    await evaluate(`const draft=document.querySelector('form[aria-label="Agent への指示"] textarea');draft.value='次の下書き';draft.dispatchEvent(new Event('input'));window.fetch=window.originalFetch;window.releaseFeedback()`);
-    await until(`${status}==='Agent の受信待ち'`, "Enter で送信されない");
-    expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] textarea').value`)).toBe("次の下書き");
     const received = poll([srv.url, "--out", join(dir, "inbox")]);
     expect(received).toMatchObject({ kind: "canvas", prompt: "根を\n強調して", ids: ["a"] });
-    await until(`${status}==='Agent が受信しました'`, "受信を画面に出さない");
     poll([srv.url, "--ack", received.id]);
-    await until(`${status}==='Agent が処理を完了しました'`, "完了を画面に出さない");
+    await until(`window.liveEventStatuses.some(s=>s.id===${JSON.stringify(received.id)}&&s.status==='completed')`, "送信応答より先の完了イベントが届かない");
+    await evaluate(`const draft=document.querySelector('form[aria-label="Agent への指示"] textarea');draft.value='次の下書き';draft.dispatchEvent(new Event('input'));window.fetch=window.originalFetch;window.releaseFeedback()`);
+    await until(`${status}==='Agent が処理を完了しました'`, "送信応答で完了表示が受信待ちへ戻る");
+    expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] textarea').value`)).toBe("次の下書き");
     await evaluate(`window.fetch=async()=>{throw Error('テストの送信失敗')}`);
     await key(0);
     await until(`${status}==='テストの送信失敗'`, "送信失敗を表示しない");
@@ -429,12 +439,14 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
     // 消える箱の DOM がアニメーション中でも、選択は新しい図の id で外す
     expect(await evaluate<boolean>(`(() => {
       const canvas=JSON.parse(document.getElementById('kumu-data').textContent).canvas;
-      window.dispatchEvent(new CustomEvent('kumu-canvas',{detail:{canvas:{...canvas,nodes:canvas.nodes.filter(n=>n.id!=='a'),edges:[]}}}));
+      window.dispatchEvent(new CustomEvent('kumu-canvas',{detail:{canvasRevision:JSON.parse(document.getElementById('kumu-data').textContent).canvasRevision,canvas:{...canvas,nodes:canvas.nodes.filter(n=>n.id!=='a'),edges:[]}}}));
       return !document.querySelector('form[aria-label="Agent への指示"] button[type=button]');
     })()`)).toBe(true);
     await send("Input.insertText", { text: "続けて" }); await key(0);
     await until(`${status}==='Agent の受信待ち'`, "削除後に指示を送れない");
     const next = poll([srv.url, "--out", join(dir, "inbox")]);
-    expect(next.ids).toEqual([]); poll([srv.url, "--ack", next.id]);
+    expect(next.ids).toEqual([]);
+    await until(`${status}==='Agent が受信しました'`, "受信を画面に出さない");
+    poll([srv.url, "--ack", next.id]);
   } finally { socket?.close(); chrome.kill(); await chrome.exited; await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);

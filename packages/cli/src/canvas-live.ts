@@ -4,6 +4,7 @@ import { KumuError } from "@kumu/core/errors";
 import { CANVAS_LIVE_JS } from "./live-client.gen.ts";
 import { checkLocalGuard, createFeedbackQueue, liveErrorStatus, readJsonBody, sendJson } from "./live.ts";
 import type { ServeLiveHook } from "./serve.ts";
+import { ConflictError } from "./variants.ts";
 
 export type CanvasFeedback = {
   id: string;
@@ -20,7 +21,7 @@ export type CanvasFeedback = {
 export function createCanvasLive(options: {
   file: string;
   /** 最後に組めた Canvas。保存が組めなくても画面に残る図と同じものを指す。 */
-  current: () => { canvas: CanvasScene; baseHash: string } | undefined;
+  current: () => { canvas: CanvasScene; baseHash: string; canvasRevision: string } | undefined;
   /** 指示に添える PNG。crop は箱を 1 つ選んだときだけ渡す。 */
   image: (canvas: CanvasScene, crop?: string) => Promise<Uint8Array>;
 }): ServeLiveHook {
@@ -46,6 +47,7 @@ export function createCanvasLive(options: {
           if (!Array.isArray(ids) || ids.length > 50 || ids.some((id) => typeof id !== "string")) throw new KumuError("ids は選んだ箱の id の配列（50 個まで）で送る");
           const snapshot = options.current();
           if (!snapshot) throw new KumuError("Canvas をまだ組めていない。canvas.json の誤りを直してから送る");
+          if (body.canvasRevision !== snapshot.canvasRevision) throw new ConflictError("表示中の Canvas が更新された。画面の更新を待ってから送り直す");
           const { canvas, baseHash } = snapshot;
           const known = new Set([...canvas.nodes, ...canvas.groups].map((n) => n.id));
           const missing = (ids as string[]).find((id) => !known.has(id));

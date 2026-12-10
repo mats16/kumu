@@ -43,7 +43,7 @@ export function sceneImageRefs(deck: SceneDeck): Set<string> {
 }
 
 /** SceneDeck を 1 ファイルの index.html にする。 */
-export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; canvas?: CanvasScene }): string {
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; canvas?: CanvasScene; canvasRevision?: string }): string {
   const images: Record<string, string> = {};
   for (const ref of sceneImageRefs(deck)) {
     const u = opts.resolveImage?.(ref);
@@ -59,7 +59,7 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
     return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
   }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
-  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas, canvasRevision: opts.canvasRevision } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
   // Canvas の画像出力は、読み込んだ Web フォントを fetch して画像に入れる。
   const csp = [`default-src 'none'`, `script-src ${sha(js)}`, opts.canvas ? `style-src ${sha(css)} https://fonts.googleapis.com` : `style-src ${sha(css)}`, opts.canvas ? "font-src https://fonts.gstatic.com" : "font-src data:", ...(opts.canvas ? ["connect-src https://fonts.gstatic.com"] : []), `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
   return `<!doctype html>

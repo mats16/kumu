@@ -25,7 +25,7 @@ Canvas has no `serve`; `kumu live canvas.json` is the watching preview.
 
 ## Instructions from the board
 
-`kumu live canvas.json --no-open` prints a local URL (`--port`, default 8080; `--port 0` picks a free one). The page adds a chat box at the bottom. Clicking a node or group selects it (click again to clear, or remove its chip); dragging still pans. The send button (↑, labeled **Agent に送信**) or Enter queues the text with the selected ids; Shift+Enter adds a line break, and the button stays disabled while the box is empty. Starting the server does not deliver anything to an agent: receive in the active agent session with the same one-shot command as slides.
+`kumu live canvas.json --no-open` prints a local URL (`--port`, default 8080; `--port 0` picks a free one). The page adds a chat box at the bottom. Clicking a node or group selects it (click again to clear, or remove its chip); dragging still pans. The send button (↑, labeled **Agent に送信**) or Enter queues the text with the selected ids; Shift+Enter adds a line break, and the button stays disabled while the box is empty. If the server has rebuilt a newer scene than the tab displays, sending keeps the draft and asks you to wait for the view to update, then send again. Starting the server does not deliver anything to an agent: receive in the active agent session with the same one-shot command as slides.
 
 ```sh
 kumu live-poll http://127.0.0.1:8080/ --out tmp/canvas-inbox

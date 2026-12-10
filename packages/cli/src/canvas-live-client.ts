@@ -1,12 +1,14 @@
 // kumu live canvas.json のブラウザー側。箱をクリックで選び、チャット欄の指示を Agent へ送る。
 import type { CanvasScene } from "@kumu/core/canvas";
 export {};
-type Summary = { id: string; status: string };
+type Summary = { id: string; status: "queued" | "received" | "completed" };
 
 const root = document.getElementById("kumu-root")!;
 const selected = new Set<string>();
 let present = new Set(Array.from(root.querySelectorAll<SVGGElement>("[data-canvas-item]"), (n) => n.dataset.canvasItem!));
 let feedbackId: string | undefined;
+let canvasRevision = (JSON.parse(document.getElementById("kumu-data")!.textContent!) as { canvasRevision?: string }).canvasRevision;
+const feedbackStatus = new Map<string, Summary>();
 
 const api = async <T>(path: string, body?: unknown): Promise<T> => {
   const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -77,6 +79,10 @@ const fit = () => {
 };
 
 const showStatus = (s: Summary) => {
+  if (s.id !== feedbackId && !sending) return;
+  const previous = feedbackStatus.get(s.id), order = { queued: 0, received: 1, completed: 2 };
+  if (previous && order[previous.status] > order[s.status]) s = previous;
+  feedbackStatus.set(s.id, s);
   if (s.id !== feedbackId) return;
   say(s.status === "received" ? "Agent が受信しました" : s.status === "completed" ? "Agent が処理を完了しました" : "Agent の受信待ち");
   status.title = s.status === "queued" ? "チャットで Live Mode の指示を受信するよう Agent に伝えてください" : "";
@@ -114,8 +120,11 @@ document.addEventListener("pointerup", (e) => {
 }, true);
 // ビューアーが先に描き替えるので、その後で印を付け直す。
 window.addEventListener("kumu-canvas", (event) => {
-  const canvas = (event as CustomEvent<{ canvas?: CanvasScene }>).detail.canvas;
-  if (canvas) present = new Set([...canvas.nodes, ...canvas.groups].map((n) => n.id));
+  const detail = (event as CustomEvent<{ canvas?: CanvasScene; canvasRevision?: string }>).detail;
+  if (detail.canvas) {
+    present = new Set([...detail.canvas.nodes, ...detail.canvas.groups].map((n) => n.id));
+    canvasRevision = detail.canvasRevision;
+  }
   mark();
 });
 
@@ -131,11 +140,12 @@ panel.addEventListener("submit", async (e) => {
   sending = true;
   ready();
   try {
-    const result = await api<Summary>("/api/live/feedback", { prompt, ids: [...selected] });
+    const result = await api<Summary>("/api/live/feedback", { prompt, ids: [...selected], canvasRevision });
     feedbackId = result.id;
     if (input.value === prompt) input.value = "";
     fit();
     showStatus(result);
+    for (const id of feedbackStatus.keys()) if (id !== feedbackId) feedbackStatus.delete(id);
   } catch (error) {
     say((error as Error).message);
   } finally {
@@ -147,7 +157,7 @@ panel.addEventListener("submit", async (e) => {
 new EventSource("/events").addEventListener("feedback", (e) => showStatus(JSON.parse((e as MessageEvent).data) as Summary));
 void api<{ feedback: Summary[] }>("/api/live/state").then((s) => {
   const last = s.feedback.at(-1);
-  if (last) { feedbackId = last.id; showStatus(last); }
+  if (last && feedbackId === undefined && !sending) { feedbackId = last.id; showStatus(last); }
 }).catch(() => {});
 mark();
 ready();

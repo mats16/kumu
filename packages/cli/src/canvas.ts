@@ -45,7 +45,7 @@ export async function main(argv: string[]): Promise<void> {
   const composer = one("--composer") === undefined ? undefined : await composerArg(one("--composer")!);
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。
   resolveComposer(composer);
-  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string } | undefined;
+  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string; canvasRevision: string } | undefined;
   const build = async (read: Set<string>) => {
     const fs = trackingFs(nodeFs(), read), source = fs.readText(file);
     const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets") });
@@ -56,8 +56,8 @@ export async function main(argv: string[]): Promise<void> {
     if (!canvas) throw new KumuError(diagnostics.map((d) => d.message).join("\n"));
     const resources = canvasResources(canvas), resolveImage = await imageResolver(resources, fs);
     const images = Object.fromEntries([...sceneImageRefs(resources)].flatMap((ref) => { const url = resolveImage(ref); return url ? [[ref, url]] : []; }));
-    latest = { canvas, images, baseHash };
-    return toCanvasHtml(canvas, { resolveImage });
+    latest = { canvas, images, baseHash, canvasRevision: sha256(JSON.stringify({ canvas, images })) };
+    return toCanvasHtml(canvas, { resolveImage, canvasRevision: latest.canvasRevision });
   };
   if (cmd === "live") {
     const live = createCanvasLive({

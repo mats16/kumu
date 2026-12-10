@@ -270,3 +270,25 @@ test("グループをまたぐ線はほかの箱の後ろを通らず、ラベ�
   const label = edge.label[0]!, ly = label.kind === "group" ? label.transform![5] : 0;
   expect(edge.points.some((p, i) => i > 0 && p.y === edge.points[i - 1]!.y && ly < p.y)).toBe(true);
 });
+
+test("近い箱の接続は遠くの箱に影響されず、長い壁では探索範囲を広げて迂回する", async () => {
+  const { routeAround } = await import("../src/route.ts");
+  const a = { x: 0, y: 0, w: 100, h: 60 }, b = { x: 400, y: 10, w: 100, h: 60 };
+  const distant = Array.from({ length: 120 }, (_, i) => ({ x: 10000 + i * 137, y: 5000 + i * 53, w: 100 + i, h: 40 + i }));
+  expect(routeAround(a, b, distant)).toEqual(routeAround(a, b, []));
+  const path = routeAround(a, b, [{ x: 200, y: -1000, w: 60, h: 2000 }])!;
+  expect(path).not.toBeNull();
+  expect(path.some((p) => p.y <= -1012 || p.y >= 1012)).toBe(true);
+});
+
+test("120 枚と 21 本のグループ間接続を持つ図をライブ更新の時間内に組める", async () => {
+  const groups = Array.from({ length: 8 }, (_, i) => ({ id: `g${i}`, title: `Group ${i}`, direction: "down" }));
+  const nodes = groups.flatMap((g, i) => Array.from({ length: 15 }, (_, j) => ({ id: `n${i}_${j}`, group: g.id, type: "card", w: 1.2 + (i * 15 + j) * .013, title: `Node ${i}-${j}`, text: "content<br>".repeat(1 + (i * 15 + j) % 13) + "end" })));
+  const local = groups.flatMap((_, i) => Array.from({ length: 14 }, (_, j) => ({ id: `l${i}_${j}`, from: `n${i}_${j}`, to: `n${i}_${j + 1}` })));
+  const cross = groups.slice(1).flatMap((_, i) => [0, 7, 14].map((j) => ({ id: `x${i}_${j}`, from: `n${i}_${j}`, to: `n${i + 1}_${j}` })));
+  const start = performance.now();
+  const result = await compileCanvas({ ...basic(), groups, nodes, edges: [...local, ...cross] });
+  expect(result.canvas).not.toBeNull();
+  // 以前は約 6 秒。通常は 0.1 秒程度なので、低速な CI にも余裕を残す。
+  expect(performance.now() - start).toBeLessThan(2000);
+});

@@ -68,7 +68,7 @@ export async function main(argv: string[]): Promise<void> {
         return (await renderCanvasImage(canvas, { fonts: await deckFonts(fontsCacheDir(), canvasResources(canvas)), resolveImage: (ref) => images[ref] ?? null, crop, format: "png" })).data;
       },
     });
-    await servePreview({ file, port: one("--port") === undefined ? 8080 : Number(one("--port")), open: !args.bools.has("--no-open"), build: html, update: (error) => error ? { error } : latest, live }); return;
+    await servePreview({ file, port: one("--port") === undefined ? 8080 : Number(one("--port")), open: !args.bools.has("--no-open"), build: html, update: (error) => ({ ...latest, error }), live }); return;
   }
   const out = one("--out") && resolve(one("--out")!);
   if (cmd === "html") { const page = await html(new Set()); mkdirSync(out!, { recursive: true }); const dest = join(out!, "index.html"); writeFileSync(dest, page); console.log(JSON.stringify({ path: dest, diagnostics: latest!.canvas.diagnostics })); return; }

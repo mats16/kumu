@@ -377,6 +377,50 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);
 
+test("Canvas は保存失敗後の再接続でも最後の図と版を送り、次の保存でエラーを消す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-reconnect-")), file = join(dir, "canvas.json");
+  writeFileSync(file, JSON.stringify(input()));
+  const srv = await startCanvasLive(file);
+  const events = async () => {
+    const response = await fetch(srv.url + "events", { signal: AbortSignal.timeout(15_000) });
+    const reader = response.body!.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    return { close: () => reader.cancel(), async next(): Promise<{ canvas: { nodes: { id: string }[] }; canvasRevision: string; error: string }> {
+      for (;;) {
+        while (!buffer.includes("\n\n")) { const { value, done } = await reader.read(); if (done) throw Error("更新が届かない"); buffer += decoder.decode(value, { stream: true }); }
+        const end = buffer.indexOf("\n\n"), event = buffer.slice(0, end); buffer = buffer.slice(end + 2);
+        if (event.startsWith("event: canvas\n")) return JSON.parse(event.split("\n").find((line) => line.startsWith("data: "))!.slice(6));
+      }
+    } };
+  };
+  let stream: Awaited<ReturnType<typeof events>> | undefined;
+  try {
+    stream = await events();
+    const first = await stream.next();
+    writeFileSync(file, JSON.stringify({ ...input(), nodes: [...input().nodes, { id: "c", type: "card", title: "再接続前の追加" }], edges: [...input().edges, { id: "ac", from: "a", to: "c" }] }));
+    let changed = await stream.next();
+    while (changed.canvasRevision === first.canvasRevision) changed = await stream.next();
+    expect(changed.canvasRevision).not.toBe(first.canvasRevision);
+    await stream.close(); stream = undefined;
+    writeFileSync(file, "{");
+    stream = await events();
+    let failed = await stream.next();
+    while (!failed.error) failed = await stream.next();
+    await stream.close(); stream = await events();
+    const replay = await stream.next();
+    expect(replay.error).toBeTruthy();
+    expect(replay.canvasRevision).toBe(changed.canvasRevision);
+    expect(replay.canvas.nodes.some((node) => node.id === "c")).toBe(true);
+    const response = await fetch(srv.url + "api/live/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "再接続後の指示", ids: ["c"], canvasRevision: replay.canvasRevision }) });
+    expect(response.status).toBe(200);
+    writeFileSync(file, JSON.stringify(input()));
+    let recovered = await stream.next();
+    while (recovered.error) recovered = await stream.next();
+    expect(recovered.canvasRevision).toBe(first.canvasRevision);
+    expect(recovered.error).toBe("");
+  } finally { await stream?.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
 test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象を選び、チャット欄の指示と受信状況を画面に出す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-ui-")), file = join(dir, "canvas.json");
   writeFileSync(file, JSON.stringify(input()));

@@ -404,13 +404,28 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
     await send("Input.insertText", { text: "根を" }); await key(8);
     expect(await evaluate<boolean>(disabled)).toBe(false); await send("Input.insertText", { text: "強調して" });
     expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] textarea').value`)).toBe("根を\n強調して");
+    // 画像の描画待ちを再現し、待つ間に書いた次の下書きを成功応答で消さない
+    await evaluate(`window.originalFetch=window.fetch;window.fetch=async(...args)=>{
+      const response=await window.originalFetch(...args);
+      if(args[0]==='/api/live/feedback'&&args[1]?.method==='POST')await new Promise(resolve=>window.releaseFeedback=resolve);
+      return response;
+    }`);
     await key(0);
+    await until(`!!window.releaseFeedback`, "送信応答を待てない");
+    expect(await evaluate<boolean>(disabled)).toBe(true);
+    await evaluate(`const draft=document.querySelector('form[aria-label="Agent への指示"] textarea');draft.value='次の下書き';draft.dispatchEvent(new Event('input'));window.fetch=window.originalFetch;window.releaseFeedback()`);
     await until(`${status}==='Agent の受信待ち'`, "Enter で送信されない");
+    expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] textarea').value`)).toBe("次の下書き");
     const received = poll([srv.url, "--out", join(dir, "inbox")]);
     expect(received).toMatchObject({ kind: "canvas", prompt: "根を\n強調して", ids: ["a"] });
     await until(`${status}==='Agent が受信しました'`, "受信を画面に出さない");
     poll([srv.url, "--ack", received.id]);
     await until(`${status}==='Agent が処理を完了しました'`, "完了を画面に出さない");
+    await evaluate(`window.fetch=async()=>{throw Error('テストの送信失敗')}`);
+    await key(0);
+    await until(`${status}==='テストの送信失敗'`, "送信失敗を表示しない");
+    expect(await evaluate<string>(`document.querySelector('form[aria-label="Agent への指示"] textarea').value`)).toBe("次の下書き");
+    await evaluate(`window.fetch=window.originalFetch;document.querySelector('form[aria-label="Agent への指示"] textarea').value='';document.querySelector('form[aria-label="Agent への指示"] textarea').dispatchEvent(new Event('input'))`);
     // 消える箱の DOM がアニメーション中でも、選択は新しい図の id で外す
     expect(await evaluate<boolean>(`(() => {
       const canvas=JSON.parse(document.getElementById('kumu-data').textContent).canvas;

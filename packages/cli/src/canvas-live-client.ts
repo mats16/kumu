@@ -127,12 +127,13 @@ input.addEventListener("input", fit);
 panel.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (send.disabled) return;
+  const prompt = input.value;
   sending = true;
   ready();
   try {
-    const result = await api<Summary>("/api/live/feedback", { prompt: input.value, ids: [...selected] });
+    const result = await api<Summary>("/api/live/feedback", { prompt, ids: [...selected] });
     feedbackId = result.id;
-    input.value = "";
+    if (input.value === prompt) input.value = "";
     fit();
     showStatus(result);
   } catch (error) {

@@ -152,7 +152,7 @@ bun packages/cli/src/slides.ts html fixtures/parity/deck.json --out /tmp/view "$
 bun packages/cli/src/slides.ts serve /tmp/parity/deck.json --port 8765 "${B[@]}"          # 写した見本を直して確かめる
 ```
 
-書体の欠落は、`--fonts` に書体のフォルダを写して 1 つを壊したファイルに替え、`html` を書き直して見た。
+書体の欠落は、隔離した `KUMU_HOME` の `cache/fonts` に書体を写して 1 つを壊したファイルに替え、`html` を書き直して見た。
 
 ## 結果
 

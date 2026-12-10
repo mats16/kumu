@@ -11,7 +11,7 @@
 ビルド設定は、今はコマンドのオプションと環境変数で渡している（`packages/cli/src/slides.ts:109` と `packages/cli/src/docs.ts:70` の `ENV`）。この渡し方には、次の問題がある。
 
 - **エージェントのシェルでは環境変数が残らないことがある。** 呼び出しごとにシェルが新しくなると `KUMU_COPYRIGHT` や `KUMU_COMPANY` が消え、著作権表示が空のデッキや、表紙に会社名のないデッキを、そうと気づかないまま組んでしまう（スキルの `kumu-slides/SKILL.md` は「同じシェルで export する」ことを前提に書かれている）。
-- **値が 12 個あり、環境変数で持つには多い。** シェルの起動ファイルに書くと、kumu の設定がほかの設定に混ざって見つけにくくなる。
+- **値が 11 個あり、環境変数で持つには多い。** シェルの起動ファイルに書くと、kumu の設定がほかの設定に混ざって見つけにくくなる。
 - **何がどこから来たかを確かめにくい。** `kumu doctor` は環境変数を一部しか見ていない。
 
 [plan-kumu-home.md](plan-kumu-home.md) の §3.2 で、`~/.kumu` の直下（`cache/` と `state/` の外）に将来、設定ファイルを置くことにしてある。本計画はその設定ファイルを決める。
@@ -26,7 +26,6 @@
 | `company` | `--company` | `KUMU_COMPANY` | スライド |
 | `theme_dir`（配列） | `--theme-dir` | `KUMU_THEME_DIR` | スライド |
 | `assets`（配列） | `--assets` | `KUMU_ASSETS` | スライドと文書 |
-| `fonts` | `--fonts` | `KUMU_FONTS` | スライドと文書 |
 | `browser` | `--browser` | `KUMU_BROWSER` | スライド（`compare`・`doctor`） |
 | `composer` | `--composer` | `KUMU_COMPOSER` | スライド |
 | `external`（真偽値） | `--external` | `KUMU_EXTERNAL` | スライドの `lint` |
@@ -146,7 +145,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 | キー | 解かないもの |
 |---|---|
-| `theme_dir`・`assets`・`fonts`・`browser`・`docs.theme_file` | — |
+| `theme_dir`・`assets`・`browser`・`docs.theme_file` | — |
 | `composer` | 組み込みの名前（`composerModulePath` が `null` を返すもの。`sharp` など） |
 | `docs.logo` | `http://`・`https://` の URL（`docs-core/src/doc.ts:76` の `URLISH` と同じ判定。`cover` が URL とパスを分けて扱っている） |
 
@@ -172,7 +171,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 
 - `doctor` も今は `fillEnv` の後に呼ばれる（`slides.ts:421,432`）。このまま設定ファイルの誤りで止めると、壊れた設定を診断として見せられない。そこで `doctor` だけは、設定の読み込み・構文・検査の誤りを止めずに `config` の診断項目（`status: "error"`、直し方付き）にして、残りの点検を続ける。値の読めたキーはそのまま使い、読めなかったキーは無いものとして扱う。
 - 終了コードは診断の決まりどおり 1 にする（`slides.ts:443`。組むコマンドの 2 とは分ける）。
-- 値の出どころを出すには、`a.flags` に値だけを詰めた後では、オプション・環境変数・ファイルのどれから来たかが分からない。そこで解決の結果を `{ value, source: "flag" | "env" | "config" | "default" }` で持ち、`runDoctor` に渡す。今 `env` を直接見ている値（`doctor.ts:553-557`。`fonts`・`theme_dir`・`docs.theme_file`・`composer`・`browser`）も、同じ解決結果から取る。
+- 値の出どころを出すには、`a.flags` に値だけを詰めた後では、オプション・環境変数・ファイルのどれから来たかが分からない。そこで解決の結果を `{ value, source: "flag" | "env" | "config" | "default" }` で持ち、`runDoctor` に渡す。今 `env` を直接見ている値（`doctor.ts:553-557`。`theme_dir`・`docs.theme_file`・`composer`・`browser`）も、同じ解決結果から取る。
 
 ## 5. 実装
 
@@ -203,7 +202,7 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 |---|---|---|
 | 作業場所ごとの設定ファイル（cwd から上へ探す `kumu.json`） | `composer` は `.ts` のモジュールを実行するため、取ってきたリポジトリの中の設定で任意のコードが動く（direnv の「許可するまで読まない」のような仕組みが要る）。会社ごとの固定の値は、すでにテーマの `copyright`・`company` で持てる | 顧客ごとに作業場所を分ける運用で、`KUMU_HOME` の切り替えでは足りないと分かったとき |
 | `kumu config set` などの書き込みコマンド | エージェントは JSON をツールで直接書ける | 手で書いた誤りが多いと分かったとき |
-| `config.json` の JSON スキーマの公開 | 値が 12 個で、キーは環境変数と 1 対 1 | エディターの補完を求められたとき |
+| `config.json` の JSON スキーマの公開 | 値が 11 個で、キーは環境変数と 1 対 1 | エディターの補完を求められたとき |
 | `KUMU_CONFIG`（設定ファイルのパスを変える環境変数） | `KUMU_HOME` で足りる | — |
 
 ## 7. 推奨案と未決の点
@@ -220,4 +219,6 @@ JSON の弱点はコメントが書けないことである。値の意味はス
 ## PR レビューで補った境界
 
 - `init` のテンプレート複製では、設定ファイル・環境変数・引数の既定ロゴを読み込みと複製先検証の両方から除く。既定ロゴは後のビルドで補い、テンプレートに明示された画像の閉包検査は維持する。
-- doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 12 項目へ広げた。設定に由来するエラーと既存の環境変数エラーの診断を分ける。
+- doctor の検証対象を、既存の点検で消費する 5 項目から設定ファイルの全 11 項目へ広げた。設定に由来するエラーと既存の環境変数エラーの診断を分ける。
+
+- 利用者の指定により書体キャッシュの設定は削除し、CLI は `$KUMU_HOME/cache/fonts` に固定する。`fonts`・`KUMU_FONTS`・`--fonts` は提供しない。

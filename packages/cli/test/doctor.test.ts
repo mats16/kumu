@@ -51,7 +51,7 @@ function makeValidFont(): Uint8Array {
 }
 
 function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: string; fontsDir: string; credsPath: string; browser: string } {
-  const home = join(dir, "home"), cwd = join(dir, "proj"), fontsDir = join(dir, "fonts"), bin = join(dir, "bin");
+  const home = join(dir, "home"), cwd = join(dir, "proj"), fontsDir = join(home, ".kumu", "cache", "fonts"), bin = join(dir, "bin");
   mkdirSync(join(home, ".claude"), { recursive: true });
   mkdirSync(join(home, ".config", "gcloud"), { recursive: true });
   mkdirSync(cwd, { recursive: true });
@@ -79,7 +79,6 @@ function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: 
     env: {},
     home,
     cwd,
-    fontsDir,
     browser,
     platform: "linux",
     arch: "x64",
@@ -121,17 +120,17 @@ test("GOOGLE_OAUTH_ACCESS_TOKEN は値を出さずに ok と報告する", async
   }
 });
 
-test("書体の診断先は明示パス・KUMU_FONTS・KUMU_HOME・既定の順で決まる", async () => {
+test("書体の診断先は KUMU_HOME の cache/fonts に固定する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-home-"));
   try {
     const { opts, home, fontsDir } = makeHealthyEnv(dir);
-    const fonts = async (env: NodeJS.ProcessEnv, explicit?: string) =>
-      (await runDoctor({ ...opts, fontsDir: explicit, env })).checks.find((c) => c.id === "fonts")!;
+    const fonts = async (env: NodeJS.ProcessEnv) =>
+      (await runDoctor({ ...opts, env })).checks.find((c) => c.id === "fonts")!;
     expect((await fonts({})).detail!.dir).toBe(join(home, ".kumu", "cache", "fonts"));
     const customHome = join(dir, "custom");
     expect((await fonts({ KUMU_HOME: customHome })).detail!.dir).toBe(join(customHome, "cache", "fonts"));
-    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: fontsDir })).status).toBe("ok");
-    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: join(dir, "missing") }, fontsDir)).status).toBe("ok");
+    expect((await fonts({ KUMU_HOME: customHome, KUMU_FONTS: fontsDir })).detail!.dir).toBe(join(customHome, "cache", "fonts"));
+    expect((await fonts({ KUMU_FONTS: join(dir, "missing") })).status).toBe("ok");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

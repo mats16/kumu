@@ -116,5 +116,5 @@ PyPI の最初の版は、その時点の正式なリリースの版にする。
 - Windows・Intel の Mac・musl（Alpine）。バイナリ自体を出していないので、使う人が出てから、バイナリと一緒に足す。
 - x64 は [Bun 1.4 の CPU 要件](https://bun.sh/docs/installation#cpu-requirements) と同じく SSE4.2（Nehalem 以降）が必要。AVX2 は不要で、`-baseline` は同じバイナリの別名になっている。wheel の `x86_64` タグでは命令セットを区別できないので、pip・uv がインストールできても、SSE4.2 のない CPU・仮想マシンでは実行できない。
 - `python -m kumu`。Python から呼ぶ人が出てから足す。
-- 書体：render と html は、書体がキャッシュになければ Google Fonts から取る。ネットワークが閉じた環境では、いまと同じく `--fonts` で渡す。
+- 書体：render と html は、書体がキャッシュになければ Google Fonts から取る。ネットワークが閉じた環境では、`$KUMU_HOME/cache/fonts` に書体ファイルを置く。
 - Google の認証：`auth.ts` は gcloud なしで動くが、認証情報の JSON を作る案内（`LOGIN`）は gcloud を前提にしている。Python しかない環境で Google Slides に上げるなら、`GOOGLE_OAUTH_ACCESS_TOKEN` で渡すしかない。gcloud のない環境での入手手段は、別の issue にする。ローカルの SVG・WebP・HTML には関わらない。

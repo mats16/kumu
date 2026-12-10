@@ -51,15 +51,15 @@ test.each([
 });
 
 test("パスは設定ファイルの位置から解き、URL・組み込み名・絶対パスは保つ", () => {
-  const { env, home } = setup({ theme_dir: ["themes"], assets: ["assets"], fonts: "/absolute/fonts", browser: "bin/chrome", composer: "sharp", docs: { logo: "https://example.com/logo.png", theme_file: ["themes/doc.json"] } });
-  const settings = resolveSettings(args(), ["--theme-dir", "--assets", "--fonts", "--browser", "--composer", "--logo", "--theme-file"], env);
+  const { env, home } = setup({ theme_dir: ["themes"], assets: ["assets"], browser: "/absolute/chrome", composer: "sharp", docs: { logo: "https://example.com/logo.png", theme_file: ["themes/doc.json"] } });
+  const settings = resolveSettings(args(), ["--theme-dir", "--assets", "--browser", "--composer", "--logo", "--theme-file"], env);
   expect(settings.errors).toEqual([]);
-  for (const [flag, value] of [["--theme-dir", "themes"], ["--assets", "assets"], ["--browser", "bin/chrome"], ["--theme-file", "themes/doc.json"]]) {
+  for (const [flag, value] of [["--theme-dir", "themes"], ["--assets", "assets"], ["--theme-file", "themes/doc.json"]]) {
     expect(settings.values[flag!]!.value).toEqual([join(home, value!)]);
   }
+  expect(settings.values["--browser"]!.value).toEqual(["/absolute/chrome"]);
   expect(settings.values["--logo"]!.value).toEqual(["https://example.com/logo.png"]);
   expect(settings.values["--composer"]!.value).toEqual(["sharp"]);
-  expect(settings.values["--fonts"]!.value).toEqual(["/absolute/fonts"]);
   const local = setup({ composer: "./composer.mjs", docs: { logo: "logo.png" } });
   expect(resolveSettings(args(), ["--composer", "--logo"], local.env).values).toMatchObject({ "--composer": { value: [join(local.home, "composer.mjs")] }, "--logo": { value: [join(local.home, "logo.png")] } });
 });
@@ -106,7 +106,7 @@ test("Slides と Docs が同じ設定解決を使い、使わないキーの値�
   expect(broken.stderr).toContain("/docs/lang");
 });
 
-test.each(['{', '{"typo": 1}', '{"fonts": null}'])("doctor は %s を診断にして他の点検を続ける", (text) => {
+test.each(['{', '{"typo": 1}', '{"copyright": null}'])("doctor は %s を診断にして他の点検を続ける", (text) => {
   const { env, path } = setup(); writeFileSync(path, text);
   const result = cli(["doctor"], env);
   expect(result.status).toBe(1);
@@ -120,10 +120,10 @@ test.each(['{', '{"typo": 1}', '{"fonts": null}'])("doctor は %s を診断に�
 });
 
 test("doctor は flag・env・config・default の出どころを返す", () => {
-  const { env } = setup({ browser: "chrome" }); env.KUMU_COMPOSER = "sharp";
-  const result = cli(["doctor", "--fonts", "/missing/fonts"], env);
+  const { env } = setup({ theme_dir: ["themes"] }); env.KUMU_COMPOSER = "sharp";
+  const result = cli(["doctor", "--browser", "/missing/chrome"], env);
   const config = JSON.parse(result.stdout).checks.find((c: { id: string }) => c.id === "config");
-  expect(config.detail.settings).toMatchObject({ "--fonts": { source: "flag" }, "--composer": { source: "env" }, "--browser": { source: "config" }, "--theme-dir": { source: "default" } });
+  expect(config.detail.settings).toMatchObject({ "--browser": { source: "flag" }, "--composer": { source: "env" }, "--theme-dir": { source: "config" }, "--copyright": { source: "default" } });
 });
 
 test("cwd・deck・config が別でも assets は各入力元の基準から探す", async () => {
@@ -192,7 +192,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
 
 test("doctor は全設定キーを検証し、JSON と brief にすべての不正な位置を示す", () => {
   const invalid = {
-    copyright: null, company: "", theme_dir: [], assets: "images", fonts: false, browser: 1,
+    copyright: null, company: "", theme_dir: [], assets: "images", browser: 1,
     composer: [], external: "false", docs: { theme_file: [], default_theme: null, logo: "", lang: false },
   };
   const { env } = setup(invalid);
@@ -202,10 +202,22 @@ test("doctor は全設定キーを検証し、JSON と brief にすべての不�
   expect(config.status).toBe("error");
   const brief = cli(["doctor", "--brief"], env);
   expect(brief.status).toBe(1);
-  for (const pointer of ["/copyright", "/company", "/theme_dir", "/assets", "/fonts", "/browser", "/composer", "/external", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
+  for (const pointer of ["/copyright", "/company", "/theme_dir", "/assets", "/browser", "/composer", "/external", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
     expect(config.message).toContain(pointer);
     expect(brief.stdout).toContain(pointer);
   }
   expect(report.checks.find((c: { id: string }) => c.id === "runtime")).toBeDefined();
   expect(brief.stdout).toContain("runtime");
+});
+
+
+test("書体の保存先は設定できず、CLI の --fonts も受け取らない", () => {
+  const { env, path } = setup({ fonts: "./fonts" });
+  expect(readConfig(env).errors[0]!.origin?.pointer).toBe("/fonts");
+  writeFileSync(path, "{}");
+  for (const argv of [["render", "skills/kumu-slides/examples/minimal/deck.json"], ["render", "skills/kumu-docs/examples/doc.json"], ["doctor"]]) {
+    const result = cli([...argv, "--fonts", "/unused"], env);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("--fonts");
+  }
 });

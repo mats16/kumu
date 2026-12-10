@@ -12,7 +12,7 @@ test("CLI の社外指定・環境変数と HTML の新規診断が届く", asyn
   writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", references: { S1: { title: "内部", category: "article" } }, facts: { F1: { claim: "3倍", category: "number", sources: ["S1"] } }, pages: ["p.json"] }));
   writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "約3倍", source: ["S1"], factIds: ["F1"], body: [] }));
   const run = async (args: string[], external = "") => {
-    const p = Bun.spawn([process.execPath, CLI, ...args, "--fonts", join(ROOT, "tmp/fonts")], { cwd: ROOT, env: { ...process.env, KUMU_EXTERNAL: external }, stdout: "pipe", stderr: "pipe" });
+    const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, env: { ...process.env, KUMU_EXTERNAL: external }, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
     return { stdout, stderr, code };
   };

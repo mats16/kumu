@@ -269,7 +269,7 @@ describe.skipIf(!fonts.length)("compare のテーマ", () => {
   test("live は build と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), print = console.log;
     const file = join(dir, "deck.json"), lines: string[] = [];
-    const flags = ["--copyright", "© Example", "--company", "Example", "--fonts", join(ROOT, "tmp/fonts")];
+    const flags = ["--copyright", "© Example", "--company", "Example"];
     try {
       console.log = (s: string) => { lines.push(s); };
       writeFileSync(join(dir, "cover.json"), readFileSync(join(ROOT, "fixtures/samples/cover.json")));

@@ -35,8 +35,8 @@ export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
   lint: ["--document", "--template", "--brief", "--no-suppress", ...COMPILE],
-  render: ["--out", "--size", "--pages", "--changed", "--base64", "--fonts", ...COMPILE],
-  html: ["--out", "--fonts", ...COMPILE], serve: ["--port", "--no-open", "--fonts", ...COMPILE],
+  render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
+  html: ["--out", ...COMPILE], serve: ["--port", "--no-open", ...COMPILE],
   new: COMPILE, build: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
@@ -63,12 +63,11 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     --assets <フォルダ>    原稿の隣にない画像（繰り返し可。KUMU_ASSETS）
     --logo <URL かパス>    cover.logo の省略値（KUMU_DOCS_LOGO）
     --lang <言語>          図表の題・出典の言語（KUMU_DOCS_LANG）
-    --fonts <フォルダ>     書体キャッシュ（既定 ~/.kumu/cache/fonts。KUMU_FONTS・KUMU_HOME）
   終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
 const BOOLS = new Set(["--force", "--version", "--brief", "--no-suppress", "--changed", "--base64", "--no-open"]);
-const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--fonts", "--size", "--pages", "--port"]);
+const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 function parse(argv: string[]): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };
@@ -336,7 +335,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       const d = compileDocument(file, { ...renderedOpts(a, file), fs });
       for (const f of d.readFiles) reads?.add(f);
       warn(d);
-      return documentPreview(d, { copyright: copyright(a), fontsDir: one(a, "--fonts"), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
+      return documentPreview(d, { copyright: copyright(a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
     };
     if (cmd === "serve") { await servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => (await preview(read)).html() }); return 0; }
     const p = await preview();

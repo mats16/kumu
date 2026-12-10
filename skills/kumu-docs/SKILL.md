@@ -88,7 +88,7 @@ kumu html doc.json --out viewer
 kumu serve doc.json --no-open
 ```
 
-`render`, `html`, and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. Cached fonts work offline; missing fonts require a network connection. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). `--fonts` overrides `KUMU_FONTS`, and both override `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
+`render`, `html`, and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. Cached fonts work offline; missing fonts require a network connection. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
 
 `render` writes WebP page images and returns absolute paths. Open the images for visual review. `--pages 1,3` limits the output; `--size large|medium|small` selects the long edge (1600/800/200 px). `--base64` returns images for MCP/SDK image blocks and cannot be combined with `--out` or `--changed`. The HTML viewer embeds its fonts and available images in a single file. A remote image that cannot be fetched produces a warning and a 16:9 placeholder; pagination can change when the image becomes available. Local pagination is an estimate; use Google `check` for the final layout. Local PDF generation is not provided.
 

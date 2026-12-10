@@ -10,12 +10,12 @@ import { parseJson } from "@kumu/slides-core/spec/json";
 
 const ENV: Readonly<Record<string, string>> = {
   "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR",
-  "--assets": "KUMU_ASSETS", "--fonts": "KUMU_FONTS", "--browser": "KUMU_BROWSER",
+  "--assets": "KUMU_ASSETS", "--browser": "KUMU_BROWSER",
   "--composer": "KUMU_COMPOSER", "--external": "KUMU_EXTERNAL", "--theme-file": "KUMU_DOCS_THEME_FILE",
   "--default-theme": "KUMU_DOCS_DEFAULT_THEME", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG",
 };
 const MANY = new Set(["--theme-dir", "--assets", "--theme-file"]);
-const PATHS = new Set(["--theme-dir", "--assets", "--fonts", "--browser", "--theme-file", "--logo"]);
+const PATHS = new Set(["--theme-dir", "--assets", "--browser", "--theme-file", "--logo"]);
 const keyOf = (name: string) => name.replace(/^KUMU_/, "").toLowerCase().replace(/^docs_/, "docs.");
 const dict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 export type Setting = { value: string[] | boolean | null; source: "flag" | "env" | "config" | "default" };

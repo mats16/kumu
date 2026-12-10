@@ -37,7 +37,6 @@ export type DoctorOptions = {
   online?: boolean;
   executeComposer?: boolean;
   composer?: string;
-  fontsDir?: string;
   themeDirs?: string[];
   browser?: string;
   loadComposer: (v: string) => Promise<string | Composer>;
@@ -221,7 +220,7 @@ function checkFonts(dir: string): DoctorCheck {
       status: "error",
       message: `書体キャッシュのパスがフォルダではない: ${dir}`,
       detail: { dir },
-      fix: "--fonts か KUMU_FONTS にフォルダのパスを渡す",
+      fix: `${dir} のファイルを移動して、同じ場所にフォルダを作る`,
     };
   }
   const entries = readdirSync(dir).filter((f) => f.endsWith(".ttf")).sort();
@@ -552,7 +551,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const which = opts.which ?? ((cmd: string) => whichInPath(cmd, env.PATH ?? ""));
 
   const flags = new Map<string, string[]>();
-  for (const [flag, value] of [["--fonts", opts.fontsDir], ["--composer", opts.composer], ["--browser", opts.browser]] as const) {
+  for (const [flag, value] of [["--composer", opts.composer], ["--browser", opts.browser]] as const) {
     if (value !== undefined) flags.set(flag, [value]);
   }
   if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
@@ -563,10 +562,9 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
     const value = settings.values[flag]?.value;
     return Array.isArray(value) ? value : [];
   };
-  const fonts = strings("--fonts").at(-1) ?? fontsCacheDir(kumuHome(settingsEnv));
+  const fonts = fontsCacheDir(kumuHome(settingsEnv));
   const themeDirs = strings("--theme-dir"), docsThemeFiles = strings("--theme-file");
   const composerValue = strings("--composer").at(-1), browserValue = strings("--browser").at(-1);
-  settings.values["--fonts"]!.value ??= [fonts];
   settings.values["--composer"]!.value ??= ["default"];
   const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${value.source}`).join("・");
 

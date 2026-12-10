@@ -50,7 +50,6 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
   "company": "Example, Inc.",
   "theme_dir": ["./themes"],
   "assets": ["./assets"],
-  "fonts": "./cache/fonts",
   "browser": "./bin/chrome",
   "composer": "sharp",
   "external": true,
@@ -65,7 +64,7 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 
 All keys are optional. `theme_dir`, `assets` and `docs.theme_file` are nonempty arrays of nonempty strings; `external` is a boolean; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
-`copyright`, `assets` and `fonts` are shared; `company`, `theme_dir`, `browser`, `composer` and `external` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `external: false`, like `KUMU_EXTERNAL=false`, defers to deck.json and does not cancel its `external: true`.
+`copyright` and `assets` are shared; `company`, `theme_dir`, `browser`, `composer` and `external` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `external: false`, like `KUMU_EXTERNAL=false`, defers to deck.json and does not cancel its `external: true`.
 
 Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
 

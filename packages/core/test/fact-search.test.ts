@@ -7,7 +7,7 @@ test("検索は別の台帳の相対パス・場所のメモをまとめず、UR
     { file: "alpha/references.json", scope: { references: { S1: { title: "古い資料", location, checkedAt: "2026-10-01" } } } },
     { file: "beta/references.json", scope: { references: { S2: { title: "新しい資料", location, checkedAt: "2026-12-01" } } } },
   ] });
-  for (const location of ["report.pdf", "../report.pdf", "社内ヒアリング", undefined]) {
+  for (const location of ["report.pdf", "../report.pdf", "社内ヒアリング", "Interview: weekly sync", "Interview:weekly-sync", "Meeting:2026-12-11", "C:\\reports\\report.pdf", "mailto:owner@example.com", undefined]) {
     const result = search(location);
     expect(result).toContain("- 古い資料");
     expect(result).toContain("alpha/references.json#S1");

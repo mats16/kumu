@@ -71,7 +71,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  その事実のページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
                                                  JSON だけを読む（書体・画像・Google を使わない）。出典が事実を裏づけるかは判定しない。--pages は出すページと、そこから届く事実・出典に絞る
     fact-search <語> <フォルダ|台帳>…           前に使った出典と事実を、フォルダの下の台帳（apiVersion: references/v1 のファイルと、references・facts を書いた deck.json）から探す Markdown。
-                                                 語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ URL の出典（Google の文書はファイルの ID）を 1 行にまとめ、URL でない場所は同じ台帳内だけでまとめる。
+                                                 語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ scheme://… 形式の URL の出典（Google の文書はファイルの ID）を 1 行にまとめ、それ以外の場所は同じ台帳内だけでまとめる。
                                                  checkedAt の新しい順に並べ、書いた台帳と ID を付ける。ページや文書の本文は探さない（本文は grep）。. で始まるフォルダと node_modules は読まない。
                                                  読めない台帳は飛ばして末尾に出す。見つからなくても 0 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求

@@ -38,7 +38,6 @@ export type DoctorOptions = {
   executeComposer?: boolean;
   composer?: string;
   themeDirs?: string[];
-  browser?: string;
   loadComposer: (v: string) => Promise<string | Composer>;
   // テスト用の依存注入（省略時は実環境を読む）
   env?: NodeJS.ProcessEnv;
@@ -509,25 +508,7 @@ function checkPoppler(which: (cmd: string) => string | null): DoctorCheck {
   };
 }
 
-function checkBrowser(explicit: string | undefined, platform: NodeJS.Platform, which: (cmd: string) => string | null): DoctorCheck {
-  if (explicit) {
-    const found = isExecutableFile(explicit) ? explicit : which(explicit);
-    if (!found) {
-      return {
-        id: "browser",
-        status: "error",
-        message: `指定されたブラウザーが見つからないか実行できない: ${explicit}`,
-        detail: { browser: explicit, explicit: true },
-        fix: "--browser か KUMU_BROWSER に Chrome の実行ファイルパスを渡す",
-      };
-    }
-    return {
-      id: "browser",
-      status: "ok",
-      message: `ブラウザーあり（${found}）`,
-      detail: { browser: found, explicit: true },
-    };
-  }
+function checkBrowser(platform: NodeJS.Platform, which: (cmd: string) => string | null): DoctorCheck {
   const candidates = platform === "darwin"
     ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"]
     : [];
@@ -541,7 +522,7 @@ function checkBrowser(explicit: string | undefined, platform: NodeJS.Platform, w
       status: "warn",
       message: "Chrome / Chromium が見つからない（kumu compare --browser を使わなければ不要）",
       detail: { browser: null, explicit: false },
-      fix: "compare --browser を使うなら Chrome を入れるか KUMU_BROWSER にパスを設定する",
+      fix: "compare --browser を使うなら Chrome を入れ、その実行ファイルのパスを渡す",
     };
   }
   return {
@@ -562,9 +543,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const which = opts.which ?? ((cmd: string) => whichInPath(cmd, env.PATH ?? ""));
 
   const flags = new Map<string, string[]>();
-  for (const [flag, value] of [["--composer", opts.composer], ["--browser", opts.browser]] as const) {
-    if (value !== undefined) flags.set(flag, [value]);
-  }
+  if (opts.composer !== undefined) flags.set("--composer", [opts.composer]);
   if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
   const settingsEnv = { ...env, KUMU_HOME: env.KUMU_HOME || join(home, ".kumu") };
   const settings = resolveSettings({ flags }, undefined, settingsEnv);
@@ -575,7 +554,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   };
   const fonts = fontsCacheDir(kumuHome(settingsEnv));
   const themeDirs = strings("--theme-dir"), docsThemeFiles = strings("--theme-file");
-  const composerValue = strings("--composer").at(-1), browserValue = strings("--browser").at(-1);
+  const composerValue = strings("--composer").at(-1);
   settings.values["--composer"]!.value ??= ["default"];
   const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${Array.isArray(value.source) ? value.source.join("+") : value.source}`).join("・");
 
@@ -594,7 +573,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
     checkThemes(themeDirs, docsThemeFiles, themeDirs.length - 1),
     checkMermaid(which),
     checkPoppler(which),
-    checkBrowser(browserValue, platform, which),
+    checkBrowser(platform, which),
   ];
 
   const summary = {

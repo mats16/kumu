@@ -46,7 +46,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  AI エージェント（claude・codex・cursor・copilot・gemini・agents・all）へ kumu のスキルを配置する。
                                                  --agent 省略時は環境にあるエージェントを自動検出する（既定は user スコープ。project はカレントディレクトリ配下）。
                                                  任意のフォルダに出すときは --out（--agent・--scope と併用不可）。--dry-run は書かずに予定だけ返す
-    doctor [--brief] [--online] [--execute-composer] [--composer <名前|パス>] [--theme-dir <フォルダ>] [--browser <Chrome>]
+    doctor [--brief] [--online] [--execute-composer] [--composer <名前|パス>] [--theme-dir <フォルダ>]
                                                  実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツール（npx・poppler・Chrome）を診断する。
                                                  既定はオフラインの JSON。--brief は 1 項目 1 行、--online は最新版と Google トークン更新も確認する。
                                                  custom composer は既定ではパスと依存の版だけ調べる。--execute-composer はモジュールのコードを実行して読み込みも検証する。error があれば 1 で終わる
@@ -87,13 +87,12 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  文字の外の画素の割合も出す（large だけ）
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir・--browser。
+  組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。
   探索先の追加は括弧の環境変数で渡せる。それ以外は環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
     --theme-dir <フォルダ>  テーマ名の追加探索先（引数 → KUMU_THEME_DIR → $KUMU_HOME/theme → 組み込みの順。指定時はカレントディレクトリ基準。何度でも。KUMU_THEME_DIR）
     --assets <フォルダ>  asset() の追加探索先（引数 → KUMU_ASSETS → $KUMU_HOME/assets の順。指定時は deck.json のフォルダ基準。何度でも。KUMU_ASSETS）
-    --browser <Chrome>   compare で同じ SVG を描かせるブラウザー（KUMU_BROWSER）
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
@@ -110,7 +109,7 @@ const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--compo
 /** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   skills: ["--agent", "--scope", "--out", "--dry-run"],
-  doctor: ["--brief", "--online", "--execute-composer", "--composer", "--theme-dir", "--browser"],
+  doctor: ["--brief", "--online", "--execute-composer", "--composer", "--theme-dir"],
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", ...COMPILE],
@@ -420,7 +419,6 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
         executeComposer: a.bools.has("--execute-composer"),
         composer: one(a, "--composer"),
         themeDirs: a.flags.get("--theme-dir"),
-        browser: one(a, "--browser"),
         loadComposer: composerArg,
       });
       out(a.bools.has("--brief") ? doctorLines(report) : report);

@@ -10,13 +10,13 @@ import { parseJson } from "@kumu/slides-core/spec/json";
 
 const ENV: Readonly<Record<string, string>> = {
   "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR",
-  "--assets": "KUMU_ASSETS", "--browser": "KUMU_BROWSER",
+  "--assets": "KUMU_ASSETS",
   "--composer": "KUMU_COMPOSER", "--theme-file": "KUMU_DOCS_THEME_FILE",
   "--default-theme": "KUMU_DOCS_DEFAULT_THEME", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG",
 };
 const ADDITIVE = new Set(["--theme-dir", "--assets"]);
 const MANY = new Set(["--theme-file"]);
-const PATHS = new Set(["--browser", "--theme-file", "--logo"]);
+const PATHS = new Set(["--theme-file", "--logo"]);
 const keyOf = (name: string) => name.replace(/^KUMU_/, "").toLowerCase().replace(/^docs_/, "docs.");
 const dict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 type SettingSource = "flag" | "env" | "config" | "default";

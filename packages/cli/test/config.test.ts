@@ -37,15 +37,16 @@ test("ファイルがなくても既定値で動き、環境変数と引数は�
 });
 
 test("パスは設定ファイルの位置から解き、URL・組み込み名・絶対パスは保つ", () => {
-  const { env, home } = setup({ browser: "/absolute/chrome", composer: "sharp", docs: { logo: "https://example.com/logo.png", theme_file: ["themes/doc.json"] } });
-  const settings = resolveSettings(args(), ["--theme-dir", "--assets", "--browser", "--composer", "--logo", "--theme-file"], env);
+  const { env, home } = setup({ composer: "sharp", docs: { logo: "https://example.com/logo.png", theme_file: ["themes/doc.json"] } });
+  const settings = resolveSettings(args(), ["--theme-dir", "--assets", "--composer", "--logo", "--theme-file"], env);
   expect(settings.errors).toEqual([]);
   for (const [flag, value] of [["--theme-file", "themes/doc.json"]]) {
     expect(settings.values[flag!]!.value).toEqual([join(home, value!)]);
   }
-  expect(settings.values["--browser"]!.value).toEqual(["/absolute/chrome"]);
   expect(settings.values["--logo"]!.value).toEqual(["https://example.com/logo.png"]);
   expect(settings.values["--composer"]!.value).toEqual(["sharp"]);
+  const absolute = setup({ docs: { theme_file: ["/absolute/doc.json"] } });
+  expect(resolveSettings(args(), ["--theme-file"], absolute.env).values["--theme-file"]!.value).toEqual(["/absolute/doc.json"]);
   const local = setup({ composer: "./composer.mjs", docs: { logo: "logo.png" } });
   expect(resolveSettings(args(), ["--composer", "--logo"], local.env).values).toMatchObject({ "--composer": { value: [join(local.home, "composer.mjs")] }, "--logo": { value: [join(local.home, "logo.png")] } });
 });
@@ -106,10 +107,10 @@ test.each(['{', '{"typo": 1}', '{"copyright": null}'])("doctor は %s を診断�
 });
 
 test("doctor は flag・env・config・default の出どころを返す", () => {
-  const { env } = setup({ company: "設定" }); env.KUMU_COMPOSER = "sharp";
-  const result = cli(["doctor", "--browser", "/missing/chrome"], env);
+  const { env } = setup({ company: "設定" }); env.KUMU_DOCS_LANG = "ja";
+  const result = cli(["doctor", "--composer", "sharp"], env);
   const config = JSON.parse(result.stdout).checks.find((c: { id: string }) => c.id === "config");
-  expect(config.detail.settings).toMatchObject({ "--browser": { source: "flag" }, "--composer": { source: "env" }, "--company": { source: "config" }, "--copyright": { source: "default" } });
+  expect(config.detail.settings).toMatchObject({ "--composer": { source: "flag" }, "--lang": { source: "env" }, "--company": { source: "config" }, "--copyright": { source: "default" } });
 });
 
 test("cwd・deck・KUMU_HOME が別でも assets は各入力元の基準から探す", async () => {
@@ -178,7 +179,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
 
 test("doctor は全設定キーを検証し、JSON と brief にすべての不正な位置を示す", () => {
   const invalid = {
-    copyright: null, company: "", browser: 1,
+    copyright: null, company: "",
     composer: [], docs: { theme_file: [], default_theme: null, logo: "", lang: false },
   };
   const { env } = setup(invalid);
@@ -188,7 +189,7 @@ test("doctor は全設定キーを検証し、JSON と brief にすべての不�
   expect(config.status).toBe("error");
   const brief = cli(["doctor", "--brief"], env);
   expect(brief.status).toBe(1);
-  for (const pointer of ["/copyright", "/company", "/browser", "/composer", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
+  for (const pointer of ["/copyright", "/company", "/composer", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
     expect(config.message).toContain(pointer);
     expect(brief.stdout).toContain(pointer);
   }
@@ -246,7 +247,7 @@ test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フ�
   expect(docs.stderr).not.toContain("assets にない");
 });
 
-test.each(["theme_dir", "assets", "external"])("%s は設定ファイルから指定できない", (key) => {
+test.each(["theme_dir", "assets", "external", "browser"])("%s は設定ファイルから指定できない", (key) => {
   const { env } = setup({ [key]: key === "external" ? true : ["custom"] });
   expect(readConfig(env).errors[0]!.origin?.pointer).toBe(`/${key}`);
 });
@@ -272,4 +273,21 @@ test("Slides と Docs は追加先の同名素材を優先し、不在なら次�
     expect(JSON.stringify(compileDocument(doc, options))).toContain(join(expected, "logo.png"));
     rmSync(join(expected, "logo.png"));
   }
+});
+
+test("compare のブラウザー比較は CLI オプションだけで追加する", () => {
+  const { env, home, dir } = setup();
+  cpSync("tmp/fonts", join(home, "cache/fonts"), { recursive: true });
+  const missingBrowser = join(dir, "missing-chrome");
+  env.KUMU_BROWSER = missingBrowser;
+  const base = ["compare", "fixtures/parity/deck.json", "--pages", "3", "--google", "fixtures/compare/parity/medium", "--out", join(dir, "compare"), "--copyright", "© Example", "--company", "Example", "--assets", resolve("fixtures/assets")];
+  const without = cli(base, env);
+  expect(without.status, without.stderr).toBe(0);
+  const report = JSON.parse(without.stdout)[0];
+  expect(report.pixels).toHaveProperty("local");
+  expect(report.pixels).not.toHaveProperty("browser");
+  expect(report).not.toHaveProperty("drift");
+  const explicit = cli([...base, "--browser", missingBrowser], env);
+  expect(explicit.status).toBe(2);
+  expect(explicit.stderr).toContain(missingBrowser);
 });

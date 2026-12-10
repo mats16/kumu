@@ -50,7 +50,7 @@ function makeValidFont(): Uint8Array {
   return buf;
 }
 
-function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: string; fontsDir: string; credsPath: string; browser: string } {
+function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: string; fontsDir: string; credsPath: string } {
   const home = join(dir, "home"), cwd = join(dir, "proj"), fontsDir = join(home, ".kumu", "cache", "fonts"), bin = join(dir, "bin");
   mkdirSync(join(home, ".claude"), { recursive: true });
   mkdirSync(join(home, ".config", "gcloud"), { recursive: true });
@@ -79,14 +79,13 @@ function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: 
     env: {},
     home,
     cwd,
-    browser,
     platform: "linux",
     arch: "x64",
     version: "0.4.2",
     install: { compiled: true, path: "/usr/local/bin/kumu", install: { via: "binary", path: "/usr/local/bin/kumu" } },
-    which: (cmd) => (["npx", "pdftoppm", "pdffonts"].includes(cmd) ? `/usr/bin/${cmd}` : null),
+    which: (cmd) => cmd === "google-chrome" ? browser : (["npx", "pdftoppm", "pdffonts"].includes(cmd) ? `/usr/bin/${cmd}` : null),
   };
-  return { opts, home, cwd, fontsDir, credsPath, browser };
+  return { opts, home, cwd, fontsDir, credsPath };
 }
 
 test("すべて揃った環境では全項目 ok になり、シークレットを出力しない", async () => {
@@ -224,7 +223,6 @@ test("古いスキル・未配置スキル・壊れた書体・壊れた ADC・�
     const report = await runDoctor({
       ...opts,
       version: "0.5.0",
-      browser: undefined,
       which: () => null,
     });
     expect(report.ok).toBe(false);
@@ -333,7 +331,7 @@ test.each(["null", "[]", "42", '"credential-secret"'])("ADC がオブジェク�
   }
 });
 
-test("Node 24 未満・不正なテーマ・不正な --browser を error として報告する", async () => {
+test("Node 24 未満・不正なテーマを error として報告する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-doctor-errors-"));
   try {
     const { opts } = makeHealthyEnv(dir);
@@ -343,14 +341,12 @@ test("Node 24 未満・不正なテーマ・不正な --browser を error とし
       bunVersion: "",
       nodeVersion: "22.14.0",
       themeDirs: [join(dir, "no-such-theme-dir")],
-      browser: join(dir, "no-such-chrome"),
       env: { KUMU_DOCS_THEME_FILE: join(dir, "no-such-doc-theme.json") },
     });
     expect(report.ok).toBe(false);
     const byId = Object.fromEntries(report.checks.map((c) => [c.id, c]));
     expect(byId.runtime!.status).toBe("error");
     expect(byId.themes!.status).toBe("error");
-    expect(byId.browser!.status).toBe("error");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -522,14 +518,14 @@ test.each(["未作成", "通常ファイル", "壊れたリンク"])("doctor は
 });
 
 
-test("doctor は廃止した社外指定の環境変数を読まず、保存設定としても表示しない", async () => {
+test.each([["KUMU_EXTERNAL", "--external"], ["KUMU_BROWSER", "--browser"]])("doctor は廃止した %s を読まず、保存設定 %s としても表示しない", async (variable, flag) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-no-external-env-"));
   try {
     const { opts } = makeHealthyEnv(dir);
     for (const value of ["true", "false", "maybe"]) {
-      const report = await runDoctor({ ...opts, env: { ...opts.env, KUMU_EXTERNAL: value } });
+      const report = await runDoctor({ ...opts, env: { ...opts.env, [variable!]: value } });
       expect(report.ok).toBe(true);
-      expect(report.checks.find((c) => c.id === "config")!.detail!.settings).not.toHaveProperty("--external");
+      expect(report.checks.find((c) => c.id === "config")!.detail!.settings).not.toHaveProperty(flag!);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

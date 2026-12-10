@@ -52,6 +52,7 @@ test.each([
   [["skills", "--out", "dir", "--agent", "claude"], "--out は --agent・--scope と一緒に書けない"],
   [["skills", "--out", "dir", "--scope", "project"], "--out は --agent・--scope と一緒に書けない"],
   [["skills", "--out", ""], "--out は空にできない"],
+  [["doctor", "--browser", "/unused/chrome"], "--browser は compare のオプション"],
   [["doctor", "extra"], "doctor は位置引数を取らない"],
 ] as [string[], string][])("%j: %s で止まる", async (argv, message) => {
   const e = await main(argv, noGoogle()).catch((x: unknown) => x);

@@ -12,7 +12,7 @@ AI agents (Claude Code and the like) use kumu's CLI, library and skills more tha
 
 ## Options and input
 
-- **Build settings work as both arguments and environment variables.** The variable is `KUMU_<option name>`, and the argument wins. The lint audience (`--external`) belongs to one invocation and is a flag only, without an environment variable or user setting. Values whose shape differs between slides and docs are split off with `KUMU_DOCS_`.
+- **Build settings work as both arguments and environment variables.** The variable is `KUMU_<option name>`, and the argument wins. Invocation-only diagnostics (`--external` and `compare --browser`) are flags only, without environment variables or user settings. Values whose shape differs between slides and docs are split off with `KUMU_DOCS_`.
 - **An environment variable never stops a command that does not use it.** Example: a broken `KUMU_COMPOSER` does not stop docs commands, because it is read only after the command is known to be a slides command.
 - **Unknown input stops; it is never dropped silently.** An unknown command, option or JSON key stops with the nearest name (`nearKey`). An option the command does not accept also stops, naming the commands that accept it (`--lossless は thumbnails のオプション（render では使えない）`). Dropped silently, it leaves the agent building a different deck while believing it passed the value.
 - **Export destinations are explicit.** File-export commands have no default folder (`--out` is required). A fixed name in cwd can overwrite another deck's images or the user's files. Output-option errors stop before reading files or calling Google.

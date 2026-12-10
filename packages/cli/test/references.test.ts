@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fetchFonts } from "@kumu/slides-render/raster";
@@ -101,6 +101,13 @@ test("fact-search はフォルダの下の台帳から語で探し、同じ文�
     expect(r.stdout).toContain("- \"ＵＮＩＴＹ catalog は 3 リージョンで使える\" — category: availability・status: verified・basis: S1 Unity Catalog の概要・in: Customers/acme/references.json#F1");
     expect(r.stdout).toContain("- Customers/old/references.json: references.X: title がない");
     expect(r.stdout).not.toContain("hidden");
+    symlinkSync("acme/references.json", join(dir, "Customers/alias.json"));
+    const overlap = await run("fact-search", "unity", "Customers", "Customers/acme", "./Customers/acme/references.json", join(dir, "Customers/acme/references.json"), "Customers/alias.json", "Research", "Research/uc/references.json");
+    expect(overlap.code, overlap.stderr).toBe(0);
+    expect(overlap.stdout).toBe(r.stdout);
+    const aliasFirst = await run("fact-search", "unity", "Customers/alias.json", "Customers", "Research");
+    expect(aliasFirst.code, aliasFirst.stderr).toBe(0);
+    expect(aliasFirst.stdout).toBe(r.stdout.replaceAll("Customers/acme/references.json", "Customers/alias.json"));
     // 古い記録の題だけに当たっても、同じ文書の新しい記録を先に出す
     const old = await run("fact-search", "概要", "Customers", "Research");
     expect(old.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）");
@@ -114,6 +121,9 @@ test("fact-search はフォルダの下の台帳から語で探し、同じ文�
     const notLedger = await run("fact-search", "unity", "page.json");
     expect(notLedger.code).toBe(2);
     expect(notLedger.stderr).toContain("page.json は台帳ではない");
+    const discoveredNotLedger = await run("fact-search", "unity", ".", "page.json");
+    expect(discoveredNotLedger.code).toBe(2);
+    expect(discoveredNotLedger.stderr).toContain("page.json は台帳ではない");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -131,6 +141,8 @@ test("fact-search は読めないファイル・フォルダと壊れたイン�
     writeFileSync(join(dir, "truncated.json"), '{"apiVersion":"references/v1",');
     writeFileSync(join(dir, "missing.json"), '{"apiVersion":"references/v1"}');
     writeFileSync(join(dir, "kind-only.json"), '{"kind":"references",');
+    for (const inline of [{ references: {} }, { facts: {} }])
+      writeFileSync(join(dir, `conflict-${Object.keys(inline)[0]}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", references_file: "good.json", ...inline }));
     chmodSync(deniedFile, 0);
     chmodSync(deniedDir, 0);
     for (const paths of [[dir], [deniedFile, join(dir, "good.json")]]) {
@@ -147,6 +159,8 @@ test("fact-search は読めないファイル・フォルダと壊れたイン�
         expect(stdout).toContain(`${join(dir, "missing.json")}:`);
         expect(stdout).toContain("references がない");
         expect(stdout).toContain(`${join(dir, "kind-only.json")}: JSON として読めない`);
+        for (const key of ["references", "facts"])
+          expect(stdout).toContain(`${join(dir, `conflict-${key}.json`)}: references\\_file は references・facts と同時に書けない`);
       }
     }
   } finally {

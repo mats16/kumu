@@ -34,7 +34,7 @@ import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@k
 import { lint, lintLedgerFile, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
 import { factDump } from "@kumu/core/fact-dump";
 import { factSearch } from "@kumu/core/fact-search";
-import { validateReferences } from "@kumu/core/references";
+import { checkReferenceSelection, validateReferences } from "@kumu/core/references";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
 import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
@@ -71,7 +71,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  その事実のページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
                                                  JSON だけを読む（書体・画像・Google を使わない）。出典が事実を裏づけるかは判定しない。--pages は出すページと、そこから届く事実・出典に絞る
     fact-search <語> <フォルダ|台帳>…           前に使った出典と事実を、フォルダの下の台帳（apiVersion: references/v1 のファイルと、references・facts を書いた deck.json）から探す Markdown。
-                                                 語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ場所の出典（Google の文書はファイルの ID）を 1 行にまとめ、
+                                                 語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ URL の出典（Google の文書はファイルの ID）を 1 行にまとめ、URL でない場所は同じ台帳内だけでまとめる。
                                                  checkedAt の新しい順に並べ、書いた台帳と ID を付ける。ページや文書の本文は探さない（本文は grep）。. で始まるフォルダと node_modules は読まない。
                                                  読めない台帳は飛ばして末尾に出す。見つからなくても 0 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
@@ -519,21 +519,37 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const [, query, ...paths] = a.pos as [string, string, ...string[]];
       if (!query.trim()) throw new KumuError("fact-search の語が空。探す語を 1 つ目の引数に書く（例: kumu fact-search \"Unity Catalog\" Customers Research）");
       const ledgers: { file: string; scope: ReturnType<typeof validateReferences> }[] = [], unreadable: { file: string; message: string }[] = [];
+      const seen = new Set<string>();
       for (const p of paths) {
         if (!existsSync(p)) throw new KumuError(`${p} がない。台帳のファイルか、台帳を探すフォルダを渡す`);
         const named = !statSync(p).isDirectory();
         for (const file of named ? [p] : jsonFiles(p, unreadable)) {
-          let text: string;
-          try { text = readFileSync(file, "utf8"); }
+          let text: string, canonical: string;
+          try {
+            canonical = realpathSync.native(file);
+            if (seen.has(canonical)) continue;
+            text = readFileSync(file, "utf8");
+          }
           catch (e) { unreadable.push({ file, message: `ファイルを読めない（${(e as Error).message}）` }); continue; }
           let v: Dict | undefined;
-          try { v = JSON.parse(text); } catch (e) { if (named || text.includes("references/v1") || /"kind"\s*:\s*"(?:deck|references)"/.test(text)) unreadable.push({ file, message: `JSON として読めない（${(e as Error).message}）` }); continue; }
+          try { v = JSON.parse(text); } catch (e) {
+            if (named || text.includes("references/v1") || /"kind"\s*:\s*"(?:deck|references)"/.test(text)) {
+              seen.add(canonical);
+              unreadable.push({ file, message: `JSON として読めない（${(e as Error).message}）` });
+            }
+            continue;
+          }
           const ledger = v?.kind === "references" || v?.apiVersion === "references/v1", deck = v?.kind === "deck" && (Object.hasOwn(v, "references") || Object.hasOwn(v, "facts"));
           if (!ledger && !deck) {
             if (named) throw new KumuError(`${file} は台帳ではない。apiVersion: references/v1 のファイルか、references・facts を書いた deck.json を渡す（references_file を書いた deck.json なら、そのファイルを渡す）`);
             continue;
           }
-          try { ledgers.push({ file, scope: validateReferences(v!, { file: resolve(file), pointer: "" }, ledger) }); } catch (e) { unreadable.push({ file, message: (e as Error).message }); }
+          seen.add(canonical);
+          try {
+            const origin = { file: resolve(file), pointer: "" };
+            if (deck) checkReferenceSelection(v!, origin);
+            ledgers.push({ file, scope: validateReferences(v!, origin, ledger) });
+          } catch (e) { unreadable.push({ file, message: (e as Error).message }); }
         }
       }
       return out(factSearch({ query, ledgers, unreadable }));

@@ -17,7 +17,9 @@ export function factSearch(o: SearchInput): string {
   const facts: { line: string; date?: string }[] = [];
   for (const { file, scope } of o.ledgers) {
     for (const [id, r] of Object.entries(scope.references)) {
-      const key = r.location ? sameLink(r.location) : `#${file}#${id}`; // 場所のない出典は、題が同じでも別物として扱う
+      // 相対パスや会話のメモは、別の台帳で同じ文字列でも同じ出典とは限らない
+      let key = JSON.stringify(["entry", file, id]);
+      if (r.location) key = JSON.stringify(URL.canParse(r.location) ? ["url", sameLink(r.location)] : ["local", file, r.location]);
       const uses = groups.get(key) ?? [];
       uses.push({ file, id, r });
       groups.set(key, uses);
@@ -39,7 +41,7 @@ export function factSearch(o: SearchInput): string {
   return [
     `# 台帳の検索: ${escapeInline(JSON.stringify(o.query))}（台帳 ${o.ledgers.length} 件・出典 ${sources.length} 件・事実 ${facts.length} 件）`,
     "",
-    "探したのは台帳（apiVersion: references/v1 のファイルと、deck.json に書いた references・facts）だけで、ページや文書の本文は探していない。空白で区切った語をすべて含むものを出す（大文字小文字・全角半角は区別しない）。出典は ID・title・location・note・category を、事実は ID・claim・category・status・basis.note を見る。同じ場所（Google の文書はファイルの ID）の出典は 1 行にまとめ、値は checkedAt がいちばん新しい記録のものを出す。in は書いた台帳と ID。出典も事実も checkedAt の新しい順（事実は basis の出典の checkedAt）。",
+    "探したのは台帳（apiVersion: references/v1 のファイルと、deck.json に書いた references・facts）だけで、ページや文書の本文は探していない。空白で区切った語をすべて含むものを出す（大文字小文字・全角半角は区別しない）。出典は ID・title・location・note・category を、事実は ID・claim・category・status・basis.note を見る。同じ URL（Google の文書はファイルの ID）の出典は 1 行にまとめ、URL でない場所は同じ台帳内だけでまとめる。値は checkedAt がいちばん新しい記録のものを出す。in は書いた台帳と ID。出典も事実も checkedAt の新しい順（事実は basis の出典の checkedAt）。",
     "",
     "## 出典（references）",
     "",

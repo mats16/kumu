@@ -361,16 +361,19 @@ sources and facts in every ledger under the given folders: files with
 `facts` inline. It reads only the ledgers, not pages or documents, so a word
 missing from the output may still appear in a page's text (`grep` finds that).
 Folders starting with `.` and `node_modules` are skipped; at least one folder or
-ledger is required.
+ledger is required. Overlapping paths and explicit symlink aliases count each
+ledger once, using its first path in the output.
 
 - **Matching**: an entry matches when it contains every space-separated word,
   ignoring case and full-width/half-width differences. Sources are matched on
   ID, `title`, `location`, `note` and `category`; facts on ID, `claim`,
   `category`, `status` and `basis.note`.
-- **Sources**: one line per document. Entries with the same `location` are
+- **Sources**: one line per document. Entries with the same absolute URL in `location` are
   merged (Google Docs, Slides and Drive URLs by file ID, so `/edit` and
   `#slide=` do not split them; other URLs ignore the `#` part and a trailing `/`); entries without
-  a `location` are never merged. When one entry matches, the whole document's line is shown, so a renamed newer entry is not missed. The line shows the values of the entry with the
+  a `location` are never merged. Non-URL locations (relative paths or conversation
+  notes) are merged only within the same ledger, since equal text in another
+  ledger can refer to a different source. When one entry matches, the whole document's line is shown, so a renamed newer entry is not missed. The line shows the values of the entry with the
   newest `checkedAt`, and `in` lists every ledger and ID that holds it, newest
   `checkedAt` first. Lines are ordered by newest `checkedAt`.
 - **Facts**: one line per fact with `claim`, `category`, `status`, `basis` (the

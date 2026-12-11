@@ -103,7 +103,11 @@ function boot(): void {
   let annotations: { destroy(): void } | null = null;
   let feedbackId: string | undefined;
   const feedbackStates = new Map<string, string>();
-  const items = (): CompareItem[] => (proposal ? [proposal.original, ...proposal.variants] : []);
+  const currentProposal = (): VariantsResponse | null => proposal?.page === page + 1 ? proposal : null;
+  const items = (): CompareItem[] => {
+    const selected = currentProposal();
+    return selected ? [selected.original, ...selected.variants] : [];
+  };
 
   // ---- 骨組み: 上の帯、左のページ一覧、中央のページ、右の欄 ----
   const app = el("div", {
@@ -189,7 +193,7 @@ function boot(): void {
   // ---- 中央のページ ----
   let slide: SVGSVGElement | null = null;
   /** 案を出したページでは、比べる案どうしを同じ描き方（サーバーの SVG）で見せる */
-  const shownItem = (): CompareItem | undefined => (proposal && proposal.page === page + 1 ? items()[active] : undefined);
+  const shownItem = (): CompareItem | undefined => items()[active];
   function renderStage(): void {
     const item = shownItem(), rendered = renderer.renderPage(deck, page);
     const svg = parseSvg(item ? item.svg : rendered.svg);
@@ -217,7 +221,7 @@ function boot(): void {
     history.replaceState(null, "", `#p${page + 1}`);
     renderStage();
     thumbs[page]!.b.scrollIntoView({ block: "nearest" });
-    if (!inspect && !proposal && !loading) renderSide();
+    renderSide();
   }
 
   function hitTarget(target: EventTarget | null): { file: string; pointer: string; root: boolean } | null {
@@ -264,7 +268,8 @@ function boot(): void {
     side.replaceChildren();
     cards = [];
     if (loading) { side.append(el("div", { color: "#a3a69f" }, "案を用意しています…")); return; }
-    const target = proposal ?? inspect;
+    const selected = currentProposal();
+    const target = selected ?? (inspect?.page === page + 1 ? inspect : null);
     if (!target) {
       const ds = data.diagnostics.filter((d) => d.page === page + 1 || d.page === 0);
       side.append(
@@ -281,7 +286,7 @@ function boot(): void {
     const copy = btn("コピー", () => void navigator.clipboard?.writeText(target.target).then(() => showToast(`コピー: ${target.target}`), () => showToast(target.target)));
     const close = btn("閉じる (Esc)", closeSelection);
     head.append(code, copy, close);
-    side.append(heading(proposal?.title ?? "選択中の要素"), head);
+    side.append(heading(selected?.title ?? "選択中の要素"), head);
     const info = inspect;
     if (info?.ancestors.length) {
       const scope = el("div", { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" });
@@ -294,7 +299,7 @@ function boot(): void {
       });
       side.append(scope);
     }
-    if (!proposal) {
+    if (!selected) {
       side.append(el("div", { color: "#fca5a5", fontSize: "12px" }, inspect?.reason ?? "この要素は編集できない"));
       return;
     }
@@ -312,11 +317,11 @@ function boot(): void {
       grid.append(card);
       return card;
     });
-    side.append(heading(`案 ${proposal.variants.length}（0〜9・[ ] で切り替え、H で選択範囲）`), grid);
-    if (proposal.rejected?.length) {
+    side.append(heading(`案 ${selected.variants.length}（0〜9・[ ] で切り替え、H で選択範囲）`), grid);
+    if (selected.rejected?.length) {
       const box = el("div", { padding: "8px 10px", borderRadius: "8px", background: "#2a1b1b", border: "1px solid #7f1d1d", fontSize: "11px", color: "#fecaca" });
-      box.append(el("div", { fontWeight: "600", color: "#fca5a5" }, `組めないため除いた案 ${proposal.rejected.length}`));
-      for (const r of proposal.rejected) box.append(el("div", {}, `• ${r.id} (${r.label}): ${r.error}`));
+      box.append(el("div", { fontWeight: "600", color: "#fca5a5" }, `組めないため除いた案 ${selected.rejected.length}`));
+      for (const r of selected.rejected) box.append(el("div", {}, `• ${r.id} (${r.label}): ${r.error}`));
       side.append(box);
     }
     const send = el("div", { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" });
@@ -342,9 +347,8 @@ function boot(): void {
     }
   }
   function select(idx: number): void {
-    if (!proposal || idx < 0 || idx >= items().length) return;
+    if (idx < 0 || idx >= items().length) return;
     active = idx;
-    if (proposal.page !== page + 1) go(proposal.page - 1);
     renderActions();
     renderStage();
   }
@@ -363,6 +367,7 @@ function boot(): void {
     discardProposal(proposal);
     discardProposal(pendingProposal);
     inspect = proposal = pendingProposal = null;
+    note.value = "";
   }
   function closeSelection(): void {
     ticket++;
@@ -379,6 +384,7 @@ function boot(): void {
     await loadDynamicFonts(res.fonts, [res.original, ...res.variants].map((v) => v.svg));
     if (mine !== ticket) return;
     pendingProposal = null;
+    if (!proposal || proposal.proposalId !== res.proposalId) note.value = "";
     proposal = res;
     inspect = info;
     active = Math.min(start, res.variants.length);
@@ -429,8 +435,8 @@ function boot(): void {
   }
 
   async function adopt(item: CompareItem): Promise<void> {
-    if (!proposal) return;
-    const selected = proposal;
+    const selected = currentProposal();
+    if (!selected || !items().includes(item)) return;
     try {
       const applied = await api<{ undoId: string }>("/api/live/apply", {
         method: "POST",
@@ -487,7 +493,7 @@ function boot(): void {
   async function sendText(): Promise<void> {
     const item = items()[active];
     if (!item || sendNote.disabled) return;
-    const selected = proposal, prompt = note.value;
+    const selected = currentProposal(), prompt = note.value;
     sendNote.disabled = true;
     try {
       await sendFeedback(selected?.proposalId, item, { comments: [], strokes: [] }, prompt);
@@ -497,7 +503,9 @@ function boot(): void {
     } finally { sendNote.disabled = false; }
   }
   function annotate(item: CompareItem): void {
-    const proposalId = proposal?.proposalId;
+    const selected = currentProposal();
+    if (!selected || !items().includes(item)) return;
+    const proposalId = selected.proposalId;
     const done = (): void => { annotations?.destroy(); annotations = null; };
     annotations = mountAnnotations(item, note.value, (marks, prompt) => sendFeedback(proposalId, item, marks, prompt), done);
   }

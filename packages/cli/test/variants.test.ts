@@ -222,10 +222,12 @@ test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・案
   const setup = `window.liveEvents = {};
 window.fontLoads = [];
 window.sentFeedback = [];
+window.appliedVariants = [];
 window.EventSource = class { addEventListener(name, callback) { window.liveEvents[name] = callback; } };
 window.FontFace = class { constructor(family, source, descriptors) { this.source = source; this.range = descriptors.unicodeRange; } async load() { window.fontLoads.push(this); return this; } };
 document.fonts.add = () => document.fonts;
 window.fetch = async (url, init) => {
+  if (String(url).endsWith("/apply")) window.appliedVariants.push(JSON.parse(init.body));
   if (String(url).endsWith("/feedback")) { window.sentFeedback.push(JSON.parse(init.body)); return { ok: true, text: async () => JSON.stringify({ id: "abcdef123456", status: "queued" }) }; }
   if (String(url).endsWith("/feedback/abcdef123456")) return { ok: true, text: async () => JSON.stringify({ status: "received" }) };
   const data = ${JSON.stringify(data)};
@@ -253,6 +255,11 @@ window.fetch = async (url, init) => {
     if (cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('数字のキーで案が替わらない');
     key(']');
     if (cards()[1].getAttribute('aria-pressed') !== 'true' || !document.body.textContent.includes('案 1「次」を表示中')) throw Error('[ ] で案が替わらない');
+    const draft = side().querySelector('textarea[aria-label="Agent への指示"]');
+    draft.value = '提案 A への下書き';
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
+    await wait(() => cards().length === 2, '同じ提案を再表示できない');
+    if (draft.value !== '提案 A への下書き') throw Error('同じ提案の再表示で下書きが消えた');
     const annotate = Array.from(side().querySelectorAll('button')).find(b => b.textContent === 'コメント・手書き');
     annotate.click();
     const frame = document.querySelector('[data-live-annotation]');
@@ -274,6 +281,7 @@ window.fetch = async (url, init) => {
     window.fetch = (url, init) => String(url).includes('/replacement?') ? Promise.resolve(response(proposal('replacement'))) : baseFetch(url, init);
     window.liveEvents.proposal({ data: JSON.stringify({ id: 'replacement' }) });
     await wait(() => side().textContent.includes('replacement'), '新しい提案が届かない');
+    if (draft.value !== '') throw Error('別の提案に下書きを引き継いだ');
     const submit = Array.from(document.querySelectorAll('[role=dialog] button')).find(b => b.textContent === 'Agent に送信');
     submit.click();
     if (window.sentFeedback.length || !document.body.textContent.includes('コメント 1 に指示を入力するか')) throw Error('空欄を飛ばしてピン番号が変わった');
@@ -288,11 +296,22 @@ window.fetch = async (url, init) => {
     note.value = 'Enter で送信';
     note.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await wait(() => window.sentFeedback.length === 2, 'Enter で指示が届かない');
-    if (window.sentFeedback[1].prompt !== 'Enter で送信') throw Error('指示の文が違う');
+    if (window.sentFeedback[1].prompt !== 'Enter で送信' || window.sentFeedback[1].proposalId !== 'replacement') throw Error('指示の文か対象が違う');
+    draft.value = 'ページ 1 の下書き';
+    const adoptOnPage1 = Array.from(side().querySelectorAll('button')).find(b => b.textContent === 'この案を採用');
+    const annotateOnPage1 = Array.from(side().querySelectorAll('button')).find(b => b.textContent === 'コメント・手書き');
+    const sendOnPage1 = side().querySelector('button[aria-label="Agent に送信"]');
+    document.querySelectorAll('nav button')[1].click();
+    if (current() !== 1 || cards().length || !side().textContent.includes('ページ 2 / 2') || side().textContent.includes('この案を採用') || side().querySelector('textarea')) throw Error('ページ移動後も別のページの操作欄が残った');
+    adoptOnPage1.click(); annotateOnPage1.click(); sendOnPage1.click(); key('1');
+    if (window.appliedVariants.length || window.sentFeedback.length !== 2 || document.querySelector('[role=dialog]') || current() !== 1) throw Error('表示していないページの操作が有効になった');
+    document.querySelectorAll('nav button')[0].click();
+    if (cards()[1]?.getAttribute('aria-pressed') !== 'true' || draft.value !== 'ページ 1 の下書き') throw Error('元のページに戻ると案か下書きを失った');
     key('ArrowDown');
+    if (cards().length || side().querySelector('textarea')) throw Error('キーでのページ移動後も操作欄が残った');
     if (current() !== 1 || location.hash !== '#p2') throw Error('↓ で次のページへ進まない');
     key('Escape');
-    if (cards().length || !side().textContent.includes('ページ 2 / 2')) throw Error('Esc で選択が閉じない');
+    if (cards().length || !side().textContent.includes('ページ 2 / 2') || draft.value !== '') throw Error('Esc で選択と下書きが閉じない');
     key('Enter', { ctrlKey: true });
     const viewer = document.getElementById('kumu-root');
     if (viewer.style.display !== 'flex') throw Error('スライドショーが始まらない');

@@ -127,12 +127,12 @@ export async function servePreview(options: { file: string; port?: number; open?
     actualPort = (server.address() as AddressInfo).port;
     const url = `http://127.0.0.1:${actualPort}/`;
     console.error(`${url} （${file} ${options.live ? "を Live Mode で見張る" : "を見張る"}）`);
-    if (options.open !== false) openBrowser(url);
+    if (options.open !== false) openInOs(url);
   });
 }
 
-/** 画面のない環境では開けないので、失敗は捨てる（URL は出してある）。 */
-function openBrowser(url: string): void {
-  const [cmd, args]: [string, string[]] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+/** URL はブラウザー、フォルダは Finder・エクスプローラーで開く。画面のない環境では開けないので、失敗は捨てる（URL は出してある）。 */
+export function openInOs(url: string): void {
+  const [cmd, args]: [string, string[]] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["explorer.exe", [url]] : ["xdg-open", [url]];
   spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }

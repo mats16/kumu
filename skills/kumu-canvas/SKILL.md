@@ -21,7 +21,7 @@ kumu render canvas.json --crop source --format png --out canvas-detail
 
 Outputs report absolute paths. `html` writes `index.html`; `render` writes `canvas.webp` (or `.png` / `.svg` with `--format`). A crop keeps the full layout and adds 12 pt around the selected node or group. Raster output starts at 2 pixels per point and scales down if either dimension exceeds 16383 pixels; the result reports `scale`. Rendering a very large plane may still require substantial memory; crops show details at a manageable size. `live` keeps the viewport after manual interaction for ordinary content updates, animates moved boxes by id, and leaves the last valid scene visible if a save cannot compile. Changing the required font families or weights loads the new web fonts in place and preserves the viewport.
 
-Canvas has no `serve`; `kumu live canvas.json` is the watching preview.
+Canvas has no `serve`; `kumu live canvas.json` is the watching preview. Without a file, `kumu live` picks the deck or canvas in the current folder (the same rule as kumu-slides).
 
 ## Instructions from the board
 

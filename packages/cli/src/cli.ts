@@ -2,12 +2,39 @@
 // kumu 統合 CLI。JSON の apiVersion とコマンドで Docs / Slides へ振り分ける。
 import { existsSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
-import { isCanvas, main as canvasMain } from "./canvas.ts";
+import { nearKey } from "@kumu/core/schema";
+import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
-import { askedHelp, main as slidesMain, parse } from "./slides.ts";
+import { liveInputs, pickInPage } from "./live-pick.ts";
+import { COMMANDS, askedHelp, main as slidesMain, parse } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
+  if (argv[0] === "live" && askedHelp(argv) === null && parse(argv).pos.length === 1) {
+    const a = parse(argv), allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
+    for (const key of [...a.flags.keys(), ...a.bools]) {
+      if (allowed.includes(key)) continue;
+      const near = nearKey(key, allowed);
+      throw new KumuError(`live に ${key} は使えない。${near ? `${near} のことなら、そう書く` : "使えるものは kumu live --help"}`);
+    }
+    const found = liveInputs(process.cwd()), openable = found.filter((c) => c.kind !== "docs");
+    if (openable.length === 1) argv = ["live", openable[0]!.file, ...argv.slice(1)];
+    else {
+      // 選んだら同じポートで本来の live を立てる。ブラウザーは選択画面のタブがそのまま読み直す。
+      let port = Number(a.flags.get("--port")?.at(-1) ?? 8080), open = !a.bools.has("--no-open"), error = "";
+      for (;;) {
+        const picked = await pickInPage(found, process.cwd(), port, open, error);
+        port = picked.port;
+        open = false;
+        try { return await main(["live", picked.file, ...argv.slice(1), "--port", String(port), "--no-open"], client); }
+        catch (e) {
+          // 起動前の設定エラーも同じタブへ返す。別の形式なら開ける場合があるので選び直せる。
+          error = (e as Error).message;
+          console.error(error);
+        }
+      }
+    }
+  }
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => x.endsWith(".json") && existsSync(x) && isCanvas(x))) return canvasMain(argv);
   if (argv[0] === "--version") return slidesMain(argv, client);
   if (askedHelp(argv) !== null) {

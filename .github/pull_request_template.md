@@ -1,5 +1,5 @@
 <!--
-Write in English. One issue per PR. Reviewers, human or AI, read this before the diff
+Write in English. Reviewers, human or AI, read this before the diff
 and check the diff against it, so state the intent here rather than only in commits.
 Delete a section only when it does not apply.
 -->

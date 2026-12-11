@@ -132,7 +132,7 @@ CSS（`@mats16/kumu/viewer.css`）の読み込みを含む SDK の組み込み�
 - 見えない大きさ 0 の SVG に `<text>` を置き、描く SVG と同じ `xml:space="preserve"`（付けないと空白の幅が 0）、`text-spacing-trim: space-all`（続く約物を詰めない）、`font-family`（tspan と同じ 1 つの名前）で測る。
 - 同じ書式の字の並び（段落の中の 1 つの書式）を 1 つの `<text>` に置き、字の位置（`getStartPositionOfChar`）の差を字の送り幅にする。Chrome は文字の種類ごとに分けて字を組み、分かれ目の組には kern を当てない（「バンバン (j」の「(j」）。組ごとに測った kern を足すと、描く幅より 2 pt 広くなった（24 pt）。字の幅だけは 1 字ずつ測る。測った値は覚えておき、書体が変わったら捨てる。
 - 改行すると文字の組み方も変わるため、行の候補を描くのと同じ書式の並びで測り、枠を超える候補は送る。確定した行の幅も測り直す（和文のあとに続く `(j` は、行頭では正の kern が戻る）。
-- canvas の `measureText` では測らない。Chrome の canvas は、kern を止めても続く約物を詰め、カタカナの組に kern を当てない（描く SVG と幅が食い違う。docs/plan-explicit-line-breaks.md の「ブラウザーで測った値」）。
+- canvas の `measureText` では測らない。Chrome の canvas は、kern を止めても続く約物を詰め、カタカナの組に kern を当てない（描く SVG と幅が食い違う。Chrome 158、macOS、2026-12-05 に測った）。
 - 速さ: parity（21 ページ）を初めて描くときの測りは、headless Chrome で 35〜65 ms だった（samples の 22 ページも同じくらい）。
 
 書体の用意（`renderer.ready`。`mountViewer` は自分で呼ぶ）:

@@ -1,15 +1,16 @@
-// 複数の台帳から出典と事実を語で探す Markdown（kumu fact-search）。読むのはモデルなので、1 件を 1 行に収め、新しい記録を先に出す。
-import { escapeInline, list, note, sourceText } from "./fact-dump.ts";
+// 複数の台帳から出典と事実を語で探す Markdown（kumu refs-search）。読むのはモデルなので、1 件を 1 行に収め、新しい記録を先に出す。
+import { escapeInline, list, note, sourceText } from "./refs-dump.ts";
 import { sameLink } from "./reference-lint.ts";
 import type { Reference, ReferenceScope } from "./references.ts";
 
-/** file は表示に使う台帳の場所。unreadable は検証で止まった台帳（黙って落とすと「前に使っていない」と読み違えるため出す） */
-export type SearchInput = { query: string; ledgers: readonly { file: string; scope: ReferenceScope }[]; unreadable?: readonly { file: string; message: string }[] };
+/** file は表示に使う台帳の場所。unreadable は検証で止まった台帳（黙って落とすと「前に使っていない」と読み違えるため出す）。
+ *  localFile は location が指す手元のファイルの正規の絶対パス（ファイルでなければ undefined）。ファイルシステムを読むので呼び出し側が渡す */
+export type SearchInput = { query: string; ledgers: readonly { file: string; scope: ReferenceScope }[]; unreadable?: readonly { file: string; message: string }[]; localFile?: (location: string, ledger: string) => string | undefined };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
 const newer = (a?: string, b?: string) => (b ?? "").localeCompare(a ?? "");
 
-export function factSearch(o: SearchInput): string {
+export function refsSearch(o: SearchInput): string {
   const words = fold(o.query).split(/\s+/u).filter(Boolean);
   const hit = (...xs: (string | undefined)[]) => { const text = fold(xs.filter((x) => x !== undefined).join("\n")); return words.every((w) => text.includes(w)); };
   type Use = { file: string; id: string; r: Reference };
@@ -17,9 +18,11 @@ export function factSearch(o: SearchInput): string {
   const facts: { line: string; date?: string }[] = [];
   for (const { file, scope } of o.ledgers) {
     for (const [id, r] of Object.entries(scope.references)) {
-      // Interview: 定例 のようなメモも URL と解釈できるので、台帳をまたぐ集約は :// 形式だけに限る
+      // Interview: 定例 のようなメモも URL と解釈できるので、URL の集約は :// 形式だけに限る
       let key = JSON.stringify(["entry", file, id]);
-      if (r.location) key = JSON.stringify(/^[a-z][a-z\d+.-]*:\/\//i.test(r.location) && URL.canParse(r.location) ? ["url", sameLink(r.location)] : ["local", file, r.location]);
+      const path = r.location ? o.localFile?.(r.location, file) : undefined;
+      if (path) key = JSON.stringify(["file", path]);
+      else if (r.location) key = JSON.stringify(/^[a-z][a-z\d+.-]*:\/\//i.test(r.location) && URL.canParse(r.location) ? ["url", sameLink(r.location)] : ["local", file, r.location]);
       const uses = groups.get(key) ?? [];
       uses.push({ file, id, r });
       groups.set(key, uses);
@@ -41,7 +44,7 @@ export function factSearch(o: SearchInput): string {
   return [
     `# 台帳の検索: ${escapeInline(JSON.stringify(o.query))}（台帳 ${o.ledgers.length} 件・出典 ${sources.length} 件・事実 ${facts.length} 件）`,
     "",
-    "探したのは台帳（apiVersion: references/v1 のファイルと、deck.json に書いた references・facts）だけで、ページや文書の本文は探していない。空白で区切った語をすべて含むものを出す（大文字小文字・全角半角は区別しない）。出典は ID・title・location・note・category を、事実は ID・claim・category・status・basis.note を見る。同じ scheme://… 形式の URL（Google の文書はファイルの ID）の出典は 1 行にまとめ、それ以外の場所は同じ台帳内だけでまとめる。値は checkedAt がいちばん新しい記録のものを出す。in は書いた台帳と ID。出典も事実も checkedAt の新しい順（事実は basis の出典の checkedAt）。",
+    "探したのは台帳（apiVersion: references/v1 のファイルと、deck.json に書いた references・facts）だけで、ページや文書の本文は探していない。空白で区切った語をすべて含むものを出す（大文字小文字・全角半角は区別しない）。出典は ID・title・location・note・category を、事実は ID・claim・category・status・basis.note を見る。同じ scheme://… 形式の URL（Google の文書はファイルの ID）と、同じ手元のファイル（絶対パス・~/・file://、台帳のフォルダから辿れる相対パス）の出典は 1 行にまとめ、それ以外の場所は同じ台帳内だけでまとめる。値は checkedAt がいちばん新しい記録のものを出す。in は書いた台帳と ID。出典も事実も checkedAt の新しい順（事実は basis の出典の checkedAt）。",
     "",
     "## 出典（references）",
     "",

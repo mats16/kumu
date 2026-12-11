@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { fetchFonts } from "@kumu/slides-render/raster";
 
 const ROOT = join(import.meta.dir, "../../..");
@@ -30,8 +31,8 @@ test("CLI の社外指定だけが lint の対象を変え、HTML の新規診�
         expect(result.stdout.includes('"ref/nonpublic-source"')).toBe(flags.length > 0);
       }
     }
-    // fact-dump は読む材料なので、lint が 1 で終わる台帳でも 0 で終わり、書いたページの JSON（apiVersion・kind は除く）を入れる
-    const facts = await run(["fact-dump", file]);
+    // refs-dump は読む材料なので、lint が 1 で終わる台帳でも 0 で終わり、書いたページの JSON（apiVersion・kind は除く）を入れる
+    const facts = await run(["refs-dump", file]);
     expect(facts.code, facts.stderr).toBe(0);
     expect(facts.stdout).toContain("- F1 \"3倍\" — category: number・status: unverified・basis: S1・pages: p1・lint: ref/weak-source・ref/unverified-fact");
     expect(facts.stdout).toContain("- S1 内部 <https://intra.example.com/r> — category: article・facts: F1・pages: p1");
@@ -42,8 +43,8 @@ test("CLI の社外指定だけが lint の対象を変え、HTML の新規診�
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
-test("fact-dump は親デッキの台帳と spotlight 自身の JSON も出し、factIds の型の誤りは組むときと同じく止める", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-fact-dump-cli-"));
+test("refs-dump は親デッキの台帳と spotlight 自身の JSON も出し、factIds の型の誤りは組むときと同じく止める", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-dump-cli-"));
   const write = (name: string, v: unknown) => writeFileSync(join(dir, name), JSON.stringify(v));
   const run = async (...args: string[]) => {
     const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
@@ -58,26 +59,26 @@ test("fact-dump は親デッキの台帳と spotlight 自身の JSON も出し�
     write("spot.json", { ...page, type: "spotlight", base: "base.json", focus: ["result"], text: "20倍高速", authorNotes: ["この主張は仮置き"] });
     const element = { type: "text", text: "単体の部品" };
     write("element.json", { apiVersion: "slides/v1", kind: "element", ...element });
-    const all = await run("fact-dump", join(dir, "parent.json"));
+    const all = await run("refs-dump", join(dir, "parent.json"));
     expect(all.code, all.stderr).toBe(0);
     expect(all.stdout).toContain("- FROOT ");
     expect(all.stdout).toContain("- ROOT 親の資料");
     expect(all.stdout).toContain(`### p3（element.json）\n\n\`\`\`json\n${JSON.stringify(element, null, 2)}\n\`\`\``);
-    const spot = await run("fact-dump", join(dir, "parent.json"), "--pages", "2");
+    const spot = await run("refs-dump", join(dir, "parent.json"), "--pages", "2");
     expect(spot.stdout).toContain("### p2（spot.json・spotlight）");
     expect(spot.stdout).toContain('"text": "20倍高速"');
     expect(spot.stdout).toContain("この主張は仮置き");
     expect(spot.stdout).toContain("覆う前の元のページ（base.json。factIds と source はこちら）");
     expect(spot.stdout).toContain("- F1 \"10倍\" — category: number・status: unverified・basis: S1・pages: p2");
     write("base.json", { ...page, title: "10倍", factIds: "F1", body: [] });
-    const bad = await run("fact-dump", join(dir, "child.json"), "--pages", "1");
+    const bad = await run("refs-dump", join(dir, "child.json"), "--pages", "1");
     expect(bad.code).toBe(2);
     expect(bad.stderr).toContain("factIds は 1 件以上の事実 ID の配列で書く");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("fact-search はフォルダの下の台帳から語で探し、同じ文書の出典を新しい記録を先にして 1 行にまとめる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-fact-search-"));
+test("refs-search はフォルダの下の台帳から語で探し、同じ文書の出典を新しい記録を先にして 1 行にまとめる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-search-"));
   const write = (name: string, v: unknown) => { mkdirSync(join(dir, name, ".."), { recursive: true }); writeFileSync(join(dir, name), typeof v === "string" ? v : JSON.stringify(v)); };
   const run = async (...args: string[]) => {
     const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
@@ -92,7 +93,7 @@ test("fact-search はフォルダの下の台帳から語で探し、同じ文�
     write("Customers/deck/deck.json", { apiVersion: "slides/v1", kind: "deck", name: "直書き", references: { D1: { title: "Unity の価格表", location: "https://example.com/price" } }, pages: [] });
     write("Customers/old/references.json", ledger({ X: {} }));
     write("Customers/acme/.git/references.json", ledger({ Z: { title: "Unity hidden" } }));
-    const r = await run("fact-search", "unity", "Customers", "Research");
+    const r = await run("refs-search", "unity", "Customers", "Research");
     expect(r.code, r.stderr).toBe(0);
     expect(r.stdout).toContain("（台帳 3 件・出典 2 件・事実 1 件）");
     expect(r.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）・note: \"新しいメモ\"");
@@ -102,33 +103,81 @@ test("fact-search はフォルダの下の台帳から語で探し、同じ文�
     expect(r.stdout).toContain("- Customers/old/references.json: references.X: title がない");
     expect(r.stdout).not.toContain("hidden");
     symlinkSync("acme/references.json", join(dir, "Customers/alias.json"));
-    const overlap = await run("fact-search", "unity", "Customers", "Customers/acme", "./Customers/acme/references.json", join(dir, "Customers/acme/references.json"), "Customers/alias.json", "Research", "Research/uc/references.json");
+    const overlap = await run("refs-search", "unity", "Customers", "Customers/acme", "./Customers/acme/references.json", join(dir, "Customers/acme/references.json"), "Customers/alias.json", "Research", "Research/uc/references.json");
     expect(overlap.code, overlap.stderr).toBe(0);
     expect(overlap.stdout).toBe(r.stdout);
-    const aliasFirst = await run("fact-search", "unity", "Customers/alias.json", "Customers", "Research");
+    const aliasFirst = await run("refs-search", "unity", "Customers/alias.json", "Customers", "Research");
     expect(aliasFirst.code, aliasFirst.stderr).toBe(0);
     expect(aliasFirst.stdout).toBe(r.stdout.replaceAll("Customers/acme/references.json", "Customers/alias.json"));
     // 古い記録の題だけに当たっても、同じ文書の新しい記録を先に出す
-    const old = await run("fact-search", "概要", "Customers", "Research");
+    const old = await run("refs-search", "概要", "Customers", "Research");
     expect(old.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）");
     // 空白で区切った語はすべてを含むものだけ
-    const both = await run("fact-search", "unity 価格", "Customers");
+    const both = await run("refs-search", "unity 価格", "Customers");
     expect(both.stdout).toContain("（台帳 2 件・出典 1 件・事実 0 件）");
-    const none = await run("fact-search", "存在しない語", "Customers/acme/references.json");
+    const none = await run("refs-search", "存在しない語", "Customers/acme/references.json");
     expect(none.code).toBe(0);
     expect(none.stdout).toContain("## 出典（references）\n\nなし");
+    // 同じ手元のファイルは、絶対パス・file://・台帳から辿れる相対パスのどれで書いても 1 行にまとめる。辿れない相対パスは台帳ごと
+    write("data/survey.csv", "a,b\n");
+    const csv = join(dir, "data/survey.csv");
+    write("Internal/a/references.json", ledger({ A: { title: "Unity 調査", location: csv, checkedAt: "2026-11-01" }, A2: { title: "Unity メモ", location: "missing.csv" } }));
+    write("Internal/b/references.json", ledger({ B: { title: "Unity 調査", location: "../../data/survey.csv", checkedAt: "2026-12-01" }, B2: { title: "Unity メモ", location: "missing.csv" } }));
+    write("Internal/c/references.json", ledger({ C: { title: "Unity 調査", location: pathToFileURL(csv).href } }));
+    const local = await run("refs-search", "unity", "Internal");
+    expect(local.code, local.stderr).toBe(0);
+    expect(local.stdout).toContain("（台帳 3 件・出典 3 件・事実 0 件）");
+    expect(local.stdout).toContain("in: Internal/b/references.json#B（2026-12-01）・Internal/a/references.json#A（2026-11-01）・Internal/c/references.json#C");
     write("page.json", { apiVersion: "slides/v1", kind: "page", title: "Unity" });
-    const notLedger = await run("fact-search", "unity", "page.json");
+    const notLedger = await run("refs-search", "unity", "page.json");
     expect(notLedger.code).toBe(2);
     expect(notLedger.stderr).toContain("page.json は台帳ではない");
-    const discoveredNotLedger = await run("fact-search", "unity", ".", "page.json");
+    const discoveredNotLedger = await run("refs-search", "unity", ".", "page.json");
     expect(discoveredNotLedger.code).toBe(2);
     expect(discoveredNotLedger.stderr).toContain("page.json は台帳ではない");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("fact-search は読めないファイル・フォルダと壊れたインライン台帳を報告し、ほかの台帳を探し続ける", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-fact-search-errors-"));
+test("refs-search は台帳の別名や消えたファイルの親の別名でも同じ出典にまとめる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-search-links-"));
+  const write = (name: string, value: unknown) => writeFileSync(join(dir, name), JSON.stringify(value));
+  const ledger = (references: unknown) => ({ apiVersion: "references/v1", kind: "references", references });
+  const run = async (...paths: string[]) => {
+    const p = Bun.spawn([process.execPath, CLI, "refs-search", "調査", ...paths], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+    expect(code, stderr).toBe(0);
+    return stdout;
+  };
+  try {
+    mkdirSync(join(dir, "actual"));
+    mkdirSync(join(dir, "actual/child"));
+    writeFileSync(join(dir, "actual/data.csv"), "a,b\n");
+    writeFileSync(join(dir, "data.csv"), "別のファイル\n");
+    symlinkSync("actual", join(dir, "shortcut"));
+    symlinkSync("actual/child", join(dir, "child-link"));
+    symlinkSync("actual/references.json", join(dir, "alias.json"));
+    write("actual/references.json", ledger({ A: { title: "調査", location: "data.csv" }, A2: { title: "調査", location: "../child-link/../data.csv" } }));
+    const missing = join(dir, "actual/gone.csv");
+    write("other.json", ledger({
+      B: { title: "調査", location: join(dir, "actual/data.csv") },
+      C: { title: "調査", location: missing },
+      D: { title: "調査", location: join(dir, "shortcut/gone.csv") },
+      E: { title: "調査", location: pathToFileURL(missing).href },
+      F: { title: "調査", location: `~/${relative(homedir(), missing)}` },
+      G: { title: "調査", location: `${dir}/child-link/../data.csv` },
+      H: { title: "調査", location: join(dir, "data.csv") },
+    }));
+    const actual = await run("actual/references.json", "other.json");
+    const alias = await run("alias.json", "actual/references.json", "other.json");
+    expect(actual).toContain("台帳 2 件・出典 3 件");
+    expect(alias).toBe(actual.replaceAll("actual/references.json", "alias.json"));
+    expect(alias).toContain("other.json#C・other.json#D・other.json#E・other.json#F");
+    expect(alias).toContain("alias.json#A・alias.json#A2・other.json#B・other.json#G");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("refs-search は読めないファイル・フォルダと壊れたインライン台帳を報告し、ほかの台帳を探し続ける", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-search-errors-"));
   const deniedFile = join(dir, "denied.json"), deniedDir = join(dir, "denied");
   const ledger = JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title: "Unity" } } });
   try {
@@ -146,7 +195,7 @@ test("fact-search は読めないファイル・フォルダと壊れたイン�
     chmodSync(deniedFile, 0);
     chmodSync(deniedDir, 0);
     for (const paths of [[dir], [deniedFile, join(dir, "good.json")]]) {
-      const p = Bun.spawn([process.execPath, CLI, "fact-search", "unity", ...paths], { stdout: "pipe", stderr: "pipe" });
+      const p = Bun.spawn([process.execPath, CLI, "refs-search", "unity", ...paths], { stdout: "pipe", stderr: "pipe" });
       const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
       expect(code, stderr).toBe(0);
       expect(stdout).toContain("台帳 1 件・出典 1 件");

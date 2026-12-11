@@ -1,4 +1,4 @@
-// 出典の照合に使う Markdown（kumu fact-dump）。台帳と書いたページの JSON を並べるだけで、中身が出典と合うかは判定しない。
+// 出典の照合に使う Markdown（kumu refs-dump）。台帳と書いたページの JSON を並べるだけで、中身が出典と合うかは判定しない。
 import { KumuError } from "./errors.ts";
 import { canonJson } from "./json.ts";
 import { factIssues } from "./reference-lint.ts";
@@ -7,13 +7,13 @@ import type { Fact, Reference, ReferenceScope } from "./references.ts";
 
 type Json = Record<string, unknown>;
 /** factIds は組むときと同じ検証（resolveReferences）を通した ID。spotlight は自分の JSON と、factIds を持つ元のページ（base）を持つ */
-export type FactDumpPage = { page: number; file: string; json: Json; base?: { file: string; json: Json }; factIds: string[] };
+export type RefsDumpPage = { page: number; file: string; json: Json; base?: { file: string; json: Json }; factIds: string[] };
 export const escapeInline = (text: string) => text.replace(/[\\*`_[\]<>()~&]/gu, "\\$&");
 export const list = (xs: string[]) => xs.length ? xs.map(escapeInline).join("・") : "なし";
 // スキーム付きの場所は CommonMark の autolink にし、照合する人がそのまま開けるように \ でエスケープしない
 const URI = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*$/u, HTTP_LOC = /^https?:/i;
 export const note = (key: string, x?: string) => x ? `・${key}: ${escapeInline(JSON.stringify(x))}` : "";
-/** 出典の題と開ける場所（autolink）、それ以外の台帳の値（書いたキーだけ）。kumu fact-dump と kumu fact-search で同じ形にする */
+/** 出典の題と開ける場所（autolink）、それ以外の台帳の値（書いたキーだけ）。kumu refs-dump と kumu refs-search で同じ形にする */
 export function sourceText(r: Reference): { head: string; keys: string[] } {
   const uri = r.location && (URI.test(r.location) || HTTP_LOC.test(r.location)) ? r.location : undefined;
   const keys = (["location", "category", "public", "checkedAt", "updatedAt"] as const).filter((k) => r[k] !== undefined && !(k === "location" && uri)).map((k) => `${k}: ${escapeInline(String(r[k]))}`);
@@ -22,7 +22,7 @@ export function sourceText(r: Reference): { head: string; keys: string[] } {
 const fenced = (text: string) => { const f = "`".repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length + 1))); return `${f}json\n${text}\n${f}`; };
 
 /** ledgers はデッキごとの台帳（入れ子も、ページのない親も） */
-export function factDump(input: FactDumpPage[], o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; pages?: readonly number[] }): string {
+export function refsDump(input: RefsDumpPage[], o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; pages?: readonly number[] }): string {
   // shortcut: 入れ子のデッキの台帳を ID で 1 つにまとめるので、同じ ID を別の定義にしたデッキは出せない. 別々の台帳を並べたい使い方が出たら台帳ごとに分ける
   const merged: Required<ReferenceScope> = { references: {}, facts: {} };
   for (const { scope, origin } of o.ledgers) for (const kind of ["references", "facts"] as const)

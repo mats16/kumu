@@ -3,7 +3,8 @@
 import { applySettings, resolveSettings } from "./config.ts";
 import { fontsCacheDir } from "@kumu/core/home";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
@@ -20,7 +21,7 @@ import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layo
 import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
 import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "@kumu/slides-google/google/build";
 import { DECK_FIELDS } from "@kumu/slides-google/google/notes";
@@ -32,8 +33,8 @@ import { fixLines, htmlLoaded } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
 import { lint, lintLedgerFile, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
-import { factDump } from "@kumu/core/fact-dump";
-import { factSearch } from "@kumu/core/fact-search";
+import { refsDump } from "@kumu/core/refs-dump";
+import { refsSearch } from "@kumu/core/refs-search";
 import { checkReferenceSelection, validateReferences } from "@kumu/core/references";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
@@ -67,11 +68,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --no-suppress は deck.json・ページの suppress を無視して全件出す。
                                                  台帳のファイル（apiVersion: references/v1）を渡すと、デッキがなくても台帳だけを検証し、どのページも使っていない事実も含めて
                                                  事実と出典だけで決まる ref/* の規則を事実ごとに出す（where は <ファイル>.facts.<ID>）
-    fact-dump <deck.json> [--pages 3,5]      出典の照合に読む Markdown。事実（claim・category・status・basis の refs と note・factIds に書いたページ）、出典（台帳の値・それを basis.refs に持つ事実・
+    refs-dump <deck.json> [--pages 3,5]      出典の照合に読む Markdown。事実（claim・category・status・basis の refs と note・factIds に書いたページ）、出典（台帳の値・それを basis.refs に持つ事実・
                                                  その事実のページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
                                                  JSON だけを読む（書体・画像・Google を使わない）。出典が事実を裏づけるかは判定しない。--pages は出すページと、そこから届く事実・出典に絞る
-    fact-search <語> <フォルダ|台帳>…           前に使った出典と事実を、フォルダの下の台帳（apiVersion: references/v1 のファイルと、references・facts を書いた deck.json）から探す Markdown。
-                                                 語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ scheme://… 形式の URL の出典（Google の文書はファイルの ID）を 1 行にまとめ、それ以外の場所は同じ台帳内だけでまとめる。
+    refs-search <語> <フォルダ|台帳>…           前に使った出典と事実を、フォルダの下の台帳（apiVersion: references/v1 のファイルと、references・facts を書いた deck.json）から探す Markdown。
+                                                 語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ scheme://… 形式の URL（Google の文書はファイルの ID）と同じ手元のファイル（絶対パス・~/・file://、台帳のフォルダから在る相対パス）の出典を 1 行にまとめ、それ以外の場所は同じ台帳内だけでまとめる。
                                                  checkedAt の新しい順に並べ、書いた台帳と ID を付ける。ページや文書の本文は探さない（本文は grep）。. で始まるフォルダと node_modules は読まない。
                                                  読めない台帳は飛ばして末尾に出す。見つからなくても 0 で終わる
     requests <deck.json>                      Google Slides の batchUpdate の要求
@@ -128,8 +129,8 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", ...COMPILE],
-  "fact-dump": ["--pages"],
-  "fact-search": [],
+  "refs-dump": ["--pages"],
+  "refs-search": [],
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
@@ -179,7 +180,7 @@ function helpOf(cmd: string): string {
 
 function unknownCommand(cmd: string): KumuError {
   if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu ${cmd === "check" ? "check <文書> doc.json" : "init <テンプレートの doc.json>"}）`);
-  const near = cmd === "facts" ? "fact-dump" : nearKey(cmd, Object.keys(COMMANDS)); // 字の近さでは facts が fact-search に寄り、deck.json を渡す先を取り違えるため
+  const near = nearKey(cmd, Object.keys(COMMANDS));
   return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
 }
 
@@ -270,6 +271,21 @@ export async function composerArg(v: string): Promise<string | Composer> {
   if (d === undefined) throw new KumuError(`--composer ${v}: composer を export していない（export default defineComposer({ name: …, components: {…} })）`);
   resolveComposer(d as Composer); // 組む前に、場所を付けて確かめる
   return d as Composer;
+}
+
+/** 出典の location が指す手元のファイル（refs-search で台帳をまたいでまとめる鍵）。絶対パス・~/・file:// は在るかによらずファイルとみなし、
+ *  相対パスは台帳のフォルダから辿れるときだけ（会話のメモなどを同じ名前のファイルと取り違えないため） */
+function localFile(location: string, ledger: string): string | undefined {
+  let p: string;
+  if (/^file:\/\//i.test(location)) { try { p = fileURLToPath(location); } catch { return undefined; } }
+  else if (location.startsWith("~/")) p = `${homedir()}/${location.slice(2)}`;
+  else if (isAbsolute(location)) p = location;
+  else { p = `${dirname(realpathSync.native(ledger))}/${location}`; if (!existsSync(p)) return undefined; }
+  // リンクの後の .. は実体を見てから解く。消えたファイルでも在る親までは辿る
+  for (let parent = p; ; parent = dirname(parent)) {
+    try { return resolve(realpathSync.native(parent), relative(parent, p)); } catch { /* 読める親まで戻る */ }
+    if (dirname(parent) === parent) return resolve(p);
+  }
 }
 
 /** dir の下の .json（名前順）。. で始まるフォルダ（.git・.kumu-render）と node_modules は台帳を置く場所ではないので読まない。シンボリックリンクはたどらない */
@@ -502,12 +518,12 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (shown.some((d) => d.severity === "error")) process.exitCode = 1;
       return;
     }
-    case "fact-dump": {
+    case "refs-dump": {
       need(a, 2);
       const sel = pages(a), ledgers: ReferenceContext[] = [], rows = readDeckPages(a.pos[1]!, ledgers), root = realpathSync.native(dirname(resolve(a.pos[1]!)));
       pagesIn(sel, rows.length);
       const written = (json: Dict) => Object.fromEntries(Object.entries(json).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k)));
-      return out(factDump(rows.map((r) => {
+      return out(refsDump(rows.map((r) => {
         const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
         // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
         const own = r.spot ? Object.values(r.spot.sources)[0] : undefined;
@@ -515,10 +531,10 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
           ...(own?.file ? { file: relative(root, realpathSync.native(own.file)), json: written(own.json as Dict), base: { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) } } : { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) }) };
       }), { file: a.pos[1]!, today: today(), pages: sel, ledgers }));
     }
-    case "fact-search": {
+    case "refs-search": {
       need(a, 3);
       const [, query, ...paths] = a.pos as [string, string, ...string[]];
-      if (!query.trim()) throw new KumuError("fact-search の語が空。探す語を 1 つ目の引数に書く（例: kumu fact-search \"Unity Catalog\" Customers Research）");
+      if (!query.trim()) throw new KumuError("refs-search の語が空。探す語を 1 つ目の引数に書く（例: kumu refs-search \"Unity Catalog\" Customers Research）");
       const ledgers: { file: string; scope: ReturnType<typeof validateReferences> }[] = [], unreadable: { file: string; message: string }[] = [];
       const seen = new Set<string>();
       for (const p of paths) {
@@ -553,7 +569,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
           } catch (e) { unreadable.push({ file, message: (e as Error).message }); }
         }
       }
-      return out(factSearch({ query, ledgers, unreadable }));
+      return out(refsSearch({ query, ledgers, unreadable, localFile }));
     }
     case "requests":
       return out((await local(a, true))[0].requests);

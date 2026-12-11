@@ -23,7 +23,7 @@ AI agents (Claude Code and the like) use kumu's CLI, library and skills more tha
 ## Errors and output
 
 - **An error says how to fix it.** It names what went wrong, where (the place in the source JSON), and the fix (the key to write, the command to run), as an `OdError` in Japanese. A message that only stops is not enough.
-- **Output is something the agent can check.** Results are JSON (`lint`, `plan`, `render`), and pages can be rendered locally to look at. Material written for a model to read and judge, rather than checked by a program, may be Markdown (`kumu fact-dump`). Mistakes detectable locally stop before Google is called.
+- **Output is something the agent can check.** Results are JSON (`lint`, `plan`, `render`), and pages can be rendered locally to look at. Material written for a model to read and judge, rather than checked by a program, may be Markdown (`kumu refs-dump`). Mistakes detectable locally stop before Google is called.
 - **Images are files, and returned paths are absolute.** Agents cannot view base64 printed to stdout as images (Read and view_image open files). Large output may be redirected to a file and truncated. Base64 fits paths that return image content blocks, such as MCP or SDK tools (`render --base64`, or `renderImages` without `out`).
 - **Exit codes separate diagnostics from execution failures.** 0 means success (including `--help`), 1 means validation found errors, and 2 means the command could not run (arguments, input files or environment). New checking commands follow these codes.
 - **What can be written comes from the installed version.** `kumu schema --brief` prints the keys of the installed version and the components of the active composer. Skills do not copy key lists, which would go stale.

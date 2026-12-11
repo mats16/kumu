@@ -199,7 +199,10 @@ kumu has no command that adds entries. `kumu lint references.json` checks the
 ledger on its own: the file's shape and IDs, and the rules each fact decides by
 itself (`ref/unverified-fact`, `ref/weak-source`, `ref/sourceless-fact`,
 `ref/stale-source`) for every fact, whether a page uses it or not
-([lint.md](lint.md#reference-and-fact-checks)).
+([lint.md](lint.md#reference-and-fact-checks)). In command names, `refs` is
+short for the whole `references/v1` ledger, both sources and facts, as in the
+`ref/*` rules: `kumu refs-dump` (one deck's ledger and pages, for checking) and
+`kumu refs-search` (the ledgers under folders, to find sources used before).
 
 ```json
 {
@@ -287,7 +290,7 @@ it in which conversation. `location` is never drawn automatically: the page
 writes its visible links in `source`. The external-facing check compares those
 links with HTTP(S) `location` values in the ledger. A value starting with
 `http:` or `https:` must be a valid URL. `note` is a string that is never drawn
-(what the source is for); `kumu fact-dump` shows `location` and `note` to the
+(what the source is for); `kumu refs-dump` shows `location` and `note` to the
 checker. `category` is optional for sources and accepts
 `official`, `article`, `internal`, `meeting`, `chat`, `data`, or `oral`.
 `checkedAt` and `updatedAt` are optional real `YYYY-MM-DD` dates.
@@ -320,9 +323,9 @@ ledger, with no inheritance of IDs. The external audience applies across nested 
 inline source that no fact lists in `basis.refs` produces a warning; a ledger file
 does not, so a source can be recorded before the facts that use it are written.
 
-### Checking facts against sources (`kumu fact-dump`)
+### Checking facts against sources (`kumu refs-dump`)
 
-`kumu fact-dump deck.json [--pages 3,5]` prints one Markdown dump for a checker to
+`kumu refs-dump deck.json [--pages 3,5]` prints one Markdown dump for a checker to
 read: the ledger and the pages side by side, so the checker does not have to
 open every page file and trace IDs by hand. It reads only the JSON (no fonts,
 images or Google), so it is fast. It does not open the sources and does not
@@ -353,9 +356,9 @@ deck's ledger. Nested decks' ledgers are merged by ID; the same ID defined
 differently in two ledgers stops the command. Page IDs are checked as the build
 checks them: a wrong type or an ID the page's ledger lacks stops the command.
 
-### Finding sources and facts used before (`kumu fact-search`)
+### Finding sources and facts used before (`kumu refs-search`)
 
-`kumu fact-search <words> <folder|ledger>…` prints one Markdown list of the
+`kumu refs-search <words> <folder|ledger>…` prints one Markdown list of the
 sources and facts in every ledger under the given folders: files with
 `apiVersion: references/v1`, and `deck.json` files that write `references` or
 `facts` inline. It reads only the ledgers, not pages or documents, so a word
@@ -370,8 +373,11 @@ ledger once, using its first path in the output.
   `category`, `status` and `basis.note`.
 - **Sources**: one line per document. Entries with the same `scheme://…` URL in `location` are
   merged (Google Docs, Slides and Drive URLs by file ID, so `/edit` and
-  `#slide=` do not split them; other URLs ignore the `#` part and a trailing `/`); entries without
-  a `location` are never merged. Other locations (relative paths, opaque URIs, or
+  `#slide=` do not split them; other URLs ignore the `#` part and a trailing `/`). Entries naming
+  the same local file are merged too: an absolute path, a `~/` path or a `file://` URL (whether or
+  not the file still exists), or a relative path that exists from the ledger's folder (symbolic
+  links resolved). Entries without
+  a `location` are never merged. Other locations (relative paths that do not exist from the ledger's folder, opaque URIs, or
   conversation notes such as `Interview: weekly sync`) are merged only within the same ledger, since equal text in another
   ledger can refer to a different source. When one entry matches, the whole document's line is shown, so a renamed newer entry is not missed. The line shows the values of the entry with the
   newest `checkedAt`, and `in` lists every ledger and ID that holds it, newest

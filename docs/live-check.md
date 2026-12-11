@@ -149,7 +149,7 @@ cp "$CHECK/cards.json" "$CHECK/markup.json" "$PY_BUILD/"
 
 ```sh
 bun packages/cli/src/slides.ts html fixtures/parity/deck.json --out /tmp/view "${B[@]}"   # file:///tmp/view/index.html
-bun packages/cli/src/slides.ts serve /tmp/parity/deck.json --port 8765 "${B[@]}"          # 写した見本を直して確かめる
+bun packages/cli/src/slides.ts live /tmp/parity/deck.json --port 8765 "${B[@]}"           # 写した見本を直して確かめる（ビューアーはスライドショーで開く）
 ```
 
 書体の欠落は、隔離した `KUMU_HOME` の `cache/fonts` に書体を写して 1 つを壊したファイルに替え、`html` を書き直して見た。
@@ -187,7 +187,7 @@ bun packages/cli/src/slides.ts serve /tmp/parity/deck.json --port 8765 "${B[@]}"
 | 全画面 | F で入り、もう一度 F で出る |
 | 書体の欠落 | 読めない書体を使うページ（p8 の等幅）だけに「書体がない: Cascadia Mono:400」と出る。使わないページには出ない |
 | 厳しい CSP | 外の画像、インラインの script と style を足すと、どれも CSP が止める |
-| `serve` | JSON を直すと開いているページが読み直され、同じページに新しい中身が出る。壊れた JSON は 500 でエラーの文を出し、直すと戻る |
+| `live` | JSON を直すと開いているページが読み直され、同じページに新しい中身が出る。壊れた JSON は 500 でエラーの文を出し、直すと戻る |
 
 ## 直したこと
 

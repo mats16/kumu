@@ -161,8 +161,8 @@ for (const source of ["path", "inline", "directory"] as const) test(`Google の 
   expect(result[0].page).toBe(1);
 });
 
-for (const source of ["path", "directory"] as const) test(`serve は ${source} のテーマと画像の編集を監視する`, async () => {
-  const folder = join(dir, `serve-${source}`), shared = join(dir, `shared-${source}`), file = join(folder, "deck.json");
+for (const source of ["path", "directory"] as const) test(`live は ${source} のテーマと画像の編集を監視する`, async () => {
+  const folder = join(dir, `live-${source}`), shared = join(dir, `shared-${source}`), file = join(folder, "deck.json");
   mkdirSync(folder); mkdirSync(shared);
   write(join(folder, "p.json"), page);
   const themeFile = join(shared, "acme.json"), imageFile = join(shared, "logo.png");
@@ -172,7 +172,7 @@ for (const source of ["path", "directory"] as const) test(`serve は ${source} �
   write(themeFile, theme("initial-theme"));
   writeFileSync(imageFile, readFileSync(join(ROOT, "fixtures/parity/img/wide.png")));
   write(file, deck(source === "path" ? { theme_file: `../shared-${source}/acme.json` } : { theme_name: "acme" }));
-  const child = Bun.spawn([process.execPath, join(ROOT, "packages/cli/src/cli.ts"), "serve", file, "--no-open", "--port", "0",
+  const child = Bun.spawn([process.execPath, join(ROOT, "packages/cli/src/cli.ts"), "live", file, "--no-open", "--port", "0",
     ...(source === "directory" ? ["--theme-dir", shared] : [])], { env: process.env, stdout: "pipe", stderr: "pipe" });
   try {
     const reader = child.stderr.getReader();

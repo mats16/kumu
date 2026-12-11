@@ -63,7 +63,7 @@ export async function sceneDiagnostics(l: Loaded, metrics: Metrics[], copyright:
 }
 
 /** 組んだデッキ l の index.html の中身（serve は読み込んだファイルを見張るので、組むのと分ける） */
-export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOptions> & { fontsDir?: string; iconsDir?: string | null; title?: string; today?: string } = {}): Promise<string> {
+export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOptions> & { fontsDir?: string; iconsDir?: string | null; title?: string; today?: string; webFonts?: boolean } = {}): Promise<string> {
   const { scene, meta, run } = "deck" in input ? input.deck : input;
   // Google と同じ行（書体のファイルの字幅で決めた行）で描く。ブラウザーは自分の字幅で収まらないときだけさらに折り返す
   const fonts = await deckFonts(o.fontsDir ?? fontsCacheDir(), scene);
@@ -72,5 +72,5 @@ export async function htmlLoaded(input: Loaded | Prepared, o: Partial<CompileOpt
   const deck = builtDeck(scene, meta, encodeGoogleSlides(resolved, { run, font: FONT, insertSoftBreaks: true }));
   const l: Loaded = { deck, pages: input.pages, theme: input.theme, requests: resolvedRequests(deck, input.pages) };
   const { diagnostics, suppressed } = await sceneDiagnostics(l, metrics, o.copyright ?? "", o.today);
-  return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, meta.fs, undefined, { iconsDir: o.iconsDir }), title: o.title ?? meta.name, diagnostics, suppressed });
+  return toHtml(resolved, { fonts, resolveImage: await imageResolver(resolved, meta.fs, undefined, { iconsDir: o.iconsDir }), title: o.title ?? meta.name, diagnostics, suppressed, webFonts: o.webFonts });
 }

@@ -302,7 +302,7 @@ Show a file or a JSON value instead of escaping it into a string:
 
 Keys: exactly one of `code` (the code as is, no markup), `src` (a UTF-8 file, resolved from the folder of the page's JSON file like an image `src`), or `json` (any JSON value, shown with 2-space indent); `lines` (`[first, last]`, 1-based and inclusive, only with `src`; default the whole file), `highlightLines` (1-based lines in accent bold, counted from the first shown line), `fontSize`, `title` (draws a terminal window; lines starting with `$ ` are commands, others output). Per-element override / composer target (normally omitted): `shape` (`rectangle`/`round-rectangle`; applies to both the frame and title bar, keeping the window lights round).
 
-A `src` file is read on every build: editing it changes the page, so the next `build` rebuilds that page, and `serve` redraws when it changes. The final newline of the file is dropped.
+A `src` file is read on every build: editing it changes the page, so the next `build` rebuilds that page, and `live` redraws when it changes. The final newline of the file is dropped.
 
 ## Charts and schedules
 

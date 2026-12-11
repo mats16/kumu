@@ -82,13 +82,13 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --out の render が書く。ページが減って余った画像は、kumu が描いたものだけを消す）。
                                                  --base64 はファイルを書かず、[{page, mimeType, data}] を返す（画像を MCP・SDK のツールで返す経路だけ）
     html <deck.json> --out <フォルダ>         JSON・JS・書体を埋め込んだ index.html を 1 つ書く
-    serve <deck.json> [--port 8080] [--no-open]   JSON が変わったら描き直すページをブラウザーで開く（--no-open は URL を出すだけ）
     variants <deck.json> ([--target <場所>] [--candidates <JSON|->] --out <フォルダ> | --apply <manifest.json> --variant <ID>)
                                                  要素やページの複数案を並べて比べる単一 HTML と manifest.json を --out に書く（--candidates 省略時は組み込み変換で最大 3 案を生成、- は標準入力）。
                                                  --apply と --variant で選んだ案（original で元に戻す）を元の JSON に安全に書き戻す
-    live [deck.json] [--port 8080] [--no-open]   要素をピックして複数案を比較・ソース反映できる対話プレビューを開く（--no-open は URL を出すだけ。
-                                                 canvas.json を渡すと Canvas の live になり、画面のチャット欄から指示を送る。
-                                                 ファイルを省くと今のフォルダの deck（slides/v1）か canvas（canvas/v1）を開き、複数あればブラウザーで選ぶ）
+    live [deck.json] [--port 8080] [--no-open]   スライドの編集画面をブラウザーで開く（--no-open は URL を出すだけ）。JSON が変わったら描き直し、
+                                                 左のページの一覧と中央のページで要素を選び、案の比較・ソースへの反映・Agent への指示ができる。
+                                                 スライドショーはウィンドウ内で開始し、横のメニューから全画面で開始できる。canvas.json を渡すと Canvas の live になり、画面のチャット欄から指示を送る。
+                                                 ファイルを省くと今のフォルダの deck（slides/v1）か canvas（canvas/v1）を開き、複数あればブラウザーで選ぶ
     live-poll <URL> (--out <フォルダ> | --ack <指示ID>)   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
     new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
@@ -104,7 +104,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  Chrome ↔ resvg（pixels.browser）と Chrome ↔ engine の字幅差（drift、pt）を追加する
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・serve・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。
+  組むときの値（lint・requests・render・html・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。
   探索先の追加は括弧の環境変数で渡せる。それ以外は環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
@@ -136,7 +136,6 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
-  serve: ["--port", "--no-open", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
   live: ["--port", "--no-open", ...COMPILE],
   "live-poll": ["--out", "--ack"],
@@ -182,7 +181,7 @@ function helpOf(cmd: string): string {
 
 function unknownCommand(cmd: string): KumuError {
   if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu ${cmd === "check" ? "check <文書> doc.json" : "init <テンプレートの doc.json>"}）`);
-  const near = nearKey(cmd, Object.keys(COMMANDS));
+  const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(COMMANDS));
   return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
 }
 
@@ -593,8 +592,6 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       writeFileSync(f, html);
       return out(f);
     }
-    case "serve":
-      return serve(a);
     case "variants":
       return cmdVariants(a);
     case "live":
@@ -647,16 +644,6 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   }
 }
 
-/** deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直し、開いているページに SSE で知らせる。 */
-async function serve(a: Args): Promise<void> {
-  need(a, 2);
-  const file = resolve(a.pos[1]!);
-  return servePreview({ file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => {
-    const l = prepareDeck(file, loadOpts(a), read);
-    return htmlLoaded(l, { ...loadOpts(a), fontsDir: fontsCacheDir(), today: today() });
-  } });
-}
-
 /** 複数バリアント比較 HTML の生成（--out）または選択案の安全なソース反映（--apply --variant）。 */
 async function cmdVariants(a: Args): Promise<void> {
   need(a, 2);
@@ -695,7 +682,7 @@ async function cmdVariants(a: Args): Promise<void> {
   });
 }
 
-/** 要素ピック・複数案比較・ソース反映ができる Live Mode 対話サーバを開く。 */
+/** スライドの編集画面（ページの一覧・要素の選択・案の比較・ソース反映・スライドショー）を開く。deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直す。 */
 async function live(a: Args, start: PreviewStartOptions): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
@@ -709,7 +696,8 @@ async function live(a: Args, start: PreviewStartOptions): Promise<void> {
     live: liveHook,
     build: async (read) => {
       const l = prepareDeck(file, opts, read);
-      return htmlLoaded(l, { ...opts, fontsDir: fontsCacheDir(), today: today() });
+      // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
+      return htmlLoaded(l, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
     },
   });
 }

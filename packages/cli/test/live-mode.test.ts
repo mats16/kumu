@@ -1,4 +1,4 @@
-// kumu live の HTTP API・SSE・セキュリティガード・Undo・kumu serve との分離テスト。
+// kumu live の HTTP API・SSE・セキュリティガード・Undo のテスト。
 import { expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,24 +55,6 @@ function writeDeck(dir: string) {
   return { deck, p1, theme };
 }
 
-test("通常の kumu serve には /live.js や書き込み API が生えない（読み取り専用を維持）", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-serve-plain-"));
-  try {
-    const { deck } = writeDeck(dir);
-    const srv = await startServer(`
-      import { main } from ${JSON.stringify(join(import.meta.dir, "../src/slides.ts"))};
-      await main(["serve", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--copyright", "© Example"]);
-    `);
-    try {
-      const html = await (await fetch(`${srv.url}/`)).text();
-      expect(html).not.toContain("/live.js");
-      const api = await fetch(`${srv.url}/api/live/state`);
-      // live 未接続のため通常ページ応答へフォールバックし、Live JSON を返さない
-      expect(api.headers.get("content-type")).toContain("text/html");
-    } finally { await srv.stop(); }
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}, 15_000);
-
 test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo とセキュリティガードが動作する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-api-"));
   try {
@@ -85,19 +67,25 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
     `);
     try {
       // 1. HTML に /live.js が注入され、/live.js が取得できる
-      expect(await (await fetch(`${srv.url}/`)).text()).toContain('<script src="/live.js"></script>');
+      const page = await (await fetch(`${srv.url}/`)).text();
+      expect(page).toContain('<script src="/live.js"></script>');
+      // 保存のたびに書体を圧縮しないよう、書体は埋め込まず Google Fonts から読む
+      expect(page).not.toContain("<style>@font-face");
+      expect(page).toContain("font-src https://fonts.gstatic.com");
       const liveJs = await fetch(`${srv.url}/live.js`);
       expect(liveJs.status).toBe(200);
-      expect(await liveJs.text()).toContain("要素を選ぶ");
+      expect(await liveJs.text()).toContain("スライドショー");
 
       // 2. セキュリティガード: 別 Origin (403)・不正 Host (403)・非 JSON Content-Type (415)
       expect((await fetch(`${srv.url}/api/live/selection`, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" })).status).toBe(403);
       expect((await fetch(`${srv.url}/api/live/selection`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" })).status).toBe(415);
 
       // 3. inspect（パンくずとテーマ保護）
-      const ins = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(p1)}&pointer=${encodeURIComponent("/body/0/items/0")}&page=1`)).json() as { editable: boolean; baseHash: string; ancestors: { pointer: string }[] };
+      const ins = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(p1)}&pointer=${encodeURIComponent("/body/0/items/0")}&page=1`)).json() as { editable: boolean; baseHash: string; ancestors: { pointer: string }[]; elements: string[] };
       expect(ins.editable).toBe(true);
       expect(ins.ancestors.map((a) => a.pointer)).toEqual(["", "/body/0", "/body/0/items/0"]);
+      // 画面は、type を持つ要素の場所だけを選べる単位にする（グラフの棒などデータの行は選ばない）
+      expect(ins.elements).toEqual(["/body/0", "/body/0/items/0", "/body/0/items/1"]);
 
       const themeIns = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(theme)}&pointer=&page=1`)).json() as { editable: boolean };
       expect(themeIns.editable).toBe(false);
@@ -109,7 +97,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       })).json() as { variants: { id: string; svg: string }[]; fonts: unknown[]; proposalId: string };
       expect(varRes.variants.length).toBeGreaterThanOrEqual(2);
       expect(varRes.variants[0]!.svg).toContain("<svg");
-      expect(varRes.fonts.length).toBeGreaterThan(0);
+      expect(varRes.fonts).toEqual([]); // 画面は Google Fonts から読むので、書体を送らない
 
       // 5. 選択の保存と取得
       await fetch(`${srv.url}/api/live/selection`, {

@@ -162,7 +162,7 @@ export function createSlidesLive(options: {
   const makeProposal = async (target: TargetInspection, candidates?: VariantCandidate[], title?: string): Promise<ProposalRecord> => {
     let fonts: FontFile[] = [];
     const evaluated = await evaluateVariants(deckFile, target, candidates, {
-      loadOpts: options.loadOpts, fontsDir: options.fontsDir, today: options.today, title,
+      loadOpts: options.loadOpts, fontsDir: options.fontsDir, today: options.today, title, embedFonts: false,
       retainFonts: (evaluatedFonts) => { fonts = evaluatedFonts; },
     });
     const id = randomBytes(6).toString("hex");

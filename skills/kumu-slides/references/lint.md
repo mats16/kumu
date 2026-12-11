@@ -8,7 +8,7 @@ kumu lint deck.json --copyright "…" --presentation <Google Slides URL>   # als
 kumu lint deck.json --copyright "…" --no-suppress                     # ignore suppress entries and show every finding
 ```
 
-It exits with 1 when any displayed finding has `severity: "error"`. With `--pages`, it still checks the whole deck (cover, divider, chapter and title-count rules need every page), but displays only the selected pages and whole-deck findings (`page: 0`). Errors on other pages are counted in one line on stderr. The JSON adds `pages` only when a selection is given, and always returns both `diagnostics` and `suppressed`; `--brief` prints one finding per line and appends suppressed findings with their reasons. Run once without `--pages` before handing the deck back. `kumu html` and `kumu serve` show the same findings and suppressed entries for each page in the viewer's checks panel (the ⋮ menu or the C key).
+It exits with 1 when any displayed finding has `severity: "error"`. With `--pages`, it still checks the whole deck (cover, divider, chapter and title-count rules need every page), but displays only the selected pages and whole-deck findings (`page: 0`). Errors on other pages are counted in one line on stderr. The JSON adds `pages` only when a selection is given, and always returns both `diagnostics` and `suppressed`; `--brief` prints one finding per line and appends suppressed findings with their reasons. Run once without `--pages` before handing the deck back. `kumu html` shows the same findings and suppressed entries for each page in the viewer's checks panel (the ⋮ menu or the C key); `kumu live` shows the page's findings in its side panel and a count on each page in the page list.
 
 ## The three layers
 
@@ -122,7 +122,7 @@ aggregated per page. What the source line says is the page's choice: no rule
 requires it to name a fact's sources, but a page with numbers and no source line
 receives `ref/no-source`.
 
-CLI `lint`, `html`, and `serve` supply the current local date for the 14-day
+CLI `lint`, `html`, and `live` supply the current local date for the 14-day
 check. Library HTML generation omits that elapsed-time check, keeping the same
 input deterministic; `updatedAt > checkedAt` still applies. Missing dates are
 not guessed.

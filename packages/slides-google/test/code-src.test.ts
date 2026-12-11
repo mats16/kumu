@@ -128,7 +128,7 @@ test("読込先の収集は組版の失敗でも残り、並行する別のコ�
   expect([...attempted]).toEqual(["/outside/long.ts", "/outside/a.ts"]);
 }));
 
-test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink", "directory", "permission"])("serve は src の %s の変更を追い、失敗しても参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
+test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink", "directory", "permission"])("live は src の %s の変更を追い、失敗しても参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
   mkdirSync(join(dir, "deck"));
   const file = join(dir, "deck", "p.json");
   const src = mode === "lines" || mode === "symlink" ? "a.ts" : mode === "new-folder" ? "../new/sub/a.ts" : mode === "directory" ? "../shared/a.ts" : mode === "permission" ? "../restricted/shared/a.ts" : "../a.ts";
@@ -160,7 +160,7 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
     writeFileSync(join(dir, "shared", "a.ts"), "initial\n");
     if (mode === "symlink") symlinkSync(join(dir, "shared", "a.ts"), source);
   }
-  const child = Bun.spawn([process.execPath, new URL("../../cli/src/slides.ts", import.meta.url).pathname, "serve", input, "--port", "0", "--no-open", ...theme], { env: process.env, stdout: "ignore", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, new URL("../../cli/src/slides.ts", import.meta.url).pathname, "live", input, "--port", "0", "--no-open", ...theme], { env: process.env, stdout: "ignore", stderr: "pipe" });
   try {
     const reader = child.stderr.getReader();
     let log = "", url = "";

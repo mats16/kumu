@@ -42,8 +42,8 @@ export function sceneImageRefs(deck: SceneDeck): Set<string> {
   return sceneImages(deck).refs;
 }
 
-/** SceneDeck を 1 ファイルの index.html にする。 */
-export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; canvas?: CanvasScene; canvasRevision?: string }): string {
+/** SceneDeck を 1 ファイルの index.html にする。webFonts は書体を埋め込まず、ビューアーが Google Fonts から読む（Canvas と kumu live。オフラインでは代わりの書体になる）。 */
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; canvas?: CanvasScene; canvasRevision?: string; webFonts?: boolean }): string {
   const images: Record<string, string> = {};
   for (const ref of sceneImageRefs(deck)) {
     const u = opts.resolveImage?.(ref);
@@ -53,15 +53,16 @@ export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?
   // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
   const used = new Set(["●", ...[...fontNeeds(deck).values()].flatMap((cs) => [...cs])]);
   // Canvas は描画の一致を求めないので、書体は埋め込まずビューアーが Google Fonts から読む。
-  const css = (opts.canvas ? [] : opts.fonts).map((f) => {
+  const web = Boolean(opts.canvas || opts.webFonts);
+  const css = (web ? [] : opts.fonts).map((f) => {
     const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
     const src = Buffer.from(toWoff2(ts)).toString("base64");
     return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
   }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
-  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas, canvasRevision: opts.canvasRevision } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas, canvasRevision: opts.canvasRevision } : {}), ...(opts.webFonts ? { webFonts: true } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
   // Canvas の画像出力は、読み込んだ Web フォントを fetch して画像に入れる。
-  const csp = [`default-src 'none'`, `script-src ${sha(js)}`, opts.canvas ? `style-src ${sha(css)} https://fonts.googleapis.com` : `style-src ${sha(css)}`, opts.canvas ? "font-src https://fonts.gstatic.com" : "font-src data:", ...(opts.canvas ? ["connect-src https://fonts.gstatic.com"] : []), `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
+  const csp = [`default-src 'none'`, `script-src ${sha(js)}`, web ? `style-src ${sha(css)} https://fonts.googleapis.com` : `style-src ${sha(css)}`, web ? "font-src https://fonts.gstatic.com" : "font-src data:", ...(web ? ["connect-src https://fonts.gstatic.com"] : []), `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, "&quot;")}">

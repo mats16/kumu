@@ -19,7 +19,7 @@
     },
     "packages/cli": {
       "name": "@kumu/cli",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "bin": {
         "kumu": "./src/cli.ts",
         "kumu-docs": "./src/docs-bin.ts",

@@ -3787,8 +3787,7 @@
    },
    "required": [
     "type",
-    "title",
-    "kicker"
+    "title"
    ],
    "additionalProperties": false
   },

@@ -26,3 +26,14 @@ test("再エンコードしても論理 ID の Scene とメタ情報を変更せ
   expect(new Set(ids.map((l) => l.deck.run)).size).toBe(ids.length);
   for (const l of ids) expect(`${l.deck.slides[0]}k12345678h0123456789abcdef`.length).toBeLessThanOrEqual(50);
 });
+
+test("表紙の kicker は省ける。省いた表紙は kicker が空の文字の表紙と同じ要求になる", async () => {
+  const cover = (extra: Record<string, unknown>) => ({ apiVersion: "slides/v1", kind: "page", type: "cover", title: "データ基盤の見直し", ...extra });
+  const hashes = async (extra: Record<string, unknown>) => {
+    const l = await loadDeck(cover(extra), options);
+    return Object.values(pagesOf(l.deck, l.requests)[1]);
+  };
+  const omitted = await hashes({});
+  expect(omitted).toEqual(await hashes({ kicker: "" }));
+  expect(omitted).not.toEqual(await hashes({ kicker: "社内勉強会" }));
+});

@@ -438,7 +438,8 @@ export class SceneBuilder implements SpecDeck {
     return sid;
   }
 
-  cover({ title, kicker, sub = null, speaker = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; kicker: string; sub?: string | null; speaker?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
+  // kicker を省いた表紙は "" と同じ（空の文字は枠を組まない）
+  cover({ title, kicker = "", sub = null, speaker = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; kicker?: string; sub?: string | null; speaker?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const [s, tw, [head, accent, , foot], l] = this.variant("cover", variant, background);
     this.addBadges(s, badges, badgePlacement);
     const t = l.title, ty = snap(t.y + COVER_TITLE_GAP);

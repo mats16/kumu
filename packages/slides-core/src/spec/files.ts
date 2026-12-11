@@ -80,7 +80,7 @@ export interface SpecDeck extends DrawTarget {
   pageLayouts: Record<string, string>;
   warn(msg: string, where?: string | null, page?: number, origin?: SourceOrigin): void;
   page(kw: { title: string; lead?: string; kicker?: string | KickerSpec; pageLayout?: string; badgePlacement?: BadgePlacement }): string;
-  cover(kw: { title: string; kicker: string; sub?: string; speaker?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
+  cover(kw: { title: string; kicker?: string; sub?: string; speaker?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
   divider(kw: { num: string; title: string; sub?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
   slide(kw: { bg?: string; foot?: boolean; pageLayout?: string; badgePlacement?: BadgePlacement }): string;
   band(sid: string, head: string, sub?: string | null, h?: number | null, shape?: "rectangle" | "round-rectangle"): unknown;

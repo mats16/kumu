@@ -59,7 +59,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
  "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
 ```
 
-Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required, string only), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
+Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (optional, string only; a line above the title for the audience, the event or the date. Leaving it out draws the same page as `""`), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
 ### `divider`
 

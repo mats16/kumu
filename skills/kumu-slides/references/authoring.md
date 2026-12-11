@@ -35,7 +35,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 | `type` | Used for | Required keys |
 |---|---|---|
 | (omitted) `page` | Body page: title, lead, body, conclusion band | `title` |
-| `cover` | The cover, page 1 | `title`, `kicker` |
+| `cover` | The cover, page 1 | `title` (`kicker` is optional: a line above the title for the audience, the event or the date) |
 | `divider` | Chapter divider | `num` ("01" etc.), `title` |
 | `blank` | Free page without a title (a full-page diagram, etc.) | — |
 | `spotlight` | The same page again with all but some components darkened: to walk through a diagram, mark a section on the agenda, or stress one point (see "When to use spotlight pages") | `base` (page file), `focus` (ids) |

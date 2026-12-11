@@ -13,10 +13,10 @@
   "name": "page missing key",
   "src": {
    "type": "cover",
-   "title": "t"
+   "kicker": "k"
   },
   "ok": false,
-  "error": "spec（cover）: kicker がない",
+  "error": "spec（cover）: title がない",
   "warnings": []
  },
  {

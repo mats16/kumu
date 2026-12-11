@@ -1,6 +1,6 @@
 #!/bin/sh
 # wheel のプラットフォームのタグが、中のバイナリの実際の要求を満たしているかを確かめる（sh tools/check_wheel.sh <wheel>）。
-# タグは「この環境なら動く」という約束なので、下限を実際より低く書いていたら落とす（docs/pypi.md）。
+# タグは「この環境なら動く」という約束なので、下限を実際より低く書いていたら落とす（docs/release.md）。
 set -eu
 whl=$1
 tag=$(basename "$whl" .whl)

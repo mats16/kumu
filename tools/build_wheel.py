@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""単体バイナリを、OS・CPU ごとの wheel に詰める（docs/pypi.md）。
+"""単体バイナリを、OS・CPU ごとの wheel に詰める（docs/release.md）。
 
 usage: python3 tools/build_wheel.py <バイナリ> <target> <package.json の版> <出力先>
   バイナリは <名前>.data/scripts/kumu に置く（pip・uv が venv の bin/ に入れる）。Python の起動用スクリプトは書かない。

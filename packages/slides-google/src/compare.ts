@@ -276,7 +276,7 @@ export async function compare({ scene, presentation: deck }: { scene: SceneDeck;
   }
 }
 
-// ---- 行（--text。docs/compare-text-lines.md） ----
+// ---- 行（--text。docs/compare.md） ----
 /** 行の差。cause は直す場所: engine は折り返し・字幅、svg は手元の余白・ベースライン、google は Google の自動縮小 */
 // frame はページ内の枠の 1 始まりの番号（TextLine と同じ）。同じ文字の枠が並ぶページでも枠を取り違えないため
 export type TextFinding = { cause: "engine" | "svg" | "google"; kind: "wrap" | "wrap?" | "width" | "range" | "moved" | "shrink?"; frame: number; text: string; what: string };

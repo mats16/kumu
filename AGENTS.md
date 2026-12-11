@@ -19,7 +19,7 @@ Create office documents declaratively (slides and docs). It compiles declarative
 - `fixtures/slides/`: expected output per theme (resolved form, phrases, masters, requests, `local.json`, meta), specimen pages, page hashes, schema. `fixtures/spec/`, `fixtures/lint/expected/`, `fixtures/template/`, `fixtures/docs/expected/` and `fixtures/text.json` are expected values too.
 - `fixtures/corpus/`: generated specimens for differential testing of line breaks against Google (`packages/slides-google/tools/gen_corpus.ts`; Google images in `fixtures/compare/corpus/`). A holdout: never use it to choose values (docs/compare.md).
 - `fixtures/fit/`: specimens that measured how far Google lets a line overflow before wrapping (`packages/slides-google/tools/gen_fit.ts`; Google images in `fixtures/compare/fit/`). Use these to choose line-break values (docs/rendering.md).
-- Remaining work and its order is tracked in issue #12. One issue per PR.
+- Remaining work and its order is tracked in issue #12.
 
 ## Commands
 
@@ -44,7 +44,7 @@ Before handing off a change, `bun test` and `bunx tsc --noEmit -p .` must pass. 
 
 - Before version 1.0.0, backward compatibility is not required. Breaking changes are allowed; do not add compatibility aliases or migration code solely to preserve older behavior. Document user-visible breaking changes in the release notes.
 - AI agents are the main users of the CLI, the library and the skills. Design names, options, errors and skill descriptions so that an agent reads the intent right and cannot confuse two things: one meaning per word, the same name everywhere, unknown input stops with the nearest name, and errors say how to fix them. Check new names, options and skill text against [docs/agent-first.md](docs/agent-first.md); in skills, describe what a choice does and costs rather than instructing when to make it.
-- How to use kumu (commands, JSON, themes, lint rules, composers, the frontend library) is written only in `skills/` (English). `docs/` is for people changing kumu (design, measured values, release, plans); it links to the skill instead of repeating usage. When a change alters what a user writes or reads, update the skill.
+- How to use kumu (commands, JSON, themes, lint rules, composers, the frontend library) is written only in `skills/` (English). `docs/` is for people changing kumu (design, measured values, release); it links to the skill instead of repeating usage. When a change alters what a user writes or reads, update the skill.
 - Write against Node APIs (`node:fs`, `node:path`, `node:crypto`, `fetch`); the npm package runs on Node. Bun-only APIs are for `tools/` and tests.
 - The compile modules (`layout/`, `spec/`, `theme.ts`, `composer.ts`, `@kumu/core/fs`) also go into the browser bundle (`@mats16/kumu/compile`): they take a `VirtualFS` and never import `node:`. Node callers pass `nodeFs()` (`fs-node.ts`); the browser reads only `files`.
 - The page JSON is `slides/v1` only. Colors are role names (`ACCENT`, `INVERSE`) in JSON and inside the code alike. Each schema type is one `SchemaType` in `SPEC_TYPE` (`spec/schema.ts`, on `@kumu/core/schema`). The schema is compared with `fixtures/slides/schema.json`.
@@ -64,3 +64,4 @@ Before handing off a change, `bun test` and `bunx tsc --noEmit -p .` must pass. 
 
 - Branch from `main`. Commit with `git commit -s` (Signed-off-by).
 - Commit titles and PRs are in English.
+- Do not commit plan files (implementation plans, `plan-*.md`). Keep a plan outside the repository; record what stays true after the change in `docs/` or the skill instead.

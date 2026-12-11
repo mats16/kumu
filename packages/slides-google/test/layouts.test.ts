@@ -503,7 +503,7 @@ describe("画像の fit とページの背景", () => {
     expect(await run(1, white(11))).toEqual([]); // 不透明度 1 は単色の地と同じ
     expect(await run(0.55, white(34, true))).toEqual([]); // 828E92 に対して 3.37（3 以上でよい）
     const thin = await run(0.55, white(11));
-    expect(thin.map((d) => [d.rule, /\w{6} \/ \w{6} {2}[\d.]+（基準 [\d.]+）/u.exec(d.message)?.[0]])).toEqual([["layout/contrast", "FFFFFF / 828E92  3.37（基準 4.5）"]]); // docs/slides-layouts.md の例と同じ値
+    expect(thin.map((d) => [d.rule, /\w{6} \/ \w{6} {2}[\d.]+（基準 [\d.]+）/u.exec(d.message)?.[0]])).toEqual([["layout/contrast", "FFFFFF / 828E92  3.37（基準 4.5）"]]);
   });
 });
 

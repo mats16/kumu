@@ -1,4 +1,4 @@
-// 図形と文字を別々に座標へ置き、グループにまとめる（docs/slides-text-shape-grouping.md）: 座標・グループ・矢印のつなぎ先。
+// 図形と文字を別々に座標へ置き、グループにまとめる: 座標・グループ・矢印のつなぎ先。
 import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

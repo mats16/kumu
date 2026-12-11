@@ -94,7 +94,7 @@ jobs:
         run: sh tools/smoke_bin.sh dist/release/kumu-${{ matrix.target }} "$(jq -r .version packages/cli/package.json)"
       - name: 同梱した依存と Bun の許諾
         run: bun tools/licenses.ts dist/release/THIRD_PARTY_LICENSES.md --binary
-      - name: wheel に詰め、タグがバイナリの実際の要求を満たすか確かめる（docs/pypi.md）
+      - name: wheel に詰め、タグがバイナリの実際の要求を満たすか確かめる（docs/release.md）
         run: |
           python3 tools/build_wheel.py dist/release/kumu-${{ matrix.target }} ${{ matrix.target }} "$(jq -r .version packages/cli/package.json)" dist/release
           sh tools/check_wheel.sh dist/release/kumu-*.whl

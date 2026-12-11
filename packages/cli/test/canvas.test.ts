@@ -298,8 +298,8 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は同じ画面にデータを
 }, 40_000);
 
 /** kumu live canvas.json を別プロセスで起動し、出した URL を返す。 */
-async function startCanvasLive(file: string) {
-  const child = Bun.spawn([process.execPath, "packages/cli/src/cli.ts", "live", file, "--port", "0", "--no-open"], { cwd: ROOT, env: process.env, stdout: "ignore", stderr: "pipe" });
+async function startCanvasLive(file: string, ...flags: string[]) {
+  const child = Bun.spawn([process.execPath, "packages/cli/src/cli.ts", "live", file, "--port", "0", "--no-open", ...flags], { cwd: ROOT, env: process.env, stdout: "ignore", stderr: "pipe" });
   let stderr = "";
   const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
   for (let i = 0; i < 400 && !/http:\/\/127\.0\.0\.1:\d+\//.test(stderr); i++) await Bun.sleep(25);
@@ -341,6 +341,20 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
     }
   } finally { release(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
 });
+
+test("Canvas の live は --no-chat でチャット欄と指示の受け付けを出さず、更新は続ける", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-nochat-")), file = join(dir, "canvas.json");
+  writeFileSync(file, JSON.stringify(input()));
+  writeFileSync(join(dir, "deck.json"), "{}");
+  await expect(main(["live", join(dir, "deck.json"), "--no-chat"])).rejects.toThrow("canvas/v1）の live だけ");
+  const srv = await startCanvasLive(file, "--no-chat");
+  try {
+    const page = await (await fetch(srv.url)).text();
+    expect(page).toContain('<script src="/reload.js">');
+    expect(page).not.toContain('<script src="/live.js">');
+    expect((await fetch(srv.url + "api/live/state")).headers.get("content-type")).toContain("text/html");
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test("Canvas の live は指示を受け付け、live-poll が画像付きで受け取り、--ack で完了にする", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-")), file = join(dir, "canvas.json"), out = join(dir, "inbox");

@@ -18,7 +18,8 @@ This reference targets the upcoming release. Use the install and CDN examples be
 
 | Import | Exports | Use when |
 |---|---|---|
-| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 54 KB minified) |
+| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 45 KB gzipped) |
+| `@mats16/kumu/viewer.css` | The look of `mountViewer` and `mountCanvasViewer` | Load it with the viewer (about 3 KB gzipped). Without it the controls and panels are unstyled and the viewer does not fill its parent |
 | `@mats16/kumu/compile` | `compileDeck`, `defineComposer`, composer types (`Composer`, `PageChrome`, and others) | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
 | `@mats16/kumu` (Node 24 or later) | `compileDeck`, `resolveDeckFonts`, `htmlSlides`, `createRenderer`, `renderImages`, `encodeGoogleSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
 
@@ -28,7 +29,7 @@ Since 0.3.2, `compileDeck` and `htmlSlides` accept `logWarnings: false` to colle
 
 Internal page links are validated after all pages are compiled, so forward links work. A missing target returns `scene: null` with an error in `diagnostics` pointing to the source JSON, for browser and Node compilation alike.
 
-Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`).
+Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`), and load the CSS from the same version (`https://cdn.jsdelivr.net/npm/@mats16/kumu@<version>/viewer.css`). With a bundler that handles CSS, `import "@mats16/kumu/viewer.css"` once.
 
 ## Resolve text before encoding Google requests (Node)
 
@@ -64,6 +65,7 @@ writeFileSync("deck.scene.json", JSON.stringify(c.scene));
 ```
 
 ```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mats16/kumu/viewer.css">
 <div style="height: 100vh"><div id="deck"></div></div>
 <script type="module">
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
@@ -170,4 +172,4 @@ for (let i = 0; i < renderer.pageCount(scene); i++) {
 - The page needs no font `<link>`: the library loads the deck's fonts from Google Fonts, sending only family and weight. Pages are shown only after the fonts are ready.
 - To serve fonts yourself, write `@font-face` for them and pass `createRenderer({ webFonts: false })`, or pass a URL that answers like Google Fonts' css2 (`webFonts: "https://fonts.example.com/css2"`).
 - A font that cannot be loaded is reported to `onDiagnostics` as `layout/font-missing`, with the reason and the fix.
-- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.
+- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Its look comes from `viewer.css`, a file you load, so `style-src` needs no `'unsafe-inline'`; positions and sizes that change while it runs are set through `element.style`, which CSP does not block. Its classes start with `kumu-`; to change the look, override the `kumu-viewer-*` and `kumu-canvas-*` rules after loading it. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.

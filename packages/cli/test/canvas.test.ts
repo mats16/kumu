@@ -93,10 +93,10 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         check(!svg.querySelector(':scope > g > rect'), "no finite background");
         for (const button of root.querySelector('[aria-label="表示倍率"]').querySelectorAll('button')) {
           check(getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)", "zoom default background");
-          button.dispatchEvent(new PointerEvent("pointerenter"));
-          check(getComputedStyle(button).backgroundColor === "rgb(237, 242, 245)", "zoom hover highlight");
-          button.dispatchEvent(new PointerEvent("pointerleave"));
-          check(getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)", "zoom hover leaves");
+          button.focus();
+          check(getComputedStyle(button).backgroundColor === "rgb(237, 242, 245)", "zoom focus highlight");
+          button.blur();
+          check(getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)", "zoom focus leaves");
         }
         const controlsBefore = viewer.viewport.scale;
         root.querySelector('[aria-label="拡大"]').click();
@@ -138,11 +138,11 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         check(getComputedStyle(menuButtons[0]).backgroundColor === "rgb(237, 242, 245)", "menu focus highlight: " + getComputedStyle(menuButtons[0]).backgroundColor + ":" + menuButtons[0].matches(":focus") + ":" + optionMenu.open);
         menuButtons[0].blur();
         check(getComputedStyle(menuButtons[0]).backgroundColor === "rgba(0, 0, 0, 0)", "menu default background");
-        menuButtons[1].dispatchEvent(new PointerEvent("pointerenter"));
-        check(getComputedStyle(menuButtons[1]).backgroundColor === "rgb(237, 242, 245)", "menu hover highlight");
-        check(getComputedStyle(menuButtons[0]).backgroundColor === "rgba(0, 0, 0, 0)", "highlight only hovered action");
-        menuButtons[1].dispatchEvent(new PointerEvent("pointerleave"));
-        check(getComputedStyle(menuButtons[1]).backgroundColor === "rgba(0, 0, 0, 0)", "menu hover leaves");
+        menuButtons[1].focus();
+        check(getComputedStyle(menuButtons[1]).backgroundColor === "rgb(237, 242, 245)", "menu focus highlight");
+        check(getComputedStyle(menuButtons[0]).backgroundColor === "rgba(0, 0, 0, 0)", "highlight only focused action");
+        menuButtons[1].blur();
+        check(getComputedStyle(menuButtons[1]).backgroundColor === "rgba(0, 0, 0, 0)", "menu focus leaves");
         let downloaded, filename;
         const makeUrl = URL.createObjectURL, anchorClick = HTMLAnchorElement.prototype.click;
         const downloadReady = new Promise(resolve=>{
@@ -167,8 +167,10 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     const js = await build.outputs[0]!.text();
     expect(js).not.toMatch(/require\(["']node:/);
     writeFileSync(join(dir, "bundle.js"), js);
+    // SDK の利用者と同じく viewer.css をファイルで読み、インラインの style 要素は許さない
+    writeFileSync(join(dir, "viewer.css"), await (await Bun.build({ entrypoints: [join(ROOT, "packages/slides-render/src/viewer.css")] })).outputs[0]!.text());
     const html = join(dir, "index.html");
-    writeFileSync(html, '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'unsafe-inline\'; style-src-elem \'none\'; font-src data:; img-src data:"><div id="root" style="height:540px;width:960px"></div><pre id="result">pending</pre><script src="bundle.js"></script>');
+    writeFileSync(html, '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'unsafe-inline\'; style-src-elem \'self\'; font-src data:; img-src data:"><link rel="stylesheet" href="viewer.css"><div id="root" style="height:540px;width:960px"></div><pre id="result">pending</pre><script src="bundle.js"></script>');
     // PNG の符号化は仮想時刻の外で進むため、実時間で完了を待つ。
     const chrome = Bun.spawn([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "ignore" });
     let socket: WebSocket | undefined;

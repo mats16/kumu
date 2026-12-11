@@ -12,7 +12,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   google: ["@kumu/core"],
   "canvas-core": ["@kumu/core", "@kumu/slides-core"],
   "slides-core": ["@kumu/core"],
-  // viewer の操作の部品を @kumu/ui で組めるよう、読んでよい向きにしておく
+  // viewer の操作の部品（viewer-ui.tsx）は @kumu/ui で組む
   "slides-render": ["@kumu/core", "@kumu/ui"],
   "slides-google": ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render"],
   "docs-core": ["@kumu/core"],
@@ -24,7 +24,7 @@ const browserSource = (pkg: string, file: string): boolean =>
   pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core" || pkg === "ui"
   || pkg === "cli" && file.startsWith("live/web/")
   || pkg === "core" && !["fs-node.ts", "subset.ts", "home.ts"].includes(file)
-  || pkg === "slides-render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
+  || pkg === "slides-render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "viewer-ui.tsx", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

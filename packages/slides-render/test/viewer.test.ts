@@ -15,8 +15,10 @@ async function inBrowser(run: (mount: typeof mountViewer) => void | Promise<void
     const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "../src/viewer.ts")], target: "browser", format: "esm" });
     if (!bundle.success) throw new Error(bundle.logs.map(String).join("\n"));
     const module = `data:text/javascript;base64,${Buffer.from(await bundle.outputs[0]!.text()).toString("base64")}`;
+    const css = await Bun.build({ entrypoints: [join(import.meta.dir, "../src/viewer.css")] }); // SDK の利用者と同じく viewer.css を読む
+    if (!css.success) throw new Error(css.logs.map(String).join("\n"));
     const html = join(dir, "index.html");
-    writeFileSync(html, `<!doctype html><meta charset="utf-8"><div id="root" style="height:540px"></div><script type="module">
+    writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>${await css.outputs[0]!.text()}</style><div id="root"></div><script type="module">
 import { mountViewer } from "${module}";
 const result = document.createElement("pre"); result.id = "viewer-result";
 try { await (${run.toString()})(mountViewer); result.textContent = "pass"; }
@@ -200,8 +202,9 @@ test.skipIf(!existsSync(CHROME))("同じページへの移動は線を残し、�
       ready: async () => ({}), pageCount: (d) => d.pages.length,
       renderPage: () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" id="page" viewBox="0 0 960 540"/>', notes: "", fonts: [], warnings: [] }),
     } });
-    const strokes = root.querySelector("#page")!.nextElementSibling!.firstElementChild!;
-    const add = () => strokes.append(document.createElementNS("http://www.w3.org/2000/svg", "polyline"));
+    const ink = root.querySelector("#page")!.nextElementSibling!, strokes = ink.firstElementChild!;
+    const pen = () => root.dispatchEvent(new KeyboardEvent("keydown", { key: "L", shiftKey: true, bubbles: true }));
+    const add = () => { pen(); for (const type of ["pointerdown", "pointerup"]) ink.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true })); pen(); }; // ペンで 1 本書いて止める
     const count = (n: number) => { if (strokes.childElementCount !== n) throw new Error(`線が ${n} 本でない`); };
     add(); viewer.prev(); count(1);
     viewer.show(0); count(1);
@@ -416,7 +419,8 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
     const frame = root.querySelector("#p0")!.parentElement!, b = frame.getBoundingClientRect(), y = b.top + b.height / 2;
     const p0 = root.querySelector<SVGSVGElement>("#p0")!;
     const ink = p0.nextElementSibling as SVGSVGElement, strokes = ink.firstElementChild!;
-    strokes.append(document.createElementNS("http://www.w3.org/2000/svg", "polyline"));
+    const pen = () => root.dispatchEvent(new KeyboardEvent("keydown", { key: "L", shiftKey: true, bubbles: true }));
+    pen(); for (const type of ["pointerdown", "pointerup"]) ink.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true })); pen(); // ペンで 1 本書いて止める
     const controls = root.querySelector("[aria-haspopup=menu]")!.parentElement!.parentElement as HTMLElement, controlsX = controls.getBoundingClientRect().left;
     const near = (t: string | null | undefined, px: number) => !!t?.startsWith("translateX(") && Math.abs(parseFloat(t.slice(11)) - px) < 0.5;
     let time = 0;
@@ -429,7 +433,7 @@ test.skipIf(!existsSync(CHROME))("払うと前のページを押し出して次�
     check(!root.querySelector("#p-1") && !root.querySelector("#p1"), "横に動かなければ隣を描かない");
     ev("pointermove", 0.6);
     check(near(p0.style.transform, (b.width * 0.3) / 3), "最初のページで右へ引くと重く動く");
-    check(ink.style.transform === p0.style.transform && ink.parentElement === frame && frame.style.overflow === "hidden", "線も同じ距離を動かし、ページの枠で切る");
+    check(ink.style.transform === p0.style.transform && ink.parentElement === frame && getComputedStyle(frame).overflow === "hidden", "線も同じ距離を動かし、ページの枠で切る");
     check(controls.style.transform === "" && controls.getBoundingClientRect().left === controlsX, "操作パネルは動かさない");
     ev("pointerup", 0.6);
     check(viewer.page === 0 && p0.style.transform === "" && p0.getAnimations().length === 1, "送れないときは元の位置へ戻す");
@@ -534,7 +538,6 @@ test.skipIf(!existsSync(CHROME))("点検パネルは抑制した指摘の件数�
     viewer.destroy();
   });
 }, 60_000);
-
 
 test.skipIf(!existsSync(CHROME))("連続するページ送り・更新・破棄は前のアニメーションを残さない", async () => {
   await inBrowser(async (mount) => {
@@ -694,3 +697,37 @@ test.skipIf(!existsSync(CHROME))("update で同じ参照の画像の中身が替
     viewer.destroy();
   });
 }, 60_000);
+
+test.skipIf(!existsSync(CHROME))("操作部品にフォーカスしたまま破棄しても同じ root に再マウントできる", async () => {
+  await inBrowser(async (mount) => {
+    const root = document.getElementById("root")!, deck = ({ format: "kumu-scene/1", pages: [{}, {}] } as never);
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const key = (value: string, shiftKey = false) => root.dispatchEvent(new KeyboardEvent("keydown", { key: value, shiftKey, bubbles: true }));
+    const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
+    for (const target of ["button", "input", "menu", "palette"]) {
+      let ready!: () => void;
+      const viewer = mount(root, { deck }, { start: 0, renderer: {
+        ready: () => new Promise((resolve) => { ready = () => resolve({}); }), pageCount: () => 2,
+        renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="page${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
+      } });
+      if (target === "menu") { const more = root.querySelector<HTMLButtonElement>("[aria-haspopup=menu]")!; more.focus(); more.click(); }
+      else if (target === "palette") { key("L", true); root.querySelector<HTMLButtonElement>(".kumu-viewer-pen")!.click(); }
+      const selector = target === "menu" ? '[role="menu"] button' : target === "palette" ? '[aria-pressed="true"]' : target;
+      const control = root.querySelector<HTMLElement>(selector)!;
+      control.focus();
+      check(document.activeElement === control, `${target}: 破棄前にフォーカスする`);
+      viewer.destroy();
+      check(root.childElementCount === 0, `${target}: 破棄で空にする`);
+      const next = mount(root, { deck }, { start: 0, renderer: {
+        ready: async () => ({}), pageCount: () => 2,
+        renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="next${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
+      } });
+      viewer.destroy(); // 古いインスタンスの再破棄も新しい表示に触れない
+      ready(); await tick();
+      check(!!root.querySelector("#next0") && !!root.querySelector("[aria-haspopup=menu]"), `${target}: 古い書体の完了後もページと操作部品を戻す`);
+      next.next();
+      check(!!root.querySelector("#next1"), `${target}: 再マウント後に操作できる`);
+      root.focus(); next.destroy();
+    }
+  });
+});

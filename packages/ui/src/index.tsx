@@ -1,6 +1,6 @@
 // kumu の画面（スライドと Canvas の live、kumu variants、選択画面）が共有する部品。API・SSE・原稿の形は知らず、props で受け取る。
 // 厳しい CSP（style 属性の文字列なし・innerHTML なし）で動くよう、見た目は class と CSS の変数（tokens.css・ui.css）で付ける。
-import { render, type ButtonHTMLAttributes, type ComponentChild, type ComponentChildren } from "preact";
+import { render, type ButtonHTMLAttributes, type ComponentChild, type ComponentChildren, type Ref, type SVGAttributes } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
 export function Icon({ d, size = 18, fill = false, class: cls = "" }: { d: string; size?: number; fill?: boolean; class?: string }) {
@@ -17,8 +17,9 @@ export function Button({ primary, class: cls = "", children, ...rest }: ButtonPr
   return <button type="button" class={`kumu-btn${primary ? " kumu-btn-primary" : ""} ${cls}`} {...rest}>{children}</button>;
 }
 
-export function IconButton({ d, label, class: cls = "", size = 20, ...rest }: ButtonProps & { d: string; label: string; size?: number }) {
-  return <button type="button" class={`kumu-icon-btn ${cls}`} title={label} aria-label={label} {...rest}><Icon d={d} size={size} /></button>;
+/** children はアイコンの後ろに足す（ペンの色の帯など） */
+export function IconButton({ d, label, class: cls = "", size = 20, fill = false, children, ...rest }: ButtonProps & { d: string; label: string; size?: number; fill?: boolean }) {
+  return <button type="button" class={`kumu-icon-btn ${cls}`} title={label} aria-label={label} {...rest}><Icon d={d} size={size} fill={fill} />{children}</button>;
 }
 
 export function Spinner({ children }: { children?: ComponentChildren }) {
@@ -142,6 +143,22 @@ function addHighlight(svg: SVGSVGElement, pointer: string, file: string): void {
     const pad = 4;
     for (const [k, v] of Object.entries({ x: x0 - pad, y: y0 - pad, width: x1 - x0 + pad * 2, height: y1 - y0 + pad * 2, rx: 4 })) rect.setAttribute(k, String(v));
   });
+}
+
+export type PenPoint = { x: number; y: number };
+export type PenStroke = { points: PenPoint[]; color?: string };
+
+/** ページの上に線を描く層（viewer のペン、比較の注釈）。点はページの幅・高さに対する 0〜1 の比で持ち、viewBox（width × height）に描くので、表示の大きさが変わっても線がずれない。
+ * 線は最初の子の g に入れ、children（レーザーの点、コメントの印）はその後ろに描く。色と太さを省いた線は CSS で決める */
+export function PenLayer({ width, height, strokes, strokeWidth, svgRef, class: cls = "", children, ...rest }: Omit<SVGAttributes<SVGSVGElement>, "class" | "width" | "height"> & {
+  width: number; height: number; strokes: PenStroke[]; strokeWidth?: number; svgRef?: Ref<SVGSVGElement>; class?: string;
+}) {
+  return (
+    <svg ref={svgRef} class={`kumu-pen ${cls}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" {...rest}>
+      <g>{strokes.map((s, i) => <polyline key={i} points={s.points.map((p) => `${(p.x * width).toFixed(1)},${(p.y * height).toFixed(1)}`).join(" ")} stroke={s.color} stroke-width={strokeWidth} />)}</g>
+      {children}
+    </svg>
+  );
 }
 
 /** 命令的なコード（SDK の入口や移行中の画面）から部品を埋め込む */

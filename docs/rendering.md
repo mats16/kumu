@@ -106,53 +106,7 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 
 ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`@kumu/core/font`）を入れない（`browser.test.ts` が見る）。lint を直接実行する入口は CLI にあり、Node の `htmlSlides` は結果を HTML に埋め込む。
 
-画像のない、組んだデッキを見せる形。書体の `<link>` も設定も要らない（書体はライブラリが用意する。下の「ブラウザーの字幅と書体」）。`mountViewer` は親の高さに合わせるので、親に高さを指定する。
-
-```html
-<div style="height: 100vh"><div id="deck"></div></div>
-<script type="module">
-  import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const scene = await (await fetch("deck.scene.json")).json(); // compileDeck の scene を保存したもの
-  mountViewer(document.getElementById("deck"), { deck: scene });
-</script>
-```
-
-画像がある場合も `viewer` だけでよい。画像を配信し、`scene` 内の画像参照を公開 URL に対応付ける。上の高さを指定した `#deck` に、次のように描く（キーと URL は配信する画像に合わせる）。
-
-```js
-import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-const scene = await (await fetch("deck.scene.json")).json();
-const imageUrls = { "/img/logo.png": "/assets/logo.png" };
-const renderer = createRenderer({ resolveImage: (ref) => imageUrls[ref] ?? null });
-mountViewer(document.getElementById("deck"), { deck: scene }, { renderer });
-```
-
-ブラウザーの中で JSON から組む形:
-
-```html
-<div style="height: 100vh"><div id="deck"></div></div>
-<script type="module">
-  import { compileDeck } from "https://esm.sh/@mats16/kumu/compile";
-  import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const c = await compileDeck(deckJson, { copyright: "© …" });
-  mountViewer(document.getElementById("deck"), { deck: c.scene });
-</script>
-```
-
-画像やファイルを渡すアプリの形:
-
-```ts
-import { compileDeck } from "@mats16/kumu/compile";
-import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
-
-const files = { "img/logo.png": bytes };  // ページの JSON・手元の画像・テーマ・テンプレート・asset。ホストのファイルは読まない
-const c = await compileDeck(deckJson, { copyright: "© …", themeName: "navy", files });
-const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("/") ? `app-asset://${ref}` : null) });
-const viewer = mountViewer(root, { deck: c.scene!, diagnostics: c.diagnostics }, { renderer, onDiagnostics: (page, ds) => … });
-// JSON を直したら組み直して渡す。中身の変わらないページは描き直さない。増えた字の書体も取る
-const next = await compileDeck(edited, { … });
-if (next.scene) viewer.update({ deck: next.scene, diagnostics: next.diagnostics });
-```
+CSS（`@mats16/kumu/viewer.css`）の読み込みを含む SDK の組み込み手順・CDN の例は [frontend reference](../skills/kumu-slides/references/frontend.md) を参照する。以下は実装の境界である。
 
 - `compileDeck` は組めない JSON で例外を投げず、`scene: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
 - ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。組む部品は `VirtualFS` を受け取り、`node:` を読まない（ブラウザーの `compileDeck` の既定は空の `memoryFs`、Node の入口は `nodeFs`）。

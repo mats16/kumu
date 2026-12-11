@@ -16,6 +16,8 @@ async function bundle(entrypoints: string[], target: "node" | "browser"): Promis
 }
 await bundle([join(cliSrc, "index.ts"), join(cliSrc, "cli.ts"), join(cliSrc, "docs-bin.ts")], "node");
 await bundle([join(coreSrc, "compile-deck.ts"), join(root, "packages/canvas-core/src/compile-canvas.ts"), join(renderSrc, "viewer.ts")], "browser");
+// viewer の見た目（@mats16/kumu/viewer.css）。使う側が JS と一緒に読む（CSS を差し込まないので、使う側の CSP に 'unsafe-inline' を求めない）
+await bundle([join(renderSrc, "viewer.css")], "browser");
 
 // 型は tsc で書き、@kumu/* と .ts の import を、パッケージの中の .js に向け直す
 const tsconfig = join(root, "tmp/tsconfig.npm.json");
@@ -62,6 +64,6 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   pi: { skills: ["./skills"] },
   bin: { "kumu": "./cli.js", "kumu-docs": "./docs-bin.js" },
   types: "./types/cli/src/index.d.ts",
-  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./package.json": "./package.json" },
+  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./viewer.css": "./viewer.css", "./package.json": "./package.json" },
 }, null, 2) + "\n");
 console.log(`${out} に @mats16/kumu@${pkg.version} を組んだ`);

@@ -1,9 +1,12 @@
 // 組んだデッキ（kumu/compile か CLI の結果）を描いて並べて見せる（ページ送り、画面に合わせた拡大縮小、全画面、ノート）。配置は決めない。操作は表示領域の左下に重ね、ホバーのとき（タッチでは中央を叩いたとき）だけ見せる。
 // kumu/viewer の入口。描くのに要るものはここから出し、組む部品（engine・spec・theme）は読まない（見せるだけのページが軽く済む。browser.test.ts が見る）。
-// 厳しい CSP（script-src 'self'）で動くように、eval も new Function もインラインのハンドラーも使わない。見た目は CSSOM（el.style）で書き、style 属性の文字列を書かない。
+// 厳しい CSP（script-src 'self'）で動くように、eval も new Function もインラインのハンドラーも使わない。見た目は viewer.css の class で付け、動く値だけを CSSOM（el.style）で書く（style 属性の文字列を書かない）。
+import { createRef } from "preact";
+import type { PenPoint, PenStroke } from "@kumu/ui";
 import { assertSceneFormat, SCENE_FORMAT, type SceneDeck, type SceneDiagnostic, type SceneSuppressedDiagnostic } from "@kumu/core/scene";
 import { createRenderer, type RenderedPage, type Renderer, type RendererOptions } from "./renderer.ts";
 import { missingFonts } from "./webfonts.ts";
+import { drawSlides, PEN_COLORS, type SlideMode, type SlideRefs } from "./viewer-ui.tsx";
 
 export { assertSceneFormat, createRenderer, missingFonts, SCENE_FORMAT };
 export type { RenderedPage, Renderer, RendererOptions, ResolveIcon, ResolveImage } from "./renderer.ts";
@@ -38,220 +41,122 @@ export type Viewer = {
 
 const OVER_PT = 0.5; // ブラウザーが描いた行が、行に使える幅をこれより超えたら知らせる（測りの丸めは 0.05 pt 未満。docs/rendering.md）
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: Partial<CSSStyleDeclaration> = {}, text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  Object.assign(e.style, css);
-  if (text) e.textContent = text;
+/** 払う間の隣のページや退出中のページを入れる層 */
+function layer(): HTMLDivElement {
+  const e = document.createElement("div");
+  e.className = "kumu-viewer-layer";
+  e.inert = true; // SVG 自体の inert は効かないので、HTML の親でフォーカスも止める（退出中のページのリンクへ Tab で入らない）
   return e;
 }
 
 /** root の中にビューアーを作る。renderer を省くと input の images・webFonts で createRenderer() を作って描く（書体はページの @font-face か、なければ Google Fonts から取る）。diagnostics は lint の結果（CLI と同じデータ）。
+ * 見た目は viewer.css（`@mats16/kumu/viewer.css`）で付けるので、ページに読み込んでおく。
  * 書体がそろうまではページを見せない（代わりの書体の幅で行を決めない）。書体があとから届いたら描き直す。
  * onDiagnostics は、ページを見せて書体を読み終えたあとに、そのページを描いて分かった指摘（layout/render-warning・layout/font-missing・layout/width-drift）を受け取る。
  * onPage は、見せるページ（page と同じ 0 からの番号）か全ページ数が変わるたびに受け取る（開いたとき、操作・show・#p12・update のあと。count 0 は空のデッキ） */
 export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOptions = {}): Viewer {
   assertSceneFormat(input.deck);
-  let cur = input.deck, page = 0, notesOpen = false, checksOpen = false, diagnostics = input.diagnostics ?? [], suppressed = input.suppressed ?? [], drawn = input;
+  let cur = input.deck, page = 0, diagnostics = input.diagnostics ?? [], suppressed = input.suppressed ?? [], drawn = input;
   // renderer のキャッシュのキーは画像の中身を含まないので、画像が替われば作り直す（同じ参照のまま中身だけ替わると古い SVG が返る）
   const own = (i: ViewerInput): Renderer => createRenderer({ resolveImage: (u) => i.images?.[u] ?? null, ...(i.webFonts === undefined ? {} : { webFonts: i.webFonts }) });
   let renderer = o.renderer ?? own(input);
   let fonts = renderer.ready(cur).catch((): Record<string, string> => ({}));
 
-  Object.assign(root.style, { display: "flex", flexDirection: "column", background: "#202124", color: "#e8eaed", font: "13px system-ui, sans-serif", height: "100%", outline: "none" });
+  root.classList.add("kumu-viewer");
   root.tabIndex = 0;
-  // 100cqw・100cqh（stage の中身の幅・高さ）で、ページの比のまま stage に収まる大きさにする
-  const stage = el("div", { flex: "1", minHeight: "0", display: "flex", alignItems: "center", justifyContent: "center", padding: "12px", position: "relative", containerType: "size" });
-  const frame = el("div", { position: "relative", maxWidth: "100%", maxHeight: "100%" });
-  const pages = el("div", { position: "absolute", inset: "0", overflow: "hidden" }); // ページだけを切り、上に開くメニューや色の窓は切らない
-  const mark = el("div", { position: "absolute", top: "16px", right: "16px", background: "#d93025", color: "#fff", padding: "2px 8px", borderRadius: "4px", display: "none" });
-  const notes = el("aside", { display: "none", maxHeight: "30%", overflow: "auto", padding: "8px 16px", background: "#2d2e30", whiteSpace: "pre-wrap" });
-  const checks = el("aside", { display: "none", maxHeight: "30%", overflow: "auto", padding: "8px 16px", background: "#2d2e30", whiteSpace: "pre-wrap" });
-  const toggleNotes = (): void => { notesOpen = !notesOpen; notes.style.display = notesOpen ? "block" : "none"; };
-  const toggleChecks = (): void => { checksOpen = !checksOpen; checks.style.display = checksOpen ? "block" : "none"; };
   // 全画面の許可や API のない埋め込みでは、項目を出さず F も取らない
   const canFull = document.fullscreenEnabled === true && typeof root.requestFullscreen === "function";
   const fullscreen = (): void => void (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}); // ユーザーの操作なしの要求などは断られる
 
-  // 操作パネル（Google Slides の発表者の画面の左下と同じ形）。マウスがパネルの上にあるときと、キーボードでパネルに来たときだけ見せる。
-  // 置くのはページでなく表示領域（stage）の左下（縦長の画面でページの下に浮かせない）。大きさはページの幅に合わせる（--u はページの幅 1000 px で 0.6 px。小さく埋め込んでも押せるよう 0.4 px より小さくしない）
-  const u = (n: number): string => `calc(${n} * var(--u))`;
-  const ui = el("div", { position: "absolute", left: u(16), bottom: u(16), opacity: "0", pointerEvents: "none", transition: "opacity .15s", color: "#3c4043", font: "14px system-ui, sans-serif" });
-  ui.style.setProperty("--u", "max(.4px, .06cqw)"); // ページがないとき（paint が呼ばれない）の大きさ
-  const pill = el("div", { display: "flex", alignItems: "center", gap: u(4), height: u(48), padding: `0 ${u(6)}`, background: "#fff", borderRadius: u(24), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)" });
-  const menu = el("div", { display: "none", position: "absolute", left: "0", bottom: u(56), padding: `${u(8)} 0`, background: "#fff", borderRadius: u(8), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)", font: `max(11px, ${u(14)}) system-ui, sans-serif` }); // 字は読めるよう 11 px より小さくしない
-  menu.setAttribute("role", "menu");
-  const lit = (b: HTMLElement): void => { // CSSOM では :hover を書けないので、ポインターの出入りで色を付ける
-    b.addEventListener("pointerenter", () => { b.style.background = "#f1f3f4"; });
-    b.addEventListener("pointerleave", () => { b.style.background = "transparent"; });
+  // 操作の部品（viewer-ui.tsx）の状態。変えたら draw で描き直す
+  const refs: SlideRefs = { stage: createRef(), pages: createRef(), ink: createRef(), ui: createRef(), num: createRef(), more: createRef(), menu: createRef(), pen: createRef(), erase: createRef(), palette: createRef() };
+  let count = 0, ratio: number | null = null, W = 960, H = 540, notesOpen = false, checksOpen = false, notes = "", checks = "", checkLabel = "点検 0", mark = "";
+  let destroyed = false, hover = false, focused = false, menuOpen = false, palOpen = false, menuLeft = 0, paletteLeft = 0, mode: SlideMode = "", penColor = PEN_COLORS[0]![0];
+  let strokes: PenStroke[] = [], line: PenStroke | null = null, laser: PenPoint | null = null;
+  const shown = (): boolean => hover || focused || menuOpen || palOpen || mode === "pen"; // ペンの間は色と消しゴムを使うので出したままにする
+  const draw = (): void => {
+    if (destroyed) return; // 破棄で発生する focusout から Preact のアンマウントへ再入しない
+    drawSlides(root, {
+      refs, page, count, ratio, width: W, height: H,
+      shown: shown(), pass: shown() || mode === "laser", // レーザー中はページを送らないので、隠れたパネルを叩いて停止メニューへ戻れるようにする
+      menuOpen, palOpen, menuLeft, paletteLeft, mode, color: penColor, canFull, notesOpen, checksOpen, notes, checks, checkLabel, mark, strokes, laser,
+      show: (i) => show(i), setMenu, setPalette, setMode, setColor: (c) => { penColor = c; setPalette(false); }, clearStrokes,
+      toggleNotes: () => { notesOpen = !notesOpen; draw(); }, toggleChecks: () => { checksOpen = !checksOpen; draw(); }, fullscreen,
+      numKey: (e) => {
+        const num = e.currentTarget as HTMLInputElement;
+        if (e.key === "Enter") { const k = Number(num.value); if (Number.isInteger(k) && k >= 1) show(k - 1); else num.value = String(page + 1); num.select(); }
+        else if (e.key === "Escape") { num.value = String(page + 1); root.focus(); }
+      },
+      numBlur: () => { refs.num.current!.value = String(page + 1); },
+    });
   };
-  const icon = (d: string, fill: boolean): SVGSVGElement => {
-    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    Object.assign(svg.style, { width: u(24), height: u(24) });
-    path.setAttribute("d", d);
-    path.setAttribute("fill", fill ? "currentColor" : "none");
-    if (!fill) { path.setAttribute("stroke", "currentColor"); path.setAttribute("stroke-width", "2"); path.setAttribute("stroke-linecap", "round"); path.setAttribute("stroke-linejoin", "round"); }
-    svg.append(path);
-    return svg;
-  };
-  const iconBtn = (d: string, fill: boolean, label: string, fn: () => void): HTMLButtonElement => {
-    const b = el("button", { display: "flex", alignItems: "center", justifyContent: "center", width: u(40), height: u(40), padding: "0", border: "0", borderRadius: u(20), background: "transparent", color: "inherit", cursor: "pointer" });
-    b.type = "button";
-    b.title = label;
-    b.setAttribute("aria-label", label);
-    b.append(icon(d, fill));
-    b.addEventListener("click", fn);
-    lit(b);
-    return b;
-  };
-  const num = el("input", { width: u(44), height: u(36), padding: "0", border: "0", borderRadius: u(18), background: "#f1f3f4", color: "#202124", font: `500 ${u(18)} system-ui, sans-serif`, textAlign: "center" });
-  num.inputMode = "numeric";
-  num.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { const k = Number(num.value); if (Number.isInteger(k) && k >= 1) show(k - 1); else num.value = String(page + 1); num.select(); }
-    else if (e.key === "Escape") { num.value = String(page + 1); root.focus(); }
-  });
-  num.addEventListener("blur", () => { num.value = String(page + 1); });
-  // 項目は Google のメニューと同じく、アイコン・名前・キーを並べる（大きさは menu の字の大きさ em に合わせる）
-  const item = (d: string, text: string, key: string, fn: () => void): [HTMLButtonElement, HTMLSpanElement] => {
-    const b = el("button", { display: "flex", alignItems: "center", gap: "1em", width: "100%", padding: ".55em 1.15em", border: "0", background: "transparent", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", whiteSpace: "nowrap" });
-    b.type = "button";
-    b.setAttribute("role", "menuitem");
-    const ic = icon(d, false), label = el("span", { flex: "1" }, text);
-    Object.assign(ic.style, { width: "1.4em", height: "1.4em", flex: "none", color: "#444746" });
-    b.append(ic, label, el("span", { marginLeft: "1.7em", color: "#5f6368" }, key));
-    b.addEventListener("click", () => { fn(); setMenu(false); });
-    lit(b);
-    return [b, label];
-  };
-  const [notesItem] = item("M5 7h14M5 12h14M5 17h9", "ノート", "N", toggleNotes);
-  const [laserItem, laserLabel] = item("M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2M12 19v2M3 12h2M19 12h2", "レーザーポインター", "L", () => setMode("laser"));
-  const [penItem, penLabel] = item("M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", "ペンで書く", "Shift+L", () => setMode("pen"));
-  const [eraseItem] = item("M4 20h16M7 16l9-9 4 4-7 7H9z", "書いた線を消す", "E", clearStrokes);
-  const [checkItem, checkLabel] = item("M5 12l4 4 10-10", "点検", "C", toggleChecks);
-  const [fullItem] = item("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", "全画面", "F", fullscreen);
-  menu.append(notesItem, laserItem, penItem, eraseItem, el("div", { height: "1px", margin: ".4em 0", background: "#dadce0" }), checkItem, ...(canFull ? [fullItem] : []));
-  const more = iconBtn("M12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm0 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm0 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z", true, "そのほかの操作", () => setMenu(!menuOpen));
-  more.removeAttribute("title"); // 開いたメニューに説明の吹き出しが重なる
-  more.setAttribute("aria-haspopup", "menu");
-  // ペンの間は Google と同じく、パネルにペン（今の色の帯つき）と消しゴムを出す。ペンを押すと色を選ぶ
-  const COLORS: [string, string][] = [["#ea4335", "赤"], ["#000000", "黒"], ["#4285f4", "青"], ["#34a853", "緑"]];
-  let penColor = COLORS[0]![0], palOpen = false;
-  const penBtn = iconBtn("M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", false, "ペンの色", () => setPalette(!palOpen));
-  const bar = el("span", { position: "absolute", left: u(11), right: u(11), bottom: u(5), height: u(3), borderRadius: u(1.5) });
-  penBtn.style.position = "relative";
-  penBtn.append(bar);
-  const eraseBtn = iconBtn("M4 20h16M7 16l9-9 4 4-7 7H9z", false, "書いた線を消す（E）", clearStrokes);
-  penBtn.style.display = eraseBtn.style.display = "none";
-  const palette = el("div", { display: "none", position: "absolute", bottom: u(56), padding: u(16), background: "#fff", borderRadius: u(12), boxShadow: "0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15)" });
-  const swatches = el("div", { display: "flex", gap: u(16), marginBottom: u(16) });
-  const marks = COLORS.map(([c, name]) => {
-    const b = el("button", { display: "flex", alignItems: "center", justifyContent: "center", width: u(32), height: u(32), padding: "0", border: "0", borderRadius: "50%", background: c, color: "#fff", cursor: "pointer" });
-    b.type = "button";
-    b.setAttribute("aria-label", `ペンの色: ${name}`);
-    const check = icon("M6 12l4 4 8-8", false);
-    Object.assign(check.style, { width: u(20), height: u(20) });
-    b.append(check);
-    b.addEventListener("click", () => { penColor = c; setPalette(false); });
-    swatches.append(b);
-    return { b, check, c };
-  });
-  const penOff = el("button", { display: "block", width: "100%", padding: `${u(6)} ${u(16)}`, border: "1px solid #c4c7c5", borderRadius: u(18), background: "transparent", color: "#0b57d0", font: `500 max(11px, ${u(14)}) system-ui, sans-serif`, cursor: "pointer", whiteSpace: "nowrap" }, "ペンを止める");
-  penOff.type = "button";
-  penOff.addEventListener("click", () => setMode("pen"));
-  palette.append(swatches, penOff);
-  function setPalette(open: boolean): void {
-    const restore = !open && palette.contains(document.activeElement);
-    if (open) { palette.style.left = `${penBtn.offsetLeft}px`; setMenu(false); }
-    palOpen = open;
-    for (const m of marks) { m.check.style.visibility = m.c === penColor ? "visible" : "hidden"; m.b.setAttribute("aria-pressed", String(m.c === penColor)); }
-    bar.style.background = penColor;
-    penBtn.setAttribute("aria-expanded", String(open));
-    sync();
-    if (open) marks.find((m) => m.c === penColor)!.b.focus();
-    else if (restore) (mode === "pen" ? penBtn : root).focus();
-  }
-  pill.append(iconBtn("M14.5 6.5 9 12l5.5 5.5", false, "前のページ（←）", () => show(page - 1)), num, iconBtn("M9.5 6.5 15 12l-5.5 5.5", false, "次のページ（→）", () => show(page + 1)), penBtn, eraseBtn, more);
+  draw();
+  const stage = refs.stage.current!, pages = refs.pages.current!, ink = refs.ink.current!, ui = refs.ui.current!, frame = pages.parentElement!;
 
-  // レーザーポインターとペン。ページの座標（viewBox）で描くので、窓の大きさが変わっても線がずれない。書いた線はページを替えると消す（Google と同じ）
-  const NS = "http://www.w3.org/2000/svg";
-  const ink = document.createElementNS(NS, "svg"), strokes = document.createElementNS(NS, "g"), laser = document.createElementNS(NS, "g");
-  Object.assign(ink.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", touchAction: "none" });
-  ink.setAttribute("preserveAspectRatio", "none");
-  const glow = document.createElementNS(NS, "circle"), dot = document.createElementNS(NS, "circle");
-  glow.setAttribute("fill", "rgba(234,67,53,.35)");
-  dot.setAttribute("fill", "#ea4335");
-  laser.append(glow, dot);
-  laser.style.display = "none";
-  ink.append(strokes, laser);
-  let W = 960, H = 540, mode: "" | "laser" | "pen" = "", line: SVGPolylineElement | null = null;
-  function clearStrokes(): void { line = null; strokes.replaceChildren(); }
-  const at = (e: PointerEvent): string => { const b = ink.getBoundingClientRect(); return `${((e.clientX - b.left) / b.width * W).toFixed(1)},${((e.clientY - b.top) / b.height * H).toFixed(1)}`; };
-  ink.addEventListener("pointerdown", (e) => {
-    if (mode !== "pen") return;
-    ink.setPointerCapture(e.pointerId);
-    line = document.createElementNS(NS, "polyline");
-    for (const [k, v] of Object.entries({ fill: "none", stroke: penColor, "stroke-width": String(W * 0.004), "stroke-linecap": "round", "stroke-linejoin": "round", points: at(e) })) line.setAttribute(k, v);
-    strokes.append(line);
-  });
-  ink.addEventListener("pointermove", (e) => {
-    if (mode === "laser") { laser.style.display = ""; laser.setAttribute("transform", `translate(${at(e).replace(",", " ")})`); }
-    else if (line) line.setAttribute("points", `${line.getAttribute("points")} ${at(e)}`);
-  });
-  ink.addEventListener("pointerup", () => { line = null; });
-  ink.addEventListener("pointercancel", () => { line = null; });
-  ink.addEventListener("pointerleave", () => { laser.style.display = "none"; });
+  function clearStrokes(): void { line = null; strokes = []; draw(); }
+  function setPalette(open: boolean): void {
+    const restore = !open && refs.palette.current!.contains(document.activeElement);
+    if (open) { paletteLeft = refs.pen.current!.offsetLeft; setMenu(false); }
+    palOpen = open;
+    draw();
+    if (open) refs.palette.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!.focus();
+    else if (restore) (mode === "pen" ? refs.pen.current! : root).focus();
+  }
+  function setMenu(open: boolean): void {
+    const restore = !open && refs.menu.current!.contains(document.activeElement);
+    if (open) { menuLeft = refs.more.current!.offsetLeft; setPalette(false); } // Google と同じく ⋮ の左端から上に開く
+    menuOpen = open;
+    draw();
+    if (open) refs.menu.current!.querySelector("button")!.focus();
+    else if (restore) refs.more.current!.focus();
+  }
   /** 同じものを選ぶと止める */
   function setMode(m: "laser" | "pen"): void {
-    const penFocused = document.activeElement === penBtn || document.activeElement === eraseBtn;
+    const penFocused = document.activeElement === refs.pen.current || document.activeElement === refs.erase.current;
     mode = mode === m ? "" : m;
     line = null;
-    ink.style.pointerEvents = mode ? "auto" : "none";
-    ink.style.cursor = mode === "laser" ? "none" : mode === "pen" ? "crosshair" : "";
-    laser.style.display = "none";
-    laserLabel.textContent = mode === "laser" ? "レーザーポインターを止める" : "レーザーポインター";
-    penLabel.textContent = mode === "pen" ? "ペンを止める" : "ペンで書く";
-    penBtn.style.display = eraseBtn.style.display = mode === "pen" ? "flex" : "none";
+    laser = null;
     setPalette(false);
     if (penFocused && mode !== "pen") root.focus();
   }
-  ui.append(pill, menu, palette);
 
-  let hover = false, focused = false, menuOpen = false;
-  const sync = (): void => {
-    const on = hover || focused || menuOpen || palOpen || mode === "pen"; // ペンの間は色と消しゴムを使うので出したままにする
-    ui.style.opacity = on ? "1" : "0";
-    ui.style.pointerEvents = on || mode === "laser" ? "auto" : "none"; // レーザー中はページを送らないので、隠れたパネルを叩いて停止メニューへ戻れるようにする
-    menu.style.display = menuOpen ? "block" : "none";
-    palette.style.display = palOpen ? "block" : "none";
-    more.setAttribute("aria-expanded", String(menuOpen));
-  };
-  function setMenu(open: boolean): void {
-    const restore = !open && menu.contains(document.activeElement);
-    if (open) { menu.style.left = `${more.offsetLeft}px`; setPalette(false); } // Google と同じく ⋮ の左端から上に開く
-    menuOpen = open;
-    sync();
-    if (open) notesItem.focus();
-    else if (restore) more.focus();
-  }
-  ui.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; sync(); } });
-  ui.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hover = false; sync(); } });
+  // レーザーポインターとペン。点はページの幅・高さに対する比で持つので、窓の大きさが変わっても線がずれない。書いた線はページを替えると消す（Google と同じ）
+  const at = (e: PointerEvent): PenPoint => { const b = ink.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; };
+  ink.addEventListener("pointerdown", (e) => {
+    if (mode !== "pen") return;
+    ink.setPointerCapture(e.pointerId);
+    line = { points: [at(e)], color: penColor };
+    strokes = [...strokes, line];
+    draw();
+  });
+  ink.addEventListener("pointermove", (e) => {
+    if (mode === "laser") laser = at(e);
+    else if (line) line.points.push(at(e));
+    else return;
+    draw();
+  });
+  ink.addEventListener("pointerup", () => { line = null; });
+  ink.addEventListener("pointercancel", () => { line = null; });
+  ink.addEventListener("pointerleave", () => { if (laser) { laser = null; draw(); } });
+
+  ui.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; draw(); } });
+  ui.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { hover = false; draw(); } });
   // 隠れたパネルはタッチを通すので pointerenter が来ない。マウスだけ位置からホバーを始める
   stage.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || ui.style.opacity !== "0") return;
+    if (e.pointerType !== "mouse" || shown()) return;
     const b = ui.getBoundingClientRect();
-    if (e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom) { hover = true; sync(); }
+    if (e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom) { hover = true; draw(); }
   });
   // レーザー中の隠れたパネルは、叩いても押さずに出すだけにする。中央の叩きは下の pointerup で出し入れする
-  ui.addEventListener("click", (e) => { if (ui.style.opacity === "0") { e.stopPropagation(); e.preventDefault(); hover = true; sync(); } }, true);
+  ui.addEventListener("click", (e) => { if (!shown()) { e.stopPropagation(); e.preventDefault(); hover = true; draw(); } }, true);
   stage.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !ui.contains(e.target as Node)) { hover = false; setMenu(false); setPalette(false); } });
   // マウスで押したボタンにもフォーカスは残るので、キーボードで動かしたフォーカス（:focus-visible）のときだけ見せる
-  ui.addEventListener("focusin", (e) => { focused = (e.target as Element).matches(":focus-visible"); sync(); });
-  ui.addEventListener("focusout", (e) => { focused = ui.contains(e.relatedTarget as Node | null); sync(); });
+  ui.addEventListener("focusin", (e) => { focused = (e.target as Element).matches(":focus-visible"); draw(); });
+  ui.addEventListener("focusout", (e) => { focused = ui.contains(e.relatedTarget as Node | null); draw(); });
   const onOutside = (e: PointerEvent): void => { if ((menuOpen || palOpen) && !ui.contains(e.target as Node)) { setMenu(false); setPalette(false); } };
   document.addEventListener("pointerdown", onOutside);
   // 左右に払うか、左右 30% を叩く・押すとページを送る。タッチで中央を叩くとパネルを出し入れする。縦長の画面ではページの上下の余白も叩けるよう、ページの外の stage で受ける。
-  // パネルの上、メニューを閉じる叩き、レーザー・ペンの間、2 本目の指では送らない。マウスで引くのは字を選ぶ操作なので払いにしない
-  stage.style.touchAction = "pan-y pinch-zoom"; // 横の払いをブラウザーのスクロールに取られない（取られると pointercancel になる）
+  // パネルの上、メニューを閉じる叩き、レーザー・ペンの間、2 本目の指では送らない。マウスで引くのは字を選ぶ操作なので払いにしない（横の払いをブラウザーのスクロールに取られないよう、stage の touch-action は viewer.css で pan-y にする）
   let touch: { id: number; x: number; y: number; moved: boolean; direction: number; samples: { x: number; t: number }[]; panel: boolean } | null = null, drag = 0;
   const pointers = new Set<number>();
   const interactive = (target: EventTarget | null): boolean => target instanceof Element && (ui.contains(target) || !!target.closest("a[href]"));
@@ -306,7 +211,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
     if (mode || interactive(e.target) || (e.pointerType === "mouse" && document.getSelection()?.isCollapsed === false)) return back(moved);
     if (e.pointerType !== "mouse" && width > 0 && Math.abs(dx) >= Math.max(40, width * 0.1) && projected * Math.sign(dx) >= width / 2 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1, moved);
     else if (tapped && (r < 0.3 || r > 0.7)) turn(r > 0.7 ? 1 : -1, moved);
-    else { back(moved); if (tapped && e.pointerType !== "mouse") { hover = !panel; sync(); } }
+    else { back(moved); if (tapped && e.pointerType !== "mouse") { hover = !panel; draw(); } }
   });
   // 払い・叩きで送るときは、前のページを押し出して次のページを横から入れる（瞬時に替わると、どちらへ送ったか分からない）。キーとボタンは Google の発表と同じく瞬時に替える
   let outgoing: HTMLDivElement | null = null, motions: Animation[] = [];
@@ -337,8 +242,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
       dropPeek();
       if (page === from || !old || !slide || slide === old) return back(dx);
       if (still()) return;
-      const leaving = el("div", { position: "absolute", inset: "0", pointerEvents: "none" });
-      leaving.inert = true; // 退出中のページのリンクへ Tab で入らない
+      const leaving = layer();
       leaving.append(old);
       slide.after(leaving);
       outgoing = leaving;
@@ -353,27 +257,20 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
     }
   }
 
-  pages.append(ink);
-  frame.append(pages);
-  stage.append(frame, ui, mark);
-  root.replaceChildren(stage, notes, checks);
-
-  let slide: SVGSVGElement | null = null, shown = "", settled = false, generation = 0, reported = "";
+  let slide: SVGSVGElement | null = null, shownSvg = "", settled = false, generation = 0, reported = "";
   function toSvg(text: string): SVGSVGElement {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml"); // innerHTML ではなく XML として読む（SVG の中の文字は escape 済み）
     const svg = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement;
     svg.setAttribute("width", "100%");
     svg.setAttribute("height", "100%");
-    Object.assign(svg.style, { display: "block", position: "absolute", top: "0", left: "0" }); // 隣に並べるページと同じ置き方にし、そのまま入れ替えられるようにする
-    svg.style.setProperty("text-spacing-trim", "space-all"); // Chrome の既定は続く約物（「）、」）を詰め、測った行の幅（webfonts.ts）からずれる
+    svg.classList.add("kumu-viewer-page"); // 隣に並べるページと同じ置き方にし、そのまま入れ替えられるようにする
     return svg;
   }
   function paintPeek(i: number): void {
     if (!slide) return;
     const r = renderer.renderPage(cur, i);
     if (!peek) {
-      peek = { i, side: i > page ? 100 : -100, r, svg: toSvg(r.svg), layer: el("div", { position: "absolute", inset: "0", pointerEvents: "none" }) };
-      peek.layer.inert = true; // SVG 自体の inert は効かないので、HTML の親でフォーカスも止める
+      peek = { i, side: i > page ? 100 : -100, r, svg: toSvg(r.svg), layer: layer() };
       peek.layer.append(peek.svg);
       slide.after(peek.layer);
     } else if (peek.r.svg !== r.svg) {
@@ -387,29 +284,24 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   /** 見ているページを描き（中身が同じなら SVG を差し替えない）、点検の欄を替える。描いて分かった指摘を返す */
   function paint(): { fonts: string[]; rendered: Diagnostic[] } {
     const n = renderer.pageCount(cur), ready = peek?.i === page ? peek : null, r = ready?.r ?? renderer.renderPage(cur, page);
-    if (r.svg !== shown) {
+    if (r.svg !== shownSvg) {
       const svg = ready?.svg ?? toSvg(r.svg);
       if (ready) { peek = null; ready.layer.remove(); svg.style.transform = svg.style.pointerEvents = ""; }
-      const vb = svg.viewBox.baseVal, ratio = vb && vb.width && vb.height ? vb.width / vb.height : 16 / 9;
-      Object.assign(frame.style, { aspectRatio: String(ratio), width: `min(100cqw, calc(100cqh * ${ratio}))` });
-      ui.style.setProperty("--u", `max(.4px, min(.06cqw, calc(.06cqh * ${ratio})))`); // 枠と同じ式でページの幅を出す（ui は枠の外にある）
+      const vb = svg.viewBox.baseVal;
+      ratio = vb && vb.width && vb.height ? vb.width / vb.height : 16 / 9;
       if (touch) svg.style.transform = `translateX(${drag}px)`;
       slide?.remove();
       pages.prepend(svg);
       slide = svg;
-      shown = r.svg;
+      shownSvg = r.svg;
       W = vb?.width || 960;
       H = vb?.height || 540;
-      ink.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      glow.setAttribute("r", String(W * 0.012));
-      dot.setAttribute("r", String(W * 0.006));
     }
     if (slide) slide.style.visibility = settled ? "" : "hidden"; // 同じ SVG の更新でも、新しい書体がそろうまで見せない
     if (settled && peek) paintPeek(peek.i);
-    num.value = String(page + 1);
-    num.title = `${page + 1} / ${n}`;
-    num.setAttribute("aria-label", `ページ番号（全 ${n} ページ）`);
-    notes.textContent = r.notes || "（ノートなし）";
+    count = n;
+    refs.num.current!.value = String(page + 1);
+    notes = r.notes || "（ノートなし）";
     const rendered: Diagnostic[] = r.warnings.map((m) => ({ rule: "layout/render-warning", layer: "layout", severity: "warn", page: page + 1, message: m }));
     list(rendered);
     return { fonts: r.fonts, rendered };
@@ -417,14 +309,15 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   function list(extra: Diagnostic[]): void {
     const ds = [...diagnostics.filter((d) => d.page === page + 1 || d.page === 0), ...extra]; // デッキ全体の指摘はどのページにも出す
     const sp = suppressed.filter((d) => d.page === page + 1 || d.page === 0);
-    checkLabel.textContent = sp.length ? `点検 ${ds.length}（抑制 ${sp.length}）` : `点検 ${ds.length}`;
+    checkLabel = sp.length ? `点検 ${ds.length}（抑制 ${sp.length}）` : `点検 ${ds.length}`;
     const lines = ds.map((d) => `${d.severity === "error" ? "要修正" : "要確認"} [${d.rule}] ${d.page ? "" : "デッキ: "}${d.message}${d.where ? `（${d.where}）` : ""}`);
     if (sp.length) {
       if (lines.length) lines.push("");
       lines.push(`-- 抑制 ${sp.length} 件 --`);
       for (const d of sp) lines.push(`抑制 [${d.rule}] ${d.page ? "" : "デッキ: "}${d.message}${d.where ? `（${d.where}）` : ""}（理由: ${d.reason}）`);
     }
-    checks.textContent = lines.join("\n") || "（指摘なし）";
+    checks = lines.join("\n") || "（指摘なし）";
+    draw();
   }
   function show(i: number, reset = false, swiping = false): void {
     if (!swiping) { letGo(); dropPeek(); }
@@ -449,8 +342,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
         text.set(key, (text.get(key) ?? "") + span.textContent);
       }
       const bad = missingFonts(used, document.fonts as unknown as Iterable<FontFace>, (font, key) => document.fonts.check(font, text.get(key) || " "));
-      mark.textContent = bad.length ? `書体がない: ${bad.join("、")}` : "";
-      mark.style.display = bad.length ? "block" : "none";
+      mark = bad.length ? `書体がない: ${bad.join("、")}` : "";
       const found = [...rendered, ...bad.map((f): Diagnostic => ({ rule: "layout/font-missing", layer: "layout", severity: "warn", page: at + 1, message: `書体 ${f} が使えない（代わりの書体で描いている。${reasons[f] ?? "ページの @font-face か Google Fonts に、この書体・太さがない"}）` }))];
       let worst: [number, string] = [0, ""];
       for (const t of Array.from(svg.querySelectorAll<SVGTextElement>("text[data-kumu-max]"))) {
@@ -471,18 +363,18 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   const onKey = (e: KeyboardEvent): void => {
     // 非アクティブな文書でフォーカスイベントが届かなくても、キー操作時の位置で表示を更新する
     focused = ui.contains(document.activeElement);
-    sync();
-    if (e.target === num || e.metaKey || e.ctrlKey || e.altKey) return; // ページ番号を打っている間と、ブラウザーのショートカット（⌘F など）は取らない
+    draw();
+    if (e.target === refs.num.current || e.metaKey || e.ctrlKey || e.altKey) return; // ページ番号を打っている間と、ブラウザーのショートカット（⌘F など）は取らない
     if (e.key === " " && e.target !== root) return; // ボタンの Space は、ページ送りにせず標準の押す動作を残す
     if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") show(page + 1);
     else if (e.key === "ArrowLeft" || e.key === "PageUp") show(page - 1);
     else if (e.key === "Home") show(0);
     else if (e.key === "End") show(Infinity);
     else if (canFull && (e.key === "f" || e.key === "F")) fullscreen();
-    else if (e.key === "n" || e.key === "N") toggleNotes();
+    else if (e.key === "n" || e.key === "N") { notesOpen = !notesOpen; draw(); }
     else if (e.key === "l" || e.key === "L") setMode(e.shiftKey ? "pen" : "laser"); // Shift+L がペン（Google と同じ）。Caps Lock の L は shiftKey がないのでレーザー
     else if (e.key === "e" || e.key === "E") clearStrokes();
-    else if (e.key === "c" || e.key === "C") toggleChecks();
+    else if (e.key === "c" || e.key === "C") { checksOpen = !checksOpen; draw(); }
     else if (e.key === "Escape" && (menuOpen || palOpen || mode)) { if (menuOpen || palOpen) { setMenu(false); setPalette(false); } else setMode(mode as "laser" | "pen"); }
     else return;
     e.preventDefault();
@@ -504,7 +396,12 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
       fonts = renderer.ready(cur).catch(() => ({})); show(page, true);
     },
     get page() { return page; },
-    destroy() { stopTurn(); generation++; document.fonts.removeEventListener("loadingdone", onFonts); root.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); document.removeEventListener("pointerdown", press, true); document.removeEventListener("pointerup", release); document.removeEventListener("pointercancel", release); window.removeEventListener("hashchange", onHash); root.replaceChildren(); },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      stopTurn(); generation++; document.fonts.removeEventListener("loadingdone", onFonts); root.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); document.removeEventListener("pointerdown", press, true); document.removeEventListener("pointerup", release); document.removeEventListener("pointercancel", release); window.removeEventListener("hashchange", onHash);
+      drawSlides(root, null); root.replaceChildren(); root.classList.remove("kumu-viewer");
+    },
   };
 }
 

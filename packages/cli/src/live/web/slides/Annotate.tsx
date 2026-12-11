@@ -1,6 +1,6 @@
 // 比較中の案を固定し、ページの座標のコメント（クリック）と線（ドラッグ）をまとめて Agent に送る。
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Button, SvgView } from "@kumu/ui";
+import { Button, PenLayer, SvgView } from "@kumu/ui";
 import type { Annotations, Point } from "../../../live-feedback.ts";
 import type { CompareItem } from "../../../variants.ts";
 
@@ -68,10 +68,9 @@ export function Annotate({ item, prompt, send, close }: { item: CompareItem; pro
           onPointerCancel={() => { const g = gesture.current; if (g?.drawing) setStrokes((s) => s.filter((_, i) => i !== g.index)); gesture.current = null; }}
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
           <SvgView svg={item.svg} />
-          <svg class="live-annotate-ink" viewBox={`0 0 ${w} ${h}`}>
-            {strokes.map((line, i) => <polyline key={i} points={line.map((p) => `${p.x * w},${p.y * h}`).join(" ")} />)}
+          <PenLayer class="live-annotate-ink" width={w} height={h} strokes={strokes.map((points) => ({ points }))}>
             {comments.map((p, i) => <g key={i}><circle cx={p.x * w} cy={p.y * h} r="10" /><text x={p.x * w} y={p.y * h + 4}>{i + 1}</text></g>)}
-          </svg>
+          </PenLayer>
         </div>
         <div ref={side} class="live-annotate-side">
           <strong>コメント</strong>

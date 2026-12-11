@@ -161,7 +161,8 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   };
   /** 原稿が変わったら、そのファイルを指す選択と案を外す（指した場所がずれているかもしれない）。関係のないファイルの保存では外さない */
   const onBuild = (): void => {
-    if (editorPages !== null && editorPages !== pageOrder()) {
+    const pages = editorPages === null ? null : pageOrder();
+    if (editorPages !== null && pages !== null && editorPages !== pages) {
       if (active) settle(active, "discarded");
       selection = null;
       editorPages = null;

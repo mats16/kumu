@@ -358,22 +358,31 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
         if (state.building) throw Error("生成中の表示が残った");
       }
       // 公開済みの案と、案をまだ持たない選択にも同じ対応確認がかかる
-      for (const proposal of [false, true]) for (const change of ["reorder", "remove", "unrelated"]) {
+      for (const proposal of [false, true]) for (const change of ["reorder", "remove", "unrelated", "unrelated-invalid", "target-invalid"]) {
         writeFileSync(file, original); writeFileSync(deck, deckText);
+        writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original);
         const live = slidesLive({ deckFile: deck, loadOpts: { copyright: "© Example" }, feedback: false });
         const app = new Hono(); live.routes(app, { port: 1, rebuild: async () => {}, sendState() {} });
         const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
         await send("selection", "PUT");
         entered = () => {}; gate = Promise.resolve();
         const made = proposal ? await (await send("proposals", "POST")).json() : null;
-        if (change !== "unrelated") changeDeck(change);
-        else writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original.replace("Live 検証", "無関係な本文の保存"));
+        if (change === "reorder" || change === "remove") changeDeck(change);
+        if (change === "unrelated") writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original.replace("Live 検証", "無関係な本文の保存"));
+        if (change === "unrelated-invalid") writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, "{");
+        if (change === "target-invalid") writeFileSync(file, "{");
         live.onBuild();
-        const state = live.state(), keep = change === "unrelated";
+        const state = live.state(), keep = change.startsWith("unrelated");
         if (!!state.selection !== keep || !!state.proposal !== (keep && proposal)) throw Error(JSON.stringify({ proposal, change, state }));
+        if (change === "unrelated-invalid") {
+          writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original); live.onBuild();
+          if (!live.state().selection || (proposal && live.state().proposal?.id !== made.id)) throw Error("修復後に無関係な選択・案が消えた");
+          changeDeck("reorder"); live.onBuild();
+          if (live.state().selection || live.state().proposal) throw Error("失敗後の並べ替えを見逃した");
+        }
         if (made) {
           const result = await (await app.request("http://localhost/api/slides/proposals/" + made.id)).json();
-          if (result.status !== (keep ? "pending" : "discarded")) throw Error("案の待受が解決しない");
+          if (result.status !== (keep && change !== "unrelated-invalid" ? "pending" : "discarded")) throw Error("案の待受が解決しない");
         }
       }
       console.log("ok");

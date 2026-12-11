@@ -71,22 +71,25 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   // 操作の部品（viewer-ui.tsx）の状態。変えたら draw で描き直す
   const refs: SlideRefs = { stage: createRef(), pages: createRef(), ink: createRef(), ui: createRef(), num: createRef(), more: createRef(), menu: createRef(), pen: createRef(), erase: createRef(), palette: createRef() };
   let count = 0, ratio: number | null = null, W = 960, H = 540, notesOpen = false, checksOpen = false, notes = "", checks = "", checkLabel = "点検 0", mark = "";
-  let hover = false, focused = false, menuOpen = false, palOpen = false, menuLeft = 0, paletteLeft = 0, mode: SlideMode = "", penColor = PEN_COLORS[0]![0];
+  let destroyed = false, hover = false, focused = false, menuOpen = false, palOpen = false, menuLeft = 0, paletteLeft = 0, mode: SlideMode = "", penColor = PEN_COLORS[0]![0];
   let strokes: PenStroke[] = [], line: PenStroke | null = null, laser: PenPoint | null = null;
   const shown = (): boolean => hover || focused || menuOpen || palOpen || mode === "pen"; // ペンの間は色と消しゴムを使うので出したままにする
-  const draw = (): void => drawSlides(root, {
-    refs, page, count, ratio, width: W, height: H,
-    shown: shown(), pass: shown() || mode === "laser", // レーザー中はページを送らないので、隠れたパネルを叩いて停止メニューへ戻れるようにする
-    menuOpen, palOpen, menuLeft, paletteLeft, mode, color: penColor, canFull, notesOpen, checksOpen, notes, checks, checkLabel, mark, strokes, laser,
-    show: (i) => show(i), setMenu, setPalette, setMode, setColor: (c) => { penColor = c; setPalette(false); }, clearStrokes,
-    toggleNotes: () => { notesOpen = !notesOpen; draw(); }, toggleChecks: () => { checksOpen = !checksOpen; draw(); }, fullscreen,
-    numKey: (e) => {
-      const num = e.currentTarget as HTMLInputElement;
-      if (e.key === "Enter") { const k = Number(num.value); if (Number.isInteger(k) && k >= 1) show(k - 1); else num.value = String(page + 1); num.select(); }
-      else if (e.key === "Escape") { num.value = String(page + 1); root.focus(); }
-    },
-    numBlur: () => { refs.num.current!.value = String(page + 1); },
-  });
+  const draw = (): void => {
+    if (destroyed) return; // 破棄で発生する focusout から Preact のアンマウントへ再入しない
+    drawSlides(root, {
+      refs, page, count, ratio, width: W, height: H,
+      shown: shown(), pass: shown() || mode === "laser", // レーザー中はページを送らないので、隠れたパネルを叩いて停止メニューへ戻れるようにする
+      menuOpen, palOpen, menuLeft, paletteLeft, mode, color: penColor, canFull, notesOpen, checksOpen, notes, checks, checkLabel, mark, strokes, laser,
+      show: (i) => show(i), setMenu, setPalette, setMode, setColor: (c) => { penColor = c; setPalette(false); }, clearStrokes,
+      toggleNotes: () => { notesOpen = !notesOpen; draw(); }, toggleChecks: () => { checksOpen = !checksOpen; draw(); }, fullscreen,
+      numKey: (e) => {
+        const num = e.currentTarget as HTMLInputElement;
+        if (e.key === "Enter") { const k = Number(num.value); if (Number.isInteger(k) && k >= 1) show(k - 1); else num.value = String(page + 1); num.select(); }
+        else if (e.key === "Escape") { num.value = String(page + 1); root.focus(); }
+      },
+      numBlur: () => { refs.num.current!.value = String(page + 1); },
+    });
+  };
   draw();
   const stage = refs.stage.current!, pages = refs.pages.current!, ink = refs.ink.current!, ui = refs.ui.current!, frame = pages.parentElement!;
 
@@ -394,6 +397,8 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
     },
     get page() { return page; },
     destroy() {
+      if (destroyed) return;
+      destroyed = true;
       stopTurn(); generation++; document.fonts.removeEventListener("loadingdone", onFonts); root.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); document.removeEventListener("pointerdown", press, true); document.removeEventListener("pointerup", release); document.removeEventListener("pointercancel", release); window.removeEventListener("hashchange", onHash);
       drawSlides(root, null); root.replaceChildren(); root.classList.remove("kumu-viewer");
     },

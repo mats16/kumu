@@ -539,7 +539,6 @@ test.skipIf(!existsSync(CHROME))("点検パネルは抑制した指摘の件数�
   });
 }, 60_000);
 
-
 test.skipIf(!existsSync(CHROME))("連続するページ送り・更新・破棄は前のアニメーションを残さない", async () => {
   await inBrowser(async (mount) => {
     document.body.style.height = "540px";
@@ -698,3 +697,37 @@ test.skipIf(!existsSync(CHROME))("update で同じ参照の画像の中身が替
     viewer.destroy();
   });
 }, 60_000);
+
+test.skipIf(!existsSync(CHROME))("操作部品にフォーカスしたまま破棄しても同じ root に再マウントできる", async () => {
+  await inBrowser(async (mount) => {
+    const root = document.getElementById("root")!, deck = ({ format: "kumu-scene/1", pages: [{}, {}] } as never);
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const key = (value: string, shiftKey = false) => root.dispatchEvent(new KeyboardEvent("keydown", { key: value, shiftKey, bubbles: true }));
+    const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
+    for (const target of ["button", "input", "menu", "palette"]) {
+      let ready!: () => void;
+      const viewer = mount(root, { deck }, { start: 0, renderer: {
+        ready: () => new Promise((resolve) => { ready = () => resolve({}); }), pageCount: () => 2,
+        renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="page${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
+      } });
+      if (target === "menu") { const more = root.querySelector<HTMLButtonElement>("[aria-haspopup=menu]")!; more.focus(); more.click(); }
+      else if (target === "palette") { key("L", true); root.querySelector<HTMLButtonElement>(".kumu-viewer-pen")!.click(); }
+      const selector = target === "menu" ? '[role="menu"] button' : target === "palette" ? '[aria-pressed="true"]' : target;
+      const control = root.querySelector<HTMLElement>(selector)!;
+      control.focus();
+      check(document.activeElement === control, `${target}: 破棄前にフォーカスする`);
+      viewer.destroy();
+      check(root.childElementCount === 0, `${target}: 破棄で空にする`);
+      const next = mount(root, { deck }, { start: 0, renderer: {
+        ready: async () => ({}), pageCount: () => 2,
+        renderPage: (_d, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" id="next${i}" viewBox="0 0 960 540"/>`, notes: "", fonts: [], warnings: [] }),
+      } });
+      viewer.destroy(); // 古いインスタンスの再破棄も新しい表示に触れない
+      ready(); await tick();
+      check(!!root.querySelector("#next0") && !!root.querySelector("[aria-haspopup=menu]"), `${target}: 古い書体の完了後もページと操作部品を戻す`);
+      next.next();
+      check(!!root.querySelector("#next1"), `${target}: 再マウント後に操作できる`);
+      root.focus(); next.destroy();
+    }
+  });
+});

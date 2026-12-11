@@ -3,6 +3,7 @@
 // 要素を選ぶと案を出し、中央のページで見比べてソースに反映（Accept）・元に戻す（Undo）・Agent への指示ができる。
 import type { SceneDeck, SceneDiagnostic } from "@kumu/core/scene";
 import { createRenderer } from "@kumu/slides-render/renderer";
+import { loadWebFonts } from "@kumu/slides-render/webfonts";
 import { addTargetHighlight, btn, el, lintBadge, parseSvg, type CompareData, type CompareItem } from "./compare-ui.ts";
 import { mountAnnotations } from "./live-annotations.ts";
 import type { Annotations } from "./live-feedback.ts";
@@ -18,27 +19,23 @@ type InspectResponse = {
   baseHash: string;
   element: unknown;
   ancestors: Ancestor[];
+  elements: string[];
 };
-type FontPayload = { family: string; weight: number; woff2: string };
-type VariantsResponse = CompareData & { baseHash: string; fonts?: FontPayload[]; proposalId?: string };
+type VariantsResponse = CompareData & { baseHash: string; proposalId?: string };
 type LiveState = { canUndo: boolean; undoId?: string; undoFile?: string; proposalId?: string; feedback?: { id: string; status: string }[] };
 
-const loadedFonts = new Set<string>();
-/** 案の書体は案の字だけのサブセットなので、unicode-range をその字に限る（同じ書体名のページの書体の字を欠けさせない） */
-async function loadDynamicFonts(fonts: FontPayload[] | undefined, svgs: string[]): Promise<void> {
-  if (!fonts?.length || typeof FontFace === "undefined") return;
-  const chars = new Set(["●", ...svgs.flatMap((svg) => [...(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.textContent ?? "")])]);
-  const unicodeRange = [...chars].map((c) => `U+${c.codePointAt(0)!.toString(16)}`).join(",");
-  await Promise.all(fonts.map(async (f) => {
-    const key = `${f.family}:${f.weight}:${f.woff2}`;
-    if (loadedFonts.has(key)) return;
-    try {
-      const face = new FontFace(f.family, `url(data:font/woff2;base64,${f.woff2}) format('woff2')`, { weight: String(f.weight), unicodeRange });
-      const loaded = await face.load();
-      (document.fonts as unknown as { add(face: FontFace): void }).add(loaded);
-      loadedFonts.add(key);
-    } catch { /* 書体追加失敗時は既存書体で継続 */ }
-  }));
+/** 案の書体も、ページと同じく Google Fonts から読む（案で初めて使う書体・字もそろえてから見せる） */
+async function loadVariantFonts(svgs: string[]): Promise<void> {
+  const need = new Map<string, Set<string>>();
+  for (const svg of svgs) {
+    for (const span of Array.from(new DOMParser().parseFromString(svg, "image/svg+xml").querySelectorAll("tspan[font-family]"))) {
+      const key = `${span.getAttribute("font-family")!.replace(/^["']|["']$/g, "")}:${span.getAttribute("font-weight") ?? "400"}`;
+      const chars = need.get(key) ?? new Set<string>();
+      for (const c of span.textContent ?? "") chars.add(c);
+      need.set(key, chars);
+    }
+  }
+  await loadWebFonts(need).catch(() => {}); // 取れない書体はブラウザーの代わりの書体で描く
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -85,17 +82,19 @@ function boot(): void {
   if (!viewerRoot || !dataNode) return;
   const data = JSON.parse(dataNode.textContent!) as { deck: SceneDeck; images: Record<string, string>; diagnostics: SceneDiagnostic[] };
   const deck = data.deck, count = deck.pages.length, ratio = `${deck.pageSize.w} / ${deck.pageSize.h}`;
-  // ビューアーと同じく、書体は index.html の @font-face だけを使う
-  const renderer = createRenderer({ resolveImage: (u) => data.images[u] ?? null, webFonts: false });
+  // ビューアーと同じく、書体は Google Fonts から読む（live の index.html は書体を埋め込まない）
+  const renderer = createRenderer({ resolveImage: (u) => data.images[u] ?? null });
   viewerRoot.style.display = "none";
 
   let page = Math.max(0, Math.min(count - 1, hashPage()));
   let inspect: InspectResponse | null = null;
   let proposal: VariantsResponse | null = null;
-  let pendingProposal: VariantsResponse | null = null;
+  let pendingProposal: { proposalId?: string } | null = null;
   let selectionUpdates = Promise.resolve();
   let active = 0;
   let loading = false;
+  // 案を待つ間も、選んだ要素の枠と名前を見せる
+  let picked: { file: string; pointer: string; page: number } | null = null;
   let highlight = true;
   let detailsOpen = false;
   let showing = false;
@@ -118,18 +117,49 @@ function boot(): void {
   const undoBtn = btn("元に戻す (Undo)", () => void runUndo(undoId));
   undoBtn.style.display = "none";
   let undoId: string | undefined;
-  const showBtn = btn("▶ スライドショー", () => startShow(), true);
-  showBtn.title = "スライドショーを開始（⌘/Ctrl + Enter）。Esc で編集画面に戻る";
+  // Google スライドと同じく、ボタンの右の ▾ に開始の仕方を並べる。既定はウィンドウの中、全画面はメニューから
+  const showBtn = btn("▶ スライドショー", () => startShow(false), true);
+  showBtn.title = "ウィンドウの中でスライドショーを開始（⌘/Ctrl + Enter）。Esc で編集画面に戻る";
+  const showMore = btn("▾", () => setShowMenu(showMenu.style.display === "none"), true);
+  showMore.setAttribute("aria-label", "スライドショーの開始の仕方");
+  showMore.setAttribute("aria-haspopup", "menu");
+  Object.assign(showBtn.style, { borderRadius: "9px 0 0 9px" });
+  Object.assign(showMore.style, { borderRadius: "0 9px 9px 0", borderLeft: "1px solid #b89a52", padding: "9px 10px" });
+  const showMenu = el("div", { display: "none", position: "absolute", right: "0", top: "calc(100% + 6px)", zIndex: "20", minWidth: "340px", padding: "6px 0", background: "#2a2c30", border: "1px solid #ffffff14", borderRadius: "10px", boxShadow: "0 12px 32px #0006" });
+  showMenu.setAttribute("role", "menu");
+  const showItem = (title: string, detail: string, key: string, full: boolean): HTMLButtonElement => {
+    const b = el("button", { display: "flex", alignItems: "flex-start", gap: "12px", width: "100%", padding: "10px 16px", border: "0", background: "transparent", color: "#f1f1ec", font: "inherit", textAlign: "left", cursor: "pointer" });
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    const text = el("div", { flex: "1" });
+    text.append(el("div", { fontSize: "13px" }, title), el("div", { fontSize: "11px", color: "#a3a69f", marginTop: "2px" }, detail));
+    b.append(text, el("span", { fontSize: "11px", color: "#a3a69f", whiteSpace: "nowrap", paddingTop: "2px" }, key));
+    b.addEventListener("click", () => { setShowMenu(false); startShow(full); });
+    b.addEventListener("pointerenter", () => { b.style.background = "#ffffff10"; });
+    b.addEventListener("pointerleave", () => { b.style.background = "transparent"; });
+    return b;
+  };
+  showMenu.append(
+    showItem("ウィンドウの中で開始", "編集画面の代わりにスライドを表示する", "⌘/Ctrl+Enter", false),
+    showItem("全画面で開始", "画面全体にスライドを表示する（Esc で戻る）", "", true),
+  );
+  function setShowMenu(open: boolean): void {
+    showMenu.style.display = open ? "block" : "none";
+    showMore.setAttribute("aria-expanded", String(open));
+  }
+  document.addEventListener("pointerdown", (e) => { if (!showGroup.contains(e.target as Node)) setShowMenu(false); });
+  const showGroup = el("div", { position: "relative", display: "flex" });
+  showGroup.append(showBtn, showMore, showMenu);
   top.append(
     el("span", { fontSize: "10px", color: "#d9bd82", letterSpacing: "1.6px", fontWeight: "700", whiteSpace: "nowrap" }, "KUMU / LIVE"),
     el("strong", { fontSize: "13px", color: "#f1f1ec", fontWeight: "500", flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, deck.title),
-    undoBtn, showBtn,
+    undoBtn, showGroup,
   );
 
   const rail = el("nav", { overflowY: "auto", padding: "14px 12px 14px 6px", background: "#1b1c1f", display: "flex", flexDirection: "column", gap: "12px" });
   rail.setAttribute("aria-label", "ページの一覧");
   const thumbs = deck.pages.map((_, i) => {
-    const b = el("button", { display: "flex", gap: "6px", alignItems: "flex-start", padding: "0", border: "0", background: "transparent", color: "#8d918c", cursor: "pointer", font: "inherit", textAlign: "left", flex: "none" });
+    const b = el("button", { display: "flex", gap: "6px", alignItems: "flex-start", padding: "0", border: "0", background: "transparent", color: "#8d918c", cursor: "pointer", font: "inherit", textAlign: "left", flex: "none", outline: "none" }); // フォーカスは表示中のページの金の枠で見せる（go がフォーカスを移す）
     b.type = "button";
     b.setAttribute("aria-label", `ページ ${i + 1}`);
     const frame = el("div", { position: "relative", flex: "1", aspectRatio: ratio, background: "#fff", borderRadius: "3px", overflow: "hidden", outline: "2px solid transparent", outlineOffset: "2px" });
@@ -200,7 +230,9 @@ function boot(): void {
     slide?.remove();
     canvas.prepend(svg);
     slide = svg;
-    const target = proposal ?? inspect;
+    boxes = null;
+    loadElements();
+    const target = proposal ?? inspect ?? picked;
     if (highlight && target && target.page === page + 1) addTargetHighlight(svg, target.pointer, target.file);
     hoverBox.style.display = "none";
     canvas.style.cursor = item && active > 0 ? "default" : "pointer";
@@ -221,6 +253,8 @@ function boot(): void {
     history.replaceState(null, "", `#p${page + 1}`);
     renderStage();
     thumbs[page]!.b.scrollIntoView({ block: "nearest" });
+    // 一覧にフォーカスがあれば表示中のページへ移す（前のページに枠が残らない）
+    if (thumbs.some((t) => t.b === document.activeElement)) thumbs[page]!.b.focus({ preventScroll: true });
     renderSide();
   }
 
@@ -231,11 +265,63 @@ function boot(): void {
     const file = node.getAttribute("data-kumu-file") || slide.getAttribute("data-kumu-file") || "";
     return file ? { file, pointer: node.getAttribute("data-kumu-path") ?? "", root: node === slide } : null;
   }
+  // グラフの棒などのデータの行にも場所が付くので、ファイルの要素（type を持つオブジェクト）の場所を聞いておき、指した所をいちばん近い要素に上げる
+  const elementsOf = new Map<string, Set<string> | undefined>();
+  type Box = { file: string; pointer: string; x0: number; y0: number; x1: number; y1: number };
+  let boxes: Box[] | null = null;
+  function loadElements(): void {
+    if (!slide) return;
+    const files = new Set([slide.getAttribute("data-kumu-file") ?? "", ...Array.from(slide.querySelectorAll("[data-kumu-file]"), (n) => n.getAttribute("data-kumu-file") ?? "")]);
+    for (const file of files) {
+      if (!file || elementsOf.has(file)) continue;
+      elementsOf.set(file, undefined);
+      void api<InspectResponse>(`/api/live/inspect?file=${encodeURIComponent(file)}&pointer=&page=${page + 1}`)
+        .then((r) => { elementsOf.set(file, new Set(r.elements)); boxes = null; }, () => { if (!elementsOf.get(file)) elementsOf.delete(file); });
+    }
+  }
+  function snap(file: string, pointer: string): string {
+    const set = elementsOf.get(file);
+    if (!set) return pointer;
+    for (let p = pointer; ; p = p.slice(0, p.lastIndexOf("/"))) {
+      if (set.has(p) || !p) return p;
+    }
+  }
+  /** 要素ごとの枠（ページの幅・高さに対する割合。窓の大きさが変わっても使える） */
+  function elementBoxes(): Box[] {
+    if (boxes || !slide) return boxes ?? [];
+    const c = canvas.getBoundingClientRect(), root = slide.getAttribute("data-kumu-file") ?? "", seen = new Set<string>();
+    boxes = [];
+    for (const n of Array.from(slide.querySelectorAll("[data-kumu-path]"))) {
+      const file = n.getAttribute("data-kumu-file") || root, set = elementsOf.get(file);
+      if (!set) continue;
+      // row のように自分の図形を持たない要素も、すき間で選べるよう候補に入れる
+      for (let pointer = snap(file, n.getAttribute("data-kumu-path") ?? ""); ; pointer = pointer.slice(0, pointer.lastIndexOf("/"))) {
+        if (set.has(pointer) && !seen.has(`${file}#${pointer}`)) {
+          seen.add(`${file}#${pointer}`);
+          const r = unionClientRect(slide, pointer, file);
+          if (r) boxes.push({ file, pointer, x0: (r.left - c.left) / c.width, y0: (r.top - c.top) / c.height, x1: (r.right - c.left) / c.width, y1: (r.bottom - c.top) / c.height });
+        }
+        if (!pointer) break;
+      }
+    }
+    return boxes;
+  }
   // 案を見ている間は、その案の中の要素を選ばせない（選んだ所がソースにない）
   const pickable = (): boolean => !(shownItem() && active > 0);
+  /** 図形の上なら、その図形のいちばん近い要素。図形のないすき間なら、その点を含むいちばん小さい要素。どちらもなければページ */
+  function pick(e: MouseEvent): { file: string; pointer: string; root: boolean } | null {
+    if (!pickable()) return null;
+    const hit = hitTarget(e.target);
+    if (hit && !hit.root) return { ...hit, pointer: snap(hit.file, hit.pointer) };
+    const c = canvas.getBoundingClientRect(), x = (e.clientX - c.left) / c.width, y = (e.clientY - c.top) / c.height;
+    const area = (b: Box): number => (b.x1 - b.x0) * (b.y1 - b.y0);
+    let best: Box | undefined;
+    for (const b of elementBoxes()) if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && (!best || area(b) < area(best))) best = b;
+    return best ? { file: best.file, pointer: best.pointer, root: false } : hit;
+  }
   canvas.addEventListener("pointermove", (e) => {
-    const hit = pickable() ? hitTarget(e.target) : null;
-    const rect = hit && !hit.root && slide ? unionClientRect(slide, hit.pointer, hit.file) : null;
+    const hit = pick(e);
+    const rect = hit && elementsOf.get(hit.file) && !hit.root && slide ? unionClientRect(slide, hit.pointer, hit.file) : null;
     if (!hit || !rect) { hoverBox.style.display = "none"; return; }
     const c = canvas.getBoundingClientRect();
     Object.assign(hoverBox.style, { display: "block", left: `${rect.left - c.left}px`, top: `${rect.top - c.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
@@ -243,7 +329,7 @@ function boot(): void {
   });
   canvas.addEventListener("pointerleave", () => { hoverBox.style.display = "none"; });
   canvas.addEventListener("click", (e) => {
-    const hit = pickable() ? hitTarget(e.target) : null;
+    const hit = pick(e);
     if (hit) void openTarget(hit.file, hit.pointer, page + 1);
   });
 
@@ -263,30 +349,89 @@ function boot(): void {
   let cards: HTMLButtonElement[] = [];
   const actions = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
 
-  const heading = (text: string): HTMLElement => el("div", { fontSize: "10px", color: "#a3a69f", letterSpacing: "1.2px", fontWeight: "700" }, text);
+  const icon = (d: string, size: number): SVGSVGElement => {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    Object.assign(svg.style, { width: `${size}px`, height: `${size}px`, flex: "none" });
+    for (const [k, v] of Object.entries({ d, fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })) path.setAttribute(k, v);
+    svg.append(path);
+    return svg;
+  };
+  // Google スライドの右の欄と同じく、アイコン・名前・閉じるボタンを 1 行に並べ、下を線で区切る
+  const panelHead = (d: string, title: string, onClose?: () => void): HTMLElement => {
+    const head = el("div", { display: "flex", alignItems: "center", gap: "10px", margin: "-16px -16px 0", padding: "12px 10px 12px 16px", borderBottom: "1px solid #ffffff14", minHeight: "36px" });
+    const mark = icon(d, 22);
+    mark.style.color = "#e8b84a";
+    head.append(mark, el("div", { flex: "1", minWidth: "0", fontSize: "16px", fontWeight: "500", color: "#f1f1ec", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, title));
+    if (onClose) {
+      const x = el("button", { display: "flex", alignItems: "center", justifyContent: "center", width: "36px", height: "36px", padding: "0", border: "0", borderRadius: "18px", background: "transparent", color: "#c9ccc6", cursor: "pointer" });
+      x.type = "button";
+      x.title = "閉じる (Esc)";
+      x.setAttribute("aria-label", "閉じる (Esc)");
+      x.append(icon("M6 6l12 12M18 6L6 18", 20));
+      x.addEventListener("click", onClose);
+      x.addEventListener("pointerenter", () => { x.style.background = "#ffffff12"; });
+      x.addEventListener("pointerleave", () => { x.style.background = "transparent"; });
+      head.append(x);
+    }
+    return head;
+  };
+  const section = (text: string, hint?: string): HTMLElement => {
+    const h = el("div", { display: "flex", alignItems: "baseline", gap: "8px", flexWrap: "wrap", marginTop: "4px" });
+    h.append(el("div", { fontSize: "13px", fontWeight: "500", color: "#e5e7eb" }, text));
+    if (hint) h.append(el("span", { fontSize: "11px", color: "#8d918c" }, hint));
+    return h;
+  };
+  function spinner(text: string): HTMLElement {
+    const box = el("div", { display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", minHeight: "120px", borderRadius: "9px", border: "1px dashed #ffffff1f", color: "#a3a69f", fontSize: "12px" });
+    box.setAttribute("role", "status");
+    const ring = el("span", { width: "16px", height: "16px", borderRadius: "50%", border: "2px solid #ffffff26", borderTopColor: "#e8b84a", boxSizing: "border-box", flex: "none" });
+    // CSP で @keyframes を書けないので、Web Animations で回す
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) ring.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 800, iterations: Infinity });
+    box.append(ring, el("span", {}, text));
+    return box;
+  }
+  /** 点検の結果を案の画像の右上に重ねる（案の名前に行を空ける）。指摘がなければチェックの印だけ */
+  function lintMark(item: CompareItem, isOriginal: boolean): HTMLElement {
+    const badge = lintBadge(item, isOriginal);
+    const corner = { position: "absolute", top: "4px", right: "4px", boxShadow: "0 1px 3px #0006" };
+    if (item.errors || item.warnings) {
+      Object.assign(badge.style, corner, { fontSize: "10px", padding: "1px 6px", borderRadius: "5px" });
+      return badge;
+    }
+    const ok = el("span", { ...corner, display: "flex", alignItems: "center", justifyContent: "center", width: "18px", height: "18px", borderRadius: "50%", background: "#188038", color: "#fff" });
+    ok.title = badge.textContent ?? "";
+    ok.setAttribute("aria-label", ok.title);
+    const check = icon("M5 12l4 4 10-10", 12);
+    check.querySelector("path")!.setAttribute("stroke-width", "3");
+    ok.append(check);
+    return ok;
+  }
+  const PAGE_ICON = "M7 3h7l5 5v13H7zM14 3v5h5", ELEMENT_ICON = "M4 4l7 17 2.5-7.5L21 11z";
   function renderSide(): void {
     side.replaceChildren();
     cards = [];
-    if (loading) { side.append(el("div", { color: "#a3a69f" }, "案を用意しています…")); return; }
-    const selected = currentProposal();
-    const target = selected ?? (inspect?.page === page + 1 ? inspect : null);
-    if (!target) {
+    const selected = loading ? null : currentProposal();
+    const shown = selected ?? (inspect?.page === page + 1 ? inspect : null);
+    // 案を待つ間も、名前・コピー・パンくずは同じ形で先に出し、案の場所だけを読み込み中にする
+    const name = shown?.target ?? (loading ? inspect?.target ?? (picked && `${picked.file.split(/[\\/]/).pop()}#${picked.pointer}`) : null);
+    if (!name) {
       const ds = data.diagnostics.filter((d) => d.page === page + 1 || d.page === 0);
       side.append(
-        heading(`ページ ${page + 1} / ${count}`),
+        panelHead(PAGE_ICON, `ページ ${page + 1} / ${count}`),
         el("div", { color: "#a3a69f", fontSize: "12px" }, "ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映したり、Agent に指示を送ったりできます。"),
-        heading(`点検 ${ds.length}`),
+        section(`点検 ${ds.length}`),
         el("pre", { margin: "0", fontSize: "11px", color: "#cbd5e1", whiteSpace: "pre-wrap" }, ds.map(diagnosticLine).join("\n") || "指摘なし"),
       );
       return;
     }
     const head = el("div", { display: "flex", alignItems: "center", gap: "8px" });
-    const code = el("code", { flex: "1", minWidth: "0", color: "#d4d6d0", fontSize: "11px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, target.target);
-    code.title = target.target;
-    const copy = btn("コピー", () => void navigator.clipboard?.writeText(target.target).then(() => showToast(`コピー: ${target.target}`), () => showToast(target.target)));
-    const close = btn("閉じる (Esc)", closeSelection);
-    head.append(code, copy, close);
-    side.append(heading(selected?.title ?? "選択中の要素"), head);
+    const code = el("code", { flex: "1", minWidth: "0", color: "#d4d6d0", fontSize: "11px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, name);
+    code.title = name;
+    const copy = btn("コピー", () => void navigator.clipboard?.writeText(name).then(() => showToast(`コピー: ${name}`), () => showToast(name)));
+    head.append(code, copy);
+    side.append(panelHead(ELEMENT_ICON, selected?.title ?? "選択中の要素", closeSelection), head);
     const info = inspect;
     if (info?.ancestors.length) {
       const scope = el("div", { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" });
@@ -299,25 +444,27 @@ function boot(): void {
       });
       side.append(scope);
     }
+    if (loading) {
+      side.append(section("案"), spinner("代替案を用意しています…"));
+      return;
+    }
     if (!selected) {
-      side.append(el("div", { color: "#fca5a5", fontSize: "12px" }, inspect?.reason ?? "この要素は編集できない"));
+      side.append(section("案"), el("div", { color: "#fca5a5", fontSize: "12px" }, inspect?.reason ?? "この要素は編集できない"));
       return;
     }
     const grid = el("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" });
     cards = items().map((item, idx) => {
-      const card = el("button", { display: "flex", flexDirection: "column", gap: "6px", padding: "6px", borderRadius: "9px", border: "2px solid #2e333c", background: "#1d2026", color: "#e5e7eb", cursor: "pointer", textAlign: "left", font: "inherit", minWidth: "0" });
+      const card = el("button", { display: "flex", flexDirection: "column", gap: "6px", padding: "6px", borderRadius: "9px", border: "2px solid #2e333c", background: "#1d2026", color: "#e5e7eb", cursor: "pointer", textAlign: "left", font: "inherit", minWidth: "0", outline: "none" }); // フォーカスは金の枠で見せる
       card.type = "button";
       card.title = item.description || item.label;
-      const thumb = el("div", { width: "100%", aspectRatio: ratio, background: "#fff", borderRadius: "3px", overflow: "hidden" });
-      thumb.append(parseSvg(item.svg));
-      const meta = el("div", { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "4px", minWidth: "0" });
-      meta.append(el("span", { fontSize: "11px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, `${idx} ${idx === 0 ? "元の状態" : item.label}`), lintBadge(item, idx === 0));
-      card.append(thumb, meta);
+      const thumb = el("div", { position: "relative", width: "100%", aspectRatio: ratio, background: "#fff", borderRadius: "3px", overflow: "hidden" });
+      thumb.append(parseSvg(item.svg), lintMark(item, idx === 0));
+      card.append(thumb, el("span", { fontSize: "11px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, `${idx} ${idx === 0 ? "元の状態" : item.label}`));
       card.addEventListener("click", () => select(idx));
       grid.append(card);
       return card;
     });
-    side.append(heading(`案 ${selected.variants.length}（0〜9・[ ] で切り替え、H で選択範囲）`), grid);
+    side.append(section(`案 ${selected.variants.length}`, "0〜9・[ ] で切り替え、H で選択範囲"), grid);
     if (selected.rejected?.length) {
       const box = el("div", { padding: "8px 10px", borderRadius: "8px", background: "#2a1b1b", border: "1px solid #7f1d1d", fontSize: "11px", color: "#fecaca" });
       box.append(el("div", { fontWeight: "600", color: "#fca5a5" }, `組めないため除いた案 ${selected.rejected.length}`));
@@ -326,11 +473,12 @@ function boot(): void {
     }
     const send = el("div", { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" });
     send.append(sendNote, feedbackStatus);
-    side.append(actions, heading("Agent への指示"), note, send);
+    side.append(actions, section("Agent への指示"), note, send);
     renderActions();
   }
   function renderActions(): void {
     cards.forEach((c, i) => { c.style.borderColor = i === active ? "#d8bd78" : "#2e333c"; c.setAttribute("aria-pressed", String(i === active)); });
+    if (cards.some((c) => c === document.activeElement)) cards[active]?.focus({ preventScroll: true });
     actions.replaceChildren();
     const item = items()[active];
     if (!item) return;
@@ -341,8 +489,8 @@ function boot(): void {
     if (detailsOpen) {
       const pre = (text: string, color: string) => el("pre", { margin: "0", fontSize: "11px", color, whiteSpace: "pre-wrap", maxHeight: "200px", overflow: "auto", background: "#17191b", borderRadius: "6px", padding: "8px" }, text);
       actions.append(
-        heading(`この案の lint ${item.diagnostics.length}`), pre(item.diagnostics.map(diagnosticLine).join("\n") || "指摘なし", "#cbd5e1"),
-        heading(active === 0 ? "現在の JSON" : `置き換え後の JSON（${item.id}）`), pre(JSON.stringify(item.value, null, 2), "#93c5fd"),
+        section(`この案の lint ${item.diagnostics.length}`), pre(item.diagnostics.map(diagnosticLine).join("\n") || "指摘なし", "#cbd5e1"),
+        section(active === 0 ? "現在の JSON" : `置き換え後の JSON（${item.id}）`), pre(JSON.stringify(item.value, null, 2), "#93c5fd"),
       );
     }
   }
@@ -354,7 +502,7 @@ function boot(): void {
   }
 
   // ---- 選択・案・反映・指示 ----
-  function discardProposal(res: VariantsResponse | null): void {
+  function discardProposal(res: { proposalId?: string } | null): void {
     if (res?.proposalId) void api(`/api/live/proposals/${encodeURIComponent(res.proposalId)}`, { method: "DELETE" }).catch(() => {});
   }
   // 選択の保存・案の作成・選択解除は、応答の速さでサーバーの状態が逆転しないよう直列にする
@@ -366,7 +514,7 @@ function boot(): void {
   function clearProposal(): void {
     discardProposal(proposal);
     discardProposal(pendingProposal);
-    inspect = proposal = pendingProposal = null;
+    inspect = proposal = pendingProposal = picked = null;
     note.value = "";
   }
   function closeSelection(): void {
@@ -381,7 +529,7 @@ function boot(): void {
     if (mine !== ticket) return;
     if (pendingProposal?.proposalId !== res.proposalId) discardProposal(pendingProposal);
     pendingProposal = res;
-    await loadDynamicFonts(res.fonts, [res.original, ...res.variants].map((v) => v.svg));
+    await loadVariantFonts([res.original, ...res.variants].map((v) => v.svg));
     if (mine !== ticket) return;
     pendingProposal = null;
     if (!proposal || proposal.proposalId !== res.proposalId) note.value = "";
@@ -395,11 +543,24 @@ function boot(): void {
     const mine = ++ticket;
     clearProposal();
     loading = true;
+    picked = { file, pointer: elementsOf.get(file) ? snap(file, pointer) : "", page: pageNo };
     renderSide();
     renderStage();
     try {
-      const info = await api<InspectResponse>(`/api/live/inspect?file=${encodeURIComponent(file)}&pointer=${encodeURIComponent(pointer)}&page=${pageNo}`);
+      let info = await api<InspectResponse>(`/api/live/inspect?file=${encodeURIComponent(file)}&pointer=${encodeURIComponent(pointer)}&page=${pageNo}`);
       if (mine !== ticket) return;
+      // 初回の一覧取得より先にクリックしても、保存・案の作成は type を持つ要素にそろえる
+      elementsOf.set(file, new Set(info.elements));
+      elementsOf.set(info.file, new Set(info.elements));
+      const normalized = snap(info.file, info.pointer);
+      if (info.editable && normalized !== info.pointer) {
+        info = await api<InspectResponse>(`/api/live/inspect?file=${encodeURIComponent(info.file)}&pointer=${encodeURIComponent(normalized)}&page=${info.page}`);
+        if (mine !== ticket) return;
+      }
+      inspect = info;
+      picked = { file: info.file, pointer: info.pointer, page: info.page };
+      renderSide();
+      renderStage();
       const res = await updateSelection(async () => {
         if (mine !== ticket) return null;
         await api("/api/live/selection", { method: "POST", body: JSON.stringify({ file: info.file, pointer: info.pointer, page: info.page }) });
@@ -412,13 +573,16 @@ function boot(): void {
       if (res) await setProposal(res, info, 0, mine);
       else inspect = info;
     } catch (e) {
-      if (mine === ticket) showToast((e as Error).message, undefined, true);
+      if (mine === ticket) { inspect = null; showToast((e as Error).message, undefined, true); }
     } finally {
-      if (mine === ticket) { loading = false; renderSide(); renderStage(); }
+      if (mine === ticket) { loading = false; picked = null; renderSide(); renderStage(); }
     }
   }
   async function showProposal(id: string, start: number): Promise<void> {
     const mine = ++ticket;
+    // 応答前でも閉じられるよう、取得を始める時点でサーバーの提案 ID を所有する
+    if (pendingProposal?.proposalId !== id) discardProposal(pendingProposal);
+    pendingProposal = { proposalId: id };
     loading = true;
     renderSide();
     try {
@@ -511,14 +675,16 @@ function boot(): void {
   }
 
   // ---- スライドショー（serve で見せていた index.html のビューアー） ----
-  function startShow(): void {
+  let showFull = false;
+  function startShow(full: boolean): void {
     if (showing || !count) return;
     showing = true;
+    showFull = full;
     history.replaceState(null, "", `#p${page + 1}`);
     window.dispatchEvent(new HashChangeEvent("hashchange")); // ビューアーは #pN でページを替える
     Object.assign(viewerRoot!.style, { display: "flex", position: "fixed", inset: "0", zIndex: "10000" });
     viewerRoot!.focus();
-    if (document.fullscreenEnabled) void viewerRoot!.requestFullscreen?.().catch(() => {});
+    if (full && document.fullscreenEnabled) void viewerRoot!.requestFullscreen?.().catch(() => {});
   }
   function endShow(): void {
     if (!showing) return;
@@ -527,8 +693,8 @@ function boot(): void {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     go(hashPage());
   }
-  // 全画面は Esc をブラウザーが取るので、全画面が解けたら編集画面に戻る
-  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) endShow(); });
+  // 全画面で始めたときは Esc をブラウザーが取るので、全画面が解けたら編集画面に戻る。ウィンドウの中で始めて F で全画面にしたときは、解けてもスライドショーを続ける
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && showFull) endShow(); });
 
   window.addEventListener("keydown", (e) => {
     if (annotations) {
@@ -537,7 +703,8 @@ function boot(): void {
       return;
     }
     if (showing) return;
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { startShow(); e.preventDefault(); return; }
+    if (e.key === "Escape" && showMenu.style.display !== "none") { setShowMenu(false); e.preventDefault(); return; }
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { startShow(false); e.preventDefault(); return; }
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
     const n = items().length;

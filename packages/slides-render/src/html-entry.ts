@@ -5,8 +5,8 @@ import type { SceneDiagnostic, SceneSuppressedDiagnostic } from "@kumu/core/scen
 import { createRenderer } from "./renderer.ts";
 import { mountViewer } from "./viewer.ts";
 
-const data = JSON.parse(document.getElementById("kumu-data")!.textContent!) as { canvas?: CanvasScene; deck: Parameters<typeof mountViewer>[1]; images: Record<string, string>; diagnostics: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[] };
-// スライドの書体は html.ts が @font-face で埋め込む（file:// でもネットなしで開く）。Canvas はビューアーが Google Fonts から読む
+const data = JSON.parse(document.getElementById("kumu-data")!.textContent!) as { canvas?: CanvasScene; webFonts?: true; deck: Parameters<typeof mountViewer>[1]; images: Record<string, string>; diagnostics: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[] };
+// スライドの書体は html.ts が @font-face で埋め込む（file:// でもネットなしで開く）。Canvas と webFonts（kumu live）はビューアーが Google Fonts から読む
 if (data.canvas) {
   const viewer = mountCanvasViewer(document.getElementById("kumu-root")!, data.canvas, { resolveImage: (u) => data.images[u] ?? null });
   const errors = document.createElement("pre");
@@ -18,7 +18,7 @@ if (data.canvas) {
     errors.textContent = event.detail.error ?? "";
   }) as EventListener);
 } else {
-const renderer = createRenderer({ resolveImage: (u) => data.images[u] ?? null, webFonts: false });
+const renderer = createRenderer({ resolveImage: (u) => data.images[u] ?? null, webFonts: data.webFonts === true });
 mountViewer(document.getElementById("kumu-root")!, data.deck, { renderer, diagnostics: data.diagnostics, suppressed: data.suppressed });
 
 }

@@ -67,7 +67,11 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
     `);
     try {
       // 1. HTML に /live.js が注入され、/live.js が取得できる
-      expect(await (await fetch(`${srv.url}/`)).text()).toContain('<script src="/live.js"></script>');
+      const page = await (await fetch(`${srv.url}/`)).text();
+      expect(page).toContain('<script src="/live.js"></script>');
+      // 保存のたびに書体を圧縮しないよう、書体は埋め込まず Google Fonts から読む
+      expect(page).not.toContain("<style>@font-face");
+      expect(page).toContain("font-src https://fonts.gstatic.com");
       const liveJs = await fetch(`${srv.url}/live.js`);
       expect(liveJs.status).toBe(200);
       expect(await liveJs.text()).toContain("スライドショー");
@@ -77,9 +81,11 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       expect((await fetch(`${srv.url}/api/live/selection`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" })).status).toBe(415);
 
       // 3. inspect（パンくずとテーマ保護）
-      const ins = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(p1)}&pointer=${encodeURIComponent("/body/0/items/0")}&page=1`)).json() as { editable: boolean; baseHash: string; ancestors: { pointer: string }[] };
+      const ins = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(p1)}&pointer=${encodeURIComponent("/body/0/items/0")}&page=1`)).json() as { editable: boolean; baseHash: string; ancestors: { pointer: string }[]; elements: string[] };
       expect(ins.editable).toBe(true);
       expect(ins.ancestors.map((a) => a.pointer)).toEqual(["", "/body/0", "/body/0/items/0"]);
+      // 画面は、type を持つ要素の場所だけを選べる単位にする（グラフの棒などデータの行は選ばない）
+      expect(ins.elements).toEqual(["/body/0", "/body/0/items/0", "/body/0/items/1"]);
 
       const themeIns = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(theme)}&pointer=&page=1`)).json() as { editable: boolean };
       expect(themeIns.editable).toBe(false);
@@ -91,7 +97,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       })).json() as { variants: { id: string; svg: string }[]; fonts: unknown[]; proposalId: string };
       expect(varRes.variants.length).toBeGreaterThanOrEqual(2);
       expect(varRes.variants[0]!.svg).toContain("<svg");
-      expect(varRes.fonts.length).toBeGreaterThan(0);
+      expect(varRes.fonts).toEqual([]); // 画面は Google Fonts から読むので、書体を送らない
 
       // 5. 選択の保存と取得
       await fetch(`${srv.url}/api/live/selection`, {

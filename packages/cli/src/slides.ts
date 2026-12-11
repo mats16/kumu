@@ -694,7 +694,8 @@ async function live(a: Args): Promise<void> {
     live: liveHook,
     build: async (read) => {
       const l = prepareDeck(file, opts, read);
-      return htmlLoaded(l, { ...opts, fontsDir: fontsCacheDir(), today: today() });
+      // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
+      return htmlLoaded(l, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
     },
   });
 }

@@ -70,7 +70,7 @@ export function addTargetHighlight(svg: SVGSVGElement, pointer: string, file: st
   if (!nodes.length) return null;
   // getBBox は DOM 接続後に確定するため、描画後に計算できるようプレースホルダ rect を返す
   const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-  rect.setAttribute("fill", "rgba(59, 130, 246, 0.08)");
+  rect.setAttribute("fill", "none"); // 塗ると案の本来の色が分からない
   rect.setAttribute("stroke", "#3b82f6");
   rect.setAttribute("stroke-width", "2.2");
   rect.setAttribute("stroke-dasharray", "6 4");

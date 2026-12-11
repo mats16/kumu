@@ -7,7 +7,7 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import type { VirtualFS } from "@kumu/core/fs";
 import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
-import { rootOrigin } from "@kumu/core/origin";
+import { childPointer, rootOrigin } from "@kumu/core/origin";
 import { ancestorPointers, getAtPointer, parsePointer, setAtPointer } from "@kumu/core/pointer";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";
 import { sfntTables, subsetTables, toWoff2 } from "@kumu/core/subset";
@@ -58,7 +58,17 @@ export type TargetInspection = {
   baseHash: string;
   element: unknown;
   ancestors: { pointer: string; label: string }[];
+  /** ファイルの中の要素（type を持つオブジェクト）の場所。live は、グラフの棒など要素の中のデータの行を指したとき、ここに上がって要素を選ぶ */
+  elements: string[];
 };
+
+/** JSON の中で type を持つオブジェクトの場所を、出てくる順に並べる。 */
+function elementPointers(value: unknown, pointer = "", out: string[] = []): string[] {
+  if (!value || typeof value !== "object") return out;
+  if (!Array.isArray(value) && typeof (value as Record<string, unknown>).type === "string") out.push(pointer);
+  for (const [key, child] of Object.entries(value)) elementPointers(child, childPointer(pointer, key), out);
+  return out;
+}
 
 export type EvaluatedSet = CompareData & {
   baseHash: string;
@@ -96,6 +106,8 @@ export type EvalOptions = {
   maxAuto?: number;
   title?: string;
   retainFonts?: (fonts: FontFile[]) => void;
+  /** false なら書体を埋め込まない（live の画面は Google Fonts から読む。サブセットの WOFF2 は 1 書体で 0.6 秒かかる） */
+  embedFonts?: boolean;
 };
 
 export const sha256 = (text: string): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
@@ -262,7 +274,7 @@ export function inspectTarget(
     return {
       file: abs, target, pointer, page, editable: false,
       reason: "このファイルはテーマ・参照台帳またはデッキ外のため書き換えられない",
-      baseHash: "", element: null, ancestors: [],
+      baseHash: "", element: null, ancestors: [], elements: [],
     };
   }
   const raw = readFileSync(abs, "utf8");
@@ -278,7 +290,7 @@ export function inspectTarget(
       ancestors.push({ pointer: ap, label: summarizeNode(v, ap) });
     }
   }
-  return { file: abs, target, pointer, page, editable: true, baseHash: sha256(raw), element: got.value, ancestors };
+  return { file: abs, target, pointer, page, editable: true, baseHash: sha256(raw), element: got.value, ancestors, elements: elementPointers(doc) };
 }
 
 /** --candidates の JSON 文字列を検証して候補配列へ正規化する（1〜8 件）。 */
@@ -439,7 +451,7 @@ export async function evaluateVariants(
     },
     variants,
     rejected,
-    fonts: buildEmbeddedFonts([...fontsCache.values()], usedChars),
+    fonts: opts.embedFonts === false ? [] : buildEmbeddedFonts([...fontsCache.values()], usedChars),
   };
 }
 

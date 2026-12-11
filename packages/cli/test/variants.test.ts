@@ -210,28 +210,26 @@ test("文書（docs/v1）を variants・live に渡すとスライド専用コ�
   }
 }));
 
-test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・案の切り替え・書体のサブセット・注釈と指示・スライドショー", () => withTmp(async (dir) => {
+test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・案の切り替え・案の書体・注釈と指示・スライドショー", () => withTmp(async (dir) => {
   const { deck } = writeSampleDeck(dir);
   writeFileSync(join(dir, "p02.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "二枚目", body: [{ type: "text", text: "本文" }] }));
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "編集画面", pages: ["p01.json", "p02.json"] }));
   // 埋め込みスクリプトを足すため、CSP を外した実際の index.html で動かす
   const page = (await htmlLoaded(prepareDeck(deck, { copyright: "© Example" }), { copyright: "© Example" })).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, "");
-  const item = { id: "original", label: "元", description: "", value: {}, errors: 0, warnings: 0, diagnostics: [], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><text>字</text></svg>' };
-  const fonts = [{ family: "Test", weight: 400, woff2: "A".repeat(24) + "first" }];
-  const data = { file: "/page.json", target: "page.json", pointer: "", page: 1, baseHash: "test", proposalId: "test", original: item, variants: [{ ...item, id: "next", label: "次" }], fonts, ancestors: [], editable: true };
+  const item = { id: "original", label: "元", description: "", value: {}, errors: 0, warnings: 0, diagnostics: [], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><text><tspan font-family="Noto Sans JP" font-weight="400">字</tspan></text></svg>' };
+  const data = { file: "/page.json", target: "page.json", pointer: "", page: 1, baseHash: "test", proposalId: "test", original: item, variants: [{ ...item, id: "next", label: "次" }], ancestors: [], editable: true, elements: ["/body/0", "/body/0/items/0", "/body/0/items/1", "/body/0/items/2"] };
   const setup = `window.liveEvents = {};
 window.fontLoads = [];
 window.sentFeedback = [];
 window.appliedVariants = [];
 window.EventSource = class { addEventListener(name, callback) { window.liveEvents[name] = callback; } };
-window.FontFace = class { constructor(family, source, descriptors) { this.source = source; this.range = descriptors.unicodeRange; } async load() { window.fontLoads.push(this); return this; } };
-document.fonts.add = () => document.fonts;
+const loadFont = document.fonts.load.bind(document.fonts);
+document.fonts.load = (font, text) => { window.fontLoads.push(font + "|" + text); return window.holdFont && text.includes("遅") ? window.holdFont : loadFont(font, text); };
 window.fetch = async (url, init) => {
   if (String(url).endsWith("/apply")) window.appliedVariants.push(JSON.parse(init.body));
   if (String(url).endsWith("/feedback")) { window.sentFeedback.push(JSON.parse(init.body)); return { ok: true, text: async () => JSON.stringify({ id: "abcdef123456", status: "queued" }) }; }
   if (String(url).endsWith("/feedback/abcdef123456")) return { ok: true, text: async () => JSON.stringify({ status: "received" }) };
   const data = ${JSON.stringify(data)};
-  if (String(url).includes('/second')) data.fonts[0].woff2 = 'A'.repeat(24) + 'other';
   return { ok: true, text: async () => JSON.stringify(String(url).endsWith('/state') ? { proposalId: 'test' } : data) };
 };`;
   const check = `(async () => {
@@ -244,13 +242,9 @@ window.fetch = async (url, init) => {
     await wait(() => document.querySelectorAll('nav button').length === 2 && document.querySelector('nav svg'), 'ページの一覧が出ない');
     await wait(() => side() && cards().length === 2, '開いていた案が戻らない');
     if (cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('戻した案が元の状態から始まらない');
-    if (window.fontLoads.length !== 1 || window.fontLoads[0].range !== 'U+25cf,U+5b57') throw Error('案の書体を案の字に限って読まない: ' + window.fontLoads.map(f => f.range));
+    if (!window.fontLoads.some(f => /"Noto Sans JP"\|字$/.test(f))) throw Error('案の字の書体をそろえない: ' + window.fontLoads);
     window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
-    await wait(() => window.fontLoads.length === 2, '先頭の同じ別サブセットが読まれない');
     await wait(() => cards()[1]?.getAttribute('aria-pressed') === 'true', 'Agent の提案が最初の案から始まらない');
-    window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
-    await new Promise(r => setTimeout(r, 100));
-    if (window.fontLoads.length !== 2) throw Error('同じサブセットを重複して読んだ');
     key('0');
     if (cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('数字のキーで案が替わらない');
     key(']');
@@ -277,7 +271,7 @@ window.fetch = async (url, init) => {
     if (cards()[1].getAttribute('aria-pressed') !== 'true' || current() !== 0) throw Error('注釈中に背後の編集画面が動いた');
     const baseFetch = window.fetch;
     const response = value => ({ ok: true, text: async () => JSON.stringify(value) });
-    const proposal = id => ({ ...${JSON.stringify(data)}, proposalId: id, title: id, fonts: [] });
+    const proposal = id => ({ ...${JSON.stringify(data)}, proposalId: id, title: id });
     window.fetch = (url, init) => String(url).includes('/replacement?') ? Promise.resolve(response(proposal('replacement'))) : baseFetch(url, init);
     window.liveEvents.proposal({ data: JSON.stringify({ id: 'replacement' }) });
     await wait(() => side().textContent.includes('replacement'), '新しい提案が届かない');
@@ -305,20 +299,30 @@ window.fetch = async (url, init) => {
     if (current() !== 1 || cards().length || !side().textContent.includes('ページ 2 / 2') || side().textContent.includes('この案を採用') || side().querySelector('textarea')) throw Error('ページ移動後も別のページの操作欄が残った');
     adoptOnPage1.click(); annotateOnPage1.click(); sendOnPage1.click(); key('1');
     if (window.appliedVariants.length || window.sentFeedback.length !== 2 || document.querySelector('[role=dialog]') || current() !== 1) throw Error('表示していないページの操作が有効になった');
+    document.querySelectorAll('nav button')[0].focus();
     document.querySelectorAll('nav button')[0].click();
     if (cards()[1]?.getAttribute('aria-pressed') !== 'true' || draft.value !== 'ページ 1 の下書き') throw Error('元のページに戻ると案か下書きを失った');
     key('ArrowDown');
+    if (document.activeElement !== document.querySelectorAll('nav button')[1]) throw Error('キーでページを移っても一覧のフォーカスが前のページに残った');
     if (cards().length || side().querySelector('textarea')) throw Error('キーでのページ移動後も操作欄が残った');
     if (current() !== 1 || location.hash !== '#p2') throw Error('↓ で次のページへ進まない');
     key('Escape');
     if (cards().length || !side().textContent.includes('ページ 2 / 2') || draft.value !== '') throw Error('Esc で選択と下書きが閉じない');
-    key('Enter', { ctrlKey: true });
     const viewer = document.getElementById('kumu-root');
+    let fullscreenRequests = 0;
+    viewer.requestFullscreen = async () => { fullscreenRequests++; };
+    key('Enter', { ctrlKey: true });
     if (viewer.style.display !== 'flex') throw Error('スライドショーが始まらない');
+    if (fullscreenRequests) throw Error('既定のスライドショーが全画面になった');
     key('ArrowUp');
     if (current() !== 1) throw Error('スライドショー中のキーが編集画面に届いた');
     key('Escape');
     if (viewer.style.display !== 'none' || current() !== 1) throw Error('Esc で編集画面に戻らない');
+    document.querySelector('button[aria-label="スライドショーの開始の仕方"]').click();
+    Array.from(document.querySelectorAll('[role=menuitem]')).find(b => b.textContent.startsWith('全画面で開始')).click();
+    if (viewer.style.display !== 'flex' || fullscreenRequests !== 1 || document.querySelector('[role=menu]').style.display !== 'none') throw Error('メニューから全画面で始まらない');
+    key('Escape');
+    if (viewer.style.display !== 'none') throw Error('全画面のスライドショーを Esc で閉じない');
     const pause = () => new Promise(r => setTimeout(r, 50));
     let finishSlow;
     window.fetch = (url, init) => {
@@ -373,23 +377,18 @@ window.fetch = async (url, init) => {
     clickLink(); key('Escape'); finishInspect(); await pause();
     if (writes.length || cards().length) throw Error('取り消した inspect が選択を保存した');
 
-    let finishFont, fontWait;
-    const loadFont = window.FontFace.prototype.load;
-    window.FontFace.prototype.load = function() {
-      if (this.source.includes('delayed')) {
-        fontWait ??= new Promise(resolve => { finishFont = resolve; });
-        return fontWait.then(() => this);
-      }
-      return loadFont.call(this);
-    };
+    let finishFont;
+    window.holdFont = new Promise(resolve => { finishFont = () => resolve([]); });
+    const slow = { ...proposal('font-pending') };
+    slow.original = { ...slow.original, svg: slow.original.svg.replace('字', '遅') };
     const discarded = [];
     window.fetch = (url, init) => {
-      if (String(url) === '/api/live/variants' || String(url).startsWith('/api/live/proposals/font-pending?')) return Promise.resolve(response({ ...proposal('font-pending'), fonts: [{ family: 'Test', weight: 400, woff2: 'delayed' }] }));
+      if (String(url) === '/api/live/variants' || String(url).startsWith('/api/live/proposals/font-pending?')) return Promise.resolve(response(slow));
       if (init?.method === 'DELETE') discarded.push(url);
       return baseFetch(url, init);
     };
     clickLink();
-    await wait(() => finishFont, '書体の待機に入らない');
+    await wait(() => window.fontLoads.some(f => f.includes('遅')), '書体の待機に入らない');
     window.liveEvents.proposal({ data: JSON.stringify({ id: 'font-pending' }) });
     await pause();
     if (discarded.includes('/api/live/proposals/font-pending')) throw Error('同じ提案を再取得すると破棄する');
@@ -413,6 +412,108 @@ window.fetch = async (url, init) => {
     finishVariants();
     await wait(() => side().textContent.includes('latest-target'), '後の選択が表示されない');
     if (selectionWrites.join(',') !== 'POST,DELETE,POST') throw Error('選択の保存順が逆転した: ' + selectionWrites);
+
+    // グラフの棒のようなデータの行は、いちばん近い要素に上げる。図形のないすき間は、その点を含むいちばん小さい要素を選ぶ
+    key('Escape');
+    const picked = [];
+    window.fetch = (url, init) => {
+      const u = new URL(String(url), location.href);
+      if (u.pathname === '/api/live/inspect' && u.searchParams.get('pointer')) picked.push(u.searchParams.get('pointer'));
+      return baseFetch(url, init);
+    };
+    const NS = 'http://www.w3.org/2000/svg', row = document.createElementNS(NS, 'g'), bar = document.createElementNS(NS, 'rect');
+    row.setAttribute('data-kumu-path', '/body/0/items/0/rows/0');
+    row.append(bar);
+    document.querySelector('main svg').append(row);
+    bar.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await wait(() => picked.includes('/body/0/items/0'), 'データの行を指しても要素に上がらない: ' + picked);
+    key('Escape'); await pause();
+    const svg = document.querySelector('main svg');
+    const rectOf = p => {
+      const rs = Array.from(svg.querySelectorAll('[data-kumu-path]')).filter(n => n.getAttribute('data-kumu-path') === p || n.getAttribute('data-kumu-path').startsWith(p + '/')).map(n => n.getBoundingClientRect()).filter(r => r.width || r.height);
+      return { left: Math.min(...rs.map(r => r.left)), right: Math.max(...rs.map(r => r.right)), top: Math.min(...rs.map(r => r.top)), bottom: Math.max(...rs.map(r => r.bottom)) };
+    };
+    const first = rectOf('/body/0/items/0'), second = rectOf('/body/0/items/1');
+    const gx = (first.right + second.left) / 2, gy = (first.top + first.bottom) / 2;
+    document.elementFromPoint(gx, gy).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: gx, clientY: gy }));
+    await wait(() => picked.includes('/body/0'), 'すき間でそこを含む要素を選ばない: ' + picked);
+
+    // 一覧がまだない単体要素でも、データの行を保存せずルートの type にそろえる
+    key('Escape'); await pause();
+    const chartInspects = [], chartWrites = [];
+    const chart = { ...proposal('chart'), file: '/chart.json', elements: [''], pointer: '', element: { type: 'bars' } };
+    window.fetch = (url, init) => {
+      const u = new URL(String(url), location.href);
+      if (u.pathname === '/api/live/inspect' && u.searchParams.get('file') === '/chart.json') {
+        chartInspects.push(u.searchParams.get('pointer'));
+        return Promise.resolve(response({ ...chart, pointer: u.searchParams.get('pointer') }));
+      }
+      if (u.pathname === '/api/live/selection' && init.method === 'POST') chartWrites.push(JSON.parse(init.body));
+      if (u.pathname === '/api/live/variants') return Promise.resolve(response(chart));
+      return baseFetch(url, init);
+    };
+    const clickChartData = (file = '/chart.json') => {
+      const bar = document.createElementNS(NS, 'rect');
+      bar.setAttribute('data-kumu-file', file);
+      bar.setAttribute('data-kumu-path', '/items/0');
+      document.querySelector('main svg').append(bar);
+      bar.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+    clickChartData();
+    await wait(() => chartWrites.length === 1 && cards().length === 2, '一覧取得前の選択が終わらない');
+    if (chartInspects.join(',') !== '/items/0,' || chartWrites[0].pointer !== '') throw Error('一覧取得前にデータの行を選択した: ' + JSON.stringify({ chartInspects, chartWrites }));
+    key('Escape'); await pause();
+    chartInspects.length = 0;
+    clickChartData();
+    await wait(() => chartWrites.length === 2 && cards().length === 2, '単体要素を再選択できない');
+    if (chartInspects.length !== 1 || chartInspects[0] !== '' || chartWrites[1].pointer !== '') throw Error('単体要素のルートに上がらない');
+
+    key('Escape'); await pause();
+    let finishNormalize;
+    const chartFetch = window.fetch;
+    window.fetch = (url, init) => {
+      const u = new URL(String(url), location.href);
+      if (u.pathname === '/api/live/inspect' && u.searchParams.get('file') === '/cancel-chart.json') {
+        const info = { ...chart, file: '/cancel-chart.json', pointer: u.searchParams.get('pointer') };
+        return info.pointer ? Promise.resolve(response(info)) : new Promise(resolve => { finishNormalize = () => resolve(response(info)); });
+      }
+      return chartFetch(url, init);
+    };
+    clickChartData('/cancel-chart.json');
+    await wait(() => finishNormalize, 'ルートへの正規化を待たない');
+    key('Escape'); finishNormalize(); await pause();
+    if (chartWrites.length !== 2 || cards().length) throw Error('正規化中に閉じた選択を保存した');
+
+    // 応答を待っている提案の ID も閉じる時点で破棄し、再読み込みの復元対象に残さない
+    key('Escape'); await pause();
+    let finishDetail, finishProposalInspect, serverActive = 'detail-cancel';
+    const cancelledIds = [];
+    window.fetch = (url, init) => {
+      const u = new URL(String(url), location.href);
+      if (u.pathname.startsWith('/api/live/proposals/') && init?.method === 'DELETE') {
+        const id = u.pathname.split('/').pop();
+        cancelledIds.push(id);
+        if (serverActive === id) serverActive = undefined;
+        return Promise.resolve(response({}));
+      }
+      if (u.pathname === '/api/live/state') return Promise.resolve(response({ proposalId: serverActive }));
+      if (u.pathname === '/api/live/proposals/detail-cancel') return new Promise(resolve => { finishDetail = () => resolve(response(proposal('detail-cancel'))); });
+      if (u.pathname === '/api/live/proposals/inspect-cancel') return Promise.resolve(response(proposal('inspect-cancel')));
+      if (u.pathname === '/api/live/inspect') return new Promise(resolve => { finishProposalInspect = () => resolve(response(${JSON.stringify(data)})); });
+      return baseFetch(url, init);
+    };
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'detail-cancel' }) });
+    key('Escape');
+    await wait(() => cancelledIds.includes('detail-cancel'), '詳細取得中の提案を破棄しない');
+    finishDetail(); await pause();
+    if ((await (await window.fetch('/api/live/state')).text()).includes('detail-cancel') || cards().length) throw Error('閉じた提案が復元対象に残った');
+    serverActive = 'inspect-cancel';
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'inspect-cancel' }) });
+    await wait(() => finishProposalInspect, '提案の inspect 待ちにならない');
+    key('Escape');
+    await wait(() => cancelledIds.includes('inspect-cancel'), 'inspect 中の提案を破棄しない');
+    finishProposalInspect(); await pause();
+    if (serverActive || cards().length) throw Error('inspect 中に閉じた提案が復活した');
     return 'pass';
   })().then(value => document.getElementById('result').textContent = value, error => document.getElementById('result').textContent = String(error));`;
   const html = join(dir, "live.html");

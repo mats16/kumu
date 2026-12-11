@@ -17,6 +17,7 @@
 
 - curl で入れるインストーラー `install.sh` をリリースに付けた（[使い方](../skills/kumu-slides/references/install.md#standalone-installer)）。OS・CPU を見て単体バイナリを選び、`SHA256SUMS` で確かめてから `~/.local/bin/kumu`（`KUMU_INSTALL_DIR`）に置く。版は `KUMU_VERSION` で選べる。
 - `kumu update` を足した。入れた経路を実行ファイルの場所から見分け、単体バイナリは GitHub Releases の最新の正式な版を `SHA256SUMS` で確かめて置き換え、npm・bun・uv・pipx・venv の pip はそのコマンドを動かす。npx・bunx・uvx・プロジェクトの依存では直し方を示して止める。
+- `kumu update` は、venv の外に pip で入れた wheel を、実行ファイルの prefix の `lib`・`lib64` 内にある Python の `RECORD` が実行ファイルを指すかで見分け、置き換えずに止める（#134）。所有する Python と、pip の更新・削除の対象がその配布物だけになることの確認を求め、未確認の更新コマンドは示さない（`--prefix` だけでは別のインストールが削除され得る）。これまでは単体バイナリとして置き換え、pip の記録の版が古いまま残っていた。同じフォルダの単体バイナリは、そのファイルを指す RECORD がなければこれまでどおり置き換える。
 - スライドにデッキ単位の参照管理と事実台帳を追加した。出典・導出元・公開可否・確認状態を明示入力から検証し、lint と HTML プレビューに 7 規則を追加する。使い方は [reference and fact ledgers](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。既存の文字列 source のページ要求・ハッシュと appProperties は変わらない。`docs/architecture/` はラベル統一と補足の整理で 10 ページのハッシュが変わり、次回 build でそのページのコメント位置が外れる。
 - 結論バンド（`takeaway`）の帯と文字をグループにまとめ、Google Slides で一緒に動くようにした。あわせて、行間 115% の増分を最終行の下にも足す Google の中央寄せで字が約 1〜1.5 pt 上に寄っていたのを、文字の枠の上端をその分下げて帯の中央にそろえた。結論バンドのあるページの要求とハッシュが変わり、既存 Google デッキでは次の build で該当ページを 1 度組み直す（コメントの位置は外れる）。appProperties のキーは変わらない。
 - Slides・Docs 共通の数値検出を修正し、`M2M` 内の `2M` を除外する。和文直後の数字と全角数字は維持し、通貨は小数・複数桁をまとめて検出し、文末の約物を除外する。事実照合では符号と通貨の桁・単位を保持する。

@@ -11,7 +11,9 @@
     "erasableSyntaxOnly": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
   },
   "include": ["packages/*/src", "packages/*/test", "packages/*/tools", "tools"]
 }

@@ -18,7 +18,8 @@ This reference targets the upcoming release. Use the install and CDN examples be
 
 | Import | Exports | Use when |
 |---|---|---|
-| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 54 KB minified) |
+| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 45 KB gzipped) |
+| `@mats16/kumu/viewer.css` | The look of `mountViewer` and `mountCanvasViewer` | Load it with the viewer (about 3 KB gzipped). Without it the controls and panels are unstyled and the viewer does not fill its parent |
 | `@mats16/kumu/compile` | `compileDeck`, `defineComposer`, composer types (`Composer`, `PageChrome`, and others) | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
 | `@mats16/kumu` (Node 24 or later) | `compileDeck`, `resolveDeckFonts`, `htmlSlides`, `createRenderer`, `renderImages`, `encodeGoogleSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
 
@@ -28,7 +29,7 @@ Since 0.3.2, `compileDeck` and `htmlSlides` accept `logWarnings: false` to colle
 
 Internal page links are validated after all pages are compiled, so forward links work. A missing target returns `scene: null` with an error in `diagnostics` pointing to the source JSON, for browser and Node compilation alike.
 
-Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`).
+Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`), and load the CSS from the same version (`https://cdn.jsdelivr.net/npm/@mats16/kumu@<version>/viewer.css`). With a bundler that handles CSS, `import "@mats16/kumu/viewer.css"` once.
 
 ## Resolve text before encoding Google requests (Node)
 
@@ -64,11 +65,12 @@ writeFileSync("deck.scene.json", JSON.stringify(c.scene));
 ```
 
 ```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mats16/kumu/viewer.css">
 <div style="height: 100vh"><div id="deck"></div></div>
 <script type="module">
   import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
   const scene = await (await fetch("deck.scene.json")).json();
-  mountViewer(document.getElementById("deck"), scene);
+  mountViewer(document.getElementById("deck"), { deck: scene });
 </script>
 ```
 
@@ -98,11 +100,11 @@ if (!c.scene) {
 }
 
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : null) }); // local images: see "Images"
-const viewer = mountViewer(root, c.scene, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => showErrors(ds) });
+const viewer = mountViewer(root, { deck: c.scene, diagnostics: c.diagnostics }, { renderer, onDiagnostics: (page, ds) => showErrors(ds) });
 
 // After an edit, compile again and hand over the result. Pages whose content did not change are not redrawn
 const next = await compileDeck("deck.json", { copyright: "© 2026 Example, Inc.", files: editedFiles });
-if (next.scene) viewer.update(next.scene, next.diagnostics);
+if (next.scene) viewer.update({ deck: next.scene, diagnostics: next.diagnostics });
 else showErrors(next.diagnostics);
 ```
 
@@ -113,14 +115,14 @@ else showErrors(next.diagnostics);
 
 ## Images
 
-Every image, icons included, is drawn through `resolveImage`. Without it, or when it returns `null`, the image is drawn as a dashed box and the renderer warns. Local images stay as their paths in the compiled deck (absolute paths when compiled on Node, paths from `/` in the browser), so serve the files and map each path to a URL. URL images and icons (`https://…`) can be returned as they are.
+Every image, icons included, is drawn through `resolveImage`. Without it, or when it returns `null`, the image is drawn as a dashed box and the renderer warns. Without a `renderer`, the viewer resolves images from the input's `images` (reference → `data:` or `https:` URL, the same map `kumu html` embeds) and rebuilds its renderer when `update` brings a different map; a `renderer` you pass is kept as it is, so change what its `resolveImage` returns and pass a new renderer if the bytes behind a reference change. Local images stay as their paths in the compiled deck (absolute paths when compiled on Node, paths from `/` in the browser), so serve the files and map each path to a URL. URL images and icons (`https://…`) can be returned as they are.
 
 ```js
 import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
 
 const urls = { "/assets/logo.png": "/assets/logo.png" };
 const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("https://") ? ref : urls[ref] ?? null) });
-mountViewer(document.getElementById("deck"), scene, { renderer });
+mountViewer(document.getElementById("deck"), { deck: scene }, { renderer });
 ```
 
 Icons (`icon`, and the `icon` of `card` and `list`) are drawn by `resolveIcon(name, color)` first: it gets the Iconify name (`tabler:cloud`) and the color as six uppercase hex digits (`303F47`). Serve icons this way when the page cannot reach the network (a webview, offline use). Returning `null` (or passing no `resolveIcon`) hands the PNG URL Google loads to `resolveImage`; the form of that URL can change, so do not parse it.
@@ -149,7 +151,7 @@ const renderer = createRenderer({
 
 ## Viewer and renderer
 
-`mountViewer(root, scene, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. Options: `renderer`, `start` (page index from 0), `diagnostics`, `suppressed`, `onDiagnostics(page, ds)` (what drawing found: `layout/render-warning`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(scene, diagnostics?, suppressed?), page, destroy() }`.
+`mountViewer(root, input, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. `input` is the JSON `kumu html` embeds and `kumu live` sends: `{ deck, images?, diagnostics?, suppressed?, webFonts? }` (`deck` is the `SceneDeck`; `images` maps references to URLs; `diagnostics` and `suppressed` fill the checks panel; `webFonts: false` uses only the page's `@font-face`). Options: `renderer`, `start` (page index from 0), `onDiagnostics(page, ds)` (what drawing found: `layout/render-warning`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(input), page, destroy() }`; `update` replaces the whole input, so pass the diagnostics again.
 
 Full screen is available only where the page may go full screen; otherwise the menu has no 全画面 and F does nothing. A WKWebView needs `WKPreferences.isElementFullscreenEnabled = true`. Same-origin iframes inherit access when the parent policy permits it. For cross-origin iframes, hosts can delegate fullscreen with `allow="fullscreen"`, subject to the ancestor permissions policy.
 
@@ -170,4 +172,4 @@ for (let i = 0; i < renderer.pageCount(scene); i++) {
 - The page needs no font `<link>`: the library loads the deck's fonts from Google Fonts, sending only family and weight. Pages are shown only after the fonts are ready.
 - To serve fonts yourself, write `@font-face` for them and pass `createRenderer({ webFonts: false })`, or pass a URL that answers like Google Fonts' css2 (`webFonts: "https://fonts.example.com/css2"`).
 - A font that cannot be loaded is reported to `onDiagnostics` as `layout/font-missing`, with the reason and the fix.
-- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.
+- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Its look comes from `viewer.css`, a file you load, so `style-src` needs no `'unsafe-inline'`; positions and sizes that change while it runs are set through `element.style`, which CSP does not block. Its classes start with `kumu-`; to change the look, override the `kumu-viewer-*` and `kumu-canvas-*` rules after loading it. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.

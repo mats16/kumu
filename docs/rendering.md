@@ -106,57 +106,11 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 
 ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`@kumu/core/font`）を入れない（`browser.test.ts` が見る）。lint を直接実行する入口は CLI にあり、Node の `htmlSlides` は結果を HTML に埋め込む。
 
-画像のない、組んだデッキを見せる形。書体の `<link>` も設定も要らない（書体はライブラリが用意する。下の「ブラウザーの字幅と書体」）。`mountViewer` は親の高さに合わせるので、親に高さを指定する。
-
-```html
-<div style="height: 100vh"><div id="deck"></div></div>
-<script type="module">
-  import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const scene = await (await fetch("deck.scene.json")).json(); // compileDeck の scene を保存したもの
-  mountViewer(document.getElementById("deck"), scene);
-</script>
-```
-
-画像がある場合も `viewer` だけでよい。画像を配信し、`scene` 内の画像参照を公開 URL に対応付ける。上の高さを指定した `#deck` に、次のように描く（キーと URL は配信する画像に合わせる）。
-
-```js
-import { createRenderer, mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-const scene = await (await fetch("deck.scene.json")).json();
-const imageUrls = { "/img/logo.png": "/assets/logo.png" };
-const renderer = createRenderer({ resolveImage: (ref) => imageUrls[ref] ?? null });
-mountViewer(document.getElementById("deck"), scene, { renderer });
-```
-
-ブラウザーの中で JSON から組む形:
-
-```html
-<div style="height: 100vh"><div id="deck"></div></div>
-<script type="module">
-  import { compileDeck } from "https://esm.sh/@mats16/kumu/compile";
-  import { mountViewer } from "https://esm.sh/@mats16/kumu/viewer";
-  const c = await compileDeck(deckJson, { copyright: "© …" });
-  mountViewer(document.getElementById("deck"), c.scene);
-</script>
-```
-
-画像やファイルを渡すアプリの形:
-
-```ts
-import { compileDeck } from "@mats16/kumu/compile";
-import { createRenderer, mountViewer } from "@mats16/kumu/viewer";
-
-const files = { "img/logo.png": bytes };  // ページの JSON・手元の画像・テーマ・テンプレート・asset。ホストのファイルは読まない
-const c = await compileDeck(deckJson, { copyright: "© …", themeName: "navy", files });
-const renderer = createRenderer({ resolveImage: (ref) => (ref.startsWith("/") ? `app-asset://${ref}` : null) });
-const viewer = mountViewer(root, c.scene!, { renderer, diagnostics: c.diagnostics, onDiagnostics: (page, ds) => … });
-// JSON を直したら組み直して渡す。中身の変わらないページは描き直さない。増えた字の書体も取る
-const next = await compileDeck(edited, { … });
-if (next.scene) viewer.update(next.scene, next.diagnostics);
-```
+CSS（`@mats16/kumu/viewer.css`）の読み込みを含む SDK の組み込み手順・CDN の例は [frontend reference](../skills/kumu-slides/references/frontend.md) を参照する。以下は実装の境界である。
 
 - `compileDeck` は組めない JSON で例外を投げず、`scene: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
 - ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。組む部品は `VirtualFS` を受け取り、`node:` を読まない（ブラウザーの `compileDeck` の既定は空の `memoryFs`、Node の入口は `nodeFs`）。
-- ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。
+- ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。ただし renderer のキャッシュのキーは画像の中身を含まないので、`renderer` を渡さないときは、入力の `images` が替われば描く部品を作り直す（同じ参照のまま中身だけが替わっても古い SVG を返さない）。
 - アイコンは `IconNode`（Iconify の名前と色）のまま渡し、`resolveIcon` を先に呼ぶ。Google 向けの PNG URL（wsrv.nl を通した Iconify。`icons.ts` の `iconify`）は、`resolveIcon` が null を返したときに `resolveImage` へ渡すだけ。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
 - SVG のページと要素は `data-kumu-id` と `data-kumu-path`（`origin` の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
 - 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。

@@ -217,11 +217,14 @@ class Lines {
   }
   /** 図形の文字の行（scene の行）。大きさの分からない字があれば null */
   laid(sh: Dict, width: number): ReturnType<typeof layoutParagraphs> | null {
-    const ps = paras(sh.text);
-    if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return null;
     const avail = shapeTextFrame(sh.shapeType, { x: 0, y: 0, w: width / 12700, h: 0 }).w;
+    return this.laidText(sh.text, avail);
+  }
+  laidText(text: Dict | undefined, avail: number, cell = false): ReturnType<typeof layoutParagraphs> | null {
+    const ps = paras(text);
+    if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return null;
     if (avail <= 0) return null;
-    return layoutParagraphs(this.faces, toTextParagraphs(sh.text, { defaultFont: this.defaultFont }), avail);
+    return layoutParagraphs(this.faces, toTextParagraphs(text, { defaultFont: this.defaultFont }), avail, cell);
   }
   /** Google と行がそろうと確かめていない形の理由。なければ null。
    * avail は字に使える幅（pt）。cell は表のセル（共通の描画経路と同じ行にする）。
@@ -922,12 +925,12 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       }
       if (!reuse && bodyChars > BODY_CHARS_MAX)
         hit("layout/body-chars", i, `本文の文字が ${bodyChars} 字ある（話す資料は ${BODY_CHARS_MAX} 字まで）。言い方を削るか、ページを分ける`);
-      const squash = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, "");
+      const words = (t: string) => t.toLowerCase().match(/[\p{Script=Latin}\p{N}]+|\p{L}/gu) ?? [];
       for (const [e] of els) // キッカー（元の JSON の場所が分かるものだけ。章の名前かはデッキ全体で見る）
         if (e.shape && /\.kicker(?:\.text)?$/.test(o.specLocs?.[sourceElementIds.get(e) ?? ""] ?? "") && shapeText(e)) {
           kickers.push([i, shapeText(e)]);
-          const k = squash(shapeText(e)).replace(/^\p{N}+/u, "");
-          if (codePoints(k).length >= 2 && squash(headText).includes(k))
+          const k = words(shapeText(e).replace(/^[^\p{L}]+/u, "")), head = words(headText);
+          if (codePoints(k.join("")).length >= 2 && head.some((_, j) => k.every((w, offset) => head[j + offset] === w)))
             hit("structure/kicker-repeat", i, `キッカー「${cut(shapeText(e), 20)}」が見出しの語をくり返している。kicker を外すか、章の名前にする`, e.objectId);
         }
       if (!reuse && selected.extends === "page") {
@@ -1008,23 +1011,25 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
               if (codePoints(t).length >= 4 && /\p{L}/u.test(t)) repeats.set(t, (repeats.get(t) ?? 0) + 1);
             }
           }
-          if (!e.shape || !hasText(e)) continue;
-          const laid = L.laid(e.shape, b[2]!);
-          if (!laid) continue;
-          const byPara = new Map<number, typeof laid.lines>();
-          for (const ln of laid.lines) byPara.set(ln.paraIndex, [...(byPara.get(ln.paraIndex) ?? []), ln]);
-          for (const ls of byPara.values()) {
-            const t = strip(ls.flatMap((l) => l.pieces.map((q) => q.text)).join(""));
-            const large = ls.map((l) => Math.max(0, ...l.pieces.filter((q) => strip(q.text)).map((q) => q.fontSize))).filter((sz) => sz >= LARGE_PT);
-            if (large.length >= 2) {
-              const big = Math.max(...large);
-              hit("layout/large-text-wrap", i, `${big}pt の文字が ${large.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
-              break;
-            }
-            const wide = ls.length >= 2 ? Math.max(...ls.map((l) => l.w / l.big)) : 0;
-            if (wide > LINE_EM_MAX) {
-              hit("layout/line-length", i, `1 行が全角 ${Math.round(wide)} 字ぶんある見込み（${LINE_EM_MAX} 字まで）「${cut(t, 24)}」。row で列に分けるか、w を狭めるか、言葉を削る`, e.objectId);
-              break;
+          const layouts = e.table ? tableCells(e).cells.map((x) => L.laidText(x.cell.text, x.w, true))
+            : e.shape && hasText(e) ? [L.laid(e.shape, b[2]!)] : [];
+          for (const laid of layouts) {
+            if (!laid) continue;
+            const byPara = new Map<number, typeof laid.lines>();
+            for (const ln of laid.lines) byPara.set(ln.paraIndex, [...(byPara.get(ln.paraIndex) ?? []), ln]);
+            for (const ls of byPara.values()) {
+              const t = strip(ls.flatMap((l) => l.pieces.map((q) => q.text)).join(""));
+              const large = ls.map((l) => Math.max(0, ...l.pieces.filter((q) => strip(q.text)).map((q) => q.fontSize))).filter((sz) => sz >= LARGE_PT);
+              if (large.length >= 2) {
+                const big = Math.max(...large);
+                hit("layout/large-text-wrap", i, `${big}pt の文字が ${large.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
+                break;
+              }
+              const wide = ls.length >= 2 ? Math.max(...ls.map((l) => l.w / l.big)) : 0;
+              if (wide > LINE_EM_MAX) {
+                hit("layout/line-length", i, `1 行が全角 ${Math.round(wide)} 字ぶんある見込み（${LINE_EM_MAX} 字まで）「${cut(t, 24)}」。row で列に分けるか、w を狭めるか、言葉を削る`, e.objectId);
+                break;
+              }
             }
           }
         }

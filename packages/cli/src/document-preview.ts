@@ -8,7 +8,7 @@ import { paginateDocument } from "@kumu/docs-core/paginate";
 import { resolveImageSizes } from "@kumu/docs-core/images";
 import type { DocumentIR, DocumentWarning } from "@kumu/docs-core/doc";
 import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
-import { imageResolver, toHtml } from "@kumu/slides-render/html";
+import { imageResolver, toHtml, viewerInput } from "@kumu/slides-render/html";
 export async function documentPreview(doc: DocumentIR, options: { fontsDir?: string; iconsDir?: string | null; copyright?: string; warn?: (w: DocumentWarning) => void } = {}) {
   const images = new Map<string, Promise<{ data: ArrayBuffer; headers: Headers }>>();
   const fetchImage = async (url: string, init?: RequestInit): Promise<Response> => {
@@ -33,5 +33,10 @@ export async function documentPreview(doc: DocumentIR, options: { fontsDir?: str
   const scene = { ...paginated, diagnostics: diagnostics.map(toScene) };
   const sceneSuppressed = suppressed.map((d) => ({ ...toScene(d), reason: d.reason, scope: d.scope, ...(d.match ? { match: d.match } : {}) }));
   const resolveImage = await imageResolver(scene, nodeFs(), fetchImage, { iconsDir: options.iconsDir });
-  return { scene, fonts, resolveImage, html: () => toHtml(scene, { fonts, resolveImage, diagnostics: scene.diagnostics, suppressed: sceneSuppressed }) };
+  return {
+    scene, fonts, resolveImage,
+    html: () => toHtml(scene, { fonts, resolveImage, diagnostics: scene.diagnostics, suppressed: sceneSuppressed }),
+    // kumu-docs serve は書体を埋め込まず、画面が Google Fonts から読む（保存のたびに WOFF2 を作らない）
+    input: () => viewerInput(scene, { resolveImage, diagnostics: scene.diagnostics, suppressed: sceneSuppressed, webFonts: true }),
+  };
 }

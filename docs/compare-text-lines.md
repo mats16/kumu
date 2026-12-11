@@ -71,7 +71,7 @@ Google の画像と手元の画像を、同じ方法で測って比べる。engi
 
 ## 変えるファイル
 
-- `packages/slides-render/src/scene-svg.ts`: `SceneSvgOptions.frames` と `TextFrame`。`viewer.gen.ts` を `gen_viewer.ts` で作り直し、`viewer-gen.test.ts` で確かめる。
+- `packages/slides-render/src/scene-svg.ts`: `SceneSvgOptions.frames` と `TextFrame`。`viewer.gen.ts` を `bun tools/gen_web.ts` で作り直し、`web-gen.test.ts` で確かめる。
 - `packages/slides-google/src/compare.ts`: `compare()` の `text?: boolean`。文字を抜いた SVG の描画、上の 2〜9 の関数（`textLines`。テストのため export する）。
 - `packages/cli/src/slides.ts`: `compare --text`。
 - `packages/slides-google/tools/compare_pages.ts`: `--text`。

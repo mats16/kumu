@@ -1,0 +1,52 @@
+/* @kumu/ui の部品の見た目 */
+.kumu-icon { flex: none; display: block; }
+.kumu-btn {
+  padding: 9px 13px; border-radius: var(--kumu-radius); border: 1px solid var(--kumu-line);
+  background: #ffffff08; color: var(--kumu-ink); font: 550 12px/1.3 system-ui, sans-serif;
+  cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s;
+}
+.kumu-btn:hover { background: #ffffff12; }
+.kumu-btn-primary { border-color: var(--kumu-accent-line); background: var(--kumu-accent); color: var(--kumu-accent-ink); }
+.kumu-btn-primary:hover { background: color-mix(in srgb, var(--kumu-accent) 85%, white); }
+.kumu-btn:disabled { opacity: .45; cursor: default; }
+.kumu-btn:focus-visible, .kumu-icon-btn:focus-visible, .kumu-prompt-send:focus-visible { outline: 2px solid var(--kumu-focus); outline-offset: 2px; }
+.kumu-icon-btn {
+  display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 18px; background: transparent; color: var(--kumu-sub); cursor: pointer;
+}
+.kumu-icon-btn:hover { background: #ffffff12; color: var(--kumu-ink); }
+.kumu-spinner {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 120px;
+  border-radius: var(--kumu-radius); border: 1px dashed var(--kumu-line); color: var(--kumu-sub); font-size: 12px;
+}
+.kumu-ring {
+  width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid #ffffff26; border-top-color: var(--kumu-accent-line); animation: kumu-spin .8s linear infinite;
+}
+@keyframes kumu-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .kumu-ring { animation-duration: 3s; } }
+.kumu-feedback { font-size: 11px; color: var(--kumu-brand); }
+.kumu-error-text { color: var(--kumu-error-ink); }
+.kumu-prompt { display: grid; gap: 8px; }
+.kumu-prompt-row { display: flex; gap: 8px; align-items: flex-end; }
+.kumu-prompt textarea {
+  flex: 1; min-width: 0; min-height: 38px; max-height: 160px; box-sizing: border-box; resize: none; overflow: auto;
+  padding: 9px 10px; border: 1px solid var(--kumu-line); border-radius: var(--kumu-radius);
+  background: var(--kumu-field); color: var(--kumu-ink); font: 12px/1.5 system-ui, sans-serif; white-space: pre-wrap;
+}
+.kumu-prompt textarea.kumu-prompt-empty { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kumu-prompt-send {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0; border: 0;
+  border-radius: var(--kumu-radius); background: var(--kumu-accent); color: var(--kumu-accent-ink); cursor: pointer;
+}
+.kumu-prompt-send:disabled { opacity: .35; cursor: default; }
+.kumu-lint { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.kumu-lint-error { background: #7f1d1d; color: #fecaca; }
+.kumu-lint-warn { background: #393327; color: var(--kumu-warn-ink); }
+.kumu-lint-ok { background: #243b32; color: var(--kumu-ok-ink); }
+.kumu-diagnostics { margin: 0; font-size: 11px; color: #cbd5e1; white-space: pre-wrap; }
+.kumu-svg { position: relative; width: 100%; height: 100%; }
+.kumu-svg-page { display: block; width: 100%; height: 100%; text-spacing-trim: space-all; }
+.kumu-highlight { fill: none; stroke: var(--kumu-pick); stroke-width: 2.2; stroke-dasharray: 6 4; pointer-events: none; }
+.kumu-pen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; touch-action: none; }
+.kumu-pen polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }

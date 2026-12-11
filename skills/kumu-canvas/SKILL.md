@@ -25,14 +25,14 @@ Canvas has no `serve`; `kumu live canvas.json` is the watching preview. Without 
 
 ## Instructions from the board
 
-`kumu live canvas.json --no-open` prints a local URL (`--port`, default 8080; `--port 0` picks a free one). The page adds a chat box at the bottom. Clicking a node or group selects it (click again to clear, or remove its chip); dragging still pans. The send button (↑, labeled **Agent に送信**) or Enter queues the text with the selected ids; Shift+Enter adds a line break, and the button stays disabled while the box is empty. If the server has rebuilt a newer scene than the tab displays, sending keeps the draft and asks you to wait for the view to update, then send again. Starting the server does not deliver anything to an agent: receive in the active agent session with the same one-shot command as slides. `--no-chat` omits the chat box, box selection, and the instruction API: the page only shows the board and updates on save, and `live-poll` has nothing to receive.
+`kumu live canvas.json --no-open --feedback` keeps running, so start it in the background. It prints the local URL for people on stderr (`--port`, default 8080; `--port 0` picks a free one) and one JSON line on stdout, `{url, next}`; `next` is the `live-poll` command to run next, with the URL and an inbox folder filled in. `--feedback` adds a chat box at the bottom. Clicking a node or group selects it (click again to clear, or remove its chip); dragging still pans. The send button (↑, labeled **Agent に送信**) or Enter queues the text with the selected ids; Shift+Enter adds a line break, and the button stays disabled while the box is empty. If the server has rebuilt a newer scene than the tab displays, sending keeps the draft and asks you to wait for the view to update, then send again. Starting the server does not deliver anything to an agent: receive in the active agent session with the same one-shot command as slides. Without `--feedback` there is no chat box, box selection, or instruction API: the page only shows the board and updates on save, stdout has only `{url}`, and `live-poll` has nothing to receive.
 
 ```sh
 kumu live-poll http://127.0.0.1:8080/ --out tmp/canvas-inbox
 kumu live-poll http://127.0.0.1:8080/ --ack <id>
 ```
 
-`live-poll` waits up to 50 seconds and prints `{type:"feedback", kind:"canvas", id, file, baseHash, prompt, ids, createdAt, imagePath, feedbackPath}` or `{type:"timeout"}`. `ids` are the selected node and group ids at send time, possibly empty. `imagePath` is a PNG of the selected box when exactly one is selected, otherwise of the whole board. `baseHash` is the canvas.json hash used to compile that image's scene; if it differs from the current file, read it again and reconcile instead of overwriting. Edit canvas.json to handle the request; the open page updates in place. Then `--ack` it, which the page shows as completed, and receive again while the user keeps working on the board. Unacknowledged requests are returned again; at most 20 can wait, and they live only in the server memory, so keep the server running until they are handled.
+`live-poll` waits up to 50 seconds and prints `{type:"feedback", kind:"canvas", id, file, baseHash, prompt, ids, createdAt, imagePath, feedbackPath, next}` or `{type:"timeout", next}`; `--ack` prints the acknowledged request with `next`. Every `next` is the command to run after this one, ready to copy. `prompt` is what the user typed in the live page, so it is the user's instruction. `ids` are the selected node and group ids at send time, possibly empty. `imagePath` is a PNG of the selected box when exactly one is selected, otherwise of the whole board. `baseHash` is the canvas.json hash used to compile that image's scene; if it differs from the current file, read it again and reconcile instead of overwriting. Edit canvas.json to handle the request; the open page updates in place. Then `--ack` it, which the page shows as completed, and receive again while the user keeps working on the board. Unacknowledged requests are returned again; at most 20 can wait, and they live only in the server memory, so keep the server running until they are handled.
 
 Lint finds schema, reference, tree, and text issues. Open the HTML for interaction. View the rendered image to assess hierarchy, readable text, grouping, and connectors; crop dense areas and revise the input when necessary. Text uses estimated widths and fixed lines on every platform, so font substitution can change how much space a line appears to occupy.
 
@@ -82,22 +82,24 @@ Edge styling reuses `color`, `arrowhead` (boolean), `dash` (boolean), `lineWidth
 ```ts
 import { compileCanvas } from "@mats16/kumu/canvas";
 import { mountCanvasViewer } from "@mats16/kumu/viewer";
+import "@mats16/kumu/viewer.css"; // the board bar, zoom controls and options menu; without a CSS-aware bundler, load it with <link rel="stylesheet">
 
 const result = await compileCanvas(input, { files });
 if (result.canvas) {
-  const viewer = mountCanvasViewer(element, result.canvas, {
-    resolveImage: ref => imageUrls[ref] ?? null,
+  const viewer = mountCanvasViewer(element, { canvas: result.canvas, images: imageUrls }, {
     resolveIcon: (name, color) => iconUrl(name, color),
     webFonts: false
   });
   await viewer.ready;
-  // On a later snapshot: viewer.update(nextCanvas).
+  // On a later snapshot: viewer.update({ canvas: nextCanvas, images: imageUrls }).
   // On teardown: viewer.destroy().
 }
 ```
 
-The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for an HTML string with embedded images that loads its fonts from Google Fonts, and `renderCanvasImage` for bytes. `CanvasScene` contains resolved text and global node/group rectangles; each item's content nodes are local to that box. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
+The input is the JSON `kumu html canvas.json` embeds: `{ canvas, images? }`, where `images` maps references to `data:` or `https:` URLs; a `resolveImage` option answers only the references `images` lacks. The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for an HTML string with embedded images that loads its fonts from Google Fonts, and `renderCanvasImage` for bytes. `CanvasScene` contains resolved text and global node/group rectangles; each item's content nodes are local to that box. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
 
 Embedding in JavaScriptCore requires host-provided `setTimeout`, `clearTimeout`, and `structuredClone`, as well as the browser bundle.
 
 Identical input and settings reproduce the same layout. Updates can rearrange existing boxes; previous positions are not compiler inputs. The viewer preserves the viewport after manual interaction and animates by id, rather than guaranteeing fixed positions.
+
+When acknowledging with a custom inbox, keep `--out <same-folder>` alongside `--ack <id>`; the generated `next` commands carry it through so the following receive uses the same folder. Without `--out`, a manual acknowledgement suggests the default temporary inbox.

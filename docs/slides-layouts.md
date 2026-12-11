@@ -362,7 +362,7 @@ Google で確かめたこと（2026-12-03。テスト用の一時フォルダで
   - `replaceImage`（`CENTER_CROP`）: 画像の `contentUrl` を本物の画像にする。大きさは `createImage` の枠のまま（Google と同じ）。手元の画像なら、`imageRatio` で比を読み、Google と同じ式で `cropProperties` を書く（0 の辺は省く）。URL の画像は比が分からないので、置き換え方（`CENTER_CROP`）だけを要素に残す。
   - `updatePageElementsZOrder`（`SEND_TO_BACK`）: 要素をページの並びの先頭に移す。
   - 四角の塗りの `alpha`: 今の `updateShapeProperties` の写し方で残る。
-- `svg.ts`: 画像が `cropProperties` を持てば、その切り抜きで描く（Google から読んだデッキと、手元の画像）。置き換え方（`CENTER_CROP`）だけを持つ画像（URL の画像）は、`preserveAspectRatio="xMidYMid slice"` で描く（`<image>` の枠の外は切れる。中央で切るので、Google と同じ切り方）。塗りの `alpha` は、今も読んでいる。svg.ts を変えたら `gen_viewer.ts` を実行し直す。
+- `svg.ts`: 画像が `cropProperties` を持てば、その切り抜きで描く（Google から読んだデッキと、手元の画像）。置き換え方（`CENTER_CROP`）だけを持つ画像（URL の画像）は、`preserveAspectRatio="xMidYMid slice"` で描く（`<image>` の枠の外は切れる。中央で切るので、Google と同じ切り方）。塗りの `alpha` は、今も読んでいる。svg.ts を変えたら `tools/gen_web.ts` を実行し直す。
 - `local.json` は、Google の `presentations.get` と同じ形にする（大きさは枠、`cropProperties` は 0 でない辺だけ）。URL の画像の置き換え方は Google の形にない値なので、`// shortcut: URL の画像は比が分からず cropProperties を書けない。URL の画像の大きさを読むようにしたら外す` を付ける。
 
 ### lint
@@ -452,7 +452,7 @@ Google のデッキに目印は書かない。手元のデッキの版面を、�
 | `local.ts`・`svg.ts` | 上の「手元の形と描画」 |
 | `lint.ts` | `layout/text-on-image` を足す。文字の下の画像と半透明の塗りを探し、黒と白の画像に重ねた 2 色の範囲でコントラストを検査する（上の「lint」） |
 
-`html-deck.ts` は、lint に `pageLayouts` を渡す 1 か所だけを変える（ブラウザーの viewer には入らないので、`gen_viewer.ts` は要らない）。`raster.ts`・`browser.ts` は変えない。`svg.ts` は第 5 段だけで変え、そのときは `gen_viewer.ts` を実行し直す。
+`html-deck.ts` は、lint に `pageLayouts` を渡す 1 か所だけを変える（ブラウザーの viewer には入らないので、`tools/gen_web.ts` は要らない）。`raster.ts`・`browser.ts` は変えない。`svg.ts` は第 5 段だけで変え、そのときは `tools/gen_web.ts` を実行し直す。
 
 ## 進め方
 

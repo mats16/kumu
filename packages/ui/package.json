@@ -1,0 +1,20 @@
+{
+  "name": "@kumu/ui",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Preact components and CSS tokens shared by kumu live, kumu variants and the viewer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mats16/kumu.git",
+    "directory": "packages/ui"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./*.css": "./src/*.css"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*",
+    "preact": "11.3.0"
+  }
+}

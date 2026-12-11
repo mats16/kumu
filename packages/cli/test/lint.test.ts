@@ -991,6 +991,29 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(await rule({ w: 6, text: "小さな補足の説明<br>{32:主役の言葉}" }, "layout/large-text-wrap")).toEqual([]);
     for (const gap of ["<br>", "{32:　}", "{32: }"])
       expect(await rule({ w: 6, text: `{32:主役の言葉}<br>${gap}小さな補足の説明` }, "layout/large-text-wrap")).toEqual([]);
+    const table = async (text: string, w = 4, fontSize = 24, id = "layout/large-text-wrap") => (await check([{ type: "page", title: "表の折り返し", body: [
+      { type: "table", w, headerRows: 0, fontSize, rows: [[text]] },
+    ] }])).filter((d) => d.rule === id);
+    expect(await table("夜のうちに集計を済ませて朝に見る")).toHaveLength(1);
+    expect(await table("朝に見る")).toEqual([]);
+    expect(await table("{24:朝に見る}<br>{11:小さな補足の説明}")).toEqual([]);
+    expect(await table(long, 12, 11, "layout/line-length")).toHaveLength(1);
+  });
+
+  test("layout/large-text-wrap: 表の結合セルの幅を使い、継承サイズを推測しない", async () => {
+    const l = await loadDeck([{ type: "page", title: "表の幅", body: [
+      { type: "table", w: 4, headerRows: 0, fontSize: 24, rows: [["夜に集計し朝に見る", ""]] },
+    ] }], { ...OPTS, logWarnings: false });
+    const p = presentationOf(l);
+    const t = p.slides[0].pageElements.find((e: any) => e.table).table;
+    const cell = t.tableRows[0].tableCells[0];
+    const hits = async () => (await lint(p)).filter((d) => d.rule === "layout/large-text-wrap");
+    expect(await hits()).toHaveLength(1);
+    cell.columnSpan = 2;
+    expect(await hits()).toEqual([]);
+    cell.columnSpan = 1;
+    for (const te of cell.text.textElements) if (te.textRun) delete te.textRun.style.fontSize;
+    expect(await hits()).toEqual([]);
   });
 
   test("text/repeated-label と structure/kicker-repeat: 同じ文のくり返しと、見出しを言い直すキッカーを出す", async () => {
@@ -1001,6 +1024,10 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const kicker = async (k: string, title: string) => (await check([{ type: "page", kicker: k, title, body: [{ type: "text", text: "説明" }] }])).filter((d) => d.rule === "structure/kicker-repeat").map((d) => d.where);
     expect(await kicker("背景", "背景にある会議の多さ")).toEqual(["spec[0].kicker"]);
     expect(await kicker("背景", "会議は週に 14 時間")).toEqual([]);
+    expect(await kicker("AI", "PAID PLAN")).toEqual([]);
+    expect(await kicker("AI", "AI を活用する")).toEqual(["spec[0].kicker"]);
+    expect(await kicker("AI", "ai の利用を広げる")).toEqual(["spec[0].kicker"]);
+    expect(await kicker("AI 活用", "PAID PLAN を使う")).toEqual([]);
   });
 
   test("layout/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {

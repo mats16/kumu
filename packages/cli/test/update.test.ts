@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { installOf, newer, updateBinary } from "../src/update.ts";
@@ -43,6 +43,114 @@ test("venv の bin にあるバイナリは、uv・pipx の記録があればそ
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("venv の外の pip は、標準・カスタムの配置で RECORD の所有者だけを見分け、元の Python と設定の確認を求める", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "kumu-pip-")));
+  const put = (prefix: string, lib: string, record = "../../../bin/kumu,sha256=x,1\n") => {
+    const exe = join(prefix, "bin/kumu"), info = join(prefix, lib, "kumu-0.5.0.dist-info");
+    mkdirSync(dirname(exe), { recursive: true });
+    mkdirSync(info, { recursive: true });
+    writeFileSync(exe, "old");
+    writeFileSync(join(info, "RECORD"), record);
+    return exe;
+  };
+  try {
+    for (const [prefix, lib] of [
+      ["home/.local", "lib/python3.12/site-packages"],
+      ["home/Library/Python/3.13", "lib/python/site-packages"],
+      ["usr", "lib/python3.12/dist-packages"],
+      ["custom-userbase", "lib/python/site-packages"],
+      ["home/custom-prefix", "lib64/python3.13t/site-packages"],
+      ["pypy-prefix", "lib/pypy3.10/site-packages"],
+      ["other-prefix", "lib/other-python/site-packages"],
+      ["debian-prefix/local", "lib/python3.14/dist-packages"],
+    ]) {
+      const exe = put(join(dir, prefix!), lib!);
+      mkdirSync(join(dirname(dirname(exe)), "lib/python3.11/site-packages"), { recursive: true });
+      const install = installOf(true, exe, () => undefined);
+      expect(install.via).toBe("pip");
+      expect(install).not.toHaveProperty("command");
+      const hint = (install as { hint: string }).hint;
+      expect(hint).toContain("RECORD");
+      expect(hint).toContain("pip の更新・削除の対象がこの配布物だけ");
+      expect(hint).toContain("更新コマンドは示せない");
+      expect(hint).not.toContain("pip install");
+      expect(readFileSync(exe, "utf8")).toBe("old");
+    }
+    const quoted = join(dir, 'comma,"base');
+    const target = join(quoted, "bin/kumu");
+    const alias = join(dir, "alias");
+    symlinkSync(quoted, alias);
+    const entry = join(alias, "bin/kumu").replaceAll('"', '""');
+    expect(installOf(true, put(quoted, "lib/python3.12/site-packages", `"${entry}",,\n`), () => undefined).via).toBe("pip");
+    expect(readFileSync(target, "utf8")).toBe("old");
+    const standalone = put(join(dir, "standalone"), "lib/python3.12/site-packages", "../../../bin/other,sha256=x,1\n");
+    expect(installOf(true, standalone, () => undefined)).toEqual({ via: "binary", path: standalone });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+const pip = !!Bun.which("python3") && Bun.spawnSync(["python3", "-m", "pip", "--version"]).exitCode === 0;
+test.skipIf(!pip)("同じ Python に user と prefix の kumu があっても、所有範囲が分からない更新を案内せず両方の本体と記録を保つ", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "kumu-pip-user-")));
+  const target = `${process.platform}-${process.arch}`, base = join(dir, "userbase"), prefix = join(dir, "prefix");
+  const python = Bun.spawnSync(["python3", "-c", "import sys; print(sys.executable)"], { stdout: "pipe" }).stdout.toString().trim();
+  const run = (args: string[]) => Bun.spawnSync([python, ...args], { env, stdout: "pipe", stderr: "pipe" });
+  const wheel = (v: string) => {
+    writeFileSync(join(dir, `kumu-${target}`), `#!/bin/sh\necho ${v}\n`, { mode: 0o755 });
+    writeFileSync(join(dir, "THIRD_PARTY_LICENSES.md"), `# x\n\nSPDX-License-Expression ${target}: MIT\n`);
+    const r = run([join(import.meta.dir, "../../../tools/build_wheel.py"), join(dir, `kumu-${target}`), target, v, join(dir, v)]);
+    expect(r.exitCode).toBe(0);
+    return r.stdout.toString().trim();
+  };
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(PIP_|PYTHON)/.test(key))),
+    PYTHONUSERBASE: base, PIP_CONFIG_FILE: "/dev/null", PIP_NO_CACHE_DIR: "1", PIP_BREAK_SYSTEM_PACKAGES: "1",
+    PIP_DISABLE_PIP_VERSION_CHECK: "1", PIP_NO_INDEX: "1",
+  };
+  try {
+    expect(run(["-m", "pip", "install", "--user", "--ignore-installed", "--no-deps", wheel("0.0.1")]).exitCode).toBe(0);
+    expect(run(["-m", "pip", "install", "--prefix", prefix, "--ignore-installed", "--no-deps", wheel("0.0.2-rc.1")]).exitCode).toBe(0);
+    const paths = run(["-c", `
+import csv, json, sys
+from pathlib import Path
+locations = []
+for root in sys.argv[1:]:
+    records = list(Path(root).rglob("kumu-*.dist-info/RECORD"))
+    assert len(records) == 1, records
+    record = records[0]
+    with record.open(newline="") as source:
+        executables = [(record.parent.parent / row[0]).resolve() for row in csv.reader(source) if Path(row[0]).name == "kumu"]
+    assert len(executables) == 1, executables
+    locations.append({"record": str(record), "exe": str(executables[0])})
+print(json.dumps(locations))
+`, base, prefix]);
+    expect(paths.exitCode).toBe(0);
+    const locations: { record: string; exe: string }[] = JSON.parse(paths.stdout.toString());
+    expect(locations).toHaveLength(2);
+    const userSite = dirname(dirname(locations[0]!.record));
+    const show = run(["-m", "pip", "show", "kumu"]);
+    expect(show.exitCode).toBe(0);
+    expect(show.stdout.toString()).toContain(`Location: ${userSite}\n`);
+    expect(show.stdout.toString()).toContain("Version: 0.0.1\n");
+    for (const [index, { exe, record }] of locations.entries()) {
+      const site = dirname(dirname(record)), info = basename(dirname(record));
+      const version = index === 0 ? "0.0.1" : "0.0.2-rc.1";
+      const files = [exe, record, join(site, info, "METADATA")];
+      const before = files.map((file) => readFileSync(file, "utf8"));
+      const install = installOf(true, exe, () => undefined);
+      expect(install.via).toBe("pip");
+      expect(install).not.toHaveProperty("command");
+      const hint = (install as { hint: string }).hint;
+      expect(hint).toContain(record);
+      expect(hint).toContain("--prefix の指定だけでは別の場所にある kumu が削除される");
+      expect(hint).not.toContain("pip install");
+      expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
+      expect(readdirSync(site).filter((name) => /^kumu-.*\.dist-info$/.test(name))).toEqual([info]);
+      expect(Bun.spawnSync([exe, "--version"], { stdout: "pipe" }).stdout.toString().trim()).toBe(version);
+    }
+    expect(run(["-m", "pip", "show", "kumu"]).stdout.toString()).toBe(show.stdout.toString());
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 60_000);
 
 test("実バイナリは uv・pipx のホームが違うと更新せず、一致すると所有する環境だけを更新する", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-update-scope-"));

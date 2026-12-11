@@ -82,7 +82,7 @@ async function startLive(dir: string, ...flags: string[]) {
   };
   const stop = async () => { child.kill(); await child.exited; await log; };
   try { await waitFor(1); } catch (e) { await stop(); throw e; }
-  return { urls, waitFor, stop };
+  return { urls, waitFor, stop, get stderr() { return stderr; } };
 }
 
 test("選んだスライドと Canvas の起動に失敗しても、同じ URL でエラーを表示して選び直せる", async () => {
@@ -168,8 +168,10 @@ test("明示したファイルは最初の描画に失敗しても監視を続�
 
 test("形式に使えないオプションを渡したカードは押せず、直接の POST でも選べない", async () => {
   const dir = folder({ "a-deck.json": deck, "b-canvas.json": validCanvas });
-  const { urls, waitFor, stop } = await startLive(dir, "--no-chat");
+  const { urls, waitFor, stop, stderr } = await startLive(dir, "--no-chat");
   try {
+    expect(stderr).toContain("live で開けるものが 1 つある");
+    expect(stderr).not.toContain("a-deck.json");
     const url = urls()[0]!;
     const html = await (await fetch(url)).text();
     expect(html).toContain("--no-chat はこの形式では使えません");

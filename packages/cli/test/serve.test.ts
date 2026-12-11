@@ -86,7 +86,7 @@ test("serve は references_file の編集だけで台帳を読み直す", async 
 }, 10_000);
 
 
-test("選択後の初回描画を拒否したら監視を閉じ、待ち受けやタイマーを残さず終了する", () => {
+test.each(["初回描画失敗", ""])("初回描画の失敗はメッセージが空でも拒否し、監視とタイマーを残さず終了する（%s）", (message) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-serve-rejected-")), file = join(dir, "deck.json");
   writeFileSync(file, "{}");
   const script = `
@@ -98,10 +98,10 @@ test("選択後の初回描画を拒否したら監視を閉じ、待ち受け�
       read.add(${JSON.stringify(file)});
       writeFileSync(${JSON.stringify(file)}, "changed");
       await new Promise((resolve) => setTimeout(resolve, 50));
-      throw new Error("初回描画失敗");
+      throw new Error(${JSON.stringify(message)});
     } }).catch((e) => console.log(e.message));
   `;
   try {
-    expect(execFileSync(process.execPath, ["-e", script], { cwd: join(import.meta.dir, "../../.."), encoding: "utf8", timeout: 5000 }).trim()).toBe("初回描画失敗");
+    expect(execFileSync(process.execPath, ["-e", script], { cwd: join(import.meta.dir, "../../.."), encoding: "utf8", timeout: 5000 }).trim()).toBe(message || "描画に失敗した。原稿と設定を確認して保存し直す");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

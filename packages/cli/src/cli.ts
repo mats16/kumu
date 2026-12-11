@@ -8,7 +8,7 @@ import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
-import { liveInputs, pickInPage } from "./live-pick.ts";
+import { canOpenLive, liveInputs, pickInPage } from "./live-pick.ts";
 import { COMMANDS, askedHelp, main as slidesMain, parse } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
@@ -25,7 +25,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const incompatible = [...a.flags.keys(), ...a.bools].filter((key) => !supported.includes(key));
       return incompatible.length ? { ...candidate, disabledReason: `${incompatible.join("・")} はこの形式では使えません` } : candidate;
     }), openable = found.filter((c) => c.kind !== "docs");
-    if (openable.every((c) => c.disabledReason)) throw new KumuError("指定したオプションで開けるファイルがない。形式ごとのオプションを kumu live <ファイル> --help で確認して指定し直す");
+    if (!found.some(canOpenLive)) throw new KumuError("指定したオプションで開けるファイルがない。形式ごとのオプションを kumu live <ファイル> --help で確認して指定し直す");
     if (openable.length === 1) argv = ["live", resolve(openable[0]!.file), ...argv.slice(1)];
     else {
       // 選んだら同じポートで本来の live を立てる。ブラウザーは選択画面のタブがそのまま読み直す。

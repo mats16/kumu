@@ -9,6 +9,10 @@ import { checkLocalGuard, liveErrorStatus } from "./live.ts";
 
 export type LiveCandidate = { file: string; kind: "slides" | "canvas" | "docs"; title: string; detail: string; disabledReason?: string };
 
+export function canOpenLive(candidate: LiveCandidate): boolean {
+  return candidate.kind !== "docs" && !candidate.disabledReason;
+}
+
 /** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。docs は一覧に見せるだけで、live では開けない。 */
 export function liveInputs(dir: string): LiveCandidate[] {
   const found = readdirSync(dir).filter((f) => f.endsWith(".json")).sort().flatMap((file): LiveCandidate[] => {
@@ -36,7 +40,7 @@ const esc = (t: string) => t.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt
 
 export function pickPage(candidates: LiveCandidate[], dir: string, error = ""): string {
   const cards = candidates.map((c, i) => {
-    const reason = c.disabledReason ?? (c.kind === "docs" ? "live 未対応" : ""), off = Boolean(reason);
+    const off = !canOpenLive(c);
     return `<button class="card ${c.kind}" name="i" value="${i}"${off ? ' disabled aria-disabled="true"' : ""}>
 <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[c.kind]}</svg></span>
 <span class="body"><span class="title">${esc(c.title || c.file)}</span><span class="meta"><span class="file">${esc(c.file)}</span>${c.detail ? `<span>${esc(c.detail)}</span>` : ""}</span>${c.disabledReason ? `<span class="reason">${esc(c.disabledReason)}</span>` : ""}</span>
@@ -104,7 +108,7 @@ export function pickInPage(candidates: LiveCandidate[], dir: string, port: numbe
         let body = "";
         req.on("data", (d) => { body += d; }).on("end", () => {
           const chosen = candidates[Number(new URLSearchParams(body).get("i") ?? "x")];
-          if (!chosen || chosen.kind === "docs" || chosen.disabledReason) { res.writeHead(400).end(); return; }
+          if (!chosen || !canOpenLive(chosen)) { res.writeHead(400).end(); return; }
           picked = true;
           res.writeHead(204, { connection: "close" }).end(() => {
             server.close(() => done({ ...chosen, port: bound }));
@@ -118,7 +122,7 @@ export function pickInPage(candidates: LiveCandidate[], dir: string, port: numbe
     server.on("error", fail);
     server.listen(port, "127.0.0.1", () => {
       bound = (server.address() as AddressInfo).port;
-      const url = `http://127.0.0.1:${bound}/`, open_ = candidates.filter((c) => c.kind !== "docs");
+      const url = `http://127.0.0.1:${bound}/`, open_ = candidates.filter(canOpenLive);
       console.error(`${url} （live で開けるものが ${open_.length} つある。ページで選ぶ: ${open_.map((c) => c.file).join("・")}。kumu live <ファイル> で直接開くこともできる）`);
       if (open) openInOs(url);
     });

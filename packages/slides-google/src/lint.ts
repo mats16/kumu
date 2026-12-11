@@ -122,6 +122,10 @@ const THIN = 0.05 * EMU, AXIS_GAP = 0.2 * EMU;
 const GAP_BELOW = 1.0 * EMU, GAP_BOX = 0.6 * EMU, COL_TOL = 0.03 * EMU, COL_MAX = 1.0 * EMU, NEST = 0.25 * EMU, GRID_MIN = 3;
 /** 章の名前でなくても付けてよいキッカー（レイアウトでは分からないページの役割） */
 const ROLE_KICKER = /appendix|参考|付録/iu;
+// 大きさの段: 隣の段とは 1.25 倍以上離す。1 行の長さ（全角の字数）。大きな文字（本文の約 1.8 倍）は 1 行に収める。同じ文の繰り返し
+const STEP_MIN = 1.25, LINE_EM_MAX = 40, LARGE_PT = 20, REPEAT_MIN = 3;
+// shortcut: stat の caption（12pt の太字）とリード（12pt）は既定で本文（11pt）やカードの見出しの 14pt の隣に来るので、小さいほうが 12pt 以下の組は見ない。部品の既定を段にそろえたら外す
+const STEP_FROM = 12;
 const PAGE_W = 12192000, PAGE_H = 6858000;
 
 const cut = (s: string, n: number): string => codePoints(s).slice(0, n).join("");
@@ -208,12 +212,16 @@ class Lines {
   constructor(metrics: Metrics[], textMetrics: TextMetrics, defaultFont: string) { this.faces = new Faces(metrics, undefined, textMetrics); this.measured = metrics.length > 0; this.defaultFont = defaultFont; }
   /** 図形の文字の行の数と高さ（EMU）。大きさの分からない字（プレースホルダーの継承）があれば null */
   of(sh: Dict, width: number): { n: number; h: number } | null {
+    const r = this.laid(sh, width);
+    return r && { n: r.lines.length, h: (r.height / 72) * EMU };
+  }
+  /** 図形の文字の行（scene の行）。大きさの分からない字があれば null */
+  laid(sh: Dict, width: number): ReturnType<typeof layoutParagraphs> | null {
     const ps = paras(sh.text);
     if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return null;
     const avail = shapeTextFrame(sh.shapeType, { x: 0, y: 0, w: width / 12700, h: 0 }).w;
     if (avail <= 0) return null;
-    const { lines, height } = layoutParagraphs(this.faces, toTextParagraphs(sh.text, { defaultFont: this.defaultFont }), avail);
-    return { n: lines.length, h: (height / 72) * EMU };
+    return layoutParagraphs(this.faces, toTextParagraphs(sh.text, { defaultFont: this.defaultFont }), avail);
   }
   /** Google と行がそろうと確かめていない形の理由。なければ null。
    * avail は字に使える幅（pt）。cell は表のセル（共通の描画経路と同じ行にする）。
@@ -530,6 +538,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [], badgeSecret: number[] = [];
   const takeawayPages: number[] = [], pageSigs: [number, string | null][] = [];
   const kickers: [number, string][] = [], dividerText: string[] = [], panelPages: number[] = [];
+  const deckSizes = new Map<string, Map<number, Set<number>>>(); // 本文の文字の太さと色 → 大きさ → ページ
   let bodyPageCount = 0;
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;
 
@@ -913,8 +922,14 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       }
       if (!reuse && bodyChars > BODY_CHARS_MAX)
         hit("layout/body-chars", i, `本文の文字が ${bodyChars} 字ある（話す資料は ${BODY_CHARS_MAX} 字まで）。言い方を削るか、ページを分ける`);
+      const squash = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, "");
       for (const [e] of els) // キッカー（元の JSON の場所が分かるものだけ。章の名前かはデッキ全体で見る）
-        if (e.shape && /\.kicker(?:\.text)?$/.test(o.specLocs?.[sourceElementIds.get(e) ?? ""] ?? "") && shapeText(e)) kickers.push([i, shapeText(e)]);
+        if (e.shape && /\.kicker(?:\.text)?$/.test(o.specLocs?.[sourceElementIds.get(e) ?? ""] ?? "") && shapeText(e)) {
+          kickers.push([i, shapeText(e)]);
+          const k = squash(shapeText(e)).replace(/^\p{N}+/u, "");
+          if (codePoints(k).length >= 2 && squash(headText).includes(k))
+            hit("structure/kicker-repeat", i, `キッカー「${cut(shapeText(e), 20)}」が見出しの語をくり返している。kicker を外すか、章の名前にする`, e.objectId);
+        }
       if (!reuse && selected.extends === "page") {
         const gap = maxMidGap(bodyIntervals), midHit = !!gap && gap[0] > MID_GAP_MAX;
         if (midHit)
@@ -972,6 +987,51 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             && (hasText(e) || els.some(([x, xb]) => x !== e && hasText(x) && centerIn(xb, b)));
         });
         if (panel) panelPages.push(i);
+        // 文字の大きさ・1 行の長さ・大きな文字の折り返し・同じ文のくり返し（コード・等幅・小さな番号の丸は見ない）
+        // 近い大きさは、太さと色も同じ文字どうしだけ比べる（太さか色が違えば、段の違いはそれで見える）
+        const pageSizes = new Map<string, Map<number, string>>(), repeats = new Map<string, number>();
+        for (const [e, b] of body) {
+          if (code.has(e) || (e.shape && isMono(e.shape, mono))) continue;
+          for (const [text] of cells(e, scheme)) for (const para of paras(text)) {
+            const t = strip(ptext(para)), runs = para[1].filter(([c]) => strip(c));
+            if (!t || !runs.length) continue;
+            const [, lead] = runs.reduce((a, r) => ((size(r[1]) ?? 0) > (size(a[1]) ?? 0) ? r : a));
+            const sz = size(lead) ?? 0, style = `${!!lead.bold}/${hexof(lead.foregroundColor as Dict, scheme) ?? ""}`;
+            if (sz >= MIN_PT && !/^[\p{Nd}A-Za-z]{1,2}$/u.test(t)) { // 番号の丸などの 1〜2 字の印は見ない
+              const g = pageSizes.get(style) ?? pageSizes.set(style, new Map()).get(style)!;
+              if (!g.has(sz)) g.set(sz, t);
+            }
+            if (codePoints(t).length >= 4 && /\p{L}/u.test(t)) repeats.set(t, (repeats.get(t) ?? 0) + 1);
+          }
+          if (!e.shape || !hasText(e)) continue;
+          const laid = L.laid(e.shape, b[2]!);
+          if (!laid) continue;
+          const byPara = new Map<number, typeof laid.lines>();
+          for (const ln of laid.lines) byPara.set(ln.paraIndex, [...(byPara.get(ln.paraIndex) ?? []), ln]);
+          for (const ls of byPara.values()) {
+            const t = strip(ls.flatMap((l) => l.pieces.map((q) => q.text)).join(""));
+            const big = Math.max(...ls.map((l) => l.big));
+            if (ls.length >= 2 && big >= LARGE_PT) {
+              hit("layout/large-text-wrap", i, `${big}pt の文字が ${ls.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
+              break;
+            }
+            const wide = ls.length >= 2 ? Math.max(...ls.map((l) => l.w / l.big)) : 0;
+            if (wide > LINE_EM_MAX) {
+              hit("layout/line-length", i, `1 行が全角 ${Math.round(wide)} 字ぶんある見込み（${LINE_EM_MAX} 字まで）「${cut(t, 24)}」。row で列に分けるか、w を狭めるか、言葉を削る`, e.objectId);
+              break;
+            }
+          }
+        }
+        for (const [style, g] of pageSizes) {
+          const steps = [...g.keys()].sort((a, c) => a - c);
+          for (let j = 1; j < steps.length; j++)
+            if (steps[j - 1]! > STEP_FROM && steps[j]! / steps[j - 1]! < STEP_MIN)
+              hit("layout/size-step", i, `太さと色の同じ文字が近い大きさで並ぶ: ${steps[j - 1]}pt「${cut(g.get(steps[j - 1]!)!, 12)}」と ${steps[j]}pt「${cut(g.get(steps[j]!)!, 12)}」。同じ大きさにするか、1.25 倍以上離すか、太さか色も変える`);
+          const d = deckSizes.get(style) ?? deckSizes.set(style, new Map()).get(style)!;
+          for (const sz of steps) d.set(sz, (d.get(sz) ?? new Set()).add(i));
+        }
+        for (const [t, n] of repeats) if (n >= REPEAT_MIN)
+          hit("text/repeated-label", i, `同じ文「${cut(t, 20)}」がページに ${n} か所ある。1 か所で言うか、表なら列や行の見出しに移す`);
       }
       const accentCount = accentGroups.size + accentMarks;
       if (!reuse && accentCount > ACCENT_MAX)
@@ -1004,6 +1064,16 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const span = (ps: number[]) => (ps.length === 1 ? `p${ps[0]}` : `p${ps[0]}〜p${ps.at(-1)}`);
   if (!reuse && bodyPageCount >= TAKEAWAY_MIN_PAGES && takeawayPages.length / bodyPageCount > TAKEAWAY_MAX_RATIO)
     hit("structure/takeaway-overuse", 0, `結論バンドが ${bodyPageCount} 枚中 ${takeawayPages.length} 枚にある（どのページにも置くと埋もれる）。本当に言い切りたいページだけに takeaway を残す`);
+  // ページをまたいだ大きさの揺れ（同じページで並ぶ組は size-step がページで出した）
+  for (const d of deckSizes.values()) {
+    const all = [...d.keys()].sort((a, c) => a - c);
+    for (let j = 1; j < all.length; j++) {
+      const [a, c] = [all[j - 1]!, all[j]!], pa = d.get(a)!, pc = d.get(c)!;
+      const pages = (ps: Set<number>) => [...ps].slice(0, 6).map((k) => `p${k}`).join(", ");
+      if (a > STEP_FROM && c / a < STEP_MIN && ![...pa].some((k) => pc.has(k)))
+        hit("layout/size-step", 0, `太さと色の同じ文字が、ページによって近い大きさになっている: ${a}pt（${pages(pa)}）と ${c}pt（${pages(pc)}）。同じ役割の文字ならどちらかにそろえ、違う役割なら 1.25 倍以上離すか、太さか色も変える`);
+    }
+  }
   // キッカー: 章の名前（扉の文字にある語か、2 枚以上に同じ文。「取り決め 1」「取り決め 2」のように番号だけ違うものも同じ文とみなす）と、Appendix・参考・付録は数えない
   const norm = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, "").replace(/^\p{N}+/u, "");
   const series = (t: string) => norm(t).replace(/\p{N}+/gu, "");

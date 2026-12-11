@@ -54,6 +54,8 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 | コードの箱の上の見出しが塗りの札か帯・濃紺の箱の上の INVERSE_BLOCK | layout | まだない（見出しは `code` の `title` が窓の帯に組む。塗りと塗りの近さは、入れるなら色の組の規則として足す） |
 | 上下の寄せた文字と塗りの箱の上下の端の間（box_pad の上下） | layout | まだない（scene の行の高さで測れる。`layout/box-padding` は左右だけを見る） |
 | 話す資料の 125 字（`--talk`） | json | 入れない（資料の種類は ai-desktools が決める。kumu は `layout/body-chars` の 300 字） |
+| カードの中のカード・見出しの上のアイコンのタイル・順序のない番号 | layout | まだない（部品の種類が lint に渡らない。囲みの中のカードは構成図で使う） |
+| 行間の狭さ・見出しの前後の空き・単調な間隔 | layout | まだない（行間と間隔は composer の既定が決める） |
 | 文節の途中の折り返し（BudouX の位置を使う） | layout | まだない（build は文節の切れ目で改行して組む） |
 | 画像で測る文字と箱の端の間（check_slides.py の box_pad） | google | まだない（Google の画像を測る） |
 

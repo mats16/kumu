@@ -24,7 +24,7 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 ## Order of review
 
 1. Look at the rendered images before reading `kumu lint` output. Reading lint diagnostics first anchors attention on mechanical findings and makes it easy to miss higher-level design issues (unclear message, weak visual hierarchy, awkward pacing, or monotonous rhythm) that only show up in the images.
-2. Open every page one at a time and go through the per-page checklist below. Write down what you find with the page number; do not fix it yet.
+2. Open every page one at a time and go through the per-page checklist below, judging against [design-principles.md](design-principles.md). Write down what you find with the page number; do not fix it yet.
 3. When you reach the end, go through the whole-deck checklist.
 4. Merge your visual notes with `kumu lint` findings (confirming any `estimate: true` layout warnings against the images), fix everything in the JSON, then rerun lint and `render --pages` for the pages you changed.
 
@@ -74,6 +74,9 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/box-bottom-gap` (a filled box much taller than its content) | Remove or lower the `h` or `rowHeight` that made it tall. Space below the body after shrinking is fine |
 | `layout/column-misalign` (box edges of neighboring columns slightly apart) | Put a small heading in every column or none; for columns of the same form, use a `grid` in tier order instead of `stack`s in a `row`; remove hand-written `h` |
 | `layout/line-grid` (a grid drawn with lines) | Use a `table`, or a `gantt` for periods |
+| `layout/size-step` (sizes less than 1.25× apart) | Make them the same, move one a full step ([visual-design.md](visual-design.md#text-sizes)), or also change the weight or color. Across pages, give the same role one size |
+| `layout/line-length`, `layout/large-text-wrap` (lines too long, large text wrapping) | Split the text into columns with a `row` or narrow `w`; keep large text to a few words and put the explanation below it at the body size |
+| `text/repeated-label`, `structure/kicker-repeat` (the same words repeated) | Say it once: move a repeated cell value into the column or row heading, and drop a kicker that repeats the title |
 | `layout/monotone-pages` (3+ identical box layouts or 4+ identical body layouts in a row) | Break up the sequence by matching each page's content to a different component (`table`, `stat`, `bars`, `list`, diagram, or plain `text`); the check compares element kinds, positions, and sizes |
 
 ## After fixing

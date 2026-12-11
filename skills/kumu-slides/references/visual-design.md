@@ -1,6 +1,6 @@
 # Sizes, numbers, kickers and alignment
 
-What a visual choice on a page does and what it costs, for the choices lint cannot make for you. The rules lint counts are in [lint.md](lint.md); how to look at the rendered pages is in [visual-review.md](visual-review.md).
+What a visual choice on a page does and what it costs, for the choices lint cannot make for you. The values follow from [design-principles.md](design-principles.md), and an instruction from the user, the theme or the composer overrides them the same way. The rules lint counts are in [lint.md](lint.md); how to look at the rendered pages is in [visual-review.md](visual-review.md).
 
 ## Contents
 

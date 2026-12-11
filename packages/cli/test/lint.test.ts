@@ -909,6 +909,36 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect((await check([pg])).filter((d) => d.rule === "structure/takeaway-repeat").map((d) => d.page)).toEqual([1]);
   });
 
+  test("layout/size-step: 太さと色の同じ文字の近い大きさを、ページの中とページをまたいで出す", async () => {
+    const page = (title: string, ...items: Record<string, unknown>[]) => ({ type: "page", title, body: [{ type: "frame", h: 3, items: items.map((t, n) => ({ type: "text", x: 0, y: n, w: 6, h: 0.8, text: `説明 ${n + 1}`, ...t })) }] });
+    const steps = async (ps: Record<string, unknown>[]) => (await check(ps)).filter((d) => d.rule === "layout/size-step").map((d) => d.page);
+    expect(await steps([page("近い", { fontSize: 14 }, { fontSize: 16 })])).toEqual([1]);
+    expect(await steps([page("離れた", { fontSize: 14 }, { fontSize: 18 })])).toEqual([]);
+    expect(await steps([page("太さが違う", { fontSize: 14, bold: true }, { fontSize: 16 })])).toEqual([]);
+    expect(await steps([page("本文の帯", { fontSize: 11 }, { fontSize: 12 })])).toEqual([]); // 12pt 以下の組は既定の部品が使う
+    expect(await steps([page("前", { fontSize: 20 }), page("後", { fontSize: 22 })])).toEqual([0]);
+    expect(await steps([page("前", { fontSize: 20 }), page("後", { fontSize: 32 })])).toEqual([]);
+  });
+
+  test("layout/line-length と layout/large-text-wrap: 長すぎる行と、折り返す大きな文字を出す", async () => {
+    const long = "取り込みと整形と集計を夜のうちに済ませて、朝の会議の前に数字を見られるようにする。".repeat(3);
+    const rule = async (t: Record<string, unknown>, id: string) => (await check([{ type: "page", title: "行", body: [{ type: "frame", h: 3, items: [{ type: "text", x: 0, y: 0, h: 2, ...t }] }] }])).filter((d) => d.rule === id);
+    expect(await rule({ w: 12, text: long }, "layout/line-length")).toHaveLength(1);
+    expect(await rule({ w: 5, text: long }, "layout/line-length")).toEqual([]);
+    expect(await rule({ w: 4, fontSize: 24, text: "夜のうちに集計を済ませて朝に見る" }, "layout/large-text-wrap")).toHaveLength(1);
+    expect(await rule({ w: 4, fontSize: 24, text: "朝に見る" }, "layout/large-text-wrap")).toEqual([]);
+  });
+
+  test("text/repeated-label と structure/kicker-repeat: 同じ文のくり返しと、見出しを言い直すキッカーを出す", async () => {
+    const table = (n: number) => ({ type: "page", title: "比べる", body: [{ type: "table", rows: [["項目", "1 月"], ...Array.from({ length: n }, (_, k) => [`数字 ${k}`, "1 月に測る"])] }] });
+    const repeated = async (n: number) => (await check([table(n)])).filter((d) => d.rule === "text/repeated-label");
+    expect(await repeated(3)).toHaveLength(1);
+    expect(await repeated(2)).toEqual([]);
+    const kicker = async (k: string, title: string) => (await check([{ type: "page", kicker: k, title, body: [{ type: "text", text: "説明" }] }])).filter((d) => d.rule === "structure/kicker-repeat").map((d) => d.where);
+    expect(await kicker("背景", "背景にある会議の多さ")).toEqual(["spec[0].kicker"]);
+    expect(await kicker("背景", "会議は週に 14 時間")).toEqual([]);
+  });
+
   test("layout/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {
     const dense = {
       type: "page", title: "文字を詰め込んだページ",

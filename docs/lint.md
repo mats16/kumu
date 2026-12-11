@@ -51,13 +51,15 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 | 濃紺の地のコードが等幅でない | json | 入れない（`code` が等幅で組む。原因は Python 版の古い部品だった） |
 | 点線の角丸が Google 標準の丸み | json | 入れない（角はテーマの `cornerRadius` で kumu が組む） |
 | 赤の囲みの線が 2pt より細い | json | まだない（`ACCENT` の線は既定で 2pt。細くなるのは `borderWidth` を書いたときだけ） |
-| コードの箱の上の見出しが塗りの札か帯・濃紺の箱の上の INVERSE_BLOCK | layout | まだない（見出しは `code` の `title` が窓の帯に組む。塗りと塗りの近さは、入れるなら色の組の規則として足す） |
+| コードの箱の上の見出しが塗りの札か帯・濃紺の箱の上の INVERSE_BLOCK | layout | まだない（見出しは `code` の `title` が窓の帯に組む。塗りと塗りの近さは、入れるなら色の組の規則として足す。書き方はスキルの design-principles に書いた） |
 | 上下の寄せた文字と塗りの箱の上下の端の間（box_pad の上下） | layout | まだない（scene の行の高さで測れる。`layout/box-padding` は左右だけを見る） |
 | 話す資料の 125 字（`--talk`） | json | 入れない（資料の種類は ai-desktools が決める。kumu は `layout/body-chars` の 300 字） |
 | カードの中のカード・見出しの上のアイコンのタイル・順序のない番号 | layout | まだない（部品の種類が lint に渡らない。囲みの中のカードは構成図で使う） |
 | 行間の狭さ・見出しの前後の空き・単調な間隔 | layout | まだない（行間と間隔は composer の既定が決める） |
-| 文節の途中の折り返し（BudouX の位置を使う） | layout | まだない（build は文節の切れ目で改行して組む） |
+| 文節の途中の折り返し（BudouX の位置を使う）・強調した語や「に｜よって」の折り返し | layout | 入れない（改行は kumu が決めて Google にも渡すので、画像で見た位置を書き手が言い換えか `<br>` で直す。スキルの design-principles の Japanese text） |
 | 画像で測る文字と箱の端の間（check_slides.py の box_pad） | google | まだない（Google の画像を測る） |
+
+ai-desktools の deck-design（`slides.md`・`slides_patterns.md`）と deck-review（`prompt_slides.md`）の見た目の決まりのうち、JSON と配置から決まらないもの（意味の違う線の描き分け（写すか問い合わせるか など）、比べる図の骨組み、流れの向き、ロゴと接続の書き方、提供ステージの札の置き場所、目次の中身、グラフの尺度）は lint にせず、スキルの [design-principles](../skills/kumu-slides/references/design-principles.md#diagrams-charts-and-labels) に書いた。聞き手の構成に当てはめた図（slides-visual-031・032）は、確かめたことと提案・想定の区別が資料づくりの進め方に依るので、kumu のスキルに入れず ai-desktools に残す。囲みの中の部品の 0.08 in（slides-visual-044）と、枝分かれでも合流でもない折れ線（slides-visual-043）は、組むときの警告（`build/warning`、`spec/page.ts`・`spec/elements/arrow.ts`）が持つ。
 
 ## テスト
 

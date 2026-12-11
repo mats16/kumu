@@ -33,6 +33,7 @@ export const SLIDES_RULES = {
   "text/confidential": { layer: "json", severity: "warn", label: "社外秘の表示" },
   "text/desu-masu": { layer: "json", severity: "warn", label: "スライドに です・ます" },
   "text/open-bracket": { layer: "json", severity: "warn", label: "手の改行のあとの行頭に全角の開き括弧", cite: "slides-lint-007" },
+  "text/halfwidth-paren": { layer: "json", severity: "warn", label: "和文の中の半角の括弧" },
   "text/number-unit": { layer: "json", severity: "warn", label: "大きな数字に単位がない", cite: "slides-lint-006" },
   "structure/head-period": { layer: "json", severity: "error", label: "見出しの句点" },
   "structure/head-polite": { layer: "json", severity: "error", label: "見出しが「ください・します」で終わる" },

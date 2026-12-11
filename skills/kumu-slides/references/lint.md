@@ -66,8 +66,8 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 | Finding | Layer | Rule |
 |---|---|---|
 | Emoji, long dash, leftover placeholder, stub page (error) | json | `text/emoji` `text/long-dash` `text/leftover` `text/stub-page` (notes are checked too) |
-| Empty phrases, hype, an all-caps English label, missing space between Japanese and Latin text, spaces around punctuation, 要確認 or TBD left in, a confidential mark, です・ます on a slide | json | `text/empty-phrase` `text/hype` `text/caps-label` `text/ja-latin-space` `text/punct-space` `text/tbd` `text/confidential` `text/desu-masu` (a confidential mark in the page [`badges`](components.md#badges) or the copyright footer is reported once for the deck with the pages) |
-| A full-width opening bracket at the start of a line after a manual break, a large number without a unit | json | `text/open-bracket` `text/number-unit` |
+| Empty phrases, hype, an all-caps English label, missing space between Japanese and Latin text, spaces around punctuation (including 「・」), 要確認 or TBD left in, a confidential mark, です・ます on a slide | json | `text/empty-phrase` `text/hype` `text/caps-label` `text/ja-latin-space` `text/punct-space` `text/tbd` `text/confidential` `text/desu-masu` (a confidential mark in the page [`badges`](components.md#badges) or the copyright footer is reported once for the deck with the pages) |
+| A full-width opening bracket at the start of a line after a manual break, a half-width parenthesis in Japanese text (touching or enclosing Japanese; one right after a word, as in `len(x)`, is not counted), a large number without a unit | json | `text/open-bracket` `text/halfwidth-paren` `text/number-unit` |
 | A period in a title, a title ending in 「ください・します」 (error) | json | `structure/head-period` `structure/head-polite` |
 | Too many titles that state a claim, mixed periods in bullets | json | `structure/head-claims` `structure/bullet-period` |
 | The first page is not a cover, more than 12 pages without a divider, a chapter with only one page | json | `structure/no-cover` `structure/no-divider` `structure/short-chapter` |

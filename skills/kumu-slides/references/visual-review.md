@@ -33,12 +33,12 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - **Gets the point across**: reading only the title tells you what the page says. The body backs it up.
 - **Title and lead**: each fits on one line.
 - **Clipping and overflow**: no text sticks out of a box, card or the page. No text overlaps other text or shapes.
-- **Line breaks**: no break in the middle of a word or number. The last line is not just 1–2 characters (`layout/orphan-line` predicts this, and you still confirm line breaks in the image).
+- **Line breaks**: no break in the middle of a word, between a number and its unit, inside an emphasized phrase, or before a particle (「機能に｜よって」). The last line is not just 1–2 characters (`layout/orphan-line` predicts this, and you still confirm line breaks in the image). Fixes: [Japanese text](design-principles.md#japanese-text).
 - **Space**: no large empty area, such as an empty lower half or everything pushed to one side. If a page is sparse, add content or merge it with a neighboring page rather than enlarging components.
 - **Crowding**: not so many components that the text looks small. If there are too many, split the page.
 - **Sizes**: larger text is clearly larger than its neighbors (about 1.25× or more), and the same kind of element has the same size as on similar pages. The steps are in [visual-design.md](visual-design.md#text-sizes).
 - **Emphasis**: the accent color (`<mark>emphasis</mark>`, `highlight`, red numbers) appears in 1–2 places per page. Too many and nothing stands out.
-- **Diagrams**: arrows point the right way and connect to the boxes they should. Step numbers follow the order.
+- **Diagrams**: arrows point the right way and connect to the boxes they should. Step numbers follow the order. Lines of different kinds (for example copying data and querying it) look different and the page says which is which; the main flow runs one way; boxes say concrete names; a release-stage label sits beside its feature ([Diagrams, charts and labels](design-principles.md#diagrams-charts-and-labels)).
 - **Images and icons**: no dashed gray squares (a wrong icon name or an unreadable image). Text on top of images is readable.
 - **Numbers**: they have units, and the page has a source line at the bottom. Chart values match the numbers in the text.
 - **Tables**: column widths fit the contents, and no cell has a single character wrapped to the next line.
@@ -49,6 +49,7 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - Reading only the titles in order, the story holds together.
 - Titles are consistent in ending and length (not a jumble of full statements and noun phrases).
 - The same kind of content uses the same component (not cards on one page and bullets on another).
+- Pages that compare the same two things keep them on the same sides, and a before-and-after pair keeps one skeleton, so only what changed moves.
 - Not too many similar pages in a row.
 - Kickers and takeaway bands appear only on the pages that need them, not on every page.
 

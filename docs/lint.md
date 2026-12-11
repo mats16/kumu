@@ -47,8 +47,13 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 
 | 指摘 | 層 | 状態 |
 |---|---|---|
-| 提供ステージの札・濃紺の地のコード・点線の角丸・赤の囲みの線・キッカー | json | まだない |
-| 本文の下・箱の中・列のずれ・線の格子・淡色の帯・コードの箱の上の見出し・濃紺の箱の上の INVERSE_BLOCK | layout | まだない |
+| 提供ステージの札（言葉と塗り） | json | 入れない（提供ステージの言葉と色の対応は会社ごとに違う） |
+| 濃紺の地のコードが等幅でない | json | 入れない（`code` が等幅で組む。原因は Python 版の古い部品だった） |
+| 点線の角丸が Google 標準の丸み | json | 入れない（角はテーマの `cornerRadius` で kumu が組む） |
+| 赤の囲みの線が 2pt より細い | json | まだない（`ACCENT` の線は既定で 2pt。細くなるのは `borderWidth` を書いたときだけ） |
+| コードの箱の上の見出しが塗りの札か帯・濃紺の箱の上の INVERSE_BLOCK | layout | まだない（見出しは `code` の `title` が窓の帯に組む。塗りと塗りの近さは、入れるなら色の組の規則として足す） |
+| 上下の寄せた文字と塗りの箱の上下の端の間（box_pad の上下） | layout | まだない（scene の行の高さで測れる。`layout/box-padding` は左右だけを見る） |
+| 話す資料の 125 字（`--talk`） | json | 入れない（資料の種類は ai-desktools が決める。kumu は `layout/body-chars` の 300 字） |
 | 文節の途中の折り返し（BudouX の位置を使う） | layout | まだない（build は文節の切れ目で改行して組む） |
 | 画像で測る文字と箱の端の間（check_slides.py の box_pad） | google | まだない（Google の画像を測る） |
 

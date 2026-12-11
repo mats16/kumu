@@ -36,7 +36,7 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "効果", "title": "集計を待つ時間が半分になった", "lead": "4 月と 7 月の月の平均を比べた",
+ "title": "集計を待つ時間が半分になった", "lead": "4 月と 7 月の月の平均を比べた",
  "body": [{"type": "stat", "value": "52", "unit": "%", "caption": "待ち時間の削減"}],
  "takeaway": {"text": "人の手を通るのは、最後の確かめだけ", "subtitle": "夜間の呼び出しもなくなった"},
  "source": "出典: [運用記録](https://example.com/ops)"}
@@ -116,7 +116,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 ![badges](../examples/gallery/previews/badges.webp)
 
 ```json
-{"apiVersion": "slides/v1", "kind": "page", "kicker": "新機能", "title": "取り込みの予約",
+{"apiVersion": "slides/v1", "kind": "page", "title": "取り込みの予約",
  "badges": [{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}, {"text": "Confidential"}],
  "body": [{"type": "text", "text": "毎晩の取り込みを、時刻を決めて予約できる"}]}
 ```

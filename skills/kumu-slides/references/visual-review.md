@@ -36,6 +36,7 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - **Line breaks**: no break in the middle of a word or number. The last line is not just 1–2 characters (`layout/orphan-line` predicts this, and you still confirm line breaks in the image).
 - **Space**: no large empty area, such as an empty lower half or everything pushed to one side. If a page is sparse, add content or merge it with a neighboring page rather than enlarging components.
 - **Crowding**: not so many components that the text looks small. If there are too many, split the page.
+- **Sizes**: larger text is clearly larger than its neighbors (about 1.25× or more), and the same kind of element has the same size as on similar pages. The steps are in [visual-design.md](visual-design.md#text-sizes).
 - **Emphasis**: the accent color (`<mark>emphasis</mark>`, `highlight`, red numbers) appears in 1–2 places per page. Too many and nothing stands out.
 - **Diagrams**: arrows point the right way and connect to the boxes they should. Step numbers follow the order.
 - **Images and icons**: no dashed gray squares (a wrong icon name or an unreadable image). Text on top of images is readable.
@@ -49,6 +50,7 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - Titles are consistent in ending and length (not a jumble of full statements and noun phrases).
 - The same kind of content uses the same component (not cards on one page and bullets on another).
 - Not too many similar pages in a row.
+- Kickers and takeaway bands appear only on the pages that need them, not on every page.
 
 ## lint layout diagnostics and fixes
 
@@ -68,6 +70,10 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, add `<br>` at a natural break, or widen the table column with `columnRatios` |
 | `layout/mid-gap` (large empty band in the middle of the body) | Add missing content, set `valign: "middle"` on the last `row`, or drop `takeaway` if it leaves the middle hollow |
 | `layout/accent-overuse` (4+ accent-colored spots on one page) | Keep accent color and `<mark>` on the 1–2 focal points and return the rest to default colors |
+| `layout/bottom-gap` (1.0 in or more empty below the body) | Add content, merge the page with a neighbor, or raise the text one step ([visual-design.md](visual-design.md#text-sizes)). Do not stretch boxes to fill the space |
+| `layout/box-bottom-gap` (a filled box much taller than its content) | Remove or lower the `h` or `rowHeight` that made it tall. Space below the body after shrinking is fine |
+| `layout/column-misalign` (box edges of neighboring columns slightly apart) | Put a small heading in every column or none; for columns of the same form, use a `grid` in tier order instead of `stack`s in a `row`; remove hand-written `h` |
+| `layout/line-grid` (a grid drawn with lines) | Use a `table`, or a `gantt` for periods |
 | `layout/monotone-pages` (3+ identical box layouts or 4+ identical body layouts in a row) | Break up the sequence by matching each page's content to a different component (`table`, `stat`, `bars`, `list`, diagram, or plain `text`); the check compares element kinds, positions, and sizes |
 
 ## After fixing

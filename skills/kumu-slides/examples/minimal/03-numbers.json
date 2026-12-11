@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "効果", "title": "集計を待つ時間が半分になった",
+ "title": "集計を待つ時間が半分になった",
  "body": [
   {"type": "row", "items": [
     {"type": "stat", "value": "52", "unit": "%", "caption": "集計の待ち時間の削減"},

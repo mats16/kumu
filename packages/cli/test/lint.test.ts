@@ -845,6 +845,70 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(takeaway(await lint(google, options))).toEqual([]);
   });
 
+  test("structure/kicker-overuse: 本文の半分を超えるキッカーを出し、章の名前・番号違いの連番・Appendix は数えない", async () => {
+    const cover = { type: "cover", kicker: "見本", title: "表紙" };
+    const pages = (kickers: (string | null)[]) => [cover, ...kickers.map((k, n) => ({ type: "page", title: `論点 ${n + 1}`, ...(k ? { kicker: k } : {}), body: [{ type: "text", text: `中身 ${n + 1}` }] }))];
+    const hits = async (ps: Record<string, unknown>[]) => (await check(ps)).filter((d) => d.rule === "structure/kicker-overuse");
+    const many = await hits(pages(["背景", "取り決め", "各自がすること", "進め方", "比べる数字"]));
+    expect(many.map((d) => d.page)).toEqual([0]);
+    expect(many[0]!.message).toContain("p2, p3, p4, p5, p6");
+    expect(await hits(pages(["背景", "取り決め", null, null, null]))).toEqual([]);
+    expect(await hits(pages(["取り決め 1", "取り決め 2", "取り決め 3", "進め方", "参考"]))).toEqual([]);
+    expect(await hits(pages(["設計", "設計", "運用", "運用", "Appendix"]))).toEqual([]);
+    const divided = [cover, { type: "divider", num: "01", title: "背景と課題" }, ...pages(["背景", "課題", "取り決め", "進め方", "比べる数字"]).slice(1)];
+    expect((await hits(divided)).map((d) => d.message.match(/(\d+) 枚にある/u)?.[1])).toEqual(["3"]);
+  });
+
+  test("layout/bottom-gap と layout/box-bottom-gap: 本文の下と、塗りの箱の中の下の空きを出す", async () => {
+    const rules = async (pg: Record<string, unknown>) => (await check([pg])).filter((d) => d.rule === "layout/bottom-gap" || d.rule === "layout/box-bottom-gap").map((d) => d.rule);
+    expect(await rules({ type: "page", title: "中身の少ないページ", body: [{ type: "text", text: "短い説明" }] })).toEqual(["layout/bottom-gap"]);
+    expect(await rules({ type: "page", title: "埋まったページ", body: [{ type: "frame", h: 4.8, items: [{ type: "text", x: 0, y: 4.2, w: 6, h: 0.5, text: "下の説明" }, { type: "text", x: 0, y: 0, w: 6, h: 0.5, text: "上の説明" }] }] })).toEqual([]);
+    // 結論バンドの上の空きは mid-gap が出すので重ねない
+    const band = (await check([{ type: "page", title: "バンドの上が空く", body: [{ type: "text", text: "短い説明" }], takeaway: "結論の帯" }])).map((d) => d.rule);
+    expect(band).toContain("layout/mid-gap");
+    expect(band).not.toContain("layout/bottom-gap");
+    const tall = { type: "page", title: "大きすぎる箱", body: [{ type: "frame", h: 4.8, items: [
+      { type: "text", x: 0, y: 0, w: 5, h: 3, valign: "top", backgroundColor: "PANEL", text: "短い説明" },
+      { type: "text", x: 0, y: 4.3, w: 5, h: 0.4, text: "下の説明" }] }] };
+    expect(await rules(tall)).toEqual(["layout/box-bottom-gap"]);
+    // row が高さをそろえたカードは、中身の多いカードが埋まっていれば出さない
+    const row = { type: "page", title: "高さのそろったカード", body: [{ type: "frame", h: 4.8, items: [
+      { type: "row", x: 0, y: 0, w: 12, items: [{ type: "card", title: "A", text: "短い" }, { type: "card", title: "B", text: Array(6).fill("- 長い説明の行").join("\n") }] },
+      { type: "text", x: 0, y: 4.3, w: 5, h: 0.4, text: "下の説明" }] }] };
+    expect(await rules(row)).toEqual([]);
+  });
+
+  test("layout/column-misalign と layout/line-grid: 列の箱の端のずれと、線で組んだ格子を出す", async () => {
+    const page = (items: unknown[]) => ({ type: "page", title: "図", body: [{ type: "frame", h: 4.5, items }] });
+    const card = (x: number, y: number, h: number) => ({ type: "card", x, y, w: 5, h, title: "見出し", text: "説明" });
+    const rules = async (pg: Record<string, unknown>, rule: string) => (await check([pg])).filter((d) => d.rule === rule).map((d) => d.message);
+    const shifted = await rules(page([card(0, 0, 2), card(6, 0.2, 2)]), "layout/column-misalign");
+    expect(shifted).toHaveLength(2);
+    expect(shifted[0]).toContain("上端が 0.20 in");
+    expect(await rules(page([card(0, 0, 2), card(6, 0, 2)]), "layout/column-misalign")).toEqual([]);
+    expect(await rules(page([card(0, 0, 2), card(6, 1.5, 2)]), "layout/column-misalign")).toEqual([]); // 1 in を超えるずれは中身の量の違い
+    const line = (x: number, arrowhead: boolean) => ({ type: "arrow", from: [x, 0], to: [x, 3], arrowhead });
+    expect(await rules(page([1, 3, 5].map((x) => line(x, false))), "layout/line-grid")).toHaveLength(1);
+    expect(await rules(page([1, 3, 5].map((x) => line(x, true))), "layout/line-grid")).toEqual([]);
+    expect(await rules(page([1, 3].map((x) => line(x, false))), "layout/line-grid")).toEqual([]);
+  });
+
+  test("structure/panel-band-overuse: 本文の下の淡色の帯が本文の半分を超えるデッキを出す", async () => {
+    const cover = { type: "cover", kicker: "見本", title: "表紙" };
+    const page = (n: number, band: boolean) => ({ type: "page", title: `論点 ${n}`, body: [{ type: "frame", h: 4.98, items: [
+      { type: "text", x: 0, y: 0, w: 6, h: 3.8, text: `中身 ${n}` },
+      ...(band ? [{ type: "text", x: 0, y: 4.2, w: 12.13, h: 0.6, backgroundColor: "PANEL", text: `注意 ${n}` }] : [])] }] });
+    const hits = async (bands: boolean[]) => (await check([cover, ...bands.map((b, n) => page(n + 1, b))])).filter((d) => d.rule === "structure/panel-band-overuse");
+    expect(await hits([true, true, true, false, false])).toHaveLength(1);
+    expect(await hits([true, true, false, false, false])).toEqual([]);
+  });
+
+  test("structure/takeaway-repeat: リードの言い直しも出す", async () => {
+    const pg = { type: "page", title: "取り込みの流れ", lead: "夜間の処理時間を 3 分の 1 に短縮した",
+      body: [{ type: "text", text: "詳細の説明" }], takeaway: "夜間の処理時間は 3 分の 1 に短縮できた" };
+    expect((await check([pg])).filter((d) => d.rule === "structure/takeaway-repeat").map((d) => d.page)).toEqual([1]);
+  });
+
   test("layout/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {
     const dense = {
       type: "page", title: "文字を詰め込んだページ",

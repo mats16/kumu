@@ -85,7 +85,8 @@ test("composer のスキルの見本は、composer を付けて lint の error �
     const composer = (await import(join(dir, "composer.ts"))).default;
     const l = await loadDeck(join(dir, "deck.json"), { ...OPTS, composer });
     const ds = await lint(presentationOf(l), { copyright: OPTS.copyright, warnings: l.deck.warningSources });
-    expect(ds).toEqual([]); // warn も出さない（表紙を置き、quiet で止めた決まりのほかは当てはまらない）
+    // warn も出さない（表紙を置き、quiet で止めた決まりのほかは当てはまらない）。見本のページは部品を 1 つずつ見せるので、本文の下の空きは見ない
+    expect(ds.filter((d) => d.rule !== "layout/bottom-gap")).toEqual([]);
     const defaults = l.deck.resolved[2]!;
     expect(defaults.kicker).toEqual({ text: "既定値", num: "01", placement: "corner" });
     expect(defaults.band).toEqual({ text: "形は sharp、本文の大きさは acme の既定値を使う", shape: "rectangle" });

@@ -118,6 +118,10 @@ const BODY_CHARS_MAX = 300, TAKEAWAY_MIN_PAGES = 6, TAKEAWAY_MAX_RATIO = 0.7;
 const MID_GAP_MAX = 1.5 * EMU, ACCENT_MAX = 3, MONOTONE_CARDS = 3, MONOTONE_OTHER = 4;
 const ORPHAN_BUILD_WARN = /^折り返した最終行が 2 字以下の見込み「([^」]+)」/u;
 const THIN = 0.05 * EMU, AXIS_GAP = 0.2 * EMU;
+// 本文の下・箱の中の下の空き。列のずれは 0.03〜1.0 in を出す（それより大きいのは中身の量の違いとみなす）
+const GAP_BELOW = 1.0 * EMU, GAP_BOX = 0.6 * EMU, COL_TOL = 0.03 * EMU, COL_MAX = 1.0 * EMU, NEST = 0.25 * EMU, GRID_MIN = 3;
+/** 章の名前でなくても付けてよいキッカー（レイアウトでは分からないページの役割） */
+const ROLE_KICKER = /appendix|参考|付録/iu;
 const PAGE_W = 12192000, PAGE_H = 6858000;
 
 const cut = (s: string, n: number): string => codePoints(s).slice(0, n).join("");
@@ -420,6 +424,50 @@ function axisNear(arrows: Box[], boxes: Box[]): string[] {
   return out;
 }
 
+/** 中心のそろう重なった塗りの図形（角丸を組む縦横の四角・同じ箱の枠線の色の四角）を 1 つの箱にまとめる。
+ * 中心のずれる図形（カードの縁に掛けた札）と、縦横とも NEST より大きい箱の中にあるもの（入れ子）はまとめない */
+function mergeShapes(items: [Dict, Box][]): [Dict[], Box][] {
+  const nested = (a: Box, c: Box) => a[2]! > c[2]! + NEST && a[3]! > c[3]! + NEST && centerIn(c, a);
+  const mid = (a: Box) => [a[0]! + a[2]! / 2, a[1]! + a[3]! / 2];
+  const concentric = (a: Box, c: Box) => mid(a).every((v, j) => Math.abs(v - mid(c)[j]!) <= 0.2 * EMU);
+  const out: [Dict[], Box][] = [];
+  for (const [e, c] of items) {
+    const m = out.find(([, m]) => concentric(m, c) && !nested(m, c) && !nested(c, m));
+    if (!m) { out.push([[e], [...c]]); continue; }
+    const b = m[1], x0 = Math.min(b[0]!, c[0]!), y0 = Math.min(b[1]!, c[1]!);
+    b.splice(0, 4, x0, y0, Math.max(b[0]! + b[2]!, c[0]! + c[2]!) - x0, Math.max(b[1]! + b[3]!, c[1]! + c[3]!) - y0);
+    m[0].push(e);
+  }
+  return out;
+}
+
+/** 塗りの箱（入れ子でないもの）を左端で列に分け、隣り合う列（横に重ならず、縦に重なる）の上端・下端のずれを返す */
+function columnMisalign(cards: Box[], filled: Box[]): string[] {
+  const merged: Box[] = []; // 重なる箱（角丸を組む四角・枠線の色の四角）は 1 枚の箱にまとめる
+  for (const c of [...cards].sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]!)) {
+    const m = merged.find((m) => c[0]! < m[0]! + m[2]! && m[0]! < c[0]! + c[2]! && c[1]! < m[1]! + m[3]! && m[1]! < c[1]! + c[3]!);
+    if (!m) { merged.push([...c]); continue; }
+    const x0 = Math.min(m[0]!, c[0]!), y0 = Math.min(m[1]!, c[1]!);
+    m.splice(0, 4, x0, y0, Math.max(m[0]! + m[2]!, c[0]! + c[2]!) - x0, Math.max(m[1]! + m[3]!, c[1]! + c[3]!) - y0);
+  }
+  const top = merged.filter((c) => !filled.some((f) => f[2]! > c[2]! + NEST && f[3]! > c[3]! + NEST && centerIn(c, f)));
+  const cols: Box[][] = [];
+  for (const c of top.sort((a, b) => a[0]! - b[0]!)) {
+    const last = cols.at(-1);
+    if (last && Math.abs(last[0]![0]! - c[0]!) <= COL_TOL) last.push(c);
+    else cols.push([c]);
+  }
+  const span = cols.map((k) => [Math.min(...k.map((c) => c[0]!)), Math.max(...k.map((c) => c[0]! + c[2]!)), Math.min(...k.map((c) => c[1]!)), Math.max(...k.map((c) => c[1]! + c[3]!))] as const);
+  const out: string[] = [];
+  for (let j = 1; j < span.length; j++) {
+    const [l1, r1, t1, b1] = span[j - 1]!, [l2, , t2, b2] = span[j]!;
+    if (r1 > l2 || Math.min(b1, b2) <= Math.max(t1, t2)) continue;
+    for (const [what, d] of [["上端", t2 - t1], ["下端", b2 - b1]] as const)
+      if (COL_TOL < Math.abs(d) && Math.abs(d) < COL_MAX) out.push(`${what}が ${f2(Math.abs(d) / EMU)} in ずれている（x=${f2(l1 / EMU)} in と ${f2(l2 / EMU)} in の列）`);
+  }
+  return out;
+}
+
 /** 塗りの箱に左か右に寄せた文字と、箱の端の間が 1 字分より狭い */
 function tightPad(sh: Dict, b: Box, box: Box | null): string | null {
   const ps = paras(sh.text).filter((x) => strip(ptext(x)));
@@ -481,6 +529,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const accentSoft = typeof t.ACCENT_SOFT === "string" && t.ACCENT_SOFT.trim() ? t.ACCENT_SOFT.trim().toUpperCase() : ACCENT_SOFT;
   const dark: boolean[] = [], claims: number[] = [], footSecret: number[] = [], badgeSecret: number[] = [];
   const takeawayPages: number[] = [], pageSigs: [number, string | null][] = [];
+  const kickers: [number, string][] = [], dividerText: string[] = [], panelPages: number[] = [];
   let bodyPageCount = 0;
   const pageW = p.pageSize ? mag(p.pageSize.width) : PAGE_W, pageH = p.pageSize ? mag(p.pageSize.height) : PAGE_H;
 
@@ -539,7 +588,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         || (legacyFooter && b[1]! >= (FOOTER.copyright.y - 0.13) * EMU);
     };
     const isBadgeEl = (e: Dict): boolean => !!ups.get(e.objectId)?.some((g) => BADGE_ID.test(g));
-    const shapes: [Box, string | null, string | null, number][] = [], lines: Box[] = [], arrows: Box[] = [], boxes: Box[] = [];
+    const shapes: [Box, string | null, string | null, number][] = [], lines: Box[] = [], arrows: Box[] = [], boxes: Box[] = [], rules: Box[] = [];
     const pairs = new Map<string, [string, string, number, string[]]>();
     let best: [number, Dict | null, Box | null] = [0, null, null], top: [number, Dict | null, Box | null] = [0, null, null], hasSrc = false;
     const nums: [string, string | undefined][] = []; // 文と、その図形の ID（場所を図形から引く）
@@ -552,7 +601,8 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (e.line || (sh.shapeType === "RECTANGLE" && !sh.text && Math.min(b[2]!, b[3]!) < THIN)) {
         lines.push([b[0]!, b[1]!, b[2]! >= THIN ? b[2]! : 0, b[3]! >= THIN ? b[3]! : 0]);
         const lp = e.line?.lineProperties ?? {};
-        if (!((lp.startArrow ?? "NONE") === "NONE" && (lp.endArrow ?? "NONE") === "NONE") && e.line) arrows.push(lines.at(-1)!);
+        if (!((lp.startArrow ?? "NONE") === "NONE" && (lp.endArrow ?? "NONE") === "NONE")) { if (e.line) arrows.push(lines.at(-1)!); }
+        else rules.push(lines.at(-1)!); // 矢印は格子の線に数えない（並んだ下向きの矢印を格子と読まない）
         continue;
       }
       if (!e.shape && !e.table) { // 画像など。上に重ねた文字の地は分からない
@@ -677,6 +727,12 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       const cardsOn = els.filter(([e, b]) => e.shape && b[2]! >= 1.0 * EMU && b[3]! >= 0.4 * EMU && solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme)).map(([, b]) => b);
       for (const m of axisNear(arrows, cardsOn)) hit("layout/axis-near", i, `箱の列の間の矢印が、上か下の箱に近い: ${m}`);
     }
+    if (!reuse) {
+      const seen = new Map<string, number>();
+      for (const b of rules) if (b[2] === 0 && b[3]! > 0) { const k = `${Math.round(b[1]!)},${Math.round(b[3]!)}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
+      for (const n of seen.values()) if (n >= GRID_MIN)
+        hit("layout/line-grid", i, `同じ長さの縦線が ${n} 本ある（格子を線で組んでいる）。格子は table にし、期間をまたぐバーなどは gantt にする`);
+    }
     for (const m of offCenterArrows(lines, boxes)) hit("layout/arrow-mid", i, `横向きの矢印が、両側の箱の上下の中央から ${m}。arrow の from・to を箱の id でつなぐか、row の arrows: true で並べる`);
     // 文字が枠の下からはみ出して下の文字に届く。下にそろえた文字は上に伸びるので見ない
     const ts = els.filter(([e]) => hasText(e));
@@ -796,8 +852,9 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
         }
         if (takeawayText) {
           takeawayPages.push(i);
-          if (headText && textSimilarity(headText, takeawayText) >= 0.5)
-            hit("structure/takeaway-repeat", i, `結論バンドが見出しの言い直しになっている「${cut(takeawayText, 30)}」。別の気づきを書くか、takeaway を外す`, takeawayId);
+          const leadText = [...leadShapes].map(shapeText).join(" ");
+          if (Math.max(headText ? textSimilarity(headText, takeawayText) : 0, leadText ? textSimilarity(leadText, takeawayText) : 0) >= 0.5)
+            hit("structure/takeaway-repeat", i, `結論バンドが見出しかリードの言い直しになっている「${cut(takeawayText, 30)}」。別の気づきを書くか、takeaway を外す`, takeawayId);
         }
       }
       // 本文の文字数・中ほどの空き・強調色の使いすぎ
@@ -856,10 +913,65 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       }
       if (!reuse && bodyChars > BODY_CHARS_MAX)
         hit("layout/body-chars", i, `本文の文字が ${bodyChars} 字ある（話す資料は ${BODY_CHARS_MAX} 字まで）。言い方を削るか、ページを分ける`);
+      for (const [e] of els) // キッカー（元の JSON の場所が分かるものだけ。章の名前かはデッキ全体で見る）
+        if (e.shape && /\.kicker(?:\.text)?$/.test(o.specLocs?.[sourceElementIds.get(e) ?? ""] ?? "") && shapeText(e)) kickers.push([i, shapeText(e)]);
       if (!reuse && selected.extends === "page") {
-        const gap = maxMidGap(bodyIntervals);
-        if (gap && gap[0] > MID_GAP_MAX)
+        const gap = maxMidGap(bodyIntervals), midHit = !!gap && gap[0] > MID_GAP_MAX;
+        if (midHit)
           hit("layout/mid-gap", i, `本文の中ほどに ${f2(gap[0] / EMU)} in の空きがある（y=${f2(gap[1] / EMU)}〜${f2(gap[2] / EMU)} in）。中身を足すか、最後の row に valign: "middle" を付けるか、takeaway を外す`);
+        const inBand = (b: Box) => !!takeawayBox && centerIn(b, takeawayBox);
+        const floor = takeawayBox ? takeawayBox[1]! : BODY_BOTTOM;
+        const fillOf = (e: Dict): string | null => e.shape ? solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme) ?? null : null;
+        /** 見える中身の下端。塗りも枠線もない文字は行の下端（見込み）で、ほかは枠の下端 */
+        const inkBottom = (e: Dict, b: Box): number | null => {
+          if (!e.shape || fillOf(e) || e.shape.shapeProperties?.outline?.outlineFill?.solidFill) return b[1]! + b[3]!;
+          return hasText(e) ? L.bottom(e.shape, b) ?? b[1]! + b[3]! : null;
+        };
+        const body = els.flatMap(([e, b]): [Dict, Box, number][] => {
+          if (parts.has(e.objectId) || isFooterEl(e, b) || isBadgeEl(e) || e === best[1] || leadShapes.has(e) || inBand(b)) return [];
+          if (sources.has(e) || (hasText(e) && SOURCE_HEAD.test(shapeText(e)))) return [];
+          if (b[1]! >= floor - 0.01 * EMU || b[1]! + b[3]! <= BODY_TOP) return [];
+          const k = inkBottom(e, b);
+          return k === null ? [] : [[e, b, k]];
+        });
+        // 本文の下の空き。上下の中央に置いた中身（上も同じだけ空く）は出さない。結論バンドの上の空きを mid-gap が出したら重ねない
+        if (body.length) {
+          const first = Math.min(...body.map(([, b]) => b[1]!).filter((y) => y >= BODY_TOP - 0.1 * EMU), Infinity);
+          const below = floor - Math.max(...body.map(([, , k]) => k)) - Math.max(0, (Number.isFinite(first) ? first : BODY_TOP) - BODY_TOP);
+          if (below >= GAP_BELOW && !(midHit && takeawayBox && gap[2] >= takeawayBox[1]! - 0.05 * EMU))
+            hit("layout/bottom-gap", i, `本文の下が ${f2(below / EMU)} in 空いている（${takeawayBox ? "結論バンド" : "本文の領域の下端"}まで）。中身を足すか、隣のページとまとめるか、要素の少ないページなら文字の段を上げる。箱だけを広げて埋めない`);
+        }
+        // 塗りの箱の中の下の空き。文字のない図形（角丸の部品・枠線）は中身に数えない。棒グラフの棒は数字の下が空く決まった形
+        const isBar = (e: Dict) => e.title === BAR_MARK;
+        const content = body.filter(([e]) => hasText(e) || e.table || e.image);
+        const slack: [Box, number][] = [];
+        for (const [members, b] of mergeShapes(body.filter(([e, b]) => fillOf(e) && Math.min(b[2]!, b[3]!) >= THIN && !isBar(e)).map(([e, b]) => [e, b]))) {
+          const inner = content.filter(([e2, b2]) => !members.includes(e2) && centerIn(b2, b)).map(([, , k]) => k);
+          const own = members.filter(hasText).map((e) => L.bottom(e.shape, b)).filter((k): k is number => k !== null);
+          if (inner.length || own.length) slack.push([b, b[1]! + b[3]! - Math.max(...inner, ...own)]);
+        }
+        // row・grid が高さをそろえた箱は、横の箱（列）の中身が高さを決める。横に上端のそろう埋まった箱と、下端のそろう箱があれば出さない
+        // 下端は列の箱の間の空きの分だけずれうるので、ゆるく見る（ずれそのものは column-misalign が出す）
+        const SPAN_TOL = 0.1 * EMU;
+        const beside = (a: Box, c: Box) => (a[0]! + a[2]! <= c[0]! + COL_TOL || c[0]! + c[2]! <= a[0]! + COL_TOL) && c[1]! >= a[1]! - COL_TOL && c[1]! + c[3]! <= a[1]! + a[3]! + SPAN_TOL;
+        const loose = slack.filter(([b, g]) => g >= GAP_BOX
+          && !(slack.some(([c, g2]) => g2 < GAP_BOX && beside(b, c) && Math.abs(c[1]! - b[1]!) < COL_TOL)
+            && slack.some(([c]) => beside(b, c) && Math.abs(c[1]! + c[3]! - b[1]! - b[3]!) < SPAN_TOL))).map(([, g]) => g);
+        if (loose.length)
+          hit("layout/box-bottom-gap", i, `塗りの箱の中の下が空いている: ${loose.length} 個、最大 ${f2(Math.max(...loose) / EMU)} in。箱を中身に合わせて縮める（h・rowHeight を外すか小さくする。縮めて本文の下が空くのはよい）`);
+        // flow のノードは ELK が置くので、列の端のそろいは見ない（角丸の部品は場所をグループに持つ）
+        const inFlow = (e: Dict) => [sourceElementIds.get(e) ?? e.objectId, ...(ups.get(e.objectId) ?? [])].some((id) => /\.nodes\[\d+\]$/.test(o.specLocs?.[id] ?? ""));
+        const cards = body.filter(([e, b]) => fillOf(e) && b[1]! >= BODY_TOP && b[2]! >= 1.5 * EMU && b[3]! >= 0.5 * EMU && !isBar(e) && !inFlow(e)).map(([, b]) => b);
+        const filled = els.filter(([e]) => fillOf(e)).map(([, b]) => b);
+        for (const m of columnMisalign(cards, filled))
+          hit("layout/column-misalign", i, `隣り合う列の箱の${m}。小見出しは両方の列に置くか、どちらにも置かない。段ごとに高さをそろえる列は、row の中の stack でなく grid に段の順で並べる`);
+        const panel = els.some(([e, b]) => {
+          const f = fillOf(e);
+          return f && f !== scheme.DARK1 && lum(f) > 0.6 && !inBand(b) && b[2]! >= 0.8 * BODY_W && b[3]! <= 1.0 * EMU
+            && b[1]! + b[3]! >= BODY_BOTTOM - 1.0 * EMU && b[1]! + b[3]! <= BODY_BOTTOM + 0.1 * EMU
+            && (hasText(e) || els.some(([x, xb]) => x !== e && hasText(x) && centerIn(xb, b)));
+        });
+        if (panel) panelPages.push(i);
       }
       const accentCount = accentGroups.size + accentMarks;
       if (!reuse && accentCount > ACCENT_MAX)
@@ -867,6 +979,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       pageSigs.push([i, pageSignature(els, parts, scheme, [BODY_X, BODY_TOP, BODY_X + BODY_W, BODY_BOTTOM], takeawayBox, s.pageElements ?? [])]);
     } else {
       pageSigs.push([i, null]);
+      if (dark.at(-1) && k > 0) dividerText.push(...els.filter(([e]) => hasText(e)).map(([e]) => shapeText(e)));
     }
     if (nums.length && !hasSrc) hit("ref/no-source", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
     const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
@@ -891,6 +1004,18 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
   const span = (ps: number[]) => (ps.length === 1 ? `p${ps[0]}` : `p${ps[0]}〜p${ps.at(-1)}`);
   if (!reuse && bodyPageCount >= TAKEAWAY_MIN_PAGES && takeawayPages.length / bodyPageCount > TAKEAWAY_MAX_RATIO)
     hit("structure/takeaway-overuse", 0, `結論バンドが ${bodyPageCount} 枚中 ${takeawayPages.length} 枚にある（どのページにも置くと埋もれる）。本当に言い切りたいページだけに takeaway を残す`);
+  // キッカー: 章の名前（扉の文字にある語か、2 枚以上に同じ文。「取り決め 1」「取り決め 2」のように番号だけ違うものも同じ文とみなす）と、Appendix・参考・付録は数えない
+  const norm = (t: string) => t.replace(/[^\p{L}\p{N}]/gu, "").replace(/^\p{N}+/u, "");
+  const series = (t: string) => norm(t).replace(/\p{N}+/gu, "");
+  const chapters = dividerText.map(norm).filter(Boolean);
+  const kickerCount = new Map<string, number>();
+  for (const [, t] of kickers) kickerCount.set(series(t), (kickerCount.get(series(t)) ?? 0) + 1);
+  const plainKickers = kickers.filter(([, t]) => kickerCount.get(series(t))! < 2 && !ROLE_KICKER.test(t) && !(norm(t) && chapters.some((c) => c.includes(norm(t)) || norm(t).includes(c)))).map(([k]) => k);
+  const few = (ps: number[]) => `${ps.slice(0, 8).map((k) => `p${k}`).join(", ")}${ps.length > 8 ? " ほか" : ""}`;
+  if (!reuse && plainKickers.length >= 3 && plainKickers.length > bodyPageCount / 2)
+    hit("structure/kicker-overuse", 0, `キッカーが本文 ${bodyPageCount} 枚中 ${plainKickers.length} 枚にある（${few(plainKickers)}）。どのページにも付くと題と関係のない飾りに見える。章の名前か、レイアウトで分からない役割（Appendix・参考）を示すページにだけ kicker を残す`);
+  if (!reuse && panelPages.length >= 3 && panelPages.length > bodyPageCount / 2)
+    hit("structure/panel-band-overuse", 0, `本文の下の淡色の帯が本文 ${bodyPageCount} 枚中 ${panelPages.length} 枚にある（${few(panelPages)}）。本文か話す人が言えることは帯にせず、要らないものから外す`);
   if (!reuse) {
     let curSig: string | null = null, run: number[] = [];
     const flush = () => {

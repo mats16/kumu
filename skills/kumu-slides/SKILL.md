@@ -82,13 +82,14 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "これから", "title": "取り込み・整形・集計を 1 本の流れにする",
+ "title": "取り込み・整形・集計を 1 本の流れにする",
  "body": [{"type": "row", "arrows": true, "items": [
    {"type": "card", "num": 1, "title": "取り込む", "text": "届いたままの形で残す"},
    {"type": "card", "num": 2, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"}]}]}
 ```
 
 - Choosing components, markup, images and icons, and common mistakes: [references/authoring.md](references/authoring.md).
+- Text sizes (the steps above the 11pt body), numbers, kickers and takeaway bands, and lining up columns: [references/visual-design.md](references/visual-design.md). Choose the deck's sizes before writing pages, and give the same set to every sub-agent that writes pages.
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
 - If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `build`, `compare`, and `schema`) or set `KUMU_COMPOSER` in the workflow shell or `composer` in config.json. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.

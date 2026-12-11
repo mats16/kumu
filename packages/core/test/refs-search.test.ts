@@ -31,6 +31,17 @@ test("同じ台帳の場所のメモはまとめ、場所のない別 ID はま�
   expect(result).toContain("references.json#S1・references.json#S2");
 });
 
+test("ファイル以外の URL はローカルファイルの候補にせず、同じ URL としてまとめる", () => {
+  for (const location of ["https://example.com/report", "dahlia://meetings/mtg_01"]) {
+    const result = refsSearch({ query: "資料", localFile: () => { throw new Error("URL をファイルとして調べた"); }, ledgers: [
+      { file: "alpha/references.json", scope: { references: { A: { title: "資料", location } } } },
+      { file: "beta/references.json", scope: { references: { B: { title: "資料", location: `${location}#summary` } } } },
+    ] });
+    expect(result).toContain("出典 1 件");
+    expect(result).toContain("alpha/references.json#A・beta/references.json#B");
+  }
+});
+
 test("localFile が同じファイルを返す出典は、台帳をまたいで 1 行にまとめる", () => {
   const localFile = (location: string) => (location === "data.csv" || location === "/ws/data.csv" ? "/ws/data.csv" : undefined);
   const result = refsSearch({ query: "調査", localFile, ledgers: [

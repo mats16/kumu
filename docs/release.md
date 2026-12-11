@@ -4,7 +4,6 @@
 
 - 非互換: v0.6.0 の `kumu fact-dump` を `kumu refs-dump` に、`kumu fact-search` を `kumu refs-search` に改名した。旧名の別名は置かない（旧名は知らないコマンドとして止まる）。`refs` は台帳（`references/v1` の出典と事実）の略で、`ref/*` の規則と同じ範囲を指す。照合や検索の手順（ai-desktools の子のプロンプトなど）は書き換えが要る。`refs-search` は、同じ手元のファイル（絶対パス・`~/`・`file://`、台帳のフォルダから在る相対パス）を出典にした記録も台帳をまたいで 1 行にまとめる。使い方は [reference and fact ledgers](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。ページハッシュと appProperties のキーは変わらない。
 - 非互換（Canvas）: `serve` を `live` に置き換え、画面から選択した箱と指示を `live-poll` で受け取れるようにした。node の組み込み部品を card・stat・code・table・image・gantt・bars に絞り、幅を省いた card は文字に合わせる（画像付きは既定幅を維持）。HTML は画像を埋め込み、書体を Google Fonts から読み込むため、オフラインでは代替書体になる。`htmlCanvas` の `fontsDir` オプションを削除した。使い方は [Canvas](../skills/kumu-canvas/SKILL.md) を参照。Slides の要求・ページハッシュ・appProperties は変わらない。
-- 非互換: `kumu facts` を `kumu fact-dump` に改名した。旧名の別名は置かない。台帳をフォルダから検索する `kumu fact-search` も追加した。使い方は [fact ledgers](../skills/kumu-slides/references/authoring.md#checking-facts-against-sources-kumu-refs-dump) を参照。ページハッシュと appProperties のキーは変わらない。
 
 - 非互換（スライドの見た目）: テーマの角丸半径 `cornerRadius` の既定値は 0.1 in（7.2 pt）。半径を指定していないカード・塗りのある箱などに反映され、明示した半径・四角・ピルは変わらない。影響するページの要求とハッシュが変わるため、build が進むと該当ページを 1 度組み直し、そのページのコメントは付け先を失う。通常の build は未解決コメントや手動編集を検出すると置き換える前に停止する。appProperties のキーは変わらない。
 - CLI のユーザー設定ファイル `$KUMU_HOME/config.json`（既定 `~/.kumu/config.json`）を追加した。優先順位は引数・環境変数・設定ファイル・既定値。doctor は設定の誤りと値の出どころを診断する。使い方は [user settings](../skills/kumu-slides/references/install.md#user-settings)。ライブラリ・ページハッシュ・appProperties のキーは変わらない。

@@ -20,9 +20,10 @@ export function refsSearch(o: SearchInput): string {
     for (const [id, r] of Object.entries(scope.references)) {
       // Interview: 定例 のようなメモも URL と解釈できるので、URL の集約は :// 形式だけに限る
       let key = JSON.stringify(["entry", file, id]);
-      const path = r.location ? o.localFile?.(r.location, file) : undefined;
+      const url = r.location && /^[a-z][a-z\d+.-]*:\/\//i.test(r.location) && URL.canParse(r.location) ? new URL(r.location) : undefined;
+      const path = r.location && (!url || url.protocol === "file:") ? o.localFile?.(r.location, file) : undefined;
       if (path) key = JSON.stringify(["file", path]);
-      else if (r.location) key = JSON.stringify(/^[a-z][a-z\d+.-]*:\/\//i.test(r.location) && URL.canParse(r.location) ? ["url", sameLink(r.location)] : ["local", file, r.location]);
+      else if (r.location) key = JSON.stringify(url ? ["url", sameLink(r.location)] : ["local", file, r.location]);
       const uses = groups.get(key) ?? [];
       uses.push({ file, id, r });
       groups.set(key, uses);

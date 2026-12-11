@@ -35,14 +35,14 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 | `type` | Used for | Required keys |
 |---|---|---|
 | (omitted) `page` | Body page: title, lead, body, conclusion band | `title` |
-| `cover` | The cover, page 1 | `title`, `kicker` |
+| `cover` | The cover, page 1 | `title` (`kicker` is optional: a line above the title for the audience, the event or the date) |
 | `divider` | Chapter divider | `num` ("01" etc.), `title` |
 | `blank` | Free page without a title (a full-page diagram, etc.) | — |
 | `spotlight` | The same page again with all but some components darkened: to walk through a diagram, mark a section on the agenda, or stress one point (see "When to use spotlight pages") | `base` (page file), `focus` (ids) |
 
 Keys of a body page:
 
-- `kicker`: small words above the title (the chapter name, or 「効果」「比べる」). Normally write a plain string and let the active composer decide placement and chapter numbering.
+- `kicker`: small words above the title: the chapter name in a deck with chapters, or a role the layout cannot show (「Appendix」「参考」). Kickers on most pages read as a template default (lint `structure/kicker-overuse`; see [visual-design.md](visual-design.md#kickers-takeaway-bands-and-labels)). Normally write a plain string and let the active composer decide placement and chapter numbering.
 - `title`: the page's conclusion. Keep it to one line (lint warns at two lines).
 - `lead`: one sentence that supports the title. Also one line.
 - `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
@@ -113,6 +113,7 @@ Writing a spotlight page:
 - Nest `row` (horizontal), `stack` (vertical) and `grid` (`columns` columns). Spacing is `gap` (in); horizontal ratios are `itemRatios` on the `row`.
 - Usually do not write width or height; components size themselves from their content. Never write `h` on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`.
 - The page is 16:9 (13.333 × 7.5 in). If the body is likely to exceed 8 lines (lint's `layout/body-lines`), split the page.
+- Text sizes: components start at the 11pt body size. Which larger sizes read as steps (14, 20, 32, 48pt and up) and where `fontSize` can be written: [visual-design.md](visual-design.md#text-sizes).
 - `frame` requires `h`; components inside it are placed by `x`/`y` (in, from the frame's top left). Use it only inside diagrams.
 
 ## Markup
@@ -172,7 +173,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 - Within a bullet list, either end every item with 「。」 or none.
 - Give large numbers a unit, and add `source` to pages with numbers.
 - Empty phrases and hype such as 「〜を実現」「シームレス」「革新的」 are warns. Say what changes and how.
-- Keep text at 11pt or larger (do not shrink `fontSize` too far).
+- Keep text at 11pt or larger (9pt inside a filled shape such as a Gantt bar). Do not shrink `fontSize` to fit text.
 
 ## Common mistakes
 

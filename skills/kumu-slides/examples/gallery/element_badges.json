@@ -2,7 +2,6 @@
   "apiVersion": "slides/v1",
   "kind": "page",
   "title": "カードと画像に札を付ける",
-  "kicker": "badge",
   "lead": "札は部品に追従し、位置・輪郭・文字色が自動で決まる",
   "body": [
     {

@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "表とコードを並べる", "lead": "表は見出しの行から数えて塗る行を決め、コードは赤くする行を番号で書く", "kicker": "table・code",
+ "title": "表とコードを並べる", "lead": "表は見出しの行から数えて塗る行を決め、コードは赤くする行を番号で書く",
  "body": [
   {"type": "row", "itemRatios": [3, 2], "items": [
     {"type": "table", "rows": [["段", "置くもの", "コマンド"], ["Bronze", "届いたまま", "load"], ["Silver", "型と重複を整えたもの", "clean"], ["Gold", "集計", "aggregate"]],

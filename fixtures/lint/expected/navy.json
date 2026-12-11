@@ -13,6 +13,23 @@
    17,
    19,
    20
+  ],
+  "layout/size-step": [
+   4
+  ],
+  "layout/bottom-gap": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   14,
+   18,
+   21
+  ],
+  "layout/box-bottom-gap": [
+   11,
+   20
   ]
  },
  "contrast": {},

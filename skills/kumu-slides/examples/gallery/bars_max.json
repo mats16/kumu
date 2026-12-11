@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "自社のエージェントは、タスクの 9 割を通した", "lead": "同じタスクを 3 つのエージェントに解かせて、通った割合を比べた", "kicker": "bars・max・label・ticks",
+ "title": "自社のエージェントは、タスクの 9 割を通した", "lead": "同じタスクを 3 つのエージェントに解かせて、通った割合を比べた",
  "body": [
   {"type": "bars", "horizontal": true, "caption": "通ったタスクの割合", "unit": "%", "max": 100, "ticks": true, "h": 2.7,
    "items": [{"name": "主要な AI エージェント A", "value": 45}, {"name": "主要な AI エージェント B", "value": 58}, {"name": "自社のエージェント", "value": 91, "highlight": true}]}],

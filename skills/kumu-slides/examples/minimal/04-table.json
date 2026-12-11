@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "比べる", "title": "今とこれからの違い",
+ "title": "今とこれからの違い",
  "body": [
   {"type": "table", "columnRatios": [1, 2, 2], "headerColumn": true,
    "rows": [["", "今", "これから"],

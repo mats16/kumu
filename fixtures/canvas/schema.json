@@ -3787,8 +3787,7 @@
    },
    "required": [
     "type",
-    "title",
-    "kicker"
+    "title"
    ],
    "additionalProperties": false
   },
@@ -5074,8 +5073,19 @@
        "layout/body-chars",
        "structure/takeaway-repeat",
        "structure/takeaway-overuse",
+       "structure/kicker-repeat",
+       "text/repeated-label",
+       "layout/size-step",
+       "layout/line-length",
+       "layout/large-text-wrap",
+       "structure/kicker-overuse",
+       "structure/panel-band-overuse",
        "layout/orphan-line",
        "layout/mid-gap",
+       "layout/bottom-gap",
+       "layout/box-bottom-gap",
+       "layout/column-misalign",
+       "layout/line-grid",
        "layout/accent-overuse",
        "layout/monotone-pages"
       ],

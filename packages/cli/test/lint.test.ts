@@ -845,6 +845,203 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(takeaway(await lint(google, options))).toEqual([]);
   });
 
+  test("structure/kicker-overuse: 本文の半分を超えるキッカーを出し、章の名前・番号違いの連番・Appendix は数えない", async () => {
+    const cover = { type: "cover", kicker: "見本", title: "表紙" };
+    const pages = (kickers: (string | null)[]) => [cover, ...kickers.map((k, n) => ({ type: "page", title: `論点 ${n + 1}`, ...(k ? { kicker: k } : {}), body: [{ type: "text", text: `中身 ${n + 1}` }] }))];
+    const hits = async (ps: Record<string, unknown>[]) => (await check(ps)).filter((d) => d.rule === "structure/kicker-overuse");
+    const many = await hits(pages(["背景", "取り決め", "各自がすること", "進め方", "比べる数字"]));
+    expect(many.map((d) => d.page)).toEqual([0]);
+    expect(many[0]!.message).toContain("p2, p3, p4, p5, p6");
+    expect(await hits(pages(["背景", "取り決め", null, null, null]))).toEqual([]);
+    expect(await hits(pages(["取り決め 1", "取り決め 2", "取り決め 3", "進め方", "参考"]))).toEqual([]);
+    expect(await hits(pages(["設計", "設計", "運用", "運用", "Appendix"]))).toEqual([]);
+    const divided = [cover, { type: "divider", num: "01", title: "背景と課題" }, ...pages(["背景", "課題", "取り決め", "進め方", "比べる数字"]).slice(1)];
+    expect((await hits(divided)).map((d) => d.message.match(/(\d+) 枚にある/u)?.[1])).toEqual(["3"]);
+  });
+
+  test("layout/bottom-gap と layout/box-bottom-gap: 本文の下と、塗りの箱の中の下の空きを出す", async () => {
+    const rules = async (pg: Record<string, unknown>) => (await check([pg])).filter((d) => d.rule === "layout/bottom-gap" || d.rule === "layout/box-bottom-gap").map((d) => d.rule);
+    expect(await rules({ type: "page", title: "中身の少ないページ", body: [{ type: "text", text: "短い説明" }] })).toEqual(["layout/bottom-gap"]);
+    expect(await rules({ type: "page", title: "埋まったページ", body: [{ type: "frame", h: 4.8, items: [{ type: "text", x: 0, y: 4.2, w: 6, h: 0.5, text: "下の説明" }, { type: "text", x: 0, y: 0, w: 6, h: 0.5, text: "上の説明" }] }] })).toEqual([]);
+    // 結論バンドの上の空きは mid-gap が出すので重ねない
+    const band = (await check([{ type: "page", title: "バンドの上が空く", body: [{ type: "text", text: "短い説明" }], takeaway: "結論の帯" }])).map((d) => d.rule);
+    expect(band).toContain("layout/mid-gap");
+    expect(band).not.toContain("layout/bottom-gap");
+    const tall = { type: "page", title: "大きすぎる箱", body: [{ type: "frame", h: 4.8, items: [
+      { type: "text", x: 0, y: 0, w: 5, h: 3, valign: "top", backgroundColor: "PANEL", text: "短い説明" },
+      { type: "text", x: 0, y: 4.3, w: 5, h: 0.4, text: "下の説明" }] }] };
+    expect(await rules(tall)).toEqual(["layout/box-bottom-gap"]);
+    // row が高さをそろえたカードは、中身の多いカードが埋まっていれば出さない
+    const row = { type: "page", title: "高さのそろったカード", body: [{ type: "frame", h: 4.8, items: [
+      { type: "row", x: 0, y: 0, w: 12, items: [{ type: "card", title: "A", text: "短い" }, { type: "card", title: "B", text: Array(6).fill("- 長い説明の行").join("\n") }] },
+      { type: "text", x: 0, y: 4.3, w: 5, h: 0.4, text: "下の説明" }] }] };
+    expect(await rules(row)).toEqual([]);
+  });
+
+  test("layout/column-misalign と layout/line-grid: 列の箱の端のずれと、線で組んだ格子を出す", async () => {
+    const page = (items: unknown[]) => ({ type: "page", title: "図", body: [{ type: "frame", h: 4.5, items }] });
+    const card = (x: number, y: number, h: number) => ({ type: "card", x, y, w: 5, h, title: "見出し", text: "説明" });
+    const rules = async (pg: Record<string, unknown>, rule: string) => (await check([pg])).filter((d) => d.rule === rule).map((d) => d.message);
+    const shifted = await rules(page([card(0, 0, 2), card(6, 0.2, 2)]), "layout/column-misalign");
+    expect(shifted).toHaveLength(2);
+    expect(shifted[0]).toContain("上端が 0.20 in");
+    expect(await rules(page([card(0, 0, 2), card(6, 0, 2)]), "layout/column-misalign")).toEqual([]);
+    expect(await rules(page([card(0, 0, 2), card(6, 1.5, 2)]), "layout/column-misalign")).toEqual([]); // 1 in を超えるずれは中身の量の違い
+    const line = (x: number, arrowhead: boolean) => ({ type: "arrow", from: [x, 0], to: [x, 3], arrowhead });
+    expect(await rules(page([1, 3, 5].map((x) => line(x, false))), "layout/line-grid")).toHaveLength(1);
+    expect(await rules(page([1, 3, 5].map((x) => line(x, true))), "layout/line-grid")).toEqual([]);
+    expect(await rules(page([1, 3].map((x) => line(x, false))), "layout/line-grid")).toEqual([]);
+  });
+
+  test("structure/panel-band-overuse: 本文の下の淡色の帯が本文の半分を超えるデッキを出す", async () => {
+    const cover = { type: "cover", kicker: "見本", title: "表紙" };
+    const page = (n: number, band: boolean) => ({ type: "page", title: `論点 ${n}`, body: [{ type: "frame", h: 4.98, items: [
+      { type: "text", x: 0, y: 0, w: 6, h: 3.8, text: `中身 ${n}` },
+      ...(band ? [{ type: "text", x: 0, y: 4.2, w: 12.13, h: 0.6, backgroundColor: "PANEL", text: `注意 ${n}` }] : [])] }] });
+    const hits = async (bands: boolean[]) => (await check([cover, ...bands.map((b, n) => page(n + 1, b))])).filter((d) => d.rule === "structure/panel-band-overuse");
+    expect(await hits([true, true, true, false, false])).toHaveLength(1);
+    expect(await hits([true, true, false, false, false])).toEqual([]);
+  });
+
+  test("structure/takeaway-repeat: リードの言い直しも出す", async () => {
+    const pg = { type: "page", title: "取り込みの流れ", lead: "夜間の処理時間を 3 分の 1 に短縮した",
+      body: [{ type: "text", text: "詳細の説明" }], takeaway: "夜間の処理時間は 3 分の 1 に短縮できた" };
+    expect((await check([pg])).filter((d) => d.rule === "structure/takeaway-repeat").map((d) => d.page)).toEqual([1]);
+  });
+
+  test("layout/size-step: 太さと色の同じ文字の近い大きさを、ページの中とページをまたいで出す", async () => {
+    const page = (title: string, ...items: Record<string, unknown>[]) => ({ type: "page", title, body: [{ type: "frame", h: 3, items: items.map((t, n) => ({ type: "text", x: 0, y: n, w: 6, h: 0.8, text: `説明 ${n + 1}`, ...t })) }] });
+    const steps = async (ps: Record<string, unknown>[]) => (await check(ps)).filter((d) => d.rule === "layout/size-step").map((d) => d.page);
+    expect(await steps([page("近い", { fontSize: 14 }, { fontSize: 16 })])).toEqual([1]);
+    expect(await steps([page("離れた", { fontSize: 14 }, { fontSize: 18 })])).toEqual([]);
+    expect(await steps([page("太さが違う", { fontSize: 14, bold: true }, { fontSize: 16 })])).toEqual([]);
+    expect(await steps([page("本文の帯", { fontSize: 11 }, { fontSize: 12 })])).toEqual([]); // 12pt 以下の組は既定の部品が使う
+    expect(await steps([page("前", { fontSize: 20 }), page("後", { fontSize: 22 })])).toEqual([0]);
+    expect(await steps([page("前", { fontSize: 20 }), page("後", { fontSize: 32 })])).toEqual([]);
+    expect(await steps([page("同じ段落", { text: "{20:同じ役割の見出し} {22:隣の見出し}" })])).toEqual([1]);
+    expect(await steps([page("同じ段落で太さが違う", { text: "{20:同じ役割の見出し} **{22:隣の見出し}**" })])).toEqual([]);
+    expect(await steps([page("前", { text: "{20:説明の見出し} {32:主役の言葉}" }), page("後", { fontSize: 22 })])).toEqual([0]);
+    for (const [a, b] of [["AI", "LLM"], ["X", "Y"], ["1", "2"]]) {
+      expect(await steps([page("別の要素", { fontSize: 20, text: a }, { fontSize: 22, text: b })])).toEqual([1]);
+      for (const gap of [" ", "<br>", "\n"])
+        expect(await steps([page("同じ要素", { text: `{20:${a}}${gap}{22:${b}}` })])).toEqual([1]);
+      expect(await steps([page("前", { fontSize: 20, text: a }), page("後", { fontSize: 22, text: b })])).toEqual([0]);
+    }
+  });
+
+  test("layout/size-step: Google の weightedFontFamily の太さを、ページ内とデッキ全体で比べる", async () => {
+    for (const across of [false, true]) {
+      const text = (fontSize: number, content: string) => ({ type: "text", fontSize, text: content });
+      const items = [text(20, "太字の見出し"), text(22, "隣の見出し")];
+      const pages = (across ? items.map((item) => [item]) : [items]).map((body) => ({ type: "page", title: "書式の比較", body }));
+      const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
+      const p = presentationOf(l);
+      const runs = p.slides.flatMap((s: any) => s.pageElements.flatMap((e: any) => e.shape?.text?.textElements ?? [])).flatMap((t: any) => t.textRun ? [t.textRun] : []);
+      const first = runs.find((r: any) => r.content.includes("太字の見出し"));
+      first.style.weightedFontFamily = { fontFamily: first.style.fontFamily, weight: 700 };
+      first.style.bold = false;
+      const hits = async () => (await lint(p)).filter((d) => d.rule === "layout/size-step").map((d) => d.page);
+      expect(await hits()).toEqual([]);
+      const second = runs.find((r: any) => r.content.includes("隣の見出し"));
+      second.style.weightedFontFamily = { fontFamily: second.style.fontFamily, weight: 700 };
+      second.style.bold = false;
+      expect(await hits()).toEqual([across ? 0 : 1]);
+    }
+  });
+
+  test("layout/size-step: 継承サイズを補完値で比べず、既知のサイズ同士は同じページでもページ間でも比べる", async () => {
+    for (const across of [false, true]) {
+      const items = [{ type: "text", fontSize: 20, text: "継承する見出し" }, { type: "text", fontSize: 16, text: "明示した説明" }];
+      const pages = (across ? items.map((item) => [item]) : [items]).map((body) => ({ type: "page", title: "サイズの継承", body }));
+      const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
+      const p = presentationOf(l);
+      const shape = p.slides[0].pageElements.find((e: any) => e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("継承する見出し"))).shape;
+      shape.placeholder = { type: "BODY" };
+      const run = shape.text.textElements.find((t: any) => t.textRun?.content.includes("継承する見出し")).textRun;
+      delete run.style.fontSize;
+      const hits = async () => (await lint(p)).filter((d) => d.rule === "layout/size-step").map((d) => d.page);
+      expect(await hits()).toEqual([]);
+      run.style.fontSize = { magnitude: 14 * 12700, unit: "EMU" };
+      expect(await hits()).toEqual([across ? 0 : 1]);
+    }
+    for (const kind of ["text", "table", "autoText"]) {
+      const text = "{20:継承する文字}<br>{14:明示する見出し}<br>{16:明示する説明}";
+      const body = [kind === "table" ? { type: "table", headerRows: 0, rows: [[text]] } : { type: "text", text }];
+      const l = await loadDeck([{ type: "page", title: "一部だけサイズを継承", body }], { ...OPTS, logWarnings: false });
+      const p = presentationOf(l);
+      const element = p.slides[0].pageElements.find((e: any) => kind === "table" ? e.table : e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("継承する文字")));
+      const content = kind === "table" ? element.table.tableRows[0].tableCells[0].text : element.shape.text;
+      const te = content.textElements.find((t: any) => t.textRun?.content.includes("継承する文字"));
+      delete te.textRun.style.fontSize;
+      if (kind === "autoText") { te.autoText = te.textRun; delete te.textRun; }
+      const ds = (await lint(p)).filter((d) => d.rule === "layout/size-step");
+      expect(ds.map((d) => d.page)).toEqual([1]);
+      expect(ds[0]!.message).not.toContain("継承する文字");
+    }
+  });
+
+  test("layout/line-length と layout/large-text-wrap: 長すぎる行と、折り返す大きな文字を出す", async () => {
+    const long = "取り込みと整形と集計を夜のうちに済ませて、朝の会議の前に数字を見られるようにする。".repeat(3);
+    const rule = async (t: Record<string, unknown>, id: string) => (await check([{ type: "page", title: "行", body: [{ type: "frame", h: 3, items: [{ type: "text", x: 0, y: 0, h: 2, ...t }] }] }])).filter((d) => d.rule === id);
+    expect(await rule({ w: 12, text: long }, "layout/line-length")).toHaveLength(1);
+    expect(await rule({ w: 5, text: long }, "layout/line-length")).toEqual([]);
+    expect(await rule({ w: 4, fontSize: 24, text: "夜のうちに集計を済ませて朝に見る" }, "layout/large-text-wrap")).toHaveLength(1);
+    expect(await rule({ w: 4, fontSize: 24, text: "朝に見る" }, "layout/large-text-wrap")).toEqual([]);
+    expect(await rule({ w: 6, text: "{32:主役の言葉}<br>小さな補足の説明" }, "layout/large-text-wrap")).toEqual([]);
+    expect(await rule({ w: 6, text: "小さな補足の説明<br>{32:主役の言葉}" }, "layout/large-text-wrap")).toEqual([]);
+    for (const gap of ["<br>", "{32:　}", "{32: }"])
+      expect(await rule({ w: 6, text: `{32:主役の言葉}<br>${gap}小さな補足の説明` }, "layout/large-text-wrap")).toEqual([]);
+    const table = async (text: string, w = 4, fontSize = 24, id = "layout/large-text-wrap") => (await check([{ type: "page", title: "表の折り返し", body: [
+      { type: "table", w, headerRows: 0, fontSize, rows: [[text]] },
+    ] }])).filter((d) => d.rule === id);
+    expect(await table("夜のうちに集計を済ませて朝に見る")).toHaveLength(1);
+    expect(await table("朝に見る")).toEqual([]);
+    expect(await table("{24:朝に見る}<br>{11:小さな補足の説明}")).toEqual([]);
+    expect(await table(long, 12, 11, "layout/line-length")).toHaveLength(1);
+  });
+
+  test("表の折り返しと長い行の警告には、同じ文字でもセルの行と列を出す", async () => {
+    for (const [id, w, fontSize, text, columns, positions] of [
+      ["layout/large-text-wrap", 8, 24, "夜のうちに集計を済ませて朝に見る", 2, ["1 行 1 列目", "1 行 2 列目", "2 行 1 列目", "2 行 2 列目"]],
+      ["layout/line-length", 12, 11, "取り込みと整形と集計を夜のうちに済ませて、朝の会議の前に数字を見られるようにする。".repeat(3), 1, ["1 行 1 列目", "2 行 1 列目"]],
+    ] as const) {
+      const ds = (await check([{ type: "page", title: "表の文字", body: [
+        { type: "table", w, fontSize, headerRows: 0, rows: Array.from({ length: 2 }, () => Array(columns).fill(text)) },
+      ] }])).filter((d) => d.rule === id);
+      expect(ds.map((d) => d.message.match(/^表の (.+?): /)?.[1])).toEqual([...positions]);
+    }
+  });
+
+  test("layout/large-text-wrap: 表の結合セルの幅を使い、継承サイズを推測しない", async () => {
+    const l = await loadDeck([{ type: "page", title: "表の幅", body: [
+      { type: "table", w: 4, headerRows: 0, fontSize: 24, rows: [["夜に集計し朝に見る", ""]] },
+    ] }], { ...OPTS, logWarnings: false });
+    const p = presentationOf(l);
+    const t = p.slides[0].pageElements.find((e: any) => e.table).table;
+    const cell = t.tableRows[0].tableCells[0];
+    const hits = async () => (await lint(p)).filter((d) => d.rule === "layout/large-text-wrap");
+    expect(await hits()).toHaveLength(1);
+    cell.columnSpan = 2;
+    expect(await hits()).toEqual([]);
+    cell.columnSpan = 1;
+    for (const te of cell.text.textElements) if (te.textRun) delete te.textRun.style.fontSize;
+    expect(await hits()).toEqual([]);
+  });
+
+  test("text/repeated-label と structure/kicker-repeat: 同じ文のくり返しと、見出しを言い直すキッカーを出す", async () => {
+    const table = (n: number) => ({ type: "page", title: "比べる", body: [{ type: "table", rows: [["項目", "1 月"], ...Array.from({ length: n }, (_, k) => [`数字 ${k}`, "1 月に測る"])] }] });
+    const repeated = async (n: number) => (await check([table(n)])).filter((d) => d.rule === "text/repeated-label");
+    expect(await repeated(3)).toHaveLength(1);
+    expect(await repeated(2)).toEqual([]);
+    const kicker = async (k: string, title: string) => (await check([{ type: "page", kicker: k, title, body: [{ type: "text", text: "説明" }] }])).filter((d) => d.rule === "structure/kicker-repeat").map((d) => d.where);
+    expect(await kicker("背景", "背景にある会議の多さ")).toEqual(["spec[0].kicker"]);
+    expect(await kicker("背景", "会議は週に 14 時間")).toEqual([]);
+    expect(await kicker("AI", "PAID PLAN")).toEqual([]);
+    expect(await kicker("AI", "AI を活用する")).toEqual(["spec[0].kicker"]);
+    expect(await kicker("AI", "ai の利用を広げる")).toEqual(["spec[0].kicker"]);
+    expect(await kicker("AI 活用", "PAID PLAN を使う")).toEqual([]);
+  });
+
   test("layout/body-chars: カード分割で body-lines を抜ける過密テキストを検出し、コードは数えない", async () => {
     const dense = {
       type: "page", title: "文字を詰め込んだページ",

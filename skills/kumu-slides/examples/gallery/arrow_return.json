@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "前の手順へ戻る線は、同じ向きの辺どうしを U 字で結ぶ", "lead": "from・to に同じ向きの辺を書くと U 字になる。底の深さは、ほかの部品と線と札をよけて決まる", "kicker": "arrow U",
+ "title": "前の手順へ戻る線は、同じ向きの辺どうしを U 字で結ぶ", "lead": "from・to に同じ向きの辺を書くと U 字になる。底の深さは、ほかの部品と線と札をよけて決まる",
  "body": [
   {"type": "frame", "h": 2.7, "items": [
     {"type": "card", "id": "plan", "title": "構成案", "text": "ページの流れを決める", "x": 0, "y": 0, "w": 2.0, "h": 1.5},

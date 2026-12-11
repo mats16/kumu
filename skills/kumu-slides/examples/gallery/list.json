@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "印と文字を並べる", "lead": "番号かアイコンの中心を、項目の 1 行目の中心にそろえる", "kicker": "list",
+ "title": "印と文字を並べる", "lead": "番号かアイコンの中心を、項目の 1 行目の中心にそろえる",
  "body": [
   {"type": "row", "items": [
     {"type": "list", "items": [

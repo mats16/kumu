@@ -31,7 +31,7 @@ It exits with 1 when any displayed finding has `severity: "error"`. With `--page
 
 - `rule` uses a semantic category prefix (`text/`, `structure/`, `ref/`, `layout/`, `build/`, `google/`) shared across Slides and Docs; the evaluation layer is carried separately in `layer`.
 - `page` counts from 1; `0` is a finding about the whole deck. With `--presentation`, page numbers follow the saved deck, including build warnings for reordered or duplicated pages. A build warning whose source page has no unique match is shown as a whole-deck finding, with its local `sourcePage` preserved.
-- `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON.
+- `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON. Table text wrapping and line-length messages include the one-based row and column; a merged cell uses its top-left position.
 - `where` is the place to fix in the page JSON (`02-flow.json.body[1].items[0]`). For a deck in Google it points at the local element the saved page matched. `path` is the same place as a JSON Pointer (`/body/1/items/0`), and `file` is the page file it came from.
 - `estimate: true` means the finding comes from predicted glyph widths and line heights. Confirm it in the rendered image.
 - The same shape also carries findings that are not lint rules: JSON that cannot be built (`build/spec-error`, returned by `compileDeck` instead of throwing), something that could not be drawn (`layout/render-warning`), and, from the viewer, a font the browser cannot use (`layout/font-missing`) or a line drawn more than 0.5 pt wider than its frame (`layout/width-drift`).
@@ -75,14 +75,21 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 | A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `layout/font` `layout/mono-ja` (on a Google deck, also a font changed on screen) |
 | A warning while building, including an element `badge` on a card or image without a border | json | `build/warning` |
 | A `suppress` entry that matched no finding (not suppressible) | json | `build/unused-suppress` |
-| Body text over 300 characters on a slide, a takeaway band that repeats the title, takeaway bands on too many body pages | json | `layout/body-chars` `structure/takeaway-repeat` `structure/takeaway-overuse` |
+| Body text over 300 characters on a slide, a takeaway band that repeats the title or lead, takeaway bands on too many body pages | json | `layout/body-chars` `structure/takeaway-repeat` `structure/takeaway-overuse` |
+| A kicker whose words appear in the title, the same text (4 or more characters) in 3 or more places on one page (table cells included) | json | `structure/kicker-repeat` `text/repeated-label` |
+| Kickers on 3 or more body pages and more than half of them, not counting chapter names (the same text on 2 or more pages, numbered series such as 「取り決め 1」「取り決め 2」, words of a divider) and 「Appendix」「参考」「付録」 | json | `structure/kicker-overuse` |
 | A line break given to Google that is not verified to line up (an unmeasured font, characters drawn in another font, an unbreakable run wider than its frame) | layout | `layout/wrap-unverified` (table cells too) |
-| Text below 11 pt, a copyright footer below 9 pt (error) | layout | `layout/min-size` `layout/copyright-size` |
+| Text below 11 pt (below 9 pt inside a filled shape), a copyright footer below 9 pt (error) | layout | `layout/min-size` `layout/copyright-size` |
 | A pair of colors below the contrast threshold | layout | `layout/contrast` (once per page and color pair) |
 | Less than one character of space between a filled box's edge and its text | layout | `layout/box-padding` |
 | A horizontal arrow off the vertical center of the boxes it joins, an arrow between rows of boxes too close to one of them | layout | `layout/arrow-mid` `layout/axis-near` |
 | Text predicted to run out of its frame into the text below, body text over 8 lines, a title or lead on 2 lines, a wrapped paragraph ending in 1–2 characters | layout | `layout/text-overlap` `layout/body-lines` `layout/two-lines` `layout/orphan-line` (table cells too) |
 | A large vertical gap in the middle of the body, too many accent-colored elements or `<mark>` spans on one page, too many consecutive pages with the same layout | layout | `layout/mid-gap` `layout/accent-overuse` `layout/monotone-pages` |
+| 1.0 in or more empty below the body (down to the takeaway band or the bottom of the body area; content centered top to bottom is not counted, and a gap above the band that `layout/mid-gap` reports is not repeated), 0.6 in or more of a filled box below its content (boxes a `row` or `grid` stretched to a fuller neighbor are not counted) | layout | `layout/bottom-gap` `layout/box-bottom-gap` |
+| Top or bottom edges of boxes in neighboring columns 0.03–1.0 in apart (flow nodes are not counted), 3 or more vertical lines without arrowheads with the same top and length | layout | `layout/column-misalign` `layout/line-grid` |
+| Light bands across the bottom of the body on 3 or more body pages and more than half of them | layout | `structure/panel-band-overuse` |
+| Text of the same rendered weight and color in explicit sizes less than 1.25× apart, on one page or across pages (`page: 0`; unresolved inherited sizes and pairs whose smaller size is 12 pt or less are not compared, because built-in components put 12 pt next to 11 pt). Short labels and number markers participate in the same comparison; intentional differences can use reasoned suppression | layout | `layout/size-step` |
+| A wrapped body paragraph with a line over 40 full-width characters, text of 20 pt or more on 2 lines or more | layout | `layout/line-length` `layout/large-text-wrap` |
 | Text overflowing its filled box, an element off the page | layout | `layout/text-overflow` `layout/off-page` |
 | Text on an image whose color falls inside the range of grounds the image can show under the overlay | layout | `layout/text-on-image` (outside that range, `layout/contrast` checks it against the nearer end) |
 | A page or element added on screen, text edited on screen, a layout or placeholder build does not use, a missing or unreadable theme mark | google | `google/added-page` `google/added-element` `google/edited-text` `google/layout` `google/placeholder` `google/theme-mark` |

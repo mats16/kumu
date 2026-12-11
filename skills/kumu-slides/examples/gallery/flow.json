@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "分かれる・戻る流れは、座標を書かずに flow で置く", "lead": "nodes と edges を書くと、段と位置は矢印の向きから決まる。文を長くしても、ほかの箱の座標を直さなくてよい", "kicker": "flow",
+ "title": "分かれる・戻る流れは、座標を書かずに flow で置く", "lead": "nodes と edges を書くと、段と位置は矢印の向きから決まる。文を長くしても、ほかの箱の座標を直さなくてよい",
  "body": [
   {"type": "flow",
    "nodes": [

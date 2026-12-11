@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "手順の多い流れは、線に番号を付けて下で説明する", "kicker": "arrow num",
+ "title": "手順の多い流れは、線に番号を付けて下で説明する",
  "body": [
   {"type": "frame", "h": 3.3, "items": [
     {"type": "tag", "id": "cache", "text": "キャッシュ", "x": 8.4, "y": 0, "w": 2.4, "h": 0.5},

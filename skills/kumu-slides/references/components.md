@@ -36,7 +36,7 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "効果", "title": "集計を待つ時間が半分になった", "lead": "4 月と 7 月の月の平均を比べた",
+ "title": "集計を待つ時間が半分になった", "lead": "4 月と 7 月の月の平均を比べた",
  "body": [{"type": "stat", "value": "52", "unit": "%", "caption": "待ち時間の削減"}],
  "takeaway": {"text": "人の手を通るのは、最後の確かめだけ", "subtitle": "夜間の呼び出しもなくなった"},
  "source": "出典: [運用記録](https://example.com/ops)"}
@@ -59,7 +59,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
  "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
 ```
 
-Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (required, string only), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
+Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (optional, string only; a line above the title for the audience, the event or the date. Leaving it out draws the same page as `""`), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
 ### `divider`
 
@@ -116,7 +116,7 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 ![badges](../examples/gallery/previews/badges.webp)
 
 ```json
-{"apiVersion": "slides/v1", "kind": "page", "kicker": "新機能", "title": "取り込みの予約",
+{"apiVersion": "slides/v1", "kind": "page", "title": "取り込みの予約",
  "badges": [{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}, {"text": "Confidential"}],
  "body": [{"type": "text", "text": "毎晩の取り込みを、時刻を決めて予約できる"}]}
 ```

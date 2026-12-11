@@ -24,11 +24,11 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   const links = (key: string) => Array.from(document.querySelectorAll<HTMLLinkElement>("link[data-kumu-font]")).filter((l) => l.dataset.kumuFont === key);
   // 描いた行の幅（ブラウザー）と、測って決めた行の幅（data-kumu-w）の差。代わりの書体で測っていれば大きくなる
   const drift = (root: Element) => Math.max(...Array.from(root.querySelectorAll<SVGTextElement>("text[data-kumu-w]")).map((t) => Math.abs(t.getComputedTextLength() - Number(t.dataset.kumuW))));
-  const mount = (lib: Lib, root: HTMLElement, deck: Parameters<Lib["mountViewer"]>[1], webFonts: string | false = base) => {
+  const mount = (lib: Lib, root: HTMLElement, deck: Parameters<Lib["mountViewer"]>[1]["deck"], webFonts: string | false = base) => {
     const seen: ((ds: { rule: string; message: string }[]) => void)[] = [];
     const next = () => new Promise<{ rule: string; message: string }[]>((r) => seen.push(r));
     let first = next();
-    const viewer = lib.mountViewer(root, deck, { renderer: lib.createRenderer({ webFonts }), onDiagnostics: (_p, ds) => seen.shift()?.(ds) });
+    const viewer = lib.mountViewer(root, { deck }, { renderer: lib.createRenderer({ webFonts }), onDiagnostics: (_p, ds) => seen.shift()?.(ds) });
     return { viewer, first: () => first, next: () => (first = next()) };
   };
   const roots = [0, 1].map(() => { const r = document.createElement("div"); r.style.height = "300px"; document.body.append(r); return r; });
@@ -52,7 +52,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   // 編集で字が増えても、同じ字の範囲の CSS を使って描き直す
   await control("delay=0");
   const more = a.next();
-  a.viewer.update(box("Tableau バンバン (j 見本。新しい字", { fontFamily: "Noto Sans JP" }));
+  a.viewer.update({ deck: box("Tableau バンバン (j 見本。新しい字", { fontFamily: "Noto Sans JP" }) });
   check((await more).length === 0, "増えた字の指摘なし");
   const ls = links("Noto Sans JP:400");
   check(ls.length === 1 && ls[0]!.dataset.kumuText === undefined, "字が増えても CSS を足さない");
@@ -124,7 +124,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   const seen: (() => void)[] = [];
   const shown = () => new Promise<void>((r) => seen.push(r));
   let first = shown();
-  const v = A.mountViewer(late, box("あとから届く書体 Tableau WAVE", { fontFamily: "Late Face" }), { renderer: A.createRenderer({ webFonts: false }), onDiagnostics: () => seen.shift()?.() });
+  const v = A.mountViewer(late, { deck: box("あとから届く書体 Tableau WAVE", { fontFamily: "Late Face" }) }, { renderer: A.createRenderer({ webFonts: false }), onDiagnostics: () => seen.shift()?.() });
   await first;
   const before = late.querySelector("svg[data-kumu-id]");
   first = shown();

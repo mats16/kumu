@@ -23,12 +23,44 @@ import { deckFonts, imageResolver } from "@kumu/slides-render/html";
 import { fontMetrics, type FontFile } from "@kumu/slides-render/raster";
 import { esc, renderScenePageToSvg, type ResolveImage } from "@kumu/slides-render/scene-svg";
 import { fontNeeds } from "@kumu/slides-render/webfonts";
-import type { CompareData, CompareDiagnostic, CompareItem } from "./compare-ui.ts";
-import { VARIANTS_JS } from "./live-client.gen.ts";
+import { VARIANTS_CSS, VARIANTS_JS } from "./live/web.gen.ts";
 
 const SUBSET = /^Noto (Sans|Serif)( |$)/;
 const MAX_CANDIDATES = 8;
 const DEFAULT_AUTO_COUNT = 3;
+
+/** 案の lint の指摘（画面の点検の欄と同じ形） */
+export type CompareDiagnostic = {
+  rule: string;
+  severity: "error" | "warn";
+  message: string;
+  where?: string;
+};
+
+/** 比べる 1 つの案（元の状態か変換した案）。svg はそのページを描いたもの */
+export type CompareItem = {
+  id: string;
+  label: string;
+  description: string;
+  svg: string;
+  errors: number;
+  warnings: number;
+  deltaErrors?: number;
+  deltaWarnings?: number;
+  diagnostics: CompareDiagnostic[];
+  value: unknown;
+};
+
+export type CompareData = {
+  title?: string;
+  target: string;
+  file: string;
+  pointer: string;
+  page: number;
+  original: CompareItem;
+  variants: CompareItem[];
+  rejected?: { id: string; label: string; error: string }[];
+};
 
 export class ConflictError extends KumuError {}
 export class ForbiddenError extends KumuError {}
@@ -462,7 +494,7 @@ export function renderCompareHtml(result: EvaluatedSet): string {
   const fontCss = result.fonts.map((f) =>
     `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${f.woff2}) format('woff2')}`,
   ).join("");
-  const css = fontCss + "html,body{margin:0;height:100%;background:#14161a}#kumu-root{height:100%}";
+  const css = fontCss + VARIANTS_CSS;
   const js = VARIANTS_JS.replace(/<\/script/gi, "<\\/script");
   const payload: CompareData = {
     title: result.title,
@@ -482,8 +514,8 @@ export function renderCompareHtml(result: EvaluatedSet): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(result.title ?? `p.${result.page} ${result.target} — kumu variants`)}</title>
 <style>${css}</style></head>
-<body><div id="kumu-root"></div>
-<script type="application/json" id="kumu-compare-data">${data}</script>
+<body><div id="app"></div>
+<script type="application/json" id="kumu-boot">${data}</script>
 <script>${js}</script>
 </body></html>
 `;

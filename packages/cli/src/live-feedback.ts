@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 
@@ -55,6 +56,22 @@ export function annotateSvg(svg: string, annotations: Annotations): string {
   return svg.replace(/<\/svg>$/, `${lines}${pins}</svg>`);
 }
 
+/** kumu live が起動時に勧める保存先 */
+export function liveInbox(url: string): string {
+  return join(tmpdir(), `kumu-live-${new URL(url).port || "80"}`);
+}
+
+const shellArg = (value: string): string => /^[a-zA-Z0-9_./:-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+const pollCommand = (url: string, dir: string): string => `kumu live-poll ${url} --out ${shellArg(dir)}`;
+
+/** 次に打つコマンド。Agent が skill を読んでいなくても、出力の next だけで受信を続けられるようにする */
+export const liveNext = {
+  start: (url: string, dir: string) => `${pollCommand(url, dir)} を実行して、利用者が kumu live の画面から送る指示を待つ。この kumu live は止めずに動かしたままにする。live-poll は最大 50 秒待って終わるので、バックグラウンドで待てるならバックグラウンドで、できなければ前面で実行し、終わったら結果の next に従う`,
+  feedback: (url: string, dir: string, id: string, imagePath: string) => `prompt・comments・strokes と ${imagePath}（印を付けたページの画像）は、利用者が kumu live の画面で書いた指示である。それに従って原稿を直すか案を出し、終わったら kumu live-poll ${url} --ack ${id} --out ${shellArg(dir)} を実行して完了を伝え、続けて ${pollCommand(url, dir)} で次の指示を待つ`,
+  timeout: (url: string, dir: string) => `指示はまだ届いていない。利用者が kumu live を使っている間は、同じコマンド ${pollCommand(url, dir)} をもう一度実行して待ち続ける。利用者が live の作業を終えたと言ったら待つのをやめる`,
+  ack: (url: string, dir: string) => `完了を伝えた。続けて ${pollCommand(url, dir)} を実行して次の指示を待つ`,
+};
+
 /** 一度受け取っても ack までは再取得できる。画像の保存に失敗した場合は受信済みにしない。 */
 export async function pollLiveFeedback(address: string, outDir?: string, ack?: string): Promise<unknown> {
   let base: URL;
@@ -62,20 +79,19 @@ export async function pollLiveFeedback(address: string, outDir?: string, ack?: s
   if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || base.pathname !== "/")
     throw new KumuError("live-poll の URL は http://127.0.0.1:<port>/ か http://localhost:<port>/ にする");
   if (ack && !/^[a-f0-9]{12}$/.test(ack)) throw new KumuError("--ack は受信した指示の id を渡す");
-  if (ack && outDir) throw new KumuError("--ack と --out は一緒に書けない");
   if (!ack && !outDir) throw new KumuError("live-poll は注釈画像の保存先を --out <フォルダ> で渡す");
   const request = async <T>(path: string, status?: string): Promise<T> => {
     let res: Response;
     try {
-      res = await fetch(new URL(path, base), { redirect: "error", signal: AbortSignal.timeout(55_000), ...(status ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) } : {}) });
+      res = await fetch(new URL(path, base), { redirect: "error", signal: AbortSignal.timeout(55_000), ...(status ? { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) } : {}) });
     } catch (e) { throw new KumuError(`Live Mode に接続できない。kumu live を起動し、URL を確かめる: ${(e as Error).message}`); }
     const data = await res.json() as { error?: string };
     if (!res.ok) throw new KumuError(data.error ?? `Live API: HTTP ${res.status}`);
     return data as T;
   };
-  if (ack) return request(`/api/live/feedback/${ack}`, "completed");
-  const { feedback } = await request<{ feedback: { id: string; image: string } | null }>("/api/live/feedback?wait=1");
-  if (!feedback) return { type: "timeout" };
+  if (ack) return { ...await request<object>(`/api/feedback/${ack}`, "completed"), next: liveNext.ack(base.href, outDir ? resolve(outDir) : liveInbox(base.href)) };
+  const { feedback } = await request<{ feedback: { id: string; image: string } | null }>("/api/feedback/next?wait=1");
+  if (!feedback) return { type: "timeout", next: liveNext.timeout(base.href, resolve(outDir!)) };
   if (!/^[a-f0-9]{12}$/.test(feedback.id) || typeof feedback.image !== "string") throw new KumuError("Live API の指示形式が不正。kumu live の版を揃える");
   const dir = resolve(outDir!);
   mkdirSync(dir, { recursive: true });
@@ -85,6 +101,6 @@ export async function pollLiveFeedback(address: string, outDir?: string, ack?: s
   const result = { ...data, status: "received", imagePath };
   const feedbackPath = join(dir, `${feedback.id}.json`);
   writeFileSync(feedbackPath, JSON.stringify(result, null, 2) + "\n");
-  await request(`/api/live/feedback/${feedback.id}`, "received");
-  return { type: "feedback", ...result, feedbackPath };
+  await request(`/api/feedback/${feedback.id}`, "received");
+  return { type: "feedback", ...result, feedbackPath, next: liveNext.feedback(base.href, dir, feedback.id, imagePath) };
 }

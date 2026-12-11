@@ -8,18 +8,21 @@ const PACKAGES = join(import.meta.dir, "../..");
 /** 各パッケージが許可する内部ワークスペース依存（DAG）。 */
 const ALLOWED: Record<string, readonly string[]> = {
   core: [],
+  ui: ["@kumu/core"],
   google: ["@kumu/core"],
   "canvas-core": ["@kumu/core", "@kumu/slides-core"],
   "slides-core": ["@kumu/core"],
-  "slides-render": ["@kumu/core"],
+  // viewer の操作の部品を @kumu/ui で組めるよう、読んでよい向きにしておく
+  "slides-render": ["@kumu/core", "@kumu/ui"],
   "slides-google": ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render"],
   "docs-core": ["@kumu/core"],
   "docs-google": ["@kumu/core", "@kumu/google", "@kumu/docs-core"],
-  cli: ["@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
+  cli: ["@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
 const browserSource = (pkg: string, file: string): boolean =>
-  pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core"
+  pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core" || pkg === "ui"
+  || pkg === "cli" && file.startsWith("live/web/")
   || pkg === "core" && !["fs-node.ts", "subset.ts", "home.ts"].includes(file)
   || pkg === "slides-render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
 
@@ -27,7 +30,7 @@ const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     if (e.isDirectory()) return walk(p);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".gen.ts") ? [p] : [];
+    return /\.tsx?$/.test(e.name) && !e.name.endsWith(".gen.ts") ? [p] : [];
   });
 
 const SPEC = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
@@ -65,6 +68,24 @@ test("src・test・tools の内部依存が許可 DAG に収まり、ブラウ�
           violations.push(`${relative(PACKAGES, file)}: 旧パッケージ名 "${spec}" が残っている`);
         }
       }
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+test("live の画面は live のサーバーの値を読まず（型だけ）、@kumu/ui は preact のほかに外の部品を読まない", () => {
+  const violations: string[] = [];
+  const web = join(PACKAGES, "cli/src/live/web"), ui = join(PACKAGES, "ui/src");
+  for (const file of [...walk(web), ...walk(ui)]) {
+    const code = readFileSync(file, "utf8");
+    for (const m of code.matchAll(SPEC)) {
+      const spec = m[1] ?? m[2]!, typeOnly = /^(?:import|export)\s+type\s/.test(m[0]);
+      if (file.startsWith(web) && spec.startsWith(".") && !typeOnly) {
+        const target = resolve(dirname(file), spec);
+        if (!target.startsWith(web)) violations.push(`${relative(PACKAGES, file)}: 画面は ${spec} を型だけで読む（import type）`);
+      }
+      if (file.startsWith(ui) && !spec.startsWith(".") && !/^preact(\/|$)/.test(spec) && !(spec.startsWith("@kumu/core") && typeOnly))
+        violations.push(`${relative(PACKAGES, file)}: @kumu/ui は preact と @kumu/core の型だけを読む（${spec}）`);
     }
   }
   expect(violations).toEqual([]);

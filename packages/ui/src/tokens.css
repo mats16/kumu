@@ -1,0 +1,44 @@
+/* kumu の画面が共有する色・角丸・影・文字。使う側は変数だけを上書きできる */
+:root {
+  --kumu-font: 13px/1.45 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --kumu-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --kumu-bg: #e8e9e5;
+  --kumu-panel: #202225;
+  --kumu-panel-2: #1b1c1f;
+  --kumu-field: #151719;
+  --kumu-line: #ffffff14;
+  --kumu-ink: #e5e7eb;
+  --kumu-ink-strong: #f1f1ec;
+  --kumu-sub: #a3a69f;
+  --kumu-accent: #f0d58c;
+  --kumu-accent-line: #d8bd78;
+  --kumu-accent-ink: #28271f;
+  --kumu-brand: #d9bd82;
+  --kumu-focus: #8ab4f8;
+  --kumu-error: #b91c1c;
+  --kumu-error-ink: #fca5a5;
+  --kumu-warn: #a16207;
+  --kumu-warn-ink: #d9bd82;
+  --kumu-ok: #188038;
+  --kumu-ok-ink: #9bd4b5;
+  --kumu-pick: #3b82f6;
+  --kumu-radius: 9px;
+  --kumu-shadow: 0 12px 32px #0006;
+  --kumu-page-shadow: 0 18px 48px #2025201a, 0 1px 4px #2025201a;
+}
+/* 白い面に置く部品（Canvas のチャット欄、選択画面） */
+.kumu-light {
+  --kumu-panel: #ffffff;
+  --kumu-panel-2: #f5f6f8;
+  --kumu-field: #ffffff;
+  --kumu-line: #e2e7eb;
+  --kumu-ink: #263842;
+  --kumu-ink-strong: #1c1f24;
+  --kumu-sub: #607582;
+  --kumu-accent: #263842;
+  --kumu-accent-line: #263842;
+  --kumu-accent-ink: #ffffff;
+  --kumu-focus: #2563eb;
+  --kumu-error-ink: #b91c1c;
+  --kumu-shadow: 0 4px 20px #20304014, 0 1px 3px #20304010;
+}

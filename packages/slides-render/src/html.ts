@@ -14,6 +14,8 @@ import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, type ResolveImage } from "./scene-svg.ts";
 import { VIEWER_JS } from "./viewer.gen.ts";
 import { fontNeeds } from "./webfonts.ts";
+import type { CanvasInput } from "./canvas-viewer.ts";
+import type { ViewerInput } from "./viewer.ts";
 
 const SUBSET = /^Noto (Sans|Serif)( |$)/;
 const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
@@ -42,38 +44,59 @@ export function sceneImageRefs(deck: SceneDeck): Set<string> {
   return sceneImages(deck).refs;
 }
 
-/** SceneDeck を 1 ファイルの index.html にする。webFonts は書体を埋め込まず、ビューアーが Google Fonts から読む（Canvas と kumu live。オフラインでは代わりの書体になる）。 */
-export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; canvas?: CanvasScene; canvasRevision?: string; webFonts?: boolean }): string {
+/** 描く画像の参照 → data: URL か https: URL（解けない画像と、ほかの scheme は入れない）。 */
+function embeddedImages(refs: Iterable<string>, resolveImage?: ResolveImage): Record<string, string> {
   const images: Record<string, string> = {};
-  for (const ref of sceneImageRefs(deck)) {
-    const u = opts.resolveImage?.(ref);
+  for (const ref of refs) {
+    const u = resolveImage?.(ref);
     if (u && /^(data:image\/|https?:\/\/)/i.test(u)) images[ref] = u;
   }
-  const origins = new Set(Object.values(images).filter((u) => /^https?:/i.test(u)).map((u) => new URL(u).origin));
-  // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
-  const used = new Set(["●", ...[...fontNeeds(deck).values()].flatMap((cs) => [...cs])]);
-  // Canvas は描画の一致を求めないので、書体は埋め込まずビューアーが Google Fonts から読む。
-  const web = Boolean(opts.canvas || opts.webFonts);
-  const css = (web ? [] : opts.fonts).map((f) => {
-    const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
-    const src = Buffer.from(toWoff2(ts)).toString("base64");
-    return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
-  }).join("") + "html,body{margin:0;height:100%}#kumu-root{height:100%}";
+  return images;
+}
+
+/** viewer に渡す JSON（kumu html の #kumu-data と、kumu live が送るものと同じ形）。webFonts を省くと書体を埋め込む前提の false にする */
+export function viewerInput(deck: SceneDeck, o: { resolveImage?: ResolveImage; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean } = {}): ViewerInput {
+  return { deck, images: embeddedImages(sceneImageRefs(deck), o.resolveImage), diagnostics: o.diagnostics ?? [], ...(o.suppressed?.length ? { suppressed: o.suppressed } : {}), webFonts: o.webFonts ?? false };
+}
+
+/** Canvas の viewer に渡す JSON。画像の収集はスライドと共有する */
+export function canvasInput(canvas: CanvasScene, o: { resolveImage?: ResolveImage; revision?: string } = {}): CanvasInput {
+  return { canvas, images: embeddedImages(sceneImageRefs(canvasResources(canvas)), o.resolveImage), ...(o.revision ? { revision: o.revision } : {}) };
+}
+
+const BASE_CSS = "html,body{margin:0;height:100%}#kumu-root{height:100%}";
+
+function htmlPage(input: ViewerInput | CanvasInput, css: string, title: string): string {
+  const web = "canvas" in input || input.webFonts === true;
+  const origins = new Set(Object.values(input.images ?? {}).filter((u) => /^https?:/i.test(u)).map((u) => new URL(u).origin));
   const js = VIEWER_JS.replace(/<\/script/gi, "<\\/script");
-  const data = JSON.stringify({ deck, ...(opts.canvas ? { canvas: opts.canvas, canvasRevision: opts.canvasRevision } : {}), ...(opts.webFonts ? { webFonts: true } : {}), images, diagnostics: opts.diagnostics ?? [], ...(opts.suppressed?.length ? { suppressed: opts.suppressed } : {}) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify(input).replace(/</g, "\\u003c");
   // Canvas の画像出力は、読み込んだ Web フォントを fetch して画像に入れる。
   const csp = [`default-src 'none'`, `script-src ${sha(js)}`, web ? `style-src ${sha(css)} https://fonts.googleapis.com` : `style-src ${sha(css)}`, web ? "font-src https://fonts.gstatic.com" : "font-src data:", ...(web ? ["connect-src https://fonts.gstatic.com"] : []), `img-src data: ${[...origins].join(" ")}`.trim()].join("; ");
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, "&quot;")}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(opts.title ?? deck.title ?? "slides")}</title>
+<title>${esc(title)}</title>
 <style>${css}</style></head>
 <body><div id="kumu-root"></div>
 <script type="application/json" id="kumu-data">${data}</script>
 <script>${js}</script>
 </body></html>
 `;
+}
+
+/** SceneDeck を 1 ファイルの index.html にする。webFonts は書体を埋め込まず、ビューアーが Google Fonts から読む（オフラインでは代わりの書体になる）。 */
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean }): string {
+  const input = viewerInput(deck, opts);
+  // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
+  const used = new Set(["●", ...[...fontNeeds(deck).values()].flatMap((cs) => [...cs])]);
+  const css = (input.webFonts ? [] : opts.fonts).map((f) => {
+    const ts = (SUBSET.test(f.family) && subsetTables(f.data, used)) || sfntTables(f.data);
+    const src = Buffer.from(toWoff2(ts)).toString("base64");
+    return `@font-face{font-family:'${f.family.replace(/['\\]/g, "")}';font-weight:${f.weight};src:url(data:font/woff2;base64,${src}) format('woff2')}`;
+  }).join("") + BASE_CSS;
+  return htmlPage(input, css, opts.title ?? deck.title ?? "slides");
 }
 
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml" };
@@ -150,7 +173,7 @@ export async function resolveDeckFonts(dir: string, scene: SceneDeck<"estimated"
   return { fonts, resolved };
 }
 
-/** Canvas を単一 HTML にする。画像の収集はスライドと共有し、書体はビューアーが Google Fonts から読む。 */
-export function toCanvasHtml(canvas: CanvasScene, opts: Omit<Parameters<typeof toHtml>[1], "fonts" | "canvas"> = {}): string {
-  return toHtml(canvasResources(canvas), { ...opts, fonts: [], canvas });
+/** Canvas を単一 HTML にする。書体はビューアーが Google Fonts から読む（描画の一致を求めないので埋め込まない）。 */
+export function toCanvasHtml(canvas: CanvasScene, opts: { resolveImage?: ResolveImage; title?: string } = {}): string {
+  return htmlPage(canvasInput(canvas, opts), BASE_CSS, opts.title ?? canvas.title ?? "canvas");
 }

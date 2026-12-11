@@ -172,18 +172,24 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
         url = /http:\/\/127\.0\.0\.1:\d+\//.exec(log)?.[0] ?? "";
       }
     } finally { reader.releaseLock(); }
-    expect((await fetch(url)).status).toBe(live ? 200 : 500);
+    // 画面が受け取る今の表示（session）を SSE で読む。200 は組めて text を描くこと、500 は組めずに text を含む理由を出すこと
+    const response = await fetch(new URL("api/events", url), { signal: AbortSignal.timeout(20_000) });
+    const events = response.body!.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    const wait = async (status: number, text: string) => {
+      for (;;) {
+        while (!buffer.includes("\n\n")) { const r = await events.read(); if (r.done) throw new Error(`${status}: ${text}`); buffer += decoder.decode(r.value, { stream: true }); }
+        const block = buffer.slice(0, buffer.indexOf("\n\n"));
+        buffer = buffer.slice(block.length + 2);
+        if (!block.startsWith("event: session\n")) continue;
+        const s = JSON.parse(block.slice(block.indexOf("data: ") + 6)) as { error: string; input: unknown };
+        if (status === 200 ? !s.error && JSON.stringify(s.input).includes(text) : s.error.includes(text)) return s;
+      }
+    };
+    const first = await wait(live ? 200 : 500, "");
+    expect(first.error === "").toBe(live);
     if (mode === "new-folder") mkdirSync(join(dir, "new", "sub"), { recursive: true });
     writeFileSync(source, "recovered\nsecond\n");
-    const wait = async (status: number, text: string) => {
-      const until = Date.now() + 10_000;
-      do {
-        const r = await fetch(url), body = await r.text();
-        if (r.status === status && body.includes(text)) return;
-        await Bun.sleep(40);
-      } while (Date.now() < until);
-      throw new Error(`${status}: ${text}`);
-    };
     await wait(200, "recovered");
     if (mode === "symlink") {
       writeFileSync(join(dir, "shared", "new.ts"), "atomic\n");
@@ -215,6 +221,7 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
     await wait(500, "next.ts");
     writeFileSync(join(dir, "next.ts"), "switched\n");
     await wait(200, "switched");
+    await events.cancel();
   } finally {
     child.kill();
     await child.exited;

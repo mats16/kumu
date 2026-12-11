@@ -11,6 +11,7 @@ import { imageSize } from "@kumu/docs-core/images";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
 import { documentPreview } from "../src/document-preview.ts";
+import { firstSession, liveEvents } from "./live-server.ts";
 
 const quiet = async (fn: () => Promise<number>) => {
   const out: string[] = [], write = process.stdout.write;
@@ -89,14 +90,10 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("serve 起動待ち: " + stderr)), 15_000); }),
     ]);
     clearTimeout(timer);
-    const waitFor = async (status: number, content: string) => {
-      for (let i = 0; i < 100; i++) {
-        const response = await fetch(url), html = await response.text();
-        if (response.status === status && html.includes(content)) return;
-        await Bun.sleep(100);
-      }
-      throw new Error(`serve が ${status} / ${content} に更新されない`);
-    };
+    // 200 は組めて content を描くこと、500 は組めずに content を含む理由を出すこと（直前に組めた表示は残る）
+    const events = await liveEvents(url);
+    const waitFor = (status: number, content: string) => events.next("session", (s) => (status === 200 ? !s.error && JSON.stringify(s.input).includes(content) : s.error.includes(content)));
+    expect((await firstSession(url)).kind).toBe("docs");
     await waitFor(500, "assets にない");
     const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
     writeFileSync(image, gif);
@@ -107,6 +104,7 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
     await waitFor(200, "更新前の本文。");
     writeFileSync(body, "更新後の本文。\n");
     await waitFor(200, "更新後の本文。");
+    await events.close();
   } finally { clearTimeout(timer); child.kill(); await child.exited; rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 

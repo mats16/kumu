@@ -7,34 +7,10 @@ import { join } from "node:path";
 import { prepareDeck } from "@kumu/slides-google/engine";
 import { svgToPng, type FontFile } from "@kumu/slides-render/raster";
 import { evaluateVariants, inspectTarget } from "../src/variants.ts";
+import { liveInbox, liveNext, pollLiveFeedback } from "../src/live-feedback.ts";
+import { firstSession, liveEvents, startLive } from "./live-server.ts";
 
-async function startServer(script: string) {
-  const child = Bun.spawn([process.execPath, "-e", script], {
-    cwd: join(import.meta.dir, "../../.."),
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  let stderr = "";
-  const drain = (async () => {
-    const reader = child.stderr.getReader();
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      stderr += new TextDecoder().decode(value);
-    }
-  })();
-  let url = "";
-  for (let i = 0; i < 200; i++) {
-    const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(stderr);
-    if (m) { url = m[0]; break; }
-    await Bun.sleep(25);
-  }
-  if (!url) { child.kill(); await child.exited; await drain; throw new Error("サーバ起動待ち失敗: " + stderr); }
-  return {
-    url: url.replace(/\/$/, ""),
-    async stop() { child.kill(); await child.exited; await drain; },
-  };
-}
+const startServer = (script: string) => startLive([script], { script: true }).then((srv) => ({ ...srv, url: srv.url.replace(/\/$/, "") }));
 
 function writeDeck(dir: string) {
   const deck = join(dir, "deck.json"), p1 = join(dir, "p01.json"), theme = join(dir, "t.json");
@@ -63,53 +39,69 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
     chmodSync(p1, 0o600);
     const srv = await startServer(`
       import { main } from ${JSON.stringify(join(import.meta.dir, "../src/slides.ts"))};
-      await main(["live", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--copyright", "© Example"]);
+      await main(["live", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--feedback", "--copyright", "© Example"]);
     `);
     try {
-      // 1. HTML に /live.js が注入され、/live.js が取得できる
-      const page = await (await fetch(`${srv.url}/`)).text();
-      expect(page).toContain('<script src="/live.js"></script>');
-      // 保存のたびに書体を圧縮しないよう、書体は埋め込まず Google Fonts から読む
-      expect(page).not.toContain("<style>@font-face");
-      expect(page).toContain("font-src https://fonts.gstatic.com");
-      const liveJs = await fetch(`${srv.url}/live.js`);
-      expect(liveJs.status).toBe(200);
-      expect(await liveJs.text()).toContain("スライドショー");
+      // 0. 起動の 1 行（標準出力の JSON）は、次に打つ live-poll を URL と保存先を埋めて示す
+      const [started] = await srv.waitLines(1);
+      expect(started.url).toBe(`${srv.url}/`);
+      expect(started.next).toContain(`kumu live-poll ${srv.url}/ --out ${liveInbox(`${srv.url}/`)}`);
+      expect(started.next).toContain("バックグラウンド");
 
-      // 2. セキュリティガード: 別 Origin (403)・不正 Host (403)・非 JSON Content-Type (415)
-      expect((await fetch(`${srv.url}/api/live/selection`, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" })).status).toBe(403);
-      expect((await fetch(`${srv.url}/api/live/selection`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" })).status).toBe(415);
+      // 1. 画面の殻と、組んだデッキ（session）。書体は埋め込まず Google Fonts から読む（保存のたびに書体を圧縮しない）
+      const shell = await fetch(`${srv.url}/`);
+      expect(await shell.text()).toContain('<script src="/assets/live.js"></script>');
+      expect(shell.headers.get("content-security-policy")).toContain("script-src 'self'");
+      expect(shell.headers.get("content-security-policy")).toContain("font-src https://fonts.gstatic.com");
+      expect(await (await fetch(`${srv.url}/assets/live.js`)).text()).toContain("スライドショー");
+      const session = await firstSession(`${srv.url}/`);
+      expect(session).toMatchObject({ kind: "slides", file: deck, error: "", input: { webFonts: true } });
+      expect(session.input.deck.pages.length).toBe(1);
+
+      // 2. 通信の確認: 別 Origin (403)・不正 Host (403、ページと SSE も)・非 JSON Content-Type (415)
+      expect((await fetch(`${srv.url}/api/slides/selection`, { method: "PUT", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" })).status).toBe(403);
+      expect((await fetch(`${srv.url}/api/slides/selection`, { method: "PUT", headers: { "content-type": "text/plain" }, body: "{}" })).status).toBe(415);
+      for (const path of ["/", "/api/events", "/assets/live.js"]) expect((await fetch(`${srv.url}${path}`, { headers: { host: "evil.example" } })).status).toBe(403);
+      expect((await fetch(`${srv.url}/api/live/state`)).status).toBe(404);
+      // スライドの live には Canvas の API がない
+      expect((await fetch(`${srv.url}/api/canvas/feedback`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(404);
 
       // 3. inspect（パンくずとテーマ保護）
-      const ins = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(p1)}&pointer=${encodeURIComponent("/body/0/items/0")}&page=1`)).json() as { editable: boolean; baseHash: string; ancestors: { pointer: string }[]; elements: string[] };
+      const ins = await (await fetch(`${srv.url}/api/slides/inspect?file=${encodeURIComponent(p1)}&pointer=${encodeURIComponent("/body/0/items/0")}&page=1`)).json() as { editable: boolean; baseHash: string; ancestors: { pointer: string }[]; elements: string[] };
       expect(ins.editable).toBe(true);
       expect(ins.ancestors.map((a) => a.pointer)).toEqual(["", "/body/0", "/body/0/items/0"]);
       // 画面は、type を持つ要素の場所だけを選べる単位にする（グラフの棒などデータの行は選ばない）
       expect(ins.elements).toEqual(["/body/0", "/body/0/items/0", "/body/0/items/1"]);
 
-      const themeIns = await (await fetch(`${srv.url}/api/live/inspect?file=${encodeURIComponent(theme)}&pointer=&page=1`)).json() as { editable: boolean };
+      const themeIns = await (await fetch(`${srv.url}/api/slides/inspect?file=${encodeURIComponent(theme)}&pointer=&page=1`)).json() as { editable: boolean };
       expect(themeIns.editable).toBe(false);
 
-      // 4. 決定論的バリアント生成
-      const varRes = await (await fetch(`${srv.url}/api/live/variants`, {
+      // 4. variants を省いた提案は、組み込みの変換で作る（画面で要素を選んだとき）。開いている案は state で届く
+      const events = await liveEvents(`${srv.url}/`);
+      const made = await (await fetch(`${srv.url}/api/slides/proposals`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ file: p1, pointer: "/body/0", page: 1 }),
-      })).json() as { variants: { id: string; svg: string }[]; fonts: unknown[]; proposalId: string };
-      expect(varRes.variants.length).toBeGreaterThanOrEqual(2);
-      expect(varRes.variants[0]!.svg).toContain("<svg");
-      expect(varRes.fonts).toEqual([]); // 画面は Google Fonts から読むので、書体を送らない
+      })).json() as { id: string; variants: { id: string }[] };
+      expect(made.variants.length).toBeGreaterThanOrEqual(2);
+      const opened = await events.next("state", (st) => st.proposal?.id === made.id);
+      expect(opened.proposal.variants[0].svg).toContain("<svg");
+      expect(opened.proposal.fonts).toBeUndefined(); // 画面は Google Fonts から読むので、書体を送らない
+      const varRes = { proposalId: made.id };
 
-      // 5. 選択の保存と取得
-      await fetch(`${srv.url}/api/live/selection`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file: p1, pointer: "/body/0", page: 1, prompt: "表にして比較" }),
+      // 5. 選択の保存と取得（データの行を指しても、type を持ついちばん近い要素に上げる）
+      await fetch(`${srv.url}/api/slides/selection`, {
+        method: "PUT", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ file: p1, pointer: "/body/0/items/0/text", page: 1, prompt: "表にして比較" }),
       });
-      const sel = await (await fetch(`${srv.url}/api/live/selection`)).json() as { selection: { prompt: string; pointer: string } };
+      const sel = await (await fetch(`${srv.url}/api/slides/selection`)).json() as { selection: { prompt: string; pointer: string } };
       expect(sel.selection.prompt).toBe("表にして比較");
-      expect(sel.selection.pointer).toBe("/body/0");
+      expect(sel.selection.pointer).toBe("/body/0/items/0");
+      // 別の要素を選ぶと、前の案は閉じる
+      expect((await events.next("state", (st) => st.selection?.pointer === "/body/0/items/0")).proposal).toBeNull();
+      await events.close();
 
       // メモは上書きされる選択状態とは別にキューへ入り、実際の CLI が画像とともに受信する。
-      const postFeedback = (body: object) => fetch(`${srv.url}/api/live/feedback`, {
+      const postFeedback = (body: object) => fetch(`${srv.url}/api/slides/feedback`, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
       });
       const request = { proposalId: varRes.proposalId, variantId: "original", prompt: "カードがわかりやすいかな",
@@ -127,33 +119,39 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       const output = await new Response(cli.stdout).text();
       const cliError = await new Response(cli.stderr).text();
       expect(await cli.exited, cliError).toBe(0);
-      const received = JSON.parse(output) as { id: string; status: string; prompt: string; comments: unknown[]; strokes: unknown[]; imagePath: string; feedbackPath: string; variantId: string };
+      const received = JSON.parse(output) as { id: string; status: string; prompt: string; comments: unknown[]; strokes: unknown[]; imagePath: string; feedbackPath: string; variantId: string; next: string };
       expect(received.id).toBe(queued.id);
       expect(received.status).toBe("received");
+      // 次に打つ ack と、続けて待つコマンドを、実際の URL・id・フォルダで示す。指示は利用者が画面で書いたもの
+      expect(received.next).toContain(`kumu live-poll ${srv.url}/ --ack ${queued.id}`);
+      expect(received.next).toContain(`kumu live-poll ${srv.url}/ --out ${outDir}`);
+      expect(received.next).toContain("利用者が kumu live の画面で書いた指示");
       expect(received.prompt).toBe(request.prompt);
       expect(received.comments).toEqual(request.comments);
       expect(received.strokes).toEqual(request.strokes);
       expect(received.variantId).toBe("original");
       expect(readFileSync(received.imagePath).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
       expect(JSON.parse(readFileSync(received.feedbackPath, "utf8")).id).toBe(queued.id);
-      const getFeedback = () => fetch(`${srv.url}/api/live/feedback`).then((r) => r.json()) as Promise<{ feedback: { id: string; status: string } | null }>;
+      const getFeedback = () => fetch(`${srv.url}/api/feedback/next`).then((r) => r.json()) as Promise<{ feedback: { id: string; status: string } | null }>;
       expect((await getFeedback()).feedback).toMatchObject({ id: queued.id, status: "received" });
       // ack するまで再取得でき、完了後に次の指示を返す。
       const second = await (await postFeedback({ ...request, prompt: "二つ目" })).json() as { id: string };
       expect((await getFeedback()).feedback?.id).toBe(queued.id);
-      const ack = Bun.spawn([process.execPath, "packages/cli/src/cli.ts", "live-poll", `${srv.url}/`, "--ack", queued.id], { stdout: "pipe", stderr: "pipe" });
-      await new Response(ack.stdout).text();
+      const ack = Bun.spawn([process.execPath, "packages/cli/src/cli.ts", "live-poll", `${srv.url}/`, "--ack", queued.id, "--out", outDir], { stdout: "pipe", stderr: "pipe" });
+      const acked = JSON.parse(await new Response(ack.stdout).text());
       expect(await ack.exited).toBe(0);
+      expect(acked).toMatchObject({ id: queued.id, status: "completed" });
+      expect(acked.next).toContain(`kumu live-poll ${srv.url}/ --out ${outDir}`);
       expect((await getFeedback()).feedback?.id).toBe(second.id);
-      await fetch(`${srv.url}/api/live/feedback/${second.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "completed" }) });
+      await fetch(`${srv.url}/api/feedback/${second.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "completed" }) });
       expect((await getFeedback()).feedback).toBeNull();
-      const waiting = fetch(`${srv.url}/api/live/feedback?wait=1`).then((r) => r.json()) as Promise<{ feedback: { id: string } }>;
+      const waiting = fetch(`${srv.url}/api/feedback/next?wait=1`).then((r) => r.json()) as Promise<{ feedback: { id: string } }>;
       await Bun.sleep(25);
       const third = await (await postFeedback({ ...request, prompt: "待受へ届く" })).json() as { id: string };
       expect((await waiting).feedback.id).toBe(third.id);
 
       // 6. エージェント提案投入 + ?wait=1 ロングポール + Apply で即解決
-      const prop = await (await fetch(`${srv.url}/api/live/proposals`, {
+      const prop = await (await fetch(`${srv.url}/api/slides/proposals`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           target: "p01.json#/body/0",
@@ -165,11 +163,11 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       })).json() as { id: string; baseHash: string; status: string };
       expect(prop.status).toBe("pending");
 
-      const waitPromise = fetch(`${srv.url}/api/live/proposals/${prop.id}?wait=1&timeout=5000`).then((r) => r.json());
+      const waitPromise = fetch(`${srv.url}/api/slides/proposals/${prop.id}?wait=1&timeout=5000`).then((r) => r.json());
       await Bun.sleep(50);
 
       // 壊れた JSON の apply は 400 で弾き、ファイル無傷
-      const badApply = await fetch(`${srv.url}/api/live/apply`, {
+      const badApply = await fetch(`${srv.url}/api/slides/apply`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ file: p1, pointer: "/body/0", value: { type: "nope" }, baseHash: prop.baseHash }),
       });
@@ -178,14 +176,14 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       expect(statSync(p1).mode & 0o777).toBe(0o600);
 
       // テーマファイルへの apply は 403
-      const themeApply = await fetch(`${srv.url}/api/live/apply`, {
+      const themeApply = await fetch(`${srv.url}/api/slides/apply`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ file: theme, pointer: "", value: {}, baseHash: "sha256:00" }),
       });
       expect(themeApply.status).toBe(403);
 
       // 正常 Apply → ファイル書き戻し＋ロングポール解決
-      const okApply = await (await fetch(`${srv.url}/api/live/apply`, {
+      const okApply = await (await fetch(`${srv.url}/api/slides/apply`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           file: p1, pointer: "/body/0",
@@ -202,20 +200,30 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       expect(waited.acceptedVariantId).toBe("tbl");
 
       // 古い baseHash での再 apply は 409 Conflict
-      const stale = await fetch(`${srv.url}/api/live/apply`, {
+      const stale = await fetch(`${srv.url}/api/slides/apply`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ file: p1, pointer: "/body/0", value: { type: "text", text: "x" }, baseHash: prop.baseHash }),
       });
       expect(stale.status).toBe(409);
 
       // 7. Undo で元ファイルへ復元
-      const undo = await (await fetch(`${srv.url}/api/live/undo`, {
+      const undo = await (await fetch(`${srv.url}/api/slides/undo`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ undoId: okApply.undoId }),
       })).json() as { ok: boolean };
       expect(undo.ok).toBe(true);
       expect(readFileSync(p1, "utf8")).toBe(originalText);
       expect(statSync(p1).mode & 0o777).toBe(0o600);
+
+      // 8. 原稿を外で直すと、そのファイルを指す選択と案を外す（関係のないファイルの保存では外さない）
+      const watch = await liveEvents(`${srv.url}/`);
+      await fetch(`${srv.url}/api/slides/selection`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: p1, pointer: "/body/0", page: 1 }) });
+      await watch.next("state", (st) => st.selection?.pointer === "/body/0");
+      writeFileSync(join(dir, "notes.json"), "{}");
+      writeFileSync(p1, originalText.replace("Live 検証", "Live 検証（直した）"));
+      await watch.next("session", (ss) => JSON.stringify(ss.input.deck).includes("直した"));
+      expect((await (await fetch(`${srv.url}/api/slides/selection`)).json()).selection).toBeNull();
+      await watch.close();
     } finally { await srv.stop(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);
@@ -233,25 +241,154 @@ test("追加書体を使う提案の受信画像は比較時と同じ書体で�
     expect(fonts.some((f) => f.family === "Cascadia Mono")).toBe(true);
     const srv = await startServer(`
       import { main } from ${JSON.stringify(join(import.meta.dir, "../src/slides.ts"))};
-      await main(["live", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--copyright", "© Example"]);
+      await main(["live", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--feedback", "--copyright", "© Example"]);
     `);
     try {
-      const proposal = await (await fetch(`${srv.url}/api/live/proposals`, {
+      const proposal = await (await fetch(`${srv.url}/api/slides/proposals`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ target: "p01.json#/body/0", variants: candidates }),
       })).json() as { id: string };
       for (const item of [expected.variants[0]!, expected.original]) {
-        const sent = await fetch(`${srv.url}/api/live/feedback`, {
+        const sent = await fetch(`${srv.url}/api/slides/feedback`, {
           method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ proposalId: proposal.id, variantId: item.id, prompt: "書体確認" }),
         });
         expect(sent.status).toBe(200);
-        const receipt = await (await fetch(`${srv.url}/api/live/feedback`)).json() as { feedback: { id: string; image: string } };
+        const receipt = await (await fetch(`${srv.url}/api/feedback/next`)).json() as { feedback: { id: string; image: string } };
         expect(receipt.feedback.image).toBe(Buffer.from(await svgToPng(item.svg, fonts)).toString("base64"));
-        await fetch(`${srv.url}/api/live/feedback/${receipt.feedback.id}`, {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "completed" }),
+        await fetch(`${srv.url}/api/feedback/${receipt.feedback.id}`, {
+          method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "completed" }),
         });
       }
     } finally { await srv.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 60_000);
+
+test("live-poll の待ち切れは、同じコマンドをもう一度打つよう next で示す", async () => {
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => Response.json({ feedback: null }) });
+  try {
+    const url = `http://127.0.0.1:${server.port}/`, dir = join(tmpdir(), "kumu-live-timeout");
+    const r = await pollLiveFeedback(url, dir) as { type: string; next: string };
+    expect(r.type).toBe("timeout");
+    expect(r.next).toContain(`kumu live-poll ${url} --out ${dir}`);
+    expect(r.next).toContain("もう一度実行");
+  } finally { server.stop(true); }
+});
+
+test("--feedback なしの live は、Agent への指示の欄と受け取りを出さない（人が見るだけ）", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-noagent-"));
+  try {
+    const { deck } = writeDeck(dir);
+    const srv = await startServer(`
+      import { main } from ${JSON.stringify(join(import.meta.dir, "../src/slides.ts"))};
+      await main(["live", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--copyright", "© Example"]);
+    `);
+    try {
+      expect(await srv.waitLines(1)).toEqual([{ url: `${srv.url}/` }]);
+      expect((await firstSession(`${srv.url}/`)).feedback).toBe(false);
+      const post = await fetch(`${srv.url}/api/slides/feedback`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      expect(post.status).toBe(404);
+      expect((await post.json()).error).toContain("--feedback");
+      expect((await fetch(`${srv.url}/api/feedback/next`)).status).toBe(404);
+      // 案の比較と反映は、人だけでも使える
+      expect((await fetch(`${srv.url}/api/slides/selection`)).status).toBe(200);
+    } finally { await srv.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 20_000);
+
+test("next のコマンドは空白・引用符・シェルの記号を含む保存先を 1 つの引数で渡す", () => {
+  const url = "http://127.0.0.1:8080/", dir = "/tmp/deck feedback's $name `literal`", id = "123456abcdef";
+  const messages = [liveNext.start(url, dir), liveNext.feedback(url, dir, id, "image.png"), liveNext.timeout(url, dir), liveNext.ack(url, dir)];
+  for (const message of messages) {
+    const commands = message.match(/kumu live-poll .*?(?= を| で)/g)!;
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) {
+      const child = Bun.spawnSync(["sh", "-c", `kumu() { printf '%s\\n' "$@"; }; ${command}`], { stdout: "pipe", stderr: "pipe" });
+      expect(child.exitCode, child.stderr.toString()).toBe(0);
+      const args = child.stdout.toString().trimEnd().split("\n");
+      expect(args[args.indexOf("--out") + 1]).toBe(dir);
+    }
+  }
+});
+
+test("生成中の提案は公開直前に原稿を確かめ、選択がなくても保存・削除後の古い案を出さない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-pending-"));
+  try {
+    const { deck, p1 } = writeDeck(dir), original = readFileSync(p1, "utf8");
+    const deckText = readFileSync(deck, "utf8");
+    writeFileSync(join(dir, "p02.json"), original.replace("Live 検証", "二枚目"));
+    const twoPages = JSON.stringify({ ...JSON.parse(deckText), pages: ["p01.json", "p02.json"] });
+    writeFileSync(deck, twoPages);
+    // モックを別プロセスに閉じ込め、ほかの API テストの evaluateVariants を変えない
+    const child = Bun.spawn([process.execPath, "-e", `
+      import { mock } from "bun:test";
+      import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
+      import { Hono } from "hono";
+      const path = ${JSON.stringify(join(import.meta.dir, "../src/variants.ts"))};
+      const real = await import(path), evaluate = real.evaluateVariants;
+      let entered, release, gate;
+      mock.module(path, () => ({ ...real, evaluateVariants: async (...args) => {
+        const evaluated = await evaluate(...args);
+        entered(); await gate; return evaluated;
+      } }));
+      const { slidesLive } = await import(${JSON.stringify(join(import.meta.dir, "../src/live/server/slides.ts"))});
+      const file = ${JSON.stringify(p1)}, original = ${JSON.stringify(original)};
+      const deck = ${JSON.stringify(deck)}, deckText = ${JSON.stringify(twoPages)};
+      const changeDeck = (change) => writeFileSync(deck, JSON.stringify({ ...JSON.parse(deckText), pages: change === "remove" ? ["p02.json"] : ["p02.json", "p01.json"] }));
+      for (const selected of [false, true]) for (const change of ["save", "delete", "unrelated", "reorder", "remove", "restore", "beforeWatcher"]) {
+        writeFileSync(file, original);
+        writeFileSync(deck, deckText);
+        const live = slidesLive({ deckFile: ${JSON.stringify(deck)}, loadOpts: { copyright: "© Example" }, feedback: false });
+        const app = new Hono(); live.routes(app, { port: 1, rebuild: async () => {}, sendState() {} });
+        const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
+        if (selected) await send("selection", "PUT");
+        const started = new Promise(resolve => entered = resolve);
+        gate = new Promise(resolve => release = resolve);
+        const response = send("proposals", "POST");
+        await started;
+        if (change === "save") writeFileSync(file, original.replace("Live 検証", "保存後"));
+        if (change === "delete") unlinkSync(file);
+        if (["reorder", "remove", "restore", "beforeWatcher"].includes(change)) changeDeck(change);
+        if (change !== "beforeWatcher") live.onBuild();
+        if (change === "restore") { writeFileSync(deck, deckText); live.onBuild(); }
+        release();
+        const result = await (await response).json(), state = live.state();
+        if (result.status !== (change === "unrelated" ? "pending" : "discarded")) throw Error(JSON.stringify({ selected, change, result }));
+        if (change !== "unrelated" && (state.proposal || (change !== "beforeWatcher" && state.selection))) throw Error("古い選択・案が公開された");
+        if (state.building) throw Error("生成中の表示が残った");
+      }
+      // 公開済みの案と、案をまだ持たない選択にも同じ対応確認がかかる
+      for (const proposal of [false, true]) for (const change of ["reorder", "remove", "unrelated", "unrelated-invalid", "target-invalid"]) {
+        writeFileSync(file, original); writeFileSync(deck, deckText);
+        writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original);
+        const live = slidesLive({ deckFile: deck, loadOpts: { copyright: "© Example" }, feedback: false });
+        const app = new Hono(); live.routes(app, { port: 1, rebuild: async () => {}, sendState() {} });
+        const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
+        await send("selection", "PUT");
+        entered = () => {}; gate = Promise.resolve();
+        const made = proposal ? await (await send("proposals", "POST")).json() : null;
+        if (change === "reorder" || change === "remove") changeDeck(change);
+        if (change === "unrelated") writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original.replace("Live 検証", "無関係な本文の保存"));
+        if (change === "unrelated-invalid") writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, "{");
+        if (change === "target-invalid") writeFileSync(file, "{");
+        live.onBuild();
+        const state = live.state(), keep = change.startsWith("unrelated");
+        if (!!state.selection !== keep || !!state.proposal !== (keep && proposal)) throw Error(JSON.stringify({ proposal, change, state }));
+        if (change === "unrelated-invalid") {
+          writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original); live.onBuild();
+          if (!live.state().selection || (proposal && live.state().proposal?.id !== made.id)) throw Error("修復後に無関係な選択・案が消えた");
+          changeDeck("reorder"); live.onBuild();
+          if (live.state().selection || live.state().proposal) throw Error("失敗後の並べ替えを見逃した");
+        }
+        if (made) {
+          const result = await (await app.request("http://localhost/api/slides/proposals/" + made.id)).json();
+          if (result.status !== (keep && change !== "unrelated-invalid" ? "pending" : "discarded")) throw Error("案の待受が解決しない");
+        }
+      }
+      console.log("ok");
+    `], { cwd: join(import.meta.dir, "../../.."), stdout: "pipe", stderr: "pipe" });
+    const output = await new Response(child.stdout).text(), error = await new Response(child.stderr).text();
+    expect(await child.exited, error).toBe(0);
+    expect(output.trim()).toBe("ok");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);

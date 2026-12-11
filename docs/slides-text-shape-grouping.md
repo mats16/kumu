@@ -114,7 +114,7 @@ spec の部品の並び（`sp.out`、`resolved.json` の `els`）を Deck に流
   - 図形の種類の条件（`OUTLINE` は四角と角丸だけ）は残す。
   - 辺の指定・折れ線のエラーメッセージ（[spec/page.ts:1113](../packages/slides-core/src/spec/page.ts) 付近）から「中央寄せの」を外す。
   - spec のスキーマの説明（`SPEC_UNIT` の `route` など）に同じ条件があれば合わせる。
-- `svg.ts`・`local.ts`: 変えない見込み。透明の枠、入れ子のグループ、グループの中の文字は、今の角丸のカードですでに描いている。`svg.ts` を変えたときは `gen_viewer.ts` を回し直す。
+- `svg.ts`・`local.ts`: 変えない見込み。透明の枠、入れ子のグループ、グループの中の文字は、今の角丸のカードですでに描いている。`svg.ts` を変えたときは `tools/gen_web.ts` を回し直す。
 
 `alt`・`title`（棒グラフの棒）は文字のない図形 1 つの箱なので、今のまま背景に付ける。
 

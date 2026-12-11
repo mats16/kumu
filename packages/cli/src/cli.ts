@@ -2,13 +2,14 @@
 // kumu 統合 CLI。JSON の apiVersion とコマンドで Docs / Slides へ振り分ける。
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { PreviewStartOptions } from "./serve.ts";
+import type { PreviewStartOptions } from "./live/server/preview.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
-import { canOpenLive, liveInputs, pickInPage } from "./live-pick.ts";
+import { listen } from "./live/server/listen.ts";
+import { canOpenLive, liveInputs, pickInPage } from "./live/server/pick.ts";
 import { COMMANDS, askedHelp, main as slidesMain, parse } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
@@ -28,13 +29,13 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     if (!found.some(canOpenLive)) throw new KumuError("指定したオプションで開けるファイルがない。形式ごとのオプションを kumu live <ファイル> --help で確認して指定し直す");
     if (openable.length === 1) argv = ["live", resolve(openable[0]!.file), ...argv.slice(1)];
     else {
-      // 選んだら同じポートで本来の live を立てる。ブラウザーは選択画面のタブがそのまま読み直す。
-      let port = Number(a.flags.get("--port")?.at(-1) ?? 8080), open = !a.bools.has("--no-open"), error = "";
+      // 選んだら、同じサーバーのアプリを本来の live に差し替える。ブラウザーは選択画面のタブがそのまま読み直す。
+      const server = await listen(Number(a.flags.get("--port")?.at(-1) ?? 8080));
+      let open = !a.bools.has("--no-open"), error = "";
       for (;;) {
-        const picked = await pickInPage(found, process.cwd(), port, open, error);
-        port = picked.port;
+        const picked = await pickInPage(server, found, process.cwd(), open, error);
         open = false;
-        try { return await main(["live", resolve(picked.file), ...argv.slice(1), "--port", String(port), "--no-open"], client, { rejectInitialBuildError: true }); }
+        try { return await main(["live", resolve(picked.file), ...argv.slice(1)], client, { rejectInitialBuildError: true, server }); }
         catch (e) {
           // 起動前の設定エラーも同じタブへ返す。別の形式なら開ける場合があるので選び直せる。
           error = (e as Error).message;

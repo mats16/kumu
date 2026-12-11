@@ -48,8 +48,8 @@ function pipInstall(path: string): Install | undefined {
           try { return realpathSync(entry) === path; } catch { return false; }
         });
         if (!owns) continue;
-        // RECORD からは元の Python や --user・--prefix の指定を復元できない
-        return { via: "pip", hint: `venv の外に pip で入れた kumu（${recordPath}）なので、置き換えずに止めた。インストールに使った Python の絶対パスと、元の --user・--prefix・PYTHONUSERBASE などの設定を確認し、同じ保存先を指定して上げる: '<インストールに使った Python の絶対パス>' -m pip install --upgrade kumu` };
+        // --prefix は pip のアンインストール対象を絞らないため、所有範囲を確かめずに更新コマンドを示せない
+        return { via: "pip", hint: `venv の外に pip で入れた kumu（${recordPath}）なので、置き換えずに止めた。この RECORD を所有する Python と保存先を確認し、pip の更新・削除の対象がこの配布物だけになることを確かめるまで、pip で更新しない。--prefix の指定だけでは別の場所にある kumu が削除されることがあるため、更新コマンドは示せない` };
       }
     }
   }

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { installOf, newer, updateBinary } from "../src/update.ts";
@@ -71,8 +71,9 @@ test("venv の外の pip は、標準・カスタムの配置で RECORD の所�
       expect(install).not.toHaveProperty("command");
       const hint = (install as { hint: string }).hint;
       expect(hint).toContain("RECORD");
-      expect(hint).toContain("元の --user・--prefix・PYTHONUSERBASE");
-      expect(hint).toContain("'<インストールに使った Python の絶対パス>' -m pip install --upgrade kumu");
+      expect(hint).toContain("pip の更新・削除の対象がこの配布物だけ");
+      expect(hint).toContain("更新コマンドは示せない");
+      expect(hint).not.toContain("pip install");
       expect(readFileSync(exe, "utf8")).toBe("old");
     }
     const quoted = join(dir, 'comma,"base');
@@ -87,11 +88,10 @@ test("venv の外の pip は、標準・カスタムの配置で RECORD の所�
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-const pip = Bun.spawnSync(["python3", "-m", "pip", "--version"]).exitCode === 0;
-test.skipIf(!pip)("pip install --user の wheel は、案内に元の Python と保存先を補うと本体と記録をそろえて更新できる", () => {
+const pip = !!Bun.which("python3") && Bun.spawnSync(["python3", "-m", "pip", "--version"]).exitCode === 0;
+test.skipIf(!pip)("同じ Python に user と prefix の kumu があっても、所有範囲が分からない更新を案内せず両方の本体と記録を保つ", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "kumu-pip-user-")));
-  const target = `${process.platform}-${process.arch}`, base = join(dir, "userbase");
-  const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+  const target = `${process.platform}-${process.arch}`, base = join(dir, "userbase"), prefix = join(dir, "prefix");
   const python = Bun.spawnSync(["python3", "-c", "import sys; print(sys.executable)"], { stdout: "pipe" }).stdout.toString().trim();
   const run = (args: string[]) => Bun.spawnSync([python, ...args], { env, stdout: "pipe", stderr: "pipe" });
   const wheel = (v: string) => {
@@ -108,19 +108,32 @@ test.skipIf(!pip)("pip install --user の wheel は、案内に元の Python と
   };
   try {
     expect(run(["-m", "pip", "install", "--user", "--ignore-installed", "--no-deps", wheel("0.0.1")]).exitCode).toBe(0);
-    const exe = realpathSync(join(base, "bin/kumu"));
-    const install = installOf(true, exe, () => undefined);
-    expect(install.via).toBe("pip");
-    const command = (install as { hint: string }).hint.split(": ").at(-1)!;
-    const done = Bun.spawnSync(["sh", "-c", command
-      .replace("'<インストールに使った Python の絶対パス>'", quote(python))
-      .replace("install --upgrade kumu", `install --user --upgrade --no-deps ${quote(wheel("0.0.2-rc.1"))}`)], { env, stdout: "pipe", stderr: "pipe" });
-    expect(done.exitCode).toBe(0);
-    expect(Bun.spawnSync([exe, "--version"], { stdout: "pipe" }).stdout.toString().trim()).toBe("0.0.2-rc.1");
+    expect(run(["-m", "pip", "install", "--prefix", prefix, "--ignore-installed", "--no-deps", wheel("0.0.2-rc.1")]).exitCode).toBe(0);
+    const userSite = run(["-c", "import site; print(site.getusersitepackages())"]).stdout.toString().trim();
+    const prefixSite = run(["-c", "import sys,sysconfig; print(sysconfig.get_path('platlib',vars={'base':sys.argv[1],'platbase':sys.argv[1]}))", prefix]).stdout.toString().trim();
     const show = run(["-m", "pip", "show", "kumu"]);
     expect(show.exitCode).toBe(0);
-    expect(show.stdout.toString()).toContain("Version: 0.0.2rc1\n");
-    expect(show.stdout.toString()).toContain(`Location: ${base}/`);
+    expect(show.stdout.toString()).toContain(`Location: ${userSite}\n`);
+    expect(show.stdout.toString()).toContain("Version: 0.0.1\n");
+    for (const [root, site, info, version] of [
+      [base, userSite, "kumu-0.0.1.dist-info", "0.0.1"],
+      [prefix, prefixSite, "kumu-0.0.2rc1.dist-info", "0.0.2-rc.1"],
+    ]) {
+      const exe = realpathSync(join(root!, "bin/kumu")), record = join(site!, info!, "RECORD");
+      const files = [exe, record, join(site!, info!, "METADATA")];
+      const before = files.map((file) => readFileSync(file, "utf8"));
+      const install = installOf(true, exe, () => undefined);
+      expect(install.via).toBe("pip");
+      expect(install).not.toHaveProperty("command");
+      const hint = (install as { hint: string }).hint;
+      expect(hint).toContain(record);
+      expect(hint).toContain("--prefix の指定だけでは別の場所にある kumu が削除される");
+      expect(hint).not.toContain("pip install");
+      expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
+      expect(readdirSync(site!).filter((name) => /^kumu-.*\.dist-info$/.test(name))).toEqual([info!]);
+      expect(Bun.spawnSync([exe, "--version"], { stdout: "pipe" }).stdout.toString().trim()).toBe(version!);
+    }
+    expect(run(["-m", "pip", "show", "kumu"]).stdout.toString()).toBe(show.stdout.toString());
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 

@@ -138,7 +138,8 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
     try {
       writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "見出しの文",
         body: ["**取り込み**<br>1 日 1 回", "取り込み1 日 1 回", "（<br>補足）", "補足<br>、続き", "（ 補足）", "補足 、続き",
-          "取り込み ・ 集計", "データ (CSV) を取り込む", "`len(x)` を呼ぶ", "Python (3.12) と SQL", "データ（CSV）を取り込む", "Python (3.12)"].map((text) => ({ type: "text", text })) }));
+          "取り込み ・ 集計", "データ (CSV) を取り込む", "`len(x)` を呼ぶ", "Python (3.12) と SQL", "データ（CSV）を取り込む", "Python (3.12)",
+          "`parse(入力)` を呼ぶ", "api.parse(入力) を呼ぶ", "`parse(inner(入力))` を呼ぶ", "(補足)"].map((text) => ({ type: "text", text })) }));
       writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "例", pages: ["p.json"] }));
       const m = await loadDeck(join(dir, "deck.json"), OPTS);
       const es = locate(await lint(presentationOf(m), { copyright: "© Example" }), m.deck);
@@ -148,7 +149,8 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
       // 語の直後の括弧（呼び出し）と、和文に接しない括弧は数えない
       expect(es.filter((d) => d.rule === "text/halfwidth-paren").map((d) => [d.where, d.message])).toEqual([
         ["p.json.body[7]", "和文の中に半角の括弧「データ (CSV) を取り込む」。全角の（）にする"],
-        ["p.json.body[9]", "和文の中に半角の括弧「Python (3.12) と SQL」。全角の（）にする"]]);
+        ["p.json.body[9]", "和文の中に半角の括弧「Python (3.12) と SQL」。全角の（）にする"],
+        ["p.json.body[15]", "和文の中に半角の括弧「(補足)」。全角の（）にする"]]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

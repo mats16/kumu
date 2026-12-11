@@ -89,7 +89,7 @@ const TEXT_RULES = CORE_RULES.filter((r) => r.hard).map((r): [RuleId, RegExp] =>
 const WARN_RULES: [RuleId, RegExp][] = [...CORE_RULES.filter((r) => !r.hard).map((r): [RuleId, RegExp] => [`text/${r.id}` as RuleId, r.rx]),
   ["text/desu-masu", /(です|ます|でした|ました|ません|ください)(。|$|」)/u]];
 /** 和文に接するか和文を囲む半角の括弧。本文の `…` は等幅にならないので、語の直後の括弧（len(x) のような呼び出し）は数えない */
-const HALF_PAREN = new RegExp(`[${JA}、。]\\s*\\(|(?<![A-Za-z0-9_.])\\([^()]*\\)\\s*[${JA}、。]|\\([^()]*[${JA}][^()]*\\)`, "u");
+const HALF_PAREN = new RegExp(`[${JA}、。]\\s*\\(|(?<![A-Za-z0-9_.])\\((?:[^()]*\\)\\s*[${JA}、。]|[^()]*[${JA}][^()]*\\))`, "u");
 /** 表記の決まりの指摘の文: [何が問題か, 直し方]。引用（「…」）の前に「」を書かない */
 const SAY: Partial<Record<RuleId, [string, string]>> = {
   "text/emoji": ["絵文字がある", "言葉にするか、icon の部品を使う"],

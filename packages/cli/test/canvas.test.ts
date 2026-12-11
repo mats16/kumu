@@ -374,7 +374,10 @@ test("Canvas の live は --no-chat でチャット欄と指示の受け付け�
     expect(changed.error).toBe("");
     expect(changed.canvasRevision).not.toBe(first.canvasRevision);
     expect(changed.canvas.nodes.some((node) => node.id === "c")).toBe(true);
-  } finally { await stream?.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    try { await stream?.close(); }
+    finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+  }
 }, 30_000);
 
 test("Canvas の live は指示を受け付け、live-poll が画像付きで受け取り、--ack で完了にする", async () => {
@@ -442,7 +445,10 @@ test("Canvas は保存失敗後の再接続でも最後の図と版を送り、�
     while (recovered.error) recovered = await stream.next();
     expect(recovered.canvasRevision).toBe(first.canvasRevision);
     expect(recovered.error).toBe("");
-  } finally { await stream?.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    try { await stream?.close(); }
+    finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+  }
 }, 30_000);
 
 test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象を選び、チャット欄の指示と受信状況を画面に出す", async () => {

@@ -125,7 +125,7 @@ test.each(["schema", "lint", "requests", "render", "html", "live", "new", "plan"
   const previous = process.env.KUMU_COMPOSER;
   process.env.KUMU_COMPOSER = "./missing-composer.mjs";
   try {
-    await expect(main([cmd, ...(["render", "html", "compare"].includes(cmd) ? ["--out", "unused-out"] : [])])).rejects.toThrow("--composer ./missing-composer.mjs: ファイルがない");
+    await expect(main([cmd, ...(cmd === "live" ? ["unused-deck.json"] : []), ...(["render", "html", "compare"].includes(cmd) ? ["--out", "unused-out"] : [])])).rejects.toThrow("--composer ./missing-composer.mjs: ファイルがない");
   } finally {
     if (previous === undefined) delete process.env.KUMU_COMPOSER;
     else process.env.KUMU_COMPOSER = previous;

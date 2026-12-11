@@ -1,14 +1,49 @@
 #!/usr/bin/env node
 // kumu 統合 CLI。JSON の apiVersion とコマンドで Docs / Slides へ振り分ける。
 import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import type { PreviewStartOptions } from "./serve.ts";
 import { KumuError } from "@kumu/core/errors";
-import { isCanvas, main as canvasMain } from "./canvas.ts";
+import { nearKey } from "@kumu/core/schema";
+import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
-import { askedHelp, main as slidesMain, parse } from "./slides.ts";
+import { canOpenLive, liveInputs, pickInPage } from "./live-pick.ts";
+import { COMMANDS, askedHelp, main as slidesMain, parse } from "./slides.ts";
 
-export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient()): Promise<void> {
-  if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => x.endsWith(".json") && existsSync(x) && isCanvas(x))) return canvasMain(argv);
+export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
+  if (argv[0] === "live" && askedHelp(argv) === null && parse(argv).pos.length === 1) {
+    const a = parse(argv), allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
+    for (const key of [...a.flags.keys(), ...a.bools]) {
+      if (allowed.includes(key)) continue;
+      const near = nearKey(key, allowed);
+      throw new KumuError(`live に ${key} は使えない。${near ? `${near} のことなら、そう書く` : "使えるものは kumu live --help"}`);
+    }
+    const found = liveInputs(process.cwd()).map((candidate) => {
+      if (candidate.kind === "docs") return candidate;
+      const supported = candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
+      const incompatible = [...a.flags.keys(), ...a.bools].filter((key) => !supported.includes(key));
+      return incompatible.length ? { ...candidate, disabledReason: `${incompatible.join("・")} はこの形式では使えません` } : candidate;
+    }), openable = found.filter((c) => c.kind !== "docs");
+    if (!found.some(canOpenLive)) throw new KumuError("指定したオプションで開けるファイルがない。形式ごとのオプションを kumu live <ファイル> --help で確認して指定し直す");
+    if (openable.length === 1) argv = ["live", resolve(openable[0]!.file), ...argv.slice(1)];
+    else {
+      // 選んだら同じポートで本来の live を立てる。ブラウザーは選択画面のタブがそのまま読み直す。
+      let port = Number(a.flags.get("--port")?.at(-1) ?? 8080), open = !a.bools.has("--no-open"), error = "";
+      for (;;) {
+        const picked = await pickInPage(found, process.cwd(), port, open, error);
+        port = picked.port;
+        open = false;
+        try { return await main(["live", resolve(picked.file), ...argv.slice(1), "--port", String(port), "--no-open"], client, { rejectInitialBuildError: true }); }
+        catch (e) {
+          // 起動前の設定エラーも同じタブへ返す。別の形式なら開ける場合があるので選び直せる。
+          error = (e as Error).message;
+          console.error(error);
+        }
+      }
+    }
+  }
+  if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => x.endsWith(".json") && existsSync(x) && isCanvas(x))) return canvasMain(argv, start);
   if (argv[0] === "--version") return slidesMain(argv, client);
   if (askedHelp(argv) !== null) {
     const input = argv.find((x) => x.endsWith(".json") && existsSync(x));
@@ -36,7 +71,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   if (["themes", "export", "check"].includes(cmd ?? "") || (input && existsSync(input) && isDoc(input))) {
     process.exitCode = await docsMain(argv, client); return;
   }
-  await slidesMain(argv, client);
+  await slidesMain(argv, client, start);
 }
 
 if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)

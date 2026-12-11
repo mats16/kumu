@@ -25,6 +25,10 @@
     "@kumu/slides-render": "workspace:*",
     "@kumu/docs-core": "workspace:*",
     "@kumu/docs-google": "workspace:*",
-    "@kumu/canvas-core": "workspace:*"
+    "@kumu/canvas-core": "workspace:*",
+    "@kumu/ui": "workspace:*",
+    "hono": "4.13.23",
+    "@hono/node-server": "2.1.11",
+    "preact": "11.3.0"
   }
 }

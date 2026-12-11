@@ -11,6 +11,7 @@
      ["組む", "@kumu/slides-google", "SceneDeck を Slides API の要求にし、変わったページだけ組む。lint・compare も"],
      ["Google", "@kumu/google", "認証・429 の待ち直し・Drive"],
      ["文書", "@kumu/docs-core・docs-google", "Markdown を DocumentIR にし、Google Docs に組む"],
-     ["入口", "@kumu/cli", "kumu の CLI と npm の @mats16/kumu"]]}],
+     ["画面", "@kumu/ui", "live と variants の画面が共有する Preact の部品と CSS の変数"],
+     ["入口", "@kumu/cli", "kumu の CLI と npm の @mats16/kumu。live のサーバー（Hono）と画面"]]}],
  "source": "[AGENTS.md の Layout](https://github.com/mats16/kumu/blob/main/AGENTS.md)",
  "speakerNotes": "packages/cli/test/boundaries.test.ts がパッケージの依存の向きを確かめる。slides-render は slides-core に依存せず、共通の SceneDeck を core から読むので、ビューアーにコンパイラが入らない。文書のプレビューも paginateDocument で SceneDeck を作り、同じ slides-render で描く。"}

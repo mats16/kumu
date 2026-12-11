@@ -8,9 +8,9 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
-import { createSlidesLive } from "./live.ts";
+import { slidesLive } from "./live/server/slides.ts";
 import { pollLiveFeedback } from "./live-feedback.ts";
-import { servePreview, type PreviewStartOptions } from "./serve.ts";
+import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { installSkills } from "./skills.ts";
 import { update } from "./update.ts";
 import { applyManifestVariant, evaluateVariants, inspectTarget, parseCandidates, resolveTargetSpec, writeVariantOutput } from "./variants.ts";
@@ -29,7 +29,7 @@ import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
 import { compare, googleReference, readReference } from "@kumu/slides-google/compare";
 import { deckFonts as fontsFor, imageResolver } from "@kumu/slides-render/html";
-import { fixLines, htmlLoaded } from "@kumu/slides-google/html-deck";
+import { fixLines, htmlLoaded, loadedViewerInput } from "@kumu/slides-google/html-deck";
 import { createDeck } from "@kumu/slides-google/create";
 import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@kumu/slides-render/raster";
 import { lint, lintLedgerFile, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
@@ -85,11 +85,13 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     variants <deck.json> ([--target <場所>] [--candidates <JSON|->] --out <フォルダ> | --apply <manifest.json> --variant <ID>)
                                                  要素やページの複数案を並べて比べる単一 HTML と manifest.json を --out に書く（--candidates 省略時は組み込み変換で最大 3 案を生成、- は標準入力）。
                                                  --apply と --variant で選んだ案（original で元に戻す）を元の JSON に安全に書き戻す
-    live [deck.json] [--port 8080] [--no-open]   スライドの編集画面をブラウザーで開く（--no-open は URL を出すだけ）。JSON が変わったら描き直し、
+    live [deck.json] [--port 8080] [--no-open] [--feedback]   スライドの編集画面をブラウザーで開く（--no-open は URL を出すだけ）。JSON が変わったら描き直し、
                                                  左のページの一覧と中央のページで要素を選び、案の比較・ソースへの反映・Agent への指示ができる。
                                                  スライドショーはウィンドウ内で開始し、横のメニューから全画面で開始できる。canvas.json を渡すと Canvas の live になり、画面のチャット欄から指示を送る。
-                                                 ファイルを省くと今のフォルダの deck（slides/v1）か canvas（canvas/v1）を開き、複数あればブラウザーで選ぶ
-    live-poll <URL> (--out <フォルダ> | --ack <指示ID>)   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える
+                                                 ファイルを省くと今のフォルダの deck（slides/v1）か canvas（canvas/v1）を開き、複数あればブラウザーで選ぶ。
+                                                 --feedback は、画面の指示の欄（Agent に送信・コメント・手書き）と、live-poll での受け取りを有効にする（AI の Agent が起動するとき付ける）。
+                                                 終わらないコマンドなのでバックグラウンドで起動し、標準出力の JSON の next（次に打つ live-poll）に従う
+    live-poll <URL> (--out <フォルダ> | --ack <指示ID> [--out <フォルダ>])   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える。--out は次の受信にも使う。結果の next に次のコマンドがある
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
     new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
     plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）
@@ -113,13 +115,13 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
-  Canvas: apiVersion: canvas/v1 の canvas.json を渡すと Canvas のコマンドとして動く。live の --no-chat はチャット欄と指示の受け付けを出さず、表示と更新だけにする。kumu live canvas.json --help でコマンド一覧
+  Canvas: apiVersion: canvas/v1 の canvas.json を渡すと Canvas のコマンドとして動く。live の --feedback は、画面から AI の Agent への指示を受け付ける（チャット欄を出す）。kumu live canvas.json --help でコマンド一覧
   終了コード: 0 = 成功、1 = 点検（lint・doctor・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
-const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--no-chat", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
+const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
   "--copyright", "--company", "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
@@ -137,7 +139,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
-  live: ["--port", "--no-open", ...COMPILE],
+  live: ["--port", "--no-open", "--feedback", ...COMPILE],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: COMPILE,
@@ -193,7 +195,6 @@ function checkFlags(a: Args, cmd: string): void {
     // shortcut: 文書の CLI が --theme-file のままのため専用案内を出している. kumu-docs を --theme-dir にそろえたときに外す
     if (k === "--theme-file") throw new KumuError("スライドは --theme-dir にフォルダを渡す。1 ファイルだけなら deck.json の theme_file にパスを書く（--theme-file は文書 kumu-docs のオプション）");
     if (mine.includes(k)) continue;
-    if (k === "--no-chat") throw new KumuError("--no-chat は Canvas（apiVersion: canvas/v1）の live だけのオプション。スライドの live からは外す");
     const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));
     if (owners.length) throw new KumuError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
     const near = nearKey(k, [...mine]) ?? nearKey(k, [...OPTIONS]);
@@ -687,18 +688,20 @@ async function live(a: Args, start: PreviewStartOptions): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = loadOpts(a);
-  const liveHook = createSlidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsCacheDir(), today: today() });
-  return servePreview({
+  const feedback = a.bools.has("--feedback");
+  const live = slidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsCacheDir(), today: today(), feedback });
+  await servePreview({
     ...start,
+    kind: "slides",
+    feedback,
     file,
     port: Number(one(a, "--port") ?? 8080),
     open: !a.bools.has("--no-open"),
-    live: liveHook,
-    build: async (read) => {
-      const l = prepareDeck(file, opts, read);
-      // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
-      return htmlLoaded(l, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
-    },
+    routes: live.routes,
+    state: live.state,
+    onBuild: live.onBuild,
+    // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
+    build: async (read) => loadedViewerInput(prepareDeck(file, opts, read), { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true }),
   });
 }
 

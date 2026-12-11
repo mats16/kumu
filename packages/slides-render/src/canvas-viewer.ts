@@ -6,15 +6,27 @@ import { fontNeeds, fontSignature, loadWebFonts } from "./webfonts.ts";
 import { canvasPng } from "./canvas-export.ts";
 export { renderCanvasToSvg } from "./scene-svg.ts";
 export type { CanvasScene } from "@kumu/core/canvas";
+/** 見せる Canvas のデータ。`kumu html canvas.json` の index.html が埋め込む JSON と、`kumu live` が送るものと同じ形 */
+export type CanvasInput = {
+  canvas: CanvasScene;
+  /** 画像の参照 → data: URL か https: URL */
+  images?: Record<string, string>;
+  /** 組んだ図と画像の版（`kumu live` が指示に添えて、表示中の図を確かめる） */
+  revision?: string;
+};
 export type CanvasViewer = {
-  update(canvas: CanvasScene): string[];
+  update(input: CanvasInput): string[];
   fit(): void;
   destroy(): void;
   readonly viewport: { x: number; y: number; scale: number };
   readonly ready: Promise<Record<string, string>>;
   readonly warnings: readonly string[];
 };
-export function mountCanvasViewer(el: HTMLElement, initial: CanvasScene, options: RendererOptions = {}): CanvasViewer {
+/** options.resolveImage は input.images にない画像だけに使う */
+export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererOptions: RendererOptions = {}): CanvasViewer {
+  const initial = input.canvas;
+  let images = input.images ?? {};
+  const options: RendererOptions = { ...rendererOptions, resolveImage: (u) => images[u] ?? rendererOptions.resolveImage?.(u) ?? null };
   const root = document.createElement("div");
   Object.assign(root.style, { position: "relative", width: "100%", height: "100%", overflow: "hidden", touchAction: "none", userSelect: "none", webkitUserSelect: "none", backgroundColor: `#${initial.background.hex}`, backgroundImage: "radial-gradient(circle, #d3d8da 0.8px, transparent 0.8px)", fontFamily: "system-ui, sans-serif", color: "#263842" });
   root.tabIndex = 0; root.setAttribute("aria-label", initial.title);
@@ -178,5 +190,5 @@ export function mountCanvasViewer(el: HTMLElement, initial: CanvasScene, options
   const resize = new ResizeObserver(() => { if (!touched) fit(); }); resize.observe(root);
   update(initial);
   const ready = loadWebFonts(fontNeeds(canvasResources(initial)), options.webFonts).then((reasons) => { if (!destroyed && !touched) fit(); return reasons; });
-  return { update, fit: () => { touched = false; fit(); }, get viewport() { return { x, y, scale }; }, ready, get warnings() { return lastWarnings; }, destroy() { destroyed = true; abort.abort(); resize.disconnect(); root.remove(); } };
+  return { update: (next) => { images = next.images ?? {}; return update(next.canvas); }, fit: () => { touched = false; fit(); }, get viewport() { return { x, y, scale }; }, ready, get warnings() { return lastWarnings; }, destroy() { destroyed = true; abort.abort(); resize.disconnect(); root.remove(); } };
 }

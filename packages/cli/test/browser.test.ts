@@ -400,7 +400,7 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
     root.style.height = "540px";
     let seen = (_: string[]) => {}, hint = "";
     const found = new Promise<string[]>((r) => { seen = r; });
-    const viewer = od.mountViewer(root, c1.scene as SceneDeck, { renderer, diagnostics: c1.diagnostics, onDiagnostics: (_p, ds) => { hint = ds.find((d) => d.rule === "layout/font-missing")?.message ?? ""; seen(ds.map((d) => d.rule)); } });
+    const viewer = od.mountViewer(root, { deck: c1.scene as SceneDeck, diagnostics: c1.diagnostics }, { renderer, onDiagnostics: (_p, ds) => { hint = ds.find((d) => d.rule === "layout/font-missing")?.message ?? ""; seen(ds.map((d) => d.rule)); } });
     const draft = root.querySelector<SVGSVGElement>("svg[data-kumu-id]")!;
     check(draft.style.visibility === "hidden", "書体がそろうまではページを見せない");
     const ds = await found;
@@ -415,7 +415,7 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
     check(svg.querySelector('[data-kumu-path="/0/body/0"]')?.textContent?.includes("危ない"), "要素から元の JSON の場所に戻れる");
 
     const c2 = await od.compileDeck(deck("直した"), opts);
-    viewer.update(c2.scene!, c2.diagnostics);
+    viewer.update({ deck: c2.scene!, diagnostics: c2.diagnostics });
     check(root.querySelector("svg[data-kumu-id]") === svg, "見ているページが変わらなければ SVG を差し替えない");
     viewer.next();
     check(root.querySelector('svg[data-kumu-id="p2"] [data-kumu-path="/1/body/0"]')?.textContent?.includes("直した"), "直したページを描く");

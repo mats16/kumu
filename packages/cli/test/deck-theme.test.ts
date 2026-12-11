@@ -8,6 +8,7 @@ import { fixLines } from "@kumu/slides-google/html-deck";
 import { pagesOf } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
 import { main } from "../src/cli.ts";
+import { liveEvents } from "./live-server.ts";
 
 const ROOT = join(import.meta.dir, "../../.."), fonts = join(ROOT, "tmp/fonts");
 const dir = mkdtempSync(join(tmpdir(), "kumu-deck-theme-"));
@@ -185,20 +186,15 @@ for (const source of ["path", "directory"] as const) test(`live は ${source} �
         url = /http:\/\/127\.0\.0\.1:\d+\//.exec(log)?.[0] ?? "";
       }
     } finally { reader.releaseLock(); }
-    const wait = async (text: string) => {
-      const until = Date.now() + 10_000;
-      do {
-        const r = await fetch(url), html = await r.text();
-        if (r.ok && html.includes(text)) return;
-        await Bun.sleep(40);
-      } while (Date.now() < until);
-      throw new Error(`再描画されない: ${text.slice(0, 100)}`);
-    };
+    // 画面が受け取る今の表示（session）に届くのを待つ。画像は同じ参照のまま中身が替わる
+    const events = await liveEvents(url);
+    const wait = (text: string) => events.next("session", (s) => !s.error && JSON.stringify(s.input).includes(text));
     await wait("initial-theme");
     write(themeFile, theme("updated-theme"));
     await wait("updated-theme");
     const nextImage = readFileSync(join(ROOT, "fixtures/parity/img/tall.png"));
     writeFileSync(imageFile, nextImage);
     await wait(nextImage.toString("base64"));
+    await events.close();
   } finally { child.kill(); await child.exited; }
 }, 25_000);

@@ -1,0 +1,8 @@
+/* スライドの live と kumu variants が共有する見た目 */
+.live-brand { font-size: 10px; color: var(--kumu-brand); letter-spacing: 1.6px; font-weight: 700; white-space: nowrap; }
+.live-page { position: relative; display: block; background: #fff; overflow: hidden; }
+.live-sub { font-size: 11px; color: #8d918c; }
+.live-rejected { padding: 8px 10px; border-radius: 8px; background: #2a1b1b; border: 1px solid #7f1d1d; font-size: 11px; color: #fecaca; }
+.live-rejected strong { color: var(--kumu-error-ink); }
+.live-pre { max-height: 200px; overflow: auto; background: #17191b; border-radius: 6px; padding: 8px; margin: 0; font-size: 11px; white-space: pre-wrap; }
+.live-json { color: #93c5fd; }

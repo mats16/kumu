@@ -10,19 +10,29 @@ export type { RenderedPage, Renderer, RendererOptions, ResolveIcon, ResolveImage
 export type { SceneDeck, SceneDiagnostic, SceneSuppressedDiagnostic };
 export type Diagnostic = SceneDiagnostic;
 
-export type ViewerOptions = {
-  renderer?: Renderer;
-  start?: number;
+/** 見せるデッキのデータ。`kumu html` の index.html が埋め込む JSON と、`kumu live` が送るものと同じ形 */
+export type ViewerInput = {
+  deck: SceneDeck;
+  /** 画像の参照 → data: URL か https: URL（`kumu html` と同じ）。ない画像は描かずに警告にする */
+  images?: Record<string, string>;
   diagnostics?: SceneDiagnostic[];
   suppressed?: SceneSuppressedDiagnostic[];
+  /** false なら Google Fonts に繋がず、ページの @font-face だけを使う（`kumu html` は書体を埋め込むので false） */
+  webFonts?: boolean;
+};
+
+export type ViewerOptions = {
+  /** 渡すと images・webFonts の代わりにこれで描く（画像が変わっても作り直さない） */
+  renderer?: Renderer;
+  start?: number;
   onDiagnostics?: (page: number, ds: SceneDiagnostic[]) => void;
   onPage?: (index: number, count: number) => void;
 };
 
 export type Viewer = {
   show(i: number): void; next(): void; prev(): void;
-  /** 直したデッキを描き直す（中身の変わらない SVG は差し替えない）。diagnostics・suppressed を渡せば、点検の欄も替える */
-  update(deck: SceneDeck, diagnostics?: SceneDiagnostic[], suppressed?: SceneSuppressedDiagnostic[]): void;
+  /** 直したデッキを描き直す（中身の変わらない SVG は差し替えない）。点検の欄も替える。画像が変われば描く部品を作り直す */
+  update(input: ViewerInput): void;
   readonly page: number; destroy(): void;
 };
 
@@ -35,14 +45,16 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: Partial<CSSStyle
   return e;
 }
 
-/** root の中にビューアーを作る。renderer を省くと createRenderer() で描く（書体はページの @font-face か、なければ Google Fonts から取る）。diagnostics は lint の結果（CLI と同じデータ）。
+/** root の中にビューアーを作る。renderer を省くと input の images・webFonts で createRenderer() を作って描く（書体はページの @font-face か、なければ Google Fonts から取る）。diagnostics は lint の結果（CLI と同じデータ）。
  * 書体がそろうまではページを見せない（代わりの書体の幅で行を決めない）。書体があとから届いたら描き直す。
  * onDiagnostics は、ページを見せて書体を読み終えたあとに、そのページを描いて分かった指摘（layout/render-warning・layout/font-missing・layout/width-drift）を受け取る。
  * onPage は、見せるページ（page と同じ 0 からの番号）か全ページ数が変わるたびに受け取る（開いたとき、操作・show・#p12・update のあと。count 0 は空のデッキ） */
-export function mountViewer(root: HTMLElement, deck: SceneDeck, o: ViewerOptions = {}): Viewer {
-  assertSceneFormat(deck);
-  let cur = deck, page = 0, notesOpen = false, checksOpen = false, diagnostics = o.diagnostics ?? [], suppressed = o.suppressed ?? [];
-  const renderer = o.renderer ?? createRenderer();
+export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOptions = {}): Viewer {
+  assertSceneFormat(input.deck);
+  let cur = input.deck, page = 0, notesOpen = false, checksOpen = false, diagnostics = input.diagnostics ?? [], suppressed = input.suppressed ?? [], drawn = input;
+  // renderer のキャッシュのキーは画像の中身を含まないので、画像が替われば作り直す（同じ参照のまま中身だけ替わると古い SVG が返る）
+  const own = (i: ViewerInput): Renderer => createRenderer({ resolveImage: (u) => i.images?.[u] ?? null, ...(i.webFonts === undefined ? {} : { webFonts: i.webFonts }) });
+  let renderer = o.renderer ?? own(input);
   let fonts = renderer.ready(cur).catch((): Record<string, string> => ({}));
 
   Object.assign(root.style, { display: "flex", flexDirection: "column", background: "#202124", color: "#e8eaed", font: "13px system-ui, sans-serif", height: "100%", outline: "none" });
@@ -485,10 +497,20 @@ export function mountViewer(root: HTMLElement, deck: SceneDeck, o: ViewerOptions
   root.focus();
   return {
     show: (i) => show(i), next: () => show(page + 1), prev: () => show(page - 1),
-    update(d, ds, sp) { assertSceneFormat(d); dropPeek(); generation++; settled = false; cur = d; if (ds) diagnostics = ds; if (sp) suppressed = sp; fonts = renderer.ready(d).catch(() => ({})); show(page, true); }, // ライブの更新で変わったデッキを描き直す（増えた字の書体も取る）
+    update(next) { // ライブの更新で変わったデッキを描き直す（増えた字の書体も取る）
+      assertSceneFormat(next.deck); dropPeek(); generation++; settled = false;
+      if (!o.renderer && (next.webFonts !== drawn.webFonts || !sameImages(next.images, drawn.images))) renderer = own(next);
+      drawn = next; cur = next.deck; diagnostics = next.diagnostics ?? []; suppressed = next.suppressed ?? [];
+      fonts = renderer.ready(cur).catch(() => ({})); show(page, true);
+    },
     get page() { return page; },
     destroy() { stopTurn(); generation++; document.fonts.removeEventListener("loadingdone", onFonts); root.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onOutside); document.removeEventListener("pointerdown", press, true); document.removeEventListener("pointerup", release); document.removeEventListener("pointercancel", release); window.removeEventListener("hashchange", onHash); root.replaceChildren(); },
   };
 }
 
-export { mountCanvasViewer, renderCanvasToSvg, type CanvasViewer, type CanvasScene } from "./canvas-viewer.ts";
+function sameImages(a: Record<string, string> = {}, b: Record<string, string> = {}): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+}
+
+export { mountCanvasViewer, renderCanvasToSvg, type CanvasInput, type CanvasViewer, type CanvasScene } from "./canvas-viewer.ts";

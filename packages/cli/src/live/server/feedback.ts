@@ -1,0 +1,53 @@
+// ブラウザーの指示を Agent が受け取るまで保つ。スライドと Canvas の live が共有し、live-poll は id と image だけを前提にする。
+import { randomBytes } from "node:crypto";
+import { Hono } from "hono";
+import { KumuError } from "@kumu/core/errors";
+import { jsonBody } from "./app.ts";
+
+export type FeedbackStatus = "queued" | "received" | "completed";
+
+export function createFeedbackQueue<T extends { id: string; status: FeedbackStatus }, S>(summary: (item: T) => S, changed: () => void) {
+  const items = new Map<string, T>();
+  const waiters = new Set<() => void>();
+  const next = () => [...items.values()].find((f) => f.status !== "completed");
+  return {
+    summaries: (): S[] => [...items.values()].map(summary),
+    newId: () => randomBytes(6).toString("hex"),
+    checkRoom(): void {
+      if ([...items.values()].filter((f) => f.status !== "completed").length >= 20) throw new KumuError("未処理の指示が 20 件ある。Agent が処理してから送り直す");
+    },
+    add(entry: T): S {
+      for (const [key, value] of items) if (value.status === "completed") items.delete(key);
+      items.set(entry.id, entry);
+      for (const wake of waiters) wake();
+      changed();
+      return summary(entry);
+    },
+    /** GET /api/feedback/next（wait=1 で最大 50 秒待つ）と、GET・PATCH /api/feedback/:id */
+    routes: new Hono()
+      .get("/next", async (c) => {
+        if (!next() && c.req.query("wait") === "1") {
+          const signal = c.req.raw.signal;
+          await new Promise<void>((done) => {
+            const finish = () => { clearTimeout(timer); waiters.delete(finish); signal.removeEventListener("abort", finish); done(); };
+            const timer = setTimeout(finish, 50_000);
+            waiters.add(finish);
+            signal.addEventListener("abort", finish);
+          });
+        }
+        return c.json({ feedback: next() ?? null });
+      })
+      .get("/:id{[a-f0-9]{12}}", (c) => {
+        const entry = items.get(c.req.param("id"));
+        return entry ? c.json(summary(entry) as object) : c.json({ error: "指示が見つからない。受信した id を確かめる" }, 404);
+      })
+      .patch("/:id{[a-f0-9]{12}}", jsonBody, (c) => {
+        const entry = items.get(c.req.param("id")), body = c.req.valid("json");
+        if (!entry) return c.json({ error: "指示が見つからない。受信した id を確かめる" }, 404);
+        if (body.status !== "received" && body.status !== "completed") throw new KumuError("status は received か completed にする");
+        if (entry.status !== "completed") entry.status = body.status;
+        changed();
+        return c.json(summary(entry) as object);
+      }),
+  };
+}

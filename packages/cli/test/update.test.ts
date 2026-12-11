@@ -63,6 +63,7 @@ test("venv の外の pip は、標準・カスタムの配置で RECORD の所�
       ["home/custom-prefix", "lib64/python3.13t/site-packages"],
       ["pypy-prefix", "lib/pypy3.10/site-packages"],
       ["other-prefix", "lib/other-python/site-packages"],
+      ["debian-prefix/local", "lib/python3.14/dist-packages"],
     ]) {
       const exe = put(join(dir, prefix!), lib!);
       mkdirSync(join(dirname(dirname(exe)), "lib/python3.11/site-packages"), { recursive: true });
@@ -109,18 +110,32 @@ test.skipIf(!pip)("同じ Python に user と prefix の kumu があっても、
   try {
     expect(run(["-m", "pip", "install", "--user", "--ignore-installed", "--no-deps", wheel("0.0.1")]).exitCode).toBe(0);
     expect(run(["-m", "pip", "install", "--prefix", prefix, "--ignore-installed", "--no-deps", wheel("0.0.2-rc.1")]).exitCode).toBe(0);
-    const userSite = run(["-c", "import site; print(site.getusersitepackages())"]).stdout.toString().trim();
-    const prefixSite = run(["-c", "import sys,sysconfig; print(sysconfig.get_path('platlib',vars={'base':sys.argv[1],'platbase':sys.argv[1]}))", prefix]).stdout.toString().trim();
+    const paths = run(["-c", `
+import csv, json, sys
+from pathlib import Path
+locations = []
+for root in sys.argv[1:]:
+    records = list(Path(root).rglob("kumu-*.dist-info/RECORD"))
+    assert len(records) == 1, records
+    record = records[0]
+    with record.open(newline="") as source:
+        executables = [(record.parent.parent / row[0]).resolve() for row in csv.reader(source) if Path(row[0]).name == "kumu"]
+    assert len(executables) == 1, executables
+    locations.append({"record": str(record), "exe": str(executables[0])})
+print(json.dumps(locations))
+`, base, prefix]);
+    expect(paths.exitCode).toBe(0);
+    const locations: { record: string; exe: string }[] = JSON.parse(paths.stdout.toString());
+    expect(locations).toHaveLength(2);
+    const userSite = dirname(dirname(locations[0]!.record));
     const show = run(["-m", "pip", "show", "kumu"]);
     expect(show.exitCode).toBe(0);
     expect(show.stdout.toString()).toContain(`Location: ${userSite}\n`);
     expect(show.stdout.toString()).toContain("Version: 0.0.1\n");
-    for (const [root, site, info, version] of [
-      [base, userSite, "kumu-0.0.1.dist-info", "0.0.1"],
-      [prefix, prefixSite, "kumu-0.0.2rc1.dist-info", "0.0.2-rc.1"],
-    ]) {
-      const exe = realpathSync(join(root!, "bin/kumu")), record = join(site!, info!, "RECORD");
-      const files = [exe, record, join(site!, info!, "METADATA")];
+    for (const [index, { exe, record }] of locations.entries()) {
+      const site = dirname(dirname(record)), info = basename(dirname(record));
+      const version = index === 0 ? "0.0.1" : "0.0.2-rc.1";
+      const files = [exe, record, join(site, info, "METADATA")];
       const before = files.map((file) => readFileSync(file, "utf8"));
       const install = installOf(true, exe, () => undefined);
       expect(install.via).toBe("pip");
@@ -130,8 +145,8 @@ test.skipIf(!pip)("同じ Python に user と prefix の kumu があっても、
       expect(hint).toContain("--prefix の指定だけでは別の場所にある kumu が削除される");
       expect(hint).not.toContain("pip install");
       expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
-      expect(readdirSync(site!).filter((name) => /^kumu-.*\.dist-info$/.test(name))).toEqual([info!]);
-      expect(Bun.spawnSync([exe, "--version"], { stdout: "pipe" }).stdout.toString().trim()).toBe(version!);
+      expect(readdirSync(site).filter((name) => /^kumu-.*\.dist-info$/.test(name))).toEqual([info]);
+      expect(Bun.spawnSync([exe, "--version"], { stdout: "pipe" }).stdout.toString().trim()).toBe(version);
     }
     expect(run(["-m", "pip", "show", "kumu"]).stdout.toString()).toBe(show.stdout.toString());
   } finally { rmSync(dir, { recursive: true, force: true }); }

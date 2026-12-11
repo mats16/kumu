@@ -7,7 +7,7 @@ import { KumuError } from "@kumu/core/errors";
 import { openInOs } from "./serve.ts";
 import { checkLocalGuard, liveErrorStatus } from "./live.ts";
 
-export type LiveCandidate = { file: string; kind: "slides" | "canvas" | "docs"; title: string; detail: string };
+export type LiveCandidate = { file: string; kind: "slides" | "canvas" | "docs"; title: string; detail: string; disabledReason?: string };
 
 /** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。docs は一覧に見せるだけで、live では開けない。 */
 export function liveInputs(dir: string): LiveCandidate[] {
@@ -36,11 +36,11 @@ const esc = (t: string) => t.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt
 
 export function pickPage(candidates: LiveCandidate[], dir: string, error = ""): string {
   const cards = candidates.map((c, i) => {
-    const off = c.kind === "docs";
+    const reason = c.disabledReason ?? (c.kind === "docs" ? "live 未対応" : ""), off = Boolean(reason);
     return `<button class="card ${c.kind}" name="i" value="${i}"${off ? ' disabled aria-disabled="true"' : ""}>
 <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[c.kind]}</svg></span>
-<span class="body"><span class="title">${esc(c.title || c.file)}</span><span class="meta"><span class="file">${esc(c.file)}</span>${c.detail ? `<span>${esc(c.detail)}</span>` : ""}</span></span>
-<span class="badge">${off ? "live 未対応" : LABEL[c.kind]}</span></button>`;
+<span class="body"><span class="title">${esc(c.title || c.file)}</span><span class="meta"><span class="file">${esc(c.file)}</span>${c.detail ? `<span>${esc(c.detail)}</span>` : ""}</span>${c.disabledReason ? `<span class="reason">${esc(c.disabledReason)}</span>` : ""}</span>
+<span class="badge">${off ? (c.kind === "docs" ? "live 未対応" : "選択不可") : LABEL[c.kind]}</span></button>`;
   }).join("\n");
   return `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kumu live — 開くファイルを選ぶ</title>
 <style>
@@ -63,6 +63,7 @@ form{display:flex;flex-direction:column;gap:12px}
 .icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.title{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--sub);font-size:13px}.file{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.reason{color:var(--sub);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .badge{flex:none;display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
 .card.loading{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent);cursor:progress;opacity:1}
@@ -103,7 +104,7 @@ export function pickInPage(candidates: LiveCandidate[], dir: string, port: numbe
         let body = "";
         req.on("data", (d) => { body += d; }).on("end", () => {
           const chosen = candidates[Number(new URLSearchParams(body).get("i") ?? "x")];
-          if (!chosen || chosen.kind === "docs") { res.writeHead(400).end(); return; }
+          if (!chosen || chosen.kind === "docs" || chosen.disabledReason) { res.writeHead(400).end(); return; }
           picked = true;
           res.writeHead(204, { connection: "close" }).end(() => {
             server.close(() => done({ ...chosen, port: bound }));

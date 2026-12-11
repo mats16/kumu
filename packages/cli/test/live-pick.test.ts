@@ -71,16 +71,23 @@ test("ファイルなしの live も使えないオプションは選択前に�
   await expect(main(["live", "--out", "/tmp"])).rejects.toThrow("live に --out は使えない");
 });
 
-test("選んだスライドと Canvas の起動に失敗しても、同じ URL でエラーを表示して選び直せる", async () => {
-  const dir = folder({ "deck.json": deck, "canvas.json": canvas });
-  const child = Bun.spawn([process.execPath, resolve("packages/cli/src/cli.ts"), "live", "--composer", "./missing.ts", "--no-open", "--port", "0"], { cwd: dir, stdout: "ignore", stderr: "pipe" });
+async function startLive(dir: string, ...flags: string[]) {
+  const child = Bun.spawn([process.execPath, resolve("packages/cli/src/cli.ts"), "live", ...flags, "--no-open", "--port", "0"], { cwd: dir, stdout: "ignore", stderr: "pipe" });
   let stderr = "";
   const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
   const urls = () => [...stderr.matchAll(/http:\/\/127\.0\.0\.1:\d+\//g)].map((m) => m[0]);
   const waitFor = async (count: number) => {
-    for (let i = 0; i < 200; i++) { if (urls().length >= count) return; await Bun.sleep(10); }
+    for (let i = 0; i < 600; i++) { if (urls().length >= count) return; await Bun.sleep(10); }
     throw new Error("選択ページが再開しない: " + stderr);
   };
+  const stop = async () => { child.kill(); await child.exited; await log; };
+  try { await waitFor(1); } catch (e) { await stop(); throw e; }
+  return { urls, waitFor, stop };
+}
+
+test("選んだスライドと Canvas の起動に失敗しても、同じ URL でエラーを表示して選び直せる", async () => {
+  const dir = folder({ "deck.json": deck, "canvas.json": canvas });
+  const { urls, waitFor, stop } = await startLive(dir, "--composer", "./missing.ts");
   try {
     await waitFor(1);
     const url = urls()[0]!;
@@ -95,7 +102,7 @@ test("選んだスライドと Canvas の起動に失敗しても、同じ URL �
       expect(html).toContain('value="0"');
       expect(html).toContain('value="1"');
     }
-  } finally { child.kill(); await child.exited; await log; }
+  } finally { await stop(); }
 }, 10_000);
 
 
@@ -118,3 +125,71 @@ test("Windows でもフォルダ名の記号をシェルで解釈せず、その
   expect(calls.map((call) => call.args)).toEqual([["C:\\work\\R&D"], ["http://127.0.0.1:8080/"]]);
   expect(calls.every((call) => !call.options.shell)).toBe(true);
 });
+
+
+const validCanvas = { apiVersion: "canvas/v1", kind: "canvas", name: "正常な図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "表示できた" }], edges: [] };
+
+test("最初の描画に失敗した deck と Canvas から同じ URL の選択画面に戻り、正常なファイルを開ける", async () => {
+  const dir = folder({ "a-deck.json": deck, "b-broken.json": canvas, "c-good.json": validCanvas });
+  const { urls, waitFor, stop } = await startLive(dir);
+  try {
+    const url = urls()[0]!;
+    for (const index of [0, 1]) {
+      expect((await fetch(url + "pick", { method: "POST", body: `i=${index}` })).status).toBe(204);
+      await waitFor(index + 2);
+      const response = await fetch(url);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('role="alert"');
+      expect(urls().at(-1)).toBe(url);
+    }
+    expect((await fetch(url + "pick", { method: "POST", body: "i=2" })).status).toBe(204);
+    await waitFor(4);
+    expect(urls().at(-1)).toBe(url);
+    expect(await (await fetch(url)).text()).toContain("表示できた");
+  } finally { await stop(); }
+}, 30_000);
+
+test("明示したファイルは最初の描画に失敗しても監視を続け、保存すると表示を回復する", async () => {
+  const dir = folder({ "canvas.json": canvas });
+  const { urls, stop } = await startLive(dir, "canvas.json");
+  try {
+    const url = urls()[0]!;
+    expect((await fetch(url)).status).toBe(500);
+    writeFileSync(join(dir, "canvas.json"), JSON.stringify(validCanvas));
+    let html = "";
+    for (let i = 0; i < 300; i++) {
+      const response = await fetch(url); html = await response.text();
+      if (response.ok && html.includes("表示できた")) break;
+      await Bun.sleep(25);
+    }
+    expect(html).toContain("表示できた");
+  } finally { await stop(); }
+}, 30_000);
+
+test("形式に使えないオプションを渡したカードは押せず、直接の POST でも選べない", async () => {
+  const dir = folder({ "a-deck.json": deck, "b-canvas.json": validCanvas });
+  const { urls, waitFor, stop } = await startLive(dir, "--no-chat");
+  try {
+    const url = urls()[0]!;
+    const html = await (await fetch(url)).text();
+    expect(html).toContain("--no-chat はこの形式では使えません");
+    expect(html).toMatch(/value="0" disabled/);
+    expect((await fetch(url + "pick", { method: "POST", body: "i=0" })).status).toBe(400);
+    expect((await fetch(url + "pick", { method: "POST", body: "i=1" })).status).toBe(204);
+    await waitFor(2);
+    expect(await (await fetch(url)).text()).toContain("表示できた");
+  } finally { await stop(); }
+}, 30_000);
+
+test.each([false, true])("-- で始まる発見ファイルも引数と取り違えずに開く（選択画面 %s）", async (picker) => {
+  const dir = folder({ "--draft.json": validCanvas, ...(picker ? { "deck.json": deck } : {}) });
+  const { urls, waitFor, stop } = await startLive(dir);
+  try {
+    const url = urls()[0]!;
+    if (picker) {
+      expect((await fetch(url + "pick", { method: "POST", body: "i=0" })).status).toBe(204);
+      await waitFor(2);
+    }
+    expect(await (await fetch(url)).text()).toContain("表示できた");
+  } finally { await stop(); }
+}, 30_000);

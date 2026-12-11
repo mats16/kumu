@@ -19,7 +19,9 @@ export type ServeLiveHook = {
   onBuild?(error: string): void;
 };
 
-export async function servePreview(options: { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string>; update?: (error: string) => unknown; live?: ServeLiveHook }): Promise<void> {
+export type PreviewStartOptions = { rejectInitialBuildError?: boolean };
+
+export async function servePreview(options: PreviewStartOptions & { file: string; port?: number; open?: boolean; build: (read: Set<string>) => Promise<string>; update?: (error: string) => unknown; live?: ServeLiveHook }): Promise<void> {
   const port = options.port ?? 8080;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
   const file = resolve(options.file), root = dirname(file);
@@ -84,8 +86,15 @@ export async function servePreview(options: { file: string; port?: number; open?
     updatePayload = options.update?.(error);
     for (const c of clients) c.write(options.update ? `event: canvas\ndata: ${JSON.stringify(updatePayload)}\n\n` : "data: reload\n\n");
   });
-  look(root, true);
-  await make();
+  try {
+    look(root, true);
+    await make();
+    if (options.rejectInitialBuildError && error) throw new KumuError(error);
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    for (const { watcher } of watching.values()) watcher.close();
+    throw e;
+  }
   let actualPort = port;
   const liveCtx: ServeLiveContext = {
     get port() { return actualPort; },

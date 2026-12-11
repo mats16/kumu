@@ -8,7 +8,7 @@ import { canvasResources, type CanvasScene } from "@kumu/core/canvas";
 import { compileCanvas, renderCanvasImage } from "./canvas-api.ts";
 import { canvasSchema } from "@kumu/canvas-core/schema";
 import { deckFonts, imageResolver, sceneImageRefs, toCanvasHtml } from "@kumu/slides-render/html";
-import { servePreview } from "./serve.ts";
+import { servePreview, type PreviewStartOptions } from "./serve.ts";
 import { createCanvasLive } from "./canvas-live.ts";
 import { sha256 } from "./variants.ts";
 import { applySettings, resolveSettings } from "./config.ts";
@@ -29,7 +29,7 @@ const HELP = `usage: kumu <コマンド> canvas.json
   組むときの値: --theme-dir <フォルダ>・--composer <名前|モジュール>・--assets <素材のフォルダ>
   環境変数: KUMU_THEME_DIR・KUMU_COMPOSER・KUMU_ASSETS（引数が優先）`;
 export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--no-chat", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
-export async function main(argv: string[]): Promise<void> {
+export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }
   const args = parse(argv), cmd = args.pos[0] ?? "", allowed = COMMANDS[cmd];
   if (!allowed) throw new KumuError(`Canvas に ${cmd} は使えない。表示は kumu html・live、画像は kumu render、点検は kumu lint を使う`);
@@ -68,7 +68,7 @@ export async function main(argv: string[]): Promise<void> {
         return (await renderCanvasImage(canvas, { fonts: await deckFonts(fontsCacheDir(), canvasResources(canvas)), resolveImage: (ref) => images[ref] ?? null, crop, format: "png" })).data;
       },
     });
-    await servePreview({ file, port: one("--port") === undefined ? 8080 : Number(one("--port")), open: !args.bools.has("--no-open"), build: html, update: (error) => ({ ...latest, error }), live }); return;
+    await servePreview({ ...start, file, port: one("--port") === undefined ? 8080 : Number(one("--port")), open: !args.bools.has("--no-open"), build: html, update: (error) => ({ ...latest, error }), live }); return;
   }
   const out = one("--out") && resolve(one("--out")!);
   if (cmd === "html") { const page = await html(new Set()); mkdirSync(out!, { recursive: true }); const dest = join(out!, "index.html"); writeFileSync(dest, page); console.log(JSON.stringify({ path: dest, diagnostics: latest!.canvas.diagnostics })); return; }

@@ -10,7 +10,7 @@ import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
 import { createSlidesLive } from "./live.ts";
 import { pollLiveFeedback } from "./live-feedback.ts";
-import { servePreview } from "./serve.ts";
+import { servePreview, type PreviewStartOptions } from "./serve.ts";
 import { installSkills } from "./skills.ts";
 import { update } from "./update.ts";
 import { applyManifestVariant, evaluateVariants, inspectTarget, parseCandidates, resolveTargetSpec, writeVariantOutput } from "./variants.ts";
@@ -436,7 +436,7 @@ export function askedHelp(argv: string[]): string | undefined | null {
   return asked;
 }
 
-export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), o: { iconsCacheFile?: string } = {}): Promise<void> {
+export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), o: PreviewStartOptions & { iconsCacheFile?: string } = {}): Promise<void> {
   if (argv[0] === "--version") return out(version);
   // --help は値を取るオプションとして読まないよう、parse の前に見る
   const asked = askedHelp(argv);
@@ -598,7 +598,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "variants":
       return cmdVariants(a);
     case "live":
-      return live(a);
+      return live(a, o);
     case "live-poll":
       need(a, 2);
       return out(await pollLiveFeedback(a.pos[1]!, one(a, "--out"), one(a, "--ack")));
@@ -696,12 +696,13 @@ async function cmdVariants(a: Args): Promise<void> {
 }
 
 /** 要素ピック・複数案比較・ソース反映ができる Live Mode 対話サーバを開く。 */
-async function live(a: Args): Promise<void> {
+async function live(a: Args, start: PreviewStartOptions): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = loadOpts(a);
   const liveHook = createSlidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsCacheDir(), today: today() });
   return servePreview({
+    ...start,
     file,
     port: Number(one(a, "--port") ?? 8080),
     open: !a.bools.has("--no-open"),

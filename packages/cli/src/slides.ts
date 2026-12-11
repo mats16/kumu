@@ -111,12 +111,13 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
+  Canvas: apiVersion: canvas/v1 の canvas.json を渡すと Canvas のコマンドとして動く。live の --no-chat はチャット欄と指示の受け付けを出さず、表示と更新だけにする。kumu live canvas.json --help でコマンド一覧
   終了コード: 0 = 成功、1 = 点検（lint・doctor・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string>; composer?: string | Composer };
-const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
+const BOOLS = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--no-chat", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
 const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
   "--copyright", "--company", "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
@@ -191,6 +192,7 @@ function checkFlags(a: Args, cmd: string): void {
     // shortcut: 文書の CLI が --theme-file のままのため専用案内を出している. kumu-docs を --theme-dir にそろえたときに外す
     if (k === "--theme-file") throw new KumuError("スライドは --theme-dir にフォルダを渡す。1 ファイルだけなら deck.json の theme_file にパスを書く（--theme-file は文書 kumu-docs のオプション）");
     if (mine.includes(k)) continue;
+    if (k === "--no-chat") throw new KumuError("--no-chat は Canvas（apiVersion: canvas/v1）の live だけのオプション。スライドの live からは外す");
     const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));
     if (owners.length) throw new KumuError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
     const near = nearKey(k, [...mine]) ?? nearKey(k, [...OPTIONS]);

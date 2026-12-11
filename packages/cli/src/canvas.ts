@@ -21,14 +21,14 @@ export function isCanvas(file: string): boolean {
 }
 const HELP = `usage: kumu <コマンド> canvas.json
   html canvas.json --out <フォルダ>       単一の index.html
-  live canvas.json [--port 8080] [--no-open]  保存で更新（表示の位置・倍率を保つ）し、画面からの指示を受け付ける
+  live canvas.json [--port 8080] [--no-open] [--no-chat]  保存で更新（表示の位置・倍率を保つ）し、画面からの指示を受け付ける（--no-chat はチャット欄と指示の受け付けを出さず、表示と更新だけにする）
   live-poll <URL> (--out <フォルダ> | --ack <指示ID>)  画面の指示を最大 50 秒待ち、画像と JSON を保存して返す
   render canvas.json --out <フォルダ> [--format webp|png|svg] [--crop <id>]  全体か箱の周りの画像
   lint canvas.json [--brief]               形と文字を点検（要修正は終了コード 1）
   schema canvas                           JSON Schema
   組むときの値: --theme-dir <フォルダ>・--composer <名前|モジュール>・--assets <素材のフォルダ>
   環境変数: KUMU_THEME_DIR・KUMU_COMPOSER・KUMU_ASSETS（引数が優先）`;
-const FLAGS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
+const FLAGS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--no-chat", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[]): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }
   const args = parse(argv), cmd = args.pos[0] ?? "", allowed = FLAGS[cmd];
@@ -60,7 +60,7 @@ export async function main(argv: string[]): Promise<void> {
     return toCanvasHtml(canvas, { resolveImage, canvasRevision: latest.canvasRevision });
   };
   if (cmd === "live") {
-    const live = createCanvasLive({
+    const live = args.bools.has("--no-chat") ? undefined : createCanvasLive({
       file, current: () => latest,
       // 指示の画像は Agent が字を読むので、手元の書体で描く。
       image: async (canvas, crop) => {

@@ -4905,6 +4905,7 @@
        "text/confidential",
        "text/desu-masu",
        "text/open-bracket",
+       "text/halfwidth-paren",
        "text/number-unit",
        "structure/head-claims",
        "structure/bullet-period",

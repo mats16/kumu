@@ -168,7 +168,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 
 - Do not end a title with 「。」, or with 「〜ください」「〜します」 (error).
 - Slide text does not use です・ます; state things plainly (`speakerNotes` may use any style).
-- Put a half-width space between Japanese and Latin letters or digits (「3 段で回す」「lint と画像」).
+- Put a half-width space between Japanese and Latin letters or digits (「3 段で回す」「lint と画像」), but not before punctuation or a closing bracket, after an opening bracket, or around 「・」. Parentheses in Japanese text are full-width (「データ（CSV）を取り込む」).
 - Emoji, long dashes (——), and leftover placeholders such as `TODO` and `XXX` are errors.
 - Within a bullet list, either end every item with 「。」 or none.
 - Give large numbers a unit, and add `source` to pages with numbers.

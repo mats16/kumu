@@ -6,7 +6,7 @@ import { SLIDES_RULES as RULES, type Layer, type Rule, type RuleId } from "@kumu
 import type { DeckSuppressionItem } from "@kumu/slides-core/spec/files";
 import { lintLedger, lintNonpublicLinks, lintReferences } from "@kumu/core/reference-lint";
 import type { DeckReferenceMeta, ReferenceScope } from "@kumu/core/references";
-import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
+import { FONT, JA, MONO_DEFAULT } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import type { Metrics } from "@kumu/core/font";
 import type { SourceOrigin } from "@kumu/core/origin";
@@ -88,6 +88,8 @@ export type LintOptions = {
 const TEXT_RULES = CORE_RULES.filter((r) => r.hard).map((r): [RuleId, RegExp] => [`text/${r.id}` as RuleId, r.rx]);
 const WARN_RULES: [RuleId, RegExp][] = [...CORE_RULES.filter((r) => !r.hard).map((r): [RuleId, RegExp] => [`text/${r.id}` as RuleId, r.rx]),
   ["text/desu-masu", /(です|ます|でした|ました|ません|ください)(。|$|」)/u]];
+/** 和文に接するか和文を囲む半角の括弧。本文の `…` は等幅にならないので、語の直後の括弧（len(x) のような呼び出し）は数えない */
+const HALF_PAREN = new RegExp(`[${JA}、。]\\s*\\(|(?<![A-Za-z0-9_.])\\((?:[^()]*\\)\\s*[${JA}、。]|[^()]*[${JA}][^()]*\\))`, "u");
 /** 表記の決まりの指摘の文: [何が問題か, 直し方]。引用（「…」）の前に「」を書かない */
 const SAY: Partial<Record<RuleId, [string, string]>> = {
   "text/emoji": ["絵文字がある", "言葉にするか、icon の部品を使う"],
@@ -98,7 +100,7 @@ const SAY: Partial<Record<RuleId, [string, string]>> = {
   "text/hype": ["あおる言い回し", "事実と数字で書く"],
   "text/caps-label": ["英語の大文字だけのラベル", "日本語の言葉にするか、英語なら先頭だけ大文字にする"],
   "text/ja-latin-space": ["和文と英数字の間にスペースがない", "間に半角スペースを入れる"],
-  "text/punct-space": ["約物（、。括弧）の前後にスペースがある", "スペースを消す"],
+  "text/punct-space": ["約物（、。・括弧）の前後にスペースがある", "スペースを消す"],
   "text/tbd": ["要確認・TBD が残っている", "確かめて書き直す"],
   "text/confidential": ["社外秘の表示がある", "社内向けなら意図どおり。顧客向けなら外す"],
   "text/desu-masu": ["スライドの文が です・ます", "言い切りの形にする（speakerNotes はどちらでもよい）"],
@@ -669,6 +671,8 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             const a = codePoints(raw.slice(0, ob.index)).length, z = a + codePoints(ob[0]).length, rc = codePoints(raw);
             hit("text/open-bracket", i, `<br> のすぐ後の行頭に全角の開き括弧「${rc.slice(Math.max(0, a - 12), z + 12).join("").replaceAll("\v", "⏎")}」。括弧の前で改行せず、括弧の後か句読点で改行する`, e.objectId);
           }
+          for (const [k, m] of scan(raw.replaceAll("\v", " "), [["text/halfwidth-paren", HALF_PAREN] as const]))
+            hit(k, i, `和文の中に半角の括弧${m}。全角の（）にする`, e.objectId);
           if (!dark.at(-1) && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)
             hit("text/number-unit", i, `大きな数字に単位がない「${st0}」。単位と何の数かを数字と同じ枠に書く（stat なら unit と caption。例: 16 モデル）`, e.objectId);
           if (!footer && !monoPara && !sources.has(e)) referenceText.push(pt);

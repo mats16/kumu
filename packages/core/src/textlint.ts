@@ -16,7 +16,7 @@ export const TEXT_RULES: TextRule[] = [
   { id: "hype", label: "あおり", hard: false, rx: /乗り遅れ|取り残さ|このままでは|待ったなし|手遅れ/u },
   { id: "caps-label", label: "英語の大文字ラベル", hard: false, rx: /^(?![0-9A-F]{6}$)[A-Z][A-Z0-9 &/\-]{3,}$/u }, // 6 桁の色の値は数えない
   { id: "ja-latin-space", label: "和欧間のスペース抜け", hard: false, rx: new RegExp(`[${JA}][A-Za-z0-9]|[A-Za-z0-9][${JA}]`, "u") },
-  { id: "punct-space", label: "約物の前後のスペース", hard: false, rx: / [、。，．）」』]|[（「『] /u },
+  { id: "punct-space", label: "約物の前後のスペース", hard: false, rx: / [、。，．）」』・]|[（「『・] /u },
   { id: "tbd", label: "要確認・TBD", hard: false, rx: /要確認|TBD/u },
   { id: "confidential", label: "社外秘の表示", hard: false, rx: /Internal Only|Internal Use|Confidential|社外秘|社内限り/iu },
 ];

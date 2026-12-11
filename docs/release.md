@@ -134,7 +134,7 @@ Trusted Publishing は、npm にパッケージがあってから登録する。
 
 PyPI と TestPyPI は、パッケージがまだなくても pending publisher を登録でき、初回からトークンが要らない。ただし pending publisher は名前を押さえない。最初に上げるまでに他の人が `kumu` を取れば失敗するので、登録したら間を空けずに出す。
 
-1. 前提を済ませる：同梱物の許諾（#38）を済ませ、wheel 用の `License-Expression` を `tools/build_wheel.py` に書く。済むまで、次からの手順に進まない。
+1. [同梱物の許諾](licenses.md)を確認する。`tools/build_wheel.py` は、生成した `THIRD_PARTY_LICENSES.md` の対象 target の SPDX の式を wheel の `METADATA` の `License-Expression` に写す。「手元で確かめる」の手順で wheel を組み、この値が一致することと、許諾ファイルが同梱されていることを確かめてから進む。
 2. https://pypi.org/simple/kumu/ と https://test.pypi.org/simple/kumu/ で既存の配布物を下調べする。404 でも、予約名や類似名などの制限で登録できないことがある。手順 4 の pending publisher 登録で名前の受理を確かめる（登録しても名前は予約されない）。
 3. GitHub に environment `testpypi` と `pypi` を作る（`pypi` には承認者を付けるとよい）。
 4. test.pypi.org と pypi.org の Your projects → Publishing → Add a new pending publisher で、GitHub・owner `mats16`・repository `kumu`・workflow `publish.yml`・environment（TestPyPI は `testpypi`、PyPI は `pypi`）を、権限のある人がブラウザーで登録する。プロジェクト名は `kumu`。

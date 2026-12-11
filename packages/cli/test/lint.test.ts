@@ -1000,6 +1000,18 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(await table(long, 12, 11, "layout/line-length")).toHaveLength(1);
   });
 
+  test("表の折り返しと長い行の警告には、同じ文字でもセルの行と列を出す", async () => {
+    for (const [id, w, fontSize, text, columns, positions] of [
+      ["layout/large-text-wrap", 8, 24, "夜のうちに集計を済ませて朝に見る", 2, ["1 行 1 列目", "1 行 2 列目", "2 行 1 列目", "2 行 2 列目"]],
+      ["layout/line-length", 12, 11, "取り込みと整形と集計を夜のうちに済ませて、朝の会議の前に数字を見られるようにする。".repeat(3), 1, ["1 行 1 列目", "2 行 1 列目"]],
+    ] as const) {
+      const ds = (await check([{ type: "page", title: "表の文字", body: [
+        { type: "table", w, fontSize, headerRows: 0, rows: Array.from({ length: 2 }, () => Array(columns).fill(text)) },
+      ] }])).filter((d) => d.rule === id);
+      expect(ds.map((d) => d.message.match(/^表の (.+?): /)?.[1])).toEqual([...positions]);
+    }
+  });
+
   test("layout/large-text-wrap: 表の結合セルの幅を使い、継承サイズを推測しない", async () => {
     const l = await loadDeck([{ type: "page", title: "表の幅", body: [
       { type: "table", w: 4, headerRows: 0, fontSize: 24, rows: [["夜に集計し朝に見る", ""]] },

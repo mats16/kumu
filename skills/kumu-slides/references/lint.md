@@ -31,7 +31,7 @@ It exits with 1 when any displayed finding has `severity: "error"`. With `--page
 
 - `rule` uses a semantic category prefix (`text/`, `structure/`, `ref/`, `layout/`, `build/`, `google/`) shared across Slides and Docs; the evaluation layer is carried separately in `layer`.
 - `page` counts from 1; `0` is a finding about the whole deck. With `--presentation`, page numbers follow the saved deck, including build warnings for reordered or duplicated pages. A build warning whose source page has no unique match is shown as a whole-deck finding, with its local `sourcePage` preserved.
-- `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON.
+- `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON. Table text wrapping and line-length messages include the one-based row and column; a merged cell uses its top-left position.
 - `where` is the place to fix in the page JSON (`02-flow.json.body[1].items[0]`). For a deck in Google it points at the local element the saved page matched. `path` is the same place as a JSON Pointer (`/body/1/items/0`), and `file` is the page file it came from.
 - `estimate: true` means the finding comes from predicted glyph widths and line heights. Confirm it in the rendered image.
 - The same shape also carries findings that are not lint rules: JSON that cannot be built (`build/spec-error`, returned by `compileDeck` instead of throwing), something that could not be drawn (`layout/render-warning`), and, from the viewer, a font the browser cannot use (`layout/font-missing`) or a line drawn more than 0.5 pt wider than its frame (`layout/width-drift`).

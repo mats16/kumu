@@ -1011,9 +1011,9 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
               if (codePoints(t).length >= 4 && /\p{L}/u.test(t)) repeats.set(t, (repeats.get(t) ?? 0) + 1);
             }
           }
-          const layouts = e.table ? tableCells(e).cells.map((x) => L.laidText(x.cell.text, x.w, true))
-            : e.shape && hasText(e) ? [L.laid(e.shape, b[2]!)] : [];
-          for (const laid of layouts) {
+          const layouts = e.table ? tableCells(e).cells.map((x) => ({ laid: L.laidText(x.cell.text, x.w, true), prefix: `表の ${x.r + 1} 行 ${x.c + 1} 列目: ` }))
+            : e.shape && hasText(e) ? [{ laid: L.laid(e.shape, b[2]!), prefix: "" }] : [];
+          for (const { laid, prefix } of layouts) {
             if (!laid) continue;
             const byPara = new Map<number, typeof laid.lines>();
             for (const ln of laid.lines) byPara.set(ln.paraIndex, [...(byPara.get(ln.paraIndex) ?? []), ln]);
@@ -1022,12 +1022,12 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
               const large = ls.map((l) => Math.max(0, ...l.pieces.filter((q) => strip(q.text)).map((q) => q.fontSize))).filter((sz) => sz >= LARGE_PT);
               if (large.length >= 2) {
                 const big = Math.max(...large);
-                hit("layout/large-text-wrap", i, `${big}pt の文字が ${large.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
+                hit("layout/large-text-wrap", i, `${prefix}${big}pt の文字が ${large.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
                 break;
               }
               const wide = ls.length >= 2 ? Math.max(...ls.map((l) => l.w / l.big)) : 0;
               if (wide > LINE_EM_MAX) {
-                hit("layout/line-length", i, `1 行が全角 ${Math.round(wide)} 字ぶんある見込み（${LINE_EM_MAX} 字まで）「${cut(t, 24)}」。row で列に分けるか、w を狭めるか、言葉を削る`, e.objectId);
+                hit("layout/line-length", i, `${prefix}1 行が全角 ${Math.round(wide)} 字ぶんある見込み（${LINE_EM_MAX} 字まで）「${cut(t, 24)}」。row で列に分けるか、w を狭めるか、言葉を削る`, e.objectId);
                 break;
               }
             }

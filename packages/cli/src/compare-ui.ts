@@ -1,4 +1,4 @@
-// kumu variants（静的比較 HTML）と kumu live（対話オーバーレイ）で共有する比較 UI コンポーネント。
+// kumu variants（静的比較 HTML）の比較 UI と、kumu live の編集画面が使う部品（ボタン・SVG・lint の印・選択範囲の枠）。
 // 厳格 CSP 準拠: innerHTML・eval・style 属性文字列を使わず、CSSOM と DOMParser のみで構築する。
 
 export type CompareDiagnostic = {
@@ -34,12 +34,6 @@ export type CompareData = {
 
 export type CompareMountOptions = {
   mode: "grid" | "single";
-  overlay?: boolean;
-  onAccept?: (item: CompareItem) => void;
-  onDiscard?: () => void;
-  onCopyTarget?: () => void;
-  onAnnotate?: (item: CompareItem) => void;
-  headerExtra?: HTMLElement;
 };
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -64,7 +58,7 @@ export function parseSvg(svgText: string): SVGSVGElement {
 }
 
 /** SVG 内の対象 pointer（およびその配下）に一致する全ノードを囲むハイライト枠を SVG 座標系へ足す。 */
-function addTargetHighlight(svg: SVGSVGElement, pointer: string, file: string): SVGRectElement | null {
+export function addTargetHighlight(svg: SVGSVGElement, pointer: string, file: string): SVGRectElement | null {
   if (!pointer) return null;
   const rootFile = svg.getAttribute("data-kumu-file") ?? "";
   const nodes = Array.from(svg.querySelectorAll<SVGGraphicsElement>("[data-kumu-path]")).filter((n) => {
@@ -108,7 +102,7 @@ function addTargetHighlight(svg: SVGSVGElement, pointer: string, file: string): 
   return rect;
 }
 
-function lintBadge(item: CompareItem, isOriginal: boolean): HTMLSpanElement {
+export function lintBadge(item: CompareItem, isOriginal: boolean): HTMLSpanElement {
   const delta = (d?: number) => (d === undefined || d === 0 ? "" : d < 0 ? ` (${d})` : ` (+${d})`);
   let text = "チェック済み", bg = "#243b32", color = "#9bd4b5";
   if (item.errors > 0) {
@@ -143,7 +137,7 @@ export function btn(text: string, onClick: () => void, primary = false): HTMLBut
 }
 
 /** 比較 UI を root にマウントし、キーボード操作とクリーンアップ関数を返す。 */
-export function mountCompareUI(root: HTMLElement, data: CompareData, opts: CompareMountOptions): { destroy(): void; select(index: number): void; current(): CompareItem } {
+export function mountCompareUI(root: HTMLElement, data: CompareData, opts: CompareMountOptions): void {
   const all: CompareItem[] = [data.original, ...data.variants];
   let mode: "grid" | "single" = opts.mode;
   let active = all.length > 1 ? 1 : 0;
@@ -163,18 +157,16 @@ export function mountCompareUI(root: HTMLElement, data: CompareData, opts: Compa
   });
   const left = el("div", { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", minWidth: "0" });
   left.append(
-    el("span", { fontSize: "10px", color: "#d9bd82", letterSpacing: "1.6px", fontWeight: "700" }, opts.overlay ? "KUMU / LIVE" : "KUMU / COMPARE"),
+    el("span", { fontSize: "10px", color: "#d9bd82", letterSpacing: "1.6px", fontWeight: "700" }, "KUMU / COMPARE"),
     el("strong", { fontSize: "13px", color: "#f1f1ec", fontWeight: "500" }, data.title ?? `ページ ${data.page} · レイアウト比較`),
     el("code", { color: "#91938f", fontSize: "11px", maxWidth: "28ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, data.target),
   );
-  if (opts.onCopyTarget) { const copy = btn("コピー", opts.onCopyTarget); copy.title = data.target; left.append(copy); }
 
   const right = el("div", { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" });
   const modeBtn = btn("", () => { mode = mode === "grid" ? "single" : "grid"; render(); });
   const hlBtn = btn("", () => { showHighlight = !showHighlight; render(); });
   right.append(modeBtn);
   if (data.pointer) right.append(hlBtn);
-  if (opts.onDiscard) right.append(btn("閉じる (Esc)", opts.onDiscard));
   header.append(left, right);
 
   const main = el("main", { flex: "1", minHeight: "0", overflow: "auto", padding: "24px clamp(16px, 4vw, 64px)" });
@@ -189,7 +181,6 @@ export function mountCompareUI(root: HTMLElement, data: CompareData, opts: Compa
     footer.replaceChildren();
     if (mode === "grid") renderGrid();
     else renderSingle();
-    if (opts.headerExtra) footer.append(opts.headerExtra);
     footer.style.display = footer.childElementCount ? "block" : "none";
     if (data.rejected?.length) {
       const box = el("div", { marginTop: "14px", padding: "10px 12px", borderRadius: "8px", background: "#2a1b1b", border: "1px solid #7f1d1d", fontSize: "12px" });
@@ -237,8 +228,6 @@ export function mountCompareUI(root: HTMLElement, data: CompareData, opts: Compa
       foot.append(el("span", { fontSize: "11px", color: "#9ca3af" }, `ID: ${item.id}`));
       const actions = el("div", { display: "flex", gap: "6px" });
       actions.append(btn("拡大比較", () => { active = idx; mode = "single"; render(); }));
-      if (opts.onAnnotate) actions.append(btn("コメント・手書き", () => opts.onAnnotate!(item)));
-      if (!isOrig && opts.onAccept) actions.append(btn("この案を反映", () => opts.onAccept!(item), true));
       foot.append(actions);
 
       card.append(head, frame, foot);
@@ -273,9 +262,7 @@ export function mountCompareUI(root: HTMLElement, data: CompareData, opts: Compa
     const meta = el("div", { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" });
     meta.append(el("div", { fontSize: "11px", color: "#969b96", flex: "1", minWidth: "120px" }, item.description || (isOrig ? "現在のソース" : item.label)));
     const acts = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
-    if (opts.onAnnotate) acts.append(btn("コメント・手書き", () => opts.onAnnotate!(item)));
     acts.append(btn(detailsOpen ? "詳細を閉じる" : "詳細", () => { detailsOpen = !detailsOpen; render(); }), lintBadge(item, isOrig));
-    if (!isOrig && opts.onAccept) acts.append(btn("この案を採用", () => opts.onAccept!(item), true));
     const navigation = el("div", { display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" });
     navigation.append(tabs, acts);
     footer.append(navigation, meta);
@@ -340,16 +327,8 @@ export function mountCompareUI(root: HTMLElement, data: CompareData, opts: Compa
       showHighlight = !showHighlight;
       render();
       e.preventDefault();
-    } else if (e.key === "Escape" && opts.onDiscard) {
-      opts.onDiscard();
-      e.preventDefault();
     }
   };
   window.addEventListener("keydown", onKey, true);
   render();
-  return {
-    current() { return all[active]!; },
-    select(index: number) { if (index >= 0 && index < all.length) { active = index; render(); } },
-    destroy() { window.removeEventListener("keydown", onKey, true); },
-  };
 }

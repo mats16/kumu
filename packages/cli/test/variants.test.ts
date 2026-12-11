@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { prepareDeck } from "@kumu/slides-google/engine";
+import { htmlLoaded } from "@kumu/slides-google/html-deck";
 import { main as cliMain } from "../src/cli.ts";
 import { main } from "../src/slides.ts";
 import { bundleLiveClients } from "../tools/gen_live.ts";
@@ -209,15 +210,20 @@ test("文書（docs/v1）を variants・live に渡すとスライド専用コ�
   }
 }));
 
-test.skipIf(!existsSync(CHROME))("比較中のキーを背景へ渡さず、新しい書体サブセットを読み、閉じるとキー操作が戻る", () => withTmp(async (dir) => {
-  const item = { id: "original", label: "元", description: "", value: {}, errors: 0, warnings: 0, diagnostics: [], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"></svg>' };
+test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・案の切り替え・書体のサブセット・注釈と指示・スライドショー", () => withTmp(async (dir) => {
+  const { deck } = writeSampleDeck(dir);
+  writeFileSync(join(dir, "p02.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "二枚目", body: [{ type: "text", text: "本文" }] }));
+  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "編集画面", pages: ["p01.json", "p02.json"] }));
+  // 埋め込みスクリプトを足すため、CSP を外した実際の index.html で動かす
+  const page = (await htmlLoaded(prepareDeck(deck, { copyright: "© Example" }), { copyright: "© Example" })).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, "");
+  const item = { id: "original", label: "元", description: "", value: {}, errors: 0, warnings: 0, diagnostics: [], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><text>字</text></svg>' };
   const fonts = [{ family: "Test", weight: 400, woff2: "A".repeat(24) + "first" }];
-  const data = { file: "/page.json", target: "page.json", pointer: "", page: 1, baseHash: "test", proposalId: "test", original: item, variants: [{ ...item, id: "next", label: "次" }], fonts, ancestors: [] };
+  const data = { file: "/page.json", target: "page.json", pointer: "", page: 1, baseHash: "test", proposalId: "test", original: item, variants: [{ ...item, id: "next", label: "次" }], fonts, ancestors: [], editable: true };
   const setup = `window.liveEvents = {};
 window.fontLoads = [];
 window.sentFeedback = [];
 window.EventSource = class { addEventListener(name, callback) { window.liveEvents[name] = callback; } };
-window.FontFace = class { constructor(family, source) { this.source = source; } async load() { window.fontLoads.push(this.source); return this; } };
+window.FontFace = class { constructor(family, source, descriptors) { this.source = source; this.range = descriptors.unicodeRange; } async load() { window.fontLoads.push(this); return this; } };
 document.fonts.add = () => document.fonts;
 window.fetch = async (url, init) => {
   if (String(url).endsWith("/feedback")) { window.sentFeedback.push(JSON.parse(init.body)); return { ok: true, text: async () => JSON.stringify({ id: "abcdef123456", status: "queued" }) }; }
@@ -227,16 +233,27 @@ window.fetch = async (url, init) => {
   return { ok: true, text: async () => JSON.stringify(String(url).endsWith('/state') ? { proposalId: 'test' } : data) };
 };`;
   const check = `(async () => {
-    const root = document.getElementById('kumu-root');
-    let backgroundKeys = 0;
-    root.addEventListener('keydown', () => backgroundKeys++);
-    for (let i = 0; i < 100 && !document.querySelector('header'); i++) await new Promise(r => setTimeout(r, 10));
-    if (!document.querySelector('header')) throw Error('比較が開かない');
-    await window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
-    if (window.fontLoads.length !== 2) throw Error('先頭の同じ別サブセットが読まれない');
-    await window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
+    const wait = async (ok, message) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise(r => setTimeout(r, 10)); if (!ok()) throw Error(message); };
+    const side = () => document.querySelector('body > div:not(#kumu-root) > aside');
+    const cards = () => Array.from(side().querySelectorAll('button[aria-pressed]'));
+    const current = () => Array.from(document.querySelectorAll('nav button')).findIndex(b => b.getAttribute('aria-current') === 'true');
+    const key = (value, extra = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true, ...extra }));
+    if (document.getElementById('kumu-root').style.display !== 'none') throw Error('編集画面でビューアーが見えている');
+    await wait(() => document.querySelectorAll('nav button').length === 2 && document.querySelector('nav svg'), 'ページの一覧が出ない');
+    await wait(() => side() && cards().length === 2, '開いていた案が戻らない');
+    if (cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('戻した案が元の状態から始まらない');
+    if (window.fontLoads.length !== 1 || window.fontLoads[0].range !== 'U+25cf,U+5b57') throw Error('案の書体を案の字に限って読まない: ' + window.fontLoads.map(f => f.range));
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
+    await wait(() => window.fontLoads.length === 2, '先頭の同じ別サブセットが読まれない');
+    await wait(() => cards()[1]?.getAttribute('aria-pressed') === 'true', 'Agent の提案が最初の案から始まらない');
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
+    await new Promise(r => setTimeout(r, 100));
     if (window.fontLoads.length !== 2) throw Error('同じサブセットを重複して読んだ');
-    const annotate = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'コメント・手書き');
+    key('0');
+    if (cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('数字のキーで案が替わらない');
+    key(']');
+    if (cards()[1].getAttribute('aria-pressed') !== 'true' || !document.body.textContent.includes('案 1「次」を表示中')) throw Error('[ ] で案が替わらない');
+    const annotate = Array.from(side().querySelectorAll('button')).find(b => b.textContent === 'コメント・手書き');
     annotate.click();
     const frame = document.querySelector('[data-live-annotation]');
     if (!frame) throw Error('注釈画面が開かない');
@@ -249,38 +266,139 @@ window.fetch = async (url, init) => {
     comment.value = 'カードを強調'; comment.dispatchEvent(new Event('input'));
     pointer('pointerdown', 0.1, 0.1); pointer('pointermove', 0.3, 0.3); pointer('pointerup', 0.3, 0.3);
     if (!frame.querySelector('polyline')) throw Error('手書きが描けない');
-    const variantCount = document.querySelectorAll('section').length;
-    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
-    if (document.querySelectorAll('section').length !== variantCount) throw Error('注釈中に背景の比較が変わった');
+    key('0'); key('ArrowDown');
+    if (cards()[1].getAttribute('aria-pressed') !== 'true' || current() !== 0) throw Error('注釈中に背後の編集画面が動いた');
+    const baseFetch = window.fetch;
+    const response = value => ({ ok: true, text: async () => JSON.stringify(value) });
+    const proposal = id => ({ ...${JSON.stringify(data)}, proposalId: id, title: id, fonts: [] });
+    window.fetch = (url, init) => String(url).includes('/replacement?') ? Promise.resolve(response(proposal('replacement'))) : baseFetch(url, init);
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'replacement' }) });
+    await wait(() => side().textContent.includes('replacement'), '新しい提案が届かない');
     const submit = Array.from(document.querySelectorAll('[role=dialog] button')).find(b => b.textContent === 'Agent に送信');
     submit.click();
     if (window.sentFeedback.length || !document.body.textContent.includes('コメント 1 に指示を入力するか')) throw Error('空欄を飛ばしてピン番号が変わった');
     const firstComment = document.querySelector('textarea[aria-label="コメント 1"]');
     firstComment.value = '見出しを強調'; firstComment.dispatchEvent(new Event('input'));
     submit.click();
-    for (let i = 0; i < 100 && document.querySelector('[role=dialog]'); i++) await new Promise(r => setTimeout(r, 10));
+    await wait(() => !document.querySelector('[role=dialog]'), '送信後に注釈画面が閉じない');
     const sent = window.sentFeedback[0];
     if (sent?.variantId !== 'next' || sent.proposalId !== 'test' || sent.comments[0]?.text !== '見出しを強調' || sent.comments[1]?.text !== 'カードを強調' || sent.strokes.length !== 1) throw Error('表示中の案と注釈が届かない');
-    if (!document.body.textContent.includes('Agent が受信しました')) throw Error('受信状態が反映されない');
-    const note = document.querySelector('input[aria-label="Agent への指示"]');
+    await wait(() => document.body.textContent.includes('Agent が受信しました'), '受信状態が反映されない');
+    const note = side().querySelector('textarea[aria-label="Agent への指示"]');
     note.value = 'Enter で送信';
     note.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    for (let i = 0; i < 100 && window.sentFeedback.length < 2; i++) await new Promise(r => setTimeout(r, 10));
-    if (window.sentFeedback[1]?.prompt !== 'Enter で送信') throw Error('Enter で指示が届かない');
-    root.focus();
-    const key = value => root.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
-    for (const value of ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', 'Home', 'End', ' ']) key(value);
-    if (backgroundKeys) throw Error('背景へキーが届いた');
-    key('g');
-    if (!document.querySelector('section')) throw Error('比較のキー操作が届かない');
+    await wait(() => window.sentFeedback.length === 2, 'Enter で指示が届かない');
+    if (window.sentFeedback[1].prompt !== 'Enter で送信') throw Error('指示の文が違う');
+    key('ArrowDown');
+    if (current() !== 1 || location.hash !== '#p2') throw Error('↓ で次のページへ進まない');
     key('Escape');
-    key('ArrowRight');
-    if (backgroundKeys !== 1) throw Error('閉じた後も背景が操作できない');
+    if (cards().length || !side().textContent.includes('ページ 2 / 2')) throw Error('Esc で選択が閉じない');
+    key('Enter', { ctrlKey: true });
+    const viewer = document.getElementById('kumu-root');
+    if (viewer.style.display !== 'flex') throw Error('スライドショーが始まらない');
+    key('ArrowUp');
+    if (current() !== 1) throw Error('スライドショー中のキーが編集画面に届いた');
+    key('Escape');
+    if (viewer.style.display !== 'none' || current() !== 1) throw Error('Esc で編集画面に戻らない');
+    const pause = () => new Promise(r => setTimeout(r, 50));
+    let finishSlow;
+    window.fetch = (url, init) => {
+      if (String(url).includes('/slow?')) return new Promise(resolve => { finishSlow = () => resolve(response(proposal('slow'))); });
+      if (String(url).includes('/fast?')) return Promise.resolve(response(proposal('fast')));
+      return baseFetch(url, init);
+    };
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'slow' }) });
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'fast' }) });
+    await wait(() => side().textContent.includes('fast'), '新しい案を開けない');
+    finishSlow(); await pause();
+    if (!side().textContent.includes('fast')) throw Error('遅い旧提案が新しい案を上書きした');
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'slow' }) });
+    key('Escape'); finishSlow(); await pause();
+    if (cards().length) throw Error('閉じた提案が応答後に復活した');
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'slow' }) });
+    key('Escape'); finishSlow(); await pause();
+    if (cards().length) throw Error('未選択から開いた提案を Esc で取り消せない');
+
+    const clickThumbnailLink = svg => {
+      const link = document.createElementNS('http://www.w3.org/2000/svg', 'a');
+      link.setAttribute('href', '#unexpected-navigation');
+      svg.append(link);
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      link.dispatchEvent(event);
+      if (!event.defaultPrevented) throw Error('サムネイル内のリンクで移動を止めない');
+    };
+    clickThumbnailLink(document.querySelector('nav svg'));
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'fast' }) });
+    await wait(() => cards().length === 2, 'サムネイル比較の案を開けない');
+    clickThumbnailLink(cards()[1].querySelector('svg'));
+    key('Escape');
+
+    const clickLink = () => {
+      const svg = document.querySelector('main svg');
+      const link = document.createElementNS('http://www.w3.org/2000/svg', 'a');
+      link.setAttribute('href', '#unexpected-navigation');
+      link.setAttribute('data-kumu-file', '/page.json');
+      link.setAttribute('data-kumu-path', '/body/0');
+      svg.append(link);
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      link.dispatchEvent(event);
+      if (!event.defaultPrevented) throw Error('編集画面でリンクの通常動作を止めない');
+    };
+    let finishInspect;
+    const writes = [];
+    window.fetch = (url, init) => {
+      if (String(url).startsWith('/api/live/inspect')) return new Promise(resolve => { finishInspect = () => resolve(response(${JSON.stringify(data)})); });
+      if (init?.method === 'POST') writes.push(url);
+      return baseFetch(url, init);
+    };
+    clickLink(); key('Escape'); finishInspect(); await pause();
+    if (writes.length || cards().length) throw Error('取り消した inspect が選択を保存した');
+
+    let finishFont, fontWait;
+    const loadFont = window.FontFace.prototype.load;
+    window.FontFace.prototype.load = function() {
+      if (this.source.includes('delayed')) {
+        fontWait ??= new Promise(resolve => { finishFont = resolve; });
+        return fontWait.then(() => this);
+      }
+      return loadFont.call(this);
+    };
+    const discarded = [];
+    window.fetch = (url, init) => {
+      if (String(url) === '/api/live/variants' || String(url).startsWith('/api/live/proposals/font-pending?')) return Promise.resolve(response({ ...proposal('font-pending'), fonts: [{ family: 'Test', weight: 400, woff2: 'delayed' }] }));
+      if (init?.method === 'DELETE') discarded.push(url);
+      return baseFetch(url, init);
+    };
+    clickLink();
+    await wait(() => finishFont, '書体の待機に入らない');
+    window.liveEvents.proposal({ data: JSON.stringify({ id: 'font-pending' }) });
+    await pause();
+    if (discarded.includes('/api/live/proposals/font-pending')) throw Error('同じ提案を再取得すると破棄する');
+    key('Escape'); finishFont(); await pause();
+    if (cards().length || !discarded.includes('/api/live/proposals/font-pending')) throw Error('閉じた案が書体の読み込み後に復活した');
+
+    let finishVariants, variantCalls = 0;
+    const selectionWrites = [];
+    window.fetch = (url, init) => {
+      if (String(url) === '/api/live/selection') selectionWrites.push(init.method);
+      if (String(url) === '/api/live/variants') {
+        variantCalls++;
+        if (variantCalls === 1) return new Promise(resolve => { finishVariants = () => resolve(response(proposal('cancelled'))); });
+        return Promise.resolve(response(proposal('latest-target')));
+      }
+      return baseFetch(url, init);
+    };
+    clickLink(); await wait(() => finishVariants, '案の作成が始まらない');
+    key('Escape'); clickLink(); await pause();
+    if (variantCalls !== 1) throw Error('選択の変更を並列で保存した');
+    finishVariants();
+    await wait(() => side().textContent.includes('latest-target'), '後の選択が表示されない');
+    if (selectionWrites.join(',') !== 'POST,DELETE,POST') throw Error('選択の保存順が逆転した: ' + selectionWrites);
     return 'pass';
   })().then(value => document.getElementById('result').textContent = value, error => document.getElementById('result').textContent = String(error));`;
-  const html = join(dir, "keyboard.html");
-  writeFileSync(html, `<!doctype html><meta charset="utf-8"><body><div id="kumu-root" tabindex="0"></div><pre id="result"></pre><script>${setup}</script><script>${LIVE_JS}</script><script>${check}</script></body>`);
+  const html = join(dir, "live.html");
+  writeFileSync(html, page.replace("</body>", () => `<pre id="result"></pre><script>${setup}</script><script>${LIVE_JS}</script><script>${check}</script></body>`));
   const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
-    "--virtual-time-budget=10000", "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 8 << 20 });
+    "--virtual-time-budget=10000", "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 32 << 20 });
   expect(/<pre id="result">([^]*?)<\/pre>/.exec(stdout)?.[1] ?? stdout.slice(-2000)).toBe("pass");
 }), 120_000);

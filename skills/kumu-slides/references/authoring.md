@@ -26,7 +26,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); any other color name stops with the list of role names. Unknown keys and types stop with the nearest name and the list of allowed ones.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `serve`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
+- If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 
@@ -319,7 +319,7 @@ four fact checks described in [lint.md](lint.md).
 A ledger file needs the `references` map (it may be empty); `facts` is
 optional. Parent and nested decks
 can each specify the same `references_file`; nested decks see only their own
-ledger, with no inheritance of IDs. The external audience applies across nested decks. `serve` watches the ledger as an input. An
+ledger, with no inheritance of IDs. The external audience applies across nested decks. `live` watches the ledger as an input. An
 inline source that no fact lists in `basis.refs` produces a warning; a ledger file
 does not, so a source can be recorded before the facts that use it are written.
 

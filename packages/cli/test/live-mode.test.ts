@@ -1,4 +1,4 @@
-// kumu live の HTTP API・SSE・セキュリティガード・Undo・kumu serve との分離テスト。
+// kumu live の HTTP API・SSE・セキュリティガード・Undo のテスト。
 import { expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,24 +55,6 @@ function writeDeck(dir: string) {
   return { deck, p1, theme };
 }
 
-test("通常の kumu serve には /live.js や書き込み API が生えない（読み取り専用を維持）", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-serve-plain-"));
-  try {
-    const { deck } = writeDeck(dir);
-    const srv = await startServer(`
-      import { main } from ${JSON.stringify(join(import.meta.dir, "../src/slides.ts"))};
-      await main(["serve", ${JSON.stringify(deck)}, "--port", "0", "--no-open", "--copyright", "© Example"]);
-    `);
-    try {
-      const html = await (await fetch(`${srv.url}/`)).text();
-      expect(html).not.toContain("/live.js");
-      const api = await fetch(`${srv.url}/api/live/state`);
-      // live 未接続のため通常ページ応答へフォールバックし、Live JSON を返さない
-      expect(api.headers.get("content-type")).toContain("text/html");
-    } finally { await srv.stop(); }
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}, 15_000);
-
 test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo とセキュリティガードが動作する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-api-"));
   try {
@@ -88,7 +70,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       expect(await (await fetch(`${srv.url}/`)).text()).toContain('<script src="/live.js"></script>');
       const liveJs = await fetch(`${srv.url}/live.js`);
       expect(liveJs.status).toBe(200);
-      expect(await liveJs.text()).toContain("要素を選ぶ");
+      expect(await liveJs.text()).toContain("スライドショー");
 
       // 2. セキュリティガード: 別 Origin (403)・不正 Host (403)・非 JSON Content-Type (415)
       expect((await fetch(`${srv.url}/api/live/selection`, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" })).status).toBe(403);

@@ -121,7 +121,7 @@ test.each([
   }
 });
 
-test.each(["schema", "lint", "requests", "render", "html", "serve", "new", "plan", "build", "compare"])("%s: composer を使うので、壊れた設定で止める", async (cmd) => {
+test.each(["schema", "lint", "requests", "render", "html", "live", "new", "plan", "build", "compare"])("%s: composer を使うので、壊れた設定で止める", async (cmd) => {
   const previous = process.env.KUMU_COMPOSER;
   process.env.KUMU_COMPOSER = "./missing-composer.mjs";
   try {
@@ -165,7 +165,7 @@ test("USAGE に載せたオプションと、受け取るオプションの一�
 });
 
 test("composer を読むコマンドは、テストの並びと同じ", () => {
-  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "serve", "variants", "live", "new", "plan", "build", "compare"]);
+  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "variants", "live", "new", "plan", "build", "compare"]);
 });
 
 const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
@@ -241,7 +241,7 @@ test("環境変数から埋めた値は、使わないコマンドを止めな�
   try {
     console.log = () => {};
     await main(["schema", "--brief"]);
-    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright は lint・requests・render・html・serve・variants・live・new・plan・build・compare のオプション（schema では使えない）");
+    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright は lint・requests・render・html・variants・live・new・plan・build・compare のオプション（schema では使えない）");
   } finally {
     delete process.env.KUMU_COPYRIGHT;
   }

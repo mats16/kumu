@@ -18,7 +18,7 @@ export function createEvents(): Events {
     },
     stream: (c, current) => streamSSE(c, async (s) => {
       clients.add(s);
-      for (const [event, data] of current()) await s.writeSSE({ event, data: JSON.stringify(data) });
+      await Promise.all(current().map(([event, data]) => s.writeSSE({ event, data: JSON.stringify(data) })));
       await new Promise<void>((done) => s.onAbort(done));
       clients.delete(s);
     }),

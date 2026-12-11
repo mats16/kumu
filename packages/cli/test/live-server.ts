@@ -57,13 +57,22 @@ export async function firstSession(url: string) {
 
 /** headless の Chrome を開き、DevTools Protocol で操作する。EventSource が接続し続けるので、dump-dom ではなくこちらで結果を読む */
 export async function openChrome(profile: string) {
-  const chrome = Bun.spawn([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "ignore" });
-  const portFile = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 400 && !existsSync(portFile); i++) await Bun.sleep(25);
-  const port = readFileSync(portFile, "utf8").split("\n")[0];
-  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
-  const socket = new WebSocket(pages.find((p) => p.type === "page")!.webSocketDebuggerUrl);
-  await new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = reject; });
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "pipe" });
+  const stderr = new Response(chrome.stderr).text();
+  let socket: WebSocket | undefined;
+  try {
+    const portFile = join(profile, "DevToolsActivePort");
+    for (let i = 0; i < 400 && !existsSync(portFile) && chrome.exitCode === null; i++) await Bun.sleep(25);
+    const port = readFileSync(portFile, "utf8").split("\n")[0];
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
+    socket = new WebSocket(pages.find((p) => p.type === "page")!.webSocketDebuggerUrl);
+    await new Promise<void>((resolve, reject) => { socket!.onopen = () => resolve(); socket!.onerror = reject; });
+  } catch (cause) {
+    socket?.close();
+    chrome.kill();
+    await chrome.exited;
+    throw new Error(`Chrome を起動できない: ${await stderr}`, { cause });
+  }
   let seq = 0, loaded = () => {};
   const replies = new Map<number, (m: { result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }) => void>();
   socket.onmessage = (event) => { const m = JSON.parse(String(event.data)); if (m.method === "Page.loadEventFired") loaded(); replies.get(m.id)?.(m); replies.delete(m.id); };
@@ -91,6 +100,6 @@ export async function openChrome(profile: string) {
       const code = key in named ? { code: key, windowsVirtualKeyCode: named[key], ...(key === "Enter" ? { text: "\r" } : {}) } : { text: key };
       for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, modifiers, ...code, ...(type === "keyUp" ? { text: undefined } : {}) });
     },
-    async close() { socket.close(); chrome.kill(); await chrome.exited; },
+    async close() { socket.close(); chrome.kill(); await chrome.exited; await stderr; },
   };
 }

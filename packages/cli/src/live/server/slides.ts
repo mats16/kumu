@@ -62,6 +62,14 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   const feedback = createFeedbackQueue<Feedback, SlidesState["feedback"][number]>((item) => ({ id: item.id, status: item.status, target: item.target }), changed);
   const prepared = () => prepareDeck(deckFile, { ...options.loadOpts, logWarnings: false });
   const stale = (file: string, hash: string) => { try { return sha256(readFileSync(file, "utf8")) !== hash; } catch { return true; } };
+  // ページ本文が同じでも、並べ替え・除去・base の差し替えで画面との対応は変わる
+  const pageOrder = (): string | null => {
+    try {
+      const p = prepared();
+      return JSON.stringify(p.scene.pages.map((page) => [p.meta.pageFiles[page.id], p.meta.pageBases[page.id]]));
+    } catch { return null; }
+  };
+  let editorPages: string | null = null;
 
   const settle = (rec: ProposalRecord, status: "accepted" | "discarded", variantId?: string): void => {
     if (rec.status !== "pending") return;
@@ -107,10 +115,12 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   const select = (info: TargetInspection, prompt = ""): void => {
     if (active) settle(active, "discarded");
     selection = { ...info, prompt, updatedAt: new Date().toISOString() };
+    editorPages = pageOrder();
     buildError = "";
   };
   const makeProposal = async (target: TargetInspection, candidates: VariantCandidate[] | undefined, title?: string): Promise<ProposalRecord> => {
     const mine = ++ticket;
+    const pages = editorPages = pageOrder();
     building = true;
     changed();
     try {
@@ -122,7 +132,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       const rec: ProposalRecord = { id: randomBytes(6).toString("hex"), status: "pending", byAgent: candidates !== undefined, evaluated, fonts, waiters: new Set() };
       proposals.set(rec.id, rec);
       // 選択のない Agent 提案でも、生成中に保存された古い原稿の案を公開しない
-      if (mine !== ticket || stale(evaluated.file, evaluated.baseHash)) rec.status = "discarded";
+      if (mine !== ticket || stale(evaluated.file, evaluated.baseHash) || pages === null || pages !== pageOrder()) rec.status = "discarded";
       else {
         if (active) settle(active, "discarded");
         active = rec;
@@ -151,6 +161,15 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   };
   /** 原稿が変わったら、そのファイルを指す選択と案を外す（指した場所がずれているかもしれない）。関係のないファイルの保存では外さない */
   const onBuild = (): void => {
+    if (editorPages !== null && editorPages !== pageOrder()) {
+      if (active) settle(active, "discarded");
+      selection = null;
+      editorPages = null;
+      ticket++;
+      building = false;
+      changed();
+      return;
+    }
     let cleared = false;
     if (active && stale(active.evaluated.file, active.evaluated.baseHash)) { settle(active, "discarded"); cleared = true; }
     if (selection && stale(selection.file, selection.baseHash)) { selection = null; ticket++; building = false; cleared = true; }
@@ -182,6 +201,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       ticket++;
       if (active) settle(active, "discarded");
       selection = null;
+      editorPages = null;
       building = false;
       buildError = "";
       changed();
@@ -190,6 +210,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     // variants を省くと組み込みの変換で案を作る（画面で要素を選んだとき）
     .post("/proposals", jsonBody, async (c) => {
       const body = c.req.valid("json");
+      onBuild();
       const target = targetOf(body, selection);
       const candidates = body.variants === undefined ? undefined : parseCandidates(JSON.stringify(body.variants), "variants");
       const rec = await makeProposal(target, candidates, text(body.title));

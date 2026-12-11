@@ -315,6 +315,10 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-pending-"));
   try {
     const { deck, p1 } = writeDeck(dir), original = readFileSync(p1, "utf8");
+    const deckText = readFileSync(deck, "utf8");
+    writeFileSync(join(dir, "p02.json"), original.replace("Live 検証", "二枚目"));
+    const twoPages = JSON.stringify({ ...JSON.parse(deckText), pages: ["p01.json", "p02.json"] });
+    writeFileSync(deck, twoPages);
     // モックを別プロセスに閉じ込め、ほかの API テストの evaluateVariants を変えない
     const child = Bun.spawn([process.execPath, "-e", `
       import { mock } from "bun:test";
@@ -329,8 +333,11 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
       } }));
       const { slidesLive } = await import(${JSON.stringify(join(import.meta.dir, "../src/live/server/slides.ts"))});
       const file = ${JSON.stringify(p1)}, original = ${JSON.stringify(original)};
-      for (const selected of [false, true]) for (const change of ["save", "delete", "unrelated"]) {
+      const deck = ${JSON.stringify(deck)}, deckText = ${JSON.stringify(twoPages)};
+      const changeDeck = (change) => writeFileSync(deck, JSON.stringify({ ...JSON.parse(deckText), pages: change === "remove" ? ["p02.json"] : ["p02.json", "p01.json"] }));
+      for (const selected of [false, true]) for (const change of ["save", "delete", "unrelated", "reorder", "remove", "restore", "beforeWatcher"]) {
         writeFileSync(file, original);
+        writeFileSync(deck, deckText);
         const live = slidesLive({ deckFile: ${JSON.stringify(deck)}, loadOpts: { copyright: "© Example" }, feedback: false });
         const app = new Hono(); live.routes(app, { port: 1, rebuild: async () => {}, sendState() {} });
         const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
@@ -341,11 +348,33 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
         await started;
         if (change === "save") writeFileSync(file, original.replace("Live 検証", "保存後"));
         if (change === "delete") unlinkSync(file);
-        live.onBuild(); release();
+        if (["reorder", "remove", "restore", "beforeWatcher"].includes(change)) changeDeck(change);
+        if (change !== "beforeWatcher") live.onBuild();
+        if (change === "restore") { writeFileSync(deck, deckText); live.onBuild(); }
+        release();
         const result = await (await response).json(), state = live.state();
         if (result.status !== (change === "unrelated" ? "pending" : "discarded")) throw Error(JSON.stringify({ selected, change, result }));
-        if (change !== "unrelated" && (state.selection || state.proposal)) throw Error("古い選択・案が公開された");
+        if (change !== "unrelated" && (state.proposal || (change !== "beforeWatcher" && state.selection))) throw Error("古い選択・案が公開された");
         if (state.building) throw Error("生成中の表示が残った");
+      }
+      // 公開済みの案と、案をまだ持たない選択にも同じ対応確認がかかる
+      for (const proposal of [false, true]) for (const change of ["reorder", "remove", "unrelated"]) {
+        writeFileSync(file, original); writeFileSync(deck, deckText);
+        const live = slidesLive({ deckFile: deck, loadOpts: { copyright: "© Example" }, feedback: false });
+        const app = new Hono(); live.routes(app, { port: 1, rebuild: async () => {}, sendState() {} });
+        const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
+        await send("selection", "PUT");
+        entered = () => {}; gate = Promise.resolve();
+        const made = proposal ? await (await send("proposals", "POST")).json() : null;
+        if (change !== "unrelated") changeDeck(change);
+        else writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original.replace("Live 検証", "無関係な本文の保存"));
+        live.onBuild();
+        const state = live.state(), keep = change === "unrelated";
+        if (!!state.selection !== keep || !!state.proposal !== (keep && proposal)) throw Error(JSON.stringify({ proposal, change, state }));
+        if (made) {
+          const result = await (await app.request("http://localhost/api/slides/proposals/" + made.id)).json();
+          if (result.status !== (keep ? "pending" : "discarded")) throw Error("案の待受が解決しない");
+        }
       }
       console.log("ok");
     `], { cwd: join(import.meta.dir, "../../.."), stdout: "pipe", stderr: "pipe" });
@@ -353,4 +382,4 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
     expect(await child.exited, error).toBe(0);
     expect(output.trim()).toBe("ok");
   } finally { rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
+}, 60_000);

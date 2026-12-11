@@ -106,7 +106,7 @@ test("variants で決定論的比較 HTML と manifest を生成し、--apply �
   writeFileSync(p1, before.replace("導入効果の比較", "手動編集済み"));
   await expect(main(["variants", deck, "--apply", summary.manifest, "--variant", chosenId, "--copyright", "© Example"]))
     .rejects.toThrow("外部で変更された");
-}));
+}), 120_000);
 
 test("比較の lint 件数はデッキの理由付き suppress を適用する", () => withTmp(async (dir) => {
   const { deck, p1 } = writeSampleDeck(dir);

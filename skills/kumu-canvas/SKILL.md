@@ -82,6 +82,7 @@ Edge styling reuses `color`, `arrowhead` (boolean), `dash` (boolean), `lineWidth
 ```ts
 import { compileCanvas } from "@mats16/kumu/canvas";
 import { mountCanvasViewer } from "@mats16/kumu/viewer";
+import "@mats16/kumu/viewer.css"; // the board bar, zoom controls and options menu; without a CSS-aware bundler, load it with <link rel="stylesheet">
 
 const result = await compileCanvas(input, { files });
 if (result.canvas) {

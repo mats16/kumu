@@ -48,3 +48,5 @@
 .kumu-svg { position: relative; width: 100%; height: 100%; }
 .kumu-svg-page { display: block; width: 100%; height: 100%; text-spacing-trim: space-all; }
 .kumu-highlight { fill: none; stroke: var(--kumu-pick); stroke-width: 2.2; stroke-dasharray: 6 4; pointer-events: none; }
+.kumu-pen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; touch-action: none; }
+.kumu-pen polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }

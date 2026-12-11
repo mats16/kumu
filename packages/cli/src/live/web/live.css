@@ -1,6 +1,7 @@
-/* kumu live・kumu-docs serve の画面（/assets/live.css）。共有の変数と部品は @kumu/ui から読む */
+/* kumu live・kumu-docs serve の画面（/assets/live.css）。共有の変数と部品は @kumu/ui から、スライドショー・Docs・Canvas の viewer の見た目は slides-render から読む */
 @import "@kumu/ui/tokens.css";
 @import "@kumu/ui/ui.css";
+@import "@kumu/slides-render/viewer.css";
 @import "./common.css";
 
 html, body { margin: 0; height: 100%; }
@@ -89,8 +90,7 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-grow { flex: 1; min-width: 0; }
 .live-annotate-body { display: flex; align-items: center; justify-content: center; flex: 1; gap: 24px; flex-wrap: wrap; padding: 24px clamp(16px, 3vw, 48px); overflow: auto; min-height: 0; }
 .live-annotate-frame { position: relative; flex: 1 1 500px; max-width: min(1200px, calc((100dvh - 220px) * 16 / 9)); background: #fff; touch-action: none; cursor: crosshair; border-radius: 3px; box-shadow: var(--kumu-page-shadow); }
-.live-annotate-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.live-annotate-ink polyline { fill: none; stroke: #e11d48; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.live-annotate-ink polyline { stroke: #e11d48; stroke-width: 3; }
 .live-annotate-ink circle { fill: #facc15; stroke: #111827; }
 .live-annotate-ink text { text-anchor: middle; font-size: 12px; fill: #111827; }
 .live-annotate-side { flex: 0 1 260px; display: flex; flex-direction: column; gap: 12px; min-width: 220px; padding: 18px; background: var(--kumu-panel); border-radius: 14px; max-height: min(65dvh, 600px); overflow-y: auto; }

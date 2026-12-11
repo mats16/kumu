@@ -17,7 +17,7 @@ try {
   mkdirSync(dest, { recursive: true });
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
-  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/slides-render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
+  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "viewer.css", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/slides-render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
   for (const ext of [/^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
   const tgz = join(dest, packed.filename);
@@ -37,6 +37,7 @@ try {
 import assert from "node:assert/strict";
 import * as api from "@mats16/kumu";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { compileDeck, defineComposer } from "@mats16/kumu/compile";
 import { createRenderer, renderCanvasToSvg, mountCanvasViewer } from "@mats16/kumu/viewer";
 import { compileCanvas } from "@mats16/kumu/canvas";
@@ -46,6 +47,9 @@ assert.ok(canvas.canvas, JSON.stringify(canvas.diagnostics));
 assert.deepEqual(canvas, await api.compileCanvas(canvasInput));
 assert.ok(renderCanvasToSvg(canvas.canvas).includes('data-canvas-item="a"'));
 assert.equal(typeof mountCanvasViewer, "function");
+// viewer の見た目は exports の ./viewer.css で読め、@import を残さず 1 つのファイルにまとめてある
+const viewerCss = readFileSync(fileURLToPath(import.meta.resolve("@mats16/kumu/viewer.css")), "utf8");
+assert.ok(viewerCss.includes(".kumu-viewer-ui") && viewerCss.includes(".kumu-canvas-zoom") && viewerCss.includes(".kumu-icon-btn") && !viewerCss.includes("@import"));
 assert.equal(typeof api.htmlCanvas, "function");
 assert.equal(typeof api.renderCanvasImage, "function");
 const canvasImage = await api.renderCanvasImage(canvas.canvas, { fonts: [] });

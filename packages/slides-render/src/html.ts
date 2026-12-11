@@ -12,7 +12,7 @@ import type { VirtualFS } from "@kumu/core/fs";
 import { iconify } from "@kumu/core/icons";
 import { fetchFonts, fontMetrics, type FontFile } from "./raster.ts";
 import { esc, type ResolveImage } from "./scene-svg.ts";
-import { VIEWER_JS } from "./viewer.gen.ts";
+import { VIEWER_CSS, VIEWER_JS } from "./viewer.gen.ts";
 import { fontNeeds } from "./webfonts.ts";
 import type { CanvasInput } from "./canvas-viewer.ts";
 import type { ViewerInput } from "./viewer.ts";
@@ -64,7 +64,7 @@ export function canvasInput(canvas: CanvasScene, o: { resolveImage?: ResolveImag
   return { canvas, images: embeddedImages(sceneImageRefs(canvasResources(canvas)), o.resolveImage), ...(o.revision ? { revision: o.revision } : {}) };
 }
 
-const BASE_CSS = "html,body{margin:0;height:100%}#kumu-root{height:100%}";
+const BASE_CSS = "html,body{margin:0;height:100%}#kumu-root{height:100%}" + VIEWER_CSS;
 
 function htmlPage(input: ViewerInput | CanvasInput, css: string, title: string): string {
   const web = "canvas" in input || input.webFonts === true;

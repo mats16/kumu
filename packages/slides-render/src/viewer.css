@@ -1,0 +1,60 @@
+/* viewer（mountViewer・mountCanvasViewer）の見た目。npm では @mats16/kumu/viewer.css、kumu html は <style> に入れ、kumu live は live.css にまとめる。
+   class は kumu- で始め、使う側の class とぶつからないようにする（Shadow DOM は使わない: 字幅を測る SVG を document.body に置くので、同じ CSS が効くようにする） */
+@import "@kumu/ui/tokens.css";
+@import "@kumu/ui/ui.css";
+
+/* スライド。--u はページの幅に合わせた操作の大きさ（viewer-ui.tsx） */
+.kumu-viewer { display: flex; flex-direction: column; height: 100%; background: #202124; color: #e8eaed; font: 13px system-ui, sans-serif; outline: none; }
+/* 100cqw・100cqh（stage の中身の幅・高さ）で、ページの比のまま stage に収まる大きさにする。横の払いをブラウザーのスクロールに取られない（取られると pointercancel になる） */
+.kumu-viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; position: relative; container-type: size; touch-action: pan-y pinch-zoom; }
+.kumu-viewer-frame { position: relative; max-width: 100%; max-height: 100%; }
+.kumu-viewer-pages, .kumu-viewer-layer { position: absolute; inset: 0; }
+.kumu-viewer-pages { overflow: hidden; }
+.kumu-viewer-layer { pointer-events: none; }
+/* Chrome の既定は続く約物（「）、」）を詰め、測った行の幅（webfonts.ts）からずれる */
+.kumu-viewer-page { display: block; position: absolute; top: 0; left: 0; text-spacing-trim: space-all; }
+.kumu-viewer-mark { position: absolute; top: 16px; right: 16px; background: #d93025; color: #fff; padding: 2px 8px; border-radius: 4px; }
+.kumu-viewer-panel { max-height: 30%; overflow: auto; padding: 8px 16px; background: #2d2e30; white-space: pre-wrap; }
+.kumu-viewer-ui { position: absolute; left: calc(16 * var(--u)); bottom: calc(16 * var(--u)); transition: opacity .15s; color: #3c4043; font: 14px system-ui, sans-serif; }
+.kumu-viewer-pill, .kumu-viewer-menu, .kumu-viewer-palette { background: #fff; box-shadow: 0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15); }
+.kumu-viewer-pill { display: flex; align-items: center; gap: calc(4 * var(--u)); height: calc(48 * var(--u)); padding: 0 calc(6 * var(--u)); border-radius: calc(24 * var(--u)); }
+.kumu-viewer .kumu-icon-btn { width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: calc(20 * var(--u)); color: inherit; }
+.kumu-viewer .kumu-icon-btn .kumu-icon { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.kumu-viewer .kumu-icon-btn:hover, .kumu-viewer-item:hover { background: #f1f3f4; color: inherit; }
+.kumu-viewer-num { width: calc(44 * var(--u)); height: calc(36 * var(--u)); padding: 0; border: 0; border-radius: calc(18 * var(--u)); background: #f1f3f4; color: #202124; font: 500 calc(18 * var(--u)) system-ui, sans-serif; text-align: center; }
+.kumu-viewer-pen { position: relative; }
+.kumu-viewer-bar { position: absolute; left: calc(11 * var(--u)); right: calc(11 * var(--u)); bottom: calc(5 * var(--u)); height: calc(3 * var(--u)); border-radius: calc(1.5 * var(--u)); }
+/* 字は読めるよう 11 px より小さくしない。項目の大きさは字の大きさ em に合わせる */
+.kumu-viewer-menu { position: absolute; bottom: calc(56 * var(--u)); padding: calc(8 * var(--u)) 0; border-radius: calc(8 * var(--u)); font: max(11px, calc(14 * var(--u))) system-ui, sans-serif; }
+.kumu-viewer-item { display: flex; align-items: center; gap: 1em; width: 100%; padding: .55em 1.15em; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; white-space: nowrap; }
+.kumu-viewer-item .kumu-icon { width: 1.4em; height: 1.4em; color: #444746; }
+.kumu-viewer-label { flex: 1; }
+.kumu-viewer-key { margin-left: 1.7em; color: #5f6368; }
+.kumu-viewer-sep { height: 1px; margin: .4em 0; background: #dadce0; }
+.kumu-viewer-palette { position: absolute; bottom: calc(56 * var(--u)); padding: calc(16 * var(--u)); border-radius: calc(12 * var(--u)); }
+.kumu-viewer-swatches { display: flex; gap: calc(16 * var(--u)); margin-bottom: calc(16 * var(--u)); }
+.kumu-viewer-swatch { display: flex; align-items: center; justify-content: center; width: calc(32 * var(--u)); height: calc(32 * var(--u)); padding: 0; border: 0; border-radius: 50%; color: #fff; cursor: pointer; }
+.kumu-viewer-swatch .kumu-icon { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+.kumu-viewer-pen-off { display: block; width: 100%; padding: calc(6 * var(--u)) calc(16 * var(--u)); border: 1px solid #c4c7c5; border-radius: calc(18 * var(--u)); background: transparent; color: #0b57d0; font: 500 max(11px, calc(14 * var(--u))) system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+.kumu-viewer-item:focus-visible, .kumu-viewer-num:focus-visible, .kumu-viewer-swatch:focus-visible, .kumu-viewer-pen-off:focus-visible { outline: 2px solid var(--kumu-focus); outline-offset: 2px; }
+
+/* Canvas */
+.kumu-canvas {
+  position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  background-image: radial-gradient(circle, #d3d8da 0.8px, transparent 0.8px); font-family: system-ui, sans-serif; color: #263842;
+}
+.kumu-canvas-board { display: block; cursor: grab; }
+.kumu-canvas-panel { background: rgba(255,255,255,.96); border: 1px solid #e2e7eb; border-radius: 14px; box-shadow: 0 4px 20px #20304008, 0 1px 3px #20304008; }
+.kumu-canvas-heading { position: absolute; top: 16px; left: 16px; height: 48px; box-sizing: border-box; padding: 0 18px; max-width: calc(100% - 184px); min-width: min(240px, calc(100% - 184px)); display: flex; align-items: center; gap: 16px; border-radius: 10px; pointer-events: none; }
+.kumu-canvas-brand { font-size: 20px; font-weight: 750; letter-spacing: -1px; padding-right: 16px; border-right: 1px solid #e2e7eb; line-height: 24px; }
+.kumu-canvas-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kumu-canvas-zoom { position: absolute; right: 24px; bottom: 24px; padding: 6px; display: flex; align-items: center; gap: 4px; }
+.kumu-canvas-zoom .kumu-icon-btn { width: 34px; height: 34px; border-radius: 9px; color: #435966; }
+.kumu-canvas-zoom output { font-size: 12px; min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; color: #607582; }
+.kumu-canvas-menu { position: absolute; top: 16px; right: 16px; }
+.kumu-canvas-menu summary { list-style: none; padding: 13px 18px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 10px; }
+.kumu-canvas-actions { position: absolute; top: calc(100% + 8px); right: 0; min-width: 220px; padding: 6px; display: grid; gap: 4px; z-index: 2; }
+.kumu-canvas-actions button { border: 0; background: transparent; padding: 12px; text-align: left; font: 13px system-ui, sans-serif; color: #263842; border-radius: 8px; cursor: pointer; }
+.kumu-canvas-actions button:disabled { opacity: .4; cursor: default; }
+.kumu-canvas-zoom .kumu-icon-btn:hover, .kumu-canvas-zoom .kumu-icon-btn:focus, .kumu-canvas-actions button:enabled:hover, .kumu-canvas-actions button:focus { background: #edf2f5; }
+.kumu-canvas-status { position: absolute; top: 76px; right: 16px; max-width: min(320px, calc(100% - 64px)); padding: 10px 14px; font-size: 12px; z-index: 1; overflow-wrap: anywhere; }

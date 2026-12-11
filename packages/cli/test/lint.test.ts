@@ -918,6 +918,66 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(await steps([page("本文の帯", { fontSize: 11 }, { fontSize: 12 })])).toEqual([]); // 12pt 以下の組は既定の部品が使う
     expect(await steps([page("前", { fontSize: 20 }), page("後", { fontSize: 22 })])).toEqual([0]);
     expect(await steps([page("前", { fontSize: 20 }), page("後", { fontSize: 32 })])).toEqual([]);
+    expect(await steps([page("同じ段落", { text: "{20:同じ役割の見出し} {22:隣の見出し}" })])).toEqual([1]);
+    expect(await steps([page("同じ段落で太さが違う", { text: "{20:同じ役割の見出し} **{22:隣の見出し}**" })])).toEqual([]);
+    expect(await steps([page("前", { text: "{20:説明の見出し} {32:主役の言葉}" }), page("後", { fontSize: 22 })])).toEqual([0]);
+    for (const [a, b] of [["AI", "LLM"], ["X", "Y"], ["1", "2"]]) {
+      expect(await steps([page("別の要素", { fontSize: 20, text: a }, { fontSize: 22, text: b })])).toEqual([1]);
+      for (const gap of [" ", "<br>", "\n"])
+        expect(await steps([page("同じ要素", { text: `{20:${a}}${gap}{22:${b}}` })])).toEqual([1]);
+      expect(await steps([page("前", { fontSize: 20, text: a }), page("後", { fontSize: 22, text: b })])).toEqual([0]);
+    }
+  });
+
+  test("layout/size-step: Google の weightedFontFamily の太さを、ページ内とデッキ全体で比べる", async () => {
+    for (const across of [false, true]) {
+      const text = (fontSize: number, content: string) => ({ type: "text", fontSize, text: content });
+      const items = [text(20, "太字の見出し"), text(22, "隣の見出し")];
+      const pages = (across ? items.map((item) => [item]) : [items]).map((body) => ({ type: "page", title: "書式の比較", body }));
+      const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
+      const p = presentationOf(l);
+      const runs = p.slides.flatMap((s: any) => s.pageElements.flatMap((e: any) => e.shape?.text?.textElements ?? [])).flatMap((t: any) => t.textRun ? [t.textRun] : []);
+      const first = runs.find((r: any) => r.content.includes("太字の見出し"));
+      first.style.weightedFontFamily = { fontFamily: first.style.fontFamily, weight: 700 };
+      first.style.bold = false;
+      const hits = async () => (await lint(p)).filter((d) => d.rule === "layout/size-step").map((d) => d.page);
+      expect(await hits()).toEqual([]);
+      const second = runs.find((r: any) => r.content.includes("隣の見出し"));
+      second.style.weightedFontFamily = { fontFamily: second.style.fontFamily, weight: 700 };
+      second.style.bold = false;
+      expect(await hits()).toEqual([across ? 0 : 1]);
+    }
+  });
+
+  test("layout/size-step: 継承サイズを補完値で比べず、既知のサイズ同士は同じページでもページ間でも比べる", async () => {
+    for (const across of [false, true]) {
+      const items = [{ type: "text", fontSize: 20, text: "継承する見出し" }, { type: "text", fontSize: 16, text: "明示した説明" }];
+      const pages = (across ? items.map((item) => [item]) : [items]).map((body) => ({ type: "page", title: "サイズの継承", body }));
+      const l = await loadDeck(pages, { ...OPTS, logWarnings: false });
+      const p = presentationOf(l);
+      const shape = p.slides[0].pageElements.find((e: any) => e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("継承する見出し"))).shape;
+      shape.placeholder = { type: "BODY" };
+      const run = shape.text.textElements.find((t: any) => t.textRun?.content.includes("継承する見出し")).textRun;
+      delete run.style.fontSize;
+      const hits = async () => (await lint(p)).filter((d) => d.rule === "layout/size-step").map((d) => d.page);
+      expect(await hits()).toEqual([]);
+      run.style.fontSize = { magnitude: 14 * 12700, unit: "EMU" };
+      expect(await hits()).toEqual([across ? 0 : 1]);
+    }
+    for (const kind of ["text", "table", "autoText"]) {
+      const text = "{20:継承する文字}<br>{14:明示する見出し}<br>{16:明示する説明}";
+      const body = [kind === "table" ? { type: "table", headerRows: 0, rows: [[text]] } : { type: "text", text }];
+      const l = await loadDeck([{ type: "page", title: "一部だけサイズを継承", body }], { ...OPTS, logWarnings: false });
+      const p = presentationOf(l);
+      const element = p.slides[0].pageElements.find((e: any) => kind === "table" ? e.table : e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("継承する文字")));
+      const content = kind === "table" ? element.table.tableRows[0].tableCells[0].text : element.shape.text;
+      const te = content.textElements.find((t: any) => t.textRun?.content.includes("継承する文字"));
+      delete te.textRun.style.fontSize;
+      if (kind === "autoText") { te.autoText = te.textRun; delete te.textRun; }
+      const ds = (await lint(p)).filter((d) => d.rule === "layout/size-step");
+      expect(ds.map((d) => d.page)).toEqual([1]);
+      expect(ds[0]!.message).not.toContain("継承する文字");
+    }
   });
 
   test("layout/line-length と layout/large-text-wrap: 長すぎる行と、折り返す大きな文字を出す", async () => {
@@ -927,6 +987,10 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(await rule({ w: 5, text: long }, "layout/line-length")).toEqual([]);
     expect(await rule({ w: 4, fontSize: 24, text: "夜のうちに集計を済ませて朝に見る" }, "layout/large-text-wrap")).toHaveLength(1);
     expect(await rule({ w: 4, fontSize: 24, text: "朝に見る" }, "layout/large-text-wrap")).toEqual([]);
+    expect(await rule({ w: 6, text: "{32:主役の言葉}<br>小さな補足の説明" }, "layout/large-text-wrap")).toEqual([]);
+    expect(await rule({ w: 6, text: "小さな補足の説明<br>{32:主役の言葉}" }, "layout/large-text-wrap")).toEqual([]);
+    for (const gap of ["<br>", "{32:　}", "{32: }"])
+      expect(await rule({ w: 6, text: `{32:主役の言葉}<br>${gap}小さな補足の説明` }, "layout/large-text-wrap")).toEqual([]);
   });
 
   test("text/repeated-label と structure/kicker-repeat: 同じ文のくり返しと、見出しを言い直すキッカーを出す", async () => {

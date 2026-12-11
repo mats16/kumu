@@ -987,21 +987,26 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             && (hasText(e) || els.some(([x, xb]) => x !== e && hasText(x) && centerIn(xb, b)));
         });
         if (panel) panelPages.push(i);
-        // 文字の大きさ・1 行の長さ・大きな文字の折り返し・同じ文のくり返し（コード・等幅・小さな番号の丸は見ない）
+        // 文字の大きさ・1 行の長さ・大きな文字の折り返し・同じ文のくり返し（コード・等幅は見ない）
         // 近い大きさは、太さと色も同じ文字どうしだけ比べる（太さか色が違えば、段の違いはそれで見える）
         const pageSizes = new Map<string, Map<number, string>>(), repeats = new Map<string, number>();
         for (const [e, b] of body) {
           if (code.has(e) || (e.shape && isMono(e.shape, mono))) continue;
-          for (const [text] of cells(e, scheme)) for (const para of paras(text)) {
-            const t = strip(ptext(para)), runs = para[1].filter(([c]) => strip(c));
-            if (!t || !runs.length) continue;
-            const [, lead] = runs.reduce((a, r) => ((size(r[1]) ?? 0) > (size(a[1]) ?? 0) ? r : a));
-            const sz = size(lead) ?? 0, style = `${!!lead.bold}/${hexof(lead.foregroundColor as Dict, scheme) ?? ""}`;
-            if (sz >= MIN_PT && !/^[\p{Nd}A-Za-z]{1,2}$/u.test(t)) { // 番号の丸などの 1〜2 字の印は見ない
+          for (const [text] of cells(e, scheme)) {
+            for (const te of text?.textElements ?? []) {
+              const tr = te.textRun ?? te.autoText, sz = pt(tr?.style?.fontSize);
+              if (!tr || !Number.isFinite(sz) || sz < MIN_PT || !strip(String(tr.content ?? ""))) continue;
+              // 描画用デコーダーの補完サイズは測定値にしない。太さ・色・書体だけを再利用する
+              const r = toTextParagraphs({ textElements: [{ textRun: tr }] }, { defaultFont: font, scheme })[0]!.runs[0]!;
+              if (r.fontFamily === mono) continue;
+              const style = `${runWeight(r)}/${r.color.hex}`;
               const g = pageSizes.get(style) ?? pageSizes.set(style, new Map()).get(style)!;
-              if (!g.has(sz)) g.set(sz, t);
+              if (!g.has(sz)) g.set(sz, strip(r.text));
             }
-            if (codePoints(t).length >= 4 && /\p{L}/u.test(t)) repeats.set(t, (repeats.get(t) ?? 0) + 1);
+            for (const para of paras(text)) {
+              const t = strip(ptext(para));
+              if (codePoints(t).length >= 4 && /\p{L}/u.test(t)) repeats.set(t, (repeats.get(t) ?? 0) + 1);
+            }
           }
           if (!e.shape || !hasText(e)) continue;
           const laid = L.laid(e.shape, b[2]!);
@@ -1010,9 +1015,10 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
           for (const ln of laid.lines) byPara.set(ln.paraIndex, [...(byPara.get(ln.paraIndex) ?? []), ln]);
           for (const ls of byPara.values()) {
             const t = strip(ls.flatMap((l) => l.pieces.map((q) => q.text)).join(""));
-            const big = Math.max(...ls.map((l) => l.big));
-            if (ls.length >= 2 && big >= LARGE_PT) {
-              hit("layout/large-text-wrap", i, `${big}pt の文字が ${ls.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
+            const large = ls.map((l) => Math.max(0, ...l.pieces.filter((q) => strip(q.text)).map((q) => q.fontSize))).filter((sz) => sz >= LARGE_PT);
+            if (large.length >= 2) {
+              const big = Math.max(...large);
+              hit("layout/large-text-wrap", i, `${big}pt の文字が ${large.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
               break;
             }
             const wide = ls.length >= 2 ? Math.max(...ls.map((l) => l.w / l.big)) : 0;

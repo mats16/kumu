@@ -1,8 +1,8 @@
 // kumu update: 動いているファイルの場所から入れた経路を見分け、その経路で最新の版にする。
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KumuError } from "@kumu/core/errors";
 import { version } from "../package.json";
@@ -14,7 +14,7 @@ export const TARGETS = ["darwin-arm64", "linux-x64", "linux-arm64"];
 export type Install =
   | { via: "binary"; path: string }
   | { via: "npm" | "bun" | "uv" | "pipx" | "pip"; command: string[] }
-  | { via: "npx" | "bunx" | "uvx" | "pipx run" | "project" | "source" | "uv" | "pipx"; hint: string };
+  | { via: "npx" | "bunx" | "uvx" | "pipx run" | "project" | "source" | "uv" | "pipx" | "pip"; hint: string };
 
 type InstallPath = "npm" | "bun" | "pipx" | "uv" | "uv-tools" | "pipx-venvs";
 
@@ -24,6 +24,36 @@ function managedInstall(via: "uv" | "pipx", venv: string, root: string | undefin
   const setting = via === "uv" ? "UV_TOOL_DIR" : "PIPX_HOME";
   const home = via === "uv" ? dirname(venv) : dirname(dirname(venv));
   return { via, hint: `${via} の現在の保存先（${root ?? "読めない"}）は実行中の環境（${venv}）と一致しない。別のインストールを変えずに止めた。この環境を作った設定（${setting}: ${home}）に戻して kumu update を動かす` };
+}
+
+/** install.sh と pip --user は同じ bin を使うため、場所だけでは所有者を決められない。 */
+function pipInstall(path: string): Install | undefined {
+  const prefix = dirname(dirname(path));
+  for (const library of ["lib", "lib64"]) {
+    const lib = join(prefix, library);
+    let directories: string[];
+    try { directories = readdirSync(lib); } catch { continue; }
+    for (const directory of directories) for (const site of ["site-packages", "dist-packages"]) {
+      const dir = join(lib, directory, site);
+      let infos: string[];
+      try { infos = readdirSync(dir).filter((n) => /^kumu-[^-]+\.dist-info$/.test(n)); } catch { continue; }
+      for (const info of infos) {
+        const recordPath = join(dir, info, "RECORD");
+        let record: string;
+        try { record = readFileSync(recordPath, "utf8"); } catch { continue; }
+        const owns = record.split("\n").some((line) => {
+          const field = line.match(/^("(?:[^"]|"")*"|[^,]*),/)?.[1];
+          if (!field) return false;
+          const entry = resolve(dir, field.startsWith('"') ? field.slice(1, -1).replaceAll('""', '"') : field);
+          try { return realpathSync(entry) === path; } catch { return false; }
+        });
+        if (!owns) continue;
+        // RECORD からは元の Python や --user・--prefix の指定を復元できない
+        return { via: "pip", hint: `venv の外に pip で入れた kumu（${recordPath}）なので、置き換えずに止めた。インストールに使った Python の絶対パスと、元の --user・--prefix・PYTHONUSERBASE などの設定を確認し、同じ保存先を指定して上げる: '<インストールに使った Python の絶対パス>' -m pip install --upgrade kumu` };
+      }
+    }
+  }
+  return undefined;
 }
 
 /** compiled は bun build --compile の単体バイナリ（wheel の中身も同じ）。path はそのとき実行ファイル、でなければこのモジュールの実パス。 */
@@ -44,8 +74,7 @@ export function installOf(compiled: boolean, path: string, installPath: (via: In
       if (cache && path.startsWith(`${cache}/`)) return { via: "uvx", hint: "uvx で動いている（入れていない）。最新の版は uvx kumu@latest で動かす" };
       return { via: "pip", command: [join(dirname(path), "python"), "-m", "pip", "install", "--upgrade", "kumu"] };
     }
-    // shortcut: venv の外に pip で入れた wheel（pip install --user）も単体バイナリとして置き換える。pip の記録とずれたら、そのとき見分ける
-    return { via: "binary", path };
+    return pipInstall(path) ?? { via: "binary", path };
   }
   if (path.includes("/_npx/")) return { via: "npx", hint: "npx で動いている（入れていない）。最新の版は npx -y -p @mats16/kumu@latest kumu で動かす" };
   if (path.includes("/bunx-")) return { via: "bunx", hint: "bunx で動いている（入れていない）。最新の版は bunx --bun -p @mats16/kumu@latest kumu で動かす" };

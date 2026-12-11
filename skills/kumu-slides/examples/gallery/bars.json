@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "夜間の処理は 2 年で 3 分の 1 になった", "lead": "左は年ごとの夜間の処理の時間、右は部署ごとの利用者の数", "kicker": "bars",
+ "title": "夜間の処理は 2 年で 3 分の 1 になった", "lead": "左は年ごとの夜間の処理の時間、右は部署ごとの利用者の数",
  "body": [
   {"type": "row", "items": [
     {"type": "bars", "items": [{"name": "2024", "value": 180}, {"name": "2025", "value": 120}, {"name": "2026", "value": 60, "highlight": true}], "unit": "分"},

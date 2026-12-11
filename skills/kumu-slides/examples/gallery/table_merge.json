@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "セルを結合した比べる表", "lead": "見出しの行を 2 段にし、セルに記法・塗り・寄せを書く", "kicker": "table のセル",
+ "title": "セルを結合した比べる表", "lead": "見出しの行を 2 段にし、セルに記法・塗り・寄せを書く",
  "body": [
   {"type": "table", "headerRows": 2, "borders": "grid", "valign": "top", "columnRatios": [1.1, 1.5, 2.2, 2.2], "columnAlign": ["left", "left", "center", "center"],
    "rows": [

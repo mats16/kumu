@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "数字を強調する", "lead": "大きな数字と単位、何の数かを 1 つの箱に組む", "kicker": "stat",
+ "title": "数字を強調する", "lead": "大きな数字と単位、何の数かを 1 つの箱に組む",
  "body": [
   {"type": "row", "items": [
     {"type": "stat", "value": "16", "unit": "モデル", "caption": "本番で動いている数", "subtitle": "見本の値"},

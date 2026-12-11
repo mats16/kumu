@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "どの入口から始めるか", "lead": "同格の選択肢を横 1 列のカードに並べ、本文の上下の中央に置く", "kicker": "row valign",
+ "title": "どの入口から始めるか", "lead": "同格の選択肢を横 1 列のカードに並べ、本文の上下の中央に置く",
  "body": [
   {"type": "row", "valign": "middle", "items": [
     {"type": "card", "icon": "tabler:message-circle", "title": "会話から", "text": "問いを\n言葉で投げる", "align": "center", "fontSize": 14, "titleFontSize": 20},

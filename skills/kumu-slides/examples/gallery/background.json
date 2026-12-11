@@ -1,4 +1,4 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "background", "title": "暗い背景の上は、文字が白になる",
+ "title": "暗い背景の上は、文字が白になる",
  "background": {"src": "assets/wide.png", "overlay": {"color": "INVERSE", "opacity": 0.9}},
  "body": [{"type": "text", "text": "overlay の色が暗いと tone は dark。タイトル・本文・フッターが、濃い地の上の色になる。", "fontSize": 14}]}

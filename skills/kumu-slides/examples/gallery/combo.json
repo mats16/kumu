@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "売上は 4 年で 2 倍になり、利益率も上がった", "lead": "左は年ごとの売上と利益率（2025 は見込み）、右は窓口ごとの 1 件の対応の時間と目標", "kicker": "bars・line・threshold",
+ "title": "売上は 4 年で 2 倍になり、利益率も上がった", "lead": "左は年ごとの売上と利益率（2025 は見込み）、右は窓口ごとの 1 件の対応の時間と目標",
  "body": [
   {"type": "row", "itemRatios": [3, 2], "items": [
     {"type": "bars", "items": [{"name": "2022", "value": 120}, {"name": "2023", "value": 150}, {"name": "2024", "value": 210}, {"name": "2025", "value": 260, "tentative": true}], "unit": "億円",

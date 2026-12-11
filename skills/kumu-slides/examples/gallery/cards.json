@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "印のあるカードを並べる", "lead": "アイコン・番号・ロゴを左か上に置き、row の矢印でつなぐ", "kicker": "card",
+ "title": "印のあるカードを並べる", "lead": "アイコン・番号・ロゴを左か上に置き、row の矢印でつなぐ",
  "body": [
   {"type": "row", "arrows": true, "items": [
     {"type": "card", "icon": "tabler:database", "title": "取り込む", "text": "届いたままの形で残す"},

@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "カードの角は shape で選ぶ", "lead": "既定の角丸のほか、元の資料をなぞるときはピルか四角にする（丸みの数は書かない）", "kicker": "card の shape",
+ "title": "カードの角は shape で選ぶ", "lead": "既定の角丸のほか、元の資料をなぞるときはピルか四角にする（丸みの数は書かない）",
  "body": [
   {"type": "row", "arrows": true, "items": [
     {"type": "card", "icon": "tabler:database", "title": "取り込む", "text": "取り込みと変換", "valign": "middle", "shape": "pill"},

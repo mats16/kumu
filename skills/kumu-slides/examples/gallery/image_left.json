@@ -1,5 +1,5 @@
 {"apiVersion": "slides/v1", "kind": "page", "pageLayout": "image-left",
- "kicker": "pageLayout", "title": "左の半分に画像、右に本文",
+ "title": "左の半分に画像、右に本文",
  "areas": {"image": [{"type": "image", "src": "assets/tall.png", "fit": "cover", "alt": "色の帯の縦長の画像"}]},
  "body": [{"type": "list", "items": [{"title": "画像", "text": "areas の image に置き、fit を cover にして領域を埋める"}, {"title": "本文", "text": "右の半分に流れる。image-right なら左右が入れ替わる"}, {"title": "結論バンド", "text": "本文の幅で折り返す"}]}],
  "takeaway": "狭い版面の結論バンドは、短い文にする"}

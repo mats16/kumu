@@ -242,6 +242,15 @@ window.fetch = async (url, init) => {
     await wait(() => document.querySelectorAll('nav button').length === 2 && document.querySelector('nav svg'), 'ページの一覧が出ない');
     await wait(() => side() && cards().length === 2, '開いていた案が戻らない');
     if (cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('戻した案が元の状態から始まらない');
+    // 選択中の金の枠とは別に、Tab で移った先のフォーカスも見える
+    const visibleFocus = b => {
+      b.focus();
+      const css = getComputedStyle(b);
+      return document.activeElement === b && css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0;
+    };
+    if (!visibleFocus(document.querySelectorAll('nav button')[1]) || current() !== 0) throw Error('未選択のページのフォーカスが見えない');
+    if (!visibleFocus(cards()[1]) || cards()[0].getAttribute('aria-pressed') !== 'true') throw Error('未選択の案のフォーカスが見えない');
+    cards()[0].focus();
     if (!window.fontLoads.some(f => /"Noto Sans JP"\|字$/.test(f))) throw Error('案の字の書体をそろえない: ' + window.fontLoads);
     window.liveEvents.proposal({ data: JSON.stringify({ id: 'second' }) });
     await wait(() => cards()[1]?.getAttribute('aria-pressed') === 'true', 'Agent の提案が最初の案から始まらない');
@@ -412,6 +421,38 @@ window.fetch = async (url, init) => {
     finishVariants();
     await wait(() => side().textContent.includes('latest-target'), '後の選択が表示されない');
     if (selectionWrites.join(',') !== 'POST,DELETE,POST') throw Error('選択の保存順が逆転した: ' + selectionWrites);
+
+    // inspect 前の名前と、inspect 後のパンくずも表示中のページだけに出す
+    key('Escape'); await pause();
+    let finishLoadingInspect, finishLoadingVariants;
+    let loadingInspectCalls = 0;
+    const loadingInfo = { ...${JSON.stringify(data)}, target: 'loading-page1#/body/0', pointer: '/body/0', ancestors: [{ pointer: '', label: 'ページ全体' }, { pointer: '/body/0', label: '読み込み中の行' }] };
+    window.fetch = (url, init) => {
+      if (String(url).startsWith('/api/live/inspect') && new URL(String(url), location.href).searchParams.get('pointer')) {
+        loadingInspectCalls++;
+        return new Promise(resolve => { finishLoadingInspect = () => resolve(response(loadingInfo)); });
+      }
+      if (String(url) === '/api/live/variants') return new Promise(resolve => { finishLoadingVariants = () => resolve(response(proposal('loaded-page1'))); });
+      return baseFetch(url, init);
+    };
+    clickLink();
+    if (!side().querySelector('[role=status]')) throw Error('inspect 前に読み込み状態が出ない');
+    key('ArrowDown');
+    if (!side().textContent.includes('ページ 2 / 2') || side().querySelector('[role=status]')) throw Error('inspect 前の選択が別のページに出た');
+    key('ArrowUp');
+    if (!side().querySelector('[role=status]')) throw Error('元のページで inspect 待ちの選択が戻らない');
+    finishLoadingInspect();
+    await wait(() => finishLoadingVariants, '案の読み込みが始まらない');
+    const oldBreadcrumb = Array.from(side().querySelectorAll('button')).find(b => b.textContent === '読み込み中の行');
+    if (!oldBreadcrumb || !side().textContent.includes('loading-page1')) throw Error('同じページの読み込み中に名前とパンくずが消えた');
+    key('ArrowDown');
+    if (!side().textContent.includes('ページ 2 / 2') || side().textContent.includes('loading-page1') || side().querySelector('[role=status]')) throw Error('案の読み込み中に別ページの操作欄が残った');
+    oldBreadcrumb.click(); await pause();
+    if (loadingInspectCalls !== 1 || current() !== 1) throw Error('別ページの古いパンくずから選択を始めた');
+    key('ArrowUp');
+    if (!side().textContent.includes('読み込み中の行') || !side().querySelector('[role=status]')) throw Error('戻ったページで読み込み中のパンくずが復元されない');
+    finishLoadingVariants();
+    await wait(() => cards().length === 2, '同じページの案が表示されない');
 
     // グラフの棒のようなデータの行は、いちばん近い要素に上げる。図形のないすき間は、その点を含むいちばん小さい要素を選ぶ
     key('Escape');

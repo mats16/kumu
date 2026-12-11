@@ -102,7 +102,8 @@ function boot(): void {
   let annotations: { destroy(): void } | null = null;
   let feedbackId: string | undefined;
   const feedbackStates = new Map<string, string>();
-  const currentProposal = (): VariantsResponse | null => proposal?.page === page + 1 ? proposal : null;
+  const onPage = <T extends { page: number }>(target: T | null): T | null => target?.page === page + 1 ? target : null;
+  const currentProposal = (): VariantsResponse | null => onPage(proposal);
   const items = (): CompareItem[] => {
     const selected = currentProposal();
     return selected ? [selected.original, ...selected.variants] : [];
@@ -159,7 +160,7 @@ function boot(): void {
   const rail = el("nav", { overflowY: "auto", padding: "14px 12px 14px 6px", background: "#1b1c1f", display: "flex", flexDirection: "column", gap: "12px" });
   rail.setAttribute("aria-label", "ページの一覧");
   const thumbs = deck.pages.map((_, i) => {
-    const b = el("button", { display: "flex", gap: "6px", alignItems: "flex-start", padding: "0", border: "0", background: "transparent", color: "#8d918c", cursor: "pointer", font: "inherit", textAlign: "left", flex: "none", outline: "none" }); // フォーカスは表示中のページの金の枠で見せる（go がフォーカスを移す）
+    const b = el("button", { display: "flex", gap: "6px", alignItems: "flex-start", padding: "0", border: "0", background: "transparent", color: "#8d918c", cursor: "pointer", font: "inherit", textAlign: "left", flex: "none" });
     b.type = "button";
     b.setAttribute("aria-label", `ページ ${i + 1}`);
     const frame = el("div", { position: "relative", flex: "1", aspectRatio: ratio, background: "#fff", borderRadius: "3px", overflow: "hidden", outline: "2px solid transparent", outlineOffset: "2px" });
@@ -232,8 +233,8 @@ function boot(): void {
     slide = svg;
     boxes = null;
     loadElements();
-    const target = proposal ?? inspect ?? picked;
-    if (highlight && target && target.page === page + 1) addTargetHighlight(svg, target.pointer, target.file);
+    const target = onPage(proposal) ?? onPage(inspect) ?? onPage(picked);
+    if (highlight && target) addTargetHighlight(svg, target.pointer, target.file);
     hoverBox.style.display = "none";
     canvas.style.cursor = item && active > 0 ? "default" : "pointer";
     banner.replaceChildren();
@@ -413,9 +414,10 @@ function boot(): void {
     side.replaceChildren();
     cards = [];
     const selected = loading ? null : currentProposal();
-    const shown = selected ?? (inspect?.page === page + 1 ? inspect : null);
+    const info = onPage(inspect), pending = loading ? onPage(picked) : null;
+    const shown = selected ?? info;
     // 案を待つ間も、名前・コピー・パンくずは同じ形で先に出し、案の場所だけを読み込み中にする
-    const name = shown?.target ?? (loading ? inspect?.target ?? (picked && `${picked.file.split(/[\\/]/).pop()}#${picked.pointer}`) : null);
+    const name = shown?.target ?? (pending && `${pending.file.split(/[\\/]/).pop()}#${pending.pointer}`);
     if (!name) {
       const ds = data.diagnostics.filter((d) => d.page === page + 1 || d.page === 0);
       side.append(
@@ -432,12 +434,11 @@ function boot(): void {
     const copy = btn("コピー", () => void navigator.clipboard?.writeText(name).then(() => showToast(`コピー: ${name}`), () => showToast(name)));
     head.append(code, copy);
     side.append(panelHead(ELEMENT_ICON, selected?.title ?? "選択中の要素", closeSelection), head);
-    const info = inspect;
     if (info?.ancestors.length) {
       const scope = el("div", { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" });
       info.ancestors.forEach((a, i) => {
         if (i) scope.append(el("span", { color: "#5f635f" }, "›"));
-        const b = btn(a.label, () => void openTarget(info.file, a.pointer, info.page));
+        const b = btn(a.label, () => { if (onPage(inspect) === info) void openTarget(info.file, a.pointer, info.page); });
         Object.assign(b.style, { padding: "4px 8px", fontSize: "11px" });
         if (a.pointer === info.pointer) b.style.borderColor = "#d8bd78";
         scope.append(b);
@@ -449,12 +450,12 @@ function boot(): void {
       return;
     }
     if (!selected) {
-      side.append(section("案"), el("div", { color: "#fca5a5", fontSize: "12px" }, inspect?.reason ?? "この要素は編集できない"));
+      side.append(section("案"), el("div", { color: "#fca5a5", fontSize: "12px" }, info?.reason ?? "この要素は編集できない"));
       return;
     }
     const grid = el("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" });
     cards = items().map((item, idx) => {
-      const card = el("button", { display: "flex", flexDirection: "column", gap: "6px", padding: "6px", borderRadius: "9px", border: "2px solid #2e333c", background: "#1d2026", color: "#e5e7eb", cursor: "pointer", textAlign: "left", font: "inherit", minWidth: "0", outline: "none" }); // フォーカスは金の枠で見せる
+      const card = el("button", { display: "flex", flexDirection: "column", gap: "6px", padding: "6px", borderRadius: "9px", border: "2px solid #2e333c", background: "#1d2026", color: "#e5e7eb", cursor: "pointer", textAlign: "left", font: "inherit", minWidth: "0" });
       card.type = "button";
       card.title = item.description || item.label;
       const thumb = el("div", { position: "relative", width: "100%", aspectRatio: ratio, background: "#fff", borderRadius: "3px", overflow: "hidden" });

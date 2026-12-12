@@ -93,6 +93,16 @@ test("描き足し・接続の変更・削除・再グループ化による移�
   }
 });
 
+test("code の改行が LF・CRLF・CR のいずれでも行の高さと強調範囲が一致する", async () => {
+  const compile = async (code: string) => (await compileCanvas({
+    ...basic(), nodes: [{ id: "a", type: "code", code, highlightLines: [1] }], edges: [],
+  })).canvas;
+  const lf = await compile("a\nb");
+  expect(lf).not.toBeNull();
+  expect(await compile("a\r\nb")).toEqual(lf);
+  expect(await compile("a\rb")).toEqual(lf);
+});
+
 test("code.json の id・色・部品のような値を Canvas の構造として解釈しない", async () => {
   const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "code", json: { id: "a", type: "row", valign: "middle", color: "自由な値" } }], edges: [] });
   expect(r.canvas).not.toBeNull();

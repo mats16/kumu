@@ -161,7 +161,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
         resolveCodeSource(e, loc, base, fs);
         const nodes: CanvasGraphic[] = [];
         let y = 12;
-        const lines = e.code.split("\n");
+        const lines = e.code.split(/\r\n?|\n/);
         if (e.title) lines.unshift(e.title);
         for (const [i, s] of lines.entries()) {
           const title = !!e.title && i === 0;

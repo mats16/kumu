@@ -85,13 +85,14 @@ export function compileToSceneDetailed(
   });
   const themeWarnings: { message: string; origin?: SourceOrigin }[] = [];
   let outer = outerDeck;
+  let description: string | undefined;
   const identity = (path?: string): string | undefined => {
     if (!path) return undefined;
     try { return fs.identity(path).target; } catch { return fs.resolve(path); }
   };
   const table = (t: Record<string, unknown>) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== "$file"));
   const make = prepareSpec(file ?? data, composer, env, (deck, base, origin) => {
-    if (outer) { outer = false; return; }
+    if (outer) { description = deck.description; outer = false; return; }
     const key = DECK_THEME_KEYS.find((k) => Object.hasOwn(deck, k));
     if (!key) return;
     const at = origin ? childOrigin(origin, key) : undefined;
@@ -119,5 +120,5 @@ export function compileToSceneDetailed(
     const reference = make.referenceMeta[page.id];
     if (reference) reference.citationIds = page.nodes.filter((n) => builder.nodeLocs.get(n.id)?.endsWith(".citation")).map((n) => n.id);
   }
-  return { scene, meta: { ...sceneMeta(builder), referenceMeta: make.referenceMeta, suppressions: make.suppressions }, pages, theme, themeCtx };
+  return { scene, meta: { ...sceneMeta(builder), description, referenceMeta: make.referenceMeta, suppressions: make.suppressions }, pages, theme, themeCtx };
 }

@@ -80,9 +80,16 @@ export async function guard(
   return null;
 }
 
-/** 組んだときのリビジョンを、Drive のファイルの appProperties に残す（guard が比べる）。extra も同じ書き込みで残す（組んだ composer の名前など） */
-export async function stamp(fid: string, rev: string | null, key: string, extra: Record<string, string>, client: GoogleClient): Promise<void> {
-  await client.request("PATCH", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=id`, { appProperties: { [key]: rev, ...extra } });
+/** 途中経過は appProperties だけに残し、組み終えたときに他のアプリも読める properties と説明を同時に更新する。 */
+export async function stamp(
+  fid: string, key: string, value: string | null, client: GoogleClient,
+  built?: { apiVersion: string; description?: string; extra: Record<string, string> },
+): Promise<void> {
+  await client.request("PATCH", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=id`, {
+    appProperties: { [key]: value, ...built?.extra },
+    properties: built && { kumu_api_version: built.apiVersion, kumu_revision: value },
+    description: built?.description,
+  });
 }
 
 /** 組んだ composer の名前を残すキー（今のキーと同じ kumu の接頭辞）。キーのないデッキは default で組んだもの */

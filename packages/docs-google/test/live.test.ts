@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GoogleClient, trash } from "@kumu/google";
+import { DRIVE, GoogleClient, trash } from "@kumu/google";
 import { main } from "@kumu/cli/docs";
 
 const FOLDER_ID = process.env.KUMU_TEST_DRIVE_FOLDER_ID;
@@ -14,6 +14,7 @@ cpSync(SAMPLES, work, { recursive: true });
 for (const name of ["basic", "themed"]) {
   const file = join(work, `${name}.json`), meta = JSON.parse(readFileSync(file, "utf8"));
   meta.theme ??= "standard";
+  meta.description = "文書の見本";
   writeFileSync(file, JSON.stringify(meta));
   const body = join(work, `${name}-body.md`);
   writeFileSync(body, readFileSync(body, "utf8").replace(/図: [^\n]*\n```mermaid\n[\s\S]*?```\n|```mermaid\n[\s\S]*?```\n/g, "")
@@ -45,6 +46,9 @@ describe.skipIf(!FOLDER_ID)("Google Docs", () => {
     const [, built] = await cli("new", FOLDER_ID!, `${day}_試し_米国向け_kumu-docs`, join(work, "themed.json"));
     const did = JSON.parse(built).documentId;
     made.push(did);
+    const f = await client.request("GET", `${DRIVE}/files/${did}?fields=appProperties,properties,description&supportsAllDrives=true`);
+    expect(f.description).toBe("文書の見本");
+    expect(f.properties).toMatchObject({ kumu_api_version: "docs/v1", kumu_revision: f.appProperties.kumu_doc_body });
     const [code, text] = await cli("check", did, join(work, "themed.json"));
     expect(text).toContain("== 要修正（doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: 0 ==");
     expect(code).toBe(0);

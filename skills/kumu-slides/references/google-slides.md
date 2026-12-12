@@ -76,6 +76,12 @@ kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyrig
 - `new` stops before creating anything if `publish.google` is already set; `build` that deck instead, or remove `publish.google` to publish a separate deck. A deck folder copied by hand keeps the `fileId`, so its `build` rewrites the original deck: remove `publish.google` from the copy before `new`.
 - `new`, `plan` and `build` take a deck.json (`kind: deck`); its filename must end in `.json` (case-insensitive). A single page file goes into a deck.json's `pages` first. Only the root deck.json's `publish` is read; a nested deck's `publish` is for building that deck on its own.
 
+## Drive metadata
+
+`new` and `build` set the Drive file description from the root deck.json's optional `description` string, even with `--pages`. For example, `"description": "移行計画と次の判断事項"`. Omitting the key preserves the existing description. An empty string clears it. `plan` shows the supplied value, even when no slides need rebuilding.
+
+On success, kumu writes two Drive `properties` visible to other apps with access to the file. These are `kumu_api_version: "slides/v1"` and `kumu_revision` (the Drive revision ID at build time). The edit check still uses private `appProperties`.
+
 ## Rebuilding after changes (plan, build)
 
 ```sh

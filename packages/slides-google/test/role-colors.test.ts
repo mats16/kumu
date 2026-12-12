@@ -131,7 +131,7 @@ test("$schema を書いてもよく、知らないキーには近い書けるキ
   for (const [el, near] of [[{ type: "card", header: "a" }, "近いもの: title"], [{ type: "bars", items: [{ name: "a", value: 1 }], title: "x" }, "近いもの: caption"],
     [{ type: "image", url: "a.png" }, "近いもの: src"], [{ type: "text", text: "a", fontsize: 12 }, "近いもの: fontSize"]] as const)
     await expect(page({ body: [el] })).rejects.toThrow(near);
-  await expect(loadDeck([{ apiVersion: "slides/v1", kind: "deck", name: "d", pages: ["p.json"], type: "deck" }], opts)).rejects.toThrow("書けるもの: name・pages・theme・theme_name・theme_file・authorNotes");
+  await expect(loadDeck([{ apiVersion: "slides/v1", kind: "deck", name: "d", pages: ["p.json"], type: "deck" }], opts)).rejects.toThrow("書けるもの: name・pages・description・theme・theme_name・theme_file・authorNotes");
 });
 
 test("stat の value は数でも書け、card・bars の items はオブジェクトで書く", async () => {

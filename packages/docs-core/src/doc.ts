@@ -29,7 +29,7 @@ export type DocBlock = Origin & (
 export type Block = DocBlock;
 export type DocumentWarning = { message: string; origin?: SourceOrigin; rule?: string };
 export type SkeletonApproval = { section: string; reason: string };
-export type DocumentMeta = Record<string, string | string[] | SkeletonApproval[]> & { skeletonOk?: SkeletonApproval[] };
+export type DocumentMeta = Record<string, string | string[] | SkeletonApproval[]> & { description?: string; skeletonOk?: SkeletonApproval[] };
 /** 節と台帳の事実の紐付け。block は節の頭（見出しか本文ファイルの先頭）、null はテンプレート照合で本文を省いた節。ID の検証は省かない。 */
 export type FactBinding = { block: number | null; ids: string[]; origin: SourceOrigin };
 export interface DocumentIR {

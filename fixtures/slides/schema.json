@@ -4246,6 +4246,10 @@
      "minItems": 1,
      "description": "ページかデッキのファイルのパス"
     },
+    "description": {
+     "type": "string",
+     "description": "Google Drive のファイルの説明（一番外の deck.json のみ。省略で既存の説明を保ち、空文字で消す）"
+    },
     "theme": {
      "$ref": "#/$defs/themeInline",
      "description": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）"

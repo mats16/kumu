@@ -7,12 +7,15 @@
   "apiVersion": "docs/v1",
   "kind": "document",
   "name": "20261208_Lakebase の導入の検討｜Internal Only",
+  "description": "Lakebase の導入候補と検証項目",
   "theme": "standard",
   "title": "Lakebase の導入の検討",
   "subtitle": "2026 年 12 月 8 日",
   "body": ["01-summary.md", "chapters/02-background.md"]
 }
 ```
+
+`new` and `build` set the Drive file description from the optional `description` string. Omitting it preserves the existing description. An empty string clears it. The description stays out of the document body.
 
 `body: ["body.md"]` keeps a short document together. Multiple files let you edit or reorder chapters separately; their boundaries close Markdown blocks but do not add page breaks. Figure and table numbering continues across all files. Duplicate body paths stop with an error.
 

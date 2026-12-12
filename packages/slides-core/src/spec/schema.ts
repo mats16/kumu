@@ -63,7 +63,7 @@ export const BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const
 export const ELEMENT_BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const satisfies Schema;
 export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
 export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
-export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", refs: "refsPath", publish: "publish" }];
+export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { description: "string", theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", refs: "refsPath", publish: "publish" }];
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;
 export const SPEC_PAGE: Record<string, Schema> = {
@@ -75,6 +75,7 @@ export const SPEC_PAGE: Record<string, Schema> = {
 };
 
 export const SPEC_UNIT: Record<string, string> = {
+  "deck.description": "Google Drive のファイルの説明（一番外の deck.json のみ。省略で既存の説明を保ち、空文字で消す）",
   "deck.theme": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）",
   "deck.refs": "台帳ファイル（refs/v1）1 つへのパス（deck.json からの相対。台帳の形は kumu-refs スキル）",
   "deck.publish": "書き出し先。kumu new が作ったデッキの ID を書き込み、plan・build はここから読む（一番外の deck.json のものだけ。書き換えてもページを作り直さない）",

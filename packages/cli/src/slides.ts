@@ -23,9 +23,9 @@ import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ApiError, GoogleClient, SLIDES } from "@kumu/google";
-import { fileId } from "@kumu/core/publish";
+import { fileId, type Publish } from "@kumu/core/publish";
 import { build, checkIcons, cmdPlan, pagesOf, pickPages, resolveBuild, PLAN_FIELDS } from "@kumu/slides-google/google/build";
-import { oldTarget, publishedId, publishOf, refuseNew, writePublish } from "./publish.ts";
+import { oldTarget, publishedId, refuseNew, writePublish } from "./publish.ts";
 import { DECK_FIELDS } from "@kumu/slides-google/google/notes";
 import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
@@ -44,7 +44,7 @@ import { attachOrigins, getOrigin } from "@kumu/core/origin";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
 import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
-import { checkThemeSelection, nearKey, specBrief, specSchema } from "@kumu/slides-core/spec/schema";
+import { checkThemeSelection, nearKey, SPEC_DECK, specBrief, specCheck, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/google/decode";
 import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelection, type Dict } from "@kumu/slides-core/theme";
 
@@ -323,11 +323,13 @@ const need = (a: Args, n: number): void => {
   if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
-/** new・plan・build が受ける deck.json（書き出し先の publish はデッキにだけ書ける）。 */
-function deckJson(file: string, cmd: string): Dict {
+/** plan・build が Google からテーマを読む前に、一番外のデッキの説明と書き出し先も検証する。 */
+function deckPublish(file: string, cmd: string): Publish | undefined {
   const data = readJson(file, nodeFs());
   if (data?.kind !== "deck") throw new KumuError(`${cmd} は deck.json（kind: deck）を受ける（組むデッキの ID を publish に持つため）。ページのファイルなら、deck.json の pages に並べてそれを渡す: ${file}`);
-  return data;
+  const { apiVersion, kind, $schema, ...deck } = data;
+  specCheck(deck, SPEC_DECK, file, null, { file, pointer: "" });
+  return deck.publish;
 }
 
 const deckFonts = (l: Loaded, _p: Presentation, selection?: number[]) => fontsFor(fontsCacheDir(), l.deck.scene!, selection);
@@ -640,7 +642,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const [, folder, name] = a.pos as [string, string, string, string], file = resolve(a.pos[3]!);
       if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
       if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
-      refuseNew(file, publishOf(file, deckJson(file, "new")), `kumu build ${file}`);
+      refuseNew(file, deckPublish(file, "new"), `kumu build ${file}`);
       const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsCacheDir(), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
       const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client, o.iconsCacheFile); // 作る前に止める
@@ -654,7 +656,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const arg = a.pos[1]!, file = resolve(arg);
       if (!/\.json$/i.test(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
       if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${arg}）`);
-      const pid = publishedId(file, publishOf(file, deckJson(file, cmd)), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+      const pid = publishedId(file, deckPublish(file, cmd), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
       const sel = pages(a);
       if (sel) pagesIn(sel, deckPages(file).length);
       const { p, own, l } = await remote(a, pid, file, `title,${cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`}`, client);

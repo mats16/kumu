@@ -6,7 +6,7 @@ import { KumuError } from "@kumu/core/errors";
 import { canonJson } from "@kumu/core/json";
 import { carry, del, DOCS, DRIVE, folderId, GDOCS, guard, needBrand, stamp, type GoogleClient } from "@kumu/google";
 import type { Block, DocumentIR } from "@kumu/docs-core/doc";
-import { COPYRIGHT_PT, type Theme } from "@kumu/docs-core/theme";
+import { API_VERSION, COPYRIGHT_PT, type Theme } from "@kumu/docs-core/theme";
 import { cellReqs, color, font, pt, styleReqs, T_FIELDS, P_FIELDS, tableReqs, Writer, footerText, type Req } from "./write.ts";
 
 export const STAMP = "kumu_doc_body"; // 組んだ直後の本文の指紋（guard が比べる）。revisionId は 24 時間しか有効でなく、直していないのに変わるので使わない
@@ -103,10 +103,11 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
     if (carrier) await del(carrier, client); // 貼った画像は文書の中に写し取られているので、仮のファイルは消してよい
   }
   await footer(did, send, doc.name, o.copyright, t, client);
-  await stamp(did, `${t.font}\t${t.mono}`, FONTS, {}, client); // 指紋（STAMP）より先に書く。途中で止まっても、指紋の新しい文書に前の書体が残らない
   const final = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   if (final.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、本文の指紋を記録せずに止める");
-  await stamp(did, bodyHash(final.body), STAMP, {}, client);
+  await stamp(did, STAMP, bodyHash(final.body), client, {
+    apiVersion: API_VERSION, description: doc.meta.description, extra: { [FONTS]: `${t.font}\t${t.mono}` },
+  });
   return { documentId: did, url: `https://docs.google.com/document/d/${did}/edit`, blocks: doc.blocks.length, requests: n, warnings: doc.warnings.length };
 }
 

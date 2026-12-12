@@ -3,6 +3,7 @@ import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, getOrigin } from "@kumu/core/origin";
 import { s, validateObject } from "@kumu/core/schema";
 import { refsPath } from "@kumu/core/references";
+import { publishType } from "@kumu/core/publish";
 import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { RULES } from "./lint.ts";
 
@@ -20,7 +21,7 @@ const REQUIRED = {
 const OPTIONAL = {
   theme: s.nonEmptyString(), lang: s.nonEmptyString(),
   cover: s.custom<Record<string, unknown>>("cover", '{"lines": ["題"], "left": "宛先", "logo": "logo.png"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(COVER_REQUIRED, COVER_OPTIONAL)),
-  title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath,
+  title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath, publish: publishType,
   omit: s.array(s.nonEmptyString()),
   skeletonOk: s.array(s.custom<Record<string, unknown>>("skeletonApproval", '{"section": "節名", "reason": "理由"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(APPROVAL_REQUIRED, {}))),
   suppress: suppressType(RULES),

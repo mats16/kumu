@@ -1,11 +1,12 @@
 // 文書の入口・引数・Google 書き込み前の検証。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main as kumu } from "@kumu/cli";
 import { main, DOCS_COMMANDS, OPTIONS, USAGE } from "@kumu/cli/docs";
+import { writePublish } from "@kumu/cli/publish";
 import { nodeFs } from "@kumu/core/fs-node";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { fakeApi } from "./fake.ts";
@@ -30,7 +31,7 @@ test("Docs のオプション表は USAGE と一致し、コマンドごとの�
   expect(new Set(Object.values(DOCS_COMMANDS).flat())).toEqual(new Set(OPTIONS.filter((k) => k !== "--version")));
   await expect(main(["themes", "--composer", "sharp"])).rejects.toThrow("スライド用のオプション");
   await expect(main(["themes", "--force"])).rejects.toThrow("themes では使えない");
-  await expect(main(["build", "id", "--copyright", "--force"])).rejects.toThrow("--copyright の値がない");
+  await expect(main(["build", "doc.json", "--copyright", "--force"])).rejects.toThrow("--copyright の値がない");
 });
 
 test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数を読まない", async () => {
@@ -49,7 +50,7 @@ test("JSON を文書へ振り分け、旧 Markdown と Google API JSON を案内
   const dir = work(), file = join(dir, "doc.json"), api = fakeApi();
   writeDocument(file, { name: "題" }, "本文\n");
   await expect(kumu(["new", "folder", "x", file, "--copyright", "© X"], api.client)).rejects.toThrow("YYYYMMDD_");
-  await expect(kumu(["build", "id", join(dir, "doc.md")], api.client)).rejects.toThrow("旧 doc.md");
+  await expect(kumu(["build", join(dir, "doc.md")], api.client)).rejects.toThrow("旧 doc.md");
   writeFileSync(file, JSON.stringify({ documentId: "id", body: { content: [] } }));
   await expect(kumu(["lint", file], api.client)).rejects.toThrow("--document <ファイルまたはURL>");
   expect(api.calls).toEqual([]);
@@ -58,22 +59,25 @@ test("JSON を文書へ振り分け、旧 Markdown と Google API JSON を案内
 test("不正な図表の幅では既存の本文を書き換える前に止まる", async () => {
   const dir = work(), file = join(dir, "doc.json");
   for (const text of ["表: 比較 {widths: 0 0}\n|a|b|\n|---|---|", "|---|---|", "![図](https://example.com/x.png){width=0}"]) {
-    writeDocument(file, { name: "題" }, text);
+    writeDocument(file, { name: "題", publish: { google: { fileId: "id" } } }, text);
     const api = fakeApi();
-    await expect(main(["build", "id", file, "--copyright", "© X"], api.client)).rejects.toThrow();
+    await expect(main(["build", file, "--copyright", "© X"], api.client)).rejects.toThrow(); // publish があるので、ID の誤りではなく原稿の誤りで止まる
     expect(api.calls).toEqual([]);
   }
 });
 
 test("init は明示した出力先に原稿一式を写し、上書きせず止まる", async () => {
   const dir = work(), file = join(dir, "tpl.json"), out = join(dir, "out");
-  writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
+  writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }], publish: { google: { fileId: "template-doc" } } }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
+  const source = readFileSync(file, "utf8");
   await expect(main(["init", file])).rejects.toThrow("--out");
   await quiet(() => main(["init", file, "--out", out]));
   const result = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
   expect(result.name).toBe("<資料名>");
   expect(result.original).toBeUndefined();
   expect(result.skeletonOk).toBeUndefined();
+  expect(result.publish).toBeUndefined(); // 写すと、新しい文書の build がテンプレートの文書を書き換える
+  expect(readFileSync(file, "utf8")).toBe(source);
   expect(readFileSync(join(out, result.body[0]), "utf8")).toContain("<!-- 保つ注記 -->");
   await expect(main(["init", file, "--out", out])).rejects.toThrow("もうある");
 });
@@ -92,6 +96,69 @@ test("new が失敗したら作った文書をゴミ箱に移す", async () => {
   const api = fakeApi({ get: (u) => u.includes("/files?") ? { id: "made" } : u.includes("body(content(endIndex))") ? { body: { content: [] } } : undefined });
   await expect(main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client)).rejects.toThrow();
   expect(api.calls.some((c) => c.body?.trashed === true)).toBe(true);
+});
+
+test("build は doc.json の publish.google.fileId の文書を組み、ない・旧形の引数・URL では Google を呼ぶ前に止める", async () => {
+  const dir = work(), file = join(dir, "doc.json"), api = fakeApi();
+  writeDocument(file, { name: "題" }, "本文\n");
+  await expect(main(["build", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} に publish.google.fileId がない。文書を kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file} で作る`);
+  await expect(main(["build", "https://docs.google.com/document/d/1AbC/edit", file], api.client)).rejects.toThrow(`${file} に "publish": {"google": {"fileId": "1AbC"}} と書いて、kumu-docs build ${file} で組む`);
+  await expect(kumu(["build", "1AbC", file], api.client)).rejects.toThrow('"fileId": "1AbC"'); // kumu からも文書へ振り分けて止める
+  writeDocument(file, { name: "題", publish: { google: { fileId: "https://docs.google.com/document/d/1AbC/edit" } } }, "本文\n");
+  await expect(main(["build", file], api.client)).rejects.toThrow('google.fileId には URL ではなく ID を書く: "fileId": "1AbC"');
+  writeDocument(file, { name: "題", publish: { gogle: { fileId: "1AbC" } } }, "本文\n");
+  await expect(main(["build", file], api.client)).rejects.toThrow("知らない書き出し先 gogle（近いもの: google。");
+  expect(api.calls).toEqual([]);
+  writeDocument(file, { name: "題", publish: { google: { fileId: "1AbC" } } }, "本文\n");
+  const [, out] = await quiet(() => main(["build", file, "--copyright", "© X", "--force"], api.client));
+  expect(JSON.parse(out)).toMatchObject({ documentId: "1AbC", url: "https://docs.google.com/document/d/1AbC/edit" });
+  expect(api.calls[0]!.url).toContain("/documents/1AbC?");
+});
+
+test("new は作った文書の ID を doc.json に書き戻し、ほかのキー・書式を保つ。publish.google があれば作らずに止める", async () => {
+  const dir = work(), file = join(dir, "doc.json");
+  writeDocument(file, { name: "題" }, "本文\n");
+  const doc = JSON.parse(readFileSync(file, "utf8"));
+  writeFileSync(file, JSON.stringify({ ...doc, publish: {} }, null, 4)); // 末尾の改行なし・4 字下げ
+  const api = fakeApi({ get: (u) => u.includes("/files?") ? { id: "made" } : undefined });
+  await quiet(() => main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client));
+  const raw = readFileSync(file, "utf8");
+  expect(JSON.parse(raw)).toEqual({ ...doc, publish: { google: { fileId: "made" } } });
+  expect(raw).toStartWith('{\n    "apiVersion"');
+  expect(raw.endsWith("\n")).toBe(false);
+  const calls = api.calls.length;
+  await expect(main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} にはもう publish.google.fileId（made）がある。そのファイルを組み直すなら kumu-docs build ${file}`);
+  expect(api.calls.length).toBe(calls);
+});
+
+test("new は文書へのシンボリックリンクを保ち、実体へ書き戻して本文の解決先を変えない", async () => {
+  const dir = work(), source = join(dir, "source"), alias = join(dir, "alias"), file = join(source, "doc.json"), link = join(alias, "doc.json");
+  mkdirSync(source); mkdirSync(alias);
+  writeDocument(file, { name: "題" }, "本文\n");
+  symlinkSync(file, link);
+  const api = fakeApi({ get: (url) => url.includes("/files?") ? { id: "made" } : undefined });
+  await quiet(() => main(["new", "folder", "20261208_題", link, "--copyright", "© X"], api.client));
+  expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(JSON.parse(readFileSync(file, "utf8")).publish).toEqual({ google: { fileId: "made" } });
+  expect(() => compileDocument(link, { fs: nodeFs() })).not.toThrow();
+});
+
+test("書き戻す実体が消えたら ID を警告し、リンクを保ったまま実体の復元後に再試行できる", () => {
+  const dir = work(), file = join(dir, "doc.json"), link = join(dir, "alias.json");
+  writeDocument(file, { name: "題" }, "本文\n");
+  symlinkSync(file, link);
+  rmSync(file);
+  const write = process.stderr.write;
+  let warning = "";
+  process.stderr.write = ((text: string) => { warning += text; return true; }) as typeof write;
+  try { writePublish(link, "made"); } finally { process.stderr.write = write; }
+  expect(warning).toContain('手で "publish": {"google": {"fileId": "made"}} を足す');
+  expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(existsSync(file)).toBe(false);
+  writeDocument(file, { name: "題" }, "本文\n");
+  writePublish(link, "made");
+  expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(JSON.parse(readFileSync(file, "utf8")).publish).toEqual({ google: { fileId: "made" } });
 });
 
 test("init は入れ子の原稿・画像を写し、同じ接頭辞を持つ隣のフォルダを拒否する", async () => {

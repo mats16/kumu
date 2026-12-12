@@ -7,6 +7,7 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import type { VirtualFS } from "@kumu/core/fs";
 import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
+import { formatJsonLike } from "./publish.ts";
 import { childPointer, rootOrigin } from "@kumu/core/origin";
 import { ancestorPointers, getAtPointer, parsePointer, setAtPointer } from "@kumu/core/pointer";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";
@@ -167,21 +168,6 @@ function patchedSourceOptions(prepared: Prepared, opts: LoadOptions, file: strin
     readBytes(p) { return matches(p) ? Buffer.from(text) : base.readBytes(p); },
   };
   return { ...opts, fs, files: undefined };
-}
-
-/** 既存 JSON ファイルのインデントと末尾改行を検出する。 */
-function detectFormat(raw: string): { indent: string | number; trailingNewline: boolean } {
-  const trailingNewline = raw.endsWith("\n");
-  for (const line of raw.split(/\r?\n/)) {
-    const m = /^(\t+| +)\S/.exec(line);
-    if (m) return { indent: m[1]!.startsWith("\t") ? "\t" : m[1]!.length, trailingNewline };
-  }
-  return { indent: 2, trailingNewline: true };
-}
-
-export function formatJsonLike(value: unknown, raw: string): string {
-  const { indent, trailingNewline } = detectFormat(raw);
-  return JSON.stringify(value, null, indent) + (trailingNewline ? "\n" : "");
 }
 
 /** デッキが参照する編集可能なページ／要素 JSON ファイルの正規化パス集合。テーマ・参照台帳は含めない。 */

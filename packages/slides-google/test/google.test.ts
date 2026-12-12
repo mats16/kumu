@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { slidesPlacedPath, thumbnailsPacePath } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
-import { ApiError, composerChange, DRIVE, fileId, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
-import { type BuildDeck, type ChosenDeps, type Req, PAGE_HASH, build, buildPlan, chosen, cmdPlan, pagesOf, checkIcons, readPlaced, warm, writePlaced } from "../src/google/build.ts";
+import { fileId } from "@kumu/core/publish";
+import { ApiError, composerChange, DRIVE, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
+import { type BuildDeck, type Req, PAGE_HASH, build, buildPlan, cmdPlan, pickPages, pagesOf, checkIcons, readPlaced, warm, writePlaced } from "../src/google/build.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
 import { loadDeck } from "../src/engine.ts";
 import { fixLines } from "../src/html-deck.ts";
@@ -694,12 +695,7 @@ describe("build", () => {
         if (f.link) d.text(s, `${f.link} へ`, f.link);
       }
     });
-    const deps: ChosenDeps = { // file_kind・spec_files・theme_path の代わり
-      fileKind: (f) => (f === "deck.json" ? "deck" : /^p\d\.json$/.test(f) ? "page" : f.endsWith("navy.json") ? "theme" : null),
-      specNames: (f) => (f === "deck.json" ? ["p1", "p2", "p3"] : [f.replace(".json", "")]),
-      themePath: (mark) => (mark === "navy" ? "/themes/slides/navy.json" : null),
-    };
-    const pick = (fs: string[], dk: BuildDeck) => chosen(fs, dk, null, deps);
+    const pick = (ns: number[], dk: BuildDeck) => pickPages(ns, dk).only;
     for (const n of ["p1", "p2", "p3"]) page(n, `${n} の前`);
     await run(g, spec(), { force: true });
     let before = [...g.live];
@@ -708,12 +704,12 @@ describe("build", () => {
     page("p3", "p3 の後");
     let dk = spec();
     g.props[STAMP] = "画面で直した"; // guard が「画面で直されている」と見る
-    let got = await cmdPlan(PID, dk, null, pick(["p2.json"], dk), undefined, { client: g.client });
+    let got = await cmdPlan(PID, dk, null, pick([2], dk), undefined, { client: g.client });
     g.props[STAMP] = "rev";
     expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["前に組んだあとに画面で直されている"], notes: [] });
     files.p1!.note = "選んでいない。";
     dk = spec();
-    await run(g, dk, { only: pick(["p2.json"], dk) });
+    await run(g, dk, { only: pick([2], dk) });
     expect(g.live[0]).toBe(before[0]!);
     expect(g.live[2]).toBe(before[2]!);
     expect(g.live[1]).not.toBe(before[1]!);
@@ -724,8 +720,8 @@ describe("build", () => {
     expect(got.notes).toEqual([1, 3]); // 組んでいないノートの直し（選ばずに残したページ・キーを消したページは空のノートと比べる）
     page("p3", "p3 の後");
     page("p1", "p1 の前");
-    expect((await fails(async () => pick(["nope.json"], dk))).message).toContain("読めない");
-    expect(pick(["deck.json"], dk)).toEqual(new Set(["p1", "p2", "p3"])); // デッキのファイルは、その全ページ
+    expect((await fails(async () => pick([4], dk))).message).toContain("--pages 4: デッキは 3 ページ");
+    expect(pick([3, 1, 2], dk)).toEqual(new Set(["p1", "p2", "p3"]));
     // 選んでいないページは、中身の同じページへのリンクを持っていても前のまま（twins の作り直しは、作り直すページにだけ当てる）
     files.p1 = { title: "p1 の前", note: "ノート。", link: "p2" };
     page("p2", "同じ");
@@ -733,11 +729,11 @@ describe("build", () => {
     await run(g, spec(), { force: true });
     before = [...g.live];
     dk = spec();
-    await run(g, dk, { only: pick(["p3.json"], dk) });
+    await run(g, dk, { only: pick([3], dk) });
     expect(g.live).toEqual(before); // 変えていない p1
     files.p1!.title = "p1 の後";
     dk = spec();
-    await run(g, dk, { only: pick(["p3.json"], dk) });
+    await run(g, dk, { only: pick([3], dk) });
     expect(g.live).toEqual(before); // 変えた p1 も
     // 前のまま残すページは、前の中身のリンク（デッキから読む）で見る: 前の p1 は p3 へリンクしていて、p3 を作り直すと p1 も作り直す
     page("p3", "p3 だけ");
@@ -747,7 +743,7 @@ describe("build", () => {
     page("p3", "p3 を直した");
     g.oldLinks = () => ({ slides: [{ objectId: before[0], pageElements: [{ shape: { text: { textElements: [{ textRun: { style: { link: { pageObjectId: before[2] } } } }] } } }] }] });
     dk = spec();
-    await run(g, dk, { only: pick(["p3.json"], dk) });
+    await run(g, dk, { only: pick([3], dk) });
     g.oldLinks = null;
     expect(g.live[0]).not.toBe(before[0]!);
     expect(g.live[1]).toBe(before[1]!);
@@ -760,8 +756,8 @@ describe("build", () => {
     before = [...g.live];
     page("p2", "p2 を直している");
     dk = spec();
-    expect((await cmdPlan(PID, dk, null, pick(["p1.json"], dk), undefined, { client: g.client })).frozen).toEqual([2]);
-    await run(g, dk, { only: pick(["p1.json"], dk) });
+    expect((await cmdPlan(PID, dk, null, pick([1], dk), undefined, { client: g.client })).frozen).toEqual([2]);
+    await run(g, dk, { only: pick([1], dk) });
     expect(g.live).toEqual(before);
     // ノートだけ違う同じ見た目のページへのリンク: 組み直すたびにリンク元を作り直さない。リンク先を替えたら作り直す
     const linker = (to: string) => { files.p1 = { title: "p1", note: "ノート。", link: to }; };
@@ -778,18 +774,15 @@ describe("build", () => {
     await run(g, spec());
     expect(g.live[0]).not.toBe(before[0]!);
     expect(g.live.slice(1)).toEqual(before.slice(1));
-    // テーマのファイルは、デッキのテーマのファイルそのものだけを受け付ける
-    expect(chosen(["/themes/slides/navy.json"], dk, "navy", deps)).toEqual(new Set());
-    expect((await fails(async () => chosen(["/elsewhere/navy.json"], dk, "navy", deps))).message).toContain("デッキのテーマのファイルは");
     // テーマを書いたあとでページを組めずに止まっても、次の build が自分の書き込みを画面での修正と取り違えない（書いたすぐあとにリビジョンを残す）
     g.stamps.length = 0;
     g.failBatch = (reqs) => !reqs.some((r) => r.updatePageProperties?.objectId === "M");
     expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000", font: "M PLUS 2" }] }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
     expect(g.stamps.length).toBe(1);
-    const e = await fails(async () => chosen(["p2.json"], deckOf((x) => { x.page("pages.py の"); }), null, deps));
+    const e = await fails(async () => pickPages([1], deckOf((x) => { x.page("pages.py の"); })));
     expect(e).toBeInstanceOf(KumuError);
-    expect(e.message).toContain("ページに名前のあるデッキだけ");
+    expect(e.message).toContain("p1 にはページの名前（ページのファイル）がないので --pages で選べない");
   });
 
   test("組んだ composer の名前を残し、違う composer は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {

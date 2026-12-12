@@ -48,7 +48,8 @@ describe.skipIf(!FOLDER_ID)("Google Docs", () => {
     const [code, text] = await cli("check", did, join(work, "themed.json"));
     expect(text).toContain("== 要修正（doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: 0 ==");
     expect(code).toBe(0);
-    expect((await cli("build", did, join(work, "themed.json")))[0]).toBe(0); // 画面での修正もコメントもないので --force は要らない
+    expect(JSON.parse(readFileSync(join(work, "themed.json"), "utf8")).publish).toEqual({ google: { fileId: did } }); // build はここから読む
+    expect((await cli("build", join(work, "themed.json")))[0]).toBe(0); // 画面での修正もコメントもないので --force は要らない
   }, 300_000);
 
   test("表紙・箇条書き・引用・表・コードも、組んだ文書が themed.json と同じになる", async () => {

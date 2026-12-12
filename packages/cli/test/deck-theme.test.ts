@@ -23,7 +23,7 @@ afterEach(() => {
 });
 const write = (f: string, o: object) => writeFileSync(f, JSON.stringify(o));
 const page = { apiVersion: "slides/v1", kind: "page", title: "本文", body: [{ type: "text", text: "元の本文" }] };
-const deck = (selection: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "deck", name: "配色", ...selection, pages: ["p.json"] });
+const deck = (selection: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "deck", name: "配色", ...selection, pages: ["p.json"], publish: { google: { fileId: "pid" } } });
 const raw = { colors: { INVERSE: "112233" }, cornerRadius: 0.25 };
 const noGoogle = () => new GoogleClient({ token: "t", fetch: async (url) => { throw new Error(`Google を呼んだ: ${url}`); }, sleep: async () => {} });
 async function cli(argv: string[], client = noGoogle()): Promise<any> {
@@ -60,7 +60,7 @@ for (const marker of ["navy", "inline", null]) test(`保存済みテーマ ${mar
     calls.push(`${init.method ?? "GET"} ${url}`);
     return Response.json({ masters: [{ pageElements: marker ? [{ description: `kumu theme=${marker}` }] : [] }], layouts: [], slides: [] });
   } });
-  for (const args of [["plan", "pid", file], ["build", "pid", file], ["lint", file, "--presentation", "pid"],
+  for (const args of [["plan", file], ["build", file], ["lint", file, "--presentation", "pid"],
     ["compare", file, "--presentation", "pid", "--out", join(folder, "compare")]]) {
     calls.length = 0;
     await expect(cli(args, client)).rejects.toMatchObject({ name: "KumuError",
@@ -91,14 +91,14 @@ test("保存済みと同名または指定省略なら再利用でき、別名�
   } });
   for (const selection of [{ theme_name: "saved-brand" }, {}]) {
     write(file, deck(selection));
-    expect(await cli(["plan", "pid", file], client)).toMatchObject({ theme: [], rebuild: [], kept: 1 });
+    expect(await cli(["plan", file], client)).toMatchObject({ theme: [], rebuild: [], kept: 1 });
   }
   write(file, deck({ theme_name: "missing-brand" }));
-  await expect(cli(["plan", "pid", file], client)).rejects.toThrow("テーマ missing-brand のファイルがない");
+  await expect(cli(["plan", file], client)).rejects.toThrow("テーマ missing-brand のファイルがない");
   write(join(folder, "missing-brand.json"), { apiVersion: "slides/v1", kind: "theme", ...raw });
-  expect((await cli(["plan", "pid", file, "--theme-dir", folder], client)).theme).toContain("theme");
+  expect((await cli(["plan", file, "--theme-dir", folder], client)).theme).toContain("theme");
   write(file, deck({ theme_name: "navy" }));
-  expect(await cli(["plan", "pid", file], client)).toMatchObject({ theme: ["theme"], rebuild: [], kept: 1 });
+  expect(await cli(["plan", file], client)).toMatchObject({ theme: ["theme"], rebuild: [], kept: 1 });
 });
 
 test("--theme-dir の入口検査は CLI の値だけに行い、廃止した --theme-file は直し方を案内する", async () => {

@@ -70,7 +70,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と配置の点検
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
-kumu build <Google Slides の URL> deck.json --copyright "© 2026 Example, Inc."   # 変わったページだけを組む
+kumu build deck.json --copyright "© 2026 Example, Inc."             # 変わったページだけを組む（kumu new が deck.json に書いたデッキに）
 kumu lint doc.json                                                   # 文書の構造・テンプレート・配置の点検
 kumu schema --brief                                                   # JSON（slides/v1）の早見表
 ```

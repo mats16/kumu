@@ -3,7 +3,7 @@ import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
 import { loadDeck, presentationOf } from "../src/engine.ts";
 import { lint } from "../src/lint.ts";
 import { pageKey } from "../src/google/notes.ts";
-import { pagesOf, chosen } from "../src/google/build.ts";
+import { pagesOf } from "../src/google/build.ts";
 import { sceneDiagnostics } from "../src/html-deck.ts";
 import { memoryFs } from "@kumu/core/fs";
 
@@ -141,11 +141,6 @@ test("対応先がない・一意でない Google ページも非公開リンク
   }
 });
 
-
-test("参照ファイルを部分ビルド対象にすると、自動差分ビルドへの案内で止める", async () => {
-  const { l } = await check(page());
-  expect(() => chosen(["refs.json"], l.deck, null, { fileKind: () => "refs", specNames: () => [], themePath: () => null })).toThrow("台帳（refs/v1）はページ単位では選べない");
-});
 
 test("Google 側で出典行を消した場合は no-citation を出す", async () => {
   const { l } = await check(page({ citation: "公式" }));

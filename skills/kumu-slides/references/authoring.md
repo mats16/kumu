@@ -21,7 +21,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 | `kind` | Contents |
 |---|---|
-| `deck` | `name` (the deck's name), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)) |
+| `deck` | `name` (the deck's name), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)), `publish` (the Google Slides deck that `plan` and `build` rewrite, `{"google": {"fileId": "<ID>"}}`; `kumu new` writes it, see [google-slides.md](google-slides.md)) |
 | `page` | One page. `type` picks the page type (omit it for a body page) |
 | `element` | A file with a single element (one component written as JSON). Use it to try rendering one component |
 

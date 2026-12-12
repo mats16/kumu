@@ -1,7 +1,7 @@
 // 変わったページだけを組む build。
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { iconsVerifiedPath, slidesPlacedPath, writeFileAtomic } from "@kumu/core/home";
 import { canonJson } from "@kumu/core/json";
@@ -492,19 +492,19 @@ export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Prom
   return out;
 }
 
-export type FileKind = "theme" | "page" | "deck" | string | null;
-
-/** chosen が読むファイルの部品。 */
-export interface ChosenDeps {
-  fileKind(f: string): FileKind;
-  specNames(f: string): (string | null | undefined)[]; // ファイルのページの名前（spec_files の 4 つ目）
-  themePath(mark: string | null): string | null;
+/** --pages の番号で選んだページ（buildPlan の only）と、選んだページを base にしているので一緒に選んだ spotlight のページ（番号は 1 から）。 */
+export interface PagePick {
+  only: Set<string>;
+  added: { page: number; spotlightOf: number }[];
 }
 
-/** build・plan に渡したディスク上のファイルの、ページの名前の集合（buildPlan の only）。spotlight の base は要素のファイルも選べる。テーマはページを選ばない。 */
-export function chosen(files: string[], deck: BuildDeck, mark: string | null, deps: ChosenDeps): Set<string> {
-  if (!Object.keys(deck.pageNames).length) throw new KumuError("ファイルを選んで組めるのは、ページに名前のあるデッキだけ（ファイルを渡さずに組む）");
-  const names = new Set<string>();
+/** build・plan の --pages の番号（入れ子のデッキを展開したあとの通し番号）を、ページの名前の集合にする。選んだページを base にした spotlight のページも選ぶ
+ * （base の中身が変われば spotlight の中身も変わるため）。突き合わせは、ファイルの実体のパスで行う（symlink・.. を OS と同じ順で解く）。 */
+export function pickPages(numbers: readonly number[], deck: BuildDeck): PagePick {
+  const names: Record<string, string> = {};
+  for (const [n, sid] of Object.entries(deck.pageNames)) names[sid] = n;
+  const over = numbers.filter((n) => n > deck.slides.length);
+  if (over.length) throw new KumuError(`--pages ${over.join(",")}: デッキは ${deck.slides.length} ページ（1〜${deck.slides.length} の番号で書く）`);
   const paths = new Map<string, string>();
   const actual = (file: string): string => {
     if (!paths.has(file)) {
@@ -514,28 +514,26 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
     }
     return paths.get(file)!;
   };
-  for (const f of files) {
-    const kind = deps.fileKind(f);
-    if (kind === "refs") throw new KumuError(`${f}: 台帳（refs/v1）はページ単位では選べない。ファイルを指定せずに kumu build（または kumu plan）すれば、変更の影響があるページだけが自動で組み直される`);
-    // resolve/relative は symlink/.. を OS と違う順で解くので、読んだパスを native に渡す。
-    const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && actual(path) === actual(f))).map(([n]) => n);
-    if (kind === "theme") {
-      const want = deps.themePath(mark); // そろえるのはデッキのテーマのファイル。別のファイルを渡して違う値を当てたと思わせない
-      if (!want || resolve(f) !== resolve(want)) throw new KumuError(`${f}: デッキのテーマのファイルは ${want || `（${mark} のファイルがない）`}（テーマを替えるなら deck.json の theme・theme_name・theme_file を選び直して、ファイルを指定せずに kumu build する）`);
-    } else if (kind === "deck" || kind === "page" && !deck.pageFiles) {
-      for (const n of deps.specNames(f)) if (n) names.add(n);
-    } else if (kind === "page" || kind === "element" && related.length) {
-      if (!related.length) throw new KumuError(`${f} は deck.json に並んでおらず、spotlight の base でもない`);
-      for (const n of related) names.add(n);
-    } else if (kind === "element") {
-      throw new KumuError(`${f}: 要素のファイルを選べるのは、deck.json の spotlight の base のときだけ`);
-    } else {
-      throw new KumuError(`${f}: 読めないか、JSON のページ・デッキ・テーマのファイルでない（選べるのはその 3 つ）`);
-    }
+  const only = new Set<string>(), added: PagePick["added"] = [], picked = new Set<number>();
+  const pick = (k: number) => {
+    const sid = deck.slides[k - 1]!, name = names[sid];
+    // shortcut: 選ばないページを前のスライドと突き合わせる印がページの名前（ファイル名）なので、名前のないページは選べない. pages にインラインのページを書けるようにするときに、ページに ID を持たせる
+    if (name === undefined) throw new KumuError(`p${k} にはページの名前（ページのファイル）がないので --pages で選べない（--pages を外して組む）`);
+    only.add(name);
+    picked.add(k);
+  };
+  for (const k of numbers) pick(k);
+  for (const k of [...picked].sort((x, y) => x - y)) {
+    const file = deck.pageFiles?.[deck.slides[k - 1]!];
+    if (!file) continue;
+    deck.slides.forEach((sid, i) => {
+      const base = deck.pageBases?.[sid];
+      if (!base || picked.has(i + 1) || actual(base) !== actual(file)) return;
+      pick(i + 1);
+      added.push({ page: i + 1, spotlightOf: k });
+    });
   }
-  const miss = [...names].filter((n) => !(n in deck.pageNames)).sort();
-  if (miss.length) throw new KumuError(`${miss.join("・")} は deck.json に並んでいない`);
-  return names;
+  return { only, added };
 }
 
 /** ページの数が同じなら、全部を組んだときに build がノートを書き換えるページの番号（ノートのないページは空のノート）。ページの数が違えば null。 */

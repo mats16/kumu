@@ -4273,6 +4273,27 @@
      "type": "string",
      "minLength": 1,
      "description": "台帳ファイル（refs/v1）1 つへのパス（deck.json からの相対。台帳の形は kumu-refs スキル）"
+    },
+    "publish": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "書き出し先。kumu new が作ったファイルの ID を書き込み、build・plan はここから読む",
+     "properties": {
+      "google": {
+       "type": "object",
+       "required": [
+        "fileId"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "fileId": {
+         "type": "string",
+         "pattern": "^[\\w-]+$",
+         "description": "Google Drive の file ID（URL の /d/ の後ろ）"
+        }
+       }
+      }
+     }
     }
    },
    "required": [

@@ -22,8 +22,10 @@ import { inputFile, readJson } from "@kumu/core/fs";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
-import { build, checkIcons, chosen, cmdPlan, pagesOf, resolveBuild, PLAN_FIELDS } from "@kumu/slides-google/google/build";
+import { ApiError, GoogleClient, SLIDES } from "@kumu/google";
+import { fileId } from "@kumu/core/publish";
+import { build, checkIcons, cmdPlan, pagesOf, pickPages, resolveBuild, PLAN_FIELDS } from "@kumu/slides-google/google/build";
+import { oldTarget, publishedId, publishOf, refuseNew, writePublish } from "./publish.ts";
 import { DECK_FIELDS } from "@kumu/slides-google/google/notes";
 import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
@@ -44,7 +46,7 @@ import { specFiles } from "@kumu/slides-core/spec/files";
 import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
 import { checkThemeSelection, nearKey, specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/google/decode";
-import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelection, type ResolvedTheme, type Dict } from "@kumu/slides-core/theme";
+import { deckTheme, isBlank, loadTheme, themePages, resolveDeckTheme, themeSelection, type Dict } from "@kumu/slides-core/theme";
 
 export const USAGE = `usage: kumu <コマンド> [引数]
   kumu --version                         版（リリースのタグと npm の版と同じ）
@@ -100,9 +102,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  終わらないコマンドなのでバックグラウンドで起動し、標準出力の JSON の next（次に打つ live-poll）に従う
     live-poll <URL> (--out <フォルダ> | --ack <指示ID> [--out <フォルダ>])   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える。--out は次の受信にも使う。結果の next に次のコマンドがある
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
-    new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む
-    plan <デッキ> <deck.json> [<ページのファイル>…]                      build が書くもの（書かない）
-    build <デッキ> <deck.json> [<ページのファイル>…] [--force]           変わったページだけを組む
+    new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む。作ったデッキの ID を deck.json の publish.google.fileId に書き込む
+                                                 （publish.google がもうあれば、作らずに止める）
+    plan <deck.json> [--pages 3,5]                                     build が書くもの（書かない）。書き換えるデッキの題と URL、--pages なら選んだページのファイルと題も出す
+    build <deck.json> [--pages 3,5] [--force]                          deck.json の publish.google.fileId のデッキに、変わったページだけを組む。
+                                                 --pages は組むページを番号（kumu pages と同じ）で絞り、選んだページを base にした spotlight も組む。ほかのページは前のまま残す
     thumbnails <デッキ> [--size …] [--pages 3,5] [--lossless] (--out <フォルダ> | --base64)
                                                  --out は画像を書き、絶対パスの並びを返す
     compare <deck.json> (--presentation <デッキ> [--size …] | --google <フォルダ>) [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <フォルダ>
@@ -151,8 +155,8 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   live: ["--port", "--no-open", "--feedback", ...COMPILE],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
-  plan: COMPILE,
-  build: ["--force", ...COMPILE],
+  plan: ["--pages", ...COMPILE],
+  build: ["--pages", "--force", ...COMPILE],
   thumbnails: ["--size", "--pages", "--lossless", "--out", "--base64"],
   compare: ["--presentation", "--google", "--size", "--pages", "--tolerance", "--browser", "--text", "--out", ...COMPILE],
   inspect: ["--out"],
@@ -319,6 +323,13 @@ const need = (a: Args, n: number): void => {
   if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
+/** new・plan・build が受ける deck.json（書き出し先の publish はデッキにだけ書ける）。 */
+function deckJson(file: string, cmd: string): Dict {
+  const data = readJson(file, nodeFs());
+  if (data?.kind !== "deck") throw new KumuError(`${cmd} は deck.json（kind: deck）を受ける（組むデッキの ID を publish に持つため）。ページのファイルなら、deck.json の pages に並べてそれを渡す: ${file}`);
+  return data;
+}
+
 const deckFonts = (l: Loaded, _p: Presentation, selection?: number[]) => fontsFor(fontsCacheDir(), l.deck.scene!, selection);
 const sceneFonts = (scene: SceneDeck, selection?: number[]) => fontsFor(fontsCacheDir(), scene, selection);
 
@@ -378,25 +389,6 @@ async function remote(a: Args, pid: string, file: string, fields: string, client
   const l = await loadDeck(file, o);
   await fixLines(fontsCacheDir(), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
   return { p, resolved, own, l };
-}
-
-function only(a: Args, l: Loaded, theme: ResolvedTheme): Set<string> | null {
-  const files = a.pos.slice(3).filter((f) => f.endsWith(".json"));
-  if (!files.length) return null;
-  return chosen(files, l.deck, theme.name, {
-    fileKind: (f) => {
-      try {
-        const data = JSON.parse(readFileSync(f, "utf8"));
-        if (isRefsFile(data)) return "refs";
-        return data.kind ?? null;
-      } catch {
-        return null;
-      }
-    },
-    // テーマはコンパイル時に検証済み。ページ選択では、無視した内側のテーマを再検証しない。
-    specNames: (f) => [...specFiles(resolve(f), null, null, true, null, undefined, undefined, nodeFs(), new Set(), () => {})].map((x) => x[3]),
-    themePath: () => theme.file ?? null, // 組み込みのテーマはファイルでないので、渡したファイルとそろわない
-  });
 }
 
 /** lint --brief の 1 件 1 行。ページの順、同じページは error を先に。where のない指摘は - にして列をそろえる。抑制した指摘も理由つきで末尾に出す */
@@ -646,20 +638,31 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       need(a, 4);
       const [, folder, name, file] = a.pos as [string, string, string, string];
       if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
+      refuseNew(file, publishOf(file, deckJson(file, "new")), `kumu build ${file}`);
       const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsCacheDir(), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
       const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client, o.iconsCacheFile); // 作る前に止める
-      return out(await createDeck(folder, name, l, { checkedIcons, client, iconsCacheFile: o.iconsCacheFile }));
+      const made = await createDeck(folder, name, l, { checkedIcons, client, iconsCacheFile: o.iconsCacheFile });
+      writePublish(file, made.presentationId);
+      return out(made);
     }
     case "plan":
     case "build": {
-      need(a, 3);
-      const pid = fileId(a.pos[1]!);
-      const { p, resolved, own, l } = await remote(a, pid, a.pos[2]!, cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`, client);
+      need(a, 2);
+      const file = a.pos[1]!;
+      if (!file.endsWith(".json")) throw oldTarget(file, a.pos.find((x) => x.endsWith(".json")) ?? "deck.json", `kumu ${cmd}`);
+      if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${file}）`);
+      const pid = publishedId(file, publishOf(file, deckJson(file, cmd)), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+      const { p, own, l } = await remote(a, pid, file, `title,${cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`}`, client);
       client.clock.lap("要求を作る");
-      const sel = only(a, l, resolved);
-      if (cmd === "plan") return out(await cmdPlan(pid, l.deck, own, sel, p, { client, iconsCacheFile: o.iconsCacheFile }));
-      return out(await build(pid, l.deck, { force: a.bools.has("--force"), theme: own, only: sel, p, client, iconsCacheFile: o.iconsCacheFile }));
+      const sel = pages(a), picked = sel ? pickPages(sel, l.deck) : null;
+      const target = { title: p.title, url: `https://docs.google.com/presentation/d/${pid}/edit` };
+      // 番号は deck.json を並べ替えると別のページを指すので、選んだページのファイルと題も出す
+      const rows = picked && deckPages(file);
+      const extra = picked ? { selected: [...new Set([...sel!, ...picked.added.map((x) => x.page)])].sort((x, y) => x - y)
+        .map((n) => ({ page: n, file: rows![n - 1]!.file, title: rows![n - 1]!.title, ...picked.added.find((x) => x.page === n) })) } : {};
+      if (cmd === "plan") return out({ ...target, ...await cmdPlan(pid, l.deck, own, picked?.only ?? null, p, { client, iconsCacheFile: o.iconsCacheFile }), ...extra });
+      return out({ ...target, ...await build(pid, l.deck, { force: a.bools.has("--force"), theme: own, only: picked?.only ?? null, p, client, iconsCacheFile: o.iconsCacheFile }), ...extra });
     }
     case "thumbnails": {
       need(a, 2);

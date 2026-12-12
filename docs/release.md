@@ -2,6 +2,14 @@
 
 ## 次回のリリースノート
 
+- 非互換（Google への書き出し先）: deck.json・doc.json に書き出し先 `"publish": {"google": {"fileId": "<ID>"}}` を足し、`kumu plan`・`kumu build`・`kumu-docs build` はデッキ・文書の ID をここから読むようにした。変更は次のとおり。移行のコードは置かない（旧形は直し方を示して止まる）。
+  - `<デッキ>`・`<文書>` の位置引数をなくした。`kumu plan|build <デッキ> deck.json` は `kumu plan|build deck.json`、`kumu-docs build <文書> [doc.json]` は `kumu-docs build [doc.json]` になった。旧形で ID・URL を渡すと、deck.json・doc.json に書く `"fileId"` の値（URL なら取り出した ID）を示して止まる。`publish.google` がなければ、`kumu new` で作るか ID を書くように示して止まる。
+  - `kumu new`・`kumu-docs new` は、作ったデッキ・文書の ID を `publish.google.fileId` に書き戻す（書く直前に読み直し、ほかのキー・字下げ・末尾の改行を保つ。書けなければ作ったものは残して、手で足す値を警告に出す）。`publish.google` がすでにあれば、作る前に止まる。`kumu new`・`plan`・`build` は deck.json（`kind: deck`）だけを受ける（ページのファイル 1 つは deck.json の `pages` に並べる）。読むのは一番外の deck.json の `publish` だけ。
+  - スライドの組むページの選び方を、ページ・入れ子のデッキ・テーマ・要素のファイルの位置引数から、`--pages <番号>,…`（`kumu pages`・`lint`・`render` と同じ番号）に変えた。ファイルでは選べなくなった。元のページを選ぶと、それを base にした spotlight のページも今と同じく自動で入り、plan・build の出力の `selected` に `spotlightOf` として出る。base がデッキに並んでいない spotlight は、spotlight のページの番号で選ぶ。plan・build の出力に、書き換えるデッキの `title`・`url` と、`--pages` なら選んだページの番号・ファイル・題（`selected`）を足した。
+  - `kumu init`（文書）は `publish` を写さない（写すと、新しい文書の build がテンプレートの文書を書き換える）。手でフォルダを複製したときは `fileId` も付いてくるので、`new` の前に `publish.google` を消す。
+  - `fileId()`（URL から ID を取り出す）は `@kumu/google` から `@kumu/core/publish` に移した（内部のパッケージだけ。公開の入口は変わらない）。
+  - ページハッシュと appProperties のキーは変わらない（`publish` はページの要求に入らない）。`docs/architecture/` は `kumu build` の例を直したので、そのページのハッシュが変わる。
+
 - 非互換（出典と事実の台帳）: 台帳の説明を kumu-slides から新しいスキル [kumu-refs](../skills/kumu-refs/SKILL.md) に移し、Docs でも台帳を読めるようにした。調べ物の段階で kumu-refs だけを読んで台帳を書き、資料は台帳を指す 1 行を足すだけで点検と照合を受け継ぐ。移行のコードは置かない（古い名前は新しい名前を示して止まる）。変更は次のとおり。
   - 台帳の形: `apiVersion: "references/v1"`・`kind: "references"` を `refs/v1`・`refs` に、出典のキー `references` を `sources` に変えた。事実の `status`（`unverified`・`checked`・`verified`）をやめ、照合した日 `verifiedAt` にした（無ければ未照合。`verifiedAt` が根拠の出典の `checkedAt` より古ければ `ref/unverified-fact`）。根拠の原文を出典ごとに写す `basis.quotes` を足した（キーは `basis.refs` の ID だけ）。
   - 資料から台帳を指すキーを `refs`（台帳ファイル 1 つへの相対パス）にした。deck.json の `references_file` と、deck.json に直接書く `references`・`facts` はなくした。直接書いていた分は台帳ファイルに移す。

@@ -1,6 +1,6 @@
 # Document themes
 
-The default theme `standard` is A4, 10.5pt body, navy headings and a navy table header row. To match a company document template, write a theme file and pass it with `--theme-file <file>` to every `new`, `build` and `check` (repeatable). The file name is the theme name (alphanumerics, `-` and `_`); write `"theme": "<name>"` in doc.json.
+The default theme `standard` is A4, 10.5pt body, navy headings and a navy table header row. To match a company document template, write a theme file and pass it with `--theme-file <file>` to every `new`, `apply` and `check` (repeatable). The file name is the theme name (alphanumerics, `-` and `_`); write `"theme": "<name>"` in doc.json.
 
 ```json
 {"apiVersion": "docs/v1", "kind": "theme",

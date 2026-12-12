@@ -1,11 +1,11 @@
-// 書き出し先（deck.json・doc.json の publish）。種類ごとに 1 つだけ持つので、配列ではなく種類を名前にしたオブジェクトにする。
+// 書き出し先（deck.json・doc.json の remote）。種類ごとに 1 つだけ持つので、配列ではなく種類を名前にしたオブジェクトにする。
 import { nearKey, showValue, type SchemaType } from "./schema.ts";
 
 /** Google Slides・Docs の URL（…/d/<ID>/…）から file ID を取り出す。URL でなければそのまま返す。 */
 export const fileId = (s: string): string => /\/d\/([\w-]+)/.exec(s)?.[1] ?? s;
 
-export type Publish = { google?: { fileId: string } };
-export const PUBLISH_KINDS = ["google"] as const;
+export type Remote = { google?: { fileId: string } };
+export const REMOTE_KINDS = ["google"] as const;
 const ID = /^[\w-]+$/;
 const isDict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -13,9 +13,9 @@ const isDict = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 function problem(v: unknown): string | undefined {
   if (!isDict(v)) return `${showValue(v)} は書けない（{"google": {"fileId": "<ID>"}} の形で書く）`;
   for (const k of Object.keys(v)) {
-    if ((PUBLISH_KINDS as readonly string[]).includes(k)) continue;
-    const near = nearKey(k, PUBLISH_KINDS);
-    return `知らない書き出し先 ${k}（${near ? `近いもの: ${near}。` : ""}書けるもの: ${PUBLISH_KINDS.join("・")}）`;
+    if ((REMOTE_KINDS as readonly string[]).includes(k)) continue;
+    const near = nearKey(k, REMOTE_KINDS);
+    return `知らない書き出し先 ${k}（${near ? `近いもの: ${near}。` : ""}書けるもの: ${REMOTE_KINDS.join("・")}）`;
   }
   const g = v.google;
   if (g === undefined) return undefined;
@@ -28,13 +28,13 @@ function problem(v: unknown): string | undefined {
   return id !== g.fileId && ID.test(id) ? `google.fileId には URL ではなく ID を書く: "fileId": "${id}"` : `google.fileId ${showValue(g.fileId)} は ID の形でない（英数字・_・- だけ。URL なら /d/ の後ろ）`;
 }
 
-export const publishType: SchemaType<Publish> = {
-  name: "publish",
+export const remoteType: SchemaType<Remote> = {
+  name: "remote",
   label: '書き出し先（{"google": {"fileId": "<ID>"}}。Google は deck.json なら Slides、doc.json なら Docs）',
-  check: (v): v is Publish => problem(v) === undefined,
+  check: (v): v is Remote => problem(v) === undefined,
   explain: problem,
   jsonSchema: () => ({
-    type: "object", additionalProperties: false, description: "書き出し先。kumu new が作ったファイルの ID を書き込み、build・plan はここから読む",
+    type: "object", additionalProperties: false, description: "書き出し先。kumu new が作ったファイルの ID を書き込み、apply とスライドの plan はここから読む",
     properties: { google: { type: "object", required: ["fileId"], additionalProperties: false,
       properties: { fileId: { type: "string", pattern: "^[\\w-]+$", description: "Google Drive の file ID（URL の /d/ の後ろ）" } } } },
   }),

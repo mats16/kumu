@@ -128,10 +128,10 @@ npx kumu render 01-defaults.json --copyright "…" --composer sharp --out defaul
 
 Tell the user, and anyone writing pages with `kumu-slides`:
 
-- Pass the same `--composer sharp` or `--composer ./composer.ts` to every compiling kumu command for decks that use it (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `build`, `compare`, and `schema`; `pages`, `thumbnails` and `inspect` do not take it), or set `KUMU_COMPOSER=./composer.ts` once.
+- Pass the same `--composer sharp` or `--composer ./composer.ts` to every compiling kumu command for decks that use it (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`, and `schema`; `pages`, `thumbnails` and `inspect` do not take it), or set `KUMU_COMPOSER=./composer.ts` once.
 - `npx kumu schema --brief --composer ./composer.ts` lists the components to write.
-- Google Slides records only the composer's name (`kumu_slide_composer` in `appProperties`). Rebuilding a deck that was built with another composer stops, because every page is rebuilt and comments lose their anchors. Only with the user's agreement, rebuild all pages with `--force` (selecting page files is refused). Do not do this on your own.
-- Changing what a composer draws under the same name changes page hashes and rebuilds affected pages on the next build. Keep released composers stable; when making breaking changes, give the composer a new name so existing decks stop instead of changing quietly.
+- Google Slides records only the composer's name (`kumu_slide_composer` in `appProperties`). Rebuilding a deck that was built with another composer stops, because every page is rebuilt and comments lose their anchors. Only with the user's agreement, rebuild all pages with `apply --force` (without `--pages`). Do not do this on your own.
+- Changing what a composer draws under the same name changes page hashes and rebuilds affected pages on the next `apply`. Keep released composers stable; when making breaking changes, give the composer a new name so existing decks stop instead of changing quietly.
 
 ## Rules
 

@@ -53,11 +53,11 @@ function mockPlan(file: string, snapshot: object) {
   }, { client });
 }
 
-const publish = { google: { fileId: "pid" } };
+const remote = { google: { fileId: "pid" } };
 
 test("plan は Google の応答待ちにページが入れ替わっても組んだページのファイルと題を出す", async () => {
   const file = join(dir, "swap.json");
-  const swap = (name: string) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "差替え", pages: [name], publish }));
+  const swap = (name: string) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "差替え", pages: [name], remote }));
   for (const name of ["before.json", "after.json"]) {
     writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: name }));
   }
@@ -67,18 +67,18 @@ test("plan は Google の応答待ちにページが入れ替わっても組ん�
   expect((await plan("1")).selected).toEqual([{ page: 1, file: "after.json", title: "after.json" }]);
 });
 
-test("plan・build は symlink/.. を含む入力でも組むファイルと同じ publish とページを読む", async () => {
+test("plan・apply は symlink/.. を含む入力でも組むファイルと同じ remote とページを読む", async () => {
   const folder = join(dir, "root-identity"), elsewhere = join(folder, "elsewhere");
   mkdirSync(join(elsewhere, "child"), { recursive: true });
   symlinkSync(join(elsewhere, "child"), join(folder, "alias"));
   const arg = `${folder}/alias/../deck.JSON`, file = resolve(arg);
-  writeFileSync(join(elsewhere, "deck.JSON"), JSON.stringify({ apiVersion: "docs/v1", body: "missing.md", publish: { google: { fileId: "wrong" } } }));
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "正しいデッキ", pages: ["p.json"], publish }));
+  writeFileSync(join(elsewhere, "deck.JSON"), JSON.stringify({ apiVersion: "docs/v1", body: "missing.md", remote: { google: { fileId: "wrong" } } }));
+  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "正しいデッキ", pages: ["p.json"], remote }));
   writeFileSync(join(folder, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "正しい本文" }));
   const loaded = await loadDeck(file, { copyright: "© Example", run: "r0" }), plan = await mockPlan(arg, { ...loaded.pages, slides: [] })("1");
   expect(plan.presentationId).toBe("pid");
   expect(plan.selected).toEqual([{ page: 1, file: "p.json", title: "正しい本文" }]);
-  for (const command of ["plan", "build"]) {
+  for (const command of ["plan", "apply"]) {
     const calls: string[] = [];
     const client = new GoogleClient({ token: "test", fetch: async (url) => { calls.push(url); return new Response("通信の境界", { status: 400 }); } });
     await expect(kumu([command, arg, "--copyright", "© Example"], client)).rejects.toThrow("通信の境界");
@@ -87,15 +87,15 @@ test("plan・build は symlink/.. を含む入力でも組むファイルと同�
   }
 });
 
-test("plan・build はページ指定を Google に通信する前に検証し、new は拡張子のない入力を拒む", async () => {
+test("plan・apply はページ指定を Google に通信する前に検証し、new は拡張子のない入力を拒む", async () => {
   const folder = join(dir, "pages-before-google"), file = join(folder, "deck.json");
   mkdirSync(folder);
   writeFileSync(join(folder, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }));
   writeFileSync(join(folder, "sub.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "内側", pages: ["p.json"] }));
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "外側", pages: ["sub.json"], publish }));
+  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "外側", pages: ["sub.json"], remote }));
   const calls: string[] = [];
   const client = new GoogleClient({ token: "test", fetch: async (url) => { calls.push(url); throw new Error("通信してはいけない"); } });
-  for (const command of ["plan", "build"]) {
+  for (const command of ["plan", "apply"]) {
     for (const selection of ["0", "1.5", "1,", "nope"]) {
       await expect(main([command, file, "--pages", selection], client)).rejects.toThrow("--pages");
     }
@@ -105,26 +105,29 @@ test("plan・build はページ指定を Google に通信する前に検証し�
   expect(calls).toEqual([]);
 });
 
-test("plan・build は一番外の deck.json の publish だけを読み、ない・URL・知らない種類・ページのファイルは Google を呼ぶ前に止める", async () => {
-  const folder = join(dir, "publish"), file = join(folder, "deck.json"), inner = join(folder, "sub.json"), page = join(folder, "p.json");
+test("plan・apply は一番外の deck.json の remote だけを読み、ない・URL・知らない種類・ページのファイルは Google を呼ぶ前に止める", async () => {
+  const folder = join(dir, "remote"), file = join(folder, "deck.json"), inner = join(folder, "sub.json"), page = join(folder, "p.json");
   mkdirSync(folder);
   const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", ...o }));
   write(page, { kind: "page", title: "本文" });
-  write(inner, { kind: "deck", name: "内側", pages: ["p.json"], publish: { google: { fileId: "inner" } } }); // 内側のデッキを単独で組むときのもの
+  write(inner, { kind: "deck", name: "内側", pages: ["p.json"], remote: { google: { fileId: "inner" } } }); // 内側のデッキを単独で組むときのもの
   const calls: string[] = [];
   const none = new GoogleClient({ token: "t", fetch: async (url) => { calls.push(url); throw new Error(`Google を呼んだ: ${url}`); } });
   const run = (cmd: string, f: string, client = none) => main([cmd, f, "--copyright", "© Example"], client);
-  for (const cmd of ["plan", "build"]) {
+  write(file, { kind: "deck", name: "外側", pages: ["sub.json"], publish: remote });
+  await expect(main(["new", "folder", "20261208_題", file], none)).rejects.toThrow(/publish.*remote/);
+  await expect(run("apply", file)).rejects.toThrow(/publish.*remote/);
+  for (const cmd of ["plan", "apply"]) {
     write(file, { kind: "deck", name: "外側", pages: ["sub.json"] });
-    await expect(run(cmd, file)).rejects.toThrow(`${file} に publish.google.fileId がない。デッキを kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file} で作る`);
-    write(file, { kind: "deck", name: "外側", pages: ["sub.json"], publish: { google: { fileId: "https://docs.google.com/presentation/d/1AbC-_x/edit#slide=id.p" } } });
-    await expect(run(cmd, file)).rejects.toThrow('publish: google.fileId には URL ではなく ID を書く: "fileId": "1AbC-_x"');
-    write(file, { kind: "deck", name: "外側", pages: ["sub.json"], publish: { gogle: { fileId: "1AbC" } } });
+    await expect(run(cmd, file)).rejects.toThrow(`${file} に remote.google.fileId がない。デッキを kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file} で作る`);
+    write(file, { kind: "deck", name: "外側", pages: ["sub.json"], remote: { google: { fileId: "https://docs.google.com/presentation/d/1AbC-_x/edit#slide=id.p" } } });
+    await expect(run(cmd, file)).rejects.toThrow('remote: google.fileId には URL ではなく ID を書く: "fileId": "1AbC-_x"');
+    write(file, { kind: "deck", name: "外側", pages: ["sub.json"], remote: { gogle: { fileId: "1AbC" } } });
     await expect(run(cmd, file)).rejects.toThrow("知らない書き出し先 gogle（近いもの: google。書けるもの: google）");
     await expect(run(cmd, page)).rejects.toThrow(`${cmd} は deck.json（kind: deck）を受ける`);
   }
   expect(calls).toEqual([]);
-  write(file, { kind: "deck", name: "外側", pages: ["sub.json"], publish: { google: { fileId: "pid" } } });
+  write(file, { kind: "deck", name: "外側", pages: ["sub.json"], remote: { google: { fileId: "pid" } } });
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
   const logs: string[] = [];
   console.log = (s: string) => void logs.push(s);
@@ -136,7 +139,7 @@ test("plan・build は一番外の deck.json の publish だけを読み、な�
 test("元のページを番号で選ぶ plan は、それを base にした spotlight も選んで理由を出し、spotlight だけの選択と無関係なページの凍結は保つ", async () => {
   const file = join(dir, "spot-deck.json"), base = join(dir, "base.json"), spot = join(dir, "spot.json"), other = join(dir, "other.json");
   const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
-  const writeDeck = (pages: string[]) => write(file, { kind: "deck", name: "強調", pages, publish });
+  const writeDeck = (pages: string[]) => write(file, { kind: "deck", name: "強調", pages, remote });
   const writeBase = (text: string) => write(base, { title: "ベース", body: [{ type: "tag", id: "b", text }] });
   writeDeck([base, spot, other]);
   writeBase("前の本文");
@@ -166,7 +169,7 @@ test.each(["page", "element"])("%s のベースと同じ名前の別のファイ
   const file = join(folder, "deck.json"), base = join(shared, "base.json"), other = join(folder, "base.json"), spot = join(folder, "spot.json"), sibling = join(folder, "sibling.json");
   const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
   const writeBase = (text: string) => write(base, kind === "page" ? { title: "元のページ", body: [{ type: "tag", id: "b", text }] } : { kind, type: "tag", id: "b", text });
-  write(file, { kind: "deck", name: "パスで選ぶ", pages: [other, spot, sibling], publish });
+  write(file, { kind: "deck", name: "パスで選ぶ", pages: [other, spot, sibling], remote });
   writeBase("前の本文");
   write(other, { title: "無関係な base.json" });
   for (const f of [spot, sibling]) write(f, { type: "spotlight", base, focus: ["b"] });
@@ -189,7 +192,7 @@ test.each(["page", "element"])("%s の symlink/.. のベースは、OS が読ん
   const raw = `${folder}/link/../base.json`, base = join(real, "base.json"), root = join(folder, "base.json"), spot = join(folder, "spot.json");
   const write = (f: string, o: object) => writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...o }));
   const writeBase = (text: string) => write(base, kind === "page" ? { title: "元のページ", body: [{ type: "tag", id: "b", text }] } : { kind, type: "tag", id: "b", text });
-  write(file, { kind: "deck", name: "実体で選ぶ", pages: [root, spot], publish });
+  write(file, { kind: "deck", name: "実体で選ぶ", pages: [root, spot], remote });
   writeBase("前の本文");
   write(root, { title: "無関係なページ" });
   write(spot, { type: "spotlight", base: raw, focus: ["b"] });
@@ -232,7 +235,7 @@ test("plan: テーマのファイルがなければデッキの値で組み、�
   });
   iconsCacheFile = join(dir, "icons_ok");
   const deckFile = join(dir, "list-deck.json");
-  writeFileSync(deckFile, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "一覧", pages: [PAGE], publish }));
+  writeFileSync(deckFile, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "一覧", pages: [PAGE], remote }));
   const plan = async (...more: string[]) => {
     const logs: string[] = [];
     console.log = (s: string) => void logs.push(s);
@@ -246,14 +249,14 @@ test("plan: テーマのファイルがなければデッキの値で組み、�
   expect(heads.length).toBe(2); // 確かめた名前は、もう問い合わせない
 });
 
-test("plan・build は残すページのアイコンを確かめず、new は作る前に全ページを確かめる", async () => {
+test("plan・apply は残すページのアイコンを確かめず、new は作る前に全ページを確かめる", async () => {
   const file = join(dir, "partial.json");
   const first = join(dir, "first.json"), second = join(dir, "second.json");
   const page = (path: string, title: string, icon: string) => writeFileSync(path, JSON.stringify({
     apiVersion: "slides/v1", kind: "page", title, body: [{ type: "list", icon, items: ["本文"] }],
   }));
   const partial = { apiVersion: "slides/v1", kind: "deck", name: "部分更新", theme_name: "navy", pages: [first, second] };
-  writeFileSync(file, JSON.stringify({ ...partial, publish }));
+  writeFileSync(file, JSON.stringify({ ...partial, remote }));
   page(first, "前", "tabler:database");
   page(second, "残すページ", "tabler:circle-check");
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
@@ -292,22 +295,23 @@ test("plan・build は残すページのアイコンを確かめず、new は作
     return JSON.parse(logs.join("\n"));
   };
   expect(await command("plan", file, "--pages", "1")).toMatchObject({ rebuild: [1], frozen: [2] });
-  expect(await command("build", file, "--pages", "1")).toMatchObject({ rebuilt: [1], frozen: [2] });
+  expect(writes).toEqual([]);
+  expect(await command("apply", file, "--pages", "1")).toMatchObject({ rebuilt: [1], frozen: [2] });
   expect(heads).toEqual(["https://api.iconify.design/tabler/database.svg"]);
   expect(writes.length).toBeGreaterThan(0);
   writes.length = 0;
   await expect(command("plan", file, "--pages", "2")).rejects.toThrow("アイコンがない: nope:missing");
-  await expect(command("build", file, "--pages", "2")).rejects.toThrow("アイコンがない: nope:missing");
+  await expect(command("apply", file, "--pages", "2")).rejects.toThrow("アイコンがない: nope:missing");
   expect(writes).toEqual([]);
   const absent = snapshot.slides.pop()!;
   await expect(command("plan", file, "--pages", "1")).rejects.toThrow("アイコンがない: nope:missing"); // 未作成のページは選んでいなくても作る
   snapshot.slides.push(absent);
   absent.pageElements = [{ shape: { text: { textElements: [{ textRun: { style: { link: { pageObjectId: snapshot.slides[0]!.objectId } } } }] } } }];
-  await expect(command("build", file, "--pages", "1")).rejects.toThrow("アイコンがない: nope:missing"); // 作り直す先へのリンクを持つページも確かめる
+  await expect(command("apply", file, "--pages", "1")).rejects.toThrow("アイコンがない: nope:missing"); // 作り直す先へのリンクを持つページも確かめる
   absent.pageElements = [];
   expect(writes).toEqual([]);
   const fresh = join(dir, "partial-new.json");
-  writeFileSync(fresh, JSON.stringify(partial)); // publish があると、new はアイコンを確かめる前に止まる
+  writeFileSync(fresh, JSON.stringify(partial)); // remote があると、new はアイコンを確かめる前に止まる
   await expect(command("new", "folder", "20261203_test", fresh)).rejects.toThrow("アイコンがない: nope:missing");
   expect(writes).toEqual([]); // 上げる呼び出しは上の fetch が断るので、404 より先ならテストが失敗する
 });
@@ -338,8 +342,7 @@ test("new: 作る前に確認できなかったアイコンは同じ実行では
   symlinkSync(join(elsewhere, "child"), alias);
   const arg = `${alias}/../new-once.JSON`, file = resolve(arg);
   writeFileSync(pageFile, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "一度だけ確かめる", body: [{ type: "list", icon: "tabler:database", items: ["本文"] }] }));
-  const source = { apiVersion: "slides/v1", kind: "deck", name: "一度だけ", pages: [pageFile], publish: { pptx: undefined } };
-  delete (source.publish as Record<string, unknown>).pptx; // publish: {} のときは google だけを足す
+  const source = { apiVersion: "slides/v1", kind: "deck", name: "一度だけ", pages: [pageFile], remote: {} };
   writeFileSync(file, JSON.stringify(source, null, "\t") + "\n");
   const decoy = JSON.stringify({ ...source, name: "別のデッキ" });
   writeFileSync(join(elsewhere, "new-once.JSON"), decoy);
@@ -375,12 +378,12 @@ test("new: 作る前に確認できなかったアイコンは同じ実行では
   expect(batches).toBeGreaterThan(0);
   expect(warnings.filter((s) => s.includes("アイコンの名前を確かめられなかった")).length).toBe(1);
   expect(() => readFileSync(iconsCacheFile)).toThrow(); // 回線の失敗を成功のキャッシュに残さない
-  const written = { ...source, publish: { google: { fileId: "created" } } };
+  const written = { ...source, remote: { google: { fileId: "created" } } };
   expect(readFileSync(file, "utf8")).toBe(JSON.stringify(written, null, "\t") + "\n"); // ほかのキー・字下げ・末尾の改行を保つ
   expect(readFileSync(join(elsewhere, "new-once.JSON"), "utf8")).toBe(decoy);
-  await expect(command()).rejects.toThrow(`${file} にはもう publish.google.fileId（created）がある。そのファイルを組み直すなら kumu build ${file}`);
+  await expect(command()).rejects.toThrow(`${file} にはもう remote.google.fileId（created）がある。そのファイルを組み直すなら kumu apply ${file}`);
   expect({ heads, uploads }).toEqual({ heads: 1, uploads: 1 }); // 作る前に止まる
-  writeFileSync(file, JSON.stringify({ ...source, publish: undefined }));
+  writeFileSync(file, JSON.stringify({ ...source, remote: undefined }));
   await expect(command()).rejects.toThrow("アイコンがない: tabler:database");
   expect({ heads, uploads, trashed }).toEqual({ heads: 2, uploads: 1, trashed: 0 });
   await expect(main(["new", "folder", "20261203_test", pageFile, "--copyright", "© Example"], client)).rejects.toThrow("new は deck.json（kind: deck）を受ける");

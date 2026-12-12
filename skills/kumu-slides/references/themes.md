@@ -24,7 +24,7 @@ CLI `--theme-dir` values must be existing folders. Environment folders may be ab
 
 The file's stem is its theme name (`acme.json` → `acme`); only letters, digits, `-`, `_` are accepted. `inline` is reserved for inline definitions: neither `"theme_name": "inline"` nor a file named `inline.json` is accepted. An inline object accepts the keys below, all optional (`{}` is valid), and omits the file headers `apiVersion`, `kind`, `$schema`. Values not written keep the defaults; there is no theme inheritance or CLI `--theme` override.
 
-File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, `build` or `compare`. Google stores the file stem or `inline` as the theme mark. Changing the chosen theme key/value and running a full `kumu build` switches an existing presentation's theme while preserving its URL. Remove the previous key when changing forms. The marker name and values are updated even when only the name changes. When all three theme keys are omitted, Google commands use the presentation's theme mark. If that definition is unavailable locally, they reuse the saved values. An explicit `theme_name` can reuse those values only when it matches the saved mark; a different name requires a local definition, supplied through `--theme-dir` for a custom theme.
+File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, `apply` or `compare`. Google stores the file stem or `inline` as the theme mark. Changing the chosen theme key/value and running a full `kumu apply` switches an existing presentation's theme while preserving its URL. Remove the previous key when changing forms. The marker name and values are updated even when only the name changes. When all three theme keys are omitted, Google commands use the presentation's theme mark. If that definition is unavailable locally, they reuse the saved values. An explicit `theme_name` can reuse those values only when it matches the saved mark; a different name requires a local definition, supplied through `--theme-dir` for a custom theme.
 
 ## External theme file
 
@@ -114,7 +114,7 @@ One footer for the whole deck; page types and layouts cannot change it.
 | Block | Meaning (default) |
 |---|---|
 | `copyright` `{x, y, w}` | the copyright notice (0.6, 7.08, 10.73) |
-| `pageNumber` `{x, y, w}` | the page number (11.73, 7.08, 1.0). With it written, every build checks the page number's position in Google and moves it back if someone moved it |
+| `pageNumber` `{x, y, w}` | the page number (11.73, 7.08, 1.0). With it written, `apply` checks the page number's position in Google and moves it back if someone moved it |
 
 Text size (9 pt) and color (from the ground) do not change. A build warns when the two overlap or when a layout's body, source or areas reach the footer row.
 

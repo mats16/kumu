@@ -33,7 +33,7 @@ async function cli(...args: string[]): Promise<any> {
   }
   return JSON.parse(logs.join("\n"));
 }
-const build = (...more: string[]) => cli("build", deck, "--theme-dir", dirname(theme), ...more); // デッキは new が書いた deck.json の publish から読む
+const apply = (...more: string[]) => cli("apply", deck, "--theme-dir", dirname(theme), ...more); // デッキは new が書いた deck.json の remote から読む
 const edit = (file: string, f: (p: any) => void) => {
   const p = JSON.parse(readFileSync(join(work, file), "utf8"));
   f(p);
@@ -46,7 +46,7 @@ const ga = (hex: string) => {
 };
 ga("00A972"); // 組み込みと同じ値
 
-/** ページの ID・要素の数・ノートと、build が残したリビジョンの目印。 */
+/** ページの ID・要素の数・ノートと、apply が残したリビジョンの目印。 */
 async function snap(pid: string) {
   const p = await liveClient.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,pageElements(objectId),slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
   const f = await liveClient.request("GET", `${DRIVE}/files/${pid}?fields=appProperties&supportsAllDrives=true`);
@@ -115,7 +115,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const r = await cli("new", FOLDER_ID!, `${day}_od-live`, deck, "--theme-dir", dirname(theme));
     pid = r.presentationId;
     made.push(pid);
-    expect(JSON.parse(readFileSync(deck, "utf8")).publish).toEqual({ google: { fileId: pid } }); // plan・build はここから読む
+    expect(JSON.parse(readFileSync(deck, "utf8")).remote).toEqual({ google: { fileId: pid } }); // plan・apply はここから読む
     expect(r.slides).toBe(21);
     expect(r.rebuilt).toHaveLength(21);
     expect(await tmpImages()).toEqual([]);
@@ -129,7 +129,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const a = await snap(pid);
     edit("cards.json", (p) => { p.title += "（更新）"; });
     edit("markup.json", (p) => { p.speakerNotes = "ノートだけを書き換えた。"; });
-    expect(await build()).toMatchObject({ rebuilt: [6], notes_rewritten: [5] });
+    expect(await apply()).toMatchObject({ rebuilt: [6], notes_rewritten: [5] });
     const b = await snap(pid);
     expect(b.slides.map((s: any) => s.id).filter((_: string, i: number) => i !== 5)).toEqual(a.slides.map((s: any) => s.id).filter((_: string, i: number) => i !== 5));
     expect(b.slides[5].id).not.toBe(a.slides[5].id);
@@ -144,7 +144,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     try {
       const a = await snap(pid);
       edit("cards.json", (p) => { p.lead = "コメントがあるので、組まれない"; });
-      await expect(build()).rejects.toThrow("未解決のコメントが 1 件ある");
+      await expect(apply()).rejects.toThrow("未解決のコメントが 1 件ある");
       expect(await snap(pid)).toEqual(a);
     } finally {
       await liveClient.request("DELETE", `${DRIVE}/files/${pid}/comments/${c}`);
@@ -154,9 +154,9 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   test("組んだあとに画面で直されていたら止まり、--force で組み直す", async () => {
     const first = (await snap(pid)).slides[0].id;
     await liveClient.request("POST", `${SLIDES}/${pid}:batchUpdate`, shapeReq(first));
-    await expect(build()).rejects.toThrow("前に組んだあとに画面で直されている");
+    await expect(apply()).rejects.toThrow("前に組んだあとに画面で直されている");
     expect((await cli("plan", deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
-    expect((await build("--force")).rebuilt).toHaveLength(21);
+    expect((await apply("--force")).rebuilt).toHaveLength(21);
     const b = await snap(pid);
     expect(b.slides.flatMap((s: any) => s.els).some((e: string) => e.startsWith("live_"))).toBe(false);
     expect(b.stamp).toBe((await revision(pid, liveClient))!);
@@ -166,7 +166,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     ga("008A5E");
     edit("cards.json", (p) => { p.lead = "テーマとページとノートを続けて書く"; });
     edit("markup.json", (p) => { p.speakerNotes = "連鎖の確認のノート。"; });
-    const w = await watching(() => build());
+    const w = await watching(() => apply());
     expect(w.result).toMatchObject({ rebuilt: [6, 7], notes_rewritten: [5] }); // p7 は GA を使う
     expect(w.sent).toHaveLength(3);
     expect(w.sent[0]).toBeString();
@@ -174,12 +174,12 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     expect((await snap(pid)).stamp).toBe((await revision(pid, liveClient))!);
   }, LONG);
 
-  test("書き込みの途中で共同編集されたら、次の書き込みで止まり、続きのノートを書かず、次の build も止まる", async () => {
+  test("書き込みの途中で共同編集されたら、次の書き込みで止まり、続きのノートを書かず、次の apply も止まる", async () => {
     const a = await snap(pid);
     ga("00A972");
     edit("cards.json", (p) => { p.lead = "途中で共同編集される"; });
     edit("markup.json", (p) => { p.speakerNotes = "書かれないノート。"; });
-    const w = await watching(() => build(), async (n, init, url, real) => {
+    const w = await watching(() => apply(), async (n, init, url, real) => {
       if (n === 1) await real(url, { ...init, body: JSON.stringify(shapeReq(a.slides[0].id)) }); // テーマを書いたあと、ページを書く前
     });
     expect(String(w.result)).toContain("does not match the latest revision");
@@ -188,7 +188,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     expect(b.slides[4].notes).toBe(a.slides[4].notes);
     expect(b.slides.map((s: any) => s.id)).toEqual(a.slides.map((s: any) => s.id));
     expect((await cli("plan", deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
-    expect((await build("--force")).rebuilt).toHaveLength(21);
+    expect((await apply("--force")).rebuilt).toHaveLength(21);
   }, LONG);
 
   test("組めなければ、new は作ったデッキをゴミ箱に移し、仮のファイルを残さない", async () => {
@@ -243,7 +243,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     expect((await cli("plan", input)).rebuild).toEqual([]);
     writeFileSync(source, "changed-outside\nupdated-first\nselected-second\nomitted-after\n");
     expect((await cli("plan", input)).rebuild).toEqual([1]);
-    expect((await cli("build", input)).rebuilt).toEqual([1]);
+    expect((await cli("apply", input)).rebuilt).toEqual([1]);
     const after = await slides();
     expect(after[0].objectId).not.toBe(before[0].objectId);
     expect(after.slice(1).map((s: any) => s.objectId)).toEqual(before.slice(1).map((s: any) => s.objectId));

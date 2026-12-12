@@ -166,7 +166,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
   });
 });
 
-test("Google の層: 画面で足したページと要素、直した文字、build の使わないレイアウト・プレースホルダー、テーマの目印", async () => {
+test("Google の層: 画面で足したページと要素、直した文字、kumu の使わないレイアウト・プレースホルダー、テーマの目印", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/samples/deck.json"), OPTS);
   const local = presentationOf(l), [, h] = pagesOf(l.deck, l.requests);
   const g = JSON.parse(JSON.stringify(local).replaceAll(l.deck.run, "rGOOGLE")); // 前の回に組んだもの（ID の先頭が違い、ページの ID に中身のハッシュが付く）
@@ -322,7 +322,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       expect(selected.diagnostics.some((d: Diagnostic) => d.rule === "google/added-page" && d.page === 3)).toBe(true);
       google.slides.pop();
       if (theme === "navy") {
-        // build できない保存先も、読み取りだけの点検は続ける。
+        // apply できない保存先も、読み取りだけの点検は続ける。
         for (const m of google.masters) for (const e of m.pageElements ?? []) delete e.description;
         google.layouts = [];
         for (const marker of [null, "kumu theme=unknown-for-lint"]) {

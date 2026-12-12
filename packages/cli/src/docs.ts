@@ -17,9 +17,9 @@ import { diagramPath, mermaidPng } from "@kumu/docs-google/mermaid";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import { DOCS, GoogleClient, needBrand, trash } from "@kumu/google";
-import { fileId } from "@kumu/core/publish";
+import { fileId } from "@kumu/core/remote";
 import { readJson } from "@kumu/core/fs";
-import { oldTarget, publishedId, publishOf, refuseNew, writePublish } from "./publish.ts";
+import { oldTarget, refuseNew, requireRemoteFileId, writeRemoteFileId } from "./remote.ts";
 import { version } from "../package.json";
 import { compareSkeleton, fidelity, skeleton, textOf } from "@kumu/docs-google/check";
 import { conform } from "@kumu/docs-core/conform";
@@ -42,7 +42,7 @@ export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   "refs-dump": COMPILE,
   render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE], serve: ["--port", "--no-open", ...COMPILE],
-  new: COMPILE, build: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
+  new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
 export const USAGE = `usage: kumu-docs <コマンド> [引数]
   kumu-docs --version
@@ -50,7 +50,7 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
   手元（Google を呼ばない）:
     schema [--brief]                          doc.json の JSON Schema / 早見表（kumu schema docs）
     themes                                    テーマの一覧（standard と --theme-file）
-    init <テンプレートの doc.json> --out <フォルダ>  doc.json と body の原稿・画像を写す（publish は写さない）。既存ファイルは上書きしない
+    init <テンプレートの doc.json> --out <フォルダ>  doc.json と body の原稿・画像を写す（remote は写さない）。既存ファイルは上書きしない
     lint <doc.json> [--document <文書>] [--template <doc.json>] [--brief] [--external] [--no-suppress]  構造・表記・配置と、refs の台帳に対する節の事実（ref/*）を点検。--document は Google 固有点検を追加。
                                                --external は社外向けとして点検する（公開でない出典へのリンクを止める）。--no-suppress は suppress を無視して全件出す
     refs-dump <doc.json>                      出典の照合に読む Markdown（テーマは解かない。原稿の外の画像は --assets で渡す）。refs の台帳の事実・出典と、節ごとの本文（<!-- facts: … --> で紐付けた事実）を並べる
@@ -59,8 +59,8 @@ export const USAGE = `usage: kumu-docs <コマンド> [引数]
     html <doc.json> --out <フォルダ>           書体・画像と Viewer を埋め込んだ index.html
     serve <doc.json> [--port 8080] [--no-open]  原稿の変更を監視してブラウザーを再描画
   Google:
-    new <Drive のフォルダ> <YYYYMMDD_名前> [doc.json]   空の Google Doc を作って組み、作った文書の ID を doc.json の publish.google.fileId に書き込む（publish.google がもうあれば、作らずに止める）
-    build [doc.json] [--force]                  doc.json の publish.google.fileId の文書の本文を置き換える。画面での修正・未解決コメントがあれば止まる
+    new <Drive のフォルダ> <YYYYMMDD_名前> [doc.json]   空の Google Doc を作って組み、作った文書の ID を doc.json の remote.google.fileId に書き込む（remote.google がもうあれば、作らずに止める）
+    apply [doc.json] [--force]                  doc.json の remote.google.fileId が指す Google Docs の本文を置き換える。画面での修正・未解決コメントがあれば止まる。--force はこの確認を省く
     check <文書> [doc.json] [--template <doc.json>] [--out <フォルダ>]  document.json・text.md・doc.pdf・ページ画像と実物の点検
     export <文書> <出力.docx か .pdf>          Word / PDF で書き出す
   組むときの値（--assets は探索先の追加。それ以外は引数 > 環境変数 > $KUMU_HOME/config.json（既定 ~/.kumu/config.json）> 既定値。繰り返すパスは環境変数では : か ; で区切る）:
@@ -95,6 +95,7 @@ function parse(argv: string[]): Args {
   }
   const cmd = a.pos[0] ?? "";
   if (cmd && !Object.hasOwn(DOCS_COMMANDS, cmd)) {
+    if (cmd === "build") throw new KumuError("kumu-docs build は kumu-docs apply に変わった。既存の Google Docs を更新するには kumu-docs apply doc.json を使う");
     const near = nearKey(cmd, Object.keys(DOCS_COMMANDS));
     throw new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}`);
   }
@@ -150,8 +151,8 @@ function init(path: string, out: string, a: Args): void {
   for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`init はテンプレートの外の原稿を写せない: ${name}。doc.json のフォルダ内に移す`);
   const manifest = join(out, "doc.json");
   for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} がもうある。空の --out フォルダを指定する`);
-  // publish を写すと、新しい文書の build がテンプレートの文書を書き換える
-  const { original, skeletonOk, suppress, publish, ...meta } = root;
+  // remote を写すと、新しい文書の apply がテンプレートの文書を書き換える
+  const { original, skeletonOk, suppress, remote, ...meta } = root;
   meta.name = "<資料名>";
   meta.template = basename(base);
   const ledger = root.refs === undefined ? undefined : resolve(base, root.refs);
@@ -387,19 +388,19 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     return say(pos[1]!), 0;
   }
   if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, mdPath(1), client);
-  if (cmd === "build") {
+  if (cmd === "apply") {
     const old = pos.find((x) => !/\.json$/i.test(x));
-    if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.json$/i.test(x)) ?? "doc.json", "kumu-docs build");
-    if (pos.length > 1) throw new KumuError(`build が受ける位置引数は doc.json だけ（${pos.join(" ")}）`);
+    if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.json$/i.test(x)) ?? "doc.json", "kumu-docs apply");
+    if (pos.length > 1) throw new KumuError(`apply が受ける位置引数は doc.json だけ（${pos.join(" ")}）`);
     const file = mdPath(0), d = load(file);
-    const did = publishedId(file, publishOf(file, readJson(file, nodeFs())), "文書", `kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+    const did = requireRemoteFileId(file, readJson(file, nodeFs()), "文書", `kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
     return say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: a.bools.has("--force"), client }))), 0;
   }
   if (cmd === "new" && (pos.length === 2 || pos.length === 3)) {
     const file = mdPath(2);
     if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
     const d = load(file);
-    refuseNew(file, publishOf(file, readJson(file, nodeFs())), `kumu-docs build ${file}`); // publish は文書の IR に入れないので、確かめた doc.json から読む
+    refuseNew(file, readJson(file, nodeFs()), `kumu-docs apply ${file}`); // remote は文書の IR に入れないので、確かめた doc.json から読む
     needBrand(copyright(a)); // 作る前に止める（build でも止まる）
     needTheme(a, d);
     const did = await newDoc(pos[0]!, pos[1]!, client);
@@ -410,7 +411,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       process.stderr.write(`組めなかったので、作った文書 ${did} をゴミ箱に移した\n`);
       throw e;
     }
-    writePublish(file, did);
+    writeRemoteFileId(file, did);
     return 0;
   }
   process.stderr.write(USAGE + "\n");

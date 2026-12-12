@@ -23,9 +23,9 @@ import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ApiError, GoogleClient, SLIDES } from "@kumu/google";
-import { fileId } from "@kumu/core/publish";
+import { fileId } from "@kumu/core/remote";
 import { build, checkIcons, cmdPlan, pagesOf, pickPages, resolveBuild, PLAN_FIELDS } from "@kumu/slides-google/google/build";
-import { oldTarget, publishedId, publishOf, refuseNew, writePublish } from "./publish.ts";
+import { oldTarget, refuseNew, requireRemoteFileId, writeRemoteFileId } from "./remote.ts";
 import { DECK_FIELDS } from "@kumu/slides-google/google/notes";
 import { inspect } from "@kumu/slides-google/google/pages";
 import { thumbnails } from "@kumu/slides-google/google/thumbs";
@@ -102,11 +102,12 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  終わらないコマンドなのでバックグラウンドで起動し、標準出力の JSON の next（次に打つ live-poll）に従う
     live-poll <URL> (--out <フォルダ> | --ack <指示ID> [--out <フォルダ>])   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える。--out は次の受信にも使う。結果の next に次のコマンドがある
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
-    new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む。作ったデッキの ID を deck.json の publish.google.fileId に書き込む
-                                                 （publish.google がもうあれば、作らずに止める）
-    plan <deck.json> [--pages 3,5]                                     build が書くもの（書かない）。書き換えるデッキの題と URL、--pages なら選んだページのファイルと題も出す
-    build <deck.json> [--pages 3,5] [--force]                          deck.json の publish.google.fileId のデッキに、変わったページだけを組む。
-                                                 --pages は組むページを番号（kumu pages と同じ）で絞り、選んだページを base にした spotlight も組む。ほかのページは前のまま残す
+    new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む。作ったデッキの ID を deck.json の remote.google.fileId に書き込む
+                                                 （remote.google がもうあれば、作らずに止める）
+    plan <deck.json> [--pages 3,5]                                     Google Slides に書き込まず、apply の変更予定と対象デッキの題・URL を出す。--pages なら選んだページのファイルと題も出す
+    apply <deck.json> [--pages 3,5] [--force]                          deck.json の remote.google.fileId が指す Google Slides のデッキに、実行時の差分を反映する
+                                                 --pages はページ番号（kumu pages と同じ）で指定する。選んだページの spotlight やリンク元も組み直すことがある
+                                                 画面での修正・未解決コメントがあれば止まる。--force はこの確認を省き、全体に実行すると全ページを置き換える
     thumbnails <デッキ> [--size …] [--pages 3,5] [--lossless] (--out <フォルダ> | --base64)
                                                  --out は画像を書き、絶対パスの並びを返す
     compare <deck.json> (--presentation <デッキ> [--size …] | --google <フォルダ>) [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <フォルダ>
@@ -117,7 +118,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  Chrome ↔ resvg（pixels.browser）と Chrome ↔ engine の字幅差（drift、pt）を追加する
     inspect <デッキ> --out <フォルダ>                                   既存のデッキを読み出す（presentation.json・画像・ページの画像）。テーマを書く材料。
                                                  ページの文や画像も書くので、書いたフォルダを共有しない
-  組むときの値（lint・requests・render・html・variants・live・new・plan・build・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。
+  組むときの値（lint・requests・render・html・variants・live・new・plan・apply・compare が受ける。schema は --composer、doctor は --composer・--theme-dir。
   探索先の追加は括弧の環境変数で渡せる。それ以外は環境変数か $KUMU_HOME/config.json（既定 ~/.kumu/config.json）でも渡せる。引数 > 環境変数 > 設定ファイル > 既定値。使わない値はコマンドを止めない。何度でも渡せるものは、環境変数ではパスの区切り（: か ;）で並べる）:
     --copyright <文>   全ページの左下の著作権表示（KUMU_COPYRIGHT）
     --company <名前>   表紙の左下の社名（KUMU_COMPANY）
@@ -156,7 +157,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: ["--pages", ...COMPILE],
-  build: ["--pages", "--force", ...COMPILE],
+  apply: ["--pages", "--force", ...COMPILE],
   thumbnails: ["--size", "--pages", "--lossless", "--out", "--base64"],
   compare: ["--presentation", "--google", "--size", "--pages", "--tolerance", "--browser", "--text", "--out", ...COMPILE],
   inspect: ["--out"],
@@ -195,6 +196,7 @@ function helpOf(cmd: string): string {
 }
 
 function unknownCommand(cmd: string): KumuError {
+  if (cmd === "build") return new KumuError("kumu build は kumu apply に変わった。既存の Google ファイルを更新するには kumu apply deck.json または kumu apply doc.json を使う");
   if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu ${cmd === "check" ? "check <文書> doc.json" : "init <テンプレートの doc.json>"}）`);
   const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(COMMANDS));
   return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
@@ -323,10 +325,10 @@ const need = (a: Args, n: number): void => {
   if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
 };
 
-/** new・plan・build が受ける deck.json（書き出し先の publish はデッキにだけ書ける）。 */
+/** new・plan・apply が受ける deck.json（書き出し先の remote はデッキにだけ書ける）。 */
 function deckJson(file: string, cmd: string): Dict {
   const data = readJson(file, nodeFs());
-  if (data?.kind !== "deck") throw new KumuError(`${cmd} は deck.json（kind: deck）を受ける（組むデッキの ID を publish に持つため）。ページのファイルなら、deck.json の pages に並べてそれを渡す: ${file}`);
+  if (data?.kind !== "deck") throw new KumuError(`${cmd} は deck.json（kind: deck）を受ける（組むデッキの ID を remote に持つため）。ページのファイルなら、deck.json の pages に並べてそれを渡す: ${file}`);
   return data;
 }
 
@@ -383,7 +385,7 @@ function targetOpts(a: Args, p: Dict, file: string) {
 }
 
 /** Google のデッキを読み、そのテーマで deck.json を解く。 */
-async function remote(a: Args, pid: string, file: string, fields: string, client: GoogleClient) {
+async function loadRemoteDeck(a: Args, pid: string, file: string, fields: string, client: GoogleClient) {
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=${fields}`);
   const { resolved, own, o } = targetOpts(a, p, file);
   const l = await loadDeck(file, o);
@@ -640,24 +642,24 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const [, folder, name] = a.pos as [string, string, string, string], file = resolve(a.pos[3]!);
       if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
       if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
-      refuseNew(file, publishOf(file, deckJson(file, "new")), `kumu build ${file}`);
+      refuseNew(file, deckJson(file, "new"), `kumu apply ${file}`);
       const l = await loadDeck(file, loadOpts(a));
       await fixLines(fontsCacheDir(), l); // Google に送る要求は、書体のファイルで決めた行の切れ目に \v を入れる。書体がなければ止める
       const checkedIcons = await checkIcons(Object.values(l.deck.icons).flatMap((names) => [...names]), undefined, client, o.iconsCacheFile); // 作る前に止める
       const made = await createDeck(folder, name, l, { checkedIcons, client, iconsCacheFile: o.iconsCacheFile });
-      writePublish(file, made.presentationId);
+      writeRemoteFileId(file, made.presentationId);
       return out(made);
     }
     case "plan":
-    case "build": {
+    case "apply": {
       need(a, 2);
       const arg = a.pos[1]!, file = resolve(arg);
       if (!/\.json$/i.test(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
       if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${arg}）`);
-      const pid = publishedId(file, publishOf(file, deckJson(file, cmd)), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+      const pid = requireRemoteFileId(file, deckJson(file, cmd), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
       const sel = pages(a);
       if (sel) pagesIn(sel, deckPages(file).length);
-      const { p, own, l } = await remote(a, pid, file, `title,${cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`}`, client);
+      const { p, own, l } = await loadRemoteDeck(a, pid, file, `title,${cmd === "apply" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`}`, client);
       client.clock.lap("要求を作る");
       const picked = sel ? pickPages(sel, l.deck) : null;
       const target = { title: p.title, url: `https://docs.google.com/presentation/d/${pid}/edit` };

@@ -6,10 +6,10 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { KumuError } from "@kumu/core/errors";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
+import { fetchFonts, fontMetrics } from "@kumu/render/raster";
 import { Faces, TEXT_X, layoutParagraphs } from "@kumu/core/scene";
-import { toTextParagraphs } from "../src/google/decode.ts";
+import { toTextParagraphs } from "../src/presentation/decode.ts";
 
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");

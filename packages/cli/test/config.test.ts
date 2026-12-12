@@ -6,7 +6,7 @@ import { delimiter, join, resolve } from "node:path";
 import { nodeFs } from "@kumu/core/fs-node";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
-import { fetchFonts } from "@kumu/slides-render/raster";
+import { fetchFonts } from "@kumu/render/raster";
 import { KumuError } from "@kumu/core/errors";
 import { applySettings, readConfig, resolveSettings } from "../src/config.ts";
 
@@ -231,7 +231,7 @@ test("テーマと素材は引数・環境変数・固定先の順に連結し�
 test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フォルダを使う", async () => {
   const { env, home, dir } = setup();
   mkdirSync(join(home, "theme")); mkdirSync(join(home, "assets"));
-  writeFileSync(join(home, "theme", "brand.json"), readFileSync("packages/slides-core/themes/navy.json", "utf8"));
+  writeFileSync(join(home, "theme", "brand.json"), readFileSync("packages/elements/themes/navy.json", "utf8"));
   writeFileSync(join(home, "assets", "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
   const deck = join(dir, "deck.json");
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "既定", theme_name: "brand", pages: ["p.json"] }));

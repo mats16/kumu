@@ -2,17 +2,19 @@
 import { KumuError } from "@kumu/core/errors";
 import { cloneWithOrigins, getOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
-import { ACCENT_TEXT, ARROW_PAD, GAP, GAP_ARROW, HEAD_IN, INSET, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, SITE, U_GAP } from "../../consts.ts";
+import { ACCENT_TEXT } from "@kumu/elements/palette";
+import { ARROW_PAD, GAP, GAP_ARROW, HEAD_IN, INSET, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, SITE, U_GAP } from "../../layout/constants.ts";
 import { boxTextPad, specTextW } from "../../measure.ts";
 import type { Pt } from "../geometry.ts";
-import { specMd, specPlain } from "../md.ts";
-import { FLOW_EDGE, FLOW_NODE, has, specCheck, type Obj } from "../schema.ts";
+import { specMd, specPlain } from "@kumu/elements/spec/md";
+import { FLOW_EDGE, FLOW_NODE, has, specCheck, type Obj } from "@kumu/elements/spec/schema";
 
 type FlowEdge = ElementOf<"flow">["edges"][number];
 /** 置くノードの (tag, x, y, w, h)（flow の左上から） */
 type FlowNode = [ElementOf<"tag">, number, number, number, number];
-import type { ElementOf, SpecPage } from "../page.ts";
-import { fixed, TB } from "../util.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import type { ElementLayout } from "../element-layout.ts";
+import { fixed, TB } from "@kumu/elements/spec/util";
 import { arrowLabel, connectArrows, uEnds } from "./arrow.ts";
 
 /** flow のノードと矢印を確かめる。矢印の両端は、同じ flow のノード。 */
@@ -41,7 +43,7 @@ export function checkFlow(e: ElementOf<"flow">, loc: string): void {
 
 /** flow の段: ノードを左から順の段に分け、ノードの (tag, x, y, w, h) を flow の左上から、矢印を arrow の形で、全体の高さを返す。
  * 戻る矢印（書いた順に辿って、辿っている途中のノードへ戻るもの）は段の計算から外す。戻り・飛び越しは、同じ段のノードをよけて外を回る。 */
-export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: string): { h: number; nodes: FlowNode[]; edges: ElementOf<"arrow">[] } {
+export function flowLayout(sp: ElementLayout, e: ElementOf<"flow">, w: number, loc: string): { h: number; nodes: FlowNode[]; edges: ElementOf<"arrow">[] } {
   const nodes = e.nodes, edges = e.edges, at = new Map(nodes.map((n, i) => [n.id, i]));
   const end = (v: string): [number, string | null] => (at.has(v) ? [at.get(v)!, null] : [at.get(v.slice(0, v.lastIndexOf(".")))!, v.slice(v.lastIndexOf(".") + 1)]);
   const ends = edges.map((g) => [end(g.from), end(g.to)] as const);
@@ -131,7 +133,7 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
     return a;
   });
   // 札・番号・U 字の範囲は、実際に引く処理で測る。後続の部品をよけて U 字が伸びないよう、深さもここで確定する。
-  const probeArrows = (outside: boolean): SpecPage => {
+  const probeArrows = (outside: boolean): ElementLayout => {
     const p = sp.probe();
     out.forEach(([t, nx, ny, nw, nh], i) => p.place(t, nx, ny, nw, nh, `${loc}.nodes[${i}]`));
     arrows.forEach((a, i) => { if (outside || !a._path) p.arrows.push([a, `${loc}.edges[${i}]`, [0, 0], null]); });
@@ -187,11 +189,11 @@ export function flowLayout(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: s
   return { h: bottom - top, nodes: out, edges: arrows };
 }
 
-export function measureFlow(sp: SpecPage, e: ElementOf<"flow">, w: number, loc: string): number {
+export function measureFlow(sp: ElementLayout, e: ElementOf<"flow">, w: number, loc: string): number {
   return flowLayout(sp, e, w, loc).h;
 }
 
-export function placeFlow(sp: SpecPage, e: ElementOf<"flow">, x: number, y: number, w: number, loc: string): void {
+export function placeFlow(sp: ElementLayout, e: ElementOf<"flow">, x: number, y: number, w: number, loc: string): void {
   const { nodes, edges } = flowLayout(sp, e, w, loc);
   nodes.forEach(([t, nx, ny, nw, nh], i) => sp.place(t, x + nx, y + ny, nw, nh, `${loc}.nodes[${i}]`));
   edges.forEach((a, i) => {

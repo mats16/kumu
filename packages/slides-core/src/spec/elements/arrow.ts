@@ -1,13 +1,15 @@
 // arrow（矢印）: id か点の両端を結ぶ線、折れ線、U 字、番号の丸と札。
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, cloneWithOrigins, getOrigin, setOrigin } from "@kumu/core/origin";
-import { ACCENT_TEXT, ARROW_PAD, HEAD_IN, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, OUTLINE, SITE, U_GAP, type RoleColor } from "../../consts.ts";
+import { ACCENT_TEXT, type RoleColor } from "@kumu/elements/palette";
+import { ARROW_PAD, HEAD_IN, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, OUTLINE, SITE, U_GAP } from "../../layout/constants.ts";
 import { specTextW } from "../../measure.ts";
 import { dist, partly, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "../geometry.ts";
-import { specColor, specMd } from "../md.ts";
-import { has } from "../schema.ts";
-import type { R, SpecPage, ElementOf } from "../page.ts";
-import { fixed, minBy, pairs, show, showText, TB } from "../util.ts";
+import { specColor, specMd } from "@kumu/elements/spec/md";
+import { has } from "@kumu/elements/spec/schema";
+import type { R, ElementLayout } from "../element-layout.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import { fixed, minBy, pairs, show, showText, TB } from "@kumu/elements/spec/util";
 
 const LR: readonly unknown[] = ["left", "right"];
 /** 箱の辺 */
@@ -19,7 +21,7 @@ const cmpTuple = (a: (number | boolean)[], b: (number | boolean)[]): number => {
 };
 const sameRect = (a: Rect, b: Rect): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 
-export function connectArrows(sp: SpecPage): void {
+export function connectArrows(sp: ElementLayout): void {
   // U 字は狭いものから引き、広いものがその外を回る（ほかの矢印は書いた順のまま先に）
   const order = sp.arrows.map((a) => [a, Boolean(uEnds(sp, a[0])), uSpan(sp, a[0])] as const);
   order.sort((x, y) => Number(x[1]) - Number(y[1]) || x[2] - y[2]);
@@ -29,7 +31,7 @@ export function connectArrows(sp: SpecPage): void {
 }
 
 /** ID か [x, y] の両端から矢印を引く。 */
-export function link(sp: SpecPage, e: ElementOf<"arrow">, loc: string, origin: Pt, bounds: [number, number] | null = null): void {
+export function link(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, origin: Pt, bounds: [number, number] | null = null): void {
   const split = (v: unknown, k: string): [unknown, string | null] => { // "<id>.<辺>" を id と辺に分ける
     if (e._ends) return e._ends[k === "from" ? 0 : 1];
     if (typeof v !== "string" || sp.ids.has(v) || !v.includes(".")) return [v, null];
@@ -131,7 +133,7 @@ export function link(sp: SpecPage, e: ElementOf<"arrow">, loc: string, origin: P
   lineMarks(sp, e, loc, pts, fa, fb, color);
 }
 
-export function arrowPath(sp: SpecPage, e: ElementOf<"arrow">, loc: string, pts: Pt[], fa: unknown, fb: unknown): void {
+export function arrowPath(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, pts: Pt[], fa: unknown, fb: unknown): void {
   const color = e.color ?? "MUTED";
   pairs(pts).forEach(([p, q], n) => sp.emit("arrow", loc, e, { x1: p[0], y1: p[1], x2: q[0], y2: q[1], color: specColor(color), head: (e.arrowhead ?? true) && n === pts.length - 2,
     dash: e.dash ?? false, weight: e.lineWidth ?? 1.25 }));
@@ -139,7 +141,7 @@ export function arrowPath(sp: SpecPage, e: ElementOf<"arrow">, loc: string, pts:
 }
 
 /** 引いた矢印の折れ点 pts を tangles に渡し、札を置く。 */
-export function lineMarks(sp: SpecPage, e: ElementOf<"arrow">, loc: string, pts: Pt[], fa: unknown, fb: unknown, color: RoleColor): void {
+export function lineMarks(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, pts: Pt[], fa: unknown, fb: unknown, color: RoleColor): void {
   if (has(e, "labelSide") && !has(e, "label")) throw new KumuError(`${loc}（arrow）.labelSide: label がない`);
   const lab = has(e, "label") ? `${loc}.label` : null, nm = has(e, "num") ? `${loc}.num` : null;
   sp.lines.push([loc, pts, e.arrowhead ?? true, new Set([fa, fb].filter((v): v is string => typeof v === "string").map((v) => sp.idLoc.get(v)!)), lab, nm, getOrigin(e) ?? sp.activeOrigin]);
@@ -158,7 +160,7 @@ export function lineMarks(sp: SpecPage, e: ElementOf<"arrow">, loc: string, pts:
 }
 
 /** "<id>.<辺>" なら (id, 辺)、ほかは null。 */
-export function uEnd(sp: SpecPage, v: unknown): [string, string] | null {
+export function uEnd(sp: ElementLayout, v: unknown): [string, string] | null {
   if (typeof v !== "string" || sp.ids.has(v) || !v.includes(".")) return null;
   const at = v.lastIndexOf(".");
   const i = v.slice(0, at), side = v.slice(at + 1);
@@ -166,7 +168,7 @@ export function uEnd(sp: SpecPage, v: unknown): [string, string] | null {
 }
 
 /** U 字の矢印なら、両端の (id, 辺, 辺の中央の辺に沿った座標)。ほかは null。 */
-export function uEnds(sp: SpecPage, e: ElementOf<"arrow">): [string, string, number][] | null {
+export function uEnds(sp: ElementLayout, e: ElementOf<"arrow">): [string, string, number][] | null {
   const ends = e._ends ?? [uEnd(sp, e.from), uEnd(sp, e.to)];
   if (!ends[0]?.[1] || !ends[1]?.[1] || ends[0][1] !== ends[1][1]) return null;
   return (ends as [string, string][]).map(([i, side]) => {
@@ -176,13 +178,13 @@ export function uEnds(sp: SpecPage, e: ElementOf<"arrow">): [string, string, num
 }
 
 /** U 字の矢印の両端の間（辺に沿った長さ）。ほかの矢印は 0。 */
-export function uSpan(sp: SpecPage, e: ElementOf<"arrow">): number {
+export function uSpan(sp: ElementLayout, e: ElementOf<"arrow">): number {
   const ends = uEnds(sp, e);
   return ends ? Math.abs(ends[0]![2] - ends[1]![2]) : 0;
 }
 
 /** U 字の矢印の端の、辺の上の位置（辺の左か上の端から 0〜1）。 */
-export function uSlots(sp: SpecPage): Map<ElementOf<"arrow">, Record<string, number>> {
+export function uSlots(sp: ElementLayout): Map<ElementOf<"arrow">, Record<string, number>> {
   if (sp.slots === null) {
     type G = [[boolean, number, number], ElementOf<"arrow">, string];
     const groups = new Map<string, [string, string, G[]]>();
@@ -218,7 +220,7 @@ export function uSlots(sp: SpecPage): Map<ElementOf<"arrow">, Record<string, num
 }
 
 /** 両端が同じ向きの辺の矢印（U 字）を、辺から外へ出て、底を渡り、戻って入る 3 本の線で引く。 */
-export function uTurn(sp: SpecPage, e: ElementOf<"arrow">, loc: string, fa: string, fb: string, side: string, origin: Pt, bounds: [number, number] | null): void {
+export function uTurn(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, fa: string, fb: string, side: string, origin: Pt, bounds: [number, number] | null): void {
   const flat = TB.includes(side), sign = side === "bottom" || side === "right" ? 1 : -1;
   const out = (p: readonly number[]): number => sign * (flat ? p[1]! : p[0]!);
   const at = (p: Pt, depth: number): Pt => (flat ? [p[0], sign * depth] : [sign * depth, p[1]]);
@@ -286,7 +288,7 @@ export function uTurn(sp: SpecPage, e: ElementOf<"arrow">, loc: string, fa: stri
 }
 
 /** 矢印の札を、区間の (mx, my) の横に置き、札の四角 (x, y, w, h) を返す。put=false は置かずに四角だけを返す。 */
-export function arrowLabel(sp: SpecPage, e: ElementOf<"arrow">, loc: string, mx: number, my: number, flat: boolean, r = 0, put = true): R {
+export function arrowLabel(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, mx: number, my: number, flat: boolean, r = 0, put = true): R {
   const side: string = e.labelSide ?? (flat ? "top" : "right");
   if (TB.includes(side) !== flat)
     throw new KumuError(`${loc}（arrow）.labelSide: ${side} は${flat ? "縦" : "横"}の線の置き場所。札を置く区間は${flat ? "横" : "縦"}の線なので、`
@@ -302,7 +304,7 @@ export function arrowLabel(sp: SpecPage, e: ElementOf<"arrow">, loc: string, mx:
 }
 
 /** 矢印の番号の丸（num。線の色の xsmall の正円）と、その矢印の札を置く。 */
-export function arrowMarks(sp: SpecPage): void {
+export function arrowMarks(sp: ElementLayout): void {
   const r = NUM.xsmall![0] / 2;
   const end = r + NUM_END, step = 0.01, g = MARK_CLEAR;
   for (const [e, loc, pts, color] of sp.numbered) sp.within(getOrigin(e), () => {

@@ -4,14 +4,13 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
-import { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
-import { encodeDeck } from "../src/google/deck.ts";
-import { sceneMeta } from "@kumu/slides-core/layout/scene-builder";
-import { type BuiltDeck, makeDeck } from "../src/google/deck.ts";
-import { EMU } from "@kumu/slides-core/consts";
-import { loadDeck } from "../src/engine.ts";
-import { readTheme, themePages } from "@kumu/slides-core/theme";
+const BUILTIN_THEMES = join(import.meta.dir, "../../elements/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
+import { SceneBuilder, sceneMeta } from "@kumu/slides-core/layout/scene-builder";
+import { encodeDeck, type BuiltDeck, makeDeck } from "../src/presentation/deck.ts";
+import { EMU } from "@kumu/slides-core/layout/constants";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { readTheme } from "@kumu/elements/theme";
+import { themePages } from "@kumu/slides-core/theme";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-radius-"));
 /** navy に cornerRadius を足したテーマのファイル */
@@ -72,7 +71,7 @@ test("カードの大きな角丸も知らせ、四角と帯のカードは除�
 
 test("テーマの半径は単独の SceneBuilder と makeDeck、および先に作った SceneBuilder に漏れない", async () => {
   const draw = (d: SceneBuilder, radius?: number) => d.box(d.slide(), { x: 1, y: 1, w: 3, h: 2, fill: "FFFFFF", ...(radius === undefined ? {} : { radius }) });
-  const diameters = (d: SceneBuilder | BuiltDeck) => (d instanceof SceneBuilder ? encodeDeck(d.build(""), sceneMeta(d)) : d).reqs.filter((r: any) => r.createShape?.shapeType === "ELLIPSE").map((r: any) => r.createShape.elementProperties.size.height.magnitude / EMU);
+  const diameters = (d: SceneBuilder | BuiltDeck) => (d instanceof SceneBuilder ? encodeDeck(d.build(""), sceneMeta(d)).deck : d).reqs.filter((r: any) => r.createShape?.shapeType === "ELLIPSE").map((r: any) => r.createShape.elementProperties.size.height.magnitude / EMU);
   const held = new SceneBuilder("held");
   const before = new SceneBuilder("before"); draw(before);
   const original = diameters(before);

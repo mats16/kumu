@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
-import { defineComposer, resolveComposer, SCHEMA_TYPES, type BuiltinElementJson, type Composer, type PageChrome } from "@kumu/slides-core/composer";
-import { loadDeck, presentationOf } from "../src/engine.ts";
+import { defineComposer, resolveComposer, SCHEMA_TYPES, type BuiltinElementJson, type Composer, type PageChrome } from "@kumu/elements/composer";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
 import { rootOrigin } from "@kumu/core/origin";
 import { lint } from "../src/lint.ts";
 

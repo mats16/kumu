@@ -7,11 +7,12 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { KumuError } from "@kumu/core/errors";
-import { prepareDeck } from "@kumu/slides-google/engine";
+import { prepareDeck } from "@kumu/slides-google/prepare-deck";
 import { main as cliMain } from "../src/cli.ts";
 import { main } from "../src/slides.ts";
 import { openChrome, startLive } from "./live-server.ts";
-import { applyVariantPatch, evaluateVariants, inspectTarget, resolveTargetSpec } from "../src/variants.ts";
+import { applyVariantPatch, inspectTarget, resolveTargetSpec } from "../src/variants/target.ts";
+import { evaluateVariants } from "../src/variants/evaluate.ts";
 
 const print = console.log;
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";

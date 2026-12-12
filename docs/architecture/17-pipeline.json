@@ -18,5 +18,5 @@
   {"type": "grid", "columns": 3, "gap": 0.24, "items": [
     {"type": "card", "backgroundColor": "PANEL", "title": "composer・spec/・layout/", "text": "部品を組み込みの部品に書き換え、キーを確かめ、pt の座標の SceneDeck<\"estimated\"> を作る"},
     {"type": "card", "backgroundColor": "PANEL", "title": "resolveTextLayout", "text": "書体の字幅で行・ベースライン・字の書体を決め、SceneDeck<\"resolved\"> にする"},
-    {"type": "card", "backgroundColor": "PANEL", "title": "scene-svg.ts・google/encode.ts", "text": "決まった行をそのまま SVG に書くか、切れ目に \\v を入れて Google への要求にする"}]}],
+    {"type": "card", "backgroundColor": "PANEL", "title": "SVG と Google Slides への変換", "text": "決まった行をそのまま SVG に書くか、切れ目に \\v を入れて Google への要求にする"}]}],
  "speakerNotes": "SceneDeck はどの出力にも依らない中間の形（単位は pt、要素ごとに元の JSON の場所 origin を持つ）。EMU に直すのは encode の境界だけ。"}

@@ -1,91 +1,23 @@
 // bars（棒グラフ）。目盛りと数の書き方は chart-scale.ts。
-import type { BuiltinElement } from "../../composer.ts";
 import { KumuError } from "@kumu/core/errors";
 import { fsum, roundHalfEven, strip } from "@kumu/core/py";
 import { emWidth, estLines, type Part } from "@kumu/core/text";
-import { ACCENT, B_BAR, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_SEG, B_SERIES, B_VMAX, BAR_MARK, INSET, MUTED, RULE } from "../../consts.ts";
+import { ACCENT, B_SERIES, MUTED, RULE } from "@kumu/elements/palette";
+import { B_BAR, B_DOT, B_DRAW, B_FILL, B_GAP, B_GROUP, B_H, B_KEY, B_KEY_GAP, B_LABEL, B_LINE, B_LINE_GAP, B_MAX, B_ROW, B_SEG, BAR_MARK, INSET } from "../../layout/constants.ts";
 import { barTicks, commaNum, decFixed, places } from "../chart-scale.ts";
 import type { Pt } from "../geometry.ts";
-import { checkNoEmphasis, specColor } from "../md.ts";
-import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, has, specCheck } from "../schema.ts";
-import type { SpecPage, ElementOf } from "../page.ts";
-import { fixed, pairs, show, truth } from "../util.ts";
+import { specColor } from "@kumu/elements/spec/md";
+import { has } from "@kumu/elements/spec/schema";
+import type { ElementLayout } from "../element-layout.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import { fixed, pairs, truth } from "@kumu/elements/spec/util";
 import type { ArrowOptions, BoxOptions, TextOptions } from "../draw.ts";
 
 /** 札の文字の位置と寄せ方 */
 type Placement = Pick<TextOptions, "x" | "y" | "w" | "h" | "align" | "valign">;
 
-const LINE_SEP = new RegExp("\\r\\n|[\\n\\r\\v\\f\\x1c-\\x1e\\x85\\u2028\\u2029]");
-const splitlines = (s: string): string[] => {
-  if (!s) return [];
-  const out = s.split(LINE_SEP);
-  if (out[out.length - 1] === "") out.pop();
-  return out;
-};
-
-/** bars の items（書く形はオブジェクトの並び）を確かめ、中の形（Python から写した [名前, 数]）に直す。
- * 項目の highlight・tentative は、中の形の棒の番号の並び（highlight・tentative）にする。 */
-export function barsItems(e: BuiltinElement<"bars">, loc: string): void {
-  const k = (e.series ?? []).length, hot: number[] = [], tent: (number | number[])[] = [];
-  const items = e.items.map((it, i) => {
-    const l = `${loc}（bars）.items[${i}]`, key = k ? "values" : "value";
-    specCheck(it, BARS_ITEM, l);
-    if (!has(it, key) || has(it, k ? "value" : "values") || (k && it.values!.length !== k))
-      throw new KumuError(`${l}: ` + (k ? `series が ${k} 個なので、values に数を系列の順に ${k} つ並べる` : "value に数を 1 つ書く（values は series を書いたときだけ）"));
-    if (it.highlight && it.tentative) throw new KumuError(`${l}: highlight と tentative は一緒に書けない（確定していない数を強調しない。強調は確定した数だけ）`);
-    if (it.highlight) {
-      if (k) throw new KumuError(`${l}.highlight: series と一緒には書けない（色が系列を表す）`);
-      hot.push(i + 1);
-    }
-    if (it.tentative === true) tent.push(i + 1);
-    else if (Array.isArray(it.tentative)) {
-      const bad = (it.tentative as number[]).filter((j) => j > k);
-      if (!k || bad.length) throw new KumuError(`${l}.tentative: ` + (k ? `系列の番号は 1〜${k}` : "系列の番号は series を書いたときだけ（1 系列なら true）"));
-      tent.push(...(it.tentative as number[]).map((j) => [i + 1, j]));
-    }
-    return [it.name, it[key]];
-  });
-  Object.assign(e, { items, ...(hot.length ? { highlight: hot } : {}), ...(tent.length ? { tentative: tent } : {}) });
-}
-
-export function checkBars(e: ElementOf<"bars">, loc: string): void {
-  for (const k of ["caption", "unit"] as const) checkNoEmphasis(e[k] ?? "", `${loc}（bars）.${k}`);
-  (e.series ?? []).forEach((s, i) => checkNoEmphasis(s, `${loc}（bars）.series[${i}]`));
-  const items = e.items as [string, any][];
-  items.forEach(([name], i) => checkNoEmphasis(name, `${loc}（bars）.items[${i}].name`));
-  const n = items.length, k = (e.series ?? []).length;
-  if (has(e, "series")) {
-    const bad = [...(truth(e.horizontal) ? ["horizontal"] : []), ...(has(e, "lineChart") ? ["lineChart"] : [])];
-    if (bad.length) throw new KumuError(`${loc}（bars）.${bad[0]}: series と一緒には書けない（色が系列を表す。横の棒と折れ線は 1 系列だけ）`);
-    const series = e.series as string[];
-    if (!series.every((x) => strip(x)) || new Set(series.map(strip)).size < k) throw new KumuError(`${loc}（bars）.series: 系列の名前は空にせず、重ねない（凡例で色を見分ける）: ${show(series)}`);
-    const one = [...series, e.unit ?? ""].find((x: string) => x && show(splitlines(x)) !== show([x]));
-    if (one) throw new KumuError(`${loc}（bars）.series: 系列の名前と unit は凡例の 1 行に書く（改行しない）: ${show(one)}`);
-    const big = items.flatMap(([, vs]) => (Array.isArray(vs) ? vs : [])).find((v: number) => v > B_VMAX);
-    if (big !== undefined) throw new KumuError(`${loc}（bars）.items: series の数は 1e+15 まで（${show(big)}）。unit を大きくして桁を減らす`);
-  } else if (truth(e.stacked)) throw new KumuError(`${loc}（bars）.stacked: 積み上げるのは 2 系列以上。series に系列の名前を書く`);
-  if (has(e, "lineChart")) {
-    specCheck(e.lineChart, BARS_LINE, `${loc}（bars）.lineChart`);
-    for (const k of ["caption", "unit"] as const) checkNoEmphasis(e.lineChart[k] ?? "", `${loc}（bars）.lineChart.${k}`);
-    if (truth(e.horizontal)) throw new KumuError(`${loc}（bars）.lineChart: 折れ線は縦の棒（時の流れ）だけに重ねる。横の棒には書けない`);
-    if (e.lineChart.values.length !== n) throw new KumuError(`${loc}（bars）.lineChart.values: 数の数（${e.lineChart.values.length}）が棒の数（${n}）と違う（items の順に 1 つずつ）`);
-  }
-  if (has(e, "threshold")) {
-    specCheck(e.threshold, BARS_THRESHOLD, `${loc}（bars）.threshold`);
-    checkNoEmphasis(e.threshold.label ?? "", `${loc}（bars）.threshold.label`);
-  }
-  if (has(e, "max")) {
-    const cand: number[] = items.map(([, v]) => (truth(e.stacked) ? fsum(v) : k ? Math.max(...v) : v));
-    if (has(e, "threshold")) cand.push(e.threshold!.value);
-    const peak = Math.max(...cand);
-    if (peak > e.max! * (1 + 1e-9)) throw new KumuError(`${loc}（bars）.max: 目盛りの上限 ${show(e.max)} より大きい数 ${show(peak)} がある（max は割合の 100 や満点など、数が越えない上限）`);
-  }
-  const lines = splitlines(e.caption ?? "");
-  if (!(lines.length === 0 || (lines.length === 1 && lines[0] === e.caption))) throw new KumuError(`${loc}（bars）.caption: 何の数かは 1 行に書く（改行しない）: ${show(e.caption)}`);
-}
-
 /** [slides-component-026] 棒グラフ（slides-visual-055、deck-design）。 */
-export function placeBars(sp: SpecPage, e: ElementOf<"bars">, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeBars(sp: ElementLayout, e: ElementOf<"bars">, x: number, y: number, w: number, h: number, loc: string): void {
   const items = e.items as [string, any][], hot = new Set<number>(e.highlight ?? []), line = e.lineChart ?? null, th = e.threshold ?? null, names: string[] | null = e.series ?? null, stack = e.stacked ?? null;
   const tent = new Set<string>(((e.tentative ?? []) as (number | number[])[]).map((t) => (Array.isArray(t) ? t.join(",") : String(t)))); // 棒の番号か "棒,系列"
   const nums: number[] = [...items.flatMap(([, vs]) => (names ? vs : [vs])), ...(th ? [th.value] : [])];

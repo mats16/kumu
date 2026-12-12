@@ -13,7 +13,7 @@
     {"type": "tag", "text": "Slides API の要求", "x": 3.1, "y": 0.2, "w": 2.5, "h": 0.6, "backgroundColor": "CARD", "id": "q"},
     {"type": "tag", "text": "Google Slides", "x": 6.4, "y": 0.2, "w": 2.2, "h": 0.6, "backgroundColor": "ACCENT_SOFT", "id": "g"},
     {"type": "tag", "text": "Google の画像<br>thumbnails", "x": 9.4, "y": 0.1, "w": 2.7, "h": 0.8, "backgroundColor": "CARD", "id": "pg"},
-    {"type": "tag", "text": "scene-svg.ts", "x": 3.1, "y": 2.2, "w": 2.5, "h": 0.6, "backgroundColor": "CARD", "id": "pl"},
+    {"type": "tag", "text": "page-svg.ts", "x": 3.1, "y": 2.2, "w": 2.5, "h": 0.6, "backgroundColor": "CARD", "id": "pl"},
     {"type": "tag", "text": "手元の SVG・WebP", "x": 9.4, "y": 2.2, "w": 2.7, "h": 0.6, "backgroundColor": "ACCENT_SOFT", "id": "s"},
     {"type": "arrow", "from": "d", "to": "q", "route": "bent", "label": "encode"},
     {"type": "arrow", "from": "d", "to": "pl", "route": "bent"},

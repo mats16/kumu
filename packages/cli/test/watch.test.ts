@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { trackingFs } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
-import { prepareDeck } from "@kumu/slides-google/engine";
+import { prepareDeck } from "@kumu/slides-google/prepare-deck";
 import { watchBuild } from "../src/live/server/watch.ts";
 
 const until = async (check: () => boolean, why: string) => {

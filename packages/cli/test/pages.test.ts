@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main } from "../src/slides.ts";
 import { defineComposer } from "@kumu/slides-core/compile-deck";
-import { loadDeck } from "@kumu/slides-google/engine";
+import { loadDeck } from "@kumu/slides-google/prepare-deck";
 
 const print = console.log;
 afterEach(() => { console.log = print; });

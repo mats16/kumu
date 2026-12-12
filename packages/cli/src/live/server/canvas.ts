@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import type { CanvasScene } from "@kumu/core/canvas";
 import { KumuError } from "@kumu/core/errors";
-import { ConflictError } from "../../variants.ts";
+import { ConflictError } from "../../source-file.ts";
 import { jsonBody } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";

@@ -7,13 +7,12 @@ import { Hono } from "hono";
 import { KumuError } from "@kumu/core/errors";
 import { writeFileAtomic } from "@kumu/core/home";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { prepareDeck } from "@kumu/slides-google/engine";
-import { svgToPng, type FontFile } from "@kumu/slides-render/raster";
+import { prepareDeck } from "@kumu/slides-google/prepare-deck";
+import { svgToPng, type FontFile } from "@kumu/render/raster";
 import { annotateSvg, parseAnnotations, type Feedback } from "../../live-feedback.ts";
-import {
-  applyVariantPatch, ConflictError, evaluateVariants, inspectTarget, parseCandidates, resolveTargetSpec, sha256,
-  type EvaluatedSet, type TargetInspection, type VariantCandidate,
-} from "../../variants.ts";
+import { applyVariantPatch, inspectTarget, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
+import { ConflictError, sha256 } from "../../source-file.ts";
+import { evaluateVariants, parseCandidates, type EvaluatedSet, type VariantCandidate } from "../../variants/evaluate.ts";
 import { jsonBody } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";

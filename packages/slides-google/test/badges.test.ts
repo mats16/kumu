@@ -3,11 +3,12 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { ROLE_COLOR_NAMES } from "@kumu/slides-core/consts";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
+import { ROLE_COLOR_NAMES } from "@kumu/elements/palette";
 import { lint } from "../src/lint.ts";
 import { SPOTLIGHT } from "@kumu/slides-core/layout/helpers";
-import { BADGE_CLEAR, BADGE_SLOT, badgeW } from "@kumu/slides-core/layouts";
+import { BADGE_SLOT } from "@kumu/elements/layouts";
+import { BADGE_CLEAR, badgeW } from "@kumu/slides-core/layout/page-layout";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-badges-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

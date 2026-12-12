@@ -1,7 +1,7 @@
 // 原稿を見張って組み直し、画面へ session（今の表示のデータ）を送る。kumu live のスライド・Canvas と kumu-docs serve が使う。
 import { resolve } from "node:path";
 import type { Hono } from "hono";
-import type { CanvasInput, ViewerInput } from "@kumu/slides-render/viewer";
+import type { CanvasInput, ViewerInput } from "@kumu/render/viewer";
 import { liveInbox, liveNext } from "../../live-feedback.ts";
 import { createLocalApp, sendShell } from "./app.ts";
 import { createEvents } from "./events.ts";

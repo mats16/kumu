@@ -3,7 +3,7 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button, DiagnosticList, LintBadge, SvgView } from "@kumu/ui";
-import type { CompareData } from "../../../variants.ts";
+import type { CompareData } from "../../../variants/evaluate.ts";
 
 function Compare({ data }: { data: CompareData }) {
   const all = [data.original, ...data.variants];

@@ -1,18 +1,19 @@
 // page + text + box が SVG・点検・Google Encoder を通り、
-// pagesOf 相当の正規化比較で現行 Google 要求と完全一致することを検証する。
+// indexPageRequests 相当の正規化比較で現行 Google 要求と完全一致することを検証する。
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertSceneFormat, Faces, resolveTextLayout, SCENE_FORMAT } from "@kumu/core/scene";
-import { loadDeck } from "../src/engine.ts";
-import { pagesOf } from "../src/google/build.ts";
-import { encodeGoogleSlides, normalizeRequestsByPage } from "../src/google/encode.ts";
-import { fromGooglePresentation } from "../src/google/decode.ts";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { indexPageRequests } from "../src/presentation/page-identity.ts";
+import { normalizeRequestsByPage } from "./normalize-requests.ts";
+import { encodeGoogleSlides } from "../src/presentation/encode.ts";
+import { fromGooglePresentation } from "../src/presentation/decode.ts";
 import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
-import { sceneDiagnostics } from "../src/html-deck.ts";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { svgToPng } from "@kumu/slides-render/raster";
+import { sceneDiagnostics } from "../src/lint-deck.ts";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { svgToPng } from "@kumu/render/raster";
 import { nodeFs } from "@kumu/core/fs-node";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", themeName: "navy" };
@@ -46,7 +47,7 @@ test("通常画像と背景画像の比較ハッシュは、パスや採番で�
         const enc = encodeGoogleSlides(scene, { run }), sid = enc.slides[0]!;
         return {
           parity: normalizeRequestsByPage(enc.slides, enc.pageRequests, enc.images, enc.pageNames).hashes[sid],
-          build: pagesOf({ run, slides: [...enc.slides], images: [...enc.images], notes: {}, pageNames: {}, warnings: [], copyright: "", reqs: enc.requests }, enc.requests)[1][sid],
+          build: indexPageRequests({ run, slides: [...enc.slides], images: [...enc.images], notes: {}, pageNames: {}, warnings: [], copyright: "", reqs: enc.requests }, enc.requests).hashes[sid],
         };
       };
       writeFileSync(file, red);
@@ -107,7 +108,7 @@ test("最小縦切り（page + text + box）が全バックエンドを貫通し
   // 4. Google Slides Encoder バックエンド & 契約 2（正規化要求の完全一致）
   const encoded = encodeGoogleSlides(resolved, { layoutId: "theme_blank", run: "enc", insertSoftBreaks: false });
   const legacy = await loadDeck(page, OPTS);
-  const [owner] = pagesOf(legacy.deck, legacy.requests);
+  const { owners: owner } = indexPageRequests(legacy.deck, legacy.requests);
   const legacyByPage: Record<string, typeof legacy.requests> = { [legacy.deck.slides[0]!]: [] };
   legacy.requests.forEach((r, i) => {
     const sid = owner[i]!;

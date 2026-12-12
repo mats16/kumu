@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileCanvas } from "@kumu/canvas-core/compile-canvas";
-import { renderCanvasToSvg } from "@kumu/slides-render/scene-svg";
-import { toCanvasHtml } from "@kumu/slides-render/html";
-import { imagePixels } from "@kumu/slides-render/raster";
+import { renderCanvasToSvg } from "@kumu/render/canvas-svg";
+import { toCanvasHtml } from "@kumu/render/html";
+import { imagePixels } from "@kumu/render/raster";
 import { renderCanvasImage } from "../src/canvas-api.ts";
 import { main } from "../src/cli.ts";
 import { canvasLive } from "../src/live/server/canvas.ts";
@@ -15,6 +15,28 @@ import { listen } from "../src/live/server/listen.ts";
 import { firstSession, liveEvents, openChrome, startLive } from "./live-server.ts";
 const ROOT = join(import.meta.dir, "../../.."), CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
+
+test("Canvas は 7 種類の箱を同じ平面に描き、入力を変更せず数値・文字・画像を保つ", async () => {
+  const nodes = [
+    { id: "card", type: "card", title: "見出し", items: [{ title: "メモ", text: "[詳しく](https://example.com/)" }] },
+    { id: "stat", type: "stat", value: "85", unit: "%" },
+    { id: "code", type: "code", src: "sample.ts", lines: [2, 2] },
+    { id: "image", type: "image", src: "asset:photo.png", h: 1, alt: "写真" },
+    { id: "table", type: "table", rows: [[{ text: "結合", rowspan: 2 }, "右上"], ["右下"]] },
+    { id: "gantt", type: "gantt", periods: ["1月"], rows: [{ name: "作業", bars: [{ from: 1, to: 1, text: "納品" }] }] },
+    { id: "bars", type: "bars", items: [{ name: "実績", value: 123 }], lineChart: { values: [456] } },
+  ];
+  const before = structuredClone(nodes);
+  const result = await compileCanvas({ ...input(), layout: "flow", nodes, edges: [] }, {
+    assetsDirs: ["icons"], files: { "sample.ts": "省略する行\nx < y", "icons/photo.png": "画像" },
+  });
+  expect(result.canvas, JSON.stringify(result.diagnostics)).not.toBeNull();
+  expect(nodes).toEqual(before);
+  const svg = renderCanvasToSvg(result.canvas!, { resolveImage: (ref) => ref.endsWith("/icons/photo.png") ? "https://example.com/photo.png" : null });
+  for (const text of ["詳しく", 'href="https://example.com/"', "85 %", "x &#60; y", "example.com/photo.png", "結合", "右下", "納品", "123 / 456"])
+    expect(svg).toContain(text);
+  expect(svg).not.toContain("省略する行");
+});
 
 test("Canvas の曲線・切り出し・画像の代替・危ないリンクの除去を SVG で確認できる", async () => {
   const canvas = (await compileCanvas({ ...input(), nodes: [...input().nodes, { id: "photo", type: "image", src: "https://example.com/image.png", w: 2, h: 1 }], edges: [...input().edges, { id: "ap", from: "a", to: "photo" }] })).canvas!;
@@ -69,7 +91,7 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     const entry = join(dir, "entry.ts");
     writeFileSync(entry, `
       import { compileCanvas } from ${JSON.stringify(join(ROOT, "packages/canvas-core/src/compile-canvas.ts"))};
-      import { mountCanvasViewer } from ${JSON.stringify(join(ROOT, "packages/slides-render/src/canvas-viewer.ts"))};
+      import { mountCanvasViewer } from ${JSON.stringify(join(ROOT, "packages/render/src/canvas-viewer.ts"))};
       async function run() {
       const result = document.getElementById("result");
       const check = (ok, why) => { if (!ok) throw new Error(why); };
@@ -123,9 +145,11 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         svg.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
         svg.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2 }));
         const viewport = JSON.stringify(viewer.viewport);
+        const label = a.querySelector("text");
         const next = await compileCanvas({...input,nodes:[...input.nodes,{id:"c",type:"card",title:"追加"}],edges:[...input.edges,{id:"ac",from:"a",to:"c"}]});
         viewer.update({ canvas: next.canvas });
         check(root.querySelector('[data-canvas-item="a"]') === a, "keyed DOM");
+        check(label && a.querySelector("text") === label, "移動だけなら文字も再利用する");
         check(JSON.stringify(viewer.viewport) === viewport, "viewport");
         check(root.querySelector('[data-canvas-item="c"]'), "new node");
         check(a.getAnimations().length > 0, "movement animation");
@@ -168,7 +192,7 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     expect(js).not.toMatch(/require\(["']node:/);
     writeFileSync(join(dir, "bundle.js"), js);
     // SDK の利用者と同じく viewer.css をファイルで読み、インラインの style 要素は許さない
-    writeFileSync(join(dir, "viewer.css"), await (await Bun.build({ entrypoints: [join(ROOT, "packages/slides-render/src/viewer.css")] })).outputs[0]!.text());
+    writeFileSync(join(dir, "viewer.css"), await (await Bun.build({ entrypoints: [join(ROOT, "packages/render/src/viewer.css")] })).outputs[0]!.text());
     const html = join(dir, "index.html");
     writeFileSync(html, '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'unsafe-inline\'; style-src-elem \'self\'; font-src data:; img-src data:"><link rel="stylesheet" href="viewer.css"><div id="root" style="height:540px;width:960px"></div><pre id="result">pending</pre><script src="bundle.js"></script>');
     // PNG の符号化は仮想時刻の外で進むため、実時間で完了を待つ。

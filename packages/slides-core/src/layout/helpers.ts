@@ -1,7 +1,7 @@
 // SceneBuilder や Google Encoder が共有する純粋な補助関数・型（背景・札・スポットライト覆い・run ID）。
 import { lum } from "@kumu/core/color";
 import { roundHalfEven } from "@kumu/core/py";
-import { DEFAULT_THEME_CONTEXT, hexOf, type ThemeContext } from "../theme.ts";
+import { DEFAULT_THEME_CONTEXT, hexOf, type ElementTheme } from "@kumu/elements/theme";
 
 /** ページの背景（JSON の background。image は解いたパスか URL） */
 export type Background = { image: string; fit?: "cover" | "contain"; overlay?: { color: string; opacity: number }; tone?: "dark" | "light" };
@@ -35,7 +35,7 @@ export function veilRects(holes: [number, number, number, number][], pw: number,
 }
 
 /** 背景の地の明るさ。tone を書かなければ overlay の色の明るさ、overlay もなければ null */
-export const backgroundTone = (b: Background, theme: ThemeContext = DEFAULT_THEME_CONTEXT): "dark" | "light" | null =>
+export const backgroundTone = (b: Background, theme: ElementTheme = DEFAULT_THEME_CONTEXT): "dark" | "light" | null =>
   b.tone ?? (b.overlay ? (lum(hexOf(b.overlay.color, theme)) < 0.179 ? "dark" : "light") : null);
 
 /** Google が図形の大きさを持つ形（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）の pt。

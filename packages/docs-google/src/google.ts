@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { KumuError } from "@kumu/core/errors";
 import { canonJson } from "@kumu/core/json";
-import { carry, del, DOCS, DRIVE, folderId, GDOCS, guard, needBrand, stamp, type GoogleClient } from "@kumu/google";
+import { uploadForImageUrls } from "@kumu/google/image-urls";
+import { del, DOCS, DRIVE, folderId, GDOCS, guard, needBrand, stamp, type GoogleClient } from "@kumu/google";
 import type { Block, DocumentIR } from "@kumu/docs-core/doc";
 import { API_VERSION, COPYRIGHT_PT, type Theme } from "@kumu/docs-core/theme";
 import { cellReqs, color, font, pt, styleReqs, T_FIELDS, P_FIELDS, tableReqs, Writer, footerText, type Req } from "./write.ts";
@@ -97,7 +98,7 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
   let carrier: string | null = null, n = 0;
   try {
     if (local.length) { // 手元の画像は、Google が読める URL（30 分で切れる）にしてから貼る
-      const [urls, fid] = await carry(local.map((x) => resolve(doc.base, x)), { client });
+      const [urls, fid] = await uploadForImageUrls(local.map((x) => resolve(doc.base, x)), { client });
       carrier = fid;
       local.forEach((x, i) => (uri[x] = urls[i]!));
     }

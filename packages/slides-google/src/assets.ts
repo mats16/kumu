@@ -1,4 +1,4 @@
-// kumu new が上げる白紙の pptx（13.333 × 7.5 in）。Bun の file の import にして、bun build --compile の単体バイナリにも npm の JS にも入るようにする（描画の wasm は slides-render の assets.ts）。
+// kumu new が上げる白紙の pptx（13.333 × 7.5 in）。Bun の file の import にして、bun build --compile の単体バイナリにも npm の JS にも入るようにする（描画の wasm は render の assets.ts）。
 import { fileURLToPath } from "node:url";
 import blankPptx from "../assets/blank.pptx" with { type: "file" };
 

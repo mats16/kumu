@@ -3,12 +3,14 @@ import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { sum } from "@kumu/core/py";
 import { emWidth, estLines, type TextMetrics } from "@kumu/core/text";
-import { ACCENT, G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, GANTT_STATUS, INSET, MUTED, ON_FILL, SHAPES } from "../../consts.ts";
+import { ACCENT, GANTT_STATUS, MUTED, ON_FILL } from "@kumu/elements/palette";
+import { G_BAR, G_COL, G_COL_MIN, G_HEAD, G_INSET, G_LANE, G_MARK, G_MARK_GAP, G_NOTE, G_PAD, INSET, SHAPES } from "../../layout/constants.ts";
 import { tableH } from "../../measure.ts";
-import { checkNoEmphasis, specColor, specMd, specPlain } from "../md.ts";
-import { GANTT_BAR, GANTT_MARK, GANTT_ROW, has, specCheck, type Obj } from "../schema.ts";
-import type { SpecPage, ElementOf } from "../page.ts";
-import { fixed, show } from "../util.ts";
+import { specColor, specMd, specPlain } from "@kumu/elements/spec/md";
+import { has } from "@kumu/elements/spec/schema";
+import type { ElementLayout } from "../element-layout.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import { fixed } from "@kumu/elements/spec/util";
 
 type GanttRow = ElementOf<"gantt">["rows"][number];
 type GanttBar = NonNullable<GanttRow["bars"]>[number];
@@ -16,36 +18,8 @@ type GanttMark = NonNullable<GanttRow["marks"]>[number];
 /** 行の段の (段, 何番目, バーか節目) */
 type Lane = [number, number, GanttBar | GanttMark];
 
-export function checkGantt(e: ElementOf<"gantt">, loc: string): void {
-  const n = e.periods.length;
-  const MDISH = /\*\*|`|\]\(|<br>/;
-  e.periods.forEach((s, i) => checkNoEmphasis(s, `${loc}（gantt）.periods[${i}]`));
-  const badCol = (e.periods as string[]).find((c) => MDISH.test(c));
-  if (badCol) throw new KumuError(`${loc}（gantt）.periods: ガントの列の名前には記法を書けない: ${show(badCol)}`);
-  (e.rows as Obj[]).forEach((r, i) => {
-    const l = `${loc}（gantt）.rows[${i}]`;
-    specCheck(r, GANTT_ROW, l);
-    for (const k of ["name", "note"]) checkNoEmphasis(r[k] ?? "", `${l}.${k}`);
-    const k = ["name", "note"].find((k) => MDISH.test(r[k] ?? ""));
-    if (k && r[k]) throw new KumuError(`${l}: ガントの項目と補足には記法を書けない（改行は \\n）: ${show(r[k])}`);
-    (r.bars ?? []).forEach((b: unknown, j: number) => {
-      specCheck(b, GANTT_BAR, `${l}.bars[${j}]`);
-      if (!(b.from <= b.to && b.to <= n)) throw new KumuError(`${l}.bars[${j}]: from・to は 1〜${n}（periods の何列目か。両端を含む）で、from ≤ to`);
-      if ((b.text ?? "").split("\n").length - 1 > 1) throw new KumuError(`${l}.bars[${j}].text: バーの文字は 2 行まで（1 行 5 字ほど。改行の位置は \\n で決める。slides-pages-010）`);
-    });
-    (r.marks ?? []).forEach((m: unknown, j: number) => {
-      specCheck(m, GANTT_MARK, `${l}.marks[${j}]`);
-      checkNoEmphasis(m.text, `${l}.marks[${j}].text`);
-      if (!(1 <= m.at && m.at <= n + 1)) throw new KumuError(`${l}.marks[${j}].at: 1〜${n + 1}（today と同じ。1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
-      if (m.text.includes("\n")) throw new KumuError(`${l}.marks[${j}].text: 節目の言葉は 1 行（短い名前にし、詳しいことは補足の列に書く）`);
-      if (MDISH.test(m.text)) throw new KumuError(`${l}.marks[${j}].text: 節目の言葉には記法を書けない: ${show(m.text)}`);
-    });
-  });
-  if (has(e, "today") && !(1 <= e.today! && e.today! <= n + 1)) throw new KumuError(`${loc}（gantt）.today: 1〜${n + 1}（1 が 1 列目の左端、1.5 が 1 列目の中ほど）`);
-}
-
 /** ガントの列の幅、月の列の幅、表のセル、見出しの行の高さ、行の高さ（余りを足す前）、行ごとの (段の数, [(段, 何番目, バー)])。 */
-export function ganttLayout(sp: SpecPage, e: ElementOf<"gantt">, w: number, loc: string): [number[], number, string[][], number, number[], [number, Lane[]][]] {
+export function ganttLayout(sp: ElementLayout, e: ElementOf<"gantt">, w: number, loc: string): [number[], number, string[][], number, number[], [number, Lane[]][]] {
   const n = e.periods.length, note = e.rows.some((r) => has(r, "note"));
   const cw = note ? Math.min(G_COL, (w - G_HEAD - G_NOTE) / n) : (w - G_HEAD) / n;
   if (cw < G_COL_MIN) throw new KumuError(`${loc}（gantt）: 列が多くて 1 列が ${fixed(cw)} in になる（${G_COL_MIN} in 以上。期間を分けるか、週を月にまとめる）`);
@@ -80,7 +54,7 @@ export function ganttMark(m: GanttMark, cw: number, n: number, metrics?: TextMet
 }
 
 /** [slides-component-025] ガント */
-export function placeGantt(sp: SpecPage, e: ElementOf<"gantt">, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeGantt(sp: ElementLayout, e: ElementOf<"gantt">, x: number, y: number, w: number, h: number, loc: string): void {
   const [widths, cw, rows, hd, hs0, lanes] = ganttLayout(sp, e, w, loc);
   const n = e.periods.length;
   const hs = hs0.map((v) => v + Math.max(h - hd - sum(hs0), 0) / hs0.length);
@@ -120,7 +94,7 @@ export function placeGantt(sp: SpecPage, e: ElementOf<"gantt">, x: number, y: nu
   });
 }
 
-export function measureGantt(sp: SpecPage, e: ElementOf<"gantt">, w: number, loc: string): number {
+export function measureGantt(sp: ElementLayout, e: ElementOf<"gantt">, w: number, loc: string): number {
   const [, , , hd, hs] = ganttLayout(sp, e, w, loc);
   return hd + sum(hs);
 }

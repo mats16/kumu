@@ -3,14 +3,14 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { breakLines } from "@kumu/slides-google/engine";
+import { indexPageRequests } from "@kumu/slides-google/presentation/page-identity";
+import { encodePreparedDeck, prepareDeck, breakLines, loadDeck, presentationOf, type LoadedDeck } from "@kumu/slides-google/prepare-deck";
 import { main } from "../src/slides.ts";
-import { loadDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { lint } from "@kumu/slides-google/lint";
-import { fetchFonts, fontMetrics, type FontFile } from "@kumu/slides-render/raster";
-import { fromGooglePresentation, type Presentation } from "@kumu/slides-google/google/decode";
+import { fetchFonts, fontMetrics, type FontFile } from "@kumu/render/raster";
+import { fromGooglePresentation, type Presentation } from "@kumu/slides-google/presentation/decode";
 import { Faces, resolveTextLayout, type SceneNode } from "@kumu/core/scene";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
 
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
@@ -25,8 +25,18 @@ const lines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-kumu-
 const key = (v: Obj): string => v.objectId + JSON.stringify(v.cellLocation ?? "");
 
 describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
+  test("書体を先に確定しても、後から改行を入れた場合と要求・ページハッシュが一致する", async () => {
+    const input = { apiVersion: "slides/v1", kind: "page", title: "改行", body: [{ type: "text", text: "Source files and output should be checked separately.", w: 2.2 }] };
+    const metrics = fontMetrics(fonts);
+    const { loaded } = encodePreparedDeck(prepareDeck(input, B), metrics);
+    const reencoded = await loadDeck(input, B);
+    expect(breakLines(reencoded, metrics)).toBeGreaterThan(0);
+    expect(loaded.requests).toEqual(reencoded.requests);
+    expect(indexPageRequests(loaded.deck, loaded.requests)).toEqual(indexPageRequests(reencoded.deck, reencoded.requests));
+  });
+
   for (const file of ["parity/deck.json", "samples/deck.json", "corpus/1/deck.json", "corpus/4/deck.json"]) test(`${file}: \\v を除けば同じ文字・同じ範囲で、\\v 入りの行は折り返し直さない`, async () => {
-    const before = await loadDeck(join(ROOT, "fixtures", file), B), after: Loaded = await loadDeck(join(ROOT, "fixtures", file), B);
+    const before = await loadDeck(join(ROOT, "fixtures", file), B), after: LoadedDeck = await loadDeck(join(ROOT, "fixtures", file), B);
     const metrics = fontMetrics(fonts), n = breakLines(after, metrics);
     if (file !== "samples/deck.json") expect(n).toBeGreaterThan(0); // samples の和文は、組む側が文節の切れ目に入れた改行だけで収まる
     for (const [reqs, reqs2] of [[before.requests, after.requests], [before.deck.reqs, after.deck.reqs]] as const) {

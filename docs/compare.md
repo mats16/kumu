@@ -2,6 +2,8 @@
 
 `compare` は、Google が描いたページの画像の幅・高さのまま手元の SVG を描き、拡大縮小しないで画素を比べる。形（要素の位置と大きさ）は presentations.get と手元の JSON を pt で比べる。許容値はどちらもページの幅・高さに対する割合（既定 0.25%。960 pt のページで 2.4 pt、medium の 800 px で 2 px）。
 
+[google/reference.ts](../packages/slides-google/src/google/reference.ts) が保存先から画像と構造を取得する。保存済みデータは [compare/reference.ts](../packages/slides-google/src/compare/reference.ts) で読み、同じ `Reference` にする。[compare/](../packages/slides-google/src/compare/) の `compare.ts` が描画とレポートをまとめ、`structure.ts` が位置と大きさ、`pixels.ts` が画素、`text-lines.ts` が行を比較する。
+
 ## 使い方
 
 ```sh
@@ -34,7 +36,7 @@ kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --
 
 ## 校正の向き
 
-主指標は `pixels.gslides`（Google ↔ resvg）で、手元の出力を Google に合わせる。Chrome の表示との差を直すときは、engine と scene の改行・字幅・位置を固定し、ブラウザー固有の層（`webfonts.ts` の `DomGlyphs`、CSS、`renderer.ts`）で補正する。`scene-svg.ts` は resvg と Chrome の両方に効くので、変更するなら `pixels.gslides` が悪化しないことを確かめる。
+主指標は `pixels.gslides`（Google ↔ resvg）で、手元の出力を Google に合わせる。Chrome の表示との差を直すときは、engine と scene の改行・字幅・位置を固定し、ブラウザー固有の層（`webfonts.ts` の `DomGlyphs`、CSS、`renderer.ts`）で補正する。`page-svg.ts` は resvg と Chrome の両方に効くので、変更するなら `pixels.gslides` が悪化しないことを確かめる。
 
 固定した字幅の基準との比較は `drift`（Chrome の実測幅 − engine の幅、pt）を主に見る。画素の縁のぼかしを含まず、最も差の大きい行とその値が分かる。ただし行幅が一致しても、描画全体の一致は保証しない。
 
@@ -97,7 +99,7 @@ parity 全 21 ページを保存済みの Google 画像と同じ大きさで測�
 
 ## 統合後の実 Google との再校正（2026-12-08）
 
-My Drive の[専用フォルダー](https://drive.google.com/drive/folders/1IPbg6ur0VKuf6A8Z8QANMCkazpln2-Do)に、上の 5 見本を現在の `new` で作り直した（計 69 ページ）。white・blue は一時コピーの原稿にテーマを明記し、比較元と同じ著作権表示 `© Example｜Internal Only` を渡した。3 サイズの lossless PNG とリビジョンを取得し、出荷する `SceneDeck → scene-svg.ts` で比較した。許容距離 0.25%、色差 24 は変えていない。
+My Drive の[専用フォルダー](https://drive.google.com/drive/folders/1IPbg6ur0VKuf6A8Z8QANMCkazpln2-Do)に、上の 5 見本を現在の `new` で作り直した（計 69 ページ）。white・blue は一時コピーの原稿にテーマを明記し、比較元と同じ著作権表示 `© Example｜Internal Only` を渡した。3 サイズの lossless PNG とリビジョンを取得し、出荷する `SceneDeck → page-svg.ts` で比較した。許容距離 0.25%、色差 24 は変えていない。
 
 | 見本 | small の範囲（中央値） | medium の範囲（中央値） | large の範囲（中央値） |
 |---|---|---|---|
@@ -188,7 +190,7 @@ seed 1〜3 で見つけて直した差（2026-12-04）: 生成した 1,008 枠�
 - 通貨の記号（2 件）: Google は「¥」と続く数字の間で切らない（「費用は月 / ¥480,000」）。engine も切らない。
 - 等幅の太字（1 件）: Google は Cascadia Mono の太字を普通の太さで描く。engine も普通の太さで描く。
 - 行の切れ目から 1 pt 以内（15 件）: 向きが両方あり、1 つの余裕の値では合わなかった。`fixtures/fit` で測り、kern を 0.83 倍に数える形にした（[rendering.md](rendering.md) の「禁則・kern・行に収める余裕」）。
-- 測り方の誤り（3 件）: 行末のコンマが下に垂れて行の帯から外れ（「dashboard,」「build,」）、「ら」の上の画が 1 画素だけ重なって本体とつながらず、Google だけ行が 1 つ多く見えた。`compare.ts` の `bands` で、字の高さの 1.25 倍までの帯と、字の大きさの 0.1 倍までの重なりをつなぐようにした。
+- 測り方の誤り（3 件）: 行末のコンマが下に垂れて行の帯から外れ（「dashboard,」「build,」）、「ら」の上の画が 1 画素だけ重なって本体とつながらず、Google だけ行が 1 つ多く見えた。`compare/text-lines.ts` の `bands` で、字の高さの 1.25 倍までの帯と、字の大きさの 0.1 倍までの重なりをつなぐようにした。
 
 直したあとの控え（seed 4〜6、2026-12-04）。同文の枠の取り違えを直し、保存した原稿の測定値を再計算した。Google の保存画像と原稿は変えていない。seed 1〜3 も測り直したため、以前の engine での境目ごとの比較は載せない:
 
@@ -225,7 +227,7 @@ seed 4〜6 の行の差 18 件を目で見て、17 件は本当の差、1 件は
 
 - svg（全ページ）: 字の形・太さが 1 画素ほどずれる（ベースラインは #6 で合わせた）。ページ番号を描かない。
 - svg: リンクの下線（parity p10、samples p10）。コネクターの矢印とアイコンの色（parity p17）。resvg は大きな画像（アイコンの 512 px の PNG）を縮めるときに滑らかにしないので、アイコンの縁が粗い（ブラウザーと Google は滑らか）。
-- google: ページ番号の枠は Google がレイアウトから作り、local.ts は作らない。
+- google: ページ番号の枠は Google がレイアウトから作り、presentation/simulate.ts は作らない。
 
 - svg: 表の行を字に合わせて伸ばし、箇条書きの印を Google の黒丸の大きさ・位置で描き、円柱のふたを暗くしないようにした。行間で増えた分も行の下に足す（[rendering.md](rendering.md)）。large で測って決めた。
 - svg: 会社のテンプレートの装飾の直角三角形（`RIGHT_TRIANGLE`）を四角に描いていた。#18 で描くようにした。

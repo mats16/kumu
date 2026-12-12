@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { writeLicenses } from "./licenses.ts";
 
 const root = join(import.meta.dir, ".."), out = join(root, "dist/npm");
-const cliSrc = join(root, "packages/cli/src"), coreSrc = join(root, "packages/slides-core/src"), renderSrc = join(root, "packages/slides-render/src");
+const cliSrc = join(root, "packages/cli/src"), coreSrc = join(root, "packages/slides-core/src"), renderSrc = join(root, "packages/render/src");
 const pkg = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8"));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(root, "tmp"), { recursive: true });
@@ -24,7 +24,7 @@ const tsconfig = join(root, "tmp/tsconfig.npm.json");
 writeFileSync(tsconfig, JSON.stringify({
   extends: "../tsconfig.json",
   compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, rootDir: "../packages", outDir: "../dist/npm/types" },
-  include: ["../packages/canvas-core/src", "../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/slides-render/src", "../packages/slides-google/src"],
+  include: ["../packages/elements/src", "../packages/canvas-core/src", "../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/render/src", "../packages/slides-google/src"],
   files: [join(cliSrc, "index.ts"), join(coreSrc, "compile-deck.ts"), join(renderSrc, "viewer.ts"), join(renderSrc, "files.d.ts")].map((f) => `../${relative(root, f)}`),
 }));
 const tsc = Bun.spawnSync([join(root, "node_modules/.bin/tsc"), "-p", tsconfig], { stdout: "inherit", stderr: "inherit" });
@@ -64,6 +64,6 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   pi: { skills: ["./skills"] },
   bin: { "kumu": "./cli.js", "kumu-docs": "./docs-bin.js" },
   types: "./types/cli/src/index.d.ts",
-  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "slides-render/src/viewer.d.ts"), "./viewer.css": "./viewer.css", "./package.json": "./package.json" },
+  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "render/src/viewer.d.ts"), "./viewer.css": "./viewer.css", "./package.json": "./package.json" },
 }, null, 2) + "\n");
 console.log(`${out} に @mats16/kumu@${pkg.version} を組んだ`);

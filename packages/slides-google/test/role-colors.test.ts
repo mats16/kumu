@@ -4,12 +4,13 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { fromGooglePresentation } from "../src/google/decode.ts";
-import { renderScenePageToSvg, type TextFrame } from "@kumu/slides-render/scene-svg";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
+import { fromGooglePresentation } from "../src/presentation/decode.ts";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { type TextFrame } from "@kumu/render/node-svg";
 import { specSchema } from "@kumu/slides-core/spec/schema";
-import { ROLE_COLOR_NAMES } from "@kumu/slides-core/consts";
-import { readTheme } from "@kumu/slides-core/theme";
+import { ROLE_COLOR_NAMES } from "@kumu/elements/palette";
+import { readTheme } from "@kumu/elements/theme";
 
 const root = join(import.meta.dir, "../../..");
 const opts = { copyright: "© Example", company: "Example", run: "r0", assetsDirs: [join(root, "fixtures/assets")] };
@@ -70,7 +71,7 @@ test("slides/v2 のファイルは読まない", async () => {
 
 test("組み込みのテーマは使い方の名前で書く", () => {
   for (const name of ["navy", "white", "blue"]) {
-    const o = JSON.parse(readFileSync(join(root, "packages/slides-core/themes", `${name}.json`), "utf8"));
+    const o = JSON.parse(readFileSync(join(root, "packages/elements/themes", `${name}.json`), "utf8"));
     expect(o.apiVersion).toBe("slides/v1");
     expect(Object.keys(o.colors).every((k) => ROLE_COLOR_NAMES.includes(k))).toBe(true);
   }

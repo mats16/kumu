@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { loadDeck, presentationOf } from "../src/engine.ts";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
 import { lint } from "../src/lint.ts";
 import { specSchema } from "@kumu/slides-core/spec/schema";
 

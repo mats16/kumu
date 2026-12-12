@@ -3,8 +3,9 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { loadDeck } from "../src/engine.ts";
-import { themeFrom, themePages, readTheme } from "@kumu/slides-core/theme";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { themeFrom, themePages } from "@kumu/slides-core/theme";
+import { readTheme } from "@kumu/elements/theme";
 
 const opts = { copyright: "c", run: "r0" };
 const page = (body: object[]) => loadDeck({ apiVersion: "slides/v1", kind: "page", title: "t", body }, opts);

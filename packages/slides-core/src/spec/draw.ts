@@ -1,6 +1,7 @@
-// 組む呼び出し（解いた形の els）: SpecPage が emit で貯め、drawEls が SpecDeck の同じ名前のメソッドに渡す。長さは in、色は内部の名前。
+// 組む呼び出し（解いた形の els）: ElementLayout が emit で貯め、drawEls が SpecDeck の同じ名前のメソッドに渡す。長さは in、色は内部の名前。
 import type { Parts } from "@kumu/core/text";
-import type { Cell, TextFrameOptions } from "../measure.ts";
+import type { Cell } from "@kumu/elements/spec/table";
+import type { TextFrameOptions } from "../measure.ts";
 
 export type Align = "START" | "CENTER" | "END";
 export type VAlign = "TOP" | "MIDDLE" | "BOTTOM";

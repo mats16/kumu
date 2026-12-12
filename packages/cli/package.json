@@ -18,11 +18,12 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
+    "@kumu/elements": "workspace:*",
     "@kumu/core": "workspace:*",
     "@kumu/google": "workspace:*",
     "@kumu/slides-core": "workspace:*",
     "@kumu/slides-google": "workspace:*",
-    "@kumu/slides-render": "workspace:*",
+    "@kumu/render": "workspace:*",
     "@kumu/docs-core": "workspace:*",
     "@kumu/docs-google": "workspace:*",
     "@kumu/canvas-core": "workspace:*",

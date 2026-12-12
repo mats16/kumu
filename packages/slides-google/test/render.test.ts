@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRenderer } from "@kumu/slides-render/viewer";
-import { toHtml } from "@kumu/slides-render/html";
-import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES, type FontFile } from "@kumu/slides-render/raster";
-import { fromGooglePresentation, type Presentation } from "../src/google/decode.ts";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
+import { createRenderer } from "@kumu/render/viewer";
+import { toHtml } from "@kumu/render/html";
+import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES, type FontFile } from "@kumu/render/raster";
+import { fromGooglePresentation, type Presentation } from "../src/presentation/decode.ts";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
 
 const ROOT = join(import.meta.dir, "../../..");
 const FIX = join(ROOT, "fixtures/python/navy");

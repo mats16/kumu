@@ -3,15 +3,17 @@
  "title": "パッケージは解く・置く・描く・組むの層に分かれる",
  "lead": "依存は上の層から下の層への一方向だけで、境界の試験が逆向きの import を止める",
  "body": [
-  {"type": "table", "columnRatios": [1.1, 2, 4], "monoColumns": [2], "fontSize": 11, "zebra": true, "rowHeight": 0.42,
+  {"type": "table", "columnRatios": [1.1, 2, 4], "monoColumns": [2], "fontSize": 11, "zebra": true, "rowHeight": 0.36,
    "rows": [["層", "パッケージ", "役割"],
      ["共通", "@kumu/core", "字幅の表・和文の改行・色・SceneDeck と resolveTextLayout・VirtualFS"],
-     ["解く・置く", "@kumu/slides-core", "composer・spec・layout で JSON を SceneDeck<\"estimated\"> にする。node: を読まない"],
-     ["描く", "@kumu/slides-render", "SceneDeck を SVG・WebP・index.html・ビューアーに描く"],
+     ["記法", "@kumu/elements", "部品の書き方・検証、テーマの読み込み、composer の展開"],
+     ["スライド", "@kumu/slides-core", "composer・spec・layout で JSON を SceneDeck<\"estimated\"> にする。node: を読まない"],
+     ["ボード", "@kumu/canvas-core", "箱の中身を測り、グループと線を平面に配置して CanvasScene にする"],
+     ["描く", "@kumu/render", "ページとボードをそれぞれの規則で描く。ビューアー・画像・HTML"],
      ["組む", "@kumu/slides-google", "SceneDeck を Slides API の要求にし、変わったページだけ組む。lint・compare も"],
      ["Google", "@kumu/google", "認証・429 の待ち直し・Drive"],
      ["文書", "@kumu/docs-core・docs-google", "Markdown を DocumentIR にし、Google Docs に組む"],
      ["画面", "@kumu/ui", "live と variants の画面が共有する Preact の部品と CSS の変数"],
      ["入口", "@kumu/cli", "kumu の CLI と npm の @mats16/kumu。live のサーバー（Hono）と画面"]]}],
  "citation": "[AGENTS.md の Layout](https://github.com/mats16/kumu/blob/main/AGENTS.md)",
- "speakerNotes": "packages/cli/test/boundaries.test.ts がパッケージの依存の向きを確かめる。slides-render は slides-core に依存せず、共通の SceneDeck を core から読むので、ビューアーにコンパイラが入らない。文書のプレビューも paginateDocument で SceneDeck を作り、同じ slides-render で描く。"}
+ "speakerNotes": "packages/cli/test/boundaries.test.ts がパッケージの依存の向きを確かめる。slides-core と canvas-core は互いに依存しない。render はどちらにも依存せず、共通の SceneDeck を core から読むので、ビューアーにコンパイラが入らない。文書のプレビューも paginateDocument で SceneDeck を作り、同じ render で描く。"}

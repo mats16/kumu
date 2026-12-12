@@ -1,18 +1,20 @@
 # 行の決定と描画データを共通にする（#6）
 
-手元の描画（CLI の画像・ブラウザー・`index.html`）は、どれも同じ行・ベースライン・書体で描く。行は `@kumu/core/scene` の `layoutParagraphs`・`resolveTextLayout` が決め、描画は `packages/slides-render/src/scene-svg.ts` にそろえる。保存した Google のデッキも `google/decode.ts` の `fromGooglePresentation` で SceneDeck に変換して同じ経路で描く。lint は同じ `toTextParagraphs` で段落に変換し、`layoutParagraphs` で行を決める。書体の省略時は、どちらも `deckFont(p)` のデッキの書体を使う。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
+ここでは Google Slides と手元のスライドを揃える規則を扱う。Canvas は [text.ts](../packages/canvas-core/src/text.ts) で文字を折り返し、箱の寸法を決めてから平面に配置する。[canvas-svg.ts](../packages/render/src/canvas-svg.ts) が描画順を決め、ライブ更新と画像出力で共有する。
+
+手元の描画（CLI の画像・ブラウザー・`index.html`）は、どれも同じ行・ベースライン・書体で描く。行は `@kumu/core/scene` の `layoutParagraphs`・`resolveTextLayout` が決め、描画は `packages/render/src/page-svg.ts` にそろえる。保存した Google のデッキも `presentation/decode.ts` の `fromGooglePresentation` で SceneDeck に変換して同じ経路で描く。lint は同じ `toTextParagraphs` で段落に変換し、`layoutParagraphs` で行を決める。書体の省略時は、どちらも `deckFont(p)` のデッキの書体を使う。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
 
 ## 構成
 
 ```
-spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLayout（@kumu/core/scene）→ SceneDeck<"resolved">  →  scene-svg.ts（SVG）
-                                                                                                                       └→  google/encode.ts（Google への要求）
+spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLayout（@kumu/core/scene）→ SceneDeck<"resolved">  →  page-svg.ts（SVG）
+                                                                                                                       └→  presentation/encode.ts（Google への要求）
 ```
 
 - layout: JSON のページを配置し、`SceneDeck`（pt の座標、ページ・要素ごとの `origin`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。文字の枠の大きさは Google が持つ値（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）にする（`googleSize`）。行を決める幅を Google とそろえるため。別の出力先を追加するときも、この丸めが配置を制約することに注意する。
-- Google decode: presentations.get の文字・色・背景・要素を SceneDeck に変換する（`google/decode.ts`）。単位と行列は `geometry.ts` にまとめる。
+- Google decode: presentations.get の文字・色・背景・要素を SceneDeck に変換する（`presentation/decode.ts`）。単位と行列は `geometry.ts` にまとめる。
 - resolveTextLayout: 文字から、行・ベースライン・字ごとの書体と幅を決める。変えてよいのは表の行の高さだけ。
-- encoder: 確定した行を SVG に書く（`scene-svg.ts`）か、Google への要求にする（`google/encode.ts`。行の切れ目に `\v` を入れる）。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
+- encoder: 確定した行を SVG に書く（`page-svg.ts`）か、Google への要求にする（`presentation/encode.ts`。行の切れ目に `\v` を入れる）。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
 
 `compileToSceneDetailed` は Scene と論理 ID のメタ情報を返す。Google 側の `BuiltDeck` はエンコード結果とそのメタ情報から作り、元の ID を書き換えない。`html`・`serve` は `prepareDeck` → 書体取得 → `resolveTextLayout` の順に進み、一度だけ確定した行を HTML と lint 用の Google エンコードで共有する。`loadDeck`・`breakLines` は、従来どおり呼び出し側が行の切れ目を要求へ入れるか決める（`compare` は入れない）。
 
@@ -23,7 +25,7 @@ spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLa
 
 ## 書体
 
-- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`@kumu/core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `@kumu/core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/slides-render/tools/gen_fonts.ts` が作る）。
+- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`@kumu/core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `@kumu/core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/render/tools/gen_fonts.ts` が作る）。
 - 書体（書体の名前と太さ）がなければ止める（`checkFonts`。ブラウザーでは「書体がない」の印）。代わりの書体では描かない。
 - 字がその書体になければ、渡したほかの書体で字を持つものを名指しして描く（例: Cascadia Mono の中の和文は Noto Sans JP）。同じ太さを優先し、なければ選んだ書体の太さで計測・描画する。resvg・ブラウザーが勝手に選ぶ書体に任せない。どの書体にもない字（絵文字など）は警告を出す。
 - ブラウザーは書体のファイルを読まない。字幅は読み込んだ Web フォントを測り、ascent・descent は `fonts.gen.ts` の `FONT_VERTICAL`（テーマに書ける書体ごとの 2 つの値）から取る（下の「ブラウザーの字幅と書体」）。DOM がないとき（Node・Web Worker の `createRenderer()`）は、字幅の見積もりで行を決める（下書き）。
@@ -173,7 +175,7 @@ parity p19・p20 を Google で組み、手元と行を比べて決めた。
 
 ## Google に改行を渡す
 
-CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`engine.ts` の `breakLines` が、書体のファイルの字幅で `resolveTextLayout` し直して組み直す。`new`・`plan`・`apply`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
+CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`prepare-deck.ts` の `loadDeckWithFonts` が書体を読み、`encodePreparedDeck` が行を確定してから要求を作る。`new`・`apply`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
 
 - 前提とする仮説 H: Google が行に収めるかを決める幅は、同じ書体のファイルの「送り幅の和 + 正の kern の和」を超えない。
   - kern なしの送り幅の和が枠の幅以下の行を、Google はどの見本でも送らなかった（`fixtures/fit` の 396 枠、明示の改行の見本 68 枠）。
@@ -185,11 +187,11 @@ CLI は、Google に送る要求を組むとき、書体のファイルで行を
 - 一致を主張できる行の外（Noto Sans JP・Cascadia Mono 以外の書体、書式の書体にない字をほかの書体で描く行、切れる所のない字だけで枠より広い行）にも `\v` を入れ、lint が `layout/wrap-unverified` を出す。
 - ページのハッシュ: `\v` を入れた要素のあるページだけ要求が変わる（parity では 21 ページのうち 2 ページ）。組んであるデッキは、次の `apply` でそのページを作り直す（コメントの位置が失われる）。
 - `html`・`serve` も `\v` を入れて `index.html` に渡す（ブラウザーが CLI の行で描くため）。手元で描くだけの `render`・`compare` は入れない（入れても行は変わらない）。ブラウザーの `compileDeck` も入れない。ブラウザーで組んだ要求は Google に送らない。
-- `@kumu/slides-google` から Google に組むときは、`loadDeck` のあとに `fixLines(書体のフォルダ, loaded)`（か `breakLines(loaded, metrics)`）を呼んでから `build` に渡す。
+- `@kumu/slides-google` から Google に組むときは、`loadDeckWithFonts` の戻り値の `loaded.deck` を `build` に渡す。
 
 ## 矢印の自動の配置
 
-番号の丸と札（`spec/page.ts` の `marks`）と U 字の深さ（`uTurn`）は spec が決め、Google と手元で同じ位置になる（parity p18 の Google の画像）。両方が同じに崩れても compare の差に出ないので、`engine.test.ts` が p18 の置き場所と、よけきれない配置（`fixtures/parity/ng/arrows.json`）の警告を固定する。
+番号の丸と札（`spec/elements/arrow.ts` の `lineMarks`）と U 字の深さ（`uTurn`）は spec が決め、Google と手元で同じ位置になる（parity p18 の Google の画像）。両方が同じに崩れても compare の差に出ないので、`prepare-deck.test.ts` が p18 の置き場所と、よけきれない配置（`fixtures/parity/ng/arrows.json`）の警告を固定する。
 
 ## index.html の書体
 

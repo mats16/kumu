@@ -1,12 +1,13 @@
 // image・icon・num と、画像の src の解き方。
 import { getOrigin } from "@kumu/core/origin";
 import { KumuError } from "@kumu/core/errors";
-import { specColor } from "../md.ts";
-import { has } from "../schema.ts";
+import { specColor } from "@kumu/elements/spec/md";
+import { has } from "@kumu/elements/spec/schema";
 import { imageRatio } from "../image-meta.ts";
-import type { SpecPage, ElementOf, R } from "../page.ts";
+import type { ElementLayout, R } from "../element-layout.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
 
-export function imageSrc(sp: SpecPage, e: { src: string }, loc: string): string {
+export function imageSrc(sp: ElementLayout, e: { src: string }, loc: string): string {
   const s: string = e.src;
   if (s.startsWith("asset:")) return sp.env.asset(s.slice(6));
   if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? sp.env.png(s) : s;
@@ -16,14 +17,14 @@ export function imageSrc(sp: SpecPage, e: { src: string }, loc: string): string 
   return path;
 }
 
-export function measureImage(sp: SpecPage, e: ElementOf<"image">, w: number, loc: string): number {
+export function measureImage(sp: ElementLayout, e: ElementOf<"image">, w: number, loc: string): number {
   const src = imageSrc(sp, e, loc);
   const r = src.startsWith("http") ? null : imageRatio(src, sp.env.fs);
   if (!r) throw new KumuError(`${loc}（image）: 画像の縦横の比が分からないので h を書く（URL の画像と、読めない形式の手元の画像）`);
   return w / r;
 }
 
-export function placeImage(sp: SpecPage, e: ElementOf<"image">, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeImage(sp: ElementLayout, e: ElementOf<"image">, x: number, y: number, w: number, h: number, loc: string): void {
   const src = imageSrc(sp, e, loc);
   sp.emit("image", loc, e, { src, x, y, w, h, alt: e.alt ?? null, ...(e.fit ? { fit: e.fit } : {}) });
   if (e.borderColor) {
@@ -33,7 +34,7 @@ export function placeImage(sp: SpecPage, e: ElementOf<"image">, x: number, y: nu
 }
 
 /** 枠線と札は、contain の余白を除いた画像の辺にそろえる。 */
-export function imageBounds(sp: SpecPage, src: string, fit: ElementOf<"image">["fit"], rect: R): R {
+export function imageBounds(sp: ElementLayout, src: string, fit: ElementOf<"image">["fit"], rect: R): R {
   // shortcut: URL・読めない画像形式は縦横比が分からず配置枠を使う。コンパイルへ画像寸法を渡せるようになったら追従する。
   const ratio = fit !== "cover" && !/^https?:/.test(src) ? imageRatio(src, sp.env.fs) : null;
   if (!ratio) return rect;
@@ -41,10 +42,10 @@ export function imageBounds(sp: SpecPage, src: string, fit: ElementOf<"image">["
   return [x + (w - iw) / 2, y + (h - ih) / 2, iw, ih];
 }
 
-export function placeIcon(sp: SpecPage, e: ElementOf<"icon">, x: number, y: number, w: number, loc: string): void {
+export function placeIcon(sp: ElementLayout, e: ElementOf<"icon">, x: number, y: number, w: number, loc: string): void {
   return sp.emit("icon", loc, e, { name: e.icon, x, y, size: w, color: sp.env.hexOf(specColor(e.color ?? "TEXT")) });
 }
 
-export function placeNum(sp: SpecPage, e: ElementOf<"num">, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeNum(sp: ElementLayout, e: ElementOf<"num">, x: number, y: number, w: number, h: number, loc: string): void {
   return sp.emit("num", loc, e, { n: e.num, cx: x + w / 2, cy: y + h / 2, size: e.size ?? "medium", fill: specColor(e.backgroundColor ?? "ACCENT"), ...(has(e, "shape") ? { shape: e.shape! } : {}) });
 }

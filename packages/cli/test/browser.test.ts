@@ -7,16 +7,16 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { rootOrigin } from "@kumu/core/origin";
-import { Faces, resolveTextLayout, type SceneDeck, type ScenePage } from "@kumu/core/scene";
+import type { SceneDeck, ScenePage } from "@kumu/core/scene";
 import type { CompileOptions } from "@kumu/slides-core/compile-deck";
 import { iconify, png } from "@kumu/core/icons";
 import { compileDeck } from "../src/index.ts";
-import { createRenderer } from "@kumu/slides-render/renderer";
-import { loadDeck } from "@kumu/slides-google/engine";
-import { sceneDiagnostics } from "@kumu/slides-google/html-deck";
-import type { mountViewer } from "@kumu/slides-render/viewer";
+import { createRenderer } from "@kumu/render/renderer";
+import { loadDeck } from "@kumu/slides-google/prepare-deck";
+import { sceneDiagnostics } from "@kumu/slides-google/lint-deck";
+import type { mountViewer } from "@kumu/render/viewer";
 
-const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../../slides-render/src"), CORE = join(import.meta.dir, "../../slides-core/src");
+const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../../render/src"), CORE = join(import.meta.dir, "../../slides-core/src");
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const B = { copyright: "© Example" };
 
@@ -29,14 +29,25 @@ async function withDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-test("kumu/viewer は描く部品だけを持ち、組む部品（engine・spec・theme・deck）を読まない", async () => {
+test("kumu/viewer は描く部品だけを持ち、組む部品（レイアウト・記法・テーマ）を読まない", async () => {
   const r = await Bun.build({ entrypoints: [join(SRC, "viewer.ts")], target: "browser", format: "esm" });
   expect(r.success).toBe(true);
   const js = await r.outputs[0]!.text(), modules = js.match(/^\/\/ \S+\.tsx?$/gm)!.map((m) => relative(SRC, resolve(m.slice(3))));
-  expect(modules.filter((m) => !m.startsWith("../")).sort()).toEqual(["canvas-export.ts", "canvas-viewer.ts", "renderer.ts", "scene-svg.ts", "viewer-ui.tsx", "viewer.ts", "webfonts.ts"]);
+  expect(modules.filter((m) => !m.startsWith("../")).sort()).toEqual(["canvas-export.ts", "canvas-graphics.ts", "canvas-svg.ts", "canvas-viewer.ts", "node-svg.ts", "page-fonts.ts", "page-svg.ts", "renderer.ts", "svg.ts", "viewer-ui.tsx", "viewer.ts", "webfonts.ts"]);
   expect(js).not.toMatch(/["']node:|\.wasm/);
   const web = await import(join(SRC, "viewer.ts"));
   expect([typeof web.createRenderer, typeof web.mountViewer, typeof web.missingFonts]).toEqual(["function", "function", "function"]);
+});
+
+test.each([
+  ["canvas-viewer.ts", /\/(?:core\/src\/scene|render\/src\/(?:node-svg|page-svg|page-fonts))\.ts$/],
+  ["renderer.ts", /\/(?:core\/src\/canvas|render\/src\/canvas-[\w-]+)\.ts$/],
+] as const)("%s を単体で組むともう一方の描画やレイアウトは入らない", async (entry, forbidden) => {
+  const bundle = await Bun.build({ entrypoints: [join(SRC, entry)], target: "browser", metafile: true });
+  expect(bundle.success).toBe(true);
+  const inputs = Object.keys(bundle.metafile!.inputs);
+  expect(inputs.some((file) => file.endsWith(entry))).toBe(true);
+  expect(inputs.filter((file) => forbidden.test(file))).toEqual([]);
 });
 
 test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を持たず、渡したファイルだけで Node と同じデッキを組む", () => withDir(async (dir) => {

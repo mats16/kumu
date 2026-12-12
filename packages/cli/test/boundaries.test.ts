@@ -1,4 +1,5 @@
 // ワークスペース境界の静的インポート検査（相対参照による越境と、許可依存マトリクス違反を防ぐ）。
+import ts from "typescript";
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -10,21 +11,22 @@ const ALLOWED: Record<string, readonly string[]> = {
   core: [],
   ui: ["@kumu/core"],
   google: ["@kumu/core"],
-  "canvas-core": ["@kumu/core", "@kumu/slides-core"],
-  "slides-core": ["@kumu/core"],
+  elements: ["@kumu/core"],
+  "canvas-core": ["@kumu/core", "@kumu/elements"],
+  "slides-core": ["@kumu/core", "@kumu/elements"],
   // viewer の操作の部品（viewer-ui.tsx）は @kumu/ui で組む
-  "slides-render": ["@kumu/core", "@kumu/ui"],
-  "slides-google": ["@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render"],
+  "render": ["@kumu/core", "@kumu/ui"],
+  "slides-google": ["@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render"],
   "docs-core": ["@kumu/core"],
   "docs-google": ["@kumu/core", "@kumu/google", "@kumu/docs-core"],
-  cli: ["@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/slides-core", "@kumu/slides-render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
+  cli: ["@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
 const browserSource = (pkg: string, file: string): boolean =>
-  pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core" || pkg === "ui"
+  pkg === "elements" || pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core" || pkg === "ui"
   || pkg === "cli" && file.startsWith("live/web/")
   || pkg === "core" && !["fs-node.ts", "subset.ts", "home.ts"].includes(file)
-  || pkg === "slides-render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "viewer-ui.tsx", "renderer.ts", "scene-svg.ts", "webfonts.ts"].includes(file);
+  || pkg === "render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "viewer-ui.tsx", "renderer.ts", "page-fonts.ts", "page-svg.ts", "node-svg.ts", "canvas-svg.ts", "svg.ts", "canvas-graphics.ts", "webfonts.ts"].includes(file);
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -33,18 +35,44 @@ const walk = (dir: string): string[] =>
     return /\.tsx?$/.test(e.name) && !e.name.endsWith(".gen.ts") ? [p] : [];
   });
 
-const SPEC = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+/** コメントやテスト入力の文字列を参照に数えず、複数行の宣言・再エクスポート・動的 import も調べる。 */
+function imports(file: string) {
+  const result: { spec: string; typeOnly: boolean }[] = [];
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+  function visit(node: ts.Node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const name = node.moduleSpecifier;
+      if (!name || !ts.isStringLiteral(name)) return;
+      const clause = ts.isImportDeclaration(node) ? node.importClause : node;
+      const bindings = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+      const namedTypes = bindings && (ts.isNamedImports(bindings) || ts.isNamedExports(bindings))
+        && bindings.elements.length > 0 && bindings.elements.every((b) => b.isTypeOnly);
+      const hasDefault = ts.isImportDeclaration(node) && !!node.importClause?.name;
+      result.push({ spec: name.text, typeOnly: !!clause?.isTypeOnly || !!namedTypes && !hasDefault });
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+      result.push({ spec: node.argument.literal.text, typeOnly: true });
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const name = node.arguments[0];
+      if (name && ts.isStringLiteralLike(name)) result.push({ spec: name.text, typeOnly: false });
+    } else ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return result;
+}
 
 test("src・test・tools の内部依存が許可 DAG に収まり、ブラウザー層は node: を読まない", () => {
   const violations: string[] = [];
   for (const [pkg, allowed] of Object.entries(ALLOWED)) {
     const pkgDir = join(PACKAGES, pkg);
+    const manifest = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
+    for (const dep of Object.keys(manifest.dependencies ?? {}))
+      if (dep.startsWith("@kumu/") && !allowed.includes(dep)) violations.push(pkg + "/package.json → " + dep);
     // テストと tools も同じ向きにする（下のパッケージのテストが上のパッケージを読まない）
     for (const file of ["src", "test", "tools"].filter((d) => existsSync(join(pkgDir, d))).flatMap((d) => walk(join(pkgDir, d)))) {
-      const code = readFileSync(file, "utf8");
-      for (const m of code.matchAll(SPEC)) {
-        const spec = m[1] ?? m[2]!;
-        const source = relative(join(pkgDir, "src"), file);
+      const source = relative(join(pkgDir, "src"), file);
+      for (const { spec } of imports(file)) {
+        if (pkg === "render" && source.startsWith("canvas-") && /\/(?:node-svg|page-svg|page-fonts|renderer|viewer)(?:\.ts)?$/.test(spec))
+          violations.push(`${relative(PACKAGES, file)}: Canvas はページの描画を読めない（${spec}）`);
         if (spec.startsWith("node:") && !source.startsWith("..") && browserSource(pkg, source))
           violations.push(`${relative(PACKAGES, file)}: ブラウザー層は node: を読めない`);
         if (!source.startsWith("..") && browserSource(pkg, source)
@@ -77,15 +105,34 @@ test("live の画面は live のサーバーの値を読まず（型だけ）、
   const violations: string[] = [];
   const web = join(PACKAGES, "cli/src/live/web"), ui = join(PACKAGES, "ui/src");
   for (const file of [...walk(web), ...walk(ui)]) {
-    const code = readFileSync(file, "utf8");
-    for (const m of code.matchAll(SPEC)) {
-      const spec = m[1] ?? m[2]!, typeOnly = /^(?:import|export)\s+type\s/.test(m[0]);
+    for (const { spec, typeOnly } of imports(file)) {
       if (file.startsWith(web) && spec.startsWith(".") && !typeOnly) {
         const target = resolve(dirname(file), spec);
         if (!target.startsWith(web)) violations.push(`${relative(PACKAGES, file)}: 画面は ${spec} を型だけで読む（import type）`);
       }
       if (file.startsWith(ui) && !spec.startsWith(".") && !/^preact(\/|$)/.test(spec) && !(spec.startsWith("@kumu/core") && typeOnly))
         violations.push(`${relative(PACKAGES, file)}: @kumu/ui は preact と @kumu/core の型だけを読む（${spec}）`);
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+test("Google 通信は google/ に閉じ、Canvas と共通処理はスライドのコマンドや候補処理を読まない", () => {
+  const violations: string[] = [];
+  for (const pkg of ["slides-google", "cli"]) {
+    const src = join(PACKAGES, pkg, "src");
+    for (const file of walk(src)) {
+      const from = relative(src, file);
+      if (pkg === "slides-google" && from.startsWith("google/")) continue;
+      if (pkg === "cli" && !/^(?:canvas(?:-api)?|args|runtime|composer-input|source-file|live\/server\/(?:app|canvas|preview))\.ts$/.test(from)) continue;
+      for (const { spec, typeOnly } of imports(file)) {
+        if (typeOnly) continue;
+        const to = spec.startsWith(".") ? relative(src, resolve(dirname(file), spec)) : spec.replace("@kumu/" + pkg + "/", "");
+        const forbidden = pkg === "slides-google"
+          ? /^(?:@kumu\/google|google)(?:\/|$)/.test(to)
+          : /^(?:slides(?:\.ts)?$|slide-|variants\/)/.test(to);
+        if (forbidden) violations.push(relative(PACKAGES, file) + " → " + spec);
+      }
     }
   }
   expect(violations).toEqual([]);

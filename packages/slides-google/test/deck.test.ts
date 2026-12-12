@@ -1,7 +1,7 @@
 // fixtures/slides/<theme>/resolved.json を、specPage と同じ呼び出しで Deck に流し、要求・マスター・presentations.get の形を期待値（fixtures/slides）と比べる。
 import { expect, test } from "bun:test";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
-import { INSET } from "@kumu/slides-core/consts";
+import { INSET } from "@kumu/slides-core/layout/constants";
 import { rootOrigin } from "@kumu/core/origin";
 import { Faces, resolveTextLayout } from "@kumu/core/scene";
 import { matchFx, readFx } from "../../../tools/fixtures.ts";

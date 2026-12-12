@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { fitName } from "@kumu/slides-core/layouts";
+import { fitName } from "@kumu/slides-google/fit-png";
 
 let dir: string;
 beforeEach(() => {

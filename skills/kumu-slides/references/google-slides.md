@@ -72,7 +72,7 @@ kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyrig
 - Local images are uploaded through temporary files in Drive, which are deleted when the command finishes.
 - If `new` fails, the deck it created is moved to the trash before it stops.
 - Make the URL (`https://docs.google.com/presentation/d/<ID>/edit`) from `presentationId` in the output and give it to the user.
-- `new` writes the created deck's ID into the root deck.json as `"remote": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline). `plan` and `apply` read the deck from there, so the URL is not passed again. If writing fails, the deck is kept and a warning shows the value to add by hand.
+- `new` writes the created deck's ID into the root deck.json as `"remote": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline). `plan` and `apply` read the deck from there, so the URL is not passed again. If `remote` gains a destination or becomes invalid during creation, `new` leaves the edit intact. If writing fails, the deck is kept and a warning shows the value to add by hand.
 - `new` stops if `remote.google` is already set. `apply` updates that deck. A copied folder keeps the original `fileId`, so remove `remote.google` from the copy before using `new` to create a separate deck.
 - `new`, `plan` and `apply` take a deck.json (`kind: deck`); its filename must end in `.json` (case-insensitive). A single page file goes into a deck.json's `pages` first. Only the root deck.json's `remote` is read; a nested deck's `remote` is for updating that deck on its own.
 
@@ -93,7 +93,7 @@ kumu plan deck.json --pages 3 --copyright "…"        # preview the selected pa
 kumu apply deck.json --pages 3 --copyright "…"       # apply the same selection
 ```
 
-- Both commands print the `title` and `url` of the deck identified by `remote.google.fileId`. Verify the target in `plan` before writing. `apply` recalculates changes from the current source and Google deck. It takes no saved plan and writes without a confirmation prompt.
+- Both commands print the `title` and `url` of the deck identified by `remote.google.fileId`. Verify the target in `plan` before writing. `apply` recalculates changes from the current source and Google deck. It takes no saved plan and writes without a confirmation prompt. If the destination changes while the command fetches the deck from Google, the command stops before updating it. Verify the ID and run `plan` again.
 - `--pages` takes page numbers, the same numbers as `kumu pages`, `lint` and `render` (nested decks expanded). With `--pages`, the output's `selected` lists each selected page's number, `file` and `title`, as `kumu pages` shows them. Numbers point to a different page once deck.json's pages are reordered, added or removed; after any change to deck.json, run `plan` again before `apply`.
 
 - In the `plan` output, `rebuild` lists pages to rebuild, `kept` is the number of pages left as they are, `remove` the number of pages to delete, and `notes` the pages whose notes change. If `screen` lists reasons (edited on screen, unresolved comments), `apply` will stop (see "When it stops").

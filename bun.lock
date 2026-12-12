@@ -13,13 +13,13 @@
       "name": "@kumu/canvas-core",
       "dependencies": {
         "@kumu/core": "workspace:*",
-        "@kumu/slides-core": "workspace:*",
+        "@kumu/elements": "workspace:*",
         "elkjs": "0.11.0",
       },
     },
     "packages/cli": {
       "name": "@kumu/cli",
-      "version": "0.7.0",
+      "version": "0.7.3",
       "bin": {
         "kumu": "./src/cli.ts",
         "kumu-docs": "./src/docs-bin.ts",
@@ -30,10 +30,11 @@
         "@kumu/core": "workspace:*",
         "@kumu/docs-core": "workspace:*",
         "@kumu/docs-google": "workspace:*",
+        "@kumu/elements": "workspace:*",
         "@kumu/google": "workspace:*",
+        "@kumu/render": "workspace:*",
         "@kumu/slides-core": "workspace:*",
         "@kumu/slides-google": "workspace:*",
-        "@kumu/slides-render": "workspace:*",
         "@kumu/ui": "workspace:*",
         "hono": "4.13.23",
         "preact": "11.3.0",
@@ -60,6 +61,12 @@
         "@kumu/google": "workspace:*",
       },
     },
+    "packages/elements": {
+      "name": "@kumu/elements",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+      },
+    },
     "packages/google": {
       "name": "@kumu/google",
       "dependencies": {
@@ -67,25 +74,8 @@
         "pptxgenjs": "4.0.1",
       },
     },
-    "packages/slides-core": {
-      "name": "@kumu/slides-core",
-      "version": "0.3.2",
-      "dependencies": {
-        "@kumu/core": "workspace:*",
-      },
-    },
-    "packages/slides-google": {
-      "name": "@kumu/slides-google",
-      "version": "0.3.2",
-      "dependencies": {
-        "@kumu/core": "workspace:*",
-        "@kumu/google": "workspace:*",
-        "@kumu/slides-core": "workspace:*",
-        "@kumu/slides-render": "workspace:*",
-      },
-    },
-    "packages/slides-render": {
-      "name": "@kumu/slides-render",
+    "packages/render": {
+      "name": "@kumu/render",
       "version": "0.3.2",
       "dependencies": {
         "@jsquash/webp": "^1.5.0",
@@ -93,6 +83,25 @@
         "@kumu/ui": "workspace:*",
         "@resvg/resvg-wasm": "^2.6.2",
         "preact": "11.3.0",
+      },
+    },
+    "packages/slides-core": {
+      "name": "@kumu/slides-core",
+      "version": "0.3.2",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/elements": "workspace:*",
+      },
+    },
+    "packages/slides-google": {
+      "name": "@kumu/slides-google",
+      "version": "0.3.2",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/elements": "workspace:*",
+        "@kumu/google": "workspace:*",
+        "@kumu/render": "workspace:*",
+        "@kumu/slides-core": "workspace:*",
       },
     },
     "packages/ui": {
@@ -122,13 +131,15 @@
 
     "@kumu/docs-google": ["@kumu/docs-google@workspace:packages/docs-google"],
 
+    "@kumu/elements": ["@kumu/elements@workspace:packages/elements"],
+
     "@kumu/google": ["@kumu/google@workspace:packages/google"],
+
+    "@kumu/render": ["@kumu/render@workspace:packages/render"],
 
     "@kumu/slides-core": ["@kumu/slides-core@workspace:packages/slides-core"],
 
     "@kumu/slides-google": ["@kumu/slides-google@workspace:packages/slides-google"],
-
-    "@kumu/slides-render": ["@kumu/slides-render@workspace:packages/slides-render"],
 
     "@kumu/ui": ["@kumu/ui@workspace:packages/ui"],
 

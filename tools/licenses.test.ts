@@ -7,10 +7,10 @@ import { spdxAnd, writeLicenses } from "./licenses.ts";
 test("組み込みコードの補いがない版は、npm 自体に LICENSE があっても止める", () => {
   const d = mkdtempSync(join(tmpdir(), "kumu-missing-notices-"));
   try {
-    for (const path of ["tools/licenses", ...["cli", "canvas-core", "slides-core", "slides-render", "slides-google", "docs-core", "docs-google", "google", "core"].map((p) => `packages/${p}`), "node_modules/@jsquash/webp"]) mkdirSync(join(d, path), { recursive: true });
+    for (const path of ["tools/licenses", ...["cli", "elements", "canvas-core", "slides-core", "render", "slides-google", "docs-core", "docs-google", "google", "core"].map((p) => `packages/${p}`), "node_modules/@jsquash/webp"]) mkdirSync(join(d, path), { recursive: true });
     for (const f of ["licenses.ts", "source_notices.ts"]) cpSync(join(import.meta.dir, f), join(d, "tools", f));
-    writeFileSync(join(d, "packages/slides-render/package.json"), JSON.stringify({ dependencies: { "@jsquash/webp": "9.0.0" } }));
-    for (const p of ["cli", "canvas-core", "slides-core", "slides-google", "docs-core", "docs-google", "google", "core"]) writeFileSync(join(d, `packages/${p}/package.json`), "{}");
+    writeFileSync(join(d, "packages/render/package.json"), JSON.stringify({ dependencies: { "@jsquash/webp": "9.0.0" } }));
+    for (const p of ["cli", "elements", "canvas-core", "slides-core", "slides-google", "docs-core", "docs-google", "google", "core"]) writeFileSync(join(d, `packages/${p}/package.json`), "{}");
     writeFileSync(join(d, "node_modules/@jsquash/webp/package.json"), JSON.stringify({ name: "@jsquash/webp", version: "9.0.0", license: "Apache-2.0" }));
     writeFileSync(join(d, "node_modules/@jsquash/webp/LICENSE"), "Copyright codec owner");
     const run = () => Bun.spawnSync([process.execPath, join(d, "tools/licenses.ts"), join(d, "notices.md")], { stdout: "pipe", stderr: "pipe" });

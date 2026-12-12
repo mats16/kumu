@@ -10,7 +10,7 @@ import { FileInputError, memoryFs, overlayFs, trackingFs, type VirtualFS } from 
 export { memoryFs, overlayFs, SCENE_FORMAT, trackingFs };
 export type { DeckInput, SceneDeck, SceneDiagnostic, SceneSuppressedDiagnostic, VirtualFS };
 export type Diagnostic = SceneDiagnostic;
-export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "./composer.ts";
+export { defineComposer, QUIET_RULES, type Composer, type Component, type ElementJson, type BuiltinElementJson, type ExpandContext, type PageChrome, type PageExpandContext, type Chapter, type PageType } from "@kumu/elements/composer";
 
 export type CompileOptions = Omit<LoadOptions, "run">;
 export type CompileResult = {

@@ -7,9 +7,10 @@ import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
 import { documentPreview } from "../src/document-preview.ts";
 import { KumuError } from "@kumu/core/errors";
-import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
-import { pagesOf } from "@kumu/slides-google/google/build";
-import { htmlLoaded, sceneDiagnostics } from "@kumu/slides-google/html-deck";
+import { loadDeck, presentationOf } from "@kumu/slides-google/prepare-deck";
+import { indexPageRequests } from "@kumu/slides-google/presentation/page-identity";
+import { htmlLoaded } from "@kumu/slides-google/html-deck";
+import { sceneDiagnostics } from "@kumu/slides-google/lint-deck";
 import { lint, locate, suppressDiagnostics } from "@kumu/slides-google/lint";
 import { main as slidesMain } from "../src/slides.ts";
 import { main as docsMain } from "../src/docs.ts";
@@ -74,7 +75,7 @@ describe("Slides の理由付き suppress", () => {
       };
       write("deck.json", deckBase);
       const before = await loadDeck(deckFile, OPTS);
-      const [, hashesBefore] = pagesOf(before.deck, before.requests);
+      const { hashes: hashesBefore } = indexPageRequests(before.deck, before.requests);
 
       write("deck.json", {
         ...deckBase,
@@ -84,7 +85,7 @@ describe("Slides の理由付き suppress", () => {
         ],
       });
       const after = await loadDeck(deckFile, OPTS);
-      const [, hashesAfter] = pagesOf(after.deck, after.requests);
+      const { hashes: hashesAfter } = indexPageRequests(after.deck, after.requests);
       // suppress を足してもページハッシュは一切変わらない
       expect(after.deck.slides.map((s) => hashesAfter[s])).toEqual(before.deck.slides.map((s) => hashesBefore[s]));
 
@@ -218,7 +219,7 @@ describe("Slides の理由付き suppress", () => {
     const { diagnostics, suppressed } = suppressDiagnostics(located, l.deck);
     expect(diagnostics).toEqual([]);
     expect(suppressed).toHaveLength(1);
-    const { lintLines } = await import("../src/slides.ts");
+    const { lintLines } = await import("../src/slide-lint.ts");
     const brief = lintLines(diagnostics, suppressed);
     expect(brief).toContain("指摘なし");
     expect(brief).toContain("-- 抑制 1 件 --");

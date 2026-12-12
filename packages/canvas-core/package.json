@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "exports": { "./*": "./src/*.ts" },
-  "dependencies": { "@kumu/core": "workspace:*", "@kumu/slides-core": "workspace:*", "elkjs": "0.11.0" }
+  "dependencies": { "@kumu/core": "workspace:*", "@kumu/elements": "workspace:*", "elkjs": "0.11.0" }
 }

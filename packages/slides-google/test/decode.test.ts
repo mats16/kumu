@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { Faces, layoutParagraphs, runWeight } from "@kumu/core/scene";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { rasterPixels } from "@kumu/slides-render/raster";
-import { fromGooglePresentation, toTextParagraphs } from "../src/google/decode.ts";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { rasterPixels } from "@kumu/render/raster";
+import { fromGooglePresentation, toTextParagraphs } from "../src/presentation/decode.ts";
 import { lint } from "../src/lint.ts";
 
 const pt = (magnitude: number) => ({ magnitude, unit: "PT" });

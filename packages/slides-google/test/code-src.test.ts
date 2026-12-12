@@ -4,10 +4,10 @@ import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unl
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
-import { loadDeck } from "../src/engine.ts";
-import { pagesOf } from "../src/google/build.ts";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { indexPageRequests } from "../src/presentation/page-identity.ts";
 import { FileInputError, readBytes } from "@kumu/core/fs";
-import { defineComposer } from "@kumu/slides-core/composer";
+import { defineComposer } from "@kumu/elements/composer";
 
 const O = { copyright: "© Example", run: "r0" };
 const page = (el: Record<string, unknown>) => ({ apiVersion: "slides/v1", kind: "page", title: "コード", body: [el] });
@@ -100,7 +100,7 @@ test("src のファイルを直すと、そのページのハッシュが変わ�
   writeFileSync(join(dir, "p.json"), JSON.stringify(page({ type: "code", src: "a.ts" })));
   const hash = async () => {
     const l = await loadDeck(join(dir, "p.json"), O);
-    return Object.values(pagesOf(l.deck, l.requests)[1])[0];
+    return Object.values(indexPageRequests(l.deck, l.requests).hashes)[0];
   };
   writeFileSync(join(dir, "a.ts"), "a\n");
   const before = await hash();

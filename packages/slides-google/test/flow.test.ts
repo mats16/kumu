@@ -3,8 +3,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadDeck } from "../src/engine.ts";
-import { NUM } from "@kumu/slides-core/consts";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { NUM } from "@kumu/slides-core/layout/constants";
 import { rectCross, segHits } from "@kumu/slides-core/spec/geometry";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-flow-"));

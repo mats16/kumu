@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { doctorLines, runDoctor, type DoctorOptions } from "../src/doctor.ts";
 import { installSkills, SKILL_STAMP } from "../src/skills.ts";
-import { composerArg, main } from "../src/slides.ts";
+import { loadComposer } from "../src/composer-input.ts";
+import { main } from "../src/slides.ts";
 
 const print = console.log;
 afterEach(() => {
@@ -75,7 +76,7 @@ function makeHealthyEnv(dir: string): { opts: DoctorOptions; home: string; cwd: 
   chmodSync(browser, 0o755);
 
   const opts: DoctorOptions = {
-    loadComposer: composerArg,
+    loadComposer,
     env: {},
     home,
     cwd,
@@ -277,7 +278,7 @@ test("既定の composer 診断は通常コマンドと同じ入力検証をモ�
     const json = join(dir, "composer.json");
     writeFileSync(json, "{}");
     for (const input of [json, "defaul", "", dir]) {
-      const error = await composerArg(input).catch((e: unknown) => e);
+      const error = await loadComposer(input).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(Error);
       const report = await runDoctor({ ...opts, composer: input, loadComposer: async () => { throw new Error("実行してはいけない"); } });
       const check = report.checks.find((c) => c.id === "composer")!;
@@ -479,7 +480,7 @@ test.each(["絶対パス", "シンボリックリンク"])("doctor は同じテ�
     const themeDir = join(home, ".kumu", "theme"), flagDir = relative(process.cwd(), themeDir);
     mkdirSync(themeDir);
     const theme = join(themeDir, "brand.json");
-    writeFileSync(theme, readFileSync("packages/slides-core/themes/navy.json"));
+    writeFileSync(theme, readFileSync("packages/elements/themes/navy.json"));
     const envDir = source === "絶対パス" ? themeDir : join(dir, "theme-link");
     if (source === "シンボリックリンク") symlinkSync(themeDir, envDir, process.platform === "win32" ? "junction" : "dir");
     const options = { ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: envDir } };

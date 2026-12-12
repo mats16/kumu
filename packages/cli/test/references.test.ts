@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync,
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fetchFonts } from "@kumu/slides-render/raster";
+import { fetchFonts } from "@kumu/render/raster";
 
 const ROOT = join(import.meta.dir, "../../..");
 const CLI = join(ROOT, "packages/cli/src/cli.ts");

@@ -1,7 +1,7 @@
 // 部品の shape（角丸・四角・ピル・card の帯）。Python にない記述なので、要求とエラーを直接確かめる。
 import { expect, test } from "bun:test";
-import { CARD_EDGE_W, EMU } from "@kumu/slides-core/consts";
-import { loadDeck } from "../src/engine.ts";
+import { CARD_EDGE_W, EMU } from "@kumu/slides-core/layout/constants";
+import { loadDeck } from "../src/prepare-deck.ts";
 
 const page = (el: Record<string, unknown>) => loadDeck([{ apiVersion: "slides/v1", kind: "page", type: "page", title: "t", body: [el] }], { copyright: "c", run: "r0" });
 const load = (card: Record<string, unknown>) => page({ type: "card", title: "h", text: "b", ...card });

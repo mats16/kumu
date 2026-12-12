@@ -1,11 +1,13 @@
 // text・tag と、塗りと枠の箱（box）。
 import { KumuError } from "@kumu/core/errors";
-import { ACCENT_TEXT, ALIGN, INSET, onGround, SHAPES, VALIGN } from "../../consts.ts";
+import { ACCENT_TEXT, onGround } from "@kumu/elements/palette";
+import { ALIGN, INSET, SHAPES, VALIGN } from "../../layout/constants.ts";
 import { boxTextPad, specTextH } from "../../measure.ts";
-import { specBullets, specColor, specMd, specPlain } from "../md.ts";
-import { has } from "../schema.ts";
-import type { ElementOf, Merged, SpecPage } from "../page.ts";
-import { fixed, truth } from "../util.ts";
+import { specBullets, specColor, specMd, specPlain } from "@kumu/elements/spec/md";
+import { has } from "@kumu/elements/spec/schema";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import type { Merged, ElementLayout } from "../element-layout.ts";
+import { fixed, truth } from "@kumu/elements/spec/util";
 import type { BoxOptions, TextOptions } from "../draw.ts";
 
 /** text と tag（tag にないキーは undefined） */
@@ -16,7 +18,7 @@ export function outline(e: { shape?: string }, w: number, h: number): Pick<BoxOp
   return e.shape === undefined ? {} : e.shape === "pill" ? { kind: "ROUND_RECTANGLE", radius: Math.min(w, h) / 2 } : { kind: SHAPES[e.shape] };
 }
 
-export function measureText(sp: SpecPage, e: TextLike, w: number, loc: string, least: boolean): number {
+export function measureText(sp: ElementLayout, e: TextLike, w: number, loc: string, least: boolean): number {
   const kind: string = e.type, size = e.fontSize ?? 11;
   const [s, bul] = kind === "text" ? specBullets(e.text!, `${loc}（text）`) : [e.text!, false];
   const boxed = kind === "tag" || truth(e.backgroundColor) || truth(e.borderColor);
@@ -29,7 +31,7 @@ export function measureText(sp: SpecPage, e: TextLike, w: number, loc: string, l
   return body + (boxed ? (2 * size) / 72 + 0.1 : 0.02);
 }
 
-export function placeText(sp: SpecPage, e: TextLike, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeText(sp: ElementLayout, e: TextLike, x: number, y: number, w: number, h: number, loc: string): void {
   const kind: string = e.type, fill = e.backgroundColor ?? null;
   const ground = fill || (kind === "text" ? sp.bg : null); // 文字の下の地
   const [on, emph] = onGround(ground).map((c) => specColor(c)) as [string, string];
@@ -54,7 +56,7 @@ export function placeText(sp: SpecPage, e: TextLike, x: number, y: number, w: nu
     weight: e.borderWidth ?? null, ...kw });
 }
 
-export function placeBox(sp: SpecPage, e: ElementOf<"box">, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeBox(sp: ElementLayout, e: ElementOf<"box">, x: number, y: number, w: number, h: number, loc: string): void {
   const fill = e.backgroundColor ?? null;
   if (h <= 0) throw new KumuError(`${loc}（box）: h がない（row・grid の中なら行の高さになる）`);
   return sp.emit("box", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? null), dash: e.dash ?? false, weight: e.borderWidth ?? null,

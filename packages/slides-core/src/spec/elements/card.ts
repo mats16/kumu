@@ -1,30 +1,20 @@
+import { cardMark } from "@kumu/elements/spec/validate";
 // card（見出しと本文の箱。印のあるカード、濃い地のカード）。
-import type { BuiltinElement } from "../../composer.ts";
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { strip } from "@kumu/core/py";
 import { type Part, type Parts } from "@kumu/core/text";
-import { ACCENT, ACCENT_TEXT, HEAD_GAP, MARK, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, ON_FILL, PILL_MAX } from "../../consts.ts";
+import { ACCENT, ACCENT_TEXT, ON_FILL } from "@kumu/elements/palette";
+import { HEAD_GAP, MARK, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, PILL_MAX } from "../../layout/constants.ts";
 import { cardGrow, cardH, firstPt, numW, specTextH } from "../../measure.ts";
-import { checkNoEmphasis, specBullets, specColor, specMd } from "../md.ts";
-import { CARD_ITEM, has, specCheck } from "../schema.ts";
+import { checkNoEmphasis, specBullets, specColor, specMd } from "@kumu/elements/spec/md";
+import { has } from "@kumu/elements/spec/schema";
 import type { CardOptions } from "../draw.ts";
-import type { SpecPage, ElementOf } from "../page.ts";
-import { fixed, nonEmpty, truth } from "../util.ts";
+import type { ElementLayout } from "../element-layout.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import { fixed, nonEmpty, truth } from "@kumu/elements/spec/util";
 import { imageSrc } from "./image.ts";
 
-/** card の items（書く形はオブジェクトの並び）を、中の形（Python から写した [見出し, 説明]）に直す。 */
-export function cardItems(e: BuiltinElement<"card">, loc: string): void {
-  Object.assign(e, { items: e.items!.map((it, i) => {
-    const at = `${loc}（card）.items[${i}]`, origin = getOrigin(it);
-    specCheck(it, CARD_ITEM, at);
-    checkNoEmphasis(it.title, `${at}.title`, origin && childOrigin(origin, "title"));
-    if (has(e, "itemPitch")) checkNoEmphasis(it.text, `${at}.text`, origin && childOrigin(origin, "text"));
-    return [it.title, it.text];
-  }) });
-}
-
-export function checkCard(sp: SpecPage, e: ElementOf<"card">, loc: string): void {
+export function checkCard(sp: ElementLayout, e: ElementOf<"card">, loc: string): void {
   checkNoEmphasis(e.title ?? "", `${loc}（card）.title`, sp.originAt("title"));
   if (has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc}（card）.numShape: 番号（num）の形なので、num を書いたカードで使う`);
   if (cardBorder(e) && e.shape !== undefined && e.shape !== "rectangle")
@@ -33,14 +23,6 @@ export function checkCard(sp: SpecPage, e: ElementOf<"card">, loc: string): void
     sp.warn(`${loc}（card）.shape: カードの輪郭の形になった（round-rectangle は既定の角丸）。番号の形なら numShape に書く`);
 }
 
-/** カードの印（icon・num・image のどれか）。2 つ以上なら止める。 */
-export function cardMark(e: ElementOf<"card">): string | null {
-  const ms = ["icon", "num", "image"].filter((k) => has(e, k));
-  if (ms.length > 1) throw new KumuError(`カードの印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
-  return ms[0] ?? null;
-}
-
-/** カードに書いた装飾帯のキー。 */
 export function cardBorder(e: ElementOf<"card">): string | undefined {
   return has(e, "accentBar") ? "accentBar" : undefined;
 }
@@ -60,7 +42,7 @@ export function darkCard(e: ElementOf<"card">, loc: string): boolean {
 }
 
 /** 印のあるカード。h が null なら置かずに高さ（と最小の高さ least）を返す。 */
-export function marked(sp: SpecPage, e: ElementOf<"card">, x: number, y: number, w: number, h: number | null, loc: string): { h: number; least: number } | undefined {
+export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number | null, loc: string): { h: number; least: number } | undefined {
   const m = cardMark(e), fill: string = e.backgroundColor ?? "CARD";
   const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
   const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
@@ -127,7 +109,7 @@ export function cardBody(e: ElementOf<"card">, loc: string, emph: string = ACCEN
   return [s ? specMd(s, emph, loc) : null, bul];
 }
 
-export function measureCard(sp: SpecPage, e: ElementOf<"card">, w: number, loc: string, least: boolean): number {
+export function measureCard(sp: ElementLayout, e: ElementOf<"card">, w: number, loc: string, least: boolean): number {
   const size = e.fontSize ?? 11;
   if (cardMark(e) || darkCard(e, loc)) return marked(sp, e, 0, 0, w, null, loc)![least ? "least" : "h"];
   if (has(e, "itemPitch")) return cardH(w, { head: e.title ?? null, items: (e.items ?? []).map((x) => [...x] as [string, string]), step: e.itemPitch, size, least, hs: e.titleFontSize ?? null }, sp.metrics);
@@ -135,7 +117,7 @@ export function measureCard(sp: SpecPage, e: ElementOf<"card">, w: number, loc: 
   return cardH(w, { head: e.title ?? null, body, bullets: bul, size, least, hs: e.titleFontSize ?? null }, sp.metrics);
 }
 
-export function placeCard(sp: SpecPage, e: ElementOf<"card">, x: number, y: number, w: number, h: number, loc: string): void {
+export function placeCard(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number, loc: string): void {
   if (e.shape !== "rectangle" && !(e.shape === undefined && cardBorder(e))) {
     const bs = e.fontSize ?? 11;
     const pill = PILL_MAX * (1 + cardGrow(e.title ? Math.max(e.titleFontSize || bs, bs) : bs) / 0.18);

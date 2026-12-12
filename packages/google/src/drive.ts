@@ -1,9 +1,7 @@
-// Drive と、手元の画像を Slides API が読める URL にする部品。
-import PptxGenJS from "pptxgenjs";
+// Drive のファイル操作と、Docs・Slides 共通の上書き前の確認。
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
-import { DRIVE, GSLIDES, PPTX, SLIDES, UPLOAD, type GoogleClient } from "./request.ts";
+import { DRIVE, UPLOAD, type GoogleClient } from "./request.ts";
 
 /** Drive のフォルダの URL か ID。 */
 export const folderId = (s: string): string => /\/folders\/([\w-]+)/.exec(s)?.[1] ?? s;
@@ -95,66 +93,5 @@ export async function stamp(
     });
   } catch (e) {
     throw new KumuError(`編集検知用の記録は保存したが、Drive の公開メタデータの更新に失敗した: ${(e as Error).message}`);
-  }
-}
-
-/** 組んだ composer の名前を残すキー（今のキーと同じ kumu の接頭辞）。キーのないデッキは default で組んだもの */
-export const COMPOSER_KEY = "kumu_slide_composer";
-
-/** 前に組んだ composer の名前。組み替えの途中で止まったデッキは「!<組み替え先>」（どの composer の名前とも一致しない） */
-export const lastComposer = async (fid: string, client: GoogleClient): Promise<string> =>
-  (await client.request("GET", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=appProperties`)).appProperties?.[COMPOSER_KEY] ?? "default";
-
-/** 前と違う composer で組むなら true。違うときは --force と、全ページを組むこと（only なし）を求める。
- * ページを選ぶと、選ばなかったページが前の composer のまま残り、デッキに 2 つの composer が混ざるため */
-export function composerChange(last: string, want: string, o: { force: boolean; only: boolean }): boolean {
-  if (last === want) return false;
-  const was = last.startsWith("!") ? `composer「${last.slice(1)}」への組み替えが途中で止まったデッキ` : `composer「${last}」で組んだデッキ`;
-  if (!o.force) throw new KumuError(`${was}を、composer「${want}」で組もうとした。composer を変えると全ページを組み直し、コメントは付け先を失う。`
-    + "その composer で組むなら、--composer にモジュールのパスか組み込みの名前を渡し、--force を付けて全ページを組む");
-  if (o.only) throw new KumuError(`${was}を、composer「${want}」でページを選んで組もうとした。選ばなかったページが前の composer のまま残るので、ページのファイルを渡さずに全ページを組む`);
-  return true;
-}
-
-export const slideIds = async (pid: string, client: GoogleClient): Promise<string[]> =>
-  ((await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId)`)).slides ?? []).map((s: { objectId: string }) => s.objectId);
-
-export type RasterizeSvg = (svg: string) => Uint8Array | Promise<Uint8Array>;
-
-/** 画像を 1 枚ずつ載せた pptx をメモリー上で作る。SVG の変換は rasterizeSvg コールバックで注入する（レンダラ非依存）。 */
-export async function pptxOf(paths: string[], o: { rasterizeSvg?: RasterizeSvg } = {}): Promise<Uint8Array> {
-  const p = new PptxGenJS();
-  p.layout = "LAYOUT_WIDE";
-  for (const f of paths) {
-    if (/\.svg$/i.test(f)) {
-      if (!o.rasterizeSvg) throw new KumuError(`SVG 画像（${f}）を運ぶには rasterizeSvg を渡す`);
-      const png = await o.rasterizeSvg(readFileSync(f, "utf8"));
-      p.addSlide().addImage({ data: `image/png;base64,${Buffer.from(png).toString("base64")}`, x: 0, y: 0, w: 1, h: 1 });
-    } else {
-      p.addSlide().addImage({ path: f, x: 0, y: 0, w: 1, h: 1 });
-    }
-  }
-  return new Uint8Array(await p.write({ outputType: "arraybuffer" }) as ArrayBuffer);
-}
-
-export type CarryOptions = {
-  make?: (paths: string[]) => Uint8Array | Promise<Uint8Array>;
-  rasterizeSvg?: RasterizeSvg;
-  client: GoogleClient;
-};
-
-/** [deck-google-010] 手元の画像（PNG・JPG・GIF・SVG）を Slides API が読める URL にする。API は公開された URL の画像しか読めないので、1 枚に 1 つずつ入れた pptx を
- * Drive で Google Slides に変換し、その画像の URL（30 分で切れる）を取る。戻り: [URL の並び, あとで消す仮のファイルの ID]。 */
-export async function carry(paths: string[], o: CarryOptions): Promise<[string[], string]> {
-  const client = o.client;
-  const data = o.make ? await o.make(paths) : await pptxOf(paths, { rasterizeSvg: o.rasterizeSvg });
-  // [deck-google-011] 仮のファイルは My Drive の直下に置く（フォルダの ID を持つと、スクリプトをほかの人に渡したときに動かない）
-  const fid: string = (await upload(data, PPTX, { name: "tmp_images", convert: GSLIDES, client })).id;
-  try {
-    const p = await client.request("GET", `${SLIDES}/${fid}?fields=slides(pageElements(image(contentUrl)))`);
-    return [p.slides.map((s: any) => s.pageElements[0].image.contentUrl), fid];
-  } catch (e) {
-    await del(fid, client);
-    throw e;
   }
 }

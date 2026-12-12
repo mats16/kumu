@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button, PenLayer, SvgView } from "@kumu/ui";
 import type { Annotations, Point } from "../../../live-feedback.ts";
-import type { CompareItem } from "../../../variants.ts";
+import type { CompareItem } from "../../../variants/evaluate.ts";
 
 export function Annotate({ item, prompt, send, close }: { item: CompareItem; prompt: string; send: (marks: Annotations, prompt: string) => Promise<void>; close: () => void }) {
   const [comments, setComments] = useState<(Point & { text: string })[]>([]);

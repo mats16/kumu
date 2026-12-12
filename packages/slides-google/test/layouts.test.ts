@@ -1,22 +1,23 @@
 // 名前つきの版面（pageLayouts）・全体のフッター（footer）・画像の fit・ページの背景（docs/slides-layouts.md）。Google は呼ばない。
 import { afterAll, describe, expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { EMU, INSET } from "@kumu/slides-core/consts";
+import { EMU, INSET } from "@kumu/slides-core/layout/constants";
 import { fitImage as fitPng } from "../src/fit-png.ts";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { pagesOf } from "../src/google/build.ts";
-import { layoutDefs } from "@kumu/slides-core/layouts";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
+import { indexPageRequests } from "../src/presentation/page-identity.ts";
+import { layoutDefs } from "@kumu/elements/layouts";
 import { lint } from "../src/lint.ts";
 import { bandH } from "@kumu/slides-core/measure";
-import { imageRatio } from "@kumu/slides-core/spec/page";
-import { fromGooglePresentation } from "../src/google/decode.ts";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { readTheme, themeFrom, themePages, type Dict } from "@kumu/slides-core/theme";
-import { numberReqs } from "@kumu/slides-google/google/theme";
+import { imageRatio } from "@kumu/slides-core/spec/element-layout";
+import { fromGooglePresentation } from "../src/presentation/decode.ts";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { readTheme, type Dict } from "@kumu/elements/theme";
+import { themeFrom, themePages } from "@kumu/slides-core/theme";
+import { numberReqs } from "@kumu/slides-google/presentation/theme";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-layouts-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -481,7 +482,7 @@ describe("画像の fit とページの背景", () => {
         if (v) known.add(v.objectId ?? v.groupObjectId);
         if (r.updatePageElementsZOrder) for (const id of r.updatePageElementsZOrder.pageElementObjectIds) expect(known.has(id)).toBe(true);
       }
-      const [owners] = pagesOf(l.deck, l.requests);
+      const { owners } = indexPageRequests(l.deck, l.requests);
       expect(new Set(owners)).toEqual(new Set([sid]));
       expect(kinds(l.requests, "groupObjects").length).toBeGreaterThan(1);
       const z = kinds(l.requests, "updatePageElementsZOrder"), ids = presentationOf(l).slides[0].pageElements.map((e: Dict) => e.objectId);
@@ -537,7 +538,7 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
 
   test("同じパスの画像の中身を替えると、そのページのハッシュが変わる", async () => {
     const theme = logoTheme([{ type: "image", src: "logo.png" }]);
-    const hash = async () => { const l = await load([COVER], theme); return Object.values(pagesOf(l.deck, l.requests)[1]); };
+    const hash = async () => { const l = await load([COVER], theme); return Object.values(indexPageRequests(l.deck, l.requests).hashes); };
     const before = await hash();
     writeFileSync(logo, readFileSync(fitPng(1, 2)));
     try {

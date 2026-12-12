@@ -1,8 +1,8 @@
-// 部品の高さと幅の見込み。Deck と SpecPage が使う。
-import { KumuError } from "@kumu/core/errors";
+// 部品の高さと幅の見込み。Deck と ElementLayout が使う。
 import { codePoints, strip, sum } from "@kumu/core/py";
 import { DEFAULT_TEXT_METRICS, emWidth, estLines, runLines, type Part, type Parts, type TextMetrics } from "@kumu/core/text";
-import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEADING, HEAD_PT, INSET, NUM, PAD, W, X } from "./consts.ts";
+import { BAND_PAD_X, BAND_PAD_Y, CARD_DOWN, CARD_END, GAP, HEAD_PT, INSET, NUM, PAD, W, X } from "./layout/constants.ts";
+import { HEADING } from "@kumu/elements/palette";
 
 const list = (parts: Parts): Part[] => (typeof parts === "string" ? [parts] : parts);
 const text = (p: Part): string => (typeof p === "string" ? p : p[0]);
@@ -125,40 +125,7 @@ export function cardH(w: number, o: CardHOptions = {}, metrics: TextMetrics = DE
   return top + (parts.some((p) => text(p)) ? specTextH(parts, avail, size, 125, 0, false, false, false, metrics) + 2 * INSET : 0) + (least ? 0.1 : CARD_END) + cardGrow(pt);
 }
 
-export type Cell = { text?: Parts; colspan?: number; rowspan?: number; fill?: string; align?: string; valign?: string; color?: string; bullets?: boolean; [k: string]: unknown };
-
-/** d.table の行を、置く位置ごとのセルにする。戻り: [行, 列, セル] の並び。 */
-export function tableGrid(rows: unknown[][], n: number, pad = false): [number, number, Cell][] {
-  const taken = new Set<string>();
-  const key = (r: number, c: number) => `${r},${c}`;
-  const out: [number, number, Cell][] = [];
-  rows.forEach((row, r) => {
-    let c = 0;
-    for (const cell of row) {
-      while (taken.has(key(r, c))) c++;
-      const d: Cell = cell !== null && typeof cell === "object" && !Array.isArray(cell) ? { ...(cell as Cell) } : { text: cell as Parts };
-      const rs = d.rowspan ?? 1, cs = d.colspan ?? 1;
-      if (c + cs > n) throw new KumuError(`${r + 1} 行目のセルが列の数（${n}）を越える（上の行の rowspan と colspan が覆う位置には、セルを書かない）`);
-      if (r + rs > rows.length) throw new KumuError(`${r + 1} 行目 ${c + 1} 列目の rowspan ${rs} が表の下を越える（${rows.length} 行）`);
-      const cover: string[] = [];
-      for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) cover.push(key(r + i, c + j));
-      if (cover.some((k) => taken.has(k))) throw new KumuError(`${r + 1} 行目 ${c + 1} 列目のセルが、上の行の rowspan のセルと重なる`);
-      cover.forEach((k) => taken.add(k));
-      out.push([r, c, d]);
-      c += cs;
-    }
-    if (pad)
-      for (let j = 0; j < n; j++)
-        if (!taken.has(key(r, j))) {
-          taken.add(key(r, j));
-          out.push([r, j, { text: "" }]);
-        }
-    let have = 0;
-    for (let j = 0; j < n; j++) if (taken.has(key(r, j))) have++;
-    if (have < n) throw new KumuError(`${r + 1} 行目のセルが ${have} 列分しかない（列は ${n}。colspan は覆う列の数だけ数える）`);
-  });
-  return out;
-}
+import { tableGrid, type Cell } from "@kumu/elements/spec/table";
 
 export const cellParts = (d: Cell): Part[] => {
   const t = d.text ?? "";

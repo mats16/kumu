@@ -1,42 +1,28 @@
+import type { ElementOptions } from "@kumu/elements/options";
 // デッキの JSON を SceneDeck<"estimated"> へ組む（テーマを解き、spec を解いて SceneBuilder に置く）。
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import type { SceneDeck } from "@kumu/core/scene";
-import { composerCardShape, resolveComposer, type Composer } from "../composer.ts";
-import { deepEqual, memoryFs, overlayFs, readJson, type VirtualFS } from "@kumu/core/fs";
-import { prepareSpec } from "../spec/files.ts";
-import { createSpecEnv } from "../spec/page.ts";
-import { deckContext, resolveDeckTheme, themeSelection, type Pages, type ThemeContext } from "../theme.ts";
-import { DECK_THEME_KEYS, isDict } from "../spec/schema.ts";
+import { composerCardShape, resolveComposer } from "@kumu/elements/composer";
+import { deepEqual, memoryFs, overlayFs, readJson } from "@kumu/core/fs";
+import { composePages, layoutDeck } from "../spec/compose-deck.ts";
+import { createSpecEnv } from "../spec/element-layout.ts";
+import { deckContext, resolveDeckTheme, type Pages, type ThemeContext } from "../theme.ts";
+import { themeSelection } from "@kumu/elements/theme";
+import { DECK_THEME_KEYS, isDict } from "@kumu/elements/spec/schema";
 import { SceneBuilder, sceneMeta, type SceneMeta } from "./scene-builder.ts";
 
-export type LoadOptions = {
+export type LoadOptions = ElementOptions & {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
   copyright: string;
   /** 表紙の左下の社名（"" なら置かない） */
   company?: string;
-  /** ワークスペースのテーマの探索フォルダ（先頭優先、組み込みより勝つ。fs.cwd() 基準） */
-  themeDirs?: string[];
-  /** asset("gcp/bigquery.png") を探すフォルダ（先にあるものが勝つ） */
-  assetsDirs?: string[];
-  /** インラインのテーマ（themeName・themeFile と同時に渡せない） */
-  theme?: Record<string, unknown>;
-  /** テーマ名（theme・themeFile と同時に渡せない） */
-  themeName?: string;
-  /** テーマファイルのパス（theme・themeName と同時に渡せない） */
-  themeFile?: string;
   /** ID の先頭（既定は Google エンコード時に自動発行） */
   run?: string;
   /** false なら組む警告を stderr に出さず、deck.warnings・warningSources への記録だけ行う（既定 true） */
   logWarnings?: boolean;
   /** 組む先の Google のデッキの masters・layouts。テーマのファイルの代わりに、その値（themeFrom）で組む（ほかの人のテーマのデッキ） */
   themeFromDeck?: Pick<Pages, "masters" | "layouts">;
-  /** パス → 中身。ページの JSON・手元の画像・テーマ（とその画像）・asset を、ホストのファイルより先にここから読む（ブラウザーではここだけ） */
-  files?: Record<string, string | Uint8Array>;
-  /** 組み方（composer）。組み込みの名前か defineComposer で作ったもの。書かなければ default（skills/kumu-slides-composers/references/api.md） */
-  composer?: string | Composer;
-  /** 読むファイルシステム（compileDeck の既定は空の memoryFs、loadDeck の既定はホストの nodeFs） */
-  fs?: VirtualFS;
 };
 /** デッキの JSON のファイルのパスか、JSON の値（ページ・ページの並び・デッキ）。中身は組むときに確かめる */
 export type DeckInput = string | Record<string, unknown> | (string | Record<string, unknown>)[];
@@ -91,7 +77,7 @@ export function compileToSceneDetailed(
     try { return fs.identity(path).target; } catch { return fs.resolve(path); }
   };
   const table = (t: Record<string, unknown>) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== "$file"));
-  const make = prepareSpec(file ?? data, composer, env, (deck, base, origin) => {
+  const composed = composePages(file ?? data, env, composer, (deck, base, origin) => {
     if (outer) { description = deck.description; outer = false; return; }
     const key = DECK_THEME_KEYS.find((k) => Object.hasOwn(deck, k));
     if (!key) return;
@@ -114,11 +100,11 @@ export function compileToSceneDetailed(
   const builder = new SceneBuilder(name, { theme: themeCtx, fs, radius: themeCtx.radius, logWarnings: o.logWarnings });
   builder.composer = composer.name;
   for (const w of themeWarnings) builder.warn(w.message, null, 0, w.origin);
-  make(builder);
+  const { referenceMeta, suppressions } = layoutDeck(builder, composed, env);
   const scene = builder.build(theme);
   for (const page of scene.pages) {
-    const reference = make.referenceMeta[page.id];
+    const reference = referenceMeta[page.id];
     if (reference) reference.citationIds = page.nodes.filter((n) => builder.nodeLocs.get(n.id)?.endsWith(".citation")).map((n) => n.id);
   }
-  return { scene, meta: { ...sceneMeta(builder), description, referenceMeta: make.referenceMeta, suppressions: make.suppressions }, pages, theme, themeCtx };
+  return { scene, meta: { ...sceneMeta(builder), description, referenceMeta, suppressions }, pages, theme, themeCtx };
 }

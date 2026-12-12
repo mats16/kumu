@@ -42,7 +42,8 @@ export function* canvasLayers(canvas: CanvasScene, opts: CanvasSvgOptions) {
       ? `M${num(first.x)} ${num(first.y)}C${p.slice(1).map((q) => `${num(q.x)} ${num(q.y)}`).join(" ")}`
       : roundedCanvasPath(p);
     const prev = p.at(-2)!, angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
-    const head = edge.arrowhead ? `<path d="M0 0L-10 -4L-10 4Z" fill="${esc(hexCss(edge.color))}" transform="translate(${num(last.x)} ${num(last.y)}) rotate(${num(angle)})"/>` : "";
+    const scale = Math.max(1, edge.width / 4);
+    const head = edge.arrowhead ? `<path d="M0 0L-10 -4L-10 4Z" fill="${esc(hexCss(edge.color))}" transform="translate(${num(last.x)} ${num(last.y)}) rotate(${num(angle)}) scale(${num(scale)})"/>` : "";
     const content = `<path d="${path}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${esc(hexCss(edge.color))}" stroke-width="${num(edge.width)}"${edge.dash ? ' stroke-dasharray="8 6"' : ""}/>${head}${edge.label.map((n) => drawGraphic(n, opts)).join("")}`;
     yield { id: edge.id, kind: "edge", transform: "", content };
   }

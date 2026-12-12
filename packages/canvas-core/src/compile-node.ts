@@ -63,7 +63,8 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
       { size: 12, plain: true, bold: true, color: "ON_INVERSE", align: "center" });
     if (number && number.lines.length > 1) throw new KumuError(`${loc}: num が印に収まらない。番号を短くするか w を広げる`);
     const markWidth = number ? Math.max(side, textWidth(number) + 4) : side;
-    const offset = mark ? markWidth + 9 : 0;
+    const stacked = !!mark && e.align === "center";
+    const offset = mark && !stacked ? markWidth + 9 : 0;
     const rows: CanvasText[] = [], available = width - 2 * pad - offset;
     const line = (value: string, bold = false, plain = false) => {
       rows.push(text(e, value, available, { size: bold ? e.titleFontSize ?? 16 : e.fontSize ?? 14, bold, plain, ground: fill, align: e.align }));
@@ -72,9 +73,9 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     if (e.text) line(e.text);
     for (const [title, body] of e.items ?? []) { line(title, true, true); line(body); }
     if (!rows.length && !mark && !e.h) throw new KumuError(`${loc}: card に title・text・items・印のいずれか、または h を書く`);
-    const w = e.w || e.image || e.badge ? width : Math.min(width, 2 * pad + offset + Math.max(0, ...rows.map(textWidth)) + 1);
+    const w = e.w || e.image || e.badge ? width : Math.min(width, 2 * pad + Math.max(markWidth, offset + Math.max(0, ...rows.map(textWidth)) + 1));
     const gap = 4, itemStart = Number(!!e.title) + Number(!!e.text);
-    let bottom = 0;
+    let bottom = stacked && rows.length ? side + 9 : 0;
     rows.forEach((row, i) => {
       row.rect.x = pad + offset;
       row.rect.w = Math.max(1, w - 2 * pad - offset);
@@ -95,7 +96,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
       const left = e.accentBar.side === "left";
       nodes.push({ kind: "shape", rect: { x: 0, y: 0, w: left ? 4 : w, h: left ? h : 4 }, fill: color(e.accentBar.color) });
     }
-    const rect = { x: pad, y: top, w: markWidth, h: side };
+    const rect = { x: stacked ? (w - markWidth) / 2 : pad, y: top, w: markWidth, h: side };
     if (e.icon) {
       if (!e.icon.includes(":")) rejectReactIcon(e.icon);
       nodes.push({ kind: "icon", name: e.icon, color: { hex: color(onGround(fill)[1]) }, rect });

@@ -725,15 +725,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -894,15 +887,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -965,15 +951,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -1388,15 +1367,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -1506,15 +1478,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -2147,15 +2112,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     }
    },
@@ -2321,15 +2279,8 @@
      "type": "string"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -3573,15 +3524,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -3748,15 +3692,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -3825,15 +3762,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -4254,15 +4184,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -4378,15 +4301,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {
@@ -4507,15 +4423,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "group": {
@@ -4687,15 +4596,8 @@
      "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
     "w": {
-     "anyOf": [
-      {
-       "type": "number",
-       "exclusiveMinimum": 0
-      },
-      {
-       "const": "fit"
-      }
-     ],
+     "type": "number",
+     "exclusiveMinimum": 0,
      "description": "箱の幅（in）"
     },
     "h": {

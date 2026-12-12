@@ -406,3 +406,27 @@ test("ガントの予定バーは濃い地の強調色を使う", async () => {
   const label = result.canvas!.nodes[0]!.nodes.at(-1);
   expect(label).toMatchObject({ kind: "text", lines: [{ pieces: [{ text: "Y", color: "FF5F46", bold: true }] }] });
 });
+
+test("Canvas の全ノードで幅は正の数だけを受け付ける", async () => {
+  const defs = canvasSchema().$defs as Record<string, any>;
+  const kinds = Object.keys(defs).filter((k) => k.startsWith("canvas_el_"));
+  expect(kinds).toHaveLength(7);
+  for (const key of kinds) expect(defs[key].properties.w).toMatchObject({ type: "number", exclusiveMinimum: 0 });
+  const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "card", title: "A", w: "fit" }], edges: [] });
+  expect(result.canvas).toBeNull();
+  expect(result.diagnostics[0]!.origin?.pointer).toBe("/nodes/0/w");
+});
+
+test("中央揃えのカードは印の幅を確保して本文の上に置く", async () => {
+  for (const mark of [{ num: "2026" }, { icon: "tabler:database" }, { image: "https://example.com/a.png" }]) {
+    const nodes = [{ id: "a", type: "card", title: "A", align: "center", ...mark }];
+    const card = (await compileCanvas({ ...basic(), nodes, edges: [] })).canvas!.nodes[0]!;
+    const [, title, symbol] = card.nodes;
+    if (title?.kind !== "text" || !symbol || !("rect" in symbol)) throw new Error("本文か印がない");
+    expect(symbol.rect.x * 2 + symbol.rect.w).toBeCloseTo(card.rect.w);
+    expect(symbol.rect.x).toBeGreaterThanOrEqual(12);
+    expect(title.rect.y).toBeGreaterThan(symbol.rect.y + symbol.rect.h);
+    expect(title.rect.x * 2 + title.rect.w).toBeCloseTo(card.rect.w);
+    expect(card.rect.h).toBeCloseTo(title.rect.y + title.rect.h + 12);
+  }
+});

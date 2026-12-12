@@ -1,4 +1,4 @@
-import { elementDefinitions, JSON_SCHEMA, type Schema } from "@kumu/elements/spec/schema";
+import { elementDefinitions, JSON_SCHEMA, SPEC_TYPE, type Schema } from "@kumu/elements/spec/schema";
 export const CANVAS_SCHEMA: Schema = [{ apiVersion: ["canvas/v1"], kind: ["canvas"], name: "string", nodes: "elements" }, { $schema: "string", groups: "elements", edges: "elements", layout: ["flow", "mindmap"], direction: ["right", "down"], theme: "inlineTheme", theme_name: "string", theme_file: "string" }];
 export const GROUP_SCHEMA: Schema = [{ id: "string", title: "string" }, { group: "string", layout: ["flow", "mindmap"], direction: ["right", "down"] }];
 /** Canvas の node に置ける部品。ホワイトボードは card を基本にし、図形で表せない中身（数・表・コード・画像・日程・グラフ）だけを足す。 */
@@ -36,7 +36,7 @@ export function canvasSchema(): Record<string, unknown> {
     const fields = defs[`el_${kind}`].properties;
     delete fields.x;
     delete fields.y;
-    fields.w.description = "箱の幅（in）";
+    fields.w = { ...SPEC_TYPE.positiveNumber.jsonSchema!(), description: "箱の幅（in）" };
     if (fields.h) fields.h.description = kind === "image" ? "画像の高さ（in）" : "箱の最小の高さ（in）";
     for (const [key, description] of Object.entries(descriptions[kind] ?? {})) fields[key].description = description;
   }

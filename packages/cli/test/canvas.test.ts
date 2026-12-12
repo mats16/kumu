@@ -444,3 +444,13 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
     poll([srv.url, "--ack", next.id]);
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
+
+test.each(["flow", "mindmap"])("%s の太い接続線では矢じりを線幅より広く描く", async (layout) => {
+  const edges = [{ ...input().edges[0]!, lineWidth: 12, arrowhead: true }];
+  const canvas = (await compileCanvas({ ...input(), layout, edges })).canvas!;
+  const svg = renderCanvasToSvg(canvas);
+  expect(svg).toContain('stroke-width="12"');
+  expect(svg).toMatch(/rotate\([^)]+\) scale\(3\)/);
+  canvas.edges[0]!.arrowhead = false;
+  expect(renderCanvasToSvg(canvas)).not.toContain("scale(3)");
+});

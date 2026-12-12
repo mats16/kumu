@@ -128,3 +128,41 @@ test("インラインコードとエスケープのコメント記号は文字�
     ["Use \\`<!-- editor note", "コメントが閉じていない"],
   ]) expect(() => compile(body!)).toThrow(error!);
 });
+
+
+test("独立した編集注記や注記付き見出しは前の行の未閉じコードを閉じない", () => {
+  const note = compile("本文の末尾 `\n<!-- INTERNAL `editor note` -->\n\n# 結論\n<!-- facts: F2 -->\n本文。\n");
+  expect(JSON.stringify(note.blocks)).not.toContain("INTERNAL");
+  expect(note.factBindings.map((b) => b.ids)).toEqual([["F2"]]);
+  const heading = compile("本文の末尾 `\n<!-- 見出しの注記 --> # 結論\n<!-- facts: F2 -->\n本文のコード `tail`。\n");
+  expect(docSections(heading).map((s) => [s.title, s.factIds])).toEqual([["（冒頭）", undefined], ["結論", ["F2"]]]);
+  expect(() => compile("本文の末尾 `\n<!-- 見出しの注記 --> # 結論\n<!-- facts: F9 -->\n本文のコード `tail`。\n")).toThrow("facts に ID「F9」がない");
+});
+
+test("後続行の注記は引用・箇条書き・複数行注記でも先に取り除き、元の行番号を保つ", () => {
+  for (const body of [
+    "> 未閉じ `\n> <!-- INTERNAL `note` -->\n> 引用。\n",
+    "- 未閉じ `\n  <!-- INTERNAL `note` -->\n  続き。\n",
+    "未閉じ `\n続き <!-- INTERNAL `note` -->\n続き。\n",
+  ]) {
+    const d = compile(body + "# 結論\n<!-- facts: F2 -->\n本文。\n");
+    expect(JSON.stringify(d.blocks), body).not.toContain("INTERNAL");
+    expect(docSections(d).at(-1)?.factIds, body).toEqual(["F2"]);
+  }
+  for (const prefix of ["<!-- 注記 --> <!-- 別の注記 -->", "<!-- 複数行\nINTERNAL `note`\n-->"]) {
+    const d = compile("未閉じ `\n" + prefix + " # 結論\n<!-- facts: F2 -->\n本文の `code`。\n");
+    expect(docSections(d).map((s) => s.title)).toEqual(["（冒頭）", "結論"]);
+    expect(d.factBindings[0]!.origin.line).toBe(prefix.split("\n").length + 2);
+    expect(JSON.stringify(d.blocks)).not.toContain("INTERNAL");
+  }
+  expect(() => compile("未閉じ `\n<!-- 未閉じ注記\n次の `code`。\n")).toThrow("コメントが閉じていない（2 行目）");
+});
+
+test("複数行コードの閉じ記号の後にある注記はコードを壊さず、分断されたフェンスは前のコードを閉じない", () => {
+  const d = compile("Use `<!--\nend` <!-- INTERNAL `note` -->\n");
+  expect(JSON.stringify(d.blocks)).toContain("<!--");
+  expect(JSON.stringify(d.blocks)).not.toContain("INTERNAL");
+  const fence = compile("未閉じ `\n`<!-- 注記 -->``html\n<!-- literal\n```\n# 結論\n<!-- facts: F2 -->\n本文。\n");
+  expect(fence.blocks[1]).toMatchObject({ kind: "code", text: "<!-- literal" });
+  expect(fence.factBindings.map((b) => b.ids)).toEqual([["F2"]]);
+});

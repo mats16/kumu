@@ -36,7 +36,7 @@ The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to th
 | `> …` | Quote (a customer's words, notes to the writer of a template). A line on the left, supporting color |
 | ```` ``` ```` | Code and commands. Alphanumerics in the monospace font, Japanese in the body font |
 | `\newpage` | Page break (before an appendix, and so on) |
-| `<!-- … -->` | Notes that are not built (the material it was based on, reasons for changes). An unclosed comment stops at its opening line; comment markers inside inline code or fenced code remain literal text |
+| `<!-- … -->` | Notes that are not built (the material it was based on, reasons for changes). An unclosed comment stops at its opening line; comment markers inside inline code or fenced code remain literal text. On a later line, `<!--` is processed as a note before looking for a multiline inline code closer; a closer before that marker still closes the code. Keep such examples in a fenced code block |
 | `<!-- facts: F1 F2 -->` right under a heading | The facts of the `refs` ledger that the section states ([below](#sources-and-facts-refs-and--facts----)). Not built |
 
 `<mark>` needs nonempty content within one paragraph, without attributes or another `<mark>`. Unsupported HTML formatting tags stop with an error; the line-break tag is exactly `<br>`. `\<mark>` and `` `<mark>` `` display the literal tag; `<` and `>` accept the same backslash escape as `*` and brackets. Each extra emphasis competes with the document's other key phrases.

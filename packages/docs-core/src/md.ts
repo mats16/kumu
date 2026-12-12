@@ -35,6 +35,15 @@ function blockKind(line: string, next: () => string): string {
   return "paragraph";
 }
 
+/** 次の非空行は後ろから一度だけ求める。図表の先読みに本文の残りを複製しない。 */
+function nextLines(lines: string[]): string[] {
+  const next: string[] = new Array(lines.length + 1).fill("");
+  for (let i = lines.length - 1; i >= 0; i--) next[i] = lines[i]!.trim() || next[i + 1]!;
+  return next;
+}
+
+const fenceLine = (line: string) => line.replace(/<!--.*?-->/gu, "").trim().startsWith("```");
+
 type MarkdownComment = { text: string; index: number };
 
 /** コメントとコードを同じ走査で区別し、元の改行とコード内の文字を保つ。 */
@@ -46,26 +55,33 @@ function markdownComments(body: string, file: string): { text: string; comments:
     list = !!line.trim() && (MD_ITEM.test(line) || list && line.startsWith(" "));
     line = "";
   };
+  const lines = body.split("\n"), starts: number[] = [];
+  let offset = 0, row = 0;
+  for (const raw of lines) { starts.push(offset); offset += raw.length + 1; }
+  const next = nextLines(lines);
+  const kinds = lines.map((raw, i) => fenceLine(raw) ? "fence" : blockKind(raw, () => next[i + 1] ?? ""));
+  const paragraph: number[] = [], quote: number[] = [], item: number[] = [];
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const end = starts[i]! + lines[i]!.length, following = lines[i + 1];
+    // 後続行の注記は先に所有範囲を持つ。注記より前に閉じるコードだけは保つ。
+    const note = following?.indexOf("<!--") ?? -1;
+    const limit = note < 0 ? body.length : starts[i + 1]! + note;
+    paragraph[i] = kinds[i + 1] === "paragraph" ? Math.min(paragraph[i + 1]!, limit) : end;
+    quote[i] = kinds[i + 1] === "quote" ? Math.min(quote[i + 1]!, limit) : end;
+    item[i] = following?.trim() && following.startsWith(" ") && kinds[i + 1] !== "item" ? Math.min(item[i + 1]!, limit) : end;
+  }
   const inlineLimit = () => {
-    let end = body.indexOf("\n", at);
-    if (end < 0) end = body.length;
-    const current = line + body.slice(at, end), tail = body.slice(end).split("\n").slice(1);
-    const next = (from: number) => tail.slice(from).map((s) => s.trim()).find(Boolean) ?? "";
+    while (row + 1 < starts.length && starts[row + 1]! <= at) row++;
+    const end = starts[row]! + lines[row]!.length, current = line + body.slice(at, end);
     // フェンスの注記はインラインコードではない。注記を除いてできる区切りも同じ扱いにする。
-    if (current.replace(/<!--.*?-->/gu, "").trim().startsWith("```")) return at;
-    const kind = blockKind(current, () => next(0));
+    if (fenceLine(current)) return at;
+    const kind = blockKind(current, () => next[row + 1] ?? "");
     if (kind === "table") {
       const pipe = /(?<!\\)\|/u.exec(body.slice(at, end));
       return pipe ? at + pipe.index : end;
     }
-    const item = kind === "item" || list && current.startsWith(" ");
-    if (!item && kind !== "paragraph" && kind !== "quote") return end;
-    for (let i = 0; i < tail.length; i++) {
-      const candidate = tail[i]!;
-      if (item ? !candidate.trim() || MD_ITEM.test(candidate) || !candidate.startsWith(" ") : blockKind(candidate, () => next(i + 1)) !== kind) break;
-      end += 1 + candidate.length;
-    }
-    return end;
+    if (kind === "item" || list && current.startsWith(" ")) return item[row]!;
+    return kind === "paragraph" ? paragraph[row]! : kind === "quote" ? quote[row]! : end;
   };
   while (at < body.length) {
     if (fence) {
@@ -195,10 +211,10 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
     else d.p(t);
     d.origin = previous;
   };
-  const nextLine = (from: number) => L.slice(from).map((x) => x.trim()).find((x) => x) ?? "";
+  const next = nextLines(L);
   while (i < L.length) {
     setLine(i + 1);
-    const ln = L[i]!, s = ln.trim(), kind = blockKind(ln, () => nextLine(i + 1));
+    const ln = L[i]!, s = ln.trim(), kind = blockKind(ln, () => next[i + 1] ?? "");
     let g: RegExpExecArray | null;
     if (cap && s && !s.startsWith("|")) {
       d.warn(`「表: ${cap[0]}」の次の行が表でない（${i + 1} 行目）`);

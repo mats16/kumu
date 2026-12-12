@@ -6,5 +6,5 @@
     {"type": "stat", "value": "3", "unit": "部署", "caption": "使っている部署", "backgroundColor": "PANEL"},
     {"type": "stat", "value": "40", "unit": "%", "caption": "減った作業の時間", "backgroundColor": "INVERSE", "align": "center"},
     {"type": "stat", "value": "2", "unit": "倍", "caption": "画面の表示の速さ", "fontSize": 28, "color": "INVERSE", "borderColor": "RULE"}]}],
- "source": "見本の値（実の数字ではない）。[Medallion Architecture](https://docs.databricks.com/aws/en/lakehouse/medallion)",
+ "citation": "見本の値（実の数字ではない）。[Medallion Architecture](https://docs.databricks.com/aws/en/lakehouse/medallion)",
  "authorNotes": ["数字は見本のために作った値。"]}

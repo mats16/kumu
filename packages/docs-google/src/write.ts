@@ -93,7 +93,7 @@ export class Writer {
         // 線は文字の左端から内側の余白と線の太さだけ左に描かれる。字下げをその分にすると、線が本文の左端に来る。1 行目は indentFirstLine なので両方に入れる
         const ind = pt(8 + 3);
         this.text(rs, "NORMAL_TEXT", { indentStart: ind, indentFirstLine: ind, borderLeft: { color: color(t.rule), width: pt(3), padding: pt(8), dashStyle: "SOLID" } }, { foregroundColor: color(t.sub) });
-      } else if (b.kind === "source") this.text(rs, "NORMAL_TEXT", { spaceBelow: pt(10), lineSpacing: TIGHT }, { foregroundColor: color(t.sub) }, SMALL_PT);
+      } else if (b.kind === "citation") this.text(rs, "NORMAL_TEXT", { spaceBelow: pt(10), lineSpacing: TIGHT }, { foregroundColor: color(t.sub) }, SMALL_PT);
       else this.text(rs, style, b.kind === "paragraph" && b.keepWithNext ? { keepWithNext: true } : undefined);
     } else if (b.kind === "list") {
       const numbered = b.ordered, items = b.items.map((item): Run[] => item.level === 2 ? item.runs.length ? [["\t" + item.runs[0]![0], item.runs[0]![1]], ...item.runs.slice(1)] : [["\t", {}]] : item.runs);

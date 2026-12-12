@@ -1,6 +1,7 @@
 // 本文 Markdown を Doc の型付きブロックへ変換する。
 // 本文: # ## ### は見出し、段落は空行で区切る（行は組むときにつなぐ）、「出典: 」で始まる段落は出典の行、> は引用、- と 1. は箇条書き（2 字以上下げると 2 段目）、
-// 表の直前の「表: 題 {widths: 30 80 40}」、| の表、![題](画像){width=150}、``` はコード、```mermaid は図（直前の「図: 題 {width: 120}」）、\newpage、<br>、<!-- -->
+// 表の直前の「表: 題 {widths: 30 80 40}」、| の表、![題](画像){width=150}、``` はコード、```mermaid は図（直前の「図: 題 {width: 120}」）、\newpage、<br>、<!-- -->。
+// 見出しのすぐ下とファイルの先頭の <!-- facts: F1 F2 --> は、その節が頼る台帳の事実（Slides のページの factIds に当たる）
 import { KumuError } from "@kumu/core/errors";
 import { Doc, type DocOptions } from "./doc.ts";
 
@@ -11,6 +12,40 @@ const MD_ITEM = /^( *)([-*]|\d+\.) +(.*)$/u;
 const MD_SEP = /^\|?(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?$/u;
 const ASCII = /^[ -~]$/;
 const SOURCE = /^(出典|Sources?)[：:]/;
+const HEADING = /^(#{1,3}) +(.+)$/u;
+// 書き損じ（fact:・Facts・置き場所の違い）を普通のコメントとして読み飛ばすと、紐付けたつもりの節が点検から抜けるので、fact で始まるコメントはすべて見る
+const FACTS_OPEN = /^<!--\s*facts?\b/iu;
+const FACTS_FORM = /^<!-- ?facts: +([A-Za-z0-9][A-Za-z0-9_-]*(?: +[A-Za-z0-9][A-Za-z0-9_-]*)*) ?-->$/u;
+const FACTS_HOW = "<!-- facts: F1 F2 --> を 1 行で、見出しのすぐ下（間は空行だけ）か、ファイルの先頭（最初の見出しより前の本文の節）に、1 つの節に 1 つ書く";
+
+/** 本文の facts のコメント。キーは紐付ける見出しの行（ファイルの先頭なら 0） */
+function factComments(body: string, file: string, text: string): Map<number, { ids: string[]; line: number }> {
+  const out = new Map<number, { ids: string[]; line: number }>();
+  // 本文と同じ、コメントを除いた行で囲みを数える。コメント内の ``` で本文の紐付けを隠さないため。
+  const lines = text.split("\n"), codeLines = new Set<number>();
+  let fence = false;
+  lines.forEach((l, i) => { const marker = l.trim().startsWith("```"); if (fence || marker) codeLines.add(i + 1); if (marker) fence = !fence; });
+  for (const m of body.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)) {
+    if (!FACTS_OPEN.test(m[0])) continue;
+    const before = body.slice(0, m.index), line = before.split("\n").length, origin = { file, pointer: "", line };
+    if (codeLines.has(line)) continue;
+    const comment = m[0];
+    // 閉じ忘れは、普通の本文として組まれて紐付けが黙って抜けるので止める
+    if (!comment.endsWith("-->")) throw new KumuError(`事実の紐付けのコメントが閉じていない（${line} 行目）。${FACTS_HOW}`, origin);
+    const lineStart = before.lastIndexOf("\n") + 1, rest = body.slice(m.index + comment.length), lineEnd = rest.indexOf("\n");
+    const form = FACTS_FORM.exec(comment);
+    if (!form || before.slice(lineStart).trim() || (lineEnd < 0 ? rest : rest.slice(0, lineEnd)).trim())
+      throw new KumuError(`事実の紐付けの書き方が違う: ${comment.slice(0, 60)}。${FACTS_HOW}`, origin);
+    let prev = line - 2;
+    while (prev >= 0 && !lines[prev]!.trim()) prev--;
+    if (out.has(prev + 1) || prev >= 0 && !HEADING.test(lines[prev]!.trim())) throw new KumuError(`事実の紐付けの置き場所が違う（${line} 行目）。${FACTS_HOW}`, origin);
+    const ids = form[1]!.split(/ +/u);
+    const dup = ids.find((x, i) => ids.indexOf(x) !== i);
+    if (dup) throw new KumuError(`<!-- facts: … --> の ${dup} が重複している。1 件にまとめる`, origin);
+    out.set(prev + 1, { ids, line });
+  }
+  return out;
+}
 
 /** 幅の属性は数値の妥当性とは別に切り出す。不正な値を本文や題として組まない。 */
 function dimensions(text: string, multiple = false): [string, number[] | null] {
@@ -54,9 +89,22 @@ export interface MdOptions extends Omit<DocOptions, "theme" | "base"> {
 /** 1 ファイルの末尾でブロックを閉じる。図表の番号は Doc が文書全体で保持する。 */
 export function parseMarkdown(d: Doc, body: string, file: string): void {
   d.fileStart = d.blocks.length;
+  d.fileStarts.push(d.fileStart);
   const apply = d.o.applyTheme ?? true;
   const setLine = (line: number) => { d.origin = { file, pointer: "", line }; };
-  const L = body.replace(/<!--.*?-->/gs, (comment) => comment.replace(/[^\n]/g, "")).split("\n");
+  const text = body.replace(/<!--.*?-->/gs, (comment) => comment.replace(/[^\n]/g, ""));
+  const facts = factComments(body, file, text), lead = facts.get(0);
+  let headings = 0, omittedBody = false;
+  const bind = (key: number) => { const f = facts.get(key); facts.delete(key); if (f) d.factBindings.push({ block: d.blocks.length - 1, ids: f.ids, origin: { file, pointer: "", line: f.line } }); };
+  const leadEnds = () => { // ファイルの先頭の紐付けは、最初の見出しより前の本文に付く。本文がなければどの節にも付かない
+    if (!lead) return;
+    const emitted = d.blocks.length > d.fileStart;
+    if (!emitted && !omittedBody) throw new KumuError(`ファイルの先頭の <!-- facts: … --> は、最初の見出しより前の本文の節に付くが、その本文がない。見出しのすぐ下に移す`, { file, pointer: "", line: lead.line });
+    // 図を省いた節の ID も検証するが、次の見出しやファイルのブロックには紐付けない。
+    d.factBindings.push({ block: emitted ? d.fileStart : null, ids: lead.ids, origin: { file, pointer: "", line: lead.line } });
+    facts.delete(0);
+  };
+  const L = text.split("\n");
   const para: string[] = [];
   let paraLine = 1;
   let i = 0, cap: [string | null, number[] | null] | null = null, fig: [string | null, number | null] | null = null;
@@ -88,12 +136,15 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
       if (j < 0) j = L.length;
       if (s === "```mermaid") {
         if (apply) d.mermaid(L.slice(i + 1, j).join("\n"), ...(fig ?? [null, null])); // テンプレートを照合のために読むときは描かない
+        else omittedBody = true;
         fig = null;
       } else d.code(L.slice(i + 1, j).join("\n"));
       i = j + 1;
-    } else if ((g = /^(#{1,3}) +(.+)$/u.exec(s))) {
+    } else if ((g = HEADING.exec(s))) {
       flush();
+      if (!headings++) leadEnds();
       d.para(g[2]!.trim(), (["HEADING_1", "HEADING_2", "HEADING_3"] as const)[g[1]!.length - 1]);
+      bind(i + 1);
       i++;
     } else if (s === "\\newpage") {
       flush();
@@ -143,5 +194,7 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
     }
   }
   flush();
+  if (!headings) leadEnds();
+  for (const f of facts.values()) throw new KumuError(`事実の紐付けが見出しに付かなかった（${f.line} 行目。直前の行がコードの中の # など）。${FACTS_HOW}`, { file, pointer: "", line: f.line });
   if (cap) d.warn(`「表: ${cap[0]}」の次の行が表でない（ファイル末尾）`);
 }

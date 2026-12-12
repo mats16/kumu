@@ -1,0 +1,21 @@
+{
+  "apiVersion": "refs/v1",
+  "kind": "refs",
+  "sources": {
+    "S1": { "title": "社内の運用記録 2026 年 4〜7 月", "location": "https://example.com/ops-report", "category": "data", "note": "見本の値。実の記録ではない" }
+  },
+  "facts": {
+    "F1": {
+      "claim": "集計の待ち時間が 52% 減り、月ごとの待ち時間は 4 月 48 分・5 月 41 分・6 月 30 分・7 月 23 分だった",
+      "category": "number",
+      "basis": { "refs": ["S1"], "quotes": { "S1": "待ち時間（分）: 4 月 48 / 5 月 41 / 6 月 30 / 7 月 23" }, "note": "52% は 4 月と 7 月の比（(48 − 23) ÷ 48）" },
+      "verifiedAt": "2026-12-02"
+    },
+    "F2": {
+      "claim": "7 月の手作業の誤りは 3 件/月、夜間の呼び出しは 0 回だった",
+      "category": "number",
+      "basis": { "refs": ["S1"], "quotes": { "S1": "手作業の誤り 3 件、夜間呼び出し 0 回（7 月）" } },
+      "verifiedAt": "2026-12-02"
+    }
+  }
+}

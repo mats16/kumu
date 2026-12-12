@@ -3,6 +3,6 @@
   {"type": "stack", "gap": 0.2, "items": [
     {"type": "text", "text": "{28:**型のないページ**}"},
     {"type": "text", "text": "見出しもリードもない、自由に置くページ。本文の左端と、リードのないページの上端から並べる", "w": 8}]}],
- "source": "[AI Desk Tools](https://github.com/mats16/ai-desktools)",
+ "citation": "[AI Desk Tools](https://github.com/mats16/ai-desktools)",
  "speakerNotes": "型のないページ。全面に画像を置く流用のページは pages.py で組む。",
  "authorNotes": ["型のないページにも書ける"]}

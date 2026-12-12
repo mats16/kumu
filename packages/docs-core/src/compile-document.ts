@@ -1,22 +1,33 @@
 // doc.json と本文 Markdown から、座標を持たない DocumentIR を作る。
 import { defaultFs, inputFile, trackingFs } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
+import { attachOrigins } from "@kumu/core/origin";
+import { requireId, validateReferences } from "@kumu/core/references";
 import { Doc } from "./doc.ts";
 import { parseMarkdown, type MdOptions } from "./md.ts";
 import { validateDocument } from "./schema.ts";
 import { defaultTheme, themeIndex, themeNamed } from "./theme.ts";
 
-export type CompileDocumentOptions = MdOptions & { applyTheme?: boolean };
+export type CompileDocumentOptions = MdOptions & {
+  /** false はテーマを解かず、本文の構造はすべて残す（照合用ダンプ）。 */
+  resolveTheme?: boolean;
+};
 export function compileDocument(path: string, options: CompileDocumentOptions = {}): Doc {
   const reads = new Set<string>(), fs = trackingFs(options.fs ?? defaultFs, reads);
   const source = fs.resolve(path), base = fs.dirname(source);
   const meta = validateDocument(inputFile(path, () => JSON.parse(fs.readText(source))), path);
   const themeName = meta.theme ?? options.defaultTheme ?? "standard";
-  const theme = options.applyTheme === false ? defaultTheme() : themeNamed(themeName, themeIndex(options.themeFiles ?? []), fs);
+  const theme = options.applyTheme === false || options.resolveTheme === false ? defaultTheme() : themeNamed(themeName, themeIndex(options.themeFiles ?? []), fs);
   const d = new Doc(meta.name, { ...options, fs, theme, base, lang: options.lang ?? meta.lang });
   d.themeName = themeName;
   d.meta = Object.fromEntries(Object.entries(meta).filter(([k, v]) => !["body", "cover", "suppress"].includes(k) && (typeof v === "string" || Array.isArray(v)))) as Doc["meta"];
   if (meta.suppress) d.suppress = meta.suppress;
+  if (meta.refs !== undefined) {
+    const file = fs.resolve(base, meta.refs);
+    const data = inputFile(meta.refs, () => JSON.parse(fs.readText(file)));
+    attachOrigins(data, file);
+    d.refs = validateReferences(data, { file, pointer: "" }, meta.refs);
+  }
   d.manifestFile = path;
   d.origin = { file: path, pointer: "/cover" };
   if (meta.cover) d.cover(meta.cover.lines, meta.cover.left ?? null, meta.cover.logo ?? options.logo ?? null);
@@ -37,6 +48,10 @@ export function compileDocument(path: string, options: CompileDocumentOptions = 
     }
     // ファイルの境界で前置き段落を次ファイルの表や箇条書きに結び付けない。
     d.imageBase = undefined;
+  }
+  for (const b of d.factBindings) {
+    if (!d.refs) throw new KumuError("doc.json に refs（台帳ファイルのパス）がない。<!-- facts: … --> で事実を紐付けるなら、doc.json に refs を書く", b.origin);
+    for (const id of b.ids) requireId(id, d.refs.facts ?? {}, "facts", b.origin);
   }
   // 監視用の不在候補は、複製する実ファイル一覧に混ぜない。
   d.readFiles = [...new Set([...reads, ...d.readFiles])].filter((file) => fs.exists(file));

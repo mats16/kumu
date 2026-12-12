@@ -171,7 +171,7 @@
    ]
   }
  ],
- "source": "見本の構成（実の仕組みではない）",
+ "citation": "見本の構成（実の仕組みではない）",
  "authorNotes": [
   "濃い地の型のないページに、frame の構成図を置く。濃い地の上の箱は明るい CARD・PANEL にして境界を見せる（NAVY_BLOCK は地との差が小さい）。白・SUB_ON_NAVY・RED_ON_NAVY の線。"
  ]

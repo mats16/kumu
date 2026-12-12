@@ -41,3 +41,43 @@ test("lint は Mermaid を起動せず、キャッシュなしは warn、あり�
     expect(await main(["lint", file, "--brief"])).toBe(1);
   } finally { process.stdout.write = write; process.env.PATH = path; rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("lint は doc.json の refs で節の事実を点検し、--external で公開でない出典へのリンクを止める。refs-dump は節の原稿を並べる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-refs-")), file = join(dir, "doc.json");
+  const output: string[] = [], write = process.stdout.write;
+  process.stdout.write = ((s: string) => { output.push(s); return true; }) as typeof write;
+  const run = async (...args: string[]) => { output.length = 0; const code = await main(args); return { code, out: output.join("") }; };
+  try {
+    writeFileSync(join(dir, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs",
+      sources: { S1: { title: "社内の測定", location: "https://intra.example.com/m", public: false } },
+      facts: { F1: { claim: "集計の待ち時間が 52% 減った", category: "number", basis: { refs: ["S1"], quotes: { S1: "52% shorter" } }, verifiedAt: "2026-12-01" } } }));
+    writeDocument(file, { name: "題", refs: "refs.json" }, "# 要旨\n<!-- facts: F1 -->\n\n待ち時間が 52% 減った（[測定](https://intra.example.com/m)）。\n\n# 次の手\n\n費用は 30% 減る見込み。\n");
+    const internal = await run("lint", file, "--brief");
+    expect(internal.code).toBe(0);
+    expect(internal.out).toContain("ref/no-facts\t次の手: 数字があるのに 節の <!-- facts: … --> がない。「30%」（台帳にない）");
+    expect(internal.out).not.toContain("ref/nonpublic-source");
+    const external = await run("lint", file, "--brief", "--external");
+    expect(external.code).toBe(1);
+    expect(external.out).toContain("error\tref/nonpublic-source\t要旨: S1（公開でない）へのリンク");
+    const dump = await run("refs-dump", file);
+    expect(dump.code).toBe(0);
+    expect(dump.out).toContain("- F1 \"集計の待ち時間が 52% 減った\" — category: number・verifiedAt: 2026-12-01・basis: S1・節: §1\n  - S1 の原文: \"52% shorter\"");
+    expect(dump.out).toContain("```markdown\n# 要旨\n<!-- facts: F1 -->\n\n待ち時間が 52% 減った");
+    expect(dump.out).toContain("### §2（次の手・");
+    // 照合に読むだけなので、独自テーマのファイルがなくても出せる
+    writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "# 要旨\n<!-- facts: F1 -->\n\n待ち時間が 52% 減った。\n");
+    expect((await run("refs-dump", file)).code).toBe(0);
+    // 描画は省いても、図だけの冒頭の節とその事実の紐付けは残す
+    writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "<!-- facts: F1 -->\n\n```mermaid\nflowchart LR; A --> B\n```\n");
+    const diagram = await run("refs-dump", file);
+    expect(diagram.code).toBe(0);
+    expect(diagram.out).toContain("・節: §1");
+    expect(diagram.out).toContain("flowchart LR; A --> B");
+    writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "```mermaid\nflowchart LR; C --> D\n```\n");
+    expect((await run("refs-dump", file)).out).toContain("flowchart LR; C --> D");
+    writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "<!-- facts: F1 -->\n\n```mermaid\nflowchart LR; A --> B\n```\n");
+    const copied = join(dir, "copy");
+    expect((await run("init", file, "--out", copied)).code).toBe(0);
+    expect((await run("refs-dump", join(copied, "doc.json"))).out).toContain("flowchart LR; A --> B");
+  } finally { process.stdout.write = write; rmSync(dir, { recursive: true, force: true }); }
+});

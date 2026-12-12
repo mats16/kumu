@@ -6,7 +6,7 @@
    "foo": 1
   },
   "ok": false,
-  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・source・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・citation・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
   "warnings": []
  },
  {
@@ -10708,42 +10708,9 @@
    ],
    "source": "[資料 1](https://example.com)"
   },
-  "ok": true,
-  "error": null,
-  "warnings": [
-   "[p1] 本文が出典の行に重なる見込み（spec.body の下端 6.62 in > 6.60 in）。中身を減らすか、ページを分ける"
-  ],
-  "resolved": [
-   {
-    "type": "page",
-    "loc": "spec",
-    "title": "t",
-    "els": [
-     {
-      "call": "text",
-      "loc": "spec.body[0]",
-      "x": 0.6,
-      "y": 1.62,
-      "w": 12.13,
-      "h": 5,
-      "parts": "文字",
-      "line": null,
-      "bullets": false,
-      "edge": true,
-      "valign": "TOP",
-      "dash": false,
-      "weight": null,
-      "size": 11,
-      "color": "303F47",
-      "align": "START",
-      "mono": false,
-      "fill": null
-     }
-    ],
-    "source": "[資料 1](https://example.com)"
-   }
-  ],
-  "page_names": []
+  "ok": false,
+  "error": "spec（page）: 知らないキー source（近いもの: citation。書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・citation・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "warnings": []
  },
  {
   "name": "row num and text",
@@ -12964,70 +12931,9 @@
    "source": "出典: [a](https://e.x)",
    "speakerNotes": "メモ"
   },
-  "ok": true,
-  "error": null,
-  "warnings": [],
-  "resolved": [
-   {
-    "type": "slide",
-    "loc": "spec",
-    "foot": false,
-    "bg": "LIGHT2",
-    "els": [
-     {
-      "call": "text",
-      "loc": "spec.body[0]",
-      "x": 0.6,
-      "y": 1.62,
-      "w": 12.13,
-      "h": 0.4867,
-      "parts": [
-       [
-        "大",
-        {
-         "size": 28,
-         "bold": true
-        }
-       ]
-      ],
-      "line": null,
-      "bullets": false,
-      "edge": true,
-      "valign": "TOP",
-      "dash": false,
-      "weight": null,
-      "size": 11,
-      "color": "303F47",
-      "align": "START",
-      "mono": false,
-      "fill": null
-     },
-     {
-      "call": "text",
-      "loc": "spec.body[1]",
-      "x": 0.6,
-      "y": 2.4067,
-      "w": 8,
-      "h": 0.2033,
-      "parts": "文字",
-      "line": null,
-      "bullets": false,
-      "edge": true,
-      "valign": "TOP",
-      "dash": false,
-      "weight": null,
-      "size": 11,
-      "color": "303F47",
-      "align": "START",
-      "mono": false,
-      "fill": null
-     }
-    ],
-    "source": "出典: [a](https://e.x)",
-    "speakerNotes": "メモ"
-   }
-  ],
-  "page_names": []
+  "ok": false,
+  "error": "spec（blank）: 知らないキー source（近いもの: citation。書けるもの: type・backgroundColor・badges・badgePlacement・footer・body・citation・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "warnings": []
  },
  {
   "name": "element file",

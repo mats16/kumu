@@ -11,7 +11,7 @@ export type Area = { x: number; y: number; w: number; h: number; content?: unkno
 /** 本文の領域。下端は bottom で持つ（JSON の h は y + h にする） */
 export type Body = { x: number; y: number; w: number; bottom: number };
 export type Family = "page" | "cover" | "section";
-export type PageLayout = { extends: Family; title: Block; body?: Body; source?: Block; company?: Block; speaker?: Block; areas: Record<string, Area> };
+export type PageLayout = { extends: Family; title: Block; body?: Body; citation?: Block; company?: Block; speaker?: Block; areas: Record<string, Area> };
 export type Spot = { x: number; y: number; w: number };
 export type Footer = { copyright: Spot; pageNumber: Spot };
 /** テーマの既定 content の参照元。themeBaseDir が null なら、Google の目印由来で手元のファイルは読めない。 */
@@ -33,7 +33,7 @@ export const TITLE_GAP = 0.22, LEAD_AT = 0.8, LEAD_GAP = 0.16, COVER_TITLE_GAP =
 export const snap = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 const page = (x: number, w: number, areas: Record<string, Area> = {}): PageLayout => ({
-  extends: "page", title: { x, y: 0.4, w }, body: { x, y: 1.62, w, bottom: 6.6 }, source: { x, y: 6.68, w }, areas,
+  extends: "page", title: { x, y: 0.4, w }, body: { x, y: 1.62, w, bottom: 6.6 }, citation: { x, y: 6.68, w }, areas,
 });
 const IMAGE_H = 6.95; // 画像の下端はフッターの行（7.08 in）の上で止める
 
@@ -93,8 +93,8 @@ export function badgeBoxes(slot: Spot, texts: string[], where: string, placement
 }
 export const FAMILIES: readonly Family[] = ["page", "cover", "section"];
 /** 版面のかたまりの名前（areas に同じ名前を書けない） */
-const BLOCKS: Record<Family, string[]> = { page: ["title", "body", "source"], cover: ["title", "company", "speaker"], section: ["title"] };
-const ALL_BLOCKS = ["title", "body", "source", "company", "speaker"];
+const BLOCKS: Record<Family, string[]> = { page: ["title", "body", "citation"], cover: ["title", "company", "speaker"], section: ["title"] };
+const ALL_BLOCKS = ["title", "body", "citation", "company", "speaker"];
 const NAME = /^[a-z0-9-]+$/;
 const publicName = (n: string): string => n === "section" ? "divider" : n;
 
@@ -130,7 +130,7 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string, orig
     if (!BLOCKS[fam].includes(k)) throw new KumuError(`${where}.${k}: ${publicName(fam)} の版面には書けない（${publicName(fam)} 系の版面のかたまりは ${BLOCKS[fam].join("・")}）`, sourceAt(origin, k));
   }
   if (raw.title !== undefined) out.title = { ...base.title, ...rect(raw.title, `${where}.title`, ["x", "y", "w"], [], sourceAt(origin, "title")) };
-  for (const k of ["source", "company", "speaker"] as const)
+  for (const k of ["citation", "company", "speaker"] as const)
     if (raw[k] !== undefined) out[k] = { ...(base[k] ?? { x: X, y: 0 }), ...rect(raw[k], `${where}.${k}`, ["x", "y", "w"], [], sourceAt(origin, k)) };
   if (raw.body !== undefined) {
     const r = rect(raw.body, `${where}.body`, ["x", "y", "w", "h"], [], sourceAt(origin, "body"));
@@ -153,7 +153,7 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string, orig
     }
   }
   // 部分上書きで省略した座標と幅も、継承した値と合わせてから境界を確かめる
-  for (const k of ["title", "source", "company", "speaker"] as const)
+  for (const k of ["title", "citation", "company", "speaker"] as const)
     if (out[k]) rect(out[k], `${where}.${k}`, ["x", "y", "w"], [], sourceAt(origin, k));
   if (out.body) rect({ x: out.body.x, y: out.body.y, w: out.body.w, h: snap(out.body.bottom - out.body.y) }, `${where}.body`, ["x", "y", "w", "h"], [], sourceAt(origin, "body"));
   return out;
@@ -223,7 +223,7 @@ export function layoutWarnings(defs: LayoutDefs): string[] {
   for (const [name, l] of Object.entries(defs.pageLayouts)) {
     const rs: [string, [number, number, number, number]][] = [];
     if (l.body) rs.push(["body", [l.body.x, l.body.y, l.body.w, l.body.bottom - l.body.y]]);
-    if (l.source) rs.push(["source", [l.source.x, l.source.y, l.source.w ?? 0, 0.3]]);
+    if (l.citation) rs.push(["citation", [l.citation.x, l.citation.y, l.citation.w ?? 0, 0.3]]);
     for (const [k, a] of Object.entries(l.areas)) rs.push([`areas.${k}`, [a.x, a.y, a.w, a.h]]);
     for (const [k, r] of rs) if (r[1] + r[3] > top + 0.001 && (hits(r, cb) || hits(r, nb))) out.push(`テーマの版面 ${publicName(name)} の ${k} が、フッターの行（${top} in から ${cb[3]} in）に重なる`);
     // 札の行は本文のページのキッカーの行に置く（キッカーは札の手前で縮める）。タイトルの文字に 0.05 in より深くかかれば知らせる

@@ -17,6 +17,6 @@
       {"type": "tag", "text": "左寄せ・細字・丸み", "align": "left", "bold": false, "padding": 0.2},
       {"type": "tag", "text": "spark.read.table(\"main.sales\")", "mono": true, "fontSize": 11, "align": "left"},
       {"type": "text", "text": "{24:**24pt の太字の見出し**}<br>その下の 12pt の補足", "fontSize": 12}]}]}],
- "source": "見本の出典の書き方（[リンク](https://example.com/)も書ける）",
+ "citation": "見本の出典の書き方（[リンク](https://example.com/)も書ける）",
  "speakerNotes": "記法を 1 枚に集めたページ。",
  "authorNotes": ["source は左下、band はない。"]}

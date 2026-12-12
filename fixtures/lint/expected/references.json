@@ -9,7 +9,7 @@
   "rule": "ref/unbacked-number",
   "severity": "warn",
   "page": 1,
-  "message": "4倍。事実台帳の claim に数字と根拠を登録し、ページの factIds に対応する事実を指定する"
+  "message": "ページの factIds の事実の claim にない数字。「4倍」（台帳にない）。台帳に、この数字を対象・条件まで書いた claim の事実を登録して紐付ける（ページの factIds）"
  },
  {
   "rule": "ref/weak-source",
@@ -21,7 +21,7 @@
   "rule": "ref/unverified-fact",
   "severity": "warn",
   "page": 1,
-  "message": "F1・F2。出典と照合して status を checked または verified に更新する"
+  "message": "F1・F2。basis.refs の出典をすべて開いて claim（対象・数字・条件・限定表現）と quotes を照らし、照合した日を verifiedAt に書く"
  },
  {
   "rule": "ref/sourceless-fact",
@@ -33,6 +33,6 @@
   "rule": "ref/stale-source",
   "severity": "warn",
   "page": 1,
-  "message": "S1（F1）。出典の最新版を確認し、claim と checkedAt を更新する"
+  "message": "S1（F1）。出典の最新版を確認し、claim と checkedAt を更新してから照合し直す"
  }
 ]

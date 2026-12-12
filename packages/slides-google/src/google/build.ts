@@ -516,7 +516,7 @@ export function chosen(files: string[], deck: BuildDeck, mark: string | null, de
   };
   for (const f of files) {
     const kind = deps.fileKind(f);
-    if (kind === "references") throw new KumuError(`${f}: 参照ファイルはページ単位では選べない。ファイルを指定せずに kumu build（または kumu plan）すれば、変更の影響があるページだけが自動で組み直される`);
+    if (kind === "refs") throw new KumuError(`${f}: 台帳（refs/v1）はページ単位では選べない。ファイルを指定せずに kumu build（または kumu plan）すれば、変更の影響があるページだけが自動で組み直される`);
     // resolve/relative は symlink/.. を OS と違う順で解くので、読んだパスを native に渡す。
     const related = Object.entries(deck.pageNames).filter(([, sid]) => [deck.pageFiles?.[sid], deck.pageBases?.[sid]].some((path) => path && actual(path) === actual(f))).map(([n]) => n);
     if (kind === "theme") {

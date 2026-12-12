@@ -18,7 +18,7 @@
 
 `cover: {"lines": ["Title", "Proposal"], "left": "Acme", "logo": "logo.png"}` adds a cover followed by a page break. It cannot be combined with `title` or `subtitle`. A subtitle needs a title. The cover logo is relative to `doc.json`; body images are relative to the Markdown file that names them. Missing paths are also searched in the `--assets` directories.
 
-The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to the copyright footer. `template`, `source`, `omit` and `skeletonOk` support template checks (below). `suppress` records reasoned `warn` exceptions (`[{"rule": "structure/no-summary", "reason": "…", "match"?: "…"}]`; `error` rules and `build/unused-suppress` cannot be suppressed). Suppressed findings remain visible in `lint` JSON (`suppressed`), `--brief`, `check`, and the HTML viewer's checks panel; pass `--no-suppress` to ignore `suppress` entries, and unused entries produce `build/unused-suppress`.
+The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to the copyright footer. `template`, `original`, `omit` and `skeletonOk` support template checks (below). `refs` names the ledger of sources and facts ([below](#sources-and-facts-refs-and--facts----)). `suppress` records reasoned `warn` exceptions (`[{"rule": "structure/no-summary", "reason": "…", "match"?: "…"}]`; `error` rules and `build/unused-suppress` cannot be suppressed). Suppressed findings remain visible in `lint` JSON (`suppressed`), `--brief`, `check`, and the HTML viewer's checks panel; pass `--no-suppress` to ignore `suppress` entries, and unused entries produce `build/unused-suppress`.
 
 ## Body
 
@@ -37,8 +37,33 @@ The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to th
 | ```` ``` ```` | Code and commands. Alphanumerics in the monospace font, Japanese in the body font |
 | `\newpage` | Page break (before an appendix, and so on) |
 | `<!-- … -->` | Notes that are not built (the material it was based on, reasons for changes) |
+| `<!-- facts: F1 F2 -->` right under a heading | The facts of the `refs` ledger that the section states ([below](#sources-and-facts-refs-and--facts----)). Not built |
 
 `<mark>` needs nonempty content within one paragraph, without attributes or another `<mark>`. Unsupported HTML formatting tags stop with an error; the line-break tag is exactly `<br>`. `\<mark>` and `` `<mark>` `` display the literal tag; `<` and `>` accept the same backslash escape as `*` and brackets. Each extra emphasis competes with the document's other key phrases.
+
+## Sources and facts (`refs` and `<!-- facts: … -->`)
+
+The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "refs/v1"`), written and checked with the **kumu-refs** skill, often during research before the document exists. The document reads it with one key, relative to doc.json; nothing is copied:
+
+```json
+{ "apiVersion": "docs/v1", "kind": "document", "name": "20261212_提案｜Internal Only", "refs": "../research/refs.json", "body": ["body.md"] }
+```
+
+Each section names the facts it states in one comment right under its heading (only blank lines between):
+
+```markdown
+## 処理速度
+<!-- facts: F1 F3 -->
+
+同じハードウェアで、集計は最大 3.2 倍速い。
+```
+
+- **A section** runs from its heading to the next heading of any level, or to the end of the body file. A subsection does not inherit its parent's facts; each section's facts are visible right where it starts. Text before the first heading of a body file is its own section: put its comment at the very top of the file.
+- One comment per section, on its own line, only in those two places. A comment starting with `<!-- fact` that is misspelt (`fact:`, `Facts:`), not closed, misplaced or doubled stops the build with the line and the right form, so a binding that was meant is never skipped silently. Inside a ```` ``` ```` code block it is text, not a binding. An ID not in the ledger stops with the nearest ID. A comment in a document without `refs` stops.
+- `kumu lint doc.json` then checks each section with the same rules as a slide page: the bound facts (`ref/unverified-fact`, `ref/weak-source`, `ref/sourceless-fact`, `ref/stale-source`), numbers not in their claims (`ref/unbacked-number`), and sections with numbers and no comment (`ref/no-facts`). The last two list, for each number, the ledger facts whose claim contains it; bind one only when its claim's subject and conditions match the section. `--external` makes a link to a source that is not `public` an error (`ref/nonpublic-source`). Numbers in `出典:` lines, code, and figure and table titles are not compared.
+- The `出典:` line is the document's own citation; nothing is drawn from the ledger.
+- `kumu refs-dump doc.json` prints the ledger next to each section's Markdown, for checking claims against sources. It needs no theme file; images outside the doc.json folder still need `--assets`.
+- `kumu check` reads the Google document, where the comments are gone; it runs these rules from the local doc.json it compares with. When it compares with none, it says `事実の検査をしなかった`; run `kumu lint doc.json`.
 
 ## Notes on numbering, warnings and images
 
@@ -68,6 +93,6 @@ flowchart LR
 
 A template is a `doc.json` and its body files, containing H1 sections, example tables, `[company]` placeholders and `> <担当: …>` writer notes.
 
-- `kumu init template/doc.json --out draft` copies the manifest, body files and local images. It checks the destination files before writing: body files must stay inside the template folder, and local images must resolve from the copied Markdown file (or manifest for the cover) without relying on the original folder or `--assets`. URL images remain references. A default cover logo from config.json, the environment or `--logo` is a build-time setting: init neither copies it nor writes it into the manifest; subsequent builds apply the default. An explicit `cover.logo` remains subject to the template-image checks. It sets a placeholder `name`, adds `template`, removes `source`, `skeletonOk` and `suppress`, and stops before writing if any output file already exists.
+- `kumu init template/doc.json --out draft` copies the manifest, body files and local images. It checks the destination files before writing: body files must stay inside the template folder, and local images must resolve from the copied Markdown file (or manifest for the cover) without relying on the original folder or `--assets`. URL images remain references. A default cover logo from config.json, the environment or `--logo` is a build-time setting: init neither copies it nor writes it into the manifest; subsequent builds apply the default. An explicit `cover.logo` remains subject to the template-image checks. It sets a placeholder `name`, adds `template`, removes `original`, `skeletonOk` and `suppress`, and stops before writing if any output file already exists.
 - `kumu lint draft/doc.json --template template/doc.json` checks the cover, theme, section order, table columns and remaining placeholders. `omit` lists intentionally omitted H1 sections by their visible heading text, without markup or backslash escapes.
-- `kumu check <URL> draft/doc.json --template template/doc.json` also compares the built document. Set `source` to an original Google Docs URL for skeleton comparison; `"skeletonOk": [{"section": "Intro: Background", "reason": "History: approved"}]` records accepted differences. Both fields must be nonblank. `section` matches the complete visible heading from the built document exactly, including any soft break as `\n` in JSON; report messages may shorten long headings. `reason` explains the accepted difference and does not affect which section is approved.
+- `kumu check <URL> draft/doc.json --template template/doc.json` also compares the built document. Set `original` to the original Google Docs URL for skeleton comparison; `"skeletonOk": [{"section": "Intro: Background", "reason": "History: approved"}]` records accepted differences. Both fields must be nonblank. `section` matches the complete visible heading from the built document exactly, including any soft break as `\n` in JSON; report messages may shorten long headings. `reason` explains the accepted difference and does not affect which section is approved.

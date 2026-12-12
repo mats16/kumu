@@ -69,7 +69,7 @@ Built-in layouts and their blocks (default values in parentheses):
 |---|---|---|
 | `page` | `title` `{x, y, w}` | `y` is the top of the kicker; the title is at `y + 0.22`, the lead at `y + 0.8` (0.6, 0.4, 12.13) |
 | | `body` `{x, y, w, h}` | the body area without a lead; a lead moves it down 0.16 in. `y + h` is the bottom of the takeaway band (0.6, 1.62, 12.13, 4.98) |
-| | `source` `{x, y, w}` | the source line (0.6, 6.68, 12.13) |
+| | `citation` `{x, y, w}` | the source line (0.6, 6.68, 12.13) |
 | `cover` | `title` `{x, y, w}` | `y` is the top of the kicker; the title is at `y + 0.4` (0.6, 2.3, to the right edge of the body) |
 | | `company`, `speaker` `{x, y, w}` | company name (0.6, 6.7) and speaker (0.6, 6.25); their width defaults to the title's |
 | `divider` | `title` `{x, y, w}` | `y` is the top of the chapter number; the title is at `y + 1.55`, the subtitle at `y + 2.3` (0.6, 1.9) |

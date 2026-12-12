@@ -808,7 +808,7 @@ export class SceneBuilder implements SpecDeck {
   source(sid: string, parts: Parts): Part[] {
     const ps: Part[] = typeof parts === "string" ? [parts] : [...parts];
     if (!/^(出典|Sources?)[：:]/.test(runText(ps[0]!))) ps.unshift(this.theme.sourceHead);
-    const r = (this.draft(sid).lay ?? BUILTIN.page!).source ?? BUILTIN.page!.source!;
+    const r = (this.draft(sid).lay ?? BUILTIN.page!).citation ?? BUILTIN.page!.citation!;
     this.text(sid, { x: r.x - INSET, y: r.y, w: r.w! + 2 * INSET, h: 0.3, parts: ps, size: 11, color: MUTED, fit: false });
     return ps;
   }

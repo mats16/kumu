@@ -62,6 +62,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 | スキル | 使うとき |
 |---|---|
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | `canvas/v1` のホワイトボードとマインドマップ。スライドの部品を共有し、HTML で操作、画像で確認する |
+| [skills/kumu-refs](skills/kumu-refs/SKILL.md) | 資料の出典と主張を台帳（`refs.json`）に調べながら書き、出典と照らし、並列で書いた台帳をまとめ、前に使った出典を探す |
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json と Markdown を書き、lint・render・html・serve で手元を確かめ、Google Docs に組んで check で照合する |

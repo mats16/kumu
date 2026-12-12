@@ -56,7 +56,7 @@ export function canonDoc(d: DocumentIR): string[] {
   for (const b of d.blocks) {
     if ("runs" in b) {
       const style = paragraphStyle(b), rs = b.runs;
-      out.push(`${HEAD_TAG[style] ?? (b.kind === "quote" ? "QUOTE" : b.kind === "source" ? "SRC" : "P")} ${render(rs)}`);
+      out.push(`${HEAD_TAG[style] ?? (b.kind === "quote" ? "QUOTE" : b.kind === "citation" ? "SRC" : "P")} ${render(rs)}`);
     } else if (b.kind === "list") {
       for (const { runs: rs, level: lvl } of b.items) {
         out.push(`${b.ordered ? "OL" : "UL"}${lvl} ${render(rs.length ? [[rs[0]![0].replace(/^\t+/, ""), rs[0]![1]], ...rs.slice(1)] : rs)}`);

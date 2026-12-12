@@ -54,7 +54,7 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 ]
 ```
 
-- **Scope:** A `deck.json` entry applies to whole-deck findings (`page: 0`) and every page in that deck (a nested deck's `suppress` applies to its own pages and source diagnostics, including its unused inline references). A page entry applies to that page; a `spotlight` page inherits its `base` page's `suppress` and may add its own. Multiple spotlights using the same base share the inherited entry's usage, even when the base is absent from the page list. Editing `suppress` does not change page hashes or trigger rebuilds.
+- **Scope:** A `deck.json` entry applies to whole-deck findings (`page: 0`) and every page in that deck (a nested deck's `suppress` applies to its own pages and source diagnostics). A page entry applies to that page; a `spotlight` page inherits its `base` page's `suppress` and may add its own. Multiple spotlights using the same base share the inherited entry's usage, even when the base is absent from the page list. Editing `suppress` does not change page hashes or trigger rebuilds.
 - **Fields:** `rule` (required, must be a known suppressible `warn` rule id), `reason` (required, nonempty string), and `match` (optional nonempty substring matched against the finding's `message` or `where` to narrow the exception).
 - **Hard limits:** Unknown rule ids stop at schema validation with the nearest rule id. `severity: "error"` rules, `build/unused-suppress`, and the browser-only `layout/render-warning`, `layout/font-missing`, and `layout/width-drift` diagnostics cannot be suppressed and stop validation. Browser diagnostics are evaluated after lint and have no suppression policy at runtime.
 - **No silent hiding:** Every suppressed finding is moved from `diagnostics` to `suppressed` with its `reason` and `scope`, and is shown in JSON output, `--brief`, and the HTML viewer's checks panel. Pass `--no-suppress` to ignore all `suppress` entries for a strict check.
@@ -71,7 +71,7 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 | A period in a title, a title ending in 「ください・します」 (error) | json | `structure/head-period` `structure/head-polite` |
 | Too many titles that state a claim, mixed periods in bullets | json | `structure/head-claims` `structure/bullet-period` |
 | The first page is not a cover, more than 12 pages without a divider, a chapter with only one page | json | `structure/no-cover` `structure/no-divider` `structure/short-chapter` |
-| Numbers without a source line, a source line without a link, a link to a page not meant for people | json | `ref/no-source` `ref/source-link` `ref/feed-link` |
+| Numbers without a source line (`citation`), a source line without a link, a link to a page not meant for people | json | `ref/no-citation` `ref/citation-link` `ref/feed-link` |
 | A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `layout/font` `layout/mono-ja` (on a Google deck, also a font changed on screen) |
 | A warning while building, including an element `badge` on a card or image without a border | json | `build/warning` |
 | A `suppress` entry that matched no finding (not suppressible) | json | `build/unused-suppress` |
@@ -98,19 +98,20 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 
 ### Reference and fact checks
 
-These checks use the explicit ledger and page associations described in
-[authoring.md](authoring.md#reference-and-fact-ledgers). They do not fetch source
-contents. Google-only lint without the local deck has no ledger metadata and
-skips these rules.
+These checks use the ledger named by the deck's `refs` and the pages' `factIds`
+(the ledger format and `verifiedAt` are in the kumu-refs skill). They do not
+fetch source contents. A deck without `refs` gets none of them. Google-only lint
+without the local deck has no ledger metadata and skips these rules.
 
 | Rule | Severity | Meaning and repair |
 |---|---|---|
 | `ref/nonpublic-source` | error | External-facing material links (source line or body) to the HTTP(S) `location` of a source whose `public` is false or omitted. Link a public source instead, or remove the link. |
-| `ref/unbacked-number` | warn | A statistical number in non-code content (excluding rendered citations) is absent from the applicable facts' `claim` fields. Register the claim and associate the page with its facts. Matching normalizes NFKC, valid thousands separators, and trailing fractional zeros; it does not accept approximate values. |
+| `ref/no-facts` | warn | A page with a statistical number has no `factIds`, so none of the fact rules below ran on it. The message lists, for each number, the ledger facts whose claim contains it (ID, full claim, source titles). Add the fact whose subject and conditions match the page to `factIds`; if none does, register a new fact. |
+| `ref/unbacked-number` | warn | A statistical number in non-code content (excluding rendered citations) is absent from the claims of the facts in `factIds`. The message lists the other facts whose claim contains the number, as above; the same number in another claim is not the same claim. Matching normalizes NFKC, valid thousands separators, and trailing fractional zeros; it does not accept approximate values. |
 | `ref/weak-source` | warn | A product fact in `factIds` (`availability`, `number`, `name`) has only `article`, `meeting`, `chat`, or `oral` sources in `basis.refs`. Add official information or primary data. An omitted source category is not treated as weak. |
-| `ref/unverified-fact` | warn | A non-hypothesis fact in `factIds` is `unverified`, including omitted status. Check it against its sources and update `status`. |
+| `ref/unverified-fact` | warn | A non-hypothesis fact in `factIds` has no `verifiedAt`, or its `verifiedAt` is older than the `checkedAt` of a source in `basis.refs` (the source was reread after the check). Open every source, check the claim and quotes, and write the date in `verifiedAt`. |
 | `ref/sourceless-fact` | warn | A non-hypothesis fact in `factIds` has no `basis`. Add `basis.refs` or identify it as a hypothesis. |
-| `ref/stale-source` | warn | A source in `basis.refs` of an `availability` or `number` fact in `factIds` changed after it was checked, or was checked more than 14 days ago. Recheck the source and update the claim and `checkedAt`. |
+| `ref/stale-source` | warn | A source in `basis.refs` of an `availability` or `number` fact in `factIds` changed after it was checked, or was checked more than 14 days ago. Recheck the source, update the claim and `checkedAt`, then verify again. |
 
 Saved Google pages without a unique local match still have their links checked
 against all supplied page ledgers. They receive no fact checks, since their
@@ -118,16 +119,16 @@ against all supplied page ledgers. They receive no fact checks, since their
 
 In a deck lint the last four rules require page `factIds` and check exactly
 those facts; they do not audit unused ledger facts. `kumu lint
-references.json` lints a ledger file on its own: it validates the file (exit 2
+refs.json` lints a ledger file on its own: it validates the file (exit 2
 with the place to fix) and reports `ref/weak-source`, `ref/unverified-fact`,
 `ref/sourceless-fact` and `ref/stale-source` for every fact, used by a page or
 not, one finding per fact and rule, as whole-file findings (`page: 0`, shown as
 `ledger` in `--brief`) with `where` set to `<file>.facts.<ID>`. It accepts `--brief`; the deck options
 (`--presentation`, `--pages`, `--external`, `--no-suppress`) stop it, and the
 page rules need a deck. In a deck lint, multiple findings of the same rule are
-aggregated per page. What the source line says is the page's choice: no rule
+aggregated per page. What the source line (`citation`) says is the page's choice: no rule
 requires it to name a fact's sources, but a page with numbers and no source line
-receives `ref/no-source`.
+receives `ref/no-citation`.
 
 CLI `lint`, `html`, and `live` supply the current local date for the 14-day
 check. Library HTML generation omits that elapsed-time check, keeping the same

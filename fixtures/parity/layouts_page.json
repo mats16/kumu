@@ -5,4 +5,4 @@
    {"type": "card", "title": "本文", "text": "リードがなければ上端 1.45 in（組み込み 1.62 in）"},
    {"type": "card", "title": "フッター", "text": "著作権表示とページ番号の上端 7.1 in（組み込み 7.08 in）"}]}],
  "takeaway": {"text": "書かなかった値は、組み込みの版面のまま", "subtitle": "下端は body の y + h（6.6 in）"},
- "source": "出典: [docs/slides-layouts.md](https://github.com/)"}
+ "citation": "出典: [docs/slides-layouts.md](https://github.com/)"}

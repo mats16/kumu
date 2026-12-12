@@ -1,4 +1,4 @@
-// 原稿の見張り（watchBuild）：組む間の保存、外のファイル・リンク、references_file、最初の失敗。
+// 原稿の見張り（watchBuild）：組む間の保存、外のファイル・リンク、refs の台帳、最初の失敗。
 import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -52,11 +52,11 @@ test.each(["initial", "external", "symlink"])("組む間に保存された依存
   } finally { watcher?.close(); rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);
 
-test("references_file の編集だけで台帳を読み直す", async () => {
+test("refs の台帳の編集だけで読み直す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-watch-references-")), deck = join(dir, "deck.json"), refs = join(dir, "refs.json");
-  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", references_file: "refs.json", pages: ["page.json"] }));
-  writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "出典", source: "資料", body: [] }));
-  const ledger = (title: string) => JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title } } });
+  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", refs: "refs.json", pages: ["page.json"] }));
+  writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "出典", citation: "資料", body: [] }));
+  const ledger = (title: string) => JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S1: { title } } });
   writeFileSync(refs, ledger("変更前"));
   let shown = "";
   const watcher = await watchBuild({

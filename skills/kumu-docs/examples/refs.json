@@ -1,0 +1,21 @@
+{
+  "apiVersion": "refs/v1",
+  "kind": "refs",
+  "sources": {
+    "S1": { "title": "社内の測定（2026 年 11 月）", "location": "https://example.com/measurement", "category": "data", "note": "見本の値。実の測定ではない" }
+  },
+  "facts": {
+    "F1": {
+      "claim": "流れを 1 本にまとめると、集計を待つ時間が約 2 時間から約 1 時間になる（社内の測定、2026 年 11 月）",
+      "category": "number",
+      "basis": { "refs": ["S1"], "quotes": { "S1": "集計の待ち時間: 現行 約 2 時間 / 試行 約 1 時間" }, "note": "表 1" },
+      "verifiedAt": "2026-12-02"
+    },
+    "F2": {
+      "claim": "同じ表の写しが 3 か所あり、見直すと 1 か所になる",
+      "category": "number",
+      "basis": { "refs": ["S1"], "quotes": { "S1": "写し: 3 か所 → 1 か所" } },
+      "verifiedAt": "2026-12-02"
+    }
+  }
+}

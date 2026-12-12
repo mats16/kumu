@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // kumu の CLI。JSON のページを解いて、手元に描く（SVG・WebP・index.html）か、Google Slides に組む。
 import { applySettings, resolveSettings } from "./config.ts";
-import { fontsCacheDir } from "@kumu/core/home";
+import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -18,7 +18,7 @@ import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
 import { loadDeck, prepareDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { readJson } from "@kumu/core/fs";
+import { inputFile, readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -35,7 +35,10 @@ import { renderChanged, renderImages, SIZES, type FontFile, type Size } from "@k
 import { lint, lintLedgerFile, locate, sourcePageMap, suppressDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
 import { refsDump } from "@kumu/core/refs-dump";
 import { refsSearch } from "@kumu/core/refs-search";
-import { checkReferenceSelection, validateReferences } from "@kumu/core/references";
+import { refsMerge } from "@kumu/core/refs-merge";
+import { isRefsFile, refsSchema, validateReferences, type ReferenceScope } from "@kumu/core/references";
+import { sameLink } from "@kumu/core/reference-lint";
+import { attachOrigins } from "@kumu/core/origin";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
 import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
@@ -66,12 +69,16 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                                                  --brief は 1 件 1 行（ページ・severity・rule・where・message）で出す。出した中に要修正（error）があれば 1 で終わる。
                                                  --external は社外向けとして点検する。省略時は社内向け。環境変数・config.json・deck.json では指定しない。
                                                  --no-suppress は deck.json・ページの suppress を無視して全件出す。
-                                                 台帳のファイル（apiVersion: references/v1）を渡すと、デッキがなくても台帳だけを検証し、どのページも使っていない事実も含めて
+                                                 台帳のファイル（apiVersion: refs/v1。形は kumu-refs スキル）を渡すと、資料がなくても台帳だけを検証し、どのページも使っていない事実も含めて
                                                  事実と出典だけで決まる ref/* の規則を事実ごとに出す（where は <ファイル>.facts.<ID>）
-    refs-dump <deck.json> [--pages 3,5]      出典の照合に読む Markdown。事実（claim・category・status・basis の refs と note・factIds に書いたページ）、出典（台帳の値・それを basis.refs に持つ事実・
-                                                 その事実のページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る）を並べる。lint は事実と出典だけで決まる ref/* の規則。
-                                                 JSON だけを読む（書体・画像・Google を使わない）。出典が事実を裏づけるかは判定しない。--pages は出すページと、そこから届く事実・出典に絞る
-    refs-search <語> <フォルダ|台帳>…           前に使った出典と事実を、フォルダの下の台帳（apiVersion: references/v1 のファイルと、references・facts を書いた deck.json）から探す Markdown。
+    refs-dump <deck.json|doc.json|台帳> [--pages 3,5]  出典の照合に読む Markdown。事実（claim・category・verifiedAt・basis の refs・quotes・note・紐付けたページ）、出典（台帳の値・それを basis.refs に持つ事実・
+                                                 その事実のページ）、ページ（書いた JSON。authorNotes・speakerNotes も入る。doc.json なら節の本文）を並べる。lint は事実と出典だけで決まる ref/* の規則。
+                                                 書体の取得・図の描画・Google の呼び出しはしない。doc.json はローカル画像の存在も点検する（追加探索先の指定は kumu-docs help refs-dump）。
+                                                 出典が事実を裏づけるかは判定しない。台帳だけを渡すとページの欄を出さない。
+                                                 --pages は出すページと、そこから届く事実・出典に絞る（deck.json だけ）
+    refs-merge <台帳>… --out <refs.json>       台帳（refs/v1）を 1 つにまとめて書く。同じ ID で中身も同じなら 1 つにし、違えば止める（何も書かない）。相対パスの location は出力先から
+                                                 同じファイルを指すように書き直す。--out は入力のどれかと同じでよい（すべての検査が通ってから一度に書く）。同じ文書の別 ID は警告する
+    refs-search <語> <フォルダ|台帳>…           前に使った出典と事実を、フォルダの下の台帳（apiVersion: refs/v1 のファイル）から探す Markdown。
                                                  語は空白で区切ったすべてを含むもの（大文字小文字・全角半角は区別しない）。同じ scheme://… 形式の URL（Google の文書はファイルの ID）と同じ手元のファイル（絶対パス・~/・file://、台帳のフォルダから在る相対パス）の出典を 1 行にまとめ、それ以外の場所は同じ台帳内だけでまとめる。
                                                  checkedAt の新しい順に並べ、書いた台帳と ID を付ける。ページや文書の本文は探さない（本文は grep）。. で始まるフォルダと node_modules は読まない。
                                                  読めない台帳は飛ばして末尾に出す。見つからなくても 0 で終わる
@@ -115,6 +122,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     --composer <名前|パス>   組み方（composer。KUMU_COMPOSER）。組み込みの名前（default・sharp）か、defineComposer で作った composer を export default するモジュール（型付きの .ts をそのまま渡せる。.mjs・.js も）。
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
+  台帳: apiVersion: refs/v1 の出典と事実の台帳（kumu-refs スキル）。kumu schema refs で書く形。lint・refs-dump・refs-merge・refs-search が受ける
   Canvas: apiVersion: canvas/v1 の canvas.json を渡すと Canvas のコマンドとして動く。live の --feedback は、画面から AI の Agent への指示を受け付ける（チャット欄を出す）。kumu live canvas.json --help でコマンド一覧
   終了コード: 0 = 成功、1 = 点検（lint・doctor・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
@@ -134,6 +142,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", ...COMPILE],
   "refs-dump": ["--pages"],
+  "refs-merge": ["--out"],
   "refs-search": [],
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
@@ -276,6 +285,16 @@ export async function composerArg(v: string): Promise<string | Composer> {
   return d as Composer;
 }
 
+/** 台帳のファイル（refs/v1）を読んで確かめる。資料など台帳でないファイルは、台帳を渡すように止める */
+function readLedger(file: string): { file: string; scope: ReferenceScope } {
+  // リンクの後の .. を字面で縮めず、読み込む実体を location の基準と一緒に保持する。
+  const canonical = inputFile(file, () => realpathSync.native(file));
+  const data = readJson(canonical, nodeFs());
+  if (!isRefsFile(data)) throw new KumuError(`${file} は台帳（apiVersion: refs/v1）ではない。資料が refs で指している台帳のファイルを渡す`);
+  attachOrigins(data, canonical);
+  return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
+}
+
 /** 出典の location が指す手元のファイル（refs-search で台帳をまたいでまとめる鍵）。絶対パス・~/・file:// は在るかによらずファイルとみなし、
  *  相対パスは台帳のフォルダから辿れるときだけ（会話のメモなどを同じ名前のファイルと取り違えないため） */
 function localFile(location: string, ledger: string): string | undefined {
@@ -372,7 +391,7 @@ function only(a: Args, l: Loaded, theme: ResolvedTheme): Set<string> | null {
     fileKind: (f) => {
       try {
         const data = JSON.parse(readFileSync(f, "utf8"));
-        if (data.kind === "references" && data.apiVersion !== "references/v1") return null;
+        if (isRefsFile(data)) return "refs";
         return data.kind ?? null;
       } catch {
         return null;
@@ -479,6 +498,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       return;
     }
     case "schema":
+      if (a.pos[1] === "refs") return out(refsSchema());
       return out(a.bools.has("--brief") ? specBrief(resolveComposer(a.composer).schemas) : specSchema(resolveComposer(a.composer).schemas));
     case "pages": {
       need(a, 2);
@@ -489,12 +509,11 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     case "lint": {
       need(a, 2);
-      const input = readJson(resolve(a.pos[1]!), nodeFs());
-      if (input?.kind === "references") {
+      const input = readJson(a.pos[1]!, nodeFs());
+      if (isRefsFile(input)) {
         const deckOnly = ["--presentation", "--pages", "--external", "--no-suppress"].filter((k) => a.flags.has(k) || a.bools.has(k));
         if (deckOnly.length) throw new KumuError(`${deckOnly.join("・")} はデッキの lint のオプション。台帳のファイルの lint では使えない（ページも点検するなら deck.json を渡す）`);
-        const origin = { file: resolve(a.pos[1]!), pointer: "" };
-        const ds = lintLedgerFile(validateReferences(input, origin, true), a.pos[1]!, today());
+        const ds = lintLedgerFile(readLedger(a.pos[1]!).scope, a.pos[1]!, today());
         out(a.bools.has("--brief") ? lintLines(ds, [], "ledger") : { file: a.pos[1], diagnostics: ds, suppressed: [] });
         if (ds.some((d) => d.severity === "error")) process.exitCode = 1;
         return;
@@ -523,22 +542,51 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     case "refs-dump": {
       need(a, 2);
-      const sel = pages(a), ledgers: ReferenceContext[] = [], rows = readDeckPages(a.pos[1]!, ledgers), root = realpathSync.native(dirname(resolve(a.pos[1]!)));
+      const sel = pages(a), input = readJson(a.pos[1]!, nodeFs());
+      if (isRefsFile(input)) {
+        if (sel) throw new KumuError("--pages は deck.json のページを選ぶオプション。台帳だけのダンプでは使えない");
+        return out(refsDump(null, { file: a.pos[1]!, today: today(), ledgers: [readLedger(a.pos[1]!)] }));
+      }
+      const ledgers: ReferenceContext[] = [], rows = readDeckPages(a.pos[1]!, ledgers), root = realpathSync.native(dirname(resolve(a.pos[1]!)));
       pagesIn(sel, rows.length);
-      const written = (json: Dict) => Object.fromEntries(Object.entries(json).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k)));
-      return out(refsDump(rows.map((r) => {
+      const written = (json: Dict) => JSON.stringify(Object.fromEntries(Object.entries(json).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k))), null, 2);
+      const units = rows.filter((r) => !sel || sel.includes(r.json.page)).map((r) => {
         const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
         // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
         const own = r.spot ? Object.values(r.spot.sources)[0] : undefined;
-        return { page: r.json.page, factIds: meta?.factIds ?? [],
-          ...(own?.file ? { file: relative(root, realpathSync.native(own.file)), json: written(own.json as Dict), base: { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) } } : { file: r.json.file, json: written(readJson(resolve(root, r.json.file), nodeFs())) }) };
-      }), { file: a.pos[1]!, today: today(), pages: sel, ledgers }));
+        const base = { label: own?.file ? `覆う前の元のページ（${r.json.file}。factIds と citation はこちら）:` : undefined, lang: "json", text: written(readJson(resolve(root, r.json.file), nodeFs())) };
+        return { name: `p${r.json.page}`, title: own?.file ? `${relative(root, realpathSync.native(own.file))}・spotlight` : r.json.file, factIds: meta?.factIds ?? [],
+          parts: own?.file ? [{ lang: "json", text: written(own.json as Dict) }, base] : [{ ...base, label: undefined }] };
+      });
+      return out(refsDump(units, { file: a.pos[1]!, today: today(), filtered: !!sel, ledgers: ledgers.flatMap((l) => l.scope ? [{ scope: l.scope, origin: l.origin }] : []) }));
+    }
+    case "refs-merge": {
+      need(a, 2);
+      const target = one(a, "--out");
+      if (!target) throw new KumuError("refs-merge は書き出す台帳を --out <refs.json> で渡す（入力のどれかと同じでよい）");
+      // 出力先のフォルダーも、location と同じく実体（リンクを解いた場所）で比べて相対にする
+      const files = a.pos.slice(1), outDir = localFile(dirname(resolve(target)), target)!;
+      // 読めない入力が 1 つでもあれば、書き出す前に止める
+      const inputs = files.map(readLedger);
+      const dup = inputs.find((f, i) => inputs.findIndex((g) => g.file === f.file) !== i);
+      if (dup) throw new KumuError(`${dup.file} を 2 回渡している。1 回だけ渡す`);
+      const { refs, warnings } = refsMerge(inputs, (location, ledger) => {
+        const url = /^[a-z][a-z\d+.-]*:\/\//i.test(location) && URL.canParse(location) ? new URL(location) : undefined;
+        if (url && url.protocol !== "file:") return { location, key: `url:${sameLink(location)}` };
+        const path = localFile(location, ledger);
+        if (path) return { location: url || location.startsWith("~/") || isAbsolute(location) ? location : relative(outDir, path) || ".", key: `file:${path}` };
+        // shortcut: / か拡張子があればパスとみなして警告する。会話のメモ（Interview: 定例）と見分けられない書き方が出たら、location の種類を台帳に持たせる
+        return { location, key: `text:${location}`, unresolved: /[\\/]|\.[A-Za-z0-9]{1,5}$/.test(location) && dirname(realpathSync.native(ledger)) !== outDir };
+      });
+      writeFileAtomic(resolve(target), JSON.stringify(refs, null, 2) + "\n");
+      for (const w of warnings) console.error(`警告: ${w}`);
+      return out({ file: target, inputs: files, sources: Object.keys(refs.sources).length, facts: Object.keys(refs.facts ?? {}).length, warnings });
     }
     case "refs-search": {
       need(a, 3);
       const [, query, ...paths] = a.pos as [string, string, ...string[]];
       if (!query.trim()) throw new KumuError("refs-search の語が空。探す語を 1 つ目の引数に書く（例: kumu refs-search \"Unity Catalog\" Customers Research）");
-      const ledgers: { file: string; scope: ReturnType<typeof validateReferences> }[] = [], unreadable: { file: string; message: string }[] = [];
+      const ledgers: { file: string; scope: ReferenceScope }[] = [], unreadable: { file: string; message: string }[] = [];
       const seen = new Set<string>();
       for (const p of paths) {
         if (!existsSync(p)) throw new KumuError(`${p} がない。台帳のファイルか、台帳を探すフォルダを渡す`);
@@ -553,22 +601,20 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
           catch (e) { unreadable.push({ file, message: `ファイルを読めない（${(e as Error).message}）` }); continue; }
           let v: Dict | undefined;
           try { v = JSON.parse(text); } catch (e) {
-            if (named || text.includes("references/v1") || /"kind"\s*:\s*"(?:deck|references)"/.test(text)) {
+            if (named || /refs\/v1|references\/v1|"kind"\s*:\s*"(?:refs|references)"/.test(text)) {
               seen.add(canonical);
               unreadable.push({ file, message: `JSON として読めない（${(e as Error).message}）` });
             }
             continue;
           }
-          const ledger = v?.kind === "references" || v?.apiVersion === "references/v1", deck = v?.kind === "deck" && (Object.hasOwn(v, "references") || Object.hasOwn(v, "facts"));
-          if (!ledger && !deck) {
-            if (named) throw new KumuError(`${file} は台帳ではない。apiVersion: references/v1 のファイルか、references・facts を書いた deck.json を渡す（references_file を書いた deck.json なら、そのファイルを渡す）`);
+          if (!isRefsFile(v)) {
+            if (named) throw new KumuError(`${file} は台帳ではない。apiVersion: refs/v1 のファイルを渡す（資料が refs で指している台帳のファイル）`);
             continue;
           }
           seen.add(canonical);
           try {
-            const origin = { file: resolve(file), pointer: "" };
-            if (deck) checkReferenceSelection(v!, origin);
-            ledgers.push({ file, scope: validateReferences(v!, origin, ledger) });
+            attachOrigins(v, resolve(file));
+            ledgers.push({ file, scope: validateReferences(v, { file: resolve(file), pointer: "" }, file) });
           } catch (e) { unreadable.push({ file, message: (e as Error).message }); }
         }
       }

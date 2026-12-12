@@ -67,12 +67,12 @@ test("不正な図表の幅では既存の本文を書き換える前に止ま�
 
 test("init は明示した出力先に原稿一式を写し、上書きせず止まる", async () => {
   const dir = work(), file = join(dir, "tpl.json"), out = join(dir, "out");
-  writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
+  writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
   await expect(main(["init", file])).rejects.toThrow("--out");
   await quiet(() => main(["init", file, "--out", out]));
   const result = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
   expect(result.name).toBe("<資料名>");
-  expect(result.source).toBeUndefined();
+  expect(result.original).toBeUndefined();
   expect(result.skeletonOk).toBeUndefined();
   expect(readFileSync(join(out, result.body[0]), "utf8")).toContain("<!-- 保つ注記 -->");
   await expect(main(["init", file, "--out", out])).rejects.toThrow("もうある");
@@ -203,7 +203,7 @@ test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背�
   const old = process.env.PATH; process.env.PATH = "";
   try {
     for (const accepted of [false, true]) {
-      writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
+      writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
       const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
       expect(result).toBe(0);
       if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(accepted ? 0 : 1);
@@ -229,7 +229,7 @@ test.each(["check", "lint"])("骨組みの承認は接頭辞が同じ別の節�
       const original = { ...doc, body: { content: [head(short), head(long), ...(longerChanged ? [] : [item])] } };
       const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
       for (const [names, pending] of [[[long], 1], [[short], longerChanged ? 1 : 0], [[short, long], 0], [[], longerChanged ? 2 : 1], [["Unknown"], longerChanged ? 2 : 1]] as const) {
-        writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
+        writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
         const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
         expect(result).toBe(0);
         if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(pending);
@@ -252,7 +252,7 @@ test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
 test("check はテンプレートと元文書の警告を集めてから一度だけ suppress を適用する", async () => {
   const dir = work(), file = join(dir, "doc.json"), template = join(dir, "template.json"), t = defaultTheme();
   writeDocument(template, { name: "ひな型" }, "# 要旨\n\n本文\n");
-  writeDocument(file, { name: "題", template: "ひな型", source: "https://docs.google.com/document/d/source", suppress: [
+  writeDocument(file, { name: "題", template: "ひな型", original: "https://docs.google.com/document/d/source", suppress: [
     { rule: "build/template", reason: "追加の節を承認した" },
     { rule: "google/skeleton", reason: "元文書からの追加を承認した" },
     { rule: "build/warning", reason: "原稿の点検で扱う" },
@@ -284,7 +284,7 @@ test("check はテンプレートと元文書の警告を集めてから一度�
 
 test("check は名前が一致しない暗黙の doc.json の例外とテンプレート設定を適用しない", async () => {
   const dir = work(), t = defaultTheme();
-  writeDocument(join(dir, "doc.json"), { name: "ローカル資料", template: "ひな型", source: "https://docs.google.com/document/d/source", suppress: [
+  writeDocument(join(dir, "doc.json"), { name: "ローカル資料", template: "ひな型", original: "https://docs.google.com/document/d/source", suppress: [
     { rule: "text/ja-latin-space", reason: "この資料だけの表記" },
   ] }, "# 背景\n\nAIエージェント\n");
   const paragraph = (text: string, style = "NORMAL_TEXT") => ({ paragraph: { elements: [{ textRun: { content: text + "\n" } }], paragraphStyle: { namedStyleType: style } } });
@@ -299,6 +299,7 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
   try {
     const [, output] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
     expect(output).toContain("照合をしなかった");
+    expect(output).toContain("事実の検査をしなかった。kumu lint doc.json で行う");
     expect(output).toContain("AIエージェント");
     expect(output).not.toContain("== 抑制:");
     expect(output).not.toContain("この資料だけの表記");
@@ -307,5 +308,11 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
     const [, matched] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
     expect(matched).toContain("== 抑制: 1 ==");
     expect(matched).toContain("この資料だけの表記");
+    expect(matched).not.toContain("事実の検査をしなかった");
+    // Google の文書に <!-- facts --> は残らないので、事実の検査は照合した原稿から出す
+    writeFileSync(join(dir, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {}, facts: {} }));
+    writeDocument(join(dir, "doc.json"), { name: "ローカル資料", refs: "refs.json" }, "# 背景\n\n費用は 30% 減る。\n");
+    const [, facts] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
+    expect(facts).toContain("[数字のある節に事実の紐付けがない] 背景: 数字があるのに");
   } finally { process.chdir(oldCwd); process.env.PATH = oldPath; }
 });

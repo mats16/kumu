@@ -1,7 +1,7 @@
 ---
 name: kumu-slides
 description: >-
-  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, when choosing or using an existing composer such as sharp, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」. Creating or customizing reusable composer.ts rules belongs to kumu-slides-composers. Unbounded whiteboards and mind maps (canvas/v1) belong to kumu-canvas.
+  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, publish a finished deck.json to Google Slides and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, when choosing or using an existing composer such as sharp, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」. Creating or customizing reusable composer.ts rules belongs to kumu-slides-composers. Unbounded whiteboards and mind maps (canvas/v1) belong to kumu-canvas. Recording and checking the sources and claims behind a deck (refs.json) belongs to kumu-refs.
 ---
 
 # Building slides from declarative JSON (kumu)
@@ -69,7 +69,13 @@ Copy this checklist and check off each step as you go.
 - Plan spotlight pages (`type: "spotlight"`) together with the page order. They darken a page except the part you name, which leads the audience's eye without a pointer but loses force with each use. What they do and cost, and examples: [references/authoring.md](references/authoring.md#when-to-use-spotlight-pages).
 - You may show the page order to the user before writing JSON (the longer the deck, the more it pays to agree first).
 - To review the flow of a deck that already exists (where the dividers fall, whether every title states a conclusion, whether kickers use the same words), run `kumu pages deck.json --brief`: one line per page with the number, type, file, kicker (`num` for a divider) and title. It reads only the JSON (no fonts, images or Google), so it is fast. Without `--brief` it prints JSON with `lead` and `takeaway` too.
-- Sources and claims go in a ledger file (`references.json`, `references/v1`) that needs no deck, so it can be written while the sources are read and checked with `kumu lint references.json` before pages exist; the deck reads it with `references_file`. To check claims against their sources in a deck, run `kumu refs-dump deck.json`: one Markdown dump with each fact (claim, `basis` sources and note, the pages that list it), each source (the facts and pages that rely on it) and each page's JSON as written, notes included. It reads only the JSON; deciding whether a source supports a claim is left to the reader. Details: [authoring.md](references/authoring.md#checking-facts-against-sources-kumu-refs-dump). To find sources and facts written in earlier ledgers, run `kumu refs-search <words> <folder>…`: one line per source document (the same URL or Google file ID merged, newest `checkedAt` first, with every ledger and ID that holds it) and one line per fact; it reads ledgers only, not page text ([authoring.md](references/authoring.md#finding-sources-and-facts-used-before-kumu-refs-search)).
+- Sources and claims live in a separate ledger file (`refs.json`), usually written during research before any page exists. The deck points at it with `"refs": "<path>"` and each page lists the facts it states in `factIds`; lint then checks those facts and the page's numbers. Where each part is written:
+
+  | What | Where |
+  |---|---|
+  | The ledger: sources, facts, `verifiedAt`, `kumu refs-dump` / `refs-merge` / `refs-search` | the **kumu-refs** skill |
+  | `refs` in deck.json, `factIds` and `citation` on a page, `--external` | [authoring.md](references/authoring.md#sources-and-facts-refs-factids-citation) |
+  | `refs` in doc.json, `<!-- facts: … -->` under a heading | the kumu-docs skill |
 
 ### 2. Write the JSON
 
@@ -145,6 +151,6 @@ To put the deck inside the user's own web page or app instead, see [references/f
 ## Rules
 
 - Do not tune the look by writing positions (`x`, `y`) or color values (`#FF0000`). With components and color roles (`ACCENT`, `PANEL`, and so on), pages stay intact when the theme changes. Use `x` and `y` only inside a `frame`.
-- Write only words, numbers and names found in the material the user gave you. Put a source line (`source`) on pages with numbers.
+- Write only words, numbers and names found in the material the user gave you. Put a source line (`citation`) on pages with numbers.
 - Always fix the JSON, never the output.
 - When the JSON is right and the result is still wrong (Google and local differ, a lint false positive, an automatic color that does not fit its ground), the fix belongs in kumu. Work around it in the JSON only as far as the user needs, and leave an issue: [references/reporting-issues.md](references/reporting-issues.md).

@@ -137,5 +137,5 @@
    "text": "外へ取りに行かないので、生成したあとはネットワークなしで読める。このページも Pages ワークフローが同じコマンドで組んでいる"
   }
  ],
- "source": "[.github/workflows/pages.yml](https://github.com/mats16/kumu/blob/main/.github/workflows/pages.yml)"
+ "citation": "[.github/workflows/pages.yml](https://github.com/mats16/kumu/blob/main/.github/workflows/pages.yml)"
 }

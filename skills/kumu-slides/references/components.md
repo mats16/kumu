@@ -32,17 +32,17 @@ Names: `title` is a page or component heading; `name` identifies a deck, series,
 
 ### `page`
 
-A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band at the bottom), source. `factIds` ties the page to ledger facts without drawing anything ([reference and fact ledgers](authoring.md#reference-and-fact-ledgers)). `type` may be left out. Almost every gallery page is one ([cards.json](../examples/gallery/cards.json)).
+A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band at the bottom), citation (the source line). `factIds` ties the page to ledger facts without drawing anything ([sources and facts](authoring.md#sources-and-facts-refs-factids-citation)). `type` may be left out. Almost every gallery page is one ([cards.json](../examples/gallery/cards.json)).
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page",
  "title": "集計を待つ時間が半分になった", "lead": "4 月と 7 月の月の平均を比べた",
  "body": [{"type": "stat", "value": "52", "unit": "%", "caption": "待ち時間の削減"}],
  "takeaway": {"text": "人の手を通るのは、最後の確かめだけ", "subtitle": "夜間の呼び出しもなくなった"},
- "source": "出典: [運用記録](https://example.com/ops)"}
+ "citation": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `source`, `factIds`, `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](lint.md#reasoned-suppression-suppress)), `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `citation` (the source line under the body, markup), `factIds` (facts of the deck's `refs` ledger that the page states; kumu-refs), `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](lint.md#reasoned-suppression-suppress)), `pageLayout`, `areas`, `background`.
 
 Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
 
@@ -84,7 +84,7 @@ A free page without a title, for a full-page diagram or statement. [slide.json](
  "body": [{"type": "text", "text": "{28:**濃い地の型のないページ**}"}]}
 ```
 
-Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `source`, `factIds`, `speakerNotes`, `authorNotes`, `suppress`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
+Keys: `backgroundColor` (ground color), `badges`, `footer` (`false` drops the footer and page number; badges stay), `body`, `citation`, `factIds`, `speakerNotes`, `authorNotes`, `suppress`, `pageLayout`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`). On a dark `backgroundColor`, text without a fill turns white on its own.
 
 ### `spotlight`
 
@@ -162,7 +162,7 @@ Paragraphs, bullets and boxed text. [text.json](../examples/gallery/text.json)
 
 Keys: `text` (required, markup), `fontSize` (pt), `color`, `bold`, `align` (`left`/`center`/`right`), `valign` (`top`/`middle`/`bottom`), `mono`, `lineSpacing` (%), `paragraphSpacing` (pt between paragraphs), `backgroundColor` (cannot be written with `color`), `borderColor`, `dash`, `borderWidth` (pt), `padding` (in), `shape` (`rectangle`, `round-rectangle`, `pill`, `ellipse`, `chevron`, `home-plate`, `folded-corner`, `can`; a box with a `backgroundColor` is `round-rectangle` when left out, `pill` rounds the ends by half the short side).
 
-Markup works in `text`, table cells, `source` and list items: `**bold**`, `<mark>accent bold</mark>`, `{32:text}` (32pt), `[name](https://…)`, `[name](#cards)` (link to the page in `cards.json`), `<br>` (break inside a paragraph), `\n` (new paragraph; paragraphs all starting with `- ` become bullets).
+Markup works in `text`, table cells, `citation` and list items: `**bold**`, `<mark>accent bold</mark>`, `{32:text}` (32pt), `[name](https://…)`, `[name](#cards)` (link to the page in `cards.json`), `<br>` (break inside a paragraph), `\n` (new paragraph; paragraphs all starting with `- ` become bullets).
 
 `<mark>` applies bold and the emphasis color for the ground, without a background fill. It is separate from `markColor` (the list number or icon color). Nesting, escapes and fields that reject emphasis: [authoring.md](authoring.md#markup).
 

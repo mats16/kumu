@@ -2,4 +2,4 @@
  "kicker": "組み込みの image-right", "title": "右の半分に画像、左に本文", "lead": "fit を書かない画像は contain。余白にはページの地が見える。",
  "areas": {"image": [{"type": "image", "src": "img/wide.png", "alt": "色の帯の横長の画像"}]},
  "body": [{"type": "text", "text": "横長の画像を縦長の領域に置くと、上下に余白が出る。\n\n枠を埋めるなら **fit: cover** にする。"}],
- "source": "出典: [見本の画像（色の帯）](https://github.com/)"}
+ "citation": "出典: [見本の画像（色の帯）](https://github.com/)"}

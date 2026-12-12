@@ -27,7 +27,7 @@ describe("doc.json と組んだ文書の照合", () => {
   const d = compileDocument(md, { fs: nodeFs() });
 
   test("doc.json の塊", () => {
-    expect(d.blocks.map((b) => b.kind)).toEqual(["heading", "paragraph", "paragraph", "list", "list", "quote", "table", "source", "image", "code", "pageBreak"]);
+    expect(d.blocks.map((b) => b.kind)).toEqual(["heading", "paragraph", "paragraph", "list", "list", "quote", "table", "citation", "image", "code", "pageBreak"]);
     expect(d.blocks[2]).toHaveProperty("runs", [["Unity Catalog", {}]]);
     const list = d.blocks[3];
     if (list?.kind !== "list") throw new Error("list");
@@ -37,7 +37,7 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(d.blocks[5]).toHaveProperty("kind", "quote");
     expect(d.blocks[6]).toMatchObject({ caption: "表 1　比べる", widths: [37.5, 112.5] });
     if (d.blocks[6]?.kind === "table") expect(d.blocks[6].rows[0]![1]).toEqual([["中身 | 縦線", {}]]);
-    expect(d.blocks[7]).toHaveProperty("kind", "source");
+    expect(d.blocks[7]).toHaveProperty("kind", "citation");
     expect(d.blocks[8]).toHaveProperty("widthMm", 100);
     expect(d.meta.template).toBe("t");
     const c = canonDoc(d);
@@ -199,7 +199,7 @@ describe("lint", () => {
 
   test("わざと欠陥を入れた文書で、規則がそれぞれ拾う", () => {
     const r = lintDoc(mk(content));
-    for (const k of ["structure/head-skip", "structure/head-deep", "structure/only-child", "structure/empty-head", "text/mixed-style", "ref/no-source", "structure/empty-paras", "layout/min-size", "layout/font",
+    for (const k of ["structure/head-skip", "structure/head-deep", "structure/only-child", "structure/empty-head", "text/mixed-style", "ref/no-citation", "structure/empty-paras", "layout/min-size", "layout/font",
       "structure/no-table-title", "structure/no-figure-title", "layout/wide-figure", "structure/title-about", "structure/no-summary", "structure/summary-end", "structure/head-dup", "structure/bold-head",
       "text/colon-end", "structure/one-item", "structure/bullet-period", "text/bold-colon", "ref/utm-link", "ref/feed-link"]) expect(rules(r)).toContain(k);
     expect(count(r, "text/mixed-style")).toBe(1);

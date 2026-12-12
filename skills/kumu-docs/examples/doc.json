@@ -4,6 +4,7 @@
   "title": "データ基盤の見直し",
   "subtitle": "2026 年 12 月 4 日",
   "kind": "document",
+  "refs": "refs.json",
   "body": [
     "doc-body.md"
   ]

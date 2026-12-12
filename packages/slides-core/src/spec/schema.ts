@@ -1,5 +1,5 @@
 // JSON のページの形（slides/v1）: 部品・ページ・デッキ・テーマのキーと自己説明的な型名、検証（specCheck）、JSON Schema（specSchema）、早見表（specBrief）。
-import { referencesType, factsType, referenceIds, checkReferenceSelection, type Reference, type Fact } from "@kumu/core/references";
+import { referenceIds, refsPath } from "@kumu/core/references";
 import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { SLIDES_RULES } from "../lint-rules.ts";
 import { KumuError } from "@kumu/core/errors";
@@ -62,23 +62,22 @@ export const BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const
 export const ELEMENT_BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const satisfies Schema;
 export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
 export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
-export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", references: "references", facts: "facts", references_file: "referenceFile" }];
+export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", refs: "refsPath" }];
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;
 export const SPEC_PAGE: Record<string, Schema> = {
-  page: [{ title: "string" }, { lead: "string", kicker: "kicker", badges: "badges", badgePlacement: BADGE_PLACEMENTS, body: "elements", takeaway: "takeaway", source: "markup", factIds: "referenceIds", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", pageLayout: "string", areas: "areas", background: "background" }],
+  page: [{ title: "string" }, { lead: "string", kicker: "kicker", badges: "badges", badgePlacement: BADGE_PLACEMENTS, body: "elements", takeaway: "takeaway", citation: "markup", factIds: "referenceIds", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", pageLayout: "string", areas: "areas", background: "background" }],
   cover: [{ title: "string" }, { kicker: "string", badges: "badges", badgePlacement: BADGE_PLACEMENTS, subtitle: "string", speaker: "string", variant: "positiveInteger", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", areas: "areas", background: "background" }],
   divider: [{ num: "string", title: "string" }, { badges: "badges", badgePlacement: BADGE_PLACEMENTS, subtitle: "string", variant: "positiveInteger", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", areas: "areas", background: "background" }],
   spotlight: [{ base: "pageFile", focus: "elementIds" }, { separate: "boolean", margin: "nonNegativeNumber", text: "markup", fontSize: "positiveNumber", speakerNotes: "string", authorNotes: "strings", suppress: "suppress" }],
-  blank: [{}, { backgroundColor: "color", badges: "badges", badgePlacement: BADGE_PLACEMENTS, footer: "boolean", body: "elements", source: "markup", factIds: "referenceIds", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", pageLayout: "string", areas: "areas", background: "background" }],
+  blank: [{}, { backgroundColor: "color", badges: "badges", badgePlacement: BADGE_PLACEMENTS, footer: "boolean", body: "elements", citation: "markup", factIds: "referenceIds", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", pageLayout: "string", areas: "areas", background: "background" }],
 };
 
 export const SPEC_UNIT: Record<string, string> = {
   "deck.theme": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）",
-  "deck.references": "出典 ID → 定義（references_file と同時に書けない）",
-  "deck.facts": "事実 ID → claim・根拠・確認状態（references_file と同時に書けない）",
-  "deck.references_file": "references/v1 の台帳のパス（deck.json 基準。references・facts と同時に書けない）",
-  factIds: "このページの事実 ID（指定した事実だけを点検する。可視出典は自動で増やさない）",
+  "deck.refs": "台帳ファイル（refs/v1）1 つへのパス（deck.json からの相対。台帳の形は kumu-refs スキル）",
+  factIds: "このページが頼る事実 ID（refs の台帳の facts。指定した事実だけを点検する。出典の行は自動で増やさない）",
+  citation: "ページの下に描く出典の行（記法。台帳から自動では描かない）",
   "deck.theme_name": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）",
   "deck.theme_file": "deck.json からのテーマファイルのパス（theme・theme_name と同時に書けない）",
   w: "幅（in）", h: "高さ（in）", x: "frame の左上からの位置（in。frame の中だけ）",
@@ -216,7 +215,7 @@ export type ElementJson = { type: string; [key: string]: any };
 /** 型の名前 → JSON に書く値の TS の型（SPEC_TYPE の各型が check で確かめる形。範囲と並びの長さ・組み合わせは check に任せる）。
  * SPEC_TYPE はこの名前をちょうど持つ（足りない名前・余る名前は tsc が止める） */
 export interface SpecTypes {
-  references: Record<string, Reference>; facts: Record<string, Fact>; referenceIds: string[]; referenceFile: string;
+  referenceIds: string[]; refsPath: string;
   suppress: Suppression[];
   inlineTheme: Record<string, unknown>;
   string: string; markup: string; color: RoleColor; boolean: boolean;
@@ -246,10 +245,8 @@ const ty = <K extends keyof SpecTypes>(name: K, label: string, check: (v: any) =
 
 /** 自己説明的な型名 → 型（止める文の説明・合うか・JSON Schema・早見表の名前・TS の型を 1 か所に持つ） */
 export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]> } = {
-  references: { ...referencesType, brief: "出典定義" },
-  facts: { ...factsType, brief: "事実定義" },
   referenceIds: { ...referenceIds, brief: "事実 ID 配列" },
-  referenceFile: ty("referenceFile", "空でない参照ファイルパス", (v) => typeof v === "string" && !!v.trim(), () => ({ type: "string", minLength: 1 })),
+  refsPath: { ...refsPath, brief: "台帳のパス" },
   suppress: { ...suppressType(SLIDES_RULES), jsonSchema: () => ({ $ref: "#/$defs/suppress" }), brief: '[{"rule", "reason", "match"?}]' },
   string: ty("string", "文字列", (v) => typeof v === "string", () => ({ type: "string" }), { brief: "文字" }),
   stringOrNumber: ty("stringOrNumber", "文字列か数", (v) => typeof v === "string" || _num(v), () => ({ type: ["string", "number"] }), { brief: "文字か数" }),
@@ -364,11 +361,11 @@ export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]
   themeSlot: ty("themeSlot", "{x, y, w}（in）", isDict, () => J_SPOT),
   elementBadge: ty("elementBadge", '"札の文字" または {"text": 札の文字, "backgroundColor": 色}', (v) => typeof v === "string" || isDict(v), () => ({ anyOf: [{ type: "string" }, jsSub(ELEMENT_BADGE, "elementBadge")] })),
   badges: ty("badges", '[{"text": 札の文字, "backgroundColor": 色}, …]（1 つ以上）', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(BADGE, "badge"), minItems: 1 })),
-  themePageLayouts: ty("themePageLayouts", '版面の名前 → {"extends": "page"・"cover"・"divider", "title": {x, y, w}, "body": {x, y, w, h}, "source"・"company"・"speaker": {x, y, w}, "areas": {名前: {x, y, w, h, content: 既定の中身の部品の並び}}}',
+  themePageLayouts: ty("themePageLayouts", '版面の名前 → {"extends": "page"・"cover"・"divider", "title": {x, y, w}, "body": {x, y, w, h}, "citation"・"company"・"speaker": {x, y, w}, "areas": {名前: {x, y, w, h, content: 既定の中身の部品の並び}}}',
     (v) => isDict(v) && Object.values(v).every(isDict),
     () => ({ type: "object", propertyNames: { pattern: "^[a-z0-9-]+$", not: { const: "section" } }, additionalProperties: { type: "object", properties: {
       extends: { enum: ["page", "cover", "divider"], description: "元にする組み込みの版面（組み込みの名前の上書きには書かない）" },
-      title: J_SPOT, body: { type: "object", properties: { x: J_N0, y: J_N0, w: J_POS, h: J_POS }, additionalProperties: false }, source: J_SPOT, company: J_SPOT, speaker: J_SPOT,
+      title: J_SPOT, body: { type: "object", properties: { x: J_N0, y: J_N0, w: J_POS, h: J_POS }, additionalProperties: false }, citation: J_SPOT, company: J_SPOT, speaker: J_SPOT,
       areas: { type: "object", propertyNames: { pattern: "^[a-z0-9-]+$" }, additionalProperties: J_AREA } }, additionalProperties: false },
     description: "名前つきの版面。組み込み（page・cover・divider・image-left・image-right）と同じ名前は上書きし、新しい名前は extends を書く。x は見えている文字の左端、y は文字の枠の上端（in）" })),
   areas: ty("areas", '版面の領域の名前 → 部品の並び（{"image": [{"type": "image", …}]}）', (v) => isDict(v) && Object.values(v).every(list),
@@ -395,7 +392,7 @@ export const specOk = (v: unknown, t: FieldType): boolean => specType(t).check(v
 /** よく書き間違える別の名前 → 書けるキー（その部品にあるものだけ使う） */
 const SYNONYMS: Record<string, string[]> = {
   head: ["title", "name"], title: ["caption"], heading: ["title"], header: ["title"], widths: ["columnRatios", "itemRatios"], align: ["columnAlign"], body: ["text", "code"], content: ["text", "code"], label: ["caption"], url: ["src"], path: ["src"],
-  data: ["items"], values: ["items"], bg: ["backgroundColor"], background: ["backgroundColor"], fill: ["backgroundColor"], fills: ["backgroundColors"], markFill: ["markColor"], color: ["markColor"], border: ["borderColor"],
+  source: ["citation"], references_file: ["refs"], references: ["refs"], facts: ["refs"], data: ["items"], values: ["items"], bg: ["backgroundColor"], background: ["backgroundColor"], fill: ["backgroundColor"], fills: ["backgroundColors"], markFill: ["markColor"], color: ["markColor"], border: ["borderColor"],
 };
 
 /** k に近い書けるキー（@kumu/core/schema の nearKey にスライドの同義語表を渡す）。 */
@@ -403,7 +400,7 @@ export const nearKey = (k: string, keys: string[]): string | undefined => coreNe
 
 /** o（dict）が schema の (要るキー, 書けるキー) と extra に合うか。合わなければ SourceOrigin 付きの KumuError で止める（@kumu/core/schema の validateObject）。 */
 export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o)): asserts o is Obj {
-  if (schema === SPEC_DECK && isDict(o)) { checkThemeSelection(o, loc, origin); checkReferenceSelection(o, origin); }
+  if (schema === SPEC_DECK && isDict(o)) checkThemeSelection(o, loc, origin);
   if (isDict(o)) {
     if (has(schema[1], "badge") && has(o, "badges"))
       throw new KumuError(`${loc}.badges: 部品の札は badge（1 つ。文字列か {text, backgroundColor?}）。ページ右上の複数札はページの badges`, origin && childOrigin(origin, "badges"));
@@ -500,7 +497,6 @@ export function specSchema(extra: Record<string, Schema> = {}): Obj {
     deck: obj("deck", SPEC_DECK, null, false, "deck"), theme: obj("theme", SPEC_THEME, null, false, "theme"), suppress: suppressType(SLIDES_RULES).jsonSchema!() });
   delete defs.deck.properties.type;
   defs.deck.allOf = DECK_THEME_KEYS.flatMap((a, i) => DECK_THEME_KEYS.slice(i + 1).map((b) => ({ not: { required: [a, b] } })));
-  defs.deck.allOf.push(...["references", "facts"].map((k) => ({ not: { required: [k, "references_file"] } })));
   delete defs.theme.properties.type;
   defs.themeInline = { ...defs.theme, properties: Object.fromEntries(Object.entries(defs.theme.properties).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k))) };
   const root = (ref: string, k8s: string): Obj => ({ allOf: [{ $ref: `#/$defs/${ref}` }], properties: { kind: { const: k8s } }, required: ["apiVersion", "kind"] });

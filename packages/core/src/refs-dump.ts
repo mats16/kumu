@@ -1,13 +1,12 @@
-// 出典の照合に使う Markdown（kumu refs-dump）。台帳と書いたページの JSON を並べるだけで、中身が出典と合うかは判定しない。
+// 出典の照合に使う Markdown（kumu refs-dump）。台帳と、書いたページ（Docs は節）を並べるだけで、中身が出典と合うかは判定しない。
 import { KumuError } from "./errors.ts";
 import { canonJson } from "./json.ts";
 import { factIssues } from "./reference-lint.ts";
 import type { SourceOrigin } from "./origin.ts";
 import type { Fact, Reference, ReferenceScope } from "./references.ts";
 
-type Json = Record<string, unknown>;
-/** factIds は組むときと同じ検証（resolveReferences）を通した ID。spotlight は自分の JSON と、factIds を持つ元のページ（base）を持つ */
-export type RefsDumpPage = { page: number; file: string; json: Json; base?: { file: string; json: Json }; factIds: string[] };
+/** 資料の 1 単位（Slides はページ、Docs は節）。name は p3・§2 のような短い名前、parts は並べる本文（lang は囲みの言語）。factIds は組むときと同じ検証を通した ID */
+export type RefsDumpUnit = { name: string; title: string; parts: { label?: string; lang: string; text: string }[]; factIds: string[] };
 export const escapeInline = (text: string) => text.replace(/[\\*`_[\]<>()~&]/gu, "\\$&");
 export const list = (xs: string[]) => xs.length ? xs.map(escapeInline).join("・") : "なし";
 // スキーム付きの場所は CommonMark の autolink にし、照合する人がそのまま開けるように \ でエスケープしない
@@ -19,50 +18,52 @@ export function sourceText(r: Reference): { head: string; keys: string[] } {
   const keys = (["location", "category", "public", "checkedAt", "updatedAt"] as const).filter((k) => r[k] !== undefined && !(k === "location" && uri)).map((k) => `${k}: ${escapeInline(String(r[k]))}`);
   return { head: `${escapeInline(r.title)}${uri ? ` <${HTTP_LOC.test(uri) ? new URL(uri).href : uri}>` : ""}`, keys };
 }
-const fenced = (text: string) => { const f = "`".repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length + 1))); return `${f}json\n${text}\n${f}`; };
+/** 事実の basis.quotes を出典ごとに 1 行ずつ（照合する人が出典を開く前に claim と見比べる） */
+export const quoteLines = (f: Fact, indent = "  ") => Object.entries(f.basis?.quotes ?? {}).map(([sid, q]) => `${indent}- ${escapeInline(sid)} の原文: ${escapeInline(JSON.stringify(q))}`);
+const fenced = (text: string, lang: string) => { const f = "`".repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length + 1))); return `${f}${lang}\n${text}\n${f}`; };
 
-/** ledgers はデッキごとの台帳（入れ子も、ページのない親も） */
-export function refsDump(input: RefsDumpPage[], o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; pages?: readonly number[] }): string {
+/** ledgers は資料が読む台帳（入れ子のデッキはそれぞれの台帳）。units が null なら台帳だけのダンプ（ページの欄を出さない）。
+ *  filtered は units を --pages で絞ったか（絞ったら、そこから届く事実と出典だけを出す） */
+export function refsDump(units: RefsDumpUnit[] | null, o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; filtered?: boolean; unit?: "ページ" | "節" }): string {
   // shortcut: 入れ子のデッキの台帳を ID で 1 つにまとめるので、同じ ID を別の定義にしたデッキは出せない. 別々の台帳を並べたい使い方が出たら台帳ごとに分ける
-  const merged: Required<ReferenceScope> = { references: {}, facts: {} };
-  for (const { scope, origin } of o.ledgers) for (const kind of ["references", "facts"] as const)
+  const merged: Required<ReferenceScope> = { sources: {}, facts: {} };
+  for (const { scope, origin } of o.ledgers) for (const kind of ["sources", "facts"] as const)
     for (const [id, v] of Object.entries(scope[kind] ?? {})) {
-      if (Object.hasOwn(merged[kind], id) && canonJson(merged[kind][id]) !== canonJson(v)) throw new KumuError(`入れ子のデッキで ${kind} の ID「${id}」が別の定義になっている。同じ references_file を使うか、ID を分ける`, origin);
+      if (Object.hasOwn(merged[kind], id) && canonJson(merged[kind][id]) !== canonJson(v)) throw new KumuError(`入れ子のデッキで ${kind} の ID「${id}」が別の定義になっている。同じ refs を指すか、kumu refs-merge で 1 つの台帳にまとめる`, origin);
       (merged[kind] as Record<string, Reference | Fact>)[id] = v;
     }
-  const pages = input.filter((p) => !o.pages || o.pages.includes(p.page));
-  const factIds = Object.keys(merged.facts).filter((id) => !o.pages || pages.some((p) => p.factIds.includes(id)));
+  const unit = o.unit ?? "ページ", shown = units ?? [];
+  const factIds = Object.keys(merged.facts).filter((id) => !o.filtered || shown.some((p) => p.factIds.includes(id)));
   const cites = (f: string, id: string) => !!merged.facts[f]!.basis?.refs.includes(id);
-  const relies = (p: (typeof pages)[number], id: string) => p.factIds.some((f) => cites(f, id));
-  const refIds = Object.keys(merged.references).filter((id) => !o.pages || factIds.some((f) => cites(f, id)));
-  const pageList = (ps: typeof pages) => list(ps.map((p) => `p${p.page}`));
+  const relies = (p: RefsDumpUnit, id: string) => p.factIds.some((f) => cites(f, id));
+  const refIds = Object.keys(merged.sources).filter((id) => !o.filtered || factIds.some((f) => cites(f, id)));
+  const unitList = (ps: RefsDumpUnit[]) => units ? `・${unit}: ${list(ps.map((p) => p.name))}` : "";
   const stale = new Set<string>();
-  const factLines = factIds.map((id) => {
+  const factLines = factIds.flatMap((id) => {
     const f = merged.facts[id]!, issues = factIssues(merged, id, o.today);
     issues.stale.forEach((s) => stale.add(s));
-    const rules = issues.rules.map((r) => r === "stale-source" ? `ref/${r}（${list(issues.stale)}）` : `ref/${r}`);
-    return `- ${escapeInline(id)} ${escapeInline(JSON.stringify(f.claim))} — category: ${f.category}・status: ${f.status ?? "unverified"}・basis: ${list(f.basis?.refs ?? [])}${note("basis.note", f.basis?.note)}・pages: ${pageList(pages.filter((p) => p.factIds.includes(id)))}${rules.length ? `・lint: ${rules.join("・")}` : ""}`;
+    const rules = issues.rules.map((r) => r === "stale-source" ? `ref/${r}（${list(issues.stale)}）` : r === "unverified-fact" && issues.reread.length ? `ref/${r}（${list(issues.reread)} を読み直した後）` : `ref/${r}`);
+    return [`- ${escapeInline(id)} ${escapeInline(JSON.stringify(f.claim))} — category: ${f.category}・verifiedAt: ${f.verifiedAt ?? "なし"}・basis: ${list(f.basis?.refs ?? [])}${note("basis.note", f.basis?.note)}${unitList(shown.filter((p) => p.factIds.includes(id)))}${rules.length ? `・lint: ${rules.join("・")}` : ""}`, ...quoteLines(f)];
   });
   const refLines = refIds.map((id) => {
-    const r = merged.references[id]!, { head, keys } = sourceText(r);
-    return `- ${escapeInline(id)} ${head} — ${[...keys, `facts: ${list(factIds.filter((f) => cites(f, id)))}`, `pages: ${pageList(pages.filter((p) => relies(p, id)))}`].join("・")}${note("note", r.note)}${stale.has(id) ? "・lint: ref/stale-source" : ""}`;
+    const r = merged.sources[id]!, { head, keys } = sourceText(r);
+    return `- ${escapeInline(id)} ${head} — ${[...keys, `facts: ${list(factIds.filter((f) => cites(f, id)))}`].join("・")}${unitList(shown.filter((p) => relies(p, id)))}${note("note", r.note)}${stale.has(id) ? "・lint: ref/stale-source" : ""}`;
   });
+  const what = units ? `台帳と${unit}を並べるだけで、出典が事実を裏づけるか、${unit}が事実と同じことを言っているかは判定していない。facts の${unit}はその事実を紐付けた${unit}、sources の${unit}はその出典を basis.refs に持つ事実の${unit}（出典の行に何と書いたかは見ていない）。` : "台帳だけを並べる。出典が事実を裏づけるかは判定していない。";
   return [
     `# 出典と事実: ${escapeInline(o.file)}${o.today ? `（${o.today}）` : ""}`,
     "",
-    "kumu は台帳とページを並べるだけで、出典が事実を裏づけるか、ページが事実と同じことを言っているかは判定していない。facts の pages はその事実を factIds に書いたページ、references の pages はその出典を basis.refs に持つ事実のページ（画面の出典行に何と書いたかは見ていない）。lint は事実と出典だけで決まる規則。",
+    `kumu は${what}原文は basis.quotes を写したもので、出典にあるかは出典を開いて確かめる。lint は事実と出典だけで決まる規則。`,
     "",
     "## 事実（facts）",
     "",
     ...(factLines.length ? factLines : ["なし"]),
     "",
-    "## 出典（references）",
+    "## 出典（sources）",
     "",
     ...(refLines.length ? refLines : ["なし"]),
-    "",
-    "## ページ（書いた JSON。apiVersion・kind は除く）",
-    ...pages.flatMap((p) => ["", `### p${p.page}（${escapeInline(p.file)}${p.base ? "・spotlight" : ""}）`, "", fenced(JSON.stringify(p.json, null, 2)),
-      ...(p.base ? ["", `覆う前の元のページ（${escapeInline(p.base.file)}。factIds と source はこちら）:`, "", fenced(JSON.stringify(p.base.json, null, 2))] : [])]),
+    ...(units ? ["", `## ${unit}（書いた本文）`, ...shown.flatMap((p) => ["", `### ${escapeInline(p.name)}（${escapeInline(p.title)}）`,
+      ...p.parts.flatMap((x) => [...(x.label ? ["", escapeInline(x.label)] : []), "", fenced(x.text, x.lang)])])] : []),
     "",
   ].join("\n");
 }

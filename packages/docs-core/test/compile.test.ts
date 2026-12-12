@@ -1,11 +1,19 @@
 import { expect, test } from "bun:test";
 import { memoryFs, trackingFs } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
-import { compileDocument } from "../src/compile-document.ts";
+import { compileDocument, compileDocumentWithManifest } from "../src/compile-document.ts";
 import { defaultTheme } from "../src/theme.ts";
 import { documentBrief, documentSchema } from "../src/schema.ts";
 
 const manifest = (extra = {}) => JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["one.md", "sub/two.md"], ...extra });
+test("書き出し先は本文と同じ doc.json から読み、文書のメタ情報に含めない", () => {
+  const remote = { google: { fileId: "original" } };
+  const fs = memoryFs({ "doc.json": manifest({ remote }), "one.md": "本文", "sub/two.md": "続き" });
+  const loaded = compileDocumentWithManifest("doc.json", { fs });
+  expect(loaded.manifest.remote).toEqual(remote);
+  expect(loaded.document.meta).not.toHaveProperty("remote");
+});
+
 test("ファイル境界で段落・図表の題を閉じ、図表番号は続けて画像を原稿から解く", () => {
   const fs = memoryFs({ "doc.json": manifest({ cover: { lines: ["題"], logo: "logo.png" } }), "logo.png": "", "one.md": "段落\n\n![一](img.png)\n\n表: 浮く題\n", "img.png": "", "sub/two.md": "|a|b|\n|---|---|\n\n![二](img.png)\n", "sub/img.png": "" });
   const d = compileDocument("doc.json", { fs });

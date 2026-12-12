@@ -4,16 +4,18 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { checkIcons, pagesOf, pickPages } from "@kumu/slides-google/google/build";
-import { pageKey } from "@kumu/slides-google/google/notes";
+import { checkIcons } from "@kumu/slides-google/google/icons";
+import { indexPageRequests, pageKey } from "@kumu/slides-google/presentation/page-identity";
+import { pickPages } from "@kumu/slides-google/presentation/page-selection";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
-import { deckPages, main as slidesMain } from "../src/slides.ts";
+import { readDeckPages } from "../src/slide-pages.ts";
 import { main as kumu } from "../src/cli.ts";
-import { renderIcon } from "@kumu/slides-core/icons";
-import { loadDeck } from "@kumu/slides-google/engine";
-import { readTheme, themePages } from "@kumu/slides-core/theme";
-import { themeDiff } from "@kumu/slides-google/google/theme";
-const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
+import { main as slidesMain } from "../src/slides.ts";
+import { rejectReactIcon } from "@kumu/elements/icons";
+import { loadDeck } from "@kumu/slides-google/prepare-deck";
+import { readTheme } from "@kumu/elements/theme";
+import { themePages } from "@kumu/slides-core/theme";
+const BUILTIN_THEMES = join(import.meta.dir, "../../elements/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const PAGE = join(ROOT, "fixtures/samples/list.json"); // Iconify のアイコンを使うページ
@@ -54,6 +56,17 @@ function mockPlan(file: string, snapshot: object) {
 }
 
 const remote = { google: { fileId: "pid" } };
+
+test.each(["plan", "apply"])("%s は Google の応答待ちに書き出し先が変わったら更新前に止める", async (command) => {
+  const file = join(dir, "retarget.json");
+  const deck = { apiVersion: "slides/v1", kind: "deck", name: "書き出し先の変更", pages: [PAGE], remote };
+  writeFileSync(file, JSON.stringify(deck));
+  const api = mockPlan(file, { get slides() {
+    writeFileSync(file, JSON.stringify({ ...deck, remote: { google: { fileId: "other" } } }));
+    return [];
+  } });
+  await expect(main([command, file, "--copyright", "© Example"], api.client)).rejects.toThrow("remote.google.fileId が Google の応答待ちに変わった");
+});
 
 test("plan は Google の応答待ちにページが入れ替わっても組んだページのファイルと題を出す", async () => {
   const file = join(dir, "swap.json");
@@ -145,9 +158,9 @@ test("元のページを番号で選ぶ plan は、それを base にした spot
   writeBase("前の本文");
   write(spot, { type: "spotlight", base, focus: ["b"] });
   write(other, { title: "無関係なページ" });
-  expect(deckPages(file).map((page) => page.file)).toEqual(["base.json", "spot.json", "other.json"]);
+  expect(readDeckPages(file).rows.map((r) => r.json.file)).toEqual(["base.json", "spot.json", "other.json"]);
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
-  const [, hashes] = pagesOf(old.deck, old.requests);
+  const { hashes } = indexPageRequests(old.deck, old.requests);
   const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
   const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
   const plan = mockPlan(file, snapshot);
@@ -158,6 +171,7 @@ test("元のページを番号で選ぶ plan は、それを base にした spot
   expect(await plan("1")).toMatchObject({ rebuild: [1, 2], frozen: [3] });
   expect(await plan("2")).toMatchObject({ rebuild: [2], frozen: [1, 3], selected: [{ page: 2, file: "spot.json" }] });
   expect((await plan("2")).selected[0].spotlightOf).toBeUndefined();
+  expect(pickPages([2, 1, 1], old.deck).selected).toEqual([{ page: 1 }, { page: 2 }]);
   await expect(plan("4")).rejects.toThrow("--pages 4: デッキは 3 ページ（1〜3 の番号で書く）");
   writeDeck([spot, other]);
   expect(await plan("1")).toMatchObject({ rebuild: [1], frozen: [2] }); // 元のページを並べないなら、spotlight のページを番号で選ぶ
@@ -174,7 +188,7 @@ test.each(["page", "element"])("%s のベースと同じ名前の別のファイ
   write(other, { title: "無関係な base.json" });
   for (const f of [spot, sibling]) write(f, { type: "spotlight", base, focus: ["b"] });
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
-  const [, hashes] = pagesOf(old.deck, old.requests);
+  const { hashes } = indexPageRequests(old.deck, old.requests);
   const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
   const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
   const plan = mockPlan(file, snapshot);
@@ -198,7 +212,7 @@ test.each(["page", "element"])("%s の symlink/.. のベースは、OS が読ん
   write(spot, { type: "spotlight", base: raw, focus: ["b"] });
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
   expect(old.deck.pageBases[old.deck.slides[1]!]).toBe(raw);
-  const [, hashes] = pagesOf(old.deck, old.requests);
+  const { hashes } = indexPageRequests(old.deck, old.requests);
   const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
   const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] })) };
   const plan = mockPlan(file, snapshot);
@@ -260,7 +274,7 @@ test("plan・apply は残すページのアイコンを確かめず、new は作
   page(first, "前", "tabler:database");
   page(second, "残すページ", "tabler:circle-check");
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
-  const [, hashes] = pagesOf(old.deck, old.requests);
+  const { hashes } = indexPageRequests(old.deck, old.requests);
   const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
   const snapshot = { ...old.pages, slides: old.deck.slides.map((sid) => ({ objectId: `${sid}k${pageKey(names[sid]!)}h${hashes[sid]}`, pageElements: [] as Record<string, any>[] })) };
   page(first, "直したページ", "tabler:database");
@@ -390,10 +404,10 @@ test("new: 作る前に確認できなかったアイコンは同じ実行では
 });
 
 test("react-icons の名前: 理由と Iconify の名前の候補を返して止める", () => {
-  expect(() => renderIcon("TbDatabase", "000000")).toThrow('react-icons のアイコン（TbDatabase）は組めない。Iconify の名前（"tabler:database"）に書き換え、https://icon-sets.iconify.design/ で同じ図柄か確かめる');
-  expect(() => renderIcon("TbSquareNumber1", "000000")).toThrow('"tabler:square-number-1"');
-  expect(() => renderIcon("SiGooglecloud", "000000")).toThrow('"simple-icons:googlecloud"');
-  expect(() => renderIcon("FaBeer", "000000")).toThrow('Iconify の名前（"tabler:database" など）');
+  expect(() => rejectReactIcon("TbDatabase")).toThrow('react-icons のアイコン（TbDatabase）は組めない。Iconify の名前（"tabler:database"）に書き換え、https://icon-sets.iconify.design/ で同じ図柄か確かめる');
+  expect(() => rejectReactIcon("TbSquareNumber1")).toThrow('"tabler:square-number-1"');
+  expect(() => rejectReactIcon("SiGooglecloud")).toThrow('"simple-icons:googlecloud"');
+  expect(() => rejectReactIcon("FaBeer")).toThrow('Iconify の名前（"tabler:database" など）');
 });
 
 test("テーマのファイル: spec と同じ形の確かめ（v2 の色の名前を読んだあと）で止める", () => {

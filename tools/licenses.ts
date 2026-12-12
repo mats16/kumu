@@ -96,7 +96,7 @@ export function writeLicenses(output: string, binary = false): Map<string, strin
     notices.set(`${p.name}@${p.version}`, book.entries("##", [{ title: `${p.name}@${p.version}（${expr}）`, texts }]) + (supplement && !plain ? `\n${supplement.text}\n` : ""));
     for (const d of deps(p)) walk(d, at);
   }
-  for (const pkg of ["cli", "canvas-core", "slides-core", "slides-render", "slides-google", "docs-core", "docs-google", "google", "core"]) for (const d of deps(JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8")))) walk(d, join(root, "packages", pkg));
+  for (const pkg of ["cli", "elements", "canvas-core", "slides-core", "render", "slides-google", "docs-core", "docs-google", "google", "core"]) for (const d of deps(JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8")))) walk(d, join(root, "packages", pkg));
   const result = new Map<string, string>();
   if (binary) {
     const version = readFileSync(join(root, ".bun-version"), "utf8").trim();

@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compileCanvas, canvasSchema } from "../src/compile-canvas.ts";
-import { defineComposer } from "@kumu/slides-core/composer";
-import type { SceneNode } from "@kumu/core/scene";
+import { defineComposer } from "@kumu/elements/composer";
+import type { CanvasGraphic } from "@kumu/core/canvas";
 import { matchFx } from "../../../tools/fixtures.ts";
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "../../../fixtures/canvas", name + ".json"), "utf8"));
 const basic = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "配置", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
@@ -27,6 +27,8 @@ test.each([
   { change: (v: any) => delete v.edges[0].id, error: "id" },
   { change: (v: any) => v.edges[0].to = "missing", error: "つなぎ先" },
   { change: (v: any) => v.nodes[0].group = "missing", error: "グループ" },
+  { change: (v: any) => v.nodes[0].badge = "", error: "badge" },
+  { change: (v: any) => v.nodes[0].text = "[参照](#p12)", error: "ページへのリンク" },
   { change: (v: any) => v.nodes[0].borderColour = "ACCENT", error: "borderColor" },
   { change: (v: any) => v.nodes[0] = { id: "a", type: "row", items: [{ type: "card", title: "文字" }] }, error: "card・stat・code" },
   { change: (v: any) => v.nodes[0] = { id: "a", type: "html", html: "<p>文字</p>" }, error: "部品" },
@@ -91,6 +93,16 @@ test("描き足し・接続の変更・削除・再グループ化による移�
   }
 });
 
+test("code の改行が LF・CRLF・CR のいずれでも行の高さと強調範囲が一致する", async () => {
+  const compile = async (code: string) => (await compileCanvas({
+    ...basic(), nodes: [{ id: "a", type: "code", code, highlightLines: [1] }], edges: [],
+  })).canvas;
+  const lf = await compile("a\nb");
+  expect(lf).not.toBeNull();
+  expect(await compile("a\r\nb")).toEqual(lf);
+  expect(await compile("a\rb")).toEqual(lf);
+});
+
 test("code.json の id・色・部品のような値を Canvas の構造として解釈しない", async () => {
   const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "code", json: { id: "a", type: "row", valign: "middle", color: "自由な値" } }], edges: [] });
   expect(r.canvas).not.toBeNull();
@@ -115,8 +127,8 @@ test("card は幅を書かなければ文字に合わせ、長い文は 3 in で
 
 test("card の文字幅は箇条書きの字下げも含め、短い単語を折り返さない", async () => {
   const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "card", text: "- Hello" }], edges: [] });
-  const texts: Extract<SceneNode<"resolved">, { kind: "text" }>[] = [];
-  const walk = (n: SceneNode<"resolved">): void => { if (n.kind === "group") n.children.forEach(walk); else if (n.kind === "text") texts.push(n); };
+  const texts: Extract<CanvasGraphic, { kind: "text" }>[] = [];
+  const walk = (n: CanvasGraphic): void => { if (n.kind === "group") n.children.forEach(walk); else if (n.kind === "text") texts.push(n); };
   result.canvas!.nodes[0]!.nodes.forEach(walk);
   expect(texts.flatMap((n) => n.lines)).toHaveLength(1);
 });
@@ -135,9 +147,18 @@ test("Canvas の角丸は既定で 0.15 inch、テーマの明示値を優先す
   const v = { ...basic(), nodes: [{ id: "a", type: "card", title: "角丸" }], edges: [] };
   const radius = async (input: typeof v | Record<string, unknown>) => {
     const c = (await compileCanvas(input)).canvas!;
-    const radii = (ns: readonly SceneNode[]): number[] => ns.flatMap((n) => n.kind === "group" ? radii(n.children) : n.kind === "shape" && n.cornerRadius !== undefined ? [n.cornerRadius] : []);
+    const radii = (ns: readonly CanvasGraphic[]): number[] => ns.flatMap((n) => n.kind === "group" ? radii(n.children) : n.kind === "shape" && n.cornerRadius !== undefined ? [n.cornerRadius] : []);
     return radii(c.nodes[0]!.nodes)[0];
   };
+  const gantt = { id: "a", type: "gantt", periods: ["A"], rows: [{ name: "X", bars: [{ from: 1, to: 1 }] }] };
+  for (const cornerRadius of [0, .1]) {
+    expect(await radius({ ...v, nodes: [gantt], theme: { cornerRadius } })).toBeCloseTo(cornerRadius * 72);
+  }
+  expect(await radius({ ...v, nodes: [{ ...gantt, shape: "rectangle" }] })).toBe(0);
+  const tall = { ...v, nodes: [{ id: "a", type: "card", title: "A", h: 3, shape: "pill" }] };
+  const card = (await compileCanvas(tall)).canvas!.nodes[0]!;
+  expect(card.rect.w).toBeLessThan(card.rect.h);
+  expect(await radius(tall)).toBeCloseTo(card.rect.w / 2);
   expect(await radius(v)).toBeCloseTo(10.8);
   expect(await radius({ ...v, theme: { cornerRadius: 0.2 } })).toBeCloseTo(14.4);
 });
@@ -291,4 +312,131 @@ test("120 枚と 21 本のグループ間接続を持つ図をライブ更新の
   expect(result.canvas).not.toBeNull();
   // 以前は約 6 秒。通常は 0.1 秒程度なので、低速な CI にも余裕を残す。
   expect(performance.now() - start).toBeLessThan(2000);
+});
+
+test("composer の row は比率・固定幅・矢印を反映し、入りきらない列を拒否する", async () => {
+  const row = async (first: number | undefined, itemRatios?: number[]) => {
+    const composer = defineComposer({ name: "pair", components: { pair: { schema: { required: {} }, expand: () => ({
+      type: "row", arrows: true, gap: .25, ...(itemRatios && { itemRatios }),
+      items: [{ type: "tag", text: "A", ...(first && { w: first }) }, { type: "tag", text: "B" }],
+    }) } } });
+    return compileCanvas({ ...basic(), nodes: [{ id: "a", type: "pair" }], edges: [] }, { composer });
+  };
+  const nodes = (await row(undefined, [1, 2])).canvas!.nodes[0]!.nodes;
+  expect(nodes.filter((n) => n.kind === "line")).toHaveLength(3);
+  expect(nodes.filter((n) => n.kind === "group").map((n) => n.transform[4])).toEqual([0, 84]);
+  expect((await row(2)).canvas!.nodes[0]!.nodes.at(-1)).toMatchObject({ transform: [1, 0, 0, 1, 162, 0] });
+  expect((await row(3)).diagnostics[0]!.message).toContain("幅");
+  expect((await row(undefined, [1])).diagnostics[0]!.message).toContain("itemRatios");
+});
+
+test("印や文字が入らない箱を描く前に幅の直し方を返す", async () => {
+  for (const node of [{ type: "card", icon: "tabler:database", title: "A", w: .5 }, { type: "card", title: "例", w: .4 }, { type: "stat", value: "1", w: .4 }]) {
+    const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", ...node }], edges: [] });
+    expect(result.canvas).toBeNull();
+    expect(result.diagnostics[0]!.message).toContain("w を広げる");
+  }
+});
+
+test("Canvas のスキーマに箱の既定値と棒の範囲表示を載せる", () => {
+  const defs = canvasSchema().$defs as Record<string, any>;
+  expect(JSON.stringify(defs)).not.toContain("#p12");
+  expect(defs.themeInline.properties.cornerRadius.description).toContain("0.15");
+  expect(defs.canvas_el_card.properties.text.description).toContain("https://");
+  expect(defs.canvas_el_card.properties.fontSize.description).toContain("14");
+  expect(defs.canvas_el_table.properties.headerColumn.description).toContain("false");
+  expect(defs.canvas_el_bars.properties.ticks.description).toContain("範囲");
+  expect(defs.canvas_el_card.properties).not.toHaveProperty("x");
+});
+
+test("長い番号は印を広げて 1 行に収め、カードより長ければ診断する", async () => {
+  const card = (num: string) => compileCanvas({ ...basic(), nodes: [{ id: "a", type: "card", num }], edges: [] });
+  for (const num of ["2026", "001-002-003-004"]) {
+    const item = (await card(num)).canvas!.nodes[0]!;
+    const label = item.nodes.find((n) => n.kind === "text")!;
+    expect(label.lines).toHaveLength(1);
+    expect(label.rect.y).toBeGreaterThanOrEqual(0);
+    expect(label.rect.x + label.rect.w).toBeLessThanOrEqual(item.rect.w);
+  }
+  expect((await card("0123456789".repeat(5))).diagnostics[0]!.message).toContain("num");
+});
+
+test("横棒・縦棒・表は h の余白を中身に配分する", async () => {
+  const chart = (horizontal: boolean) => ({ type: "bars", horizontal, items: [{ name: "A", value: 1 }] });
+  for (const node of [chart(true), chart(false), { type: "table", rows: [["項目"], ["値"]] }]) {
+    const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", ...node, h: 4 }], edges: [] });
+    const item = result.canvas!.nodes[0]!;
+    expect(item.rect.h).toBeCloseTo(288);
+    expect(item.nodes.some((n) => "rect" in n && n.rect.h > 200)).toBe(true);
+  }
+});
+
+test("composer の text は枠の線種・太さ・上下位置と段落間隔を保つ", async () => {
+  const composer = defineComposer({ name: "label", components: { label: { schema: { required: {} }, expand: () => ({
+    type: "text", text: "A\nB", borderColor: "ACCENT", borderWidth: 2, dash: true, h: 2, valign: "bottom", paragraphSpacing: 8,
+  }) } } });
+  const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "label" }], edges: [] }, { composer });
+  const [frame, label] = result.canvas!.nodes[0]!.nodes;
+  expect(frame).toMatchObject({ kind: "shape", strokeWidth: 2, dashed: true, stroke: expect.any(String) });
+  if (label?.kind !== "text") throw new Error("文字がない");
+  expect(label.rect.y + label.rect.h).toBeCloseTo(144);
+  expect(label.lines[1]!.baseline - label.lines[0]!.baseline).toBeCloseTo(14 * 1.35 + 8);
+});
+
+test("角丸のカードの装飾帯は省き、棒の強調色と折れ線の印を箱に収める", async () => {
+  const result = await compileCanvas({ ...basic(), nodes: [
+    { id: "a", type: "card", title: "A", shape: "pill", accentBar: { side: "left", color: "ACCENT" } },
+    { id: "b", type: "bars", items: [{ name: "A", value: 1, highlight: true }, { name: "B", value: 2 }], lineChart: { values: [1, 2] } },
+    { id: "c", type: "gantt", periods: ["A", "B"], rows: [{ name: "X", marks: [{ at: 3, text: "完了" }] }] },
+  ], edges: [] });
+  expect(result.diagnostics.some((d) => d.message.includes("accentBar"))).toBe(true);
+  const [card, bars, gantt] = result.canvas!.nodes;
+  expect(card!.nodes.filter((n) => n.kind === "shape")).toHaveLength(1);
+  const shapes = bars!.nodes.filter((n) => n.kind === "shape");
+  expect(shapes[0]!.fill).not.toBe(shapes[2]!.fill);
+  for (const n of shapes) expect(n.rect.y).toBeGreaterThanOrEqual(0);
+  for (const n of gantt!.nodes) if (n.kind === "shape") expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(gantt!.rect.w);
+});
+
+test.each(["text", "tag"] as const)("composer の %s は背景から本文色と強調色を決める", async (type) => {
+  const draw = (override: boolean) => {
+    const composer = defineComposer({ name: "label", components: { label: { schema: { required: {} }, expand: () => ({
+      type, text: "A <mark>B</mark>", backgroundColor: "ACCENT", ...(override && { color: "TEXT" as const }),
+    }) } } });
+    return compileCanvas({ ...basic(), nodes: [{ id: "a", type: "label" }], edges: [] }, { composer });
+  };
+  const label = (await draw(false)).canvas!.nodes[0]!.nodes.find((n) => n.kind === "text")!;
+  expect(label.lines[0]!.pieces.every((p) => p.color === "FFFFFF")).toBe(true);
+  expect((await draw(true)).diagnostics[0]!.message).toContain("color を外し");
+});
+
+test("ガントの予定バーは濃い地の強調色を使う", async () => {
+  const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "gantt", periods: ["A"],
+    rows: [{ name: "X", bars: [{ from: 1, to: 1, text: "<mark>Y</mark>" }] }] }], edges: [] });
+  const label = result.canvas!.nodes[0]!.nodes.at(-1);
+  expect(label).toMatchObject({ kind: "text", lines: [{ pieces: [{ text: "Y", color: "FF5F46", bold: true }] }] });
+});
+
+test("Canvas の全ノードで幅は正の数だけを受け付ける", async () => {
+  const defs = canvasSchema().$defs as Record<string, any>;
+  const kinds = Object.keys(defs).filter((k) => k.startsWith("canvas_el_"));
+  expect(kinds).toHaveLength(7);
+  for (const key of kinds) expect(defs[key].properties.w).toMatchObject({ type: "number", exclusiveMinimum: 0 });
+  const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", type: "card", title: "A", w: "fit" }], edges: [] });
+  expect(result.canvas).toBeNull();
+  expect(result.diagnostics[0]!.origin?.pointer).toBe("/nodes/0/w");
+});
+
+test("中央揃えのカードは印の幅を確保して本文の上に置く", async () => {
+  for (const mark of [{ num: "2026" }, { icon: "tabler:database" }, { image: "https://example.com/a.png" }]) {
+    const nodes = [{ id: "a", type: "card", title: "A", align: "center", ...mark }];
+    const card = (await compileCanvas({ ...basic(), nodes, edges: [] })).canvas!.nodes[0]!;
+    const [, title, symbol] = card.nodes;
+    if (title?.kind !== "text" || !symbol || !("rect" in symbol)) throw new Error("本文か印がない");
+    expect(symbol.rect.x * 2 + symbol.rect.w).toBeCloseTo(card.rect.w);
+    expect(symbol.rect.x).toBeGreaterThanOrEqual(12);
+    expect(title.rect.y).toBeGreaterThan(symbol.rect.y + symbol.rect.h);
+    expect(title.rect.x * 2 + title.rect.w).toBeCloseTo(card.rect.w);
+    expect(card.rect.h).toBeCloseTo(title.rect.y + title.rect.h + 12);
+  }
 });

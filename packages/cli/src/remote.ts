@@ -3,27 +3,13 @@ import { readFileSync, realpathSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
 import { writeFileAtomic } from "@kumu/core/home";
 import { fileId, remoteType, type Remote } from "@kumu/core/remote";
-
-/** 既存 JSON ファイルのインデントと末尾改行を検出する。 */
-function detectFormat(raw: string): { indent: string | number; trailingNewline: boolean } {
-  const trailingNewline = raw.endsWith("\n");
-  for (const line of raw.split(/\r?\n/)) {
-    const m = /^(\t+| +)\S/.exec(line);
-    if (m) return { indent: m[1]!.startsWith("\t") ? "\t" : m[1]!.length, trailingNewline };
-  }
-  return { indent: 2, trailingNewline: true };
-}
-
-export function formatJsonLike(value: unknown, raw: string): string {
-  const { indent, trailingNewline } = detectFormat(raw);
-  return JSON.stringify(value, null, indent) + (trailingNewline ? "\n" : "");
-}
+import { formatJsonLike } from "./source-file.ts";
 
 const isDict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const manual = (id: string) => `"remote": {"google": {"fileId": "${id}"}}`;
 
 /** 読んだ JSON の remote。形が合わなければ、組む前に直し方を付けて止める（ほかのキーは読み込みのときに確かめる）。 */
-function remoteOf(file: string, data: unknown): Remote | undefined {
+export function remoteOf(file: string, data: unknown): Remote | undefined {
   if (!isDict(data)) throw new KumuError(`${file}: JSON のオブジェクトで書く`, { file, pointer: "" });
   if (Object.hasOwn(data, "publish")) throw new KumuError(`${file}: 知らないキー publish。書き出し先は remote.google.fileId に書く`, { file, pointer: "/publish" });
   const v = data.remote;

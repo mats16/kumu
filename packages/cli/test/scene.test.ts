@@ -11,18 +11,18 @@ import { promisify } from "node:util";
 import { readFont, type Metrics } from "@kumu/core/font";
 import { subsetTables, toSfnt } from "@kumu/core/subset";
 import { main } from "../src/slides.ts";
-import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
+import { loadDeck, breakLines } from "@kumu/slides-google/prepare-deck";
 import { GoogleClient } from "@kumu/google";
-import { inspect } from "@kumu/slides-google/google/pages";
-import { deckFonts, iconCacheFile, imageResolver, sceneImageRefs, toHtml } from "@kumu/slides-render/html";
+import { inspect } from "@kumu/slides-google/google/inspect";
+import { sceneFonts, iconCacheFile, imageResolver, sceneImageRefs, toHtml } from "@kumu/render/html";
 import { htmlLoaded, htmlSlides } from "@kumu/slides-google/html-deck";
-import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "@kumu/slides-render/raster";
-import { breakLines } from "@kumu/slides-google/engine";
+import { checkFonts, fetchFonts, fontMetrics, rasterPixels, renderImages, type FontFile } from "@kumu/render/raster";
 
 import { Faces as SceneFaces, resolveTextLayout, type SceneDeck } from "@kumu/core/scene";
-import { fromGooglePresentation, type Presentation } from "@kumu/slides-google/google/decode";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { loadTheme, themePages } from "@kumu/slides-core/theme";
+import { fromGooglePresentation } from "@kumu/slides-google/presentation/decode";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { loadTheme } from "@kumu/elements/theme";
+import { themePages } from "@kumu/slides-core/theme";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -33,7 +33,6 @@ const box = (id: string, w: number, text: object, more: object = {}) => ({ objec
 /** SVG の行（engine が幅を書いた text）の文字 */
 const svgLines = (svg: string): string[] => [...svg.matchAll(/<text [^>]*data-kumu-w[^>]*>([^]*?)<\/text>/g)]
   .map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))));
-
 
 let fonts: FontFile[] = [];
 try {
@@ -47,15 +46,15 @@ test.skipIf(!fonts.length)("字幅の表の生成は太字の取得失敗を隠�
 import { mock } from "bun:test";
 import { readFileSync } from "node:fs";
 const data = new Uint8Array(readFileSync(${JSON.stringify(join(ROOT, "tmp/fonts/NotoSansJP-400.ttf"))}));
-const raster = await import(${JSON.stringify(join(ROOT, "packages/slides-render/src/raster.ts"))});
-mock.module(${JSON.stringify(join(ROOT, "packages/slides-render/src/raster.ts"))}, () => ({
+const raster = await import(${JSON.stringify(join(ROOT, "packages/render/src/raster.ts"))});
+mock.module(${JSON.stringify(join(ROOT, "packages/render/src/raster.ts"))}, () => ({
   ...raster,
   fetchFonts: async (_dir, families, weights) => {
     if (weights[0] === 700) throw new Error("bold-download-failed");
     return [{ family: families[0], weight: weights[0], data }];
   }
 }));
-await import(${JSON.stringify(join(ROOT, "packages/slides-render/tools/gen_fonts.ts"))});
+await import(${JSON.stringify(join(ROOT, "packages/render/tools/gen_fonts.ts"))});
 `;
   const result = Bun.spawnSync([process.execPath, "--eval", code], { cwd: ROOT, env: process.env });
   expect(result.exitCode).not.toBe(0);
@@ -174,8 +173,8 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       const brand = { kind: "text", id: "brand", rect: { x: 0, y: 0, w: 200, h: 100 }, valign: "TOP", lines: undefined,
         paragraphs: [{ align: "START", lineSpacing: 100, runs: [{ text: "Brand", fontFamily: "Unavailable Cover Face", fontSize: 14, color: { hex: "000000" } }] }] } as const;
       const covered = { ...scene, pages: scene.pages.map((pg, i) => (i ? pg : { ...pg, nodes: [...pg.nodes, brand] })) } as SceneDeck;
-      expect((await deckFonts(join(ROOT, "tmp/fonts"), covered, [3])).length).toBeGreaterThan(0);
-      await expect(deckFonts(join(ROOT, "tmp/fonts"), covered, [1])).rejects.toThrow("Unavailable Cover Face");
+      expect((await sceneFonts(join(ROOT, "tmp/fonts"), covered, [3])).length).toBeGreaterThan(0);
+      await expect(sceneFonts(join(ROOT, "tmp/fonts"), covered, [1])).rejects.toThrow("Unavailable Cover Face");
     } finally {
       if (originalHome === undefined) delete process.env.KUMU_HOME;
       else process.env.KUMU_HOME = originalHome;
@@ -216,7 +215,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
   test.skipIf(!existsSync(CHROME))("ブラウザーが index.html の書体を測って決めた行が、CLI の行と同じ（parity・samples・corpus 1 の全ページ）", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-web-lines-"));
     try {
-      const r = await Bun.build({ entrypoints: [join(import.meta.dir, "../../slides-render/src/renderer.ts")], target: "browser", format: "esm" });
+      const r = await Bun.build({ entrypoints: [join(import.meta.dir, "../../render/src/renderer.ts")], target: "browser", format: "esm" });
       if (!r.success) throw new Error(r.logs.map(String).join("\n"));
       const module = `data:text/javascript;base64,${Buffer.from(await r.outputs[0]!.text()).toString("base64")}`;
       for (const name of ["parity", "samples", "corpus/1"]) {

@@ -13,6 +13,7 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
+    "@kumu/elements": "workspace:*",
     "@kumu/core": "workspace:*"
   }
 }

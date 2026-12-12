@@ -5,8 +5,8 @@ import { KumuError } from "@kumu/core/errors";
 import { kumuHome } from "@kumu/core/home";
 import { childOrigin, formatOrigin } from "@kumu/core/origin";
 import { nearKey } from "@kumu/core/schema";
-import { BUILTIN_COMPOSERS } from "@kumu/slides-core/composer";
-import { parseJson } from "@kumu/slides-core/spec/json";
+import { BUILTIN_COMPOSERS } from "@kumu/elements/composer";
+import { parseJson } from "@kumu/core/json";
 
 const ENV: Readonly<Record<string, string>> = {
   "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR",

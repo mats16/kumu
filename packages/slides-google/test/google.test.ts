@@ -7,12 +7,20 @@ import { dirname, join } from "node:path";
 import { slidesPlacedPath, thumbnailsPacePath } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
 import { fileId } from "@kumu/core/remote";
-import { ApiError, composerChange, DRIVE, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
-import { type BuildDeck, type Req, PAGE_HASH, build, buildPlan, cmdPlan, pickPages, pagesOf, checkIcons, readPlaced, warm, writePlaced } from "../src/google/build.ts";
-import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";
-import { loadDeck } from "../src/engine.ts";
-import { fixLines } from "../src/html-deck.ts";
-import { resolved } from "../src/google/theme.ts";
+import { ApiError, DRIVE, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
+import { composerChange } from "@kumu/slides-google/google/revision";
+import { type BuildInput, type Req } from "../src/presentation/deck.ts";
+import { PAGE_HASH, indexPageRequests, PAGE_KEY, pageKey } from "../src/presentation/page-identity.ts";
+import { build } from "../src/google/build.ts";
+import { previewBuild } from "../src/google/plan.ts";
+import { pickPages } from "../src/presentation/page-selection.ts";
+import { readPlaced, writePlaced } from "../src/google/image-cache.ts";
+import { checkIcons, warm } from "../src/google/icons.ts";
+import { STAMP, revision } from "../src/google/revision.ts";
+import { noteReqs, noteText, notesOf } from "../src/presentation/notes.ts";
+import { paragraphText } from "../src/presentation/elements.ts";
+import { loadDeck, fixLines } from "../src/prepare-deck.ts";
+import { resolveRequests } from "../src/presentation/theme.ts";
 import { matchFx } from "../../../tools/fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -227,7 +235,7 @@ describe("notes", () => {
     const revs: Record<string, unknown> = { "": { revisions: [{ id: "1" }, { id: "4" }], nextPageToken: "t+1" }, "t%2B1": { revisions: [{ id: "8" }], nextPageToken: "t2" }, t2: {} };
     const client = new GoogleClient({ token: "t", fetch: async (url) => json(revs[url.split("pageToken=")[1] ?? ""]) });
     expect(await revision("x", client)).toBe("8"); // 古い順。最後のページの最後の ID（空のページが続いても前の ID）
-    expect(["データを\v見る", "Unity\vCatalog", "Databricks の \vUnity", "10\v倍"].map((t) => ptext([{}, [[t, {}]]]))).toEqual(["データを見る", "Unity Catalog", "Databricks の Unity", "10倍"]);
+    expect(["データを\v見る", "Unity\vCatalog", "Databricks の \vUnity", "10\v倍"].map((t) => paragraphText([{}, [[t, {}]]]))).toEqual(["データを見る", "Unity Catalog", "Databricks の Unity", "10倍"]);
     expect(PAGE_KEY.exec(`x_k${pageKey("p01")}h${"0".repeat(16)}`)![1]).toBe(pageKey("p01"));
     expect(pageKey("p01")).toBe(createHash("sha1").update("p01").digest("hex").slice(0, 8));
   });
@@ -238,7 +246,7 @@ describe("notes", () => {
 let runs = 0;
 const FONT = "Noto Sans JP";
 
-class FakeDeck implements BuildDeck {
+class FakeDeck implements BuildInput {
   copyright = "© Example";
   slides: string[] = [];
   notes: Record<string, string> = {};
@@ -318,7 +326,7 @@ const deckOf = (make: (d: FakeDeck) => void) => {
 const P = { title: "t", masters: [{ objectId: "M", pageProperties: { colorScheme: { colors: [] } } }],
   layouts: [{ objectId: "L", layoutProperties: { displayName: "Content E - Blank", masterObjectId: "M" }, pageElements: [{ objectId: "Ln", shape: { placeholder: { type: "SLIDE_NUMBER" } } }] }] };
 
-const resolvedReqs = (d: BuildDeck): Req[] => resolved(d, P);
+const resolvedReqs = (d: BuildInput): Req[] => resolveRequests(d, P);
 
 /** Slides と Drive の代わり。デッキのページの並びとノートだけを手元で動かす（Python の fake_batch と同じ）。 */
 class FakeGoogle {
@@ -392,7 +400,7 @@ class FakeGoogle {
 
 const PID = `tsgoogle-${process.pid}`;
 const pptx = (g: FakeGoogle) => (paths: string[]) => { g.made.push(paths); return new Uint8Array([1]); };
-const run = (g: FakeGoogle, d: BuildDeck, o: Omit<Parameters<typeof build>[2], "client"> = {}) => build(PID, d, { make: pptx(g), client: g.client, ...o });
+const run = (g: FakeGoogle, d: BuildInput, o: Omit<Parameters<typeof build>[2], "client"> = {}) => build(PID, d, { make: pptx(g), client: g.client, ...o });
 afterAll(() => rmSync(dirname(slidesPlacedPath(PID)), { recursive: true, force: true }));
 
 describe("pages_of", () => {
@@ -407,17 +415,17 @@ describe("pages_of", () => {
 
   test("組むたびに変わる ID では変わらず、中身が変わったページと、そこへリンクするページだけが変わる", () => {
     const d = deckOf(make("リード"));
-    const [, h1, links] = pagesOf(d, resolvedReqs(d));
+    const { hashes: h1, links } = indexPageRequests(d, resolvedReqs(d));
     const e = deckOf(make("リード"));
     expect(e.run).not.toBe(d.run); // 続けて作っても、ID の先頭は別
-    const [, h2] = pagesOf(e, resolvedReqs(e));
+    const { hashes: h2 } = indexPageRequests(e, resolvedReqs(e));
     const f = deckOf(make("別のリード"));
-    const [, h3] = pagesOf(f, resolvedReqs(f));
+    const { hashes: h3 } = indexPageRequests(f, resolvedReqs(f));
     expect(Object.values(h1)).toEqual(Object.values(h2));
     expect(links[d.slides[2]!]).toEqual(new Set([d.slides[1]!]));
     expect(Object.values(h1).map((a, i) => a === Object.values(h3)[i])).toEqual([true, false, false]);
     d.notes[d.slides[1]!] = "別のノート。";
-    const [, h4] = pagesOf(d, resolvedReqs(d));
+    const { hashes: h4 } = indexPageRequests(d, resolvedReqs(d));
     expect(h4).toEqual(h1); // ノートはハッシュに入れない
   });
 
@@ -434,13 +442,13 @@ describe("pages_of", () => {
         d.page("二");
         d.page("三");
       };
-      const hs = [swap(2, 3), swap(3, 2)].map((m) => { const e = deckOf(m); return pagesOf(e, resolvedReqs(e))[1][e.slides[0]!]; });
+      const hs = [swap(2, 3), swap(3, 2)].map((m) => { const e = deckOf(m); return indexPageRequests(e, resolvedReqs(e)).hashes[e.slides[0]!]; });
       expect(hs[0]).not.toBe(hs[1]);
       const st = statSync(img);
       writeFileSync(img, "2");
       utimesSync(img, st.atime, st.mtime);
       const e = deckOf(swap(2, 3));
-      expect(pagesOf(e, resolvedReqs(e))[1][e.slides[0]!]).not.toBe(hs[0]!);
+      expect(indexPageRequests(e, resolvedReqs(e)).hashes[e.slides[0]!]).not.toBe(hs[0]!);
     } finally {
       rmSync(t, { recursive: true, force: true });
     }
@@ -449,7 +457,7 @@ describe("pages_of", () => {
   test("記法を網羅した見本（fixtures/parity）: ページのハッシュが期待値（fixtures/slides/parity.json）と同じ（14pt の箇条書きの字下げ 7.0 と、行の切れ目の \\v を含む）", async () => {
     const l = await loadDeck(join(ROOT, "fixtures", "parity", "deck.json"), { copyright: "© Example", company: "Example", assetsDirs: [join(ROOT, "fixtures", "assets")] });
     await fixLines(join(ROOT, "tmp/fonts"), l); // build が送るのと同じ要求（書体のファイルで決めた行の切れ目に \v）
-    const [, digest] = pagesOf(l.deck, l.requests);
+    const { hashes: digest } = indexPageRequests(l.deck, l.requests);
     matchFx("slides/parity.json", Object.fromEntries(Object.entries(l.deck.pageNames).map(([n, s]) => [n, digest[s]])));
   });
 });
@@ -603,16 +611,16 @@ describe("build", () => {
       writeFileSync(ph, "ph");
       const make = (d: FakeDeck) => { d.text(d.page("ほか"), "x"); d.cover(d.page("背景"), a, ph); };
       const d = deckOf(make);
-      const [owner, h1] = pagesOf(d, resolvedReqs(d));
+      const { owners: owner, hashes: h1 } = indexPageRequests(d, resolvedReqs(d));
       const reqs = resolvedReqs(d);
       expect(reqs.flatMap((r, i) => ("replaceImage" in r || "updatePageElementsZOrder" in r ? [owner[i]] : []))).toEqual([d.slides[1], d.slides[1]]);
       writeFileSync(a, "b");
       const e = deckOf(make);
-      const [, h2] = pagesOf(e, resolvedReqs(e));
+      const { hashes: h2 } = indexPageRequests(e, resolvedReqs(e));
       expect(Object.values(h1).map((x, i) => x === Object.values(h2)[i])).toEqual([true, false]);
       const bad = deckOf((x) => { const s1 = x.page("1"), s2 = x.page("2"); const e1 = x.cover(s1, a, ph), e2 = x.cover(s2, a, ph);
         x.reqs.push({ updatePageElementsZOrder: { pageElementObjectIds: [e1, e2], operation: "SEND_TO_BACK" } }); });
-      expect(() => pagesOf(bad, resolvedReqs(bad))).toThrow("2 つのページにまたがる");
+      expect(() => indexPageRequests(bad, resolvedReqs(bad))).toThrow("2 つのページにまたがる");
     } finally {
       rmSync(t, { recursive: true, force: true });
     }
@@ -654,7 +662,7 @@ describe("build", () => {
     expect(g.live.length).toBe(3);
     const gd = deckOf((x) => { make("別のリード")(x); x.slides.unshift(x.slides.splice(1, 1)[0]!); }); // 2 枚目を先頭に（1 枚目の扱いとリンク先が変わる）
     await run(g, gd);
-    const [, hg] = pagesOf(gd, resolvedReqs(gd));
+    const { hashes: hg } = indexPageRequests(gd, resolvedReqs(gd));
     expect(g.live.map((o) => PAGE_HASH.exec(o)![1])).toEqual(gd.slides.map((s) => hg[s])); // デッキの順がページのファイルの順
     g.clear();
     await run(g, f, { force: true });
@@ -668,7 +676,7 @@ describe("build", () => {
     const noted = (text: string) => (x: FakeDeck) => x.note(x.page("ノートだけ"), text); // 本文は同じで、ノートだけを変える
     await run(g, deckOf(noted("前のノート。")), { force: true });
     for (const [text, want] of [["前のノート。", []], ["手元で直したノート。", [1]]] as [string, number[]][]) {
-      const got = await cmdPlan(PID, deckOf(noted(text)), null, null, undefined, { client: g.client });
+      const got = await previewBuild(PID, deckOf(noted(text)), null, null, undefined, { client: g.client });
       expect(got.notes).toEqual(want); // ノートはページのハッシュに入らないので、rebuild でなく notes に出る
       expect(got.rebuild).toEqual([]);
     }
@@ -695,7 +703,7 @@ describe("build", () => {
         if (f.link) d.text(s, `${f.link} へ`, f.link);
       }
     });
-    const pick = (ns: number[], dk: BuildDeck) => pickPages(ns, dk).only;
+    const pick = (ns: number[], dk: BuildInput) => pickPages(ns, dk).only;
     for (const n of ["p1", "p2", "p3"]) page(n, `${n} の前`);
     await run(g, spec(), { force: true });
     let before = [...g.live];
@@ -704,7 +712,7 @@ describe("build", () => {
     page("p3", "p3 の後");
     let dk = spec();
     g.props[STAMP] = "画面で直した"; // guard が「画面で直されている」と見る
-    let got = await cmdPlan(PID, dk, null, pick([2], dk), undefined, { client: g.client });
+    let got = await previewBuild(PID, dk, null, pick([2], dk), undefined, { client: g.client });
     g.props[STAMP] = "rev";
     expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["前に組んだあとに画面で直されている"], notes: [] });
     files.p1!.note = "選んでいない。";
@@ -716,7 +724,7 @@ describe("build", () => {
     expect(PAGE_KEY.exec(g.live[1]!)![1]).toBe(pageKey("p2"));
     expect(g.notes[g.live[0] + "_sp"]).toBe("ノート。"); // 選んでいないページは、ノートも前のまま
     delete files.p3!.note; // キーを消したノート
-    got = await cmdPlan(PID, spec(), null, null, undefined, { client: g.client });
+    got = await previewBuild(PID, spec(), null, null, undefined, { client: g.client });
     expect(got.notes).toEqual([1, 3]); // 組んでいないノートの直し（選ばずに残したページ・キーを消したページは空のノートと比べる）
     page("p3", "p3 の後");
     page("p1", "p1 の前");
@@ -756,7 +764,7 @@ describe("build", () => {
     before = [...g.live];
     page("p2", "p2 を直している");
     dk = spec();
-    expect((await cmdPlan(PID, dk, null, pick([1], dk), undefined, { client: g.client })).frozen).toEqual([2]);
+    expect((await previewBuild(PID, dk, null, pick([1], dk), undefined, { client: g.client })).frozen).toEqual([2]);
     await run(g, dk, { only: pick([1], dk) });
     expect(g.live).toEqual(before);
     // ノートだけ違う同じ見た目のページへのリンク: 組み直すたびにリンク元を作り直さない。リンク先を替えたら作り直す
@@ -792,8 +800,8 @@ describe("build", () => {
     expect(g.props.kumu_slide_composer).toBe("default"); // キーのないデッキは default で組んだものとして比べ、組んだら名前を書く
     expect(g.stamps.length).toBe(1); // リビジョンと同じ書き込み
     const sq = Object.assign(deckOf((x) => { x.page("四角の原稿"); }), { composer: "acme-square" });
-    expect((await cmdPlan(PID, sq, null, null, undefined, { client: g.client })).composer).toEqual({ from: "default", to: "acme-square" });
-    expect((await cmdPlan(PID, d, null, null, undefined, { client: g.client })).composer).toBeUndefined();
+    expect((await previewBuild(PID, sq, null, null, undefined, { client: g.client })).composer).toEqual({ from: "default", to: "acme-square" });
+    expect((await previewBuild(PID, d, null, null, undefined, { client: g.client })).composer).toBeUndefined();
     g.clear();
     g.stamps.length = 0;
     await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
@@ -829,17 +837,17 @@ describe("build", () => {
     await run(g, d);
     const before = [...g.live];
     const sq = Object.assign(deckOf((x) => { x.page("同じ原稿"); x.page("同じ次のページ"); }), { composer: "acme-square" });
-    const normal = await cmdPlan(PID, d, null, null, undefined, { client: g.client });
+    const normal = await previewBuild(PID, d, null, null, undefined, { client: g.client });
     expect(normal.kept).toBe(2);
     expect(normal.rebuild).toEqual([]);
     for (const last of ["default", "!acme-square"]) {
       g.props.kumu_slide_composer = last;
-      const plan = await cmdPlan(PID, sq, null, null, undefined, { client: g.client });
+      const plan = await previewBuild(PID, sq, null, null, undefined, { client: g.client });
       expect(plan.composer).toEqual({ from: last, to: "acme-square" });
       expect(plan.kept).toBe(0);
       expect(plan.rebuild).toEqual([1, 2]);
       expect(plan.remove).toBe(2);
-      const selected = await cmdPlan(PID, sq, null, new Set(["p1"]), undefined, { client: g.client });
+      const selected = await previewBuild(PID, sq, null, new Set(["p1"]), undefined, { client: g.client });
       expect(selected.rebuild).toEqual([1, 2]);
       expect(selected.frozen).toEqual([]);
       expect(selected.screen.join()).toContain("ページを選んで組もうとした");
@@ -863,7 +871,6 @@ describe("build", () => {
   });
 });
 
-
 test("通常 build は遅延中の共同編集を上書きせず、stale snapshot を使わない", async () => {
   const g = new FakeGoogle();
   g.live = ["collaborator"];
@@ -885,7 +892,6 @@ test("通常 build は遅延中の共同編集を上書きせず、stale snapsho
   expect(h.stamps.length).toBe(0);
 });
 
-
 test("theme・ページ・ノートの書き込みはリビジョンを引き継ぎ、共同編集をstampしない", async () => {
   const g = new FakeGoogle();
   const deck = deckOf((d) => { const s = d.page("ページ"); d.notes[s] = "ノート"; });
@@ -900,7 +906,6 @@ test("theme・ページ・ノートの書き込みはリビジョンを引き継
   await expect(run(h, deck)).rejects.toThrow("共同編集");
   expect(h.stamps.length).toBe(0);
 });
-
 
 test("アイコン確認は親フォルダを作り、2 回目は HEAD せず、保存できなくても続ける", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-verified-"));

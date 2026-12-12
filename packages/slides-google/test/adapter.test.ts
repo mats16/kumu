@@ -3,19 +3,19 @@ import { expect, test } from "bun:test";
 import { KumuError } from "@kumu/core/errors";
 import { Faces, pageLinkIndex, resolveTextLayout, type SceneDeck, type SceneNode, type SceneTransform, type TableNode, type TextNode, type TextParagraph } from "@kumu/core/scene";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { rasterPixels } from "@kumu/slides-render/raster";
-import { encodeGoogleSlides } from "../src/google/encode.ts";
-import { fromGooglePresentation } from "../src/google/decode.ts";
-import { localJson } from "../src/local.ts";
-import type { Dict } from "@kumu/slides-core/theme";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { rasterPixels } from "@kumu/render/raster";
+import { encodeGoogleSlides } from "../src/presentation/encode.ts";
+import { fromGooglePresentation } from "../src/presentation/decode.ts";
+import { simulatePresentation } from "../src/presentation/simulate.ts";
+import type { Dict } from "@kumu/elements/theme";
 
 const size = (w: number, h: number) => ({ width: { magnitude: w, unit: "PT" }, height: { magnitude: h, unit: "PT" } });
 const presentation = (elements: Dict[]) => ({ pageSize: size(200, 150), slides: [{ objectId: "slide1", pageElements: elements }] });
 const paragraph = (text: string, lineSpacing: number): TextParagraph => ({ runs: [{ text, fontFamily: "Arial", fontSize: 12, color: { hex: "000000" } }], align: "START", lineSpacing });
 const roundTrip = (scene: SceneDeck): Dict => {
   const e = encodeGoogleSlides(resolveTextLayout(scene, new Faces([])), { run: "adapter", insertSoftBreaks: false });
-  return { ...localJson(e.requests, { name: "Adapter", notes: {} }, {}, { full: true }), pageSize: size(scene.pageSize.w, scene.pageSize.h) };
+  return { ...simulatePresentation(e.requests, { name: "Adapter", notes: {} }, {}, { full: true }), pageSize: size(scene.pageSize.w, scene.pageSize.h) };
 };
 
 test("100% 未満と段落ごとの行間を、本文と表セルの Google 出力に保持する", async () => {

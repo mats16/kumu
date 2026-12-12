@@ -3,10 +3,10 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText } from "@kumu/ui";
-import { createRenderer, type ViewerInput } from "@kumu/slides-render/viewer";
-import { loadWebFonts } from "@kumu/slides-render/webfonts";
+import { createRenderer, type ViewerInput } from "@kumu/render/viewer";
+import { loadWebFonts } from "@kumu/render/webfonts";
 import type { Annotations } from "../../../live-feedback.ts";
-import type { CompareItem } from "../../../variants.ts";
+import type { CompareItem } from "../../../variants/evaluate.ts";
 import type { SlidesState } from "../../server/slides.ts";
 import { call, slidesApi as api } from "../api.ts";
 import { SlideViewer } from "../viewer.tsx";

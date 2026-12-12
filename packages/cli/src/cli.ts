@@ -10,11 +10,14 @@ import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
 import { canOpenLive, liveInputs, pickInPage } from "./live/server/pick.ts";
-import { COMMANDS, askedHelp, main as slidesMain, parse } from "./slides.ts";
+import { COMMANDS } from "./slide-options.ts";
+import { askedHelp, parseArgs } from "./args.ts";
+import { main as slidesMain } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
-  if (argv[0] === "live" && askedHelp(argv) === null && parse(argv).pos.length === 1) {
-    const a = parse(argv), allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
+  const live = argv[0] === "live" && askedHelp(argv) === null ? parseArgs(argv) : undefined;
+  if (live?.pos.length === 1) {
+    const a = live, allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
     for (const key of [...a.flags.keys(), ...a.bools]) {
       if (allowed.includes(key)) continue;
       const near = nearKey(key, allowed);
@@ -54,7 +57,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     return slidesMain(argv, client);
   }
-  const a = parse(argv), cmd = a.pos[0];
+  const a = parseArgs(argv), cmd = a.pos[0];
   if (cmd === "schema" && ["docs", "slides"].includes(a.pos[1] ?? "")) {
     const kind = a.pos[1], i = argv.indexOf(kind!);
     const args = argv.filter((_, index) => index !== i);

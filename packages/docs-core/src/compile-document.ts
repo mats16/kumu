@@ -13,6 +13,11 @@ export type CompileDocumentOptions = MdOptions & {
   resolveTheme?: boolean;
 };
 export function compileDocument(path: string, options: CompileDocumentOptions = {}): Doc {
+  return compileDocumentWithManifest(path, options).document;
+}
+
+/** 書き出し先と本文を同じ doc.json から取り、Google の ID は文書の IR に含めない。 */
+export function compileDocumentWithManifest(path: string, options: CompileDocumentOptions = {}) {
   const reads = new Set<string>(), fs = trackingFs(options.fs ?? defaultFs, reads);
   const source = inputFile(path, () => fs.realpath(path)), base = fs.dirname(source);
   const meta = validateDocument(inputFile(path, () => JSON.parse(fs.readText(source))), path);
@@ -54,5 +59,5 @@ export function compileDocument(path: string, options: CompileDocumentOptions = 
   }
   // 監視用の不在候補は、複製する実ファイル一覧に混ぜない。
   d.readFiles = [...new Set([...reads, ...d.readFiles])].filter((file) => fs.exists(file));
-  return d;
+  return { document: d, manifest: meta };
 }

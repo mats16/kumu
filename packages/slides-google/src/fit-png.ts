@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { fitCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { fitName } from "@kumu/slides-core/layouts";
 
 const CRC = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -45,4 +44,10 @@ export function fitImage(w: number, h: number): string {
     if (!existsSync(fallback)) writeFileAtomic(fallback, png);
     return fallback;
   }
+}
+
+/** 長い辺 4096 px の画素の大きさ（比の誤差は 0.03% 未満）と、仮の画像のファイルの名前。 */
+export function fitName(w: number, h: number): [number, number, string] {
+  const L = 4096, pw = w >= h ? L : Math.max(1, Math.round((L * w) / h)), ph = w >= h ? Math.max(1, Math.round((L * h) / w)) : L;
+  return [pw, ph, `${pw}x${ph}-v2.png`]; // v2: 2026-12-03 にチャンクの後ろに 0 が余る PNG を書いていた（Google が読めない）
 }

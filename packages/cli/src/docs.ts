@@ -1,5 +1,3 @@
-// kumu-docs の CLI。doc.json（markdown）を Google Docs に組み、組んだ文書を確かめる。
-import { applySettings, resolveSettings } from "./config.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +8,7 @@ import { lintDocumentLayout } from "@kumu/docs-core/layout-lint";
 import { overlayFs, trackingFs } from "@kumu/core/fs";
 import { documentPreview } from "./document-preview.ts";
 import { servePreview } from "./live/server/preview.ts";
-import { renderChanged, renderImages, type Size } from "@kumu/slides-render/raster";
+import { renderChanged, renderImages, type Size } from "@kumu/render/raster";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { diagramPath, mermaidPng } from "@kumu/docs-google/mermaid";
@@ -18,7 +16,6 @@ import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import { DOCS, GoogleClient, needBrand, trash } from "@kumu/google";
 import { fileId } from "@kumu/core/remote";
-import { readJson } from "@kumu/core/fs";
 import { oldTarget, refuseNew, requireRemoteFileId, writeRemoteFileId } from "./remote.ts";
 import { version } from "../package.json";
 import { compareSkeleton, fidelity, skeleton, textOf } from "@kumu/docs-google/check";
@@ -28,93 +25,17 @@ import { build, builtFonts, exportDoc, newDoc } from "@kumu/docs-google/google";
 import { lintDoc, lintGoogle } from "@kumu/docs-google/google-lint";
 import { docSections, lintDocReferences, lintDocument, RULES, suppressDocDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/docs-core/lint";
 import { refsDump } from "@kumu/core/refs-dump";
-import { compileDocument, type CompileDocumentOptions } from "@kumu/docs-core/compile-document";
+import { compileDocument, compileDocumentWithManifest, type CompileDocumentOptions } from "@kumu/docs-core/compile-document";
 import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
-import { nearKey } from "@kumu/core/schema";
 import { formatOrigin } from "@kumu/core/origin";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "@kumu/docs-core/theme";
+import { one, type Args } from "./args.ts";
+import { today, say } from "./runtime.ts";
+import { DOCS_COMMANDS, USAGE, parseDocArgs } from "./doc-options.ts";
 
-const COMPILE = ["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang"];
-export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
-  schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
-  init: ["--out", ...COMPILE],
-  lint: ["--document", "--template", "--brief", "--external", "--no-suppress", ...COMPILE],
-  "refs-dump": COMPILE,
-  render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
-  html: ["--out", ...COMPILE], serve: ["--port", "--no-open", ...COMPILE],
-  new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
-};
-export const USAGE = `usage: kumu-docs <コマンド> [引数]
-  kumu-docs --version
-  kumu-docs --help・kumu-docs <コマンド> --help
-  手元（Google を呼ばない）:
-    schema [--brief]                          doc.json の JSON Schema / 早見表（kumu schema docs）
-    themes                                    テーマの一覧（standard と --theme-file）
-    init <テンプレートの doc.json> --out <フォルダ>  doc.json と body の原稿・画像を写す（remote は写さない）。既存ファイルは上書きしない
-    lint <doc.json> [--document <文書>] [--template <doc.json>] [--brief] [--external] [--no-suppress]  構造・表記・配置と、refs の台帳に対する節の事実（ref/*）を点検。--document は Google 固有点検を追加。
-                                               --external は社外向けとして点検する（公開でない出典へのリンクを止める）。--no-suppress は suppress を無視して全件出す
-    refs-dump <doc.json>                      出典の照合に読む Markdown（テーマは解かない。原稿の外の画像は --assets で渡す）。refs の台帳の事実・出典と、節ごとの本文（<!-- facts: … --> で紐付けた事実）を並べる
-    render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <フォルダ> [--changed] | --base64)
-                                               WebP の絶対パス {rendered, unchanged, removed} または base64 を返す
-    html <doc.json> --out <フォルダ>           書体・画像と Viewer を埋め込んだ index.html
-    serve <doc.json> [--port 8080] [--no-open]  原稿の変更を監視してブラウザーを再描画
-  Google:
-    new <Drive のフォルダ> <YYYYMMDD_名前> [doc.json]   空の Google Doc を作って組み、作った文書の ID を doc.json の remote.google.fileId に書き込む（remote.google がもうあれば、作らずに止める）
-    apply [doc.json] [--force]                  doc.json の remote.google.fileId が指す Google Docs の本文を置き換える。画面での修正・未解決コメントがあれば止まる。--force はこの確認を省く
-    check <文書> [doc.json] [--template <doc.json>] [--out <フォルダ>]  document.json・text.md・doc.pdf・ページ画像と実物の点検
-    export <文書> <出力.docx か .pdf>          Word / PDF で書き出す
-  組むときの値（--assets は探索先の追加。それ以外は引数 > 環境変数 > $KUMU_HOME/config.json（既定 ~/.kumu/config.json）> 既定値。繰り返すパスは環境変数では : か ; で区切る）:
-    --copyright <文>       著作権表示（KUMU_COPYRIGHT）
-    --theme-file <パス>    テーマ JSON（繰り返し可。KUMU_DOCS_THEME_FILE）
-    --default-theme <名前> theme の省略値（KUMU_DOCS_DEFAULT_THEME）
-    --assets <フォルダ>    原稿の隣にない素材の追加探索先（引数 → KUMU_ASSETS → $KUMU_HOME/assets の順。繰り返し可。KUMU_ASSETS）
-    --logo <URL かパス>    cover.logo の省略値（KUMU_DOCS_LOGO）
-    --lang <言語>          図表の題・出典の言語（KUMU_DOCS_LANG）
-  終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;
-
-type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
-const BOOLS = new Set(["--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open"]);
-const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
-export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
-function parse(argv: string[]): Args {
-  const a: Args = { pos: [], flags: new Map(), bools: new Set() };
-  for (let i = 0; i < argv.length; i++) {
-    const x = argv[i]!;
-    if (BOOLS.has(x)) a.bools.add(x);
-    else if (x.startsWith("--")) {
-      // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
-      if (["--composer", "--company", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} はスライド用のオプション（文書では使えない）`);
-      if (!VALUES.has(x)) {
-        const near = nearKey(x, [...VALUES, ...BOOLS]);
-        throw new KumuError(`知らないオプション: ${x}${near ? `（${near} のことなら、そう書く）` : ""}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);
-      }
-      const v = argv[++i];
-      if (v === undefined || v.startsWith("--")) throw new KumuError(`${x} の値がない`);
-      a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
-    } else a.pos.push(x);
-  }
-  const cmd = a.pos[0] ?? "";
-  if (cmd && !Object.hasOwn(DOCS_COMMANDS, cmd)) {
-    if (cmd === "build") throw new KumuError("kumu-docs build は kumu-docs apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
-    const near = nearKey(cmd, Object.keys(DOCS_COMMANDS));
-    throw new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}`);
-  }
-  for (const key of [...a.flags.keys(), ...a.bools]) {
-    if (key === "--version") continue;
-    if (!DOCS_COMMANDS[cmd]?.includes(key)) {
-      const owners = Object.keys(DOCS_COMMANDS).filter((c) => DOCS_COMMANDS[c]!.includes(key));
-      throw new KumuError(`${key} は ${owners.join("・")} のオプション（${cmd} では使えない）`);
-    }
-  }
-  applySettings(a, resolveSettings(a, DOCS_COMMANDS[cmd] ?? []));
-  return a;
-}
-const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
 const mdOpts = (a: Args): CompileDocumentOptions => ({ fs: nodeFs(), themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
 const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(nodeFs().realpath(file))) });
 const copyright = (a: Args) => one(a, "--copyright") ?? "";
-const say = (s: string) => process.stdout.write(s + "\n");
-const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}\n`));
 
 /** テーマの名前と説明を 1 行ずつ出す。書けない値のあるファイルは、その行に誤りを出して続ける（ほかのテーマを選べるように）。 */
@@ -142,9 +63,8 @@ function needTheme(a: Args, d: Doc): void {
 function init(path: string, out: string, a: Args): void {
   // 既定ロゴは組むときに補う値なので、テンプレート内の依存ファイルには含めない。
   const options = { ...mdOpts(a), logo: undefined, applyTheme: false };
-  const d = compileDocument(path, options), base = d.base;
+  const { document: d, manifest: root } = compileDocumentWithManifest(path, options), base = d.base;
   out = canonicalFile(out);
-  const root = JSON.parse(readFileSync(path, "utf8"));
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const manifests = new Set([resolve(path), d.fs.realpath(path)]);
   const copies = d.readFiles.filter((file) => inside(file) && !manifests.has(file)).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
@@ -290,15 +210,15 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     say(`usage: kumu-docs ${lines[start]?.trimStart() ?? cmd}\n` + DOCS_COMMANDS[cmd]!.map((k) => lines.find((x) => x.trimStart().startsWith(k + " ")) ?? `  ${k}`).join("\n"));
     return 0;
   }
-  const a = parse(argv);
+  const a = parseDocArgs(argv);
   const [cmd, ...pos] = a.pos;
   if (a.bools.has("--version")) return say(version), 0;
   const mdPath = (i: number) => resolve(pos[i] ?? "doc.json");
-  const load = (p: string) => {
+  const loadForPublish = (p: string) => {
     if (!existsSync(p)) throw new KumuError(`${p} がない。資料の doc.json を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu-docs init <テンプレートの doc.json>）`);
-    const d = compileDocument(p, renderedOpts(a, p));
-    warn(d);
-    return d;
+    const loaded = compileDocumentWithManifest(p, renderedOpts(a, p));
+    warn(loaded.document);
+    return loaded;
   };
   if (cmd === "themes" && !pos.length) return themes(a), 0;
   if (cmd === "schema" && !pos.length) return say(a.bools.has("--brief") ? documentBrief() : JSON.stringify(documentSchema(), null, 2)), 0;
@@ -392,15 +312,15 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     const old = pos.find((x) => !/\.json$/i.test(x));
     if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.json$/i.test(x)) ?? "doc.json", "kumu-docs apply");
     if (pos.length > 1) throw new KumuError(`apply が受ける位置引数は doc.json だけ（${pos.join(" ")}）`);
-    const file = mdPath(0), d = load(file);
-    const did = requireRemoteFileId(file, readJson(file, nodeFs()), "文書", `kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+    const file = mdPath(0), { document: d, manifest } = loadForPublish(file);
+    const did = requireRemoteFileId(file, manifest, "文書", `kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
     return say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: a.bools.has("--force"), client }))), 0;
   }
   if (cmd === "new" && (pos.length === 2 || pos.length === 3)) {
     const file = mdPath(2);
     if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
-    const d = load(file);
-    refuseNew(file, readJson(file, nodeFs()), `kumu-docs apply ${file}`); // remote は文書の IR に入れないので、確かめた doc.json から読む
+    const { document: d, manifest } = loadForPublish(file);
+    refuseNew(file, manifest, `kumu-docs apply ${file}`);
     needBrand(copyright(a)); // 作る前に止める（build でも止まる）
     needTheme(a, d);
     const did = await newDoc(pos[0]!, pos[1]!, client);

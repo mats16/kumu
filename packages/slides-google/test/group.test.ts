@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EMU, NUM } from "@kumu/slides-core/consts";
+import { EMU, NUM } from "@kumu/slides-core/layout/constants";
 import { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
-import { makeDeck, type BuiltDeck } from "../src/google/deck.ts";
-import { loadDeck } from "../src/engine.ts";
-import { createThemeContext, type Dict } from "@kumu/slides-core/theme";
+import { makeDeck, type BuiltDeck } from "../src/presentation/deck.ts";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { createThemeContext } from "@kumu/slides-core/theme";
+import { type Dict } from "@kumu/elements/theme";
 
 const root = join(import.meta.dir, "../../..");
 

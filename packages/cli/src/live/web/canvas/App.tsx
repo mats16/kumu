@@ -1,7 +1,7 @@
 // Canvas の live の画面。箱をクリックで選び、チャット欄の指示を Agent へ送る（--feedback のときだけ。ないときは表示と更新だけ）。
 import { useEffect, useRef, useState } from "preact/hooks";
 import { FeedbackStatus, PromptBox } from "@kumu/ui";
-import type { CanvasInput } from "@kumu/slides-render/viewer";
+import type { CanvasInput } from "@kumu/render/viewer";
 import type { CanvasState } from "../../server/canvas.ts";
 import { call, canvasApi as api } from "../api.ts";
 import { CanvasView } from "../viewer.tsx";

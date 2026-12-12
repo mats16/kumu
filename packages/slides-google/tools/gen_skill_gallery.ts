@@ -4,9 +4,9 @@
 import { fontsCacheDir } from "@kumu/core/home";
 import { mkdtempSync, readFileSync, renameSync, rmSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { loadDeck } from "../src/engine.ts";
-import { deckFonts, imageResolver } from "@kumu/slides-render/html";
-import { renderImages } from "@kumu/slides-render/raster";
+import { loadDeck } from "../src/prepare-deck.ts";
+import { sceneFonts, imageResolver } from "@kumu/render/html";
+import { renderImages } from "@kumu/render/raster";
 
 const dir = join(import.meta.dir, "../../../skills/kumu-slides/examples/gallery");
 const deck = join(dir, "deck.json");
@@ -15,7 +15,7 @@ const tmp = mkdtempSync(join(dir, ".gallery-"));
 try {
   const l = await loadDeck(deck, { copyright: "© 2026 Example, Inc." });
   const p = l.deck.scene!, warnings: string[] = [];
-  const rendered = await renderImages(p, { fonts: await deckFonts(fontsCacheDir(), p), resolveImage: await imageResolver(p, l.deck.fs), out: join(tmp, "render"), warnings });
+  const rendered = await renderImages(p, { fonts: await sceneFonts(fontsCacheDir(), p), resolveImage: await imageResolver(p, l.deck.fs), out: join(tmp, "render"), warnings });
   if (warnings.length) throw new Error(warnings.join("\n"));
   const pages: string[] = JSON.parse(readFileSync(deck, "utf8")).pages;
   const staged = join(tmp, "previews");

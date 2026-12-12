@@ -9,16 +9,19 @@ import { dirname, join } from "node:path";
 import { RULE, TEXT, WHITE } from "@kumu/core/brand";
 import { contrast, lum } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
-import { BACKGROUND, BLANK, COPYRIGHT_PT, DECORATION, INVERSE_BLOCK, PANEL, ACCENT, ACCENT_SOFT, ACCENT_TEXT, ON_STAGE, EMU, FIXED as FIXED_DEFAULT, CARD, HEADING, NAMED, INVERSE, ON_ACCENT, INVERSE_ACCENT, SLOTS, MUTED, ON_INVERSE_MUTED } from "@kumu/slides-core/consts";
+import { BACKGROUND, DECORATION, INVERSE_BLOCK, PANEL, ACCENT, ACCENT_SOFT, ACCENT_TEXT, ON_STAGE, FIXED as FIXED_DEFAULT, CARD, HEADING, NAMED, INVERSE, ON_ACCENT, INVERSE_ACCENT, SLOTS, MUTED, ON_INVERSE_MUTED } from "@kumu/elements/palette";
+import { BLANK, COPYRIGHT_PT, EMU } from "@kumu/slides-core/layout/constants";
 import { DRIVE, GoogleClient, GSLIDES, SLIDES, UPLOAD, type FetchInit } from "@kumu/google";
-import { loadDeck } from "../src/engine.ts";
+import { loadDeck } from "../src/prepare-deck.ts";
 import { main } from "@kumu/cli";
 import { matchFx, WRITE, writeFx } from "../../../tools/fixtures.ts";
 import { BLANK_PPTX } from "../src/assets.ts";
-import { DIVIDER, PAIRS, alias, check, createDeck, fix, palette, pick, shift, specimen, styles, theme, themePairs, tone } from "../src/create.ts";
-import { THEME_MARK, themePages, resolveDeckTheme, readTheme, themeFrom, themeNames, type Dict } from "@kumu/slides-core/theme";
-import { deckParts, themeDiff, themeReqs } from "@kumu/slides-google/google/theme";
-const BUILTIN_THEMES = join(import.meta.dir, "../../slides-core/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
+import { DIVIDER, PAIRS, alias, check, fix, palette, shift, specimen, theme, themePairs, tone } from "./theme-specimen.ts";
+import { createDeck, selectMasterAndLayout, initialThemeRequests } from "../src/google/create.ts";
+import { THEME_MARK, themePages, resolveDeckTheme, themeFrom } from "@kumu/slides-core/theme";
+import { readTheme, themeNames, type Dict } from "@kumu/elements/theme";
+import { deckParts, themeDiff, themeReqs } from "@kumu/slides-google/presentation/theme";
+const BUILTIN_THEMES = join(import.meta.dir, "../../elements/themes"); // 組み込みのテーマの JSON（まとめた JS にはない）
 
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/template/${f}`, import.meta.url), "utf8"));
 const plain = (o: unknown) => JSON.parse(JSON.stringify(o));
@@ -109,8 +112,8 @@ describe("selftest", () => {
   const box = (x: number, y: number, w: number, h: number, k: Dict = {}): Dict => ({ objectId: `e${x}${y}`, transform: { translateX: x * EMU, translateY: y * EMU, scaleX: 1, scaleY: 1 },
     size: { width: { magnitude: w * EMU }, height: { magnitude: h * EMU } }, ...k });
 
-  test("styles の目印（THEME_MARK）", () => {
-    const alt = styles("visual", visual, master, { pageElements: [] }).filter((r) => "updatePageElementAltText" in r).map((r) => r.updatePageElementAltText);
+  test("initialThemeRequests の目印（THEME_MARK）", () => {
+    const alt = initialThemeRequests("visual", visual, master, { pageElements: [] }).filter((r) => "updatePageElementAltText" in r).map((r) => r.updatePageElementAltText);
     const m = alt[0].description.match(THEME_MARK);
     expect(alt.length).toBe(1);
     expect(alt[0].objectId).toBe("n");
@@ -121,16 +124,16 @@ describe("selftest", () => {
   const p = { masters: [{ objectId: "a" }, { objectId: "b" }], slides: [{ slideProperties: { masterObjectId: "b" } }],
     layouts: [lay("a1", "a", sn), lay(BLANK, "b", sn, { shape: { placeholder: { type: "TITLE" } } }), lay("b1", "b", sn), layN("b2", "b", "BLANK", sn)] };
 
-  test("pick", async () => {
-    expect(pick(p).map((x) => (x as Dict).objectId)).toEqual(["b", "b2"]);
-    const e = await thrown(() => pick({ ...p, masters: [{ objectId: "b", masterProperties: { displayName: "B" } }], layouts: [lay("b3", "b", { shape: { placeholder: { type: "TITLE" } } })] }));
+  test("selectMasterAndLayout", async () => {
+    expect(selectMasterAndLayout(p).map((x) => (x as Dict).objectId)).toEqual(["b", "b2"]);
+    const e = await thrown(() => selectMasterAndLayout({ ...p, masters: [{ objectId: "b", masterProperties: { displayName: "B" } }], layouts: [lay("b3", "b", { shape: { placeholder: { type: "TITLE" } } })] }));
     expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toContain("ページ番号の枠だけのレイアウトがない");
   });
 
   test("ページ番号の文字の大きさ", () => {
     const num = { ...sn, objectId: "n", size: { width: { magnitude: EMU }, height: { magnitude: EMU } } };
-    const st = styles("visual", visual, { objectId: "b" }, { pageElements: [num] }).map((r) => r.updateTextStyle?.style).filter((s) => s && "fontSize" in s);
+    const st = initialThemeRequests("visual", visual, { objectId: "b" }, { pageElements: [num] }).map((r) => r.updateTextStyle?.style).filter((s) => s && "fontSize" in s);
     expect(st.map((s) => s.fontSize.magnitude)).toEqual([COPYRIGHT_PT]);
   });
 
@@ -184,11 +187,11 @@ describe("期待値と同じ", () => {
       if (WRITE) writeFx("template/masters.json", masters);
     });
 
-  test("styles", () => {
+  test("initialThemeRequests", () => {
     const cs = fx("styles.json");
     for (const c of cs) {
-      if (WRITE) c.out = plain(styles(c.name, c.t, c.master, c.blank));
-      expect(plain(styles(c.name, c.t, c.master, c.blank))).toEqual(c.out);
+      if (WRITE) c.out = plain(initialThemeRequests(c.name, c.t, c.master, c.blank));
+      expect(plain(initialThemeRequests(c.name, c.t, c.master, c.blank))).toEqual(c.out);
     }
     if (WRITE) writeFx("template/styles.json", cs);
   });

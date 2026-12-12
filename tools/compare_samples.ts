@@ -2,7 +2,8 @@
 import { join } from "node:path";
 import { nodeFs } from "@kumu/core/fs-node";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { loadTheme, themePages } from "@kumu/slides-core/theme";
+import { loadTheme } from "@kumu/elements/theme";
+import { themePages } from "@kumu/slides-core/theme";
 
 const ROOT = join(import.meta.dir, "..");
 // 製品の既定値を替えても保存画像と同じ条件で比べるため、撮影時の半径を固定する。

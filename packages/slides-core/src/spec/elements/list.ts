@@ -3,12 +3,14 @@ import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin } from "@kumu/core/origin";
 import { strip, sum } from "@kumu/core/py";
 import { type Part, type Parts, type TextMetrics } from "@kumu/core/text";
-import { HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM, ON_FILL } from "../../consts.ts";
+import { HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM } from "../../layout/constants.ts";
+import { ON_FILL } from "@kumu/elements/palette";
 import { firstPt, numW, specTextH } from "../../measure.ts";
-import { checkNoEmphasis, specBullets, specColor, specMd, specPlain } from "../md.ts";
-import { has, isDict, LIST_ITEM, specCheck, type Obj } from "../schema.ts";
-import type { SpecPage, ElementOf } from "../page.ts";
-import { fixed, nonEmpty } from "../util.ts";
+import { checkNoEmphasis, specBullets, specColor, specMd, specPlain } from "@kumu/elements/spec/md";
+import { has, isDict, LIST_ITEM, specCheck, type Obj } from "@kumu/elements/spec/schema";
+import type { ElementLayout } from "../element-layout.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import { fixed, nonEmpty } from "@kumu/elements/spec/util";
 
 type ListItem = Exclude<ElementOf<"list">["items"][number], string>;
 /** 項目の印の (種類, 印)。num は書いた数か桁をそろえた文字 */
@@ -33,7 +35,7 @@ export function checkList(e: ElementOf<"list">, loc: string): void {
 }
 
 /** list の項目ごとの (場所, 印の種類, 印, 見出しの parts, 本文の parts, 見出しの高さ, 本文の高さ, 文字の上端, 印の上端, 項目の高さ)。 */
-export function listRows(sp: SpecPage, e: ElementOf<"list">, w: number, loc: string): [string, ...ListMark, Part[], Parts, number, number, number, number, number][] {
+export function listRows(sp: ElementLayout, e: ElementOf<"list">, w: number, loc: string): [string, ...ListMark, Part[], Parts, number, number, number, number, number][] {
   const d = NUM[e.size ?? "medium"]![0], emph = specColor((has(ON_FILL, sp.bg) ? ON_FILL[sp.bg!]! : ["TEXT", "ACCENT_TEXT"])[1]!);
   const marks = listMarks(e);
   const mw = listMarkW(e, marks, sp.metrics);
@@ -70,7 +72,7 @@ export function listMarkW(e: ElementOf<"list">, marks: ListMark[], metrics?: Tex
   return Math.max(...marks.map(([kind, v]) => (kind === "num" ? numW(v, size, shape, metrics) : NUM[size]![0])));
 }
 
-export function placeList(sp: SpecPage, e: ElementOf<"list">, x: number, y: number, w: number, loc: string): void {
+export function placeList(sp: ElementLayout, e: ElementOf<"list">, x: number, y: number, w: number, loc: string): void {
   const dark = has(ON_FILL, sp.bg);
   const on = specColor(dark ? ON_FILL[sp.bg!]![0] : "TEXT");
   const size = e.size ?? "medium";
@@ -88,7 +90,7 @@ export function placeList(sp: SpecPage, e: ElementOf<"list">, x: number, y: numb
   }));
 }
 
-export function measureList(sp: SpecPage, e: ElementOf<"list">, w: number, loc: string): number {
+export function measureList(sp: ElementLayout, e: ElementOf<"list">, w: number, loc: string): number {
   const rows = listRows(sp, e, w, loc);
   return sum(rows.map((r) => r[9])) + (e.gap ?? LIST_GAP) * (rows.length - 1);
 }

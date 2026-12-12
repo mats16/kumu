@@ -11,7 +11,7 @@
 名前つきの版面、フッター、領域、背景と画像の fit を実装した。新しいキーを書かないデッキでは、`fixtures/slides/` の要求・`local.json`・ページのハッシュは変わっていない（`KUMU_WRITE_FIXTURES` を使わずに `bun test` が通る）。
 変わったのは、書けるキーの一覧を並べるエラーの文（`fixtures/spec/cases.json` の 1 件、`misc.json` の早見表、テーマの知らないキーの文）と、`fixtures/slides/schema.json`（Python 版の `schema.json` から移した比較先）。
 
-- コード: [layouts.ts](../packages/slides-core/src/layouts.ts)（組み込みの版面とフッター、合わせ方、検証、警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`layout/scene-builder.ts`（版面・`fit`・背景）、`spec/files.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`local.ts`・`svg.ts`、`google/build.ts`。
+- コード: [layouts.ts](../packages/elements/src/layouts.ts)（テーマの版面とフッターの定義・検証）、[page-layout.ts](../packages/slides-core/src/layout/page-layout.ts)（スライド上の配置と警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`layout/scene-builder.ts`（版面・`fit`・背景）、`spec/layout-page.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`presentation/simulate.ts`・`page-svg.ts`、`google/build.ts`。
 - テスト: [layouts.test.ts](../packages/slides-google/test/layouts.test.ts)、`google.test.ts`（`fit: cover` の画像の使い回し・送り直し・持ち主のページ）、`template.test.ts`（パターンの `pageLayout` とページ番号の枠）、`role-colors.test.ts`。
 - 見本: `fixtures/parity/deck_layouts.json`（10 ページ。テーマは `fixtures/parity/themes/layouts.json`、画像は `fixtures/parity/img/` の色の帯）。Google の画像と形は `fixtures/compare/parity-layouts`（[compare.md](compare.md)）。
 

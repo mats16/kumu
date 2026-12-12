@@ -1,0 +1,23 @@
+{
+  "name": "@kumu/render",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Render pages and whiteboards to SVG, WebP, PNG and interactive HTML",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mats16/kumu.git",
+    "directory": "packages/render"
+  },
+  "type": "module",
+  "exports": {
+    "./*.css": "./src/*.css",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@jsquash/webp": "^1.5.0",
+    "@kumu/core": "workspace:*",
+    "@kumu/ui": "workspace:*",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "preact": "11.3.0"
+  }
+}

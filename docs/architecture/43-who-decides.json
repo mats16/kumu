@@ -12,4 +12,4 @@
      ["renderer", "SceneDeck → SVG・WebP・index.html", "resolved の行を描く。estimated は共通関数で確定", "部品の配置・意匠"],
      ["encoder", "resolved → Slides API の要求", "EMU への換算、行の切れ目の \\v", "改行・位置"]]}],
  "citation": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（構成）",
- "speakerNotes": "renderer は scene-svg.ts と、ブラウザーの createRenderer（@mats16/kumu/viewer）。encoder は google/encode.ts の encodeGoogleSlides。どちらも SceneDeck だけを読み、テーマも composer も知らない。"}
+ "speakerNotes": "renderer は page-svg.ts と、ブラウザーの createRenderer（@mats16/kumu/viewer）。encoder は presentation/encode.ts の encodeGoogleSlides。どちらも SceneDeck だけを読み、テーマも composer も知らない。"}

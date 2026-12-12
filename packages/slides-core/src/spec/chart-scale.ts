@@ -70,7 +70,7 @@ export function decFixed(x: number, n: number): string {
   return (neg ? "-" : "") + s;
 }
 
-/** SpecPage.bar_ticks: 目盛りの (数, 書く文字) の並び。 */
+/** ElementLayout.bar_ticks: 目盛りの (数, 書く文字) の並び。 */
 export function barTicks(top: number, over = false): [number, string][] {
   const t = dec(top);
   const a = adjusted({ c: t.c * 2n, e: t.e - 1 }); // (t / 5).adjusted()

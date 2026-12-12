@@ -6,13 +6,14 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { KumuError } from "@kumu/core/errors";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
+import { fetchFonts, fontMetrics } from "@kumu/render/raster";
 import { Faces, TEXT_X, layoutParagraphs } from "@kumu/core/scene";
-import { toTextParagraphs } from "../src/google/decode.ts";
-import { INSET, ACCENT_TEXT } from "@kumu/slides-core/consts";
+import { toTextParagraphs } from "../src/presentation/decode.ts";
+import { INSET } from "@kumu/slides-core/layout/constants";
+import { ACCENT_TEXT } from "@kumu/elements/palette";
 import { specTextH } from "@kumu/slides-core/measure";
-import { specMd } from "@kumu/slides-core/spec/md";
+import { specMd } from "@kumu/elements/spec/md";
 
 type Obj = Record<string, any>;
 const ROOT = join(import.meta.dir, "../../..");
@@ -76,7 +77,7 @@ for (let p = 0; p < PAGES; p++) {
 
 const text = (sl: Slot) => sl.tokens.join("").trim();
 const plain = (t: string) => t.replace(/\*\*/g, "").replace(/[\v\s]/g, "");
-/** spec が決める枠の高さ（in）。spec/page.ts の measure の text と同じ式 */
+/** spec が決める枠の高さ（in）。spec/element-layout.ts の measure の text と同じ式 */
 function specH(it: Item, t: string): number {
   const boxed = !!it.backgroundColor, inner = boxed && it.align !== "center" ? Math.max(it.fontSize / 72 - INSET, 0) : 0;
   const body = specTextH(specMd(t, ACCENT_TEXT), boxed ? it.w - 2 * INSET - 2 * inner : it.w, it.fontSize, it.lineSpacing ?? null, 0, it.mono ?? false, it.bold ?? false);
@@ -169,7 +170,7 @@ for (let round = 0; round < 12; round++) {
 }
 
 const frames = built.flatMap((row, p) => row.map((b) => ({
-  // compare の枠の名前（scene-svg.ts の frames の text）と同じ作り方
+  // compare の枠の名前（page-svg.ts の frames の text）と同じ作り方
   page: p + 1, text: [...layoutParagraphs(faces, toTextParagraphs(b.el.shape.text), b.avail).lines.map((l) => l.pieces.map((q) => q.text).join("")).join(" ").trim()].slice(0, 20).join(""),
   kind: b.slot.kind, size: b.slot.item.fontSize, bold: !!b.slot.item.bold, align: b.slot.item.align ?? "left", spacing: b.slot.item.lineSpacing ?? 100, fill: !!b.slot.item.backgroundColor, mono: !!b.slot.item.mono,
   avail: Math.round(b.avail * 100) / 100, lines: layoutParagraphs(faces, toTextParagraphs(b.el.shape.text), b.avail).lines.length, margin: margin(b.el.shape.text, b.avail), edge: b.slot.edge && b.slot.delta !== undefined,

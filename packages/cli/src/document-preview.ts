@@ -7,8 +7,8 @@ import { lintDocument, RULES, suppressDocDiagnostics, type Diagnostic } from "@k
 import { paginateDocument } from "@kumu/docs-core/paginate";
 import { resolveImageSizes } from "@kumu/docs-core/images";
 import type { DocumentIR, DocumentWarning } from "@kumu/docs-core/doc";
-import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
-import { imageResolver, toHtml, viewerInput } from "@kumu/slides-render/html";
+import { fetchFonts, fontMetrics } from "@kumu/render/raster";
+import { imageResolver, toHtml, viewerInput } from "@kumu/render/html";
 export async function documentPreview(doc: DocumentIR, options: { fontsDir?: string; iconsDir?: string | null; copyright?: string; warn?: (w: DocumentWarning) => void } = {}) {
   const images = new Map<string, Promise<{ data: ArrayBuffer; headers: Headers }>>();
   const fetchImage = async (url: string, init?: RequestInit): Promise<Response> => {

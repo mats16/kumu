@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
 import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
-import { loadDeck, presentationOf } from "../src/engine.ts";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
 import { lint } from "../src/lint.ts";
-import { pageKey } from "../src/google/notes.ts";
-import { pagesOf } from "../src/google/build.ts";
-import { sceneDiagnostics } from "../src/html-deck.ts";
+import { pageKey, indexPageRequests } from "../src/presentation/page-identity.ts";
+import { sceneDiagnostics } from "../src/lint-deck.ts";
 import { memoryFs } from "@kumu/core/fs";
 
 const refs = { S1: { title: "公式", location: "https://example.com", public: true, category: "official" }, S2: { title: "会議", category: "meeting", public: false } };
@@ -108,17 +107,17 @@ test("spotlight は元ページの事実を引き継ぐ", () => {
 });
 test("Google の並べ替え後も対応する手元ページの事実だけを点検する", async () => {
   const l = await loadDeck(deck({ pages: ["p.json", "q.json"] }), { copyright: "", logWarnings: false, files: files(page({ citation: "公式", factIds: ["F1"], body: [{ type: "text", text: "6倍" }] }), { "q.json": JSON.stringify(page({ citation: "公式", factIds: ["F2"], body: [{ type: "text", text: "6倍" }] })) }) });
-  const local = presentationOf(l), hashes = pagesOf(l.deck, l.requests)[1];
+  const local = presentationOf(l), hashes = indexPageRequests(l.deck, l.requests).hashes;
   const names = Object.fromEntries(Object.entries(l.deck.pageNames).map(([name, id]) => [id, name]));
   const google = { ...local, slides: [...local.slides].reverse().map((p: any, i: number) => ({ ...p, objectId: `google_${i}k${pageKey(names[p.objectId]!)}h${hashes[p.objectId]}` })) };
-  const ds = await lint(google, { local: { deck: local, hashes: pagesOf(l.deck, l.requests)[1], pageNames: l.deck.pageNames }, referenceMeta: l.deck.referenceMeta });
+  const ds = await lint(google, { local: { deck: local, hashes: indexPageRequests(l.deck, l.requests).hashes, pageNames: l.deck.pageNames }, referenceMeta: l.deck.referenceMeta });
   expect(ds.filter((d) => d.rule === "ref/unbacked-number").map((d) => d.page)).toEqual([2]);
 });
 
 test("対応先がない・一意でない Google ページも非公開リンクを点検し、別ページの事実は借りない", async () => {
   const url = "https://intra.example.com/report";
   const { l } = await check(page({ citation: `[内部](${url})`, factIds: ["F1"], body: [{ type: "text", text: "25%" }] }), deck(), {}, { "refs.json": ledger({ S1: { title: "内部", location: url, public: false } }, { F1: { claim: "3倍", category: "number", basis: { refs: ["S1"] } } }) });
-  const original = presentationOf(l), source = original.slides[0]!, hashes = pagesOf(l.deck, l.requests)[1], hash = hashes[source.objectId];
+  const original = presentationOf(l), source = original.slides[0]!, hashes = indexPageRequests(l.deck, l.requests).hashes, hash = hashes[source.objectId];
   for (const mode of ["added", "ambiguous", "unhashed-id"]) {
     const local = { deck: structuredClone(original), hashes: { ...hashes } };
     const saved = structuredClone(original);
@@ -141,10 +140,9 @@ test("対応先がない・一意でない Google ページも非公開リンク
   }
 });
 
-
 test("Google 側で出典行を消した場合は no-citation を出す", async () => {
   const { l } = await check(page({ citation: "公式" }));
-  const local = presentationOf(l), hashes = pagesOf(l.deck, l.requests)[1], saved = structuredClone(local);
+  const local = presentationOf(l), hashes = indexPageRequests(l.deck, l.requests).hashes, saved = structuredClone(local);
   const slide = saved.slides[0]!;
   slide.objectId += `h${hashes[slide.objectId]}`;
   const opts = { referenceMeta: l.deck.referenceMeta, local: { deck: local, hashes, pageNames: l.deck.pageNames } };
@@ -185,7 +183,7 @@ test("引用の題名・補足・複数段落は事実照合から除き、同�
   for (const citation of ["[Report on the $50M market](https://example.com)・補足は$60M", "[Report on the $50M market](https://example.com)\n補足は$60M"]) for (const body of ["20%", "20% $50M $60M"]) {
     const { l } = await check(page({ citation, factIds: ["F1"], body: [{ type: "text", text: body }] }), deck(), {}, { "refs.json": ledger({ S1: { title: "Report on the $50M market", location: "https://example.com" } }, { F1: { claim: "20%", category: "number", basis: { refs: ["S1"] }, verifiedAt: "2026-12-01" } }) });
     const hasBodyNumbers = body.includes("$50M");
-    const local = presentationOf(l), hashes = pagesOf(l.deck, l.requests)[1];
+    const local = presentationOf(l), hashes = indexPageRequests(l.deck, l.requests).hashes;
     const options = { referenceMeta: l.deck.referenceMeta, local: { deck: local, hashes, pageNames: l.deck.pageNames } };
     expect((await lint(local, { referenceMeta: l.deck.referenceMeta })).some((d) => d.rule === "ref/unbacked-number")).toBe(hasBodyNumbers);
     expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.rule === "ref/unbacked-number")).toBe(hasBodyNumbers);

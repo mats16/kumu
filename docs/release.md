@@ -2,6 +2,9 @@
 
 ## 次回のリリースノート
 
+- Canvas は文字の折り返し、箱の寸法、表やグラフの描画をホワイトボード専用にした。同じ原稿でも配置が変わる。ライブ更新では、移動だけの箱は中身を描き直さない。印や文字が収まらない幅や列を超える固定幅にはエラーを返す。
+- 非互換（Canvas ライブラリ）　`CanvasScene` はビューアー用の描画データになり、`CANVAS_FORMAT`、`format`、`textLayout` とコンパイル設定の `company`・`logWarnings` を削除した。独自の composer が展開できるのは 7 種類の箱と箱内の `text`・`tag`・`row`・`stack`・`grid`。原稿は引き続き `canvas/v1` で書く。
+
 - Slides・Docs の `new` と `apply` で、原稿の `description` を Google Drive のファイルの説明に反映し、`properties` に `kumu_api_version` と `kumu_revision` を記録する。Docs は `kumu_source_hash` も記録し、原稿と文書の本文が一致して説明だけを変えた場合は本文を組み直さない。公開プロパティの更新が失敗しても編集検知用の記録を残す。ページハッシュと編集検知用の `appProperties` のキーは変わらない。詳しくは [Slides](../skills/kumu-slides/references/google-slides.md#drive-metadata)・[Docs](../skills/kumu-docs/references/doc-json.md) を参照。
 
 - Google の既存ファイルを更新する `kumu build` を `kumu apply`、`kumu-docs build` を `kumu-docs apply` に改めた（非互換）。旧名は新しい名前を案内して止まる。スライドの `plan` は書き込まずに変更予定を示し、`apply` は実行時の差分を反映する。文書の `apply` は通常、本文を置き換える。新規作成は従来どおり `new`。この改名で共有設定や画面での修正・コメントの確認方法は変わらない。
@@ -9,6 +12,7 @@
 - 非互換（Google への書き出し先）: deck.json・doc.json に書き出し先 `"remote": {"google": {"fileId": "<ID>"}}` を足し、`kumu plan`・`kumu apply`・`kumu-docs apply` はデッキ・文書の ID をここから読むようにした。従来の `publish.google.fileId` を書いた原稿では、ID を保ったまま最上位のキーを `remote` に変更する。旧キーのままでは止まる。
   - `<デッキ>`・`<文書>` の位置引数をなくした。`kumu plan|build <デッキ> deck.json` は `kumu plan|apply deck.json`、`kumu-docs build <文書> [doc.json]` は `kumu-docs apply [doc.json]` になった。`plan`・`apply` に ID・URL を渡すと、deck.json・doc.json に書く `"fileId"` の値（URL なら取り出した ID）を示して止まる。`remote.google` がなければ、`kumu new` で作るか ID を書くように示して止まる。
   - `kumu new`・`kumu-docs new` は、作ったデッキ・文書の ID を `remote.google.fileId` に書き戻す（書く直前に読み直し、ほかのキー・字下げ・末尾の改行を保つ。書けなければ作ったものは残して、手で足す値を警告に出す）。`remote.google` がすでにあれば、作る前に止まる。`kumu new`・`plan`・`apply` は deck.json（`kind: deck`）だけを受ける（ページのファイル 1 つは deck.json の `pages` に並べる）。読むのは一番外の deck.json の `remote` だけ。
+  - `plan`・`apply` は Google Slides の読み込み中に `remote.google.fileId` が変わると更新前に止まる。Slides・Docs の `new` は、書き戻す時点で `remote` が編集中で形式が合わない場合も、その内容を保ち、作成済みの ID を警告に出す。
   - スライドの組むページの選び方を、ページ・入れ子のデッキ・テーマ・要素のファイルの位置引数から、`--pages <番号>,…`（`kumu pages`・`lint`・`render` と同じ番号）に変えた。ファイルでは選べなくなった。元のページを選ぶと、それを base にした spotlight のページも今と同じく自動で入り、plan・apply の出力の `selected` に `spotlightOf` として出る。base がデッキに並んでいない spotlight は、spotlight のページの番号で選ぶ。plan・apply の出力に、書き換えるデッキの `title`・`url` と、`--pages` なら選んだページの番号・ファイル・題（`selected`）を足した。
   - `kumu init`（文書）は `remote` を写さない（写すと、新しい文書の apply がテンプレートの文書を書き換える）。手でフォルダを複製したときは `fileId` も付いてくるので、`new` の前に `remote.google` を消す。
   - 書き出し用の入力ファイルは、大文字・小文字を問わず `.json` の拡張子を必要とする。`new` でも Google に作る前に確かめる。`--pages` の書式と範囲も、Google に接続する前に確かめる。

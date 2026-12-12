@@ -13,9 +13,10 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
+    "@kumu/elements": "workspace:*",
     "@kumu/core": "workspace:*",
     "@kumu/google": "workspace:*",
     "@kumu/slides-core": "workspace:*",
-    "@kumu/slides-render": "workspace:*"
+    "@kumu/render": "workspace:*"
   }
 }

@@ -2,23 +2,24 @@
 // KUMU_WRITE_FIXTURES=1 bun test で、比べずに今の出力を書く（変えたら PR に理由を書く）。
 import { afterAll, describe, expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import type { Part, Parts } from "@kumu/core/text";
-import { FIXED, NAMED, ROLE, VISUAL } from "@kumu/slides-core/consts";
+import { FIXED, NAMED, ROLE, VISUAL } from "@kumu/elements/palette";
 import { barTicks, commaNum, decFixed, places } from "@kumu/slides-core/spec/chart-scale";
-import { specDeck, type ResolvedPage, type SpecDeck } from "@kumu/slides-core/spec/files";
-import { createSpecEnv, SpecPage } from "@kumu/slides-core/spec/page";
+import { composePages, layoutDeck } from "@kumu/slides-core/spec/compose-deck";
+import type { ResolvedPage, SpecDeck } from "@kumu/slides-core/spec/layout-page";
+import { createSpecEnv } from "@kumu/slides-core/spec/element-layout";
 import { createThemeContext } from "@kumu/slides-core/theme";
-import { JsonError, parseJson } from "@kumu/slides-core/spec/json";
+import { JsonError, parseJson } from "@kumu/core/json";
 import { showValue } from "@kumu/core/schema";
-import { layoutDefs } from "@kumu/slides-core/layouts";
-import { matchFx } from "../../../tools/fixtures.ts";
-import { specBrief, specSchema, type Obj } from "@kumu/slides-core/spec/schema";
-import { specMd, specPlain } from "@kumu/slides-core/spec/md";
+import { layoutDefs } from "@kumu/elements/layouts";
+import { specBrief, specSchema } from "@kumu/slides-core/spec/schema";
+import { type Obj } from "@kumu/elements/spec/schema";
+import { specMd, specPlain } from "@kumu/elements/spec/md";
 
 const root = join(import.meta.dir, "../../..");
 // 見本は API に渡す dict の NaN・Infinity も書く（JSON にない値なので、そのままの字で書いて読む）
@@ -183,7 +184,8 @@ describe("インライン強調", () => {
   test("記法を読まない欄は強調を拒み、コードとノートはそのまま保つ", () => {
     const compile = (page: Obj) => {
       const d = new FakeDeck();
-      specDeck(d, page, undefined, createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}), asset, hexOf: themeHex({}) }));
+      const env = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}), asset, hexOf: themeHex({}) });
+      layoutDeck(d, composePages(page, env), env);
       return d;
     };
     for (const text of ["<mark>x</mark>", "</mark>"]) {
@@ -230,10 +232,10 @@ describe("インライン強調", () => {
 describe("samples", () => {
   for (const theme of ["navy", "white", "blue"]) {
     test(theme, () => {
-      const hexOf = themeHex(JSON.parse(readFileSync(join(root, "packages/slides-core/themes", `${theme}.json`), "utf8")).colors);
+      const hexOf = themeHex(JSON.parse(readFileSync(join(root, "packages/elements/themes", `${theme}.json`), "utf8")).colors);
       const specEnv = createSpecEnv({ fs: nodeFs(), theme: createThemeContext({}, { font: FONT }), asset, hexOf });
       const d = new FakeDeck();
-      specDeck(d, join(root, "fixtures/samples/deck.json"), undefined, specEnv);
+      layoutDeck(d, composePages(join(root, "fixtures/samples/deck.json"), specEnv), specEnv);
       const got = JSON.parse(JSON.stringify(d.resolved).replaceAll(ASSETS, "<assets>"));
       if (WRITE) return writeFx(got, "slides", theme, "resolved.json");
       const want = fx("slides", theme, "resolved.json");
@@ -279,7 +281,7 @@ describe("cases", () => {
       process.chdir(tmp);
       let error: string | null = null;
       try {
-        specDeck(d, c.src, undefined, specEnv);
+        layoutDeck(d, composePages(c.src, specEnv), specEnv);
       } catch (x) {
         if (!(x instanceof KumuError)) throw x;
         error = norm(x.message);

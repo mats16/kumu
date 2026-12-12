@@ -1,7 +1,7 @@
-/* kumu live・kumu-docs serve の画面（/assets/live.css）。共有の変数と部品は @kumu/ui から、スライドショー・Docs・Canvas の viewer の見た目は slides-render から読む */
+/* kumu live・kumu-docs serve の画面（/assets/live.css）。共有の変数と部品は @kumu/ui から、スライドショー・Docs・Canvas の viewer の見た目は render から読む */
 @import "@kumu/ui/tokens.css";
 @import "@kumu/ui/ui.css";
-@import "@kumu/slides-render/viewer.css";
+@import "@kumu/render/viewer.css";
 @import "./common.css";
 
 html, body { margin: 0; height: 100%; }

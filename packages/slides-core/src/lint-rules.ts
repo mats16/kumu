@@ -1,7 +1,7 @@
 // Slides の lint 規則の台帳（@kumu/slides-core に置き、スキーマ検証と lint 実装で共有する）。
 // 規則の ID は意味カテゴリ（text・structure・ref・layout・build・google）/<名前> とし、評価層は layer で持つ。
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
-import { COPYRIGHT_PT } from "./consts.ts";
+import { COPYRIGHT_PT } from "./layout/constants.ts";
 
 export type Layer = "json" | "layout" | "google";
 export type Rule = {

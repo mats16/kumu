@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as api from "../src/index.ts";
 import * as core from "@kumu/core";
-import { GoogleClient, guard, pptxOf } from "@kumu/google";
-import { svgToPng } from "@kumu/slides-render/raster";
+import { GoogleClient, guard } from "@kumu/google";
+import { imagePptx } from "@kumu/google/image-urls";
+import { svgToPng } from "@kumu/render/raster";
 import { serializedRebuild } from "../src/rebuild.ts";
 
 test("パッケージの root export からライブラリを読み込める", () => {
@@ -27,7 +28,7 @@ test("画像を運ぶ PPTX は PATH に Node/npm がなくても作れる（PNG�
     writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUZkAAAAASUVORK5CYII=", "base64"));
     writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="6"><rect width="12" height="6" fill="red"/></svg>');
     process.env.PATH = d;
-    const pptx = await pptxOf([png, svg], { rasterizeSvg: svgToPng });
+    const pptx = await imagePptx([png, svg], { rasterizeSvg: svgToPng });
     expect(Buffer.from(pptx.slice(0, 2)).toString()).toBe("PK");
     process.env.PATH = path;
     const f = join(d, "images.pptx");
@@ -133,7 +134,7 @@ test("guard は 101 件目以降の未解決コメントも止め、ignoredComme
 
 
 test("viewer は未登録・読み込み失敗・太さ不足の書体を欠落として返す", async () => {
-  const { missingFonts } = await import("@kumu/slides-render/viewer");
+  const { missingFonts } = await import("@kumu/render/viewer");
   const required = ["Absent:400", "Broken:400", "Regular:700", "Variable:700", "Quoted:400"];
   const faces = [
     { family: "Broken", weight: "normal", status: "error" },
@@ -146,11 +147,11 @@ test("viewer は未登録・読み込み失敗・太さ不足の書体を欠落�
   expect(missingFonts(["Variable:700"], faces, () => false)).toEqual(["Variable:700"]);
 });
 
-test("fontNeeds は SceneDeck のテキスト・表の書体・太さごとに描く字を集め、改行とノートの字は入れない", async () => {
-  const { fontNeeds } = await import("@kumu/slides-render/webfonts");
+test("pageFontNeeds は SceneDeck のテキスト・表の書体・太さごとに描く字を集め、改行とノートの字は入れない", async () => {
+  const { pageFontNeeds } = await import("@kumu/render/page-fonts");
   const { SCENE_FORMAT } = await import("@kumu/core/scene");
   const c = { hex: "303F47" };
-  const need = fontNeeds({
+  const need = pageFontNeeds({
     format: SCENE_FORMAT, title: "t", pageSize: { w: 960, h: 540 }, themeName: "navy", font: "Noto Sans JP", mono: "Noto Sans Mono", cornerRadius: 7.2, copyright: "", composer: "default", textLayout: "estimated", diagnostics: [],
     pages: [{
       id: "p1", pageLayout: "page", notes: "ノート", footer: false,
@@ -164,18 +165,18 @@ test("fontNeeds は SceneDeck のテキスト・表の書体・太さごとに�
 });
 
 test("全行を強調したコードとコマンドだけの端末も、行を決める太さの書体をそろえる", async () => {
-  const { fontNeeds } = await import("@kumu/slides-render/webfonts");
+  const { pageFontNeeds } = await import("@kumu/render/page-fonts");
   for (const body of [[{ type: "code", code: "hello", highlightLines: [1] }], [{ type: "code", title: "Terminal", code: "$ echo hello" }]]) {
     const c = await api.compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Code", body }, { copyright: "", logWarnings: false });
     expect(c.scene).not.toBeNull();
-    const need = fontNeeds(c.scene!);
+    const need = pageFontNeeds(c.scene!);
     expect(need.has("Cascadia Mono:400")).toBe(true);
     expect(need.has("Cascadia Mono:700")).toBe(false);
   }
 });
 
 test("結合した表セルの中を罫線が横切らず、残りの区切りと外枠は描く", async () => {
-  const { renderScenePageToSvg } = await import("@kumu/slides-render/scene-svg");
+  const { renderScenePageToSvg } = await import("@kumu/render/page-svg");
   for (const rows of [[["A", "B"], ["C", "D"]], [[{ text: "merged", colspan: 2 }], ["A", "B"]], [[{ text: "merged", rowspan: 2 }, "A"], ["B"]]]) {
     const c = await api.compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Table", body: [{ type: "table", rows, borders: "grid" }] }, { copyright: "", logWarnings: false });
     expect(c.scene).not.toBeNull();
@@ -185,7 +186,7 @@ test("結合した表セルの中を罫線が横切らず、残りの区切り�
 });
 
 test("1 ページを描く字幅測定は、ほかのページの数で増えない", async () => {
-  const { renderScenePageToSvg } = await import("@kumu/slides-render/scene-svg");
+  const { renderScenePageToSvg } = await import("@kumu/render/page-svg");
   const c = await api.compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Page", body: [{ type: "text", text: "Measured once" }] }, { copyright: "", logWarnings: false });
   expect(c.scene).not.toBeNull();
   const counts = [1, 10, 50].map((n) => {

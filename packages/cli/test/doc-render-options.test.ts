@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { Faces, layoutParagraphs, resolveTextLayout, SCENE_FORMAT, type SceneDeck, type TextParagraph } from "@kumu/core/scene";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { createRenderer } from "@kumu/slides-render/renderer";
-import { rasterSize } from "@kumu/slides-render/raster";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { createRenderer } from "@kumu/render/renderer";
+import { rasterSize } from "@kumu/render/raster";
 
 const paragraph: TextParagraph = { runs: [{ text: "本文", fontFamily: "Noto Sans JP", fontSize: 10, color: { hex: "000000" } }], align: "START", lineSpacing: 100 };
 const deck: SceneDeck<"estimated"> = { format: SCENE_FORMAT, title: "題", pageSize: { w: 595.28, h: 841.89 }, themeName: "standard", font: "Noto Sans JP", mono: "Roboto Mono", cornerRadius: 0, copyright: "", composer: "", textLayout: "estimated", diagnostics: [], pages: [1, 2].map((n) => ({ id: `p${n}`, pageLayout: "document", notes: "", nodes: [{ kind: "text", id: `t${n}`, rect: { x: 20, y: 20, w: 300, h: 100 }, insetX: 0, insetY: 0, valign: "TOP", paragraphs: [{ ...paragraph, bulletLabel: "a.", indentStart: 18, indentFirstLine: 10 }], lines: undefined }] })) };

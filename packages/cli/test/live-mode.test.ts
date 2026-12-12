@@ -4,9 +4,10 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { prepareDeck } from "@kumu/slides-google/engine";
-import { svgToPng, type FontFile } from "@kumu/slides-render/raster";
-import { evaluateVariants, inspectTarget } from "../src/variants.ts";
+import { prepareDeck } from "@kumu/slides-google/prepare-deck";
+import { svgToPng, type FontFile } from "@kumu/render/raster";
+import { evaluateVariants } from "../src/variants/evaluate.ts";
+import { inspectTarget } from "../src/variants/target.ts";
 import { liveInbox, liveNext, pollLiveFeedback } from "../src/live-feedback.ts";
 import { firstSession, liveEvents, startLive } from "./live-server.ts";
 
@@ -324,7 +325,7 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
       import { mock } from "bun:test";
       import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
       import { Hono } from "hono";
-      const path = ${JSON.stringify(join(import.meta.dir, "../src/variants.ts"))};
+      const path = ${JSON.stringify(join(import.meta.dir, "../src/variants/evaluate.ts"))};
       const real = await import(path), evaluate = real.evaluateVariants;
       let entered, release, gate;
       mock.module(path, () => ({ ...real, evaluateVariants: async (...args) => {

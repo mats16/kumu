@@ -1,6 +1,6 @@
 // viewer SDK（mountViewer・mountCanvasViewer）を Preact の部品として使う。live のスライドショー・Docs・Canvas が共有する。
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { mountCanvasViewer, mountViewer, type CanvasInput, type CanvasViewer, type Viewer, type ViewerInput } from "@kumu/slides-render/viewer";
+import { mountCanvasViewer, mountViewer, type CanvasInput, type CanvasViewer, type Viewer, type ViewerInput } from "@kumu/render/viewer";
 
 /** input が替わると update する（ページ・ペンの線は viewer が保つ） */
 export function SlideViewer({ input, start, onPage, class: cls = "" }: { input: ViewerInput; start?: number; onPage?: (index: number, count: number) => void; class?: string }) {

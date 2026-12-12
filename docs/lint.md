@@ -2,13 +2,19 @@
 
 `kumu lint` の使い方・3 つの層・指摘の形・規則の一覧は、利用者向けのスキルの [skills/kumu-slides/references/lint.md](../skills/kumu-slides/references/lint.md) に書く（規則を足したり変えたりしたら、そちらの表も直す）。この文書は、点検の仕組みと、規則を持つ決まりを書く（`packages/slides-google/src/lint.ts`）。
 
+## 実装の入口
+
+- [lint-deck.ts](../packages/slides-google/src/lint-deck.ts) の `lintDeck` は CLI とプレビューで共通。保存先と元のページの対応を一度求め、規則の判定と suppress に同じ対応を使う。`sceneDiagnostics` がプレビュー用に論理 ID へ戻す。
+- [lint.ts](../packages/slides-google/src/lint.ts) がページを順に調べ、最後にデッキ全体の判定を行う。[lint/](../packages/slides-google/src/lint/) の `page.ts` でデッキ・ページの情報をまとめ、`elements.ts` で個々の要素、`layout.ts` で配置、`body.ts` で本文の構成を調べる。行の測定は `text-layout.ts`、図形の読み取りは `shapes.ts` が担う。
+- 保存先との照合は `saved-slides.ts`、指摘への元ファイルの付与と suppress は `diagnostics.ts` にある。
+
 ## 層の作り
 
 - `layout` は SVG や Google の画像でなく、行と位置のデータを見る。手元と Google の画像が同じでも（`compare` で差が出なくても）、両方に共通の崩れ（塗りの箱から字がはみ出す、上の文字が下の文字に重なる）を見つける。
 - 行は、CLI では描くときと同じ書体のファイルの字幅で決める（`render`・`html` と同じ。書体は `$KUMU_HOME/cache/fonts` に取ってくる）。`lint()` に `metrics` を渡さなければ、字幅の見積もりで決める（`lint.test.ts` の期待値はこちら）。
-- `google` の層の「直した文字」は、`apply` がページの ID に付ける中身のハッシュ（`pagesOf`）で手元のページと対応づけ、ハッシュは `apply` と同じく保存先のレイアウト ID・テーマ適用後の書体で解いた要求から計算する。JSON にテーマがなければ保存先から受け継ぐ。要素は ID の番号の差で対応づける。後から採番するフッターなどは、対応のない同じ種類・位置・大きさの相手が双方で一意なら結ぶ（`compare` と同じ `geometry.ts`）。
+- `google` の層の「直した文字」は、`apply` がページの ID に付ける中身のハッシュ（`indexPageRequests`）で手元のページと対応づけ、ハッシュは `apply` と同じく保存先のレイアウト ID・テーマ適用後の書体で解いた要求から計算する。JSON にテーマがなければ保存先から受け継ぐ。要素は ID の番号の差で対応づける。後から採番するフッターなどは、対応のない同じ種類・位置・大きさの相手が双方で一意なら結ぶ（`compare` と同じ `geometry.ts`）。
 - 同じ中身のページが複数あるときは、保存済み ID のファイル名キーも使って元のページを一意に決める。キーのない旧形式はハッシュの候補が 1 枚の場合だけ対応づける。候補が曖昧、またはキーが一致しない場合は、文字の比較と元 JSON の場所の付与を省く。
-- 公開 API の `lint()` で `local.pageNames` を省略した場合は、保存済み ID のキーの有無にかかわらず、ハッシュの候補が 1 枚の場合だけ対応づける。`pageNames` を渡した場合は、そのマップでファイル名キーも照合する（CLI は常に渡す）。
+- 内部関数 `lint()` で `local.pageNames` を省略した場合は、保存済み ID のキーの有無にかかわらず、ハッシュの候補が 1 枚の場合だけ対応づける。`pageNames` を渡した場合は、そのマップでファイル名キーも照合する（CLI は常に渡す）。
 - 保存先にテーマの目印がない、またはそのテーマファイルを読めない場合も、点検を続ける。前回送った要求を再現できないため文字の比較は省くが、テーマの目印の欠落や JSON・配置などの指摘は返す。
 
 ## 指摘の形
@@ -59,7 +65,7 @@ ai-desktools の `lint.py` にあって kumu にまだない規則。足すと�
 | 文節の途中の折り返し（BudouX の位置を使う）・強調した語や「に｜よって」の折り返し | layout | 入れない（改行は kumu が決めて Google にも渡すので、画像で見た位置を書き手が言い換えか `<br>` で直す。スキルの design-principles の Japanese text） |
 | 画像で測る文字と箱の端の間（check_slides.py の box_pad） | google | まだない（Google の画像を測る） |
 
-ai-desktools の deck-design（`slides.md`・`slides_patterns.md`）と deck-review（`prompt_slides.md`）の見た目の決まりのうち、JSON と配置から決まらないもの（意味の違う線の描き分け（写すか問い合わせるか など）、比べる図の骨組み、流れの向き、ロゴと接続の書き方、提供ステージの札の置き場所、目次の中身、グラフの尺度）は lint にせず、スキルの [design-principles](../skills/kumu-slides/references/design-principles.md#diagrams-charts-and-labels) に書いた。聞き手の構成に当てはめた図（slides-visual-031・032）は、確かめたことと提案・想定の区別が資料づくりの進め方に依るので、kumu のスキルに入れず ai-desktools に残す。囲みの中の部品の 0.08 in（slides-visual-044）と、枝分かれでも合流でもない折れ線（slides-visual-043）は、組むときの警告（`build/warning`、`spec/page.ts`・`spec/elements/arrow.ts`）が持つ。
+ai-desktools の deck-design（`slides.md`・`slides_patterns.md`）と deck-review（`prompt_slides.md`）の見た目の決まりのうち、JSON と配置から決まらないもの（意味の違う線の描き分け（写すか問い合わせるか など）、比べる図の骨組み、流れの向き、ロゴと接続の書き方、提供ステージの札の置き場所、目次の中身、グラフの尺度）は lint にせず、スキルの [design-principles](../skills/kumu-slides/references/design-principles.md#diagrams-charts-and-labels) に書いた。聞き手の構成に当てはめた図（slides-visual-031・032）は、確かめたことと提案・想定の区別が資料づくりの進め方に依るので、kumu のスキルに入れず ai-desktools に残す。囲みの中の部品の 0.08 in（slides-visual-044）と、枝分かれでも合流でもない折れ線（slides-visual-043）は、組むときの警告（`build/warning`、`spec/element-layout.ts`・`spec/elements/arrow.ts`）が持つ。
 
 ## テスト
 

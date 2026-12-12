@@ -1,0 +1,7 @@
+{
+  "name": "@kumu/elements",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*.ts" },
+  "dependencies": { "@kumu/core": "workspace:*" }
+}

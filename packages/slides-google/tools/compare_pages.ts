@@ -4,11 +4,12 @@
 //   --text は行（改行・位置・字の比）と文字の外の画素も比べる（large だけ。docs/compare.md）。
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { compare, readReference } from "../src/compare.ts";
-import { loadDeck, presentationOf } from "../src/engine.ts";
-import { imageResolver } from "@kumu/slides-render/html";
-import { fetchFonts } from "@kumu/slides-render/raster";
-import type { Presentation } from "../src/google/decode.ts";
+import { compare } from "../src/compare/compare.ts";
+import { readReference } from "../src/compare/reference.ts";
+import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
+import { imageResolver } from "@kumu/render/html";
+import { fetchFonts } from "@kumu/render/raster";
+import type { Presentation } from "../src/presentation/decode.ts";
 import { COMPARE_OPTIONS, COMPARE_SOURCES as SOURCES } from "../../../tools/compare_samples.ts";
 
 const ROOT = join(import.meta.dir, "../../..");

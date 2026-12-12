@@ -5,7 +5,8 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main as kumu } from "@kumu/cli";
-import { main, DOCS_COMMANDS, OPTIONS, USAGE } from "@kumu/cli/docs";
+import { main } from "@kumu/cli/docs";
+import { DOCS_COMMANDS, OPTIONS, USAGE } from "@kumu/cli/doc-options";
 import { writeRemoteFileId } from "@kumu/cli/remote";
 import { nodeFs } from "@kumu/core/fs-node";
 import { compileDocument } from "@kumu/docs-core/compile-document";
@@ -223,14 +224,17 @@ test("new は拡張子のない文書を Google に通信する前に拒む", as
   expect(api.calls).toEqual([]);
 });
 
-test("new の実行中に書き出し先が追加されたら既存の ID を保ち、作った ID を警告する", async () => {
+test.each([
+  { remote: { google: { fileId: "first" } }, reason: "first", advice: "別の原稿の" },
+  { remote: "編集中", reason: ".remote:", advice: "書き出し先が未設定なら" },
+])("new の実行中に追加された remote を保ち、作った ID を警告する（%j）", async ({ remote, reason, advice }) => {
   const dir = work(), file = join(dir, "doc.json");
   writeDocument(file, { name: "題" }, "本文\n");
   let saved = "";
   const api = fakeApi({ get: (url) => {
     if (!url.includes("/files?")) return undefined;
     const doc = JSON.parse(readFileSync(file, "utf8"));
-    saved = JSON.stringify({ ...doc, remote: { google: { fileId: "first" } } }, null, 4);
+    saved = JSON.stringify({ ...doc, remote }, null, 4);
     writeFileSync(file, saved);
     return { id: "second" };
   } });
@@ -242,8 +246,8 @@ test("new の実行中に書き出し先が追加されたら既存の ID を保
   } finally { process.stderr.write = write; }
   expect(saved).not.toBe("");
   expect(readFileSync(file, "utf8")).toBe(saved);
-  expect(warning).toContain("first");
-  expect(warning).toContain("別の原稿の remote.google.fileId に second を設定する");
+  expect(warning).toContain(reason);
+  expect(warning).toContain(`${advice} remote.google.fileId に second を設定する`);
   expect(warning).not.toContain('"remote":');
   expect(api.calls.some((call) => call.method === "DELETE")).toBe(false);
 });

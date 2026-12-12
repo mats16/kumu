@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { COMMANDS, OPTIONS, USAGE, usageOf } from "../src/slides.ts";
+import { COMMANDS, OPTIONS, USAGE, usageOf } from "../src/slide-options.ts";
 import { main } from "@kumu/cli";
 import { GoogleClient } from "@kumu/google";
 import pkg from "../package.json";

@@ -1,17 +1,19 @@
 // 部品に追従する札。位置は全要素を置いた後に解き、親の描画直後へ差し込む。
 import { roundHalfEven } from "@kumu/core/py";
 import { KumuError } from "@kumu/core/errors";
-import { childOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
-import { NUM, onGround } from "../../consts.ts";
-import { BADGE_H, BADGE_PT, badgeW, PAGE_H, PAGE_W } from "../../layouts.ts";
+import { childOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { NUM } from "../../layout/constants.ts";
+import { onGround } from "@kumu/elements/palette";
+import { BADGE_H } from "@kumu/elements/layouts";
+import { BADGE_PT, badgeW } from "../../layout/page-layout.ts";
 import { cardTextFrames, numW, textEnvelope } from "../../measure.ts";
-import { badgeInk } from "../../theme.ts";
+import { badgeInk } from "@kumu/elements/theme";
 import type { DrawCall, TextOptions } from "../draw.ts";
 import { rectCross, rectIn, type Rect } from "../geometry.ts";
-import { specColor, specMd, specPlain } from "../md.ts";
+import { specColor } from "@kumu/elements/spec/md";
 import { imageBounds } from "./image.ts";
-import type { ElementOf, R, SpecPage } from "../page.ts";
-import { ELEMENT_BADGE, specCheck } from "../schema.ts";
+import type { ElementOf } from "@kumu/elements/spec/types";
+import type { R, ElementLayout } from "../element-layout.ts";
 
 type BadgeElement = ElementOf<"card" | "image">;
 export type BadgeContainer = { loc: string; type: string };
@@ -20,20 +22,11 @@ export type PendingBadge = {
   parent: BadgeContainer | null; bounds: R; origin?: SourceOrigin;
 };
 
-export function checkElementBadge(e: BadgeElement, loc: string): void {
-  if (e.badge === undefined) return;
-  const origin = getOrigin(e), at = `${loc}.badge`, b = typeof e.badge === "string" ? { text: e.badge } : e.badge;
-  const source = origin && childOrigin(origin, "badge");
-  specCheck(b, ELEMENT_BADGE, at, null, source);
-  if (!b.text.trim() || /[\r\n\v\u2028\u2029]/u.test(b.text) || specPlain(specMd(b.text, undefined, at)) !== b.text)
-    throw new KumuError(`${at}.text: 札の文字は空でない、記法なしの 1 行で書く（改行・<br>・**・リンク・\\ は書けない）`, typeof e.badge === "string" ? source : source && childOrigin(source, "text"));
-}
-
 // 角から離して置き、枠線の角の丸みを札で隠さない
 const INSET = 0.2, CLEAR = 0.03;
 
 /** 札の縦中央を上辺に合わせ、横へ最小限ずらし、次に下辺を試す。 */
-export function resolveElementBadges(sp: SpecPage, chrome: Rect[] = []): void {
+export function resolveElementBadges(sp: ElementLayout, chrome: Rect[] = []): void {
   if (!sp.badges.length) return;
   const solids = sp.solids();
   const result: { pending: PendingBadge; draw: DrawCall & TextOptions; band: number; fits: boolean; obstacles: Rect[]; minX: number }[] = [];
@@ -75,12 +68,12 @@ export function resolveElementBadges(sp: SpecPage, chrome: Rect[] = []): void {
     }
     const obstacles = [...inside, ...chrome, ...solids.filter(([l, , r]) => l !== loc && !rectIn(pending.rect, r)).map(([, , r]) => r), ...result.map((r) => [r.draw.x, r.draw.y, r.draw.w, r.draw.h] as Rect)];
     const inset = Math.min(INSET, Math.max(0, (w - bw) / 2));
-    const minX = Math.max(x + inset, bounds[0], 0), maxX = Math.min(x + w - inset - bw, bounds[0] + bounds[2] - bw, PAGE_W - bw);
+    const minX = Math.max(x + inset, bounds[0], 0), maxX = Math.min(x + w - inset - bw, bounds[0] + bounds[2] - bw, sp.bounds[2] - bw);
     const ys = [y - BADGE_H / 2, y + h - BADGE_H / 2];
     let bx = maxX, by = ys[0]!, band = 0, found = false;
     for (let i = 0; i < ys.length; i++) {
       const yy = ys[i]!;
-      if (yy < Math.max(bounds[1], 0) || yy + BADGE_H > Math.min(bounds[1] + bounds[3], PAGE_H)) continue;
+      if (yy < Math.max(bounds[1], 0) || yy + BADGE_H > Math.min(bounds[1] + bounds[3], sp.bounds[3])) continue;
       let xx = maxX;
       for (;;) {
         const hits = obstacles.filter(([ox, oy, ow, oh]) => yy < oy + oh + CLEAR && oy - CLEAR < yy + BADGE_H && xx < ox + ow + CLEAR - 1e-8 && ox - CLEAR + 1e-8 < xx + bw);

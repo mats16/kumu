@@ -4,24 +4,25 @@ import { memoryFs } from "@kumu/core/fs";
 import type { SceneNode } from "@kumu/core/scene";
 import { compileDeck, defineComposer, type Composer } from "../src/compile-deck.ts";
 import { compileToSceneDetailed } from "../src/layout/compile-scene.ts";
-import { composerCardShape, resolveComposer } from "../src/composer.ts";
-import { badgeW, BADGE_H } from "../src/layouts.ts";
-import { DEFAULT_THEME_CONTEXT, hexOf } from "../src/theme.ts";
-import { specColor } from "../src/spec/md.ts";
-import { createSpecEnv, SpecPage } from "../src/spec/page.ts";
-import { resolveElementBadges } from "../src/spec/elements/badge.ts";
-import { placeItems } from "../src/spec/elements/container.ts";
-import { connectArrows } from "../src/spec/elements/arrow.ts";
-import type { DrawCall } from "../src/spec/draw.ts";
-import { rectCross, type Rect } from "../src/spec/geometry.ts";
+import { composerCardShape, resolveComposer } from "@kumu/elements/composer";
+import { BADGE_H } from "@kumu/elements/layouts";
+import { badgeW } from "../src/layout/page-layout.ts";
+import { DEFAULT_THEME_CONTEXT, hexOf } from "@kumu/elements/theme";
+import { specColor } from "@kumu/elements/spec/md";
+import { createSpecEnv, ElementLayout } from "@kumu/slides-core/spec/element-layout";
+import { resolveElementBadges } from "@kumu/slides-core/spec/elements/badge";
+import { placeItems } from "@kumu/slides-core/spec/elements/container";
+import { connectArrows } from "@kumu/slides-core/spec/elements/arrow";
+import type { DrawCall } from "@kumu/slides-core/spec/draw";
+import { rectCross, type Rect } from "@kumu/slides-core/spec/geometry";
 
 const opts = { copyright: "© Example", logWarnings: false };
 const image = { type: "image", src: "https://example.com/image.png", h: 1 };
 const page = (body: object[], extra: object = {}, composer?: string | Composer) => compileToSceneDetailed({ apiVersion: "slides/v1", kind: "page", title: "題", body, ...extra }, { ...opts, composer });
 const badges = (p: ReturnType<typeof page>) => p.meta.resolved[0]!.els.filter((c): c is Extract<DrawCall, {call: "text"}> => c.call === "text" && c.loc.endsWith(".badge"));
 const solve = (items: object[], chrome: Rect[] = []) => {
-  const sp = new SpecPage("", null, createSpecEnv());
-  placeItems(sp, items, 0, 1, 10, 0.2, "body", 5);
+  const sp = new ElementLayout("", null, createSpecEnv());
+  placeItems(sp, items, 0, 1, 10, 0.2, "body", { frame: 5 });
   resolveElementBadges(sp, chrome.map(([x, y, w, h]) => [x, y + 1, w, h]));
   return sp;
 };
@@ -99,7 +100,7 @@ test("画像の枠線と札は contain の見える辺と cover の配置枠に�
       : unit === "%"
       ? `<svg width="100%" height="100%" viewBox="0 0 ${ratio * 100} 100"><svg width="1in" height="1in"/></svg>`
       : `<svg width="${ratio * 2}${unit}" height="2${unit}" viewBox="0 0 100 100"></svg>`;
-    const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": svg }) }));
+    const sp = new ElementLayout("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": svg }) }));
     expect(sp.measure({ type: "image", src: "image.svg" }, 4, "image")).toBeCloseTo(4 / ratio);
     placeItems(sp, [{ type: "image", src: "image.svg", fit, w: 4, h: 4, borderColor: "ACCENT", badge: "札" }], 0, 1, 4, 0.2, "body");
     resolveElementBadges(sp);
@@ -170,7 +171,7 @@ test("上端の障害物の手前までだけ水平スライドし、ページ�
 });
 
 test("縦の兄弟は同じ帯の右端をそろえ、横の兄弟は独立し、ID の矩形を変えない", () => {
-  const sp = new SpecPage("", null, createSpecEnv());
+  const sp = new ElementLayout("", null, createSpecEnv());
   placeItems(sp, [{ type: "stack", items: [
     { ...image, id: "a", badge: "A", h: 1 }, { ...image, id: "b", badge: "長い札", h: 1 },
   ] }], 0, 1, 4, 0.2, "body");
@@ -205,7 +206,7 @@ test("札を矢印の番号・ラベルの障害物へ登録する", () => {
 
 test("番号とラベルは要素の札を避けて線上を移動する", () => {
   const build = (obstacle: boolean) => {
-    const sp = new SpecPage("", null, createSpecEnv());
+    const sp = new ElementLayout("", null, createSpecEnv());
     if (obstacle) sp.badgeRects.push(["card.badge", "badge", [1.5, 1.8, 1, 0.4]]);
     sp.arrows.push([{ type: "arrow", from: [0, 2], to: [4, 2], label: "処理", num: 1 }, "arrow", [0, 0], null]);
     connectArrows(sp);
@@ -219,7 +220,7 @@ test("番号とラベルは要素の札を避けて線上を移動する", () =>
 });
 
 test("札は入れ子の frame を越えず、grid の列ごとに右端をそろえる", () => {
-  const sp = new SpecPage("", null, createSpecEnv());
+  const sp = new ElementLayout("", null, createSpecEnv());
   placeItems(sp, [{ type: "frame", h: 4, items: [
     { type: "grid", x: 1, y: 0.5, w: 6, columns: 2, items: [
       { ...image, badge: "A" }, { ...image, badge: "B" }, { ...image, badge: "長い札" }, { ...image, badge: "D" },
@@ -236,7 +237,7 @@ test("札は入れ子の frame を越えず、grid の列ごとに右端をそ�
 test("contain 画像の札は縦横の余白を除いた画像の辺に付き、cover と寸法不明 URL は配置枠を使う", () => {
   for (const [ratio, expected] of [[2, [0, 2, 4, 2]], [0.5, [1, 1, 2, 4]]] as const) {
     for (const fit of ["contain", "cover"] as const) for (const viewBox of ["", ` viewBox="0 0 100 ${ratio * 100}" preserveAspectRatio="none"`]) {
-      const sp = new SpecPage("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 100}" height="100"${viewBox}></svg>` }) }));
+      const sp = new ElementLayout("/", null, createSpecEnv({ fs: memoryFs({ "/image.svg": `<svg width="${ratio * 100}" height="100"${viewBox}></svg>` }) }));
       placeItems(sp, [{ type: "image", id: "image", src: "image.svg", fit, w: 4, h: 4, badge: "札" }], 0, 1, 4, 0.2, "body");
       resolveElementBadges(sp);
       const [x, y, w] = fit === "cover" ? [0, 1, 4] : expected;

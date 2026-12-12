@@ -7,19 +7,19 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { main } from "../src/slides.ts";
 import { GoogleClient } from "@kumu/google";
-import { fetchFonts, fontMetrics } from "@kumu/slides-render/raster";
+import { fetchFonts, fontMetrics } from "@kumu/render/raster";
 import { join } from "node:path";
-import { fromGooglePresentation } from "@kumu/slides-google/google/decode";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { makeDeck } from "@kumu/slides-google/google/deck";
-import { deckContext, loadTheme } from "@kumu/slides-core/theme";
-import { resolved } from "@kumu/slides-google/google/theme";
-import { structureDiff } from "@kumu/slides-google/compare";
-import { pagesOf, resolveBuild } from "@kumu/slides-google/google/build";
-import { pageKey } from "@kumu/slides-google/google/notes";
-import { breakLines, loadDeck, presentationOf } from "@kumu/slides-google/engine";
-import { sceneDiagnostics } from "@kumu/slides-google/html-deck";
-import { toHtml } from "@kumu/slides-render/html";
+import { fromGooglePresentation } from "@kumu/slides-google/presentation/decode";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { makeDeck } from "@kumu/slides-google/presentation/deck";
+import { deckContext } from "@kumu/slides-core/theme";
+import { loadTheme } from "@kumu/elements/theme";
+import { resolveRequests, resolveBuild } from "@kumu/slides-google/presentation/theme";
+import { structureDiff } from "@kumu/slides-google/compare/structure";
+import { indexPageRequests, pageKey } from "@kumu/slides-google/presentation/page-identity";
+import { breakLines, loadDeck, presentationOf } from "@kumu/slides-google/prepare-deck";
+import { sceneDiagnostics } from "@kumu/slides-google/lint-deck";
+import { toHtml } from "@kumu/render/html";
 import { lint, locate, RULES, type Diagnostic, type RuleId } from "@kumu/slides-google/lint";
 import { matchFx } from "../../../tools/fixtures.ts";
 
@@ -99,10 +99,10 @@ test("和文を含む code は本文の行数に数えず、8 行を超える本
   const l = await load("r0"), p = presentationOf(l), g = presentationOf(await load("r1"));
   const hashes = Object.fromEntries(p.slides.map((s: { objectId: string }, k: number) => [s.objectId, `${k}123456789abcdef`]));
   g.slides.forEach((s: { objectId: string }, k: number) => { s.objectId += `h${k}123456789abcdef`; });
-  const pagesOf = (ds: Diagnostic[]) => ds.filter((d) => d.rule === "layout/body-lines").map((d) => d.page);
-  expect(pagesOf(await lint(p, { codeIds: l.deck.codeIds }))).toEqual([2]);
-  expect(pagesOf(await lint(g, { codeIds: l.deck.codeIds, local: { deck: p, hashes } }))).toEqual([2]);
-  expect(pagesOf(await lint(p))).toEqual([1, 1, 2]); // 印がなければ書体で見分ける（和文を含む code は本文に見える）
+  const bodyLinePages = (ds: Diagnostic[]) => ds.filter((d) => d.rule === "layout/body-lines").map((d) => d.page);
+  expect(bodyLinePages(await lint(p, { codeIds: l.deck.codeIds }))).toEqual([2]);
+  expect(bodyLinePages(await lint(g, { codeIds: l.deck.codeIds, local: { deck: p, hashes } }))).toEqual([2]);
+  expect(bodyLinePages(await lint(p))).toEqual([1, 1, 2]); // 印がなければ書体で見分ける（和文を含む code は本文に見える）
 });
 
 test("社外秘の表示は、右上の札と著作権表示のものをデッキで 1 つにまとめて知らせ、デッキの名前からは付けない", async () => {
@@ -168,7 +168,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
 
 test("Google の層: 画面で足したページと要素、直した文字、kumu の使わないレイアウト・プレースホルダー、テーマの目印", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/samples/deck.json"), OPTS);
-  const local = presentationOf(l), [, h] = pagesOf(l.deck, l.requests);
+  const local = presentationOf(l), { hashes: h } = indexPageRequests(l.deck, l.requests);
   const g = JSON.parse(JSON.stringify(local).replaceAll(l.deck.run, "rGOOGLE")); // 前の回に組んだもの（ID の先頭が違い、ページの ID に中身のハッシュが付く）
   g.slides.forEach((s: { objectId: string }, i: number) => { s.objectId += `h${h[l.deck.slides[i]!]}`; });
   const s = g.slides[2], text = s.pageElements.find((e: { shape?: { text?: unknown } }) => e.shape?.text);
@@ -187,7 +187,6 @@ test("Google の層: 画面で足したページと要素、直した文字、ku
   expect(ds[3]!.message).toStartWith("JSON と違う文字「画面で直した」");
   expect((await lint(local, { copyright: "© Example" })).some((d) => d.layer === "google")).toBe(false); // 手元のデッキには Google の層をかけない
 });
-
 
 test("表の境界は名目の正方形でなく、列幅と行高で点検する", async () => {
   const table = (objectId: string, width: number, height: number) => ({
@@ -218,11 +217,11 @@ test("後のページの部品が増えても、前のページのフッター�
       const sid = d.page({ title: "後のページ" });
       if (extra) d.text(sid, { x: 1, y: 2, w: 3, h: 1, parts: "追加" });
     }, "lint", { run, theme });
-    return { deck, pages, requests: resolved(deck, pages), theme: "navy" };
+    return { deck, pages, requests: resolveRequests(deck, pages), theme: "navy" };
   };
   const old = await build(false, "old"), current = await build(true, "current");
-  const [, oldHashes] = pagesOf(old.deck, old.requests);
-  const [, hashes] = pagesOf(current.deck, current.requests);
+  const { hashes: oldHashes } = indexPageRequests(old.deck, old.requests);
+  const { hashes } = indexPageRequests(current.deck, current.requests);
   expect(oldHashes[old.deck.slides[0]!]).toBe(hashes[current.deck.slides[0]!]);
   const google = presentationOf(old), local = presentationOf(current);
   google.slides.forEach((s: { objectId: string }) => { s.objectId += `h${oldHashes[s.objectId]}`; });
@@ -235,7 +234,6 @@ test("後のページの部品が増えても、前のページのフッター�
   local.slides[0].pageElements.push({ ...structuredClone(local.slides[0].pageElements.find((e: any) => JSON.stringify(e.shape?.text ?? {}).includes("© Example"))), objectId: "current_9999" });
   expect((await lint(google, opts)).filter((d) => d.rule === "google/edited-text")).toEqual([]);
 });
-
 
 test("楕円の内接する文字領域で行を決め、実際に描く下端のはみ出しを見つける", async () => {
   const ellipse = (objectId: string, alignment: string) => ({ objectId,
@@ -254,7 +252,6 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
   expect((await lint({ slides: [{ objectId: "page", pageElements: [rect] }] })).filter((d) => d.rule === "layout/text-overflow")).toEqual([]);
 });
 
-
 test("CLI の Google lint は保存先のテーマ・レイアウトで照合し、並べ替えと全文置換のあとも元の場所を返す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-lint-target-"));
   const print = console.log, printErr = console.error, exitCode = process.exitCode;
@@ -271,8 +268,8 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       expect(blank).toBeDefined();
       blank!.objectId = "copied_blank";
       const { reqs } = resolveBuild(l.deck, target, [theme, loadTheme(theme, [], nodeFs())!]);
-      const [, hashes] = pagesOf(l.deck, reqs);
-      const [, localHashes] = pagesOf(l.deck, l.requests);
+      const { hashes } = indexPageRequests(l.deck, reqs);
+      const { hashes: localHashes } = indexPageRequests(l.deck, l.requests);
       expect(hashes[l.deck.slides[0]!]).not.toBe(localHashes[l.deck.slides[0]!]);
       const google = presentationOf({ ...l, pages: target, requests: reqs });
       google.slides.forEach((s: any) => { s.objectId += `h${hashes[s.objectId]}`; });
@@ -364,7 +361,7 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
     for (const name of ["first", "second"])
       writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "blank", footer: false, body: [{ type: "text", text: "同じ本文" }] }));
     const l = await loadDeck(file, { ...OPTS, run: "same" }), local = presentationOf(l);
-    const [, hashes] = pagesOf(l.deck, l.requests);
+    const { hashes } = indexPageRequests(l.deck, l.requests);
     const [first, second] = l.deck.slides as [string, string];
     expect(hashes[first]).toBe(hashes[second]);
     const opts = { local: { deck: local, hashes: Object.fromEntries(l.deck.slides.map((s) => [s, hashes[s]!])), pageNames: l.deck.pageNames } };
@@ -606,7 +603,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       { type: "table", x: 0, y: 1.2, w: 1.5, fontSize: 14, headerRows: 0, rows: [["う".repeat(8)], ["え".repeat(8)]] },
     ] }] }], { ...OPTS, logWarnings: false });
     breakLines(l, []);
-    const p = presentationOf(l), [, hashes] = pagesOf(l.deck, l.requests);
+    const p = presentationOf(l), { hashes } = indexPageRequests(l.deck, l.requests);
     const options = { warnings: l.deck.warningSources, local: { deck: p, hashes }, textSource: { deck: p, paragraphs: l.deck.textSources } };
     const remote = () => {
       const g = JSON.parse(JSON.stringify(p).replaceAll(l.deck.run, "remote"));
@@ -672,7 +669,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       { type: "text", x: 2, y: 0, w: 1.5, h: 1, fontSize: 14, text },
     ] }] }], { ...OPTS, logWarnings: false });
     breakLines(l, []);
-    const p = presentationOf(l), [, hashes] = pagesOf(l.deck, l.requests);
+    const p = presentationOf(l), { hashes } = indexPageRequests(l.deck, l.requests);
     const g = JSON.parse(JSON.stringify(p).replaceAll(l.deck.run, "remote"));
     g.slides[0].objectId += `h${hashes[l.deck.slides[0]!]}`;
     const e = g.slides[0].pageElements.find((e: any) => e.shape?.text?.textElements.some((t: any) => t.textRun?.content.includes("あ")));
@@ -843,7 +840,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(takeaway(await lint(local))).toEqual([]);
     expect(takeaway(await lint(local, { specLocs: band.deck.specLocs }))).toHaveLength(1);
     expect(((await sceneDiagnostics(band, [], "© Example")).diagnostics).some((d) => d.rule === "structure/takeaway-repeat")).toBe(true);
-    const [, hashes] = pagesOf(band.deck, band.requests);
+    const { hashes } = indexPageRequests(band.deck, band.requests);
     const google = JSON.parse(JSON.stringify(local).replaceAll(band.deck.run, "remote"));
     google.slides[0].objectId += `h${hashes[band.deck.slides[0]!]}`;
     const options = { specLocs: band.deck.specLocs, local: { deck: local, hashes } };

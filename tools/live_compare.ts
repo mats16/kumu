@@ -5,9 +5,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { GoogleClient, slideIds, SLIDES } from "@kumu/google";
+import { GoogleClient, SLIDES } from "@kumu/google";
+import { slideIds } from "@kumu/slides-google/google/thumbnails";
 import { fileId } from "@kumu/core/remote";
-import { thumbnails } from "../packages/slides-google/src/google/thumbs.ts";
+import { thumbnails } from "../packages/slides-google/src/google/thumbnails.ts";
 
 /** 本文を変えず、定義された ID とその参照だけを出現順の番号にそろえる。 */
 export function normalizePresentation(p: unknown): unknown {

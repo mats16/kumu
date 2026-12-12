@@ -1,13 +1,14 @@
-// fixtures/slides/<theme>/resolved.json（spec が解いた形。spec.test が書く）を、specPage と同じ呼び出し（drawEls）で Deck に流す。
-import { MUTED } from "@kumu/slides-core/consts";
+// fixtures/slides/<theme>/resolved.json（spec が解いた形。spec.test が書く）を、specPage と同じ呼び出し（drawElements）で Deck に流す。
+import { MUTED } from "@kumu/elements/palette";
 import { nodeFs } from "@kumu/core/fs-node";
 import { SceneBuilder } from "@kumu/slides-core/layout/scene-builder";
-import { makeDeck } from "../src/google/deck.ts";
-import { localJson } from "../src/local.ts";
-import { drawEls } from "@kumu/slides-core/spec/files";
-import { specColor, specMd } from "@kumu/slides-core/spec/md";
-import { deckContext, type Dict } from "@kumu/slides-core/theme";
-import { resolved } from "@kumu/slides-google/google/theme";
+import { makeDeck } from "../src/presentation/deck.ts";
+import { simulatePresentation } from "../src/presentation/simulate.ts";
+import { drawElements } from "@kumu/slides-core/spec/layout-page";
+import { specColor, specMd } from "@kumu/elements/spec/md";
+import { deckContext } from "@kumu/slides-core/theme";
+import { type Dict } from "@kumu/elements/theme";
+import { resolveRequests } from "@kumu/slides-google/presentation/theme";
 import { readFx } from "../../../tools/fixtures.ts";
 
 export const THEMES = ["navy", "white", "blue"] as const;
@@ -19,7 +20,7 @@ function page(d: SceneBuilder, e: Dict): void {
   if ("bg" in kw) kw.bg = specColor(kw.bg);
   const sid: string = (d as any)[type](kw);
   d.pageNames[loc.replace(/^.*\//, "").replace(/\.[^.]*$/, "")] = sid;
-  drawEls(d, sid, els);
+  drawElements(d, sid, els);
   if (band) {
     const b = typeof band === "string" ? { text: band } : band;
     d.band(sid, b.text, b.sub ?? null);
@@ -35,6 +36,6 @@ export function replay(theme: string): { masters: unknown; requests: Dict[]; loc
     for (const e of readFx(`slides/${theme}/resolved.json`)) page(b, e);
   }, NAME, { run: "r0", theme: themeCtx });
   const images = d.images.map((i) => i.replace(process.cwd() + "/", "")); // 見本のパスは <assets>/… で、Deck.image が今いるフォルダからの絶対パスにする
-  const requests = resolved(d, p);
-  return { masters: p, requests, local: localJson(requests, d, p), meta: { slides: d.slides, images, notes: d.notes, warnings: d.warnings, dark: [...d.dark].sort() } };
+  const requests = resolveRequests(d, p);
+  return { masters: p, requests, local: simulatePresentation(requests, d, p), meta: { slides: d.slides, images, notes: d.notes, warnings: d.warnings, dark: [...d.dark].sort() } };
 }

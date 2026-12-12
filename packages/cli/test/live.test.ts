@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { main } from "../src/slides.ts";
 import { DRIVE, GoogleClient, SLIDES, trash, type Fetch, type FetchInit } from "@kumu/google";
-import { STAMP, noteText, revision } from "@kumu/slides-google/google/notes";
+import { STAMP, revision } from "@kumu/slides-google/google/revision";
+import { noteText } from "@kumu/slides-google/presentation/notes";
 
 const FOLDER_ID = process.env.KUMU_TEST_DRIVE_FOLDER_ID;
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -40,7 +41,7 @@ const edit = (file: string, f: (p: any) => void) => {
   writeFileSync(join(work, file), JSON.stringify(p));
 };
 const ga = (hex: string) => {
-  const t = JSON.parse(readFileSync(join(ROOT, "packages", "slides-core", "themes", "navy.json"), "utf8"));
+  const t = JSON.parse(readFileSync(join(ROOT, "packages", "elements", "themes", "navy.json"), "utf8"));
   t.colors.STAGE_GA = hex;
   writeFileSync(theme, JSON.stringify(t));
 };

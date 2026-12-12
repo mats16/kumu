@@ -3,15 +3,15 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadDeck } from "../src/engine.ts";
+import { loadDeck } from "../src/prepare-deck.ts";
 import { SPOTLIGHT, veilRects } from "@kumu/slides-core/layout/helpers";
-import { mergeHoles } from "@kumu/slides-core/spec/files";
-import { INSET } from "@kumu/slides-core/consts";
+import { mergeHoles } from "@kumu/slides-core/spec/layout-page";
+import { INSET } from "@kumu/slides-core/layout/constants";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { rootOrigin } from "@kumu/core/origin";
 import { Faces, resolveTextLayout } from "@kumu/core/scene";
-import { renderScenePageToSvg } from "@kumu/slides-render/scene-svg";
-import { BUILTIN } from "@kumu/slides-core/layouts";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { BUILTIN } from "@kumu/elements/layouts";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-spotlight-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -283,4 +283,3 @@ test("表の行が複数行の文字・空セル・縦の結合で伸びても�
     expect(t.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
   }
 });
-

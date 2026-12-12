@@ -3,10 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { delimiter, join, relative } from "node:path";
 import { DRIVE, GoogleClient, SLIDES } from "@kumu/google";
-import { loadDeck, presentationOf } from "@kumu/slides-google/engine";
-import { fixLines } from "@kumu/slides-google/html-deck";
-import { pagesOf } from "@kumu/slides-google/google/build";
-import { pageKey } from "@kumu/slides-google/google/notes";
+import { loadDeck, presentationOf, fixLines } from "@kumu/slides-google/prepare-deck";
+import { indexPageRequests, pageKey } from "@kumu/slides-google/presentation/page-identity";
 import { main } from "../src/cli.ts";
 import { liveEvents } from "./live-server.ts";
 
@@ -78,7 +76,7 @@ test("保存済みと同名または指定省略なら再利用でき、別名�
   write(file, deck({ theme_name: "navy" }));
   const loaded = await loadDeck(file, { copyright: "© Example" });
   await fixLines(fonts, loaded);
-  const [, hashes] = pagesOf(loaded.deck, loaded.requests), saved = presentationOf(loaded);
+  const { hashes } = indexPageRequests(loaded.deck, loaded.requests), saved = presentationOf(loaded);
   saved.slides[0].objectId += `k${pageKey("p")}h${hashes[loaded.deck.slides[0]!]}`;
   const google = structuredClone(saved);
   for (const p of [...google.masters, ...google.layouts])
@@ -143,7 +141,7 @@ for (const source of ["path", "inline", "directory"] as const) test(`Google の 
   const args = source === "directory" ? ["--theme-dir", folder] : [];
   const loaded = await loadDeck(file, { copyright: "© Example", themeDirs: source === "directory" ? [folder] : [] });
   await fixLines(fonts, loaded);
-  const [, hashes] = pagesOf(loaded.deck, loaded.requests), google = presentationOf(loaded);
+  const { hashes } = indexPageRequests(loaded.deck, loaded.requests), google = presentationOf(loaded);
   google.revisionId = "r1";
   google.slides[0].objectId += `k${pageKey("p")}h${hashes[loaded.deck.slides[0]!]}`;
   const edited = google.slides[0].pageElements.find((e: any) => e.shape?.text?.textElements?.some((t: any) => t.textRun?.content.includes("元の本文")));

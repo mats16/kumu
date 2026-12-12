@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { compileDeck } from "../src/compile-deck.ts";
 import { compileToSceneDetailed } from "../src/layout/compile-scene.ts";
 import { memoryFs } from "@kumu/core/fs";
-import { resolveDeckTheme } from "../src/theme.ts";
-import { specBrief, specCheck, specSchema, SPEC_DECK } from "../src/spec/schema.ts";
+import { specBrief, checkSlideSpec, specSchema, SPEC_DECK } from "../src/spec/schema.ts";
 
 const page = { apiVersion: "slides/v1", kind: "page", title: "本文", body: [] };
 const deck = (selection: Record<string, unknown> = {}, pages = ["p.json"]) => ({ apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...selection, pages });
@@ -150,7 +149,7 @@ test("スキーマは用途別の 3 キーと排他制約を出す", () => {
   expect(schema.$defs.deck.allOf).toHaveLength(3);
   expect(schema.$defs.themeInline.properties.apiVersion).toBeUndefined();
   expect(specBrief()).toContain("theme_name・theme_file と同時に書けない");
-  expect(() => specCheck({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("知らないキー colros");
+  expect(() => checkSlideSpec({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("知らないキー colros");
 });
 
 test("テーマのキーは、値が空や null でも同時指定できず、内側や API の指定も排他になる", async () => {
@@ -167,7 +166,7 @@ test("テーマのキーは、値が空や null でも同時指定できず、�
       expect(result.diagnostics[0]!.message).toContain("同時に書けない");
       expect(result.diagnostics[0]!.file).toBe(nested ? "/work/sub.json" : "/work/deck.json");
     }
-    expect(() => specCheck(deck(selection), SPEC_DECK, "deck")).toThrow("同時に書けない");
+    expect(() => checkSlideSpec(deck(selection), SPEC_DECK, "deck")).toThrow("同時に書けない");
   }
   for (const selection of [{ theme: {}, themeName: "navy" }, { theme: {}, themeFile: "acme.json" }, { themeName: "navy", themeFile: "acme.json" }]) {
     const result = await compileDeck(page, { ...opts, ...selection });

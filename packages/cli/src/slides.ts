@@ -196,7 +196,7 @@ function helpOf(cmd: string): string {
 }
 
 function unknownCommand(cmd: string): KumuError {
-  if (cmd === "build") return new KumuError("kumu build は kumu apply に変わった。既存の Google ファイルを更新するには kumu apply deck.json または kumu apply doc.json を使う");
+  if (cmd === "build") return new KumuError("kumu build は kumu apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
   if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu ${cmd === "check" ? "check <文書> doc.json" : "init <テンプレートの doc.json>"}）`);
   const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(COMMANDS));
   return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);

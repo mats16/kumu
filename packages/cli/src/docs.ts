@@ -95,7 +95,7 @@ function parse(argv: string[]): Args {
   }
   const cmd = a.pos[0] ?? "";
   if (cmd && !Object.hasOwn(DOCS_COMMANDS, cmd)) {
-    if (cmd === "build") throw new KumuError("kumu-docs build は kumu-docs apply に変わった。既存の Google Docs を更新するには kumu-docs apply doc.json を使う");
+    if (cmd === "build") throw new KumuError("kumu-docs build は kumu-docs apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
     const near = nearKey(cmd, Object.keys(DOCS_COMMANDS));
     throw new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}`);
   }

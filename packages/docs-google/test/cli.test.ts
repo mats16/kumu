@@ -102,7 +102,7 @@ test("apply は doc.json の remote.google.fileId の文書を組み、ない・
   const dir = work(), file = join(dir, "doc.json"), api = fakeApi();
   writeDocument(file, { name: "題" }, "本文\n");
   await expect(main(["apply", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} に remote.google.fileId がない。文書を kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file} で作る`);
-  await expect(main(["apply", "https://docs.google.com/document/d/1AbC/edit", file], api.client)).rejects.toThrow(`${file} に "remote": {"google": {"fileId": "1AbC"}} と書いて、kumu-docs apply ${file} を実行する`);
+  await expect(main(["apply", "https://docs.google.com/document/d/1AbC/edit", file], api.client)).rejects.toThrow(`${file} に "remote": {"google": {"fileId": "1AbC"}} と書いて、ID・URL の位置引数だけを外す。オプションはそのままにして、原稿のパスを指定する`);
   await expect(kumu(["apply", "1AbC", file], api.client)).rejects.toThrow('"fileId": "1AbC"'); // kumu からも文書へ振り分けて止める
   writeDocument(file, { name: "題", remote: { google: { fileId: "https://docs.google.com/document/d/1AbC/edit" } } }, "本文\n");
   await expect(main(["apply", file], api.client)).rejects.toThrow('google.fileId には URL ではなく ID を書く: "fileId": "1AbC"');
@@ -171,7 +171,8 @@ test("new の実行中に書き出し先が追加されたら既存の ID を保
   expect(saved).not.toBe("");
   expect(readFileSync(file, "utf8")).toBe(saved);
   expect(warning).toContain("first");
-  expect(warning).toContain('手で "remote": {"google": {"fileId": "second"}} を足す');
+  expect(warning).toContain("別の原稿の remote.google.fileId に second を設定する");
+  expect(warning).not.toContain('"remote":');
   expect(api.calls.some((call) => call.method === "DELETE")).toBe(false);
 });
 
@@ -196,7 +197,7 @@ test("書き戻す実体が消えたら ID を警告し、リンクを保った�
   let warning = "";
   process.stderr.write = ((text: string) => { warning += text; return true; }) as typeof write;
   try { writeRemoteFileId(link, "made"); } finally { process.stderr.write = write; }
-  expect(warning).toContain('手で "remote": {"google": {"fileId": "made"}} を足す');
+  expect(warning).toContain("書き出し先が未設定なら remote.google.fileId に made を設定する");
   expect(lstatSync(link).isSymbolicLink()).toBe(true);
   expect(existsSync(file)).toBe(false);
   writeDocument(file, { name: "題" }, "本文\n");

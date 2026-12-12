@@ -115,13 +115,13 @@ test("build は doc.json の publish.google.fileId の文書を組み、ない�
   expect(api.calls[0]!.url).toContain("/documents/1AbC?");
 });
 
-test("new は作った文書の ID を doc.json に書き戻し、ほかのキー・書式を保つ。publish.google があれば作らずに止める", async () => {
-  const dir = work(), file = join(dir, "doc.json");
+test.each(["doc.json", "doc.JSON"])("new は %s に ID を書き戻して再構築でき、ほかのキー・書式を保つ。publish.google があれば作らずに止める", async (name) => {
+  const dir = work(), file = join(dir, name);
   writeDocument(file, { name: "題" }, "本文\n");
   const doc = JSON.parse(readFileSync(file, "utf8"));
   writeFileSync(file, JSON.stringify({ ...doc, publish: {} }, null, 4)); // 末尾の改行なし・4 字下げ
   const api = fakeApi({ get: (u) => u.includes("/files?") ? { id: "made" } : undefined });
-  await quiet(() => main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client));
+  await quiet(() => kumu(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client));
   const raw = readFileSync(file, "utf8");
   expect(JSON.parse(raw)).toEqual({ ...doc, publish: { google: { fileId: "made" } } });
   expect(raw).toStartWith('{\n    "apiVersion"');
@@ -129,6 +129,19 @@ test("new は作った文書の ID を doc.json に書き戻し、ほかのキ�
   const calls = api.calls.length;
   await expect(main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} にはもう publish.google.fileId（made）がある。そのファイルを組み直すなら kumu-docs build ${file}`);
   expect(api.calls.length).toBe(calls);
+  for (const entry of [main, kumu]) {
+    const [, out] = await quiet(async () => { await entry(["build", file, "--copyright", "© X", "--force"], api.client); });
+    expect(JSON.parse(out)).toMatchObject({ documentId: "made" });
+  }
+});
+
+test("new は拡張子のない文書を Google に通信する前に拒む", async () => {
+  const file = join(work(), "doc"), api = fakeApi();
+  writeDocument(file, { name: "題" }, "本文\n");
+  for (const entry of [main, kumu]) {
+    await expect(entry(["new", "folder", "20261212_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(".json のファイル");
+  }
+  expect(api.calls).toEqual([]);
 });
 
 test("new の実行中に書き出し先が追加されたら既存の ID を保ち、作った ID を警告する", async () => {

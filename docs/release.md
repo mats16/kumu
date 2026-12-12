@@ -7,6 +7,7 @@
   - `kumu new`・`kumu-docs new` は、作ったデッキ・文書の ID を `publish.google.fileId` に書き戻す（書く直前に読み直し、ほかのキー・字下げ・末尾の改行を保つ。書けなければ作ったものは残して、手で足す値を警告に出す）。`publish.google` がすでにあれば、作る前に止まる。`kumu new`・`plan`・`build` は deck.json（`kind: deck`）だけを受ける（ページのファイル 1 つは deck.json の `pages` に並べる）。読むのは一番外の deck.json の `publish` だけ。
   - スライドの組むページの選び方を、ページ・入れ子のデッキ・テーマ・要素のファイルの位置引数から、`--pages <番号>,…`（`kumu pages`・`lint`・`render` と同じ番号）に変えた。ファイルでは選べなくなった。元のページを選ぶと、それを base にした spotlight のページも今と同じく自動で入り、plan・build の出力の `selected` に `spotlightOf` として出る。base がデッキに並んでいない spotlight は、spotlight のページの番号で選ぶ。plan・build の出力に、書き換えるデッキの `title`・`url` と、`--pages` なら選んだページの番号・ファイル・題（`selected`）を足した。
   - `kumu init`（文書）は `publish` を写さない（写すと、新しい文書の build がテンプレートの文書を書き換える）。手でフォルダを複製したときは `fileId` も付いてくるので、`new` の前に `publish.google` を消す。
+  - 書き出し用の入力ファイルは、大文字・小文字を問わず `.json` の拡張子を必要とする。`new` でも Google に作る前に確かめる。`--pages` の書式と範囲も、Google に接続する前に確かめる。
   - `fileId()`（URL から ID を取り出す）は `@kumu/google` から `@kumu/core/publish` に移した（内部のパッケージだけ。公開の入口は変わらない）。
   - ページハッシュと appProperties のキーは変わらない（`publish` はページの要求に入らない）。`docs/architecture/` は `kumu build` の例を直したので、そのページのハッシュが変わる。
 

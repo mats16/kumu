@@ -388,15 +388,17 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   }
   if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, mdPath(1), client);
   if (cmd === "build") {
-    const old = pos.find((x) => !x.endsWith(".json"));
-    if (old !== undefined) throw oldTarget(old, pos.find((x) => x.endsWith(".json")) ?? "doc.json", "kumu-docs build");
+    const old = pos.find((x) => !/\.json$/i.test(x));
+    if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.json$/i.test(x)) ?? "doc.json", "kumu-docs build");
     if (pos.length > 1) throw new KumuError(`build が受ける位置引数は doc.json だけ（${pos.join(" ")}）`);
     const file = mdPath(0), d = load(file);
     const did = publishedId(file, publishOf(file, readJson(file, nodeFs())), "文書", `kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
     return say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: a.bools.has("--force"), client }))), 0;
   }
   if (cmd === "new" && (pos.length === 2 || pos.length === 3)) {
-    const file = mdPath(2), d = load(file);
+    const file = mdPath(2);
+    if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
+    const d = load(file);
     refuseNew(file, publishOf(file, readJson(file, nodeFs())), `kumu-docs build ${file}`); // publish は文書の IR に入れないので、確かめた doc.json から読む
     needBrand(copyright(a)); // 作る前に止める（build でも止まる）
     needTheme(a, d);

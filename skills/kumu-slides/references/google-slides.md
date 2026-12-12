@@ -74,7 +74,7 @@ kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyrig
 - Make the URL (`https://docs.google.com/presentation/d/<ID>/edit`) from `presentationId` in the output and give it to the user.
 - `new` writes the created deck's ID into the root deck.json as `"publish": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline). `plan` and `build` read the deck from there, so the URL is not passed again. If writing fails, the deck is kept and a warning shows the value to add by hand.
 - `new` stops before creating anything if `publish.google` is already set; `build` that deck instead, or remove `publish.google` to publish a separate deck. A deck folder copied by hand keeps the `fileId`, so its `build` rewrites the original deck: remove `publish.google` from the copy before `new`.
-- `new`, `plan` and `build` take a deck.json (`kind: deck`). A single page file goes into a deck.json's `pages` first. Only the root deck.json's `publish` is read; a nested deck's `publish` is for building that deck on its own.
+- `new`, `plan` and `build` take a deck.json (`kind: deck`); its filename must end in `.json` (case-insensitive). A single page file goes into a deck.json's `pages` first. Only the root deck.json's `publish` is read; a nested deck's `publish` is for building that deck on its own.
 
 ## Rebuilding after changes (plan, build)
 

@@ -637,7 +637,8 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       return out(await pollLiveFeedback(a.pos[1]!, one(a, "--out"), one(a, "--ack")));
     case "new": {
       need(a, 4);
-      const [, folder, name, file] = a.pos as [string, string, string, string];
+      const [, folder, name] = a.pos as [string, string, string, string], file = resolve(a.pos[3]!);
+      if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
       if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
       refuseNew(file, publishOf(file, deckJson(file, "new")), `kumu build ${file}`);
       const l = await loadDeck(file, loadOpts(a));
@@ -650,16 +651,17 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "plan":
     case "build": {
       need(a, 2);
-      const file = a.pos[1]!;
-      if (!file.endsWith(".json")) throw oldTarget(file, a.pos.find((x) => x.endsWith(".json")) ?? "deck.json", `kumu ${cmd}`);
-      if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${file}）`);
+      const arg = a.pos[1]!, file = resolve(arg);
+      if (!/\.json$/i.test(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
+      if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${arg}）`);
       const pid = publishedId(file, publishOf(file, deckJson(file, cmd)), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+      const sel = pages(a), rows = sel && deckPages(file);
+      if (rows) pagesIn(sel, rows.length);
       const { p, own, l } = await remote(a, pid, file, `title,${cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`}`, client);
       client.clock.lap("要求を作る");
-      const sel = pages(a), picked = sel ? pickPages(sel, l.deck) : null;
+      const picked = sel ? pickPages(sel, l.deck) : null;
       const target = { title: p.title, url: `https://docs.google.com/presentation/d/${pid}/edit` };
       // 番号は deck.json を並べ替えると別のページを指すので、選んだページのファイルと題も出す
-      const rows = picked && deckPages(file);
       const extra = picked ? { selected: [...new Set([...sel!, ...picked.added.map((x) => x.page)])].sort((x, y) => x - y)
         .map((n) => ({ page: n, file: rows![n - 1]!.file, title: rows![n - 1]!.title, ...picked.added.find((x) => x.page === n) })) } : {};
       if (cmd === "plan") return out({ ...target, ...await cmdPlan(pid, l.deck, own, picked?.only ?? null, p, { client, iconsCacheFile: o.iconsCacheFile }), ...extra });

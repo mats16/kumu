@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { checkIcons, pagesOf, pickPages } from "@kumu/slides-google/google/build";
 import { pageKey } from "@kumu/slides-google/google/notes";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
-import { main as slidesMain } from "../src/slides.ts";
+import { deckPages, main as slidesMain } from "../src/slides.ts";
 import { renderIcon } from "@kumu/slides-core/icons";
 import { loadDeck } from "@kumu/slides-google/engine";
 import { readTheme, themePages } from "@kumu/slides-core/theme";
@@ -91,6 +91,7 @@ test("元のページを番号で選ぶ plan は、それを base にした spot
   writeBase("前の本文");
   write(spot, { type: "spotlight", base, focus: ["b"] });
   write(other, { title: "無関係なページ" });
+  expect(deckPages(file).map((page) => page.file)).toEqual(["base.json", "spot.json", "other.json"]);
   const old = await loadDeck(file, { copyright: "© Example", run: "r0" });
   const [, hashes] = pagesOf(old.deck, old.requests);
   const names = Object.fromEntries(Object.entries(old.deck.pageNames).map(([name, sid]) => [sid, name]));
@@ -98,10 +99,10 @@ test("元のページを番号で選ぶ plan は、それを base にした spot
   const plan = mockPlan(file, snapshot);
   writeBase("直した本文");
   expect(await plan("1")).toMatchObject({ url: "https://docs.google.com/presentation/d/pid/edit", rebuild: [1, 2], frozen: [],
-    selected: [{ page: 1, file: "base.json", title: "ベース" }, { page: 2, spotlightOf: 1 }] }); // file と title は kumu pages と同じ
+    selected: [{ page: 1, file: "base.json", title: "ベース" }, { page: 2, file: "spot.json", spotlightOf: 1 }] }); // file と title は kumu pages と同じ
   write(other, { title: "選んでいない変更" });
   expect(await plan("1")).toMatchObject({ rebuild: [1, 2], frozen: [3] });
-  expect(await plan("2")).toMatchObject({ rebuild: [2], frozen: [1, 3], selected: [{ page: 2 }] });
+  expect(await plan("2")).toMatchObject({ rebuild: [2], frozen: [1, 3], selected: [{ page: 2, file: "spot.json" }] });
   expect((await plan("2")).selected[0].spotlightOf).toBeUndefined();
   await expect(plan("4")).rejects.toThrow("--pages 4: デッキは 3 ページ（1〜3 の番号で書く）");
   writeDeck([spot, other]);

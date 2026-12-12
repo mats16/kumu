@@ -131,6 +131,30 @@ test("new は作った文書の ID を doc.json に書き戻し、ほかのキ�
   expect(api.calls.length).toBe(calls);
 });
 
+test("new の実行中に書き出し先が追加されたら既存の ID を保ち、作った ID を警告する", async () => {
+  const dir = work(), file = join(dir, "doc.json");
+  writeDocument(file, { name: "題" }, "本文\n");
+  let saved = "";
+  const api = fakeApi({ get: (url) => {
+    if (!url.includes("/files?")) return undefined;
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    saved = JSON.stringify({ ...doc, publish: { google: { fileId: "first" } } }, null, 4);
+    writeFileSync(file, saved);
+    return { id: "second" };
+  } });
+  const write = process.stderr.write;
+  let warning = "";
+  process.stderr.write = ((text: string) => { warning += text; return true; }) as typeof write;
+  try {
+    await quiet(() => main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client));
+  } finally { process.stderr.write = write; }
+  expect(saved).not.toBe("");
+  expect(readFileSync(file, "utf8")).toBe(saved);
+  expect(warning).toContain("first");
+  expect(warning).toContain('手で "publish": {"google": {"fileId": "second"}} を足す');
+  expect(api.calls.some((call) => call.method === "DELETE")).toBe(false);
+});
+
 test("new は文書へのシンボリックリンクを保ち、実体へ書き戻して本文の解決先を変えない", async () => {
   const dir = work(), source = join(dir, "source"), alias = join(dir, "alias"), file = join(source, "doc.json"), link = join(alias, "doc.json");
   mkdirSync(source); mkdirSync(alias);

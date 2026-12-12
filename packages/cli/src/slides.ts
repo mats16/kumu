@@ -40,7 +40,7 @@ import { refsSearch } from "@kumu/core/refs-search";
 import { refsMerge } from "@kumu/core/refs-merge";
 import { isRefsFile, refsSchema, validateReferences, type ReferenceScope } from "@kumu/core/references";
 import { sameLink } from "@kumu/core/reference-lint";
-import { attachOrigins } from "@kumu/core/origin";
+import { attachOrigins, getOrigin } from "@kumu/core/origin";
 import { readFont } from "@kumu/core/font";
 import { specFiles } from "@kumu/slides-core/spec/files";
 import { resolveReferences, type ReferenceContext } from "@kumu/slides-core/spec/references";
@@ -416,7 +416,7 @@ function readDeckPages(file: string, ledgers?: ReferenceContext[]) {
     const kicker = s(p.kicker) ?? s(kObj?.text) ?? s(kObj?.num);
     const kickerBrief = s(p.kicker) ?? ([s(kObj?.num), s(kObj?.text)].filter(Boolean).join(" ") || null);
     return {
-      json: { page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(read.at(-1)!)), kicker, num: s(p.num), title: s(p.title), lead: s(p.lead),
+      json: { page: i + 1, type: s(p.type) ?? "page", file: relative(realpathSync.native(root), realpathSync.native(spot?.origin?.file ?? getOrigin(p)?.file ?? read.at(-1)!)), kicker, num: s(p.num), title: s(p.title), lead: s(p.lead),
         takeaway: s(p.takeaway) ?? s((p.takeaway as Dict | undefined)?.text) },
       kickerBrief,
       page: p as Dict,
@@ -542,7 +542,8 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
         const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
         // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
         const own = r.spot ? Object.values(r.spot.sources)[0] : undefined;
-        const base = { label: own?.file ? `覆う前の元のページ（${r.json.file}。factIds と citation はこちら）:` : undefined, lang: "json", text: written(readJson(resolve(root, r.json.file), nodeFs())) };
+        const baseFile = getOrigin(r.page)?.file ?? resolve(root, r.json.file);
+        const base = { label: own?.file ? `覆う前の元のページ（${relative(root, realpathSync.native(baseFile))}。factIds と citation はこちら）:` : undefined, lang: "json", text: written(readJson(baseFile, nodeFs())) };
         return { name: `p${r.json.page}`, title: own?.file ? `${relative(root, realpathSync.native(own.file))}・spotlight` : r.json.file, factIds: meta?.factIds ?? [],
           parts: own?.file ? [{ lang: "json", text: written(own.json as Dict) }, base] : [{ ...base, label: undefined }] };
       });

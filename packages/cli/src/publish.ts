@@ -54,6 +54,8 @@ export function writePublish(file: string, id: string): void {
   try {
     const target = realpathSync.native(file), raw = readFileSync(target, "utf8"), doc = JSON.parse(raw);
     if (!isDict(doc)) throw new Error("JSON のオブジェクトでない");
+    const saved = isDict(doc.publish) && isDict(doc.publish.google) ? doc.publish.google.fileId : undefined;
+    if (saved !== undefined) throw new Error(`publish.google.fileId（${saved}）が追加されているため、既存の書き出し先を保った`);
     writeFileAtomic(target, formatJsonLike({ ...doc, publish: { ...(isDict(doc.publish) ? doc.publish : {}), google: { fileId: id } } }, raw));
   } catch (e) {
     process.stderr.write(`警告: ${file} に publish を書き込めなかった（${e instanceof Error ? e.message : String(e)}）。作ったファイルはそのまま。手で ${manual(id)} を足す\n`);

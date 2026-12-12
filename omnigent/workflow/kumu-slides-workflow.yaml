@@ -110,7 +110,7 @@ steps:
 
       **What it does:**
       - A nested agent opens every source and checks each fact's subject, number, conditions and qualifiers against it.
-      - Records verification results and proposed corrections for `deliver` to apply after all parallel work finishes. Include each fact ID, the exact fact text checked, source evidence and check time, and any affected pages or questions.
+      - Records verification results and proposed corrections for `deliver` to apply after all parallel work finishes. Include each fact ID, the exact fact text checked, source evidence and check time, and any affected pages or questions. Snapshot the checked `claim`, `category`, full `basis` and every referenced source record, including its location and `checkedAt`.
 
       **Outputs:** `agents/sources_1.md` only; no canonical files are changed.
 
@@ -197,7 +197,7 @@ steps:
       **Inputs:** `refs.json`, the pages, and the sources.
 
       **What it does:**
-      - Checks every unverified fact and any fact whose current text differs from the first report, if available, the same way as `sources-1`. Do not wait for that report or assume the first pass has updated `refs.json`.
+      - Checks every unverified fact and any fact whose current claim, category, basis or referenced source records differ from the first report, if available, the same way as `sources-1`. Do not wait for that report or assume the first pass has updated `refs.json`.
       - Starts together with the first review round; delivery waits for both source passes and the review, then visually checks the final corrected pages.
 
       **Outputs:** `agents/sources_2.md` only; no canonical files are changed.
@@ -205,7 +205,7 @@ steps:
       **Details:**
       - Include the facts `kumu lint refs.json` reports as `ref/unverified-fact` as well as changed claims identified above. `kumu refs-dump deck.json` shows each page next to its facts.
       - This step and its nested checker must not edit `refs.json`, page JSON, `deck.json` or `outline.md`; write findings and questions only to `agents/sources_2.md`.
-      - Record fact IDs, exact checked text, source evidence and check times as in the first report. The two passes may overlap; `deliver` reconciles their findings, including duplicates or conflicts.
+      - Record fact IDs, exact checked text, source evidence and check times as in the first report. Snapshot the checked `claim`, `category`, full `basis` and every referenced source record, including its location and `checkedAt`. The two passes may overlap; `deliver` reconciles their findings, including duplicates or conflicts.
   - id: deliver
     name: Deliver the deck
     depends_on: [review, sources-1, sources-2]
@@ -221,7 +221,8 @@ steps:
 
       **Details:**
       - After both source passes and review have finished, read `agents/sources_1.md` and `agents/sources_2.md` and apply all remaining corrections before the final deck lint below. This step is the sole writer applying source findings to the current `refs.json`, page JSON and questions in `outline.md`.
-      - Reconcile both reports by fact ID against the current fact text and every page that uses it; never restore an older file or overwrite intervening review fixes. Deduplicate matching findings. If the checked text has changed or reports conflict, reopen the source and verify the current claim before editing or setting `verifiedAt`. Set `verifiedAt` only for the exact current claim confirmed by evidence; keep unsupported claims off customer-facing pages and record unresolved questions in `outline.md`.
+      - Reconcile both reports by fact ID against the current fact text and every page that uses it; never restore an older file or overwrite intervening review fixes. Deduplicate matching findings only when their checked snapshots also match. Compare each report's checked `claim`, `category`, full `basis` and every referenced source record against the current ledger; matching IDs and wording alone are insufficient. If any checked field or source record has changed, a snapshot is missing, or reports conflict, reopen every current basis source and verify the current claim before editing or setting `verifiedAt`. Set `verifiedAt` only for the exact current claim, category and evidence confirmed by that verification; keep unsupported claims off customer-facing pages and record unresolved questions in `outline.md`.
+      - After any delivery correction or stale-source refresh changes a claim, category, basis or referenced source record, delete the affected facts' `verifiedAt` and reverify their current content against every current basis source before setting it again. This also applies to later visual or Google fixes; never reuse an older report's verification date for changed evidence.
       - `kumu lint refs.json`: reread sources reported `ref/stale-source` and fix what changed. Take facts that stay unverified off the pages, or list them as questions.
       - `kumu lint deck.json` (`--external` when customer-facing): 0 errors.
       - Then rerender every page with `kumu render deck.json --out render`, and open every current page image using kumu-slides `references/visual-review.md`. This final visual check covers source corrections and changes made by the checks above, not just the earlier review images. After any later page JSON edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image. This includes fixes found during visual inspection or by Google lint or compare. Complete this cycle before HTML export or Google publishing; after rebuilding Google Slides, repeat its lint and compare checks too.

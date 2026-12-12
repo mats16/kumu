@@ -47,10 +47,24 @@ describe("client workflow", () => {
     expect(deliver.goal).toContain("sole writer applying source findings");
     expect(deliver.goal).toContain("never restore an older file or overwrite intervening review fixes");
     expect(deliver.goal).toContain("Deduplicate matching findings");
-    expect(deliver.goal).toContain("If the checked text has changed or reports conflict, reopen the source and verify the current claim");
-    expect(deliver.goal).toContain("Set `verifiedAt` only for the exact current claim confirmed by evidence");
+    expect(deliver.goal).toContain("If any checked field or source record has changed, a snapshot is missing, or reports conflict, reopen every current basis source and verify the current claim");
+    expect(deliver.goal).toContain("Set `verifiedAt` only for the exact current claim, category and evidence confirmed by that verification");
     expect(deliver.goal).toContain("`kumu lint refs.json`");
-    expect(deliver.goal!.indexOf("Set `verifiedAt` only for the exact current claim confirmed by evidence")).toBeLessThan(deliver.goal!.indexOf("`kumu lint refs.json`"));
+    expect(deliver.goal!.indexOf("Set `verifiedAt` only for the exact current claim, category and evidence confirmed by that verification")).toBeLessThan(deliver.goal!.indexOf("`kumu lint refs.json`"));
+  });
+  test("出典や検証条件が変われば同じ ID と文言でも検証結果を再利用しない", () => {
+    const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));
+    for (const stepId of ["sources-1", "sources-2"]) {
+      expect(body.steps.find((step) => step.id === stepId)!.goal).toContain("Snapshot the checked `claim`, `category`, full `basis` and every referenced source record, including its location and `checkedAt`");
+    }
+    expect(body.steps.find((step) => step.id === "sources-2")!.goal).toContain("current claim, category, basis or referenced source records differ from the first report");
+    const deliver = body.steps.find((step) => step.id === "deliver")!.goal!;
+    expect(deliver).toContain("Deduplicate matching findings only when their checked snapshots also match");
+    expect(deliver).toContain("Compare each report's checked `claim`, `category`, full `basis` and every referenced source record against the current ledger");
+    expect(deliver).toContain("matching IDs and wording alone are insufficient");
+    expect(deliver).toContain("a snapshot is missing");
+    expect(deliver).toContain("After any delivery correction or stale-source refresh changes a claim, category, basis or referenced source record, delete the affected facts' `verifiedAt` and reverify their current content against every current basis source before setting it again");
+    expect(deliver).toContain("This also applies to later visual or Google fixes");
   });
   test("一時ファイルは実行ごとに分離し既存ファイルを削除しない", () => {
     const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));

@@ -1,7 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { toWorkflowBody } from "./client";
+import { toWorkflowBody, upsert } from "./client";
 
 describe("client workflow", () => {
   test("kumu-slides-workflow.yaml は Omnigent が受け付ける形になる", () => {
@@ -13,6 +13,27 @@ describe("client workflow", () => {
     ]);
     expect(body.steps.find((s) => s.id === "rep-pages")?.depends_on).toEqual(["outline-review"]);
   });
+  test("納品は出典確認後に現在の全ページを再描画して目視確認する", () => {
+    const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));
+    const deliver = body.steps.find((step) => step.id === "deliver")!;
+    expect(deliver.depends_on).toEqual(["review", "sources-1", "sources-2"]);
+    expect(deliver.goal).toContain("After both source passes and review have finished");
+    expect(deliver.goal).toContain("rerender every page");
+    expect(deliver.goal).toContain("open every current page image");
+    expect(deliver.goal).toContain("Do not edit page JSON after this check without repeating it");
+    expect(deliver.goal!.indexOf("rerender every page")).toBeLessThan(deliver.goal!.indexOf("- HTML:"));
+  });
+  test("一時ファイルは実行ごとに分離し既存ファイルを削除しない", () => {
+    const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));
+    const setup = body.steps.find((step) => step.id === "setup")!.goal;
+    const cleanup = body.steps.find((step) => step.id === "cleanup")!.goal;
+    expect(setup).toContain("exclusive `agents/<run-id>/` and `render/<run-id>/`");
+    expect(setup).toContain("retry with another ID if either exists");
+    expect(setup).toContain("not symlinks");
+    expect(cleanup).toContain("only the two run-specific scratch directories recorded by setup");
+    expect(cleanup).toContain("Never deletes the shared `agents/` or `render/` parents");
+    expect(cleanup).toContain("if ownership is uncertain, leave them and report it");
+  });
 
   const yaml = (steps: string) => `name: t\ndescription: d\nsteps:\n${steps}`;
   test("前に無い段への依存は止める", () => {
@@ -23,6 +44,37 @@ describe("client workflow", () => {
   });
   test("知らないキーは書けるものを添えて止める", () => {
     expect(() => toWorkflowBody(yaml("  - {id: a, name: A, needs: [b]}\n"))).toThrow("書けるもの");
+  });
+  test("ルートの未対応キーも書けるものを添えて止める", () => {
+    expect(() => toWorkflowBody(`${yaml("  - {id: a, name: A}\n")}step_defaults: {model: example}\n`))
+      .toThrow("知らないキー step_defaults（書けるもの: name, description, steps）");
+  });
+  test.each([
+    "https://example.invalid", "https://example.invalid/",
+    "https://example.invalid/api/2.0/omnigent", "https://example.invalid/api/2.0/omnigent/",
+  ])("保存時にサーバーのベースパスを保つ: %s", async (server) => {
+    const body = toWorkflowBody('name: " A  B "\ndescription: d\nsteps: [{id: a, name: A}]');
+    const base = `${server.replace(/\/+$/, "")}/v1/workflows`;
+    const fetchMock = spyOn(globalThis, "fetch");
+    try {
+      for (const existing of [false, true]) {
+        fetchMock.mockReset();
+        fetchMock.mockResolvedValueOnce(Response.json({ data: existing ? [{ id: "saved" }] : [] }));
+        fetchMock.mockResolvedValueOnce(Response.json({ id: "saved", name: body.name }));
+        expect(await upsert(server, "test-token", body)).toEqual({ id: "saved", name: "A B" });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[0]).toEqual([new URL(`${base}?name=A%20B`), {
+          method: "GET", headers: { "content-type": "application/json", authorization: "Bearer test-token" }, body: undefined,
+        }]);
+        expect(fetchMock.mock.calls[1]).toEqual([new URL(existing ? `${base}/saved` : base), {
+          method: existing ? "PATCH" : "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer test-token" },
+          body: JSON.stringify(existing ? { description: body.description, steps: body.steps } : body),
+        }]);
+      }
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
   test("名前をサーバーと同じ空白正規化で検索・保存用にする", () => {
     const body = toWorkflowBody('name: " Quarterly  Report "\ndescription: d\nsteps: [{id: a, name: A}]');

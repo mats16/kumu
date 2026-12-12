@@ -7,6 +7,7 @@ type Step = { id: string; name: string; goal?: string | null; depends_on?: strin
 export type WorkflowBody = { name: string; description: string; steps: Step[] };
 
 const STEP_KEYS = new Set(["id", "name", "goal", "depends_on"]);
+const WORKFLOW_KEYS = new Set(["name", "description", "steps"]);
 const STEP_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const WHITESPACE = /[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/gu;
 const strip = (text: string) => text.replace(new RegExp(`^${WHITESPACE.source}|${WHITESPACE.source}$`, "gu"), "");
@@ -19,6 +20,8 @@ export function toWorkflowBody(yaml: string): WorkflowBody {
     throw new Error(`workflow: ${m}`);
   };
   if (!w || typeof w !== "object" || Array.isArray(w)) fail("YAML のルートはオブジェクトにする");
+  const extra = Object.keys(w).filter((key) => !WORKFLOW_KEYS.has(key));
+  if (extra.length) fail(`知らないキー ${extra.join(", ")}（書けるもの: ${[...WORKFLOW_KEYS].join(", ")}）`);
   if (typeof w.name !== "string") fail("name は空でない 80 字以内の 1 行");
   const text = (value: string): string => {
     if (Buffer.from(value, "utf8").toString("utf8") !== value) fail("文字列は有効な Unicode にする");
@@ -63,10 +66,14 @@ export function toWorkflowBody(yaml: string): WorkflowBody {
 }
 
 /** 名前で探して PATCH、無ければ POST。Omnigent の名前は持ち主ごとに一意。 */
-async function upsert(server: string, token: string, body: WorkflowBody): Promise<unknown> {
+export async function upsert(server: string, token: string, body: WorkflowBody): Promise<unknown> {
+  const base = new URL(server);
+  base.pathname = `${base.pathname.replace(/\/+$/, "")}/`;
+  base.search = "";
+  base.hash = "";
   const headers = { "content-type": "application/json", authorization: `Bearer ${token}` };
   const call = async (method: string, path: string, json?: unknown) => {
-    const r = await fetch(new URL(path, server), { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
+    const r = await fetch(new URL(path.replace(/^\//, ""), base), { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
     if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${await r.text()}`);
     return r.json();
   };

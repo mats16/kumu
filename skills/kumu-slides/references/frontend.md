@@ -27,6 +27,8 @@ On a server, `await htmlSlides("deck.json", { copyright: "…" })` (`@mats16/kum
 
 Since 0.3.2, `compileDeck` and `htmlSlides` accept `logWarnings: false` to collect build warnings without also printing them to stderr. Warnings stay in the compiled `diagnostics`. The default is `true`.
 
+Custom `VirtualFS` adapters must provide `realpath(path): string` alongside lexical `resolve`. It returns the physical path of an existing host input, or its normalized virtual path for an in-memory input. The supplied memory and overlay adapters implement it; overlay files retain their virtual locations. Docs compilation uses it to resolve dependencies from the manifest's physical folder, including when the manifest is opened through a symlink.
+
 Internal page links are validated after all pages are compiled, so forward links work. A missing target returns `scene: null` with an error in `diagnostics` pointing to the source JSON, for browser and Node compilation alike.
 
 Install it in the app with `npm install @mats16/kumu` (or `bun add @mats16/kumu`). Without a bundler, import from a CDN such as `https://esm.sh/@mats16/kumu/viewer`, pinned to the version you checked the deck with (`https://esm.sh/@mats16/kumu@<version>/viewer`), and load the CSS from the same version (`https://cdn.jsdelivr.net/npm/@mats16/kumu@<version>/viewer.css`). With a bundler that handles CSS, `import "@mats16/kumu/viewer.css"` once.

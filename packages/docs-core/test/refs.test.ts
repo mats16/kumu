@@ -97,3 +97,20 @@ test("コード内の閉じていない HTML コメントは後続の節や fact
   expect(() => compile(example + "# 題\n<!-- facts: F2\n本文。\n")).toThrow("閉じていない");
   expect(compile("# 例\n```html\n<!-- facts: F9 -->\n```\n").blocks[1]).toMatchObject({ kind: "code", text: "<!-- facts: F9 -->" });
 });
+
+
+test("通常コメントの閉じ忘れは開始行で止まり、コード本文内の文字は保つ", () => {
+  for (const note of ["<!-- editor note", "本文 <!-- editor note"]) {
+    let error: unknown;
+    try { compile("# 題\n" + note + "\n# 結論\n残す本文。\n"); } catch (e) { error = e; }
+    expect(error).toMatchObject({ message: expect.stringContaining("コメントが閉じていない"), origin: { file: "0.md", pointer: "", line: 2 } });
+  }
+  expect(compile("```html\n<!-- editor note\n```\n# 結論\n残す本文。\n").blocks[0]).toMatchObject({ kind: "code", text: "<!-- editor note" });
+});
+
+test("開始フェンスの注記はコード本文と区別し、Mermaid と図の題を保つ", () => {
+  for (const opener of ["```mermaid <!-- diagram note -->", "<!-- note --> ```mermaid", "`<!-- note -->``mermaid"]) {
+    const d = compile("図: 提供構成\n" + opener + "\nflowchart LR; A --> B\n```\n");
+    expect(d.blocks).toMatchObject([{ kind: "image", diagram: true, caption: "図 1　提供構成" }]);
+  }
+});

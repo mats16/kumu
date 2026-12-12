@@ -7,6 +7,7 @@ export type FileIdentity = { entry: string; target: string };
 export interface VirtualFS {
   cwd(): string;
   resolve(...paths: string[]): string;
+  realpath(path: string): string;
   join(...paths: string[]): string;
   dirname(path: string): string;
   basename(path: string): string;
@@ -89,6 +90,7 @@ export function memoryFs(files: Record<string, string | Uint8Array> = {}, root =
       if (v === undefined) return noFile(p);
       return typeof v === "string" ? new TextEncoder().encode(v) : v;
     },
+    realpath: res,
     textSource(p: string): { file: string; read(): string } {
       const key = res(p);
       return { file: key, read: () => this.readText(p) };
@@ -115,6 +117,13 @@ export function overlayFs(base: VirtualFS, files?: Record<string, string | Uint8
       const key = base.resolve(p);
       attempted?.add(key);
       return map.has(key) || base.exists(p);
+    },
+    realpath(p: string): string {
+      const key = base.resolve(p);
+      attempted?.add(key);
+      const path = map.has(key) ? key : base.realpath(p);
+      attempted?.add(path);
+      return path;
     },
     textSource(p: string): { file: string; read(): string } {
       const key = base.resolve(p), v = map.get(key);

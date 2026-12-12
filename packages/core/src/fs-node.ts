@@ -1,12 +1,13 @@
 // Node.js の実ファイルシステムを VirtualFS として提供するアダプター（ブラウザー向けバンドルには入れない）。
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, parse as parsePath, resolve, sep } from "node:path";
 import type { FileIdentity, VirtualFS } from "./fs.ts";
 
 export function nodeFs(): VirtualFS {
   return {
     cwd: () => process.cwd(),
     resolve,
+    realpath: realpathSync.native,
     join,
     dirname,
     basename,
@@ -34,4 +35,19 @@ export function nodeFs(): VirtualFS {
       };
     },
   };
+}
+
+/** 未作成の親も扱い、.. より先に既存のリンクを OS で解く。字面での絶対化はしない。 */
+export function canonicalFile(path: string): string {
+  const absolute = isAbsolute(path) ? path : `${process.cwd()}${sep}${path}`;
+  let current = parsePath(absolute).root;
+  for (const part of absolute.slice(current.length).split(sep).filter(Boolean)) {
+    const candidate = `${current}${sep}${part}`;
+    try { current = realpathSync.native(candidate); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      current = resolve(current, part);
+    }
+  }
+  return current;
 }

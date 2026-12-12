@@ -4,7 +4,7 @@ import { applySettings, resolveSettings } from "./config.ts";
 import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
@@ -19,7 +19,7 @@ import type { SceneDeck } from "@kumu/core/scene";
 import { loadDeck, prepareDeck, presentationOf, type Loaded } from "@kumu/slides-google/engine";
 import { compileToSceneDetailed, type LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import { inputFile, readJson } from "@kumu/core/fs";
-import { nodeFs } from "@kumu/core/fs-node";
+import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer, type Composer } from "@kumu/slides-core/composer";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ApiError, fileId, GoogleClient, SLIDES } from "@kumu/google";
@@ -293,21 +293,6 @@ function readLedger(file: string): { file: string; scope: ReferenceScope } {
   if (!isRefsFile(data)) throw new KumuError(`${file} は台帳（apiVersion: refs/v1）ではない。資料が refs で指している台帳のファイルを渡す`);
   attachOrigins(data, canonical);
   return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
-}
-
-/** 未作成の親も扱い、.. より先に既存のリンクを OS で解く。字面での絶対化はしない。 */
-function canonicalFile(path: string): string {
-  const absolute = isAbsolute(path) ? path : `${process.cwd()}${sep}${path}`;
-  let current = parsePath(absolute).root;
-  for (const part of absolute.slice(current.length).split(sep).filter(Boolean)) {
-    const candidate = `${current}${sep}${part}`;
-    try { current = realpathSync.native(candidate); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      current = resolve(current, part);
-    }
-  }
-  return current;
 }
 
 /** 出典の location が指す手元のファイル（refs-search で台帳をまたいでまとめる鍵）。絶対パス・~/・file:// は在るかによらずファイルとみなし、

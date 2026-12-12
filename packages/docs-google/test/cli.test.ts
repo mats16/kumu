@@ -1,7 +1,7 @@
 // 文書の入口・引数・Google 書き込み前の検証。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main as kumu } from "@kumu/cli";
@@ -158,7 +158,9 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
   };
   const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
   const saved = join(dir, "google.json"); writeFileSync(saved, JSON.stringify(doc));
-  const args = mode === "check" ? ["check", "id", file, "--out", join(dir, "check")] : ["lint", file, "--document", mode === "file" ? saved : "id"];
+  const alias = join(dir, "alias/doc.json");
+  mkdirSync(join(dir, "alias")); symlinkSync(file, alias);
+  const args = mode === "check" ? ["check", "id", alias, "--out", join(dir, "check")] : ["lint", alias, "--document", mode === "file" ? saved : "id"];
   const old = process.env.PATH; process.env.PATH = dir;
   try {
     if (!cached) {
@@ -340,4 +342,31 @@ test("init はテンプレート外の共有台帳を複製せず、異なる深
       expect(existsSync(join(dir, "rejected"))).toBe(false);
     }
   }
+});
+
+
+test("init の共有台帳は出力先とテンプレートのリンク経由・実体のどちらからも参照できる", async () => {
+  const dir = work(), base = join(dir, "tpl"), research = join(dir, "research"), storage = join(dir, "storage/team/deep"), alias = join(dir, "drafts/alias");
+  mkdirSync(base); mkdirSync(research); mkdirSync(storage, { recursive: true }); mkdirSync(join(dir, "drafts"));
+  symlinkSync(storage, alias); symlinkSync(base, join(dir, "tpl-alias"));
+  const refs = join(research, "refs.json");
+  writeFileSync(refs, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S: { title: "資料", location: "report.pdf" } }, facts: { F: { claim: "提供中", category: "availability", basis: { refs: ["S"] } } } }));
+  writeDocument(join(base, "doc.json"), { name: "題", refs: "../research/refs.json" }, "# 提供状況\n<!-- facts: F -->\n提供中。\n");
+  await quiet(() => main(["init", join(dir, "tpl-alias/doc.json"), "--out", join(alias, "new/out")]));
+  for (const out of [join(alias, "new/out"), join(storage, "new/out")]) {
+    const d = compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false });
+    expect(d.factBindings.map((b) => b.ids)).toEqual([["F"]]);
+    expect(d.readFiles).toContain(realpathSync.native(refs));
+    expect(d.refs!.sources.S!.location).toBe("report.pdf");
+  }
+});
+
+
+test("refs-dump は manifest 自体のリンクからも実体側の本文を出す", async () => {
+  const dir = work(), base = join(dir, "physical");
+  mkdirSync(base); writeDocument(join(base, "doc.json"), { name: "題", refs: "refs.json" }, "# 結論\n本文を保つ。\n");
+  writeFileSync(join(base, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {} }));
+  symlinkSync(join(base, "doc.json"), join(dir, "alias.json"));
+  const [, output] = await quiet(() => main(["refs-dump", join(dir, "alias.json")]));
+  expect(output).toContain("本文を保つ。");
 });

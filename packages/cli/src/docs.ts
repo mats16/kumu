@@ -12,7 +12,7 @@ import { documentPreview } from "./document-preview.ts";
 import { servePreview } from "./live/server/preview.ts";
 import { renderChanged, renderImages, type Size } from "@kumu/slides-render/raster";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
-import { nodeFs } from "@kumu/core/fs-node";
+import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { diagramPath, mermaidPng } from "@kumu/docs-google/mermaid";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
@@ -107,7 +107,7 @@ function parse(argv: string[]): Args {
 }
 const one = (a: Args, k: string) => a.flags.get(k)?.at(-1);
 const mdOpts = (a: Args): CompileDocumentOptions => ({ fs: nodeFs(), themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
-const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(resolve(file))) });
+const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(nodeFs().realpath(file))) });
 const copyright = (a: Args) => one(a, "--copyright") ?? "";
 const say = (s: string) => process.stdout.write(s + "\n");
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -138,7 +138,8 @@ function needTheme(a: Args, d: Doc): void {
 function init(path: string, out: string, a: Args): void {
   // 既定ロゴは組むときに補う値なので、テンプレート内の依存ファイルには含めない。
   const options = { ...mdOpts(a), logo: undefined, applyTheme: false };
-  const base = dirname(resolve(path)), d = compileDocument(path, options);
+  const d = compileDocument(path, options), base = d.base;
+  out = canonicalFile(out);
   const root = JSON.parse(readFileSync(path, "utf8"));
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const copies = d.readFiles.filter(inside).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
@@ -339,7 +340,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     const d = compileDocument(pos[0]!, { ...mdOpts(a), resolveTheme: false });
     if (!d.refs) throw new KumuError(`${pos[0]} に refs（台帳ファイルのパス）がない。台帳だけを見るなら kumu refs-dump <台帳> を使う`);
     // 節の本文は、書いた Markdown の行をそのまま出す（照合する人が原稿と同じ形で読めるように）
-    const sections = docSections(d), base = dirname(resolve(pos[0]!)), lines = new Map<string, string[]>();
+    const sections = docSections(d), base = d.base, lines = new Map<string, string[]>();
     const text = (file: string) => lines.get(file) ?? lines.set(file, readFileSync(resolve(base, file), "utf8").replace(/\r\n?/g, "\n").split("\n")).get(file)!;
     const units = sections.map((sec, i) => {
       const file = sec.origin?.file, next = sections[i + 1], from = d.blocks[sec.start]!.kind === "heading" ? sec.origin?.line ?? 1 : 1;

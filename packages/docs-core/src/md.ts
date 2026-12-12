@@ -21,27 +21,33 @@ const FACTS_HOW = "<!-- facts: F1 F2 --> を 1 行で、見出しのすぐ下（
 type MarkdownComment = { text: string; index: number };
 
 /** コメントとコードを同じ走査で区別し、元の改行とコード内の文字を保つ。 */
-function markdownComments(body: string): { text: string; comments: MarkdownComment[] } {
+function markdownComments(body: string, file: string): { text: string; comments: MarkdownComment[] } {
   const chunks: string[] = [], comments: MarkdownComment[] = [];
-  let at = 0, fence = false, lineHasText = false;
+  let at = 0, fence = false, closing = false, line = "";
+  const endLine = () => { fence = !closing && line.trim().startsWith("```"); closing = false; line = ""; };
   while (at < body.length) {
-    if (!lineHasText && (fence || body.startsWith("```", at))) {
+    if (fence) {
       const end = body.indexOf("\n", at), next = end < 0 ? body.length : end + 1;
-      const line = body.slice(at, next);
-      // ブロック解析と同じ囲みの判定にする。コメントの途中から囲みを開かない。
-      if (line.trim().startsWith("```")) fence = !fence;
-      chunks.push(line); at = next; lineHasText = false;
-    } else if (body.startsWith("<!--", at)) {
-      const end = body.indexOf("-->", at + 4), next = end < 0 ? body.length : end + 3;
-      const comment = body.slice(at, next);
+      const raw = body.slice(at, next);
+      if (raw.trim().startsWith("```")) { fence = false; closing = true; }
+      else { chunks.push(raw); at = next; continue; }
+    }
+    if (body.startsWith("<!--", at)) {
+      const end = body.indexOf("-->", at + 4);
+      if (end < 0) {
+        const line = body.slice(0, at).split("\n").length;
+        throw new KumuError(`コメントが閉じていない（${line} 行目）。${FACTS_OPEN.test(body.slice(at)) ? FACTS_HOW : "<!-- の注記は --> で閉じる"}`, { file, pointer: "", line });
+      }
+      const next = end + 3, comment = body.slice(at, next);
       comments.push({ text: comment, index: at });
       const blank = comment.replace(/[^\n]/g, "");
       chunks.push(blank);
-      if (blank) lineHasText = false;
+      if (blank) endLine();
       at = next;
     } else {
       const char = body[at++]!;
-      chunks.push(char); lineHasText = char === "\n" ? false : lineHasText || /\S/u.test(char);
+      chunks.push(char);
+      if (char === "\n") endLine(); else line += char;
     }
   }
   return { text: chunks.join(""), comments };
@@ -54,8 +60,6 @@ function factComments(body: string, file: string, text: string, comments: Markdo
   for (const { text: comment, index } of comments) {
     if (!FACTS_OPEN.test(comment)) continue;
     const before = body.slice(0, index), line = before.split("\n").length, origin = { file, pointer: "", line };
-    // 閉じ忘れは、普通の本文として組まれて紐付けが黙って抜けるので止める
-    if (!comment.endsWith("-->")) throw new KumuError(`事実の紐付けのコメントが閉じていない（${line} 行目）。${FACTS_HOW}`, origin);
     const lineStart = before.lastIndexOf("\n") + 1, rest = body.slice(index + comment.length), lineEnd = rest.indexOf("\n");
     const form = FACTS_FORM.exec(comment);
     if (!form || before.slice(lineStart).trim() || (lineEnd < 0 ? rest : rest.slice(0, lineEnd)).trim())
@@ -116,7 +120,7 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
   d.fileStarts.push(d.fileStart);
   const apply = d.o.applyTheme ?? true;
   const setLine = (line: number) => { d.origin = { file, pointer: "", line }; };
-  const { text, comments } = markdownComments(body);
+  const { text, comments } = markdownComments(body, file);
   if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(text)) throw new KumuError("本文の front matter は doc.json に移す。body の .md には本文だけを書く", { file, pointer: "", line: 1 });
   const facts = factComments(body, file, text, comments), lead = facts.get(0);
   let headings = 0, omittedBody = false;

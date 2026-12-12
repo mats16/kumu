@@ -14,7 +14,7 @@ export type CompileDocumentOptions = MdOptions & {
 };
 export function compileDocument(path: string, options: CompileDocumentOptions = {}): Doc {
   const reads = new Set<string>(), fs = trackingFs(options.fs ?? defaultFs, reads);
-  const source = fs.resolve(path), base = fs.dirname(source);
+  const source = inputFile(path, () => fs.realpath(path)), base = fs.dirname(source);
   const meta = validateDocument(inputFile(path, () => JSON.parse(fs.readText(source))), path);
   const themeName = meta.theme ?? options.defaultTheme ?? "standard";
   const theme = options.applyTheme === false || options.resolveTheme === false ? defaultTheme() : themeNamed(themeName, themeIndex(options.themeFiles ?? []), fs);

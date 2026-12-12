@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 Create office documents declaratively (slides and docs).
 
-Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and documents as a `docs/v1` `doc.json` manifest with Markdown body files. The inputs compile into typed intermediate representations (`CanvasScene` / `SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or build in Google Slides and Google Docs.
+Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and documents as a `docs/v1` `doc.json` manifest with Markdown body files. The inputs compile into typed intermediate representations (`CanvasScene` / `SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or write to Google Slides and Google Docs.
 
 | Public entry | Contents |
 |---|---|
@@ -16,13 +16,13 @@ Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and
 
 The nine internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).
 
-Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`@mats16/kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app needs the library, its stylesheet and the JSON. To show a deck that is already compiled, a page loads `@mats16/kumu/viewer` (`mountViewer`, `createRenderer`) and `@mats16/kumu/viewer.css` ([frontend setup](skills/kumu-slides/references/frontend.md)); `@mats16/kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When building in Google Slides (`new`, `build`, `plan`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
+Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`@mats16/kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app needs the library, its stylesheet and the JSON. To show a deck that is already compiled, a page loads `@mats16/kumu/viewer` (`mountViewer`, `createRenderer`) and `@mats16/kumu/viewer.css` ([frontend setup](skills/kumu-slides/references/frontend.md)); `@mats16/kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When preparing Google Slides requests (`new`, `plan`, `apply`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
 A slide deck that explains how to use kumu (write JSON, check it as images) and how it works (layout, line breaking, how SVG and Google Slides stay the same, and customizing composition with composers) is at <https://mats16.github.io/kumu/>. It is built with this repository from [docs/architecture](docs/architecture/deck.json); see the [build and Pages setup instructions](docs/architecture/README.md).
 
 ## Status
 
-`kumu` started as a port of the Python implementation in ai-desktools (`build_slides.py`) and no longer follows it: the resolved form, error messages, build requests and the presentations.get shape are checked against this repository's own expected values in `fixtures/` (rewrite them with `KUMU_WRITE_FIXTURES=1 bun test`). Until the first official release, changes to the page hashes and appProperties keys do not read the old forms. The next build of a deck or document with only old keys does not check for on-screen edits, so move those edits into the source first. The remaining work is tracked in issue #12.
+`kumu` started as a port of the Python implementation in ai-desktools (`build_slides.py`) and no longer follows it: the resolved form, error messages, build requests and the presentations.get shape are checked against this repository's own expected values in `fixtures/` (rewrite them with `KUMU_WRITE_FIXTURES=1 bun test`). Until the first official release, changes to the page hashes and appProperties keys do not read the old forms. The next `apply` on a deck or document with only old keys does not check for on-screen edits, so move those edits into the source first. The remaining work is tracked in issue #12.
 
 ## Install
 
@@ -47,7 +47,7 @@ The PyPI wheels are for macOS arm64 and Linux x64 and arm64 (glibc). Release can
 
 ## Usage
 
-kumu is used mainly by AI agents (such as Claude Code). How to write, check and publish is in the skills you install in the agent; people can read them too. Run `kumu skills` to install the bundled skills into detected coding agents (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`), and `kumu doctor --brief` to diagnose the environment (skills, fonts, Google auth, composer, themes, npx, poppler, Chrome).
+kumu is used mainly by AI agents (such as Claude Code). How to write, check and update files in Google Drive is in the skills you install in the agent; people can read them too. Run `kumu skills` to install the bundled skills into detected coding agents (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`), and `kumu doctor --brief` to diagnose the environment (skills, fonts, Google auth, composer, themes, npx, poppler, Chrome).
 
 The skills also install as a plugin. A plugin carries the skills only; when `kumu --version` fails, the agent installs the CLI as the skill's setup says.
 
@@ -63,15 +63,17 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 |---|---|
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | write whiteboards and mind maps with shared slide components, preview interactive HTML, and render images for inspection |
 | [skills/kumu-refs](skills/kumu-refs/SKILL.md) | record the sources and claims behind a deck or document in a ledger (`refs.json`) while researching, check claims against sources, merge ledgers written in parallel, and find sources used before |
-| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
+| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and create or update a Google Slides deck when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
-| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json and Markdown, preview locally with lint, render, html and serve, then build in Google Docs and verify with `check` |
+| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json and Markdown, preview locally with lint, render, html and serve, then write to Google Docs and verify with `check` |
 
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # check the JSON and the layout
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp … (800×450)
-kumu build deck.json --copyright "© 2026 Example, Inc."             # build only the pages that changed (the deck kumu new wrote into deck.json)
+kumu plan deck.json --copyright "© 2026 Example, Inc."               # preview changes to the Google Slides deck without writing
+kumu apply deck.json --copyright "© 2026 Example, Inc."              # update the deck identified by remote.google.fileId
 kumu lint doc.json                                                   # check document structure, templates and layout
+kumu apply doc.json --copyright "© 2026 Example, Inc."               # replace the body of the existing Google Doc
 kumu schema --brief                                                   # quick reference for the JSON (slides/v1)
 ```
 

@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "kicker": "Google に組む",
- "title": "Google Slides への公開と、変わったページだけの組み直し",
+ "title": "Google Slides のデッキを作成・更新する",
  "body": [
   {
    "type": "row",
@@ -12,13 +12,13 @@
      "type": "card",
      "num": 1,
      "title": "kumu new",
-     "text": "Drive のフォルダに白紙のデッキを作って組み、ID を deck.json の publish に書く"
+     "text": "デッキを作成し、deck.json の remote.google.fileId に ID を書く"
     },
     {
      "type": "card",
      "num": 2,
-     "title": "kumu build",
-     "text": "publish のデッキに、要求のハッシュが変わったページだけを組み直す"
+     "title": "kumu apply",
+     "text": "kumu plan で更新先と差分を確認し、既存のデッキに反映する"
     },
     {
      "type": "card",
@@ -32,13 +32,13 @@
    "type": "code",
    "title": "ターミナル",
    "fontSize": 11,
-   "code": "$ kumu new <Drive のフォルダ> 20261206_見直し deck.json --copyright …\n$ kumu build deck.json --copyright …"
+   "code": "$ kumu new <Drive のフォルダ> 20261206_見直し deck.json --copyright …\n$ kumu plan deck.json --copyright …\n$ kumu apply deck.json --copyright …"
   },
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "画面での修正は build が検知して止まる。先に原稿へ反映する。全体への --force は全ページを置き換え、原稿にないページとコメントの付け先を失う"
+   "text": "画面での修正は apply が検知して止まる。先に原稿へ反映する。全体への --force は全ページを置き換え、原稿にないページとコメントの付け先を失う"
   }
  ],
- "takeaway": "通常の build で残したページは、コメントの付け先も残る"
+ "takeaway": "通常の apply で残したページは、コメントの付け先も残る"
 }

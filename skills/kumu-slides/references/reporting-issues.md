@@ -25,7 +25,7 @@ When unsure, check the key in `kumu schema --brief` and the sample pages in [com
 
 ## What to do in the deck now
 
-- Do not edit the generated output (SVG, WebP, or the Google deck by hand) to hide it. The next build would undo it.
+- Do not edit the generated output (SVG, WebP, or the Google deck by hand) to hide it. Regenerating the output or running `kumu apply` would undo it.
 - If the user needs the page now, use the smallest JSON workaround (an explicit `color`, a shorter text, a `w`), and add an `authorNotes` line to that page saying what the workaround is for. Add the issue URL to the note once the issue exists, so the workaround can be removed after the fix.
 - Tell the user what you found, what you worked around, and that the real fix belongs in kumu.
 

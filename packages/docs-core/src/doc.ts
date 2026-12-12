@@ -1,4 +1,4 @@
-// 本文の塊を貯める。Google の API は build まで呼ばない（塊の期待値は fixtures/docs/expected）。
+// 本文の塊を貯める。Google の API は new・apply まで呼ばない（塊の期待値は fixtures/docs/expected）。
 import { inlineTokens, type InlineToken } from "@kumu/core/inline";
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
 import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
@@ -236,7 +236,7 @@ export class Doc implements DocumentIR {
     if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("図の幅は、0 より大きい有限の数にする");
     const path = this.o.renderDiagram?.(code, this.theme) ?? "";
     if (!path || !this.fs.exists(this.path(path))) {
-      this.warn("mermaid の図が未描画のため文字サイズ・幅の点検を省いた。kumu render または kumu build で描画したあとに再点検する", "build/diagram-unrendered");
+      this.warn("mermaid の図が未描画のため文字サイズ・幅の点検を省いた。kumu render doc.json --out <フォルダ> で描画したあとに再点検する", "build/diagram-unrendered");
       if (caption) caption = (this.lang === "ja" ? `図 ${++this.fig}　` : `Figure ${++this.fig}. `) + caption;
       this.add({ kind: "image", src: path, caption, widthMm: Math.min((width ?? 120) * this.theme.scale, this.theme.textMm), diagram: true });
       return;

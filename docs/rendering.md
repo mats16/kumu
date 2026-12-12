@@ -173,7 +173,7 @@ parity p19・p20 を Google で組み、手元と行を比べて決めた。
 
 ## Google に改行を渡す
 
-CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`engine.ts` の `breakLines` が、書体のファイルの字幅で `resolveTextLayout` し直して組み直す。`new`・`build`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
+CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`engine.ts` の `breakLines` が、書体のファイルの字幅で `resolveTextLayout` し直して組み直す。`new`・`plan`・`apply`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
 
 - 前提とする仮説 H: Google が行に収めるかを決める幅は、同じ書体のファイルの「送り幅の和 + 正の kern の和」を超えない。
   - kern なしの送り幅の和が枠の幅以下の行を、Google はどの見本でも送らなかった（`fixtures/fit` の 396 枠、明示の改行の見本 68 枠）。
@@ -183,7 +183,7 @@ CLI は、Google に送る要求を組むとき、書体のファイルで行を
 - 結合した絵文字や分解したアクセントは、元の文字列の書記素境界（`Intl.Segmenter`）にある切れ目だけを採用する。採用した同じ位置で、文字と範囲の番号の両方を書き換える。書記素の中にある切れ目は文字に保存しない。
 - 書体を取れなければ、Google に送る要求を組まずに止める（`fetchFonts` が止める）。
 - 一致を主張できる行の外（Noto Sans JP・Cascadia Mono 以外の書体、書式の書体にない字をほかの書体で描く行、切れる所のない字だけで枠より広い行）にも `\v` を入れ、lint が `layout/wrap-unverified` を出す。
-- ページのハッシュ: `\v` を入れた要素のあるページだけ要求が変わる（parity では 21 ページのうち 2 ページ）。組んであるデッキは、次の build でそのページを作り直す（コメントの位置が失われる）。
+- ページのハッシュ: `\v` を入れた要素のあるページだけ要求が変わる（parity では 21 ページのうち 2 ページ）。組んであるデッキは、次の `apply` でそのページを作り直す（コメントの位置が失われる）。
 - `html`・`serve` も `\v` を入れて `index.html` に渡す（ブラウザーが CLI の行で描くため）。手元で描くだけの `render`・`compare` は入れない（入れても行は変わらない）。ブラウザーの `compileDeck` も入れない。ブラウザーで組んだ要求は Google に送らない。
 - `@kumu/slides-google` から Google に組むときは、`loadDeck` のあとに `fixLines(書体のフォルダ, loaded)`（か `breakLines(loaded, metrics)`）を呼んでから `build` に渡す。
 

@@ -491,7 +491,7 @@ export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Prom
   const out: BuildResult = { presentationId: pid, url, slides: deck.slides.length, rebuilt: x.rebuilt,
     frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])), removed: old.length, requests: send.length + nreqs.length,
     notes_rewritten: renoted, warnings: deck.warnings.length };
-  client.clock.show("build ");
+  client.clock.show("Google Slides への書き込み");
   if (cleaned) client.err(`警告: 画像を運んだ仮のファイル（My Drive の直下の tmp_images）を消せなかった。手で消す: ${cleaned}`); // 消せなくても組めている
   return out;
 }
@@ -502,7 +502,7 @@ export interface PagePick {
   added: { page: number; spotlightOf: number }[];
 }
 
-/** build・plan の --pages の番号（入れ子のデッキを展開したあとの通し番号）を、ページの名前の集合にする。選んだページを base にした spotlight のページも選ぶ
+/** plan・apply の --pages の番号（入れ子のデッキを展開したあとの通し番号）を、ページの名前の集合にする。選んだページを base にした spotlight のページも選ぶ
  * （base の中身が変われば spotlight の中身も変わるため）。突き合わせは、ファイルの実体のパスで行う（symlink・.. を OS と同じ順で解く）。 */
 export function pickPages(numbers: readonly number[], deck: BuildDeck): PagePick {
   const names: Record<string, string> = {};
@@ -548,7 +548,7 @@ export async function notesChanged(pid: string, deck: BuildDeck, client: GoogleC
   return deck.slides.flatMap((s, k) => ((deck.notes[s] || "").replace(/\n+$/, "") !== before[String(k + 1)] ? [k + 1] : []));
 }
 
-/** [slides-component-023] plan: build が送るもの（buildPlan）と、画面での修正・コメント（あれば build は止まる）。Google には書かない。
+/** [slides-component-023] plan: apply が送るもの（buildPlan）と、画面での修正・コメント（あれば apply は止まる）。Google には書かない。
  * rebuild は作り直す・作るページ、frozen は中身が変わったが選んでいないので前のまま残すページ（番号はデッキの何枚目）。戻りは CLI が標準出力に書く JSON の中身。 */
 export async function cmdPlan(
   pid: string,

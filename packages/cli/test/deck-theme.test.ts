@@ -23,7 +23,7 @@ afterEach(() => {
 });
 const write = (f: string, o: object) => writeFileSync(f, JSON.stringify(o));
 const page = { apiVersion: "slides/v1", kind: "page", title: "本文", body: [{ type: "text", text: "元の本文" }] };
-const deck = (selection: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "deck", name: "配色", ...selection, pages: ["p.json"], publish: { google: { fileId: "pid" } } });
+const deck = (selection: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "deck", name: "配色", ...selection, pages: ["p.json"], remote: { google: { fileId: "pid" } } });
 const raw = { colors: { INVERSE: "112233" }, cornerRadius: 0.25 };
 const noGoogle = () => new GoogleClient({ token: "t", fetch: async (url) => { throw new Error(`Google を呼んだ: ${url}`); }, sleep: async () => {} });
 async function cli(argv: string[], client = noGoogle()): Promise<any> {
@@ -60,7 +60,7 @@ for (const marker of ["navy", "inline", null]) test(`保存済みテーマ ${mar
     calls.push(`${init.method ?? "GET"} ${url}`);
     return Response.json({ masters: [{ pageElements: marker ? [{ description: `kumu theme=${marker}` }] : [] }], layouts: [], slides: [] });
   } });
-  for (const args of [["plan", file], ["build", file], ["lint", file, "--presentation", "pid"],
+  for (const args of [["plan", file], ["apply", file], ["lint", file, "--presentation", "pid"],
     ["compare", file, "--presentation", "pid", "--out", join(folder, "compare")]]) {
     calls.length = 0;
     await expect(cli(args, client)).rejects.toMatchObject({ name: "KumuError",

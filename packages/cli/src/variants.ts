@@ -7,7 +7,7 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import type { VirtualFS } from "@kumu/core/fs";
 import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
-import { formatJsonLike } from "./publish.ts";
+import { formatJsonLike } from "./remote.ts";
 import { childPointer, rootOrigin } from "@kumu/core/origin";
 import { ancestorPointers, getAtPointer, parsePointer, setAtPointer } from "@kumu/core/pointer";
 import { Faces, resolveTextLayout, type SceneDeck, type SceneDiagnostic } from "@kumu/core/scene";

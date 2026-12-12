@@ -3,7 +3,7 @@ import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, getOrigin } from "@kumu/core/origin";
 import { s, validateObject } from "@kumu/core/schema";
 import { refsPath } from "@kumu/core/references";
-import { publishType } from "@kumu/core/publish";
+import { remoteType } from "@kumu/core/remote";
 import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { RULES } from "./lint.ts";
 import { API_VERSION } from "./theme.ts";
@@ -23,7 +23,7 @@ const OPTIONAL = {
   description: s.string("Google Drive のファイルの説明（文字列。省略で既存の説明を保ち、空文字で消す）"),
   theme: s.nonEmptyString(), lang: s.nonEmptyString(),
   cover: s.custom<Record<string, unknown>>("cover", '{"lines": ["題"], "left": "宛先", "logo": "logo.png"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(COVER_REQUIRED, COVER_OPTIONAL)),
-  title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath, publish: publishType,
+  title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath, remote: remoteType,
   omit: s.array(s.nonEmptyString()),
   skeletonOk: s.array(s.custom<Record<string, unknown>>("skeletonApproval", '{"section": "節名", "reason": "理由"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(APPROVAL_REQUIRED, {}))),
   suppress: suppressType(RULES),
@@ -41,7 +41,7 @@ export function validateDocument(value: unknown, file: string) {
   if (raw?.apiVersion !== API_VERSION && (raw?.documentId || raw?.body?.content))
     throw new KumuError("Google Docs API の JSON（documents.get）です。入力の doc.json を渡し、Google 側の点検には --document <ファイルまたはURL> を指定してください", { file, pointer: "" });
   attachOrigins(value, file);
-  const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file, synonyms: { source: ["original"], references: ["refs"], references_file: ["refs"] } });
+  const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file, synonyms: { publish: ["remote"], source: ["original"], references: ["refs"], references_file: ["refs"] } });
   if (v.cover !== undefined) validateObject(v.cover, COVER_REQUIRED, COVER_OPTIONAL, { loc: `${file}.cover`, origin: getOrigin(v.cover) });
   for (const [i, entry] of (v.skeletonOk ?? []).entries()) validateObject(entry, APPROVAL_REQUIRED, {}, { loc: `${file}.skeletonOk[${i}]`, origin: getOrigin(entry) });
   const suppress = v.suppress !== undefined ? validateSuppressions(v.suppress, RULES, `${file}.suppress`, childOrigin(getOrigin(v)!, "suppress")) : undefined;

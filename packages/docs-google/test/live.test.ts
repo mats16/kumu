@@ -41,7 +41,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(!FOLDER_ID)("Google Docs", () => {
-  test("new で組み、check で themed.json と同じになり、直していなければ build が止まらない", async () => {
+  test("new で組み、check で themed.json と同じになり、直していなければ apply が止まらない", async () => {
     const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
     const [, built] = await cli("new", FOLDER_ID!, `${day}_試し_米国向け_kumu-docs`, join(work, "themed.json"));
     const did = JSON.parse(built).documentId;
@@ -52,8 +52,8 @@ describe.skipIf(!FOLDER_ID)("Google Docs", () => {
     const [code, text] = await cli("check", did, join(work, "themed.json"));
     expect(text).toContain("== 要修正（doc.json と組んだ文書の差。- が doc.json、+ が組んだ文書）: 0 ==");
     expect(code).toBe(0);
-    expect(JSON.parse(readFileSync(join(work, "themed.json"), "utf8")).publish).toEqual({ google: { fileId: did } }); // build はここから読む
-    expect((await cli("build", join(work, "themed.json")))[0]).toBe(0); // 画面での修正もコメントもないので --force は要らない
+    expect(JSON.parse(readFileSync(join(work, "themed.json"), "utf8")).remote).toEqual({ google: { fileId: did } }); // apply はここから読む
+    expect((await cli("apply", join(work, "themed.json")))[0]).toBe(0); // 画面での修正もコメントもないので --force は要らない
   }, 300_000);
 
   test("表紙・箇条書き・引用・表・コードも、組んだ文書が themed.json と同じになる", async () => {

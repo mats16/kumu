@@ -16,13 +16,13 @@
 
 内部の 9 パッケージの役割と依存の境界は [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md)、文書のコンパイラは [packages/docs-core](packages/docs-core/README.md) を参照する。
 
-手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`@mats16/kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリとスタイルシート、JSON で描ける。組んだデッキを見せるだけなら、ページは `@mats16/kumu/viewer`（`mountViewer`・`createRenderer`）と `@mats16/kumu/viewer.css` を読む（[組み込みの手順](skills/kumu-slides/references/frontend.md)）。`@mats16/kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`build`・`plan`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
+手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`@mats16/kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリとスタイルシート、JSON で描ける。組んだデッキを見せるだけなら、ページは `@mats16/kumu/viewer`（`mountViewer`・`createRenderer`）と `@mats16/kumu/viewer.css` を読む（[組み込みの手順](skills/kumu-slides/references/frontend.md)）。`@mats16/kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`plan`・`apply`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
 
 使い方（JSON で組み、画像で確かめる流れ）と仕組み（配置の決め方、和文の改行、SVG と Google Slides がそろう理由、composer で組み方や部品を足す方法）を説明するスライドは <https://mats16.github.io/kumu/>。このリポジトリ自身で [docs/architecture](docs/architecture/deck.json) から組んでいる。[ビルドと Pages の設定手順](docs/architecture/README.md)。
 
 ## 今の段階
 
-`kumu` は ai-desktools の Python の実装（`build_slides.py`）を移して始めたが、もう Python には合わせない。解いた形・止める文・組む要求・presentations.get の形は、このリポジトリの期待値（`fixtures/`。`KUMU_WRITE_FIXTURES=1 bun test` で書き直す）と比べる。正式リリースまでは、ページのハッシュと appProperties のキーを変えても古い形を読まない。古いキーだけのデッキ・文書の次の build は画面での修正を確かめないので、画面で直したものは先に原稿へ戻す。残りの作業は issue #12。
+`kumu` は ai-desktools の Python の実装（`build_slides.py`）を移して始めたが、もう Python には合わせない。解いた形・止める文・組む要求・presentations.get の形は、このリポジトリの期待値（`fixtures/`。`KUMU_WRITE_FIXTURES=1 bun test` で書き直す）と比べる。正式リリースまでは、ページのハッシュと appProperties のキーを変えても古い形を読まない。古いキーだけのデッキ・文書の次の `apply` は画面での修正を確かめないので、画面で直したものは先に原稿へ戻す。残りの作業は issue #12。
 
 ## 入れ方
 
@@ -47,7 +47,7 @@ PyPI の wheel は macOS arm64・Linux x64・arm64（glibc）向け。rc は Tes
 
 ## 使い方
 
-kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・公開の手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
+kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・Google への反映手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
 
 スキルはプラグインとしても入れられる。プラグインが運ぶのはスキルだけで、`kumu --version` が通らなければ、エージェントがスキルのセットアップに従って CLI を入れる。
 
@@ -63,15 +63,17 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 |---|---|
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | `canvas/v1` のホワイトボードとマインドマップ。スライドの部品を共有し、HTML で操作、画像で確認する |
 | [skills/kumu-refs](skills/kumu-refs/SKILL.md) | 資料の出典と主張を台帳（`refs.json`）に調べながら書き、出典と照らし、並列で書いた台帳をまとめ、前に使った出典を探す |
-| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に公開する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
+| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に反映する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json と Markdown を書き、lint・render・html・serve で手元を確かめ、Google Docs に組んで check で照合する |
 
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と配置の点検
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
-kumu build deck.json --copyright "© 2026 Example, Inc."             # 変わったページだけを組む（kumu new が deck.json に書いたデッキに）
+kumu plan deck.json --copyright "© 2026 Example, Inc."               # Google Slides に書き込まず、更新先と差分を確認
+kumu apply deck.json --copyright "© 2026 Example, Inc."              # remote.google.fileId が指すデッキに反映
 kumu lint doc.json                                                   # 文書の構造・テンプレート・配置の点検
+kumu apply doc.json --copyright "© 2026 Example, Inc."               # 既存の Google Docs の本文を置き換える
 kumu schema --brief                                                   # JSON（slides/v1）の早見表
 ```
 

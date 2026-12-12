@@ -1,6 +1,6 @@
 // JSON のページの形（slides/v1）: 部品・ページ・デッキ・テーマのキーと自己説明的な型名、検証（specCheck）、JSON Schema（specSchema）、早見表（specBrief）。
 import { referenceIds, refsPath } from "@kumu/core/references";
-import { publishType, type Publish } from "@kumu/core/publish";
+import { remoteType, type Remote } from "@kumu/core/remote";
 import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { SLIDES_RULES } from "../lint-rules.ts";
 import { KumuError } from "@kumu/core/errors";
@@ -63,7 +63,7 @@ export const BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const
 export const ELEMENT_BADGE = [{ text: "string" }, { backgroundColor: "color" }] as const satisfies Schema;
 export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string" }] as const satisfies Schema;
 export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
-export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { description: "string", theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", refs: "refsPath", publish: "publish" }];
+export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { description: "string", theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", refs: "refsPath", remote: "remote" }];
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;
 export const SPEC_PAGE: Record<string, Schema> = {
@@ -78,7 +78,7 @@ export const SPEC_UNIT: Record<string, string> = {
   "deck.description": "Google Drive のファイルの説明（一番外の deck.json のみ。省略で既存の説明を保ち、空文字で消す）",
   "deck.theme": "インラインのテーマ定義（theme_name・theme_file と同時に書けない）",
   "deck.refs": "台帳ファイル（refs/v1）1 つへのパス（deck.json からの相対。台帳の形は kumu-refs スキル）",
-  "deck.publish": "書き出し先。kumu new が作ったデッキの ID を書き込み、plan・build はここから読む（一番外の deck.json のものだけ。書き換えてもページを作り直さない）",
+  "deck.remote": "書き出し先。kumu new が作ったデッキの ID を書き込み、plan・apply はここから読む（一番外の deck.json のものだけ。書き換えてもページを作り直さない）",
   factIds: "このページが頼る事実 ID（refs の台帳の facts。指定した事実だけを点検する。出典の行は自動で増やさない）",
   citation: "ページの下に描く出典の行（記法。台帳から自動では描かない）",
   "deck.theme_name": "テーマ名（theme・theme_file と同時に書けない。3 つとも省略時 navy）",
@@ -218,7 +218,7 @@ export type ElementJson = { type: string; [key: string]: any };
 /** 型の名前 → JSON に書く値の TS の型（SPEC_TYPE の各型が check で確かめる形。範囲と並びの長さ・組み合わせは check に任せる）。
  * SPEC_TYPE はこの名前をちょうど持つ（足りない名前・余る名前は tsc が止める） */
 export interface SpecTypes {
-  referenceIds: string[]; refsPath: string; publish: Publish;
+  referenceIds: string[]; refsPath: string; remote: Remote;
   suppress: Suppression[];
   inlineTheme: Record<string, unknown>;
   string: string; markup: string; color: RoleColor; boolean: boolean;
@@ -250,7 +250,7 @@ const ty = <K extends keyof SpecTypes>(name: K, label: string, check: (v: any) =
 export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]> } = {
   referenceIds: { ...referenceIds, brief: "事実 ID 配列" },
   refsPath: { ...refsPath, brief: "台帳のパス" },
-  publish: { ...publishType, brief: '{"google": {"fileId": ID}}' },
+  remote: { ...remoteType, brief: '{"google": {"fileId": ID}}' },
   suppress: { ...suppressType(SLIDES_RULES), jsonSchema: () => ({ $ref: "#/$defs/suppress" }), brief: '[{"rule", "reason", "match"?}]' },
   string: ty("string", "文字列", (v) => typeof v === "string", () => ({ type: "string" }), { brief: "文字" }),
   stringOrNumber: ty("stringOrNumber", "文字列か数", (v) => typeof v === "string" || _num(v), () => ({ type: ["string", "number"] }), { brief: "文字か数" }),
@@ -396,7 +396,7 @@ export const specOk = (v: unknown, t: FieldType): boolean => specType(t).check(v
 /** よく書き間違える別の名前 → 書けるキー（その部品にあるものだけ使う） */
 const SYNONYMS: Record<string, string[]> = {
   head: ["title", "name"], title: ["caption"], heading: ["title"], header: ["title"], widths: ["columnRatios", "itemRatios"], align: ["columnAlign"], body: ["text", "code"], content: ["text", "code"], label: ["caption"], url: ["src"], path: ["src"],
-  source: ["citation"], references_file: ["refs"], references: ["refs"], facts: ["refs"], data: ["items"], values: ["items"], bg: ["backgroundColor"], background: ["backgroundColor"], fill: ["backgroundColor"], fills: ["backgroundColors"], markFill: ["markColor"], color: ["markColor"], border: ["borderColor"],
+  publish: ["remote"], source: ["citation"], references_file: ["refs"], references: ["refs"], facts: ["refs"], data: ["items"], values: ["items"], bg: ["backgroundColor"], background: ["backgroundColor"], fill: ["backgroundColor"], fills: ["backgroundColors"], markFill: ["markColor"], color: ["markColor"], border: ["borderColor"],
 };
 
 /** k に近い書けるキー（@kumu/core/schema の nearKey にスライドの同義語表を渡す）。 */

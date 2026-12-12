@@ -34,7 +34,7 @@ test("Canvas CLI は schema と出力先・未知オプションを Google な�
   try {
     await expect(main(["render", file])).rejects.toThrow("--out");
     await expect(main(["render", file, "--out", dir, "--cropp", "a"])).rejects.toThrow("--crop");
-    await expect(main(["build", "presentation", file])).rejects.toThrow("Canvas");
+    await expect(main(["apply", file])).rejects.toThrow("Canvas");
     const child = Bun.spawnSync([process.execPath, "packages/cli/src/cli.ts", "schema", "canvas"], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
     expect(child.exitCode).toBe(0); expect(JSON.parse(child.stdout.toString()).properties.apiVersion.const).toBe("canvas/v1");
     await main(["render", file, "--out", dir, "--format", "svg"]);

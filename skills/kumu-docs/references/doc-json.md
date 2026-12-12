@@ -15,7 +15,7 @@
 }
 ```
 
-`new` and `build` set the Drive file description from the optional `description` string. Omitting it preserves the existing description. An empty string clears it. The description stays out of the document body.
+`new` and `build` set the Drive file description from the optional `description` string. Omitting it preserves the existing description. An empty string clears it. When both source and published body hashes match, a regular build with `description` updates only the description and preserves comments.
 
 `body: ["body.md"]` keeps a short document together. Multiple files let you edit or reorder chapters separately; their boundaries close Markdown blocks but do not add page breaks. Figure and table numbering continues across all files. Duplicate body paths stop with an error.
 

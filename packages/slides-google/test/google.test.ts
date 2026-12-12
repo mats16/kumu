@@ -342,7 +342,7 @@ class FakeGoogle {
     if (url.startsWith(`${DRIVE}/files/`) && url.includes("/comments?")) return json({ comments: [] });
     if (m === "GET" && url.includes("fields=appProperties")) return json({ appProperties: this.props });
     if (m === "PATCH" && url.startsWith(`${DRIVE}/files/`)) {
-      this.stamps.push(body);
+      if (body.appProperties) this.stamps.push(body);
       Object.assign(this.props, body.appProperties);
       return json({ id: "x" });
     }

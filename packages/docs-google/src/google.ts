@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 // Google Docs に組む。
 // 認証・取り直し・Drive は kumu の google のものを使う。
@@ -62,7 +63,27 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
   const initial = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   let expected: string = initial.revisionId;
   if (!expected) throw new KumuError("Docs のリビジョンを取得できないため、書き込まずに止める");
-  if (!o.force) await guard(did, bodyHash(initial.body), STAMP, "doc.json", { ignoredCommentIds: o.ignoredCommentIds, client });
+  const imgs = [...doc.blocks.flatMap((b) => (b.kind === "image" ? [b.src] : [])), ...doc.blocks.flatMap((b) => (b.kind === "cover" && b.logo ? [b.logo] : []))];
+  const local = [...new Set(imgs.filter((x) => !URLISH.test(x)))].sort();
+  const sourceHash = bodyHash({
+    blocks: doc.blocks.map(({ origin, ...block }) => block), theme: t, name: doc.name, copyright: o.copyright,
+    images: local.map((path) => createHash("sha256").update(readFileSync(resolve(doc.base, path))).digest("hex")),
+  });
+  const result = { documentId: did, url: `https://docs.google.com/document/d/${did}/edit`, blocks: doc.blocks.length, warnings: doc.warnings.length };
+  if (!o.force) {
+    const revision = bodyHash(initial.body);
+    const description = doc.meta.description;
+    if (description !== undefined) {
+      const url = `${DRIVE}/files/${did}?supportsAllDrives=true`;
+      const { properties, description: current } = await client.request("GET", `${url}&fields=properties,description`);
+      // 本文と原稿がともに前回と同じなら、コメントの付け先と編集検知用の記録には触れない。
+      if (properties?.kumu_source_hash === sourceHash && properties.kumu_revision === revision && properties.kumu_api_version === API_VERSION) {
+        if ((current ?? "") !== description) await client.request("PATCH", `${url}&fields=id`, { description });
+        return { ...result, requests: 0 };
+      }
+    }
+    await guard(did, revision, STAMP, "doc.json", { ignoredCommentIds: o.ignoredCommentIds, client });
+  }
   // 読み直したリビジョンで共同編集を追認せず、自分の書き込みの応答だけで進める。
   const send: Send = async (reqs) => {
     if (!reqs.length) return {};
@@ -72,8 +93,6 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
     expected = next;
     return r;
   };
-  const imgs = [...doc.blocks.flatMap((b) => (b.kind === "image" ? [b.src] : [])), ...doc.blocks.flatMap((b) => (b.kind === "cover" && b.logo ? [b.logo] : []))];
-  const local = [...new Set(imgs.filter((x) => !URLISH.test(x)))].sort();
   const uri: Record<string, string> = Object.fromEntries(imgs.map((x) => [x, x]));
   let carrier: string | null = null, n = 0;
   try {
@@ -106,9 +125,9 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
   const final = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   if (final.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、本文の指紋を記録せずに止める");
   await stamp(did, STAMP, bodyHash(final.body), client, {
-    apiVersion: API_VERSION, description: doc.meta.description, extra: { [FONTS]: `${t.font}\t${t.mono}` },
+    apiVersion: API_VERSION, sourceHash, description: doc.meta.description, extra: { [FONTS]: `${t.font}\t${t.mono}` },
   });
-  return { documentId: did, url: `https://docs.google.com/document/d/${did}/edit`, blocks: doc.blocks.length, requests: n, warnings: doc.warnings.length };
+  return { ...result, requests: n };
 }
 
 /** 空の Google Doc を作る。名前は YYYYMMDD_ で始める。 */

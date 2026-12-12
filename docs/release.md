@@ -2,7 +2,7 @@
 
 ## 次回のリリースノート
 
-- Slides・Docs の `new` と `build` で、原稿の `description` を Google Drive のファイルの説明に反映し、`properties` に `kumu_api_version` と `kumu_revision` を記録する。ページハッシュと編集検知用の `appProperties` のキーは変わらない。詳しくは [Slides](../skills/kumu-slides/references/google-slides.md#drive-metadata)・[Docs](../skills/kumu-docs/references/doc-json.md) を参照。
+- Slides・Docs の `new` と `build` で、原稿の `description` を Google Drive のファイルの説明に反映し、`properties` に `kumu_api_version` と `kumu_revision` を記録する。Docs は `kumu_source_hash` も記録し、原稿と文書の本文が一致して説明だけを変えた場合は本文を組み直さない。公開プロパティの更新が失敗しても編集検知用の記録を残す。ページハッシュと編集検知用の `appProperties` のキーは変わらない。詳しくは [Slides](../skills/kumu-slides/references/google-slides.md#drive-metadata)・[Docs](../skills/kumu-docs/references/doc-json.md) を参照。
 
 - 非互換（Google への書き出し先）: deck.json・doc.json に書き出し先 `"publish": {"google": {"fileId": "<ID>"}}` を足し、`kumu plan`・`kumu build`・`kumu-docs build` はデッキ・文書の ID をここから読むようにした。変更は次のとおり。移行のコードは置かない（旧形は直し方を示して止まる）。
   - `<デッキ>`・`<文書>` の位置引数をなくした。`kumu plan|build <デッキ> deck.json` は `kumu plan|build deck.json`、`kumu-docs build <文書> [doc.json]` は `kumu-docs build [doc.json]` になった。旧形で ID・URL を渡すと、deck.json・doc.json に書く `"fileId"` の値（URL なら取り出した ID）を示して止まる。`publish.google` がなければ、`kumu new` で作るか ID を書くように示して止まる。

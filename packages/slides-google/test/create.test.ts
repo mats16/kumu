@@ -459,15 +459,15 @@ test("new・build は一番外のデッキの説明と管理情報を Drive に�
     const description = "資料の概要\n第 2 版";
     writeFileSync(file, JSON.stringify({ ...deck, description }));
     await create();
-    const metadata = {
-      properties: { kumu_api_version: "slides/v1", kumu_revision: "rev" },
-      appProperties: { kumu_slide_revision: "rev", kumu_slide_composer: "default" },
-    };
-    expect(patches()).toEqual([{ ...metadata, description }]);
+    const metadata = { properties: { kumu_api_version: "slides/v1", kumu_revision: "rev" } };
+    expect(patches()).toEqual([
+      { appProperties: { kumu_slide_revision: "rev", kumu_slide_composer: "default" } },
+      { ...metadata, description },
+    ]);
     const published = JSON.parse(readFileSync(file, "utf8"));
     writeFileSync(file, JSON.stringify({ ...published, description: "" }));
     expect(await cli("plan")).toMatchObject({ description: "", rebuild: [] });
-    expect(patches()).toHaveLength(1);
+    expect(patches()).toHaveLength(2);
     expect((await cli("build")).rebuilt).toEqual([]);
     expect(patches().at(-1)).toEqual({ ...metadata, description: "" });
     writeFileSync(file, JSON.stringify({ ...published, description: undefined }));

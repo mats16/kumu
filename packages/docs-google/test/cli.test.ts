@@ -225,9 +225,9 @@ test("new は拡張子のない文書を Google に通信する前に拒む", as
 });
 
 test.each([
-  { remote: { google: { fileId: "first" } }, reason: "first" },
-  { remote: "編集中", reason: ".remote:" },
-])("new の実行中に追加された remote を保ち、作った ID を警告する（%j）", async ({ remote, reason }) => {
+  { remote: { google: { fileId: "first" } }, reason: "first", advice: "別の原稿の" },
+  { remote: "編集中", reason: ".remote:", advice: "書き出し先が未設定なら" },
+])("new の実行中に追加された remote を保ち、作った ID を警告する（%j）", async ({ remote, reason, advice }) => {
   const dir = work(), file = join(dir, "doc.json");
   writeDocument(file, { name: "題" }, "本文\n");
   let saved = "";
@@ -247,7 +247,7 @@ test.each([
   expect(saved).not.toBe("");
   expect(readFileSync(file, "utf8")).toBe(saved);
   expect(warning).toContain(reason);
-  expect(warning).toContain("別の原稿の remote.google.fileId に second を設定する");
+  expect(warning).toContain(`${advice} remote.google.fileId に second を設定する`);
   expect(warning).not.toContain('"remote":');
   expect(api.calls.some((call) => call.method === "DELETE")).toBe(false);
 });

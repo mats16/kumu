@@ -15,12 +15,13 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 - Notes
 - Writing rules (what lint checks)
 - Common mistakes
+- Sources and facts (`refs`, `factIds`, `citation`)
 
 ## File kinds
 
 | `kind` | Contents |
 |---|---|
-| `deck` | `name` (the deck's name), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too) |
+| `deck` | `name` (the deck's name), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)) |
 | `page` | One page. `type` picks the page type (omit it for a body page) |
 | `element` | A file with a single element (one component written as JSON). Use it to try rendering one component |
 
@@ -48,7 +49,7 @@ Keys of a body page:
 - `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
 - `body`: list of components, placed top to bottom. Normally omit `shape` on boxes and let the active composer (`default`, `sharp`, or a custom composer) decide.
 - `takeaway`: conclusion in a dark band at the bottom. Normally write `"text"` or `{"text": …, "subtitle": …}` and let the composer decide the shape. Leave it out if it only repeats the title.
-- `source`: source line (markup). Visible links let readers verify numbers. Claims tie to the ledger through `factIds`, not through the source line. See [reference and fact ledgers](#reference-and-fact-ledgers).
+- `citation`: the source line (markup). Visible links let readers verify numbers. Claims tie to the ledger through `factIds`, not through the source line. See [sources and facts](#sources-and-facts-refs-factids-citation).
 - `pageLayout`: `image-left` or `image-right` reserves one side for an image (put `{"image": [{"type": "image", …}]}` in `areas`). `background` lays an image over the whole page.
 
 Per-page overrides and composer expansion targets (normally omitted on everyday pages; use only when one page needs to break the active composer's default, or as the output of a composer's `expand`): object `kicker` (`{"text", "num", "placement": "title" | "corner"}`), `badgePlacement` (`"slot" | "corner"`), and `shape` on `takeaway`, `stat`, `code`, and `gantt` — see [components.md](components.md).
@@ -118,7 +119,7 @@ Writing a spotlight page:
 
 ## Markup
 
-Works in text keys (`text`, table cells, `source`, etc.).
+Works in text keys (`text`, table cells, `citation`, etc.).
 
 | Syntax | Meaning |
 |---|---|
@@ -171,7 +172,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 - Put a half-width space between Japanese and Latin letters or digits (「3 段で回す」「lint と画像」), but not before punctuation or a closing bracket, after an opening bracket, or around 「・」. Parentheses in Japanese text are full-width (「データ（CSV）を取り込む」).
 - Emoji, long dashes (——), and leftover placeholders such as `TODO` and `XXX` are errors.
 - Within a bullet list, either end every item with 「。」 or none.
-- Give large numbers a unit, and add `source` to pages with numbers.
+- Give large numbers a unit, and add `citation` (the source line) to pages with numbers.
 - Empty phrases and hype such as 「〜を実現」「シームレス」「革新的」 are warns. Say what changes and how.
 - Keep text at 11pt or larger (9pt inside a filled shape such as a Gantt bar). Do not shrink `fontSize` to fit text.
 
@@ -190,206 +191,29 @@ The messages in the first column are what the CLI prints (in Japanese).
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
 | Body text overflows (`layout/text-overlap`, `layout/text-overflow`) | Cut text or split the page. Do not cram it in by lowering `fontSize` |
 
-## Reference and fact ledgers
+## Sources and facts (`refs`, `factIds`, `citation`)
 
-A ledger is its own file, `references.json` (`apiVersion: "references/v1"`,
-`kind: "references"`), holding `references` (sources) and `facts` (claims). It
-does not need a deck: it can be written while sources are being read, before any
-page exists, and a deck reads it through `references_file`. Write it as JSON;
-kumu has no command that adds entries. `kumu lint references.json` checks the
-ledger on its own: the file's shape and IDs, and the rules each fact decides by
-itself (`ref/unverified-fact`, `ref/weak-source`, `ref/sourceless-fact`,
-`ref/stale-source`) for every fact, whether a page uses it or not
-([lint.md](lint.md#reference-and-fact-checks)). In command names, `refs` is
-short for the whole `references/v1` ledger, both sources and facts, as in the
-`ref/*` rules: `kumu refs-dump` (one deck's ledger and pages, for checking) and
-`kumu refs-search` (the ledgers under folders, to find sources used before).
+The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "refs/v1"`), written and checked with the **kumu-refs** skill, often before any page exists. A deck reads it with one key; nothing is copied into the deck:
 
 ```json
-{
-  "apiVersion": "references/v1",
-  "kind": "references",
-  "references": {
-    "S1": {
-      "title": "Official benchmark",
-      "location": "https://example.com/benchmark",
-      "category": "official",
-      "public": true,
-      "checkedAt": "2026-12-09"
-    }
-  },
-  "facts": {
-    "F1": {
-      "claim": "3.2 倍",
-      "category": "number",
-      "basis": { "refs": ["S1"], "note": "Table 2, same hardware" },
-      "status": "verified"
-    }
-  }
-}
+{ "apiVersion": "slides/v1", "kind": "deck", "name": "提案", "refs": "../research/refs.json", "pages": ["01-cover.json", "02-results.json"] }
 ```
 
-What recording sources as they are read gives and costs:
-
-- The title, `location` and `checkedAt` are written while the source is open. Filling
-  them in at the end means opening each source again.
-- Pages then point at facts by ID (`factIds: ["F1"]`), so a fact is checked
-  once however many pages use it.
-- The ledger is one file. Writers that edit it at the same time (parallel
-  research agents, for example) can pick the same next ID or overwrite each
-  other's edits. IDs are free-form, so each writer can use its own prefix
-  (`A1`, `B1`), or one writer can merge what the others found.
-
-`deck.json` reads the ledger with `"references_file": "references.json"`, a
-nonempty path relative to the deck file (or `fs.cwd()` for an in-memory deck).
-The compiler reads only explicitly supplied files; it does not search parent
-folders for a ledger. A deck can instead define the same `references` and
-`facts` maps inline. That keeps a one-file deck self-contained, but the ledger
-then exists only inside that deck. `references_file` cannot appear alongside
-either inline map, even an empty one. `kumu schema --brief` lists the keys.
-
-`results.json`, a page of a deck that reads the ledger above:
+`02-results.json`, a page that states fact `F1` of that ledger:
 
 ```json
 {
   "apiVersion": "slides/v1",
   "kind": "page",
-  "title": "処理速度は 3.2 倍",
+  "title": "集計の処理速度は最大 3.2 倍",
   "factIds": ["F1"],
-  "source": "[Official benchmark](https://example.com/benchmark)（同一条件での比較）",
+  "citation": "[Official benchmark](https://example.com/benchmark)（同一条件での比較）",
   "body": []
 }
 ```
 
-The ledger and the page split the work. `factIds` ties the page to the claims
-it makes, and through them to their sources; it draws nothing. What the source
-line says is the page's own `source`, a markup string like any other text, so
-one page can name the section it used or omit a source the ledger keeps for
-checking only. A page with `factIds` belongs to a deck with a ledger; to check
-one such page alone, make a one-page deck with the same ledger.
-
-`kumu lint --external` checks the material as **external-facing**, including
-nested pages. Omitting the flag selects internal-facing checks. The audience is
-chosen for each invocation; config.json and deck.json have no `external` setting,
-and there is no environment setting.
-`references.S1.public: true` means the **source is public and anyone may see
-it** (official docs, published articles). A customer's meeting notes or an
-internal document is not public, whatever the audience of this deck. Omission
-reads as not public. In external-facing material, a link anywhere on a page (the
-source line or the body) to the HTTP(S) `location` of a source that is not
-public is an error (`ref/nonpublic-source`); Google documents match
-by file ID, other links ignore `#…` and a trailing `/`. Text without a link is
-not matched, since readers cannot open it. This is an offline check of declared
-metadata; it does not change file permissions, publish material, or verify source
-contents.
-
-Reference IDs and fact IDs start with an ASCII letter or digit and contain only
-ASCII letters, digits, `_`, and `-`. Source titles are nonempty single lines;
-`location` is an optional single line saying where to open the source to check
-it: an HTTP(S) URL, an app link (`dahlia://meetings/…`), a file path, or who said
-it in which conversation. `location` is never drawn automatically: the page
-writes its visible links in `source`. The external-facing check compares those
-links with HTTP(S) `location` values in the ledger. A value starting with
-`http:` or `https:` must be a valid URL. `note` is a string that is never drawn
-(what the source is for); `kumu refs-dump` shows `location` and `note` to the
-checker. `category` is optional for sources and accepts
-`official`, `article`, `internal`, `meeting`, `chat`, `data`, or `oral`.
-`checkedAt` and `updatedAt` are optional real `YYYY-MM-DD` dates.
-
-Each fact has a nonempty `claim` and a required `category`: `availability`,
-`computed`, `number`, `customer`, `name`, or `hypothesis`. `basis` holds what
-backs it: `refs`, a nonempty array of source IDs (unknown IDs stop compilation),
-and an optional `note`, one string saying how the sources were read (the section
-or table, the calculation). A fact never points at another fact: a computed fact
-lists the sources its inputs rely on and writes the calculation in
-`basis.note`, for example
-`{"claim": "約 8 倍（$10,565 ÷ $1,339）", "category": "computed", "basis": {"refs": ["S4"], "note": "F52 の 2 つの値の比"}}`.
-This costs two checks: marking a computed fact `verified` says nothing about its
-inputs, and a page that lists only the computed fact in `factIds` gets no lint on
-the inputs; list both on the page when the inputs matter. `status` is `unverified` (default), `checked`, or
-`verified`; changing the status records the author's check, without fetching or
-verifying the source automatically. A `hypothesis` has no `basis` and no source
-to check it against, so its status is not linted; the page has to read as a
-hypothesis.
-
-Page `factIds` is a nonempty array. Fact lint checks exactly those facts.
-Number matching excludes rendered source titles and notes, and uses only those
-facts' claims; omitting `factIds` compares numbers against the entire fact map but skips the
-four fact checks described in [lint.md](lint.md).
-
-A ledger file needs the `references` map (it may be empty); `facts` is
-optional. Parent and nested decks
-can each specify the same `references_file`; nested decks see only their own
-ledger, with no inheritance of IDs. The external audience applies across nested decks. `live` watches the ledger as an input. An
-inline source that no fact lists in `basis.refs` produces a warning; a ledger file
-does not, so a source can be recorded before the facts that use it are written.
-
-### Checking facts against sources (`kumu refs-dump`)
-
-`kumu refs-dump deck.json [--pages 3,5]` prints one Markdown dump for a checker to
-read: the ledger and the pages side by side, so the checker does not have to
-open every page file and trace IDs by hand. It reads only the JSON (no fonts,
-images or Google), so it is fast. It does not open the sources and does not
-judge whether a source supports a claim or whether a page says what its facts
-say; that is the reader's work. It exits 0 whatever the ledger holds (use
-`kumu lint` for the checks and their exit code).
-
-- **Facts**: one line per fact with `claim`, `category`, `status` (omission
-  reads as `unverified`), `basis` (the source IDs), `basis.note`, `pages`
-  (pages that list the fact in `factIds`) and `lint`: the rules
-  decided by the fact alone (`ref/weak-source`, `ref/unverified-fact`,
-  `ref/sourceless-fact`, `ref/stale-source` with the stale source IDs).
-- **Sources**: one line per source with its `location` (an autolink when it has
-  a scheme), its other ledger values (only the keys written), `note`, `facts`
-  (facts that list it in `basis.refs`) and `pages` (pages whose facts rely on it; what the
-  source line says is not read). One opening of a source covers every fact on
-  its line.
-- **Pages**: each page's JSON as written (without `apiVersion` and `kind`),
-  including `speakerNotes` and `authorNotes`. A spotlight page shows its own
-  JSON (`text`, notes) and then the base page it covers, which holds the
-  `factIds` and `source`.
-
-Page rules (`ref/unbacked-number`, `ref/nonpublic-source`, `ref/no-source`) need the laid-out text and stay in
-`kumu lint`. `--pages` keeps those pages, the facts in their `factIds` and the
-sources in those facts' `basis.refs`; without it the dump lists the whole
-ledger of every deck, including facts no page uses (`pages: なし`) and a parent
-deck's ledger. Nested decks' ledgers are merged by ID; the same ID defined
-differently in two ledgers stops the command. Page IDs are checked as the build
-checks them: a wrong type or an ID the page's ledger lacks stops the command.
-
-### Finding sources and facts used before (`kumu refs-search`)
-
-`kumu refs-search <words> <folder|ledger>…` prints one Markdown list of the
-sources and facts in every ledger under the given folders: files with
-`apiVersion: references/v1`, and `deck.json` files that write `references` or
-`facts` inline. It reads only the ledgers, not pages or documents, so a word
-missing from the output may still appear in a page's text (`grep` finds that).
-Folders starting with `.` and `node_modules` are skipped; at least one folder or
-ledger is required. Overlapping paths and explicit symlink aliases count each
-ledger once, using its first path in the output.
-
-- **Matching**: an entry matches when it contains every space-separated word,
-  ignoring case and full-width/half-width differences. Sources are matched on
-  ID, `title`, `location`, `note` and `category`; facts on ID, `claim`,
-  `category`, `status` and `basis.note`.
-- **Sources**: one line per document. Entries with the same `scheme://…` URL in `location` are
-  merged (Google Docs, Slides and Drive URLs by file ID, so `/edit` and
-  `#slide=` do not split them; other URLs ignore the `#` part and a trailing `/`). Entries naming
-  the same local file are merged too: an absolute path, a `~/` path or a `file://` URL (whether or
-  not the file still exists), or a relative path that exists from the ledger's folder (symbolic
-  links resolved). Entries without
-  a `location` are never merged. Other locations (relative paths that do not exist from the ledger's folder, opaque URIs, or
-  conversation notes such as `Interview: weekly sync`) are merged only within the same ledger, since equal text in another
-  ledger can refer to a different source. When one entry matches, the whole document's line is shown, so a renamed newer entry is not missed. The line shows the values of the entry with the
-  newest `checkedAt`, and `in` lists every ledger and ID that holds it, newest
-  `checkedAt` first. Lines are ordered by newest `checkedAt`.
-- **Facts**: one line per fact with `claim`, `category`, `status`, `basis` (the
-  source IDs and titles), `basis.note` and `in`, ordered by the newest
-  `checkedAt` of their sources. Facts are not merged: the same claim in two
-  ledgers shows twice.
-- **Unreadable ledgers** are skipped and listed at the end with the error;
-  `kumu lint <file>` shows where to fix them.
-
-It exits 0 when nothing matches. A broad word over a large workspace still
-prints every match; narrowing with a second word, a URL or a file ID shortens
-the list.
+- `refs` is one ledger file, relative to deck.json. Nested decks do not inherit it; name the same ledger in the inner deck.json. `live` watches the ledger.
+- `factIds` ties the page to the claims it makes, and through them to their sources; it draws nothing. Lint then checks those facts (verified, sources strong and fresh) and compares the page's numbers with their claims. A page with numbers and no `factIds` gets `ref/no-facts`, listing the facts whose claim has each number; bind one only when its claim's subject and conditions match the page.
+- `citation` is the source line under the body, a markup string like any other text. What it says is the page's choice: it can name the section used, or leave out a source the ledger keeps only for checking. It is never drawn from the ledger.
+- `kumu lint deck.json --external` checks the deck as external-facing: a link to a source that is not `public` in the ledger is an error.
+- To check the claims of a deck against their sources, `kumu refs-dump deck.json [--pages 3,5]` prints the ledger next to each page's JSON. Rules and output: [lint.md](lint.md#reference-and-fact-checks) and the kumu-refs skill.

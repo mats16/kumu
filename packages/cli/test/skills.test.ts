@@ -89,7 +89,7 @@ test("配置・再実行（unchanged）・版更新（updated）・doctor 向け
 
     // CLI が 0.4.2 に上がった状態で検査 → outdated を検知
     const inspectedOld = inspectInstalledSkills({ home, cwd, which: () => null, version: "0.4.2" });
-    expect(inspectedOld[0]!.outdated.length).toBe(4);
+    expect(inspectedOld[0]!.outdated.length).toBe(5);
     expect(inspectedOld[0]!.outdated[0]!.installedVersion).toBe("0.4.1");
 
     // 未編集の管理済みコピーだけを更新する
@@ -153,15 +153,15 @@ test("スキルのリンク先も版と内容を確かめ、切れたリンク�
     mkdirSync(target, { recursive: true });
     mkdirSync(cwd);
     installSkills({ out: source, version: "0.4.2" });
-    for (const name of ["kumu-canvas", "kumu-docs", "kumu-slides", "kumu-slides-composers"]) {
+    for (const name of ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]) {
       symlinkSync(join(source, name), join(target, name));
     }
     const inspect = () => inspectInstalledSkills({ home, cwd, which: () => null, version: "0.4.2" })[0]!;
-    expect(inspect().installed).toHaveLength(4);
+    expect(inspect().installed).toHaveLength(5);
     expect(inspect().outdated).toEqual([]);
-    expect(inspect().symlinked).toHaveLength(4);
+    expect(inspect().symlinked).toHaveLength(5);
     installSkills({ out: source, version: "0.4.1" });
-    expect(inspect().outdated).toHaveLength(4);
+    expect(inspect().outdated).toHaveLength(5);
     installSkills({ out: source, version: "0.4.2" });
     writeFileSync(join(source, "kumu-slides", "SKILL.md"), "changed");
     expect(inspect().outdated.map((s) => s.skill)).toEqual(["kumu-slides"]);

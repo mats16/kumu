@@ -146,9 +146,8 @@ test("スキーマは用途別の 3 キーと排他制約を出す", () => {
   expect(properties.theme_file.type).toBe("string");
   expect(schema.$defs.deck.allOf).toEqual(expect.arrayContaining([
     ...["theme", "theme_name", "theme_file"].flatMap((a, i, keys) => keys.slice(i + 1).map((b) => ({ not: { required: [a, b] } }))),
-    ...["references", "facts"].map((key) => ({ not: { required: [key, "references_file"] } })),
   ]));
-  expect(schema.$defs.deck.allOf).toHaveLength(5);
+  expect(schema.$defs.deck.allOf).toHaveLength(3);
   expect(schema.$defs.themeInline.properties.apiVersion).toBeUndefined();
   expect(specBrief()).toContain("theme_name・theme_file と同時に書けない");
   expect(() => specCheck({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("知らないキー colros");

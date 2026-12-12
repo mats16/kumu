@@ -1,9 +1,9 @@
 // 文書の入口・引数・Google 書き込み前の検証。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { main as kumu } from "@kumu/cli";
 import { main, DOCS_COMMANDS, OPTIONS, USAGE } from "@kumu/cli/docs";
 import { nodeFs } from "@kumu/core/fs-node";
@@ -67,12 +67,12 @@ test("不正な図表の幅では既存の本文を書き換える前に止ま�
 
 test("init は明示した出力先に原稿一式を写し、上書きせず止まる", async () => {
   const dir = work(), file = join(dir, "tpl.json"), out = join(dir, "out");
-  writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
+  writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }] }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
   await expect(main(["init", file])).rejects.toThrow("--out");
   await quiet(() => main(["init", file, "--out", out]));
   const result = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
   expect(result.name).toBe("<資料名>");
-  expect(result.source).toBeUndefined();
+  expect(result.original).toBeUndefined();
   expect(result.skeletonOk).toBeUndefined();
   expect(readFileSync(join(out, result.body[0]), "utf8")).toContain("<!-- 保つ注記 -->");
   await expect(main(["init", file, "--out", out])).rejects.toThrow("もうある");
@@ -158,7 +158,9 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
   };
   const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
   const saved = join(dir, "google.json"); writeFileSync(saved, JSON.stringify(doc));
-  const args = mode === "check" ? ["check", "id", file, "--out", join(dir, "check")] : ["lint", file, "--document", mode === "file" ? saved : "id"];
+  const alias = join(dir, "alias/doc.json");
+  mkdirSync(join(dir, "alias")); symlinkSync(file, alias);
+  const args = mode === "check" ? ["check", "id", alias, "--out", join(dir, "check")] : ["lint", alias, "--document", mode === "file" ? saved : "id"];
   const old = process.env.PATH; process.env.PATH = dir;
   try {
     if (!cached) {
@@ -203,7 +205,7 @@ test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背�
   const old = process.env.PATH; process.env.PATH = "";
   try {
     for (const accepted of [false, true]) {
-      writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
+      writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
       const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
       expect(result).toBe(0);
       if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(accepted ? 0 : 1);
@@ -229,7 +231,7 @@ test.each(["check", "lint"])("骨組みの承認は接頭辞が同じ別の節�
       const original = { ...doc, body: { content: [head(short), head(long), ...(longerChanged ? [] : [item])] } };
       const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.endsWith("/documents/source") ? original : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
       for (const [names, pending] of [[[long], 1], [[short], longerChanged ? 1 : 0], [[short, long], 0], [[], longerChanged ? 2 : 1], [["Unknown"], longerChanged ? 2 : 1]] as const) {
-        writeDocument(file, { name: "題", source: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
+        writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
         const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
         expect(result).toBe(0);
         if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(pending);
@@ -252,7 +254,7 @@ test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
 test("check はテンプレートと元文書の警告を集めてから一度だけ suppress を適用する", async () => {
   const dir = work(), file = join(dir, "doc.json"), template = join(dir, "template.json"), t = defaultTheme();
   writeDocument(template, { name: "ひな型" }, "# 要旨\n\n本文\n");
-  writeDocument(file, { name: "題", template: "ひな型", source: "https://docs.google.com/document/d/source", suppress: [
+  writeDocument(file, { name: "題", template: "ひな型", original: "https://docs.google.com/document/d/source", suppress: [
     { rule: "build/template", reason: "追加の節を承認した" },
     { rule: "google/skeleton", reason: "元文書からの追加を承認した" },
     { rule: "build/warning", reason: "原稿の点検で扱う" },
@@ -284,7 +286,7 @@ test("check はテンプレートと元文書の警告を集めてから一度�
 
 test("check は名前が一致しない暗黙の doc.json の例外とテンプレート設定を適用しない", async () => {
   const dir = work(), t = defaultTheme();
-  writeDocument(join(dir, "doc.json"), { name: "ローカル資料", template: "ひな型", source: "https://docs.google.com/document/d/source", suppress: [
+  writeDocument(join(dir, "doc.json"), { name: "ローカル資料", template: "ひな型", original: "https://docs.google.com/document/d/source", suppress: [
     { rule: "text/ja-latin-space", reason: "この資料だけの表記" },
   ] }, "# 背景\n\nAIエージェント\n");
   const paragraph = (text: string, style = "NORMAL_TEXT") => ({ paragraph: { elements: [{ textRun: { content: text + "\n" } }], paragraphStyle: { namedStyleType: style } } });
@@ -299,6 +301,7 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
   try {
     const [, output] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
     expect(output).toContain("照合をしなかった");
+    expect(output).toContain("事実の検査をしなかった。kumu lint doc.json で行う");
     expect(output).toContain("AIエージェント");
     expect(output).not.toContain("== 抑制:");
     expect(output).not.toContain("この資料だけの表記");
@@ -307,5 +310,83 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
     const [, matched] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
     expect(matched).toContain("== 抑制: 1 ==");
     expect(matched).toContain("この資料だけの表記");
+    expect(matched).not.toContain("事実の検査をしなかった");
+    // Google の文書に <!-- facts --> は残らないので、事実の検査は照合した原稿から出す
+    writeFileSync(join(dir, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {}, facts: {} }));
+    writeDocument(join(dir, "doc.json"), { name: "ローカル資料", refs: "refs.json" }, "# 背景\n\n費用は 30% 減る。\n");
+    const [, facts] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
+    expect(facts).toContain("[数字のある節に事実の紐付けがない] 背景: 数字があるのに");
   } finally { process.chdir(oldCwd); process.env.PATH = oldPath; }
+});
+
+
+test("init はテンプレート外の共有台帳を複製せず、異なる深さから同じ台帳を参照する", async () => {
+  for (const internal of [false, true]) {
+    const dir = work(), base = join(dir, "tpl"), research = internal ? join(base, "research") : join(dir, "research"), out = join(dir, "drafts/deep/out");
+    mkdirSync(research, { recursive: true }); mkdirSync(base, { recursive: true });
+    const refs = join(research, "refs.json");
+    writeFileSync(refs, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S: { title: "資料", location: "report.pdf" } }, facts: { F: { claim: "提供中", category: "availability", basis: { refs: ["S"] } } } }));
+    writeFileSync(join(research, "report.pdf"), "PDF");
+    writeDocument(join(base, "doc.json"), { name: "題", refs: internal ? "research/refs.json" : "../research/refs.json" }, "# 提供状況\n<!-- facts: F -->\n提供中。\n");
+    await quiet(() => main(["init", join(base, "doc.json"), "--out", out]));
+    const meta = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
+    expect(resolve(out, meta.refs)).toBe(internal ? join(out, "research/refs.json") : refs);
+    const d = compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false });
+    expect(d.factBindings.map((b) => b.ids)).toEqual([["F"]]);
+    expect(d.refs!.sources.S!.location).toBe("report.pdf");
+    expect(existsSync(join(out, "research/refs.json"))).toBe(internal);
+    // 台帳と同じ外部フォルダの画像でも、原稿・画像の複製境界は広げない。
+    if (!internal) {
+      writeFileSync(join(base, "doc-body.md"), "![図](../research/report.pdf)");
+      await expect(main(["init", join(base, "doc.json"), "--out", join(dir, "rejected")])).rejects.toThrow("複製先だけで解決できない");
+      expect(existsSync(join(dir, "rejected"))).toBe(false);
+    }
+  }
+});
+
+
+test("init の共有台帳は出力先とテンプレートのリンク経由・実体のどちらからも参照できる", async () => {
+  const dir = work(), base = join(dir, "tpl"), research = join(dir, "research"), storage = join(dir, "storage/team/deep"), alias = join(dir, "drafts/alias");
+  mkdirSync(base); mkdirSync(research); mkdirSync(storage, { recursive: true }); mkdirSync(join(dir, "drafts"));
+  symlinkSync(storage, alias); symlinkSync(base, join(dir, "tpl-alias"));
+  const refs = join(research, "refs.json");
+  writeFileSync(refs, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S: { title: "資料", location: "report.pdf" } }, facts: { F: { claim: "提供中", category: "availability", basis: { refs: ["S"] } } } }));
+  writeDocument(join(base, "doc.json"), { name: "題", refs: "../research/refs.json" }, "# 提供状況\n<!-- facts: F -->\n提供中。\n");
+  await quiet(() => main(["init", join(dir, "tpl-alias/doc.json"), "--out", join(alias, "new/out")]));
+  for (const out of [join(alias, "new/out"), join(storage, "new/out")]) {
+    const d = compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false });
+    expect(d.factBindings.map((b) => b.ids)).toEqual([["F"]]);
+    expect(d.readFiles).toContain(realpathSync.native(refs));
+    expect(d.refs!.sources.S!.location).toBe("report.pdf");
+  }
+});
+
+
+test("refs-dump は manifest 自体のリンクからも実体側の本文を出す", async () => {
+  const dir = work(), base = join(dir, "physical");
+  mkdirSync(base); writeDocument(join(base, "doc.json"), { name: "題", refs: "refs.json" }, "# 結論\n本文を保つ。\n");
+  writeFileSync(join(base, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {} }));
+  symlinkSync(join(base, "doc.json"), join(dir, "alias.json"));
+  const [, output] = await quiet(() => main(["refs-dump", join(dir, "alias.json")]));
+  expect(output).toContain("本文を保つ。");
+});
+
+
+test("init はリンク元と実体の manifest を監視し、元の manifest を余分に複製しない", async () => {
+  const dir = work(), base = join(dir, "tpl"), out = join(dir, "out");
+  mkdirSync(base);
+  const source = join(base, "template.json"), alias = join(base, "doc.json");
+  writeDocument(source, { name: "元の名前", original: "https://docs.google.com/document/d/original", refs: "research/template.json" }, "# 本文\n保つ本文。\n");
+  mkdirSync(join(base, "research"));
+  writeFileSync(join(base, "research/template.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {} }));
+  symlinkSync(source, alias);
+  const d = compileDocument(alias, { fs: nodeFs(), applyTheme: false });
+  expect(d.readFiles).toContain(resolve(alias));
+  expect(d.readFiles).toContain(realpathSync.native(source));
+  await quiet(() => main(["init", alias, "--out", out]));
+  expect(existsSync(join(out, "template.json"))).toBe(false);
+  expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8"))).toMatchObject({ name: "<資料名>", refs: "research/template.json" });
+  expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8")).original).toBeUndefined();
+  expect(existsSync(join(out, "research/template.json"))).toBe(true);
+  expect(readFileSync(join(out, "template-body.md"), "utf8")).toContain("保つ本文。");
 });

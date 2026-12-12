@@ -3,6 +3,6 @@
   {"type": "stack", "gap": 0.2, "items": [
     {"type": "text", "text": "{28:**型のないページ**}"},
     {"type": "text", "text": "見出しもリードもない、自由に置くページ。本文の左端と、リードのないページの上端から並べる", "w": 8}]}],
- "source": "[kumu](https://github.com/mats16/kumu)",
+ "citation": "[kumu](https://github.com/mats16/kumu)",
  "speakerNotes": "型のないページ。",
  "authorNotes": ["型のないページにも書ける"]}

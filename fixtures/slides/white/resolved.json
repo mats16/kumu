@@ -1563,7 +1563,7 @@
     "color": "303F47"
    }
   ],
-  "source": "見本の値（実の数字ではない）。[Medallion Architecture](https://docs.databricks.com/aws/en/lakehouse/medallion)"
+  "citation": "見本の値（実の数字ではない）。[Medallion Architecture](https://docs.databricks.com/aws/en/lakehouse/medallion)"
  },
  {
   "type": "page",
@@ -6797,7 +6797,7 @@
     "fill": null
    }
   ],
-  "source": "[AI Desk Tools](https://github.com/mats16/ai-desktools)",
+  "citation": "[AI Desk Tools](https://github.com/mats16/ai-desktools)",
   "speakerNotes": "型のないページ。全面に画像を置く流用のページは pages.py で組む。"
  },
  {

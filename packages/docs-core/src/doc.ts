@@ -7,6 +7,7 @@ import { png } from "@kumu/core/icons";
 import { imageSize } from "@kumu/core/image";
 import { roundHalfEven } from "@kumu/core/py";
 import type { Suppression } from "@kumu/core/suppress";
+import type { ReferenceScope } from "@kumu/core/references";
 import { SMALL_PT, type StyleName, type Theme } from "./theme.ts";
 
 export type RunStyle = { bold?: true; red?: true; code?: true; link?: { url: string } };
@@ -17,7 +18,7 @@ export type ListItem = { level: 1 | 2; runs: Run[] };
 export type DocBlock = Origin & (
   | { kind: "heading"; level: 1 | 2 | 3; runs: Run[] }
   | { kind: "paragraph"; runs: Run[]; keepWithNext?: boolean }
-  | { kind: "title" | "subtitle" | "quote" | "source"; runs: Run[] }
+  | { kind: "title" | "subtitle" | "quote" | "citation"; runs: Run[] }
   | { kind: "list"; ordered: boolean; items: ListItem[] }
   | { kind: "code"; text: string }
   | { kind: "table"; rows: Run[][][]; caption: string | null; widths: number[] | null }
@@ -29,6 +30,8 @@ export type Block = DocBlock;
 export type DocumentWarning = { message: string; origin?: SourceOrigin; rule?: string };
 export type SkeletonApproval = { section: string; reason: string };
 export type DocumentMeta = Record<string, string | string[] | SkeletonApproval[]> & { skeletonOk?: SkeletonApproval[] };
+/** 節と台帳の事実の紐付け。block は節の頭（見出しか本文ファイルの先頭）、null はテンプレート照合で本文を省いた節。ID の検証は省かない。 */
+export type FactBinding = { block: number | null; ids: string[]; origin: SourceOrigin };
 export interface DocumentIR {
   readonly format: "kumu-doc/1";
   readonly name: string;
@@ -42,6 +45,11 @@ export interface DocumentIR {
   readonly blocks: readonly DocBlock[];
   readonly warnings: readonly DocumentWarning[];
   readonly readFiles: readonly string[];
+  /** doc.json の refs が指す台帳 */
+  readonly refs?: ReferenceScope;
+  readonly factBindings: readonly FactBinding[];
+  /** 本文ファイルごとの最初のブロック（節はここと見出しで区切る） */
+  readonly fileStarts: readonly number[];
 }
 export const paragraphStyle = (b: Extract<DocBlock, { runs: Run[] }>): StyleName => b.kind === "heading" ? `HEADING_${b.level}` : b.kind === "title" ? "TITLE" : b.kind === "subtitle" ? "SUBTITLE" : "NORMAL_TEXT";
 
@@ -105,6 +113,9 @@ export class Doc implements DocumentIR {
   origin?: SourceOrigin;
   imageBase?: string;
   fileStart = 0;
+  fileStarts: number[] = [];
+  refs?: ReferenceScope;
+  factBindings: FactBinding[] = [];
   readonly fs: VirtualFS;
   blocks: DocBlock[] = [];
   warnings: DocumentWarning[] = [];
@@ -133,7 +144,7 @@ export class Doc implements DocumentIR {
     const rs = typeof text === "string" ? runs(text, {}, this.origin) : text;
     const block: DocBlock = style.startsWith("HEADING_") ? { kind: "heading", level: Number(style.at(-1)) as 1 | 2 | 3, runs: rs }
       : style === "TITLE" ? { kind: "title", runs: rs } : style === "SUBTITLE" ? { kind: "subtitle", runs: rs }
-      : opt.quote ? { kind: "quote", runs: rs } : opt.small ? { kind: "source", runs: rs }
+      : opt.quote ? { kind: "quote", runs: rs } : opt.small ? { kind: "citation", runs: rs }
       : { kind: "paragraph", runs: rs, ...(opt.keep ? { keepWithNext: true } : {}) };
     this.add(block);
   }

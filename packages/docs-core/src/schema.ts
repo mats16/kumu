@@ -2,6 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, getOrigin } from "@kumu/core/origin";
 import { s, validateObject } from "@kumu/core/schema";
+import { refsPath } from "@kumu/core/references";
 import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { RULES } from "./lint.ts";
 
@@ -19,7 +20,7 @@ const REQUIRED = {
 const OPTIONAL = {
   theme: s.nonEmptyString(), lang: s.nonEmptyString(),
   cover: s.custom<Record<string, unknown>>("cover", '{"lines": ["題"], "left": "宛先", "logo": "logo.png"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(COVER_REQUIRED, COVER_OPTIONAL)),
-  title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), source: s.nonEmptyString(),
+  title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath,
   omit: s.array(s.nonEmptyString()),
   skeletonOk: s.array(s.custom<Record<string, unknown>>("skeletonApproval", '{"section": "節名", "reason": "理由"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(APPROVAL_REQUIRED, {}))),
   suppress: suppressType(RULES),
@@ -37,7 +38,7 @@ export function validateDocument(value: unknown, file: string) {
   if (raw?.apiVersion !== "docs/v1" && (raw?.documentId || raw?.body?.content))
     throw new KumuError("Google Docs API の JSON（documents.get）です。入力の doc.json を渡し、Google 側の点検には --document <ファイルまたはURL> を指定してください", { file, pointer: "" });
   attachOrigins(value, file);
-  const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file });
+  const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file, synonyms: { source: ["original"], references: ["refs"], references_file: ["refs"] } });
   if (v.cover !== undefined) validateObject(v.cover, COVER_REQUIRED, COVER_OPTIONAL, { loc: `${file}.cover`, origin: getOrigin(v.cover) });
   for (const [i, entry] of (v.skeletonOk ?? []).entries()) validateObject(entry, APPROVAL_REQUIRED, {}, { loc: `${file}.skeletonOk[${i}]`, origin: getOrigin(entry) });
   const suppress = v.suppress !== undefined ? validateSuppressions(v.suppress, RULES, `${file}.suppress`, childOrigin(getOrigin(v)!, "suppress")) : undefined;

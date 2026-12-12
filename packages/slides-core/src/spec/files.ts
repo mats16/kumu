@@ -2,7 +2,7 @@
 import type { DeckReferenceMeta } from "@kumu/core/references";
 import { validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { SLIDES_RULES } from "../lint-rules.ts";
-import { loadReferences, resolveReferences, unusedReferences, type ReferenceContext } from "./references.ts";
+import { loadReferences, resolveReferences, type ReferenceContext } from "./references.ts";
 import { pathBasename as basename } from "@kumu/core/fs";
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, cloneWithOrigins, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
@@ -286,7 +286,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
         if (typeof v[key] === "string") checkNoEmphasis(v[key], `${at}.${key}`, pageAt(k, key));
     }
   }
-  const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "source", "factIds", "speakerNotes", "authorNotes", "suppress", "areas"].includes(k))
+  const kw: Obj = Object.fromEntries(Object.entries(p).filter(([k]) => !["type", "body", "takeaway", "citation", "factIds", "speakerNotes", "authorNotes", "suppress", "areas"].includes(k))
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
   const badges = (p.badges ?? []) as Obj[];
   badges.forEach((b, i) => {
@@ -321,8 +321,8 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   }
   const band = p.takeaway ?? null;
   const b: Obj | null = typeof band === "string" ? { text: band } : band;
-  const body = lay.body ?? BUILTIN.page!.body!, srcY = (lay.source ?? BUILTIN.page!.source!).y;
-  const hasSource = !!p.source;
+  const body = lay.body ?? BUILTIN.page!.body!, srcY = (lay.citation ?? BUILTIN.page!.citation!).y;
+  const hasSource = !!p.citation;
   const srcLimit = hasSource ? srcY - 0.08 : Infinity;
   const bandLimit = band ? body.bottom - bandH(b!.text, b!.subtitle ?? null, body.w, env.theme.metrics) - 0.2 : Infinity;
   const limit = Math.min(body.bottom, srcLimit, bandLimit);
@@ -335,7 +335,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   const chrome: Rect[] = [...(d.textBounds[sid] ?? [])];
   if (badges.length) chrome.push(...badgeBoxes(d.layoutDefs.badgeSlot, badges.map((b) => b.text), `${loc}.badges`, (p.badgePlacement ?? "slot") as BadgePlacement, env.theme.metrics));
   if (kind !== "blank" || p.footer !== false) chrome.push(...Object.values(footerFrames(d.layoutDefs.footer)));
-  if (p.source) chrome.push([body.x, srcY, body.w, 0.3]);
+  if (p.citation) chrome.push([body.x, srcY, body.w, 0.3]);
   if (band) chrome.push([body.x, bandLimit + 0.2, body.w, body.bottom - bandLimit - 0.2]);
   resolveElementBadges(sp, chrome);
   connectArrows(sp);
@@ -369,11 +369,11 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
     d.warn(`本文が${edge}に重なる見込み（${loc}.body の下端 ${fixed(bottom)} in > ${fixed(limit)} in）。中身を減らすか、ページを分ける`, `${loc}.body`, undefined, pageAt("body"));
   for (const [n, [bot, a]] of Object.entries(areaBottoms))
     if (bot > a.y + a.h + 0.01) d.warn(`領域 ${n} の中身が、領域の下端を越える見込み（${loc}.areas.${n} の下端 ${fixed(bot)} in > ${fixed(a.y + a.h)} in）。中身を減らすか、版面の領域を広げる`, `${loc}.areas.${n}`, undefined, pageAt("areas", n));
-  const src = p.source;
+  const src = p.citation;
   if (hasSource) {
-    d.at = `${loc}.source`;
-    d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "source") : undefined;
-    d.source(sid, specMd(src, MUTED, `${loc}.source`)); // 足した先頭も含める
+    d.at = `${loc}.citation`;
+    d.currentOrigin = pageOrigin ? childOrigin(pageOrigin, "citation") : undefined;
+    d.source(sid, specMd(src, MUTED, `${loc}.citation`)); // 足した先頭も含める
     d.currentOrigin = undefined;
   }
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
@@ -402,7 +402,7 @@ export function specPage(d: SpecDeck, p: unknown, base: string, loc: string, nam
   d.readFiles.push(...sp.read);
   // 解いた形は Deck の名前で持つ
   const deckBand = typeof band === "string" ? band : band && { text: b!.text, ...(has(b!, "subtitle") ? { sub: b!.subtitle } : {}), ...(has(b!, "shape") ? { shape: b!.shape } : {}) };
-  d.resolved.push({ type: kind === "blank" ? "slide" : kind, loc, ...kw, els: sp.out, ...(band ? { band: deckBand } : {}), ...(has(p, "source") ? { source: p.source } : {}),
+  d.resolved.push({ type: kind === "blank" ? "slide" : kind, loc, ...kw, els: sp.out, ...(band ? { band: deckBand } : {}), ...(has(p, "citation") ? { citation: p.citation } : {}),
     ...(has(p, "speakerNotes") ? { speakerNotes: p.speakerNotes } : {}) });
   return sid;
 }
@@ -665,7 +665,6 @@ export function prepareSpec(src: unknown, composer: ResolvedComposer = resolveCo
       const seen = [...m].map(([c, [n]]) => `p${n}: ${c}`).join("、");
       d.warn(`札「${text}」の地の色がページによって違う（${seen}）。同じ札は同じ backgroundColor にそろえる`, [...m.values()][1]![1], [...m.values()][1]![0]);
     }
-    for (const scope of referenceScopes) for (const w of unusedReferences(scope)) d.warn(w.message, null, 0, w.origin);
     return out;
   }, { referenceMeta, suppressions });
 }

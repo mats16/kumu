@@ -6,4 +6,4 @@
     {"type": "bars", "horizontal": true, "items": [{"name": "営業", "value": 420}, {"name": "マーケティング", "value": 310}, {"name": "経理", "value": 120}, {"name": "人事", "value": 80}], "unit": "人", "h": 2.6}]}],
  "takeaway": {"text": "数字は棒の端に書き、凡例と目盛りは置かない", "subtitle": "強調する棒は 1 本だけ赤にする"},
  "authorNotes": ["左は時の流れなので縦の棒、右は名前が長いので横の棒。"],
- "source": "[見本の値（実の数字ではない）](https://example.com/)"}
+ "citation": "[見本の値（実の数字ではない）](https://example.com/)"}

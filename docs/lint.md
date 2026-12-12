@@ -38,7 +38,7 @@ type Diagnostic = { rule: RuleId; layer: "json" | "layout" | "google"; severity:
 
 - 表記の決まり（絵文字・長いダッシュ・置き換え忘れ・空疎な言い回し・和欧間のスペースなど、正規表現で決まるもの）は `json` の層にある。引用は前後 12 字を抜き出す。
 - yomiyasu の言い回し（動詞を名詞にした語・直訳の語・たとえの動詞・見出しと箇条の間の読点。deck-lint-027）と、その記録（wording.py、deck-lint-028）は ai-desktools に残す。yomiyasu を取り込み、判断（keep・ask・ok）をワークスペースのファイルに残す仕組みなので、ライブラリに入れない。
-- 事実台帳にない数字（deck-lint-026）は `@kumu/core/reference-lint` で検証し、Slides lint に配線する。台帳の書き出しとワークスペースの点検（`checks.py`）は ai-desktools に残す。使い方は [スキル](../skills/kumu-slides/references/authoring.md#reference-and-fact-ledgers) を参照。
+- 出典と事実の台帳の規則（`ref/unbacked-number`・`ref/no-facts`・照合の 4 規則・`ref/nonpublic-source`）は `@kumu/core/reference-lint` で判定し、Slides はページ、Docs は節（`docSections`）ごとに同じ関数を呼ぶ。台帳の書き出しとワークスペースの点検（`checks.py`）は ai-desktools に残す。使い方は [kumu-refs](../skills/kumu-refs/SKILL.md) を参照。
 - 表記の決まりは `@kumu/core/textlint` にあり、kumu-docs の lint（`packages/docs-core/src/lint.ts`）と ID ごと分け合う。
 
 ## まだない規則

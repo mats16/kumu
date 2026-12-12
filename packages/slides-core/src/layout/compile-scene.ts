@@ -117,7 +117,7 @@ export function compileToSceneDetailed(
   const scene = builder.build(theme);
   for (const page of scene.pages) {
     const reference = make.referenceMeta[page.id];
-    if (reference) reference.sourceIds = page.nodes.filter((n) => builder.nodeLocs.get(n.id)?.endsWith(".source")).map((n) => n.id);
+    if (reference) reference.citationIds = page.nodes.filter((n) => builder.nodeLocs.get(n.id)?.endsWith(".citation")).map((n) => n.id);
   }
   return { scene, meta: { ...sceneMeta(builder), referenceMeta: make.referenceMeta, suppressions: make.suppressions }, pages, theme, themeCtx };
 }

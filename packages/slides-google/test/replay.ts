@@ -15,7 +15,7 @@ const NAME = "JSON のページの見本｜Internal Only"; // fixtures/samples/d
 
 /** 解いた形のページ e を組む。 */
 function page(d: SceneBuilder, e: Dict): void {
-  const { type, loc, els, band, source, speakerNotes, ...kw } = e;
+  const { type, loc, els, band, citation, speakerNotes, ...kw } = e;
   if ("bg" in kw) kw.bg = specColor(kw.bg);
   const sid: string = (d as any)[type](kw);
   d.pageNames[loc.replace(/^.*\//, "").replace(/\.[^.]*$/, "")] = sid;
@@ -24,7 +24,7 @@ function page(d: SceneBuilder, e: Dict): void {
     const b = typeof band === "string" ? { text: band } : band;
     d.band(sid, b.text, b.sub ?? null);
   }
-  if (source) d.source(sid, specMd(source, MUTED, `${loc}.source`));
+  if (citation) d.source(sid, specMd(citation, MUTED, `${loc}.citation`));
   if (speakerNotes) d.note(sid, speakerNotes);
 }
 

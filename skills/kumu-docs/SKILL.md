@@ -1,7 +1,7 @@
 ---
 name: kumu-docs
 description: >-
-  Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.json with apiVersion docs/v1 and Markdown body files), build them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.json and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, or when a folder has a doc.json whose apiVersion is docs/v1.
+  Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.json with apiVersion docs/v1 and Markdown body files), build them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.json and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, or when a folder has a doc.json whose apiVersion is docs/v1. Recording and checking the sources and claims behind a document (refs.json) belongs to kumu-refs.
 ---
 
 # Building Google Docs from Markdown (kumu)
@@ -70,6 +70,14 @@ Write `body.md` as Markdown, beginning for example with `# 1. 要旨`. It has no
 
 The whole format (manifest keys, tables, figures, mermaid, sources, quotes, page breaks) is in [references/doc-json.md](references/doc-json.md). A sample that builds as is: [examples/doc.json](examples/doc.json). Write only words, numbers and names found in the material the user gave you, and put a `出典:` line with a link under tables and figures with numbers.
 
+Sources and claims live in a separate ledger file (`refs.json`), usually written during research before the document exists. doc.json points at it with `"refs": "<path>"` and each section names its facts with `<!-- facts: F1 F2 -->` under its heading; lint then checks those facts and the section's numbers. Where each part is written:
+
+| What | Where |
+|---|---|
+| The ledger: sources, facts, `verifiedAt`, `kumu refs-dump` / `refs-merge` / `refs-search` | the **kumu-refs** skill |
+| `refs` in deck.json, `factIds` and `citation` on a page | the kumu-slides skill |
+| `refs` in doc.json, `<!-- facts: … -->` under a heading, `--external` | [doc-json.md](references/doc-json.md#sources-and-facts-refs-and--facts----) |
+
 If the user gives a company document template as a doc.json, start from it instead of a blank file:
 
 ```sh
@@ -93,6 +101,8 @@ kumu serve doc.json --no-open
 `render` writes WebP page images and returns absolute paths. Open the images for visual review. `--pages 1,3` limits the output; `--size large|medium|small` selects the long edge (1600/800/200 px). `--base64` returns images for MCP/SDK image blocks and cannot be combined with `--out` or `--changed`. The HTML viewer embeds its fonts and available images in a single file. A remote image that cannot be fetched produces a warning and a 16:9 placeholder; pagination can change when the image becomes available. Local pagination is an estimate; use Google `check` for the final layout. Local PDF generation is not provided.
 
 Offline `lint` does not start Mermaid CLI. A missing cached diagram produces a warning that dimension checks were skipped. `render`, `html`, `serve`, `build`, `check`, and `lint --document` generate missing diagrams in `mermaid/` next to `doc.json`. Google fidelity checks use these rendered widths; the first uncached diagram can require downloading Mermaid CLI and Chrome through `npx` and take a few minutes.
+
+With `refs` in doc.json, build only after `kumu lint doc.json` reports no `ref/*` findings, or after telling the user which ones stay and why.
 
 This creates files in Drive and rewrites documents. Ask the following and wait for answers before running anything: the Drive folder (URL or ID), the document name (`YYYYMMDD_name`; it stops if the name does not start with a date), and the copyright notice. When rebuilding an existing document, confirm which document will be rewritten.
 
@@ -122,7 +132,7 @@ It writes `document.json`, `text.md`, `doc.pdf` and page images (`p-N.png`) to `
 - The difference between doc.json and the built document (`-` is doc.json, `+` the document). Anything there means the build lost or changed content.
 - With `template` in the manifest and `--template`, the match against the template (every H1 section present and in order, example tables with the same columns, cover and theme).
 
-If the output says `照合をしなかった`, validation is incomplete even when the exit code is 0. Correct the source `name` or document selection, or supply the missing source/template file, then rerun `check` and confirm the requested comparisons ran before delivery.
+If the output says `照合をしなかった` or `事実の検査をしなかった`, validation is incomplete even when the exit code is 0 (the facts are checked from the local doc.json, since the Google document keeps no `<!-- facts: … -->`). Correct the source `name` or document selection, or supply the missing source/template file, then rerun `check` and confirm the requested comparisons ran before delivery.
 
 **Open every page image and look at it.** Look at table column widths and wrapping, figure sizes, a figure or table split from its title, headings left at the end of a page, and spacing. Then read `text.md` for missing content or wrong order. After a fix, rebuild with `build` and run `check` again.
 

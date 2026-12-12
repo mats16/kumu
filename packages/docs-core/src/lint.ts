@@ -6,6 +6,7 @@ import { applySuppressions, unusedSuppressMessage, type SuppressedDiagnostic as 
 import { FEED, NUM, POLITE_END, scan, TEXT_RULES } from "@kumu/core/textlint";
 
 import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
+import { lintReferences } from "@kumu/core/reference-lint";
 import { paragraphStyle, type DocumentIR, type Run } from "./doc.ts";
 export type LintRun = { text: string; bold?: boolean; link?: string };
 export type LintParagraph = {
@@ -44,8 +45,15 @@ export const RULES: Record<string, DocRule> = {
   "structure/no-figure-title": { severity: "warn", label: "図の題がない" },
   "structure/one-item": { severity: "warn", label: "1 項目だけの箇条書き" },
   "structure/bullet-period": { severity: "warn", label: "箇条書きの句点の混在" },
-  "ref/no-source": { severity: "warn", label: "数字に出典のリンクがない" },
-  "ref/source-link": { severity: "warn", label: "出典の行にリンクがない" },
+  "ref/no-citation": { severity: "warn", label: "数字に出典のリンクがない" },
+  "ref/citation-link": { severity: "warn", label: "出典の行にリンクがない" },
+  "ref/nonpublic-source": { severity: "error", label: "社外向け資料に公開でない出典へのリンク", cite: "deck-content-033" },
+  "ref/unbacked-number": { severity: "warn", label: "紐付けた事実にない数字", cite: "deck-lint-026" },
+  "ref/no-facts": { severity: "warn", label: "数字のある節に事実の紐付けがない" },
+  "ref/weak-source": { severity: "warn", label: "製品事実の出典が弱い", cite: "deck-content-064" },
+  "ref/unverified-fact": { severity: "warn", label: "未確認の事実", cite: "deck-content-064" },
+  "ref/sourceless-fact": { severity: "warn", label: "出典のない事実", cite: "deck-content-064" },
+  "ref/stale-source": { severity: "warn", label: "古い出典", cite: "deck-content-064" },
   "ref/feed-link": { severity: "warn", label: "人の読むページでないリンク", cite: "deck-lint-029" },
   "ref/utm-link": { severity: "error", label: "追跡の印の付いたリンク" },
   "layout/font": { severity: "error", label: `書体が ${FONT} でない` },
@@ -78,7 +86,7 @@ export type LintResult = {
   perLine: number;
 };
 export type LintOptions = {
-  /** テンプレートから書いた文書（doc.json の template: か source:）。節の順はテンプレートが決めるので、冒頭の要旨を見ない */
+  /** テンプレートから書いた文書（doc.json の template: か original:）。節の順はテンプレートが決めるので、冒頭の要旨を見ない */
   template?: boolean;
   /** 組んだときの本文と等幅の書体（build が残したもの） */
   font?: string;
@@ -108,7 +116,7 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
   const desu: string[] = [], dearu: string[] = [];
   let body = 0, boldSpans = 0, empty = 0, sec = "（冒頭）", secNum: string[] = [], secLink = false;
   const close = () => {
-    if (secNum.length && !secLink) hit("ref/no-source", `${sec}: 「${secNum[0]}」ほか。数字の出典を、その節の本文か表の下の出典の行にリンクで書く（deck-content-033、deck-writing）`);
+    if (secNum.length && !secLink) hit("ref/no-citation", `${sec}: 「${secNum[0]}」ほか。数字の出典を、その節の本文か表の下の出典の行にリンクで書く（deck-content-033、deck-writing）`);
   };
   paras.forEach((p, k) => {
     currentOrigin = p.origin;
@@ -137,7 +145,7 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
     }
     empty = 0;
     for (const [rule, m] of scan(text, TEXT_RULES.map((r): [string, RegExp] => [`text/${r.id}`, r.rx]))) hit(rule, `${where}: ${m}`);
-    if (SOURCE.test(text) && !linksOf(p).length) hit("ref/source-link", `${where}: 「${cut(text, 24)}」`);
+    if (SOURCE.test(text) && !linksOf(p).length) hit("ref/citation-link", `${where}: 「${cut(text, 24)}」`);
     secLink ||= linksOf(p).length > 0;
     if (style === "TITLE" && text.replace(/。+$/, "").endsWith("について")) hit("structure/title-about", `${where}: 「${cut(text, 30)}」。主題と文書の性格（提案・報告・計画）を入れる（docs-visual-010、deck-design）`);
     if ((style === "TITLE" || style.startsWith("HEADING_")) && POLITE_END.test(text)) hit("structure/head-polite", `${where}: 「${cut(text, 24)}」。頼みごとは段落で言う`);
@@ -220,7 +228,32 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
 }
 
 /** 原稿を直接点検する。Google API 形式へは変換しない。 */
-export function lintDocument(doc: DocumentIR): LintResult {
+/** 本文の節（見出しか本文ファイルの先頭から、次の見出しか次のファイルの手前まで）。子の見出しは親の facts を引き継がない。
+ *  title は節の名前、text は数字を照らす本文（出典の行・コード・図表の題は除く）、links は節のリンク */
+export function docSections(doc: DocumentIR): { title: string; start: number; end: number; origin?: SourceOrigin; factIds?: string[]; text: string; links: string[] }[] {
+  const first = doc.fileStarts[0] ?? doc.blocks.length;
+  const starts = [...new Set([...doc.fileStarts, ...doc.blocks.flatMap((b, i) => b.kind === "heading" && i >= first ? [i] : [])])].sort((a, b) => a - b).filter((i) => i < doc.blocks.length);
+  const plain = (runs: Run[]) => runs.map(([t]) => t).join("");
+  return starts.map((start, k) => {
+    const end = starts[k + 1] ?? doc.blocks.length, blocks = doc.blocks.slice(start, end), head = blocks[0]!;
+    const runs: Run[][] = blocks.flatMap((b): Run[][] => b.kind === "list" ? b.items.map((x) => x.runs) : b.kind === "table" ? b.rows.flat() : "runs" in b && b.kind !== "citation" ? [b.runs] : []);
+    return {
+      title: head.kind === "heading" ? plain(head.runs) : "（冒頭）", start, end, origin: head.origin,
+      factIds: doc.factBindings.find((x) => x.block === start)?.ids, text: runs.map(plain).join("\n"),
+      links: blocks.flatMap((b) => (b.kind === "list" ? b.items.flatMap((x) => x.runs) : b.kind === "table" ? b.rows.flat(2) : "runs" in b ? b.runs : []).flatMap(([, st]) => st.link ? [st.link.url] : [])),
+    };
+  });
+}
+
+/** 台帳（doc.json の refs）と節の紐付けで決まる ref/* の規則。Slides のページと同じ判定（@kumu/core/reference-lint）を節ごとに使う */
+export function lintDocReferences(doc: DocumentIR, o: { external?: boolean; today?: string } = {}): Diagnostic[] {
+  if (!doc.refs) return [];
+  return docSections(doc).flatMap((sec) => lintReferences({ scope: doc.refs!, ...(sec.factIds ? { factIds: sec.factIds } : {}) }, sec.text, { ...o, links: sec.links, bind: "節の <!-- facts: … -->" })
+    .map((f) => ({ rule: `ref/${f.rule}`, severity: RULES[`ref/${f.rule}`]!.severity, label: RULES[`ref/${f.rule}`]!.label, message: `${sec.title}: ${f.message}`, ...(sec.origin ? { origin: sec.origin } : {}) })));
+}
+
+/** o は台帳の点検の値（external は社外向け、today は出典の鮮度を測る日） */
+export function lintDocument(doc: DocumentIR, o: { external?: boolean; today?: string } = {}): LintResult {
   const paras: LintParagraph[] = [];
   const rs = (runs: Run[]): LintRun[] => runs.map(([text, st]) => ({ text, ...(st.bold ? { bold: true } : {}), ...(st.link ? { link: st.link.url } : {}) }));
   const para = (runs: Run[], style: string, origin?: SourceOrigin, extra: Partial<LintParagraph> = {}) => paras.push({ runs: rs(runs), style, origin, ...extra });
@@ -236,11 +269,12 @@ export function lintDocument(doc: DocumentIR): LintResult {
       if (b.caption) para([[b.caption, {}]], "NORMAL_TEXT", b.origin);
     } else if (b.kind === "cover") for (const line of b.lines) para([[line, {}]], "TITLE", b.origin);
   }
-  const r = lintParagraphs(paras, doc.theme.textMm * 72 / 25.4, doc.theme.styles.NORMAL_TEXT[0], { template: !!(doc.meta.template || doc.meta.source) }, doc.themeName !== "standard");
+  const r = lintParagraphs(paras, doc.theme.textMm * 72 / 25.4, doc.theme.styles.NORMAL_TEXT[0], { template: !!(doc.meta.template || doc.meta.original) }, doc.themeName !== "standard");
   for (const warning of doc.warnings) {
     const rule = warning.rule ?? (/図の幅/.test(warning.message) ? "layout/wide-figure" : /9pt 未満/.test(warning.message) ? "layout/min-size" : "build/warning");
     r.diagnostics.push({ rule, severity: "warn", label: RULES[rule]!.label, message: warning.message, origin: warning.origin });
   }
+  r.diagnostics.push(...lintDocReferences(doc, o));
   return r;
 }
 

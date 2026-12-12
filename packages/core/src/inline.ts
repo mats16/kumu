@@ -8,9 +8,19 @@ export type InlineToken =
 const HTML_TAG = /^(?:<\/?(?:mark|span|b|strong|i|em|u|s|del|ins|font|sup|sub|small|big|code|kbd|a|p|div)(?=[>\s/])[^>]*>|<br\s*\/>)/iu;
 type Match = { end: number; build: (marked: boolean) => InlineToken };
 
+/** インライン単位の中の文字として扱う範囲。区切りの探索と Markdown のコメント判定で共有する。 */
+export function inlineLiteralAt(s: string, at: number, syntax: "slides" | "docs", limit = s.length): { kind: "escape" | "code"; text: string; end: number } | undefined {
+  const escapes = syntax === "slides" ? "\\*`[]<>{}" : "\\*`[]<>";
+  if (s[at] === "\\" && at + 1 < limit && escapes.includes(s[at + 1]!)) return { kind: "escape", text: s[at + 1]!, end: at + 2 };
+  if (s[at] === "`") {
+    const end = s.indexOf("`", at + 1);
+    if (end > at + 1 && end < limit) return { kind: "code", text: s.slice(at + 1, end), end: end + 1 };
+  }
+}
+
 /** コード・エスケープ・タグを分割せず、入れ子の区切りを読む。書式の適用とエラーの場所は呼び出し元が担う。 */
 export function inlineTokens(s: string, syntax: "slides" | "docs"): InlineToken[] {
-  const slides = syntax === "slides", escapes = slides ? "\\*`[]<>{}" : "\\*`[]<>";
+  const slides = syntax === "slides";
   const cache = new Map<number, Match | null>();
   const leaf = (kind: "text" | "escape" | "code" | "tag", text: string, end: number): Match => ({ end, build: () => ({ kind, text }) });
   function closing(from: number, delimiter: string, multiline = false): number {
@@ -30,11 +40,8 @@ export function inlineTokens(s: string, syntax: "slides" | "docs"): InlineToken[
     return m;
   }
   function at(i: number): Match | null {
-    if (s[i] === "\\" && s[i + 1] && escapes.includes(s[i + 1]!)) return leaf("escape", s[i + 1]!, i + 2);
-    if (s[i] === "`") {
-      const end = s.indexOf("`", i + 1);
-      if (end > i + 1) return leaf("code", s.slice(i + 1, end), end + 1);
-    }
+    const literal = inlineLiteralAt(s, i, syntax);
+    if (literal) return leaf(literal.kind, literal.text, literal.end);
     if (s.startsWith("<mark>", i)) {
       const from = i + 6, end = closing(from, "</mark>");
       if (end > from) return { end: end + 7, build: (marked) => marked ? { kind: "tag", text: "<mark>" } : { kind: "mark", children: walk(from, end, true) } };

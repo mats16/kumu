@@ -62,6 +62,7 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 | Skill | Use it to |
 |---|---|
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | write whiteboards and mind maps with shared slide components, preview interactive HTML, and render images for inspection |
+| [skills/kumu-refs](skills/kumu-refs/SKILL.md) | record the sources and claims behind a deck or document in a ledger (`refs.json`) while researching, check claims against sources, merge ledgers written in parallel, and find sources used before |
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and publish to Google Slides when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json and Markdown, preview locally with lint, render, html and serve, then build in Google Docs and verify with `check` |

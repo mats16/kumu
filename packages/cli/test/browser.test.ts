@@ -56,9 +56,9 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
   expect(got).toEqual(await compileDeck(deck, o));
   expect(got.scene!.pages.length).toBe(22);
   const ledgerOptions = { ...B, files: {
-    "/v/ref-deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", references_file: "refs.json", pages: ["ref-page.json"] }),
-    "/v/refs.json": JSON.stringify({ apiVersion: "references/v1", kind: "references", references: { S1: { title: "資料", location: "https://example.com" } } }),
-    "/v/ref-page.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "参照", source: "[資料](https://example.com)", body: [] }),
+    "/v/ref-deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", refs: "refs.json", pages: ["ref-page.json"] }),
+    "/v/refs.json": JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S1: { title: "資料", location: "https://example.com" } } }),
+    "/v/ref-page.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "参照", citation: "[資料](https://example.com)", body: [] }),
   } };
   const ledger = await web.compileDeck("/v/ref-deck.json", ledgerOptions);
   expect(ledger.scene).not.toBeNull();

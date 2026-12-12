@@ -145,25 +145,26 @@ describe("Slides の理由付き suppress", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
-  test("子デッキ自身の未使用出典だけを抑制し、親・兄弟の警告は残す", async () => {
+  test("子デッキ自身の警告だけを抑制し、兄弟の警告は残す", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-suppress-owner-"));
     try {
       const write = (name: string, value: object) => writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", ...value }));
       write("p.json", { kind: "page", title: "本文", body: [{ type: "text", text: "本文" }] });
-      const references = { S1: { title: "未使用出典", category: "article" } };
-      write("child.json", { kind: "deck", name: "子", pages: ["p.json"], references, suppress: [{ rule: "build/warning", reason: "子の出典だけ保持する" }] });
+      // 内側のデッキの読めないテーマは、そのデッキの警告になる
+      const theme = { theme_name: "no-such-theme" };
+      write("child.json", { kind: "deck", name: "子", pages: ["p.json"], ...theme, suppress: [{ rule: "build/warning", reason: "子のテーマは外側に合わせる" }] });
       write("q.json", { kind: "page", title: "兄弟の本文", body: [{ type: "text", text: "本文" }] });
-      write("sibling.json", { kind: "deck", name: "兄弟", pages: ["q.json"], references });
-      write("deck.json", { kind: "deck", name: "親", pages: ["child.json", "sibling.json"], references });
+      write("sibling.json", { kind: "deck", name: "兄弟", pages: ["q.json"], ...theme });
+      write("deck.json", { kind: "deck", name: "親", pages: ["child.json", "sibling.json"] });
       const l = await loadDeck(join(dir, "deck.json"), OPTS);
       const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources }), l.deck);
       const r = suppressDiagnostics(ds, l.deck);
       expect(r.suppressed.filter((d) => d.rule === "build/warning").map((d) => d.origin?.file)).toEqual([join(dir, "child.json")]);
-      expect(r.diagnostics.filter((d) => d.rule === "build/warning").map((d) => d.origin?.file).sort()).toEqual([join(dir, "deck.json"), join(dir, "sibling.json")]);
+      expect(r.diagnostics.filter((d) => d.rule === "build/warning").map((d) => d.origin?.file)).toEqual([join(dir, "sibling.json")]);
       expect(r.diagnostics.some((d) => d.rule === "build/unused-suppress")).toBe(false);
       const html = await sceneDiagnostics(l, [], "© Example");
       expect(html.suppressed.filter((d) => d.rule === "build/warning")).toHaveLength(1);
-      expect(html.diagnostics.filter((d) => d.rule === "build/warning")).toHaveLength(2);
+      expect(html.diagnostics.filter((d) => d.rule === "build/warning")).toHaveLength(1);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 

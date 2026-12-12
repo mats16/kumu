@@ -200,7 +200,7 @@ test("先頭のページでは消すページ番号の枠を避けず、後の�
 });
 
 test("説明は本文の外の結論・出典や、表紙・扉のタイトルもよける", async () => {
-  const t = await textAt([{ type: "frame", h: 3.5, items: [{ type: "tag", id: "b", text: "強調", x: 4, y: 2.88, w: 3, h: 0.6 }] }], {}, { takeaway: "結論の言葉を長めに置く".repeat(4), source: "出典の行にも文字を置いて、説明を上に回す。".repeat(4) });
+  const t = await textAt([{ type: "frame", h: 3.5, items: [{ type: "tag", id: "b", text: "強調", x: 4, y: 2.88, w: 3, h: 0.6 }] }], {}, { takeaway: "結論の言葉を長めに置く".repeat(4), citation: "出典の行にも文字を置いて、説明を上に回す。".repeat(4) });
   expect(t.y + t.h - INSET).toBeLessThan(t.b.y);
   expect(t.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
   for (const page of [{ type: "cover", title: "表紙の見出し".repeat(3), kicker: "表紙" }, { type: "divider", title: "扉の見出し".repeat(3), num: "01" }]) {

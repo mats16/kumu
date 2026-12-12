@@ -42,7 +42,7 @@ export function paginateDocument(doc: DocumentIR, glyphs: Glyphs = documentGlyph
   for (const b of doc.blocks) {
     if (b.kind !== "list") previousList = undefined;
     if ("runs" in b) {
-      const style: Style = b.kind === "source" ? [SMALL_PT, false, t.sub, 0, 10, TIGHT] : b.kind === "quote" ? [t.styles.NORMAL_TEXT[0], false, t.sub, ...t.styles.NORMAL_TEXT.slice(3)] as Style : t.styles[paragraphStyle(b)];
+      const style: Style = b.kind === "citation" ? [SMALL_PT, false, t.sub, 0, 10, TIGHT] : b.kind === "quote" ? [t.styles.NORMAL_TEXT[0], false, t.sub, ...t.styles.NORMAL_TEXT.slice(3)] as Style : t.styles[paragraphStyle(b)];
       const u = textUnit(b, b.runs, style, b.kind === "quote" ? { indentStart: 11, indentFirstLine: 11 } : {});
       u.keep = ["heading", "title", "subtitle"].includes(b.kind) || (b.kind === "paragraph" && b.keepWithNext);
       if (b.kind === "quote") {

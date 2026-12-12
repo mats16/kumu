@@ -5,4 +5,4 @@
    "items": [{"name": "主要な AI エージェント A", "value": 45}, {"name": "主要な AI エージェント B", "value": 58}, {"name": "自社のエージェント", "value": 91, "highlight": true}]}],
  "takeaway": {"text": "割合は max に 100 を書き、100 を幅いっぱいにする", "subtitle": "強調する棒のほかは灰色になる"},
  "authorNotes": ["割合なので max を 100 にする。書かなければ 91 % の棒が幅いっぱいになり、すべて通ったように見える。"],
- "source": "[見本の値（実の数字ではない）](https://example.com/)"}
+ "citation": "[見本の値（実の数字ではない）](https://example.com/)"}

@@ -6,7 +6,7 @@
 - `Component`: one entry of `components` (`schema`, `expand`).
 - `ElementJson`: one element as written in the page JSON (`{ type: string, … }`). `components.*.expand` receives one and returns one.
 - `BuiltinElementJson`: an `ElementJson` made of built-in components only, with their keys and value types. Add `satisfies BuiltinElementJson` to an element that `expand` writes new, so `tsc` stops a misspelled key (`fontSzie`) or a wrong value. Leave it off an element that keeps keys for the composer it extends.
-- `PageChrome`: the page-level chrome keys that `page.expand` receives and returns (`kicker`, `takeaway`, `badges`, `badgePlacement`, `pageLayout`). Page content (`type`, `title`, `lead`, `body`, `areas`, `source`, `speakerNotes`, `authorNotes`) is never passed.
+- `PageChrome`: the page-level chrome keys that `page.expand` receives and returns (`kicker`, `takeaway`, `badges`, `badgePlacement`, `pageLayout`). Page content (`type`, `title`, `lead`, `body`, `areas`, `citation`, `speakerNotes`, `authorNotes`) is never passed.
 - `PageExpandContext`: `ExpandContext` plus `pageType` (`"page" | "cover" | "divider" | "blank"`).
 
 ```ts

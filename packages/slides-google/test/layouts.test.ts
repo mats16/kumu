@@ -39,7 +39,7 @@ const at = (rs: Dict[], s: string): [number, number, number] => {
   return [e.transform.translateX / EMU, e.transform.translateY / EMU, e.size.width.magnitude / EMU];
 };
 const close = (a: number[], b: number[]) => expect(a.map((v) => Math.round(v * 1000) / 1000)).toEqual(b.map((v) => Math.round(v * 1000) / 1000));
-const PAGE = { type: "page", kicker: "キッカー", title: "見出し", lead: "リード", body: [{ type: "text", text: "本文" }], source: "出典: 例" };
+const PAGE = { type: "page", kicker: "キッカー", title: "見出し", lead: "リード", body: [{ type: "text", text: "本文" }], citation: "出典: 例" };
 const COVER = { type: "cover", kicker: "社内", title: "表紙", subtitle: "副題" };
 const photo = fitPng(2, 1); // 横長の画像（4096 × 2048）
 
@@ -47,13 +47,13 @@ describe("版面とフッター", () => {
   test("書かなければ組み込みの値。組み込みと同じ値を書いても、要求は同じ", async () => {
     const a = await load([COVER, PAGE, { type: "divider", num: "01", title: "扉" }]);
     const b = await load([COVER, PAGE, { type: "divider", num: "01", title: "扉" }], { footer: { copyright: { x: 0.6, y: 7.08, w: 10.73 } },
-      pageLayouts: { page: { title: { x: 0.6, y: 0.4, w: 12.13 }, body: { x: 0.6, y: 1.62, w: 12.13, h: 4.98 }, source: { y: 6.68 } }, divider: { title: { y: 1.9 } } } });
+      pageLayouts: { page: { title: { x: 0.6, y: 0.4, w: 12.13 }, body: { x: 0.6, y: 1.62, w: 12.13, h: 4.98 }, citation: { y: 6.68 } }, divider: { title: { y: 1.9 } } } });
     expect(b.requests).toEqual(a.requests);
     expect(a.deck.pageLayouts).toEqual(Object.fromEntries(a.deck.slides.map((s, i) => [s, ["cover", "page", "section"][i]])));
   });
 
   test("テーマで本文のページのタイトル・本文・出典と、全ページの著作権表示を動かす", async () => {
-    const l = await load([COVER, PAGE], { footer: { copyright: { x: 1, y: 7.0, w: 9 } }, pageLayouts: { page: { title: { y: 0.3 }, body: { y: 1.4 }, source: { y: 6.7 } } } });
+    const l = await load([COVER, PAGE], { footer: { copyright: { x: 1, y: 7.0, w: 9 } }, pageLayouts: { page: { title: { y: 0.3 }, body: { y: 1.4 }, citation: { y: 6.7 } } } });
     const rs = l.requests;
     close(at(rs, "キッカー"), [0.5, 0.3, 12.33]);
     close(at(rs, "見出し"), [0.5, 0.52, 12.33]);
@@ -77,7 +77,7 @@ describe("版面とフッター", () => {
     expect(bad({ pageLayouts: { page: { title: { x: 12, w: 5 } } } })).toThrow("page.title: ページ（13.333 × 7.5 in）の外にはみ出す");
     expect(bad({ pageLayouts: { page: { body: { h: 0 } } } })).toThrow("page.body.h: 0 は書けない（0 より大きい数");
     expect(bad({ pageLayouts: { page: { title: { z: 1 } } } })).toThrow("page.title: 知らないキー z");
-    expect(bad({ pageLayouts: { photo: { extends: "page", areas: { title: { x: 0, y: 0, w: 1, h: 1 } } } } })).toThrow("かたまりの名前（title・body・source・company・speaker）と同じ名前は付けられない");
+    expect(bad({ pageLayouts: { photo: { extends: "page", areas: { title: { x: 0, y: 0, w: 1, h: 1 } } } } })).toThrow("かたまりの名前（title・body・citation・company・speaker）と同じ名前は付けられない");
     expect(bad({ pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 1 } } } } })).toThrow("photo.areas.a: h がない");
     expect(bad({ pageLayouts: { page: { company: { x: 1, y: 1 } } } })).toThrow("page.company: page の版面には書けない");
     expect(bad({ pageLayouts: { cover: { body: { y: 1 } } } })).toThrow("cover.body: cover の版面には書けない");
@@ -96,7 +96,7 @@ describe("版面とフッター", () => {
   test("部分上書きは継承後の座標と幅・高さでページの境界を確かめる", () => {
     for (const [o, at] of [
       [{ pageLayouts: { page: { title: { x: 1.5 } } } }, "page.title"],
-      [{ pageLayouts: { page: { source: { w: 13 } } } }, "page.source"],
+      [{ pageLayouts: { page: { citation: { w: 13 } } } }, "page.citation"],
       [{ pageLayouts: { page: { body: { h: 6 } } } }, "page.body"],
       [{ pageLayouts: { tall: { extends: "page", body: { h: 6 } } } }, "tall.body"],
       [{ pageLayouts: { cover: { company: { w: 13 } } } }, "cover.company"],
@@ -121,7 +121,7 @@ describe("版面とフッター", () => {
       const google = structuredClone(p), sid = p.slides[0].objectId, hash = "0123456789abcdef";
       google.slides[0].objectId = `remoteh${hash}`;
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "ref/no-source")).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "ref/no-citation")).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "text/confidential" && d.page === 1)).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "layout/copyright-size")).toEqual([]);
       }
@@ -132,7 +132,7 @@ describe("版面とフッター", () => {
     const l = await load([{ type: "page", title: "業績", body: [{ type: "text", text: "Revenue increased by 45%." }] }], { footer: { pageNumber: { y: 0.2 } } });
     const p = presentationOf(l), body = p.slides[0].pageElements.find((e: Dict) => JSON.stringify(e.shape?.text ?? {}).includes("Revenue"));
     body.transform.translateY = 0.3 * EMU;
-    expect((await lint(p, { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs })).filter((d) => d.rule === "ref/no-source")).toHaveLength(1);
+    expect((await lint(p, { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs })).filter((d) => d.rule === "ref/no-citation")).toHaveLength(1);
   });
 
   test("lint: 著作権表示と同じ行のキッカーにも出典と社外秘の点検をかける", async () => {
@@ -142,7 +142,7 @@ describe("版面とフッター", () => {
       const google = structuredClone(p), sid = p.slides[0].objectId, hash = "0123456789abcdef";
       google.slides[0].objectId = `remoteh${hash}`;
       for (const ds of [await lint(p, opts), await lint(p), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "ref/no-source")).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "ref/no-citation")).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "text/confidential" && d.page === 1)).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "layout/copyright-size")).toEqual([]);
       }
@@ -311,20 +311,20 @@ describe("本文のページの名前つきの版面と areas", () => {
     const theme = { pageLayouts: { page: { body: { y: 1.62, h: 5.38 } } } };
     const box = { type: "box", h: 5.1, backgroundColor: "PANEL" }, page = { type: "page", title: "本文の下端", body: [box] };
     expect((await load([page], theme)).deck.warnings).toEqual([]);
-    const sourced = await load([{ ...page, source: "出典: 例" }], theme);
+    const sourced = await load([{ ...page, citation: "出典: 例" }], theme);
     expect(sourced.deck.warnings.some((w) => w.includes("本文が出典の行に重なる見込み"))).toBe(true);
     const short = await load([page], { pageLayouts: { page: { body: { h: 4 } } } });
     expect(short.deck.warnings.some((w) => w.includes("本文が版面の本文の下端に重なる見込み"))).toBe(true);
-    for (const source of [undefined, "出典: 例"]) {
-      const l = await load([{ ...page, ...(source ? { source } : {}), body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }] }], theme);
-      close([l.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [source ? 3.61 : 3.81]);
+    for (const citation of [undefined, "出典: 例"]) {
+      const l = await load([{ ...page, ...(citation ? { citation } : {}), body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }] }], theme);
+      close([l.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [citation ? 3.61 : 3.81]);
     }
     const band = await load([{ ...page, takeaway: "結論" }], theme);
     expect(band.deck.warnings.some((w) => w.includes("本文が結論バンドに重なる見込み"))).toBe(true);
-    const earlySource = { pageLayouts: { page: { source: { y: 5.5 } } } };
-    const both = await load([{ ...page, body: [{ ...box, h: 4 }], source: "出典: 例", takeaway: "結論" }], earlySource);
+    const earlySource = { pageLayouts: { page: { citation: { y: 5.5 } } } };
+    const both = await load([{ ...page, body: [{ ...box, h: 4 }], citation: "出典: 例", takeaway: "結論" }], earlySource);
     expect(both.deck.warnings.some((w) => w.includes("本文が出典の行に重なる見込み"))).toBe(true);
-    const centered = await load([{ ...page, body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }], source: "出典: 例", takeaway: "結論" }], earlySource);
+    const centered = await load([{ ...page, body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }], citation: "出典: 例", takeaway: "結論" }], earlySource);
     close([centered.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [3.02]);
   });
 

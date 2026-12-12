@@ -7,4 +7,4 @@
     {"type": "bars", "series": ["既存", "製品 A", "製品 B", "製品 C"], "stacked": true, "unit": "千ドル", "threshold": {"value": 65, "label": "目標"},
      "items": [{"name": "2 月", "values": [22.1, 0, 16.4, 0]}, {"name": "3 月", "values": [22.1, 0, 27.9, 0]}, {"name": "4 月", "values": [22.1, 20, 19.9, 19.5]}]}]}],
  "authorNotes": ["2 系列以上は series に名前を書き、items の数を系列の順に並べる。束ねるのが既定で、stack で積み上げる。凡例と単位は部品が上の行に置く。Q4 の実績は見込みなので tentative に [棒, 系列] で書き、その 1 本だけ系列の色の点線の枠になる。"],
- "source": "[見本の値（実の数字ではない）](https://example.com/)"}
+ "citation": "[見本の値（実の数字ではない）](https://example.com/)"}

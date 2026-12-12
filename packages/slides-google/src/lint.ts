@@ -51,7 +51,7 @@ export type Diagnostic = {
   estimate?: boolean;
 };
 
-/** 台帳のファイル（references/v1）の lint。デッキ全体の指摘（page: 0）として、where に facts.<ID> を出す */
+/** 台帳のファイル（refs/v1）の lint。デッキ全体の指摘（page: 0）として、where に facts.<ID> を出す */
 export function lintLedgerFile(scope: ReferenceScope, file: string, today?: string): Diagnostic[] {
   return lintLedger(scope, today).map(({ id, rule, message }) => {
     const r = RULES[`ref/${rule}`];
@@ -572,7 +572,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (id) sourceElementIds.set(b.e, id);
     }
     const codeKeys = new Set([...localBoxes].filter(([, b]) => codeIds.has(b.e.objectId)).map(([key]) => key));
-    const sourceIds = new Set(reference?.sourceIds ?? []);
+    const sourceIds = new Set(reference?.citationIds ?? []);
     const sourceKeys = new Set([...localBoxes].filter(([, b]) => sourceIds.has(b.e.objectId)).map(([key]) => key));
     const sources = new Set([...bs].filter(([key]) => sourceKeys.has(key)).map(([, b]) => b.e));
     const code = new Set([...bs].filter(([key]) => codeKeys.has(key)).map(([, b]) => b.e));
@@ -646,7 +646,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       if (e.shape) {
         const ps = paras(sh.text);
         if (!isMono(sh, mono) && ps.some((x) => SOURCE_HEAD.test(strip(ptext(x)))) && !ps.some((x) => x[1].some(([, st]) => "link" in st)))
-          hit("ref/source-link", i, `出典にリンクがない「${cut(shapeText(e), 30)}」。この出典を [名前](URL) でリンクにするか、本文から外してページの source にリンク付きで移す`, e.objectId);
+          hit("ref/citation-link", i, `出典にリンクがない「${cut(shapeText(e), 30)}」。この出典を [名前](URL) でリンクにするか、本文から外してページの citation にリンク付きで移す`, e.objectId);
       }
       for (const u of urls) if (FEED.test(u)) hit("ref/feed-link", i, `人の読むページでないリンク（RSS・Atom など）${cut(u, 80)}。フィードやデータでなく、人の読むページにつなぐ`, e.objectId);
       for (const [text, f] of texts) {
@@ -1056,7 +1056,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
       pageSigs.push([i, null]);
       if (dark.at(-1) && k > 0) dividerText.push(...els.filter(([e]) => hasText(e)).map(([e]) => shapeText(e)));
     }
-    if (nums.length && !hasSrc) hit("ref/no-source", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの source に出典を書く`, nums[0]![1]);
+    if (nums.length && !hasSrc) hit("ref/no-citation", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの citation に出典を書く`, nums[0]![1]);
     const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
     if (!reference && o.external) referenceFindings.push(...lintNonpublicLinks(referenceScopes, pageLinks));
     for (const d of referenceFindings) {

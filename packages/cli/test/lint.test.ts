@@ -76,17 +76,17 @@ describe("見本ごとに、規則ごとの指摘のページが期待値（fixt
   });
 });
 
-test("出典のリンクは指摘された本文に付けるか、本文から source に移すと解消する", async () => {
-  const check = async (text: string | null, source = "") => {
-    const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "資料", source,
+test("出典のリンクは指摘された本文に付けるか、本文から citation に移すと解消する", async () => {
+  const check = async (text: string | null, citation = "") => {
+    const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "資料", citation,
       body: text ? [{ type: "text", text }] : [] }, OPTS);
-    return locate((await lint(presentationOf(l))).filter((d) => d.rule === "ref/source-link"), l.deck);
+    return locate((await lint(presentationOf(l))).filter((d) => d.rule === "ref/citation-link"), l.deck);
   };
   const link = "[Example](https://example.com)";
   const flagged = await check("出典: Example", link);
   expect(flagged).toHaveLength(1);
   expect(flagged[0]!.where).toContain("body[0]");
-  expect(flagged[0]!.message).toContain("この出典を [名前](URL) でリンクにするか、本文から外してページの source にリンク付きで移す");
+  expect(flagged[0]!.message).toContain("この出典を [名前](URL) でリンクにするか、本文から外してページの citation にリンク付きで移す");
   expect(await check(`出典: ${link}`)).toEqual([]);
   expect(await check(null, link)).toEqual([]);
 });
@@ -133,7 +133,7 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
   test("図形の ID から、ページのファイルと部品の場所を引く", async () => {
     const l = await loadDeck(join(ROOT, "fixtures/samples/deck.json"), OPTS);
     const ds = locate(await lint(presentationOf(l), { copyright: "© Example", warnings: l.deck.warningSources }), l.deck);
-    expect(ds.filter((d) => d.page === 17).map((d) => [d.rule, d.where])).toEqual([["ref/no-source", "bars_max.json.body[0].items[0].value"]]); // 数字を書いた図形から
+    expect(ds.filter((d) => d.page === 17).map((d) => [d.rule, d.where])).toEqual([["ref/no-citation", "bars_max.json.body[0].items[0].value"]]); // 数字を書いた図形から
     const dir = mkdtempSync(join(tmpdir(), "odo_locate_"));
     try {
       writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "見出しの文",
@@ -461,9 +461,9 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
   }
 }, 120_000);
 
-test("参照と事実の 6 規則は同じ fixtures から再現できる", async () => {
+test("出典と事実の 6 規則は同じ fixtures から再現できる", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/lint/reference-deck.json"), OPTS);
-  const rules: RuleId[] = ["ref/nonpublic-source", "ref/unbacked-number", "ref/weak-source", "ref/unverified-fact", "ref/sourceless-fact", "ref/stale-source"];
+  const rules: RuleId[] = ["ref/nonpublic-source", "ref/unbacked-number", "ref/weak-source", "ref/unverified-fact", "ref/sourceless-fact", "ref/stale-source"]; // F3 は verifiedAt があり、F1・F2 は未照合
   const ds = await lint(presentationOf(l), { external: true, referenceMeta: l.deck.referenceMeta, today: "2026-10-16" });
   const got = ds.filter((d) => rules.includes(d.rule)).map(({ rule, severity, page, message }) => ({ rule, severity, page, message }));
   expect(got.map((d) => d.rule).sort()).toEqual(rules.sort());
@@ -743,7 +743,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const stat3 = {
       type: "page", title: "数字のページ",
       body: [{ type: "row", items: [1, 2, 3].map((k) => ({ type: "stat", value: `${k}0`, unit: "件", caption: `指標 ${k}` })) }],
-      source: "[Example](https://example.com)",
+      citation: "[Example](https://example.com)",
     };
     const cover = { type: "cover", kicker: "見本", title: "表紙" };
     const divider = { type: "divider", num: "01", title: "章の扉" };

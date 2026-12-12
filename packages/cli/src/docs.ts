@@ -142,7 +142,8 @@ function init(path: string, out: string, a: Args): void {
   out = canonicalFile(out);
   const root = JSON.parse(readFileSync(path, "utf8"));
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
-  const copies = d.readFiles.filter(inside).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
+  const manifests = new Set([resolve(path), d.fs.realpath(path)]);
+  const copies = d.readFiles.filter((file) => inside(file) && !manifests.has(file)).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
   for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`init はテンプレートの外の原稿を写せない: ${name}。doc.json のフォルダ内に移す`);
   const manifest = join(out, "doc.json");
   for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} がもうある。空の --out フォルダを指定する`);

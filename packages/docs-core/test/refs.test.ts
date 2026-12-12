@@ -114,3 +114,17 @@ test("開始フェンスの注記はコード本文と区別し、Mermaid と図
     expect(d.blocks).toMatchObject([{ kind: "image", diagram: true, caption: "図 1　提供構成" }]);
   }
 });
+
+
+test("インラインコードとエスケープのコメント記号は文字として残し、節を越えて注記を隠さない", () => {
+  for (const body of ["Use `<!--` to start a comment.", "**Use `<!-- facts: F9 -->` here.**", "Use `<!--\neditor note` here.", "> Use `<!--\n> editor note` here.", "- Use `<!--\n  editor note` here.", "| `<!--` | 値 |\n|---|---|", String.raw`Use \<!-- to start a comment.`]) {
+    const d = compile(body + "\n\n# 次の節\n<!-- facts: F2 -->\n本文。\n");
+    expect(d.factBindings.map((b) => b.ids), body).toEqual([["F2"]]);
+    expect(JSON.stringify(d.blocks), body).toContain("<!--");
+  }
+  for (const [body, error] of [
+    ["Use ` unmatched.\n\n# 次の節\n<!-- facts: F9 -->\n` tail.", "facts に ID「F9」がない"],
+    ["| ` unmatched | <!-- editor note |\n|---|---|\n` tail.", "コメントが閉じていない"],
+    ["Use \\`<!-- editor note", "コメントが閉じていない"],
+  ]) expect(() => compile(body!)).toThrow(error!);
+});

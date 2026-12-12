@@ -370,3 +370,23 @@ test("refs-dump は manifest 自体のリンクからも実体側の本文を出
   const [, output] = await quiet(() => main(["refs-dump", join(dir, "alias.json")]));
   expect(output).toContain("本文を保つ。");
 });
+
+
+test("init はリンク元と実体の manifest を監視し、元の manifest を余分に複製しない", async () => {
+  const dir = work(), base = join(dir, "tpl"), out = join(dir, "out");
+  mkdirSync(base);
+  const source = join(base, "template.json"), alias = join(base, "doc.json");
+  writeDocument(source, { name: "元の名前", original: "https://docs.google.com/document/d/original", refs: "research/template.json" }, "# 本文\n保つ本文。\n");
+  mkdirSync(join(base, "research"));
+  writeFileSync(join(base, "research/template.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {} }));
+  symlinkSync(source, alias);
+  const d = compileDocument(alias, { fs: nodeFs(), applyTheme: false });
+  expect(d.readFiles).toContain(resolve(alias));
+  expect(d.readFiles).toContain(realpathSync.native(source));
+  await quiet(() => main(["init", alias, "--out", out]));
+  expect(existsSync(join(out, "template.json"))).toBe(false);
+  expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8"))).toMatchObject({ name: "<資料名>", refs: "research/template.json" });
+  expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8")).original).toBeUndefined();
+  expect(existsSync(join(out, "research/template.json"))).toBe(true);
+  expect(readFileSync(join(out, "template-body.md"), "utf8")).toContain("保つ本文。");
+});

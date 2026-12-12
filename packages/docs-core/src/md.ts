@@ -2,6 +2,7 @@
 // 本文: # ## ### は見出し、段落は空行で区切る（行は組むときにつなぐ）、「出典: 」で始まる段落は出典の行、> は引用、- と 1. は箇条書き（2 字以上下げると 2 段目）、
 // 表の直前の「表: 題 {widths: 30 80 40}」、| の表、![題](画像){width=150}、``` はコード、```mermaid は図（直前の「図: 題 {width: 120}」）、\newpage、<br>、<!-- -->。
 // 見出しのすぐ下とファイルの先頭の <!-- facts: F1 F2 --> は、その節が頼る台帳の事実（Slides のページの factIds に当たる）
+import { inlineLiteralAt } from "@kumu/core/inline";
 import { KumuError } from "@kumu/core/errors";
 import { Doc, type DocOptions } from "./doc.ts";
 
@@ -18,13 +19,54 @@ const FACTS_OPEN = /^<!--\s*facts?\b/iu;
 const FACTS_FORM = /^<!-- ?facts: +([A-Za-z0-9][A-Za-z0-9_-]*(?: +[A-Za-z0-9][A-Za-z0-9_-]*)*) ?-->$/u;
 const FACTS_HOW = "<!-- facts: F1 F2 --> を 1 行で、見出しのすぐ下（間は空行だけ）か、ファイルの先頭（最初の見出しより前の本文の節）に、1 つの節に 1 つ書く";
 
+/** コメントを除いた行のブロック種別。インライン単位と実際のブロック解析で同じ境界を使う。 */
+function blockKind(line: string, next: () => string): string {
+  const s = line.trim();
+  if (!s) return "empty";
+  if (s.startsWith("```")) return "fence";
+  if (HEADING.test(s)) return "heading";
+  if (s === "\\newpage") return "pagebreak";
+  if (s.startsWith(">")) return "quote";
+  if (MD_CAPTION.test(s) && (s.startsWith("表") || next().startsWith("|"))) return "caption";
+  if (MD_FIGURE.test(s) && next() === "```mermaid") return "figure";
+  if (s.startsWith("|")) return "table";
+  if (MD_IMAGE.test(s)) return "image";
+  if (MD_ITEM.test(line)) return "item";
+  return "paragraph";
+}
+
 type MarkdownComment = { text: string; index: number };
 
 /** コメントとコードを同じ走査で区別し、元の改行とコード内の文字を保つ。 */
 function markdownComments(body: string, file: string): { text: string; comments: MarkdownComment[] } {
   const chunks: string[] = [], comments: MarkdownComment[] = [];
-  let at = 0, fence = false, closing = false, line = "";
-  const endLine = () => { fence = !closing && line.trim().startsWith("```"); closing = false; line = ""; };
+  let at = 0, fence = false, closing = false, line = "", list = false;
+  const endLine = () => {
+    fence = !closing && line.trim().startsWith("```"); closing = false;
+    list = !!line.trim() && (MD_ITEM.test(line) || list && line.startsWith(" "));
+    line = "";
+  };
+  const inlineLimit = () => {
+    let end = body.indexOf("\n", at);
+    if (end < 0) end = body.length;
+    const current = line + body.slice(at, end), tail = body.slice(end).split("\n").slice(1);
+    const next = (from: number) => tail.slice(from).map((s) => s.trim()).find(Boolean) ?? "";
+    // フェンスの注記はインラインコードではない。注記を除いてできる区切りも同じ扱いにする。
+    if (current.replace(/<!--.*?-->/gu, "").trim().startsWith("```")) return at;
+    const kind = blockKind(current, () => next(0));
+    if (kind === "table") {
+      const pipe = /(?<!\\)\|/u.exec(body.slice(at, end));
+      return pipe ? at + pipe.index : end;
+    }
+    const item = kind === "item" || list && current.startsWith(" ");
+    if (!item && kind !== "paragraph" && kind !== "quote") return end;
+    for (let i = 0; i < tail.length; i++) {
+      const candidate = tail[i]!;
+      if (item ? !candidate.trim() || MD_ITEM.test(candidate) || !candidate.startsWith(" ") : blockKind(candidate, () => next(i + 1)) !== kind) break;
+      end += 1 + candidate.length;
+    }
+    return end;
+  };
   while (at < body.length) {
     if (fence) {
       const end = body.indexOf("\n", at), next = end < 0 ? body.length : end + 1;
@@ -32,7 +74,13 @@ function markdownComments(body: string, file: string): { text: string; comments:
       if (raw.trim().startsWith("```")) { fence = false; closing = true; }
       else { chunks.push(raw); at = next; continue; }
     }
-    if (body.startsWith("<!--", at)) {
+    const literal = body[at] === "`" || body[at] === "\\" ? inlineLiteralAt(body, at, "docs", inlineLimit()) : undefined;
+    if (literal) {
+      const raw = body.slice(at, literal.end);
+      chunks.push(raw);
+      for (const char of raw) { if (char === "\n") endLine(); else line += char; }
+      at = literal.end;
+    } else if (body.startsWith("<!--", at)) {
       const end = body.indexOf("-->", at + 4);
       if (end < 0) {
         const line = body.slice(0, at).split("\n").length;
@@ -150,16 +198,16 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
   const nextLine = (from: number) => L.slice(from).map((x) => x.trim()).find((x) => x) ?? "";
   while (i < L.length) {
     setLine(i + 1);
-    const ln = L[i]!, s = ln.trim();
+    const ln = L[i]!, s = ln.trim(), kind = blockKind(ln, () => nextLine(i + 1));
     let g: RegExpExecArray | null;
     if (cap && s && !s.startsWith("|")) {
       d.warn(`「表: ${cap[0]}」の次の行が表でない（${i + 1} 行目）`);
       cap = null;
     }
-    if (!s) {
+    if (kind === "empty") {
       flush();
       i++;
-    } else if (s.startsWith("```")) {
+    } else if (kind === "fence") {
       flush();
       let j = L.findIndex((x, k) => k > i && x.trim().startsWith("```"));
       if (j < 0) j = L.length;
@@ -169,44 +217,44 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
         fig = null;
       } else d.code(L.slice(i + 1, j).join("\n"));
       i = j + 1;
-    } else if ((g = HEADING.exec(s))) {
+    } else if (kind === "heading" && (g = HEADING.exec(s))) {
       flush();
       if (!headings++) leadEnds();
       d.para(g[2]!.trim(), (["HEADING_1", "HEADING_2", "HEADING_3"] as const)[g[1]!.length - 1]);
       bind(i + 1);
       i++;
-    } else if (s === "\\newpage") {
+    } else if (kind === "pagebreak") {
       flush();
       d.pagebreak();
       i++;
-    } else if (s.startsWith(">")) {
+    } else if (kind === "quote") {
       flush();
       const q: string[] = [];
       while (i < L.length && L[i]!.trim().startsWith(">")) q.push(L[i++]!.trim().slice(1));
       d.quote(join(q));
-    } else if ((g = MD_CAPTION.exec(s)) && (s.startsWith("表") || nextLine(i + 1).startsWith("|"))) { // 次が表でない「Table: …」は本文の行（英語の文頭にもなる）
+    } else if (kind === "caption" && (g = MD_CAPTION.exec(s))) {
       flush();
       const [caption, widths] = dimensions(g[1]!, true);
       cap = [caption || null, widths];
       i++;
-    } else if ((g = MD_FIGURE.exec(s)) && nextLine(i + 1) === "```mermaid") { // 次が図でない「図: …」は本文の行
+    } else if (kind === "figure" && (g = MD_FIGURE.exec(s))) {
       flush();
       const [caption, widths] = dimensions(g[1]!);
       fig = [caption || null, widths?.[0] ?? null];
       i++;
-    } else if (s.startsWith("|")) {
+    } else if (kind === "table") {
       flush();
       const rows: string[][] = [];
       for (; i < L.length && L[i]!.trim().startsWith("|"); i++) if (!MD_SEP.test(L[i]!.trim())) rows.push(cells(L[i]!));
       d.table(rows, ...(cap ?? [null, null]));
       cap = null;
-    } else if ((g = MD_IMAGE.exec(s))) {
+    } else if (kind === "image" && (g = MD_IMAGE.exec(s))) {
       flush();
       const [rest, widths] = dimensions(g[3]!);
       if (rest) throw new KumuError("画像の後ろには {width=数値} だけを書ける");
       d.image(g[2]!, g[1] || null, widths?.[0] ?? 120);
       i++;
-    } else if ((g = MD_ITEM.exec(ln))) {
+    } else if (kind === "item" && (g = MD_ITEM.exec(ln))) {
       flush();
       const items: string[] = [], numbered = /\d/.test(g[2]![0]!);
       for (; i < L.length && L[i]!.trim(); i++) {

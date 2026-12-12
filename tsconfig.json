@@ -15,5 +15,5 @@
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/tools", "tools"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/tools", "tools", "omnigent"]
 }

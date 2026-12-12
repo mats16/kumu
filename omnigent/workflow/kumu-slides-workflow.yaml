@@ -1,0 +1,258 @@
+# Omnigent の保存 workflow（POST /v1/workflows の body）を YAML で持つ。
+# JSON にする・登録する: bun omnigent/client.ts workflow omnigent/workflow/kumu-slides-workflow.yaml [--server <URL>]
+name: kumu-slides-workflow
+description: |-
+  Make a slide deck with kumu from a request to delivery: gather sources into a ledger, agree the brief with the user, write the outline, review it with fresh eyes, build three representative pages for long decks, write the remaining pages, check the whole deck, run review rounds with fresh eyes, then deliver as HTML or Google Slides. The steps keep this order so a run cannot skip the agreement, the reviews or the checks.
+
+  Required: the request (what the deck is about) and the materials or sources it may use. Asked at the brief step: the material type, the audience, the audience's question, what the audience can do after reading, the theme, and the copyright notice unless kumu's config or the theme sets it.
+
+  Optional: the material folder (default: a new `<content>_<yyyymm>/` in the workspace), the page count, the language (default Japanese), a composer, and a Drive folder and deck name for Google Slides. Publishing writes to Google Drive and runs only when the request asks for Google Slides; that request is its authorization.
+
+  Needs the kumu CLI (`kumu --version`) and the kumu-slides and kumu-refs skills (`kumu skills`). For a change to a deck already delivered, edit its JSON with kumu-slides instead of running this workflow.
+steps:
+  - id: setup
+    name: Set up the material folder
+    goal: |-
+      **Inputs:** the run's request and the current workspace.
+
+      **What it does:**
+      - Picks the material folder and reads what it already holds.
+      - Saves the request word for word, so reviewers read the request and not this conversation.
+      - Checks that kumu runs and which copyright, company, composer and theme settings apply.
+
+      **Outputs:** the folder with `request.md`, and the settings noted at the top of `outline.md`.
+
+      **Details:**
+      - Folder: the one the request names, else a new `<content>_<yyyymm>/` in lowercase English. If it exists, read `request.md`, `outline.md`, `refs.json`, `deck.json` and `agents/` first and resume from them.
+      - Layout: `request.md`; `outline.md` (brief, page plan, Conventions, questions for the user); `refs.json` (the kumu-refs ledger); `deck.json` and one file per page `pNN.json`; `agents/` (nested agents' briefs and findings); `render/` (local images).
+      - Create new, exclusive `agents/<run-id>/` and `render/<run-id>/` directories with the same unique run ID; retry with another ID if either exists. Record their exact paths in `outline.md` and pass them to every nested agent. In every step below, `agents/`, `render/` and their subpaths mean these run-specific directories, never the shared parent directories. Keep all temporary files inside them, including outputs from commands in linked references; replace those examples' temporary output paths with paths inside this run's scratch directories. Do not overwrite or delete earlier runs' files. These must be real directories inside the material folder, not symlinks.
+      - `kumu --version`; if missing, install as kumu-slides `references/install.md` says. `kumu doctor --brief` checks fonts and, when publishing, Google auth.
+      - Copyright comes from `--copyright`, `KUMU_COPYRIGHT`, kumu's config.json or the theme. Never guess it; if none is set, the brief step asks for it.
+      - Pass the same `--copyright`, `--company` and `--composer` to every compiling command of the run, or set them in kumu's config.json.
+  - id: gather
+    name: Gather sources into the ledger
+    depends_on: [setup]
+    goal: |-
+      **Inputs:** the materials the request names (files, URLs, meeting notes, earlier decks) and the sources found while reading them.
+
+      **What it does:**
+      - Reads earlier materials and sources on the same topic, so nothing is researched twice and the wording matches earlier messages.
+      - Records every source read and every claim the deck may make in `refs.json`, with quotes.
+      - Hands heavy reading (long transcripts, broad searches) to nested agents, each with its own ledger file, then merges them.
+
+      **Outputs:** `refs.json` that `kumu lint refs.json` passes without errors.
+
+      **Details:**
+      - Ledger rules: the kumu-refs skill. Write `title`, `location` and `checkedAt` while the source is open; write the whole claim with its conditions and qualifiers.
+      - Sources used before: `kumu refs-search` (kumu-refs).
+      - Parallel readers: give each its own file and an ID prefix before it starts (`A-S1`, `B-S1`), then `kumu refs-merge a.json b.json --out refs.json`. Readers return the points with their fact IDs, not the raw text.
+      - Only words, numbers and names found in the sources may reach the pages.
+  - id: brief
+    name: Agree the brief with the user
+    depends_on: [gather]
+    goal: |-
+      **Inputs:** `request.md`, `refs.json`, and the themes kumu can use.
+
+      **What it does:**
+      - Proposes the four answers: the material type, the audience, the audience's question, and what the audience can do after reading.
+      - Proposes the theme, the language and the page count, and asks for the copyright notice if none is set.
+      - Asks the user to confirm or correct them. This is the workflow's planned human gate: a wrong audience or question makes every later step redo its work.
+
+      **Outputs:** the confirmed brief at the top of `outline.md`.
+
+      **Details:**
+      - Ask once with `sys_workflow_request_input`, every item in one call with your proposal as the recommendation. Ask even when the request seems to answer them.
+      - Unattended run: go on only if the request itself states all four answers and the copyright is set; record them as given. Otherwise write `failed` naming what is missing.
+      - Theme: a built-in (`blue`, `navy`, `white`) or the request's theme file (kumu-slides `references/themes.md`), chosen by the audience and any brand requirement. Write "Theme: <name> (<why>)" in the brief.
+      - Language: the request's, else Japanese. Headings, body, notes and the deck name follow it.
+      - If the user wants to review the outline themselves, write that in the brief; the outline review then asks them too.
+  - id: outline
+    name: Write the outline
+    depends_on: [brief]
+    goal: |-
+      **Inputs:** the brief in `outline.md`, and `refs.json`.
+
+      **What it does:**
+      - Writes one row per page: the heading as a sentence stating the page's conclusion, the page's form (parallel, contrast, progression, structure, number…), and the fact IDs it states.
+      - Adds a fact to `refs.json` for every number, name or claim a page will state.
+      - Reads only the headings in order to check that the story holds.
+
+      **Outputs:** `outline.md` with the page plan; `refs.json` without lint errors.
+
+      **Details:**
+      - Page order: kumu-slides "1. Decide the order of pages" (cover first, dividers past 12 pages, spotlights).
+      - Choose each page's form from what it says, not from a past deck. Mark the 2-3 pages that ask for a decision or conclude with a number as `assertive`.
+      - The fact IDs of a row become that page's `factIds`.
+      - `kumu lint refs.json`: 0 errors.
+      - Write every decision and rejected idea into `outline.md` now: reviewers and nested agents read only files.
+  - id: outline-review
+    name: Review the outline with fresh eyes
+    depends_on: [outline]
+    goal: |-
+      **Inputs:** `request.md`, `outline.md`, `refs.json`.
+
+      **What it does:**
+      - A nested agent that has not seen this conversation checks whether the outline answers the request, and lists only gaps and omissions.
+      - You verify each finding and fix the outline. Findings that change the audience, the question or a claim go to the questions for the user.
+
+      **Outputs:** `agents/outline_review.md`, and the outline with the fixes.
+
+      **Details:**
+      - Start it with `sys_session_create` (`placement: "same_host"`, your model; see the workflow skill). Brief it with paths only; never pass the conversation or raw sources, which pull it toward the maker's view. If no nested agent can start, use a sub-agent with a fresh context; do not review it yourself.
+      - Its task: do the audience, the question and what the audience can do match the request; what the request asks that the outline lacks, and what the outline adds unasked; does the story hold reading only the headings in order. It writes `agents/outline_review.md` and replies with the count and the path.
+      - Complete this review and any user approval before starting `rep-pages`.
+      - If the brief says the user reviews the outline, also ask them here with `sys_workflow_request_input`.
+  - id: sources-1
+    name: Check the facts against their sources (first pass)
+    depends_on: [outline]
+    goal: |-
+      **Inputs:** `refs.json` and the sources it names.
+
+      **What it does:**
+      - A nested agent opens every source and checks each fact's subject, number, conditions and qualifiers against it.
+      - Records verification results and proposed corrections for `deliver` to apply after all parallel work finishes. Include each fact ID, the exact fact text checked, source evidence and check time, and any affected pages or questions. Snapshot the checked `claim`, `category`, full `basis` and every referenced source record, including its location and `checkedAt`.
+
+      **Outputs:** `agents/sources_1.md` only; no canonical files are changed.
+
+      **Details:**
+      - Verification rules: kumu-refs "Verify facts". `kumu refs-dump refs.json` gives the checker one list.
+      - This step and its nested checker must not edit `refs.json`, page JSON, `deck.json` or `outline.md`; write findings and questions only to `agents/sources_1.md`.
+      - Authoring can continue while this read-only pass runs. Delivery reconciles the report with the current files, applies safe corrections, and visually checks the final corrected pages. A fix that breaks a page's heading or point stays unapplied and becomes a question there.
+  - id: rep-pages
+    name: Build three representative pages
+    depends_on: [outline-review]
+    goal: |-
+      **Inputs:** `outline.md`, `refs.json`.
+
+      **What it does:**
+      - Only for decks over 20 pages. For 20 or fewer, write `done` saying it was skipped; `pages` writes the whole deck.
+      - Writes three body pages of different forms (a diagram, a table, the page with the most text); not the cover or dividers.
+      - Has a nested agent review them for defects that would repeat on every page using the same frame or component.
+      - Turns fixes by form and in writing into the Conventions section of `outline.md`, and applies them to the three pages.
+
+      **Outputs:** three page files that pass lint, `agents/review_rep.md`, and the Conventions section.
+
+      **Details:**
+      - Write as kumu-slides "2. Write the JSON" says (`references/components.md`, `kumu schema --brief`). List only the three in `pages` of `deck.json`.
+      - `kumu lint deck.json`: 0 errors. Then `kumu render deck.json --out render` and look at the three images yourself before the reviewer starts.
+      - Conventions: one rule per line, under "Deck-wide" (heading, lead and source line, the deck's text sizes, colors, how a component looks, names) or "Per form" (each line starts with the form, such as "Table:"). Which form a page uses stays in the page plan.
+      - Do not rebuild or review the three pages again; the whole-deck check covers them. While the reviewer runs, write the remaining pages.
+  - id: pages
+    name: Write the remaining pages
+    depends_on: [rep-pages, outline-review]
+    goal: |-
+      **Inputs:** `outline.md` with its Conventions, the representative pages, `refs.json`.
+
+      **What it does:**
+      - Writes every remaining page, copying only the frame of the representative pages and choosing each page's form from what it says.
+      - For decks over 30 pages, may split the pages among nested agents by chapter, giving pages of the same form to the same writer.
+      - Lists every page in `deck.json` in outline order.
+
+      **Outputs:** every page in `deck.json`, and `kumu lint deck.json` without errors.
+
+      **Details:**
+      - Before splitting, write in `outline.md` every phrasing that must match across writers (names, the first use of an abbreviation, the one-line explanation of a shared term). Each writer lints only its pages (`--pages`) and returns its questions; you list the pages.
+      - A number on a page without a fact (`ref/no-facts`): add the fact with its source first, or use the ledger's value.
+      - Proposals that change claims, numbers or order, or add, remove or split pages, go to the questions; keep the page as the outline says. Split a page only when nothing else makes it fit, and ask about it too.
+  - id: build
+    name: Apply the conventions and render the whole deck
+    depends_on: [pages]
+    goal: |-
+      **Inputs:** the full `deck.json` and the Conventions in `outline.md`.
+
+      **What it does:**
+      - Applies every Conventions line to every page, searching the page files for each component and term.
+      - Brings lint to 0 errors and looks at each warn.
+      - Renders every page.
+
+      **Outputs:** lint without errors, each warn fixed or kept with its reason in `suppress`, and current images of every page in `render/`.
+
+      **Details:**
+      - `kumu lint deck.json` (add `--external` for customer-facing decks). What each rule means: kumu-slides `references/lint.md`.
+      - `kumu render deck.json --out render --changed`.
+      - Fixes made to the representative pages' components (such as sizing a card from its content) apply to the same components on the other pages too.
+  - id: review
+    name: Review rounds with fresh eyes
+    depends_on: [build]
+    goal: |-
+      **Inputs:** `request.md`, `outline.md`, `refs.json`, the page files and the images in `render/`.
+
+      **What it does:**
+      - Each round, a new nested agent without this conversation looks at every page and lists defects across pages and within them.
+      - While it looks, you make your own whole-deck pass: drift in the size and position of same-form components, density, color.
+      - You verify each finding, fix what may be fixed, and send what changes a claim, a number or the order to the questions.
+      - A new round only when the fixed pages' images cannot confirm the fixes; at most 3 rounds.
+
+      **Outputs:** `agents/review_<round>.md` per round, the fixes applied, and a findings table (round, page, finding, fixed or asked).
+
+      **Details:**
+      - Reviewer brief: open `request.md`, `outline.md`, the output of `kumu refs-dump deck.json`, every image in `render/` one at a time, and kumu-slides `references/design-principles.md` and `references/visual-review.md`. Compare numbers on the pages with the ledger's text, not with the images. List defects with the page and the evidence; do not score. Write `agents/review_<round>.md`; reply with the counts and the path.
+      - Your pass: kumu-slides `references/visual-review.md`, whole-deck checklist. Differences made on purpose for emphasis stay.
+      - Do not change `render/` while a reviewer looks; put your own fixes in with that round's.
+      - After fixing: `kumu lint deck.json` 0 errors, `kumu render deck.json --out render --changed`, and open every rendered page. If a round's fixes add defects, revert them.
+  - id: sources-2
+    name: Check the facts against their sources (second pass)
+    depends_on: [build]
+    goal: |-
+      **Inputs:** `refs.json`, the pages, and the sources.
+
+      **What it does:**
+      - Checks every unverified fact and any fact whose current claim, category, basis or referenced source records differ from the first report, if available, the same way as `sources-1`. Do not wait for that report or assume the first pass has updated `refs.json`.
+      - Starts together with the first review round; delivery waits for both source passes and the review, then visually checks the final corrected pages.
+
+      **Outputs:** `agents/sources_2.md` only; no canonical files are changed.
+
+      **Details:**
+      - Include the facts `kumu lint refs.json` reports as `ref/unverified-fact` as well as changed claims identified above. `kumu refs-dump deck.json` shows each page next to its facts.
+      - This step and its nested checker must not edit `refs.json`, page JSON, `deck.json` or `outline.md`; write findings and questions only to `agents/sources_2.md`.
+      - Record fact IDs, exact checked text, source evidence and check times as in the first report. Snapshot the checked `claim`, `category`, full `basis` and every referenced source record, including its location and `checkedAt`. The two passes may overlap; `deliver` reconciles their findings, including duplicates or conflicts.
+  - id: deliver
+    name: Deliver the deck
+    depends_on: [review, sources-1, sources-2]
+    goal: |-
+      **Inputs:** the reviewed deck, `refs.json`, `agents/sources_1.md`, `agents/sources_2.md`, and, if the request asks for Google Slides, its Drive folder and deck name.
+
+      **What it does:**
+      - Runs the final checks on the current files.
+      - Without a Google Slides request, writes a self-contained HTML file as the deliverable.
+      - With one, publishes to Google Slides and checks the pages Google draws.
+
+      **Outputs:** the deliverable's path or Google Slides URL, and lint without errors.
+
+      **Details:**
+      - After both source passes and review have finished, read `agents/sources_1.md` and `agents/sources_2.md` and apply all remaining corrections before the final deck lint below. This step is the sole writer applying source findings to the current `refs.json`, page JSON and questions in `outline.md`.
+      - Reconcile both reports by fact ID against the current fact text and every page that uses it; never restore an older file or overwrite intervening review fixes. Deduplicate matching findings only when their checked snapshots also match. Compare each report's checked `claim`, `category`, full `basis` and every referenced source record against the current ledger; matching IDs and wording alone are insufficient. If any checked field or source record has changed, a snapshot is missing, or reports conflict, reopen every current basis source and verify the current claim before editing or setting `verifiedAt`. Set `verifiedAt` only for the exact current claim, category and evidence confirmed by that verification; keep unsupported claims off customer-facing pages and record unresolved questions in `outline.md`.
+      - After any delivery correction or stale-source refresh changes a claim, category, basis or referenced source record, delete the affected facts' `verifiedAt` and reverify their current content against every current basis source before setting it again. This also applies to later visual or Google fixes; never reuse an older report's verification date for changed evidence.
+      - `kumu lint refs.json`: reread sources reported `ref/stale-source` and fix what changed. Take facts that stay unverified off the pages, or list them as questions.
+      - `kumu lint deck.json` (`--external` when customer-facing): 0 errors.
+      - Then rerender every page with `kumu render deck.json --out render`, and open every current page image using kumu-slides `references/visual-review.md`. This final visual check covers source corrections and changes made by the checks above, not just the earlier review images. After any later page JSON edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image. This includes fixes found during visual inspection or by Google lint or compare. Complete this cycle before HTML export or Google publishing; after rebuilding Google Slides, repeat its lint and compare checks too.
+      - HTML: `kumu html deck.json --out view`.
+      - Google Slides: kumu-slides `references/google-slides.md`. Write a journal note before writing to Drive. New deck: `kumu new <folder> <YYYYMMDD_name> deck.json`; an existing one: `kumu plan`, then `kumu build` to the same URL. Then `kumu lint deck.json --presentation <deck>` and `kumu compare deck.json --presentation <deck> --out render/compare`. If fetching thumbnails separately, use `kumu thumbnails <deck> --out render/google`. These output paths are inside this run's recorded render directory, replacing the guide's `cmp` and `google` examples. Fix the JSON, never the Google deck.
+  - id: cleanup
+    name: Clean up working files
+    depends_on: [deliver]
+    goal: |-
+      **Inputs:** the material folder.
+
+      **What it does:**
+      - Once no nested agent runs, deletes only the two run-specific scratch directories recorded by setup, after confirming that their exact paths and ownership still match this run. Never deletes the shared `agents/` or `render/` parents, earlier runs' directories, or files outside these two scratch directories; if ownership is uncertain, leave them and report it.
+      - Keeps `request.md`, `outline.md`, `refs.json`, `deck.json` and the page files: the deck cannot be rebuilt without them.
+      - Confirms that every source used is in `refs.json`.
+
+      **Outputs:** this run's scratch files removed, with the deliverable, rebuild inputs and all pre-existing files preserved.
+  - id: report
+    name: Report to the user
+    depends_on: [cleanup]
+    goal: |-
+      **Inputs:** the journal, `outline.md` and the findings table.
+
+      **What it does:**
+      - Reports everything in one message, leading with what the user must decide.
+
+      **Outputs:** the final reply with:
+      - the questions for the user collected by every step (what changes a claim, number or order; pages added, removed or split; findings the rules do not decide);
+      - the deliverable's path or URL;
+      - the review findings table and the count per round;
+      - for long decks, the representative pages chosen and the Conventions they produced, in up to 3 lines;
+      - what the source checks changed, and the facts still unconfirmed;
+      - the lint warns kept and why.

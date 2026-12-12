@@ -15,6 +15,7 @@ Create office documents declaratively (slides and docs). It compiles declarative
 - `packages/docs-core` (`@kumu/docs-core`, private): browser-safe `doc.json` + Markdown → `DocumentIR` (`compile-document.ts`, `schema.ts`, `md.ts`, `doc.ts`), themes, offline structure/template/layout lint, image dimensions and `paginateDocument` → resolved `SceneDeck`. No `node:` imports; inject `VirtualFS` and `renderDiagram`. See packages/docs-core/README.md.
 - `packages/docs-google` (`@kumu/docs-google`, private): `DocumentIR` → Google Docs (`write.ts`, `google.ts`), Google lint and checks (`google-lint.ts`, `check.ts`), export and the Mermaid CLI adapter. Must not import slides-render. Expected values: `fixtures/docs/expected/`. See packages/docs-google/README.md.
 - The npm package `@mats16/kumu` bundles these (`.` from `packages/cli/src/index.ts`, `./compile` from slides-core, `./viewer` from slides-render, `./canvas` from canvas-core) with `tools/build_npm.ts`.
+- `omnigent/` (experimental, not part of kumu): Omnigent saved workflows kept as YAML in `omnigent/workflow/` (the `POST /v1/workflows` body). `kumu-slides-workflow.yaml` fixes the order of making a deck (sources, brief gate, outline, fresh-eyes reviews, pages, whole-deck check, delivery); its steps point at the skills for usage instead of repeating it. `omnigent/client.ts` is a small Omnigent API client: `workflow <yaml>` checks a workflow against Omnigent's limits, prints the JSON, and with `--server` creates or updates it by name.
 - `fixtures/python/`: a deck the old Python implementation built (`local.json`, `meta.json`). Frozen input for the lint and render samples; never rewrite it.
 - `fixtures/slides/`: expected output per theme (resolved form, phrases, masters, requests, `local.json`, meta), specimen pages, page hashes, schema. `fixtures/spec/`, `fixtures/lint/expected/`, `fixtures/template/`, `fixtures/docs/expected/` and `fixtures/text.json` are expected values too.
 - `fixtures/corpus/`: generated specimens for differential testing of line breaks against Google (`packages/slides-google/tools/gen_corpus.ts`; Google images in `fixtures/compare/corpus/`). A holdout: never use it to choose values (docs/compare.md).
@@ -36,6 +37,7 @@ bun tools/gen_web.ts                            # rerun after editing renderer.t
 bun packages/slides-google/tools/gen_skill_gallery.ts   # rerun after editing skills/kumu-slides/examples/gallery or the local rendering
 bun packages/slides-render/tools/gen_fonts.ts   # rerun after adding a font to TEXT or MONO (the fonts a theme's font and mono accept)
 bun packages/cli/tools/gen_skills.ts            # rerun after editing files under skills/ (rebuilds packages/cli/assets/skills.bundle)
+OMNIGENT_TOKEN=<token> bun omnigent/client.ts workflow omnigent/workflow/kumu-slides-workflow.yaml --server <Omnigent URL>   # save the workflow to Omnigent (without --server: print the JSON)
 ```
 
 Before handing off a change, `bun test` and `bunx tsc --noEmit -p .` must pass. Also run `bun run test:node` when touching the public entry or packaging. Releases follow [docs/release.md](docs/release.md).

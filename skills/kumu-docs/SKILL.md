@@ -104,16 +104,18 @@ Offline `lint` does not start Mermaid CLI. A missing cached diagram produces a w
 
 With `refs` in doc.json, build only after `kumu lint doc.json` reports no `ref/*` findings, or after telling the user which ones stay and why.
 
-This creates files in Drive and rewrites documents. Ask the following and wait for answers before running anything: the Drive folder (URL or ID), the document name (`YYYYMMDD_name`; it stops if the name does not start with a date), and the copyright notice. When rebuilding an existing document, confirm which document will be rewritten.
+This creates files in Drive and rewrites documents. Ask the following and wait for answers before running anything: the Drive folder (URL or ID), the document name (`YYYYMMDD_name`; it stops if the name does not start with a date), and the copyright notice. When rebuilding an existing document, confirm which document will be rewritten: the one in doc.json's `publish.google.fileId`.
 
 Before `new`, set the manifest `name` to the approved Drive title, preserving any confidentiality suffix after `｜` (for example, `name: 20261204_データ基盤の見直し｜Internal Only` for the Drive title `20261204_データ基盤の見直し`). `check` applies the local manifest (source comparisons, template settings, and `suppress`) only when the Drive title contains the part of `name` before `｜`.
 
 ```sh
 kumu new <Drive folder> 20261204_データ基盤の見直し doc.json --copyright "…"   # first build. Prints {"documentId", "url", …}
-kumu build <document URL or ID> doc.json --copyright "…"                        # rebuild after edits (the URL does not change)
+kumu build doc.json --copyright "…"                                             # rebuild after edits (the URL does not change)
 ```
 
 - Give the `url` from the output of `new` to the user right away.
+- `new` and `build` take a doc.json whose filename ends in `.json` (case-insensitive).
+- `new` writes the created document's ID into doc.json as `"publish": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline), and `build` reads it from there. If writing fails, the document is kept and a warning shows the value to add by hand. `new` stops before creating anything if `publish.google` is already set. `kumu init` does not copy `publish`; a folder copied by hand keeps it, so remove `publish.google` from the copy before `new`, or its `build` rewrites the original document.
 - If `new` fails, the document it created is moved to the trash before it stops.
 - Images: a path from the folder of the Markdown file, a folder passed with `--assets <folder>` (repeatable), or a URL. Local images are uploaded through temporary files in Drive, which are deleted after the build.
 - Pass the same options to every `new`, `build` and `check`: `--copyright`, `--theme-file`, `--default-theme`, `--assets`, `--logo` (the logo on the cover), `--lang` (language of figure and table titles, default `ja`).

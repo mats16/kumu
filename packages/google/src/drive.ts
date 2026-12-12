@@ -5,8 +5,6 @@ import { readFileSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
 import { DRIVE, GSLIDES, PPTX, SLIDES, UPLOAD, type GoogleClient } from "./request.ts";
 
-/** Google Slides・Docs の URL か ID。 */
-export const fileId = (s: string): string => /\/d\/([\w-]+)/.exec(s)?.[1] ?? s;
 /** Drive のフォルダの URL か ID。 */
 export const folderId = (s: string): string => /\/folders\/([\w-]+)/.exec(s)?.[1] ?? s;
 

@@ -70,7 +70,7 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 ```sh
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # check the JSON and the layout
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp … (800×450)
-kumu build <Google Slides URL> deck.json --copyright "© 2026 Example, Inc."   # build only the pages that changed
+kumu build deck.json --copyright "© 2026 Example, Inc."             # build only the pages that changed (the deck kumu new wrote into deck.json)
 kumu lint doc.json                                                   # check document structure, templates and layout
 kumu schema --brief                                                   # quick reference for the JSON (slides/v1)
 ```

@@ -31,7 +31,11 @@ test.each([
   [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
   [["ref-search", "unity"], "知らないコマンド: ref-search（refs-search のことなら、そう書く）"],
   [["refs-search", "unity"], "refs-search の引数が足りない:\n    refs-search <語> <フォルダ|台帳>…"],
-  [["build", "pid"], "build の引数が足りない:\n    build <デッキ> <deck.json>"],
+  [["build"], "build の引数が足りない:\n    build <deck.json>"],
+  [["build", "pid"], "kumu build は Google の ID・URL を引数で受けない。deck.json に \"publish\": {\"google\": {\"fileId\": \"pid\"}} と書いて"],
+  [["plan", "https://docs.google.com/presentation/d/1AbC-_x/edit", "my.json"], "my.json に \"publish\": {\"google\": {\"fileId\": \"1AbC-_x\"}} と書いて、kumu plan my.json で組む"],
+  [["build", "deck.json", "p1.json"], "組むページは --pages <番号>,… で選ぶ（番号は kumu pages deck.json）"],
+  [["plan", "deck.json", "--force"], "plan では使えない"],
   [["new", "folder", "deck"], "new の引数が足りない"],
   [["inspect", "pid"], "inspect は書き出すフォルダを --out <フォルダ> で渡す（例: --out src"],
   [["template", "navy"], "知らないコマンド: template"],
@@ -67,7 +71,7 @@ test("頭に 旧 doc.md .md は、文書として組まずに止める", async (
   try {
     const md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 文書\n---\n本文\n");
-    await expect(main(["build", "pid", md])).rejects.toThrow("旧 doc.md");
+    await expect(main(["build", md])).rejects.toThrow("旧 doc.md");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -90,7 +94,7 @@ test("文書のコマンドは KUMU_COMPOSER を読まない（壊れたパス�
   try {
     const md = join(dir, "doc.json");
     writeFileSync(md, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"文書",body:[]}));
-    await expect(main(["build", "pid", md])).rejects.toThrow("body");
+    await expect(main(["build", md])).rejects.toThrow("body");
   } finally {
     delete process.env.KUMU_COMPOSER;
     rmSync(dir, { recursive: true, force: true });

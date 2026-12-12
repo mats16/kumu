@@ -31,7 +31,7 @@ This creates files in Drive and rewrites decks. Ask the following and wait for a
 - The copyright notice (`--copyright`) and the company name shown at the bottom left of the cover (`--company`; omit if none)
 - The theme to use (`theme`, `theme_name`, or `theme_file` in deck.json; a custom theme file if the user has one)
 
-When updating an existing deck with `build`, also confirm which deck will be rewritten.
+When updating an existing deck with `build`, also confirm which deck will be rewritten: the deck in deck.json's `publish.google.fileId`, whose `title` and `url` `plan` prints.
 
 Keep the copyright and company values used for local review throughout publishing and rebuilding. For a company-branded cover, set `export KUMU_COMPANY="<company name>"` in the shell used for every command below, or repeat `--company "<company name>"` on each compiling command. The company name is not recovered from the existing deck when the option is omitted.
 
@@ -59,7 +59,7 @@ If Drive returns 403, pass a quota project (`GOOGLE_CLOUD_QUOTA_PROJECT=<project
 
 A deck can select a bundled theme with `"theme_file": "./theme.json"`, carry an inline theme object, or look up a shared theme name with `--theme-dir <folder>` / `KUMU_THEME_DIR`. Only named shared themes need the same search folders on every compiling command. External theme images resolve from the theme file; inline theme images resolve from deck.json. See [themes.md](themes.md) for the forms and path rules. To make a theme that looks like an existing company deck, follow [theme-from-deck.md](theme-from-deck.md).
 
-To switch an existing deck's theme, edit the chosen theme key in deck.json (remove the old key when changing forms), run `plan`, then `build` without page-file arguments. Its presentation URL stays the same; the master colors, fonts and theme mark are synchronized, and affected pages rebuild. If deck.json omits all three theme keys, the existing presentation's marked name is used. When a named theme has no local definition, commands reconstruct its saved values from Google; local images or `code.src` in that saved theme still need the original definition.
+To switch an existing deck's theme, edit the chosen theme key in deck.json (remove the old key when changing forms), run `plan`, then `build` without `--pages`. Its presentation URL stays the same; the master colors, fonts and theme mark are synchronized, and affected pages rebuild. If deck.json omits all three theme keys, the existing presentation's marked name is used. When a named theme has no local definition, commands reconstruct its saved values from Google; local images or `code.src` in that saved theme still need the original definition.
 
 If the theme lists several cover or divider patterns (`cover`, `divider`), pick one with the page's `variant` (from 1, in the order the theme lists them).
 
@@ -72,35 +72,42 @@ kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyrig
 - Local images are uploaded through temporary files in Drive, which are deleted when the build finishes.
 - If the build fails, the deck it created is moved to the trash before it stops.
 - Make the URL (`https://docs.google.com/presentation/d/<ID>/edit`) from `presentationId` in the output and give it to the user.
+- `new` writes the created deck's ID into the root deck.json as `"publish": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline). `plan` and `build` read the deck from there, so the URL is not passed again. If writing fails, the deck is kept and a warning shows the value to add by hand.
+- `new` stops before creating anything if `publish.google` is already set; `build` that deck instead, or remove `publish.google` to publish a separate deck. A deck folder copied by hand keeps the `fileId`, so its `build` rewrites the original deck: remove `publish.google` from the copy before `new`.
+- `new`, `plan` and `build` take a deck.json (`kind: deck`); its filename must end in `.json` (case-insensitive). A single page file goes into a deck.json's `pages` first. Only the root deck.json's `publish` is read; a nested deck's `publish` is for building that deck on its own.
 
 ## Rebuilding after changes (plan, build)
 
 ```sh
-kumu plan <deck> deck.json --copyright "…"     # writes nothing; shows what would be rebuilt
-kumu build <deck> deck.json --copyright "…"    # apply the reviewed full-deck plan
+kumu plan deck.json --copyright "…"     # writes nothing; shows what would be rebuilt
+kumu build deck.json --copyright "…"    # apply the reviewed full-deck plan
 
-kumu plan <deck> deck.json 03-numbers.json --copyright "…"   # preview this targeted build
-kumu build <deck> deck.json 03-numbers.json --copyright "…"  # apply the same selection
+kumu pages deck.json --brief                         # page numbers
+kumu plan deck.json --pages 3 --copyright "…"        # preview this targeted build
+kumu build deck.json --pages 3 --copyright "…"       # apply the same selection
 ```
 
+- `plan` and `build` print the `title` and `url` of the deck they rewrite (from `publish.google.fileId`). Check that it is the intended deck before `build`.
+- `--pages` takes page numbers, the same numbers as `kumu pages`, `lint` and `render` (nested decks expanded). With `--pages`, the output's `selected` lists each selected page's number, `file` and `title`, as `kumu pages` shows them. Numbers point to a different page once deck.json's pages are reordered, added or removed; after any change to deck.json, run `plan` again before `build`.
+
 - In the `plan` output, `rebuild` lists pages to rebuild, `kept` is the number of pages left as they are, `remove` the number of pages to delete, and `notes` the pages whose notes change. If `screen` lists reasons (edited on screen, unresolved comments), `build` will stop (see "When it stops").
-- `composer: {from, to}` means the composer would change. Google records only its name in `kumu_slide_composer`. A switch requires a full-deck `build --force` with no page-file arguments; follow [Forced rebuilds](#forced-rebuilds) before writing. Editing a module under the same name instead rebuilds affected pages through their changed hashes.
+- `composer: {from, to}` means the composer would change. Google records only its name in `kumu_slide_composer`. A switch requires a full-deck `build --force` with no `--pages`; follow [Forced rebuilds](#forced-rebuilds) before writing. Editing a module under the same name instead rebuilds affected pages through their changed hashes.
 - Before an ordinary `build` without `--force`, run `plan` with the same page arguments and compilation settings. Check both `rebuild` and `remove`; if either exceeds the intended scope, tell the user and resolve it before writing.
-- Replacing a page can also rebuild other pages that link to it, including unselected pages and chains of linking pages, because those links need the replacement page's ID. The filenames passed to a targeted build are not an exact limit on the pages replaced.
-- Selecting a base page or element file also selects spotlight pages that repeat that file (including paths through symlinks), even when the base itself is not listed in the deck. A different file with the same name stays unselected. An element file can be selected only when it is a spotlight base in the deck. Selecting a spotlight file alone does not select its base or sibling spotlights.
+- Replacing a page can also rebuild other pages that link to it, including unselected pages and chains of linking pages, because those links need the replacement page's ID. The pages passed with `--pages` are not an exact limit on the pages replaced.
+- Selecting a page also selects the spotlight pages whose `base` is that page's file (compared by the real file, so paths through symlinks count). They appear in `selected` with `spotlightOf: <the base page's number>`. A different file with the same name stays unselected. A spotlight whose base is not a page of the deck (an element file, or a page not listed) is selected by its own number. Selecting a spotlight page alone does not select its base or sibling spotlights.
 - For an ordinary build, only pages actually kept by the plan retain their IDs. Rebuilt pages get replacement IDs and their speaker notes come from the JSON. Changing only `authorNotes` does not itself rebuild a page.
 
 ## Forced rebuilds
 
-With an unchanged composer, `plan` previews an ordinary build, even if passed `--force`. It does not establish which slides a forced build will retain, replace or delete. For consent, treat `build --force` as an operation on the entire presentation, even when page files are passed.
+`--force` is accepted only by `build`, not `plan`. With an unchanged composer, `plan` previews an ordinary build. It does not establish which slides a forced build will retain, replace or delete. For consent, treat `build --force` as an operation on the entire presentation, even with `--pages`.
 
-When switching composers, `plan` previews the required full rebuild. The corresponding `build` still requires `--force`, without page-file arguments. If a composer switch fails halfway, Google retains `!<new name>` as an incomplete-build marker and subsequent builds stop until a full `--force` build completes. Keep the intended composer selected during recovery; do not retry with the default by accident.
+When switching composers, `plan` previews the required full rebuild. The corresponding `build` still requires `--force`, without `--pages`. If a composer switch fails halfway, Google retains `!<new name>` as an incomplete-build marker and subsequent builds stop until a full `--force` build completes. Keep the intended composer selected during recovery; do not retry with the default by accident.
 
 Before asking for consent:
 
-1. Inspect the complete existing deck and current JSON, including full comment threads. Show the target URL, source deck and proposed command, and an inventory of existing slides by title and position or ID. Explicitly name slides that will be deleted because they have no matching source, including Google-editor additions and pages removed from `deck.json`, even outside the file selection. Preserve any needed content in the JSON or a separate deck first. If a slide's mapping is uncertain, disclose that it may be deleted; do not promise to retain it.
+1. Inspect the complete existing deck and current JSON, including full comment threads. Show the target URL, source deck and proposed command, and an inventory of existing slides by title and position or ID. Explicitly name slides that will be deleted because they have no matching source, including Google-editor additions and pages removed from `deck.json`, even outside the `--pages` selection. Preserve any needed content in the JSON or a separate deck first. If a slide's mapping is uncertain, disclose that it may be deleted; do not promise to retain it.
 2. Explain that a full-deck force replaces every slide, and a targeted force can replace or delete slides outside the selection. Replaced slides get new IDs and speaker notes from the JSON; manual edits and comment anchors on replaced or deleted slides are lost. Force bypasses the normal edit/comment guards and concurrent-revision precondition. Ordinary plan output, including zero rebuilds or removals, cannot certify the forced scope.
-3. Obtain explicit consent to replacement and deletion across the entire target presentation with the shown source and command. Consent limited to selected files is insufficient. If the user needs a narrower preservation guarantee, do not force; offer to publish a separate deck with `new` after confirming its destination and name.
+3. Obtain explicit consent to replacement and deletion across the entire target presentation with the shown source and command. Consent limited to the selected pages is insufficient. If the user needs a narrower preservation guarantee, do not force; offer to publish a separate deck with `new` after confirming its destination and name.
 
 ## Fetching and checking Google's images
 
@@ -126,7 +133,7 @@ The messages are what the CLI prints (in Japanese).
 |---|---|
 | `組み直すと、画面での修正が消え、コメントは付け先を失う: 前に組んだあとに画面で直されている` | Someone edited the deck in Google's editor. See what changed in `google/edited-text`, `google/added-element`, `google/added-page` from `lint deck.json --presentation <deck>`, and copy the edits worth keeping into the JSON. Then follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent |
 | `… 未解決のコメントが N 件ある` | Read every unresolved thread in full in Google Slides, or fetch the complete threads through the Drive API, then reflect the feedback in the JSON. stderr shows only excerpts from up to five comments. Follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent. Leave resolving comments to the user |
-| `composer「…」で組んだデッキを、composer「…」で組もうとした` / `組み替えが途中で止まったデッキ` | Verify `--composer` / `KUMU_COMPOSER` against the reviewed source. If the switch is intended, follow [Forced rebuilds](#forced-rebuilds), then run a full `build --force` without page-file arguments |
+| `composer「…」で組んだデッキを、composer「…」で組もうとした` / `組み替えが途中で止まったデッキ` | Verify `--composer` / `KUMU_COMPOSER` against the reviewed source. If the switch is intended, follow [Forced rebuilds](#forced-rebuilds), then run a full `build --force` without `--pages` |
 | `組んでいる間に共同編集されたため…止める` | Someone edited the deck during the build. Wait a little and start again from `plan` |
 | `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `KUMU_COPYRIGHT` |
 | `アイコンがない: <name>` | Find the right name on [Iconify](https://icon-sets.iconify.design/) and fix it |

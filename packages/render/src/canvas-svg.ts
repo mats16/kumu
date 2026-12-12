@@ -42,8 +42,9 @@ export function* canvasLayers(canvas: CanvasScene, opts: CanvasSvgOptions) {
       ? `M${num(first.x)} ${num(first.y)}C${p.slice(1).map((q) => `${num(q.x)} ${num(q.y)}`).join(" ")}`
       : roundedCanvasPath(p);
     const prev = p.at(-2)!, angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
-    const scale = Math.max(1, edge.width / 4);
-    const head = edge.arrowhead ? `<path d="M0 0L-10 -4L-10 4Z" fill="${esc(hexCss(edge.color))}" transform="translate(${num(last.x)} ${num(last.y)}) rotate(${num(angle)}) scale(${num(scale)})"/>` : "";
+    const halfWidth = Math.max(4, edge.width);
+    const length = Math.min(2.5 * halfWidth, Math.hypot(last.x - prev.x, last.y - prev.y));
+    const head = edge.arrowhead ? `<path d="M0 0L-${num(length)} -${num(halfWidth)}L-${num(length)} ${num(halfWidth)}Z" fill="${esc(hexCss(edge.color))}" transform="translate(${num(last.x)} ${num(last.y)}) rotate(${num(angle)})"/>` : "";
     const content = `<path d="${path}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${esc(hexCss(edge.color))}" stroke-width="${num(edge.width)}"${edge.dash ? ' stroke-dasharray="8 6"' : ""}/>${head}${edge.label.map((n) => drawGraphic(n, opts)).join("")}`;
     yield { id: edge.id, kind: "edge", transform: "", content };
   }

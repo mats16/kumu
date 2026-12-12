@@ -450,7 +450,15 @@ test.each(["flow", "mindmap"])("%s の太い接続線では矢じりを線幅よ
   const canvas = (await compileCanvas({ ...input(), layout, edges })).canvas!;
   const svg = renderCanvasToSvg(canvas);
   expect(svg).toContain('stroke-width="12"');
-  expect(svg).toMatch(/rotate\([^)]+\) scale\(3\)/);
-  canvas.edges[0]!.arrowhead = false;
-  expect(renderCanvasToSvg(canvas)).not.toContain("scale(3)");
+  const edge = canvas.edges[0]!;
+  const [prev, last] = edge.points.slice(-2);
+  const available = Math.hypot(last!.x - prev!.x, last!.y - prev!.y);
+  for (const width of [12, 32]) {
+    edge.width = width;
+    const head = renderCanvasToSvg(canvas).match(/M0 0L-([\d.]+) -([\d.]+)L-\1 \2Z/);
+    expect(Number(head?.[1])).toBeCloseTo(Math.min(available, width * 2.5));
+    expect(Number(head?.[2])).toBe(width);
+  }
+  edge.arrowhead = false;
+  expect(renderCanvasToSvg(canvas)).not.toContain("M0 0L-");
 });

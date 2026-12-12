@@ -4,7 +4,7 @@ import { applySettings, resolveSettings } from "./config.ts";
 import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
 import { version } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
@@ -295,6 +295,21 @@ function readLedger(file: string): { file: string; scope: ReferenceScope } {
   return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
 }
 
+/** 未作成の親も扱い、.. より先に既存のリンクを OS で解く。字面での絶対化はしない。 */
+function canonicalFile(path: string): string {
+  const absolute = isAbsolute(path) ? path : `${process.cwd()}${sep}${path}`;
+  let current = parsePath(absolute).root;
+  for (const part of absolute.slice(current.length).split(sep).filter(Boolean)) {
+    const candidate = `${current}${sep}${part}`;
+    try { current = realpathSync.native(candidate); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      current = resolve(current, part);
+    }
+  }
+  return current;
+}
+
 /** 出典の location が指す手元のファイル（refs-search で台帳をまたいでまとめる鍵）。絶対パス・~/・file:// は在るかによらずファイルとみなし、
  *  相対パスは台帳のフォルダから辿れるときだけ（会話のメモなどを同じ名前のファイルと取り違えないため） */
 function localFile(location: string, ledger: string): string | undefined {
@@ -303,11 +318,7 @@ function localFile(location: string, ledger: string): string | undefined {
   else if (location.startsWith("~/")) p = `${homedir()}/${location.slice(2)}`;
   else if (isAbsolute(location)) p = location;
   else { p = `${dirname(realpathSync.native(ledger))}/${location}`; if (!existsSync(p)) return undefined; }
-  // リンクの後の .. は実体を見てから解く。消えたファイルでも在る親までは辿る
-  for (let parent = p; ; parent = dirname(parent)) {
-    try { return resolve(realpathSync.native(parent), relative(parent, p)); } catch { /* 読める親まで戻る */ }
-    if (dirname(parent) === parent) return resolve(p);
-  }
+  return canonicalFile(p);
 }
 
 /** dir の下の .json（名前順）。. で始まるフォルダ（.git・.kumu-render）と node_modules は台帳を置く場所ではないので読まない。シンボリックリンクはたどらない */
@@ -565,7 +576,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const target = one(a, "--out");
       if (!target) throw new KumuError("refs-merge は書き出す台帳を --out <refs.json> で渡す（入力のどれかと同じでよい）");
       // 出力先のフォルダーも、location と同じく実体（リンクを解いた場所）で比べて相対にする
-      const files = a.pos.slice(1), outDir = localFile(dirname(resolve(target)), target)!;
+      const files = a.pos.slice(1), outDir = inputFile(target, () => canonicalFile(dirname(target))), destination = join(outDir, basename(target));
       // 読めない入力が 1 つでもあれば、書き出す前に止める
       const inputs = files.map(readLedger);
       const dup = inputs.find((f, i) => inputs.findIndex((g) => g.file === f.file) !== i);
@@ -578,7 +589,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
         // shortcut: / か拡張子があればパスとみなして警告する。会話のメモ（Interview: 定例）と見分けられない書き方が出たら、location の種類を台帳に持たせる
         return { location, key: `text:${location}`, unresolved: /[\\/]|\.[A-Za-z0-9]{1,5}$/.test(location) && dirname(realpathSync.native(ledger)) !== outDir };
       });
-      writeFileAtomic(resolve(target), JSON.stringify(refs, null, 2) + "\n");
+      writeFileAtomic(destination, JSON.stringify(refs, null, 2) + "\n");
       for (const w of warnings) console.error(`警告: ${w}`);
       return out({ file: target, inputs: files, sources: Object.keys(refs.sources).length, facts: Object.keys(refs.facts ?? {}).length, warnings });
     }

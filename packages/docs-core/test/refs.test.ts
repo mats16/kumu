@@ -84,3 +84,16 @@ test("図を省くテンプレートの読み方でも冒頭節の事実を検�
   expect(() => compile(diagram, {}, false)).toThrow("doc.json に refs（台帳ファイルのパス）がない");
   expect(docSections(compile(diagram + "\n本文。\n", { refs: "refs.json" }, false)).map((s) => s.factIds)).toEqual([["F1"]]);
 });
+
+
+test("コード内の閉じていない HTML コメントは後続の節や facts を飲み込まない", () => {
+  const example = "```html\n<!--\n```\n\n";
+  const d = compile(example + "# 提供状況\n<!-- facts: F2 -->\n製品を提供。\n");
+  expect(docSections(d).map((s) => [s.title, s.factIds])).toEqual([["（冒頭）", undefined], ["提供状況", ["F2"]]]);
+  expect(d.blocks[0]).toMatchObject({ kind: "code", text: "<!--" });
+  expect(d.factBindings[0]!.origin.line).toBe(6);
+  expect(lintDocReferences(d).map((x) => x.rule)).toContain("ref/unverified-fact");
+  expect(() => compile(example + "# 題\n<!-- facts: F9 -->\n本文。\n")).toThrow("facts に ID「F9」がない");
+  expect(() => compile(example + "# 題\n<!-- facts: F2\n本文。\n")).toThrow("閉じていない");
+  expect(compile("# 例\n```html\n<!-- facts: F9 -->\n```\n").blocks[1]).toMatchObject({ kind: "code", text: "<!-- facts: F9 -->" });
+});

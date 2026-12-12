@@ -18,21 +18,45 @@ const FACTS_OPEN = /^<!--\s*facts?\b/iu;
 const FACTS_FORM = /^<!-- ?facts: +([A-Za-z0-9][A-Za-z0-9_-]*(?: +[A-Za-z0-9][A-Za-z0-9_-]*)*) ?-->$/u;
 const FACTS_HOW = "<!-- facts: F1 F2 --> を 1 行で、見出しのすぐ下（間は空行だけ）か、ファイルの先頭（最初の見出しより前の本文の節）に、1 つの節に 1 つ書く";
 
+type MarkdownComment = { text: string; index: number };
+
+/** コメントとコードを同じ走査で区別し、元の改行とコード内の文字を保つ。 */
+function markdownComments(body: string): { text: string; comments: MarkdownComment[] } {
+  const chunks: string[] = [], comments: MarkdownComment[] = [];
+  let at = 0, fence = false, lineHasText = false;
+  while (at < body.length) {
+    if (!lineHasText && (fence || body.startsWith("```", at))) {
+      const end = body.indexOf("\n", at), next = end < 0 ? body.length : end + 1;
+      const line = body.slice(at, next);
+      // ブロック解析と同じ囲みの判定にする。コメントの途中から囲みを開かない。
+      if (line.trim().startsWith("```")) fence = !fence;
+      chunks.push(line); at = next; lineHasText = false;
+    } else if (body.startsWith("<!--", at)) {
+      const end = body.indexOf("-->", at + 4), next = end < 0 ? body.length : end + 3;
+      const comment = body.slice(at, next);
+      comments.push({ text: comment, index: at });
+      const blank = comment.replace(/[^\n]/g, "");
+      chunks.push(blank);
+      if (blank) lineHasText = false;
+      at = next;
+    } else {
+      const char = body[at++]!;
+      chunks.push(char); lineHasText = char === "\n" ? false : lineHasText || /\S/u.test(char);
+    }
+  }
+  return { text: chunks.join(""), comments };
+}
+
 /** 本文の facts のコメント。キーは紐付ける見出しの行（ファイルの先頭なら 0） */
-function factComments(body: string, file: string, text: string): Map<number, { ids: string[]; line: number }> {
+function factComments(body: string, file: string, text: string, comments: MarkdownComment[]): Map<number, { ids: string[]; line: number }> {
   const out = new Map<number, { ids: string[]; line: number }>();
-  // 本文と同じ、コメントを除いた行で囲みを数える。コメント内の ``` で本文の紐付けを隠さないため。
-  const lines = text.split("\n"), codeLines = new Set<number>();
-  let fence = false;
-  lines.forEach((l, i) => { const marker = l.trim().startsWith("```"); if (fence || marker) codeLines.add(i + 1); if (marker) fence = !fence; });
-  for (const m of body.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)) {
-    if (!FACTS_OPEN.test(m[0])) continue;
-    const before = body.slice(0, m.index), line = before.split("\n").length, origin = { file, pointer: "", line };
-    if (codeLines.has(line)) continue;
-    const comment = m[0];
+  const lines = text.split("\n");
+  for (const { text: comment, index } of comments) {
+    if (!FACTS_OPEN.test(comment)) continue;
+    const before = body.slice(0, index), line = before.split("\n").length, origin = { file, pointer: "", line };
     // 閉じ忘れは、普通の本文として組まれて紐付けが黙って抜けるので止める
     if (!comment.endsWith("-->")) throw new KumuError(`事実の紐付けのコメントが閉じていない（${line} 行目）。${FACTS_HOW}`, origin);
-    const lineStart = before.lastIndexOf("\n") + 1, rest = body.slice(m.index + comment.length), lineEnd = rest.indexOf("\n");
+    const lineStart = before.lastIndexOf("\n") + 1, rest = body.slice(index + comment.length), lineEnd = rest.indexOf("\n");
     const form = FACTS_FORM.exec(comment);
     if (!form || before.slice(lineStart).trim() || (lineEnd < 0 ? rest : rest.slice(0, lineEnd)).trim())
       throw new KumuError(`事実の紐付けの書き方が違う: ${comment.slice(0, 60)}。${FACTS_HOW}`, origin);
@@ -92,8 +116,9 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
   d.fileStarts.push(d.fileStart);
   const apply = d.o.applyTheme ?? true;
   const setLine = (line: number) => { d.origin = { file, pointer: "", line }; };
-  const text = body.replace(/<!--.*?-->/gs, (comment) => comment.replace(/[^\n]/g, ""));
-  const facts = factComments(body, file, text), lead = facts.get(0);
+  const { text, comments } = markdownComments(body);
+  if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(text)) throw new KumuError("本文の front matter は doc.json に移す。body の .md には本文だけを書く", { file, pointer: "", line: 1 });
+  const facts = factComments(body, file, text, comments), lead = facts.get(0);
   let headings = 0, omittedBody = false;
   const bind = (key: number) => { const f = facts.get(key); facts.delete(key); if (f) d.factBindings.push({ block: d.blocks.length - 1, ids: f.ids, origin: { file, pointer: "", line: f.line } }); };
   const leadEnds = () => { // ファイルの先頭の紐付けは、最初の見出しより前の本文に付く。本文がなければどの節にも付かない

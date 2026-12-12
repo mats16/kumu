@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { main as kumu } from "@kumu/cli";
 import { main, DOCS_COMMANDS, OPTIONS, USAGE } from "@kumu/cli/docs";
 import { nodeFs } from "@kumu/core/fs-node";
@@ -315,4 +315,29 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
     const [, facts] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
     expect(facts).toContain("[数字のある節に事実の紐付けがない] 背景: 数字があるのに");
   } finally { process.chdir(oldCwd); process.env.PATH = oldPath; }
+});
+
+
+test("init はテンプレート外の共有台帳を複製せず、異なる深さから同じ台帳を参照する", async () => {
+  for (const internal of [false, true]) {
+    const dir = work(), base = join(dir, "tpl"), research = internal ? join(base, "research") : join(dir, "research"), out = join(dir, "drafts/deep/out");
+    mkdirSync(research, { recursive: true }); mkdirSync(base, { recursive: true });
+    const refs = join(research, "refs.json");
+    writeFileSync(refs, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S: { title: "資料", location: "report.pdf" } }, facts: { F: { claim: "提供中", category: "availability", basis: { refs: ["S"] } } } }));
+    writeFileSync(join(research, "report.pdf"), "PDF");
+    writeDocument(join(base, "doc.json"), { name: "題", refs: internal ? "research/refs.json" : "../research/refs.json" }, "# 提供状況\n<!-- facts: F -->\n提供中。\n");
+    await quiet(() => main(["init", join(base, "doc.json"), "--out", out]));
+    const meta = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
+    expect(resolve(out, meta.refs)).toBe(internal ? join(out, "research/refs.json") : refs);
+    const d = compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false });
+    expect(d.factBindings.map((b) => b.ids)).toEqual([["F"]]);
+    expect(d.refs!.sources.S!.location).toBe("report.pdf");
+    expect(existsSync(join(out, "research/refs.json"))).toBe(internal);
+    // 台帳と同じ外部フォルダの画像でも、原稿・画像の複製境界は広げない。
+    if (!internal) {
+      writeFileSync(join(base, "doc-body.md"), "![図](../research/report.pdf)");
+      await expect(main(["init", join(base, "doc.json"), "--out", join(dir, "rejected")])).rejects.toThrow("複製先だけで解決できない");
+      expect(existsSync(join(dir, "rejected"))).toBe(false);
+    }
+  }
 });

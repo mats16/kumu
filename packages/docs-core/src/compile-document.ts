@@ -40,7 +40,6 @@ export function compileDocument(path: string, options: CompileDocumentOptions = 
     if (seen.has(abs)) throw new KumuError(`body に同じファイルを 2 回書けない: ${file}`, origin);
     seen.add(abs);
     const body = inputFile(file, () => fs.readText(abs)).replace(/\r\n?/g, "\n");
-    if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(body.replace(/<!--.*?-->/gs, ""))) throw new KumuError("本文の front matter は doc.json に移す。body の .md には本文だけを書く", { file, pointer: "", line: 1 });
     d.imageBase = fs.dirname(abs);
     try { parseMarkdown(d, body, file); } catch (error) {
       if (error instanceof KumuError) throw new KumuError(error.message, error.origin ?? d.origin);

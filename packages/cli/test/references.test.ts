@@ -326,6 +326,16 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     const dump = Bun.spawn([process.execPath, CLI, "refs-dump", "jump/../part.json"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
     expect(await new Response(dump.stdout).text()).toContain("内側");
     expect(await dump.exited).toBe(0);
+    // 出力も OS の順で辿り、字面を縮めた先の既存ファイルを壊さない。
+    writeFileSync(join(dir, "merged.json"), "変更しない");
+    for (const tail of ["merged.json", "new/deep/refs.json", "missing/../../again/refs.json"]) {
+      const result = await run("nested/part.json", "--out", `jump/../${tail}`);
+      expect(result.code, result.stderr).toBe(0);
+      const target = join(dir, "nested", tail);
+      const location = JSON.parse(readFileSync(target, "utf8")).sources.S.location;
+      expect(readFileSync(join(target, "..", location), "utf8")).toBe(JSON.stringify("内側の PDF"));
+      expect(readFileSync(join(dir, "merged.json"), "utf8")).toBe("変更しない");
+    }
     // 読めない入力があれば何も書かない
     writeFileSync(join(dir, "broken.json"), "{");
     const broken = await run("a/part.json", "broken.json", "--out", "broken-out.json");

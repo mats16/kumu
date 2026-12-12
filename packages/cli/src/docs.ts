@@ -148,10 +148,15 @@ function init(path: string, out: string, a: Args): void {
   const { original, skeletonOk, suppress, ...meta } = root;
   meta.name = "<資料名>";
   meta.template = basename(base);
+  const ledger = root.refs === undefined ? undefined : resolve(base, root.refs);
+  const shared = ledger !== undefined && !inside(ledger) ? ledger : undefined;
+  if (ledger) meta.refs = shared ? relative(resolve(out), ledger) : relative(base, ledger);
   const files: Record<string, string | Uint8Array> = Object.fromEntries(copies.map((c) => [resolve(c.to), readFileSync(c.from)]));
   files[resolve(manifest)] = JSON.stringify(meta, null, 2) + "\n";
   const absent = (file: string): never => { throw new KumuError(`複製予定のファイルにない: ${file}`); };
-  const fs = overlayFs({ ...nodeFs(), exists: () => false, readText: absent, readBytes: absent, textSource: (file) => ({ file, read: () => absent(file) }) }, files);
+  // 共有台帳はテキスト読み込みだけを許す。画像の存在確認には公開しない。
+  const sharedText = shared ? readFileSync(shared, "utf8") : undefined;
+  const fs = overlayFs({ ...nodeFs(), exists: () => false, readText: absent, readBytes: absent, textSource: (file) => ({ file, read: () => file === shared ? sharedText! : absent(file) }) }, files);
   try { compileDocument(resolve(manifest), { ...options, fs }); } catch (error) {
     throw new KumuError(`init は複製先だけで解決できない原稿・画像を写せない。ローカル画像をテンプレート内に置き、原稿からの相対パスで参照する（${(error as Error).message}）`, error instanceof KumuError ? error.origin : undefined);
   }

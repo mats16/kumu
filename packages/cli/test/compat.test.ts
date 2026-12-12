@@ -55,6 +55,18 @@ function mockPlan(file: string, snapshot: object) {
 
 const publish = { google: { fileId: "pid" } };
 
+test("plan は Google の応答待ちにページが入れ替わっても組んだページのファイルと題を出す", async () => {
+  const file = join(dir, "swap.json");
+  const swap = (name: string) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "差替え", pages: [name], publish }));
+  for (const name of ["before.json", "after.json"]) {
+    writeFileSync(join(dir, name), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: name }));
+  }
+  swap("before.json");
+  const old = await loadDeck(file, { copyright: "© Example" });
+  const plan = mockPlan(file, { ...old.pages, get slides() { swap("after.json"); return []; } });
+  expect((await plan("1")).selected).toEqual([{ page: 1, file: "after.json", title: "after.json" }]);
+});
+
 test("plan・build は symlink/.. を含む入力でも組むファイルと同じ publish とページを読む", async () => {
   const folder = join(dir, "root-identity"), elsewhere = join(folder, "elsewhere");
   mkdirSync(join(elsewhere, "child"), { recursive: true });

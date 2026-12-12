@@ -655,15 +655,19 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       if (!/\.json$/i.test(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
       if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${arg}）`);
       const pid = publishedId(file, publishOf(file, deckJson(file, cmd)), "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
-      const sel = pages(a), rows = sel && deckPages(file);
-      if (rows) pagesIn(sel, rows.length);
+      const sel = pages(a);
+      if (sel) pagesIn(sel, deckPages(file).length);
       const { p, own, l } = await remote(a, pid, file, `title,${cmd === "build" ? PLAN_FIELDS : `slides(objectId),${DECK_FIELDS}`}`, client);
       client.clock.lap("要求を作る");
       const picked = sel ? pickPages(sel, l.deck) : null;
       const target = { title: p.title, url: `https://docs.google.com/presentation/d/${pid}/edit` };
       // 番号は deck.json を並べ替えると別のページを指すので、選んだページのファイルと題も出す
       const extra = picked ? { selected: [...new Set([...sel!, ...picked.added.map((x) => x.page)])].sort((x, y) => x - y)
-        .map((n) => ({ page: n, file: rows![n - 1]!.file, title: rows![n - 1]!.title, ...picked.added.find((x) => x.page === n) })) } : {};
+        .map((n) => {
+          const sid = l.deck.slides[n - 1]!, title = l.deck.resolved[n - 1]!.title;
+          const path = relative(realpathSync.native(dirname(file)), realpathSync.native(l.deck.pageFiles[sid]!));
+          return { page: n, file: path, title: typeof title === "string" ? title : null, ...picked.added.find((x) => x.page === n) };
+        }) } : {};
       if (cmd === "plan") return out({ ...target, ...await cmdPlan(pid, l.deck, own, picked?.only ?? null, p, { client, iconsCacheFile: o.iconsCacheFile }), ...extra });
       return out({ ...target, ...await build(pid, l.deck, { force: a.bools.has("--force"), theme: own, only: picked?.only ?? null, p, client, iconsCacheFile: o.iconsCacheFile }), ...extra });
     }

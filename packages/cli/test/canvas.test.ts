@@ -462,3 +462,23 @@ test.each(["flow", "mindmap"])("%s の太い接続線では矢じりを線幅よ
   edge.arrowhead = false;
   expect(renderCanvasToSvg(canvas)).not.toContain("M0 0L-");
 });
+
+test("折れ線の終点が重複しても矢じりの向きと長さを保つ", async () => {
+  const canvas = (await compileCanvas({ ...input(), layout: "flow" })).canvas!;
+  const edge = canvas.edges[0]!;
+  edge.points = [{ x: 10, y: 10 }, { x: 50, y: 10 }, { x: 50, y: 18 }];
+  const svg = renderCanvasToSvg(canvas);
+  expect(svg).toContain("rotate(90)");
+  edge.points.push({ x: 50, y: 18 }, { x: 50, y: 18 });
+  expect(renderCanvasToSvg(canvas)).toBe(svg);
+});
+
+test("曲線の制御点が終点と重なっても曲線と矢じりを保つ", async () => {
+  const canvas = (await compileCanvas(input())).canvas!;
+  const edge = canvas.edges[0]!;
+  edge.arrowhead = true;
+  edge.points = [{ x: 10, y: 10 }, { x: 50, y: 10 }, { x: 50, y: 18 }, { x: 50, y: 18 }];
+  const svg = renderCanvasToSvg(canvas);
+  expect(svg).toContain("M10 10C50 10 50 18 50 18");
+  expect(svg).toContain("translate(50 18) rotate(90)");
+});

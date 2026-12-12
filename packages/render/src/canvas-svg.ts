@@ -11,8 +11,7 @@ export function canvasViewport(canvas: CanvasScene, crop?: string) {
   return selected ? { x: selected.rect.x - 12, y: selected.rect.y - 12, w: selected.rect.w + 24, h: selected.rect.h + 24 } : { x: 0, y: 0, w: canvas.width, h: canvas.height };
 }
 
-function roundedCanvasPath(points: readonly { x: number; y: number }[]): string {
-  const ps = points.filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y);
+function roundedCanvasPath(ps: readonly { x: number; y: number }[]): string {
   if (ps.length < 2) return "";
   let path = `M${num(ps[0]!.x)} ${num(ps[0]!.y)}`;
   for (let i = 1; i < ps.length - 1; i++) {
@@ -35,16 +34,18 @@ export function* canvasLayers(canvas: CanvasScene, opts: CanvasSvgOptions) {
     yield { id, kind: "group", transform: translate(rect), content: frame + `<g transform="translate(24 12)">${nodes.map((n) => drawGraphic(n, opts)).join("")}</g>` };
   }
   for (const edge of canvas.edges) {
-    const p = edge.points;
-    if (p.length < 2) continue;
+    const { points } = edge;
+    if (points.length < 2) continue;
+    // ベジェ曲線では重複した制御点も曲線の形を決めるため、描画には元の点列を使う。
+    const p = points.filter((q, i) => i === 0 || q.x !== points[i - 1]!.x || q.y !== points[i - 1]!.y);
     const first = p[0]!, last = p.at(-1)!;
-    const path = edge.curved && p.length === 4
-      ? `M${num(first.x)} ${num(first.y)}C${p.slice(1).map((q) => `${num(q.x)} ${num(q.y)}`).join(" ")}`
+    const path = edge.curved && points.length === 4
+      ? `M${num(first.x)} ${num(first.y)}C${points.slice(1).map((q) => `${num(q.x)} ${num(q.y)}`).join(" ")}`
       : roundedCanvasPath(p);
-    const prev = p.at(-2)!, angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
+    const prev = p.at(-2) ?? last, angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
     const halfWidth = Math.max(4, edge.width);
     const length = Math.min(2.5 * halfWidth, Math.hypot(last.x - prev.x, last.y - prev.y));
-    const head = edge.arrowhead ? `<path d="M0 0L-${num(length)} -${num(halfWidth)}L-${num(length)} ${num(halfWidth)}Z" fill="${esc(hexCss(edge.color))}" transform="translate(${num(last.x)} ${num(last.y)}) rotate(${num(angle)})"/>` : "";
+    const head = edge.arrowhead && length > 0 ? `<path d="M0 0L-${num(length)} -${num(halfWidth)}L-${num(length)} ${num(halfWidth)}Z" fill="${esc(hexCss(edge.color))}" transform="translate(${num(last.x)} ${num(last.y)}) rotate(${num(angle)})"/>` : "";
     const content = `<path d="${path}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${esc(hexCss(edge.color))}" stroke-width="${num(edge.width)}"${edge.dash ? ' stroke-dasharray="8 6"' : ""}/>${head}${edge.label.map((n) => drawGraphic(n, opts)).join("")}`;
     yield { id: edge.id, kind: "edge", transform: "", content };
   }

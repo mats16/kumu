@@ -28,6 +28,30 @@ describe("client workflow", () => {
     expect(deliver.goal!.indexOf("`kumu lint deck.json`")).toBeLessThan(deliver.goal!.indexOf("rerender every page"));
     expect(deliver.goal!.indexOf("rerender every page")).toBeLessThan(deliver.goal!.indexOf("- HTML:"));
   });
+  test("並列の出典確認は報告だけを書き納品が現在のファイルへ反映する", () => {
+    const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));
+    const deliver = body.steps.find((step) => step.id === "deliver")!;
+    for (const [stepId, report, dependencies] of [
+      ["sources-1", "agents/sources_1.md", ["outline"]],
+      ["sources-2", "agents/sources_2.md", ["build"]],
+    ] as const) {
+      const source = body.steps.find((step) => step.id === stepId)!;
+      expect(source.depends_on).toEqual([...dependencies]);
+      expect(source.goal).toContain(`**Outputs:** \`${report}\` only; no canonical files are changed.`);
+      expect(source.goal).toContain(`This step and its nested checker must not edit \`refs.json\`, page JSON, \`deck.json\` or \`outline.md\`; write findings and questions only to \`${report}\``);
+      expect(deliver.depends_on).toContain(stepId);
+      expect(deliver.goal).toContain(`\`${report}\``);
+    }
+    expect(body.steps.find((step) => step.id === "sources-2")!.goal).toContain("Do not wait for that report or assume the first pass has updated `refs.json`");
+    expect(deliver.goal).toContain("read `agents/sources_1.md` and `agents/sources_2.md` and apply all remaining corrections");
+    expect(deliver.goal).toContain("sole writer applying source findings");
+    expect(deliver.goal).toContain("never restore an older file or overwrite intervening review fixes");
+    expect(deliver.goal).toContain("Deduplicate matching findings");
+    expect(deliver.goal).toContain("If the checked text has changed or reports conflict, reopen the source and verify the current claim");
+    expect(deliver.goal).toContain("Set `verifiedAt` only for the exact current claim confirmed by evidence");
+    expect(deliver.goal).toContain("`kumu lint refs.json`");
+    expect(deliver.goal!.indexOf("Set `verifiedAt` only for the exact current claim confirmed by evidence")).toBeLessThan(deliver.goal!.indexOf("`kumu lint refs.json`"));
+  });
   test("一時ファイルは実行ごとに分離し既存ファイルを削除しない", () => {
     const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));
     const setup = body.steps.find((step) => step.id === "setup")!.goal;

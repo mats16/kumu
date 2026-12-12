@@ -110,14 +110,14 @@ steps:
 
       **What it does:**
       - A nested agent opens every source and checks each fact's subject, number, conditions and qualifiers against it.
-      - You apply its results: set `verifiedAt` on facts that match; fix a wrong or overstated fact in the ledger and on every page that states it; a fact that cannot be confirmed goes to the questions and stays off customer-facing pages.
+      - Records verification results and proposed corrections for `deliver` to apply after all parallel work finishes. Include each fact ID, the exact fact text checked, source evidence and check time, and any affected pages or questions.
 
-      **Outputs:** `agents/sources_1.md`, and `refs.json` updated from it.
+      **Outputs:** `agents/sources_1.md` only; no canonical files are changed.
 
       **Details:**
       - Verification rules: kumu-refs "Verify facts". `kumu refs-dump refs.json` gives the checker one list.
-      - The checker writes only `agents/sources_1.md`; you alone edit `refs.json`, so the two never write the same file.
-      - Authoring can continue while this pass runs, but delivery waits for it and visually checks the final corrected pages. A fix that breaks a page's heading or point stays unapplied and becomes a question.
+      - This step and its nested checker must not edit `refs.json`, page JSON, `deck.json` or `outline.md`; write findings and questions only to `agents/sources_1.md`.
+      - Authoring can continue while this read-only pass runs. Delivery reconciles the report with the current files, applies safe corrections, and visually checks the final corrected pages. A fix that breaks a page's heading or point stays unapplied and becomes a question there.
   - id: rep-pages
     name: Build three representative pages
     depends_on: [outline-review]
@@ -197,19 +197,20 @@ steps:
       **Inputs:** `refs.json`, the pages, and the sources.
 
       **What it does:**
-      - Checks the facts added or changed since the first pass, the same way as `sources-1`.
+      - Checks every unverified fact and any fact whose current text differs from the first report, if available, the same way as `sources-1`. Do not wait for that report or assume the first pass has updated `refs.json`.
       - Starts together with the first review round; delivery waits for both source passes and the review, then visually checks the final corrected pages.
 
-      **Outputs:** `agents/sources_2.md`, and `refs.json` updated from it.
+      **Outputs:** `agents/sources_2.md` only; no canonical files are changed.
 
       **Details:**
-      - The facts to check are the ones `kumu lint refs.json` reports as `ref/unverified-fact`. `kumu refs-dump deck.json` shows each page next to its facts.
-      - Same split as `sources-1`: the checker writes only its file; you edit `refs.json` and the pages.
+      - Include the facts `kumu lint refs.json` reports as `ref/unverified-fact` as well as changed claims identified above. `kumu refs-dump deck.json` shows each page next to its facts.
+      - This step and its nested checker must not edit `refs.json`, page JSON, `deck.json` or `outline.md`; write findings and questions only to `agents/sources_2.md`.
+      - Record fact IDs, exact checked text, source evidence and check times as in the first report. The two passes may overlap; `deliver` reconciles their findings, including duplicates or conflicts.
   - id: deliver
     name: Deliver the deck
     depends_on: [review, sources-1, sources-2]
     goal: |-
-      **Inputs:** the reviewed deck, `refs.json`, and, if the request asks for Google Slides, its Drive folder and deck name.
+      **Inputs:** the reviewed deck, `refs.json`, `agents/sources_1.md`, `agents/sources_2.md`, and, if the request asks for Google Slides, its Drive folder and deck name.
 
       **What it does:**
       - Runs the final checks on the current files.
@@ -219,8 +220,9 @@ steps:
       **Outputs:** the deliverable's path or Google Slides URL, and lint without errors.
 
       **Details:**
+      - After both source passes and review have finished, read `agents/sources_1.md` and `agents/sources_2.md` and apply all remaining corrections before the final deck lint below. This step is the sole writer applying source findings to the current `refs.json`, page JSON and questions in `outline.md`.
+      - Reconcile both reports by fact ID against the current fact text and every page that uses it; never restore an older file or overwrite intervening review fixes. Deduplicate matching findings. If the checked text has changed or reports conflict, reopen the source and verify the current claim before editing or setting `verifiedAt`. Set `verifiedAt` only for the exact current claim confirmed by evidence; keep unsupported claims off customer-facing pages and record unresolved questions in `outline.md`.
       - `kumu lint refs.json`: reread sources reported `ref/stale-source` and fix what changed. Take facts that stay unverified off the pages, or list them as questions.
-      - After both source passes and review have finished, apply all remaining corrections before the final deck lint below.
       - `kumu lint deck.json` (`--external` when customer-facing): 0 errors.
       - Then rerender every page with `kumu render deck.json --out render`, and open every current page image using kumu-slides `references/visual-review.md`. This final visual check covers source corrections and changes made by the checks above, not just the earlier review images. After any later page JSON edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image. This includes fixes found during visual inspection or by Google lint or compare. Complete this cycle before HTML export or Google publishing; after rebuilding Google Slides, repeat its lint and compare checks too.
       - HTML: `kumu html deck.json --out view`.

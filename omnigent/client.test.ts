@@ -20,16 +20,26 @@ describe("client workflow", () => {
     expect(deliver.goal).toContain("After both source passes and review have finished");
     expect(deliver.goal).toContain("rerender every page");
     expect(deliver.goal).toContain("open every current page image");
-    expect(deliver.goal).toContain("Do not edit page JSON after this check without repeating it");
+    expect(deliver.goal).toContain("After any later page JSON edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image");
+    expect(deliver.goal).toContain("This includes fixes found during visual inspection or by Google lint or compare");
+    expect(deliver.goal).toContain("after rebuilding Google Slides, repeat its lint and compare checks too");
+    expect(deliver.goal!.indexOf("apply all remaining corrections")).toBeLessThan(deliver.goal!.indexOf("`kumu lint deck.json`"));
+    expect(deliver.goal!.indexOf("`kumu lint deck.json`")).toBeLessThan(deliver.goal!.indexOf("rerender every page"));
     expect(deliver.goal!.indexOf("rerender every page")).toBeLessThan(deliver.goal!.indexOf("- HTML:"));
   });
   test("一時ファイルは実行ごとに分離し既存ファイルを削除しない", () => {
     const body = toWorkflowBody(readFileSync(join(import.meta.dir, "workflow/kumu-slides-workflow.yaml"), "utf8"));
     const setup = body.steps.find((step) => step.id === "setup")!.goal;
     const cleanup = body.steps.find((step) => step.id === "cleanup")!.goal;
+    const deliver = body.steps.find((step) => step.id === "deliver")!.goal;
     expect(setup).toContain("exclusive `agents/<run-id>/` and `render/<run-id>/`");
     expect(setup).toContain("retry with another ID if either exists");
     expect(setup).toContain("not symlinks");
+    expect(setup).toContain("`agents/`, `render/` and their subpaths mean these run-specific directories");
+    expect(setup).toContain("including outputs from commands in linked references");
+    expect(deliver).toContain("kumu compare deck.json --presentation <deck> --out render/compare");
+    expect(deliver).toContain("kumu thumbnails <deck> --out render/google");
+    expect(deliver).toContain("inside this run's recorded render directory");
     expect(cleanup).toContain("only the two run-specific scratch directories recorded by setup");
     expect(cleanup).toContain("Never deletes the shared `agents/` or `render/` parents");
     expect(cleanup).toContain("if ownership is uncertain, leave them and report it");

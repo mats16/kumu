@@ -42,7 +42,22 @@ function nextLines(lines: string[]): string[] {
   return next;
 }
 
-const fenceLine = (line: string) => line.replace(/<!--.*?-->/gu, "").trim().startsWith("```");
+/** フェンスになり得る接頭辞だけを読む。閉じていない注記の開始ごとに行末まで再探索しない。 */
+function fenceLine(line: string): boolean {
+  let at = 0, ticks = 0;
+  while (at < line.length) {
+    if (!ticks && /\s/u.test(line[at]!)) { at++; continue; }
+    if (line.startsWith("<!--", at)) {
+      const end = line.indexOf("-->", at + 4);
+      if (end < 0) return false;
+      at = end + 3;
+    } else if (line[at] === "`") {
+      if (++ticks === 3) return true;
+      at++;
+    } else return false;
+  }
+  return false;
+}
 
 type MarkdownComment = { text: string; index: number };
 

@@ -166,3 +166,15 @@ test("複数行コードの閉じ記号の後にある注記はコードを壊�
   expect(fence.blocks[1]).toMatchObject({ kind: "code", text: "<!-- literal" });
   expect(fence.factBindings.map((b) => b.ids)).toEqual([["F2"]]);
 });
+
+test("長いコード行のコメント開始記号は文字のまま保ち、注記を挟んだフェンスも読む", () => {
+  const literal = 'const text = "' + "<!--".repeat(16_000) + '";';
+  const d = compile("```js\n" + literal + "\n```\n# 結論\n<!-- facts: F2 -->\n本文。\n");
+  expect(d.blocks[0]).toMatchObject({ kind: "code", text: literal });
+  expect(d.factBindings.map((b) => b.ids)).toEqual([["F2"]]);
+  const notes = "<!-- 注記 -->".repeat(100);
+  for (const opener of [notes + " ```js", "`" + notes + "`<!-- 注記 -->`js", " \t\u3000" + notes + "```js"]) {
+    expect(compile(opener + "\n" + literal + "\n```\n").blocks[0]).toMatchObject({ kind: "code", text: literal });
+  }
+  expect(() => compile("<!--".repeat(16_000))).toThrow("コメントが閉じていない（1 行目）");
+});

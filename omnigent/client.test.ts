@@ -18,6 +18,7 @@ describe("client workflow", () => {
     const deliver = body.steps.find((step) => step.id === "deliver")!;
     expect(deliver.depends_on).toEqual(["review", "sources-1", "sources-2"]);
     expect(deliver.goal).toContain("After both source passes and review have finished");
+    expect(deliver.goal).toContain("apply all remaining corrections");
     expect(deliver.goal).toContain("rerender every page");
     expect(deliver.goal).toContain("open every current page image");
     expect(deliver.goal).toContain("After any later page JSON edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image");

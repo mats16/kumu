@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "kumu",
-      "description": "Skills for kumu: write slides as JSON and documents as Markdown, check them locally, and build them in Google Slides and Google Docs. The kumu CLI is installed separately.",
+      "description": "Skills for kumu: write slides as JSON and documents as Markdown, check them locally, and create or update files in Google Slides and Google Docs. The kumu CLI is installed separately.",
       "source": "./skills",
       "category": "productivity"
     }

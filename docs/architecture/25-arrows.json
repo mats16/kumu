@@ -9,7 +9,7 @@
       {"type": "tag", "id": "c", "text": "Google Slides", "x": 4.8, "y": 0, "w": 1.6, "h": 0.6},
       {"type": "tag", "id": "d", "text": "SVG", "x": 4.8, "y": 2.2, "w": 1.6, "h": 0.6},
       {"type": "arrow", "from": "a", "to": "b", "num": 1, "color": "INVERSE"},
-      {"type": "arrow", "from": "b", "to": "c", "route": "bent", "num": 2, "color": "INVERSE", "label": "build"},
+      {"type": "arrow", "from": "b", "to": "c", "route": "bent", "num": 2, "color": "INVERSE", "label": "apply"},
       {"type": "arrow", "from": "b", "to": "d", "route": "bent", "num": 3, "color": "INVERSE", "label": "render"}]},
     {"type": "list", "size": "small", "items": [
       "まず札を置く区間の、矢じりを除いた真ん中を試す",

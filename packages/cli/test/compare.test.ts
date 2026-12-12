@@ -28,7 +28,7 @@ const box = (id: string, x: number, y: number, w = 100, h = 50, more: object = {
 });
 
 describe("形の差", () => {
-  test("組んだ回の印と build が足す印を除いて要素を対応づけ、許容値を超えた位置の差だけを出す", () => {
+  test("組んだ回の印と apply が足す印を除いて要素を対応づけ、許容値を超えた位置の差だけを出す", () => {
     const local = { objectId: "r1_0001", pageElements: [box("r1_0002", 10, 10), box("r1_0003", 10, 100), box("r1_0004", 10, 200, 100, 50, { image: {}, shape: undefined })] };
     const google = { objectId: "r2_0001kab12h0f3", pageElements: [
       box("r2_0002", 11, 10), // 1 pt は許容値（2.4 pt）の中
@@ -266,7 +266,7 @@ const load = async (name: string) => {
 };
 
 describe.skipIf(!fonts.length)("compare のテーマ", () => {
-  test("live は build と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
+  test("live は apply と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), print = console.log;
     const file = join(dir, "deck.json"), lines: string[] = [];
     const flags = ["--copyright", "© Example", "--company", "Example"];

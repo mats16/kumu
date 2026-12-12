@@ -4274,10 +4274,10 @@
      "minLength": 1,
      "description": "台帳ファイル（refs/v1）1 つへのパス（deck.json からの相対。台帳の形は kumu-refs スキル）"
     },
-    "publish": {
+    "remote": {
      "type": "object",
      "additionalProperties": false,
-     "description": "書き出し先。kumu new が作ったファイルの ID を書き込み、build・plan はここから読む",
+     "description": "書き出し先。kumu new が作ったファイルの ID を書き込み、apply とスライドの plan はここから読む",
      "properties": {
       "google": {
        "type": "object",

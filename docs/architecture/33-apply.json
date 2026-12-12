@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "kicker": "組む",
- "title": "変わったページだけを組み直す build",
+ "title": "変わったページだけを組み直す apply",
  "lead": "スライドの ID の末尾に、ページの要求から取ったハッシュ（canonJson）を付ける",
  "body": [
   {
@@ -108,8 +108,8 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "画面での修正は build が検知して止まる。先に原稿へ反映する。全体への --force は全ページを置き換え、原稿にないページとコメントの付け先を失う"
+   "text": "画面での修正は apply が検知して止まる。先に原稿へ反映する。全体への --force は全ページを置き換え、原稿にないページとコメントの付け先を失う"
   }
  ],
- "takeaway": "通常の build で残したページは、コメントの付け先も残る"
+ "takeaway": "通常の apply で残したページは、コメントの付け先も残る"
 }

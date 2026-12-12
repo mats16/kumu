@@ -21,13 +21,13 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 | `kind` | Contents |
 |---|---|
-| `deck` | `name` (the deck's name), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)), `publish` (the Google Slides deck that `plan` and `build` rewrite, `{"google": {"fileId": "<ID>"}}`; `kumu new` writes it, see [google-slides.md](google-slides.md)) |
+| `deck` | `name` (the deck's name), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)), `remote` (the Google Slides deck that `plan` inspects and `apply` updates, `{"google": {"fileId": "<ID>"}}`; `kumu new` writes it, see [google-slides.md](google-slides.md)) |
 | `page` | One page. `type` picks the page type (omit it for a body page) |
 | `element` | A file with a single element (one component written as JSON). Use it to try rendering one component |
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); any other color name stops with the list of role names. Unknown keys and types stop with the nearest name and the list of allowed ones.
 - For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `build`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
+- If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 

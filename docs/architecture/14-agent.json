@@ -12,7 +12,7 @@
      "type": "card",
      "icon": "tabler:presentation",
      "title": "kumu-slides",
-     "text": "JSON を書き、lint と WebP で確かめる。頼まれたら Google Slides に公開する"
+     "text": "JSON を書き、lint と WebP で確かめる。頼まれたら Google Slides に反映する"
     },
     {
      "type": "card",

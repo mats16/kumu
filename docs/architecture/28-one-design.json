@@ -17,7 +17,7 @@
     {"type": "tag", "text": "手元の SVG・WebP", "x": 9.4, "y": 2.2, "w": 2.7, "h": 0.6, "backgroundColor": "ACCENT_SOFT", "id": "s"},
     {"type": "arrow", "from": "d", "to": "q", "route": "bent", "label": "encode"},
     {"type": "arrow", "from": "d", "to": "pl", "route": "bent"},
-    {"type": "arrow", "from": "q", "to": "g", "label": "build"},
+    {"type": "arrow", "from": "q", "to": "g", "label": "apply"},
     {"type": "arrow", "from": "g", "to": "pg", "label": "撮る"},
     {"type": "arrow", "from": "pl", "to": "s", "label": "render"},
     {"type": "arrow", "from": "pg", "to": "s", "label": "compare", "dash": true}

@@ -11,7 +11,7 @@
      "type": "card",
      "icon": "tabler:terminal-2",
      "title": "CLI",
-     "text": "--composer sharp・./composer.ts か KUMU_COMPOSER。lint・render・build に同じものを渡す"
+     "text": "--composer sharp・./composer.ts か KUMU_COMPOSER。lint・render・apply に同じものを渡す"
     },
     {
      "type": "card",
@@ -23,7 +23,7 @@
      "type": "card",
      "icon": "tabler:brand-google-drive",
      "title": "Google のデッキ",
-     "text": "build が名前を kumu_slide_composer に残す。違う名前で組むと止め、--force で全ページを組み直す"
+     "text": "apply が名前を kumu_slide_composer に残す。違う名前で組むと止め、--force で全ページを組み直す"
     }
    ]
   },

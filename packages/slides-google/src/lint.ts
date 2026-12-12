@@ -689,7 +689,7 @@ function lintIn(p: Dict, o: LintOptions): Diagnostic[] {
             const minimum = copyrightFooter ? COPYRIGHT_PT : e.shape && (f || framed) ? FIG_MIN_PT : MIN_PT;
             if (sz < minimum && !reuse)
               hit(copyrightFooter ? "layout/copyright-size" : "layout/min-size", i, copyrightFooter
-                ? `著作権表示が ${sz}pt（${COPYRIGHT_PT}pt 以上）「${cut(txt, 20)}」。build は ${COPYRIGHT_PT}pt で組むので、画面で縮めた大きさを戻す`
+                ? `著作権表示が ${sz}pt（${COPYRIGHT_PT}pt 以上）「${cut(txt, 20)}」。kumu は ${COPYRIGHT_PT}pt で組むので、画面で縮めた大きさを戻す`
                 : `${minimum}pt 未満の文字（${sz}pt）「${cut(txt, 20)}」。fontSize を ${minimum} 以上にし、入らなければ言葉を削る`, e.objectId);
             const col = hexof(st.foregroundColor as Dict, scheme);
             let ground = f ?? under;
@@ -1146,7 +1146,7 @@ function localPages(g: Dict, local: NonNullable<LintOptions["local"]>): Map<numb
 
 const textOf = (e: Dict): string => cells(e).map(([t]) => paras(t).map(ptext).join("\n")).join("\t");
 
-/** 保存したデッキ g の、組んだ形にないもの: 画面で足したページ・要素、直した文字、build の使わないレイアウトとプレースホルダー、テーマの目印 */
+/** 保存したデッキ g の、組んだ形にないもの: 画面で足したページ・要素、直した文字、kumu の使わないレイアウトとプレースホルダー、テーマの目印 */
 function googleLayer(g: Dict, local: NonNullable<LintOptions["local"]>, out: Diagnostic[]): void {
   const sourcePages = new Map<number, number>();
   const sourceIds = new Map<string, string>();
@@ -1158,17 +1158,17 @@ function googleLayer(g: Dict, local: NonNullable<LintOptions["local"]>, out: Dia
   (g.slides ?? []).forEach((s: Dict, k: number) => {
     const i = k + 1, h = PAGE_HASH.exec(s.objectId ?? "")?.[1];
     if (!h) {
-      hit("google/added-page", i, "build が組んだページでない（画面で足したか、前の版の build のページ）。次の build で消して組み直すので、残すなら JSON に書く");
+      hit("google/added-page", i, "kumu が組んだページでない（画面で足したか、前の版で組んだページ）。次の apply で消して組み直すので、残すなら JSON に書く");
       return;
     }
     const lay = layouts.get(s.slideProperties?.layoutObjectId);
     if (lay && !isBlank(lay))
-      hit("google/layout", i, `レイアウト「${lay.layoutProperties?.displayName ?? lay.objectId}」は build が使うもの（Blank）でない`);
+      hit("google/layout", i, `レイアウト「${lay.layoutProperties?.displayName ?? lay.objectId}」は kumu が使うもの（Blank）でない`);
     const run = /^(.*)_\d+/.exec(s.objectId)?.[1] ?? "";
     for (const [e] of flatten(s.pageElements ?? [])) {
       const ph = e.shape?.placeholder?.type;
       if (ph && ph !== "SLIDE_NUMBER" && hasText(e)) hit("google/placeholder", i, `${ph} のプレースホルダーの文字「${cut(shapeText(e), 20)}」。大きさと書体をレイアウトから受け継ぐので、大きさの点検から外れる`, e.objectId);
-      else if (!ph && !(e.objectId ?? "").startsWith(`${run}_`)) hit("google/added-element", i, `build が作っていない要素（画面で足したもの）${hasText(e) ? `「${cut(shapeText(e), 20)}」` : ""}。JSON に書かなければ、このページを組み直すと消える`, e.objectId);
+      else if (!ph && !(e.objectId ?? "").startsWith(`${run}_`)) hit("google/added-element", i, `kumu が作っていない要素（画面で足したもの）${hasText(e) ? `「${cut(shapeText(e), 20)}」` : ""}。JSON に書かなければ、このページを組み直すと消える`, e.objectId);
     }
     const m = matched.get(i);
     if (!m) return; // 同じ中身だけでは、元のファイルは決まらない

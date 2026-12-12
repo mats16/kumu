@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { GoogleClient, slideIds, SLIDES } from "@kumu/google";
-import { fileId } from "@kumu/core/publish";
+import { fileId } from "@kumu/core/remote";
 import { thumbnails } from "../packages/slides-google/src/google/thumbs.ts";
 
 /** 本文を変えず、定義された ID とその参照だけを出現順の番号にそろえる。 */

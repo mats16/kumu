@@ -31,10 +31,13 @@ test.each([
   [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
   [["ref-search", "unity"], "知らないコマンド: ref-search（refs-search のことなら、そう書く）"],
   [["refs-search", "unity"], "refs-search の引数が足りない:\n    refs-search <語> <フォルダ|台帳>…"],
-  [["build"], "build の引数が足りない:\n    build <deck.json>"],
-  [["build", "pid"], "kumu build は Google の ID・URL を引数で受けない。deck.json に \"publish\": {\"google\": {\"fileId\": \"pid\"}} と書いて"],
-  [["plan", "https://docs.google.com/presentation/d/1AbC-_x/edit", "my.json"], "my.json に \"publish\": {\"google\": {\"fileId\": \"1AbC-_x\"}} と書いて、kumu plan my.json で組む"],
-  [["build", "deck.json", "p1.json"], "組むページは --pages <番号>,… で選ぶ（番号は kumu pages deck.json）"],
+  [["build", "deck.json", "--pages", "3"], "kumu build は kumu apply に変わった。引数はそのまま"],
+  [["aply", "deck.json"], "知らないコマンド: aply（apply のことなら、そう書く）"],
+  [["apply"], "apply の引数が足りない:\n    apply <deck.json>"],
+  [["apply", "pid"], "kumu apply は Google の ID・URL を引数で受けない。deck.json に \"remote\": {\"google\": {\"fileId\": \"pid\"}} と書いて"],
+  [["plan", "https://docs.google.com/presentation/d/1AbC-_x/edit", "my.json"], "my.json に \"remote\": {\"google\": {\"fileId\": \"1AbC-_x\"}} と書いて、ID・URL の位置引数だけを外す。オプションはそのままにして、原稿のパスを指定する"],
+  [["apply", "pid", "deck.json", "--pages", "3"], "ID・URL の位置引数だけを外す。オプションはそのままにして、原稿のパスを指定する"],
+  [["apply", "deck.json", "p1.json"], "組むページは --pages <番号>,… で選ぶ（番号は kumu pages deck.json）"],
   [["plan", "deck.json", "--force"], "plan では使えない"],
   [["new", "folder", "deck"], "new の引数が足りない"],
   [["inspect", "pid"], "inspect は書き出すフォルダを --out <フォルダ> で渡す（例: --out src"],
@@ -71,7 +74,7 @@ test("頭に 旧 doc.md .md は、文書として組まずに止める", async (
   try {
     const md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 文書\n---\n本文\n");
-    await expect(main(["build", md])).rejects.toThrow("旧 doc.md");
+    await expect(main(["apply", md])).rejects.toThrow("旧 doc.md");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -94,7 +97,7 @@ test("文書のコマンドは KUMU_COMPOSER を読まない（壊れたパス�
   try {
     const md = join(dir, "doc.json");
     writeFileSync(md, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"文書",body:[]}));
-    await expect(main(["build", md])).rejects.toThrow("body");
+    await expect(main(["apply", md])).rejects.toThrow("body");
   } finally {
     delete process.env.KUMU_COMPOSER;
     rmSync(dir, { recursive: true, force: true });
@@ -125,7 +128,7 @@ test.each([
   }
 });
 
-test.each(["schema", "lint", "requests", "render", "html", "live", "new", "plan", "build", "compare"])("%s: composer を使うので、壊れた設定で止める", async (cmd) => {
+test.each(["schema", "lint", "requests", "render", "html", "live", "new", "plan", "apply", "compare"])("%s: composer を使うので、壊れた設定で止める", async (cmd) => {
   const previous = process.env.KUMU_COMPOSER;
   process.env.KUMU_COMPOSER = "./missing-composer.mjs";
   try {
@@ -169,7 +172,7 @@ test("USAGE に載せたオプションと、受け取るオプションの一�
 });
 
 test("composer を読むコマンドは、テストの並びと同じ", () => {
-  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "variants", "live", "new", "plan", "build", "compare"]);
+  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "variants", "live", "new", "plan", "apply", "compare"]);
 });
 
 const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
@@ -245,7 +248,7 @@ test("環境変数から埋めた値は、使わないコマンドを止めな�
   try {
     console.log = () => {};
     await main(["schema", "--brief"]);
-    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright は lint・requests・render・html・variants・live・new・plan・build・compare のオプション（schema では使えない）");
+    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright は lint・requests・render・html・variants・live・new・plan・apply・compare のオプション（schema では使えない）");
   } finally {
     delete process.env.KUMU_COPYRIGHT;
   }

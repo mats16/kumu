@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { slidesPlacedPath, thumbnailsPacePath } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
-import { fileId } from "@kumu/core/publish";
+import { fileId } from "@kumu/core/remote";
 import { ApiError, composerChange, DRIVE, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
 import { type BuildDeck, type Req, PAGE_HASH, build, buildPlan, cmdPlan, pickPages, pagesOf, checkIcons, readPlaced, warm, writePlaced } from "../src/google/build.ts";
 import { PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, ptext, revision } from "../src/google/notes.ts";

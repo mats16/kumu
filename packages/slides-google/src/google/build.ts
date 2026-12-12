@@ -5,7 +5,8 @@ import { dirname } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { iconsVerifiedPath, slidesPlacedPath, writeFileAtomic } from "@kumu/core/home";
 import { canonJson } from "@kumu/core/json";
-import { ApiError, carry, COMPOSER_KEY, composerChange, del, DRIVE, guard, lastComposer, needBrand, SLIDES, stamp, type GoogleClient } from "@kumu/google";
+import { ApiError, carry, COMPOSER_KEY, composerChange, del, guard, lastComposer, needBrand, SLIDES, stamp, type GoogleClient } from "@kumu/google";
+import { API_VERSION } from "@kumu/slides-core/consts";
 import { DECK_FIELDS, PAGE_KEY, STAMP, noteReqs, noteText, notesOf, pageKey, revision } from "./notes.ts";
 import { deckFont, themePages } from "@kumu/slides-core/theme";
 import { deckParts, numberReqs, resolved, themeDiff, themeReqs } from "./theme.ts";
@@ -15,6 +16,7 @@ export type Req = Record<string, any>;
 
 /** Google 要求と、差分ビルドが読む物理 ID の情報。 */
 export interface BuildDeck {
+  readonly description?: string;
   readonly slides: readonly string[]; // ページの ID（並びの順）
   notes: Record<string, string | null | undefined>; // ページの ID → スピーカーノート
   readonly images: readonly string[]; // 手元の画像のパス。要求の中では "@IMG<番号>"
@@ -346,7 +348,7 @@ export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Prom
   const write = async (reqs: Req[]): Promise<void> => {
     if (!reqs.length) return;
     if (changing) {
-      await client.request("PATCH", `${DRIVE}/files/${pid}?supportsAllDrives=true&fields=id`, { appProperties: { [COMPOSER_KEY]: `!${composer}` } });
+      await stamp(pid, COMPOSER_KEY, `!${composer}`, client);
       changing = false;
     }
     const r = await client.batch(pid, reqs, force ? undefined : expected);
@@ -363,7 +365,9 @@ export async function build(pid: string, deck: BuildDeck, o: BuildOptions): Prom
       if (current.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
     }
     // Drive を先に読む。照合後に編集されても古い値だけを残し、次の guard が検出する。
-    await stamp(pid, driveRevision, STAMP, done ? { [COMPOSER_KEY]: composer } : {}, client);
+    await stamp(pid, STAMP, driveRevision, client, done ? {
+      apiVersion: API_VERSION, description: deck.description, extra: { [COMPOSER_KEY]: composer },
+    } : undefined);
   };
   let x: Plan, ids: Record<string, string>, keep: Record<string, string>, old: Req[], send: Req[], used: number[];
   try {
@@ -563,6 +567,7 @@ export async function cmdPlan(
     catch (e) { if (e instanceof KumuError) screen.push(e.message); else throw e; }
   }
   const x = await buildPlan(pid, deck, { force, theme, only: force ? null : only, p, client, iconsCacheFile: o.iconsCacheFile });
-  return { presentationId: pid, ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
+  return { presentationId: pid, ...(deck.description === undefined ? {} : { description: deck.description }),
+    ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
     kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck, client), screen };
 }

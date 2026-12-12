@@ -6,6 +6,7 @@ import { refsPath } from "@kumu/core/references";
 import { remoteType } from "@kumu/core/remote";
 import { suppressType, validateSuppressions, type Suppression } from "@kumu/core/suppress";
 import { RULES } from "./lint.ts";
+import { API_VERSION } from "./theme.ts";
 
 const COVER_REQUIRED = { lines: s.array(s.nonEmptyString(), { min: 1 }) };
 const COVER_OPTIONAL = { left: s.string(), logo: s.nonEmptyString() };
@@ -15,10 +16,11 @@ const objectSchema = (required: Record<string, { jsonSchema?: () => object }>, o
   properties: Object.fromEntries(Object.entries({ ...required, ...optional }).map(([k, v]) => [k, v.jsonSchema?.() ?? {}])),
 });
 const REQUIRED = {
-  apiVersion: s.enum(["docs/v1"]), kind: s.enum(["document"]), name: s.nonEmptyString(),
+  apiVersion: s.enum([API_VERSION]), kind: s.enum(["document"]), name: s.nonEmptyString(),
   body: s.array(s.nonEmptyString("相対 .md パス"), { min: 1 }),
 };
 const OPTIONAL = {
+  description: s.string("Google Drive のファイルの説明（文字列。省略で既存の説明を保ち、空文字で消す）"),
   theme: s.nonEmptyString(), lang: s.nonEmptyString(),
   cover: s.custom<Record<string, unknown>>("cover", '{"lines": ["題"], "left": "宛先", "logo": "logo.png"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(COVER_REQUIRED, COVER_OPTIONAL)),
   title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath, remote: remoteType,
@@ -36,7 +38,7 @@ export const documentSchema = () => ({
 export const documentBrief = () => [...Object.entries(REQUIRED).map(([k, v]) => `${k} (必須): ${v.label}`), ...Object.entries(OPTIONAL).map(([k, v]) => `${k}: ${v.label}`)].join("\n");
 export function validateDocument(value: unknown, file: string) {
   const raw = value as Record<string, any> | null;
-  if (raw?.apiVersion !== "docs/v1" && (raw?.documentId || raw?.body?.content))
+  if (raw?.apiVersion !== API_VERSION && (raw?.documentId || raw?.body?.content))
     throw new KumuError("Google Docs API の JSON（documents.get）です。入力の doc.json を渡し、Google 側の点検には --document <ファイルまたはURL> を指定してください", { file, pointer: "" });
   attachOrigins(value, file);
   const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file, synonyms: { publish: ["remote"], source: ["original"], references: ["refs"], references_file: ["refs"] } });

@@ -49,8 +49,9 @@ ga("00A972"); // 組み込みと同じ値
 /** ページの ID・要素の数・ノートと、apply が残したリビジョンの目印。 */
 async function snap(pid: string) {
   const p = await liveClient.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,pageElements(objectId),slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
-  const f = await liveClient.request("GET", `${DRIVE}/files/${pid}?fields=appProperties&supportsAllDrives=true`);
-  return { stamp: f.appProperties?.[STAMP] as string | undefined, slides: p.slides.map((s: any) => ({ id: s.objectId as string, els: (s.pageElements ?? []).map((e: any) => e.objectId as string), notes: noteText(s) })) };
+  const f = await liveClient.request("GET", `${DRIVE}/files/${pid}?fields=appProperties,properties,description&supportsAllDrives=true`);
+  return { description: f.description, properties: f.properties, stamp: f.appProperties?.[STAMP] as string | undefined,
+    slides: p.slides.map((s: any) => ({ id: s.objectId as string, els: (s.pageElements ?? []).map((e: any) => e.objectId as string), notes: noteText(s) })) };
 }
 /** このテストが始まってから My Drive に残った、画像を運ぶ仮のファイル。 */
 async function tmpImages(): Promise<string[]> {
@@ -112,6 +113,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   let pid = "";
 
   test("new: 白紙から作って見本の 21 ページを組み、画像を運ぶ仮のファイルを残さない", async () => {
+    edit("deck.json", (d) => { d.description = "スライドの見本"; });
     const r = await cli("new", FOLDER_ID!, `${day}_od-live`, deck, "--theme-dir", dirname(theme));
     pid = r.presentationId;
     made.push(pid);
@@ -127,6 +129,8 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
 
   test("1 ページの中身と別のページのノートを変えると、そのページだけを作り直し、ほかのページの ID・ノートは残り、目印が進む", async () => {
     const a = await snap(pid);
+    expect(a.description).toBe("スライドの見本");
+    edit("deck.json", (d) => { d.description = "更新した見本"; });
     edit("cards.json", (p) => { p.title += "（更新）"; });
     edit("markup.json", (p) => { p.speakerNotes = "ノートだけを書き換えた。"; });
     expect(await apply()).toMatchObject({ rebuilt: [6], notes_rewritten: [5] });
@@ -136,6 +140,8 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     expect(b.slides.map((s: any) => s.notes).filter((_: string, i: number) => i !== 4)).toEqual(a.slides.map((s: any) => s.notes).filter((_: string, i: number) => i !== 4));
     expect(b.slides[4].notes).toBe("ノートだけを書き換えた。");
     expect(b.stamp).toBe((await revision(pid, liveClient))!);
+    expect(b.description).toBe("更新した見本");
+    expect(b.properties).toMatchObject({ kumu_api_version: "slides/v1", kumu_revision: b.stamp });
     expect(b.stamp).not.toBe(a.stamp);
   }, LONG);
 

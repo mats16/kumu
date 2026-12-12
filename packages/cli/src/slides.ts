@@ -329,6 +329,7 @@ const need = (a: Args, n: number): void => {
 function deckJson(file: string, cmd: string): Dict {
   const data = readJson(file, nodeFs());
   if (data?.kind !== "deck") throw new KumuError(`${cmd} は deck.json（kind: deck）を受ける（組むデッキの ID を remote に持つため）。ページのファイルなら、deck.json の pages に並べてそれを渡す: ${file}`);
+  if (data.description !== undefined && typeof data.description !== "string") throw new KumuError(`${file}.description: 文字列で書く`, { file, pointer: "/description" });
   return data;
 }
 

@@ -76,6 +76,12 @@ kumu new <Drive folder> 20261204_データ基盤の見直し deck.json --copyrig
 - `new` stops if `remote.google` is already set. `apply` updates that deck. A copied folder keeps the original `fileId`, so remove `remote.google` from the copy before using `new` to create a separate deck.
 - `new`, `plan` and `apply` take a deck.json (`kind: deck`); its filename must end in `.json` (case-insensitive). A single page file goes into a deck.json's `pages` first. Only the root deck.json's `remote` is read; a nested deck's `remote` is for updating that deck on its own.
 
+## Drive metadata
+
+`new` and `apply` set the Drive file description from the root deck.json's optional `description` string, even with `--pages`. For example, `"description": "移行計画と次の判断事項"`. Omitting the key preserves the existing description. An empty string clears it. `plan` shows the supplied value, even when no slides need rebuilding.
+
+On success, kumu writes two Drive `properties` visible to other apps with access to the file. These are `kumu_api_version: "slides/v1"` and `kumu_revision` (the Drive revision ID at build time). The edit check still uses private `appProperties`.
+
 ## Update a deck (plan, apply)
 
 ```sh

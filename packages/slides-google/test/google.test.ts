@@ -342,7 +342,7 @@ class FakeGoogle {
     if (url.startsWith(`${DRIVE}/files/`) && url.includes("/comments?")) return json({ comments: [] });
     if (m === "GET" && url.includes("fields=appProperties")) return json({ appProperties: this.props });
     if (m === "PATCH" && url.startsWith(`${DRIVE}/files/`)) {
-      this.stamps.push(body);
+      if (body.appProperties) this.stamps.push(body);
       Object.assign(this.props, body.appProperties);
       return json({ id: "x" });
     }
@@ -779,7 +779,7 @@ describe("build", () => {
     g.failBatch = (reqs) => !reqs.some((r) => r.updatePageProperties?.objectId === "M");
     expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000", font: "M PLUS 2" }] }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
-    expect(g.stamps.length).toBe(1);
+    expect(g.stamps).toEqual([{ appProperties: { [STAMP]: "rev" } }]);
     const e = await fails(async () => pickPages([1], deckOf((x) => { x.page("pages.py の"); })));
     expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toContain("p1 にはページの名前（ページのファイル）がないので --pages で選べない");

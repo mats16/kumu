@@ -11,6 +11,7 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { fakeApi } from "./fake.ts";
 import { writeDocument } from "./source.ts";
+import { bodyHash } from "../src/google.ts";
 import { diagramPath } from "../src/mermaid.ts";
 import { defaultTheme } from "@kumu/docs-core/theme";
 import { color, font, mm, pt } from "../src/write.ts";
@@ -40,6 +41,7 @@ test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数
   try {
     const [, schema] = await quiet(() => kumu(["schema", "docs"]));
     expect(JSON.parse(schema).properties.body.items.type).toBe("string");
+    expect(JSON.parse(schema).properties.description.type).toBe("string");
     expect((await quiet(() => kumu(["schema", "docs", "--brief"])))[1]).toContain("body (必須)");
     expect((await quiet(() => kumu(["themes"])))[1]).toContain("standard");
     expect((await quiet(() => main(["render", "--help"])))[1]).toContain("render <doc.json>");
@@ -120,6 +122,76 @@ test("apply は doc.json の remote.google.fileId の文書を組み、ない・
   const [, out] = await quiet(() => main(["apply", file, "--copyright", "© X", "--force"], api.client));
   expect(JSON.parse(out)).toMatchObject({ documentId: "1AbC", url: "https://docs.google.com/document/d/1AbC/edit" });
   expect(api.calls[0]!.url).toContain("/documents/1AbC?");
+});
+
+test("説明だけの変更はコメントを保ち、原稿や Google の本文が変われば通常の保護を通す", async () => {
+  const file = join(work(), "doc.json");
+  const write = (description: string, body = "本文") => writeDocument(file, { name: "題", remote: { google: { fileId: "made" } }, description }, body);
+  let properties: Record<string, string>, edited = false;
+  const api = fakeApi({ before: ({ url, body }) => {
+    if (body?.properties) properties = body.properties;
+    if (url.includes("fields=properties,description")) return { properties, description: "前の説明" };
+    if (url.includes("appProperties")) return { appProperties: { kumu_doc_body: properties.kumu_revision } };
+    if (url.includes("/comments?")) return { comments: [{ id: "open" }] };
+    if (edited && url.endsWith("?fields=body,revisionId")) return { body: { changed: true }, revisionId: "edit" };
+  } });
+  const run = (...args: string[]) => quiet(() => kumu(["apply", file, "--copyright", "© X", ...args], api.client));
+  write("前の説明");
+  await run("--force");
+  api.calls.length = 0;
+  for (const description of ["概要", ""]) {
+    write(description);
+    expect(JSON.parse((await run())[1]).requests).toBe(0);
+    expect(api.calls.splice(0).filter(c => c.method !== "GET")).toEqual([
+      { method: "PATCH", url: expect.stringContaining("/files/made?"), body: { description } },
+    ]);
+  }
+  write("概要", "変更");
+  await expect(run()).rejects.toThrow("未解決");
+  write("概要");
+  edited = true;
+  await expect(run()).rejects.toThrow("画面で直されている");
+  expect(api.calls.every(c => c.method === "GET")).toBe(true);
+});
+
+test("公開プロパティの上限で失敗しても本文の指紋を残し、次の apply が手編集と取り違えない", async () => {
+  const file = join(work(), "doc.json");
+  writeDocument(file, { name: "題", remote: { google: { fileId: "made" } } }, "本文");
+  let saved: Record<string, string> = {};
+  const api = fakeApi({ before: ({ body, url }) => {
+    if (body?.appProperties) saved = body.appProperties;
+    if (body?.properties) return new Response("property limit", { status: 403 });
+    if (url.includes("appProperties")) return { appProperties: saved };
+    if (url.includes("/comments?")) return { comments: [] };
+  } });
+  const run = () => quiet(() => main(["apply", file, "--copyright", "© X"], api.client));
+  await expect(run()).rejects.toThrow(/公開メタデータ.*property limit/s);
+  expect(saved.kumu_doc_body).toBe(bodyHash({ content: [] }));
+  await expect(run()).rejects.toThrow("公開メタデータ");
+});
+
+test("new・apply は本文の確認後に文書の説明と管理情報を Drive に書く", async () => {
+  const file = join(work(), "doc.json");
+  const api = fakeApi({ get: (u) => u.includes("/files?") ? { id: "made" } : undefined });
+  const create = () => quiet(() => main(["new", "folder", "20261213_説明", file, "--copyright", "© X"], api.client));
+  writeDocument(file, { name: "題", description: null }, "本文");
+  await expect(create()).rejects.toThrow(".description");
+  expect(api.calls).toEqual([]);
+  const description = "文書の概要\n第 2 版";
+  writeDocument(file, { name: "題", description }, "本文");
+  await create();
+  const revision = bodyHash({ content: [] }), { font, mono } = defaultTheme();
+  const metadata = { properties: { kumu_api_version: "docs/v1", kumu_revision: revision, kumu_source_hash: expect.any(String) } };
+  const patches = () => api.calls.filter((c) => c.method === "PATCH").map((c) => c.body);
+  expect(patches()).toEqual([
+    { appProperties: { kumu_doc_body: revision, kumu_doc_fonts: `${font}\t${mono}` } },
+    { ...metadata, description },
+  ]);
+  for (const next of ["", undefined]) {
+    writeDocument(file, { name: "題", description: next, remote: { google: { fileId: "made" } } }, "本文");
+    await quiet(() => main(["apply", file, "--copyright", "© X", "--force"], api.client));
+    expect(patches().at(-1)).toEqual(next === undefined ? metadata : { ...metadata, description: next });
+  }
 });
 
 test.each(["doc.json", "doc.JSON"])("new は %s に ID を書き戻して再構築でき、ほかのキー・書式を保つ。remote.google があれば作らずに止める", async (name) => {

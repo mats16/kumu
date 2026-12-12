@@ -2,7 +2,9 @@
 
 ## 次回のリリースノート
 
-- Google の既存ファイルを更新する `kumu build` を `kumu apply`、`kumu-docs build` を `kumu-docs apply` に改めた（非互換）。旧名は新しい名前を案内して止まる。スライドの `plan` は書き込まずに変更予定を示し、`apply` は実行時の差分を反映する。文書の `apply` は本文を置き換える。新規作成は従来どおり `new`。この改名で共有設定や画面での修正・コメントの確認方法は変わらない。
+- Slides・Docs の `new` と `apply` で、原稿の `description` を Google Drive のファイルの説明に反映し、`properties` に `kumu_api_version` と `kumu_revision` を記録する。Docs は `kumu_source_hash` も記録し、原稿と文書の本文が一致して説明だけを変えた場合は本文を組み直さない。公開プロパティの更新が失敗しても編集検知用の記録を残す。ページハッシュと編集検知用の `appProperties` のキーは変わらない。詳しくは [Slides](../skills/kumu-slides/references/google-slides.md#drive-metadata)・[Docs](../skills/kumu-docs/references/doc-json.md) を参照。
+
+- Google の既存ファイルを更新する `kumu build` を `kumu apply`、`kumu-docs build` を `kumu-docs apply` に改めた（非互換）。旧名は新しい名前を案内して止まる。スライドの `plan` は書き込まずに変更予定を示し、`apply` は実行時の差分を反映する。文書の `apply` は通常、本文を置き換える。新規作成は従来どおり `new`。この改名で共有設定や画面での修正・コメントの確認方法は変わらない。
 
 - 非互換（Google への書き出し先）: deck.json・doc.json に書き出し先 `"remote": {"google": {"fileId": "<ID>"}}` を足し、`kumu plan`・`kumu apply`・`kumu-docs apply` はデッキ・文書の ID をここから読むようにした。従来の `publish.google.fileId` を書いた原稿では、ID を保ったまま最上位のキーを `remote` に変更する。旧キーのままでは止まる。
   - `<デッキ>`・`<文書>` の位置引数をなくした。`kumu plan|build <デッキ> deck.json` は `kumu plan|apply deck.json`、`kumu-docs build <文書> [doc.json]` は `kumu-docs apply [doc.json]` になった。`plan`・`apply` に ID・URL を渡すと、deck.json・doc.json に書く `"fileId"` の値（URL なら取り出した ID）を示して止まる。`remote.google` がなければ、`kumu new` で作るか ID を書くように示して止まる。

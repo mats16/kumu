@@ -60,7 +60,7 @@ export type TextSource = {
 export type SceneMeta = Readonly<Pick<SceneBuilder,
   "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageLayouts" | "pageBackgrounds"
   | "textBounds" | "readFiles" | "resolved" | "specSources" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources"
->> & { readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
+>> & { readonly description?: string; readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
   const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, specSources, warnings, warningSources, nodeLocs, codeIds, textSources } = b;

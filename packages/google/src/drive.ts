@@ -80,9 +80,22 @@ export async function guard(
   return null;
 }
 
-/** 組んだときのリビジョンを、Drive のファイルの appProperties に残す（guard が比べる）。extra も同じ書き込みで残す（組んだ composer の名前など） */
-export async function stamp(fid: string, rev: string | null, key: string, extra: Record<string, string>, client: GoogleClient): Promise<void> {
-  await client.request("PATCH", `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=id`, { appProperties: { [key]: rev, ...extra } });
+/** 公開プロパティの上限で更新が失敗しても、自分の書き込みを画面での修正と取り違えないようにする。 */
+export async function stamp(
+  fid: string, key: string, value: string | null, client: GoogleClient,
+  built?: { apiVersion: string; sourceHash?: string; description?: string; extra: Record<string, string> },
+): Promise<void> {
+  const url = `${DRIVE}/files/${fid}?supportsAllDrives=true&fields=id`;
+  await client.request("PATCH", url, { appProperties: { [key]: value, ...built?.extra } });
+  if (!built) return;
+  try {
+    await client.request("PATCH", url, {
+      properties: { kumu_api_version: built.apiVersion, kumu_revision: value, kumu_source_hash: built.sourceHash },
+      description: built.description,
+    });
+  } catch (e) {
+    throw new KumuError(`編集検知用の記録は保存したが、Drive の公開メタデータの更新に失敗した: ${(e as Error).message}`);
+  }
 }
 
 /** 組んだ composer の名前を残すキー（今のキーと同じ kumu の接頭辞）。キーのないデッキは default で組んだもの */

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chatReferences, checkChatSource } from "../src/live/server/chat.ts";
@@ -246,6 +246,23 @@ test("code.src で表示するだけのページはデッキから外すと同�
     expect(await res.text()).toContain("デッキから外すページ");
     expect(readFileSync(join(dir, "deck.json"), "utf8")).toBe(JSON.stringify(deck));
     expect(readFileSync(join(dir, "b.json"), "utf8")).toBe(JSON.stringify(page));
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めない画像を省いてスライドを開き、画像の復旧後は古い画面からの編集を拒否する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-image-")), image = join(dir, "logo.png"), file = join(dir, "a.json");
+  const page = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "元", body: [{ type: "image", src: "logo.png", w: 2, h: 1 }] });
+  writeFileSync(file, page);
+  writeFileSync(image, Buffer.from(PNG, "base64"), { mode: 0 });
+  const srv = await start(dir, ["a.json"]);
+  try {
+    const { error, input, revision } = await firstSession(srv.url);
+    expect(error).toBe("");
+    expect(input.images).toEqual({});
+    expect(revision).toStartWith("sha256:");
+    chmodSync(image, 0o600);
+    expect((await post(srv.url, { prompt: "変更", page: 1, revision })).status).toBe(409);
+    expect(readFileSync(file, "utf8")).toBe(page);
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

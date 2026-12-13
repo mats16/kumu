@@ -28,10 +28,14 @@ function localImages(scene: PreparedDeck["scene"]) {
 }
 
 export function slideRevision(p: PreparedDeck) {
-  const files = new Set([...p.meta.readFiles, ...localImages(p.scene)]);
+  const files = new Set(p.meta.readFiles);
   if (p.meta.layoutDefs.themeFile) files.add(p.meta.layoutDefs.themeFile);
   const hashes = new Map([...files].map((file) => [file, sha256(readFileSync(file))]));
-  const revision = sha256(JSON.stringify([...hashes].map(([file, hash]) => [file, realpathSync.native(file), hash])));
+  const sources = [...hashes].map(([file, hash]) => [file, realpathSync.native(file), hash]);
+  // 描画時に省いた画像も、読めるようになれば画面の版が変わる。
+  const images = new SourceInputs();
+  for (const file of localImages(p.scene)) images.record(file);
+  const revision = sha256(JSON.stringify([sources, [...images]]));
   const pageSources = p.scene.pages.map(({ id }) => {
     const files = [p.meta.pageFiles[id], p.meta.pageBases[id]];
     return Object.fromEntries(files.filter((file): file is string => !!file).map((file) => [file, hashes.get(file)]));

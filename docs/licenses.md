@@ -22,6 +22,14 @@ When upgrading `@resvg/resvg-wasm` or `@jsquash/webp`, review and update the `RE
 
 `bun-<version>-ports.json` lists every GitHub and npm reference in upstream LICENSE.md and pins each original license to a commit or npm version. Explicit revisions take precedence. Otherwise use the latest revision before the Bun tag timestamp. This preserves original notices alongside per-file attributions without establishing the exact revision used for each port.
 
+### Claude Agent SDK
+
+The standalone executable, wheels and npm tarball embed the JavaScript from `@anthropic-ai/claude-agent-sdk` 0.3.339. The user installs Claude Code separately. Each user authenticates with their own credentials.
+
+The SDK's `LICENSE.md` reserves rights and links to [Anthropic’s legal agreements](https://code.claude.com/docs/en/legal-and-compliance). The [SDK overview](https://code.claude.com/docs/en/agent-sdk/overview) points to the [Commercial Terms](https://www.anthropic.com/legal/commercial-terms). Section A.1 covers use in products for end users, subject to the restrictions in D.4. Anthropic also [documents bundling with Bun](https://code.claude.com/docs/en/agent-sdk/typescript#compile-to-a-single-executable).
+
+**Public redistribution remains unconfirmed.** These sources describe product use and compilation. We found no explicit grant for publishing copies of the SDK JavaScript in all three formats. Before publishing, record the applicable agreement or confirmation from Anthropic here, including the covered version and formats. `LicenseRef-Anthropic-Claude-Agent-SDK` identifies the notice only.
+
 ### resvg-wasm
 
 - The resvg-js `v2.6.2` tag contains only yarn.lock. We reconstructed Cargo.lock by resolving dependencies independently of wasm strings and pinning the newest compatible release before 2024-03-26T13:32:20Z with `cargo update --precise`. We edited the lock directly for subsequently yanked versions including futures 0.3.30 and rgb 0.8.37.

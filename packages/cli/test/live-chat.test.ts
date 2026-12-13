@@ -1,11 +1,22 @@
 import { expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { chatReferences, checkChatSource } from "../src/live/server/chat.ts";
 import { CHROME, firstSession, japaneseHome, openChrome, ROOT, startLive } from "./live-server.ts";
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=";
+
+// SDK の初期化だけに答え、認証もモデルへの送信も行わない。旧版はフック対応の項目を返さない。
+const stub = `
+  import { existsSync } from "node:fs";
+  for await (const line of console) {
+    const { request_id, request } = JSON.parse(line);
+    if (request?.subtype !== "initialize") process.exit(1);
+    const models = [{ value: "local", displayName: "Claude Local" }];
+    const response = { models, hook_on_failure_supported: existsSync("old") ? undefined : true };
+    console.log(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response } }));
+  }`;
 
 test.skipIf(process.platform === "win32")("単体版は同梱 SDK から PATH の claude を起動する。未導入でもプレビューは開ける", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-bin-"));
@@ -19,16 +30,50 @@ test.skipIf(process.platform === "win32")("単体版は同梱 SDK から PATH �
       const missing = await post(srv.url, {}, "models");
       expect(missing.status).toBe(400);
       expect(await missing.text()).toContain("PATH");
-      // SDK の初期化にだけ答え、認証もモデルへの送信も行わない。
-      writeFileSync(join(dir, "claude"), `#!${process.execPath}
-        for await (const line of console) {
-          const { request_id, request } = JSON.parse(line);
-          if (request?.subtype !== "initialize") process.exit(1);
-          const models = [{ value: "local", displayName: "Claude Local" }];
-          console.log(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response: { models } } }));
-        }`, { mode: 0o755 });
+      writeFileSync(join(dir, "claude"), `#!${process.execPath}${stub}`, { mode: 0o755 });
+      writeFileSync(join(dir, "old"), "");
+      const old = await post(srv.url, {}, "models");
+      expect(old.status).toBe(400);
+      expect(await old.text()).toContain("2.1.317");
+      const { input } = await firstSession(srv.url);
+      const chat = await post(srv.url, { prompt: "質問", revision: input.revision });
+      expect(chat.status).toBe(400);
+      expect(await chat.text()).toContain("2.1.317");
+      rmSync(join(dir, "old"));
       const response = await post(srv.url, {}, "models");
       expect(await response.json()).toEqual({ models: [{ value: "local", label: "Local", efforts: [] }] });
+    } finally { await srv.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test("Windows の npm 版は PATH の順にランチャーを探し、SDK から直接 claude.exe を起動する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu npm-"));
+  try {
+    const modules = join(dir, "node_modules"), bin = join(modules, "@anthropic-ai/claude-code/bin");
+    mkdirSync(bin, { recursive: true });
+    const src = join(dir, "stub.ts");
+    writeFileSync(src, stub);
+    expect(Bun.spawnSync([process.execPath, "build", "--compile", src, "--outfile", join(bin, "claude.exe")]).exitCode).toBe(0);
+    writeFileSync(join(dir, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [] }));
+    const local = join(modules, ".bin"), later = join(dir, "later");
+    mkdirSync(local);
+    mkdirSync(later);
+    const srv = await startLive([`
+      const { main } = await import(${JSON.stringify(join(ROOT, "packages/cli/src/cli.ts"))});
+      if (process.platform !== "win32") Object.defineProperty(process, "platform", { value: "win32" });
+      await main(["live", "--no-open", "--port", "0", "canvas.json"]);
+    `], { script: true, cwd: dir, home: japaneseHome(dir), path: [local, dir, later].join(delimiter) });
+    try {
+      expect(await (await post(srv.url, {}, "models")).text()).toContain("PATH");
+      writeFileSync(join(local, "claude.cmd"), "@exit /b 1", { mode: 0o755 });
+      writeFileSync(join(later, "claude.exe"), "", { mode: 0o755 });
+      writeFileSync(join(dir, "old"), "");
+      expect(await (await post(srv.url, {}, "models")).text()).toContain("2.1.317");
+      rmSync(join(dir, "old"));
+      rmSync(join(local, "claude.cmd"));
+      writeFileSync(join(dir, "claude.cmd"), "@exit /b 1", { mode: 0o755 });
+      writeFileSync(join(dir, "claude.ps1"), "exit 1", { mode: 0o755 });
+      expect(await (await post(srv.url, {}, "models")).json()).toEqual({ models: [{ value: "local", label: "Local", efforts: [] }] });
     } finally { await srv.stop(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
@@ -50,13 +95,13 @@ async function start(dir: string, args: string[]) {
       if (!options.strictMcpConfig) throw Error("モデル一覧で MCP に接続している");
       if (options.tools.length || options.plugins || options.skills || options.hooks) throw Error("モデル一覧に編集用の設定がある");
       return {
-        async supportedModels() {
+        async initializationResult() {
           for await (const message of prompt) throw Error("モデル一覧に原稿を送っている");
-          return [
+          return { hook_on_failure_supported: true, models: [
             {value:"default",displayName:"Default (recommended)",supportedEffortLevels:["low","medium","high","xhigh","max"]},
             {value:"test/sonnet",displayName:"Claude Sonnet",supportedEffortLevels:["low","medium"]},
             {value:"test/light",displayName:"Light"},
-          ];
+          ] };
         },
         close() {},
       };

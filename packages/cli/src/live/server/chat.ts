@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
@@ -26,9 +26,29 @@ type Target = {
 };
 
 export type ChatModel = { value: string; label: string; efforts: EffortLevel[] };
+
+function claudeExecutable() {
+  if (process.platform !== "win32") return whichInPath("claude");
+  for (const dir of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
+    const native = whichInPath("claude.exe", dir);
+    if (native) return native;
+    // Windows の npm は PATH にランチャーだけを置く。シェルを介さず本体を SDK に渡す。
+    if (!whichInPath("claude.cmd", dir) && !whichInPath("claude.ps1", dir)) continue;
+    const modules = basename(dir) === ".bin" && basename(dirname(dir)) === "node_modules" ? dirname(dir) : join(dir, "node_modules");
+    const npm = whichInPath("claude.exe", join(modules, "@anthropic-ai/claude-code/bin"));
+    if (npm) return npm;
+  }
+  return null;
+}
+
+function upgradeClaude() {
+  return liveError("Update Claude Code to 2.1.317 or later for chat. Check the version with `claude --version`.",
+    "チャットには Claude Code 2.1.317 以降が必要です。`claude --version` でバージョンを確認し、更新してください");
+}
+
 // 起動場所に紐づく個人の MCP は使い、リポジトリの .mcp.json やフックは自動実行しない。
 function settings(): Options {
-  const claude = whichInPath(process.platform === "win32" ? "claude.exe" : "claude");
+  const claude = claudeExecutable();
   if (!claude) throw liveError("Install Claude Code and make sure `claude` is on PATH before starting kumu live.",
     "Claude Code をインストールし、PATH から `claude` を実行できる状態で kumu live を起動してください");
   return { pathToClaudeCodeExecutable: resolve(claude), cwd: process.cwd(), settingSources: ["user", "local"], persistSession: false };
@@ -43,7 +63,10 @@ async function loadModels(): Promise<ChatModel[]> {
   } });
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
-    return (await session.supportedModels()).map(({ value, displayName, supportedEffortLevels }) => ({
+    const init = await session.initializationResult();
+    // 一覧だけは取得できても、読み取りを制限するフックを登録できない版では送信できない。
+    if (!init.hook_on_failure_supported) throw upgradeClaude();
+    return init.models.map(({ value, displayName, supportedEffortLevels }) => ({
       value, label: displayName.replace(/^Claude\s+/i, ""), efforts: supportedEffortLevels ?? [],
     }));
   } finally { clearTimeout(timer); session.close(); }
@@ -281,6 +304,8 @@ export function chatApi(skill: Skill, lifetime: AbortSignal, target: (body: Reco
       }).catch((e) => {
         if (controller.signal.aborted) throw liveError("Claude timed out. Shorten your message and try again.", "Claude からの応答を待つ時間を超えました。指示を短くして送り直してください");
         if (e instanceof KumuError) throw e;
+        // 一覧を開かずに送ると SDK が初期化時に拒否し、機能の有無を取得できない。
+        if (e instanceof Error && e.message.includes("does not honor onFailure on hook matchers")) throw upgradeClaude();
         throw liveError(`Could not reach Claude. Check your Claude Code version and authentication.\n${e.message}`, `Claude を呼び出せません。Claude Code のバージョンと認証設定を確認してください。\n${e.message}`);
       });
       let { reply, json } = await propose();

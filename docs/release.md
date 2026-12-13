@@ -2,7 +2,7 @@
 
 ## Next release notes
 
-- **Breaking (live).** The standalone executable, wheel and npm package include the Claude Agent SDK JavaScript. Model selection and chat use the user’s `claude` on `PATH`. This fixes missing SDK imports in standalone builds. npm users now need a separate Claude Code installation for chat.
+- **Breaking (live).** The standalone executable, wheel and npm package include the Claude Agent SDK JavaScript. This fixes missing SDK imports in standalone builds. Model selection and chat require Claude Code 2.1.317 or later on `PATH` for [blocking SDK hooks](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md#21317). On Windows, Live can launch the native executable behind npm’s `claude.cmd` and `claude.ps1` launchers.
 
 - CLI help and developer documentation are in English. `kumu live` supports English and Japanese. The `ui` section of `$KUMU_HOME/config.json` stores `language`, `model` and `reasoning_effort` across ports and browsers. Without a language setting, live follows the browser's preferred language, falling back to English. This leaves document language, page hashes and Drive markers unchanged.
 - **Breaking (live).** Without a file, `kumu live` keeps the picker at `/` and uses `/slides`, `/canvas` and `/docs` for previews. Event and feedback APIs are format-specific. External agents must give `live-poll` a URL including the format.
@@ -143,6 +143,8 @@ uvx twine check --strict dist/kumu-*.whl  # Fetching twine needs network access.
 Package smoke tests install the npm tarball offline without fetching additional dependencies. They isolate `KUMU_HOME` under the repository's `tmp/kumu-home`, use `cache/fonts` and fetch missing fonts from Google Fonts.
 
 ## Release procedure
+
+Before tagging a release with the embedded SDK, confirm and record the [Claude Agent SDK redistribution basis](licenses.md#claude-agent-sdk) for the standalone executable, wheels and npm tarball.
 
 1. Merge the `packages/cli/package.json` version bump into main. For Bun, `@resvg/resvg-wasm` or `@jsquash/webp` upgrades, first update pins and run `bun tools/gen_notices.ts`. When `tools/licenses/sources.json` changes its `release`, run the Sources workflow on main to archive [corresponding sources](licenses.md).
 2. Push `v<version>`. `.github/workflows/release.yml` checks matching versions, tests, types and the npm tarball using Bun 1.4.5. Three platform runners build and run binaries, package wheels, validate tags, run `twine check --strict` and test pip and uvx. Linux also runs in a manylinux container at the tag's minimum version.

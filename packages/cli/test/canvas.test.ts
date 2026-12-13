@@ -257,11 +257,12 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は保存で同じ画面を更
     const broken = withNode("追加");
     delete (broken.nodes[0] as { id?: string }).id;
     writeFileSync(file, JSON.stringify(broken));
-    await chrome.until(`!!document.querySelector('[role=alert]')`, "組めない理由を出さない");
+    await chrome.until(`document.querySelector('.live-preview-alert')?.textContent.includes('選択なし') && !!document.querySelector('.live-canvas-error')?.textContent`, "組めない理由を出さない");
     expect(await chrome.evaluate<boolean>(`!!document.querySelector('[data-canvas-item="c"]')`)).toBe(true);
     const links = await chrome.evaluate<number>(`document.querySelectorAll('link[data-kumu-font]').length`);
     writeFileSync(file, JSON.stringify({ ...withNode("追加"), nodes: [{ id: "a", type: "card", title: "変更後", text: "本文は通常の太さ" }, ...withNode("追加").nodes.slice(1)] }));
-    await chrome.until(`!document.querySelector('[role=alert]')&&document.querySelectorAll('link[data-kumu-font]').length>${links}`, "書体が変わっても書体を読まない");
+    await chrome.until(`document.querySelector('.live-preview-alert')?.textContent === '' && !document.querySelector('.live-canvas-error')`, "復旧後もエラーが残った");
+    await chrome.until(`document.querySelectorAll('link[data-kumu-font]').length>${links}`, "書体が変わっても書体を読まない");
     expect(await chrome.evaluate<number>(`window.kept`)).toBe(1); // ページを読み直さない
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);

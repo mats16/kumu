@@ -7,6 +7,7 @@ import type { CanvasState } from "../server/canvas.ts";
 import type { PickData } from "../server/pick.ts";
 import type { SlidesState } from "../server/slides.ts";
 import { CanvasApp } from "./canvas/App.tsx";
+import { repairLabel } from "./Chat.tsx";
 import { DocsApp } from "./docs/App.tsx";
 import { useLive } from "./events.ts";
 import { PickApp } from "./pick/App.tsx";
@@ -25,9 +26,14 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   return (
     <LiveApi.Provider key={session.previewId} value={api}>
       {session.kind === "canvas" ? <CanvasApp home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={state as CanvasState | null} />
-        : session.kind === "slides" ? <SlidesApp home={home} revision={session.revision} input={session.input} title={session.title} feedback={session.mode === "feedback"} state={state as SlidesState | null} />
+        : session.kind === "slides" ? <SlidesApp home={home} error={session.error} revision={session.revision} input={session.input} title={session.title} feedback={session.mode === "feedback"} state={state as SlidesState | null} />
           : <DocsApp home={home} input={session.input} title={session.title} />}
-      {session.kind !== "canvas" && session.error && <pre class="live-build-error" role="alert">{session.error}</pre>}
+      {/* チャットを開くと詳細の表示先が変わるので、読み上げ先は固定する。 */}
+      {session.mode === "claude" && <div class="live-preview-alert" role="alert">
+        {session.error && <span key={session.error}>{repairLabel()}</span>}
+      </div>}
+      {session.error && <pre class={session.kind === "canvas" ? "live-canvas-error" : "live-build-error"}
+        role={session.mode === "claude" ? undefined : "alert"}>{session.error}</pre>}
     </LiveApi.Provider>
   );
 }

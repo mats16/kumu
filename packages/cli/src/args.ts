@@ -1,7 +1,7 @@
 import { KumuError } from "@kumu/core/errors";
 
 export type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
-export const BOOLS: ReadonlySet<string> = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--claude", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
+export const BOOLS: ReadonlySet<string> = new Set(["--hook", "--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--claude", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
 
 const HELP = ["--help", "-h", "help"];
 

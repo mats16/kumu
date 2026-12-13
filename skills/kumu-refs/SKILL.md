@@ -41,6 +41,8 @@ What this skill does not decide: what to research, where to search, how to word 
 
 ## Check the ledger
 
+For [file hooks](../kumu-slides/references/lint.md#lint-in-a-file-hook), `kumu lint "$file" --hook` skips unrelated JSON silently and always exits 0, including on execution errors.
+
 `kumu lint refs.json` checks the file's shape and IDs, and for every fact (used by a page or not) the rules a fact decides by itself: `ref/unverified-fact`, `ref/weak-source`, `ref/sourceless-fact`, `ref/stale-source`. It needs no material.
 
 ## Verify facts: `verifiedAt`

@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { delimiter, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.KUMU_HOME = join(root, "tmp/kumu-home");
@@ -38,7 +38,7 @@ try {
 import assert from "node:assert/strict";
 import * as api from "@mats16/kumu";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { compileDeck, defineComposer } from "@mats16/kumu/compile";
 import { createRenderer, renderCanvasToSvg, mountCanvasViewer } from "@mats16/kumu/viewer";
 import { compileCanvas } from "@mats16/kumu/canvas";
@@ -117,6 +117,33 @@ import type { BuiltinElementJson } from "${entry}";
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
+  // プラグインの定義通りに、同梱スクリプトからインストールした CLI を実行する。
+  const plugin = join(d, "node_modules/@mats16/kumu/skills");
+  const [post] = JSON.parse(readFileSync(join(plugin, ".claude-plugin/plugin.json"), "utf8")).hooks.PostToolUse;
+  const [hook] = post.hooks;
+  const edited = (tool_name, file_path) => {
+    assert.match(tool_name, new RegExp(post.matcher));
+    return run(hook.command, hook.args.map(arg => arg.replace("${CLAUDE_PLUGIN_ROOT}", plugin)), {
+      env: { ...process.env, PATH: join(d, "node_modules/.bin") + delimiter + process.env.PATH },
+      stdio: "pipe", input: JSON.stringify({ hook_event_name: "PostToolUse", tool_name, tool_input: { file_path } }),
+    });
+  };
+  assert.equal(edited("Write", join(d, "package.json")), "");
+  assert.equal(edited("Edit", join(d, "notes.md")), "");
+  const board = join(d, "a board.json");
+  writeFileSync(board, '{"apiVersion":"canvas/v1"}');
+  const feedback = JSON.parse(edited("Edit", board)).hookSpecificOutput;
+  assert.equal(feedback.hookEventName, "PostToolUse");
+  assert.match(feedback.additionalContext, /build\/spec-error/);
+  // npm のグローバル・ローカル両方の配置で、.cmd を実行せず同じ CLI に届く。
+  if (process.platform !== "win32") for (const bin of [d, join(d, "node_modules/.bin")]) {
+    writeFileSync(join(bin, "kumu.cmd"), "");
+    const script = pathToFileURL(join(plugin, "scripts/lint.mjs")).href;
+    const output = run(process.execPath, ["--input-type=module", "-e", `Object.defineProperty(process, "platform", {value:"win32"}); await import(${JSON.stringify(script)})`], {
+      env: { ...process.env, PATH: bin }, stdio: "pipe", input: JSON.stringify({ tool_input: { file_path: board } }),
+    });
+    assert.deepEqual(JSON.parse(output).hookSpecificOutput, feedback);
+  }
   const doctorRes = JSON.parse(run("npx", ["--no-install", "kumu", "doctor"]));
   assert.equal(doctorRes.ok, true);
   assert.equal(doctorRes.version, version);

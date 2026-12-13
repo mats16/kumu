@@ -19,7 +19,7 @@ import { loadDeck, loadDeckWithFonts, prepareDeck, presentationOf } from "@kumu/
 import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
 import { nodeFs } from "@kumu/core/fs-node";
 import { resolveComposer } from "@kumu/elements/composer";
-import { ApiError, GoogleClient, SLIDES } from "@kumu/google";
+import { GoogleClient, SLIDES } from "@kumu/google";
 import { fileId } from "@kumu/core/remote";
 import { DECK_FIELDS } from "@kumu/slides-google/google/plan";
 import { inspect } from "@kumu/slides-google/google/inspect";
@@ -34,7 +34,7 @@ import { refsSchema } from "@kumu/core/references";
 import { specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/presentation/decode";
 import { one, askedHelp } from "./args.ts";
-import { today, out } from "./runtime.ts";
+import { today, out, runCli } from "./runtime.ts";
 import { slideArgs, USAGE, COMMANDS, helpOf, need, pages, size, outDir, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
 import { dumpReferences, mergeReferences, searchReferences } from "./references.ts";
 import { listPages } from "./slide-pages.ts";
@@ -203,8 +203,4 @@ async function live(a: SlideArgs, start: PreviewStartOptions): Promise<void> {
   });
 }
 
-if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
-  main().catch((e) => {
-    console.error(e instanceof KumuError || e instanceof ApiError ? e.message : e); // API のエラーは状態コード・URL・本文だけ
-    process.exit(2); // 1 は点検で要修正が出たとき（lint）だけ。動かせなかったものと分ける
-  });
+if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname) runCli(main);

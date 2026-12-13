@@ -1,3 +1,4 @@
+import { LINT_HOOK_HELP } from "./runtime.ts";
 import { applySettings, resolveSettings } from "./config.ts";
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -36,11 +37,12 @@ export const USAGE = `usage: kumu <command> [arguments]
     pages <deck.json> [--brief]
       Expand nested decks and list page number, type, file, kicker, num, title, lead and takeaway. Paths are relative
       to the real deck directory when possible. Use --brief for a table with one row per page.
-    lint <deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress]
+    lint <deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
       Check source and layout, including build warnings. Add Google checks with --presentation.
       Check the entire deck. Use --pages to report only selected pages and deck-wide findings.
       Use --brief for one line per finding. Exit 1 for reported errors. Use --external for an external audience
       and --no-suppress to ignore suppressions. A refs/v1 ledger alone checks all facts, including unused ones.
+      ${LINT_HOOK_HELP}
     refs-dump <deck.json|doc.json|ledger> [--pages 3,5]
       Print Markdown for reviewing facts, evidence, sources and page JSON (including notes) or document sections.
       Includes ledger-only ref/* checks. It does not judge whether sources support claims. No Google requests,
@@ -71,7 +73,7 @@ export const USAGE = `usage: kumu <command> [arguments]
       The flag takes precedence over the environment variable.
       doc.json opens a read-only, scrolling preview at /docs with an outline. Use --no-open to print the URL
       without launching a browser. Only /slides and /canvas support --claude and --feedback.
-      By default, --claude sends the prompt and source to the Claude Agent SDK on submit and saves edits.
+      By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
       comments and drawings via live-poll. The UI saves ui.language (en or ja), ui.model and ui.reasoning_effort
       in $KUMU_HOME/config.json. The browser language sets the initial language.
@@ -124,7 +126,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   doctor: ["--brief", "--online", "--execute-composer", "--composer", "--theme-dir"],
   schema: ["--brief", "--composer"],
   pages: ["--brief"],
-  lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", ...COMPILE],
+  lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", "--hook", ...COMPILE],
   "refs-dump": ["--pages"],
   "refs-merge": ["--out"],
   "refs-search": [],

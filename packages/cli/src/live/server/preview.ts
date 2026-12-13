@@ -25,6 +25,7 @@ export type PreviewStartOptions = {
 export type PreviewContext = {
   readonly port: number;
   readonly signal: AbortSignal;
+  readonly buildError?: string;
   rebuild(): Promise<void>;
   watchFiles?(paths: Iterable<string>): void;
   /** state（選択・案・指示の状態）を今の値で送り直す */
@@ -63,7 +64,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   catch (e) { watcher.close(); throw e; }
   const url = server.url + o.kind;
   const lifetime = new AbortController();
-  const ctx: PreviewContext = { signal: lifetime.signal, get port() { return server.port; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
+  const ctx: PreviewContext = { signal: lifetime.signal, get buildError() { return session.error; }, get port() { return server.port; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
   const app = createLocalApp(() => server.port);
   // 同じ URL に別の原稿を開いた後、古いタブの操作が届くことがある。外部 Agent は現在の URL を直接指定する。
   app.use("/api/*", async (c, next) => {

@@ -104,6 +104,8 @@ The language selector saves English or Japanese in `ui.language` in [user settin
 
 `render` writes WebP page images and returns absolute paths. Open the images for visual review. `--pages 1,3` limits the output; `--size large|medium|small` selects the long edge (1600/800/200 px). `--base64` returns images for MCP/SDK image blocks and cannot be combined with `--out` or `--changed`. The HTML viewer embeds its fonts and available images in a single file. A remote image that cannot be fetched produces a warning and a 16:9 placeholder; pagination can change when the image becomes available. Local pagination is an estimate; use Google `check` for the final layout. Local PDF generation is not provided.
 
+For [file hooks](../kumu-slides/references/lint.md#lint-in-a-file-hook), `kumu lint "$file" --hook` skips unrelated JSON silently and always exits 0, including on execution errors.
+
 Offline `lint` does not start Mermaid CLI. A missing cached diagram produces a warning that dimension checks were skipped. `render`, `html`, `live`, `apply`, `check`, and `lint --document` generate missing diagrams in `mermaid/` next to `doc.json`. Google fidelity checks use these rendered widths. The first uncached diagram can require downloading Mermaid CLI and Chrome through `npx` and take a few minutes.
 
 With `refs` in doc.json, write to Google Docs only after `kumu lint doc.json` reports no `ref/*` findings, or after telling the user which ones stay and why.

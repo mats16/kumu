@@ -9,11 +9,12 @@ import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { DOCS_COMMANDS } from "./doc-options.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
-import { ApiError, GoogleClient } from "@kumu/google";
+import { GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage } from "./live/server/pick.ts";
 import { COMMANDS } from "./slide-options.ts";
 import { askedHelp, one, parseArgs } from "./args.ts";
+import { runCli } from "./runtime.ts";
 import { main as slidesMain } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
@@ -76,8 +77,4 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   await slidesMain(argv, client, start);
 }
 
-if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
-  main().catch((e) => {
-    console.error(e instanceof KumuError || e instanceof ApiError ? e.message : e); // API のエラーは状態コード・URL・本文だけ
-    process.exit(2); // 1 は点検で要修正が出たとき（lint）だけ。動かせなかったものと分ける
-  });
+if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname) runCli(main);

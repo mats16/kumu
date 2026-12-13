@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { SceneDeck, SceneDiagnostic, ViewerInput } from "@kumu/render/viewer";
 import { measurePageText } from "@kumu/render/webfonts";
-import { DiagnosticList, Icon, IconButton, Spinner, SvgView, tr } from "@kumu/ui";
+import { DiagnosticList, Icon, IconButton, SERVICE_ICON, Spinner, SvgView, tr } from "@kumu/ui";
 import { LanguagePicker } from "../settings.tsx";
 import { hashPage, useRenderedPages } from "../viewer.tsx";
 
@@ -138,7 +138,7 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
       <header class="live-top">
         <div class="docs-name">
           {home}<span class="live-brand">kumu</span>
-          <Icon class="docs-mark" size={23} d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 12h6M9 16h6" />
+          <Icon class="docs-mark" size={23} d={SERVICE_ICON.docs} />
           <strong class="live-title" title={title}>{title}</strong>
         </div>
         <div class="docs-tools" role="group" aria-label={tr("View", "表示")}>

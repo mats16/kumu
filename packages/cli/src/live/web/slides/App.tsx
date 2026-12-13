@@ -3,7 +3,7 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { codePoints } from "@kumu/core/py";
-import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt, tr } from "@kumu/ui";
+import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, SERVICE_ICON, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt, tr } from "@kumu/ui";
 import type { ViewerInput } from "@kumu/render/viewer";
 import { loadWebFonts } from "@kumu/render/webfonts";
 import type { Annotations } from "../../../live-feedback.ts";
@@ -272,6 +272,7 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
       <header class="live-top">
         {home}
         <span class="live-brand">kumu</span>
+        <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />
         <strong class="live-title">{title || deck.title}</strong>
         <LanguagePicker />
         {state.undo && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}

@@ -1,4 +1,5 @@
 // プレゼンテーションのマスター・レイアウトとテーマの相互変換。
+import { defaultCopyright } from "@kumu/core/copyright";
 import { type VirtualFS } from "@kumu/core/fs";
 import { FONT, FONT_EM, JP_FONTS, themeFont } from "@kumu/core/brand";
 import { type SourceOrigin } from "@kumu/core/origin";
@@ -33,7 +34,8 @@ export function createThemeContext(t: Theme = {}, o: ElementThemeOptions & {
   themeSource?: Pick<ResolvedTheme, "baseDir" | "label">;
 } = {}): ThemeContext {
   const brandCopyright = o.copyright ?? "", brandCompany = o.company ?? "";
-  const copyright = t.copyright ?? brandCopyright, company = t.company ?? brandCompany;
+  const company = t.company ?? brandCompany;
+  const copyright = t.copyright ?? (brandCopyright || defaultCopyright(company));
   const layouts = { ...layoutDefs(t), ...(o.themeSource ? { themeBaseDir: o.themeSource.baseDir, themeLabel: o.themeSource.label } : {}) };
   const layoutWarns = layoutWarnings(layouts);
   const variants: Record<string, Variant[]> = {};

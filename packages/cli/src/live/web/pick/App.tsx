@@ -1,7 +1,7 @@
 // kumu live をファイルなしで呼んだときの選択画面。
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Icon, SERVICE_ICON, tr } from "@kumu/ui";
-import { LanguagePicker, Settings } from "../settings.tsx";
+import { SettingsButton, Settings } from "../settings.tsx";
 import type { PickData } from "../../server/pick.ts";
 
 const FOLDER = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
@@ -96,11 +96,7 @@ export function PickApp({ pick: initial }: PickData) {
           <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
           <input type="search" aria-label={search} placeholder={search} value={draft} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
         </label>
-        <div class="pick-language">
-          <Icon d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20" size={17} />
-          <LanguagePicker disabled={busy} />
-          <Icon d="m6 9 6 6 6-6" size={15} />
-        </div>
+        <SettingsButton disabled={busy} />
       </header>
       <aside>
         <h2>{tr("Create new", "新規作成")}</h2>

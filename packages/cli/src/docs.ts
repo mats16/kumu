@@ -30,13 +30,14 @@ import { compileDocument, compileDocumentWithManifest, type CompileDocumentOptio
 import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
 import { formatOrigin } from "@kumu/core/origin";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "@kumu/docs-core/theme";
+import { defaultCopyright } from "@kumu/core/copyright";
 import { askedHelp, one, type Args } from "./args.ts";
 import { today, say } from "./runtime.ts";
 import { DOCS_COMMANDS, USAGE, parseDocArgs } from "./doc-options.ts";
 
 const mdOpts = (a: Args): CompileDocumentOptions => ({ fs: nodeFs(), themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
 const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(nodeFs().realpath(file))) });
-const copyright = (a: Args) => one(a, "--copyright") ?? "";
+const copyright = (a: Args) => one(a, "--copyright") || defaultCopyright(one(a, "--company"));
 const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}\n`));
 
 /** テーマの名前と説明を 1 行ずつ出す。書けない値のあるファイルは、その行に誤りを出して続ける（ほかのテーマを選べるように）。 */
@@ -294,7 +295,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       const d = compileDocument(file, { ...renderedOpts(a, file), fs });
       for (const f of d.readFiles) reads?.add(f);
       warn(d);
-      return documentPreview(d, { copyright: copyright(a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
+      return documentPreview(d, { copyright: copyright(reads ? parseDocArgs(argv) : a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
     };
     if (cmd === "live") {
       await servePreview({

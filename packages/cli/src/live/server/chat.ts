@@ -11,7 +11,7 @@ import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } f
 import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
-import { saveUiSettings } from "../../config.ts";
+import { saveLiveSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, whichInPath } from "../../skills.ts";
 import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../web/chat-images.ts";
@@ -148,7 +148,7 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
       if (typeof body.model !== "string" || Object.keys(body).some((key) => key !== "model" && key !== "effort"))
         throw liveError("Select a model from the list.", "モデルを一覧から選んでください");
       const { model, effort } = await choice(body);
-      await saveUiSettings({ model, reasoning_effort: effort });
+      await saveLiveSettings({ model, reasoning_effort: effort });
       return c.json({ ok: true });
     });
   // ツールの引数は送信したタブだけに届ける。再接続時も未回答の先頭から表示する。

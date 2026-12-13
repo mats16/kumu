@@ -1,0 +1,10 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "5 月の予約完了率は全店で上昇する見込み",
+ "lead": "予約手続きを始めた人のうち、最後まで進んだ人の割合",
+ "body": [
+  {"type": "bars", "series": ["4 月実績（%）", "5 月予測（%）"], "max": 100, "h": 4.5, "ticks": true,
+   "items": [{"name": "北店", "values": [88, 92], "tentative": [2]},
+             {"name": "東店", "values": [75, 83], "tentative": [2]},
+             {"name": "南店", "values": [70, 76], "tentative": [2]},
+             {"name": "西店", "values": [60, 75], "tentative": [2]}]}],
+ "citation": "[予約状況の集計例（架空のデータ）](https://example.com/)"}

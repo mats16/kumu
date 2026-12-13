@@ -1,0 +1,8 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "How to change a booking depends on its type",
+ "body": [
+  {"type": "row", "valign": "middle", "items": [
+    {"type": "card", "title": "Individual bookings", "text": "Change online", "titleFontSize": 20, "fontSize": 14},
+    {"type": "card", "title": "Group bookings", "text": "Call to change", "titleFontSize": 20, "fontSize": 14}]}],
+ "takeaway": "Neither type can be changed less than 24 hours before the start.",
+ "citation": "Source: [Illustrative booking policy](https://example.com/)"}

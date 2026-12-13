@@ -35,7 +35,8 @@ test("見本のデッキは lint の error なしに組め、どのページに�
   expect(await errors(join(GALLERY, "deck.json"))).toEqual([]);
   const pages: string[] = JSON.parse(readFileSync(join(GALLERY, "deck.json"), "utf8")).pages;
   expect(readdirSync(join(GALLERY, "previews")).sort()).toEqual(pages.map((p) => `${basename(p, ".json")}.webp`).sort());
-  for (const [, path] of REF.matchAll(/\]\(\.\.\/examples\/gallery\/([^)]+)\)/gu)) expect(existsSync(join(GALLERY, path!)), path).toBe(true);
+  const examples = readFileSync(join(SKILL, "references/reading-examples.md"), "utf8");
+  for (const [, path] of (REF + examples).matchAll(/\]\(\.\.\/examples\/gallery\/([^)]+)\)/gu)) expect(existsSync(join(GALLERY, path!)), path).toBe(true);
 });
 
 test("リファレンスの JSON の例は、そのまま組める", async () => {

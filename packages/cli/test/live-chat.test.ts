@@ -570,7 +570,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
   try {
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-actions .pick-canvas")', "作成ボタンが出ない");
-    expect(await chrome.evaluate<boolean>('!document.querySelector(".pick-list") && document.querySelector("h1").textContent === "新規作成"')).toBe(true);
+    expect(await chrome.evaluate<boolean>('!document.querySelector(".pick-list") && document.querySelector(".pick-empty").textContent.includes("原稿")')).toBe(true);
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
     expect(await chrome.evaluate<number>('document.querySelector(".live-language").getBoundingClientRect().left')).toBeGreaterThan(0);
     await chrome.evaluate(`const changeLanguage = value => {
@@ -912,3 +912,23 @@ test.skipIf(!existsSync(CHROME))("一覧・サイドバー・チャットを切�
     await chrome.until('document.querySelector("main svg")?.textContent.includes("別ページ")', "一覧から編集に戻れない");
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);
+
+test.skipIf(!existsSync(CHROME))("フォルダの検索・移動・原稿作成とプレビューからの復帰", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-folders-"));
+  mkdirSync(join(dir, "データ #1".normalize("NFD")));
+  const srv = await start(dir, []);
+  const chrome = await openChrome(join(dir, "profile"));
+  try {
+    await chrome.open(srv.url);
+    await chrome.evaluate('const q = document.querySelector(".pick-search input"); q.value = "データ"; q.dispatchEvent(new Event("input", {bubbles: true}))');
+    await chrome.until('document.querySelectorAll(".pick-folders a").length === 1', "検索できない");
+    await chrome.click(".pick-folders a");
+    await chrome.until('document.querySelector("h1")?.textContent.normalize() === "データ #1"', "フォルダに移動できない");
+    await chrome.click(".pick-actions .pick-canvas");
+    await chrome.until('!!document.querySelector(".live-home")', "Canvas を開けない");
+    await chrome.click(".live-home");
+    await chrome.until('!!document.querySelector(".pick-list .pick-canvas")', "元のフォルダに戻れない");
+    await chrome.click(".pick-toolbar nav a");
+    await chrome.until('!!document.querySelector(".pick-folders")', "上の階層に戻れない");
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);

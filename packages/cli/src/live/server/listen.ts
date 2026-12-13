@@ -1,5 +1,6 @@
 // 同じポートで選択画面と形式ごとのプレビューを並行して開く。
 import { spawn } from "node:child_process";
+import { isAbsolute } from "node:path";
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { KumuError } from "@kumu/core/errors";
@@ -58,8 +59,9 @@ export function listen(port: number): Promise<LocalServer> {
   });
 }
 
-/** URL はブラウザー、フォルダは Finder・エクスプローラーで開く。画面のない環境では開けないので、失敗は捨てる（URL は出してある）。 */
+/** URL はブラウザー、フォルダは Finder・エクスプローラーに表示する。画面のない環境では開けないので、失敗は捨てる（URL は出してある）。 */
 export function openInOs(url: string): void {
-  const [cmd, args]: [string, string[]] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["explorer.exe", [url]] : ["xdg-open", [url]];
+  // macOS では .app もディレクトリなので、直接開くと起動してしまう。
+  const [cmd, args]: [string, string[]] = process.platform === "darwin" ? ["open", isAbsolute(url) ? ["-R", url] : [url]] : process.platform === "win32" ? ["explorer.exe", [url]] : ["xdg-open", [url]];
   spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }

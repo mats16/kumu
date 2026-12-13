@@ -25,7 +25,7 @@ Outputs report absolute paths. `html` writes `index.html`; `render` writes `canv
 
 The language selector switches between English and Japanese. Live saves language, Claude model and reasoning effort under `ui` in [user settings](../kumu-slides/references/install.md#user-settings), shared across browsers and ports.
 
-`kumu live canvas.json` watches the board at `/canvas`. Without a file, `kumu live` keeps the picker at `/`. Open a file from the list or create a board or deck under **Create new**. The folder icon next to the kumu wordmark returns to the picker, even while chat is collapsed. Opening a deck at `/slides` or a document preview at `/docs` keeps the board available at `/canvas`. The picker blocks switching files of the same format during edits and until outstanding feedback is acknowledged. If a new file fails to open, it stays on disk and appears in the refreshed list.
+`kumu live canvas.json` watches the board at `/canvas`. Without a file, `kumu live` browses the working directory and its subfolders at `/`. `--live-root ~/Documents` changes the top folder. New files go in the displayed folder. Open a file from the list or create a board or deck under **Create new**. The folder icon next to the kumu wordmark returns to the picker, even while chat is collapsed. Opening a deck at `/slides` or a document preview at `/docs` keeps the board available at `/canvas`. The picker blocks switching files of the same format during edits and until outstanding feedback is acknowledged. If a new file fails to open, it stays on disk and appears in the refreshed list.
 
 ## Instructions from the board
 

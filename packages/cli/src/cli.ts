@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // kumu 統合 CLI。JSON の apiVersion とコマンドで Docs / Slides へ振り分ける。
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import type { PreviewStartOptions } from "./live/server/preview.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
@@ -18,6 +19,7 @@ import { main as slidesMain } from "./slides.ts";
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
   const help = askedHelp(argv);
   const live = argv[0] === "live" && help === null ? parseArgs(argv) : undefined;
+  if (live?.flags.has("--live-root") && live.pos.length !== 1) throw new KumuError("--live-root はファイルを指定せず kumu live --live-root <dir> で使う");
   if (live?.pos.length === 1) {
     const keys = [...live.flags.keys(), ...live.bools], allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!, ...DOCS_COMMANDS.live!];
     for (const key of keys) {
@@ -25,16 +27,19 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const near = nearKey(key, allowed);
       throw new KumuError(`live に ${key} は使えない。${near ? `${near} のことなら、そう書く` : "使えるものは kumu live --help"}`);
     }
-    const dir = process.cwd(), flags = argv.slice(1);
+    const root = one(live, "--live-root") ?? (process.env.KUMU_LIVE_ROOT || ".");
+    const dir = root === "~" || root.startsWith("~/") ? join(homedir(), root.slice(1)) : resolve(root);
+    if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw new KumuError(`--live-root ${dir}: 存在するフォルダを指定する`);
+    const flags = argv.slice(1).filter((value, i) => value !== "--live-root" && argv[i] !== "--live-root");
     const docFlags = flags.filter((v) => v !== "--claude" && v !== "--feedback");
-    const candidates = () => [...liveInputs(dir), ...newInputs(dir)].map((candidate) => {
+    const candidates = (dir: string) => [...liveInputs(dir), ...newInputs(dir)].map((candidate) => {
       const docs = candidate.kind === "docs";
       const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
-      const incompatible = keys.filter((key) => (!docs || docFlags.includes(key)) && !supported.includes(key));
+      const incompatible = keys.filter((key) => key !== "--live-root" && (!docs || docFlags.includes(key)) && !supported.includes(key));
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
     const server = await listen(Number(one(live, "--port") ?? 8080));
-    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind, file }) => {
+    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind, file }, dir) => {
       const preview = { rejectInitialBuildError: true, server };
       if (kind === "docs") await docsMain(["live", resolve(dir, file), ...docFlags], client, preview);
       else await main(["live", resolve(dir, file), ...flags], client, preview);

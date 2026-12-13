@@ -15,9 +15,16 @@ export function PickApp({ pick: initial }: PickData) {
   const { saving } = useContext(Settings);
   const [pick, setPick] = useState(initial);
   const LABEL = { slides: tr("Slides", "スライド"), canvas: "Canvas", docs: tr("Document", "文書") };
-  const reveal = pick.platform === "darwin" ? tr("Open in Finder", "Finder で開く") : pick.platform === "win32" ? tr("Open in File Explorer", "エクスプローラーで開く") : tr("Open folder", "フォルダを開く");
+  const reveal = pick.platform === "darwin" ? tr("Show in Finder", "Finder に表示") : pick.platform === "win32" ? tr("Open in File Explorer", "エクスプローラーで開く") : tr("Open folder", "フォルダを開く");
   document.title = tr("kumu live — Open a file", "kumu live — 開くファイルを選ぶ");
-  const files = pick.candidates.filter((c) => !c.create), actions = pick.candidates.filter((c) => c.create);
+  const [query, setQuery] = useState("");
+  const term = query.trim().normalize().toLowerCase();
+  const matches = (name: string) => name.normalize().toLowerCase().includes(term);
+  const folders = pick.folders.filter(matches);
+  const files = pick.candidates.filter((c) => !c.create && (matches(c.file) || matches(c.title)));
+  const actions = pick.candidates.filter((c) => c.create);
+  const parts = pick.dir ? pick.dir.split("/") : [];
+  const href = (path: string) => path ? "/?dir=" + encodeURIComponent(path) : "/";
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -29,11 +36,11 @@ export function PickApp({ pick: initial }: PickData) {
     if (opening !== undefined) return;
     setOpening(id);
     try {
-      const r = await fetch("/pick", { method: "POST", body: new URLSearchParams({ id, language: document.documentElement.lang }) });
+      const r = await fetch("/pick" + location.search, { method: "POST", body: new URLSearchParams({ id, language: document.documentElement.lang }) });
       const data = await r.json();
       if (data.pick) setPick(data.pick);
       if (!r.ok) throw new Error(data.error);
-      location.assign(data.path);
+      location.assign(data.path + location.search);
     } catch (e) { setError((e as Error).message); setOpening(undefined); }
   }
   function card(c: PickData["pick"]["candidates"][number]) {
@@ -55,22 +62,55 @@ export function PickApp({ pick: initial }: PickData) {
       </button>
     );
   }
+  async function revealFolder() {
+    try {
+      const response = await fetch("/reveal" + location.search, { method: "POST" });
+      if (!response.ok) throw new Error((await response.json()).error);
+    } catch (e) { setError((e as Error).message); }
+  }
+  const busy = saving || opening !== undefined;
+  const search = tr("Search this folder", "このフォルダ内を検索");
   return (
-    <main class={`kumu-light pick${opening !== undefined ? " pick-busy" : ""}`}>
-      <LanguagePicker disabled={opening !== undefined} />
+    <main class="kumu-light pick">
       <header>
-        <div class="pick-brand">kumu live</div>
-        <h1>{files.length ? tr("Open a file", "ファイルを開く") : tr("Create new", "新規作成")}</h1>
-        <button type="button" class="pick-dir" title={reveal} onClick={() => void fetch("/reveal", { method: "POST" })}>
-          <Icon d={FOLDER} size={15} /><span>{pick.dir}</span><span class="pick-sr">（{reveal}）</span>
-        </button>
+        <strong>kumu <span>live</span></strong>
+        <label class="pick-search">
+          <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
+          <input type="search" aria-label={search} placeholder={search} value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+        </label>
+        <LanguagePicker disabled={busy} />
       </header>
-      {error && <p class="pick-error" role="alert">{error}</p>}
-      {!!files.length && <section class="pick-list" aria-label={tr("Open a file", "ファイルを開く")}>{files.map(card)}</section>}
-      {!!actions.length && <section aria-label={tr("Create new", "新規作成")}>
-        {!!files.length && <h2>{tr("Create new", "新規作成")}</h2>}
+      <aside>
+        <h2>{tr("Create new", "新規作成")}</h2>
         <div class="pick-actions">{actions.map(card)}</div>
-      </section>}
+      </aside>
+      <div class="pick-content">
+        <div class="pick-toolbar">
+          <nav aria-label={tr("Folder path", "フォルダの階層")}>
+            {[pick.root, ...parts].map((name, i) => (
+              i === parts.length ? <h1 key={i}>{name}</h1> :
+                <a key={i} href={busy ? undefined : href(parts.slice(0, i).join("/"))}>{name}<Icon d="m9 6 6 6-6 6" size={16} /></a>
+            ))}
+          </nav>
+          <button type="button" class="pick-dir" title={reveal} aria-label={reveal} onClick={revealFolder}>
+            <Icon d="M13 4h7v7m0-7L10 14M9 5H4v15h15v-5" size={17} /><span>{reveal}</span>
+          </button>
+        </div>
+        {error && <p class="pick-error" role="alert">{error}</p>}
+        {!!folders.length && <section>
+          <h2>{tr("Folders", "フォルダ")}</h2>
+          <div class="pick-folders">{folders.map((name) =>
+            <a key={name} title={name} href={busy ? undefined : href([...parts, name].join("/"))}>
+              <Icon d={FOLDER} size={24} /><span>{name}</span>
+            </a>)}</div>
+        </section>}
+        <section>
+          <h2>{tr("Files", "ファイル")}</h2>
+          {files.length ? <div class="pick-list">{files.map(card)}</div> :
+            <p class="pick-empty">{term ? tr("No matching files", "一致するファイルはありません") :
+              tr("No kumu files in this folder", "このフォルダに kumu の原稿はありません")}</p>}
+        </section>
+      </div>
     </main>
   );
 }

@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main } from "../src/cli.ts";
@@ -86,7 +86,7 @@ test("ページで選ぶと選んだファイルを返し、よそのオリジ�
     expect((await fetch(url + "reveal", { method: "POST", headers: { origin: "https://example.com" } })).status).toBe(403);
     expect((await fetch(url + "pick", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "id=../doc.json" })).status).toBe(400);
     expect(await (await post({ origin: url.slice(0, -1) })).json()).toEqual({ path: "/slides" });
-    expect(picked).toEqual(list[1]!);
+    expect(picked).toMatchObject(list[1]!);
     expect((await fetch(url)).status).toBe(200);
   } finally { await server.close(); }
 });
@@ -114,7 +114,7 @@ test("選んだスライドと Canvas の起動に失敗しても、同じ URL �
 }, 10_000);
 
 
-test("Windows でもフォルダ名の記号をシェルで解釈せず、そのまま OS に渡す", () => {
+test("Windows でシェルを介さず、macOS でアプリを起動せずフォルダを表示する", () => {
   const source = `
     import childProcess from "node:child_process";
     import { syncBuiltinESMExports } from "node:module";
@@ -123,14 +123,19 @@ test("Windows でもフォルダ名の記号をシェルで解釈せず、その
       return { on() { return this; }, unref() {} };
     };
     syncBuiltinESMExports();
-    Object.defineProperty(process, "platform", { value: "win32" });
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
     const { openInOs } = await import(${JSON.stringify(new URL("../src/live/server/listen.ts", import.meta.url).href)});
     openInOs("C:" + String.fromCharCode(92) + "work" + String.fromCharCode(92) + "R&D");
     openInOs("http://127.0.0.1:8080/");
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    openInOs("/Applications/Example.app");
+    openInOs("/Users/test/Documents");
+    openInOs("http://127.0.0.1:8080/");
   `;
   const calls = execFileSync("node", ["--input-type=module", "--eval", source], { encoding: "utf8" }).trim().split("\n").map((line) => JSON.parse(line));
-  expect(calls.map((call) => call.command)).toEqual(["explorer.exe", "explorer.exe"]);
-  expect(calls.map((call) => call.args)).toEqual([["C:\\work\\R&D"], ["http://127.0.0.1:8080/"]]);
+  expect(calls.map((call) => call.command)).toEqual(["explorer.exe", "explorer.exe", "open", "open", "open"]);
+  expect(calls.map((call) => call.args)).toEqual([["C:\\work\\R&D"], ["http://127.0.0.1:8080/"],
+    ["-R", "/Applications/Example.app"], ["-R", "/Users/test/Documents"], ["http://127.0.0.1:8080/"]]);
   expect(calls.every((call) => !call.options.shell)).toBe(true);
 });
 
@@ -382,3 +387,50 @@ test("文書だけのフォルダで既存名を避け、選択中に同名フ�
     expect(readdirSync(dir).sort()).toEqual(["01-cover.json", "deck-2.json", "deck.json", "doc.json"]);
   } finally { await stop(); }
 });
+
+test("起点配下で同名の原稿を区別し、選んだ階層にだけ作成する", async () => {
+  const cwd = folder({}), root = folder({ "canvas.json": validCanvas });
+  const sub = "資料 & #1", nested = join(root, sub);
+  mkdirSync(nested);
+  mkdirSync(join(root, ".hidden"));
+  symlinkSync(cwd, join(root, "outside"), "dir");
+  symlinkSync(join(root, "canvas.json"), join(nested, "link.json"));
+  writeFileSync(join(nested, "canvas.json"), JSON.stringify({ ...validCanvas, name: "別の図" }));
+  const { url, stop } = await startLive(cwd, "--live-root", root);
+  try {
+    const top = await pickPage(url);
+    expect(top.folders).toEqual([sub]);
+    const query = "?dir=" + encodeURIComponent(sub);
+    const page = await pickPage(url + query);
+    expect(page.candidates.map((c) => c.file)).toEqual(["canvas.json", "deck.json", "canvas-2.json"]);
+    const open = (id: string) => fetch(url + "pick" + query, { method: "POST", body: new URLSearchParams({ id }) });
+    expect((await pick(url, top.candidates[0]!.id)).ok).toBe(true);
+    expect((await open(top.candidates[0]!.id)).status).toBe(400);
+    expect((await open(page.candidates[0]!.id)).ok).toBe(true);
+    expect((await firstSession(url + "canvas")).title).toBe("別の図");
+    expect((await open(page.candidates[2]!.id)).ok).toBe(true);
+    expect(existsSync(join(nested, "canvas-2.json"))).toBe(true);
+    expect(existsSync(join(root, "canvas-2.json"))).toBe(false);
+    renameSync(nested, join(root, "moved"));
+    expect((await fetch(url + query)).url).toBe(url);
+    for (const path of [sub, "..", sub + "/..", ".hidden", "outside", cwd]) {
+      const response = await fetch(url + "?dir=" + encodeURIComponent(path), { redirect: "manual" });
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/");
+      for (const route of ["pick", "reveal"]) {
+        expect((await fetch(url + route + "?dir=" + encodeURIComponent(path), { method: route ? "POST" : "GET" })).status).toBe(400);
+      }
+    }
+  } finally { await stop(); }
+}, 30_000);
+
+test("live の起点は環境変数より引数を優先する", async () => {
+  const cwd = folder({}), root = folder({ "canvas.json": validCanvas });
+  for (const flags of [[], ["--live-root", "."]]) {
+    const { url, stop } = await start(["live", "--no-open", "--port", "0", ...flags], { cwd, liveRoot: root });
+    try {
+      const page = await pickPage(url);
+      expect(page.candidates.filter((c) => !c.create).map((c) => c.file)).toEqual(flags.length ? [] : ["canvas.json"]);
+    } finally { await stop(); }
+  }
+}, 30_000);

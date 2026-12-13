@@ -445,7 +445,9 @@ test.skipIf(!existsSync(CHROME))("公開ボタンで保存先と名前を確認�
     await chrome.open(url);
     const button = ".live-show + .live-publish-button", submit = ".live-publish [type=submit]";
     await chrome.until('!!document.querySelector(".live-show + .live-publish-button")', "スライドショーの右に公開ボタンが出ない");
+    const width = await chrome.evaluate<number>("innerWidth");
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 680, deviceScaleFactor: 1, mobile: false });
+    await chrome.until("innerWidth === 320", "画面幅が 320px にならない");
     expect(await chrome.evaluate(`(() => {
       const undo = document.querySelector(".live-publish-button").cloneNode(true);
       undo.className = "kumu-btn live-undo";
@@ -455,6 +457,7 @@ test.skipIf(!existsSync(CHROME))("公開ボタンで保存先と名前を確認�
       return fits;
     })()`)).toBe(true);
     await chrome.send("Emulation.clearDeviceMetricsOverride");
+    await chrome.until(`innerWidth === ${width}`, "画面幅が元に戻らない");
     await chrome.click(button);
     await chrome.until('!!document.querySelector(".live-publish input")', "作成画面が出ない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-publish [name=name]").value')).toMatch(/^\d{8}_発表$/);

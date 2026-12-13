@@ -55,20 +55,23 @@ export function PickApp({ pick: initial }: PickData) {
       location.assign(data.path);
     } catch (e) { setError((e as Error).message); setOpening(undefined); }
   }
-  function card(c: PickData["pick"]["candidates"][number]) {
-    const title = c.create ? (c.kind === "canvas" ? tr("Create a canvas", "Canvas を作成") : tr("Create slides", "スライドを作成")) : c.title || c.file;
-    const detail = c.create ? c.create.cover : c.kind === "docs" ? c.subtitle : c.kind === "canvas"
+  const filenames = (c: typeof pick.candidates[number]) => [c.file, c.create?.cover].filter(Boolean).join("\n");
+  function card(c: typeof pick.candidates[number]) {
+    const title = c.create ? LABEL[c.kind] : c.title || c.file;
+    const detail = c.create ? undefined : c.kind === "docs" ? c.subtitle : c.kind === "canvas"
       ? tr(`${c.nodeCount} node${c.nodeCount === 1 ? "" : "s"}`, `${c.nodeCount} ノード`)
       : tr(`${c.pageCount} page${c.pageCount === 1 ? "" : "s"}`, `${c.pageCount} ページ`);
     const loading = opening === c.id;
     const badge = c.create ? <Icon d="M5 12h14M12 5v14" /> : LABEL[c.kind];
     return (
-      <button key={c.id} type="button" class={`pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`}
+      <button key={c.id} type="button" title={c.create ? filenames(c) : undefined}
+        aria-label={c.create && !loading && !c.incompatible ? tr(`Create ${title}`, `${title}を作成`) : undefined}
+        class={`pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`}
         disabled={!!c.incompatible || saving || opening !== undefined} aria-busy={loading || undefined} onClick={() => void open(c.id)}>
         <span class="pick-icon"><Icon d={SERVICE_ICON[c.kind]} size={c.create ? 21 : 24} /></span>
         <span class="pick-body">
           <span class="pick-title">{title}</span>
-          <span class="pick-meta"><span class="pick-file">{c.file}</span>{detail && <span>{detail}</span>}</span>
+          {!c.create && <span class="pick-meta"><span class="pick-file">{c.file}</span>{detail && <span>{detail}</span>}</span>}
           {c.snippet && <span class="pick-snippet">{c.page && `p${c.page} · `}{c.snippet}</span>}
           {c.incompatible && <span class="pick-reason">{c.incompatible.join(", ")} {tr("unavailable for this format", "はこの形式では使えません")}</span>}
         </span>
@@ -87,16 +90,24 @@ export function PickApp({ pick: initial }: PickData) {
   return (
     <main class="kumu-light pick">
       <header>
-        <strong>kumu <span>live</span></strong>
+        <strong>kumu</strong>
         <label class="pick-search">
           <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
           <input type="search" aria-label={search} placeholder={search} value={query} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
         </label>
-        <LanguagePicker disabled={busy} />
+        <div class="pick-language">
+          <Icon d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20" size={17} />
+          <LanguagePicker disabled={busy} />
+          <Icon d="m6 9 6 6 6-6" size={15} />
+        </div>
       </header>
       <aside>
         <h2>{tr("Create new", "新規作成")}</h2>
         <div class="pick-actions">{actions.map(card)}</div>
+        <details class="pick-names">
+          <summary>{tr("Planned filenames", "作成するファイル名")}</summary>
+          {actions.map((c) => <div key={c.id}>{LABEL[c.kind]}<div class="pick-file">{filenames(c)}</div></div>)}
+        </details>
       </aside>
       <div class="pick-content">
         <div class="pick-toolbar">
@@ -111,17 +122,17 @@ export function PickApp({ pick: initial }: PickData) {
           </button>
         </div>
         {error && <p class="pick-error" role="alert">{error}</p>}
-        {!!folders.length && <section>
-          <h2>{tr("Folders", "フォルダ")}</h2>
-          <div class="pick-folders">{folders.map((name) =>
-            <a key={name} title={name} href={busy ? undefined : href([...parts, name].join("/"))}>
-              <Icon d={FOLDER} size={24} /><span>{name}</span>
-            </a>)}</div>
-        </section>}
         <section>
-          <h2>{tr("Files", "ファイル")}</h2>
-          {files.length ? <div class="pick-list">{files.map(card)}</div> :
-            <p class="pick-empty">{term ? tr("No matching files", "一致するファイルはありません") :
+          <h2>{tr("Name", "名前")}</h2>
+          {folders.length || files.length ? <div class="pick-list">
+            {folders.map((name) =>
+              <a class="pick-card pick-folder" key={name} title={name} href={busy ? undefined : href([...parts, name].join("/"))}>
+                <span class="pick-icon"><Icon d={FOLDER} size={24} fill /></span>
+                <span class="pick-title">{name}</span>
+              </a>)}
+            {files.map(card)}
+          </div> :
+            <p class="pick-empty">{term ? tr("No matching files or folders", "一致するファイルやフォルダはありません") :
               tr("No kumu files in this folder", "このフォルダに kumu の原稿はありません")}</p>}
         </section>
       </div>

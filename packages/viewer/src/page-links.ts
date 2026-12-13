@@ -20,14 +20,24 @@ export function listenPageLinks(root: HTMLElement, syncHash: boolean, show: (ind
       if (page !== undefined) show(page);
     }, { signal });
   }
-  root.addEventListener("click", (event) => {
+  function follow(event: MouseEvent) {
     if (event.defaultPrevented || !(event.target instanceof Element)) return;
-    const href = event.target.closest("a[href]")?.getAttribute("href");
-    if (!href) return;
+    const link = event.target.closest("a[href]");
+    const href = link?.getAttribute("href");
+    if (!link || !href) return;
     const page = pageFromHash(href);
     if (typeof page !== "number") return;
+    if (syncHash && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+      // base があっても現在の文書を開く。別タブなどの操作はブラウザーに任せる。
+      const destination = new URL(href, location.href).href;
+      link.setAttribute("href", destination);
+      setTimeout(() => { if (link.getAttribute("href") === destination) link.setAttribute("href", href); }, 0);
+      return;
+    }
     event.preventDefault();
     if (syncHash) location.hash = href;
     else show(page);
-  }, { signal });
+  }
+  root.addEventListener("click", follow, { signal });
+  if (syncHash) root.addEventListener("auxclick", follow, { signal });
 }

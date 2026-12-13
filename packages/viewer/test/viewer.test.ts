@@ -819,7 +819,18 @@ test.skipIf(!existsSync(CHROME))("base があっても URL 同期とページリ
     } });
     await new Promise((resolve) => setTimeout(resolve, 100));
     if (location.href !== url + "#p1") throw new Error(location.href);
-    root.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    const link = root.querySelector("a")!;
+    for (const options of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }]) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const event = new MouseEvent(options.button ? "auxclick" : "click", { bubbles: true, cancelable: true, ...options });
+      // ブラウザーに渡る直前で確認し、テスト中に別タブを開かない。
+      let cancelled = true;
+      document.addEventListener(event.type, (e) => { cancelled = e.defaultPrevented; e.preventDefault(); }, { once: true });
+      link.dispatchEvent(event);
+      if (cancelled || link.getAttribute("href") !== url + "#p2" || location.href !== url + "#p1") throw new Error("別タブのリンク");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 100));
     if (location.href !== url + "#p2" || root.querySelector("input")?.value !== "2") throw new Error(location.href);
     viewer.destroy();

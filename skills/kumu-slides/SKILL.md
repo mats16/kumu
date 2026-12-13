@@ -53,13 +53,13 @@ A theme file can also set `"copyright"` and `"company"`. Both are optional. Writ
 
 ## Build the slides
 
-**Before choosing a layout, components or text sizes for a new or revised page, read both [design principles](references/design-principles.md) and [visual design](references/visual-design.md).** The user's instructions, theme and composer take precedence. Choose a consistent set of text sizes for the deck. If you delegate pages, give each author those sizes and explicitly ask them to read both files before choosing the page layout.
+**Read both [design principles](references/design-principles.md) and [visual design](references/visual-design.md) before planning the page order or choosing a layout, components or text sizes for a new or revised page.** The user's instructions, theme and composer take precedence. Choose a consistent set of text sizes for the deck. If you delegate pages, give each author those sizes and explicitly ask them to read both files before choosing the page layout.
 
 Copy this checklist and check off each step as you go.
 
 ```
-- [ ] 1. Decide what the deck says and the order of pages (one message per page)
-- [ ] 2. Read design-principles.md and visual-design.md before choosing layouts and sizes, then write deck.json and the page JSON files
+- [ ] 1. Read design-principles.md and visual-design.md, then decide what the deck says and the order of pages (one message per page)
+- [ ] 2. Write deck.json and the page JSON files
 - [ ] 3. Fix what lint reports (until there are 0 errors)
 - [ ] 4. Render to WebP and look at every page (after a fix, go back to 3)
 ```

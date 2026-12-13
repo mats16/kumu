@@ -11,6 +11,7 @@ This document records how we handle license notices, LGPL relinking and MPL sour
 | `webp-1.5.0.txt` | Source notices for libwebp and the Emscripten 2.0.34 runtime (musl, libc++, libc++abi, compiler-rt) | `gen_notices.ts` |
 | `gcc-13.1.0-ubuntu.txt` | Ubuntu GCC package copyright from Bun's GNU/Linux sysroot, identical on both CPUs | See GCC runtime below |
 | `bun-1.4.5.txt` | Bun LICENSE.md, components missing from its table, source copyright and license texts | `gen_notices.ts` |
+| `claude-agent-sdk-0.3.339.txt` | `LicenseRef-Anthropic-Claude-Agent-SDK` for the SDK JavaScript. The package’s `LICENSE.md` supplies its own notice. The supplement covers Zod, MCP SDK, Ajv, OpenTelemetry API and related code embedded in `sdk.mjs`. | npm package notices. The SDK embeds `@opentelemetry/api` 1.9.0, independently of the workspace version. |
 | `budoux-0.9.3.txt` | LICENSE missing from npm | Added manually |
 | `saxes-6.0.0.txt` | LICENSE missing from npm | Upstream v6.0.0 tag |
 | `resvg-wasm-2.6.2.Cargo.lock` | Reconstructed dependency versions for resvg-js v2.6.2 | See resvg-wasm below |
@@ -21,6 +22,16 @@ Each supplemental file starts with `SPDX-License-Expression[ <target>]: <express
 When upgrading `@resvg/resvg-wasm`, `lindera-wasm` or `@jsquash/webp`, review and update the corresponding `RESVG`, `LINDERA` or `WEBP` version in `gen_notices.ts`, source commits, toolchains and the resvg lockfile. Generation rejects installed versions that differ from the pins. Packaging rejects versions without supplemental files. After these updates or a Bun upgrade, run `GITHUB_TOKEN=$(gh auth token) bun tools/gen_notices.ts` with cargo and access to GitHub and crate proxies. Allow several minutes. Review and commit the diff. New dependencies in Bun's `scripts/build/deps` require license review and an entry in `C_SPDX`. Generation also stops for crates missing license text. If neither the crate nor its repository contains the text and Cargo.toml specifies a single license, use SPDX's text and leave unknown copyright holders unspecified (safer-bytes and selectors).
 
 `bun-<version>-ports.json` lists every GitHub and npm reference in upstream LICENSE.md and pins each original license to a commit or npm version. Explicit revisions take precedence. Otherwise use the latest revision before the Bun tag timestamp. This preserves original notices alongside per-file attributions without establishing the exact revision used for each port.
+
+### Claude Agent SDK
+
+The standalone executable, wheels and npm tarball embed the JavaScript from `@anthropic-ai/claude-agent-sdk` 0.3.339. The user installs Claude Code separately. Each user authenticates with their own credentials.
+
+The SDK's `LICENSE.md` reserves rights and links to [Anthropic’s legal agreements](https://code.claude.com/docs/en/legal-and-compliance). The [SDK overview](https://code.claude.com/docs/en/agent-sdk/overview) points to the [Commercial Terms](https://www.anthropic.com/legal/commercial-terms). Section A.1 covers use in products for end users, subject to the restrictions in D.4. Anthropic also [documents bundling with Bun](https://code.claude.com/docs/en/agent-sdk/typescript#compile-to-a-single-executable).
+
+**Public redistribution remains unconfirmed.** These sources describe product use and compilation. We found no explicit grant for publishing copies of the SDK JavaScript in all three formats. `LicenseRef-Anthropic-Claude-Agent-SDK` identifies the notice only.
+
+[GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) are downloadable by signed-in repository readers before a release exists. Leave `APPROVED_CLAUDE_AGENT_SDK` empty in [release.yml](../.github/workflows/release.yml) until the agreement or confirmation from Anthropic covers the standalone executable, wheels and npm tarball. Record the basis, SDK version and formats here in the same change that sets the approved version. An SDK upgrade requires a new check.
 
 ### Lindera
 

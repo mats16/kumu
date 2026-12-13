@@ -18,10 +18,11 @@ export function japaneseHome(dir: string) {
 }
 
 /** bun でコマンドを動かし、出した URL がそろうまで待つ。urls() は出した URL を順に返し、lines() は標準出力の JSON の行を返す */
-export async function startLive(args: string[], o: { cwd?: string; script?: boolean; home?: string; rootDir?: string } = {}) {
-  const command = o.script ? [process.execPath, "-e", args[0]!] : [process.execPath, join(ROOT, "packages/cli/src/cli.ts"), ...args];
+export async function startLive(args: string[], o: { cwd?: string; binary?: string; path?: string; script?: boolean; home?: string; rootDir?: string } = {}) {
+  const command = o.binary ? [o.binary, ...args] : o.script ? [process.execPath, "-e", args[0]!] : [process.execPath, join(ROOT, "packages/cli/src/cli.ts"), ...args];
   const env: NodeJS.ProcessEnv = { ...process.env, KUMU_ROOT_DIR: o.rootDir };
   if (o.home) env.KUMU_HOME = o.home;
+  if (o.path) env.PATH = o.path;
   const child = Bun.spawn(command, { cwd: o.cwd ?? ROOT, env, stdout: "pipe", stderr: "pipe" });
   let stderr = "", stdout = "";
   const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
@@ -69,6 +70,47 @@ export async function firstSession(url: string) {
   try { return await events.next("session"); } finally { await events.close(); }
 }
 
+/** レンダラーが落ちても Chrome 本体と接続は残るので、読み込みとコマンドの両方を中断する。 */
+export function chromeCommands(socket: Pick<WebSocket, "addEventListener" | "send">) {
+  type Reply = { result?: { result?: { value?: unknown }; exceptionDetails?: unknown } };
+  const loaded = "Page.loadEventFired";
+  const pending = new Map<number | string, ReturnType<typeof Promise.withResolvers<Reply>>>();
+  let seq = 0, failure: Error | undefined;
+  const fail = (reason: string) => {
+    failure ??= new Error(reason);
+    for (const reply of pending.values()) reply.reject(failure);
+  };
+  socket.addEventListener("close", () => fail("Chrome との接続が閉じた"));
+  socket.addEventListener("error", () => fail("Chrome との通信に失敗した"));
+  socket.addEventListener("message", (event) => {
+    const m = JSON.parse(String(event.data));
+    if (m.method === "Inspector.targetCrashed") return fail("Chrome のレンダラーが異常終了した");
+    if (m.method === "Inspector.detached") return fail("Chrome から切断された: " + m.params.reason);
+    const reply = pending.get(m.id ?? m.method);
+    const error = m.error?.message ?? m.result?.errorText;
+    if (error) reply?.reject(new Error(error));
+    else reply?.resolve(m);
+  });
+  const send = async (method: string, params: object = {}) => {
+    if (failure) throw failure;
+    const id = ++seq, reply = Promise.withResolvers<Reply>();
+    pending.set(id, reply);
+    const load = method === "Page.navigate" ? Promise.withResolvers<Reply>() : undefined;
+    if (load) pending.set(loaded, load);
+    const timer = setTimeout(() => fail("Chrome から応答がない: " + method), 20_000);
+    try {
+      socket.send(JSON.stringify({ id, method, params }));
+      const [response] = await Promise.all([reply.promise, load?.promise]);
+      return response;
+    } finally {
+      clearTimeout(timer);
+      pending.delete(id);
+      if (load) pending.delete(loaded);
+    }
+  };
+  return { send, open: (url: string) => send("Page.navigate", { url }) };
+}
+
 /** headless の Chrome を開き、DevTools Protocol で操作する。EventSource が接続し続けるので、dump-dom ではなくこちらで結果を読む */
 export async function openChrome(profile: string) {
   const chrome = Bun.spawn([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "pipe" });
@@ -92,10 +134,15 @@ export async function openChrome(profile: string) {
     await chrome.exited;
     throw new Error(`Chrome を起動できない: ${await stderr}`, { cause });
   }
-  let seq = 0, loaded = () => {};
-  const replies = new Map<number, (m: { result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }) => void>();
-  socket.onmessage = (event) => { const m = JSON.parse(String(event.data)); if (m.method === "Page.loadEventFired") loaded(); replies.get(m.id)?.(m); replies.delete(m.id); };
-  const send = (method: string, params: object = {}) => new Promise<{ result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }>((resolve) => { const id = ++seq; replies.set(id, resolve); socket.send(JSON.stringify({ id, method, params })); });
+  const { send, open } = chromeCommands(socket);
+  const close = async () => {
+    const timer = setTimeout(() => chrome.kill(), 3000);
+    try {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 0, method: "Browser.close" }));
+      await chrome.exited;
+    } finally { clearTimeout(timer); socket.close(); }
+    await stderr;
+  };
   const evaluate = async <T>(expression: string): Promise<T> => {
     const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     if (r.result?.exceptionDetails) throw new Error(`ページの式が失敗: ${expression}\n${JSON.stringify(r.result.exceptionDetails)}`);
@@ -105,10 +152,12 @@ export async function openChrome(profile: string) {
     for (let i = 0; i < 300; i++) { if (await evaluate<boolean>(expression)) return; await Bun.sleep(50); }
     throw new Error(why);
   };
-  await send("Page.enable");
+  try {
+    await send("Inspector.enable");
+    await send("Page.enable");
+  } catch (error) { await close(); throw error; }
   return {
-    send, evaluate, until,
-    async open(url: string) { const load = new Promise<void>((resolve) => { loaded = resolve; }); await send("Page.navigate", { url }); await load; },
+    send, evaluate, until, open, close,
     /** 要素の中央をマウスで押して離す */
     async click(selector: string) {
       const p = await evaluate<{ x: number; y: number }>(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -119,6 +168,5 @@ export async function openChrome(profile: string) {
       const code = key in named ? { code: key, windowsVirtualKeyCode: named[key], ...(key === "Enter" ? { text: "\r" } : {}) } : { text: key };
       for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, modifiers, ...code, ...(type === "keyUp" ? { text: undefined } : {}) });
     },
-    async close() { socket.close(); chrome.kill(); await chrome.exited; await stderr; },
   };
 }

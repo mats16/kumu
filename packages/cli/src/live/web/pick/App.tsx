@@ -1,14 +1,9 @@
 // kumu live をファイルなしで呼んだときの選択画面。
 import { useContext, useEffect, useState } from "preact/hooks";
-import { Icon, tr } from "@kumu/ui";
+import { Icon, SERVICE_ICON, tr } from "@kumu/ui";
 import { LanguagePicker, Settings } from "../settings.tsx";
 import type { PickData } from "../../server/pick.ts";
 
-const ICON = {
-  slides: "M3 4h18v12H3zM12 16v4M8 20h8",
-  canvas: "M6 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8.3 7.2l7.3.4M7 8.4l1.4 7.2M16.5 10l-5.6 6.4",
-  docs: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6",
-};
 const FOLDER = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
 
 export function PickApp({ pick: initial }: PickData) {
@@ -45,7 +40,7 @@ export function PickApp({ pick: initial }: PickData) {
     return (
       <button key={c.id} type="button" class={`pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`}
         disabled={!!c.incompatible || saving || opening !== undefined} aria-busy={loading || undefined} onClick={() => void open(c.id)}>
-        <span class="pick-icon"><Icon d={ICON[c.kind]} size={c.create ? 21 : 24} /></span>
+        <span class="pick-icon"><Icon d={SERVICE_ICON[c.kind]} size={c.create ? 21 : 24} /></span>
         <span class="pick-body">
           <span class="pick-title">{title}</span>
           <span class="pick-meta"><span class="pick-file">{c.file}</span>{detail && <span>{detail}</span>}</span>

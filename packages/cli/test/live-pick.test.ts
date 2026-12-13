@@ -645,9 +645,9 @@ test("Live の本文検索は除外した spotlight の元ページと装飾付�
 
 test.skipIf(!existsSync(CHROME))("3 形式の名前と説明だけを変更し、同じファイルの監視を続ける", async () => {
   const dir = folder({
-    "deck.json": { ...deck, pages: ["cover.json"] },
+    "deck.json": { ...deck, name: "", pages: ["cover.json"] },
     "cover.json": { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙" },
-    "canvas.json": validCanvas, "doc.json": doc, "b.md": "本文。",
+    "canvas.json": { ...validCanvas, name: "" }, "doc.json": doc, "b.md": "本文。",
   });
   const chrome = await openChrome(join(dir, ".profile"));
   try {
@@ -678,6 +678,15 @@ test.skipIf(!existsSync(CHROME))("3 形式の名前と説明だけを変更し�
         await chrome.until('!!document.querySelector("dialog[open]")', "再度開けない");
         expect(await chrome.evaluate('document.querySelector("dialog input").value')).toBe(before.name);
         expect(JSON.parse(readFileSync(source, "utf8"))).toEqual(before);
+        if (before.name === "") {
+          await chrome.click("dialog textarea");
+          await chrome.send("Input.insertText", { text: "説明だけ" });
+          await chrome.click("dialog [type=submit]");
+          await chrome.until('!document.querySelector("dialog")', "無題の説明を保存できない");
+          expect(JSON.parse(readFileSync(source, "utf8"))).toEqual({ ...before, description: "説明だけ" });
+          await chrome.click(title);
+          await chrome.until('document.querySelector("dialog textarea")?.value === "説明だけ"', "説明が反映されない");
+        }
         await chrome.evaluate(`document.querySelectorAll("dialog input, dialog textarea").forEach((el,i)=>{
           el.value = ["新しい名前", "説明"][i]; el.dispatchEvent(new Event("input"));
         })`);
@@ -701,6 +710,7 @@ test("ファイル情報の保存では改名を受け付けず、外部変更�
       method: "POST", headers: { "Content-Type": "application/json", "X-Kumu-Preview": previewId },
       body: JSON.stringify({ ...metadata, name: "更新", ...extra }),
     });
+    expect((await save({ name: "" })).status).toBe(400);
     expect((await save({ filename: "other.json" })).status).toBe(400);
     expect(existsSync(join(dir, "other.json"))).toBe(false);
     const file = join(dir, "canvas.json");

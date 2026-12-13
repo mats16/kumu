@@ -16,7 +16,7 @@ export function metadata(file: string) {
 
 export function saveMetadata(file: string, body: Record<string, unknown>): void {
   const { name, description, hash } = body;
-  if (typeof name !== "string" || !name.trim() || typeof description !== "string")
+  if (typeof name !== "string" || typeof description !== "string")
     throw liveError("Enter a name and use plain text for the description.", "名前を入力し、説明は文字列で指定してください");
   if (Object.keys(body).some((key) => !["name", "description", "hash"].includes(key)))
     throw liveError("Only the name and description can be edited.", "変更できるのは名前と説明だけです");
@@ -25,6 +25,8 @@ export function saveMetadata(file: string, body: Record<string, unknown>): void 
   if (hash !== sha256(raw))
     throw liveError("The file changed. Reopen the dialog to try again.", "ファイルが変更されました。画面を閉じて編集し直してください", ConflictError);
   const data = JSON.parse(raw);
+  if (!name.trim() && name !== data.name)
+    throw liveError("Enter a name.", "名前を入力してください");
   if (name === data.name && description === (data.description ?? "")) return;
   data.name = name;
   if (description || data.description !== undefined) data.description = description;

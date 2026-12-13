@@ -27,12 +27,12 @@ export function Metadata({ session, close }: { session: Session; close(): void }
     onClose={close} onCancel={(e) => { if (saving) e.preventDefault(); }} onKeyDown={(e) => e.stopPropagation()}>
     <form onSubmit={(e) => { e.preventDefault(); if (!saving) void save(); }}>
       <h2 id="metadata-heading">{tr("Edit file details", "ファイル情報を編集")}</h2>
-      <label>{tr("Name", "名前")}<input autoFocus required disabled={saving} value={name} onInput={(e) => setName(e.currentTarget.value)} /></label>
+      <label>{tr("Name", "名前")}<input autoFocus required={!!initial.name.trim()} disabled={saving} value={name} onInput={(e) => setName(e.currentTarget.value)} /></label>
       <label>{tr("Description", "説明")}<textarea rows={4} disabled={saving} value={description} onInput={(e) => setDescription(e.currentTarget.value)} /></label>
       {error && <div role="alert">{error}</div>}
       <footer>
         <Button disabled={saving} onClick={() => dialog.current!.close()}>{tr("Cancel", "キャンセル")}</Button>
-        <Button primary type="submit" disabled={saving || !name.trim()}>{saving ? tr("Saving…", "保存中…") : tr("Save", "保存")}</Button>
+        <Button primary type="submit" disabled={saving || (!name.trim() && name !== initial.name)}>{saving ? tr("Saving…", "保存中…") : tr("Save", "保存")}</Button>
       </footer>
     </form>
   </dialog>;

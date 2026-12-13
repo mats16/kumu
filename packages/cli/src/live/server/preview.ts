@@ -12,7 +12,7 @@ import { listen, openInOs, type LocalServer } from "./listen.ts";
 import type { CanvasLayout } from "./canvas.ts";
 import { watchBuild } from "./watch.ts";
 
-export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number };
+export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number; viewRevisions: Record<string, string> };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
 export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (

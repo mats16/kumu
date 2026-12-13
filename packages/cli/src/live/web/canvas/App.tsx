@@ -1,7 +1,7 @@
 // Canvas の live の画面。箱をクリックで選び、チャット欄の指示を Agent へ送る。
 import { SettingsButton } from "../settings.tsx";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { FeedbackStatus, IconButton, PromptBox, tr } from "@kumu/ui";
 import type { LiveCanvasInput } from "../../server/preview.ts";
 import type { CanvasLayout, CanvasState } from "../../server/canvas.ts";
@@ -12,8 +12,12 @@ import { CanvasView } from "../viewer.tsx";
 export function CanvasApp({ input: source, feedback, error, state, home, onEdit }: { onEdit(): void; home: ComponentChildren; input: LiveCanvasInput; feedback: boolean; error: string; state: CanvasState | null }) {
   const { canvasApi: api } = useApi();
   const [preview, setPreview] = useState<LiveCanvasInput>();
-  // 保存失敗や再接続で同じ図が再送されても、次に組めるまで表示を保つ。
-  const input = preview?.buildId === source.buildId ? preview : source;
+  const input = useMemo(() => {
+    if (!preview || preview.buildId !== source.buildId) return source;
+    const revision = source.viewRevisions[preview.layout + ":" + preview.direction];
+    if (!revision || preview.revision === revision) return preview;
+    return { ...preview, revision, canvas: { ...preview.canvas, title: source.canvas.title } };
+  }, [source, preview]);
   const [changing, setChanging] = useState(false);
   const [layoutError, setLayoutError] = useState<{ buildId: number; message: string }>();
   const map = input.layout === "mindmap", down = input.direction === "down";

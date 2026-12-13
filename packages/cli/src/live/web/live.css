@@ -162,7 +162,7 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-canvas .kumu-icon-btn:hover { background: var(--kumu-panel-2); }
 .live-open-chat {
   position: absolute; bottom: 24px; left: 16px; width: 48px; height: 48px; border: 1px solid var(--kumu-line);
-  background: var(--kumu-panel); color: var(--kumu-ink); border-radius: 50%; box-shadow: var(--kumu-shadow);
+  background: var(--kumu-panel); color: var(--kumu-ink); border-radius: var(--kumu-radius); box-shadow: var(--kumu-shadow);
 }
 .live-canvas-error { left: 80px; max-width: calc(100% - 120px); }
 @media (min-width: 641px) {

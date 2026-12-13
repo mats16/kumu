@@ -6,6 +6,8 @@ description: >-
 
 # Canvas with kumu
 
+**Before choosing a layout, groups or node styles for a new or revised board, read both [design principles](../kumu-slides/references/design-principles.md) and [visual design](../kumu-slides/references/visual-design.md).** Apply the guidance on hierarchy, diagrams, labels and alignment to the board. Canvas grows freely and sizes nodes automatically, so slide boundaries and slide-specific text sizes do not apply.
+
 Canvas grows in both dimensions. HTML is the main output: drag or scroll with two fingers to pan, pinch or Ctrl/⌘+scroll to zoom, and the fit button to show the whole board. Text selection is disabled so dragging from text also pans the board. A quiet dot grid surrounds the drawing. The horizontal board bar sits at the top left and zoom controls at the bottom right. The top-right options menu downloads the whole board as PNG or copies it as an image. These exports omit viewer controls and the dot grid; they cap the long edge at 8192 px and the area at 16 million pixels. Copy requires a browser with image clipboard support and clipboard permission. Remote assets must allow fetching from the host. The HTML embeds images and icons, but not fonts: like an ordinary website, the page loads its fonts from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`). Without network access the browser draws the text with a fallback font, so line widths may look different; the layout itself does not change. Image export embeds the fonts the page has loaded. The keyboard supports arrows, +/−, and 0 to fit. Images let an agent inspect the result; they are not a pixel-parity contract with HTML.
 
 ## Write and inspect

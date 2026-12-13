@@ -53,10 +53,12 @@ A theme file can also set `"copyright"` and `"company"`. Both are optional. Writ
 
 ## Build the slides
 
+**Read both [design principles](references/design-principles.md) and [visual design](references/visual-design.md) before planning the page order or choosing a layout, components or text sizes for a new or revised page.** The user's instructions, theme and composer take precedence. Choose a consistent set of text sizes for the deck. If you delegate pages, give each author those sizes and explicitly ask them to read both files before choosing the page layout.
+
 Copy this checklist and check off each step as you go.
 
 ```
-- [ ] 1. Decide what the deck says and the order of pages (one message per page)
+- [ ] 1. Read design-principles.md and visual-design.md, then decide what the deck says and the order of pages (one message per page)
 - [ ] 2. Write deck.json and the page JSON files
 - [ ] 3. Fix what lint reports (until there are 0 errors)
 - [ ] 4. Render to WebP and look at every page (after a fix, go back to 3)
@@ -101,7 +103,6 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
 ```
 
 - Choosing components, markup, images and icons, and common mistakes: [references/authoring.md](references/authoring.md).
-- How a page should look, as principles that the user's instructions, the theme and the composer override: [references/design-principles.md](references/design-principles.md). The values that follow from them (the size steps above the 11pt body, numbers, kickers and takeaway bands, lining up columns): [references/visual-design.md](references/visual-design.md). Choose the deck's sizes before writing pages, and give the same set to every sub-agent that writes pages.
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
 - If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`, and `schema`) or set `KUMU_COMPOSER` in the workflow shell or `composer` in config.json. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.

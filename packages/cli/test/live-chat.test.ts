@@ -541,6 +541,7 @@ test.skipIf(!existsSync(CHROME))("スライドのチャットは途中報告と�
     expect(folded).toContain("作業時間");
     expect(folded).toContain("確認終了");
     expect(folded).not.toContain("資料を確認します。");
+    await chrome.evaluate('document.querySelector(".live-work summary").scrollIntoView({ block: "nearest" })');
     await chrome.click(".live-work summary");
     const expanded = await log();
     expect(expanded).toContain("コマンドの実行 · 失敗");
@@ -606,6 +607,7 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
   const dir = mkdtempSync(join(tmpdir(), "kumu-paste-")), srv = await start(dir, []);
   const chrome = await openChrome(join(dir, "profile"));
   try {
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-canvas")', "作成ボタンが出ない");
     await chrome.click(".pick-canvas");
@@ -650,6 +652,7 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
     await chrome.until('document.querySelector(".live-chat [role=alert]")?.textContent.includes("テストの認証エラー")', "エラーが出ない");
     expect(await chrome.evaluate<string>('document.querySelector("textarea").value')).toBe("失敗");
     expect(await chrome.evaluate<number>('document.querySelectorAll(".kumu-prompt-row img").length')).toBe(1);
+    await chrome.evaluate('document.querySelector(".live-work summary").scrollIntoView({ block: "nearest" })');
     await chrome.click(".live-work summary");
     const activity = await chrome.evaluate<string>('document.querySelector(".live-steps").innerText');
     expect(activity).toContain("ファイルの編集");

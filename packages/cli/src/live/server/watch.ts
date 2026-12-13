@@ -8,11 +8,14 @@ export type Built<T> = { value: T; error: "" } | { value: undefined; error: stri
 
 /** file のフォルダと、build が read に入れたファイルを見張る。保存のたびに build し直し、結果を onBuild に渡す（失敗も渡す）。
  * rejectInitialBuildError なら、最初の失敗で見張りを止めて投げる。 */
-export async function watchBuild<T>(o: { file: string; build: (read: Set<string>) => Promise<T>; onBuild: (r: Built<T>) => void; rejectInitialBuildError?: boolean }): Promise<{ rebuild(): Promise<void>; close(): void }> {
+export async function watchBuild<T>(o: { file: string; build: (read: Set<string>) => Promise<T>; onBuild: (r: Built<T>) => void; rejectInitialBuildError?: boolean }) {
   const file = resolve(o.file), root = dirname(file);
+  let closed = false;
   let read = new Set<string>(), timer: ReturnType<typeof setTimeout> | null = null;
+  const extra = new Set<string>();
   const watching = new Map<string, { watcher: FSWatcher; id: string; recursive: boolean }>();
   const look = (dir: string, recursive: boolean): void => {
+    if (closed) return;
     // まだないフォルダの作成も拾い、src を直すだけでエラーから復帰する
     while (!existsSync(dir)) { dir = dirname(dir); recursive = true; }
     const st = statSync(dir, { bigint: true }), id = `${st.dev}:${st.ino}`, previous = watching.get(dir);
@@ -21,19 +24,19 @@ export async function watchBuild<T>(o: { file: string; build: (read: Set<string>
     // 保存で入れ替わるファイルは見張りが外れるので、フォルダを見張ってパスで選ぶ
     const watcher = watch(dir, { recursive }, (_, f) => {
       const p = f ? join(dir, String(f)) : "";
-      if (f && ![...read].some((src) => src === p || src.startsWith(p + sep))) return;
+      if (f && ![...read, ...extra].some((src) => src === p || src.startsWith(p + sep))) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(make, 150);
     });
     watching.set(dir, { watcher, id, recursive });
   };
-  const dependencies = (paths: Iterable<string>): void => {
+  const dependencies = (paths: Iterable<string>, into = read): void => {
     // リンクの付け替えと実体の編集の両方を拾う。まだない参照先は、書いたパスのまま見張る。
     for (const path of [...paths]) {
       const refs = new Set([path]);
       try { refs.add(realpathSync.native(path)); } catch { /* 欠落・不正な参照先も修復を待つ */ }
       for (const p of refs) {
-        read.add(p);
+        into.add(p);
         const r = relative(root, p);
         if (r.startsWith(".." + sep) || isAbsolute(r)) {
           const dir = dirname(p);
@@ -66,6 +69,7 @@ export async function watchBuild<T>(o: { file: string; build: (read: Set<string>
     o.onBuild(last);
   });
   const close = (): void => {
+    closed = true;
     if (timer) clearTimeout(timer);
     for (const { watcher } of watching.values()) watcher.close();
   };
@@ -77,5 +81,10 @@ export async function watchBuild<T>(o: { file: string; build: (read: Set<string>
     close();
     throw e;
   }
-  return { rebuild: make, close };
+  // 比較案の参照先は原稿の再描画をまたいで、案を閉じるまで見張る。
+  const watchFiles = (paths: Iterable<string>) => {
+    extra.clear();
+    dependencies(paths, extra);
+  };
+  return { rebuild: make, watchFiles, close };
 }

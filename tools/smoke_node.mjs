@@ -1,5 +1,5 @@
 // 公開する tarball（dist/npm を npm pack したもの）を空のフォルダに入れ、Node のライブラリ・npx・bunx の CLI を通す。
-// node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。依存を持たないので、レジストリに繋がなくても入る。
+// node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。任意の Claude Agent SDK がなくてもレジストリに繋がずに入る。
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -29,7 +29,8 @@ try {
   run("npm", ["install", tgz, "--offline", "--no-audit", "--no-fund", "--ignore-scripts"]);
   const notices = readFileSync(join(d, "node_modules/@mats16/kumu/THIRD_PARTY_LICENSES.md"), "utf8");
   for (const want of ["Copyright (c) 2010, Google Inc.", "Mozilla Public License Version 2.0", "Copyright 2021 Google LLC", "Copyright (c) 2013 Julian Gruber", "tiny-skia 0.10.0", "musl as a whole is licensed"]) assert.ok(notices.includes(want), `${want} が許諾の表示にない`);
-  const { license } = JSON.parse(readFileSync(join(d, "node_modules/@mats16/kumu/package.json"), "utf8"));
+  const { license, optionalDependencies } = JSON.parse(readFileSync(join(d, "node_modules/@mats16/kumu/package.json"), "utf8"));
+  assert.ok(optionalDependencies["@anthropic-ai/claude-agent-sdk"]);
   assert.ok(license.startsWith("MIT AND ") && notices.includes(`SPDX-License-Expression: ${license}\n`), "package.json の license が許諾の表示の式と違う");
 
   // ライブラリ（Node の入口、ブラウザの入口、型）

@@ -69,7 +69,7 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
   const baseTheme = createElementTheme(themeTable, { palette: themeSlots(themeTable) });
   const theme = { ...baseTheme, radius: themeTable.cornerRadius ?? CANVAS_CORNER_RADIUS };
   const color = (role: string) => ({ hex: hexOf(COLOR_VALUE[role] ?? role, theme).toUpperCase() });
-  const compiler = createNodeCompiler({ theme, fs, base: file ? fs.dirname(file) : fs.cwd(), composer: o.composer, assetsDirs: o.assetsDirs }, diagnostics);
+  const compiler = createNodeCompiler({ theme, fs, base: file ? fs.dirname(file) : fs.cwd(), composer: o.composer, assetsDirs: o.assetsDirs, onReference: o.onReference }, diagnostics);
   for (const node of data.nodes) items.set(node.id, compiler.item(node));
   const nodes = [...items.values()];
   const layout = await layoutGraph({ scopes, parents, edges }, items, compiler.text, color);

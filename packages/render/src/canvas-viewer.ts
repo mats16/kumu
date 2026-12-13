@@ -70,7 +70,8 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
     root.style.backgroundPosition = `${x}px ${y}px`;
   };
   const fit = () => {
-    const box = root.getBoundingClientRect();
+    // live は操作パネルを避けて SVG の表示領域を狭める。
+    const box = svg.getBoundingClientRect();
     scale = Math.max(0.001, Math.min(1, Math.max(1, box.width - 96) / canvas.width, Math.max(1, box.height - 176) / canvas.height));
     x = (box.width - canvas.width * scale) / 2; y = (box.height - canvas.height * scale) / 2; apply();
   };
@@ -156,14 +157,14 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
   svg.addEventListener("click", (e) => { const a = (e.target as Element).closest("a"); if (gesture) { e.preventDefault(); return; } if (a) { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); if (!/^https?:\/\//i.test(a.getAttribute("href") ?? "")) e.preventDefault(); } }, { signal });
   root.addEventListener("keydown", (e) => {
     if ((e.target as Element).closest("button")) return;
-    const b = root.getBoundingClientRect();
+    const b = svg.getBoundingClientRect();
     if (["+", "=", "-"].includes(e.key)) zoom(e.key === "-" ? 0.8 : 1.25, b.width / 2, b.height / 2);
     else if (e.key === "0") { touched = false; fit(); }
     else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { x += e.key === "ArrowLeft" ? 40 : e.key === "ArrowRight" ? -40 : 0; y += e.key === "ArrowUp" ? 40 : e.key === "ArrowDown" ? -40 : 0; touched = true; apply(); }
     else return;
     e.preventDefault();
   }, { signal });
-  const resize = new ResizeObserver(() => { if (!touched) fit(); }); resize.observe(root);
+  const resize = new ResizeObserver(() => { if (!touched) fit(); }); resize.observe(svg);
   update(initial, fonts);
   const ready = loadWebFonts(fonts, options.webFonts).then((reasons) => { if (!destroyed && !touched) fit(); return reasons; });
   return { update: (next) => { images = next.images ?? {}; return update(next.canvas); }, fit: () => { touched = false; fit(); }, get viewport() { return { x, y, scale }; }, ready, get warnings() { return lastWarnings; }, destroy() { destroyed = true; abort.abort(); resize.disconnect(); drawCanvas(el, null); } };

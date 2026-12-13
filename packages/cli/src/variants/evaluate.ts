@@ -79,6 +79,7 @@ export type EvalOptions = {
   maxAuto?: number;
   title?: string;
   retainFonts?: (fonts: FontFile[]) => void;
+  onPage?: (deck: PreparedDeck, pageIndex: number, variant: boolean) => void;
   /** false なら書体を埋め込まない（live の画面は Google Fonts から読む。サブセットの WOFF2 は 1 書体で 0.6 秒かかる） */
   embedFonts?: boolean;
 };
@@ -171,6 +172,7 @@ export async function evaluateVariants(
   const loadBase: LoadOptions = { ...opts.loadOpts, logWarnings: false };
   const basePrepared = prepareDeck(absDeck, loadBase);
   const basePageIdx = pageIndexForFile(basePrepared, target.file, target.page);
+  opts.onPage?.(basePrepared, basePageIdx, false);
 
   const fontsCache = new Map<string, FontFile>();
   const usedChars = new Set<string>();
@@ -191,6 +193,7 @@ export async function evaluateVariants(
     try {
       const { prepared: nextPrepared, replacement: nextValue } = preparePatch(absDeck, basePrepared, loadBase, source, cand.value);
       const nextPageIdx = pageIndexForFile(nextPrepared, target.file, target.page);
+      opts.onPage?.(nextPrepared, nextPageIdx, true);
       const evalRes = await renderEvaluatedPage(nextPrepared, nextPageIdx, fontsCache, opts);
       collectUsedChars(evalRes.resolved, nextPageIdx, usedChars);
       variants.push({

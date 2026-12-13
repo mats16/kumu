@@ -1,23 +1,58 @@
 // スライドの live の API：要素の点検・選択・案（組み込みの変換と Agent の提案）・反映・元に戻す・指示。
 // 選択と開いている案はサーバーが持ち、変わるたびに state で全部のタブへ送る。
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
 import { KumuError } from "@kumu/core/errors";
-import { writeFileAtomic } from "@kumu/core/home";
+import { deepEqual } from "@kumu/core/fs";
+import { isDict } from "@kumu/elements/spec/schema";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { prepareDeck } from "@kumu/slides-google/prepare-deck";
+import { chatApi, chatReferences } from "./chat.ts";
+import { slideChatSource, undoFiles, type SavedFile } from "./slides-chat.ts";
+import { prepareDeck, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
+import { sceneImageRefs } from "@kumu/render/html";
 import { svgToPng, type FontFile } from "@kumu/render/raster";
 import { annotateSvg, parseAnnotations, type Feedback } from "../../live-feedback.ts";
 import { applyVariantPatch, inspectTarget, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
-import { ConflictError, sha256 } from "../../source-file.ts";
+import { ConflictError, sha256, SourceInputs } from "../../source-file.ts";
 import { evaluateVariants, parseCandidates, type EvaluatedSet, type VariantCandidate } from "../../variants/evaluate.ts";
 import { jsonBody } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";
 
 const MAX_UNDO = 20;
+
+function localImages(scene: PreparedDeck["scene"]) {
+  return [...sceneImageRefs(scene)].filter((ref) => !/^https?:\/\//.test(ref));
+}
+
+export function slideRevision(p: PreparedDeck) {
+  const files = new Set([...p.meta.readFiles, ...localImages(p.scene)]);
+  if (p.meta.layoutDefs.themeFile) files.add(p.meta.layoutDefs.themeFile);
+  const hashes = new Map([...files].map((file) => [file, sha256(readFileSync(file))]));
+  const revision = sha256(JSON.stringify([...hashes].map(([file, hash]) => [file, realpathSync.native(file), hash])));
+  const pageSources = p.scene.pages.map(({ id }) => {
+    const files = [p.meta.pageFiles[id], p.meta.pageBases[id]];
+    return Object.fromEntries(files.filter((file): file is string => !!file).map((file) => [file, hashes.get(file)]));
+  });
+  return { revision, pageSources };
+}
+
+type PageSnapshot = {
+  page: number;
+  revision: string;
+  inputs: SourceInputs;
+  variants: { page: number; revision: string; fs: PreparedDeck["meta"]["fs"] }[];
+};
+
+function recordPage(inputs: PageSnapshot["inputs"], p: PreparedDeck, index: number) {
+  const page = p.scene.pages[index]!, { pageFiles, pageBases, pageReads, layoutDefs } = p.meta;
+  const images = localImages({ ...p.scene, pages: [page] });
+  for (const file of [pageFiles[page.id], pageBases[page.id], layoutDefs.themeFile, ...pageReads[page.id] ?? [], ...images]) {
+    if (file) inputs.record(file);
+  }
+}
 
 type ProposalRecord = {
   id: string;
@@ -26,6 +61,7 @@ type ProposalRecord = {
   /** Agent が案を渡した提案。画面は案 1 から見せる */
   byAgent: boolean;
   evaluated: EvaluatedSet;
+  snapshot: PageSnapshot;
   fonts: FontFile[];
   waiters: Set<() => void>;
 };
@@ -44,31 +80,48 @@ export type SlidesState = {
   feedback: { id: string; status: Feedback["status"]; target: string }[];
 };
 
-type UndoEntry = { id: string; file: string; pointer: string; previousText: string; appliedHash: string };
+type UndoEntry = { id: string; files: SavedFile[]; pointer: string };
 
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-/** feedback が false なら、Agent への指示（/api/slides/feedback と live-poll の /api/feedback/*）を受け付けない */
 export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; fontsDir?: string; today?: string; feedback: boolean }) {
   const deckFile = resolve(options.deckFile);
-  let selection: Selection | null = null, active: ProposalRecord | null = null, building = false, buildError = "";
+  let selection: Selection | null = null, active: ProposalRecord | null = null, buildError = "";
   // 選択・案の作成・選択の解除の順番。遅く終わった古い案が、新しい選択を上書きしない
   let ticket = 0;
   const proposals = new Map<string, ProposalRecord>();
   const undoStack: UndoEntry[] = [];
   let ctx: PreviewContext | undefined;
-  const changed = (): void => ctx?.sendState();
+  let editor: PageSnapshot | null = null, building: PageSnapshot | null = null;
+  const watchInputs = () => ctx?.watchFiles?.(new Set([...editor?.inputs.keys() ?? [], ...building?.inputs.keys() ?? []]));
+  const changed = (): void => { watchInputs(); ctx?.sendState(); };
   const feedback = createFeedbackQueue<Feedback, SlidesState["feedback"][number]>((item) => ({ id: item.id, status: item.status, target: item.target }), changed);
-  const prepared = () => prepareDeck(deckFile, { ...options.loadOpts, logWarnings: false });
-  const stale = (file: string, hash: string) => { try { return sha256(readFileSync(file, "utf8")) !== hash; } catch { return true; } };
-  // ページ本文が同じでも、並べ替え・除去・base の差し替えで画面との対応は変わる
-  const pageOrder = (): string | null => {
-    try {
-      const p = prepared();
-      return JSON.stringify(p.scene.pages.map((page) => [p.meta.pageFiles[page.id], p.meta.pageBases[page.id]]));
-    } catch { return null; }
+  const prepared = (onReference?: LoadOptions["onReference"]) => prepareDeck(deckFile, { ...options.loadOpts, onReference, logWarnings: false });
+  // 比較案はページ全体の SVG。元の要素だけでなく spotlight の注釈や章の変更でも古くなる。
+  const pageRevision = (p: PreparedDeck, page: number) => {
+    const order = p.scene.pages.map(({ id }) => [p.meta.pageFiles[id], p.meta.pageBases[id]]);
+    const scene = { ...p.scene, pages: [p.scene.pages[page - 1]!], diagnostics: [] };
+    return sha256(JSON.stringify([order, scene]));
   };
-  let editorPages: string | null = null;
+  const snapshot = ({ page, file, baseHash }: TargetInspection): PageSnapshot => {
+    const p = prepared(), inputs = new SourceInputs();
+    if (baseHash) inputs.set(file, realpathSync.native(file) + "\0" + baseHash);
+    recordPage(inputs, p, page - 1);
+    return { page, inputs, revision: pageRevision(p, page), variants: [] };
+  };
+  const outdated = (before: PageSnapshot, rebuilding = false) => {
+    if (before.inputs.changed()) return true;
+    try { if (pageRevision(prepared(), before.page) !== before.revision) return true; }
+    // 無関係なページの一時的な構文エラーでは表示を保つが、公開・採用には再検証が必要。
+    catch { return !rebuilding; }
+    // 別案だけが直前の章番号を引き継ぐこともある。差し替えた原稿を固定し、ほかの入力は読み直す。
+    return before.variants.some(({ fs, page, revision }) => {
+      try {
+        const next = prepareDeck(deckFile, { ...options.loadOpts, fs, files: undefined, logWarnings: false });
+        return pageRevision(next, page) !== revision;
+      } catch { return true; }
+    });
+  };
 
   const settle = (rec: ProposalRecord, status: "accepted" | "discarded", variantId?: string): void => {
     if (rec.status !== "pending") return;
@@ -114,35 +167,41 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   const select = (info: TargetInspection, prompt = ""): void => {
     if (active) settle(active, "discarded");
     selection = { ...info, prompt, updatedAt: new Date().toISOString() };
-    editorPages = pageOrder();
+    editor = snapshot(info);
     buildError = "";
   };
   const makeProposal = async (target: TargetInspection, candidates: VariantCandidate[] | undefined, title?: string): Promise<ProposalRecord> => {
     const mine = ++ticket;
-    const pages = editorPages = pageOrder();
-    building = true;
+    const started = building = snapshot(target);
     changed();
     try {
       let fonts: FontFile[] = [];
       const evaluated = await evaluateVariants(deckFile, target, candidates, {
         loadOpts: options.loadOpts, fontsDir: options.fontsDir, today: options.today, title, embedFonts: false,
         retainFonts: (f) => { fonts = f; },
+        onPage(p, index, variant) {
+          if (mine !== ticket) return;
+          recordPage(started.inputs, p, index);
+          if (variant) started.variants.push({ fs: p.meta.fs, page: index + 1, revision: pageRevision(p, index + 1) });
+          watchInputs();
+        },
       });
-      const rec: ProposalRecord = { id: randomBytes(6).toString("hex"), status: "pending", byAgent: candidates !== undefined, evaluated, fonts, waiters: new Set() };
+      const rec: ProposalRecord = { id: randomBytes(6).toString("hex"), status: "pending", byAgent: candidates !== undefined, evaluated, snapshot: started, fonts, waiters: new Set() };
       proposals.set(rec.id, rec);
       // 選択のない Agent 提案でも、生成中に保存された古い原稿の案を公開しない
-      if (mine !== ticket || stale(evaluated.file, evaluated.baseHash) || pages === null || pages !== pageOrder()) rec.status = "discarded";
+      if (mine !== ticket || evaluated.baseHash !== target.baseHash || outdated(started)) rec.status = "discarded";
       else {
         if (active) settle(active, "discarded");
         active = rec;
-        if (selection?.file !== target.file || selection.pointer !== target.pointer) selection = { ...target, prompt: "", updatedAt: new Date().toISOString() };
+        editor = started;
+        if (selection?.file !== target.file || selection.pointer !== target.pointer || selection.page !== target.page) selection = { ...target, prompt: "", updatedAt: new Date().toISOString() };
       }
       return rec;
     } catch (e) {
       if (mine === ticket) buildError = (e as Error).message;
       throw e;
     } finally {
-      if (mine === ticket) building = false;
+      if (mine === ticket) building = null;
       changed();
     }
   };
@@ -153,32 +212,125 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   const state = (): SlidesState => {
     const top = undoStack.at(-1);
     return {
-      selection, proposal: active ? view(active) : null, building, buildError,
-      undo: top ? { id: top.id, file: top.file } : null,
+      selection, proposal: active ? view(active) : null, building: !!building, buildError,
+      undo: top ? { id: top.id, file: top.files[0]!.file } : null,
       feedback: feedback.summaries(),
     };
   };
   /** 原稿が変わったら、そのファイルを指す選択と案を外す（指した場所がずれているかもしれない）。関係のないファイルの保存では外さない */
   const onBuild = (): void => {
-    const pages = editorPages === null ? null : pageOrder();
-    if (editorPages !== null && pages !== null && editorPages !== pages) {
+    // 別ページの提案を生成中も、表示中の案はそのページが変わるまで保つ。
+    let cleared = false;
+    if (editor && outdated(editor, true)) {
       if (active) settle(active, "discarded");
       selection = null;
-      editorPages = null;
-      ticket++;
-      building = false;
-      changed();
-      return;
+      editor = null;
+      cleared = true;
     }
-    let cleared = false;
-    if (active && stale(active.evaluated.file, active.evaluated.baseHash)) { settle(active, "discarded"); cleared = true; }
-    if (selection && stale(selection.file, selection.baseHash)) { selection = null; ticket++; building = false; cleared = true; }
+    if (building && outdated(building, true)) {
+      ticket++;
+      building = null;
+      cleared = true;
+    }
     if (cleared) changed();
   };
 
+  const remember = (files: SavedFile[], pointer: string) => {
+    const undoId = randomBytes(6).toString("hex");
+    undoStack.push({ id: undoId, files, pointer });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    return undoId;
+  };
+  const checkInputs = (rec: ProposalRecord) => {
+    if (!outdated(rec.snapshot)) return;
+    if (rec === active) {
+      settle(rec, "discarded");
+      selection = editor = null;
+      changed();
+    }
+    throw new ConflictError("原稿または参照先が変更されました。要素を選び直してください");
+  };
+  const currentProposal = (id: unknown) => {
+    if (!active || active.id !== id || active.status !== "pending") throw new ConflictError("表示中の案を選び直してください");
+    checkInputs(active);
+    return active;
+  };
+  const apply = async (patch: Parameters<typeof applyVariantPatch>[1], proposalId: unknown, variantId: unknown) => {
+    let rec: ProposalRecord | undefined;
+    if (proposalId !== undefined || variantId !== undefined) {
+      rec = currentProposal(proposalId);
+      const { file, pointer, baseHash, variants } = rec.evaluated;
+      const item = variants.find((v) => v.id === variantId);
+      if (!item || patch.file !== file || patch.pointer !== pointer || patch.baseHash !== baseHash || !deepEqual(patch.value, item.value))
+        throw new ConflictError("採用する案と変更内容が一致しません。表示中の案を選び直してください");
+      patch = { file, pointer, baseHash, value: item.value };
+    }
+    const applied = applyVariantPatch(deckFile, patch, options.loadOpts);
+    const undoId = remember([{ file: applied.file, previousText: applied.previousText, appliedHash: applied.newHash }], applied.pointer);
+    if (rec) settle(rec, "accepted", text(variantId));
+    // 反映した要素の選択は役目を終えた（ずれた場所を指し続けない）
+    if (selection?.file === applied.file) { selection = null; editor = null; if (active) settle(active, "discarded"); }
+    changed();
+    await ctx!.rebuild();
+    return { ok: true, file: applied.file, pointer: applied.pointer, undoId, newHash: applied.newHash };
+  };
+  const chat = (signal: AbortSignal) => chatApi("kumu-slides", signal, (body) => {
+    const refs = chatReferences();
+    const page = body.page, p = prepared(refs.record);
+    if (typeof page !== "number" || !Number.isInteger(page) || !p.scene.pages[page - 1]) throw new KumuError("表示中のページ番号を指定する");
+    const rec = body.proposalId !== undefined || body.variantId !== undefined ? currentProposal(body.proposalId) : undefined;
+    const current = (deck: PreparedDeck) => {
+      if (slideRevision(deck).revision !== body.revision) throw new ConflictError("原稿が変更されました。画面の更新を待って送り直してください");
+      if (rec) currentProposal(rec.id);
+    };
+    current(p);
+    const id = p.scene.pages[page - 1]!.id;
+    let file = p.meta.pageFiles[id], pointer = "", variant: unknown, element: unknown;
+    if (rec) {
+      const proposal = rec.evaluated;
+      const item = [proposal.original, ...proposal.variants].find((v) => v.id === body.variantId);
+      if (!item || proposal.page !== page) throw new ConflictError("表示中の案を選び直してください");
+      file = proposal.file;
+      pointer = proposal.pointer;
+      variant = item.value;
+    } else if (body.element !== undefined) {
+      const target = body.element;
+      if (!isDict(target) || typeof target.file !== "string" || typeof target.pointer !== "string" ||
+        (target.file !== file && target.file !== p.meta.pageBases[id])) throw new KumuError("表示中のページの要素を選び直してください");
+      file = target.file;
+      pointer = target.pointer;
+      element = inspectTarget(deckFile, target.file, pointer, p, page).element;
+    }
+    if (!file) throw new KumuError("このページには編集できる原稿がありません");
+    const edit = slideChatSource({ ...options, loadOpts: { ...options.loadOpts, onReference: refs.check } }, p, file);
+    return {
+      source: edit.source, selection: { page, id: edit.selectedId, pointer, element, variant },
+      syntax: edit.syntax,
+      async prepare(value) {
+        current(prepared());
+        const plan = await edit.prepare(value);
+        if (!plan) return;
+        return {
+          lint: plan.lint,
+          async save() {
+            current(prepared());
+            remember(plan.apply(), "");
+            changed();
+            await ctx!.rebuild();
+          },
+        };
+      },
+    };
+  });
   const routes = (app: Hono, c: PreviewContext): void => {
     ctx = c;
-    if (options.feedback) app.route("/api/feedback", feedback.routes);
+    c.signal.addEventListener("abort", () => {
+      ticket++;
+      if (active) settle(active, "discarded");
+      feedback.close();
+    }, { once: true });
+    if (options.feedback) app.route("/api/slides/feedback", feedback.routes);
+    else app.route("/api/slides", chat(c.signal));
     app.route("/api/slides", api);
   };
   const api = new Hono()
@@ -192,7 +344,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     .put("/selection", jsonBody, (c) => {
       const body = c.req.valid("json");
       ticket++;
-      building = false;
+      building = null;
       select(snap(targetOf(body, null)), text(body.prompt) ?? "");
       changed();
       return c.json({ selection: selection! });
@@ -201,8 +353,8 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       ticket++;
       if (active) settle(active, "discarded");
       selection = null;
-      editorPages = null;
-      building = false;
+      editor = null;
+      building = null;
       buildError = "";
       changed();
       return c.json({ ok: true });
@@ -214,7 +366,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       const target = targetOf(body, selection);
       const candidates = body.variants === undefined ? undefined : parseCandidates(JSON.stringify(body.variants), "variants");
       const rec = await makeProposal(target, candidates, text(body.title));
-      return c.json({ ...summary(rec), url: `http://127.0.0.1:${ctx!.port}/#p${rec.evaluated.page}` });
+      return c.json({ ...summary(rec), url: `http://127.0.0.1:${ctx!.port}/slides#p${rec.evaluated.page}` });
     })
     .get("/proposals/:id", async (c) => {
       const rec = proposals.get(c.req.param("id"));
@@ -242,29 +394,19 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       const body = c.req.valid("json");
       if (typeof body.file !== "string" || typeof body.pointer !== "string" || typeof body.baseHash !== "string" || !Object.hasOwn(body, "value"))
         throw new KumuError("file・pointer・baseHash・value が必要");
-      const applied = applyVariantPatch(deckFile, { file: body.file, pointer: body.pointer, value: body.value, baseHash: body.baseHash }, options.loadOpts);
-      const undoId = randomBytes(6).toString("hex");
-      undoStack.push({ id: undoId, file: applied.file, pointer: applied.pointer, previousText: applied.previousText, appliedHash: applied.newHash });
-      if (undoStack.length > MAX_UNDO) undoStack.shift();
-      const rec = text(body.proposalId) && proposals.get(text(body.proposalId)!);
-      if (rec) settle(rec, "accepted", text(body.variantId));
-      // 反映した要素の選択は役目を終えた（ずれた場所を指し続けない）
-      if (selection?.file === applied.file) { selection = null; ticket++; building = false; }
-      changed();
-      await ctx!.rebuild();
-      return c.json({ ok: true, file: applied.file, pointer: applied.pointer, undoId, newHash: applied.newHash });
+      const result = await apply({ file: body.file, pointer: body.pointer, value: body.value, baseHash: body.baseHash }, body.proposalId, body.variantId);
+      return c.json(result);
     })
     .post("/undo", jsonBody, async (c) => {
       const body = c.req.valid("json");
       const idx = typeof body.undoId === "string" ? undoStack.findIndex((u) => u.id === body.undoId) : undoStack.length - 1;
       if (idx < 0) throw new KumuError("元に戻せる変更がない");
       const entry = undoStack[idx]!;
-      if (sha256(readFileSync(entry.file, "utf8")) !== entry.appliedHash) throw new ConflictError(`${entry.file}: 反映後に外部で変更されたため元に戻せない`);
-      writeFileAtomic(entry.file, entry.previousText);
+      undoFiles(deckFile, options.loadOpts, entry.files);
       undoStack.splice(idx, 1);
       changed();
       await ctx!.rebuild();
-      return c.json({ ok: true, file: entry.file, pointer: entry.pointer });
+      return c.json({ ok: true, file: entry.files[0]!.file, pointer: entry.pointer });
     })
     .post("/feedback", jsonBody, async (c) => {
       const body = c.req.valid("json");
@@ -277,8 +419,9 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       const evaluated = proposal.evaluated;
       const item = [evaluated.original, ...evaluated.variants].find((v) => v.id === body.variantId);
       if (!item) throw new KumuError("指示対象の案が見つからない。表示中の案を選び直す");
-      if (sha256(readFileSync(evaluated.file, "utf8")) !== evaluated.baseHash) throw new ConflictError("原稿が変更された。要素を選び直して指示を送る");
+      checkInputs(proposal);
       const image = Buffer.from(await svgToPng(annotateSvg(item.svg, annotations), proposal.fonts)).toString("base64");
+      checkInputs(proposal);
       const entry: Feedback = {
         id: feedback.newId(), kind: "slides", status: "queued", file: evaluated.file, pointer: evaluated.pointer, page: evaluated.page,
         target: evaluated.target, baseHash: evaluated.baseHash, prompt: body.prompt,

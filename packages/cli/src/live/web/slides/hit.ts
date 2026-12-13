@@ -55,9 +55,10 @@ export function createPicker(svg: SVGSVGElement, frame: HTMLElement, elementsOf:
     /** 一覧が届いたら枠を測り直す */
     reset() { boxes = null; },
     /** 図形の上なら、その図形のいちばん近い要素。図形のないすき間なら、その点を含むいちばん小さい要素。どちらもなければページ */
-    pick(e: MouseEvent): (Target & { root: boolean }) | null {
+    pick(e: MouseEvent, keepField = false): (Target & { root: boolean }) | null {
       const h = hit(e.target);
-      if (h && !h.root) return { ...h, pointer: snap(elementsOf.get(h.file), h.pointer) };
+      // 表紙のタイトルなどは案の比較ではページ全体、チャットでは指したフィールドを渡す。
+      if (h && !h.root) return { ...h, pointer: snap(elementsOf.get(h.file), h.pointer) || (keepField ? h.pointer : "") };
       const c = frame.getBoundingClientRect(), x = (e.clientX - c.left) / c.width, y = (e.clientY - c.top) / c.height;
       const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0);
       let best: Box | undefined;

@@ -3,13 +3,15 @@ import { useEffect, useState } from "preact/hooks";
 import type { Session } from "../server/preview.ts";
 
 export function useLive<S>(): { session: Session | null; state: S | null } {
-  const [session, setSession] = useState<Session | null>(null);
-  const [state, setState] = useState<S | null>(null);
+  const [view, setView] = useState<{ session: Session | null; state: S | null }>({ session: null, state: null });
   useEffect(() => {
-    const es = new EventSource("/api/events");
-    es.addEventListener("session", (e) => setSession(JSON.parse((e as MessageEvent<string>).data)));
-    es.addEventListener("state", (e) => setState(JSON.parse((e as MessageEvent<string>).data)));
+    const es = new EventSource(`/api${location.pathname}/events`);
+    es.addEventListener("session", (e) => {
+      const session: Session = JSON.parse((e as MessageEvent<string>).data);
+      setView((old) => ({ session, state: old.session?.previewId === session.previewId ? old.state : null }));
+    });
+    es.addEventListener("state", (e) => setView((old) => ({ ...old, state: JSON.parse((e as MessageEvent<string>).data) })));
     return () => es.close();
   }, []);
-  return { session, state };
+  return view;
 }

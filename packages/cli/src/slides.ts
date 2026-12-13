@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { version } from "../package.json";
 import { loadComposer } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
-import { slidesLive } from "./live/server/slides.ts";
+import { slidesLive, slideRevision } from "./live/server/slides.ts";
 import { pollLiveFeedback } from "./live-feedback.ts";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { installSkills } from "./skills.ts";
@@ -194,7 +194,12 @@ async function live(a: SlideArgs, start: PreviewStartOptions): Promise<void> {
     state: live.state,
     onBuild: live.onBuild,
     // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
-    build: async (read) => loadedViewerInput(prepareDeck(file, opts, read), { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true }),
+    build: async (read) => {
+      const deck = prepareDeck(file, opts, read);
+      const source = feedback ? undefined : slideRevision(deck);
+      const { input, title } = await loadedViewerInput(deck, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
+      return { title, revision: source?.revision, input: { ...input, pageSources: source?.pageSources } };
+    },
   });
 }
 

@@ -2,18 +2,23 @@
 // 選択と開いている案はサーバーが持ち（state）、画面に残すのは見ているページ・表示中の案・書きかけの指示だけにする。
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText } from "@kumu/ui";
+import { codePoints } from "@kumu/core/py";
+import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt } from "@kumu/ui";
 import { createRenderer, type ViewerInput } from "@kumu/render/viewer";
 import { loadWebFonts } from "@kumu/render/webfonts";
 import type { Annotations } from "../../../live-feedback.ts";
 import type { CompareItem } from "../../../variants/evaluate.ts";
 import type { SlidesState } from "../../server/slides.ts";
-import { call, slidesApi as api } from "../api.ts";
+import { call, useApi } from "../api.ts";
+import { Chat, CHAT_ICON } from "../Chat.tsx";
 import { SlideViewer } from "../viewer.tsx";
 import { Annotate } from "./Annotate.tsx";
 import { createPicker, unionRect, type Target } from "./hit.ts";
+import { slideZoom } from "./zoom.ts";
 
 const PAGE_ICON = "M7 3h7l5 5v13H7zM14 3v5h5", ELEMENT_ICON = "M4 4l7 17 2.5-7.5L21 11z", CLOSE_ICON = "M6 6l12 12M18 6L6 18";
+const GRID_ICON = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
+const STRIP_ICON = "M3 4h18v16H3zM9 4v16M3 9h6M3 15h6", LEFT = "M15 6l-6 6 6 6", RIGHT = "M9 6l6 6-6 6";
 const EMPTY: SlidesState = { selection: null, proposal: null, building: false, buildError: "", undo: null, feedback: [] };
 const hashPage = (): number => { const m = /^#p(\d+)$/.exec(location.hash); return m ? Number(m[1]) - 1 : 0; };
 const short = (t: Target) => `${t.file.split(/[\\/]/).pop() ?? t.file}#${t.pointer}`;
@@ -34,8 +39,10 @@ async function loadVariantFonts(svgs: string[]): Promise<void> {
 
 type Toast = { message: string; error?: boolean; undo?: string };
 
-/** feedback が false なら、Agent への指示の欄（指示・コメント・手書き）を出さない（kumu live --feedback のときだけ受け付ける） */
-export function SlidesApp({ input, title, feedback, state: live }: { input: ViewerInput; title: string; feedback: boolean; state: SlidesState | null }) {
+type SlidesInput = ViewerInput & { pageSources?: Record<string, string>[] };
+
+export function SlidesApp({ input, title, feedback, revision, state: live, home }: { home: ComponentChildren; input: SlidesInput; title: string; feedback: boolean; revision?: string; state: SlidesState | null }) {
+  const { slidesApi: api } = useApi();
   const state = live ?? EMPTY, deck = input.deck, count = deck.pages.length, diagnostics = input.diagnostics ?? [];
   const renderer = useMemo(() => createRenderer({ resolveImage: (u) => input.images?.[u] ?? null }), [input.images]);
   // 行は書体の字幅で決めるので、最初は書体がそろってから描く。保存のあとは前の絵を残したまま、そろったら描き直す
@@ -44,6 +51,9 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
   const rendered = useMemo(() => deck.pages.map((_, i) => renderer.renderPage(deck, i)), [renderer, deck, fontsTick]);
 
   const [page, setPage] = useState(() => Math.max(0, Math.min(count - 1, hashPage())));
+  const [grid, setGrid] = useState(false), [collapsed, setCollapsed] = useState(false);
+  const [panel, setPanel] = useState<"chat" | "page" | null>(null);
+  const [chatPick, setChatPick] = useState<(Target & { label: string }) | null>(null);
   const [active, setActive] = useState(0);
   const [readyId, setReadyId] = useState<string>();
   const [draft, setDraft] = useState("");
@@ -59,8 +69,15 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
   const selectionRequest = useRef(0);
   const selectionUpdates = useRef(Promise.resolve());
   useEffect(() => () => { selectionRequest.current++; }, []);
+  // 送信時の競合検査にはデッキ全体の版を使うが、別ページの保存で指示の対象は外さない。
+  const sources = input.pageSources?.[page];
+  const editable = (t: Target) => !!sources && Object.hasOwn(sources, t.file);
+  useLayoutEffect(() => { setChatPick(null); }, [page, JSON.stringify(sources), grid, panel]);
+  useLayoutEffect(() => {
+    if (panel === "chat") document.querySelector<HTMLTextAreaElement>(".live-chat textarea")?.focus({ preventScroll: true });
+  }, [panel, chatPick]);
 
-  useEffect(() => { if (page > count - 1) setPage(Math.max(0, count - 1)); }, [count]);
+  useEffect(() => { if (page > count - 1) go(count - 1); }, [count]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.undo ? 15_000 : 5_000); return () => clearTimeout(t); }, [toast]);
 
   const proposal = state.proposal, selection = state.selection;
@@ -68,6 +85,7 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
   // 新しい案が届いたら、その案の書体をそろえてから見せる。Agent の提案は案 1 から、組み込みの変換は元の状態から見せる
   useEffect(() => {
     if (!proposal) return;
+    if (proposal.byAgent) { setGrid(false); setPanel(null); }
     setActive(proposal.byAgent ? Math.min(1, proposal.variants.length) : 0);
     setDraft("");
     setDetails(false);
@@ -95,7 +113,7 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
     const b = buttons?.[page];
     b?.scrollIntoView?.({ block: "nearest" });
     if (b && Array.from(buttons!).includes(document.activeElement as HTMLButtonElement)) b.focus({ preventScroll: true });
-  }, [page]);
+  }, [page, grid, collapsed]);
 
   const fail = (e: unknown) => setToast({ message: (e as Error).message, error: true });
   // 本文の到着順も応答順も保証されないので、選択・案の作成・解除を操作した順に送る
@@ -106,6 +124,7 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
   }
   async function openTarget(t: Target, pageNo: number): Promise<void> {
     const request = ++selectionRequest.current;
+    setPanel(null);
     setPicked({ ...t, page: pageNo });
     try {
       await updateSelection(async () => {
@@ -153,6 +172,18 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
     setMenu(false);
     setShowing(full ? "full" : "window");
   }
+  // 入力欄の Enter 送信やボタンの既定動作より先に、スライドショー専用のキーを受け取る。
+  useLayoutEffect(() => {
+    if (annotating || showing) return;
+    const present = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startShow(false);
+    };
+    window.addEventListener("keydown", present, true);
+    return () => window.removeEventListener("keydown", present, true);
+  }, [annotating, showing, count]);
   useLayoutEffect(() => {
     if (!showing) return;
     const el = show.current!;
@@ -176,14 +207,20 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
     if (annotating) { if (e.key === "Escape") { setAnnotating(null); e.preventDefault(); } return; }
     if (showing) { if (e.key === "Escape" && !e.defaultPrevented) { endShow(); e.preventDefault(); } return; } // viewer が閉じたメニュー・ペンの Esc は preventDefault が付く
     if (e.key === "Escape" && menu) { setMenu(false); e.preventDefault(); return; }
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { startShow(false); e.preventDefault(); return; }
+    if (e.key === "Escape" && panel && !e.isComposing) { setPanel(null); e.preventDefault(); return; }
+    if (e.key === "Escape" && grid) { setGrid(false); e.preventDefault(); return; }
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
     const n = items.length;
-    if (["ArrowDown", "ArrowRight", "PageDown"].includes(e.key)) go(page + 1);
+    if (grid && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      const columns = getComputedStyle(rail.current!).gridTemplateColumns.split(" ").length;
+      go(page + (e.key === "ArrowDown" ? columns : -columns));
+    }
+    else if (["ArrowDown", "ArrowRight", "PageDown"].includes(e.key)) go(page + 1);
     else if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) go(page - 1);
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(count - 1);
+    else if (grid) return;
     else if (e.key >= "0" && e.key <= "9" && Number(e.key) < n) select(Number(e.key));
     else if (e.key === "[" && n) select((active - 1 + n) % n);
     else if (e.key === "]" && n) select((active + 1) % n);
@@ -203,28 +240,36 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
   const lastSent = state.feedback.at(-1);
   // 押した直後は、サーバーの選択が届く前から押した要素を見せる
   const pending = here(picked), chosen = pending ? null : here(selection);
-  const target = pending ?? here(proposal) ?? chosen;
+  const target = grid ? null : pending ?? here(proposal) ?? chosen;
+  const chatTarget = target && editable(target) ? target : null;
+  const context = chatPick ?? chatTarget;
+  const chatVariant = context && context === shownProposal ? item : undefined;
   const name = pending ? short(pending) : shownProposal?.target ?? chosen?.target ?? (target ? short(target) : "");
+  const contextName = context ? chatPick?.label ?? (chatVariant && active ? chatVariant.label : chosen?.ancestors.at(-1)?.label ?? name) : undefined;
   return (
-    <div class="live-app" onClickCapture={(e) => { if (e.target instanceof Element && e.target.closest("a") && !e.target.closest(".live-slideshow")) e.preventDefault(); }}>
+    <div class={`live-app kumu-light${panel || target ? " live-with-side" : ""}${grid ? " live-grid" : collapsed ? " live-collapsed" : ""}`} onClickCapture={(e) => { if (e.target instanceof Element && e.target.closest("a") && !e.target.closest(".live-slideshow, .live-home")) e.preventDefault(); }}>
       <header class="live-top">
-        <span class="live-brand">KUMU / LIVE</span>
+        {home}
+        <span class="live-brand">kumu</span>
         <strong class="live-title">{title || deck.title}</strong>
-        {state.undo && <Button onClick={() => void undo(state.undo!.id)}>元に戻す (Undo)</Button>}
+        {state.undo && <Button class="live-undo" title="元に戻す" onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>元に戻す (Undo)</span></Button>}
+        <IconButton d={PAGE_ICON} label="ページの点検" aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         <div class="live-show" ref={menuGroup}>
-          <Button primary class="live-show-start" title="ウィンドウの中でスライドショーを開始（⌘/Ctrl + Enter）。Esc で編集画面に戻る" onClick={() => startShow(false)}>▶ スライドショー</Button>
-          <Button primary class="live-show-more" aria-label="スライドショーの開始の仕方" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>▾</Button>
+          <Button class="live-show-start" title="ウィンドウの中でスライドショーを開始（⌘/Ctrl + Enter）。Esc で編集画面に戻る" onClick={() => startShow(false)}><Icon d="M6 4l13 8-13 8z" size={16} /><span>スライドショー</span></Button>
+          <Button class="live-show-more" aria-label="スライドショーの開始の仕方" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon d="M6 9l6 6 6-6" size={16} /></Button>
           <div class="live-menu" role="menu" hidden={!menu}>
             <MenuItem title="ウィンドウの中で開始" detail="編集画面の代わりにスライドを表示する" keys="⌘/Ctrl+Enter" onClick={() => startShow(false)} />
             <MenuItem title="全画面で開始" detail="画面全体にスライドを表示する（Esc で戻る）" onClick={() => startShow(true)} />
           </div>
         </div>
+        {!feedback && <IconButton class="live-chat-toggle" d={CHAT_ICON} label="チャット" aria-pressed={panel === "chat"} onClick={() => setPanel(panel === "chat" ? null : "chat")} />}
       </header>
-      <nav class="live-rail" ref={rail} aria-label="ページの一覧">
+      <nav class="live-rail" ref={rail} aria-label="ページの一覧" hidden={collapsed && !grid}>
         {deck.pages.map((_, i) => {
           const ds = diagnostics.filter((d) => d.page === i + 1), errors = ds.filter((d) => d.severity === "error").length;
           return (
-            <button key={i} type="button" class="live-thumb" aria-label={`ページ ${i + 1}`} aria-current={i === page} onClick={() => go(i)}>
+            <button key={i} type="button" class="live-thumb" aria-label={`ページ ${i + 1}`} aria-current={i === page}
+              onClick={(e) => { go(i); if (grid && e.detail === 0) setGrid(false); }} onDblClick={() => setGrid(false)}>
               <span class="live-thumb-no">{i + 1}</span>
               <span class="live-page live-thumb-frame" style={{ aspectRatio: `${deck.pageSize.w} / ${deck.pageSize.h}` }}>
                 {ready && <SvgView svg={rendered[i]!.svg} />}
@@ -234,11 +279,25 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
           );
         })}
       </nav>
-      <Stage input={input} page={page} svg={ready ? (item?.svg ?? rendered[page]?.svg ?? "") : ""} notes={rendered[page]?.notes ?? ""}
-        pickable={!(item && active > 0)} target={highlight ? target : null} onPick={(t) => void openTarget(t, page + 1)}
-        banner={item && active > 0 ? <><span>案 {active}「{item.label}」を表示中（採用するまでソースは変わらない）</span><Button onClick={() => select(0)}>元の状態 (0)</Button></> : null} />
-      <aside class="live-side">
-        {target ? (
+      <div class="live-rail-tools">
+        <IconButton d={grid ? STRIP_ICON : GRID_ICON} label={grid ? "スライド表示に戻る" : "一覧ビュー"} aria-pressed={grid} onClick={() => setGrid(!grid)} />
+        {!grid && <IconButton d={collapsed ? RIGHT : LEFT} label={collapsed ? "サイドバーを開く" : "サイドバーを閉じる"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} />}
+      </div>
+      <div class="live-pager">
+        <IconButton d={LEFT} label="前のページ" size={16} disabled={!page} onClick={() => go(page - 1)} />
+        <span>{page + 1} / {count}</span>
+        <IconButton d={RIGHT} label="次のページ" size={16} disabled={page + 1 >= count} onClick={() => go(page + 1)} />
+      </div>
+      {!grid && <Stage input={input} page={page} svg={ready ? (item?.svg ?? rendered[page]?.svg ?? "") : ""} notes={rendered[page]?.notes ?? ""}
+        pickable={!(item && active > 0)} chat={panel === "chat"} target={highlight ? (panel === "chat" ? context : target) : null} onPick={(t, label) => {
+          if (panel !== "chat") return void openTarget(t, page + 1);
+          if (!editable(t)) return setToast({ message: "この要素はページの原稿にないためチャットでは編集できません", error: true });
+          if (target) closeSelection();
+          setChatPick({ ...t, label: label || short(t) });
+        }}
+        banner={item && active > 0 ? <><span>案 {active}「{item.label}」を表示中（採用するまでソースは変わらない）</span><Button onClick={() => select(0)}>元の状態 (0)</Button></> : null} />}
+      {(panel === "page" || (!panel && target)) && <aside class="live-side">
+        {panel !== "page" ? (
           <>
             <PanelHead icon={ELEMENT_ICON} title={shownProposal?.title ?? "選択中の要素"} onClose={closeSelection} />
             <div class="live-name">
@@ -255,6 +314,7 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
                 ))}
               </div>
             ) : null}
+            {!feedback && chatTarget && <Button class="live-chat-edit" onClick={() => setPanel("chat")}><Icon d={CHAT_ICON} size={17} />チャットで修正</Button>}
             {loading ? <><Section title="案" /><Spinner>代替案を用意しています…</Spinner></>
               : !items.length ? <><Section title="案" /><div class="live-reason">{state.buildError || chosen?.reason || "この要素は編集できない"}</div></>
                 : (
@@ -308,13 +368,25 @@ export function SlidesApp({ input, title, feedback, state: live }: { input: View
           </>
         ) : (
           <>
-            <PanelHead icon={PAGE_ICON} title={`ページ ${page + 1} / ${count}`} />
+            <PanelHead icon={PAGE_ICON} title={`ページ ${page + 1} / ${count}`} onClose={() => setPanel(null)} />
             <div class="live-hint">ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映できます。{feedback ? "Agent に指示を送ることもできます。" : ""}</div>
             <Section title={`点検 ${diagnostics.filter((d) => d.page === page + 1 || d.page === 0).length}`} />
             <DiagnosticList items={diagnostics.filter((d) => d.page === page + 1 || d.page === 0)} />
           </>
         )}
-      </aside>
+      </aside>}
+      {!feedback && <Chat visible={panel === "chat"} label={context ? "選択した要素" : "スライド"}
+        context={contextName && `P${page + 1} · ${contextName}`}
+        action={<><small>{grid ? "選択中" : "表示中"} {page + 1} / {count}</small><IconButton d={CLOSE_ICON} label="閉じる (Esc)" onClick={() => setPanel(null)} /></>}
+        target={{ page: page + 1, revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
+          : context && { element: { file: context.file, pointer: context.pointer } }) }}>
+        {context && <div class="live-chips">
+          <button type="button" class="live-chip" title={short(context)} aria-label="要素の選択を外す" onClick={() => {
+            if (chatPick) setChatPick(null);
+            else closeSelection();
+          }}><Icon d={ELEMENT_ICON} size={14} /><span>{contextName}</span><Icon d={CLOSE_ICON} size={14} /></button>
+        </div>}
+      </Chat>}
       {annotating && <Annotate item={annotating.item} prompt={draft} close={() => setAnnotating(null)} send={(marks, prompt) => sendFeedback(annotating.proposalId, annotating.item, marks, prompt)} />}
       {showing && <div class="live-slideshow" ref={show}><SlideViewer input={input} start={page} onPage={(i) => go(i)} /></div>}
       {toast && (
@@ -353,10 +425,13 @@ function Section({ title, hint }: { title: string; hint?: string }) {
 }
 
 /** 中央のページ。要素の上にホバーの枠を出し、クリックで選ぶ（案を見ている間は選ばせない。選んだ所がソースにない） */
-function Stage({ input, page, svg, notes, pickable, target, onPick, banner }: {
-  input: ViewerInput; page: number; svg: string; notes: string; pickable: boolean; target: Target | null; onPick: (t: Target) => void; banner: ComponentChildren;
+function Stage({ input, page, svg, notes, pickable, chat, target, onPick, banner }: {
+  input: ViewerInput; page: number; svg: string; notes: string; pickable: boolean; chat: boolean; target: Target | null; onPick: (t: Target, label: string) => void; banner: ComponentChildren;
 }) {
-  const deck = input.deck, frame = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null);
+  const deck = input.deck, area = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null);
+  const hide = () => { if (box.current) box.current.hidden = true; };
+  const { slidesApi: api } = useApi();
+  useLayoutEffect(() => slideZoom(area.current!, frame.current!, hide), []);
   // 要素の一覧はデッキが替わるたびに聞き直す（直した原稿で場所が変わる）
   const elementsOf = useMemo(() => new Map<string, Set<string>>(), [input]), asked = useMemo(() => new Set<string>(), [input]);
   const picker = useRef<ReturnType<typeof createPicker> | null>(null);
@@ -370,14 +445,14 @@ function Stage({ input, page, svg, notes, pickable, target, onPick, banner }: {
         .then((r) => { elementsOf.set(file, new Set(r.elements)); picker.current?.reset(); }, () => asked.delete(file));
     }
   });
-  const hide = () => { if (box.current) box.current.hidden = true; };
-  const pick = (e: MouseEvent) => (pickable ? picker.current?.pick(e) ?? null : null);
+  const pick = (e: MouseEvent) => (pickable ? picker.current?.pick(e, chat) ?? null : null);
   return (
     <main class="live-stage">
       {banner && <div class="live-banner" role="status">{banner}</div>}
-      <div class="live-area">
-        <div ref={frame} class={`live-page live-stage-frame${pickable ? "" : " live-nopick"}`} style={{ aspectRatio: `${deck.pageSize.w} / ${deck.pageSize.h}`, width: `min(100cqw, calc(100cqh * ${deck.pageSize.w} / ${deck.pageSize.h}))` }}
+      <div ref={area} class="live-area" onScroll={hide}>
+        <div ref={frame} class={`live-page live-stage-frame${pickable ? "" : " live-nopick"}`} style={{ aspectRatio: `${deck.pageSize.w} / ${deck.pageSize.h}`, width: `calc(min(100cqw, 100cqh * ${deck.pageSize.w} / ${deck.pageSize.h}) * var(--slide-zoom, 1))` }}
           onPointerMove={(e) => {
+            if (e.pointerType === "touch") return;
             const h = pick(e), svgNode = frame.current!.querySelector<SVGSVGElement>(".kumu-svg-page");
             const r = h && !h.root && elementsOf.get(h.file)?.size && svgNode ? unionRect(svgNode, h.pointer, h.file) : null;
             if (!h || !r) return hide();
@@ -387,7 +462,13 @@ function Stage({ input, page, svg, notes, pickable, target, onPick, banner }: {
             tag.current!.textContent = short(h);
           }}
           onPointerLeave={hide}
-          onClick={(e) => { const h = pick(e); if (h) onPick(h); }}>
+          onClick={(e) => {
+            const h = pick(e);
+            if (!h) return;
+            const svgNode = frame.current!.querySelector<SVGSVGElement>(".kumu-svg-page");
+            const text = chat && svgNode && !h.root ? nodesAt(svgNode, h.pointer, h.file).find((n) => n.textContent?.trim())?.textContent : "";
+            onPick(h, codePoints(text?.trim() ?? "").slice(0, 48).join(""));
+          }}>
           {svg && <SvgView svg={svg} highlight={target} key={page} />}
           <div ref={box} class="live-hover" hidden><div ref={tag} class="live-hover-tag" /></div>
         </div>

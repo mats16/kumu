@@ -5,12 +5,14 @@ import { KumuError } from "@kumu/core/errors";
 import { trackingFs } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import type { CanvasScene } from "@kumu/core/canvas";
-import { compileCanvas, renderCanvasImage } from "./canvas-api.ts";
+import { compileCanvas, renderCanvasImage, type CanvasCompileResult } from "./canvas-api.ts";
 import { canvasSchema } from "@kumu/canvas-core/schema";
 import { canvasInput, sceneFonts, imageResolver, toCanvasHtml } from "@kumu/render/html";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { canvasLive } from "./live/server/canvas.ts";
-import { sha256 } from "./source-file.ts";
+import { chatReferences } from "./live/server/chat.ts";
+import type { ElementOptions } from "@kumu/elements/options";
+import { sha256, SourceInputs } from "./source-file.ts";
 import { applySettings, resolveSettings } from "./config.ts";
 import { nearKey } from "@kumu/core/schema";
 import { one, parseArgs, askedHelp } from "./args.ts";
@@ -20,16 +22,21 @@ import { resolveComposer } from "@kumu/elements/composer";
 export function isCanvas(file: string): boolean {
   try { return JSON.parse(readFileSync(file, "utf8")).apiVersion === "canvas/v1"; } catch { return false; }
 }
+function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
+  return diagnostics.map((d) => `${d.severity} ${d.rule} ${d.path ?? ""} ${d.message}`).join("\n");
+}
 const HELP = `usage: kumu <コマンド> canvas.json
   html canvas.json --out <フォルダ>       単一の index.html
-  live canvas.json [--port 8080] [--no-open] [--feedback]  保存で更新（表示の位置・倍率を保つ）する（--feedback は、画面のチャット欄と箱の選択、live-poll での指示の受け取りを有効にする。AI の Agent が起動するとき付ける。ファイルを省くと今のフォルダから選ぶ。終わらないのでバックグラウンドで起動し、標準出力の JSON の next に従う）
+  live canvas.json [--port 8080] [--no-open] [--claude | --feedback]  保存で更新（表示の位置・倍率を保つ）。ファイルを省くと今のフォルダから開くか新規作成できる。
+    --claude（既定）は、チャット送信時に指示と Canvas の原稿を Claude Agent SDK に渡し、変更を保存する。
+    --feedback は、外部の Agent が live-poll で指示を受け取る。バックグラウンドで起動し、標準出力の JSON の next に従う。
   live-poll <URL> (--out <フォルダ> | --ack <指示ID>)  画面の指示を最大 50 秒待ち、画像と JSON を保存して返す（結果の next に次のコマンドがある）
   render canvas.json --out <フォルダ> [--format webp|png|svg] [--crop <id>]  全体か箱の周りの画像
   lint canvas.json [--brief]               形と文字を点検（要修正は終了コード 1）
   schema canvas                           JSON Schema
   組むときの値: --theme-dir <フォルダ>・--composer <名前|モジュール>・--assets <素材のフォルダ>
   環境変数: KUMU_THEME_DIR・KUMU_COMPOSER・KUMU_ASSETS（引数が優先）`;
-export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
+export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }
   const args = parseArgs(argv), cmd = args.pos[0] ?? "", allowed = COMMANDS[cmd];
@@ -45,38 +52,53 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
   const composer = one(args, "--composer") === undefined ? undefined : await loadComposer(one(args, "--composer")!);
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。
   resolveComposer(composer);
-  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string } | undefined;
-  const build = async (read: Set<string>) => {
-    const fs = trackingFs(nodeFs(), read), source = fs.readText(file);
-    const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets") });
-    return { fs, baseHash: sha256(source), ...result };
+  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs; references: ReturnType<typeof chatReferences> } | undefined;
+  const build = async (read: Set<string>, onReference?: ElementOptions["onReference"], override?: string) => {
+    // 自動配置や画像の取得を待つ途中でも参照先が変わる。初めて読んだ時点の版を保つ。
+    const inputs = new SourceInputs();
+    const fs = trackingFs(nodeFs(), cmd !== "live" ? read : new class extends Set<string> {
+      override add(path: string) {
+        read.add(path);
+        inputs.record(path);
+        return this;
+      }
+    }());
+    const source = override ?? fs.readText(file);
+    const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets"), onReference });
+    return { fs, inputs, baseHash: sha256(source), ...result };
   };
   const compiled = async (read: Set<string>) => {
-    const { fs, canvas, diagnostics, baseHash } = await build(read);
+    const references = chatReferences();
+    const { fs, canvas, diagnostics, baseHash, inputs } = await build(read, references.record);
     if (!canvas) throw new KumuError(diagnostics.map((d) => d.message).join("\n"));
     const resolveImage = await imageResolver(canvas, fs);
     const input = canvasInput(canvas, { resolveImage });
-    const revision = sha256(JSON.stringify(input));
-    latest = { canvas, images: input.images ?? {}, baseHash, revision };
+    const revision = sha256(JSON.stringify([file, input, ...inputs]));
+    latest = { canvas, images: input.images ?? {}, baseHash, revision, references, inputs };
     return { input: { ...input, revision }, resolveImage, title: canvas.title };
   };
   if (cmd === "live") {
     const feedback = args.bools.has("--feedback");
-    const live = feedback ? canvasLive({
+    const live = canvasLive({
       file, current: () => latest,
+      lintChat: feedback ? undefined : async (source) => {
+        const { canvas, diagnostics, inputs } = await build(new Set(), latest!.references.check, source);
+        if (!canvas) throw new KumuError(lintLines(diagnostics));
+        return { lint: lintLines(diagnostics), inputs };
+      },
       // 指示の画像は Agent が字を読むので、手元の書体で描く。
       image: async (canvas, crop) => {
         const images = latest!.images;
         return (await renderCanvasImage(canvas, { fonts: await sceneFonts(fontsCacheDir(), canvas), resolveImage: (ref) => images[ref] ?? null, crop, format: "png" })).data;
       },
-    }) : undefined;
-    await servePreview({ ...start, kind: "canvas", feedback, file, port: one(args, "--port") === undefined ? 8080 : Number(one(args, "--port")), open: !args.bools.has("--no-open"), build: compiled, routes: live?.routes, state: live?.state });
+    });
+    await servePreview({ ...start, kind: "canvas", feedback, file, port: one(args, "--port") === undefined ? 8080 : Number(one(args, "--port")), open: !args.bools.has("--no-open"), build: compiled, routes: live.routes, state: live.state });
     return;
   }
   const out = one(args, "--out") && resolve(one(args, "--out")!);
   if (cmd === "html") { const { input, resolveImage } = await compiled(new Set()); const page = toCanvasHtml(input.canvas, { resolveImage }); mkdirSync(out!, { recursive: true }); const dest = join(out!, "index.html"); writeFileSync(dest, page); console.log(JSON.stringify({ path: dest, diagnostics: latest!.canvas.diagnostics })); return; }
   const { fs, canvas, diagnostics } = await build(new Set());
-  if (cmd === "lint") { console.log(args.bools.has("--brief") ? diagnostics.map((d) => `${d.severity} ${d.rule} ${d.path ?? ""} ${d.message}`).join("\n") : JSON.stringify({ diagnostics }, null, 2)); if (diagnostics.some((d) => d.severity === "error")) process.exitCode = 1; return; }
+  if (cmd === "lint") { console.log(args.bools.has("--brief") ? lintLines(diagnostics) : JSON.stringify({ diagnostics }, null, 2)); if (diagnostics.some((d) => d.severity === "error")) process.exitCode = 1; return; }
   if (!canvas) throw new KumuError(diagnostics.map((d) => d.message).join("\n"));
   const fonts = format === "svg" ? [] : await sceneFonts(fontsCacheDir(), canvas), resolveImage = await imageResolver(canvas, fs);
   const image = await renderCanvasImage(canvas, { fonts, resolveImage, crop: one(args, "--crop"), format: format as "webp" | "png" | "svg" });

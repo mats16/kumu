@@ -1,28 +1,54 @@
-// 127.0.0.1 で待ち受け、答えるアプリを差し替えられるサーバー。選択画面から本来の live へ、ポートを開き直さずに移る。
+// 同じポートで選択画面と形式ごとのプレビューを並行して開く。
 import { spawn } from "node:child_process";
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { KumuError } from "@kumu/core/errors";
+import { ConflictError } from "../../source-file.ts";
 
 export type LocalServer = {
   readonly port: number;
   readonly url: string;
-  /** これからのリクエストに答えるアプリにする */
   use(app: Hono): void;
+  checkSwitch(kind: string): void;
+  mount(kind: string, app: Hono, pending: () => boolean, dispose: () => void): void;
   close(): Promise<void>;
 };
 
 /** port 0 なら空いたポートを使う。アプリを use するまでは 503 で答える。 */
 export function listen(port: number): Promise<LocalServer> {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
-  let app: Pick<Hono, "fetch"> = { fetch: () => new Response(null, { status: 503 }) };
+  let root: Hono | undefined;
+  const previews = new Map<string, { app: Hono; writes: number; pending(): boolean; dispose(): void }>();
+  const checkSwitch = (kind: string) => {
+    const previous = previews.get(kind);
+    if (previous?.writes || previous?.pending())
+      throw new ConflictError("処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。");
+  };
+  const route = async (req: Request, env: unknown) => {
+    const kind = /^\/(?:api\/)?([^/]+)/.exec(new URL(req.url).pathname)?.[1];
+    const preview = kind ? previews.get(kind) : undefined;
+    if (!preview) return root?.fetch(req, env) ?? new Response(null, { status: 503 });
+    if (req.method === "GET" || req.method === "HEAD") return preview.app.fetch(req, env);
+    // 本文の受信や注釈画像の生成中には、まだキューに指示がない。
+    preview.writes++;
+    try { return await preview.app.fetch(req, env); }
+    finally { preview.writes--; }
+  };
   return new Promise((done, fail) => {
     // 既定では global の Request・Response を差し替える。同じプロセスで画像を取る処理（Docs のプレビュー）の Response が変わらないよう、差し替えさせない
-    const server = serve({ fetch: (req, env) => app.fetch(req, env), port, hostname: "127.0.0.1", overrideGlobalObjects: false }, (info) => done({
+    const server = serve({ fetch: route, port, hostname: "127.0.0.1", overrideGlobalObjects: false }, (info) => done({
       port: info.port,
       url: `http://127.0.0.1:${info.port}/`,
-      use(next) { app = next; },
-      close: () => new Promise((closed) => { server.close(() => closed()); (server as import("node:http").Server).closeAllConnections?.(); }),
+      use(app) { root = app; },
+      checkSwitch,
+      mount(kind, app, pending, dispose) {
+        // 初回描画中に元の画面から指示が届いた場合も、古い原稿の処理を保つ。
+        try { checkSwitch(kind); } catch (e) { dispose(); throw e; }
+        root ??= app;
+        previews.get(kind)?.dispose();
+        previews.set(kind, { app, writes: 0, pending, dispose });
+      },
+      close: () => new Promise((closed) => { for (const p of previews.values()) p.dispose(); server.close(() => closed()); (server as import("node:http").Server).closeAllConnections?.(); }),
     }));
     server.on("error", fail);
   });

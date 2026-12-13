@@ -181,7 +181,7 @@ for (const source of ["path", "directory"] as const) test(`live は ${source} �
         const { value, done } = await reader.read();
         if (done) throw new Error(log);
         log += new TextDecoder().decode(value);
-        url = /http:\/\/127\.0\.0\.1:\d+\//.exec(log)?.[0] ?? "";
+        url = /http:\/\/127\.0\.0\.1:\d+\/slides/.exec(log)?.[0] ?? "";
       }
     } finally { reader.releaseLock(); }
     // 画面が受け取る今の表示（session）に届くのを待つ。画像は同じ参照のまま中身が替わる

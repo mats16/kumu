@@ -230,6 +230,7 @@ test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・要
   try {
     await chrome.open(srv.url);
     await until(`document.querySelectorAll('nav button').length === 2 && !!document.querySelector('nav svg') && !!document.querySelector('main svg [data-kumu-path="/body/0/items/0"]')`, "ページの一覧とページが出ない");
+    expect(await evaluate<boolean>(`!${side}`)).toBe(true);
     await evaluate(`window.kept = 1`);
     // サーバーに届く前・処理後のどちらで PUT が遅れても、解除や次の選択を追い越さない
     for (const phase of ["before", "after"]) for (const clear of [true, false]) {
@@ -247,11 +248,11 @@ test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・要
       if (clear) await key("Escape");
       else await chrome.click('main svg [data-kumu-path="/body/0/items/1"]');
       await evaluate(`window.releaseSelection()`);
-      await until(clear ? `window.selectionMethods.at(-1)==='DELETE' && ${side}.textContent.includes('ページ 1 / 2')` : `${cards}.length >= 2 && ${side}.textContent.includes('p01.json#/body/0/items/1')`, "解除・次の選択が反映されない");
+      await until(clear ? `window.selectionMethods.at(-1)==='DELETE' && !${side}` : `${cards}.length >= 2 && ${side}.textContent.includes('p01.json#/body/0/items/1')`, "解除・次の選択が反映されない");
       expect(await evaluate<number>(`window.proposalPosts`)).toBe(clear ? 0 : 1);
-      expect((await (await fetch(srv.url + "api/slides/selection")).json()).selection?.pointer ?? null).toBe(clear ? null : "/body/0/items/1");
+      expect((await (await fetch(srv.origin + "/api/slides/selection")).json()).selection?.pointer ?? null).toBe(clear ? null : "/body/0/items/1");
       await evaluate(`window.fetch=window.originalFetch`);
-      if (!clear) { await key("Escape"); await until(`${side}.textContent.includes('ページ 1 / 2')`, "選択が外れない"); }
+      if (!clear) { await key("Escape"); await until(`!${side}`, "選択が外れない"); }
     }
     // 一度失敗しても、直列キューは次の操作を受け付ける
     await evaluate(`window.originalFetch=window.fetch;window.fetch=async(...args)=>{if(String(args[0]).endsWith('/api/slides/selection')&&args[1]?.method==='PUT')throw Error('選択の通信失敗');return window.originalFetch(...args)}`);
@@ -287,7 +288,7 @@ test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・要
     await evaluate(`document.querySelector('textarea[aria-label="コメント 1"]').focus()`);
     await chrome.send("Input.insertText", { text: "ここを強調" });
     // 別の提案が届いても、注釈を開いたときの案と画像に指示を添える
-    const replacement = await (await fetch(srv.url + "api/slides/proposals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0/items/1" }) })).json();
+    const replacement = await (await fetch(srv.origin + "/api/slides/proposals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0/items/1" }) })).json();
     expect(replacement.status).toBe("pending");
     await until(`${side}.textContent.includes('p01.json#/body/0/items/1')`, "新しい提案が届かない");
     await evaluate(`Array.from(document.querySelectorAll('[role=dialog] button')).find(b => b.textContent === 'Agent に送信').click()`);
@@ -300,22 +301,22 @@ test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・要
     // 採用すると原稿に書き、読み直さずに描き直す。元に戻すで戻る
     await key("1");
     await evaluate(`Array.from(${side}.querySelectorAll('button')).find(b => b.textContent === 'この案を採用').click()`);
-    await until(`document.body.textContent.includes('反映しました') && !${side}.querySelector('button[aria-pressed]')`, "反映しない");
+    await until(`document.body.textContent.includes('反映しました') && !${side}`, "反映しない");
     expect(readFileSync(p1, "utf8")).not.toBe(original);
     await evaluate(`Array.from(document.querySelectorAll('header button')).find(b => b.textContent === '元に戻す (Undo)').click()`);
     await until(`document.body.textContent.includes('直前の変更を元に戻しました')`, "元に戻さない");
     expect(readFileSync(p1, "utf8")).toBe(original);
     expect(await evaluate<number>(`window.kept`)).toBe(1);
     // Agent の提案は、開いている画面に届き、案 1 から見せる
-    const proposal = await (await fetch(srv.url + "api/slides/proposals", { method: "POST", headers: { "content-type": "application/json" },
+    const proposal = await (await fetch(srv.origin + "/api/slides/proposals", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ target: "p01.json#/body/0", title: "エージェント案", variants: [{ id: "tbl", label: "表で比較", value: { type: "table", rows: [["指標", "値"], ["稼働率", "99.9%"]] } }] }) })).json();
     expect(proposal.status).toBe("pending");
-    await until(`${side}.textContent.includes('エージェント案') && ${cards}[1]?.getAttribute('aria-pressed') === 'true'`, "Agent の提案が案 1 から出ない");
+    await until(`${side}?.textContent.includes('エージェント案') && ${cards}[1]?.getAttribute('aria-pressed') === 'true'`, "Agent の提案が案 1 から出ない");
     // サムネイルの中のリンクでは移動しない
     expect(await evaluate<boolean>(`(() => { const a = document.createElementNS('http://www.w3.org/2000/svg', 'a'); a.setAttribute('href', '#moved'); document.querySelector('nav svg').append(a); const e = new MouseEvent('click', { bubbles: true, cancelable: true }); a.dispatchEvent(e); return e.defaultPrevented; })()`)).toBe(true);
     await key("Escape");
-    await until(`${side}.textContent.includes('ページ 1 / 2')`, "Esc で選択を閉じない");
-    expect((await (await fetch(srv.url + "api/slides/proposals/" + proposal.id)).json()).status).toBe("discarded");
+    await until(`!${side}`, "Esc で選択を閉じない");
+    expect((await (await fetch(srv.origin + "/api/slides/proposals/" + proposal.id)).json()).status).toBe("discarded");
     await key("ArrowDown");
     await until(`${current} === 1 && location.hash === '#p2'`, "↓ で次のページへ進まない");
     await key("Enter", 2);

@@ -2,6 +2,8 @@ import type { VirtualFS } from "@kumu/core/fs";
 import type { Composer } from "./composer.ts";
 
 export type ElementOptions = {
+  /** composer 展開後の部品がコードや画像の参照を解決する前に呼ぶ。 */
+  onReference?: (kind: "code" | "image", base: string | null, src: string) => void;
   /** ワークスペースのテーマの探索フォルダ（先頭優先、組み込みより勝つ。fs.cwd() 基準） */
   themeDirs?: string[];
   /** asset("gcp/bigquery.png") を探すフォルダ（先にあるものが勝つ） */

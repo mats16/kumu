@@ -59,12 +59,13 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     variants <deck.json> ([--target <場所>] [--candidates <JSON|->] --out <フォルダ> | --apply <manifest.json> --variant <ID>)
                                                  要素やページの複数案を並べて比べる単一 HTML と manifest.json を --out に書く（--candidates 省略時は組み込み変換で最大 3 案を生成、- は標準入力）。
                                                  --apply と --variant で選んだ案（original で元に戻す）を元の JSON に安全に書き戻す
-    live [deck.json] [--port 8080] [--no-open] [--feedback]   スライドの編集画面をブラウザーで開く（--no-open は URL を出すだけ）。JSON が変わったら描き直し、
+    live [deck.json] [--port 8080] [--no-open] [--claude | --feedback]   スライドの編集画面をブラウザーで開く（--no-open は URL を出すだけ）。JSON が変わったら描き直し、
                                                  左のページの一覧と中央のページで要素を選び、案の比較・ソースへの反映・Agent への指示ができる。
                                                  スライドショーはウィンドウ内で開始し、横のメニューから全画面で開始できる。canvas.json を渡すと Canvas の live になり、画面のチャット欄から指示を送る。
-                                                 ファイルを省くと今のフォルダの deck（slides/v1）か canvas（canvas/v1）を開き、複数あればブラウザーで選ぶ。
+                                                 ファイルを省くと / で選択・新規作成。スライドは /slides、Canvas は /canvas、文書のプレビューは /docs で開く。
+                                                 --claude（既定）は、チャット送信時に指示と対象の原稿を Claude Agent SDK に渡し、変更を保存する。
                                                  --feedback は、画面の指示の欄（Agent に送信・コメント・手書き）と、live-poll での受け取りを有効にする（AI の Agent が起動するとき付ける）。
-                                                 終わらないコマンドなのでバックグラウンドで起動し、標準出力の JSON の next（次に打つ live-poll）に従う
+                                                 --feedback ではバックグラウンドで起動し、標準出力の JSON の next（次に打つ live-poll）に従う
     live-poll <URL> (--out <フォルダ> | --ack <指示ID> [--out <フォルダ>])   ブラウザーの指示を最大 50 秒待ち、注釈画像と JSON を保存して返す（kind は slides か canvas）。--ack は処理完了を伝える。--out は次の受信にも使う。結果の next に次のコマンドがある
   Google（トークンは GOOGLE_OAUTH_ACCESS_TOKEN か、GOOGLE_APPLICATION_CREDENTIALS・gcloud の ADC）:
     new <Drive のフォルダ> <YYYYMMDD_名前> <deck.json>                  白紙のデッキを作り、deck.json のテーマで組む。作ったデッキの ID を deck.json の remote.google.fileId に書き込む
@@ -93,7 +94,7 @@ export const USAGE = `usage: kumu <コマンド> [引数]
                            書かなければ default。Google のデッキに名前を残し、違う composer で組み直すときは --force で全ページを組む（skills/kumu-slides-composers/references/api.md）
   文書: apiVersion: docs/v1 の doc.json を渡すと文書のコマンドとして動く。kumu schema docs で書く形、kumu-docs --help でコマンド一覧
   台帳: apiVersion: refs/v1 の出典と事実の台帳（kumu-refs スキル）。kumu schema refs で書く形。lint・refs-dump・refs-merge・refs-search が受ける
-  Canvas: apiVersion: canvas/v1 の canvas.json を渡すと Canvas のコマンドとして動く。live の --feedback は、画面から AI の Agent への指示を受け付ける（チャット欄を出す）。kumu live canvas.json --help でコマンド一覧
+  Canvas: apiVersion: canvas/v1 の canvas.json を渡すと Canvas のコマンドとして動く。live は既定で Claude、--feedback で外部の Agent に指示を送る。kumu live canvas.json --help でコマンド一覧
   終了コード: 0 = 成功、1 = 点検（lint・doctor・文書の check・lint）で要修正が出た、2 = 動かせなかった（引数・ファイル・書体・Google の誤り）`;
 
 export type SlideArgs = Args & { composer?: string | Composer };
@@ -115,7 +116,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
-  live: ["--port", "--no-open", "--feedback", ...COMPILE],
+  live: ["--port", "--no-open", "--feedback", "--claude", ...COMPILE],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: ["--pages", ...COMPILE],

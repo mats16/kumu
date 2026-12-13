@@ -1,10 +1,21 @@
-// 画面から live の API を呼ぶ。スライドは /api/slides、Canvas は /api/canvas（受けたあとの指示の取り出しは live-poll と共通の /api/feedback）。応答の型はサーバーのルートから Hono RPC で引く（手で写さない）。
+// 画面から live の API を呼ぶ。スライドは /api/slides、Canvas は /api/canvas。応答の型はサーバーのルートから Hono RPC で引く（手で写さない）。
 import { hc } from "hono/client";
+import { createContext } from "preact";
+import { useContext } from "preact/hooks";
+import type { ChatApi } from "../server/chat.ts";
 import type { CanvasApi } from "../server/canvas.ts";
 import type { SlidesApi } from "../server/slides.ts";
 
-export const slidesApi = hc<SlidesApi>("/api/slides");
-export const canvasApi = hc<CanvasApi>("/api/canvas");
+export function clients(previewId: string) {
+  const options = { headers: { "X-Kumu-Preview": previewId } };
+  return {
+    chatApi: hc<ChatApi>("/api" + location.pathname, options),
+    slidesApi: hc<SlidesApi>("/api/slides", options),
+    canvasApi: hc<CanvasApi>("/api/canvas", options),
+  };
+}
+export const LiveApi = createContext(clients(""));
+export const useApi = () => useContext(LiveApi);
 
 /** 失敗した応答は、サーバーが書いた日本語の理由で投げる */
 export async function call<T>(request: Promise<{ ok: boolean; status: number; json(): Promise<T> }>): Promise<Exclude<T, { error: string }>> {

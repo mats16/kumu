@@ -42,13 +42,13 @@ function blockWidth(b: Block, fallback: number, where: string, field: string): n
 }
 
 export type SceneMeta = Readonly<Pick<SceneBuilder,
-  "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageLayouts" | "pageBackgrounds"
+  "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageReads" | "pageLayouts" | "pageBackgrounds"
   | "textBounds" | "readFiles" | "resolved" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources"
 >> & { readonly description?: string; readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
   const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources } = b;
-  return { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources };
+  return { name, fs, layoutDefs, pageFiles, pageBases, pageReads: b.pageReads, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources };
 }
 
 export type PageDraft = {
@@ -82,6 +82,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
   pageBases: Record<string, string> = {};
   pageLayouts: Record<string, string> = {};
   readFiles: string[] = [];
+  pageReads: Record<string, string[]> = {};
   resolved: ResolvedPage[] = [];
 
   constructor(name: string, o: ElementBuilderOptions = {}) {

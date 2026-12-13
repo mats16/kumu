@@ -5,7 +5,8 @@ import type { VirtualFS } from "@kumu/core/fs";
 import { imageSize } from "@kumu/core/image";
 import { getOrigin, setOrigin } from "@kumu/core/origin";
 import type { SceneDiagnostic } from "@kumu/core/scene";
-import { expandBody, resolveComposer, type Composer, type BuiltinElement } from "@kumu/elements/composer";
+import { expandBody, resolveComposer, type BuiltinElement } from "@kumu/elements/composer";
+import type { ElementOptions } from "@kumu/elements/options";
 import { BOX_SHAPES, NO_H, NO_SIZE } from "@kumu/elements/spec/vocabulary";
 import { onGround } from "@kumu/elements/palette";
 import { rejectReactIcon } from "@kumu/elements/icons";
@@ -18,7 +19,7 @@ import { CANVAS_ELEMENTS } from "./schema.ts";
 import { barsBlock, ganttBlock, tableBlock, type Block } from "./data-nodes.ts";
 import { canvasText, textWidth } from "./text.ts";
 
-type NodeOptions = { theme: ElementTheme; fs: VirtualFS; base: string; assetsDirs?: string[]; composer?: string | Composer };
+type NodeOptions = Pick<ElementOptions, "assetsDirs" | "composer" | "onReference"> & { theme: ElementTheme; fs: VirtualFS; base: string };
 const PT = 72;
 
 function position(block: Block, x: number, y: number): CanvasGraphic {
@@ -46,6 +47,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
   const boxRadius = (shape: string | undefined, w: number, h: number) => shape === "pill" ? Math.min(w, h) / 2 : radius(shape);
 
   function source(src: string): string {
+    options.onReference?.("image", base, src);
     if (/^https?:\/\//.test(src)) return src;
     const paths = src.startsWith("asset:") ? (options.assetsDirs ?? []).map((dir) => fs.resolve(base, dir, src.slice(6))) : [fs.resolve(base, src)];
     const file = paths.find((p) => fs.exists(p));
@@ -158,6 +160,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
         return { w, h, nodes: [{ kind: "shape", rect: { x: 0, y: 0, w, h }, fill: color(fill), stroke: color(e.borderColor ?? "RULE"), cornerRadius: radius(e.shape) }, ...children] };
       }
       case "code": {
+        if (e.src !== undefined) options.onReference?.("code", base, e.src);
         resolveCodeSource(e, loc, base, fs);
         const nodes: CanvasGraphic[] = [];
         let y = 12;

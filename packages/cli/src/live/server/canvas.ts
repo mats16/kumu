@@ -2,11 +2,8 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { Hono } from "hono";
 import type { CanvasScene } from "@kumu/core/canvas";
-import { deepEqual } from "@kumu/core/fs";
-import { writeFileAtomic } from "@kumu/core/home";
-import { CANVAS_ELEMENTS, EDGE_SCHEMA, GROUP_SCHEMA } from "@kumu/canvas-core/schema";
-import { chatApi, checkChatSource } from "./chat.ts";
-import { ConflictError, formatJsonLike, sha256, type SourceInputs } from "../../source-file.ts";
+import { chatApi } from "./chat.ts";
+import { ConflictError, sha256, type SourceInputs } from "../../source-file.ts";
 import { jsonBody, liveError } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";
@@ -26,7 +23,7 @@ export type CanvasState = { feedback: { id: string; status: CanvasFeedback["stat
 
 export function canvasLive(options: {
   file: string;
-  lintChat?: (source: string) => Promise<{ lint: string; inputs: SourceInputs }>;
+  claude?: boolean;
   /** 最後に組めた Canvas。保存が組めなくても画面に残る図と同じものを指す。 */
   current: () => { canvas: CanvasScene; baseHash: string; revision: string; inputs?: SourceInputs } | undefined;
   /** 指示に添える PNG。crop は箱を 1 つ選んだときだけ渡す。 */
@@ -62,44 +59,18 @@ export function canvasLive(options: {
     state: (): CanvasState => ({ feedback: queue.summaries() }),
     routes(app: Hono, c: PreviewContext): void {
       ctx = c;
-      const lint = options.lintChat;
-      if (!lint) {
+      if (!options.claude) {
         c.signal.addEventListener("abort", queue.close, { once: true });
         app.route("/api/canvas/feedback", queue.routes);
         app.route("/api/canvas", api);
         return;
       }
-      app.route("/api/canvas", chatApi("kumu-canvas", c.signal, (body) => {
+      app.route("/api/canvas", chatApi("kumu-canvas", c, options.file, (body) => {
         const { selected, baseHash, inputs } = selection(body);
         const file = realpathSync.native(options.file);
-        const current = (validated?: SourceInputs) => {
-          if (inputs?.changed() || validated?.changed() || options.current()?.revision !== body.revision)
-            throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "Canvas が変更されました。画面の更新を待って送り直してください", ConflictError);
-          const raw = readFileSync(file, "utf8");
-          if (realpathSync.native(options.file) !== file || sha256(raw) !== baseHash)
-            throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "Canvas が変更されました。画面の更新を待って送り直してください", ConflictError);
-          return raw;
-        };
-        const raw = current(), source = JSON.parse(raw);
-        return {
-          source, selection: selected,
-          syntax: `変更後の source 全体を返します。選択があればそこを中心に編集します。canvas/v1。layout は flow または mindmap。nodes は id（英数字・_・-）と type（${CANVAS_ELEMENTS.join("・")}）が必要。例 {"id":"a","type":"card","title":"題","text":"本文"}。group で所属を表す。groups と edges の必須・任意キーは ${JSON.stringify({ groups: GROUP_SCHEMA, edges: EDGE_SCHEMA })}`,
-          async prepare(value) {
-            checkChatSource(source, value);
-            if (deepEqual(source, value)) return;
-            current();
-            const next = formatJsonLike(value, raw);
-            const plan = await lint(next);
-            return {
-              lint: plan.lint,
-              async save() {
-                current(plan.inputs);
-                writeFileAtomic(file, next);
-                await c.rebuild();
-              },
-            };
-          },
-        };
+        if (inputs?.changed() || sha256(readFileSync(file)) !== baseHash)
+          throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "Canvas が変更されました。画面の更新を待って送り直してください", ConflictError);
+        return selected;
       }));
     },
   };

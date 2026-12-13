@@ -1,3 +1,4 @@
+import { LINT_HOOK_HELP } from "./runtime.ts";
 import { applySettings, resolveSettings } from "./config.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
@@ -7,7 +8,7 @@ const COMPILE = ["--copyright", "--theme-file", "--default-theme", "--assets", "
 export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
-  lint: ["--document", "--template", "--brief", "--external", "--no-suppress", ...COMPILE],
+  lint: ["--document", "--template", "--brief", "--external", "--no-suppress", "--hook", ...COMPILE],
   "refs-dump": COMPILE,
   render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE], live: ["--port", "--no-open", ...COMPILE],
@@ -20,10 +21,11 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     schema [--brief]                           Print the doc.json schema or compact reference (kumu schema docs).
     themes                                     List standard and custom themes.
     init <template-doc.json> --out <dir>       Copy the manifest, Markdown and images without remote. Never overwrite files.
-    lint <doc.json> [--document <document>] [--template <doc.json>] [--brief] [--external] [--no-suppress]
+    lint <doc.json> [--document <document>] [--template <doc.json>] [--brief] [--external] [--no-suppress] [--hook]
       Check structure, writing, layout and section facts. Add Google checks with --document.
       Use --external to flag links to sources in the refs ledger unless marked public: true.
       Use --no-suppress to include suppressed findings.
+      ${LINT_HOOK_HELP}
     refs-dump <doc.json>                       Print facts, sources and linked sections in Markdown. No theme resolution.
     render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
@@ -49,7 +51,7 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     --lang <language>        Language for captions and sources (KUMU_DOCS_LANG).
   Exit codes: 0 success, 1 check failed, 2 invalid arguments, input or environment.`;
 
-const BOOLS = new Set(["--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open"]);
+const BOOLS = new Set(["--hook", "--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open"]);
 const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function parseDocArgs(argv: string[]): Args {

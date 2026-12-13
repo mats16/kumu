@@ -60,7 +60,7 @@ type Toast = { message: string; error?: boolean; undo?: string };
 
 type SlidesInput = ViewerInput & { pageSources?: Record<string, string>[] };
 
-export function SlidesApp({ input, title, feedback, revision, state: live, home }: { home: ComponentChildren; input: SlidesInput; title: string; feedback: boolean; revision?: string; state: SlidesState | null }) {
+export function SlidesApp({ input, title, feedback, error, revision, state: live, home }: { home: ComponentChildren; error: string; input: SlidesInput; title: string; feedback: boolean; revision?: string; state: SlidesState | null }) {
   const { slidesApi: api } = useApi();
   const state = live ?? EMPTY, deck = input.deck, count = deck.pages.length, diagnostics = input.diagnostics ?? [];
   const { ready, rendered } = useRenderedPages(input);
@@ -85,9 +85,10 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
   const selectionUpdates = useRef(Promise.resolve());
   useEffect(() => () => { selectionRequest.current++; }, []);
   // 送信時の競合検査にはデッキ全体の版を使うが、別ページの保存で指示の対象は外さない。
+  const repairing = !!error && !feedback;
   const sources = input.pageSources?.[page];
   const editable = (t: Target) => !!sources && Object.hasOwn(sources, t.file);
-  useLayoutEffect(() => { setChatPick(null); }, [page, JSON.stringify(sources), grid, panel]);
+  useLayoutEffect(() => { setChatPick(null); }, [page, JSON.stringify(sources), grid, panel, repairing]);
   useLayoutEffect(() => {
     if (panel === "chat") document.querySelector<HTMLTextAreaElement>(".live-chat textarea")?.focus({ preventScroll: true });
   }, [panel, chatPick]);
@@ -267,8 +268,8 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
   // 押した直後は、サーバーの選択が届く前から押した要素を見せる
   const pending = here(picked), chosen = pending ? null : here(selection);
   const target = grid ? null : pending ?? here(proposal) ?? chosen;
-  const chatTarget = target && editable(target) ? target : null;
-  const context = chatPick ?? chatTarget;
+  const chatTarget = !repairing && target && editable(target) ? target : null;
+  const context = repairing ? null : chatPick ?? chatTarget;
   const chatVariant = context && context === shownProposal ? item : undefined;
   const name = pending ? short(pending) : shownProposal?.target ?? chosen?.target ?? (target ? short(target) : "");
   const contextName = context ? chatPick?.label ?? (chatVariant && active ? chatVariant.label : chosen?.ancestors.at(-1)?.label ?? name) : undefined;
@@ -317,7 +318,7 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
         <IconButton d={RIGHT} label={tr("Next page", "次のページ")} size={16} disabled={page + 1 >= count} onClick={() => go(page + 1)} />
       </div>
       {!grid && <Stage input={input} page={page} svg={ready ? (item?.svg ?? rendered[page]?.svg ?? "") : ""} notes={rendered[page]?.notes ?? ""}
-        pickable={!(item && active > 0)} chat={panel === "chat"} target={highlight ? (panel === "chat" ? context : target) : null} onPick={(t, label) => {
+        pickable={!repairing && !(item && active > 0)} chat={panel === "chat"} target={!repairing && highlight ? (panel === "chat" ? context : target) : null} onPick={(t, label) => {
           if (panel !== "chat") return void openTarget(t, page + 1);
           if (!editable(t)) return setToast({ message: tr("Chat cannot edit elements outside the page source.", "この要素はページの原稿にないためチャットでは編集できません"), error: true });
           if (target) closeSelection();
@@ -403,9 +404,10 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
           </>
         )}
       </aside>}
-      {!feedback && <Chat visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
+      {!feedback && <Chat buildError={error} visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
         context={contextName && `P${page + 1} · ${contextName}`}
-        action={<><small>{grid ? tr("Selected", "選択中") : tr("Viewing", "表示中")} {page + 1} / {count}</small><IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={() => setPanel(null)} /></>}
+        heading={`${grid ? tr("Selected", "選択中") : tr("Viewing", "表示中")} ${page + 1} / ${count}`}
+        action={<IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={() => setPanel(null)} />}
         target={{ page: page + 1, revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
           : context && { element: { file: context.file, pointer: context.pointer } }) }}>
         {context && <div class="live-chips">
@@ -464,6 +466,7 @@ function Stage({ input, page, svg, notes, pickable, chat, target, onPick, banner
   const elementsOf = useMemo(() => new Map<string, Set<string>>(), [input]), asked = useMemo(() => new Set<string>(), [input]);
   const picker = useRef<ReturnType<typeof createPicker> | null>(null);
   useLayoutEffect(() => {
+    if (!pickable) return hide();
     const svgNode = frame.current!.querySelector<SVGSVGElement>(".kumu-svg-page");
     picker.current = svgNode ? createPicker(svgNode, frame.current!, elementsOf) : null;
     for (const file of picker.current?.files() ?? []) {

@@ -56,6 +56,7 @@ test.each([
   [["thumbnails", "pid", "--base64", "--pages", "3,x"], "--pages は 1 から始まる番号"],
   [["thumbnails", "pid", "--base64", "--size", "huge"], "--size は large・medium・small"],
   [["lint", "deck.json", "--copyright"], "--copyright の値がない"],
+  [["render", "deck.json", "--hook"], "--hook は lint のオプション"],
   [["requests", "deck.json", "--copyright", "--composr", "./acme.ts"], "--copyright の値がない"],
   [["schema", "--composer", "--brief"], "--composer の値がない"],
   [["skills", "extra"], "skills は位置引数を取らない"],
@@ -295,9 +296,9 @@ describe("書き出すコマンドは --out を求める", () => {
   });
 });
 
+const run = (...argv: string[]) => spawnSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), ...argv], { encoding: "utf8", env: { ...process.env, KUMU_COMPOSER: "" } });
+
 test("CLI の終了コード: 0 は成功、2 は動かせなかった（1 は点検で要修正。docs の cli.test.ts）", () => {
-  const cli = join(import.meta.dir, "../src/cli.ts");
-  const run = (...argv: string[]) => spawnSync(process.execPath, [cli, ...argv], { encoding: "utf8", env: { ...process.env, KUMU_COMPOSER: "" } });
   const help = run("--help");
   expect([help.status, help.stdout.startsWith("usage: kumu")]).toEqual([0, true]);
   for (const argv of [[], ["rendr"], ["render", "missing.json"], ["render", "missing.json", "--out", join(tmpdir(), "kumu-never-written")], ["schema", "--nope"]]) {
@@ -306,6 +307,73 @@ test("CLI の終了コード: 0 は成功、2 は動かせなかった（1 は�
     expect(r.stderr.length).toBeGreaterThan(0);
   }
 });
+
+test("lint --hook は対象外の JSON を無出力で通し、入力や引数の誤りは標準エラーに残して 0 で終える", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-hook-")), file = join(dir, "input.json");
+  try {
+    writeFileSync(file, "{}");
+    expect(run("lint", file).status).toBe(2);
+    for (const flags of [["--brief"], ["--hook", "--brief"], ["--composer", "sharp"]]) {
+      const r = run(...flags, "lint", file, "--hook");
+      expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
+    }
+    expect(run("--brief", "render", "lint", "--hook").status).toBe(2);
+    expect(run("lint", "--", "--hook").status).toBe(2);
+    for (const args of [["--hook", "--", "lint"], ["lint", "--hook", "--"]]) {
+      const r = run(...args, file);
+      expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
+    }
+    expect(run("--brief", "lint", file, "--hook", "--pages").status).toBe(0);
+    for (const source of [
+      "{}", '{"apiVersion":"apps/v1"}', '{"nested":{"apiVersion":"docs/v1"}}', '{"documentId":"x"}', "[]", "null",
+      '{"apiVersion":3,"name":"demo/example"}', '{"apiVersion":null}', '{"apiVersion":["slides/v1"]}',
+    ]) {
+      writeFileSync(file, source);
+      const r = run("lint", "--hook", file, "--composer", "./missing.mjs");
+      expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
+    }
+    for (const source of ['{"apiVersion":"slides/v99"}', "{"]) {
+      writeFileSync(file, source);
+      const r = run("lint", file, "--hook");
+      expect(r.status).toBe(0);
+      expect(r.stderr).not.toBe("");
+    }
+    const args = run("lint", "--hook", "--pages");
+    expect(args.status).toBe(0);
+    expect(args.stderr).toContain("--pages の値がない");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test("lint --hook はテーマ単体をページや文書として検査しない", () => {
+  for (const file of ["fixtures/samples/theme.json", "fixtures/docs/samples/themes/letter.json"]) {
+    expect(run("lint", file).status).toBe(2);
+    const r = run("lint", file, "--hook", "--brief");
+    expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
+  }
+});
+
+test("lint --hook は各形式で指摘を残して 0 で終える", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-hook-")), file = join(dir, "input.json");
+  try {
+    writeFileSync(join(dir, "body.md"), "# 要旨\n\nTODO を書く。\n");
+    for (const input of [
+      { apiVersion: "slides/v1", kind: "page", title: "句点。", body: [] },
+      { apiVersion: "canvas/v1" },
+      { apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] },
+    ]) {
+      writeFileSync(file, JSON.stringify(input));
+      const strict = run("lint", file, "--brief");
+      expect(strict.status, strict.stderr).toBe(1);
+      expect(strict.stdout).toContain("error");
+      const hook = run("lint", file, "--brief", "--hook");
+      expect([hook.status, hook.stdout, hook.stderr]).toEqual([0, strict.stdout, strict.stderr]);
+    }
+    writeFileSync(file, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {}, facts: { F1: { claim: "3倍", category: "number" } } }));
+    const ledger = run("lint", file, "--hook", "--brief");
+    expect(ledger.status).toBe(0);
+    expect(ledger.stdout).toContain("ref/sourceless-fact");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test("文書のコマンドに渡す文書のオプション（--lang）は、kumu の側で止めない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-")), cwd = process.cwd();

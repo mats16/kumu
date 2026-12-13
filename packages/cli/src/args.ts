@@ -1,13 +1,25 @@
 import { KumuError } from "@kumu/core/errors";
 
 export type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
-export const BOOLS: ReadonlySet<string> = new Set(["--rebuild", "--status", "--remove", "--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--claude", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
+export const BOOLS: ReadonlySet<string> = new Set(["--hook", "--rebuild", "--status", "--remove", "--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--claude", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
 
 const HELP = ["--help", "-h", "help"];
 
 function optionEnd(argv: string[]): number {
   const i = argv.indexOf("--");
   return i < 0 ? argv.length : i;
+}
+
+// 後続のオプションに値の欠落があっても、最初の位置引数で終了コードを決める。
+export function isLintHook(argv: string[]): boolean {
+  const end = optionEnd(argv), hook = argv.indexOf("--hook");
+  if (hook < 0 || hook >= end) return false;
+  for (let i = 0; i < end; i++) {
+    const arg = argv[i]!;
+    if (!arg.startsWith("--")) return arg === "lint";
+    if (!BOOLS.has(arg)) i++;
+  }
+  return argv[end + 1] === "lint";
 }
 
 /** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に設定を埋める（使わないコマンドを止めないように）。 */

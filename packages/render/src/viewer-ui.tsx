@@ -2,7 +2,7 @@
 // 状態は viewer.ts・canvas-viewer.ts が持ち、変えるたびに draw* を呼ぶ。render は同期なので、呼んだ直後にフォーカスを動かせる。
 // ページの SVG・払い・パン・ズームは呼ぶ側が命令的に扱い、ここは ref で場所を渡すだけにする（Preact はその中を比べない）。
 import { render, type RefObject } from "preact";
-import { Icon, IconButton, PenLayer, type PenPoint, type PenStroke, tr } from "@kumu/ui";
+import { Icon, IconButton, SERVICE_ICON, PenLayer, type PenPoint, type PenStroke, tr } from "@kumu/ui";
 
 export type SlideMode = "" | "laser" | "pen";
 type Ref<T> = RefObject<T | null>;
@@ -128,7 +128,7 @@ function Canvas(v: CanvasView) {
     <div ref={r.root} class="kumu-canvas" tabIndex={0} aria-label={v.title}>
       {/* 箱は canvas-viewer.ts が id ごとに入れ替える */}
       <svg ref={r.svg} class="kumu-canvas-board" width="100%" height="100%"><g ref={r.world} /></svg>
-      <div class="kumu-canvas-panel kumu-canvas-heading" aria-label={tr("Board information", "ボード情報")}><span class="kumu-canvas-brand">kumu</span><div class="kumu-canvas-title">{v.title}</div></div>
+      <div class="kumu-canvas-panel kumu-canvas-heading" aria-label={tr("Board information", "ボード情報")}><span class="kumu-canvas-brand">kumu</span><Icon class="kumu-canvas-mark" size={23} d={SERVICE_ICON.canvas} /><div class="kumu-canvas-title">{v.title}</div></div>
       <ZoomControls scale={v.scale} zoom={v.zoom} fit={v.fit} />
       <details ref={r.menu} class="kumu-canvas-menu" onKeyDown={(e) => { if (e.key === "Escape") { r.menu.current!.open = false; r.summary.current!.focus(); e.preventDefault(); } e.stopPropagation(); }}>
         <summary ref={r.summary} class="kumu-canvas-panel">{tr("Options ▾", "オプション ▾")}</summary>

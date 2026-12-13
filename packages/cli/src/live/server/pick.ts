@@ -53,7 +53,7 @@ function createInput(dir: string, candidate: LiveCandidate, en: boolean): void {
   }
 }
 
-export function pickInPage(server: LocalServer, candidates: (dir: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, dir: string) => Promise<void>): void {
+export function pickInPage(server: LocalServer, candidates: (dir: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: string) => Promise<void>): void {
   const app = createLocalApp(() => server.port);
   const active = new Map<string, string>();
   let opening = false;
@@ -90,7 +90,7 @@ export function pickInPage(server: LocalServer, candidates: (dir: string) => Liv
         createInput(dir, chosen, en);
         created = true;
       }
-      await show(chosen, dir);
+      await show(chosen, file, path ? "/?dir=" + encodeURIComponent(path) : "/");
       active.set(chosen.kind, file);
       return c.json({ path: "/" + chosen.kind });
     } catch (e) {

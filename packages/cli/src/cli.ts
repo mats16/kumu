@@ -39,10 +39,10 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
     const server = await listen(Number(one(live, "--port") ?? 8080));
-    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind, file }, dir) => {
-      const preview = { rejectInitialBuildError: true, server };
-      if (kind === "docs") await docsMain(["live", resolve(dir, file), ...docFlags], client, preview);
-      else await main(["live", resolve(dir, file), ...flags], client, preview);
+    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl) => {
+      const preview = { rejectInitialBuildError: true, server, pickerUrl };
+      if (kind === "docs") await docsMain(["live", file, ...docFlags], client, preview);
+      else await main(["live", file, ...flags], client, preview);
     });
   }
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);

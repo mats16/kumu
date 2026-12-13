@@ -8,7 +8,6 @@
 }
 .docs-name, .docs-status, .docs-tools, .docs-readonly { display: flex; align-items: center; gap: 10px; }
 .docs-name { min-width: 0; }
-.docs-name .live-title { padding-left: 0; }
 .docs-mark { color: #2469db; }
 .docs-status { justify-self: end; }
 .docs-readonly { gap: 7px; padding: 8px 14px; border-radius: 20px; background: #dfebff; color: #164886; font-weight: 550; }

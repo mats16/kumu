@@ -43,7 +43,8 @@ test("live に文書を直接渡すと /docs を開き、編集用のオプシ�
     expect(url).toEndWith("/docs");
     expect(await waitLines(1)).toEqual([{ url }]);
     const session = await firstSession(url);
-    expect(session).toMatchObject({ kind: "docs", picker: false, error: "", title: doc.name });
+    expect(session).toMatchObject({ kind: "docs", error: "", title: doc.name });
+    expect(session.pickerUrl).toBeUndefined();
     expect(session.mode).toBeUndefined();
     for (const path of ["chat", "feedback", "apply"]) {
       expect((await fetch(new URL("/api/docs/" + path, url), { method: "POST" })).status).toBe(404);
@@ -407,7 +408,7 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
     expect((await pick(url, top.candidates[0]!.id)).ok).toBe(true);
     expect((await open(top.candidates[0]!.id)).status).toBe(400);
     expect((await open(page.candidates[0]!.id)).ok).toBe(true);
-    expect((await firstSession(url + "canvas")).title).toBe("別の図");
+    expect(await firstSession(url + "canvas")).toMatchObject({ title: "別の図", pickerUrl: "/" + query });
     expect((await open(page.candidates[2]!.id)).ok).toBe(true);
     expect(existsSync(join(nested, "canvas-2.json"))).toBe(true);
     expect(existsSync(join(root, "canvas-2.json"))).toBe(false);

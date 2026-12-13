@@ -53,7 +53,9 @@ export function ChatProgress({ steps, elapsed }: { steps: ChatStep[]; elapsed?: 
       count++;
     }
     const [label, icon] = toolInfo(tool);
-    const issue = status === "failed" ? tr("Failed", "失敗") : status === "denied" ? tr("Denied", "拒否") : "";
+    const issue = status === "failed" ? tr("Failed", "失敗")
+      : status === "denied" ? tr("Denied", "拒否")
+      : status === "pending" && elapsed !== undefined ? tr("Outcome unknown", "結果不明") : "";
     rows.push(<div key={i} class="live-tool" title={tool}>
       {status === "pending" && elapsed === undefined ? <span class="kumu-ring" role="img" aria-label={tr("In progress", "処理中")} />
         : <Icon size={14} d={icon} />}

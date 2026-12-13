@@ -180,6 +180,7 @@ async function start(dir: string, args: string[]) {
       if (text === "失敗" && images) {
         yield { type: "assistant", message: {content: [{type:"tool_use", id:"edit", name:"Edit", input:{}}]} };
         yield { type: "user", message: {content: [{type:"tool_result", tool_use_id:"edit"}]} };
+        yield { type: "tool_progress", tool_use_id: "write", tool_name: "Write" };
         await options.canUseTool("Bash", {command:"lint"}, {signal:options.abortController.signal, toolUseID:"lint"});
       }
       if (text === "失敗") {
@@ -650,7 +651,10 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
     expect(await chrome.evaluate<string>('document.querySelector("textarea").value')).toBe("失敗");
     expect(await chrome.evaluate<number>('document.querySelectorAll(".kumu-prompt-row img").length')).toBe(1);
     await chrome.click(".live-work summary");
-    expect(await chrome.evaluate<string>('document.querySelector("[role=log]").innerText')).toContain("ファイルの編集");
+    const activity = await chrome.evaluate<string>('document.querySelector(".live-steps").innerText');
+    expect(activity).toContain("ファイルの編集");
+    expect(activity).not.toContain("ファイルの編集 · 結果不明");
+    expect(activity).toContain("ファイルの書き込み · 結果不明");
     await send("画像を参考に変更");
     await chrome.until('document.querySelector("[role=log]").textContent.includes("画像1") && document.querySelector("[data-canvas-item]").textContent.includes("画像を参考に変更")', "画像と指示を送れない");
     expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-question img") && !document.querySelector(".kumu-prompt-row img")')).toBe(true);

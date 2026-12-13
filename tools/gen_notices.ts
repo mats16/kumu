@@ -1,5 +1,5 @@
 // npm の許諾のファイルでは拾えない同梱物の許諾を、版を固定した構成から組み直す（docs/licenses.md）。
-// bun tools/gen_notices.ts [作業フォルダ]。@resvg/resvg-wasm・@jsquash/webp・Bun のどれかを上げたら回し、差分を読んでから入れる。
+// bun tools/gen_notices.ts [作業フォルダ]。@resvg/resvg-wasm・lindera-wasm・@jsquash/webp・Bun のどれかを上げたら回し、差分を読んでから入れる。
 // ネットワーク（GitHub・crates のプロキシ）と cargo が要る。GITHUB_TOKEN があれば API の上限が上がる。
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,8 +15,9 @@ const repoUrl = JSON.parse(readFileSync(join(root, "packages/cli/package.json"),
 // resvg-js の v2.6.2 のタグには Cargo.lock がない。版を固定した lock は、タグの時刻より前に出た版で解き、wasm に残るクレートのパスと突き合わせて作った
 const RESVG = { version: "2.6.2", tag: "v2.6.2", released: "2024-03-26T13:32:20Z", lock: join(out, "resvg-wasm-2.6.2.Cargo.lock") };
 // jSquash の webp の codec/Makefile と tools/build-cpp.sh の既定値（@jsquash/webp 1.5.0 の時点）
+const LINDERA = "7.4.0";
 const WEBP = { version: "1.5.0", libwebp: "d2e245ea9e959a5a79e1db0ed2085206947e98f2", emsdk: "2.0.34" };
-for (const [name, version] of [["@resvg/resvg-wasm", RESVG.version], ["@jsquash/webp", WEBP.version]]) {
+for (const [name, version] of [["@resvg/resvg-wasm", RESVG.version], ["@jsquash/webp", WEBP.version], ["lindera-wasm", LINDERA]]) {
   const actual = JSON.parse(readFileSync(join(root, "node_modules", name!, "package.json"), "utf8")).version;
   if (actual !== version) throw new Error(`${name} ${actual} に合わせて gen_notices.ts の固定情報と lock を点検する（現在 ${version}）`);
 }
@@ -125,6 +126,10 @@ async function crateNotices(dir: string, pkg: string, targets: Record<string, st
       ...(existsSync(reuse) ? readdirSync(reuse).map((f) => join(reuse, f)) : []),
     ].sort().map((f) => readFileSync(f, "utf8"));
     let note = "";
+    if (!files.length && c.name === "kanaria" && c.version === "0.2.0" && c.license === "MIT") {
+      files = [MIT];
+      note = " (author osamu, MIT text supplied from the crate manifest's license declaration)";
+    }
     if (!files.length) {
       const gh = c.repository?.match(/github\.com\/([^/]+\/[^/.#?]+)/)?.[1];
       if (!gh) throw new Error(`${c.name} ${c.version} に許諾のファイルがなく、GitHub のリポジトリも分からない`);
@@ -152,6 +157,39 @@ async function rustStd(commit: string): Promise<Notice[]> {
   return [{ title: `rust-lang/rust@${commit.slice(0, 10)}`, texts: await Promise.all(["COPYRIGHT", "LICENSE-MIT", "LICENSE-APACHE"].map((f) => raw("rust-lang/rust", commit, f))) }];
 }
 
+function verifyWasmCrates(wasm: string, crates: Crate[]) {
+  const have = new Set(crates.map((c) => `${c.name}-${c.version}`));
+  const seen = [...new Set([...wasm.matchAll(/index\.crates\.io-[0-9a-f]+\/([A-Za-z0-9_.-]+?-\d+\.\d+\.\d+)\//g)].map((m) => m[1]!))];
+  const off = seen.filter((s) => !have.has(s));
+  if (off.length) throw new Error(`wasm にあって lock にないクレート: ${off.join(", ")}`);
+}
+
+// --- lindera-wasm ---
+async function lindera(): Promise<string> {
+  book = new NoticeBook("L");
+  const wasm = readFileSync(join(root, "node_modules/lindera-wasm/lindera_wasm_bg.wasm")).toString("latin1");
+  const rust = wasm.match(/\/rustc\/([0-9a-f]{40})\/library\//)?.[1];
+  if (!rust) throw new Error("lindera-wasm の Rust の版を特定できない");
+  const dir = clone("lindera/lindera", `v${LINDERA}`, `lindera-v${LINDERA}`);
+  const r = await crateNotices(dir, "lindera-wasm", { wasm: "wasm32-unknown-unknown" });
+  verifyWasmCrates(wasm, r.crates);
+  return [
+    `SPDX-License-Expression: ${and("MIT", r.expr("wasm"), "MIT OR Apache-2.0")}`,
+    "",
+    "## Rust crates in lindera-wasm",
+    "",
+    `Runtime dependencies from https://github.com/lindera/lindera/tree/v${LINDERA} (Cargo.lock, wasm32-unknown-unknown, default features). The Lindera workspace is covered by the npm package's MIT notice.`,
+    "",
+    section("###", r.notices),
+    "## Rust standard library (MIT OR Apache-2.0)",
+    "",
+    section("###", await rustStd(rust)),
+    "## License texts for lindera-wasm",
+    "",
+    book.appendix("###"),
+  ].join("\n").replace(/[ \t\r]+$/gm, "");
+}
+
 // --- @resvg/resvg-wasm ---
 async function resvg(): Promise<string> {
   book = new NoticeBook("R");
@@ -164,10 +202,7 @@ async function resvg(): Promise<string> {
   writeFileSync(join(dir, "Cargo.lock"), readFileSync(RESVG.lock));
   const r = await crateNotices(dir, "resvg-js", { wasm: "wasm32-unknown-unknown" });
   // 組み直した lock が、配っている wasm の中身と合うかを、wasm に残るクレートのパスで確かめる
-  const have = new Set(r.crates.map((c) => `${c.name}-${c.version}`));
-  const seen = [...new Set([...wasm.matchAll(/index\.crates\.io-[0-9a-f]+\/([A-Za-z0-9_.-]+?-\d+\.\d+\.\d+)\//g)].map((m) => m[1]!))];
-  const off = seen.filter((s) => !have.has(s));
-  if (off.length) throw new Error(`wasm にあって lock にないクレート: ${off.join(", ")}`);
+  verifyWasmCrates(wasm, r.crates);
   const git = r.crates.filter((c) => c.source?.startsWith("git+")).map((c) => c.source!.replace(/^git\+/, "").replace(/\?rev=[^#]+/, ""));
   const gitRefs = [...new Set(git)].map((g) => { const [url, sha] = g.split("#"); return { repo: url!.replace("https://github.com/", ""), sha: sha! }; });
   const fullGit = await Promise.all(gitRefs.map(async (g) => ({ ...g, sha: await commitOf(g.repo, g.sha) })));
@@ -480,7 +515,7 @@ async function bun(): Promise<string> {
 type Source = { file: string; repo?: string; ref?: string; exclude?: string[]; url?: string; path?: string };
 const sources: Source[] = [];
 const release = `sources-bun-v${BUN}-resvg-v${RESVG.version}`;
-const files = { [`resvg-wasm-${RESVG.version}.txt`]: await resvg(), [`webp-${WEBP.version}.txt`]: await webp(), [`bun-${BUN}.txt`]: await bun() };
+const files = { [`lindera-wasm-${LINDERA}.txt`]: await lindera(), [`resvg-wasm-${RESVG.version}.txt`]: await resvg(), [`webp-${WEBP.version}.txt`]: await webp(), [`bun-${BUN}.txt`]: await bun() };
 for (const [f, text] of Object.entries(files)) writeFileSync(join(out, f), text.trimEnd() + "\n");
 writeFileSync(join(out, "sources.json"), JSON.stringify({ release, files: sources }, null, 2) + "\n");
 console.log(`${Object.keys(files).join("、")}・sources.json を ${out} に書いた`);

@@ -18,7 +18,8 @@ try {
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
   for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "viewer.css", "types/elements/src/options.d.ts", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/render/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md", "skills/kumu-refs/SKILL.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
-  for (const ext of [/^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
+  assert.ok(!files.some((f) => /ipadic/i.test(f)), "辞書を tarball に含めない");
+  for (const ext of [/^lindera_wasm_bg-.*\.wasm$/, /^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
   const tgz = join(dest, packed.filename);
   // npm は rel/名前.tgz を GitHub の略記と解釈するので、Actions と同じ ./rel/ で通す。
@@ -28,7 +29,7 @@ try {
   writeFileSync(join(d, "package.json"), JSON.stringify({ name: "smoke", private: true, type: "module" }));
   run("npm", ["install", tgz, "--offline", "--no-audit", "--no-fund", "--ignore-scripts"]);
   const notices = readFileSync(join(d, "node_modules/@mats16/kumu/THIRD_PARTY_LICENSES.md"), "utf8");
-  for (const want of ["Copyright (c) 2010, Google Inc.", "Mozilla Public License Version 2.0", "Copyright 2021 Google LLC", "Copyright (c) 2013 Julian Gruber", "tiny-skia 0.10.0", "musl as a whole is licensed"]) assert.ok(notices.includes(want), `${want} が許諾の表示にない`);
+  for (const want of ["Copyright (c) 2010, Google Inc.", "Mozilla Public License Version 2.0", "Copyright 2021 Google LLC", "Copyright (c) 2013 Julian Gruber", "tiny-skia 0.10.0", "daachorse 5.1.0", "icu_normalizer 2.2.0", "rkyv 0.8.18", "musl as a whole is licensed"]) assert.ok(notices.includes(want), `${want} が許諾の表示にない`);
   const { license, optionalDependencies } = JSON.parse(readFileSync(join(d, "node_modules/@mats16/kumu/package.json"), "utf8"));
   assert.ok(optionalDependencies["@anthropic-ai/claude-agent-sdk"]);
   assert.ok(license.startsWith("MIT AND ") && notices.includes(`SPDX-License-Expression: ${license}\n`), "package.json の license が許諾の表示の式と違う");
@@ -114,6 +115,12 @@ import type { BuiltinElementJson } from "${entry}";
   // CLI（npx と bunx。wasm を読む render と、書体を埋め込む html も通す）
   const version = run("npx", ["--no-install", "kumu", "--version"]).trim();
   assert.equal(version, JSON.parse(run("npm", ["pkg", "get", "version"], { cwd: join(d, "node_modules/@mats16/kumu") })));
+  const searchEnv = { ...process.env, KUMU_HOME: join(d, "search-home"), KUMU_ROOT_DIR: join(d, "library") };
+  mkdirSync(searchEnv.KUMU_ROOT_DIR);
+  writeFileSync(join(searchEnv.KUMU_ROOT_DIR, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "原稿検索" }));
+  const search = (...args) => JSON.parse(run("node", ["node_modules/@mats16/kumu/cli.js", ...args], { env: searchEnv }));
+  assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
+  assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));

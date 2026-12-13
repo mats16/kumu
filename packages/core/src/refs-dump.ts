@@ -1,25 +1,13 @@
 // 出典の照合に使う Markdown（kumu refs-dump）。台帳と、書いたページ（Docs は節）を並べるだけで、中身が出典と合うかは判定しない。
 import { KumuError } from "./errors.ts";
 import { canonJson } from "./json.ts";
+import { escapeInline, list, note, quoteLines, sourceText } from "./refs-markdown.ts";
 import { factIssues } from "./reference-lint.ts";
 import type { SourceOrigin } from "./origin.ts";
 import type { Fact, Reference, ReferenceScope } from "./references.ts";
 
 /** 資料の 1 単位（Slides はページ、Docs は節）。name は p3・§2 のような短い名前、parts は並べる本文（lang は囲みの言語）。factIds は組むときと同じ検証を通した ID */
 export type RefsDumpUnit = { name: string; title: string; parts: { label?: string; lang: string; text: string }[]; factIds: string[] };
-export const escapeInline = (text: string) => text.replace(/[\\*`_[\]<>()~&]/gu, "\\$&");
-export const list = (xs: string[]) => xs.length ? xs.map(escapeInline).join("・") : "なし";
-// スキーム付きの場所は CommonMark の autolink にし、照合する人がそのまま開けるように \ でエスケープしない
-const URI = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*$/u, HTTP_LOC = /^https?:/i;
-export const note = (key: string, x?: string) => x ? `・${key}: ${escapeInline(JSON.stringify(x))}` : "";
-/** 出典の題と開ける場所（autolink）、それ以外の台帳の値（書いたキーだけ）。kumu refs-dump と kumu refs-search で同じ形にする */
-export function sourceText(r: Reference): { head: string; keys: string[] } {
-  const uri = r.location && (URI.test(r.location) || HTTP_LOC.test(r.location)) ? r.location : undefined;
-  const keys = (["location", "category", "public", "checkedAt", "updatedAt"] as const).filter((k) => r[k] !== undefined && !(k === "location" && uri)).map((k) => `${k}: ${escapeInline(String(r[k]))}`);
-  return { head: `${escapeInline(r.title)}${uri ? ` <${HTTP_LOC.test(uri) ? new URL(uri).href : uri}>` : ""}`, keys };
-}
-/** 事実の basis.quotes を出典ごとに 1 行ずつ（照合する人が出典を開く前に claim と見比べる） */
-export const quoteLines = (f: Fact, indent = "  ") => Object.entries(f.basis?.quotes ?? {}).map(([sid, q]) => `${indent}- ${escapeInline(sid)} の原文: ${escapeInline(JSON.stringify(q))}`);
 const fenced = (text: string, lang: string) => { const f = "`".repeat(Math.max(3, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length + 1))); return `${f}${lang}\n${text}\n${f}`; };
 
 /** ledgers は資料が読む台帳（入れ子のデッキはそれぞれの台帳）。units が null なら台帳だけのダンプ（ページの欄を出さない）。

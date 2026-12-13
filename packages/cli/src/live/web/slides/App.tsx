@@ -96,19 +96,24 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.undo ? 15_000 : 5_000); return () => clearTimeout(t); }, [toast]);
 
   const proposal = state.proposal, selection = state.selection;
+  const firstState = useRef(true);
   const here = <T extends { page: number }>(t: T | null | undefined): T | null => (t?.page === page + 1 ? t : null);
   // 新しい案が届いたら、その案の書体をそろえてから見せる。Agent の提案は案 1 から、組み込みの変換は元の状態から見せる
   useEffect(() => {
+    if (!live) return;
+    // 初回の状態に残っている比較案は、検索などで指定されたページを上書きしない。
+    const keepPage = firstState.current && /^#p\d+$/.test(location.hash);
+    firstState.current = false;
     if (!proposal) return;
     if (proposal.byAgent) { setGrid(false); setPanel(null); }
     setActive(proposal.byAgent ? Math.min(1, proposal.variants.length) : 0);
     setDraft("");
     setDetails(false);
-    if (proposal.page !== page + 1) go(proposal.page - 1);
+    if (!keepPage && proposal.page !== page + 1) go(proposal.page - 1);
     let on = true;
     void loadVariantFonts([proposal.original, ...proposal.variants].map((v) => v.svg)).then(() => { if (on) setReadyId(proposal.id); });
     return () => { on = false; };
-  }, [proposal?.id]);
+  }, [live !== null, proposal?.id]);
   useEffect(() => { if (!selection) setDraft(""); }, [selection]);
 
   const shownProposal = here(proposal);

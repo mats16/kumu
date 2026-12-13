@@ -19,7 +19,7 @@ export function inlineLiteralAt(s: string, at: number, syntax: "slides" | "docs"
 }
 
 /** コード・エスケープ・タグを分割せず、入れ子の区切りを読む。書式の適用とエラーの場所は呼び出し元が担う。 */
-export function inlineTokens(s: string, syntax: "slides" | "docs"): InlineToken[] {
+export function inlineTokens(s: string, syntax: "slides" | "docs", onContent?: (token: InlineToken, start: number) => void): InlineToken[] {
   const slides = syntax === "slides";
   const cache = new Map<number, Match | null>();
   const leaf = (kind: "text" | "escape" | "code" | "tag", text: string, end: number): Match => ({ end, build: () => ({ kind, text }) });
@@ -73,15 +73,21 @@ export function inlineTokens(s: string, syntax: "slides" | "docs"): InlineToken[
   }
   function walk(from: number, end: number, marked: boolean): InlineToken[] {
     const out: InlineToken[] = [];
+    function emit(token: InlineToken, start: number, end: number) {
+      // 入れ子は子の本文、リンク先の順。記法の開き記号は本文に含めない。
+      if (token.kind === "link") onContent?.(token, end - 1 - token.url.length);
+      else if (!("children" in token)) onContent?.(token, start + Number(token.kind === "code" || token.kind === "escape"));
+      out.push(token);
+    }
     let plain = from, i = from;
     while (i < end) {
       const m = read(i);
       if (!m || m.end > end) { i++; continue; }
-      if (plain < i) out.push({ kind: "text", text: s.slice(plain, i) });
-      out.push(m.build(marked));
+      if (plain < i) emit({ kind: "text", text: s.slice(plain, i) }, plain, i);
+      emit(m.build(marked), i, m.end);
       plain = i = m.end;
     }
-    if (plain < end) out.push({ kind: "text", text: s.slice(plain, end) });
+    if (plain < end) emit({ kind: "text", text: s.slice(plain, end) }, plain, end);
     return out;
   }
   return walk(0, s.length, false);

@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { main } from "../src/cli.ts";
 import { listen } from "../src/live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } from "../src/live/server/pick.ts";
-import { firstSession, liveEvents, startLive as start } from "./live-server.ts";
+import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive as start } from "./live-server.ts";
 
 const dirs: string[] = [], error = console.error;
 afterEach(() => { console.error = error; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -24,14 +24,25 @@ const doc = { apiVersion: "docs/v1", kind: "document", name: "20261204_x", title
 test("deck・canvas・doc を名前順に、題と件数つきで数える（page・壊れた JSON は数えない）", () => {
   const d = folder({ "deck.json": deck, "canvas.json": canvas, "doc.json": doc, "p1.json": { apiVersion: "slides/v1", kind: "page" }, "bad.json": "{", "null.json": "null", "package.json": {} });
   expect(liveInputs(d)).toEqual([
-    { file: "canvas.json", kind: "canvas", title: "構成図", detail: 1 },
-    { file: "deck.json", kind: "slides", title: "見直し", detail: 2 },
-    { file: "doc.json", kind: "docs", title: "報告", detail: "12 月 4 日" },
+    { file: "canvas.json", kind: "canvas", title: "構成図", nodeCount: 1 },
+    { file: "deck.json", kind: "slides", title: "見直し", pageCount: 2 },
+    { file: "doc.json", kind: "docs", title: "報告", subtitle: "12 月 4 日" },
   ]);
 });
 
 test("文書だけでも一覧に残す", () => {
   expect(liveInputs(folder({ "doc.json": doc }))).toMatchObject([{ kind: "docs" }]);
+});
+
+test("選択画面は同じデッキの全出現を数え、本文検索ではその最初のページを示す", () => {
+  const dir = folder({
+    "deck.json": { ...deck, pages: ["a.json", "part.json", "part.json"] },
+    "part.json": { ...deck, pages: ["b.json", "b.json"] },
+    "a.json": { apiVersion: "slides/v1", kind: "page", title: "表紙" },
+    "b.json": { apiVersion: "slides/v1", kind: "page", title: "売上" },
+  });
+  expect(liveInputs(dir)).toMatchObject([{ file: "deck.json", pageCount: 5 }, { file: "part.json", pageCount: 2 }]);
+  expect(liveInputs(dir, "売上")).toMatchObject([{ pageCount: 5, page: 2 }, { pageCount: 2, page: 1 }]);
 });
 
 test("live に文書を直接渡すと /docs を開き、編集用のオプションや API は受け付けない", async () => {
@@ -55,7 +66,7 @@ test("live に文書を直接渡すと /docs を開き、編集用のオプシ�
 test("候補は殻の JSON に逃がして埋め込み、文書のカードも選べる", async () => {
   const server = await listen(0);
   try {
-    pickInPage(server, () => [{ file: "a.json", kind: "slides", title: "</script><b>&", detail: "" }, { file: "doc.json", kind: "docs", title: "報告", detail: "" }], "/tmp", false, async () => {});
+    pickInPage(server, () => [{ file: "a.json", kind: "slides", title: "</script><b>&", pageCount: 0 }, { file: "doc.json", kind: "docs", title: "報告", subtitle: "" }], "/tmp", false, async () => {});
     const html = await (await fetch(server.url)).text();
     expect(html).not.toContain("</script><b>");
     const data = JSON.parse(/id="kumu-boot">([^<]*)<\/script>/.exec(html)![1]!);
@@ -71,7 +82,7 @@ test("外部 Agent と Claude の同時指定はファイルを選ぶ前に止�
 test("ページで選ぶと選んだファイルを返し、よそのオリジンからは選べず、フォルダも開かせない", async () => {
   const said: string[] = [];
   console.error = (s: string) => said.push(s);
-  const list: LiveCandidate[] = [{ file: "canvas.json", kind: "canvas", title: "", detail: "" }, { file: "deck.json", kind: "slides", title: "", detail: "" }, { file: "doc.json", kind: "docs", title: "", detail: "" }];
+  const list: LiveCandidate[] = [{ file: "canvas.json", kind: "canvas", title: "", nodeCount: 0 }, { file: "deck.json", kind: "slides", title: "", pageCount: 0 }, { file: "doc.json", kind: "docs", title: "", subtitle: "" }];
   const server = await listen(0);
   try {
     let picked: LiveCandidate | undefined;
@@ -397,18 +408,27 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
   symlinkSync(cwd, join(root, "outside"), "dir");
   symlinkSync(join(root, "canvas.json"), join(nested, "link.json"));
   writeFileSync(join(nested, "canvas.json"), JSON.stringify({ ...validCanvas, name: "別の図" }));
-  const { url, stop } = await startLive(cwd, "--live-root", root);
+  const { url, stop } = await startLive(cwd, "--root-dir", root);
   try {
     const top = await pickPage(url);
     expect(top.folders).toEqual([sub]);
     const query = "?dir=" + encodeURIComponent(sub);
     const page = await pickPage(url + query);
+    expect(top.candidates.filter((c) => !c.create).map((c) => c.file)).toEqual(["canvas.json"]);
+    const search = async (dir: string, q: string) => (await (await fetch(url + "search?" + new URLSearchParams({ dir, q }))).json() as PickData["pick"]).candidates.filter((c) => !c.create);
+    expect((await search("", "別の図")).map((c) => c.file)).toEqual([join(sub, "canvas.json")]);
+    expect((await search(sub, "CANVAS.JSON")).map((c) => c.file)).toEqual(["canvas.json"]);
+    expect((await fetch(url + "search?dir=outside&q=x")).status).toBe(400);
     expect(page.candidates.map((c) => c.file)).toEqual(["canvas.json", "deck.json", "canvas-2.json"]);
     const open = (id: string) => fetch(url + "pick" + query, { method: "POST", body: new URLSearchParams({ id }) });
     expect((await pick(url, top.candidates[0]!.id)).ok).toBe(true);
     expect((await open(top.candidates[0]!.id)).status).toBe(400);
     expect((await open(page.candidates[0]!.id)).ok).toBe(true);
-    expect(await firstSession(url + "canvas")).toMatchObject({ title: "別の図", pickerUrl: "/" + query });
+    const opened = await firstSession(url + "canvas");
+    expect(opened).toMatchObject({ title: "別の図", pickerUrl: "/" + query });
+    const again = (await search("", "別の図"))[0]!;
+    expect((await fetch(url + "pick", { method: "POST", body: new URLSearchParams({ id: again.id, q: "別の図" }) })).ok).toBe(true);
+    expect(await firstSession(url + "canvas")).toMatchObject({ previewId: opened.previewId, pickerUrl: "/" });
     expect((await open(page.candidates[2]!.id)).ok).toBe(true);
     expect(existsSync(join(nested, "canvas-2.json"))).toBe(true);
     expect(existsSync(join(root, "canvas-2.json"))).toBe(false);
@@ -427,11 +447,125 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
 
 test("live の起点は環境変数より引数を優先する", async () => {
   const cwd = folder({}), root = folder({ "canvas.json": validCanvas });
-  for (const flags of [[], ["--live-root", "."]]) {
-    const { url, stop } = await start(["live", "--no-open", "--port", "0", ...flags], { cwd, liveRoot: root });
+  for (const flags of [[], ["--root-dir", "."]]) {
+    const { url, stop } = await start(["live", "--no-open", "--port", "0", ...flags], { cwd, rootDir: root });
     try {
       const page = await pickPage(url);
       expect(page.candidates.filter((c) => !c.create).map((c) => c.file)).toEqual(flags.length ? [] : ["canvas.json"]);
     } finally { await stop(); }
   }
 }, 30_000);
+
+test("選択画面は --root-dir 以下の本文から該当ページを探し、編集後の再検索に反映する", async () => {
+  const dir = folder({ "outside.json": deck });
+  const sub = mkdtempSync(join(dir, "sub-"));
+  const file = join(sub, "b.json");
+  writeFileSync(join(sub, "deck.json"), JSON.stringify({ ...deck, pages: ["../a.json", "b.json"] }));
+  writeFileSync(join(dir, "a.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "冒頭" }));
+  const edit = (title: string) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title }));
+  edit("顧客の検索");
+  const { url, stop } = await startLive(dir, "--root-dir", sub);
+  try {
+    const find = async () => (await (await fetch(url + "search?" + new URLSearchParams({ q: "顧客" }))).json()).candidates.filter((c: LiveCandidate) => !c.create);
+    expect((await pickPage(url)).candidates).toHaveLength(3);
+    expect(await find()).toMatchObject([{ file: "deck.json", page: 2, snippet: "顧客の検索" }]);
+    edit("修正後");
+    expect(await find()).toEqual([]);
+  } finally { await stop(); }
+}, 10000);
+
+test.skipIf(!existsSync(CHROME))("選択画面の検索結果から該当スライドを開く", async () => {
+  const dir = folder({ "canvas.json": canvas });
+  const sub = mkdtempSync(join(dir, "sub-"));
+  writeFileSync(join(sub, "deck.json"), JSON.stringify(deck));
+  writeFileSync(join(sub, "a.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙" }));
+  writeFileSync(join(sub, "b.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "検索対象", body: [{ type: "text", text: "部門別の売上" }] }));
+  const server = await start(["live", "--no-open", "--port", "0", "--root-dir", dir], { home: japaneseHome(dir) });
+  const chrome = await openChrome(join(dir, ".profile"));
+  try {
+    const findPage = async () => {
+      await chrome.open(server.url);
+      await chrome.until('!!document.querySelector(".pick-search input")', "検索欄が出ない");
+      await chrome.click(".pick-search input");
+      await chrome.send("Input.insertText", { text: "部門別" });
+      await chrome.until('document.querySelector(".pick-snippet")?.textContent.includes("部門別の売上")', "該当ページが出ない");
+      expect(await chrome.evaluate('document.querySelectorAll(".pick-list .pick-card").length')).toBe(1);
+      await chrome.click(".pick-list .pick-slides");
+      await chrome.until('location.hash === "#p2" && document.querySelector(".live-stage svg")?.textContent.includes("部門別")', "該当スライドが開かない");
+    };
+    await findPage();
+    const proposal = await fetch(server.url + "api/slides/proposals", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ target: "a.json", variants: [{ id: "cover", label: "別案", value: { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙の別案" } }] }),
+    });
+    expect(proposal.ok, await proposal.text()).toBe(true);
+    await chrome.until('location.hash === "#p1" && document.body.innerText.includes("別案")', "新しい案のページへ移動しない");
+    await findPage();
+    await chrome.key("ArrowLeft");
+    await chrome.until('location.hash === "#p1" && document.body.innerText.includes("別案")', "比較案が失われた");
+  } finally { await chrome.close(); await server.stop(); }
+}, 30000);
+
+test("デッキ名やファイル名順より、最初に一致するページを優先する", () => {
+  const page = (title: string) => ({ apiVersion: "slides/v1", kind: "page", title });
+  const dir = folder({ "deck.json": { ...deck, name: "予算", pages: ["z.json", "p.json"] },
+    "p.json": page("予算・下期"), "z.json": page("予算・上期") });
+  expect(liveInputs(dir, "予算")).toMatchObject([{ page: 1, snippet: "予算・上期" }]);
+});
+
+test("検索後の失敗時は絞り込みを保ち、再選択では最新のページに移動する", async () => {
+  const dir = folder({ "other.json": canvas });
+  const server = await listen(0);
+  let page = 2, fail = true;
+  try {
+    pickInPage(server, (_, q) => q === "売上"
+      ? [{ file: "sub/deck.json", title: "提案", kind: "slides", pageCount: 4, page }] : liveInputs(dir),
+    dir, false, async () => { if (fail) throw new Error("組めない"); });
+    const result = await (await fetch(server.url + "search?q=売上")).json() as PickData["pick"];
+    const id = result.candidates[0]!.id;
+    const open = async () => (await fetch(server.url + "pick", { method: "POST", body: new URLSearchParams({ id, q: "売上" }) })).json();
+    expect(await open()).toMatchObject({ pick: { candidates: [{ id, page: 2 }] } });
+    fail = false;
+    page = 3;
+    expect(await open()).toEqual({ path: "/slides#p3" });
+    page = 4;
+    expect(await open()).toEqual({ path: "/slides#p4" });
+  } finally { await server.close(); }
+});
+
+test.skipIf(!existsSync(CHROME))("検索の応答が後から届いても選択失敗の理由を残す", async () => {
+  const dir = folder({ "deck.json": deck });
+  const server = await start(["live", "--no-open", "--port", "0"], { cwd: dir, home: japaneseHome(dir) });
+  const chrome = await openChrome(join(dir, ".profile"));
+  try {
+    await chrome.open(server.url);
+    await chrome.until('!!document.querySelector(".pick-list .pick-slides")', "選択画面が出ない");
+    await chrome.evaluate(`const original = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await original(...args);
+        if (String(args[0]).startsWith("/search?")) await new Promise(resolve => { window.finishSearch = resolve; });
+        return response;
+      };
+      const input = document.querySelector(".pick-search input");
+      input.value = "見直し";
+      input.dispatchEvent(new Event("input", { bubbles: true }))`);
+    await chrome.until('!!window.finishSearch', "検索が始まらない");
+    await chrome.click(".pick-list .pick-slides");
+    await chrome.until('!!document.querySelector(".pick-error")', "選択失敗が出ない");
+    await chrome.evaluate('window.finishSearch(); new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+    expect(await chrome.evaluate('!!document.querySelector(".pick-error")')).toBe(true);
+  } finally { await chrome.close(); await server.stop(); }
+}, 30000);
+
+test("Live の本文検索は除外した spotlight の元ページと装飾付きの題名を見つける", () => {
+  const slide = { apiVersion: "slides/v1", kind: "page" };
+  const dir = folder({
+    "deck.json": { ...deck, pages: [".spot.json"] },
+    ".spot.json": { ...slide, type: "spotlight", base: "base.json", focus: ["x"] },
+    "base.json": { ...slide, title: "元ページ", body: [{ type: "tag", id: "x", text: "結果" }] },
+    "doc.json": { ...doc, title: "月次**売上**報告" }, "b.md": "本文",
+    "canvas.json": { ...canvas, groups: [{ id: "g", title: "月次**売上**報告" }] },
+  });
+  expect(liveInputs(dir, "元ページ")).toMatchObject([{ file: "deck.json", page: 1, pageCount: 1 }]);
+  expect(liveInputs(dir, "月次売上報告").map((m) => m.file)).toEqual(["canvas.json", "doc.json"]);
+});

@@ -1,26 +1,31 @@
-// kumu live をファイルなしで呼んだとき、指定フォルダ以下の kumu の JSON から開くものをブラウザーで選ばせる。
-import { lstatSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+// kumu live をファイルなしで呼んだとき、指定したフォルダ以下の kumu の JSON から開くものをブラウザーで選ばせる。
+import { lstatSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { KumuError } from "@kumu/core/errors";
+import { createCatalog, type Material } from "../../search/catalog.ts";
 import { createLocalApp, errorStatus, sendShell } from "./app.ts";
 import { openInOs, type LocalServer } from "./listen.ts";
 
-export type LiveCandidate = { file: string; kind: "slides" | "canvas" | "docs"; title: string; detail: string | number; incompatible?: string[]; create?: { cover?: string } };
+type NewInput = { file: string; title: string; kind: "slides" | "canvas"; create: { cover?: string } };
+export type LiveCandidate = ((Material & { create?: never }) | NewInput) & { snippet?: string; page?: number; incompatible?: string[] };
 /** 選択画面が最初に読む JSON（#kumu-boot） */
 export type PickData = { pick: { dir: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string })[] } };
 
 /** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。 */
-export function liveInputs(dir: string): LiveCandidate[] {
-  return readdirSync(dir, { withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith(".") && f.name.endsWith(".json")).map((f) => f.name).sort().flatMap((file): LiveCandidate[] => {
-    let j: Record<string, unknown>;
-    try { j = JSON.parse(readFileSync(join(dir, file), "utf8")); } catch { return []; }
-    if (!j || typeof j !== "object") return [];
-    const text = (v: unknown) => (typeof v === "string" ? v : ""), count = (v: unknown) => (Array.isArray(v) ? v.length : 0);
-    if (j.apiVersion === "slides/v1" && j.kind === "deck") return [{ file, kind: "slides", title: text(j.name), detail: count(j.pages) }];
-    if (j.apiVersion === "canvas/v1") return [{ file, kind: "canvas", title: text(j.name), detail: count(j.nodes) }];
-    if (j.apiVersion === "docs/v1") return [{ file, kind: "docs", title: text(j.title) || text(j.name), detail: text(j.subtitle) }];
-    return [];
-  });
+export function liveInputs(dir: string, query = "", catalog = createCatalog()): LiveCandidate[] {
+  const root = realpathSync.native(dir), { listMaterials, matches } = catalog.searchMaterials(root, query);
+  const first = new Map<string, { snippet: string; page?: number }>();
+  for (const hit of matches) {
+    for (const { file, page } of hit.uses) {
+      const current = first.get(file);
+      if (!current || (page !== undefined && (current.page === undefined || page < current.page))) {
+        first.set(file, { snippet: hit.snippet, page });
+      }
+    }
+  }
+  const term = query.normalize("NFKC").toLowerCase();
+  return listMaterials((file) => term ? first.has(file) || basename(file).normalize("NFKC").toLowerCase().includes(term) : dirname(file) === root)
+    .map((m) => ({ ...m, file: relative(root, m.file), ...first.get(m.file) }));
 }
 
 export function newInputs(dir: string): LiveCandidate[] {
@@ -31,8 +36,8 @@ export function newInputs(dir: string): LiveCandidate[] {
   };
   const cover = unused("01-cover");
   return [
-    { create: { cover }, kind: "slides", file: unused("deck"), title: "", detail: cover },
-    { create: {}, kind: "canvas", file: unused("canvas"), title: "", detail: "" },
+    { create: { cover }, kind: "slides", file: unused("deck"), title: "" },
+    { create: {}, kind: "canvas", file: unused("canvas"), title: "" },
   ];
 }
 
@@ -53,12 +58,12 @@ function createInput(dir: string, candidate: LiveCandidate, en: boolean): void {
   }
 }
 
-export function pickInPage(server: LocalServer, candidates: (dir: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: string) => Promise<void>): void {
+export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
   const app = createLocalApp(() => server.port);
-  const active = new Map<string, string>();
+  const active = new Map<string, { file: string; pickerUrl: string }>();
   let opening = false;
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name).sort();
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => entry.name).sort();
   function directory(path = "") {
     let dir = root;
     // 各階層で実際に表示する名前だけを受け付け、リンクや親への移動を防ぐ。
@@ -68,20 +73,27 @@ export function pickInPage(server: LocalServer, candidates: (dir: string) => Liv
     }
     return dir;
   }
-  const snapshot = (path: string, dir = directory(path)): PickData["pick"] => {
+  const snapshot = (path: string, query = "", dir = directory(path)): PickData["pick"] => {
     return { dir: path, root: basename(root) || root, folders: folders(dir), platform: process.platform,
-      candidates: candidates(dir).map((item) => ({ ...item, id: JSON.stringify([item.kind, join(path, item.file), item.create]) })) };
+      candidates: candidates(dir, query).map((item) => ({ ...item, id: JSON.stringify([item.kind, join(path, item.file), item.create]) })) };
   };
+  app.get("/search", (c) => c.json(snapshot(c.req.query("dir") ?? "", c.req.query("q")?.trim())));
   app.post("/reveal", (c) => { openInOs(directory(c.req.query("dir"))); return c.body(null, 204); });
   app.post("/pick", async (c) => {
     const path = c.req.query("dir") ?? "";
     const form = new URLSearchParams(await c.req.text()), key = form.get("id"), en = form.get("language") === "en";
-    const dir = directory(path), pick = snapshot(path, dir);
+    const query = form.get("q")?.trim(), dir = directory(path), pick = snapshot(path, query, dir);
     const chosen = pick.candidates.find((item) => item.id === key);
     if (!chosen || chosen.incompatible) return c.json({ error: en ? "This file is unavailable. Choose again from the updated list." : "このファイルは開けません。更新された一覧から選び直してください。", pick }, 400);
     if (opening) return c.json({ error: en ? "Another file is opening. Try again shortly." : "別のファイルを開いています。少し待ってから選び直してください。", pick }, 409);
     const file = join(dir, chosen.file);
-    if (!chosen.create && active.get(chosen.kind) === file) return c.json({ path: "/" + chosen.kind });
+    const destination = "/" + chosen.kind + (chosen.page ? `#p${chosen.page}` : "");
+    const pickerUrl = path ? "/?dir=" + encodeURIComponent(path) : "/";
+    const current = active.get(chosen.kind);
+    if (!chosen.create && current?.file === file) {
+      current.pickerUrl = pickerUrl;
+      return c.json({ path: destination });
+    }
     let created = false;
     opening = true;
     try {
@@ -90,13 +102,14 @@ export function pickInPage(server: LocalServer, candidates: (dir: string) => Liv
         createInput(dir, chosen, en);
         created = true;
       }
-      await show(chosen, file, path ? "/?dir=" + encodeURIComponent(path) : "/");
-      active.set(chosen.kind, file);
-      return c.json({ path: "/" + chosen.kind });
+      const selection = { file, pickerUrl };
+      await show(chosen, file, () => selection.pickerUrl);
+      active.set(chosen.kind, selection);
+      return c.json({ path: destination });
     } catch (e) {
       const reason = en && e instanceof Error && errorStatus(e) === 409 ? "Finish pending edits and feedback before switching files." : (e as Error).message;
       const error = !created ? reason : en ? `Created ${chosen.file} but could not open it.\n${reason}` : `${chosen.file} を作成しましたが、開けません。\n${reason}`;
-      return c.json({ error, pick: snapshot(path) }, errorStatus(e) as 400);
+      return c.json({ error, pick: snapshot(path, query) }, errorStatus(e) as 400);
     } finally { opening = false; }
   });
   app.get("/", (c) => {

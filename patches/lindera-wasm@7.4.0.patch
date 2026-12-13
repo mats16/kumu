@@ -1,0 +1,11 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -28,6 +28,7 @@
+     "webassembly"
+   ],
+   "exports": {
++    "./lindera_wasm_bg.wasm": "./lindera_wasm_bg.wasm",
+     ".": {
+       "types": "./lindera_wasm.d.ts",
+       "default": "./lindera_wasm.js"

@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { compileDeck } from "../src/index.ts";
 import { main } from "../src/cli.ts";
+import { servePreview } from "../src/live/server/preview.ts";
 import { listen } from "../src/live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } from "../src/live/server/pick.ts";
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive as start } from "./live-server.ts";
@@ -64,7 +66,7 @@ test("live に文書を直接渡すと /docs を開き、編集用のオプシ�
 }, 30_000);
 
 test("候補は殻の JSON に逃がして埋め込み、文書のカードも選べる", async () => {
-  const server = await listen(0);
+  const server = await listen();
   try {
     pickInPage(server, () => [{ file: "a.json", kind: "slides", title: "</script><b>&", pageCount: 0 }, { file: "doc.json", kind: "docs", title: "報告", subtitle: "" }], "/tmp", false, async () => {});
     const html = await (await fetch(server.url)).text();
@@ -83,7 +85,7 @@ test("ページで選ぶと選んだファイルを返し、よそのオリジ�
   const said: string[] = [];
   console.error = (s: string) => said.push(s);
   const list: LiveCandidate[] = [{ file: "canvas.json", kind: "canvas", title: "", nodeCount: 0 }, { file: "deck.json", kind: "slides", title: "", pageCount: 0 }, { file: "doc.json", kind: "docs", title: "", subtitle: "" }];
-  const server = await listen(0);
+  const server = await listen();
   try {
     let picked: LiveCandidate | undefined;
     pickInPage(server, () => list, "/tmp", false, async (c) => { picked = c; });
@@ -107,7 +109,22 @@ test("ファイルなしの live も使えないオプションは選択前に�
   await expect(main(["live", "--out", "/tmp"])).rejects.toThrow("live に --out は使えない");
 });
 
-const startLive = (dir: string, ...flags: string[]) => start(["live", ...flags, "--no-open", "--port", "0"], { cwd: dir });
+const startLive = (dir: string, ...flags: string[]) => start(["live", ...flags, "--no-open"], { cwd: dir });
+
+test("live は起動ごとに空きポートを選び、--port で指定したポートも使える", async () => {
+  const dir = folder({});
+  const first = await startLive(dir);
+  try {
+    const second = await startLive(dir);
+    try {
+      expect(second.origin).not.toBe(first.origin);
+      expect((await fetch(second.url)).ok).toBe(true);
+    } finally { await second.stop(); }
+  } finally { await first.stop(); }
+  const fixed = await startLive(dir, "--port", new URL(first.url).port);
+  try { expect(fixed.url).toBe(first.url); } finally { await fixed.stop(); }
+});
+
 const pickPage = async (url: string) => JSON.parse(/id="kumu-boot">([^<]*)<\/script>/.exec(await (await fetch(url)).text())![1]!).pick as PickData["pick"];
 const pick = (url: string, id: string) => fetch(url + "pick", { method: "POST", body: new URLSearchParams({ id }) });
 
@@ -161,7 +178,7 @@ test("ファイルシステムが同名と判定する表紙・原稿の名前�
 });
 
 test("新規原稿の起動に失敗した場合も、作成済みのファイルをそのまま開き直せる", async () => {
-  const dir = folder({}), server = await listen(0);
+  const dir = folder({}), server = await listen();
   let first = true;
   try {
     pickInPage(server, () => [...liveInputs(dir), ...newInputs(dir)], dir, false, async () => {
@@ -180,7 +197,7 @@ test("新規原稿の起動に失敗した場合も、作成済みのファイ�
 });
 
 test("新規作成の直前に同名ファイルができても、既存ファイルが起動中に移動しても、最新の候補を返す", async () => {
-  const dir = folder({}), server = await listen(0), file = join(dir, "canvas.json");
+  const dir = folder({}), server = await listen(), file = join(dir, "canvas.json");
   try {
     pickInPage({ ...server, checkSwitch() {
       if (!existsSync(file)) writeFileSync(file, JSON.stringify(validCanvas));
@@ -198,8 +215,22 @@ test("新規作成の直前に同名ファイルができても、既存ファ�
   } finally { await server.close(); }
 });
 
+test.each(["slides", "docs"] as const)("%s の初回描画中に別タブで会社名を変えると登録前に再描画する", async (kind) => {
+  const server = await listen(), file = join(folder({ "input.json": {} }), "input.json");
+  const page = { apiVersion: "slides/v1", kind: "page", title: "題" };
+  try {
+    const preview = await servePreview({ server, file, kind, build: async () => {
+      const company = server.brandRevision ? "Acme" : "";
+      if (!company) server.refreshBrand();
+      const { scene } = await compileDeck(page, { company });
+      return { title: "題", input: { deck: scene! } };
+    } });
+    expect((await firstSession(preview.url)).input.deck.copyright).toBe("© 2026 Acme All rights reserved.");
+  } finally { await server.close(); }
+});
+
 test("モデル一覧の読み込み中も原稿を切り替えられる", async () => {
-  const server = await listen(0);
+  const server = await listen();
   const started = Promise.withResolvers<void>(), finish = Promise.withResolvers<void>();
   try {
     const app = new Hono().post("/api/canvas/models", async (c) => {
@@ -556,7 +587,7 @@ test("デッキ名やファイル名順より、最初に一致するページ�
 
 test("検索後の失敗時は絞り込みを保ち、再選択では最新のページに移動する", async () => {
   const dir = folder({ "other.json": canvas });
-  const server = await listen(0);
+  const server = await listen();
   let page = 2, fail = true;
   try {
     pickInPage(server, (_, q) => q === "売上"

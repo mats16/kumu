@@ -27,7 +27,8 @@ function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
 }
 const HELP = `usage: kumu <command> canvas.json
   html canvas.json --out <dir>             Write a standalone index.html.
-  live canvas.json [--port 8080] [--no-open] [--claude | --feedback]
+  live canvas.json [--port <number>] [--no-open] [--claude | --feedback]
+    The server picks a free port by default. Use --port to specify one.
     Reload on save while preserving pan and zoom. Omit the file to browse folders (see kumu live --help).
     By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
     For an external agent, start with --feedback in the background and follow next in the JSON output.
@@ -117,7 +118,7 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
         return (await renderCanvasImage(canvas, { fonts: await sceneFonts(fontsCacheDir(), canvas), resolveImage: (ref) => images[ref] ?? null, crop, format: "png" })).data;
       },
     });
-    await servePreview({ ...start, kind: "canvas", feedback, file, port: one(args, "--port") === undefined ? 8080 : Number(one(args, "--port")), open: !args.bools.has("--no-open"), build: compiled, routes: live.routes, state: live.state });
+    await servePreview({ ...start, kind: "canvas", feedback, file, port: one(args, "--port"), open: !args.bools.has("--no-open"), build: compiled, routes: live.routes, state: live.state });
     return;
   }
   const out = one(args, "--out") && resolve(one(args, "--out")!);

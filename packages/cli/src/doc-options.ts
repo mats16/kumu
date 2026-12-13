@@ -4,7 +4,7 @@ import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
 import { parseArgs, type Args } from "./args.ts";
 
-const COMPILE = ["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang"];
+const COMPILE = ["--copyright", "--company", "--theme-file", "--default-theme", "--assets", "--logo", "--lang"];
 export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
@@ -30,8 +30,9 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
     html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
-    live <doc.json> [--port 8080] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
-      Browse the outline and see changes on save. The language selector saves ui.language in $KUMU_HOME/config.json.
+    live <doc.json> [--port <number>] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
+      The server picks a free port by default. Use --port to specify one.
+      Browse the outline and see changes on save. Settings saves ui.language, company and copyright in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]
       Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.
@@ -43,6 +44,7 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
   Build settings
     Flags override environment variables, then $KUMU_HOME/config.json (default ~/.kumu/config.json), then defaults.
     Asset directories are additive. For example, use --assets a --assets b.
+    --company <name>         Company for the default copyright (KUMU_COMPANY).
     --copyright <text>       Copyright notice (KUMU_COPYRIGHT).
     --theme-file <path>      Repeat for each theme JSON. KUMU_DOCS_THEME_FILE uses ":" on macOS/Linux or ";" on Windows.
     --default-theme <name>   Fallback theme (KUMU_DOCS_DEFAULT_THEME).
@@ -52,13 +54,13 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
   Exit codes: 0 success, 1 check failed, 2 invalid arguments, input or environment.`;
 
 const BOOLS = new Set(["--hook", "--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open"]);
-const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
+const VALUES = new Set(["--copyright", "--company", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function parseDocArgs(argv: string[]): Args {
   const a = parseArgs(argv, BOOLS, (x) => {
     if (argv[0] === "live" && (x === "--claude" || x === "--feedback")) throw new KumuError(`文書は閲覧のみ。${x} を外して kumu live <doc.json> で開く`);
     // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
-    if (["--composer", "--company", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} はスライド用のオプション（文書では使えない）`);
+    if (["--composer", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} はスライド用のオプション（文書では使えない）`);
     if (!VALUES.has(x)) {
       const near = nearKey(x, [...VALUES, ...BOOLS]);
       throw new KumuError(`知らないオプション: ${x}${near ? `（${near} のことなら、そう書く）` : ""}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);

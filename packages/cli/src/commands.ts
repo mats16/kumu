@@ -62,16 +62,17 @@ export const USAGE = `usage: kumu <command> [arguments]
     variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
       Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
       Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [deck.json|canvas.json|doc.json | --root-dir <dir>] [--port 8080] [--no-open] [--claude | --feedback]
+    live [deck.json|canvas.json|doc.json | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
       Open the slide editor with live reload, page navigation, variant comparison, undo and windowed or full-screen
       slideshows. Pass canvas.json for a board. Omit the file to browse folders, search or create files at /.
+      The server picks a free port by default. Use --port to specify one.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
       doc.json opens a read-only, scrolling preview at /docs with an outline. Use --no-open to print the URL
       without launching a browser. Only /slides and /canvas support --claude and --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
-      comments and drawings via live-poll. The UI saves ui.language (en or ja), ui.model and ui.reasoning_effort
+      comments and drawings via live-poll. The UI saves company, copyright, ui.language (en or ja), ui.model and ui.reasoning_effort
       in $KUMU_HOME/config.json. The browser language sets the initial language.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
@@ -101,7 +102,7 @@ export const USAGE = `usage: kumu <command> [arguments]
     Only flags and environment variables add search directories. Repeat a directory flag for each path.
     In environment variables, separate search directories with ":" on macOS/Linux or ";" on Windows.
     --copyright <text>      Copyright notice at bottom left on all pages (KUMU_COPYRIGHT).
-    --company <name>        Company name at bottom left on the cover (KUMU_COMPANY).
+    --company <name>        Company for the slide cover and default copyright (KUMU_COMPANY).
     --theme-dir <dir>       Repeatable, relative to cwd. Search flags, KUMU_THEME_DIR, $KUMU_HOME/theme, then built-ins.
     --assets <dir>          Repeatable, relative to deck.json. Search flags, KUMU_ASSETS, then $KUMU_HOME/assets.
     --composer <name|path>  Built-in default or sharp, or a .ts, .mjs or .js module exporting a composer as default

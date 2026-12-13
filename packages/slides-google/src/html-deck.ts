@@ -11,7 +11,7 @@ import { sceneDiagnostics } from "./lint-deck.ts";
 
 /** JSON のページ（ファイルのパスか値）から、そのまま開ける index.html の中身を作る（組む・書体・画像・lint をまとめて行う）。 */
 export async function htmlSlides(input: DeckInput, o: Partial<CompileOptions> & { fontsDir?: string; iconsDir?: string | null; title?: string } = {}): Promise<string> {
-  return htmlLoaded(prepareDeck(input, { ...o, copyright: o.copyright ?? "" }), o);
+  return htmlLoaded(prepareDeck(input, o), o);
 }
 
 type HtmlOptions = Partial<CompileOptions> & { fontsDir?: string; iconsDir?: string | null; title?: string; today?: string; webFonts?: boolean };
@@ -23,7 +23,7 @@ export async function loadedViewerInput(input: LoadedDeck | PreparedDeck, o: Htm
   const fonts = await sceneFonts(o.fontsDir ?? fontsCacheDir(), scene);
   const metrics = fontMetrics(fonts);
   const { resolved, loaded } = encodePreparedDeck(input, metrics);
-  const { diagnostics, suppressed } = await sceneDiagnostics(loaded, metrics, o.copyright ?? "", o.today);
+  const { diagnostics, suppressed } = await sceneDiagnostics(loaded, metrics, resolved.copyright, o.today);
   const resolveImage = await imageResolver(resolved, meta.fs, undefined, { iconsDir: o.iconsDir });
   return { input: viewerInput(resolved, { resolveImage, diagnostics, suppressed, webFonts: o.webFonts }), fonts, title: o.title ?? meta.name };
 }

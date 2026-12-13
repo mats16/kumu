@@ -263,7 +263,7 @@ test.skipIf(!existsSync(CHROME))("Canvas の表示だけを切り替え、木に
     expect(await chrome.evaluate<boolean>(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const title = rect('.kumu-canvas-title'), controls = rect('.live-layout');
-      return title.width > 0 && title.right <= controls.left && controls.right < rect('.kumu-canvas-menu').left;
+      return title.width > 0 && title.right <= controls.left && controls.right <= rect('.live-settings-button').left && rect('.live-settings-button').right < rect('.kumu-canvas-menu').left;
     })()`)).toBe(true);
     writeFileSync(file, JSON.stringify({ ...input(), layout: "flow", edges: [] }));
     await chrome.until(`!document.querySelector('[data-canvas-item="c"]')`, "保存が画面に届かない");
@@ -307,7 +307,7 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   const rendering = new Promise<void>((resolve) => { started = resolve; });
   const pending = new Promise<void>((resolve) => { release = resolve; });
   const live = canvasLive({ file: "/canvas.json", current: () => current, preview: async () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
-  const server = await listen(0), app = createLocalApp(() => server.port);
+  const server = await listen(), app = createLocalApp(() => server.port, server.refreshBrand);
   live.routes(app, { signal: new AbortController().signal, port: server.port, rebuild: async () => {}, sendState() {} });
   server.mount("canvas", app, () => false, () => {});
   const url = `${server.url}api/canvas/feedback`, next = `${server.url}api/canvas/feedback/next`;

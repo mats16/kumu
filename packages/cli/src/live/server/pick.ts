@@ -61,7 +61,7 @@ function createInput(dir: string, candidate: LiveCandidate, en: boolean): void {
 }
 
 export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
-  const app = createLocalApp(() => server.port);
+  const app = createLocalApp(() => server.port, server.refreshBrand);
   const active = new Map<string, { file: string; pickerUrl: string }>();
   let opening = false;
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })

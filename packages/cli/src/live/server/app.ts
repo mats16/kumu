@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { KumuError } from "@kumu/core/errors";
-import { uiSettings, saveUiSettings, type UiSettings } from "../../config.ts";
+import { readConfig, uiSettings, saveLiveSettings, type UiSettings } from "../../config.ts";
 import { ConflictError, ForbiddenError } from "../../source-file.ts";
 import { IMAGE_MB, MAX_IMAGES } from "../web/chat-images.ts";
 import { LIVE_CSS, LIVE_JS } from "../web.gen.ts";
@@ -43,7 +43,7 @@ export function localGuard(port: () => number): MiddlewareHandler {
 const limit = (mb: number) => bodyLimit({ maxSize: mb * 1024 * 1024, onError: (c) => c.json({ error: `リクエスト本文が大きすぎる（上限 ${mb}MB）` }, 413) });
 
 /** 通信の確認・本文の上限・エラーの変換を済ませた Hono。port は待ち受けたあとに決まるので、呼ぶたびに読む。 */
-export function createLocalApp(port: () => number): Hono {
+export function createLocalApp(port: () => number, refreshBrand: () => void): Hono {
   const app = new Hono();
   app.use(localGuard(port));
   const normal = limit(2), chat = limit(2 + Math.ceil(MAX_IMAGES * IMAGE_MB * 4 / 3));
@@ -55,10 +55,21 @@ export function createLocalApp(port: () => number): Hono {
       : en && "en" in e && typeof e.en === "string" ? e.en : e.message;
     return c.json({ error: message }, status as 400);
   });
-  app.post("/api/ui/language", jsonBody, async (c) => {
-    const body = c.req.valid("json"), { language } = body;
-    if (Object.keys(body).length !== 1 || (language !== "ja" && language !== "en")) throw liveError("Choose en or ja.", "言語は en か ja を指定する");
-    await saveUiSettings({ language });
+  app.get("/api/settings", (c) => {
+    const config = readConfig();
+    const { language } = uiSettings(config);
+    const { company, copyright } = config.raw ?? {};
+    return c.json({ language, company: typeof company === "string" ? company : "", copyright: typeof copyright === "string" ? copyright : "" }, 200, { "cache-control": "no-store" });
+  });
+  app.post("/api/settings", jsonBody, async (c) => {
+    const body = c.req.valid("json"), { language, company, copyright } = body;
+    if (!Object.keys(body).length || Object.keys(body).some(k => !["language", "company", "copyright"].includes(k)))
+      throw liveError("Specify language, company or copyright.", "language、company、copyright のいずれかを指定する");
+    if (language !== undefined && language !== "ja" && language !== "en") throw liveError("Choose en or ja.", "言語は en か ja を指定する");
+    if (company !== undefined && typeof company !== "string") throw liveError("Enter company as text.", "会社名は文字列で指定する");
+    if (copyright !== undefined && typeof copyright !== "string") throw liveError("Enter copyright as text.", "コピーライトは文字列で指定する");
+    await saveLiveSettings({ ...(language && { language }), company, copyright });
+    if (company !== undefined || copyright !== undefined) refreshBrand();
     return c.json({ ok: true });
   });
   app.get("/assets/live.js", (c) => c.body(LIVE_JS, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" }));

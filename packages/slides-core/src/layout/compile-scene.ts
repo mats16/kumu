@@ -14,7 +14,7 @@ import { SceneBuilder, sceneMeta, type SceneMeta } from "./scene-builder.ts";
 
 export type LoadOptions = ElementOptions & {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
-  copyright: string;
+  copyright?: string;
   /** 表紙の左下の社名（"" なら置かない） */
   company?: string;
   /** ID の先頭（既定は Google エンコード時に自動発行） */

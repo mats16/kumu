@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { SceneDeck, SceneDiagnostic, ViewerInput } from "@kumu/render/viewer";
 import { measurePageText } from "@kumu/render/webfonts";
 import { DiagnosticList, Icon, IconButton, SERVICE_ICON, Spinner, SvgView, tr } from "@kumu/ui";
-import { LanguagePicker } from "../settings.tsx";
+import { SettingsButton } from "../settings.tsx";
 import { hashPage, useRenderedPages } from "../viewer.tsx";
 
 const GAP = 16;
@@ -182,7 +182,7 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
             </details>}
           </div>
           <span class="docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />{tr("Read only", "閲覧のみ")}</span>
-          <LanguagePicker />
+          <SettingsButton />
         </div>
       </header>
       <div class="docs-body">

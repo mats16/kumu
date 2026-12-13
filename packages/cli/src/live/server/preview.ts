@@ -52,6 +52,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   const previewId = randomUUID();
   let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
   const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
+  let brandRevision = o.server?.brandRevision;
   const watcher = await watchBuild<{ input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: o.build, rejectInitialBuildError: o.rejectInitialBuildError,
     onBuild: (r) => {
@@ -61,12 +62,19 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     },
   });
   let server: LocalServer;
-  try { server = o.server ?? await listen(o.port); }
+  try {
+    server = o.server ?? await listen(o.port);
+    // 登録前のプレビューには別タブの設定変更が届かない。
+    while (o.kind !== "canvas" && brandRevision !== undefined && brandRevision !== server.brandRevision) {
+      brandRevision = server.brandRevision;
+      await watcher.rebuild();
+    }
+  }
   catch (e) { watcher.close(); throw e; }
   const url = server.url + o.kind;
   const lifetime = new AbortController();
   const ctx: PreviewContext = { signal: lifetime.signal, get buildError() { return session.error; }, get port() { return server.port; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
-  const app = createLocalApp(() => server.port);
+  const app = createLocalApp(() => server.port, server.refreshBrand);
   // 同じ URL に別の原稿を開いた後、古いタブの操作が届くことがある。外部 Agent は現在の URL を直接指定する。
   app.use("/api/*", async (c, next) => {
     const id = c.req.header("X-Kumu-Preview");
@@ -80,7 +88,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));
   app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live"));
-  server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); });
+  server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
   console.error(`${url} （${file} ${o.routes ? "を Live Mode で見張る" : "を見張る"}）`);
   // kumu live の Agent が読む 1 行。--feedback のときだけ、次に打つ live-poll を添える
   console.log(JSON.stringify({ url, ...(o.feedback ? { next: liveNext.start(url, liveInbox(url)) } : {}) }));

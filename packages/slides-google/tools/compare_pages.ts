@@ -1,5 +1,5 @@
 // 保存した Google の画像と手元の描画を、compare.test.ts と同じ読み方（見本ごとのテーマ・テンプレート）で比べる。Google を呼ばない。
-// usage: bun packages/slides-google/tools/compare_pages.ts <見本> [--size large] [--pages 3,5] [--out tmp/cmp] [--text] [--browser <Chrome>]
+// usage: bun packages/slides-google/tools/compare_pages.ts <sample> [--size large] [--pages 3,5] [--out tmp/cmp] [--text] [--browser <Chrome>]
 //   見本: parity・samples・parity-white・parity-blue・parity-layouts。--out に Google・手元・差を並べた compare-p-NN.webp を書く。
 //   --text は行（改行・位置・字の比）と文字の外の画素も比べる（large だけ。docs/compare.md）。
 import { join } from "node:path";

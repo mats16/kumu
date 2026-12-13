@@ -64,6 +64,11 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
   "copyright": "© 2026 Example, Inc. All rights reserved.",
   "company": "Example, Inc.",
   "composer": "sharp",
+  "ui": {
+    "language": "en",
+    "model": "sonnet",
+    "reasoning_effort": "medium"
+  },
   "docs": {
     "theme_file": ["./themes/document.json"],
     "default_theme": "example",
@@ -72,6 +77,12 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
   }
 }
 ```
+
+The `ui` section controls live previews. Changes in the language and model selectors are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
+
+- `ui.language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. It does not change `docs.lang`, existing source text or lint diagnostics.
+- `ui.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
+- `ui.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
 
 All keys are optional. `docs.theme_file` is a nonempty array of nonempty strings; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 

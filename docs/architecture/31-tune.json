@@ -1,13 +1,13 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "測る",
- "title": "Google の画像と画素で比べて決めた、描き方の値",
- "lead": "compare が手元の SVG を Google の画像と同じ大きさで描き、違う画素を数える",
+ "kicker": "Measurement",
+ "title": "Calibrate rendering against Google thumbnails",
+ "lead": "Compare renders the local SVG at Google’s dimensions and counts differing pixels.",
  "body": [
   {"type": "table", "columnRatios": [2.2, 1.2, 4], "columnAlign": ["left", "center", "left"], "fontSize": 11,
-   "rows": [["値", "選んだ値", "決め方"],
-     ["ベースライン（行の上から）", "0.94 倍", "medium の 39 ページで、違う画素がいちばん少ない値"],
-     ["文字の枠の左右の余白", "6.79 pt", "API の 7.2 pt から振り、large の 6 つの見本の合計で最小"],
-     ["表のセルの最後の行の行間", "数えない", "行ごとの比べで、セルの字が 2.5〜2.9 pt 下にずれていた"],
-     ["箇条書きの黒丸", "字の 0.44 倍", "書体の「●」でなく円で描き、Google の位置に合わせる"]]},
-  {"type": "text", "text": "corpus の見本は値を選ぶのに使わず、確かめるためだけに取っておく（holdout）"}],
- "citation": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)・[docs/compare.md](https://github.com/mats16/kumu/blob/main/docs/compare.md)"}
+   "rows": [["Parameter", "Value", "Evidence"],
+     ["Baseline from line top", "0.94×", "Fewest different pixels across 39 medium pages"],
+     ["Text box side padding", "6.79 pt", "Best total across six large samples in a sweep from 7.2 pt"],
+     ["Leading after the last cell line", "Omit", "Line comparison found cell text 2.5–2.9 pt too low."],
+     ["Bullet", "0.44× size", "Draw a circle at Google’s position instead of a font glyph."]]},
+  {"type": "text", "text": "Reserve corpus for evaluation. It never informs calibration."}],
+ "citation": "Source: [docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)・[docs/compare.md](https://github.com/mats16/kumu/blob/main/docs/compare.md)"}

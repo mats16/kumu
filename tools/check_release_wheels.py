@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""公開したリリースの wheel を、PyPI・TestPyPI に出す前に確かめる（docs/release.md）。
+"""Check release wheels before publishing to PyPI or TestPyPI (docs/release.md).
 
-usage: python3 tools/check_release_wheels.py <フォルダ> <タグ> <GitHub の prerelease の印 true|false>
-  フォルダには、リリースから取った *.whl と SHA256SUMS を置く。
-  wheel がちょうど 3 つで、名前・WHEEL のタグ・METADATA の名前と版が、タグを PEP 440 に書き換えた版と合うこと、
-  SHA256SUMS に wheel ごとの行があって値が合うこと、prerelease の印と版が合うことを確かめ、PEP 440 の版を出す。
+usage: python3 tools/check_release_wheels.py <folder> <tag> <prerelease true|false>
+  Place the release wheels and SHA256SUMS in the folder. Check all three filenames,
+  WHEEL tags, METADATA names and versions, checksums and the GitHub prerelease flag.
+  Print the PEP 440 version.
 """
 import hashlib, sys, zipfile
 from email.parser import Parser

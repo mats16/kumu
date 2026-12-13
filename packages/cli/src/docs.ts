@@ -202,12 +202,15 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
 }
 
 export async function main(argv: string[], client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<number> {
-  if (["--help", "-h", "help"].includes(argv[0]!)) return say(USAGE), 0;
+  if (["--help", "-h"].includes(argv[0]!)) return say(USAGE), 0;
   if (argv.includes("--help") || argv.includes("-h") || argv[0] === "help") {
     const cmd = argv.find((x) => Object.hasOwn(DOCS_COMMANDS, x));
     if (!cmd) return say(USAGE), 0;
     const lines = USAGE.split("\n"), start = lines.findIndex((x) => x.trimStart().startsWith(cmd + " "));
-    say(`usage: kumu-docs ${lines[start]?.trimStart() ?? cmd}\n` + DOCS_COMMANDS[cmd]!.map((k) => lines.find((x) => x.trimStart().startsWith(k + " ")) ?? `  ${k}`).join("\n"));
+    let end = start + 1;
+    while (lines[end]?.startsWith("      ")) end++;
+    const settings = lines.filter((line) => DOCS_COMMANDS[cmd]!.some((flag) => line.startsWith(`    ${flag} `)));
+    say(`usage: kumu-docs ${[...lines.slice(start, end), ...settings].join("\n").trimStart()}`);
     return 0;
   }
   const a = parseDocArgs(argv);

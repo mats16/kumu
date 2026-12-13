@@ -7,15 +7,15 @@ import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import type { ElementOptions } from "@kumu/elements/options";
 import { isDict } from "@kumu/elements/spec/schema";
 import { parseJson } from "@kumu/core/json";
+import { saveUiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, readSkillBundle } from "../../skills.ts";
 import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../web/chat-images.ts";
-import { jsonBody } from "./app.ts";
+import { jsonBody, liveError } from "./app.ts";
 
 type Skill = "kumu-slides" | "kumu-canvas";
 type Edit = { lint: string; save(): Promise<void> };
@@ -50,20 +50,20 @@ async function loadModels(): Promise<ChatModel[]> {
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     return (await session.supportedModels()).map(({ value, displayName, supportedEffortLevels }) => ({
-      value, label: value === "default" ? "デフォルト" : displayName.replace(/^Claude\s+/i, ""), efforts: supportedEffortLevels ?? [],
+      value, label: displayName.replace(/^Claude\s+/i, ""), efforts: supportedEffortLevels ?? [],
     }));
   } finally { clearTimeout(timer); session.close(); }
 }
 
 function chatImages(input: unknown) {
-  if (!Array.isArray(input) || input.length > MAX_IMAGES) throw new KumuError(`画像は一度に ${MAX_IMAGES} 枚まで添付できます`);
+  if (!Array.isArray(input) || input.length > MAX_IMAGES) throw liveError(`Attach up to ${MAX_IMAGES} images at a time.`, `画像は一度に ${MAX_IMAGES} 枚まで添付できます`);
   return input.map((url: unknown) => {
     const match = typeof url === "string" && /^data:(image\/[a-z]+);base64,/.exec(url);
-    if (!match || !isImageType(match[1]!)) throw new KumuError("PNG・JPEG・GIF・WebP の画像を貼り付けてください");
+    if (!match || !isImageType(match[1]!)) throw liveError("Paste a PNG, JPEG, GIF or WebP image.", "PNG・JPEG・GIF・WebP の画像を貼り付けてください");
     const media_type = match[1], data = url.slice(match[0].length), bytes = Buffer.from(data, "base64");
-    if (bytes.length > IMAGE_MB * 1024 * 1024) throw new KumuError(`画像は 1 枚 ${IMAGE_MB} MB 以下にしてください`);
+    if (bytes.length > IMAGE_MB * 1024 * 1024) throw liveError(`Each image must be ${IMAGE_MB} MB or smaller.`, `画像は 1 枚 ${IMAGE_MB} MB 以下にしてください`);
     if (bytes.toString("base64") !== data || !imageSize(bytes, { allow: [IMAGE_FORMATS[media_type]] }))
-      throw new KumuError("添付画像の形式が正しくありません。貼り付け直してください");
+      throw liveError("Invalid attachment. Paste the image again.", "添付画像の形式が正しくありません。貼り付け直してください");
     return { type: "image", source: { type: "base64", media_type, data } } as const;
   });
 }
@@ -78,7 +78,7 @@ function skillOptions(dir: string, skill: Skill, lint: HookCallback): Options {
     if (name !== skill && name !== "kumu-slides" && name !== "kumu-slides-composers") bundle.delete(name);
     else for (const file of entry.files.keys()) files.add(join(out, name, file));
   }
-  if (!bundle.has(skill)) throw new KumuError(`同梱スキル ${skill} が見つかりません`);
+  if (!bundle.has(skill)) throw liveError(`Bundled skill ${skill} is missing.`, `同梱スキル ${skill} が見つかりません`);
   installSkills({ out, bundle });
   const read: HookCallback = async (input) => {
     if (input.hook_event_name === "PreToolUse" && isDict(input.tool_input) && typeof input.tool_input.file_path === "string"
@@ -147,7 +147,7 @@ function references(value: unknown, refs = new Set<string>()): Set<string> {
 }
 
 function newReference(): never {
-  throw new KumuError("チャットではファイルや画像の参照を追加できません。原稿に直接指定してください");
+  throw liveError("Add new file and image references directly in the source.", "チャットではファイルや画像の参照を追加できません。原稿に直接指定してください");
 }
 
 // 同じ文字列でも用途や基準フォルダが違えば別の読み込み。独自部品は展開後の参照を照合する。
@@ -160,7 +160,7 @@ export function chatReferences() {
 
 export function checkChatSource(source: unknown, value: unknown) {
   if (!isDict(source) || !isDict(value) || value.kind !== source.kind || value.apiVersion !== source.apiVersion)
-    throw new KumuError("Claude の返した原稿の形式が違います。元の apiVersion と kind を保って送り直してください");
+    throw liveError("Claude changed the source format. Retry with the original apiVersion and kind.", "Claude の返した原稿の形式が違います。元の apiVersion と kind を保って送り直してください");
   // 独自部品の同名の文字列は、原稿のルートからファイルを読む許可にはならない。
   if (value.kind === "page" && value.type === "spotlight" && (source.type !== "spotlight" || source.base !== value.base)) newReference();
   if (value.kind === "canvas" && value.theme === undefined) {
@@ -180,9 +180,26 @@ export function chatApi(skill: Skill, lifetime: AbortSignal, target: (body: Reco
   let catalog: Promise<ChatModel[]> | undefined;
   const models = () => catalog ??= loadModels().catch((e) => {
     catalog = undefined;
-    throw new KumuError(`モデルを取得できません。Claude Agent SDK のインストールと認証設定を確認してください。\n${e.message}`);
+    throw liveError(`Could not load models. Check the Claude Agent SDK installation and authentication.\n${e.message}`, `モデルを取得できません。Claude Agent SDK のインストールと認証設定を確認してください。\n${e.message}`);
   });
-  const api = new Hono().post("/models", jsonBody, async (c) => c.json({ models: await models() }));
+  async function choice(body: Record<string, unknown>) {
+    if (body.model === undefined && body.effort === undefined) return {};
+    const { model = "default" } = body;
+    const chosen = (await models()).find((m) => m.value === model);
+    if (!chosen) throw liveError("Model unavailable. Select another model from the list.", "利用できないモデルです。一覧から選び直してください");
+    const effort = chosen.efforts.find((level) => level === body.effort);
+    if (body.effort !== undefined && !effort) throw liveError("Choose a reasoning effort supported by this model.", "このモデルで指定できる思考量を選んでください");
+    return { model: chosen.value === "default" ? undefined : chosen.value, effort };
+  }
+  const api = new Hono().post("/models", jsonBody, async (c) => c.json({ models: await models() }))
+    .post("/preferences", jsonBody, async (c) => {
+      const body = c.req.valid("json");
+      if (typeof body.model !== "string" || Object.keys(body).some((key) => key !== "model" && key !== "effort"))
+        throw liveError("Select a model from the list.", "モデルを一覧から選んでください");
+      const { model, effort } = await choice(body);
+      await saveUiSettings({ model, reasoning_effort: effort });
+      return c.json({ ok: true });
+    });
   // ツールの引数は送信したタブだけに届ける。再接続時も未回答の先頭から表示する。
   api.get("/permissions/:requestId", (c) => streamSSE(c, async (stream) => {
     const key = c.req.param("requestId");
@@ -202,27 +219,18 @@ export function chatApi(skill: Skill, lifetime: AbortSignal, target: (body: Reco
   return api.post("/permission", jsonBody, (c) => {
     const { id, allow } = c.req.valid("json");
     const item = typeof id === "string" && waiting.get(id);
-    if (!item || typeof allow !== "boolean") throw new KumuError("確認中の操作を選んでください");
+    if (!item || typeof allow !== "boolean") throw liveError("Choose a pending action.", "確認中の操作を選んでください");
     item.decide(allow);
     return c.json({ ok: true });
   }).post("/chat", jsonBody, async (c) => {
     const body = c.req.valid("json"), prompt = body.prompt;
     const images = chatImages(body.images ?? []);
-    if (typeof prompt !== "string" || (!prompt.trim() && !images.length) || prompt.length > 8000) throw new KumuError("指示は 1〜8000 文字の文字列で送るか、画像を添付してください");
+    if (typeof prompt !== "string" || (!prompt.trim() && !images.length) || prompt.length > 8000) throw liveError("Enter 1–8,000 characters or attach an image.", "指示は 1〜8000 文字の文字列で送るか、画像を添付してください");
     const history = body.history ?? [];
     if (!Array.isArray(history) || history.length > 6 || history.some((h) => !isDict(h) || typeof h.prompt !== "string" || typeof h.reply !== "string"))
-      throw new KumuError("会話履歴は指示と返答の組を直近 6 件まで送る");
-    let model: string | undefined, effort: EffortLevel | undefined;
-    if (body.model !== undefined || body.effort !== undefined) {
-      const chosen = (await models()).find((m) => m.value === (body.model === undefined ? "default" : body.model));
-      if (!chosen) throw new KumuError("利用できないモデルです。一覧から選び直してください");
-      model = chosen.value === "default" ? undefined : chosen.value;
-      if (body.effort !== undefined) {
-        effort = chosen.efforts.find((level) => level === body.effort);
-        if (!effort) throw new KumuError("このモデルで指定できる思考量を選んでください");
-      }
-    }
-    if (busy) throw new ConflictError("Claude が編集中です。完了後にもう一度送ってください");
+      throw liveError("Send up to six recent message and reply pairs.", "会話履歴は指示と返答の組を直近 6 件まで送る");
+    const { model, effort } = await choice(body);
+    if (busy) throw liveError("Claude is editing. Try again when the edit is complete.", "Claude が編集中です。完了後にもう一度送ってください", ConflictError);
     const { source, selection, syntax, prepare } = target(body);
     const controller = new AbortController(), signal = AbortSignal.any([lifetime, c.req.raw.signal]);
     const cancel = () => controller.abort();
@@ -258,7 +266,7 @@ export function chatApi(skill: Skill, lifetime: AbortSignal, target: (body: Reco
         if (checked?.json === json) return checked.edit;
         let value: unknown;
         try { value = parseJson(json); }
-        catch (e) { throw new KumuError(`Claude の返した JSON を読めません。\n${(e as Error).message}`); }
+        catch (e) { throw liveError(`Claude returned invalid JSON.\n${(e as Error).message}`, `Claude の返した JSON を読めません。\n${(e as Error).message}`); }
         checked = { json, edit: prepare(value) };
         return checked.edit;
       };
@@ -272,12 +280,12 @@ export function chatApi(skill: Skill, lifetime: AbortSignal, target: (body: Reco
           return { decision: "block", reason: `kumu lint で編集案を検証できません。\n${(e as Error).message}` };
         }
       };
-      const propose = (correction?: { json: string; lint: string }) => claude(skill, JSON.stringify({ history, source, selection, prompt, correction }), images, syntax, lint, {
+      const propose = (correction?: { json: string; lint: string }) => claude(skill, JSON.stringify({ history, source, selection, prompt, correction }), images, `${syntax}\nReply in ${c.req.header("X-Kumu-Language") === "en" ? "English" : "Japanese"} unless the user requests another language. Preserve the language of the source unless asked to translate it.`, lint, {
         abortController: controller, model, effort, canUseTool,
         ...(correction && { strictMcpConfig: true, tools: ["Skill", "Read"] }),
       }).catch((e) => {
-        if (controller.signal.aborted) throw new KumuError("Claude からの応答を待つ時間を超えました。指示を短くして送り直してください");
-        throw new KumuError(`Claude を呼び出せません。Claude Agent SDK のインストールと認証設定を確認してください。\n${e.message}`);
+        if (controller.signal.aborted) throw liveError("Claude timed out. Shorten your message and try again.", "Claude からの応答を待つ時間を超えました。指示を短くして送り直してください");
+        throw liveError(`Could not reach Claude. Check the Claude Agent SDK installation and authentication.\n${e.message}`, `Claude を呼び出せません。Claude Agent SDK のインストールと認証設定を確認してください。\n${e.message}`);
       });
       let { reply, json } = await propose();
       let edit = await check(json);

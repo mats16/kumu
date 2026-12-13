@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "流れ",
- "title": "書く・点検する・描く・見るを手元で回す流れ",
- "lead": "Google を呼ばないので、直すたびにすぐ確かめられる",
+ "kicker": "Workflow",
+ "title": "Write, check, render and review locally",
+ "lead": "Review changes immediately without calling Google.",
  "body": [
   {
    "type": "frame",
@@ -12,7 +12,7 @@
     {
      "type": "tag",
      "id": "a",
-     "text": "① JSON を書く<br>1 ページ 1 ファイル",
+     "text": "1. Write JSON<br>One file per page",
      "x": 0,
      "y": 0.6,
      "w": 2.5,
@@ -22,7 +22,7 @@
     {
      "type": "tag",
      "id": "b",
-     "text": "② lint<br>JSON・行・位置を点検",
+     "text": "2. Run lint<br>Source and layout",
      "x": 3.2,
      "y": 0.6,
      "w": 2.5,
@@ -32,7 +32,7 @@
     {
      "type": "tag",
      "id": "c",
-     "text": "③ render<br>WebP に描く",
+     "text": "3. Render<br>WebP images",
      "x": 6.4,
      "y": 0.6,
      "w": 2.5,
@@ -42,7 +42,7 @@
     {
      "type": "tag",
      "id": "d",
-     "text": "④ 画像を見る<br>余白・密度・伝わるか",
+     "text": "4. Review<br>Space and clarity",
      "x": 9.6,
      "y": 0.6,
      "w": 2.5,
@@ -52,7 +52,7 @@
     {
      "type": "tag",
      "id": "e",
-     "text": "⑤ new・apply<br>Google Slides に反映",
+     "text": "5. new or apply<br>Google Slides",
      "x": 9.6,
      "y": 1.9,
      "w": 2.5,
@@ -79,22 +79,22 @@
      "from": "d.top",
      "to": "a.top",
      "color": "ACCENT",
-     "label": "直したら ① へ"
+     "label": "Revise"
     },
     {
      "type": "arrow",
      "from": "d",
      "to": "e",
      "dash": true,
-     "label": "仕上がったら"
+     "label": "Ready"
     }
    ]
   },
   {
    "type": "code",
-   "title": "ターミナル",
+   "title": "Terminal",
    "code": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n$ kumu render deck.json --copyright \"© 2026 Example\" --out render\nrender/p-01.webp … p-12.webp"
   }
  ],
- "speakerNotes": "画像で読めてから、頼まれたときだけ Google に組む。"
+ "speakerNotes": "Review the rendered images. Publish to Google only on request."
 }

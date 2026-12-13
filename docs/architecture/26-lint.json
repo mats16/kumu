@@ -1,12 +1,12 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "点検",
- "title": "画像でなく、行と位置のデータで崩れを見る lint",
- "lead": "手元と Google が同じに崩れても、compare の差には出ないため",
+ "kicker": "Validation",
+ "title": "Lint checks line and position data",
+ "lead": "Image comparison misses mistakes that appear in both renderings.",
  "body": [
   {"type": "table", "columnRatios": [1.2, 3, 2.4], "fontSize": 11,
-   "rows": [["層", "何で決まるか", "例"],
-     ["json", "JSON の文と組み方", "見出しの句点、出典の行、表記の決まり"],
-     ["layout", "scene が決めた行と要素の位置", "はみ出し、重なり、行の数、コントラスト"],
-     ["google", "保存したデッキの状態", "画面で直した文字、画面で足したページ"]]},
-  {"type": "code", "title": "ターミナル", "code": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n{\"rule\": \"text-overlap\", \"severity\": \"warn\", \"where\": \"02-flow.json.body[0].items[1]\"}"}],
- "citation": "[スキル kumu-slides の lint の規則](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)"}
+   "rows": [["Layer", "Input", "Example"],
+     ["json", "JSON text and composition", "Heading punctuation, source lines and writing rules"],
+     ["layout", "Resolved lines and geometry", "Overflow, overlap, line counts and contrast"],
+     ["google", "Saved presentation", "Text edits and pages added in Google Slides"]]},
+  {"type": "code", "title": "Terminal", "code": "$ kumu lint deck.json --copyright \"© 2026 Example\"\n{\"rule\": \"text-overlap\", \"severity\": \"warn\", \"where\": \"02-flow.json.body[0].items[1]\"}"}],
+ "citation": "Source: [Lint rules](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)"}

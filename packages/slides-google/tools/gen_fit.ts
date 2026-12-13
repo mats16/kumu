@@ -1,7 +1,7 @@
 // 行に収める余裕（scene.ts の FIT）を測る見本を作る（docs/rendering.md の「禁則・kern・行に収める余裕」）。
 // 1 行の文字を、engine の幅（kern あり）より o pt 狭い枠に置く。Google で組んで、どの o から次の行へ送るかを、書体・太さ・大きさ・文字ごとに見る。
 // 差分テストの見本（gen_corpus.ts）と違い、値を決めるのに使う。
-// usage: bun packages/slides-google/tools/gen_fit.ts --out <空の出力先>
+// usage: bun packages/slides-google/tools/gen_fit.ts --out <empty-output-dir>
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";

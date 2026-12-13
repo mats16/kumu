@@ -1,211 +1,212 @@
-# 行の決定と描画データを共通にする（#6）
+# Shared line layout and rendering (#6)
 
-ここでは Google Slides と手元のスライドを揃える規則を扱う。Canvas は [text.ts](../packages/canvas-core/src/text.ts) で文字を折り返し、箱の寸法を決めてから平面に配置する。[canvas-svg.ts](../packages/render/src/canvas-svg.ts) が描画順を決め、ライブ更新と画像出力で共有する。
+This document covers Google Slides and local slide rendering. Canvas wraps text and sizes boxes in [text.ts](../packages/canvas-core/src/text.ts) before placing them on a board. [canvas-svg.ts](../packages/render/src/canvas-svg.ts) defines the drawing order for live updates and image export.
 
-手元の描画（CLI の画像・ブラウザー・`index.html`）は、どれも同じ行・ベースライン・書体で描く。行は `@kumu/core/scene` の `layoutParagraphs`・`resolveTextLayout` が決め、描画は `packages/render/src/page-svg.ts` にそろえる。保存した Google のデッキも `presentation/decode.ts` の `fromGooglePresentation` で SceneDeck に変換して同じ経路で描く。lint は同じ `toTextParagraphs` で段落に変換し、`layoutParagraphs` で行を決める。書体の省略時は、どちらも `deckFont(p)` のデッキの書体を使う。字幅の出どころだけが経路で違う。CLI は書体のファイル、ブラウザーは読み込んだ Web フォントを測る（下の「ブラウザーの字幅と書体」）。
+CLI images, browser previews and `index.html` share lines, baselines and fonts. `layoutParagraphs` and `resolveTextLayout` in `@kumu/core/scene` determine lines. `packages/render/src/page-svg.ts` draws them. Saved Google presentations follow the same path after `fromGooglePresentation` in `presentation/decode.ts` converts them to SceneDeck. Lint uses `toTextParagraphs` and `layoutParagraphs` too. Both paths default to `deckFont(p)`. Glyph widths come from files in the CLI and loaded web fonts in browsers.
 
-## 構成
+## Architecture
 
 ```
-spec/ → layout（SceneBuilder）→ SceneDeck<"estimated">  →  resolveTextLayout（@kumu/core/scene）→ SceneDeck<"resolved">  →  page-svg.ts（SVG）
-                                                                                                                       └→  presentation/encode.ts（Google への要求）
+spec/ → layout (SceneBuilder) → SceneDeck<"estimated"> → resolveTextLayout (@kumu/core/scene)
+  → SceneDeck<"resolved"> → page-svg.ts (SVG) or presentation/encode.ts (Google requests)
 ```
 
-- layout: JSON のページを配置し、`SceneDeck`（pt の座標、ページ・要素ごとの `origin`）を作る。要素の位置・大きさ、和文の文節で入れる改行（`\v`）、矢印の札の置き場所などはここで決まり、Google と手元の両方が同じ値を使う。文字の枠の大きさは Google が持つ値（3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めた値）にする（`googleSize`）。行を決める幅を Google とそろえるため。別の出力先を追加するときも、この丸めが配置を制約することに注意する。
-- Google decode: presentations.get の文字・色・背景・要素を SceneDeck に変換する（`presentation/decode.ts`）。単位と行列は `geometry.ts` にまとめる。
-- resolveTextLayout: 文字から、行・ベースライン・字ごとの書体と幅を決める。変えてよいのは表の行の高さだけ。
-- encoder: 確定した行を SVG に書く（`page-svg.ts`）か、Google への要求にする（`presentation/encode.ts`。行の切れ目に `\v` を入れる）。CLI は resvg で画像にし、ブラウザー（`createRenderer`・`index.html`）は同じ SVG を描く。
+- Layout places JSON pages in point coordinates with an `origin` per page and element. Both outputs share positions, sizes, Japanese phrase breaks (`\v`) and arrow labels. To match Google's available line width, `googleSize` derives frame dimensions from a 3,000,000 EMU square with scales rounded to four decimals. This constrains placement for any additional output format.
+- `presentation/decode.ts` maps presentations.get text, colors, backgrounds and elements into SceneDeck. `geometry.ts` handles units and matrices.
+- `resolveTextLayout` determines lines, baselines, fonts and glyph widths. Only table row heights can change at this stage.
+- `page-svg.ts` writes resolved lines to SVG. `presentation/encode.ts` inserts `\v` at line breaks in Google requests. The CLI rasterizes with resvg. Browser `createRenderer` and `index.html` draw the same SVG.
 
-`compileToSceneDetailed` は Scene と論理 ID のメタ情報を返す。Google 側の `BuiltDeck` はエンコード結果とそのメタ情報から作り、元の ID を書き換えない。`html`・`serve` は `prepareDeck` → 書体取得 → `resolveTextLayout` の順に進み、一度だけ確定した行を HTML と lint 用の Google エンコードで共有する。`loadDeck`・`breakLines` は、従来どおり呼び出し側が行の切れ目を要求へ入れるか決める（`compare` は入れない）。
+`compileToSceneDetailed` returns a scene and logical ID metadata. Google `BuiltDeck` combines encoding results with that metadata, preserving original IDs. HTML and live preview run `prepareDeck`, fetch fonts and call `resolveTextLayout` once for both the HTML and the Google encoding used by lint. With `loadDeck` and `breakLines` the caller controls whether requests include breaks. `compare` omits them.
 
-決めたこと:
+### Design decisions
 
-- 行は手元（scene）が決め、CLI はその切れ目に改行（`\v`）を入れて Google に渡す（下の「Google に改行を渡す」。2026-12-05 から）。Google の折り返しを予測するのはやめた（予測の模型は、`fixtures/fit` の 396 枠で 8 枠より減らせなかった）。
-- デザインの選び方は今のテーマの選び方（`deck.json` の `theme`、テンプレートの目印）のまま。デッキに `design` の ID は足さず、schema も変えない。scene は内部の型で、JSON に書かない。デザインを足すときは、design の層が presentations.get の形を作れば、形式ごとの描画は書かなくてよい。
+- Since 2026-12-05 the scene determines line breaks and the CLI sends `\v` to Google. Predicting Google's wrapping left at least eight mismatches in the 396 `fixtures/fit` frames.
+- The theme in `deck.json` and the template marker select the design. There is no separate `design` ID or schema change. The internal scene stays out of author JSON. A design that supplies presentations.get geometry can reuse the renderers.
 
-## 書体
+## Fonts
 
-- CLI の字幅・ascent・descent は渡した書体のファイル（`fetchFonts` が取る Google Fonts の TTF）から読む（`@kumu/core/font` の `readFont`。cmap の format 4・12、hmtx、hhea）。Noto Sans JP は upem 1000、ascent 1160、descent 288。書体のファイルがないとき（組む段階の見積もり）の字幅は `@kumu/core/fonts.gen.ts` の表で、テーマの `font`・`mono` に書ける書体ごとに、ファイルの値を 2 桁（等幅は 3 桁）に丸めたもの（`packages/render/tools/gen_fonts.ts` が作る）。
-- 書体（書体の名前と太さ）がなければ止める（`checkFonts`。ブラウザーでは「書体がない」の印）。代わりの書体では描かない。
-- 字がその書体になければ、渡したほかの書体で字を持つものを名指しして描く（例: Cascadia Mono の中の和文は Noto Sans JP）。同じ太さを優先し、なければ選んだ書体の太さで計測・描画する。resvg・ブラウザーが勝手に選ぶ書体に任せない。どの書体にもない字（絵文字など）は警告を出す。
-- ブラウザーは書体のファイルを読まない。字幅は読み込んだ Web フォントを測り、ascent・descent は `fonts.gen.ts` の `FONT_VERTICAL`（テーマに書ける書体ごとの 2 つの値）から取る（下の「ブラウザーの字幅と書体」）。DOM がないとき（Node・Web Worker の `createRenderer()`）は、字幅の見積もりで行を決める（下書き）。
+- `readFont` in `@kumu/core/font` reads advances, ascent and descent from TTF files obtained by `fetchFonts` from Google Fonts (cmap formats 4 and 12, hmtx, hhea). Noto Sans JP has 1000 units per em, ascent 1160 and descent 288. Before files are available, layout estimates widths with `@kumu/core/fonts.gen.ts`. `packages/render/tools/gen_fonts.ts` rounds widths for all theme `font` and `mono` choices to two decimal places, three for monospace.
+- `checkFonts` stops on a missing family or weight. The browser flags missing fonts. Do not silently substitute a different family.
+- For a missing glyph, explicitly select another supplied font containing it, such as Noto Sans JP for Japanese in Cascadia Mono. Prefer the same weight. Otherwise measure and draw with the selected weight. Explicit selection keeps resvg and browser fallback consistent. Warn when no supplied font covers a glyph, such as an emoji.
+- Browsers measure loaded web fonts and use `FONT_VERTICAL` in `fonts.gen.ts` for ascent and descent. Without a DOM (Node `createRenderer()` or a web worker), line layout uses draft estimates.
 
-## 行の高さとベースライン
+## Line height and baseline
 
-行の高さは字の大きさ × 1.2 × 行間。ベースラインは、書体の ascent・descent の箱を字の大きさ × 1.2 に縮めて置き、字の大きさの 2% 上げた位置（Noto Sans JP では行の上から字の大きさの 0.94 倍）。`fixtures/compare` の Google の画像と比べて、違う画素がいちばん少ない値を選んだ（medium の 39 ページの合計）。
+Line height equals font size × 1.2 × line spacing. Scale the ascent/descent box to 1.2 times the font size and raise its baseline by 2% of the font size. In Noto Sans JP this places the baseline 0.94 em below the line top. We minimized pixel differences against 39 medium Google pages in `fixtures/compare`.
 
-行間が 100% より大きいとき、増えた分は行の下に足す（ベースラインは行間によらない）。前は上下に半分ずつ配っていて、行間 125% の 11 pt の段落で字が 1.7〜2.1 pt 下にずれていた。large の 41 ページで比べて決めた（[compare.md](compare.md) の「どの大きさで合わせるか」。2% の値も large で振り直し、0.01〜0.04 の中で 0.02 がいちばん差が少なかった）。下の表は、行間の配り方を変える前に medium で測った値。
+Extra spacing above 100% goes below the line, leaving the baseline fixed. Splitting it equally shifted 11 pt text at 125% spacing down by 1.7–2.1 pt. [Comparison of 41 large pages](compare.md#reference-size) supported this change. A second sweep from 0.01 to 0.04 on large images also favored 0.02. The table shows medium results before changing spacing.
 
-| 行の高さ / ベースライン（行の上から） | 0.90 | 0.94 | 0.98 |
+| Line height / baseline from line top | 0.90 | 0.94 | 0.98 |
 |---|---|---|---|
 | 1.15 | 0.817 | 0.799 | 0.836 |
-| 1.20 | 0.821 | **0.799** | 0.831（今までの値） |
+| 1.20 | 0.821 | **0.799** | 0.831 (previous) |
 | 1.25 | 0.831 | 0.812 | 0.838 |
 | 1.30 | 0.844 | 0.826 | 0.849 |
 
-### 実 Google での再校正（2026-12-08）
+### Google recalibration (2026-12-08)
 
-現在の `new` で 5 見本・69 ページを作り直し、large（1600×900）の画像に対して、ベースラインを上げる割合だけを変更した。各候補で全見本を測り、Google への要求・字幅・行高・比較の許容値は変えていない。候補ごとに `layoutParagraphs` の補正値を一時変更して別プロセスで測ったため、表・生成フッターも同じ候補を通っている。
+We rebuilt five specimens (69 pages) with `new` and varied only baseline lift for large (1600×900) images. Each candidate used a separate process with a temporary change in `layoutParagraphs` so tables and generated footers used the same value. Google requests, glyph widths, line heights and comparison thresholds stayed fixed.
 
-| 上げる割合 | 全 69 ページの画素差の平均 | 現行値より悪化したページ | `moved` の枠 |
+| Lift | Mean pixel difference across 69 pages | Pages worse than current | `moved` frames |
 |---|---|---|---|
 | 1.0% | 0.343% | 60 | 122 |
 | 1.5% | 0.326% | 54 | 151 |
-| **2.0%（現行値）** | **0.313%** | **0** | 128 |
+| **2.0% (current)** | **0.313%** | **0** | 128 |
 | 2.5% | 0.335% | 58 | 140 |
 | 3.0% | 0.335% | 55 | 207 |
 
-画素差が最小の 2% を維持する。`moved` の数だけなら 1% が少ないが、字の位置の指摘は 0.5 pt のしきい値をまたぐと増減するため、それだけでは選ばない。試行後にソースを元へ戻し、`@kumu/core/scene` に最終差分がないことを確認した。small・medium を含む最終測定と、既存の期待値・控えの corpus で回帰を確認した。値・見本別の差・残る限りは [compare.md](compare.md#統合後の実-google-との再校正2026-12-08)、実 API テストは [live-check.md](live-check.md) にある。
+Retain 2% for the lowest pixel difference. Although 1% produced fewer `moved` frames, counts depend on crossing the 0.5 pt threshold. We restored the source, confirmed no diff in `@kumu/core/scene` and checked small and medium images, existing expectations and the holdout corpus. See the [measurements](compare.md#google-recalibration-2026-12-08) and [API tests](live-check.md).
 
-## 字の左右の余白（2026-12-03、large の画像で測った）
+## Horizontal text insets (2026-12-03, large)
 
-文字の枠と表のセルの字の左右の余白は、API の値の 7.2 pt（0.1 in）でなく 6.79 pt にする（`@kumu/core/scene` の `TEXT_X`）。上下の余白は 7.2 pt のまま。
+`TEXT_X` in `@kumu/core/scene` uses 6.79 pt for text frames and table cells. The API value is 7.2 pt (0.1 in). Vertical insets remain 7.2 pt.
 
-- 測り方: 字の行ごとに、Google の画像と手元の画像を 0.05 画素刻みでずらし、差の二乗の和がいちばん小さいずれを取った（parity の 509 行）。large の画素で、左ぞろえの字は手元が +0.67、中央ぞろえは −0.18、右ぞろえは −0.95 ずれていた。字の大きさ（9〜88 pt）と表のセルかどうかによらない。中央を挟んで左右が対称なので、左右の余白が片側 0.4〜0.5 pt 違う（中央の −0.18 と、図形の縁の −0.3 前後は、Google の画像全体の位置のずれ。字の側では直さない）。
-- 振った値（6 つの見本の large の合計）: 7.2 は 27.67%、7.0 は 26.85%、6.9 は 24.83%、6.85 は 23.72%、6.82 は 23.18%、6.8 は 23.09%、**6.79 は 23.05%**、6.78 は 23.07%、6.77 は 23.25%、6.75 は 23.62%、6.7 は 24.87%、6.6 は 27.01%、6.5 は 27.99%。
-- 行に収めるかは、この余白で引いた幅で決める（下の「禁則・kern・行に収める余裕」）。
-- small・medium: medium は 71 ページが減り、増えたページはない。small は 29 ページが 0.14% 以内で増えた。small の Google の画像は 1 画素が 2.4 pt で、ずらして合う位置を測ると、7.2 でも 6.79 でも 0 だった（字を画素にそろえて縮めている見込み）。合わせ込みは large で決める。
+- We shifted images by 0.05 px per step to minimize squared differences per line across 509 parity lines. Local offsets in large pixels were +0.67 left-aligned, −0.18 centered and −0.95 right-aligned, independent of font size (9–88 pt) and table membership. Symmetry around the center implies a 0.4–0.5 pt difference per side. The center offset and roughly −0.3 px at shape edges reflect a global Google image offset. Leave that out of text corrections.
+- Summed differences over six large specimens by inset in pt were 7.2 → 27.67%, 7.0 → 26.85%, 6.9 → 24.83%, 6.85 → 23.72%, 6.82 → 23.18%, 6.8 → 23.09%, **6.79 → 23.05%**, 6.78 → 23.07%, 6.77 → 23.25%, 6.75 → 23.62%, 6.7 → 24.87%, 6.6 → 27.01% and 6.5 → 27.99%.
+- Subtract these insets before testing line fit.
+- At medium, 71 pages improved and none regressed. At small, 29 pages regressed by less than 0.14%. Small images have 2.4 pt per pixel and the best measured offset was zero at both 7.2 and 6.79, likely due to pixel snapping. Use large for calibration.
 
-## 表・箇条書き・円柱（large の画像で測った）
+## Tables, bullets and cylinders (large)
 
-- 表の行: Google は描くときに行を字に合わせて伸ばす（API の `rowHeight`・`minRowHeight` は伸ばす前の値）。行の高さは、最小の高さと「字の行の高さ + 14.4 pt」の大きい方（セルの上下の余白が 7.2 pt ずつ）。字のないセルも 14 pt の 1 行として数える。10・11・12 pt の行と空のセルの行で、Google の行の高さ（26.4・27.6・28.8・31.2 pt）と同じ。左右の余白は、文字の枠と同じ値（下の「字の左右の余白」）。
-- 表のセルの字の高さ: Google は、セルの最後の行の行間で増えた分（字の大きさ × 1.2 × (行間 − 1)）を数えない。行の高さにも、上下の寄せ（中央・下）にも数えない（`@kumu/core/scene` の `layoutParagraphs` の `cell`）。文字の枠では数える。2026-12-04、`compare --text` の行の比較で、11 pt・行間 120% の箇条書き 2 行のセルの行が手元だけ 2.64 pt 高く、その下の行の字が 2.5〜2.9 pt 下にずれていた（parity p10・samples p10）。large で振った値（6 つの見本の合計。除く量を増分の何倍にするか）: 0 は 23.05%、0.5 は 22.36%（行の高さだけ）、0.75 は 22.35%、**1 は 22.34%**、1.25 は 22.35%。文字の枠でも除くと 22.83% に増え、中央ぞろえの段落が 1.5〜3.8 pt 上にずれた。行の高さだけで除くと、中央ぞろえのセルの字が 1.5 pt 上にずれた（parity p10 の箇条書き）。
-- 箇条書きの印: Google の黒丸は、直径が字の 0.44 倍、中心が `indentFirstLine` から字の 0.32 倍左、ベースラインから字の 0.3 倍上にある。つまり黒丸の左端が本文の左端に来る（組む側の字下げの意図どおり）。書体の「●」ではなく円で描く。
-- 円柱（CAN）: Google はふたを暗くせず、ふたの楕円の線だけを引く。
+- Google expands rows to fit text at render time. API `rowHeight` and `minRowHeight` precede expansion. Use the greater of the minimum and text height plus 14.4 pt (7.2 pt each side vertically). Empty cells count as one 14 pt line. For 10, 11 and 12 pt text and empty cells this matches Google's 26.4, 27.6, 28.8 and 31.2 pt. Horizontal insets match text frames.
+- For table cells, Google excludes extra final line spacing (size × 1.2 × (spacing − 1)) from both height and vertical alignment. `layoutParagraphs` uses `cell` for this distinction. Text frames include the extra spacing. On 2026-12-04 `compare --text` showed 11 pt cells at 120% spacing added 2.64 pt locally and shifted later rows down by 2.5–2.9 pt (parity and samples p10). Summed differences over six large specimens by excluded fraction were 0 → 23.05%, 0.5 → 22.36% (height only), 0.75 → 22.35%, **1 → 22.34%** and 1.25 → 22.35%. Applying this to text frames raised the difference to 22.83% and shifted centered paragraphs by 1.5–3.8 pt. Changing only row height left centered cells off by 1.5 pt on parity p10.
+- Draw filled circles for bullets. Google's diameter is 0.44 em and the center lies 0.32 em left of `indentFirstLine` and 0.3 em above the baseline. The left edge aligns with the intended text edge.
+- For cylinders (CAN), Google outlines the top ellipse without darkening it.
 
-## spotlight の覆い（2026-12-07、large の画像で測った）
+## Spotlight overlay (2026-12-07, large)
 
-元のページは別に合わせてあるので、覆い（黒・不透明度 0.6 の四角）と覆いの上の文字だけを Google と比べた（gallery の diagram.json を元に、まとめて抜くページと separate のページ）。
+We compared the black 0.6-opacity rectangles and overlay text on two pages based on gallery's diagram.json and a divider. The source pages have separate coverage.
 
-- 濃さ: 覆いの下の地（BACKGROUND）とパネル（PANEL）の画素の値は、Google と手元で同じ（101・99・97 と 94・95・92）。元のページとの比から読む不透明度はどちらも 0.598〜0.604。Google は alpha を SVG の `fill-opacity` と同じに重ねる。
-- 穴の縁: 1600 px の画像で、Google と手元の差は 0.23 px 以下。穴の辺を 1/12 in の目に乗せているので（`veilRects`）、四角のつなぎ目に明るい線は、どちらにも出ない。
-- 覆いの上の文字（18 pt、白）: 白い画素の外接の四角は、Google と手元で 1 px 以内（0.008 in）。行の数も同じ。
-- 太字・中央寄せにし、下の部品をよけて下へずらした文字（穴の余白 0.3 in、穴との間 0.5 in）も、外接の四角と左右の中央が 1 px 以内（0.008 in）で、行の数も同じ（2026-12-07、同じ 2 ページ）。
-- 直す値はなかった。
+- Pixels under the overlay matched Google for BACKGROUND (101, 99, 97) and PANEL (94, 95, 92). Relative to the source, opacity measured 0.598–0.604 in both cases. Google composites alpha like SVG `fill-opacity`.
+- Cutout edges differed by at most 0.23 px at 1600 px. `veilRects` snaps edges to a 1/12 in grid to avoid bright seams.
+- White 18 pt text had matching line counts and pixel bounds within 1 px (0.008 in).
+- Bold centered text shifted down to avoid underlying elements (0.3 in cutout margin, 0.5 in gap) also matched line counts, bounds and horizontal centers within 1 px on the same two pages.
+- No calibration changes were needed.
 
-## 部品の札（2026-12-09、large）
+## Component badges (2026-12-09, large)
 
-標準・sharp の各 4 ページを Google と比較し、枠線をまたぐ 10 pt の札・赤地の白字・枠線札・画像の札を確認した。測定できた札の文字位置は 0.5 pt 以内で、枠の輪郭も一致したため、文字の余白・ベースライン・角丸の共通値は変更していない。small・medium も測り、今後の比較用に 3 サイズを保存した。数値と測定できない暗幕の下の枠は [compare.md](compare.md#部品の札の実-google-確認2026-12-09) に記録した。
+Four pages each for standard and sharp covered 10 pt badges crossing borders, white text on red, outlined badges and image badges. Measurable text positions matched within 0.5 pt and outlines agreed. We retained shared insets, baselines and corner radii and saved all three sizes. See [measurements and obscured frames](compare.md#component-badges-2026-12-10).
 
-## 3 つの経路の行
+## Line consistency across outputs
 
-- CLI とブラウザー: 同じ scene で、同じ書体を測る。`index.html` は字幅を埋め込まず、埋め込んだ WOFF2 をブラウザーが測る。CLI は `index.html` に、行の切れ目に `\v` を入れた presentation を渡すので（下の「Google に改行を渡す」）、ブラウザーは CLI の行で改行し、自分の字幅で収まらないときだけさらに折り返す（`scene.test.ts` が headless Chrome で、parity・samples・corpus 1 の全ページの行が CLI と同じことを見る）。
-  - ブラウザーだけで組むとき（`compileDeck`。`\v` なし）は、ブラウザーの判定（余白 0）で行を決めるので、CLI（余白 0.1 pt）と境目の行が 1 語ずれうる（2026-12-05、corpus 1 で 790 行のうち 6 行、fit 1 で 692 行のうち 2 行）。和文に続く英字の kern の組では、Chrome が文字の種類の分かれ目で kern を当てないぶん、もっと離れうる（48 pt の長い行で 1 行 8 pt）。
-- Google: CLI が行の切れ目に `\v` を入れて渡すので、Google の行も手元の行になる（下の「Google に改行を渡す」）。parity p19・p20 の行を、`\v` 入りで組んだ Google の画像と目で比べ、`scene.test.ts` が固定する。
-- ブラウザーの実際の幅: SVG の行に engine の幅（`data-kumu-w`）を書き、`compare --browser` が Chrome の幅との差がいちばん大きい行を `drift` に出す。parity では 0.04 pt 以下、samples では書式が混ざる 1 行（p3）だけ Chrome が 0.97 pt 狭い（kern を入れる前は、どちらも 0.6〜2.3 pt 狭かった）。
-- Chrome は既定で続く約物（「）、」「）。」）を字の半分詰める（`text-spacing-trim`）。Google は詰めないので、ビューアーと compare のページでは詰めを止める。止めないと、約物が続く行で 6 pt ずれた。
+- The CLI and browser measure the same fonts for the same scene. `index.html` embeds WOFF2 for measurement and a presentation with `\v` at CLI breaks. Browsers wrap further only if their measurements exceed the frame. `scene.test.ts` checks all pages of parity, samples and corpus 1 against CLI lines in headless Chrome.
+  - Browser-only `compileDeck` has no CLI breaks. The browser margin is zero and the CLI margin is 0.1 pt. Borderline lines can differ by one word (6 of 790 in corpus 1 and 2 of 692 in fit 1 on 2026-12-05). Chrome can omit kerning at Japanese/Latin boundaries, increasing the difference to 8 pt on a long 48 pt line.
+- Google honors the CLI's `\v` breaks. `scene.test.ts` pins lines on parity p19 and p20 using Google images built with those breaks.
+- Each SVG line records its engine width in `data-kumu-w`. `compare --browser` records the largest difference from Chrome in `drift`. Parity stayed below 0.04 pt. Only one mixed-style line on samples p3 was 0.97 pt narrower in Chrome. Before kerning, Chrome was 0.6–2.3 pt narrower on both decks.
+- Chrome's default `text-spacing-trim` compresses adjacent Japanese punctuation by half a character. Disable it in the viewer and comparison pages to match Google. Leaving it on caused 6 pt shifts.
 
-## アプリに組み込む（webview・CDN）
+## Embedding in applications (webviews and CDNs)
 
-アプリが読むのは 2 つの入口。CLI の `index.html` と同じ `createRenderer`・`mountViewer` で描く。
+Applications use the same `createRenderer` and `mountViewer` as CLI HTML.
 
-| 入口 | 中身 | 読むとき |
+| Entry point | Exports | Purpose |
 |---|---|---|
-| `kumu/viewer` | `mountViewer`・`createRenderer`・`missingFonts`・`assertSceneFormat`、型（`SceneDeck`・`Renderer`・`RenderedPage`・`ResolveImage`・`ResolveIcon`・`Diagnostic`） | 組んだデッキを描く・見せる。組む部品（engine・spec・テーマ）を読まないので軽い（minify して約 54 KB。`kumu/compile` は約 190 KB。2026-12-05） |
-| `kumu/compile` | `compileDeck`、型（`CompileResult`・`CompileOptions`・`DeckInput`） | ページの JSON をブラウザーの中で組む |
+| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer`, `missingFonts`, `assertSceneFormat` and types `SceneDeck`, `Renderer`, `RenderedPage`, `ResolveImage`, `ResolveIcon`, `Diagnostic` | Display compiled scenes without the compiler, spec or theme. About 54 KB minified vs 190 KB for compile on 2026-12-05. |
+| `@mats16/kumu/compile` | `compileDeck` and types `CompileResult`, `CompileOptions`, `DeckInput` | Compile JSON pages in a browser |
 
-組んだデッキ（`compileDeck` の `scene`）は JSON にできるので、サーバー（Node の `@mats16/kumu` の `compileDeck`）で組んで渡せば、ブラウザーは `kumu/viewer` だけを読めばよい。
+The `scene` returned by `compileDeck` is JSON-serializable. Applications can compile with `@mats16/kumu` under Node and load only the viewer in browsers.
 
-ブラウザー向けのまとめには、Google の認証と API、ファイルの読み書き、画像の wasm（resvg・WebP）、lint、書体のファイルを読む処理（`@kumu/core/font`）を入れない（`browser.test.ts` が見る）。lint を直接実行する入口は CLI にあり、Node の `htmlSlides` は結果を HTML に埋め込む。
+`browser.test.ts` excludes Google auth and APIs, filesystem access, image wasm (resvg, WebP), lint and font file parsing (`@kumu/core/font`) from browser bundles. The CLI runs lint directly. Node's `htmlSlides` embeds its results.
 
-CSS（`@mats16/kumu/viewer.css`）の読み込みを含む SDK の組み込み手順・CDN の例は [frontend reference](../skills/kumu-slides/references/frontend.md) を参照する。以下は実装の境界である。
+The [frontend reference](../skills/kumu-slides/references/frontend.md) covers CSS (`@mats16/kumu/viewer.css`), SDK integration and CDN examples. The implementation maintains these boundaries.
 
-- `compileDeck` は組めない JSON で例外を投げず、`scene: null` と `json/spec` の指摘を返す。組むときの警告は `json/build`。どちらも元の JSON の場所（`path` は JSON Pointer、`file` はページを読んだパス。仮想ファイルは正規化したキー、ディスクは読込時の絶対パス）を持つ。
-- ブラウザーでは `files` に渡したものしか読まない（相対のパスは `/` から解く）。組む部品は `VirtualFS` を受け取り、`node:` を読まない（ブラウザーの `compileDeck` の既定は空の `memoryFs`、Node の入口は `nodeFs`）。
-- ID はページごとに振り直す（3 ページ目は `p3`、その要素は `p3_1`…）。ほかのページを直しても ID と SVG は変わらず、`createRenderer` は同じ中身のページを描き直さずに前の結果を返す。`viewer.update` は、見ているページの SVG が同じなら差し替えない。ただし renderer のキャッシュのキーは画像の中身を含まないので、`renderer` を渡さないときは、入力の `images` が替われば描く部品を作り直す（同じ参照のまま中身だけが替わっても古い SVG を返さない）。
-- アイコンは `IconNode`（Iconify の名前と色）のまま渡し、`resolveIcon` を先に呼ぶ。Google 向けの PNG URL（wsrv.nl を通した Iconify。`icons.ts` の `iconify`）は、`resolveIcon` が null を返したときに `resolveImage` へ渡すだけ。アプリ側の使い方は [frontend.md](../skills/kumu-slides/references/frontend.md#images) を参照。
-- SVG のページと要素は `data-kumu-id` と `data-kumu-path`（`origin` の JSON Pointer）を持ち、ファイルから読んだページは `data-kumu-file` も持つ。手元の画像の参照は `@IMG<番号>` でなくそのパスなので、`resolveImage` はパスから独自の scheme の URL を返せる。返した URL は CSP の `img-src` に足す。
-- 描いてから分かること（描けなかったもの、使えない書体、行の幅の差）は、`onDiagnostics` に `layout/render`・`layout/font-missing`・`layout/width-drift` の指摘として渡す。
-- 見せるページか全ページ数が変わったら、`onPage(index, count)` に渡す（0 からの番号）。どの操作も `show()` を通り、前に知らせた組との比較は `report()` にまとめる。払い・叩きは `turn()` がアニメーションを設定してから知らせ、通知先が `show`・`update`・`destroy` を呼んでも元の操作の動きが残らないようにする。`history.replaceState` は `hashchange` を出さず、`update` はハッシュを変えずに数だけ変えうるので、アプリはほかにページの変化を知る手段がない。
-- `createRenderer` を直接使って描くときは、先に `await renderer.ready(scene)` を呼ぶ。待たずに描くと字幅の見積もりで行を決め、`renderPage` の `warnings` に書く。`ready` は何度呼んでもよく、足りない書体だけを取る。
+- Invalid source JSON returns `scene: null` and a `json/spec` diagnostic. Build warnings use `json/build`. Both carry a JSON Pointer (`path`) and the page `file`, a normalized virtual key or absolute disk path at read time.
+- The browser reads only `files` and resolves relative paths from `/`. Compiler modules accept `VirtualFS` and exclude `node:` imports. `compileDeck` defaults to an empty `memoryFs` in browsers and `nodeFs` in Node.
+- IDs restart per page (`p3`, `p3_1`, …). Editing another page preserves the ID and SVG, allowing `createRenderer` to reuse results and `viewer.update` to keep identical visible SVG. Image contents are absent from cache keys. When no custom `renderer` is supplied, replacing `images` recreates the renderer to refresh changed data at the same path.
+- Icons arrive as `IconNode` with Iconify name and color. Call `resolveIcon` first. Only a null result sends the Google PNG URL (Iconify via wsrv.nl, `iconify` in `icons.ts`) to `resolveImage`. See [images](../skills/kumu-slides/references/frontend.md#images).
+- SVG pages and elements expose `data-kumu-id` and `data-kumu-path` (`origin` JSON Pointer). File-backed pages add `data-kumu-file`. Local image references use paths, allowing `resolveImage` to return custom-scheme URLs. Allow those URLs in CSP `img-src`.
+- `onDiagnostics` receives render warnings, missing fonts and measured line-width differences (`layout/render-warning`, `layout/font-missing`, `layout/width-drift`).
+- `onPage(index, count)` reports a changed zero-based page index or total. Navigation goes through `show()`. `report()` compares with the previous pair. `turn()` schedules swipe or tap animation before notifying so callbacks can safely call `show`, `update` or `destroy`. `history.replaceState` emits no `hashchange` and `update` can change the count without a hash change.
+- Direct renderer callers should await `renderer.ready(scene)`. Earlier renders use estimated widths and return `renderPage` warnings. Repeated calls fetch only missing fonts.
 
-### タッチでのページ送り
+### Touch navigation
 
-ドラッグ中は現在のページと隣のページが指に追従する。離したときは、表示スライドの幅の半分を基準に送り先を決める。止めて離せば半幅未満は元へ戻り、半幅以上なら次へ進む。払って離すときは、直近 100ms の速度から 200ms 先の移動量を足した予測位置で判定する。短い動きの誤判定を避けるため、最低でも 40 CSS px と表示幅の 10% の両方を満たす必要がある。引き返したら反転前の速度を捨て、一度ドラッグした操作をタップとして扱わない。
+The current and neighboring page follow the finger. On release after a pause, crossing half the displayed slide width advances a page. Shorter drags snap back. For flicks, project 200 ms ahead using velocity over the last 100 ms. Require at least 40 CSS px and 10% of the displayed width. Reversing direction discards prior velocity. A drag never becomes a tap.
 
-[Apple HIG の Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) と [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) の、指への追従・予測可能な結果・取り消しを考慮し、[SwiftUI の predictedEndTranslation](https://developer.apple.com/documentation/swiftui/draggesture/value/predictedendtranslation) と同じく速度を含む予測位置を用いる。Apple の公開資料は確定の数値や計算式を定めていない。上記の閾値・時間・直線予測はこのビューアーの調整値であり、UIKit の内部処理の再現ではない。
+The design follows Apple HIG [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) and [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) for direct tracking, predictability and cancellation, using a velocity projection like SwiftUI's [predictedEndTranslation](https://developer.apple.com/documentation/swiftui/draggesture/value/predictedendtranslation). The thresholds and linear projection are viewer-specific. Apple does not specify UIKit's internal formula.
 
-## ブラウザーの字幅と書体
+## Browser glyph metrics and fonts
 
-ブラウザーは、字幅も kern も書体のファイルから読まず、読み込んだ Web フォントを、描くのと同じ SVG の `<text>` で測る（`webfonts.ts` の `DomGlyphs`）。0.2.0 までは、アプリが書体のファイル（`fonts`）か字幅（`metrics`）を `createRenderer` に渡し、ブラウザーの中で TTF を読んでいた。
+`DomGlyphs` in `webfonts.ts` measures loaded fonts with the same SVG `<text>` used to render. Through 0.2.0, applications supplied `fonts` or `metrics` to `createRenderer` and the browser parsed TTF files.
 
-測り方:
+### Measurement
 
-- 見えない大きさ 0 の SVG に `<text>` を置き、描く SVG と同じ `xml:space="preserve"`（付けないと空白の幅が 0）、`text-spacing-trim: space-all`（続く約物を詰めない）、`font-family`（tspan と同じ 1 つの名前）で測る。
-- 同じ書式の字の並び（段落の中の 1 つの書式）を 1 つの `<text>` に置き、字の位置（`getStartPositionOfChar`）の差を字の送り幅にする。Chrome は文字の種類ごとに分けて字を組み、分かれ目の組には kern を当てない（「バンバン (j」の「(j」）。組ごとに測った kern を足すと、描く幅より 2 pt 広くなった（24 pt）。字の幅だけは 1 字ずつ測る。測った値は覚えておき、書体が変わったら捨てる。
-- 改行すると文字の組み方も変わるため、行の候補を描くのと同じ書式の並びで測り、枠を超える候補は送る。確定した行の幅も測り直す（和文のあとに続く `(j` は、行頭では正の kern が戻る）。
-- canvas の `measureText` では測らない。Chrome の canvas は、kern を止めても続く約物を詰め、カタカナの組に kern を当てない（描く SVG と幅が食い違う。Chrome 158、macOS、2026-12-05 に測った）。
-- 速さ: parity（21 ページ）を初めて描くときの測りは、headless Chrome で 35〜65 ms だった（samples の 22 ページも同じくらい）。
+- Use an invisible zero-size SVG with `xml:space="preserve"` to keep spaces measurable, `text-spacing-trim: space-all` to retain punctuation spacing and the same `font-family` as each tspan.
+- Place one styled run in `<text>` and derive advances from successive `getStartPositionOfChar` values. Chrome shapes by script and can omit kerning at boundaries, such as `(j` after Japanese text. Summing isolated pairs overestimated width by 2 pt at 24 pt. Measure isolated glyph widths separately and cache until fonts change.
+- Wrapping changes shaping. Remeasure each candidate as rendered, move overflow to the next line and remeasure the final line. For example, `(j` can regain positive kerning at line start.
+- Avoid canvas `measureText`. Chrome compressed adjacent punctuation even with kerning off and omitted kerning between katakana, unlike SVG (Chrome 158, macOS, 2026-12-05).
+- Initial measurement of parity's 21 pages took 35–65 ms in headless Chrome, similar to samples' 22 pages.
 
-書体の用意（`renderer.ready`。`mountViewer` は自分で呼ぶ）:
+### Font loading
+`mountViewer` calls `renderer.ready` automatically.
 
-1. デッキで使う「書体・太さ」と、それぞれで描く字を集める。
-2. 書体の名前ごとに、誰の書体かを決める。ライブラリが足していない `@font-face` が `document.fonts` にあれば、ページの書体（`index.html` が埋め込む WOFF2、自前の配信）として使い、取りに行かない。なければ Google Fonts から取る。
-3. Google Fonts へは「書体・太さ」だけを送り、デッキの字を `text=` などの URL の引数に含めない。ブラウザーが CSS の `unicode-range` から必要な書体のファイルを選ぶ。編集で字が増えても、同じ CSS を使う。太字のない書体（`SINGLE_WEIGHT`）は 400 を取り、ブラウザーが太字を合成する。
-4. 足した `<link>` の `data-kumu-font`（書体:太さ）・`data-kumu-state`（`loading`・`loaded`・`error`）で、取ったものと状態を document の中で分け合う。同じ document の別の viewer も、別の URL から読んだライブラリの別のコピーも、同じ `<link>` を待つ（`webfonts.test.ts`）。
-5. CSS の `load` を待ってから（読み込む前は `@font-face` がなく、書体を待てない）、その書体の `@font-face` が `document.fonts` に載るのを待ち（Chrome・Safari は `load` のあと少し遅れて載せる）、`document.fonts.load()` で書体を待つ。そろったかは `load()` が返した書体と読み込み済みの書体で決める（Safari は読み込んだ直後の `check()` がまだ false を返す）。`error` の `<link>` は外して 1 度だけ足し直し、次の `ready` でもまた 1 度だけ足し直す。10 秒待っても届かなければ描く（あとから届けば描き直す）。
-6. そろわない書体は `layout/font-missing` に理由を書く（CSP なら許可する URL か、`@font-face` を書いて `webFonts: false` にする方法）。ページの書体に太さがなければ取りに行かずに知らせる（ブラウザーは太字を合成し、その幅で測る）。
-7. 読み込んだ書体が増えたら（`document.fonts` の `loadingdone` も含む）、覚えた字幅とページの SVG を捨てて描き直す。
+1. Collect family, weight and required glyphs for each face in the deck.
+2. For each family, a `@font-face` in `document.fonts` supplied outside the library means the page owns it (embedded WOFF2 or self-hosted). Otherwise fetch Google Fonts.
+3. Send only family and weight to Google Fonts. Keep slide text out of URL parameters such as `text=`. The browser selects files using CSS `unicode-range` and reuses CSS after edits. Fetch 400 for `SINGLE_WEIGHT` families and let the browser synthesize bold.
+4. Share requests across viewers and library copies via `data-kumu-font` (family and weight) and `data-kumu-state` (`loading`, `loaded`, `error`) on each `<link>`. All wait on the same link (`webfonts.test.ts`).
+5. Wait for CSS `load`, then for the face to appear in `document.fonts` (Chrome and Safari can lag), then for `document.fonts.load()`. Check returned and loaded faces because Safari can still return false from `check()`. Replace a failed link and retry once, allowing a fresh attempt on the next `ready`. After ten seconds render anyway and redraw if the font arrives later.
+6. `layout/font-missing` explains how to adjust CSP or supply `@font-face` with `webFonts: false`. For missing page-owned weights, report the issue without fetching. Measure synthetic bold as rendered.
+7. When fonts load, including on `document.fonts` `loadingdone`, clear cached metrics and page SVGs and redraw.
 
-`mountViewer` は書体がそろうまでページを見せない（代わりの書体の幅で決めた行を見せない）。
+While waiting for fonts, `mountViewer` hides pages to avoid showing provisional line breaks.
 
-調整できること（どれも省ける）:
+### Optional settings
 
-- `createRenderer({ webFonts: false })`: Google Fonts に繋がない。すべての書体をページの書体として扱う（CSP で外のサーバーを止めている webview、`index.html`）。
-- `createRenderer({ webFonts: "https://…/css2" })`: Google Fonts の css2 と同じ形で答える別の URL（社内の写しなど）から取る。
+- `createRenderer({ webFonts: false })` treats every font as page-owned and makes no Google Fonts requests. This supports webviews and offline HTML with restrictive CSP.
+- `createRenderer({ webFonts: "https://…/css2" })` selects another compatible endpoint, such as an internal mirror.
 
-制限:
+### Limits and verification
 
-- ページの書体に字がないこと（字形がない）は調べない（ブラウザーは代わりの書体で描き、その幅で測る）。
-- ascent・descent は `fonts.gen.ts` の書体だけ。ほかの書体（テンプレートの装飾の書体など）は Noto Sans JP の値で行の高さを決める。
-- 確かめたブラウザー（2026-12-05、macOS）: Chrome 158、Firefox 161、Safari 27.2。parity・samples・corpus 1 の全行（1,804 行）が、`index.html` と同じ WOFF2 でも Google Fonts から取っても、CLI の行と同じだった。CSS・書体の読み込みを待つ動き（`<link>` の分け合い、遅れ、失敗と取り直し）の試験（`webfonts.test.ts`）は Chrome だけで回す。
+- Missing glyphs in page-owned fonts are undetected. Browsers measure and draw fallback glyphs.
+- Only `fonts.gen.ts` families have vertical metrics. Other families, including decorative template fonts, use Noto Sans JP values.
+- On macOS on 2026-12-05, Chrome 158, Firefox 161 and Safari 27.2 matched CLI lines for parity, samples and corpus 1 (1,804 lines), both with embedded WOFF2 and Google Fonts. Only Chrome runs the link sharing, delay, failure and retry tests in `webfonts.test.ts`.
 
-## 禁則・kern・行に収める余裕（#18）
+## Japanese line breaking, kerning and fit (#18)
 
-parity p19・p20 を Google で組み、手元と行を比べて決めた。
+Calibration used Google and local lines on parity p19 and p20.
 
-- 禁則: 行頭に句読点・閉じ括弧を置かず、行末に開き括弧を置かない（前の字ごと次の行へ送る）。Google は小書きのかな（ッ・ュ・ォ など）と長音（ー）も行頭に置かない（Chrome の既定より厳しい）ので、engine も置かない（`@kumu/core/scene` の `NO_START`）。組む側（`@kumu/core/text`）は文節の切れ目に改行を入れるので、Google が行の中で折り返すのは、行より長い語（長いカタカナの語、英字だけの段落）の中だけ。
-- kern: 字幅に、書体の GPOS の kern（pair 調整）を足す（`@kumu/core/font` の `gposKern`）。同じ書式・同じ書体の続く字だけを詰め、行の終わりの字は次の行の字と詰めない。Noto Sans JP では「Tableau, AWS, and Azure keep WAVE」が 1.1% 狭くなる。かなの組（「スペ」など）も詰める。
-- 行に収める余裕（2026-12-05）: 行に収めるかは「送り幅の和 + 字を広げる kern（正の値）の和 ≦ 枠の幅 − 余白」で決める（`@kumu/core/scene` の `wrapRuns`）。余白は字幅の部品が持ち、書体のファイル（CLI）は 0.1 pt（`MARGIN`）、ブラウザーは 0。描く幅（kern をすべて当てた幅）はこの判定の幅を超えないので、収めた行の字は枠からはみ出さない。
-  - 前の形（2026-12-04）: Google の折り返しを予測し、kern を書体の値の 0.83 倍だけ数え、箱を 0.89 pt 超えるまで収めていた（`KERN_FIT`・`FIT`）。1 行の文字を engine の幅より o pt 狭い枠に置いた 396 枠（`packages/slides-google/tools/gen_fit.ts`、`fixtures/fit`）で、Google と送るかが違う枠を 8 枠より減らせなかった（kern の倍率、字幅の丸め、可変書体の既定の太さの kern をどう振っても）。
-  - そこで、Google の字幅を超えない安全側の幅で行を決め、切れ目を `\v` で渡す形にした（下の「Google に改行を渡す」）。
-- 行より長い語: Google は、行より長い英字の語を前の語の後ろで字で切らず、次の行の頭に置いてから、そこでも入らない分だけ字で切る（CSS の `overflow-wrap: break-word` と同じ。`@kumu/core/scene` の `wrapRuns` の `brk`）。
-- 通貨の記号: Google は「¥」などと続く数字の間で切らない（UAX #14 の PR × NU）。engine は通貨の記号を行末に置かない（`NO_END`）。
-- 等幅の太字: Google は Cascadia Mono の太字を普通の太さで描く（`fixtures/fit` の 10〜24 pt、parity p8 の赤の行）。engine も普通の太さで測って描く（`@kumu/core/scene` の `NO_BOLD`）。
+- Keep punctuation and closing brackets off line starts and opening brackets off line ends by moving the preceding character. Google also excludes small kana and the prolonged sound mark at line starts, stricter than Chrome defaults. `NO_START` in `@kumu/core/scene` follows Google. `@kumu/core/text` inserts phrase breaks, leaving extra wrapping mainly for long katakana words and Latin paragraphs.
+- Add GPOS pair adjustments (`gposKern` in `@kumu/core/font`) only within one style, font and line. In Noto Sans JP, the test phrase containing Tableau, AWS, Azure and WAVE narrowed by 1.1%. Kana pairs also kern.
+- Since 2026-12-05, `wrapRuns` in `@kumu/core/scene` accepts a line if total advances plus positive kerning fit within available width minus the metrics provider's margin. CLI font files use 0.1 pt (`MARGIN`), browsers zero. Actual width includes negative kerning and cannot exceed this estimate.
+  - The 2026-12-04 predictor used 0.83 times font kerning and allowed 0.89 pt overflow (`KERN_FIT` and `FIT`). Across 396 frames slightly narrower than measured text (`packages/slides-google/tools/gen_fit.ts`, `fixtures/fit`), at least eight disagreed with Google despite varying kerning, rounding and variable-font default weights.
+  - We therefore choose conservative breaks locally and send `\v` to Google.
+- An oversized Latin word first moves to a fresh line and then splits by character if necessary, like CSS `overflow-wrap: break-word` (`brk` in `wrapRuns`).
+- Google keeps currency symbols such as ¥ with following digits (UAX #14 PR × NU). `NO_END` prohibits line-final currency symbols.
+- Google renders bold Cascadia Mono at regular weight (`fixtures/fit` 10–24 pt and the red line on parity p8). `NO_BOLD` applies regular metrics and rendering.
 
-## Google に改行を渡す
+## Sending line breaks to Google
 
-CLI は、Google に送る要求を組むとき、書体のファイルで行を決め、折り返して始めた行の頭に `\v` を入れる（`prepare-deck.ts` の `loadDeckWithFonts` が書体を読み、`encodePreparedDeck` が行を確定してから要求を作る。`new`・`apply`・`plan`・`requests` と、保存したデッキを点検する `lint`）。Google は `\v` で必ず改行し、そのほかを自分の字幅で折り返す。手元の行は Google の幅で収まる行だけなので、Google の行も手元の行になる。
+`loadDeckWithFonts` in `prepare-deck.ts` loads font files and `encodePreparedDeck` resolves lines before encoding. For `new`, `apply`, `plan`, `requests` and saved-deck `lint`, the CLI inserts `\v` before each wrapped line. Google honors the break and can still wrap longer lines according to its own metrics.
 
-- 前提とする仮説 H: Google が行に収めるかを決める幅は、同じ書体のファイルの「送り幅の和 + 正の kern の和」を超えない。
-  - kern なしの送り幅の和が枠の幅以下の行を、Google はどの見本でも送らなかった（`fixtures/fit` の 396 枠、明示の改行の見本 68 枠）。
-  - 正の kern を多く含む 1 行（「バンパン」「(j[j」「fVfY」、10・24・48 pt、普通と太字）を、判定の幅ちょうどの枠と送り幅だけの幅の枠に置いた 32 枠（`packages/slides-google/tools/gen_kern_fit.ts`）を、Google はすべて 1 行に収めた（2026-12-05）。送り幅だけの枠は正の kern で 4〜38 pt はみ出すので、Google は行に収めるかを決めるとき正の kern を数えていない見込み。G の判定は Google より早めに送る。
-- 確かめたこと（2026-12-05。`\v` 入りで Google に組み直し、large の画像を `compare --text` で比べた）: parity（21 ページ）・corpus seed 1〜6（126 ページ）・fit（27 ページ）で、行の差（`wrap`・`wrap?`）が 0。前の予測の形では、corpus で 30 件ほど、fit で 10 件あった。`fixtures/compare` の parity・corpus・fit の画像は、このとき取り直した。
-- 入れ方: `\v` は行の終わりの空白のあとに入れる（Google の中で検索したとき、語がつながったまま見つかる）。同じ要素の文字範囲（書式・リンク・箇条書き）は、`\v` の数だけ番号をずらし、`\v` を前の字の範囲に入れる（`\v` の書式が前の字と同じになり、行の高さを変えない）。`breaks.test.ts` が、`\v` を除くと元の文字・元の範囲と同じこと、`\v` 入りの文字を scene が折り返し直さないことを見る。
-- 結合した絵文字や分解したアクセントは、元の文字列の書記素境界（`Intl.Segmenter`）にある切れ目だけを採用する。採用した同じ位置で、文字と範囲の番号の両方を書き換える。書記素の中にある切れ目は文字に保存しない。
-- 書体を取れなければ、Google に送る要求を組まずに止める（`fetchFonts` が止める）。
-- 一致を主張できる行の外（Noto Sans JP・Cascadia Mono 以外の書体、書式の書体にない字をほかの書体で描く行、切れる所のない字だけで枠より広い行）にも `\v` を入れ、lint が `layout/wrap-unverified` を出す。
-- ページのハッシュ: `\v` を入れた要素のあるページだけ要求が変わる（parity では 21 ページのうち 2 ページ）。組んであるデッキは、次の `apply` でそのページを作り直す（コメントの位置が失われる）。
-- `html`・`serve` も `\v` を入れて `index.html` に渡す（ブラウザーが CLI の行で描くため）。手元で描くだけの `render`・`compare` は入れない（入れても行は変わらない）。ブラウザーの `compileDeck` も入れない。ブラウザーで組んだ要求は Google に送らない。
-- `@kumu/slides-google` から Google に組むときは、`loadDeckWithFonts` の戻り値の `loaded.deck` を `build` に渡す。
+- **Hypothesis H.** Google's fit width does not exceed the same font file's total advances plus positive kerning.
+  - Google never wrapped a line whose unkerned advances fit across 396 `fixtures/fit` frames and 68 explicit-break frames.
+  - On 2026-12-05 all 32 frames with strong positive kerning (katakana, `(j[j` and `fVfY` at 10, 24 and 48 pt, regular and bold, `packages/slides-google/tools/gen_kern_fit.ts`) stayed on one line at both conservative and advance-only widths. Positive kerning would exceed advance-only frames by 4–38 pt. Google likely ignores it for fit. kumu can wrap earlier.
+- On 2026-12-05, rebuilding with `\v` and comparing large images via `compare --text` produced zero `wrap` or `wrap?` differences on parity (21 pages), corpus seeds 1–6 (126 pages) and fit (27 pages). The old predictor produced about 30 corpus and 10 fit differences. We refreshed their `fixtures/compare` images then.
+- Insert `\v` after trailing spaces to preserve searchability. Adjust style, link and bullet ranges for each insertion. Include `\v` in the preceding character's range so line height stays constant. `breaks.test.ts` verifies that removing breaks restores the original text and ranges and that the scene does not wrap these lines again.
+- For emoji sequences and decomposed accents, insert breaks only at original grapheme boundaries (`Intl.Segmenter`). Update text and offsets at the same positions. Discard breaks inside a grapheme.
+- `fetchFonts` stops before Google requests if font acquisition fails.
+- Still insert `\v` for unverified lines. Lint reports `layout/wrap-unverified` for fonts beyond Noto Sans JP and Cascadia Mono, fallback glyphs and unbreakable runs wider than their frames.
+- Only pages with inserted breaks changed requests and hashes (2 of 21 parity pages). The next `apply` rebuilt those pages, losing comment anchors.
+- HTML and live preview also pass `\v` to browsers to preserve CLI lines. Local `render` and `compare` omit it because it leaves their lines unchanged. Browser `compileDeck` omits it too. Browser-generated requests do not go to Google.
+- Within `@kumu/slides-google`, pass `loaded.deck` from `loadDeckWithFonts` to `build`.
 
-## 矢印の自動の配置
+## Automatic arrow placement
 
-番号の丸と札（`spec/elements/arrow.ts` の `lineMarks`）と U 字の深さ（`uTurn`）は spec が決め、Google と手元で同じ位置になる（parity p18 の Google の画像）。両方が同じに崩れても compare の差に出ないので、`prepare-deck.test.ts` が p18 の置き場所と、よけきれない配置（`fixtures/parity/ng/arrows.json`）の警告を固定する。
+The spec determines number circles and labels (`lineMarks` in `spec/elements/arrow.ts`) and U-turn depth (`uTurn`). Local and Google positions match on parity p18. Identical layout failures evade pixel comparisons, so `prepare-deck.test.ts` pins p18 positions and warnings for unavoidable collisions (`fixtures/parity/ng/arrows.json`).
 
-## index.html の書体
+## Fonts in index.html
 
-使う字（デッキの JSON の字と箇条書きの印）だけの WOFF2 を埋め込む（`@kumu/core/subset`）。行はブラウザーがこの書体を測って決める（字幅の JSON は埋め込まない）。Google Fonts には繋がない（`webFonts: false`）。字形の番号は変えず、使わない字形の中身だけを空にする。GSUB の置き換えの先（縦書き・異体字・合字）と複合の字形の部品は残す。表は変換せず、まとめて Brotli で縮める（node の `zlib`）。
+`@kumu/core/subset` embeds WOFF2 for deck text and bullets. Browsers measure the fonts directly. No width JSON or Google Fonts connection is needed (`webFonts: false`). Preserve glyph indices, clearing only unused outlines. Retain GSUB targets (vertical forms, variants, ligatures) and composite components. Compress untransformed tables with Brotli via Node `zlib`.
 
-| 見本 | 書体（TTF） | 埋め込んだ WOFF2 | index.html |
+| Specimen | TTF | Embedded WOFF2 | index.html |
 |---|---|---|---|
-| parity（17 ページ、464 字） | Noto Sans JP 5,570 KB・5,565 KB、Cascadia Mono 384 KB・386 KB | 154 KB・157 KB・124 KB・124 KB | 17.4 MB → 1.91 MB |
-| samples（22 ページ、483 字） | 同じ | 157 KB・160 KB・124 KB・124 KB | 1.87 MB |
+| parity (17 pages, 464 characters) | Noto Sans JP 5,570 and 5,565 KB, Cascadia Mono 384 and 386 KB | 154, 157, 124 and 124 KB | 17.4 MB → 1.91 MB |
+| samples (22 pages, 483 characters) | Same | 157, 160, 124 and 124 KB | 1.87 MB |
 
-- 絞る前後の描画: Chrome で parity の 17 ページを、書体を丸ごと埋め込んだものと絞ったもので撮り、画素がすべて同じだった（2026-12-03、Chrome 158、macOS）。resvg でも同じ画素になることを `scene.test.ts` が見る。
-- 利用許諾: Noto Sans JP・Noto Sans Mono は SIL OFL 1.1。Noto Sans JP の予約名は「Source」で、書体の名前（Noto Sans JP）に含まないので、名前を保ったまま字を絞れる。Cascadia Mono も OFL だが、Microsoft は「Cascadia Code」を予約名にしているので、字を絞らず中身を変えないまま WOFF2 にする（形式を変えるだけなら名前を保てる。OFL-FAQ）。字を絞るのは名前が Noto Sans・Noto Serif の書体だけ（html.ts の shortcut）。ほかのテーマの書体は、許諾を読んでから足す。
-- 太さ: 書体は名前と太さ（400・700）ごとに 1 つずつ埋め込み、SVG の `font-weight` と同じ組を使う。
+- All pixels matched between full and subset fonts on 17 parity pages in Chrome 158 on macOS (2026-12-03). `scene.test.ts` checks resvg parity too.
+- Noto Sans JP and Noto Sans Mono use SIL OFL 1.1. Noto Sans JP's reserved name “Source” is absent from its family name, so the project keeps that name when subsetting. For Cascadia Mono, Microsoft reserves “Cascadia Code”. We convert to WOFF2 without subsetting to preserve contents and name (OFL FAQ). The shortcut in `html.ts` subsets only Noto Sans and Noto Serif families. Review licenses before adding other theme fonts.
+- Embed one font per family and weight (400 or 700), matching SVG `font-weight`.
 
-## 表紙と扉の置き物
+## Cover and divider decorations
 
-テンプレートの masters・layouts を保存して手元で描く道（`template save`・`--template`）は、2026-12-06 に消した。表紙と扉の置き物は、テーマの版面の領域の中身（`areas` の `content`、[slides-layouts.md](slides-layouts.md)）に書くので、ページの部品と同じ要求になり、`--template` なしで Google と同じに描ける。
+On 2026-12-06 we removed local template master and layout snapshots (`template save`, `--template`). Cover and divider decorations use `areas` entries with `content` in [theme page layouts](slides-layouts.md). They produce ordinary page component requests and render locally without a template snapshot.

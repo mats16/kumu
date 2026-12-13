@@ -1,4 +1,4 @@
-# テスト・型・npm の tarball・単体バイナリを毎回確かめ、v* のタグでは同じ成果物で下書きのリリースを作る（docs/release.md）。
+# Test types, npm tarball and binaries on every run. Draft releases from the same artifacts on v* tags (docs/release.md).
 name: Release
 on:
   pull_request:
@@ -21,10 +21,10 @@ jobs:
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
-      - name: タグと版が同じか
+      - name: Check that the tag matches the package version
         if: startsWith(github.ref, 'refs/tags/')
         run: test "v$(jq -r .version packages/cli/package.json)" = "$GITHUB_REF_NAME"
-      - name: Chrome の回帰も含めてテスト
+      - name: Run tests including Chrome regressions
         env:
           KUMU_CHROME: /usr/bin/google-chrome
         run: |
@@ -32,7 +32,7 @@ jobs:
           bun test
       - run: bunx tsc --noEmit -p .
 
-  # engines の下限の Node 24 と、現行 LTS の Node 26 で動かす。リリースに上げる tarball は Node 24 の行で組む
+  # Test the minimum Node 24 and current LTS Node 26. The Node 24 job builds the release tarball.
   node:
     strategy:
       fail-fast: false
@@ -40,7 +40,7 @@ jobs:
         include:
           - { node: 24, artifact: true }
           - { node: 26 }
-          # 利用者の新しい Bun での bunx を早めに知るため。落ちてもリリースは止めない
+          # Detect bunx issues on newer Bun versions without blocking releases.
           - { node: 26, bun: latest }
     runs-on: ubuntu-24.04
     continue-on-error: ${{ matrix.bun == 'latest' }}
@@ -54,12 +54,12 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: bun install --frozen-lockfile
       - run: bun run build:npm
-      # 組む Bun は公開時とそろえ、利用者の実行環境だけを替える
+      # Keep the build version of Bun fixed and vary only the consumer runtime.
       - uses: oven-sh/setup-bun@v2
         if: matrix.bun
         with:
           bun-version: ${{ matrix.bun }}
-      - name: npm の tarball を空のフォルダに入れて Node・npx・bunx で動かす
+      - name: Install the tarball in an empty directory and run Node, npx and bunx
         run: node tools/smoke_node.mjs dist/release
       - name: JSON Schema
         if: matrix.artifact
@@ -85,25 +85,25 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # 埋め込む Bun を、取ってくるのではなく、ここで走っている bun に決める（docs/licenses.md）
+      # Embed the runner's Bun executable (docs/licenses.md).
       - run: bun build --compile --target=bun-${{ matrix.target }} --compile-executable-path "$(command -v bun)" packages/cli/src/cli.ts --outfile dist/release/kumu-${{ matrix.target }}
-      - name: 埋め込んだ Bun の版と SHA-256 を残す
+      - name: Record the embedded Bun revision and SHA-256
         run: |
-          { echo "kumu-${{ matrix.target }} に埋め込んだ Bun"; echo "revision: $(bun --revision)"; echo "sha256: $(shasum -a 256 "$(command -v bun)" | cut -d' ' -f1)"; } | tee dist/release/bun-runtime-${{ matrix.target }}.txt
-      - name: Node・Bun のない PATH で動かす
+          { echo "Bun embedded in kumu-${{ matrix.target }}"; echo "revision: $(bun --revision)"; echo "sha256: $(shasum -a 256 "$(command -v bun)" | cut -d' ' -f1)"; } | tee dist/release/bun-runtime-${{ matrix.target }}.txt
+      - name: Run without Node or Bun on PATH
         run: sh tools/smoke_bin.sh dist/release/kumu-${{ matrix.target }} "$(jq -r .version packages/cli/package.json)"
-      - name: 同梱した依存と Bun の許諾
+      - name: Collect bundled dependency and Bun licenses
         run: bun tools/licenses.ts dist/release/THIRD_PARTY_LICENSES.md --binary
-      - name: wheel に詰め、タグがバイナリの実際の要求を満たすか確かめる（docs/release.md）
+      - name: Package the wheel and verify its platform tag against the binary (docs/release.md)
         run: |
           python3 tools/build_wheel.py dist/release/kumu-${{ matrix.target }} ${{ matrix.target }} "$(jq -r .version packages/cli/package.json)" dist/release
           sh tools/check_wheel.sh dist/release/kumu-*.whl
-      - name: pip で空の venv に入れて動かす
+      - name: Install with pip in a clean virtual environment
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --no-index dist/release/kumu-*.whl
           sh tools/smoke_bin.sh "$RUNNER_TEMP/venv/bin/kumu" "$(jq -r .version packages/cli/package.json)"
-      - name: タグと同じ下限の manylinux のコンテナで動かす（書体は上の点検で取ったものを使う）
+      - name: Test the minimum manylinux version using previously fetched fonts
         if: runner.os == 'Linux'
         run: |
           tag=$(basename dist/release/kumu-*.whl .whl)
@@ -111,7 +111,7 @@ jobs:
             -e V="$(jq -r .version packages/cli/package.json)" "quay.io/pypa/${tag##*-}" \
             sh -c '/opt/python/cp312-cp312/bin/python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/release/kumu-*.whl && sh tools/smoke_bin.sh /tmp/venv/bin/kumu "$V"'
       - uses: astral-sh/setup-uv@v7
-      - name: wheel の License-Expression が SPDX の式として通るか
+      - name: Validate the wheel License-Expression as SPDX
         run: |
           uvx --from 'packaging>=24.2' python - dist/release/kumu-*.whl <<'EOF'
           import sys, zipfile
@@ -120,9 +120,9 @@ jobs:
           meta = z.read(next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))).decode()
           print(canonicalize_license_expression(next(l.split(": ", 1)[1] for l in meta.splitlines() if l.startswith("License-Expression: "))))
           EOF
-      - name: uvx で動かす
+      - name: Run with uvx
         run: test "$(uvx --no-index --from dist/release/kumu-*.whl kumu --version)" = "$(jq -r .version packages/cli/package.json)"
-      - name: PyPI が受け付ける METADATA か
+      - name: Validate METADATA for PyPI
         run: uvx twine check --strict dist/release/kumu-*.whl
       - uses: actions/upload-artifact@v6
         with:
@@ -137,7 +137,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      - name: LGPL・MPL の部品の、対応するソースの写しがあるか（docs/licenses.md）
+      - name: Verify archived LGPL and MPL sources (docs/licenses.md)
         env:
           GH_TOKEN: ${{ github.token }}
         run: sh tools/archive_sources.sh --check
@@ -152,7 +152,7 @@ jobs:
           chmod +x kumu-*-*64
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
-      - name: 下書きのリリース（中身を確かめてから公開する。公開すると publish.yml が npm に出す）
+      - name: Draft a release for inspection before publication triggers publish.yml
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME" --prerelease=${{ contains(github.ref_name, '-') }}

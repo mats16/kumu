@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "1 ページの JSON",
- "title": "部品と並べ方だけを書いた 1 ページの JSON",
- "lead": "左の JSON を、このページはそのまま右に描いている",
+ "kicker": "Page JSON",
+ "title": "A page describes components and their arrangement",
+ "lead": "The JSON on the left produces the diagram on the right.",
  "body": [
   {
    "type": "row",
@@ -15,9 +15,9 @@
    "items": [
     {
      "type": "code",
-     "title": "02-flow.json の body[0]",
+     "title": "02-flow.json · body[0]",
      "fontSize": 10,
-     "code": "{\"type\": \"row\", \"arrows\": true,\n \"items\": [\n  {\"type\": \"card\", \"num\": 1,\n   \"title\": \"取り込む\",\n   \"text\": \"元の形のまま残す\"},\n  {\"type\": \"card\", \"num\": 2,\n   \"title\": \"整える\",\n   \"text\": \"- 型をそろえる\\n- 重複を外す\"},\n  {\"type\": \"card\", \"num\": 3,\n   \"title\": \"集計する\",\n   \"text\": \"毎朝 6 時に更新\"}]}"
+     "code": "{\"type\": \"row\", \"arrows\": true,\n \"items\": [\n  {\"type\": \"card\", \"num\": 1,\n   \"title\": \"Ingest\",\n   \"text\": \"Keep raw data\"},\n  {\"type\": \"card\", \"num\": 2,\n   \"title\": \"Clean\",\n   \"text\": \"- Cast types\\n- Deduplicate\"},\n  {\"type\": \"card\", \"num\": 3,\n   \"title\": \"Aggregate\",\n   \"text\": \"Refresh at 6 AM\"}]}"
     },
     {
      "type": "row",
@@ -26,26 +26,26 @@
       {
        "type": "card",
        "num": 1,
-       "title": "取り込む",
-       "text": "元の形のまま残す"
+       "title": "Ingest",
+       "text": "Keep raw data"
       },
       {
        "type": "card",
        "num": 2,
-       "title": "整える",
-       "text": "- 型をそろえる\n- 重複を外す"
+       "title": "Clean",
+       "text": "- Cast types\n- Deduplicate"
       },
       {
        "type": "card",
        "num": 3,
-       "title": "集計する",
-       "text": "毎朝 6 時に更新"
+       "title": "Aggregate",
+       "text": "Refresh at 6 AM"
       }
      ]
     }
    ]
   }
  ],
- "takeaway": "座標も幅も書かないので、文字を直しても並びは崩れない",
- "speakerNotes": "row は items を横に、幅を等分して並べ、arrows で間に矢印を置く。カードの高さは、いちばん高いカードにそろう。"
+ "takeaway": "The layout adapts to text edits without explicit coordinates or widths.",
+ "speakerNotes": "A row divides its width equally among items. The arrows flag inserts connectors between them. Cards stretch to match the tallest one."
 }

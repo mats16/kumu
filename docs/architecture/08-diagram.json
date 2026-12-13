@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "図",
- "title": "frame に箱を置き、id でつなぐ図",
- "lead": "座標を書くのは frame の中だけ。線の経路と札の位置は kumu が決める",
+ "kicker": "Diagrams",
+ "title": "Connect boxes by ID inside a frame",
+ "lead": "Only frame children need coordinates. kumu routes arrows and places labels.",
  "body": [
   {
    "type": "row",
@@ -15,9 +15,9 @@
    "items": [
     {
      "type": "code",
-     "title": "frame の JSON",
+     "title": "Frame JSON",
      "fontSize": 10,
-     "code": "{\"type\": \"frame\", \"h\": 2.4, \"items\": [\n {\"type\": \"tag\", \"id\": \"a\", \"text\": \"原稿\",\n  \"x\": 0, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"b\", \"text\": \"kumu\",\n  \"x\": 1.9, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6,\n  \"fill\": \"INVERSE\"},\n {\"type\": \"tag\", \"id\": \"c\", \"text\": \"Google\",\n  \"x\": 3.8, \"y\": 0, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"d\", \"text\": \"SVG\",\n  \"x\": 3.8, \"y\": 1.8, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"arrow\", \"from\": \"a\", \"to\": \"b\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"c\",\n  \"route\": \"bent\", \"label\": \"apply\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"d\",\n  \"route\": \"bent\", \"label\": \"render\"}]}"
+     "code": "{\"type\": \"frame\", \"h\": 2.4, \"items\": [\n {\"type\": \"tag\", \"id\": \"a\", \"text\": \"Source\",\n  \"x\": 0, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"b\", \"text\": \"kumu\",\n  \"x\": 1.9, \"y\": 0.9, \"w\": 1.3, \"h\": 0.6,\n  \"backgroundColor\": \"INVERSE\"},\n {\"type\": \"tag\", \"id\": \"c\", \"text\": \"Google\",\n  \"x\": 3.8, \"y\": 0, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"tag\", \"id\": \"d\", \"text\": \"SVG\",\n  \"x\": 3.8, \"y\": 1.8, \"w\": 1.4, \"h\": 0.6},\n {\"type\": \"arrow\", \"from\": \"a\", \"to\": \"b\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"c\",\n  \"route\": \"bent\", \"label\": \"apply\"},\n {\"type\": \"arrow\", \"from\": \"b\", \"to\": \"d\",\n  \"route\": \"bent\", \"label\": \"render\"}]}"
     },
     {
      "type": "frame",
@@ -26,7 +26,7 @@
       {
        "type": "tag",
        "id": "a",
-       "text": "原稿",
+       "text": "Source",
        "x": 0,
        "y": 0.9,
        "w": 1.3,
@@ -84,5 +84,5 @@
    ]
   }
  ],
- "speakerNotes": "矢印は箱の辺につながり、bent は折れ線になる。from を \"b.right\" のように書くと、出る辺を選べる。"
+ "speakerNotes": "Arrows connect to the sides of boxes. Use bent for an elbow and a value like \"b.right\" in from to choose the starting side."
 }

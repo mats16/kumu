@@ -64,7 +64,7 @@ export class NoticeBook {
       if (!groups.has(key)) groups.set(key, { titles: [], ids });
       groups.get(key)!.titles.push(item.title);
     }
-    return [...groups.values()].map((g) => `${level} ${g.titles.join("、")}\n\n許諾の原文: ${g.ids.map((i) => `[${i}]`).join(" ")}\n`).join("\n");
+    return [...groups.values()].map((g) => `${level} ${g.titles.join(", ")}\n\nLicense texts: ${g.ids.map((i) => `[${i}]`).join(" ")}\n`).join("\n");
   }
   appendix(level: string): string {
     return this.texts.map((t, i) => `${level} [${this.prefix}${i + 1}]\n\n${t}\n`).join("\n");

@@ -1,8 +1,8 @@
 // kumu live・kumu-docs serve の画面の入口。選択画面は殻に埋め込んだ候補で、それ以外は SSE の session で描く。
 import { render } from "preact";
-import { useMemo } from "preact/hooks";
-import { clients, LiveApi } from "./api.ts";
-import { Icon, Spinner } from "@kumu/ui";
+import { useMemo, useRef, useState } from "preact/hooks";
+import { clients, LiveApi, call } from "./api.ts";
+import { Icon, Spinner, tr } from "@kumu/ui";
 import type { CanvasState } from "../server/canvas.ts";
 import type { PickData } from "../server/pick.ts";
 import type { SlidesState } from "../server/slides.ts";
@@ -11,24 +11,72 @@ import { useLive } from "./events.ts";
 import { PickApp } from "./pick/App.tsx";
 import { SlidesApp } from "./slides/App.tsx";
 import { SlideViewer } from "./viewer.tsx";
+import { Settings, LanguagePicker } from "./settings.tsx";
+import type { UiSettings } from "../../config.ts";
 
-function Live() {
+function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   const { session, state } = useLive<unknown>();
   const api = useMemo(() => clients(session?.previewId ?? ""), [session?.previewId]);
-  if (!session) return <div class="live-wait"><Spinner>読み込み中…</Spinner></div>;
+  if (!session) return <div class="live-wait"><Spinner>{tr("Loading…", "読み込み中…")}</Spinner></div>;
   document.title = session.title || "kumu live";
   // 最初の組み立てに失敗したときは、直して保存するまで理由だけを見せる（組めたら同じタブで描く）
-  if (!session.input) return <pre class="live-failed" role="alert">{session.error}</pre>;
-  const home = session.picker && <a class="kumu-icon-btn live-home" href="/" aria-label="ファイル選択に戻る" title="ファイル選択に戻る"><Icon d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={20} /></a>;
+  if (!session.input) return <><LanguagePicker /><pre class="live-failed" role="alert">{session.error}</pre></>;
+  const home = session.picker && <a class="kumu-icon-btn live-home" href="/" onClick={onHome} aria-label={tr("Back to files", "ファイル選択に戻る")} title={tr("Back to files", "ファイル選択に戻る")}><Icon d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={20} /></a>;
   return (
     <LiveApi.Provider key={session.previewId} value={api}>
       {session.kind === "canvas" ? <CanvasApp home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={state as CanvasState | null} />
         : session.kind === "slides" ? <SlidesApp home={home} revision={session.revision} input={session.input} title={session.title} feedback={session.mode === "feedback"} state={state as SlidesState | null} />
-          : <><SlideViewer input={session.input} class="live-docs" />{home}</>}
+          : <><SlideViewer input={session.input} class="live-docs" />{home}<LanguagePicker /></>}
       {session.kind !== "canvas" && session.error && <pre class="live-build-error" role="alert">{session.error}</pre>}
     </LiveApi.Provider>
   );
 }
 
-const boot = document.getElementById("kumu-boot");
-render(boot ? <PickApp {...(JSON.parse(boot.textContent!) as PickData)} /> : <Live />, document.getElementById("app")!);
+const boot: { ui: UiSettings } & Partial<PickData> = JSON.parse(document.getElementById("kumu-boot")!.textContent!);
+
+function App() {
+  const [ui, setUi] = useState(boot.ui);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pending = useRef<Promise<boolean> | null>(null);
+  // 原稿の切り替えをまたいで選択順に保存し、ファイル選択へ戻るときは最後の応答まで待つ。
+  function save(change: UiSettings, write: () => Promise<unknown>) {
+    const apply = () => setUi((prev) => ({ ...prev, ...change }));
+    if (!change.language) apply();
+    setSaving(true);
+    const job = (pending.current ?? Promise.resolve()).then(write).then(() => {
+      if (change.language) {
+        document.documentElement.lang = change.language;
+        apply();
+      }
+      setError("");
+      return true;
+    }, (e) => {
+      setError(e.message);
+      return false;
+    }).finally(() => {
+      if (pending.current === job) { pending.current = null; setSaving(false); }
+    });
+    pending.current = job;
+  }
+  async function onHome(e: MouseEvent) {
+    if (!pending.current || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    while (pending.current) {
+      const ok = await pending.current;
+      if (!pending.current && ok) location.assign("/");
+    }
+  }
+  function language(value: string) {
+    if (value !== "en" && value !== "ja") return;
+    save({ language: value }, () => call(fetch("/api/ui/language", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: value }),
+    })));
+  }
+  return <Settings.Provider value={{ ui, save, language, saving }}>
+    {boot.pick ? <PickApp pick={boot.pick} /> : <Live onHome={onHome} />}
+    {error && <div class="live-build-error" role="alert">{tr("Could not save preferences", "設定を保存できません")} · {error}</div>}
+  </Settings.Provider>;
+}
+
+render(<App />, document.getElementById("app")!);

@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "部品",
- "title": "役ごとに 6 つに分かれる組み込みの部品",
- "lead": "どれも JSON のキーだけで書け、kumu schema --brief で早見表が出る",
+ "kicker": "Components",
+ "title": "Six families of built-in components",
+ "lead": "Each component uses JSON keys. Run kumu schema --brief for a quick reference.",
  "body": [
   {
    "type": "grid",
@@ -13,46 +13,46 @@
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:typography",
-     "title": "文字",
-     "text": "<mark>text・tag・list・code</mark>\n記法で太字・色・リンク・箇条書き"
+     "title": "Text",
+     "text": "<mark>text, tag, list, code</mark>\nMarkup for bold, color, links and bullets"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:layout-cards",
-     "title": "箱と数",
-     "text": "<mark>card・stat・box</mark>\n見出しつきの箱と、大きな数"
+     "title": "Boxes and numbers",
+     "text": "<mark>card, stat, box</mark>\nTitled boxes and large numbers"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:chart-bar",
-     "title": "表とグラフ",
-     "text": "<mark>table・bars・gantt</mark>\nセルの結合、棒と折れ線、工程表"
+     "title": "Tables and charts",
+     "text": "<mark>table, bars, gantt</mark>\nMerged cells, bar and line charts, timelines"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:vector",
-     "title": "図",
-     "text": "<mark>frame・flow・arrow・icon・num・image</mark>\nframe は座標と id、flow はつなぎだけ"
+     "title": "Diagrams",
+     "text": "<mark>frame, flow, arrow, icon, num, image</mark>\nUse coordinates in frame or links in flow."
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:layout-columns",
-     "title": "並べ方",
-     "text": "<mark>row・stack・grid</mark>\n横・縦・折り返し。高さは中身から"
+     "title": "Layout",
+     "text": "<mark>row, stack, grid</mark>\nRows, stacks and auto-sized grids"
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:file",
-     "title": "ページ",
-     "text": "<mark>page・cover・divider・spotlight・blank</mark>\n版面（pageLayout）と背景の画像も選べる"
+     "title": "Pages",
+     "text": "<mark>page, cover, divider, spotlight, blank</mark>\nCustom layouts and backgrounds"
     }
    ]
   }
  ],
- "citation": "[skills/kumu-slides/references/components.md](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/components.md)"
+ "citation": "Source: [skills/kumu-slides/references/components.md](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/components.md)"
 }

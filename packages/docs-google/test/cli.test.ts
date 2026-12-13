@@ -28,6 +28,7 @@ const quiet = async <T>(fn: () => Promise<T>): Promise<[T, string]> => {
 };
 
 test("Docs のオプション表は USAGE と一致し、コマンドごとの受け付け先を持つ", async () => {
+  expect(USAGE).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
   const listed = [...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].filter((k) => k !== "--help");
   expect(listed.sort()).toEqual([...OPTIONS].sort());
   expect(new Set(Object.values(DOCS_COMMANDS).flat())).toEqual(new Set(OPTIONS.filter((k) => k !== "--version")));
@@ -43,9 +44,15 @@ test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数
     const [, schema] = await quiet(() => kumu(["schema", "docs"]));
     expect(JSON.parse(schema).properties.body.items.type).toBe("string");
     expect(JSON.parse(schema).properties.description.type).toBe("string");
-    expect((await quiet(() => kumu(["schema", "docs", "--brief"])))[1]).toContain("body (必須)");
+    expect((await quiet(() => kumu(["schema", "docs", "--brief"])))[1]).toContain("body (required)");
     expect((await quiet(() => kumu(["themes"])))[1]).toContain("standard");
-    expect((await quiet(() => main(["render", "--help"])))[1]).toContain("render <doc.json>");
+    const [, renderHelp] = await quiet(() => main(["render", "--help"]));
+    expect(renderHelp).toContain("render <doc.json>");
+    expect(renderHelp).toMatch(/--assets .*Repeat .*KUMU_ASSETS .*macOS\/Linux.*Windows/);
+    expect(renderHelp).toMatch(/--theme-file .*Repeat .*KUMU_DOCS_THEME_FILE .*macOS\/Linux.*Windows/);
+    expect((await quiet(() => main(["lint", "--help"])))[1]).toContain("sources in the refs ledger unless marked public: true");
+    expect((await quiet(() => kumu(["serve", "--help"])))[1]).toContain("ui.language");
+    expect((await quiet(() => kumu(["help", "init"])))[1]).toContain("init <template-doc.json>");
   } finally { if (old === undefined) delete process.env.KUMU_COMPOSER; else process.env.KUMU_COMPOSER = old; }
 });
 

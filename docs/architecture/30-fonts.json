@@ -1,8 +1,8 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "書体",
- "title": "推測せず、描くのと同じ書体から測る字幅",
+ "kicker": "Fonts",
+ "title": "Measure text with the font that draws it",
  "body": [
   {
    "type": "frame",
@@ -10,7 +10,7 @@
    "items": [
     {
      "type": "tag",
-     "text": "Google Fonts の TTF",
+     "text": "Google Fonts TTF",
      "x": 0,
      "y": 0.1,
      "w": 2.9,
@@ -20,7 +20,7 @@
     },
     {
      "type": "tag",
-     "text": "読み込んだ Web フォント",
+     "text": "Loaded web fonts",
      "x": 0,
      "y": 1.2,
      "w": 2.9,
@@ -30,7 +30,7 @@
     },
     {
      "type": "tag",
-     "text": "使う字だけの WOFF2",
+     "text": "Subset WOFF2",
      "x": 0,
      "y": 2.3,
      "w": 2.9,
@@ -50,7 +50,7 @@
     },
     {
      "type": "tag",
-     "text": "ブラウザー<br>SVG の text で測る",
+     "text": "Browser<br>Measure SVG text",
      "x": 4.1,
      "y": 1.1,
      "w": 3.0,
@@ -60,7 +60,7 @@
     },
     {
      "type": "tag",
-     "text": "index.html<br>外へ取りに行かない",
+     "text": "index.html<br>Offline",
      "x": 4.1,
      "y": 2.2,
      "w": 3.0,
@@ -70,7 +70,7 @@
     },
     {
      "type": "tag",
-     "text": "書体から測った字幅",
+     "text": "Measured advances",
      "x": 9.3,
      "y": 1.1,
      "w": 2.8,
@@ -113,8 +113,8 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "CLI は書体が取れなければ止める。ブラウザー単独の表示は、取得に失敗すると代替書体で描き、警告する"
+   "text": "The CLI stops if a font cannot load. A standalone browser viewer warns and uses a fallback font."
   }
  ],
- "citation": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（書体）"
+ "citation": "Source: [Fonts](https://github.com/mats16/kumu/blob/main/docs/rendering.md)"
 }

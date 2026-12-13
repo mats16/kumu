@@ -1,6 +1,6 @@
 # kumu
 
-English | [日本語](README.ja.md)
+English | [Japanese](README.ja.md)
 
 Create office documents declaratively (slides and docs).
 
@@ -30,7 +30,7 @@ A slide deck that explains how to use kumu (write JSON, check it as images) and 
 
 On npm the package is `@mats16/kumu` from `v0.2.1` (the library, plus the `kumu` command: `npm i -g @mats16/kumu`, or `npx -p @mats16/kumu kumu`).
 
-Standalone binaries are available from [GitHub Releases](https://github.com/mats16/kumu/releases). They are built for macOS arm64, Linux x64 and arm64 (glibc), and need neither Node nor Bun ([downloading on macOS](docs/release.md#macos-でのダウンロード)). The installer ([tools/install.sh](tools/install.sh)) picks the binary for the host, checks it against `SHA256SUMS` and puts it in `~/.local/bin` (`KUMU_INSTALL_DIR`; `KUMU_VERSION=0.4.2` picks a version). `kumu update` updates through whichever way kumu was installed.
+Standalone binaries are available from [GitHub Releases](https://github.com/mats16/kumu/releases). They are built for macOS arm64, Linux x64 and arm64 (glibc), and need neither Node nor Bun ([downloading on macOS](docs/release.md#downloading-on-macos)). The installer ([tools/install.sh](tools/install.sh)) picks the binary for the host, checks it against `SHA256SUMS` and puts it in `~/.local/bin` (`KUMU_INSTALL_DIR`; `KUMU_VERSION=0.4.2` picks a version). `kumu update` updates through whichever way kumu was installed.
 
 ```sh
 (

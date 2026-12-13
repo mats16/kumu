@@ -34,8 +34,8 @@ export const remoteType: SchemaType<Remote> = {
   check: (v): v is Remote => problem(v) === undefined,
   explain: problem,
   jsonSchema: () => ({
-    type: "object", additionalProperties: false, description: "書き出し先。kumu new が作ったファイルの ID を書き込み、apply とスライドの plan はここから読む",
+    type: "object", additionalProperties: false, description: "Destination. kumu new writes the ID. apply and the Slides plan command read it here.",
     properties: { google: { type: "object", required: ["fileId"], additionalProperties: false,
-      properties: { fileId: { type: "string", pattern: "^[\\w-]+$", description: "Google Drive の file ID（URL の /d/ の後ろ）" } } } },
+      properties: { fileId: { type: "string", pattern: "^[\\w-]+$", description: "Google Drive file ID after /d/ in the URL" } } } },
   }),
 };

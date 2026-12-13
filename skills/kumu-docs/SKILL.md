@@ -96,7 +96,7 @@ kumu html doc.json --out viewer
 kumu serve doc.json --no-open
 ```
 
-`serve` opens the document preview at `/docs`. The file picker in `kumu live` also opens existing documents there. The preview tracks saved changes and has no chat.
+`serve` opens the document preview at `/docs`. The file picker in `kumu live` also opens existing documents there. The preview tracks saved changes and has no chat. The language selector saves English or Japanese in `ui.language` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
 
 `render`, `html`, and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. Cached fonts work offline; missing fonts require a network connection. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
 

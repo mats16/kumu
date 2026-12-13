@@ -1,8 +1,8 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "使う",
- "title": "組む外側で選ぶ composer",
+ "kicker": "Usage",
+ "title": "Choose the composer outside the deck",
  "body": [
   {
    "type": "row",
@@ -11,26 +11,26 @@
      "type": "card",
      "icon": "tabler:terminal-2",
      "title": "CLI",
-     "text": "--composer sharp・./composer.ts か KUMU_COMPOSER。lint・render・apply に同じものを渡す"
+     "text": "Use --composer sharp, --composer ./composer.ts or KUMU_COMPOSER consistently across lint, render and apply."
     },
     {
      "type": "card",
      "icon": "tabler:package",
-     "title": "ライブラリ",
-     "text": "compileDeck の composer に、組み込みの名前か defineComposer で作ったものを渡す"
+     "title": "Library",
+     "text": "Pass a built-in name or a defineComposer result to compileDeck."
     },
     {
      "type": "card",
      "icon": "tabler:brand-google-drive",
-     "title": "Google のデッキ",
-     "text": "apply が名前を kumu_slide_composer に残す。違う名前で組むと止め、--force で全ページを組み直す"
+     "title": "Google Slides",
+     "text": "Apply records kumu_slide_composer. A different name requires a full rebuild with --force."
     }
    ]
   },
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "deck.json には書けない。デッキを開いただけで任意のコードが動かないように、CLI と API の側でだけ選ぶ"
+   "text": "Only CLI and API callers can select code to run. Opening deck.json cannot execute arbitrary code."
   },
   {
    "type": "list",
@@ -38,11 +38,11 @@
    "icon": "tabler:x",
    "markColor": "MUTED",
    "items": [
-    "Slides の要求や SVG を直接書くこと",
-    "置く幅によって組み方を変えること（expand はレイアウトの前に動く）",
-    "自動レイアウトの差し替え"
+    "Emit Slides requests or SVG directly",
+    "Branch on available width during expansion, which runs before layout",
+    "Replace automatic layout"
    ]
   }
  ],
- "citation": "[composer の API の「How components.*.expand(e, ctx) runs」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)（What composers cannot do）"
+ "citation": "Source: [Composer limitations](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
 }

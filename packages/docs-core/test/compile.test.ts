@@ -44,7 +44,7 @@ test("骨組みの承認は節名と理由を別々に保ち、スキーマに�
   const d = compileDocument("doc.json", { fs: memoryFs({ "doc.json": manifest({ skeletonOk }), "one.md": "本文", "sub/two.md": "本文" }) });
   expect(d.meta.skeletonOk).toEqual(skeletonOk);
   expect(documentSchema().properties.skeletonOk).toMatchObject({ type: "array", items: { type: "object", required: ["section", "reason"], additionalProperties: false, properties: { section: { type: "string", minLength: 1 }, reason: { type: "string", minLength: 1 } } } });
-  expect(documentBrief()).toContain('skeletonOk: {"section": "節名", "reason": "理由"}');
+  expect(documentBrief()).toContain('skeletonOk: [{"section": "Heading", "reason": "Justification"}]');
 });
 
 test("骨組みの承認の欠落・空欄・型違い・未知キーを原稿位置付きで拒否する", () => {

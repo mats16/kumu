@@ -1,34 +1,34 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "まとめ",
- "title": "書くのは中身だけ、そろえるのは仕組みの側",
+ "kicker": "Summary",
+ "title": "Describe content once and let kumu align the outputs",
  "body": [
   {
    "type": "list",
    "items": [
     {
-     "title": "宣言的な JSON",
-     "text": "何をどの部品で見せるかだけを書き、位置と色の値はテーマと kumu が決める"
+     "title": "Declarative JSON",
+     "text": "Specify what to show and which components to use. The theme and kumu resolve colors and positions."
     },
     {
-     "title": "手元で速く確かめる",
-     "text": "lint と WebP の画像で、Google を呼ばずに直して見る周回を回す"
+     "title": "Fast local review",
+     "text": "Use lint and WebP images to iterate without calling Google."
     },
     {
-     "title": "1 つの SceneDeck",
-     "text": "Google への要求と手元の描画が、行まで決めた同じ SceneDeck から分かれる"
+     "title": "One SceneDeck",
+     "text": "Google requests and local rendering share the same scene, down to the line breaks."
     },
     {
-     "title": "測って決めた値",
-     "text": "描き方の値は Google の画像との画素の比べで選び、fixtures で固定する"
+     "title": "Measured values",
+     "text": "Compare pixels with Google and pin rendering decisions in fixtures."
     },
     {
-     "title": "足せる部品",
-     "text": "composer が組む前に JSON を書き換え、レイアウトと一致はそのまま効く"
+     "title": "Extensible components",
+     "text": "A composer rewrites JSON before layout, preserving the shared layout and rendering rules."
     }
    ]
   }
  ],
- "citation": "[github.com/mats16/kumu](https://github.com/mats16/kumu)"
+ "citation": "Source: [github.com/mats16/kumu](https://github.com/mats16/kumu)"
 }

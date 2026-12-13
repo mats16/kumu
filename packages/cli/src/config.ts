@@ -1,11 +1,14 @@
 // 設定ファイルを読むのは CLI だけ。ライブラリには解決した値を引数で渡す。
-import { readFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { KumuError } from "@kumu/core/errors";
-import { kumuHome } from "@kumu/core/home";
+import { kumuHome, writeFileAtomic } from "@kumu/core/home";
 import { childOrigin, formatOrigin } from "@kumu/core/origin";
 import { nearKey } from "@kumu/core/schema";
 import { BUILTIN_COMPOSERS } from "@kumu/elements/composer";
+import { formatJsonLike } from "./source-file.ts";
+import type { EffortLevel } from "@anthropic-ai/claude-agent-sdk";
 import { parseJson } from "@kumu/core/json";
 
 const ENV: Readonly<Record<string, string>> = {
@@ -22,7 +25,7 @@ const dict = (v: unknown): v is Record<string, unknown> => v !== null && typeof 
 type SettingSource = "flag" | "env" | "config" | "default";
 export type Setting = { value: string[] | null; source: SettingSource | SettingSource[] };
 export type SettingsArgs = { flags: Map<string, string[]> };
-export type Config = { path: string; raw?: Record<string, unknown>; errors: KumuError[]; exists: boolean };
+export type Config = { text?: string; path: string; raw?: Record<string, unknown>; errors: KumuError[]; exists: boolean };
 export type Settings = { config: Config; values: Record<string, Setting>; errors: KumuError[] };
 
 function configError(path: string, pointer: string, message: string): KumuError {
@@ -30,8 +33,13 @@ function configError(path: string, pointer: string, message: string): KumuError 
   return new KumuError(`${formatOrigin(origin)}: ${message}`, origin);
 }
 
+const configPath = (env: NodeJS.ProcessEnv) => join(kumuHome(env), "config.json");
+
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const path = join(kumuHome(env), "config.json");
+  return readConfigFile(configPath(env));
+}
+
+function readConfigFile(path: string): Config {
   const result: Config = { path, errors: [], exists: true };
   let text: string;
   try { text = readFileSync(path, "utf8"); }
@@ -40,27 +48,31 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     else result.errors.push(configError(path, "", `設定ファイルを読めない（${(e as Error).message}）。読み取り権限とファイルを確認する`));
     return result;
   }
+  result.text = text;
   let raw: unknown;
   try { raw = parseJson(text); }
   catch (e) { result.errors.push(configError(path, "", `${(e as Error).message}。JSON の構文を直す`)); return result; }
   if (!dict(raw)) { result.errors.push(configError(path, "", 'オブジェクトで書く（例: {"copyright": "© Example"}）')); return result; }
   result.raw = raw;
   const keys = Object.entries(ENV).filter(([flag]) => !ADDITIVE.has(flag)).map(([, name]) => keyOf(name));
-  for (const [obj, prefix] of [[raw, ""], ...(dict(raw.docs) ? [[raw.docs, "docs."]] : [])] as [Record<string, unknown>, string][]) {
-    const allowed = [...new Set(keys.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length).split(".")[0]!))];
+  const checkKeys = (obj: Record<string, unknown>, allowed: string[], section = "") => {
     for (const key of Object.keys(obj)) if (!allowed.includes(key)) {
-      const near = nearKey(key, allowed) ?? allowed.find((k) => key === `KUMU_${prefix ? "DOCS_" : ""}${k.toUpperCase()}`);
-      const pointer = childOrigin({ file: path, pointer: prefix ? "/docs" : "" }, key).pointer;
+      const near = nearKey(key, allowed) ?? allowed.find((k) => key === `KUMU_${section ? section.toUpperCase() + "_" : ""}${k.toUpperCase()}`);
+      const pointer = childOrigin({ file: path, pointer: section ? "/" + section : "" }, key).pointer;
       result.errors.push(configError(path, pointer, `知らない設定: ${key}。${near ? `${near} に書き直す` : `使えるキー: ${allowed.join("・")}`}。使わないキーは消す`));
     }
-  }
-  if (Object.hasOwn(raw, "docs") && !dict(raw.docs)) result.errors.push(configError(path, "/docs", 'オブジェクトで書く（例: "docs": {"lang": "ja"}）。使わないならキーを消す'));
+  };
+  checkKeys(raw, [...new Set(keys.map((k) => k.split(".")[0]!)), "ui"]);
+  if (dict(raw.docs)) checkKeys(raw.docs, keys.filter((k) => k.startsWith("docs.")).map((k) => k.slice(5)), "docs");
+  else if (Object.hasOwn(raw, "docs")) result.errors.push(configError(path, "/docs", 'オブジェクトで書く（例: "docs": {"lang": "ja"}）。使わないならキーを消す'));
+  if (dict(raw.ui)) checkKeys(raw.ui, ["language", "model", "reasoning_effort"], "ui");
+  else if (Object.hasOwn(raw, "ui")) result.errors.push(configError(path, "/ui", 'オブジェクトで書く（例: "ui": {"language": "en"}）'));
   return result;
 }
 
 export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Object.keys(ENV), env: NodeJS.ProcessEnv = process.env, config?: Config): Settings {
   const selected = Object.entries(ENV).filter(([flag]) => keys.includes(flag));
-  config ??= selected.length ? readConfig(env) : { path: join(kumuHome(env), "config.json"), errors: [], exists: false };
+  config ??= selected.length ? readConfig(env) : { path: configPath(env), errors: [], exists: false };
   const errors = [...config.errors], values: Record<string, Setting> = {};
   for (const [flag, name] of selected) {
     if (ADDITIVE.has(flag)) {
@@ -105,4 +117,47 @@ export function applySettings(args: SettingsArgs, settings: Settings): void {
   for (const [flag, { value }] of Object.entries(settings.values)) {
     if (Array.isArray(value)) args.flags.set(flag, value);
   }
+}
+
+export type UiSettings = { language?: "ja" | "en"; model?: string; reasoning_effort?: EffortLevel };
+
+export function uiErrors(config: Config): KumuError[] {
+  const ui = config.raw?.ui;
+  if (!dict(ui)) return [];
+  const errors = [];
+  if (ui.language !== undefined && ui.language !== "ja" && ui.language !== "en")
+    errors.push(configError(config.path, "/ui/language", '言語は "ja" か "en" を指定する'));
+  if (ui.model !== undefined && (typeof ui.model !== "string" || !ui.model.trim()))
+    errors.push(configError(config.path, "/ui/model", "モデルの ID を空でない文字列で指定する"));
+  const efforts: EffortLevel[] = ["low", "medium", "high", "xhigh", "max"];
+  if (ui.reasoning_effort !== undefined && !efforts.some((level) => level === ui.reasoning_effort))
+    errors.push(configError(config.path, "/ui/reasoning_effort", `思考量は ${efforts.join("・")} から選ぶ。自動ならキーを消す`));
+  return errors;
+}
+
+export function uiSettings(config = readConfig()): UiSettings {
+  const error = config.errors[0] ?? uiErrors(config)[0];
+  if (error) throw error;
+  return (config.raw?.ui ?? {}) as UiSettings;
+}
+
+/** 別ポートの live と同じファイルを更新するので、読み直しから置き換えまでを排他する。 */
+export async function saveUiSettings(change: UiSettings, env = process.env): Promise<void> {
+  const file = configPath(env);
+  const path = lstatSync(file, { throwIfNoEntry: false }) ? realpathSync.native(file) : file;
+  const lock = `${path}.lock`;
+  mkdirSync(dirname(path), { recursive: true });
+  for (let attempt = 0; ; attempt++) {
+    try { mkdirSync(lock); break; }
+    catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      if (attempt === 50) throw new KumuError(`設定ファイルは使用中です。再試行し、ほかの live が終了しても続く場合は ${lock} を確認してください`);
+      await delay(10);
+    }
+  }
+  try {
+    const config = readConfigFile(path);
+    const ui = { ...uiSettings(config), ...change };
+    writeFileAtomic(path, formatJsonLike({ ...config.raw, ui }, config.text ?? ""));
+  } finally { rmdirSync(lock); }
 }

@@ -1,12 +1,12 @@
-# kumu の使い方と仕組み
+# How kumu works
 
-[deck.json](deck.json) から組む、kumu を説明するデッキ。前半はスライドの作り方（JSON で組み、lint と画像で確かめ、Google Slides に組む）、後半は仕組み（composer・layout が組む SceneDeck から Google と手元の描画が分かれること、SVG と Google をそろえる値）、composer で部品を足す方法、テーマ・composer・layout・renderer・encoder の役割の違い。
+[deck.json](deck.json) explains how to write slide JSON, check lint findings and images, and build Google Slides. The second half follows the SceneDeck from composition and layout through local rendering and Google encoding, including the measurements behind SVG parity. It covers adding components with a composer and the roles of the theme, composer, layout, renderer and encoder.
 
-前半の見本のページ（6・8・9 ページ）は、左に見せる JSON と同じ要素を右に描いている。JSON を直すときは両方をそろえる。
+On pages 6, 8 and 9, the element on the right illustrates the JSON on the left. Keep the two in sync.
 
-## 手元で確認する
+## Check locally
 
-リポジトリのルートで実行する（Bun の版は `.bun-version`）。初回の書体・アイコンの取得にはネットワークが必要。
+Run from the repository root using the Bun version in `.bun-version`. The first run downloads fonts and icons.
 
 ```sh
 bun install --frozen-lockfile
@@ -14,16 +14,12 @@ bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 
 bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
 ```
 
-`_site/index.html` をブラウザーで開く。書体や画像も HTML に入るので、生成後はネットワークなしで読める。
+Open `_site/index.html` in a browser. The embedded fonts and images work offline.
 
-## GitHub Pages に公開する
+## Publish to GitHub Pages
 
-1. リポジトリの **Settings → Pages → Build and deployment → Source** を **GitHub Actions** にする。初回に必要な設定で、ワークフロー自体は Pages を有効化しない。
-2. この変更を `main` にマージする。[Pages ワークフロー](../../.github/workflows/pages.yml) がデッキを検査して HTML を組み、公開する。以後はデッキ・`packages/`・ワークフロー・ルートの `package.json`・`bun.lock`・`.bun-version` の変更で更新される。Actions の **Pages → Run workflow** でも実行できる。
-3. Actions の `deploy` ジョブが成功したら、`github-pages` 環境に表示された URL を開いてページ送りを確認する。
+1. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** once. The workflow cannot enable Pages.
+2. Merge into `main`. The [Pages workflow](../../.github/workflows/pages.yml) checks the deck, builds the HTML and publishes it on changes to the deck, `packages/`, the workflow, the root `package.json`, `bun.lock` or `.bun-version`. For a manual build, select **Actions → Pages → Run workflow**.
+3. When the `deploy` job succeeds, open the URL in the `github-pages` environment and check slide navigation.
 
-公開先は <https://mats16.github.io/kumu/>。
-
-lint は `error` があると公開を止める。`warn` は公開を止めない。残している警告は次の 1 つ。
-
-- 23 ページの `layout/arrow-mid`: 高さの異なる箱を比較する図への警告。
+The public URL is <https://mats16.github.io/kumu/>. Lint errors block publication. Warnings, including `layout/arrow-mid` on page 23 where the boxes have different heights, remain visible in the build log.

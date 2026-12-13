@@ -1,10 +1,10 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "矢印",
- "title": "ほかの線と部品をよける、矢印の番号と札",
+ "kicker": "Arrows",
+ "title": "Keep arrow labels and numbers clear of obstacles",
  "body": [
   {"type": "row", "itemRatios": [1.2, 1], "items": [
     {"type": "frame", "h": 2.9, "items": [
-      {"type": "tag", "id": "a", "text": "原稿", "x": 0, "y": 1.1, "w": 1.6, "h": 0.6},
+      {"type": "tag", "id": "a", "text": "Source", "x": 0, "y": 1.1, "w": 1.6, "h": 0.6},
       {"type": "tag", "id": "b", "text": "kumu", "x": 2.4, "y": 1.1, "w": 1.6, "h": 0.6, "backgroundColor": "INVERSE"},
       {"type": "tag", "id": "c", "text": "Google Slides", "x": 4.8, "y": 0, "w": 1.6, "h": 0.6},
       {"type": "tag", "id": "d", "text": "SVG", "x": 4.8, "y": 2.2, "w": 1.6, "h": 0.6},
@@ -12,8 +12,8 @@
       {"type": "arrow", "from": "b", "to": "c", "route": "bent", "num": 2, "color": "INVERSE", "label": "apply"},
       {"type": "arrow", "from": "b", "to": "d", "route": "bent", "num": 3, "color": "INVERSE", "label": "render"}]},
     {"type": "list", "size": "small", "items": [
-      "まず札を置く区間の、矢じりを除いた真ん中を試す",
-      "ほかの線・番号の丸・札・部品にかかれば、長い区間から順に 0.01 in 刻みで空いた点を探す",
-      "U 字の矢印の深さも、ほかの部品と札をよける深さに決める",
-      "よけきれなければ、組むときに直し方を添えて警告する"]}]}],
- "speakerNotes": "左の図の番号の丸と札の位置も、JSON には書いていない。lineMarks()（spec/elements/arrow.ts）が決めた。"}
+      "Start at the segment midpoint, excluding the arrowhead.",
+      "If anything overlaps, search the longest segments first in 0.01 in steps.",
+      "Choose the depth of a U-shaped connector to clear boxes and labels.",
+      "Warn and suggest a fix if no position works."]}]}],
+ "speakerNotes": "The numbered circles and labels on the left have no coordinates in JSON. lineMarks() in spec/elements/arrow.ts places them."}

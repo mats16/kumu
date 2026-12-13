@@ -24,7 +24,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   const links = (key: string) => Array.from(document.querySelectorAll<HTMLLinkElement>("link[data-kumu-font]")).filter((l) => l.dataset.kumuFont === key);
   // 描いた行の幅（ブラウザー）と、測って決めた行の幅（data-kumu-w）の差。代わりの書体で測っていれば大きくなる
   const drift = (root: Element) => Math.max(...Array.from(root.querySelectorAll<SVGTextElement>("text[data-kumu-w]")).map((t) => Math.abs(t.getComputedTextLength() - Number(t.dataset.kumuW))));
-  const mount = (lib: Lib, root: HTMLElement, deck: Parameters<Lib["mountViewer"]>[1]["deck"], webFonts: string | false = base) => {
+  const mount = (lib: Lib, root: HTMLElement, deck: Parameters<Lib["mountViewer"]>[1]["deck"], webFonts: string | boolean = base) => {
     const seen: ((ds: { rule: string; message: string }[]) => void)[] = [];
     const next = () => new Promise<{ rule: string; message: string }[]>((r) => seen.push(r));
     let first = next();
@@ -189,6 +189,13 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   await recoveredFace.load();
   check((await recovered).every((d) => d.rule !== "layout/font-missing"), "期限の後に届いた書体で描き直す");
   pending.forEach((p) => p.viewer.destroy());
+  document.documentElement.lang = "en";
+  const blocked = mount(A, roots[0]!, box("Blocked", { fontFamily: "Blocked Face" }), true);
+  const report = await blocked.first();
+  check(report.some((d) => d.rule === "layout/font-missing" && ["CSP", "fonts.googleapis.com", "fonts.gstatic.com", "@font-face", "webFonts: false"].every((s) => d.message.includes(s))), `英語でも CSP の対処方法を示す: ${JSON.stringify(report)}`);
+  blocked.viewer.destroy();
+  const weight = await r.ready(box("Bold", { fontFamily: "Test Face", bold: true }));
+  check(weight["Test Face:700"]?.includes("weight 700"), "英語でも足りない太さを示す");
   return "pass";
 }
 
@@ -202,7 +209,7 @@ test.skipIf(!existsSync(CHROME))("書体をそろえる: 同時に起動した v
   const lib = await r.outputs[0]!.text();
   let delay = 0, fail = "";
   const log: string[] = [], queries: string[] = [];
-  const page = `<!doctype html><meta charset="utf-8"><style>@font-face{font-family:'Test Face';font-weight:400;src:url(/font/NotoSansJP-400.ttf)}</style><script type="module">
+  const page = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="style-src 'self' 'unsafe-inline'"><style>@font-face{font-family:'Test Face';font-weight:400;src:url(/font/NotoSansJP-400.ttf)}</style><script type="module">
 import * as A from "/a/lib.js";
 import * as B from "/b/lib.js";
 const out = document.createElement("pre"); out.id = "result";

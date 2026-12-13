@@ -1,3 +1,4 @@
+import { tr } from "@kumu/ui";
 // 紙の大きさによらず、同じ画面のまま Canvas を更新する。
 import type { CanvasScene } from "@kumu/core/canvas";
 import { canvasLayers } from "./canvas-svg.ts";
@@ -44,7 +45,7 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
   const abort = new AbortController(), signal = abort.signal, pointers = new Map<number, { x: number; y: number }>();
   const exportImage = async (copy: boolean) => {
     if (exporting) return;
-    exporting = true; menu.open = false; status = "画像を作成中…"; draw();
+    exporting = true; menu.open = false; status = tr("Creating image…", "画像を作成中…"); draw();
     try {
       const snapshot = canvas, png = canvasPng(snapshot, options);
       if (copy) await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
@@ -54,9 +55,9 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
         const url = URL.createObjectURL(blob), link = document.createElement("a"); link.href = url; link.download = `${snapshot.title.replace(/[\\/:*?"<>|]/g, "_") || "canvas"}.png`;
         link.hidden = true; root.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-      if (!destroyed) status = copy ? "画像をコピーしました" : "画像をダウンロードしました";
+      if (!destroyed) status = copy ? tr("Image copied", "画像をコピーしました") : tr("Image downloaded", "画像をダウンロードしました");
     } catch (error) {
-      if (!destroyed) status = `${copy ? "コピー" : "ダウンロード"}できませんでした: ${error instanceof Error ? error.message : String(error)}`;
+      if (!destroyed) status = `${copy ? tr("Copy failed", "コピーできませんでした") : tr("Download failed", "ダウンロードできませんでした")}: ${error instanceof Error ? error.message : String(error)}`;
     } finally { exporting = false; if (!destroyed) draw(); }
   };
   document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target as Node)) menu.open = false; }, { signal });

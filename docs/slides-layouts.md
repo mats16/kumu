@@ -1,31 +1,32 @@
-# 名前つきの版面（pageLayouts）でページの配置を決める
+# Named page layouts
 
-設計と実装の記録（開発者向け）。テーマとページの書き方は、利用者向けのスキルの [skills/kumu-slides/references/themes.md](../skills/kumu-slides/references/themes.md) と [components.md](../skills/kumu-slides/references/components.md) に書く。キーや既定の値を変えたら、そちらを直す。
+This document records implementation decisions for `pageLayouts`. Update the [theme](../skills/kumu-slides/references/themes.md) and [component](../skills/kumu-slides/references/components.md) references when keys or defaults change.
 
-公開 JSON では扉を `divider` と書く。内部の名前とテーマの目印では `section` のまま持ち、テーマのファイルを読むときに名前を変換する（`themeLayoutNames`）。
+Public JSON calls a section divider `divider`. Internal names and theme markers use `section`. `themeLayoutNames` translates them when loading a theme.
 
-2026-12-06 に、Google のテンプレートから組む道をなくした。`kumu new` は白紙の pptx から作り、表紙と扉の置き物はテーマの版面の領域の中身（`areas` の `content`）に書く。テーマの `cover`・`divider` は、レイアウトの名前でなく、パターンの定義（`pageLayout`・`tone`・`backgroundColor`）の並びになった。レイアウトの目印（`ai-deck-factory layout=…`）、パターンの `w`、`measured()`・`alignDecor` はなくなった。
+On December 6, 2026, kumu retired Google templates. `kumu new` starts from a blank PPTX. Cover and divider content goes in the layout's `content` area. Theme entries `cover` and `divider` define patterns with `pageLayout`, `tone` and `backgroundColor`. This removed the `ai-deck-factory layout=…` marker, pattern width `w`, `measured()` and `alignDecor`.
 
-## 実装の状態（2026-12-03）
+## Implementation as of December 3, 2026
 
-名前つきの版面、フッター、領域、背景と画像の fit を実装した。新しいキーを書かないデッキでは、`fixtures/slides/` の要求・`local.json`・ページのハッシュは変わっていない（`KUMU_WRITE_FIXTURES` を使わずに `bun test` が通る）。
-変わったのは、書けるキーの一覧を並べるエラーの文（`fixtures/spec/cases.json` の 1 件、`misc.json` の早見表、テーマの知らないキーの文）と、`fixtures/slides/schema.json`（Python 版の `schema.json` から移した比較先）。
+Adding named layouts, footers, areas, backgrounds and image fit preserved requests, `local.json` and page hashes for decks omitting the new keys. Tests passed without `KUMU_WRITE_FIXTURES`. Changes affected the allowed-key error in one `fixtures/spec/cases.json` case, the brief in `misc.json`, the unknown theme key message and `fixtures/slides/schema.json` (originally Python's `schema.json`).
 
-- コード: [layouts.ts](../packages/elements/src/layouts.ts)（テーマの版面とフッターの定義・検証）、[page-layout.ts](../packages/slides-core/src/layout/page-layout.ts)（スライド上の配置と警告）。読むところは `theme.ts`（`state.layouts`、目印、`numberPlace`・`numberReqs`）、`layout/scene-builder.ts`（版面・`fit`・背景）、`spec/layout-page.ts`（本文の領域、`areas`、`background`）、`lint.ts`、`presentation/simulate.ts`・`page-svg.ts`、`google/build.ts`。
-- テスト: [layouts.test.ts](../packages/slides-google/test/layouts.test.ts)、`google.test.ts`（`fit: cover` の画像の使い回し・送り直し・持ち主のページ）、`template.test.ts`（パターンの `pageLayout` とページ番号の枠）、`role-colors.test.ts`。
-- 見本: `fixtures/parity/deck_layouts.json`（10 ページ。テーマは `fixtures/parity/themes/layouts.json`、画像は `fixtures/parity/img/` の色の帯）。Google の画像と形は `fixtures/compare/parity-layouts`（[compare.md](compare.md)）。
+- [layouts.ts](../packages/elements/src/layouts.ts) defines and validates theme layouts and footers. [page-layout.ts](../packages/slides-core/src/layout/page-layout.ts) places them and reports warnings. Consumers include `theme.ts` (`state.layouts`, markers, `numberPlace`, `numberReqs`), `layout/scene-builder.ts` (layout, fit and background), `spec/layout-page.ts` (body, areas and background), `lint.ts`, `presentation/simulate.ts`, `page-svg.ts` and `google/build.ts`.
+- Tests include [layouts.test.ts](../packages/slides-google/test/layouts.test.ts), `google.test.ts` (cover image reuse, resending and page ownership), `template.test.ts` (pattern layout and page number box) and `role-colors.test.ts`.
+- The ten-page specimen `fixtures/parity/deck_layouts.json` uses `fixtures/parity/themes/layouts.json` and color bands under `fixtures/parity/img/`. Google references live in `fixtures/compare/parity-layouts` ([comparison](compare.md)).
 
-実装の詳細:
+## Implementation details
 
-- 組み込みの値: `cover.speaker` は `{x: 0.6, y: 6.25}`（12pt、タイトルと同じ色。幅を書かなければタイトルの幅）。`image-left` は画像 `{0, 0, 6.667, 6.95}` と文字 `x 7.067・w 5.663`、`image-right` は画像 `{6.667, 0, 6.667, 6.95}` と文字 `x 0.6・w 5.663`。
-- テーマの lint の警告（フッターの重なり、版面がフッターの行に重なる）は、組むときの警告（`json/build`、p0）として出す。テーマのファイルだけを見る lint はまだない。
-- 解いた形には、書いたときだけ `pageLayout` と `background`（画像は解いたパス）が入る。`areas` の部品は `els` に入り、場所は `<ページ>.areas.<名前>[i]`。
-- 暗い背景（`tone: dark`）の本文のページは、タイトル・キッカー・リードとフッターを表紙と同じ色（`TONES.dark`）にする。本文の部品の色は変えない（地に合わせて `color` を書く）。
+- `cover.speaker` defaults to `{x: 0.6, y: 6.25}`, 12 pt, title color and title width unless overridden. In inches, `image-left` places the image at `{0, 0, 6.667, 6.95}` and text at x 7.067 with width 5.663. `image-right` uses `{6.667, 0, 6.667, 6.95}` and text at x 0.6 with width 5.663.
+- Overlapping footer items and layouts crossing the footer rule produce build warnings (`json/build`, page 0). There is no standalone theme lint.
+- Resolved output includes `pageLayout` and `background` only when specified. Background images use resolved paths. Area elements enter `els` at `<page>.areas.<name>[i]`.
+- On dark body pages, `TONES.dark` supplies the cover colors for title, kicker, lead and footer. Body components retain their own colors.
 
-Google で確かめたこと（2026-12-03。テスト用の一時フォルダで組み、終わったらテンプレート・デッキ・フォルダをゴミ箱に移した）:
+## Google measurements on December 3, 2026
 
-- `fit: cover` の切り抜きは、手元の計算と小数 4 けたで合う（差は最大 0.0001）。Google は 0 の辺を省かず、`leftOffset: 0` などと返すことがある。手元は省く。
-- 背景の画像と半透明の四角は、`SEND_TO_BACK` で並べた順のまま、ページ番号の枠より下に行く。置き換えたあとの `sourceUrl` は、`replaceImage` に渡した URL と同じ。2 回目の build で表紙だけを変えると、本物の画像は使い回し、運ぶのは仮の画像だけになった。
-- ページ番号の枠の大きさは、Google が 3,000,000 EMU の正方形と小数 4 けたの縮尺で返す（高さ 256032 EMU が 255900 になる）。そのため、組むときの位置の確かめは 0.0005 in の差まで同じとみなす。
-- 仮の PNG は、はじめチャンクの後ろに 0 が 4 バイト余っていて、Google が画像にしなかった（手元のデコーダーは読めた）。直して、チャンクの並びをテストで確かめる。
-- 違う画素の割合は medium で 0.59〜2.22%、large で 0.14〜0.62%（ほかの見本と同じ幅）。形の差は、Google が contain の画像の枠を画像の比に縮めることと、ページ番号の枠だけ。
+The temporary template and deck folder was moved to trash after testing.
+
+- `fit: cover` crop offsets matched local calculations within 0.0001. Google may return explicit zero offsets such as `leftOffset: 0` where local output omits them.
+- `SEND_TO_BACK` places the background and translucent rectangles below the page number in the specified order. After replacement, `sourceUrl` matches the URL given to `replaceImage`. A second build changing only the cover reused the real image and transferred only a placeholder.
+- Google returns a 3,000,000 EMU square for page numbers with a four-decimal scale. A height of 256032 EMU becomes 255900. Position checks allow a 0.0005 in difference.
+- Four extra bytes after the first PNG chunk made a placeholder unreadable to Google despite successful local decoding. Tests check chunk order.
+- Pixel differences ranged from 0.59–2.22% at medium and 0.14–0.62% at large. Geometry differences came from Google trimming contain boxes to the image aspect ratio and rounding the page number box.

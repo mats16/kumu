@@ -1,5 +1,5 @@
-# Omnigent の保存 workflow（POST /v1/workflows の body）を YAML で持つ。
-# JSON にする・登録する: bun omnigent/client.ts workflow omnigent/workflow/kumu-slides-workflow.yaml [--server <URL>]
+# Stored Omnigent workflow, the YAML form of the POST /v1/workflows body.
+# Print JSON or register with bun omnigent/client.ts workflow omnigent/workflow/kumu-slides-workflow.yaml [--server <URL>]
 name: kumu-slides-workflow
 description: |-
   Make a slide deck with kumu from a request to delivery: gather sources into a ledger, agree the brief with the user, write the outline, review it with fresh eyes, build three representative pages for long decks, write the remaining pages, check the whole deck, run review rounds with fresh eyes, then deliver as HTML or Google Slides. The steps keep this order so a run cannot skip the agreement, the reviews or the checks.

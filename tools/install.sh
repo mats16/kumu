@@ -1,11 +1,10 @@
 #!/bin/sh
-# kumu の単体バイナリを GitHub Releases から入れる。
-# 使い方: skills/kumu-slides/references/install.md の Standalone installer
-# 環境変数:
-#   KUMU_VERSION       入れる版（0.5.0 か v0.5.0）。既定は最新の正式な版（prerelease は選ばない）
-#   KUMU_INSTALL_DIR   置くフォルダ。既定は ~/.local/bin
-#   KUMU_DOWNLOAD_URL  バイナリと SHA256SUMS のあるフォルダの URL（ミラー・試験用）。KUMU_VERSION より勝つ
-# シェルの設定ファイルは書き換えない。PATH に無ければ足し方を出す。
+# Install the standalone kumu binary from GitHub Releases.
+# See Standalone installer in skills/kumu-slides/references/install.md.
+# KUMU_VERSION       Version such as 0.5.0 or v0.5.0. Defaults to the latest stable release.
+# KUMU_INSTALL_DIR   Destination directory. Defaults to ~/.local/bin.
+# KUMU_DOWNLOAD_URL  Mirror or test directory URL containing the binary and SHA256SUMS. Overrides KUMU_VERSION.
+# Print PATH instructions if needed and leave shell startup files unchanged.
 set -eu
 
 err() { echo "kumu のインストール: $*" >&2; exit 2; }

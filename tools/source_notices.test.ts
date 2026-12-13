@@ -30,7 +30,7 @@ test("原文を完全に残し、完全一致する塊と表示が同じ部品�
   const book = new NoticeBook("T");
   const a = bsd(" * Copyright (c) 2001 A"), b = bsd(" * Copyright (c) 2002 B");
   const out = book.entries("##", [{ title: "a", texts: [a, a] }, { title: "b", texts: [b] }, { title: "c", texts: [a] }]);
-  expect(out).toBe("## a、c\n\n許諾の原文: [T1]\n\n## b\n\n許諾の原文: [T2]\n");
+  expect(out).toBe("## a, c\n\nLicense texts: [T1]\n\n## b\n\nLicense texts: [T2]\n");
   expect(book.appendix("##")).toBe(`## [T1]\n\n${a}\n\n## [T2]\n\n${b}\n`);
   expect(() => book.entries("##", [{ title: "空", texts: [" "] }])).toThrow("空");
 });

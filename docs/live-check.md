@@ -1,56 +1,56 @@
-# Google Slides とブラウザーの実環境での確認（#4）
+# Google Slides, Drive and browser integration checks (#4)
 
-`fixtures/` と疑似 Google API のテストでは分からない、本物の Slides・Drive とブラウザーでの動きを確かめた記録。公開できる見本（`fixtures/parity/`、17 ページ）だけを、テスト専用の Drive のフォルダで組んだ。
+This record covers behavior beyond fixtures and mock APIs. The original run used only the distributable 17-page `fixtures/parity/` deck in a dedicated test folder.
 
-## 共通描画経路への統合後の確認（2026-12-08）
+## Shared renderer verification (2026-12-08)
 
-ユーザーの許可を受け、My Drive 直下に[検証専用フォルダー](https://drive.google.com/drive/folders/1IPbg6ur0VKuf6A8Z8QANMCkazpln2-Do)を作って実 API テストを実行した。
+With permission, we created a [test folder](https://drive.google.com/drive/folders/1IPbg6ur0VKuf6A8Z8QANMCkazpln2-Do) under My Drive and exercised the real APIs.
 
-- Slides: `KUMU_TEST_DRIVE_FOLDER_ID=<専用フォルダー> bun test packages/cli/test/live.test.ts` は 11 pass、0 fail。新規作成、差分更新、ノート、コメント・画面での修正・途中の共同編集の検出、失敗時の後片付け、large PNG の取得、コードの取り込みを確認した。
-- Docs: 同じ環境変数で `bun test packages/docs-google/test/live.test.ts` は 2 pass、0 fail。新規作成、本文照合、変更のない build、表紙・箇条書き・引用・表・コード・画像を確認した。
-- [背景画像の専用見本](https://docs.google.com/presentation/d/1Ty8N0L-UYZktqwkTcThJ-MwvNmDa_MfWz1lRQha_DtM/edit)を 2 ページ作り、`presentations.get` → `fromGooglePresentation` → 共通 SVG と Google の large PNG を比較した。背景だけは画素差 0.00%、位置のあるプレースホルダー 2 枠へ文字を入れたページは 0.08%。正方形の画像がページ全面に伸びることを確認した。この Google の見本は位置のないプレースホルダーを返さなかったため、その省略処理は `packages/slides-google/test/decode.test.ts` の単体テストで確認している。
-- 同じ見本を一時複製し、`fromGooglePresentation` → `resolveTextLayout` → `encodeGoogleSlides` が返す `stretchedPictureFill` の背景要求を実 API に送った。別の背景色へ変えてから画像を戻しても、元の Google の 1600×900 PNG と全画素が一致した。一時複製はゴミ箱へ移動し、`trashed: true` を確認した（`tmp/calibration-20261208/native-background-roundtrip.json`）。
-- 自動テストが作った一時デッキと文書は、テストの後処理でゴミ箱へ移動した。専用フォルダーには比較用の 5 デッキと背景検証の 1 デッキ（2 ページ）だけを確認用に残し、6 デッキであることを Drive API で確認した。
+- Slides passed all 11 tests using `KUMU_TEST_DRIVE_FOLDER_ID=<folder-id> bun test packages/cli/test/live.test.ts`. Coverage included creation, incremental updates, notes, comments, manual changes, concurrent edits, failure cleanup, large PNGs and code imports.
+- Docs passed both tests using the same variable and `bun test packages/docs-google/test/live.test.ts`. Coverage included creation, text matching, unchanged builds, covers, lists, quotes, tables, code and images.
+- For a [two-page background specimen](https://docs.google.com/presentation/d/1Ty8N0L-UYZktqwkTcThJ-MwvNmDa_MfWz1lRQha_DtM/edit), we compared `presentations.get` → `fromGooglePresentation` → shared SVG with Google's large PNGs. Pixel differences were 0.00% for the background alone and 0.08% with text in two positioned placeholders. The square image stretched across the page. Only `packages/slides-google/test/decode.test.ts` covered omission of unpositioned placeholders because Google returned none.
+- On a temporary copy we sent the `stretchedPictureFill` request from `fromGooglePresentation` → `resolveTextLayout` → `encodeGoogleSlides` to Google. Switching to a solid background and restoring the image reproduced every pixel of the original 1600×900 Google PNG. We confirmed `trashed: true` for the copy (`tmp/calibration-20261208/native-background-roundtrip.json`).
+- The tests trashed temporary decks and documents. The Drive API confirmed six remaining decks, five for comparison and one for backgrounds.
 
-## 環境（2026-12-03）
+## Environment (2026-12-03)
 
-| 項目 | 値 |
+| Item | Value |
 |---|---|
-| TS | `main` の 969bc08 に、この確認での直し（下の「直したこと」）を足したもの |
-| Python | ai-desktools 8e99259 の `skills/build-slides/scripts/`（`fixtures/python/` を書き出したときと同じ版）。読むだけ |
-| 実行 | macOS 26.7、Bun 1.2.20、Python 3.11 |
-| ブラウザー | Chrome 158（chrome-devtools の操作） |
-| Google | gcloud の ADC（authorized_user）。Python は desk.toml の `[google] quota_project` に ADC と同じ quota project を書く（書かないと Drive が 403 を返す） |
+| TypeScript | `main` at 969bc08 plus the fixes below |
+| Python | ai-desktools 8e99259, `skills/build-slides/scripts/`, read-only, as used to export `fixtures/python/` |
+| Runtime | macOS 26.7, Bun 1.2.20, Python 3.11 |
+| Browser | Chrome 158 via chrome-devtools |
+| Google | gcloud ADC (`authorized_user`). Python required the same quota project in `desk.toml` under `[google] quota_project` to avoid a Drive 403. |
 
-## 再現の手順
+## Reproduction
 
-### Google を呼ぶテスト（自動。明示したときだけ）
+### Opt-in Google tests
 
 ```sh
-KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/cli/test/live.test.ts
-KUMU_TEST_DRIVE_FOLDER_ID=<テスト専用の Drive のフォルダの ID> bun test packages/docs-google/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<test-folder-id> bun test packages/cli/test/live.test.ts
+KUMU_TEST_DRIVE_FOLDER_ID=<test-folder-id> bun test packages/docs-google/test/live.test.ts
 ```
 
-値はテストで作るスライド・文書の保存先フォルダの ID だけを渡す。`https://drive.google.com/drive/folders/<ID>` の `<ID>` 部分で、URL 全体ではない。未設定時に Drive root を使うことはない。
+Supply just the destination folder ID from `https://drive.google.com/drive/folders/<ID>`. There is no fallback to the Drive root.
 
-`KUMU_TEST_DRIVE_FOLDER_ID` がなければ Google を呼ぶテストをすべて飛ばすので、ふだんの `bun test` と公開 CI は認証も Google への書き込みも要らない。見本を `new` で白紙から組み、終わりに作ったデッキをゴミ箱に移す。90 秒ほど。確かめること:
+Without `KUMU_TEST_DRIVE_FOLDER_ID`, `bun test` and public CI skip Google calls and require no credentials or Google writes. The tests take about 90 seconds, build from scratch and trash the resulting decks. They verify the following behavior.
 
-1. `new` で白紙のデッキを作って 21 ページを組み、画像を運ぶ仮のファイル（My Drive の直下の `tmp_images`）が残らない
-2. 変えていなければ `plan` が何も作り直さない
-3. 1 ページの中身と別のページのノートを変えると、そのページだけを作り直し、ほかのページの ID・ノートが残り、Drive の目印（appProperties の `kumu_slide_revision`）が新しいリビジョンになる
-4. 未解決のコメントがあれば、何も書かずに止まる
-5. 組んだあとの編集（API で図形を足す）で止まり、`plan` の `screen` に出て、`--force` で組み直せる
-6. テーマ・ページ・ノートの 3 回の batchUpdate が、前の応答の `writeControl.requiredRevisionId` を条件に送られる
-7. テーマを書いたあと、ページを書く前に共同編集が入ると、ページの書き込みが `does not match the latest revision` で止まり、ノートは書かず、次の `apply` も止まる
-8. `new` が組めなければ（読めない画像の URL）、作ったデッキをゴミ箱に移し、仮のファイルを残さない
-9. `thumbnails --size large --lossless` が 1600×900 の PNG を書く
-10. コードのインライン本文・ファイルの指定行・JSON が Google に届き、範囲外の行の編集では更新せず、表示している行の編集ではそのページだけを作り直す
+1. `new` builds 21 pages in a blank deck and leaves no temporary image files in `tmp_images` under My Drive.
+2. With unchanged inputs, `plan` schedules no rebuild.
+3. Editing one page and another page's notes rebuilds only the first page, preserves unaffected IDs and notes, and updates Drive's `kumu_slide_revision` app property.
+4. Unresolved comments stop all writes.
+5. A subsequent edit (adding a shape through the API) blocks updates, appears in `plan` under `screen` and allows rebuilding with `--force`.
+6. The theme, page and note batch updates each use `writeControl.requiredRevisionId` from the preceding response.
+7. An edit between theme and page updates stops the page write with `does not match the latest revision`, prevents the notes write and blocks the next `apply`.
+8. On an unreadable image URL, `new` trashes the new deck and cleans up temporary files.
+9. `thumbnails --size large --lossless` writes 1600×900 PNGs.
+10. Google receives inline code, selected lines from files and JSON. Edits outside a selected range cause no change. Edits inside it rebuild just that page.
 
-### Python との比べ方（手で。2026-12-03 の記録）
+### Historical manual comparison with Python (2026-12-03)
 
-2026-12-04 から kumu は Python 版に合わせないので、この比べ方は繰り返さない。ページのハッシュと appProperties のキーを変えたため、下の「Python で組んだデッキを TS で更新する」の結果（作り直すページなし）は現在には当てはまらない。旧キーだけのデッキは画面での修正を確かめずに `apply` が進むので、画面で直したものは先に原稿へ戻す。
+Python parity ceased to be a goal on 2026-12-04. The commands and results below describe that revision only. Page hashes and appProperties keys have changed since then. A Python deck may now require rebuilding. For decks containing only old keys, copy manual edits back to the source first because `apply` skips the on-screen edit check.
 
-Python の作業場所に `desk.toml` を置き、`DESK_CONFIG=` で `~/.desk.toml` を読ませない。
+Place `desk.toml` in the Python workspace and set `DESK_CONFIG=` to bypass `~/.desk.toml`.
 
 ```toml
 [brand]
@@ -58,37 +58,37 @@ copyright = "© Example"
 company = "Example"
 
 [drive]
-desk = "<テスト専用のフォルダの ID>"
+desk = "<test-folder-id>"
 
 [google]
-quota_project = "<ADC の quota_project_id>"
+quota_project = "<ADC quota_project_id>"
 ```
 
 ```sh
 S=<ai-desktools>/skills/build-slides/scripts
 B=(--copyright "© Example" --company Example --assets $PWD/fixtures/assets)
-# テンプレート
-bun packages/cli/src/slides.ts template navy --from-base --folder <フォルダ> "${B[@]}"
-(cd <作業場所> && DESK_CONFIG= python3 -I $S/template.py navy --from-base)
-# 見本を組む（Python は build/ に fixtures/parity を写して、その中で）
-bun packages/cli/src/slides.ts new <TS のテンプレート> <フォルダ> 20261203_parity-ts fixtures/parity/deck.json "${B[@]}"
-(cd <作業場所>/build && DESK_CONFIG= python3 -I $S/build_slides.py new <フォルダ> 20261203_parity-py --theme navy)
-# 形（presentations.get）と Google の画像を比べる
-bun tools/live_compare.ts <Python のデッキ> <TS のデッキ> --out /tmp/compare
-# 片方で組んだデッキを、もう片方で plan する（更新は次の手順）
-bun packages/cli/src/slides.ts plan <Python のデッキ> fixtures/parity/deck.json "${B[@]}"
-(cd <作業場所>/build && DESK_CONFIG= python3 -I $S/build_slides.py plan <TS のデッキ>)
+# Templates
+bun packages/cli/src/slides.ts template navy --from-base --folder <folder> "${B[@]}"
+(cd <workspace> && DESK_CONFIG= python3 -I $S/template.py navy --from-base)
+# Build the specimen. For Python, copy fixtures/parity into build/ first.
+bun packages/cli/src/slides.ts new <TS-template> <folder> 20261203_parity-ts fixtures/parity/deck.json "${B[@]}"
+(cd <workspace>/build && DESK_CONFIG= python3 -I $S/build_slides.py new <folder> 20261203_parity-py --theme navy)
+# Compare presentations.get and Google images.
+bun tools/live_compare.ts <Python-deck> <TS-deck> --out /tmp/compare
+# Plan each deck using the other implementation.
+bun packages/cli/src/slides.ts plan <Python-deck> fixtures/parity/deck.json "${B[@]}"
+(cd <workspace>/build && DESK_CONFIG= python3 -I $S/build_slides.py plan <TS-deck>)
 ```
 
-`tools/live_compare.ts` は、ID の定義と参照（リストのキーも含む）、最上位の presentationId・revisionId・title、画像の一時 URL をそろえてから値で比べ、画像は画素で比べる。要素のアクセシビリティ用タイトル・本文・ノート・外部リンクはそのまま比べる。`packages/slides-google/test/google.test.ts` の見本のハッシュは、Python の `pages_of` を同じ作業場所で呼んで出した（`B.new_run = lambda: "r0"` のあと `B.deck_context`・`B.load_make`・`B.phrase_prefetch`・`B.Deck`・`B.resolved`・`B.pages_of`。`tools/export_google.py` と同じ流れ）。2026-12-03 から、このハッシュは TS の出力から書いた `fixtures/slides/parity.json` にある。
+`tools/live_compare.ts` normalizes ID definitions and references (including list keys), top-level presentationId, revisionId and title, and temporary image URLs. It compares values and individual pixels, preserving accessibility titles, body text, notes and external links. The specimen hashes in `packages/slides-google/test/google.test.ts` came from Python in the same workspace. As in `tools/export_google.py`, set `B.new_run = lambda: "r0"`, then call `B.deck_context`, `B.load_make`, `B.phrase_prefetch`, `B.Deck`, `B.resolved` and `B.pages_of`. Since 2026-12-03, `fixtures/slides/parity.json` stores hashes from TypeScript.
 
-#### Python で組んだデッキを TS で更新する
+#### Update the Python deck with TypeScript
 
-直前に作った Python のテスト用デッキを使う。他の編集者が触っていない状態で、リポジトリのルートから実行する。`B` と絶対パスの `S` は上の値を使う。共有の `fixtures/parity/` は変えず、一時フォルダの p6 の見出しと p5 のノートだけを編集する。
+Run from the repository root with exclusive access to the Python test deck, using `B` and the absolute `S` from above. Edit only the page 6 title and page 5 notes in a temporary copy of `fixtures/parity/`.
 
 ```sh
-PY_DECK="<Python のテスト用デッキの ID>"
-PY_BUILD="<Python のテスト用 build フォルダの絶対パス>"
+PY_DECK="<Python test deck ID>"
+PY_BUILD="<absolute path to the Python test build folder>"
 CHECK=$(mktemp -d /tmp/kumu-parity-update.XXXXXX)
 cp -R fixtures/parity/. "$CHECK/"
 
@@ -109,8 +109,8 @@ bun --eval '
   import { readFileSync, writeFileSync } from "node:fs";
   import { join } from "node:path";
   for (const [file, edit] of [
-    ["cards.json", p => { p.title += "（更新）"; }],
-    ["markup.json", p => { p.speakerNotes = "ノートだけを書き換えた。"; }],
+    ["cards.json", p => { p.title += " (updated)"; }],
+    ["markup.json", p => { p.speakerNotes = "Changed notes only."; }],
   ]) {
     const path = join(process.argv[1], file), p = JSON.parse(readFileSync(path, "utf8"));
     edit(p); writeFileSync(path, JSON.stringify(p));
@@ -130,82 +130,82 @@ bun --eval '
   for (let i = 0; i < 17; i++) {
     if (i === 5) assert.notEqual(a.slides[i].id, b.slides[i].id);
     else assert.equal(a.slides[i].id, b.slides[i].id);
-    if (i === 4) assert.equal(b.slides[i].notes, "ノートだけを書き換えた。");
+    if (i === 4) assert.equal(b.slides[i].notes, "Changed notes only.");
     else assert.equal(a.slides[i].notes, b.slides[i].notes);
   }
   assert.ok(a.stamp); assert.equal(a.stamp, a.revision);
   assert.ok(b.stamp); assert.equal(b.stamp, b.revision); assert.notEqual(a.stamp, b.stamp);
-  console.log("p6 だけ再作成、p5 だけノート更新、残りの ID・ノート保持、目印更新: OK");
+  console.log("Rebuilt p6, updated p5 notes, preserved other IDs and notes, updated stamp");
 ' "$CHECK"
 
-# Python のテスト用ソースにも同じ編集を反映し、更新済みデッキを Python から見る。
+# Apply the same edits to the Python test source and inspect the updated deck.
 cp "$CHECK/cards.json" "$CHECK/markup.json" "$PY_BUILD/"
 (cd "$PY_BUILD" && DESK_CONFIG= python3 -I "$S/build_slides.py" plan "$PY_DECK")
 ```
 
-最後の Python の `plan` は作り直すページなしになる。TS の更新結果は `rebuilt: [6]`・`notes_rewritten: [5]`。更新後の目印は保持する値ではなく、その時点の Drive リビジョンと一致する新しい値になる。前後の記録と編集したソースは `$CHECK` に残る。確認後、デッキとテンプレートはテスト用フォルダからゴミ箱に移す。
+Python's final `plan` returned no rebuilds. TypeScript returned `rebuilt: [6]` and `notes_rewritten: [5]`. The new stamp matched the current Drive revision. `$CHECK` retained snapshots and edited sources. Trash the test deck and template after checking.
 
-### ブラウザー（手で）
+### Manual browser checks
 
 ```sh
 bun packages/cli/src/slides.ts html fixtures/parity/deck.json --out /tmp/view "${B[@]}"   # file:///tmp/view/index.html
-bun packages/cli/src/slides.ts live /tmp/parity/deck.json --port 8765 "${B[@]}"           # 写した見本を直して確かめる（ビューアーはスライドショーで開く）
+bun packages/cli/src/slides.ts live /tmp/parity/deck.json --port 8765 "${B[@]}"  # Edit a copy in the open slideshow.
 ```
 
-書体の欠落は、隔離した `KUMU_HOME` の `cache/fonts` に書体を写して 1 つを壊したファイルに替え、`html` を書き直して見た。
+To simulate a missing font, copy fonts into an isolated `KUMU_HOME` under `cache/fonts`, replace one with a corrupt file and regenerate the HTML.
 
-## 結果
+## Results
 
-### Python と TS
+### Python and TypeScript
 
-| 確かめたこと | 結果 |
+| Check | Result |
 |---|---|
-| 組む要求（Google を呼ばない） | 見本の 4,892 件が値で同じ |
-| `template navy --from-base` | 形が同じ（ページ 6 枚）、画像の差 0、Drive の名前・説明・プロパティ・目印も同じ |
-| `new` で見本を組む | 17 ページの画像の差がすべて 0。形は p3 のページの ID だけが違った（下の「直したこと」1） |
-| Python が組んだデッキを TS で `plan` | 直したあとは作り直すページなし（17 ページを残す） |
-| Python が組んだデッキを TS で `build`（p6 の見出しと p5 のノートを変える） | p6 だけを作り直し、p5 はノートだけを書き換え、ほかの 15 ページの ID とノートは同じ。目印は次のリビジョンへ進んだ |
-| TS が更新したデッキを Python で `plan` | 作り直すページなし |
-| テーマの値を 1 つ（GA）替えて `build` | 両方とも、マスターの GA を書き、GA を使う p7 だけを作り直した（358 件）。そのあとの形の差は Google が付けるノートの ID の番号だけ、画像の差は 0 |
-| 未解決のコメントで止まる | 同じ文で止まる |
-| `new` が batchUpdate で失敗する | 両方とも複製をゴミ箱に移し、仮のファイルを消し、同じ要求の番号（`requests[42].createImage`）のエラーを出す |
+| Build requests without Google | All 4,892 values matched |
+| `template navy --from-base` | Six identical pages, zero pixel difference, matching Drive name, description, properties and stamp |
+| `new` | Zero pixel difference on all 17 pages. Only the page 3 ID differed (fix 1 below). |
+| TypeScript `plan` on the Python deck | All 17 pages retained after the fix |
+| TypeScript `build` with changed page 6 title and page 5 notes | Only page 6 rebuilt and page 5 notes rewritten. All other IDs and notes retained. Stamp advanced. |
+| Python `plan` after the TypeScript update | No rebuilds |
+| `build` after one theme change (GA) | Both updated GA in the master and rebuilt only page 7 (358 requests). Only Google-assigned notes ID numbers differed. Zero pixel difference. |
+| Unresolved comments | Both stopped with the same message |
+| Failed `new` batch update | Both trashed the copy, deleted temporary files and identified `requests[42].createImage` |
 
-### Google の動き
+### Google behavior
 
-- Drive のリビジョン（`revisions` の最後の ID）は、API の batchUpdate のすぐあとに進んだ。`guard` が画面での修正と取り違えずに使える。
-- コメントの追加と削除では、`build` の目印と比べるリビジョンは進まない（コメントを消すと、また組める）。
-- 失敗した batchUpdate は 1 件も入らない。既存のデッキへの `build` が失敗しても、ページの ID・ノート・目印は変わらなかった。
-- 共同編集のあとで古いリビジョンを条件に送ると、400 `INVALID_ARGUMENT`「The required revision ID '…' does not match the latest revision.」が返る。
+- The last Drive `revisions` ID advanced immediately after an API batch update. `guard` correctly recognized the build.
+- Adding or deleting comments left the stamped revision unchanged. Removing comments allowed rebuilding.
+- Failed batch updates applied no changes. Failed `build` on an existing deck preserved page IDs, notes and stamps.
+- Sending a stale revision after a concurrent edit returned 400 `INVALID_ARGUMENT` with “The required revision ID '...' does not match the latest revision.”
 
-### ブラウザー
+### Browser
 
-| 確かめたこと | 結果 |
+| Check | Result |
 |---|---|
-| `file://` で `index.html` を開く | 17 ページを描き、埋め込んだ書体（Noto Sans JP・Cascadia Mono の 400・700）を読む。コンソールにエラーなし |
-| ページ送り | ←→・Home・End で動き、端で止まる。URL の `#p8` で開く・移るとそのページ |
-| ノート | N で出し入れ、ページごとの中身（ないページは「（ノートなし）」） |
-| 全画面 | F で入り、もう一度 F で出る |
-| 書体の欠落 | 読めない書体を使うページ（p8 の等幅）だけに「書体がない: Cascadia Mono:400」と出る。使わないページには出ない |
-| 厳しい CSP | 外の画像、インラインの script と style を足すと、どれも CSP が止める |
-| `live` | JSON を直すと開いているページが読み直され、同じページに新しい中身が出る。壊れた JSON は 500 でエラーの文を出し、直すと戻る |
+| Open `index.html` via `file://` | Rendered 17 pages and loaded embedded Noto Sans JP and Cascadia Mono at 400 and 700 without console errors |
+| Navigation | Left, Right, Home and End stopped at the edges. Opening or changing the URL to `#p8` selected page 8. |
+| Notes | N toggled page-specific notes with an empty state |
+| Full screen | F toggled full screen |
+| Missing font | Only pages using the unreadable font (page 8, monospace) reported missing Cascadia Mono 400 |
+| Strict CSP | Blocked external images, inline scripts and styles |
+| `live` | Editing JSON refreshed the current page in place. Invalid JSON returned HTTP 500 with a message. Fixing it restored the view. |
 
-## 直したこと
+## Fixes from this run
 
-1. **箇条書きの字下げのハッシュ**（`packages/slides-google/src/google/pyjson.ts`）。Python の字下げは `pt(size * 1.3)`・`pt(size / 2)` で必ず float になり、14pt の箇条書き（`7.0`）を JS の数は `7` と書いていた。そのページのハッシュが Python と違い、Python が組んだデッキを TS で組むと、変えていないページを作り直していた。`indentStart`・`indentFirstLine` の `magnitude` を float として書く。`fixtures/` の出力は変わらない（見本に 2 で割り切れる大きさの箇条書きがなかった）。**直す前の TS で組んだデッキは、該当するページを次の `build` で一度だけ作り直す。**
-2. **API のエラーの出し方**（`packages/cli/src/slides.ts`）。Google が返したエラーを Bun のスタックトレースつきで出していた。Python と同じく、状態コード・URL・本文だけを出す。
+1. **Bullet indent hashes** (`packages/slides-google/src/google/pyjson.ts`). Python kept `pt(size * 1.3)` and `pt(size / 2)` as floats. JavaScript serialized the latter as `7` for 14 pt bullets, while Python wrote `7.0`. That changed the hash and rebuilt unchanged Python pages. Serializing `indentStart` and `indentFirstLine` magnitudes as floats fixed it. No fixtures used an even bullet size. **Decks built by TypeScript before this fix rebuilt affected pages once on the next build.**
+2. **API errors** (`packages/cli/src/slides.ts`). Reporting just status, URL and response body removed the Bun stack trace and matched Python.
 
-## 残る差と、確かめていないこと
+## Limits of the evidence
 
-- 上記の実環境の記録のあと、構造比較が本文中の ID らしい文字列や要素のタイトルまで消していた問題を修正した。修正はオフラインの回帰テストで確認し、Google 上のデッキの比較は再実行していない。画像の比較方法は変えていない。
-- Python と TS を Google で比べたテーマは navy だけ。white・blue は `fixtures/python/` の値での一致だけ（手元と Google の比較は white・blue も見た。[compare.md](compare.md)）。
-- 手元の SVG と Google の画像の差は、この確認では測っていない。#5 の compare で測った（[compare.md](compare.md)）。詰めるのは #6。
-- `build` は deck.json のテーマの名前の切り替えを受け付けず、`new` で作り直すよう案内する（Python と同じ）。
-- テーマのファイルがないデッキ（ほかの人のテーマ）は、#11 から Python と同じくデッキが持つ値で組み、マスターは書き換えない。疑似 API のテスト（`compat.test.ts`）だけで確かめた。
-- 「組み終えたあと、目印を書く前の共同編集」で止まる場面（`組んでいる間に共同編集されたため…`）は、疑似 API のテストだけで確かめた。
-- 画面での修正は API の batchUpdate で代用した。人がブラウザーで直したときの Drive のリビジョンの進み方は見ていない。
+- After the run we fixed structural comparisons that erased ID-like text and element titles. Only offline regression tests covered the fix. Image comparison was unchanged.
+- Python and TypeScript were compared on Google only with navy. White and blue matched `fixtures/python/` values and were included in [local vs Google comparisons](compare.md).
+- This run did not measure local SVG vs Google. See [#5](compare.md) for measurement and #6 for tuning.
+- Like Python, `build` rejected theme name changes in deck.json and directed users to `new`.
+- For third-party themes with no local file, #11 matched Python defaults and left the master alone. Only mock API tests (`compat.test.ts`) covered this.
+- Only mock tests covered concurrent edits between completing the build and writing the stamp.
+- API batch updates simulated manual edits. Drive revision timing for human edits in a browser was unverified.
 
-## カードの帯の追加確認（2026-12-04）
+## Additional card edge check (2026-12-04)
 
-My Drive に保存済み参照デッキの複製を作り、既存 20 ページを保持して `card_edges.json` を 21 ページ目に追加した（116 要求）。左・上の帯、帯の色、番号つき、濃い地、項目の間隔指定を目視と構造で確認した。帯とカードの位置・大きさに構造差はなく、残る構造差は Google のページ番号 placeholder。small・medium・large の全ページの参照を再取得したが、既存 20 ページの画像は変わらなかった。新しいページの画素差は順に 3.53%・1.23%・0.17%。
+On a copy of the My Drive reference deck we retained 20 pages and added `card_edges.json` as page 21 (116 requests). Visual and structural checks covered left and top bars, color, numbers, dark backgrounds and item spacing. Card and bar positions and sizes matched. Only Google's page-number placeholder differed. Refreshing small, medium and large references left all 20 previous pages unchanged. New page pixel differences were 3.53%, 1.23% and 0.17% respectively.
 
-白紙テンプレートからの全ページ再作成は外部画像の転送でタイムアウトし、失敗した複製は CLI がゴミ箱へ移した。上の確認では既存参照デッキの複製への差分更新を使った。
+A full rebuild from a blank template timed out during external image transfer. The CLI trashed the failed copy. The results above came from updating a copy of the existing reference deck.

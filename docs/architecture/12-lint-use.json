@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "点検",
- "title": "直す場所と直し方を添えて返る誤り",
- "lead": "JSON の誤りは組む前に止め、崩れは lint の diagnostics に出る",
+ "kicker": "Validation",
+ "title": "Errors point to the source and suggest a fix",
+ "lead": "Invalid JSON stops compilation. Lint reports layout problems in diagnostics.",
  "body": [
   {
    "type": "row",
@@ -13,13 +13,13 @@
      "items": [
       {
        "type": "text",
-       "text": "**知らないキーは、近い名前を添えて止める**",
+       "text": "**Unknown keys come with a suggestion**",
        "fontSize": 12
       },
       {
        "type": "code",
        "fontSize": 10,
-       "code": "02-flow.json.body[0].items[0]（card）:\n知らないキー txt（近いもの: text。\n書けるもの: type・title・text・items・…）"
+       "code": "02-flow.json.body[0].items[0] (card)\nUnknown key txt. Did you mean text?\nAllowed keys include type, title, text, items."
       }
      ]
     },
@@ -28,13 +28,13 @@
      "items": [
       {
        "type": "text",
-       "text": "**lint は規則・場所・直し方を JSON で出す**",
+       "text": "**Lint reports the rule, location and fix in JSON**",
        "fontSize": 12
       },
       {
        "type": "code",
        "fontSize": 10,
-       "code": "{\"rule\": \"head-period\",\n \"severity\": \"error\",\n \"message\": \"見出しに句点がある「…」。句点を消す\",\n \"where\": \"02-flow.json.title\"}"
+       "code": "{\"rule\": \"head-period\",\n \"severity\": \"error\",\n \"message\": \"Remove the period at the end of the heading.\",\n \"where\": \"02-flow.json.title\"}"
       }
      ]
     }
@@ -46,27 +46,27 @@
     {
      "type": "stat",
      "value": "json",
-     "caption": "書いた文と組み方",
-     "subtitle": "見出しの句点、出典、表記",
+     "caption": "Source and composition",
+     "subtitle": "Heading punctuation, sources, wording",
      "backgroundColor": "PANEL"
     },
     {
      "type": "stat",
      "value": "layout",
-     "caption": "決めた行と位置",
-     "subtitle": "はみ出し、重なり、コントラスト",
+     "caption": "Resolved lines and positions",
+     "subtitle": "Overflow, overlap and contrast",
      "backgroundColor": "PANEL"
     },
     {
      "type": "stat",
      "value": "google",
-     "caption": "保存したデッキ",
-     "subtitle": "画面で直した文字とページ",
+     "caption": "Saved presentation",
+     "subtitle": "Manual changes to text and pages",
      "backgroundColor": "PANEL"
     }
    ]
   }
  ],
- "citation": "[スキル kumu-slides の lint の規則](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)",
- "speakerNotes": "error が 1 つでもあれば終了コードは 1。where がそのまま直す場所になるので、エージェントも読んで直せる。"
+ "citation": "Source: [Lint rules](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/lint.md)",
+ "speakerNotes": "Any error gives exit code 1. The where field points to the source so an agent can fix the issue. Diagnostic examples here are translated."
 }

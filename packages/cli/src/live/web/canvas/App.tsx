@@ -1,10 +1,11 @@
 // Canvas の live の画面。箱をクリックで選び、チャット欄の指示を Agent へ送る。
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { FeedbackStatus, IconButton, PromptBox } from "@kumu/ui";
+import { FeedbackStatus, IconButton, PromptBox, tr } from "@kumu/ui";
 import type { CanvasInput } from "@kumu/render/viewer";
 import type { CanvasState } from "../../server/canvas.ts";
 import { call, useApi } from "../api.ts";
+import { LanguagePicker } from "../settings.tsx";
 import { Chat, CHAT_ICON } from "../Chat.tsx";
 import { CanvasView } from "../viewer.tsx";
 
@@ -55,29 +56,30 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
     } catch (e) { setFailure((e as Error).message); }
     finally { setSending(false); }
   }
-  const collapse = <IconButton d="M6 9l6 6 6-6" label="チャットを折りたたむ" onClick={() => setCollapsed(true)} />;
+  const collapse = <IconButton d="M6 9l6 6 6-6" label={tr("Collapse chat", "チャットを折りたたむ")} onClick={() => setCollapsed(true)} />;
   const status = state?.feedback.find((f) => f.id === sent)?.status;
   const chips = selected.length > 0 && (
     <div class="live-chips">
-      {selected.map((id) => <button key={id} type="button" class="live-chip" aria-label={`${id} の選択を外す`} onClick={() => setSelected((s) => s.filter((x) => x !== id))}>{id} ×</button>)}
+      {selected.map((id) => <button key={id} type="button" class="live-chip" aria-label={tr(`Deselect ${id}`, `${id} の選択を外す`)} onClick={() => setSelected((s) => s.filter((x) => x !== id))}>{id} ×</button>)}
     </div>
   );
   return (
     <div class="live-canvas kumu-light">
       <CanvasView input={input} onDrawn={mark} />
       {home}
+      <LanguagePicker />
       {error && <pre class="live-canvas-error" role="alert">{error}</pre>}
-      {collapsed && <IconButton class="live-open-chat" d={CHAT_ICON} size={22} label="チャットを開く" onClick={() => setCollapsed(false)} />}
+      {collapsed && <IconButton class="live-open-chat" d={CHAT_ICON} size={22} label={tr("Open chat", "チャットを開く")} onClick={() => setCollapsed(false)} />}
       {feedback ? (
         <aside class="live-chat" hidden={collapsed}>
-          <header class="live-chat-heading"><strong>Agent への指示</strong>{collapse}</header>
+          <header class="live-chat-heading"><strong>{tr("Instructions for the agent", "Agent への指示")}</strong>{collapse}</header>
           <div class="live-conversation">
-            {failure || status ? <FeedbackStatus status={status} error={failure} /> : "箱をクリックすると指示の対象を選べます。"}
+            {failure || status ? <FeedbackStatus status={status} error={failure} /> : tr("Click boxes to select them for your request.", "箱をクリックすると指示の対象を選べます。")}
           </div>
-          <PromptBox value={draft} onInput={setDraft} onSend={() => void send()} sending={sending} placeholder="Agent への指示を入力">{chips}</PromptBox>
+          <PromptBox value={draft} onInput={setDraft} onSend={() => void send()} sending={sending} placeholder={tr("Enter instructions for the agent", "Agent への指示を入力")}>{chips}</PromptBox>
         </aside>
       ) : (
-        <Chat visible={!collapsed} action={collapse} label={selected.length ? "選択した箱" : "Canvas"} target={{ ids: selected, revision: input.revision }}>{chips}</Chat>
+        <Chat visible={!collapsed} action={collapse} label={selected.length ? tr("the selected boxes", "選択した箱") : "Canvas"} target={{ ids: selected, revision: input.revision }}>{chips}</Chat>
       )}
     </div>
   );

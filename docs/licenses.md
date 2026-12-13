@@ -1,147 +1,147 @@
-# 同梱した依存の許諾（#38）
+# Bundled dependency licenses (#38)
 
-npm の tarball・単体バイナリ・wheel に入れた依存の許諾の表示と、LGPL・MPL の義務の満たし方。配る物の `THIRD_PARTY_LICENSES.md` は `tools/licenses.ts` が組む。npm の依存の許諾のファイルに、`tools/licenses/<名前>-<版>.txt` の補いを足したものである。法的な助言ではなく、確かめた事実と決めたことの記録である。
+This document records how we handle license notices, LGPL relinking and MPL source distribution for npm tarballs, standalone executables and wheels. It records project decisions and observations, without offering legal advice. `tools/licenses.ts` builds `THIRD_PARTY_LICENSES.md` from npm dependency licenses and supplemental files in `tools/licenses/<name>-<version>.txt`.
 
-## 補いのファイル
+## Supplemental files
 
-| ファイル | 中身 | 作り方 |
+| File | Contents | Origin |
 |---|---|---|
-| `resvg-wasm-2.6.2.txt` | MPL-2.0 の本文と、wasm に入っている Rust のクレート 107 個（ソースの著作権の行を含む）・Rust の標準ライブラリ | `gen_notices.ts` |
-| `webp-1.5.0.txt` | libwebp と Emscripten 2.0.34 の実行時の部品（musl・libc++・libc++abi・compiler-rt）のソースにある著作権の行と本文 | `gen_notices.ts` |
-| `gcc-13.1.0-ubuntu.txt` | Bun の GNU Linux sysroot に入る Ubuntu GCC パッケージの copyright 原文（両 CPU で同一） | 下の「GCC ランタイム」 |
-| `bun-1.4.5.txt` | Bun の LICENSE.md と、その表に抜けている部品、各部品のソースにある著作権の行と本文 | `gen_notices.ts` |
-| `budoux-0.9.3.txt` | npm に入っていない LICENSE | 手で置いた |
-| `saxes-6.0.0.txt` | npm に入っていない LICENSE | 上流の v6.0.0 タグから取得 |
-| `resvg-wasm-2.6.2.Cargo.lock` | resvg-js v2.6.2 を組んだときの依存の版（組み直したもの） | 下の「resvg-wasm」 |
-| `sources.json` | 対応するソースの写しの中身 | `gen_notices.ts` |
+| `resvg-wasm-2.6.2.txt` | MPL-2.0 text, 107 Rust crates in wasm including source copyright lines, Rust standard library | `gen_notices.ts` |
+| `webp-1.5.0.txt` | Source notices for libwebp and the Emscripten 2.0.34 runtime (musl, libc++, libc++abi, compiler-rt) | `gen_notices.ts` |
+| `gcc-13.1.0-ubuntu.txt` | Ubuntu GCC package copyright from Bun's GNU/Linux sysroot, identical on both CPUs | See GCC runtime below |
+| `bun-1.4.5.txt` | Bun LICENSE.md, components missing from its table, source copyright and license texts | `gen_notices.ts` |
+| `budoux-0.9.3.txt` | LICENSE missing from npm | Added manually |
+| `saxes-6.0.0.txt` | LICENSE missing from npm | Upstream v6.0.0 tag |
+| `resvg-wasm-2.6.2.Cargo.lock` | Reconstructed dependency versions for resvg-js v2.6.2 | See resvg-wasm below |
+| `sources.json` | Corresponding source archive manifest | `gen_notices.ts` |
 
-補いのファイルの先頭にある `SPDX-License-Expression[ <target>]: <式>` は、その依存が持ち込む許諾全部の式である。`licenses.ts` は、これを package.json の `license` より優先して使う。
+Each supplemental file starts with `SPDX-License-Expression[ <target>]: <expression>` for all licenses the dependency brings in. `licenses.ts` prefers this field over `package.json`'s `license`.
 
-`@resvg/resvg-wasm`・`@jsquash/webp` を上げるときは、先に `gen_notices.ts` の `RESVG`・`WEBP` の版、ソースの commit・toolchain と resvg の lock を調べ直して更新する。インストール済みの版と固定情報が違えば生成を止め、補いのファイルがない版は packaging でも止める。その後、または Bun を上げたときに、`GITHUB_TOKEN=$(gh auth token) bun tools/gen_notices.ts` を回す（GitHub と crates のプロキシへのネットワーク、cargo が要る。数分かかる）。差分を読んでから入れる。Bun の `scripts/build/deps` に、`C_SPDX` の表にない依存が増えていれば止まる。その依存の許諾を読んで表に足す。原文のないクレートでも止まる。crate とリポジトリのどちらにも原文がなく、Cargo.toml の許諾が 1 つだけなら、SPDX の本文で補う（著作権者を推測して補うことはしない。safer-bytes・selectors がこれに当たる）。
+When upgrading `@resvg/resvg-wasm` or `@jsquash/webp`, review and update the `RESVG` and `WEBP` versions in `gen_notices.ts`, source commits, toolchains and the resvg lockfile. Generation rejects installed versions that differ from the pins. Packaging rejects versions without supplemental files. After these updates or a Bun upgrade, run `GITHUB_TOKEN=$(gh auth token) bun tools/gen_notices.ts` with cargo and access to GitHub and crate proxies. Allow several minutes. Review and commit the diff. New dependencies in Bun's `scripts/build/deps` require license review and an entry in `C_SPDX`. Generation also stops for crates missing license text. If neither the crate nor its repository contains the text and Cargo.toml specifies a single license, use SPDX's text and leave unknown copyright holders unspecified (safer-bytes and selectors).
 
-`bun-<版>-ports.json` は、上流 LICENSE.md の全 GitHub・npm 参照と、許諾原文を取得する commit・npm の版の棚卸しである。明示された commit・版を優先し、指定がないものは Bun のタグの日時以前の commit・npm の版に固定する。移植元の実装の版を証明するものではなく、ソース内の個別表示と併せて著作権・許諾原文を保存する。
+`bun-<version>-ports.json` lists every GitHub and npm reference in upstream LICENSE.md and pins each original license to a commit or npm version. Explicit revisions take precedence. Otherwise use the latest revision before the Bun tag timestamp. This preserves original notices alongside per-file attributions without establishing the exact revision used for each port.
 
 ### resvg-wasm
 
-- resvg-js の `v2.6.2` のタグには Cargo.lock がない（git には yarn.lock しかない）。だから、wasm の文字列から推さずに依存を解き直した。タグの時刻（2024-03-26T13:32:20Z）より前に出た版のうち、同じ互換の範囲で最も新しいものに `cargo update --precise` で固定した。今は yank されている版（futures 0.3.30・rgb 0.8.37 など）は、lock を直に書き換えた。
-- `Cargo.toml` の `woff2` はブランチを指しているので、wasm に残るパス（`git/checkouts/woff2-rs-…/88cce4c`）の commit に固定した。resvg は `zimond/resvg` の `3495d870` である。
-- 突き合わせ：wasm にはパニックのメッセージのため、`registry/src/index.crates.io-…/<クレート>-<版>/` のパスが 38 個残っている。そのすべてが、組み直した lock の `cargo tree -p resvg-js --target wasm32-unknown-unknown -e normal,no-proc-macro` に同じ版である。`gen_notices.ts` は毎回これを確かめ、ずれたら止まる。wasm の producers の節には `rustc 1.76.0-nightly (d86d65bbc 2023-12-10)` と `wasm-bindgen 0.2.92` がある。これはタグの `rust-toolchain`（`nightly-2023-12-11`）とも合う。
-- 表示には、wasm に残らないクレート（パニックしないもの）も含めて、依存のグラフ全部を載せる。proc-macro とビルドの時だけのものは除く。
+- The resvg-js `v2.6.2` tag contains only yarn.lock. We reconstructed Cargo.lock by resolving dependencies independently of wasm strings and pinning the newest compatible release before 2024-03-26T13:32:20Z with `cargo update --precise`. We edited the lock directly for subsequently yanked versions including futures 0.3.30 and rgb 0.8.37.
+- `woff2` in Cargo.toml refers to a branch. We pinned it to the commit in the wasm path `git/checkouts/woff2-rs-…/88cce4c`. The resvg source is `zimond/resvg` at `3495d870`.
+- All 38 paths of the form `registry/src/index.crates.io-…/<crate>-<version>/` in wasm panic messages matched `cargo tree -p resvg-js --target wasm32-unknown-unknown -e normal,no-proc-macro` with the reconstructed lock. `gen_notices.ts` repeats this check and rejects mismatches. The wasm producers section records `rustc 1.76.0-nightly (d86d65bbc 2023-12-10)` and `wasm-bindgen 0.2.92`, consistent with `rust-toolchain` at `nightly-2023-12-11`.
+- Notices cover the entire runtime graph, including crates without panic strings. They exclude procedural macros and build-only dependencies.
 
 ### @jsquash/webp
 
-`codec/LICENSE.codec.md`（libwebp の BSD-3-Clause）は npm に入っていて、もう拾えていた。足したのは、wasm と JS の glue に入る Emscripten の実行時の部品である。版は jSquash の `packages/webp/codec/Makefile`（libwebp `d2e245ea`）と `tools/build-cpp.sh` の既定値（emsdk 2.0.34）から取った。
+npm already included libwebp's BSD-3-Clause text in `codec/LICENSE.codec.md`. The supplement adds Emscripten runtime components in the wasm and JavaScript glue. Versions come from jSquash's `packages/webp/codec/Makefile` (libwebp `d2e245ea`) and `tools/build-cpp.sh` default (emsdk 2.0.34).
 
 ### Bun 1.4.5
 
-Bun の LICENSE.md は、ライブラリの表と JavaScriptCore の節だけで、原文を含まない。表にない部品もある。`gen_notices.ts` は、`bun-v1.4.5` のタグの `scripts/build/deps/*.ts` から依存と commit を読み、3 つの target に入るものの原文を集める。依存の記述だけでなく、リンクの flags と CI の sysroot が持ち込む静的ランタイムも数える。
+Bun's LICENSE.md contains a library table and a JavaScriptCore section but lacks full texts and some components. `gen_notices.ts` reads dependency commits from `scripts/build/deps/*.ts` at `bun-v1.4.5`, collects texts for all three targets and includes static runtimes introduced by linker flags and the CI sysroot.
 
-- C・C++ の依存：boringssl、brotli、c-ares、hdrhistogram（表にない）、highway、libarchive、libdeflate、libjpeg-turbo（README.ijg も）、libspng、libwebp、ls-hpack（同梱の xxhash も）、ls-qpack、lsquic、mimalloc、picohttpparser、tinycc、zlib-ng、zstd。libuv は Windows だけなので入れない。
-- WebKit（`d6375c72`）：JavaScriptCore の COPYING.LIB（LGPL-2）、WebCore の LICENSE-APPLE・LGPL-2・LGPL-2.1、WTF の同梱物（LLVM・dragonbox・libc++・simde・simdutf）。
-- Linux だけ：GCC 13.1.0 の libstdc++・libgcc（`GPL-3.0-or-later WITH GCC-exception-3.1`。下の「GCC ランタイム」）、ICU 78.3（WebKit の `icu/source.json`。macOS は OS の libicucore を使う）、SQLite 3.54.1（静的に入れるのは Linux だけ）。
-- Rust：Bun 1.4 は Rust で書かれている。`cargo tree -p bun_runtime --target <triple> -e normal,no-proc-macro` のうち、ワークスペースの外にあるクレート（64 個）を載せる。LICENSE.md の表にないもので、MPL-2.0 の cssparser・selectors・dtoa-short も入っている。標準ライブラリは nightly-2026-09-15 をソースから組んだものである。
-- `--compile` の単体バイナリは Bun の実行ファイルそのものを含む。だから、Bun のビルドの道具（`bun lint`・`bun fmt` の移植元など）の表示も、LICENSE.md のまま載せる。
-- workspace 内と上流の移植元のコード：`src/` と `packages/bun-usockets`・`packages/bun-uws` の許諾ファイル、著作権・許諾コメントも集める。Bun 自身の MIT だけでは、glob の移植元などの著作権表示は満たせない。さらに上流 LICENSE.md の全 GitHub・npm 参照の原文と、`src/node-fallbacks/bun.lock` の推移的な npm 依存の許諾も集める。
+- C and C++ components include boringssl, brotli, c-ares, hdrhistogram (missing from the table), highway, libarchive, libdeflate, libjpeg-turbo (README.ijg), libspng, libwebp, ls-hpack (including xxhash), ls-qpack, lsquic, mimalloc, picohttpparser, tinycc, zlib-ng and zstd. Only Windows uses libuv.
+- WebKit (`d6375c72`) includes JavaScriptCore's COPYING.LIB (LGPL-2), WebCore's LICENSE-APPLE, LGPL-2, LGPL-2.1 and WTF dependencies (LLVM, dragonbox, libc++, simde, simdutf).
+- Linux includes GCC 13.1.0 libstdc++ and libgcc (`GPL-3.0-or-later WITH GCC-exception-3.1`), ICU 78.3 from WebKit's `icu/source.json` and statically linked SQLite 3.54.1. macOS uses the system libicucore.
+- Bun 1.4 uses Rust. `cargo tree -p bun_runtime --target <triple> -e normal,no-proc-macro` identifies 64 external crates absent from LICENSE.md's table, including MPL-2.0 cssparser, selectors and dtoa-short. The standard library comes from nightly-2026-09-15 sources.
+- `--compile` embeds the Bun executable. We retain LICENSE.md notices for build tools including the `bun lint` and `bun fmt` ports.
+- The generator scans license files and source notices in `src/`, `packages/bun-usockets` and `packages/bun-uws`. Ports such as glob have attributions beyond Bun's MIT license. It also collects all GitHub and npm references from upstream LICENSE.md and transitive npm licenses from `src/node-fallbacks/bun.lock`.
 
-### GCC ランタイム
+### GCC runtime
 
-Bun の `scripts/build/flags.ts` は、Linux GNU で `-static-libstdc++`・`-static-libgcc` を渡す。これらは `scripts/build/deps` の表や Cargo のグラフには出ない。`scripts/build/ci-images/spec.ts` の `glibcSysroot.gccDebs` が固定するアーカイブを調べると、両 CPU とも `libstdc++-13-dev`・`libgcc-13-dev` は `13.1.0-8ubuntu1~20.04.2` だった。公式 Linux x64 Bun の ELF の `.comment` にも同じ GCC の版と、静的 libstdc++ のプローブが残っていた。
+For GNU/Linux, Bun's `scripts/build/flags.ts` sets `-static-libstdc++` and `-static-libgcc` outside the dependency tables and Cargo graph. The archives pinned by `glibcSysroot.gccDebs` in `scripts/build/ci-images/spec.ts` contain `libstdc++-13-dev` and `libgcc-13-dev` version `13.1.0-8ubuntu1~20.04.2` for both CPUs. The official Linux x64 Bun ELF also contained the same GCC version in `.comment` and a static libstdc++ probe.
 
-- 取得元：`https://github.com/oven-sh/WebKit/releases/download/gcc-13-focal-debs/gcc-13-focal-<amd64|arm64>.tar.gz`。
-- SHA-256：amd64 は `a2b3b6e10b175bbaaefeb3e9e703ca26a97ed6c1f19ca842d3e0b0c8f941e65b`、arm64 は `be19db90d94c52c6061280bbadcaad9b09db1e9f2e77a12f8c18c5425d2eb056`。両方とも Bun の固定値と一致した。生成時も upstream の値と照合し、変わっていれば点検を求めて止まる。
-- 保存した原文：`gcc-13-base` の `/usr/share/doc/gcc-13-base/copyright`（SHA-256 `8ba50f4dfe8dadecf284eded29df23e05824a417e814b86b113b4c924a795bd5`）。amd64・arm64 で同一だった。GCC 全体の説明も含むが、コンパイラ全体が実行形式に入るという意味ではない。
-- `gen_notices.ts` はこの原文に加え、GCC 13.1.0 の固定 commit `cc035c5d8672f87dc8c2756d9f8367903aa72d93` の GPL・GCC Runtime Library Exception、libgcc・libstdc++ の実装・ヘッダーと demangler の個別表示を集める。
+- The archives come from `https://github.com/oven-sh/WebKit/releases/download/gcc-13-focal-debs/gcc-13-focal-<amd64|arm64>.tar.gz`.
+- SHA-256 matched Bun's pins for amd64 (`a2b3b6e10b175bbaaefeb3e9e703ca26a97ed6c1f19ca842d3e0b0c8f941e65b`) and arm64 (`be19db90d94c52c6061280bbadcaad9b09db1e9f2e77a12f8c18c5425d2eb056`). Generation checks upstream values and stops for review on changes.
+- `gcc-13-base`'s `/usr/share/doc/gcc-13-base/copyright` was identical on both architectures (SHA-256 `8ba50f4dfe8dadecf284eded29df23e05824a417e814b86b113b4c924a795bd5`). The notice covers all of GCC. The executable includes only the linked components.
+- `gen_notices.ts` also collects the GPL, GCC Runtime Library Exception, libgcc and libstdc++ implementation headers and demangler notices from GCC 13.1.0 at `cc035c5d8672f87dc8c2756d9f8367903aa72d93`.
 
-Linux のバイナリと wheel にだけ GCC の式を足す。macOS の C++ ランタイムは OS の共有ライブラリなので、この項は足さない。GCC Runtime Library Exception 3.1 は、対象ランタイムと Independent Modules を組み合わせた実行形式の配布を認める追加許諾であり、kumu 本体の MIT は変えない。GNU の GPL と例外の原文は表示に同梱する。
+Only Linux binaries and wheels include the GCC expression. macOS uses the system C++ library. The project relies on the GCC Runtime Library Exception 3.1 for executables combining the runtime with Independent Modules. kumu's own code remains MIT. Notices include the GNU GPL and the exception in full.
 
-## 配る物ごとの SPDX の式
+## SPDX expressions by artifact
 
-`licenses.ts` が、補いのファイルと npm の `license` を AND でつなぐ。括弧を外して平らにし、同じ項を 1 つにして、`THIRD_PARTY_LICENSES.md` の先頭に書く。
+`licenses.ts` combines supplemental and npm expressions with AND, flattens conjunctions, removes duplicate terms and writes the result at the start of `THIRD_PARTY_LICENSES.md`.
 
-| 配る物 | 式の出どころ | 使うところ |
+| Artifact | Expression | Destination |
 |---|---|---|
-| npm の tarball | `SPDX-License-Expression: …`（kumu の MIT、npm の依存、resvg-wasm と webp の補い） | `dist/npm/package.json` の `license`（`build_npm.ts`） |
-| 単体バイナリ | `SPDX-License-Expression <target>: …`（上に Bun を足したもの。Linux は ICU と SQLite の `blessing` も） | `THIRD_PARTY_LICENSES.md` の先頭 |
-| wheel | 単体バイナリと同じ target の式 | METADATA の `License-Expression`（`build_wheel.py`）。release.yml が `packaging` の `canonicalize_license_expression` で確かめる |
+| npm tarball | `SPDX-License-Expression: …` combining kumu's MIT, npm dependencies and the resvg-wasm and webp supplements | `dist/npm/package.json`'s `license` via `build_npm.ts` |
+| Standalone binary | `SPDX-License-Expression <target>: …` adding Bun and, on Linux, ICU and SQLite's `blessing` | Start of `THIRD_PARTY_LICENSES.md` |
+| Wheel | Same target expression as the binary | METADATA `License-Expression` via `build_wheel.py`, checked in release.yml by `packaging`'s `canonicalize_license_expression` |
 
-2 つから選べるもの（jszip の `MIT OR GPL-3.0-or-later`、zstd の `BSD-3-Clause OR GPL-2.0-only` など）は、選ばずに OR のまま書く。GPL だけの依存はない。
+Preserve OR alternatives, including jszip's `MIT OR GPL-3.0-or-later` and zstd's `BSD-3-Clause OR GPL-2.0-only`. No dependency is GPL-only.
 
-## LGPL：組み直せるようにする
+## Rebuilding LGPL components
 
-単体バイナリは、Bun の実行ファイルに kumu の JS を足したものである。Bun は JavaScriptCore・WebKit（LGPL-2.0-or-later・LGPL-2.1-or-later）と tinycc（LGPL-2.1-or-later）を静的にリンクしている。だから、利用者がこれらを変えて組み直せるようにする。
+A standalone binary embeds kumu JavaScript in Bun. Bun statically links JavaScriptCore and WebKit (LGPL-2.0-or-later, LGPL-2.1-or-later) and tinycc (LGPL-2.1-or-later). Users can rebuild with modified versions.
 
-`bun build --compile` が埋め込む実行環境は、次のとおりだった（2026-12-04、darwin-arm64、Bun 1.4.5）。確かめ方は次のとおり。Bun の実行ファイルの中の JavaScriptCore のエラー文（`Array length must be a positive integer of safe magnitude.`）を書き換え、ad-hoc で署名し直した。
+On 2026-12-04 we tested `bun build --compile` on darwin-arm64 with Bun 1.4.5. We changed the JavaScriptCore message `Array length must be a positive integer of safe magnitude.` in the executable and applied an ad hoc signature.
 
-- 書き換えた `bun` で、同じ OS・CPU 向けに `--compile` する（`--target` なし、または `--target=bun-darwin-arm64`）と、書き換えた `bun` が入る（取りに行かない）。
-- 配布の `bun` に `--compile-executable-path <書き換えた bun>` を渡すと、渡した方が入る。
-- 書き換えた `bun` で `packages/cli/src/slides.ts` を組んだ kumu は、`smoke_bin.sh` を通った。`BUN_BE_BUN=1 ./kumu t.js` では、書き換えた文が出た。
-- 書き換えないとき（配布の `bun`）は、元の文のまま。
+- For native builds with no `--target` or with `--target=bun-darwin-arm64`, the modified Bun embedded itself without downloading another runtime.
+- The distributed Bun embedded the supplied executable with `--compile-executable-path <modified-bun>`.
+- Building `packages/cli/src/slides.ts` with the modified Bun passed `smoke_bin.sh`. `BUN_BE_BUN=1 ./kumu t.js` printed the modified message.
+- The unmodified distribution retained the original message.
 
-release.yml は `--compile-executable-path "$(command -v bun)"` を付け、埋め込む Bun を、その runner で走っている bun に決める。その `bun --revision` と SHA-256 は `bun-runtime-<target>.txt` にして、リリースに付ける。
+`release.yml` pins the embedded runtime to the runner's executable via `--compile-executable-path "$(command -v bun)"`. Release assets include `bun-runtime-<target>.txt` with `bun --revision` and SHA-256.
 
-組み直す手順は `THIRD_PARTY_LICENSES.md` の Bun の節（`gen_notices.ts` が書く）にある。
+`gen_notices.ts` includes these rebuild instructions in the Bun section of `THIRD_PARTY_LICENSES.md`.
 
-1. Bun の CONTRIBUTING.md の前提環境を整え、変えた WebKit で Bun を組む（Bun の LICENSE.md の手順。`sync-webkit-source` の後で変更する）。tinycc も変えるなら、写しを別の絶対パスに展開し、Bun の `patches/tinycc/tcc.h.patch` を `git apply` してから変更する。Bun のルートで `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<tinycc の絶対パス>` を走らせる。`--local-deps` では再取得と自動パッチが省略される。
-2. 同じタグの kumu で、`bun build --compile --compile-executable-path <組んだ bun> packages/cli/src/cli.ts --outfile kumu` を走らせる。
-3. `smoke_bin.sh` で確かめる。
+1. Follow Bun's CONTRIBUTING.md for prerequisites and LICENSE.md for a WebKit build. Modify WebKit after `sync-webkit-source`. For tinycc, unpack the archive at a separate absolute path, use `git apply` on Bun's `patches/tinycc/tcc.h.patch`, then make changes. Run `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<absolute-path>` at the Bun root. Local dependencies skip downloading and automatic patches.
+2. At the matching kumu tag, run `bun build --compile --compile-executable-path <rebuilt-bun> packages/cli/src/cli.ts --outfile kumu`.
+3. Run `smoke_bin.sh`.
 
-2026-12-04 に手順 1 から 3 まで darwin-arm64 で通した。Bun のタグ `bun-v1.4.5`、保存した WebKit `d6375c72` と tinycc `05f0fafa` の写し、LLVM 23.1.7、Bun が指定する Rust nightly-2026-09-15 を使った。WebKit の `ArrayConstructor.h`・`ArrayPrototype.cpp` のエラー文と、tinycc の `tcc_new()` に識別メッセージを加えた。tinycc には先に Bun の `patches/tinycc/tcc.h.patch` を適用した。
+All three steps passed on darwin-arm64 on 2026-12-04 with `bun-v1.4.5`, archived WebKit `d6375c72` and tinycc `05f0fafa`, LLVM 23.1.7 and Rust nightly-2026-09-15. We changed error messages in WebKit's `ArrayConstructor.h` and `ArrayPrototype.cpp` and added a marker in tinycc's `tcc_new()` after applying Bun's patch.
 
-写しを展開して使う場合は、Bun のルートで次のようにビルドする。`BUN_WEBKIT_PATH` が展開した WebKit を選び、`--local-deps` が変更した tinycc を再取得せずに選ぶ。`build-dir` は Bun のリポジトリ内に置く（外に置くと ninja の再構成がルートを見つけられない）。
+For unpacked archives, run the following from the Bun root. `BUN_WEBKIT_PATH` selects WebKit and `--local-deps` preserves local tinycc changes. Keep `build-dir` inside the Bun repository so Ninja can locate the root during reconfiguration.
 
 ```sh
-BUN_WEBKIT_PATH=<WebKit の絶対パス> bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<tinycc の絶対パス>
+BUN_WEBKIT_PATH=<absolute-webkit-path> bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<absolute-tinycc-path>
 ```
 
-できた `build/debug-local/bun-debug` で `new Array(-1)` と `bun:ffi` の `cc()` を実行し、JSC と tinycc の両方の識別メッセージを確認した。その Bun を `--compile-executable-path` で埋め込んだ kumu でも、`BUN_BE_BUN=1` で同じ結果を確認し、`smoke_bin.sh` を通した。これは変更版での再ビルド・埋め込みの検証で、配布用バイナリをこの debug ビルドに置き換えるものではない。
+`new Array(-1)` and `bun:ffi`'s `cc()` in `build/debug-local/bun-debug` produced the JSC and tinycc markers. Embedding that runtime in kumu with `--compile-executable-path` produced both markers under `BUN_BE_BUN=1` and passed `smoke_bin.sh`. The debug runtime served only for verification.
 
-## ファイルごとの著作権の表示（ソースを同梱せずに満たす）
+## Per-file notices
 
-BSD・MIT・zlib などが、実行形式の配布物に求めるのは、著作権の表示と、条件・免責の本文を添えることである。ソースそのものを添える必要はない。最上位の LICENSE・COPYING だけでは、ファイルごとの著作権者が足りないことがある（libarchive の COPYING は「各ファイルの表示に従う」とだけ書く）。そこで `tools/source_notices.ts` を使い、ソースから許諾の原文の塊を集める。集めた塊は条件や著作権者に分解せず、そのまま残す。
+Our BSD, MIT and zlib distribution process includes copyright, conditions and disclaimers without bundling all sources. Top-level LICENSE and COPYING can omit individual authors. For example, libarchive's COPYING refers to per-file notices. `tools/source_notices.ts` preserves source notice blocks intact.
 
-- 集める範囲は、配布物に入りうる部品の**ソース全部**である。コンパイルのグラフからは選ばない（ヘッダー・生成物・ほかの言語を取りこぼすため）。C・C++ の依存は、`scripts/build/deps` の commit のリポジトリ全体を読む。WebKit は JavaScriptCore・WTF・bmalloc、ICU は common・i18n・stubdata を読む。ほかに、Bun の `src/`・`packages/bun-usockets`・`packages/bun-uws`、polyfill の node_modules、Rust のクレート、libwebp と Emscripten の `system/lib`、npm にまとめる JS も読む。
-- 除くのは、配布物に入らない場所だけである：試験（`test_data`・`test-data`・`testdata` を含む）・ベンチマーク・例・文書・`win32`（`NOT_SHIPPED`）。文字コードの試験用バイト列を本文として UTF-8 に変換しないよう、これらは読み込む前に除く。
-- 本文は、許諾・NOTICE・PATENTS のファイル全体、README の License の節、許諾に触れるコメント全体から取る。コメントは拡張子や行数で切らない。コメントの外や未対応の記法の著作権表示も、途中の改行で著作権者を落とさないよう、空行で区切った段落ごと残す。
-- 原文に許諾のキーワードがあることは、集める塊を選ぶためだけに使う。本文の終わりをキーワードから推定しない。例えば zlib の条件は「次の制限に従う」の後に続くが、条件の段落自体に license などの単語があるとは限らない。
-- 部品ごとに `[B12]` のような番号で原文を指す。完全に同じ塊だけを共有し、補いのファイルの末尾に 1 度だけ書く。著作権の表示・条件・免責・句読点・住所・付録は全部残す。文字数による切り詰めや、本文と著作権者の分離はしない。同じ原文の集合を持つ部品は、見出しをまとめる。npm の tarball と wheel の圧縮で残りの繰り返しも小さくなる。
-- npm の tarball の表示も同じように作る（`licenses.ts`。本文の番号は `[N12]`）。例えば pako の各ファイルにある「Jean-loup Gailly and Mark Adler」は、これで初めて入った。
+- Scan **all sources** of components that can ship. A compilation graph can miss headers, generated code or other languages. Scan entire C and C++ repositories at `scripts/build/deps` commits, JavaScriptCore, WTF and bmalloc in WebKit, common, i18n and stubdata in ICU, Bun's `src/`, `packages/bun-usockets`, `packages/bun-uws`, polyfill node_modules, Rust crates, libwebp, Emscripten `system/lib` and bundled npm JavaScript.
+- `NOT_SHIPPED` excludes tests (including `test_data`, `test-data` and `testdata`), benchmarks, examples, documentation and `win32` before reading. This avoids treating encoding test bytes as UTF-8.
+- Collect complete license, NOTICE and PATENTS files, README license sections and full comments mentioning licensing regardless of extension or length. For unsupported syntax or attributions outside comments, preserve blank-line-delimited paragraphs so wrapped author names survive.
+- Keywords identify candidate blocks only. For example, zlib's restrictions can span paragraphs without further license keywords.
+- Reference blocks per component by numbers such as `[B12]`. Store exact duplicates once at the end of the supplement, preserving all copyrights, conditions, disclaimers, punctuation, addresses and appendices. Keep text and holders together without truncation. Group headings for identical sets of blocks. Archive compression handles residual repetition.
+- `licenses.ts` uses the same process for npm with IDs such as `[N12]`. This captures Jean-loup Gailly and Mark Adler in individual pako files.
 
-大きさ（2026-12-04）は次のとおり。ソースのアーカイブは同梱しない。原文の塊を保守的に残すため、周囲の説明やデータ・コードが含まれる場合がある。
+Sizes on 2026-12-04 excluded source archives. Conservatively preserving complete blocks can include surrounding explanations, data or code.
 
-| | 補いのファイル | 配る `THIRD_PARTY_LICENSES.md` |
+| Artifact | Supplements | Distributed `THIRD_PARTY_LICENSES.md` |
 |---|---|---|
-| npm の tarball | resvg-wasm 367 KB、webp 962 KB | 2.35 MB（gzip で 431 KB） |
-| 単体バイナリ・wheel | 上に加えて Bun 9.64 MB | 12.0 MB（gzip で 1.79 MB。wheel は deflate で詰める） |
+| npm tarball | resvg-wasm 367 KB, webp 962 KB | 2.35 MB (431 KB gzipped) |
+| Standalone binary and wheel | Above plus Bun 9.64 MB | 12.0 MB (1.79 MB gzipped, wheel uses deflate) |
 
-本文を切り詰めていた方式より増えるが、原文の完全一致で共有することで、意味を解釈して条件を落とす処理を不要にした。ソースのアーカイブを同梱するより小さく、重複は配布形式の圧縮でも抑える。
+Exact deduplication costs more space than trimming text but avoids interpreting and dropping conditions. Compression further reduces duplication.
 
-ソースを丸ごと同梱する案（native の依存と WebKit だけで、圧縮して約 480 MB）は採らない。LGPL・MPL が求めるソースは、下の写しのリリースで渡す。
+Bundling native dependencies and WebKit sources would add about 480 MB compressed. The release below supplies LGPL and MPL sources separately.
 
-限界：原文を保持する処理と、ソースから原文を集める処理は別である。許諾ファイル・コメント・README の許諾節・著作権表示のどれにも当たらない帰属の文は自動では拾えず、生成物の確認が必要である。また、Bun の WebKit・ICU は prebuilt で、写しのソースはそれを組んだ commit だが、prebuilt と同じバイト列から作ったことまでは確かめていない。
+**Limits.** Preserving text and finding it are separate problems. Review generated output for attributions outside recognized files, comments, README license sections or copyright statements. Bun uses prebuilt WebKit and ICU. We identified their source commits but have not established byte-for-byte provenance.
 
-## 対応するソースの渡し方
+## Corresponding source distribution
 
-LGPL-2.1 の 6(d) は、配る場所から同じように取れることを求める。他人の GitHub を示すだけでは、消えたときに満たせない。だから、同じリポジトリの GitHub Releases に写しを置く。
+For LGPL-2.1 `6(d)` we maintain a copy on this repository's GitHub Releases so access does not depend on upstream repositories remaining available.
 
-- `tools/licenses/sources.json` の `release`（今は `sources-bun-v1.4.5-resvg-v2.6.2`）という名前のリリースに、次のものと SHA256SUMS を置く。Bun 1.4.5 のタグ、oven-sh/WebKit の `d6375c72`（LayoutTests などの試験・ベンチマーク・ウェブサイトは除く）、tinycc の `05f0fafa`、MPL-2.0 の部品（resvg-js v2.6.2、zimond/resvg、woff2-rs、組み直した Cargo.lock、Bun の cssparser・selectors・dtoa-short の .crate）。
-- Bun と resvg-wasm の版が変わらないあいだは、kumu のどの版も同じ写しを指す。版ごとに数百 MB を複製しない。一度置いた写しは書き換えない（sources.yml は、同じ名前のリリースがあると止まる）。
-- 置くのは `.github/workflows/sources.yml`（手で回す。中身は `tools/archive_sources.sh`）。
-- release.yml の `release` のジョブは、`sh tools/archive_sources.sh --check` で、このリリースが公開済みで、ファイルが揃っているかを確かめる。draft や欠けたファイルがあれば下書きのリリースを作らない。publish.yml の npm・PyPI のジョブはリリースから取るので、同じく止まる。
-- kumu 自身のソース・`bun.lock`・`.bun-version` は、同じタグのこのリポジトリにある。
+- The `release` field in `tools/licenses/sources.json` currently names `sources-bun-v1.4.5-resvg-v2.6.2`. It includes SHA256SUMS, Bun 1.4.5, oven-sh/WebKit `d6375c72` (excluding tests, benchmarks and sites such as LayoutTests), tinycc `05f0fafa` and MPL-2.0 components (resvg-js v2.6.2, zimond/resvg, woff2-rs, reconstructed Cargo.lock and Bun's cssparser, selectors and dtoa-short .crate archives).
+- All kumu versions with the same Bun and resvg-wasm versions use one immutable copy. `sources.yml` rejects an existing release name.
+- Run `.github/workflows/sources.yml` manually. It calls `tools/archive_sources.sh`.
+- The `release` job in `release.yml` calls `sh tools/archive_sources.sh --check` to verify publication and completeness. Draft or missing assets block publication of the kumu draft and downstream npm and PyPI jobs in `publish.yml`.
+- The matching tag in this repository contains kumu sources, `bun.lock` and `.bun-version`.
 
-手元（2026-12-04）で `archive_sources.sh` を回したときの大きさは、合わせて約 510 MB だった。内訳は WebKit 389 MB、Bun 97 MB、resvg-js 18 MB、zimond/resvg 8.6 MB、tinycc 1.1 MB で、ほかは 1 MB 未満。GitHub Releases のファイル 1 つの上限（2 GiB）には収まる。
+Running `archive_sources.sh` locally on 2026-12-04 produced about 510 MB total. WebKit accounted for 389 MB, Bun 97 MB, resvg-js 18 MB, zimond/resvg 8.6 MB and tinycc 1.1 MB. Other files were under 1 MB each. All fit the 2 GiB GitHub Releases limit per file.
 
-MPL-2.0 は、実行形式で配るときにソースの取り方を知らせることを求める（3.2(a)）。resvg-wasm と Bun の MPL のクレートは手を加えずに使っている。こちらのコードに MPL はかからない。取り方は表示に書き、写しは上のリリースにも置く。
+For MPL-2.0 section 3.2(a), notices explain how to obtain the archived sources. We use the MPL crates in resvg-wasm and Bun unmodified and keep kumu's own code under MIT.
 
-## 既に配ったもの
+## Previous releases
 
-公開済みの `v0.1.0-rc.2`（GitHub Releases と、publish.yml が出した npm の `d2slides@0.1.0-rc.2`）には、この表示がない。`v0.1.0-rc.1` は下書きのままである。
+The published `v0.1.0-rc.2` (GitHub Releases and npm `d2slides@0.1.0-rc.2` via publish.yml) lacks these notices. `v0.1.0-rc.1` remained a draft.
 
-- npm：Rust のクレートと Emscripten の表示が抜けている。
-- バイナリ：上に加えて、Bun の部品の原文、LGPL の本文、ソースの写しも抜けている。
+- npm omitted Rust crates and Emscripten.
+- Binaries also omitted Bun component texts, LGPL texts and a source copy.
 
-次の版で置き換える。sources.yml で写しを置けば、それは rc.2 のバイナリの写しにもなる（Bun 1.4.5 と resvg-wasm 2.6.2 は同じ）。ただし、rc.2 の THIRD_PARTY_LICENSES.md と npm の `license` は後から書き換えられない。だから次の rc を出し、rc.2 は `npm deprecate` で新しい版へ案内する（権限のある人が行う）。
+The following release supersedes rc.2. The sources.yml archive also covers rc.2 because both used Bun 1.4.5 and resvg-wasm 2.6.2. The published rc.2 THIRD_PARTY_LICENSES.md and npm `license` cannot be edited retroactively. Publish a new candidate and have an authorized maintainer direct users to it with `npm deprecate`.
 
 ### elkjs 0.11.0
 
-Canvas の配置に EPL-2.0 の elkjs を使う。Bun の環境判定、browser bundle の不要な外部 require、JavaScriptCore の globalThis を `patches/elkjs@0.11.0.patch` で補う。Bun はインストール時にこのパッチを適用する。版を上げるときはパッチと `tools/licenses/elkjs-0.11.0.txt` を更新し、Bun・Node の配布物・ブラウザーで検証する。npm には変更した worker と API のソース、パッチを `sources/elkjs/` に同梱する。スライド用 compile の依存には入れない。
+Canvas layout uses EPL-2.0 elkjs. Bun applies `patches/elkjs@0.11.0.patch` at installation for Bun environment detection, an unnecessary external require in the browser bundle and JavaScriptCore globalThis support. On upgrades, update the patch and `tools/licenses/elkjs-0.11.0.txt` and verify Bun, the Node distribution and browsers. npm includes the modified worker, API source and patch under `sources/elkjs/`. The Slides compiler has no elkjs dependency.

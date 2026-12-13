@@ -1,5 +1,6 @@
 // kumu live をファイルなしで呼んだときの入力の選び方。
 import { afterEach, expect, test } from "bun:test";
+import { Hono } from "hono";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,8 +24,8 @@ const doc = { apiVersion: "docs/v1", kind: "document", name: "20261204_x", title
 test("deck・canvas・doc を名前順に、題と件数つきで数える（page・壊れた JSON は数えない）", () => {
   const d = folder({ "deck.json": deck, "canvas.json": canvas, "doc.json": doc, "p1.json": { apiVersion: "slides/v1", kind: "page" }, "bad.json": "{", "null.json": "null", "package.json": {} });
   expect(liveInputs(d)).toEqual([
-    { file: "canvas.json", kind: "canvas", title: "構成図", detail: "1 ノード" },
-    { file: "deck.json", kind: "slides", title: "見直し", detail: "2 ページ" },
+    { file: "canvas.json", kind: "canvas", title: "構成図", detail: 1 },
+    { file: "deck.json", kind: "slides", title: "見直し", detail: 2 },
     { file: "doc.json", kind: "docs", title: "報告", detail: "12 月 4 日" },
   ]);
 });
@@ -40,7 +41,7 @@ test("候補は殻の JSON に逃がして埋め込み、文書のカードも�
     const html = await (await fetch(server.url)).text();
     expect(html).not.toContain("</script><b>");
     const data = JSON.parse(/id="kumu-boot">([^<]*)<\/script>/.exec(html)![1]!);
-    expect(data.pick.candidates[1].disabledReason).toBeUndefined();
+    expect(data.pick.candidates[1].incompatible).toBeUndefined();
     expect(data.pick.candidates[0].title).toBe("</script><b>&");
   } finally { await server.close(); }
 });
@@ -163,6 +164,24 @@ test("新規作成の直前に同名ファイルができても、既存ファ�
   } finally { await server.close(); }
 });
 
+test("モデル一覧の読み込み中も原稿を切り替えられる", async () => {
+  const server = await listen(0);
+  const started = Promise.withResolvers<void>(), finish = Promise.withResolvers<void>();
+  try {
+    const app = new Hono().post("/api/canvas/models", async (c) => {
+      started.resolve();
+      await finish.promise;
+      return c.json({ models: [] });
+    });
+    server.mount("canvas", app, () => false, () => {});
+    const request = fetch(server.url + "api/canvas/models", { method: "POST" });
+    await started.promise;
+    expect(() => server.checkSwitch("canvas")).not.toThrow();
+    finish.resolve();
+    expect((await request).ok).toBe(true);
+  } finally { finish.resolve(); await server.close(); }
+});
+
 test("未完了の指示を持つ Canvas は新規作成でも切り替えず、受信と完了の後で切り替える", async () => {
   const dir = folder({ "canvas.json": validCanvas });
   const { url, stop } = await startLive(dir, "--feedback");
@@ -225,8 +244,8 @@ test("形式に使えないオプションを渡したカードは押せず、�
   try {
     const url = urls()[0]!;
     const page = await pickPage(url);
-    expect(JSON.stringify(page)).toContain("--copyright はこの形式では使えません");
-    expect(page.candidates.map((c) => !c.disabledReason)).toEqual([true, false, true, false]);
+    expect(page.candidates[1]!.incompatible).toEqual(["--copyright"]);
+    expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, false, true, false]);
     expect((await pick(url, page.candidates[1]!.id)).status).toBe(400);
   } finally { await stop(); }
 }, 30_000);
@@ -337,7 +356,7 @@ test("文書だけのフォルダで既存名を避け、選択中に同名フ�
   try {
     const page = await pickPage(url);
     expect(page.candidates.map((c) => c.file)).toEqual(["doc.json", "deck-2.json", "canvas.json"]);
-    expect(page.candidates.map((c) => !c.disabledReason)).toEqual([true, true, false]);
+    expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, true, false]);
     writeFileSync(join(dir, "deck-2.json"), "先に作った原稿");
     const post = (i: number) => pick(url, page.candidates[i]!.id);
     expect((await post(2)).status).toBe(400);

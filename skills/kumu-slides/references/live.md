@@ -12,7 +12,7 @@ Use the same deck, composer, fonts, copyright and company settings as the curren
 
 ## Receiving instructions
 
-The browser's **Agent に送信** sends a request; **コメント・手書き** opens the selected comparison variant for point comments (click) and strokes (drag). Requests include the original source, the displayed variant, the source hash, and a numbered annotation image. They remain queued until an agent receives them. Starting `kumu live --feedback` alone does not wake an idle agent.
+The browser's **Send to agent** sends a request; **Annotate** opens the selected comparison variant for point comments (click) and strokes (drag). Requests include the original source, the displayed variant, the source hash, and a numbered annotation image. They remain queued until an agent receives them. Starting `kumu live --feedback` alone does not wake an idle agent.
 
 While collaborating in Live Mode, keep the live server running and receive requests in the active agent session:
 

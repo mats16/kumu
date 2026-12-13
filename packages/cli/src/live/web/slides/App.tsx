@@ -3,13 +3,14 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { codePoints } from "@kumu/core/py";
-import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt } from "@kumu/ui";
+import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt, tr } from "@kumu/ui";
 import { createRenderer, type ViewerInput } from "@kumu/render/viewer";
 import { loadWebFonts } from "@kumu/render/webfonts";
 import type { Annotations } from "../../../live-feedback.ts";
 import type { CompareItem } from "../../../variants/evaluate.ts";
 import type { SlidesState } from "../../server/slides.ts";
 import { call, useApi } from "../api.ts";
+import { LanguagePicker } from "../settings.tsx";
 import { Chat, CHAT_ICON } from "../Chat.tsx";
 import { SlideViewer } from "../viewer.tsx";
 import { Annotate } from "./Annotate.tsx";
@@ -36,6 +37,25 @@ async function loadVariantFonts(svgs: string[]): Promise<void> {
   }
   await loadWebFonts(need).catch(() => {}); // 取れない書体はブラウザーの代わりの書体で描く
 }
+
+// 自動案だけを ID で訳す。Agent が付けた名前や説明は同じ ID でも原文を使う。
+const variantText: Readonly<Record<string, [string, string]>> = {
+  original: ["Original", "Current source JSON"],
+  panel: ["Light background", "Group the content on a light PANEL background."],
+  "accent-bar": ["Left accent bar", "Add an ACCENT bar to the left edge of each rectangular card."],
+  inverse: ["Dark background", "Use an INVERSE fill to emphasize the content."],
+  align: ["Change alignment", "Switch between left and center alignment."],
+  borders: ["Change borders", "Switch between grid lines and horizontal rules."],
+  zebra: ["Alternate row colors", "Toggle alternating row backgrounds."],
+  "mark-shape": ["Change number markers", "Switch between circles and rounded rectangles."],
+  gap: ["Change spacing", "Increase or reduce spacing between items."],
+  "ratio-2-1": ["Wider left column (2:1)", "Give the left column twice the width of the right."],
+  "ratio-1-2": ["Wider right column (1:2)", "Give the right column twice the width of the left."],
+  columns: ["Change columns", "Rearrange the same items in a different number of columns."],
+  orientation: ["Change orientation", "Switch between horizontal and vertical bars."],
+  ticks: ["Toggle tick marks", "Show or hide axis ticks alongside the bar values."],
+  border: ["Toggle image border", "Show or hide a light border around the image."],
+};
 
 type Toast = { message: string; error?: boolean; undo?: string };
 
@@ -98,6 +118,12 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
 
   const shownProposal = here(proposal);
   const items: CompareItem[] = shownProposal && readyId === shownProposal.id ? [shownProposal.original, ...shownProposal.variants] : [];
+  if (document.documentElement.lang === "en" && shownProposal) {
+    for (const [i, it] of items.entries()) {
+      const text = variantText[it.id];
+      if (text && (!shownProposal.byAgent || i === 0)) items[i] = { ...it, label: text[0], description: text[1] };
+    }
+  }
   const item = items[active];
   const loading = !!(here(picked) || (here(selection) && state.building) || (shownProposal && readyId !== shownProposal.id));
 
@@ -146,11 +172,11 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
     if (!p) return;
     try {
       const r = await call(api.apply.$post({ json: { file: p.file, pointer: p.pointer, value: it.value, baseHash: p.baseHash, proposalId: p.id, variantId: it.id } }));
-      setToast({ message: `反映しました (${it.label})`, undo: r.undoId });
+      setToast({ message: tr(`Applied ${it.label}`, `反映しました (${it.label})`), undo: r.undoId });
     } catch (e) { fail(e); }
   }
   async function undo(id?: string): Promise<void> {
-    try { await call(api.undo.$post({ json: id ? { undoId: id } : {} })); setToast({ message: "直前の変更を元に戻しました" }); }
+    try { await call(api.undo.$post({ json: id ? { undoId: id } : {} })); setToast({ message: tr("Undid the last change", "直前の変更を元に戻しました") }); }
     catch (e) { fail(e); }
   }
   async function sendFeedback(proposalId: string, it: CompareItem, marks: Annotations, prompt: string): Promise<void> {
@@ -252,57 +278,58 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
         {home}
         <span class="live-brand">kumu</span>
         <strong class="live-title">{title || deck.title}</strong>
-        {state.undo && <Button class="live-undo" title="元に戻す" onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>元に戻す (Undo)</span></Button>}
-        <IconButton d={PAGE_ICON} label="ページの点検" aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
+        <LanguagePicker />
+        {state.undo && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
+        <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         <div class="live-show" ref={menuGroup}>
-          <Button class="live-show-start" title="ウィンドウの中でスライドショーを開始（⌘/Ctrl + Enter）。Esc で編集画面に戻る" onClick={() => startShow(false)}><Icon d="M6 4l13 8-13 8z" size={16} /><span>スライドショー</span></Button>
-          <Button class="live-show-more" aria-label="スライドショーの開始の仕方" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon d="M6 9l6 6 6-6" size={16} /></Button>
+          <Button class="live-show-start" title={tr("Present in this window (⌘/Ctrl + Enter). Press Esc to return to the editor.", "ウィンドウの中でスライドショーを開始（⌘/Ctrl + Enter）。Esc で編集画面に戻る")} onClick={() => startShow(false)}><Icon d="M6 4l13 8-13 8z" size={16} /><span>{tr("Slideshow", "スライドショー")}</span></Button>
+          <Button class="live-show-more" aria-label={tr("Slideshow options", "スライドショーの開始の仕方")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon d="M6 9l6 6 6-6" size={16} /></Button>
           <div class="live-menu" role="menu" hidden={!menu}>
-            <MenuItem title="ウィンドウの中で開始" detail="編集画面の代わりにスライドを表示する" keys="⌘/Ctrl+Enter" onClick={() => startShow(false)} />
-            <MenuItem title="全画面で開始" detail="画面全体にスライドを表示する（Esc で戻る）" onClick={() => startShow(true)} />
+            <MenuItem title={tr("Present in this window", "ウィンドウの中で開始")} detail={tr("Show slides in place of the editor", "編集画面の代わりにスライドを表示する")} keys="⌘/Ctrl+Enter" onClick={() => startShow(false)} />
+            <MenuItem title={tr("Present full screen", "全画面で開始")} detail={tr("Use the full screen (Esc to exit)", "画面全体にスライドを表示する（Esc で戻る）")} onClick={() => startShow(true)} />
           </div>
         </div>
-        {!feedback && <IconButton class="live-chat-toggle" d={CHAT_ICON} label="チャット" aria-pressed={panel === "chat"} onClick={() => setPanel(panel === "chat" ? null : "chat")} />}
+        {!feedback && <IconButton class="live-chat-toggle" d={CHAT_ICON} label={tr("Chat", "チャット")} aria-pressed={panel === "chat"} onClick={() => setPanel(panel === "chat" ? null : "chat")} />}
       </header>
-      <nav class="live-rail" ref={rail} aria-label="ページの一覧" hidden={collapsed && !grid}>
+      <nav class="live-rail" ref={rail} aria-label={tr("Pages", "ページの一覧")} hidden={collapsed && !grid}>
         {deck.pages.map((_, i) => {
           const ds = diagnostics.filter((d) => d.page === i + 1), errors = ds.filter((d) => d.severity === "error").length;
           return (
-            <button key={i} type="button" class="live-thumb" aria-label={`ページ ${i + 1}`} aria-current={i === page}
+            <button key={i} type="button" class="live-thumb" aria-label={tr(`Page ${i + 1}`, `ページ ${i + 1}`)} aria-current={i === page}
               onClick={(e) => { go(i); if (grid && e.detail === 0) setGrid(false); }} onDblClick={() => setGrid(false)}>
               <span class="live-thumb-no">{i + 1}</span>
               <span class="live-page live-thumb-frame" style={{ aspectRatio: `${deck.pageSize.w} / ${deck.pageSize.h}` }}>
                 {ready && <SvgView svg={rendered[i]!.svg} />}
-                {ds.length > 0 && <span class={`live-dot${errors ? " live-dot-error" : ""}`} title={errors ? `要修正 ${errors}・要確認 ${ds.length - errors}` : `要確認 ${ds.length}`}>{ds.length}</span>}
+                {ds.length > 0 && <span class={`live-dot${errors ? " live-dot-error" : ""}`} title={errors ? tr(`Errors ${errors} · Warnings ${ds.length - errors}`, `要修正 ${errors}・要確認 ${ds.length - errors}`) : tr(`Warnings ${ds.length}`, `要確認 ${ds.length}`)}>{ds.length}</span>}
               </span>
             </button>
           );
         })}
       </nav>
       <div class="live-rail-tools">
-        <IconButton d={grid ? STRIP_ICON : GRID_ICON} label={grid ? "スライド表示に戻る" : "一覧ビュー"} aria-pressed={grid} onClick={() => setGrid(!grid)} />
-        {!grid && <IconButton d={collapsed ? RIGHT : LEFT} label={collapsed ? "サイドバーを開く" : "サイドバーを閉じる"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} />}
+        <IconButton d={grid ? STRIP_ICON : GRID_ICON} label={grid ? tr("Return to slide view", "スライド表示に戻る") : tr("Grid view", "一覧ビュー")} aria-pressed={grid} onClick={() => setGrid(!grid)} />
+        {!grid && <IconButton d={collapsed ? RIGHT : LEFT} label={collapsed ? tr("Open sidebar", "サイドバーを開く") : tr("Close sidebar", "サイドバーを閉じる")} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} />}
       </div>
       <div class="live-pager">
-        <IconButton d={LEFT} label="前のページ" size={16} disabled={!page} onClick={() => go(page - 1)} />
+        <IconButton d={LEFT} label={tr("Previous page", "前のページ")} size={16} disabled={!page} onClick={() => go(page - 1)} />
         <span>{page + 1} / {count}</span>
-        <IconButton d={RIGHT} label="次のページ" size={16} disabled={page + 1 >= count} onClick={() => go(page + 1)} />
+        <IconButton d={RIGHT} label={tr("Next page", "次のページ")} size={16} disabled={page + 1 >= count} onClick={() => go(page + 1)} />
       </div>
       {!grid && <Stage input={input} page={page} svg={ready ? (item?.svg ?? rendered[page]?.svg ?? "") : ""} notes={rendered[page]?.notes ?? ""}
         pickable={!(item && active > 0)} chat={panel === "chat"} target={highlight ? (panel === "chat" ? context : target) : null} onPick={(t, label) => {
           if (panel !== "chat") return void openTarget(t, page + 1);
-          if (!editable(t)) return setToast({ message: "この要素はページの原稿にないためチャットでは編集できません", error: true });
+          if (!editable(t)) return setToast({ message: tr("Chat cannot edit elements outside the page source.", "この要素はページの原稿にないためチャットでは編集できません"), error: true });
           if (target) closeSelection();
           setChatPick({ ...t, label: label || short(t) });
         }}
-        banner={item && active > 0 ? <><span>案 {active}「{item.label}」を表示中（採用するまでソースは変わらない）</span><Button onClick={() => select(0)}>元の状態 (0)</Button></> : null} />}
+        banner={item && active > 0 ? <><span>{tr(`Previewing variant ${active} “${item.label}”. Apply it to change the source.`, `案 ${active}「${item.label}」を表示中（採用するまでソースは変わらない）`)}</span><Button onClick={() => select(0)}>{tr("Original (0)", "元の状態 (0)")}</Button></> : null} />}
       {(panel === "page" || (!panel && target)) && <aside class="live-side">
         {panel !== "page" ? (
           <>
-            <PanelHead icon={ELEMENT_ICON} title={shownProposal?.title ?? "選択中の要素"} onClose={closeSelection} />
+            <PanelHead icon={ELEMENT_ICON} title={shownProposal?.title ?? tr("Selected element", "選択中の要素")} onClose={closeSelection} />
             <div class="live-name">
               <code title={name}>{name}</code>
-              <Button onClick={() => { void navigator.clipboard?.writeText(name).then(() => setToast({ message: `コピー: ${name}` }), () => setToast({ message: name })); }}>コピー</Button>
+              <Button onClick={() => { void navigator.clipboard?.writeText(name).then(() => setToast({ message: tr(`Copied ${name}`, `コピー: ${name}`) }), () => setToast({ message: name })); }}>{tr("Copy", "コピー")}</Button>
             </div>
             {chosen?.ancestors.length ? (
               <div class="live-crumbs">
@@ -314,12 +341,12 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
                 ))}
               </div>
             ) : null}
-            {!feedback && chatTarget && <Button class="live-chat-edit" onClick={() => setPanel("chat")}><Icon d={CHAT_ICON} size={17} />チャットで修正</Button>}
-            {loading ? <><Section title="案" /><Spinner>代替案を用意しています…</Spinner></>
-              : !items.length ? <><Section title="案" /><div class="live-reason">{state.buildError || chosen?.reason || "この要素は編集できない"}</div></>
+            {!feedback && chatTarget && <Button class="live-chat-edit" onClick={() => setPanel("chat")}><Icon d={CHAT_ICON} size={17} />{tr("Edit in chat", "チャットで修正")}</Button>}
+            {loading ? <><Section title={tr("Variants", "案")} /><Spinner>{tr("Preparing variants…", "代替案を用意しています…")}</Spinner></>
+              : !items.length ? <><Section title={tr("Variants", "案")} /><div class="live-reason">{state.buildError || (chosen?.reason && tr("Themes, reference ledgers and files outside the deck are read-only.", chosen.reason)) || tr("This element cannot be edited.", "この要素は編集できない")}</div></>
                 : (
                   <>
-                    <Section title={`案 ${shownProposal!.variants.length}`} hint="0〜9・[ ] で切り替え、H で選択範囲" />
+                    <Section title={tr(`Variants (${shownProposal!.variants.length})`, `案 ${shownProposal!.variants.length}`)} hint={tr("Switch with 0–9 or [ ]. Press H to highlight.", "0〜9・[ ] で切り替え、H で選択範囲")} />
                     <div class="live-cards">
                       {items.map((it, i) => (
                         <button key={it.id} type="button" class="live-card" aria-pressed={i === active} title={it.description || it.label} onClick={() => select(i)}>
@@ -328,29 +355,29 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
                             {it.errors || it.warnings ? <LintBadge item={it} original={i === 0} class="live-corner" />
                               : <span class="live-ok live-corner" title={lintText(it, i === 0)} aria-label={lintText(it, i === 0)}><Icon d="M5 12l4 4 10-10" size={12} /></span>}
                           </span>
-                          <span class="live-card-label">{i} {i === 0 ? "元の状態" : it.label}</span>
+                          <span class="live-card-label">{i} {i === 0 ? tr("Original", "元の状態") : it.label}</span>
                         </button>
                       ))}
                     </div>
                     {shownProposal!.rejected?.length ? (
                       <div class="live-rejected">
-                        <strong>組めないため除いた案 {shownProposal!.rejected.length}</strong>
+                        <strong>{tr("Variants that failed to build · ", "組めないため除いた案 ")}{shownProposal!.rejected.length}</strong>
                         {shownProposal!.rejected.map((r) => <div key={r.id}>• {r.id} ({r.label}): {r.error}</div>)}
                       </div>
                     ) : null}
                     {item && (
                       <div class="live-actions">
-                        <div class="live-sub">{item.description || (active === 0 ? "現在のソース" : item.label)}</div>
+                        <div class="live-sub">{item.description || (active === 0 ? tr("Current source", "現在のソース") : item.label)}</div>
                         <div class="live-row">
-                          {active > 0 && <Button primary onClick={() => void adopt(item)}>この案を採用</Button>}
-                          {feedback && <Button onClick={() => setAnnotating({ proposalId: shownProposal!.id, item })}>コメント・手書き</Button>}
-                          <Button onClick={() => setDetails(!details)}>{details ? "詳細を閉じる" : "詳細"}</Button>
+                          {active > 0 && <Button primary onClick={() => void adopt(item)}>{tr("Apply variant", "この案を採用")}</Button>}
+                          {feedback && <Button onClick={() => setAnnotating({ proposalId: shownProposal!.id, item })}>{tr("Annotate", "コメント・手書き")}</Button>}
+                          <Button onClick={() => setDetails(!details)}>{details ? tr("Hide details", "詳細を閉じる") : tr("Details", "詳細")}</Button>
                         </div>
                         {details && (
                           <>
-                            <Section title={`この案の lint ${item.diagnostics.length}`} />
+                            <Section title={tr(`Variant lint (${item.diagnostics.length})`, `この案の lint ${item.diagnostics.length}`)} />
                             <DiagnosticList items={item.diagnostics} class="live-pre" />
-                            <Section title={active === 0 ? "現在の JSON" : `置き換え後の JSON（${item.id}）`} />
+                            <Section title={active === 0 ? tr("Current JSON", "現在の JSON") : tr(`Proposed JSON (${item.id})`, `置き換え後の JSON（${item.id}）`)} />
                             <pre class="live-pre live-json">{JSON.stringify(item.value, null, 2)}</pre>
                           </>
                         )}
@@ -358,8 +385,8 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
                     )}
                     {feedback && (
                       <>
-                        <Section title="Agent への指示" />
-                        <PromptBox value={draft} onInput={setDraft} onSend={() => void sendText()} sending={sending} placeholder="表示中の案への指示（Enter で送信、Shift+Enter で改行）" />
+                        <Section title={tr("Instructions for the agent", "Agent への指示")} />
+                        <PromptBox value={draft} onInput={setDraft} onSend={() => void sendText()} sending={sending} placeholder={tr("Describe changes to this variant. Enter sends, Shift+Enter adds a line.", "表示中の案への指示（Enter で送信、Shift+Enter で改行）")} />
                         <FeedbackStatus status={lastSent?.status} />
                       </>
                     )}
@@ -368,20 +395,20 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
           </>
         ) : (
           <>
-            <PanelHead icon={PAGE_ICON} title={`ページ ${page + 1} / ${count}`} onClose={() => setPanel(null)} />
-            <div class="live-hint">ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映できます。{feedback ? "Agent に指示を送ることもできます。" : ""}</div>
-            <Section title={`点検 ${diagnostics.filter((d) => d.page === page + 1 || d.page === 0).length}`} />
+            <PanelHead icon={PAGE_ICON} title={tr(`Page ${page + 1} / ${count}`, `ページ ${page + 1} / ${count}`)} onClose={() => setPanel(null)} />
+            <div class="live-hint">{tr("Click an element to compare and apply variants.", "ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映できます。")}{feedback ? tr(" You can also send instructions to the agent.", "Agent に指示を送ることもできます。") : ""}</div>
+            <Section title={tr(`Checks (${diagnostics.filter((d) => d.page === page + 1 || d.page === 0).length})`, `点検 ${diagnostics.filter((d) => d.page === page + 1 || d.page === 0).length}`)} />
             <DiagnosticList items={diagnostics.filter((d) => d.page === page + 1 || d.page === 0)} />
           </>
         )}
       </aside>}
-      {!feedback && <Chat visible={panel === "chat"} label={context ? "選択した要素" : "スライド"}
+      {!feedback && <Chat visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
         context={contextName && `P${page + 1} · ${contextName}`}
-        action={<><small>{grid ? "選択中" : "表示中"} {page + 1} / {count}</small><IconButton d={CLOSE_ICON} label="閉じる (Esc)" onClick={() => setPanel(null)} /></>}
+        action={<><small>{grid ? tr("Selected", "選択中") : tr("Viewing", "表示中")} {page + 1} / {count}</small><IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={() => setPanel(null)} /></>}
         target={{ page: page + 1, revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
           : context && { element: { file: context.file, pointer: context.pointer } }) }}>
         {context && <div class="live-chips">
-          <button type="button" class="live-chip" title={short(context)} aria-label="要素の選択を外す" onClick={() => {
+          <button type="button" class="live-chip" title={short(context)} aria-label={tr("Deselect element", "要素の選択を外す")} onClick={() => {
             if (chatPick) setChatPick(null);
             else closeSelection();
           }}><Icon d={ELEMENT_ICON} size={14} /><span>{contextName}</span><Icon d={CLOSE_ICON} size={14} /></button>
@@ -392,8 +419,8 @@ export function SlidesApp({ input, title, feedback, revision, state: live, home 
       {toast && (
         <div class={`live-toast${toast.error ? " live-toast-error" : ""}`} role={toast.error ? "alert" : "status"}>
           <span>{toast.message}</span>
-          {toast.undo && <Button primary onClick={() => { const id = toast.undo; setToast(null); void undo(id); }}>元に戻す (Undo)</Button>}
-          <button type="button" class="live-toast-close" aria-label="閉じる" onClick={() => setToast(null)}>×</button>
+          {toast.undo && <Button primary onClick={() => { const id = toast.undo; setToast(null); void undo(id); }}>{tr("Undo", "元に戻す (Undo)")}</Button>}
+          <button type="button" class="live-toast-close" aria-label={tr("Close", "閉じる")} onClick={() => setToast(null)}>×</button>
         </div>
       )}
     </div>
@@ -415,7 +442,7 @@ function PanelHead({ icon, title, onClose }: { icon: string; title: string; onCl
     <div class="live-panel-head">
       <Icon d={icon} size={22} class="live-mark" />
       <div class="live-panel-title">{title}</div>
-      {onClose && <IconButton d={CLOSE_ICON} label="閉じる (Esc)" onClick={onClose} />}
+      {onClose && <IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={onClose} />}
     </div>
   );
 }
@@ -473,7 +500,7 @@ function Stage({ input, page, svg, notes, pickable, chat, target, onPick, banner
           <div ref={box} class="live-hover" hidden><div ref={tag} class="live-hover-tag" /></div>
         </div>
       </div>
-      {notes && <div class="live-notes" aria-label="ノート">{notes}</div>}
+      {notes && <div class="live-notes" aria-label={tr("Notes", "ノート")}>{notes}</div>}
     </main>
   );
 }

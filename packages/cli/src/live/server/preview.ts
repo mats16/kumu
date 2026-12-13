@@ -68,7 +68,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   app.use("/api/*", async (c, next) => {
     const id = c.req.header("X-Kumu-Preview");
     if ((id !== undefined || (c.req.method !== "GET" && c.req.header("origin") !== undefined)) && id !== previewId)
-      return c.json({ error: "原稿が切り替わりました。画面の更新を待って操作し直してください" }, 409);
+      return c.json({ error: c.req.header("X-Kumu-Language") === "en" ? "The file changed. Wait for the preview to refresh and try again." : "原稿が切り替わりました。画面の更新を待って操作し直してください" }, 409);
     await next();
   });
   // live-poll や古い画面が来ても、何が足りないかを言って断る

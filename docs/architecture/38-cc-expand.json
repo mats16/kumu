@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "expand の決まり",
- "title": "expand の 4 つの決まり",
- "lead": "callout を text に書き換え、組み込みの部品に届くまでもう一度通す",
+ "kicker": "Expansion rules",
+ "title": "Four rules for expand",
+ "lead": "A callout becomes text. Expansion continues until it reaches a built-in.",
  "body": [
   {
    "type": "row",
@@ -30,7 +30,7 @@
     },
     {
      "type": "tag",
-     "text": "組み込みの text<br>継いだ既定も通す",
+     "text": "Built-in text<br>Apply defaults",
      "backgroundColor": "INVERSE",
      "h": 1.3
     }
@@ -43,29 +43,29 @@
     {
      "type": "card",
      "backgroundColor": "PANEL",
-     "title": "座標と id の引き継ぎ",
-     "text": "x・y・w・h は返した頂上の値を優先。元の id が返した木になければ、頂上の id を上書きする。矢印の付け先には id: e.id を書く"
+     "title": "Geometry and IDs",
+     "text": "Returned root coordinates win. If the original ID is missing, it replaces the root ID. Use id: e.id for arrow targets."
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
-     "title": "足したキー",
-     "text": "schema で型を確かめてから渡す。expand の中で使い切り、残れば止める"
+     "title": "Added keys",
+     "text": "The schema checks types first. Consume every added key in expand or compilation stops."
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
-     "title": "同じ種類を返す",
-     "text": "継いだ composer、最後は組み込みの部品が受け取るので、書き換えは回り続けない"
+     "title": "Returning the same kind",
+     "text": "The parent composer handles it next. The built-in handles it last, preventing recursion."
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
-     "title": "純粋な関数",
-     "text": "1 部品に 1 度だけ呼ぶ。測るのも置くのも、書き換えた後の同じ部品を見る"
+     "title": "Pure functions",
+     "text": "Expand once per component. Measurement and placement use the same result."
     }
    ]
   }
  ],
- "citation": "[composer の API の「How components.*.expand(e, ctx) runs」](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
+ "citation": "Source: [How expand runs](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/references/api.md)"
 }

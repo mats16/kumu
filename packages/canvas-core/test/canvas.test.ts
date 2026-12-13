@@ -345,7 +345,7 @@ test("Canvas のスキーマに箱の既定値と棒の範囲表示を載せる"
   expect(defs.canvas_el_card.properties.text.description).toContain("https://");
   expect(defs.canvas_el_card.properties.fontSize.description).toContain("14");
   expect(defs.canvas_el_table.properties.headerColumn.description).toContain("false");
-  expect(defs.canvas_el_bars.properties.ticks.description).toContain("範囲");
+  expect(defs.canvas_el_bars.properties.ticks.description).toContain("range");
   expect(defs.canvas_el_card.properties).not.toHaveProperty("x");
 });
 

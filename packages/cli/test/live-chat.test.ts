@@ -9,6 +9,9 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
 
 // 実際の CLI と同じプロセスで SDK だけを差し替える。差し替えを確認するまでサーバーは開かない。
 async function start(dir: string, args: string[]) {
+  const home = join(dir, ".kumu"), config = join(home, "config.json");
+  mkdirSync(home, { recursive: true });
+  if (!existsSync(config)) writeFileSync(config, JSON.stringify({ ui: { language: "ja" } }));
   return startLive([`
     import { mock } from "bun:test";
     import { pathToFileURL } from "node:url";
@@ -137,6 +140,7 @@ async function start(dir: string, args: string[]) {
     if ((await import(sdk)).query !== query) throw Error("SDK を差し替えられない");
     const {main} = await import(${JSON.stringify(join(ROOT, "packages/cli/src/cli.ts"))});
     process.chdir(${JSON.stringify(dir)});
+    process.env.KUMU_HOME = ${JSON.stringify(home)};
     await main(["live", "--no-open", "--port", "0", ...${JSON.stringify(args)}]);
   `], { script: true });
 }
@@ -144,6 +148,30 @@ async function start(dir: string, args: string[]) {
 const post = (url: string, body: object, route = "chat") => fetch(new URL(`/api${new URL(url).pathname}/${route}`, url), {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
+
+test("設定がなければブラウザーの言語を使い、同一オリジンの選択だけを保存して別ポートで復元する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-language-")), path = join(dir, ".kumu/config.json");
+  const first = await start(dir, []);
+  try {
+    writeFileSync(path, JSON.stringify({ company: "private-company" }));
+    const shell = async (lang: string) => (await fetch(first.url, { headers: { "Accept-Language": lang } })).text();
+    expect(await shell("ja-JP, en;q=0.8")).toContain('<html lang="ja">');
+    expect(await shell("fr")).toContain('<html lang="en">');
+    expect(await shell("en")).not.toContain("private-company");
+    const save = (body: object, origin = first.origin) => fetch(first.url + "api/ui/language", {
+      method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    expect((await save({ language: "ja" }, "https://example.org")).status).toBe(403);
+    expect((await save({ language: "fr" })).status).toBe(400);
+    expect((await save({ language: "en", composer: "sharp" })).status).toBe(400);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ company: "private-company" });
+    expect((await save({ language: "ja" })).status).toBe(200);
+    const second = await start(dir, []);
+    try {
+      expect(await (await fetch(second.url, { headers: { "Accept-Language": "en" } })).text()).toContain('<html lang="ja">');
+    } finally { await second.stop(); }
+  } finally { await first.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test("コードの見本は参照として扱わず、見本や画像のパスを外部コードに変更できない", () => {
   const page = (body: object[]) => ({ apiVersion: "slides/v1", kind: "page", body });
@@ -393,6 +421,13 @@ test("Canvas は選択を Claude に渡す。質問・不正な原稿・競合�
     const { input } = await firstSession(srv.url);
     const chat = (prompt: string, ids = ["a"]) => post(srv.url, { prompt, ids, revision: input.revision });
     const ask = (model: string, effort?: string) => post(srv.url, { prompt: "質問", model, effort, revision: input.revision });
+    for (const body of [{ model: "unknown" }, { model: "test/light", effort: "high" }, { model: "default", composer: "sharp" }])
+      expect((await post(srv.url, body, "preferences")).status).toBe(400);
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ ui: { language: "ja" } });
+    const unavailable = await fetch(srv.origin + "/api/canvas/preferences", {
+      method: "POST", headers: { "content-type": "application/json", "X-Kumu-Language": "en" }, body: JSON.stringify({ model: "unknown" }),
+    });
+    expect((await unavailable.json()).error).toContain("Model unavailable");
     expect((await ask("unknown")).status).toBe(400);
     expect((await ask("test/light", "low")).status).toBe(400);
     expect((await ask("test/sonnet", "high")).status).toBe(400);
@@ -492,6 +527,43 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);
 
+test.skipIf(!existsSync(CHROME))("保存した思考量が使えなくてもモデルを保って自動に戻せる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-effort-")), srv = await start(dir, []);
+  const chrome = await openChrome(join(dir, "profile"));
+  try {
+    const config = join(dir, ".kumu/config.json");
+    writeFileSync(config, JSON.stringify({ ui: { language: "en", model: "test/sonnet", reasoning_effort: "max" } }));
+    await chrome.open(srv.url);
+    await chrome.until('!!document.querySelector(".pick-canvas")', "作成ボタンが出ない");
+    await chrome.click(".pick-canvas");
+    await chrome.until('document.querySelector(".live-model-toggle")?.textContent === "SonnetMax"', "保存した値が出ない");
+    await chrome.click(".live-model-toggle");
+    await chrome.click(".live-model-menu [role=alert] button");
+    await chrome.until('document.querySelector(".live-effort input")?.getAttribute("aria-valuetext") === "Auto" && !document.querySelector(".live-language").disabled', "自動に戻せない");
+    expect(JSON.parse(readFileSync(config, "utf8")).ui).toEqual({ language: "en", model: "test/sonnet" });
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.skipIf(!existsSync(CHROME))("文書の言語切り替えはペンの線を保つ", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-language-")), srv = await start(dir, []);
+  const chrome = await openChrome(join(dir, "profile"));
+  try {
+    writeFileSync(join(dir, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
+    writeFileSync(join(dir, "body.md"), "本文");
+    await chrome.open(srv.url);
+    await chrome.until('!!document.querySelector(".pick-docs")', "文書が出ない");
+    await chrome.click(".pick-docs");
+    await chrome.until('!!document.querySelector(".live-docs .kumu-pen")', "プレビューが出ない");
+    await chrome.evaluate(`document.querySelector(".live-docs").dispatchEvent(new KeyboardEvent("keydown", { key: "L", shiftKey: true }));
+      const pen = document.querySelector(".kumu-pen");
+      for (const type of ["pointerdown", "pointerup"]) pen.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }))`);
+    expect(await chrome.evaluate<boolean>('!!document.querySelector(".kumu-pen polyline")')).toBe(true);
+    await chrome.evaluate('const menu = document.querySelector(".live-language"); menu.value = "en"; menu.dispatchEvent(new Event("change"))');
+    await chrome.until('!!document.querySelector(\'[aria-label="Pen color"]\')', "ペンの表示が切り替わらない");
+    expect(await chrome.evaluate<boolean>('!!document.querySelector(".kumu-pen polyline")')).toBe(true);
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
 test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選択して Claude に送ると同じ画面で更新される", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-chat-ui-")), srv = await start(dir, []);
   const chrome = await openChrome(join(dir, "profile"));
@@ -499,6 +571,22 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-actions .pick-canvas")', "作成ボタンが出ない");
     expect(await chrome.evaluate<boolean>('!document.querySelector(".pick-list") && document.querySelector("h1").textContent === "新規作成"')).toBe(true);
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+    expect(await chrome.evaluate<number>('document.querySelector(".live-language").getBoundingClientRect().left')).toBeGreaterThan(0);
+    await chrome.evaluate(`const changeLanguage = value => {
+      const menu = document.querySelector(".live-language");
+      menu.value = value;
+      menu.dispatchEvent(new Event("change"));
+    };
+    const request = window.fetch;
+    window.fetch = (...args) => new Promise(resolve => window.saveLanguage = () => resolve(request(...args)));
+    changeLanguage("en")`);
+    await chrome.until('!!window.saveLanguage && document.querySelector(".pick-canvas").disabled', "言語の保存中に原稿を作成できてしまう");
+    await chrome.evaluate("window.fetch = request; window.saveLanguage()");
+    await chrome.until('document.documentElement.lang === "en" && !document.querySelector(".pick-canvas").disabled', "保存後に作成を再開できない");
+    await chrome.evaluate('changeLanguage("ja")');
+    await chrome.until('document.documentElement.lang === "ja" && !document.querySelector(".pick-canvas").disabled', "日本語に戻せない");
+    await chrome.send("Emulation.clearDeviceMetricsOverride");
     await chrome.click(".pick-actions .pick-canvas");
     await chrome.until('!!document.querySelector("[data-canvas-item]")', "Canvas が開かない");
     expect(await chrome.evaluate<string>("location.pathname")).toBe("/canvas");
@@ -578,17 +666,43 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     })()`)).toBe(true);
     await chrome.click(".live-open-chat");
     await chrome.until('document.querySelector("textarea").value === "質問" && !!document.querySelector(".live-chat").offsetHeight', "下書きが戻らない");
+    await chrome.evaluate('const lang = document.querySelector(".live-language"); lang.value = "en"; lang.dispatchEvent(new Event("change"))');
+    await chrome.until('document.querySelector(".live-model-toggle").textContent === "SonnetMedium" && document.querySelector(".kumu-canvas-menu summary").textContent.includes("Options")', "英語に切り替わらない");
+    expect(await chrome.evaluate<string>('document.querySelector("textarea").value')).toBe("質問");
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ ui: { language: "en", model: "test/sonnet", reasoning_effort: "medium" } });
     await chrome.click("textarea");
     await chrome.key("Enter");
     await chrome.until('document.querySelector("[role=log]").textContent.includes(\'回答 ["root"] 1\')', "会話を続けられない");
     expect(JSON.parse(readFileSync(join(dir, "canvas.json"), "utf8")).nodes[0].title).toBe("変更後");
-    await chrome.click('[aria-label="チャットを折りたたむ"]');
+    // 別タブが原稿を切り替えると、このタブのチャットも再作成される。
+    const id = JSON.stringify(["canvas", "canvas-2.json", {}]);
+    expect((await fetch(srv.url + "pick", { method: "POST", body: new URLSearchParams({ id, language: "en" }) })).ok).toBe(true);
+    await chrome.until('document.querySelector("[data-canvas-item]")?.textContent.includes("First idea") && document.querySelector(".live-model-toggle")?.textContent === "SonnetMedium"', "原稿を切り替えるとモデル・思考量が戻る");
+    await chrome.click(".live-model-toggle");
+    await chrome.evaluate(`window.fetch = async (...args) => {
+      if (String(args[0]).endsWith("/preferences")) {
+        window.fetch = window.originalFetch;
+        await new Promise(resolve => window.releaseSave = resolve);
+      }
+      return window.originalFetch(...args);
+    }`);
+    await chrome.evaluate('document.querySelector(".live-effort input").focus()');
+    await chrome.key("ArrowLeft");
+    await chrome.until('!!window.releaseSave', "設定が送られない");
+    await chrome.key("ArrowLeft");
+    await chrome.key("Escape");
+    await chrome.click('[aria-label="Collapse chat"]');
     await chrome.click(".live-home");
+    await chrome.evaluate("window.releaseSave()");
     await chrome.until('!!document.querySelector(".pick-list .pick-canvas")', "選択画面に戻れない");
-    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-list .pick-file")].map(f => f.textContent)')).toEqual(["canvas.json"]);
-    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-actions .pick-file")].map(f => f.textContent)')).toEqual(["deck.json", "canvas-2.json"]);
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.reasoning_effort).toBeUndefined();
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-list .pick-file")].map(f => f.textContent)')).toEqual(["canvas-2.json", "canvas.json"]);
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-actions .pick-file")].map(f => f.textContent)')).toEqual(["deck.json", "canvas-3.json"]);
     await chrome.click(".pick-actions .pick-slides");
     await chrome.until('location.pathname === "/slides" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
+    await chrome.click(".live-chat-toggle");
+    await chrome.until('document.querySelector(".live-model-toggle")?.textContent === "Sonnet"', "別の形式で言語・モデル・思考量を復元できない");
+    expect(await chrome.evaluate<string>('document.querySelector(".live-show-start span").textContent')).toBe("Slideshow");
     expect((await firstSession(srv.url + "canvas")).kind).toBe("canvas");
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);

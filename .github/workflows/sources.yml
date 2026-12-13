@@ -1,5 +1,5 @@
-# LGPL・MPL の部品の、対応するソースの写しをリリースに置く（docs/licenses.md）。Bun か resvg-wasm を上げて
-# tools/licenses/sources.json の release が変わったら、その main で 1 度だけ手で回す。release.yml はこのリリースがないと止まる。
+# Archive corresponding LGPL and MPL sources (docs/licenses.md). Run once on main when a Bun or resvg-wasm
+# upgrade changes the release in tools/licenses/sources.json. release.yml requires this archive.
 name: Sources
 on:
   workflow_dispatch:
@@ -12,22 +12,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: まだないこと（一度置いた写しは書き換えない）
+      - name: Ensure an existing archive cannot be overwritten
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           release=$(jq -r .release tools/licenses/sources.json)
-          if gh release view "$release" > /dev/null 2>&1; then echo "$release はもうある" >&2; exit 1; fi
+          if gh release view "$release" > /dev/null 2>&1; then echo "$release already exists" >&2; exit 1; fi
           echo "RELEASE=$release" >> "$GITHUB_ENV"
-      - name: 写しを集める（WebKit が大きいので、空きの多い /mnt に置く）
+      - name: Collect sources on /mnt to leave room for WebKit
         run: |
           sudo mkdir -p /mnt/sources /mnt/tmp && sudo chown "$USER" /mnt/sources /mnt/tmp
           TMPDIR=/mnt/tmp sh tools/archive_sources.sh /mnt/sources
           cat /mnt/sources/SHA256SUMS
-      - name: リリースに置く
+      - name: Publish the archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$RELEASE" /mnt/sources/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-            --title "$RELEASE" --notes "kumu の単体バイナリと npm の tarball に入っている LGPL・MPL の部品の、対応するソースの写し。中身と組み直す手順は docs/licenses.md と、各リリースの THIRD_PARTY_LICENSES.md にある。"
+            --title "$RELEASE" --notes "Corresponding sources for LGPL and MPL components in the kumu binaries and npm tarball. See docs/licenses.md and each release’s THIRD_PARTY_LICENSES.md for contents and rebuild instructions."
           sh tools/archive_sources.sh --check

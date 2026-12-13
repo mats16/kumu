@@ -25,17 +25,22 @@ export function isCanvas(file: string): boolean {
 function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
   return diagnostics.map((d) => `${d.severity} ${d.rule} ${d.path ?? ""} ${d.message}`).join("\n");
 }
-const HELP = `usage: kumu <コマンド> canvas.json
-  html canvas.json --out <フォルダ>       単一の index.html
-  live canvas.json [--port 8080] [--no-open] [--claude | --feedback]  保存で更新（表示の位置・倍率を保つ）。ファイルを省くと今のフォルダから開くか新規作成できる。
-    --claude（既定）は、チャット送信時に指示と Canvas の原稿を Claude Agent SDK に渡し、変更を保存する。
-    --feedback は、外部の Agent が live-poll で指示を受け取る。バックグラウンドで起動し、標準出力の JSON の next に従う。
-  live-poll <URL> (--out <フォルダ> | --ack <指示ID>)  画面の指示を最大 50 秒待ち、画像と JSON を保存して返す（結果の next に次のコマンドがある）
-  render canvas.json --out <フォルダ> [--format webp|png|svg] [--crop <id>]  全体か箱の周りの画像
-  lint canvas.json [--brief]               形と文字を点検（要修正は終了コード 1）
-  schema canvas                           JSON Schema
-  組むときの値: --theme-dir <フォルダ>・--composer <名前|モジュール>・--assets <素材のフォルダ>
-  環境変数: KUMU_THEME_DIR・KUMU_COMPOSER・KUMU_ASSETS（引数が優先）`;
+const HELP = `usage: kumu <command> canvas.json
+  html canvas.json --out <dir>             Write a standalone index.html.
+  live canvas.json [--port 8080] [--no-open] [--claude | --feedback]
+    Reload on save while preserving pan and zoom. Omit the file to open or create one in the current directory.
+    By default, --claude sends the prompt and board source to the Claude Agent SDK on submit and saves edits.
+    For an external agent, start with --feedback in the background and follow next in the JSON output.
+    Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.
+  live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
+    Wait up to 50 seconds for instructions, save images and JSON and follow next in the result.
+  render canvas.json --out <dir> [--format webp|png|svg] [--crop <id>]  Render the board or crop to a box.
+  lint canvas.json [--brief]               Check structure and text. Exit 1 on errors.
+  schema canvas                            Print the JSON Schema.
+  Build settings: --theme-dir <dir>, --composer <name|module>, --assets <dir>
+  Repeat --theme-dir or --assets for multiple directories. Search flag directories before environment directories.
+  In KUMU_THEME_DIR and KUMU_ASSETS, separate paths with ":" on macOS/Linux or ";" on Windows.
+  The --composer flag overrides KUMU_COMPOSER.`;
 export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }

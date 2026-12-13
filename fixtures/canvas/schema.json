@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "kumu Canvas（canvas/v1）",
+ "title": "kumu Canvas (canvas/v1)",
  "type": "object",
  "properties": {
   "$schema": {
@@ -508,7 +508,7 @@
     },
     "text": {
      "type": "string",
-     "description": "本文の記法は **太字**、<mark>強調</mark>、{32:文字}、[名前](https://example.com)、<br>。リンクは HTTP・HTTPS のみ"
+     "description": "Use **bold**, <mark>emphasis</mark>, {32:text}, [name](https://example.com) or <br>. Only HTTP and HTTPS links are supported"
     },
     "items": {
      "type": "array",
@@ -528,7 +528,7 @@
       ],
       "additionalProperties": false
      },
-     "description": "見出しと本文の組。本文には記法を使える"
+     "description": "Heading and text pairs. Text supports markup"
     },
     "backgroundColor": {
      "enum": [
@@ -589,12 +589,12 @@
     "fontSize": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "本文の大きさ（pt。既定 14）"
+     "description": "Body size in points. Defaults to 14"
     },
     "titleFontSize": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "見出しの大きさ（pt。既定 16）"
+     "description": "Heading size in points. Defaults to 16"
     },
     "icon": {
      "type": "string"
@@ -674,7 +674,7 @@
       "color"
      ],
      "additionalProperties": false,
-     "description": "四角のカードに描く装飾帯"
+     "description": "Decorative strip on a rectangular card"
     },
     "badge": {
      "anyOf": [
@@ -727,12 +727,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     }
    },
    "required": [
@@ -780,11 +780,11 @@
     },
     "unit": {
      "type": "string",
-     "description": "値に続けて書く単位"
+     "description": "Unit after the value"
     },
     "caption": {
      "type": "string",
-     "description": "値の下の説明"
+     "description": "Description below the value"
     },
     "subtitle": {
      "type": "string"
@@ -889,12 +889,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     }
    },
    "required": [
@@ -914,7 +914,7 @@
     },
     "src": {
      "type": "string",
-     "description": "Canvas の JSON からの相対パス"
+     "description": "Path relative to the Canvas JSON file"
     },
     "json": {},
     "lines": {
@@ -939,7 +939,7 @@
     },
     "title": {
      "type": "string",
-     "description": "コードの上に置く太字の題"
+     "description": "Bold heading above the code"
     },
     "shape": {
      "enum": [
@@ -953,12 +953,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     }
    },
    "required": [
@@ -1234,7 +1234,7 @@
       }
      },
      "minItems": 1,
-     "description": "行ごとにセルを並べる。本文の記法は **太字**、<mark>強調</mark>、{32:文字}、[名前](https://example.com)、<br>。リンクは HTTP・HTTPS のみ"
+     "description": "Cells grouped by row. Use **bold**, <mark>emphasis</mark>, {32:text}, [name](https://example.com) or <br>. Only HTTP and HTTPS links are supported"
     },
     "columnRatios": {
      "type": "array",
@@ -1249,7 +1249,7 @@
     },
     "headerColumn": {
      "type": "boolean",
-     "description": "1 列目を見出しの列にする（既定 false）"
+     "description": "Treat the first column as a header. Defaults to false"
     },
     "zebra": {
      "type": "boolean"
@@ -1369,12 +1369,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     }
    },
    "required": [
@@ -1391,7 +1391,7 @@
     },
     "src": {
      "type": "string",
-     "description": "画像の URL、ファイルのパス、または asset: で始まる参照"
+     "description": "Image URL, file path or asset: reference"
     },
     "alt": {
      "type": "string"
@@ -1401,7 +1401,7 @@
       "contain",
       "cover"
      ],
-     "description": "contain は全体を表示、cover は枠に合わせて切り抜く"
+     "description": "contain shows the entire image. cover crops to fit the frame"
     },
     "borderColor": {
      "enum": [
@@ -1480,12 +1480,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "画像の高さ（in）"
+     "description": "Image height in inches"
     }
    },
    "required": [
@@ -2024,7 +2024,7 @@
       "type": "string"
      },
      "minItems": 1,
-     "description": "期間の名前を左から並べる"
+     "description": "Period names from left to right"
     },
     "rows": {
      "type": "array",
@@ -2096,7 +2096,7 @@
       ],
       "additionalProperties": false
      },
-     "description": "期間の番号は 1 から始まる。バーの from と to は両端を含む"
+     "description": "Periods start at 1. Bar endpoints from and to are inclusive"
     },
     "today": {
      "type": "number",
@@ -2114,7 +2114,7 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     }
    },
    "required": [
@@ -2202,20 +2202,20 @@
     },
     "unit": {
      "type": "string",
-     "description": "説明に添える単位"
+     "description": "Unit next to the caption"
     },
     "caption": {
      "type": "string",
-     "description": "グラフの上の説明"
+     "description": "Description above the chart"
     },
     "max": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "棒の上限。省略時は棒・目標値・1 の最大値"
+     "description": "Scale limit. Defaults to the largest of the bar values, the threshold and 1"
     },
     "ticks": {
      "type": "boolean",
-     "description": "棒の値の範囲を下に表示する（既定 true）"
+     "description": "Show the value range below the bars. Defaults to true"
     },
     "horizontal": {
      "type": "boolean"
@@ -2242,7 +2242,7 @@
       "values"
      ],
      "additionalProperties": false,
-     "description": "縦の棒に別の尺度で重ねる折れ線"
+     "description": "Line over vertical bars with its own scale"
     },
     "threshold": {
      "type": "object",
@@ -2259,7 +2259,7 @@
       "value"
      ],
      "additionalProperties": false,
-     "description": "棒と同じ尺度の基準線"
+     "description": "Reference line on the bar scale"
     },
     "series": {
      "type": "array",
@@ -2273,7 +2273,7 @@
     },
     "stacked": {
      "type": "boolean",
-     "description": "系列の値を積み上げる"
+     "description": "Stack series values"
     },
     "id": {
      "type": "string"
@@ -2281,12 +2281,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     }
    },
    "required": [
@@ -2891,7 +2891,7 @@
     "cornerRadius": {
      "type": "number",
      "minimum": 0,
-     "description": "角丸の半径（in。既定 0.15。pill は短辺の半分）"
+     "description": "Corner radius in inches. Defaults to 0.15. pill uses half the shorter side"
     },
     "colors": {
      "type": "object",
@@ -3306,7 +3306,7 @@
     },
     "text": {
      "type": "string",
-     "description": "本文の記法は **太字**、<mark>強調</mark>、{32:文字}、[名前](https://example.com)、<br>。リンクは HTTP・HTTPS のみ"
+     "description": "Use **bold**, <mark>emphasis</mark>, {32:text}, [name](https://example.com) or <br>. Only HTTP and HTTPS links are supported"
     },
     "items": {
      "type": "array",
@@ -3326,7 +3326,7 @@
       ],
       "additionalProperties": false
      },
-     "description": "見出しと本文の組。本文には記法を使える"
+     "description": "Heading and text pairs. Text supports markup"
     },
     "backgroundColor": {
      "enum": [
@@ -3387,12 +3387,12 @@
     "fontSize": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "本文の大きさ（pt。既定 14）"
+     "description": "Body size in points. Defaults to 14"
     },
     "titleFontSize": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "見出しの大きさ（pt。既定 16）"
+     "description": "Heading size in points. Defaults to 16"
     },
     "icon": {
      "type": "string"
@@ -3472,7 +3472,7 @@
       "color"
      ],
      "additionalProperties": false,
-     "description": "四角のカードに描く装飾帯"
+     "description": "Decorative strip on a rectangular card"
     },
     "badge": {
      "anyOf": [
@@ -3526,12 +3526,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     },
     "group": {
      "type": "string",
@@ -3584,11 +3584,11 @@
     },
     "unit": {
      "type": "string",
-     "description": "値に続けて書く単位"
+     "description": "Unit after the value"
     },
     "caption": {
      "type": "string",
-     "description": "値の下の説明"
+     "description": "Description below the value"
     },
     "subtitle": {
      "type": "string"
@@ -3694,12 +3694,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     },
     "group": {
      "type": "string",
@@ -3724,7 +3724,7 @@
     },
     "src": {
      "type": "string",
-     "description": "Canvas の JSON からの相対パス"
+     "description": "Path relative to the Canvas JSON file"
     },
     "json": {},
     "lines": {
@@ -3749,7 +3749,7 @@
     },
     "title": {
      "type": "string",
-     "description": "コードの上に置く太字の題"
+     "description": "Bold heading above the code"
     },
     "shape": {
      "enum": [
@@ -3764,12 +3764,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     },
     "group": {
      "type": "string",
@@ -4050,7 +4050,7 @@
       }
      },
      "minItems": 1,
-     "description": "行ごとにセルを並べる。本文の記法は **太字**、<mark>強調</mark>、{32:文字}、[名前](https://example.com)、<br>。リンクは HTTP・HTTPS のみ"
+     "description": "Cells grouped by row. Use **bold**, <mark>emphasis</mark>, {32:text}, [name](https://example.com) or <br>. Only HTTP and HTTPS links are supported"
     },
     "columnRatios": {
      "type": "array",
@@ -4065,7 +4065,7 @@
     },
     "headerColumn": {
      "type": "boolean",
-     "description": "1 列目を見出しの列にする（既定 false）"
+     "description": "Treat the first column as a header. Defaults to false"
     },
     "zebra": {
      "type": "boolean"
@@ -4186,12 +4186,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     },
     "group": {
      "type": "string",
@@ -4213,7 +4213,7 @@
     },
     "src": {
      "type": "string",
-     "description": "画像の URL、ファイルのパス、または asset: で始まる参照"
+     "description": "Image URL, file path or asset: reference"
     },
     "alt": {
      "type": "string"
@@ -4223,7 +4223,7 @@
       "contain",
       "cover"
      ],
-     "description": "contain は全体を表示、cover は枠に合わせて切り抜く"
+     "description": "contain shows the entire image. cover crops to fit the frame"
     },
     "borderColor": {
      "enum": [
@@ -4303,12 +4303,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "画像の高さ（in）"
+     "description": "Image height in inches"
     },
     "group": {
      "type": "string",
@@ -4334,7 +4334,7 @@
       "type": "string"
      },
      "minItems": 1,
-     "description": "期間の名前を左から並べる"
+     "description": "Period names from left to right"
     },
     "rows": {
      "type": "array",
@@ -4406,7 +4406,7 @@
       ],
       "additionalProperties": false
      },
-     "description": "期間の番号は 1 から始まる。バーの from と to は両端を含む"
+     "description": "Periods start at 1. Bar endpoints from and to are inclusive"
     },
     "today": {
      "type": "number",
@@ -4425,7 +4425,7 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "group": {
      "type": "string",
@@ -4518,20 +4518,20 @@
     },
     "unit": {
      "type": "string",
-     "description": "説明に添える単位"
+     "description": "Unit next to the caption"
     },
     "caption": {
      "type": "string",
-     "description": "グラフの上の説明"
+     "description": "Description above the chart"
     },
     "max": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "棒の上限。省略時は棒・目標値・1 の最大値"
+     "description": "Scale limit. Defaults to the largest of the bar values, the threshold and 1"
     },
     "ticks": {
      "type": "boolean",
-     "description": "棒の値の範囲を下に表示する（既定 true）"
+     "description": "Show the value range below the bars. Defaults to true"
     },
     "horizontal": {
      "type": "boolean"
@@ -4558,7 +4558,7 @@
       "values"
      ],
      "additionalProperties": false,
-     "description": "縦の棒に別の尺度で重ねる折れ線"
+     "description": "Line over vertical bars with its own scale"
     },
     "threshold": {
      "type": "object",
@@ -4575,7 +4575,7 @@
       "value"
      ],
      "additionalProperties": false,
-     "description": "棒と同じ尺度の基準線"
+     "description": "Reference line on the bar scale"
     },
     "series": {
      "type": "array",
@@ -4589,7 +4589,7 @@
     },
     "stacked": {
      "type": "boolean",
-     "description": "系列の値を積み上げる"
+     "description": "Stack series values"
     },
     "id": {
      "type": "string",
@@ -4598,12 +4598,12 @@
     "w": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の幅（in）"
+     "description": "Box width in inches"
     },
     "h": {
      "type": "number",
      "exclusiveMinimum": 0,
-     "description": "箱の最小の高さ（in）"
+     "description": "Minimum box height in inches"
     },
     "group": {
      "type": "string",

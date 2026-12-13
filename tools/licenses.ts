@@ -93,7 +93,7 @@ export function writeLicenses(output: string, binary = false): Map<string, strin
     const sources = readdirSync(at, { recursive: true, encoding: "utf8" })
       .filter((f) => !/(^|[\\/])node_modules([\\/]|$)/.test(f) && !NOT_SHIPPED.test(f) && !/\.(map|d\.[cm]?ts)$/.test(f) && existsSync(join(at, f)) && !statSync(join(at, f)).isDirectory());
     texts.push(...sourceNotices(at, sources));
-    notices.set(`${p.name}@${p.version}`, book.entries("##", [{ title: `${p.name}@${p.version}（${expr}）`, texts }]) + (supplement && !plain ? `\n${supplement.text}\n` : ""));
+    notices.set(`${p.name}@${p.version}`, book.entries("##", [{ title: `${p.name}@${p.version} (${expr})`, texts }]) + (supplement && !plain ? `\n${supplement.text}\n` : ""));
     for (const d of deps(p)) walk(d, at);
   }
   for (const pkg of ["cli", "elements", "canvas-core", "slides-core", "render", "slides-google", "docs-core", "docs-google", "google", "core"]) for (const d of deps(JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8")))) walk(d, join(root, "packages", pkg));
@@ -107,9 +107,9 @@ export function writeLicenses(output: string, binary = false): Map<string, strin
     result.set("", spdxAnd(...exprs));
   }
   const head = [...result].map(([t, e]) => `SPDX-License-Expression${t ? ` ${t}` : ""}: ${e}`).join("\n");
-  const what = binary ? "単体バイナリ（kumu の MIT、まとめた npm の依存、Bun）" : "npm の tarball（kumu の MIT と、まとめた依存）";
-  const appendix = `## npm の依存の許諾の本文\n\n上の [N番号] が指す本文。原文の塊が完全に同じものは 1 度だけ書いた。\n\n${book.appendix("###")}`;
-  writeFileSync(output, `# 同梱した依存の許諾\n\n${what}に入っているもの全部の許諾の式:\n\n${head}\n\n${[...notices.values()].sort().join("\n")}\n${appendix}`);
+  const what = binary ? "standalone executable (kumu under MIT, bundled npm dependencies and Bun)" : "npm tarball (kumu under MIT and bundled dependencies)";
+  const appendix = `## License texts for npm dependencies\n\nThe [N] references above point to these texts. Identical blocks appear once.\n\n${book.appendix("###")}`;
+  writeFileSync(output, `# Bundled dependency licenses\n\nThe following license expressions cover all components in the ${what}.\n\n${head}\n\n${[...notices.values()].sort().join("\n")}\n${appendix}`);
   return result;
 }
 

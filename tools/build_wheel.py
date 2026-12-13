@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""単体バイナリを、OS・CPU ごとの wheel に詰める（docs/release.md）。
+"""Package a standalone binary in a platform wheel (docs/release.md).
 
-usage: python3 tools/build_wheel.py <バイナリ> <target> <package.json の版> <出力先>
-  バイナリは <名前>.data/scripts/kumu に置く（pip・uv が venv の bin/ に入れる）。Python の起動用スクリプトは書かない。
-  許諾は、リポジトリ直下の LICENSE と、バイナリと同じフォルダの THIRD_PARTY_LICENSES.md（licenses.ts の --binary 版）を入れ、
-  後者にある target の SPDX の式を License-Expression にする。
-  組んだ wheel のパスを出す。
+usage: python3 tools/build_wheel.py <binary> <target> <package-version> <output-dir>
+  pip and uv install <name>.data/scripts/kumu in the venv bin/ without a Python launcher.
+  Include the repository LICENSE and the binary's adjacent THIRD_PARTY_LICENSES.md
+  from licenses.ts --binary. Use its target SPDX expression for License-Expression.
+  Print the resulting wheel path.
 """
 import base64, hashlib, json, re, sys, zipfile
 from pathlib import Path
@@ -20,14 +20,14 @@ PRE = {"alpha": "a", "beta": "b", "rc": "rc"}
 # PyPI のページに出す説明。twine check --strict は、これがないと落ちる
 DESCRIPTION = """# kumu
 
-宣言的に書いたスライドの JSON を、手元の SVG・WebP・HTML と Google Slides に組む CLI。中身は Node も Bun も要らない単体バイナリ（macOS arm64、Linux x64・arm64）。
+Compile declarative slide JSON into local SVG, WebP, HTML and Google Slides. The standalone binary runs on macOS arm64 and Linux x64 or arm64 without Node or Bun.
 
 ```sh
-uvx kumu --version        # uv がある環境
-pip install kumu          # pip しかない環境
+uvx kumu --version
+pip install kumu
 ```
 
-使い方は https://github.com/mats16/kumu
+See the [usage guide](https://github.com/mats16/kumu).
 """
 root = Path(__file__).resolve().parent.parent
 

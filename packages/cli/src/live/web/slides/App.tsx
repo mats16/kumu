@@ -276,7 +276,7 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
       <header class="live-top">
         {home}
         <span class="live-brand">kumu</span>
-        <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />
+        {!home && <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />}
         <strong class="live-title">{title || deck.title}</strong>
         {state.undo && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
         <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />

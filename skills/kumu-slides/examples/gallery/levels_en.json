@@ -1,0 +1,10 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Booking completion is forecast to rise at all four branches",
+ "lead": "Share of people who finish a booking among those who start one",
+ "body": [
+  {"type": "bars", "series": ["April actual (%)", "May forecast (%)"], "max": 100, "h": 4.5, "ticks": true,
+   "items": [{"name": "North", "values": [88, 92], "tentative": [2]},
+             {"name": "East", "values": [75, 83], "tentative": [2]},
+             {"name": "South", "values": [70, 76], "tentative": [2]},
+             {"name": "West", "values": [60, 75], "tentative": [2]}]}],
+ "citation": "Source: [Illustrative booking data](https://example.com/)"}

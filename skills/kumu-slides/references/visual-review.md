@@ -6,6 +6,7 @@
 
 - Render
 - Order of review
+- [Reading the page](#reading-the-page)
 - Per-page checklist
 - Whole-deck checklist
 - lint layout diagnostics and fixes
@@ -23,21 +24,29 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 
 ## Order of review
 
-1. Look at the rendered images before reading `kumu lint` output. Reading lint diagnostics first anchors attention on mechanical findings and makes it easy to miss higher-level design issues (unclear message, weak visual hierarchy, awkward pacing, or monotonous rhythm) that only show up in the images.
+1. Start with the image. Even after an earlier lint pass, set the diagnostics aside to check what the page communicates.
 2. Open every page one at a time and go through the per-page checklist below, judging against [design-principles.md](design-principles.md). Write down what you find with the page number; do not fix it yet.
 3. When you reach the end, go through the whole-deck checklist.
 4. Merge your visual notes with `kumu lint` findings (confirming any `estimate: true` layout warnings against the images), fix everything in the JSON, then rerun lint and `render --pages` for the pages you changed.
 
+## Reading the page
+
+- **First impression.** From the image alone, summarize the point in one sentence. Covering the title or substituting a neutral topic in a working copy reveals what the body emphasizes. Does the eye go to the highest value when the point is the largest change?
+- **Check the answer.** Point to the labels, values or route that justify the sentence. What nearby conclusion would be wrong? Try the boundary itself and a case just beyond it. What changes if the forecast label, the color or the speaker is missing?
+- **Across languages.** Ask the same question of each version. Check the actor, comparison period, units, uncertainty and exceptions. Read each title alone. Does “only” or 「だけ」 still restrict the same action as in the body? Could one version answer a question the other leaves open? Look for a missing negative, a split unit or an untranslated source label.
+
+[Worked comparisons with answer keys](reading-examples.md) show both tests. When comparing variants, a fresh reader seeing just one version can give an unaided summary before seeing the question. Asking directly first reveals what to look for. Record what the reader got right or missed separately from which design they liked. A model reading a render can flag ambiguity. Human comprehension or reading speed needs a test with people.
+
 ## Per-page checklist
 
-- **Gets the point across**: reading only the title tells you what the page says. The body backs it up.
+- **Message**: on a result page the body supports the exact claim in the title. On a reference page the reader can find and apply the rule.
 - **Title and lead**: each fits on one line.
 - **Clipping and overflow**: no text sticks out of a box, card or the page. No text overlaps other text or shapes.
 - **Line breaks**: no break in the middle of a word, between a number and its unit, inside an emphasized phrase, or before a particle (「機能に｜よって」). The last line is not just 1–2 characters (`layout/orphan-line` predicts this, and you still confirm line breaks in the image). Fixes: [Japanese text](design-principles.md#japanese-text).
-- **Space**: no large empty area, such as an empty lower half or everything pushed to one side. If a page is sparse, add content or merge it with a neighboring page rather than enlarging components.
+- **Space**: whitespace separates groups and leaves the focal point easy to find. An empty band between a label and its figure may make them look unrelated.
 - **Crowding**: not so many components that the text looks small. If there are too many, split the page.
-- **Sizes**: larger text is clearly larger than its neighbors (about 1.25× or more), and the same kind of element has the same size as on similar pages. The steps are in [visual-design.md](visual-design.md#text-sizes).
-- **Emphasis**: the accent color (`<mark>emphasis</mark>`, `highlight`, red numbers) appears in 1–2 places per page. Too many and nothing stands out.
+- **Sizes**: the smallest label the answer depends on is legible at the intended size. Check hierarchy and consistency across similar pages against [visual design](visual-design.md#text-sizes).
+- **Emphasis**: does the most prominent mark support the message? Can you still distinguish the alternatives by labels, position or shape without relying on hue? A page can work without an accent.
 - **Diagrams**: arrows point the right way and connect to the boxes they should. Step numbers follow the order. Lines of different kinds (for example copying data and querying it) look different and the page says which is which; the main flow runs one way; boxes say concrete names; a release-stage label sits beside its feature ([Diagrams, charts and labels](design-principles.md#diagrams-charts-and-labels)).
 - **Images and icons**: no dashed gray squares (a wrong icon name or an unreadable image). Text on top of images is readable.
 - **Numbers**: they have units, and the page has a source line at the bottom. Chart values match the numbers in the text.
@@ -47,8 +56,8 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 
 - Page 1 is the cover, and a long deck has a divider for each chapter.
 - Reading only the titles in order, the story holds together.
-- Titles are consistent in ending and length (not a jumble of full statements and noun phrases).
-- The same kind of content uses the same component (not cards on one page and bullets on another).
+- Titles with the same job read consistently. A lookup heading can differ from a finding.
+- A change in form has a reason, such as switching from the trend to an exact lookup.
 - Pages that compare the same two things keep them on the same sides, and a before-and-after pair keeps one skeleton, so only what changed moves.
 - Not too many similar pages in a row.
 - Kickers and takeaway bands appear only on the pages that need them, not on every page.
@@ -71,7 +80,7 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, add `<br>` at a natural break, or widen the table column with `columnRatios` |
 | `layout/mid-gap` (large empty band in the middle of the body) | Add missing content, set `valign: "middle"` on the last `row`, or drop `takeaway` if it leaves the middle hollow |
 | `layout/accent-overuse` (4+ accent-colored spots on one page) | Keep accent color and `<mark>` on the 1–2 focal points and return the rest to default colors |
-| `layout/bottom-gap` (1.0 in or more empty below the body) | Add content, merge the page with a neighbor, or raise the text one step ([visual-design.md](visual-design.md#text-sizes)). Do not stretch boxes to fill the space |
+| `layout/bottom-gap` (1.0 in or more empty below the body) | Check whether the main element is undersized or misplaced. Try larger type or a centered last `row`. Space around a clear focal point can be intentional |
 | `layout/box-bottom-gap` (a filled box much taller than its content) | Remove or lower the `h` or `rowHeight` that made it tall. Space below the body after shrinking is fine |
 | `layout/column-misalign` (box edges of neighboring columns slightly apart) | Put a small heading in every column or none; for columns of the same form, use a `grid` in tier order instead of `stack`s in a `row`; remove hand-written `h` |
 | `layout/line-grid` (a grid drawn with lines) | Use a `table`, or a `gantt` for periods |

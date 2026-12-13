@@ -1,6 +1,6 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/) (a 30-page deck that passes lint without errors). Open the image to see how the component looks, and the JSON file to see a full page that uses it.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](reading-examples.md) compare different components with the same content in Japanese and English.
 
 The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
 
@@ -309,6 +309,8 @@ kumu reads `src` each time it compiles the page. Editing it triggers a redraw in
 ### `bars`
 
 Bar charts. Vertical for time, `horizontal` for rankings and long names. [bars.json](../examples/gallery/bars.json), scale and ticks: [bars_max.json](../examples/gallery/bars_max.json), series and stacks: [series.json](../examples/gallery/series.json), line and target: [combo.json](../examples/gallery/combo.json)
+
+Labels are fixed at 11pt. `h` changes the chart height and `fontSize` is invalid. An item cannot combine `tentative` with `highlight`. With multiple series, `unit` adds a Japanese label (`単位:`). The [English example](../examples/gallery/levels_en.json) puts (%) in the series names instead.
 
 ![bars](../examples/gallery/previews/bars.webp) ![bars max](../examples/gallery/previews/bars_max.webp)
 

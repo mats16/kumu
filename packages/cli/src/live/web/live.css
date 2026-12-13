@@ -83,13 +83,14 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 
 .live-app > aside {
   grid-area: 2 / 3 / -1; margin: 2px 16px 16px 0; border-radius: 16px; min-width: 0; border: 1px solid var(--kumu-line);
-  background: var(--kumu-panel); box-shadow: var(--kumu-shadow); overflow: auto;
+  background: var(--kumu-panel); box-shadow: var(--kumu-shadow); overflow: hidden;
 }
-.live-side { padding: 16px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-.live-app > aside > :is(.live-panel-head, .live-chat-heading) {
-  position: sticky; top: 0; z-index: 1; flex: none; background: var(--kumu-panel);
-}
-.live-panel-head { display: flex; align-items: center; gap: 10px; margin: -16px -16px 0; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--kumu-line); min-height: 36px; }
+.live-side { display: flex; flex-direction: column; min-height: 0; }
+.live-panel-body { display: flex; flex-direction: column; flex: 1; overflow: auto; }
+.live-canvas .live-panel-body { display: contents; }
+.live-side .live-panel-body { padding: 14px 16px 16px; gap: 14px; }
+.live-panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--kumu-line); min-height: 36px; }
+.live-app > aside > :is(.live-panel-head, .live-chat-heading) { flex: none; }
 .live-mark { color: var(--kumu-accent); }
 .live-panel-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; color: var(--kumu-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-name { display: flex; align-items: center; gap: 8px; }

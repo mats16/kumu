@@ -164,7 +164,7 @@ export async function openChrome(profile: string) {
       for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
     },
     async key(key: string, modifiers = 0) {
-      const named: Record<string, number> = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+      const named: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
       const code = key in named ? { code: key, windowsVirtualKeyCode: named[key], ...(key === "Enter" ? { text: "\r" } : {}) } : { text: key };
       for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, modifiers, ...code, ...(type === "keyUp" ? { text: undefined } : {}) });
     },

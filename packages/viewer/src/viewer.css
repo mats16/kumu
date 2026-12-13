@@ -1,0 +1,3 @@
+/* ホストのページと共存するため、画面全体のスタイルや Live の部品を含めない。 */
+@import "./html-entry.css";
+@import "./document/docs.css";

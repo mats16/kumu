@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Icon, SERVICE_ICON, tr } from "@kumu/ui";
-import type { ChatStep } from "../server/chat-progress.ts";
+import type { ChatStep } from "../../server/chat-progress.ts";
 
 function duration(ms: number) {
   const seconds = Math.floor(ms / 1000), m = Math.floor(seconds / 60), s = seconds % 60;

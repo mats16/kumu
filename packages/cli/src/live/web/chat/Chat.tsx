@@ -1,11 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Button, Icon, PromptBox, tr } from "@kumu/ui";
-import type { ChatStatus } from "../server/chat.ts";
-import { IMAGE_MB, MAX_IMAGES, isImageType } from "./chat-images.ts";
+import { PromptBox } from "./PromptBox.tsx";
+import { Button, Icon, tr } from "@kumu/ui";
+import type { ChatStatus } from "../../server/chat.ts";
+import { IMAGE_MB, MAX_IMAGES, isImageType } from "../../chat-images.ts";
 import { ChatProgress, Working } from "./ChatProgress.tsx";
-import { call, useApi } from "./api.ts";
-import { Settings } from "./settings.tsx";
+import { call, useApi } from "../api.ts";
+import { Settings } from "../settings.tsx";
 import { ModelPicker, type ModelChoice } from "./ModelPicker.tsx";
 
 export const CHAT_ICON = "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2zM8 9h8M8 13h5";

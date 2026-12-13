@@ -153,7 +153,7 @@ test.skipIf(!existsSync(CHROME))("文書の live は更新後も入力中のペ�
     expect(await evaluate(`[location.hash, ${value}]`)).toEqual(["#p2", "2"]);
 
     const resize = (width: number) => send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    await click('button[aria-controls="docs-outline"]');
+    await click('button[aria-controls$="-outline"]');
     await resize(2560);
     await evaluate(`{ const select = document.querySelector('select[aria-label="表示倍率"]'); select.value = 'fit'; select.dispatchEvent(new Event('change', { bubbles: true })); }`);
     const plus = `document.querySelector('button[aria-label="拡大"]').disabled`;
@@ -178,7 +178,7 @@ test.skipIf(!existsSync(CHROME))("狭い画面で目次から移動したら文�
     const top = await evaluate<number>(`${main}.scrollTop`);
     await key("ArrowDown");
     await until(`${main}.scrollTop > ${top}`, "矢印キーで文書をスクロールできない");
-    await click('button[aria-controls="docs-outline"]');
+    await click('button[aria-controls$="-outline"]');
     await evaluate(`document.querySelector('nav button').focus()`);
     await key("Escape");
     expect(await evaluate(`[document.querySelector('nav').hidden, document.activeElement.tagName]`)).toEqual([true, "MAIN"]);
@@ -190,12 +190,12 @@ test.skipIf(!existsSync(CHROME))("狭い画面でも文書のツールバーが�
     for (const width of [280, 320, 390, 901]) {
       await send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: false });
       const layout = await evaluate(`(() => {
-        const tools = document.querySelector('.docs-tools');
+        const tools = document.querySelector('.kumu-docs-tools');
         const input = tools.querySelector('input');
         const field = input.getBoundingClientRect();
         const count = input.nextElementSibling.getBoundingClientRect();
         const controls = Array.from(document.querySelectorAll('header button, header input, header select'), el => el.getBoundingClientRect());
-        const status = document.querySelector('.docs-status').getBoundingClientRect();
+        const status = document.querySelector('.kumu-docs-status').getBoundingClientRect();
         const bar = tools.getBoundingClientRect();
         return [controls.every(r => r.left >= 0 && r.right <= innerWidth), count.top >= field.top && count.bottom <= field.bottom,
           bar.right <= status.left || bar.top >= status.bottom];
@@ -219,7 +219,7 @@ test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目�
     await click("nav button:last-child");
     await until(`location.hash === '#p2' && !!document.querySelector('nav button:last-child[aria-current]')`, "目次で移動できない");
     await click('button[aria-label="文書の点検"]');
-    await until(`document.querySelector('#docs-checks:popover-open')?.textContent.includes('layout/width-drift')`, "表示中のページの文字のはみ出しが出ない");
+    await until(`document.querySelector('.kumu-docs-checks:popover-open')?.textContent.includes('layout/width-drift')`, "表示中のページの文字のはみ出しが出ない");
     await browser.key("Escape");
     const width = await evaluate<number>(`${last}.width`);
     const heading = `Array.from(document.querySelectorAll('main [data-kumu-id^="heading_"]')).at(-1).getBoundingClientRect().top`;

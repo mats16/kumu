@@ -1,23 +1,15 @@
 import { tr } from "@kumu/ui";
 // 紙の大きさによらず、同じ画面のまま Canvas を更新する。
 import type { CanvasScene } from "@kumu/core/canvas";
-import { canvasLayers } from "./canvas-svg.ts";
-import type { RendererOptions } from "./svg.ts";
-import { canvasFontNeeds } from "./canvas-graphics.ts";
-import { loadWebFonts } from "./webfonts.ts";
+import { createCanvasLayers } from "./canvas-layers.ts";
+import type { RendererOptions } from "@kumu/render/svg";
+import { canvasFontNeeds } from "@kumu/render/canvas-graphics";
+import { loadWebFonts } from "@kumu/render/webfonts";
 import { canvasPng } from "./canvas-export.ts";
 import { createRef } from "preact";
-import { drawCanvas, type CanvasRefs } from "./viewer-ui.tsx";
-export { renderCanvasToSvg } from "./canvas-svg.ts";
-export type { CanvasScene } from "@kumu/core/canvas";
-/** 見せる Canvas のデータ。`kumu html canvas.json` の index.html が埋め込む JSON と、`kumu live` が送るものと同じ形 */
-export type CanvasInput = {
-  canvas: CanvasScene;
-  /** 画像の参照 → data: URL か https: URL */
-  images?: Record<string, string>;
-  /** 組んだ図と画像の版（`kumu live` が指示に添えて、表示中の図を確かめる） */
-  revision?: string;
-};
+import { drawCanvas, type CanvasRefs } from "./CanvasControls.tsx";
+import type { CanvasInput } from "@kumu/render/viewer-input";
+
 export type CanvasViewer = {
   update(input: CanvasInput): string[];
   fit(): void;
@@ -80,54 +72,16 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
     const next = Math.max(0.001, Math.min(20, scale * factor)), k = next / scale;
     x = cx - (cx - x) * k; y = cy - (cy - y) * k; scale = next; touched = true; apply();
   };
-  const layers = new Map<string, { node: SVGGElement; content: string }>();
+  const paint = createCanvasLayers(world);
   let fonts = canvasFontNeeds(initial);
-  const cssTransform = (value: string) => value.replace(/translate\(([-\d.]+) ([-\d.]+)\)/, "translate($1px, $2px)");
   const update = (next: CanvasScene, required = canvasFontNeeds(next)): string[] => {
-    const warnings: string[] = [];
-    const animate = !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const removed = new Set(layers.keys());
-    let cursor = world.firstElementChild;
-    for (const { id, kind, transform, content } of canvasLayers(next, { ...options, warnings })) {
-      const key = kind + ":" + id, previous = layers.get(key);
-      removed.delete(key);
-      const node = previous?.node ?? document.createElementNS("http://www.w3.org/2000/svg", "g");
-      if (!previous) {
-        node.setAttribute(kind === "edge" ? "data-canvas-edge" : "data-canvas-item", id);
-        if (kind === "node") node.style.filter = "drop-shadow(0 2px 3px #2030400a)";
-      }
-      if (previous?.content !== content) {
-        node.innerHTML = content;
-        layers.set(key, { node, content });
-      }
-      if (cursor === node) cursor = node.nextElementSibling;
-      else world.insertBefore(node, cursor);
-      const from = node.getAttribute("transform");
-      if (transform && transform !== from) {
-        node.setAttribute("transform", transform);
-        if (animate && from) {
-          node.getAnimations?.().forEach((a) => a.cancel());
-          node.animate?.([{ transform: cssTransform(from) }, { transform: cssTransform(transform) }], { duration: 240, easing: "ease-out" });
-        }
-      }
-      if (animate && !previous && transform) node.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
-    }
-    for (const key of removed) {
-      const { node } = layers.get(key)!;
-      layers.delete(key);
-      if (animate && node.animate && node.hasAttribute("data-canvas-item")) {
-        node.removeAttribute("data-canvas-item");
-        node.style.pointerEvents = "none";
-        node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).onfinish = () => node.remove();
-      } else node.remove();
-    }
+    lastWarnings = paint(next, options);
     // 追加された文字はブラウザーが unicode-range で取る。
     if ([...required.keys()].some((key) => !fonts.has(key))) void loadWebFonts(required, options.webFonts);
     fonts = required;
     canvas = next; root.style.backgroundColor = `#${canvas.background.hex}`;
     if (touched) draw(); else fit();
-    lastWarnings = warnings;
-    return warnings;
+    return lastWarnings;
   };
   svg.addEventListener("wheel", (e) => {
     e.preventDefault();
@@ -165,8 +119,26 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
     else return;
     e.preventDefault();
   }, { signal });
-  const resize = new ResizeObserver(() => { if (!touched) fit(); }); resize.observe(svg);
+  const resize = new ResizeObserver(() => { if (!destroyed && !touched) fit(); });
+  resize.observe(svg);
   update(initial, fonts);
   const ready = loadWebFonts(fonts, options.webFonts).then((reasons) => { if (!destroyed && !touched) fit(); return reasons; });
-  return { update: (next) => { images = next.images ?? {}; return update(next.canvas); }, fit: () => { touched = false; fit(); }, get viewport() { return { x, y, scale }; }, ready, get warnings() { return lastWarnings; }, destroy() { destroyed = true; abort.abort(); resize.disconnect(); drawCanvas(el, null); } };
+  return {
+    update(next) {
+      if (destroyed) return [];
+      images = next.images ?? {};
+      return update(next.canvas);
+    },
+    fit() { if (!destroyed) { touched = false; fit(); } },
+    get viewport() { return { x, y, scale }; },
+    ready,
+    get warnings() { return lastWarnings; },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      abort.abort();
+      resize.disconnect();
+      drawCanvas(el, null);
+    },
+  };
 }

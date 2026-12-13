@@ -1,0 +1,5 @@
+/* 単一 HTML は文書もページ単位で表示する。 */
+@import "@kumu/ui/tokens.css";
+@import "@kumu/ui/ui.css";
+@import "./slides/slides.css";
+@import "./canvas/canvas.css";

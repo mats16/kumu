@@ -5,7 +5,7 @@ import type { CompileOptions } from "@kumu/slides-core/compile-deck";
 import type { DeckInput } from "@kumu/slides-core/layout/compile-scene";
 import { prepareDeck, type LoadedDeck, type PreparedDeck, encodePreparedDeck } from "./prepare-deck.ts";
 import { sceneFonts, imageResolver, toHtml, viewerInput } from "@kumu/render/html";
-import type { ViewerInput } from "@kumu/render/viewer";
+import type { ViewerInput } from "@kumu/render/viewer-input";
 import { fontMetrics, type FontFile } from "@kumu/render/raster";
 import { sceneDiagnostics } from "./lint-deck.ts";
 

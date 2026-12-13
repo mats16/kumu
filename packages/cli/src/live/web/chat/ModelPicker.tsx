@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon, tr } from "@kumu/ui";
-import type { ChatModel } from "../server/chat.ts";
-import { call, useApi } from "./api.ts";
+import type { ChatModel } from "../../server/chat.ts";
+import { call, useApi } from "../api.ts";
 
 export type ModelChoice = { model?: string; effort?: ChatModel["efforts"][number] };
 

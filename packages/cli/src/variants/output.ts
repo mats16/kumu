@@ -6,7 +6,7 @@ import { writeFileAtomic } from "@kumu/core/home";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import { parseJson } from "@kumu/core/json";
 import { esc } from "@kumu/render/svg";
-import { VARIANTS_CSS, VARIANTS_JS } from "../live/web.gen.ts";
+import { VARIANTS_CSS, VARIANTS_JS } from "./web.gen.ts";
 import type { CompareData, EvaluatedSet, CompareDiagnostic } from "./evaluate.ts";
 import { applyVariantPatch } from "./target.ts";
 

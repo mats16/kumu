@@ -1,4 +1,4 @@
-// SceneDeck を SVG にする（組んだデッキを描く側。kumu/viewer から出す）。組む部品を読まないので、CLI の index.html とアプリの viewer にはこれと viewer.ts だけが入る。
+// SceneDeck を SVG にする（組んだデッキを描く側。kumu/viewer から出す）。
 import { assertSceneFormat, type SceneDeck } from "@kumu/core/scene";
 import { renderScenePageToSvg } from "./page-svg.ts";
 import type { RendererOptions } from "./svg.ts";

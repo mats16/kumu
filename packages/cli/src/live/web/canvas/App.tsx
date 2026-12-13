@@ -2,12 +2,13 @@
 import { SettingsButton } from "../settings.tsx";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { FeedbackStatus, IconButton, PromptBox, tr } from "@kumu/ui";
+import { IconButton, tr } from "@kumu/ui";
 import type { LiveCanvasInput } from "../../server/preview.ts";
 import type { CanvasLayout, CanvasState } from "../../server/canvas.ts";
 import { call, useApi } from "../api.ts";
-import { Chat, CHAT_ICON } from "../Chat.tsx";
-import { CanvasView } from "../viewer.tsx";
+import { Chat, CHAT_ICON } from "../chat/Chat.tsx";
+import { FeedbackStatus, PromptBox } from "../chat/PromptBox.tsx";
+import { CanvasView } from "../ViewerHosts.tsx";
 
 export function CanvasApp({ input: source, feedback, error, state, home, onEdit }: { onEdit(): void; home: ComponentChildren; input: LiveCanvasInput; feedback: boolean; error: string; state: CanvasState | null }) {
   const { canvasApi: api } = useApi();

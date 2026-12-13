@@ -1,8 +1,6 @@
-// viewer の操作の部品（ページ送りと番号、メニュー、ノートと点検の欄、ペンの色、Canvas の倍率とオプション）。
-// 状態は viewer.ts・canvas-viewer.ts が持ち、変えるたびに draw* を呼ぶ。render は同期なので、呼んだ直後にフォーカスを動かせる。
-// ページの SVG・払い・パン・ズームは呼ぶ側が命令的に扱い、ここは ref で場所を渡すだけにする（Preact はその中を比べない）。
+// フォーカスを描画直後に動かすので同期 render を使う。ページの SVG は Preact の差分更新に含めない。
 import { render, type RefObject } from "preact";
-import { Icon, IconButton, SERVICE_ICON, PenLayer, type PenPoint, type PenStroke, tr } from "@kumu/ui";
+import { Icon, IconButton, PenLayer, type PenPoint, type PenStroke, tr } from "@kumu/ui";
 
 export type SlideMode = "" | "laser" | "pen";
 type Ref<T> = RefObject<T | null>;
@@ -46,7 +44,7 @@ function Slides(v: SlideView) {
     <>
       <div ref={r.stage} class="kumu-viewer-stage">
         <div class="kumu-viewer-frame" style={v.ratio ? { aspectRatio: String(v.ratio), width: `min(100cqw, calc(100cqh * ${v.ratio}))` } : {}}>
-          {/* ページだけを切り、上に開くメニューや色の窓は切らない。ページの SVG は viewer.ts がこの線の層の前に入れる */}
+          {/* ページだけを切り、上に開くメニューや色の窓は切らない。ページの SVG は slide-viewer.ts がこの線の層の前に入れる */}
           <div ref={r.pages} class="kumu-viewer-pages">
             <PenLayer svgRef={r.ink} width={v.width} height={v.height} strokes={v.strokes} strokeWidth={v.width * 0.004}
               style={{ pointerEvents: v.mode ? "auto" : "none", cursor: v.mode === "laser" ? "none" : v.mode === "pen" ? "crosshair" : "" }}>
@@ -102,47 +100,3 @@ function Slides(v: SlideView) {
 }
 
 export const drawSlides = (root: HTMLElement, v: SlideView | null): void => render(v && <Slides {...v} />, root);
-
-export type CanvasRefs = { root: Ref<HTMLDivElement>; svg: Ref<SVGSVGElement>; world: Ref<SVGGElement>; menu: Ref<HTMLDetailsElement>; summary: Ref<HTMLElement> };
-
-export type CanvasView = {
-  refs: CanvasRefs; title: string; onTitleClick?: () => void; scale: number; exporting: boolean; canCopy: boolean; status: string;
-  zoom(factor: number): void; fit(): void; exportImage(copy: boolean): void;
-};
-
-/** 縮小・倍率・拡大・全体 */
-function ZoomControls({ scale, zoom, fit }: Pick<CanvasView, "scale" | "zoom" | "fit">) {
-  return (
-    <div class="kumu-canvas-panel kumu-canvas-zoom" role="group" aria-label={tr("Zoom", "表示倍率")}>
-      <IconButton d="M5 12h14" label={tr("Zoom out", "縮小")} onClick={() => zoom(0.8)} />
-      <output>{`${Math.round(scale * 100)}%`}</output>
-      <IconButton d="M12 5v14M5 12h14" label={tr("Zoom in", "拡大")} onClick={() => zoom(1.25)} />
-      <IconButton d="M8.5 4H4v4.5M15.5 4H20v4.5M4 15.5V20h4.5M20 15.5V20h-4.5" label={tr("Fit to screen", "全体を表示")} size={17} onClick={fit} />
-    </div>
-  );
-}
-
-function Canvas(v: CanvasView) {
-  const r = v.refs;
-  return (
-    <div ref={r.root} class="kumu-canvas" tabIndex={0} aria-label={v.title}>
-      {/* 箱は canvas-viewer.ts が id ごとに入れ替える */}
-      <svg ref={r.svg} class="kumu-canvas-board" width="100%" height="100%"><g ref={r.world} /></svg>
-      <div class="kumu-canvas-panel kumu-canvas-heading" aria-label={tr("Board information", "ボード情報")}><span class="kumu-canvas-brand">kumu</span><Icon class="kumu-canvas-mark" size={23} d={SERVICE_ICON.canvas} />
-        {v.onTitleClick ? <button type="button" class="kumu-canvas-title" aria-haspopup="dialog" title={tr("Edit file details", "ファイル情報を編集")} onClick={v.onTitleClick}>{v.title || tr("Untitled", "無題")}</button>
-          : <div class="kumu-canvas-title">{v.title}</div>}
-      </div>
-      <ZoomControls scale={v.scale} zoom={v.zoom} fit={v.fit} />
-      <details ref={r.menu} class="kumu-canvas-menu" onKeyDown={(e) => { if (e.key === "Escape") { r.menu.current!.open = false; r.summary.current!.focus(); e.preventDefault(); } e.stopPropagation(); }}>
-        <summary ref={r.summary} class="kumu-canvas-panel">{tr("Options ▾", "オプション ▾")}</summary>
-        <div class="kumu-canvas-panel kumu-canvas-actions">
-          <button type="button" disabled={v.exporting} onClick={() => v.exportImage(false)}>{tr("Download image", "画像をダウンロード")}</button>
-          <button type="button" disabled={v.exporting || !v.canCopy} title={v.canCopy ? undefined : tr("Open in a browser that supports copying images.", "画像のコピーに対応したブラウザーで開く")} onClick={() => v.exportImage(true)}>{tr("Copy image", "画像をコピー")}</button>
-        </div>
-      </details>
-      <div class="kumu-canvas-panel kumu-canvas-status" role="status" style={{ display: v.status ? "block" : "none" }}>{v.status}</div>
-    </div>
-  );
-}
-
-export const drawCanvas = (el: HTMLElement, v: CanvasView | null): void => render(v && <Canvas {...v} />, el);

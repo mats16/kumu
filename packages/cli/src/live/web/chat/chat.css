@@ -1,0 +1,145 @@
+.kumu-feedback { font-size: 11px; color: var(--kumu-brand); }
+.kumu-error-text { color: var(--kumu-error-ink); }
+.kumu-prompt { display: grid; gap: 8px; }
+.kumu-prompt-row { display: flex; gap: 8px; align-items: flex-end; }
+.kumu-prompt textarea {
+  flex: 1; min-width: 0; min-height: 38px; max-height: 160px; box-sizing: border-box; resize: none; overflow: auto;
+  padding: 9px 10px; border: 1px solid var(--kumu-line); border-radius: var(--kumu-radius);
+  background: var(--kumu-field); color: var(--kumu-ink); font: 12px/1.5 system-ui, sans-serif; white-space: pre-wrap;
+}
+.kumu-prompt textarea.kumu-prompt-empty { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kumu-prompt-send {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0; border: 0;
+  border-radius: var(--kumu-radius); background: var(--kumu-accent); color: var(--kumu-accent-ink); cursor: pointer;
+}
+.kumu-prompt-send:disabled { opacity: .35; cursor: default; }
+.kumu-prompt-send:focus-visible { outline: 2px solid var(--kumu-focus); outline-offset: 2px; }
+
+.live-chat { position: relative; }
+.live-chat:not([hidden]) {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--kumu-panel); color: var(--kumu-ink);
+  border-left: 1px solid var(--kumu-line);
+}
+.live-chat-heading { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 12px 0 18px; border-bottom: 1px solid var(--kumu-line); }
+.live-chat-heading strong { flex: 1; font-size: 15px; color: var(--kumu-ink-strong); }
+.live-claude { color: #d97757; }
+.live-conversation { flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 18px; line-height: 1.65; }
+.live-repair { grid-column: 1 / -1; max-height: 8em; overflow: auto; overflow-wrap: anywhere; font-size: 12px; color: var(--kumu-error-ink); }
+.live-repair summary { cursor: pointer; }
+.live-preview-alert { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#app:has(.live-chat:not([hidden]) .live-repair) pre:is(.live-build-error, .live-canvas-error) { display: none; }
+.live-chat-intro { margin: 0; color: var(--kumu-sub); }
+.live-question {
+  margin: 20px 0 12px auto; padding: 9px 13px; background: color-mix(in srgb, var(--kumu-accent) 12%, transparent);
+  border-radius: 16px 16px 3px 16px; width: fit-content; max-width: 85%;
+}
+.live-conversation > :first-child, .live-conversation > :first-child .live-question { margin-top: 0; }
+.live-chat small { color: var(--kumu-sub); font-size: 11px; }
+.live-question small { display: block; margin-bottom: 3px; }
+.live-chat .kumu-prompt { padding: 12px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.live-chat .kumu-prompt-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; padding: 12px 9px 7px;
+  background: var(--kumu-field); border: 1px solid var(--kumu-line); border-radius: 18px; box-shadow: 0 2px 6px #00000008;
+}
+.live-chat .kumu-prompt-row:focus-within { border-color: var(--kumu-focus); }
+.live-chat textarea {
+  grid-column: 1 / -1; min-height: 24px; padding: 2px 5px; border: 0; outline: none; background: transparent; font-size: 14px; line-height: 20px;
+}
+.live-chat .kumu-prompt-send { grid-column: 2; width: 28px; height: 28px; border-radius: 50%; }
+.live-images { grid-column: 1 / -1; display: flex; gap: 10px; overflow-x: auto; padding: 4px 5px 6px; }
+.live-images > div { position: relative; flex: none; }
+.live-images img { display: block; width: 60px; height: 60px; object-fit: cover; border: 1px solid var(--kumu-line); border-radius: 10px; }
+.live-images button {
+  position: absolute; right: -4px; top: -4px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0;
+  color: white; background: #263842; border: 1px solid white; border-radius: 50%; cursor: pointer;
+}
+.live-images button:hover { background: #101820; }
+.live-question .live-images { padding: 0; }
+.live-question .live-images img { object-fit: contain; background: var(--kumu-field); }
+.live-model { min-width: 0; justify-self: end; max-width: 100%; }
+.live-model button {
+  display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--kumu-ink);
+  padding: 6px 10px; border-radius: 10px; font: inherit; cursor: pointer;
+}
+.live-model button:hover, .live-model button[aria-expanded=true], .live-model button[aria-pressed=true] { background: color-mix(in srgb, var(--kumu-ink) 7%, transparent); }
+.live-model .live-model-toggle { max-width: 100%; border-radius: 16px; font-size: 12px; }
+.live-model-toggle span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.live-model-toggle small, .live-model-toggle svg { flex: none; color: var(--kumu-sub); }
+.live-model-menu {
+  position: absolute; right: 16px; bottom: 62px; z-index: 1; display: flex; flex-direction: column; box-sizing: border-box;
+  width: min(270px, 100% - 32px); max-height: min(540px, 100% - 76px); padding: 6px; background: var(--kumu-panel);
+  border: 1px solid var(--kumu-line); border-radius: 16px; box-shadow: var(--kumu-shadow); overflow: auto;
+}
+.live-model-menu [role], .live-model-menu .live-model-back, .live-model-menu .live-model-name {
+  padding: 6px 10px; color: var(--kumu-sub); font-size: 12px; overflow-wrap: anywhere;
+}
+.live-model-menu .live-model-name { flex-direction: column; align-self: center; max-width: 100%; padding: 3px 14px; gap: 0; }
+.live-model-name strong { color: var(--kumu-focus); font-size: 14px; }
+.live-model-name span { display: flex; align-items: center; gap: 2px; }
+.live-model-menu svg { flex: none; }
+.live-model-list { overflow-y: auto; }
+.live-model-list button { width: 100%; justify-content: space-between; text-align: left; overflow-wrap: anywhere; }
+.live-model-menu:has(.live-effort) { max-width: 246px; }
+.live-effort { position: relative; margin: 6px 10px 4px; }
+.live-effort::before {
+  content: ""; position: absolute; inset: 4px 0; border-radius: 16px;
+  background: linear-gradient(to right, var(--kumu-pick) var(--progress), var(--kumu-line) var(--progress));
+}
+.live-effort div { position: absolute; inset: 0 14px; display: flex; align-items: center; justify-content: space-between; }
+.live-effort i { width: 4px; height: 4px; border-radius: 50%; background: var(--kumu-sub); opacity: .5; }
+.live-effort i.filled { background: white; opacity: .55; }
+.live-effort input {
+  position: relative; display: block; appearance: none; width: 100%; height: 32px; margin: 0; cursor: pointer;
+  background: transparent; border-radius: 16px; outline-offset: 2px;
+}
+.live-effort input::-webkit-slider-thumb {
+  appearance: none; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--kumu-focus); background: white;
+}
+.live-effort input::-moz-range-thumb {
+  box-sizing: border-box; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--kumu-focus); background: white;
+}
+.live-model[data-effort=max] { --kumu-focus: #cbb0ff; }
+.kumu-light .live-model[data-effort=max] { --kumu-focus: #602ab4; }
+.live-model[data-effort=max] .live-model-toggle small { color: var(--kumu-focus); }
+.live-model[data-effort=max] .live-effort::before {
+  background:
+    radial-gradient(circle at 9px 6px, #fffb 1px, transparent 1.6px) 0 0 / 49px 100%,
+    radial-gradient(circle at 21px 17px, #fffa 1px, transparent 1.8px) 0 0 / 37px 100%,
+    radial-gradient(circle at 7px 13px, #fff9 .7px, transparent 1.3px) 0 0 / 29px 100%,
+    radial-gradient(circle at 32px 3px, #fff8 .6px, transparent 1.3px) 0 0 / 43px 100%,
+    linear-gradient(110deg, #392674, #794ab2, #462982);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-model[data-effort=max] .live-effort::before { animation: live-stars .4s linear infinite; }
+}
+@keyframes live-stars { to { background-position: 49px 0, 37px 0, 29px 0, 43px 0, 0 0; } }
+.live-permission { padding: 12px; border: 1px solid var(--kumu-line); border-radius: 12px; }
+.live-permission code { display: block; margin-top: 6px; color: var(--kumu-sub); }
+.live-permission pre { white-space: pre-wrap; max-height: 20vh; overflow: auto; padding: 8px; margin: 8px 0 12px; border-radius: 6px; background: var(--kumu-panel-2); }
+.live-permission > div { display: flex; justify-content: flex-end; gap: 8px; }
+.live-work, .live-steps { margin-bottom: 10px; }
+div.live-work, .live-work summary, .live-tool { display: flex; align-items: center; gap: 7px; color: var(--kumu-sub); font-size: 12px; }
+.live-work summary { cursor: pointer; gap: 3px; padding: 3px 0; }
+.live-work summary::-webkit-details-marker { display: none; }
+.live-work summary:hover { color: var(--kumu-ink-strong); }
+.live-work[open] summary .kumu-icon { transform: rotate(90deg); }
+.live-work[open] summary { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--kumu-line); }
+.live-steps { display: grid; gap: 6px; }
+.live-tool .kumu-ring { width: 14px; height: 14px; border-color: var(--kumu-line); border-top-color: #d97757; }
+.live-responding { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--kumu-sub); }
+.live-responding time { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.live-responding span { width: 5px; height: 5px; border-radius: 50%; background: #d97757; }
+@media (prefers-reduced-motion: no-preference) {
+  .live-responding span { animation: live-pulse 1.2s ease-in-out infinite; }
+  .live-responding span:nth-child(2) { animation-delay: .15s; }
+  .live-responding span:nth-child(3) { animation-delay: .3s; }
+}
+@keyframes live-pulse { 0%, 70%, 100% { opacity: .35; } 35% { opacity: 1; transform: translateY(-3px); } }
+@media (max-width: 700px) {
+  .live-chat-heading { min-height: 40px; }
+  .live-chat .kumu-prompt { padding: 8px 12px; }
+}
+.live-chips { max-height: 12vh; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.live-chip { border: 1px solid #ead18c; background: #fff7df; border-radius: 999px; padding: 3px 10px; font: 12px system-ui, sans-serif; color: #5a4a1c; cursor: pointer; }
+.live-chat .kumu-feedback { color: var(--kumu-sub); font-size: 12px; }
+.live-chat .kumu-error-text { color: var(--kumu-error-ink); }

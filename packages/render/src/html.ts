@@ -15,8 +15,7 @@ import { esc, type ResolveImage } from "./svg.ts";
 import { VIEWER_CSS, VIEWER_JS } from "./viewer.gen.ts";
 import { pageFontNeeds } from "./page-fonts.ts";
 import { canvasFontNeeds } from "./canvas-graphics.ts";
-import type { CanvasInput } from "./canvas-viewer.ts";
-import type { ViewerInput } from "./viewer.ts";
+import type { CanvasInput, ViewerInput } from "./viewer-input.ts";
 
 const SUBSET = /^Noto (Sans|Serif)( |$)/;
 const sha = (s: string): string => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;

@@ -125,6 +125,8 @@ export class DomGlyphs implements Glyphs {
       svg.append(t);
       (document.body ?? document.documentElement).append(svg);
       this.text = t;
+      // 同期のページ描画中だけ共用し、表示の更新や破棄で計測用 SVG をホストに残さない。
+      queueMicrotask(() => svg.remove());
     }
     const t = this.text;
     t.setAttribute("font-family", `'${fam}'`); // svg.ts の tspan と同じ書き方（ブラウザーが同じ書体を選ぶ）

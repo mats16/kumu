@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { rootOrigin } from "@kumu/core/origin";
@@ -14,9 +14,9 @@ import { compileDeck } from "../src/index.ts";
 import { createRenderer } from "@kumu/render/renderer";
 import { loadDeck } from "@kumu/slides-google/prepare-deck";
 import { sceneDiagnostics } from "@kumu/slides-google/lint-deck";
-import type { mountViewer } from "@kumu/render/viewer";
+import type { mountViewer } from "@kumu/viewer";
 
-const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../../render/src"), CORE = join(import.meta.dir, "../../slides-core/src");
+const ROOT = join(import.meta.dir, "../../.."), VIEWER = join(ROOT, "packages/viewer/src"), CORE = join(import.meta.dir, "../../slides-core/src");
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const B = { copyright: "© Example" };
 
@@ -29,25 +29,30 @@ async function withDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-test("kumu/viewer は描く部品だけを持ち、組む部品（レイアウト・記法・テーマ）を読まない", async () => {
-  const r = await Bun.build({ entrypoints: [join(SRC, "viewer.ts")], target: "browser", format: "esm" });
+test("公開 viewer は描画だけを読み、コンパイラ・Live・チャット・Node を含まない", async () => {
+  const r = await Bun.build({ entrypoints: [join(VIEWER, "viewer.ts")], target: "browser", format: "esm", metafile: true });
   expect(r.success).toBe(true);
-  const js = await r.outputs[0]!.text(), modules = js.match(/^\/\/ \S+\.tsx?$/gm)!.map((m) => relative(SRC, resolve(m.slice(3))));
-  expect(modules.filter((m) => !m.startsWith("../")).sort()).toEqual(["canvas-export.ts", "canvas-graphics.ts", "canvas-svg.ts", "canvas-viewer.ts", "node-svg.ts", "page-fonts.ts", "page-svg.ts", "renderer.ts", "svg.ts", "viewer-ui.tsx", "viewer.ts", "webfonts.ts"]);
-  expect(js).not.toMatch(/["']node:|\.wasm/);
-  const web = await import(join(SRC, "viewer.ts"));
-  expect([typeof web.createRenderer, typeof web.mountViewer, typeof web.missingFonts]).toEqual(["function", "function", "function"]);
+  const inputs = Object.keys(r.metafile!.inputs);
+  expect(inputs.filter((p) => /(?:^|\/)packages\/(?!viewer\/|render\/|core\/|ui\/)/.test(p))).toEqual([]);
+  expect(inputs.filter((p) => /(?:^|\/)node_modules\/(?!preact\/|budoux\/)/.test(p))).toEqual([]);
+  expect(await r.outputs[0]!.text()).not.toMatch(/["']node:|\.wasm|EventSource|\/api\/|Claude/);
+  const css = await Bun.build({ entrypoints: [join(VIEWER, "viewer.css")] });
+  expect(await css.outputs[0]!.text()).not.toMatch(/\.live-|\.kumu-prompt|\.pick-|(?:^|[\s,])body\s*\{/);
+  const web = await import("@kumu/viewer");
+  for (const fn of [web.createRenderer, web.mountViewer, web.mountDocumentViewer, web.mountCanvasViewer, web.missingFonts]) expect(typeof fn).toBe("function");
 });
 
 test.each([
-  ["canvas-viewer.ts", /\/(?:core\/src\/scene|render\/src\/(?:node-svg|page-svg|page-fonts))\.ts$/],
-  ["renderer.ts", /\/(?:core\/src\/canvas|render\/src\/canvas-[\w-]+)\.ts$/],
-] as const)("%s を単体で組むともう一方の描画やレイアウトは入らない", async (entry, forbidden) => {
-  const bundle = await Bun.build({ entrypoints: [join(SRC, entry)], target: "browser", metafile: true });
+  ["viewer/src/canvas/canvas-viewer.ts", /\/(?:core\/src\/scene\.ts|render\/src\/(?:node-svg|page-svg|page-fonts)\.ts|viewer\/src\/(?:slides|document)\/)/],
+  ["viewer/src/slides/slide-viewer.ts", /\/(?:core\/src\/canvas\.ts|render\/src\/canvas-|viewer\/src\/(?:canvas|document)\/)/],
+  ["viewer/src/document/document-viewer.ts", /\/(?:core\/src\/canvas\.ts|render\/src\/canvas-|viewer\/src\/(?:canvas|slides)\/)/],
+  ["render/src/renderer.ts", /\/(?:core\/src\/canvas\.ts|render\/src\/canvas-|viewer\/src\/|node_modules\/preact\/)/],
+] as const)("%s は単体で組んでも他の表示を読み込まない", async (entry, forbidden) => {
+  const bundle = await Bun.build({ entrypoints: [join(ROOT, "packages", entry)], target: "browser", metafile: true });
   expect(bundle.success).toBe(true);
   const inputs = Object.keys(bundle.metafile!.inputs);
   expect(inputs.some((file) => file.endsWith(entry))).toBe(true);
-  expect(inputs.filter((file) => forbidden.test(file))).toEqual([]);
+  expect(inputs.filter((file) => forbidden.test("/" + file))).toEqual([]);
 });
 
 test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を持たず、渡したファイルだけで Node と同じデッキを組む", () => withDir(async (dir) => {
@@ -391,7 +396,7 @@ type Od = { compileDeck: typeof import("@kumu/slides-core/compile-deck").compile
 test.skipIf(!existsSync(CHROME))("厳しい CSP のブラウザーで JSON を組んで描き、独自の scheme の画像を使い、危ないリンクと文字を実行しない。直したページだけを差し替える", () => withDir(async (dir) => {
   const entry = join(dir, "entry.ts");
   writeFileSync(entry, `import { compileDeck } from ${JSON.stringify(join(CORE, "compile-deck.ts"))};
-import { createRenderer, mountViewer } from ${JSON.stringify(join(SRC, "viewer.ts"))};
+import { createRenderer, mountViewer } from ${JSON.stringify(join(VIEWER, "viewer.ts"))};
 Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });`);
   const r = await Bun.build({ entrypoints: [entry], target: "browser", format: "iife", minify: true });
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
@@ -431,6 +436,8 @@ Object.assign(globalThis, { od: { compileDeck, createRenderer, mountViewer } });
     viewer.next();
     check(root.querySelector('svg[data-kumu-id="p2"] [data-kumu-path="/1/body/0"]')?.textContent?.includes("直した"), "直したページを描く");
     viewer.destroy();
+    await Promise.resolve();
+    check(!document.querySelector('body > svg[aria-hidden="true"]'), "幅を測った SVG をホストに残さない");
 
     const blank = await od.compileDeck({ type: "blank", footer: false, body: [{ type: "text", text: " ", mono: true }] }, opts);
     check(blank.scene, "空白の文字も組める");

@@ -1,7 +1,7 @@
 ---
 name: kumu-refs
 description: >-
-  Record the sources and claims behind a material in a ledger file (refs.json, "apiVersion": "refs/v1") while researching, check the claims against the sources, merge ledgers written in parallel, and find sources used before - with the kumu CLI (kumu lint, kumu refs-dump, kumu refs-merge, kumu refs-search). Use when researching for slides or a document, even before any material exists 「出典を控えて」「調べて資料にする」「裏付けを確かめて」「数字を出典と照らして」「前に使った出典は」, when a folder has a JSON file with "apiVersion": "refs/v1", or when deck.json or doc.json has "refs". Writing the pages is kumu-slides; writing the document is kumu-docs.
+  Record the sources and claims behind a material in a ledger file (refs.json, "apiVersion": "refs/v1") while researching, check the claims against the sources, merge ledgers written in parallel, and find sources used before - with the kumu CLI (kumu lint, kumu refs-dump, kumu refs-merge, kumu search --kind refs). Use when researching for slides or a document, even before any material exists 「出典を控えて」「調べて資料にする」「裏付けを確かめて」「数字を出典と照らして」「前に使った出典は」, when a folder has a JSON file with "apiVersion": "refs/v1", or when deck.json or doc.json has "refs". Writing the pages is kumu-slides; writing the document is kumu-docs.
 ---
 
 # Sources and facts for materials (kumu refs)
@@ -80,10 +80,15 @@ Lint of the material then checks each page or section that has numbers:
 
 A matching number is not a matching claim (「処理速度が 3.2 倍」 and 「売上が 3.2 倍」). Bind a candidate only when its claim's subject and conditions are what the page says; otherwise add a new fact. Claims without numbers (availability, names) cannot be found by lint; check them with `kumu refs-dump`.
 
-## Find sources used before: `kumu refs-search`
+## Search local materials
 
 ```sh
-kumu refs-search "Unity Catalog 価格" Customers Research
+kumu search "Unity Catalog 価格" --root-dir Customers
+kumu search "Unity Catalog 価格" --kind refs Customers Research
+kumu index --root-dir Customers
+kumu dict download
 ```
 
-reads every ledger (`refs/v1` file) under the folders given, across folders, and prints one line per source document (the same URL, Google file ID or local file merged, newest `checkedAt` first, with every ledger and ID that holds it) and one line per fact. It needs no knowledge of where earlier research was saved, only folders to look under. It reads ledgers only; words that are only in a page or document text are found with `grep`. Point the new material's `refs` at the ledger found, or merge it with this research's ledger. Matching rules and output: [format.md](references/format.md#refs-search).
+`kumu search` returns JSON for matching Slides, Canvas, Docs and ledger entries. `--kind refs` returns Markdown grouped by source document, with the newest record first and every ledger path and ID. It also accepts several folders or ledger files. A ledger can be reused through `refs` or merged with another ledger.
+
+Search and the Live picker sync the local index on demand. `kumu index` runs an incremental update for scripts and hooks. The optional dictionary enables Japanese base-form matches. [Search, storage and matching rules](references/format.md#search).

@@ -35,8 +35,9 @@ import { specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/presentation/decode";
 import { one, askedHelp } from "./args.ts";
 import { today, out, runCli } from "./runtime.ts";
-import { slideArgs, USAGE, COMMANDS, helpOf, need, pages, size, outDir, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
-import { dumpReferences, mergeReferences, searchReferences } from "./references.ts";
+import { USAGE, COMMANDS, helpOf, need } from "./commands.ts";
+import { slideArgs, pages, size, outDir, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
+import { dumpReferences, mergeReferences } from "./references.ts";
 import { listPages } from "./slide-pages.ts";
 import { lintSlides } from "./slide-lint.ts";
 import { publishSlides } from "./slide-publish.ts";
@@ -78,8 +79,6 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       return dumpReferences(a);
     case "refs-merge":
       return mergeReferences(a);
-    case "refs-search":
-      return searchReferences(a);
     case "requests":
       need(a, 2);
       return out((await loadDeckWithFonts(a.pos[1]!, slideLoadOptions(a), fontsCacheDir())).loaded.requests);

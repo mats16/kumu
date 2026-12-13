@@ -19,7 +19,7 @@ export type PreviewStartOptions = {
   rejectInitialBuildError?: boolean;
   /** 選択画面が開いているサーバー。形式ごとの URL にアプリを載せる */
   server?: LocalServer;
-  pickerUrl?: string;
+  pickerUrl?: () => string;
 };
 
 export type PreviewContext = {
@@ -50,13 +50,14 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
 }): Promise<{ url: string; rebuild(): Promise<void>; close(): Promise<void> }> {
   const file = resolve(o.file), events = createEvents();
   const previewId = randomUUID();
-  let session: Session = { previewId, kind: o.kind, file, pickerUrl: o.pickerUrl, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
+  let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
+  const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
   const watcher = await watchBuild<{ input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: o.build, rejectInitialBuildError: o.rejectInitialBuildError,
     onBuild: (r) => {
       session = (r.value ? { ...session, input: r.value.input, title: r.value.title, revision: r.value.revision, error: "" } : { ...session, error: r.error }) as Session;
       o.onBuild?.(r.error);
-      events.send("session", session);
+      events.send("session", snapshot());
     },
   });
   let server: LocalServer;
@@ -76,7 +77,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   // live-poll や古い画面が来ても、何が足りないかを言って断る
   if (!o.feedback && o.kind !== "docs") app.all(`/api/${o.kind}/feedback/*`, (c) => c.json({ error: "外部 Agent の指示の受け取りは kumu live を --feedback で起動したときだけ（AI の Agent が live-poll で受け取る）。--feedback を付けて起動し直す" }, 404));
   o.routes?.(app, ctx);
-  app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", session], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
+  app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));
   app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live"));
   server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); });

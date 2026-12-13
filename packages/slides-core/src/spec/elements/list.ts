@@ -7,7 +7,7 @@ import { HEAD_GAP, HEAD_PT, LIST_GAP, MARK_GAP, NUM } from "../../layout/constan
 import { ON_FILL } from "@kumu/elements/palette";
 import { firstPt, numW, specTextH } from "../../measure.ts";
 import { checkNoEmphasis, specBullets, specColor, specMd, specPlain } from "@kumu/elements/spec/md";
-import { has, isDict, LIST_ITEM, specCheck, type Obj } from "@kumu/elements/spec/schema";
+import { has, isDict, LIST_ITEM, MARK_KEYS, specCheck, type Obj } from "@kumu/elements/spec/schema";
 import type { ElementLayout } from "../element-layout.ts";
 import type { ElementOf } from "@kumu/elements/spec/types";
 import { fixed, nonEmpty } from "@kumu/elements/spec/util";
@@ -22,7 +22,7 @@ export function checkList(e: ElementOf<"list">, loc: string): void {
     const l = `${loc}（list）.items[${i}]`;
     if (isDict(it0)) {
       specCheck(it0, LIST_ITEM, l);
-      const ms = ["icon", "num", "image"].filter((k) => has(it0, k));
+      const ms = MARK_KEYS.filter((k) => has(it0, k));
       if (ms.length > 1) throw new KumuError(`${l}: 項目の印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
     }
     const it: Obj = typeof it0 === "string" ? { text: it0 } : (it0 as Obj);
@@ -59,7 +59,7 @@ export function listRows(sp: ElementLayout, e: ElementOf<"list">, w: number, loc
 export function listMarks(e: ElementOf<"list">): ListMark[] {
   return e.items.map((it0, i) => {
     const it: ListItem = isDict(it0) ? it0 : {};
-    const m = (["icon", "num", "image"] as const).find((k) => has(it, k));
+    const m = MARK_KEYS.find((k) => has(it, k));
     // 書いた印のキーと値の組（icon・image は文字、num は文字か数）は schema が確かめた
     const [kind, v] = (m ? [m, it[m]] : has(e, "icon") ? ["icon", e.icon] : ["num", (e.start ?? 1) + i]) as ListMark;
     return (kind === "num" && Number.isInteger(v) && has(e, "digits") ? [kind, (v as number) < 0 ? "-" + String(-v).padStart(e.digits! - 1, "0") : String(v).padStart(e.digits!, "0")] : [kind, v]) as ListMark;

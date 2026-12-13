@@ -30,6 +30,19 @@ export const refsPath = s.custom<string>("refsPath", "台帳ファイル（refs/
 const HTTP = /^https?:\/\//i;
 /** ページのリンクになり得る location（読み手が開けるのは http(s) だけ）。社外向けの点検でページのリンクと突き合わせる */
 export const linkOf = (r: Reference): string | undefined => r.location && HTTP.test(r.location) ? r.location : undefined;
+
+// 同じ出典へのリンクか。Google の文書は /edit・/view・#slide= が違ってもファイルの ID で、ほかは #… と末尾の / を除いて比べる
+export const referenceLinkKey = (u: string) => {
+  try {
+    const url = new URL(u);
+    const id = ["docs.google.com", "drive.google.com"].includes(url.hostname)
+      ? /\/d\/([\w-]{20,})(?:\/|$)/.exec(url.pathname)?.[1] ?? url.searchParams.get("id") : null;
+    if (id) return `google:${id}`;
+    url.hash = "";
+    url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+    return url.href;
+  } catch { return u; }
+};
 // http(s) は書き損じ（https:example.com）を止めるため URL として読めるかも見る
 const location = s.custom<string>("location", "出典を確かめに開く 1 行の場所（http(s) の URL・アプリのリンク・ファイルのパス・誰がいつ言ったか）。http(s) なら正しい URL", (v): v is string => {
   if (!oneLine.check(v)) return false;

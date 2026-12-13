@@ -5,7 +5,7 @@ import { readPageSources } from "@kumu/slides-core/spec/read-pages";
 import type { Dict } from "@kumu/elements/theme";
 import type { Args } from "./args.ts";
 import { out } from "./runtime.ts";
-import { need } from "./slide-options.ts";
+import { need } from "./commands.ts";
 
 export function relativePageFile(deckFile: string) {
   // native は symlink/.. を OS と同じ順で解く。

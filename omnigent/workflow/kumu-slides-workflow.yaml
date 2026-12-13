@@ -44,7 +44,7 @@ steps:
 
       **Details:**
       - Ledger rules: the kumu-refs skill. Write `title`, `location` and `checkedAt` while the source is open; write the whole claim with its conditions and qualifiers.
-      - Sources used before: `kumu refs-search` (kumu-refs).
+      - Sources used before: `kumu search --kind refs` (kumu-refs).
       - Parallel readers: give each its own file and an ID prefix before it starts (`A-S1`, `B-S1`), then `kumu refs-merge a.json b.json --out refs.json`. Readers return the points with their fact IDs, not the raw text.
       - Only words, numbers and names found in the sources may reach the pages.
   - id: brief

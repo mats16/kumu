@@ -124,7 +124,7 @@ test("Google 通信は google/ に閉じ、Canvas と共通処理はスライド
     for (const file of walk(src)) {
       const from = relative(src, file);
       if (pkg === "slides-google" && from.startsWith("google/")) continue;
-      if (pkg === "cli" && !/^(?:canvas(?:-api)?|args|runtime|composer-input|source-file|live\/server\/(?:app|canvas|preview))\.ts$/.test(from)) continue;
+      if (pkg === "cli" && !/^(?:canvas(?:-api)?|args|runtime|composer-input|source-file|commands|root-dir|reference-file|(?:dict|index|search)-command|live\/server\/(?:app|canvas|preview|pick))\.ts$/.test(from)) continue;
       for (const { spec, typeOnly } of imports(file)) {
         if (typeOnly) continue;
         const to = spec.startsWith(".") ? relative(src, resolve(dirname(file), spec)) : spec.replace("@kumu/" + pkg + "/", "");
@@ -133,6 +133,44 @@ test("Google 通信は google/ に閉じ、Canvas と共通処理はスライド
           : /^(?:slides(?:\.ts)?$|slide-|variants\/)/.test(to);
         if (forbidden) violations.push(relative(PACKAGES, file) + " → " + spec);
       }
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+// 型の参照も含む。検索の組み立ては catalog だけが行う。
+const searchImports: Record<string, readonly string[]> = {
+  "search/catalog.ts": ["search/discover.ts", "search/ledgers.ts", "search/material-uses.ts", "search/query.ts", "search/snippet.ts", "search/sqlite.ts", "search/sync.ts", "japanese/tokenizer.ts"],
+  "search/ledgers.ts": ["search/discover.ts", "search/extract.ts", "search/sqlite.ts", "reference-file.ts"],
+  "search/material-uses.ts": ["search/discover.ts", "search/extract.ts"],
+  "search/sync.ts": ["search/discover.ts", "search/extract.ts", "search/query.ts", "search/sqlite.ts"],
+  "search/sqlite.ts": ["search/discover.ts", "search/extract.ts", "search/query.ts"],
+  "search/snippet.ts": ["search/source-text.ts", "search/query.ts"],
+  "search/discover.ts": ["search/extract.ts"],
+  "search/extract.ts": ["search/source-text.ts"],
+  "search/source-text.ts": [],
+  "search/query.ts": [],
+  "japanese/tokenizer.ts": ["japanese/dictionary.ts"],
+  "japanese/dictionary.ts": [],
+};
+
+test("検索と日本語処理の依存を一方向に保ち、CLI と Live は catalog 経由で検索する", () => {
+  const src = join(PACKAGES, "cli/src"), violations: string[] = [];
+  for (const file of walk(src)) {
+    const from = relative(src, file);
+    const search = from.startsWith("search/"), japanese = from.startsWith("japanese/");
+    for (const { spec, typeOnly } of imports(file)) {
+      const internal = spec.startsWith(".") || spec.startsWith("@kumu/cli/");
+      const to = spec.startsWith(".") ? relative(src, resolve(dirname(file), spec))
+        : internal ? spec.slice("@kumu/cli/".length) + ".ts" : spec;
+      const forbidden =
+        (from === "search/sqlite.ts" && internal && !typeOnly) ||
+        (to === "node:sqlite" && from !== "search/sqlite.ts") ||
+        (to.startsWith("lindera-wasm") && from !== "japanese/tokenizer.ts") ||
+        ((search || japanese) && internal && !searchImports[from]?.includes(to)) ||
+        (!search && to.startsWith("search/") && to !== "search/catalog.ts") ||
+        ((search || japanese) && /^(?:@kumu\/(?:cli|google|.*-google|render|ui)\b|@kumu\/docs-core\/lint$)/.test(to));
+      if (forbidden) violations.push(from + " → " + spec);
     }
   }
   expect(violations).toEqual([]);

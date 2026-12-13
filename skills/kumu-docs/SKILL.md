@@ -74,7 +74,7 @@ Sources and claims live in a separate ledger file (`refs.json`), usually written
 
 | What | Where |
 |---|---|
-| The ledger: sources, facts, `verifiedAt`, `kumu refs-dump` / `refs-merge` / `refs-search` | the **kumu-refs** skill |
+| The ledger: sources, facts, `verifiedAt`, `kumu refs-dump` / `refs-merge` / `search --kind refs` | the **kumu-refs** skill |
 | `refs` in deck.json, `factIds` and `citation` on a page | the kumu-slides skill |
 | `refs` in doc.json, `<!-- facts: … -->` under a heading, `--external` | [doc-json.md](references/doc-json.md#sources-and-facts-refs-and--facts----) |
 
@@ -96,9 +96,11 @@ kumu html doc.json --out viewer
 kumu live doc.json --no-open
 ```
 
-`kumu live doc.json` opens a read-only document at `/docs` and prints its URL as JSON. `--no-open` leaves the browser closed. The folder browser in `kumu live` opens the same view. The browser starts in the working directory by default. `kumu live --live-root ~/Documents` starts in Documents. Pages scroll vertically and update when the source changes. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. Documents have no chat or feedback queue.
+`kumu live doc.json` opens a read-only document at `/docs` and prints its URL as JSON. `--no-open` leaves the browser closed. The folder browser in `kumu live` opens the same view. The browser starts in the working directory by default. `kumu live --root-dir ~/Documents` starts in Documents. Pages scroll vertically and update when the source changes. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. Documents have no chat or feedback queue.
 
 The language selector saves English or Japanese in `ui.language` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
+
+`kumu search "<words>" --kind docs` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
 
 `render`, `html` and `live` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. The CLI can use cached fonts offline. The live browser view loads web fonts separately and reports substitutions in the diagnostics. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches. Fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
 

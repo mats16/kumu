@@ -1,4 +1,3 @@
-import { cardMark } from "@kumu/elements/spec/validate";
 // card（見出しと本文の箱。印のあるカード、濃い地のカード）。
 import { KumuError } from "@kumu/core/errors";
 import { strip } from "@kumu/core/py";
@@ -8,6 +7,8 @@ import { HEAD_GAP, MARK, MARK_END, MARK_GAP, MARK_IMG, MARK_IN, MARK_TOP, PILL_M
 import { cardGrow, cardH, firstPt, numW, specTextH } from "../../measure.ts";
 import { checkNoEmphasis, specBullets, specColor, specMd } from "@kumu/elements/spec/md";
 import { has } from "@kumu/elements/spec/schema";
+import { cardMark } from "@kumu/elements/spec/validate";
+import { cardBodyMode } from "../card-body.ts";
 import type { CardOptions } from "../draw.ts";
 import type { ElementLayout } from "../element-layout.ts";
 import type { ElementOf } from "@kumu/elements/spec/types";
@@ -34,16 +35,10 @@ export function cardEdge(e: ElementOf<"card">): Pick<CardOptions, "corner" | "ed
   return b && (s === undefined || s === "rectangle") ? { ...corner, edge: e.accentBar!.side, edge_color: specColor(e.accentBar!.color) } : corner;
 }
 
-/** 濃い地の印のないカード。 */
-export function darkCard(e: ElementOf<"card">, loc: string): boolean {
-  if (!has(ON_FILL, e.backgroundColor)) return false;
-  if (has(e, "itemPitch")) throw new KumuError(`${loc}（card）: 濃い地（${e.backgroundColor}）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す`);
-  return true;
-}
-
 /** 印のあるカード。h が null なら置かずに高さ（と最小の高さ least）を返す。 */
 export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number | null, loc: string): { h: number; least: number } | undefined {
   const m = cardMark(e), fill: string = e.backgroundColor ?? "CARD";
+  if (m === null && has(e, "itemPitch")) throw new KumuError(`${loc}（card）: 濃い地（${e.backgroundColor}）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す`);
   const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
   const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
   const mw = m === "num" ? numW(e.num!, "medium", e.numShape ?? "ellipse", sp.metrics) : size;
@@ -111,8 +106,9 @@ export function cardBody(e: ElementOf<"card">, loc: string, emph: string = ACCEN
 
 export function measureCard(sp: ElementLayout, e: ElementOf<"card">, w: number, loc: string, least: boolean): number {
   const size = e.fontSize ?? 11;
-  if (cardMark(e) || darkCard(e, loc)) return marked(sp, e, 0, 0, w, null, loc)![least ? "least" : "h"];
-  if (has(e, "itemPitch")) return cardH(w, { head: e.title ?? null, items: (e.items ?? []).map((x) => [...x] as [string, string]), step: e.itemPitch, size, least, hs: e.titleFontSize ?? null }, sp.metrics);
+  const mode = cardBodyMode(e);
+  if (mode === "marked") return marked(sp, e, 0, 0, w, null, loc)![least ? "least" : "h"];
+  if (mode === "plainItems") return cardH(w, { head: e.title ?? null, items: (e.items ?? []).map((x) => [...x] as [string, string]), step: e.itemPitch, size, least, hs: e.titleFontSize ?? null }, sp.metrics);
   const [body, bul] = cardBody(e, loc);
   return cardH(w, { head: e.title ?? null, body, bullets: bul, size, least, hs: e.titleFontSize ?? null }, sp.metrics);
 }
@@ -127,14 +123,15 @@ export function placeCard(sp: ElementLayout, e: ElementOf<"card">, x: number, y:
         + "背の高いカードと同じ行に置かない、文字を減らす、shape を外すのどれかにする"
         : `${loc}（card）: 角丸の丸み（テーマの cornerRadius ${fixed(diameter / 2)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
   }
-  if (cardMark(e) || darkCard(e, loc)) {
+  const mode = cardBodyMode(e);
+  if (mode === "marked") {
     marked(sp, e, x, y, w, h, loc);
     return;
   }
-  if ((e.align || e.valign) && !cardMark(e)) throw new KumuError(`${loc}（card）: align・valign は、印（icon・num・image）のあるカードで使う`);
+  if (e.align || e.valign) throw new KumuError(`${loc}（card）: align・valign は、印（icon・num・image）のあるカードで使う`);
   const colors = { fill: specColor(e.backgroundColor ?? "CARD"), line: specColor(e.borderColor ?? ((e.backgroundColor ?? "CARD") === "CARD" ? "RULE" : null)), ...cardEdge(e) };
   const sizes = Object.fromEntries(([["fontSize", "size"], ["titleFontSize", "head_size"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])); // 書いたときだけ渡す
-  if (has(e, "itemPitch")) {
+  if (mode === "plainItems") {
     if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new KumuError(`${loc}（card）: itemPitch は items と使い、items に記法を書かない`);
     return sp.emit("card", loc, e, { x, y, w, h, head: e.title ?? null, items: (e.items as [string, string][]).map((t) => [...t]), step: e.itemPitch, ...colors, ...sizes });
   }

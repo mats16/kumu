@@ -12,8 +12,7 @@ import { main } from "../src/cli.ts";
 import { canvasLive } from "../src/live/server/canvas.ts";
 import { createLocalApp } from "../src/live/server/app.ts";
 import { listen } from "../src/live/server/listen.ts";
-import { firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
-const ROOT = join(import.meta.dir, "../../.."), CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+import { CHROME, ROOT, firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
 test("Canvas は 7 種類の箱を同じ平面に描き、入力を変更せず数値・文字・画像を保つ", async () => {
@@ -92,10 +91,8 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     writeFileSync(entry, `
       import { compileCanvas } from ${JSON.stringify(join(ROOT, "packages/canvas-core/src/compile-canvas.ts"))};
       import { mountCanvasViewer } from ${JSON.stringify(join(ROOT, "packages/render/src/canvas-viewer.ts"))};
-      async function run() {
-      const result = document.getElementById("result");
-      const check = (ok, why) => { if (!ok) throw new Error(why); };
-      try {
+      window.runCanvasTest = async () => {
+        const check = (ok, why) => { if (!ok) throw new Error(why); };
         const input = ${JSON.stringify(input())};
         let copied, copyDone;
         const copyReady=new Promise(resolve=>copyDone=resolve);
@@ -182,10 +179,8 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         await copyReady;
         check(copied?.type==="image/png","PNG clipboard copy");
         viewer.destroy(); check(!root.children.length, "destroy");
-        result.textContent = "pass";
-      } catch(e) {result.textContent = String(e)}
-      }
-      run();
+        return "pass";
+      };
     `);
     const build = await Bun.build({ entrypoints: [entry], target: "browser", format: "iife", minify: true }); expect(build.success).toBe(true);
     const js = await build.outputs[0]!.text();
@@ -194,30 +189,14 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     // SDK の利用者と同じく viewer.css をファイルで読み、インラインの style 要素は許さない
     writeFileSync(join(dir, "viewer.css"), await (await Bun.build({ entrypoints: [join(ROOT, "packages/render/src/viewer.css")] })).outputs[0]!.text());
     const html = join(dir, "index.html");
-    writeFileSync(html, '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'unsafe-inline\'; style-src-elem \'self\'; font-src data:; img-src data:"><link rel="stylesheet" href="viewer.css"><div id="root" style="height:540px;width:960px"></div><pre id="result">pending</pre><script src="bundle.js"></script>');
-    // PNG の符号化は仮想時刻の外で進むため、実時間で完了を待つ。
-    const chrome = Bun.spawn([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "ignore" });
-    let socket: WebSocket | undefined;
+    writeFileSync(html, '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'unsafe-inline\'; style-src-elem \'self\'; font-src data:; img-src data:"><link rel="stylesheet" href="viewer.css"><div id="root" style="height:540px;width:960px"></div><script src="bundle.js"></script>');
+    // 遷移中のレンダラーにフォーカスを強制しない。読み込み後にタブをアクティブにしてから検証を始める。
+    const chrome = await openChrome(join(dir, "profile"));
     try {
-      const portFile = join(dir, "profile/DevToolsActivePort");
-      for (let i = 0; i < 300 && !existsSync(portFile); i++) await Bun.sleep(25);
-      const port = readFileSync(portFile, "utf8").split("\n")[0];
-      const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
-      socket = new WebSocket(pages.find(p => p.type === "page")!.webSocketDebuggerUrl);
-      await new Promise<void>((resolve, reject) => { socket!.onopen = () => resolve(); socket!.onerror = reject; });
-      const result = await new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Canvas のブラウザー検証が完了しない")), 20_000);
-        socket!.onmessage = event => {
-          const message = JSON.parse(String(event.data));
-          if (message.method === "Page.loadEventFired") socket!.send(JSON.stringify({ id: 2, method: "Runtime.evaluate", params: { expression: "new Promise(resolve=>{const t=setInterval(()=>{const r=document.getElementById('result');if(r && r.textContent!=='pending'){clearInterval(t);resolve(r.textContent)}},30)})", awaitPromise: true, returnByValue: true } }));
-          if (message.id === 2) { clearTimeout(timer); resolve(message.result?.result?.value ?? JSON.stringify(message)); }
-        };
-        socket!.send(JSON.stringify({ id: 8, method: "Emulation.setFocusEmulationEnabled", params: { enabled: true } }));
-        socket!.send(JSON.stringify({ id: 9, method: "Page.enable" }));
-        socket!.send(JSON.stringify({ id: 1, method: "Page.navigate", params: { url: pathToFileURL(html).href } }));
-      });
-      expect(result).toBe("pass");
-    } finally { socket?.close(); chrome.kill(); await chrome.exited; }
+      await chrome.open(pathToFileURL(html).href);
+      await chrome.send("Page.bringToFront");
+      expect(await chrome.evaluate("window.runCanvasTest()")).toBe("pass");
+    } finally { await chrome.close(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);
 

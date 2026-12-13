@@ -1,41 +1,51 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
 import { saveUiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
-import { installSkills } from "../../skills.ts";
+import { installSkills, whichInPath } from "../../skills.ts";
 import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../web/chat-images.ts";
 import { jsonBody, liveError } from "./app.ts";
 import type { PreviewContext } from "./preview.ts";
 
 type Skill = "kumu-slides" | "kumu-canvas";
 
-async function sdk(): Promise<typeof import("@anthropic-ai/claude-agent-sdk")> {
-  // 単体版では外部パッケージの名前を解決できないので、実行ファイルの隣から SDK の入口を直接読む。
-  const path = import.meta.url.includes("/$bunfs/")
-    ? join(dirname(process.execPath), "node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs")
-    : createRequire(import.meta.url).resolve("@anthropic-ai/claude-agent-sdk");
-  return import(pathToFileURL(path).href);
+export type ChatModel = { value: string; label: string; efforts: EffortLevel[] };
+
+function claudeExecutable() {
+  if (process.platform !== "win32") return whichInPath("claude");
+  for (const dir of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
+    const native = whichInPath("claude.exe", dir);
+    if (native) return native;
+    // Windows の npm は PATH にランチャーだけを置く。シェルを介さず本体を SDK に渡す。
+    if (!whichInPath("claude.cmd", dir) && !whichInPath("claude.ps1", dir)) continue;
+    const modules = basename(dir) === ".bin" && basename(dirname(dir)) === "node_modules" ? dirname(dir) : join(dir, "node_modules");
+    const npm = whichInPath("claude.exe", join(modules, "@anthropic-ai/claude-code/bin"));
+    if (npm) return npm;
+  }
+  return null;
 }
 
-export type ChatModel = { value: string; label: string; efforts: EffortLevel[] };
 // 起動場所に紐づく個人の MCP は使い、リポジトリの .mcp.json やフックは自動実行しない。
 function settings(): Options {
-  return { cwd: process.cwd(), settingSources: ["user", "local"] };
+  const claude = claudeExecutable();
+  if (!claude) throw liveError("Install Claude Code and make sure `claude` is on PATH before starting kumu live.",
+    "Claude Code をインストールし、PATH から `claude` を実行できる状態で kumu live を起動してください");
+  return { pathToClaudeCodeExecutable: resolve(claude), cwd: process.cwd(), settingSources: ["user", "local"] };
 }
 
 async function loadModels(): Promise<ChatModel[]> {
-  const { query } = await sdk();
+  const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const controller = new AbortController();
   // 空のストリームで初期化だけを行い、原稿も指示も送らずに選択肢を取得する。
   const session = query({ prompt: (async function* () {})(), options: {
@@ -43,7 +53,8 @@ async function loadModels(): Promise<ChatModel[]> {
   } });
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
-    return (await session.supportedModels()).map(({ value, displayName, supportedEffortLevels }) => ({
+    const init = await session.initializationResult();
+    return init.models.map(({ value, displayName, supportedEffortLevels }) => ({
       value, label: displayName.replace(/^Claude\s+/i, ""), efforts: supportedEffortLevels ?? [],
     }));
   } finally { clearTimeout(timer); session.close(); }
@@ -81,11 +92,11 @@ const lint = (args: LintArgs): HookCallback => async (input, _, { signal }) => {
 };
 
 async function claude(skill: Skill, path: string, prompt: string, images: ReturnType<typeof chatImages>, options: Options) {
-  const { query } = await sdk();
   async function* input(): AsyncGenerator<SDKUserMessage> {
     // 原稿や診断の @path・@server:resource を CLI の添付指示にしない。
     yield { type: "user", session_id: "", parent_tool_use_id: null, message: { role: "user", content: [...images, { type: "text", text: prompt.replaceAll("@", "\\u0040") }] } };
   }
+  const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const messages = query({
     prompt: input(),
     options: {
@@ -119,7 +130,8 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
   let catalog: Promise<ChatModel[]> | undefined;
   const models = () => catalog ??= loadModels().catch((e) => {
     catalog = undefined;
-    throw liveError(`Could not load models. Check the Claude Agent SDK installation and authentication.\n${e.message}`, `モデルを取得できません。Claude Agent SDK のインストールと認証設定を確認してください。\n${e.message}`);
+    if (e instanceof KumuError) throw e;
+    throw liveError(`Could not load models. Check your Claude Code version and authentication.\n${e.message}`, `モデルを取得できません。Claude Code のバージョンと認証設定を確認してください。\n${e.message}`);
   });
   async function choice(body: Record<string, unknown>) {
     if (body.model === undefined && body.effort === undefined) return {};
@@ -210,6 +222,7 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
         hooks: { PostToolUse: [{ matcher: "^(Write|Edit|MultiEdit)$", hooks: [lint(lintArgs)] }] },
       }).catch((e) => {
         if (controller.signal.aborted) throw liveError("Claude stopped. Check the files before retrying.", "Claude の処理が中断されました。変更済みのファイルを確認してから送り直してください");
+        if (e instanceof KumuError) throw e;
         throw liveError(`Claude could not finish. Check the files before retrying.\n${e.message}`, `Claude の処理に失敗しました。変更済みのファイルを確認してから送り直してください。\n${e.message}`);
       });
       sessions.add(result.sessionId);

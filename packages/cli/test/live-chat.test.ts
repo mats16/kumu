@@ -599,7 +599,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     expect(await chrome.evaluate('document.querySelector("main").textContent')).toContain("続き。");
     expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.language).toBe("en");
     await openSettings(chrome);
-    await chrome.click('input[name="company"]');
+    await chrome.click('textarea[name="company"]');
     await chrome.send("Input.insertText", { text: "Acme" });
     const notice = "© 2026 Acme All rights reserved.";
     await chrome.until(`document.querySelector("#copyright").placeholder === "${notice}"`, "会社名に追従しない");
@@ -614,10 +614,18 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     await chrome.click("dialog button[type=submit]");
     await chrome.until('document.querySelector("main").textContent.includes("© Example")', "コピーライトが反映されない");
     const path = join(dir, ".kumu/config.json"), copyright = "© Acme\nConfidential";
-    writeFileSync(path, JSON.stringify({ copyright, ui: { language: "en" } }));
+    writeFileSync(path, JSON.stringify({ copyright, company: "Acme\nJapan", ui: { language: "en" } }));
     await changeLanguage(chrome, "ja");
     await chrome.until('document.documentElement.lang === "ja"', "言語を変更できない");
     expect(JSON.parse(readFileSync(path, "utf8")).copyright).toBe(copyright);
+    await openSettings(chrome);
+    for (const name of ["company", "copyright"]) {
+      await chrome.evaluate(`{ const field = document.querySelector("textarea[name=${name}]"); field.focus(); field.setSelectionRange(field.value.length, field.value.length); }`);
+      await chrome.send("Input.insertText", { text: "!" });
+    }
+    await chrome.click("dialog button[type=submit]");
+    await chrome.until('!document.querySelector(".live-settings")', "改行を含む設定を保存できない");
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ copyright: copyright + "!", company: "Acme\nJapan!" });
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

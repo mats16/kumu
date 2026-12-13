@@ -388,7 +388,8 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-copyright > div { display: flex; align-items: center; gap: 2px; }
 .live-copyright .kumu-icon-btn { width: 24px; height: 24px; }
 .live-copyright .kumu-icon-btn:is(:hover, [aria-expanded=true]) { background: var(--kumu-line); }
-.live-settings :is(input, select) { min-width: 0; padding: 9px 10px; font: var(--kumu-font); color: inherit; background: var(--kumu-field); border: 1px solid #c4d0dc; border-radius: 8px; }
+.live-settings textarea { resize: vertical; }
+.live-settings :is(textarea, select) { min-width: 0; padding: 9px 10px; font: var(--kumu-font); color: inherit; background: var(--kumu-field); border: 1px solid #c4d0dc; border-radius: 8px; }
 .live-settings small { color: var(--kumu-sub); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
 .live-settings [role=alert] { color: var(--kumu-error); overflow-wrap: anywhere; }
 .live-settings footer { display: flex; justify-content: flex-end; gap: 8px; }

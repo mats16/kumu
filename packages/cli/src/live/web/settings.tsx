@@ -66,7 +66,7 @@ export function SettingsDialog({ close, error }: { close(): void; error: string 
           </select>
         </label>
         <label>{tr("Company", "会社名")}
-          <input name="company" value={company} placeholder="Example, Inc." disabled={saving} onInput={e => setCompany(e.currentTarget.value)} />
+          <textarea rows={1} name="company" value={company} placeholder="Example, Inc." disabled={saving} onInput={e => setCompany(e.currentTarget.value)} />
         </label>
         <div class="live-copyright">
           <div>
@@ -77,7 +77,7 @@ export function SettingsDialog({ close, error }: { close(): void; error: string 
           </div>
           <small id="copyright-help" hidden={!help}>{tr("Leave blank to generate a notice from the company name for slides and documents. --copyright and KUMU_COPYRIGHT take precedence.",
             "空欄にすると会社名からスライドと文書の著作権表示を自動生成します。--copyright と KUMU_COPYRIGHT が優先されます。")}</small>
-          <input id="copyright" name="copyright" defaultValue={initial.copyright} onInput={e => setCopyright(e.currentTarget.value)} placeholder={defaultCopyright(company.trim() || "Example, Inc.")} disabled={saving} />
+          <textarea rows={2} id="copyright" name="copyright" defaultValue={initial.copyright} onInput={e => setCopyright(e.currentTarget.value)} placeholder={defaultCopyright(company.trim() || "Example, Inc.")} disabled={saving} />
         </div>
       </>}
       {(failure || error) && <div role="alert">{failure || error}</div>}

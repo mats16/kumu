@@ -158,6 +158,42 @@ test.skipIf(!existsSync(CHROME))("文書の live は更新後も入力中のペ�
   });
 }, 45_000);
 
+test.skipIf(!existsSync(CHROME))("狭い画面で目次から移動したら文書を矢印キーでスクロールできる", async () => {
+  const text = ["最初", "途中", "最後"].map((title) => `# ${title}\n\n本文。`).join("\n\n\\newpage\n\n");
+  await withLiveDoc(text, async ({ send, evaluate, key, click, until }) => {
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 700, deviceScaleFactor: 1, mobile: false });
+    const main = `document.querySelector('main')`;
+    await evaluate(`document.querySelectorAll('nav button')[1].focus()`);
+    await key("Enter");
+    await until(`location.hash === '#p2' && document.querySelector('nav').hidden`, "目次から移動できない");
+    expect(await evaluate(`document.activeElement.tagName`)).toBe("MAIN");
+    const top = await evaluate<number>(`${main}.scrollTop`);
+    await key("ArrowDown");
+    await until(`${main}.scrollTop > ${top}`, "矢印キーで文書をスクロールできない");
+    await click('button[aria-controls="docs-outline"]');
+    await evaluate(`document.querySelector('nav button').focus()`);
+    await key("Escape");
+    expect(await evaluate(`[document.querySelector('nav').hidden, document.activeElement.tagName]`)).toEqual([true, "MAIN"]);
+  });
+}, 45_000);
+
+test.skipIf(!existsSync(CHROME))("狭い画面でも文書のツールバーが収まり、ページ番号と総数が一行に並ぶ", async () => {
+  await withLiveDoc("本文。", async ({ send, evaluate }) => {
+    for (const width of [280, 320, 390]) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: false });
+      const layout = await evaluate(`(() => {
+        const tools = document.querySelector('.docs-tools');
+        const input = tools.querySelector('input');
+        const field = input.getBoundingClientRect();
+        const count = input.nextElementSibling.getBoundingClientRect();
+        const controls = Array.from(tools.querySelectorAll('button, input, select'), el => el.getBoundingClientRect());
+        return [controls.every(r => r.left >= 0 && r.right <= innerWidth), count.top >= field.top && count.bottom <= field.bottom];
+      })()`);
+      expect(layout).toEqual([true, true]);
+    }
+  });
+}, 45_000);
+
 test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目次で選んだ場所と倍率を保存後も保つ", async () => {
   const text = "# 要旨\n\n本文。\n\n\\newpage\n\n## 次の節\n\n更新前。\n\n### 詳細\n\n続き。\n";
   await withLiveDoc(text, async (browser, body, setMargin) => {

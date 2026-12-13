@@ -124,9 +124,14 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
     ...measured,
     ...(rendered[page]?.warnings ?? []).map((message) => ({ rule: "layout/render-warning", severity: "warn", message })),
   ];
+  function closeOverlay() {
+    if (!narrow()) return;
+    if (nav.current?.contains(document.activeElement)) area.current!.focus({ preventScroll: true });
+    setExpanded(false);
+  }
   const list = byPage ? "ページ一覧" : "アウトライン";
   return (
-    <div class="live-docs kumu-light" onKeyDown={(e) => { if (e.key === "Escape" && narrow()) setExpanded(false); }}>
+    <div class="live-docs kumu-light" onKeyDown={(e) => { if (e.key === "Escape") closeOverlay(); }}>
       <header class="live-top">
         <div class="docs-name">
           {home}<span class="live-brand">kumu</span>
@@ -134,28 +139,32 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
           <strong class="live-title" title={title}>{title}</strong>
         </div>
         <div class="docs-tools" role="group" aria-label="表示">
-          <IconButton d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" label={list + (expanded ? "を閉じる" : "を開く")} aria-expanded={expanded} aria-controls="docs-outline" onClick={() => setExpanded(!expanded)} />
+          <div>
+            <IconButton d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" label={list + (expanded ? "を閉じる" : "を開く")} aria-expanded={expanded} aria-controls="docs-outline" onClick={() => setExpanded(!expanded)} />
+            <span class="docs-divider" />
+            <IconButton d="M6 15l6-6 6 6" label="前のページ" size={17} disabled={!page} onClick={() => go(page - 1)} />
+            <input aria-label="ページ番号" inputMode="numeric" value={pageDraft ?? String(page + 1)} onFocus={(e) => e.currentTarget.select()}
+              onInput={(e) => setPageDraft(e.currentTarget.value)} onBlur={() => setPageDraft(undefined)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && /^\d+$/.test(e.currentTarget.value)) go(Number(e.currentTarget.value) - 1);
+                if (e.key === "Enter" || e.key === "Escape") area.current!.focus();
+              }} />
+            <span>/ {count}</span>
+            <IconButton d="M6 9l6 6 6-6" label="次のページ" size={17} disabled={page >= count - 1} onClick={() => go(page + 1)} />
+          </div>
           <span class="docs-divider" />
-          <IconButton d="M6 15l6-6 6 6" label="前のページ" size={17} disabled={!page} onClick={() => go(page - 1)} />
-          <input aria-label="ページ番号" inputMode="numeric" value={pageDraft ?? String(page + 1)} onFocus={(e) => e.currentTarget.select()}
-            onInput={(e) => setPageDraft(e.currentTarget.value)} onBlur={() => setPageDraft(undefined)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && /^\d+$/.test(e.currentTarget.value)) go(Number(e.currentTarget.value) - 1);
-              if (e.key === "Enter" || e.key === "Escape") area.current!.focus();
-            }} />
-          <span>/ {count}</span>
-          <IconButton d="M6 9l6 6 6-6" label="次のページ" size={17} disabled={page >= count - 1} onClick={() => go(page + 1)} />
-          <span class="docs-divider" />
-          <IconButton d="M5 12h14" label="縮小" size={17} disabled={!smaller} onClick={() => smaller && setZoom(smaller)} />
-          <select aria-label="表示倍率" value={zoom} onChange={(e) => {
-            const v = e.currentTarget.value;
-            setZoom(v === "fit" || v === "auto" ? v : Number(v));
-          }}>
-            <option value="auto">自動</option>
-            <option value="fit">幅に合わせる</option>
-            {ZOOMS.map((z) => <option value={z} key={z}>{z}%</option>)}
-          </select>
-          <IconButton d="M5 12h14M12 5v14" label="拡大" size={17} disabled={!larger} onClick={() => larger && setZoom(larger)} />
+          <div>
+            <IconButton d="M5 12h14" label="縮小" size={17} disabled={!smaller} onClick={() => smaller && setZoom(smaller)} />
+            <select aria-label="表示倍率" value={zoom} onChange={(e) => {
+              const v = e.currentTarget.value;
+              setZoom(v === "fit" || v === "auto" ? v : Number(v));
+            }}>
+              <option value="auto">自動</option>
+              <option value="fit">幅に合わせる</option>
+              {ZOOMS.map((z) => <option value={z} key={z}>{z}%</option>)}
+            </select>
+            <IconButton d="M5 12h14M12 5v14" label="拡大" size={17} disabled={!larger} onClick={() => larger && setZoom(larger)} />
+          </div>
         </div>
         <div class="docs-status">
           <IconButton label="文書の点検" popovertarget="docs-checks" d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5">
@@ -177,12 +186,12 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
           <h2>{list}</h2>
           {entries.map((entry, i) => (
             <button type="button" key={i} aria-current={active === i ? "location" : undefined} style={{ paddingLeft: `${16 * entry.level}px` }}
-              onClick={() => { go(entry); if (narrow()) setExpanded(false); }}>
+              onClick={() => { go(entry); closeOverlay(); }}>
               <span title={entry.label}>{entry.label}</span>{!byPage && <small>{entry.page + 1}</small>}
             </button>
           ))}
         </nav>
-        <main ref={area} class="docs-scroll" tabIndex={0} aria-label="文書" onScroll={track} onPointerDown={() => { if (narrow()) setExpanded(false); }}
+        <main ref={area} class="docs-scroll" tabIndex={0} aria-label="文書" onScroll={track} onPointerDown={closeOverlay}
           style={{ gap: `${GAP}px`, padding: `${GAP}px`, "--paper-width": width }}>
           {deck.pages.map((p, i) => (
             <section class="live-page docs-paper" key={p.id} aria-label={`ページ ${i + 1}`} style={{ aspectRatio: `${w} / ${h}` }}>

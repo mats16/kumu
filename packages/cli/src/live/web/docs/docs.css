@@ -19,6 +19,7 @@
   gap: 3px; background: var(--kumu-panel-2); padding: 4px 7px; border-radius: 24px;
   font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500;
 }
+.docs-tools > div { display: flex; align-items: center; gap: inherit; white-space: nowrap; }
 .docs-tools .kumu-icon-btn { width: 32px; height: 32px; }
 .docs-tools .kumu-icon-btn[aria-expanded=true] { background: #d2e3fc; color: var(--kumu-accent); }
 .docs-divider { margin: 0 5px; width: 1px; height: 20px; background: #cad5e3; }
@@ -64,8 +65,9 @@
   #docs-outline { position: absolute; inset: 0 auto 0 0; z-index: 1; width: min(280px, 85%); background: var(--kumu-bg); box-shadow: var(--kumu-shadow); }
 }
 @media (max-width: 440px) {
-  .docs-name, .docs-tools, .docs-status { gap: 3px; }
-  .docs-tools { padding: 3px; gap: 0; }
+  .docs-name, .docs-status { gap: 3px; }
+  .docs-tools { padding: 3px; gap: 0; flex-wrap: wrap; justify-content: center; }
+  .docs-tools > .docs-divider { display: none; }
   .docs-tools select { max-width: 74px; }
   .docs-readonly { padding: 7px 10px; font-size: 12px; }
 }

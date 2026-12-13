@@ -10,6 +10,18 @@ function optionEnd(argv: string[]): number {
   return i < 0 ? argv.length : i;
 }
 
+// 後続のオプションに値の欠落があっても、最初の位置引数で終了コードを決める。
+export function isLintHook(argv: string[]): boolean {
+  const end = optionEnd(argv), hook = argv.indexOf("--hook");
+  if (hook < 0 || hook >= end) return false;
+  for (let i = 0; i < end; i++) {
+    const arg = argv[i]!;
+    if (!arg.startsWith("--")) return arg === "lint";
+    if (!BOOLS.has(arg)) i++;
+  }
+  return argv[end + 1] === "lint";
+}
+
 /** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に設定を埋める（使わないコマンドを止めないように）。 */
 export function parseArgs(argv: string[], bools: ReadonlySet<string> = BOOLS, checkValueFlag?: (flag: string) => void): Args {
   const a: Args = { pos: [], flags: new Map(), bools: new Set() };

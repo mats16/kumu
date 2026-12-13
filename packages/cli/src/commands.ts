@@ -62,9 +62,10 @@ export const USAGE = `usage: kumu <command> [arguments]
     variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
       Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
       Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [deck.json|canvas.json|doc.json | --root-dir <dir>] [--port 8080] [--no-open] [--claude | --feedback]
+    live [deck.json|canvas.json|doc.json | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
       Open the slide editor with live reload, page navigation, variant comparison, undo and windowed or full-screen
       slideshows. Pass canvas.json for a board. Omit the file to browse folders, search or create files at /.
+      The server picks a free port by default. Use --port to specify one.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
       doc.json opens a read-only, scrolling preview at /docs with an outline. Use --no-open to print the URL

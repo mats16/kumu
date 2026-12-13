@@ -272,6 +272,7 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
   .live-canvas .live-chat { bottom: 88px; }
   .live-canvas .live-chat-heading { gap: 4px; padding: 0 6px; }
   .live-canvas .kumu-canvas-heading { gap: 8px; padding: 0 10px; }
+  .live-canvas .kumu-canvas-brand { display: none; }
 }
 @media (max-width: 940px) {
   .live-top .live-undo span { display: none; }

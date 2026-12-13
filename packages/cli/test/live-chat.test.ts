@@ -666,6 +666,10 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
       return icon.left < 32 && innerHeight - icon.bottom < 32 && !document.querySelector(".live-chat").offsetHeight
         && home.right <= brand.left && home.top <= brand.top && home.bottom >= brand.bottom;
     })()`)).toBe(true);
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
+    expect(await chrome.evaluate<number>('document.querySelector(".kumu-canvas-title").offsetWidth')).toBeGreaterThan(40);
+    expect(await chrome.evaluate<boolean>('document.querySelector(".kumu-canvas-mark").checkVisibility()')).toBe(true);
+    await chrome.send("Emulation.clearDeviceMetricsOverride");
     await chrome.click(".live-open-chat");
     await chrome.until('document.querySelector("textarea").value === "質問" && !!document.querySelector(".live-chat").offsetHeight', "下書きが戻らない");
     await chrome.evaluate('const lang = document.querySelector(".live-language"); lang.value = "en"; lang.dispatchEvent(new Event("change"))');
@@ -704,6 +708,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.click(".pick-actions .pick-slides");
     await chrome.until('location.pathname === "/slides" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
     expect(await chrome.evaluate<string>('document.querySelector(".slides-mark path").getAttribute("d")')).toBe(slidesIcon);
+    expect(await chrome.evaluate<boolean>('document.querySelector(".slides-mark").checkVisibility()')).toBe(true);
     await chrome.click(".live-chat-toggle");
     await chrome.until('document.querySelector(".live-model-toggle")?.textContent === "Sonnet"', "別の形式で言語・モデル・思考量を復元できない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-show-start span").textContent')).toBe("Slideshow");

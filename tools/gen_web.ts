@@ -1,6 +1,6 @@
 // 画面の JS と CSS をまとめ、生成したモジュールに文字列で書く。node でも `bun build --compile` のバイナリでも、ファイルを読まずに返せるようにするため。
 //   packages/render/src/viewer.gen.ts  kumu html の index.html に埋め込む viewer（html-entry.ts・viewer.css）
-//   packages/cli/src/live/web.gen.ts         kumu live・kumu-docs serve の画面（live/web/main.tsx・live.css）と kumu variants の比較 HTML
+//   packages/cli/src/live/web.gen.ts         kumu live・kumu-docs live の画面（live/web/main.tsx・live.css）と kumu variants の比較 HTML
 // viewer（viewer-ui.tsx・viewer.css を含む）・renderer・page-svg・node-svg・canvas-*・page-fonts・webfonts・@kumu/core/scene、@kumu/ui、packages/cli/src/live/web を直したら回す:
 //   bun tools/gen_web.ts
 import { writeFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-// 原稿を見張って組み直し、画面へ session（今の表示のデータ）を送る。kumu live のスライド・Canvas と kumu-docs serve が使う。
+// 原稿を見張って組み直し、画面へ session（今の表示のデータ）を送る。
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { Hono } from "hono";
@@ -81,7 +81,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); });
   console.error(`${url} （${file} ${o.routes ? "を Live Mode で見張る" : "を見張る"}）`);
   // kumu live の Agent が読む 1 行。--feedback のときだけ、次に打つ live-poll を添える
-  if (o.kind !== "docs") console.log(JSON.stringify({ url, ...(o.feedback ? { next: liveNext.start(url, liveInbox(url)) } : {}) }));
+  console.log(JSON.stringify({ url, ...(o.feedback ? { next: liveNext.start(url, liveInbox(url)) } : {}) }));
   if (o.open !== false && !o.server) openInOs(url);
   return { url, rebuild: watcher.rebuild, close: server.close };
 }

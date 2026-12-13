@@ -63,7 +63,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     await slidesMain(args, client); return;
   }
   let input: string | undefined;
-  if (["lint", "render", "html", "serve", "init", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
+  if (["lint", "render", "html", "init", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
   else if (cmd === "new") input = a.pos[3];
   else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した JSON の種類で振り分けて止め方を出す
   else if (cmd === "check") input = a.pos[2];

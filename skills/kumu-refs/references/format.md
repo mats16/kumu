@@ -66,7 +66,7 @@ Rules decided by a fact alone (in `kumu lint refs.json` and in every page or sec
 - `deck.json` or `doc.json` names one ledger file: `"refs": "refs.json"`, relative to that file (in memory, relative to `fs.cwd()`). A folder is not accepted. The compiler reads only that file; it does not search for ledgers.
 - Slides: a page lists its facts in `factIds`; nested decks do not inherit the outer deck's `refs` (name the same ledger in the inner deck.json). Docs: a section lists its facts in `<!-- facts: F1 F2 -->` right under its heading (kumu-docs).
 - Lint checks exactly the bound facts on each page or section, compares the page's numbers with their claims (`ref/unbacked-number`), and reports pages or sections with numbers and no binding (`ref/no-facts`). Numbers in the rendered source line and notes are not compared. Both messages list candidates: for each number, up to three facts whose claim contains it (ID, full claim, source titles), and how many more.
-- `live` and `serve` watch the ledger as an input.
+- `live` watches the ledger as an input.
 
 ## Audience: `--external` and `public`
 

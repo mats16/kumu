@@ -1,4 +1,4 @@
-// kumu live・kumu-docs serve の画面の入口。選択画面は殻に埋め込んだ候補で、それ以外は SSE の session で描く。
+// kumu live・kumu-docs live の画面の入口。選択画面は殻に埋め込んだ候補で、それ以外は SSE の session で描く。
 import { render } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { clients, LiveApi, call } from "./api.ts";

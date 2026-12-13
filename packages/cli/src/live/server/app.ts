@@ -1,4 +1,4 @@
-// kumu live・kumu-docs serve・選択画面が共有する Hono の土台。通信の確認、本文の上限、エラーから HTTP の状態への変換を 1 か所に置く。
+// kumu live・kumu-docs live・選択画面が共有する Hono の土台。通信の確認、本文の上限、エラーから HTTP の状態への変換を 1 か所に置く。
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";

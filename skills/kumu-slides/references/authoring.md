@@ -118,7 +118,7 @@ Writing a spotlight page:
 
 - Nest `row` (horizontal), `stack` (vertical) and `grid` (`columns` columns). Spacing is `gap` (in); horizontal ratios are `itemRatios` on the `row`.
 - Usually do not write width or height; components size themselves from their content. Never write `h` on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`.
-- The page is 16:9 (13.333 × 7.5 in). Beyond 8 body lines, `layout/body-lines` flags density. A split gives text more room but can separate details the reader needs to [see together](design-principles.md#reading-a-dense-page).
+- The page is 16:9 (13.333 × 7.5 in). `layout/body-lines` warns when the estimated line count after wrapping exceeds 8 in a single shape containing body text. Two shapes with 6 lines each pass this check. Splitting a page gives text more room but can separate details the reader needs to [see together](design-principles.md#reading-a-dense-page).
 - Text sizes: components start at the 11pt body size. Which larger sizes read as steps (14, 20, 32, 48pt and up) and where `fontSize` can be written: [visual-design.md](visual-design.md#text-sizes).
 - A `frame` occupies one slot in the surrounding layout. Its `h` reserves space on the page. A `row` or `stack` placed inside it can still lay out its own children automatically. [From relationships to coordinates](components.md#from-relationships-to-coordinates) works through a customer example and a system with several boundaries.
 

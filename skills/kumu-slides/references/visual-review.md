@@ -71,7 +71,7 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | Diagnostic | Fix |
 |---|---|
 | `layout/two-lines` (title or lead on two lines) | Shorten the statement; move details to `lead` or the body |
-| `layout/body-lines` (body over 8 lines) | Look for repeated explanations or a separate question that can stand alone. Keep the terms of a comparison visible together |
+| `layout/body-lines` (one shape estimated to contain over 8 lines of body text after wrapping) | Look for repeated explanations or a separate question that can stand alone. Keep the terms of a comparison visible together |
 | `layout/text-overlap`, `layout/text-overflow` (text overflows) | Cut text. Widen the text-heavy component with the `row`'s `itemRatios`. Do not cram it in by lowering `fontSize` |
 | `layout/min-size` (under 11pt) | Set `fontSize` to 11 or more. If it no longer fits, cut text |
 | `layout/contrast` (text and background too close) | Remove the text color and let the `backgroundColor` decide it. Use a different role for the background, such as `PANEL` or `INVERSE` |

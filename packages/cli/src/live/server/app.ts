@@ -6,7 +6,7 @@ import { validator } from "hono/validator";
 import { KumuError } from "@kumu/core/errors";
 import { readConfig, uiSettings, saveLiveSettings, type UiSettings } from "../../config.ts";
 import { ConflictError, ForbiddenError } from "../../source-file.ts";
-import { IMAGE_MB, MAX_IMAGES } from "../web/chat-images.ts";
+import { IMAGE_MB, MAX_IMAGES } from "../chat-images.ts";
 import { LIVE_CSS, LIVE_JS } from "../web.gen.ts";
 
 /** live の画面の CSP。画面は /assets から読み、書体は Google Fonts から読む（Canvas の画像の書き出しは書体を fetch する）。 */

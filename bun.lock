@@ -37,6 +37,7 @@
         "@kumu/slides-core": "workspace:*",
         "@kumu/slides-google": "workspace:*",
         "@kumu/ui": "workspace:*",
+        "@kumu/viewer": "workspace:*",
         "fflate": "0.8.2",
         "hono": "4.13.23",
         "lindera-wasm": "7.4.0",
@@ -85,7 +86,6 @@
         "@kumu/core": "workspace:*",
         "@kumu/ui": "workspace:*",
         "@resvg/resvg-wasm": "^2.6.2",
-        "preact": "11.3.0",
       },
     },
     "packages/slides-core": {
@@ -112,6 +112,15 @@
       "version": "0.6.0",
       "dependencies": {
         "@kumu/core": "workspace:*",
+        "preact": "11.3.0",
+      },
+    },
+    "packages/viewer": {
+      "name": "@kumu/viewer",
+      "dependencies": {
+        "@kumu/core": "workspace:*",
+        "@kumu/render": "workspace:*",
+        "@kumu/ui": "workspace:*",
         "preact": "11.3.0",
       },
     },
@@ -166,6 +175,8 @@
     "@kumu/slides-google": ["@kumu/slides-google@workspace:packages/slides-google"],
 
     "@kumu/ui": ["@kumu/ui@workspace:packages/ui"],
+
+    "@kumu/viewer": ["@kumu/viewer@workspace:packages/viewer"],
 
     "@modelcontextprotocol/sdk": ["@modelcontextprotocol/sdk@1.32.2", "", { "dependencies": { "@hono/node-server": "^1.19.9 || ^2.0.5", "ajv": "^8.17.1", "ajv-formats": "^3.0.1", "content-type": "^1.0.5", "cors": "^2.8.5", "cross-spawn": "^7.0.5", "eventsource": "^3.0.2", "eventsource-parser": "^3.0.0", "express": "^5.2.1", "express-rate-limit": "^8.2.1", "hono": "^4.11.4", "jose": "^6.1.3", "json-schema-typed": "^8.0.2", "pkce-challenge": "^5.0.0", "raw-body": "^3.0.0", "zod": "^3.25 || ^4.0", "zod-to-json-schema": "^3.25.1" }, "peerDependencies": { "@cfworker/json-schema": "^4.1.1" }, "optionalPeers": ["@cfworker/json-schema"] }, "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw=="],
 

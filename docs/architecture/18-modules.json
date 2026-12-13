@@ -3,7 +3,7 @@
  "title": "Packages follow the stages of compilation",
  "lead": "Dependencies flow down the layers. Boundary tests reject reverse imports.",
  "body": [
-  {"type": "table", "columnRatios": [1.1, 2, 4], "monoColumns": [2], "fontSize": 11, "zebra": true, "rowHeight": 0.36,
+  {"type": "table", "columnRatios": [1.1, 2, 4], "monoColumns": [2], "fontSize": 11, "zebra": true, "rowHeight": 0.33,
    "rows": [["Layer", "Packages", "Role"],
      ["Shared", "@kumu/core", "Widths, Japanese wrapping, colors, SceneDeck, resolveTextLayout and VirtualFS"],
      ["Notation", "@kumu/elements", "Component syntax, validation, themes and composer expansion"],
@@ -13,7 +13,8 @@
      ["Publish", "@kumu/slides-google", "Encode Slides API requests, update changed pages, lint and compare"],
      ["Google", "@kumu/google", "Authentication, 429 retries and Drive"],
      ["Docs", "@kumu/docs-core・docs-google", "Compile Markdown to DocumentIR and publish to Google Docs"],
-     ["UI", "@kumu/ui", "Shared Preact components and CSS variables for live and variants"],
+     ["UI", "@kumu/ui", "Shared Preact controls, SVG components, diagnostics and CSS tokens"],
+     ["Viewer", "@kumu/viewer", "Display slides, documents and boards independently of Live and chat"],
      ["Entry", "@kumu/cli", "CLI, @mats16/kumu, Hono server and live screens"]]}],
  "citation": "Source: [Package layout in AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md)",
  "speakerNotes": "packages/cli/test/boundaries.test.ts checks dependency direction. The slide and canvas compilers are independent. Render reads shared scene types from core, keeping compilers out of the viewer. Docs previews use paginateDocument and the same renderer."}

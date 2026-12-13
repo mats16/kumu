@@ -2,6 +2,8 @@
 import { nodesAt } from "@kumu/ui";
 
 export type Target = { file: string; pointer: string };
+export const targetName = (t: Target) => `${t.file.split(/[\\/]/).pop() ?? t.file}#${t.pointer}`;
+
 /** 要素の枠。ページの幅・高さに対する割合なので、窓の大きさが変わっても使える */
 type Box = Target & { x0: number; y0: number; x1: number; y1: number };
 

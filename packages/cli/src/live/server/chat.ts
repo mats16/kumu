@@ -14,7 +14,7 @@ import { isDict } from "@kumu/elements/spec/schema";
 import { saveLiveSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, whichInPath } from "../../skills.ts";
-import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../web/chat-images.ts";
+import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../chat-images.ts";
 import { jsonBody, liveError } from "./app.ts";
 import { chatProgress, type ChatStep } from "./chat-progress.ts";
 import type { PreviewContext } from "./preview.ts";

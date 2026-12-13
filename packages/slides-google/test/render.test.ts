@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRenderer } from "@kumu/render/viewer";
+import { createRenderer } from "@kumu/render/renderer";
 import { toHtml } from "@kumu/render/html";
 import { fetchFonts, rasterize, RENDER_MARK, renderChanged, renderImages, SIZES, type FontFile } from "@kumu/render/raster";
 import { fromGooglePresentation, type Presentation } from "../src/presentation/decode.ts";

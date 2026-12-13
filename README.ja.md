@@ -11,7 +11,7 @@
 | `@mats16/kumu` | Node 向けのコンパイル・描画・HTML 出力・Google Slides 要求へのエンコード |
 | `@mats16/kumu/compile` | ブラウザーでスライドの JSON を `SceneDeck` に組む |
 | `@mats16/kumu/canvas` | 自動配置のホワイトボードとマインドマップを `CanvasScene` に組む |
-| `@mats16/kumu/viewer` | コンパイル済みのスライド・Canvas をブラウザーで表示する |
+| `@mats16/kumu/viewer` | 組み立て済みのスライド・文書・Canvas をブラウザーや WebView で表示する |
 | `kumu` / `kumu-docs` | Slides と Docs を扱う CLI / 文書専用の入口 |
 
 内部の 9 パッケージの役割と依存の境界は [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md)、文書のコンパイラは [packages/docs-core](packages/docs-core/README.md) を参照する。

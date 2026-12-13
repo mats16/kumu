@@ -1,9 +1,9 @@
 // ブラウザーの PNG 出力は、表示位置に依存せず図全体と埋め込んだ素材を描く。
 import type { CanvasScene } from "@kumu/core/canvas";
 import { KumuError } from "@kumu/core/errors";
-import { renderCanvasToSvg } from "./canvas-svg.ts";
-import { canvasFontNeeds } from "./canvas-graphics.ts";
-import type { RendererOptions } from "./svg.ts";
+import { renderCanvasToSvg } from "@kumu/render/canvas-svg";
+import { canvasFontNeeds } from "@kumu/render/canvas-graphics";
+import type { RendererOptions } from "@kumu/render/svg";
 
 const dataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
   const reader = new FileReader();

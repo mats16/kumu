@@ -90,7 +90,7 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     const entry = join(dir, "entry.ts");
     writeFileSync(entry, `
       import { compileCanvas } from ${JSON.stringify(join(ROOT, "packages/canvas-core/src/compile-canvas.ts"))};
-      import { mountCanvasViewer } from ${JSON.stringify(join(ROOT, "packages/render/src/canvas-viewer.ts"))};
+      import { mountCanvasViewer } from ${JSON.stringify(join(ROOT, "packages/viewer/src/canvas/canvas-viewer.ts"))};
       window.runCanvasTest = async () => {
         const check = (ok, why) => { if (!ok) throw new Error(why); };
         const input = ${JSON.stringify(input())};
@@ -183,6 +183,10 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         await copyReady;
         check(copied?.type==="image/png","PNG clipboard copy");
         viewer.destroy(); check(!root.children.length, "destroy");
+        const remounted = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false });
+        viewer.destroy(); viewer.fit(); viewer.update({ canvas: compiled.canvas });
+        check(root.querySelector('[data-canvas-item="a"]'), "破棄したビューアーは次の表示を変えない");
+        remounted.destroy();
         return "pass";
       };
     `);
@@ -191,7 +195,7 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
     expect(js).not.toMatch(/require\(["']node:/);
     writeFileSync(join(dir, "bundle.js"), js);
     // SDK の利用者と同じく viewer.css をファイルで読み、インラインの style 要素は許さない
-    writeFileSync(join(dir, "viewer.css"), await (await Bun.build({ entrypoints: [join(ROOT, "packages/render/src/viewer.css")] })).outputs[0]!.text());
+    writeFileSync(join(dir, "viewer.css"), await (await Bun.build({ entrypoints: [join(ROOT, "packages/viewer/src/viewer.css")] })).outputs[0]!.text());
     const html = join(dir, "index.html");
     writeFileSync(html, '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'unsafe-inline\'; style-src-elem \'self\'; font-src data:; img-src data:"><link rel="stylesheet" href="viewer.css"><div id="root" style="height:540px;width:960px"></div><script src="bundle.js"></script>');
     // 遷移中のレンダラーにフォーカスを強制しない。読み込み後にタブをアクティブにしてから検証を始める。

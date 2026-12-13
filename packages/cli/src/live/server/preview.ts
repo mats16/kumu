@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { Hono } from "hono";
-import type { CanvasInput, ViewerInput } from "@kumu/render/viewer";
+import type { CanvasInput, ViewerInput } from "@kumu/render/viewer-input";
 import { ConflictError } from "../../source-file.ts";
 import { liveInbox, liveNext } from "../../live-feedback.ts";
 import { metadata, saveMetadata } from "./metadata.ts";
@@ -12,11 +12,13 @@ import { listen, openInOs, type LocalServer } from "./listen.ts";
 import type { CanvasLayout } from "./canvas.ts";
 import { watchBuild } from "./watch.ts";
 
-export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number; viewRevisions: Record<string, string> };
+export type LiveSlidesInput = ViewerInput & { pageSources?: Record<string, string>[] };
+export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number; revision: string; viewRevisions: Record<string, string> };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
 export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
-  | { kind: "slides" | "docs"; input: ViewerInput | null }
+  | { kind: "slides"; input: LiveSlidesInput | null }
+  | { kind: "docs"; input: ViewerInput | null }
   | { kind: "canvas"; input: LiveCanvasInput | null }
 );
 

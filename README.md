@@ -11,7 +11,7 @@ Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and
 | `@mats16/kumu` | Node compilation, rendering, HTML output and Google Slides request encoding |
 | `@mats16/kumu/compile` | Compile slide JSON into `SceneDeck` in the browser |
 | `@mats16/kumu/canvas` | Compile an unbounded whiteboard with automatic flow or mind map layout |
-| `@mats16/kumu/viewer` | Display compiled slides and Canvas in the browser |
+| `@mats16/kumu/viewer` | Display slides, paginated documents and Canvas in a browser or WebView |
 | `kumu` / `kumu-docs` | CLI for Slides and Docs / document-only entry |
 
 The nine internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).

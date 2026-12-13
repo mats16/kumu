@@ -134,7 +134,7 @@ test("guard は 101 件目以降の未解決コメントも止め、ignoredComme
 
 
 test("viewer は未登録・読み込み失敗・太さ不足の書体を欠落として返す", async () => {
-  const { missingFonts } = await import("@kumu/render/viewer");
+  const { missingFonts } = await import("@kumu/viewer");
   const required = ["Absent:400", "Broken:400", "Regular:700", "Variable:700", "Quoted:400"];
   const faces = [
     { family: "Broken", weight: "normal", status: "error" },

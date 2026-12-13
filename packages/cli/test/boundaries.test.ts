@@ -14,19 +14,20 @@ const ALLOWED: Record<string, readonly string[]> = {
   elements: ["@kumu/core"],
   "canvas-core": ["@kumu/core", "@kumu/elements"],
   "slides-core": ["@kumu/core", "@kumu/elements"],
-  // viewer の操作の部品（viewer-ui.tsx）は @kumu/ui で組む
-  "render": ["@kumu/core", "@kumu/ui"],
+  render: ["@kumu/core", "@kumu/ui"],
+  viewer: ["@kumu/core", "@kumu/render", "@kumu/ui"],
   "slides-google": ["@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render"],
   "docs-core": ["@kumu/core"],
   "docs-google": ["@kumu/core", "@kumu/google", "@kumu/docs-core"],
-  cli: ["@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
+  cli: ["@kumu/viewer", "@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
 const browserSource = (pkg: string, file: string): boolean =>
   pkg === "elements" || pkg === "canvas-core" || pkg === "slides-core" || pkg === "docs-core" || pkg === "ui"
-  || pkg === "cli" && file.startsWith("live/web/")
+  || pkg === "viewer"
+  || pkg === "cli" && (/^(live|variants)\/web\//.test(file) || file === "live/chat-images.ts")
   || pkg === "core" && !["fs-node.ts", "subset.ts", "home.ts"].includes(file)
-  || pkg === "render" && ["canvas-export.ts", "canvas-viewer.ts", "viewer.ts", "viewer-ui.tsx", "renderer.ts", "page-fonts.ts", "page-svg.ts", "node-svg.ts", "canvas-svg.ts", "svg.ts", "canvas-graphics.ts", "webfonts.ts"].includes(file);
+  || pkg === "render" && ["viewer-input.ts", "renderer.ts", "page-fonts.ts", "page-svg.ts", "node-svg.ts", "canvas-svg.ts", "svg.ts", "canvas-graphics.ts", "webfonts.ts"].includes(file);
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -71,6 +72,8 @@ test("src・test・tools の内部依存が許可 DAG に収まり、ブラウ�
     for (const file of ["src", "test", "tools"].filter((d) => existsSync(join(pkgDir, d))).flatMap((d) => walk(join(pkgDir, d)))) {
       const source = relative(join(pkgDir, "src"), file);
       for (const { spec } of imports(file)) {
+        if (pkg === "render" && !source.startsWith("..") && (spec.startsWith("preact") || spec.startsWith("@kumu/ui") && spec !== "@kumu/ui/i18n"))
+          violations.push(`${relative(PACKAGES, file)}: 描画は UI 部品を読めない（${spec}）`);
         if (pkg === "render" && source.startsWith("canvas-") && /\/(?:node-svg|page-svg|page-fonts|renderer|viewer)(?:\.ts)?$/.test(spec))
           violations.push(`${relative(PACKAGES, file)}: Canvas はページの描画を読めない（${spec}）`);
         if (spec.startsWith("node:") && !source.startsWith("..") && browserSource(pkg, source))
@@ -101,17 +104,30 @@ test("src・test・tools の内部依存が許可 DAG に収まり、ブラウ�
   expect(violations).toEqual([]);
 });
 
-test("live の画面は live のサーバーの値を読まず（型だけ）、@kumu/ui は preact のほかに外の部品を読まない", () => {
-  const violations: string[] = [];
-  const web = join(PACKAGES, "cli/src/live/web"), ui = join(PACKAGES, "ui/src");
-  for (const file of [...walk(web), ...walk(ui)]) {
+test("Live と単独の比較画面はサーバーを型だけで読み、サーバーから画面を参照しない", () => {
+  const src = join(PACKAGES, "cli/src"), violations: string[] = [];
+  for (const file of walk(src)) {
+    const from = relative(src, file);
+    const screen = /^(live|variants)\/web\//.exec(from)?.[1];
     for (const { spec, typeOnly } of imports(file)) {
-      if (file.startsWith(web) && spec.startsWith(".") && !typeOnly) {
-        const target = resolve(dirname(file), spec);
-        if (!target.startsWith(web)) violations.push(`${relative(PACKAGES, file)}: 画面は ${spec} を型だけで読む（import type）`);
-      }
-      if (file.startsWith(ui) && !spec.startsWith(".") && !/^preact(\/|$)/.test(spec) && !(spec.startsWith("@kumu/core") && typeOnly))
-        violations.push(`${relative(PACKAGES, file)}: @kumu/ui は preact と @kumu/core の型だけを読む（${spec}）`);
+      if (typeOnly || !spec.startsWith(".")) continue;
+      const to = relative(src, resolve(dirname(file), spec));
+      if (screen && !to.startsWith(screen + "/web/") && !(screen === "live" && to === "live/chat-images.ts")
+        || !screen && /^(live|variants)\/web\//.test(to)) violations.push(from + " → " + to);
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+test("@kumu/ui は preact と @kumu/core の型だけを読み、viewer はブラウザー用の描画だけを使う", () => {
+  const violations: string[] = [];
+  for (const pkg of ["ui", "viewer"]) for (const file of walk(join(PACKAGES, pkg, "src"))) {
+    for (const { spec, typeOnly } of imports(file)) {
+      if (spec.startsWith(".") || /^preact(\/|$)/.test(spec)) continue;
+      if (pkg === "ui" && typeOnly && spec.startsWith("@kumu/core/")) continue;
+      if (pkg === "viewer" && (spec === "@kumu/ui" || spec.startsWith("@kumu/core/")
+        || spec.startsWith("@kumu/render/") && browserSource("render", spec.slice("@kumu/render/".length) + ".ts"))) continue;
+      violations.push(relative(PACKAGES, file) + " → " + spec);
     }
   }
   expect(violations).toEqual([]);
@@ -169,7 +185,7 @@ test("検索と日本語処理の依存を一方向に保ち、CLI と Live は 
         (to.startsWith("lindera-wasm") && from !== "japanese/tokenizer.ts") ||
         ((search || japanese) && internal && !searchImports[from]?.includes(to)) ||
         (!search && to.startsWith("search/") && to !== "search/catalog.ts") ||
-        ((search || japanese) && /^(?:@kumu\/(?:cli|google|.*-google|render|ui)\b|@kumu\/docs-core\/lint$)/.test(to));
+        ((search || japanese) && /^(?:@kumu\/(?:cli|google|.*-google|render|viewer|ui)\b|@kumu\/docs-core\/lint$)/.test(to));
       if (forbidden) violations.push(from + " → " + spec);
     }
   }

@@ -108,7 +108,6 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
     if (proposal.byAgent) { setGrid(false); setPanel(null); }
     setActive(proposal.byAgent ? Math.min(1, proposal.variants.length) : 0);
     setDraft("");
-    setDetails(false);
     if (!keepPage && proposal.page !== page + 1) go(proposal.page - 1);
     let on = true;
     void loadVariantFonts([proposal.original, ...proposal.variants].map((v) => v.svg)).then(() => { if (on) setReadyId(proposal.id); });
@@ -324,9 +323,9 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
         }}
         banner={item && active > 0 ? <><span>{tr(`Previewing variant ${active} “${item.label}”. Apply it to change the source.`, `案 ${active}「${item.label}」を表示中（採用するまでソースは変わらない）`)}</span><Button onClick={() => select(0)}>{tr("Original (0)", "元の状態 (0)")}</Button></> : null} />}
       {(panel === "page" || (!panel && target)) && <aside class="live-side">
-        {panel !== "page" ? (
-          <>
-            <PanelHead icon={ELEMENT_ICON} title={shownProposal?.title ?? tr("Selected element", "選択中の要素")} onClose={closeSelection} />
+        {panel !== "page" ? <>
+          <PanelHead icon={ELEMENT_ICON} title={shownProposal?.title ?? tr("Selected element", "選択中の要素")} onClose={closeSelection} />
+          <div class="live-panel-body">
             <div class="live-name">
               <code title={name}>{name}</code>
               <Button onClick={() => { void navigator.clipboard?.writeText(name).then(() => setToast({ message: tr(`Copied ${name}`, `コピー: ${name}`) }), () => setToast({ message: name })); }}>{tr("Copy", "コピー")}</Button>
@@ -392,15 +391,15 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
                     )}
                   </>
                 )}
-          </>
-        ) : (
-          <>
-            <PanelHead icon={PAGE_ICON} title={tr(`Page ${page + 1} / ${count}`, `ページ ${page + 1} / ${count}`)} onClose={() => setPanel(null)} />
+          </div>
+        </> : <>
+          <PanelHead icon={PAGE_ICON} title={tr(`Page ${page + 1} / ${count}`, `ページ ${page + 1} / ${count}`)} onClose={() => setPanel(null)} />
+          <div class="live-panel-body">
             <div class="live-hint">{tr("Click an element to compare and apply variants.", "ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映できます。")}{feedback ? tr(" You can also send instructions to the agent.", "Agent に指示を送ることもできます。") : ""}</div>
             <Section title={tr(`Checks (${diagnostics.filter((d) => d.page === page + 1 || d.page === 0).length})`, `点検 ${diagnostics.filter((d) => d.page === page + 1 || d.page === 0).length}`)} />
             <DiagnosticList items={diagnostics.filter((d) => d.page === page + 1 || d.page === 0)} />
-          </>
-        )}
+          </div>
+        </>}
       </aside>}
       {!feedback && <Chat buildError={error} visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
         context={contextName && `P${page + 1} · ${contextName}`}

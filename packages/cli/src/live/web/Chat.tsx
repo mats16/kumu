@@ -110,31 +110,33 @@ export function Chat(props: {
         <span role="img" aria-label="Claude"><Icon class="live-claude" d={CLAUDE} size={22} fill /></span>
         <strong>{tr("Chat", "チャット")}</strong>{selection?.heading && <small>{selection.heading}</small>}{action}
       </header>
-      <div class="live-conversation" role="log" aria-label={tr("Conversation with Claude", "Claude との会話")} ref={log}>
-        {selection && !history.length && !pending && !error && <p class="live-chat-intro">{tr(`How would you like to change ${selection.label}?`, `${selection.label}をどう変えますか？`)}</p>}
-        {history.map((turn, i) => <div key={i}>
-          <Message {...turn} />
-          <div>{turn.reply}</div>
-        </div>)}
-        {pending && <>
-          <Message {...pending} />
-          {permission ? <div class="live-permission" key={permission.id}>
-            <strong>{tr("Allow this action?", "この操作を許可しますか？")}</strong>
-            <code>{permission.tool}</code>
-            <pre>{JSON.stringify(permission.input, null, 2)}</pre>
-            <div>
-              <Button onClick={() => void decide(permission.id, false)}>{tr("Deny", "拒否")}</Button>
-              <Button primary onClick={() => void decide(permission.id, true)}>{tr("Allow once", "今回だけ許可")}</Button>
-            </div>
-          </div> : <div class="live-responding" role="status">{tr("Waiting for a reply", "応答を待っています")}<span /><span /><span /></div>}
-        </>}
-        {error && <div class="kumu-error-text" role="alert">{error}</div>}
+      <div class="live-panel-body">
+        <div class="live-conversation" role="log" aria-label={tr("Conversation with Claude", "Claude との会話")} ref={log}>
+          {selection && !history.length && !pending && !error && <p class="live-chat-intro">{tr(`How would you like to change ${selection.label}?`, `${selection.label}をどう変えますか？`)}</p>}
+          {history.map((turn, i) => <div key={i}>
+            <Message {...turn} />
+            <div>{turn.reply}</div>
+          </div>)}
+          {pending && <>
+            <Message {...pending} />
+            {permission ? <div class="live-permission" key={permission.id}>
+              <strong>{tr("Allow this action?", "この操作を許可しますか？")}</strong>
+              <code>{permission.tool}</code>
+              <pre>{JSON.stringify(permission.input, null, 2)}</pre>
+              <div>
+                <Button onClick={() => void decide(permission.id, false)}>{tr("Deny", "拒否")}</Button>
+                <Button primary onClick={() => void decide(permission.id, true)}>{tr("Allow once", "今回だけ許可")}</Button>
+              </div>
+            </div> : <div class="live-responding" role="status">{tr("Waiting for a reply", "応答を待っています")}<span /><span /><span /></div>}
+          </>}
+          {error && <div class="kumu-error-text" role="alert">{error}</div>}
+        </div>
+        <PromptBox label={tr("Message to Claude", "Claude への指示")} sendLabel={tr("Send", "送信")} value={draft} onInput={setDraft} onSend={() => void send()}
+          readOnly={!!pending} sending={!!pending || !!reading} placeholder={selection ? tr(`Describe changes to ${selection.label}`, `${selection.label}への指示を入力`) : tr("Describe the repair", "修正内容を入力")} controls={<ModelPicker choice={choice} onChange={choose} visible={visible} />}
+          attachments={!!images.length && <Images images={images} remove={(i) => { setImages((prev) => prev.filter((_, j) => j !== i)); setError(""); }} />}>
+          {selection ? selection.children : <details class="live-repair"><summary>{context}</summary>{buildError}</details>}
+        </PromptBox>
       </div>
-      <PromptBox label={tr("Message to Claude", "Claude への指示")} sendLabel={tr("Send", "送信")} value={draft} onInput={setDraft} onSend={() => void send()}
-        readOnly={!!pending} sending={!!pending || !!reading} placeholder={selection ? tr(`Describe changes to ${selection.label}`, `${selection.label}への指示を入力`) : tr("Describe the repair", "修正内容を入力")} controls={<ModelPicker choice={choice} onChange={choose} visible={visible} />}
-        attachments={!!images.length && <Images images={images} remove={(i) => { setImages((prev) => prev.filter((_, j) => j !== i)); setError(""); }} />}>
-        {selection ? selection.children : <details class="live-repair"><summary>{context}</summary>{buildError}</details>}
-      </PromptBox>
     </aside>
   );
 }

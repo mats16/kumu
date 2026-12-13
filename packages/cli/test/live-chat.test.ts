@@ -775,8 +775,35 @@ test.skipIf(!existsSync(CHROME))("新規スライドでは要素を選ばずチ�
     await chrome.click(button);
     await chrome.click(".live-stage svg tspan");
     await chrome.until('!!document.querySelector(".live-side .live-card") && !!document.querySelector(".live-chat[hidden]")', "要素の情報に切り替わらない");
+    await chrome.evaluate('document.querySelector(".live-actions .live-row button").click()');
+    await chrome.until('!!document.querySelector(".live-json")', "詳細を開けない");
+    await chrome.click(".live-crumbs button");
+    await chrome.until('document.querySelector(".live-json")?.textContent.includes("title")', "ページに切り替えると詳細が閉じる");
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const side = document.querySelector(".live-side"), close = side.querySelector(".live-panel-head button");
+      const top = close.getBoundingClientRect().top;
+      side.style.height = "240px";
+      side.querySelector(".live-actions .live-row button").focus({ preventScroll: true });
+      const body = side.querySelector(".live-panel-body");
+      body.scrollTop = body.scrollHeight;
+      return body.scrollTop > 0 && close.getBoundingClientRect().top === top;
+    })()`)).toBe(true);
+    await chrome.key("Tab", 8);
+    await chrome.key("Tab", 8);
+    expect(await chrome.evaluate<boolean>('document.activeElement.matches(".live-chat-edit")')).toBe(true);
+    expect(await chrome.evaluate<boolean>(`document.activeElement.getBoundingClientRect().top >= document.querySelector(".live-panel-head").getBoundingClientRect().bottom`)).toBe(true);
+    await chrome.evaluate('document.querySelector(".live-side").style.height = ""');
     await chrome.click(".live-chat-edit");
     await chrome.until('!document.querySelector(".live-side") && !!document.querySelector(".live-chat .live-chip") && document.activeElement.matches(".live-chat textarea")', "選択を保ったままチャットに戻れない");
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const chat = document.querySelector(".live-chat"), body = chat.querySelector(".live-panel-body");
+      const close = chat.querySelector(".live-chat-heading button"), top = close.getBoundingClientRect().top;
+      chat.style.height = "160px";
+      body.scrollTop = body.scrollHeight;
+      const fixed = body.scrollTop > 0 && close.getBoundingClientRect().top === top;
+      chat.style.height = "";
+      return fixed;
+    })()`)).toBe(true);
     await chrome.send("Input.insertText", { text: "質問" });
     await chrome.key("Enter");
     await chrome.until('document.querySelector("[role=log]").textContent.includes(\'"variant":\')', "チャットに表示中の案が伝わらない");

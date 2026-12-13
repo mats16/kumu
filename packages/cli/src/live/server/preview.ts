@@ -7,12 +7,15 @@ import { liveInbox, liveNext } from "../../live-feedback.ts";
 import { createLocalApp, sendShell } from "./app.ts";
 import { createEvents } from "./events.ts";
 import { listen, openInOs, type LocalServer } from "./listen.ts";
+import type { CanvasLayout } from "./canvas.ts";
 import { watchBuild } from "./watch.ts";
+
+export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
 export type Session = { previewId: string; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
   | { kind: "slides" | "docs"; input: ViewerInput | null }
-  | { kind: "canvas"; input: CanvasInput | null }
+  | { kind: "canvas"; input: LiveCanvasInput | null }
 );
 
 export type PreviewStartOptions = {
@@ -33,7 +36,7 @@ export type PreviewContext = {
 };
 
 type Kind = { kind: "slides" | "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string; revision?: string }> }
-  | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: CanvasInput; title: string }> };
+  | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: LiveCanvasInput; title: string }> };
 
 export async function servePreview(o: PreviewStartOptions & Kind & {
   file: string;

@@ -10,7 +10,8 @@ import { canvasSchema } from "@kumu/canvas-core/schema";
 import { canvasInput, sceneFonts, imageResolver, toCanvasHtml } from "@kumu/render/html";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { canvasLive } from "./live/server/canvas.ts";
-import { sha256, SourceInputs } from "./source-file.ts";
+import { liveError } from "./live/server/app.ts";
+import { ConflictError, sha256, SourceInputs } from "./source-file.ts";
 import { applySettings, resolveSettings } from "./config.ts";
 import { nearKey } from "@kumu/core/schema";
 import { LINT_HOOK_HELP } from "./runtime.ts";
@@ -57,7 +58,8 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
   const composer = one(args, "--composer") === undefined ? undefined : await loadComposer(one(args, "--composer")!);
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。
   resolveComposer(composer);
-  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs } | undefined;
+  let latest: { source: string; views: Map<string, CanvasScene>; canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs } | undefined;
+  const settings = { themeDirs, composer, assetsDirs: args.flags.get("--assets") };
   const build = async (read: Set<string>) => {
     // 自動配置や画像の取得を待つ途中でも参照先が変わる。初めて読んだ時点の版を保つ。
     const inputs = new SourceInputs();
@@ -69,22 +71,45 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
       }
     }());
     const source = fs.readText(file);
-    const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets") });
-    return { fs, inputs, baseHash: sha256(source), ...result };
+    const result = await compileCanvas(file, { fs, files: { [file]: source }, ...settings });
+    return { fs, inputs, source, baseHash: sha256(source), ...result };
   };
+  let buildId = 0;
   const compiled = async (read: Set<string>) => {
-    const { fs, canvas, diagnostics, baseHash, inputs } = await build(read);
+    const { fs, canvas, diagnostics, baseHash, inputs, source } = await build(read);
     if (!canvas) throw new KumuError(diagnostics.map((d) => d.message).join("\n"));
     const resolveImage = await imageResolver(canvas, fs);
     const input = canvasInput(canvas, { resolveImage });
     const revision = sha256(JSON.stringify([file, input, ...inputs]));
-    latest = { canvas, images: input.images ?? {}, baseHash, revision, inputs };
-    return { input: { ...input, revision }, resolveImage, title: canvas.title };
+    const { layout = "flow", direction = "right" } = JSON.parse(source);
+    latest = { source, views: new Map(), canvas, images: input.images ?? {}, baseHash, revision, inputs };
+    return { input: { ...input, revision, layout, direction, buildId: ++buildId }, resolveImage, title: canvas.title };
   };
   if (cmd === "live") {
     const feedback = args.bools.has("--feedback");
     const live = canvasLive({
-      file, current: () => latest,
+      file,
+      current: (revision) => {
+        if (!latest || typeof revision !== "string") return latest;
+        const canvas = latest.views.get(revision);
+        return canvas ? { ...latest, canvas, revision } : latest;
+      },
+      preview: async (view) => {
+        const snapshot = latest!;
+        const revision = sha256(JSON.stringify([snapshot.revision, view]));
+        const cached = snapshot.views.get(revision);
+        if (cached) return { canvas: cached, revision };
+        const source = JSON.stringify({ ...JSON.parse(snapshot.source), ...view });
+        const { canvas, diagnostics } = await compileCanvas(file, { ...settings, files: { [file]: source } });
+        if (latest !== snapshot || snapshot.inputs.changed())
+          throw liveError("The canvas changed. Try again after it refreshes.", "Canvas が変更されました。更新後にもう一度お試しください", ConflictError);
+        if (!canvas) {
+          const message = diagnostics.map((d) => d.message).join("\n");
+          throw liveError(message.includes("mindmap") ? "Mind maps need one root and exactly one parent per other box. All boxes must be reachable from the root." : message, message);
+        }
+        snapshot.views.set(revision, canvas);
+        return { canvas, revision };
+      },
       claude: !feedback,
       // 指示の画像は Agent が字を読むので、手元の書体で描く。
       image: async (canvas, crop) => {

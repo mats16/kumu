@@ -190,7 +190,7 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[]): P
     kind: "slides",
     feedback,
     file,
-    port: Number(one(a, "--port") ?? 8080),
+    port: one(a, "--port"),
     open: !a.bools.has("--no-open"),
     routes: live.routes,
     state: live.state,

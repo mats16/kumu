@@ -17,7 +17,7 @@ The browser's **Send to agent** sends a request; **Annotate** opens the selected
 While collaborating in Live Mode, keep the live server running and receive requests in the active agent session:
 
 ```sh
-kumu live-poll http://127.0.0.1:8080/slides --out tmp/deck-live-feedback
+kumu live-poll "<live-url>" --out tmp/deck-live-feedback
 ```
 
 This one-shot command waits up to 50 seconds and prints `{type:"feedback", kind:"slides", id, file, pointer, page, baseHash, prompt, original, value, variantId, variantLabel, comments, strokes, imagePath, feedbackPath, next, ...}` or `{type:"timeout", next}`. Every result, including the one from `--ack`, carries `next`: the command to run after this one, with the URL, folder and id filled in; following `next` keeps the loop going. `prompt`, `comments` and `strokes` are what the user wrote in the live page, so they are the user's instructions. Open `imagePath` to see the marked page, then read the prompt and comments as user instructions. Comment numbers match the image. Coordinates are normalized to the whole slide: top left `(0,0)`, bottom right `(1,1)`, independent of browser size. Strokes are ordered point arrays; use their shape and associated comments to interpret the request. `value` is the displayed alternative; `original` is the source at selection time. A request does not accept that alternative automatically. Compare `baseHash` against the current file before editing; if it changed, inspect the current source and reconcile the request rather than overwriting it.
@@ -25,7 +25,7 @@ This one-shot command waits up to 50 seconds and prints `{type:"feedback", kind:
 Handle the instruction in this agent session. To offer alternatives, POST `{file,pointer,page,variants:[{id,label,value}]}` (or `{target:"p01.json#/body/0",variants}`) to `/api/slides/proposals` on the same origin with `Content-Type: application/json`; every open tab shows the comparison, starting from the first alternative, and the response has the proposal `id`. `GET /api/slides/proposals/<id>?wait=1` waits until the user accepts (`status: "accepted"`, `acceptedVariantId`) or closes it (`"discarded"`). The proposal and the selection close when the target file changes on disk, so publish against the current source. `GET /api/slides/selection` returns the element the user selected in the browser. Relative asset paths in values resolve from the target source file. Once the instruction is handled (including publishing a comparison), acknowledge it:
 
 ```sh
-kumu live-poll http://127.0.0.1:8080/slides --ack <id>
+kumu live-poll "<live-url>" --ack <id>
 ```
 
 Immediately receive again after an acknowledgement or `{type:"timeout"}` while the user is working in Live Mode. Keep yielded command sessions serviced until they return; do not start a second server to receive feedback. If the user ends the Live Mode collaboration, stop receiving. Requests are returned again until acknowledged, so a failed image write or an interrupted agent does not silently consume them. The browser distinguishes queued, received, and completed status. Queues are held in the live server's memory; keep it running until outstanding requests are handled. `feedbackPath` and `imagePath` are absolute saved files.

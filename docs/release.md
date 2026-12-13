@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Breaking (live).** `kumu live` now selects a free port by default. Pass `--port 8080` to keep the previous address.
+
 - **Breaking (live).** The standalone executable, wheel and npm package include the Claude Agent SDK JavaScript. This fixes missing SDK imports in standalone builds. Model selection and chat require Claude Code on `PATH`. On Windows, Live can launch the native executable behind npm’s `claude.cmd` and `claude.ps1` launchers.
 - **Breaking (local search).** `kumu search --kind refs` replaces `kumu refs-search`. The default search includes Slides, Canvas, Docs and ledgers. The Live picker searches recursively. Its root settings change from `--live-root` and `KUMU_LIVE_ROOT` to `--root-dir` and `KUMU_ROOT_DIR`. Both use a shared SQLite index outside the cache. `kumu index` supports scripted updates. The optional `kumu dict download` command installs IPADIC for Japanese base-form matching. See [local search](../skills/kumu-refs/references/format.md#search).
 

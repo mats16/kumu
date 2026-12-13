@@ -6,6 +6,8 @@
     "packages/*"
   ],
   "scripts": {
+    "kumu": "mkdir -p playground && cd playground && bun ../packages/cli/src/cli.ts",
+    "dev": "bun run kumu live --root-dir .",
     "test": "bun test",
     "typecheck": "tsc --noEmit -p .",
     "viewer": "bun tools/gen_web.ts",

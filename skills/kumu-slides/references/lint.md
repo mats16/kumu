@@ -18,7 +18,7 @@ A filename pattern such as `*.json` also matches unrelated files. The hook silen
 
 The Claude Code plugin includes a [PostToolUse hook](https://code.claude.com/docs/en/hooks#add-context-for-claude). After Write, Edit or MultiEdit changes a `.json` file, the hook runs `kumu lint "$file" --hook --brief` and returns findings and execution errors to Claude as `additionalContext`. Clean and unrelated files stay quiet. Edits made through shell commands or other programs do not trigger it. The hook uses `node` and `kumu` on PATH. It skips the check if the CLI is missing or predates `--hook`. It installs nothing.
 
-The Claude Agent SDK in `kumu live` uses the same tools, file filter and lint arguments. It runs the CLI that started live. No separate plugin install is needed. Both hooks check the saved file in isolation. An edit to a page can affect the rest of a deck. Run lint on the deck with its build options for a full check. Neither hook forces a correction or rolls back an edit.
+The Claude Agent SDK in `kumu live` uses the same tools and file filter. It runs the CLI that started live. No separate plugin install is needed. For a page in the active deck, live runs lint on the deck with its build options and uses `--pages` to show findings for the affected pages and the deck as a whole. This preserves the page's reference ledger and theme. Live checks other files individually, as does the plugin. A standalone page with `factIds` needs its owning deck to resolve them. Neither hook forces a correction or rolls back an edit.
 
 ## The three layers
 

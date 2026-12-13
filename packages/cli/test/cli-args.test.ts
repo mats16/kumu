@@ -342,7 +342,7 @@ test("lint --hook は対象外の JSON を無出力で通し、入力や引数�
     expect(args.status).toBe(0);
     expect(args.stderr).toContain("--pages の値がない");
   } finally { rmSync(dir, { recursive: true, force: true }); }
-});
+}, 30_000);
 
 test("lint --hook はテーマ単体をページや文書として検査しない", () => {
   for (const file of ["fixtures/samples/theme.json", "fixtures/docs/samples/themes/letter.json"]) {

@@ -33,7 +33,7 @@ import { renderChanged, renderImages } from "@kumu/render/raster";
 import { refsSchema } from "@kumu/core/references";
 import { specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/presentation/decode";
-import { one, askedHelp } from "./args.ts";
+import { one, askedHelp, parseArgs } from "./args.ts";
 import { today, out, runCli } from "./runtime.ts";
 import { USAGE, COMMANDS, helpOf, need } from "./commands.ts";
 import { slideArgs, pages, size, outDir, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
@@ -103,7 +103,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     case "variants":
       return cmdVariants(a);
     case "live":
-      return live(a, o);
+      return live(a, o, argv);
     case "live-poll":
       need(a, 2);
       return out(await pollLiveFeedback(a.pos[1]!, one(a, "--out"), one(a, "--ack")));
@@ -176,12 +176,15 @@ async function cmdVariants(a: SlideArgs): Promise<void> {
 }
 
 /** スライドの編集画面（ページの一覧・要素の選択・案の比較・ソース反映・スライドショー）を開く。deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直す。 */
-async function live(a: SlideArgs, start: PreviewStartOptions): Promise<void> {
+async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[]): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = slideLoadOptions(a);
   const feedback = a.bools.has("--feedback");
-  const live = slidesLive({ deckFile: file, loadOpts: opts, fontsDir: fontsCacheDir(), today: today(), feedback });
+  // 環境変数や既定の探索先は子プロセスで加わるので、明示された共通オプションだけを渡す。
+  const lintFlags = [...parseArgs(argv).flags].flatMap(([key, values]) =>
+    COMMANDS.lint!.includes(key) ? values.flatMap(value => [key, value]) : []);
+  const live = slidesLive({ deckFile: file, loadOpts: opts, lintFlags, fontsDir: fontsCacheDir(), today: today(), feedback });
   await servePreview({
     ...start,
     kind: "slides",

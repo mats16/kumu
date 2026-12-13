@@ -92,6 +92,18 @@ async function start(dir: string, args: string[]) {
           if (output.decision || output.continue === false) throw Error("編集がブロックされた");
           return output.hookSpecificOutput?.additionalContext;
         };
+        if (text === "台帳確認") {
+          value.title = "更新した見出し";
+          writeFileSync(target, JSON.stringify(value));
+          const page = await hook("Edit", target);
+          writeFileSync("standalone.json", JSON.stringify(value));
+          const standalone = await hook("Write", "standalone.json");
+          value.factIds = ["MISSING"];
+          writeFileSync(target, JSON.stringify(value));
+          const invalid = await hook("Edit", target);
+          yield result(JSON.stringify({page, standalone, invalid}));
+          return;
+        }
         if (text === "lint確認") {
           writeFileSync("other.json", '{"name":"other"}');
           if (await hook("Write","other.json") || await hook("Edit","notes.md")) throw Error("無関係なファイルを検査した");
@@ -231,6 +243,29 @@ test("絶対パスの link/.. と字面が同じ別の原稿を区別して実�
     expect((await chat("更新 @notes.md")).status).toBe(200);
     expect(JSON.parse(readFileSync(a, "utf8")).title).toBe("更新 @notes.md");
     expect(readFileSync(shadow, "utf8")).toBe(page);
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test("Claude の保存後の lint はデッキの台帳とテーマを使い、別の原稿は単体で検査する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-refs-"));
+  const fixture = (file: string) => readFileSync(join(ROOT, "fixtures/lint", file), "utf8");
+  for (const file of ["reference-page.json", "reference-refs.json"]) writeFileSync(join(dir, file), fixture(file));
+  const deck = { ...JSON.parse(fixture("reference-deck.json")), theme_name: "custom" };
+  writeFileSync(join(dir, "deck.json"), JSON.stringify(deck));
+  mkdirSync(join(dir, "themes"));
+  writeFileSync(join(dir, "themes/custom.json"), readFileSync(join(ROOT, "packages/elements/themes/navy.json")));
+  const srv = await start(dir, ["deck.json", "--theme-dir", "themes"]);
+  try {
+    const { revision, error } = await firstSession(srv.url);
+    expect(error).toBe("");
+    const response = await post(srv.url, { prompt: "台帳確認", page: 1, revision });
+    const result = await response.json();
+    expect(response.status, result.error).toBe(200);
+    const { page, standalone, invalid } = JSON.parse(result.reply);
+    expect(page).toContain("ref/sourceless-fact");
+    expect(page).not.toContain("単体ページ");
+    expect(standalone).toContain("単体ページにはデッキの台帳がない");
+    expect(invalid).toContain("facts に ID「MISSING」がない");
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

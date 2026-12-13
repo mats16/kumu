@@ -310,6 +310,16 @@ test("live の設定は変更した項目だけを書き戻し、文書の言語
   expect(existsSync(path + ".lock")).toBe(false);
 });
 
+test("設定ファイルのリンク先がないときは読み書きとも直し方を示し、リンクを置き換えない", async () => {
+  const { env, path, home } = setup();
+  symlinkSync("shared.json", path);
+  const error = /config\.json.*リンク先がない.*作成.*リンクを修正/;
+  expect(() => uiSettings(readConfig(env))).toThrow(error);
+  await expect(saveUiSettings({ language: "ja" }, env)).rejects.toThrow(error);
+  expect(lstatSync(path).isSymbolicLink()).toBe(true);
+  expect(existsSync(join(home, "shared.json"))).toBe(false);
+});
+
 test("別の live が設定を保存し終えてからリンク先を読み直す", async () => {
   const { env, path } = setup();
   const target = path + ".shared";

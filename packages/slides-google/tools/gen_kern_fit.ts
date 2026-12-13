@@ -1,7 +1,7 @@
 // 仮説 H（Google が行に収めるかを決める幅は、書体のファイルの「送り幅の和 + 正の kern の和」を超えない）を確かめる見本を作る（docs/rendering.md の「禁則・kern・行に収める余裕」）。
 // 正の kern を多く含む 1 行の文字を、judge（送り幅 + 正の kern）か adv（送り幅だけ）の幅ちょうどの枠に置く。
 // judge の枠を Google が 1 つでも送れば H は崩れる。adv の枠を Google が送れば、正の kern が判定に効いていると分かる。
-// usage: bun packages/slides-google/tools/gen_kern_fit.ts --out <empty-output-dir>
+// usage: bun packages/slides-google/tools/gen_kern_fit.ts --out <空の出力先>
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";

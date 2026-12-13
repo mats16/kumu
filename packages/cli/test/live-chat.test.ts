@@ -3,15 +3,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chatReferences, checkChatSource } from "../src/live/server/chat.ts";
-import { CHROME, firstSession, openChrome, ROOT, startLive } from "./live-server.ts";
+import { CHROME, firstSession, japaneseHome, openChrome, ROOT, startLive } from "./live-server.ts";
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=";
 
 // 実際の CLI と同じプロセスで SDK だけを差し替える。差し替えを確認するまでサーバーは開かない。
 async function start(dir: string, args: string[]) {
-  const home = join(dir, ".kumu"), config = join(home, "config.json");
-  mkdirSync(home, { recursive: true });
-  if (!existsSync(config)) writeFileSync(config, JSON.stringify({ ui: { language: "ja" } }));
   return startLive([`
     import { mock } from "bun:test";
     import { pathToFileURL } from "node:url";
@@ -140,9 +137,8 @@ async function start(dir: string, args: string[]) {
     if ((await import(sdk)).query !== query) throw Error("SDK を差し替えられない");
     const {main} = await import(${JSON.stringify(join(ROOT, "packages/cli/src/cli.ts"))});
     process.chdir(${JSON.stringify(dir)});
-    process.env.KUMU_HOME = ${JSON.stringify(home)};
     await main(["live", "--no-open", "--port", "0", ...${JSON.stringify(args)}]);
-  `], { script: true });
+  `], { script: true, home: japaneseHome(dir) });
 }
 
 const post = (url: string, body: object, route = "chat") => fetch(new URL(`/api${new URL(url).pathname}/${route}`, url), {

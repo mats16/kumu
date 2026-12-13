@@ -12,9 +12,10 @@ Run from the repository root using the Bun version in `.bun-version`. The first 
 bun install --frozen-lockfile
 bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
 bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
+perl -pi -e 's/^<html lang="ja">/<html lang="en">/' _site/index.html
 ```
 
-Open `_site/index.html` in a browser. The embedded fonts and images work offline.
+The last command sets the language of this deck and its viewer controls to English, as the Pages workflow does. Open `_site/index.html` in a browser. The embedded fonts and images work offline.
 
 ## Publish to GitHub Pages
 

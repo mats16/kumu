@@ -35,6 +35,15 @@ function configError(path: string, pointer: string, message: string): KumuError 
 
 const configPath = (env: NodeJS.ProcessEnv) => join(kumuHome(env), "config.json");
 
+function configTarget(file: string): string {
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return file;
+  try { return realpathSync.native(file); }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    throw configError(file, "", "設定ファイルのリンク先がない。リンク先に JSON ファイル（例: {}）を作成するか、リンクを修正する");
+  }
+}
+
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return readConfigFile(configPath(env));
 }
@@ -42,9 +51,10 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
 function readConfigFile(path: string): Config {
   const result: Config = { path, errors: [], exists: true };
   let text: string;
-  try { text = readFileSync(path, "utf8"); }
+  try { text = readFileSync(configTarget(path), "utf8"); }
   catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") result.exists = false;
+    if (e instanceof KumuError) result.errors.push(e);
+    else if ((e as NodeJS.ErrnoException).code === "ENOENT") result.exists = false;
     else result.errors.push(configError(path, "", `設定ファイルを読めない（${(e as Error).message}）。読み取り権限とファイルを確認する`));
     return result;
   }
@@ -143,8 +153,7 @@ export function uiSettings(config = readConfig()): UiSettings {
 
 /** 別ポートの live と同じファイルを更新するので、読み直しから置き換えまでを排他する。 */
 export async function saveUiSettings(change: UiSettings, env = process.env): Promise<void> {
-  const file = configPath(env);
-  const path = lstatSync(file, { throwIfNoEntry: false }) ? realpathSync.native(file) : file;
+  const path = configTarget(configPath(env));
   const lock = `${path}.lock`;
   mkdirSync(dirname(path), { recursive: true });
   for (let attempt = 0; ; attempt++) {

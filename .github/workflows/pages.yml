@@ -1,4 +1,4 @@
-# Build the architecture deck with kumu on main. Rebuild on package changes to pick up renderer fixes.
+# 使い方と仕組みを説明するデッキ（docs/architecture）を、main の kumu 自身で index.html に組み、GitHub Pages に載せる。描画を直したときも組み直すため、packages の変更でも動かす。
 name: Pages
 on:
   push:
@@ -33,6 +33,10 @@ jobs:
       - name: Check the deck for blocking lint errors
         run: bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
       - run: bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
+      - name: Set the document and viewer language to English
+        run: |
+          perl -pi -e 's/^<html lang="ja">/<html lang="en">/' _site/index.html
+          grep -q '^<html lang="en">' _site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

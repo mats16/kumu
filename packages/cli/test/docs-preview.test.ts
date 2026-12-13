@@ -11,7 +11,7 @@ import { imageSize } from "@kumu/docs-core/images";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
 import { documentPreview } from "../src/document-preview.ts";
-import { CHROME, firstSession, liveEvents, openChrome, startLive } from "./live-server.ts";
+import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 
 const quiet = async (fn: () => Promise<number>) => {
   const out: string[] = [], write = process.stdout.write;
@@ -115,8 +115,7 @@ async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeo
   setMargin(30);
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "報告", body: ["body.md"] }));
   writeFileSync(body, text);
-  writeFileSync(join(dir, "config.json"), JSON.stringify({ ui: { language: "ja" } }));
-  const server = await startLive(["live", file, "--theme-file", theme, "--no-open", "--port", "0"], { home: dir });
+  const server = await startLive(["live", file, "--theme-file", theme, "--no-open", "--port", "0"], { home: japaneseHome(dir) });
   try {
     const browser = await openChrome(join(dir, "profile"));
     try {

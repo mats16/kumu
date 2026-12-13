@@ -1,5 +1,5 @@
 // 実環境の確認（docs/live-check.md）: Google 上の 2 つのデッキを、presentations.get の形と Google が描いた画像で比べる。Google を読むだけで書かない。
-// usage: bun tools/live_compare.ts <deck-a> <deck-b> [--out <folder>]
+// usage: bun tools/live_compare.ts <デッキ A> <デッキ B> [--out <フォルダ>]
 //   形は、ID と参照・リビジョン・画像の一時 URL・デッキのタイトルをそろえてから値で比べ、違う場所を最大 20 個出す。
 //   画像は large の PNG を画素で比べ、どれかの色が 24 より違う画素の割合（‰）をページごとに出す。--out には両方の PNG を書く。
 import { mkdirSync, writeFileSync } from "node:fs";

@@ -1,5 +1,5 @@
-# Archive corresponding LGPL and MPL sources (docs/licenses.md). Run once on main when a Bun or resvg-wasm
-# upgrade changes the release in tools/licenses/sources.json. release.yml requires this archive.
+# LGPL・MPL の部品の、対応するソースの写しをリリースに置く（docs/licenses.md）。Bun か resvg-wasm を上げて
+# tools/licenses/sources.json の release が変わったら、その main で 1 度だけ手で回す。release.yml はこのリリースがないと止まる。
 name: Sources
 on:
   workflow_dispatch:

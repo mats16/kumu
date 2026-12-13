@@ -1,4 +1,4 @@
-# Check release versions and checksums before publishing the npm tarball and wheels independently (docs/release.md).
+# 公開したリリースの tarball を npm に、wheel を TestPyPI（prerelease）か PyPI に、checksum と版を確かめてから出す。2 つは互いに止めない（docs/release.md）。
 name: Publish
 on:
   release:
@@ -32,7 +32,7 @@ jobs:
         run: npm publish ./rel/mats16-kumu-*.tgz --access public --provenance --tag "$(case "$TAG" in *-*) echo next ;; *) echo latest ;; esac)"
 
   pypi-gate:
-    # Set PYPI_PUBLISH to true after license review (#38), License-Expression checks and Trusted Publisher registration.
+    # 同梱物の許諾（#38）と License-Expression を済ませ、Trusted Publisher を登録してから、リポジトリの変数 PYPI_PUBLISH を true にする
     runs-on: ubuntu-24.04
     permissions: {}
     outputs:
@@ -41,7 +41,7 @@ jobs:
       - id: gate
         env:
           PYPI_PUBLISH: ${{ vars.PYPI_PUBLISH }}
-        # Actions compares strings case-insensitively. Check exact case in the shell before entering the environment.
+        # Actions の文字列比較は大文字小文字を区別しないので、environment に入る前に shell で比べる
         run: |
           if [ "$PYPI_PUBLISH" = true ]; then
             echo 'enabled=true' >> "$GITHUB_OUTPUT"

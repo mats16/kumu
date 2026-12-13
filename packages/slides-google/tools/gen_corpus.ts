@@ -1,6 +1,6 @@
 // 手元の行と Google の行を比べる差分テストの見本を作る（docs/compare.md の「差分テストの見本」）。
 // 合わせ込みに使っていない文字の枠で、engine の折り返しが Google と同じかを確かめるためのもの。
-// usage: bun packages/slides-google/tools/gen_corpus.ts --out <empty-output-dir> [--seed 1] [--pages 21]
+// usage: bun packages/slides-google/tools/gen_corpus.ts --out <空の出力先> [--seed 1] [--pages 21]
 //   --out に deck.json・pNN.json と、枠ごとの条件（frames.json）を書く。63 ページを 1 つのデッキにすると Google で組めなかった（docs/compare.md）
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

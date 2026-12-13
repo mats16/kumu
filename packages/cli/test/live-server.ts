@@ -1,9 +1,17 @@
 // live の試験の補助：kumu live を別のプロセスで立てる、SSE を読む、Chrome を DevTools Protocol で動かす。
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const ROOT = join(import.meta.dir, "../../..");
 export const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+/** Chrome や利用者の表示言語に左右されないよう、試験用の設定を用意する。再起動では保存済みの選択を保つ。 */
+export function japaneseHome(dir: string) {
+  const home = join(dir, ".kumu"), config = join(home, "config.json");
+  mkdirSync(home, { recursive: true });
+  if (!existsSync(config)) writeFileSync(config, JSON.stringify({ ui: { language: "ja" } }));
+  return home;
+}
 
 /** bun でコマンドを動かし、出した URL がそろうまで待つ。urls() は出した URL を順に返し、lines() は標準出力の JSON の行を返す */
 export async function startLive(args: string[], o: { cwd?: string; script?: boolean; home?: string } = {}) {

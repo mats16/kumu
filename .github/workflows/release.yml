@@ -1,4 +1,4 @@
-# Test types, npm tarball and binaries on every run. Draft releases from the same artifacts on v* tags (docs/release.md).
+# テスト・型・npm の tarball・単体バイナリを毎回確かめ、v* のタグでは同じ成果物で下書きのリリースを作る（docs/release.md）。
 name: Release
 on:
   pull_request:
@@ -32,7 +32,7 @@ jobs:
           bun test
       - run: bunx tsc --noEmit -p .
 
-  # Test the minimum Node 24 and current LTS Node 26. The Node 24 job builds the release tarball.
+  # engines の下限の Node 24 と、現行 LTS の Node 26 で動かす。リリースに上げる tarball は Node 24 の行で組む
   node:
     strategy:
       fail-fast: false
@@ -40,7 +40,7 @@ jobs:
         include:
           - { node: 24, artifact: true }
           - { node: 26 }
-          # Detect bunx issues on newer Bun versions without blocking releases.
+          # 利用者の新しい Bun での bunx を早めに知るため。落ちてもリリースは止めない
           - { node: 26, bun: latest }
     runs-on: ubuntu-24.04
     continue-on-error: ${{ matrix.bun == 'latest' }}
@@ -54,7 +54,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: bun install --frozen-lockfile
       - run: bun run build:npm
-      # Keep the build version of Bun fixed and vary only the consumer runtime.
+      # 組む Bun は公開時とそろえ、利用者の実行環境だけを替える
       - uses: oven-sh/setup-bun@v2
         if: matrix.bun
         with:
@@ -85,7 +85,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # Embed the runner's Bun executable (docs/licenses.md).
+      # 埋め込む Bun を、取ってくるのではなく、ここで走っている bun に決める（docs/licenses.md）
       - run: bun build --compile --target=bun-${{ matrix.target }} --compile-executable-path "$(command -v bun)" packages/cli/src/cli.ts --outfile dist/release/kumu-${{ matrix.target }}
       - name: Record the embedded Bun revision and SHA-256
         run: |

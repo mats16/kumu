@@ -544,23 +544,27 @@ test.skipIf(!existsSync(CHROME))("保存した思考量が使えなくてもモ�
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
-test.skipIf(!existsSync(CHROME))("文書の言語切り替えはペンの線を保つ", async () => {
+test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍率・本文を保つ", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-language-")), srv = await start(dir, []);
   const chrome = await openChrome(join(dir, "profile"));
   try {
     writeFileSync(join(dir, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
-    writeFileSync(join(dir, "body.md"), "本文");
+    writeFileSync(join(dir, "body.md"), "本文。\n\n\\newpage\n\n続き。");
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-docs")', "文書が出ない");
     await chrome.click(".pick-docs");
-    await chrome.until('!!document.querySelector(".live-docs .kumu-pen")', "プレビューが出ない");
-    await chrome.evaluate(`document.querySelector(".live-docs").dispatchEvent(new KeyboardEvent("keydown", { key: "L", shiftKey: true }));
-      const pen = document.querySelector(".kumu-pen");
-      for (const type of ["pointerdown", "pointerup"]) pen.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }))`);
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".kumu-pen polyline")')).toBe(true);
+    await chrome.until('!!document.querySelector(".live-docs main svg")', "プレビューが出ない");
+    await chrome.click('button[aria-label="拡大"]');
+    await chrome.click('button[aria-label="次のページ"]');
+    await chrome.until('location.hash === "#p2"', "次のページが出ない");
+    const position = '[location.hash, document.querySelector(".docs-tools select").value, document.querySelector("main").scrollTop]';
+    const before = await chrome.evaluate(position);
     await chrome.evaluate('const menu = document.querySelector(".live-language"); menu.value = "en"; menu.dispatchEvent(new Event("change"))');
-    await chrome.until('!!document.querySelector(\'[aria-label="Pen color"]\')', "ペンの表示が切り替わらない");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".kumu-pen polyline")')).toBe(true);
+    await chrome.until(`!!document.querySelector('button[aria-label="Zoom in"]')`, "表示が切り替わらない");
+    expect(await chrome.evaluate(position)).toEqual(before);
+    expect(await chrome.evaluate('document.querySelector("nav button:last-child").textContent')).toBe("Page 2");
+    expect(await chrome.evaluate('document.querySelector("main").textContent')).toContain("続き。");
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.language).toBe("en");
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

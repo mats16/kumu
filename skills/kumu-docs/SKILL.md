@@ -93,16 +93,18 @@ kumu lint doc.json --brief
 kumu lint doc.json --no-suppress --brief
 kumu render doc.json --out preview --changed
 kumu html doc.json --out viewer
-kumu serve doc.json --no-open
+kumu live doc.json --no-open
 ```
 
-`serve` opens the document preview at `/docs`. The file picker in `kumu live` also opens existing documents there. The preview tracks saved changes and has no chat. The language selector saves English or Japanese in `ui.language` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
+`kumu live doc.json` opens a read-only document at `/docs` and prints its URL as JSON. `--no-open` leaves the browser closed. The file picker in `kumu live` and `kumu serve doc.json` open the same view. Pages scroll vertically and update when the source changes. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. Documents have no chat or feedback queue.
 
-`render`, `html`, and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. Cached fonts work offline; missing fonts require a network connection. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches; fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
+The language selector saves English or Japanese in `ui.language` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
+
+`render`, `html`, `live` and `serve` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. The CLI can use cached fonts offline. The live browser view loads web fonts separately and reports substitutions in the diagnostics. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches. Fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
 
 `render` writes WebP page images and returns absolute paths. Open the images for visual review. `--pages 1,3` limits the output; `--size large|medium|small` selects the long edge (1600/800/200 px). `--base64` returns images for MCP/SDK image blocks and cannot be combined with `--out` or `--changed`. The HTML viewer embeds its fonts and available images in a single file. A remote image that cannot be fetched produces a warning and a 16:9 placeholder; pagination can change when the image becomes available. Local pagination is an estimate; use Google `check` for the final layout. Local PDF generation is not provided.
 
-Offline `lint` does not start Mermaid CLI. A missing cached diagram produces a warning that dimension checks were skipped. `render`, `html`, `serve`, `apply`, `check`, and `lint --document` generate missing diagrams in `mermaid/` next to `doc.json`. Google fidelity checks use these rendered widths; the first uncached diagram can require downloading Mermaid CLI and Chrome through `npx` and take a few minutes.
+Offline `lint` does not start Mermaid CLI. A missing cached diagram produces a warning that dimension checks were skipped. `render`, `html`, `live`, `serve`, `apply`, `check`, and `lint --document` generate missing diagrams in `mermaid/` next to `doc.json`. Google fidelity checks use these rendered widths. The first uncached diagram can require downloading Mermaid CLI and Chrome through `npx` and take a few minutes.
 
 With `refs` in doc.json, write to Google Docs only after `kumu lint doc.json` reports no `ref/*` findings, or after telling the user which ones stay and why.
 

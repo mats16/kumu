@@ -6,9 +6,10 @@ export const ROOT = join(import.meta.dir, "../../..");
 export const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 /** bun でコマンドを動かし、出した URL がそろうまで待つ。urls() は出した URL を順に返し、lines() は標準出力の JSON の行を返す */
-export async function startLive(args: string[], o: { cwd?: string; script?: boolean } = {}) {
+export async function startLive(args: string[], o: { cwd?: string; script?: boolean; home?: string } = {}) {
   const command = o.script ? [process.execPath, "-e", args[0]!] : [process.execPath, join(ROOT, "packages/cli/src/cli.ts"), ...args];
-  const child = Bun.spawn(command, { cwd: o.cwd ?? ROOT, env: process.env, stdout: "pipe", stderr: "pipe" });
+  const env = o.home ? { ...process.env, KUMU_HOME: o.home } : process.env;
+  const child = Bun.spawn(command, { cwd: o.cwd ?? ROOT, env, stdout: "pipe", stderr: "pipe" });
   let stderr = "", stdout = "";
   const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
   const out = (async () => { const reader = child.stdout.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stdout += new TextDecoder().decode(value); } })();

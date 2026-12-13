@@ -11,7 +11,7 @@ import { imageSize } from "@kumu/docs-core/images";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
 import { documentPreview } from "../src/document-preview.ts";
-import { firstSession, liveEvents } from "./live-server.ts";
+import { CHROME, firstSession, liveEvents, openChrome, startLive } from "./live-server.ts";
 
 const quiet = async (fn: () => Promise<number>) => {
   const out: string[] = [], write = process.stdout.write;
@@ -108,8 +108,197 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
   } finally { clearTimeout(timer); child.kill(); await child.exited; rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 
-const chrome = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-test.skipIf(!existsSync(chrome))("A4 Viewer は縦横比を保って画面に収まり、次ページへ送れる", async () => {
+async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeof openChrome>>, body: string, setMargin: (mm: number) => void) => Promise<void>) {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-docs-")), file = join(dir, "doc.json"), body = join(dir, "body.md");
+  const theme = join(dir, "standard.json");
+  const setMargin = (mm: number) => writeFileSync(theme, JSON.stringify({ apiVersion: "docs/v1", kind: "theme", margins: [25, mm] }));
+  setMargin(30);
+  writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "報告", body: ["body.md"] }));
+  writeFileSync(body, text);
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ ui: { language: "ja" } }));
+  const server = await startLive(["live", file, "--theme-file", theme, "--no-open", "--port", "0"], { home: dir });
+  try {
+    const browser = await openChrome(join(dir, "profile"));
+    try {
+      await browser.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      await browser.open(server.url);
+      await browser.until(`!!document.querySelector('main svg[data-kumu-id]')`, "用紙が出ない");
+      await run(browser, body, setMargin);
+    } finally { await browser.close(); }
+  } finally { await server.stop(); rmSync(dir, { recursive: true, force: true }); }
+}
+
+test.skipIf(!existsSync(CHROME))("文書の live は更新後も入力中のページ番号を保ち、表示幅に応じて倍率ボタンを切り替える", async () => {
+  const text = "# 最初\n\n本文。\n\n\\newpage\n\n# 最後\n\n末尾。";
+  await withLiveDoc(text, async ({ click, key, send, evaluate, until }, body) => {
+    const field = 'input[aria-label="ページ番号"]';
+    const value = `document.querySelector('${field}').value`;
+    await click(field);
+    await key("2");
+    writeFileSync(body, text + "\n\n追記。");
+    await until(`document.querySelector('main').textContent.includes('追記。')`, "入力中に更新が届かない");
+    expect(await evaluate(value)).toBe("2");
+    await key("Enter");
+    await until(`location.hash === '#p2'`, "保存前に入力したページに移動できない");
+    await click(field);
+    await key("1");
+    await key("Escape");
+    expect(await evaluate(`[location.hash, ${value}]`)).toEqual(["#p2", "2"]);
+
+    const resize = (width: number) => send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await click('button[aria-controls="docs-outline"]');
+    await resize(2560);
+    await evaluate(`{ const select = document.querySelector('select[aria-label="表示倍率"]'); select.value = 'fit'; select.dispatchEvent(new Event('change', { bubbles: true })); }`);
+    const plus = `document.querySelector('button[aria-label="拡大"]').disabled`;
+    const minus = `document.querySelector('button[aria-label="縮小"]').disabled`;
+    await until(`${plus} && !${minus}`, "幅に合わせて上限を超えても拡大できる");
+    await resize(1280);
+    await until(`!${plus} && !${minus}`, "表示幅を戻しても倍率ボタンが使えない");
+    await resize(210);
+    await until(`!${plus} && ${minus}`, "幅に合わせて下限を下回っても縮小できる");
+  });
+}, 45_000);
+
+test.skipIf(!existsSync(CHROME))("狭い画面で目次から移動したら文書を矢印キーでスクロールできる", async () => {
+  const text = ["最初", "途中", "最後"].map((title) => `# ${title}\n\n本文。`).join("\n\n\\newpage\n\n");
+  await withLiveDoc(text, async ({ send, evaluate, key, click, until }) => {
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 700, deviceScaleFactor: 1, mobile: false });
+    const main = `document.querySelector('main')`;
+    await evaluate(`document.querySelectorAll('nav button')[1].focus()`);
+    await key("Enter");
+    await until(`location.hash === '#p2' && document.querySelector('nav').hidden`, "目次から移動できない");
+    expect(await evaluate(`document.activeElement.tagName`)).toBe("MAIN");
+    const top = await evaluate<number>(`${main}.scrollTop`);
+    await key("ArrowDown");
+    await until(`${main}.scrollTop > ${top}`, "矢印キーで文書をスクロールできない");
+    await click('button[aria-controls="docs-outline"]');
+    await evaluate(`document.querySelector('nav button').focus()`);
+    await key("Escape");
+    expect(await evaluate(`[document.querySelector('nav').hidden, document.activeElement.tagName]`)).toEqual([true, "MAIN"]);
+  });
+}, 45_000);
+
+test.skipIf(!existsSync(CHROME))("狭い画面でも文書のツールバーが収まり、ページ番号と総数が一行に並ぶ", async () => {
+  await withLiveDoc("本文。", async ({ send, evaluate }) => {
+    for (const width of [280, 320, 390, 901]) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: false });
+      const layout = await evaluate(`(() => {
+        const tools = document.querySelector('.docs-tools');
+        const input = tools.querySelector('input');
+        const field = input.getBoundingClientRect();
+        const count = input.nextElementSibling.getBoundingClientRect();
+        const controls = Array.from(document.querySelectorAll('header button, header input, header select'), el => el.getBoundingClientRect());
+        const status = document.querySelector('.docs-status').getBoundingClientRect();
+        const bar = tools.getBoundingClientRect();
+        return [controls.every(r => r.left >= 0 && r.right <= innerWidth), count.top >= field.top && count.bottom <= field.bottom,
+          bar.right <= status.left || bar.top >= status.bottom];
+      })()`);
+      expect(layout).toEqual([true, true, true]);
+    }
+  });
+}, 45_000);
+
+test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目次で選んだ場所と倍率を保存後も保つ", async () => {
+  const text = "# 要旨\n\n本文。\n\n\\newpage\n\n## 次の節\n\n更新前。\n\n### 詳細\n\n続き。\n";
+  await withLiveDoc(text, async (browser, body, setMargin) => {
+    const { evaluate, until, click } = browser;
+    expect(await evaluate(`document.querySelectorAll('main svg[data-kumu-id]').length`)).toBe(2);
+    expect(await evaluate(`document.querySelector('textarea, [contenteditable], .live-chat, .kumu-viewer')`)).toBeNull();
+    expect(await evaluate(`[...document.querySelectorAll('nav button span')].map(b => b.textContent)`)).toEqual(["要旨", "次の節", "詳細"]);
+    const first = `document.querySelector('main section:first-child').getBoundingClientRect()`;
+    const last = `document.querySelector('main section:last-child').getBoundingClientRect()`;
+    expect(await evaluate(`${last}.top > ${first}.bottom && ${first}.height > ${first}.width`)).toBe(true);
+    await evaluate(`document.querySelector('main section:last-child text[data-kumu-max]').dataset.kumuMax = '1'`);
+    await click("nav button:last-child");
+    await until(`location.hash === '#p2' && !!document.querySelector('nav button:last-child[aria-current]')`, "目次で移動できない");
+    await click('button[aria-label="文書の点検"]');
+    await until(`document.querySelector('#docs-checks:popover-open')?.textContent.includes('layout/width-drift')`, "表示中のページの文字のはみ出しが出ない");
+    await browser.key("Escape");
+    const width = await evaluate<number>(`${last}.width`);
+    const heading = `Array.from(document.querySelectorAll('main [data-kumu-id^="heading_"]')).at(-1).getBoundingClientRect().top`;
+    const before = await evaluate<number>(heading);
+    await click('button[aria-label="拡大"]');
+    await until(`${last}.width > ${width} && Math.abs(${heading} - ${before}) < 5`, "拡大で見出しの位置がずれた");
+    const top = await evaluate<number>(`${last}.top`);
+    writeFileSync(body, text.replace("更新前", "保存後"));
+    await until(`document.querySelector('main').textContent.includes('保存後')`, "本文が更新されない");
+    expect(await evaluate(`[location.hash, ${last}.width > ${width}, ${last}.top]`)).toEqual(["#p2", true, top]);
+    await click('button[aria-label="前のページ"]');
+    await until(`location.hash === '#p1' && ${first}.top > 0`, "前のページに戻れない");
+    const zoom = (percent: number) => evaluate(`{
+      const select = document.querySelector('select[aria-label="表示倍率"]');
+      select.value = '${percent}';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
+    }`);
+    await zoom(50);
+    await until(`${first}.height < 600`, "2 ページが見える倍率にならない");
+    await evaluate(`document.querySelector("main").scrollTop = 100000`);
+    await until(`location.hash === '#p2' && document.querySelector('input[aria-label="ページ番号"]').value === '2'`, "スクロールでページ番号が変わらない");
+    writeFileSync(body, text.replace("更新前", "末尾で保存"));
+    await until(`document.querySelector('main').textContent.includes('末尾で保存')`, "末尾での更新が届かない");
+    expect(await evaluate(`location.hash`)).toBe("#p2");
+
+    const headingLeft = `document.querySelector('main [data-kumu-id^="heading_"] text').getBoundingClientRect().left`;
+    const visible = `${headingLeft} >= document.querySelector('main').getBoundingClientRect().left && ${headingLeft} < innerWidth`;
+    const pan = `document.querySelector('main').scrollLeft`;
+    await zoom(150);
+    await click("nav button");
+    await evaluate(`${pan} = 170`);
+    expect(await evaluate(visible)).toBe(true);
+    setMargin(20);
+    await until(`${pan} < 150 && ${visible}`, "用紙の中央が変わらなくても余白を狭めたら見出しに合わせ直す");
+    await zoom(250);
+    await until(`${first}.width > 1800`, "用紙が拡大されない");
+    await evaluate(`document.querySelector('main').scrollLeft = 100000`);
+    await click("nav button");
+    await until(`location.hash === '#p1' && ${visible}`, "拡大した用紙で見出しが左に隠れた");
+    const initial = await evaluate<number>(pan);
+    setMargin(12);
+    await until(`${pan} < ${initial} - 50 && ${visible}`, "余白を狭めると見出しが左に隠れた");
+    await evaluate(`${pan} = 80`);
+    writeFileSync(body, text.replace("更新前", "横移動後に保存"));
+    await until(`document.querySelector('main').textContent.includes('横移動後に保存')`, "横移動後の更新が届かない");
+    expect(await evaluate(pan)).toBe(80);
+    await evaluate(`document.querySelector('main').scrollTop += ${heading} - document.querySelector('main').getBoundingClientRect().top - 50`);
+    await until(`!!document.querySelector('nav button:last-child[aria-current]')`, "見えている見出しが選ばれない");
+    writeFileSync(body, text.replace("更新前", "見出しの手前で保存"));
+    await until(`document.querySelector('main').textContent.includes('見出しの手前で保存')`, "見出しの手前での更新が届かない");
+    expect(await evaluate(`document.querySelector('nav button:last-child').getAttribute('aria-current')`)).toBe("location");
+    await browser.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await zoom(100);
+    await until(`${first}.width < 800 && innerWidth === 390`, "狭い画面にならない");
+    await evaluate(`document.querySelector('main').scrollLeft = 100000`);
+    await click("nav button");
+    await until(`document.querySelector('nav').hidden && ${visible}`, "目次を閉じると見出しが左に隠れた");
+    writeFileSync(body, "見出しのない本文。");
+    await until(`location.hash === '#p1' && document.querySelector('nav[aria-label="ページ一覧"]')?.querySelectorAll('button').length === 1`, "見出しがない文書のページ一覧が出ない");
+  });
+}, 45_000);
+
+test.skipIf(!existsSync(CHROME))("文書の live は保存で移動した見出しを追い、ページ移動では前の節の続きを区別する", async () => {
+  const text = "## 詳細\n\n前の節。\n\n# 導入\n\n本文。\n\n## 詳細\n\n次の節。\n\n\\newpage\n\n末尾。";
+  await withLiveDoc(text, async ({ click, until, evaluate }, body) => {
+    const selected = `document.querySelector('nav button[aria-current] span')?.textContent`;
+    await click("nav button:last-child");
+    await until(`!!document.querySelector('nav button:last-child[aria-current]')`, "同名の見出しを選べない");
+    const longer = text.replace("本文。", "本文。\n\n\\newpage\n\n" + "導入の続き。\n\n".repeat(12));
+    writeFileSync(body, longer);
+    await until(`document.querySelectorAll('main section').length === 3`, "改ページが反映されない");
+    expect(await evaluate(`[location.hash, document.querySelector('nav button:last-child').getAttribute('aria-current')]`)).toEqual(["#p2", "location"]);
+
+    await evaluate(`document.querySelector('main').scrollTop = document.querySelector('main section').getBoundingClientRect().height + 16`);
+    await until(`location.hash === '#p2' && ${selected} === '導入'`, "ページの途中で始まる節が先に選ばれた");
+    await click("nav button:last-child");
+    await click('button[aria-label="前のページ"]');
+    await click('button[aria-label="次のページ"]');
+    writeFileSync(body, longer.replace("本文。", "追記。"));
+    await until(`document.querySelector('main').textContent.includes('追記。')`, "追記が届かない");
+    expect(await evaluate(`[location.hash, ${selected}]`)).toEqual(["#p2", "導入"]);
+  });
+}, 45_000);
+
+test.skipIf(!existsSync(CHROME))("A4 Viewer は縦横比を保って画面に収まり、次ページへ送れる", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-browser-")), file = join(dir, "doc.json");
   try {
     writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
@@ -124,7 +313,7 @@ test.skipIf(!existsSync(chrome))("A4 Viewer は縦横比を保って画面に収
     }, 1500);`;
     const hash = "'sha256-" + createHash("sha256").update(script).digest("base64") + "'";
     writeFileSync(path, readFileSync(path, "utf8").replace("script-src ", "script-src " + hash + " ").replace("</body>", "<script>" + script + "</script></body>"));
-    const { stdout } = await promisify(execFile)(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1024,768", "--virtual-time-budget=10000", "--dump-dom", pathToFileURL(path).href], { timeout: 30_000, maxBuffer: 16 << 20 });
+    const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1024,768", "--virtual-time-budget=10000", "--dump-dom", pathToFileURL(path).href], { timeout: 30_000, maxBuffer: 16 << 20 });
     expect(/<pre id="result">([^]*?)<\/pre>/.exec(stdout)?.[1] ?? stdout.slice(-1000)).toBe("pass");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);

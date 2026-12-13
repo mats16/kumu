@@ -52,6 +52,7 @@ test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数
     expect(renderHelp).toMatch(/--theme-file .*Repeat .*KUMU_DOCS_THEME_FILE .*macOS\/Linux.*Windows/);
     expect((await quiet(() => main(["lint", "--help"])))[1]).toContain("sources in the refs ledger unless marked public: true");
     expect((await quiet(() => kumu(["serve", "--help"])))[1]).toContain("ui.language");
+    expect((await quiet(() => main(["live", "--help"])))[1]).toContain("read-only, scrolling preview at /docs");
     expect((await quiet(() => kumu(["help", "init"])))[1]).toContain("init <template-doc.json>");
   } finally { if (old === undefined) delete process.env.KUMU_COMPOSER; else process.env.KUMU_COMPOSER = old; }
 });

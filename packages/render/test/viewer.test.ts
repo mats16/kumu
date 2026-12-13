@@ -207,7 +207,11 @@ test.skipIf(!existsSync(CHROME))("同じページへの移動は線を残し、�
     const add = () => { pen(); for (const type of ["pointerdown", "pointerup"]) ink.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true })); pen(); }; // ペンで 1 本書いて止める
     const count = (n: number) => { if (strokes.childElementCount !== n) throw new Error(`線が ${n} 本でない`); };
     add(); viewer.prev(); count(1);
+    pen();
+    document.documentElement.lang = "en";
     viewer.show(0); count(1);
+    if (!root.querySelector('[aria-label="Pen color"]')) throw new Error("ペンの表示が切り替わらない");
+    pen();
     root.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })); count(1);
     const num = root.querySelector("input")!;
     num.value = "1";

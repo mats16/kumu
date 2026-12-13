@@ -4,13 +4,14 @@ import { nearKey } from "@kumu/core/schema";
 import { parseArgs, type Args } from "./args.ts";
 
 const COMPILE = ["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang"];
+const PREVIEW = ["--port", "--no-open", ...COMPILE];
 export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
   lint: ["--document", "--template", "--brief", "--external", "--no-suppress", ...COMPILE],
   "refs-dump": COMPILE,
   render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
-  html: ["--out", ...COMPILE], serve: ["--port", "--no-open", ...COMPILE],
+  html: ["--out", ...COMPILE], live: PREVIEW, serve: PREVIEW,
   new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
 export const USAGE = `usage: kumu-docs <command> [arguments]
@@ -28,7 +29,9 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
     html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
-    serve <doc.json> [--port 8080] [--no-open] Watch source files and refresh the preview on changes.
+    live <doc.json> [--port 8080] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
+      Browse the outline and see changes on save. The language selector saves ui.language in $KUMU_HOME/config.json.
+    serve <doc.json> [--port 8080] [--no-open] Open the same read-only preview as live.
       Switch between English and Japanese. The preview saves ui.language in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]
@@ -54,6 +57,7 @@ const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--ass
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function parseDocArgs(argv: string[]): Args {
   const a = parseArgs(argv, BOOLS, (x) => {
+    if (argv[0] === "live" && (x === "--claude" || x === "--feedback")) throw new KumuError(`文書は閲覧のみ。${x} を外して kumu live <doc.json> で開く`);
     // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
     if (["--composer", "--company", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} はスライド用のオプション（文書では使えない）`);
     if (!VALUES.has(x)) {

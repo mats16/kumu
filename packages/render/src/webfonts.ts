@@ -2,7 +2,8 @@
 // 書体のファイルを読まないので、ブラウザー向けのまとめに TTF を読む処理も、字幅・kern の表も要らない（docs/rendering.md の「ブラウザーの字幅と書体」）。
 import { MONO_EM } from "@kumu/core/brand";
 import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
-import type { Glyphs } from "@kumu/core/scene";
+import { codePoints } from "@kumu/core/py";
+import type { Glyphs, SceneDiagnostic } from "@kumu/core/scene";
 import { emWidth } from "@kumu/core/text";
 import { tr } from "@kumu/ui/i18n";
 
@@ -38,6 +39,37 @@ export function missingFonts(required: string[], list: Iterable<Pick<FontFace, "
     });
     return !found || !check(`${want} 12px "${name}"`, key);
   });
+}
+
+const OVER_PT = 0.5; // ブラウザーが描いた行が、行に使える幅をこれより超えたら知らせる（測りの丸めは 0.05 pt 未満。docs/rendering.md）
+
+/** 字幅と代替書体は、表示した SVG をブラウザーで測って初めて分かる。 */
+export function measurePageText(svg: SVGSVGElement, used: string[], reasons: Record<string, string>, page: number) {
+  const text = new Map<string, string>();
+  for (const span of Array.from(svg.querySelectorAll("tspan[font-family]"))) {
+    const key = `${span.getAttribute("font-family")!.replace(/^["']|["']$/g, "")}:${span.getAttribute("font-weight") ?? "400"}`;
+    text.set(key, (text.get(key) ?? "") + span.textContent);
+  }
+  const bad = missingFonts(used, document.fonts as unknown as Iterable<FontFace>, (font, key) => document.fonts.check(font, text.get(key) || " "));
+  const diagnostics = bad.map((f): SceneDiagnostic => ({
+    rule: "layout/font-missing", layer: "layout", severity: "warn", page,
+    message: tr(`Using a fallback for ${f}. ${reasons[f] ?? "This family and weight are missing from the page's @font-face rules or Google Fonts."}`,
+      `書体 ${f} が使えない（代わりの書体で描いている。${reasons[f] ?? "ページの @font-face か Google Fonts に、この書体・太さがない"}）`),
+  }));
+  let worst: [number, string] = [0, ""];
+  for (const t of Array.from(svg.querySelectorAll<SVGTextElement>("text[data-kumu-max]"))) {
+    const d = t.getComputedTextLength() - Number(t.dataset.kumuMax);
+    if (d > worst[0]) worst = [d, t.textContent ?? ""];
+  }
+  if (worst[0] > OVER_PT) {
+    const sample = codePoints(worst[1].trim()).slice(0, 20).join(""), excess = worst[0].toFixed(1);
+    diagnostics.push({
+      rule: "layout/width-drift", layer: "layout", severity: "warn", page,
+      message: tr(`“${sample}” exceeds its frame by ${excess} pt. Check for unbreakable text or differences in browser font metrics.`,
+        `「${sample}」の行が、ブラウザーで枠から ${excess} pt はみ出す（切れる所のない語か、ブラウザーの字幅のずれ）`),
+    });
+  }
+  return { bad, diagnostics };
 }
 
 export function fontUsage() {

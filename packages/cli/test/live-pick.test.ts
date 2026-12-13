@@ -34,6 +34,23 @@ test("文書だけでも一覧に残す", () => {
   expect(liveInputs(folder({ "doc.json": doc }))).toMatchObject([{ kind: "docs" }]);
 });
 
+test("live に文書を直接渡すと /docs を開き、編集用のオプションや API は受け付けない", async () => {
+  const dir = folder({ "doc.json": doc, "b.md": "# はじめに\n\n本文。" });
+  const file = join(dir, "doc.json");
+  for (const flag of ["--claude", "--feedback"]) await expect(main(["live", file, flag])).rejects.toThrow("閲覧のみ");
+  const { url, waitLines, stop } = await startLive(dir, file);
+  try {
+    expect(url).toEndWith("/docs");
+    expect(await waitLines(1)).toEqual([{ url }]);
+    const session = await firstSession(url);
+    expect(session).toMatchObject({ kind: "docs", picker: false, error: "", title: doc.name });
+    expect(session.mode).toBeUndefined();
+    for (const path of ["chat", "feedback", "apply"]) {
+      expect((await fetch(new URL("/api/docs/" + path, url), { method: "POST" })).status).toBe(404);
+    }
+  } finally { await stop(); }
+}, 30_000);
+
 test("候補は殻の JSON に逃がして埋め込み、文書のカードも選べる", async () => {
   const server = await listen(0);
   try {

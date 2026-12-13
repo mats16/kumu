@@ -64,10 +64,11 @@ export const USAGE = `usage: kumu <command> [arguments]
     variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
       Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
       Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [deck.json] [--port 8080] [--no-open] [--claude | --feedback]
+    live [deck.json|canvas.json|doc.json] [--port 8080] [--no-open] [--claude | --feedback]
       Open the slide editor with live reload, page navigation, variant comparison, undo and windowed or full-screen
       slideshows. Pass canvas.json for a board. Omit the file to open or create files at /.
-      Previews use /slides, /canvas and /docs. Use --no-open to print the URL without launching a browser.
+      doc.json opens a read-only, scrolling preview at /docs with an outline. Use --no-open to print the URL
+      without launching a browser. Only /slides and /canvas support --claude and --feedback.
       By default, --claude sends the prompt and source to the Claude Agent SDK on submit and saves edits.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
       comments and drawings via live-poll. The UI saves ui.language (en or ja), ui.model and ui.reasoning_effort

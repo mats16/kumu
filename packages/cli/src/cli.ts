@@ -19,7 +19,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   const help = askedHelp(argv);
   const live = argv[0] === "live" && help === null ? parseArgs(argv) : undefined;
   if (live?.pos.length === 1) {
-    const keys = [...live.flags.keys(), ...live.bools], allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
+    const keys = [...live.flags.keys(), ...live.bools], allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!, ...DOCS_COMMANDS.live!];
     for (const key of keys) {
       if (allowed.includes(key)) continue;
       const near = nearKey(key, allowed);
@@ -29,14 +29,14 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     const docFlags = flags.filter((v) => v !== "--claude" && v !== "--feedback");
     const candidates = () => [...liveInputs(dir), ...newInputs(dir)].map((candidate) => {
       const docs = candidate.kind === "docs";
-      const supported = docs ? DOCS_COMMANDS.serve! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
+      const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
       const incompatible = keys.filter((key) => (!docs || docFlags.includes(key)) && !supported.includes(key));
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
     const server = await listen(Number(one(live, "--port") ?? 8080));
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind, file }) => {
       const preview = { rejectInitialBuildError: true, server };
-      if (kind === "docs") await docsMain(["serve", resolve(dir, file), ...docFlags], client, preview);
+      if (kind === "docs") await docsMain(["live", resolve(dir, file), ...docFlags], client, preview);
       else await main(["live", resolve(dir, file), ...flags], client, preview);
     });
   }
@@ -64,11 +64,9 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   else if (cmd === "check") input = a.pos[2];
   if (input && ["new", "plan", "apply"].includes(cmd ?? "")) input = resolve(input);
   if (input?.endsWith(".md")) throw new KumuError(`${input}: 旧 doc.md は使えない。apiVersion: docs/v1 の doc.json と body の Markdown に分ける`);
-  if ((cmd === "variants" || cmd === "live") && input && existsSync(input) && isDoc(input)) {
-    throw new KumuError(`${cmd} はスライド（slides/v1）のコマンド。文書（docs/v1）のプレビューは kumu serve ${input} を使う`);
-  }
   if (["themes", "export", "check"].includes(cmd ?? "") || (input && existsSync(input) && isDoc(input))) {
-    process.exitCode = await docsMain(argv, client); return;
+    if (cmd === "variants") throw new KumuError(`variants はスライド（slides/v1）のコマンド。文書（docs/v1）のプレビューは kumu live ${input} を使う`);
+    process.exitCode = await docsMain(argv, client, start); return;
   }
   await slidesMain(argv, client, start);
 }

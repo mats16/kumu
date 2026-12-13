@@ -143,7 +143,8 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-canvas { position: fixed; inset: 0; --chat-width: min(clamp(288px, 26vw, 392px), 100% - 160px); }
 .kumu-canvas-root { height: 100%; }
 .live-canvas .kumu-canvas-heading { width: var(--chat-width); max-width: none; }
-.live-canvas .kumu-canvas-mark { display: block; color: #0d9488; }
+.canvas-mark, .kumu-canvas-mark { color: #0d9488; }
+.live-canvas:not(:has(> .live-home)) .kumu-canvas-mark { display: block; }
 .live-canvas > .live-home { position: absolute; left: 24px; top: 22px; }
 .live-canvas:has(> .live-home) .kumu-canvas-heading { padding-left: 50px; }
 .live-canvas .live-chat {

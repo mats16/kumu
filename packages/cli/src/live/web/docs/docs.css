@@ -68,6 +68,6 @@
   .docs-tools { padding: 3px; gap: 0; flex-wrap: wrap; justify-content: center; }
   .docs-tools > .docs-divider { display: none; }
   .docs-tools select { max-width: 74px; }
-  .docs-mark, .docs-readonly svg { display: none; }
+  .docs-name > .docs-mark, .docs-readonly svg { display: none; }
   .docs-readonly { padding: 7px; font-size: 12px; }
 }

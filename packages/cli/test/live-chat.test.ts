@@ -545,8 +545,10 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     writeFileSync(join(dir, "body.md"), "本文。\n\n\\newpage\n\n続き。");
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-docs")', "文書が出ない");
+    const docsIcon = await chrome.evaluate<string>('document.querySelector(".pick-docs .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-docs");
     await chrome.until('!!document.querySelector(".live-docs main svg")', "プレビューが出ない");
+    expect(await chrome.evaluate<string>('document.querySelector(".live-home .docs-mark path").getAttribute("d")')).toBe(docsIcon);
     await chrome.click('button[aria-label="拡大"]');
     await chrome.click('button[aria-label="次のページ"]');
     await chrome.until('location.hash === "#p2"', "次のページが出ない");
@@ -590,7 +592,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     const canvasIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-canvas .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-canvas");
     await chrome.until('!!document.querySelector("[data-canvas-item]")', "Canvas が開かない");
-    expect(await chrome.evaluate<string>('document.querySelector(".kumu-canvas-mark path").getAttribute("d")')).toBe(canvasIcon);
+    expect(await chrome.evaluate<string>('document.querySelector(".live-home .canvas-mark path").getAttribute("d")')).toBe(canvasIcon);
     expect(await chrome.evaluate<string>("location.pathname")).toBe("/canvas");
     expect(await chrome.evaluate<boolean>(`(() => {
       const chat = document.querySelector(".live-chat").getBoundingClientRect();
@@ -669,7 +671,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     })()`)).toBe(true);
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
     expect(await chrome.evaluate<number>('document.querySelector(".kumu-canvas-title").offsetWidth')).toBeGreaterThan(40);
-    expect(await chrome.evaluate<boolean>('document.querySelector(".kumu-canvas-mark").checkVisibility()')).toBe(true);
+    expect(await chrome.evaluate<boolean>('document.querySelector(".live-home .canvas-mark").checkVisibility()')).toBe(true);
     await chrome.send("Emulation.clearDeviceMetricsOverride");
     // 表示幅の復元が終わると、画面下端に固定したボタンのクリック位置も変わる。
     await chrome.until('innerWidth > 640', "画面幅が戻らない");
@@ -715,8 +717,8 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     const slidesIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-slides .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-slides");
     await chrome.until('location.pathname === "/slides" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
-    expect(await chrome.evaluate<string>('document.querySelector(".slides-mark path").getAttribute("d")')).toBe(slidesIcon);
-    expect(await chrome.evaluate<boolean>('document.querySelector(".slides-mark").checkVisibility()')).toBe(true);
+    expect(await chrome.evaluate<string>('document.querySelector(".live-home .slides-mark path").getAttribute("d")')).toBe(slidesIcon);
+    expect(await chrome.evaluate<boolean>('document.querySelector(".live-home .slides-mark").checkVisibility()')).toBe(true);
     await chrome.click(".live-chat-toggle");
     await chrome.until('document.querySelector(".live-model-toggle")?.textContent === "Sonnet"', "別の形式で言語・モデル・思考量を復元できない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-show-start span").textContent')).toBe("Slideshow");

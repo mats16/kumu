@@ -1,6 +1,6 @@
 // スライドの編集画面：左にページの一覧、中央に選んだページ、右に要素の案・指示・点検。
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button, Icon, IconButton, SERVICE_ICON, SvgView, tr } from "@kumu/ui";
 import type { LiveSlidesInput } from "../../server/preview.ts";
 import type { SlidesState } from "../../server/slides.ts";
@@ -18,9 +18,10 @@ import { PageChecks, VariantPanel, PAGE_ICON, ELEMENT_ICON, CLOSE_ICON } from ".
 const GRID_ICON = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
 const STRIP_ICON = "M3 4h18v16H3zM9 4v16M3 9h6M3 15h6", LEFT = "M15 6l-6 6 6 6", RIGHT = "M9 6l6 6-6 6";
 
-export function SlidesApp({ input, title, feedback, error, revision, state: live, home }: { home: ComponentChildren; error: string; input: LiveSlidesInput; title: ComponentChildren; feedback: boolean; revision?: string; state: SlidesState | null }) {
+export function SlidesApp({ input: source, title, feedback, error, revision, state: live, home }: { home: ComponentChildren; error: string; input: LiveSlidesInput; title: ComponentChildren; feedback: boolean; revision?: string; state: SlidesState | null }) {
+  const next = useMemo(() => ({ ...source, revision }), [source, revision]);
+  const { input, ready, rendered } = useRenderedPages(next);
   const deck = input.deck, count = deck.pages.length, diagnostics = input.diagnostics ?? [];
-  const { ready, rendered } = useRenderedPages(input);
 
   const [page, setPage] = useState(() => Math.max(0, Math.min(count - 1, pageFromHash() ?? 0)));
   const [grid, setGrid] = useState(false), [collapsed, setCollapsed] = useState(false);
@@ -140,7 +141,7 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
         <IconButton d={RIGHT} label={tr("Next page", "次のページ")} size={16} disabled={page + 1 >= count} onClick={() => go(page + 1)} />
       </div>
       {!grid && <SlideStage input={input} page={page} svg={ready ? (item?.svg ?? rendered[page]?.svg ?? "") : ""} notes={rendered[page]?.notes ?? ""}
-        pickable={!repairing && !(item && active > 0)} chat={panel === "chat"} target={!repairing && highlight ? (panel === "chat" ? context : target) : null} onPick={(t, label) => {
+        pickable={input === next && !repairing && !(item && active > 0)} chat={panel === "chat"} target={!repairing && highlight ? (panel === "chat" ? context : target) : null} onPick={(t, label) => {
           if (panel !== "chat") return void openTarget(t, page + 1);
           if (!editable(t)) return setToast({ message: tr("Chat cannot edit elements outside the page source.", "この要素はページの原稿にないためチャットでは編集できません"), error: true });
           if (target) closeSelection();
@@ -153,7 +154,7 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
       {!feedback && <Chat buildError={error} visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
         context={contextName && `P${page + 1} · ${contextName}`}
         action={<IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={() => setPanel(null)} />}
-        target={{ page: page + 1, revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
+        target={{ page: page + 1, revision: input.revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
           : context && { element: { file: context.file, pointer: context.pointer } }) }}>
         {context && <div class="live-chips">
           <button type="button" class="live-chip" title={targetName(context)} aria-label={tr("Deselect element", "要素の選択を外す")} onClick={() => {

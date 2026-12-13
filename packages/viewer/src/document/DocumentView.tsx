@@ -12,11 +12,11 @@ const ZOOMS = [25, 50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
 type Props = DocumentViewerOptions & { input: ViewerInput; title?: ComponentChildren; home?: ComponentChildren; actions?: ComponentChildren };
 
-export function DocumentView({ input, title, home, actions, renderer, syncHash = false }: Props) {
+export function DocumentView({ input: source, title, home, actions, renderer, syncHash = false }: Props) {
   // 別の Preact ルートにも同じ画面を埋め込めるように、目次とポップオーバーの ID を分ける。
   const [id] = useState(() => "kumu-docs-" + crypto.getRandomValues(new Uint32Array(2)).join("-"));
+  const { input, ready, rendered, fontErrors } = useRenderedPages(source, renderer);
   const { deck } = input, { w, h } = deck.pageSize, count = deck.pages.length;
-  const { ready, rendered, fontErrors } = useRenderedPages(input, renderer);
   const { root, nav, area, page, go, track, zoom, setZoom, percent, width, outline } = useDocumentNavigation(deck, syncHash);
   const { entries, byPage, active, expanded, setExpanded, closeOverlay } = outline;
   const [pageDraft, setPageDraft] = useState<string>();

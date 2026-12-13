@@ -348,10 +348,14 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .pick-badge { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
 .pick-loading .pick-badge::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: kumu-spin .7s linear infinite; }
 .pick-actions { display: grid; grid-auto-rows: 1fr; gap: 10px; }
-.pick-actions .pick-card { min-height: 48px; gap: 10px; background: var(--kumu-panel); border: 1px solid var(--kumu-line); border-radius: 12px; }
+.pick-actions .pick-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start; min-height: 48px; gap: 10px; background: var(--kumu-panel); border: 1px solid var(--kumu-line); border-radius: 12px; }
+.pick-actions .pick-body { display: contents; }
 .pick-actions .pick-icon { width: auto; height: auto; background: none; }
-.pick-actions .pick-badge { padding: 0; background: none; }
-.pick-actions .pick-reason { font-size: 12px; overflow-wrap: anywhere; }
+.pick-actions .pick-badge { grid-area: 1 / 3; padding: 0; background: none; }
+.pick-actions .pick-reason { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }
+.pick-names { margin-top: 6px; color: var(--kumu-sub); font-size: 13px; }
+.pick-names summary { padding: 8px 0; cursor: pointer; }
+.pick-names .pick-file { white-space: pre-line; overflow-wrap: anywhere; margin: 2px 0 8px; color: var(--kumu-ink-strong); }
 
 @media (max-width: 680px) {
   .pick { display: block; }
@@ -359,7 +363,8 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
   .pick strong { width: auto; }
   .pick-search { order: 1; width: 100%; }
   .pick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pick-actions .pick-card { padding: 10px; gap: 6px; }
+  .pick-actions:has(.pick-reason) { grid-template-columns: 1fr; }
+  .pick-actions .pick-card { padding: 10px; gap: 6px; align-content: center; }
   .pick-content { margin: 0; padding: 18px 16px; }
   .pick-dir span { display: none; }
   .pick-list .pick-card { padding-inline: 4px; gap: 8px; }

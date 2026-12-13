@@ -38,14 +38,17 @@ export function PickApp({ pick: initial }: PickData) {
       location.assign(data.path);
     } catch (e) { setError((e as Error).message); setOpening(undefined); }
   }
-  function card(c: PickData["pick"]["candidates"][number]) {
+  const filenames = (c: typeof actions[number]) => [c.file, c.create?.cover].filter(Boolean).join("\n");
+  function card(c: typeof actions[number]) {
     const title = c.create ? LABEL[c.kind] : c.title || c.file;
     const n = c.detail, detail = typeof n === "string" ? n : c.kind === "canvas"
       ? tr(`${n} node${n === 1 ? "" : "s"}`, `${n} ノード`) : tr(`${n} page${n === 1 ? "" : "s"}`, `${n} ページ`);
     const loading = opening === c.id;
     const badge = c.create ? <Icon d="M5 12h14M12 5v14" /> : LABEL[c.kind];
     return (
-      <button key={c.id} type="button" title={c.create ? [c.file, c.create.cover].filter(Boolean).join("\n") : undefined} class={`pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`}
+      <button key={c.id} type="button" title={c.create ? filenames(c) : undefined}
+        aria-label={c.create && !loading && !c.incompatible ? tr(`Create ${title}`, `${title}を作成`) : undefined}
+        class={`pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`}
         disabled={!!c.incompatible || saving || opening !== undefined} aria-busy={loading || undefined} onClick={() => void open(c.id)}>
         <span class="pick-icon"><Icon d={SERVICE_ICON[c.kind]} size={c.create ? 21 : 24} /></span>
         <span class="pick-body">
@@ -82,6 +85,10 @@ export function PickApp({ pick: initial }: PickData) {
       <aside>
         <h2>{tr("Create new", "新規作成")}</h2>
         <div class="pick-actions">{actions.map(card)}</div>
+        <details class="pick-names">
+          <summary>{tr("Planned filenames", "作成するファイル名")}</summary>
+          {actions.map((c) => <div key={c.id}>{LABEL[c.kind]}<div class="pick-file">{filenames(c)}</div></div>)}
+        </details>
       </aside>
       <div class="pick-content">
         <div class="pick-toolbar">

@@ -708,7 +708,9 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.until('!!document.querySelector(".pick-list .pick-canvas")', "選択画面に戻れない");
     expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.reasoning_effort).toBeUndefined();
     expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-list .pick-file")].map(f => f.textContent)')).toEqual(["canvas-2.json", "canvas.json"]);
-    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-actions button")].map(b => b.title.split("\\n")[0])')).toEqual(["deck.json", "canvas-3.json"]);
+    await chrome.evaluate('document.querySelector(".pick-names summary").focus()');
+    await chrome.key("Enter");
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck.json\n01-cover.json", "canvas-3.json"]);
     const slidesIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-slides .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-slides");
     await chrome.until('location.pathname === "/slides" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
@@ -951,5 +953,31 @@ test.skipIf(!existsSync(CHROME))("フォルダの検索・移動・原稿作成�
     await chrome.until('!!document.querySelector(".pick-list .pick-canvas")', "元のフォルダに戻れない");
     await chrome.click(".pick-toolbar nav a");
     await chrome.until('!!document.querySelector(".pick-list a.pick-folder")', "上の階層に戻れない");
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.skipIf(!existsSync(CHROME))("狭い画面で作成予定名を開け、非対応の理由がボタンの幅を使う", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pick-"));
+  for (const name of ["deck", "01-cover", "canvas"]) writeFileSync(join(dir, name + ".json"), "{}");
+  const srv = await start(dir, ["--company", "Example", "--copyright", "Example"]);
+  const chrome = await openChrome(join(dir, ".profile"));
+  try {
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+    await chrome.open(srv.url);
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const button = document.querySelector(".pick-actions .pick-canvas");
+      const title = button.querySelector(".pick-title"), reason = button.querySelector(".pick-reason");
+      return button.disabled && title.scrollWidth <= title.clientWidth && reason.clientWidth >= button.clientWidth - 24;
+    })()`)).toBe(true);
+    await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const point = await chrome.evaluate(`(() => {
+      const r = document.querySelector(".pick-names summary").getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await chrome.until('document.querySelector(".pick-names").open', "タップでファイル名が開かない");
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck-2.json\n01-cover-2.json", "canvas-2.json"]);
+    expect(existsSync(join(dir, "deck-2.json"))).toBe(false);
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);

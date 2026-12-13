@@ -32,10 +32,9 @@ export function numberTransform(e: Dict, f: Footer): Dict {
     scaleX: (w * EMU) / size.width.magnitude, scaleY: (h * EMU) / size.height.magnitude, translateX: roundHalfEven(x * EMU), translateY: roundHalfEven(y * EMU), unit: "EMU" } } };
 }
 
-/** テーマ t が footer.pageNumber を書いていれば、デッキ p のマスター・Blank のページ番号の枠のうち、位置が違うものを置き直す要求。
- * テーマの目印と別に、枠の実際の位置（transform と size。DECK_FIELDS で読む）と比べる。書いていなければ []（作ったときの位置のまま）。 */
-export function numberReqs(t: Theme, p: Dict): Dict[] {
-  if (!t.footer || typeof t.footer !== "object" || !("pageNumber" in t.footer)) return [];
+/** マスターと Blank のページ番号の枠を実際の位置と比べる。footer.pageNumber 省略時は、既定位置への同期を指定したときだけ動かす。 */
+export function numberReqs(t: Theme, p: Dict, syncDefault = false): Dict[] {
+  if (!syncDefault && (!t.footer || typeof t.footer !== "object" || !("pageNumber" in t.footer))) return [];
   const f = layoutDefs(t).footer, [x, y, w, h] = numberPlace(f).map((v) => roundHalfEven(v * EMU));
   const els = deckParts(p).flatMap((pg) => (pg?.pageElements ?? []).filter(isNum));
   const near = (a: number, b: number) => Math.abs(a - b) <= 0.0005 * EMU; // Google は 3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めて返す（高さ 256032 EMU が 255900 になる。2026-12-03）

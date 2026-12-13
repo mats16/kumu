@@ -28,6 +28,12 @@ export type CarryOptions = {
   client: GoogleClient;
 };
 
+/** 画像の取り込みや公開の結果を、仮ファイルの削除エラーで上書きしない。 */
+export async function discardImageCarrier(fid: string, client: GoogleClient): Promise<void> {
+  try { await del(fid, client); }
+  catch { client.err(`警告: 画像を運んだ仮のファイルを消せなかった。マイドライブ直下の tmp_images（${fid}）を手で消す`); }
+}
+
 /** [deck-google-010] 手元の画像（PNG・JPG・GIF・SVG）を Slides API が読める URL にする。API は公開された URL の画像しか読めないので、1 枚に 1 つずつ入れた pptx を
  * Drive で Google Slides に変換し、その画像の URL（30 分で切れる）を取る。戻り: [URL の並び, あとで消す仮のファイルの ID]。 */
 export async function uploadForImageUrls(paths: string[], o: CarryOptions): Promise<[string[], string]> {
@@ -39,7 +45,7 @@ export async function uploadForImageUrls(paths: string[], o: CarryOptions): Prom
     const p = await client.request("GET", `${SLIDES}/${fid}?fields=slides(pageElements(image(contentUrl)))`);
     return [p.slides.map((s: any) => s.pageElements[0].image.contentUrl), fid];
   } catch (e) {
-    await del(fid, client);
+    await discardImageCarrier(fid, client);
     throw e;
   }
 }

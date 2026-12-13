@@ -22,7 +22,7 @@ export function Metadata({ session, close }: { session: Session; close(): void }
       dialog.current?.close();
     } catch (e) { setError((e as Error).message); setSaving(false); }
   }
-  return <dialog ref={dialog} class="live-metadata kumu-light" aria-labelledby="metadata-heading"
+  return <dialog ref={dialog} class="live-dialog kumu-light" aria-labelledby="metadata-heading"
     onClick={(e) => { if (!saving && e.target === e.currentTarget) e.currentTarget.close(); }}
     onClose={close} onCancel={(e) => { if (saving) e.preventDefault(); }} onKeyDown={(e) => e.stopPropagation()}>
     <form onSubmit={(e) => { e.preventDefault(); if (!saving) void save(); }}>

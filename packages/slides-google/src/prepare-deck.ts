@@ -56,7 +56,10 @@ export async function fixLines(dir: string, l: LoadedDeck): Promise<FontFile[]> 
 
 /** lint と公開用。書体を取得してから一度だけエンコードする。 */
 export async function loadDeckWithFonts(input: DeckInput, options: LoadOptions, fontsDir: string) {
-  const prepared = prepareDeck(input, options);
+  return encodeWithFonts(prepareDeck(input, options), fontsDir);
+}
+
+export async function encodeWithFonts(prepared: PreparedDeck, fontsDir: string) {
   const metrics = fontMetrics(await sceneFonts(fontsDir, prepared.scene));
   const { loaded } = encodePreparedDeck(prepared, metrics);
   return { loaded, metrics };

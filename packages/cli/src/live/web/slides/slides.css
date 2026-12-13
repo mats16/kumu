@@ -142,3 +142,16 @@
 }
 .live-app .live-chip { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 9px; border-color: #d4e5fd; background: #edf4ff; color: #1b55a6; }
 .live-app .live-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.live-publish a { color: var(--kumu-accent); }
+.live-top .live-publish-button { border-radius: 18px; }
+@media (max-width: 700px) {
+  .live-top .live-publish-button { padding: 0 8px; }
+  .live-show:has(+ .live-publish-button) .live-menu { right: -40px; }
+}
+@media (max-width: 375px) {
+  .live-top { padding-inline: 4px; gap: 2px; }
+  .live-top .kumu-icon-btn { width: 32px; }
+  .live-top .kumu-btn { padding-inline: 6px; }
+  .live-show:has(+ .live-publish-button) .live-menu { right: -32px; }
+}

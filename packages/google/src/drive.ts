@@ -47,6 +47,8 @@ async function listComments(fid: string, client: GoogleClient): Promise<any[]> {
   return comments;
 }
 
+export class DriveConflictError extends KumuError {}
+
 /** 前に組んだあとに画面で直されていたら（rev が key に残したリビジョンと違う）、または未解決のコメントがあれば、止める（KumuError）。
  * 組み直すと画面での修正は消え、コメントは付け先を失う。src は直しを入れる先。stop=false なら止めずに理由の並びを返す（plan）。
  * rev は値か、引数のない関数（リビジョンの取得を、ほかの 2 つの読み取りと並べる）。ignoredCommentIds に含まれるコメント ID は数えない。 */
@@ -72,7 +74,7 @@ export async function guard(
   const why = [...(last && last !== r ? ["前に組んだあとに画面で直されている"] : []), ...(comments.length ? [`未解決のコメントが ${comments.length} 件ある`] : [])];
   if (why.length && !stop) return why;
   if (why.length) {
-    throw new KumuError("組み直すと、画面での修正が消え、コメントは付け先を失う: " + why.join("、")
+    throw new DriveConflictError("組み直すと、画面での修正が消え、コメントは付け先を失う: " + why.join("、")
       + `。直しとコメントへの対応を ${src} に入れてから、--force を付けて組み直す`);
   }
   return null;

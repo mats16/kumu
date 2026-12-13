@@ -177,6 +177,11 @@ async function start(dir: string, args: string[]) {
         yield result("調査完了");
         return;
       }
+      if (text === "失敗" && images) {
+        yield { type: "assistant", message: {content: [{type:"tool_use", id:"edit", name:"Edit", input:{}}]} };
+        yield { type: "user", message: {content: [{type:"tool_result", tool_use_id:"edit"}]} };
+        await options.canUseTool("Bash", {command:"lint"}, {signal:options.abortController.signal, toolUseID:"lint"});
+      }
       if (text === "失敗") {
         writeFileSync("skill-dir.txt", options.plugins[0].path);
         throw Error("テストの認証エラー");
@@ -615,14 +620,20 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
       return document.querySelector("textarea").dispatchEvent(new ClipboardEvent("paste", {clipboardData:data,bubbles:true,cancelable:true}));
     })()`)).toBe(false);
     await chrome.evaluate("window.fetch=window.originalFetch;window.releaseChat()");
+    await chrome.until('!!document.querySelector(".live-permission")', "確認がない");
+    await chrome.click(".live-permission button");
     await chrome.until('document.querySelector(".live-chat [role=alert]")?.textContent.includes("テストの認証エラー")', "エラーが出ない");
     expect(await chrome.evaluate<string>('document.querySelector("textarea").value')).toBe("失敗");
     expect(await chrome.evaluate<number>('document.querySelectorAll(".kumu-prompt-row img").length')).toBe(1);
+    await chrome.click(".live-work summary");
+    expect(await chrome.evaluate<string>('document.querySelector("[role=log]").innerText')).toContain("ファイルの編集");
     await send("画像を参考に変更");
     await chrome.until('document.querySelector("[role=log]").textContent.includes("画像1") && document.querySelector("[data-canvas-item]").textContent.includes("画像を参考に変更")', "画像と指示を送れない");
     expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-question img") && !document.querySelector(".kumu-prompt-row img")')).toBe(true);
     await send("質問");
     await chrome.until('document.querySelector("[role=log]").textContent.endsWith("回答 [] 1")', "画像を含めずに会話を続けられない");
+    expect(await chrome.evaluate<number>('document.querySelectorAll("div.live-work").length')).toBe(2);
+    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-work summary, .live-tool")')).toBe(false);
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);
 

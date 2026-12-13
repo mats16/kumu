@@ -270,7 +270,7 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-permission pre { white-space: pre-wrap; max-height: 20vh; overflow: auto; padding: 8px; margin: 8px 0 12px; border-radius: 6px; background: var(--kumu-panel-2); }
 .live-permission > div { display: flex; justify-content: flex-end; gap: 8px; }
 .live-work, .live-steps { margin-bottom: 10px; }
-.live-work summary, .live-tool { display: flex; align-items: center; gap: 7px; color: var(--kumu-sub); font-size: 12px; }
+div.live-work, .live-work summary, .live-tool { display: flex; align-items: center; gap: 7px; color: var(--kumu-sub); font-size: 12px; }
 .live-work summary { cursor: pointer; gap: 3px; padding: 3px 0; }
 .live-work summary::-webkit-details-marker { display: none; }
 .live-work summary:hover { color: var(--kumu-ink-strong); }

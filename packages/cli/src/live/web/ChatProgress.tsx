@@ -37,7 +37,7 @@ function toolInfo(tool: string): [label: string, icon: string] {
 }
 
 export function ChatProgress({ steps, elapsed }: { steps: ChatStep[]; elapsed?: number }) {
-  if (!steps.length) return null;
+  if (!steps.length && elapsed === undefined) return null;
   const rows = [];
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i]!;
@@ -64,8 +64,10 @@ export function ChatProgress({ steps, elapsed }: { steps: ChatStep[]; elapsed?: 
   const list = <div class="live-steps">{rows}</div>;
   if (elapsed === undefined) return list;
   const time = duration(elapsed);
+  const label = tr(`Worked for ${time}`, `作業時間 ${time}`);
+  if (!steps.length) return <div class="live-work">{label}</div>;
   return <details class="live-work">
-    <summary>{tr(`Worked for ${time}`, `作業時間 ${time}`)}<Icon size={14} d="M9 6l6 6-6 6" /></summary>
+    <summary>{label}<Icon size={14} d="M9 6l6 6-6 6" /></summary>
     {list}
   </details>;
 }

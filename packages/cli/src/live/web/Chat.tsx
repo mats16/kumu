@@ -56,7 +56,8 @@ export function Chat(props: {
   const [history, setHistory] = useState<Turn[]>([]);
   const [{ steps, permission }, setStatus] = useState<ChatStatus>({ steps: [] });
   const [images, setImages] = useState<string[]>([]), [reading, setReading] = useState(0);
-  const [draft, setDraft] = useState(""), [pending, setPending] = useState<Question & { start: number } | null>(null), [error, setError] = useState("");
+  const [draft, setDraft] = useState(""), [pending, setPending] = useState<Question & { start: number } | null>(null);
+  const [error, setError] = useState<string | { message: string; steps: ChatStatus["steps"]; elapsed: number }>("");
   const log = useRef<HTMLDivElement>(null), follow = useRef(true);
   useLayoutEffect(() => {
     if (visible && log.current && (follow.current || permission || error || !pending)) log.current.scrollTop = log.current.scrollHeight;
@@ -88,11 +89,13 @@ export function Chat(props: {
     const prompt = draft;
     const requestId = crypto.randomUUID(), start = performance.now();
     const events = new EventSource(`/api${location.pathname}/chat/${requestId}/events`);
+    let latest: ChatStatus = { steps: [] };
     events.onmessage = (event) => {
       // 履歴を読み返している間は追従しない。行が増える前の末尾との距離で判定する。
       const el = log.current;
       follow.current = !el || el.scrollHeight - el.clientHeight - el.scrollTop < 24;
-      setStatus(JSON.parse(event.data));
+      latest = JSON.parse(event.data);
+      setStatus(latest);
     };
     follow.current = true;
     setPending({ prompt, context, images, start });
@@ -105,7 +108,8 @@ export function Chat(props: {
     } catch (e) {
       setDraft(prompt);
       setImages(images);
-      setError((e as Error).message);
+      const message = (e as Error).message;
+      setError(latest.steps.length ? { message, steps: latest.steps, elapsed: performance.now() - start } : message);
     } finally {
       events.close();
       setStatus({ steps: [] });
@@ -140,7 +144,8 @@ export function Chat(props: {
               </div>
             </div> : <Working start={pending.start} />}
           </>}
-          {error && <div class="kumu-error-text" role="alert">{error}</div>}
+          {typeof error !== "string" && <ChatProgress steps={error.steps} elapsed={error.elapsed} />}
+          {error && <div class="kumu-error-text" role="alert">{typeof error === "string" ? error : error.message}</div>}
         </div>
         <PromptBox label={tr("Message to Claude", "Claude への指示")} sendLabel={tr("Send", "送信")} value={draft} onInput={setDraft} onSend={() => void send()}
           readOnly={!!pending} sending={!!pending || !!reading} placeholder={selection ? tr(`Describe changes to ${selection.label}`, `${selection.label}への指示を入力`) : tr("Describe the repair", "修正内容を入力")} controls={<ModelPicker choice={choice} onChange={choose} visible={visible} />}

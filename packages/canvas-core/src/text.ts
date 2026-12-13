@@ -12,7 +12,7 @@ import { hexOf, type ElementTheme } from "@kumu/elements/theme";
 type StyleOptions = {
   size?: number; bold?: boolean; color?: string; ground?: string; mono?: boolean; plain?: boolean;
   lineSpacing?: number; paragraphSpacing?: number;
-  align?: CanvasText["align"];
+  align?: CanvasText["align"]; expandForGlyph?: boolean;
 };
 
 export function canvasText(theme: ElementTheme, diagnostics: SceneDiagnostic[]) {
@@ -41,11 +41,13 @@ export function canvasText(theme: ElementTheme, diagnostics: SceneDiagnostic[]) 
       const [value, style]: [string, Style] = typeof part === "string" ? [part, {}] : part;
       if (style.link && typeof style.link !== "string") throw new KumuError("Canvas のリンクは http・https の URL にする（ページへのリンクは使えない）", origin);
       const fontSize = style.size ?? size, bold = style.bold ?? opts.bold;
+      if (!Number.isFinite(fontSize)) throw new KumuError("文字サイズが大きすぎる。有限の数値にする", origin);
       const ink = color(style.color ?? opts.color ?? inkRole);
       const href = typeof style.link === "string" && /^https?:\/\//i.test(style.link) ? style.link : undefined;
       const append = (word: string, advance: number) => {
         if (w && w + advance > width + 1e-6) finish();
         if (!mono && !w && word === " ") return;
+        if (opts.expandForGlyph) width = Math.max(width, advance);
         if (advance > width + 1e-6) throw new KumuError("文字が幅に収まらない。w を広げるか文字を小さくする", origin);
         const last = pieces.at(-1);
         if (last && last.fontSize === fontSize && last.bold === bold && last.color === ink && last.href === href) last.text += word;

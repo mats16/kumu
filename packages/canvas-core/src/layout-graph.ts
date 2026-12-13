@@ -3,7 +3,7 @@ import * as workerModule from "elkjs/lib/elk-worker.js";
 import type { ElkNode, ElkPoint } from "elkjs/lib/elk-api";
 import { KumuError } from "@kumu/core/errors";
 import { getOrigin } from "@kumu/core/origin";
-import { type CanvasGraphic, type CanvasText, type CanvasItem, type CanvasEdge } from "@kumu/core/canvas";
+import { type CanvasText, type CanvasItem, type CanvasEdge } from "@kumu/core/canvas";
 import { type RectPt } from "@kumu/core/scene";
 import { routeAround } from "./route.ts";
 import { textWidth } from "./text.ts";
@@ -14,6 +14,67 @@ export type Edge = { id: string; from: string; to: string; label?: string; color
 const PAD = 24, GAP = 48;
 
 export type CanvasGraph = { scopes: Map<string, Scope>; parents: Map<string, string>; edges: Edge[] };
+
+// ラベルの中心を線分上で動かし、障害物と重なる範囲を除いて中央に最も近い空きを選ぶ。
+function clearShift({ x, y, w, h }: RectPt, horizontal: boolean, length: number, obstacles: RectPt[]): number {
+  const limit = length / 2;
+  const blocked: [number, number][] = [];
+  for (const r of obstacles) {
+    if (horizontal) {
+      if (y < r.y + r.h && y + h > r.y) blocked.push([r.x - x - w, r.x + r.w - x]);
+    } else if (x < r.x + r.w && x + w > r.x) blocked.push([r.y - y - h, r.y + r.h - y]);
+  }
+  if (!blocked.some(([lo, hi]) => lo < 0 && hi > 0)) return 0;
+  blocked.sort(([a], [b]) => a - b);
+  blocked.push([limit, Infinity]);
+  let start = -limit, best = Infinity;
+  for (const [lo, hi] of blocked) {
+    if (start > limit) break;
+    if (start <= lo) {
+      const shift = Math.max(start, Math.min(0, lo));
+      if (Math.abs(shift) < Math.abs(best)) best = shift;
+    }
+    start = Math.max(start, hi);
+  }
+  return best;
+}
+
+function orthogonalLabel(points: ElkPoint[], { w, h }: RectPt, content: RectPt[], strokes: RectPt[], frames: RectPt[]): ElkPoint {
+  const obstacles = [...content, ...strokes, ...frames];
+  const segments = points.slice(1).map((q, i) => {
+    const p = points[i]!, horizontal = p.y === q.y;
+    const length = Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+    return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, horizontal, length, fits: horizontal && length >= w };
+  });
+  segments.sort((a, b) => Number(b.fits) - Number(a.fits) || b.length - a.length);
+  let best = points[0]!, leastContent = Infinity, leastStroke = Infinity;
+  for (const s of segments) {
+    const sides = s.horizontal
+      ? [{ x: s.x - w / 2, y: s.y - h - 8 }, { x: s.x - w / 2, y: s.y + 8 }]
+      : [{ x: s.x + 8, y: s.y - h / 2 }, { x: s.x - w - 8, y: s.y - h / 2 }];
+    let nearest = Infinity;
+    for (const { x, y } of sides) {
+      const shift = clearShift({ x, y, w, h }, s.horizontal, s.length, obstacles);
+      if (shift === 0) return { x, y };
+      if (Math.abs(shift) < nearest) {
+        best = s.horizontal ? { x: x + shift, y } : { x, y: y + shift };
+        nearest = Math.abs(shift);
+      }
+      if (nearest < Infinity) continue;
+      // どこにも空きがなければ、枠よりカードと文字、次に接続線の読みやすさを優先する。
+      const overlap = (r: RectPt) => Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x))
+        * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y));
+      const covered = content.reduce((sum, r) => sum + overlap(r), 0);
+      if (covered > leastContent) continue;
+      const crossed = strokes.reduce((sum, r) => sum + overlap(r), 0);
+      if (covered < leastContent || crossed < leastStroke) {
+        best = { x, y }; leastContent = covered; leastStroke = crossed;
+      }
+    }
+    if (nearest < Infinity) return best;
+  }
+  return best;
+}
 
 export async function layoutGraph(
   { scopes, parents, edges }: CanvasGraph,
@@ -30,7 +91,7 @@ export async function layoutGraph(
   });
   const WorkerClass = (workerModule as unknown as { Worker: new () => Worker }).Worker;
   const elk = new ELK({ workerFactory: () => new WorkerClass() });
-  const headers = new Map<string, number>();
+  const headers = new Map<string, RectPt>();
   const routes = new Map<string, { points: ElkPoint[]; label?: ElkPoint }>();
   const edgeLabels = new Map<string, CanvasText>();
   for (const e of edges) if (e.label) {
@@ -45,12 +106,13 @@ export async function layoutGraph(
     const members = childrenOf(scope.id);
     for (const key of members) if (scopes.has(key)) {
       const g = scopes.get(key)!, size = await layout(g);
-      const title = text(g, g.title!, Math.max(72, size.w), { bold: true, size: 16 });
-      const th = title.rect.h;
-      headers.set(key, th + 12);
+      const title = text(g, g.title!, Math.max(72, size.w), { bold: true, size: 16, expandForGlyph: true });
+      const header = { x: PAD, y: 12, w: textWidth(title), h: title.rect.h };
+      headers.set(key, header);
+      const offset = header.y + header.h;
       // 題の高さを確保してから、中身全体を下げる。
-      for (const child of childrenOf(key)) { const item = items.get(child)!; item.rect = { ...item.rect, y: item.rect.y + th + 12 }; }
-      items.set(key, { id: key, group: g.group, rect: { x: 0, y: 0, w: size.w + PAD * 2, h: size.h + th + PAD * 2 + 12 }, nodes: [title] });
+      for (const child of childrenOf(key)) { const item = items.get(child)!; item.rect = { ...item.rect, y: item.rect.y + offset }; }
+      items.set(key, { id: key, group: g.group, rect: { x: 0, y: 0, w: title.rect.w + PAD * 2, h: size.h + offset + PAD * 2 }, nodes: [title] });
     }
     if (!members.length) return { w: 72, h: 36 };
     const localEdges = projected.filter((p) => p.scope === scope.id && p.from !== p.to);
@@ -96,7 +158,9 @@ export async function layoutGraph(
         ...(label?.x !== undefined && label.y !== undefined ? { label: { x: label.x + PAD, y: label.y + PAD } } : {}),
       });
     }
-    return { w: (graph.width ?? 1) + PAD * 2, h: (graph.height ?? 1) + PAD * 2 };
+    // グループの余白は親が枠を作るときに足す。
+    const padding = scope.id ? 0 : PAD * 2;
+    return { w: (graph.width ?? 1) + padding, h: (graph.height ?? 1) + padding };
   };
   const size = await layout(root);
   // 単位内の座標を平面上の座標へ確定する。中身のノードは箱の左上からの座標。
@@ -109,34 +173,76 @@ export async function layoutGraph(
     const d = b.x >= a.x, s = { x: d ? a.x + a.w : a.x, y: a.y + a.h / 2 }, t = { x: d ? b.x : b.x + b.w, y: b.y + b.h / 2 }, mid = (s.x + t.x) / 2;
     return [s, { x: mid, y: s.y }, { x: mid, y: t.y }, t];
   };
-  const labelRects: RectPt[] = [];
-  const resolvedEdges: CanvasEdge[] = projected.map((p) => {
-    const e = p.edge, scope = scopes.get(p.scope)!, curved = scope.layout === "mindmap", route = routes.get(e.id);
-    const direct = p.from === e.from && p.to === e.to && route;
-    const base = p.scope ? items.get(p.scope)!.rect : { x: 0, y: 0 };
-    const offset = { x: base.x, y: base.y + (headers.get(p.scope) ?? 0) };
-    // 単位をまたぐ直角の線は、両端と、両端を含むグループ以外の箱を避ける。曲線（mindmap）は両端を結ぶだけにする。
-    const passable = new Set([...chain(e.from), ...chain(e.to)]);
-    const around = !direct && !curved ? routeAround(items.get(e.from)!.rect, items.get(e.to)!.rect, [...items.values()].filter((it) => !passable.has(it.id)).map((it) => it.rect), [...passable].filter((key) => key && scopes.has(key)).map((key) => items.get(key)!.rect)) : null;
-    const points = direct ? route.points.map((q) => ({ x: q.x + offset.x, y: q.y + offset.y })) : around ?? fallback(items.get(e.from)!.rect, items.get(e.to)!.rect, !curved && scope.direction === "down");
-    const label = edgeLabels.get(e.id), b = label?.rect ?? { w: 0, h: 0 };
-    // ラベルは文字が収まる横の区間の中ほど（上に置く）を選び、なければ一番長い区間に置く。
-    // 線の半分の位置だと短い曲がりの区間に来て線に重なり、縦の区間の横だと隣の箱に隠れやすい。
-    let middle = points[0]!, vertical = false, score = -1;
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!, z = points[i]!, length = Math.hypot(z.x - a.x, z.y - a.y), down = Math.abs(z.y - a.y) > Math.abs(z.x - a.x);
-      const fit = !down && length >= b.w ? length + 1e6 : length;
-      if (fit > score) { score = fit; middle = { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 }; vertical = down; }
-    }
-    if (curved && points.length === 4) {
-      middle = { x: (points[0]!.x + 3 * points[1]!.x + 3 * points[2]!.x + points[3]!.x) / 8, y: (points[0]!.y + 3 * points[1]!.y + 3 * points[2]!.y + points[3]!.y) / 8 };
-      vertical = false;
-    }
-    const position = direct && route.label ? { x: route.label.x + offset.x, y: route.label.y + offset.y } : { x: middle.x + (vertical ? 8 : -b.w / 2), y: middle.y - (vertical ? b.h / 2 : b.h + 8) };
-    const labelGroup: CanvasGraphic[] = label ? [{ kind: "group", transform: [1, 0, 0, 1, position.x, position.y], children: [label] }] : [];
-    if (labelGroup.length) labelRects.push({ ...position, ...b });
-    return { id: e.id, from: e.from, to: e.to, points, curved, color: color(e.color ?? "MUTED"), width: e.lineWidth ?? 2.25, dash: e.dash ?? false, arrowhead: e.arrowhead ?? !curved, label: labelGroup };
+  // 辺の記述順によらず、グループの題と配置済みのラベルを先に確保する。
+  const titles = [...headers].map(([key, r]) => {
+    const { x, y } = items.get(key)!.rect;
+    return { ...r, x: x + r.x, y: y + r.y };
   });
+  const reserved = [...titles];
+  for (const { edge, from, to, scope } of projected) {
+    const route = routes.get(edge.id);
+    if (!route || from !== edge.from || to !== edge.to) continue;
+    const base = scope ? items.get(scope)!.rect : { x: 0, y: 0 };
+    const header = headers.get(scope);
+    const y = base.y + (header ? header.y + header.h : 0);
+    const absolutePoint = (q: ElkPoint) => ({ x: q.x + base.x, y: q.y + y });
+    route.points = route.points.map(absolutePoint);
+    if (route.label) {
+      route.label = absolutePoint(route.label);
+      reserved.push({ ...edgeLabels.get(edge.id)!.rect, ...route.label });
+    }
+  }
+  const labelRects: RectPt[] = [];
+  const place = (edge: CanvasEdge, label: CanvasText, { x, y }: ElkPoint) => {
+    labelRects.push({ ...label.rect, x, y });
+    edge.label.push({ kind: "group", transform: [1, 0, 0, 1, x, y], children: [label] });
+  };
+  const pending: { edge: CanvasEdge; label: CanvasText }[] = [];
+  const resolvedEdges: CanvasEdge[] = projected.map((p) => {
+    const e = p.edge, scope = scopes.get(p.scope)!, curved = scope.layout === "mindmap";
+    const direct = p.from === e.from && p.to === e.to ? routes.get(e.id) : undefined;
+    // 単位をまたぐ直角の線は、両端と、両端を含むグループ以外の箱を避ける。曲線（mindmap）は両端を結ぶだけにする。
+    const a = items.get(e.from)!.rect, z = items.get(e.to)!.rect;
+    let points = direct?.points ?? null;
+    if (!points && !curved) {
+      const passable = new Set([...chain(e.from), ...chain(e.to)]);
+      const boxes = [...items.values()].filter((it) => !passable.has(it.id)).map((it) => it.rect);
+      const borders = [...passable].filter((key) => key && scopes.has(key)).map((key) => items.get(key)!.rect);
+      // 文字で道が塞がっても、箱を避ける経路は残す。
+      points = routeAround(a, z, [...boxes, ...reserved], borders) ?? routeAround(a, z, boxes, borders);
+    }
+    points ??= fallback(a, z, !curved && scope.direction === "down");
+    const edge: CanvasEdge = { id: e.id, from: e.from, to: e.to, points, curved, color: color(e.color ?? "MUTED"), width: e.lineWidth ?? 2.25, dash: e.dash ?? false, arrowhead: e.arrowhead ?? !curved, label: [] };
+    const label = edgeLabels.get(e.id);
+    if (!label) return edge;
+    if (direct?.label) place(edge, label, direct.label);
+    else if (curved) {
+      // 曲線はベジェ曲線の中点の上に置く。
+      place(edge, label, {
+        x: (points[0]!.x + 3 * points[1]!.x + 3 * points[2]!.x + points[3]!.x) / 8 - label.rect.w / 2,
+        y: (points[0]!.y + 3 * points[1]!.y + 3 * points[2]!.y + points[3]!.y) / 8 - label.rect.h - 8,
+      });
+    } else pending.push({ edge, label });
+    return edge;
+  });
+  // グループ内の余白は使える。すべての線が決まってから、カードと文字、次に線を避ける。
+  if (pending.length) {
+    const cards = [...items.values()].filter((it) => !scopes.has(it.id)).map((it) => it.rect);
+    const strokes = resolvedEdges.flatMap(({ points, curved, width }) => curved ? [] : points.slice(1).map((q, i) => {
+      const p = points[i]!;
+      return { x: Math.min(p.x, q.x) - width / 2, y: Math.min(p.y, q.y) - width / 2, w: Math.abs(q.x - p.x) + width, h: Math.abs(q.y - p.y) + width };
+    }));
+    // 枠の内側は使えるため、描画する 1pt の輪郭だけを避ける。
+    const frames: RectPt[] = [];
+    for (const id of headers.keys()) {
+      const { x, y, w, h } = items.get(id)!.rect;
+      for (const left of [x, x + w]) frames.push({ x: left - 0.5, y, w: 1, h });
+      for (const top of [y, y + h]) frames.push({ x, y: top - 0.5, w, h: 1 });
+    }
+    for (const { edge, label } of pending) {
+      place(edge, label, orthogonalLabel(edge.points, label.rect, [...cards, ...titles, ...labelRects], strokes, frames));
+    }
+  }
   // ラベルは配置後に線の横へ置くので、最後に平面の範囲へ含める。
   const left = Math.min(0, ...labelRects.map((r) => r.x - PAD)), top = Math.min(0, ...labelRects.map((r) => r.y - PAD));
   size.w = Math.max(size.w, ...labelRects.map((r) => r.x + r.w + PAD)) - left;

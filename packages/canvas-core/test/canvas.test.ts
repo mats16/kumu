@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compileCanvas, canvasSchema } from "../src/compile-canvas.ts";
 import { defineComposer } from "@kumu/elements/composer";
-import type { CanvasGraphic } from "@kumu/core/canvas";
+import type { CanvasEdge, CanvasGraphic } from "@kumu/core/canvas";
 import { matchFx } from "../../../tools/fixtures.ts";
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "../../../fixtures/canvas", name + ".json"), "utf8"));
 const basic = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "配置", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
@@ -112,6 +112,13 @@ test("空の Canvas と入れ子のグループを扱い、親の枠を先に描
   expect((await compileCanvas({ ...basic(), nodes: [], edges: [] })).canvas).not.toBeNull();
   const r = await compileCanvas({ ...basic(), groups: [{ id: "inner", title: "内側", group: "outer" }, { id: "outer", title: "外側" }], nodes: basic().nodes.map((n) => ({ ...n, group: "inner" })) });
   expect(r.canvas).not.toBeNull(); expect(r.canvas!.groups.map((g) => g.id)).toEqual(["outer", "inner"]);
+  const [outer, inner] = r.canvas!.groups;
+  for (const [frame, children] of [[outer!, [inner!]], [inner!, r.canvas!.nodes]] as const) {
+    const { x, y, w, h } = frame.rect;
+    const padding = Math.min(...children.map((n) => n.rect.x)) - x;
+    expect(x + w - Math.max(...children.map((n) => n.rect.x + n.rect.w))).toBeCloseTo(padding);
+    expect(y + h - Math.max(...children.map((n) => n.rect.y + n.rect.h))).toBeCloseTo(padding);
+  }
 });
 
 test("card は幅を書かなければ文字に合わせ、長い文は 3 in で折り返す。幅を書けばそのまま使う", async () => {
@@ -184,7 +191,7 @@ test("矢印のラベルは文字の幅で線の近くに置き、既定の線�
 });
 
 test.each([{ layout: "flow", direction: "right" }, { layout: "flow", direction: "down" }, { layout: "mindmap", direction: "right" }])("$layout/$direction の複数行ラベルを全体の画像範囲に収める", async (settings) => {
-  const c = (await compileCanvas({ ...basic(), ...settings, edges: [{ ...basic().edges[0], label: "first<br>second<br>third" }] })).canvas!;
+  const c = (await compileCanvas({ ...basic(), ...settings, edges: [{ ...basic().edges[0], label: "first<br>second<br>third<br>fourth<br>fifth" }] })).canvas!;
   expect(c).not.toBeNull();
   for (const edge of c.edges) for (const label of edge.label) {
     expect(label.kind).toBe("group");
@@ -217,6 +224,20 @@ test.each([false, true])("mindmap の長いラベルを左右・複数階層の�
   }
 });
 
+function labelRect(edge: CanvasEdge) {
+  const group = edge.label[0]!;
+  if (group.kind !== "group" || group.children[0]!.kind !== "text") throw new Error("ラベルがない");
+  return { ...group.children[0].rect, x: group.transform![4], y: group.transform![5] };
+}
+
+function expectClearPath(edge: CanvasEdge, paths: CanvasEdge[]) {
+  const { x, y, w, h } = labelRect(edge);
+  for (const { points } of paths) for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!;
+    expect(Math.max(a.x, b.x) <= x || Math.min(a.x, b.x) >= x + w || Math.max(a.y, b.y) <= y || Math.min(a.y, b.y) >= y + h).toBe(true);
+  }
+}
+
 test.each([{ direction: "right", nested: false }, { direction: "down", nested: false }, { direction: "right", nested: true }, { direction: "down", nested: true }])("flow の並行する複数行ラベルは重ならない（$direction、入れ子: $nested）", async ({ direction, nested }) => {
   const c = (await compileCanvas({
     ...basic(), direction,
@@ -224,12 +245,7 @@ test.each([{ direction: "right", nested: false }, { direction: "down", nested: f
     nodes: ["a", "b"].map((id) => ({ id, type: "card", title: id, ...(nested ? { group: "g" } : {}) })),
     edges: [0, 1].map((i) => ({ id: `edge${i}`, from: "a", to: "b", label: "first<br>second<br>third<br>fourth" })),
   })).canvas!;
-  const boxes = c.edges.map((e) => {
-    const group = e.label[0]!;
-    if (group.kind !== "group" || group.children[0]!.kind !== "text") throw new Error("ラベルがない");
-    const rect = group.children[0]!.rect;
-    return { x: group.transform![4]!, y: group.transform![5]!, w: rect.w, h: rect.h };
-  });
+  const boxes = c.edges.map(labelRect);
   const [a, b] = boxes;
   expect(a!.x + a!.w <= b!.x || b!.x + b!.w <= a!.x || a!.y + a!.h <= b!.y || b!.y + b!.h <= a!.y).toBe(true);
   if (nested) for (const box of boxes) {
@@ -280,7 +296,7 @@ test("単位をまたぐ線は、間の箱を避けて直角に引き、並ん�
   }
 });
 
-test("グループをまたぐ線はほかの箱の後ろを通らず、ラベルは横の区間の上に置く", async () => {
+test("グループをまたぐ線はほかの箱を避け、横の区間の上に別の線があればラベルを下に置く", async () => {
   const r = await compileCanvas({ ...basic(), groups: [{ id: "g1", title: "左" }, { id: "g2", title: "右" }], nodes: [{ id: "a", group: "g1", type: "card", title: "始点" }, { id: "m", type: "card", title: "間の箱" }, { id: "b", group: "g2", type: "card", title: "終点" }], edges: [{ id: "am", from: "a", to: "m" }, { id: "mb", from: "m", to: "b" }, { id: "ab", from: "a", to: "b", label: "またぐ" }] });
   const c = r.canvas!, m = c.nodes.find((n) => n.id === "m")!.rect, edge = c.edges.find((e) => e.id === "ab")!;
   for (let i = 1; i < edge.points.length; i++) {
@@ -288,8 +304,128 @@ test("グループをまたぐ線はほかの箱の後ろを通らず、ラベ�
     const inside = (x: number, y: number) => x > m.x && x < m.x + m.w && y > m.y && y < m.y + m.h;
     expect(inside((p.x + q.x) / 2, (p.y + q.y) / 2)).toBe(false);
   }
-  const label = edge.label[0]!, ly = label.kind === "group" ? label.transform![5] : 0;
-  expect(edge.points.some((p, i) => i > 0 && p.y === edge.points[i - 1]!.y && ly < p.y)).toBe(true);
+  const label = labelRect(edge);
+  expect(edge.points.some((p, i) => i > 0 && p.y === edge.points[i - 1]!.y && label.y === p.y + 8)).toBe(true);
+  expectClearPath(edge, c.edges);
+});
+
+test("グループに入る線は、後で指定した往復のラベルを横切らない", async () => {
+  const c = (await compileCanvas({
+    ...basic(), groups: [{ id: "g", title: "取り置きの連絡", direction: "down" }],
+    nodes: [
+      { id: "book", type: "card", title: "書架から取る" },
+      { id: "hold", group: "g", type: "card", title: "取り置く" },
+      { id: "send", group: "g", type: "card", title: "メールを送る" },
+      { id: "fix", group: "g", type: "card", title: "送信先を直す" },
+    ],
+    edges: [
+      { id: "enter", from: "book", to: "hold" }, { id: "notify", from: "hold", to: "send" },
+      { id: "bounce", from: "send", to: "fix", label: "宛先不明" }, { id: "retry", from: "fix", to: "send", label: "再送" },
+    ],
+  })).canvas!;
+  for (const edge of c.edges.slice(2)) expectClearPath(edge, [c.edges[0]!]);
+});
+
+test("グループの幅は見出しの一文字より狭くしない", async () => {
+  const c = (await compileCanvas({
+    ...basic(), groups: [{ id: "g", title: "{80:東}" }],
+    nodes: [{ id: "a", group: "g", type: "card", title: "港" }], edges: [],
+  })).canvas!;
+  expect(c.groups[0]!.rect.w).toBeGreaterThanOrEqual(80 + 48);
+});
+
+test("グループの見出しの文字サイズが無限大になれば原稿の位置を知らせる", async () => {
+  const r = await compileCanvas({ ...basic(), groups: [{ id: "g", title: "{" + "9".repeat(309) + ":東}" }] });
+  expect(r.canvas).toBeNull();
+  expect(r.diagnostics[0]).toMatchObject({ rule: "build/spec-error", path: "/groups/0" });
+});
+
+test.each([{ direction: "down", extra: true }, { direction: "down", extra: false }, { direction: "right", extra: false }])("グループに入る線のラベルはカードと見出しを避ける（$direction、途中の箱: $extra）", async ({ direction, extra }) => {
+  const c = (await compileCanvas({
+    ...basic(), direction, groups: [{ id: "g", title: "取り置き連絡", direction }],
+    nodes: [
+      { id: "a", type: "card", title: "仮審査" },
+      { id: "b", group: "g", type: "card", title: "資料を集める", ...(extra ? { h: 1 } : { text: "事前書類" }) },
+      ...(extra ? [{ id: "m", group: "g", type: "card", title: "内容を調べる" }] : []),
+      { id: "z", group: "g", type: "card", title: "メールを送る" },
+    ],
+    edges: [
+      { id: "entry", from: "a", to: "z", label: "承認済み" },
+      ...(extra ? [{ id: "check", from: "b", to: "m" }] : []),
+      { id: "send", from: extra ? "m" : "b", to: "z" },
+    ],
+  })).canvas!;
+  const group = c.groups[0]!, title = group.nodes[0]!;
+  if (title.kind !== "text") throw new Error("見出しがない");
+  const { x, y, w, h } = labelRect(c.edges[0]!);
+  const header = { x: group.rect.x + 24, y: group.rect.y + 12, w: title.lines[0]!.w, h: title.rect.h };
+  for (const r of [header, ...c.nodes.map((n) => n.rect)]) {
+    expect(x + w <= r.x || x >= r.x + r.w || y + h <= r.y || y >= r.y + r.h).toBe(true);
+  }
+});
+
+test.each([false, true])("分岐のラベルは辺の記述順によらずもう一方の線を避ける（逆順: %s）", async (reverse) => {
+  const branches = [{ id: "az", from: "a", to: "z" }, { id: "ab", from: "a", to: "b", label: "要確認" }];
+  const c = (await compileCanvas({
+    ...basic(), groups: [{ id: "g", title: "連絡" }],
+    nodes: [
+      { id: "a", type: "card", title: "仮審査" },
+      { id: "b", group: "g", type: "card", title: "確認" },
+      { id: "z", group: "g", type: "card", title: "通知" },
+    ],
+    edges: [...(reverse ? branches.reverse() : branches), { id: "bz", from: "b", to: "z" }],
+  })).canvas!;
+  expectClearPath(c.edges.find((e) => e.id === "ab")!, c.edges);
+});
+
+test.each([false, true])("区間の中央では上下とも枠にかかるラベルは線に沿ってずらす（ラベルより短い区間: %s）", async (short) => {
+  const titles = short ? ["申請書の受理", "申請書の審査", "通知書の準備", "通知書の送信"] : ["資料受理", "審査完了", "通知準備", "通知送信"];
+  const c = (await compileCanvas({
+    ...basic(), groups: [{ id: "g1", title: "審査", direction: "down" }, { id: "g2", title: "通知", direction: "right" }],
+    nodes: ["a", "b", "c", "d"].map((id, i) => ({ id, type: "card", group: i < 2 ? "g1" : "g2", title: titles[i] })),
+    edges: [
+      { id: "ab", from: "a", to: "b" }, ...(short ? [] : [{ id: "cd", from: "c", to: "d" }]),
+      { id: "send", from: short ? "a" : "b", to: "d", label: "審査を終えたら通知を送る" },
+      { id: "prepare", from: short ? "b" : "a", to: "c", label: "資料を受け取ったら準備へ" },
+    ],
+  })).canvas!;
+  const left = c.groups.find((g) => g.id === "g1")!.rect, right = c.groups.find((g) => g.id === "g2")!.rect;
+  for (const edge of c.edges.slice(-2)) {
+    const { x, w } = labelRect(edge);
+    expect(x).toBeGreaterThan(left.x + left.w);
+    expect(x + w).toBeLessThan(right.x);
+    expectClearPath(edge, c.edges);
+  }
+});
+
+test("隣のグループの余白を避けるためにラベルをカードの裏に隠さない", async () => {
+  const c = (await compileCanvas({
+    ...basic(), direction: "down", groups: [
+      { id: "o", title: "申請" }, { id: "l", title: "承認", group: "o", direction: "down" }, { id: "r", title: "受取", group: "o", direction: "down" },
+    ],
+    nodes: [
+      { id: "a", type: "card", title: "連絡" },
+      ...["内容を確認", "照会", "判断", "承認"].map((title, i) => ({ id: "l" + i, type: "card", title, group: "l", ...(i === 0 ? { h: 2 } : {}) })),
+      ...["受理", "報告"].map((title, i) => ({ id: "r" + i, type: "card", title, group: "r" })),
+    ],
+    edges: [
+      { id: "enter", from: "a", to: "l3", label: "書類を回収して承認" },
+      ...[["l0", "l1"], ["l1", "l2"], ["l2", "l3"], ["r0", "r1"], ["l0", "r0"]].map(([from, to]) => ({ id: from + "_" + to, from, to })),
+    ],
+  })).canvas!;
+  const { x, y, w, h } = labelRect(c.edges[0]!);
+  for (const { rect: r } of c.nodes) expect(x + w <= r.x || x >= r.x + r.w || y + h <= r.y || y >= r.y + r.h).toBe(true);
+});
+
+test("上からグループへ入る線は複数行の見出しを避ける", async () => {
+  const c = (await compileCanvas({
+    ...basic(), direction: "down", groups: [{ id: "g", title: "取り置き連絡と送信先の確認" }],
+    nodes: [{ id: "a", type: "card", title: "上から" }, { id: "b", group: "g", type: "card", title: "メールを送る" }],
+  })).canvas!;
+  const frame = c.groups[0]!.rect, card = c.nodes[1]!.rect;
+  const points = c.edges[0]!.points;
+  const entry = points.find((p, i) => i && points[i - 1]!.y < frame.y && p.y >= frame.y)!;
+  expect(entry.x <= card.x || entry.x >= card.x + card.w).toBe(true);
 });
 
 test("近い箱の接続は遠くの箱に影響されず、長い壁では探索範囲を広げて迂回する", async () => {

@@ -14,7 +14,7 @@ export async function startLive(args: string[], o: { cwd?: string; script?: bool
   const out = (async () => { const reader = child.stdout.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stdout += new TextDecoder().decode(value); } })();
   // biome-ignore lint: 試験で読む行の形
   const lines = (): any[] => stdout.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
-  const urls = () => [...stderr.matchAll(/http:\/\/127\.0\.0\.1:\d+\//g)].map((m) => m[0]);
+  const urls = () => [...stderr.matchAll(/http:\/\/127\.0\.0\.1:\d+\/(?:slides|canvas|docs)?/g)].map((m) => m[0]);
   const waitFor = async (count: number) => {
     for (let i = 0; i < 800; i++) { if (urls().length >= count) return; await Bun.sleep(10); }
     throw new Error("kumu live が URL を出さない: " + stderr);
@@ -26,12 +26,12 @@ export async function startLive(args: string[], o: { cwd?: string; script?: bool
     for (let i = 0; i < 800; i++) { if (lines().length >= count) return lines(); await Bun.sleep(10); }
     throw new Error("kumu live が JSON の行を出さない: " + stdout + stderr);
   };
-  return { url: urls()[0]!, urls, waitFor, waitLines, lines, stop, get stderr() { return stderr; } };
+  return { url: urls()[0]!, origin: new URL(urls()[0]!).origin, urls, waitFor, waitLines, lines, stop, get stderr() { return stderr; } };
 }
 
-/** GET /api/events を読み、名前の合うイベントの値を順に返す */
+/** GET /api/<形式>/events を読み、名前の合うイベントの値を順に返す */
 export async function liveEvents(url: string) {
-  const response = await fetch(new URL("api/events", url), { signal: AbortSignal.timeout(20_000) });
+  const response = await fetch(new URL(`/api${new URL(url).pathname}/events`, url), { signal: AbortSignal.timeout(20_000) });
   const reader = response.body!.getReader(), decoder = new TextDecoder();
   let buffer = "";
   return {
@@ -62,8 +62,13 @@ export async function openChrome(profile: string) {
   let socket: WebSocket | undefined;
   try {
     const portFile = join(profile, "DevToolsActivePort");
-    for (let i = 0; i < 400 && !existsSync(portFile) && chrome.exitCode === null; i++) await Bun.sleep(25);
-    const port = readFileSync(portFile, "utf8").split("\n")[0];
+    let port: string | undefined;
+    for (let i = 0; i < 400 && chrome.exitCode === null; i++) {
+      if (existsSync(portFile)) port = /^(\d+)\r?\n/.exec(readFileSync(portFile, "utf8"))?.[1];
+      if (port) break;
+      await Bun.sleep(25);
+    }
+    if (!port) throw Error("Chrome のポート番号を取得できない");
     const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
     socket = new WebSocket(pages.find((p) => p.type === "page")!.webSocketDebuggerUrl);
     await new Promise<void>((resolve, reject) => { socket!.onopen = () => resolve(); socket!.onerror = reject; });

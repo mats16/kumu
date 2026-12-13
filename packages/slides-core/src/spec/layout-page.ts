@@ -46,6 +46,8 @@ export interface SpecDeck extends DrawTarget {
   resolved: ResolvedPage[];
   /** spec が読んだファイル（ページの JSON と、code の src） */
   readFiles: string[];
+  /** ページごとの code.src と画像の検索先 */
+  pageReads?: Record<string, string[]>;
   /** ページの ID → そのページを書いた JSON のファイル */
   pageFiles: Record<string, string>;
   /** spotlight のページの ID → 元のページ・要素のファイル */
@@ -267,6 +269,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   d.at = null;
   if (p.speakerNotes) d.note(sid, p.speakerNotes);
   d.readFiles.push(...sp.read);
+  if (d.pageReads) d.pageReads[sid] = [...new Set([...sp.read, ...sp.assetPaths])];
   // 解いた形は Deck の名前で持つ
   const deckBand = typeof band === "string" ? band : band && { text: b!.text, ...(has(b!, "subtitle") ? { sub: b!.subtitle } : {}), ...(has(b!, "shape") ? { shape: b!.shape } : {}) };
   d.resolved.push({ type: kind === "blank" ? "slide" : kind, loc, ...kw, els: sp.out, ...(band ? { band: deckBand } : {}), ...(has(p, "citation") ? { citation: p.citation } : {}),

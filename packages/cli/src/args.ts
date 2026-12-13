@@ -1,7 +1,7 @@
 import { KumuError } from "@kumu/core/errors";
 
 export type Args = { pos: string[]; flags: Map<string, string[]>; bools: Set<string> };
-export const BOOLS: ReadonlySet<string> = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
+export const BOOLS: ReadonlySet<string> = new Set(["--brief", "--base64", "--changed", "--lossless", "--force", "--text", "--no-open", "--feedback", "--claude", "--external", "--dry-run", "--online", "--execute-composer", "--no-suppress"]);
 
 const HELP = ["--help", "-h", "help"];
 
@@ -18,6 +18,7 @@ export function parseArgs(argv: string[], bools: ReadonlySet<string> = BOOLS, ch
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
+  if (a.pos[0] === "live" && a.bools.has("--feedback") && a.bools.has("--claude")) throw new KumuError("live の --claude と --feedback は同時に使えない。どちらか 1 つを指定する");
   return a;
 }
 

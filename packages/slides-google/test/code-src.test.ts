@@ -173,7 +173,7 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
       }
     } finally { reader.releaseLock(); }
     // 画面が受け取る今の表示（session）を SSE で読む。200 は組めて text を描くこと、500 は組めずに text を含む理由を出すこと
-    const response = await fetch(new URL("api/events", url), { signal: AbortSignal.timeout(20_000) });
+    const response = await fetch(new URL("api/slides/events", url), { signal: AbortSignal.timeout(20_000) });
     const events = response.body!.getReader(), decoder = new TextDecoder();
     let buffer = "";
     const wait = async (status: number, text: string) => {

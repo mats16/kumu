@@ -15,6 +15,7 @@ import { checkNoEmphasis, specMd, specPlain } from "@kumu/elements/spec/md";
 import type { DrawCall, DrawKind, DrawOptions } from "./draw.ts";
 import { _GEO, has, isDict, SPEC_EL, specCheck, type FieldMap, type Obj } from "@kumu/elements/spec/schema";
 import type { BuiltinElement, Origins } from "@kumu/elements/composer";
+import type { ElementOptions } from "@kumu/elements/options";
 import { checkBars, barsItems, checkElementBadge, cardItems, resolveCodeSource, checkGantt, checkStat, checkTable } from "@kumu/elements/spec/validate";
 import { measureBars, placeBars } from "./elements/bars.ts";
 import { type BadgeContainer, type PendingBadge } from "./elements/badge.ts";
@@ -32,20 +33,22 @@ import { fixed, pairs, show, truth } from "@kumu/elements/spec/util";
 
 /** 1 回のコンパイルで ElementLayout が受け取る不変コンテキスト。 */
 export type SpecEnv = {
+  readonly onReference?: ElementOptions["onReference"];
   readonly badgeShape: "round-rectangle" | "rectangle" | "pill";
   readonly theme: ElementTheme;
   readonly fs: VirtualFS;
   readonly hexOf: (c: string) => string;
-  readonly asset: (path: string) => string;
+  readonly asset: (path: string, paths: string[]) => string;
   readonly png: (url: string, w?: number) => string;
 };
 
 export function createSpecEnv(o: {
+  onReference?: ElementOptions["onReference"];
   badgeShape?: () => "round-rectangle" | "rectangle" | "pill";
   theme?: ElementTheme;
   fs?: VirtualFS;
   hexOf?: (c: string) => string;
-  asset?: (path: string) => string;
+  asset?: SpecEnv["asset"];
   png?: (url: string, w?: number) => string;
 } = {}): SpecEnv {
   const theme = o.theme ?? DEFAULT_THEME_CONTEXT;
@@ -53,6 +56,7 @@ export function createSpecEnv(o: {
   return {
     theme,
     fs,
+    onReference: o.onReference,
     get badgeShape() { return o.badgeShape?.() ?? "round-rectangle"; },
     hexOf: o.hexOf ?? ((c) => themeHexOf(c, theme)),
     asset: o.asset ?? ((path: string) => { throw new KumuError(`assets にない: ${path}`); }),
@@ -114,6 +118,8 @@ export class ElementLayout {
 
   /** code の src で読んだファイル（serve が見張る） */
   read: string[] = [];
+  /** 優先するフォルダへの後からの追加でも、同じ asset が別の画像になる。 */
+  assetPaths: string[] = [];
 
   /** 手元の画像を解くフォルダ。null なら手元の画像は読めない（デッキの目印から読んだテーマの領域の中身） */
   base: string | null;
@@ -155,6 +161,8 @@ export class ElementLayout {
   probe(): ElementLayout {
     const p = new ElementLayout(this.base ?? "", this.bg, this.env, this.bounds);
     p.origins = this.origins;
+    p.read = this.read;
+    p.assetPaths = this.assetPaths;
     return p;
   }
 
@@ -190,7 +198,10 @@ export class ElementLayout {
     const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
     if (el.type === "card" || el.type === "image") checkElementBadge(el, loc);
     switch (el.type) {
-      case "code": resolveCodeSource(el, loc, this.base, this.env.fs, this.read); break;
+      case "code":
+        if (el.src !== undefined) this.env.onReference?.("code", this.base, el.src);
+        resolveCodeSource(el, loc, this.base, this.env.fs, this.read);
+        break;
       case "card": this.inItems(e, kind, loc); checkCard(this, el, loc); break;
       case "bars": this.inItems(e, kind, loc); checkBars(el, loc); break;
       case "table": checkTable(el, loc); break;

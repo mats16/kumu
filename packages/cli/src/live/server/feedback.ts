@@ -9,8 +9,10 @@ export type FeedbackStatus = "queued" | "received" | "completed";
 export function createFeedbackQueue<T extends { id: string; status: FeedbackStatus }, S>(summary: (item: T) => S, changed: () => void) {
   const items = new Map<string, T>();
   const waiters = new Set<() => void>();
+  const wakeAll = () => { for (const wake of waiters) wake(); };
   const next = () => [...items.values()].find((f) => f.status !== "completed");
   return {
+    close: wakeAll,
     summaries: (): S[] => [...items.values()].map(summary),
     newId: () => randomBytes(6).toString("hex"),
     checkRoom(): void {
@@ -19,11 +21,11 @@ export function createFeedbackQueue<T extends { id: string; status: FeedbackStat
     add(entry: T): S {
       for (const [key, value] of items) if (value.status === "completed") items.delete(key);
       items.set(entry.id, entry);
-      for (const wake of waiters) wake();
+      wakeAll();
       changed();
       return summary(entry);
     },
-    /** GET /api/feedback/next（wait=1 で最大 50 秒待つ）と、GET・PATCH /api/feedback/:id */
+    /** GET /api/<形式>/feedback/next（wait=1 で最大 50 秒待つ）と、GET・PATCH /api/<形式>/feedback/:id */
     routes: new Hono()
       .get("/next", async (c) => {
         if (!next() && c.req.query("wait") === "1") {

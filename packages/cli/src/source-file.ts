@@ -1,10 +1,26 @@
 import { createHash } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
 
 export class ConflictError extends KumuError {}
 export class ForbiddenError extends KumuError {}
 
-export const sha256 = (text: string): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+export const sha256 = (text: string | Uint8Array): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+/** 同じパスの差し替えと、探索先に後からファイルができた場合の両方を検出する。 */
+export class SourceInputs extends Map<string, string | null> {
+  private stamp(file: string) {
+    try { return realpathSync.native(file) + "\0" + sha256(readFileSync(file)); }
+    catch { return null; }
+  }
+  record(file: string) {
+    if (!this.has(file)) this.set(file, this.stamp(file));
+  }
+  changed() {
+    for (const [path, stamp] of this) if (this.stamp(path) !== stamp) return true;
+    return false;
+  }
+}
 
 /** 既存 JSON ファイルのインデントと末尾改行を検出する。 */
 function detectFormat(raw: string): { indent: string | number; trailingNewline: boolean } {

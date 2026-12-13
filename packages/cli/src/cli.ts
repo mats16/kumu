@@ -6,46 +6,38 @@ import type { PreviewStartOptions } from "./live/server/preview.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
+import { DOCS_COMMANDS } from "./doc-options.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
 import { ApiError, GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
-import { canOpenLive, liveInputs, pickInPage } from "./live/server/pick.ts";
+import { liveInputs, newInputs, pickInPage } from "./live/server/pick.ts";
 import { COMMANDS } from "./slide-options.ts";
-import { askedHelp, parseArgs } from "./args.ts";
+import { askedHelp, one, parseArgs } from "./args.ts";
 import { main as slidesMain } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
   const live = argv[0] === "live" && askedHelp(argv) === null ? parseArgs(argv) : undefined;
   if (live?.pos.length === 1) {
-    const a = live, allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
-    for (const key of [...a.flags.keys(), ...a.bools]) {
+    const keys = [...live.flags.keys(), ...live.bools], allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!];
+    for (const key of keys) {
       if (allowed.includes(key)) continue;
       const near = nearKey(key, allowed);
       throw new KumuError(`live に ${key} は使えない。${near ? `${near} のことなら、そう書く` : "使えるものは kumu live --help"}`);
     }
-    const found = liveInputs(process.cwd()).map((candidate) => {
-      if (candidate.kind === "docs") return candidate;
-      const supported = candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
-      const incompatible = [...a.flags.keys(), ...a.bools].filter((key) => !supported.includes(key));
+    const dir = process.cwd(), flags = argv.slice(1);
+    const docFlags = flags.filter((v) => v !== "--claude" && v !== "--feedback");
+    const candidates = () => [...liveInputs(dir), ...newInputs(dir)].map((candidate) => {
+      const docs = candidate.kind === "docs";
+      const supported = docs ? DOCS_COMMANDS.serve! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
+      const incompatible = keys.filter((key) => (!docs || docFlags.includes(key)) && !supported.includes(key));
       return incompatible.length ? { ...candidate, disabledReason: `${incompatible.join("・")} はこの形式では使えません` } : candidate;
-    }), openable = found.filter((c) => c.kind !== "docs");
-    if (!found.some(canOpenLive)) throw new KumuError("指定したオプションで開けるファイルがない。形式ごとのオプションを kumu live <ファイル> --help で確認して指定し直す");
-    if (openable.length === 1) argv = ["live", resolve(openable[0]!.file), ...argv.slice(1)];
-    else {
-      // 選んだら、同じサーバーのアプリを本来の live に差し替える。ブラウザーは選択画面のタブがそのまま読み直す。
-      const server = await listen(Number(a.flags.get("--port")?.at(-1) ?? 8080));
-      let open = !a.bools.has("--no-open"), error = "";
-      for (;;) {
-        const picked = await pickInPage(server, found, process.cwd(), open, error);
-        open = false;
-        try { return await main(["live", resolve(picked.file), ...argv.slice(1)], client, { rejectInitialBuildError: true, server }); }
-        catch (e) {
-          // 起動前の設定エラーも同じタブへ返す。別の形式なら開ける場合があるので選び直せる。
-          error = (e as Error).message;
-          console.error(error);
-        }
-      }
-    }
+    });
+    const server = await listen(Number(one(live, "--port") ?? 8080));
+    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind, file }) => {
+      const preview = { rejectInitialBuildError: true, server };
+      if (kind === "docs") await docsMain(["serve", resolve(dir, file), ...docFlags], client, preview);
+      else await main(["live", resolve(dir, file), ...flags], client, preview);
+    });
   }
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);
   if (argv[0] === "--version") return slidesMain(argv, client);
@@ -57,7 +49,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     return slidesMain(argv, client);
   }
-  const a = parseArgs(argv), cmd = a.pos[0];
+  const a = live ?? parseArgs(argv), cmd = a.pos[0];
   if (cmd === "schema" && ["docs", "slides"].includes(a.pos[1] ?? "")) {
     const kind = a.pos[1], i = argv.indexOf(kind!);
     const args = argv.filter((_, index) => index !== i);

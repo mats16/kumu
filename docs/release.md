@@ -2,6 +2,10 @@
 
 ## 次回のリリースノート
 
+- 非互換（live）　ファイルを省略した `kumu live` は選択画面を `/` に残す。スライド、Canvas、文書の URL は順に `/slides`、`/canvas`、`/docs`。イベントと指示の API も形式ごとに分けた。外部 Agent の `live-poll` には形式を含む URL が必要になる。
+- スライドの編集画面は明るい配色に変わり、サイドバーの開閉と一覧表示に対応した。チャットではデッキ内の複数ページをまとめて編集し、1 回で元に戻せる。送信時に全ページの原稿と表示中のページ番号を Claude に渡す。
+- 空のフォルダでもスライドと Canvas を新規作成できる。スライドはツールバーから右側にチャットを開き、Canvas は左上のタイトルの下に表示する。チャットの入力枠でモデルと、対応するモデルでは思考量を選択できる。既定では送信時に原稿と指示を Claude Agent SDK に渡す。調べ物には Claude に設定済みのユーザー・ローカルスコープの MCP と Web 検索を使える。SDK が確認を求める操作は、チャットで引数を見て個別に許可・拒否できる。`--feedback` は引き続き外部 Agent 用。詳しくは [Slides](../skills/kumu-slides/SKILL.md)・[Canvas](../skills/kumu-canvas/SKILL.md) を参照。
+
 - Canvas は文字の折り返し、箱の寸法、表やグラフの描画をホワイトボード専用にした。同じ原稿でも配置が変わる。ライブ更新では、移動だけの箱は中身を描き直さない。印や文字が収まらない幅や列を超える固定幅にはエラーを返す。
 - 非互換（Canvas ライブラリ）　`CanvasScene` はビューアー用の描画データになり、`CANVAS_FORMAT`、`format`、`textLayout` とコンパイル設定の `company`・`logWarnings` を削除した。独自の composer が展開できるのは 7 種類の箱と箱内の `text`・`tag`・`row`・`stack`・`grid`。原稿は引き続き `canvas/v1` で書く。
 
@@ -115,7 +119,7 @@ GitHub のリポジトリは `mats16/kumu`。リンク・npm の repository・Tr
 | `THIRD_PARTY_LICENSES.md` | 単体バイナリに同梱した依存と Bun の許諾、target ごとの SPDX の式、LGPL の部品を組み直す手順（wheel にも入れる。npm の tarball には Bun を除いた版を入れる。[licenses.md](licenses.md)） |
 | `bun-runtime-<target>.txt` | バイナリに埋め込んだ Bun の `--revision` と SHA-256 |
 
-npm の tarball は依存を持たない。非公開の `@kumu/core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/cli/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
+npm の tarball は Claude Agent SDK を optionalDependencies に持つ。SDK と OS 別の実行ファイルはバンドルせず、モデル一覧の取得時かチャットの送信時に読み込む。非公開の `@kumu/core` も、pptxgenjs・resvg・jSquash・BudouX も JS にまとめ、wasm・白紙の pptx は隣のファイルにする（組み込みのテーマは JS に入る）。まとめた依存の許諾は `THIRD_PARTY_LICENSES.md` に書く。入口は `@mats16/kumu`（Node）、`@mats16/kumu/compile`（組む）、`@mats16/kumu/viewer`（描く） と CLI の `kumu`。型の宣言も入れる。組むのは `tools/build_npm.ts`、`packages/cli/package.json` の版・説明・repository を写す（名前は `@mats16/kumu`。npm が `kumu` を拒んだため）。
 
 Windows は、使う人が出てから足す。
 
@@ -132,7 +136,7 @@ sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl
 uvx twine check --strict dist/kumu-*.whl   # PyPI が受け付ける METADATA か（twine を取るのでネットワークが要る）
 ```
 
-どちらの点検もレジストリに繋がない（tarball は依存を持たないので `npm install --offline` で入る）。点検はシェルの `KUMU_HOME` にかかわらずリポジトリの `tmp/kumu-home` で分離し、書体をその `cache/fonts` から読み、なければ Google Fonts から取る。
+どちらの点検もレジストリに繋がない（Claude Agent SDK がなくても `npm install --offline` で入る）。点検はシェルの `KUMU_HOME` にかかわらずリポジトリの `tmp/kumu-home` で分離し、書体をその `cache/fonts` から読み、なければ Google Fonts から取る。
 
 ## 出す手順
 

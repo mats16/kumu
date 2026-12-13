@@ -1,4 +1,5 @@
 // 原稿を見張って組み直し、画面へ session（今の表示のデータ）を送る。kumu live のスライド・Canvas と kumu-docs serve が使う。
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { Hono } from "hono";
 import type { CanvasInput, ViewerInput } from "@kumu/render/viewer";
@@ -8,26 +9,28 @@ import { createEvents } from "./events.ts";
 import { listen, openInOs, type LocalServer } from "./listen.ts";
 import { watchBuild } from "./watch.ts";
 
-/** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。feedback は Agent への指示の欄を出すか（kumu live --feedback） */
-export type Session = { file: string; title: string; error: string; feedback: boolean } & (
+/** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
+export type Session = { previewId: string; file: string; title: string; error: string; picker: boolean; mode?: "claude" | "feedback"; revision?: string } & (
   | { kind: "slides" | "docs"; input: ViewerInput | null }
   | { kind: "canvas"; input: CanvasInput | null }
 );
 
 export type PreviewStartOptions = {
   rejectInitialBuildError?: boolean;
-  /** 選択画面が開いているサーバー。渡すと、ポートを開き直さずにこのアプリへ差し替える */
+  /** 選択画面が開いているサーバー。形式ごとの URL にアプリを載せる */
   server?: LocalServer;
 };
 
 export type PreviewContext = {
   readonly port: number;
+  readonly signal: AbortSignal;
   rebuild(): Promise<void>;
+  watchFiles?(paths: Iterable<string>): void;
   /** state（選択・案・指示の状態）を今の値で送り直す */
   sendState(): void;
 };
 
-type Kind = { kind: "slides" | "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string }> }
+type Kind = { kind: "slides" | "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string; revision?: string }> }
   | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: CanvasInput; title: string }> };
 
 export async function servePreview(o: PreviewStartOptions & Kind & {
@@ -41,14 +44,15 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   /** live の API を足す */
   routes?: (app: Hono, ctx: PreviewContext) => void;
   /** 接続のたびと sendState で送る値 */
-  state?: () => unknown;
+  state?: () => { feedback: { status: string }[] };
 }): Promise<{ url: string; rebuild(): Promise<void>; close(): Promise<void> }> {
   const file = resolve(o.file), events = createEvents();
-  let session: Session = { kind: o.kind, file, title: "", error: "", input: null, feedback: o.feedback === true } as Session;
-  const watcher = await watchBuild<{ input: ViewerInput | CanvasInput; title: string }>({
+  const previewId = randomUUID();
+  let session: Session = { previewId, kind: o.kind, file, picker: !!o.server, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
+  const watcher = await watchBuild<{ input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: o.build, rejectInitialBuildError: o.rejectInitialBuildError,
     onBuild: (r) => {
-      session = (r.value ? { ...session, input: r.value.input, title: r.value.title, error: "" } : { ...session, error: r.error }) as Session;
+      session = (r.value ? { ...session, input: r.value.input, title: r.value.title, revision: r.value.revision, error: "" } : { ...session, error: r.error }) as Session;
       o.onBuild?.(r.error);
       events.send("session", session);
     },
@@ -56,17 +60,27 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   let server: LocalServer;
   try { server = o.server ?? await listen(o.port ?? 8080); }
   catch (e) { watcher.close(); throw e; }
-  const ctx: PreviewContext = { get port() { return server.port; }, rebuild: watcher.rebuild, sendState: () => { if (o.state) events.send("state", o.state()); } };
+  const url = server.url + o.kind;
+  const lifetime = new AbortController();
+  const ctx: PreviewContext = { signal: lifetime.signal, get port() { return server.port; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
   const app = createLocalApp(() => server.port);
+  // 同じ URL に別の原稿を開いた後、古いタブの操作が届くことがある。外部 Agent は現在の URL を直接指定する。
+  app.use("/api/*", async (c, next) => {
+    const id = c.req.header("X-Kumu-Preview");
+    if ((id !== undefined || (c.req.method !== "GET" && c.req.header("origin") !== undefined)) && id !== previewId)
+      return c.json({ error: "原稿が切り替わりました。画面の更新を待って操作し直してください" }, 409);
+    await next();
+  });
   // live-poll や古い画面が来ても、何が足りないかを言って断る
-  if (!o.feedback && o.kind !== "docs") app.all("/api/*", async (c, next) => (/^\/api\/(feedback\/|\w+\/feedback$)/.test(c.req.path) ? c.json({ error: "指示の受け付けは kumu live を --feedback で起動したときだけ（AI の Agent が live-poll で受け取る）。--feedback を付けて起動し直す" }, 404) : next()));
+  if (!o.feedback && o.kind !== "docs") app.all(`/api/${o.kind}/feedback/*`, (c) => c.json({ error: "外部 Agent の指示の受け取りは kumu live を --feedback で起動したときだけ（AI の Agent が live-poll で受け取る）。--feedback を付けて起動し直す" }, 404));
   o.routes?.(app, ctx);
-  app.get("/api/events", (c) => events.stream(c, () => [["session", session], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
-  app.get("/", (c) => sendShell(c, session.title || "kumu live"));
-  server.use(app);
-  console.error(`${server.url} （${file} ${o.routes ? "を Live Mode で見張る" : "を見張る"}）`);
+  app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", session], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
+  if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));
+  app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live"));
+  server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); });
+  console.error(`${url} （${file} ${o.routes ? "を Live Mode で見張る" : "を見張る"}）`);
   // kumu live の Agent が読む 1 行。--feedback のときだけ、次に打つ live-poll を添える
-  if (o.kind !== "docs") console.log(JSON.stringify({ url: server.url, ...(o.feedback ? { next: liveNext.start(server.url, liveInbox(server.url)) } : {}) }));
-  if (o.open !== false && !o.server) openInOs(server.url);
-  return { url: server.url, rebuild: watcher.rebuild, close: async () => { watcher.close(); await server.close(); } };
+  if (o.kind !== "docs") console.log(JSON.stringify({ url, ...(o.feedback ? { next: liveNext.start(url, liveInbox(url)) } : {}) }));
+  if (o.open !== false && !o.server) openInOs(url);
+  return { url, rebuild: watcher.rebuild, close: server.close };
 }

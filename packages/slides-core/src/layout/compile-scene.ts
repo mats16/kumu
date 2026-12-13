@@ -61,9 +61,11 @@ export function compileToSceneDetailed(
     badgeShape: () => badgeShape ??= composerCardShape(composer, themeCtx),
     theme: themeCtx,
     fs,
-    asset: (p: string) => {
+    onReference: o.onReference,
+    asset: (p, paths) => {
       for (const d of o.assetsDirs ?? []) {
         const f = fs.isAbsolute(d) ? fs.join(d, p) : fs.join(file ? fs.dirname(file) : fs.cwd(), d, p);
+        paths.push(f);
         if (fs.exists(f)) return f;
       }
       throw new KumuError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);

@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { KumuError } from "@kumu/core/errors";
 import { ConflictError, ForbiddenError } from "../../source-file.ts";
+import { IMAGE_MB, MAX_IMAGES } from "../web/chat-images.ts";
 import { LIVE_CSS, LIVE_JS } from "../web.gen.ts";
 
 /** live の画面の CSP。画面は /assets から読み、書体は Google Fonts から読む（Canvas の画像の書き出しは書体を fetch する）。 */
@@ -32,11 +33,15 @@ export function localGuard(port: () => number): MiddlewareHandler {
   };
 }
 
-/** 通信の確認・本文の上限（2MB）・エラーの変換を済ませた Hono。port は待ち受けたあとに決まるので、呼ぶたびに読む。 */
+/** 添付画像は base64 で送るので、チャットの本文だけ画像の分を加える。 */
+const limit = (mb: number) => bodyLimit({ maxSize: mb * 1024 * 1024, onError: (c) => c.json({ error: `リクエスト本文が大きすぎる（上限 ${mb}MB）` }, 413) });
+
+/** 通信の確認・本文の上限・エラーの変換を済ませた Hono。port は待ち受けたあとに決まるので、呼ぶたびに読む。 */
 export function createLocalApp(port: () => number): Hono {
   const app = new Hono();
   app.use(localGuard(port));
-  app.use(bodyLimit({ maxSize: 2 * 1024 * 1024, onError: (c) => c.json({ error: "リクエスト本文が大きすぎる（上限 2MB）" }, 413) }));
+  const normal = limit(2), chat = limit(2 + Math.ceil(MAX_IMAGES * IMAGE_MB * 4 / 3));
+  app.use((c, next) => (c.req.path === "/api/slides/chat" || c.req.path === "/api/canvas/chat" ? chat : normal)(c, next));
   app.onError((e, c) => {
     const status = errorStatus(e);
     // Hono が投げる JSON の読み違いは英語なので、日本語にそろえる

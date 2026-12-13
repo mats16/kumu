@@ -247,7 +247,7 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は保存で同じ画面を更
   try {
     await chrome.open(srv.url);
     await chrome.until(`!!document.querySelector('[data-canvas-item="a"]')`, "図が出ない");
-    expect(await chrome.evaluate<boolean>(`!!document.querySelector('form[aria-label="Agent への指示"]')`)).toBe(false);
+    expect(await chrome.evaluate<boolean>(`!!document.querySelector('form[aria-label="Claude への指示"]')`)).toBe(true);
     await chrome.evaluate(`(()=>{window.kept=1;const root=document.getElementById('kumu-root'),svg=root.querySelector('svg');window.item=root.querySelector('[data-canvas-item="a"]');
       svg.dispatchEvent(new WheelEvent('wheel',{deltaY:-200,ctrlKey:true,clientX:180,clientY:180,cancelable:true}));window.before=window.item.parentElement.getAttribute('transform')})()`);
     writeFileSync(file, JSON.stringify(withNode("追加")));
@@ -273,12 +273,16 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   const pending = new Promise<void>((resolve) => { release = resolve; });
   const live = canvasLive({ file: "/canvas.json", current: () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
   const server = await listen(0), app = createLocalApp(() => server.port);
-  live.routes(app, { port: server.port, rebuild: async () => {}, sendState() {} });
-  server.use(app);
-  const url = `${server.url}api/canvas/feedback`, next = `${server.url}api/feedback/next`;
+  live.routes(app, { signal: new AbortController().signal, port: server.port, rebuild: async () => {}, sendState() {} });
+  server.mount("canvas", app, () => false, () => {});
+  const url = `${server.url}api/canvas/feedback`, next = `${server.url}api/canvas/feedback/next`;
   try {
     const sent = fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "直して", ids: ["a"], revision: "before" }) });
     await rendering;
+    let disposed = false;
+    expect(() => server.mount("canvas", app, () => false, () => { disposed = true; })).toThrow("処理中の操作");
+    expect(disposed).toBe(true);
+    expect(() => server.checkSwitch("slides")).not.toThrow();
     current = { canvas, baseHash: "sha256:after", revision: "after" };
     release();
     expect((await sent).status).toBe(200);
@@ -294,20 +298,20 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   } finally { release(); await server.close(); }
 });
 
-test("Canvas の live は --feedback なしではチャット欄と指示の受け付けを出さず、更新は続ける", async () => {
+test("Canvas の live は既定で Claude を使い、live-poll を受け付けない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-nochat-")), file = join(dir, "canvas.json");
   writeFileSync(file, JSON.stringify(input()));
   const srv = await startCanvasLive(file);
   let stream: Awaited<ReturnType<typeof liveEvents>> | undefined;
   try {
-    const poll = await fetch(srv.url + "api/feedback/next");
+    const poll = await fetch(srv.origin + "/api/canvas/feedback/next");
     expect(poll.status).toBe(404);
     expect((await poll.json()).error).toContain("--feedback");
-    expect(await srv.waitLines(1)).toEqual([{ url: srv.url }]); // 指示を受け付けないので、次に打つコマンドはない
+    expect(await srv.waitLines(1)).toEqual([{ url: srv.url }]); // live-poll は不要
     stream = await liveEvents(srv.url);
     const first = await stream.next("session");
-    expect(first).toMatchObject({ kind: "canvas", feedback: false, error: "" });
-    writeFileSync(file, JSON.stringify(withNode("表示専用でも追加")));
+    expect(first).toMatchObject({ kind: "canvas", mode: "claude", error: "" });
+    writeFileSync(file, JSON.stringify(withNode("保存で追加")));
     const changed = await stream.next("session", (s) => s.input.revision !== first.input.revision);
     expect(changed.error).toBe("");
     expect(changed.input.canvas.nodes.some((node: { id: string }) => node.id === "c")).toBe(true);
@@ -327,15 +331,16 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
     expect(await shell.text()).toContain('<script src="/assets/live.js">');
     // SSE・API の同じオリジンと、Web フォントを画像に入れる fetch の両方を許可する
     expect(shell.headers.get("content-security-policy")).toContain("connect-src 'self' https://fonts.gstatic.com");
-    expect(await (await fetch(srv.url + "assets/live.js")).text()).toContain("Agent に送信");
+    expect(await (await fetch(srv.origin + "/assets/live.js")).text()).toContain("Agent に送信");
     const session = await firstSession(srv.url);
-    expect(session.feedback).toBe(true);
+    expect(session.mode).toBe("feedback");
+    expect((await fetch(srv.origin + "/api/canvas/models", { method: "POST" })).status).toBe(404);
     expect((await srv.waitLines(1))[0].next).toContain(`kumu live-poll ${srv.url} --out `);
     // Canvas の live にはスライドの API がない
-    expect((await fetch(srv.url + "api/slides/selection")).status).toBe(404);
+    expect((await fetch(srv.origin + "/api/slides/selection")).status).toBe(404);
     const revision = session.input.revision;
     expect(revision).toMatch(/^sha256:/);
-    const post = (body: object, headers: Record<string, string> = {}) => fetch(srv.url + "api/canvas/feedback", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ revision, ...body }) });
+    const post = (body: object, headers: Record<string, string> = {}) => fetch(srv.origin + "/api/canvas/feedback", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ revision, ...body }) });
     expect((await post({ prompt: "x", ids: [] }, { origin: "https://evil.example" })).status).toBe(403);
     expect((await post({ prompt: " ", ids: [] })).status).toBe(400);
     const unknown = await post({ prompt: "強調して", ids: ["zz"] });
@@ -348,7 +353,7 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
     expect(readFileSync(received.imagePath).subarray(1, 4).toString()).toBe("PNG");
     expect(JSON.parse(readFileSync(received.feedbackPath, "utf8")).ids).toEqual(["a"]);
     expect(poll([srv.url, "--ack", queued.id]).status).toBe("completed");
-    expect((await (await fetch(srv.url + "api/feedback/next")).json()).feedback).toBeNull();
+    expect((await (await fetch(srv.origin + "/api/canvas/feedback/next")).json()).feedback).toBeNull();
     // 保存に失敗して図が残るときも、失敗した原稿のハッシュにすり替えない
     const baseHash = received.baseHash;
     writeFileSync(file, "{");
@@ -376,7 +381,7 @@ test("Canvas は保存失敗後の再接続でも最後の図と版を送り、�
     expect(replay.error).toBeTruthy();
     expect(replay.input.revision).toBe(changed.input.revision);
     expect(replay.input.canvas.nodes.some((node: { id: string }) => node.id === "c")).toBe(true);
-    const response = await fetch(srv.url + "api/canvas/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "再接続後の指示", ids: ["c"], revision: replay.input.revision }) });
+    const response = await fetch(srv.origin + "/api/canvas/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "再接続後の指示", ids: ["c"], revision: replay.input.revision }) });
     expect(response.status).toBe(200);
     writeFileSync(file, JSON.stringify(input()));
     const recovered = await stream.next("session", (s) => !s.error);
@@ -397,7 +402,7 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.liveStatuses=[];const OriginalEvents=window.EventSource;window.EventSource=class extends OriginalEvents{constructor(...args){super(...args);this.addEventListener('state',event=>window.liveStatuses.push(...JSON.parse(event.data).feedback))}}` });
     await chrome.open(srv.url);
     await until(`!!document.querySelector('[data-canvas-item="a"]')`, "図が出ない");
-    const form = `document.querySelector('form[aria-label="Agent への指示"]')`, status = `${form}.querySelector('[role=status]')?.textContent`;
+    const form = `document.querySelector('form[aria-label="Agent への指示"]')`, status = `document.querySelector('.live-chat [role=status]')?.textContent`;
     const point = await evaluate<{ hit: string | undefined }>(`(()=>{const r=document.querySelector('[data-canvas-item="a"]').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {hit:document.elementFromPoint(x,y)?.closest('[data-canvas-item]')?.dataset.canvasItem}})()`);
     expect(point.hit).toBe("a");
     expect(await evaluate<boolean>(`!!document.querySelector('link[data-kumu-font^="Noto Sans JP"]')`)).toBe(true);

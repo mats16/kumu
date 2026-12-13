@@ -9,7 +9,8 @@ import type { ElementOf } from "@kumu/elements/spec/types";
 
 export function imageSrc(sp: ElementLayout, e: { src: string }, loc: string): string {
   const s: string = e.src;
-  if (s.startsWith("asset:")) return sp.env.asset(s.slice(6));
+  sp.env.onReference?.("image", sp.base, s);
+  if (s.startsWith("asset:")) return sp.env.asset(s.slice(6), sp.assetPaths);
   if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? sp.env.png(s) : s;
   if (sp.base === null) throw new KumuError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（deck.json の theme_file にパスを書くか --theme-dir のフォルダから選ぶ）と画像を置いて組み直す`);
   const path = sp.env.fs.resolve(sp.base, s); // 手元の画像は、JSON のファイルのあるフォルダから

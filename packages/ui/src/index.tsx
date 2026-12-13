@@ -41,9 +41,9 @@ export function FeedbackStatus({ status, error }: { status?: FeedbackState; erro
 }
 
 /** Agent への指示の入力欄。Enter で送り、Shift+Enter で改行する。変換を確定する Enter は送らない（Safari は isComposing を外して keyCode 229 を返す）。
- * 書いていないあいだと送っている間は、送信ボタンを押せない。高さは中身に合わせる。 */
-export function PromptBox({ value, onInput, onSend, sending = false, placeholder, label = "Agent への指示", maxLength = 8000, children, class: cls = "" }: {
-  value: string; onInput: (v: string) => void; onSend: () => void; sending?: boolean; placeholder?: string; label?: string; maxLength?: number; children?: ComponentChildren; class?: string;
+ * 本文と添付が両方空のときと送信中は、送信ボタンを押せない。高さは中身に合わせる。 */
+export function PromptBox({ value, onInput, onSend, sending = false, readOnly, placeholder, label = "Agent への指示", sendLabel = "Agent に送信", maxLength = 8000, children, controls, attachments, class: cls = "" }: {
+  value: string; onInput: (v: string) => void; onSend: () => void; sending?: boolean; readOnly?: boolean; placeholder?: string; label?: string; sendLabel?: string; maxLength?: number; children?: ComponentChildren; controls?: ComponentChildren; attachments?: ComponentChildren; class?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -51,17 +51,19 @@ export function PromptBox({ value, onInput, onSend, sending = false, placeholder
     t.style.height = "auto";
     if (value) t.style.height = `${Math.min(t.scrollHeight, 160)}px`;
   }, [value]);
-  const disabled = sending || !value.trim();
+  const disabled = sending || (!value.trim() && !attachments);
   return (
     <form class={`kumu-prompt ${cls}`} aria-label={label} onSubmit={(e) => { e.preventDefault(); if (!disabled) onSend(); }}>
       {children}
       <div class="kumu-prompt-row">
-        <textarea ref={ref} rows={1} value={value} placeholder={placeholder} aria-label={label} maxLength={maxLength} class={value ? "" : "kumu-prompt-empty"}
+        {attachments}
+        <textarea ref={ref} readOnly={readOnly} rows={1} value={value} placeholder={placeholder} aria-label={label} maxLength={maxLength} class={value ? "" : "kumu-prompt-empty"}
           onInput={(e) => onInput(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); }
           }} />
-        <button type="submit" class="kumu-prompt-send" disabled={disabled} title="Agent に送信" aria-label="Agent に送信"><Icon d="M12 19V5M6 11l6-6 6 6" /></button>
+        {controls}
+        <button type="submit" class="kumu-prompt-send" disabled={disabled} title={sendLabel} aria-label={sendLabel}><Icon d="M12 19V5M6 11l6-6 6 6" /></button>
       </div>
     </form>
   );

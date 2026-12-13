@@ -86,7 +86,7 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
   try {
     const reader = child.stderr.getReader(); let stderr = "";
     const url = await Promise.race([
-      (async () => { for (;;) { const r = await reader.read(); if (r.done) throw new Error(stderr); stderr += new TextDecoder().decode(r.value); const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(stderr); if (m) return m[0]; } })(),
+      (async () => { for (;;) { const r = await reader.read(); if (r.done) throw new Error(stderr); stderr += new TextDecoder().decode(r.value); const m = /http:\/\/127\.0\.0\.1:\d+\/docs/.exec(stderr); if (m) return m[0]; } })(),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("serve 起動待ち: " + stderr)), 15_000); }),
     ]);
     clearTimeout(timer);

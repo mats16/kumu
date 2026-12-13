@@ -7,7 +7,7 @@ import { resolveImageSizes } from "@kumu/docs-core/images";
 import { lintDocumentLayout } from "@kumu/docs-core/layout-lint";
 import { overlayFs, trackingFs } from "@kumu/core/fs";
 import { documentPreview } from "./document-preview.ts";
-import { servePreview } from "./live/server/preview.ts";
+import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { renderChanged, renderImages, type Size } from "@kumu/render/raster";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
@@ -201,7 +201,7 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   return hard ? 1 : 0;
 }
 
-export async function main(argv: string[], client: GoogleClient = new GoogleClient()): Promise<number> {
+export async function main(argv: string[], client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<number> {
   if (["--help", "-h", "help"].includes(argv[0]!)) return say(USAGE), 0;
   if (argv.includes("--help") || argv.includes("-h") || argv[0] === "help") {
     const cmd = argv.find((x) => Object.hasOwn(DOCS_COMMANDS, x));
@@ -292,7 +292,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       warn(d);
       return documentPreview(d, { copyright: copyright(a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
     };
-    if (cmd === "serve") { await servePreview({ kind: "docs", file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => { const p = await preview(read); return { input: p.input(), title: p.scene.title || basename(file) }; } }); return 0; }
+    if (cmd === "serve") { await servePreview({ ...start, kind: "docs", file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => { const p = await preview(read); return { input: p.input(), title: p.scene.title || basename(file) }; } }); return 0; }
     const p = await preview();
     if (cmd === "html") { const path = resolve(out!, "index.html"); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, p.html()); say(path); }
     else {

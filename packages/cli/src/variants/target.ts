@@ -42,29 +42,41 @@ function canonicalPath(p: string): string {
 }
 
 /** link/.. を通常の文字列の .. と同一視せず、コンパイラが読む実体だけを差し替える。 */
-function patchedSourceOptions(prepared: PreparedDeck, opts: LoadOptions, file: string, text: string): LoadOptions {
-  const base = prepared.meta.fs;
-  const target = canonicalPath(file);
-  const matches = (p: string): boolean => canonicalPath(p) === target;
+export function patchedSourceOptions(base: VirtualFS, opts: LoadOptions, edits: ReadonlyMap<string, string | null>): LoadOptions {
+  const replacement = (p: string) => {
+    const text = edits.get(canonicalPath(p));
+    if (text === null) throw new ConflictError(`${p}: 削除するファイルが参照されています`);
+    return text;
+  };
   const fs: VirtualFS = {
     ...base,
+    exists(p) { return edits.get(canonicalPath(p)) !== null && base.exists(p); },
     textSource(p) {
-      return matches(p) ? { file: p, read: () => text } : base.textSource(p);
+      const text = replacement(p);
+      return text === undefined ? base.textSource(p) : { file: p, read: () => text };
     },
     readText(p) { return this.textSource(p).read(); },
-    readBytes(p) { return matches(p) ? Buffer.from(text) : base.readBytes(p); },
+    readBytes(p) {
+      const text = replacement(p);
+      return text === undefined ? base.readBytes(p) : Buffer.from(text);
+    },
   };
   return { ...opts, fs, files: undefined };
 }
 
 /** デッキが参照する編集可能なページ／要素 JSON ファイルの正規化パス集合。テーマ・参照台帳は含めない。 */
-function editableFilesOf(prepared: PreparedDeck): Map<string, string> {
+function editableFilesOf(prepared: PreparedDeck, pageId?: string): Map<string, string> {
   const map = new Map<string, string>();
   const add = (p: string | undefined): void => {
     if (!p) return;
     const abs = absoluteReference(p), real = canonicalPath(abs);
     if (!map.has(real)) map.set(real, abs);
   };
+  // 同じ実体でもページごとに別名を使える。選択の表示とチャットには、そのページの表記を返す。
+  if (pageId) {
+    add(prepared.meta.pageFiles[pageId]);
+    add(prepared.meta.pageBases[pageId]);
+  }
   for (const f of Object.values(prepared.meta.pageFiles)) add(f);
   for (const f of Object.values(prepared.meta.pageBases)) add(f);
   for (const page of prepared.scene.pages) {
@@ -171,9 +183,9 @@ export function inspectTarget(
   preferredPage?: number,
 ): TargetInspection {
   parsePointer(pointer);
-  const editable = editableFilesOf(prepared);
+  const index = pageIndexForFile(prepared, file, preferredPage), page = index + 1;
+  const editable = editableFilesOf(prepared, prepared.scene.pages[index]?.id);
   const real = canonicalPath(file), abs = editable.get(real) ?? absoluteReference(file);
-  const page = pageIndexForFile(prepared, abs, preferredPage) + 1;
   const target = displayTarget(deckFile, abs, pointer);
   if (!editable.has(real)) {
     return {
@@ -207,7 +219,7 @@ export function preparePatch(
   const { file, pointer, raw, document } = source;
   const replacement = pointer === "" ? mergeRootMeta(document, value) : value;
   const text = formatJsonLike(setAtPointer(document, pointer, replacement), raw);
-  const prepared = prepareDeck(deck, patchedSourceOptions(base, options, file, text));
+  const prepared = prepareDeck(deck, patchedSourceOptions(base.meta.fs, options, new Map([[canonicalPath(file), text]])));
   return { prepared, text, replacement };
 }
 

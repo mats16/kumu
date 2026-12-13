@@ -75,22 +75,22 @@ export const liveNext = {
 /** 一度受け取っても ack までは再取得できる。画像の保存に失敗した場合は受信済みにしない。 */
 export async function pollLiveFeedback(address: string, outDir?: string, ack?: string): Promise<unknown> {
   let base: URL;
-  try { base = new URL(address); } catch { throw new KumuError("live-poll には kumu live が出した http://127.0.0.1:<port>/ を渡す"); }
-  if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || base.pathname !== "/")
-    throw new KumuError("live-poll の URL は http://127.0.0.1:<port>/ か http://localhost:<port>/ にする");
+  try { base = new URL(address); } catch { throw new KumuError("live-poll には kumu live が出した /slides か /canvas の URL を渡す"); }
+  if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || !["/slides", "/canvas"].includes(base.pathname))
+    throw new KumuError("live-poll には kumu live が出した http://127.0.0.1:<port>/slides か /canvas の URL を渡す");
   if (ack && !/^[a-f0-9]{12}$/.test(ack)) throw new KumuError("--ack は受信した指示の id を渡す");
   if (!ack && !outDir) throw new KumuError("live-poll は注釈画像の保存先を --out <フォルダ> で渡す");
   const request = async <T>(path: string, status?: string): Promise<T> => {
     let res: Response;
     try {
-      res = await fetch(new URL(path, base), { redirect: "error", signal: AbortSignal.timeout(55_000), ...(status ? { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) } : {}) });
+      res = await fetch(new URL(`/api${base.pathname}/feedback/${path}`, base), { redirect: "error", signal: AbortSignal.timeout(55_000), ...(status ? { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }) } : {}) });
     } catch (e) { throw new KumuError(`Live Mode に接続できない。kumu live を起動し、URL を確かめる: ${(e as Error).message}`); }
     const data = await res.json() as { error?: string };
     if (!res.ok) throw new KumuError(data.error ?? `Live API: HTTP ${res.status}`);
     return data as T;
   };
-  if (ack) return { ...await request<object>(`/api/feedback/${ack}`, "completed"), next: liveNext.ack(base.href, outDir ? resolve(outDir) : liveInbox(base.href)) };
-  const { feedback } = await request<{ feedback: { id: string; image: string } | null }>("/api/feedback/next?wait=1");
+  if (ack) return { ...await request<object>(ack, "completed"), next: liveNext.ack(base.href, outDir ? resolve(outDir) : liveInbox(base.href)) };
+  const { feedback } = await request<{ feedback: { id: string; image: string } | null }>("next?wait=1");
   if (!feedback) return { type: "timeout", next: liveNext.timeout(base.href, resolve(outDir!)) };
   if (!/^[a-f0-9]{12}$/.test(feedback.id) || typeof feedback.image !== "string") throw new KumuError("Live API の指示形式が不正。kumu live の版を揃える");
   const dir = resolve(outDir!);
@@ -101,6 +101,6 @@ export async function pollLiveFeedback(address: string, outDir?: string, ack?: s
   const result = { ...data, status: "received", imagePath };
   const feedbackPath = join(dir, `${feedback.id}.json`);
   writeFileSync(feedbackPath, JSON.stringify(result, null, 2) + "\n");
-  await request(`/api/feedback/${feedback.id}`, "received");
+  await request(feedback.id, "received");
   return { type: "feedback", ...result, feedbackPath, next: liveNext.feedback(base.href, dir, feedback.id, imagePath) };
 }

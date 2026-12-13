@@ -378,6 +378,26 @@ test.each([false, true])("分岐のラベルは辺の記述順によらずもう
   expectClearPath(c.edges.find((e) => e.id === "ab")!, c.edges);
 });
 
+test.each([false, true])("区間の中央では上下とも枠にかかるラベルは線に沿ってずらす（ラベルより短い区間: %s）", async (short) => {
+  const titles = short ? ["申請書の受理", "申請書の審査", "通知書の準備", "通知書の送信"] : ["資料受理", "審査完了", "通知準備", "通知送信"];
+  const c = (await compileCanvas({
+    ...basic(), groups: [{ id: "g1", title: "審査", direction: "down" }, { id: "g2", title: "通知", direction: "right" }],
+    nodes: ["a", "b", "c", "d"].map((id, i) => ({ id, type: "card", group: i < 2 ? "g1" : "g2", title: titles[i] })),
+    edges: [
+      { id: "ab", from: "a", to: "b" }, ...(short ? [] : [{ id: "cd", from: "c", to: "d" }]),
+      { id: "send", from: short ? "a" : "b", to: "d", label: "審査を終えたら通知を送る" },
+      { id: "prepare", from: short ? "b" : "a", to: "c", label: "資料を受け取ったら準備へ" },
+    ],
+  })).canvas!;
+  const left = c.groups.find((g) => g.id === "g1")!.rect, right = c.groups.find((g) => g.id === "g2")!.rect;
+  for (const edge of c.edges.slice(-2)) {
+    const { x, w } = labelRect(edge);
+    expect(x).toBeGreaterThan(left.x + left.w);
+    expect(x + w).toBeLessThan(right.x);
+    expectClearPath(edge, c.edges);
+  }
+});
+
 test("隣のグループの余白を避けるためにラベルをカードの裏に隠さない", async () => {
   const c = (await compileCanvas({
     ...basic(), direction: "down", groups: [

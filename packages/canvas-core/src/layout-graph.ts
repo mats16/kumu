@@ -15,8 +15,32 @@ const PAD = 24, GAP = 48;
 
 export type CanvasGraph = { scopes: Map<string, Scope>; parents: Map<string, string>; edges: Edge[] };
 
-// 文字が収まる横の区間を優先し、箱や見出しと重なれば反対側、別の区間も試す。
-function orthogonalLabel(points: ElkPoint[], { w, h }: RectPt, content: RectPt[], strokes: RectPt[]): ElkPoint {
+// ラベルの中心を線分上で動かし、障害物と重なる範囲を除いて中央に最も近い空きを選ぶ。
+function clearShift({ x, y, w, h }: RectPt, horizontal: boolean, length: number, obstacles: RectPt[]): number {
+  const limit = length / 2;
+  const blocked: [number, number][] = [];
+  for (const r of obstacles) {
+    if (horizontal) {
+      if (y < r.y + r.h && y + h > r.y) blocked.push([r.x - x - w, r.x + r.w - x]);
+    } else if (x < r.x + r.w && x + w > r.x) blocked.push([r.y - y - h, r.y + r.h - y]);
+  }
+  if (!blocked.some(([lo, hi]) => lo < 0 && hi > 0)) return 0;
+  blocked.sort(([a], [b]) => a - b);
+  blocked.push([limit, Infinity]);
+  let start = -limit, best = Infinity;
+  for (const [lo, hi] of blocked) {
+    if (start > limit) break;
+    if (start <= lo) {
+      const shift = Math.max(start, Math.min(0, lo));
+      if (Math.abs(shift) < Math.abs(best)) best = shift;
+    }
+    start = Math.max(start, hi);
+  }
+  return best;
+}
+
+function orthogonalLabel(points: ElkPoint[], { w, h }: RectPt, content: RectPt[], strokes: RectPt[], frames: RectPt[]): ElkPoint {
+  const obstacles = [...content, ...strokes, ...frames];
   const segments = points.slice(1).map((q, i) => {
     const p = points[i]!, horizontal = p.y === q.y;
     const length = Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
@@ -28,18 +52,26 @@ function orthogonalLabel(points: ElkPoint[], { w, h }: RectPt, content: RectPt[]
     const sides = s.horizontal
       ? [{ x: s.x - w / 2, y: s.y - h - 8 }, { x: s.x - w / 2, y: s.y + 8 }]
       : [{ x: s.x + 8, y: s.y - h / 2 }, { x: s.x - w - 8, y: s.y - h / 2 }];
-    for (const pos of sides) {
-      const { x, y } = pos;
+    let nearest = Infinity;
+    for (const { x, y } of sides) {
+      const shift = clearShift({ x, y, w, h }, s.horizontal, s.length, obstacles);
+      if (shift === 0) return { x, y };
+      if (Math.abs(shift) < nearest) {
+        best = s.horizontal ? { x: x + shift, y } : { x, y: y + shift };
+        nearest = Math.abs(shift);
+      }
+      if (nearest < Infinity) continue;
+      // どこにも空きがなければ、枠よりカードと文字、次に接続線の読みやすさを優先する。
       const overlap = (r: RectPt) => Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x))
         * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y));
       const covered = content.reduce((sum, r) => sum + overlap(r), 0);
       if (covered > leastContent) continue;
       const crossed = strokes.reduce((sum, r) => sum + overlap(r), 0);
-      if (!covered && !crossed) return pos;
       if (covered < leastContent || crossed < leastStroke) {
-        best = pos; leastContent = covered; leastStroke = crossed;
+        best = { x, y }; leastContent = covered; leastStroke = crossed;
       }
     }
+    if (nearest < Infinity) return best;
   }
   return best;
 }
@@ -200,8 +232,15 @@ export async function layoutGraph(
       const p = points[i]!;
       return { x: Math.min(p.x, q.x) - width / 2, y: Math.min(p.y, q.y) - width / 2, w: Math.abs(q.x - p.x) + width, h: Math.abs(q.y - p.y) + width };
     }));
+    // 枠の内側は使えるため、描画する 1pt の輪郭だけを避ける。
+    const frames: RectPt[] = [];
+    for (const id of headers.keys()) {
+      const { x, y, w, h } = items.get(id)!.rect;
+      for (const left of [x, x + w]) frames.push({ x: left - 0.5, y, w: 1, h });
+      for (const top of [y, y + h]) frames.push({ x, y: top - 0.5, w, h: 1 });
+    }
     for (const { edge, label } of pending) {
-      place(edge, label, orthogonalLabel(edge.points, label.rect, [...cards, ...titles, ...labelRects], strokes));
+      place(edge, label, orthogonalLabel(edge.points, label.rect, [...cards, ...titles, ...labelRects], strokes, frames));
     }
   }
   // ラベルは配置後に線の横へ置くので、最後に平面の範囲へ含める。

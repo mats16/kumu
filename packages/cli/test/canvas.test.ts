@@ -218,6 +218,63 @@ const poll = (args: string[]) => {
 };
 const withNode = (title: string) => ({ ...input(), nodes: [...input().nodes, { id: "c", type: "card", title }], edges: [...input().edges, { id: "ac", from: "a", to: "c" }] });
 
+test.skipIf(!existsSync(CHROME))("Canvas の表示だけを切り替え、木にできないときは元の図を残す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-layout-")), file = join(dir, "canvas.json");
+  const original = JSON.stringify(withNode("枝2"));
+  writeFileSync(file, original);
+  const srv = await startCanvasLive(file);
+  const chrome = await openChrome(join(dir, "profile"));
+  try {
+    await chrome.open(srv.url);
+    await chrome.until(`document.querySelector('.live-layout > button')?.disabled`, "マインドマップで方向が有効");
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const toggle = document.querySelector('.live-layout-toggle');
+      return parseFloat(getComputedStyle(toggle).borderRadius) >= toggle.offsetHeight / 2 &&
+        [...document.querySelectorAll('.live-layout button')].every(b => b.offsetWidth === b.offsetHeight && getComputedStyle(b).borderRadius === '50%');
+    })()`)).toBe(true);
+    const directionColor = "getComputedStyle(document.querySelector('.live-layout > button')).backgroundColor";
+    const disabledColor = await chrome.evaluate<string>(directionColor);
+    await chrome.click('.live-layout-toggle button:last-child');
+    await chrome.until(`document.querySelector('.live-layout > button:enabled') !== null`, "フローに切り替わらない");
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const [map, flow, arrow] = [...document.querySelectorAll('.live-layout button')].map(b => getComputedStyle(b));
+      return map.color !== flow.color && arrow.color === 'rgb(255, 255, 255)' && arrow.backgroundColor !== flow.color;
+    })()`)).toBe(true);
+    const rightColor = await chrome.evaluate<string>(directionColor);
+    expect(rightColor).not.toBe(disabledColor);
+    const axis = (id: string, axis: string) => `document.querySelector('[data-canvas-item="${id}"]').transform.baseVal.getItem(0).matrix.${axis}`;
+    expect(await chrome.evaluate<boolean>(`${axis("b", "e")} > ${axis("a", "e")}`)).toBe(true);
+    await chrome.click('.live-layout > button');
+    await chrome.until(`${axis("b", "f")} > ${axis("a", "f")} && ${axis("b", "e")} !== ${axis("c", "e")}`, "縦にならない");
+    const downColor = await chrome.evaluate<string>(directionColor);
+    expect([disabledColor, rightColor]).not.toContain(downColor);
+    expect(readFileSync(file, "utf8")).toBe(original);
+    writeFileSync(file, "{");
+    await chrome.until(`!!document.querySelector('.live-canvas-error')`, "保存エラーが出ない");
+    await chrome.click('.live-layout > button');
+    await chrome.until(`document.querySelector('.live-layout-error')?.textContent.includes('修正して保存')`, "保存エラーの解消方法が出ない");
+    expect(await chrome.evaluate<string>(directionColor)).toBe(downColor);
+    writeFileSync(file, original);
+    await chrome.until(`!document.querySelector('.live-canvas-error') && document.querySelector('.live-layout > button').disabled`, "再ビルドで原稿の配置に戻らない");
+    await chrome.click('.live-layout-toggle button:last-child');
+    await chrome.until(`!!document.querySelector('.live-layout > button:enabled')`, "復旧後にフローに切り替わらない");
+    await chrome.click('.live-layout-toggle button:first-child');
+    await chrome.until(`document.querySelector('.live-layout-toggle button:first-child[aria-pressed=true]:enabled') !== null`, "マインドマップに戻らない");
+    expect(readFileSync(file, "utf8")).toBe(original);
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const title = rect('.kumu-canvas-title'), controls = rect('.live-layout');
+      return title.width > 0 && title.right <= controls.left && controls.right <= rect('.live-settings-button').left && rect('.live-settings-button').right < rect('.kumu-canvas-menu').left;
+    })()`)).toBe(true);
+    writeFileSync(file, JSON.stringify({ ...input(), layout: "flow", edges: [] }));
+    await chrome.until(`!document.querySelector('[data-canvas-item="c"]')`, "保存が画面に届かない");
+    await chrome.click('.live-layout-toggle button:first-child');
+    await chrome.until(`document.querySelector('.live-layout-error')?.textContent.includes('根')`, "木にできない理由が出ない");
+    expect(await chrome.evaluate<boolean>(`!!document.querySelector('.live-layout-toggle button:last-child[aria-pressed=true]') && !!document.querySelector('[data-canvas-item="b"]')`)).toBe(true);
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 60_000);
+
 test.skipIf(!existsSync(CHROME))("Canvas の live は保存で同じ画面を更新し、倍率・DOM・失敗前の図を保つ", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-canvas-live-update-")), file = join(dir, "canvas.json");
   writeFileSync(file, JSON.stringify(input()));
@@ -251,7 +308,7 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   let current = { canvas, baseHash: "sha256:before", revision: "before" }, release!: () => void, started!: () => void;
   const rendering = new Promise<void>((resolve) => { started = resolve; });
   const pending = new Promise<void>((resolve) => { release = resolve; });
-  const live = canvasLive({ file: "/canvas.json", current: () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
+  const live = canvasLive({ file: "/canvas.json", current: () => current, preview: async () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
   const server = await listen(), app = createLocalApp(() => server.port, server.refreshBrand);
   live.routes(app, { signal: new AbortController().signal, port: server.port, rebuild: async () => {}, sendState() {} });
   server.mount("canvas", app, () => false, () => {});
@@ -334,6 +391,14 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
     expect(JSON.parse(readFileSync(received.feedbackPath, "utf8")).ids).toEqual(["a"]);
     expect(poll([srv.url, "--ack", queued.id]).status).toBe("completed");
     expect((await (await fetch(srv.origin + "/api/canvas/feedback/next")).json()).feedback).toBeNull();
+    const preview = await (await fetch(srv.origin + "/api/canvas/layout", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision, layout: "flow", direction: "down" }),
+    })).json();
+    expect(preview.canvas.width).not.toBe(session.input.canvas.width);
+    const whole = await (await post({ prompt: "縦の図", revision: preview.revision })).json();
+    const png = await imagePixels(readFileSync(poll([srv.url, "--out", out]).imagePath));
+    expect(png.width).toBe(Math.round(preview.canvas.width * 2));
+    expect(poll([srv.url, "--ack", whole.id]).status).toBe("completed");
     // 保存に失敗して図が残るときも、失敗した原稿のハッシュにすり替えない
     const baseHash = received.baseHash;
     writeFileSync(file, "{");
@@ -352,6 +417,11 @@ test("Canvas は保存失敗後の再接続でも最後の図と版を送り、�
     const first = await stream.next("session");
     writeFileSync(file, JSON.stringify(withNode("再接続前の追加")));
     const changed = await stream.next("session", (s) => s.input.revision !== first.input.revision);
+    const layout = (revision: string, direction: string) => fetch(srv.origin + "/api/canvas/layout", {
+      method: "POST", headers: { "content-type": "application/json", "X-Kumu-Language": "en" },
+      body: JSON.stringify({ revision, layout: "flow", direction }),
+    });
+    expect((await layout(changed.input.revision, "down")).status).toBe(200);
     await stream.close(); stream = undefined;
     writeFileSync(file, "{");
     stream = await liveEvents(srv.url);
@@ -360,12 +430,19 @@ test("Canvas は保存失敗後の再接続でも最後の図と版を送り、�
     const replay = await stream.next("session");
     expect(replay.error).toBeTruthy();
     expect(replay.input.revision).toBe(changed.input.revision);
+    expect(replay.input.buildId).toBe(changed.input.buildId);
+    for (const direction of ["down", "right"]) {
+      const blocked = await layout(replay.input.revision, direction);
+      expect(blocked.status).toBe(409);
+      expect((await blocked.json()).error).toContain("Fix the canvas source");
+    }
     expect(replay.input.canvas.nodes.some((node: { id: string }) => node.id === "c")).toBe(true);
     const response = await fetch(srv.origin + "/api/canvas/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "再接続後の指示", ids: ["c"], revision: replay.input.revision }) });
     expect(response.status).toBe(200);
     writeFileSync(file, JSON.stringify(input()));
     const recovered = await stream.next("session", (s) => !s.error);
     expect(recovered.input.revision).toBe(first.input.revision);
+    expect((await layout(recovered.input.revision, "right")).status).toBe(200);
   } finally {
     try { await stream?.close(); }
     finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }

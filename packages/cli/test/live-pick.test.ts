@@ -445,6 +445,20 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
   } finally { await stop(); }
 }, 30_000);
 
+test("live だけが --root-dir で指定した起点を親から作る", async () => {
+  const cwd = folder({ "file.json": deck }), root = join(cwd, "new", "work");
+  for (const args of [["search", "A"], ["index"]]) {
+    await expect(main([...args, "--root-dir", root])).rejects.toThrow("フォルダではない");
+  }
+  expect(existsSync(root)).toBe(false);
+  await expect(main(["live", "--root-dir", join(cwd, "file.json")])).rejects.toThrow("フォルダではない");
+  const { url, stop } = await start(["live", "--no-open", "--port", "0", "--root-dir", "new/work"], { cwd });
+  try {
+    expect(readdirSync(root)).toEqual([]);
+    expect((await pickPage(url)).candidates.some((c) => c.create)).toBe(true);
+  } finally { await stop(); }
+}, 30_000);
+
 test("live の起点は環境変数より引数を優先する", async () => {
   const cwd = folder({}), root = folder({ "canvas.json": validCanvas });
   for (const flags of [[], ["--root-dir", "."]]) {

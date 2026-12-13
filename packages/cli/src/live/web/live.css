@@ -86,6 +86,9 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
   background: var(--kumu-panel); box-shadow: var(--kumu-shadow); overflow: auto;
 }
 .live-side { padding: 16px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.live-app > aside > :is(.live-panel-head, .live-chat-heading) {
+  position: sticky; top: 0; z-index: 1; flex: none; background: var(--kumu-panel);
+}
 .live-panel-head { display: flex; align-items: center; gap: 10px; margin: -16px -16px 0; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--kumu-line); min-height: 36px; }
 .live-mark { color: var(--kumu-accent); }
 .live-panel-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; color: var(--kumu-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

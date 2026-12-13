@@ -108,7 +108,6 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
     if (proposal.byAgent) { setGrid(false); setPanel(null); }
     setActive(proposal.byAgent ? Math.min(1, proposal.variants.length) : 0);
     setDraft("");
-    setDetails(false);
     if (!keepPage && proposal.page !== page + 1) go(proposal.page - 1);
     let on = true;
     void loadVariantFonts([proposal.original, ...proposal.variants].map((v) => v.svg)).then(() => { if (on) setReadyId(proposal.id); });

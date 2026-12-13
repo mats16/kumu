@@ -19,13 +19,15 @@ export type CanvasFeedback = {
   createdAt: string;
   image: string;
 };
+export type CanvasLayout = { layout: "flow" | "mindmap"; direction: "right" | "down" };
 export type CanvasState = { feedback: { id: string; status: CanvasFeedback["status"]; ids: string[] }[] };
 
 export function canvasLive(options: {
   file: string;
   claude?: boolean;
   /** 最後に組めた Canvas。保存が組めなくても画面に残る図と同じものを指す。 */
-  current: () => { canvas: CanvasScene; baseHash: string; revision: string; inputs?: SourceInputs } | undefined;
+  current: (revision: unknown) => { canvas: CanvasScene; baseHash: string; revision: string; inputs?: SourceInputs } | undefined;
+  preview: (view: CanvasLayout) => Promise<{ canvas: CanvasScene; revision: string }>;
   /** 指示に添える PNG。crop は箱を 1 つ選んだときだけ渡す。 */
   image: (canvas: CanvasScene, crop?: string) => Promise<Uint8Array>;
 }) {
@@ -34,7 +36,7 @@ export function canvasLive(options: {
   const selection = (body: Record<string, unknown>) => {
     const ids = body.ids ?? [];
     if (!Array.isArray(ids) || ids.length > 50 || ids.some((id) => typeof id !== "string")) throw liveError("Select up to 50 boxes and send their IDs as an array.", "ids は選んだ箱の id の配列（50 個まで）で送る");
-    const snapshot = options.current();
+    const snapshot = options.current(body.revision);
     if (!snapshot) throw liveError("Fix canvas.json before sending.", "Canvas をまだ組めていない。canvas.json の誤りを直してから送る");
     if (body.revision !== snapshot.revision) throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "表示中の Canvas が更新された。画面の更新を待ってから送り直す", ConflictError);
     const { canvas, baseHash } = snapshot;
@@ -43,7 +45,17 @@ export function canvasLive(options: {
     if (missing !== undefined) throw liveError(`Box ${missing} is no longer on the canvas. Choose another box.`, `id「${missing}」が今の Canvas にない。箱を選び直す`);
     return { canvas, baseHash, inputs: snapshot.inputs, selected: [...new Set(ids as string[])] };
   };
-  const api = new Hono().post("/feedback", jsonBody, async (c) => {
+  const layoutApi = new Hono().post("/layout", jsonBody, async (c) => {
+    const body = c.req.valid("json");
+    selection(body);
+    const { layout, direction } = body;
+    if ((layout !== "flow" && layout !== "mindmap") || (direction !== "right" && direction !== "down"))
+      throw liveError("Choose flow or mindmap and right or down.", "layout は flow か mindmap、direction は right か down を選ぶ");
+    if (ctx?.buildError)
+      throw liveError("Fix the canvas source and save it before switching layouts.", "Canvas の原稿を修正して保存してから、レイアウトを切り替えてください", ConflictError);
+    return c.json(await options.preview({ layout, direction }));
+  });
+  const feedbackApi = new Hono().post("/feedback", jsonBody, async (c) => {
     const body = c.req.valid("json");
     if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 8000) throw liveError("Enter 1–8,000 characters.", "指示は 1〜8000 文字の文字列で送る");
     const { canvas, baseHash, selected } = selection(body);
@@ -55,14 +67,15 @@ export function canvasLive(options: {
     }));
   });
   return {
-    api,
+    api: new Hono().route("/", layoutApi).route("/", feedbackApi),
     state: (): CanvasState => ({ feedback: queue.summaries() }),
     routes(app: Hono, c: PreviewContext): void {
       ctx = c;
+      app.route("/api/canvas", layoutApi);
       if (!options.claude) {
         c.signal.addEventListener("abort", queue.close, { once: true });
         app.route("/api/canvas/feedback", queue.routes);
-        app.route("/api/canvas", api);
+        app.route("/api/canvas", feedbackApi);
         return;
       }
       app.route("/api/canvas", chatApi("kumu-canvas", c, options.file, (body) => {

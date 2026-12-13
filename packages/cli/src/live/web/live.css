@@ -83,10 +83,14 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 
 .live-app > aside {
   grid-area: 2 / 3 / -1; margin: 2px 16px 16px 0; border-radius: 16px; min-width: 0; border: 1px solid var(--kumu-line);
-  background: var(--kumu-panel); box-shadow: var(--kumu-shadow); overflow: auto;
+  background: var(--kumu-panel); box-shadow: var(--kumu-shadow); overflow: hidden;
 }
-.live-side { padding: 16px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-.live-panel-head { display: flex; align-items: center; gap: 10px; margin: -16px -16px 0; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--kumu-line); min-height: 36px; }
+.live-side { display: flex; flex-direction: column; min-height: 0; }
+.live-panel-body { display: flex; flex-direction: column; flex: 1; overflow: auto; }
+.live-canvas .live-panel-body { display: contents; }
+.live-side .live-panel-body { padding: 14px 16px 16px; gap: 14px; }
+.live-panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--kumu-line); min-height: 36px; }
+.live-app > aside > :is(.live-panel-head, .live-chat-heading) { flex: none; }
 .live-mark { color: var(--kumu-accent); }
 .live-panel-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; color: var(--kumu-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-name { display: flex; align-items: center; gap: 8px; }
@@ -143,11 +147,12 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-canvas { position: fixed; inset: 0; --chat-width: min(clamp(288px, 26vw, 392px), 100% - 160px); }
 .kumu-canvas-root { height: 100%; }
 .live-canvas .kumu-canvas-heading { width: var(--chat-width); max-width: none; padding-right: 50px; }
-.live-canvas .kumu-canvas-mark { display: block; color: #0d9488; }
 .live-canvas-tools { position: absolute; left: 16px; top: 22px; width: var(--chat-width); box-sizing: border-box; padding: 0 8px; display: flex; pointer-events: none; }
 .live-canvas-tools > * { pointer-events: auto; }
 .live-canvas-tools .live-settings-button { margin-left: auto; }
 .live-canvas:has(.live-home) .kumu-canvas-heading { padding-left: 50px; }
+.canvas-mark, .kumu-canvas-mark { color: #0d9488; }
+.live-canvas:not(:has(.live-home)) .kumu-canvas-mark { display: block; }
 .live-canvas .live-chat {
   position: absolute; top: 80px; left: 16px; bottom: 16px; width: var(--chat-width); box-sizing: border-box;
   border: 1px solid var(--kumu-line); border-radius: 14px; box-shadow: var(--kumu-shadow); overflow: auto;

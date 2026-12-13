@@ -2,7 +2,7 @@
 import { render } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { clients, LiveApi } from "./api.ts";
-import { Icon, Spinner, tr } from "@kumu/ui";
+import { Icon, SERVICE_ICON, Spinner, tr } from "@kumu/ui";
 import type { CanvasState } from "../server/canvas.ts";
 import type { PickData } from "../server/pick.ts";
 import type { SlidesState } from "../server/slides.ts";
@@ -22,7 +22,7 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   document.title = session.title || "kumu live";
   // 最初の組み立てに失敗したときは、直して保存するまで理由だけを見せる（組めたら同じタブで描く）
   if (!session.input) return <><SettingsButton /><pre class="live-failed" role="alert">{session.error}</pre></>;
-  const home = session.pickerUrl && <a class="kumu-icon-btn live-home" href={session.pickerUrl} onClick={onHome} aria-label={tr("Back to files", "ファイル選択に戻る")} title={tr("Back to files", "ファイル選択に戻る")}><Icon d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={20} /></a>;
+  const home = session.pickerUrl && <a class="kumu-icon-btn live-home" href={session.pickerUrl} onClick={onHome} aria-label={tr("Back to files", "ファイル選択に戻る")} title={tr("Back to files", "ファイル選択に戻る")}><Icon class={`${session.kind}-mark`} d={SERVICE_ICON[session.kind]} size={23} /></a>;
   return (
     <LiveApi.Provider key={session.previewId} value={api}>
       {session.kind === "canvas" ? <CanvasApp home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={state as CanvasState | null} />

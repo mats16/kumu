@@ -100,7 +100,7 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
   const messages = query({
     prompt: input(),
     options: {
-      ...settings(), ...options, permissionMode: "default",
+      ...settings(), ...options, permissionMode: "auto", askWhenAutoModeCannotCheck: true,
       plugins: [{ type: "local", path }], additionalDirectories: [path], skills: "all",
       tools: { type: "preset", preset: "claude_code" },
       // 許可ダイアログでは質問への回答を収集できない。

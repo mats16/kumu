@@ -111,7 +111,8 @@ async function start(dir: string, args: string[]) {
       }
     }
     async function* answer(prompt, options, images = 0) {
-      if (options.outputFormat || options.persistSession === false || options.strictMcpConfig || options.permissionMode !== "default" ||
+      if (options.outputFormat || options.persistSession === false || options.strictMcpConfig || options.permissionMode !== "auto" ||
+        options.askWhenAutoModeCannotCheck !== true ||
         options.tools.preset !== "claude_code" || options.systemPrompt.preset !== "claude_code" || options.hooks.PreToolUse ||
         options.allowedTools || options.disallowedTools?.join() !== "AskUserQuestion" || options.skills !== "all") throw Error("Claude Code のツール・権限・出力設定が不正");
       if (prompt.includes("@")) throw Error("原稿や指示の @ が添付に展開される");
@@ -582,8 +583,10 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     writeFileSync(join(dir, "body.md"), "本文。\n\n\\newpage\n\n続き。");
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-docs")', "文書が出ない");
+    const docsIcon = await chrome.evaluate<string>('document.querySelector(".pick-docs .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-docs");
     await chrome.until('!!document.querySelector(".live-docs main svg")', "プレビューが出ない");
+    expect(await chrome.evaluate<string>('document.querySelector(".live-home .docs-mark path").getAttribute("d")')).toBe(docsIcon);
     await chrome.click('button[aria-label="拡大"]');
     await chrome.click('button[aria-label="次のページ"]');
     await chrome.until('location.hash === "#p2"', "次のページが出ない");
@@ -647,7 +650,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     const canvasIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-canvas .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-canvas");
     await chrome.until('!!document.querySelector("[data-canvas-item]")', "Canvas が開かない");
-    expect(await chrome.evaluate<string>('document.querySelector(".kumu-canvas-mark path").getAttribute("d")')).toBe(canvasIcon);
+    expect(await chrome.evaluate<string>('document.querySelector(".live-home .canvas-mark path").getAttribute("d")')).toBe(canvasIcon);
     expect(await chrome.evaluate<string>("location.pathname")).toBe("/canvas");
     expect(await chrome.evaluate<boolean>(`(() => {
       const chat = document.querySelector(".live-chat").getBoundingClientRect();
@@ -726,8 +729,8 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     })()`)).toBe(true);
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
     expect(await chrome.evaluate<number>('document.querySelector(".kumu-canvas-title").offsetWidth')).toBeGreaterThan(40);
-    expect(await chrome.evaluate<boolean>('document.querySelector(".kumu-canvas-mark").checkVisibility()')).toBe(true);
     expect(await chrome.evaluate('document.querySelector(".kumu-canvas-title").getBoundingClientRect().right <= document.querySelector(".live-settings-button").getBoundingClientRect().left')).toBe(true);
+    expect(await chrome.evaluate<boolean>('document.querySelector(".live-home .canvas-mark").checkVisibility()')).toBe(true);
     await chrome.send("Emulation.clearDeviceMetricsOverride");
     // 表示幅の復元が終わると、画面下端に固定したボタンのクリック位置も変わる。
     await chrome.until('innerWidth > 640', "画面幅が戻らない");
@@ -779,8 +782,8 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     const slidesIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-slides .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-slides");
     await chrome.until('location.pathname === "/slides" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
-    expect(await chrome.evaluate<string>('document.querySelector(".slides-mark path").getAttribute("d")')).toBe(slidesIcon);
-    expect(await chrome.evaluate<boolean>('document.querySelector(".slides-mark").checkVisibility()')).toBe(true);
+    expect(await chrome.evaluate<string>('document.querySelector(".live-home .slides-mark path").getAttribute("d")')).toBe(slidesIcon);
+    expect(await chrome.evaluate<boolean>('document.querySelector(".live-home .slides-mark").checkVisibility()')).toBe(true);
     await chrome.click(".live-chat-toggle");
     await chrome.until('document.querySelector(".live-model-toggle")?.textContent === "Sonnet"', "別の形式で言語・モデル・思考量を復元できない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-show-start span").textContent')).toBe("Slideshow");
@@ -836,8 +839,35 @@ test.skipIf(!existsSync(CHROME))("新規スライドでは要素を選ばずチ�
     await chrome.click(button);
     await chrome.click(".live-stage svg tspan");
     await chrome.until('!!document.querySelector(".live-side .live-card") && !!document.querySelector(".live-chat[hidden]")', "要素の情報に切り替わらない");
+    await chrome.evaluate('document.querySelector(".live-actions .live-row button").click()');
+    await chrome.until('!!document.querySelector(".live-json")', "詳細を開けない");
+    await chrome.click(".live-crumbs button");
+    await chrome.until('document.querySelector(".live-json")?.textContent.includes("title")', "ページに切り替えると詳細が閉じる");
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const side = document.querySelector(".live-side"), close = side.querySelector(".live-panel-head button");
+      const top = close.getBoundingClientRect().top;
+      side.style.height = "240px";
+      side.querySelector(".live-actions .live-row button").focus({ preventScroll: true });
+      const body = side.querySelector(".live-panel-body");
+      body.scrollTop = body.scrollHeight;
+      return body.scrollTop > 0 && close.getBoundingClientRect().top === top;
+    })()`)).toBe(true);
+    await chrome.key("Tab", 8);
+    await chrome.key("Tab", 8);
+    expect(await chrome.evaluate<boolean>('document.activeElement.matches(".live-chat-edit")')).toBe(true);
+    expect(await chrome.evaluate<boolean>(`document.activeElement.getBoundingClientRect().top >= document.querySelector(".live-panel-head").getBoundingClientRect().bottom`)).toBe(true);
+    await chrome.evaluate('document.querySelector(".live-side").style.height = ""');
     await chrome.click(".live-chat-edit");
     await chrome.until('!document.querySelector(".live-side") && !!document.querySelector(".live-chat .live-chip") && document.activeElement.matches(".live-chat textarea")', "選択を保ったままチャットに戻れない");
+    expect(await chrome.evaluate<boolean>(`(() => {
+      const chat = document.querySelector(".live-chat"), body = chat.querySelector(".live-panel-body");
+      const close = chat.querySelector(".live-chat-heading button"), top = close.getBoundingClientRect().top;
+      chat.style.height = "160px";
+      body.scrollTop = body.scrollHeight;
+      const fixed = body.scrollTop > 0 && close.getBoundingClientRect().top === top;
+      chat.style.height = "";
+      return fixed;
+    })()`)).toBe(true);
     await chrome.send("Input.insertText", { text: "質問" });
     await chrome.key("Enter");
     await chrome.until('document.querySelector("[role=log]").textContent.includes(\'"variant":\')', "チャットに表示中の案が伝わらない");

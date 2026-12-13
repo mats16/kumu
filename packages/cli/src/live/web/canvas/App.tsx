@@ -1,6 +1,6 @@
 // Canvas の live の画面。箱をクリックで選び、チャット欄の指示を Agent へ送る。
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { FeedbackStatus, IconButton, PromptBox, tr } from "@kumu/ui";
 import type { CanvasInput } from "@kumu/render/viewer";
 import type { CanvasState } from "../../server/canvas.ts";
@@ -12,6 +12,7 @@ import { CanvasView } from "../viewer.tsx";
 export function CanvasApp({ input, feedback, error, state, home }: { home: ComponentChildren; input: CanvasInput; feedback: boolean; error: string; state: CanvasState | null }) {
   const { canvasApi: api } = useApi();
   const [collapsed, setCollapsed] = useState(() => matchMedia("(max-width: 640px)").matches);
+  const repairing = !!error && !feedback;
   const [selected, setSelected] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -25,10 +26,11 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
   }, [input]);
   const mark = (el: HTMLElement) => {
     root.current = el;
-    for (const node of Array.from(el.querySelectorAll<SVGGElement>("[data-canvas-item]"))) node.classList.toggle("live-selected", selected.includes(node.dataset.canvasItem!));
+    for (const node of Array.from(el.querySelectorAll<SVGGElement>("[data-canvas-item]"))) node.classList.toggle("live-selected", !repairing && selected.includes(node.dataset.canvasItem!));
   };
   // viewer はドラッグで動かすためポインターを捕まえるので、click ではなく押した位置と離した位置で決める
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (repairing) { setSelected([]); return; }
     let press: { id: string | undefined; x: number; y: number; pointer: number } | undefined;
     const down = (e: PointerEvent) => {
       const t = e.target as Element;
@@ -43,7 +45,7 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("pointerup", up, true);
     return () => { document.removeEventListener("pointerdown", down, true); document.removeEventListener("pointerup", up, true); };
-  }, []);
+  }, [repairing]);
 
   async function send(): Promise<void> {
     const prompt = draft;
@@ -68,7 +70,6 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
       <CanvasView input={input} onDrawn={mark} />
       {home}
       <LanguagePicker />
-      {error && <pre class="live-canvas-error" role="alert">{error}</pre>}
       {collapsed && <IconButton class="live-open-chat" d={CHAT_ICON} size={22} label={tr("Open chat", "チャットを開く")} onClick={() => setCollapsed(false)} />}
       {feedback ? (
         <aside class="live-chat" hidden={collapsed}>
@@ -79,7 +80,7 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
           <PromptBox value={draft} onInput={setDraft} onSend={() => void send()} sending={sending} placeholder={tr("Enter instructions for the agent", "Agent への指示を入力")}>{chips}</PromptBox>
         </aside>
       ) : (
-        <Chat visible={!collapsed} action={collapse} label={selected.length ? tr("the selected boxes", "選択した箱") : "Canvas"} target={{ ids: selected, revision: input.revision }}>{chips}</Chat>
+        <Chat buildError={error} visible={!collapsed} action={collapse} label={selected.length ? tr("the selected boxes", "選択した箱") : "Canvas"} target={{ ids: selected, revision: input.revision }}>{chips}</Chat>
       )}
     </div>
   );

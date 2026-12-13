@@ -49,7 +49,7 @@ PyPI の wheel は macOS arm64・Linux x64・arm64（glibc）向け。rc は Tes
 
 kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・Google への反映手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
 
-スキルはプラグインとしても入れられる。プラグインが運ぶのはスキルだけで、`kumu --version` が通らなければ、エージェントがスキルのセットアップに従って CLI を入れる。
+スキルはプラグインとしても入れられる。Claude Code 版には JSON の編集後に[自動で lint するフック](skills/kumu-slides/references/lint.md#lint-in-a-file-hook)も含まれる。指摘があっても編集は止まらない。フックには Node.js と `lint --hook` 対応の `kumu` CLI が PATH 上に必要。
 
 ```sh
 claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code（セッションの中では /plugin install kumu --marketplace mats16/kumu）

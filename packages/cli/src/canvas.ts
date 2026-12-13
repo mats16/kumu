@@ -10,11 +10,10 @@ import { canvasSchema } from "@kumu/canvas-core/schema";
 import { canvasInput, sceneFonts, imageResolver, toCanvasHtml } from "@kumu/render/html";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { canvasLive } from "./live/server/canvas.ts";
-import { chatReferences } from "./live/server/chat.ts";
-import type { ElementOptions } from "@kumu/elements/options";
 import { sha256, SourceInputs } from "./source-file.ts";
 import { applySettings, resolveSettings } from "./config.ts";
 import { nearKey } from "@kumu/core/schema";
+import { LINT_HOOK_HELP } from "./runtime.ts";
 import { one, parseArgs, askedHelp } from "./args.ts";
 import { loadComposer } from "./composer-input.ts";
 import { resolveComposer } from "@kumu/elements/composer";
@@ -29,19 +28,20 @@ const HELP = `usage: kumu <command> canvas.json
   html canvas.json --out <dir>             Write a standalone index.html.
   live canvas.json [--port 8080] [--no-open] [--claude | --feedback]
     Reload on save while preserving pan and zoom. Omit the file to browse folders (see kumu live --help).
-    By default, --claude sends the prompt and board source to the Claude Agent SDK on submit and saves edits.
+    By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
     For an external agent, start with --feedback in the background and follow next in the JSON output.
     Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.
   live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
     Wait up to 50 seconds for instructions, save images and JSON and follow next in the result.
   render canvas.json --out <dir> [--format webp|png|svg] [--crop <id>]  Render the board or crop to a box.
-  lint canvas.json [--brief]               Check structure and text. Exit 1 on errors.
+  lint canvas.json [--brief] [--hook]      Check structure and text. Exit 1 on errors.
+      ${LINT_HOOK_HELP}
   schema canvas                            Print the JSON Schema.
   Build settings: --theme-dir <dir>, --composer <name|module>, --assets <dir>
   Repeat --theme-dir or --assets for multiple directories. Search flag directories before environment directories.
   In KUMU_THEME_DIR and KUMU_ASSETS, separate paths with ":" on macOS/Linux or ";" on Windows.
   The --composer flag overrides KUMU_COMPOSER.`;
-export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--theme-dir", "--composer", "--assets"], schema: [] };
+export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--hook", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }
   const args = parseArgs(argv), cmd = args.pos[0] ?? "", allowed = COMMANDS[cmd];
@@ -57,8 +57,8 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
   const composer = one(args, "--composer") === undefined ? undefined : await loadComposer(one(args, "--composer")!);
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。
   resolveComposer(composer);
-  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs; references: ReturnType<typeof chatReferences> } | undefined;
-  const build = async (read: Set<string>, onReference?: ElementOptions["onReference"], override?: string) => {
+  let latest: { canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs } | undefined;
+  const build = async (read: Set<string>) => {
     // 自動配置や画像の取得を待つ途中でも参照先が変わる。初めて読んだ時点の版を保つ。
     const inputs = new SourceInputs();
     const fs = trackingFs(nodeFs(), cmd !== "live" ? read : new class extends Set<string> {
@@ -68,29 +68,24 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
         return this;
       }
     }());
-    const source = override ?? fs.readText(file);
-    const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets"), onReference });
+    const source = fs.readText(file);
+    const result = await compileCanvas(file, { fs, files: { [file]: source }, themeDirs, composer, assetsDirs: args.flags.get("--assets") });
     return { fs, inputs, baseHash: sha256(source), ...result };
   };
   const compiled = async (read: Set<string>) => {
-    const references = chatReferences();
-    const { fs, canvas, diagnostics, baseHash, inputs } = await build(read, references.record);
+    const { fs, canvas, diagnostics, baseHash, inputs } = await build(read);
     if (!canvas) throw new KumuError(diagnostics.map((d) => d.message).join("\n"));
     const resolveImage = await imageResolver(canvas, fs);
     const input = canvasInput(canvas, { resolveImage });
     const revision = sha256(JSON.stringify([file, input, ...inputs]));
-    latest = { canvas, images: input.images ?? {}, baseHash, revision, references, inputs };
+    latest = { canvas, images: input.images ?? {}, baseHash, revision, inputs };
     return { input: { ...input, revision }, resolveImage, title: canvas.title };
   };
   if (cmd === "live") {
     const feedback = args.bools.has("--feedback");
     const live = canvasLive({
       file, current: () => latest,
-      lintChat: feedback ? undefined : async (source) => {
-        const { canvas, diagnostics, inputs } = await build(new Set(), latest!.references.check, source);
-        if (!canvas) throw new KumuError(lintLines(diagnostics));
-        return { lint: lintLines(diagnostics), inputs };
-      },
+      claude: !feedback,
       // 指示の画像は Agent が字を読むので、手元の書体で描く。
       image: async (canvas, crop) => {
         const images = latest!.images;

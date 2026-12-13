@@ -49,7 +49,7 @@ The PyPI wheels are for macOS arm64 and Linux x64 and arm64 (glibc). Release can
 
 kumu is used mainly by AI agents (such as Claude Code). How to write, check and update files in Google Drive is in the skills you install in the agent; people can read them too. Run `kumu skills` to install the bundled skills into detected coding agents (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`), and `kumu doctor --brief` to diagnose the environment (skills, fonts, Google auth, composer, themes, npx, poppler, Chrome).
 
-The skills also install as a plugin. A plugin carries the skills only; when `kumu --version` fails, the agent installs the CLI as the skill's setup says.
+The skills also install as a plugin. The Claude Code plugin includes a [non-blocking lint hook](skills/kumu-slides/references/lint.md#lint-in-a-file-hook) for JSON edits. It uses Node.js and a separately installed `kumu` CLI with `lint --hook` on PATH.
 
 ```sh
 claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code (in a session: /plugin install kumu --marketplace mats16/kumu)

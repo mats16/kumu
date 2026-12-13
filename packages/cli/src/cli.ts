@@ -8,14 +8,14 @@ import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { DOCS_COMMANDS } from "./doc-options.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
-import { ApiError, GoogleClient } from "@kumu/google";
+import { GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage } from "./live/server/pick.ts";
 import { COMMANDS, checkCommand, helpOf } from "./commands.ts";
 import { dictCommand } from "./dict-command.ts";
 import { indexCommand } from "./index-command.ts";
 import { resolveRootDir } from "./root-dir.ts";
-import { out } from "./runtime.ts";
+import { out, runCli } from "./runtime.ts";
 import { searchCommand } from "./search-command.ts";
 import { createCatalog } from "./search/catalog.ts";
 import { askedHelp, one, parseArgs } from "./args.ts";
@@ -87,8 +87,4 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   await slidesMain(argv, client, start);
 }
 
-if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname)
-  main().catch((e) => {
-    console.error(e instanceof KumuError || e instanceof ApiError ? e.message : e); // API のエラーは状態コード・URL・本文だけ
-    process.exit(2); // 点検や索引の一部失敗（1）と、動かせなかった場合（2）を分ける
-  });
+if (import.meta.main ?? process.argv[1] === new URL(import.meta.url).pathname) runCli(main);

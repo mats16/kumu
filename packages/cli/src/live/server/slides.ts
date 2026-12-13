@@ -7,14 +7,16 @@ import { Hono } from "hono";
 import { deepEqual } from "@kumu/core/fs";
 import { isDict } from "@kumu/elements/spec/schema";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { chatApi, chatReferences } from "./chat.ts";
-import { slideChatSource, undoFiles, type SavedFile } from "./slides-chat.ts";
+import { chatApi } from "./chat.ts";
+import { nodeFs } from "@kumu/core/fs-node";
+import { writeFileAtomic } from "@kumu/core/home";
 import { prepareDeck, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
 import { sceneImageRefs } from "@kumu/render/html";
 import { svgToPng, type FontFile } from "@kumu/render/raster";
 import { annotateSvg, parseAnnotations, type Feedback } from "../../live-feedback.ts";
-import { applyVariantPatch, inspectTarget, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
+import { applyVariantPatch, inspectTarget, patchedSourceOptions, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
 import { ConflictError, sha256, SourceInputs } from "../../source-file.ts";
+import { readDeckPages, relativePageFile } from "../../slide-pages.ts";
 import { evaluateVariants, parseCandidates, type EvaluatedSet, type VariantCandidate } from "../../variants/evaluate.ts";
 import { jsonBody, liveError } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
@@ -83,11 +85,11 @@ export type SlidesState = {
   feedback: { id: string; status: Feedback["status"]; target: string }[];
 };
 
-type UndoEntry = { id: string; files: SavedFile[]; pointer: string };
+type UndoEntry = ReturnType<typeof applyVariantPatch> & { id: string };
 
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; fontsDir?: string; today?: string; feedback: boolean }) {
+export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean }) {
   const deckFile = resolve(options.deckFile);
   let selection: Selection | null = null, active: ProposalRecord | null = null, buildError = "";
   // 選択・案の作成・選択の解除の順番。遅く終わった古い案が、新しい選択を上書きしない
@@ -99,7 +101,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   const watchInputs = () => ctx?.watchFiles?.(new Set([...editor?.inputs.keys() ?? [], ...building?.inputs.keys() ?? []]));
   const changed = (): void => { watchInputs(); ctx?.sendState(); };
   const feedback = createFeedbackQueue<Feedback, SlidesState["feedback"][number]>((item) => ({ id: item.id, status: item.status, target: item.target }), changed);
-  const prepared = (onReference?: LoadOptions["onReference"]) => prepareDeck(deckFile, { ...options.loadOpts, onReference, logWarnings: false });
+  const prepared = () => prepareDeck(deckFile, { ...options.loadOpts, logWarnings: false });
   // 比較案はページ全体の SVG。元の要素だけでなく spotlight の注釈や章の変更でも古くなる。
   const pageRevision = (p: PreparedDeck, page: number) => {
     const order = p.scene.pages.map(({ id }) => [p.meta.pageFiles[id], p.meta.pageBases[id]]);
@@ -216,7 +218,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     const top = undoStack.at(-1);
     return {
       selection, proposal: active ? view(active) : null, building: !!building, buildError,
-      undo: top ? { id: top.id, file: top.files[0]!.file } : null,
+      undo: top ? { id: top.id, file: top.file } : null,
       feedback: feedback.summaries(),
     };
   };
@@ -238,12 +240,6 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     if (cleared) changed();
   };
 
-  const remember = (files: SavedFile[], pointer: string) => {
-    const undoId = randomBytes(6).toString("hex");
-    undoStack.push({ id: undoId, files, pointer });
-    if (undoStack.length > MAX_UNDO) undoStack.shift();
-    return undoId;
-  };
   const checkInputs = (rec: ProposalRecord) => {
     if (!outdated(rec.snapshot)) return;
     if (rec === active) {
@@ -269,7 +265,9 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       patch = { file, pointer, baseHash, value: item.value };
     }
     const applied = applyVariantPatch(deckFile, patch, options.loadOpts);
-    const undoId = remember([{ file: applied.file, previousText: applied.previousText, appliedHash: applied.newHash }], applied.pointer);
+    const undoId = randomBytes(6).toString("hex");
+    undoStack.push({ ...applied, id: undoId });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
     if (rec) settle(rec, "accepted", text(variantId));
     // 反映した要素の選択は役目を終えた（ずれた場所を指し続けない）
     if (selection?.file === applied.file) { selection = null; editor = null; if (active) settle(active, "discarded"); }
@@ -277,18 +275,28 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     await ctx!.rebuild();
     return { ok: true, file: applied.file, pointer: applied.pointer, undoId, newHash: applied.newHash };
   };
-  const chat = (signal: AbortSignal) => chatApi("kumu-slides", signal, (body) => {
-    const refs = chatReferences();
-    const page = body.page, p = prepared(refs.record);
+  function lintArgs(file: string) {
+    // 同じターンでページの追加や並べ替えもできる。保存前の選択や再描画待ちの画面には頼らない。
+    try {
+      const relative = relativePageFile(deckFile), edited = relative(file);
+      const flags = options.lintFlags ?? [];
+      if (edited === relative(deckFile)) return [deckFile, ...flags];
+      const pages = readDeckPages(deckFile).rows
+        .filter(({ baseFile, json }) => baseFile === edited || json.file === edited)
+        .map(({ json }) => json.page);
+      if (pages.length) return [deckFile, "--pages", pages.join(","), ...flags];
+    } catch { /* デッキをたどれないときも、保存したファイル自体のエラーは返す。 */ }
+    return [file];
+  }
+  const chat = (c: PreviewContext) => chatApi("kumu-slides", c, deckFile, (body) => {
+    const page = body.page, p = prepared();
     if (typeof page !== "number" || !Number.isInteger(page) || !p.scene.pages[page - 1]) throw liveError("Specify the current page number.", "表示中のページ番号を指定する");
     const rec = body.proposalId !== undefined || body.variantId !== undefined ? currentProposal(body.proposalId) : undefined;
-    const current = (deck: PreparedDeck) => {
-      if (slideRevision(deck).revision !== body.revision) throw liveError("The source changed. Wait for the preview to refresh and try again.", "原稿が変更されました。画面の更新を待って送り直してください", ConflictError);
-      if (rec) currentProposal(rec.id);
-    };
-    current(p);
+    if (slideRevision(p).revision !== body.revision) throw liveError("The source changed. Wait for the preview to refresh and try again.", "原稿が変更されました。画面の更新を待って送り直してください", ConflictError);
     const id = p.scene.pages[page - 1]!.id;
-    let file = p.meta.pageFiles[id], pointer = "", variant: unknown, element: unknown;
+    const pageFile = p.meta.pageFiles[id];
+    if (!pageFile) throw liveError("This page has no editable source.", "このページには編集できる原稿がありません");
+    let file = pageFile, pointer = "", variant: unknown, element: unknown;
     if (rec) {
       const proposal = rec.evaluated;
       const item = [proposal.original, ...proposal.variants].find((v) => v.id === body.variantId);
@@ -304,27 +312,8 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       pointer = target.pointer;
       element = inspectTarget(deckFile, target.file, pointer, p, page).element;
     }
-    if (!file) throw liveError("This page has no editable source.", "このページには編集できる原稿がありません");
-    const edit = slideChatSource({ ...options, loadOpts: { ...options.loadOpts, onReference: refs.check } }, p, file);
-    return {
-      source: edit.source, selection: { page, id: edit.selectedId, pointer, element, variant },
-      syntax: edit.syntax,
-      async prepare(value) {
-        current(prepared());
-        const plan = await edit.prepare(value);
-        if (!plan) return;
-        return {
-          lint: plan.lint,
-          async save() {
-            current(prepared());
-            remember(plan.apply(), "");
-            changed();
-            await ctx!.rebuild();
-          },
-        };
-      },
-    };
-  });
+    return { page, pageFile: realpathSync.native(pageFile), file: realpathSync.native(file), pointer, element, variant };
+  }, lintArgs);
   const routes = (app: Hono, c: PreviewContext): void => {
     ctx = c;
     c.signal.addEventListener("abort", () => {
@@ -333,7 +322,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       feedback.close();
     }, { once: true });
     if (options.feedback) app.route("/api/slides/feedback", feedback.routes);
-    else app.route("/api/slides", chat(c.signal));
+    else app.route("/api/slides", chat(c));
     app.route("/api/slides", api);
   };
   const api = new Hono()
@@ -404,12 +393,19 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       const body = c.req.valid("json");
       const idx = typeof body.undoId === "string" ? undoStack.findIndex((u) => u.id === body.undoId) : undoStack.length - 1;
       if (idx < 0) throw liveError("No changes to undo.", "元に戻せる変更がない");
-      const entry = undoStack[idx]!;
-      undoFiles(deckFile, options.loadOpts, entry.files);
+      const { file, previousText, newHash, pointer } = undoStack[idx]!;
+      try {
+        if (realpathSync.native(file) !== file || sha256(readFileSync(file)) !== newHash) throw new ConflictError(file);
+      } catch { throw liveError(`Cannot undo. ${file} changed since the last edit.`, `${file}: 反映後に外部で変更されたため元に戻せない`, ConflictError); }
+      const opts = options.loadOpts;
+      const patched = patchedSourceOptions(opts.fs ?? nodeFs(), opts, new Map([[file, previousText]]));
+      try { prepareDeck(deckFile, { ...patched, logWarnings: false }); }
+      catch (e) { throw liveError(`Undo would break the deck. Check the referenced files.\n${(e as Error).message}`, `元に戻すとデッキを組めません。参照先を確認してください。\n${(e as Error).message}`, ConflictError); }
+      writeFileAtomic(file, previousText);
       undoStack.splice(idx, 1);
       changed();
       await ctx!.rebuild();
-      return c.json({ ok: true, file: entry.files[0]!.file, pointer: entry.pointer });
+      return c.json({ ok: true, file, pointer });
     })
     .post("/feedback", jsonBody, async (c) => {
       const body = c.req.valid("json");

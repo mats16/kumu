@@ -12,9 +12,9 @@ export function PickApp({ pick: initial }: PickData) {
   const LABEL = { slides: tr("Slides", "スライド"), canvas: "Canvas", docs: tr("Document", "文書") };
   const reveal = pick.platform === "darwin" ? tr("Show in Finder", "Finder に表示") : pick.platform === "win32" ? tr("Open in File Explorer", "エクスプローラーで開く") : tr("Open folder", "フォルダを開く");
   document.title = tr("kumu live — Open a file", "kumu live — 開くファイルを選ぶ");
-  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState(initial.query);
   const pending = useRef<AbortController | null>(null);
-  const term = query.trim().normalize().toLowerCase();
+  const term = pick.query.normalize().toLowerCase();
   const matches = (name: string) => name.normalize().toLowerCase().includes(term);
   const folders = pick.folders.filter(matches);
   const files = pick.candidates.filter((c) => !c.create);
@@ -29,7 +29,7 @@ export function PickApp({ pick: initial }: PickData) {
     return () => { window.removeEventListener("pageshow", refresh); pending.current?.abort(); };
   }, []);
   function searchFolder(query: string) {
-    setQuery(query);
+    setDraft(query);
     setError("");
     pending.current?.abort();
     const request = pending.current = new AbortController();
@@ -46,9 +46,10 @@ export function PickApp({ pick: initial }: PickData) {
   async function open(id: string): Promise<void> {
     if (opening !== undefined) return;
     pending.current?.abort();
+    setDraft(pick.query);
     setOpening(id);
     try {
-      const r = await fetch("/pick" + location.search, { method: "POST", body: new URLSearchParams({ id, q: query, language: document.documentElement.lang }) });
+      const r = await fetch("/pick" + location.search, { method: "POST", body: new URLSearchParams({ id, q: pick.query, language: document.documentElement.lang }) });
       const data = await r.json();
       if (data.pick) setPick(data.pick);
       if (!r.ok) throw new Error(data.error);
@@ -93,7 +94,7 @@ export function PickApp({ pick: initial }: PickData) {
         <strong>kumu</strong>
         <label class="pick-search">
           <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
-          <input type="search" aria-label={search} placeholder={search} value={query} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
+          <input type="search" aria-label={search} placeholder={search} value={draft} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
         </label>
         <div class="pick-language">
           <Icon d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20" size={17} />

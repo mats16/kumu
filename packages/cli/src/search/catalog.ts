@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import { kumuHome } from "@kumu/core/home";
 import { createTokenizerProvider } from "../japanese/tokenizer.ts";
-import { type Issue, type Target } from "./discover.ts";
+import { readFolderMetadata, type Issue, type Target } from "./discover.ts";
 import { ledgerMatches, searchLedgers } from "./ledgers.ts";
 import { createMaterialLookup, type Material } from "./material-uses.ts";
 import { prepareQuery } from "./query.ts";
@@ -68,6 +68,7 @@ export function createCatalog(getTokenizer = createTokenizerProvider()) {
     syncIndex,
     indexStatus: (dir: string) => stored(dir, "status"),
     removeFromIndex: (dir: string) => stored(dir, "remove"),
+    listFolder: (dir: string) => createMaterialLookup(readFolderMetadata(dir)).listMaterials(() => true),
     searchMaterials,
     searchLedgers: (query: string, paths: string[]) => searchLedgers(paths, (target) => syncAndSearch(target, query)),
   };

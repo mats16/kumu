@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { isRefsFile } from "@kumu/core/references";
-import { slideLinks, jsonSource, markdownSource, type Extracted, type Kind } from "./extract.ts";
+import { slideLinks, jsonMetadata, jsonSource, markdownSource, type Extracted, type Kind, type Metadata } from "./extract.ts";
 
 export type Target = { type: "directory" | "ledger"; path: string };
 export type Issue = { file: string; message: string; kind?: Kind };
@@ -14,6 +14,7 @@ export function discover(target: Target, errors: Issue[]) {
   return { json: json.sort(), markdown };
 }
 
+const isJson = (path: string) => /\.json$/i.test(path);
 const isMarkdown = (path: string) => /\.md$/i.test(path);
 const excluded = (name: string) => name.startsWith(".") || name === "node_modules";
 
@@ -25,9 +26,24 @@ function walk(dir: string, json: string[], markdown: Set<string>, errors: Issue[
     if (excluded(item.name)) continue;
     const path = join(dir, item.name);
     if (item.isDirectory()) walk(path, json, markdown, errors);
-    else if (item.isFile() && /\.json$/i.test(path)) json.push(path);
+    else if (item.isFile() && isJson(path)) json.push(path);
     else if (item.isFile() && isMarkdown(path)) markdown.add(path);
   }
+}
+
+// 一覧では直下の原稿の情報だけを読み、本文の抽出や索引の更新はしない。
+export function readFolderMetadata(dir: string) {
+  const files = new Map<string, Metadata>();
+  const names = readdirSync(dir, { withFileTypes: true })
+    .filter((item) => item.isFile() && !excluded(item.name) && isJson(item.name)).map((item) => item.name).sort();
+  for (const name of names) {
+    const path = join(dir, name);
+    let value: unknown;
+    try { value = JSON.parse(readFileSync(path, "utf8")); } catch { continue; }
+    const meta = jsonMetadata(value);
+    if (meta) files.set(path, meta);
+  }
+  return files;
 }
 
 export function readSource(path: string, type: Target["type"], errors: Issue[]): Extracted | undefined {
@@ -87,7 +103,7 @@ export function fileStamp(path: string, type: Target["type"], dictionary: string
 
 // 範囲外の参照は構造だけを返し、本文や台帳を索引に渡さない。
 export function referencedSlideLinks(path: string) {
-  if (!/\.json$/i.test(path)) return;
+  if (!isJson(path)) return;
   try {
     if (!statSync(path).isFile()) return;
     return slideLinks(JSON.parse(readFileSync(path, "utf8")));

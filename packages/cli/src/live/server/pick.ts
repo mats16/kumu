@@ -1,6 +1,6 @@
 // kumu live をファイルなしで呼んだとき、指定したフォルダ以下の kumu の JSON から開くものをブラウザーで選ばせる。
 import { lstatSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { createCatalog, type Material } from "../../search/catalog.ts";
 import { createLocalApp, errorStatus, sendShell } from "./app.ts";
@@ -9,11 +9,13 @@ import { openInOs, type LocalServer } from "./listen.ts";
 type NewInput = { file: string; title: string; kind: "slides" | "canvas"; create: { cover?: string } };
 export type LiveCandidate = ((Material & { create?: never }) | NewInput) & { snippet?: string; page?: number; incompatible?: string[] };
 /** 選択画面が最初に読む JSON（#kumu-boot） */
-export type PickData = { pick: { dir: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string })[] } };
+export type PickData = { pick: { dir: string; query: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string })[] } };
 
 /** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。 */
 export function liveInputs(dir: string, query = "", catalog = createCatalog()): LiveCandidate[] {
-  const root = realpathSync.native(dir), { listMaterials, matches } = catalog.searchMaterials(root, query);
+  const root = realpathSync.native(dir);
+  if (!query) return catalog.listFolder(root).map((m) => ({ ...m, file: basename(m.file) }));
+  const { listMaterials, matches } = catalog.searchMaterials(root, query);
   const first = new Map<string, { snippet: string; page?: number }>();
   for (const hit of matches) {
     for (const { file, page } of hit.uses) {
@@ -24,7 +26,7 @@ export function liveInputs(dir: string, query = "", catalog = createCatalog()): 
     }
   }
   const term = query.normalize("NFKC").toLowerCase();
-  return listMaterials((file) => term ? first.has(file) || basename(file).normalize("NFKC").toLowerCase().includes(term) : dirname(file) === root)
+  return listMaterials((file) => first.has(file) || basename(file).normalize("NFKC").toLowerCase().includes(term))
     .map((m) => ({ ...m, file: relative(root, m.file), ...first.get(m.file) }));
 }
 
@@ -74,7 +76,7 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
     return dir;
   }
   const snapshot = (path: string, query = "", dir = directory(path)): PickData["pick"] => {
-    return { dir: path, root: basename(root) || root, folders: folders(dir), platform: process.platform,
+    return { dir: path, query, root: basename(root) || root, folders: folders(dir), platform: process.platform,
       candidates: candidates(dir, query).map((item) => ({ ...item, id: JSON.stringify([item.kind, join(path, item.file), item.create]) })) };
   };
   app.get("/search", (c) => c.json(snapshot(c.req.query("dir") ?? "", c.req.query("q")?.trim())));

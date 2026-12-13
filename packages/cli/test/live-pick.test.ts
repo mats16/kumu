@@ -456,6 +456,22 @@ test("live の起点は環境変数より引数を優先する", async () => {
   }
 }, 30_000);
 
+test("索引が壊れても一覧に戻り、既存の原稿を開いて新規作成できる", async () => {
+  const dir = folder({ "canvas.json": validCanvas }), home = japaneseHome(dir);
+  const index = join(home, "search-index.sqlite");
+  writeFileSync(index, "invalid index");
+  const { url, stop } = await start(["live", "--no-open", "--port", "0"], { cwd: dir, home });
+  try {
+    expect((await fetch(url)).status).toBe(200);
+    expect((await fetch(url + "search?q=canvas")).status).toBe(400);
+    const { candidates } = await (await fetch(url + "search?q=%20")).json() as PickData["pick"];
+    expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas" });
+    expect(await (await pick(url, candidates[1]!.id)).json()).toEqual({ path: "/slides" });
+    expect(existsSync(join(dir, "deck.json"))).toBe(true);
+    expect(readFileSync(index, "utf8")).toBe("invalid index");
+  } finally { await stop(); }
+}, 30000);
+
 test("選択画面は --root-dir 以下の本文から該当ページを探し、編集後の再検索に反映する", async () => {
   const dir = folder({ "outside.json": deck });
   const sub = mkdtempSync(join(dir, "sub-"));
@@ -464,11 +480,14 @@ test("選択画面は --root-dir 以下の本文から該当ページを探し�
   writeFileSync(join(dir, "a.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "冒頭" }));
   const edit = (title: string) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title }));
   edit("顧客の検索");
-  const { url, stop } = await startLive(dir, "--root-dir", sub);
+  const home = japaneseHome(dir), index = join(home, "search-index.sqlite");
+  const { url, stop } = await start(["live", "--no-open", "--port", "0", "--root-dir", sub], { cwd: dir, home });
   try {
     const find = async () => (await (await fetch(url + "search?" + new URLSearchParams({ q: "顧客" }))).json()).candidates.filter((c: LiveCandidate) => !c.create);
     expect((await pickPage(url)).candidates).toHaveLength(3);
+    expect(existsSync(index)).toBe(false);
     expect(await find()).toMatchObject([{ file: "deck.json", page: 2, snippet: "顧客の検索" }]);
+    expect(existsSync(index)).toBe(true);
     edit("修正後");
     expect(await find()).toEqual([]);
   } finally { await stop(); }
@@ -483,17 +502,22 @@ test.skipIf(!existsSync(CHROME))("選択画面の検索結果から該当スラ�
   const server = await start(["live", "--no-open", "--port", "0", "--root-dir", dir], { home: japaneseHome(dir) });
   const chrome = await openChrome(join(dir, ".profile"));
   try {
-    const findPage = async () => {
+    const findPage = async (edit = false) => {
       await chrome.open(server.url);
       await chrome.until('!!document.querySelector(".pick-search input")', "検索欄が出ない");
       await chrome.click(".pick-search input");
       await chrome.send("Input.insertText", { text: "部門別" });
       await chrome.until('document.querySelector(".pick-snippet")?.textContent.includes("部門別の売上")', "該当ページが出ない");
       expect(await chrome.evaluate('document.querySelectorAll(".pick-list .pick-card").length')).toBe(1);
-      await chrome.click(".pick-list .pick-slides");
+      if (edit) {
+        await chrome.evaluate(`const input = document.querySelector(".pick-search input");
+          input.value = "表紙";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          new Promise(resolve => requestAnimationFrame(() => { document.querySelector(".pick-list .pick-slides").click(); resolve(true); }))`);
+      } else await chrome.click(".pick-list .pick-slides");
       await chrome.until('location.hash === "#p2" && document.querySelector(".live-stage svg")?.textContent.includes("部門別")', "該当スライドが開かない");
     };
-    await findPage();
+    await findPage(true);
     const proposal = await fetch(server.url + "api/slides/proposals", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ target: "a.json", variants: [{ id: "cover", label: "別案", value: { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙の別案" } }] }),
@@ -552,6 +576,7 @@ test.skipIf(!existsSync(CHROME))("検索の応答が後から届いても選択�
     await chrome.until('!!window.finishSearch', "検索が始まらない");
     await chrome.click(".pick-list .pick-slides");
     await chrome.until('!!document.querySelector(".pick-error")', "選択失敗が出ない");
+    expect(await chrome.evaluate('document.querySelector(".pick-search input").value')).toBe("");
     await chrome.evaluate('window.finishSearch(); new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
     expect(await chrome.evaluate('!!document.querySelector(".pick-error")')).toBe(true);
   } finally { await chrome.close(); await server.stop(); }

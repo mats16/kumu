@@ -35,6 +35,22 @@ export function slideLinks(v: unknown): DeckLinks | PageLinks | undefined {
     return { type: "page", base: v.type === "spotlight" ? string(v.base) : undefined };
 }
 
+type JsonMetadata = Exclude<Metadata, { type: "ledger" | "markdown" }>;
+
+export function jsonMetadata(v: unknown): JsonMetadata | undefined {
+  if (!isDict(v)) return;
+  const title = string(v.title) || string(v.name);
+  const links = slideLinks(v);
+  if (links) {
+    return links.type === "deck" ? { kind: "slides", title, ...links }
+      : { kind: "slides", title, ...links, factIds: strings(v.factIds) };
+  } else if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
+    return { kind: "canvas", type: "canvas", title, nodeCount: Array.isArray(v.nodes) ? v.nodes.length : 0 };
+  } else if (v.apiVersion === "docs/v1" && v.kind === "document") {
+    return { kind: "docs", type: "document", title, subtitle: string(v.subtitle), body: strings(v.body), refs: string(v.refs) || undefined };
+  }
+}
+
 export function jsonSource(v: unknown, file: string): Extracted | undefined {
   if (!isDict(v)) return;
   if (isRefsFile(v)) {
@@ -46,17 +62,8 @@ export function jsonSource(v: unknown, file: string): Extracted | undefined {
       })),
     ] };
   }
-  const title = string(v.title) || string(v.name);
-  let meta: Metadata;
-  const links = slideLinks(v);
-  if (links) {
-    meta = links.type === "deck" ? { kind: "slides", title, ...links }
-      : { kind: "slides", title, ...links, factIds: strings(v.factIds) };
-  } else if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
-    meta = { kind: "canvas", type: "canvas", title, nodeCount: Array.isArray(v.nodes) ? v.nodes.length : 0 };
-  } else if (v.apiVersion === "docs/v1" && v.kind === "document") {
-    meta = { kind: "docs", type: "document", title, subtitle: string(v.subtitle), body: strings(v.body), refs: string(v.refs) || undefined };
-  } else return;
+  const meta = jsonMetadata(v);
+  if (!meta) return;
   const fields = jsonFields(v, v.kind === "element" ? "element" : meta.type);
   return { meta, entries: [{ fields }] };
 }

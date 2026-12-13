@@ -10,6 +10,7 @@ This document records how we handle license notices, LGPL relinking and MPL sour
 | `webp-1.5.0.txt` | Source notices for libwebp and the Emscripten 2.0.34 runtime (musl, libc++, libc++abi, compiler-rt) | `gen_notices.ts` |
 | `gcc-13.1.0-ubuntu.txt` | Ubuntu GCC package copyright from Bun's GNU/Linux sysroot, identical on both CPUs | See GCC runtime below |
 | `bun-1.4.5.txt` | Bun LICENSE.md, components missing from its table, source copyright and license texts | `gen_notices.ts` |
+| `claude-agent-sdk-0.3.339.txt` | `LicenseRef-Anthropic-Claude-Agent-SDK` for the SDK JavaScript. The package’s `LICENSE.md` supplies its own notice. The supplement covers Zod, MCP SDK, Ajv, OpenTelemetry API and related code embedded in `sdk.mjs`. | npm package notices. The SDK embeds `@opentelemetry/api` 1.9.0, independently of the workspace version. |
 | `budoux-0.9.3.txt` | LICENSE missing from npm | Added manually |
 | `saxes-6.0.0.txt` | LICENSE missing from npm | Upstream v6.0.0 tag |
 | `resvg-wasm-2.6.2.Cargo.lock` | Reconstructed dependency versions for resvg-js v2.6.2 | See resvg-wasm below |

@@ -50,6 +50,10 @@ test("npm の式に Bun は入らず、バイナリの式は target ごとに Bu
   // 式は表示の先頭に書き、補いのファイルの式の行は本文に残さない
   const text = readFileSync(join(d, "bin.md"), "utf8");
   for (const author of ["Devon Govett", "Stephen Gregoratto", "shulaoda", "Evan Wallace", "James Long", "Jacob Sandlund"]) expect(text).toContain(author);
+  expect(text).toMatch(/^## @anthropic-ai\/claude-agent-sdk@.*Apache-2\.0/m);
+  const sdk = text.split("## Components embedded in the Claude Agent SDK")[1]?.split("\n## ")[0];
+  for (const notice of ["Colin McDonnell", "2024 Anthropic, PBC", "Evgeny Poberezkin", "Stefan Terdell", "The Fastify team",
+    "@opentelemetry/api 1.9.0", "Copyright The OpenTelemetry Authors"]) expect(sdk).toContain(notice);
   expect(text).toContain("GCC RUNTIME LIBRARY EXCEPTION");
   expect(text).toContain("Version 3.1, 31 March 2009");
   expect(text).toContain(readFileSync(join(import.meta.dir, "licenses/gcc-13.1.0-ubuntu.txt"), "utf8").trim());

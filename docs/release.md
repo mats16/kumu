@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Breaking (live).** The standalone executable, wheel and npm package include the Claude Agent SDK JavaScript. Model selection and chat use the user’s `claude` on `PATH`. This fixes missing SDK imports in standalone builds. npm users now need a separate Claude Code installation for chat.
+
 - CLI help and developer documentation are in English. `kumu live` supports English and Japanese. The `ui` section of `$KUMU_HOME/config.json` stores `language`, `model` and `reasoning_effort` across ports and browsers. Without a language setting, live follows the browser's preferred language, falling back to English. This leaves document language, page hashes and Drive markers unchanged.
 - **Breaking (live).** Without a file, `kumu live` keeps the picker at `/` and uses `/slides`, `/canvas` and `/docs` for previews. Event and feedback APIs are format-specific. External agents must give `live-poll` a URL including the format.
 - The light slide editor supports collapsible sidebars and grid view. Chat can edit and undo multiple pages together. Each submission includes all page sources and the displayed page number.
@@ -112,7 +114,7 @@ Use `mats16/kumu` for links, npm repository metadata and Trusted Publisher regis
 
 | File | Contents |
 |---|---|
-| `kumu-darwin-arm64`, `kumu-linux-x64`, `kumu-linux-arm64` | Standalone `bun build --compile` executables, about 94 MB on darwin-arm64, requiring neither Node nor Bun |
+| `kumu-darwin-arm64`, `kumu-linux-x64`, `kumu-linux-arm64` | Standalone `bun build --compile` executables, about 98 MiB on darwin-arm64, requiring neither Node nor Bun |
 | `kumu-<version>-py3-none-<tag>.whl` (three) | One platform binary per wheel. PEP 440 maps `0.1.0-rc.1` to `0.1.0rc1`. With `PYPI_PUBLISH` enabled, prereleases go to TestPyPI and stable releases to PyPI. |
 | `mats16-kumu-<version>.tgz` | npm tarball from `npm pack` on `dist/npm` |
 | `slides-v1.schema.json` | JSON Schema from `kumu schema` |
@@ -121,7 +123,7 @@ Use `mats16/kumu` for links, npm repository metadata and Trusted Publisher regis
 | `THIRD_PARTY_LICENSES.md` | Dependency and Bun notices, target SPDX expressions and LGPL rebuild instructions. Wheels include this file. npm excludes Bun. See [licenses](licenses.md). |
 | `bun-runtime-<target>.txt` | Embedded Bun `--revision` and SHA-256 |
 
-npm declares the Claude Agent SDK in `optionalDependencies`. SDK and platform executables load on model lookup or chat submission and are excluded from bundles. JavaScript includes private `@kumu/core`, pptxgenjs, resvg, jSquash, BudouX and built-in themes. Wasm and a blank pptx ship alongside it. `THIRD_PARTY_LICENSES.md` covers bundled dependencies. Entry points include `@mats16/kumu` (Node), `/compile`, `/viewer`, `/canvas` and CLI `kumu`, with type declarations. `tools/build_npm.ts` copies version, description and repository from `packages/cli/package.json` and uses the scoped npm name.
+The CLI bundles the Claude Agent SDK JavaScript and loads it on model lookup or chat submission. The platform-specific Claude Code executables are excluded from all distributions. JavaScript includes private `@kumu/core`, pptxgenjs, resvg, jSquash, BudouX and built-in themes. Wasm and a blank pptx ship alongside it. `THIRD_PARTY_LICENSES.md` covers bundled dependencies. Entry points include `@mats16/kumu` (Node), `/compile`, `/viewer`, `/canvas` and CLI `kumu`, with type declarations. `tools/build_npm.ts` copies version, description and repository from `packages/cli/package.json` and uses the scoped npm name.
 
 Add Windows builds when there is demand.
 
@@ -138,7 +140,7 @@ sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl
 uvx twine check --strict dist/kumu-*.whl  # Fetching twine needs network access.
 ```
 
-Package smoke tests support offline npm installation without the Claude Agent SDK. They isolate `KUMU_HOME` under the repository's `tmp/kumu-home`, use `cache/fonts` and fetch missing fonts from Google Fonts.
+Package smoke tests install the npm tarball offline without fetching additional dependencies. They isolate `KUMU_HOME` under the repository's `tmp/kumu-home`, use `cache/fonts` and fetch missing fonts from Google Fonts.
 
 ## Release procedure
 

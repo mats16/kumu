@@ -1,11 +1,11 @@
 // 公開する tarball（dist/npm を npm pack したもの）を空のフォルダに入れ、Node のライブラリ・npx・bunx の CLI を通す。
-// node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。任意の Claude Agent SDK がなくてもレジストリに繋がずに入る。
+// node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。SDK を含む tarball だけでレジストリに繋がずに入る。
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.KUMU_HOME = join(root, "tmp/kumu-home");
@@ -29,8 +29,12 @@ try {
   run("npm", ["install", tgz, "--offline", "--no-audit", "--no-fund", "--ignore-scripts"]);
   const notices = readFileSync(join(d, "node_modules/@mats16/kumu/THIRD_PARTY_LICENSES.md"), "utf8");
   for (const want of ["Copyright (c) 2010, Google Inc.", "Mozilla Public License Version 2.0", "Copyright 2021 Google LLC", "Copyright (c) 2013 Julian Gruber", "tiny-skia 0.10.0", "musl as a whole is licensed"]) assert.ok(notices.includes(want), `${want} が許諾の表示にない`);
-  const { license, optionalDependencies } = JSON.parse(readFileSync(join(d, "node_modules/@mats16/kumu/package.json"), "utf8"));
-  assert.ok(optionalDependencies["@anthropic-ai/claude-agent-sdk"]);
+  const { license, dependencies, optionalDependencies } = JSON.parse(readFileSync(join(d, "node_modules/@mats16/kumu/package.json"), "utf8"));
+  assert.ok(!dependencies?.["@anthropic-ai/claude-agent-sdk"] && !optionalDependencies?.["@anthropic-ai/claude-agent-sdk"]);
+  const sdk = files.find((f) => /^sdk-.*\.js$/.test(f));
+  assert.ok(sdk, "Claude Agent SDK が tarball にない");
+  assert.equal(typeof (await import(pathToFileURL(join(d, "node_modules/@mats16/kumu", sdk)))).query, "function");
+  assert.ok(license.includes("LicenseRef-Anthropic-Claude-Agent-SDK") && notices.includes("© Anthropic PBC") && notices.includes("Colin McDonnell"));
   assert.ok(license.startsWith("MIT AND ") && notices.includes(`SPDX-License-Expression: ${license}\n`), "package.json の license が許諾の表示の式と違う");
 
   // ライブラリ（Node の入口、ブラウザの入口、型）
@@ -38,7 +42,7 @@ try {
 import assert from "node:assert/strict";
 import * as api from "@mats16/kumu";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { compileDeck, defineComposer } from "@mats16/kumu/compile";
 import { createRenderer, renderCanvasToSvg, mountCanvasViewer } from "@mats16/kumu/viewer";
 import { compileCanvas } from "@mats16/kumu/canvas";

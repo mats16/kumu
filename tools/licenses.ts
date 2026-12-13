@@ -74,7 +74,7 @@ export function writeLicenses(output: string, binary = false): Map<string, strin
       .filter((f) => f.isFile() && /^(licen[cs]e|copying|notice)([._-]|$)/i.test(f.name) && !f.parentPath.split(/[\\/]/).slice(at.split(/[\\/]/).length).includes("node_modules"))
       .map((f) => join(f.parentPath, f.name)).sort();
     const file = join(root, "tools/licenses", `${name.split("/").pop()}-${p.version}.txt`);
-    if (["@resvg/resvg-wasm", "@jsquash/webp"].includes(name) && !existsSync(file)) throw new Error(`${name}@${p.version} の組み込みコードの許諾を tools/licenses に補う必要がある（gen_notices.ts の固定情報を更新する）`);
+    if (["@resvg/resvg-wasm", "@jsquash/webp", "@anthropic-ai/claude-agent-sdk"].includes(name) && !existsSync(file)) throw new Error(`${name}@${p.version} の組み込みコードの許諾を tools/licenses に補う必要がある（docs/licenses.md を参照）`);
     const supplement = existsSync(file) ? supplementOf(file) : undefined;
     const texts = files.map((f) => readFileSync(f, "utf8"));
     // 見出しのない補い（npm に入っていない LICENSE）は本文として扱い、gen_notices.ts の補いは書いたまま後ろに付ける

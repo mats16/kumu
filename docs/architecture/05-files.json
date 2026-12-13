@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "ファイル",
- "title": "deck.json はページのファイルを順に並べるだけ",
- "lead": "1 ページを 1 ファイルに書き、pages の順がページの順になる",
+ "kicker": "Files",
+ "title": "The pages array sets the order of the deck",
+ "lead": "Write each page in a separate file and list the files in deck.json.",
  "body": [
   {
    "type": "row",
@@ -59,7 +59,7 @@
       {
        "type": "tag",
        "id": "p4",
-       "text": "appendix/deck.json<br>デッキも入れ子にできる",
+       "text": "appendix/deck.json<br>Nested deck",
        "x": 2.9,
        "y": 2.45,
        "w": 3.2,
@@ -92,13 +92,13 @@
      "type": "code",
      "title": "deck.json",
      "fontSize": 11,
-     "code": "{\"apiVersion\": \"slides/v1\", \"kind\": \"deck\",\n \"name\": \"データ基盤の見直し\",\n \"theme\": \"navy\",\n \"pages\": [\n  \"01-cover.json\",\n  \"02-flow.json\",\n  \"03-plan.json\",\n  \"appendix/deck.json\"]}"
+     "code": "{\"apiVersion\": \"slides/v1\", \"kind\": \"deck\",\n \"name\": \"Data platform review\",\n \"theme\": \"navy\",\n \"pages\": [\n  \"01-cover.json\",\n  \"02-flow.json\",\n  \"03-plan.json\",\n  \"appendix/deck.json\"]}"
     }
    ]
   }
  ],
  "takeaway": {
-  "text": "ページを足す・入れ替えるのは pages の 1 行",
-  "subtitle": "直したページだけが、Google でも組み直される"
+  "text": "Add or move a line in pages to change the order.",
+  "subtitle": "Google Slides only rebuilds changed pages."
  }
 }

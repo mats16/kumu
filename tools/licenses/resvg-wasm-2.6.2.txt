@@ -379,382 +379,382 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
 
-## wasm に入っている Rust のクレート
+## Rust crates in the WebAssembly module
 
-index_bg.wasm は resvg-js v2.6.2 を 1.76.0-nightly（d86d65bbc、2023-12-10）で wasm32-unknown-unknown に組んだもの。タグには Cargo.lock がないので、
-2024-03-26T13:32:20Z より前に出た版で依存を解いた lock（https://github.com/mats16/kumu/blob/main/tools/licenses/resvg-wasm-2.6.2.Cargo.lock）から、
-`cargo tree -p resvg-js --target wasm32-unknown-unknown -e normal,no-proc-macro` のクレートを並べた。wasm に残るクレートのパスと版は、すべてこの lock と合う。
-MPL-2.0 の部分（resvg-js、resvg 0.34.1、usvg 0.34.1、usvg-parser 0.34.0、usvg-text-layout 0.34.0、usvg-tree 0.34.0）は手を加えずに使っている。ソースは https://github.com/zimond/resvg/tree/3495d8705b302d6d266748516973606ca9657906・https://github.com/yisibl/woff2-rs/tree/88cce4cd07da2c3f35839068c6f73672700cfc8b と https://github.com/yisibl/resvg-js/tree/v2.6.2、写しは https://github.com/mats16/kumu/releases/tag/sources-bun-v1.4.5-resvg-v2.6.2 にある。
+index_bg.wasm was built from resvg-js v2.6.2 for wasm32-unknown-unknown using Rust 1.76.0-nightly (d86d65bbc, 2023-12-10).
+The tag has no Cargo.lock. We resolved dependencies released before 2024-03-26T13:32:20Z in this lockfile (https://github.com/mats16/kumu/blob/main/tools/licenses/resvg-wasm-2.6.2.Cargo.lock).
+The list comes from `cargo tree -p resvg-js --target wasm32-unknown-unknown -e normal,no-proc-macro`. All crate paths and versions found in the module match this lockfile.
+We use the MPL-2.0 components (resvg-js, resvg 0.34.1, usvg 0.34.1, usvg-parser 0.34.0, usvg-text-layout 0.34.0, usvg-tree 0.34.0) unchanged. Sources are available at https://github.com/zimond/resvg/tree/3495d8705b302d6d266748516973606ca9657906, https://github.com/yisibl/woff2-rs/tree/88cce4cd07da2c3f35839068c6f73672700cfc8b and https://github.com/yisibl/resvg-js/tree/v2.6.2. An archive is available at https://github.com/mats16/kumu/releases/tag/sources-bun-v1.4.5-resvg-v2.6.2.
 
-### adler 1.0.2（0BSD OR MIT OR Apache-2.0）
+### adler 1.0.2 (0BSD OR MIT OR Apache-2.0)
 
-許諾の原文: [R1] [R2] [R3] [R4]
+License texts: [R1] [R2] [R3] [R4]
 
-### adler32 1.2.0（Zlib）
+### adler32 1.2.0 (Zlib)
 
-許諾の原文: [R5] [R6]
+License texts: [R5] [R6]
 
-### aho-corasick 1.1.3（Unlicense OR MIT）
+### aho-corasick 1.1.3 (Unlicense OR MIT)
 
-許諾の原文: [R7] [R8] [R9] [R10]
+License texts: [R7] [R8] [R9] [R10]
 
-### alloc-no-stdlib 2.0.4（BSD-3-Clause）、alloc-stdlib 0.2.2（BSD-3-Clause）（crate に許諾のファイルがないため https://github.com/dropbox/rust-alloc-no-stdlib の master から取った）
+### alloc-no-stdlib 2.0.4 (BSD-3-Clause), alloc-stdlib 0.2.2 (BSD-3-Clause) (crate has no license file, retrieved from https://github.com/dropbox/rust-alloc-no-stdlib on master)
 
-許諾の原文: [R11]
+License texts: [R11]
 
-### anstream 0.6.13（MIT OR Apache-2.0）
+### anstream 0.6.13 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R13] [R14] [R15]
+License texts: [R12] [R13] [R14] [R15]
 
-### anstyle 1.0.6（MIT OR Apache-2.0）
+### anstyle 1.0.6 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R14] [R16] [R17]
+License texts: [R12] [R14] [R16] [R17]
 
-### anstyle-parse 0.2.3（MIT OR Apache-2.0）
+### anstyle-parse 0.2.3 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R14] [R18] [R19]
+License texts: [R12] [R14] [R18] [R19]
 
-### anstyle-query 1.0.2（MIT OR Apache-2.0）
+### anstyle-query 1.0.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R13] [R14] [R20]
+License texts: [R12] [R13] [R14] [R20]
 
-### arrayref 0.3.7（BSD-2-Clause）
+### arrayref 0.3.7 (BSD-2-Clause)
 
-許諾の原文: [R21]
+License texts: [R21]
 
-### arrayvec 0.5.2（MIT OR Apache-2.0）
+### arrayvec 0.5.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R23] [R24] [R25] [R26]
+License texts: [R22] [R23] [R24] [R25] [R26]
 
-### arrayvec 0.7.4（MIT OR Apache-2.0）
+### arrayvec 0.7.4 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R24] [R25] [R26] [R27]
+License texts: [R22] [R24] [R25] [R26] [R27]
 
-### base64 0.21.7（MIT OR Apache-2.0）
+### base64 0.21.7 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R22] [R28] [R29]
+License texts: [R14] [R22] [R28] [R29]
 
-### bitflags 1.3.2（MIT OR Apache-2.0）
+### bitflags 1.3.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R30] [R31]
+License texts: [R22] [R30] [R31]
 
-### bitvec 1.0.1（MIT）、wyz 0.5.1（MIT）
+### bitvec 1.0.1 (MIT), wyz 0.5.1 (MIT)
 
-許諾の原文: [R32]
+License texts: [R32]
 
-### brotli 3.5.0（BSD-3-Clause OR MIT）
+### brotli 3.5.0 (BSD-3-Clause OR MIT)
 
-許諾の原文: [R11] [R33]
+License texts: [R11] [R33]
 
-### brotli-decompressor 2.5.1（BSD-3-Clause OR MIT）
+### brotli-decompressor 2.5.1 (BSD-3-Clause OR MIT)
 
-許諾の原文: [R11] [R34]
+License texts: [R11] [R34]
 
-### bytemuck 1.15.0（Zlib OR Apache-2.0 OR MIT）
+### bytemuck 1.15.0 (Zlib OR Apache-2.0 OR MIT)
 
-許諾の原文: [R35] [R36] [R37]
+License texts: [R35] [R36] [R37]
 
-### bytes 1.6.0（MIT）
+### bytes 1.6.0 (MIT)
 
-許諾の原文: [R14] [R38] [R39]
+License texts: [R14] [R38] [R39]
 
-### cfg-if 1.0.0（MIT OR Apache-2.0）
+### cfg-if 1.0.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R24] [R40] [R41]
+License texts: [R22] [R24] [R40] [R41]
 
-### color_quant 1.1.0（MIT）
+### color_quant 1.1.0 (MIT)
 
-許諾の原文: [R42] [R43]
+License texts: [R42] [R43]
 
-### colorchoice 1.0.0（MIT OR Apache-2.0）
+### colorchoice 1.0.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R13] [R14] [R44]
+License texts: [R12] [R13] [R14] [R44]
 
-### crc32fast 1.4.0（MIT OR Apache-2.0）
+### crc32fast 1.4.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R14] [R45] [R46]
+License texts: [R12] [R14] [R45] [R46]
 
-### data-url 0.2.0（MIT OR Apache-2.0）
+### data-url 0.2.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R47]
+License texts: [R22] [R47]
 
-### deflate 1.0.0（MIT OR Apache-2.0）
+### deflate 1.0.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R24] [R48] [R49] [R50] [R51]
+License texts: [R22] [R24] [R48] [R49] [R50] [R51]
 
-### env_filter 0.1.0（MIT OR Apache-2.0）
+### env_filter 0.1.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R13]
+License texts: [R12] [R13]
 
-### env_logger 0.11.3（MIT OR Apache-2.0）
+### env_logger 0.11.3 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R13] [R52] [R53]
+License texts: [R12] [R13] [R52] [R53]
 
-### flate2 1.0.28（MIT OR Apache-2.0）
+### flate2 1.0.28 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R24] [R40] [R54] [R55]
+License texts: [R22] [R24] [R40] [R54] [R55]
 
-### float-cmp 0.9.0（MIT）
+### float-cmp 0.9.0 (MIT)
 
-許諾の原文: [R56] [R57]
+License texts: [R56] [R57]
 
-### fontdb 0.14.1（MIT）
+### fontdb 0.14.1 (MIT)
 
-許諾の原文: [R14] [R58] [R59]
+License texts: [R14] [R58] [R59]
 
-### four-cc 0.3.0（MIT OR Apache-2.0）
+### four-cc 0.3.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R60]
+License texts: [R22] [R60]
 
-### funty 2.0.0（MIT）
+### funty 2.0.0 (MIT)
 
-許諾の原文: [R61]
+License texts: [R61]
 
-### futures 0.3.30（MIT OR Apache-2.0）、futures-core 0.3.30（MIT OR Apache-2.0）、futures-executor 0.3.30（MIT OR Apache-2.0）、futures-io 0.3.30（MIT OR Apache-2.0）、futures-sink 0.3.30（MIT OR Apache-2.0）、futures-task 0.3.30（MIT OR Apache-2.0）、futures-util 0.3.30（MIT OR Apache-2.0）
+### futures 0.3.30 (MIT OR Apache-2.0), futures-core 0.3.30 (MIT OR Apache-2.0), futures-executor 0.3.30 (MIT OR Apache-2.0), futures-io 0.3.30 (MIT OR Apache-2.0), futures-sink 0.3.30 (MIT OR Apache-2.0), futures-task 0.3.30 (MIT OR Apache-2.0), futures-util 0.3.30 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R62] [R63] [R64]
+License texts: [R14] [R62] [R63] [R64]
 
-### futures-channel 0.3.30（MIT OR Apache-2.0）
+### futures-channel 0.3.30 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R62] [R63] [R64] [R65]
+License texts: [R14] [R62] [R63] [R64] [R65]
 
-### gif 0.12.0（MIT OR Apache-2.0）
+### gif 0.12.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R66]
+License texts: [R22] [R66]
 
-### humantime 2.1.0（MIT OR Apache-2.0）
+### humantime 2.1.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R12] [R67]
+License texts: [R12] [R67]
 
-### imagesize 0.12.0（MIT）
+### imagesize 0.12.0 (MIT)
 
-許諾の原文: [R68]
+License texts: [R68]
 
-### itoa 1.0.11（MIT OR Apache-2.0）、serde 1.0.197（MIT OR Apache-2.0）、thiserror 1.0.58（MIT OR Apache-2.0）
+### itoa 1.0.11 (MIT OR Apache-2.0), serde 1.0.197 (MIT OR Apache-2.0), thiserror 1.0.58 (MIT OR Apache-2.0)
 
-許諾の原文: [R3] [R69] [R70]
+License texts: [R3] [R69] [R70]
 
-### jpeg-decoder 0.3.1（MIT OR Apache-2.0）
+### jpeg-decoder 0.3.1 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R71]
+License texts: [R22] [R71]
 
-### js-sys 0.3.69（MIT OR Apache-2.0）
+### js-sys 0.3.69 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R40]
+License texts: [R22] [R40]
 
-### kurbo 0.9.5（MIT OR Apache-2.0）
+### kurbo 0.9.5 (MIT OR Apache-2.0)
 
-許諾の原文: [R72] [R73] [R74] [R75] [R76] [R77] [R78] [R79] [R80]
+License texts: [R72] [R73] [R74] [R75] [R76] [R77] [R78] [R79] [R80]
 
-### kurbo 0.10.4（MIT OR Apache-2.0）
+### kurbo 0.10.4 (MIT OR Apache-2.0)
 
-許諾の原文: [R81] [R82] [R83] [R84] [R85] [R86] [R87] [R88] [R89] [R90]
+License texts: [R81] [R82] [R83] [R84] [R85] [R86] [R87] [R88] [R89] [R90]
 
-### log 0.4.21（MIT OR Apache-2.0）
+### log 0.4.21 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R30] [R91] [R92]
+License texts: [R22] [R30] [R91] [R92]
 
-### memchr 2.7.1（Unlicense OR MIT）
+### memchr 2.7.1 (Unlicense OR MIT)
 
-許諾の原文: [R7] [R8] [R9] [R93]
+License texts: [R7] [R8] [R9] [R93]
 
-### miniz_oxide 0.5.4（MIT OR Zlib OR Apache-2.0）、miniz_oxide 0.7.2（MIT OR Zlib OR Apache-2.0）
+### miniz_oxide 0.5.4 (MIT OR Zlib OR Apache-2.0), miniz_oxide 0.7.2 (MIT OR Zlib OR Apache-2.0)
 
-許諾の原文: [R94] [R95] [R96]
+License texts: [R94] [R95] [R96]
 
-### pathfinder_color 0.5.0（MIT OR Apache-2.0）（crate に許諾のファイルがないため https://github.com/servo/pathfinder の main から取った）
+### pathfinder_color 0.5.0 (MIT OR Apache-2.0) (crate has no license file, retrieved from https://github.com/servo/pathfinder on main)
 
-許諾の原文: [R22] [R97] [R98]
+License texts: [R22] [R97] [R98]
 
-### pathfinder_content 0.5.0（MIT OR Apache-2.0）（crate に許諾のファイルがないため https://github.com/servo/pathfinder の main から取った）
+### pathfinder_content 0.5.0 (MIT OR Apache-2.0) (crate has no license file, retrieved from https://github.com/servo/pathfinder on main)
 
-許諾の原文: [R22] [R97] [R99] [R100] [R101] [R102] [R103] [R104] [R105] [R106] [R107] [R108] [R109] [R110] [R111] [R112] [R113] [R114]
+License texts: [R22] [R97] [R99] [R100] [R101] [R102] [R103] [R104] [R105] [R106] [R107] [R108] [R109] [R110] [R111] [R112] [R113] [R114]
 
-### pathfinder_geometry 0.5.1（MIT OR Apache-2.0）（crate に許諾のファイルがないため https://github.com/servo/pathfinder の main から取った）
+### pathfinder_geometry 0.5.1 (MIT OR Apache-2.0) (crate has no license file, retrieved from https://github.com/servo/pathfinder on main)
 
-許諾の原文: [R22] [R97] [R115] [R116] [R117] [R118] [R119] [R120] [R121] [R122] [R123]
+License texts: [R22] [R97] [R115] [R116] [R117] [R118] [R119] [R120] [R121] [R122] [R123]
 
-### pathfinder_simd 0.5.2（MIT OR Apache-2.0）（crate に許諾のファイルがないため https://github.com/servo/pathfinder の main から取った）
+### pathfinder_simd 0.5.2 (MIT OR Apache-2.0) (crate has no license file, retrieved from https://github.com/servo/pathfinder on main)
 
-許諾の原文: [R22] [R97] [R124] [R125] [R126] [R127] [R128] [R129] [R130] [R131] [R132] [R133] [R134] [R135] [R136]
+License texts: [R22] [R97] [R124] [R125] [R126] [R127] [R128] [R129] [R130] [R131] [R132] [R133] [R134] [R135] [R136]
 
-### pico-args 0.5.0（MIT）
+### pico-args 0.5.0 (MIT)
 
-許諾の原文: [R14] [R137] [R138]
+License texts: [R14] [R137] [R138]
 
-### pin-project-lite 0.2.6（Apache-2.0 OR MIT）
+### pin-project-lite 0.2.6 (Apache-2.0 OR MIT)
 
-許諾の原文: [R3] [R14] [R64] [R95]
+License texts: [R3] [R14] [R64] [R95]
 
-### pin-utils 0.1.1（MIT OR Apache-2.0）
+### pin-utils 0.1.1 (MIT OR Apache-2.0)
 
-許諾の原文: [R24] [R139] [R140] [R141]
+License texts: [R24] [R139] [R140] [R141]
 
-### png 0.17.5（MIT OR Apache-2.0）
+### png 0.17.5 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R22] [R142] [R143]
+License texts: [R14] [R22] [R142] [R143]
 
-### radium 0.7.0（MIT）
+### radium 0.7.0 (MIT)
 
-許諾の原文: [R144]
+License texts: [R144]
 
-### rctree 0.5.0（MIT）
+### rctree 0.5.0 (MIT)
 
-許諾の原文: [R145] [R146]
+License texts: [R145] [R146]
 
-### regex 1.10.4（MIT OR Apache-2.0）
+### regex 1.10.4 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R30] [R146] [R147]
+License texts: [R22] [R30] [R146] [R147]
 
-### regex-automata 0.4.6（MIT OR Apache-2.0）
+### regex-automata 0.4.6 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R30]
+License texts: [R22] [R30]
 
-### regex-syntax 0.8.2（MIT OR Apache-2.0）
+### regex-syntax 0.8.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R30] [R148] [R149] [R150] [R151] [R152] [R153] [R154] [R155] [R156]
+License texts: [R22] [R30] [R148] [R149] [R150] [R151] [R152] [R153] [R154] [R155] [R156]
 
-### resvg 0.34.1（MPL-2.0）
+### resvg 0.34.1 (MPL-2.0)
 
-許諾の原文: [R14] [R157] [R158] [R159] [R160]
+License texts: [R14] [R157] [R158] [R159] [R160]
 
-### rgb 0.8.37（MIT）
+### rgb 0.8.37 (MIT)
 
-許諾の原文: [R161]
+License texts: [R161]
 
-### roxmltree 0.18.1（MIT OR Apache-2.0）
+### roxmltree 0.18.1 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R22] [R162] [R163] [R164]
+License texts: [R14] [R22] [R162] [R163] [R164]
 
-### rustybuzz 0.7.0（MIT）
+### rustybuzz 0.7.0 (MIT)
 
-許諾の原文: [R14] [R165] [R166] [R167]
+License texts: [R14] [R165] [R166] [R167]
 
-### ryu 1.0.17（Apache-2.0 OR BSL-1.0）
+### ryu 1.0.17 (Apache-2.0 OR BSL-1.0)
 
-許諾の原文: [R69] [R70] [R168] [R169] [R170]
+License texts: [R69] [R70] [R168] [R169] [R170]
 
-### safer-bytes 0.2.0（MIT）（crate にもリポジトリにも原文がないため、Cargo.toml の license = "MIT" から本文を補った）
+### safer-bytes 0.2.0 (MIT) (no text in the crate or repository, supplied from Cargo.toml license = "MIT")
 
-許諾の原文: [R171]
+License texts: [R171]
 
-### serde_json 1.0.115（MIT OR Apache-2.0）
+### serde_json 1.0.115 (MIT OR Apache-2.0)
 
-許諾の原文: [R3] [R69] [R70] [R172]
+License texts: [R3] [R69] [R70] [R172]
 
-### simplecss 0.2.1（MIT OR Apache-2.0）、unicode-vo 0.1.0（MIT OR Apache-2.0）、xmlparser 0.13.6（MIT OR Apache-2.0）
+### simplecss 0.2.1 (MIT OR Apache-2.0), unicode-vo 0.1.0 (MIT OR Apache-2.0), xmlparser 0.13.6 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R146] [R173]
+License texts: [R22] [R146] [R173]
 
-### siphasher 0.3.11（MIT OR Apache-2.0）
+### siphasher 0.3.11 (MIT OR Apache-2.0)
 
-許諾の原文: [R31] [R174] [R175]
+License texts: [R31] [R174] [R175]
 
-### slab 0.4.9（MIT）
+### slab 0.4.9 (MIT)
 
-許諾の原文: [R14] [R176] [R177]
+License texts: [R14] [R176] [R177]
 
-### slotmap 1.0.7（Zlib）
+### slotmap 1.0.7 (Zlib)
 
-許諾の原文: [R24] [R178] [R179]
+License texts: [R24] [R178] [R179]
 
-### smallvec 1.13.2（MIT OR Apache-2.0）
+### smallvec 1.13.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R180] [R181]
+License texts: [R22] [R180] [R181]
 
-### strict-num 0.1.1（MIT）
+### strict-num 0.1.1 (MIT)
 
-許諾の原文: [R14] [R138] [R182]
+License texts: [R14] [R138] [R182]
 
-### svgtypes 0.11.0（MIT OR Apache-2.0）、svgtypes 0.14.0（MIT OR Apache-2.0）
+### svgtypes 0.11.0 (MIT OR Apache-2.0), svgtypes 0.14.0 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R146] [R183]
+License texts: [R22] [R146] [R183]
 
-### tap 1.0.1（MIT）
+### tap 1.0.1 (MIT)
 
-許諾の原文: [R184]
+License texts: [R184]
 
-### tiny-skia 0.10.0（BSD-3-Clause）
+### tiny-skia 0.10.0 (BSD-3-Clause)
 
-許諾の原文: [R14] [R185] [R186] [R187] [R188] [R189] [R190] [R191] [R192] [R193] [R194] [R195]
+License texts: [R14] [R185] [R186] [R187] [R188] [R189] [R190] [R191] [R192] [R193] [R194] [R195]
 
-### tiny-skia-path 0.10.0（BSD-3-Clause）
+### tiny-skia-path 0.10.0 (BSD-3-Clause)
 
-許諾の原文: [R14] [R185] [R187] [R188] [R196] [R197] [R198]
+License texts: [R14] [R185] [R187] [R188] [R196] [R197] [R198]
 
-### tinyvec 1.6.0（Zlib OR Apache-2.0 OR MIT）
+### tinyvec 1.6.0 (Zlib OR Apache-2.0 OR MIT)
 
-許諾の原文: [R37] [R72] [R199]
+License texts: [R37] [R72] [R199]
 
-### tinyvec_macros 0.1.1（MIT OR Apache-2.0 OR Zlib）
+### tinyvec_macros 0.1.1 (MIT OR Apache-2.0 OR Zlib)
 
-許諾の原文: [R200] [R201] [R202]
+License texts: [R200] [R201] [R202]
 
-### ttf-parser 0.18.1（MIT OR Apache-2.0）、ttf-parser 0.19.2（MIT OR Apache-2.0）
+### ttf-parser 0.18.1 (MIT OR Apache-2.0), ttf-parser 0.19.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R146] [R183] [R203] [R204]
+License texts: [R22] [R146] [R183] [R203] [R204]
 
-### unicode-bidi 0.3.15（MIT OR Apache-2.0）
+### unicode-bidi 0.3.15 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R205] [R206] [R207] [R208] [R209]
+License texts: [R22] [R205] [R206] [R207] [R208] [R209]
 
-### unicode-bidi-mirroring 0.1.0（MIT OR Apache-2.0）、unicode-ccc 0.1.2（MIT OR Apache-2.0）
+### unicode-bidi-mirroring 0.1.0 (MIT OR Apache-2.0), unicode-ccc 0.1.2 (MIT OR Apache-2.0)
 
-許諾の原文: [R22] [R146] [R210]
+License texts: [R22] [R146] [R210]
 
-### unicode-general-category 0.6.0（Apache-2.0）
+### unicode-general-category 0.6.0 (Apache-2.0)
 
-許諾の原文: [R12]
+License texts: [R12]
 
-### unicode-script 0.5.6（MIT OR Apache-2.0）
+### unicode-script 0.5.6 (MIT OR Apache-2.0)
 
-許諾の原文: [R211] [R212] [R213] [R214] [R215] [R216]
+License texts: [R211] [R212] [R213] [R214] [R215] [R216]
 
-### usvg 0.34.1（MPL-2.0）
+### usvg 0.34.1 (MPL-2.0)
 
-許諾の原文: [R14] [R157] [R159] [R217]
+License texts: [R14] [R157] [R159] [R217]
 
-### usvg-parser 0.34.0（MPL-2.0）
+### usvg-parser 0.34.0 (MPL-2.0)
 
-許諾の原文: [R14] [R157] [R159] [R218]
+License texts: [R14] [R157] [R159] [R218]
 
-### usvg-text-layout 0.34.0（MPL-2.0）
+### usvg-text-layout 0.34.0 (MPL-2.0)
 
-許諾の原文: [R157] [R159]
+License texts: [R157] [R159]
 
-### usvg-tree 0.34.0（MPL-2.0）
+### usvg-tree 0.34.0 (MPL-2.0)
 
-許諾の原文: [R14] [R157] [R159] [R219]
+License texts: [R14] [R157] [R159] [R219]
 
-### utf8parse 0.2.1（Apache-2.0 OR MIT）
+### utf8parse 0.2.1 (Apache-2.0 OR MIT)
 
-許諾の原文: [R69] [R220]
+License texts: [R69] [R220]
 
-### wasm-bindgen 0.2.92（MIT OR Apache-2.0）
+### wasm-bindgen 0.2.92 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R22] [R40] [R221]
+License texts: [R14] [R22] [R40] [R221]
 
-### weezl 0.1.8（MIT OR Apache-2.0）
+### weezl 0.1.8 (MIT OR Apache-2.0)
 
-許諾の原文: [R14] [R22] [R222] [R223]
+License texts: [R14] [R22] [R222] [R223]
 
-### woff2 0.3.0（Apache-2.0）
+### woff2 0.3.0 (Apache-2.0)
 
-許諾の原文: [R14] [R81] [R224] [R225]
+License texts: [R14] [R81] [R224] [R225]
 
-### xmlwriter 0.1.0（MIT）
+### xmlwriter 0.1.0 (MIT)
 
-許諾の原文: [R146] [R226]
+License texts: [R146] [R226]
 
-## Rust の標準ライブラリ（MIT OR Apache-2.0）
+## Rust standard library (MIT OR Apache-2.0)
 
 ### rust-lang/rust@d86d65bbc1
 
-許諾の原文: [R3] [R69] [R227]
+License texts: [R3] [R69] [R227]
 
-## 許諾の本文
+## License texts
 
-上の [R番号] が指す本文。原文の塊が完全に同じものは 1 度だけ書いた。
+The [R] references above point to these texts. Identical blocks appear once.
 
 ### [R1]
 

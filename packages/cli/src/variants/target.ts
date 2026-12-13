@@ -107,11 +107,11 @@ function displayTarget(deckFile: string, file: string, pointer: string): string 
 function summarizeNode(val: unknown, pointer: string): string {
   if (!val || typeof val !== "object" || Array.isArray(val)) return pointer || "root";
   const d = val as Record<string, unknown>;
-  if (pointer === "") return d.kind === "element" ? `${String(d.type ?? "element")} (単体)` : String(d.type ?? "page");
+  if (pointer === "") return d.kind === "element" ? `${String(d.type ?? "element")} (kind: element)` : String(d.type ?? "page");
   const type = typeof d.type === "string" ? d.type : "";
   if (type === "row" || type === "grid" || type === "stack" || type === "frame") {
     const n = Array.isArray(d.items) ? d.items.length : 0;
-    return `${type} (${n} 項目)`;
+    return `${type} (${n})`;
   }
   if (type === "card" || type === "stat") {
     const hint = typeof d.title === "string" ? d.title : typeof d.value === "string" || typeof d.value === "number" ? String(d.value) : "";

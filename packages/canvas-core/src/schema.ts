@@ -18,26 +18,26 @@ function constraints(value: unknown): unknown {
 
 export function canvasSchema(): Record<string, unknown> {
   const defs = constraints(elementDefinitions()) as ReturnType<typeof elementDefinitions>;
-  defs.themeInline.properties.cornerRadius.description = `角丸の半径（in。既定 ${CANVAS_CORNER_RADIUS}。pill は短辺の半分）`;
-  const markup = "本文の記法は **太字**、<mark>強調</mark>、{32:文字}、[名前](https://example.com)、<br>。リンクは HTTP・HTTPS のみ";
+  defs.themeInline.properties.cornerRadius.description = `Corner radius in inches. Defaults to ${CANVAS_CORNER_RADIUS}. pill uses half the shorter side`;
+  const markup = "Use **bold**, <mark>emphasis</mark>, {32:text}, [name](https://example.com) or <br>. Only HTTP and HTTPS links are supported";
   // 記法は共通でも、寸法や装飾の既定値はホワイトボードに合わせる。
   const descriptions: Record<string, Record<string, string>> = {
-    card: { text: markup, items: "見出しと本文の組。本文には記法を使える", accentBar: "四角のカードに描く装飾帯", fontSize: "本文の大きさ（pt。既定 14）", titleFontSize: "見出しの大きさ（pt。既定 16）" },
-    stat: { unit: "値に続けて書く単位", caption: "値の下の説明" },
-    code: { title: "コードの上に置く太字の題", src: "Canvas の JSON からの相対パス" },
-    image: { src: "画像の URL、ファイルのパス、または asset: で始まる参照", fit: "contain は全体を表示、cover は枠に合わせて切り抜く" },
-    gantt: { periods: "期間の名前を左から並べる", rows: "期間の番号は 1 から始まる。バーの from と to は両端を含む" },
-    table: { rows: `行ごとにセルを並べる。${markup}`, headerColumn: "1 列目を見出しの列にする（既定 false）" },
-    bars: { ticks: "棒の値の範囲を下に表示する（既定 true）", max: "棒の上限。省略時は棒・目標値・1 の最大値",
-      caption: "グラフの上の説明", unit: "説明に添える単位", lineChart: "縦の棒に別の尺度で重ねる折れ線",
-      threshold: "棒と同じ尺度の基準線", stacked: "系列の値を積み上げる" },
+    card: { text: markup, items: "Heading and text pairs. Text supports markup", accentBar: "Decorative strip on a rectangular card", fontSize: "Body size in points. Defaults to 14", titleFontSize: "Heading size in points. Defaults to 16" },
+    stat: { unit: "Unit after the value", caption: "Description below the value" },
+    code: { title: "Bold heading above the code", src: "Path relative to the Canvas JSON file" },
+    image: { src: "Image URL, file path or asset: reference", fit: "contain shows the entire image. cover crops to fit the frame" },
+    gantt: { periods: "Period names from left to right", rows: "Periods start at 1. Bar endpoints from and to are inclusive" },
+    table: { rows: `Cells grouped by row. ${markup}`, headerColumn: "Treat the first column as a header. Defaults to false" },
+    bars: { ticks: "Show the value range below the bars. Defaults to true", max: "Scale limit. Defaults to the largest of the bar values, the threshold and 1",
+      caption: "Description above the chart", unit: "Unit next to the caption", lineChart: "Line over vertical bars with its own scale",
+      threshold: "Reference line on the bar scale", stacked: "Stack series values" },
   };
   for (const kind of CANVAS_ELEMENTS) {
     const fields = defs[`el_${kind}`].properties;
     delete fields.x;
     delete fields.y;
-    fields.w = { ...SPEC_TYPE.positiveNumber.jsonSchema!(), description: "箱の幅（in）" };
-    if (fields.h) fields.h.description = kind === "image" ? "画像の高さ（in）" : "箱の最小の高さ（in）";
+    fields.w = { ...SPEC_TYPE.positiveNumber.jsonSchema!(), description: "Box width in inches" };
+    if (fields.h) fields.h.description = kind === "image" ? "Image height in inches" : "Minimum box height in inches";
     for (const [key, description] of Object.entries(descriptions[kind] ?? {})) fields[key].description = description;
   }
   const id = { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" };
@@ -46,7 +46,7 @@ export function canvasSchema(): Record<string, unknown> {
   const allowed = CANVAS_ELEMENTS.map((k) => `el_${k}`);
   for (const k of allowed) defs[`canvas_${k}`] = { ...defs[k], properties: { ...defs[k].properties, id, group: id }, required: [...new Set([...defs[k].required, "id"])] };
   return {
-    $schema: JSON_SCHEMA, title: "kumu Canvas（canvas/v1）", ...object({
+    $schema: JSON_SCHEMA, title: "kumu Canvas (canvas/v1)", ...object({
       $schema: { type: "string" }, apiVersion: { const: "canvas/v1" }, kind: { const: "canvas" }, name: { type: "string" }, ...scope,
       theme: { $ref: "#/$defs/themeInline" }, theme_name: { type: "string" }, theme_file: { type: "string" },
       nodes: { type: "array", items: { oneOf: allowed.map((k) => ({ $ref: `#/$defs/canvas_${k}` })) } },

@@ -30,9 +30,13 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: lint で止まるデッキは載せない
+      - name: Check the deck for blocking lint errors
         run: bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
       - run: bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
+      - name: Set the document and viewer language to English
+        run: |
+          perl -pi -e 's/^<html lang="ja">/<html lang="en">/' _site/index.html
+          grep -q '^<html lang="en">' _site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

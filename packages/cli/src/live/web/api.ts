@@ -7,7 +7,7 @@ import type { CanvasApi } from "../server/canvas.ts";
 import type { SlidesApi } from "../server/slides.ts";
 
 export function clients(previewId: string) {
-  const options = { headers: { "X-Kumu-Preview": previewId } };
+  const options = { headers: () => ({ "X-Kumu-Preview": previewId, "X-Kumu-Language": document.documentElement.lang }) };
   return {
     chatApi: hc<ChatApi>("/api" + location.pathname, options),
     slidesApi: hc<SlidesApi>("/api/slides", options),
@@ -17,7 +17,7 @@ export function clients(previewId: string) {
 export const LiveApi = createContext(clients(""));
 export const useApi = () => useContext(LiveApi);
 
-/** 失敗した応答は、サーバーが書いた日本語の理由で投げる */
+/** 失敗した応答は、サーバーが返した理由で投げる */
 export async function call<T>(request: Promise<{ ok: boolean; status: number; json(): Promise<T> }>): Promise<Exclude<T, { error: string }>> {
   const res = await request;
   const data = await res.json().catch(() => ({})) as T & { error?: string };

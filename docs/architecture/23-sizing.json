@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "大きさ",
- "title": "外から配る幅と、中身から測る高さ",
- "lead": "row が列の幅を決め、部品は渡された幅で文字を折り返して高さを返す",
+ "kicker": "Sizing",
+ "title": "Parents assign width and content determines height",
+ "lead": "A row allocates column widths. Each child wraps its text at that width and returns its height.",
  "body": [
   {
    "type": "frame",
@@ -11,7 +11,7 @@
    "items": [
     {
      "type": "text",
-     "text": "**① 幅を配る**",
+     "text": "**1. Allocate width**",
      "x": 0,
      "y": 0,
      "w": 3.6
@@ -37,7 +37,7 @@
     },
     {
      "type": "tag",
-     "text": "残り ÷ 2",
+     "text": "Rest ÷ 2",
      "x": 0.85,
      "y": 0.95,
      "w": 1.25,
@@ -46,7 +46,7 @@
     },
     {
      "type": "tag",
-     "text": "残り ÷ 2",
+     "text": "Rest ÷ 2",
      "x": 2.25,
      "y": 0.95,
      "w": 1.25,
@@ -55,7 +55,7 @@
     },
     {
      "type": "text",
-     "text": "決まった幅を先に引き、残りを等分か比で分ける",
+     "text": "Subtract fixed widths. Divide the rest equally or by ratio.",
      "x": 0,
      "y": 2.05,
      "w": 3.6,
@@ -75,7 +75,7 @@
     },
     {
      "type": "text",
-     "text": "**② 高さを測る**",
+     "text": "**2. Measure height**",
      "x": 4.3,
      "y": 0,
      "w": 3.6
@@ -109,7 +109,7 @@
     },
     {
      "type": "text",
-     "text": "幅に合わせて折り返し、行の数から高さを出す",
+     "text": "Wrap at the given width and count lines.",
      "x": 4.3,
      "y": 2.05,
      "w": 3.6,
@@ -129,7 +129,7 @@
     },
     {
      "type": "text",
-     "text": "**③ 行をそろえる**",
+     "text": "**3. Align the row**",
      "x": 8.5,
      "y": 0,
      "w": 3.6
@@ -163,7 +163,7 @@
     },
     {
      "type": "text",
-     "text": "行でいちばん高い部品に合わせ、カードは伸ばす",
+     "text": "Stretch cards to the height of the tallest item.",
      "x": 8.5,
      "y": 2.05,
      "w": 3.6,
@@ -175,9 +175,9 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "幅が足りなければ組む前に止め、場所と理由を返す。`02-flow.json.body[0]: 幅が足りない（12.30 in に、決まった幅の部品が …）`"
+   "text": "If the row is too narrow, compilation stops with a location and reason. For example, fixed widths exceed the 12.30 in available in 02-flow.json.body[0]."
   }
  ],
- "takeaway": "座標を書かないので、文字を直しても並びは崩れない",
- "speakerNotes": "measure（spec/element-layout.ts）が部品ごとの高さを返し、placeItems が上から gap を空けて積む。"
+ "takeaway": "Text changes flow through the layout without manual positioning.",
+ "speakerNotes": "measure in spec/element-layout.ts returns each height. placeItems stacks the results with a gap between them."
 }

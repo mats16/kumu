@@ -148,7 +148,7 @@ test("スキーマは用途別の 3 キーと排他制約を出す", () => {
   ]));
   expect(schema.$defs.deck.allOf).toHaveLength(3);
   expect(schema.$defs.themeInline.properties.apiVersion).toBeUndefined();
-  expect(specBrief()).toContain("theme_name・theme_file と同時に書けない");
+  expect(specBrief()).toContain("Mutually exclusive with theme_name and theme_file");
   expect(() => checkSlideSpec({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("知らないキー colros");
 });
 

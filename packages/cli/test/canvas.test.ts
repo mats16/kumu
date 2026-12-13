@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileCanvas } from "@kumu/canvas-core/compile-canvas";
 import { renderCanvasToSvg } from "@kumu/render/canvas-svg";
@@ -12,7 +12,7 @@ import { main } from "../src/cli.ts";
 import { canvasLive } from "../src/live/server/canvas.ts";
 import { createLocalApp } from "../src/live/server/app.ts";
 import { listen } from "../src/live/server/listen.ts";
-import { firstSession, liveEvents, openChrome, startLive } from "./live-server.ts";
+import { firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 const ROOT = join(import.meta.dir, "../../.."), CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
@@ -231,7 +231,7 @@ test("単一 HTML は Canvas と画像を埋め込み、書体は Google Fonts �
 });
 
 
-const startCanvasLive = (file: string, ...flags: string[]) => startLive(["live", file, "--port", "0", "--no-open", ...flags]);
+const startCanvasLive = (file: string, ...flags: string[]) => startLive(["live", file, "--port", "0", "--no-open", ...flags], { home: japaneseHome(dirname(file)) });
 const poll = (args: string[]) => {
   const child = Bun.spawnSync([process.execPath, "packages/cli/src/cli.ts", "live-poll", ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());

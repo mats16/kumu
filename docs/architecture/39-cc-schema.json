@@ -2,8 +2,8 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "kicker": "schema",
- "title": "schema で決める書けるキーと、元の場所を指す誤り",
- "lead": "足した部品も早見表に載り、書けない値は組む前に止まる",
+ "title": "Schema defines keys and points errors to their source",
+ "lead": "The compact reference lists new components. Invalid values stop compilation.",
  "body": [
   {
    "type": "row",
@@ -13,14 +13,14 @@
      "items": [
       {
        "type": "text",
-       "text": "**早見表に、足した部品が載る**",
+       "text": "**The reference includes custom components**",
        "fontSize": 12
       },
       {
        "type": "code",
-       "title": "ターミナル",
+       "title": "Terminal",
        "fontSize": 10,
-       "code": "$ kumu schema --brief --composer ./composer.ts\n…\ncallout: text*（記法） tone（info|warn）\npanel: title*（文字） items*（部品の並び）"
+       "code": "$ kumu schema --brief --composer ./composer.ts\n…\ncallout: text* (markup) tone (info|warn)\npanel: title* (string) items* (elements)"
       }
      ]
     },
@@ -29,14 +29,14 @@
      "items": [
       {
        "type": "text",
-       "text": "**書けない値は、ページの場所で止まる**",
+       "text": "**Errors identify the page and field**",
        "fontSize": 12
       },
       {
        "type": "code",
-       "title": "ターミナル",
+       "title": "Terminal",
        "fontSize": 10,
-       "code": "$ kumu lint deck.json … --composer ./composer.ts\n02-callout.json.body[0].items[1]（callout）\n  .tone: \"danger\" は書けない（info・warn）"
+       "code": "$ kumu lint deck.json … --composer ./composer.ts\n02-callout.json.body[0].items[1] (callout)\n  .tone: expected info or warn, got \"danger\""
       }
      ]
     }
@@ -49,22 +49,22 @@
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:list-check",
-     "title": "型の名前",
-     "text": "markup・string・positiveNumber・color・elements など。知らない名前は tsc でも止まる"
+     "title": "Types",
+     "text": "markup, string, positiveNumber, color, elements and more. tsc catches unknown names."
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:code",
-     "title": "tsc で確かめる",
-     "text": "返す部品に satisfies BuiltinElementJson を付けると、キーの書き間違いが止まる"
+     "title": "Type checking",
+     "text": "Use satisfies BuiltinElementJson on returned elements to catch misspelled keys."
     },
     {
      "type": "card",
      "backgroundColor": "PANEL",
      "icon": "tabler:robot",
-     "title": "エージェントに渡す",
-     "text": "早見表と JSON Schema（kumu schema --composer）がそのまま書き方の説明になる"
+     "title": "Agent reference",
+     "text": "The compact reference and JSON Schema from kumu schema --composer describe valid input."
     }
    ]
   }

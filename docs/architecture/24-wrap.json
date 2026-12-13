@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "改行",
- "title": "文節・禁則・kern を守る和文の改行",
- "lead": "BudouX で文節に分け、枠に入らない文節を次の行へ送る",
+ "kicker": "Line breaks",
+ "title": "Japanese line breaks respect phrases and punctuation",
+ "lead": "BudouX identifies phrases. Move a whole phrase to the next line if it does not fit.",
  "body": [
   {
    "type": "row",
@@ -18,7 +18,7 @@
      "items": [
       {
        "type": "text",
-       "text": "**枠の右端**",
+       "text": "**Right edge**",
        "x": 2.9,
        "y": 0,
        "w": 2.0,
@@ -102,7 +102,7 @@
       },
       {
        "type": "text",
-       "text": "文節の切れ目だけで改行し、句点は前の字と一緒に送る",
+       "text": "The last phrase (“combine”) moves to the next line with its final punctuation.",
        "x": 0,
        "y": 2.3,
        "w": 6.4,
@@ -118,25 +118,25 @@
      "markColor": "ACCENT_TEXT",
      "items": [
       {
-       "title": "行頭に置かない",
-       "text": "句読点・閉じ括弧・小書きのかな・長音"
+       "title": "Keep off line starts",
+       "text": "Punctuation, closing marks, small kana and long vowel marks"
       },
       {
-       "title": "行末に置かない",
-       "text": "開き括弧と通貨の記号"
+       "title": "Keep off line ends",
+       "text": "Opening brackets and currency signs"
       },
       {
        "title": "kern",
-       "text": "書体の GPOS の値で詰める"
+       "text": "Apply the font’s GPOS adjustments."
       },
       {
-       "title": "見出し",
-       "text": "入らなければ 24 pt から 18 pt へ縮めて警告"
+       "title": "Heading",
+       "text": "Shrink from 24 to 18 pt if needed and warn."
       }
      ]
     }
    ]
   }
  ],
- "citation": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（禁則・kern・行に収める余裕）"
+ "citation": "Source: [Line breaking and kerning](https://github.com/mats16/kumu/blob/main/docs/rendering.md)"
 }

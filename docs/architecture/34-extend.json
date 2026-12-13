@@ -3,6 +3,6 @@
  "kind": "page",
  "type": "divider",
  "num": "05",
- "title": "部品を足す",
- "subtitle": "composer で、既定を変え、会社の部品を足す"
+ "title": "Extending kumu",
+ "subtitle": "Use a composer to change defaults and add components"
 }

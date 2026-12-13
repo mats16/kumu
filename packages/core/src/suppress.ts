@@ -47,15 +47,15 @@ export function suppressType(rules: Readonly<Record<string, RuleInfo>>): SchemaT
     (v): v is Suppression[] => Array.isArray(v),
     () => ({
       type: "array",
-      description: "理由付きで lint の warn を抑制する（error の規則は抑制できない）。抑制した指摘は結果の suppressed に残る",
+      description: "Suppress lint warnings with a reason. Errors cannot be suppressed. Suppressed findings remain in the suppressed array.",
       items: {
         type: "object",
         required: ["rule", "reason"],
         additionalProperties: false,
         properties: {
-          rule: { enum: suppressableRules(rules), description: "抑制する warn 規則の ID" },
-          reason: { type: "string", minLength: 1, description: "この例外を残す理由（必須）" },
-          match: { type: "string", minLength: 1, description: "任意。指摘の message または where に含まれる部分文字列で対象を絞る" },
+          rule: { enum: suppressableRules(rules), description: "Warning rule ID to suppress" },
+          reason: { type: "string", minLength: 1, description: "Required justification for the exception" },
+          match: { type: "string", minLength: 1, description: "Optional substring to match in message or where" },
         },
       },
     }),

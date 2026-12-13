@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "配る",
- "title": "書体まで入れて 1 つで開ける index.html",
- "lead": "kumu html が、ビューアーとページと書体を 1 つにまとめる",
+ "kicker": "Distribution",
+ "title": "One index.html includes the fonts",
+ "lead": "kumu html packages the viewer, pages and fonts in one file.",
  "body": [
   {
    "type": "frame",
@@ -22,7 +22,7 @@
     {
      "type": "tag",
      "id": "c",
-     "text": "compile<br>行まで決めたページ",
+     "text": "compile<br>Resolved pages",
      "x": 2.8,
      "y": 1.05,
      "w": 2.6,
@@ -50,7 +50,7 @@
     {
      "type": "tag",
      "id": "v",
-     "text": "ビューアー（kumu/viewer）",
+     "text": "Viewer (kumu/viewer)",
      "x": 6.4,
      "y": 0.6,
      "w": 2.8,
@@ -60,7 +60,7 @@
     {
      "type": "tag",
      "id": "s",
-     "text": "行まで決めた SceneDeck",
+     "text": "Resolved SceneDeck",
      "x": 6.4,
      "y": 1.2,
      "w": 2.8,
@@ -70,7 +70,7 @@
     {
      "type": "tag",
      "id": "w",
-     "text": "使う字だけの WOFF2・画像",
+     "text": "Subset WOFF2 and images",
      "x": 6.4,
      "y": 1.8,
      "w": 2.8,
@@ -80,7 +80,7 @@
     {
      "type": "tag",
      "id": "l",
-     "text": "lint の結果（C で開く）",
+     "text": "Lint results (press C)",
      "x": 6.4,
      "y": 2.4,
      "w": 2.8,
@@ -90,7 +90,7 @@
     {
      "type": "tag",
      "id": "o1",
-     "text": "file:// で開く",
+     "text": "Open via file://",
      "x": 10.2,
      "y": 0.4,
      "w": 1.9,
@@ -134,8 +134,8 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "外へ取りに行かないので、生成したあとはネットワークなしで読める。このページも Pages ワークフローが同じコマンドで組んでいる"
+   "text": "Once built, the file works offline. The Pages workflow builds this very deck with the same command."
   }
  ],
- "citation": "[.github/workflows/pages.yml](https://github.com/mats16/kumu/blob/main/.github/workflows/pages.yml)"
+ "citation": "Source: [.github/workflows/pages.yml](https://github.com/mats16/kumu/blob/main/.github/workflows/pages.yml)"
 }

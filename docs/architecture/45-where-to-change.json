@@ -1,11 +1,11 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "kicker": "直す場所",
- "title": "変えたいことごとに決まる、直す場所",
- "lead": "変わる範囲（このページ・同じブランドのすべて・kumu を使う人すべて）で場所を選ぶ",
+ "kicker": "Where to edit",
+ "title": "Choose the right place for a change",
+ "lead": "Consider the scope of the change, from a single page to every user of kumu.",
  "body": [
   {"type": "grid", "columns": 2, "gap": 0.24, "items": [
-    {"type": "card", "num": 1, "title": "ページの JSON", "text": "このページだけの箱の形・章番号・札。キーを書けば composer の既定に勝つ"},
-    {"type": "card", "num": 2, "title": "テーマ", "text": "ブランドが変われば変わるもの。色・書体・版面・角丸の半径・ロゴ"},
-    {"type": "card", "num": 3, "title": "composer", "text": "同じブランドの中で変わる組み方。いつも四角い箱、会社の callout、黙らせる lint"},
-    {"type": "card", "num": 4, "title": "kumu 本体", "text": "JSON で言えないこと。新しい線の種類、幅で変わる組み方（layout）、Google との描き方の差（renderer・encoder）"}]}],
- "citation": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)（Theme vs. composer）"}
+    {"type": "card", "num": 1, "title": "Page JSON", "text": "One page’s shape, chapter number or label. Explicit keys override composer defaults."},
+    {"type": "card", "num": 2, "title": "Theme", "text": "Brand-specific colors, fonts, layouts, corner radii and logos"},
+    {"type": "card", "num": 3, "title": "composer", "text": "Variations within a brand, such as square cards, custom callouts and lint suppressions"},
+    {"type": "card", "num": 4, "title": "kumu itself", "text": "New primitives, width-dependent layout and drawing differences in the renderer or encoder"}]}],
+ "citation": "Source: [Theme and composer](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"}

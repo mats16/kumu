@@ -3,15 +3,17 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { main } from "../src/docs.ts";
 import { imageSize } from "@kumu/docs-core/images";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
+import { fontsCacheDir } from "@kumu/core/home";
+import { fetchFonts } from "@kumu/render/raster";
 import { documentPreview } from "../src/document-preview.ts";
-import { CHROME, firstSession, liveEvents, openChrome, startLive } from "./live-server.ts";
+import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 
 const quiet = async (fn: () => Promise<number>) => {
   const out: string[] = [], write = process.stdout.write;
@@ -108,14 +110,25 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
   } finally { clearTimeout(timer); child.kill(); await child.exited; rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 
+test("live の言語設定を分けても書体はテスト共通のキャッシュを使う", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-fonts-"));
+  try {
+    const home = japaneseHome(dir);
+    expect(realpathSync(fontsCacheDir(home))).toBe(realpathSync(fontsCacheDir()));
+    expect(JSON.parse(readFileSync(join(home, "config.json"), "utf8")).ui.language).toBe("ja");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeof openChrome>>, body: string, setMargin: (mm: number) => void) => Promise<void>) {
+  // 初回の書体取得をサーバーの起動待ちに含めない。
+  await fetchFonts(fontsCacheDir());
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-docs-")), file = join(dir, "doc.json"), body = join(dir, "body.md");
   const theme = join(dir, "standard.json");
   const setMargin = (mm: number) => writeFileSync(theme, JSON.stringify({ apiVersion: "docs/v1", kind: "theme", margins: [25, mm] }));
   setMargin(30);
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "報告", body: ["body.md"] }));
   writeFileSync(body, text);
-  const server = await startLive(["live", file, "--theme-file", theme, "--no-open", "--port", "0"]);
+  const server = await startLive(["live", file, "--theme-file", theme, "--no-open", "--port", "0"], { home: japaneseHome(dir) });
   try {
     const browser = await openChrome(join(dir, "profile"));
     try {
@@ -179,17 +192,20 @@ test.skipIf(!existsSync(CHROME))("狭い画面で目次から移動したら文�
 
 test.skipIf(!existsSync(CHROME))("狭い画面でも文書のツールバーが収まり、ページ番号と総数が一行に並ぶ", async () => {
   await withLiveDoc("本文。", async ({ send, evaluate }) => {
-    for (const width of [280, 320, 390]) {
+    for (const width of [280, 320, 390, 901]) {
       await send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: false });
       const layout = await evaluate(`(() => {
         const tools = document.querySelector('.docs-tools');
         const input = tools.querySelector('input');
         const field = input.getBoundingClientRect();
         const count = input.nextElementSibling.getBoundingClientRect();
-        const controls = Array.from(tools.querySelectorAll('button, input, select'), el => el.getBoundingClientRect());
-        return [controls.every(r => r.left >= 0 && r.right <= innerWidth), count.top >= field.top && count.bottom <= field.bottom];
+        const controls = Array.from(document.querySelectorAll('header button, header input, header select'), el => el.getBoundingClientRect());
+        const status = document.querySelector('.docs-status').getBoundingClientRect();
+        const bar = tools.getBoundingClientRect();
+        return [controls.every(r => r.left >= 0 && r.right <= innerWidth), count.top >= field.top && count.bottom <= field.bottom,
+          bar.right <= status.left || bar.top >= status.bottom];
       })()`);
-      expect(layout).toEqual([true, true]);
+      expect(layout).toEqual([true, true, true]);
     }
   });
 }, 45_000);

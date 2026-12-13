@@ -2,8 +2,8 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "type": "cover",
- "kicker": "kumu｜使い方と仕組み",
- "title": "JSON で書いて、画像で確かめるスライド",
- "subtitle": "宣言的な JSON から、手元の画像と Google Slides を同じ形に組む",
- "speakerNotes": "このスライド自体も kumu で JSON から組み、html の出力を GitHub Pages に載せている。前半は作り方、後半は仕組みと部品の足し方。"
+ "kicker": "kumu | A practical guide",
+ "title": "Write slides in JSON and review them as images",
+ "subtitle": "One declarative source drives local previews and Google Slides",
+ "speakerNotes": "This presentation was built from JSON using kumu and published as HTML on GitHub Pages. We start with authoring, then look inside the compiler and add components."
 }

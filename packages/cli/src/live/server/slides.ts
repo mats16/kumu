@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { Hono } from "hono";
-import { KumuError } from "@kumu/core/errors";
 import { deepEqual } from "@kumu/core/fs";
 import { isDict } from "@kumu/elements/spec/schema";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
@@ -17,7 +16,7 @@ import { annotateSvg, parseAnnotations, type Feedback } from "../../live-feedbac
 import { applyVariantPatch, inspectTarget, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
 import { ConflictError, sha256, SourceInputs } from "../../source-file.ts";
 import { evaluateVariants, parseCandidates, type EvaluatedSet, type VariantCandidate } from "../../variants/evaluate.ts";
-import { jsonBody } from "./app.ts";
+import { jsonBody, liveError } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";
 
@@ -252,10 +251,10 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       selection = editor = null;
       changed();
     }
-    throw new ConflictError("原稿または参照先が変更されました。要素を選び直してください");
+    throw liveError("The source or a referenced file changed. Select the element again.", "原稿または参照先が変更されました。要素を選び直してください", ConflictError);
   };
   const currentProposal = (id: unknown) => {
-    if (!active || active.id !== id || active.status !== "pending") throw new ConflictError("表示中の案を選び直してください");
+    if (!active || active.id !== id || active.status !== "pending") throw liveError("Select the displayed variant again.", "表示中の案を選び直してください", ConflictError);
     checkInputs(active);
     return active;
   };
@@ -266,7 +265,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
       const { file, pointer, baseHash, variants } = rec.evaluated;
       const item = variants.find((v) => v.id === variantId);
       if (!item || patch.file !== file || patch.pointer !== pointer || patch.baseHash !== baseHash || !deepEqual(patch.value, item.value))
-        throw new ConflictError("採用する案と変更内容が一致しません。表示中の案を選び直してください");
+        throw liveError("The changes do not match this variant. Select it again.", "採用する案と変更内容が一致しません。表示中の案を選び直してください", ConflictError);
       patch = { file, pointer, baseHash, value: item.value };
     }
     const applied = applyVariantPatch(deckFile, patch, options.loadOpts);
@@ -281,10 +280,10 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
   const chat = (signal: AbortSignal) => chatApi("kumu-slides", signal, (body) => {
     const refs = chatReferences();
     const page = body.page, p = prepared(refs.record);
-    if (typeof page !== "number" || !Number.isInteger(page) || !p.scene.pages[page - 1]) throw new KumuError("表示中のページ番号を指定する");
+    if (typeof page !== "number" || !Number.isInteger(page) || !p.scene.pages[page - 1]) throw liveError("Specify the current page number.", "表示中のページ番号を指定する");
     const rec = body.proposalId !== undefined || body.variantId !== undefined ? currentProposal(body.proposalId) : undefined;
     const current = (deck: PreparedDeck) => {
-      if (slideRevision(deck).revision !== body.revision) throw new ConflictError("原稿が変更されました。画面の更新を待って送り直してください");
+      if (slideRevision(deck).revision !== body.revision) throw liveError("The source changed. Wait for the preview to refresh and try again.", "原稿が変更されました。画面の更新を待って送り直してください", ConflictError);
       if (rec) currentProposal(rec.id);
     };
     current(p);
@@ -293,19 +292,19 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     if (rec) {
       const proposal = rec.evaluated;
       const item = [proposal.original, ...proposal.variants].find((v) => v.id === body.variantId);
-      if (!item || proposal.page !== page) throw new ConflictError("表示中の案を選び直してください");
+      if (!item || proposal.page !== page) throw liveError("Select the displayed variant again.", "表示中の案を選び直してください", ConflictError);
       file = proposal.file;
       pointer = proposal.pointer;
       variant = item.value;
     } else if (body.element !== undefined) {
       const target = body.element;
       if (!isDict(target) || typeof target.file !== "string" || typeof target.pointer !== "string" ||
-        (target.file !== file && target.file !== p.meta.pageBases[id])) throw new KumuError("表示中のページの要素を選び直してください");
+        (target.file !== file && target.file !== p.meta.pageBases[id])) throw liveError("Select an element on the current page.", "表示中のページの要素を選び直してください");
       file = target.file;
       pointer = target.pointer;
       element = inspectTarget(deckFile, target.file, pointer, p, page).element;
     }
-    if (!file) throw new KumuError("このページには編集できる原稿がありません");
+    if (!file) throw liveError("This page has no editable source.", "このページには編集できる原稿がありません");
     const edit = slideChatSource({ ...options, loadOpts: { ...options.loadOpts, onReference: refs.check } }, p, file);
     return {
       source: edit.source, selection: { page, id: edit.selectedId, pointer, element, variant },
@@ -397,14 +396,14 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     .post("/apply", jsonBody, async (c) => {
       const body = c.req.valid("json");
       if (typeof body.file !== "string" || typeof body.pointer !== "string" || typeof body.baseHash !== "string" || !Object.hasOwn(body, "value"))
-        throw new KumuError("file・pointer・baseHash・value が必要");
+        throw liveError("Provide file, pointer, baseHash and value.", "file・pointer・baseHash・value が必要");
       const result = await apply({ file: body.file, pointer: body.pointer, value: body.value, baseHash: body.baseHash }, body.proposalId, body.variantId);
       return c.json(result);
     })
     .post("/undo", jsonBody, async (c) => {
       const body = c.req.valid("json");
       const idx = typeof body.undoId === "string" ? undoStack.findIndex((u) => u.id === body.undoId) : undoStack.length - 1;
-      if (idx < 0) throw new KumuError("元に戻せる変更がない");
+      if (idx < 0) throw liveError("No changes to undo.", "元に戻せる変更がない");
       const entry = undoStack[idx]!;
       undoFiles(deckFile, options.loadOpts, entry.files);
       undoStack.splice(idx, 1);
@@ -414,15 +413,15 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; f
     })
     .post("/feedback", jsonBody, async (c) => {
       const body = c.req.valid("json");
-      if (typeof body.prompt !== "string" || body.prompt.length > 8000) throw new KumuError("指示は 8000 文字までの文字列で送る");
+      if (typeof body.prompt !== "string" || body.prompt.length > 8000) throw liveError("Enter up to 8,000 characters.", "指示は 8000 文字までの文字列で送る");
       const annotations = parseAnnotations(body);
-      if (!body.prompt.trim() && !annotations.comments.length && !annotations.strokes.length) throw new KumuError("指示・コメント・手書きのいずれかを加える");
+      if (!body.prompt.trim() && !annotations.comments.length && !annotations.strokes.length) throw liveError("Add a message, comment or drawing.", "指示・コメント・手書きのいずれかを加える");
       feedback.checkRoom();
       const proposal = text(body.proposalId) ? proposals.get(text(body.proposalId)!) : undefined;
-      if (!proposal) throw new KumuError("比較対象が見つからない。要素を選び直す");
+      if (!proposal) throw liveError("Comparison unavailable. Select the element again.", "比較対象が見つからない。要素を選び直す");
       const evaluated = proposal.evaluated;
       const item = [evaluated.original, ...evaluated.variants].find((v) => v.id === body.variantId);
-      if (!item) throw new KumuError("指示対象の案が見つからない。表示中の案を選び直す");
+      if (!item) throw liveError("Variant unavailable. Select the displayed variant again.", "指示対象の案が見つからない。表示中の案を選び直す");
       checkInputs(proposal);
       const image = Buffer.from(await svgToPng(annotateSvg(item.svg, annotations), proposal.fonts)).toString("base64");
       checkInputs(proposal);

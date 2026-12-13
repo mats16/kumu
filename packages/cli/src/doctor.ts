@@ -1,6 +1,6 @@
 // kumu doctor: 実行環境・スキル配置・書体キャッシュ・Google 認証・composer・テーマ・外部ツールをまとめて診断する。
 // 既定はオフライン・読み取り専用。--online を付けたときだけ GitHub Releases と Google トークン更新を確認する。
-import { resolveSettings } from "./config.ts";
+import { resolveSettings, uiErrors } from "./config.ts";
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -547,7 +547,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   if (opts.themeDirs !== undefined) flags.set("--theme-dir", opts.themeDirs);
   const settingsEnv = { ...env, KUMU_HOME: env.KUMU_HOME || join(home, ".kumu") };
   const settings = resolveSettings({ flags }, undefined, settingsEnv);
-  const configErrors = settings.errors.filter((e) => e.origin !== undefined);
+  const configErrors = [...settings.errors.filter((e) => e.origin !== undefined), ...uiErrors(settings.config)];
   const strings = (flag: string): string[] => {
     const value = settings.values[flag]?.value;
     return Array.isArray(value) ? value : [];

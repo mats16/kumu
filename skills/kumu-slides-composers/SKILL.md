@@ -106,7 +106,7 @@ Next to `composer.ts`, write a deck that shows every change: a cover, a divider 
 npx kumu schema --brief --composer ./composer.ts
 ```
 
-The section `## composer の部品` must list every new component and every key you added. This is the reference the page writers (and `kumu-slides`) read.
+Check that `## Composer elements by type` lists every new component and every key you added. Page authors and `kumu-slides` use this reference.
 
 ### 6. Lint and look
 

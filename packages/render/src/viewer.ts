@@ -1,3 +1,4 @@
+import { diagnosticLine, tr } from "@kumu/ui";
 // 組んだデッキ（kumu/compile か CLI の結果）を描いて並べて見せる（ページ送り、画面に合わせた拡大縮小、全画面、ノート）。配置は決めない。操作は表示領域の左下に重ね、ホバーのとき（タッチでは中央を叩いたとき）だけ見せる。
 // kumu/viewer の入口。描くのに要るものはここから出し、組む部品（engine・spec・theme）は読まない（見せるだけのページが軽く済む。browser.test.ts が見る）。
 // 厳しい CSP（script-src 'self'）で動くように、eval も new Function もインラインのハンドラーも使わない。見た目は viewer.css の class で付け、動く値だけを CSSOM（el.style）で書く（style 属性の文字列を書かない）。
@@ -58,7 +59,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   // renderer のキャッシュのキーは画像の中身を含まないので、画像が替われば作り直す（同じ参照のまま中身だけ替わると古い SVG が返る）
   const own = (i: ViewerInput): Renderer => createRenderer({ resolveImage: (u) => i.images?.[u] ?? null, ...(i.webFonts === undefined ? {} : { webFonts: i.webFonts }) });
   let renderer = o.renderer ?? own(input);
-  let fonts = renderer.ready(cur).catch((): Record<string, string> => ({}));
+  let fonts: Promise<Record<string, string>>, fontLanguage: string;
 
   root.classList.add("kumu-viewer");
   root.tabIndex = 0;
@@ -68,8 +69,8 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
 
   // 操作の部品（viewer-ui.tsx）の状態。変えたら draw で描き直す
   const refs: SlideRefs = { stage: createRef(), pages: createRef(), ink: createRef(), ui: createRef(), num: createRef(), more: createRef(), menu: createRef(), pen: createRef(), erase: createRef(), palette: createRef() };
-  let count = 0, ratio: number | null = null, W = 960, H = 540, notesOpen = false, checksOpen = false, notes = "", checks = "", checkLabel = "点検 0", mark = "";
-  let destroyed = false, hover = false, focused = false, menuOpen = false, palOpen = false, menuLeft = 0, paletteLeft = 0, mode: SlideMode = "", penColor = PEN_COLORS[0]![0];
+  let count = 0, ratio: number | null = null, W = 960, H = 540, notesOpen = false, checksOpen = false, notes = "", checks = "", checkLabel = tr("Checks (0)", "点検 0"), mark = "";
+  let destroyed = false, hover = false, focused = false, menuOpen = false, palOpen = false, menuLeft = 0, paletteLeft = 0, mode: SlideMode = "", penColor: string = PEN_COLORS[0][0];
   let strokes: PenStroke[] = [], line: PenStroke | null = null, laser: PenPoint | null = null;
   const shown = (): boolean => hover || focused || menuOpen || palOpen || mode === "pen"; // ペンの間は色と消しゴムを使うので出したままにする
   const draw = (): void => {
@@ -299,7 +300,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
     if (settled && peek) paintPeek(peek.i);
     count = n;
     refs.num.current!.value = String(page + 1);
-    notes = r.notes || "（ノートなし）";
+    notes = r.notes || tr("No notes", "（ノートなし）");
     const rendered: Diagnostic[] = r.warnings.map((m) => ({ rule: "layout/render-warning", layer: "layout", severity: "warn", page: page + 1, message: m }));
     list(rendered);
     return { fonts: r.fonts, rendered };
@@ -307,19 +308,25 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   function list(extra: Diagnostic[]): void {
     const ds = [...diagnostics.filter((d) => d.page === page + 1 || d.page === 0), ...extra]; // デッキ全体の指摘はどのページにも出す
     const sp = suppressed.filter((d) => d.page === page + 1 || d.page === 0);
-    checkLabel = sp.length ? `点検 ${ds.length}（抑制 ${sp.length}）` : `点検 ${ds.length}`;
-    const lines = ds.map((d) => `${d.severity === "error" ? "要修正" : "要確認"} [${d.rule}] ${d.page ? "" : "デッキ: "}${d.message}${d.where ? `（${d.where}）` : ""}`);
+    checkLabel = sp.length ? tr(`Checks (${ds.length}, ${sp.length} suppressed)`, `点検 ${ds.length}（抑制 ${sp.length}）`) : tr(`Checks (${ds.length})`, `点検 ${ds.length}`);
+    const lines = ds.map(diagnosticLine);
     if (sp.length) {
       if (lines.length) lines.push("");
-      lines.push(`-- 抑制 ${sp.length} 件 --`);
-      for (const d of sp) lines.push(`抑制 [${d.rule}] ${d.page ? "" : "デッキ: "}${d.message}${d.where ? `（${d.where}）` : ""}（理由: ${d.reason}）`);
+      lines.push(tr(`-- Suppressed (${sp.length}) --`, `-- 抑制 ${sp.length} 件 --`));
+      for (const d of sp) lines.push(tr(`Suppressed [${d.rule}] ${d.page ? "" : "Deck: "}${d.message}${d.where ? ` (${d.where})` : ""} (reason: ${d.reason})`, `抑制 [${d.rule}] ${d.page ? "" : "デッキ: "}${d.message}${d.where ? `（${d.where}）` : ""}（理由: ${d.reason}）`));
     }
-    checks = lines.join("\n") || "（指摘なし）";
+    checks = lines.join("\n") || tr("No findings", "（指摘なし）");
     draw();
   }
   function show(i: number, reset = false, swiping = false): void {
     if (!swiping) { letGo(); dropPeek(); }
     stopTurn();
+    // 読み込みに失敗した理由も画面の言語に合わせる。
+    if (reset || fontLanguage !== document.documentElement.lang) {
+      generation++;
+      fontLanguage = document.documentElement.lang;
+      fonts = renderer.ready(cur).catch(() => ({}));
+    }
     const n = renderer.pageCount(cur);
     const next = Math.max(0, Math.min(n - 1, i));
     if (reset || next !== page) clearStrokes();
@@ -335,7 +342,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
       const { fonts: used, rendered } = paint();
       slide.style.visibility = "";
       const { bad, diagnostics: measured } = measurePageText(slide, used, reasons, at + 1);
-      mark = bad.length ? `書体がない: ${bad.join("、")}` : "";
+      mark = bad.length ? tr(`Missing fonts: ${bad.join(", ")}`, `書体がない: ${bad.join("、")}`) : "";
       const found = [...rendered, ...measured];
       list(found);
       o.onDiagnostics?.(at + 1, found);
@@ -377,10 +384,10 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   return {
     show: (i) => show(i), next: () => show(page + 1), prev: () => show(page - 1),
     update(next) { // ライブの更新で変わったデッキを描き直す（増えた字の書体も取る）
-      assertSceneFormat(next.deck); dropPeek(); generation++; settled = false;
+      assertSceneFormat(next.deck); dropPeek(); settled = false;
       if (!o.renderer && (next.webFonts !== drawn.webFonts || !sameImages(next.images, drawn.images))) renderer = own(next);
       drawn = next; cur = next.deck; diagnostics = next.diagnostics ?? []; suppressed = next.suppressed ?? [];
-      fonts = renderer.ready(cur).catch(() => ({})); show(page, true);
+      show(page, true);
     },
     get page() { return page; },
     destroy() {

@@ -2,11 +2,13 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { SceneDeck, SceneDiagnostic, ViewerInput } from "@kumu/render/viewer";
 import { measurePageText } from "@kumu/render/webfonts";
-import { DiagnosticList, Icon, IconButton, Spinner, SvgView } from "@kumu/ui";
+import { DiagnosticList, Icon, IconButton, Spinner, SvgView, tr } from "@kumu/ui";
+import { LanguagePicker } from "../settings.tsx";
 import { hashPage, useRenderedPages } from "../viewer.tsx";
 
 const GAP = 16;
 const ZOOMS = [25, 50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300];
+const pageLabel = (page: number) => tr(`Page ${page + 1}`, `ページ ${page + 1}`);
 const narrow = () => matchMedia("(max-width: 900px)").matches;
 
 type Entry = { page: number; x: number; at: number; start: number; level: number; label: string; anchor?: string };
@@ -25,7 +27,7 @@ function outline(deck: SceneDeck) {
     const at = page + n.rect.y / deck.pageSize.h;
     return [{ page, x: n.rect.x / deck.pageSize.w, at, start: p.nodes[0] === n ? page : at, level: n.headingLevel, label, anchor: key + occurrence }];
   }));
-  const pageEntry = (page: number): Entry => ({ page, x: 0.5, at: page, start: page, level: 1, label: deck.pages[page]!.pageLayout === "cover" ? "表紙" : `ページ ${page + 1}` });
+  const pageEntry = (page: number): Entry => ({ page, x: 0.5, at: page, start: page, level: 1, label: deck.pages[page]!.pageLayout === "cover" ? tr("Cover", "表紙") : pageLabel(page) });
   if (!entries.length) return { byPage: true, entries: deck.pages.map((_, i) => pageEntry(i)) };
   if (deck.pages[0]?.pageLayout === "cover") entries.unshift(pageEntry(0));
   return { byPage: false, entries };
@@ -34,7 +36,7 @@ function outline(deck: SceneDeck) {
 export function DocsApp({ input, title, home }: { input: ViewerInput; title: string; home: ComponentChildren }) {
   const { deck } = input, { w, h } = deck.pageSize, count = deck.pages.length;
   const { ready, rendered, fontErrors } = useRenderedPages(input);
-  const { entries, byPage } = useMemo(() => outline(deck), [deck]);
+  const { entries, byPage } = useMemo(() => outline(deck), [deck, document.documentElement.lang]);
   const [expanded, setExpanded] = useState(() => !narrow());
   const [zoom, setZoom] = useState<number | "fit" | "auto">("auto");
   const [measuredZoom, setMeasuredZoom] = useState(100);
@@ -129,7 +131,8 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
     if (nav.current?.contains(document.activeElement)) area.current!.focus({ preventScroll: true });
     setExpanded(false);
   }
-  const list = byPage ? "ページ一覧" : "アウトライン";
+  const list = byPage ? tr("Pages", "ページ一覧") : tr("Outline", "アウトライン");
+  const checks = tr("Document checks", "文書の点検");
   return (
     <div class="live-docs kumu-light" onKeyDown={(e) => { if (e.key === "Escape") closeOverlay(); }}>
       <header class="live-top">
@@ -138,47 +141,48 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
           <Icon class="docs-mark" size={23} d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 12h6M9 16h6" />
           <strong class="live-title" title={title}>{title}</strong>
         </div>
-        <div class="docs-tools" role="group" aria-label="表示">
+        <div class="docs-tools" role="group" aria-label={tr("View", "表示")}>
           <div>
-            <IconButton d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" label={list + (expanded ? "を閉じる" : "を開く")} aria-expanded={expanded} aria-controls="docs-outline" onClick={() => setExpanded(!expanded)} />
+            <IconButton d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" label={tr(`${expanded ? "Hide" : "Show"} ${list.toLowerCase()}`, list + (expanded ? "を閉じる" : "を開く"))} aria-expanded={expanded} aria-controls="docs-outline" onClick={() => setExpanded(!expanded)} />
             <span class="docs-divider" />
-            <IconButton d="M6 15l6-6 6 6" label="前のページ" size={17} disabled={!page} onClick={() => go(page - 1)} />
-            <input aria-label="ページ番号" inputMode="numeric" value={pageDraft ?? String(page + 1)} onFocus={(e) => e.currentTarget.select()}
+            <IconButton d="M6 15l6-6 6 6" label={tr("Previous page", "前のページ")} size={17} disabled={!page} onClick={() => go(page - 1)} />
+            <input aria-label={tr("Page number", "ページ番号")} inputMode="numeric" value={pageDraft ?? String(page + 1)} onFocus={(e) => e.currentTarget.select()}
               onInput={(e) => setPageDraft(e.currentTarget.value)} onBlur={() => setPageDraft(undefined)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && /^\d+$/.test(e.currentTarget.value)) go(Number(e.currentTarget.value) - 1);
                 if (e.key === "Enter" || e.key === "Escape") area.current!.focus();
               }} />
             <span>/ {count}</span>
-            <IconButton d="M6 9l6 6 6-6" label="次のページ" size={17} disabled={page >= count - 1} onClick={() => go(page + 1)} />
+            <IconButton d="M6 9l6 6 6-6" label={tr("Next page", "次のページ")} size={17} disabled={page >= count - 1} onClick={() => go(page + 1)} />
           </div>
           <span class="docs-divider" />
           <div>
-            <IconButton d="M5 12h14" label="縮小" size={17} disabled={!smaller} onClick={() => smaller && setZoom(smaller)} />
-            <select aria-label="表示倍率" value={zoom} onChange={(e) => {
+            <IconButton d="M5 12h14" label={tr("Zoom out", "縮小")} size={17} disabled={!smaller} onClick={() => smaller && setZoom(smaller)} />
+            <select aria-label={tr("Zoom", "表示倍率")} value={zoom} onChange={(e) => {
               const v = e.currentTarget.value;
               setZoom(v === "fit" || v === "auto" ? v : Number(v));
             }}>
-              <option value="auto">自動</option>
-              <option value="fit">幅に合わせる</option>
+              <option value="auto">{tr("Auto", "自動")}</option>
+              <option value="fit">{tr("Fit width", "幅に合わせる")}</option>
               {ZOOMS.map((z) => <option value={z} key={z}>{z}%</option>)}
             </select>
-            <IconButton d="M5 12h14M12 5v14" label="拡大" size={17} disabled={!larger} onClick={() => larger && setZoom(larger)} />
+            <IconButton d="M5 12h14M12 5v14" label={tr("Zoom in", "拡大")} size={17} disabled={!larger} onClick={() => larger && setZoom(larger)} />
           </div>
         </div>
         <div class="docs-status">
-          <IconButton label="文書の点検" popovertarget="docs-checks" d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5">
+          <IconButton label={checks} popovertarget="docs-checks" d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5">
             {!!diagnostics.length && <span class={`live-dot${diagnostics.some((d) => d.severity === "error") ? " live-dot-error" : ""}`}>{diagnostics.length}</span>}
           </IconButton>
           <div id="docs-checks" popover="auto">
-            <strong>文書の点検</strong>
+            <strong>{checks}</strong>
             <DiagnosticList items={diagnostics} />
             {!!input.suppressed?.length && <details>
-              <summary>抑制 {input.suppressed.length} 件</summary>
-              {input.suppressed.map((d) => <p>[{d.rule}] {d.message}（理由: {d.reason}）</p>)}
+              <summary>{tr(`Suppressed (${input.suppressed.length})`, `抑制 ${input.suppressed.length} 件`)}</summary>
+              {input.suppressed.map((d) => <p>[{d.rule}] {d.message}{tr(` (reason: ${d.reason})`, `（理由: ${d.reason}）`)}</p>)}
             </details>}
           </div>
-          <span class="docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />閲覧のみ</span>
+          <span class="docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />{tr("Read only", "閲覧のみ")}</span>
+          <LanguagePicker />
         </div>
       </header>
       <div class="docs-body">
@@ -191,11 +195,11 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
             </button>
           ))}
         </nav>
-        <main ref={area} class="docs-scroll" tabIndex={0} aria-label="文書" onScroll={track} onPointerDown={closeOverlay}
+        <main ref={area} class="docs-scroll" tabIndex={0} aria-label={tr("Document", "文書")} onScroll={track} onPointerDown={closeOverlay}
           style={{ gap: `${GAP}px`, padding: `${GAP}px`, "--paper-width": width }}>
           {deck.pages.map((p, i) => (
-            <section class="live-page docs-paper" key={p.id} aria-label={`ページ ${i + 1}`} style={{ aspectRatio: `${w} / ${h}` }}>
-              {ready ? <SvgView svg={rendered[i]!.svg} /> : i === page && <Spinner>書体を読み込み中…</Spinner>}
+            <section class="live-page docs-paper" key={p.id} aria-label={pageLabel(i)} style={{ aspectRatio: `${w} / ${h}` }}>
+              {ready ? <SvgView svg={rendered[i]!.svg} /> : i === page && <Spinner>{tr("Loading fonts…", "書体を読み込み中…")}</Spinner>}
             </section>
           ))}
         </main>

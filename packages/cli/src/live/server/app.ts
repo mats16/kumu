@@ -4,12 +4,18 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { KumuError } from "@kumu/core/errors";
+import { uiSettings, saveUiSettings, type UiSettings } from "../../config.ts";
 import { ConflictError, ForbiddenError } from "../../source-file.ts";
 import { IMAGE_MB, MAX_IMAGES } from "../web/chat-images.ts";
 import { LIVE_CSS, LIVE_JS } from "../web.gen.ts";
 
 /** live の画面の CSP。画面は /assets から読み、書体は Google Fonts から読む（Canvas の画像の書き出しは書体を fetch する）。 */
 export const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.gstatic.com";
+
+/** 同じ API を外部 Agent と両言語のタブが使うため、応答時に表示言語を選ぶ。 */
+export function liveError(en: string, ja: string, Type = KumuError) {
+  return Object.assign(new Type(ja), { en });
+}
 
 /** 失敗を HTTP の状態コードに分ける。 */
 export function errorStatus(e: unknown): number {
@@ -44,9 +50,16 @@ export function createLocalApp(port: () => number): Hono {
   app.use((c, next) => (c.req.path === "/api/slides/chat" || c.req.path === "/api/canvas/chat" ? chat : normal)(c, next));
   app.onError((e, c) => {
     const status = errorStatus(e);
-    // Hono が投げる JSON の読み違いは英語なので、日本語にそろえる
-    const message = e instanceof HTTPException && status === 400 ? "JSON 本文が読めない" : e.message;
+    const en = c.req.header("X-Kumu-Language") === "en";
+    const message = e instanceof HTTPException && status === 400 ? (en ? "Invalid JSON body." : "JSON 本文が読めない")
+      : en && "en" in e && typeof e.en === "string" ? e.en : e.message;
     return c.json({ error: message }, status as 400);
+  });
+  app.post("/api/ui/language", jsonBody, async (c) => {
+    const body = c.req.valid("json"), { language } = body;
+    if (Object.keys(body).length !== 1 || (language !== "ja" && language !== "en")) throw liveError("Choose en or ja.", "言語は en か ja を指定する");
+    await saveUiSettings({ language });
+    return c.json({ ok: true });
   });
   app.get("/assets/live.js", (c) => c.body(LIVE_JS, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" }));
   app.get("/assets/live.css", (c) => c.body(LIVE_CSS, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" }));
@@ -62,12 +75,14 @@ export const jsonBody = validator("json", (value, c): Record<string, unknown> =>
 });
 
 /** 画面の殻を CSP つきで返す。アプリは /assets/live.js が #app に描く。data は画面が最初に読む JSON（選択画面の候補など）。 */
-export function sendShell(c: Context, title: string, data?: unknown, status = 200): Response {
-  return c.html(shell(title, data), status as 200, { "content-security-policy": CSP, "cache-control": "no-store" });
+export function sendShell(c: Context, title: string, data?: object, status = 200): Response {
+  const ui = uiSettings();
+  const language = ui.language ?? (/^ja(?:-|,|;|$)/i.test(c.req.header("accept-language") ?? "") ? "ja" : "en");
+  return c.html(shell(title, { ...ui, language }, data), status as 200, { "content-security-policy": CSP, "cache-control": "no-store" });
 }
 
-function shell(title: string, data?: unknown): string {
+function shell(title: string, ui: UiSettings, data?: object): string {
   const esc = (t: string) => t.replace(/[<&]/g, (ch) => (ch === "<" ? "&lt;" : "&amp;"));
-  const json = data === undefined ? "" : `<script type="application/json" id="kumu-boot">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/assets/live.css"></head><body><div id="app"></div>${json}<script src="/assets/live.js"></script></body></html>`;
+  const json = `<script type="application/json" id="kumu-boot">${JSON.stringify({ ui, ...data }).replace(/</g, "\\u003c")}</script>`;
+  return `<!doctype html><html lang="${ui.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/assets/live.css"></head><body><div id="app"></div>${json}<script src="/assets/live.js"></script></body></html>`;
 }

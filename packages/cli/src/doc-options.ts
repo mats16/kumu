@@ -14,34 +14,43 @@ export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   html: ["--out", ...COMPILE], live: PREVIEW, serve: PREVIEW,
   new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
-export const USAGE = `usage: kumu-docs <コマンド> [引数]
+export const USAGE = `usage: kumu-docs <command> [arguments]
   kumu-docs --version
-  kumu-docs --help・kumu-docs <コマンド> --help
-  手元（Google を呼ばない）:
-    schema [--brief]                          doc.json の JSON Schema / 早見表（kumu schema docs）
-    themes                                    テーマの一覧（standard と --theme-file）
-    init <テンプレートの doc.json> --out <フォルダ>  doc.json と body の原稿・画像を写す（remote は写さない）。既存ファイルは上書きしない
-    lint <doc.json> [--document <文書>] [--template <doc.json>] [--brief] [--external] [--no-suppress]  構造・表記・配置と、refs の台帳に対する節の事実（ref/*）を点検。--document は Google 固有点検を追加。
-                                               --external は社外向けとして点検する（公開でない出典へのリンクを止める）。--no-suppress は suppress を無視して全件出す
-    refs-dump <doc.json>                      出典の照合に読む Markdown（テーマは解かない。原稿の外の画像は --assets で渡す）。refs の台帳の事実・出典と、節ごとの本文（<!-- facts: … --> で紐付けた事実）を並べる
-    render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <フォルダ> [--changed] | --base64)
-                                               WebP の絶対パス {rendered, unchanged, removed} または base64 を返す
-    html <doc.json> --out <フォルダ>           書体・画像と Viewer を埋め込んだ index.html
-    live <doc.json> [--port 8080] [--no-open]   文書を /docs で縦に並べて表示（閲覧のみ）。原稿を保存すると更新
-    serve <doc.json> [--port 8080] [--no-open]  live と同じ文書のプレビューを開く
-  Google:
-    new <Drive のフォルダ> <YYYYMMDD_名前> [doc.json]   空の Google Doc を作って組み、作った文書の ID を doc.json の remote.google.fileId に書き込む（remote.google がもうあれば、作らずに止める）
-    apply [doc.json] [--force]                  doc.json の remote.google.fileId が指す Google Docs の本文を置き換える。画面での修正・未解決コメントがあれば止まる。--force はこの確認を省く
-    check <文書> [doc.json] [--template <doc.json>] [--out <フォルダ>]  document.json・text.md・doc.pdf・ページ画像と実物の点検
-    export <文書> <出力.docx か .pdf>          Word / PDF で書き出す
-  組むときの値（--assets は探索先の追加。それ以外は引数 > 環境変数 > $KUMU_HOME/config.json（既定 ~/.kumu/config.json）> 既定値。繰り返すパスは環境変数では : か ; で区切る）:
-    --copyright <文>       著作権表示（KUMU_COPYRIGHT）
-    --theme-file <パス>    テーマ JSON（繰り返し可。KUMU_DOCS_THEME_FILE）
-    --default-theme <名前> theme の省略値（KUMU_DOCS_DEFAULT_THEME）
-    --assets <フォルダ>    原稿の隣にない素材の追加探索先（引数 → KUMU_ASSETS → $KUMU_HOME/assets の順。繰り返し可。KUMU_ASSETS）
-    --logo <URL かパス>    cover.logo の省略値（KUMU_DOCS_LOGO）
-    --lang <言語>          図表の題・出典の言語（KUMU_DOCS_LANG）
-  終了コード: 0 = 成功、1 = 点検の要修正、2 = 引数・入力・実行環境の誤り`;
+  kumu-docs --help or kumu-docs <command> --help
+  Local commands
+    schema [--brief]                           Print the doc.json schema or compact reference (kumu schema docs).
+    themes                                     List standard and custom themes.
+    init <template-doc.json> --out <dir>       Copy the manifest, Markdown and images without remote. Never overwrite files.
+    lint <doc.json> [--document <document>] [--template <doc.json>] [--brief] [--external] [--no-suppress]
+      Check structure, writing, layout and section facts. Add Google checks with --document.
+      Use --external to flag links to sources in the refs ledger unless marked public: true.
+      Use --no-suppress to include suppressed findings.
+    refs-dump <doc.json>                       Print facts, sources and linked sections in Markdown. No theme resolution.
+    render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
+      Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
+    html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
+    live <doc.json> [--port 8080] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
+      Browse the outline and see changes on save. The language selector saves ui.language in $KUMU_HOME/config.json.
+    serve <doc.json> [--port 8080] [--no-open] Open the same read-only preview as live.
+      Switch between English and Japanese. The preview saves ui.language in $KUMU_HOME/config.json.
+  Google commands
+    new <Drive-folder> <YYYYMMDD_name> [doc.json]
+      Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.
+    apply [doc.json] [--force]
+      Replace the body of remote.google.fileId. Stop on manual edits or open comments. --force skips these checks.
+    check <document> [doc.json] [--template <doc.json>] [--out <dir>]
+      Check the saved document and export document.json, text.md, doc.pdf and page images.
+    export <document> <output.docx|output.pdf> Export as Word or PDF.
+  Build settings
+    Flags override environment variables, then $KUMU_HOME/config.json (default ~/.kumu/config.json), then defaults.
+    Asset directories are additive. For example, use --assets a --assets b.
+    --copyright <text>       Copyright notice (KUMU_COPYRIGHT).
+    --theme-file <path>      Repeat for each theme JSON. KUMU_DOCS_THEME_FILE uses ":" on macOS/Linux or ";" on Windows.
+    --default-theme <name>   Fallback theme (KUMU_DOCS_DEFAULT_THEME).
+    --assets <dir>           Repeat for each directory. Search flags, KUMU_ASSETS (":" on macOS/Linux, ";" on Windows), then $KUMU_HOME/assets.
+    --logo <URL|path>        Default cover.logo (KUMU_DOCS_LOGO).
+    --lang <language>        Language for captions and sources (KUMU_DOCS_LANG).
+  Exit codes: 0 success, 1 check failed, 2 invalid arguments, input or environment.`;
 
 const BOOLS = new Set(["--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open"]);
 const VALUES = new Set(["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);

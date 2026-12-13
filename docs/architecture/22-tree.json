@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "解く・置く",
- "title": "JSON の木が、そのままページの箱の入れ子になる",
- "lead": "spec が木を確かめて既定値を埋め、layout が木を上から順に pt の座標へ置く",
+ "kicker": "Parsing and placement",
+ "title": "The JSON tree maps directly to nested boxes",
+ "lead": "The spec layer validates the tree and fills defaults. Layout assigns coordinates in points.",
  "body": [
   {
    "type": "frame",
@@ -157,11 +157,11 @@
      ],
      "color": "ACCENT",
      "lineWidth": 2,
-     "label": "置く"
+     "label": "Place"
     },
     {
      "type": "text",
-     "text": "**ページ（13.33 × 7.5 in）**",
+     "text": "**Page (13.33 × 7.5 in)**",
      "x": 6.6,
      "y": 0,
      "w": 3.5
@@ -236,5 +236,5 @@
    ]
   }
  ],
- "speakerNotes": "点線の枠が body と row。row は items を横に、stack は縦に、grid は列の数で折り返して並べる。x と y は frame の中だけに書ける。"
+ "speakerNotes": "The dashed boxes mark body and row. A row places items across, a stack vertically and a grid in columns. Only frame children accept x and y."
 }

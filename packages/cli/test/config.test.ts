@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { nodeFs } from "@kumu/core/fs-node";
@@ -8,7 +8,7 @@ import { compileDocument } from "@kumu/docs-core/compile-document";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { fetchFonts } from "@kumu/render/raster";
 import { KumuError } from "@kumu/core/errors";
-import { applySettings, readConfig, resolveSettings } from "../src/config.ts";
+import { applySettings, readConfig, resolveSettings, saveUiSettings, uiSettings } from "../src/config.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -292,4 +292,56 @@ test("compare のブラウザー比較は CLI オプションだけで追加す�
   const explicit = cli([...base, "--browser", missingBrowser], env);
   expect(explicit.status).toBe(2);
   expect(explicit.stderr).toContain(missingBrowser);
+});
+
+test("live の設定は変更した項目だけを書き戻し、文書の言語と分ける", async () => {
+  const { env, path } = setup();
+  await saveUiSettings({ language: "en" }, env);
+  expect(uiSettings(readConfig(env))).toEqual({ language: "en" });
+  const raw = { ...JSON.parse(readFileSync(path, "utf8")), docs: { lang: "ja" }, company: "Example" };
+  writeFileSync(path, JSON.stringify(raw, null, 4));
+  await saveUiSettings({ model: "test/sonnet", reasoning_effort: "high" }, env);
+  expect(uiSettings(readConfig(env))).toEqual({ language: "en", model: "test/sonnet", reasoning_effort: "high" });
+  await saveUiSettings({ model: undefined, reasoning_effort: undefined }, env);
+  expect(readFileSync(path, "utf8")).toBe(JSON.stringify(raw, null, 4));
+  writeFileSync(path, "{");
+  await expect(saveUiSettings({ language: "ja" }, env)).rejects.toThrow();
+  expect(readFileSync(path, "utf8")).toBe("{");
+  expect(existsSync(path + ".lock")).toBe(false);
+});
+
+test("設定ファイルのリンク先がないときは読み書きとも直し方を示し、リンクを置き換えない", async () => {
+  const { env, path, home } = setup();
+  symlinkSync("shared.json", path);
+  const error = /config\.json.*リンク先がない.*作成.*リンクを修正/;
+  expect(() => uiSettings(readConfig(env))).toThrow(error);
+  await expect(saveUiSettings({ language: "ja" }, env)).rejects.toThrow(error);
+  expect(lstatSync(path).isSymbolicLink()).toBe(true);
+  expect(existsSync(join(home, "shared.json"))).toBe(false);
+});
+
+test("別の live が設定を保存し終えてからリンク先を読み直す", async () => {
+  const { env, path } = setup();
+  const target = path + ".shared";
+  writeFileSync(target, "{}");
+  symlinkSync(target, path);
+  mkdirSync(target + ".lock");
+  const saving = saveUiSettings({ language: "ja" }, env);
+  writeFileSync(target, JSON.stringify({ ui: { model: "test/sonnet" } }));
+  rmdirSync(target + ".lock");
+  await saving;
+  expect(lstatSync(path).isSymbolicLink()).toBe(true);
+  expect(uiSettings(readConfig(env))).toEqual({ language: "ja", model: "test/sonnet" });
+});
+
+test.each(["language", "model", "reasoning_effort"])("ui.%s の不正な値は live と doctor でだけ検査する", (key) => {
+  const { env } = setup({ ui: { [key]: "" } });
+  expect(() => uiSettings(readConfig(env))).toThrow(`/ui/${key}`);
+  expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
+  expect(cli(["doctor", "--brief"], env).stdout).toContain(`/ui/${key}`);
+});
+
+test("ui の未知キーは近い設定名を示す", () => {
+  const { env } = setup({ ui: { reasoning_effor: "low" } });
+  expect(readConfig(env).errors[0]!.message).toContain("reasoning_effort に書き直す");
 });

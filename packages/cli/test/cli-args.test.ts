@@ -30,7 +30,7 @@ test.each([
   [["rendr", "deck.json"], "知らないコマンド: rendr（render のことなら、そう書く）"],
   [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
   [["ref-search", "unity"], "知らないコマンド: ref-search（refs-search のことなら、そう書く）"],
-  [["refs-search", "unity"], "refs-search の引数が足りない:\n    refs-search <語> <フォルダ|台帳>…"],
+  [["refs-search", "unity"], "refs-search の引数が足りない:\n    refs-search <query> <dir|ledger>..."],
   [["build", "deck.json", "--pages", "3"], "kumu build は kumu apply に変わった。引数はそのまま"],
   [["aply", "deck.json"], "知らないコマンド: aply（apply のことなら、そう書く）"],
   [["apply"], "apply の引数が足りない:\n    apply <deck.json>"],
@@ -188,6 +188,7 @@ test.each([[["--help"]], [["-h"]], [["help"]]] as [string[]][])("%j: USAGE の�
   console.log = (s: unknown) => got.push(s);
   await main(argv);
   expect(got).toEqual([USAGE]);
+  expect(USAGE).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
 });
 
 test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]],
@@ -196,8 +197,8 @@ test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json"
   console.log = (s: string) => got.push(s);
   await main(argv);
   expect(got[0]).toStartWith("usage: kumu render <deck.json>");
-  expect(got[0]).toContain("--copyright <文>");
-  expect(got[0]).not.toContain("thumbnails <デッキ>");
+  expect(got[0]).toContain("--copyright <text>");
+  expect(got[0]).not.toContain("thumbnails <presentation>");
 });
 
 test.each(["--out", "--copyright", "--company"])("%s の値の -h はヘルプにせず、デッキを読もうとして止まる", async (flag) => {
@@ -230,7 +231,7 @@ test("組むときの値を受けないコマンドの --help には、その節
   const got: string[] = [];
   console.log = (s: string) => got.push(s);
   await main(["thumbnails", "--help"]);
-  expect(got[0]).toStartWith("usage: kumu thumbnails <デッキ>");
+  expect(got[0]).toStartWith("usage: kumu thumbnails <presentation>");
   expect(got[0]).not.toContain("--copyright");
 });
 

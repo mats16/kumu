@@ -5,6 +5,7 @@ import { FONT_VERTICAL, SINGLE_WEIGHT } from "@kumu/core/fonts.gen";
 import { codePoints } from "@kumu/core/py";
 import type { Glyphs, SceneDiagnostic } from "@kumu/core/scene";
 import { emWidth } from "@kumu/core/text";
+import { tr } from "@kumu/ui/i18n";
 
 const NS = "http://www.w3.org/2000/svg";
 const PX = 100; // 測る字の大きさ（幅は字の大きさに比例する）
@@ -50,13 +51,24 @@ export function measurePageText(svg: SVGSVGElement, used: string[], reasons: Rec
     text.set(key, (text.get(key) ?? "") + span.textContent);
   }
   const bad = missingFonts(used, document.fonts as unknown as Iterable<FontFace>, (font, key) => document.fonts.check(font, text.get(key) || " "));
-  const diagnostics = bad.map((f): SceneDiagnostic => ({ rule: "layout/font-missing", layer: "layout", severity: "warn", page, message: `書体 ${f} が使えない（代わりの書体で描いている。${reasons[f] ?? "ページの @font-face か Google Fonts に、この書体・太さがない"}）` }));
+  const diagnostics = bad.map((f): SceneDiagnostic => ({
+    rule: "layout/font-missing", layer: "layout", severity: "warn", page,
+    message: tr(`Using a fallback for ${f}. ${reasons[f] ?? "This family and weight are missing from the page's @font-face rules or Google Fonts."}`,
+      `書体 ${f} が使えない（代わりの書体で描いている。${reasons[f] ?? "ページの @font-face か Google Fonts に、この書体・太さがない"}）`),
+  }));
   let worst: [number, string] = [0, ""];
   for (const t of Array.from(svg.querySelectorAll<SVGTextElement>("text[data-kumu-max]"))) {
     const d = t.getComputedTextLength() - Number(t.dataset.kumuMax);
     if (d > worst[0]) worst = [d, t.textContent ?? ""];
   }
-  if (worst[0] > OVER_PT) diagnostics.push({ rule: "layout/width-drift", layer: "layout", severity: "warn", page, message: `「${codePoints(worst[1].trim()).slice(0, 20).join("")}」の行が、ブラウザーで枠から ${worst[0].toFixed(1)} pt はみ出す（切れる所のない語か、ブラウザーの字幅のずれ）` });
+  if (worst[0] > OVER_PT) {
+    const sample = codePoints(worst[1].trim()).slice(0, 20).join(""), excess = worst[0].toFixed(1);
+    diagnostics.push({
+      rule: "layout/width-drift", layer: "layout", severity: "warn", page,
+      message: tr(`“${sample}” exceeds its frame by ${excess} pt. Check for unbreakable text or differences in browser font metrics.`,
+        `「${sample}」の行が、ブラウザーで枠から ${excess} pt はみ出す（切れる所のない語か、ブラウザーの字幅のずれ）`),
+    });
+  }
   return { bad, diagnostics };
 }
 
@@ -229,8 +241,9 @@ export async function loadWebFonts(need: Map<string, Set<string>>, webFonts: boo
           ok = (await before(Promise.all(linksOf(got).map(settle)), deadline)).every(Boolean);
         }
         if (!ok) reasons[key] = base === CSS2
-          ? "Google Fonts から取れなかった。CSP なら fonts.googleapis.com（style-src）と fonts.gstatic.com（font-src）を許可するか、ページに @font-face を書いて createRenderer({ webFonts: false }) にする"
-          : `${base} から取れなかった`;
+          ? tr("Could not load Google Fonts. If CSP blocks it, allow fonts.googleapis.com in style-src and fonts.gstatic.com in font-src, or define @font-face on the page and use createRenderer({ webFonts: false }).",
+            "Google Fonts から取れなかった。CSP なら fonts.googleapis.com（style-src）と fonts.gstatic.com（font-src）を許可するか、ページに @font-face を書いて createRenderer({ webFonts: false }) にする")
+          : tr(`Could not load fonts from ${base}.`, `${base} から取れなかった`);
       }
       // CSS の load の直後は、その @font-face がまだ document.fonts にないことがある（Chrome は style を計算するときに載せる。本物の Google Fonts で 6 回に 5 回。
       // Safari はキャッシュから CSS が届くと、もっと遅れる）。載るまで短い間隔で待ってから、書体を待つ。
@@ -253,10 +266,11 @@ export async function loadWebFonts(need: Map<string, Set<string>>, webFonts: boo
         }
       }
       if (!reasons[key] && missing())
-        reasons[key] = library ? "Google Fonts の書体を読み込めなかった" : `ページの @font-face の太さ ${w} を、描く字の範囲で読み込めなかった（ブラウザーが代わりの書体で描く）`;
+        reasons[key] = library ? tr("Could not load the font from Google Fonts.", "Google Fonts の書体を読み込めなかった")
+          : tr(`Could not load the page's @font-face at weight ${w} for these characters.`, `ページの @font-face の太さ ${w} を、描く字の範囲で読み込めなかった（ブラウザーが代わりの書体で描く）`);
     } catch (e) {
       if (e !== TIMED_OUT) throw e;
-      reasons[key] = "書体の準備が 10 秒で終わらなかった（あとから届けば描き直す）";
+      reasons[key] = tr("Font loading timed out after 10 seconds. The viewer will redraw when the font arrives.", "書体の準備が 10 秒で終わらなかった（あとから届けば描き直す）");
     }
   }));
   return reasons;

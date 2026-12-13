@@ -2,6 +2,9 @@
 // 厳しい CSP（style 属性の文字列なし・innerHTML なし）で動くよう、見た目は class と CSS の変数（tokens.css・ui.css）で付ける。
 import { render, type ButtonHTMLAttributes, type ComponentChild, type ComponentChildren, type Ref, type SVGAttributes } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { tr } from "./i18n.ts";
+
+export { tr };
 
 export function Icon({ d, size = 18, fill = false, class: cls = "" }: { d: string; size?: number; fill?: boolean; class?: string }) {
   return (
@@ -28,13 +31,12 @@ export function Spinner({ children }: { children?: ComponentChildren }) {
 
 export type FeedbackState = "queued" | "received" | "completed";
 
-const FEEDBACK_TEXT: Record<FeedbackState, string> = { queued: "Agent の受信待ち", received: "Agent が受信しました", completed: "Agent が処理を完了しました" };
-
 /** Agent に送った指示の状態（受信待ち → 受信 → 完了）。error があればそれを出す */
 export function FeedbackStatus({ status, error }: { status?: FeedbackState; error?: string }) {
+  const FEEDBACK_TEXT = { queued: tr("Waiting for agent", "Agent の受信待ち"), received: tr("Received by agent", "Agent が受信しました"), completed: tr("Completed by agent", "Agent が処理を完了しました") };
   const text = error || (status ? FEEDBACK_TEXT[status] : "");
   return (
-    <span class={`kumu-feedback${error ? " kumu-error-text" : ""}`} role="status" title={status === "queued" && !error ? "チャットで Live Mode の指示を受信するよう Agent に伝えてください" : undefined}>
+    <span class={`kumu-feedback${error ? " kumu-error-text" : ""}`} role="status" title={status === "queued" && !error ? tr("Ask the agent in chat to receive live feedback.", "チャットで Live Mode の指示を受信するよう Agent に伝えてください") : undefined}>
       {text}
     </span>
   );
@@ -42,7 +44,7 @@ export function FeedbackStatus({ status, error }: { status?: FeedbackState; erro
 
 /** Agent への指示の入力欄。Enter で送り、Shift+Enter で改行する。変換を確定する Enter は送らない（Safari は isComposing を外して keyCode 229 を返す）。
  * 本文と添付が両方空のときと送信中は、送信ボタンを押せない。高さは中身に合わせる。 */
-export function PromptBox({ value, onInput, onSend, sending = false, readOnly, placeholder, label = "Agent への指示", sendLabel = "Agent に送信", maxLength = 8000, children, controls, attachments, class: cls = "" }: {
+export function PromptBox({ value, onInput, onSend, sending = false, readOnly, placeholder, label = tr("Instructions for the agent", "Agent への指示"), sendLabel = tr("Send to agent", "Agent に送信"), maxLength = 8000, children, controls, attachments, class: cls = "" }: {
   value: string; onInput: (v: string) => void; onSend: () => void; sending?: boolean; readOnly?: boolean; placeholder?: string; label?: string; sendLabel?: string; maxLength?: number; children?: ComponentChildren; controls?: ComponentChildren; attachments?: ComponentChildren; class?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -74,10 +76,10 @@ export type LintCounts = { errors: number; warnings: number; deltaErrors?: numbe
 /** 案の点検の件数。元の状態は差を出さない */
 export function lintText(item: LintCounts, original: boolean): string {
   const delta = (d?: number) => (!d ? "" : d < 0 ? ` (${d})` : ` (+${d})`);
-  if (item.errors > 0) return `要修正 ${item.errors}${original ? "" : delta(item.deltaErrors)}`;
-  if (item.warnings > 0) return `確認 ${item.warnings}${original ? "" : delta(item.deltaWarnings)}`;
+  if (item.errors > 0) return `${tr("Errors", "要修正")} ${item.errors}${original ? "" : delta(item.deltaErrors)}`;
+  if (item.warnings > 0) return `${tr("Warnings", "確認")} ${item.warnings}${original ? "" : delta(item.deltaWarnings)}`;
   const saved = -((item.deltaErrors ?? 0) + (item.deltaWarnings ?? 0));
-  return !original && saved > 0 ? `lint OK (-${saved})` : "チェック済み";
+  return !original && saved > 0 ? `lint OK (-${saved})` : tr("Checked", "チェック済み");
 }
 
 export function LintBadge({ item, original, class: cls = "" }: { item: LintCounts; original: boolean; class?: string }) {
@@ -88,10 +90,10 @@ export function LintBadge({ item, original, class: cls = "" }: { item: LintCount
 export type DiagnosticLine = { severity: string; rule: string; message: string; where?: string; page?: number };
 
 export const diagnosticLine = (d: DiagnosticLine): string =>
-  `${d.severity === "error" ? "要修正" : "要確認"} [${d.rule}] ${d.page === 0 ? "デッキ: " : ""}${d.message}${d.where ? `（${d.where}）` : ""}`;
+  `${d.severity === "error" ? tr("Error", "要修正") : tr("Warning", "要確認")} [${d.rule}] ${d.page === 0 ? tr("Deck: ", "デッキ: ") : ""}${d.message}${d.where ? tr(` (${d.where})`, `（${d.where}）`) : ""}`;
 
 export function DiagnosticList({ items, class: cls = "" }: { items: DiagnosticLine[]; class?: string }) {
-  return <pre class={`kumu-diagnostics ${cls}`}>{items.map(diagnosticLine).join("\n") || "指摘なし"}</pre>;
+  return <pre class={`kumu-diagnostics ${cls}`}>{items.map(diagnosticLine).join("\n") || tr("No findings", "指摘なし")}</pre>;
 }
 
 /** SVG の文字列を XML として読んで入れる（innerHTML を使わない）。中は Preact に比べさせない。

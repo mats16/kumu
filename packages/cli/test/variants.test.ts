@@ -10,7 +10,7 @@ import { KumuError } from "@kumu/core/errors";
 import { prepareDeck } from "@kumu/slides-google/prepare-deck";
 import { main as cliMain } from "../src/cli.ts";
 import { main } from "../src/slides.ts";
-import { openChrome, startLive } from "./live-server.ts";
+import { japaneseHome, openChrome, startLive } from "./live-server.ts";
 import { applyVariantPatch, inspectTarget, resolveTargetSpec } from "../src/variants/target.ts";
 import { evaluateVariants } from "../src/variants/evaluate.ts";
 
@@ -214,7 +214,7 @@ test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・要
   writeFileSync(join(dir, "p02.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "二枚目", body: [{ type: "text", text: "本文" }] }));
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "編集画面", pages: ["p01.json", "p02.json"] }));
   const original = readFileSync(p1, "utf8");
-  const srv = await startLive(["live", deck, "--port", "0", "--no-open", "--feedback", "--copyright", "© Example"]);
+  const srv = await startLive(["live", deck, "--port", "0", "--no-open", "--feedback", "--copyright", "© Example"], { home: japaneseHome(dir) });
   const chrome = await openChrome(join(dir, "profile"));
   const { evaluate, until, key } = chrome;
   const poll = (args: string[]) => {

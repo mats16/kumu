@@ -130,18 +130,18 @@ async function crateNotices(dir: string, pkg: string, targets: Record<string, st
       if (!gh) throw new Error(`${c.name} ${c.version} に許諾のファイルがなく、GitHub のリポジトリも分からない`);
       const branch = (await api(`repos/${gh}`)).default_branch;
       files = (await topLicenses(gh, branch)).map((f) => f.text);
-      note = `（crate に許諾のファイルがないため https://github.com/${gh} の ${branch} から取った）`;
+      note = ` (crate has no license file, retrieved from https://github.com/${gh} on ${branch})`;
       if (!files.length && /^[\w.-]+$/.test(c.license)) {
         // リポジトリにも原文がなく、Cargo.toml が許諾を 1 つだけ言うもの。SPDX の本文で補う。著作権者は推測して追加しない
         const text = c.license === "MIT" ? MIT : await get(`https://raw.githubusercontent.com/spdx/license-list-data/main/text/${c.license}.txt`);
         files = [text];
-        note = `（crate にもリポジトリにも原文がないため、Cargo.toml の license = "${c.license}" から本文を補った）`;
+        note = ` (no text in the crate or repository, supplied from Cargo.toml license = "${c.license}")`;
       }
       if (!files.length) throw new Error(`${c.name} ${c.version} の許諾の原文が見つからない`);
     }
-    const where = Object.keys(targets).length > 1 && used.get(c)!.size < Object.keys(targets).length ? `、${[...used.get(c)!].join("・")} だけ` : "";
+    const where = Object.keys(targets).length > 1 && used.get(c)!.size < Object.keys(targets).length ? `, ${[...used.get(c)!].join(", ")} only` : "";
     // 許諾のファイルに加え、crate のソースの各ファイルの著作権の表示も残す
-    notices.push({ title: `${c.name} ${c.version}（${c.license}${where}）${note}`, texts: [...files, ...sourceNotices(c.dir, shipped(c.dir))] });
+    notices.push({ title: `${c.name} ${c.version} (${c.license}${where})${note}`, texts: [...files, ...sourceNotices(c.dir, shipped(c.dir))] });
   }
   const expr = (t: string) => and(...crates.filter((c) => used.get(c)!.has(t)).map((c) => c.license));
   return { crates, notices, expr };
@@ -180,20 +180,20 @@ async function resvg(): Promise<string> {
     "",
     head.trim(),
     "",
-    "## wasm に入っている Rust のクレート",
+    "## Rust crates in the WebAssembly module",
     "",
-    `index_bg.wasm は resvg-js ${RESVG.tag} を ${rustc[1]}（${rustc[2]}、${rustc[3]}）で wasm32-unknown-unknown に組んだもの。タグには Cargo.lock がないので、`,
-    `${RESVG.released} より前に出た版で依存を解いた lock（${repoUrl}/blob/main/tools/licenses/resvg-wasm-2.6.2.Cargo.lock）から、`,
-    "`cargo tree -p resvg-js --target wasm32-unknown-unknown -e normal,no-proc-macro` のクレートを並べた。wasm に残るクレートのパスと版は、すべてこの lock と合う。",
-    `MPL-2.0 の部分（resvg-js、${mpl.join("、")}）は手を加えずに使っている。ソースは ${fullGit.map((g) => `https://github.com/${g.repo}/tree/${g.sha}`).join("・")} と https://github.com/yisibl/resvg-js/tree/${RESVG.tag}、写しは ${repoUrl}/releases/tag/${release} にある。`,
+    `index_bg.wasm was built from resvg-js ${RESVG.tag} for wasm32-unknown-unknown using Rust ${rustc[1]} (${rustc[2]}, ${rustc[3]}).`,
+    `The tag has no Cargo.lock. We resolved dependencies released before ${RESVG.released} in this lockfile (${repoUrl}/blob/main/tools/licenses/resvg-wasm-2.6.2.Cargo.lock).`,
+    "The list comes from `cargo tree -p resvg-js --target wasm32-unknown-unknown -e normal,no-proc-macro`. All crate paths and versions found in the module match this lockfile.",
+    `We use the MPL-2.0 components (resvg-js, ${mpl.join(", ")}) unchanged. Sources are available at ${fullGit.map((g) => `https://github.com/${g.repo}/tree/${g.sha}`).join(", ")} and https://github.com/yisibl/resvg-js/tree/${RESVG.tag}. An archive is available at ${repoUrl}/releases/tag/${release}.`,
     "",
     section("###", r.notices),
-    "## Rust の標準ライブラリ（MIT OR Apache-2.0）",
+    "## Rust standard library (MIT OR Apache-2.0)",
     "",
     section("###", std),
-    "## 許諾の本文",
+    "## License texts",
     "",
-    "上の [R番号] が指す本文。原文の塊が完全に同じものは 1 度だけ書いた。",
+    "The [R] references above point to these texts. Identical blocks appear once.",
     "",
     book.appendix("###"),
   ].join("\n");
@@ -205,21 +205,21 @@ async function webp(): Promise<string> {
   const files = ["LICENSE", "system/lib/libc/musl/COPYRIGHT", "system/lib/libcxx/LICENSE.TXT", "system/lib/libcxxabi/LICENSE.TXT", "system/lib/compiler-rt/LICENSE.TXT"];
   book = new NoticeBook("W");
   const texts: Notice[] = [
-    { title: `Emscripten ${tag} の実行時の部品（system/lib）`, texts: [...await Promise.all(files.map((f) => raw(em, tag, f))), ...scan(em, tag, ["/LICENSE", "/system/lib/"])] },
+    { title: `Emscripten ${tag} runtime (system/lib)`, texts: [...await Promise.all(files.map((f) => raw(em, tag, f))), ...scan(em, tag, ["/LICENSE", "/system/lib/"])] },
     { title: `libwebp ${WEBP.libwebp}`, texts: scan("webmproject/libwebp", WEBP.libwebp) },
   ];
   return [
     `SPDX-License-Expression: ${and("Apache-2.0", "BSD-3-Clause", "MIT OR NCSA", "MIT", "Apache-2.0 WITH LLVM-exception")}`,
     "",
-    `## wasm に入っている C・C++ の部品`,
+    `## C and C++ components in WebAssembly`,
     "",
-    `codec/ の wasm は、libwebp（https://github.com/webmproject/libwebp/tree/${WEBP.libwebp}、BSD-3-Clause。原文は上の LICENSE.codec.md）を Emscripten ${tag} で組んだもの。`,
-    "Emscripten の実行時の部品（JS の glue と embind、musl の libc、libc++・libc++abi、compiler-rt）が wasm と JS に入る。",
+    `The WebAssembly modules in codec/ were built from libwebp (https://github.com/webmproject/libwebp/tree/${WEBP.libwebp}, BSD-3-Clause, see LICENSE.codec.md above) with Emscripten ${tag}.`,
+    "The WebAssembly and JavaScript bundles include Emscripten runtime components (JavaScript glue and embind, musl libc, libc++, libc++abi and compiler-rt).",
     "",
     section("###", texts),
-    "## 許諾の本文",
+    "## License texts",
     "",
-    "上の [W番号] が指す本文。",
+    "The [W] references above point to these texts.",
     "",
     book.appendix("###"),
   ].join("\n");
@@ -287,7 +287,7 @@ async function bunPortNotices(markdown: string, native: Map<string, { commit: st
         const body = license === "MIT" ? MIT : await get(`https://raw.githubusercontent.com/spdx/license-list-data/main/text/${license}.txt`);
         texts = [manifest, body];
       }
-      notices.push({ title: `${reference}（${name}@${version}）`, texts });
+      notices.push({ title: `${reference} (${name}@${version})`, texts });
       continue;
     }
     if (!pin) {
@@ -317,7 +317,7 @@ async function bunPortNotices(markdown: string, native: Map<string, { commit: st
       }
     }
     if (!texts.length) throw new Error(`${reference} の許諾の原文がない`);
-    notices.push({ title: `${reference}（${pin.repo}@${pin.commit}）`, texts });
+    notices.push({ title: `${reference} (${pin.repo}@${pin.commit})`, texts });
   }
   writeFileSync(file, JSON.stringify(pins, null, 2) + "\n");
   return notices;
@@ -358,7 +358,7 @@ async function bun(): Promise<string> {
     // 最上位の許諾のファイルが各ファイルの著作権者を挙げきらない（libarchive の COPYING など）ので、ソース全部の表示も残す
     texts.push(...scan(p.repo, p.commit));
     if (!texts.length) throw new Error(`${p.repo}@${p.commit} に許諾の原文がない`);
-    c.push({ title: `${name}（https://github.com/${p.repo}/tree/${p.commit}、${C_SPDX[name]}）`, texts });
+    c.push({ title: `${name} (https://github.com/${p.repo}/tree/${p.commit}, ${C_SPDX[name]})`, texts });
     native.set(p.repo, { commit: p.commit });
     cExpr.push(C_SPDX[name]);
     if (name === "tinycc") sources.push({ file: `tinycc-${p.commit.slice(0, 10)}.tar.gz`, repo: p.repo, ref: p.commit });
@@ -370,7 +370,7 @@ async function bun(): Promise<string> {
   const icu: Notice[] = [{ title: `ICU ${icuVersion}`, texts: [await raw("unicode-org/icu", `release-${icuVersion}`, "LICENSE"), ...scan("unicode-org/icu", `release-${icuVersion}`, ["/icu4c/source/common/", "/icu4c/source/i18n/", "/icu4c/source/stubdata/"])] }];
   const flags = readFileSync(join(dir, "scripts/build/flags.ts"), "utf8"), image = readFileSync(join(dir, "scripts/build/ci-images/spec.ts"), "utf8");
   if (!["-static-libstdc++", "-static-libgcc"].every((s) => flags.includes(s)) || !GCC.archives.every((s) => image.includes(s))) throw new Error("Bun の Linux GNU のリンク設定と GCC sysroot の固定情報を点検する");
-  const gcc: Notice[] = [{ title: `GCC ${GCC.version} libstdc++・libgcc（Ubuntu ${GCC.package}、${GCC_SPDX}）`, texts: [
+  const gcc: Notice[] = [{ title: `GCC ${GCC.version} libstdc++, libgcc (Ubuntu ${GCC.package}, ${GCC_SPDX})`, texts: [
     readFileSync(join(out, `gcc-${GCC.version}-ubuntu.txt`), "utf8"),
     ...await Promise.all(["COPYING", "COPYING3", "COPYING.RUNTIME"].map((f) => raw("gcc-mirror/gcc", GCC.commit, f))),
     ...scan("gcc-mirror/gcc", GCC.commit, ["/COPYING*", "/libgcc/", "/libstdc++-v3/include/", "/libstdc++-v3/libsupc++/", "/libstdc++-v3/src/", "/libiberty/cp-demangle*", "/include/demangle.h", "/include/ansidecl.h", "/include/libiberty.h", "/gcc/libgcc2.*", "/gcc/unwind*", "/gcc/gthr*", "/gcc/tsystem.h"]),
@@ -391,7 +391,7 @@ async function bun(): Promise<string> {
   const fallbackNotices: Notice[] = readdirSync(join(fallbacks, "node_modules"), { recursive: true, encoding: "utf8" })
     .filter((f) => /(^|\/node_modules\/)(@[^/]+\/)?[^/@]+$/.test(f) && existsSync(join(fallbacks, "node_modules", f, "package.json"))).sort()
     .map((f) => { const at = join(fallbacks, "node_modules", f); return { title: f, texts: sourceNotices(at, shipped(at)) }; });
-  const inTree: Notice[] = [{ title: `oven-sh/bun@bun-v${BUN} の src/・packages/bun-usockets・packages/bun-uws`, texts: sourceNotices(dir, sh(["git", "ls-files", "-z", "src", "packages/bun-usockets", "packages/bun-uws"], dir).split("\0").filter((f) => f && !NOT_SHIPPED.test(f) && existsSync(join(dir, f)) && statSync(join(dir, f)).isFile())) }];
+  const inTree: Notice[] = [{ title: `oven-sh/bun@bun-v${BUN} sources in src/, packages/bun-usockets and packages/bun-uws`, texts: sourceNotices(dir, sh(["git", "ls-files", "-z", "src", "packages/bun-usockets", "packages/bun-uws"], dir).split("\0").filter((f) => f && !NOT_SHIPPED.test(f) && existsSync(join(dir, f)) && statSync(join(dir, f)).isFile())) }];
   return [
     ...Object.keys(TARGETS).map((t) => `SPDX-License-Expression ${t}: ${expr(t as Target)}`),
     "",
@@ -400,78 +400,78 @@ async function bun(): Promise<string> {
     "",
     upstream.trim(),
     "",
-    "## kumu で補った表示",
+    "## Additional notices collected by kumu",
     "",
-    `上の LICENSE.md の表は原文を含まず、表にない部品もある。Bun ${BUN} の scripts/build/deps と Cargo.lock から、kumu の 3 つの target（${Object.keys(TARGETS).join("・")}）に入るものを数えて補った。`,
+    `The LICENSE.md table above omits some components and the full license texts. We used scripts/build/deps and Cargo.lock from Bun ${BUN} to identify components included in the three kumu targets (${Object.keys(TARGETS).join(", ")}).`,
     "",
-    "## LGPL の部品と、kumu を組み直す手順",
+    "## LGPL components and rebuilding kumu",
     "",
-    `単体バイナリは \`bun build --compile\` で、Bun ${BUN} の実行ファイルに kumu の JS を足したもの。Bun は JavaScriptCore・WebKit（LGPL-2.0-or-later・LGPL-2.1-or-later）と tinycc（LGPL-2.1-or-later）を静的にリンクしている。`,
-    "これらのライブラリを変えたものに差し替えて、kumu を組み直せる。",
+    `The standalone binary uses \`bun build --compile\` to append kumu JavaScript to the Bun ${BUN} executable. Bun statically links JavaScriptCore and WebKit (LGPL-2.0-or-later and LGPL-2.1-or-later) and tinycc (LGPL-2.1-or-later).`,
+    "To replace these libraries with modified versions, rebuild kumu as follows.",
     "",
-    `1. Bun の CONTRIBUTING.md の前提環境を整え、変えた WebKit で Bun を組む（上の「JavaScriptCore」の節）。WebKit は oven-sh/WebKit の ${webkit}（scripts/build/deps/webkit.ts の WEBKIT_VERSION）を使い、sync-webkit-source の後で変更する。`,
-    "   tinycc も変えるときは、写しを別の絶対パスに展開し、Bun のルートで `git -C <tinycc の絶対パス> apply <Bun の絶対パス>/patches/tinycc/tcc.h.patch` を適用してから変更する。",
-    "   `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<tinycc の絶対パス>` で組む。local-deps は手元の変更を取得し直さずに使い、自動パッチを省くので上の適用が要る。",
-    `2. 同じ版の kumu のソース（${repoUrl} の v<版> のタグ）で \`bun install --frozen-lockfile\` し、`,
-    "   `bun build --compile --compile-executable-path <組んだ bun> packages/cli/src/cli.ts --outfile kumu` を走らせる。",
-    "   `--compile-executable-path` に渡した実行ファイルが、そのまま kumu に入る（渡さずに、組んだ bun で同じ OS・CPU 向けに `--compile` しても、その bun が入る）。",
-    "3. `sh tools/smoke_bin.sh ./kumu` で動くことを確かめる。",
+    `1. Install the prerequisites in Bun's CONTRIBUTING.md and build Bun with your modified WebKit (see JavaScriptCore above). Use oven-sh/WebKit commit ${webkit} (WEBKIT_VERSION in scripts/build/deps/webkit.ts) and edit it after sync-webkit-source.`,
+    "   To modify tinycc too, extract the archive to a separate absolute path. From the Bun root, run `git -C <absolute-tinycc-path> apply <absolute-bun-path>/patches/tinycc/tcc.h.patch` before editing.",
+    "   Build with `bun scripts/build.ts --profile=debug-local --build-dir=build/debug-local --local-deps=tinycc=<absolute-tinycc-path>`. The local-deps option preserves local edits and skips automatic patching, so apply the patch manually as above.",
+    `2. In the corresponding kumu source tree (tag v<version> at ${repoUrl}), run \`bun install --frozen-lockfile\` followed by`,
+    "   `bun build --compile --compile-executable-path <rebuilt-bun> packages/cli/src/cli.ts --outfile kumu`.",
+    "   The executable passed to `--compile-executable-path` is embedded as supplied. Running the rebuilt Bun with `--compile` for the same OS and CPU also embeds it by default.",
+    "3. Verify the build with `sh tools/smoke_bin.sh ./kumu`.",
     "",
-    "配っているバイナリに入れた Bun の版と SHA-256 は、リリースの `bun-runtime-<target>.txt` にある。",
-    `対応するソース（Bun ${BUN}・oven-sh/WebKit・tinycc・MPL-2.0 のクレート・resvg-js）の写しは ${repoUrl}/releases/tag/${release} にある。`,
+    "Each release records the embedded Bun version and SHA-256 in `bun-runtime-<target>.txt`.",
+    `The corresponding sources for Bun ${BUN}, oven-sh/WebKit, tinycc, the MPL-2.0 crates and resvg-js are archived at ${repoUrl}/releases/tag/${release}.`,
     "",
-    `### oven-sh/WebKit ${webkit}（${WEBKIT_SPDX}）`,
+    `### oven-sh/WebKit ${webkit} (${WEBKIT_SPDX})`,
     "",
-    "JavaScriptCore・WTF・bmalloc の各ファイルにある著作権の表示と、WebKit の許諾のファイル。",
+    "Copyright notices from JavaScriptCore, WTF and bmalloc files and the WebKit license files.",
     "",
     section("####", wk),
-    `### ICU ${icuVersion}（${ICU_SPDX}、${LINUX.join("・")} だけ。macOS は OS の libicucore を使う）`,
+    `### ICU ${icuVersion} (${ICU_SPDX}, ${LINUX.join(", ")} only. macOS uses the system libicucore)`,
     "",
     section("####", icu),
-    `### SQLite ${sqliteVersion}（blessing、${LINUX.join("・")} だけ。macOS は OS の libsqlite3 を使う）`,
+    `### SQLite ${sqliteVersion} (blessing, ${LINUX.join(", ")} only. macOS uses the system libsqlite3)`,
     "",
-    "SQLite は public domain で、著作権の表示の代わりに次の言葉が添えられている。",
+    "SQLite is in the public domain and carries the following blessing in place of a copyright notice.",
     "",
     "    May you do good and not evil.",
     "    May you find forgiveness for yourself and forgive others.",
     "    May you share freely, never taking more than you give.",
     "",
-    "### 静的にリンクした C・C++ のライブラリ",
+    "### Statically linked C and C++ libraries",
     "",
     section("####", c),
-    "### Bun のソース内に移植・同梱したコードの表示",
+    "### Code ported to or bundled with Bun",
     "",
-    "src/ と、静的に組み込む packages/bun-usockets・packages/bun-uws の許諾ファイルと著作権・許諾コメント。workspace のクレート内の移植元の表示も含む。",
+    "License files and copyright and license comments in src/ and the statically linked packages/bun-usockets and packages/bun-uws. This includes attribution for code ported into workspace crates.",
     "",
     section("####", inTree),
-    "### Bun が列挙する移植元・polyfill の許諾原文",
+    "### Original license texts for Bun ports and polyfills",
     "",
-    "上流 LICENSE.md の GitHub・npm の参照ごとに、bun-*-ports.json に保存した commit の原文を補った。Bun 内に残る表示は上の節にも保持する。",
+    "Each GitHub and npm reference in upstream LICENSE.md has a corresponding text from the revision pinned in bun-*-ports.json. The previous section also retains notices found in Bun.",
     "",
     section("####", ports),
-    "### polyfill の npm 依存（推移的な依存を含む）",
+    "### npm dependencies of polyfills, including transitive dependencies",
     "",
-    "src/node-fallbacks/bun.lock を frozen-lockfile・ignore-scripts で入れた node_modules の許諾原文。上流の表にない推移的な依存も含む。",
+    "License texts from node_modules installed with --frozen-lockfile and --ignore-scripts using src/node-fallbacks/bun.lock. This includes transitive dependencies absent from the upstream table.",
     "",
     section("####", fallbackNotices),
-    "### Rust のクレート",
+    "### Rust crates",
     "",
-    `\`cargo tree -p bun_runtime --target <triple> -e normal,no-proc-macro\` のうち、Bun のワークスペースの外のもの。MPL-2.0 のもの（${mpl.map((x) => `${x.name} ${x.version}`).join("、")}）は crates.io のソースを上の写しにも置いた。`,
+    `Crates outside the Bun workspace listed by \`cargo tree -p bun_runtime --target <triple> -e normal,no-proc-macro\`. The archive above also includes crates.io sources for the MPL-2.0 crates (${mpl.map((x) => `${x.name} ${x.version}`).join(", ")}).`,
     "",
     section("####", r.notices),
-    `### Rust の標準ライブラリ（MIT OR Apache-2.0、nightly-${toolchain} をソースから組んだもの）`,
+    `### Rust standard library (MIT OR Apache-2.0, built from source using nightly-${toolchain})`,
     "",
     section("####", std),
-    `### GCC の静的ランタイム（${LINUX.join("・")} だけ）`,
+    `### Statically linked GCC runtime (${LINUX.join(", ")} only)`,
     "",
-    `Linux GNU は -static-libstdc++・-static-libgcc で libstdc++・libgcc を静的リンクする。Bun の scripts/build/ci-images/spec.ts が固定する GCC sysroot は ${GCC.package}。`,
-    `そのパッケージの copyright と、GCC ${GCC.version}（https://github.com/gcc-mirror/gcc/tree/${GCC.commit}）のランタイムの各ファイル・GPL・GCC Runtime Library Exception の原文を載せる。`,
-    "GCC Runtime Library Exception 3.1 は、対象コードを Independent Modules と組み合わせた実行形式の配布を許す追加許諾である。kumu 本体の MIT は変えない。",
+    `Linux GNU builds statically link libstdc++ and libgcc using -static-libstdc++ and -static-libgcc. Bun pins GCC sysroot ${GCC.package} in scripts/build/ci-images/spec.ts.`,
+    `The following includes the package copyright file, runtime notices for GCC ${GCC.version} (https://github.com/gcc-mirror/gcc/tree/${GCC.commit}), the GPL and the GCC Runtime Library Exception.`,
+    "GCC Runtime Library Exception 3.1 grants additional permission to distribute eligible code in executable form combined with Independent Modules. The MIT license for kumu itself remains unchanged.",
     "",
     section("####", gcc),
-    "## 許諾の本文",
+    "## License texts",
     "",
-    "上の [B番号] が指す本文。原文の塊が完全に同じものは 1 度だけ書いた。",
+    "The [B] references above point to these texts. Identical blocks appear once.",
     "",
     book.appendix("###"),
   ].join("\n");

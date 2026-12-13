@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import { KumuError } from "@kumu/core/errors";
-import { jsonBody } from "./app.ts";
+import { jsonBody, liveError } from "./app.ts";
 
 export type FeedbackStatus = "queued" | "received" | "completed";
 
@@ -16,7 +16,7 @@ export function createFeedbackQueue<T extends { id: string; status: FeedbackStat
     summaries: (): S[] => [...items.values()].map(summary),
     newId: () => randomBytes(6).toString("hex"),
     checkRoom(): void {
-      if ([...items.values()].filter((f) => f.status !== "completed").length >= 20) throw new KumuError("未処理の指示が 20 件ある。Agent が処理してから送り直す");
+      if ([...items.values()].filter((f) => f.status !== "completed").length >= 20) throw liveError("20 requests are pending. Wait for the agent to process them and try again.", "未処理の指示が 20 件ある。Agent が処理してから送り直す");
     },
     add(entry: T): S {
       for (const [key, value] of items) if (value.status === "completed") items.delete(key);

@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "AI エージェント",
- "title": "エージェントがこの流れを回すためのスキル",
- "lead": "名前・誤り・直し方を、エージェントが読み違えない形にしてある",
+ "kicker": "AI agents",
+ "title": "Skills guide agents through the same process",
+ "lead": "Clear names, diagnostics and fixes help agents choose the right action.",
  "body": [
   {
    "type": "row",
@@ -12,19 +12,19 @@
      "type": "card",
      "icon": "tabler:presentation",
      "title": "kumu-slides",
-     "text": "JSON を書き、lint と WebP で確かめる。頼まれたら Google Slides に反映する"
+     "text": "Write JSON, run lint, review WebP images and publish to Google Slides on request."
     },
     {
      "type": "card",
      "icon": "tabler:puzzle",
      "title": "kumu-slides-composers",
-     "text": "チームの既定や会社の部品を composer.ts に書き、見本のデッキで確かめる"
+     "text": "Define shared defaults and components in composer.ts and test a sample deck."
     },
     {
      "type": "card",
      "icon": "tabler:file-text",
      "title": "kumu-docs",
-     "text": "doc.md を書き、Google Docs に組んで check で確かめる"
+     "text": "Write Markdown, build a Google Doc and inspect it with check."
     }
    ]
   },
@@ -35,7 +35,7 @@
     {
      "type": "tag",
      "id": "q",
-     "text": "依頼",
+     "text": "Request",
      "x": 0,
      "y": 0.1,
      "w": 1.6,
@@ -45,7 +45,7 @@
     {
      "type": "tag",
      "id": "ag",
-     "text": "エージェント<br>スキルを読む",
+     "text": "Agent<br>Read skills",
      "x": 2.4,
      "y": 0,
      "w": 2.6,
@@ -65,7 +65,7 @@
     {
      "type": "tag",
      "id": "im",
-     "text": "diagnostics と画像",
+     "text": "Findings and images",
      "x": 9.4,
      "y": 0.1,
      "w": 2.7,
@@ -92,11 +92,11 @@
      "from": "im.bottom",
      "to": "ag.bottom",
      "color": "ACCENT",
-     "label": "読んで直す"
+     "label": "Review and revise"
     }
    ]
   }
  ],
- "speakerNotes": "知らない名前は、いちばん近い名前を添えて止める。誤りの文は場所（where）と直し方を日本語で書く。画像は --base64 で受け取り、ページごとに読んで直す。",
- "citation": "[skills/](https://github.com/mats16/kumu/tree/main/skills)・[docs/agent-first.md](https://github.com/mats16/kumu/blob/main/docs/agent-first.md)"
+ "speakerNotes": "Unknown names stop with the nearest suggestion. Diagnostics in Japanese include a location and remedy. An agent can receive page images with --base64 and revise each page.",
+ "citation": "Source: [skills/](https://github.com/mats16/kumu/tree/main/skills)・[docs/agent-first.md](https://github.com/mats16/kumu/blob/main/docs/agent-first.md)"
 }

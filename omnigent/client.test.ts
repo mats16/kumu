@@ -171,7 +171,7 @@ describe("client workflow", () => {
   ])("未対応の CLI 引数 %j は読み込み・保存前に止める", (args) => {
     const result = Bun.spawnSync([process.execPath, join(import.meta.dir, "client.ts"), "workflow", "missing.yaml", ...args]);
     expect(result.exitCode).toBe(2);
-    expect(result.stderr.toString()).toContain("使い方:");
+    expect(result.stderr.toString()).toContain("Usage:");
     expect(result.stdout.toString()).toBe("");
   });
 });

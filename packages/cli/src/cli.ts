@@ -16,7 +16,8 @@ import { askedHelp, one, parseArgs } from "./args.ts";
 import { main as slidesMain } from "./slides.ts";
 
 export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
-  const live = argv[0] === "live" && askedHelp(argv) === null ? parseArgs(argv) : undefined;
+  const help = askedHelp(argv);
+  const live = argv[0] === "live" && help === null ? parseArgs(argv) : undefined;
   if (live?.pos.length === 1) {
     const keys = [...live.flags.keys(), ...live.bools], allowed = [...COMMANDS.live!, ...CANVAS_COMMANDS.live!, ...DOCS_COMMANDS.live!];
     for (const key of keys) {
@@ -30,7 +31,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const docs = candidate.kind === "docs";
       const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
       const incompatible = keys.filter((key) => (!docs || docFlags.includes(key)) && !supported.includes(key));
-      return incompatible.length ? { ...candidate, disabledReason: `${incompatible.join("・")} はこの形式では使えません` } : candidate;
+      return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
     const server = await listen(Number(one(live, "--port") ?? 8080));
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind, file }) => {
@@ -41,9 +42,9 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
   }
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);
   if (argv[0] === "--version") return slidesMain(argv, client);
-  if (askedHelp(argv) !== null) {
+  if (help !== null) {
     const input = argv.find((x) => /\.json$/i.test(x) && existsSync(resolve(x)));
-    if (["themes", "export", "check"].includes(argv[0] ?? "") || (argv[0] === "schema" && argv[1] === "docs") || (input && isDoc(resolve(input)))) {
+    if ((help && Object.hasOwn(DOCS_COMMANDS, help) && !Object.hasOwn(COMMANDS, help)) || (help === "schema" && argv.includes("docs")) || (input && isDoc(resolve(input)))) {
       process.exitCode = await docsMain(argv.filter((x) => !(argv[0] === "schema" && x === "docs")), client);
       return;
     }

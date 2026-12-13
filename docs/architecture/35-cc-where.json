@@ -2,8 +2,8 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "kicker": "composer",
- "title": "組む前に JSON を書き換えるだけの composer",
- "lead": "expand が足した部品を組み込みの部品に書き換え、そこから先は同じ道を通る",
+ "title": "A composer rewrites JSON before layout",
+ "lead": "expand turns custom components into built-ins that follow the same pipeline.",
  "body": [
   {
    "type": "frame",
@@ -12,7 +12,7 @@
     {
      "type": "tag",
      "id": "j",
-     "text": "ページの JSON<br>callout・panel",
+     "text": "Page JSON<br>callout, panel",
      "x": 0,
      "y": 1.05,
      "w": 2,
@@ -31,7 +31,7 @@
     },
     {
      "type": "text",
-     "text": "<mark>ここだけ足す</mark>",
+     "text": "<mark>Extend here</mark>",
      "x": 2.45,
      "y": 0,
      "w": 2.3,
@@ -51,7 +51,7 @@
     {
      "type": "tag",
      "id": "b",
-     "text": "組み込みの部品<br>text・stack・box",
+     "text": "Built-ins<br>text, stack, box",
      "x": 5.3,
      "y": 1.05,
      "w": 2,
@@ -61,7 +61,7 @@
     {
      "type": "tag",
      "id": "d",
-     "text": "spec → layout<br>測る・置く・lint",
+     "text": "spec → layout<br>Measure, place, lint",
      "x": 8,
      "y": 1.05,
      "w": 2,
@@ -120,8 +120,8 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "自動レイアウト（高さの見積もり・列の幅・矢印の経路）、Google と SVG の一致、lint は、composer によらず同じに働く"
+   "text": "All composers share sizing, column widths, arrow routing, SVG and Google alignment, and lint."
   }
  ],
- "citation": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"
+ "citation": "Source: [Composer skill](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"
 }

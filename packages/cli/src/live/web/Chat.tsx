@@ -1,9 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Button, Icon, PromptBox } from "@kumu/ui";
+import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Button, Icon, PromptBox, tr } from "@kumu/ui";
 import type { ToolRequest } from "../server/chat.ts";
 import { IMAGE_MB, MAX_IMAGES, isImageType } from "./chat-images.ts";
 import { call, useApi } from "./api.ts";
+import { Settings } from "./settings.tsx";
 import { ModelPicker, type ModelChoice } from "./ModelPicker.tsx";
 
 export const CHAT_ICON = "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2zM8 9h8M8 13h5";
@@ -15,8 +16,8 @@ type Turn = Question & { reply: string; updated: boolean };
 function Images({ images, remove }: { images: string[]; remove?: (index: number) => void }) {
   return <div class="live-images">
     {images.map((src, index) => <div key={index}>
-      <img src={src} alt={`添付画像 ${index + 1}`} />
-      {remove && <button type="button" aria-label={`画像 ${index + 1} を外す`} onClick={() => remove(index)}>
+      <img src={src} alt={tr(`Attachment ${index + 1}`, `添付画像 ${index + 1}`)} />
+      {remove && <button type="button" aria-label={tr(`Remove attachment ${index + 1}`, `画像 ${index + 1} を外す`)} onClick={() => remove(index)}>
         <Icon d="M6 6l12 12M18 6L6 18" size={13} />
       </button>}
     </div>)}
@@ -31,7 +32,7 @@ function readImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("画像を読み込めません。もう一度貼り付けてください"));
+    reader.onerror = () => reject(new Error(tr("Could not read the image. Paste it again.", "画像を読み込めません。もう一度貼り付けてください")));
     reader.readAsDataURL(file);
   });
 }
@@ -40,7 +41,12 @@ export function Chat({ target, label, children, action, visible = true, context 
   target: Record<string, unknown>; label: string; children?: ComponentChildren; action?: ComponentChildren; visible?: boolean; context?: string;
 }) {
   const { chatApi } = useApi();
-  const [choice, setChoice] = useState<ModelChoice>({});
+  const { ui, save } = useContext(Settings);
+  const choice = { model: ui.model, effort: ui.reasoning_effort };
+  function choose(next: ModelChoice) {
+    save({ model: next.model, reasoning_effort: next.effort },
+      () => call(chatApi.preferences.$post({ json: { model: next.model ?? "default", effort: next.effort } })));
+  }
   const [history, setHistory] = useState<Turn[]>([]);
   const [permission, setPermission] = useState<ToolRequest | null>(null);
   const [images, setImages] = useState<string[]>([]), [reading, setReading] = useState(0);
@@ -58,9 +64,9 @@ export function Chat({ target, label, children, action, visible = true, context 
     const files = Array.from(e.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
     if (!files.length) return;
     e.preventDefault();
-    if (images.length + reading + files.length > MAX_IMAGES) return setError(`画像は一度に ${MAX_IMAGES} 枚まで添付できます`);
-    if (files.some((file) => !isImageType(file.type))) return setError("PNG・JPEG・GIF・WebP の画像を貼り付けてください");
-    if (files.some((file) => file.size > IMAGE_MB * 1024 * 1024)) return setError(`画像は 1 枚 ${IMAGE_MB} MB 以下にしてください`);
+    if (images.length + reading + files.length > MAX_IMAGES) return setError(tr(`Attach up to ${MAX_IMAGES} images at a time.`, `画像は一度に ${MAX_IMAGES} 枚まで添付できます`));
+    if (files.some((file) => !isImageType(file.type))) return setError(tr("Paste a PNG, JPEG, GIF or WebP image.", "PNG・JPEG・GIF・WebP の画像を貼り付けてください"));
+    if (files.some((file) => file.size > IMAGE_MB * 1024 * 1024)) return setError(tr(`Each image must be ${IMAGE_MB} MB or smaller.`, `画像は 1 枚 ${IMAGE_MB} MB 以下にしてください`));
     setReading((n) => n + files.length);
     setError("");
     try {
@@ -81,7 +87,7 @@ export function Chat({ target, label, children, action, visible = true, context 
     setError("");
     try {
       const recent = history.slice(-6).map(({ images: _, ...turn }) => turn);
-      const result = await call(chatApi.chat.$post({ json: { ...target, requestId, prompt, images, model: choice.model?.value, effort: choice.effort, history: recent } }));
+      const result = await call(chatApi.chat.$post({ json: { ...target, requestId, prompt, images, ...choice, history: recent } }));
       setHistory((items) => [...items, { prompt, context, images, ...result }]);
     } catch (e) {
       setDraft(prompt);
@@ -95,34 +101,34 @@ export function Chat({ target, label, children, action, visible = true, context 
   }
 
   return (
-    <aside class="live-chat" aria-label="チャット" hidden={!visible} onPaste={(e) => void paste(e)}>
+    <aside class="live-chat" aria-label={tr("Chat", "チャット")} hidden={!visible} onPaste={(e) => void paste(e)}>
       <header class="live-chat-heading">
         <span role="img" aria-label="Claude"><Icon class="live-claude" d={CLAUDE} size={22} fill /></span>
-        <strong>チャット</strong>{action}
+        <strong>{tr("Chat", "チャット")}</strong>{action}
       </header>
-      <div class="live-conversation" role="log" aria-label="Claude との会話" ref={log}>
-        {!history.length && !pending && !error && <p class="live-chat-intro">{label}をどう変えますか？</p>}
+      <div class="live-conversation" role="log" aria-label={tr("Conversation with Claude", "Claude との会話")} ref={log}>
+        {!history.length && !pending && !error && <p class="live-chat-intro">{tr(`How would you like to change ${label}?`, `${label}をどう変えますか？`)}</p>}
         {history.map((turn, i) => <div key={i}>
           <Message {...turn} />
           <div>{turn.reply}</div>
-          {turn.updated && <small>保存しました</small>}
+          {turn.updated && <small>{tr("Saved", "保存しました")}</small>}
         </div>)}
         {pending && <>
           <Message {...pending} />
           {permission ? <div class="live-permission" key={permission.id}>
-            <strong>この操作を許可しますか？</strong>
+            <strong>{tr("Allow this action?", "この操作を許可しますか？")}</strong>
             <code>{permission.tool}</code>
             <pre>{JSON.stringify(permission.input, null, 2)}</pre>
             <div>
-              <Button onClick={() => void decide(permission.id, false)}>拒否</Button>
-              <Button primary onClick={() => void decide(permission.id, true)}>今回だけ許可</Button>
+              <Button onClick={() => void decide(permission.id, false)}>{tr("Deny", "拒否")}</Button>
+              <Button primary onClick={() => void decide(permission.id, true)}>{tr("Allow once", "今回だけ許可")}</Button>
             </div>
-          </div> : <div class="live-responding" role="status">応答を待っています<span /><span /><span /></div>}
+          </div> : <div class="live-responding" role="status">{tr("Waiting for a reply", "応答を待っています")}<span /><span /><span /></div>}
         </>}
         {error && <div class="kumu-error-text" role="alert">{error}</div>}
       </div>
-      <PromptBox label="Claude への指示" sendLabel="送信" value={draft} onInput={setDraft} onSend={() => void send()}
-        readOnly={!!pending} sending={!!pending || !!reading} placeholder={`${label}への指示を入力`} controls={<ModelPicker choice={choice} onChange={setChoice} />}
+      <PromptBox label={tr("Message to Claude", "Claude への指示")} sendLabel={tr("Send", "送信")} value={draft} onInput={setDraft} onSend={() => void send()}
+        readOnly={!!pending} sending={!!pending || !!reading} placeholder={tr(`Describe changes to ${label}`, `${label}への指示を入力`)} controls={<ModelPicker choice={choice} onChange={choose} visible={visible} />}
         attachments={!!images.length && <Images images={images} remove={(i) => { setImages((prev) => prev.filter((_, j) => j !== i)); setError(""); }} />}>
         {children}
       </PromptBox>

@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "手順",
- "title": "作ってから渡すまでの 4 段",
- "lead": "スキル kumu-slides-composers が、この順で進める",
+ "kicker": "Steps",
+ "title": "Four steps from design to delivery",
+ "lead": "The kumu-slides-composers skill covers these steps.",
  "body": [
   {
    "type": "row",
@@ -12,35 +12,35 @@
     {
      "type": "card",
      "num": 1,
-     "title": "決める",
-     "text": "- 名前\n- 変える既定\n- 足す部品とキー"
+     "title": "Define",
+     "text": "- Name\n- Defaults\n- Components"
     },
     {
      "type": "card",
      "num": 2,
-     "title": "書く",
-     "text": "- acme の見本から\n- npx tsc --noEmit"
+     "title": "Implementation",
+     "text": "- Start from acme\n- npx tsc --noEmit"
     },
     {
      "type": "card",
      "num": 3,
-     "title": "見本で確かめる",
-     "text": "- 見本のデッキ\n- schema --brief\n- lint と render"
+     "title": "Test",
+     "text": "- Sample deck\n- schema --brief\n- lint and render"
     },
     {
      "type": "card",
      "num": 4,
-     "title": "渡す",
+     "title": "Deliver",
      "backgroundColor": "ACCENT_SOFT",
-     "text": "- composer.ts\n- 見本のデッキ"
+     "text": "- composer.ts\n- Sample deck"
     }
    ]
   },
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "名前は組んだ Google のデッキに残るので変えない。既存のデッキの見た目が変わる既定は、先に使う人に聞く"
+   "text": "Keep the name stable because Google stores it. Ask users before changing defaults that affect existing decks."
   }
  ],
- "citation": "[スキル kumu-slides-composers](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)（skills/kumu-slides-composers）"
+ "citation": "Source: [Composer skill](https://github.com/mats16/kumu/blob/main/skills/kumu-slides-composers/SKILL.md)"
 }

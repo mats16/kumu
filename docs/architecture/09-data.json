@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "データ",
- "title": "数の並びだけで書くグラフ",
- "lead": "bars・table・gantt は数と言葉だけを書き、目盛りと色は部品が決める",
+ "kicker": "Data",
+ "title": "Turn a series of numbers into a chart",
+ "lead": "Provide labels and values for bars, table or gantt. The component sets the scale and colors.",
  "body": [
   {
    "type": "row",
@@ -14,14 +14,14 @@
    "items": [
     {
      "type": "code",
-     "title": "bars の JSON",
+     "title": "Bar chart JSON",
      "fontSize": 11,
-     "code": "{\"type\": \"bars\", \"unit\": \"ページ\",\n \"caption\": \"Google の画像と比べる見本\",\n \"items\": [\n  {\"name\": \"parity\", \"value\": 21},\n  {\"name\": \"corpus\", \"value\": 126,\n   \"highlight\": true},\n  {\"name\": \"fit\", \"value\": 27}]}"
+     "code": "{\"type\": \"bars\", \"unit\": \"Pages\",\n \"caption\": \"Samples compared with Google\",\n \"items\": [\n  {\"name\": \"parity\", \"value\": 21},\n  {\"name\": \"corpus\", \"value\": 126,\n   \"highlight\": true},\n  {\"name\": \"fit\", \"value\": 27}]}"
     },
     {
      "type": "bars",
-     "unit": "ページ",
-     "caption": "Google の画像と比べる見本",
+     "unit": "Pages",
+     "caption": "Samples compared with Google",
      "items": [
       {
        "name": "parity",
@@ -43,8 +43,8 @@
   {
    "type": "text",
    "backgroundColor": "PANEL",
-   "text": "highlight を書いた棒だけが強調の色になり、ほかの棒は灰色になる。series で系列を、lineChart で折れ線を足せる"
+   "text": "Only the bar marked highlight uses the accent color. Other bars are gray. Add series for multiple data sets or lineChart for a line."
   }
  ],
- "citation": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（Google に改行を渡す・2026-12-05 に測った値）"
+ "citation": "Source: [Rendering measurements](https://github.com/mats16/kumu/blob/main/docs/rendering.md) · Explicit line breaks, December 5, 2026"
 }

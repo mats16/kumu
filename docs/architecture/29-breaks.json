@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "行",
- "title": "行は手元で決め、切れ目を改行にして Google に渡す",
- "lead": "Google の折り返しを予測するのをやめ、Google の字幅を超えない安全側の幅で決める",
+ "kicker": "Lines",
+ "title": "Send locally resolved breaks to Google",
+ "lead": "A conservative width avoids relying on predictions of Google’s wrapping behavior.",
  "body": [
   {
    "type": "frame",
@@ -11,7 +11,7 @@
    "items": [
     {
      "type": "text",
-     "text": "**手元（書体のファイルで行を決める）**",
+     "text": "**Local lines from font files**",
      "x": 0,
      "y": 0,
      "w": 5.0
@@ -19,7 +19,7 @@
     {
      "type": "text",
      "id": "l",
-     "text": "取り込みと整形を 1 本の<mark>\\\\v</mark><br>流れにまとめる",
+     "text": "Combine input and<mark>\\\\v</mark><br>cleanup in one flow",
      "x": 0,
      "y": 0.45,
      "w": 4.6,
@@ -31,7 +31,7 @@
     },
     {
      "type": "text",
-     "text": "**Google（\\\\v で必ず改行する）**",
+     "text": "**Google breaks at \\\\v**",
      "x": 7.5,
      "y": 0,
      "w": 4.6
@@ -39,7 +39,7 @@
     {
      "type": "text",
      "id": "r",
-     "text": "取り込みと整形を 1 本の<br>流れにまとめる",
+     "text": "Combine input and<br>cleanup in one flow",
      "x": 7.5,
      "y": 0.45,
      "w": 4.6,
@@ -55,7 +55,7 @@
      "to": "r",
      "color": "ACCENT",
      "lineWidth": 2,
-     "label": "\\\\v 入りで送る"
+     "label": "Send \\\\v"
     }
    ]
   },
@@ -65,22 +65,22 @@
     {
      "type": "stat",
      "value": "8",
-     "unit": "枠",
-     "caption": "予測で合わせきれなかった枠",
-     "subtitle": "396 枠の見本（fixtures/fit）",
+     "unit": "boxes",
+     "caption": "Prediction mismatches",
+     "subtitle": "396 boxes in fixtures/fit",
      "backgroundColor": "PANEL"
     },
     {
      "type": "stat",
      "value": "0",
-     "unit": "件",
-     "caption": "改行を渡したあとの行の差",
-     "subtitle": "parity 21・corpus 126・fit 27 ページ",
+     "unit": "diffs",
+     "caption": "Line differences after explicit breaks",
+     "subtitle": "21 parity, 126 corpus and 27 fit pages",
      "backgroundColor": "INVERSE"
     }
    ]
   }
  ],
- "citation": "[docs/rendering.md](https://github.com/mats16/kumu/blob/main/docs/rendering.md)（Google に改行を渡す・2026-12-05 に測った値）",
- "speakerNotes": "行に収めるかは、送り幅の和と正の kern の和が、枠の幅から 0.1 pt 引いた値以下かで決める。index.html にも同じ \\v を渡すので、ブラウザーも CLI の行で描く。"
+ "citation": "Source: [Rendering measurements](https://github.com/mats16/kumu/blob/main/docs/rendering.md) · Explicit line breaks, December 5, 2026",
+ "speakerNotes": "A line fits when advances plus positive kerning stay within the frame width minus 0.1 pt. The same \\\\v breaks in index.html keep browser and CLI lines aligned."
 }

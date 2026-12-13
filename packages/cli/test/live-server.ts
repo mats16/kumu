@@ -1,14 +1,27 @@
 // live の試験の補助：kumu live を別のプロセスで立てる、SSE を読む、Chrome を DevTools Protocol で動かす。
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fontsCacheDir } from "@kumu/core/home";
 
 export const ROOT = join(import.meta.dir, "../../..");
 export const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
+/** Chrome や利用者の表示言語に左右されないよう、試験用の設定を用意する。再起動では保存済みの選択を保つ。 */
+export function japaneseHome(dir: string) {
+  const home = join(dir, ".kumu"), config = join(home, "config.json");
+  const shared = fontsCacheDir(), fonts = fontsCacheDir(home);
+  mkdirSync(shared, { recursive: true });
+  mkdirSync(dirname(fonts), { recursive: true });
+  if (!existsSync(fonts)) symlinkSync(shared, fonts, process.platform === "win32" ? "junction" : "dir");
+  if (!existsSync(config)) writeFileSync(config, JSON.stringify({ ui: { language: "ja" } }));
+  return home;
+}
+
 /** bun でコマンドを動かし、出した URL がそろうまで待つ。urls() は出した URL を順に返し、lines() は標準出力の JSON の行を返す */
-export async function startLive(args: string[], o: { cwd?: string; script?: boolean } = {}) {
+export async function startLive(args: string[], o: { cwd?: string; script?: boolean; home?: string } = {}) {
   const command = o.script ? [process.execPath, "-e", args[0]!] : [process.execPath, join(ROOT, "packages/cli/src/cli.ts"), ...args];
-  const child = Bun.spawn(command, { cwd: o.cwd ?? ROOT, env: process.env, stdout: "pipe", stderr: "pipe" });
+  const env = o.home ? { ...process.env, KUMU_HOME: o.home } : process.env;
+  const child = Bun.spawn(command, { cwd: o.cwd ?? ROOT, env, stdout: "pipe", stderr: "pipe" });
   let stderr = "", stdout = "";
   const log = (async () => { const reader = child.stderr.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stderr += new TextDecoder().decode(value); } })();
   const out = (async () => { const reader = child.stdout.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stdout += new TextDecoder().decode(value); } })();

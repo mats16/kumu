@@ -88,7 +88,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   const [command, file, flag, server] = args;
   if (command !== "workflow" || !file || (args.length !== 2 && args.length !== 4) || (args.length === 4 && (flag !== "--server" || !server))) {
-    console.error("使い方: bun omnigent/client.ts workflow <workflow.yaml> [--server <Omnigent の URL>]");
+    console.error("Usage: bun omnigent/client.ts workflow <workflow.yaml> [--server <Omnigent URL>]");
     process.exit(2);
   }
   const body = toWorkflowBody(readFileSync(file, "utf8"));

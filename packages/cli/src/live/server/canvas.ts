@@ -2,13 +2,12 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { Hono } from "hono";
 import type { CanvasScene } from "@kumu/core/canvas";
-import { KumuError } from "@kumu/core/errors";
 import { deepEqual } from "@kumu/core/fs";
 import { writeFileAtomic } from "@kumu/core/home";
 import { CANVAS_ELEMENTS, EDGE_SCHEMA, GROUP_SCHEMA } from "@kumu/canvas-core/schema";
 import { chatApi, checkChatSource } from "./chat.ts";
 import { ConflictError, formatJsonLike, sha256, type SourceInputs } from "../../source-file.ts";
-import { jsonBody } from "./app.ts";
+import { jsonBody, liveError } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";
 
@@ -37,19 +36,19 @@ export function canvasLive(options: {
   const queue = createFeedbackQueue<CanvasFeedback, CanvasState["feedback"][number]>((f) => ({ id: f.id, status: f.status, ids: f.ids }), () => ctx?.sendState());
   const selection = (body: Record<string, unknown>) => {
     const ids = body.ids ?? [];
-    if (!Array.isArray(ids) || ids.length > 50 || ids.some((id) => typeof id !== "string")) throw new KumuError("ids は選んだ箱の id の配列（50 個まで）で送る");
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some((id) => typeof id !== "string")) throw liveError("Select up to 50 boxes and send their IDs as an array.", "ids は選んだ箱の id の配列（50 個まで）で送る");
     const snapshot = options.current();
-    if (!snapshot) throw new KumuError("Canvas をまだ組めていない。canvas.json の誤りを直してから送る");
-    if (body.revision !== snapshot.revision) throw new ConflictError("表示中の Canvas が更新された。画面の更新を待ってから送り直す");
+    if (!snapshot) throw liveError("Fix canvas.json before sending.", "Canvas をまだ組めていない。canvas.json の誤りを直してから送る");
+    if (body.revision !== snapshot.revision) throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "表示中の Canvas が更新された。画面の更新を待ってから送り直す", ConflictError);
     const { canvas, baseHash } = snapshot;
     const known = new Set([...canvas.nodes, ...canvas.groups].map((n) => n.id));
     const missing = (ids as string[]).find((id) => !known.has(id));
-    if (missing !== undefined) throw new KumuError(`id「${missing}」が今の Canvas にない。箱を選び直す`);
+    if (missing !== undefined) throw liveError(`Box ${missing} is no longer on the canvas. Choose another box.`, `id「${missing}」が今の Canvas にない。箱を選び直す`);
     return { canvas, baseHash, inputs: snapshot.inputs, selected: [...new Set(ids as string[])] };
   };
   const api = new Hono().post("/feedback", jsonBody, async (c) => {
     const body = c.req.valid("json");
-    if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 8000) throw new KumuError("指示は 1〜8000 文字の文字列で送る");
+    if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 8000) throw liveError("Enter 1–8,000 characters.", "指示は 1〜8000 文字の文字列で送る");
     const { canvas, baseHash, selected } = selection(body);
     queue.checkRoom();
     const image = Buffer.from(await options.image(canvas, selected.length === 1 ? selected[0] : undefined)).toString("base64");
@@ -75,10 +74,10 @@ export function canvasLive(options: {
         const file = realpathSync.native(options.file);
         const current = (validated?: SourceInputs) => {
           if (inputs?.changed() || validated?.changed() || options.current()?.revision !== body.revision)
-            throw new ConflictError("Canvas が変更されました。画面の更新を待って送り直してください");
+            throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "Canvas が変更されました。画面の更新を待って送り直してください", ConflictError);
           const raw = readFileSync(file, "utf8");
           if (realpathSync.native(options.file) !== file || sha256(raw) !== baseHash)
-            throw new ConflictError("Canvas が変更されました。画面の更新を待って送り直してください");
+            throw liveError("The canvas changed. Wait for the preview to refresh and try again.", "Canvas が変更されました。画面の更新を待って送り直してください", ConflictError);
           return raw;
         };
         const raw = current(), source = JSON.parse(raw);

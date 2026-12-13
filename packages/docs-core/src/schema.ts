@@ -35,7 +35,17 @@ export const documentSchema = () => ({
     { if: { required: ["subtitle"] }, then: { required: ["title"] } },
   ],
 });
-export const documentBrief = () => [...Object.entries(REQUIRED).map(([k, v]) => `${k} (必須): ${v.label}`), ...Object.entries(OPTIONAL).map(([k, v]) => `${k}: ${v.label}`)].join("\n");
+export function documentBrief(): string {
+  const fields: Record<keyof typeof REQUIRED | keyof typeof OPTIONAL, string> = {
+    apiVersion: API_VERSION, kind: "document", name: "nonempty string", body: "nonempty array of relative Markdown (.md) paths",
+    description: "Google Drive description. Omit to preserve it or set an empty string to clear it",
+    theme: "nonempty string", lang: "nonempty string", cover: '{"lines": ["Title"], "left": "Recipient", "logo": "logo.png"}',
+    title: "nonempty string", subtitle: "nonempty string", template: "nonempty string", original: "nonempty string",
+    refs: "relative path to one refs/v1 ledger", remote: '{"google": {"fileId": "ID"}}', omit: "array of nonempty strings",
+    skeletonOk: '[{"section": "Heading", "reason": "Justification"}]', suppress: "array of {rule, reason, match?} for warnings only",
+  };
+  return Object.entries(fields).map(([k, v]) => `${k}${Object.hasOwn(REQUIRED, k) ? " (required)" : ""}: ${v}`).join("\n");
+}
 export function validateDocument(value: unknown, file: string) {
   const raw = value as Record<string, any> | null;
   if (raw?.apiVersion !== API_VERSION && (raw?.documentId || raw?.body?.content))

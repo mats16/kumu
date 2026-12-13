@@ -101,7 +101,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2), oi = args.indexOf("--out");
   const out = oi >= 0 ? args.splice(oi, 2)[1] : undefined;
   const [a, b] = args.map(fileId) as [string, string];
-  if (!a || !b) throw new Error("usage: bun tools/live_compare.ts <デッキ A> <デッキ B> [--out <フォルダ>]");
+  if (!a || !b) throw new Error("usage: bun tools/live_compare.ts <deck-a> <deck-b> [--out <folder>]");
   const client = new GoogleClient();
   const [pa, pb] = await Promise.all([a, b].map((pid) => client.request("GET", `${SLIDES}/${pid}`)));
   const d = diffs(normalizePresentation(pa), normalizePresentation(pb));

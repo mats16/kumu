@@ -50,7 +50,7 @@ const factsType = mapType<Fact>("facts", factNeed, factOpt);
 const SYNONYMS = { references: ["sources"], status: ["verifiedAt"], references_file: ["refs"] };
 /** refs/v1 の JSON Schema（kumu schema refs） */
 export const refsSchema = () => ({
-  $schema: "https://json-schema.org/draft/2020-12/schema", title: `kumu の台帳（${REFS_API}）`, type: "object", required: ["apiVersion", "kind", "sources"], additionalProperties: false,
+  $schema: "https://json-schema.org/draft/2020-12/schema", title: `kumu ledger (${REFS_API})`, type: "object", required: ["apiVersion", "kind", "sources"], additionalProperties: false,
   properties: { $schema: { type: "string" }, apiVersion: { const: REFS_API }, kind: { const: "refs" }, sources: sourcesType.jsonSchema!(), facts: factsType.jsonSchema!() },
 });
 export function requireId(id: string, values: object, kind: string, origin?: SourceOrigin, hint = ""): void {

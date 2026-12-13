@@ -1,9 +1,9 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "色とテーマ",
- "title": "役割の名前で書く色と、値を決めるテーマ",
- "lead": "文字の色は書かなくても、地の色から読める色が選ばれる",
+ "kicker": "Color and themes",
+ "title": "Name the color role and let the theme pick the value",
+ "lead": "Omit the text color to let kumu choose a readable color for the background.",
  "body": [
   {
    "type": "row",
@@ -19,20 +19,20 @@
      "markColor": "ACCENT_TEXT",
      "items": [
       {
-       "title": "役割",
-       "text": "ACCENT・PANEL・INVERSE など。#FF0000 のような値は書かない"
+       "title": "Role",
+       "text": "Use names such as ACCENT, PANEL and INVERSE instead of hex values."
       },
       {
-       "title": "テーマ",
-       "text": "deck.json の theme_name・theme_file・theme で、名前・ファイル・直書きを選ぶ"
+       "title": "Theme",
+       "text": "Set theme_name, theme_file or an inline theme in deck.json."
       },
       {
-       "title": "テーマが持つもの",
-       "text": "色・書体・版面（pageLayouts）・表紙と扉のパターン・フッター"
+       "title": "Theme settings",
+       "text": "Colors, fonts, pageLayouts, cover and divider patterns, footer"
       },
       {
-       "title": "文字の色",
-       "text": "地とのコントラストで、TEXT・ON_INVERSE・ON_ACCENT から決まる"
+       "title": "Text color",
+       "text": "Background contrast determines TEXT, ON_INVERSE or ON_ACCENT."
       }
      ]
     },
@@ -41,7 +41,7 @@
      "items": [
       {
        "type": "text",
-       "text": "**右の札は、塗りの役割だけを書いた tag**",
+       "text": "**The tags on the right specify only a fill role**",
        "fontSize": 11
       },
       {
@@ -51,37 +51,37 @@
        "items": [
         {
          "type": "tag",
-         "text": "INVERSE の地",
+         "text": "INVERSE",
          "backgroundColor": "INVERSE",
          "h": 0.7
         },
         {
          "type": "tag",
-         "text": "ACCENT の地",
+         "text": "ACCENT",
          "backgroundColor": "ACCENT",
          "h": 0.7
         },
         {
          "type": "tag",
-         "text": "ACCENT_SOFT の地",
+         "text": "ACCENT_SOFT",
          "backgroundColor": "ACCENT_SOFT",
          "h": 0.7
         },
         {
          "type": "tag",
-         "text": "PANEL の地",
+         "text": "PANEL",
          "backgroundColor": "PANEL",
          "h": 0.7
         },
         {
          "type": "tag",
-         "text": "CARD の地",
+         "text": "CARD",
          "backgroundColor": "CARD",
          "h": 0.7
         },
         {
          "type": "tag",
-         "text": "INVERSE_BLOCK の地",
+         "text": "INVERSE_BLOCK",
          "backgroundColor": "INVERSE_BLOCK",
          "h": 0.7
         }
@@ -92,6 +92,6 @@
    ]
   }
  ],
- "takeaway": "テーマを替えても、ページの JSON は書き直さない",
- "citation": "[スキル kumu-slides のテーマのファイル](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/themes.md)"
+ "takeaway": "Switch themes without rewriting page JSON.",
+ "citation": "Source: [Theme reference](https://github.com/mats16/kumu/blob/main/skills/kumu-slides/references/themes.md)"
 }

@@ -304,9 +304,9 @@ test("schema と早見表に composer の部品と足したキーを入れ、com
   expect(s.$defs.el_text.properties.tone).toEqual({ enum: ["info", "warn"] });
   expect(s.$defs.element.oneOf).toContainEqual({ $ref: "#/$defs/el_callout" });
   const brief = specBrief(schemas);
-  expect(brief).toContain("## composer の部品");
+  expect(brief).toContain("## Composer elements");
   expect(brief).toContain("callout: text*");
-  expect(brief).toContain("text に足したキー: tone");
+  expect(brief).toContain("text extra fields: tone");
 });
 
 test("schema の型は読める名前で書き、0 を書けるかは数の型で決まる", async () => {
@@ -323,8 +323,8 @@ test("schema の型は読める名前で書き、0 を書けるかは数の型�
   expect((await els([{ ...el, tilt: 0 }], d))[0]!.call).toBe("text");
   const { specBrief } = await import("@kumu/slides-core/spec/schema");
   const brief = specBrief(resolveComposer(d).schemas);
-  expect(brief).toContain("tilt（数（0・負も書ける））");
-  expect(brief).toContain("pad（0 以上の数）");
+  expect(brief).toContain("tilt (number including zero and negatives)");
+  expect(brief).toContain("pad (nonnegative number)");
   await expect(load([{ ...el, size: 0 }], d)).rejects.toThrow("spec[0].body[0]（pad）.size: 0 は書けない（0 より大きい数）");
   await expect(load([{ ...el, pad: -0.1 }], d)).rejects.toThrow("spec[0].body[0]（pad）.pad: -0.1 は書けない（0 以上の数）");
   await expect(load([{ ...el, fill: "RED" }], d)).rejects.toThrow("spec[0].body[0]（pad）.fill");

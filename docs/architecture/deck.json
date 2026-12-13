@@ -1,7 +1,7 @@
 {
  "apiVersion": "slides/v1",
  "kind": "deck",
- "name": "kumu の使い方と仕組み",
+ "name": "How to use kumu and how it works",
  "theme_name": "navy",
  "pages": [
   "01-cover.json",

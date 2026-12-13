@@ -3,6 +3,6 @@
  "kind": "page",
  "type": "divider",
  "num": "02",
- "title": "仕組みの全体",
- "subtitle": "解く・置く・行を決める・描く・組む、と担う部品"
+ "title": "Inside kumu",
+ "subtitle": "From parsing and layout to rendering and publishing"
 }

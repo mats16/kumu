@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { KumuError } from "@kumu/core/errors";
+import { uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 
 export type LocalServer = {
@@ -17,6 +18,7 @@ export type LocalServer = {
 /** port 0 なら空いたポートを使う。アプリを use するまでは 503 で答える。 */
 export function listen(port: number): Promise<LocalServer> {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
+  uiSettings();
   let root: Hono | undefined;
   const previews = new Map<string, { app: Hono; writes: number; pending(): boolean; dispose(): void }>();
   const checkSwitch = (kind: string) => {
@@ -25,10 +27,12 @@ export function listen(port: number): Promise<LocalServer> {
       throw new ConflictError("処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。");
   };
   const route = async (req: Request, env: unknown) => {
-    const kind = /^\/(?:api\/)?([^/]+)/.exec(new URL(req.url).pathname)?.[1];
+    const path = new URL(req.url).pathname;
+    const kind = /^\/(?:api\/)?([^/]+)/.exec(path)?.[1];
     const preview = kind ? previews.get(kind) : undefined;
     if (!preview) return root?.fetch(req, env) ?? new Response(null, { status: 503 });
-    if (req.method === "GET" || req.method === "HEAD") return preview.app.fetch(req, env);
+    // モデル一覧は SDK を起動するので POST に限定するが、原稿の切り替えを妨げない。
+    if (req.method === "GET" || req.method === "HEAD" || path === `/api/${kind}/models`) return preview.app.fetch(req, env);
     // 本文の受信や注釈画像の生成中には、まだキューに指示がない。
     preview.writes++;
     try { return await preview.app.fetch(req, env); }

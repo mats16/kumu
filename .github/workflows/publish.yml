@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: リリースの tarball と SHA256SUMS を取って確かめる
+      - name: Download and verify the release tarball and SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
@@ -25,7 +25,7 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.tgz' --pattern SHA256SUMS --dir rel
           cd rel && sha256sum --check --ignore-missing SHA256SUMS
           test "v$(tar -xOzf mats16-kumu-*.tgz package/package.json | jq -r .version)" = "$TAG"
-      - name: npm publish（版に - があれば next のタグで出す）
+      - name: Publish to npm using next for prereleases
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TAG: ${{ github.event.release.tag_name }}
@@ -56,7 +56,7 @@ jobs:
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-      - name: リリースの wheel 3 つを、名前・タグ・版・SHA256SUMS と prerelease の印で確かめる
+      - name: Verify three wheel filenames, tags, versions, SHA256SUMS and prerelease status
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +82,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: astral-sh/setup-uv@v7
-      - name: 出した版を uvx と空の venv の pip で入れて動かす（索引に載るまで待つ）
+      - name: Wait for indexing and test uvx and pip in a clean virtual environment
         env:
           V: ${{ needs.pypi.outputs.version }}
           TAG: ${{ github.event.release.tag_name }}

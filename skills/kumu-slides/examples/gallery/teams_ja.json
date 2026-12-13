@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "修理受付の聞き取り結果",
+ "body": [
+   {"type": "row", "valign": "middle", "items": [
+      {"type": "card", "title": "店頭窓口", "titleFontSize": 20, "fontSize": 14, "items": [
+         {"title": "要望", "text": "受付時に修理日を伝えたい"},
+         {"title": "未確認", "text": "店頭の制約"}]},
+      {"type": "card", "title": "電話窓口", "titleFontSize": 20, "fontSize": 14, "items": [
+         {"title": "要望", "text": "受付時に修理日を伝えたい"},
+         {"title": "制約", "text": "今期はシステムを変更できない"}]},
+      {"type": "card", "title": "修理工場", "titleFontSize": 20, "fontSize": 14, "items": [
+         {"title": "未確認", "text": "工場の要望"},
+         {"title": "制約", "text": "今期はシステムを変更できない"}]}]}]}

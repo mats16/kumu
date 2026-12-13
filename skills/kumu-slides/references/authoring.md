@@ -56,6 +56,8 @@ Per-page overrides and composer expansion targets (normally omitted on everyday 
 
 ## Choosing components
 
+The table gives ways to express a relationship once you know what the arrangement should make visible. [Inventing a composition](design-principles.md#inventing-a-composition) explores what a reader might infer from the same material arranged differently.
+
 | What to show | Component |
 |---|---|
 | Explanatory text, bullets | `text` (paragraphs starting with `- ` become bullets) |
@@ -67,12 +69,15 @@ Per-page overrides and composer expansion targets (normally omitted on everyday 
 | Schedule, phases | `gantt` |
 | Code, commands | `code` (with `title` it becomes a terminal window) |
 | Flow that branches, merges or loops back (a → b → c with a return arrow, one box feeding two) | `flow`: write `nodes` and `edges`; no coordinates. A straight chain without branches is a `row` with `arrows: true` |
-| Architecture diagram | Give `box` or `card` an `id` and connect them with `arrow` `from`/`to`. Place them with `row`, `stack`, `grid`; write `x`/`y` in a `frame` only when nothing else works |
+| Architecture with nested boundaries and several paths | A [`frame` with boxes and arrows](components.md#complex-architecture-in-a-frame) lets location and direction carry different meanings. The same component can participate in several paths without moving or appearing twice. |
+| Membership and scope | A heading over a group, a `box` around elements in a `frame`, or a `row` with `itemRatios` to span related columns ([overlapping groups](reading-examples.md#repair-intake)) |
+| Connections | An `arrow` joins elements by `id` with `from` and `to`. A `label` names the relationship. `"arrowhead": false` leaves it undirected ([two views of a system](reading-examples.md#store-systems)) |
+| Relative position | `row`, `stack` and `grid` adapt to content. A [`frame`](components.md#frame) preserves the positions that carry meaning, such as a label between two teams. The author controls the space for text and connections. |
 | An attached label on a card or image | The element’s `badge`: one filled label; automatic placement and contrast, fixed size |
 | Small tags (GA, Preview, etc.) with their own place in the body | `tag`: independent layout slot, adjustable text styling and size |
 | A label for the whole page (its release stage, audience or handling) | the page's `badges` |
 
-When unsure, put `card`s in a `row`. Fewer components on a page get the point across better than an elaborate diagram.
+Equal cards in a row suggest peers. They keep the details of each item together. A dependency or a constraint shared by only some of those items can disappear inside the separate descriptions. A short sentence may express that relationship on its own.
 
 ## When to use spotlight pages
 
@@ -80,14 +85,14 @@ A spotlight page shows a page again with everything except the components in `fo
 
 What it does:
 
-- It pulls the eye to one place on a page full of things. Cues that point at the essential part of a complex display help an audience new to it understand (Mayer's signaling principle).
+- It makes a region stand out on a busy page. [Locating a part and understanding its role](reading-examples.md#perception-and-interpretation) are separate tasks.
 - It keeps the context. The rest of the page stays visible, darkened, so the audience sees where the part sits in the whole.
 - It points without a laser pointer, which people at the back of a large room, online viewers and recordings cannot see.
 - On a series of spotlights of one base page, the layout stays put and only the lit area moves, so the audience can follow an order and see where they are in it.
 
 What it costs, and when it stops working:
 
-- An item stands out only when the things around it look alike (the isolation effect). Each further spotlight in a deck weakens all of them, and it is the strongest emphasis kumu has.
+- Repeated spotlights can become predictable. Highlighting one endpoint of a connection also darkens the other unless it is in focus too.
 - It darkens the base page's title and `takeaway` too, so it says nothing on its own; the lit part, the `text` and the speaker carry the message.
 - Lighting a part of a page the audience has not looked at yet takes away the context it was meant to keep.
 - It does not enlarge what stays lit. A part too small to read from the back of the room stays too small.
@@ -113,9 +118,9 @@ Writing a spotlight page:
 
 - Nest `row` (horizontal), `stack` (vertical) and `grid` (`columns` columns). Spacing is `gap` (in); horizontal ratios are `itemRatios` on the `row`.
 - Usually do not write width or height; components size themselves from their content. Never write `h` on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`.
-- The page is 16:9 (13.333 × 7.5 in). If the body is likely to exceed 8 lines (lint's `layout/body-lines`), split the page.
+- The page is 16:9 (13.333 × 7.5 in). Beyond 8 body lines, `layout/body-lines` flags density. A split gives text more room but can separate details the reader needs to [see together](design-principles.md#reading-a-dense-page).
 - Text sizes: components start at the 11pt body size. Which larger sizes read as steps (14, 20, 32, 48pt and up) and where `fontSize` can be written: [visual-design.md](visual-design.md#text-sizes).
-- `frame` requires `h`; components inside it are placed by `x`/`y` (in, from the frame's top left). Use it only inside diagrams.
+- A `frame` occupies one slot in the surrounding layout. Its `h` reserves space on the page. A `row` or `stack` placed inside it can still lay out its own children automatically. [From relationships to coordinates](components.md#from-relationships-to-coordinates) works through a customer example and a system with several boundaries.
 
 ## Markup
 

@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "店舗のレジと照会先",
+ "body": [
+   {"type": "frame", "h": 4.7, "items": [
+      {"type": "tag", "id": "eastPrice", "text": "東店の価格表", "x": 0, "y": 0.2, "w": 2.8, "h": 1.05, "fontSize": 20, "backgroundColor": "PANEL"},
+      {"type": "tag", "id": "westPrice", "text": "西店の価格表", "x": 9.33, "y": 0.2, "w": 2.8, "h": 1.05, "fontSize": 20, "backgroundColor": "PANEL"},
+      {"type": "tag", "id": "east", "text": "東店のレジ", "x": 0, "y": 3.3, "w": 2.8, "h": 1.05, "fontSize": 20, "backgroundColor": "CARD"},
+      {"type": "tag", "id": "west", "text": "西店のレジ", "x": 9.33, "y": 3.3, "w": 2.8, "h": 1.05, "fontSize": 20, "backgroundColor": "CARD"},
+      {"type": "tag", "id": "stock", "text": "本部の在庫台帳", "x": 4.17, "y": 3.3, "w": 3.79, "h": 1.05, "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "arrow", "from": "east", "to": "eastPrice", "label": "価格を照会", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "west", "to": "westPrice", "label": "価格を照会", "labelSide": "left", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "east", "to": "stock", "label": "在庫を照会", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "west", "to": "stock", "label": "在庫を照会", "color": "INVERSE", "lineWidth": 2}]}]}

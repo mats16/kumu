@@ -21,11 +21,11 @@ The frame of a body page has fixed sizes: title 24pt (shrunk toward 18pt when it
 | Number | about 3× | 32 | A number (the `stat` default) |
 | Focal point | 4–5× | 48 and up | The one number or word that is the whole page's point |
 
-- Neighboring steps differ by 1.25× or more. 12pt beside 11pt, 22pt beside 20pt or 54pt beside 48pt reads as a mistake, not as a step: make them the same, or move one a full step.
+- For explicit sizes of the same weight and color, `layout/size-step` flags neighboring sizes less than 1.25× apart when both exceed 12pt. This is a lint convention. Whether a heading stands out also depends on spacing, typeface and viewing distance.
 - Two or three sizes on a page are usually enough. A reference table or a dense diagram can stay at the body size throughout.
 - A page with few elements can raise its cards to a 14pt body and 20pt titles; a dense page stays near the body size. A larger size fits fewer characters on a line, about `width (in) × 72 ÷ size (pt)` full-width characters (20pt on a 4.7 in card fits about 17), so keep large text to a few words, and do not make it restate the title or the lead.
 - Consistent sizes for the same role across similar pages make a deliberate change stand out. A small drift from 20pt to 22pt looks accidental. A much larger number on a page about that single number can be the point.
-- Text below 11pt gets `layout/min-size`, except inside a filled shape (Gantt bars, labels in a figure), where 9pt passes. Supporting text there is either the body size or 2pt smaller; 1pt smaller makes no visible step.
+- Text below 11pt gets `layout/min-size`, except inside a filled shape (Gantt bars, labels in a figure), where 9pt passes. A label that passes can still be hard to read from the back of a room.
 - `fontSize` works on `text`, `tag`, `code`, `table`, flow nodes and `stat` (the unit is half the number size). A `card` takes `fontSize` and `titleFontSize`. A span of text can use `{20:…}` markup. The page `title`, `lead` and `kicker`, `list`, `gantt`, `bars`, badges and footer have fixed sizes.
 - **Bar labels stay at 11pt.** `bars` rejects `fontSize`. Increasing `h` gives vertical bars more height at the same horizontal spacing. For horizontal bars it gives each row more room. For projected comparisons that depend on the exact numbers, a `table` with larger type, a clear heading for each period and a bold difference can be easier to read. [Compare both renders](reading-examples.md#booking-completion).
 
@@ -46,9 +46,11 @@ The frame of a body page has fixed sizes: title 24pt (shrunk toward 18pt when it
 
 ## Alignment and boxes
 
-- Columns side by side line up when the top and bottom edges of their boxes match. A small heading in only one column pushes that column's boxes down; put it in every column or in none. Columns of the same form (a card over a code box in each of three columns) line up tier by tier in a `grid` (`columns` set to the number of columns, items in tier order), which makes each row the same height; `stack`s inside a `row` do not. A hand-written `h` next to a component that sizes itself rarely matches it exactly (`layout/column-misalign` reports a shift of 0.03–1.0 in).
+Alignment can suggest that two things correspond. A heading as wide as two columns can bind them together. Two separate headings keep each column independent. If the gap between groups is barely wider than the gap within one, the heading may appear to cover the next column as well. In the [repair intake example](reading-examples.md#repair-intake) the edges of the shared statements align with different pairs of teams. The words name each pair so the scope survives even when the edges are hard to see.
+
+- Matching top and bottom edges make peer columns easy to compare. A heading in just one column can shift every comparison below it. Columns of the same form (a card over a code box in each of three columns) line up tier by tier in a `grid` (`columns` set to the number of columns, items in tier order), which makes each row the same height; `stack`s inside a `row` do not. A hand-written `h` next to a component that sizes itself rarely matches it exactly (`layout/column-misalign` reports a shift of 0.03–1.0 in).
 - A box fits its content. A tall box with little text leaves its lower part empty (`layout/box-bottom-gap`). In a `row`, every box takes the height of the fullest one; that is not reported.
 - `layout/bottom-gap` can mean a page lost its focal point or simply that the point has room. Centering a final `row` with `valign: "middle"` keeps related elements together. Making an empty box taller or adding a second message to fill the space weakens the grouping.
-- Alignment follows the role: descriptive text is left-aligned; short step names, diagram nodes and groups of numbers are centered. Peer boxes in one row share one alignment; one box aligned differently from its neighbors looks wrong.
+- A common left edge gives the eye a place to return to on each line of a paragraph. Centering a short label over a node can make the attachment clearer. A change in alignment among peers can suggest a change of role.
 - A small heading that moves to another topic below a figure reads as part of the figure unless space (0.3 in or more) separates them and the heading is at least 3pt larger than the bold labels inside the figure.
 - A grid drawn with lines is hard to keep aligned and to edit; `table` (or `gantt` for periods) draws the grid itself (`layout/line-grid`).

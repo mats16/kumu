@@ -1,0 +1,19 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Inspection standards and results",
+ "lead": "Standards apply to a product model. Each inspection result belongs to an individual serial number.",
+ "body": [
+   {"type": "frame", "h": 3.54, "items": [
+      {"type": "text", "text": "Quality team", "x": 0, "y": 0, "w": 3.05, "fontSize": 20, "align": "center", "bold": true},
+      {"type": "text", "text": "Plant server", "x": 4.54, "y": 0, "w": 3.05, "fontSize": 20, "align": "center", "bold": true},
+      {"type": "text", "text": "Test device", "x": 9.08, "y": 0, "w": 3.05, "fontSize": 20, "align": "center", "bold": true},
+      {"type": "text", "id": "publish", "text": "**Standards**<br>Issue a new version", "x": 0, "y": 0.78, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "INVERSE"},
+      {"type": "text", "id": "standards", "text": "**Standards**<br>Keep latest per model", "x": 4.54, "y": 0.78, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "read", "text": "**Standards**<br>Find by model", "x": 9.08, "y": 0.78, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "review", "text": "**Results**<br>Analyze failures", "x": 0, "y": 2.37, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "results", "text": "**Results**<br>Store all records", "x": 4.54, "y": 2.37, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "record", "text": "**Results**<br>Log pass/fail and version", "x": 9.08, "y": 2.37, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "INVERSE"},
+      {"type": "arrow", "from": "publish", "to": "standards", "label": "On revision", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "standards", "to": "read", "label": "Shift start", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "record", "to": "results", "label": "Each test", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "results", "to": "review", "label": "Shift end", "color": "INVERSE", "lineWidth": 2}]},
+   {"type": "text", "text": "**Offline devices** hold results and send them to the server on reconnect.", "fontSize": 14, "backgroundColor": "ACCENT_SOFT", "align": "center"}]}

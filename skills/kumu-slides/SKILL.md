@@ -72,7 +72,7 @@ Copy this checklist and check off each step as you go.
 
 ### 1. Decide the order of pages
 
-- A result page pairs a short claim with visible evidence for that exact claim. “Largest gain” and “highest rate” can point to different rows. A reference page can name the task or question instead. [Japanese and English examples](references/reading-examples.md) show how the same facts support different readings.
+- What relationship should someone be able to explain from the page? “Where do the services run?” and “Which services depend on the same store?” can give the same architecture different shapes. A result page pairs a claim with evidence for it. A reference page can name a task. [Inventing a composition](references/design-principles.md#inventing-a-composition) and [Japanese and English examples](references/reading-examples.md) explore the trade-offs.
 - The first page is a cover (`type: "cover"`). Past 12 pages, mark each chapter transition with a divider (`type: "divider"`) or a spotlight on the next agenda item (see [authoring.md](references/authoring.md#when-to-use-spotlight-pages)). Lint infers chapter boundaries from layouts and backgrounds, so agenda spotlights can still receive `structure/no-divider`. When the spotlights already mark the chapter transitions, keep them and record the reason in `deck.json`'s `suppress` (or explain the retained warning to the user).
 - Plan spotlight pages (`type: "spotlight"`) together with the page order. They darken a page except the part you name, which leads the audience's eye without a pointer but loses force with each use. What they do and cost, and examples: [references/authoring.md](references/authoring.md#when-to-use-spotlight-pages).
 - You may show the page order to the user before writing JSON (the longer the deck, the more it pays to agree first).
@@ -102,11 +102,11 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
    {"type": "card", "num": 2, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"}]}]}
 ```
 
-- Choosing components, markup, images and icons, and common mistakes: [references/authoring.md](references/authoring.md).
+- [Authoring](references/authoring.md) covers component choices, markup, images and icons. The [Lakebase workshop examples](references/components.md#complex-architecture-in-a-frame) use `frame` for nested boundaries and multiple paths. [From relationships to coordinates](references/components.md#from-relationships-to-coordinates) shows how to derive positions from the facts.
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
 - If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`, and `schema`) or set `KUMU_COMPOSER` in the workflow shell or `composer` in config.json. `pages`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
-- A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). A page that uses each component: [examples/gallery/](examples/gallery/) (copy the closest page and change its content).
+- A 4-page sample that passes as is: [examples/minimal/](examples/minimal/). The [gallery](examples/gallery/) shows working component syntax. The [paired examples](references/reading-examples.md) show how a different question changes the arrangement of the same facts.
 
 ### 3. Fix what lint reports
 
@@ -129,7 +129,7 @@ kumu render deck.json --copyright "…" --pages 2 --size large --out render-larg
 
 `--out <folder>` is required. Choose a separate folder for each deck and reuse it when rendering that deck again: sharing a folder can overwrite another deck's images, and `--changed` can delete them. The paths it returns are absolute: open each with your image viewer (for example the Read tool). Do not use `--base64` to look at pages: it prints the images as base64 text, which you cannot see as images; it is only for passing images on as content blocks (an MCP or SDK tool).
 
-**On the initial visual review, open every page in `rendered` and `unchanged` one at a time and look at it.** The cache records rendering only. An existing folder may return every page in `unchanged`. From the image alone, what stands out first? Where can you check the claim, including any condition that changes the answer? See the [visual review checklist](references/visual-review.md#reading-the-page).
+**On the initial visual review, open every page in `rendered` and `unchanged` one at a time and look at it.** The cache records rendering only. An existing folder may return every page in `unchanged`. From the image alone, what stands out first? Which things seem to belong together? What supports the claim, and what else might the arrangement imply? See the [visual review checklist](references/visual-review.md#reading-the-page).
 
 After checking every baseline page, fix the JSON, go back to step 3 and repeat until both lint and the images pass. Run the same `render … --out render --changed` again and inspect the images in `rendered`. Use this shorter pass only when the other pages' current images have already been inspected; otherwise include those pages from `unchanged` too. A page that moved to a new number (you added or removed a page before it) is drawn again under its new name and listed in `rendered`. When the deck has fewer pages, the leftover images kumu drew are deleted and listed in `removed`. With `--pages`, an unselected page keeps its old filename if padding changes, until that page is rendered under its new name. kumu keeps what it drew in `render/.kumu-render.json` (every `--out` render writes it); if that file is missing or broken, every page is drawn. Changing `--size`, the fonts or the kumu version also draws every page, so render other sizes into another folder. Without `--changed`, every page is drawn and `unchanged` and `removed` are empty. `--changed` cannot be combined with `--base64`; with `--pages`, only the chosen pages that changed are drawn.
 
@@ -174,7 +174,7 @@ To put the deck inside the user's own web page or app instead, see [references/f
 
 ## Rules
 
-- Do not tune the look by writing positions (`x`, `y`) or color values (`#FF0000`). With components and color roles (`ACCENT`, `PANEL`, and so on), pages stay intact when the theme changes. Use `x` and `y` only inside a `frame`.
+- Component positions (`x`, `y`) are local to a [`frame`](references/components.md#frame). They can express who shares information or which connections cross a boundary. Automatic layouts adjust to content changes. Colors use theme roles such as `ACCENT` and `PANEL`.
 - Write only words, numbers and names found in the material the user gave you. Put a source line (`citation`) on pages with numbers. On an English page, starting it with `Source:` overrides the theme's default label.
 - Always fix the JSON, never the output.
 - When the JSON is right and the result is still wrong (Google and local differ, a lint false positive, an automatic color that does not fit its ground), the fix belongs in kumu. Work around it in the JSON only as far as the user needs, and leave an issue: [references/reporting-issues.md](references/reporting-issues.md).

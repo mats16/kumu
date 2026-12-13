@@ -1,0 +1,27 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Lakebase を使う問い合わせ対応アプリの構成例",
+ "lead": "顧客属性は Lakehouse 側で管理し、チケットはアプリから更新する。テーブルごとに書き手を一つに絞る設計例。",
+ "body": [
+   {"type": "stack", "items": [
+      {"type": "text", "text": "**利用場面**　サポート担当者が顧客属性を見ながらチケットを更新し、あとで変更履歴を分析する。"},
+      {"type": "frame", "h": 2.8, "items": [
+         {"type": "box", "backgroundColor": "CARD", "borderColor": "RULE", "x": 0, "y": 0, "w": 3.6, "h": 2.8},
+         {"type": "text", "text": "**Lakehouse**", "valign": "middle", "x": 0.2, "y": 0.15, "w": 3.22, "h": 0.32, "fontSize": 14},
+         {"type": "box", "backgroundColor": "CARD", "borderColor": "RULE", "x": 4.4, "y": 0, "w": 3.6, "h": 2.8},
+         {"type": "text", "text": "**Lakebase**", "valign": "middle", "x": 4.6, "y": 0.15, "w": 3.22, "h": 0.32, "fontSize": 14},
+         {"type": "box", "backgroundColor": "CARD", "borderColor": "RULE", "x": 8.8, "y": 0, "w": 3.33, "h": 2.8},
+         {"type": "text", "text": "**問い合わせ対応アプリ**", "valign": "middle", "x": 9.0, "y": 0.15, "w": 2.95, "h": 0.32, "fontSize": 14},
+         {"type": "text", "text": "**顧客属性**<br><mark>書き手は Lakehouse</mark>", "backgroundColor": "PANEL", "valign": "middle", "lineSpacing": 115, "id": "attributes", "padding": 0.16, "x": 0.2, "y": 0.7, "w": 3.2, "h": 0.8},
+         {"type": "text", "text": "**チケットの変更履歴**\nDelta テーブル", "backgroundColor": "PANEL", "valign": "middle", "lineSpacing": 115, "id": "history", "padding": 0.16, "x": 0.2, "y": 1.75, "w": 3.2, "h": 0.8},
+         {"type": "text", "text": "**顧客属性の同期先**<br>読み取り専用", "backgroundColor": "PANEL", "valign": "middle", "lineSpacing": 115, "id": "synced", "padding": 0.16, "x": 4.6, "y": 0.7, "w": 3.2, "h": 0.8},
+         {"type": "text", "text": "**チケット**<br><mark>書き手はアプリ</mark>", "backgroundColor": "PANEL", "valign": "middle", "lineSpacing": 115, "id": "tickets", "padding": 0.16, "x": 4.6, "y": 1.75, "w": 3.2, "h": 0.8},
+         {"type": "text", "text": "**顧客属性の参照**<br>担当者が登録内容を確認する", "lineSpacing": 115, "x": 9.0, "y": 0.7, "w": 2.93, "h": 0.8, "id": "profile", "backgroundColor": "PANEL", "valign": "middle", "padding": 0.16},
+         {"type": "text", "text": "**チケットの更新**<br>担当者が対応内容を入力する", "lineSpacing": 115, "x": 9.0, "y": 1.75, "w": 2.93, "h": 0.8, "id": "edit", "backgroundColor": "PANEL", "valign": "middle", "padding": 0.16},
+         {"type": "arrow", "from": "attributes", "to": "synced", "color": "INVERSE", "lineWidth": 1.75, "label": "**同期**"},
+         {"type": "arrow", "from": "tickets", "to": "history", "color": "INVERSE", "lineWidth": 1.75, "label": "**履歴**"},
+         {"type": "arrow", "from": "synced", "to": "profile", "color": "INVERSE", "lineWidth": 1.75, "label": "**表示**"},
+         {"type": "arrow", "from": "edit", "to": "tickets", "color": "INVERSE", "lineWidth": 1.75, "label": "**更新**"}]},
+      {"type": "row", "items": [
+         {"type": "text", "text": "**同期するデータの向き**\n顧客属性は Synced Tables で Lakebase へ。\nチケットの変更履歴は Lakebase CDF で Lakehouse へ。", "backgroundColor": "PANEL", "valign": "middle", "lineSpacing": 125, "paragraphSpacing": 2, "padding": 0.16},
+         {"type": "text", "text": "**同じ行を両側から更新しない**\nこの例では、両側で更新が必要な情報を別々のテーブルに分ける。", "backgroundColor": "INVERSE", "valign": "middle", "lineSpacing": 125, "paragraphSpacing": 2, "padding": 0.16}], "gap": 0.3}], "gap": 0.15}],
+ "citation": "[Databricks, Synced tables](https://docs.databricks.com/aws/en/oltp/projects/sync-tables)、[Lakebase Change Data Feed（Public Preview）](https://docs.databricks.com/aws/en/oltp/projects/lakebase-cdf)"}

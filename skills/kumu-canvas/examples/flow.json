@@ -1,0 +1,31 @@
+{
+  "apiVersion": "canvas/v1",
+  "kind": "canvas",
+  "name": "予約本の準備と連絡",
+  "layout": "flow",
+  "direction": "right",
+  "groups": [
+    { "id": "notice", "title": "取り置きの連絡", "direction": "down" }
+  ],
+  "nodes": [
+    { "id": "reserve", "type": "card", "title": "予約を受ける", "backgroundColor": "INVERSE" },
+    { "id": "stock", "type": "card", "title": "所蔵館を調べる" },
+    { "id": "local", "type": "card", "title": "書架から取る" },
+    { "id": "transfer", "type": "card", "title": "取り寄せる" },
+    { "id": "hold", "type": "card", "title": "取り置く" },
+    { "id": "notify", "group": "notice", "type": "card", "title": "メールを送る" },
+    { "id": "correct", "group": "notice", "type": "card", "title": "送信先を直す" },
+    { "id": "ready", "group": "notice", "type": "card", "title": "連絡完了", "backgroundColor": "PANEL" }
+  ],
+  "edges": [
+    { "id": "check", "from": "reserve", "to": "stock" },
+    { "id": "here", "from": "stock", "to": "local", "label": "自館にあり" },
+    { "id": "away", "from": "stock", "to": "transfer", "label": "他館のみ" },
+    { "id": "shelve", "from": "local", "to": "hold" },
+    { "id": "receive", "from": "transfer", "to": "hold" },
+    { "id": "send", "from": "hold", "to": "notify" },
+    { "id": "success", "from": "notify", "to": "ready", "label": "送信成功" },
+    { "id": "bounce", "from": "notify", "to": "correct", "label": "宛先不明", "color": "ACCENT_TEXT" },
+    { "id": "retry", "from": "correct", "to": "notify", "label": "再送", "color": "ACCENT_TEXT", "dash": true }
+  ]
+}

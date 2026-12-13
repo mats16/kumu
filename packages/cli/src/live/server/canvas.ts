@@ -16,17 +16,19 @@ export type CanvasFeedback = {
   baseHash: string;
   prompt: string;
   ids: string[];
+  view: CanvasView;
   createdAt: string;
   image: string;
 };
 export type CanvasLayout = { layout: "flow" | "mindmap"; direction: "right" | "down" };
+export type CanvasView = CanvasLayout & { preview: boolean };
 export type CanvasState = { feedback: { id: string; status: CanvasFeedback["status"]; ids: string[] }[] };
 
 export function canvasLive(options: {
   file: string;
   claude?: boolean;
   /** 最後に組めた Canvas。保存が組めなくても画面に残る図と同じものを指す。 */
-  current: (revision: unknown) => { canvas: CanvasScene; baseHash: string; revision: string; inputs?: SourceInputs } | undefined;
+  current: (revision: unknown) => { canvas: CanvasScene; view: CanvasView; baseHash: string; revision: string; inputs?: SourceInputs } | undefined;
   preview: (view: CanvasLayout) => Promise<{ canvas: CanvasScene; revision: string }>;
   /** 指示に添える PNG。crop は箱を 1 つ選んだときだけ渡す。 */
   image: (canvas: CanvasScene, crop?: string) => Promise<Uint8Array>;
@@ -43,7 +45,7 @@ export function canvasLive(options: {
     const known = new Set([...canvas.nodes, ...canvas.groups].map((n) => n.id));
     const missing = (ids as string[]).find((id) => !known.has(id));
     if (missing !== undefined) throw liveError(`Box ${missing} is no longer on the canvas. Choose another box.`, `id「${missing}」が今の Canvas にない。箱を選び直す`);
-    return { canvas, baseHash, inputs: snapshot.inputs, selected: [...new Set(ids as string[])] };
+    return { canvas, baseHash, inputs: snapshot.inputs, selected: { ids: [...new Set(ids as string[])], view: snapshot.view } };
   };
   const layoutApi = new Hono().post("/layout", jsonBody, async (c) => {
     const body = c.req.valid("json");
@@ -60,10 +62,10 @@ export function canvasLive(options: {
     if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 8000) throw liveError("Enter 1–8,000 characters.", "指示は 1〜8000 文字の文字列で送る");
     const { canvas, baseHash, selected } = selection(body);
     queue.checkRoom();
-    const image = Buffer.from(await options.image(canvas, selected.length === 1 ? selected[0] : undefined)).toString("base64");
+    const image = Buffer.from(await options.image(canvas, selected.ids.length === 1 ? selected.ids[0] : undefined)).toString("base64");
     return c.json(queue.add({
       id: queue.newId(), kind: "canvas", status: "queued", file: options.file, baseHash,
-      prompt: body.prompt, ids: selected, createdAt: new Date().toISOString(), image,
+      prompt: body.prompt, ...selected, createdAt: new Date().toISOString(), image,
     }));
   });
   return {

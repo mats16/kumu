@@ -118,7 +118,7 @@ async function start(dir: string, args: string[]) {
       if (prompt.includes("@")) throw Error("原稿や指示の @ が添付に展開される");
       const {file, selection, prompt: text, source, history, buildError} = JSON.parse(prompt);
       if (history || source) throw Error("履歴や原稿全体を再送している");
-      const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection);
+      const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection?.ids);
       if (!options.systemPrompt.append.includes(canvas ? "kumu:kumu-canvas" : "kumu:kumu-slides")) throw Error("スキルの指定が違う");
       for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-refs"]) {
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");
@@ -193,6 +193,10 @@ async function start(dir: string, args: string[]) {
         yield result("修復完了");
         return;
       }
+      if (text === "表示配置") {
+        yield result(JSON.stringify(selection));
+        return;
+      }
       if (text && text !== "質問") {
         const target = canvas ? file : text === "別ページ" ? JSON.parse(readFileSync(file, "utf8")).pages[1] :
           text === "注釈" ? selection.pageFile : selection.file;
@@ -239,7 +243,7 @@ async function start(dir: string, args: string[]) {
         if (text === "lint確認" && report?.includes(canvas ? "build/warning" : "text/leftover")) throw Error("古い指摘を返した");
         if (text === "途中で失敗") throw Error("中断");
       }
-      yield result("回答 " + JSON.stringify(selection) + " " + count + (options.model ? " " + options.model : "") + (options.effort ? " " + options.effort : "") + (images ? " 画像" + images : ""));
+      yield result("回答 " + JSON.stringify(canvas ? selection?.ids : selection) + " " + count + (options.model ? " " + options.model : "") + (options.effort ? " " + options.effort : "") + (images ? " 画像" + images : ""));
     }
     mock.module(sdk, () => ({query}));
     if ((await import(sdk)).query !== query) throw Error("SDK を差し替えられない");
@@ -461,6 +465,9 @@ test("Canvas は選択を Claude に渡し、質問では書き込まず、失�
     expect(await (await chat("失敗")).text()).toContain("テストの認証エラー");
     expect(existsSync(readFileSync(join(dir, "skill-dir.txt"), "utf8"))).toBe(false);
     expect(await (await chat("質問")).json()).toMatchObject({ reply: '回答 ["a"] 0' });
+    const preview = await (await post(srv.url, { revision: input.revision, layout: "mindmap", direction: "right" }, "layout")).json();
+    const response = await post(srv.url, { prompt: "表示配置", ids: ["a"], revision: preview.revision });
+    expect(JSON.parse((await response.json()).reply)).toEqual({ ids: ["a"], view: { layout: "mindmap", direction: "right", preview: true } });
     expect(readFileSync(file, "utf8")).toBe(original);
     expect(await (await chat("lint確認")).json()).toMatchObject({ reply: expect.stringContaining("回答") });
     expect(JSON.parse(readFileSync(file, "utf8")).nodes[0]).toEqual({ id: "a", type: "card", title: "lint確認" });

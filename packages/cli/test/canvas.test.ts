@@ -15,6 +15,15 @@ import { listen } from "../src/live/server/listen.ts";
 import { CHROME, ROOT, firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
+test.each(["mindmap", "flow", "whiteboard"])("Canvas スキルの見本 %s は指摘なしで描ける", async (name) => {
+  const source = JSON.parse(readFileSync(join(ROOT, "skills/kumu-canvas/examples", name + ".json"), "utf8"));
+  const { canvas, diagnostics } = await compileCanvas(source);
+  expect(diagnostics).toEqual([]);
+  const warnings: string[] = [];
+  expect(renderCanvasToSvg(canvas!, { warnings })).toContain("data-canvas-item");
+  expect(warnings).toEqual([]);
+});
+
 test("Canvas は 7 種類の箱を同じ平面に描き、入力を変更せず数値・文字・画像を保つ", async () => {
   const nodes = [
     { id: "card", type: "card", title: "見出し", items: [{ title: "メモ", text: "[詳しく](https://example.com/)" }] },
@@ -316,7 +325,7 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は保存で同じ画面を更
 
 test("Canvas の指示は画像の描画中に原稿が変わっても、その図を組んだハッシュを保つ", async () => {
   const canvas = (await compileCanvas(input())).canvas!;
-  let current = { canvas, baseHash: "sha256:before", revision: "before" }, release!: () => void, started!: () => void;
+  let current = { canvas, view: { layout: "mindmap", direction: "right", preview: false } as const, baseHash: "sha256:before", revision: "before" }, release!: () => void, started!: () => void;
   const rendering = new Promise<void>((resolve) => { started = resolve; });
   const pending = new Promise<void>((resolve) => { release = resolve; });
   const live = canvasLive({ file: "/canvas.json", current: () => current, preview: async () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
@@ -331,7 +340,7 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
     expect(() => server.mount("canvas", app, () => false, () => { disposed = true; })).toThrow("処理中の操作");
     expect(disposed).toBe(true);
     expect(() => server.checkSwitch("slides")).not.toThrow();
-    current = { canvas, baseHash: "sha256:after", revision: "after" };
+    current = { ...current, baseHash: "sha256:after", revision: "after" };
     release();
     expect((await sent).status).toBe(200);
     expect((await (await fetch(next)).json()).feedback.baseHash).toBe("sha256:before");
@@ -397,6 +406,7 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
     expect(queued).toMatchObject({ status: "queued", ids: ["a"] });
     const received = poll([srv.url, "--out", out]);
     expect(received).toMatchObject({ type: "feedback", kind: "canvas", id: queued.id, file, prompt: "根を強調して", ids: ["a"], status: "received" });
+    expect(received.view).toEqual({ layout: "mindmap", direction: "right", preview: false });
     expect(received.baseHash).toBe("sha256:" + new Bun.CryptoHasher("sha256").update(readFileSync(file, "utf8")).digest("hex"));
     expect(readFileSync(received.imagePath).subarray(1, 4).toString()).toBe("PNG");
     expect(JSON.parse(readFileSync(received.feedbackPath, "utf8")).ids).toEqual(["a"]);
@@ -413,15 +423,17 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
     expect(saved.status).toBe(200);
     const updated = await firstSession(srv.url);
     expect((await post({ prompt: "古い版", revision: preview.revision })).status).toBe(409);
-    const whole = await (await post({ prompt: "縦の図", revision: updated.input.viewRevisions["flow:down"] })).json();
-    const png = await imagePixels(readFileSync(poll([srv.url, "--out", out]).imagePath));
+    const whole = await (await post({ prompt: "縦の図", revision: updated.input.viewRevisions["flow:down"], view: received.view })).json();
+    const vertical = poll([srv.url, "--out", out]);
+    expect(vertical.view).toEqual({ layout: "flow", direction: "down", preview: true });
+    const png = await imagePixels(readFileSync(vertical.imagePath));
     expect(png.width).toBe(Math.round(preview.canvas.width * 2));
     expect(poll([srv.url, "--ack", whole.id]).status).toBe("completed");
     // 保存に失敗して図が残るときも、失敗した原稿のハッシュにすり替えない
     const baseHash = updated.metadata.hash;
     writeFileSync(file, "{");
     expect((await post({ prompt: "表示中の図を直して", ids: ["a"], revision: updated.input.revision })).status).toBe(200);
-    expect(poll([srv.url, "--out", out]).baseHash).toBe(baseHash);
+    expect(poll([srv.url, "--out", out])).toMatchObject({ baseHash, view: received.view });
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);
 

@@ -50,7 +50,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
       const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
-    const server = await listen(Number(one(live, "--port") ?? 8080));
+    const server = await listen(one(live, "--port"));
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl) => {
       const preview = { rejectInitialBuildError: true, server, pickerUrl };
       if (kind === "docs") await docsMain(["live", file, ...docFlags], client, preview);

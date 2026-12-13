@@ -39,7 +39,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   file: string;
   /** Agent への指示を受け付ける（画面に指示の欄を出し、起動の行に live-poll の next を添える） */
   feedback?: boolean;
-  port?: number;
+  port?: string;
   open?: boolean;
   /** 組み直すたび（失敗も）に、session を送る前に呼ぶ */
   onBuild?: (error: string) => void;
@@ -61,7 +61,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     },
   });
   let server: LocalServer;
-  try { server = o.server ?? await listen(o.port ?? 8080); }
+  try { server = o.server ?? await listen(o.port); }
   catch (e) { watcher.close(); throw e; }
   const url = server.url + o.kind;
   const lifetime = new AbortController();

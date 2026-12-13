@@ -96,7 +96,7 @@ kumu html doc.json --out viewer
 kumu live doc.json --no-open
 ```
 
-`kumu live doc.json` opens a read-only document at `/docs` and prints its URL as JSON. `--no-open` leaves the browser closed. The folder browser in `kumu live` opens the same view. The browser starts in the working directory by default. `kumu live --root-dir ~/Documents` starts in Documents. Pages scroll vertically and update when the source changes. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. Documents have no chat or feedback queue.
+`kumu live doc.json` opens a read-only document at `/docs` and prints its URL as JSON. The server picks a free port by default. `--port 8080` fixes the port at 8080. `--no-open` leaves the browser closed. The folder browser in `kumu live` opens the same view. The browser starts in the working directory by default. `kumu live --root-dir ~/Documents` starts in Documents. Pages scroll vertically and update when the source changes. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. Documents have no chat or feedback queue.
 
 The language selector saves English or Japanese in `ui.language` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
 

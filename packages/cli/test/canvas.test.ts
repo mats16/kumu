@@ -98,8 +98,12 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         const copyReady=new Promise(resolve=>copyDone=resolve);
         Object.defineProperty(navigator,"clipboard",{configurable:true,value:{write:async items=>{copied=await items[0].getType("image/png");copyDone()}}});
         const compiled = await compileCanvas(input); check(compiled.canvas, JSON.stringify(compiled.diagnostics));
-        const root = document.getElementById("root"), viewer = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false });
+        let clicked = false;
+        const root = document.getElementById("root"), viewer = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false, onTitleClick: () => clicked = true });
         await viewer.ready;
+        const title = root.querySelector("button.kumu-canvas-title").getBoundingClientRect();
+        document.elementFromPoint(title.x + title.width / 2, title.y + title.height / 2).click();
+        check(clicked, "タイトルにクリックが届かない");
         const svg = root.querySelector("svg"), a = root.querySelector('[data-canvas-item="a"]');
         check(getComputedStyle(root.firstElementChild).backgroundColor === "rgb(249, 247, 244)", "cream background");
         check(getComputedStyle(root.firstElementChild).backgroundImage.includes("radial-gradient"), "dot grid");
@@ -249,6 +253,13 @@ test.skipIf(!existsSync(CHROME))("Canvas の表示だけを切り替え、木に
     const downColor = await chrome.evaluate<string>(directionColor);
     expect([disabledColor, rightColor]).not.toContain(downColor);
     expect(readFileSync(file, "utf8")).toBe(original);
+    await chrome.click("button.kumu-canvas-title");
+    await chrome.until('!!document.querySelector("dialog[open] input")', "名前を編集できない");
+    await chrome.send("Input.insertText", { text: "更新" });
+    await chrome.click("dialog [type=submit]");
+    await chrome.until('!document.querySelector("dialog[open]") && document.querySelector(".kumu-canvas-title").textContent.includes("更新")', "配置プレビューに名前が反映されない");
+    expect(await chrome.evaluate<string>(directionColor)).toBe(downColor);
+    expect(JSON.parse(readFileSync(file, "utf8")).layout).toBe("mindmap");
     writeFileSync(file, "{");
     await chrome.until(`!!document.querySelector('.live-canvas-error')`, "保存エラーが出ない");
     await chrome.click('.live-layout > button');
@@ -395,14 +406,21 @@ test("Canvas の live は指示を受け付け、live-poll が画像付きで受
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision, layout: "flow", direction: "down" }),
     })).json();
     expect(preview.canvas.width).not.toBe(session.input.canvas.width);
-    const whole = await (await post({ prompt: "縦の図", revision: preview.revision })).json();
+    const saved = await fetch(srv.origin + "/api/canvas/metadata", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...session.metadata, description: "縦の図" }),
+    });
+    expect(saved.status).toBe(200);
+    const updated = await firstSession(srv.url);
+    expect((await post({ prompt: "古い版", revision: preview.revision })).status).toBe(409);
+    const whole = await (await post({ prompt: "縦の図", revision: updated.input.viewRevisions["flow:down"] })).json();
     const png = await imagePixels(readFileSync(poll([srv.url, "--out", out]).imagePath));
     expect(png.width).toBe(Math.round(preview.canvas.width * 2));
     expect(poll([srv.url, "--ack", whole.id]).status).toBe("completed");
     // 保存に失敗して図が残るときも、失敗した原稿のハッシュにすり替えない
-    const baseHash = received.baseHash;
+    const baseHash = updated.metadata.hash;
     writeFileSync(file, "{");
-    expect((await post({ prompt: "表示中の図を直して", ids: ["a"] })).status).toBe(200);
+    expect((await post({ prompt: "表示中の図を直して", ids: ["a"], revision: updated.input.revision })).status).toBe(200);
     expect(poll([srv.url, "--out", out]).baseHash).toBe(baseHash);
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 40_000);

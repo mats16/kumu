@@ -25,6 +25,8 @@ For [file hooks](../kumu-slides/references/lint.md#lint-in-a-file-hook), `kumu l
 
 Outputs report absolute paths. `html` writes `index.html`; `render` writes `canvas.webp` (or `.png` / `.svg` with `--format`). A crop keeps the full layout and adds 12 pt around the selected node or group. Raster output starts at 2 pixels per point and scales down if either dimension exceeds 16383 pixels; the result reports `scale`. Rendering a very large plane may still require substantial memory; crops show details at a manageable size. `live` keeps the viewport after manual interaction for ordinary content updates, animates moved boxes by id, and leaves the last valid scene visible if a save cannot compile. Changing the required font families or weights loads the new web fonts in place and preserves the viewport.
 
+Click the name in the Live header to edit `name` and the optional `description` string in the current JSON file. The description is metadata and does not appear on the board.
+
 The settings gear in the file picker and each preview changes the interface language (English or Japanese) and the shared `company` and `copyright` for slides and documents. Live saves language, Claude model and reasoning effort under `ui` in [user settings](../kumu-slides/references/install.md#user-settings), shared across browsers and ports.
 
 `kumu search "<words>" --kind canvas` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
@@ -91,7 +93,7 @@ The root and each group independently accept:
 | `direction: "right"` (default) or `"down"` | Changes the direction of a flow. |
 | `layout: "mindmap"` | One root, children alternating right and left in input order. Curved branches have no arrowheads by default. Each non-root member needs exactly one incoming edge, and all members must be reachable from the root. `direction` does not affect mind maps. |
 
-In Live, the **Flow** and **Mind map** buttons beside the board name preview the root layout in this tab. The arrow shows the current flow direction and switches it on click. Group layouts stay unchanged. Image exports and feedback screenshots use the preview. The JSON stays unchanged and the next successful rebuild or reload restores its settings. If a save fails to build, Live keeps the last preview. Fix the source and save it before switching layouts or directions.
+In Live, the **Flow** and **Mind map** buttons beside the board name preview the root layout in this tab. The arrow shows the current flow direction and switches it on click. Group layouts stay unchanged. Image exports and feedback screenshots use the preview. Previewing a layout leaves the JSON unchanged. Editing only the name or description keeps the preview. Changing the board content, recovering from a build error or reloading restores the saved layout. If a save fails to build, Live keeps the last preview. Fix the source and save it before switching layouts or directions.
 
 Groups nest through `group`, just like nodes. Each scope arranges its immediate nodes and child groups. An edge affects the smallest common containing scope, connecting the immediate members containing its endpoints; external edges do not affect a nested mind map’s root. Edges can connect nodes or group frames. Right-angle connectors between groups route around the other boxes and cross group frames instead of running along them; a label sits above the horizontal segment long enough for it. Curved connectors between groups (a mind map scope) join the boxes directly without avoiding others. Grouping or a different flow direction can still reduce crossings and detours.
 
@@ -119,6 +121,8 @@ if (result.canvas) {
   // On teardown: viewer.destroy().
 }
 ```
+
+The optional `onTitleClick` callback makes the board name a button. The host handles the click.
 
 The input is the JSON `kumu html canvas.json` embeds: `{ canvas, images? }`, where `images` maps references to `data:` or `https:` URLs; a `resolveImage` option answers only the references `images` lacks. The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for an HTML string with embedded images that loads its fonts from Google Fonts, and `renderCanvasImage` for bytes. `CanvasScene` holds the board for the current view. Node and group rectangles use board coordinates. Text and graphics inside each box use local coordinates. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
 

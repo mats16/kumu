@@ -8,6 +8,7 @@ import type { PickData } from "../server/pick.ts";
 import type { SlidesState } from "../server/slides.ts";
 import { CanvasApp } from "./canvas/App.tsx";
 import { repairLabel } from "./Chat.tsx";
+import { Metadata } from "./Metadata.tsx";
 import { DocsApp } from "./docs/App.tsx";
 import { useLive } from "./events.ts";
 import { PickApp } from "./pick/App.tsx";
@@ -17,17 +18,22 @@ import type { UiSettings } from "../../config.ts";
 
 function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   const { session, state } = useLive<unknown>();
+  const [editing, setEditing] = useState("");
   const api = useMemo(() => clients(session?.previewId ?? ""), [session?.previewId]);
   if (!session) return <div class="live-wait"><Spinner>{tr("Loading…", "読み込み中…")}</Spinner></div>;
   document.title = session.title || "kumu live";
   // 最初の組み立てに失敗したときは、直して保存するまで理由だけを見せる（組めたら同じタブで描く）
   if (!session.input) return <><SettingsButton /><pre class="live-failed" role="alert">{session.error}</pre></>;
+  const edit = () => setEditing(session.previewId);
+  const title = session.metadata ? <button type="button" class="live-title" aria-haspopup="dialog" title={tr("Edit file details", "ファイル情報を編集")} onClick={edit}>{session.title || tr("Untitled", "無題")}</button>
+    : <strong class="live-title">{session.title}</strong>;
   const home = session.pickerUrl && <a class="kumu-icon-btn live-home" href={session.pickerUrl} onClick={onHome} aria-label={tr("Back to files", "ファイル選択に戻る")} title={tr("Back to files", "ファイル選択に戻る")}><Icon class={`${session.kind}-mark`} d={SERVICE_ICON[session.kind]} size={23} /></a>;
   return (
     <LiveApi.Provider key={session.previewId} value={api}>
-      {session.kind === "canvas" ? <CanvasApp home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={state as CanvasState | null} />
-        : session.kind === "slides" ? <SlidesApp home={home} error={session.error} revision={session.revision} input={session.input} title={session.title} feedback={session.mode === "feedback"} state={state as SlidesState | null} />
-          : <DocsApp home={home} input={session.input} title={session.title} />}
+      {session.kind === "canvas" ? <CanvasApp onEdit={edit} home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={state as CanvasState | null} />
+        : session.kind === "slides" ? <SlidesApp home={home} error={session.error} revision={session.revision} input={session.input} title={title} feedback={session.mode === "feedback"} state={state as SlidesState | null} />
+          : <DocsApp home={home} input={session.input} title={title} />}
+      {editing === session.previewId && session.metadata && <Metadata session={session} close={() => setEditing("")} />}
       {/* チャットを開くと詳細の表示先が変わるので、読み上げ先は固定する。 */}
       {session.mode === "claude" && <div class="live-preview-alert" role="alert">
         {session.error && <span key={session.error}>{repairLabel()}</span>}

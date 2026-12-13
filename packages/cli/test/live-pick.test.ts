@@ -642,3 +642,94 @@ test("Live の本文検索は除外した spotlight の元ページと装飾付�
   expect(liveInputs(dir, "元ページ")).toMatchObject([{ file: "deck.json", page: 1, pageCount: 1 }]);
   expect(liveInputs(dir, "月次売上報告").map((m) => m.file)).toEqual(["canvas.json", "doc.json"]);
 });
+
+test.skipIf(!existsSync(CHROME))("3 形式の名前と説明だけを変更し、同じファイルの監視を続ける", async () => {
+  const dir = folder({
+    "deck.json": { ...deck, name: "", pages: ["cover.json"] },
+    "cover.json": { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙" },
+    "canvas.json": { ...validCanvas, name: "" }, "doc.json": doc, "b.md": "本文。",
+  });
+  const chrome = await openChrome(join(dir, ".profile"));
+  try {
+    for (const file of ["deck.json", "canvas.json", "doc.json"]) {
+      const server = await startLive(dir, file);
+      try {
+        const source = join(dir, file);
+        const before = JSON.parse(readFileSync(source, "utf8"));
+        await chrome.open(server.url);
+        const title = file === "canvas.json" ? "button.kumu-canvas-title" : ".live-title";
+        await chrome.until(`!!document.querySelector('${title}')`, "名前が出ない");
+        if (file === "deck.json") {
+          const gap = await chrome.evaluate<number>(`(() => {
+            const button = document.querySelector(".live-title"), range = document.createRange();
+            range.selectNodeContents(button);
+            return button.getBoundingClientRect().width - range.getBoundingClientRect().width;
+          })()`);
+          expect(gap).toBeLessThan(22);
+        }
+        await chrome.click(title);
+        await chrome.until('!!document.querySelector("dialog[open]")', "編集画面が開かない");
+        await chrome.send("Input.insertText", { text: "破棄" });
+        expect(await chrome.evaluate('document.querySelector("dialog input").value')).toContain("破棄");
+        await chrome.click("dialog h2");
+        for (const type of ["mousePressed", "mouseReleased"]) await chrome.send("Input.dispatchMouseEvent", { type, x: 5, y: 5, button: "left", clickCount: 1 });
+        await chrome.until('!document.querySelector("dialog")', "外側を押しても閉じない");
+        await chrome.click(title);
+        await chrome.until('!!document.querySelector("dialog[open]")', "再度開けない");
+        expect(await chrome.evaluate('document.querySelector("dialog input").value')).toBe(before.name);
+        expect(JSON.parse(readFileSync(source, "utf8"))).toEqual(before);
+        if (before.name === "") {
+          await chrome.click("dialog textarea");
+          await chrome.send("Input.insertText", { text: "説明だけ" });
+          await chrome.click("dialog [type=submit]");
+          await chrome.until('!document.querySelector("dialog")', "無題の説明を保存できない");
+          expect(JSON.parse(readFileSync(source, "utf8"))).toEqual({ ...before, description: "説明だけ" });
+          await chrome.click(title);
+          await chrome.until('document.querySelector("dialog textarea")?.value === "説明だけ"', "説明が反映されない");
+        }
+        await chrome.evaluate(`document.querySelectorAll("dialog input, dialog textarea").forEach((el,i)=>{
+          el.value = ["新しい名前", "説明"][i]; el.dispatchEvent(new Event("input"));
+        })`);
+        expect(await chrome.evaluate('document.querySelectorAll("dialog input, dialog textarea").length')).toBe(2);
+        await chrome.click("dialog [type=submit]");
+        await chrome.until('document.title === "新しい名前" && !document.querySelector("dialog[open]")', "保存されない");
+        expect(JSON.parse(readFileSync(source, "utf8"))).toEqual({ ...before, name: "新しい名前", description: "説明" });
+        writeFileSync(source, JSON.stringify({ ...before, name: "外部変更" }));
+        await chrome.until('document.title === "外部変更"', "変更後のファイルを監視していない");
+      } finally { await server.stop(); }
+    }
+  } finally { await chrome.close(); }
+}, 60_000);
+
+test("ファイル情報の保存では改名を受け付けず、外部変更を上書きしない", async () => {
+  const dir = folder({ "canvas.json": validCanvas });
+  const server = await startLive(dir, "canvas.json");
+  try {
+    const { metadata, previewId } = await firstSession(server.url);
+    const save = (extra = {}) => fetch(server.origin + "/api/canvas/metadata", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Kumu-Preview": previewId },
+      body: JSON.stringify({ ...metadata, name: "更新", ...extra }),
+    });
+    expect((await save({ name: "" })).status).toBe(400);
+    expect((await save({ filename: "other.json" })).status).toBe(400);
+    expect(existsSync(join(dir, "other.json"))).toBe(false);
+    const file = join(dir, "canvas.json");
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(validCanvas);
+    const external = JSON.stringify({ ...validCanvas, name: "外部変更" });
+    writeFileSync(file, external);
+    expect((await save()).status).toBe(409);
+    expect(readFileSync(file, "utf8")).toBe(external);
+  } finally { await server.stop(); }
+});
+
+test("名前の読み取りでスライドの JSON 構文エラーの位置を隠さない", async () => {
+  const dir = folder({ "deck.json": { ...deck, pages: ["a.json"] }, "a.json": { apiVersion: "slides/v1", kind: "page", title: "表紙" } });
+  const server = await startLive(dir, "deck.json", "--copyright", "test");
+  try {
+    const events = await liveEvents(server.url);
+    await events.next("session");
+    writeFileSync(join(dir, "deck.json"), '{\n"apiVersion":"slides/v1",\n}');
+    expect((await events.next("session", (s) => !!s.error)).error).toContain("3 行 1 字目");
+    await events.close();
+  } finally { await server.stop(); }
+}, 30_000);

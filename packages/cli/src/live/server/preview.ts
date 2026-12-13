@@ -3,17 +3,19 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { Hono } from "hono";
 import type { CanvasInput, ViewerInput } from "@kumu/render/viewer";
+import { ConflictError } from "../../source-file.ts";
 import { liveInbox, liveNext } from "../../live-feedback.ts";
-import { createLocalApp, sendShell } from "./app.ts";
+import { metadata, saveMetadata } from "./metadata.ts";
+import { createLocalApp, jsonBody, liveError, sendShell } from "./app.ts";
 import { createEvents } from "./events.ts";
 import { listen, openInOs, type LocalServer } from "./listen.ts";
 import type { CanvasLayout } from "./canvas.ts";
 import { watchBuild } from "./watch.ts";
 
-export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number };
+export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number; viewRevisions: Record<string, string> };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
-export type Session = { previewId: string; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
+export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
   | { kind: "slides" | "docs"; input: ViewerInput | null }
   | { kind: "canvas"; input: LiveCanvasInput | null }
 );
@@ -56,10 +58,14 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
   const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
   let brandRevision = o.server?.brandRevision;
-  const watcher = await watchBuild<{ input: ViewerInput | CanvasInput; title: string; revision?: string }>({
-    file, build: o.build, rejectInitialBuildError: o.rejectInitialBuildError,
+  const watcher = await watchBuild<{ metadata: ReturnType<typeof metadata>; input: ViewerInput | CanvasInput; title: string; revision?: string }>({
+    file, build: async (read) => {
+      read.add(file);
+      const info = metadata(file);
+      return { ...await o.build(read), metadata: info };
+    }, rejectInitialBuildError: o.rejectInitialBuildError,
     onBuild: (r) => {
-      session = (r.value ? { ...session, input: r.value.input, title: r.value.title, revision: r.value.revision, error: "" } : { ...session, error: r.error }) as Session;
+      session = (r.value ? { ...session, metadata: r.value.metadata, input: r.value.input, title: r.value.title, revision: r.value.revision, error: "" } : { ...session, error: r.error }) as Session;
       o.onBuild?.(r.error);
       events.send("session", snapshot());
     },
@@ -87,6 +93,14 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   });
   // live-poll や古い画面が来ても、何が足りないかを言って断る
   if (!o.feedback && o.kind !== "docs") app.all(`/api/${o.kind}/feedback/*`, (c) => c.json({ error: "外部 Agent の指示の受け取りは kumu live を --feedback で起動したときだけ（AI の Agent が live-poll で受け取る）。--feedback を付けて起動し直す" }, 404));
+  app.post(`/api/${o.kind}/metadata`, jsonBody, async (c) => {
+    const body = c.req.valid("json");
+    if (session.error || !session.metadata || body.hash !== session.metadata.hash)
+      throw liveError("Wait for the preview to refresh and reopen the dialog.", "画面の更新を待って編集し直してください", ConflictError);
+    saveMetadata(file, body);
+    await watcher.rebuild();
+    return c.json({ ok: true });
+  });
   o.routes?.(app, ctx);
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));

@@ -52,7 +52,7 @@ function elementFields(value: Obj, format: keyof typeof formats): Rule {
 
 const formats = {
   document: { name: "plain", description: "plain", title: "docs", subtitle: "docs", cover: { lines: "plain", left: "plain" } },
-  canvas: { name: "plain", groups: { title: "slides" }, edges: { label: "slides" }, nodes: "element" },
+  canvas: { name: "plain", description: "plain", groups: { title: "slides" }, edges: { label: "slides" }, nodes: "element" },
   deck: { name: "plain", description: "plain" },
   page: {
     title: "plain", subtitle: "plain", lead: "plain", speaker: "plain", num: "plain",

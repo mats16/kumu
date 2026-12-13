@@ -1,5 +1,5 @@
 import { elementDefinitions, JSON_SCHEMA, SPEC_TYPE, type Schema } from "@kumu/elements/spec/schema";
-export const CANVAS_SCHEMA: Schema = [{ apiVersion: ["canvas/v1"], kind: ["canvas"], name: "string", nodes: "elements" }, { $schema: "string", groups: "elements", edges: "elements", layout: ["flow", "mindmap"], direction: ["right", "down"], theme: "inlineTheme", theme_name: "string", theme_file: "string" }];
+export const CANVAS_SCHEMA: Schema = [{ apiVersion: ["canvas/v1"], kind: ["canvas"], name: "string", nodes: "elements" }, { $schema: "string", description: "string", groups: "elements", edges: "elements", layout: ["flow", "mindmap"], direction: ["right", "down"], theme: "inlineTheme", theme_name: "string", theme_file: "string" }];
 export const GROUP_SCHEMA: Schema = [{ id: "string", title: "string" }, { group: "string", layout: ["flow", "mindmap"], direction: ["right", "down"] }];
 /** Canvas の node に置ける部品。ホワイトボードは card を基本にし、図形で表せない中身（数・表・コード・画像・日程・グラフ）だけを足す。 */
 export const CANVAS_ELEMENTS = ["card", "stat", "code", "table", "image", "gantt", "bars"] as const;
@@ -47,7 +47,7 @@ export function canvasSchema(): Record<string, unknown> {
   for (const k of allowed) defs[`canvas_${k}`] = { ...defs[k], properties: { ...defs[k].properties, id, group: id }, required: [...new Set([...defs[k].required, "id"])] };
   return {
     $schema: JSON_SCHEMA, title: "kumu Canvas (canvas/v1)", ...object({
-      $schema: { type: "string" }, apiVersion: { const: "canvas/v1" }, kind: { const: "canvas" }, name: { type: "string" }, ...scope,
+      $schema: { type: "string" }, apiVersion: { const: "canvas/v1" }, kind: { const: "canvas" }, name: { type: "string" }, description: { type: "string" }, ...scope,
       theme: { $ref: "#/$defs/themeInline" }, theme_name: { type: "string" }, theme_file: { type: "string" },
       nodes: { type: "array", items: { oneOf: allowed.map((k) => ({ $ref: `#/$defs/canvas_${k}` })) } },
       groups: { type: "array", items: object({ id, title: { type: "string" }, group: id, ...scope }, ["id", "title"]) },

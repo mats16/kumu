@@ -176,6 +176,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
   const renoted = deck.slides.flatMap((s, k) => (s in keep && want[k + 1] !== null && want[k + 1] !== before[k + 1] ? [k + 1] : [])); // 残したページで、ノートを書き換えたもの
   let nreqs: Req[] = [];
   if (Object.entries(want).some(([i, t]) => t !== null && t !== before[i])) { // 書くノートがなければ、ノートの枠を読み直さない
+    if (!force && send.length) await record(); // ノートで止まっても、次の公開でページの更新を手編集と取り違えない
     const q = await readAtRevision(pid, client, expected, NOTES_FIELDS);
     nreqs = noteReqs(q.slides, want, x.font);
     if (nreqs.length) await write(nreqs);

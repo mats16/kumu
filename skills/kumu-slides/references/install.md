@@ -78,7 +78,9 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 }
 ```
 
-The `ui` section controls live previews. Changes in the language and model selectors are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
+The settings gear in every Live screen edits `ui.language`, `company` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to either field refresh previews on the same server. Explicit copyright text takes precedence.
+
+The `ui` section controls live previews. Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
 
 - `ui.language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. It does not change `docs.lang`, existing source text or lint diagnostics.
 - `ui.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
@@ -86,7 +88,7 @@ The `ui` section controls live previews. Changes in the language and model selec
 
 All keys are optional. `docs.theme_file` is a nonempty array of nonempty strings; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
-`copyright` is shared; `company` and `composer` apply to slides; `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
+`company` and `copyright` are shared. `composer` applies to slides and `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
 
 Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
 

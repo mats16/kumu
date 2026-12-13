@@ -12,7 +12,9 @@ export type LocalServer = {
   readonly url: string;
   use(app: Hono): void;
   checkSwitch(kind: string): void;
-  mount(kind: string, app: Hono, pending: () => boolean, dispose: () => void): void;
+  mount(kind: string, app: Hono, pending: () => boolean, dispose: () => void, rebuild?: () => Promise<void>): void;
+  readonly brandRevision: number;
+  refreshBrand(): void;
   close(): Promise<void>;
 };
 
@@ -21,8 +23,9 @@ export function listen(requestedPort = "0"): Promise<LocalServer> {
   const port = Number(requestedPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
   uiSettings();
+  let brandRevision = 0;
   let root: Hono | undefined;
-  const previews = new Map<string, { app: Hono; writes: number; pending(): boolean; dispose(): void }>();
+  const previews = new Map<string, { app: Hono; writes: number; pending(): boolean; dispose(): void; rebuild?(): Promise<void> }>();
   const checkSwitch = (kind: string) => {
     const previous = previews.get(kind);
     if (previous?.writes || previous?.pending())
@@ -47,12 +50,17 @@ export function listen(requestedPort = "0"): Promise<LocalServer> {
       url: `http://127.0.0.1:${info.port}/`,
       use(app) { root = app; },
       checkSwitch,
-      mount(kind, app, pending, dispose) {
+      get brandRevision() { return brandRevision; },
+      refreshBrand() {
+        brandRevision++;
+        for (const preview of previews.values()) void preview.rebuild?.();
+      },
+      mount(kind, app, pending, dispose, rebuild) {
         // 初回描画中に元の画面から指示が届いた場合も、古い原稿の処理を保つ。
         try { checkSwitch(kind); } catch (e) { dispose(); throw e; }
         root ??= app;
         previews.get(kind)?.dispose();
-        previews.set(kind, { app, writes: 0, pending, dispose });
+        previews.set(kind, { app, writes: 0, pending, dispose, rebuild });
       },
       close: () => new Promise((closed) => { for (const p of previews.values()) p.dispose(); server.close(() => closed()); (server as import("node:http").Server).closeAllConnections?.(); }),
     }));

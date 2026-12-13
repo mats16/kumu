@@ -52,7 +52,7 @@ export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<vo
     opts.themeFromDeck = { masters: opts.themeFromDeck.masters, layouts: themePages(target.resolved.name, target.resolved.table).layouts };
   const { loaded: l, metrics } = await loadDeckWithFonts(a.pos[1]!, { ...opts, logWarnings: false }, fontsCacheDir());
   const { diagnostics: ds, suppressed: sp } = await lintDeck(l, {
-    copyright: opts.copyright, metrics, today: today(), external: a.bools.has("--external"),
+    copyright: l.deck.copyright, metrics, today: today(), external: a.bools.has("--external"),
     noSuppress: a.bools.has("--no-suppress"), google, targetTheme: target?.localTheme ?? undefined,
   });
   const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;

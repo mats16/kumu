@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { compileDeck } from "../src/index.ts";
 import { main } from "../src/cli.ts";
+import { servePreview } from "../src/live/server/preview.ts";
 import { listen } from "../src/live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } from "../src/live/server/pick.ts";
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive as start } from "./live-server.ts";
@@ -210,6 +212,20 @@ test("新規作成の直前に同名ファイルができても、既存ファ�
     const moved = await (await pick(server.url, collision.pick.candidates[0].id)).json();
     expect(moved.error).toBe("移動しました");
     expect(moved.pick.candidates[0].file).toBe("moved.json");
+  } finally { await server.close(); }
+});
+
+test.each(["slides", "docs"] as const)("%s の初回描画中に別タブで会社名を変えると登録前に再描画する", async (kind) => {
+  const server = await listen(), file = join(folder({ "input.json": {} }), "input.json");
+  const page = { apiVersion: "slides/v1", kind: "page", title: "題" };
+  try {
+    const preview = await servePreview({ server, file, kind, build: async () => {
+      const company = server.brandRevision ? "Acme" : "";
+      if (!company) server.refreshBrand();
+      const { scene } = await compileDeck(page, { company });
+      return { title: "題", input: { deck: scene! } };
+    } });
+    expect((await firstSession(preview.url)).input.deck.copyright).toBe("© 2026 Acme All rights reserved.");
   } finally { await server.close(); }
 });
 

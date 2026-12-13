@@ -1,4 +1,5 @@
 // Canvas の live の画面。箱をクリックで選び、チャット欄の指示を Agent へ送る。
+import { SettingsButton } from "../settings.tsx";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { FeedbackStatus, IconButton, PromptBox, tr } from "@kumu/ui";
@@ -67,7 +68,7 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
   return (
     <div class="live-canvas kumu-light">
       <CanvasView input={input} onDrawn={mark} />
-      {home}
+      <div class="live-canvas-tools">{home}<SettingsButton /></div>
       {collapsed && <IconButton class="live-open-chat" d={CHAT_ICON} size={22} label={tr("Open chat", "チャットを開く")} onClick={() => setCollapsed(false)} />}
       {feedback ? (
         <aside class="live-chat" hidden={collapsed}>

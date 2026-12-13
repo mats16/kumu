@@ -25,6 +25,8 @@ For [file hooks](../kumu-slides/references/lint.md#lint-in-a-file-hook), `kumu l
 
 Outputs report absolute paths. `html` writes `index.html`; `render` writes `canvas.webp` (or `.png` / `.svg` with `--format`). A crop keeps the full layout and adds 12 pt around the selected node or group. Raster output starts at 2 pixels per point and scales down if either dimension exceeds 16383 pixels; the result reports `scale`. Rendering a very large plane may still require substantial memory; crops show details at a manageable size. `live` keeps the viewport after manual interaction for ordinary content updates, animates moved boxes by id, and leaves the last valid scene visible if a save cannot compile. Changing the required font families or weights loads the new web fonts in place and preserves the viewport.
 
+Click the name in the Live header to edit `name` and the optional `description` string in the current JSON file. The description is metadata and does not appear on the board.
+
 The file picker lets you switch between English and Japanese for live previews. Live saves language, Claude model and reasoning effort under `ui` in [user settings](../kumu-slides/references/install.md#user-settings), shared across browsers and ports.
 
 `kumu search "<words>" --kind canvas` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
@@ -115,6 +117,8 @@ if (result.canvas) {
   // On teardown: viewer.destroy().
 }
 ```
+
+The optional `onTitleClick` callback makes the board name a button. The host handles the click.
 
 The input is the JSON `kumu html canvas.json` embeds: `{ canvas, images? }`, where `images` maps references to `data:` or `https:` URLs; a `resolveImage` option answers only the references `images` lacks. The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for an HTML string with embedded images that loads its fonts from Google Fonts, and `renderCanvasImage` for bytes. `CanvasScene` holds the board for the current view. Node and group rectangles use board coordinates. Text and graphics inside each box use local coordinates. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
 

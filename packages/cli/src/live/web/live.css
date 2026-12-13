@@ -30,7 +30,7 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 .live-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 18px; min-width: 0; }
 .live-top .live-brand { font-size: 21px; font-weight: 750; letter-spacing: -1px; color: var(--kumu-ink); padding-right: 16px; border-right: 1px solid #d6dfe7; line-height: 24px; }
 .slides-mark { color: #2563eb; }
-.live-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-title { margin-right: auto; min-width: 0; font-size: 15px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-top .kumu-btn { display: flex; align-items: center; gap: 7px; height: 36px; }
 .live-top .live-undo { padding: 0 10px; border: 0; border-radius: 18px; }
 .live-top .live-chat-toggle { color: #144d91; background: #dbeafe; }
@@ -384,3 +384,18 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
 @media (max-width: 640px) {
   .live-top .live-language { padding: 5px 2px; font-size: 12px; }
 }
+
+button.live-title { cursor: pointer; }
+button.live-title, button.kumu-canvas-title { border: 0; background: transparent; color: inherit; font-family: inherit; text-align: left; padding: 5px 6px; border-radius: 5px; }
+button.live-title:hover, button.kumu-canvas-title:hover { background: #2030400d; }
+.live-app button.live-title { padding-inline: 10px; border-radius: 18px; }
+.live-app button.live-title:hover, .live-app button.live-title:focus-visible { background: #e6edf6; }
+.live-metadata { width: min(420px, 85vw); padding: 0; border: 0; border-radius: 14px; color: var(--kumu-ink); box-shadow: 0 16px 60px #10203033; }
+.live-metadata::backdrop { background: #10203059; }
+.live-metadata form { display: grid; gap: 16px; padding: 24px; }
+.live-metadata h2 { margin: 0; font-size: 18px; }
+.live-metadata label { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
+.live-metadata input, .live-metadata textarea { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #bfccd6; border-radius: 7px; color: inherit; font: var(--kumu-font); resize: vertical; }
+.live-metadata :focus-visible { outline: 2px solid var(--kumu-focus); }
+.live-metadata [role=alert] { color: var(--kumu-error); overflow-wrap: anywhere; }
+.live-metadata footer { display: flex; justify-content: flex-end; gap: 8px; }

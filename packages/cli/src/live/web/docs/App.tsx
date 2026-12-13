@@ -33,7 +33,7 @@ function outline(deck: SceneDeck) {
   return { byPage: false, entries };
 }
 
-export function DocsApp({ input, title, home }: { input: ViewerInput; title: string; home: ComponentChildren }) {
+export function DocsApp({ input, title, home }: { input: ViewerInput; title: ComponentChildren; home: ComponentChildren }) {
   const { deck } = input, { w, h } = deck.pageSize, count = deck.pages.length;
   const { ready, rendered, fontErrors } = useRenderedPages(input);
   const { entries, byPage } = useMemo(() => outline(deck), [deck, document.documentElement.lang]);
@@ -139,7 +139,7 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
         <div class="docs-name">
           {home}<span class="live-brand">kumu</span>
           {!home && <Icon class="docs-mark" size={23} d={SERVICE_ICON.docs} />}
-          <strong class="live-title" title={title}>{title}</strong>
+          {title}
         </div>
         <div class="docs-tools" role="group" aria-label={tr("View", "表示")}>
           <div>
@@ -181,7 +181,7 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
               {input.suppressed.map((d) => <p>[{d.rule}] {d.message}{tr(` (reason: ${d.reason})`, `（理由: ${d.reason}）`)}</p>)}
             </details>}
           </div>
-          <span class="docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />{tr("Read only", "閲覧のみ")}</span>
+          <span class="docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />{tr("Read-only body", "本文は閲覧のみ")}</span>
           <LanguagePicker />
         </div>
       </header>

@@ -22,7 +22,7 @@ export function listen(requestedPort = "0"): Promise<LocalServer> {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
   uiSettings();
   let root: Hono | undefined;
-  const previews = new Map<string, { app: Hono; writes: number; pending(): boolean; dispose(): void }>();
+  const previews = new Map<string, { app: Hono; writes: number; editing?: boolean; pending(): boolean; dispose(): void }>();
   const checkSwitch = (kind: string) => {
     const previous = previews.get(kind);
     if (previous?.writes || previous?.pending())
@@ -35,10 +35,14 @@ export function listen(requestedPort = "0"): Promise<LocalServer> {
     if (!preview) return root?.fetch(req, env) ?? new Response(null, { status: 503 });
     // モデル一覧は SDK を起動するので POST に限定するが、原稿の切り替えを妨げない。
     if (req.method === "GET" || req.method === "HEAD" || path === `/api/${kind}/models`) return preview.app.fetch(req, env);
+    const editing = path === `/api/${kind}/metadata`;
+    if (preview.editing || (editing && (preview.writes || preview.pending())))
+      return Response.json({ error: req.headers.get("X-Kumu-Language") === "en" ? "Wait for pending work to finish." : "処理中の操作や指示の完了を待ってください" }, { status: 409 });
     // 本文の受信や注釈画像の生成中には、まだキューに指示がない。
+    preview.editing = editing;
     preview.writes++;
     try { return await preview.app.fetch(req, env); }
-    finally { preview.writes--; }
+    finally { preview.writes--; preview.editing = false; }
   };
   return new Promise((done, fail) => {
     // 既定では global の Request・Response を差し替える。同じプロセスで画像を取る処理（Docs のプレビュー）の Response が変わらないよう、差し替えさせない

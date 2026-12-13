@@ -98,8 +98,12 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         const copyReady=new Promise(resolve=>copyDone=resolve);
         Object.defineProperty(navigator,"clipboard",{configurable:true,value:{write:async items=>{copied=await items[0].getType("image/png");copyDone()}}});
         const compiled = await compileCanvas(input); check(compiled.canvas, JSON.stringify(compiled.diagnostics));
-        const root = document.getElementById("root"), viewer = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false });
+        let clicked = false;
+        const root = document.getElementById("root"), viewer = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false, onTitleClick: () => clicked = true });
         await viewer.ready;
+        const title = root.querySelector("button.kumu-canvas-title").getBoundingClientRect();
+        document.elementFromPoint(title.x + title.width / 2, title.y + title.height / 2).click();
+        check(clicked, "タイトルにクリックが届かない");
         const svg = root.querySelector("svg"), a = root.querySelector('[data-canvas-item="a"]');
         check(getComputedStyle(root.firstElementChild).backgroundColor === "rgb(249, 247, 244)", "cream background");
         check(getComputedStyle(root.firstElementChild).backgroundImage.includes("radial-gradient"), "dot grid");

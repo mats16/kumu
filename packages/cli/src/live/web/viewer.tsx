@@ -36,11 +36,11 @@ export function SlideViewer({ input, start, onPage }: { input: ViewerInput; star
 }
 
 /** 更新しても表示の位置・倍率と箱の DOM を保つ。onDrawn は描き替えたあと（選んだ箱の印を付け直す） */
-export function CanvasView({ input, onDrawn }: { input: CanvasInput; onDrawn?: (root: HTMLElement) => void }) {
+export function CanvasView({ input, onDrawn, onEdit }: { input: CanvasInput; onEdit(): void; onDrawn?: (root: HTMLElement) => void }) {
   const ref = useRef<HTMLDivElement>(null), viewer = useRef<CanvasViewer | undefined>(undefined), lang = useRef(document.documentElement.lang), shown = useRef(input), drawn = useRef(onDrawn);
   drawn.current = onDrawn;
   useLayoutEffect(() => {
-    viewer.current = mountCanvasViewer(ref.current!, input);
+    viewer.current = mountCanvasViewer(ref.current!, input, { onTitleClick: onEdit });
     drawn.current?.(ref.current!);
     return () => viewer.current!.destroy();
   }, []);

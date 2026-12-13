@@ -98,7 +98,7 @@ test("Docs と Canvas の検索は別のデッキの参照上限に影響され�
   write("work/body.md", "<!-- facts: F1 -->\n東京の報告");
   write("work/refs.json", { apiVersion: "refs/v1", kind: "refs", sources: {},
     facts: { F1: { claim: "東京の見込み", category: "hypothesis" } } });
-  write("work/board.json", { apiVersion: "canvas/v1", kind: "canvas", name: "東京の構成図", nodes: [] });
+  write("work/board.json", { apiVersion: "canvas/v1", kind: "canvas", name: "東京の構成図", description: "物流経路", nodes: [] });
   let child = "page.json";
   write("work/" + child, page("表紙"));
   for (let i = 0; i < 5; i++) {
@@ -110,6 +110,7 @@ test("Docs と Canvas の検索は別のデッキの参照上限に影響され�
   const canvas = { kind: "canvas", uses: [{ file: join(root, "work/board.json") }] };
   expect(run("search", "東京", "--kind", "docs").matches).toMatchObject([doc]);
   expect(run("search", "東京", "--kind", "canvas").matches).toMatchObject([canvas]);
+  expect(run("search", "物流経路", "--kind", "canvas").matches).toMatchObject([canvas]);
   const all = run("search", "東京");
   expect(all.matches).toMatchObject([canvas, doc]);
   expect(all.facts).toMatchObject([{ id: "F1", uses: doc.uses }]);

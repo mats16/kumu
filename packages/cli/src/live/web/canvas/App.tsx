@@ -8,7 +8,7 @@ import { call, useApi } from "../api.ts";
 import { Chat, CHAT_ICON } from "../Chat.tsx";
 import { CanvasView } from "../viewer.tsx";
 
-export function CanvasApp({ input, feedback, error, state, home }: { home: ComponentChildren; input: CanvasInput; feedback: boolean; error: string; state: CanvasState | null }) {
+export function CanvasApp({ input, feedback, error, state, home, onEdit }: { onEdit(): void; home: ComponentChildren; input: CanvasInput; feedback: boolean; error: string; state: CanvasState | null }) {
   const { canvasApi: api } = useApi();
   const [collapsed, setCollapsed] = useState(() => matchMedia("(max-width: 640px)").matches);
   const repairing = !!error && !feedback;
@@ -66,7 +66,7 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
   );
   return (
     <div class="live-canvas kumu-light">
-      <CanvasView input={input} onDrawn={mark} />
+      <CanvasView onEdit={onEdit} input={input} onDrawn={mark} />
       {home}
       {collapsed && <IconButton class="live-open-chat" d={CHAT_ICON} size={22} label={tr("Open chat", "チャットを開く")} onClick={() => setCollapsed(false)} />}
       {feedback ? (

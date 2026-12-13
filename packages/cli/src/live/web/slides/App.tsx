@@ -59,7 +59,7 @@ type Toast = { message: string; error?: boolean; undo?: string };
 
 type SlidesInput = ViewerInput & { pageSources?: Record<string, string>[] };
 
-export function SlidesApp({ input, title, feedback, error, revision, state: live, home }: { home: ComponentChildren; error: string; input: SlidesInput; title: string; feedback: boolean; revision?: string; state: SlidesState | null }) {
+export function SlidesApp({ input, title, feedback, error, revision, state: live, home }: { home: ComponentChildren; error: string; input: SlidesInput; title: ComponentChildren; feedback: boolean; revision?: string; state: SlidesState | null }) {
   const { slidesApi: api } = useApi();
   const state = live ?? EMPTY, deck = input.deck, count = deck.pages.length, diagnostics = input.diagnostics ?? [];
   const { ready, rendered } = useRenderedPages(input);
@@ -201,7 +201,7 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
   useLayoutEffect(() => {
     if (annotating || showing) return;
     const present = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.isComposing || e.keyCode === 229) return;
+      if ((e.target as Element)?.closest?.("dialog") || e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       e.stopPropagation();
       startShow(false);
@@ -277,7 +277,7 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
         {home}
         <span class="live-brand">kumu</span>
         {!home && <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />}
-        <strong class="live-title">{title || deck.title}</strong>
+        {title}
         {state.undo && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
         <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         <div class="live-show" ref={menuGroup}>

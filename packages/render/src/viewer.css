@@ -48,6 +48,7 @@
 .kumu-canvas-heading { position: absolute; top: 16px; left: 16px; height: 48px; box-sizing: border-box; padding: 0 18px; max-width: calc(100% - 184px); min-width: min(240px, calc(100% - 184px)); display: flex; align-items: center; gap: 16px; border-radius: 10px; pointer-events: none; }
 .kumu-canvas-brand { font-size: 20px; font-weight: 750; letter-spacing: -1px; padding-right: 16px; border-right: 1px solid #e2e7eb; line-height: 24px; }
 .kumu-canvas-mark { display: none; }
+button.kumu-canvas-title { pointer-events: auto; cursor: pointer; }
 .kumu-canvas-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kumu-canvas-zoom { position: absolute; right: 24px; bottom: 24px; padding: 6px; display: flex; align-items: center; gap: 4px; }
 .kumu-canvas-zoom .kumu-icon-btn { width: 34px; height: 34px; border-radius: 9px; color: #435966; }

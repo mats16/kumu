@@ -98,7 +98,7 @@ It does not load fonts, render diagrams or call Google. For doc.json it also che
 
 For a query that starts with a dash, put the options first and use `--` before the query, as in `kumu search --kind slides -- --help`. Everything after `--` is positional.
 
-`kumu search "<words>" [--kind slides|canvas|docs|refs] [--root-dir <folder>]` searches recursively. The root for search, index and the Live picker comes from `--root-dir`, then `KUMU_ROOT_DIR`, then the working directory. An explicit file passed to Live keeps its own path. Hidden names, `node_modules` and symbolic links inside the tree are skipped.
+`kumu search "<words>" [--kind slides|canvas|docs|refs] [--root-dir <folder>]` searches recursively. The root for search, index and the Live picker comes from `--root-dir`, then `KUMU_ROOT_DIR`, then the working directory. Only the Live picker creates a missing folder explicitly passed with `--root-dir`. An explicit file passed to Live keeps its own path. Hidden names, `node_modules` and symbolic links inside the tree are skipped.
 
 The default JSON contains `matches` with absolute source paths, snippets, JSON pointers or Markdown lines, and `uses` listing the materials and slide numbers within the root. Slide numbers count earlier pages even when a deck references a page or nested deck outside the root. Only files under the root appear in matches and uses. Standalone pages can have no uses. `sources` groups records by document and `facts` includes uses linked by fact ID. A format filter limits the output to that format. Check `errors` for skipped inputs. A search with no matches exits 0.
 

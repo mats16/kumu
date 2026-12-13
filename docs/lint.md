@@ -44,7 +44,7 @@ Slides defines `SLIDES_RULES` in `@kumu/slides-core/lint-rules`. Docs defines `R
 
 - The `json` layer checks emoji, long dashes, placeholders, empty phrases and spacing between Japanese and Latin text with regular expressions. Quotes include 12 characters on each side. `@kumu/core/textlint` shares rules and IDs with `packages/docs-core/src/lint.ts`.
 - ai-desktools retains the yomiyasu checks for nominalizations, literal translations, metaphorical verbs and heading or bullet phrasing (deck-lint-027), plus `wording.py` (deck-lint-028). They import yomiyasu and record keep/ask/ok decisions in workspace files.
-- `@kumu/core/reference-lint` checks the source and fact ledger (`ref/unbacked-number`, `ref/no-facts`, four matching rules and `ref/nonpublic-source`). Slides calls it per page and Docs per section (`docSections`). Ledger export and workspace checks (`checks.py`) remain in ai-desktools. See [kumu-refs](../skills/kumu-refs/SKILL.md).
+- `@kumu/core/reference-lint` checks the source and fact ledger (`ref/unbacked-number`, `ref/no-facts`, four matching rules and `ref/nonpublic-source`). Slides calls it per page and Docs per section (`docSections` in `@kumu/docs-core/sections`). Ledger export and workspace checks (`checks.py`) remain in ai-desktools. See [kumu-refs](../skills/kumu-refs/SKILL.md).
 
 ## Coverage relative to ai-desktools
 

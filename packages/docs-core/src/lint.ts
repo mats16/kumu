@@ -7,6 +7,7 @@ import { FEED, NUM, POLITE_END, scan, TEXT_RULES } from "@kumu/core/textlint";
 
 import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { lintReferences } from "@kumu/core/reference-lint";
+import { docSections } from "./sections.ts";
 import { paragraphStyle, type DocumentIR, type Run } from "./doc.ts";
 export type LintRun = { text: string; bold?: boolean; link?: string };
 export type LintParagraph = {
@@ -227,24 +228,6 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
   return { diagnostics: out, outline: firsts, bodyChars: body, perLine };
 }
 
-/** 原稿を直接点検する。Google API 形式へは変換しない。 */
-/** 本文の節（見出しか本文ファイルの先頭から、次の見出しか次のファイルの手前まで）。子の見出しは親の facts を引き継がない。
- *  title は節の名前、text は数字を照らす本文（出典の行・コード・図表の題は除く）、links は節のリンク */
-export function docSections(doc: DocumentIR): { title: string; start: number; end: number; origin?: SourceOrigin; factIds?: string[]; text: string; links: string[] }[] {
-  const first = doc.fileStarts[0] ?? doc.blocks.length;
-  const starts = [...new Set([...doc.fileStarts, ...doc.blocks.flatMap((b, i) => b.kind === "heading" && i >= first ? [i] : [])])].sort((a, b) => a - b).filter((i) => i < doc.blocks.length);
-  const plain = (runs: Run[]) => runs.map(([t]) => t).join("");
-  return starts.map((start, k) => {
-    const end = starts[k + 1] ?? doc.blocks.length, blocks = doc.blocks.slice(start, end), head = blocks[0]!;
-    const runs: Run[][] = blocks.flatMap((b): Run[][] => b.kind === "list" ? b.items.map((x) => x.runs) : b.kind === "table" ? b.rows.flat() : "runs" in b && b.kind !== "citation" ? [b.runs] : []);
-    return {
-      title: head.kind === "heading" ? plain(head.runs) : "（冒頭）", start, end, origin: head.origin,
-      factIds: doc.factBindings.find((x) => x.block === start)?.ids, text: runs.map(plain).join("\n"),
-      links: blocks.flatMap((b) => (b.kind === "list" ? b.items.flatMap((x) => x.runs) : b.kind === "table" ? b.rows.flat(2) : "runs" in b ? b.runs : []).flatMap(([, st]) => st.link ? [st.link.url] : [])),
-    };
-  });
-}
-
 /** 台帳（doc.json の refs）と節の紐付けで決まる ref/* の規則。Slides のページと同じ判定（@kumu/core/reference-lint）を節ごとに使う */
 export function lintDocReferences(doc: DocumentIR, o: { external?: boolean; today?: string } = {}): Diagnostic[] {
   if (!doc.refs) return [];
@@ -252,7 +235,7 @@ export function lintDocReferences(doc: DocumentIR, o: { external?: boolean; toda
     .map((f) => ({ rule: `ref/${f.rule}`, severity: RULES[`ref/${f.rule}`]!.severity, label: RULES[`ref/${f.rule}`]!.label, message: `${sec.title}: ${f.message}`, ...(sec.origin ? { origin: sec.origin } : {}) })));
 }
 
-/** o は台帳の点検の値（external は社外向け、today は出典の鮮度を測る日） */
+/** 原稿を直接点検する。Google API 形式へは変換しない。o は台帳の点検の値（external は社外向け、today は出典の鮮度を測る日） */
 export function lintDocument(doc: DocumentIR, o: { external?: boolean; today?: string } = {}): LintResult {
   const paras: LintParagraph[] = [];
   const rs = (runs: Run[]): LintRun[] => runs.map(([text, st]) => ({ text, ...(st.bold ? { bold: true } : {}), ...(st.link ? { link: st.link.url } : {}) }));

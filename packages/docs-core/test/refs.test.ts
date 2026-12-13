@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { memoryFs } from "@kumu/core/fs";
 import { compileDocument } from "../src/compile-document.ts";
-import { docSections, lintDocReferences } from "../src/lint.ts";
+import { docSections } from "../src/sections.ts";
+import { lintDocReferences } from "../src/lint.ts";
 
 const ledger = JSON.stringify({ apiVersion: "refs/v1", kind: "refs",
   sources: { S1: { title: "公式", location: "https://example.com/doc", category: "official", public: false } },

@@ -9,7 +9,7 @@ import type { BuiltinElement } from "../composer.ts";
 import type { ElementOf } from "./types.ts";
 import { tableGrid, type Cell } from "./table.ts";
 import { checkNoEmphasis, specPlain, specMd } from "./md.ts";
-import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, ELEMENT_BADGE, GANTT_BAR, GANTT_MARK, GANTT_ROW, TABLE_CELL, has, isDict, specCheck, type Obj } from "./schema.ts";
+import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, ELEMENT_BADGE, GANTT_BAR, GANTT_MARK, GANTT_ROW, MARK_KEYS, TABLE_CELL, has, isDict, specCheck, type Obj } from "./schema.ts";
 import { show, showText, truth } from "./util.ts";
 
 /** card の items（書く形はオブジェクトの並び）を、中の形（[見出し, 説明]）に直す。 */
@@ -25,7 +25,7 @@ export function cardItems(e: BuiltinElement<"card">, loc: string): void {
 
 /** カードの印（icon・num・image のどれか）。2 つ以上なら止める。 */
 export function cardMark(e: ElementOf<"card">): string | null {
-  const ms = ["icon", "num", "image"].filter((k) => has(e, k));
+  const ms = MARK_KEYS.filter((k) => has(e, k));
   if (ms.length > 1) throw new KumuError(`カードの印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
   return ms[0] ?? null;
 }

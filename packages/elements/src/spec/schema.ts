@@ -51,6 +51,7 @@ const pick = <T extends FieldMap, const K extends readonly (keyof T & string)[]>
 /** flow のノード（tag のキーと id）と矢印（arrow のキーのうち、線の見た目と札・番号。経路は flow が決める） */
 export const FLOW_NODE = [{ id: "string", ...EL.tag[0] }, EL.tag[1]] as const satisfies Schema;
 export const FLOW_EDGE = [{ from: "string", to: "string" }, pick(EL.arrow[1], ["color", "arrowhead", "dash", "lineWidth", "label", "labelSide", "num"])] as const satisfies Schema;
+export const MARK_KEYS = ["icon", "num", "image"] as const;
 export const CARD_ITEM = [{ title: "string", text: "markup" }, {}] as const satisfies Schema;
 export const BARS_ITEM = [{ name: "string" }, { value: "nonNegativeNumber", values: "barValues", highlight: "boolean", tentative: "barTentative" }] as const satisfies Schema;
 export const BARS_LINE = [{ values: "barLineValues" }, { unit: "string", caption: "string" }] as const satisfies Schema;
@@ -424,7 +425,7 @@ export function objectSchema(kind: string, schema: Schema, extra: FieldMap | nul
 export function elementDefinitions(extra: Record<string, Schema> = {}, standalone = false): Obj {
   const obj = (kind: string, schema: Schema, geo: FieldMap) => objectSchema(kind, schema, geo, true, standalone ? "element" : undefined);
   const defs: Obj = Object.fromEntries(Object.entries(SPEC_EL).map(([k, v]) => [`el_${k}`, obj(k, v, Object.fromEntries(Object.entries(_GEO).filter(([g]) => !(NO_SIZE_.includes(k) && (g === "w" || g === "h")) && !(NO_H_.includes(k) && g === "h"))))]));
-  const exclusiveMarks = ["icon", "num", "image"].flatMap((a, i, ks) => ks.slice(i + 1).map((b) => ({ not: { required: [a, b] } })));
+  const exclusiveMarks = MARK_KEYS.flatMap((a, i, ks) => ks.slice(i + 1).map((b) => ({ not: { required: [a, b] } })));
   defs.el_card.allOf = exclusiveMarks;
   const bodies = ["code", "src", "json"];
   defs.el_code.oneOf = bodies.map((k) => ({ required: [k], not: { anyOf: bodies.filter((o) => o !== k).map((o) => ({ required: [o] })) } }));

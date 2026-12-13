@@ -19,6 +19,7 @@
   },
   "packageManager": "bun@1.4.5",
   "patchedDependencies": {
+    "lindera-wasm@7.4.0": "patches/lindera-wasm@7.4.0.patch",
     "elkjs@0.11.0": "patches/elkjs@0.11.0.patch"
   }
 }

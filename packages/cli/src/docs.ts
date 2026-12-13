@@ -23,13 +23,14 @@ import { conform } from "@kumu/docs-core/conform";
 import type { Doc } from "@kumu/docs-core/doc";
 import { build, builtFonts, exportDoc, newDoc } from "@kumu/docs-google/google";
 import { lintDoc, lintGoogle } from "@kumu/docs-google/google-lint";
-import { docSections, lintDocReferences, lintDocument, RULES, suppressDocDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/docs-core/lint";
+import { docSections } from "@kumu/docs-core/sections";
+import { lintDocReferences, lintDocument, RULES, suppressDocDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/docs-core/lint";
 import { refsDump } from "@kumu/core/refs-dump";
 import { compileDocument, compileDocumentWithManifest, type CompileDocumentOptions } from "@kumu/docs-core/compile-document";
 import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
 import { formatOrigin } from "@kumu/core/origin";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "@kumu/docs-core/theme";
-import { one, type Args } from "./args.ts";
+import { askedHelp, one, type Args } from "./args.ts";
 import { today, say } from "./runtime.ts";
 import { DOCS_COMMANDS, USAGE, parseDocArgs } from "./doc-options.ts";
 
@@ -203,7 +204,7 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
 
 export async function main(argv: string[], client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<number> {
   if (["--help", "-h"].includes(argv[0]!)) return say(USAGE), 0;
-  if (argv.includes("--help") || argv.includes("-h") || argv[0] === "help") {
+  if (askedHelp(argv) !== null) {
     const cmd = argv.find((x) => Object.hasOwn(DOCS_COMMANDS, x));
     if (!cmd) return say(USAGE), 0;
     const lines = USAGE.split("\n"), start = lines.findIndex((x) => x.trimStart().startsWith(cmd + " "));

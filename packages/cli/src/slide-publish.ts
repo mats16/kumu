@@ -13,7 +13,8 @@ import { loadDeckWithFonts } from "@kumu/slides-google/prepare-deck";
 import type { BuiltDeck } from "@kumu/slides-google/presentation/deck";
 import { assertPageRange, pickPages, type PagePick } from "@kumu/slides-google/presentation/page-selection";
 import { oldTarget, refuseNew, remoteOf, requireRemoteFileId, writeRemoteFileId } from "./remote.ts";
-import { need, pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
+import { need } from "./commands.ts";
+import { pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
 import { relativePageFile } from "./slide-pages.ts";
 
 /** 書き出し先、テーマ、ページの並びには同じ版の deck.json を使う。 */

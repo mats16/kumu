@@ -17,6 +17,10 @@ v=$(bare "$bin" --version)
 [ -z "$want" ] || [ "$v" = "$want" ] || { echo "版が $v（期待は $want）" >&2; exit 1; }
 bare "$bin" skills --out "$d/skills" > /dev/null
 [ -s "$d/skills/kumu-slides/SKILL.md" ] && [ -s "$d/skills/kumu-docs/SKILL.md" ] && [ -s "$d/skills/kumu-slides-composers/SKILL.md" ]
+mkdir "$d/library"
+echo '{"apiVersion":"slides/v1","kind":"page","title":"原稿検索"}' > "$d/library/p.json"
+KUMU_HOME="$d/search-home" bare "$bin" search 原稿検 --root-dir "$d/library" | grep -q '原稿検索'
+KUMU_HOME="$d/search-home" bare "$bin" index --root-dir "$d/library" --status | grep -q '"files": 1'
 bare "$bin" doctor --brief > /dev/null
 bare "$bin" schema > "$d/schema.json"
 bare "$bin" lint "$cover" --copyright "Binary smoke" > /dev/null

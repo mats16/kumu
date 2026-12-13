@@ -5,7 +5,6 @@ import { FeedbackStatus, IconButton, PromptBox, tr } from "@kumu/ui";
 import type { CanvasInput } from "@kumu/render/viewer";
 import type { CanvasState } from "../../server/canvas.ts";
 import { call, useApi } from "../api.ts";
-import { LanguagePicker } from "../settings.tsx";
 import { Chat, CHAT_ICON } from "../Chat.tsx";
 import { CanvasView } from "../viewer.tsx";
 
@@ -69,7 +68,6 @@ export function CanvasApp({ input, feedback, error, state, home }: { home: Compo
     <div class="live-canvas kumu-light">
       <CanvasView input={input} onDrawn={mark} />
       {home}
-      <LanguagePicker />
       {collapsed && <IconButton class="live-open-chat" d={CHAT_ICON} size={22} label={tr("Open chat", "チャットを開く")} onClick={() => setCollapsed(false)} />}
       {feedback ? (
         <aside class="live-chat" hidden={collapsed}>

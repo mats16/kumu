@@ -375,9 +375,7 @@ body { font: var(--kumu-font); background: var(--kumu-bg); }
   .pick-list .pick-card { padding-inline: 4px; gap: 8px; }
 }
 .live-language { background: #fff; color: #263842; font: inherit; font-size: 13px; border: 1px solid #c4d0dc; border-radius: 8px; padding: 6px 8px; cursor: pointer; }
-.live-canvas > .live-language { position: absolute; right: 24px; bottom: 84px; }
 #app > .live-language { position: absolute; top: 12px; right: 16px; width: auto; z-index: 2; }
 @media (max-width: 640px) {
-  .live-canvas > .live-language { bottom: 80px; right: 16px; }
   .live-top .live-language { padding: 5px 2px; font-size: 12px; }
 }

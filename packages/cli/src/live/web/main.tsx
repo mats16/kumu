@@ -21,7 +21,7 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   if (!session) return <div class="live-wait"><Spinner>{tr("Loading…", "読み込み中…")}</Spinner></div>;
   document.title = session.title || "kumu live";
   // 最初の組み立てに失敗したときは、直して保存するまで理由だけを見せる（組めたら同じタブで描く）
-  if (!session.input) return <><LanguagePicker /><pre class="live-failed" role="alert">{session.error}</pre></>;
+  if (!session.input) return <>{session.kind === "docs" && <LanguagePicker />}<pre class="live-failed" role="alert">{session.error}</pre></>;
   const home = session.pickerUrl && <a class="kumu-icon-btn live-home" href={session.pickerUrl} onClick={onHome} aria-label={tr("Back to files", "ファイル選択に戻る")} title={tr("Back to files", "ファイル選択に戻る")}><Icon d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={20} /></a>;
   return (
     <LiveApi.Provider key={session.previewId} value={api}>

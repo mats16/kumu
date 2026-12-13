@@ -10,7 +10,6 @@ import type { Annotations } from "../../../live-feedback.ts";
 import type { CompareItem } from "../../../variants/evaluate.ts";
 import type { SlidesState } from "../../server/slides.ts";
 import { call, useApi } from "../api.ts";
-import { LanguagePicker } from "../settings.tsx";
 import { Chat, CHAT_ICON } from "../Chat.tsx";
 import { hashPage, SlideViewer, useRenderedPages } from "../viewer.tsx";
 import { Annotate } from "./Annotate.tsx";
@@ -280,7 +279,6 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
         <span class="live-brand">kumu</span>
         <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />
         <strong class="live-title">{title || deck.title}</strong>
-        <LanguagePicker />
         {state.undo && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
         <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         <div class="live-show" ref={menuGroup}>

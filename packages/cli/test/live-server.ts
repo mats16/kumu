@@ -1,6 +1,7 @@
 // live の試験の補助：kumu live を別のプロセスで立てる、SSE を読む、Chrome を DevTools Protocol で動かす。
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fontsCacheDir } from "@kumu/core/home";
 
 export const ROOT = join(import.meta.dir, "../../..");
 export const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -8,7 +9,10 @@ export const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.ap
 /** Chrome や利用者の表示言語に左右されないよう、試験用の設定を用意する。再起動では保存済みの選択を保つ。 */
 export function japaneseHome(dir: string) {
   const home = join(dir, ".kumu"), config = join(home, "config.json");
-  mkdirSync(home, { recursive: true });
+  const shared = fontsCacheDir(), fonts = fontsCacheDir(home);
+  mkdirSync(shared, { recursive: true });
+  mkdirSync(dirname(fonts), { recursive: true });
+  if (!existsSync(fonts)) symlinkSync(shared, fonts, process.platform === "win32" ? "junction" : "dir");
   if (!existsSync(config)) writeFileSync(config, JSON.stringify({ ui: { language: "ja" } }));
   return home;
 }

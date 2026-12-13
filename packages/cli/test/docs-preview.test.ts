@@ -3,13 +3,15 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { main } from "../src/docs.ts";
 import { imageSize } from "@kumu/docs-core/images";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
+import { fontsCacheDir } from "@kumu/core/home";
+import { fetchFonts } from "@kumu/render/raster";
 import { documentPreview } from "../src/document-preview.ts";
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 
@@ -108,7 +110,18 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
   } finally { clearTimeout(timer); child.kill(); await child.exited; rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 
+test("live の言語設定を分けても書体はテスト共通のキャッシュを使う", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-fonts-"));
+  try {
+    const home = japaneseHome(dir);
+    expect(realpathSync(fontsCacheDir(home))).toBe(realpathSync(fontsCacheDir()));
+    expect(JSON.parse(readFileSync(join(home, "config.json"), "utf8")).ui.language).toBe("ja");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeof openChrome>>, body: string, setMargin: (mm: number) => void) => Promise<void>) {
+  // 初回の書体取得をサーバーの起動待ちに含めない。
+  await fetchFonts(fontsCacheDir());
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-docs-")), file = join(dir, "doc.json"), body = join(dir, "body.md");
   const theme = join(dir, "standard.json");
   const setMargin = (mm: number) => writeFileSync(theme, JSON.stringify({ apiVersion: "docs/v1", kind: "theme", margins: [25, mm] }));

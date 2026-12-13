@@ -129,6 +129,43 @@ async function start(dir: string, args: string[]) {
         sessions.set(session_id, count + 1);
         return { type:"result", subtype:"success", session_id, result };
       };
+      if (text === "再試行") {
+        const tool = id => ({ type: "tool_use", id, name: id, input: {} });
+        const failed = id => ({ type: "tool_result", tool_use_id: id, is_error: true });
+        const note = { type: "text", text: "撤回" };
+        yield { type: "assistant", uuid: "first", message: {content: [note, tool("Read")]} };
+        yield { type: "assistant", uuid: "second", supersedes: ["first"], message: {content: [note, tool("Edit")]} };
+        yield { type: "system", subtype: "model_refusal_fallback", retracted_message_uuids: ["first", "second"] };
+        yield { type: "tool_progress", tool_use_id: "Read", tool_name: "Read" };
+        yield { type: "assistant", uuid: "third", message: {content: [tool("Write"), tool("Bash"), tool("Glob")]} };
+        yield { type: "user", uuid: "old", message: {content: [failed("Glob")]} };
+        yield { type: "assistant", supersedes: ["old"], message: {content: []} };
+        yield { type: "user", message: {content: [failed("Write"), failed("Bash")]} };
+        yield { type: "system", subtype: "permission_denied", tool_use_id: "Write" };
+        yield {...result("完了"), permission_denials: [{tool_use_id:"Bash"}]};
+        return;
+      }
+      if (text === "進捗確認") {
+        const assistant = (...content) => ({ type: "assistant", message: { content } });
+        const tool = (id, name) => ({ type: "tool_use", id, name, input: { file_path: "非公開の引数" } });
+        const done = (tool_use_id, is_error = false) => ({ type: "tool_result", tool_use_id, is_error, content: "非公開の結果" });
+        yield assistant({ type: "thinking", thinking: "非公開の思考" }, { type: "text", text: "資料を確認します。" });
+        yield { ...assistant({ type: "text", text: "非公開の内部報告" }), parent_tool_use_id: "agent" };
+        yield assistant(tool("skill", "Skill"));
+        yield { type: "user", message: { content: [done("skill")] } };
+        yield assistant(tool("a", "Read"), tool("b", "Read"));
+        yield { type: "tool_progress", tool_use_id: "a", tool_name: "Read" };
+        yield { type: "user", message: { content: [done("b"), done("a")] } };
+        yield { type: "tool_progress", tool_use_id: "c", tool_name: "Bash" };
+        yield assistant(tool("d", "mcp__資料__検索"));
+        await options.canUseTool("mcp__資料__検索", {query:"公開日"}, {signal:options.abortController.signal, toolUseID:"d"});
+        yield { type: "user", message: { content: [done("c", true), done("d", true)] } };
+        yield assistant(tool("write", "Write"));
+        yield { type: "user", message: { content: [done("write")] } };
+        yield assistant({ type: "text", text: "確認終了" });
+        yield result("確認終了");
+        return;
+      }
       if (text === "調べて") {
         const ask = (name, query, signal = options.abortController.signal) => options.canUseTool(name, {query}, {signal});
         const cancel = new AbortController();
@@ -139,6 +176,12 @@ async function start(dir: string, args: string[]) {
             second.behavior !== "deny" || (await ask("Bash", "kumu lint canvas.json")).behavior !== "allow" || (await ask("Write", "canvas.json")).behavior !== "deny") throw Error("ツールの許可が違う");
         yield result("調査完了");
         return;
+      }
+      if (text === "失敗" && images) {
+        yield { type: "assistant", message: {content: [{type:"tool_use", id:"edit", name:"Edit", input:{}}]} };
+        yield { type: "user", message: {content: [{type:"tool_result", tool_use_id:"edit"}]} };
+        yield { type: "tool_progress", tool_use_id: "write", tool_name: "Write" };
+        await options.canUseTool("Bash", {command:"lint"}, {signal:options.abortController.signal, toolUseID:"lint"});
       }
       if (text === "失敗") {
         writeFileSync("skill-dir.txt", options.plugins[0].path);
@@ -219,7 +262,7 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
     expect(await shell("ja-JP, en;q=0.8")).toContain('<html lang="ja">');
     expect(await shell("fr")).toContain('<html lang="en">');
     expect(await shell("en")).not.toContain("private-company");
-    const save = (body: object, origin = first.origin) => fetch(first.url + "api/ui/language", {
+    const save = (body: object, origin = first.origin) => fetch(first.url + "api/settings", {
       method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     expect((await save({ language: "ja" }, "https://example.org")).status).toBe(403);
@@ -227,11 +270,35 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
     expect((await save({ language: "en", composer: "sharp" })).status).toBe(400);
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ company: "private-company" });
     expect((await save({ language: "ja" })).status).toBe(200);
+    expect((await save({ company: 12 })).status).toBe(400);
+    expect((await save({ copyright: 12 })).status).toBe(400);
+    expect((await save({ copyright: "© Example" })).status).toBe(200);
+    expect(await (await fetch(first.url + "api/settings")).json()).toEqual({ language: "ja", company: "private-company", copyright: "© Example" });
+    expect((await save({ copyright: " " })).status).toBe(200);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ company: "private-company", ui: { language: "ja" } });
     const second = await start(dir, []);
     try {
       expect(await (await fetch(second.url, { headers: { "Accept-Language": "en" } })).text()).toContain('<html lang="ja">');
     } finally { await second.stop(); }
   } finally { await first.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.each(["", "固定"])("スライドは保存したコピーライトを再描画し、明示した値を優先する %p", async (override) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-copyright-")), file = join(dir, "page.json");
+  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
+  const srv = await start(dir, [file, ...override ? ["--copyright", override] : []]), events = await liveEvents(srv.url);
+  try {
+    await events.next("session");
+    const response = await fetch(srv.origin + "/api/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ copyright: "© Example" }),
+    });
+    expect(response.ok).toBe(true);
+    expect((await events.next("session")).input.deck.copyright).toBe(override || "© Example");
+    await fetch(srv.origin + "/api/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: "Acme", copyright: "" }),
+    });
+    expect((await events.next("session")).input.deck.copyright).toBe(override || "© 2026 Acme All rights reserved.");
+  } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
 test.each(["slides", "canvas"])("%s は組み直しに失敗しても古い選択を渡さず、チャットから原稿を修復できる", async (kind) => {
@@ -407,6 +474,38 @@ test("Canvas は選択を Claude に渡し、質問では書き込まず、失�
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
+test("実行中のチャットだけに進捗と承認を送り、再接続と完了時もツールを重複させない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-events-"));
+  writeFileSync(join(dir, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [] }));
+  const srv = await start(dir, ["canvas.json"]);
+  try {
+    const { input } = await firstSession(srv.url);
+    const events = (id: string) => liveEvents(srv.url + "/chat/" + id);
+    const stream = await events("current");
+    const reply = post(srv.url, { prompt: "進捗確認", revision: input.revision, requestId: "current" });
+    const status = await stream.next("message", s => s.permission);
+    await stream.close();
+    const initial = [{ text: "資料を確認します。" }, { tool: "Skill", status: "done" }, { tool: "Read", status: "done" }, { tool: "Read", status: "done" }];
+    expect(status.steps).toEqual([...initial, { tool: "Bash", status: "pending" }, { tool: "mcp__資料__検索", status: "pending" }]);
+    const snapshot = async (key: string) => {
+      const eventsForKey = await events(key);
+      try { return await eventsForKey.next("message"); }
+      finally { await eventsForKey.close(); }
+    };
+    expect(await snapshot("other")).toEqual({ steps: [] });
+    expect(await snapshot("current")).toEqual(status);
+    expect((await post(srv.url, { id: status.permission.id, allow: false }, "permission")).ok).toBe(true);
+    const result = await (await reply).json();
+    expect(result.steps).toEqual([...initial, { tool: "Bash", status: "failed" }, { tool: "mcp__資料__検索", status: "denied" }, { tool: "Write", status: "done" }]);
+    expect(result.reply).toBe("確認終了");
+    expect(await snapshot("current")).toEqual({ steps: [] });
+    const retry = await post(srv.url, { prompt: "再試行", revision: input.revision });
+    expect((await retry.json()).steps).toEqual([
+      { tool: "Write", status: "denied" }, { tool: "Bash", status: "denied" }, { tool: "Glob", status: "pending" },
+    ]);
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
 async function alertTexts(chrome: Awaited<ReturnType<typeof openChrome>>) {
   const { result } = await chrome.send("Accessibility.getFullAXTree") as {
     result: { nodes: { ignored: boolean; role: { value: string }; name: { value: string }; nodeId: string; childIds: string[] }[] };
@@ -414,6 +513,45 @@ async function alertTexts(chrome: Awaited<ReturnType<typeof openChrome>>) {
   const alerts = result.nodes.filter(n => !n.ignored && n.role.value === "alert");
   return alerts.map(n => result.nodes.filter(child => n.childIds.includes(child.nodeId)).map(child => child.name.value).join(""));
 }
+
+test.skipIf(!existsSync(CHROME))("スライドのチャットは途中報告とツールを表示し、回答後は所要時間の下に折りたたむ", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-progress-"));
+  writeFileSync(join(dir, "slides.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "表紙" }));
+  const srv = await start(dir, ["slides.json"]), chrome = await openChrome(join(dir, "profile"));
+  try {
+    await chrome.open(srv.url);
+    await chrome.until('!!document.querySelector(".live-chat-toggle")', "スライドが開かない");
+    await chrome.click(".live-chat-toggle");
+    expect(await chrome.evaluate<string>('document.querySelector(".live-chat-heading").innerText')).toBe("チャット");
+    await chrome.click(".live-chat textarea");
+    await chrome.send("Input.insertText", { text: "進捗確認" });
+    await chrome.key("Enter");
+    await chrome.until('!!document.querySelector(".live-permission")', "承認待ちにならない");
+    const log = () => chrome.evaluate<string>('document.querySelector("[role=log]").innerText');
+    const pending = await log();
+    expect(pending).toContain("資料を確認します。");
+    expect(pending).toContain("ファイルの読み込み × 2");
+    expect(pending).toContain("コマンドの実行");
+    expect(await chrome.evaluate<number>('document.querySelectorAll(".live-tool .kumu-ring").length')).toBe(2);
+    expect(pending).not.toContain("非公開");
+    expect(pending).not.toContain("確認終了");
+    await chrome.click(".live-permission button");
+    await chrome.until('!!document.querySelector(".live-work summary")', "作業履歴が残らない");
+    const folded = await log();
+    expect(folded).toContain("作業時間");
+    expect(folded).toContain("確認終了");
+    expect(folded).not.toContain("資料を確認します。");
+    await chrome.evaluate('document.querySelector(".live-work summary").scrollIntoView({ block: "nearest" })');
+    await chrome.click(".live-work summary");
+    const expanded = await log();
+    expect(expanded).toContain("コマンドの実行 · 失敗");
+    expect(expanded).toContain("資料 / 検索 · 拒否");
+    expect(await chrome.evaluate<number>(`new Set(["Skill", "Read", "Bash", "Write"].map(tool =>
+      document.querySelector('.live-tool[title="' + tool + '"] path').getAttribute("d"))).size`)).toBe(4);
+    expect(expanded.match(/確認終了/g)).toHaveLength(1);
+    expect(expanded).not.toContain("公開日");
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test.skipIf(!existsSync(CHROME))("チャットで MCP・Bash・Write の引数を確認し、呼び出しごとに許可・拒否できる", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-mcp-")), srv = await start(dir, []);
@@ -469,6 +607,7 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
   const dir = mkdtempSync(join(tmpdir(), "kumu-paste-")), srv = await start(dir, []);
   const chrome = await openChrome(join(dir, "profile"));
   try {
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-canvas")', "作成ボタンが出ない");
     await chrome.click(".pick-canvas");
@@ -508,14 +647,24 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
       return document.querySelector("textarea").dispatchEvent(new ClipboardEvent("paste", {clipboardData:data,bubbles:true,cancelable:true}));
     })()`)).toBe(false);
     await chrome.evaluate("window.fetch=window.originalFetch;window.releaseChat()");
+    await chrome.until('!!document.querySelector(".live-permission")', "確認がない");
+    await chrome.click(".live-permission button");
     await chrome.until('document.querySelector(".live-chat [role=alert]")?.textContent.includes("テストの認証エラー")', "エラーが出ない");
     expect(await chrome.evaluate<string>('document.querySelector("textarea").value')).toBe("失敗");
     expect(await chrome.evaluate<number>('document.querySelectorAll(".kumu-prompt-row img").length')).toBe(1);
+    await chrome.evaluate('document.querySelector(".live-work summary").scrollIntoView({ block: "nearest" })');
+    await chrome.click(".live-work summary");
+    const activity = await chrome.evaluate<string>('document.querySelector(".live-steps").innerText');
+    expect(activity).toContain("ファイルの編集");
+    expect(activity).not.toContain("ファイルの編集 · 結果不明");
+    expect(activity).toContain("ファイルの書き込み · 結果不明");
     await send("画像を参考に変更");
     await chrome.until('document.querySelector("[role=log]").textContent.includes("画像1") && document.querySelector("[data-canvas-item]").textContent.includes("画像を参考に変更")', "画像と指示を送れない");
     expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-question img") && !document.querySelector(".kumu-prompt-row img")')).toBe(true);
     await send("質問");
     await chrome.until('document.querySelector("[role=log]").textContent.endsWith("回答 [] 1")', "画像を含めずに会話を続けられない");
+    expect(await chrome.evaluate<number>('document.querySelectorAll("div.live-work").length')).toBe(2);
+    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-work summary, .live-tool")')).toBe(false);
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);
 
@@ -538,6 +687,19 @@ test.skipIf(!existsSync(CHROME))("保存した思考量が使えなくてもモ�
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
+async function openSettings(chrome: Awaited<ReturnType<typeof openChrome>>) {
+  await chrome.until('!document.querySelector(".live-settings") && !document.querySelector(".live-settings-button").disabled', "設定の保存が終わらない");
+  await chrome.click(".live-settings-button");
+  await chrome.until('!!document.querySelector("dialog[open] select")', "設定が開かない");
+  expect(await chrome.evaluate('document.querySelector("dialog select").value === document.documentElement.lang')).toBe(true);
+}
+
+async function changeLanguage(chrome: Awaited<ReturnType<typeof openChrome>>, language: "en" | "ja") {
+  await openSettings(chrome);
+  await chrome.evaluate(`document.querySelector("dialog select").value = "${language}"`);
+  await chrome.click("dialog button[type=submit]");
+}
+
 test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍率・本文を保つ", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-language-")), srv = await start(dir, []);
   const chrome = await openChrome(join(dir, "profile"));
@@ -555,12 +717,40 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     await chrome.until('location.hash === "#p2"', "次のページが出ない");
     const position = '[location.hash, document.querySelector(".docs-tools select").value, document.querySelector("main").scrollTop]';
     const before = await chrome.evaluate(position);
-    await chrome.evaluate('const menu = document.querySelector(".live-language"); menu.value = "en"; menu.dispatchEvent(new Event("change"))');
+    await changeLanguage(chrome, "en");
     await chrome.until(`!!document.querySelector('button[aria-label="Zoom in"]')`, "表示が切り替わらない");
     expect(await chrome.evaluate(position)).toEqual(before);
     expect(await chrome.evaluate('document.querySelector("nav button:last-child").textContent')).toBe("Page 2");
     expect(await chrome.evaluate('document.querySelector("main").textContent')).toContain("続き。");
     expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.language).toBe("en");
+    await openSettings(chrome);
+    await chrome.click('textarea[name="company"]');
+    await chrome.send("Input.insertText", { text: "Acme" });
+    const notice = "© 2026 Acme All rights reserved.";
+    await chrome.until(`document.querySelector("#copyright").placeholder === "${notice}"`, "会社名に追従しない");
+    expect(await chrome.evaluate('document.querySelector("#copyright").value')).toBe("");
+    await chrome.click("dialog button[type=submit]");
+    await chrome.until(`document.querySelector("main").textContent.includes("${notice}")`, "会社名から著作権表示を生成できない");
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ company: "Acme", ui: { language: "en" } });
+    await openSettings(chrome);
+    expect(await chrome.evaluate('document.querySelector("#copyright").placeholder')).toBe(notice);
+    await chrome.click("#copyright");
+    await chrome.send("Input.insertText", { text: "© Example" });
+    await chrome.click("dialog button[type=submit]");
+    await chrome.until('document.querySelector("main").textContent.includes("© Example")', "コピーライトが反映されない");
+    const path = join(dir, ".kumu/config.json"), copyright = "© Acme\nConfidential";
+    writeFileSync(path, JSON.stringify({ copyright, company: "Acme\nJapan", ui: { language: "en" } }));
+    await changeLanguage(chrome, "ja");
+    await chrome.until('document.documentElement.lang === "ja"', "言語を変更できない");
+    expect(JSON.parse(readFileSync(path, "utf8")).copyright).toBe(copyright);
+    await openSettings(chrome);
+    for (const name of ["company", "copyright"]) {
+      await chrome.evaluate(`{ const field = document.querySelector("textarea[name=${name}]"); field.focus(); field.setSelectionRange(field.value.length, field.value.length); }`);
+      await chrome.send("Input.insertText", { text: "!" });
+    }
+    await chrome.click("dialog button[type=submit]");
+    await chrome.until('!document.querySelector(".live-settings")', "改行を含む設定を保存できない");
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ copyright: copyright + "!", company: "Acme\nJapan!" });
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
@@ -575,19 +765,19 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     expect(await chrome.evaluate<boolean>('new Set([...document.querySelectorAll(".pick-actions button")].map(b => [b.offsetWidth, b.offsetHeight].join())).size === 1')).toBe(true);
     mkdirSync(join(dir, "profile"));
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
-    expect(await chrome.evaluate<number>('document.querySelector(".live-language").getBoundingClientRect().left')).toBeGreaterThan(0);
-    await chrome.evaluate(`const changeLanguage = value => {
-      const menu = document.querySelector(".live-language");
-      menu.value = value;
-      menu.dispatchEvent(new Event("change"));
-    };
+    await openSettings(chrome);
+    expect(await chrome.evaluate('document.querySelector("#copyright").placeholder')).toBe("© 2026 Example, Inc. All rights reserved.");
+    expect(await chrome.evaluate('document.querySelector("#copyright-help").checkVisibility()')).toBe(false);
+    await chrome.click('[aria-controls="copyright-help"]');
+    expect(await chrome.evaluate('document.querySelector("#copyright-help").checkVisibility()')).toBe(true);
+    await chrome.evaluate(`document.querySelector("dialog select").value = "en";
     const request = window.fetch;
-    window.fetch = (...args) => new Promise(resolve => window.saveLanguage = () => resolve(request(...args)));
-    changeLanguage("en")`);
+    window.fetch = (...args) => new Promise(resolve => window.saveLanguage = () => resolve(request(...args)))`);
+    await chrome.click("dialog button[type=submit]");
     await chrome.until('!!window.saveLanguage && document.querySelector(".pick-canvas").disabled', "言語の保存中に原稿を作成できてしまう");
     await chrome.evaluate("window.fetch = request; window.saveLanguage()");
     await chrome.until('document.documentElement.lang === "en" && !document.querySelector(".pick-canvas").disabled', "保存後に作成を再開できない");
-    await chrome.evaluate('changeLanguage("ja")');
+    await changeLanguage(chrome, "ja");
     await chrome.until('document.documentElement.lang === "ja" && !document.querySelector(".pick-canvas").disabled', "日本語に戻せない");
     await chrome.send("Emulation.clearDeviceMetricsOverride");
     const canvasIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-canvas .pick-icon path").getAttribute("d")');
@@ -672,6 +862,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     })()`)).toBe(true);
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
     expect(await chrome.evaluate<number>('document.querySelector(".kumu-canvas-title").offsetWidth')).toBeGreaterThan(40);
+    expect(await chrome.evaluate('document.querySelector(".kumu-canvas-title").getBoundingClientRect().right <= document.querySelector(".live-settings-button").getBoundingClientRect().left')).toBe(true);
     expect(await chrome.evaluate<boolean>('document.querySelector(".live-home .canvas-mark").checkVisibility()')).toBe(true);
     await chrome.send("Emulation.clearDeviceMetricsOverride");
     // 表示幅の復元が終わると、画面下端に固定したボタンのクリック位置も変わる。
@@ -679,7 +870,13 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
     await chrome.click(".live-open-chat");
     await chrome.until('document.querySelector("textarea").value === "質問" && !!document.querySelector(".live-chat").offsetHeight', "下書きが戻らない");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-language")')).toBe(false);
+    await openSettings(chrome);
+    await chrome.evaluate('document.querySelector("#copyright").value = "未保存"');
+    await chrome.click("#settings-title");
+    expect(await chrome.evaluate('!!document.querySelector("dialog[open]")')).toBe(true);
+    for (const type of ["mousePressed", "mouseReleased"])
+      await chrome.send("Input.dispatchMouseEvent", { type, x: 5, y: 5, button: "left", clickCount: 1 });
+    await chrome.until('!document.querySelector("dialog")', "設定を閉じられない");
     expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ ui: { language: "ja", model: "test/sonnet", reasoning_effort: "medium" } });
     await chrome.click("textarea");
     await chrome.key("Enter");
@@ -713,7 +910,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.evaluate('document.querySelector(".pick-names summary").focus()');
     await chrome.key("Enter");
     expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck.json\n01-cover.json", "canvas-3.json"]);
-    await chrome.evaluate('const lang = document.querySelector(".live-language"); lang.value = "en"; lang.dispatchEvent(new Event("change"))');
+    await changeLanguage(chrome, "en");
     await chrome.until('document.documentElement.lang === "en" && !document.querySelector(".pick-slides").disabled', "英語に切り替わらない");
     const slidesIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-slides .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-slides");
@@ -822,7 +1019,11 @@ test.skipIf(!existsSync(CHROME))("新規スライドでは要素を選ばずチ�
     expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-chat-heading small")')).toBe(false);
     await chrome.click(".live-stage svg tspan");
     expect(await chrome.evaluate<boolean>('!!document.querySelector("main .kumu-highlight")')).toBe(false);
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-language")')).toBe(false);
+    expect(await chrome.evaluate('!!document.querySelector(".live-title + .live-settings-button")')).toBe(true);
+    await openSettings(chrome);
+    await chrome.evaluate('document.querySelector("#copyright").value = "未保存"');
+    await chrome.key("Escape");
+    await chrome.until('!document.querySelector("dialog")', "設定を閉じられない");
     await chrome.click(".live-model-toggle");
     await chrome.click(".live-model-name");
     await chrome.evaluate(`window.originalFetch = window.fetch; window.fetch = async () => new Response('{"error":"test"}', {status: 400})`);
@@ -973,18 +1174,18 @@ test.skipIf(!existsSync(CHROME))("一覧・サイドバー・チャットを切�
     await chrome.click('[aria-label="一覧ビュー"]');
     expect(await chrome.evaluate<boolean>('!document.querySelector(".live-chip")')).toBe(true);
     await chrome.until('!document.querySelector(".live-chat textarea").readOnly', "前の返答が終わらない");
-    const heading = () => chrome.evaluate<string | null>('document.querySelector(".live-chat-heading small")?.textContent ?? null');
-    expect(await heading()).toBe("選択中 3 / 3");
+    const heading = () => chrome.evaluate<string>('document.querySelector(".live-chat-heading").innerText');
+    expect(await heading()).toBe("チャット");
     const deck = join(dir, "deck.json"), saved = readFileSync(deck);
     writeFileSync(deck, "{");
     await chrome.until('!!document.querySelector(".live-repair")', "一覧に修復欄が出ない");
-    expect(await heading()).toBeNull();
+    expect(await heading()).toBe("チャット");
     await chrome.click(".live-chat-heading button");
     await chrome.until('!!document.querySelector(".live-chat[hidden]")', "修復中にチャットを閉じられない");
     await chrome.click(".live-chat-toggle");
     writeFileSync(deck, saved);
     await chrome.until('!document.querySelector(".live-repair")', "一覧が復旧しない");
-    expect(await heading()).toBe("選択中 3 / 3");
+    expect(await heading()).toBe("チャット");
     await send("別ページ");
     await chrome.until('document.querySelectorAll(".live-thumb")[1].textContent.includes("別ページ")', "別ページの変更が一覧に出ない");
     expect(await chrome.evaluate<string>("location.hash")).toBe("#p3");

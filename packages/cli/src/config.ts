@@ -129,6 +129,15 @@ export function applySettings(args: SettingsArgs, settings: Settings): void {
   }
 }
 
+export function liveBrand(explicit: SettingsArgs) {
+  const settings = resolveSettings(explicit, ["--company", "--copyright"]);
+  if (settings.errors.length) throw settings.errors[0];
+  return {
+    company: settings.values["--company"]!.value?.at(-1) ?? "",
+    copyright: settings.values["--copyright"]!.value?.at(-1) ?? "",
+  };
+}
+
 export type UiSettings = { language?: "ja" | "en"; model?: string; reasoning_effort?: EffortLevel };
 
 export function uiErrors(config: Config): KumuError[] {
@@ -152,7 +161,7 @@ export function uiSettings(config = readConfig()): UiSettings {
 }
 
 /** 別ポートの live と同じファイルを更新するので、読み直しから置き換えまでを排他する。 */
-export async function saveUiSettings(change: UiSettings, env = process.env): Promise<void> {
+export async function saveLiveSettings(change: UiSettings & { company?: string; copyright?: string }, env = process.env): Promise<void> {
   const path = configTarget(configPath(env));
   const lock = `${path}.lock`;
   mkdirSync(dirname(path), { recursive: true });
@@ -166,7 +175,15 @@ export async function saveUiSettings(change: UiSettings, env = process.env): Pro
   }
   try {
     const config = readConfigFile(path);
-    const ui = { ...uiSettings(config), ...change };
-    writeFileAtomic(path, formatJsonLike({ ...config.raw, ui }, config.text ?? ""));
+    const { company, copyright, ...preferences } = change;
+    const raw = { ...config.raw };
+    const ui = uiSettings(config);
+    if (Object.keys(preferences).length) raw.ui = { ...ui, ...preferences };
+    for (const [key, value] of Object.entries({ company, copyright })) {
+      if (value === undefined) continue;
+      if (value.trim()) raw[key] = value;
+      else delete raw[key];
+    }
+    writeFileAtomic(path, formatJsonLike(raw, config.text ?? ""));
   } finally { rmdirSync(lock); }
 }

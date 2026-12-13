@@ -9,12 +9,15 @@ import { metadata, saveMetadata } from "./metadata.ts";
 import { createLocalApp, jsonBody, liveError, sendShell } from "./app.ts";
 import { createEvents } from "./events.ts";
 import { listen, openInOs, type LocalServer } from "./listen.ts";
+import type { CanvasLayout } from "./canvas.ts";
 import { watchBuild } from "./watch.ts";
+
+export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
 export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
   | { kind: "slides" | "docs"; input: ViewerInput | null }
-  | { kind: "canvas"; input: CanvasInput | null }
+  | { kind: "canvas"; input: LiveCanvasInput | null }
 );
 
 export type PreviewStartOptions = {
@@ -35,7 +38,7 @@ export type PreviewContext = {
 };
 
 type Kind = { kind: "slides" | "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string; revision?: string }> }
-  | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: CanvasInput; title: string }> };
+  | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: LiveCanvasInput; title: string }> };
 
 export async function servePreview(o: PreviewStartOptions & Kind & {
   file: string;
@@ -54,6 +57,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   const previewId = randomUUID();
   let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
   const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
+  let brandRevision = o.server?.brandRevision;
   const watcher = await watchBuild<{ metadata: ReturnType<typeof metadata>; input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: async (read) => {
       read.add(file);
@@ -67,12 +71,19 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     },
   });
   let server: LocalServer;
-  try { server = o.server ?? await listen(o.port); }
+  try {
+    server = o.server ?? await listen(o.port);
+    // 登録前のプレビューには別タブの設定変更が届かない。
+    while (o.kind !== "canvas" && brandRevision !== undefined && brandRevision !== server.brandRevision) {
+      brandRevision = server.brandRevision;
+      await watcher.rebuild();
+    }
+  }
   catch (e) { watcher.close(); throw e; }
   const url = server.url + o.kind;
   const lifetime = new AbortController();
   const ctx: PreviewContext = { signal: lifetime.signal, get buildError() { return session.error; }, get port() { return server.port; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
-  const app = createLocalApp(() => server.port);
+  const app = createLocalApp(() => server.port, server.refreshBrand);
   // 同じ URL に別の原稿を開いた後、古いタブの操作が届くことがある。外部 Agent は現在の URL を直接指定する。
   app.use("/api/*", async (c, next) => {
     const id = c.req.header("X-Kumu-Preview");
@@ -94,7 +105,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));
   app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live"));
-  server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); });
+  server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
   console.error(`${url} （${file} ${o.routes ? "を Live Mode で見張る" : "を見張る"}）`);
   // kumu live の Agent が読む 1 行。--feedback のときだけ、次に打つ live-poll を添える
   console.log(JSON.stringify({ url, ...(o.feedback ? { next: liveNext.start(url, liveInbox(url)) } : {}) }));

@@ -8,7 +8,7 @@ import { compileDocument } from "@kumu/docs-core/compile-document";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { fetchFonts } from "@kumu/render/raster";
 import { KumuError } from "@kumu/core/errors";
-import { applySettings, readConfig, resolveSettings, saveUiSettings, uiSettings } from "../src/config.ts";
+import { applySettings, readConfig, resolveSettings, saveLiveSettings, uiSettings } from "../src/config.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -25,6 +25,16 @@ const args = (flags: [string, string[]][] = [], bools: string[] = []) => ({ flag
 function cli(argv: string[], env: NodeJS.ProcessEnv) {
   return spawnSync(process.execPath, [resolve("packages/cli/src/cli.ts"), ...argv], { env, encoding: "utf8" });
 }
+
+test("会社名だけで著作権表示を生成し、指定した表示とテーマの設定を優先する", async () => {
+  const page = { apiVersion: "slides/v1", kind: "page", title: "題" };
+  const notice = async (options: Parameters<typeof compileDeck>[1]) => (await compileDeck(page, options)).scene?.copyright;
+  expect(await notice({})).toBe("");
+  expect(await notice({ company: "Acme" })).toBe("© 2026 Acme All rights reserved.");
+  expect(await notice({ company: "Acme", copyright: "指定" })).toBe("指定");
+  expect(await notice({ company: "Acme", theme: { company: "別名" } })).toBe("© 2026 別名 All rights reserved.");
+  expect(await notice({ company: "Acme", copyright: "指定", theme: { copyright: "固定" } })).toBe("固定");
+});
 
 test("ファイルがなくても既定値で動き、環境変数と引数は配列ごと置き換える", () => {
   const { env, path } = setup();
@@ -296,16 +306,16 @@ test("compare のブラウザー比較は CLI オプションだけで追加す�
 
 test("live の設定は変更した項目だけを書き戻し、文書の言語と分ける", async () => {
   const { env, path } = setup();
-  await saveUiSettings({ language: "en" }, env);
+  await saveLiveSettings({ language: "en" }, env);
   expect(uiSettings(readConfig(env))).toEqual({ language: "en" });
   const raw = { ...JSON.parse(readFileSync(path, "utf8")), docs: { lang: "ja" }, company: "Example" };
   writeFileSync(path, JSON.stringify(raw, null, 4));
-  await saveUiSettings({ model: "test/sonnet", reasoning_effort: "high" }, env);
+  await saveLiveSettings({ model: "test/sonnet", reasoning_effort: "high" }, env);
   expect(uiSettings(readConfig(env))).toEqual({ language: "en", model: "test/sonnet", reasoning_effort: "high" });
-  await saveUiSettings({ model: undefined, reasoning_effort: undefined }, env);
+  await saveLiveSettings({ model: undefined, reasoning_effort: undefined }, env);
   expect(readFileSync(path, "utf8")).toBe(JSON.stringify(raw, null, 4));
   writeFileSync(path, "{");
-  await expect(saveUiSettings({ language: "ja" }, env)).rejects.toThrow();
+  await expect(saveLiveSettings({ language: "ja" }, env)).rejects.toThrow();
   expect(readFileSync(path, "utf8")).toBe("{");
   expect(existsSync(path + ".lock")).toBe(false);
 });
@@ -315,7 +325,7 @@ test("設定ファイルのリンク先がないときは読み書きとも直�
   symlinkSync("shared.json", path);
   const error = /config\.json.*リンク先がない.*作成.*リンクを修正/;
   expect(() => uiSettings(readConfig(env))).toThrow(error);
-  await expect(saveUiSettings({ language: "ja" }, env)).rejects.toThrow(error);
+  await expect(saveLiveSettings({ language: "ja" }, env)).rejects.toThrow(error);
   expect(lstatSync(path).isSymbolicLink()).toBe(true);
   expect(existsSync(join(home, "shared.json"))).toBe(false);
 });
@@ -326,7 +336,7 @@ test("別の live が設定を保存し終えてからリンク先を読み直�
   writeFileSync(target, "{}");
   symlinkSync(target, path);
   mkdirSync(target + ".lock");
-  const saving = saveUiSettings({ language: "ja" }, env);
+  const saving = saveLiveSettings({ language: "ja" }, env);
   writeFileSync(target, JSON.stringify({ ui: { model: "test/sonnet" } }));
   rmdirSync(target + ".lock");
   await saving;

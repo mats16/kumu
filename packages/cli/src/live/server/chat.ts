@@ -11,11 +11,12 @@ import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } f
 import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
-import { saveUiSettings } from "../../config.ts";
+import { saveLiveSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, whichInPath } from "../../skills.ts";
 import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../web/chat-images.ts";
 import { jsonBody, liveError } from "./app.ts";
+import { chatProgress, type ChatStep } from "./chat-progress.ts";
 import type { PreviewContext } from "./preview.ts";
 
 type Skill = "kumu-slides" | "kumu-canvas";
@@ -91,7 +92,7 @@ const lint = (args: LintArgs): HookCallback => async (input, _, { signal }) => {
   return {};
 };
 
-async function claude(skill: Skill, path: string, prompt: string, images: ReturnType<typeof chatImages>, options: Options) {
+async function claude(skill: Skill, path: string, prompt: string, images: ReturnType<typeof chatImages>, progress: ReturnType<typeof chatProgress>, options: Options) {
   async function* input(): AsyncGenerator<SDKUserMessage> {
     // 原稿や診断の @path・@server:resource を CLI の添付指示にしない。
     yield { type: "user", session_id: "", parent_tool_use_id: null, message: { role: "user", content: [...images, { type: "text", text: prompt.replaceAll("@", "\\u0040") }] } };
@@ -111,21 +112,27 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
     },
   });
   for await (const message of messages) {
-    if (message.type !== "result") continue;
+    if (message.type !== "result") {
+      progress.receive(message);
+      continue;
+    }
     if (message.subtype !== "success") throw new Error(message.errors.join("、") || message.subtype);
     if (message.is_error) throw new Error(message.result);
-    return { reply: message.result, sessionId: message.session_id };
+    for (const denial of message.permission_denials ?? []) progress.denied.add(denial.tool_use_id);
+    // 最後の SSE より先に HTTP の応答が届いても、履歴に全件を残す。
+    return { reply: message.result, sessionId: message.session_id, steps: progress.steps() };
   }
   throw new Error("Claude の返答を受け取れませんでした");
 }
 
-export type ToolRequest = { id: string; tool: string; input: Record<string, unknown> };
+type ToolRequest = { id: string; tool: string; input: Record<string, unknown> };
+export type ChatStatus = { steps: ChatStep[]; permission?: ToolRequest };
 
 export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selection: (body: Record<string, unknown>) => unknown, lintArgs: LintArgs = path => [path]) {
   const lifetime = ctx.signal;
-  let busy = false;
+  let active: { requestId?: string; steps(): ChatStep[] } | undefined;
   const sessions = new Set<string>();
-  const waiting = new Map<string, { requestId: string; ask: ToolRequest; decide(allow: boolean): void }>();
+  const waiting = new Map<string, { ask: ToolRequest; decide(allow: boolean): void }>();
   const changes = new EventTarget();
   let catalog: Promise<ChatModel[]> | undefined;
   const models = () => catalog ??= loadModels().catch((e) => {
@@ -148,15 +155,17 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
       if (typeof body.model !== "string" || Object.keys(body).some((key) => key !== "model" && key !== "effort"))
         throw liveError("Select a model from the list.", "モデルを一覧から選んでください");
       const { model, effort } = await choice(body);
-      await saveUiSettings({ model, reasoning_effort: effort });
+      await saveLiveSettings({ model, reasoning_effort: effort });
       return c.json({ ok: true });
     });
-  // ツールの引数は送信したタブだけに届ける。再接続時も未回答の先頭から表示する。
-  api.get("/permissions/:requestId", (c) => streamSSE(c, async (stream) => {
+  // 進捗と承認待ちの先頭は送信したタブだけに届け、再接続でも現在の状態を返す。
+  api.get("/chat/:requestId/events", (c) => streamSSE(c, async (stream) => {
     const key = c.req.param("requestId");
     const send = () => {
-      const next = [...waiting.values()].find((item) => item.requestId === key);
-      void stream.writeSSE({ data: JSON.stringify(next?.ask ?? null) }).catch(() => stream.abort());
+      const status: ChatStatus = active?.requestId === key
+        ? { steps: active.steps(), permission: waiting.values().next().value?.ask }
+        : { steps: [] };
+      void stream.writeSSE({ data: JSON.stringify(status) }).catch(() => stream.abort());
     };
     changes.addEventListener(key, send);
     const close = () => stream.abort();
@@ -181,7 +190,7 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
     if (resume !== undefined && (typeof resume !== "string" || !sessions.has(resume)))
       throw liveError("This conversation has ended. Reload the preview.", "会話が終了しました。画面を再読み込みしてください");
     const { model, effort } = await choice(body);
-    if (busy) throw liveError("Claude is editing. Try again when the edit is complete.", "Claude が編集中です。完了後にもう一度送ってください", ConflictError);
+    if (active) throw liveError("Claude is editing. Try again when the edit is complete.", "Claude が編集中です。完了後にもう一度送ってください", ConflictError);
     // 保存途中の原稿を修復できるよう、組めない間は古い画面の選択を渡さない。
     if (!!ctx.buildError !== (body.repair === true))
       throw liveError("The preview changed. Check the selection and try again.", "プレビューが変わりました。選択を確認して送り直してください", ConflictError);
@@ -192,12 +201,14 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
     const dir = mkdtempSync(join(realpathSync.native(tmpdir()), "kumu-chat-"));
     const timeout = setTimeout(cancel, 15 * 60_000);
     signal.addEventListener("abort", cancel, { once: true });
-    busy = true;
+    const requestId = typeof body.requestId === "string" ? body.requestId : undefined;
+    const notify = () => { if (requestId) changes.dispatchEvent(new Event(requestId)); };
+    const progress = chatProgress(notify);
+    active = { requestId, steps: progress.steps };
     try {
       const canUseTool: CanUseTool = async (tool, input, options) => {
-        const { requestId } = body;
         const aborted = AbortSignal.any([controller.signal, options.signal]);
-        if (aborted.aborted || typeof requestId !== "string" || !requestId)
+        if (aborted.aborted || !requestId)
           return { behavior: "deny", message: "チャットで許可できない操作です" };
         const id = randomUUID();
         const allow = await new Promise<boolean>((resolve) => {
@@ -205,19 +216,20 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
           const decide = (value: boolean) => {
             aborted.removeEventListener("abort", cancel);
             waiting.delete(id);
-            changes.dispatchEvent(new Event(requestId));
+            if (!value) progress.denied.add(options.toolUseID);
+            notify();
             resolve(value);
           };
           aborted.addEventListener("abort", cancel, { once: true });
-          waiting.set(id, { requestId, ask: { id, tool, input }, decide });
-          changes.dispatchEvent(new Event(requestId));
+          waiting.set(id, { ask: { id, tool, input }, decide });
+          notify();
         });
         return allow ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "操作は許可されませんでした" };
       };
       const replyLanguage = c.req.header("X-Kumu-Language") === "en" ? "English" : "Japanese";
       const path = join(dir, "kumu");
       installSkills({ out: join(path, "skills") });
-      const result = await claude(skill, path, JSON.stringify({ file, ...context, prompt, replyLanguage }), images, {
+      const result = await claude(skill, path, JSON.stringify({ file, ...context, prompt, replyLanguage }), images, progress, {
         abortController: controller, model, effort, canUseTool, resume,
         hooks: { PostToolUse: [{ matcher: "^(Write|Edit|MultiEdit)$", hooks: [lint(lintArgs)] }] },
       }).catch((e) => {
@@ -230,7 +242,7 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
     } finally {
       clearTimeout(timeout);
       controller.abort();
-      busy = false;
+      active = undefined;
       signal.removeEventListener("abort", cancel);
       rmSync(dir, { recursive: true, force: true });
     }

@@ -21,7 +21,7 @@ If the command is not found, install it by following [references/install.md](ref
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.
 
-Both `new` and `apply` take the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."`, the `KUMU_COPYRIGHT` environment variable, or `copyright` in config.json). Ask the user if it is not already configured. Do not guess it. Unlike slide themes, document theme files cannot set it.
+Both `new` and `apply` take the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."`, the `KUMU_COPYRIGHT` environment variable, or `copyright` in config.json). Without a notice, `--company`, `KUMU_COMPANY` or `company` in config.json supplies the company name for `© 2026 {company} All rights reserved.`. Unlike slide themes, document theme files cannot set it.
 
 Persistent CLI settings live in `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). Flags override environment variables, then file values, then defaults. Document-specific values are under `docs`; paths in the file resolve from its directory. The file persists across shells. See [user settings](references/install.md#user-settings) for the complete format and validation rules.
 
@@ -100,7 +100,7 @@ Click the name in the Live header to edit `name` and the optional `description` 
 
 `kumu live doc.json` opens a document with a read-only body at `/docs` and prints its URL as JSON. The server picks a free port by default. `--port 8080` fixes the port at 8080. `--no-open` leaves the browser closed. The folder browser in `kumu live` opens the same view. The browser starts in the working directory by default. `kumu live --root-dir ~/Documents` starts in Documents. Pages scroll vertically and update when the source changes. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. Documents have no chat or feedback queue.
 
-The language selector saves English or Japanese in `ui.language` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
+The settings gear saves the interface language (English or Japanese) in `ui.language` and the shared `company` and `copyright` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
 
 `kumu search "<words>" --kind docs` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
 
@@ -130,7 +130,7 @@ kumu apply doc.json --copyright "…"                                           
 - `new` writes the created document's ID into doc.json as `"remote": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline), and `apply` reads it from there. If `remote` gains a destination or becomes invalid during creation, `new` leaves the edit intact. If writing fails, the document is kept and a warning shows the value to add by hand. `new` stops before creating anything if `remote.google` is already set. `kumu init` does not copy `remote`; a folder copied by hand keeps it, so remove `remote.google` from the copy before `new`, or `apply` will rewrite the original document.
 - If `new` fails, the document it created is moved to the trash before it stops.
 - Images: a path from the folder of the Markdown file, a folder passed with `--assets <folder>` (repeatable), or a URL. Local images are uploaded through temporary files in Drive, which are deleted after the command finishes.
-- Pass the same options to every `new`, `apply` and `check`: `--copyright`, `--theme-file`, `--default-theme`, `--assets`, `--logo` (the logo on the cover), `--lang` (language of figure and table titles, default `ja`).
+- Pass the same options to every `new`, `apply` and `check`: `--company`, `--copyright`, `--theme-file`, `--default-theme`, `--assets`, `--logo` (the logo on the cover), `--lang` (language of figure and table titles, default `ja`).
 - Read every `警告:` line on stderr (column widths that do not match the columns, a figure wider than the body, a `表:` line not followed by a table) and fix doc.json.
 
 ### 4. Check and look

@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { compileDeck } from "../src/index.ts";
 import { main } from "../src/cli.ts";
+import { servePreview } from "../src/live/server/preview.ts";
 import { listen } from "../src/live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } from "../src/live/server/pick.ts";
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive as start } from "./live-server.ts";
@@ -213,6 +215,20 @@ test("新規作成の直前に同名ファイルができても、既存ファ�
   } finally { await server.close(); }
 });
 
+test.each(["slides", "docs"] as const)("%s の初回描画中に別タブで会社名を変えると登録前に再描画する", async (kind) => {
+  const server = await listen(), file = join(folder({ "input.json": {} }), "input.json");
+  const page = { apiVersion: "slides/v1", kind: "page", title: "題" };
+  try {
+    const preview = await servePreview({ server, file, kind, build: async () => {
+      const company = server.brandRevision ? "Acme" : "";
+      if (!company) server.refreshBrand();
+      const { scene } = await compileDeck(page, { company });
+      return { title: "題", input: { deck: scene! } };
+    } });
+    expect((await firstSession(preview.url)).input.deck.copyright).toBe("© 2026 Acme All rights reserved.");
+  } finally { await server.close(); }
+});
+
 test("モデル一覧の読み込み中も原稿を切り替えられる", async () => {
   const server = await listen();
   const started = Promise.withResolvers<void>(), finish = Promise.withResolvers<void>();
@@ -388,10 +404,10 @@ test("同じポートで Canvas とスライドを作成し、文書を開いて
     await stream.next("session", (s) => s.title === validCanvas.name);
     await stream.close();
     const second = candidates.find((c) => c.file === "canvas-2.json")!;
-    const permissions = (await fetch(url + "api/canvas/permissions/test", { signal: AbortSignal.timeout(5000) })).body!.getReader();
-    expect((await permissions.read()).done).toBe(false);
+    const chat = (await fetch(url + "api/canvas/chat/test/events", { signal: AbortSignal.timeout(5000) })).body!.getReader();
+    expect((await chat.read()).done).toBe(false);
     expect(await (await pick(url, second.id)).json()).toEqual({ path: "/canvas" });
-    expect((await permissions.read()).done).toBe(true);
+    expect((await chat.read()).done).toBe(true);
     const reopened = await firstSession(url + "canvas");
     expect(reopened.file).toEndWith("canvas-2.json");
     expect(reopened.input.revision).not.toBe(original.input.revision);

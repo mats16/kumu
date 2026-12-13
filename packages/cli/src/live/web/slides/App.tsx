@@ -1,6 +1,7 @@
 // スライドの編集画面：左にページの一覧、中央に選んだページ、右に要素の案・指示・点検。
 // 選択と開いている案はサーバーが持ち（state）、画面に残すのは見ているページ・表示中の案・書きかけの指示だけにする。
 import { Fragment, type ComponentChildren } from "preact";
+import { SettingsButton } from "../settings.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { codePoints } from "@kumu/core/py";
 import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, SERVICE_ICON, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt, tr } from "@kumu/ui";
@@ -201,7 +202,8 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
   useLayoutEffect(() => {
     if (annotating || showing) return;
     const present = (e: KeyboardEvent) => {
-      if ((e.target as Element)?.closest?.("dialog") || e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.isComposing || e.keyCode === 229) return;
+      if (e.target instanceof Element && e.target.closest("dialog")) return;
+      if (e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       e.stopPropagation();
       startShow(false);
@@ -278,6 +280,7 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
         <span class="live-brand">kumu</span>
         {!home && <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />}
         {title}
+        <SettingsButton />
         {state.undo && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(state.undo!.id)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
         <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         <div class="live-show" ref={menuGroup}>
@@ -403,7 +406,6 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
       </aside>}
       {!feedback && <Chat buildError={error} visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
         context={contextName && `P${page + 1} · ${contextName}`}
-        heading={`${grid ? tr("Selected", "選択中") : tr("Viewing", "表示中")} ${page + 1} / ${count}`}
         action={<IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={() => setPanel(null)} />}
         target={{ page: page + 1, revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
           : context && { element: { file: context.file, pointer: context.pointer } }) }}>

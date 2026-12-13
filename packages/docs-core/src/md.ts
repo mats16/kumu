@@ -169,10 +169,16 @@ function dimensions(text: string, multiple = false): [string, number[] | null] {
 }
 
 /** 段落の行をつなぐ。英数字どうしの間だけ空白を入れる（和文は詰める）。<br> は段落の中の改行。 */
-export function join(lines: string[]): string {
-  let out = "";
-  for (const ln of lines.map((x) => x.trim())) out += (out && ln && ASCII.test(out.at(-1)!) && ASCII.test(ln[0]!) ? " " : "") + ln;
-  return out.replaceAll("<br>", "\v");
+export function join(lines: string[], continuations?: number[]): string {
+  let out = "", last = "";
+  for (const [i, raw] of lines.entries()) {
+    const ln = raw.trim();
+    if (ln && ASCII.test(last) && ASCII.test(ln[0]!)) out += " ";
+    if (i) continuations?.push(out.length);
+    last = ln.at(-1) ?? last;
+    out += ln.replaceAll("<br>", "\v");
+  }
+  return out;
 }
 
 export function cells(row: string): string[] {
@@ -193,8 +199,11 @@ export interface MdOptions extends Omit<DocOptions, "theme" | "base"> {
   applyTheme?: boolean;
 }
 
+/** 記法を解釈する単位の原稿と、結合した各継続行の開始位置を渡す。図表番号は含めない。 */
+type SourceLine = (block: number, line: number, text: string, literal?: boolean, continuations?: number[]) => void;
+
 /** 1 ファイルの末尾でブロックを閉じる。図表の番号は Doc が文書全体で保持する。 */
-export function parseMarkdown(d: Doc, body: string, file: string): void {
+export function parseMarkdown(d: Doc, body: string, file: string, source?: SourceLine): void {
   d.fileStart = d.blocks.length;
   d.fileStarts.push(d.fileStart);
   const apply = d.o.applyTheme ?? true;
@@ -214,13 +223,19 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
   };
   const L = text.split("\n");
   const para: string[] = [];
-  let paraLine = 1;
+  let paraLine = 1, capLine = 0, figLine = 0;
   let i = 0, cap: [string | null, number[] | null] | null = null, fig: [string | null, number | null] | null = null;
+  const joined = (lines: string[], line: number) => {
+    const offsets: number[] | undefined = source && lines.length > 1 ? [] : undefined;
+    const text = join(lines, offsets);
+    source?.(d.blocks.length, line, text, false, offsets);
+    return text;
+  };
   const flush = () => {
     if (!para.length) return;
     const previous = d.origin;
     setLine(paraLine);
-    const t = join(para);
+    const t = joined(para, paraLine);
     para.length = 0;
     if (SOURCE.test(t)) d.src(t);
     else d.p(t);
@@ -243,14 +258,19 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
       let j = L.findIndex((x, k) => k > i && x.trim().startsWith("```"));
       if (j < 0) j = L.length;
       if (s === "```mermaid") {
+        if (fig?.[0]) source?.(d.blocks.length, figLine, fig[0], true);
         if (apply) d.mermaid(L.slice(i + 1, j).join("\n"), ...(fig ?? [null, null])); // テンプレートを照合のために読むときは描かない
         else omittedBody = true;
         fig = null;
-      } else d.code(L.slice(i + 1, j).join("\n"));
+      } else {
+        if (source) for (let k = i + 1; k < j; k++) source(d.blocks.length, k + 1, L[k]!, true);
+        d.code(L.slice(i + 1, j).join("\n"));
+      }
       i = j + 1;
     } else if (kind === "heading" && (g = HEADING.exec(s))) {
       flush();
       if (!headings++) leadEnds();
+      source?.(d.blocks.length, i + 1, g[2]!.trim());
       d.para(g[2]!.trim(), (["HEADING_1", "HEADING_2", "HEADING_3"] as const)[g[1]!.length - 1]);
       bind(i + 1);
       i++;
@@ -262,39 +282,50 @@ export function parseMarkdown(d: Doc, body: string, file: string): void {
       flush();
       const q: string[] = [];
       while (i < L.length && L[i]!.trim().startsWith(">")) q.push(L[i++]!.trim().slice(1));
-      d.quote(join(q));
+      d.quote(joined(q, i - q.length + 1));
     } else if (kind === "caption" && (g = MD_CAPTION.exec(s))) {
       flush();
       const [caption, widths] = dimensions(g[1]!, true);
+      capLine = i + 1;
       cap = [caption || null, widths];
       i++;
     } else if (kind === "figure" && (g = MD_FIGURE.exec(s))) {
       flush();
       const [caption, widths] = dimensions(g[1]!);
+      figLine = i + 1;
       fig = [caption || null, widths?.[0] ?? null];
       i++;
     } else if (kind === "table") {
       flush();
       const rows: string[][] = [];
-      for (; i < L.length && L[i]!.trim().startsWith("|"); i++) if (!MD_SEP.test(L[i]!.trim())) rows.push(cells(L[i]!));
+      if (cap?.[0]) source?.(d.blocks.length, capLine, cap[0], true);
+      for (; i < L.length && L[i]!.trim().startsWith("|"); i++) {
+        if (MD_SEP.test(L[i]!.trim())) continue;
+        const row = cells(L[i]!);
+        if (source) for (const cell of row) source(d.blocks.length, i + 1, cell);
+        rows.push(row);
+      }
       d.table(rows, ...(cap ?? [null, null]));
       cap = null;
     } else if (kind === "image" && (g = MD_IMAGE.exec(s))) {
       flush();
       const [rest, widths] = dimensions(g[3]!);
       if (rest) throw new KumuError("画像の後ろには {width=数値} だけを書ける");
+      if (g[1]) source?.(d.blocks.length, i + 1, g[1], true);
       d.image(g[2]!, g[1] || null, widths?.[0] ?? 120);
       i++;
     } else if (kind === "item" && (g = MD_ITEM.exec(ln))) {
       flush();
       const items: string[] = [], numbered = /\d/.test(g[2]![0]!);
-      for (; i < L.length && L[i]!.trim(); i++) {
+      while (i < L.length) {
         const x = MD_ITEM.exec(L[i]!);
-        if (x) items.push((x[1]!.length >= 2 ? "\t" : "") + x[3]!.trim());
-        else if (L[i]!.startsWith(" ")) items[items.length - 1] = "\t".repeat(+items.at(-1)!.startsWith("\t")) + join([items.at(-1)!.replace(/^\t+/, ""), L[i]!]); // 項目の続きの行
-        else break;
+        if (!x) break;
+        const line = i + 1, lines = [x[3]!];
+        i++;
+        while (i < L.length && L[i]!.trim() && L[i]!.startsWith(" ") && !MD_ITEM.test(L[i]!)) lines.push(L[i++]!);
+        items.push((x[1]!.length >= 2 ? "\t" : "") + joined(lines, line));
       }
-      d.bullets(items.map((x) => x.replaceAll("<br>", "\v")), numbered);
+      d.bullets(items, numbered);
     } else {
       if (!para.length) paraLine = i + 1;
       para.push(s);

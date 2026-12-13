@@ -1,5 +1,5 @@
 // kumu live をファイルなしで呼んだときの選択画面。
-import { useContext, useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { Icon, SERVICE_ICON, tr } from "@kumu/ui";
 import { LanguagePicker, Settings } from "../settings.tsx";
 import type { PickData } from "../../server/pick.ts";
@@ -12,11 +12,12 @@ export function PickApp({ pick: initial }: PickData) {
   const LABEL = { slides: tr("Slides", "スライド"), canvas: "Canvas", docs: tr("Document", "文書") };
   const reveal = pick.platform === "darwin" ? tr("Show in Finder", "Finder に表示") : pick.platform === "win32" ? tr("Open in File Explorer", "エクスプローラーで開く") : tr("Open folder", "フォルダを開く");
   document.title = tr("kumu live — Open a file", "kumu live — 開くファイルを選ぶ");
-  const [query, setQuery] = useState("");
-  const term = query.trim().normalize().toLowerCase();
+  const [draft, setDraft] = useState(initial.query);
+  const pending = useRef<AbortController | null>(null);
+  const term = pick.query.normalize().toLowerCase();
   const matches = (name: string) => name.normalize().toLowerCase().includes(term);
   const folders = pick.folders.filter(matches);
-  const files = pick.candidates.filter((c) => !c.create && (matches(c.file) || matches(c.title)));
+  const files = pick.candidates.filter((c) => !c.create);
   const actions = pick.candidates.filter((c) => c.create);
   const parts = pick.dir ? pick.dir.split("/") : [];
   const href = (path: string) => path ? "/?dir=" + encodeURIComponent(path) : "/";
@@ -25,24 +26,42 @@ export function PickApp({ pick: initial }: PickData) {
   useEffect(() => {
     const refresh = (e: PageTransitionEvent) => { if (e.persisted) location.reload(); };
     window.addEventListener("pageshow", refresh);
-    return () => window.removeEventListener("pageshow", refresh);
+    return () => { window.removeEventListener("pageshow", refresh); pending.current?.abort(); };
   }, []);
+  function searchFolder(query: string) {
+    setDraft(query);
+    setError("");
+    pending.current?.abort();
+    const request = pending.current = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch("/search?" + new URLSearchParams({ dir: initial.dir, q: query }), { signal: request.signal });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error);
+        if (!request.signal.aborted) setPick(data);
+      } catch (e) { if (!request.signal.aborted) setError((e as Error).message); }
+    }, 250);
+    request.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+  }
   async function open(id: string): Promise<void> {
     if (opening !== undefined) return;
+    pending.current?.abort();
+    setDraft(pick.query);
     setOpening(id);
     try {
-      const r = await fetch("/pick" + location.search, { method: "POST", body: new URLSearchParams({ id, language: document.documentElement.lang }) });
+      const r = await fetch("/pick" + location.search, { method: "POST", body: new URLSearchParams({ id, q: pick.query, language: document.documentElement.lang }) });
       const data = await r.json();
       if (data.pick) setPick(data.pick);
       if (!r.ok) throw new Error(data.error);
       location.assign(data.path);
     } catch (e) { setError((e as Error).message); setOpening(undefined); }
   }
-  const filenames = (c: typeof actions[number]) => [c.file, c.create?.cover].filter(Boolean).join("\n");
-  function card(c: typeof actions[number]) {
+  const filenames = (c: typeof pick.candidates[number]) => [c.file, c.create?.cover].filter(Boolean).join("\n");
+  function card(c: typeof pick.candidates[number]) {
     const title = c.create ? LABEL[c.kind] : c.title || c.file;
-    const n = c.detail, detail = typeof n === "string" ? n : c.kind === "canvas"
-      ? tr(`${n} node${n === 1 ? "" : "s"}`, `${n} ノード`) : tr(`${n} page${n === 1 ? "" : "s"}`, `${n} ページ`);
+    const detail = c.create ? undefined : c.kind === "docs" ? c.subtitle : c.kind === "canvas"
+      ? tr(`${c.nodeCount} node${c.nodeCount === 1 ? "" : "s"}`, `${c.nodeCount} ノード`)
+      : tr(`${c.pageCount} page${c.pageCount === 1 ? "" : "s"}`, `${c.pageCount} ページ`);
     const loading = opening === c.id;
     const badge = c.create ? <Icon d="M5 12h14M12 5v14" /> : LABEL[c.kind];
     return (
@@ -54,6 +73,7 @@ export function PickApp({ pick: initial }: PickData) {
         <span class="pick-body">
           <span class="pick-title">{title}</span>
           {!c.create && <span class="pick-meta"><span class="pick-file">{c.file}</span>{detail && <span>{detail}</span>}</span>}
+          {c.snippet && <span class="pick-snippet">{c.page && `p${c.page} · `}{c.snippet}</span>}
           {c.incompatible && <span class="pick-reason">{c.incompatible.join(", ")} {tr("unavailable for this format", "はこの形式では使えません")}</span>}
         </span>
         <span class="pick-badge">{loading ? (c.create ? tr("Creating…", "作成中…") : tr("Opening…", "開いている…")) : c.incompatible ? tr("Unavailable", "選択不可") : badge}</span>
@@ -67,14 +87,14 @@ export function PickApp({ pick: initial }: PickData) {
     } catch (e) { setError((e as Error).message); }
   }
   const busy = saving || opening !== undefined;
-  const search = tr("Search this folder", "このフォルダ内を検索");
+  const search = tr("Search this folder and subfolders", "このフォルダとサブフォルダを検索");
   return (
     <main class="kumu-light pick">
       <header>
         <strong>kumu</strong>
         <label class="pick-search">
           <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
-          <input type="search" aria-label={search} placeholder={search} value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+          <input type="search" aria-label={search} placeholder={search} value={draft} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
         </label>
         <div class="pick-language">
           <Icon d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20" size={17} />

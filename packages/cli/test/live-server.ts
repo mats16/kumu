@@ -18,9 +18,9 @@ export function japaneseHome(dir: string) {
 }
 
 /** bun でコマンドを動かし、出した URL がそろうまで待つ。urls() は出した URL を順に返し、lines() は標準出力の JSON の行を返す */
-export async function startLive(args: string[], o: { cwd?: string; binary?: string; path?: string; script?: boolean; home?: string; liveRoot?: string } = {}) {
+export async function startLive(args: string[], o: { cwd?: string; binary?: string; path?: string; script?: boolean; home?: string; rootDir?: string } = {}) {
   const command = o.binary ? [o.binary, ...args] : o.script ? [process.execPath, "-e", args[0]!] : [process.execPath, join(ROOT, "packages/cli/src/cli.ts"), ...args];
-  const env: NodeJS.ProcessEnv = { ...process.env, KUMU_LIVE_ROOT: o.liveRoot ?? "" };
+  const env: NodeJS.ProcessEnv = { ...process.env, KUMU_ROOT_DIR: o.rootDir };
   if (o.home) env.KUMU_HOME = o.home;
   if (o.path) env.PATH = o.path;
   const child = Bun.spawn(command, { cwd: o.cwd ?? ROOT, env, stdout: "pipe", stderr: "pipe" });

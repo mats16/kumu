@@ -6,6 +6,7 @@ This document records how we handle license notices, LGPL relinking and MPL sour
 
 | File | Contents | Origin |
 |---|---|---|
+| `lindera-wasm-7.4.0.txt` | 81 external runtime crates and the Rust standard library | `gen_notices.ts` |
 | `resvg-wasm-2.6.2.txt` | MPL-2.0 text, 107 Rust crates in wasm including source copyright lines, Rust standard library | `gen_notices.ts` |
 | `webp-1.5.0.txt` | Source notices for libwebp and the Emscripten 2.0.34 runtime (musl, libc++, libc++abi, compiler-rt) | `gen_notices.ts` |
 | `gcc-13.1.0-ubuntu.txt` | Ubuntu GCC package copyright from Bun's GNU/Linux sysroot, identical on both CPUs | See GCC runtime below |
@@ -18,7 +19,7 @@ This document records how we handle license notices, LGPL relinking and MPL sour
 
 Each supplemental file starts with `SPDX-License-Expression[ <target>]: <expression>` for all licenses the dependency brings in. `licenses.ts` prefers this field over `package.json`'s `license`.
 
-When upgrading `@resvg/resvg-wasm` or `@jsquash/webp`, review and update the `RESVG` and `WEBP` versions in `gen_notices.ts`, source commits, toolchains and the resvg lockfile. Generation rejects installed versions that differ from the pins. Packaging rejects versions without supplemental files. After these updates or a Bun upgrade, run `GITHUB_TOKEN=$(gh auth token) bun tools/gen_notices.ts` with cargo and access to GitHub and crate proxies. Allow several minutes. Review and commit the diff. New dependencies in Bun's `scripts/build/deps` require license review and an entry in `C_SPDX`. Generation also stops for crates missing license text. If neither the crate nor its repository contains the text and Cargo.toml specifies a single license, use SPDX's text and leave unknown copyright holders unspecified (safer-bytes and selectors).
+When upgrading `@resvg/resvg-wasm`, `lindera-wasm` or `@jsquash/webp`, review and update the corresponding `RESVG`, `LINDERA` or `WEBP` version in `gen_notices.ts`, source commits, toolchains and the resvg lockfile. Generation rejects installed versions that differ from the pins. Packaging rejects versions without supplemental files. After these updates or a Bun upgrade, run `GITHUB_TOKEN=$(gh auth token) bun tools/gen_notices.ts` with cargo and access to GitHub and crate proxies. Allow several minutes. Review and commit the diff. New dependencies in Bun's `scripts/build/deps` require license review and an entry in `C_SPDX`. Generation also stops for crates missing license text. If neither the crate nor its repository contains the text and Cargo.toml specifies a single license, use SPDX's text and leave unknown copyright holders unspecified (safer-bytes and selectors).
 
 `bun-<version>-ports.json` lists every GitHub and npm reference in upstream LICENSE.md and pins each original license to a commit or npm version. Explicit revisions take precedence. Otherwise use the latest revision before the Bun tag timestamp. This preserves original notices alongside per-file attributions without establishing the exact revision used for each port.
 
@@ -31,6 +32,12 @@ The SDK's `LICENSE.md` reserves rights and links to [Anthropic’s legal agreeme
 **Public redistribution remains unconfirmed.** These sources describe product use and compilation. We found no explicit grant for publishing copies of the SDK JavaScript in all three formats. `LicenseRef-Anthropic-Claude-Agent-SDK` identifies the notice only.
 
 [GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) are downloadable by signed-in repository readers before a release exists. Leave `APPROVED_CLAUDE_AGENT_SDK` empty in [release.yml](../.github/workflows/release.yml) until the agreement or confirmation from Anthropic covers the standalone executable, wheels and npm tarball. Record the basis, SDK version and formats here in the same change that sets the approved version. An SDK upgrade requires a new check.
+
+### Lindera
+
+The v7.4.0 workspace includes Cargo.lock. The generator checks versions found in the WASM against the default-feature runtime graph from `cargo tree --locked -p lindera-wasm --target wasm32-unknown-unknown -e normal,no-proc-macro`. The npm notice covers the eight Lindera workspace crates. The supplement includes the other crates and Rust library notices from the compiler commit embedded in the WASM. The kanaria 0.2.0 crate declares MIT and names its author in Cargo.toml but omits the license file. The supplement uses the standard MIT text for that version.
+
+The CLI bundles the MIT-licensed `lindera-wasm` runtime. The patch exports the package's existing WASM file for the Node and standalone builds. Neither distribution includes IPADIC. The optional [Lindera IPADIC release archive](https://github.com/lindera/lindera/releases/download/v7.4.0/lindera-ipadic-7.4.0.zip) retains its own `lindera-ipadic/NOTICE.txt`. Keep the WASM package, export patch, archive version and SHA-256 in `packages/cli/src/japanese/dictionary.ts` in sync.
 
 ### resvg-wasm
 

@@ -1,19 +1,6 @@
 // 明示された事実と出典だけを使うオフライン検証。Slides のページと Docs の節で同じ判定を使う。
-import { linkOf, type PageReferenceMeta, type Fact, type ReferenceScope } from "./references.ts";
+import { linkOf, referenceLinkKey, type PageReferenceMeta, type Fact, type ReferenceScope } from "./references.ts";
 import { NUM_ALL } from "./textlint.ts";
-
-// 同じ出典へのリンクか。Google の文書は /edit・/view・#slide= が違ってもファイルの ID で、ほかは #… と末尾の / を除いて比べる
-export const sameLink = (u: string) => {
-  try {
-    const url = new URL(u);
-    const id = ["docs.google.com", "drive.google.com"].includes(url.hostname)
-      ? /\/d\/([\w-]{20,})(?:\/|$)/.exec(url.pathname)?.[1] ?? url.searchParams.get("id") : null;
-    if (id) return `google:${id}`;
-    url.hash = "";
-    url.pathname = url.pathname.replace(/\/+$/, "") || "/";
-    return url.href;
-  } catch { return u; }
-};
 
 const normalizeQuantity = (token: string) => token.replace(/\s/g, "").replace(/[0-9][0-9,.]*/g, (value) => {
   const number = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(value) ? value.replaceAll(",", "") : value;
@@ -62,10 +49,10 @@ export function lintLedger(scope: ReferenceScope, today?: string): (ReferenceFin
 const summary = (ids: string[]) => ids.slice(0, 5).join("・") + (ids.length > 5 ? ` ほか ${ids.length - 5} 件` : "");
 /** ページの対応づけに頼らず、渡された台帳の非公開リンクだけを点検する。出典 ID は台帳ごとに独立して扱う */
 export function lintNonpublicLinks(scopes: readonly ReferenceScope[], links: readonly string[]): ReferenceFinding[] {
-  const shown = new Set(links.map(sameLink));
+  const shown = new Set(links.map(referenceLinkKey));
   const hidden = [...new Set(scopes.flatMap((scope) => Object.entries(scope.sources).flatMap(([id, r]) => {
     const url = linkOf(r);
-    return r.public !== true && url && shown.has(sameLink(url)) ? [`${id}（${r.public === false ? "公開でない" : "public が未指定"}）へのリンク <${url}>`] : [];
+    return r.public !== true && url && shown.has(referenceLinkKey(url)) ? [`${id}（${r.public === false ? "公開でない" : "public が未指定"}）へのリンク <${url}>`] : [];
   })))];
   return hidden.length ? [{ rule: "nonpublic-source", message: hidden.join("・") + "。公開の出典に替えるか、リンクを外す" }] : [];
 }

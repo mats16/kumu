@@ -1,23 +1,21 @@
 import { assertPageRange } from "@kumu/slides-google/presentation/page-selection";
 import { writeFileAtomic } from "@kumu/core/home";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { inputFile, readJson } from "@kumu/core/fs";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
-import { fileURLToPath } from "node:url";
+import { resolveReferenceFile } from "./reference-file.ts";
 import { refsDump } from "@kumu/core/refs-dump";
-import { refsSearch } from "@kumu/core/refs-search";
 import { refsMerge } from "@kumu/core/refs-merge";
-import { isRefsFile, validateReferences, type ReferenceScope } from "@kumu/core/references";
-import { sameLink } from "@kumu/core/reference-lint";
+import { isRefsFile, referenceLinkKey, validateReferences, type ReferenceScope } from "@kumu/core/references";
 import { attachOrigins } from "@kumu/core/origin";
 import { resolveReferences } from "@kumu/slides-core/spec/references";
 import type { Dict } from "@kumu/elements/theme";
 import { one, type Args } from "./args.ts";
 import { today, out } from "./runtime.ts";
-import { need, pages } from "./slide-options.ts";
+import { need } from "./commands.ts";
+import { pages } from "./slide-options.ts";
 import { readDeckPages } from "./slide-pages.ts";
 
 /** 台帳のファイル（refs/v1）を読んで確かめる。資料など台帳でないファイルは、台帳を渡すように止める */
@@ -28,26 +26,6 @@ export function readLedger(file: string): { file: string; scope: ReferenceScope 
   if (!isRefsFile(data)) throw new KumuError(`${file} は台帳（apiVersion: refs/v1）ではない。資料が refs で指している台帳のファイルを渡す`);
   attachOrigins(data, canonical);
   return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
-}
-
-/** 出典の location が指す手元のファイル（refs-search で台帳をまたいでまとめる鍵）。絶対パス・~/・file:// は在るかによらずファイルとみなし、
- *  相対パスは台帳のフォルダから辿れるときだけ（会話のメモなどを同じ名前のファイルと取り違えないため） */
-function localFile(location: string, ledger: string): string | undefined {
-  let p: string;
-  if (/^file:\/\//i.test(location)) { try { p = fileURLToPath(location); } catch { return undefined; } }
-  else if (location.startsWith("~/")) p = `${homedir()}/${location.slice(2)}`;
-  else if (isAbsolute(location)) p = location;
-  else { p = `${dirname(realpathSync.native(ledger))}/${location}`; if (!existsSync(p)) return undefined; }
-  return canonicalFile(p);
-}
-
-/** dir の下の .json（名前順）。. で始まるフォルダ（.git・.kumu-render）と node_modules は台帳を置く場所ではないので読まない。シンボリックリンクはたどらない */
-function jsonFiles(dir: string, unreadable: { file: string; message: string }[]): string[] {
-  let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); }
-  catch (e) { unreadable.push({ file: dir, message: `フォルダを読めない（${(e as Error).message}）` }); return []; }
-  return entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).flatMap((d) =>
-    d.name.startsWith(".") || d.name === "node_modules" ? [] : d.isDirectory() ? jsonFiles(join(dir, d.name), unreadable) : d.isFile() && d.name.endsWith(".json") ? [join(dir, d.name)] : []);
 }
 
 export function dumpReferences(a: Args): void {
@@ -83,52 +61,13 @@ export function mergeReferences(a: Args): void {
   if (dup) throw new KumuError(`${dup.file} を 2 回渡している。1 回だけ渡す`);
   const { refs, warnings } = refsMerge(inputs, (location, ledger) => {
     const url = /^[a-z][a-z\d+.-]*:\/\//i.test(location) && URL.canParse(location) ? new URL(location) : undefined;
-    if (url && url.protocol !== "file:") return { location, key: `url:${sameLink(location)}` };
-    const path = localFile(location, ledger);
+    if (url && url.protocol !== "file:") return { location, key: `url:${referenceLinkKey(location)}` };
+    const path = resolveReferenceFile(location, ledger);
     if (path) return { location: url || location.startsWith("~/") || isAbsolute(location) ? location : relative(outDir, path) || ".", key: `file:${path}` };
     // shortcut: / か拡張子があればパスとみなして警告する。会話のメモ（Interview: 定例）と見分けられない書き方が出たら、location の種類を台帳に持たせる
-    return { location, key: `text:${location}`, unresolved: /[\\/]|\.[A-Za-z0-9]{1,5}$/.test(location) && dirname(realpathSync.native(ledger)) !== outDir };
+    return { location, key: `text:${location}`, unresolved: /[\\/]|\.[A-Za-z0-9]{1,5}$/.test(location) && dirname(ledger) !== outDir };
   });
   writeFileAtomic(destination, JSON.stringify(refs, null, 2) + "\n");
   for (const w of warnings) console.error(`警告: ${w}`);
   return out({ file: target, inputs: files, sources: Object.keys(refs.sources).length, facts: Object.keys(refs.facts ?? {}).length, warnings });
-}
-
-export function searchReferences(a: Args): void {
-  need(a, 3);
-  const [, query, ...paths] = a.pos as [string, string, ...string[]];
-  if (!query.trim()) throw new KumuError("refs-search の語が空。探す語を 1 つ目の引数に書く（例: kumu refs-search \"Unity Catalog\" Customers Research）");
-  const ledgers: { file: string; scope: ReferenceScope }[] = [], unreadable: { file: string; message: string }[] = [];
-  const seen = new Set<string>();
-  for (const p of paths) {
-    if (!existsSync(p)) throw new KumuError(`${p} がない。台帳のファイルか、台帳を探すフォルダを渡す`);
-    const named = !statSync(p).isDirectory();
-    for (const file of named ? [p] : jsonFiles(p, unreadable)) {
-      let text: string, canonical: string;
-      try {
-        canonical = realpathSync.native(file);
-        if (seen.has(canonical)) continue;
-        text = readFileSync(file, "utf8");
-      }
-      catch (e) { unreadable.push({ file, message: `ファイルを読めない（${(e as Error).message}）` }); continue; }
-      let v: Dict | undefined;
-      try { v = JSON.parse(text); } catch (e) {
-        if (named || /refs\/v1|references\/v1|"kind"\s*:\s*"(?:refs|references)"/.test(text)) {
-          seen.add(canonical);
-          unreadable.push({ file, message: `JSON として読めない（${(e as Error).message}）` });
-        }
-        continue;
-      }
-      if (!isRefsFile(v)) {
-        if (named) throw new KumuError(`${file} は台帳ではない。apiVersion: refs/v1 のファイルを渡す（資料が refs で指している台帳のファイル）`);
-        continue;
-      }
-      seen.add(canonical);
-      try {
-        attachOrigins(v, resolve(file));
-        ledgers.push({ file, scope: validateReferences(v, { file: resolve(file), pointer: "" }, file) });
-      } catch (e) { unreadable.push({ file, message: (e as Error).message }); }
-    }
-  }
-  return out(refsSearch({ query, ledgers, unreadable, localFile }));
 }

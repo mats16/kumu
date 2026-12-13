@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { COMMANDS, OPTIONS, USAGE, usageOf } from "../src/slide-options.ts";
+import { COMMANDS, OPTIONS, USAGE, usageOf } from "../src/commands.ts";
 import { main } from "@kumu/cli";
 import { GoogleClient } from "@kumu/google";
 import pkg from "../package.json";
@@ -29,8 +29,11 @@ test.each([
   [["unknown"], "知らないコマンド: unknown"],
   [["rendr", "deck.json"], "知らないコマンド: rendr（render のことなら、そう書く）"],
   [["lint"], "lint の引数が足りない:\n    lint <deck.json>"],
-  [["ref-search", "unity"], "知らないコマンド: ref-search（refs-search のことなら、そう書く）"],
-  [["refs-search", "unity"], "refs-search の引数が足りない:\n    refs-search <query> <dir|ledger>..."],
+  [["search"], "search の引数が足りない:\n    search <query>"],
+  [["search", "東京", "--theme-file", "a.json"], "kumu search --help"],
+  [["index", "--theme-file", "a.json"], "kumu index --help"],
+  [["dict", "download", "--theme-file", "a.json"], "kumu dict --help"],
+  [["refs-search", "unity"], "refs-search は kumu search --kind refs"],
   [["build", "deck.json", "--pages", "3"], "kumu build は kumu apply に変わった。引数はそのまま"],
   [["aply", "deck.json"], "知らないコマンド: aply（apply のことなら、そう書く）"],
   [["apply"], "apply の引数が足りない:\n    apply <deck.json>"],

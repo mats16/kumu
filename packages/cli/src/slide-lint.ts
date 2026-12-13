@@ -12,7 +12,8 @@ import { isRefsFile } from "@kumu/core/references";
 import { isBlank, themePages } from "@kumu/slides-core/theme";
 import { one } from "./args.ts";
 import { today, out } from "./runtime.ts";
-import { need, pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
+import { need } from "./commands.ts";
+import { pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
 import { readLedger } from "./references.ts";
 
 /** lint --brief の 1 件 1 行。ページの順、同じページは error を先に。where のない指摘は - にして列をそろえる。抑制した指摘も理由つきで末尾に出す */

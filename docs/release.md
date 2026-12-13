@@ -144,7 +144,7 @@ Package smoke tests install the npm tarball offline without fetching additional 
 
 ## Release procedure
 
-Before tagging a release with the embedded SDK, confirm and record the [Claude Agent SDK redistribution basis](licenses.md#claude-agent-sdk) for the standalone executable, wheels and npm tarball.
+Before tagging, record the [Claude Agent SDK redistribution basis](licenses.md#claude-agent-sdk) and set `APPROVED_CLAUDE_AGENT_SDK` in `release.yml` to the exact SDK version it covers. An empty or mismatched version fails the tag build before Actions uploads any release artifacts.
 
 1. Merge the `packages/cli/package.json` version bump into main. For Bun, `@resvg/resvg-wasm` or `@jsquash/webp` upgrades, first update pins and run `bun tools/gen_notices.ts`. When `tools/licenses/sources.json` changes its `release`, run the Sources workflow on main to archive [corresponding sources](licenses.md).
 2. Push `v<version>`. `.github/workflows/release.yml` checks matching versions, tests, types and the npm tarball using Bun 1.4.5. Three platform runners build and run binaries, package wheels, validate tags, run `twine check --strict` and test pip and uvx. Linux also runs in a manylinux container at the tag's minimum version.
@@ -152,7 +152,7 @@ Before tagging a release with the embedded SDK, confirm and record the [Claude A
 4. On publication `.github/workflows/publish.yml` checks tarball version and checksum before `npm publish`. Hyphenated versions use dist-tag `next`.
 5. The independent `pypi` job checks exactly three wheels with `tools/check_release_wheels.py`. Filenames, WHEEL tags, METADATA versions and unique SHA256SUMS entries must match the release and PEP 440 version (`v1.0.0-rc.1` → `1.0.0rc1`). The GitHub prerelease flag must agree with the hyphen. Trusted Publishing sends prereleases to TestPyPI and stable versions to PyPI. `pypi-install` installs from the index using uvx and a clean pip venv on all three platforms and checks `--version`.
 
-Pull requests and main pushes run release checks and binary builds without creating a release.
+Pull requests and pushes to main build and test all packages on the runners. Only `v*` tag builds can upload the npm and platform artifacts. Rerunning an older workflow uses its original upload rules, so start a new run from the updated revision.
 
 ### First npm publication
 

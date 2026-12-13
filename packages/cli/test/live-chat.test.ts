@@ -579,6 +579,7 @@ test.skipIf(!existsSync(CHROME))("チャットで MCP・Bash・Write の引数�
     await chrome.until('document.querySelector(".live-canvas-error")?.checkVisibility()', "閉じると詳細が読めない");
     expect(await alertTexts(chrome)).toEqual(["プレビューエラー・選択なし"]);
     await chrome.click(".live-open-chat");
+    await chrome.until('document.querySelector(".live-chat textarea")?.checkVisibility()', "エラーを表示中にチャットを開けない");
     await chrome.click("[data-canvas-item]");
     expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-selected")')).toBe(false);
     writeFileSync(file, before);
@@ -717,12 +718,12 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     await chrome.until('!!document.querySelector(".pick-docs")', "文書が出ない");
     const docsIcon = await chrome.evaluate<string>('document.querySelector(".pick-docs .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-docs");
-    await chrome.until('!!document.querySelector(".live-docs main svg")', "プレビューが出ない");
+    await chrome.until('!!document.querySelector(".kumu-docs main svg")', "プレビューが出ない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-home .docs-mark path").getAttribute("d")')).toBe(docsIcon);
     await chrome.click('button[aria-label="拡大"]');
     await chrome.click('button[aria-label="次のページ"]');
     await chrome.until('location.hash === "#p2"', "次のページが出ない");
-    const position = '[location.hash, document.querySelector(".docs-tools select").value, document.querySelector("main").scrollTop]';
+    const position = '[location.hash, document.querySelector(".kumu-docs-tools select").value, document.querySelector("main").scrollTop]';
     const before = await chrome.evaluate(position);
     await changeLanguage(chrome, "en");
     await chrome.until(`!!document.querySelector('button[aria-label="Zoom in"]')`, "表示が切り替わらない");

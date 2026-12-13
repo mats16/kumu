@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import type { mountViewer } from "../src/viewer.ts";
+import type { mountViewer, mountDocumentViewer, Renderer } from "../src/viewer.ts";
 
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-async function inBrowser(run: (mount: typeof mountViewer) => void | Promise<void>, chromeArgs: string[] = []): Promise<void> {
+async function inBrowser(run: (mount: typeof mountViewer, mountDocument: typeof mountDocumentViewer) => void | Promise<void>, chromeArgs: string[] = []): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "kumu-viewer-"));
   try {
     const bundle = await Bun.build({ entrypoints: [join(import.meta.dir, "../src/viewer.ts")], target: "browser", format: "esm" });
@@ -19,19 +19,62 @@ async function inBrowser(run: (mount: typeof mountViewer) => void | Promise<void
     if (!css.success) throw new Error(css.logs.map(String).join("\n"));
     const html = join(dir, "index.html");
     writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>${await css.outputs[0]!.text()}</style><div id="root"></div><script type="module">
-import { mountViewer } from "${module}";
+import { mountViewer, mountDocumentViewer } from "${module}";
 const result = document.createElement("pre"); result.id = "viewer-result";
-try { await (${run.toString()})(mountViewer); result.textContent = "pass"; }
+try { await (${run.toString()})(mountViewer, mountDocumentViewer); result.textContent = "pass"; }
 catch (e) { result.textContent = String(e); }
 document.body.append(result);
 </script>`);
     const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
-      "--virtual-time-budget=1000", ...chromeArgs, "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 4 << 20 });
+      "--virtual-time-budget=1000", ...chromeArgs, "--dump-dom", pathToFileURL(html).href + "?host=1"], { timeout: 60_000, maxBuffer: 4 << 20 });
     expect(/<pre id="viewer-result">([^]*?)<\/pre>/.exec(stdout)?.[1]).toBe("pass");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test.skipIf(!existsSync(CHROME))("複数の埋め込みは URL・フォーカス・ページリンク・再マウントをそれぞれ分離する", async () => {
+  await inBrowser(async (mount, mountDocument) => {
+    const check = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 120));
+    const host = document.createElement("button"), a = document.getElementById("root")!, b = document.createElement("div");
+    document.body.append(b, host);
+    for (const el of [a, b]) el.style.cssText = "width:320px;height:420px";
+    a.tabIndex = -1;
+    a.className = "host";
+    host.focus();
+    history.replaceState({ host: 1 }, "", "#p2");
+    const input = { deck: { format: "kumu-scene/1", title: "文書", pageSize: { w: 600, h: 800 }, pages: [{ id: "a", nodes: [] }, { id: "b", nodes: [] }] } as never };
+    const renderer: Renderer = {
+      ready: async () => ({}), pageCount: (deck) => deck.pages.length,
+      renderPage: (_, i) => ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" data-page="${i}"><a href="#p2"><text>次へ</text></a></svg>`, notes: "", fonts: [], warnings: [] }),
+    };
+    const opts = { renderer, syncHash: false, autoFocus: false };
+    const first = mount(a, input, opts), second = mount(b, input, opts);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    check(first.page === 0 && second.page === 0 && document.activeElement === host && location.hash === "#p2", "ホストの状態を変えない");
+    history.replaceState({ host: 2 }, "", "#route");
+    const link = () => a.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    check(!link() && first.page === 1 && second.page === 0, "同じ表示のページだけを送る");
+    first.update({ deck: { format: "kumu-scene/1", pages: [] } as never });
+    check(!a.querySelector("[data-page]"), "空の入力に古いページを残さない");
+    first.destroy(); second.destroy();
+    check(a.tabIndex === -1 && a.className === "host" && !b.hasAttribute("tabindex"), "ホストの属性を戻す");
+    const left = mountDocument(a, input, { renderer }), right = mountDocument(b, input, { renderer });
+    first.destroy(); first.next();
+    await tick();
+    const nav = a.querySelector("nav")!, other = b.querySelector("nav")!;
+    check(nav.hidden && other.hidden && nav.id !== other.id && a.querySelector("[aria-controls]")?.getAttribute("aria-controls") === nav.id, "狭い枠の目次は別々に閉じている");
+    check(!link(), "文書内のリンクを処理する");
+    await tick();
+    check(a.querySelector("input")?.value === "2" && b.querySelector("input")?.value === "1", "文書内の移動は独立する");
+    check(location.hash === "#route" && history.state.host === 2 && document.activeElement === host, "文書の移動もホストに影響しない");
+    left.update({ deck: { format: "kumu-scene/1", title: "更新", pageSize: { w: 600, h: 800 }, pages: [] } as never });
+    check(!a.querySelector(".kumu-docs-paper") && a.querySelector("strong")?.textContent === "更新", "原稿を差し替える");
+    left.destroy(); right.destroy(); left.update(input);
+    check(!a.children.length && !b.children.length, "文書を閉じたあと描き直さない");
+  });
+}, 60_000);
 
 test.skipIf(!existsSync(CHROME))("デッキ更新は同じ SVG でも書体を待ち、古い準備と閉じた後の完了を反映しない", async () => {
   await inBrowser(async (mount) => {
@@ -735,3 +778,61 @@ test.skipIf(!existsSync(CHROME))("操作部品にフォーカスしたまま破�
     }
   });
 });
+
+test.skipIf(!existsSync(CHROME))("文書の更新中は前のページと目次を保ち、最新の書体が揃ったときだけ差し替える", async () => {
+  await inBrowser(async (_, mountDocument) => {
+    const root = document.getElementById("root")!, done: (() => void)[] = [];
+    const input = (title: string, count: number) => ({ deck: {
+      format: "kumu-scene/1", title, pageSize: { w: 600, h: 800 }, pages: Array.from({ length: count }, () => ({ nodes: [] })),
+    } as never });
+    const viewer = mountDocument(root, input("A", 2), { renderer: {
+      ready: () => new Promise((resolve) => done.push(() => resolve({}))),
+      pageCount: (deck) => deck.pages.length,
+      renderPage: (deck) => ({ svg: `<svg data-title="${deck.title}"></svg>`, notes: "", fonts: [], warnings: [] }),
+    } });
+    const check = async (title: string, count: number) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (root.querySelector("strong")?.textContent !== title || root.querySelectorAll("nav button").length !== count ||
+          root.querySelectorAll(`svg[data-title="${title}"]`).length !== count) throw new Error(title);
+    };
+    done[0]!(); await check("A", 2);
+    viewer.update(input("B", 3)); await check("A", 2);
+    viewer.update(input("C", 1));
+    done[1]!(); await check("A", 2);
+    done[2]!(); await check("C", 1);
+    viewer.destroy();
+  });
+}, 60_000);
+
+test.skipIf(!existsSync(CHROME))("base があっても URL 同期とページリンクは現在の文書を離れない", async () => {
+  await inBrowser(async (_, mountDocument) => {
+    const root = document.getElementById("root")!, url = location.href;
+    root.style.cssText = "width:320px;height:420px";
+    const base = document.createElement("base");
+    base.href = "https://example.invalid/app/";
+    document.head.append(base);
+    const viewer = mountDocument(root, { deck: {
+      format: "kumu-scene/1", title: "文書", pageSize: { w: 600, h: 800 }, pages: [{ nodes: [] }, { nodes: [] }],
+    } as never }, { syncHash: true, renderer: {
+      ready: async () => ({}), pageCount: (deck) => deck.pages.length,
+      renderPage: () => ({ svg: '<svg><a href="#p2"><text>次へ</text></a></svg>', notes: "", fonts: [], warnings: [] }),
+    } });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (location.href !== url + "#p1") throw new Error(location.href);
+    const link = root.querySelector("a")!;
+    for (const options of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }]) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const event = new MouseEvent(options.button ? "auxclick" : "click", { bubbles: true, cancelable: true, ...options });
+      // ブラウザーに渡る直前で確認し、テスト中に別タブを開かない。
+      let cancelled = true;
+      document.addEventListener(event.type, (e) => { cancelled = e.defaultPrevented; e.preventDefault(); }, { once: true });
+      link.dispatchEvent(event);
+      if (cancelled || link.getAttribute("href") !== url + "#p2" || location.href !== url + "#p1") throw new Error("別タブのリンク");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (location.href !== url + "#p2" || root.querySelector("input")?.value !== "2") throw new Error(location.href);
+    viewer.destroy();
+  });
+}, 60_000);

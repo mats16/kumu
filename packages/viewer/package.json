@@ -1,0 +1,18 @@
+{
+  "name": "@kumu/viewer",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/viewer.ts",
+    "./viewer.css": "./src/viewer.css",
+    "./document": "./src/document/DocumentView.tsx",
+    "./page-links": "./src/page-links.ts",
+    "./use-rendered-pages": "./src/use-rendered-pages.ts"
+  },
+  "dependencies": {
+    "@kumu/core": "workspace:*",
+    "@kumu/render": "workspace:*",
+    "@kumu/ui": "workspace:*",
+    "preact": "11.3.0"
+  }
+}

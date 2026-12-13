@@ -9,6 +9,7 @@ The npm package `@mats16/kumu` also has a frontend library. It draws the same SV
 - Show a deck compiled ahead of time (lightest)
 - Compile JSON in the browser
 - Images
+- Embed a read-only view
 - Viewer and renderer
 - Fonts and CSP
 
@@ -18,8 +19,8 @@ This reference targets the upcoming release. Use the install and CDN examples be
 
 | Import | Exports | Use when |
 |---|---|---|
-| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer` | Drawing and showing a deck that is already compiled. Does not load the compiler, so it stays small (about 45 KB gzipped) |
-| `@mats16/kumu/viewer.css` | The look of `mountViewer` and `mountCanvasViewer` | Load it with the viewer (about 3 KB gzipped). Without it the controls and panels are unstyled and the viewer does not fill its parent |
+| `@mats16/kumu/viewer` | `mountViewer`, `mountDocumentViewer`, `mountCanvasViewer`, `createRenderer` | Display prepared pages or boards in a browser or WebView without loading a compiler or connecting to Live |
+| `@mats16/kumu/viewer.css` | Styles for all three views | Load once to style controls and size each view to its container |
 | `@mats16/kumu/compile` | `compileDeck`, `defineComposer`, composer types (`Composer`, `PageChrome`, and others) | Compiling page JSON in the browser (an editor, a preview while typing). About 190 KB minified |
 | `@mats16/kumu` (Node 24 or later) | `compileDeck`, `resolveDeckFonts`, `htmlSlides`, `createRenderer`, `renderImages`, `encodeGoogleSlides`, and the rest | Compiling on a server or at build time; it reads files from disk |
 
@@ -153,6 +154,38 @@ const renderer = createRenderer({
 });
 ```
 
+## Embed a read-only view
+
+A server or native app can supply the prepared JSON directly. The browser needs only the viewer and its stylesheet. Each mount takes a dedicated, empty element with a height. It opens no Live session and has no chat, settings or source editing. The host controls how the JSON arrives and when it changes.
+
+For static hosting or an app that copies assets, take `viewer.js` and `viewer.css` from the same `node_modules/@mats16/kumu` directory. Link the stylesheet and import the JavaScript as an ES module from a URL the host allows. The module has no sibling JS files to copy. You still supply the scene, fonts and images. With a bundler, use the package imports below.
+
+```ts
+import "@mats16/kumu/viewer.css";
+import {
+  mountViewer, mountDocumentViewer, mountCanvasViewer,
+  type ViewerInput, type CanvasInput,
+} from "@mats16/kumu/viewer";
+
+export function showSlides(root: HTMLElement, input: ViewerInput) {
+  return mountViewer(root, input, { syncHash: false, autoFocus: false });
+}
+
+export function showDocument(root: HTMLElement, input: ViewerInput) {
+  return mountDocumentViewer(root, input);
+}
+
+export function showBoard(root: HTMLElement, input: CanvasInput) {
+  return mountCanvasViewer(root, input, { webFonts: false });
+}
+```
+
+- Slides normally read and update the URL fragment and focus the viewer on mount. The two options above leave both to the host. With `syncHash: false`, page links move only the viewer that contains them. This keeps multiple viewers independent and leaves a WebView's route intact.
+- Documents show a vertical stack of pages, a heading outline (or page list), zoom controls and diagnostics. `mountDocumentViewer` takes the same paginated `ViewerInput` as slides and accepts `{ renderer?, syncHash? }`. Hash synchronization defaults to false. The document input is the JSON in `#kumu-data` of a matching `kumu html doc.json` export. It contains a paginated scene. Raw Markdown and `doc.json` still need compilation.
+- Canvas takes `{ canvas, images? }`. See [Canvas](../../kumu-canvas/SKILL.md) for compilation and viewport controls.
+- Call `view.update(nextInput)` with a complete replacement and `view.destroy()` before reusing the same root. Remove any host listeners you registered yourself.
+- To keep the view offline, package the JS and CSS locally, supply images as data URLs, provide the fonts with `@font-face` and set `webFonts: false` on the slides or document input, or in Canvas options. Exported page JSON with `webFonts: false` relies on the font rules in the exported HTML. Copying the JSON alone leaves those fonts behind.
+
 ## Viewer and renderer
 
 `mountViewer(root, input, options)` builds the same viewer as `kumu html`: page controls at the bottom left, keys (← → Home End, N notes, L laser, Shift+L pen, E erase, C checks, F full screen, Esc stops the laser or pen), swipes and side taps, and `#p12` in the URL. `input` is the JSON `kumu html` embeds and `kumu live` sends: `{ deck, images?, diagnostics?, suppressed?, webFonts? }` (`deck` is the `SceneDeck`; `images` maps references to URLs; `diagnostics` and `suppressed` fill the checks panel; `webFonts: false` uses only the page's `@font-face`). Options: `renderer`, `start` (page index from 0), `onDiagnostics(page, ds)` (what drawing found: `layout/render-warning`, `layout/font-missing`, `layout/width-drift`; `page` counts from 1), `onPage(index, count)` (the shown page, counted from 0 like `start` and `viewer.page`, and the page count; called once while mounting and again only when either changes, after keys, swipes, taps, `show`, `#p12` and `update`; `count` 0 means the deck has no pages). It returns `{ show(i), next(), prev(), update(input), page, destroy() }`; `update` replaces the whole input, so pass the diagnostics again.
@@ -176,4 +209,4 @@ for (let i = 0; i < renderer.pageCount(scene); i++) {
 - The page needs no font `<link>`: the library loads the deck's fonts from Google Fonts, sending only family and weight. Pages are shown only after the fonts are ready.
 - To serve fonts yourself, write `@font-face` for them and pass `createRenderer({ webFonts: false })`, or pass a URL that answers like Google Fonts' css2 (`webFonts: "https://fonts.example.com/css2"`).
 - A font that cannot be loaded is reported to `onDiagnostics` as `layout/font-missing`, with the reason and the fix.
-- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Its look comes from `viewer.css`, a file you load, so `style-src` needs no `'unsafe-inline'`; positions and sizes that change while it runs are set through `element.style`, which CSP does not block. Its classes start with `kumu-`; to change the look, override the `kumu-viewer-*` and `kumu-canvas-*` rules after loading it. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.
+- The viewer works under a strict CSP (`script-src 'self'`): it uses no `eval` and no inline handlers. Its look comes from `viewer.css`, a file you load, so `style-src` needs no `'unsafe-inline'`; positions and sizes that change while it runs are set through `element.style`, which CSP does not block. Its classes start with `kumu-`; to change the look, override the `kumu-viewer-*`, `kumu-docs-*` and `kumu-canvas-*` rules after loading it. Allow `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in `font-src` (or serve fonts yourself as above), and the image URLs `resolveImage` and `resolveIcon` return in `img-src`.

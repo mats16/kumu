@@ -97,16 +97,18 @@ Four pages each for standard and sharp covered 10 pt badges crossing borders, wh
 
 ## Embedding in applications (webviews and CDNs)
 
-Applications use the same `createRenderer` and `mountViewer` as CLI HTML.
+The browser entry points keep compilation, drawing and interaction separate.
 
-| Entry point | Exports | Purpose |
-|---|---|---|
-| `@mats16/kumu/viewer` | `mountViewer`, `createRenderer`, `missingFonts`, `assertSceneFormat` and types `SceneDeck`, `Renderer`, `RenderedPage`, `ResolveImage`, `ResolveIcon`, `Diagnostic` | Display compiled scenes without the compiler, spec or theme. About 54 KB minified vs 190 KB for compile on 2026-12-05. |
-| `@mats16/kumu/compile` | `compileDeck` and types `CompileResult`, `CompileOptions`, `DeckInput` | Compile JSON pages in a browser |
+| Package | Responsibility |
+|---|---|
+| `@kumu/render` | Draw pages and boards independently. The page renderer can run without a DOM. Only the font code uses the UI language helper. |
+| `@kumu/ui` | Provide Preact controls, diagnostics, SVG helpers and shared styles. |
+| `@kumu/viewer` | Mount and update slides, paginated documents and Canvas. Own the DOM, listeners and viewer state for each root. |
+| `@kumu/cli` | Connect the Live screens to sessions, source edits, settings and chat. Build the standalone comparison separately. |
 
-The `scene` returned by `compileDeck` is JSON-serializable. Applications can compile with `@mats16/kumu` under Node and load only the viewer in browsers.
+The npm entry `@mats16/kumu/viewer` exposes the mounts, rendering functions and scene types. Importing it does not mount a screen. The npm build bundles `viewer.js` separately so an app can ship it without hashed sibling chunks. This duplicates some core text and scene code when a browser also loads a compiler. The npm smoke test imports an isolated copy. CLI HTML starts through `packages/viewer/src/html-entry.ts` with embedded JSON. Live also uses the document component directly to supply file navigation and settings. Only the host screen adds page-wide styles. The generated script and stylesheet in `render/src/viewer.gen.ts` let Node serialize a standalone HTML file without importing Preact.
 
-`browser.test.ts` excludes Google auth and APIs, filesystem access, image wasm (resvg, WebP), lint and font file parsing (`@kumu/core/font`) from browser bundles. The CLI runs lint directly. Node's `htmlSlides` embeds its results.
+`boundaries.test.ts` checks imports between packages. `browser.test.ts` checks the actual inputs to each browser bundle and keeps compiler code, Node APIs, Google clients, image wasm, lint, Live and chat out of the viewer. `web-gen.test.ts` compares the HTML, Live and comparison assets against fresh builds.
 
 The [frontend reference](../skills/kumu-slides/references/frontend.md) covers CSS (`@mats16/kumu/viewer.css`), SDK integration and CDN examples. The implementation maintains these boundaries.
 

@@ -5,12 +5,12 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { fetchFonts } from "../src/raster.ts";
+import { fetchFonts } from "@kumu/render/raster";
 
-const ROOT = join(import.meta.dir, "../../.."), SRC = join(import.meta.dir, "../src");
+const ROOT = join(import.meta.dir, "../../.."), SRC = join(ROOT, "packages/render/src");
 const CHROME = process.env.KUMU_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-type Lib = typeof import("../src/renderer.ts") & typeof import("../src/viewer.ts") & Pick<typeof import("../src/webfonts.ts"), "DomGlyphs">;
+type Lib = typeof import("@kumu/render/renderer") & typeof import("../src/viewer.ts") & Pick<typeof import("@kumu/render/webfonts"), "DomGlyphs">;
 
 /** ページの中で動かす。A と B は別の URL から読んだライブラリの 2 つのコピー。log はサーバーが受けた CSS の要求 */
 async function run(A: Lib, B: Lib, base: string): Promise<string> {
@@ -203,7 +203,7 @@ test.skipIf(!existsSync(CHROME))("書体をそろえる: 同時に起動した v
   const fonts = await fetchFonts(join(ROOT, "tmp/fonts"), ["Noto Sans JP", "Cascadia Mono"]);
   const file = Object.fromEntries(fonts.map((f) => [`${f.family.replace(/ /g, "")}-${f.weight}.ttf`, f.data]));
   const entry = join(mkdtempSync(join(tmpdir(), "kumu-webfonts-")), "entry.ts");
-  writeFileSync(entry, `export { createRenderer } from ${JSON.stringify(join(SRC, "renderer.ts"))};\nexport { mountViewer } from ${JSON.stringify(join(SRC, "viewer.ts"))};\nexport { DomGlyphs } from ${JSON.stringify(join(SRC, "webfonts.ts"))};\n`);
+  writeFileSync(entry, `export { createRenderer } from ${JSON.stringify(join(SRC, "renderer.ts"))};\nexport { mountViewer } from ${JSON.stringify(join(import.meta.dir, "../src/viewer.ts"))};\nexport { DomGlyphs } from ${JSON.stringify(join(SRC, "webfonts.ts"))};\n`);
   const r = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm" });
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
   const lib = await r.outputs[0]!.text();

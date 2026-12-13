@@ -1,7 +1,7 @@
 /* kumu variants の単一の比較 HTML（style に inline で入れ、CSP は sha256 にする） */
 @import "@kumu/ui/tokens.css";
 @import "@kumu/ui/ui.css";
-@import "./common.css";
+@import "./comparison.css";
 
 html, body { margin: 0; height: 100%; background: #14161a; }
 body { font: var(--kumu-font); }

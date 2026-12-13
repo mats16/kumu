@@ -24,6 +24,14 @@ test("見出しと次の本文を同居させ、段落間は max、ページ番�
   expect(nodes[1]!.rect.y - nodes[0]!.rect.y - nodes[0]!.rect.h).toBeCloseTo(30);
 });
 
+test("改ページをまたぐ見出しもアウトラインには元の階層で一度だけ載る", () => {
+  const d = new Doc("題", { theme: small() });
+  d.para("長い見出し".repeat(80), "HEADING_2");
+  const { pages } = paginateDocument(d);
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.flatMap((p) => p.nodes.flatMap((n) => n.kind === "text" && n.headingLevel ? [n.headingLevel] : []))).toEqual([2]);
+});
+
 test("表はデータを欠落させずページをまたぎ、各ページにヘッダーと 5pt のセル余白を持つ", () => {
   const d = new Doc("題", { theme: small() });
   d.table([["項目", "値"], ...Array.from({ length: 30 }, (_, i) => [`項目${i}`, `${i}`])], "比較");

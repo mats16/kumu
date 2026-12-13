@@ -5,7 +5,7 @@ import { createRef } from "preact";
 import type { PenPoint, PenStroke } from "@kumu/ui";
 import { assertSceneFormat, SCENE_FORMAT, type SceneDeck, type SceneDiagnostic, type SceneSuppressedDiagnostic } from "@kumu/core/scene";
 import { createRenderer, type RenderedPage, type Renderer } from "./renderer.ts";
-import { missingFonts } from "./webfonts.ts";
+import { measurePageText, missingFonts } from "./webfonts.ts";
 import { drawSlides, PEN_COLORS, type SlideMode, type SlideRefs } from "./viewer-ui.tsx";
 
 export { assertSceneFormat, createRenderer, missingFonts, SCENE_FORMAT };
@@ -38,8 +38,6 @@ export type Viewer = {
   update(input: ViewerInput): void;
   readonly page: number; destroy(): void;
 };
-
-const OVER_PT = 0.5; // ブラウザーが描いた行が、行に使える幅をこれより超えたら知らせる（測りの丸めは 0.05 pt 未満。docs/rendering.md）
 
 /** 払う間の隣のページや退出中のページを入れる層 */
 function layer(): HTMLDivElement {
@@ -336,20 +334,9 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
       settled = true;
       const { fonts: used, rendered } = paint();
       slide.style.visibility = "";
-      const svg = slide, text = new Map<string, string>();
-      for (const span of Array.from(svg.querySelectorAll("tspan[font-family]"))) {
-        const key = `${span.getAttribute("font-family")!.replace(/^["']|["']$/g, "")}:${span.getAttribute("font-weight") ?? "400"}`;
-        text.set(key, (text.get(key) ?? "") + span.textContent);
-      }
-      const bad = missingFonts(used, document.fonts as unknown as Iterable<FontFace>, (font, key) => document.fonts.check(font, text.get(key) || " "));
+      const { bad, diagnostics: measured } = measurePageText(slide, used, reasons, at + 1);
       mark = bad.length ? `書体がない: ${bad.join("、")}` : "";
-      const found = [...rendered, ...bad.map((f): Diagnostic => ({ rule: "layout/font-missing", layer: "layout", severity: "warn", page: at + 1, message: `書体 ${f} が使えない（代わりの書体で描いている。${reasons[f] ?? "ページの @font-face か Google Fonts に、この書体・太さがない"}）` }))];
-      let worst: [number, string] = [0, ""];
-      for (const t of Array.from(svg.querySelectorAll<SVGTextElement>("text[data-kumu-max]"))) {
-        const d = t.getComputedTextLength() - Number(t.dataset.kumuMax);
-        if (d > worst[0]) worst = [d, t.textContent ?? ""];
-      }
-      if (worst[0] > OVER_PT) found.push({ rule: "layout/width-drift", layer: "layout", severity: "warn", page: at + 1, message: `「${[...worst[1].trim()].slice(0, 20).join("")}」の行が、ブラウザーで枠から ${worst[0].toFixed(1)} pt はみ出す（切れる所のない語か、ブラウザーの字幅のずれ）` });
+      const found = [...rendered, ...measured];
       list(found);
       o.onDiagnostics?.(at + 1, found);
     });

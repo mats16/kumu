@@ -4,14 +4,14 @@ import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { codePoints } from "@kumu/core/py";
 import { Button, DiagnosticList, FeedbackStatus, Icon, IconButton, LintBadge, PromptBox, Spinner, SvgView, lintText, nodesAt } from "@kumu/ui";
-import { createRenderer, type ViewerInput } from "@kumu/render/viewer";
+import type { ViewerInput } from "@kumu/render/viewer";
 import { loadWebFonts } from "@kumu/render/webfonts";
 import type { Annotations } from "../../../live-feedback.ts";
 import type { CompareItem } from "../../../variants/evaluate.ts";
 import type { SlidesState } from "../../server/slides.ts";
 import { call, useApi } from "../api.ts";
 import { Chat, CHAT_ICON } from "../Chat.tsx";
-import { SlideViewer } from "../viewer.tsx";
+import { hashPage, SlideViewer, useRenderedPages } from "../viewer.tsx";
 import { Annotate } from "./Annotate.tsx";
 import { createPicker, unionRect, type Target } from "./hit.ts";
 import { slideZoom } from "./zoom.ts";
@@ -20,7 +20,6 @@ const PAGE_ICON = "M7 3h7l5 5v13H7zM14 3v5h5", ELEMENT_ICON = "M4 4l7 17 2.5-7.5
 const GRID_ICON = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
 const STRIP_ICON = "M3 4h18v16H3zM9 4v16M3 9h6M3 15h6", LEFT = "M15 6l-6 6 6 6", RIGHT = "M9 6l6 6-6 6";
 const EMPTY: SlidesState = { selection: null, proposal: null, building: false, buildError: "", undo: null, feedback: [] };
-const hashPage = (): number => { const m = /^#p(\d+)$/.exec(location.hash); return m ? Number(m[1]) - 1 : 0; };
 const short = (t: Target) => `${t.file.split(/[\\/]/).pop() ?? t.file}#${t.pointer}`;
 
 /** 案の書体も、ページと同じく Google Fonts から読む（案で初めて使う書体・字もそろえてから見せる） */
@@ -44,11 +43,7 @@ type SlidesInput = ViewerInput & { pageSources?: Record<string, string>[] };
 export function SlidesApp({ input, title, feedback, revision, state: live, home }: { home: ComponentChildren; input: SlidesInput; title: string; feedback: boolean; revision?: string; state: SlidesState | null }) {
   const { slidesApi: api } = useApi();
   const state = live ?? EMPTY, deck = input.deck, count = deck.pages.length, diagnostics = input.diagnostics ?? [];
-  const renderer = useMemo(() => createRenderer({ resolveImage: (u) => input.images?.[u] ?? null }), [input.images]);
-  // 行は書体の字幅で決めるので、最初は書体がそろってから描く。保存のあとは前の絵を残したまま、そろったら描き直す
-  const [ready, setReady] = useState(false), [fontsTick, setFontsTick] = useState(0);
-  useEffect(() => { let on = true; void renderer.ready(deck).catch(() => ({})).then(() => { if (on) { setReady(true); setFontsTick((t) => t + 1); } }); return () => { on = false; }; }, [renderer, deck]);
-  const rendered = useMemo(() => deck.pages.map((_, i) => renderer.renderPage(deck, i)), [renderer, deck, fontsTick]);
+  const { ready, rendered } = useRenderedPages(input);
 
   const [page, setPage] = useState(() => Math.max(0, Math.min(count - 1, hashPage())));
   const [grid, setGrid] = useState(false), [collapsed, setCollapsed] = useState(false);

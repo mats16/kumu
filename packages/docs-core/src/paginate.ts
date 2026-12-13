@@ -29,7 +29,8 @@ export function paginateDocument(doc: DocumentIR, glyphs: Glyphs = documentGlyph
   const textUnit = (b: DocBlock, rs: readonly Run[], style: Style, extra: Partial<TextParagraph> = {}, inset = 0): Unit => {
     const p: TextParagraph = { runs: styled(rs, style), align: "START", lineSpacing: style[5], ...extra };
     const layout = layoutParagraphs(glyphs, [p], width - inset * 2, false, DOC_TEXT_LAYOUT);
-    const text: TextNode<"resolved"> = { kind: "text", id: id(b.kind), rect: { x: inset, y: 0, w: width - inset * 2, h: layout.height }, insetX: 0, insetY: 0, valign: "TOP", paragraphs: [p], lines: layout.lines, textHeight: layout.height, origin: b.origin };
+    const text: TextNode<"resolved"> = { kind: "text", id: id(b.kind), rect: { x: inset, y: 0, w: width - inset * 2, h: layout.height }, insetX: 0, insetY: 0, valign: "TOP", paragraphs: [p], lines: layout.lines, textHeight: layout.height, origin: b.origin,
+      ...(b.kind === "heading" ? { headingLevel: b.level } : {}) };
     return { nodes: [text], text, height: layout.height, above: style[3], below: style[4] };
   };
   const captionStyle: Style = [SMALL_PT, false, t.sub, 6, 6, TIGHT];
@@ -129,7 +130,7 @@ export function paginateDocument(doc: DocumentIR, glyphs: Glyphs = documentGlyph
       while (line < text.lines.length) {
         const start = line, offset = text.lines[start]!.top; let height = 0;
         while (line < text.lines.length && (line === start || y + gap(start ? 0 : u.above) + height + text.lines[line]!.height + pad <= bottom + 0.01)) height += text.lines[line++]!.height;
-        const part: TextNode<"resolved"> = { ...text, id: text.id + `_l${start}`, rect: { ...text.rect, h: height }, textHeight: height, lines: text.lines.slice(start, line).map((l) => ({ ...l, top: l.top - offset, base: l.base - offset })) };
+        const part: TextNode<"resolved"> = { ...text, headingLevel: start ? undefined : text.headingLevel, id: text.id + `_l${start}`, rect: { ...text.rect, h: height }, textHeight: height, lines: text.lines.slice(start, line).map((l) => ({ ...l, top: l.top - offset, base: l.base - offset })) };
         put(u.decorate ? u.decorate(part) : [part], height + pad, start ? 0 : u.above, line === text.lines.length ? u.below : 0);
         if (line < text.lines.length) nextPage();
       }

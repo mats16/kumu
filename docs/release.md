@@ -2,6 +2,7 @@
 
 ## Next release notes
 
+- **Breaking (live).** The standalone executable, wheel and npm package include the Claude Agent SDK JavaScript. This fixes missing SDK imports in standalone builds. Model selection and chat require Claude Code 2.1.317 or later on `PATH` for [blocking SDK hooks](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md#21317). On Windows, Live can launch the native executable behind npm’s `claude.cmd` and `claude.ps1` launchers.
 - **Breaking (local search).** `kumu search --kind refs` replaces `kumu refs-search`. The default search includes Slides, Canvas, Docs and ledgers. The Live picker searches recursively. Its root settings change from `--live-root` and `KUMU_LIVE_ROOT` to `--root-dir` and `KUMU_ROOT_DIR`. Both use a shared SQLite index outside the cache. `kumu index` supports scripted updates. The optional `kumu dict download` command installs IPADIC for Japanese base-form matching. See [local search](../skills/kumu-refs/references/format.md#search).
 
 - CLI help and developer documentation are in English. `kumu live` supports English and Japanese. The `ui` section of `$KUMU_HOME/config.json` stores `language`, `model` and `reasoning_effort` across ports and browsers. Without a language setting, live follows the browser's preferred language, falling back to English. This leaves document language, page hashes and Drive markers unchanged.
@@ -114,7 +115,7 @@ Use `mats16/kumu` for links, npm repository metadata and Trusted Publisher regis
 
 | File | Contents |
 |---|---|
-| `kumu-darwin-arm64`, `kumu-linux-x64`, `kumu-linux-arm64` | Standalone `bun build --compile` executables, about 94 MB on darwin-arm64, requiring neither Node nor Bun |
+| `kumu-darwin-arm64`, `kumu-linux-x64`, `kumu-linux-arm64` | Standalone `bun build --compile` executables, about 100 MiB on darwin-arm64, requiring neither Node nor Bun |
 | `kumu-<version>-py3-none-<tag>.whl` (three) | One platform binary per wheel. PEP 440 maps `0.1.0-rc.1` to `0.1.0rc1`. With `PYPI_PUBLISH` enabled, prereleases go to TestPyPI and stable releases to PyPI. |
 | `mats16-kumu-<version>.tgz` | npm tarball from `npm pack` on `dist/npm` |
 | `slides-v1.schema.json` | JSON Schema from `kumu schema` |
@@ -123,7 +124,7 @@ Use `mats16/kumu` for links, npm repository metadata and Trusted Publisher regis
 | `THIRD_PARTY_LICENSES.md` | Dependency and Bun notices, target SPDX expressions and LGPL rebuild instructions. Wheels include this file. npm excludes Bun. See [licenses](licenses.md). |
 | `bun-runtime-<target>.txt` | Embedded Bun `--revision` and SHA-256 |
 
-npm declares the Claude Agent SDK in `optionalDependencies`. SDK and platform executables load on model lookup or chat submission and are excluded from bundles. JavaScript includes private `@kumu/core`, pptxgenjs, resvg, jSquash, BudouX and built-in themes. Wasm and a blank pptx ship alongside it. `THIRD_PARTY_LICENSES.md` covers bundled dependencies. Entry points include `@mats16/kumu` (Node), `/compile`, `/viewer`, `/canvas` and CLI `kumu`, with type declarations. `tools/build_npm.ts` copies version, description and repository from `packages/cli/package.json` and uses the scoped npm name.
+The CLI bundles the Claude Agent SDK JavaScript and loads it on model lookup or chat submission. The platform-specific Claude Code executables are excluded from all distributions. JavaScript includes private `@kumu/core`, pptxgenjs, resvg, jSquash, BudouX and built-in themes. Wasm and a blank pptx ship alongside it. `THIRD_PARTY_LICENSES.md` covers bundled dependencies. Entry points include `@mats16/kumu` (Node), `/compile`, `/viewer`, `/canvas` and CLI `kumu`, with type declarations. `tools/build_npm.ts` copies version, description and repository from `packages/cli/package.json` and uses the scoped npm name.
 
 Add Windows builds when there is demand.
 
@@ -140,9 +141,11 @@ sh tools/check_wheel.sh dist/kumu-*.whl && uvx --no-index --from dist/kumu-*.whl
 uvx twine check --strict dist/kumu-*.whl  # Fetching twine needs network access.
 ```
 
-Package smoke tests support offline npm installation without the Claude Agent SDK. They isolate `KUMU_HOME` under the repository's `tmp/kumu-home`, use `cache/fonts` and fetch missing fonts from Google Fonts.
+Package smoke tests install the npm tarball offline without fetching additional dependencies. They isolate `KUMU_HOME` under the repository's `tmp/kumu-home`, use `cache/fonts` and fetch missing fonts from Google Fonts.
 
 ## Release procedure
+
+Before tagging, record the [Claude Agent SDK redistribution basis](licenses.md#claude-agent-sdk) and set `APPROVED_CLAUDE_AGENT_SDK` in `release.yml` to the exact SDK version it covers. An empty or mismatched version fails the tag build before Actions uploads any release artifacts.
 
 1. Merge the `packages/cli/package.json` version bump into main. For Bun, `@resvg/resvg-wasm` or `@jsquash/webp` upgrades, first update pins and run `bun tools/gen_notices.ts`. When `tools/licenses/sources.json` changes its `release`, run the Sources workflow on main to archive [corresponding sources](licenses.md).
 2. Push `v<version>`. `.github/workflows/release.yml` checks matching versions, tests, types and the npm tarball using Bun 1.4.5. Three platform runners build and run binaries, package wheels, validate tags, run `twine check --strict` and test pip and uvx. Linux also runs in a manylinux container at the tag's minimum version.
@@ -150,7 +153,7 @@ Package smoke tests support offline npm installation without the Claude Agent SD
 4. On publication `.github/workflows/publish.yml` checks tarball version and checksum before `npm publish`. Hyphenated versions use dist-tag `next`.
 5. The independent `pypi` job checks exactly three wheels with `tools/check_release_wheels.py`. Filenames, WHEEL tags, METADATA versions and unique SHA256SUMS entries must match the release and PEP 440 version (`v1.0.0-rc.1` → `1.0.0rc1`). The GitHub prerelease flag must agree with the hyphen. Trusted Publishing sends prereleases to TestPyPI and stable versions to PyPI. `pypi-install` installs from the index using uvx and a clean pip venv on all three platforms and checks `--version`.
 
-Pull requests and main pushes run release checks and binary builds without creating a release.
+Pull requests and pushes to main build and test all packages on the runners. Only `v*` tag builds can upload the npm and platform artifacts. Rerunning an older workflow uses its original upload rules, so start a new run from the updated revision.
 
 ### First npm publication
 

@@ -4,6 +4,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spdxAnd, writeLicenses } from "./licenses.ts";
 
+test("SDK を含む成果物は再配布を確認した版のタグビルドだけでアップロードする", () => {
+  type Step = { id?: string; uses?: string; if?: string; run: string; env: Record<string, string> };
+  const { jobs } = Bun.YAML.parse(readFileSync(join(import.meta.dir, "../.github/workflows/release.yml"), "utf8")) as {
+    jobs: Record<string, { steps: Step[] }>;
+  };
+  const uploads = Object.values(jobs).flatMap(({ steps }) => steps.flatMap((s, i) =>
+    s.uses?.startsWith("actions/upload-artifact@") ? [{ gate: steps[i - 1]!, condition: s.if }] : []));
+  expect(uploads.map((s) => s.condition)).toEqual(["matrix.artifact && steps.redistribution.outcome == 'success'", "steps.redistribution.outcome == 'success'"]);
+  const gate = uploads[0]!.gate;
+  expect(uploads[1]!.gate).toEqual(gate);
+  expect(gate.id).toBe("redistribution");
+  expect(gate.if).toBe("startsWith(github.ref, 'refs/tags/v')");
+  const root = join(import.meta.dir, "..");
+  const version = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")).dependencies["@anthropic-ai/claude-agent-sdk"];
+  expect(["", version]).toContain(gate.env.APPROVED_CLAUDE_AGENT_SDK);
+  for (const approved of ["", "0.0.0", version]) {
+    const result = Bun.spawnSync(["bash", "-e", "-c", gate.run], {
+      cwd: root, env: { ...process.env, APPROVED_CLAUDE_AGENT_SDK: approved }, stdout: "pipe", stderr: "pipe",
+    });
+    expect(result.exitCode).toBe(approved === version ? 0 : 1);
+  }
+});
+
 test("組み込みコードの補いがない版は、npm 自体に LICENSE があっても止める", () => {
   const d = mkdtempSync(join(tmpdir(), "kumu-missing-notices-"));
   try {
@@ -50,6 +73,10 @@ test("npm の式に Bun は入らず、バイナリの式は target ごとに Bu
   // 式は表示の先頭に書き、補いのファイルの式の行は本文に残さない
   const text = readFileSync(join(d, "bin.md"), "utf8");
   for (const author of ["Devon Govett", "Stephen Gregoratto", "shulaoda", "Evan Wallace", "James Long", "Jacob Sandlund"]) expect(text).toContain(author);
+  expect(text).toMatch(/^## @anthropic-ai\/claude-agent-sdk@.*Apache-2\.0/m);
+  const sdk = text.split("## Components embedded in the Claude Agent SDK")[1]?.split("\n## ")[0];
+  for (const notice of ["Colin McDonnell", "2024 Anthropic, PBC", "Evgeny Poberezkin", "Stefan Terdell", "The Fastify team",
+    "@opentelemetry/api 1.9.0", "Copyright The OpenTelemetry Authors"]) expect(sdk).toContain(notice);
   expect(text).toContain("GCC RUNTIME LIBRARY EXCEPTION");
   expect(text).toContain("Version 3.1, 31 March 2009");
   expect(text).toContain(readFileSync(join(import.meta.dir, "licenses/gcc-13.1.0-ubuntu.txt"), "utf8").trim());

@@ -1,0 +1,16 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Store registers and lookups",
+ "lead": "Each register checks its store’s price list and the stock ledger at head office.",
+ "body": [
+   {"type": "frame", "h": 4.15, "items": [
+      {"type": "box", "x": 0, "y": 0, "w": 5.9, "h": 2.12, "backgroundColor": "PANEL"},
+      {"type": "text", "text": "East store", "x": 0.3, "y": 0.25, "w": 5.3, "fontSize": 20, "bold": true},
+      {"type": "tag", "text": "Register", "x": 0.3, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
+      {"type": "tag", "text": "Price list", "x": 3.1, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
+      {"type": "box", "x": 6.23, "y": 0, "w": 5.9, "h": 2.12, "backgroundColor": "PANEL"},
+      {"type": "text", "text": "West store", "x": 6.53, "y": 0.25, "w": 5.3, "fontSize": 20, "bold": true},
+      {"type": "tag", "text": "Register", "x": 6.53, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
+      {"type": "tag", "text": "Price list", "x": 9.33, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
+      {"type": "box", "x": 0, "y": 2.65, "w": 12.13, "h": 1.5, "backgroundColor": "PANEL"},
+      {"type": "text", "text": "Head office", "x": 0.3, "y": 3.16, "w": 3, "fontSize": 20, "bold": true},
+      {"type": "tag", "text": "Stock ledger shared by both stores", "x": 3.1, "y": 2.93, "w": 8.73, "h": 0.94, "fontSize": 20, "backgroundColor": "CARD"}]}]}

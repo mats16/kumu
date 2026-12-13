@@ -1,0 +1,19 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "工場の検査基準と検査結果",
+ "lead": "検査基準は品番ごとに定め、結果は製品の製造番号ごとに記録する",
+ "body": [
+   {"type": "frame", "h": 3.54, "items": [
+      {"type": "text", "text": "品質管理部", "x": 0, "y": 0, "w": 3.05, "fontSize": 20, "align": "center", "bold": true},
+      {"type": "text", "text": "工場サーバー", "x": 4.54, "y": 0, "w": 3.05, "fontSize": 20, "align": "center", "bold": true},
+      {"type": "text", "text": "検査端末", "x": 9.08, "y": 0, "w": 3.05, "fontSize": 20, "align": "center", "bold": true},
+      {"type": "text", "id": "publish", "text": "**基準を改訂**<br>版番号を付けて発行", "x": 0, "y": 0.78, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "INVERSE"},
+      {"type": "text", "id": "standards", "text": "**基準を保存**<br>品番別に最新版を保持", "x": 4.54, "y": 0.78, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "read", "text": "**基準を参照**<br>対象の品番で検索", "x": 9.08, "y": 0.78, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "review", "text": "**結果を分析**<br>不合格の傾向を確認", "x": 0, "y": 2.37, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "results", "text": "**結果を集約**<br>全端末の記録を保存", "x": 4.54, "y": 2.37, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "PANEL"},
+      {"type": "text", "id": "record", "text": "**結果を入力**<br>合否と基準の版を記録", "x": 9.08, "y": 2.37, "w": 3.05, "h": 1.17, "fontSize": 14, "align": "center", "backgroundColor": "INVERSE"},
+      {"type": "arrow", "from": "publish", "to": "standards", "label": "改訂時", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "standards", "to": "read", "label": "始業時", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "record", "to": "results", "label": "検査ごと", "color": "INVERSE", "lineWidth": 2},
+      {"type": "arrow", "from": "results", "to": "review", "label": "終業時", "color": "INVERSE", "lineWidth": 2}]},
+   {"type": "text", "text": "**端末がオフラインの間**　検査結果を端末内に保留し、再接続時に工場サーバーへ送る", "fontSize": 14, "backgroundColor": "ACCENT_SOFT", "align": "center"}]}

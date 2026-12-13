@@ -1,0 +1,17 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "修理の受付情報を共有する範囲",
+ "lead": "受付番号は全部門で共通。以下の情報は、それぞれ線で結んだ二つの部門だけが参照できる。",
+ "body": [
+   {"type": "frame", "h": 4.74, "items": [
+      {"type": "tag", "id": "phone", "text": "電話窓口", "x": 4.465, "y": 0.04, "w": 3.2, "h": 0.8, "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "tag", "id": "counter", "text": "店頭窓口", "x": 0.065, "y": 3.84, "w": 3.2, "h": 0.8, "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "tag", "id": "shop", "text": "修理工場", "x": 8.865, "y": 3.84, "w": 3.2, "h": 0.8, "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "text", "id": "contact", "text": "**連絡先**<br>電話番号・希望時間帯", "x": 2.185, "y": 1.84, "w": 3.36, "h": 1, "fontSize": 14, "backgroundColor": "PANEL", "align": "center"},
+      {"type": "text", "id": "quote", "text": "**見積もり**<br>金額・回答期限", "x": 6.585, "y": 1.84, "w": 3.36, "h": 1, "fontSize": 14, "backgroundColor": "PANEL", "align": "center"},
+      {"type": "text", "id": "item", "text": "**預かり品**<br>外観の傷・付属品", "x": 4.385, "y": 3.74, "w": 3.36, "h": 1, "fontSize": 14, "backgroundColor": "PANEL", "align": "center"},
+      {"type": "arrow", "from": [5.6, 0.84], "to": [4.44, 1.84], "arrowhead": false, "color": "INVERSE", "lineWidth": 1.5},
+      {"type": "arrow", "from": [3.29, 2.84], "to": [2.13, 3.84], "arrowhead": false, "color": "INVERSE", "lineWidth": 1.5},
+      {"type": "arrow", "from": [6.53, 0.84], "to": [7.69, 1.84], "arrowhead": false, "color": "INVERSE", "lineWidth": 1.5},
+      {"type": "arrow", "from": [8.84, 2.84], "to": [10, 3.84], "arrowhead": false, "color": "INVERSE", "lineWidth": 1.5},
+      {"type": "arrow", "from": "counter", "to": "item", "arrowhead": false, "color": "INVERSE", "lineWidth": 1.5},
+      {"type": "arrow", "from": "item", "to": "shop", "arrowhead": false, "color": "INVERSE", "lineWidth": 1.5}]}]}

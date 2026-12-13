@@ -373,10 +373,10 @@ test("同じポートで Canvas とスライドを作成し、文書を開いて
     await stream.next("session", (s) => s.title === validCanvas.name);
     await stream.close();
     const second = candidates.find((c) => c.file === "canvas-2.json")!;
-    const permissions = (await fetch(url + "api/canvas/permissions/test", { signal: AbortSignal.timeout(5000) })).body!.getReader();
-    expect((await permissions.read()).done).toBe(false);
+    const chat = (await fetch(url + "api/canvas/chat/test/events", { signal: AbortSignal.timeout(5000) })).body!.getReader();
+    expect((await chat.read()).done).toBe(false);
     expect(await (await pick(url, second.id)).json()).toEqual({ path: "/canvas" });
-    expect((await permissions.read()).done).toBe(true);
+    expect((await chat.read()).done).toBe(true);
     const reopened = await firstSession(url + "canvas");
     expect(reopened.file).toEndWith("canvas-2.json");
     expect(reopened.input.revision).not.toBe(original.input.revision);

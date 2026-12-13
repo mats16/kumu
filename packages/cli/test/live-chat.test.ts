@@ -129,6 +129,43 @@ async function start(dir: string, args: string[]) {
         sessions.set(session_id, count + 1);
         return { type:"result", subtype:"success", session_id, result };
       };
+      if (text === "再試行") {
+        const tool = id => ({ type: "tool_use", id, name: id, input: {} });
+        const failed = id => ({ type: "tool_result", tool_use_id: id, is_error: true });
+        const note = { type: "text", text: "撤回" };
+        yield { type: "assistant", uuid: "first", message: {content: [note, tool("Read")]} };
+        yield { type: "assistant", uuid: "second", supersedes: ["first"], message: {content: [note, tool("Edit")]} };
+        yield { type: "system", subtype: "model_refusal_fallback", retracted_message_uuids: ["first", "second"] };
+        yield { type: "tool_progress", tool_use_id: "Read", tool_name: "Read" };
+        yield { type: "assistant", uuid: "third", message: {content: [tool("Write"), tool("Bash"), tool("Glob")]} };
+        yield { type: "user", uuid: "old", message: {content: [failed("Glob")]} };
+        yield { type: "assistant", supersedes: ["old"], message: {content: []} };
+        yield { type: "user", message: {content: [failed("Write"), failed("Bash")]} };
+        yield { type: "system", subtype: "permission_denied", tool_use_id: "Write" };
+        yield {...result("完了"), permission_denials: [{tool_use_id:"Bash"}]};
+        return;
+      }
+      if (text === "進捗確認") {
+        const assistant = (...content) => ({ type: "assistant", message: { content } });
+        const tool = (id, name) => ({ type: "tool_use", id, name, input: { file_path: "非公開の引数" } });
+        const done = (tool_use_id, is_error = false) => ({ type: "tool_result", tool_use_id, is_error, content: "非公開の結果" });
+        yield assistant({ type: "thinking", thinking: "非公開の思考" }, { type: "text", text: "資料を確認します。" });
+        yield { ...assistant({ type: "text", text: "非公開の内部報告" }), parent_tool_use_id: "agent" };
+        yield assistant(tool("skill", "Skill"));
+        yield { type: "user", message: { content: [done("skill")] } };
+        yield assistant(tool("a", "Read"), tool("b", "Read"));
+        yield { type: "tool_progress", tool_use_id: "a", tool_name: "Read" };
+        yield { type: "user", message: { content: [done("b"), done("a")] } };
+        yield { type: "tool_progress", tool_use_id: "c", tool_name: "Bash" };
+        yield assistant(tool("d", "mcp__資料__検索"));
+        await options.canUseTool("mcp__資料__検索", {query:"公開日"}, {signal:options.abortController.signal, toolUseID:"d"});
+        yield { type: "user", message: { content: [done("c", true), done("d", true)] } };
+        yield assistant(tool("write", "Write"));
+        yield { type: "user", message: { content: [done("write")] } };
+        yield assistant({ type: "text", text: "確認終了" });
+        yield result("確認終了");
+        return;
+      }
       if (text === "調べて") {
         const ask = (name, query, signal = options.abortController.signal) => options.canUseTool(name, {query}, {signal});
         const cancel = new AbortController();
@@ -407,6 +444,38 @@ test("Canvas は選択を Claude に渡し、質問では書き込まず、失�
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
+test("実行中のチャットだけに進捗と承認を送り、再接続と完了時もツールを重複させない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-events-"));
+  writeFileSync(join(dir, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [] }));
+  const srv = await start(dir, ["canvas.json"]);
+  try {
+    const { input } = await firstSession(srv.url);
+    const events = (id: string) => liveEvents(srv.url + "/chat/" + id);
+    const stream = await events("current");
+    const reply = post(srv.url, { prompt: "進捗確認", revision: input.revision, requestId: "current" });
+    const status = await stream.next("message", s => s.permission);
+    await stream.close();
+    const initial = [{ text: "資料を確認します。" }, { tool: "Skill", status: "done" }, { tool: "Read", status: "done" }, { tool: "Read", status: "done" }];
+    expect(status.steps).toEqual([...initial, { tool: "Bash", status: "pending" }, { tool: "mcp__資料__検索", status: "pending" }]);
+    const snapshot = async (key: string) => {
+      const eventsForKey = await events(key);
+      try { return await eventsForKey.next("message"); }
+      finally { await eventsForKey.close(); }
+    };
+    expect(await snapshot("other")).toEqual({ steps: [] });
+    expect(await snapshot("current")).toEqual(status);
+    expect((await post(srv.url, { id: status.permission.id, allow: false }, "permission")).ok).toBe(true);
+    const result = await (await reply).json();
+    expect(result.steps).toEqual([...initial, { tool: "Bash", status: "failed" }, { tool: "mcp__資料__検索", status: "denied" }, { tool: "Write", status: "done" }]);
+    expect(result.reply).toBe("確認終了");
+    expect(await snapshot("current")).toEqual({ steps: [] });
+    const retry = await post(srv.url, { prompt: "再試行", revision: input.revision });
+    expect((await retry.json()).steps).toEqual([
+      { tool: "Write", status: "denied" }, { tool: "Bash", status: "denied" }, { tool: "Glob", status: "pending" },
+    ]);
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
 async function alertTexts(chrome: Awaited<ReturnType<typeof openChrome>>) {
   const { result } = await chrome.send("Accessibility.getFullAXTree") as {
     result: { nodes: { ignored: boolean; role: { value: string }; name: { value: string }; nodeId: string; childIds: string[] }[] };
@@ -414,6 +483,44 @@ async function alertTexts(chrome: Awaited<ReturnType<typeof openChrome>>) {
   const alerts = result.nodes.filter(n => !n.ignored && n.role.value === "alert");
   return alerts.map(n => result.nodes.filter(child => n.childIds.includes(child.nodeId)).map(child => child.name.value).join(""));
 }
+
+test.skipIf(!existsSync(CHROME))("スライドのチャットは途中報告とツールを表示し、回答後は所要時間の下に折りたたむ", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-progress-"));
+  writeFileSync(join(dir, "slides.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "表紙" }));
+  const srv = await start(dir, ["slides.json"]), chrome = await openChrome(join(dir, "profile"));
+  try {
+    await chrome.open(srv.url);
+    await chrome.until('!!document.querySelector(".live-chat-toggle")', "スライドが開かない");
+    await chrome.click(".live-chat-toggle");
+    expect(await chrome.evaluate<string>('document.querySelector(".live-chat-heading").innerText')).toBe("チャット");
+    await chrome.click(".live-chat textarea");
+    await chrome.send("Input.insertText", { text: "進捗確認" });
+    await chrome.key("Enter");
+    await chrome.until('!!document.querySelector(".live-permission")', "承認待ちにならない");
+    const log = () => chrome.evaluate<string>('document.querySelector("[role=log]").innerText');
+    const pending = await log();
+    expect(pending).toContain("資料を確認します。");
+    expect(pending).toContain("ファイルの読み込み × 2");
+    expect(pending).toContain("コマンドの実行");
+    expect(await chrome.evaluate<number>('document.querySelectorAll(".live-tool .kumu-ring").length')).toBe(2);
+    expect(pending).not.toContain("非公開");
+    expect(pending).not.toContain("確認終了");
+    await chrome.click(".live-permission button");
+    await chrome.until('!!document.querySelector(".live-work summary")', "作業履歴が残らない");
+    const folded = await log();
+    expect(folded).toContain("作業時間");
+    expect(folded).toContain("確認終了");
+    expect(folded).not.toContain("資料を確認します。");
+    await chrome.click(".live-work summary");
+    const expanded = await log();
+    expect(expanded).toContain("コマンドの実行 · 失敗");
+    expect(expanded).toContain("資料 / 検索 · 拒否");
+    expect(await chrome.evaluate<number>(`new Set(["Skill", "Read", "Bash", "Write"].map(tool =>
+      document.querySelector('.live-tool[title="' + tool + '"] path').getAttribute("d"))).size`)).toBe(4);
+    expect(expanded.match(/確認終了/g)).toHaveLength(1);
+    expect(expanded).not.toContain("公開日");
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test.skipIf(!existsSync(CHROME))("チャットで MCP・Bash・Write の引数を確認し、呼び出しごとに許可・拒否できる", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-mcp-")), srv = await start(dir, []);
@@ -973,18 +1080,18 @@ test.skipIf(!existsSync(CHROME))("一覧・サイドバー・チャットを切�
     await chrome.click('[aria-label="一覧ビュー"]');
     expect(await chrome.evaluate<boolean>('!document.querySelector(".live-chip")')).toBe(true);
     await chrome.until('!document.querySelector(".live-chat textarea").readOnly', "前の返答が終わらない");
-    const heading = () => chrome.evaluate<string | null>('document.querySelector(".live-chat-heading small")?.textContent ?? null');
-    expect(await heading()).toBe("選択中 3 / 3");
+    const heading = () => chrome.evaluate<string>('document.querySelector(".live-chat-heading").innerText');
+    expect(await heading()).toBe("チャット");
     const deck = join(dir, "deck.json"), saved = readFileSync(deck);
     writeFileSync(deck, "{");
     await chrome.until('!!document.querySelector(".live-repair")', "一覧に修復欄が出ない");
-    expect(await heading()).toBeNull();
+    expect(await heading()).toBe("チャット");
     await chrome.click(".live-chat-heading button");
     await chrome.until('!!document.querySelector(".live-chat[hidden]")', "修復中にチャットを閉じられない");
     await chrome.click(".live-chat-toggle");
     writeFileSync(deck, saved);
     await chrome.until('!document.querySelector(".live-repair")', "一覧が復旧しない");
-    expect(await heading()).toBe("選択中 3 / 3");
+    expect(await heading()).toBe("チャット");
     await send("別ページ");
     await chrome.until('document.querySelectorAll(".live-thumb")[1].textContent.includes("別ページ")', "別ページの変更が一覧に出ない");
     expect(await chrome.evaluate<string>("location.hash")).toBe("#p3");

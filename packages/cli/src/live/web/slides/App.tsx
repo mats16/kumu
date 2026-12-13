@@ -403,7 +403,6 @@ export function SlidesApp({ input, title, feedback, error, revision, state: live
       </aside>}
       {!feedback && <Chat buildError={error} visible={panel === "chat"} label={context ? tr("the selected element", "選択した要素") : tr("Slides", "スライド")}
         context={contextName && `P${page + 1} · ${contextName}`}
-        heading={`${grid ? tr("Selected", "選択中") : tr("Viewing", "表示中")} ${page + 1} / ${count}`}
         action={<IconButton d={CLOSE_ICON} label={tr("Close (Esc)", "閉じる (Esc)")} onClick={() => setPanel(null)} />}
         target={{ page: page + 1, revision, ...(chatVariant ? { proposalId: shownProposal?.id, variantId: chatVariant.id }
           : context && { element: { file: context.file, pointer: context.pointer } }) }}>

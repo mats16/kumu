@@ -79,19 +79,14 @@ test("プレビューは同じ URL の寸法と画素を一度の取得でそろ
   } finally { server.stop(true); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("serve は欠落画像の追加・削除・再配置から復帰し、本文保存でも Viewer を更新する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-serve-")), file = join(dir, "doc.json"), body = join(dir, "body.md"), image = join(dir, "later.gif");
+test("文書の live は欠落画像の追加・削除・再配置から復帰し、本文保存でも Viewer を更新する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-live-")), file = join(dir, "doc.json"), body = join(dir, "body.md"), image = join(dir, "later.gif");
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
   writeFileSync(body, "更新前の本文。\n\n![図](later.gif)\n");
-  const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/cli.ts"), "serve", file, "--port", "0", "--no-open"], { env: process.env, stdout: "pipe", stderr: "pipe" });
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const server = await startLive(["live", file, "--port", "0", "--no-open"]);
   try {
-    const reader = child.stderr.getReader(); let stderr = "";
-    const url = await Promise.race([
-      (async () => { for (;;) { const r = await reader.read(); if (r.done) throw new Error(stderr); stderr += new TextDecoder().decode(r.value); const m = /http:\/\/127\.0\.0\.1:\d+\/docs/.exec(stderr); if (m) return m[0]; } })(),
-      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("serve 起動待ち: " + stderr)), 15_000); }),
-    ]);
-    clearTimeout(timer);
+    const { url } = server;
+    expect(await server.waitLines(1)).toEqual([{ url }]);
     // 200 は組めて content を描くこと、500 は組めずに content を含む理由を出すこと（直前に組めた表示は残る）
     const events = await liveEvents(url);
     const waitFor = (status: number, content: string) => events.next("session", (s) => (status === 200 ? !s.error && JSON.stringify(s.input).includes(content) : s.error.includes(content)));
@@ -107,7 +102,7 @@ test("serve は欠落画像の追加・削除・再配置から復帰し、本�
     writeFileSync(body, "更新後の本文。\n");
     await waitFor(200, "更新後の本文。");
     await events.close();
-  } finally { clearTimeout(timer); child.kill(); await child.exited; rmSync(dir, { recursive: true, force: true }); }
+  } finally { await server.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 
 test("live の言語設定を分けても書体はテスト共通のキャッシュを使う", () => {

@@ -4,14 +4,13 @@ import { nearKey } from "@kumu/core/schema";
 import { parseArgs, type Args } from "./args.ts";
 
 const COMPILE = ["--copyright", "--theme-file", "--default-theme", "--assets", "--logo", "--lang"];
-const PREVIEW = ["--port", "--no-open", ...COMPILE];
 export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
   init: ["--out", ...COMPILE],
   lint: ["--document", "--template", "--brief", "--external", "--no-suppress", ...COMPILE],
   "refs-dump": COMPILE,
   render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
-  html: ["--out", ...COMPILE], live: PREVIEW, serve: PREVIEW,
+  html: ["--out", ...COMPILE], live: ["--port", "--no-open", ...COMPILE],
   new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
 export const USAGE = `usage: kumu-docs <command> [arguments]
@@ -31,8 +30,6 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
     live <doc.json> [--port 8080] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
       Browse the outline and see changes on save. The language selector saves ui.language in $KUMU_HOME/config.json.
-    serve <doc.json> [--port 8080] [--no-open] Open the same read-only preview as live.
-      Switch between English and Japanese. The preview saves ui.language in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]
       Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.
@@ -68,7 +65,7 @@ export function parseDocArgs(argv: string[]): Args {
   const cmd = a.pos[0] ?? "";
   if (cmd && !Object.hasOwn(DOCS_COMMANDS, cmd)) {
     if (cmd === "build") throw new KumuError("kumu-docs build は kumu-docs apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
-    const near = nearKey(cmd, Object.keys(DOCS_COMMANDS));
+    const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(DOCS_COMMANDS));
     throw new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}`);
   }
   for (const key of [...a.flags.keys(), ...a.bools]) {

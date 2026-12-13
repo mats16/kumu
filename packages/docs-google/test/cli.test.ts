@@ -51,10 +51,19 @@ test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数
     expect(renderHelp).toMatch(/--assets .*Repeat .*KUMU_ASSETS .*macOS\/Linux.*Windows/);
     expect(renderHelp).toMatch(/--theme-file .*Repeat .*KUMU_DOCS_THEME_FILE .*macOS\/Linux.*Windows/);
     expect((await quiet(() => main(["lint", "--help"])))[1]).toContain("sources in the refs ledger unless marked public: true");
-    expect((await quiet(() => kumu(["serve", "--help"])))[1]).toContain("ui.language");
-    expect((await quiet(() => main(["live", "--help"])))[1]).toContain("read-only, scrolling preview at /docs");
+    const [, liveHelp] = await quiet(() => main(["live", "--help"]));
+    expect(liveHelp).toContain("read-only, scrolling preview at /docs");
+    expect(liveHelp).toContain("ui.language");
     expect((await quiet(() => kumu(["help", "init"])))[1]).toContain("init <template-doc.json>");
   } finally { if (old === undefined) delete process.env.KUMU_COMPOSER; else process.env.KUMU_COMPOSER = old; }
+});
+
+test("文書の旧 serve は両方の CLI で live を案内して拒否する", async () => {
+  const file = join(work(), "doc.json");
+  writeDocument(file, { name: "題" }, "本文");
+  expect(USAGE).not.toContain("serve <doc.json>");
+  await expect(kumu(["serve", file])).rejects.toThrow("live");
+  await expect(main(["serve", file])).rejects.toThrow("live");
 });
 
 test("JSON を文書へ振り分け、旧 Markdown と Google API JSON を案内付きで拒否する", async () => {

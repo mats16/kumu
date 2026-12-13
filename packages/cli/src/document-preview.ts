@@ -36,7 +36,7 @@ export async function documentPreview(doc: DocumentIR, options: { fontsDir?: str
   return {
     scene, fonts, resolveImage,
     html: () => toHtml(scene, { fonts, resolveImage, diagnostics: scene.diagnostics, suppressed: sceneSuppressed }),
-    // kumu-docs serve は書体を埋め込まず、画面が Google Fonts から読む（保存のたびに WOFF2 を作らない）
+    // kumu-docs live は書体を埋め込まず、画面が Google Fonts から読む（保存のたびに WOFF2 を作らない）
     input: () => viewerInput(scene, { resolveImage, diagnostics: scene.diagnostics, suppressed: sceneSuppressed, webFonts: true }),
   };
 }

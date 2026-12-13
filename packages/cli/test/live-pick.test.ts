@@ -450,6 +450,9 @@ test("live だけが --root-dir で指定した起点を親から作る", async 
   for (const args of [["search", "A"], ["index"]]) {
     await expect(main([...args, "--root-dir", root])).rejects.toThrow("フォルダではない");
   }
+  expect(() => execFileSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), "live", "--no-open", "--port", "0"], {
+    cwd, env: { ...process.env, KUMU_ROOT_DIR: root }, stdio: "pipe", timeout: 5000,
+  })).toThrow("フォルダではない");
   expect(existsSync(root)).toBe(false);
   await expect(main(["live", "--root-dir", join(cwd, "file.json")])).rejects.toThrow("フォルダではない");
   const { url, stop } = await start(["live", "--no-open", "--port", "0", "--root-dir", "new/work"], { cwd });

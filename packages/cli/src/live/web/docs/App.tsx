@@ -138,7 +138,7 @@ export function DocsApp({ input, title, home }: { input: ViewerInput; title: str
       <header class="live-top">
         <div class="docs-name">
           {home}<span class="live-brand">kumu</span>
-          <Icon class="docs-mark" size={23} d={SERVICE_ICON.docs} />
+          {!home && <Icon class="docs-mark" size={23} d={SERVICE_ICON.docs} />}
           <strong class="live-title" title={title}>{title}</strong>
         </div>
         <div class="docs-tools" role="group" aria-label={tr("View", "表示")}>

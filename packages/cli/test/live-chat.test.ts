@@ -111,7 +111,7 @@ async function start(dir: string, args: string[]) {
       }
     }
     async function* answer(prompt, options, images = 0) {
-      if (options.outputFormat || options.persistSession === false || options.strictMcpConfig || options.permissionMode !== "default" ||
+      if (options.outputFormat || options.persistSession === false || options.strictMcpConfig || options.permissionMode !== "auto" ||
         options.tools.preset !== "claude_code" || options.systemPrompt.preset !== "claude_code" || options.hooks.PreToolUse ||
         options.allowedTools || options.disallowedTools?.join() !== "AskUserQuestion" || options.skills !== "all") throw Error("Claude Code のツール・権限・出力設定が不正");
       if (prompt.includes("@")) throw Error("原稿や指示の @ が添付に展開される");

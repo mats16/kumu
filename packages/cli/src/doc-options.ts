@@ -30,7 +30,8 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
     html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
-    live <doc.json> [--port 8080] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
+    live <doc.json> [--port <number>] [--no-open]  Open a read-only, scrolling preview at /docs. Print the URL as JSON.
+      The server picks a free port by default. Use --port to specify one.
       Browse the outline and see changes on save. Settings saves ui.language, company and copyright in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]

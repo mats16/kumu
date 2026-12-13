@@ -252,7 +252,7 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   const rendering = new Promise<void>((resolve) => { started = resolve; });
   const pending = new Promise<void>((resolve) => { release = resolve; });
   const live = canvasLive({ file: "/canvas.json", current: () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
-  const server = await listen(0), app = createLocalApp(() => server.port, server.refreshBrand);
+  const server = await listen(), app = createLocalApp(() => server.port, server.refreshBrand);
   live.routes(app, { signal: new AbortController().signal, port: server.port, rebuild: async () => {}, sendState() {} });
   server.mount("canvas", app, () => false, () => {});
   const url = `${server.url}api/canvas/feedback`, next = `${server.url}api/canvas/feedback/next`;

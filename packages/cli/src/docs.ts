@@ -299,7 +299,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     };
     if (cmd === "live") {
       await servePreview({
-        ...start, kind: "docs", file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"),
+        ...start, kind: "docs", file, port: one(a, "--port"), open: !a.bools.has("--no-open"),
         build: async (read) => { const p = await preview(read); return { input: p.input(), title: p.scene.title || basename(file) }; },
       });
       return 0;

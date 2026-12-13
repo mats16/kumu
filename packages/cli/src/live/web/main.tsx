@@ -7,10 +7,10 @@ import type { CanvasState } from "../server/canvas.ts";
 import type { PickData } from "../server/pick.ts";
 import type { SlidesState } from "../server/slides.ts";
 import { CanvasApp } from "./canvas/App.tsx";
+import { DocsApp } from "./docs/App.tsx";
 import { useLive } from "./events.ts";
 import { PickApp } from "./pick/App.tsx";
 import { SlidesApp } from "./slides/App.tsx";
-import { SlideViewer } from "./viewer.tsx";
 
 function Live() {
   const { session, state } = useLive<unknown>();
@@ -24,7 +24,7 @@ function Live() {
     <LiveApi.Provider key={session.previewId} value={api}>
       {session.kind === "canvas" ? <CanvasApp home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={state as CanvasState | null} />
         : session.kind === "slides" ? <SlidesApp home={home} revision={session.revision} input={session.input} title={session.title} feedback={session.mode === "feedback"} state={state as SlidesState | null} />
-          : <><SlideViewer input={session.input} class="live-docs" />{home}</>}
+          : <DocsApp home={home} input={session.input} title={session.title} />}
       {session.kind !== "canvas" && session.error && <pre class="live-build-error" role="alert">{session.error}</pre>}
     </LiveApi.Provider>
   );

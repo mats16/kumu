@@ -155,6 +155,8 @@ export type TextNode<L extends TextLayoutState = TextLayoutState> = {
     readonly mono?: boolean;
   };
   readonly codeBlock?: boolean;
+  /** 文書のアウトラインに載せる見出しの階層。改ページで分かれた場合は先頭の断片だけに付く */
+  readonly headingLevel?: 1 | 2 | 3;
   readonly footer?: boolean;
   readonly placeholder?: "SLIDE_NUMBER";
   readonly origin?: SourceOrigin;

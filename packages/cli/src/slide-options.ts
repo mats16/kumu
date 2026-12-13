@@ -59,10 +59,11 @@ export const USAGE = `usage: kumu <コマンド> [引数]
     variants <deck.json> ([--target <場所>] [--candidates <JSON|->] --out <フォルダ> | --apply <manifest.json> --variant <ID>)
                                                  要素やページの複数案を並べて比べる単一 HTML と manifest.json を --out に書く（--candidates 省略時は組み込み変換で最大 3 案を生成、- は標準入力）。
                                                  --apply と --variant で選んだ案（original で元に戻す）を元の JSON に安全に書き戻す
-    live [deck.json] [--port 8080] [--no-open] [--claude | --feedback]   スライドの編集画面をブラウザーで開く（--no-open は URL を出すだけ）。JSON が変わったら描き直し、
+    live [deck.json|canvas.json|doc.json] [--port 8080] [--no-open] [--claude | --feedback]   原稿をブラウザーで開き、保存すると更新（--no-open は URL を出すだけ）。スライドでは
                                                  左のページの一覧と中央のページで要素を選び、案の比較・ソースへの反映・Agent への指示ができる。
                                                  スライドショーはウィンドウ内で開始し、横のメニューから全画面で開始できる。canvas.json を渡すと Canvas の live になり、画面のチャット欄から指示を送る。
-                                                 ファイルを省くと / で選択・新規作成。スライドは /slides、Canvas は /canvas、文書のプレビューは /docs で開く。
+                                                 doc.json は /docs で閲覧のみ。見出しから移動できる。--claude と --feedback はスライドと Canvas 用。
+                                                 ファイルを省くと / で選択・新規作成。スライドは /slides、Canvas は /canvas、文書は /docs で開く。
                                                  --claude（既定）は、チャット送信時に指示と対象の原稿を Claude Agent SDK に渡し、変更を保存する。
                                                  --feedback は、画面の指示の欄（Agent に送信・コメント・手書き）と、live-poll での受け取りを有効にする（AI の Agent が起動するとき付ける）。
                                                  --feedback ではバックグラウンドで起動し、標準出力の JSON の next（次に打つ live-poll）に従う

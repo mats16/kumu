@@ -276,7 +276,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     });
     return say(refsDump(units, { file: pos[0]!, today: today(), unit: "節", ledgers: [{ scope: d.refs }] })), 0;
   }
-  if (["render", "html", "serve"].includes(cmd ?? "") && pos.length === 1) {
+  if (["render", "html", "live", "serve"].includes(cmd ?? "") && pos.length === 1) {
     const file = mdPath(0), out = one(a, "--out"), base64 = a.bools.has("--base64"), changed = a.bools.has("--changed");
     if (cmd === "html" && !out) throw new KumuError("html は --out <フォルダ> で書き出し先を渡す");
     if (cmd === "render" && (base64 ? !!out || changed : !out)) throw new KumuError("render は --out <フォルダ> または --base64 のどちらかを渡す（--changed は --out と使う）");
@@ -292,7 +292,14 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       warn(d);
       return documentPreview(d, { copyright: copyright(a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
     };
-    if (cmd === "serve") { await servePreview({ ...start, kind: "docs", file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"), build: async (read) => { const p = await preview(read); return { input: p.input(), title: p.scene.title || basename(file) }; } }); return 0; }
+    if (cmd === "live" || cmd === "serve") {
+      const { url } = await servePreview({
+        ...start, kind: "docs", file, port: Number(one(a, "--port") ?? 8080), open: !a.bools.has("--no-open"),
+        build: async (read) => { const p = await preview(read); return { input: p.input(), title: p.scene.title || basename(file) }; },
+      });
+      if (cmd === "live") say(JSON.stringify({ url }));
+      return 0;
+    }
     const p = await preview();
     if (cmd === "html") { const path = resolve(out!, "index.html"); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, p.html()); say(path); }
     else {

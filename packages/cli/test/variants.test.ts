@@ -203,13 +203,10 @@ test("リンクの後の .. は実ファイルとして解決し、比較・検�
   expect(readFileSync(unrelated, "utf8")).toBe(untouched);
 }));
 
-test("文書（docs/v1）を variants・live に渡すとスライド専用コマンドの案内で止まる", () => withTmp(async (dir) => {
+test("文書（docs/v1）を variants に渡すと閲覧用の live を案内する", () => withTmp(async (dir) => {
   const doc = join(dir, "doc.json");
   writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", title: "文書", body: "body.md" }));
-  for (const cmd of ["variants", "live"]) {
-    await expect(cliMain([cmd, doc, ...(cmd === "variants" ? ["--out", join(dir, "o")] : ["--no-open"])]))
-      .rejects.toThrow(`${cmd} はスライド（slides/v1）のコマンド`);
-  }
+  await expect(cliMain(["variants", doc, "--out", join(dir, "o")])).rejects.toThrow(`kumu live ${doc}`);
 }));
 
 test.skipIf(!existsSync(CHROME))("live の編集画面: ページの一覧・要素の選択・案の切り替え・指示・注釈・反映と元に戻す・Agent の提案・スライドショー", () => withTmp(async (dir) => {

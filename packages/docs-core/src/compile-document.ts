@@ -36,7 +36,8 @@ export function compileDocumentWithManifest(path: string, options: CompileDocume
   d.manifestFile = path;
   d.origin = { file: path, pointer: "/cover" };
   if (meta.cover) d.cover(meta.cover.lines, meta.cover.left ?? null, meta.cover.logo ?? options.logo ?? null);
-  if (meta.title) { d.origin = { file: path, pointer: "/title" }; d.title(meta.title, meta.subtitle); }
+  if (meta.title) { d.origin = { file: path, pointer: "/title" }; d.para(meta.title, "TITLE"); }
+  if (meta.subtitle) { d.origin = { file: path, pointer: "/subtitle" }; d.para(meta.subtitle, "SUBTITLE"); }
   const seen = new Set<string>();
   for (const [i, file] of meta.body.entries()) {
     const origin = { file: path, pointer: `/body/${i}` };

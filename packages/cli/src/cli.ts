@@ -43,7 +43,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     const dir = resolveRootDir(live), catalog = createCatalog();
     const flags = [...live.bools, ...[...live.flags].flatMap(([key, values]) =>
       key === "--root-dir" ? [] : values.flatMap((value) => [key, value]))];
-    const docFlags = flags.filter((v) => v !== "--claude" && v !== "--feedback");
+    const docFlags = flags.filter((v) => v !== "--feedback");
     const candidates = (dir: string, query = "") => [...liveInputs(dir, query, catalog), ...newInputs(dir)].map((candidate) => {
       const docs = candidate.kind === "docs";
       const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
@@ -53,7 +53,7 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     const server = await listen(one(live, "--port"));
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl) => {
       const preview = { rejectInitialBuildError: true, server, pickerUrl };
-      if (kind === "docs") await docsMain(["live", file, ...docFlags], client, preview);
+      if (kind === "docs") await docsMain(["live", file, ...docFlags], client, { ...preview, previewOnly: live.bools.has("--feedback") });
       else await main(["live", file, ...flags], client, preview);
     });
   }

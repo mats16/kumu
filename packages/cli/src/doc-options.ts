@@ -11,7 +11,7 @@ export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   lint: ["--document", "--template", "--brief", "--external", "--no-suppress", "--hook", ...COMPILE],
   "refs-dump": COMPILE,
   render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
-  html: ["--out", ...COMPILE], live: ["--port", "--no-open", ...COMPILE],
+  html: ["--out", ...COMPILE], live: ["--port", "--no-open", "--claude", ...COMPILE],
   new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
 export const USAGE = `usage: kumu-docs <command> [arguments]
@@ -30,9 +30,10 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
     html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
-    live <doc.json> [--port <number>] [--no-open]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
+    live <doc.json> [--port <number>] [--no-open] [--claude]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
       The server picks a free port by default. Use --port to specify one.
-      Browse the outline and see changes on save. Settings saves ui.language, company and copyright in $KUMU_HOME/config.json.
+      Browse the outline and see changes on save. Chat (default --claude) uses Claude Code to edit the manifest and Markdown files directly.
+      Settings saves ui.language, company and copyright in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]
       Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.
@@ -53,12 +54,12 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     --lang <language>        Language for captions and sources (KUMU_DOCS_LANG).
   Exit codes: 0 success, 1 check failed, 2 invalid arguments, input or environment.`;
 
-const BOOLS = new Set(["--hook", "--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open"]);
+const BOOLS = new Set(["--hook", "--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open", "--claude"]);
 const VALUES = new Set(["--copyright", "--company", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function parseDocArgs(argv: string[]): Args {
   const a = parseArgs(argv, BOOLS, (x) => {
-    if (argv[0] === "live" && (x === "--claude" || x === "--feedback")) throw new KumuError(`文書の本文は閲覧のみ。${x} を外して kumu live <doc.json> で開く`);
+    if (argv[0] === "live" && x === "--feedback") throw new KumuError("--feedback はスライドと Canvas 用。文書は kumu live <doc.json> で開き、チャットで編集する");
     // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
     if (["--composer", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} はスライド用のオプション（文書では使えない）`);
     if (!VALUES.has(x)) {

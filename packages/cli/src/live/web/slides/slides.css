@@ -15,9 +15,6 @@
 .slides-mark { color: #2563eb; }
 .live-top .kumu-btn { display: flex; align-items: center; gap: 7px; height: 36px; }
 .live-top .live-undo { padding: 0 10px; border: 0; border-radius: 18px; }
-.live-top .live-chat-toggle { color: #144d91; background: #dbeafe; }
-.live-top .live-chat-toggle:hover { background: #cddffc; }
-.live-top .live-chat-toggle[aria-pressed=true] { color: #fff; background: var(--kumu-accent); }
 .live-show { position: relative; display: flex; }
 .live-show .kumu-btn { border-color: #b9c6d2; background: var(--kumu-panel); }
 .live-show .live-show-start { border-radius: 18px 0 0 18px; padding-left: 16px; }

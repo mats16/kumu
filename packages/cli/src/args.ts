@@ -43,6 +43,12 @@ export function parseArgs(argv: string[], bools: ReadonlySet<string> = BOOLS, ch
 
 export const one = (a: Args, k: string): string | undefined => a.flags.get(k)?.at(-1);
 
+// 環境変数や既定の探索先は子プロセスで加わるので、明示された共通オプションだけを渡す。
+export function liveLintFlags(explicit: Args, allowed: readonly string[]): string[] {
+  return [...explicit.flags].flatMap(([key, values]) =>
+    allowed.includes(key) ? values.flatMap(value => [key, value]) : []);
+}
+
 /** --help / -h / help が指定されていれば対象コマンド名（または undefined）、そうでなければ null。 */
 export function askedHelp(argv: string[]): string | undefined | null {
   const end = optionEnd(argv);

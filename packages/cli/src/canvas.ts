@@ -63,15 +63,8 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
   let latest: { source: string; views: Map<string, View>; view: CanvasView; canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs } | undefined;
   const settings = { themeDirs, composer, assetsDirs: args.flags.get("--assets") };
   const build = async (read: Set<string>) => {
-    // 自動配置や画像の取得を待つ途中でも参照先が変わる。初めて読んだ時点の版を保つ。
     const inputs = new SourceInputs();
-    const fs = trackingFs(nodeFs(), cmd !== "live" ? read : new class extends Set<string> {
-      override add(path: string) {
-        read.add(path);
-        inputs.record(path);
-        return this;
-      }
-    }());
+    const fs = trackingFs(nodeFs(), cmd === "live" ? inputs.tracking(read) : read);
     const source = fs.readText(file);
     const result = await compileCanvas(file, { fs, files: { [file]: source }, ...settings });
     return { fs, inputs, source, baseHash: sha256(source), ...result };

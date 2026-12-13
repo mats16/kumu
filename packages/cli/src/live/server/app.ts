@@ -47,7 +47,7 @@ export function createLocalApp(port: () => number, refreshBrand: () => void): Ho
   const app = new Hono();
   app.use(localGuard(port));
   const normal = limit(2), chat = limit(2 + Math.ceil(MAX_IMAGES * IMAGE_MB * 4 / 3));
-  app.use((c, next) => (c.req.path === "/api/slides/chat" || c.req.path === "/api/canvas/chat" ? chat : normal)(c, next));
+  app.use((c, next) => (/^\/api\/(slides|canvas|docs)\/chat$/.test(c.req.path) ? chat : normal)(c, next));
   app.onError((e, c) => {
     const status = errorStatus(e);
     const en = c.req.header("X-Kumu-Language") === "en";

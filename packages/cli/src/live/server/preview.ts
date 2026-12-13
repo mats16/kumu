@@ -57,7 +57,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
 }): Promise<{ url: string; rebuild(): Promise<void>; close(): Promise<void> }> {
   const file = resolve(o.file), events = createEvents();
   const previewId = randomUUID();
-  let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
+  let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.feedback ? "feedback" : o.routes ? "claude" : undefined } as Session;
   const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
   let brandRevision = o.server?.brandRevision;
   const watcher = await watchBuild<{ metadata: ReturnType<typeof metadata>; input: ViewerInput | CanvasInput; title: string; revision?: string }>({

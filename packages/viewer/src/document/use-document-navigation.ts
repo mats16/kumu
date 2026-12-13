@@ -120,6 +120,6 @@ export function useDocumentNavigation(deck: SceneDeck, syncHash: boolean) {
   }
   return {
     root, area, nav, page, go, track, zoom, setZoom, percent, width,
-    outline: { entries, byPage, expanded, setExpanded, active, closeOverlay },
+    outline: { entries, byPage, expanded, setExpanded, active, narrow, closeOverlay },
   };
 }

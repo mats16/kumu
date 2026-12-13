@@ -6,7 +6,11 @@ import { createCatalog, type Material } from "../../search/catalog.ts";
 import { createLocalApp, errorStatus, sendShell } from "./app.ts";
 import { openInOs, type LocalServer } from "./listen.ts";
 
-type NewInput = { file: string; title: string; kind: "slides" | "canvas"; create: { cover?: string } };
+type NewInput = { file: string; title: string } & (
+  | { kind: "slides"; create: { cover: string } }
+  | { kind: "canvas"; create: Record<string, never> }
+  | { kind: "docs"; create: { body: string } }
+);
 export type LiveCandidate = ((Material & { create?: never }) | NewInput) & { snippet?: string; page?: number; incompatible?: string[] };
 /** 選択画面が最初に読む JSON（#kumu-boot） */
 export type PickData = { pick: { dir: string; query: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string })[] } };
@@ -30,30 +34,40 @@ export function liveInputs(dir: string, query = "", catalog = createCatalog()): 
     .map((m) => ({ ...m, file: relative(root, m.file), ...first.get(m.file) }));
 }
 
-export function newInputs(dir: string): LiveCandidate[] {
-  const unused = (stem: string) => {
-    let file = stem + ".json";
-    for (let i = 2; lstatSync(join(dir, file), { throwIfNoEntry: false }); i++) file = `${stem}-${i}.json`;
+export function newInputs(dir: string): NewInput[] {
+  const unused = (stem: string, ext = ".json") => {
+    let file = stem + ext;
+    for (let i = 2; lstatSync(join(dir, file), { throwIfNoEntry: false }); i++) file = `${stem}-${i}${ext}`;
     return file;
   };
-  const cover = unused("01-cover");
   return [
-    { create: { cover }, kind: "slides", file: unused("deck"), title: "" },
+    { create: { cover: unused("01-cover") }, kind: "slides", file: unused("deck"), title: "" },
     { create: {}, kind: "canvas", file: unused("canvas"), title: "" },
+    { create: { body: unused("body", ".md") }, kind: "docs", file: unused("doc"), title: "" },
   ];
 }
 
-function createInput(dir: string, candidate: LiveCandidate, en: boolean): void {
-  const write = (file: string, json: object) => writeFileSync(join(dir, file), JSON.stringify(json, null, 2) + "\n", { flag: "wx" });
-  const { file } = candidate, cover = candidate.create?.cover;
+function createInput(dir: string, candidate: NewInput, en: boolean): void {
+  const { file } = candidate;
+  const write = (path: string, data: object | string) => writeFileSync(join(dir, path),
+    typeof data === "string" ? data : JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
+  function pair(path: string, content: object | string, manifest: object) {
+    write(path, content);
+    try { write(file, manifest); }
+    catch (e) { unlinkSync(join(dir, path)); throw e; }
+  }
   try {
-    if (!cover) {
+    if (candidate.kind === "canvas") {
       write(file, { apiVersion: "canvas/v1", kind: "canvas", name: en ? "New canvas" : "新しい Canvas", layout: "mindmap", nodes: [{ id: "root", type: "card", title: en ? "First idea" : "最初のアイデア" }], edges: [] });
+    } else if (candidate.kind === "docs") {
+      const { body } = candidate.create;
+      const name = en ? "New document" : "新しい文書";
+      pair(body, name + "\n", { apiVersion: "docs/v1", kind: "document", name, body: [body] });
     } else {
+      const { cover } = candidate.create;
       const name = en ? "New presentation" : "新しいプレゼンテーション";
-      write(cover, { apiVersion: "slides/v1", kind: "page", type: "cover", title: name });
-      try { write(file, { apiVersion: "slides/v1", kind: "deck", name, pages: [cover] }); }
-      catch (e) { unlinkSync(join(dir, cover)); throw e; }
+      pair(cover, { apiVersion: "slides/v1", kind: "page", type: "cover", title: name },
+        { apiVersion: "slides/v1", kind: "deck", name, pages: [cover] });
     }
   } catch (e) {
     throw new KumuError(en ? `Could not create ${file}. Check for duplicate filenames and folder write access.\n${(e as Error).message}` : `${file} を作成できません。ファイル名の重複とフォルダの書き込み権限を確認してください。\n${(e as Error).message}`);

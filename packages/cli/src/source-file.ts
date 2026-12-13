@@ -16,6 +16,17 @@ export class SourceInputs extends Map<string, string | null> {
   record(file: string) {
     if (!this.has(file)) this.set(file, this.stamp(file));
   }
+  /** 非同期の描画中に参照先が変わっても、最初に読んだ版と比較する。 */
+  tracking(read: Set<string>) {
+    const inputs = this;
+    return new class extends Set<string> {
+      override add(path: string) {
+        read.add(path);
+        inputs.record(path);
+        return this;
+      }
+    }();
+  }
   changed() {
     for (const [path, stamp] of this) if (this.stamp(path) !== stamp) return true;
     return false;

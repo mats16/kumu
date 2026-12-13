@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { SceneDiagnostic } from "@kumu/core/scene";
 import type { ViewerInput } from "@kumu/render/viewer-input";
 import type { DocumentViewerOptions } from "./document-viewer.ts";
@@ -10,9 +10,13 @@ import { useRenderedPages } from "../use-rendered-pages.ts";
 
 const ZOOMS = [25, 50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
-type Props = DocumentViewerOptions & { input: ViewerInput; title?: ComponentChildren; home?: ComponentChildren; actions?: ComponentChildren };
+type Props<T extends ViewerInput> = DocumentViewerOptions & {
+  input: T; title?: ComponentChildren; home?: ComponentChildren; actions?: ComponentChildren;
+  sidebar?(input: T, page: number): ComponentChildren;
+  closeSidebar?(): void;
+};
 
-export function DocumentView({ input: source, title, home, actions, renderer, syncHash = false }: Props) {
+export function DocumentView<T extends ViewerInput>({ input: source, title, home, actions, sidebar, closeSidebar, renderer, syncHash = false }: Props<T>) {
   // 別の Preact ルートにも同じ画面を埋め込めるように、目次とポップオーバーの ID を分ける。
   const [id] = useState(() => "kumu-docs-" + crypto.getRandomValues(new Uint32Array(2)).join("-"));
   const { input, ready, rendered, fontErrors } = useRenderedPages(source, renderer);
@@ -22,6 +26,18 @@ export function DocumentView({ input: source, title, home, actions, renderer, sy
   const [pageDraft, setPageDraft] = useState<string>();
   const smaller = ZOOMS.filter((z) => z < percent).at(-1);
   const larger = ZOOMS.find((z) => z > percent);
+
+  // 両方開いたまま幅が狭まったら、フォーカスのある側を残す。
+  useLayoutEffect(() => {
+    if (!expanded || !closeSidebar) return;
+    const observer = new ResizeObserver(() => {
+      if (!outline.narrow()) return;
+      if (nav.current?.contains(document.activeElement)) closeSidebar();
+      else setExpanded(false);
+    });
+    observer.observe(root.current!);
+    return () => observer.disconnect();
+  }, [expanded, closeSidebar]);
 
   const [measured, setMeasured] = useState<SceneDiagnostic[]>([]);
   useEffect(() => {
@@ -49,7 +65,10 @@ export function DocumentView({ input: source, title, home, actions, renderer, sy
         </div>
         <div class="kumu-docs-tools" role="group" aria-label={tr("View", "表示")}>
           <div>
-            <IconButton d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" label={tr(`${expanded ? "Hide" : "Show"} ${list.toLowerCase()}`, list + (expanded ? "を閉じる" : "を開く"))} aria-expanded={expanded} aria-controls={id + "-outline"} onClick={() => setExpanded(!expanded)} />
+            <IconButton d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" label={tr(`${expanded ? "Hide" : "Show"} ${list.toLowerCase()}`, list + (expanded ? "を閉じる" : "を開く"))} aria-expanded={expanded} aria-controls={id + "-outline"} onClick={() => {
+              if (!expanded && outline.narrow()) closeSidebar?.();
+              setExpanded(!expanded);
+            }} />
             <span class="kumu-docs-divider" />
             <IconButton d="M6 15l6-6 6 6" label={tr("Previous page", "前のページ")} size={17} disabled={!page} onClick={() => go(page - 1)} />
             <input aria-label={tr("Page number", "ページ番号")} inputMode="numeric" value={pageDraft ?? String(count ? page + 1 : 0)} disabled={!count} onFocus={(e) => e.currentTarget.select()}
@@ -75,7 +94,7 @@ export function DocumentView({ input: source, title, home, actions, renderer, sy
             <IconButton d="M5 12h14M12 5v14" label={tr("Zoom in", "拡大")} size={17} disabled={!larger} onClick={() => larger && setZoom(larger)} />
           </div>
         </div>
-        <div class="kumu-docs-status">
+        <div class="kumu-docs-status" onClick={closeOverlay}>
           <IconButton label={checks} popovertarget={id + "-checks"} d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5">
             {!!diagnostics.length && <span class={`kumu-docs-dot${diagnostics.some((d) => d.severity === "error") ? " kumu-docs-dot-error" : ""}`}>{diagnostics.length}</span>}
           </IconButton>
@@ -87,7 +106,7 @@ export function DocumentView({ input: source, title, home, actions, renderer, sy
               {input.suppressed.map((d) => <p>[{d.rule}] {d.message}{tr(` (reason: ${d.reason})`, `（理由: ${d.reason}）`)}</p>)}
             </details>}
           </div>
-          <span class="kumu-docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />{title ? tr("Read-only body", "本文は閲覧のみ") : tr("Read only", "閲覧のみ")}</span>
+          {!sidebar && <span class="kumu-docs-readonly"><Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" size={17} />{title ? tr("Read-only body", "本文は閲覧のみ") : tr("Read only", "閲覧のみ")}</span>}
           {actions}
         </div>
       </header>
@@ -109,6 +128,7 @@ export function DocumentView({ input: source, title, home, actions, renderer, sy
             </section>
           ))}
         </main>
+        {sidebar?.(input, page)}
       </div>
     </div>
   );

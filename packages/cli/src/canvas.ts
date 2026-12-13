@@ -9,7 +9,7 @@ import { compileCanvas, renderCanvasImage, type CanvasCompileResult } from "./ca
 import { canvasSchema } from "@kumu/canvas-core/schema";
 import { canvasInput, sceneFonts, imageResolver, toCanvasHtml } from "@kumu/render/html";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
-import { canvasLive, type CanvasLayout } from "./live/server/canvas.ts";
+import { canvasLive, type CanvasLayout, type CanvasView } from "./live/server/canvas.ts";
 import { liveError } from "./live/server/app.ts";
 import { ConflictError, sha256, SourceInputs } from "./source-file.ts";
 import { applySettings, resolveSettings } from "./config.ts";
@@ -60,7 +60,7 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。
   resolveComposer(composer);
   type View = { canvas: CanvasScene; options: CanvasLayout };
-  let latest: { source: string; views: Map<string, View>; canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs } | undefined;
+  let latest: { source: string; views: Map<string, View>; view: CanvasView; canvas: CanvasScene; images: Record<string, string>; baseHash: string; revision: string; inputs: SourceInputs } | undefined;
   const settings = { themeDirs, composer, assetsDirs: args.flags.get("--assets") };
   const build = async (read: Set<string>) => {
     // 自動配置や画像の取得を待つ途中でも参照先が変わる。初めて読んだ時点の版を保つ。
@@ -98,7 +98,7 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
       }
     } else buildId++;
     layoutHash = hash;
-    latest = { source, views, canvas, images: input.images ?? {}, baseHash, revision, inputs };
+    latest = { source, views, canvas, view: { layout, direction, preview: false }, images: input.images ?? {}, baseHash, revision, inputs };
     return { input: { ...input, revision, layout, direction, buildId, viewRevisions }, resolveImage, title: canvas.title };
   };
   if (cmd === "live") {
@@ -107,8 +107,8 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
       file,
       current: (revision) => {
         if (!latest || typeof revision !== "string") return latest;
-        const canvas = latest.views.get(revision)?.canvas;
-        return canvas ? { ...latest, canvas, revision } : latest;
+        const preview = latest.views.get(revision);
+        return preview ? { ...latest, canvas: preview.canvas, view: { ...preview.options, preview: true }, revision } : latest;
       },
       preview: async (view) => {
         const snapshot = latest!;

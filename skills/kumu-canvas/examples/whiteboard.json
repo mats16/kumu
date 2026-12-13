@@ -1,0 +1,16 @@
+{
+  "apiVersion": "canvas/v1",
+  "kind": "canvas",
+  "name": "図書館の予約画面の利用テスト",
+  "layout": "flow",
+  "groups": [
+    { "id": "pickup", "title": "受取館の選択" },
+    { "id": "notice", "title": "予約の通知" }
+  ],
+  "nodes": [
+    { "id": "branch", "group": "pickup", "type": "card", "title": "観察", "text": "地図を見てから館を選んだ", "w": 3 },
+    { "id": "distance", "group": "pickup", "type": "card", "title": "仮説", "text": "最寄りの館を探している", "w": 3, "backgroundColor": "PANEL" },
+    { "id": "inbox", "group": "notice", "type": "card", "title": "観察", "text": "予約直後に受信箱を開いた", "w": 3 },
+    { "id": "receipt", "group": "notice", "type": "card", "title": "仮説", "text": "受付メールを待っている", "w": 3, "backgroundColor": "PANEL" }
+  ]
+}

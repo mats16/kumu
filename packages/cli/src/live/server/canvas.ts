@@ -51,6 +51,8 @@ export function canvasLive(options: {
     const { layout, direction } = body;
     if ((layout !== "flow" && layout !== "mindmap") || (direction !== "right" && direction !== "down"))
       throw liveError("Choose flow or mindmap and right or down.", "layout は flow か mindmap、direction は right か down を選ぶ");
+    if (ctx?.buildError)
+      throw liveError("Fix the canvas source and save it before switching layouts.", "Canvas の原稿を修正して保存してから、レイアウトを切り替えてください", ConflictError);
     return c.json(await options.preview({ layout, direction }));
   });
   const feedbackApi = new Hono().post("/feedback", jsonBody, async (c) => {

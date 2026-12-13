@@ -251,6 +251,8 @@ test.skipIf(!existsSync(CHROME))("Canvas の表示だけを切り替え、木に
     expect(readFileSync(file, "utf8")).toBe(original);
     writeFileSync(file, "{");
     await chrome.until(`!!document.querySelector('.live-canvas-error')`, "保存エラーが出ない");
+    await chrome.click('.live-layout > button');
+    await chrome.until(`document.querySelector('.live-layout-error')?.textContent.includes('修正して保存')`, "保存エラーの解消方法が出ない");
     expect(await chrome.evaluate<string>(directionColor)).toBe(downColor);
     writeFileSync(file, original);
     await chrome.until(`!document.querySelector('.live-canvas-error') && document.querySelector('.live-layout > button').disabled`, "再ビルドで原稿の配置に戻らない");
@@ -415,6 +417,11 @@ test("Canvas は保存失敗後の再接続でも最後の図と版を送り、�
     const first = await stream.next("session");
     writeFileSync(file, JSON.stringify(withNode("再接続前の追加")));
     const changed = await stream.next("session", (s) => s.input.revision !== first.input.revision);
+    const layout = (revision: string, direction: string) => fetch(srv.origin + "/api/canvas/layout", {
+      method: "POST", headers: { "content-type": "application/json", "X-Kumu-Language": "en" },
+      body: JSON.stringify({ revision, layout: "flow", direction }),
+    });
+    expect((await layout(changed.input.revision, "down")).status).toBe(200);
     await stream.close(); stream = undefined;
     writeFileSync(file, "{");
     stream = await liveEvents(srv.url);
@@ -424,12 +431,18 @@ test("Canvas は保存失敗後の再接続でも最後の図と版を送り、�
     expect(replay.error).toBeTruthy();
     expect(replay.input.revision).toBe(changed.input.revision);
     expect(replay.input.buildId).toBe(changed.input.buildId);
+    for (const direction of ["down", "right"]) {
+      const blocked = await layout(replay.input.revision, direction);
+      expect(blocked.status).toBe(409);
+      expect((await blocked.json()).error).toContain("Fix the canvas source");
+    }
     expect(replay.input.canvas.nodes.some((node: { id: string }) => node.id === "c")).toBe(true);
     const response = await fetch(srv.origin + "/api/canvas/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "再接続後の指示", ids: ["c"], revision: replay.input.revision }) });
     expect(response.status).toBe(200);
     writeFileSync(file, JSON.stringify(input()));
     const recovered = await stream.next("session", (s) => !s.error);
     expect(recovered.input.revision).toBe(first.input.revision);
+    expect((await layout(recovered.input.revision, "right")).status).toBe(200);
   } finally {
     try { await stream?.close(); }
     finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }

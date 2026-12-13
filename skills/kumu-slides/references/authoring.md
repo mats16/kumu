@@ -44,12 +44,12 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 Keys of a body page:
 
 - `kicker`: small words above the title: the chapter name in a deck with chapters, or a role the layout cannot show (「Appendix」「参考」). Kickers on most pages read as a template default (lint `structure/kicker-overuse`; see [visual-design.md](visual-design.md#kickers-takeaway-bands-and-labels)). Normally write a plain string and let the active composer decide placement and chapter numbering.
-- `title`: the page's conclusion. Keep it to one line (lint warns at two lines).
-- `lead`: one sentence that supports the title. Also one line.
+- `title`: the finding, or the question or task on a reference page. Keep it to one line (lint warns at two lines).
+- `lead`: a supporting line, such as the period and population behind a rate. A qualification that changes the finding itself belongs in the finding (“projected”, 「見込み」).
 - `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
 - `body`: list of components, placed top to bottom. Normally omit `shape` on boxes and let the active composer (`default`, `sharp`, or a custom composer) decide.
 - `takeaway`: conclusion in a dark band at the bottom. Normally write `"text"` or `{"text": …, "subtitle": …}` and let the composer decide the shape. Leave it out if it only repeats the title.
-- `citation`: the source line (markup). Visible links let readers verify numbers. Claims tie to the ledger through `factIds`, not through the source line. See [sources and facts](#sources-and-facts-refs-factids-citation).
+- `citation`: the source line (markup). A prefix of `Source:`, `Sources:` or `出典:` at the start of the text replaces the theme's automatic prefix. For an English page, `"citation": "Source: [Report](https://example.com/)"` keeps the label in English. Claims tie to the ledger through `factIds`, not through the source line. See [sources and facts](#sources-and-facts-refs-factids-citation).
 - `pageLayout`: `image-left` or `image-right` reserves one side for an image (put `{"image": [{"type": "image", …}]}` in `areas`). `background` lays an image over the whole page.
 
 Per-page overrides and composer expansion targets (normally omitted on everyday pages; use only when one page needs to break the active composer's default, or as the output of a composer's `expand`): object `kicker` (`{"text", "num", "placement": "title" | "corner"}`), `badgePlacement` (`"slot" | "corner"`), and `shape` on `takeaway`, `stat`, `code`, and `gantt` — see [components.md](components.md).

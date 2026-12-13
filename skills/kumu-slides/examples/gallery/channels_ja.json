@@ -1,0 +1,8 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "予約の種類によって変更方法が異なる",
+ "body": [
+  {"type": "row", "valign": "middle", "items": [
+    {"type": "card", "title": "個人予約", "text": "ウェブで変更", "titleFontSize": 20, "fontSize": 14},
+    {"type": "card", "title": "団体予約", "text": "電話で変更", "titleFontSize": 20, "fontSize": 14}]}],
+ "takeaway": "開始まで 24 時間を切ると、個人・団体ともに変更不可",
+ "citation": "[予約変更の規定例（架空）](https://example.com/)"}

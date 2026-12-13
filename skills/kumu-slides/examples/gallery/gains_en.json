@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "West has the largest projected gain in booking completion",
+ "lead": "Share of people who finish a booking among those who start one",
+ "body": [
+  {"type": "table", "fontSize": 20, "rowHeight": 0.9,
+   "columnRatios": [2, 2.2, 2.4, 3.9], "columnAlign": ["left", "right", "right", "right"],
+   "backgroundColors": [[2, "all", "ACCENT_SOFT"]],
+   "rows": [["Branch", "April actual", "May forecast", "Projected gain"],
+            ["West", "60%", "75%", "**+15 percentage points**"],
+            ["East", "75%", "83%", "+8 percentage points"],
+            ["South", "70%", "76%", "+6 percentage points"],
+            ["North", "88%", "92%", "+4 percentage points"]]}],
+ "citation": "Source: [Illustrative booking data](https://example.com/)"}

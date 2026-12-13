@@ -1,0 +1,17 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "予約を変更できるのは開始の 24 時間前まで",
+ "body": [
+  {"type": "row", "valign": "middle", "items": [
+    {"type": "flow",
+     "nodes": [{"id": "time", "text": "開始までの時間", "backgroundColor": "INVERSE", "padding": 0.45, "fontSize": 20},
+               {"id": "early", "text": "24 時間以上", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "late", "text": "24 時間未満", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "individual", "text": "個人はウェブで変更", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "group", "text": "団体は電話で変更", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "closed", "text": "個人・団体とも変更不可", "backgroundColor": "ACCENT_SOFT", "padding": 0.45, "fontSize": 20}],
+     "edges": [{"from": "time", "to": "early"},
+               {"from": "time", "to": "late"},
+               {"from": "early", "to": "individual"},
+               {"from": "early", "to": "group"},
+               {"from": "late", "to": "closed"}]}]}],
+ "citation": "[予約変更の規定例（架空）](https://example.com/)"}

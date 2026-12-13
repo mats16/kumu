@@ -1,0 +1,17 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Change your booking at least 24 hours before the start",
+ "body": [
+  {"type": "row", "valign": "middle", "items": [
+    {"type": "flow",
+     "nodes": [{"id": "time", "text": "Time until start", "backgroundColor": "INVERSE", "padding": 0.45, "fontSize": 20},
+               {"id": "early", "text": "24 hours or more", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "late", "text": "Less than 24 hours", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "individual", "text": "Individuals go online", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "group", "text": "Groups call", "backgroundColor": "CARD", "padding": 0.45, "fontSize": 20},
+               {"id": "closed", "text": "No changes allowed", "backgroundColor": "ACCENT_SOFT", "padding": 0.45, "fontSize": 20}],
+     "edges": [{"from": "time", "to": "early"},
+               {"from": "time", "to": "late"},
+               {"from": "early", "to": "individual"},
+               {"from": "early", "to": "group"},
+               {"from": "late", "to": "closed"}]}]}],
+ "citation": "Source: [Illustrative booking policy](https://example.com/)"}

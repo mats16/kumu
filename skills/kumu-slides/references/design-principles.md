@@ -8,6 +8,7 @@ Principles for how a page looks, for the choices that no key, theme or lint rule
 - [Who reads the deck](#who-reads-the-deck)
 - [The principles](#the-principles)
 - [Diagrams, charts and labels](#diagrams-charts-and-labels)
+- [Japanese and English](#japanese-and-english)
 - [Japanese text](#japanese-text)
 - [Habits that read as machine-made](#habits-that-read-as-machine-made)
 - [Sources](#sources)
@@ -24,18 +25,17 @@ When an instruction makes a page break a principle, follow the instruction. If l
 
 ## Who reads the deck
 
-How the deck is met sets how far each principle goes.
+The same language can serve a live talk, a handout or both. How the reader meets the page matters more for density than the language.
 
-- **Presented** (a talk, a meeting where someone speaks over the page): the page supports the speaker. One point per page, few words, larger sizes; what the speaker says needs no band or caption.
-- **Read** (sent ahead, read alone, kept as a reference): the page explains itself. Denser pages, complete sentences in the body, a table or a detailed diagram where it helps; sizes stay near the body size.
-
-Ask or infer which one the deck is before choosing density; a deck can be both, with the dense material in an Appendix.
+- **Presented.** A paragraph competes with the speaker while people read it. A short term on the part being discussed, a unit or an exception lets them follow the explanation even if they miss a word. A transcript or accessibility captions serve a separate purpose.
+- **Read independently.** A reader can pause over a detailed figure or table, but cannot ask the speaker what the denominator was. A definition near the figure and a condition beside the affected value make the page self-contained.
+- **Both.** A legible summary can point to detail in an appendix. A qualification that changes the conclusion stays visible on the main page. “Projected” buried in notes makes a forecast look like a result.
 
 ## The principles
 
-1. **Start from the page's one sentence, and choose the form a first-time reader gets fastest.** Write what the page says in one sentence, then think of more than one way to show it: plain `text`, `card`s in a `row`, one `stat`, `bars`, a `table`, a `flow`, a `gantt`, an image, a diagram in a `frame`. Keep the one the reader understands fastest, not the first that came to mind or the easiest to build. `kumu variants` renders alternatives side by side. Every principle below serves this one.
+1. **Give the reader a question the body can answer.** On a result page the title states the finding and the body shows how to check it. On a reference page a task or question helps people find the right entry. “Which branch has the highest rate?” and “Which gains the most?” use the same data but need different comparisons. A `stat` isolates one value, `bars` show relative magnitude, a `table` aligns exact values, and a `flow` shows which conditions lead to each outcome. [Compare the same facts in two forms](reading-examples.md).
 
-2. **The point survives a glance.** A reader gives a page about three seconds. Squint at the rendered page: with the details blurred, the main element, the secondary one and the groups should still show, in that order. What does not help the point in those three seconds is noise. This shows only in the images (`kumu render`), not in lint.
+2. **Separate a glance from a close read.** At a glance, the biggest mark, strongest color or tightest group suggests what matters. With the title covered, does the body still draw attention to the intended comparison? At normal size, can someone explain it from the labels and values? A bold headline can lose to a prominent peak elsewhere in the chart. `kumu variants` renders alternatives side by side.
 
 3. **Emphasis is relative, so give it to one place.** Something stands out only by differing from what is around it, and every added emphasis weakens the others. Decide what the reader sees first; quiet what competes with it before making it louder. A page may need no emphasis at all, and most cards keep the default surface. Lint counts accent color and `<mark>` (`layout/accent-overuse`) and decoration repeated on most pages (`structure/kicker-overuse`, `structure/takeaway-overuse`).
 
@@ -51,7 +51,7 @@ Ask or infer which one the deck is before choosing density; a deck can be both, 
 
 9. **Leave space on purpose.** Whitespace is the room left around the focal point, not the area left over. A page with one to three elements can scale them to the body area (a larger number, taller cards, a larger chart) instead of keeping the size a crowded page would need; a crowded page splits rather than shrinks. Lint reports space that looks left over (`layout/bottom-gap`, `layout/box-bottom-gap`, `layout/mid-gap`) and pages that hold too much (`layout/body-chars`, `layout/body-lines`).
 
-10. **Text is readable from where it is seen.** Body text stays at 11pt or larger (`layout/min-size`) with enough contrast (`layout/contrast`). A Japanese body line reads best at about 15–25 characters; past about 40 the eye loses the next line (`layout/line-length`). Large text holds a few words on one line; a sentence at display size crowds the page (`layout/large-text-wrap`). Titles and leads stay on one line (`layout/two-lines`), and lines do not end on one or two characters (`layout/orphan-line`).
+10. **Text is readable from where it is seen.** The 11pt body minimum (`layout/min-size`) and contrast check (`layout/contrast`) cannot predict projection distance. The smallest label needed to interpret the figure sets the limit. A long line makes the next one harder to find. `layout/line-length` flags lines over 40 full-width character equivalents. The comfortable length depends on the font, language and viewing conditions. Check titles and leads on one line (`layout/two-lines`), display text (`layout/large-text-wrap`) and short final lines (`layout/orphan-line`) in the image.
 
 ## Diagrams, charts and labels
 
@@ -63,13 +63,30 @@ The principles above, applied where a diagram's shapes and lines make claims of 
 - **Concrete names, marks with one job.** 「データソース」 or 「SIEM」 in a box leaves the reader to guess; the product name or the log type says it. A product's official logo (an `image`, or an Iconify `logos:` or `simple-icons:` icon) is recognized before it is read, and one set of line icons in one color tells kinds apart (people, log types). How two boxes connect (an add-on, HEC, an API) belongs to the line: write it as the arrow's `label`, not as a box between them. A logo that identifies nothing (the same mark on every card, one beside a heading) is a default by principle 7, and a diagram whose boxes are all generic may need no logos at all. Several company logos side by side look even when their visual weight matches, not their box sizes.
 - **A label sits next to what it describes.** A release-stage label (`Beta`, `GA`) says something about one feature; beside that feature (an element `badge`, a `tag`) it cannot be read as the page's, while page `badges` say it of the whole page. Stages change, so check the stage against its source when writing. A row of stage labels on many features competes with the point; a list in the Appendix may carry them better. A contents page carries the chapter names and what is needed to find them; stage labels and descriptions there slow the reader and belong to the pages.
 - **Enclosures and the boxes inside them.** A component inside a `box` needs room on all four sides: an edge on or just inside the enclosure's line merges with it, and the group stops reading as a group. kumu warns below 0.08 in (`build/warning`); about 0.15 in, one 11pt character, reads as a clear margin. A `code` box is already an enclosure, so a filled tag or band above it reads as a second frame stacked on the first; its `title`, or plain bold text, heads it. Side-by-side columns take headings of one form; to set one column apart, change the whole column (its fill or border), or say it in the conclusion, rather than filling one heading.
-- **Charts keep their scale honest.** `bars` already puts names next to a single series, one legend row above several, grays the rest when one bar is `highlight`ed, and draws `tentative` values dashed. What is left to choose: a rate or a score on a full scale (`"max": 100`), so the length shows the share and the room left shows what is missing; a value that is not final (a month in progress, a forecast) as `tentative`, because a solid bar for a partial month reads as a real drop; and one emphasis at a time, since a `threshold` line or a `lineChart` adds marks of its own. The timeline of one run (what happened at which minute) reads better as a `gantt` with the minutes as periods than as a table. `table` draws only the horizontal rules by default; `"borders": "grid"` pays when merged cells would otherwise be ambiguous, and `zebra` guides the eye along many rows.
+- **A comparison needs a common reference.** Adjacent bars on the same baseline show a gap. Stacked bars make totals easy to compare but shift most segments off that baseline. A `table` with a difference column saves the reader a subtraction per row. A stable order helps track the same items across pages, while sorting a single page by the difference brings the ranking forward. Reordering months would break the timeline.
+- **Give the eye a path across a row.** In a `table`, `zebra` helps track long rows and `"borders": "grid"` clarifies ambiguous merged cells. Each adds marks. A `gantt` with minutes as periods shows overlap and sequence in a run without making readers reconstruct them from timestamps.
+- **Compare lengths on a shared scale.** Bars in one plot share a value axis. Across plots, the same unit must span the same distance in the rendered image. Even with `"max": 100` and equal box sizes, longer labels can shorten the space for horizontal bars. A `lineChart` uses its own scale in a strip above vertical bars, leaving less height for them in a fixed box.
+- **Show what the numbers mean.** In `bars`, `"max": 100` shows the room left in a percentage. A change in percentage points has a different scale. A forecast or partial period needs a text label as well as `tentative` dashes. The [numbers guide](visual-design.md#numbers) shows how to keep the baseline and units visible.
+- **The exception belongs where it changes the answer.** A deadline in a footer can be missed by someone who stops at the first applicable card. A branch before the available actions, a spanning table cell, or a condition on the affected row makes the scope clear. Repeating a condition on every row can obscure the one row that differs. [Compare the booking rules](reading-examples.md#booking-changes).
+
+## Japanese and English
+
+A language is a poor guide to how much context readers share. A Japanese talk can lead with a result and an English reference page can be dense. The same decision should be possible from either version.
+
+| Choice | Japanese | English |
+|---|---|---|
+| State the finding | 「予約完了率の改善見通し」 names a topic. 「予約完了率は西店で最も伸びる見込み」 puts the measure first and keeps the forecast in the predicate. | “West has the largest projected gain in booking completion” gives the branch and comparison early. A short subject and verb in sentence case avoid a stack of nouns. |
+| Make the boundary explicit | 「24 時間以上」 includes exactly 24. 「24 時間未満」 excludes it. A dropped subject is costly when the rule only covers groups. | “At least 24 hours” includes 24. “More than 24 hours” changes the rule. “Groups call” names the actor when two branches are possible. |
+| Keep the restriction on the right action | 「会員だけが先行予約できる」 limits early booking. Dropping 「先行」 from the title extends the restriction to all bookings. | “Only members can book early” leaves regular booking open as a question. “Only members can book” answers it without evidence. |
+| Fit the label | A break between phrases keeps particles attached. The last word can carry a negation or 「見込み」. | A long name, a value and its unit, or a phrase such as “at least” can split across lines. A wider column or shorter wording keeps them together. |
+
+For parallel versions, the same row order, units and scope help comparison. The line breaks and column widths can differ. On one bilingual page, paired labels next to a shared value make it easy to match terms. Separate language blocks let someone read continuously in one language, at the cost of looking back and forth to match translations. [Examples and evidence](reading-examples.md#language-and-layout).
 
 ## Japanese text
 
-kumu decides every line break and gives the same breaks to Google and the local images, so a break you see in `kumu render` is the break the deck gets. It breaks at BudouX phrase boundaries, keeps a number with the word after it, and keeps closing marks, opening brackets and 「・」 off the wrong end of a line. Phrase boundaries are not always good breaks: BudouX also cuts between 「に」 and a compound particle (「機能に｜よって」), and a line starting with 「よって」 reads as "therefore". A break also splits words that you emphasized, which weakens the emphasis. When a break reads badly in the image, rephrase, change the width, or put `<br>` where the line should end. A `<br>` goes at a phrase boundary: not between a word and the particle after it (「のは」「ので」「には」「によって」 stay with the line before), not between a number and its unit, and not before an opening bracket (`text/open-bracket`). The last line keeps three characters or more (`layout/orphan-line`).
+kumu sends the same explicit line breaks to local rendering and Google Slides. Small rendering differences can remain (`layout/wrap-unverified`). It breaks at BudouX phrase boundaries, keeps a number with the word after it, and keeps closing marks, opening brackets and 「・」 off the wrong end of a line. Phrase boundaries are not always good breaks: BudouX also cuts between 「に」 and a compound particle (「機能に｜よって」), and a line starting with 「よって」 reads as "therefore". A break also splits words that you emphasized, which weakens the emphasis. When a break reads badly in the image, rephrase, change the width, or put `<br>` where the line should end. A `<br>` goes at a phrase boundary: not between a word and the particle after it (「のは」「ので」「には」「によって」 stay with the line before), not between a number and its unit, and not before an opening bracket (`text/open-bracket`). The last line keeps three characters or more (`layout/orphan-line`).
 
-Spacing follows the writing rules lint checks: a half-width space between Japanese and Latin letters or digits (`text/ja-latin-space`), none before punctuation and closing brackets, after opening brackets, or around 「・」 (`text/punct-space`), and parentheses in Japanese text are full-width （） (`text/halfwidth-paren`). Bold marks a heading or one or two words in a box; Japanese has no italics, and underline means a link.
+kumu's lint conventions include a half-width space between Japanese and Latin letters or digits (`text/ja-latin-space`), none before punctuation and closing brackets, after opening brackets, or around 「・」 (`text/punct-space`), and full-width parentheses （） in Japanese text (`text/halfwidth-paren`). Bold can distinguish a short term. Underlining can suggest a link.
 
 ## Habits that read as machine-made
 
@@ -93,5 +110,7 @@ Each is a default that appears whatever the subject. When you find one, keep it 
 | Cards inside cards; shadows and glows; gradients and neon on dark grounds | kumu draws no shadows or gradients; keep nesting to an enclosure around peers |
 
 ## Sources
+
+[Research and worked examples](reading-examples.md) distinguish findings about attention, recall and task performance from the practical design heuristics below.
 
 Nancy Duarte, *slide:ology* (the one idea, the glance test); Robin Williams, *The Non-Designer's Design Book* (contrast, proximity); Edward Tufte, *Visual Explanations* (the smallest effective difference); Colin Ware, *Visual Thinking for Design* and Cole Nussbaumer Knaflic, *Storytelling with Data* (pop-out and diluted emphasis); Adam Wathan and Steve Schoger, *Refactoring UI* (emphasize by de-emphasizing); and 高橋佑磨・片山なつ『伝わるデザインの基本』 (ジャンプ率).

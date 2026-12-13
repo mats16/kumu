@@ -1,17 +1,17 @@
-// kumu live をファイルなしで呼んだとき、今のフォルダの kumu の JSON から開くものをブラウザーで選ばせる。
+// kumu live をファイルなしで呼んだとき、指定フォルダ以下の kumu の JSON から開くものをブラウザーで選ばせる。
 import { lstatSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { createLocalApp, errorStatus, sendShell } from "./app.ts";
 import { openInOs, type LocalServer } from "./listen.ts";
 
 export type LiveCandidate = { file: string; kind: "slides" | "canvas" | "docs"; title: string; detail: string | number; incompatible?: string[]; create?: { cover?: string } };
 /** 選択画面が最初に読む JSON（#kumu-boot） */
-export type PickData = { pick: { dir: string; platform: string; candidates: (LiveCandidate & { id: string })[] } };
+export type PickData = { pick: { dir: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string })[] } };
 
 /** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。 */
 export function liveInputs(dir: string): LiveCandidate[] {
-  return readdirSync(dir).filter((f) => f.endsWith(".json")).sort().flatMap((file): LiveCandidate[] => {
+  return readdirSync(dir, { withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith(".") && f.name.endsWith(".json")).map((f) => f.name).sort().flatMap((file): LiveCandidate[] => {
     let j: Record<string, unknown>;
     try { j = JSON.parse(readFileSync(join(dir, file), "utf8")); } catch { return []; }
     if (!j || typeof j !== "object") return [];
@@ -53,20 +53,35 @@ function createInput(dir: string, candidate: LiveCandidate, en: boolean): void {
   }
 }
 
-export function pickInPage(server: LocalServer, candidates: () => LiveCandidate[], dir: string, open: boolean, show: (candidate: LiveCandidate) => Promise<void>): void {
+export function pickInPage(server: LocalServer, candidates: (dir: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: string) => Promise<void>): void {
   const app = createLocalApp(() => server.port);
   const active = new Map<string, string>();
   let opening = false;
-  // 別タブの作成で候補の順や空き名が変わっても、選んだ原稿以外を開かない。
-  const id = (c: LiveCandidate) => JSON.stringify([c.kind, c.file, c.create]);
-  const snapshot = (): PickData["pick"] => ({ dir, platform: process.platform, candidates: candidates().map((item) => ({ ...item, id: id(item) })) });
-  app.post("/reveal", (c) => { openInOs(dir); return c.body(null, 204); });
+  const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name).sort();
+  function directory(path = "") {
+    let dir = root;
+    // 各階層で実際に表示する名前だけを受け付け、リンクや親への移動を防ぐ。
+    for (const part of path ? path.split("/") : []) {
+      if (!folders(dir).includes(part)) throw new KumuError("フォルダが見つかりません。トップから選び直してください。");
+      dir = join(dir, part);
+    }
+    return dir;
+  }
+  const snapshot = (path: string, dir = directory(path)): PickData["pick"] => {
+    return { dir: path, root: basename(root) || root, folders: folders(dir), platform: process.platform,
+      candidates: candidates(dir).map((item) => ({ ...item, id: JSON.stringify([item.kind, join(path, item.file), item.create]) })) };
+  };
+  app.post("/reveal", (c) => { openInOs(directory(c.req.query("dir"))); return c.body(null, 204); });
   app.post("/pick", async (c) => {
+    const path = c.req.query("dir") ?? "";
     const form = new URLSearchParams(await c.req.text()), key = form.get("id"), en = form.get("language") === "en";
-    const chosen = candidates().find((item) => id(item) === key);
-    if (!chosen || chosen.incompatible) return c.json({ error: en ? "This file is unavailable. Choose again from the updated list." : "このファイルは開けません。更新された一覧から選び直してください。", pick: snapshot() }, 400);
-    if (opening) return c.json({ error: en ? "Another file is opening. Try again shortly." : "別のファイルを開いています。少し待ってから選び直してください。", pick: snapshot() }, 409);
-    if (!chosen.create && active.get(chosen.kind) === chosen.file) return c.json({ path: "/" + chosen.kind });
+    const dir = directory(path), pick = snapshot(path, dir);
+    const chosen = pick.candidates.find((item) => item.id === key);
+    if (!chosen || chosen.incompatible) return c.json({ error: en ? "This file is unavailable. Choose again from the updated list." : "このファイルは開けません。更新された一覧から選び直してください。", pick }, 400);
+    if (opening) return c.json({ error: en ? "Another file is opening. Try again shortly." : "別のファイルを開いています。少し待ってから選び直してください。", pick }, 409);
+    const file = join(dir, chosen.file);
+    if (!chosen.create && active.get(chosen.kind) === file) return c.json({ path: "/" + chosen.kind });
     let created = false;
     opening = true;
     try {
@@ -75,18 +90,26 @@ export function pickInPage(server: LocalServer, candidates: () => LiveCandidate[
         createInput(dir, chosen, en);
         created = true;
       }
-      await show(chosen);
-      active.set(chosen.kind, chosen.file);
+      await show(chosen, file, path ? "/?dir=" + encodeURIComponent(path) : "/");
+      active.set(chosen.kind, file);
       return c.json({ path: "/" + chosen.kind });
     } catch (e) {
       const reason = en && e instanceof Error && errorStatus(e) === 409 ? "Finish pending edits and feedback before switching files." : (e as Error).message;
       const error = !created ? reason : en ? `Created ${chosen.file} but could not open it.\n${reason}` : `${chosen.file} を作成しましたが、開けません。\n${reason}`;
-      return c.json({ error, pick: snapshot() }, errorStatus(e) as 400);
+      return c.json({ error, pick: snapshot(path) }, errorStatus(e) as 400);
     } finally { opening = false; }
   });
-  app.get("/", (c) => sendShell(c, "kumu live", {
-    pick: snapshot(),
-  } satisfies PickData));
+  app.get("/", (c) => {
+    const path = c.req.query("dir") ?? "";
+    let pick: PickData["pick"];
+    try { pick = snapshot(path); }
+    catch (e) {
+      // プレビュー中にフォルダが消えても一覧に戻れるようにする。作成・表示の POST は転送しない。
+      if (path && (e instanceof KumuError || ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? ""))) return c.redirect("/");
+      throw e;
+    }
+    return sendShell(c, "kumu live", { pick });
+  });
   app.get("/:kind{slides|canvas|docs}", (c) => c.redirect("/"));
   server.use(app);
   console.error(`${server.url} （ファイルを開く・新規作成）`);

@@ -28,7 +28,7 @@ function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
 const HELP = `usage: kumu <command> canvas.json
   html canvas.json --out <dir>             Write a standalone index.html.
   live canvas.json [--port 8080] [--no-open] [--claude | --feedback]
-    Reload on save while preserving pan and zoom. Omit the file to open or create one in the current directory.
+    Reload on save while preserving pan and zoom. Omit the file to browse folders (see kumu live --help).
     By default, --claude sends the prompt and board source to the Claude Agent SDK on submit and saves edits.
     For an external agent, start with --feedback in the background and follow next in the JSON output.
     Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.

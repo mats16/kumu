@@ -10,7 +10,7 @@ import { listen, openInOs, type LocalServer } from "./listen.ts";
 import { watchBuild } from "./watch.ts";
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
-export type Session = { previewId: string; file: string; title: string; error: string; picker: boolean; mode?: "claude" | "feedback"; revision?: string } & (
+export type Session = { previewId: string; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
   | { kind: "slides" | "docs"; input: ViewerInput | null }
   | { kind: "canvas"; input: CanvasInput | null }
 );
@@ -19,6 +19,7 @@ export type PreviewStartOptions = {
   rejectInitialBuildError?: boolean;
   /** 選択画面が開いているサーバー。形式ごとの URL にアプリを載せる */
   server?: LocalServer;
+  pickerUrl?: string;
 };
 
 export type PreviewContext = {
@@ -48,7 +49,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
 }): Promise<{ url: string; rebuild(): Promise<void>; close(): Promise<void> }> {
   const file = resolve(o.file), events = createEvents();
   const previewId = randomUUID();
-  let session: Session = { previewId, kind: o.kind, file, picker: !!o.server, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
+  let session: Session = { previewId, kind: o.kind, file, pickerUrl: o.pickerUrl, title: "", error: "", input: null, mode: o.kind === "docs" ? undefined : o.feedback ? "feedback" : "claude" } as Session;
   const watcher = await watchBuild<{ input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: o.build, rejectInitialBuildError: o.rejectInitialBuildError,
     onBuild: (r) => {

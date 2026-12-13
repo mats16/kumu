@@ -64,9 +64,11 @@ export const USAGE = `usage: kumu <command> [arguments]
     variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
       Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
       Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [deck.json|canvas.json|doc.json] [--port 8080] [--no-open] [--claude | --feedback]
+    live [deck.json|canvas.json|doc.json | --live-root <dir>] [--port 8080] [--no-open] [--claude | --feedback]
       Open the slide editor with live reload, page navigation, variant comparison, undo and windowed or full-screen
-      slideshows. Pass canvas.json for a board. Omit the file to open or create files at /.
+      slideshows. Pass canvas.json for a board. Omit the file to browse folders and open or create files at /.
+      The browser starts in the working directory. Override it with --live-root ~/Documents or KUMU_LIVE_ROOT.
+      The flag takes precedence over the environment variable.
       doc.json opens a read-only, scrolling preview at /docs with an outline. Use --no-open to print the URL
       without launching a browser. Only /slides and /canvas support --claude and --feedback.
       By default, --claude sends the prompt and source to the Claude Agent SDK on submit and saves edits.
@@ -112,7 +114,7 @@ export const USAGE = `usage: kumu <command> [arguments]
   Exit codes: 0 success, 1 check failed (lint, doctor or check), 2 argument, file, font, environment or Google error.`;
 
 export type SlideArgs = Args & { composer?: string | Composer };
-const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
+const VALUES = new Set(["--presentation", "--size", "--pages", "--out", "--port", "--live-root", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
   "--copyright", "--company", "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
 const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
@@ -130,7 +132,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
-  live: ["--port", "--no-open", "--feedback", "--claude", ...COMPILE],
+  live: ["--live-root", "--port", "--no-open", "--feedback", "--claude", ...COMPILE],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: ["--pages", ...COMPILE],

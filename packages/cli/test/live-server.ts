@@ -52,12 +52,12 @@ export async function liveEvents(url: string) {
   return {
     close: () => reader.cancel(),
     // biome-ignore lint: 試験で読む値の形はイベントごとに違う
-    async next(name: "session" | "state", until: (data: any) => boolean = () => true): Promise<any> {
+    async next(name: "session" | "state" | "message", until: (data: any) => boolean = () => true): Promise<any> {
       for (;;) {
         while (!buffer.includes("\n\n")) { const { value, done } = await reader.read(); if (done) throw Error("イベントが届かない"); buffer += decoder.decode(value, { stream: true }); }
         const end = buffer.indexOf("\n\n"), block = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
-        const event = /^event: (.+)$/m.exec(block)?.[1], data = block.split("\n").filter((l) => l.startsWith("data: ")).map((l) => l.slice(6)).join("\n");
+        const event = /^event: (.+)$/m.exec(block)?.[1] ?? "message", data = block.split("\n").filter((l) => l.startsWith("data: ")).map((l) => l.slice(6)).join("\n");
         if (event === name) { const value = JSON.parse(data); if (until(value)) return value; }
       }
     },

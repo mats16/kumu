@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "修理受付の聞き取り結果",
+ "body": [
+   {"type": "row", "itemRatios": [2.06, 1], "items": [
+      {"type": "text", "text": "**店頭・電話の要望**<br>{20:受付時に修理日を伝えたい}", "fontSize": 14, "backgroundColor": "PANEL", "align": "center"},
+      {"type": "text", "text": "**工場の要望**<br>未確認", "fontSize": 14, "align": "center", "backgroundColor": "BACKGROUND"}]},
+   {"type": "row", "items": [
+      {"type": "tag", "text": "店頭窓口", "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "tag", "text": "電話窓口", "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "tag", "text": "修理工場", "fontSize": 20, "backgroundColor": "INVERSE"}]},
+   {"type": "row", "itemRatios": [1, 2.06], "items": [
+      {"type": "text", "text": "**店頭の制約**<br>未確認", "fontSize": 14, "align": "center", "backgroundColor": "BACKGROUND"},
+      {"type": "text", "text": "**電話・工場の制約**<br>{20:今期はシステムを変更できない}", "fontSize": 14, "backgroundColor": "PANEL", "align": "center"}]}]}

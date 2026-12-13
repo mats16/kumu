@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Repair intake interviews",
+ "body": [
+   {"type": "row", "valign": "middle", "items": [
+      {"type": "card", "title": "Store counter", "titleFontSize": 20, "fontSize": 14, "items": [
+         {"title": "Request", "text": "Give a repair date at intake"},
+         {"title": "Unconfirmed", "text": "Store counter constraint"}]},
+      {"type": "card", "title": "Call center", "titleFontSize": 20, "fontSize": 14, "items": [
+         {"title": "Request", "text": "Give a repair date at intake"},
+         {"title": "Constraint", "text": "No system changes this quarter"}]},
+      {"type": "card", "title": "Repair shop", "titleFontSize": 20, "fontSize": 14, "items": [
+         {"title": "Unconfirmed", "text": "Repair shop request"},
+         {"title": "Constraint", "text": "No system changes this quarter"}]}]}]}

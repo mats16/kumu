@@ -1,6 +1,6 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](reading-examples.md) compare different components with the same content in Japanese and English.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](reading-examples.md) compare ways to show the same system, customer situation, figures and rules in Japanese and English.
 
 The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
 
@@ -13,7 +13,7 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - Lists and marks: `list`, `num`, `icon`
 - Tables and code: `table`, `code`
 - Charts and schedules: `bars`, `gantt`
-- Layout: `row`, `stack`, `grid`, `frame`
+- Layout: `row`, `stack`, `grid`, [`frame`](#frame), [complex architecture](#complex-architecture-in-a-frame) and [coordinate examples](#from-relationships-to-coordinates)
 - Diagrams: `flow`, `box`, `arrow`, `image`
 
 ## Keys every component takes
@@ -201,7 +201,7 @@ The three label forms have different costs: page `badges` describe the whole pag
 
 ### `card`
 
-A heading with text, optionally led by an icon, number or logo. The default building block. [cards.json](../examples/gallery/cards.json), centered choices: [choices.json](../examples/gallery/choices.json), corners: [corners.json](../examples/gallery/corners.json), edges: [edges.json](../examples/gallery/edges.json)
+A heading with text, optionally led by an icon, number or logo. Repeated cards present items as peers. [cards.json](../examples/gallery/cards.json), centered choices: [choices.json](../examples/gallery/choices.json), corners: [corners.json](../examples/gallery/corners.json), edges: [edges.json](../examples/gallery/edges.json)
 
 ![cards](../examples/gallery/previews/cards.webp)
 
@@ -360,7 +360,7 @@ Components in `columns` columns, wrapping to new rows ([dark.json](../examples/g
 
 ### `frame`
 
-Components placed by `x`/`y` for diagrams that `row`, `stack` and `grid` cannot express. [diagram.json](../examples/gallery/diagram.json)
+A `frame` gives its children a local coordinate system. It draws nothing itself. In [diagram.json](../examples/gallery/diagram.json), a light `box` shows which systems are on the internal network. The arrows show where the data goes. Moving a system outside the box changes its apparent membership even if all its connections stay the same.
 
 ![diagram](../examples/gallery/previews/diagram.webp)
 
@@ -378,11 +378,50 @@ Components placed by `x`/`y` for diagrams that `row`, `stack` and `grid` cannot 
 
 Keys: `items` (required), `h` (required). Every child except `arrow` requires `x` and `y`, in inches from the frame's top left. Write `w` too, except on `icon` and `num`, whose sizes come from `size`. Arrows use `from`/`to` instead.
 
+#### Complex architecture in a frame
+
+A `frame` is a particularly good fit when a reader needs to see **what belongs where and what crosses those boundaries** at the same time. A `flow` derives columns from connections. A `frame` lets the boundaries determine the positions even when different paths run in opposite directions.
+
+These Japanese examples adapt three pages of a Lakebase workshop. Each diagram is editable. The sources on the slides describe the products. The machine counts, table ownership and paths shown are examples.
+
+![Lakebase compute, storage and read and write paths](../examples/gallery/previews/lakebase_architecture.webp)
+
+**Where does a write become durable?** In the [architecture JSON](../examples/gallery/lakebase_architecture.json), the dashed `box` named `sk` groups the Safekeepers inside storage. The write from `pg4` ends on `sk`. Ending it on the first zone would suggest that one machine suffices. The page returning to `pg1` runs the other way. The two short lines at the right meet the same tall storage box at different heights, so they use points. The diagram and its key are separate frames in a `stack`. The key has its own origin and can move with the diagram.
+
+| What the reader needs to work out | What stays fixed | What changes |
+|---|---|---|
+| [Which pages does a child branch store?](../examples/gallery/previews/lakebase_branches.webp) · [JSON](../examples/gallery/lakebase_branches.json) | A parent page and its child counterpart share an `x`. | Pages 3 and 6 have new versions in place of the dashed references. If page 5 changes, its child label and link change while the other columns stay put. |
+| [Who writes each table?](../examples/gallery/previews/lakebase_tickets.webp) · [JSON](../examples/gallery/lakebase_tickets.json) | The columns identify systems. Each row follows one kind of data. | Customer attributes move toward the app. Ticket history moves toward the lakehouse. Collapsing the two paths into a double-headed arrow could imply that both sides update the same record. |
+
+#### From relationships to coordinates
+
+**Which teams share each record?** In the [repair interviews](reading-examples.md#repair-intake), the call center belongs to both pairs, so two spans over a row work. A different question about the same teams brings in a third pair. The counter and the shop share an item description. Drawing a span between them in the original row would include the call center.
+
+![Each pair of teams can see a different record](../examples/gallery/previews/pairs_en.webp)
+
+[Japanese image](../examples/gallery/previews/pairs_ja.webp) · [Japanese JSON](../examples/gallery/pairs_ja.json) · [English JSON](../examples/gallery/pairs_en.json)
+
+Each team appears once. Each pair has a side of the triangle. A field sits halfway between the teams that can see it. The top and left team centers are at `[6.065, 0.44]` and `[1.665, 4.24]`. Averaging gives `[3.865, 2.34]`. Subtracting half the field's width and height gives its top left, `x: 2.185` and `y: 1.84`. The ticket ID belongs to everyone, so it appears in the lead. Putting it on a side would narrow its scope.
+
+The horizontal lines join IDs. Each sloping line stops at a panel edge and resumes on the far side. For example, the left side runs 4.4 in left for every 3.8 in down. At the bottom of the top panel, 0.4 in below its center, the line starts at `[6.065 − 0.4 × 4.4 / 3.8, 0.84]`, rounded to `[5.6, 0.84]` in the JSON. All lines have `"arrowhead": false` because access is shared. Moving or resizing a panel means recalculating explicit points. An endpoint specified by ID follows its component when the page is rebuilt.
+
+**What still works offline?** At the venue below, the gate checks a local list. The office collects entries later if the connection fails. Keeping both ends of the check inside the venue makes the distinction visible. The two lines crossing the venue boundary carry different records in opposite directions.
+
+![Ticket distribution, local checks and attendance reporting](../examples/gallery/previews/venue_en.webp)
+
+[Japanese image](../examples/gallery/previews/venue_ja.webp) · [Japanese JSON](../examples/gallery/venue_ja.json) · [English JSON](../examples/gallery/venue_en.json)
+
+- **Boundaries.** The built-in `page` body is 12.13 in wide. Here three widths of 3.03 leave two gaps of 1.52 for connections and labels. Sales and the organizer occupy separate regions in the first column. The office and venue each span both routes. A narrower layout changes this arithmetic.
+- **Alignment.** The website and ticket register have different heights. They share a center line at `y = 1.25`. Their top edges are at `1.25 − 0.65 / 2` and `1.25 − 1.14 / 2`. Aligning the tops would tilt the connection.
+- **Endpoints.** Two arrows into the same side of the register can look like one. The website connects to the left. The box office connects from `desk.right` to `tickets.bottom`, using the space below. Both ends here are filled text boxes. Explicit sides require a side on both IDs and determine the bend, so `route` is omitted. See [arrow](#arrow).
+
+The frame keeps its height even if a label wraps. A child's right edge (`x + width`) and bottom edge (`y + height`) must fit the space the frame received. A background `box` and the elements drawn over it are siblings. Moving the box alone leaves its contents behind. After a change, the [rendered image](visual-review.md#reading-the-page) shows whether a caption still belongs to the right line and a route still ends inside the intended region.
+
 ## Diagrams
 
 ### `flow`
 
-Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the arrows between them (`edges`). kumu works out the columns from the arrow directions ([flow.json](../examples/gallery/flow.json)). Use it for a flow that branches, merges or loops back. A straight chain is a `row` with `arrows: true`. Use a `frame` only for layouts that are not a left-to-right flow.
+Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the arrows between them (`edges`). kumu works out the columns from the arrow directions ([flow.json](../examples/gallery/flow.json)). It handles branching, merging and return paths. A `row` with `arrows: true` draws a straight chain. A `frame` can instead place parts by site or arrange several paths around a shared destination.
 
 ![flow](../examples/gallery/previews/flow.webp)
 

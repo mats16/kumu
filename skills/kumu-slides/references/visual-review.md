@@ -31,11 +31,13 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 
 ## Reading the page
 
-- **First impression.** From the image alone, summarize the point in one sentence. Covering the title or substituting a neutral topic in a working copy reveals what the body emphasizes. Does the eye go to the highest value when the point is the largest change?
-- **Check the answer.** Point to the labels, values or route that justify the sentence. What nearby conclusion would be wrong? Try the boundary itself and a case just beyond it. What changes if the forecast label, the color or the speaker is missing?
+- **First impression.** From the image alone, summarize the point in one sentence. Covering the title or substituting a neutral topic in a working copy reveals what the body emphasizes. What looks like a unit? Which difference stands out? Does the eye go to the highest value when the point is the largest change?
+- **Reconstruct the relationships.** With the image in view, name what each boundary means and trace a connection from end to end. Which words or marks establish who uses, operates or hosts something? Can you distinguish a request from an existing capability?
+- **Look for a plausible wrong answer.** Did a crossing look like a junction, two neighboring problems like cause and effect, an unknown like “none,” or two aligned lists like matched pairs? What remains genuinely open? For a rule, try the boundary itself and a case just beyond it. For a comparison, check the labels, values and qualifications.
+- **Test the composition.** Imagine changing one relationship while keeping every participant. Which part of the image would have to change? If the answer is only a word, would a different grouping make the difference easier to find? Conversely, does moving independent items change the apparent story? [Examples of this reasoning](design-principles.md#inventing-a-composition).
 - **Across languages.** Ask the same question of each version. Check the actor, comparison period, units, uncertainty and exceptions. Read each title alone. Does “only” or 「だけ」 still restrict the same action as in the body? Could one version answer a question the other leaves open? Look for a missing negative, a split unit or an untranslated source label.
 
-[Worked comparisons with answer keys](reading-examples.md) show both tests. When comparing variants, a fresh reader seeing just one version can give an unaided summary before seeing the question. Asking directly first reveals what to look for. Record what the reader got right or missed separately from which design they liked. A model reading a render can flag ambiguity. Human comprehension or reading speed needs a test with people.
+[Worked examples with answer keys](reading-examples.md) separate first impressions from answers to specific questions. A fresh reader seeing just one version can give an unaided summary before seeing the question. Asking directly first reveals what to look for. Record what the reader got right or missed separately from which design they liked. A model reading a render can flag ambiguity. Human comprehension or reading speed needs a test with people.
 
 ## Per-page checklist
 
@@ -44,10 +46,10 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - **Clipping and overflow**: no text sticks out of a box, card or the page. No text overlaps other text or shapes.
 - **Line breaks**: no break in the middle of a word, between a number and its unit, inside an emphasized phrase, or before a particle (「機能に｜よって」). The last line is not just 1–2 characters (`layout/orphan-line` predicts this, and you still confirm line breaks in the image). Fixes: [Japanese text](design-principles.md#japanese-text).
 - **Space**: whitespace separates groups and leaves the focal point easy to find. An empty band between a label and its figure may make them look unrelated.
-- **Crowding**: not so many components that the text looks small. If there are too many, split the page.
+- **Density.** At normal size, find an entry point and follow one real case to its answer. Try the exception or the route in the other direction. Is it easy to jump to a neighboring line or lose a qualification? What would a reader have to memorize if this page were split? See [Reading a dense page](design-principles.md#reading-a-dense-page).
 - **Sizes**: the smallest label the answer depends on is legible at the intended size. Check hierarchy and consistency across similar pages against [visual design](visual-design.md#text-sizes).
 - **Emphasis**: does the most prominent mark support the message? Can you still distinguish the alternatives by labels, position or shape without relying on hue? A page can work without an accent.
-- **Diagrams**: arrows point the right way and connect to the boxes they should. Step numbers follow the order. Lines of different kinds (for example copying data and querying it) look different and the page says which is which; the main flow runs one way; boxes say concrete names; a release-stage label sits beside its feature ([Diagrams, charts and labels](design-principles.md#diagrams-charts-and-labels)).
+- **Diagrams.** Do boundaries, spacing and similar marks support the intended groups? Follow each important path through turns and crossings. Do the endpoints, verbs and arrowheads agree? Can someone distinguish a shared service from separate copies or a proposed link from a current one? Do step numbers imply a real order, and does a release-stage label sit beside its feature? See [What a diagram implies](design-principles.md#what-a-diagram-implies).
 - **Images and icons**: no dashed gray squares (a wrong icon name or an unreadable image). Text on top of images is readable.
 - **Numbers**: they have units, and the page has a source line at the bottom. Chart values match the numbers in the text.
 - **Tables**: column widths fit the contents, and no cell has a single character wrapped to the next line.
@@ -58,8 +60,8 @@ kumu render deck.json --copyright "…" --pages 3,5 --size large --out render  #
 - Reading only the titles in order, the story holds together.
 - Titles with the same job read consistently. A lookup heading can differ from a finding.
 - A change in form has a reason, such as switching from the trend to an exact lookup.
-- Pages that compare the same two things keep them on the same sides, and a before-and-after pair keeps one skeleton, so only what changed moves.
-- Not too many similar pages in a row.
+- In a comparison, can someone distinguish a real change from a box that merely moved? When the view changes scale, can they find the same part again? Do line styles, labels and colors retain their meaning?
+- Does repetition help someone find the same role again, or give unrelated messages the appearance of being peers?
 - Kickers and takeaway bands appear only on the pages that need them, not on every page.
 
 ## lint layout diagnostics and fixes
@@ -69,13 +71,13 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | Diagnostic | Fix |
 |---|---|
 | `layout/two-lines` (title or lead on two lines) | Shorten the statement; move details to `lead` or the body |
-| `layout/body-lines` (body over 8 lines) | Cut text or split the page |
+| `layout/body-lines` (one shape estimated to contain over 8 lines of body text after wrapping) | Look for repeated explanations or a separate question that can stand alone. Keep the terms of a comparison visible together |
 | `layout/text-overlap`, `layout/text-overflow` (text overflows) | Cut text. Widen the text-heavy component with the `row`'s `itemRatios`. Do not cram it in by lowering `fontSize` |
 | `layout/min-size` (under 11pt) | Set `fontSize` to 11 or more. If it no longer fits, cut text |
 | `layout/contrast` (text and background too close) | Remove the text color and let the `backgroundColor` decide it. Use a different role for the background, such as `PANEL` or `INVERSE` |
 | `layout/text-on-image` (text on an image is hard to read) | Make the `overlay` of `background` stronger, or move the text off the image |
 | `layout/off-page` (outside the page) | Check `x`, `y`, `w`, `h` in the `frame` |
-| `layout/arrow-mid`, `layout/axis-near` (arrows out of place) | Connect both ends of the arrow by `id`, and lay boxes out with `arrows: true` on a `row` |
+| `layout/arrow-mid`, `layout/axis-near` (arrows out of place) | Check the endpoints and connect them by `id`. For a straight sequence a `row` with `arrows: true` keeps the arrows centered |
 | `layout/box-padding` (text too close to the edge of a filled box) | Increase `padding` or shorten the text |
 | `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, add `<br>` at a natural break, or widen the table column with `columnRatios` |
 | `layout/mid-gap` (large empty band in the middle of the body) | Add missing content, set `valign: "middle"` on the last `row`, or drop `takeaway` if it leaves the middle hollow |
@@ -87,7 +89,7 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/size-step` (sizes less than 1.25× apart) | Make them the same, move one a full step ([visual-design.md](visual-design.md#text-sizes)), or also change the weight or color. Across pages, give the same role one size |
 | `layout/line-length`, `layout/large-text-wrap` (lines too long, large text wrapping) | Split the text into columns with a `row` or narrow `w`; keep large text to a few words and put the explanation below it at the body size |
 | `text/repeated-label`, `structure/kicker-repeat` (the same words repeated) | Say it once: move a repeated cell value into the column or row heading, and drop a kicker that repeats the title |
-| `layout/monotone-pages` (3+ identical box layouts or 4+ identical body layouts in a row) | Break up the sequence by matching each page's content to a different component (`table`, `stat`, `bars`, `list`, diagram, or plain `text`); the check compares element kinds, positions, and sizes |
+| `layout/monotone-pages` (3+ identical box layouts or 4+ identical body layouts in a row) | The check compares element kinds, positions and sizes. Keep the repeated layout if the pages invite comparison. Otherwise reconsider which relationships each body should show |
 
 ## After fixing
 

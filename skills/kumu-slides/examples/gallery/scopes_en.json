@@ -1,0 +1,13 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Repair intake interviews",
+ "body": [
+   {"type": "row", "itemRatios": [2.06, 1], "items": [
+      {"type": "text", "text": "**Request from the store counter and call center**<br>{20:Give a repair date at intake}", "fontSize": 14, "backgroundColor": "PANEL", "align": "center"},
+      {"type": "text", "text": "**Repair shop request**<br>Unconfirmed", "fontSize": 14, "align": "center", "backgroundColor": "BACKGROUND"}]},
+   {"type": "row", "items": [
+      {"type": "tag", "text": "Store counter", "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "tag", "text": "Call center", "fontSize": 20, "backgroundColor": "INVERSE"},
+      {"type": "tag", "text": "Repair shop", "fontSize": 20, "backgroundColor": "INVERSE"}]},
+   {"type": "row", "itemRatios": [1, 2.06], "items": [
+      {"type": "text", "text": "**Store counter constraint**<br>Unconfirmed", "fontSize": 14, "align": "center", "backgroundColor": "BACKGROUND"},
+      {"type": "text", "text": "**Constraint on the call center and repair shop**<br>{20:No system changes this quarter}", "fontSize": 14, "backgroundColor": "PANEL", "align": "center"}]}]}

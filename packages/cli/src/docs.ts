@@ -64,7 +64,7 @@ function needTheme(a: Args, d: Doc): void {
 }
 
 /** 全ファイルの競合を先に確認してから、依存する原稿と画像を写す。 */
-function init(path: string, out: string, a: Args): void {
+export function copyTemplate(path: string, out: string, a: Args): void {
   // 既定ロゴは組むときに補う値なので、テンプレート内の依存ファイルには含めない。
   const options = { ...mdOpts(a), logo: undefined, applyTheme: false };
   const { document: d, manifest: root } = compileDocumentWithManifest(path, options), base = d.base;
@@ -72,7 +72,7 @@ function init(path: string, out: string, a: Args): void {
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const manifests = new Set([resolve(path), d.fs.realpath(path)]);
   const copies = d.readFiles.filter((file) => inside(file) && !manifests.has(file)).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
-  for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`init はテンプレートの外の原稿を写せない: ${name}。doc.json のフォルダ内に移す`);
+  for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`テンプレートの外の原稿を写せない: ${name}。doc.json のフォルダ内に移す`);
   const manifest = join(out, "doc.json");
   for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} がもうある。空の --out フォルダを指定する`);
   // remote を写すと、新しい文書の apply がテンプレートの文書を書き換える
@@ -89,7 +89,7 @@ function init(path: string, out: string, a: Args): void {
   const sharedText = shared ? readFileSync(shared, "utf8") : undefined;
   const fs = overlayFs({ ...nodeFs(), exists: () => false, readText: absent, readBytes: absent, textSource: (file) => ({ file, read: () => file === shared ? sharedText! : absent(file) }) }, files);
   try { compileDocument(resolve(manifest), { ...options, fs }); } catch (error) {
-    throw new KumuError(`init は複製先だけで解決できない原稿・画像を写せない。ローカル画像をテンプレート内に置き、原稿からの相対パスで参照する（${(error as Error).message}）`, error instanceof KumuError ? error.origin : undefined);
+    throw new KumuError(`複製先だけで解決できない原稿・画像を写せない。ローカル画像をテンプレート内に置き、原稿からの相対パスで参照する（${(error as Error).message}）`, error instanceof KumuError ? error.origin : undefined);
   }
   mkdirSync(out, { recursive: true });
   for (const c of copies) { mkdirSync(dirname(c.to), { recursive: true }); writeFileSync(c.to, files[resolve(c.to)]!); }
@@ -222,18 +222,13 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   if (a.bools.has("--version")) return say(version), 0;
   const mdPath = (i: number) => resolve(pos[i] ?? "doc.json");
   const loadForPublish = (p: string) => {
-    if (!existsSync(p)) throw new KumuError(`${p} がない。資料の doc.json を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu-docs init <テンプレートの doc.json>）`);
+    if (!existsSync(p)) throw new KumuError(`${p} がない。資料の doc.json を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu copy-template <doc.json> --out <フォルダ>）`);
     const loaded = compileDocumentWithManifest(p, renderedOpts(a, p));
     warn(loaded.document);
     return loaded;
   };
   if (cmd === "themes" && !pos.length) return themes(a), 0;
   if (cmd === "schema" && !pos.length) return say(a.bools.has("--brief") ? documentBrief() : JSON.stringify(documentSchema(), null, 2)), 0;
-  if (cmd === "init" && pos.length === 1) {
-    const out = one(a, "--out");
-    if (!out) throw new KumuError("init は書き出すフォルダを --out <フォルダ> で渡す");
-    return init(pos[0]!, resolve(out), a), 0;
-  }
   if (cmd === "lint" && pos.length === 1) {
     const document = one(a, "--document");
     const d = compileDocument(pos[0]!, document ? renderedOpts(a, pos[0]!) : { ...mdOpts(a), renderDiagram: diagramPath });

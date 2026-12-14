@@ -1,4 +1,4 @@
-import { applySettings, resolveSettings } from "./config.ts";
+import { applySettings, BRAND_FLAGS, resolveSettings } from "./config.ts";
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadComposer } from "./composer-input.ts";
@@ -63,8 +63,21 @@ export const size = (a: Args): Size => {
   return s as Size;
 };
 
+function slideBrand(a: Args) {
+  return {
+    copyright: one(a, "--copyright") ?? "",
+    author: { name: one(a, "--author-name"), role: one(a, "--author-role"), company: one(a, "--company") },
+  };
+}
+
+export function liveBrand(explicit: Args) {
+  const a = { ...explicit, flags: new Map(explicit.flags) };
+  applySettings(a, resolveSettings(explicit, BRAND_FLAGS));
+  return slideBrand(a);
+}
+
 export function slideLoadOptions(a: SlideArgs): LoadOptions {
-  return { copyright: one(a, "--copyright") ?? "", company: one(a, "--company") ?? "", themeDirs: (a.flags.get("--theme-dir") ?? []).map((dir) => resolve(dir)), assetsDirs: a.flags.get("--assets") ?? [],
+  return { ...slideBrand(a), themeDirs: (a.flags.get("--theme-dir") ?? []).map((dir) => resolve(dir)), assetsDirs: a.flags.get("--assets") ?? [],
     ...(a.composer === undefined ? {} : { composer: a.composer }) };
 }
 

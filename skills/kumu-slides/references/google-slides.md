@@ -28,12 +28,12 @@ This creates files in Drive and rewrites decks. Ask the following and wait for a
 
 - The Drive folder to put it in (URL or ID)
 - The deck name (`YYYYMMDD_name`; it stops if the name does not start with a date)
-- The copyright notice (`--copyright`) and the company name shown at the bottom left of the cover (`--company`; omit if none)
+- The copyright notice (`--copyright`) and the default company name for the cover and copyright (`--company`; omit if none)
 - The theme to use (`theme`, `theme_name`, or `theme_file` in deck.json; a custom theme file if the user has one)
 
 When updating an existing deck with `apply`, also confirm which deck will be rewritten: the deck in deck.json's `remote.google.fileId`, whose `title` and `url` `plan` prints.
 
-Keep the copyright and company values used for local review when creating or updating the deck. For a company-branded cover, set `export KUMU_COMPANY="<company name>"` in the shell used for every command below, or repeat `--company "<company name>"` on each compiling command. The company name is not recovered from the existing deck when the option is omitted.
+Keep the [author and copyright settings](install.md#user-settings) used for local review when creating or updating the deck. A cover without `speaker` uses the configured name, role and company. A `speaker` object replaces all three for that cover and leaves the copyright unchanged. To set the default company, use `export KUMU_COMPANY="<company name>"` in the shell used for every command below, or repeat `--company "<company name>"` on each compiling command. The company name is not recovered from the existing deck when the option is omitted.
 
 Keep the locally reviewed composer too: pass `--composer sharp` or `--composer ./composer.ts` to `new`, `plan`, `apply`, `lint`, and `compare`, or set `KUMU_COMPOSER` once. `thumbnails` reads Google's images and does not accept `--composer`. Omitting the setting selects `default`; the existing deck's composer is not loaded for you. Creating or changing a module is covered by [kumu-slides-composers](../../kumu-slides-composers/SKILL.md).
 

@@ -7,20 +7,29 @@ import { parseArgs, type Args } from "./args.ts";
 const COMPILE = ["--copyright", "--company", "--theme-file", "--default-theme", "--assets", "--logo", "--lang"];
 export const DOCS_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   schema: ["--brief"], themes: ["--theme-file", "--default-theme"],
-  init: ["--out", ...COMPILE],
   lint: ["--document", "--template", "--brief", "--external", "--no-suppress", "--hook", ...COMPILE],
   "refs-dump": COMPILE,
   render: ["--out", "--size", "--pages", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE], live: ["--port", "--no-open", "--claude", ...COMPILE],
   new: COMPILE, apply: ["--force", ...COMPILE], check: ["--template", "--out", ...COMPILE], export: [],
 };
+export const COPY_TEMPLATE_FLAGS = ["--out", ...COMPILE];
+export const DOC_BUILD_SETTINGS = `  Build settings
+    Flags override environment variables, then $KUMU_HOME/config.json (default ~/.kumu/config.json), then defaults.
+    Asset directories are additive. For example, use --assets a --assets b.
+    --company <name>         Company from author.company for the default copyright (KUMU_COMPANY).
+    --copyright <text>       Copyright notice (KUMU_COPYRIGHT).
+    --theme-file <path>      Repeat for each theme JSON. KUMU_DOCS_THEME_FILE uses ":" on macOS/Linux or ";" on Windows.
+    --default-theme <name>   Fallback theme (KUMU_DOCS_DEFAULT_THEME).
+    --assets <dir>           Repeat for each directory. Search flags, KUMU_ASSETS (":" on macOS/Linux, ";" on Windows), then $KUMU_HOME/assets.
+    --logo <URL|path>        Default cover.logo (KUMU_DOCS_LOGO).
+    --lang <language>        Language for captions and sources (KUMU_DOCS_LANG).`;
 export const USAGE = `usage: kumu-docs <command> [arguments]
   kumu-docs --version
   kumu-docs --help or kumu-docs <command> --help
   Local commands
     schema [--brief]                           Print the doc.json schema or compact reference (kumu schema docs).
     themes                                     List standard and custom themes.
-    init <template-doc.json> --out <dir>       Copy the manifest, Markdown and images without remote. Never overwrite files.
     lint <doc.json> [--document <document>] [--template <doc.json>] [--brief] [--external] [--no-suppress] [--hook]
       Check structure, writing, layout and section facts. Add Google checks with --document.
       Use --external to flag links to sources in the refs ledger unless marked public: true.
@@ -33,7 +42,7 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     live <doc.json> [--port <number>] [--no-open] [--claude]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
       The server picks a free port by default. Use --port to specify one.
       Browse the outline and see changes on save. Chat (default --claude) uses Claude Code to edit the manifest and Markdown files directly.
-      Settings saves ui.language, company and copyright in $KUMU_HOME/config.json.
+      Settings saves ui.language, author and copyright in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]
       Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.
@@ -42,16 +51,7 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     check <document> [doc.json] [--template <doc.json>] [--out <dir>]
       Check the saved document and export document.json, text.md, doc.pdf and page images.
     export <document> <output.docx|output.pdf> Export as Word or PDF.
-  Build settings
-    Flags override environment variables, then $KUMU_HOME/config.json (default ~/.kumu/config.json), then defaults.
-    Asset directories are additive. For example, use --assets a --assets b.
-    --company <name>         Company for the default copyright (KUMU_COMPANY).
-    --copyright <text>       Copyright notice (KUMU_COPYRIGHT).
-    --theme-file <path>      Repeat for each theme JSON. KUMU_DOCS_THEME_FILE uses ":" on macOS/Linux or ";" on Windows.
-    --default-theme <name>   Fallback theme (KUMU_DOCS_DEFAULT_THEME).
-    --assets <dir>           Repeat for each directory. Search flags, KUMU_ASSETS (":" on macOS/Linux, ";" on Windows), then $KUMU_HOME/assets.
-    --logo <URL|path>        Default cover.logo (KUMU_DOCS_LOGO).
-    --lang <language>        Language for captions and sources (KUMU_DOCS_LANG).
+${DOC_BUILD_SETTINGS}
   Exit codes: 0 success, 1 check failed, 2 invalid arguments, input or environment.`;
 
 const BOOLS = new Set(["--hook", "--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open", "--claude"]);

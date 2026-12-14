@@ -4,7 +4,8 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { KumuError } from "@kumu/core/errors";
-import { readConfig, uiSettings, saveLiveSettings, type UiSettings } from "../../config.ts";
+import { AUTHOR_FIELDS } from "@kumu/core/author";
+import { editableSettings, readConfig, uiSettings, saveSettings, type UiSettings } from "../../config.ts";
 import { ConflictError, ForbiddenError } from "../../source-file.ts";
 import { IMAGE_MB, MAX_IMAGES } from "../chat-images.ts";
 import * as bundled from "../web.gen.ts";
@@ -57,21 +58,18 @@ export function createLocalApp(port: () => number, refreshBrand: () => void, web
       : en && "en" in e && typeof e.en === "string" ? e.en : e.message;
     return c.json({ error: message }, status as 400);
   });
-  app.get("/api/settings", (c) => {
-    const config = readConfig();
-    const { language } = uiSettings(config);
-    const { company, copyright } = config.raw ?? {};
-    return c.json({ language, company: typeof company === "string" ? company : "", copyright: typeof copyright === "string" ? copyright : "" }, 200, { "cache-control": "no-store" });
-  });
+  app.get("/api/settings", (c) => c.json(editableSettings(readConfig()), 200, { "cache-control": "no-store" }));
   app.post("/api/settings", jsonBody, async (c) => {
-    const body = c.req.valid("json"), { language, company, copyright } = body;
-    if (!Object.keys(body).length || Object.keys(body).some(k => !["language", "company", "copyright"].includes(k)))
-      throw liveError("Specify language, company or copyright.", "language、company、copyright のいずれかを指定する");
+    const body = c.req.valid("json"), { language, author, copyright } = body;
+    if (!Object.keys(body).length || Object.keys(body).some(k => !["language", "author", "copyright"].includes(k)))
+      throw liveError("Specify language, author or copyright.", "language、author、copyright のいずれかを指定する");
     if (language !== undefined && language !== "ja" && language !== "en") throw liveError("Choose en or ja.", "言語は en か ja を指定する");
-    if (company !== undefined && typeof company !== "string") throw liveError("Enter company as text.", "会社名は文字列で指定する");
+    if (author !== undefined && (!author || typeof author !== "object" || Array.isArray(author) || !Object.keys(author).length ||
+      Object.entries(author).some(([key, value]) => !AUTHOR_FIELDS.some(k => k === key) || typeof value !== "string")))
+      throw liveError("Enter name, role or company as text in author.", "author に name、role、company のいずれかを文字列で指定する");
     if (copyright !== undefined && typeof copyright !== "string") throw liveError("Enter copyright as text.", "コピーライトは文字列で指定する");
-    await saveLiveSettings({ ...(language && { language }), company, copyright });
-    if (company !== undefined || copyright !== undefined) refreshBrand();
+    await saveSettings({ ...(language && { language }), author, copyright });
+    if (author !== undefined || copyright !== undefined) refreshBrand();
     return c.json({ ok: true });
   });
   if (web.revision !== undefined) app.get("/assets/revision", (c) => c.text(web.revision!, 200, { "cache-control": "no-store" }));

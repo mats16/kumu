@@ -7,14 +7,16 @@ import type { PreviewStartOptions } from "./live/server/preview.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
-import { DOCS_COMMANDS } from "./doc-options.ts";
-import { isDoc, main as docsMain } from "./docs.ts";
+import { applySettings, resolveSettings } from "./config.ts";
+import { COPY_TEMPLATE_FLAGS, DOCS_COMMANDS, DOC_BUILD_SETTINGS } from "./doc-options.ts";
+import { copyTemplate, isDoc, main as docsMain } from "./docs.ts";
 import type { GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage } from "./live/server/pick.ts";
-import { COMMANDS, checkCommand, helpOf } from "./commands.ts";
+import { COMMANDS, checkCommand, helpOf, usageOf } from "./commands.ts";
 import { dictCommand } from "./dict-command.ts";
 import { indexCommand } from "./index-command.ts";
+import { configureCommand } from "./configure-command.ts";
 import { resolveRootDir } from "./root-dir.ts";
 import { out, runCli } from "./runtime.ts";
 import { searchCommand } from "./search-command.ts";
@@ -26,9 +28,21 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   if (argv[0] === "--version") return slidesMain(argv, client);
   const help = askedHelp(argv), a = help === null ? parseArgs(argv) : undefined;
   const cmd = a?.pos[0] ?? help;
-  if (cmd === "search" || cmd === "index" || cmd === "dict") {
+  if (cmd === "copy-template") {
+    if (!a) return out(`usage: kumu ${usageOf(cmd).trimStart()}\n${DOC_BUILD_SETTINGS}`);
+    checkCommand(a);
+    const dir = one(a, "--out");
+    if (a.pos.length !== 2 || !dir) throw new KumuError("文書テンプレートと複製先を指定する（kumu copy-template <doc.json> --out <フォルダ>）");
+    applySettings(a, resolveSettings(a, COPY_TEMPLATE_FLAGS));
+    return copyTemplate(a.pos[1]!, resolve(dir), a);
+  }
+  if (cmd === "configure" || cmd === "search" || cmd === "index" || cmd === "dict") {
     if (!a) return out(helpOf(cmd));
     checkCommand(a);
+    if (cmd === "configure") {
+      if (a.pos.length !== 1) throw new KumuError("ユーザー共通の設定を変更するには引数なしで kumu configure を実行する");
+      return configureCommand();
+    }
     if (cmd === "search") return searchCommand(a);
     if (cmd === "index") return indexCommand(a);
     return dictCommand(a);
@@ -75,7 +89,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     await slidesMain(args, client); return;
   }
   let input: string | undefined;
-  if (["lint", "render", "html", "init", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
+  if (["lint", "render", "html", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
   else if (cmd === "new") input = a.pos[3];
   else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した JSON の種類で振り分けて止め方を出す
   else if (cmd === "check") input = a.pos[2];

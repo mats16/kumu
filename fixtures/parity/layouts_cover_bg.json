@@ -1,4 +1,4 @@
 {"apiVersion": "slides/v1", "kind": "page", "type": "cover",
- "kicker": "社内｜背景の画像", "title": "背景に画像を敷き\n半透明の色を重ねる", "subtitle": "overlay は NAVY の 0.55", "speaker": "話す人の名前",
+ "kicker": "社内｜背景の画像", "title": "背景に画像を敷き\n半透明の色を重ねる", "subtitle": "overlay は NAVY の 0.55", "speaker": {"name": "話す人の名前", "company": "Example"},
  "background": {"src": "img/wide.png", "overlay": {"color": "INVERSE", "opacity": 0.55}},
  "speakerNotes": "ページの背景。画像と半透明の四角を、ページ番号の枠より下に送る。版面の領域は使わないので空ける"}

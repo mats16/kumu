@@ -56,10 +56,12 @@ The first page. [cover.json](../examples/gallery/cover.json)
 
 ```json
 {"apiVersion": "slides/v1", "kind": "page", "type": "cover",
- "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": "データ基盤チーム"}
+ "kicker": "社内勉強会", "title": "データ基盤の\n見直し", "subtitle": "取り込みから集計までを 1 つにする", "speaker": {"name": "データ基盤チーム"}}
 ```
 
 Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (optional, string only; a line above the title for the audience, the event or the date. Leaving it out draws the same page as `""`), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
+
+Omit `speaker` to show the configured [author](install.md#user-settings) and the default company. To replace the whole byline on this slide, supply an object such as `"speaker": {"name": "Aki Tanaka", "role": "CTO", "company": "Acme"}`. Each field is an optional plain string. The example above shows only the team name. Missing fields stay hidden, including the company even when a theme sets one. `"speaker": {}` hides all three fields. The copyright notice stays unchanged.
 
 ### `divider`
 

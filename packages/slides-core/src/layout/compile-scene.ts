@@ -7,6 +7,7 @@ import { composerCardShape, resolveComposer } from "@kumu/elements/composer";
 import { deepEqual, memoryFs, overlayFs, readJson } from "@kumu/core/fs";
 import { composePages, layoutDeck } from "../spec/compose-deck.ts";
 import { createSpecEnv } from "../spec/element-layout.ts";
+import type { Author } from "@kumu/core/author";
 import { deckContext, resolveDeckTheme, type Pages, type ThemeContext } from "../theme.ts";
 import { themeSelection } from "@kumu/elements/theme";
 import { DECK_THEME_KEYS, isDict } from "@kumu/elements/spec/schema";
@@ -15,7 +16,8 @@ import { SceneBuilder, sceneMeta, type SceneMeta } from "./scene-builder.ts";
 export type LoadOptions = ElementOptions & {
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
   copyright?: string;
-  /** 表紙の左下の社名（"" なら置かない） */
+  author?: Author;
+  /** 表紙の既定の所属と著作権表示に使う会社名。表紙に speaker があればその所属を表示する */
   company?: string;
   /** ID の先頭（既定は Google エンコード時に自動発行） */
   run?: string;
@@ -52,7 +54,8 @@ export function compileToSceneDetailed(
     deckOrigin: outerDeck ? getOrigin(data) : undefined,
     themeFromDeck: o.themeFromDeck,
     copyright: o.copyright,
-    company: o.company ?? "",
+    author: o.author,
+    company: o.company,
     fs,
   });
   const composer = resolveComposer(o.composer);

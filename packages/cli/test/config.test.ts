@@ -8,7 +8,7 @@ import { compileDocument } from "@kumu/docs-core/compile-document";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { fetchFonts } from "@kumu/render/raster";
 import { KumuError } from "@kumu/core/errors";
-import { applySettings, readConfig, resolveSettings, saveLiveSettings, uiSettings } from "../src/config.ts";
+import { applySettings, readConfig, resolveSettings, saveSettings, uiSettings } from "../src/config.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -22,9 +22,70 @@ function setup(raw?: unknown) {
   return { dir, home, path, env };
 }
 const args = (flags: [string, string[]][] = [], bools: string[] = []) => ({ flags: new Map(flags), bools: new Set(bools) });
-function cli(argv: string[], env: NodeJS.ProcessEnv) {
-  return spawnSync(process.execPath, [resolve("packages/cli/src/cli.ts"), ...argv], { env, encoding: "utf8" });
+function cli(argv: string[], env: NodeJS.ProcessEnv, input?: string) {
+  return spawnSync(process.execPath, [resolve("packages/cli/src/cli.ts"), ...argv], { env, input, encoding: "utf8" });
 }
+
+test("configure は対話で著者と表示言語を保存し、再実行で空入力は維持、- は削除する", () => {
+  const { path, env } = setup();
+  const help = cli(["help", "configure"], env);
+  expect(help.stdout).toContain("interactively");
+  expect(help.stdout).toContain("$KUMU_HOME/config.json");
+  expect(existsSync(path)).toBe(false);
+  const first = cli(["configure"], env, "山田 太郎\n技術部長\nExample\n© 部門\nfr\nja\n");
+  expect(first.status, first.stderr).toBe(0);
+  expect(first.stdout.trim()).toBe(path);
+  expect(first.stderr).toContain("ja または en");
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  expect(saved).toEqual({ author: { name: "山田 太郎", role: "技術部長", company: "Example" }, copyright: "© 部門", ui: { language: "ja" } });
+  const other = { composer: "sharp", docs: { lang: "en" }, ui: { ...saved.ui, model: "sonnet" } };
+  writeFileSync(path, JSON.stringify({ ...saved, ...other }, null, 4));
+  const again = cli(["configure"], { ...env, KUMU_AUTHOR_NAME: "環境", KUMU_COMPANY: "別会社" }, "\n-\n\n-\n-\n");
+  expect(again.status, again.stderr).toBe(0);
+  expect(again.stderr).toContain("[山田 太郎]");
+  const text = readFileSync(path, "utf8");
+  expect(JSON.parse(text)).toEqual({ author: { name: "山田 太郎", company: "Example" }, ...other, ui: { model: "sonnet" } });
+  expect(text).toBe(JSON.stringify(JSON.parse(text), null, 4));
+});
+
+test("旧 init と引数付きの configure は対話せず設定も作らない", () => {
+  const { env, path } = setup();
+  for (const argv of [["init"], ["configure", "deck.json"], ["configure", "--out", "draft"]]) {
+    const result = cli(argv, env, "名前\n\n\n\n\n");
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("configure");
+    expect(result.stderr).not.toContain("設定先");
+    expect(existsSync(path)).toBe(false);
+  }
+  expect(cli(["--help"], env).stdout).not.toMatch(/^ +init\b/m);
+});
+
+test("configure は途中終了や壊れた設定で上書きしない", () => {
+  const { path, env } = setup();
+  expect(cli(["configure"], env, "途中\n").status).toBe(2);
+  expect(existsSync(path)).toBe(false);
+  for (const raw of ['{"company":"旧社名"}', '{"author":{"role":false}}', "{"]) {
+    writeFileSync(path, raw);
+    const result = cli(["configure"], env, "氏名\n\n\n\n\n");
+    expect(result.status).toBe(2);
+    if (raw.includes("company")) expect(result.stderr).toContain("author.company");
+    expect(readFileSync(path, "utf8")).toBe(raw);
+  }
+});
+
+test("author の設定値は項目ごとに引数と環境変数を優先し、文書は氏名と役職を使わない", () => {
+  const { env, path } = setup({ author: { name: "名前", role: "役職", company: "会社" } });
+  const settings = resolveSettings(args([["--author-name", ["引数"]]]), undefined, { ...env, KUMU_AUTHOR_NAME: "別名", KUMU_AUTHOR_ROLE: "環境" });
+  expect(settings.values).toMatchObject({
+    "--author-name": { value: ["引数"], source: "flag" }, "--author-role": { value: ["環境"], source: "env" },
+    "--company": { value: ["会社"], source: "config" },
+  });
+  writeFileSync(path, '{"author":{"nme":"typo"}}');
+  expect(readConfig(env).errors[0]!.message).toMatch(/\/author\/nme.*name に書き直す/);
+  writeFileSync(path, '{"author":{"role":12}}');
+  expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
+  expect(cli(["requests", "fixtures/samples/cover.json"], env).stderr).toContain("/author/role");
+});
 
 test("会社名だけで著作権表示を生成し、指定した表示とテーマの設定を優先する", async () => {
   const page = { apiVersion: "slides/v1", kind: "page", title: "題" };
@@ -40,7 +101,7 @@ test("ファイルがなくても既定値で動き、環境変数と引数は�
   const { env, path } = setup();
   expect(readConfig(env)).toMatchObject({ exists: false, errors: [] });
   expect(resolveSettings(args(), ["--company"], env).values["--company"]).toEqual({ value: null, source: "default" });
-  writeFileSync(path, JSON.stringify({ company: "設定", docs: { theme_file: ["a", "b"] } }));
+  writeFileSync(path, JSON.stringify({ author: { company: "設定" }, docs: { theme_file: ["a", "b"] } }));
   expect(resolveSettings(args(), ["--company"], { ...env, KUMU_COMPANY: "" }).values["--company"]).toEqual({ value: ["設定"], source: "config" });
   const settings = resolveSettings(args([["--company", ["引数"]]]), ["--company", "--theme-file"], { ...env, KUMU_COMPANY: "環境", KUMU_DOCS_THEME_FILE: "env" });
   expect(settings.values["--company"]).toEqual({ value: ["引数"], source: "flag" });
@@ -71,7 +132,7 @@ test.each([null, "", [], 1, [""]].map((value) => [value]))("不正な型や空�
   expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
 });
 
-test.each([{ "theme-dir": [] }, { KUMU_COPYRIGHT: "x" }, { docs: { langage: "ja" } }, { docs: [] }, []].map((value) => [value]))("全体の誤り %j は構造とキーを点検する", (value) => {
+test.each([{ "theme-dir": [] }, { KUMU_COPYRIGHT: "x" }, { author: [] }, { docs: { langage: "ja" } }, { docs: [] }, []].map((value) => [value]))("全体の誤り %j は構造とキーを点検する", (value) => {
   const { env } = setup(value);
   expect(readConfig(env).errors.length).toBeGreaterThan(0);
 });
@@ -118,7 +179,7 @@ test.each(['{', '{"typo": 1}', '{"copyright": null}'])("doctor は %s を診断�
 });
 
 test("doctor は flag・env・config・default の出どころを返す", () => {
-  const { env } = setup({ company: "設定" }); env.KUMU_DOCS_LANG = "ja";
+  const { env } = setup({ author: { company: "設定" } }); env.KUMU_DOCS_LANG = "ja";
   const result = cli(["doctor", "--composer", "sharp"], env);
   const config = JSON.parse(result.stdout).checks.find((c: { id: string }) => c.id === "config");
   expect(config.detail.settings).toMatchObject({ "--composer": { source: "flag" }, "--lang": { source: "env" }, "--company": { source: "config" }, "--copyright": { source: "default" } });
@@ -160,7 +221,7 @@ test("Docs のテーマ一覧も設定ファイルと環境変数・引数の優
 });
 
 
-test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレートの依存に含めない", (source) => {
+test.each(["config", "env", "flag"])("copy-template は %s の既定ロゴをテンプレートの依存に含めない", (source) => {
   const { env, dir, home, path } = setup();
   const logo = join(home, "logo.png");
   writeFileSync(logo, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
@@ -172,7 +233,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
   const meta = { apiVersion: "docs/v1", kind: "document", name: "雛形", cover: { lines: ["題"] }, body: ["body.md"] };
   writeFileSync(manifest, JSON.stringify(meta));
   writeFileSync(join(template, "body.md"), "# 要旨\n\n本文です。\n");
-  const result = cli(["init", manifest, "--out", out, ...extra], env);
+  const result = cli(["copy-template", manifest, "--out", out, ...extra], env);
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
   expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8")).cover).toEqual({ lines: ["題"] });
@@ -182,7 +243,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
   expect(document.blocks.find((b) => b.kind === "cover")).toMatchObject({ logo });
   writeFileSync(manifest, JSON.stringify({ ...meta, cover: { ...meta.cover, logo } }));
   const blocked = join(dir, "blocked");
-  const explicit = cli(["init", manifest, "--out", blocked, ...extra], env);
+  const explicit = cli(["copy-template", manifest, "--out", blocked, ...extra], env);
   expect(explicit.status).toBe(2);
   expect(explicit.stderr).toContain("複製先だけで解決できない");
   expect(existsSync(blocked)).toBe(false);
@@ -190,7 +251,7 @@ test.each(["config", "env", "flag"])("init は %s の既定ロゴをテンプレ
 
 test("doctor は全設定キーを検証し、JSON と brief にすべての不正な位置を示す", () => {
   const invalid = {
-    copyright: null, company: "",
+    copyright: null, author: { company: "", name: null, role: [] },
     composer: [], docs: { theme_file: [], default_theme: null, logo: "", lang: false },
   };
   const { env } = setup(invalid);
@@ -200,7 +261,7 @@ test("doctor は全設定キーを検証し、JSON と brief にすべての不�
   expect(config.status).toBe("error");
   const brief = cli(["doctor", "--brief"], env);
   expect(brief.status).toBe(1);
-  for (const pointer of ["/copyright", "/company", "/composer", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
+  for (const pointer of ["/copyright", "/author/company", "/author/name", "/author/role", "/composer", "/docs/theme_file", "/docs/default_theme", "/docs/logo", "/docs/lang"]) {
     expect(config.message).toContain(pointer);
     expect(brief.stdout).toContain(pointer);
   }
@@ -306,16 +367,16 @@ test("compare のブラウザー比較は CLI オプションだけで追加す�
 
 test("live の設定は変更した項目だけを書き戻し、文書の言語と分ける", async () => {
   const { env, path } = setup();
-  await saveLiveSettings({ language: "en" }, env);
+  await saveSettings({ language: "en" }, env);
   expect(uiSettings(readConfig(env))).toEqual({ language: "en" });
-  const raw = { ...JSON.parse(readFileSync(path, "utf8")), docs: { lang: "ja" }, company: "Example" };
+  const raw = { ...JSON.parse(readFileSync(path, "utf8")), docs: { lang: "ja" }, author: { company: "Example" } };
   writeFileSync(path, JSON.stringify(raw, null, 4));
-  await saveLiveSettings({ model: "test/sonnet", reasoning_effort: "high" }, env);
+  await saveSettings({ model: "test/sonnet", reasoning_effort: "high" }, env);
   expect(uiSettings(readConfig(env))).toEqual({ language: "en", model: "test/sonnet", reasoning_effort: "high" });
-  await saveLiveSettings({ model: undefined, reasoning_effort: undefined }, env);
+  await saveSettings({ model: undefined, reasoning_effort: undefined }, env);
   expect(readFileSync(path, "utf8")).toBe(JSON.stringify(raw, null, 4));
   writeFileSync(path, "{");
-  await expect(saveLiveSettings({ language: "ja" }, env)).rejects.toThrow();
+  await expect(saveSettings({ language: "ja" }, env)).rejects.toThrow();
   expect(readFileSync(path, "utf8")).toBe("{");
   expect(existsSync(path + ".lock")).toBe(false);
 });
@@ -325,7 +386,7 @@ test("設定ファイルのリンク先がないときは読み書きとも直�
   symlinkSync("shared.json", path);
   const error = /config\.json.*リンク先がない.*作成.*リンクを修正/;
   expect(() => uiSettings(readConfig(env))).toThrow(error);
-  await expect(saveLiveSettings({ language: "ja" }, env)).rejects.toThrow(error);
+  await expect(saveSettings({ language: "ja" }, env)).rejects.toThrow(error);
   expect(lstatSync(path).isSymbolicLink()).toBe(true);
   expect(existsSync(join(home, "shared.json"))).toBe(false);
 });
@@ -336,7 +397,7 @@ test("別の live が設定を保存し終えてからリンク先を読み直�
   writeFileSync(target, "{}");
   symlinkSync(target, path);
   mkdirSync(target + ".lock");
-  const saving = saveLiveSettings({ language: "ja" }, env);
+  const saving = saveSettings({ language: "ja" }, env);
   writeFileSync(target, JSON.stringify({ ui: { model: "test/sonnet" } }));
   rmdirSync(target + ".lock");
   await saving;

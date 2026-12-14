@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { compileDeck } from "../src/index.ts";
 import { main } from "../src/cli.ts";
+import { createInput } from "../src/create-input.ts";
 import { servePreview } from "../src/live/server/preview.ts";
 import { listen } from "../src/live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } from "../src/live/server/pick.ts";
@@ -175,6 +176,16 @@ test("ファイルシステムが同名と判定する表紙・原稿・本文�
   const dir = folder({ "Canvas.json": canvas, "Deck.json": deck, "01-COVER.json": "既存", "Doc.json": doc, "BODY.md": "本文" });
   for (const item of newInputs(dir)) {
     for (const name of [item.file, ...Object.values(item.create)]) expect(existsSync(join(dir, name))).toBe(false);
+  }
+});
+
+test("表紙とデッキのどちらが先に作られても上書きせず、新しく書いた表紙だけを取り消す", () => {
+  const input = { kind: "slides", file: "deck.json", create: { cover: "01-cover.json" } } as const;
+  for (const existing of [input.file, input.create.cover]) {
+    const dir = folder({ [existing]: "既存" });
+    expect(() => createInput(dir, input, true)).toThrow("Could not create deck.json");
+    expect(readdirSync(dir)).toEqual([existing]);
+    expect(readFileSync(join(dir, existing), "utf8")).toBe("既存");
   }
 });
 

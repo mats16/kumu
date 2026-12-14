@@ -51,7 +51,7 @@ File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, 
 | `font`, `mono` | the text font and the monospace font. Only fonts kumu has measured are accepted; another name stops and lists them |
 | `colors` | color role → 6 hex digits (`"ACCENT": "E4002B"`). Roles you leave out keep the navy values. `kumu schema --brief` lists every role |
 | `cornerRadius` | the corner radius of rounded boxes in inches (default `0.1`), the same for the whole deck |
-| `copyright`, `company` | a fixed copyright notice and cover company name. Write them only when every deck with this theme must show them; they win over `--copyright` and `--company` |
+| `copyright`, `company` | a fixed copyright notice and default cover company. They override `--copyright` and `--company`. A cover's `speaker` can still replace the affiliation |
 | `footer` | where the copyright notice and the page number go (below) |
 | `badgeSlot` | where the page badges go (below) |
 | `pageLayouts` | named page layouts (below) |
@@ -71,7 +71,7 @@ Built-in layouts and their blocks (default values in parentheses):
 | | `body` `{x, y, w, h}` | the body area without a lead; a lead moves it down 0.16 in. `y + h` is the bottom of the takeaway band (0.6, 1.62, 12.13, 4.98) |
 | | `citation` `{x, y, w}` | the source line (0.6, 6.68, 12.13) |
 | `cover` | `title` `{x, y, w}` | `y` is the top of the kicker; the title is at `y + 0.4` (0.6, 2.3, to the right edge of the body) |
-| | `company`, `speaker` `{x, y, w}` | company name (0.6, 6.7) and speaker (0.6, 6.25); their width defaults to the title's |
+| | `company`, `speaker` `{x, y, w}` | company (0.6, 6.7) and name with role (0.6, 6.25). Both blocks use the cover's `speaker` object when present, otherwise the author defaults. Each block defaults to the title width |
 | `divider` | `title` `{x, y, w}` | `y` is the top of the chapter number; the title is at `y + 1.55`, the subtitle at `y + 2.3` (0.6, 1.9) |
 | `image-left`, `image-right` | as `page`, plus `areas.image` | half the page is the image area (stopping above the footer); title and body go in the other half |
 

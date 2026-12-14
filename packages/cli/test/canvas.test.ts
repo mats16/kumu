@@ -110,6 +110,7 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         let clicked = false;
         const root = document.getElementById("root"), viewer = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false, onTitleClick: () => clicked = true });
         await viewer.ready;
+        check(root.querySelector(".kumu-canvas-brand"), "既定ではロゴを表示する");
         const title = root.querySelector("button.kumu-canvas-title").getBoundingClientRect();
         document.elementFromPoint(title.x + title.width / 2, title.y + title.height / 2).click();
         check(clicked, "タイトルにクリックが届かない");
@@ -192,7 +193,8 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         await copyReady;
         check(copied?.type==="image/png","PNG clipboard copy");
         viewer.destroy(); check(!root.children.length, "destroy");
-        const remounted = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false });
+        const remounted = mountCanvasViewer(root, { canvas: compiled.canvas }, { webFonts: false, hideLogo: true });
+        check(root.querySelector(".kumu-canvas-heading").textContent === compiled.canvas.title && !root.querySelector(".kumu-canvas-brand") && root.querySelector(".kumu-canvas-mark").getBoundingClientRect().width > 0, "ロゴを隠し、アイコンと名前を残す");
         viewer.destroy(); viewer.fit(); viewer.update({ canvas: compiled.canvas });
         check(root.querySelector('[data-canvas-item="a"]'), "破棄したビューアーは次の表示を変えない");
         remounted.destroy();

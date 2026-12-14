@@ -180,8 +180,10 @@ export function showBoard(root: HTMLElement, input: CanvasInput) {
 }
 ```
 
+Canvas and Documents accept `{ hideLogo: true }` as the third argument to hide the kumu wordmark while showing the format icon and name at the top left. The slide viewer has no wordmark or title bar.
+
 - Slides normally read and update the URL fragment and focus the viewer on mount. The two options above leave both to the host. With `syncHash: false`, page links move only the viewer that contains them. This keeps multiple viewers independent and leaves a WebView's route intact.
-- Documents show a vertical stack of pages, a heading outline (or page list), zoom controls and diagnostics. `mountDocumentViewer` takes the same paginated `ViewerInput` as slides and accepts `{ renderer?, syncHash? }`. Hash synchronization defaults to false. The document input is the JSON in `#kumu-data` of a matching `kumu html doc.json` export. It contains a paginated scene. Raw Markdown and `doc.json` still need compilation.
+- Documents show a vertical stack of pages, a heading outline (or page list), zoom controls and diagnostics. `mountDocumentViewer` takes the same paginated `ViewerInput` as slides and accepts `{ renderer?, syncHash?, hideLogo? }`. Hash synchronization defaults to false. The document input is the JSON in `#kumu-data` of a matching `kumu html doc.json` export. It contains a paginated scene. Raw Markdown and `doc.json` still need compilation.
 - Canvas takes `{ canvas, images? }`. See [Canvas](../../kumu-canvas/SKILL.md) for compilation and viewport controls.
 - Call `view.update(nextInput)` with a complete replacement and `view.destroy()` before reusing the same root. Remove any host listeners you registered yourself.
 - To keep the view offline, package the JS and CSS locally, supply images as data URLs, provide the fonts with `@font-face` and set `webFonts: false` on the slides or document input, or in Canvas options. Exported page JSON with `webFonts: false` relies on the font rules in the exported HTML. Copying the JSON alone leaves those fonts behind.

@@ -19,7 +19,7 @@ export type CanvasViewer = {
   readonly warnings: readonly string[];
 };
 /** options.resolveImage は input.images にない画像だけに使う */
-export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererOptions: RendererOptions & { onTitleClick?: () => void } = {}): CanvasViewer {
+export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererOptions: RendererOptions & { hideLogo?: boolean; onTitleClick?: () => void } = {}): CanvasViewer {
   const initial = input.canvas;
   let images = input.images ?? {};
   const options: RendererOptions = { ...rendererOptions, resolveImage: (u) => images[u] ?? rendererOptions.resolveImage?.(u) ?? null };
@@ -28,7 +28,7 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
   const canCopy = !!navigator.clipboard?.write && typeof ClipboardItem !== "undefined";
   // 見た目は viewer.css の class で付ける。倍率の欄は apply のたびに描き直す
   const draw = (): void => drawCanvas(el, {
-    refs, title: canvas.title, onTitleClick: rendererOptions.onTitleClick, scale, exporting, canCopy, status,
+    refs, title: canvas.title, hideLogo: rendererOptions.hideLogo, onTitleClick: rendererOptions.onTitleClick, scale, exporting, canCopy, status,
     zoom: (factor) => { const r = svg.getBoundingClientRect(); zoom(factor, r.width / 2, r.height / 2); },
     fit: () => { touched = false; fit(); }, exportImage: (copy) => void exportImage(copy),
   });

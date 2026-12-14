@@ -76,6 +76,6 @@
   .kumu-docs-tools { padding: 3px; gap: 0; flex-wrap: wrap; justify-content: center; }
   .kumu-docs-tools > .kumu-docs-divider { display: none; }
   .kumu-docs-tools select { max-width: 74px; }
-  .kumu-docs-name > .kumu-docs-mark, .kumu-docs-readonly svg { display: none; }
+  .kumu-docs-brand + .kumu-docs-mark, .kumu-docs-readonly svg { display: none; }
   .kumu-docs-readonly { padding: 7px; font-size: 12px; }
 }

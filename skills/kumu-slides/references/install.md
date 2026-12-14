@@ -32,7 +32,7 @@ The command downloads to a private temporary file, runs it only after curl succe
 
 ## Installing skills into coding agents
 
-`kumu skills` copies the bundled `kumu-slides`, `kumu-slides-composers`, and `kumu-docs` skills matching the installed CLI version into agent skill folders, with a `.kumu-skill.json` version stamp so later runs and `kumu doctor` can detect drift.
+`kumu skills` copies all skills bundled with the installed CLI into agent skill folders, with a `.kumu-skill.json` version stamp so later runs and `kumu doctor` can detect drift.
 
 - `kumu skills`: auto-detects installed agents in the user scope (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`) and installs or updates the skills there. Deduplicates symlinked directories, updates only stamped copies whose contents still match their recorded install hash. Unmanaged folders, local edits, added files and symlinked skill folders are preserved: move them aside first or use a different `--out`. Codex user skills go to `~/.agents/skills`, shared with `agents`.
 - `kumu skills --agent claude,codex`: targets specific agents (or `all`).

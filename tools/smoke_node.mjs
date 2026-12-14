@@ -133,7 +133,12 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
   assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
-  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]);
+  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-docs", "kumu-flow-builder", "kumu-refs", "kumu-slides", "kumu-slides-composers"]);
+  assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
+  assert.ok(files.includes("skills/kumu-flow-builder/agents/openai.yaml"));
+  assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));
+  assert.ok(files.includes("skills/kumu-flow-builder/examples/research-to-delivery.md"));
+  assert.ok(files.includes("skills/kumu-flow-builder/references/comparing-workflows.md"));
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
   // プラグインの定義通りに、同梱スクリプトからインストールした CLI を実行する。
   const plugin = join(d, "node_modules/@mats16/kumu/skills");

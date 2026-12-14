@@ -24,6 +24,35 @@ test("同梱した skills.bundle はリポジトリの skills/ と完全に一�
   }
 });
 
+test.each(["claude", "codex"])("%s プラグインには CLI と同じスキルが揃う", (agent) => {
+  const manifest = join(import.meta.dir, "../../../skills", `.${agent}-plugin/plugin.json`);
+  const { skills } = JSON.parse(readFileSync(manifest, "utf8"));
+  expect(skills.sort()).toEqual([...readSkillBundle().keys()].map(name => `./${name}`).sort());
+});
+
+test("ワークフローの作成は Claude Code・pi・Codex で明示的に呼び出したときに限る", () => {
+  const files = readSkillBundle().get("kumu-flow-builder")!.files;
+  const skill = Buffer.from(files.get("SKILL.md")!).toString();
+  const policy = Buffer.from(files.get("agents/openai.yaml")!).toString();
+  expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toMatchObject({ name: "kumu-flow-builder", "disable-model-invocation": true });
+  expect(Bun.YAML.parse(policy)).toMatchObject({ policy: { allow_implicit_invocation: false } });
+  expect([...files.keys()].filter(path => path.endsWith("/SKILL.md"))).toEqual([]);
+});
+
+test.each([
+  ["deck-workflow", "kumu-flow-deck"],
+  ["research-to-delivery", "kumu-flow-research-to-delivery"],
+])("見本 %s はスキルの定義を持つが配布時に独立して登録されない", (example, name) => {
+  const skills = readSkillBundle();
+  const files = skills.get("kumu-flow-builder")!.files;
+  const template = Buffer.from(files.get(`examples/${example}.md`)!).toString();
+  const [start, metadata, body] = template.split("---\n");
+  expect(start).toBe("");
+  expect(Bun.YAML.parse(metadata!)).toMatchObject({ name, description: expect.any(String) });
+  expect(body?.trim()).toBeTruthy();
+  expect(skills.has(name)).toBe(false);
+});
+
 test("parseAgents はカンマ区切り・all・重複除去と未知名の近い候補を扱う", () => {
   expect(parseAgents(["claude,codex", "claude"])).toEqual(["claude", "codex"]);
   expect(parseAgents(["all"])).toEqual([...AGENT_NAMES]);
@@ -89,7 +118,7 @@ test("配置・再実行（unchanged）・版更新（updated）・doctor 向け
 
     // CLI が 0.4.2 に上がった状態で検査 → outdated を検知
     const inspectedOld = inspectInstalledSkills({ home, cwd, which: () => null, version: "0.4.2" });
-    expect(inspectedOld[0]!.outdated.length).toBe(5);
+    expect(inspectedOld[0]!.outdated.map(s => s.skill)).toEqual(first.skills);
     expect(inspectedOld[0]!.outdated[0]!.installedVersion).toBe("0.4.1");
 
     // 未編集の管理済みコピーだけを更新する
@@ -138,6 +167,10 @@ test("--out で任意のフォルダに配置でき、--agent・--scope との�
     expect(existsSync(join(dest, "kumu-slides", "SKILL.md"))).toBe(true);
     expect(existsSync(join(dest, "kumu-docs", "SKILL.md"))).toBe(true);
     expect(existsSync(join(dest, "kumu-slides-composers", "SKILL.md"))).toBe(true);
+    const builder = join(dest, "kumu-flow-builder");
+    expect(existsSync(join(builder, "examples", "deck-workflow.md"))).toBe(true);
+    expect(existsSync(join(builder, "examples", "research-to-delivery.md"))).toBe(true);
+    expect(existsSync(join(builder, "references", "comparing-workflows.md"))).toBe(true);
     expect(() => installSkills({ out: dest, agents: ["claude"] })).toThrow("Use --out without --agent or --scope");
     expect(() => installSkills({ out: dest, scope: "project" })).toThrow("Use --out without --agent or --scope");
   } finally {
@@ -152,16 +185,16 @@ test("スキルのリンク先も版と内容を確かめ、切れたリンク�
     const target = join(home, ".claude", "skills");
     mkdirSync(target, { recursive: true });
     mkdirSync(cwd);
-    installSkills({ out: source, version: "0.4.2" });
-    for (const name of ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]) {
+    const { skills } = installSkills({ out: source, version: "0.4.2" });
+    for (const name of skills) {
       symlinkSync(join(source, name), join(target, name));
     }
     const inspect = () => inspectInstalledSkills({ home, cwd, which: () => null, version: "0.4.2" })[0]!;
-    expect(inspect().installed).toHaveLength(5);
+    expect(inspect().installed).toEqual(skills);
     expect(inspect().outdated).toEqual([]);
-    expect(inspect().symlinked).toHaveLength(5);
+    expect(inspect().symlinked).toEqual(skills);
     installSkills({ out: source, version: "0.4.1" });
-    expect(inspect().outdated).toHaveLength(5);
+    expect(inspect().outdated.map(s => s.skill)).toEqual(skills);
     installSkills({ out: source, version: "0.4.2" });
     writeFileSync(join(source, "kumu-slides", "SKILL.md"), "changed");
     expect(inspect().outdated.map((s) => s.skill)).toEqual(["kumu-slides"]);

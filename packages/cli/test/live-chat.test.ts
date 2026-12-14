@@ -144,7 +144,7 @@ async function start(dir: string, args: string[], missingCmd = false) {
       const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection?.ids);
       const docs = buildError ? file.endsWith("docs.json") : Array.isArray(selection?.sources);
       if (!options.systemPrompt.append.includes(docs ? "kumu:kumu-docs" : canvas ? "kumu:kumu-canvas" : "kumu:kumu-slides")) throw Error("スキルの指定が違う");
-      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-refs"]) {
+      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-refs","kumu-flow-builder"]) {
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");
       }
       if (options.resume && !sessions.has(options.resume)) throw Error("未発行の会話");

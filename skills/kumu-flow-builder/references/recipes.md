@@ -30,7 +30,7 @@ Adapt these passages to the team's paths. Keep selection and review in the proje
 
 **At the brief.** Open `recipes/index.md` at the project root. Select by audience, task and format. Open the chosen recipes and give writers their paths. Before drafting, put each path, revision, scope and reader question in the outline. Resolve conflicts for the affected pages. On resuming, check that the versions still match. Keep the recorded version unless a change is agreed.
 
-**At review.** Give a fresh reader the brief and images before showing recipes or expected answers. For each applicable recipe, add one short row to the private outline after review. Give its revision, the page or section checked, what the reader can answer from it, and the outcome (clean, corrected, open or unchecked). Record a missed selection separately. Count clean only after checking. Keep exceptions and the reason for a correction with the row. Recheck after edits.
+**At review.** Give a fresh reader the brief and images before showing recipes or expected answers. In the private outline, record the recipe revision, reader question and outcome for each planned page or section (clean, corrected, open or unchecked). Include what the reader could answer, any exceptions and the reason for a correction. Pages with the same evidence and outcome can share a row. Record missed selections separately. Recheck after edits.
 
 For example, a self-review might leave this row in `outline.md`:
 

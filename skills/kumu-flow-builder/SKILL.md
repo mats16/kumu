@@ -1,26 +1,29 @@
 ---
 name: kumu-flow-builder
 description: >-
-  Create, adapt or compare project workflows for kumu slides and documents, including
-  audience recipes and reviews of recurring corrections. Use for requests like
+  Create, adapt or compare project workflows and audience recipes for kumu slides
+  and documents, or review correction records across materials. Use for requests like
   「資料作成の手順をスキルにしたい」「月報のレシピを作りたい」「制作フローを改善したい」.
   For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.
 ---
 
 # Build a workflow for a team
 
-Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. The kumu CLI does not track a run.
+Choose by the requested result. If it is unclear whether the user wants a review now or a reusable skill, ask which.
 
 | Request | Result |
 |---|---|
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
 | Reproduce the ai-desktools process | Adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
 | Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
-| Learn from corrections across materials | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. A review produces proposals only. |
+| Review existing correction records and suggest improvements | Follow [review feedback](examples/review-feedback.md) now. Return findings and proposals only. Skip the design interview and create no skill. |
+| Create a reusable retrospective skill | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. |
 | Compare versions or tune quality | Read [Comparing workflows](references/comparing-workflows.md). |
 | Explicitly run a bundled example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the interview and create no skill. |
 
 ## Design together
+
+Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. The kumu CLI does not track a run.
 
 Read the existing process and a representative request if available. Start with the outcome, the error the team wants to catch and a proposed sequence. Ask about the **next undecided step** in the user's language, offer a concrete choice and its cost, then wait. Use the answer to update the sequence and shape the next question. Don't send the entire table as a questionnaire or write the finished workflow while decisions are pending.
 

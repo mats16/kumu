@@ -299,24 +299,30 @@ test("テーマと素材は引数・環境変数・固定先の順に連結し�
   }
 });
 
-test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フォルダを使う", async () => {
+test("CLI は既定のテーマを探し、Slides・Canvas・Docs で同じ画像を使える", async () => {
   const { env, home, dir } = setup();
-  mkdirSync(join(home, "theme")); mkdirSync(join(home, "assets"));
+  mkdirSync(join(home, "theme")); mkdirSync(join(home, "assets", "acme"), { recursive: true });
   writeFileSync(join(home, "theme", "brand.json"), readFileSync("packages/elements/themes/navy.json", "utf8"));
-  writeFileSync(join(home, "assets", "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"));
+  const logo = readFileSync("skills/kumu-slides/examples/gallery/assets/logo.png");
+  writeFileSync(join(home, "assets", "acme", "logo-color.png"), logo);
+  const image = { type: "image", src: "asset:acme/logo-color.png", alt: "Acme logo", w: 2 };
   const deck = join(dir, "deck.json");
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "既定", theme_name: "brand", pages: ["p.json"] }));
-  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "素材", body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
+  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "素材", body: [image] }));
   await fetchFonts(join(home, "cache/fonts"));
   const slide = cli(["requests", deck, "--theme-dir", dir, "--assets", "missing"], { ...env, KUMU_THEME_DIR: dir, KUMU_ASSETS: "also-missing" });
   expect(slide.status, slide.stderr).toBe(0);
   expect(JSON.parse(slide.stdout).some((r: { createImage?: unknown }) => r.createImage)).toBe(true);
+  const canvas = join(dir, "canvas.json");
+  writeFileSync(canvas, JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "素材", nodes: [{ id: "logo", ...image }], edges: [] }));
+  const board = cli(["html", canvas, "--out", dir], env);
+  expect(board.status, board.stderr).toBe(0);
+  expect(readFileSync(join(dir, "index.html"), "utf8")).toContain(logo.toString("base64"));
   const doc = join(dir, "doc.json");
-  writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "素材", body: ["body.md"] }));
-  writeFileSync(join(dir, "body.md"), "# 素材\n\n![ロゴ](logo.png)\n");
+  writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "素材", cover: { lines: ["素材"], logo: "acme/logo-color.png" }, body: ["body.md"] }));
+  writeFileSync(join(dir, "body.md"), "# 素材\n\n![Acme logo](acme/logo-color.png)\n");
   const docs = cli(["lint", doc, "--assets", "missing"], { ...env, KUMU_ASSETS: "also-missing" });
-  expect(docs.status).not.toBe(2);
-  expect(docs.stderr).not.toContain("Asset not found");
+  expect(docs.status, docs.stderr).toBe(0);
 });
 
 test.each(["theme_dir", "assets", "external", "browser"])("%s は設定ファイルから指定できない", (key) => {

@@ -19,7 +19,7 @@
 
 `body: ["body.md"]` keeps a short document together. Multiple files let you edit or reorder chapters separately; their boundaries close Markdown blocks but do not add page breaks. Figure and table numbering continues across all files. Duplicate body paths stop with an error.
 
-`cover: {"lines": ["Title", "Proposal"], "left": "Acme", "logo": "logo.png"}` adds a cover followed by a page break. It cannot be combined with `title` or `subtitle`. A subtitle needs a title. The cover logo is relative to `doc.json`; body images are relative to the Markdown file that names them. Missing paths are also searched in the `--assets` directories.
+`cover: {"lines": ["Title", "Proposal"], "left": "Acme", "logo": "logo.png"}` adds a cover followed by a page break. It cannot be combined with `title` or `subtitle`. A subtitle needs a title. The cover logo is relative to `doc.json`; body images are relative to the Markdown file that names them. If the file is absent there, the CLI searches the [shared image folders](../../kumu-core/references/shared-images.md#reference-the-same-file). Use a plain path such as `acme/logo-color.png` in both places, without `asset:`.
 
 The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to the copyright footer. `template`, `original`, `omit` and `skeletonOk` support template checks (below). `refs` names the ledger of sources and facts ([below](#sources-and-facts-refs-and--facts----)). `remote` names the Google Docs document that `apply` rewrites (`{"google": {"fileId": "<ID>"}}`); `kumu new` writes it. `suppress` records reasoned `warn` exceptions (`[{"rule": "structure/no-summary", "reason": "…", "match"?: "…"}]`; `error` rules and `build/unused-suppress` cannot be suppressed). Suppressed findings remain visible in `lint` JSON (`suppressed`), `--brief`, `check`, and the HTML viewer's checks panel; pass `--no-suppress` to ignore `suppress` entries, and unused entries produce `build/unused-suppress`.
 
@@ -34,7 +34,7 @@ The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to th
 | `出典: …` (or `Source: …`) paragraph | Source line under a table or figure (small, supporting color). Add a link to the source |
 | `- `, `1. ` | Bullet and numbered lists. Items indented 2 or more spaces are level 2. Put a normal paragraph between two numbered lists, or the numbering continues |
 | `表: <title> {widths: 30 80 40}` (or `Table:`) followed by a `\|` table | Table with its title above (「表 N　…」). Row 1 is the header row (repeated when the table crosses pages). `widths` are ratios of column widths; the table spans the body width. Line breaks in a cell are `<br>`, a vertical bar is `\|` |
-| `![<title>](<image>){width=150}` | Figure with its title below (「図 N　…」). Width in mm for a body width of 150 mm (scaled if the theme's body is wider); default 120. The image is a path from the folder of the Markdown file, from an `--assets` folder, or a URL (PNG, JPG, GIF) |
+| `![<title>](<image>){width=150}` | Figure with its title below (「図 N　…」). Width in mm for a body width of 150 mm (scaled if the theme's body is wider), default 120. Use a path relative to the Markdown file, a [shared image path](../../kumu-core/references/shared-images.md#reference-the-same-file) or a URL (PNG, JPG, GIF). `<image>` cannot contain whitespace or `)`. |
 | `図: <title> {width: 120}` (or `Figure:`) followed by ```` ```mermaid ```` | A mermaid diagram as a figure (below). The `図:` line can be omitted (no title) |
 | `> …` | Quote (a customer's words, notes to the writer of a template). A line on the left, supporting color |
 | ```` ``` ```` | Code and commands. Alphanumerics in the monospace font, Japanese in the body font |
@@ -46,7 +46,7 @@ The trailing `｜Internal Only` or `｜Confidential` in `name` is appended to th
 
 ## Sources and facts (`refs` and `<!-- facts: … -->`)
 
-The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "refs/v1"`), written and checked with the **kumu-refs** skill, often during research before the document exists. The document reads it with one key, relative to doc.json; nothing is copied:
+The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "refs/v1"`), written and checked with [kumu-core](../../kumu-core/references/ledger.md), often during research before the document exists. The document reads it with one key, relative to doc.json; nothing is copied:
 
 ```json
 { "apiVersion": "docs/v1", "kind": "document", "name": "20261212_提案｜Internal Only", "refs": "../research/refs.json", "body": ["body.md"] }
@@ -65,7 +65,7 @@ Each section names the facts it states in one comment right under its heading (o
 - One comment per section, on its own line, only in those two places. A comment starting with `<!-- fact` that is misspelt (`fact:`, `Facts:`), not closed, misplaced or doubled stops the build with the line and the right form, so a binding that was meant is never skipped silently. Inside a ```` ``` ```` code block it is text, not a binding. An ID not in the ledger stops with the nearest ID. A comment in a document without `refs` stops.
 - `kumu lint doc.json` then checks each section with the same rules as a slide page: the bound facts (`ref/unverified-fact`, `ref/weak-source`, `ref/sourceless-fact`, `ref/stale-source`), numbers not in their claims (`ref/unbacked-number`), and sections with numbers and no comment (`ref/no-facts`). The last two list, for each number, the ledger facts whose claim contains it; bind one only when its claim's subject and conditions match the section. `--external` makes a link to a source that is not `public` an error (`ref/nonpublic-source`). Numbers in `出典:` lines, code, and figure and table titles are not compared.
 - The `出典:` line is the document's own citation; nothing is drawn from the ledger.
-- `kumu refs-dump doc.json` prints the ledger next to each section's Markdown, for checking claims against sources. It needs no theme file; images outside the doc.json folder still need `--assets`.
+- `kumu refs-dump doc.json` prints the ledger next to each section's Markdown, for checking claims against sources. It needs no theme file and uses the same image lookup as `lint`.
 - `kumu check` reads the Google document, where the comments are gone; it runs these rules from the local doc.json it compares with. When it compares with none, it says `事実の検査をしなかった`; run `kumu lint doc.json`.
 
 ## Notes on numbering, warnings and images

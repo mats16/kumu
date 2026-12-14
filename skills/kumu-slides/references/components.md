@@ -42,7 +42,7 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
  "citation": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `citation` (the source line under the body, markup), `factIds` (facts of the deck's `refs` ledger that the page states; kumu-refs), `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](lint.md#reasoned-suppression-suppress)), `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `citation` (the source line under the body, markup), `factIds` (IDs of the facts this page states from the deck’s [ledger](../../kumu-core/references/ledger.md)), `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](lint.md#reasoned-suppression-suppress)), `pageLayout`, `areas`, `background`.
 
 Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
 
@@ -479,7 +479,7 @@ A picture or logo. In a body ([diagram.json](../examples/gallery/diagram.json)),
 {"type": "image", "src": "assets/arch.png", "alt": "全体の構成図", "w": 6, "h": 3.5, "fit": "cover"}
 ```
 
-Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` looked up in `--assets` folders, or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center), `borderColor` (optional role color; omitted means no border).
+Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` for a [shared image](../../kumu-core/references/shared-images.md), or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center), `borderColor` (optional role color; omitted means no border).
 
 `borderColor` draws a rectangular outline, using the same line widths as cards (2 pt for `ACCENT`, otherwise 0.75 pt). With `contain` and readable local dimensions, it follows the visible image after fitting; `cover` uses the full frame. URL images and formats without readable dimensions use the allocated frame, as their badges do; downloading a URL image to a local file lets its border and badge follow the visible edges.
 

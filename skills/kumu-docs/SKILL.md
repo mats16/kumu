@@ -1,7 +1,7 @@
 ---
 name: kumu-docs
 description: >-
-  Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.json with apiVersion docs/v1 and Markdown body files), create or update them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.json and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, or when a folder has a doc.json whose apiVersion is docs/v1. Recording and checking the sources and claims behind a document (refs.json) belongs to kumu-refs.
+  Write Japanese documents (proposals, research reports, explanatory materials, plans) in Markdown (doc.json with apiVersion docs/v1 and Markdown body files), create or update them in Google Docs with the kumu CLI, and check the built document (lint, page images, matching against doc.json and a template) until it reads well. Use when asked to write or revise a document 「文書を作って」「提案書を書いて」「Google Docs で組んで」「この文書を直して」, or when a folder has a doc.json whose apiVersion is docs/v1. Recording and checking the sources and claims behind a document (refs.json) belongs to kumu-core.
 ---
 
 # Building Google Docs from Markdown (kumu)
@@ -9,6 +9,8 @@ description: >-
 Write the content in `doc.json` (a JSON manifest plus Markdown body files), then use `kumu new` to create a Google Doc or `kumu apply` to replace an existing document's body. kumu decides fonts, sizes, colors and spacing from named styles and the theme, so doc.json only says what to write. Slides are a separate skill (kumu-slides).
 
 **The manifest and its Markdown body files are the source of truth.** Fix the source and rebuild; never fix the built document by hand. A rebuild replaces the whole body, so edits made in Google Docs are lost.
+
+**Before reusing or fetching an external image, read [Shared images](../kumu-core/references/shared-images.md).** Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new image there. Docs uses a plain path such as `![Acme logo](acme/logo-color.png)`, without the `asset:` prefix.
 
 ## Setup: install kumu
 
@@ -70,11 +72,12 @@ Write `body.md` as Markdown, beginning for example with `# 1. 要旨`. It has no
 
 The whole format (manifest keys, tables, figures, mermaid, sources, quotes, page breaks) is in [references/doc-json.md](references/doc-json.md). A sample that builds as is: [examples/doc.json](examples/doc.json). Write only words, numbers and names found in the material the user gave you, and put a `出典:` line with a link under tables and figures with numbers.
 
-Sources and claims live in a separate ledger file (`refs.json`), usually written during research before the document exists. doc.json points at it with `"refs": "<path>"` and each section names its facts with `<!-- facts: F1 F2 -->` under its heading; lint then checks those facts and the section's numbers. Where each part is written:
+Sources and claims live in a separate ledger (`refs.json`). If research started alongside a Canvas board, reuse its [research ledger](../kumu-core/SKILL.md#from-a-board-to-slides-or-a-document) and match claims to the final wording. `doc.json` points at it with `"refs": "<path>"` and each section names its facts with `<!-- facts: F1 F2 -->` under its heading; lint then checks those facts and the section's numbers. Where each part is written:
 
 | What | Where |
 |---|---|
-| The ledger: sources, facts, `verifiedAt`, `kumu refs-dump` / `refs-merge` / `search --kind refs` | the **kumu-refs** skill |
+| Sources, facts, `verifiedAt`, `kumu refs-dump` and `kumu refs-merge` | [kumu-core ledgers](../kumu-core/references/ledger.md) |
+| Find earlier sources with `kumu search --kind refs` | [kumu-core search](../kumu-core/references/search.md#ledger-results) |
 | `refs` in deck.json, `factIds` and `citation` on a page | the kumu-slides skill |
 | `refs` in doc.json, `<!-- facts: … -->` under a heading, `--external` | [doc-json.md](references/doc-json.md#sources-and-facts-refs-and--facts----) |
 
@@ -108,7 +111,7 @@ Claude can edit the manifest and Markdown files directly, run commands and use c
 
 The settings gear saves the interface language (English or Japanese) in `display_language` and the shared `author` and `copyright` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
 
-`kumu search "<words>" --kind docs` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
+`kumu search "<words>" --kind docs` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See [local search](../kumu-core/references/search.md) for storage and index commands.
 
 `render`, `html` and `live` download missing fonts from Google Fonts into `~/.kumu/cache/fonts`. The CLI can use cached fonts offline. The live browser view loads web fonts separately and reports substitutions in the diagnostics. `KUMU_HOME` changes the root (default `~/.kumu`, relative paths resolve from the working directory). The font cache is fixed at `$KUMU_HOME/cache/fonts`. Delete `~/.kumu/cache` (or `$KUMU_HOME/cache` for a custom root) to clear caches. Fonts are downloaded again on the next preview. Mermaid diagrams stay next to `doc.json`.
 
@@ -135,7 +138,7 @@ kumu apply doc.json --copyright "…"                                           
 - With `description` supplied, `apply` preserves the body and comment anchors when both the compiled inputs and saved body match the previous publication. It compares local image bytes and remote image URLs. Missing hashes or `--force` trigger a full body update.
 - `new` writes the created document's ID into doc.json as `"remote": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline), and `apply` reads it from there. If `remote` gains a destination or becomes invalid during creation, `new` leaves the edit intact. If writing fails, the document is kept and a warning shows the value to add by hand. `new` stops before creating anything if `remote.google` is already set. `kumu copy-template` does not copy `remote`; a folder copied by hand keeps it, so remove `remote.google` from the copy before `new`, or `apply` will rewrite the original document.
 - If `new` fails, the document it created is moved to the trash before it stops.
-- Images: a path from the folder of the Markdown file, a folder passed with `--assets <folder>` (repeatable), or a URL. Local images are uploaded through temporary files in Drive, which are deleted after the command finishes.
+- Local images, including [shared images](../kumu-core/references/shared-images.md), are uploaded through temporary files in Drive, which are deleted after the command finishes.
 - Pass the same options to every `new`, `apply` and `check`: `--company`, `--copyright`, `--theme-file`, `--default-theme`, `--assets`, `--logo` (the logo on the cover), `--lang` (language of figure and table titles, default `ja`).
 - Read every `Warning:` line on stderr (column widths that do not match the columns, a figure wider than the body, a `表:` line not followed by a table) and fix doc.json.
 
@@ -164,7 +167,7 @@ If the output says `照合をしなかった` or `事実の検査をしなかっ
 | `テーマを選んでから組む …` | Theme files were passed but doc.json has no `theme`. The list printed above it shows each theme's description; write `"theme": "<name>"` (or `"theme": "standard"`) in the manifest |
 | `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `KUMU_COPYRIGHT` |
 | `Drive 上の名前は YYYYMMDD_ で始める` | Start the name with a date and `_` |
-| `assets にない: <path>` | The image is not in the folder of the Markdown file or in any `--assets` folder |
+| `Asset not found: <path>` | Check the path relative to the Markdown file or cover manifest, then the [shared image folders](../kumu-core/references/shared-images.md#reference-the-same-file). Omit `asset:` |
 | `mermaid の図を描くには Node.js が要る` | Install Node.js, or turn the diagram into an image and place it with `![title](image)` |
 | HTTP 401, 403 | Credentials expired, or no write access to the folder or document. Recheck "Authentication" and confirm access with the user |
 

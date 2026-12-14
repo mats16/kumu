@@ -6,7 +6,7 @@
   "repository": "https://github.com/mats16/kumu",
   "license": "MIT",
   "keywords": ["slides", "google-slides", "google-docs", "presentation", "documents"],
-  "skills": ["./kumu-docs", "./kumu-slides", "./kumu-slides-composers", "./kumu-canvas", "./kumu-core"],
+  "skills": ["./kumu-docs", "./kumu-slides", "./kumu-slides-composers", "./kumu-canvas", "./kumu-core", "./kumu-flow-builder"],
   "hooks": {
     "PostToolUse": [
       {

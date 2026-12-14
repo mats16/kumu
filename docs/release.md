@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- The [kumu-flow-builder](../skills/kumu-flow-builder/SKILL.md) skill can be selected automatically for requests to design or tune reusable workflows. It creates project skills named `kumu-flow-<task>` by default, with their own triggers, review gates, trial pages and writing assignments. It includes two skill templates (one adapted from Desk Tools) and a guide to comparing results.
+
 - **Breaking (skills).** [kumu-core](../skills/kumu-core/SKILL.md) replaces `kumu-refs` and covers research alongside Canvas work, local search and [shared images](../skills/kumu-core/references/shared-images.md) for all three formats. Update skill invocations and refresh installed skills. `kumu skills` leaves old `kumu-refs` directories in place. Move any old copy outside the agent's skill folders to avoid duplicate guidance. Ledger files, commands, page hashes and Drive markers are unchanged.
 
 - **Breaking (CLI output).** Both CLIs now emit English diagnostics, warnings, report labels and agent instructions regardless of locale or Live language. Update the standalone lint plugin and the CLI on `PATH` together. Mismatched versions can report a clean check as feedback. Update scripts that parse Japanese messages and `suppress.match` entries that quote them. Prefer rule IDs and quoted source text. For Docs `skeletonOk`, the generated labels for the cover and missing sections are now `(cover)` and `(missing)`. Authored headings are unchanged. Top-level help groups commands by task. Command-specific help lists flags and environment variables.

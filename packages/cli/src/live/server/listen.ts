@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { isAbsolute } from "node:path";
 import { serve } from "@hono/node-server";
+import type { LiveWeb } from "./app.ts";
 import type { Hono } from "hono";
 import { getPath } from "hono/utils/url";
 import { KumuError } from "@kumu/core/errors";
@@ -9,6 +10,7 @@ import { uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 
 export type LocalServer = {
+  readonly web?: LiveWeb;
   readonly port: number;
   readonly url: string;
   use(app: Hono): void;
@@ -20,7 +22,7 @@ export type LocalServer = {
 };
 
 /** port 0 なら空いたポートを使う。アプリを use するまでは 503 で答える。 */
-export function listen(requestedPort = "0"): Promise<LocalServer> {
+export function listen(requestedPort = "0", web?: LiveWeb): Promise<LocalServer> {
   const port = Number(requestedPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
   uiSettings();
@@ -51,6 +53,7 @@ export function listen(requestedPort = "0"): Promise<LocalServer> {
   return new Promise((done, fail) => {
     // 既定では global の Request・Response を差し替える。同じプロセスで画像を取る処理（Docs のプレビュー）の Response が変わらないよう、差し替えさせない
     const server = serve({ fetch: route, port, hostname: "127.0.0.1", overrideGlobalObjects: false }, (info) => done({
+      web,
       port: info.port,
       url: `http://127.0.0.1:${info.port}/`,
       use(app) { root = app; },

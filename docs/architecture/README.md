@@ -1,6 +1,6 @@
 # Architecture
 
-A source file describes content and relationships. The compiler for each format decides what to measure and where to place it. The [illustrated tour](https://mats16.github.io/kumu/deck/) follows those decisions through the three compilers.
+A source file describes content and relationships. The compiler for each format decides what to measure and where to place it.
 
 ## Slides share geometry across outputs
 
@@ -22,6 +22,6 @@ The [SVG renderer](../../packages/render/src/page-svg.ts) and [Slides encoder](.
 
 Schema validation catches unknown fields. Lint can flag geometry problems, while rendered images show whether the result reads clearly. The [package boundary tests](../../packages/cli/test/boundaries.test.ts) check dependency directions. Keep browser compilers independent of Node APIs and Google account access.
 
-## Build this site
+## Build the user guide
 
-Run `bun run docs:build` after installing dependencies. Open `dist/pages/index.html`. The build checks [the deck](deck.json), embeds the standalone viewer and converts the developer Markdown to HTML and agent-readable text. The first build needs fonts and icons. Register new pages in [the site builder](../../tools/pages.ts). The [Pages workflow](../../.github/workflows/pages.yml) publishes from main.
+Run `bun run docs:build` with the repository's Bun version. The [builder](../../tools/pages.ts) publishes [English](../../skills/guide/index.md) and [Japanese](../../skills/guide/ja/index.md) guides and their interactive tours under `dist/pages`. Only the English guide feeds the shared agent index and full text. The [workflow](../../.github/workflows/pages.yml) deploys that directory from main.

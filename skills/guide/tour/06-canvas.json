@@ -1,0 +1,36 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "Connect board items by ID",
+ "lead": "Give each node a unique ID. The edge below points from the order to the shipment.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "code",
+     "title": "canvas.json · edges",
+     "fontSize": 10,
+     "code": "[{ \"id\": \"send\",\n    \"from\": \"order\",\n    \"to\": \"ship\" }]"
+    },
+    {
+     "type": "row",
+     "arrows": true,
+     "items": [
+      {
+       "type": "card",
+       "title": "Order",
+       "text": "id: order"
+      },
+      {
+       "type": "card",
+       "title": "Shipment",
+       "text": "id: ship"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

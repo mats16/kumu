@@ -18,7 +18,7 @@ The internal packages and their dependency boundaries are described in [AGENTS.m
 
 Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`@mats16/kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app needs the library, its stylesheet and the JSON. To show a deck that is already compiled, a page loads `@mats16/kumu/viewer` (`mountViewer`, `createRenderer`) and `@mats16/kumu/viewer.css` ([frontend setup](skills/kumu-slides/references/frontend.md)); `@mats16/kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When preparing Google Slides requests (`new`, `plan`, `apply`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
-[Developer guide](https://mats16.github.io/kumu/) · [Architecture and interactive slides](https://mats16.github.io/kumu/architecture.html) · [Markdown index for agents](https://mats16.github.io/kumu/llms.txt)
+[User guide](https://mats16.github.io/kumu/) · [Interactive tour](https://mats16.github.io/kumu/tour.html) · [Markdown index for agents](https://mats16.github.io/kumu/llms.txt)
 
 ## Status
 

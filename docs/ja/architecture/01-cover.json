@@ -1,8 +1,0 @@
-{
- "apiVersion": "slides/v1",
- "kind": "page",
- "type": "cover",
- "kicker": "開発者ガイド",
- "title": "kumu の仕組み",
- "subtitle": "スライド、文書、キャンバスの配置が決まるまで"
-}

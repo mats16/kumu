@@ -1,0 +1,16 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "deck",
+ "name": "Create with kumu",
+ "theme_name": "navy",
+ "pages": [
+  "01-cover.json",
+  "02-choose.json",
+  "03-slides.json",
+  "04-example.json",
+  "05-docs.json",
+  "06-canvas.json",
+  "07-preview.json",
+  "08-publish.json"
+ ]
+}

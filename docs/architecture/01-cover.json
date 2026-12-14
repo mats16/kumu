@@ -1,8 +1,0 @@
-{
- "apiVersion": "slides/v1",
- "kind": "page",
- "type": "cover",
- "kicker": "Developer guide",
- "title": "Inside kumu",
- "subtitle": "How kumu lays out slides, documents and canvases"
-}

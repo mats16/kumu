@@ -2,6 +2,7 @@ import { LINT_HOOK_HELP } from "./runtime.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
 import { BOOLS, type Args } from "./args.ts";
+import { COPY_TEMPLATE_FLAGS } from "./doc-options.ts";
 import { BRAND_FLAGS } from "./config.ts";
 
 export const USAGE = `usage: kumu <command> [arguments]
@@ -151,6 +152,8 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   inspect: ["--out"],
   update: [],
 };
+const UNIFIED_COMMANDS: Readonly<Record<string, readonly string[]>> = { ...COMMANDS, "copy-template": COPY_TEMPLATE_FLAGS };
+
 /** USAGE からコマンドの行（と続く説明の行）だけを抜く。 */
 export function usageOf(cmd: string): string {
   const lines = USAGE.split("\n"), i = lines.findIndex((l) => l.startsWith(`    ${cmd} `));
@@ -171,16 +174,17 @@ function unknownCommand(cmd: string): KumuError {
   if (cmd === "refs-search") return new KumuError("refs-search は kumu search --kind refs <query> [dir|ledger]… に変わった");
   if (cmd === "build") return new KumuError("kumu build は kumu apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
   if (cmd === "check") return new KumuError("check は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu check <文書> doc.json）");
-  const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(COMMANDS));
-  return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${Object.keys(COMMANDS).join("・")}（kumu --help）`);
+  const names = Object.keys(UNIFIED_COMMANDS);
+  const near = cmd === "serve" ? "live" : nearKey(cmd, names);
+  return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${names.join("・")}（kumu --help）`);
 }
 
 /** コマンドが受け取らないオプションで止める（書き損じや、別のコマンドのオプションを渡したつもりのまま組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。 */
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
-export function checkCommand(a: Args, allowed?: readonly string[]): void {
+export function checkCommand(a: Args): void {
   const cmd = a.pos[0];
   if (cmd === undefined) throw new KumuError(USAGE);
-  const mine = allowed ?? (Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : undefined);
+  const mine = Object.hasOwn(UNIFIED_COMMANDS, cmd) ? UNIFIED_COMMANDS[cmd] : undefined;
   if (!mine) throw unknownCommand(cmd);
   for (const k of [...a.flags.keys(), ...a.bools]) {
     if (mine.includes(k)) continue;

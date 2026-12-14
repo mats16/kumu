@@ -375,6 +375,10 @@ test("lint --hook は各形式で指摘を残して 0 で終える", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
+test("統合 CLI の候補と一覧に copy-template を含める", async () => {
+  await expect(main(["copy-templat"])).rejects.toThrow(/（copy-template のことなら、そう書く）.*使えるもの: .*・copy-template/);
+});
+
 test("copy-template のヘルプは統合 CLI の呼び出し方と文書用の設定を案内する", async () => {
   const got: string[] = [];
   console.log = (s: string) => got.push(s);

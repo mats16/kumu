@@ -29,7 +29,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   const cmd = a?.pos[0] ?? help;
   if (cmd === "copy-template") {
     if (!a) return out(`usage: kumu ${usageOf(cmd).trimStart()}\n${DOC_BUILD_SETTINGS}`);
-    checkCommand(a, COPY_TEMPLATE_FLAGS);
+    checkCommand(a);
     const dir = one(a, "--out");
     if (a.pos.length !== 2 || !dir) throw new KumuError("文書テンプレートと複製先を指定する（kumu copy-template <doc.json> --out <フォルダ>）");
     applySettings(a, resolveSettings(a, COPY_TEMPLATE_FLAGS));

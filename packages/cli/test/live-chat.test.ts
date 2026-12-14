@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,6 +40,24 @@ test.skipIf(process.platform === "win32")("単体版は同梱 SDK から PATH �
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
+test.skipIf(process.platform === "win32")("一時ディレクトリを PATH に載せられないときは別の kumu でチャットを始めない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu:chat-"));
+  try {
+    writeFileSync(join(dir, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [] }));
+    const srv = await startLive([`
+      process.env.TMPDIR = ${JSON.stringify(dir)};
+      const { main } = await import(${JSON.stringify(join(ROOT, "packages/cli/src/cli.ts"))});
+      await main(["live", "--no-open", "--port", "0", "canvas.json"]);
+    `], { script: true, cwd: dir, home: japaneseHome(dir) });
+    try {
+      const { input } = await firstSession(srv.url);
+      const response = await post(srv.url, { prompt: "質問", revision: input.revision });
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("一時ディレクトリ");
+    } finally { await srv.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("Windows の npm 版は PATH の順にランチャーを探し、SDK から直接 claude.exe を起動する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu npm-"));
   try {
@@ -73,18 +92,22 @@ test("Windows の npm 版は PATH の順にランチャーを探し、SDK から
 }, 30_000);
 
 // 実際の CLI と同じプロセスで SDK だけを差し替える。差し替えを確認するまでサーバーは開かない。
-async function start(dir: string, args: string[]) {
-  const executable = join(dir, process.platform === "win32" ? "claude.exe" : "claude");
+async function start(dir: string, args: string[], missingCmd = false) {
+  const executable = join(dir, missingCmd || process.platform === "win32" ? "claude.exe" : "claude");
   writeFileSync(executable, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   return startLive([`
     import { mock } from "bun:test";
     import { readFileSync, realpathSync, writeFileSync } from "node:fs";
     import { dirname, join } from "node:path";
+    import { execSync } from "node:child_process";
     const sdk = "@anthropic-ai/claude-agent-sdk";
     const sessions = new Map();
     function query({prompt, options}) {
       if (options.pathToClaudeCodeExecutable !== ${JSON.stringify(executable)}) throw Error("PATH の claude を使っていない");
       if (options.cwd !== process.cwd() || options.settingSources.join() !== "user,local") throw Error("Claude の設定元が違う");
+      if (options.canUseTool && ${missingCmd}) {
+        if (options.env.PATHEXT !== ".EXE;.BAT;.CMD" || process.env.PATHEXT !== ".EXE;.BAT") throw Error("Claude だけの PATHEXT に .CMD を追加していない");
+      }
       if (options.canUseTool) return withImages(prompt, options);
       if (options.persistSession !== false || !options.strictMcpConfig) throw Error("モデル一覧で MCP に接続している");
       if (options.tools.length || options.plugins || options.skills || options.hooks) throw Error("モデル一覧に編集用の設定がある");
@@ -243,6 +266,8 @@ async function start(dir: string, args: string[]) {
           return;
         }
         if (text === "lint確認") {
+          const version = execSync("kumu --version", { env: options.env, encoding: "utf8" }).trim();
+          if (version !== ${JSON.stringify(version)}) throw Error("Live と異なる kumu を実行した");
           writeFileSync("other.json", '{"name":"other"}');
           if (await hook("Write","other.json") || await hook("Edit","notes.md")) throw Error("無関係なファイルを検査した");
           writeFileSync(target, "{");
@@ -270,6 +295,10 @@ async function start(dir: string, args: string[]) {
     mock.module(sdk, () => ({query}));
     if ((await import(sdk)).query !== query) throw Error("SDK を差し替えられない");
     const {main} = await import(${JSON.stringify(join(ROOT, "packages/cli/src/cli.ts"))});
+    if (${missingCmd}) {
+      if (process.platform !== "win32") Object.defineProperty(process, "platform", { value: "win32" });
+      process.env.PATHEXT = ".EXE;.BAT";
+    }
     process.chdir(${JSON.stringify(dir)});
     await main(["live", "--no-open", "--port", "0", ...${JSON.stringify(args)}]);
   `], { script: true, home: japaneseHome(dir), path: dir });
@@ -277,6 +306,19 @@ async function start(dir: string, args: string[]) {
 
 const post = (url: string, body: object, route = "chat") => fetch(new URL(`/api${new URL(url).pathname}/${route}`, url), {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+});
+
+test("Windows のチャットは PATHEXT に .CMD がなくても kumu.cmd を探せる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-pathext-"));
+  try {
+    writeFileSync(join(dir, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [] }));
+    const srv = await start(dir, ["canvas.json"], true);
+    try {
+      const { input } = await firstSession(srv.url);
+      const response = await post(srv.url, { prompt: "質問", ids: [], revision: input.revision });
+      expect(await response.text()).toContain("回答");
+    } finally { await srv.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("設定がなければブラウザーの言語を使い、同一オリジンの選択だけを保存して別ポートで復元する", async () => {
@@ -446,6 +488,7 @@ test("Claude の保存後の lint はデッキの台帳とテーマを使い、�
 
 test("Claude は実ファイルを直接編集し、保存ごとの lint を同じターンで読む。別の会話や古い選択は使わない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-chat-"));
+  if (process.platform !== "win32") writeFileSync(join(dir, "kumu"), "#!/bin/sh\necho other\n", { mode: 0o755 });
   const file = join(dir, "a.json"), page = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "変更前" });
   writeFileSync(file, page);
   writeFileSync(join(dir, "b.json"), page);

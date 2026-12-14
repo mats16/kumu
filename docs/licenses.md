@@ -29,9 +29,9 @@ The standalone executable, wheels and npm tarball embed the JavaScript from `@an
 
 The SDK's `LICENSE.md` reserves rights and links to [Anthropic’s legal agreements](https://code.claude.com/docs/en/legal-and-compliance). The [SDK overview](https://code.claude.com/docs/en/agent-sdk/overview) points to the [Commercial Terms](https://www.anthropic.com/legal/commercial-terms). Section A.1 covers use in products for end users, subject to the restrictions in D.4. Anthropic also [documents bundling with Bun](https://code.claude.com/docs/en/agent-sdk/typescript#compile-to-a-single-executable).
 
-**Public redistribution remains unconfirmed.** These sources describe product use and compilation. We found no explicit grant for publishing copies of the SDK JavaScript in all three formats. `LicenseRef-Anthropic-Claude-Agent-SDK` identifies the notice only.
+On 2026-12-14 the project owner approved distributing SDK 0.3.339 in the standalone executable, wheels and npm tarball based on the public materials above. Those materials describe product use and bundling but do not explicitly grant redistribution rights for these formats; no separate confirmation from Anthropic was provided. `LicenseRef-Anthropic-Claude-Agent-SDK` identifies the notice only.
 
-[GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) are downloadable by signed-in repository readers before a release exists. Leave `APPROVED_CLAUDE_AGENT_SDK` empty in [release.yml](../.github/workflows/release.yml) until the agreement or confirmation from Anthropic covers the standalone executable, wheels and npm tarball. Record the basis, SDK version and formats here in the same change that sets the approved version. An SDK upgrade requires a new check.
+[GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) are downloadable by signed-in repository readers before a release exists. [release.yml](../.github/workflows/release.yml) permits uploading only the approved SDK version. An SDK upgrade requires a new check.
 
 ### Lindera
 

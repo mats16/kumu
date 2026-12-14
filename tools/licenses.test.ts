@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spdxAnd, writeLicenses } from "./licenses.ts";
 
-test("SDK を含む成果物は再配布を確認した版のタグビルドだけでアップロードする", () => {
+test("SDK を含む成果物は承認済み版のタグまたは復旧ビルドだけでアップロードする", () => {
   type Step = { id?: string; uses?: string; if?: string; run: string; env: Record<string, string> };
   const { jobs } = Bun.YAML.parse(readFileSync(join(import.meta.dir, "../.github/workflows/release.yml"), "utf8")) as {
     jobs: Record<string, { steps: Step[] }>;
@@ -15,7 +15,7 @@ test("SDK を含む成果物は再配布を確認した版のタグビルドだ�
   const gate = uploads[0]!.gate;
   expect(uploads[1]!.gate).toEqual(gate);
   expect(gate.id).toBe("redistribution");
-  expect(gate.if).toBe("startsWith(github.ref, 'refs/tags/v')");
+  expect(gate.if).toBe("startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'");
   const root = join(import.meta.dir, "..");
   const version = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")).dependencies["@anthropic-ai/claude-agent-sdk"];
   expect(["", version]).toContain(gate.env.APPROVED_CLAUDE_AGENT_SDK);
@@ -24,6 +24,24 @@ test("SDK を含む成果物は再配布を確認した版のタグビルドだ�
       cwd: root, env: { ...process.env, APPROVED_CLAUDE_AGENT_SDK: approved }, stdout: "pipe", stderr: "pipe",
     });
     expect(result.exitCode).toBe(approved === version ? 0 : 1);
+  }
+});
+
+test("手動復旧は v0.8.0 のコミットを組み、タグを確かめてから公開する", () => {
+  type Step = { name?: string; uses?: string; if?: string; run?: string; with?: { ref?: string } };
+  const workflow = Bun.YAML.parse(readFileSync(join(import.meta.dir, "../.github/workflows/release.yml"), "utf8")) as {
+    on: Record<string, unknown>; jobs: Record<string, { steps: Step[] }>;
+  };
+  expect(workflow.on).toHaveProperty("workflow_dispatch");
+  for (const job of Object.values(workflow.jobs)) {
+    const checkout = job.steps.find((s) => s.uses?.startsWith("actions/checkout@"));
+    expect(checkout?.with?.ref).toBe("${{ github.event_name == 'workflow_dispatch' && '8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4' || github.sha }}");
+  }
+  for (const name of ["check", "release"]) {
+    const step = workflow.jobs[name]!.steps.find((s) => s.name === "Verify recovery tag");
+    expect(step?.if).toBe("github.event_name == 'workflow_dispatch'");
+    expect(step?.run).toContain("refs/tags/v0.8.0");
+    expect(step?.run).toContain("8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4");
   }
 });
 

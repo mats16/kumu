@@ -1,6 +1,7 @@
 # テスト・型・npm の tarball・単体バイナリを毎回確かめ、v* のタグでは同じ成果物で下書きのリリースを作る（docs/release.md）。
 name: Release
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -14,6 +15,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && '8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4' || github.sha }}
+      - name: Verify recovery tag
+        if: github.event_name == 'workflow_dispatch'
+        run: test "$(git ls-remote origin refs/tags/v0.8.0 | cut -f1)" = 8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -22,8 +28,10 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - name: Check that the tag matches the package version
-        if: startsWith(github.ref, 'refs/tags/')
-        run: test "v$(jq -r .version packages/cli/package.json)" = "$GITHUB_REF_NAME"
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v0.8.0' || github.ref_name }}
+        run: test "v$(jq -r .version packages/cli/package.json)" = "$RELEASE_TAG"
       - name: Run tests including Chrome regressions
         env:
           KUMU_CHROME: /usr/bin/google-chrome
@@ -46,6 +54,8 @@ jobs:
     continue-on-error: ${{ matrix.bun == 'latest' }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && '8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4' || github.sha }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -68,9 +78,9 @@ jobs:
       - &redistribution
         name: Check Claude Agent SDK redistribution before uploading
         id: redistribution
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
-          APPROVED_CLAUDE_AGENT_SDK: ""
+          APPROVED_CLAUDE_AGENT_SDK: "0.3.339"
         run: |
           sdk=$(bun --cwd packages/cli -p 'require("@anthropic-ai/claude-agent-sdk/package.json").version')
           if [ -z "$APPROVED_CLAUDE_AGENT_SDK" ] || [ "$sdk" != "$APPROVED_CLAUDE_AGENT_SDK" ]; then
@@ -94,6 +104,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && '8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4' || github.sha }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -145,13 +157,18 @@ jobs:
           path: dist/release
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: [check, node, binary]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && '8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4' || github.sha }}
+      - name: Verify recovery tag
+        if: github.event_name == 'workflow_dispatch'
+        run: test "$(git ls-remote origin refs/tags/v0.8.0 | cut -f1)" = 8bd5fec804c8dea1f5a841a467e5d5d985cd7bf4
       - name: Verify archived LGPL and MPL sources (docs/licenses.md)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -170,4 +187,5 @@ jobs:
       - name: Draft a release for inspection before publication triggers publish.yml
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME" --prerelease=${{ contains(github.ref_name, '-') }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v0.8.0' || github.ref_name }}
+        run: gh release create "$RELEASE_TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "$RELEASE_TAG" --prerelease=${{ github.event_name != 'workflow_dispatch' && contains(github.ref_name, '-') }}

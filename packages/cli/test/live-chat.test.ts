@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,6 +39,24 @@ test.skipIf(process.platform === "win32")("単体版は同梱 SDK から PATH �
     } finally { await srv.stop(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
+
+test.skipIf(process.platform === "win32")("一時ディレクトリを PATH に載せられないときは別の kumu でチャットを始めない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu:chat-"));
+  try {
+    writeFileSync(join(dir, "canvas.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [] }));
+    const srv = await startLive([`
+      process.env.TMPDIR = ${JSON.stringify(dir)};
+      const { main } = await import(${JSON.stringify(join(ROOT, "packages/cli/src/cli.ts"))});
+      await main(["live", "--no-open", "--port", "0", "canvas.json"]);
+    `], { script: true, cwd: dir, home: japaneseHome(dir) });
+    try {
+      const { input } = await firstSession(srv.url);
+      const response = await post(srv.url, { prompt: "質問", revision: input.revision });
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("一時ディレクトリ");
+    } finally { await srv.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test("Windows の npm 版は PATH の順にランチャーを探し、SDK から直接 claude.exe を起動する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu npm-"));
@@ -80,6 +99,7 @@ async function start(dir: string, args: string[]) {
     import { mock } from "bun:test";
     import { readFileSync, realpathSync, writeFileSync } from "node:fs";
     import { dirname, join } from "node:path";
+    import { execSync } from "node:child_process";
     const sdk = "@anthropic-ai/claude-agent-sdk";
     const sessions = new Map();
     function query({prompt, options}) {
@@ -243,6 +263,8 @@ async function start(dir: string, args: string[]) {
           return;
         }
         if (text === "lint確認") {
+          const version = execSync("kumu --version", { env: options.env, encoding: "utf8" }).trim();
+          if (version !== ${JSON.stringify(version)}) throw Error("Live と異なる kumu を実行した");
           writeFileSync("other.json", '{"name":"other"}');
           if (await hook("Write","other.json") || await hook("Edit","notes.md")) throw Error("無関係なファイルを検査した");
           writeFileSync(target, "{");
@@ -446,6 +468,7 @@ test("Claude の保存後の lint はデッキの台帳とテーマを使い、�
 
 test("Claude は実ファイルを直接編集し、保存ごとの lint を同じターンで読む。別の会話や古い選択は使わない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-chat-"));
+  if (process.platform !== "win32") writeFileSync(join(dir, "kumu"), "#!/bin/sh\necho other\n", { mode: 0o755 });
   const file = join(dir, "a.json"), page = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "変更前" });
   writeFileSync(file, page);
   writeFileSync(join(dir, "b.json"), page);

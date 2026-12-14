@@ -61,7 +61,7 @@ async function browserPixels(chrome: string, dir: string, svg: string, [w, h]: [
   await promisify(execFile)(chrome, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
     "--force-device-scale-factor=1", "--virtual-time-budget=5000", `--window-size=${w},${h}`, `--screenshot=${png}`, pathToFileURL(html).href], { timeout: 60_000 });
   const p = await imagePixels(new Uint8Array(readFileSync(png)));
-  if (p.width !== w || p.height !== h) throw new KumuError(`ブラウザーの画像の大きさが違う（${p.width}×${p.height}、${w}×${h} のはず）`);
+  if (p.width !== w || p.height !== h) throw new KumuError(`Unexpected browser image size: ${p.width}×${p.height} (expected ${w}×${h})`);
   return p;
 }
 
@@ -72,7 +72,7 @@ async function browserDrift(chrome: string, dir: string, svg: string): Promise<{
   writeFileSync(html, `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>svg{text-spacing-trim:space-all}</style>${svg}<script>${js}</script>`);
   const { stdout } = await promisify(execFile)(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`, "--virtual-time-budget=5000", "--dump-dom", pathToFileURL(html).href], { timeout: 60_000, maxBuffer: 64 << 20 });
   const m = /<pre id="kumu-drift">([^<]*)<\/pre>/.exec(stdout);
-  if (!m) throw new KumuError("ブラウザーで行の幅を測れなかった");
+  if (!m) throw new KumuError("Could not measure line widths in the browser");
   const rows: [string, number][] = JSON.parse(m[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, "\u00a0").replace(/&amp;/g, "&"));
   const [text, d] = rows.reduce((a, r) => (Math.abs(r[1]) > Math.abs(a[1]) ? r : a), ["", 0] as [string, number]);
   return { pt: Math.round(d * 100) / 100, text };
@@ -84,9 +84,9 @@ async function browserDrift(chrome: string, dir: string, svg: string): Promise<{
 export async function compare({ scene, presentation: deck }: { scene: SceneDeck; presentation: Presentation }, ref: Reference, o: { fonts: FontFile[]; resolveImage?: ResolveImage; tolerance?: number; browser?: string; out?: string; warnings?: string[]; text?: boolean }): Promise<PageReport[]> {
   const n = scene.pages.length, tol = o.tolerance ?? TOLERANCE;
   const bad = ref.images.filter((r) => !Number.isInteger(r.page) || r.page < 1 || r.page > n);
-  if (bad.length) throw new KumuError(`ページ ${bad.map((r) => r.page).join(", ")} は手元のデッキにない（${n} ページ）`);
+  if (bad.length) throw new KumuError(`Page missing from the local deck: ${bad.map((r) => r.page).join(", ")} (page count: ${n})`);
   const gs = ref.presentation?.slides;
-  if (gs && gs.length !== n) throw new KumuError(`ページの数が違う（Google ${gs.length}、手元 ${n}）。同じ deck.json で組んだデッキと比べる`);
+  if (gs && gs.length !== n) throw new KumuError(`Page counts differ (Google: ${gs.length}, local: ${n}). Compare decks built from the same deck.json`);
   const frames: TextFrame[][] = [];
   const svgs = ref.images.map((r) => {
     const fonts = new Set<string>(), fr: TextFrame[] = [];
@@ -113,7 +113,7 @@ export async function compare({ scene, presentation: deck }: { scene: SceneDeck;
       let marked: Rect[] = [];
       if (o.text) {
         // small・medium は字が数画素で行に分けられず、medium は Google の縮小のシャープ化で墨が太る
-        if (g.width < SIZES.large[0]) throw new KumuError(`行の比較（--text）は large（幅 ${SIZES.large[0]} px）の画像で測る。ページ ${r.page} は幅 ${g.width} px`);
+        if (g.width < SIZES.large[0]) throw new KumuError(`Line comparison (--text) requires large images (${SIZES.large[0]} px wide). Page ${r.page} is ${g.width} px wide`);
         const bare = await rasterPixels(bareSvg(svgs[k]!), { size, fonts: o.fonts });
         const t = textLines(g, local, bare, frames[k]!, [g.width / vw, g.height / vh], mask, tol);
         Object.assign(rep.pixels, { outsideText: t.outsideText, outsideArea: t.outsideArea });

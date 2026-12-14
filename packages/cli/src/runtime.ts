@@ -18,7 +18,7 @@ export async function runCli(main: (argv: string[]) => Promise<number | void>): 
   try {
     if (hook && askedHelp(argv) === null) {
       const { pos } = parseArgs(argv);
-      if (pos.length !== 2) throw new KumuError("lint には JSON ファイルを 1 つずつ渡す");
+      if (pos.length !== 2) throw new KumuError("Pass one JSON file at a time to lint");
       // 設定や composer を読む前に対象を絞る。未対応の版や旧台帳には直し方を伝える。
       const input = readJson(pos[1]!, nodeFs()), version = input?.apiVersion;
       if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;

@@ -32,12 +32,12 @@ export function parseArgs(argv: string[], bools: ReadonlySet<string> = BOOLS, ch
     else if (x.startsWith("--")) {
       checkValueFlag?.(x);
       const v = argv[++i];
-      if (v === undefined || v.startsWith("--")) throw new KumuError(`${x} の値がない`);
+      if (v === undefined || v.startsWith("--")) throw new KumuError(`Missing value for ${x}`);
       a.flags.set(x, [...(a.flags.get(x) ?? []), v]);
     } else a.pos.push(x);
   }
   if (end < argv.length) a.pos.push(...argv.slice(end + 1));
-  if (a.pos[0] === "live" && a.bools.has("--feedback") && a.bools.has("--claude")) throw new KumuError("live の --claude と --feedback は同時に使えない。どちらか 1 つを指定する");
+  if (a.pos[0] === "live" && a.bools.has("--feedback") && a.bools.has("--claude")) throw new KumuError("Choose either --claude or --feedback for live.");
   return a;
 }
 

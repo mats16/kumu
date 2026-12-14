@@ -21,7 +21,7 @@ const excluded = (name: string) => name.startsWith(".") || name === "node_module
 function walk(dir: string, json: string[], markdown: Set<string>, errors: Issue[]) {
   let items;
   try { items = readdirSync(dir, { withFileTypes: true }); }
-  catch (e) { errors.push({ file: dir, message: `フォルダを読めない（${(e as Error).message}）` }); return; }
+  catch (e) { errors.push({ file: dir, message: `Cannot read directory (${(e as Error).message})` }); return; }
   for (const item of items) {
     if (excluded(item.name)) continue;
     const path = join(dir, item.name);
@@ -50,7 +50,7 @@ export function readSource(path: string, type: Target["type"], errors: Issue[]):
   const markdown = type === "directory" && isMarkdown(path);
   let text: string;
   try { text = readFileSync(path, "utf8"); }
-  catch (e) { errors.push({ file: path, kind: markdown ? "docs" : undefined, message: `ファイルを読めない（${(e as Error).message}）` }); return; }
+  catch (e) { errors.push({ file: path, kind: markdown ? "docs" : undefined, message: `Cannot read file (${(e as Error).message})` }); return; }
   if (markdown) {
     try { return markdownSource(text, path); }
     catch (e) { errors.push({ file: path, kind: "docs", message: (e as Error).message }); return; }
@@ -58,13 +58,13 @@ export function readSource(path: string, type: Target["type"], errors: Issue[]):
   let value: unknown;
   try {
     value = JSON.parse(text);
-    if (type === "ledger" && !isRefsFile(value)) throw new KumuError("台帳ではない");
+    if (type === "ledger" && !isRefsFile(value)) throw new KumuError("Not a ledger");
     return jsonSource(value, path);
   } catch (e) {
     const refs = value !== undefined ? isRefsFile(value) : /(?:refs|references)\/v1|"kind"\s*:\s*"(?:refs|references)"/.test(text);
     const kind = refs ? "refs" : /"(slides|canvas|docs)\/v1"/.exec(text)?.[1] as Kind | undefined;
-    if (type === "ledger" && value !== undefined && !refs) throw new KumuError(`${path} は台帳ではない。refs/v1 のファイルを渡す`);
-    if (type === "ledger" || kind) errors.push({ file: path, kind, message: (e instanceof SyntaxError ? "JSON として読めない: " : "") + (e as Error).message });
+    if (type === "ledger" && value !== undefined && !refs) throw new KumuError(`${path} is not a ledger. Pass a refs/v1 file`);
+    if (type === "ledger" || kind) errors.push({ file: path, kind, message: (e instanceof SyntaxError ? "Invalid JSON: " : "") + (e as Error).message });
   }
 }
 
@@ -90,7 +90,7 @@ export function referencedBodies(paths: string[], markdown: Set<string>) {
 
 function regularFile(path: string) {
   const st = lstatSync(path, { bigint: true });
-  if (!st.isFile() || realpathSync.native(path) !== path) throw new Error("通常のファイルではない");
+  if (!st.isFile() || realpathSync.native(path) !== path) throw new Error("Not a regular file");
   return st;
 }
 
@@ -98,7 +98,7 @@ export function fileStamp(path: string, type: Target["type"], dictionary: string
   try {
     const st = regularFile(path);
     return `13:${type === "directory" && isMarkdown(path) ? "md" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-  } catch (e) { errors.push({ file: path, message: `ファイルを読めない（${(e as Error).message}）` }); }
+  } catch (e) { errors.push({ file: path, message: `Cannot read file (${(e as Error).message})` }); }
 }
 
 // 範囲外の参照は構造だけを返し、本文や台帳を索引に渡さない。

@@ -125,6 +125,6 @@ export function withIndex<T>(indexFile: string, target: Target, readOnly: boolea
     return result;
   } catch (e) {
     if (e instanceof KumuError) throw e;
-    throw new KumuError(`検索索引 ${indexFile} を扱えない（${(e as Error).message}）。保存先の権限と空き容量を確認し、ほかの更新が終わってから再実行してください`);
+    throw new KumuError(`Cannot access search index ${indexFile} (${(e as Error).message}). Check permissions and available space, then retry after other updates finish.`);
   } finally { db?.close(); }
 }

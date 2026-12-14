@@ -55,18 +55,18 @@ test("cornerRadius はデッキの目印に残り、テーマのファイルが�
 
 test("大きな cornerRadius の丸みが文字にかかる見込みを知らせ、既定の 0.1 in では知らせない", async () => {
   const label = { type: "tag", text: "長めの札の文字", align: "left", w: 3, h: 1.2 };
-  expect((await page(label, 0.6)).deck.warnings.join()).toContain("角丸の丸み（テーマの cornerRadius 0.60 in）が文字領域にかかる見込み");
-  expect((await page(label, 0.3)).deck.warnings.join()).not.toContain("角丸の丸み");
-  expect((await page(label)).deck.warnings.join()).not.toContain("角丸の丸み");
+  expect((await page(label, 0.6)).deck.warnings.join()).toContain("rounded corners (theme cornerRadius 0.60 in) may overlap text");
+  expect((await page(label, 0.3)).deck.warnings.join()).not.toContain("rounded corners");
+  expect((await page(label)).deck.warnings.join()).not.toContain("rounded corners");
 });
 
 test("カードの大きな角丸も知らせ、四角と帯のカードは除く", async () => {
   const card = { type: "card", w: 3, h: 2, title: "MMMMMMMM", text: "body" };
   for (const shape of [undefined, "round-rectangle"])
-    expect((await page({ ...card, ...(shape ? { shape } : {}) }, 1)).deck.warnings.join()).toContain("角丸の丸み");
+    expect((await page({ ...card, ...(shape ? { shape } : {}) }, 1)).deck.warnings.join()).toContain("rounded corners");
   for (const extra of [{ shape: "rectangle" }, { accentBar: { side: "left", color: "ACCENT" } }])
-    expect((await page({ ...card, ...extra }, 1)).deck.warnings.join()).not.toContain("角丸の丸み");
-  expect((await page(card, 0.2)).deck.warnings.join()).not.toContain("角丸の丸み");
+    expect((await page({ ...card, ...extra }, 1)).deck.warnings.join()).not.toContain("rounded corners");
+  expect((await page(card, 0.2)).deck.warnings.join()).not.toContain("rounded corners");
 });
 
 test("テーマの半径は単独の SceneBuilder と makeDeck、および先に作った SceneBuilder に漏れない", async () => {

@@ -39,7 +39,7 @@ export async function compileDeck(input: DeckInput, o: CompileOptions): Promise<
     const diagnostics = scene.diagnostics.map(enrichDiagnostic);
     return { scene: { ...scene, diagnostics }, diagnostics };
   } catch (e) {
-    const message = e instanceof KumuError ? e.message : `組めない（${e instanceof Error ? e.message : String(e)}）`;
+    const message = e instanceof KumuError ? e.message : `Build failed (${e instanceof Error ? e.message : String(e)})`;
     if (e instanceof FileInputError) {
       return {
         scene: null,

@@ -49,11 +49,11 @@ export const defaultTheme = (): Theme => ({
 });
 
 export const STANDARD = "standard"; // 組み込みのテーマ（既定の値）。doc.json に "theme": "standard" とも書ける
-export const DEFAULT_NOTE = "既定。A4・本文 10.5pt・濃紺の見出し・濃紺の地の表の見出しの行（deck-design → docs）";
+export const DEFAULT_NOTE = "Default. A4, 10.5pt body text, navy headings and navy table header backgrounds (deck-design → docs).";
 export const API_VERSION = "docs/v1";
 export const COLOR_ROLES: Record<string, string> = {
-  HEADING: "題と見出し", TEXT: "本文", MUTED: "補助（副題・図表の題・出典・引用・フッター）", RULE: "罫線と引用の線", PANEL: "コードの地",
-  ACCENT_TEXT: "<mark>強調の色の太字</mark>", TABLE_HEADER: "表の見出しの行の地", TABLE_HEADER_TEXT: "表の見出しの行の文字",
+  HEADING: "Title and headings", TEXT: "Body text", MUTED: "Secondary text (subtitle, captions, citations, quotes and footer)", RULE: "Rules and quote borders", PANEL: "Code background",
+  ACCENT_TEXT: "<mark>Bold accent text</mark>", TABLE_HEADER: "Table header background", TABLE_HEADER_TEXT: "Table header text",
 };
 export const STYLE_KEYS: Record<string, StyleName> = { TITLE: "TITLE", SUBTITLE: "SUBTITLE", H1: "HEADING_1", H2: "HEADING_2", H3: "HEADING_3", BODY: "NORMAL_TEXT" };
 const STYLE_PROPS = ["size", "color", "above", "below", "spacing"] as const;
@@ -69,38 +69,38 @@ const DOC_THEME_OPT = {
   description: s.string(),
   font: s.string(),
   mono: s.string(),
-  page: s.tuple([s.positiveNumber(), s.positiveNumber()], "[幅, 高さ]（mm）の 2 つの正の数"),
-  margins: s.tuple([s.nonNegativeNumber(), s.nonNegativeNumber()], "[上下, 左右]（mm）の 2 つの 0 以上の数"),
-  colors: s.custom<Record<string, string>>("colors", "役割 → 6 桁の 16 進の色（# は付けない）", (v): v is Record<string, string> => !!v && typeof v === "object" && !Array.isArray(v)),
-  styles: s.custom<Record<string, Record<string, number | string>>>("styles", "スタイル名 → {size, color, above, below, spacing}", (v): v is Record<string, Record<string, number | string>> => !!v && typeof v === "object" && !Array.isArray(v)),
+  page: s.tuple([s.positiveNumber(), s.positiveNumber()], "two positive numbers [width, height] in mm"),
+  margins: s.tuple([s.nonNegativeNumber(), s.nonNegativeNumber()], "two nonnegative numbers [vertical, horizontal] in mm"),
+  colors: s.custom<Record<string, string>>("colors", "map from role to six-digit hexadecimal color without #", (v): v is Record<string, string> => !!v && typeof v === "object" && !Array.isArray(v)),
+  styles: s.custom<Record<string, Record<string, number | string>>>("styles", "map from style name to {size, color, above, below, spacing}", (v): v is Record<string, Record<string, number | string>> => !!v && typeof v === "object" && !Array.isArray(v)),
 } as const;
 
 const DOC_COLOR_SCHEMA = Object.fromEntries(Object.keys(COLOR_ROLES).map((k) => [k, s.hex6()]));
 const DOC_STYLE_SCHEMA = {
-  size: s.positiveNumber("0 より大きい数（pt）"),
+  size: s.positiveNumber("positive number in pt"),
   color: s.hex6(),
-  above: s.nonNegativeNumber("0 以上の数（pt）"),
-  below: s.nonNegativeNumber("0 以上の数（pt）"),
-  spacing: s.positiveNumber("0 より大きい数（%）"),
+  above: s.nonNegativeNumber("nonnegative number in pt"),
+  below: s.nonNegativeNumber("nonnegative number in pt"),
+  spacing: s.positiveNumber("positive percentage"),
 } as const;
 
 /** テーマのファイル（kind theme）を @kumu/core/schema で確かめて読む。色のコントラストでは止めない（会社の文書のテンプレートの色に合わせるので）。 */
 export function readDocTheme(path: string, fs: VirtualFS = defaultFs): ThemeFile {
-  if (!/^[A-Za-z0-9_-]+$/.test(basename(path, extname(path)))) throw new KumuError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`, { file: path, pointer: "" });
+  if (!/^[A-Za-z0-9_-]+$/.test(basename(path, extname(path)))) throw new KumuError(`${path}: Use only letters, digits, - and _ in the theme filename. The filename determines the theme name.`, { file: path, pointer: "" });
   let o: any;
   try {
     o = JSON.parse(fs.readText(path));
   } catch (e) {
-    throw new KumuError(`${path}: 読めない（${(e as Error).message}）`, { file: path, pointer: "" });
+    throw new KumuError(`${path}: Could not read theme (${(e as Error).message})`, { file: path, pointer: "" });
   }
   attachOrigins(o, path);
   if (!o || typeof o !== "object" || Array.isArray(o) || o.apiVersion !== API_VERSION || o.kind !== "theme")
-    throw new KumuError(`${path}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`, { file: path, pointer: "" });
+    throw new KumuError(`${path}: Expected {"apiVersion": "${API_VERSION}", "kind": "theme", …} at the top level`, { file: path, pointer: "" });
   validateObject(o, {}, DOC_THEME_OPT, { loc: path, origin: getOrigin(o) });
   if (o.colors !== undefined) validateObject(o.colors, {}, DOC_COLOR_SCHEMA, { loc: `${path}.colors`, origin: getOrigin(o.colors) });
   if (o.styles !== undefined) {
     const stylesOrigin = getOrigin(o.styles);
-    validateObject(o.styles, {}, Object.fromEntries(Object.keys(STYLE_KEYS).map((k) => [k, s.custom("style", '{"size": …} の形', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v))])), { loc: `${path}.styles`, origin: stylesOrigin });
+    validateObject(o.styles, {}, Object.fromEntries(Object.keys(STYLE_KEYS).map((k) => [k, s.custom("style", 'object of the form {"size": …}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v))])), { loc: `${path}.styles`, origin: stylesOrigin });
     for (const [n, props] of Object.entries(o.styles)) {
       validateObject(props, {}, DOC_STYLE_SCHEMA, { loc: `${path}.styles.${n}`, origin: getOrigin(props) ?? (stylesOrigin ? childOrigin(stylesOrigin, n) : undefined) });
     }
@@ -134,8 +134,8 @@ export const themeIndex = (files: string[]): Record<string, string> => Object.fr
 
 /** 名前のテーマ。files（themeIndex）になければ、standard は既定の値、ほかは止める。 */
 export function themeNamed(name: string, files: Record<string, string>, fs: VirtualFS = defaultFs): Theme {
-  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new KumuError(`テーマの名前 ${JSON.stringify(name)} は英数字と - _ だけにする（themes/docs/<名前>.json のファイルの名前）`);
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new KumuError(`Invalid theme name ${JSON.stringify(name)}. Use only letters, digits, - and _ in themes/docs/<name>.json.`);
   if (files[name]) return resolveDocTheme(readDocTheme(files[name], fs));
-  if (name !== STANDARD) throw new KumuError(`テーマ ${name} がない（--theme-file で ${name}.json を渡す）。kumu-docs themes が一覧を出す`);
+  if (name !== STANDARD) throw new KumuError(`Theme ${name} not found. Pass --theme-file ${name}.json or run kumu-docs themes to list themes.`);
   return defaultTheme();
 }

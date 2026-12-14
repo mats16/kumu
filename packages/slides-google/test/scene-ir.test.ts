@@ -64,7 +64,7 @@ test("通常画像と背景画像の比較ハッシュは、パスや採番で�
 
 test("SceneDeck format 検証は未知・欠落の版で直し方を示して止める", () => {
   expect(() => assertSceneFormat({})).toThrow(SCENE_FORMAT);
-  expect(() => assertSceneFormat({ format: "kumu-scene/999" })).toThrow("compileDeck と viewer の版を揃えて組み直す");
+  expect(() => assertSceneFormat({ format: "kumu-scene/999" })).toThrow("Match the compileDeck and viewer versions and rebuild");
 });
 
 test("最小縦切り（page + text + box）が全バックエンドを貫通し、正規化 Google 要求が現行 loadDeck と 100% 一致する", async () => {

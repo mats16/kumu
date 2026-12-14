@@ -69,8 +69,8 @@ function styledRuns(tokens: InlineToken[], st: RunStyle, origin?: SourceOrigin):
   };
   for (const t of tokens) {
     if (t.kind === "tag") throw new KumuError(/^<\/?mark\b/i.test(t.text)
-      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${t.text}`
-      : `${t.text} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`, origin);
+      ? `Invalid markup: ${t.text}. Close <mark>…</mark> within one paragraph. Use nonempty content without attributes or nested tags.`
+      : `Unsupported markup ${t.text}. Use **bold**, <mark>emphasis</mark>, [label](URL) or <br>.`, origin);
     const inner: Run[] = t.kind === "text" || t.kind === "escape" ? [[t.text, st]]
       : t.kind === "code" ? [[t.text, { ...st, code: true }]]
       : t.kind === "mark" ? styledRuns(t.children, { ...st, bold: true, red: true }, origin)
@@ -86,7 +86,7 @@ const SOURCE = /^(出典|Sources?)[：:]/;
 /** PNG の幅（画素）。Mermaid の PNG だけを受け取る。 */
 export const imagePx = (path: string, fs: VirtualFS): number => {
   const size = imageSize(fs.readBytes(path), { allow: ["png"] });
-  if (!size) throw new KumuError(`画像 ${path} の PNG の寸法を読めない`);
+  if (!size) throw new KumuError(`Could not read PNG dimensions for ${path}`);
   return size.w;
 };
 
@@ -190,20 +190,20 @@ export class Doc implements DocumentIR {
   /** 表。rows の 1 行目は見出しの行。widths は列の幅の比で、合計を本文の幅に合わせて伸び縮みさせる（省くと均等）。 */
   table(rows: string[][], caption: string | null = null, widths: number[] | null = null): void {
     const n = Math.max(0, ...rows.map((r) => r.length));
-    if (!rows.length || !n) throw new KumuError("表には 1 行以上・1 列以上のセルが要る");
+    if (!rows.length || !n) throw new KumuError("A table needs at least one row and one column");
     const T = this.theme.textMm;
     this.keepLead();
-    if (widths && (!widths.length || widths.some((x) => !Number.isFinite(x) || x <= 0))) throw new KumuError("表の列の幅は、0 より大きい有限の数にする");
+    if (widths && (!widths.length || widths.some((x) => !Number.isFinite(x) || x <= 0))) throw new KumuError("Table column widths must be finite positive numbers");
     if (widths && widths.length !== n) {
-      this.warn(`表の列の幅 [${widths.join(", ")}] が、列の数 ${n} に合わない。均等にした`);
+      this.warn(`Column widths [${widths.join(", ")}] do not match the column count (${n}). Using equal widths.`);
       widths = null;
     }
     if (widths) {
       let s = 0;
       for (const x of widths) s += x;
-      if (!Number.isFinite(s)) throw new KumuError("表の列の幅の合計が大きすぎる");
+      if (!Number.isFinite(s)) throw new KumuError("Sum of table column widths is too large");
       widths = widths.map((x) => roundHalfEven((x * T) / s, 1));
-      if (widths.some((x) => !Number.isFinite(x) || x <= 0)) throw new KumuError("表の列の幅が小さすぎるか大きすぎる");
+      if (widths.some((x) => !Number.isFinite(x) || x <= 0)) throw new KumuError("Table column width is too small or too large");
     }
     if (caption) caption = (this.lang === "ja" ? `表 ${++this.tab}　` : `Table ${++this.tab}. `) + caption;
     this.add({ kind: "table", rows: rows.map((r) => [...r.map((c) => runs(c, {}, this.origin)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths });
@@ -211,12 +211,12 @@ export class Doc implements DocumentIR {
 
   /** 図。src は URL（SVG は PNG にする）か、doc.json のフォルダからのパスか、assets の中のパス。width は mm（本文の幅 150 mm で書く）。 */
   image(src: string, caption: string | null = null, width = 120): void {
-    if (!Number.isFinite(width) || width <= 0) throw new KumuError("図の幅は、0 より大きい有限の数にする");
+    if (!Number.isFinite(width) || width <= 0) throw new KumuError("Figure width must be a finite positive number");
     const T = this.theme.textMm;
     width = roundHalfEven(width * this.theme.scale, 1);
-    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(T) || T <= 0) throw new KumuError("拡縮後の図の幅が小さすぎるか、テーマの本文の幅が正しくない");
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(T) || T <= 0) throw new KumuError("Scaled figure width is too small or the theme has an invalid text width");
     if (width > T) {
-      this.warn(`図の幅 ${width} mm が本文の幅 ${T} mm を超える。${T} mm にした`);
+      this.warn(`Figure width ${width} mm exceeds the text width of ${T} mm. Reduced to ${T} mm.`, "layout/wide-figure");
       width = T;
     }
     if (URLISH.test(src)) src = /\.svg($|\?)/i.test(src) ? png(src) : src;
@@ -227,10 +227,10 @@ export class Doc implements DocumentIR {
 
   /** mermaid の図。PNG に描いて図として置く。width を省くと、図の文字が本文と同じ大きさになる幅（本文の幅を超えるなら本文の幅）。 */
   mermaid(code: string, caption: string | null = null, width: number | null = null): void {
-    if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("図の幅は、0 より大きい有限の数にする");
+    if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("Figure width must be a finite positive number");
     const path = this.o.renderDiagram?.(code, this.theme) ?? "";
     if (!path || !this.fs.exists(this.path(path))) {
-      this.warn("mermaid の図が未描画のため文字サイズ・幅の点検を省いた。kumu render doc.json --out <フォルダ> で描画したあとに再点検する", "build/diagram-unrendered");
+      this.warn("Skipped text size and width checks for the unrendered Mermaid diagram. Run kumu render doc.json --out <dir> and check again.", "build/diagram-unrendered");
       if (caption) caption = (this.lang === "ja" ? `図 ${++this.fig}　` : `Figure ${++this.fig}. `) + caption;
       this.add({ kind: "image", src: path, caption, widthMm: Math.min((width ?? 120) * this.theme.scale, this.theme.textMm), diagram: true });
       return;
@@ -238,7 +238,7 @@ export class Doc implements DocumentIR {
     const natural = (imagePx(this.path(path), this.fs) / MERMAID_SCALE) * 25.4 / 96; // 文字を本文の大きさで描いたときの幅（mm）
     const w = Math.min(width ? width * this.theme.scale : natural, this.theme.textMm);
     const got = (this.theme.styles.NORMAL_TEXT[0] * w) / natural;
-    if (got < SMALL_PT) this.warn(`mermaid の図を ${roundHalfEven(w).toFixed(0)} mm に縮めると、図の文字が ${roundHalfEven(got, 1).toFixed(1)}pt になる（9pt 未満）。向きを変える（flowchart LR → TB）か、図を分ける`);
+    if (got < SMALL_PT) this.warn(`Scaling the Mermaid diagram to ${roundHalfEven(w).toFixed(0)} mm reduces its text to ${roundHalfEven(got, 1).toFixed(1)}pt (below 9pt). Change direction (flowchart LR to TB) or split the diagram.`, "layout/min-size");
     const previous = this.imageBase;
     this.imageBase = this.base;
     try { this.image(path, caption, w / this.theme.scale); } finally { this.imageBase = previous; }
@@ -270,7 +270,7 @@ export class Doc implements DocumentIR {
     }
     const dirs = this.o.assetsDirs ?? [];
     for (const d of dirs) if (this.fs.exists(this.fs.resolve(d, p))) { const abs = this.fs.resolve(d, p); this.readFiles.push(abs); return abs; }
-    throw new KumuError(`assets にない: ${p}（${[this.base, ...dirs].join("、")} を見た）`);
+    throw new KumuError(`Asset not found: ${p} (searched ${[this.base, ...dirs].join(", ")})`);
   }
 }
 

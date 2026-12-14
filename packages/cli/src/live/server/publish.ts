@@ -28,8 +28,8 @@ async function withGoogle<T>(client: GoogleClient, run: () => Promise<T>) {
   }
   try { return await run(); }
   catch (e) {
-    if (e instanceof PublishImageError) throw liveError(`Could not prepare local image “${e.file}”. Check read access to the image and write access and free space in the temporary folder.`, e.message);
-    if (e instanceof MissingIconError) throw liveError(`Icon not found: ${e.icon}. Check its name at https://icon-sets.iconify.design/.`, e.message);
+    if (e instanceof PublishImageError) throw liveError(`Could not prepare local image “${e.file}”. Check read access to the image and write access and free space in the temporary folder.`, `手元の画像「${e.file}」を公開用に準備できません。画像の読み取り権限と一時フォルダの空き容量・書き込み権限を確認してください。`);
+    if (e instanceof MissingIconError) throw liveError(`Icon not found: ${e.icon}. Check its name at https://icon-sets.iconify.design/.`, `アイコンがない: ${e.icon}。名前は https://icon-sets.iconify.design/ で探す`);
     if (e instanceof DriveConflictError) throw googleChanged();
     // CLI の KumuError にも Drive の応答本文を含むものがある。
     if (e instanceof KumuError && "en" in e) throw e;

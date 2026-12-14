@@ -37,22 +37,22 @@ export function lintSavedSlides(g: Dict, matched: ReturnType<typeof localPages>,
   const sourceIds = new Map<string, string>();
   const hit = (rule: RuleId, page: number, message: string, objectId?: string) =>
     out.push({ rule, layer: "google", severity: RULES[rule].severity, page, message, ...(objectId ? { objectId } : {}) });
-  if (!deckMark(g)) hit("google/theme-mark", 0, "マスターにテーマの目印がない（書体・等幅・著作権表示を既定の値で見た）。kumu new で作ったデッキでない。kumu new で作り直す");
+  if (!deckMark(g)) hit("google/theme-mark", 0, "Missing theme marker on the master. Checked fonts, monospace and copyright using defaults. Recreate the deck with kumu new");
   const layouts = new Map<string, Dict>((g.layouts ?? []).map((l: Dict) => [l.objectId, l]));
   (g.slides ?? []).forEach((s: Dict, k: number) => {
     const i = k + 1, h = PAGE_HASH.exec(s.objectId ?? "")?.[1];
     if (!h) {
-      hit("google/added-page", i, "kumu が組んだページでない（画面で足したか、前の版で組んだページ）。次の apply で消して組み直すので、残すなら JSON に書く");
+      hit("google/added-page", i, "Page added manually or built with an older version. The next apply will replace it. Add it to the JSON to keep it");
       return;
     }
     const lay = layouts.get(s.slideProperties?.layoutObjectId);
     if (lay && !isBlank(lay))
-      hit("google/layout", i, `レイアウト「${lay.layoutProperties?.displayName ?? lay.objectId}」は kumu が使うもの（Blank）でない`);
+      hit("google/layout", i, `Unexpected layout "${lay.layoutProperties?.displayName ?? lay.objectId}". kumu uses Blank`);
     const run = /^(.*)_\d+/.exec(s.objectId)?.[1] ?? "";
     for (const [e] of flattenElements(s.pageElements ?? [])) {
       const ph = e.shape?.placeholder?.type;
-      if (ph && ph !== "SLIDE_NUMBER" && hasText(e)) hit("google/placeholder", i, `${ph} のプレースホルダーの文字「${cut(shapeText(e), 20)}」。大きさと書体をレイアウトから受け継ぐので、大きさの点検から外れる`, e.objectId);
-      else if (!ph && !(e.objectId ?? "").startsWith(`${run}_`)) hit("google/added-element", i, `kumu が作っていない要素（画面で足したもの）${hasText(e) ? `「${cut(shapeText(e), 20)}」` : ""}。JSON に書かなければ、このページを組み直すと消える`, e.objectId);
+      if (ph && ph !== "SLIDE_NUMBER" && hasText(e)) hit("google/placeholder", i, `Placeholder text on ${ph}: "${cut(shapeText(e), 20)}". Excluded from size checks because the layout sets its size and font`, e.objectId);
+      else if (!ph && !(e.objectId ?? "").startsWith(`${run}_`)) hit("google/added-element", i, `Manually added element${hasText(e) ? ` "${cut(shapeText(e), 20)}"` : ""} will disappear when this page is rebuilt. Add it to the JSON to keep it`, e.objectId);
     }
     const m = matched.get(i);
     if (!m) return; // 同じ中身だけでは、元のファイルは決まらない
@@ -66,7 +66,7 @@ export function lintSavedSlides(g: Dict, matched: ReturnType<typeof localPages>,
       const l = a.get(key)?.e;
       if (l) sourceIds.set(e.objectId, l.objectId);
       if (l && (e.shape || e.table) && textOf(e) !== textOf(l))
-        hit("google/edited-text", i, `JSON と違う文字「${cut(strip(textOf(e).replace(/\s+/gu, " ")), 20)}」（JSON は「${cut(strip(textOf(l).replace(/\s+/gu, " ")), 20)}」）。画面で直したなら JSON にも書く`, e.objectId);
+        hit("google/edited-text", i, `Saved text "${cut(strip(textOf(e).replace(/\s+/gu, " ")), 20)}" differs from JSON "${cut(strip(textOf(l).replace(/\s+/gu, " ")), 20)}". Copy manual edits into the JSON`, e.objectId);
     }
   });
   for (const d of out) {

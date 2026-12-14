@@ -91,7 +91,7 @@ test("置き終えてからの処理（矢印のつなぎ・番号と札・重�
   expect([missing.diagnostics[0]?.file, missing.diagnostics[0]?.path]).toEqual(["/review/page.json", "/body/1"]);
   // 一部だけ重なる警告
   const overlap = await compile([{ type: "frame", h: 2, items: [{ type: "tag", text: "A", x: 0, y: 0, w: 2, h: 1 }, { type: "tag", text: "B", x: 1, y: 0.5, w: 2, h: 1 }] }]);
-  const w = overlap.diagnostics.find((d) => d.message.includes("一部だけ重なる"));
+  const w = overlap.diagnostics.find((d) => d.message.includes("partially overlap"));
   expect([w?.file, w?.path]).toEqual(["/review/page.json", "/body/0/items/0"]);
   // 矢印の番号と札の文字
   const marked = await compile([{ type: "frame", h: 2, items: [

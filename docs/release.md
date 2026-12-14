@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Breaking (CLI output).** Both CLIs now emit English diagnostics, warnings, report labels and agent instructions regardless of locale or Live language. Update scripts that parse Japanese messages and `suppress.match` entries that quote them. Prefer rule IDs and quoted source text. For Docs `skeletonOk`, the generated labels for the cover and missing sections are now `(cover)` and `(missing)`. Authored headings are unchanged. Top-level help groups commands by task. Command-specific help lists flags and environment variables.
+
 - The [browser viewer](../skills/kumu-slides/references/frontend.md#embed-a-read-only-view) now includes `mountDocumentViewer` for paginated documents with an outline and zoom controls. For embedded slides, `mountViewer` accepts `syncHash: false` and `autoFocus: false` so the host keeps its URL and keyboard focus. Both slide defaults are unchanged. Apps can ship the two files `viewer.js` and `viewer.css` with prepared scenes. The viewer entry point excludes the Live server, editing tools and chat.
 
 - **Breaking (Slides and Docs).** With a company name and no explicit copyright notice, kumu now generates a footer from the company name. For existing Google Slides decks, this changes the hashes of pages that gain the footer. The first `kumu apply` after upgrading can replace those pages and detach comments anchored to them. Review the affected pages with `kumu plan` before applying. The Live settings dialog edits the shared company, copyright and interface language.

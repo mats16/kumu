@@ -17,20 +17,20 @@ const WARN_RULES: [RuleId, RegExp][] = [...CORE_RULES.filter((r) => !r.hard).map
 const HALF_PAREN = new RegExp(`[${JA}、。]\\s*\\(|(?<![A-Za-z0-9_.])\\((?:[^()]*\\)\\s*[${JA}、。]|[^()]*[${JA}][^()]*\\))`, "u");
 /** 表記の決まりの指摘の文: [何が問題か, 直し方]。引用（「…」）の前に「」を書かない */
 const SAY: Partial<Record<RuleId, [string, string]>> = {
-  "text/emoji": ["絵文字がある", "言葉にするか、icon の部品を使う"],
-  "text/long-dash": ["長いダッシュ（— ―）がある", "読点・コロン・括弧で書き換える"],
-  "text/leftover": ["置き換え忘れ（TODO・XXX・〇〇 など）がある", "中身を書くか、消す"],
-  "text/stub-page": ["差し替えの仮ページの印（差し替え：）がある", "中身を書いたページに替える"],
-  "text/empty-phrase": ["中身のない言い回し", "何がどう変わるかを具体的に書く"],
-  "text/hype": ["あおる言い回し", "事実と数字で書く"],
-  "text/caps-label": ["英語の大文字だけのラベル", "日本語の言葉にするか、英語なら先頭だけ大文字にする"],
-  "text/ja-latin-space": ["和文と英数字の間にスペースがない", "間に半角スペースを入れる"],
-  "text/punct-space": ["約物（、。・括弧）の前後にスペースがある", "スペースを消す"],
-  "text/tbd": ["要確認・TBD が残っている", "確かめて書き直す"],
-  "text/confidential": ["社外秘の表示がある", "社内向けなら意図どおり。顧客向けなら外す"],
-  "text/desu-masu": ["スライドの文が です・ます", "言い切りの形にする（speakerNotes はどちらでもよい）"],
+  "text/emoji": ["Emoji", "Use words or an icon element"],
+  "text/long-dash": ["Long dash (— or ―)", "Use a comma, colon or parentheses"],
+  "text/leftover": ["Unresolved placeholder (TODO, XXX or 〇〇)", "Replace it with content or remove it"],
+  "text/stub-page": ["Placeholder slide marker", "Replace this page with the final content"],
+  "text/empty-phrase": ["Vague phrasing", "Specify what changes and how"],
+  "text/hype": ["Hype", "Use facts and figures"],
+  "text/caps-label": ["All-caps English label", "Use a Japanese term or sentence case in English"],
+  "text/ja-latin-space": ["Missing space between Japanese text and Latin letters or digits", "Insert a single ASCII space"],
+  "text/punct-space": ["Extra space next to Japanese punctuation", "Remove the space"],
+  "text/tbd": ["Unresolved review note or TBD", "Verify and rewrite it"],
+  "text/confidential": ["Confidentiality notice", "Keep it for internal use only. Remove it for customers"],
+  "text/desu-masu": ["Polite Japanese ending on a slide", "Use plain form. Either style is fine in speakerNotes"],
 };
-export const say = (k: RuleId, quote: string): string => `${SAY[k]![0]}${quote}。${SAY[k]![1]}`;
+export const say = (k: RuleId, quote: string): string => `${SAY[k]![0]} ${quote}. ${SAY[k]![1]}`;
 const CONFIDENTIAL = WARN_RULES.find(([k]) => k === "text/confidential")![1];
 const SOURCE_IN = new RegExp(`(?<!${W_CHAR})Sources?\\s*[：:]`, "iu");
 /** 不透明度 a の色 top を、色 under の上に重ねた色（sRGB の成分ごと。Slides と SVG と同じ） */
@@ -45,7 +45,7 @@ function tightPad(sh: Dict, b: Box, box: Box | null): string | null {
   if (sz === 99 || !Number.isFinite(sz)) sz = 0;
   const gap = al === "START" ? b[0]! + INSET * EMU - box[0]! : box[0]! + box[2]! - (b[0]! + b[2]! - INSET * EMU);
   const need = (sz / 72) * EMU;
-  return sz && 0 <= gap && gap < need - 0.01 * EMU ? `${f2(gap / EMU)} in（${sz}pt の 1 字は ${f2(need / EMU)} in）「${cut(paragraphText(ps[0]!), 20)}」` : null;
+  return sz && 0 <= gap && gap < need - 0.01 * EMU ? `${f2(gap / EMU)} in (one character at ${sz} pt is ${f2(need / EMU)} in) for "${cut(paragraphText(ps[0]!), 20)}"` : null;
 }
 
 const FIG_MIN_PT = MIN_PT - 2, BIG_NUM_PT = 28;
@@ -94,17 +94,17 @@ export function lintElements(deck: DeckContext, page: PageContext, secrets: { fo
     const footer = isFooterEl(e, b);
     if (e.shape && !footer && !reuse) {
       const m = tightPad(e.shape, b, own ? b : (outer(uid) ?? ub));
-      if (m) hit("layout/box-padding", i, `塗りの箱の端と文字の間が 1 字分より狭い: ${m}。padding を広げるか、言葉を削る`, e.objectId);
+      if (m) hit("layout/box-padding", i, `Padding inside a filled box is less than one character wide: ${m}. Increase padding or shorten the text`, e.objectId);
     }
     if (e.shape) {
       const ps = readParagraphs(sh.text);
       if (!isMono(sh, mono) && ps.some((x) => SOURCE_HEAD.test(strip(paragraphText(x)))) && !ps.some((x) => x[1].some(([, st]) => "link" in st)))
-        hit("ref/citation-link", i, `出典にリンクがない「${cut(shapeText(e), 30)}」。この出典を [名前](URL) でリンクにするか、本文から外してページの citation にリンク付きで移す`, e.objectId);
+        hit("ref/citation-link", i, `Missing source link: "${cut(shapeText(e), 30)}". Use [name](URL) or move the linked source from the body to the page's citation`, e.objectId);
     }
-    for (const u of urls) if (FEED.test(u)) hit("ref/feed-link", i, `人の読むページでないリンク（RSS・Atom など）${cut(u, 80)}。フィードやデータでなく、人の読むページにつなぐ`, e.objectId);
+    for (const u of urls) if (FEED.test(u)) hit("ref/feed-link", i, `Feed or data link: ${cut(u, 80)}. Link to a page people can read instead of an RSS or Atom feed`, e.objectId);
     for (const [text, f] of texts) {
       const items = readParagraphs(text).filter((x) => x[0].bullet && strip(paragraphText(x))).map((x) => strip(paragraphText(x)));
-      if (new Set(items.map((x) => x.endsWith("。"))).size > 1) hit("structure/bullet-period", i, `箇条書きの句点がそろっていない「${cut(items[0]!, 20)}」から ${items.length} 項目。文なら全部に「。」、語なら全部なし`, e.objectId);
+      if (new Set(items.map((x) => x.endsWith("。"))).size > 1) hit("structure/bullet-period", i, `Inconsistent punctuation in the ${items.length} list items starting with "${cut(items[0]!, 20)}". End every sentence with 。 or omit the period for all phrases`, e.objectId);
       for (const para of readParagraphs(text)) {
         const pt = paragraphText(para), st0 = strip(pt);
         if (!st0) continue;
@@ -122,12 +122,12 @@ export function lintElements(deck: DeckContext, page: PageContext, secrets: { fo
         const ob = /\v\s*[（「『]/u.exec(raw);
         if (ob) {
           const a = codePoints(raw.slice(0, ob.index)).length, z = a + codePoints(ob[0]).length, rc = codePoints(raw);
-          hit("text/open-bracket", i, `<br> のすぐ後の行頭に全角の開き括弧「${rc.slice(Math.max(0, a - 12), z + 12).join("").replaceAll("\v", "⏎")}」。括弧の前で改行せず、括弧の後か句読点で改行する`, e.objectId);
+          hit("text/open-bracket", i, `A full-width opening bracket follows <br>: "${rc.slice(Math.max(0, a - 12), z + 12).join("").replaceAll("\v", "⏎")}". Break after the bracket or at punctuation`, e.objectId);
         }
         for (const [k, m] of scan(raw.replaceAll("\v", " "), [["text/halfwidth-paren", HALF_PAREN] as const]))
-          hit(k, i, `和文の中に半角の括弧${m}。全角の（）にする`, e.objectId);
+          hit(k, i, `Half-width parentheses in Japanese text ${m}. Use full-width parentheses （）`, e.objectId);
         if (!dark && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)
-          hit("text/number-unit", i, `大きな数字に単位がない「${st0}」。単位と何の数かを数字と同じ枠に書く（stat なら unit と caption。例: 16 モデル）`, e.objectId);
+          hit("text/number-unit", i, `Large number without a unit: "${st0}". Put the unit and meaning in the same box. For stat, set unit and caption`, e.objectId);
         if (!footer && !monoPara && !sources.has(e)) referenceText.push(pt);
         if (pt.includes("出典") || SOURCE_IN.test(pt)) hasSrc = true;
         else if (!footer && !monoPara && NUM.test(pt)) nums.push([pt, e.objectId]);
@@ -135,21 +135,21 @@ export function lintElements(deck: DeckContext, page: PageContext, secrets: { fo
           const txt = strip(c), sz = size(st);
           if (!txt) continue;
           if (st.fontFamily === mono) {
-            if (/[^\x00-\x7e]/u.test(txt)) hit("layout/mono-ja", i, `等幅の書体（${mono}）に和文がある「${cut(txt, 20)}」。和文は code・mono の外に書く`, e.objectId);
+            if (/[^\x00-\x7e]/u.test(txt)) hit("layout/mono-ja", i, `Japanese text in monospace font ${mono}: "${cut(txt, 20)}". Move Japanese text outside code and mono`, e.objectId);
           } else if (st.fontFamily !== undefined && st.fontFamily !== font)
-            hit("layout/font", i, `書体 ${st.fontFamily} がデッキの書体（${font}）でない「${cut(txt, 20)}」。書体はテーマが決める。画面で替えた書体を戻す`, e.objectId);
+            hit("layout/font", i, `Font ${st.fontFamily} differs from the deck font ${font}: "${cut(txt, 20)}". Undo manual font changes and use the theme font`, e.objectId);
           if (sz === undefined) continue; // プレースホルダーから継承（ページ番号など）
           const minimum = copyrightFooter ? COPYRIGHT_PT : e.shape && (f || framed) ? FIG_MIN_PT : MIN_PT;
           if (sz < minimum && !reuse)
             hit(copyrightFooter ? "layout/copyright-size" : "layout/min-size", i, copyrightFooter
-              ? `著作権表示が ${sz}pt（${COPYRIGHT_PT}pt 以上）「${cut(txt, 20)}」。kumu は ${COPYRIGHT_PT}pt で組むので、画面で縮めた大きさを戻す`
-              : `${minimum}pt 未満の文字（${sz}pt）「${cut(txt, 20)}」。fontSize を ${minimum} 以上にし、入らなければ言葉を削る`, e.objectId);
+              ? `Copyright text is ${sz} pt (minimum ${COPYRIGHT_PT} pt): "${cut(txt, 20)}". Restore the original ${COPYRIGHT_PT} pt size`
+              : `Text below the ${minimum} pt minimum (${sz} pt): "${cut(txt, 20)}". Set fontSize to at least ${minimum} and shorten the text if needed`, e.objectId);
           const col = colorHex(st.foregroundColor as Dict, scheme);
           let ground = f ?? under;
           if (col && !ground && onImage) { // 画像の色によらず読めるかを、とりうる地の輝度の範囲で見る
             const [lo, hi] = [lum(onImage[0]), lum(onImage[1])], l = lum(col);
             if (l >= lo && l <= hi) {
-              if (!warnedImage) hit("layout/text-on-image", i, `画像の上の文字が、画像の色によっては読めない「${cut(shapeText(e), 20)}」。読めるかを画像で確かめる（background の overlay の opacity を上げると、確かめずに済む）`, e.objectId);
+              if (!warnedImage) hit("layout/text-on-image", i, `Text may be hard to read over the image: "${cut(shapeText(e), 20)}". Check the rendered image or increase the background overlay opacity`, e.objectId);
               warnedImage = true;
             } else ground = l > hi ? onImage[1] : onImage[0];
           }
@@ -169,7 +169,7 @@ export function lintElements(deck: DeckContext, page: PageContext, secrets: { fo
   }
   for (const [fg, ground, need, ts] of pairs.values()) {
     const c = contrast(fg, ground);
-    if (c < need) hit("layout/contrast", i, `文字と地のコントラストが足りない: ${fg} / ${ground}  ${f2(c)}（基準 ${need}）  ${ts.length} か所  例:「${cut(ts[0]!, 20)}」。文字の color を書かずに塗りから決めるか、地の色を替える`);
+    if (c < need) hit("layout/contrast", i, `Insufficient contrast: ${fg} / ${ground}, ratio ${f2(c)} (minimum ${need}), ${ts.length} occurrences including "${cut(ts[0]!, 20)}". Omit color to derive it from the fill or change the background`);
   }
   if (top[1]) best = top;
   return { pageLinks, referenceText, shapes, lines, arrows, boxes, rules, best, top, hasSrc, nums };

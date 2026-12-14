@@ -8,17 +8,17 @@ export const URL = /https?:\/\/\S+/gu;
 export type TextRule = { id: string; label: string; hard: boolean; rx: RegExp };
 /** 表記の決まり。hard は要修正。id は決まりの ID の名前の部分、label は指摘の短い名前 */
 export const TEXT_RULES: TextRule[] = [
-  { id: "emoji", label: "絵文字", hard: true, rx: /[\u{1F300}-\u{1FAFF}☀-⛿✅✨❌⭐\u{FE0F}]/u },
-  { id: "long-dash", label: "長いダッシュ", hard: true, rx: /[—―](?!$)|(?<!^)[—―]/u }, // 「—」だけのセル（該当なし）は数えない
-  { id: "leftover", label: "置き換え忘れ", hard: true, rx: /TODO|FIXME|XXX|lorem|ipsum|〇〇|○○|ここに.{0,6}(入|書)|\[insert/iu },
-  { id: "stub-page", label: "差し替えの仮ページ", hard: true, rx: /差し替え：/u },
-  { id: "empty-phrase", label: "空疎な言い回し", hard: false, rx: /(を|の)(実現|加速|最適化|効率化|高度化|強化|推進|促進|変革|最大化)(する|します|。|$)|革新的|次世代の|シームレス|ゲームチェンジ|新たな価値|可能性を広げ|解き放|圧倒的|劇的に|飛躍的/u },
-  { id: "hype", label: "あおり", hard: false, rx: /乗り遅れ|取り残さ|このままでは|待ったなし|手遅れ/u },
-  { id: "caps-label", label: "英語の大文字ラベル", hard: false, rx: /^(?![0-9A-F]{6}$)[A-Z][A-Z0-9 &/\-]{3,}$/u }, // 6 桁の色の値は数えない
-  { id: "ja-latin-space", label: "和欧間のスペース抜け", hard: false, rx: new RegExp(`[${JA}][A-Za-z0-9]|[A-Za-z0-9][${JA}]`, "u") },
-  { id: "punct-space", label: "約物の前後のスペース", hard: false, rx: / [、。，．）」』・]|[（「『・] /u },
-  { id: "tbd", label: "要確認・TBD", hard: false, rx: /要確認|TBD/u },
-  { id: "confidential", label: "社外秘の表示", hard: false, rx: /Internal Only|Internal Use|Confidential|社外秘|社内限り/iu },
+  { id: "emoji", label: "Emoji", hard: true, rx: /[\u{1F300}-\u{1FAFF}☀-⛿✅✨❌⭐\u{FE0F}]/u },
+  { id: "long-dash", label: "Long dash", hard: true, rx: /[—―](?!$)|(?<!^)[—―]/u }, // 「—」だけのセル（該当なし）は数えない
+  { id: "leftover", label: "Unreplaced placeholder", hard: true, rx: /TODO|FIXME|XXX|lorem|ipsum|〇〇|○○|ここに.{0,6}(入|書)|\[insert/iu },
+  { id: "stub-page", label: "Placeholder page", hard: true, rx: /差し替え：/u },
+  { id: "empty-phrase", label: "Vague phrasing", hard: false, rx: /(を|の)(実現|加速|最適化|効率化|高度化|強化|推進|促進|変革|最大化)(する|します|。|$)|革新的|次世代の|シームレス|ゲームチェンジ|新たな価値|可能性を広げ|解き放|圧倒的|劇的に|飛躍的/u },
+  { id: "hype", label: "Alarmist language", hard: false, rx: /乗り遅れ|取り残さ|このままでは|待ったなし|手遅れ/u },
+  { id: "caps-label", label: "All-caps English label", hard: false, rx: /^(?![0-9A-F]{6}$)[A-Z][A-Z0-9 &/\-]{3,}$/u }, // 6 桁の色の値は数えない
+  { id: "ja-latin-space", label: "Missing space between Japanese and Latin text", hard: false, rx: new RegExp(`[${JA}][A-Za-z0-9]|[A-Za-z0-9][${JA}]`, "u") },
+  { id: "punct-space", label: "Spacing around punctuation", hard: false, rx: / [、。，．）」』・]|[（「『・] /u },
+  { id: "tbd", label: "Unresolved item or TBD", hard: false, rx: /要確認|TBD/u },
+  { id: "confidential", label: "Confidentiality notice", hard: false, rx: /Internal Only|Internal Use|Confidential|社外秘|社内限り/iu },
 ];
 
 // \b・\d は Unicode の語と数字で見る（和文の前後に境目はない）
@@ -46,7 +46,7 @@ export function scan<K>(text: string, rules: [K, RegExp][]): [K, string][] {
     const m = rx.exec(t);
     if (!m) continue;
     const a = codePoints(t.slice(0, m.index)).length, z = a + codePoints(m[0]).length;
-    out.push([k, `「${strip(codePoints(t).slice(Math.max(0, a - 12), z + 12).join(""))}」`]);
+    out.push([k, `"${strip(codePoints(t).slice(Math.max(0, a - 12), z + 12).join(""))}"`]);
   }
   return out;
 }

@@ -89,7 +89,7 @@ test("symlink の後に .. がある参照も、実際に読んだファイル�
     for (const p of listed) expect(JSON.parse(readFileSync(join(dir, p.file), "utf8")).title).toBe(p.title);
     symlinkSync(dir, join(dir, "root-link"), "dir");
     expect(JSON.parse(await run(["pages", join(dir, "root-link", "deck.json")]))).toEqual(listed);
-    await expect(run(["pages", join(dir, "missing", "deck.json")])).rejects.toThrow("ファイルがない");
+    await expect(run(["pages", join(dir, "missing", "deck.json")])).rejects.toThrow("file not found");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

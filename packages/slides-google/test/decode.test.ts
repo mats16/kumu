@@ -32,7 +32,7 @@ test("省略された書体はデッキの書体を使い、lint も同じ書体
   const scene = fromGooglePresentation(p), text = scene.pages[0]!.nodes[0]!;
   expect(text.kind === "text" && text.paragraphs[0]!.runs[0]!.fontFamily).toBe("BIZ UDGothic");
   const ds = await lint(p, { metrics: [{ family: "BIZ UDGothic", weight: 400, upem: 1000, ascent: 1000, descent: 200, lineGap: 0, widths: { 本: 1000, 文: 1000 } }] });
-  expect(ds.filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message)).toEqual([expect.stringContaining("書体 BIZ UDGothic の行を Google で確かめていない")]);
+  expect(ds.filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message)).toEqual([expect.stringContaining("Line breaks for font BIZ UDGothic have not been verified on Google")]);
 });
 
 test("位置のないプレースホルダーは描かず、位置のあるものは保つ", () => {

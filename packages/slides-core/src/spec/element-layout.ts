@@ -59,7 +59,7 @@ export function createSpecEnv(o: {
     onReference: o.onReference,
     get badgeShape() { return o.badgeShape?.() ?? "round-rectangle"; },
     hexOf: o.hexOf ?? ((c) => themeHexOf(c, theme)),
-    asset: o.asset ?? ((path: string) => { throw new KumuError(`assets にない: ${path}`); }),
+    asset: o.asset ?? ((path: string) => { throw new KumuError(`Asset not found: ${path}`); }),
     png: o.png ?? png,
   };
 }
@@ -187,14 +187,14 @@ export class ElementLayout {
 
   private checkInner(e: unknown, loc: string, inFrame: boolean): string {
     const kind = isDict(e) ? e.type : null;
-    if (!has(SPEC_EL, kind)) throw new KumuError(`${loc}: 部品は {"type": …} で書き、type は ${Object.keys(SPEC_EL).join("・")}`, getOrigin(e));
+    if (!has(SPEC_EL, kind)) throw new KumuError(`${loc}: expected an element {"type": …}. Allowed types: ${Object.keys(SPEC_EL).join(", ")}`, getOrigin(e));
     const geo: FieldMap = Object.fromEntries(Object.entries(_GEO).filter(([k]) => !((NO_SIZE as readonly string[]).includes(kind) && (k === "w" || k === "h")) && !((NO_H as readonly string[]).includes(kind) && k === "h") && (inFrame || (k !== "x" && k !== "y"))));
     if (kind === "card" && isDict(e) && has(e, "num") && e.shape === "ellipse")
-      throw new KumuError(`${loc}（card）.shape: 番号の形は numShape: ellipse に書く（shape はカードの輪郭）`, getOrigin(e));
+      throw new KumuError(`${loc} (card).shape: use numShape: ellipse for the number. shape controls the card outline.`, getOrigin(e));
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
-    if (!isDict(e)) throw new KumuError(`${loc}: {…} で書く`, getOrigin(e));
-    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc}（${kind}）`, geo, getOrigin(e));
-    if (typeof e.num === "string") checkNoEmphasis(e.num, `${loc}（${kind}）.num`, this.originAt("num"));
+    if (!isDict(e)) throw new KumuError(`${loc}: expected an object`, getOrigin(e));
+    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc} (${kind})`, geo, getOrigin(e));
+    if (typeof e.num === "string") checkNoEmphasis(e.num, `${loc} (${kind}).num`, this.originAt("num"));
     const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
     if (el.type === "card" || el.type === "image") checkElementBadge(el, loc);
     switch (el.type) {
@@ -210,15 +210,15 @@ export class ElementLayout {
       case "stat": checkStat(el, loc); break;
       case "list": checkList(el, loc); break;
     }
-    if (e.w === "fit" && kind !== "tag") throw new KumuError(`${loc}（${kind}）.w: "fit"（中身の幅）は tag だけ`, childOrigin(getOrigin(e)!, "w"));
+    if (e.w === "fit" && kind !== "tag") throw new KumuError(`${loc} (${kind}).w: only tag supports "fit" to match the content width`, childOrigin(getOrigin(e)!, "w"));
     const noSize = (NO_SIZE as readonly string[]).includes(kind);
     if (inFrame && kind !== "arrow" && (!has(e, "x") || !has(e, "y") || (!has(e, "w") && !noSize)))
-      throw new KumuError(`${loc}（${kind}）: frame の中の部品には x・y${!noSize ? "・w" : ""} を書く（frame の左上からの in）`);
+      throw new KumuError(`${loc} (${kind}): elements inside a frame require x, y${!noSize ? ", w" : ""} in inches from the top-left corner of the frame`);
     if (["row", "stack", "grid", "frame"].includes(kind))
       (e.items as Obj[]).forEach((c, i) => {
         if (this.check(c, `${loc}.items[${i}]`, kind === "frame") === "arrow" && (kind === "row" || kind === "grid"))
-          throw new KumuError(`${loc}.items[${i}]: row・grid の中の矢印は、row の "arrows": true で引く`, getOrigin(c));
-        if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new KumuError(`${loc}.items[${i}]（row）: ${VALIGN_LAST}`, getOrigin(c) && childOrigin(getOrigin(c)!, "valign"));
+          throw new KumuError(`${loc}.items[${i}]: use "arrows": true on a row to draw arrows between items instead of adding arrows inside a row or grid`, getOrigin(c));
+        if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new KumuError(`${loc}.items[${i}] (row): ${VALIGN_LAST}`, getOrigin(c) && childOrigin(getOrigin(c)!, "valign"));
       });
     return kind;
   }
@@ -281,7 +281,7 @@ export class ElementLayout {
       if (!filled) continue;
       const ins = this.placed.filter((p) => p[1] !== loc && rectIn(p[2], r));
       if (ins.length === 1 && ins[0]![4])
-        throw new KumuError(`${ins[0]![1]}（text）: ${loc} の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）`, getOrigin(ins[0]![5]));
+        throw new KumuError(`${ins[0]![1]} (text): text overlays the filled box ${loc}. Combine them into a tag or text with backgroundColor. Use a card with a marker to include an icon.`, getOrigin(ins[0]![5]));
     }
   }
 
@@ -304,7 +304,7 @@ export class ElementLayout {
     if (kind === "icon" || kind === "num") [w, h] = [this.fixedW(e)!, this.measure(e, 0, loc)];
     const i = e.id;
     if (i !== undefined && i !== null) {
-      if (this.ids.has(i)) throw new KumuError(`${loc}: id「${i}」が 2 つある`);
+      if (this.ids.has(i)) throw new KumuError(`${loc}: duplicate id "${i}"`);
       this.ids.set(i, [x, y, w, h]);
       this.idLoc.set(i, loc);
       if ((CONNECT as readonly string[]).includes(kind) && (kind !== "text" || truth(e.backgroundColor) || truth(e.borderColor))
@@ -312,17 +312,17 @@ export class ElementLayout {
     }
     const fill = v.backgroundColor ?? null;
     if ((kind === "text" || kind === "tag") && truth(fill) && has(e, "color"))
-      throw new KumuError(`${loc}（${kind}）.color: 文字の色は地の色（backgroundColor）で決まる。color を外す。一部を強調するなら <mark>…</mark> と書く`);
+      throw new KumuError(`${loc} (${kind}).color: backgroundColor determines text color. Remove color. Highlight part of the text with <mark>…</mark>.`);
     if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
     if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(v.borderColor))))) {
       const need = this.measure(e, w, loc, true);
       if (need > v.h! + 0.05) {
         const full = this.measure(Object.fromEntries(Object.entries(e).filter(([k]) => k !== "h")) as SpecElement, w, loc);
-        this.warn(`${loc}（${kind}）: h ${show(v.h)} in では中身が収まらない見込み（中身に要る高さ ${fixed(need)} in。h を省くと ${fixed(full)} in）。h を外すか、文字を短くする`);
+        this.warn(`${loc} (${kind}): h of ${show(v.h)} in may be too small for content requiring ${fixed(need)} in. Omit h to use ${fixed(full)} in or shorten the text.`);
       }
     }
     if (v.shape === "rectangle" && kind !== "card" && (truth(fill) || ["tag", "stat", "code", "gantt"].includes(kind)) && !this.quiet.has("square-box"))
-      this.warn(`${loc}: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（square-box）。四角にする理由がなければ shape を外す`);
+      this.warn(`${loc}: shape: rectangle gives the filled box square corners. Omit shape for the default rounded corners unless square corners are intentional (square-box).`);
     switch (kind) {
       case "text": case "tag": return placeText(this, e, x, y, w, h, loc);
       case "card": return placeCard(this, e, x, y, w, h, loc);
@@ -366,7 +366,7 @@ export class ElementLayout {
     rs.forEach(([l1, k1, a], i) => {
       for (const [l2, k2, b] of rs.slice(i + 1)) {
         if (k2 === "badge" && l2 === `${l1}.badge` || k1 === "badge" && l1 === `${l2}.badge`) continue;
-        if (!rings.has(l1) && partly(a, b)) this.warn(`${l1}（${k1}）と ${l2}（${k2}）が一部だけ重なる。離すか、一方をもう一方の中に収める`, at.get(l1));
+        if (!rings.has(l1) && partly(a, b)) this.warn(`${l1} (${k1}) and ${l2} (${k2}) partially overlap. Separate them or place one entirely inside the other.`, at.get(l1));
       }
     });
     const edged = this.placed.filter(([kind, , , , , e]) => (EDGED as readonly string[]).includes(kind) || (kind === "text" && (truth(e.backgroundColor) || truth(e.borderColor)))).map(([kind, loc, r]) => [loc, kind, r] as const);
@@ -376,7 +376,7 @@ export class ElementLayout {
           if (l2 === l1 || !rectIn(b, a)) continue;
           const gap = Math.min(b[0] - a[0], a[0] + a[2] - b[0] - b[2], b[1] - a[1], a[1] + a[3] - b[1] - b[3]);
           if (gap < BOX_IN - 0.005)
-            this.warn(`${l2}（${k2}）が囲みの ${l1} の辺から ${fixed(Math.max(gap, 0))} in。中の部品を細くするか間を詰めて、4 辺から ${BOX_IN} in 以上内側に置く（slides-visual-044、deck-design）`, at.get(l2));
+            this.warn(`${l2} (${k2}) is ${fixed(Math.max(gap, 0))} in from the edge of ${l1}. Narrow the contents or reduce the gaps to leave at least ${BOX_IN} in on all sides (slides-visual-044, deck-design).`, at.get(l2));
         }
     }
     const circles = new Set(this.placed.filter(([kind, , , , , e]) => kind === "num" && (e.shape ?? "ellipse") === "ellipse").map(([, l]) => l));
@@ -384,13 +384,13 @@ export class ElementLayout {
     for (const [loc, pts, , ends, lab, nm, origin] of this.lines)
       for (const [l2, k2, r] of rs)
         if (!ends.has(l2) && l2 !== nm && !pointIn(pts[0]!, r) && !pointIn(pts.at(-1)!, r) && pairs(pts).some(([p, q]) => hits(p, q, l2, r)))
-          this.warn(l2 === lab ? (pts.length === 2 ? `${loc}: 斜めの線の札（label）が線に重なる。両端の高さをそろえるか、折れ線にする`
-            : `${loc}: 折れ線の札（label）が線に重なる。labelSide で反対の側に置くか、札を置く区間を長くする`)
-            : `${loc}: 矢印の線が ${l2}（${k2}）の上を通る。部品か矢印の端を動かす`, origin);
+          this.warn(l2 === lab ? (pts.length === 2 ? `${loc}: label overlaps the diagonal line. Align the endpoints vertically or use a bent arrow.`
+            : `${loc}: label overlaps the bent arrow. Switch sides with labelSide or lengthen the segment holding the label.`)
+            : `${loc}: arrow crosses ${l2} (${k2}). Move the element or arrow endpoint.`, origin);
     const heads = this.lines.filter(([, , head]) => head).map(([loc, pts, , , , , origin]) => [loc, pts.at(-1)!, origin] as const);
     heads.forEach(([l1, p, origin], i) => {
       // flow の合流の矢じりは同じ点に重なり、1 つに見える
-      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warn(`${l1} と ${l2}: 矢じりの先が 1 点に集まる（${fixed(p[0])}, ${fixed(p[1])} in）。入る辺か位置をずらす`, origin);
+      for (const [l2, q] of heads.slice(i + 1)) if (dist(p, q) < 0.1 && !(this.flowEdges.has(l1) && this.flowEdges.has(l2))) this.warn(`${l1} and ${l2}: arrowheads converge at (${fixed(p[0])}, ${fixed(p[1])} in). Change the target side or position.`, origin);
     });
   }
 }

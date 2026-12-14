@@ -13,7 +13,7 @@ const o = { copyright: "c", run: "r0" };
 const page = (body: unknown[], extra: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "page", title: "t", ...extra, body });
 const load = (body: unknown[], composer?: string | Composer, extra: Record<string, unknown> = {}) => loadDeck([page(body, extra)], { ...o, ...(composer === undefined ? {} : { composer }) });
 const els = async (body: unknown[], composer?: string | Composer) => (await load(body, composer)).deck.resolved[0]!.els as Record<string, any>[];
-/** 置いた形（場所 loc を除く）。composer で書き換えた部品の loc は「元の場所（〜を書き換えた部品）」になるので、組み込みと形だけを比べる */
+/** 置いた形（場所 loc を除く）。composer で書き換えた部品の loc は「元の場所 (expanded from …)」になるので、組み込みと形だけを比べる */
 const shapes = async (body: unknown[], composer?: string | Composer) => (await els(body, composer)).map(({ loc: _loc, ...e }) => e);
 
 /** ページの文字のノードを「元の JSON の場所 文字」で並べる（グループの中も開く） */
@@ -99,7 +99,7 @@ test("新しい部品は今の部品に書き換わり、id・x・y・w・h は�
 test("矢印は、書き換えた木の id の部品につながる（まっすぐ・辺・折れ線・U 字）", async () => {
   const arrow = async (a: Record<string, unknown>) => (await els([{ type: "callout", id: "a", text: "注意" }, { type: "note", id: "b", text: "メモ" }, { type: "arrow", ...a }], parts)).find((e) => e.call === "arrow")!;
   expect((await arrow({ from: "a", to: "b" })).link).toBeTruthy();
-  expect((await arrow({ from: "a.bottom", to: "b.top" })).link).toEqual(["spec[0].body[0]（callout を書き換えた部品）", "bottom", "spec[0].body[1]（note を書き換えた部品の items[0]）", "top"]);
+  expect((await arrow({ from: "a.bottom", to: "b.top" })).link).toEqual(["spec[0].body[0] (expanded from callout)", "bottom", "spec[0].body[1] (expanded from note at items[0])", "top"]);
   expect((await arrow({ from: "a", to: "b", route: "bent" })).link).toBeTruthy();
   expect((await els([{ type: "row", items: [{ type: "callout", id: "a", text: "左" }, { type: "callout", id: "b", text: "右" }] }, { type: "arrow", from: "a.bottom", to: "b.bottom" }], parts))
     .some((e) => e.call === "arrow")).toBe(true);
@@ -108,22 +108,22 @@ test("矢印は、書き換えた木の id の部品につながる（まっす�
 test("頂上の frame に同じ id は付かず、id を 2 つに書けば止める。つながらない部品はまっすぐの矢印だけ", async () => {
   await expect(load([{ type: "note", id: "b", text: "メモ" }], parts)).resolves.toBeTruthy(); // 箱と frame の重複で止まらない
   const twice = defineComposer({ name: "twice", components: { pair: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "stack", items: [{ type: "tag", id: e.id, text: e.text }, { type: "tag", id: e.id, text: e.text }] }) } } });
-  await expect(load([{ type: "pair", id: "p", text: "札" }], twice)).rejects.toThrow("id「p」を 2 つの部品に書いた");
+  await expect(load([{ type: "pair", id: "p", text: "札" }], twice)).rejects.toThrow("assigned id \"p\" to 2 elements");
   const plain = defineComposer({ name: "plain", components: { words: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "text", text: e.text }) } } });
   const body = (a: Record<string, unknown>) => [{ type: "words", id: "a", text: "上" }, { type: "card", id: "b", title: "下" }, { type: "arrow", from: "a", to: "b", ...a }];
   await expect(load(body({}), plain)).resolves.toBeTruthy();
-  await expect(load(body({ route: "bent" }), plain)).rejects.toThrow("両端を id でつなげる部品");
+  await expect(load(body({ route: "bent" }), plain)).rejects.toThrow("IDs at both ends that refer to");
 });
 
 test("生まれた部品の誤りは元の部品を指し、動いた利用者の部品は元の場所を指す", async () => {
   const bad = defineComposer({ name: "bad-panel", extends: parts, components: { panel: { expand: (e) => ({ type: "stack", items: [{ type: "text", text: e.title, fontSize: -1 }, ...e.items] }) } } });
   const ours = (await compileDeck(page([{ type: "panel", title: "見出し", items: [{ type: "text", text: "x" }] }]), { copyright: "c", composer: bad })).diagnostics[0]!;
   expect(ours.path).toBe("/body/0"); // 生まれた見出しの items[0] を、元の items[0]（利用者の text）と取り違えない
-  expect(ours.message).toContain("panel を書き換えた部品の items[0]");
+  expect(ours.message).toContain("expanded from panel at items[0]");
   const theirs = (await compileDeck(page([{ type: "panel", title: "見出し", items: [{ type: "text", text: "x", bogus: 1 }] }]), { copyright: "c", composer: parts })).diagnostics[0]!;
   expect(theirs.path).toBe("/body/0/items/0/bogus"); // 書き換えた木では items[1] にいるが元のキー位置を指す
   expect(theirs.origin?.pointer).toBe("/body/0/items/0/bogus");
-  expect(theirs.message).toStartWith("spec.body[0].items[0]（text）");
+  expect(theirs.message).toStartWith("spec.body[0].items[0] (text)");
 });
 
 test("返した頂上が別の id を持っていても、元の id を引き継ぐ", async () => {
@@ -132,7 +132,7 @@ test("返した頂上が別の id を持っていても、元の id を引き継
   } });
   const body = (from: string) => [{ type: "callout", id: "a", text: "上" }, { type: "callout", id: "b", text: "下" }, { type: "arrow", from, to: "b", route: "bent" }];
   expect((await els(body("a"), renamed)).find((e) => e.call === "arrow")!.link).toBeTruthy();
-  await expect(load(body("a-target"), renamed)).rejects.toThrow("id「a-target」の部品がない");
+  await expect(load(body("a-target"), renamed)).rejects.toThrow("no element with id \"a-target\"");
 });
 
 test("viewer のノードの origin も元の部品を指す", async () => {
@@ -152,7 +152,7 @@ test("書き換えた親の中で位置が変わらない子も、診断とノ�
     const bad = await compileDeck(input({ bogus: 1 }), { copyright: "c", composer });
     expect(bad.diagnostics[0]!.path).toBe("/body/0/items/0/bogus");
     expect(bad.diagnostics[0]!.origin?.pointer).toBe("/body/0/items/0/bogus");
-    expect(bad.diagnostics[0]!.message).toStartWith("spec.body[0].items[0]（text）");
+    expect(bad.diagnostics[0]!.message).toStartWith("spec.body[0].items[0] (text)");
     const good = await compileDeck(input(), { copyright: "c", composer });
     expect(sceneTexts(good.scene!.pages[0]!.nodes)).toContain("/body/0/items/0 元の子");
   }
@@ -195,11 +195,11 @@ test("継承先で必須キーを使い切ってから、継いだ部品に渡�
     callout: { schema: { required: { text: "markup", tone: ["info", "warn"] } }, expand: ({ tone, ...e }) => ({ ...e, text: `${tone}: ${e.text}` }) },
   } });
   expect(await shapes([{ type: "callout", text: "注意", tone: "warn" }], child)).toEqual(await shapes([{ type: "text", text: "warn: 注意" }]));
-  await expect(load([{ type: "callout", text: "注意" }], child)).rejects.toThrow("tone がない");
+  await expect(load([{ type: "callout", text: "注意" }], child)).rejects.toThrow("Missing required key tone");
   const redirected = defineComposer({ name: "redirected", extends: child, components: {
     notice: { schema: { required: { text: "markup" } }, expand: (e) => ({ type: "callout", text: e.text }) },
   } });
-  await expect(load([{ type: "notice", text: "注意" }], redirected)).rejects.toThrow("tone がない");
+  await expect(load([{ type: "notice", text: "注意" }], redirected)).rejects.toThrow("Missing required key tone");
 });
 
 test("型の名前と組み込みの部品のキーは tsc でも確かめ、継いだ側が使うキーを付けた返り値は通す", async () => {
@@ -259,38 +259,38 @@ test("ctx は元の場所とテーマの値と章を渡し、warn は場所を�
   } } } });
   const l = await load([{ type: "callout", text: "注意" }], d);
   expect(seen).toEqual(["spec[0].body[0]", 0.1, expect.stringMatching(/^[0-9A-F]{6}$/i), null]);
-  expect(l.deck.warnings.join()).toContain("spec[0].body[0]（callout）: 短くする");
+  expect(l.deck.warnings.join()).toContain("spec[0].body[0] (callout): 短くする");
 });
 
 test("composer の誤りを、どの composer のどこかを付けて知らせる", async () => {
-  expect(() => defineComposer({ name: "default" })).toThrow("組み込みの composer の名前と同じにできない");
-  expect(() => defineComposer({ name: "sharp" })).toThrow("組み込みの composer の名前と同じにできない");
-  expect(() => defineComposer({ name: "x y" })).toThrow("name は英数字で始まる");
-  expect(() => defineComposer({ name: "x", quiet: ["slides-visual-999"] })).toThrow("quiet に書けるのは");
-  expect(() => defineComposer({ name: "x", page: {} as never })).toThrow("page: expand(p, ctx) を書く");
-  expect(() => defineComposer({ name: "x", page: { expand: (p: PageChrome) => p, extra: 1 } as never })).toThrow("page: 知らないキー extra");
-  expect(() => defineComposer({ name: "x", components: { callout: { expand: (e) => e } } })).toThrow("新しい部品には schema を書く");
-  expect(() => defineComposer({ name: "x", components: { text: { expand: (e) => e, schema: { required: { tone: "string" } } } } })).toThrow("optional に書く");
+  expect(() => defineComposer({ name: "default" })).toThrow("Built-in composer names are reserved");
+  expect(() => defineComposer({ name: "sharp" })).toThrow("Built-in composer names are reserved");
+  expect(() => defineComposer({ name: "x y" })).toThrow("starting with a letter or digit");
+  expect(() => defineComposer({ name: "x", quiet: ["slides-visual-999"] })).toThrow("quiet: expected one of");
+  expect(() => defineComposer({ name: "x", page: {} as never })).toThrow("page: define expand(p, ctx)");
+  expect(() => defineComposer({ name: "x", page: { expand: (p: PageChrome) => p, extra: 1 } as never })).toThrow("page: unknown key extra");
+  expect(() => defineComposer({ name: "x", components: { callout: { expand: (e) => e } } })).toThrow("new components require a schema");
+  expect(() => defineComposer({ name: "x", components: { text: { expand: (e) => e, schema: { required: { tone: "string" } } } } })).toThrow("under optional");
   const typed = (ty: unknown) => () => defineComposer({ name: "x", components: { text: { expand: (e) => e, schema: { optional: { tone: ty as "string" } } } } });
-  expect(typed("nope")).toThrow('"nope" は型の名前ではない');
-  expect(typed("positivNumber")).toThrow("近いもの: positiveNumber");
-  expect(typed("md")).toThrow("近いもの: markup"); // slides/v1 の中の名前は書けない
-  expect(typed("fills")).toThrow('"fills" は型の名前ではない');
-  await expect(load([], "nope")).rejects.toThrow("composer「nope」はない");
-  await expect(load([{ type: "callout", text: "注意", tone: "loud" }], parts)).rejects.toThrow("spec[0].body[0]（callout）.tone");
-  await expect(load([{ type: "callout" }], parts)).rejects.toThrow("text がない");
+  expect(typed("nope")).toThrow('unknown type "nope"');
+  expect(typed("positivNumber")).toThrow("Did you mean positiveNumber");
+  expect(typed("md")).toThrow("Did you mean markup"); // slides/v1 の中の名前は書けない
+  expect(typed("fills")).toThrow('unknown type "fills"');
+  await expect(load([], "nope")).rejects.toThrow("Unknown composer \"nope\"");
+  await expect(load([{ type: "callout", text: "注意", tone: "loud" }], parts)).rejects.toThrow("spec[0].body[0] (callout).tone");
+  await expect(load([{ type: "callout" }], parts)).rejects.toThrow("Missing required key text");
   const thrown = defineComposer({ name: "thrown", components: { callout: { schema: { required: { text: "markup" } }, expand: () => { throw new Error("壊れた"); } } } });
-  await expect(load([{ type: "callout", text: "注意" }], thrown)).rejects.toThrow("composer「thrown」の expand が止まった（壊れた）");
+  await expect(load([{ type: "callout", text: "注意" }], thrown)).rejects.toThrow("composer \"thrown\" failed in expand (壊れた)");
   const nothing = defineComposer({ name: "nothing", components: { callout: { schema: { required: { text: "markup" } }, expand: () => null as never } } });
-  await expect(load([{ type: "callout", text: "注意" }], nothing)).rejects.toThrow("expand は部品（{\"type\": …}）を返す");
+  await expect(load([{ type: "callout", text: "注意" }], nothing)).rejects.toThrow("must return an element ({\"type\": …}) from expand");
 });
 
 test("今の部品に足したキーは型を確かめ、書き換えた後に残れば止める", async () => {
   const toned = defineComposer({ name: "toned", components: { text: { schema: { optional: { tone: ["info", "warn"], ink: "color" } }, expand: ({ tone, ink, ...e }) => ({ ...e, ...(tone === "warn" ? { backgroundColor: "ACCENT_SOFT" } : {}), ...(ink ? { borderColor: ink } : {}) }) } } });
   expect(await shapes([{ type: "text", text: "注意", tone: "warn", ink: "ACCENT" }], toned)).toEqual(await shapes([{ type: "text", text: "注意", backgroundColor: "ACCENT_SOFT", borderColor: "ACCENT" }]));
-  await expect(load([{ type: "text", text: "注意", ink: "RED" }], toned)).rejects.toThrow("composer「toned」が足したキー");
+  await expect(load([{ type: "text", text: "注意", ink: "RED" }], toned)).rejects.toThrow("field added by composer \"toned\"");
   const leaky = defineComposer({ name: "leaky", components: { text: { schema: { optional: { tone: "string" } }, expand: (e) => ({ ...e, bold: true }) } } });
-  await expect(load([{ type: "text", text: "注意", tone: "x" }], leaky)).rejects.toThrow("足したキー tone が、書き換えた後に残った");
+  await expect(load([{ type: "text", text: "注意", tone: "x" }], leaky)).rejects.toThrow("left custom fields tone in the output");
 });
 
 test("schema と早見表に composer の部品と足したキーを入れ、composer がなければ今と同じ", async () => {
@@ -325,9 +325,9 @@ test("schema の型は読める名前で書き、0 を書けるかは数の型�
   const brief = specBrief(resolveComposer(d).schemas);
   expect(brief).toContain("tilt (number including zero and negatives)");
   expect(brief).toContain("pad (nonnegative number)");
-  await expect(load([{ ...el, size: 0 }], d)).rejects.toThrow("spec[0].body[0]（pad）.size: 0 は書けない（0 より大きい数）");
-  await expect(load([{ ...el, pad: -0.1 }], d)).rejects.toThrow("spec[0].body[0]（pad）.pad: -0.1 は書けない（0 以上の数）");
-  await expect(load([{ ...el, fill: "RED" }], d)).rejects.toThrow("spec[0].body[0]（pad）.fill");
+  await expect(load([{ ...el, size: 0 }], d)).rejects.toThrow("spec[0].body[0] (pad).size: Invalid value 0 (expected positive number)");
+  await expect(load([{ ...el, pad: -0.1 }], d)).rejects.toThrow("spec[0].body[0] (pad).pad: Invalid value -0.1 (expected nonnegative number)");
+  await expect(load([{ ...el, fill: "RED" }], d)).rejects.toThrow("spec[0].body[0] (pad).fill");
 });
 
 test("書き換えは入力を一度だけ読み、文節収集と本組版で共有する。警告も一度だけ出す", async () => {
@@ -379,7 +379,7 @@ test("組み込みの追加キーは継承を通じて合成し、重なった�
   expect(seen).toEqual(["child", "base"]);
   for (const bad of [{ tone: "invalid" }, { emphasis: "weak" }, { weight: -1 }, { italicNote: 1 }]) {
     seen.length = 0;
-    await expect(load([{ ...body, ...bad }], leaf)).rejects.toThrow("composer「optional-leaf」が足したキー");
+    await expect(load([{ ...body, ...bad }], leaf)).rejects.toThrow("field added by composer \"optional-leaf\"");
     expect(seen).toEqual([]);
   }
   const schemas = resolveComposer(leaf).schemas;
@@ -430,7 +430,7 @@ test("テーマの既定の領域も部品を一度だけ展開し、ページ�
   expect(resolved[2].filter((e: any) => e.call === "text").map((e: any) => e.text)).toHaveLength(1);
   expect(resolved[3]).toEqual([]);
   expect(l.deck.warnings.filter((w) => w.includes("テーマの注意"))).toHaveLength(2);
-  expect(l.deck.warnings.join()).toContain("/w/acme.json（theme）.pageLayouts.page.areas.logo.content[0]（callout）");
+  expect(l.deck.warnings.join()).toContain("/w/acme.json (theme).pageLayouts.page.areas.logo.content[0] (callout)");
   const { themeFrom } = await import("@kumu/slides-core/theme");
   expect(themeFrom(l.pages).pageLayouts.page.areas.logo.content).toEqual(content);
   calls = 0;
@@ -457,7 +457,7 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
   expect(JSON.stringify(a.scene)).toContain("/w/logo.png");
   const b = await compileDeck({ title: "一" }, options({ type: "bad" }));
   expect(b.scene).toBeNull();
-  expect(b.diagnostics[0]!.message).toContain("/w/acme.json（theme）.pageLayouts.page.areas.logo.content[0]（bad を書き換えた部品");
+  expect(b.diagnostics[0]!.message).toContain("/w/acme.json (theme).pageLayouts.page.areas.logo.content[0] (expanded from bad");
 });
 
 test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元で一度だけ展開し、上書きした領域は別に扱う", async (kind) => {
@@ -478,7 +478,7 @@ test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元
     ...(kind === "page" ? { pageLayout: [kind, "alternate", "own"][i] } : { variant: i + 1 }) });
   const l = await loadDeck([pg(1), pg(0), pg(2)], { ...o, themeName: "acme", composer,
     themeDirs: ["/w"], files: { "/w/acme.json": JSON.stringify(theme) } });
-  const root = "/w/acme.json（theme）.pageLayouts.";
+  const root = "/w/acme.json (theme).pageLayouts.";
   expect(seen).toEqual([`${root}${kind}.areas.logo.content[0]`, `${root}own.areas.logo.content[0]`]);
   const warnings = l.deck.warnings.filter((w) => w.includes("定義元の注意"));
   expect(warnings).toHaveLength(3);
@@ -535,12 +535,12 @@ test("左上タブが右上角バッジ・タイトル・本文と重なると�
     badges: [{ text: "Confidential Long Badge Text", backgroundColor: "STAGE_PREVIEW" }],
     badgePlacement: "corner",
   });
-  expect(overlapBadge.deck.warnings.join()).toContain("左上のキッカーのタブが右上の札");
+  expect(overlapBadge.deck.warnings.join()).toContain("The top-left kicker tab overlaps the top-right badges");
   const customTheme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { title: { x: 0.2, y: 0.05, w: 10 }, body: { x: 0.2, y: 0.2, w: 10, h: 6 } } } };
   const overlapTitle = await loadDeck([page([{ type: "text", text: "上端の本文" }], { kicker: { num: "01", text: "章", placement: "corner" } })],
     { ...o, themeName: "tight", themeDirs: ["/w"], files: { "/w/tight.json": JSON.stringify(customTheme) } });
-  expect(overlapTitle.deck.warnings.join()).toContain("左上のキッカーのタブがタイトルに重なる");
-  expect(overlapTitle.deck.warnings.join()).toContain("左上のキッカーのタブ（spec[0].kicker）が spec[0].body[0] に重なる");
+  expect(overlapTitle.deck.warnings.join()).toContain("The top-left kicker tab overlaps the title");
+  expect(overlapTitle.deck.warnings.join()).toContain("Top-left kicker tab (spec[0].kicker) overlaps spec[0].body[0]");
 });
 
 // ---- PR 3: 2 パス化 + page.expand + ctx.chapter ----
@@ -566,7 +566,7 @@ test("page.expand は PageChrome だけを受け取り、許可外キー・破�
   // 許可外キーを返したら composer 名と場所付きで止まる
   for (const badKey of ["type", "title", "body"]) {
     const bad = defineComposer({ name: "leak-page", page: { expand: (p) => ({ ...p, [badKey]: "x" } as PageChrome) } });
-    await expect(load([], bad)).rejects.toThrow(`composer「leak-page」の page.expand は kicker・takeaway・badges・badgePlacement・pageLayout だけ返せる（返したキー: ${badKey}）`);
+    await expect(load([], bad)).rejects.toThrow(`composer "leak-page" can return only kicker, takeaway, badges, badgePlacement, pageLayout from page.expand. Unexpected keys: ${badKey}`);
   }
 
   // 役割の色名（blank の backgroundColor・background.overlay・badges の backgroundColor）が page.expand → fromRoleColors → SPEC_PAGE を正しく通る
@@ -815,15 +815,15 @@ test("sharp は未指定の箱を四角・キッカーを左上角タブ・札�
   expect(l.deck.resolved[1]!.band).toEqual({ text: "まとめ", shape: "rectangle" });
   const p2Els = l.deck.resolved[1]!.els as Record<string, any>[];
   expect(p2Els.find((e) => e.call === "card")!.corner).toBe("square");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[1]（stat を書き換えた部品）")!.kind).toBe("RECTANGLE"); // backgroundColor 省略の stat も四角
+  expect(p2Els.find((e) => e.loc === "spec[1].body[1] (expanded from stat)")!.kind).toBe("RECTANGLE"); // backgroundColor 省略の stat も四角
   expect(p2Els.find((e) => e.call === "code")!.kind).toBe("RECTANGLE");
   expect(p2Els.find((e) => e.loc.includes("bars[0]"))!.kind).toBe("RECTANGLE");
   expect(p2Els.find((e) => e.loc === "spec[1].body[4]")!.kind).toBeUndefined(); // backgroundColor なしの box
   expect(p2Els.find((e) => e.loc === "spec[1].body[5]")!.kind).toBeUndefined(); // backgroundColor なしの text
-  expect(p2Els.find((e) => e.loc === "spec[1].body[6]（box を書き換えた部品）")!.kind).toBe("RECTANGLE");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[7]（text を書き換えた部品）")!.kind).toBe("RECTANGLE");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[8]（flow を書き換えた部品）.nodes[0]")!.kind).toBe("RECTANGLE");
-  expect(p2Els.find((e) => e.loc === "spec[1].body[8]（flow を書き換えた部品）.nodes[1]")!.kind).toBe("ROUND_RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[6] (expanded from box)")!.kind).toBe("RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[7] (expanded from text)")!.kind).toBe("RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[8] (expanded from flow).nodes[0]")!.kind).toBe("RECTANGLE");
+  expect(p2Els.find((e) => e.loc === "spec[1].body[8] (expanded from flow).nodes[1]")!.kind).toBe("ROUND_RECTANGLE");
   // 扉のあとは直前の扉の num（"03"）が補われる
   expect(l.deck.resolved[3]!.kicker).toEqual({ text: "効果", placement: "corner", num: "03" });
   expect(l.deck.resolved[3]!.badgePlacement).toBe("corner");

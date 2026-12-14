@@ -60,7 +60,7 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
       if (page.dark && k > 0) dividerText.push(...els.filter(([e]) => hasText(e)).map(([e]) => shapeText(e)));
     }
     const { nums, hasSrc, referenceText, pageLinks } = elements;
-    if (nums.length && !hasSrc) hit("ref/no-citation", i, `数字があるのに出典がない「${cut(nums[0]![0], 30)}」。ページの citation に出典を書く`, nums[0]![1]);
+    if (nums.length && !hasSrc) hit("ref/no-citation", i, `Number without a source: "${cut(nums[0]![0], 30)}". Add the source to the page's citation`, nums[0]![1]);
     const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
     if (!reference && o.external) referenceFindings.push(...lintNonpublicLinks(referenceScopes, pageLinks));
     for (const d of referenceFindings) {
@@ -71,18 +71,18 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
       if (strip(line)) for (const [k, m] of scan(line, TEXT_RULES)) hit(k, i, `speakerNotes: ${say(k, m)}`);
   });
 
-  if (dark.length && !dark[0] && !reuse) hit("structure/no-cover", 1, "1 枚目が表紙でない。pages の先頭に type: cover のページを置く（定例の資料も）");
+  if (dark.length && !dark[0] && !reuse) hit("structure/no-cover", 1, "Missing cover. Start pages with a type: cover page, even for recurring presentations");
   const divs = dark.flatMap((d, k) => (d && k > 0 ? [k + 1] : []));
-  if (dark.length > DIVIDER_MIN && !divs.length) hit("structure/no-divider", 0, `${dark.length} 枚あるのに章の扉がない（${DIVIDER_MIN} 枚を超えたら置く）。テーマの切り替わりに type: divider のページを置く（意味のある単位で、挟みすぎない）`);
+  if (dark.length > DIVIDER_MIN && !divs.length) hit("structure/no-divider", 0, `No chapter dividers in ${dark.length} pages. Decks over ${DIVIDER_MIN} pages need type: divider pages at major topic changes`);
   divs.forEach((a, j) => {
     const b = divs[j + 1] ?? dark.length + 1;
-    if (b - a <= 2) hit("structure/short-chapter", a, `扉のあとが ${b - a === 2 ? `p${a + 1} だけ` : "1 枚もない"}。前後の章とまとめるか、扉を消す`);
+    if (b - a <= 2) hit("structure/short-chapter", a, `This divider is followed by ${b - a === 2 ? `only p${a + 1}` : "no content pages"}. Merge adjacent chapters or remove the divider`);
   });
   if (claims.length > CLAIM_MAX)
-    hit("structure/head-claims", 0, `言い切りの見出しが ${claims.length} 枚（${claims.map((k) => `p${k}`).join(", ")}）。名詞句にし、言い切りは判断を頼むページと数字の結論のページの 2〜3 枚に絞る`);
-  const span = (ps: number[]) => (ps.length === 1 ? `p${ps[0]}` : `p${ps[0]}〜p${ps.at(-1)}`);
+    hit("structure/head-claims", 0, `${claims.length} titles make claims (${claims.map((k) => `p${k}`).join(", ")}). Use noun phrases and reserve claims for two or three decision or results pages`);
+  const span = (ps: number[]) => (ps.length === 1 ? `p${ps[0]}` : `p${ps[0]}–p${ps.at(-1)}`);
   if (!reuse && bodyPageCount >= TAKEAWAY_MIN_PAGES && takeawayPages.length / bodyPageCount > TAKEAWAY_MAX_RATIO)
-    hit("structure/takeaway-overuse", 0, `結論バンドが ${bodyPageCount} 枚中 ${takeawayPages.length} 枚にある（どのページにも置くと埋もれる）。本当に言い切りたいページだけに takeaway を残す`);
+    hit("structure/takeaway-overuse", 0, `Takeaway bands appear on ${takeawayPages.length} of ${bodyPageCount} body pages. Keep takeaway only on pages where the conclusion needs emphasis`);
   // ページをまたいだ大きさの揺れ（同じページで並ぶ組は size-step がページで出した）
   for (const d of deckSizes.values()) {
     const all = [...d.keys()].sort((a, c) => a - c);
@@ -90,7 +90,7 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
       const [a, c] = [all[j - 1]!, all[j]!], pa = d.get(a)!, pc = d.get(c)!;
       const pages = (ps: Set<number>) => [...ps].slice(0, 6).map((k) => `p${k}`).join(", ");
       if (a > STEP_FROM && c / a < STEP_MIN && ![...pa].some((k) => pc.has(k)))
-        hit("layout/size-step", 0, `太さと色の同じ文字が、ページによって近い大きさになっている: ${a}pt（${pages(pa)}）と ${c}pt（${pages(pc)}）。同じ役割の文字ならどちらかにそろえ、違う役割なら 1.25 倍以上離すか、太さか色も変える`);
+        hit("layout/size-step", 0, `Similar sizes with the same weight and color across pages: ${a} pt (${pages(pa)}) and ${c} pt (${pages(pc)}). Use one size for the same role. For different roles, use a size ratio of at least 1.25 or vary the weight or color`);
     }
   }
   // キッカー: 章の名前（扉の文字にある語か、2 枚以上に同じ文。「取り決め 1」「取り決め 2」のように番号だけ違うものも同じ文とみなす）と、Appendix・参考・付録は数えない
@@ -100,18 +100,18 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
   const kickerCount = new Map<string, number>();
   for (const [, t] of kickers) kickerCount.set(series(t), (kickerCount.get(series(t)) ?? 0) + 1);
   const plainKickers = kickers.filter(([, t]) => kickerCount.get(series(t))! < 2 && !ROLE_KICKER.test(t) && !(norm(t) && chapters.some((c) => c.includes(norm(t)) || norm(t).includes(c)))).map(([k]) => k);
-  const few = (ps: number[]) => `${ps.slice(0, 8).map((k) => `p${k}`).join(", ")}${ps.length > 8 ? " ほか" : ""}`;
+  const few = (ps: number[]) => `${ps.slice(0, 8).map((k) => `p${k}`).join(", ")}${ps.length > 8 ? " and others" : ""}`;
   if (!reuse && plainKickers.length >= 3 && plainKickers.length > bodyPageCount / 2)
-    hit("structure/kicker-overuse", 0, `キッカーが本文 ${bodyPageCount} 枚中 ${plainKickers.length} 枚にある（${few(plainKickers)}）。どのページにも付くと題と関係のない飾りに見える。章の名前か、レイアウトで分からない役割（Appendix・参考）を示すページにだけ kicker を残す`);
+    hit("structure/kicker-overuse", 0, `Kickers appear on ${plainKickers.length} of ${bodyPageCount} body pages (${few(plainKickers)}). Keep kicker only for chapter names or roles the layout does not convey, such as Appendix or Reference`);
   if (!reuse && panelPages.length >= 3 && panelPages.length > bodyPageCount / 2)
-    hit("structure/panel-band-overuse", 0, `本文の下の淡色の帯が本文 ${bodyPageCount} 枚中 ${panelPages.length} 枚にある（${few(panelPages)}）。本文か話す人が言えることは帯にせず、要らないものから外す`);
+    hit("structure/panel-band-overuse", 0, `Pale bands below the body appear on ${panelPages.length} of ${bodyPageCount} body pages (${few(panelPages)}). Remove bands that repeat the body or speaker's explanation`);
   if (!reuse) {
     let curSig: string | null = null, run: number[] = [];
     const flush = () => {
       if (!curSig) return;
       const limit = curSig.includes("cards:") || curSig.includes("stats:") ? MONOTONE_CARDS : MONOTONE_OTHER;
       if (run.length >= limit)
-        hit("layout/monotone-pages", 0, `同じ構成のページが ${run.length} 枚続いている（${span(run)}）。箇条書き・表・数字・図など、中身に合う別の部品を混ぜて単調さを崩す`);
+        hit("layout/monotone-pages", 0, `${run.length} consecutive pages use the same layout (${span(run)}). Vary the structure with lists, tables, figures or diagrams suited to the content`);
     };
     for (const [page, sig] of pageSigs) {
       if (sig && sig === curSig) run.push(page);
@@ -120,9 +120,9 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
     flush();
   }
   if (badgeSecret.length)
-    hit("text/confidential", 0, `右上の札に社外秘の表示: ${badgeSecret.length} ページ（${span(badgeSecret)}）。社内向けなら意図どおり。顧客向けなら、その札を外す`);
+    hit("text/confidential", 0, `Confidentiality badge in the top right on ${badgeSecret.length} page${badgeSecret.length === 1 ? "" : "s"} (${span(badgeSecret)}). Keep it for internal use only. Remove it from customer presentations`);
   if (footSecret.length)
-    hit("text/confidential", 0, `フッターに社外秘の表示: ${footSecret.length} ページ（${span(footSecret)}）。社内向けなら意図どおり。顧客向けなら著作権表示（--copyright かテーマの copyright）から外す。前の版の kumu はデッキの name の末尾（Internal Only・Confidential）をフッターに付けていたので、今の版で組み直すと消える`);
+    hit("text/confidential", 0, `Confidentiality notice in the footer on ${footSecret.length} page${footSecret.length === 1 ? "" : "s"} (${span(footSecret)}). For customer presentations, remove it from --copyright or the theme's copyright. Older versions added Internal Only or Confidential from the deck name. Rebuild with the current version to clear those notices`);
   if (o.local) lintSavedSlides(p, matched, out);
   return out;
 }

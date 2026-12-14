@@ -36,13 +36,13 @@ const fails = async (f: () => Promise<unknown>): Promise<Error> => {
 
 test.each(["default", "acme-square", "!acme-square"])("composer の復旧案内は、記録した名前 %s をモジュールのパスと取り違えない", (last) => {
   const change = () => composerChange(last, "other", { force: false, only: false });
-  expect(change).toThrow("--composer にモジュールのパスか組み込みの名前を渡し、--force を付けて全ページを組む");
+  expect(change).toThrow("pass the module path or built-in name to --composer and rebuild the entire deck with --force");
   expect(change).not.toThrow(`--composer ${last}`);
 });
 
 test.each(["default", "acme-square", "other"])("中断した組み替えから %s に戻す・進める場合は、どれも全ページの強制再構築が要る", (want) => {
-  expect(() => composerChange("!acme-square", want, { force: false, only: false })).toThrow("--force を付けて全ページを組む");
-  expect(() => composerChange("!acme-square", want, { force: true, only: true })).toThrow("ページを選んで組もうとした");
+  expect(() => composerChange("!acme-square", want, { force: false, only: false })).toThrow("rebuild the entire deck with --force");
+  expect(() => composerChange("!acme-square", want, { force: true, only: true })).toThrow("for selected pages");
   expect(composerChange("!acme-square", want, { force: true, only: false })).toBe(true);
 });
 
@@ -79,7 +79,7 @@ describe("gapi", () => {
       delete process.env.GOOGLE_OAUTH_ACCESS_TOKEN;
       process.env.GOOGLE_APPLICATION_CREDENTIALS = join(d, "none.json");
       const client = new GoogleClient({ err: () => {} });
-      expect((await fails(() => client.token())).message).toContain("Google の認証情報がない");
+      expect((await fails(() => client.token())).message).toContain("Google credentials not found");
       writeFileSync(join(d, "c.json"), JSON.stringify({ type: "authorized_user", client_id: "ci", client_secret: "cs", refresh_token: "rt" }));
       process.env.GOOGLE_APPLICATION_CREDENTIALS = join(d, "c.json");
       const sent: string[] = [];
@@ -88,7 +88,7 @@ describe("gapi", () => {
         return sent.length === 1 ? json("no", 400) : json({ access_token: "fresh" });
       };
       client.setToken(null);
-      expect((await fails(() => client.token())).message).toStartWith("トークンを取れない（400）");
+      expect((await fails(() => client.token())).message).toStartWith("Could not obtain a token (400)");
       expect(await client.token()).toBe("fresh"); // 取れなかったものは覚えず、次に取り直す
       expect(await client.token()).toBe("fresh");
       expect(sent).toEqual(["POST https://oauth2.googleapis.com/token client_id=ci&client_secret=cs&refresh_token=rt&grant_type=refresh_token",
@@ -621,7 +621,7 @@ describe("build", () => {
       expect(Object.values(h1).map((x, i) => x === Object.values(h2)[i])).toEqual([true, false]);
       const bad = deckOf((x) => { const s1 = x.page("1"), s2 = x.page("2"); const e1 = x.cover(s1, a, ph), e2 = x.cover(s2, a, ph);
         x.reqs.push({ updatePageElementsZOrder: { pageElementObjectIds: [e1, e2], operation: "SEND_TO_BACK" } }); });
-      expect(() => indexPageRequests(bad, resolvedReqs(bad))).toThrow("2 つのページにまたがる");
+      expect(() => indexPageRequests(bad, resolvedReqs(bad))).toThrow("across two pages");
     } finally {
       rmSync(t, { recursive: true, force: true });
     }
@@ -715,7 +715,7 @@ describe("build", () => {
     g.props[STAMP] = "画面で直した"; // guard が「画面で直されている」と見る
     let got = await previewBuild(PID, dk, null, pick([2], dk), undefined, { client: g.client });
     g.props[STAMP] = g.driveRevision;
-    expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["前に組んだあとに画面で直されている"], notes: [] });
+    expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["manual edits since the last build"], notes: [] });
     files.p1!.note = "選んでいない。";
     dk = spec();
     await run(g, dk, { only: pick([2], dk) });
@@ -729,7 +729,7 @@ describe("build", () => {
     expect(got.notes).toEqual([1, 3]); // 組んでいないノートの直し（選ばずに残したページ・キーを消したページは空のノートと比べる）
     page("p3", "p3 の後");
     page("p1", "p1 の前");
-    expect((await fails(async () => pick([4], dk))).message).toContain("--pages 4: デッキは 3 ページ");
+    expect((await fails(async () => pick([4], dk))).message).toContain("--pages 4: the deck has 3 pages");
     expect(pick([3, 1, 2], dk)).toEqual(new Set(["p1", "p2", "p3"]));
     // 選んでいないページは、中身の同じページへのリンクを持っていても前のまま（twins の作り直しは、作り直すページにだけ当てる）
     files.p1 = { title: "p1 の前", note: "ノート。", link: "p2" };
@@ -791,7 +791,7 @@ describe("build", () => {
     expect(g.stamps).toEqual([{ appProperties: { [STAMP]: g.driveRevision } }]);
     const e = await fails(async () => pickPages([1], deckOf((x) => { x.page("pages.py の"); })));
     expect(e).toBeInstanceOf(KumuError);
-    expect(e.message).toContain("p1 にはページの名前（ページのファイル）がないので --pages で選べない");
+    expect(e.message).toContain("p1 has no page file and cannot be selected with --pages");
   });
 
   test("組んだ composer の名前を残し、違う composer は --force で全ページを組むまで止める。途中で止まれば組み替え中の印が残る", async () => {
@@ -805,15 +805,15 @@ describe("build", () => {
     expect((await previewBuild(PID, d, null, null, undefined, { client: g.client })).composer).toBeUndefined();
     g.clear();
     g.stamps.length = 0;
-    await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
-    await expect(run(g, sq, { force: true, only: new Set(["p1"]) })).rejects.toThrow("ページを選んで組もうとした");
+    await expect(run(g, sq)).rejects.toThrow("rebuild the entire deck with --force");
+    await expect(run(g, sq, { force: true, only: new Set(["p1"]) })).rejects.toThrow("for selected pages");
     expect(g.sent).toEqual([]);
     expect(g.stamps).toEqual([]);
     g.failBatch = () => true;
     expect(await fails(() => run(g, sq, { force: true }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
     expect(g.props.kumu_slide_composer).toBe("!acme-square"); // 混ざったかもしれないデッキを、どちらかの名前で記録しない
-    await expect(run(g, d)).rejects.toThrow("composer「acme-square」への組み替えが途中で止まったデッキ");
+    await expect(run(g, d)).rejects.toThrow("The switch to composer \"acme-square\" was interrupted");
     await run(g, sq, { force: true });
     expect(g.props.kumu_slide_composer).toBe("acme-square");
     g.clear();
@@ -827,7 +827,7 @@ describe("build", () => {
     delete g.props.kumu_slide_composer;
     g.props.kumu_components = "acme-square";
     const sq = Object.assign(deckOf((x) => { x.page("原稿"); }), { composer: "acme-square" });
-    await expect(run(g, sq)).rejects.toThrow("--force を付けて全ページを組む");
+    await expect(run(g, sq)).rejects.toThrow("rebuild the entire deck with --force");
     await run(g, d);
     expect(g.props.kumu_slide_composer).toBe("default");
   });
@@ -851,7 +851,7 @@ describe("build", () => {
       const selected = await previewBuild(PID, sq, null, new Set(["p1"]), undefined, { client: g.client });
       expect(selected.rebuild).toEqual([1, 2]);
       expect(selected.frozen).toEqual([]);
-      expect(selected.screen.join()).toContain("ページを選んで組もうとした");
+      expect(selected.screen.join()).toContain("for selected pages");
     }
     expect(g.live).toEqual(before);
     await run(g, sq, { force: true });
@@ -865,7 +865,7 @@ describe("build", () => {
     g.props[STAMP] = "画面で直した";
     const e = await fails(() => run(g, deckOf((x) => { x.page("二"); })));
     expect(e).toBeInstanceOf(KumuError);
-    expect(e.message).toStartWith("組み直すと、画面での修正が消え、コメントは付け先を失う: 前に組んだあとに画面で直されている");
+    expect(e.message).toStartWith("Rebuilding would overwrite manual edits and detach comments: manual edits since the last build");
     g.clear();
     await run(g, deckOf((x) => { x.page("二"); }), { force: true });
     expect(g.sent[0]!.filter((r) => "createSlide" in r).length).toBe(1);
@@ -921,7 +921,7 @@ test("theme・ページ・ノートの書き込みはリビジョンを引き継
     if (url.endsWith("?fields=revisionId")) h.rev++; // Drive を読んでから照合するまでに編集する
     return fetch(url, init);
   };
-  await expect(run(h, deck)).rejects.toThrow("共同編集");
+  await expect(run(h, deck)).rejects.toThrow("Concurrent edits");
   expect(h.stamps.length).toBe(0);
 });
 

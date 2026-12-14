@@ -41,9 +41,9 @@ export function compileDocumentWithManifest(path: string, options: CompileDocume
   const seen = new Set<string>();
   for (const [i, file] of meta.body.entries()) {
     const origin = { file: path, pointer: `/body/${i}` };
-    if (fs.isAbsolute(file) || !file.endsWith(".md")) throw new KumuError("body には doc.json からの相対 .md パスを書く", origin);
+    if (fs.isAbsolute(file) || !file.endsWith(".md")) throw new KumuError("Each body entry must be a .md path relative to doc.json", origin);
     const abs = fs.resolve(base, file);
-    if (seen.has(abs)) throw new KumuError(`body に同じファイルを 2 回書けない: ${file}`, origin);
+    if (seen.has(abs)) throw new KumuError(`Duplicate file in body: ${file}`, origin);
     seen.add(abs);
     const body = inputFile(file, () => fs.readText(abs)).replace(/\r\n?/g, "\n");
     d.imageBase = fs.dirname(abs);
@@ -55,7 +55,7 @@ export function compileDocumentWithManifest(path: string, options: CompileDocume
     d.imageBase = undefined;
   }
   for (const b of d.factBindings) {
-    if (!d.refs) throw new KumuError("doc.json に refs（台帳ファイルのパス）がない。<!-- facts: … --> で事実を紐付けるなら、doc.json に refs を書く", b.origin);
+    if (!d.refs) throw new KumuError("Missing refs in doc.json. Set refs to the ledger path before linking facts with <!-- facts: … -->.", b.origin);
     for (const id of b.ids) requireId(id, d.refs.facts ?? {}, "facts", b.origin);
   }
   // 監視用の不在候補は、複製する実ファイル一覧に混ぜない。

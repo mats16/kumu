@@ -51,7 +51,7 @@ describe("見本ごとに、規則ごとの指摘のページが期待値（fixt
       // コントラストは、デッキ全体で色の組ごとに数える
       const contrast: Record<string, number> = {};
       for (const d of ds.filter((d) => d.rule === "layout/contrast")) {
-        const m = /(\w{6}) \/ (\w{6}) {2}[\d.]+（基準 ([\d.]+)） {2}(\d+) か所/u.exec(d.message)!;
+        const m = /(\w{6}) \/ (\w{6}), ratio [\d.]+ \(minimum ([\d.]+)\), (\d+) occurrences/u.exec(d.message)!;
         const k = `${m[1]} ${m[2]} ${m[3]}`;
         contrast[k] = (contrast[k] ?? 0) + Number(m[4]);
       }
@@ -61,10 +61,10 @@ describe("見本ごとに、規則ごとの指摘のページが期待値（fixt
   test("指摘の文は、何が問題かを先に言い、Python 版の前提（濃紺の地・ai-desktools の決まりの ID）を書かない", async () => {
     const ds = [...await lint(read("fixtures/lint/cases.json")), ...await lint(read("fixtures/lint/chapters.json"))];
     expect(new Set(ds.map((d) => d.rule)).size).toBeGreaterThan(30);
-    expect(ds.filter((d) => /^「|濃紺|deck-(content|writing|lint)|slides-lint/u.test(d.message)).map((d) => d.message)).toEqual([]);
-    expect(ds.find((d) => d.rule === "text/emoji")?.message).toBe("絵文字がある「できた✅」。言葉にするか、icon の部品を使う");
-    expect(ds.find((d) => d.rule === "structure/no-cover")?.message).toBe("1 枚目が表紙でない。pages の先頭に type: cover のページを置く（定例の資料も）");
-    expect(ds.find((d) => d.rule === "layout/font")?.message).toContain("画面で替えた書体を戻す");
+    expect(ds.filter((d) => /^「|濃紺|dark navy|deck-(content|writing|lint)|slides-lint/u.test(d.message)).map((d) => d.message)).toEqual([]);
+    expect(ds.find((d) => d.rule === "text/emoji")?.message).toBe('Emoji "できた✅". Use words or an icon element');
+    expect(ds.find((d) => d.rule === "structure/no-cover")?.message).toBe("Missing cover. Start pages with a type: cover page, even for recurring presentations");
+    expect(ds.find((d) => d.rule === "layout/font")?.message).toContain("Undo manual font changes");
     expect(ds.find((d) => d.rule === "layout/font")?.message).not.toContain("raw");
     for (const [rule, key] of [["layout/min-size", "fontSize"], ["layout/box-padding", "padding"], ["text/number-unit", "caption"]])
       expect(ds.find((d) => d.rule === rule)?.message).toContain(key!);
@@ -86,7 +86,7 @@ test("出典のリンクは指摘された本文に付けるか、本文から c
   const flagged = await check("出典: Example", link);
   expect(flagged).toHaveLength(1);
   expect(flagged[0]!.where).toContain("body[0]");
-  expect(flagged[0]!.message).toContain("この出典を [名前](URL) でリンクにするか、本文から外してページの citation にリンク付きで移す");
+  expect(flagged[0]!.message).toContain("Use [name](URL) or move the linked source from the body to the page's citation");
   expect(await check(`出典: ${link}`)).toEqual([]);
   expect(await check(null, link)).toEqual([]);
 });
@@ -116,9 +116,9 @@ test("社外秘の表示は、右上の札と著作権表示のものをデッ�
   };
   for (const name of ["例｜Confidential", "例|Internal Only"]) expect(await check(name)).toEqual([]); // 名前はただの名前
   const foot = await check("例", "© Example｜Confidential");
-  expect(foot.map((d) => d.message)).toEqual([expect.stringContaining("フッターに社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら著作権表示（--copyright かテーマの copyright）から外す")]);
+  expect(foot.map((d) => d.message)).toEqual([expect.stringContaining("Confidentiality notice in the footer on 2 pages (p1–p2). For customer presentations, remove it from --copyright or the theme's copyright")]);
   const badge = await check("例", "© Example", [{ text: "Beta", backgroundColor: "STAGE_PREVIEW" }, { text: "Confidential" }]);
-  expect(badge.map((d) => d.message)).toEqual(["右上の札に社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら、その札を外す"]);
+  expect(badge.map((d) => d.message)).toEqual(["Confidentiality badge in the top right on 2 pages (p1–p2). Keep it for internal use only. Remove it from customer presentations"]);
   expect(await check("例", "© Example", [{ text: "Beta" }])).toEqual([]);
 });
 
@@ -148,9 +148,9 @@ describe("元の JSON の場所と、CLI と viewer の同じデータ", () => {
       expect(es.filter((d) => d.rule === "text/punct-space").map((d) => d.where)).toEqual(["p.json.body[4]", "p.json.body[5]", "p.json.body[6]"]);
       // 語の直後の括弧（呼び出し）と、和文に接しない括弧は数えない
       expect(es.filter((d) => d.rule === "text/halfwidth-paren").map((d) => [d.where, d.message])).toEqual([
-        ["p.json.body[7]", "和文の中に半角の括弧「データ (CSV) を取り込む」。全角の（）にする"],
-        ["p.json.body[9]", "和文の中に半角の括弧「Python (3.12) と SQL」。全角の（）にする"],
-        ["p.json.body[15]", "和文の中に半角の括弧「(補足)」。全角の（）にする"]]);
+        ["p.json.body[7]", 'Half-width parentheses in Japanese text "データ (CSV) を取り込む". Use full-width parentheses （）'],
+        ["p.json.body[9]", 'Half-width parentheses in Japanese text "Python (3.12) と SQL". Use full-width parentheses （）'],
+        ["p.json.body[15]", 'Half-width parentheses in Japanese text "(補足)". Use full-width parentheses （）']]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -184,7 +184,7 @@ test("Google の層: 画面で足したページと要素、直した文字、ku
   expect(ds.map((d) => [d.rule, d.page])).toEqual([
     ["google/theme-mark", 0], ["google/added-element", 3], ["google/placeholder", 3], ["google/edited-text", 3], ["google/layout", 5], ["google/added-page", 23],
   ]);
-  expect(ds[3]!.message).toStartWith("JSON と違う文字「画面で直した」");
+  expect(ds[3]!.message).toStartWith('Saved text "画面で直した" differs from JSON');
   expect((await lint(local, { copyright: "© Example" })).some((d) => d.layer === "google")).toBe(false); // 手元のデッキには Google の層をかけない
 });
 
@@ -297,7 +297,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
       expect(edits.map((d) => [d.page, d.objectId, d.sourcePage, d.where])).toEqual([[2, changed.objectId, 1, "first.json.body[0]"]]);
       expect(edits[0]!.sourceObjectId).toBeTruthy();
       expect(ds.find((d) => d.rule === "text/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
-      const build = ds.find((d) => d.rule === "build/warning" && d.message.startsWith("見出しを"));
+      const build = ds.find((d) => d.rule === "build/warning" && d.message.startsWith("Reduced heading to"));
       expect(build).toBeDefined();
       expect([build!.page, build!.sourcePage, build!.where]).toEqual([2, 1, "first.json.title"]);
       for (const page of [1, 2]) {
@@ -307,7 +307,7 @@ test("CLI の Google lint は保存先のテーマ・レイアウトで照合し
         await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"], client);
         console.log = print;
         expect(logs.join("\n").includes(build!.message)).toBe(page === 2);
-        expect(errs.join("\n")).not.toContain("警告:");
+        expect(errs.join("\n")).not.toContain("Warning:");
       }
       google.slides.push({ objectId: "added_page", pageElements: [] });
       logs.length = 0;
@@ -438,12 +438,12 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
     expect(JSON.parse(two.out).pages).toEqual([2]);
     expect(shown).toEqual(ds.filter((d) => d.page === 0 || d.page === 2));
     expect(shown.some((d) => d.page === 0)).toBe(true); // デッキ全体の指摘（フッターの社外秘）は絞っても出す
-    expect(two.err).toBe("ほかのページに error が 2 件（p1, p3）。--pages を外すと出る");
+    expect(two.err).toBe("2 errors on other pages (p1, p3). Omit --pages to see them.");
     expect(two.code).toBe(0);
 
     const one = await run("--pages", "1", "--brief");
     expect(one.code).toBe(1);
-    expect(one.err).toBe("ほかのページに error が 1 件（p3）。--pages を外すと出る");
+    expect(one.err).toBe("1 error on other pages (p3). Omit --pages to see them.");
     const lines = one.out.split("\n");
     expect(lines.map((s) => s.split(/ {2,}/)[0])).toEqual([...ds.filter((d) => d.page === 0).map(() => "deck"), ...ds.filter((d) => d.page === 1).map(() => "p1")]);
     const p1 = lines.filter((s) => s.startsWith("p1"));
@@ -451,7 +451,7 @@ test("CLI の lint --pages は全ページを点検して出すものだけを�
     expect(p1[0]).toContain("a.json.title");
     expect(new Set(lines.map((s) => s.indexOf(s.split(/ {2,}/)[4]!))).size).toBe(1); // where のない指摘も - で列をそろえる
 
-    await expect(run("--pages", "4")).rejects.toThrow("--pages 4: デッキは 3 ページ");
+    await expect(run("--pages", "4")).rejects.toThrow("--pages 4: the deck has 3 pages");
   } finally {
     process.exitCode = exitCode;
     rmSync(dir, { recursive: true, force: true });
@@ -529,12 +529,12 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     };
     const ds = await lint(p, {
       specLocs: { orphan_box: "p1.body[0]" },
-      warnings: [{ page: 1, message: "折り返した最終行が 2 字以下の見込み「ああああああああああいい」（2 行。言い換えか <br> で行を決める）", where: "p1.body[0]" }],
+      warnings: [{ page: 1, message: 'Last wrapped line may contain only one or two characters: "ああああああああああいい" (2 lines. Rephrase or use <br> to set line breaks.)', where: "p1.body[0]" }],
     });
     const orphans = ds.filter((d) => d.rule === "layout/orphan-line");
     expect(orphans.map((d) => [d.objectId, d.estimate])).toEqual([["orphan_box", true], ["orphan_table", true]]);
-    expect(orphans[0]!.message).toContain("最終行「いい」");
-    expect(orphans[1]!.message).toContain("表の 1 行 1 列目");
+    expect(orphans[0]!.message).toContain('last line: "いい"');
+    expect(orphans[1]!.message).toContain("Table row 1, column 1");
     expect(ds.filter((d) => d.rule === "build/warning")).toEqual([]);
   });
 
@@ -591,7 +591,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       for (const diagnostics of [ds, htmlDs]) {
         const orphans = diagnostics.filter((d) => d.rule === "layout/orphan-line");
         expect(orphans).toHaveLength(tail === null ? 0 : 1);
-        if (tail) expect(orphans[0]!.message).toContain(`最終行「${tail}」`);
+        if (tail) expect(orphans[0]!.message).toContain(`last line: "${tail}"`);
       }
     }
   });
@@ -657,7 +657,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       for (const ds of [diagnostics, (await sceneDiagnostics(l, metrics, "© Example")).diagnostics]) {
         const orphans = ds.filter((d) => d.rule === "layout/orphan-line");
         expect(orphans).toHaveLength(table ? 1 : 0);
-        if (table) expect(orphans[0]!.message).toContain(`最終行「${lines.at(-1)}」`);
+        if (table) expect(orphans[0]!.message).toContain(`last line: "${lines.at(-1)}"`);
       }
     }
   });
@@ -703,7 +703,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
       textSource: { deck: p, paragraphs: l.deck.textSources } });
     for (const diagnostics of [ds, (await sceneDiagnostics(l, metrics, "© Example")).diagnostics]) {
       expect(diagnostics.filter((d) => d.rule === "layout/orphan-line")).toHaveLength(1);
-      expect(diagnostics.some((d) => d.rule === "layout/orphan-line" && d.message.includes("最終行「LM」"))).toBe(true);
+      expect(diagnostics.some((d) => d.rule === "layout/orphan-line" && d.message.includes('last line: "LM"'))).toBe(true);
       expect(diagnostics.filter((d) => d.rule === "build/warning")).toEqual([]);
     }
   });
@@ -860,7 +860,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     expect(await hits(pages(["取り決め 1", "取り決め 2", "取り決め 3", "進め方", "参考"]))).toEqual([]);
     expect(await hits(pages(["設計", "設計", "運用", "運用", "Appendix"]))).toEqual([]);
     const divided = [cover, { type: "divider", num: "01", title: "背景と課題" }, ...pages(["背景", "課題", "取り決め", "進め方", "比べる数字"]).slice(1)];
-    expect((await hits(divided)).map((d) => d.message.match(/(\d+) 枚にある/u)?.[1])).toEqual(["3"]);
+    expect((await hits(divided)).map((d) => d.message.match(/Kickers appear on (\d+) of/u)?.[1])).toEqual(["3"]);
   });
 
   test("layout/bottom-gap と layout/box-bottom-gap: 本文の下と、塗りの箱の中の下の空きを出す", async () => {
@@ -888,7 +888,7 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
     const rules = async (pg: Record<string, unknown>, rule: string) => (await check([pg])).filter((d) => d.rule === rule).map((d) => d.message);
     const shifted = await rules(page([card(0, 0, 2), card(6, 0.2, 2)]), "layout/column-misalign");
     expect(shifted).toHaveLength(2);
-    expect(shifted[0]).toContain("上端が 0.20 in");
+    expect(shifted[0]).toContain("top edges differ by 0.20 in");
     expect(await rules(page([card(0, 0, 2), card(6, 0, 2)]), "layout/column-misalign")).toEqual([]);
     expect(await rules(page([card(0, 0, 2), card(6, 1.5, 2)]), "layout/column-misalign")).toEqual([]); // 1 in を超えるずれは中身の量の違い
     const line = (x: number, arrowhead: boolean) => ({ type: "arrow", from: [x, 0], to: [x, 3], arrowhead });
@@ -1006,13 +1006,13 @@ describe("スライド向け slop 検出ルール（最終行孤立・中ほど�
 
   test("表の折り返しと長い行の警告には、同じ文字でもセルの行と列を出す", async () => {
     for (const [id, w, fontSize, text, columns, positions] of [
-      ["layout/large-text-wrap", 8, 24, "夜のうちに集計を済ませて朝に見る", 2, ["1 行 1 列目", "1 行 2 列目", "2 行 1 列目", "2 行 2 列目"]],
-      ["layout/line-length", 12, 11, "取り込みと整形と集計を夜のうちに済ませて、朝の会議の前に数字を見られるようにする。".repeat(3), 1, ["1 行 1 列目", "2 行 1 列目"]],
+      ["layout/large-text-wrap", 8, 24, "夜のうちに集計を済ませて朝に見る", 2, ["row 1, column 1", "row 1, column 2", "row 2, column 1", "row 2, column 2"]],
+      ["layout/line-length", 12, 11, "取り込みと整形と集計を夜のうちに済ませて、朝の会議の前に数字を見られるようにする。".repeat(3), 1, ["row 1, column 1", "row 2, column 1"]],
     ] as const) {
       const ds = (await check([{ type: "page", title: "表の文字", body: [
         { type: "table", w, fontSize, headerRows: 0, rows: Array.from({ length: 2 }, () => Array(columns).fill(text)) },
       ] }])).filter((d) => d.rule === id);
-      expect(ds.map((d) => d.message.match(/^表の (.+?): /)?.[1])).toEqual([...positions]);
+      expect(ds.map((d) => d.message.match(/^Table (.+?): /)?.[1])).toEqual([...positions]);
     }
   });
 

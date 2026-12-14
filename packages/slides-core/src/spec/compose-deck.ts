@@ -137,7 +137,7 @@ export function layoutDeck(d: SpecDeck, input: ReturnType<typeof composePages>, 
       }
     }
     ((isDict(p) && Array.isArray(p.badges) ? p.badges : []) as Obj[]).forEach((b, i) => {
-      const m = looks.get(b.text) ?? looks.set(b.text, new Map()).get(b.text)!, c = b.backgroundColor ? b.backgroundColor : "枠線だけ";
+      const m = looks.get(b.text) ?? looks.set(b.text, new Map()).get(b.text)!, c = b.backgroundColor ? b.backgroundColor : "outline only";
       if (!m.has(c)) m.set(c, [d.slides.indexOf(sid) + 1, `${loc}.badges[${i}]`]);
     });
   }
@@ -174,8 +174,8 @@ export function layoutDeck(d: SpecDeck, input: ReturnType<typeof composePages>, 
   // page スコープを先に並べることで、同じ規則がページとデッキ両方にあれば、より狭いページ側の理由が優先される
   const suppressions = [...builtSuppressions, ...deckSuppressions];
   for (const [text, m] of looks) if (m.size > 1) { // エージェントがページごとに札の色を考え直してばらつくのを防ぐ
-    const seen = [...m].map(([c, [n]]) => `p${n}: ${c}`).join("、");
-    d.warn(`札「${text}」の地の色がページによって違う（${seen}）。同じ札は同じ backgroundColor にそろえる`, [...m.values()][1]![1], [...m.values()][1]![0]);
+    const seen = [...m].map(([c, [n]]) => `p${n}: ${c}`).join(", ");
+    d.warn(`Badge "${text}" uses different backgrounds across pages (${seen}). Use the same backgroundColor for the same badge.`, [...m.values()][1]![1], [...m.values()][1]![0]);
   }
   return { referenceMeta, suppressions };
 }

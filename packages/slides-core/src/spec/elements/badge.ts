@@ -30,7 +30,7 @@ export function resolveElementBadges(sp: ElementLayout, chrome: Rect[] = []): vo
   if (!sp.badges.length) return;
   const solids = sp.solids();
   const result: { pending: PendingBadge; draw: DrawCall & TextOptions; band: number; fits: boolean; obstacles: Rect[]; minX: number }[] = [];
-  const warning = (b: PendingBadge) => sp.warn(`${b.loc}.badge: 札が文字・印・ほかの部品かページの装飾に重なる、または枠内に収まらない。札や見出しの文字を短くするか、部品の幅・高さを広げる`, b.origin && childOrigin(b.origin, "badge"));
+  const warning = (b: PendingBadge) => sp.warn(`${b.loc}.badge: badge overlaps text, a marker, another element or page decoration, or exceeds its bounds. Shorten the badge or heading, or increase the element width or height.`, b.origin && childOrigin(b.origin, "badge"));
   for (const pending of sp.badges) {
     const { e, loc, calls, bounds } = pending;
     if (e.type === "image") {
@@ -40,10 +40,10 @@ export function resolveElementBadges(sp: ElementLayout, chrome: Rect[] = []): vo
     const [x, y, w, h] = pending.rect;
     const b = typeof e.badge === "string" ? { text: e.badge } : e.badge!;
     const bw = badgeW(b.text, sp.metrics);
-    if (bw > w + 0.00001) throw new KumuError(`${loc}.badge: 札の幅 ${bw.toFixed(2)} in が部品の幅 ${w.toFixed(2)} in を超える。札の文字を短くするか、部品の幅を広げる`, pending.origin && childOrigin(pending.origin, "badge"));
+    if (bw > w + 0.00001) throw new KumuError(`${loc}.badge: badge width ${bw.toFixed(2)} in exceeds the element width ${w.toFixed(2)} in. Shorten the badge or widen the element.`, pending.origin && childOrigin(pending.origin, "badge"));
     const parentFill = e.type === "card" ? e.backgroundColor ?? "CARD" : null;
     const border = e.borderColor ?? (parentFill === "CARD" ? "RULE" : null);
-    if (!border) sp.warn(`${loc}.badge: 札は部品の枠線に載せる。枠線のない部品に札を付けた。枠線なしにする理由がなければ borderColor を書く`, pending.origin && childOrigin(pending.origin, "badge"));
+    if (!border) sp.warn(`${loc}.badge: badge sits on the element border, but this element has none. Set borderColor unless the missing border is intentional.`, pending.origin && childOrigin(pending.origin, "badge"));
     // 札は枠線の上に載るので、枠線（なければ塗りの縁）の色を引き継ぐ。縁と塗りが同じなら、縁の色の枠線札にして塗りと分ける
     const edge = border ?? parentFill;
     const hex = (c: string) => sp.env.hexOf(specColor(c));

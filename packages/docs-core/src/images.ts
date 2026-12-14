@@ -8,7 +8,7 @@ export type ImageSizes = ReadonlyMap<string, ImageSize>;
 /** PNG・JPEG・WebP・GIF のヘッダだけを読む。ブラウザーの画像復号器に依存しない。 */
 export function imageSize(b: Uint8Array): ImageSize {
   const size = readImageSize(b, { allow: ["png", "jpeg", "webp", "gif"] });
-  if (!size) throw new Error("PNG・JPEG・WebP・GIF の寸法を読めない");
+  if (!size) throw new Error("Could not read PNG, JPEG, WebP or GIF dimensions");
   return size;
 }
 
@@ -26,7 +26,7 @@ export async function resolveImageSizes(doc: DocumentIR, fs: VirtualFS, warn: (w
       } else data = fs.readBytes(fs.resolve(doc.base, src));
       sizes.set(src, imageSize(data));
     } catch (e) {
-      warn({ rule: "layout/image-unavailable", message: `画像 ${src} の寸法を読めない（${(e as Error).message}）。16:9 の仮枠で続行する。改ページが実物とずれる可能性がある`, origin: b.origin });
+      warn({ rule: "layout/image-unavailable", message: `Could not read dimensions for ${src} (${(e as Error).message}). Using a 16:9 placeholder. Page breaks may differ.`, origin: b.origin });
     }
   }));
   return sizes;

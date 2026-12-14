@@ -33,7 +33,7 @@ test("壊れた強調・未対応のタグを止める", () => {
   for (const tag of ["mark", "span"]) for (const attr of ["**text**", "`text`", "[text](https://a)"])
     invalid.push(`<${tag} title="${attr}">example`, `**<${tag} title="${attr}">example**`);
   for (const text of invalid) expect(() => runs(text)).toThrow(KumuError);
-  expect(() => runs("<mark><b>x</b></mark>")).toThrow("<b> は使えない");
+  expect(() => runs("<mark><b>x</b></mark>")).toThrow("Unsupported markup <b>");
 });
 
 test("強調の外側の書式もコード・エスケープ・入れ子を途中で閉じない", () => {

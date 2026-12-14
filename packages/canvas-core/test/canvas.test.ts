@@ -23,18 +23,18 @@ test.each(["flow", "mindmap"])("%s の寸法・道筋・schema は同じ入力�
 });
 
 test.each([
-  { change: (v: any) => v.nodes.push({ id: "a", type: "card", title: "重複" }), error: "重複" },
+  { change: (v: any) => v.nodes.push({ id: "a", type: "card", title: "重複" }), error: "Duplicate id" },
   { change: (v: any) => delete v.edges[0].id, error: "id" },
-  { change: (v: any) => v.edges[0].to = "missing", error: "つなぎ先" },
-  { change: (v: any) => v.nodes[0].group = "missing", error: "グループ" },
+  { change: (v: any) => v.edges[0].to = "missing", error: "unknown endpoint" },
+  { change: (v: any) => v.nodes[0].group = "missing", error: "unknown group" },
   { change: (v: any) => v.nodes[0].badge = "", error: "badge" },
-  { change: (v: any) => v.nodes[0].text = "[参照](#p12)", error: "ページへのリンク" },
+  { change: (v: any) => v.nodes[0].text = "[参照](#p12)", error: "Page links" },
   { change: (v: any) => v.nodes[0].borderColour = "ACCENT", error: "borderColor" },
-  { change: (v: any) => v.nodes[0] = { id: "a", type: "row", items: [{ type: "card", title: "文字" }] }, error: "card・stat・code" },
-  { change: (v: any) => v.nodes[0] = { id: "a", type: "html", html: "<p>文字</p>" }, error: "部品" },
-  { change: (v: any) => v.groups = [{ id: "x", title: "X", group: "y" }, { id: "y", title: "Y", group: "x" }], error: "輪" },
-  { change: (v: any) => { v.layout = "mindmap"; v.edges = []; }, error: "根" },
-  { change: (v: any) => { v.layout = "mindmap"; v.edges.push({ id: "ba", from: "b", to: "a" }); }, error: "根" },
+  { change: (v: any) => v.nodes[0] = { id: "a", type: "row", items: [{ type: "card", title: "文字" }] }, error: "card, stat, code" },
+  { change: (v: any) => v.nodes[0] = { id: "a", type: "html", html: "<p>文字</p>" }, error: "unknown element" },
+  { change: (v: any) => v.groups = [{ id: "x", title: "X", group: "y" }, { id: "y", title: "Y", group: "x" }], error: "cycle" },
+  { change: (v: any) => { v.layout = "mindmap"; v.edges = []; }, error: "root" },
+  { change: (v: any) => { v.layout = "mindmap"; v.edges.push({ id: "ba", from: "b", to: "a" }); }, error: "root" },
 ])("不正な形は直し方を返す（$error）", async ({ change, error }) => {
   const v = basic(); change(v); const r = await compileCanvas(v); expect(r.canvas).toBeNull(); expect(r.diagnostics[0]!.message).toContain(error);
 });
@@ -67,7 +67,7 @@ test("composer の部品・仮想ファイルと誤りの場所を使える", as
 
 test.each(["text", "tag", "list", "num", "icon", "row", "stack", "grid", "flow", "frame", "box", "arrow", "kicker", "takeaway", "spotlight"])("%s は Canvas の node に使えず、使える部品を示して止める", async (type) => {
   const r = await compileCanvas({ ...basic(), nodes: [{ id: "a", type, text: "文字", items: [], icon: "tabler:cloud", num: 1 }], edges: [] });
-  expect(r.canvas).toBeNull(); expect(r.diagnostics[0]!.message).toContain(`${type} は Canvas の node に使えない`); expect(r.diagnostics[0]!.message).toContain("card・stat・code・table・image・gantt・bars");
+  expect(r.canvas).toBeNull(); expect(r.diagnostics[0]!.message).toContain(`${type} is not a Canvas node type`); expect(r.diagnostics[0]!.message).toContain("card, stat, code, table, image, gantt, bars");
 });
 
 test("描き足し・接続の変更・削除・再グループ化による移動を記録する", async () => {
@@ -462,7 +462,7 @@ test("composer の row は比率・固定幅・矢印を反映し、入りきら
   expect(nodes.filter((n) => n.kind === "line")).toHaveLength(3);
   expect(nodes.filter((n) => n.kind === "group").map((n) => n.transform[4])).toEqual([0, 84]);
   expect((await row(2)).canvas!.nodes[0]!.nodes.at(-1)).toMatchObject({ transform: [1, 0, 0, 1, 162, 0] });
-  expect((await row(3)).diagnostics[0]!.message).toContain("幅");
+  expect((await row(3)).diagnostics[0]!.message).toContain("do not fit in the row");
   expect((await row(undefined, [1])).diagnostics[0]!.message).toContain("itemRatios");
 });
 
@@ -470,7 +470,7 @@ test("印や文字が入らない箱を描く前に幅の直し方を返す", as
   for (const node of [{ type: "card", icon: "tabler:database", title: "A", w: .5 }, { type: "card", title: "例", w: .4 }, { type: "stat", value: "1", w: .4 }]) {
     const result = await compileCanvas({ ...basic(), nodes: [{ id: "a", ...node }], edges: [] });
     expect(result.canvas).toBeNull();
-    expect(result.diagnostics[0]!.message).toContain("w を広げる");
+    expect(result.diagnostics[0]!.message).toContain("Increase w");
   }
 });
 
@@ -543,7 +543,7 @@ test.each(["text", "tag"] as const)("composer の %s は背景から本文色と
   };
   const label = (await draw(false)).canvas!.nodes[0]!.nodes.find((n) => n.kind === "text")!;
   expect(label.lines[0]!.pieces.every((p) => p.color === "FFFFFF")).toBe(true);
-  expect((await draw(true)).diagnostics[0]!.message).toContain("color を外し");
+  expect((await draw(true)).diagnostics[0]!.message).toContain("Remove color");
 });
 
 test("ガントの予定バーは濃い地の強調色を使う", async () => {

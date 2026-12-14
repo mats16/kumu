@@ -109,7 +109,7 @@ export function badgeInk(fill: string, ink: string, pt: number, ctx: ElementThem
 export function readTheme(path: string, fs: VirtualFS = defaultFs): Theme {
   return inputFile(path, () => {
     const stem = basename(path).replace(/\.[^.]*$/, "");
-    if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new KumuError(`${path}: テーマのファイルの名前は英数字と - _ だけにする（名前がテーマの名前）`);
+    if (!/^[A-Za-z0-9_-]+$/.test(stem)) throw new KumuError(`${path}: the theme filename defines its name. Use only letters, digits, hyphens and underscores.`);
     checkThemeName(stem, path);
     const json = readJson(path, fs);
     attachOrigins(json, path); // 版面の領域の中身の誤りを、テーマのファイルの場所で示す
@@ -136,17 +136,17 @@ function themeOf(o: any, label: string, inline = false, origin?: SourceOrigin): 
   origin ??= getOrigin(o);
   const at = (...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((p, k) => p && childOrigin(p, k), origin);
   if (!inline && (!o || typeof o !== "object" || Array.isArray(o) || o.apiVersion !== API_VERSION || o.kind !== "theme"))
-    throw new KumuError(`${label}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
+    throw new KumuError(`${label}: expected {"apiVersion": "${API_VERSION}", "kind": "theme", …}`);
   const rest = inline ? o : Object.fromEntries(Object.entries(o).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k)));
-  const where = inline ? label : `${label}（theme）`;
+  const where = inline ? label : `${label} (theme)`;
   if (inline) checkInlineTheme(rest, where, origin);
   for (const k of Object.keys(rest.colors && typeof rest.colors === "object" ? rest.colors : {}))
-    if (!COLOR_KEYS.includes(k)) throw new KumuError(`${where}: colors の ${k} は書けない（${COLOR_KEYS.join("・")}）`, at("colors", k));
+    if (!COLOR_KEYS.includes(k)) throw new KumuError(`${where}: unknown color role ${k}. Allowed roles: ${COLOR_KEYS.join(", ")}`, at("colors", k));
   specCheck(rest, SPEC_THEME, where, null, origin);
   for (const [n, l] of Object.entries(rest.pageLayouts ?? {}) as [string, any][])
-    if (n === "section" || l?.extends === "section") throw new KumuError(`${where}.pageLayouts.${n}: section は divider に変わった`, at("pageLayouts", n, ...(n === "section" ? [] : ["extends"])));
+    if (n === "section" || l?.extends === "section") throw new KumuError(`${where}.pageLayouts.${n}: replace section with divider`, at("pageLayouts", n, ...(n === "section" ? [] : ["extends"])));
   for (const k of ["cover", "divider"]) for (const [i, l] of (rest[k] ?? []).entries())
-    if (l?.pageLayout === "section") throw new KumuError(`${where}.${k}.pageLayout: section は divider に変わった`, at(k, i, "pageLayout"));
+    if (l?.pageLayout === "section") throw new KumuError(`${where}.${k}.pageLayout: replace section with divider`, at(k, i, "pageLayout"));
   const input = themeLayoutNames(rest, "divider", "section");
   const t: Theme = {};
   for (const [k, v] of Object.entries(input)) if (k !== "colors") t[k] = v;
@@ -161,15 +161,15 @@ function themeOf(o: any, label: string, inline = false, origin?: SourceOrigin): 
 }
 
 function checkThemeName(name: string, where: string, origin?: SourceOrigin): void {
-  if (name === "inline") throw new KumuError(`${where}: inline は直書きテーマの予約名。別のテーマ名・ファイル名にするか、theme にオブジェクトを書く`, origin);
-  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new KumuError(`${where}: テーマ名は英数字と - _ だけにする。ファイルのパスは theme_file に書く`, origin);
+  if (name === "inline") throw new KumuError(`${where}: inline is reserved for inline themes. Choose a different theme name or filename, or set theme to an object.`, origin);
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new KumuError(`${where}: theme names allow only letters, digits, hyphens and underscores. Use theme_file for a path.`, origin);
 }
 
 /** 名前を探索フォルダの先頭から探す（相対フォルダは fs.cwd() 基準）。 */
 export function wsTheme(name: string, themeDirs: string[] = [], fs: VirtualFS = defaultFs): string | undefined {
   checkThemeName(name, "theme");
   for (const dir of themeDirs) {
-    if (typeof dir !== "string" || /\.json$/i.test(dir)) throw new KumuError(`themeDirs: ${JSON.stringify(dir)} は探索フォルダでない。--theme-dir にはフォルダを渡す。1 ファイルなら deck.json の theme_file にパスを書く`);
+    if (typeof dir !== "string" || /\.json$/i.test(dir)) throw new KumuError(`themeDirs: ${JSON.stringify(dir)} is not a search directory. Pass a directory to --theme-dir or set theme_file in deck.json for a single file.`);
   }
   return themeDirs.map((dir) => fs.resolve(dir, `${name}.json`)).find((f) => isFile(f, fs));
 }
@@ -191,9 +191,9 @@ export function resolveTheme(input: ThemeSelection = {}, o: { sourceFile?: strin
   const origin = o.origin ?? { ...(o.sourceFile ? { file: o.sourceFile } : {}), pointer: "" };
   const at = (key: string) => childOrigin(origin, key);
   checkThemeSelection(input, label, origin);
-  if (Object.hasOwn(input, "theme") && !isDict(input.theme)) throw new KumuError(`${label}.theme: テーマのオブジェクトで書く。名前は theme_name、パスは theme_file に書く`, at("theme"));
+  if (Object.hasOwn(input, "theme") && !isDict(input.theme)) throw new KumuError(`${label}.theme: expected a theme object. Use theme_name for a name or theme_file for a path.`, at("theme"));
   for (const key of ["theme_name", "theme_file"] as const)
-    if (Object.hasOwn(input, key) && (typeof input[key] !== "string" || !input[key])) throw new KumuError(`${label}.${key}: 空でない文字列で書く`, at(key));
+    if (Object.hasOwn(input, key) && (typeof input[key] !== "string" || !input[key])) throw new KumuError(`${label}.${key}: expected a nonempty string`, at(key));
   if (o.preset) return o.preset;
   if (isDict(input.theme)) {
     const body = cloneWithOrigins(input.theme);
@@ -202,7 +202,7 @@ export function resolveTheme(input: ThemeSelection = {}, o: { sourceFile?: strin
   }
   if (typeof input.theme_file === "string") {
     const file = fs.resolve(o.sourceFile ? fs.dirname(o.sourceFile) : fs.cwd(), input.theme_file);
-    return { name: basename(file).replace(/\.[^.]*$/, ""), table: readTheme(file, fs), file, baseDir: fs.dirname(file), label: `${file}（theme）` };
+    return { name: basename(file).replace(/\.[^.]*$/, ""), table: readTheme(file, fs), file, baseDir: fs.dirname(file), label: `${file} (theme)` };
   }
   const name = typeof input.theme_name === "string" ? input.theme_name : "navy";
   checkThemeName(name, `${label}.theme_name`, at("theme_name"));
@@ -210,12 +210,12 @@ export function resolveTheme(input: ThemeSelection = {}, o: { sourceFile?: strin
   if (!table) {
     const searched = (o.themeDirs ?? []).map((dir) => {
       const path = fs.resolve(dir, `${name}.json`);
-      return `${path}（${fs.exists(path) ? "あり" : "なし"}）`;
+      return `${path} (${fs.exists(path) ? "found" : "missing"})`;
     });
-    throw new KumuError(`${label}.theme_name: テーマ ${name} のファイルがない（組み込み: ${themeNames().join(", ")}。探索先: ${searched.join("・") || "なし"}）。--theme-dir に ${name}.json のあるフォルダを渡すか、deck.json の theme_file にパス、theme にオブジェクトを書く`, at("theme_name"));
+    throw new KumuError(`${label}.theme_name: theme ${name} not found. Built-ins: ${themeNames().join(", ")}. Searched: ${searched.join(", ") || "none"}. Pass the directory containing ${name}.json to --theme-dir, set theme_file in deck.json or supply a theme object.`, at("theme_name"));
   }
   const file = typeof table.$file === "string" ? table.$file : undefined;
-  return { name, table, ...(file ? { file } : {}), baseDir: file ? fs.dirname(file) : null, label: `${file ?? name}（theme）` };
+  return { name, table, ...(file ? { file } : {}), baseDir: file ? fs.dirname(file) : null, label: `${file ?? name} (theme)` };
 }
 
 /** テーマの表 t の 12 の枠の色。書いていない役割は navy の色。 */
@@ -228,7 +228,7 @@ export function themeSlots(t: Theme): Record<string, string> {
 /** テーマの表 t の固定の色（名前 → 6 桁）。FIXED は書いていなければ既定の値、NAMED は書いたものだけ。 */
 export function themeFixed(t: Theme): Record<string, string> {
   const bad = COLOR_KEYS.slice(Object.keys(ROLE).length).filter((k) => k in t && !/^#?[0-9A-Fa-f]{6}$/.test(String(t[k])));
-  if (bad.length) throw new KumuError(`テーマの ${bad.join(", ")} が 6 桁の 16 進の色でない（例: "TEXT": "37352F"）`);
+  if (bad.length) throw new KumuError(`Expected six-digit hex colors for theme roles ${bad.join(", ")}, e.g. "TEXT": "37352F"`);
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(FIXED)) out[k] = String(t[k] ?? v).replace(/^#+/, "").toUpperCase();
   for (const k of Object.keys(NAMED)) if (k in t) out[k] = String(t[k]).replace(/^#+/, "").toUpperCase();
@@ -238,6 +238,6 @@ export function themeFixed(t: Theme): Record<string, string> {
 /** テーマの表 t の、組むときに引く値（固定の色, 著作権表示, 等幅の書体）。 */
 export function themeValues(t: Theme, brandCopyright = "", origin?: SourceOrigin): [Record<string, string>, string, string] {
   const c = "copyright" in t ? t.copyright : brandCopyright;
-  if ("copyright" in t && typeof c !== "string") throw new KumuError(`テーマの copyright ${JSON.stringify(c)} は文字列でない（例: "copyright": "© 2026 Acme, Inc. All rights reserved."）`);
+  if ("copyright" in t && typeof c !== "string") throw new KumuError(`Invalid theme copyright ${JSON.stringify(c)}. Use a string, e.g. "copyright": "© 2026 Acme, Inc. All rights reserved."`);
   return [themeFixed(t), c, themeMono(t, origin ? childOrigin(origin, "mono") : undefined)];
 }

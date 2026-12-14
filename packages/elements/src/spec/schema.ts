@@ -228,52 +228,52 @@ const ty = <K extends keyof SpecTypes>(name: K, label: string, check: (v: any) =
 
 /** 自己説明的な型名 → 型（止める文の説明・合うか・JSON Schema・早見表の名前・TS の型を 1 か所に持つ） */
 export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]> } = {
-  string: ty("string", "文字列", (v) => typeof v === "string", () => ({ type: "string" }), { brief: "string" }),
-  stringOrNumber: ty("stringOrNumber", "文字列か数", (v) => typeof v === "string" || _num(v), () => ({ type: ["string", "number"] }), { brief: "string or number" }),
-  markup: ty("markup", "記法つきの文字列", (v) => typeof v === "string", () => ({ type: "string", description: MARKUP_HELP }), { brief: "markup" }),
-  nonNegativeNumber: ty("nonNegativeNumber", "0 以上の数", (v) => _num(v) && v >= 0, () => ({ type: "number", minimum: 0 }), { brief: "nonnegative number" }),
-  number: ty("number", "数（負の数も書ける）", _num, () => J_NUM, { brief: "number including zero and negatives" }),
-  positiveNumber: ty("positiveNumber", "0 より大きい数", _pos, () => J_POS, { brief: "positive number" }),
-  integer: ty("integer", "整数", _int, () => ({ type: "integer" }), { brief: "integer" }),
-  positiveInteger: ty("positiveInteger", "1 以上の整数", (v) => _int(v) && v >= 1, () => ({ type: "integer", minimum: 1 }), { brief: "positive integer" }),
-  nonNegativeInteger: ty("nonNegativeInteger", "見出しの行の数（0 以上の整数）", (v) => _int(v) && v >= 0, () => ({ type: "integer", minimum: 0 }),
-    { brief: "nonnegative row count", explain: (v) => (typeof v === "boolean" ? `true・false は書けない（${Number(v)} に変える。0 はなし、1 は先頭 1 行）` : undefined) }),
-  boolean: ty("boolean", "true か false", (v) => typeof v === "boolean", () => ({ type: "boolean" }), { brief: "boolean" }),
-  color: ty("color", `色の名前（${ROLE_COLOR_NAMES.join("・")}。6 桁は書けない。値はテーマのファイルで決める）`, _color, () => J_COLOR, { brief: "color role" }),
-  width: ty("width", '0 より大きい数（in）か "fit"（tag だけ。中身の文字の幅にする）', (v) => _pos(v) || v === "fit",
+  string: ty("string", "string", (v) => typeof v === "string", () => ({ type: "string" }), { brief: "string" }),
+  stringOrNumber: ty("stringOrNumber", "string or number", (v) => typeof v === "string" || _num(v), () => ({ type: ["string", "number"] }), { brief: "string or number" }),
+  markup: ty("markup", "string with inline markup", (v) => typeof v === "string", () => ({ type: "string", description: MARKUP_HELP }), { brief: "markup" }),
+  nonNegativeNumber: ty("nonNegativeNumber", "nonnegative number", (v) => _num(v) && v >= 0, () => ({ type: "number", minimum: 0 }), { brief: "nonnegative number" }),
+  number: ty("number", "number (may be negative)", _num, () => J_NUM, { brief: "number including zero and negatives" }),
+  positiveNumber: ty("positiveNumber", "positive number", _pos, () => J_POS, { brief: "positive number" }),
+  integer: ty("integer", "integer", _int, () => ({ type: "integer" }), { brief: "integer" }),
+  positiveInteger: ty("positiveInteger", "positive integer", (v) => _int(v) && v >= 1, () => ({ type: "integer", minimum: 1 }), { brief: "positive integer" }),
+  nonNegativeInteger: ty("nonNegativeInteger", "header row count (nonnegative integer)", (v) => _int(v) && v >= 0, () => ({ type: "integer", minimum: 0 }),
+    { brief: "nonnegative row count", explain: (v) => (typeof v === "boolean" ? `Expected a row count instead of a boolean. Use ${Number(v)} (0 for none, 1 for the first row).` : undefined) }),
+  boolean: ty("boolean", "true or false", (v) => typeof v === "boolean", () => ({ type: "boolean" }), { brief: "boolean" }),
+  color: ty("color", `color role (${ROLE_COLOR_NAMES.join(", ")}). Define six-digit values in the theme file.`, _color, () => J_COLOR, { brief: "color role" }),
+  width: ty("width", 'positive width in inches or "fit" for a tag sized to its text', (v) => _pos(v) || v === "fit",
     () => ({ anyOf: [J_POS, { const: "fit" }], description: "Width in inches. For tag, use \"fit\" to match the text width" }), { brief: "positive number or \"fit\"" }),
-  rowHeight: ty("rowHeight", "0 より大きい数（in）か、行ごとのその並び", (v) => _pos(v) || (list(v) && v.length > 0 && v.every(_pos)),
+  rowHeight: ty("rowHeight", "positive height in inches or an array of positive heights by row", (v) => _pos(v) || (list(v) && v.length > 0 && v.every(_pos)),
     () => ({ anyOf: [J_POS, { type: "array", items: J_POS }], description: "Minimum row height in inches, optionally one value per row" }), { brief: "positive number or array by row" }),
-  elements: ty("elements", "部品の並び", list, () => ({ type: "array", items: { $ref: "#/$defs/element" } }), { brief: "element array" }),
-  nonEmptyElements: ty("nonEmptyElements", "1 つ以上の部品の並び", (v) => list(v) && v.length > 0, () => ({ type: "array", items: { $ref: "#/$defs/element" }, minItems: 1 }), { brief: "nonempty element array" }),
-  pageFiles: ty("pageFiles", "ページかデッキのファイルのパス（.json）の並び", (v) => list(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.endsWith(".json")),
+  elements: ty("elements", "array of elements", list, () => ({ type: "array", items: { $ref: "#/$defs/element" } }), { brief: "element array" }),
+  nonEmptyElements: ty("nonEmptyElements", "nonempty array of elements", (v) => list(v) && v.length > 0, () => ({ type: "array", items: { $ref: "#/$defs/element" }, minItems: 1 }), { brief: "nonempty element array" }),
+  pageFiles: ty("pageFiles", "array of page or deck file paths (.json)", (v) => list(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.endsWith(".json")),
     () => ({ type: "array", items: { type: "string", pattern: "\\.json$" }, minItems: 1, description: "Paths to page or deck files" }), { brief: "nonempty array of page or deck .json paths" }),
-  pageFile: ty("pageFile", "ページのファイルのパス（.json）", (v) => typeof v === "string" && v.endsWith(".json"), () => ({ type: "string", pattern: "\\.json$" }), { brief: "page .json path" }),
-  elementIds: ty("elementIds", "部品の id の並び（1 つ以上）", (v) => _strs(v) && v.length > 0, () => ({ type: "array", items: { type: "string" }, minItems: 1 }), { brief: "nonempty array of element IDs" }),
-  point: ty("point", '部品の id（"<id>.<辺>" で出る辺・入る辺。辺は top・bottom・left・right）か [x, y]', (v) => typeof v === "string" || (list(v) && v.length === 2 && v.every(_num)),
+  pageFile: ty("pageFile", "page file path (.json)", (v) => typeof v === "string" && v.endsWith(".json"), () => ({ type: "string", pattern: "\\.json$" }), { brief: "page .json path" }),
+  elementIds: ty("elementIds", "nonempty array of element IDs", (v) => _strs(v) && v.length > 0, () => ({ type: "array", items: { type: "string" }, minItems: 1 }), { brief: "nonempty array of element IDs" }),
+  point: ty("point", 'element ID, "<id>.<side>" (top, bottom, left, right) or [x, y]', (v) => typeof v === "string" || (list(v) && v.length === 2 && v.every(_num)),
     () => ({ anyOf: [{ type: "string", description: "Element ID. Use <id>.<side> on both endpoints to specify top, bottom, left or right" }, { type: "array", items: J_NUM, minItems: 2, maxItems: 2 }] }),
     { brief: "id, id.side or [x, y]" }),
-  cardItems: ty("cardItems", '[{"title": 見出し, "text": 説明}, …]', (v) => list(v) && v.every(isDict),
+  cardItems: ty("cardItems", '[{"title": "heading", "text": "description"}, …]', (v) => list(v) && v.every(isDict),
     () => ({ type: "array", items: { type: "object", properties: { title: { type: "string", description: "Heading" }, text: { type: "string", description: "Description with markup" } },
       required: ["title", "text"], additionalProperties: false } }), { brief: "array of {title, text}" }),
-  flowNodes: ty("flowNodes", '[{"id": 名前, "text": 文字, …tag のキー}, …]', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(FLOW_NODE, "node"), minItems: 1 }), { brief: "array of {id, text, ...tag fields}" }),
-  flowEdges: ty("flowEdges", '[{"from": ノードの id, "to": ノードの id, …}, …]', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(FLOW_EDGE, "edge"), minItems: 1 }), { brief: "array of {from, to, ...}" }),
-  strings: ty("strings", '文字列の並び（["…", "…"]）', (v) => _strs(v), () => ({ type: "array", items: { type: "string" } }), { brief: "string array" }),
-  listItems: ty("listItems", '["文字", {"title": 見出し, "text": 文字, "icon"・"num"・"image": 印}, …]（文字は記法が書ける）', (v) => list(v) && v.length > 0 && v.every((x) => typeof x === "string" || isDict(x)),
+  flowNodes: ty("flowNodes", '[{"id": "name", "text": "label", …tag fields}, …]', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(FLOW_NODE, "node"), minItems: 1 }), { brief: "array of {id, text, ...tag fields}" }),
+  flowEdges: ty("flowEdges", '[{"from": "node ID", "to": "node ID", …}, …]', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(FLOW_EDGE, "edge"), minItems: 1 }), { brief: "array of {from, to, ...}" }),
+  strings: ty("strings", 'array of strings (["…", "…"])', (v) => _strs(v), () => ({ type: "array", items: { type: "string" } }), { brief: "string array" }),
+  listItems: ty("listItems", '["text", {"title": "heading", "text": "body", "icon": "…"}, …] (text supports markup, markers can use icon, num or image)', (v) => list(v) && v.length > 0 && v.every((x) => typeof x === "string" || isDict(x)),
     () => ({ type: "array", items: { anyOf: [js("markup"), jsListItem()] }, minItems: 1, description: "List items. Text-only items can be markup strings" }), { brief: "array of markup strings or objects" }),
-  tableRows: ty("tableRows", '[["見出しの行", …], ["セル", {"text": "セル", "colspan": 2}, …], …]（セルは記法つきの文字か {"text": …, …}）',
+  tableRows: ty("tableRows", '[["heading", …], ["cell", {"text": "cell", "colspan": 2}, …], …] (each cell is a string with markup or a {"text": …, …} object)',
     (v) => list(v) && v.length > 0 && v.every((x) => list(x) && x.every((c) => typeof c === "string" || isDict(c))) && v[0].length > 0,
     () => { const row = { type: "array", items: { anyOf: [js("markup"), jsCell()] } };
       return { type: "array", prefixItems: [{ ...row, minItems: 1 }], items: row, minItems: 1,
         description: "The first row is a header by default. Cells are markup strings or objects with text. Omit cells covered by a merge as in HTML. Use [] for a row entirely covered by a rowspan" }; },
     { brief: "array of rows with markup strings or cell objects" }),
-  positiveNumbers: ty("positiveNumbers", "正の数の並び", (v) => list(v) && v.every((x) => _num(x) && x > 0), () => ({ type: "array", items: { type: "number", exclusiveMinimum: 0 }, description: "Ratios" }), { brief: "array of positive ratios" }),
-  periods: ty("periods", '列の名前の並び（["10 月", "11 月", …]）', (v) => _strs(v) && v.length > 0, () => ({ type: "array", items: { type: "string" }, minItems: 1, description: "Column labels such as months or weeks, starting at column 1 on the left" }), { brief: "nonempty string array" }),
-  ganttRows: ty("ganttRows", '[{"name": 項目, "bars": [{"from": 列, "to": 列, …}], "marks": [{"at": 位置, "text": 言葉}], "note": 補足}, …]', (v) => list(v) && v.length > 0 && v.every(isDict),
+  positiveNumbers: ty("positiveNumbers", "array of positive numbers", (v) => list(v) && v.every((x) => _num(x) && x > 0), () => ({ type: "array", items: { type: "number", exclusiveMinimum: 0 }, description: "Ratios" }), { brief: "array of positive ratios" }),
+  periods: ty("periods", 'array of column labels (["Oct", "Nov", …])', (v) => _strs(v) && v.length > 0, () => ({ type: "array", items: { type: "string" }, minItems: 1, description: "Column labels such as months or weeks, starting at column 1 on the left" }), { brief: "nonempty string array" }),
+  ganttRows: ty("ganttRows", '[{"name": "item", "bars": [{"from": column, "to": column, …}], "marks": [{"at": position, "text": "label"}], "note": "details"}, …]', (v) => list(v) && v.length > 0 && v.every(isDict),
     () => ({ type: "array", minItems: 1, items: { type: "object", properties: { name: { type: "string", description: "Plain text in the item column" }, bars: jsGanttBars(),
       marks: jsGanttMarks(), note: { type: "string", description: "Plain text in the rightmost notes column" } },
     required: ["name"], additionalProperties: false } }), { brief: "array of {name, bars?, marks?, note?}" }),
-  barItems: ty("barItems", '[{"name": 名前, "value": 0 以上の数}, …]（series を書いたら {"name": 名前, "values": [系列ごとの数, …]}）', (v) => list(v) && v.length > 0 && v.every(isDict),
+  barItems: ty("barItems", '[{"name": "label", "value": nonnegative number}, …] or, with series, [{"name": "label", "values": [number per series, …]}, …]', (v) => list(v) && v.length > 0 && v.every(isDict),
     () => ({ type: "array", minItems: 1, items: { type: "object", properties: { name: { type: "string", description: "Bar name" },
       value: { type: "number", minimum: 0, description: "Single-series value shown at the end of the bar" },
       values: { type: "array", items: { type: "number", minimum: 0, maximum: B_VMAX }, minItems: 2, maxItems: 4, description: "One value per series in series order" },
@@ -281,37 +281,37 @@ export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]
       tentative: { anyOf: [{ type: "boolean" }, { type: "array", items: { type: "integer", minimum: 1 }, minItems: 1 }],
         description: "Draw provisional values with dotted outlines. With series, supply an array of one-based series indices to mark only those series" } },
       required: ["name"], oneOf: [{ required: ["value"], not: { required: ["values"] } }, { required: ["values"], not: { required: ["value"] } }], additionalProperties: false } }), { brief: "array of {name, value or values, highlight?, tentative?}" }),
-  barLineValues: ty("barLineValues", "0 以上の数の並び（items の順）", (v) => list(v) && v.length > 0 && v.every((x) => _num(x) && x >= 0), () => ({}), { brief: "nonnegative number array" }),
-  barSeries: ty("barSeries", "系列の名前の並び（2〜4 個。1 系列なら series を書かず、items に数を 1 つずつ書く）", (v) => _strs(v) && 2 <= v.length && v.length <= B_SERIES.length,
+  barLineValues: ty("barLineValues", "array of nonnegative numbers in items order", (v) => list(v) && v.length > 0 && v.every((x) => _num(x) && x >= 0), () => ({}), { brief: "nonnegative number array" }),
+  barSeries: ty("barSeries", "array of 2 to 4 series names. For a single series, omit series and supply one value per item.", (v) => _strs(v) && 2 <= v.length && v.length <= B_SERIES.length,
     () => ({ type: "array", items: { type: "string", minLength: 1 }, minItems: 2, maxItems: B_SERIES.length, uniqueItems: true, description: "Series names shown in the legend" }), { brief: "array of 2 to 4 unique names" }),
-  barLineChart: ty("barLineChart", '{"values": [数, …], "unit": 単位, "caption": 何の数か}', isDict,
+  barLineChart: ty("barLineChart", '{"values": [number, …], "unit": "unit", "caption": "description"}', isDict,
     () => ({ type: "object", properties: { values: { type: "array", items: { type: "number", minimum: 0 }, minItems: 1, description: "One value per bar in items order" },
       unit: { type: "string" }, caption: { type: "string", description: "Measure shown at the upper left of the chart" } },
     required: ["values"], additionalProperties: false }), { brief: "{values, unit?, caption?}" }),
-  barThreshold: ty("barThreshold", '{"value": 数, "label": 何の線か}', isDict,
+  barThreshold: ty("barThreshold", '{"value": number, "label": "line description"}', isDict,
     () => ({ type: "object", properties: { value: { type: "number", minimum: 0 }, label: { type: "string", description: "Line label such as Target, shown with the value and unit" } },
       required: ["value"], additionalProperties: false }), { brief: "{value, label?}" }),
-  ganttBars: ty("ganttBars", '[{"from": 列, "to": 列, "text": 文字, "status": "plan"・"tbd"・"done"・"critical"}, …]', (v) => list(v) && v.every(isDict), jsGanttBars, { brief: "array of {from, to, text?, status?: plan|tbd|done|critical}" }),
-  ganttMarks: ty("ganttMarks", '[{"at": 位置, "text": 言葉}, …]', (v) => list(v) && v.every(isDict), jsGanttMarks, { brief: "array of {at, text}" }),
-  positiveIntegers: ty("positiveIntegers", "1 から始まる番号の並び", (v) => list(v) && v.every((x) => _int(x) && x > 0), () => ({ type: "array", items: { type: "integer", minimum: 1 }, description: "One-based indices" }),
+  ganttBars: ty("ganttBars", '[{"from": column, "to": column, "text": "label", "status": "plan" | "tbd" | "done" | "critical"}, …]', (v) => list(v) && v.every(isDict), jsGanttBars, { brief: "array of {from, to, text?, status?: plan|tbd|done|critical}" }),
+  ganttMarks: ty("ganttMarks", '[{"at": position, "text": "label"}, …]', (v) => list(v) && v.every(isDict), jsGanttMarks, { brief: "array of {at, text}" }),
+  positiveIntegers: ty("positiveIntegers", "array of one-based indices", (v) => list(v) && v.every((x) => _int(x) && x > 0), () => ({ type: "array", items: { type: "integer", minimum: 1 }, description: "One-based indices" }),
     { brief: "array of one-based indices" }),
-  json: ty("json", "JSON の値（オブジェクト・配列など）", (v) => v !== undefined, () => ({ description: "Any JSON value, including objects and arrays" }), { brief: "JSON value" }),
-  lineSpan: ty("lineSpan", "[始め, 終わり]（1 から数える行の番号。両端を含み、始め ≦ 終わり）", (v) => list(v) && v.length === 2 && v.every((x) => _int(x) && x > 0) && v[0] <= v[1],
+  json: ty("json", "JSON value (object, array, etc.)", (v) => v !== undefined, () => ({ description: "Any JSON value, including objects and arrays" }), { brief: "JSON value" }),
+  lineSpan: ty("lineSpan", "[start, end] (one-based line numbers, inclusive, start ≤ end)", (v) => list(v) && v.length === 2 && v.every((x) => _int(x) && x > 0) && v[0] <= v[1],
     () => ({ type: "array", items: { type: "integer", minimum: 1 }, minItems: 2, maxItems: 2, description: "[start, end] using one-based inclusive line numbers" }), { brief: "[first, last] inclusive, one-based" }),
-  barValues: ty("barValues", "0 以上の数の並び", (v) => list(v) && v.length > 0 && v.every((x) => _num(x) && x >= 0), () => ({}), { brief: "nonnegative number array" }),
-  barTentative: ty("barTentative", "true か、1 から始まる系列の番号の並び（series を書いたときに、その系列だけを指す）", (v) => typeof v === "boolean" || (list(v) && v.length > 0 && v.every((x) => _int(x) && x > 0)), () => ({}), { brief: "boolean or one-based series indices" }),
-  columnAligns: ty("columnAligns", '列ごとの left・center・right の並び（["left", "right", "right"]）', (v) => list(v) && v.length > 0 && v.every((a) => ALIGN_KEYS.some((k) => k === a)),
+  barValues: ty("barValues", "array of nonnegative numbers", (v) => list(v) && v.length > 0 && v.every((x) => _num(x) && x >= 0), () => ({}), { brief: "nonnegative number array" }),
+  barTentative: ty("barTentative", "true or an array of one-based series indices to mark only those series", (v) => typeof v === "boolean" || (list(v) && v.length > 0 && v.every((x) => _int(x) && x > 0)), () => ({}), { brief: "boolean or one-based series indices" }),
+  columnAligns: ty("columnAligns", 'array of left, center or right per column (["left", "right", "right"])', (v) => list(v) && v.length > 0 && v.every((a) => ALIGN_KEYS.some((k) => k === a)),
     () => ({ type: "array", items: { enum: ALIGN_KEYS }, minItems: 1, description: "Alignment per column" }), { brief: "array of left|center|right" }),
-  tableFills: ty("tableFills", '[[行, 列, 色], …]（rows の何番目かで、見出しの行が 1 行目・いちばん左の列が 1 列目。"all" はその列か行の全部）',
+  tableFills: ty("tableFills", '[[row, column, color], …] (one-based indices including the header row, "all" selects the entire row or column)',
     (v) => list(v) && v.every((x) => list(x) && x.length === 3 && x.slice(0, 2).every((i) => i === "all" || (_int(i) && i >= 1)) && _color(x[2])),
     () => ({ type: "array", items: { type: "array", prefixItems: [J_FILL_AT, J_FILL_AT, J_COLOR], minItems: 3, maxItems: 3 },
       description: "[row, column, color] with one-based indices including header rows. Use \"all\" for a whole row or column. [3, \"all\", \"ACCENT_SOFT\"] colors the entire third row" }), { brief: "array of [row, column, color] starting at 1, or \"all\" for the whole row or column" }),
-  stringOrInteger: ty("stringOrInteger", "文字列か整数", (v) => typeof v === "string" || _int(v), () => ({ type: ["string", "integer"] }), { brief: "string or integer" }),
-  takeaway: ty("takeaway", '"文字" か {"text": …, "subtitle": …, "shape": "rectangle"・"round-rectangle"}',
+  stringOrInteger: ty("stringOrInteger", "string or integer", (v) => typeof v === "string" || _int(v), () => ({ type: ["string", "integer"] }), { brief: "string or integer" }),
+  takeaway: ty("takeaway", '"text" or {"text": …, "subtitle": …, "shape": "rectangle" | "round-rectangle"}',
     (v) => typeof v === "string" || (isDict(v) && typeof v.text === "string" && Object.keys(v).every((k) => k === "text" || k === "subtitle" || k === "shape")
       && typeof (v.subtitle ?? "") === "string" && (v.shape === undefined || (RECT_SHAPES as readonly string[]).includes(v.shape))),
     () => ({ anyOf: [{ type: "string" }, { type: "object", properties: { text: { type: "string" }, subtitle: { type: "string" }, shape: { enum: [...RECT_SHAPES], description: "Band shape. Defaults to round-rectangle" } }, required: ["text"], additionalProperties: false }] }), { brief: "string or object" }),
-  kicker: ty("kicker", '"文字" か {"text": …, "num": …, "placement": "title"・"corner"}',
+  kicker: ty("kicker", '"text" or {"text": …, "num": …, "placement": "title" | "corner"}',
     (v) => typeof v === "string" || (isDict(v) && Object.keys(v).every((k) => k === "text" || k === "num" || k === "placement")
       && (v.text === undefined || (typeof v.text === "string" && v.text.trim().length > 0))
       && (v.num === undefined || (typeof v.num === "string" && v.num.trim().length > 0))
@@ -319,15 +319,15 @@ export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]
       && ((v.placement ?? "title") === "corner" ? (v.text !== undefined || v.num !== undefined) : v.text !== undefined)),
     () => ({ anyOf: [{ type: "string" }, { type: "object", properties: { text: { type: "string", minLength: 1 }, num: { type: "string", minLength: 1 }, placement: { enum: ["title", "corner"] } }, additionalProperties: false,
       if: { properties: { placement: { const: "corner" } }, required: ["placement"] }, then: { anyOf: [{ required: ["text"] }, { required: ["num"] }] }, else: { required: ["text"] } }] }), { brief: "string or object" }),
-  accentBar: ty("accentBar", "{side: left・top, color: 色の役割}", (v) => isDict(v) && ["left", "top"].includes(v.side) && _color(v.color) && Object.keys(v).every((k) => k === "side" || k === "color"),
+  accentBar: ty("accentBar", "{side: left | top, color: color role}", (v) => isDict(v) && ["left", "top"].includes(v.side) && _color(v.color) && Object.keys(v).every((k) => k === "side" || k === "color"),
     () => ({ type: "object", properties: { side: { enum: ["left", "top"] }, color: J_COLOR }, required: ["side", "color"], additionalProperties: false }), { brief: "{side: left|top, color}" }),
-  inlineTheme: ty("inlineTheme", "テーマのオブジェクト（名前は theme_name、パスは theme_file に書く）", isDict,
+  inlineTheme: ty("inlineTheme", "theme object (use theme_name for a name or theme_file for a path)", isDict,
     () => ({ $ref: "#/$defs/themeInline" }), { brief: "theme object" }),
-  themeColors: ty("themeColors", `役割の名前（${ROLE_COLOR_NAMES.filter((n) => n !== "ON_INVERSE").join("・")}）→ 6 桁の色（# は付けない）`,
+  themeColors: ty("themeColors", `map of color roles (${ROLE_COLOR_NAMES.filter((n) => n !== "ON_INVERSE").join(", ")}) to six-digit hex colors without #`,
     (v) => isDict(v) && Object.entries(v).every(([k, c]) => THEME_COLOR_KEYS.includes(k) && typeof c === "string" && HEX6.test(c)),
     () => ({ type: "object", properties: Object.fromEntries(THEME_COLOR_KEYS.map((k) => [k, { type: "string", pattern: "^[0-9A-Fa-f]{6}$" }])), additionalProperties: false,
       description: "Map color roles to six-digit hex values without #. Omitted roles use navy or the built-in defaults for colors outside the theme" })),
-  themeVariants: ty("themeVariants", '{"pageLayout": 版面の名前, "tone": "dark"・"accent"・"light", "backgroundColor": 色の名前} の並び（並びの順が variant の番号）',
+  themeVariants: ty("themeVariants", 'array of {"pageLayout": "layout name", "tone": "dark" | "accent" | "light", "backgroundColor": "color role"} in variant order',
     (v) => list(v) && v.every((x) => isDict(x) && Object.keys(x).every((k) => ["pageLayout", "tone", "backgroundColor"].includes(k))
       && has(TONES, x.tone ?? "dark") && typeof (x.pageLayout ?? "") === "string" && (x.backgroundColor === undefined || _color(x.backgroundColor))),
     () => ({ type: "array", items: { type: "object", properties: {
@@ -335,23 +335,23 @@ export const SPEC_TYPE: { readonly [K in keyof SpecTypes]: SpecType<SpecTypes[K]
       tone: { enum: Object.keys(TONES), description: "Background tone determining text and footer colors. Defaults to dark" },
       backgroundColor: { ...J_COLOR, description: "Background color. Defaults to INVERSE" } }, additionalProperties: false },
     description: "Cover or divider variants in index order. The default is a single dark variant with INVERSE background and the cover or divider layout" })),
-  themeFooter: ty("themeFooter", '{"copyright": {x, y, w}, "pageNumber": {x, y, w}}（in）', isDict,
+  themeFooter: ty("themeFooter", '{"copyright": {x, y, w}, "pageNumber": {x, y, w}} (in)', isDict,
     () => ({ type: "object", properties: { copyright: J_SPOT, pageNumber: J_SPOT }, additionalProperties: false,
       description: "Deck footer. copyright and pageNumber set the left edge, top and width in inches. Defaults are (0.6, 7.08, 10.73) and (11.73, 7.08, 1.0)" })),
-  themeSlot: ty("themeSlot", "{x, y, w}（in）", isDict, () => J_SPOT),
-  elementBadge: ty("elementBadge", '"札の文字" または {"text": 札の文字, "backgroundColor": 色}', (v) => typeof v === "string" || isDict(v), () => ({ anyOf: [{ type: "string" }, jsSub(ELEMENT_BADGE, "elementBadge")] }), { brief: "string or object" }),
-  badges: ty("badges", '[{"text": 札の文字, "backgroundColor": 色}, …]（1 つ以上）', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(BADGE, "badge"), minItems: 1 }), { brief: "nonempty array of {text, backgroundColor?}" }),
-  themePageLayouts: ty("themePageLayouts", '版面の名前 → {"extends": "page"・"cover"・"divider", "title": {x, y, w}, "body": {x, y, w, h}, "citation"・"company"・"speaker": {x, y, w}, "areas": {名前: {x, y, w, h, content: 既定の中身の部品の並び}}}',
+  themeSlot: ty("themeSlot", "{x, y, w} (in)", isDict, () => J_SPOT),
+  elementBadge: ty("elementBadge", '"badge text" or {"text": "badge text", "backgroundColor": "color role"}', (v) => typeof v === "string" || isDict(v), () => ({ anyOf: [{ type: "string" }, jsSub(ELEMENT_BADGE, "elementBadge")] }), { brief: "string or object" }),
+  badges: ty("badges", 'nonempty array of {"text": "badge text", "backgroundColor": "color role"}', (v) => list(v) && v.length > 0 && v.every(isDict), () => ({ type: "array", items: jsSub(BADGE, "badge"), minItems: 1 }), { brief: "nonempty array of {text, backgroundColor?}" }),
+  themePageLayouts: ty("themePageLayouts", 'map of layout names to {"extends": "page" | "cover" | "divider", "title": {x, y, w}, "body": {x, y, w, h}, "citation" | "company" | "speaker": {x, y, w}, "areas": {name: {x, y, w, h, content: array of default elements}}}',
     (v) => isDict(v) && Object.values(v).every(isDict),
     () => ({ type: "object", propertyNames: { pattern: "^[a-z0-9-]+$", not: { const: "section" } }, additionalProperties: { type: "object", properties: {
       extends: { enum: ["page", "cover", "divider"], description: "Built-in layout to extend. Omit when overriding a built-in name" },
       title: J_SPOT, body: { type: "object", properties: { x: J_N0, y: J_N0, w: J_POS, h: J_POS }, additionalProperties: false }, citation: J_SPOT, company: J_SPOT, speaker: J_SPOT,
       areas: { type: "object", propertyNames: { pattern: "^[a-z0-9-]+$" }, additionalProperties: J_AREA } }, additionalProperties: false },
     description: "Named layouts. Reuse a built-in name (page, cover, divider, image-left, image-right) to override it. New names require extends. In inches, x is the visible text's left edge and y is the text box's top edge" })),
-  areas: ty("areas", '版面の領域の名前 → 部品の並び（{"image": [{"type": "image", …}]}）', (v) => isDict(v) && Object.values(v).every(list),
+  areas: ty("areas", 'map of layout area names to arrays of elements ({"image": [{"type": "image", …}]})', (v) => isDict(v) && Object.values(v).every(list),
     () => ({ type: "object", propertyNames: { pattern: "^[a-z0-9-]+$" }, additionalProperties: { type: "array", items: { $ref: "#/$defs/element" } },
       description: "Map layout area names to element arrays. Elements stack from the top left as in the body. Images without w and h fill the area" }), { brief: "area names mapped to element arrays" }),
-  background: ty("background", '{"src": 画像, "fit": "cover"・"contain", "overlay": {"color": 色の名前, "opacity": 0〜1}, "tone": "dark"・"light"}',
+  background: ty("background", '{"src": "image", "fit": "cover" | "contain", "overlay": {"color": "color role", "opacity": 0–1}, "tone": "dark" | "light"}',
     (v) => isDict(v) && typeof v.src === "string" && Object.keys(v).every((k) => ["src", "fit", "overlay", "tone"].includes(k)) && ["cover", "contain", undefined].includes(v.fit)
       && ["dark", "light", undefined].includes(v.tone) && (v.overlay === undefined || (isDict(v.overlay) && _color(v.overlay.color) && _num(v.overlay.opacity) && v.overlay.opacity >= 0 && v.overlay.opacity <= 1
         && Object.keys(v.overlay).every((k) => k === "color" || k === "opacity"))),
@@ -382,9 +382,9 @@ export const nearKey = (k: string, keys: string[]): string | undefined => coreNe
 export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o), types = TYPE_BY_NAME, allowTypeKey = schema !== SPEC_THEME): asserts o is Obj {
   if (isDict(o)) {
     if (has(schema[1], "badge") && has(o, "badges"))
-      throw new KumuError(`${loc}.badges: 部品の札は badge（1 つ。文字列か {text, backgroundColor?}）。ページ右上の複数札はページの badges`, origin && childOrigin(origin, "badges"));
+      throw new KumuError(`${loc}.badges: use badge for a single element badge (string or {text, backgroundColor?}). Use badges on the page for multiple top-right badges.`, origin && childOrigin(origin, "badges"));
     if (has(schema[1], "badges") && has(o, "badge"))
-      throw new KumuError(`${loc}.badge: ページの札は badges（[{"text": …}] の配列）。部品の角・辺ならその部品の badge`, origin && childOrigin(origin, "badge"));
+      throw new KumuError(`${loc}.badge: use badges on the page ([{"text": …}]). Set badge on an element for a corner or edge badge.`, origin && childOrigin(origin, "badge"));
   }
   const fields = (m: FieldMap) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, specType(v, types)]));
   validateObject(o, fields(schema[0]), fields({ ...schema[1], ...(extra ?? {}) }), {
@@ -395,13 +395,13 @@ export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldM
 /** 形式ごとのキーは、値の正しさと独立して排他にする（無視する内側のテーマも同じ）。 */
 export function checkThemeSelection(o: Obj, loc: string, origin: SourceOrigin | undefined = getOrigin(o)): void {
   const keys = DECK_THEME_KEYS.filter((k) => has(o, k));
-  if (keys.length > 1) throw new KumuError(`${loc}: theme・theme_name・theme_file は同時に書けない。1 つだけ選ぶ（theme は直書き、theme_name は名前、theme_file はパス）`, origin ? childOrigin(origin, keys[1]!) : undefined);
+  if (keys.length > 1) throw new KumuError(`${loc}: choose only one of theme (inline object), theme_name (name) and theme_file (path)`, origin ? childOrigin(origin, keys[1]!) : undefined);
 }
 
 /** インラインはファイルのヘッダーを持たず、キーの誤りを /theme/... に結ぶ。 */
 export function checkInlineTheme(o: Obj, loc: string, origin: SourceOrigin | undefined = getOrigin(o)): void {
   for (const k of ["apiVersion", "kind", "$schema"])
-    if (has(o, k)) throw new KumuError(`${loc}.${k}: インラインのテーマには不要。${k} を外し、colors・font などテーマの値だけを書く`, origin ? childOrigin(origin, k) : undefined);
+    if (has(o, k)) throw new KumuError(`${loc}.${k}: omit ${k} from an inline theme. Include only theme settings such as colors and font.`, origin ? childOrigin(origin, k) : undefined);
   specCheck(o, SPEC_THEME, loc, null, origin);
 }
 

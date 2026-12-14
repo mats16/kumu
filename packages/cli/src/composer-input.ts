@@ -7,11 +7,11 @@ import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/element
 /** 診断と実行で同じ入力を受け付けるため、モジュールを評価せずに検証する。組み込みなら null。 */
 export function composerModulePath(v: string): string | null {
   if (Object.hasOwn(BUILTIN_COMPOSERS, v)) return null;
-  if (/\.json$/i.test(v)) throw new KumuError(`--composer ${v}: --composer に渡すのは、defineComposer で作った .ts・.mjs・.js（PHP の composer.json やスライドの JSON ではない）。kind: element の JSON は、deck.json の位置に渡す（kumu render part.json --out render。足した部品を使う JSON なら kumu render part.json --composer ./composer.ts --out render）`);
-  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new KumuError(`--composer ${v}: 組み込みの composer にない（${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer はモジュールのパス（./composer.ts）で渡す`);
+  if (/\.json$/i.test(v)) throw new KumuError(`--composer ${v}: Pass a .ts, .mjs or .js module created with defineComposer. PHP composer.json and slide JSON are invalid here. Pass kind: element JSON as input, e.g. kumu render part.json --out render or kumu render part.json --composer ./composer.ts --out render for custom components.`);
+  if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new KumuError(`--composer ${v}: Unknown built-in composer. Choose ${Object.keys(BUILTIN_COMPOSERS).join(", ")} or pass a module path such as ./composer.ts`);
   const file = resolve(v);
-  if (!existsSync(file)) throw new KumuError(`--composer ${v}: ファイルがない（${file}）`);
-  if (!statSync(file).isFile()) throw new KumuError(`--composer ${v}: ファイルではない（${file}）。モジュールのファイルを指定する`);
+  if (!existsSync(file)) throw new KumuError(`--composer ${v}: File not found (${file})`);
+  if (!statSync(file).isFile()) throw new KumuError(`--composer ${v}: Expected a module file (${file})`);
   return file;
 }
 
@@ -24,12 +24,12 @@ export async function loadComposer(v: string): Promise<string | Composer> {
     m = await import(pathToFileURL(f).href);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? "。Node は .ts の型を消すだけで読むので、enum・namespace・引数のプロパティは書けない（union の型か as const にする）"
-      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? "。composer のファイルのフォルダから @mats16/kumu が見えない。npm i -D @mats16/kumu で入れるか、import type { Composer } と satisfies Composer で書く（型だけなら入れなくても動く）" : "";
-    throw new KumuError(`--composer ${v}: 読めない（${msg}）${hint}`);
+    const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? ". Node strips TypeScript types only. Replace enums, namespaces and parameter properties with erasable syntax such as unions or as const."
+      : /Cannot find (?:package|module) '@mats16\/kumu/.test(msg) ? ". Cannot resolve @mats16/kumu from the composer directory. Run npm i -D @mats16/kumu or use import type { Composer } and satisfies Composer for a type-only dependency." : "";
+    throw new KumuError(`--composer ${v}: Cannot load module (${msg})${hint}`);
   }
   const d = m.default ?? m.composer;
-  if (d === undefined) throw new KumuError(`--composer ${v}: composer を export していない（export default defineComposer({ name: …, components: {…} })）`);
+  if (d === undefined) throw new KumuError(`--composer ${v}: Missing composer export. Use export default defineComposer({ name: ..., components: {...} })`);
   resolveComposer(d as Composer); // 組む前に、場所を付けて確かめる
   return d as Composer;
 }

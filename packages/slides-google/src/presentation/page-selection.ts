@@ -9,7 +9,7 @@ export interface PagePick {
 
 export function assertPageRange(numbers: readonly number[] | undefined, count: number): void {
   const over = numbers?.filter((n) => n > count);
-  if (over?.length) throw new KumuError(`--pages ${over.join(",")}: デッキは ${count} ページ（1〜${count} の番号で書く）`);
+  if (over?.length) throw new KumuError(`--pages ${over.join(",")}: the deck has ${count} page${count === 1 ? "" : "s"}. Use page numbers from 1 to ${count}`);
 }
 
 /** 元のページの編集は、それを覆う spotlight にも反映する。明示した番号だけを起点にする。 */
@@ -21,7 +21,7 @@ export function pickPages(numbers: readonly number[], deck: BuildInput): PagePic
   const actual = (file: string): string => {
     if (!paths.has(file)) {
       try { paths.set(file, realpathSync.native(file)); } catch {
-        throw new KumuError(`${file}: ファイルの実体を確認できない（ファイルが存在し、読めることを確かめて、組み直す）`);
+        throw new KumuError(`${file}: cannot resolve the file. Check that it exists and is readable, then rebuild`);
       }
     }
     return paths.get(file)!;
@@ -50,7 +50,7 @@ export function pickPages(numbers: readonly number[], deck: BuildInput): PagePic
     }
     const name = names.get(sid);
     // shortcut: 選ばないページを前のスライドと突き合わせる印がページの名前（ファイル名）なので、名前のないページは選べない. pages にインラインのページを書けるようにするときに、ページに ID を持たせる
-    if (name === undefined) throw new KumuError(`p${page} にはページの名前（ページのファイル）がないので --pages で選べない（--pages を外して組む）`);
+    if (name === undefined) throw new KumuError(`p${page} has no page file and cannot be selected with --pages. Rebuild without --pages`);
     only.add(name);
   });
   return { only, selected };

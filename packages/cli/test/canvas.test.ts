@@ -49,7 +49,7 @@ test("Canvas は 7 種類の箱を同じ平面に描き、入力を変更せず�
 test("Canvas の曲線・切り出し・画像の代替・危ないリンクの除去を SVG で確認できる", async () => {
   const canvas = (await compileCanvas({ ...input(), nodes: [...input().nodes, { id: "photo", type: "image", src: "https://example.com/image.png", w: 2, h: 1 }], edges: [...input().edges, { id: "ap", from: "a", to: "photo" }] })).canvas!;
   const warnings: string[] = [], svg = renderCanvasToSvg(canvas, { warnings });
-  expect(svg).toMatch(/<path d="M[^\"]+C/); expect(warnings).toContain("画像を描けない: https://example.com/image.png");
+  expect(svg).toMatch(/<path d="M[^\"]+C/); expect(warnings).toContain("Could not draw image: https://example.com/image.png");
   expect(renderCanvasToSvg(canvas, { crop: "a" })).toContain(`width="${Math.round((canvas.nodes[0]!.rect.w + 24) * 100) / 100}"`);
   expect(() => renderCanvasToSvg(canvas, { crop: "../absent" })).toThrow("id");
   const data = await renderCanvasImage(canvas, { fonts: [], format: "svg" });

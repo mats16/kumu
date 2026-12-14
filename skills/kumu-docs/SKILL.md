@@ -45,7 +45,7 @@ Copy this checklist and check off each step as you go.
 - [ ] 1. Decide what the document says and the order of sections
 - [ ] 2. Write doc.json
 - [ ] 3. Run offline lint and render, then confirm the Drive folder, name and copyright with the user, then create the document with new or update it with apply
-- [ ] 4. Run check: 要修正 to 0, every 要確認 looked at, every page image opened (after a fix, back to 3)
+- [ ] 4. Run check: zero errors, every warning reviewed, every page image opened (after a fix, back to 3)
 ```
 
 ### 1. Decide the order of sections
@@ -84,7 +84,7 @@ If the user gives a company document template as a doc.json, start from it inste
 kumu init <template folder>/doc.json --out draft  # copies the manifest, body files and local images
 ```
 
-Replace the `[ ]` tags and the `> <担当: …>` notes with content; `check --template` reports them as 要修正 while they remain. The template's doc.json must itself have `apiVersion: docs/v1`.
+Replace the `[ ]` tags and the `> <担当: …>` notes with content; `check --template` reports them as errors while they remain. The template's doc.json must itself have `apiVersion: docs/v1`.
 
 ### 3. Preview locally, then write to Google Docs
 
@@ -137,7 +137,7 @@ kumu apply doc.json --copyright "…"                                           
 - If `new` fails, the document it created is moved to the trash before it stops.
 - Images: a path from the folder of the Markdown file, a folder passed with `--assets <folder>` (repeatable), or a URL. Local images are uploaded through temporary files in Drive, which are deleted after the command finishes.
 - Pass the same options to every `new`, `apply` and `check`: `--company`, `--copyright`, `--theme-file`, `--default-theme`, `--assets`, `--logo` (the logo on the cover), `--lang` (language of figure and table titles, default `ja`).
-- Read every `警告:` line on stderr (column widths that do not match the columns, a figure wider than the body, a `表:` line not followed by a table) and fix doc.json.
+- Read every `Warning:` line on stderr (column widths that do not match the columns, a figure wider than the body, a `表:` line not followed by a table) and fix doc.json.
 
 ### 4. Check and look
 
@@ -148,7 +148,7 @@ kumu check <document URL or ID> doc.json [--template <template doc.json>] [--out
 It writes `document.json`, `text.md`, `doc.pdf` and page images (`p-N.png`) to `--out` (by default a temporary folder it prints), and prints:
 
 - The outline: every heading and the first sentence of each paragraph. Read it as a summary; if it does not tell the story, fix the headings and first sentences.
-- **要修正** (errors, exit code 1): always fix them. Exit code 2 means the command itself could not run (wrong arguments, a missing file, Google); fix the command as the error says. **要確認** (warnings): look at each one, and either fix it or be able to say why it stays (for example, a customer's quote may keep a different style).
+- **Errors** (exit code 1): always fix them. Exit code 2 means the command itself could not run (wrong arguments, a missing file, Google); fix the command as the error says. **Review** (warnings): look at each one, and either fix it or be able to say why it stays (for example, a customer's quote may keep a different style).
 - The difference between doc.json and the built document (`-` is doc.json, `+` the document). Anything there means content was lost or changed.
 - With `template` in the manifest and `--template`, the match against the template (every H1 section present and in order, example tables with the same columns, cover and theme).
 

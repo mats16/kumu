@@ -12,45 +12,45 @@ const fenced = (text: string, lang: string) => { const f = "`".repeat(Math.max(3
 
 /** ledgers は資料が読む台帳（入れ子のデッキはそれぞれの台帳）。units が null なら台帳だけのダンプ（ページの欄を出さない）。
  *  filtered は units を --pages で絞ったか（絞ったら、そこから届く事実と出典だけを出す） */
-export function refsDump(units: RefsDumpUnit[] | null, o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; filtered?: boolean; unit?: "ページ" | "節" }): string {
+export function refsDump(units: RefsDumpUnit[] | null, o: { file: string; ledgers: readonly { scope: ReferenceScope; origin?: SourceOrigin }[]; today?: string; filtered?: boolean; unit?: "pages" | "sections" }): string {
   // shortcut: 入れ子のデッキの台帳を ID で 1 つにまとめるので、同じ ID を別の定義にしたデッキは出せない. 別々の台帳を並べたい使い方が出たら台帳ごとに分ける
   const merged: Required<ReferenceScope> = { sources: {}, facts: {} };
   for (const { scope, origin } of o.ledgers) for (const kind of ["sources", "facts"] as const)
     for (const [id, v] of Object.entries(scope[kind] ?? {})) {
-      if (Object.hasOwn(merged[kind], id) && canonJson(merged[kind][id]) !== canonJson(v)) throw new KumuError(`入れ子のデッキで ${kind} の ID「${id}」が別の定義になっている。同じ refs を指すか、kumu refs-merge で 1 つの台帳にまとめる`, origin);
+      if (Object.hasOwn(merged[kind], id) && canonJson(merged[kind][id]) !== canonJson(v)) throw new KumuError(`Nested decks define ${kind} ID "${id}" differently. Use the same refs file or combine the ledgers with kumu refs-merge.`, origin);
       (merged[kind] as Record<string, Reference | Fact>)[id] = v;
     }
-  const unit = o.unit ?? "ページ", shown = units ?? [];
+  const unit = o.unit ?? "pages", shown = units ?? [];
   const factIds = Object.keys(merged.facts).filter((id) => !o.filtered || shown.some((p) => p.factIds.includes(id)));
   const cites = (f: string, id: string) => !!merged.facts[f]!.basis?.refs.includes(id);
   const relies = (p: RefsDumpUnit, id: string) => p.factIds.some((f) => cites(f, id));
   const refIds = Object.keys(merged.sources).filter((id) => !o.filtered || factIds.some((f) => cites(f, id)));
-  const unitList = (ps: RefsDumpUnit[]) => units ? `・${unit}: ${list(ps.map((p) => p.name))}` : "";
+  const unitList = (ps: RefsDumpUnit[]) => units ? `, ${unit}: ${list(ps.map((p) => p.name))}` : "";
   const stale = new Set<string>();
   const factLines = factIds.flatMap((id) => {
     const f = merged.facts[id]!, issues = factIssues(merged, id, o.today);
     issues.stale.forEach((s) => stale.add(s));
-    const rules = issues.rules.map((r) => r === "stale-source" ? `ref/${r}（${list(issues.stale)}）` : r === "unverified-fact" && issues.reread.length ? `ref/${r}（${list(issues.reread)} を読み直した後）` : `ref/${r}`);
-    return [`- ${escapeInline(id)} ${escapeInline(JSON.stringify(f.claim))} — category: ${f.category}・verifiedAt: ${f.verifiedAt ?? "なし"}・basis: ${list(f.basis?.refs ?? [])}${note("basis.note", f.basis?.note)}${unitList(shown.filter((p) => p.factIds.includes(id)))}${rules.length ? `・lint: ${rules.join("・")}` : ""}`, ...quoteLines(f)];
+    const rules = issues.rules.map((r) => r === "stale-source" ? `ref/${r} (${list(issues.stale)})` : r === "unverified-fact" && issues.reread.length ? `ref/${r} (rechecked: ${list(issues.reread)})` : `ref/${r}`);
+    return [`- ${escapeInline(id)} ${escapeInline(JSON.stringify(f.claim))} — category: ${f.category}, verifiedAt: ${f.verifiedAt ?? "none"}, basis: ${list(f.basis?.refs ?? [])}${note("basis.note", f.basis?.note)}${unitList(shown.filter((p) => p.factIds.includes(id)))}${rules.length ? `, lint: ${rules.join(", ")}` : ""}`, ...quoteLines(f)];
   });
   const refLines = refIds.map((id) => {
     const r = merged.sources[id]!, { head, keys } = sourceText(r);
-    return `- ${escapeInline(id)} ${head} — ${[...keys, `facts: ${list(factIds.filter((f) => cites(f, id)))}`].join("・")}${unitList(shown.filter((p) => relies(p, id)))}${note("note", r.note)}${stale.has(id) ? "・lint: ref/stale-source" : ""}`;
+    return `- ${escapeInline(id)} ${head} — ${[...keys, `facts: ${list(factIds.filter((f) => cites(f, id)))}`].join(", ")}${unitList(shown.filter((p) => relies(p, id)))}${note("note", r.note)}${stale.has(id) ? ", lint: ref/stale-source" : ""}`;
   });
-  const what = units ? `台帳と${unit}を並べるだけで、出典が事実を裏づけるか、${unit}が事実と同じことを言っているかは判定していない。facts の${unit}はその事実を紐付けた${unit}、sources の${unit}はその出典を basis.refs に持つ事実の${unit}（出典の行に何と書いたかは見ていない）。` : "台帳だけを並べる。出典が事実を裏づけるかは判定していない。";
+  const what = units ? `Each fact lists the ${unit} linked to it. Each source lists the ${unit} linked through basis.refs, regardless of visible citations. Check the facts against the sources and the ${unit} against the facts.` : "This report lists the ledger without verifying whether the sources support the facts.";
   return [
-    `# 出典と事実: ${escapeInline(o.file)}${o.today ? `（${o.today}）` : ""}`,
+    `# Sources and facts: ${escapeInline(o.file)}${o.today ? ` (${o.today})` : ""}`,
     "",
-    `kumu は${what}原文は basis.quotes を写したもので、出典にあるかは出典を開いて確かめる。lint は事実と出典だけで決まる規則。`,
+    `${what} Quotes are copied from basis.quotes. Open the sources to verify them. Only lint rules based on facts and sources are included.`,
     "",
-    "## 事実（facts）",
+    "## Facts",
     "",
-    ...(factLines.length ? factLines : ["なし"]),
+    ...(factLines.length ? factLines : ["none"]),
     "",
-    "## 出典（sources）",
+    "## Sources",
     "",
-    ...(refLines.length ? refLines : ["なし"]),
-    ...(units ? ["", `## ${unit}（書いた本文）`, ...shown.flatMap((p) => ["", `### ${escapeInline(p.name)}（${escapeInline(p.title)}）`,
+    ...(refLines.length ? refLines : ["none"]),
+    ...(units ? ["", `## Original ${unit}`, ...shown.flatMap((p) => ["", `### ${escapeInline(p.name)} (${escapeInline(p.title)})`,
       ...p.parts.flatMap((x) => [...(x.label ? ["", escapeInline(x.label)] : []), "", fenced(x.text, x.lang)])])] : []),
     "",
   ].join("\n");

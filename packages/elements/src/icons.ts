@@ -8,6 +8,6 @@ export function rejectReactIcon(name: string): never {
   const set = REACT_SETS[name.slice(0, 2)];
   const guess = set && /^[A-Z0-9]/.test(name.slice(2))
     ? `"${set}:${name.slice(2).replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Za-z])(?=[0-9])/g, "-").toLowerCase()}"`
-    : '"tabler:database" など';
-  throw new KumuError(`react-icons のアイコン（${name}）は組めない。Iconify の名前（${guess}）に書き換え、https://icon-sets.iconify.design/ で同じ図柄か確かめる`);
+    : 'e.g. "tabler:database"';
+  throw new KumuError(`Unsupported react-icons icon (${name}). Use an Iconify name (${guess}) and verify the icon at https://icon-sets.iconify.design/`);
 }

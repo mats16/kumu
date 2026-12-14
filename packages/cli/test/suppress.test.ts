@@ -108,7 +108,7 @@ describe("Slides の理由付き suppress", () => {
 
       // CLI lint --brief でも理由付きで出る
       const brief = await captureSlides(["lint", deckFile, "--copyright", "© Example", "--brief"]);
-      expect(brief).toContain("-- 抑制 ");
+      expect(brief).toContain("-- Suppressed: ");
       expect(brief).toContain("スポットライト目次で章を区切っている");
       expect(brief).toContain("製品名の公式表記");
 
@@ -191,17 +191,17 @@ describe("Slides の理由付き suppress", () => {
 
   test("ブラウザーだけで出る指摘は suppress に書くと止める", async () => {
     for (const rule of ["layout/render-warning", "layout/font-missing", "layout/width-drift"]) {
-      await expect(loadDeck({ title: "本文", suppress: [{ rule, reason: "例外" }] }, OPTS)).rejects.toThrow("抑制できない");
+      await expect(loadDeck({ title: "本文", suppress: [{ rule, reason: "例外" }] }, OPTS)).rejects.toThrow("Cannot suppress");
     }
   });
 
   test("error 規則・未知規則・空の理由を suppress に書くと KumuError で止める", async () => {
     for (const [suppress, expected] of [
-      [[{ rule: "text/emoji", reason: "使いたい" }], "error の規則なので抑制できない"],
-      [[{ rule: "json/no-divider", reason: "旧形式" }], "structure/no-divider のことなら"],
-      [[{ rule: "no-divider", reason: "プレフィックス省略" }], "structure/no-divider のことなら"],
-      [[{ rule: "structure/no-divider", reason: "" }], "抑制する理由"],
-      [[{ rule: "build/unused-suppress", reason: "消したい" }], "抑制できない"],
+      [[{ rule: "text/emoji", reason: "使いたい" }], "Cannot suppress error rule"],
+      [[{ rule: "json/no-divider", reason: "旧形式" }], "did you mean structure/no-divider?"],
+      [[{ rule: "no-divider", reason: "プレフィックス省略" }], "did you mean structure/no-divider?"],
+      [[{ rule: "structure/no-divider", reason: "" }], "reason for suppression"],
+      [[{ rule: "build/unused-suppress", reason: "消したい" }], "Cannot suppress"],
     ] as [object[], string][]) {
       const e = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "テスト", suppress }, OPTS).catch((x) => x);
       expect(e).toBeInstanceOf(KumuError);
@@ -221,8 +221,8 @@ describe("Slides の理由付き suppress", () => {
     expect(suppressed).toHaveLength(1);
     const { lintLines } = await import("../src/slide-lint.ts");
     const brief = lintLines(diagnostics, suppressed);
-    expect(brief).toContain("指摘なし");
-    expect(brief).toContain("-- 抑制 1 件 --");
+    expect(brief).toContain("No findings");
+    expect(brief).toContain("-- Suppressed: 1 --");
     expect(brief).toContain("挨拶文のため敬体を残す");
   });
 
@@ -271,7 +271,7 @@ describe("Docs の理由付き suppress", () => {
 
       const brief = await captureDocs(["lint", docFile, "--brief"]);
       expect(brief.code).toBe(0);
-      expect(brief.out).toContain("-- 抑制 2 件 --");
+      expect(brief.out).toContain("-- Suppressed: 2 --");
       expect(brief.out).toContain("調査メモのため背景から始める");
 
       const strict = await captureDocs(["lint", docFile, "--no-suppress"]);
@@ -292,7 +292,7 @@ describe("Docs の理由付き suppress", () => {
         apiVersion: "docs/v1", kind: "document", name: "誤り", body: ["body.md"],
         suppress: [{ rule: "structure/head-period", reason: "見出しに句点を付けたい" }],
       }));
-      await expect(captureDocs(["lint", docFile])).rejects.toThrow("error の規則なので抑制できない");
+      await expect(captureDocs(["lint", docFile])).rejects.toThrow("Cannot suppress error rule");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

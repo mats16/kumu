@@ -45,7 +45,7 @@ test("Google の非対称 crop は画素に反映し、書き戻す前に読み�
       image: { contentUrl: ref, imageProperties: { cropProperties: { leftOffset: left, rightOffset: left < 0 ? 0.25 : 0 } } } }]);
     const scene = fromGooglePresentation(p);
     const croppedCover: SceneDeck = { ...scene, pages: [{ ...scene.pages[0]!, nodes: scene.pages[0]!.nodes.map((n) => n.kind === "image" ? { ...n, fit: "cover", aspectRatio: 4 } : n) }] };
-    expect(() => encodeGoogleSlides(resolveTextLayout(croppedCover, new Faces([])), { run: "crop" })).toThrow("元画像に反映したファイル");
+    expect(() => encodeGoogleSlides(resolveTextLayout(croppedCover, new Faces([])), { run: "crop" })).toThrow("Apply the crop to the source file");
     const draw = async (s: SceneDeck) => rasterPixels(renderScenePageToSvg(s, 0, { resolveImage: () => ref }), { size: [200, 150], fonts: [] });
     const px = await draw(scene);
     expect(() => encodeGoogleSlides(resolveTextLayout(scene, new Faces([])))).toThrow(KumuError);
@@ -62,7 +62,7 @@ test("crop を省略した画像は書けるが、0 の crop による引き伸�
     const resolved = resolveTextLayout(scene, new Faces([]));
     if (cropProperties) {
       expect(renderScenePageToSvg(resolved, 0, { resolveImage: () => "data:image/png;base64," })).toContain('preserveAspectRatio="none"');
-      expect(() => encodeGoogleSlides(resolved)).toThrow("引き伸ばし");
+      expect(() => encodeGoogleSlides(resolved)).toThrow("stretch image");
       continue;
     }
     const e = encodeGoogleSlides(resolved);
@@ -118,7 +118,7 @@ test("背景の塗りに変えると意味が変わる画像は、crop の事前
     { ...empty.pages[0]!, backgroundNodes: [{ ...bg, transform: [1, 0, 0, 1, 0, 0] as SceneTransform }] },
     { ...empty.pages[0]!, backgroundNodes: [{ ...bg, alt: "説明" }] },
     { ...empty.pages[0]!, backgroundNodes: [bg], nodes: [{ kind: "group" as const, id: "group", children: [{ kind: "line" as const, id: "line", category: "STRAIGHT" as const, x1: 0, y1: 0, x2: 10, y2: 10, color: { hex: "000000" }, width: 1, endConnection: { nodeId: bg.id, site: 0 } }] }] },
-  ]) expect(() => encodeGoogleSlides({ ...empty, pages: [page] })).toThrow("元画像に反映したファイル");
+  ]) expect(() => encodeGoogleSlides({ ...empty, pages: [page] })).toThrow("Apply the crop to the source file");
 });
 
 test("Google に書けない表の変形・グループ化と、入れ子の切り抜きを要求生成前に止める", () => {
@@ -126,7 +126,7 @@ test("Google に書けない表の変形・グループ化と、入れ子の切�
   const table: TableNode<"resolved"> = { kind: "table", id: "table", rect: { x: 0, y: 0, w: 40, h: 20 }, colWidths: [40], rowHeights: [20], minRowHeights: [20], cells: [] };
   const sceneOf = (node: SceneNode<"resolved">): SceneDeck<"resolved"> => ({ ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] });
   for (const transform of [[0, 1, -1, 0, 0, 0], [1, 0, 0.5, 1, 0, 0], [-1, 0, 0, 1, 0, 0], [2, 0, 0, 2, 0, 0]] as const) {
-    expect(() => encodeGoogleSlides(sceneOf({ ...table, transform }))).toThrow("平行移動だけ");
+    expect(() => encodeGoogleSlides(sceneOf({ ...table, transform }))).toThrow("Use only translation");
   }
   const moved = encodeGoogleSlides(sceneOf({ ...table, transform: [1, 0, 0, 1, 10, 20] }));
   expect(moved.requests.filter((r) => r.updatePageElementTransform).map((r) => r.updatePageElementTransform.transform)).toEqual([
@@ -139,7 +139,7 @@ test("Google に書けない表の変形・グループ化と、入れ子の切�
     ] });
     const page = grouped.pages[0]!;
     for (const key of ["nodes", "backgroundNodes", "overlayNodes"] as const)
-      expect(() => encodeGoogleSlides({ ...grouped, pages: [{ ...page, nodes: [], [key]: page.nodes }] })).toThrow("グループの外");
+      expect(() => encodeGoogleSlides({ ...grouped, pages: [{ ...page, nodes: [], [key]: page.nodes }] })).toThrow("outside the group");
   }
   const origin = { file: "/imported.json", pointer: "/image" };
   for (const crop of [{}, { bottom: 0 }, { bottom: 0.2 }]) {
@@ -173,9 +173,9 @@ test("表を包む子 1 つのグループは展開し、転送される変形�
   const origin = { file: "/scene.json", pointer: "/wrapper" };
   for (const transform of [[0, 1, -1, 0, 0, 0], [1, 0, 0.5, 1, 0, 0], [-1, 0, 0, 1, 0, 0], [2, 0, 0, 2, 0, 0]] as const) {
     try { encode({ ...wrap(table, transform), origin }); throw new Error("止まらなかった"); }
-    catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); expect((e as Error).message).toContain("平行移動だけ"); }
+    catch (e) { expect(e).toBeInstanceOf(KumuError); expect((e as KumuError).origin).toEqual(origin); expect((e as Error).message).toContain("Use only translation"); }
   }
-  expect(() => encode(wrap({ ...table, transform: [2, 0, 0, 2, 0, 0] }, [0.5, 0, 0, 0.5, 0, 0]))).toThrow("平行移動だけ");
+  expect(() => encode(wrap({ ...table, transform: [2, 0, 0, 2, 0, 0] }, [0.5, 0, 0, 0.5, 0, 0]))).toThrow("Use only translation");
 });
 
 test("回転した長方形の四隅と文字の向きを、親グループと再エンコードを通して保つ", async () => {
@@ -203,13 +203,13 @@ test("回転した長方形の四隅と文字の向きを、親グループと�
 test("内部リンクは前方参照を通し、名前・番号・ID の欠落を同じ境界で止める", async () => {
   const c = await compileDeck("/page.json", { copyright: "", logWarnings: false, files: { "/page.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Link", body: [{ type: "text", text: "[Click](#missing)" }] }) } });
   expect(c.scene).toBeNull();
-  expect(c.diagnostics[0]?.message).toContain("リンク先");
+  expect(c.diagnostics[0]?.message).toContain("Link target");
   expect([c.diagnostics[0]?.file, c.diagnostics[0]?.path]).toEqual(["/page.json", "/body/0"]);
   const cellLink = await compileDeck({ apiVersion: "slides/v1", kind: "page", title: "Cell link", body: [
     { type: "row", items: [{ type: "table", rows: [["[Click](#missing)"]], headerRows: 0 }] },
   ] }, { copyright: "", logWarnings: false });
   expect(cellLink.scene).toBeNull();
-  expect(cellLink.diagnostics[0]?.message).toContain("リンク先");
+  expect(cellLink.diagnostics[0]?.message).toContain("Link target");
   expect(cellLink.diagnostics[0]?.path).toBe("/body/0/items/0");
   const forward = await compileDeck("/deck.json", { copyright: "", logWarnings: false, files: {
     "/deck.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "Links", pages: ["first.json", "target.json"] }),
@@ -223,7 +223,7 @@ test("内部リンクは前方参照を通し、名前・番号・ID の欠落�
   expect(pageLinkIndex({ pageName: "target" }, pages)).toBe(1);
   expect(pageLinkIndex({ pageId: "second" }, pages)).toBe(1);
   expect(pageLinkIndex({ pageIndex: 1 }, pages)).toBe(1);
-  for (const link of [{ pageName: "missing" }, { pageId: "missing" }, { pageIndex: 2 }, { pageIndex: 0.5 }]) expect(() => pageLinkIndex(link, pages)).toThrow("リンク先");
+  for (const link of [{ pageName: "missing" }, { pageId: "missing" }, { pageIndex: 2 }, { pageIndex: 0.5 }]) expect(() => pageLinkIndex(link, pages)).toThrow(/link target/i);
 });
 
 test("せん断と反転を、複数の子を持つ入れ子グループでも保つ", async () => {
@@ -259,7 +259,7 @@ test("画像・表・線も、回転を保持して同じ位置に描く", async
       scaleX: 0, shearY: 1, shearX: -1, scaleY: 0, translateX: 150, translateY: 20, unit: "PT",
     }, ...content }]));
     const isTable = "table" in content;
-    if (isTable) expect(() => encodeGoogleSlides(resolveTextLayout(scene, new Faces([])))).toThrow("表を画像に置き換える");
+    if (isTable) expect(() => encodeGoogleSlides(resolveTextLayout(scene, new Faces([])))).toThrow("replace the table with an image");
     for (const s of isTable ? [scene] : [scene, fromGooglePresentation(roundTrip(scene))]) {
       const px = await rasterPixels(renderScenePageToSvg(s, 0, { resolveImage: () => ref }), { size: [200, 150], fonts: [] });
       const at = (x: number, y: number) => [...px.rgba.slice((y * 200 + x) * 4, (y * 200 + x) * 4 + 3)];

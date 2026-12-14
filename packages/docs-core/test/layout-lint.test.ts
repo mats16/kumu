@@ -1,4 +1,4 @@
-import { lintParagraphs } from "../src/lint.ts";
+import { lintDocument, lintParagraphs } from "../src/lint.ts";
 import { expect, test } from "bun:test";
 import type { SceneDeck } from "@kumu/core/scene";
 import { Doc } from "../src/doc.ts";
@@ -21,10 +21,21 @@ test("配置 lint は警告のみで、孤立見出し・はみ出し・大空�
   expect(lintDocumentLayout(base, { tb: 70, lr: 85 }).map((d) => d.rule)).not.toContain("layout/page-gap");
 });
 
+test("図の題は文書の言語に従い、幅の指摘は同じ規則 ID と英語で出す", () => {
+  for (const lang of ["ja", "en"]) {
+    const d = new Doc("題", { theme: defaultTheme(), lang });
+    d.image("https://example.com/figure.png", "構成", 200);
+    expect(d.blocks[0]).toHaveProperty("caption", lang === "ja" ? "図 1　構成" : "Figure 1. 構成");
+    expect(lintDocument(d).diagnostics).toContainEqual(expect.objectContaining({
+      rule: "layout/wide-figure", label: "Figure exceeds text width", message: "Figure width 200 mm exceeds the text width of 150 mm. Reduced to 150 mm.",
+    }));
+  }
+});
+
 test("テンプレート照合は環境非依存の原稿だけで動く", () => {
   const source = (body: string) => compileDocument("doc.json", { fs: memoryFs({ "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }), "body.md": body }) });
   const tpl = source("# 要旨\n\n# 対応\n\n本文\n");
-  expect(conform(source("# 要旨\n\n本文\n"), tpl)[0]).toContain("テンプレートの節「対応」がない。外すなら doc.json の omit に書く");
+  expect(conform(source("# 要旨\n\n本文\n"), tpl)[0]).toContain('Missing template section "対応". To intentionally omit it, list it in omit in doc.json.');
 });
 
 test("省略する節と表の列は、比較用の符号化や書式を除いた表示文字で照合する", () => {
@@ -32,7 +43,7 @@ test("省略する節と表の列は、比較用の符号化や書式を除い�
     const source = new Doc("原稿", { theme: defaultTheme() }), template = new Doc("型", { theme: defaultTheme() });
     template.h1(heading!);
     source.meta.omit = [name!];
-    expect(conform(source, template)).toEqual([[], [`テンプレートの節「${name}」がない（doc.json の omit に書いてある）`]]);
+    expect(conform(source, template)).toEqual([[], [`Missing template section "${name}" (listed in omit in doc.json)`]]);
   }
   const source = new Doc("原稿", { theme: defaultTheme() }), template = new Doc("型", { theme: defaultTheme() });
   template.h1("**節**"); template.table([["[会社名]"]]);
@@ -46,8 +57,8 @@ test("札と書き手への注記は表示文字で検出し、リンク内の�
   expect(conform(source, template)[0]).toEqual([]);
   source.p("[**会社名**]"); source.quote("**<担当: SA>**");
   const errors = conform(source, template)[0];
-  expect(errors.some((s) => s.startsWith("テンプレートの札が残っている: [会社名]"))).toBe(true);
-  expect(errors.some((s) => s.startsWith("書き手への注記が残っている: <担当: SA>"))).toBe(true);
+  expect(errors.some((s) => s.startsWith("Unreplaced template placeholder [会社名]"))).toBe(true);
+  expect(errors.some((s) => s.startsWith("Author note left in the document: <担当: SA>"))).toBe(true);
 });
 
 test("表の見出しの札は改行を含む空でない値に合い、固定部分は一致させる", () => {

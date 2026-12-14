@@ -11,26 +11,26 @@ const isDict = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 
 /** 合わない値の直し方。合えば undefined。 */
 function problem(v: unknown): string | undefined {
-  if (!isDict(v)) return `${showValue(v)} は書けない（{"google": {"fileId": "<ID>"}} の形で書く）`;
+  if (!isDict(v)) return `Invalid value ${showValue(v)} (expected {"google": {"fileId": "<ID>"}})`;
   for (const k of Object.keys(v)) {
     if ((REMOTE_KINDS as readonly string[]).includes(k)) continue;
     const near = nearKey(k, REMOTE_KINDS);
-    return `知らない書き出し先 ${k}（${near ? `近いもの: ${near}。` : ""}書けるもの: ${REMOTE_KINDS.join("・")}）`;
+    return `Unknown destination ${k} (${near ? `Did you mean ${near}? ` : ""}Allowed destinations: ${REMOTE_KINDS.join(", ")})`;
   }
   const g = v.google;
   if (g === undefined) return undefined;
-  if (!isDict(g)) return `google: ${showValue(g)} は書けない（{"fileId": "<ID>"} で書く）`;
+  if (!isDict(g)) return `google: Invalid value ${showValue(g)} (expected {"fileId": "<ID>"})`;
   const bad = Object.keys(g).filter((k) => k !== "fileId");
-  if (bad.length) return `google: 知らないキー ${bad.join(", ")}（${nearKey(bad[0]!, ["fileId"]) ? "近いもの: fileId。" : ""}書けるもの: fileId）`;
-  if (typeof g.fileId !== "string") return "google.fileId がない（Google のファイルの ID を書く）";
+  if (bad.length) return `google: Unknown key ${bad.join(", ")} (${nearKey(bad[0]!, ["fileId"]) ? "Did you mean fileId? " : ""}Allowed keys: fileId)`;
+  if (typeof g.fileId !== "string") return "Missing google.fileId. Specify the Google file ID.";
   if (ID.test(g.fileId)) return undefined;
   const id = fileId(g.fileId);
-  return id !== g.fileId && ID.test(id) ? `google.fileId には URL ではなく ID を書く: "fileId": "${id}"` : `google.fileId ${showValue(g.fileId)} は ID の形でない（英数字・_・- だけ。URL なら /d/ の後ろ）`;
+  return id !== g.fileId && ID.test(id) ? `Use the ID from the URL for google.fileId: "fileId": "${id}"` : `Invalid google.fileId ${showValue(g.fileId)}. Use only letters, digits, _ and - from the ID after /d/ in the URL.`;
 }
 
 export const remoteType: SchemaType<Remote> = {
   name: "remote",
-  label: '書き出し先（{"google": {"fileId": "<ID>"}}。Google は deck.json なら Slides、doc.json なら Docs）',
+  label: 'destination {"google": {"fileId": "<ID>"}} for Google Slides (deck.json) or Docs (doc.json)',
   check: (v): v is Remote => problem(v) === undefined,
   explain: problem,
   jsonSchema: () => ({

@@ -196,10 +196,10 @@ import type { BuiltinElementJson } from "${entry}";
   assert.ok(shapes().includes("ELLIPSE") && !shapes("--composer", "./composer.ts").includes("ELLIPSE"), "--composer composer.ts で角丸が四角にならない");
   assert.ok(!shapes("--composer", "sharp").includes("ELLIPSE"), "--composer sharp で角丸が四角にならない");
   writeFileSync(join(d, "enum.ts"), "enum Tone { Info }\nexport default { name: \"enum\", components: {} };\n");
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--composer", "./enum.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("enum・namespace"));
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--composer", "./enum.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("enums, namespaces"));
   // 古い --design や --components は、黙って default で組まずに、知らないオプションとして止まる
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --design"));
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--components", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("知らないオプション: --components"));
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("Unknown option: --design"));
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--components", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("Unknown option: --components"));
   writeFileSync(join(d, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Node document", body: ["body.md"] }));
   writeFileSync(join(d, "body.md"), "# 要旨\n\n本文です。\n");
   assert.ok(JSON.parse(run("npx", ["--no-install", "kumu-docs", "schema"])).properties.body);

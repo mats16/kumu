@@ -27,61 +27,61 @@ const HEX6 = /^[0-9A-Fa-f]{6}$/;
 export const showValue = (v: unknown): string => (typeof v === "number" && !Number.isFinite(v) ? String(v) : JSON.stringify(v) ?? "null");
 
 export const s = {
-  string: (label = "文字列"): SchemaType<string> => ({
+  string: (label = "string"): SchemaType<string> => ({
     name: "string",
     label,
     check: (v): v is string => typeof v === "string",
     jsonSchema: () => ({ type: "string" }),
   }),
-  nonEmptyString: (label = "空でない文字列"): SchemaType<string> => ({
+  nonEmptyString: (label = "nonempty string"): SchemaType<string> => ({
     name: "nonEmptyString",
     label,
     check: (v): v is string => typeof v === "string" && v.trim().length > 0,
     jsonSchema: () => ({ type: "string", minLength: 1 }),
   }),
-  hex6: (label = "6 桁の 16 進の色（# は付けない）"): SchemaType<string> => ({
+  hex6: (label = "six-digit hexadecimal color without #"): SchemaType<string> => ({
     name: "hex6",
     label,
     check: (v): v is string => typeof v === "string" && HEX6.test(v),
     jsonSchema: () => ({ type: "string", pattern: "^[0-9A-Fa-f]{6}$" }),
   }),
-  number: (label = "数（負の数も書ける）"): SchemaType<number> => ({
+  number: (label = "number (may be negative)"): SchemaType<number> => ({
     name: "number",
     label,
     check: isFiniteNum,
     jsonSchema: () => ({ type: "number" }),
   }),
-  nonNegativeNumber: (label = "0 以上の数"): SchemaType<number> => ({
+  nonNegativeNumber: (label = "nonnegative number"): SchemaType<number> => ({
     name: "nonNegativeNumber",
     label,
     check: (v): v is number => isFiniteNum(v) && v >= 0,
     jsonSchema: () => ({ type: "number", minimum: 0 }),
   }),
-  positiveNumber: (label = "0 より大きい数"): SchemaType<number> => ({
+  positiveNumber: (label = "positive number"): SchemaType<number> => ({
     name: "positiveNumber",
     label,
     check: (v): v is number => isFiniteNum(v) && v > 0,
     jsonSchema: () => ({ type: "number", exclusiveMinimum: 0 }),
   }),
-  integer: (label = "整数"): SchemaType<number> => ({
+  integer: (label = "integer"): SchemaType<number> => ({
     name: "integer",
     label,
     check: isInt,
     jsonSchema: () => ({ type: "integer" }),
   }),
-  nonNegativeInteger: (label = "0 以上の整数"): SchemaType<number> => ({
+  nonNegativeInteger: (label = "nonnegative integer"): SchemaType<number> => ({
     name: "nonNegativeInteger",
     label,
     check: (v): v is number => isInt(v) && v >= 0,
     jsonSchema: () => ({ type: "integer", minimum: 0 }),
   }),
-  positiveInteger: (label = "1 以上の整数"): SchemaType<number> => ({
+  positiveInteger: (label = "positive integer"): SchemaType<number> => ({
     name: "positiveInteger",
     label,
     check: (v): v is number => isInt(v) && v >= 1,
     jsonSchema: () => ({ type: "integer", minimum: 1 }),
   }),
-  boolean: (label = "true か false"): SchemaType<boolean> => ({
+  boolean: (label = "true or false"): SchemaType<boolean> => ({
     name: "boolean",
     label,
     check: (v): v is boolean => typeof v === "boolean",
@@ -89,13 +89,13 @@ export const s = {
   }),
   enum: <const T extends readonly string[]>(values: T, label?: string): SchemaType<T[number]> => ({
     name: "enum",
-    label: label ?? values.join("・"),
+    label: label ?? values.join(", "),
     check: (v): v is T[number] => typeof v === "string" && (values as readonly string[]).includes(v),
     jsonSchema: () => ({ enum: [...values] }),
   }),
   array: <T>(item: SchemaType<T>, opts: { min?: number; max?: number; label?: string } = {}): SchemaType<T[]> => ({
     name: `array<${item.name}>`,
-    label: opts.label ?? `${item.label}の並び`,
+    label: opts.label ?? `array of ${item.label}`,
     check: (v): v is T[] =>
       Array.isArray(v)
       && (opts.min === undefined || v.length >= opts.min)
@@ -116,13 +116,13 @@ export const s = {
   }),
   record: <T>(val: SchemaType<T>, opts: { key?: (k: string) => boolean; label?: string } = {}): SchemaType<Record<string, T>> => ({
     name: `record<${val.name}>`,
-    label: opts.label ?? `キー → ${val.label}`,
+    label: opts.label ?? `map from key to ${val.label}`,
     check: (v): v is Record<string, T> =>
       isDict(v) && Object.entries(v).every(([k, x]) => (!opts.key || opts.key(k)) && val.check(x)),
   }),
   union: <const T extends readonly SchemaType<any>[]>(items: T, label?: string): SchemaType<Infer<T[number]>> => ({
     name: "union",
-    label: label ?? items.map((x) => x.label).join(" または "),
+    label: label ?? items.map((x) => x.label).join(" or "),
     check: (v): v is Infer<T[number]> => items.some((t) => t.check(v)),
   }),
   custom: <T>(name: string, label: string, check: (v: unknown) => v is T, jsonSchema?: () => Record<string, unknown>): SchemaType<T> => ({
@@ -170,7 +170,7 @@ export function validateObject<R extends ObjectFields, O extends ObjectFields>(
   opts: ValidateOptions,
 ): InferObject<R, O> {
   const origin = opts.origin ?? getOrigin(value);
-  if (!isDict(value)) throw new KumuError(`${opts.loc}: {…} で書く`, origin);
+  if (!isDict(value)) throw new KumuError(`${opts.loc}: Expected an object {…}`, origin);
   const known: Record<string, SchemaType<any>> = {
     ...(opts.allowTypeKey ? { type: s.string() } : {}),
     ...required,
@@ -182,18 +182,18 @@ export function validateObject<R extends ObjectFields, O extends ObjectFields>(
     const near = bad.map((k) => nearKey(k, knownKeys, opts.synonyms)).filter(Boolean);
     const keyOrigin = origin ? childOrigin(origin, bad[0]!) : undefined;
     throw new KumuError(
-      `${opts.loc}: 知らないキー ${bad.join(", ")}（${near.length ? `近いもの: ${near.join("・")}。` : ""}書けるもの: ${knownKeys.join("・")}${opts.updateHint ? "。新しい版のキーなら kumu を更新する" : ""}）`,
+      `${opts.loc}: Unknown key ${bad.join(", ")} (${near.length ? `Did you mean ${near.join(", ")}? ` : ""}Allowed keys: ${knownKeys.join(", ")}${opts.updateHint ? ". Update kumu if the key requires a newer version" : ""})`,
       keyOrigin,
     );
   }
   const lack = Object.keys(required).filter((k) => !(k in value));
-  if (lack.length) throw new KumuError(`${opts.loc}: ${lack.join(", ")} がない`, origin);
+  if (lack.length) throw new KumuError(`${opts.loc}: Missing required key ${lack.join(", ")}`, origin);
   for (const [k, v] of Object.entries(value)) {
     const schema = known[k]!;
     if (!schema.check(v)) {
       const keyOrigin = origin ? childOrigin(origin, k) : undefined;
       const why = schema.explain?.(v);
-      throw new KumuError(`${opts.loc}.${k}: ${why ?? `${showValue(v)} は書けない（${schema.label}）`}`, keyOrigin);
+      throw new KumuError(`${opts.loc}.${k}: ${why ?? `Invalid value ${showValue(v)} (expected ${schema.label})`}`, keyOrigin);
     }
   }
   return value as InferObject<R, O>;

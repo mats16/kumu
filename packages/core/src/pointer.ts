@@ -7,16 +7,16 @@ const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;
 
 /** RFC 6901 のトークンを元のキー文字列に戻す。不正な ~ 並びは KumuError で止める。 */
 export function unescapePointerToken(token: string): string {
-  if (/~(?![01])/.test(token)) throw new KumuError(`JSON Pointer のエスケープが不正: "${token}"（~ は ~0 か ~1 で書く）`);
+  if (/~(?![01])/.test(token)) throw new KumuError(`Invalid JSON Pointer escape in "${token}". Use ~0 for ~ and ~1 for /.`);
   return token.replace(/~1/g, "/").replace(/~0/g, "~");
 }
 
 /** RFC 6901 JSON Pointer をトークン列へ分解する（"" はルート []）。プロトタイプ汚染キーは拒否する。 */
 export function parsePointer(pointer: string): string[] {
   if (pointer === "") return [];
-  if (!pointer.startsWith("/")) throw new KumuError(`JSON Pointer は空文字か / で始める: "${pointer}"`);
+  if (!pointer.startsWith("/")) throw new KumuError(`JSON Pointer must be empty or start with /: "${pointer}"`);
   const tokens = pointer.slice(1).split("/").map(unescapePointerToken);
-  for (const t of tokens) if (FORBIDDEN_KEYS.has(t)) throw new KumuError(`JSON Pointer に使えないキー: "${t}"`);
+  for (const t of tokens) if (FORBIDDEN_KEYS.has(t)) throw new KumuError(`Invalid JSON Pointer key: "${t}"`);
   return tokens;
 }
 
@@ -57,9 +57,9 @@ export function setAtPointer(root: unknown, pointer: string, value: unknown): un
     const token = tokens[depth]!;
     const last = depth === tokens.length - 1;
     if (Array.isArray(cur)) {
-      if (!ARRAY_INDEX.test(token)) throw new KumuError(`JSON Pointer "${pointer}": 配列の添字が整数でない（"${token}"）`);
+      if (!ARRAY_INDEX.test(token)) throw new KumuError(`JSON Pointer "${pointer}": Expected an integer array index, got "${token}"`);
       const i = Number(token);
-      if (i >= cur.length) throw new KumuError(`JSON Pointer "${pointer}": 配列の範囲外（${i} / 長さ ${cur.length}）`);
+      if (i >= cur.length) throw new KumuError(`JSON Pointer "${pointer}": Array index ${i} out of bounds (length ${cur.length})`);
       const next = cur.slice();
       next[i] = last ? value : update(cur[i], depth + 1);
       return next;
@@ -68,7 +68,7 @@ export function setAtPointer(root: unknown, pointer: string, value: unknown): un
       const obj = cur as Record<string, unknown>;
       return { ...obj, [token]: last ? value : update(obj[token], depth + 1) };
     }
-    throw new KumuError(`JSON Pointer "${pointer}": 該当する場所が見つからない（"${token}"）`);
+    throw new KumuError(`JSON Pointer "${pointer}": No match for "${token}"`);
   };
   return update(root, 0);
 }

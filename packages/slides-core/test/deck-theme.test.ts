@@ -11,7 +11,7 @@ const raw = { colors: { ACCENT: "123ABC" }, font: "Noto Sans JP", cornerRadius: 
 const themeFile = (body: object = raw) => JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...body });
 const opts = { copyright: "", logWarnings: false };
 const files = { "/work/p.json": JSON.stringify(page), "/work/themes/acme.json": themeFile() };
-const warnings = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "build/warning" && d.message.includes("内側のデッキ"));
+const warnings = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "build/warning" && d.message.includes("nested deck"));
 
 for (const input of ["./themes/acme.json", "themes/acme.json", "../work/themes/acme.json", "/work/themes/acme.json"])
   test(`ブラウザーの files だけで ${input} のテーマを解き、stem を名前にする`, async () => {
@@ -35,11 +35,11 @@ test("探索フォルダは cwd 基準で先頭が勝ち、既定 navy も上書
   for (const theme of [undefined, "navy"]) {
     const bad = await compileDeck(deck(theme === undefined ? {} : { theme_name: theme }), { ...opts, files: { "p.json": JSON.stringify(page) }, themeDirs: ["bad.json"] });
     expect(bad.scene).toBeNull();
-    expect(bad.diagnostics[0]!.message).toContain("--theme-dir にはフォルダ");
+    expect(bad.diagnostics[0]!.message).toContain("Pass a directory to --theme-dir");
   }
   const missing = await compileDeck(deck({ theme_name: "unknown" }), { ...opts, files: { "p.json": JSON.stringify(page) }, themeDirs: ["missing", "also-missing"] });
-  expect(missing.diagnostics[0]!.message).toContain("/missing/unknown.json（なし）");
-  expect(missing.diagnostics[0]!.message).toContain("/also-missing/unknown.json（なし）");
+  expect(missing.diagnostics[0]!.message).toContain("/missing/unknown.json (missing)");
+  expect(missing.diagnostics[0]!.message).toContain("/also-missing/unknown.json (missing)");
   expect(missing.diagnostics[0]!.message).toContain("blue, navy, white");
 });
 
@@ -99,14 +99,14 @@ for (const [theme, key] of [[{ apiVersion: "slides/v1" }, "apiVersion"], [{ kind
     const result = await compileDeck("/work/deck.json", { ...opts, files: { ...files, "/work/deck.json": JSON.stringify(deck({ theme })) } });
     expect(result.scene).toBeNull();
     expect(result.diagnostics).toMatchObject([{ file: "/work/deck.json", path: `/theme${key ? `/${key}` : ""}` }]);
-    if (["apiVersion", "kind", "$schema"].includes(key)) expect(result.diagnostics[0]!.message).toContain("インラインのテーマには不要");
+    if (["apiVersion", "kind", "$schema"].includes(key)) expect(result.diagnostics[0]!.message).toContain("from an inline theme");
   });
 
 test("inline は名前指定とファイル名で拒否し、空の直書きは受け入れる。LoadOptions の指定が勝つ", async () => {
   for (const selection of [{ theme_name: "inline" }, { theme_file: "./inline.json" }, { theme_name: "bad name" }, { theme_name: "" }]) {
     const r = await compileDeck(deck(selection), { ...opts, files: { "p.json": JSON.stringify(page), "inline.json": themeFile() } });
     expect(r.scene).toBeNull();
-    expect(r.diagnostics[0]!.message).toContain(Object.values(selection)[0]!.includes("inline") ? "予約名" : "theme");
+    expect(r.diagnostics[0]!.message).toContain(Object.values(selection)[0]!.includes("inline") ? "reserved" : "theme");
   }
   expect((await compileDeck(deck({ theme: {} }), { ...opts, files: { "p.json": JSON.stringify(page) } })).scene?.themeName).toBe("inline");
   expect((await compileDeck(deck({ theme_file: "./missing.json" }), { ...opts, theme: {}, files: { "p.json": JSON.stringify(page) } })).scene?.themeName).toBe("inline");
@@ -128,7 +128,7 @@ for (const outerDeck of [false, true])
     const all = { ...files, "/work/sub/deck.json": JSON.stringify(deck({ theme_name: "navy" }, ["../p.json"])), "/work/deck.json": JSON.stringify(deck({ theme: raw }, ["sub/deck.json"])) };
     const r = await compileDeck(outerDeck ? "/work/deck.json" : ["/work/sub/deck.json"], { ...opts, files: all, themeDirs: ["bad.json"], ...(outerDeck ? {} : { theme: raw }) });
     expect(r.scene).not.toBeNull();
-    expect(warnings(r.diagnostics)[0]!.message).toContain("読めない");
+    expect(warnings(r.diagnostics)[0]!.message).toContain("unreadable");
   });
 
 test("配列入力の入れ子も既定 navy と比較し、同じ直書きには警告しない", async () => {
@@ -149,7 +149,7 @@ test("スキーマは用途別の 3 キーと排他制約を出す", () => {
   expect(schema.$defs.deck.allOf).toHaveLength(3);
   expect(schema.$defs.themeInline.properties.apiVersion).toBeUndefined();
   expect(specBrief()).toContain("Mutually exclusive with theme_name and theme_file");
-  expect(() => checkSlideSpec({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("知らないキー colros");
+  expect(() => checkSlideSpec({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("Unknown key colros");
 });
 
 test("テーマのキーは、値が空や null でも同時指定できず、内側や API の指定も排他になる", async () => {
@@ -163,15 +163,15 @@ test("テーマのキーは、値が空や null でも同時指定できず、�
         ...files, "/work/deck.json": JSON.stringify(nested ? deck({ theme_name: "navy" }, ["sub.json"]) : deck(selection)), "/work/sub.json": JSON.stringify(deck(selection)),
       } });
       expect(result.scene).toBeNull();
-      expect(result.diagnostics[0]!.message).toContain("同時に書けない");
+      expect(result.diagnostics[0]!.message).toContain("choose only one of");
       expect(result.diagnostics[0]!.file).toBe(nested ? "/work/sub.json" : "/work/deck.json");
     }
-    expect(() => checkSlideSpec(deck(selection), SPEC_DECK, "deck")).toThrow("同時に書けない");
+    expect(() => checkSlideSpec(deck(selection), SPEC_DECK, "deck")).toThrow("choose only one of");
   }
   for (const selection of [{ theme: {}, themeName: "navy" }, { theme: {}, themeFile: "acme.json" }, { themeName: "navy", themeFile: "acme.json" }]) {
     const result = await compileDeck(page, { ...opts, ...selection });
     expect(result.scene).toBeNull();
-    expect(result.diagnostics[0]!.message).toContain("同時に渡せない");
+    expect(result.diagnostics[0]!.message).toContain("Choose only one of");
   }
   for (const selection of [{ theme: "navy" }, { theme: "./themes/acme.json" }, { theme_name: "./themes/acme.json" }, { theme_file: {} }, { theme_file: "" }]) {
     expect((await compileDeck(deck(selection), { ...opts, files })).scene).toBeNull();

@@ -7,7 +7,7 @@ export type { CanvasSvgOptions };
 
 export function canvasViewport(canvas: CanvasScene, crop?: string) {
   const selected = crop && [...canvas.nodes, ...canvas.groups].find((n) => n.id === crop);
-  if (crop && !selected) throw new KumuError(`切り出す id「${crop}」がない。nodes・groups の id を --crop に書く`);
+  if (crop && !selected) throw new KumuError(`Unknown crop id "${crop}". Set --crop to an id from nodes or groups`);
   return selected ? { x: selected.rect.x - 12, y: selected.rect.y - 12, w: selected.rect.w + 24, h: selected.rect.h + 24 } : { x: 0, y: 0, w: canvas.width, h: canvas.height };
 }
 

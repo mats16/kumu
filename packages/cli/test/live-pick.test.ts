@@ -50,7 +50,7 @@ test("選択画面は同じデッキの全出現を数え、本文検索では�
 test("live に文書を直接渡すと /docs のチャットを使え、外部 Agent の指示と案の適用は受け付けない", async () => {
   const dir = folder({ "doc.json": doc, "b.md": "# はじめに\n\n本文。" });
   const file = join(dir, "doc.json");
-  await expect(main(["live", file, "--feedback"])).rejects.toThrow("--feedback はスライドと Canvas 用");
+  await expect(main(["live", file, "--feedback"])).rejects.toThrow("--feedback supports slides and canvas");
   const { url, waitLines, stop } = await startLive(dir, file, "--claude");
   try {
     expect(url).toEndWith("/docs");
@@ -78,7 +78,7 @@ test("候補は殻の JSON に逃がして埋め込み、文書のカードも�
 });
 
 test("外部 Agent と Claude の同時指定はファイルを選ぶ前に止まる", async () => {
-  await expect(main(["live", "--feedback", "--claude"])).rejects.toThrow("--claude と --feedback");
+  await expect(main(["live", "--feedback", "--claude"])).rejects.toThrow("--claude or --feedback");
 });
 
 test("ページで選ぶと選んだファイルを返し、よそのオリジンからは選べず、フォルダも開かせない", async () => {
@@ -106,7 +106,7 @@ test("ページで選ぶと選んだファイルを返し、よそのオリジ�
 });
 
 test("ファイルなしの live も使えないオプションは選択前に止まる", async () => {
-  await expect(main(["live", "--out", "/tmp"])).rejects.toThrow("live に --out は使えない");
+  await expect(main(["live", "--out", "/tmp"])).rejects.toThrow("live does not accept --out");
 });
 
 const startLive = (dir: string, ...flags: string[]) => start(["live", ...flags, "--no-open"], { cwd: dir });
@@ -115,6 +115,7 @@ test("live は起動ごとに空きポートを選び、--port で指定した�
   const dir = folder({});
   const first = await startLive(dir);
   try {
+    expect(first.stderr).toContain(`${first.url} (open or create a file)`);
     const second = await startLive(dir);
     try {
       expect(second.origin).not.toBe(first.origin);
@@ -511,13 +512,13 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
 test("live だけが --root-dir で指定した起点を親から作る", async () => {
   const cwd = folder({ "file.json": deck }), root = join(cwd, "new", "work");
   for (const args of [["search", "A"], ["index"]]) {
-    await expect(main([...args, "--root-dir", root])).rejects.toThrow("フォルダではない");
+    await expect(main([...args, "--root-dir", root])).rejects.toThrow("not a directory");
   }
   expect(() => execFileSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), "live", "--no-open", "--port", "0"], {
     cwd, env: { ...process.env, KUMU_ROOT_DIR: root }, stdio: "pipe", timeout: 5000,
-  })).toThrow("フォルダではない");
+  })).toThrow("not a directory");
   expect(existsSync(root)).toBe(false);
-  await expect(main(["live", "--root-dir", join(cwd, "file.json")])).rejects.toThrow("フォルダではない");
+  await expect(main(["live", "--root-dir", join(cwd, "file.json")])).rejects.toThrow("not a directory");
   const { url, stop } = await start(["live", "--no-open", "--port", "0", "--root-dir", "new/work"], { cwd });
   try {
     expect(readdirSync(root)).toEqual([]);
@@ -761,7 +762,7 @@ test("名前の読み取りでスライドの JSON 構文エラーの位置を�
     const events = await liveEvents(server.url);
     await events.next("session");
     writeFileSync(join(dir, "deck.json"), '{\n"apiVersion":"slides/v1",\n}');
-    expect((await events.next("session", (s) => !!s.error)).error).toContain("3 行 1 字目");
+    expect((await events.next("session", (s) => !!s.error)).error).toContain("Line 3, column 1");
     await events.close();
   } finally { await server.stop(); }
 }, 30_000);

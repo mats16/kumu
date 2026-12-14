@@ -35,13 +35,13 @@ The Claude Agent SDK in `kumu live` uses the same tools and file filter. It runs
 
 ```json
 {"rule": "structure/head-period", "layer": "json", "severity": "error", "page": 1,
- "message": "見出しに句点がある「取り込みを 1 本の流れにする。」。句点を消す",
+ "message": "Title contains a period: \"取り込みを 1 本の流れにする。\". Remove the period",
  "where": "02-flow.json.title"}
 ```
 
 - `rule` uses a semantic category prefix (`text/`, `structure/`, `ref/`, `layout/`, `build/`, `google/`) shared across Slides and Docs; the evaluation layer is carried separately in `layer`.
 - `page` counts from 1; `0` is a finding about the whole deck. With `--presentation`, page numbers follow the saved deck, including build warnings for reordered or duplicated pages. A build warning whose source page has no unique match is shown as a whole-deck finding, with its local `sourcePage` preserved.
-- `message` says what is wrong, quotes the text (「…」), and says how to fix it in the JSON. Table text wrapping and line-length messages include the one-based row and column; a merged cell uses its top-left position.
+- `message` says what is wrong, quotes the source text, and says how to fix it in the JSON. Table text wrapping and line-length messages include the one-based row and column; a merged cell uses its top-left position.
 - `where` is the place to fix in the page JSON (`02-flow.json.body[1].items[0]`). For a deck in Google it points at the local element the saved page matched. `path` is the same place as a JSON Pointer (`/body/1/items/0`), and `file` is the page file it came from.
 - `estimate: true` means the finding comes from predicted glyph widths and line heights. Confirm it in the rendered image.
 - The same shape also carries findings that are not lint rules: JSON that cannot be built (`build/spec-error`, returned by `compileDeck` instead of throwing), something that could not be drawn (`layout/render-warning`), and, from the viewer, a font the browser cannot use (`layout/font-missing`) or a line drawn more than 0.5 pt wider than its frame (`layout/width-drift`).
@@ -65,7 +65,7 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 ```
 
 - **Scope:** A `deck.json` entry applies to whole-deck findings (`page: 0`) and every page in that deck (a nested deck's `suppress` applies to its own pages and source diagnostics). A page entry applies to that page; a `spotlight` page inherits its `base` page's `suppress` and may add its own. Multiple spotlights using the same base share the inherited entry's usage, even when the base is absent from the page list. Editing `suppress` does not change page hashes or trigger rebuilds.
-- **Fields:** `rule` (required, must be a known suppressible `warn` rule id), `reason` (required, nonempty string), and `match` (optional nonempty substring matched against the finding's `message` or `where` to narrow the exception).
+- **Fields:** `rule` (required, must be a known suppressible `warn` rule id), `reason` (required, nonempty string), and `match` (optional nonempty substring matched against the finding's `message` or `where` to narrow the exception). Matching quoted source text avoids depending on the wording of English diagnostics.
 - **Hard limits:** Unknown rule ids stop at schema validation with the nearest rule id. `severity: "error"` rules, `build/unused-suppress`, and the browser-only `layout/render-warning`, `layout/font-missing`, and `layout/width-drift` diagnostics cannot be suppressed and stop validation. Browser diagnostics are evaluated after lint and have no suppression policy at runtime.
 - **No silent hiding:** Every suppressed finding is moved from `diagnostics` to `suppressed` with its `reason` and `scope`, and is shown in JSON output, `--brief`, and the HTML viewer's checks panel. Pass `--no-suppress` to ignore all `suppress` entries for a strict check.
 - **Stale entries:** A `suppress` entry that matches no finding produces a `build/unused-suppress` warning (entries for unrun layers, such as `google/*` rules during local-only lint, are not flagged as unused).

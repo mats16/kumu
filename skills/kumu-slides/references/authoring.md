@@ -183,15 +183,13 @@ Following these from the start cuts down on lint round trips. The rules target J
 
 ## Common mistakes
 
-The messages in the first column are what the CLI prints (in Japanese).
-
 | Symptom | Fix |
 |---|---|
-| Stops with `apiVersion がない` | Start every file with `"apiVersion": "slides/v1"` and `kind` |
-| Stops with `知らないキー foo（近いもの: …。書けるもの: …）` | Use the suggested key or one from the list. Each component allows different keys (`row` does not take `h`, etc.) |
-| `backgroundColor: "NAVY" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・…））` | A name that is not a role, or a 6-digit value, was written. Use one of the listed role names |
-| `画像がない: <path>` | `src` is relative to the page JSON's folder. For `asset:`, pass `--assets` |
-| `画像の縦横の比が分からないので h を書く` | Write `w` and `h` for URL images |
+| Missing `apiVersion` | Start every file with `"apiVersion": "slides/v1"` and `kind` |
+| Unknown key with a suggested spelling | Use the suggested key or one from the list. Each component allows different keys (`row` does not take `h`, etc.) |
+| Invalid color role such as `"NAVY"` | A name that is not a role, or a 6-digit value, was written. Use one of the listed role names |
+| Image file not found | `src` is relative to the page JSON's folder. For `asset:`, pass `--assets` |
+| Unknown image aspect ratio | Write `w` and `h` for URL images |
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
 | Body text overflows (`layout/text-overlap`, `layout/text-overflow`) | Cut text or split the page. Do not cram it in by lowering `fontSize` |

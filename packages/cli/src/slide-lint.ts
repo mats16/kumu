@@ -25,11 +25,11 @@ export function lintLines(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] =
   const body = ds.length
     ? format([...ds].sort((x, y) => x.page - y.page || +(x.severity !== "error") - +(y.severity !== "error"))
         .map((d) => [d.page ? `p${d.page}` : whole, d.severity, d.rule, d.where ?? "-", d.message.replace(/\r?\n/g, "\\n")]))
-    : "指摘なし";
+    : "No findings";
   if (!suppressed.length) return body;
   const sup = format([...suppressed].sort((x, y) => x.page - y.page)
-    .map((d) => [d.page ? `p${d.page}` : "deck", "suppressed", d.rule, d.where ?? "-", `理由: ${d.reason.replace(/\r?\n/g, "\\n")}（${d.message.replace(/\r?\n/g, "\\n")}）`]));
-  return `${body}\n\n-- 抑制 ${suppressed.length} 件 --\n${sup}`;
+    .map((d) => [d.page ? `p${d.page}` : "deck", "suppressed", d.rule, d.where ?? "-", `Reason: ${d.reason.replace(/\r?\n/g, "\\n")} (${d.message.replace(/\r?\n/g, "\\n")})`]));
+  return `${body}\n\n-- Suppressed: ${suppressed.length} --\n${sup}`;
 }
 
 export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<void> {
@@ -37,7 +37,7 @@ export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<vo
   const input = readJson(a.pos[1]!, nodeFs());
   if (isRefsFile(input)) {
     const deckOnly = ["--presentation", "--pages", "--external", "--no-suppress"].filter((k) => a.flags.has(k) || a.bools.has(k));
-    if (deckOnly.length) throw new KumuError(`${deckOnly.join("・")} はデッキの lint のオプション。台帳のファイルの lint では使えない（ページも点検するなら deck.json を渡す）`);
+    if (deckOnly.length) throw new KumuError(`Deck-only lint options: ${deckOnly.join(", ")}. Remove them for a ledger or pass deck.json to check pages too.`);
     const ds = lintLedgerFile(readLedger(a.pos[1]!).scope, a.pos[1]!, today());
     out(a.bools.has("--brief") ? lintLines(ds, [], "ledger") : { file: a.pos[1], diagnostics: ds, suppressed: [] });
     if (ds.some((d) => d.severity === "error")) process.exitCode = 1;
@@ -64,7 +64,7 @@ export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<vo
   else out({ file: a.pos[1], slides: sel ? n : l.deck.slides.length, ...(sel ? { pages: sel } : {}), diagnostics: shown, suppressed: shownSuppressed });
   // 黙って 0 で終わると、デッキ全体が直ったと読み違えるため
   const hidden = ds.filter((d) => d.severity === "error" && !shown.includes(d));
-  if (hidden.length) console.error(`ほかのページに error が ${hidden.length} 件（${[...new Set(hidden.map((d) => `p${d.page}`))].join(", ")}）。--pages を外すと出る`);
+  if (hidden.length) console.error(`${hidden.length} error${hidden.length === 1 ? "" : "s"} on other pages (${[...new Set(hidden.map((d) => `p${d.page}`))].join(", ")}). Omit --pages to see them.`);
   if (shown.some((d) => d.severity === "error")) process.exitCode = 1;
   return;
 }

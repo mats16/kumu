@@ -105,7 +105,7 @@ try {
 
 test("wasm の失敗は段の名前と実行環境を付け、元の例外を cause に残す（#3）", async () => {
   const e = await rasterize("<svg", { fonts: [] }).then(() => null, (x: Error) => x);
-  expect(e?.message).toMatch(/^wasm の resvg の読み込み で失敗した（(Bun|Node) .+、\w+-\w+）: /);
+  expect(e?.message).toMatch(/^Wasm failed during resvg loading \((Bun|Node) .+, \w+-\w+\): /);
   expect(e?.cause).toBeDefined();
 });
 
@@ -130,7 +130,7 @@ describe.skipIf(!fonts.length)("raster", () => {
     }
   });
   test("書体が足りなければ止める", async () => {
-    await expect(renderImages(scene, { pages: [1], fonts: fonts.filter((f) => f.weight !== 700) })).rejects.toThrow("書体のファイルがない: Noto Sans JP:700");
+    await expect(renderImages(scene, { pages: [1], fonts: fonts.filter((f) => f.weight !== 700) })).rejects.toThrow("Missing font files: Noto Sans JP:700");
   });
   test("--changed: 変わったページだけを描き、番号がずれたら描き直し、余った画像は kumu が描いたものだけを消す", async () => {
     const out = mkdtempSync(join(tmpdir(), "kumu-changed-"));

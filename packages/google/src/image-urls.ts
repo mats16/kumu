@@ -12,7 +12,7 @@ export async function imagePptx(paths: string[], o: { rasterizeSvg?: RasterizeSv
   p.layout = "LAYOUT_WIDE";
   for (const f of paths) {
     if (/\.svg$/i.test(f)) {
-      if (!o.rasterizeSvg) throw new KumuError(`SVG 画像（${f}）を運ぶには rasterizeSvg を渡す`);
+      if (!o.rasterizeSvg) throw new KumuError(`Provide rasterizeSvg to upload SVG image ${f}`);
       const png = await o.rasterizeSvg(readFileSync(f, "utf8"));
       p.addSlide().addImage({ data: `image/png;base64,${Buffer.from(png).toString("base64")}`, x: 0, y: 0, w: 1, h: 1 });
     } else {
@@ -31,7 +31,7 @@ export type CarryOptions = {
 /** 画像の取り込みや公開の結果を、仮ファイルの削除エラーで上書きしない。 */
 export async function discardImageCarrier(fid: string, client: GoogleClient): Promise<void> {
   try { await del(fid, client); }
-  catch { client.err(`警告: 画像を運んだ仮のファイルを消せなかった。マイドライブ直下の tmp_images（${fid}）を手で消す`); }
+  catch { client.err(`Warning: could not remove temporary image files. Delete tmp_images (${fid}) from the root of My Drive`); }
 }
 
 /** [deck-google-010] 手元の画像（PNG・JPG・GIF・SVG）を Slides API が読める URL にする。API は公開された URL の画像しか読めないので、1 枚に 1 つずつ入れた pptx を

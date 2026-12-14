@@ -129,12 +129,12 @@ export async function buildPlan(pid: string, deck: BuildInput, o: PlanOptions): 
     }
   });
   await checkIcons(deck.slides.filter((s) => !(s in keep)).flatMap((s) => [...(deck.icons?.[s] ?? [])]), o.checkedIcons, client, o.iconsCacheFile);
-  client.clock.lap("差分を出す");
+  client.clock.lap("compute changes");
   return { p, themed, numbered, font: deckFont(q), ids, keep, frozen: new Set([...frozen].filter((s) => s in keep)), body, old, moves,
     rebuilt: deck.slides.flatMap((s, i) => (s in keep ? [] : [i + 1])) };
 }
 
-export const GUARD_SRC = "ページのファイル（deck.json）";
+export const GUARD_SRC = "page file (deck.json)";
 
 export const NOTES_FIELDS = "slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))";
 
@@ -166,6 +166,6 @@ export async function previewBuild(
   }
   const x = await buildPlan(pid, deck, { force, theme, only: force ? null : only, p, client, iconsCacheFile: o.iconsCacheFile, syncDefaultPageNumber: o.syncDefaultPageNumber });
   return { presentationId: pid, ...(deck.description === undefined ? {} : { description: deck.description }),
-    ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
+    ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["page number position"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
     kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck, client, x.p.revisionId), screen };
 }

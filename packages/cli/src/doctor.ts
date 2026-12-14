@@ -120,9 +120,9 @@ async function checkRuntime(opts: DoctorOptions, ver: string): Promise<DoctorChe
       return {
         id: "runtime",
         status: "error",
-        message: `Node.js ${nodeVer} は古すぎる（Node 24 以上が要る）`,
+        message: `Node.js ${nodeVer} is too old. Version 24 or later is required.`,
         detail,
-        fix: "Node.js 24 以上を入れるか、単体バイナリ（install.sh・uv tool install kumu）を使う",
+        fix: "Install Node.js 24 or later or use the standalone binary (install.sh or uv tool install kumu).",
       };
     }
   }
@@ -134,7 +134,7 @@ async function checkRuntime(opts: DoctorOptions, ver: string): Promise<DoctorChe
         return {
           id: "runtime",
           status: "warn",
-          message: `kumu ${ver}（${inst.install.via}、${platform}-${arch}）。新しい版 ${latest} がある`,
+          message: `kumu ${ver} (${inst.install.via}, ${platform}-${arch}). Version ${latest} is available.`,
           detail,
           fix: "kumu update",
         };
@@ -144,16 +144,16 @@ async function checkRuntime(opts: DoctorOptions, ver: string): Promise<DoctorChe
       return {
         id: "runtime",
         status: "warn",
-        message: `kumu ${ver}（${inst.install.via}、${platform}-${arch}）。最新の版を GitHub から確認できなかった`,
+        message: `kumu ${ver} (${inst.install.via}, ${platform}-${arch}). Could not check the latest version on GitHub.`,
         detail,
-        fix: "ネットワークを確かめて kumu doctor --online をやり直す",
+        fix: "Check your connection and retry kumu doctor --online",
       };
     }
   }
   return {
     id: "runtime",
     status: "ok",
-    message: `kumu ${ver}（${inst.install.via}: ${inst.path}、${platform}-${arch}）`,
+    message: `kumu ${ver} (${inst.install.via}: ${inst.path}, ${platform}-${arch})`,
     detail,
   };
 }
@@ -165,22 +165,22 @@ function checkSkills(opts: DoctorOptions, ver: string, home: string, cwd: string
     return {
       id: "skills",
       status: "ok",
-      message: "検出されたエージェント設定フォルダはない（必要なら kumu skills --agent <名前> または --out <フォルダ> で配置する）",
+      message: "No agent configuration directories detected. Install skills with kumu skills --agent <name> or --out <dir> if needed.",
       detail: { targets: [] },
     };
   }
   const problems: string[] = [];
   const scopes = new Set<string>();
   for (const s of states) {
-    const label = `${s.agents.join("/")}（${s.dir}）`;
+    const label = `${s.agents.join("/")} (${s.dir})`;
     if (s.outdated.length) {
       scopes.add(s.scope);
-      const versions = [...new Set(s.outdated.map((o) => o.installedVersion ?? "版不明"))].join("・");
-      problems.push(`${label} のスキルが古い・不一致（${versions} → ${ver}）`);
+      const versions = [...new Set(s.outdated.map((o) => o.installedVersion ?? "unknown version"))].join(", ");
+      problems.push(`${label} has outdated or mismatched skills (${versions} → ${ver})`);
     }
     if (s.missing.length) {
       scopes.add(s.scope);
-      problems.push(`${label} に不足あり（${s.missing.join("・")}）`);
+      problems.push(`${label} is missing skills (${s.missing.join(", ")})`);
     }
   }
   if (problems.length) {
@@ -191,14 +191,14 @@ function checkSkills(opts: DoctorOptions, ver: string, home: string, cwd: string
       status: "warn",
       message: problems.join(" / "),
       detail: { targets: states },
-      fix: protectedPaths.length ? `保護対象（${protectedPaths.join("・")}）を別の場所へ移して保管（リンクはリンク自体）してから ${fix}` : fix,
+      fix: protectedPaths.length ? `Move protected entries (${protectedPaths.join(", ")}) to a backup location first. Move symlinks themselves. Then run ${fix}` : fix,
     };
   }
-  const covered = states.filter((s) => s.installed.length > 0).map((s) => `${s.agents.join("/")}(${s.scope})`).join("・");
+  const covered = states.filter((s) => s.installed.length > 0).map((s) => `${s.agents.join("/")}(${s.scope})`).join(", ");
   return {
     id: "skills",
     status: "ok",
-    message: `スキル配置済み・版一致（${covered}、v${ver}）`,
+    message: `Installed skills match the CLI (${covered}, v${ver})`,
     detail: { targets: states },
   };
 }
@@ -208,18 +208,18 @@ function checkFonts(dir: string): DoctorCheck {
     return {
       id: "fonts",
       status: "warn",
-      message: `書体キャッシュがまだない（${dir}）。初回 render・lint・html 時に Google Fonts から自動取得される`,
+      message: `Font cache does not exist yet (${dir}). The first render, lint or html run downloads fonts from Google Fonts.`,
       detail: { dir, present: [], missing: DEFAULT_FONTS },
-      fix: `オフライン環境なら ${dir} に ${DEFAULT_FONTS.join("・")} を置く`,
+      fix: `For offline use, place ${DEFAULT_FONTS.join(", ")} in ${dir}`,
     };
   }
   if (!statSync(dir).isDirectory()) {
     return {
       id: "fonts",
       status: "error",
-      message: `書体キャッシュのパスがフォルダではない: ${dir}`,
+      message: `Font cache path is not a directory: ${dir}`,
       detail: { dir },
-      fix: `${dir} のファイルを移動して、同じ場所にフォルダを作る`,
+      fix: `Move the file at ${dir} and create a directory there`,
     };
   }
   const entries = readdirSync(dir).filter((f) => f.endsWith(".ttf")).sort();
@@ -236,9 +236,9 @@ function checkFonts(dir: string): DoctorCheck {
     return {
       id: "fonts",
       status: "error",
-      message: `壊れた書体ファイルがある（${dir}）: ${broken.join("・")}`,
+      message: `Invalid font files in ${dir}: ${broken.join(", ")}`,
       detail: { dir, broken, count: entries.length },
-      fix: `壊れたファイル（${broken.map((f) => join(dir, f)).join(" ")}）を消して、render か lint をもう一度動かす`,
+      fix: `Remove the invalid files (${broken.map((f) => join(dir, f)).join(" ")}) and rerun render or lint`,
     };
   }
   const missing = DEFAULT_FONTS.filter((f) => !entries.includes(f));
@@ -246,15 +246,15 @@ function checkFonts(dir: string): DoctorCheck {
     return {
       id: "fonts",
       status: "warn",
-      message: `既定の書体が一部未取得（${dir}、不足: ${missing.join("・")}）。初回描画時に自動取得される`,
+      message: `Default fonts missing from ${dir}: ${missing.join(", ")}. The first render downloads them automatically.`,
       detail: { dir, present: entries, missing },
-      fix: `オフライン環境なら ${dir} に ${missing.join("・")} を置く`,
+      fix: `For offline use, place ${missing.join(", ")} in ${dir}`,
     };
   }
   return {
     id: "fonts",
     status: "ok",
-    message: `書体キャッシュあり（${dir}、既定の 4 ファイル揃い・計 ${entries.length} ファイル）`,
+    message: `Font cache ready (${dir}, all four defaults present, ${entries.length} files total)`,
     detail: { dir, count: entries.length },
   };
 }
@@ -267,7 +267,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
     return {
       id: "google",
       status: "ok",
-      message: `GOOGLE_OAUTH_ACCESS_TOKEN が設定されている${quotaEnv ? `（quota project: ${quotaEnv}）` : ""}`,
+      message: `GOOGLE_OAUTH_ACCESS_TOKEN is set${quotaEnv ? ` (quota project: ${quotaEnv})` : ""}`,
       detail: { source: "env", hasToken: true, ...(quotaEnv ? { quotaProject: quotaEnv } : {}) },
     };
   }
@@ -275,7 +275,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
     return {
       id: "google",
       status: "warn",
-      message: `Google 認証情報がない（${credsPath}）。手元の lint・render・html には不要`,
+      message: `No Google credentials found (${credsPath}). Local lint, render and html work without them.`,
       detail: { source: "adc", path: credsPath, exists: false },
       fix: LOGIN,
     };
@@ -284,7 +284,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
     return {
       id: "google",
       status: "error",
-      message: `Google 認証情報のパスがファイルではない: ${credsPath}`,
+      message: `Google credentials path is not a file: ${credsPath}`,
       detail: { source: "adc", path: credsPath },
       fix: LOGIN,
     };
@@ -297,7 +297,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
     return {
       id: "google",
       status: "error",
-      message: `Google 認証情報の JSON が壊れている: ${credsPath}`,
+      message: `Invalid Google credentials JSON: ${credsPath}`,
       detail: { source: "adc", path: credsPath },
       fix: LOGIN,
     };
@@ -306,7 +306,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
     return {
       id: "google",
       status: "error",
-      message: `Google 認証情報の type が ${String(creds.type ?? "なし")}（authorized_user のみ対応。サービスアカウントは GOOGLE_OAUTH_ACCESS_TOKEN を使う）`,
+      message: `Google credential type: ${String(creds.type ?? "missing")}. Only authorized_user is supported. For service accounts use GOOGLE_OAUTH_ACCESS_TOKEN.`,
       detail: { source: "adc", path: credsPath, type: creds.type ?? null },
       fix: LOGIN,
     };
@@ -316,7 +316,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
     return {
       id: "google",
       status: "error",
-      message: `Google 認証情報に必要な欄が欠けている（${missingFields.join("・")}）: ${credsPath}`,
+      message: `Missing Google credential fields (${missingFields.join(", ")}): ${credsPath}`,
       detail: { source: "adc", path: credsPath, missingFields },
       fix: LOGIN,
     };
@@ -329,7 +329,7 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
       return {
         id: "google",
         status: "error",
-        message: `Google のトークン更新に失敗した（認証の期限切れ・失効・回線エラー）`,
+        message: `Google token refresh failed. Check for expired or revoked credentials and network errors.`,
         detail: { source: "adc", path: credsPath, ...(quota ? { quotaProject: quota } : {}), reason: e instanceof Error ? e.message.split("\n")[0] : String(e) },
         fix: LOGIN,
       };
@@ -338,14 +338,14 @@ async function checkGoogle(opts: DoctorOptions, env: NodeJS.ProcessEnv, home: st
   return {
     id: "google",
     status: "ok",
-    message: `Google ADC あり（${credsPath}${quota ? `、quota project: ${quota}` : "、quota project 未設定"}${opts.online ? "、トークン更新確認済み" : ""}）`,
+    message: `Google ADC found (${credsPath}${quota ? `, quota project: ${quota}` : ", no quota project"}${opts.online ? ", token refresh verified" : ""})`,
     detail: { source: "adc", path: credsPath, ...(quota ? { quotaProject: quota } : {}), verified: !!opts.online },
   };
 }
 
 async function checkComposer(opts: DoctorOptions, value: string | undefined, ver: string): Promise<DoctorCheck> {
   if (value === undefined) {
-    return { id: "composer", status: "ok", message: "既定の default を使用", detail: { name: "default", builtin: true } };
+    return { id: "composer", status: "ok", message: "Using the default composer", detail: { name: "default", builtin: true } };
   }
   try {
     const builtin = composerModulePath(value) === null;
@@ -364,9 +364,9 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
         return {
           id: "composer",
           status: "warn",
-          message: `composer「${name}」の隣接する @mats16/kumu（${dep.installed}）と実行中の kumu（${ver}）の版が違う`,
+          message: `Composer "${name}" uses @mats16/kumu ${dep.installed} but the CLI is ${ver}`,
           detail: { ...detail, composerKumuVersion: dep.installed, cliVersion: ver, packageJson: dep.packageJson },
-          fix: `composer 側の @mats16/kumu を ${ver} に揃えるか、kumu update で本体を合わせる`,
+          fix: `Set the composer's @mats16/kumu version to ${ver} or run kumu update to align the CLI`,
         };
       }
       if (!dep.installed && dep.declared) {
@@ -375,9 +375,9 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
           return {
             id: "composer",
             status: "warn",
-            message: `composer「${name}」の package.json の @mats16/kumu（${dep.declared}）と実行中の kumu（${ver}）の版系列が違う`,
+            message: `Composer "${name}" specifies a different @mats16/kumu release series (${dep.declared}) in package.json from the CLI (${ver})`,
             detail: { ...detail, composerKumuDeclared: dep.declared, cliVersion: ver, packageJson: dep.packageJson },
-            fix: `package.json の @mats16/kumu の版と実行中の kumu（${ver}）を揃える`,
+            fix: `Align @mats16/kumu in package.json with the CLI version (${ver})`,
           };
         }
       }
@@ -385,7 +385,7 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
     return {
       id: "composer",
       status: "ok",
-      message: resolved ? `composer「${name}」読み込み OK（${builtin ? "組み込み" : resolve(value)}）` : `composer のパス確認済み（${resolve(value)}）。モジュールは未実行（実行して検証するには --execute-composer）`,
+      message: resolved ? `Loaded composer "${name}" (${builtin ? "built-in" : resolve(value)})` : `Verified composer path (${resolve(value)}). Use --execute-composer to load and validate the module.`,
       detail,
     };
   } catch (e) {
@@ -394,14 +394,14 @@ async function checkComposer(opts: DoctorOptions, value: string | undefined, ver
       status: "error",
       message: e instanceof Error ? e.message : String(e),
       detail: { input: value },
-      fix: "--composer か KUMU_COMPOSER の指定・中身を直す",
+      fix: "Check --composer or KUMU_COMPOSER and the module contents",
     };
   }
 }
 
 function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefaultIndex = -1): DoctorCheck {
   if (!themeDirs.length && !docsThemeFiles.length) {
-    return { id: "themes", status: "ok", message: "組み込みのテーマだけ使用", detail: { slidesThemeDirs: [], docsThemeFiles: [] } };
+    return { id: "themes", status: "ok", message: "Using built-in themes only", detail: { slidesThemeDirs: [], docsThemeFiles: [] } };
   }
   const errors: string[] = [];
   const fs = nodeFs();
@@ -414,7 +414,7 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
     try {
       if (index === optionalDefaultIndex && !existsSync(abs)) continue;
       if (!existsSync(abs) || !statSync(abs).isDirectory()) {
-        errors.push(`--theme-dir ${dir}: フォルダがないか読めない（${abs}）`);
+        errors.push(`--theme-dir ${dir}: Missing or unreadable directory (${abs})`);
         continue;
       }
       const canonical = realpathSync(abs);
@@ -430,14 +430,14 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
         }
       }
     } catch (e) {
-      errors.push(`${abs}: テーマフォルダを読めない（${e instanceof Error ? e.message : String(e)}）`);
+      errors.push(`${abs}: Cannot read theme directory (${e instanceof Error ? e.message : String(e)})`);
     }
   }
   for (const file of docsThemeFiles) {
     const abs = resolve(file);
     try {
       if (!existsSync(abs) || !statSync(abs).isFile()) {
-        errors.push(`KUMU_DOCS_THEME_FILE ${file}: ファイルがないか読めない（${abs}）`);
+        errors.push(`KUMU_DOCS_THEME_FILE ${file}: Missing or unreadable file (${abs})`);
         continue;
       }
       readDocTheme(abs, fs);
@@ -451,13 +451,13 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
       status: "error",
       message: errors.join(" / "),
       detail: { slidesThemeDirs: themeDirs, docsThemeFiles, errors },
-      fix: "テーマのパス・読み取り権限・JSON の中身を直す",
+      fix: "Check theme paths, read permissions and JSON syntax",
     };
   }
   return {
     id: "themes",
     status: "ok",
-    message: `テーマ設定 OK（スライド探索フォルダ ${scanned.size} 件・${slideCount} テーマ、文書テーマ ${docsThemeFiles.length} 件）`,
+    message: `Theme settings valid (slide directories: ${scanned.size}, slide themes: ${slideCount}, document themes: ${docsThemeFiles.length})`,
     detail: { slidesThemeDirs: themeDirs, docsThemeFiles, slideCount },
   };
 }
@@ -468,9 +468,9 @@ function checkMermaid(which: (cmd: string) => string | null): DoctorCheck {
     return {
       id: "mermaid",
       status: "warn",
-      message: "npx が PATH に見つからない（kumu-docs で Mermaid 図を描画するときだけ要る）",
+      message: "npx missing from PATH. Only Mermaid diagrams in kumu-docs require it.",
       detail: { npx: null },
-      fix: "Mermaid 図を使うなら Node.js を入れる",
+      fix: "Install Node.js to render Mermaid diagrams",
     };
   }
   const node = which("node");
@@ -482,7 +482,7 @@ function checkMermaid(which: (cmd: string) => string | null): DoctorCheck {
   return {
     id: "mermaid",
     status: "ok",
-    message: `npx あり（${npx}${nodeVer ? `、Node ${nodeVer}` : ""}）`,
+    message: `Found npx (${npx}${nodeVer ? `, Node ${nodeVer}` : ""})`,
     detail: { npx, ...(nodeVer ? { node: nodeVer } : {}) },
   };
 }
@@ -491,19 +491,19 @@ function checkPoppler(which: (cmd: string) => string | null): DoctorCheck {
   const pdftoppm = which("pdftoppm");
   const pdffonts = which("pdffonts");
   if (!pdftoppm || !pdffonts) {
-    const missing = [!pdftoppm && "pdftoppm", !pdffonts && "pdffonts"].filter(Boolean).join("・");
+    const missing = [!pdftoppm && "pdftoppm", !pdffonts && "pdffonts"].filter(Boolean).join(", ");
     return {
       id: "poppler",
       status: "warn",
-      message: `${missing} が PATH に見つからない（kumu check の PDF ページ画像化・書体確認に要る）`,
+      message: `${missing} missing from PATH. kumu check needs Poppler for PDF page images and font checks.`,
       detail: { pdftoppm, pdffonts },
-      fix: "poppler を入れる（macOS: brew install poppler、Debian/Ubuntu: apt install poppler-utils）",
+      fix: "Install Poppler (macOS: brew install poppler, Debian/Ubuntu: apt install poppler-utils)",
     };
   }
   return {
     id: "poppler",
     status: "ok",
-    message: `poppler あり（${pdftoppm}）`,
+    message: `Found Poppler (${pdftoppm})`,
     detail: { pdftoppm, pdffonts },
   };
 }
@@ -520,15 +520,15 @@ function checkBrowser(platform: NodeJS.Platform, which: (cmd: string) => string 
     return {
       id: "browser",
       status: "warn",
-      message: "Chrome / Chromium が見つからない（kumu compare --browser を使わなければ不要）",
+      message: "Chrome or Chromium missing. Only kumu compare --browser requires it.",
       detail: { browser: null, explicit: false },
-      fix: "compare --browser を使うなら Chrome を入れ、その実行ファイルのパスを渡す",
+      fix: "Install Chrome and pass its executable path to compare --browser",
     };
   }
   return {
     id: "browser",
     status: "ok",
-    message: `Chrome あり（${found}）`,
+    message: `Found Chrome (${found})`,
     detail: { browser: found, explicit: false },
   };
 }
@@ -556,14 +556,14 @@ export async function runDoctor(opts: DoctorOptions): Promise<DoctorReport> {
   const themeDirs = strings("--theme-dir"), docsThemeFiles = strings("--theme-file");
   const composerValue = strings("--composer").at(-1);
   settings.values["--composer"]!.value ??= ["default"];
-  const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${Array.isArray(value.source) ? value.source.join("+") : value.source}`).join("・");
+  const sources = Object.entries(settings.values).map(([flag, value]) => `${flag}=${Array.isArray(value.source) ? value.source.join("+") : value.source}`).join(", ");
 
   const checks: DoctorCheck[] = [
     {
       id: "config", status: configErrors.length ? "error" : "ok",
-      message: `${settings.config.path}（${settings.config.exists ? "設定あり" : "ファイルなし"}）。${configErrors.map((e) => e.message).join("・") || sources}`,
+      message: `${settings.config.path} (${settings.config.exists ? "configured" : "file missing"}). ${configErrors.map((e) => e.message).join(", ") || sources}`,
       detail: { path: settings.config.path, settings: settings.values },
-      ...(configErrors.length ? { fix: "表示された設定のキー・値・JSON の構文を直す" } : {}),
+      ...(configErrors.length ? { fix: "Fix the reported configuration keys, values or JSON syntax" } : {}),
     },
     await checkRuntime(opts, ver),
     checkSkills(opts, ver, home, cwd, which),

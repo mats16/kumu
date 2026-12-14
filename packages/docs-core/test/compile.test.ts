@@ -69,7 +69,7 @@ test("欠落した本文画像と表紙ロゴも、存在を調べた全候補�
   for (const cover of [false, true]) {
     const attempted = new Set<string>();
     const fs = trackingFs(memoryFs({ "/draft/doc.json": manifest({ body: ["one.md"], ...(cover ? { cover: { lines: ["題"], logo: "missing.png" } } : {}) }), "/draft/one.md": cover ? "本文" : "![図](missing.png)" }), attempted);
-    expect(() => compileDocument("/draft/doc.json", { fs, assetsDirs: ["/assets"] })).toThrow("assets にない");
+    expect(() => compileDocument("/draft/doc.json", { fs, assetsDirs: ["/assets"] })).toThrow("Asset not found");
     expect(attempted).toContain("/draft/missing.png");
     expect(attempted).toContain("/assets/missing.png");
   }

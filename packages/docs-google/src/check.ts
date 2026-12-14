@@ -21,14 +21,14 @@ export function mdText(p: J): string {
   }).join("");
 }
 
-/** レビューに渡すテキスト。見出しは #、表は 1 行を「 | 」でつなぎ、画像は［画像］、リンクは [文字](URL)。 */
+/** レビューに渡すテキスト。見出しは #、表は 1 行を「 | 」でつなぎ、画像は [image]、リンクは [文字](URL)。 */
 export function textOf(doc: J): string {
   const out: string[] = [];
   for (const e of doc.body.content) {
     if (e.paragraph) {
       const p = e.paragraph, t = mdText(p);
       const head = ({ TITLE: "# ", SUBTITLE: "", HEADING_1: "## ", HEADING_2: "### ", HEADING_3: "#### " } as Record<string, string>)[p.paragraphStyle.namedStyleType ?? ""] ?? (p.bullet ? "- " : "");
-      if (p.elements.some((x: J) => x.inlineObjectElement)) out.push("［画像］");
+      if (p.elements.some((x: J) => x.inlineObjectElement)) out.push("[image]");
       if (strip(t)) out.push(head + strip(t));
     } else if (e.table) {
       for (const row of e.table.tableRows) out.push(row.tableCells.map((c: J) => c.content.filter((x: J) => x.paragraph).map((x: J) => strip(mdText(x.paragraph))).join(" ")).join(" | "));
@@ -42,7 +42,7 @@ export function textOf(doc: J): string {
 const plain = (rs: Run[]): Run[] => rs.map(([t]) => [t, {}]);
 const literal = (s: string): string => render([[s, {}]]);
 const g = (x: number) => String(Number(x.toPrecision(6))); // 有効 6 桁
-const styleLine = (name: string, fontName: string | undefined, size: number, bold: boolean, c: string) => `STYLE ${name} ${fontName ?? "None"} ${g(size)}pt${bold ? " 太字" : ""} ${c}`;
+const styleLine = (name: string, fontName: string | undefined, size: number, bold: boolean, c: string) => `STYLE ${name} ${fontName ?? "None"} ${g(size)}pt${bold ? " bold" : ""} ${c}`;
 const mmr = (v: number) => roundHalfEven((v * 25.4) / 72);
 /** 幅は pt の整数で比べる（mm の 0.5 の丸めが両側で割れる） */
 export const ptr = (v: number) => roundHalfEven(mm(v).magnitude);
@@ -51,7 +51,7 @@ const hexc = (c: J | undefined) => ["red", "green", "blue"].map((k) => roundHalf
 /** 組む前の Doc を、比べる形（1 行 1 要素）にする。 */
 export function canonDoc(d: DocumentIR): string[] {
   const t = d.theme;
-  const out = [`PAGE ${roundHalfEven(t.page[0])}x${roundHalfEven(t.page[1])} 余白 ${roundHalfEven(t.marginTb)}/${roundHalfEven(t.marginLr)}`];
+  const out = [`PAGE ${roundHalfEven(t.page[0])}x${roundHalfEven(t.page[1])} margins ${roundHalfEven(t.marginTb)}/${roundHalfEven(t.marginLr)}`];
   for (const [n, [size, bold, c]] of Object.entries(t.styles)) out.push(styleLine(n, t.font, size, bold, c));
   for (const b of d.blocks) {
     if ("runs" in b) {
@@ -66,7 +66,7 @@ export function canonDoc(d: DocumentIR): string[] {
     else if (b.kind === "table") {
       const { rows, caption: cap, widths } = b;
       if (cap) out.push(`CAPTION ${literal(cap)}`);
-      out.push(`TABLE ${rows.length}x${rows[0]!.length} ` + (widths ? widths.map(ptr).join("/") : "均等"));
+      out.push(`TABLE ${rows.length}x${rows[0]!.length} ` + (widths ? widths.map(ptr).join("/") : "equal"));
       rows.forEach((row, r) => out.push("ROW " + row.map((c) => render(r === 0 ? plain(c) : c)).join(" | "))); // 見出しの行の太字は表が付ける
     } else if (b.kind === "pageBreak") out.push("BREAK");
     else if (b.kind === "cover") {
@@ -105,7 +105,7 @@ export function runsOf(p: J, t: Theme, flat = false): Run[] {
 export function canonJson(doc: J, t: Theme): string[] {
   const st = doc.documentStyle, objs = doc.inlineObjects ?? {}, lists = doc.lists ?? {};
   const m = (k: string) => st[k]?.magnitude ?? 72;
-  const out = [`PAGE ${mmr(st.pageSize.width.magnitude)}x${mmr(st.pageSize.height.magnitude)} 余白 ${mmr(m("marginTop"))}/${mmr(m("marginLeft"))}`];
+  const out = [`PAGE ${mmr(st.pageSize.width.magnitude)}x${mmr(st.pageSize.height.magnitude)} margins ${mmr(m("marginTop"))}/${mmr(m("marginLeft"))}`];
   const ns: Record<string, J> = Object.fromEntries(doc.namedStyles.styles.map((x: J) => [x.namedStyleType, x.textStyle ?? {}]));
   for (const n of Object.keys(t.styles) as StyleName[]) {
     const ts = ns[n] ?? {};
@@ -115,7 +115,7 @@ export function canonJson(doc: J, t: Theme): string[] {
     if (e.table) {
       const tb = e.table, cps: J[] = tb.tableStyle?.tableColumnProperties ?? [];
       const fixed = cps.length && cps.every((c) => c.widthType === "FIXED_WIDTH");
-      out.push(`TABLE ${tb.rows}x${tb.columns} ` + (fixed ? cps.map((c) => roundHalfEven(c.width.magnitude)).join("/") : "均等"));
+      out.push(`TABLE ${tb.rows}x${tb.columns} ` + (fixed ? cps.map((c) => roundHalfEven(c.width.magnitude)).join("/") : "equal"));
       tb.tableRows.forEach((row: J, r: number) => out.push("ROW " + row.tableCells.map((c: J) => strip(c.content.filter((x: J) => x.paragraph).map((x: J) => render(runsOf(x.paragraph, t, r === 0))).join(" "))).join(" | ")));
       continue;
     }
@@ -173,18 +173,18 @@ export function skeleton(doc: J, t: Theme): [string, string][] {
   const heads = doc.body.content.map((e: J) => e.paragraph).filter((p: J | undefined) => p && (p.paragraphStyle.namedStyleType ?? "").startsWith("HEADING_") && visibleText(runsOf(p, t, true)))
     .map((p: J) => p.paragraphStyle.namedStyleType as string);
   const top = heads.length ? heads.sort()[0] : "HEADING_1";
-  const secs: [string, Map<string, number>][] = [["（表紙）", new Map()]];
+  const secs: [string, Map<string, number>][] = [["(cover)", new Map()]];
   const add = (k: string) => secs.at(-1)![1].set(k, (secs.at(-1)![1].get(k) ?? 0) + 1);
   for (const e of doc.body.content) {
-    if (e.table) add(`表 ${e.table.rows}×${e.table.columns}`);
+    if (e.table) add(`Table ${e.table.rows}×${e.table.columns}`);
     else if (e.paragraph) {
       const p = e.paragraph, text = visibleText(runsOf(p, t, true));
       if (p.paragraphStyle.namedStyleType === top && text) secs.push([text, new Map()]);
-      else if (p.bullet) add(`箇条書き ${(p.bullet.nestingLevel ?? 0) + 1} 段目`);
-      if (p.elements.some((x: J) => x.inlineObjectElement)) add("図");
+      else if (p.bullet) add(`List level ${(p.bullet.nestingLevel ?? 0) + 1}`);
+      if (p.elements.some((x: J) => x.inlineObjectElement)) add("Figure");
     }
   }
-  return secs.map(([n, c]) => [n, [...c].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k} ${v}`).join("、") || "なし"]);
+  return secs.map(([n, c]) => [n, [...c].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}: ${v}`).join(", ") || "none"]);
 }
 
 type SkeletonDifference = { section: string; accepted: boolean; message: string };
@@ -196,8 +196,8 @@ export function compareSkeleton(a: [string, string][], b: [string, string][], ap
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[i], y = b[i];
     if (x && y && x[1] === y[1]) continue;
-    const section = y?.[0] ?? "（なし）";
-    out.push({ section, accepted: approved.has(section), message: `節 ${i}: 元「${x ? cut(x[0], 24) : "（なし）"}」${x ? x[1] : ""} ／ 組んだ文書「${y ? cut(y[0], 24) : "（なし）"}」${y ? y[1] : ""}` });
+    const section = y?.[0] ?? "(missing)";
+    out.push({ section, accepted: approved.has(section), message: `Section ${i}: original ${x ? `"${cut(x[0], 24)}" ${x[1]}` : "(missing)"} / built ${y ? `"${cut(y[0], 24)}" ${y[1]}` : "(missing)"}` });
   }
   return out;
 }

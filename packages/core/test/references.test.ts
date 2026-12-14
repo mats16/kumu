@@ -11,20 +11,20 @@ test("台帳の型・未知キー・ID・実在日付・根拠の出典・quotes
   const facts = { F1: { claim: "3 倍", category: "number", basis: { refs: ["S1"], quotes: { S1: "3x" } } }, F2: { claim: "6 倍", category: "computed", basis: { refs: ["S1"], note: "F1 の 2 倍" }, verifiedAt: "2024-03-01" } };
   expect(validateReferences(ledger(refs, facts)).facts!.F2!.basis!.note).toBe("F1 の 2 倍");
   expect(validDate("2025-02-29")).toBe(false);
-  expect(() => validateReferences(ledger({ S1: { title: "a", checkedAt: "2025-02-29" } }))).toThrow("日付");
+  expect(() => validateReferences(ledger({ S1: { title: "a", checkedAt: "2025-02-29" } }))).toThrow("YYYY-MM-DD date");
   expect(() => validateReferences(ledger({ S1: { title: "a", titel: "b" } }))).toThrow("titel");
   expect(() => validateReferences(ledger({ "bad id": { title: "a" } }))).toThrow("ID");
-  expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["missing"] } } }))).toThrow("sources に ID「missing」がない");
+  expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["missing"] } } }))).toThrow('Unknown ID "missing" in sources');
   expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: [] } } }))).toThrow("refs");
-  expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["S1"], quotes: { S2: "x" } } } }))).toThrow("quotes の「S2」は basis.refs にない");
+  expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["S1"], quotes: { S2: "x" } } } }))).toThrow('quotes: "S2" is missing from basis.refs');
   expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["S1"], quotes: { S1: "" } } } }))).toThrow("quotes");
-  expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["S1"], sources: ["S1"] } } }))).toThrow("facts.F1.basis: 知らないキー sources");
-  expect(() => validateReferences({ ...ledger(refs), facts: null })).toThrow("定義マップ");
+  expect(() => validateReferences(ledger(refs, { F1: { ...facts.F1, basis: { refs: ["S1"], sources: ["S1"] } } }))).toThrow("facts.F1.basis: Unknown key sources");
+  expect(() => validateReferences({ ...ledger(refs), facts: null })).toThrow("map of definitions");
   expect(() => validateReferences(ledger({ S1: { title: "資料", location: "https:example.com" } }))).toThrow("URL");
   expect(() => validateReferences(ledger({}, { H: { claim: "見立て", category: "hypothesis" } }))).not.toThrow();
   // 古い名前は、新しい名前を示して止める
-  expect(() => validateReferences({ apiVersion: "refs/v1", kind: "refs", references: refs })).toThrow("近いもの: sources");
-  expect(() => validateReferences(ledger(refs, { F1: { claim: "3 倍", category: "number", status: "verified" } }))).toThrow("近いもの: verifiedAt");
+  expect(() => validateReferences({ apiVersion: "refs/v1", kind: "refs", references: refs })).toThrow("Did you mean sources?");
+  expect(() => validateReferences(ledger(refs, { F1: { claim: "3 倍", category: "number", status: "verified" } }))).toThrow("Did you mean verifiedAt?");
   expect(() => validateReferences({ apiVersion: "references/v1", kind: "references", sources: refs })).toThrow("refs/v1");
 });
 test("数字は NFKC・桁区切り・末尾のゼロを正規化し、近似値を混同しない", () => {
@@ -40,7 +40,7 @@ test("ページの依存事実だけを点検し、6 規則を分離する。見
   const m = meta(), ds = lintReferences(m, "5倍", { external: true, links: ["https://example.com/a#p2"] });
   expect(ds.map((d) => d.rule)).toEqual(["nonpublic-source", "unbacked-number", "weak-source", "unverified-fact", "sourceless-fact", "stale-source"]);
   expect(ds.find((d) => d.rule === "unverified-fact")!.message).not.toContain("H");
-  expect(ds[0]!.message).toContain("S1（public が未指定）へのリンク");
+  expect(ds[0]!.message).toContain("Link to S1 (public unset)");
   // 社内向け、またはページにその出典へのリンクがなければ出さない
   expect(lintReferences(m, "", { links: ["https://example.com/a"] }).some((d) => d.rule === "nonpublic-source")).toBe(false);
   expect(lintReferences(m, "", { external: true, links: ["https://example.com/b"] }).some((d) => d.rule === "nonpublic-source")).toBe(false);
@@ -50,9 +50,9 @@ test("紐付けのないページは、数字があれば ref/no-facts で候補
   expect(lintReferences(m, "提供中")).toEqual([]);
   const [d] = lintReferences(m, "6倍と9倍");
   expect(d!.rule).toBe("no-facts");
-  expect(d!.message).toContain("「6倍」の候補: F2「6倍」（記事）");
-  expect(d!.message).toContain("「9倍」（台帳にない）");
-  expect(d!.message).toContain("対象・条件がこの文と同じなら");
+  expect(d!.message).toContain('Candidates for "6倍": F2 "6倍" (記事)');
+  expect(d!.message).toContain('"9倍" (missing from ledger)');
+  expect(d!.message).toContain("claim matches the subject and conditions");
   // 照合に関わる規則は、紐付けがなければ出さない（どの事実に頼るか分からない）
   expect(lintReferences(m, "6倍").map((x) => x.rule)).toEqual(["no-facts"]);
 });
@@ -61,7 +61,7 @@ test("紐付けた事実にない数字は、ほかの事実の候補を数字�
   m.scope.facts = { ...m.scope.facts, A: { claim: "売上が 6倍", category: "number" }, B: { claim: "利用者が 6倍", category: "number" }, C: { claim: "費用が 6倍", category: "number" } };
   m.factIds = ["F1"];
   const d = lintReferences(m, "6倍").find((x) => x.rule === "unbacked-number")!;
-  expect(d.message).toContain("「6倍」の候補: F2「6倍」（記事）・A「売上が 6倍」（出典なし）・B「利用者が 6倍」（出典なし） ほか 1 件");
+  expect(d.message).toContain('Candidates for "6倍": F2 "6倍" (記事), A "売上が 6倍" (no sources), B "利用者が 6倍" (no sources) and 1 more');
   expect(d.message).not.toContain("F1「");
 });
 test("verifiedAt が出典の checkedAt より古ければ、照合し直していないとみなす", () => {
@@ -69,8 +69,8 @@ test("verifiedAt が出典の checkedAt より古ければ、照合し直して�
   expect(lintReferences(m, "6倍").some((d) => d.rule === "unverified-fact")).toBe(false);
   m.scope.sources.S1!.checkedAt = "2026-10-06";
   const d = lintReferences(m, "6倍").find((x) => x.rule === "unverified-fact")!;
-  expect(d.message).toContain("F2（S1 を読み直した後に照合していない）");
-  expect(lintLedger(m.scope).find((x) => x.id === "F2" && x.rule === "unverified-fact")!.message).toContain("S1 を読み直した後に照合していない");
+  expect(d.message).toContain("F2 (not verified since rechecking S1)");
+  expect(lintLedger(m.scope).find((x) => x.id === "F2" && x.rule === "unverified-fact")!.message).toContain("not verified since rechecking S1");
 });
 test("公式の出典が 1 件あれば弱くなく、分類省略を弱いとみなさない", () => {
   const m = meta(); m.factIds = ["F1"]; m.scope.facts!.F1!.basis = { refs: ["S1", "S2"] };
@@ -135,20 +135,20 @@ test("照合の Markdown は事実・quotes・出典・書いたページを並�
   const input = [unit("p1", "a.json", ["F2"], p1), unit("p2", "s.json・spotlight", ["F3"], { type: "spotlight", base: "b.json", text: "4倍", authorNotes: ["仮置き"] }, { title: "4倍", factIds: ["F3"] })];
   const all = refsDump(input, { file: "deck.json", ledgers, today: "2026-12-10" });
   // 計算の事実は元の事実をたどらない。p1 が書いたのは F2 だけなので、F1 はどのページにも載らない
-  expect(all).toContain('- F1 "3倍" — category: number・verifiedAt: なし・basis: S1・ページ: なし・lint: ref/weak-source・ref/unverified-fact・ref/stale-source（S1）');
-  expect(all).toContain('- F2 "6倍" — category: computed・verifiedAt: 2026-10-05・basis: S1・basis.note: "F1 の 2 倍"・ページ: p1\n  - S1 の原文: "six times"');
+  expect(all).toContain('- F1 "3倍" — category: number, verifiedAt: none, basis: S1, pages: none, lint: ref/weak-source, ref/unverified-fact, ref/stale-source (S1)');
+  expect(all).toContain('- F2 "6倍" — category: computed, verifiedAt: 2026-10-05, basis: S1, basis.note: "F1 の 2 倍", pages: p1\n  - Quote from S1: "six times"');
   // どのページも使わない事実も、絞らなければ出す
-  expect(all).toContain('- H "予測" — category: hypothesis・verifiedAt: 2026-10-05・basis: なし・ページ: なし');
-  expect(all).toContain("- S1 記事 <https://example.com/a> — category: article・checkedAt: 2026-10-01・updatedAt: 2026-10-02・facts: F1・F2・ページ: p1・lint: ref/stale-source");
+  expect(all).toContain('- H "予測" — category: hypothesis, verifiedAt: 2026-10-05, basis: none, pages: none');
+  expect(all).toContain("- S1 記事 <https://example.com/a> — category: article, checkedAt: 2026-10-01, updatedAt: 2026-10-02, facts: F1, F2, pages: p1, lint: ref/stale-source");
   // 中に ``` があっても囲みが閉じないよう、囲みを長くする
-  expect(all).toContain(`### p1（a.json）\n\n\`\`\`\`json\n${JSON.stringify(p1, null, 2)}\n\`\`\`\``);
-  expect(all).toContain("### p2（s.json・spotlight）");
+  expect(all).toContain(`### p1 (a.json)\n\n\`\`\`\`json\n${JSON.stringify(p1, null, 2)}\n\`\`\`\``);
+  expect(all).toContain("### p2 (s.json・spotlight)");
   expect(all).toContain('"authorNotes": [\n    "仮置き"');
   expect(all).toContain("覆う前の元のページ（b.json。factIds と citation はこちら）");
   // URL でない場所はエスケープして、スキームのあるアプリのリンクは autolink で出す
   const where = refsDump([], { file: "deck.json", ledgers: [{ scope: { sources: { M: { title: "定例", location: "dahlia://meetings/mtg_01" }, O: { title: "口頭", location: "ユーザー_12/10 の会話", note: "予算の話" } } } }] });
   expect(where).toContain("- M 定例 <dahlia://meetings/mtg_01> — ");
-  expect(where).toContain("- O 口頭 — location: ユーザー\\_12/10 の会話・facts: なし・ページ: なし・note: \"予算の話\"");
+  expect(where).toContain("- O 口頭 — location: ユーザー\\_12/10 の会話, facts: none, pages: none, note: \"予算の話\"");
   const two = refsDump([input[1]!], { file: "deck.json", ledgers, filtered: true });
   expect(two).toContain("- F3 ");
   expect(two).not.toContain("- F1 ");
@@ -159,8 +159,8 @@ test("照合の Markdown は事実・quotes・出典・書いたページを並�
   expect(refsDump([], { file: "deck.json", ledgers: [{ scope: { sources: { constructor: { title: "資料" } } } }] })).toContain("- constructor 資料");
   // 台帳だけなら、ページの欄を出さない
   const only = refsDump(null, { file: "refs.json", ledgers });
-  expect(only).not.toContain("ページ");
-  expect(only).toContain('- F2 "6倍" — category: computed・verifiedAt: 2026-10-05・basis: S1・basis.note: "F1 の 2 倍"\n  - S1 の原文: "six times"');
+  expect(only).not.toContain("pages");
+  expect(only).toContain('- F2 "6倍" — category: computed, verifiedAt: 2026-10-05, basis: S1, basis.note: "F1 の 2 倍"\n  - Quote from S1: "six times"');
 });
 
 test("照合の Markdown を描画しても主張・出典名・ファイル名の記号を失わず、空白を含む URL を開ける", () => {
@@ -193,15 +193,15 @@ test("台帳をまとめる: 同じ ID で同じ中身は 1 つ、違えば場�
   expect(warnings).toEqual([]);
   // 同じ ID・同じ文字の report.pdf でも、別のフォルダーなら別の文書
   const c = { file: "c/refs.json", scope: { sources: { S2: { title: "PDF", location: "report.pdf" } }, facts: { F3: { claim: "5倍", category: "number" as const, basis: { refs: ["S2"] } } } } };
-  expect(() => refsMerge([b, c], locate)).toThrow(/sources の ID「S2」が b\/refs.json と c\/refs.json で別の定義.*違うキー: location.*使う事実: F3.*接頭辞/);
+  expect(() => refsMerge([b, c], locate)).toThrow(/Conflicting definitions for source ID "S2" in b\/refs.json and c\/refs.json.*different keys: location.*Facts using this ID in c\/refs.json: F3.*Prefix/);
   // 古い部分ファイルを正本と一緒に渡すと、照合の日付の違いで止まり、正本を示す
   const merged = { file: "refs.json", scope: { sources: refs.sources, facts: { ...refs.facts, F1: { ...refs.facts!.F1!, verifiedAt: "2026-12-10" } } } };
-  expect(() => refsMerge([merged, a], (l) => ({ location: l, key: `text:${l}` }))).toThrow(/facts の ID「F1」.*違うキー: verifiedAt.*正本/);
+  expect(() => refsMerge([merged, a], (l) => ({ location: l, key: `text:${l}` }))).toThrow(/fact ID "F1".*different keys: verifiedAt.*keep that copy/);
 });
 test("台帳をまとめる: 同じ文書の別 ID と、辿れない相対パスを警告する", () => {
   const a = { file: "a/refs.json", scope: { sources: { S1: { title: "公式", location: "https://example.com" }, N: { title: "メモ", location: "notes/x.txt" } } } };
   const b = { file: "b/refs.json", scope: { sources: { P1: { title: "公式（再掲）", location: "https://example.com" } } } };
   const { warnings } = refsMerge([a, b], locate);
-  expect(warnings.some((w) => w.includes("同じ文書の出典が別々の ID") && w.includes("S1（a/refs.json）・P1（b/refs.json）"))).toBe(true);
-  expect(warnings.some((w) => w.includes("location「notes/x.txt」") && w.includes("文字のまま残した"))).toBe(true);
+  expect(warnings.some((w) => w.includes("Multiple source IDs for the same document") && w.includes("S1 (a/refs.json), P1 (b/refs.json)"))).toBe(true);
+  expect(warnings.some((w) => w.includes('location "notes/x.txt"') && w.includes("unchanged"))).toBe(true);
 });

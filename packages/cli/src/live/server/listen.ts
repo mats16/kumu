@@ -22,7 +22,7 @@ export type LocalServer = {
 /** port 0 なら空いたポートを使う。アプリを use するまでは 503 で答える。 */
 export function listen(requestedPort = "0"): Promise<LocalServer> {
   const port = Number(requestedPort);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port は 0〜65535 の整数にする");
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port must be an integer from 0 to 65535");
   uiSettings();
   let brandRevision = 0;
   let root: Hono | undefined;

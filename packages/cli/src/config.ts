@@ -40,7 +40,7 @@ function configTarget(file: string): string {
   try { return realpathSync.native(file); }
   catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    throw configError(file, "", "設定ファイルのリンク先がない。リンク先に JSON ファイル（例: {}）を作成するか、リンクを修正する");
+    throw configError(file, "", "The config symlink target is missing. Create a JSON file there (e.g. {}) or repair the link.");
   }
 }
 
@@ -55,28 +55,28 @@ function readConfigFile(path: string): Config {
   catch (e) {
     if (e instanceof KumuError) result.errors.push(e);
     else if ((e as NodeJS.ErrnoException).code === "ENOENT") result.exists = false;
-    else result.errors.push(configError(path, "", `設定ファイルを読めない（${(e as Error).message}）。読み取り権限とファイルを確認する`));
+    else result.errors.push(configError(path, "", `Cannot read config (${(e as Error).message}). Check the file and read permissions.`));
     return result;
   }
   result.text = text;
   let raw: unknown;
   try { raw = parseJson(text); }
-  catch (e) { result.errors.push(configError(path, "", `${(e as Error).message}。JSON の構文を直す`)); return result; }
-  if (!dict(raw)) { result.errors.push(configError(path, "", 'オブジェクトで書く（例: {"copyright": "© Example"}）')); return result; }
+  catch (e) { result.errors.push(configError(path, "", `${(e as Error).message}. Fix the JSON syntax.`)); return result; }
+  if (!dict(raw)) { result.errors.push(configError(path, "", 'Expected an object, e.g. {"copyright": "© Example"}')); return result; }
   result.raw = raw;
   const keys = Object.entries(ENV).filter(([flag]) => !ADDITIVE.has(flag)).map(([, name]) => keyOf(name));
   const checkKeys = (obj: Record<string, unknown>, allowed: string[], section = "") => {
     for (const key of Object.keys(obj)) if (!allowed.includes(key)) {
       const near = nearKey(key, allowed) ?? allowed.find((k) => key === `KUMU_${section ? section.toUpperCase() + "_" : ""}${k.toUpperCase()}`);
       const pointer = childOrigin({ file: path, pointer: section ? "/" + section : "" }, key).pointer;
-      result.errors.push(configError(path, pointer, `知らない設定: ${key}。${near ? `${near} に書き直す` : `使えるキー: ${allowed.join("・")}`}。使わないキーは消す`));
+      result.errors.push(configError(path, pointer, `Unknown setting: ${key}. ${near ? `Use ${near}` : `Allowed keys: ${allowed.join(", ")}`}. Remove unused keys.`));
     }
   };
   checkKeys(raw, [...new Set(keys.map((k) => k.split(".")[0]!)), "ui"]);
   if (dict(raw.docs)) checkKeys(raw.docs, keys.filter((k) => k.startsWith("docs.")).map((k) => k.slice(5)), "docs");
-  else if (Object.hasOwn(raw, "docs")) result.errors.push(configError(path, "/docs", 'オブジェクトで書く（例: "docs": {"lang": "ja"}）。使わないならキーを消す'));
+  else if (Object.hasOwn(raw, "docs")) result.errors.push(configError(path, "/docs", 'Expected an object, e.g. "docs": {"lang": "ja"}. Remove the key if unused.'));
   if (dict(raw.ui)) checkKeys(raw.ui, ["language", "model", "reasoning_effort"], "ui");
-  else if (Object.hasOwn(raw, "ui")) result.errors.push(configError(path, "/ui", 'オブジェクトで書く（例: "ui": {"language": "en"}）'));
+  else if (Object.hasOwn(raw, "ui")) result.errors.push(configError(path, "/ui", 'Expected an object, e.g. "ui": {"language": "en"}'));
   return result;
 }
 
@@ -103,8 +103,8 @@ export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Ob
         ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.trim().length > 0)
         : typeof v === "string" && v.trim().length > 0;
       if (!valid) {
-        const example = MANY.has(flag) ? `"${parts.at(-1)}": ["./themes"]` : `"${parts.at(-1)}": "値"`;
-        errors.push(configError(config.path, `/${parts.join("/")}`, `${MANY.has(flag) ? "空でない文字列の配列" : "空でない文字列"}で書く（例: ${example}）。使わないならキーを消す`));
+        const example = MANY.has(flag) ? `"${parts.at(-1)}": ["./themes"]` : `"${parts.at(-1)}": "value"`;
+        errors.push(configError(config.path, `/${parts.join("/")}`, `Expected ${MANY.has(flag) ? "an array of nonempty strings" : "a nonempty string"}, e.g. ${example}. Remove the key if unused.`));
       } else fromConfig = (Array.isArray(v) ? v : [v as string]).map((s: string) => {
         const path = PATHS.has(flag) && !(flag === "--logo" && /^https?:\/\//.test(s))
           || flag === "--composer" && !Object.hasOwn(BUILTIN_COMPOSERS, s) && /[\\/]|\.(m?js|cjs|m?ts)$/.test(s);
@@ -145,12 +145,12 @@ export function uiErrors(config: Config): KumuError[] {
   if (!dict(ui)) return [];
   const errors = [];
   if (ui.language !== undefined && ui.language !== "ja" && ui.language !== "en")
-    errors.push(configError(config.path, "/ui/language", '言語は "ja" か "en" を指定する'));
+    errors.push(configError(config.path, "/ui/language", 'Set language to "ja" or "en"'));
   if (ui.model !== undefined && (typeof ui.model !== "string" || !ui.model.trim()))
-    errors.push(configError(config.path, "/ui/model", "モデルの ID を空でない文字列で指定する"));
+    errors.push(configError(config.path, "/ui/model", "Specify a nonempty model ID"));
   const efforts: EffortLevel[] = ["low", "medium", "high", "xhigh", "max"];
   if (ui.reasoning_effort !== undefined && !efforts.some((level) => level === ui.reasoning_effort))
-    errors.push(configError(config.path, "/ui/reasoning_effort", `思考量は ${efforts.join("・")} から選ぶ。自動ならキーを消す`));
+    errors.push(configError(config.path, "/ui/reasoning_effort", `Choose a reasoning effort from ${efforts.join(", ")}. Remove the key for automatic selection.`));
   return errors;
 }
 
@@ -169,7 +169,7 @@ export async function saveLiveSettings(change: UiSettings & { company?: string; 
     try { mkdirSync(lock); break; }
     catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      if (attempt === 50) throw new KumuError(`設定ファイルは使用中です。再試行し、ほかの live が終了しても続く場合は ${lock} を確認してください`);
+      if (attempt === 50) throw new KumuError(`Config is busy. Try again. If this persists after other live sessions exit, check ${lock}`);
       await delay(10);
     }
   }

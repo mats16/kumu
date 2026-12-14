@@ -77,12 +77,12 @@ Before handing off a change, `bun test` and `bunx tsc --noEmit -p .` must pass. 
 - Decks and documents built by a released kumu carry two things: the page hashes at the end of slide IDs (`indexPageRequests` uses `canonJson` of the page's requests after normalizing IDs, images and links; `fixtures/slides/parity.json` pins them) and the appProperties keys (`kumu_slide_revision`, `kumu_doc_body`, `kumu_doc_fonts`, `kumu_slide_composer`). Changing the hash (including changing a released built-in composer's defaults) rebuilds every page of those decks once (comments lose their anchors); renaming a key makes the next build of those decks skip the on-screen edit check. Before version 1.0.0, old keys are not read (no migration code). Do it only on purpose and say so in the release notes.
 - Expected values live in `fixtures/` (above). If a change alters them, rewrite them with `KUMU_WRITE_FIXTURES=1 bun test`, then run `bun test` again, and explain why in the PR.
 - Count and index characters by code point with `codePoints()` from `@kumu/core/py`; Slides API indexes stay UTF-16. Round with `roundHalfEven` (half-even on the binary value).
-- User-facing errors are `KumuError` (`@kumu/core/errors`) with Japanese messages; pass the `SourceOrigin` of the JSON that caused it when known.
+- User-facing errors are `KumuError` (`@kumu/core/errors`) with English messages; pass the `SourceOrigin` of the JSON that caused it when known.
 - No module-global mutable state: theme (`ThemeContext`), glyph widths (`TextMetrics`), files (`VirtualFS`), spec settings (`SpecEnv`) and Google access (`GoogleClient`) are passed in. New settings are passed the same way.
 - Copyright notice and company name come in as arguments. The library never reads `desk.toml` or host-specific settings. As an exception for the tool execution environment, Node-only `@kumu/core/home` reads `KUMU_HOME` on each call for default cache/state paths; explicit API paths take precedence.
 - Regenerate `render/src/viewer.gen.ts`, `cli/src/live/web.gen.ts` and `cli/src/variants/web.gen.ts` together with `bun tools/gen_web.ts`. Do not edit them directly.
 - To add a new element or setting to the JSON, follow [docs/new-element.md](docs/new-element.md).
-- Write CLI help and documentation in English, except for `README.ja.md`. The live UI supports English and Japanese. Keep code comments, test names and CLI diagnostics in Japanese. Comments state only the why the code cannot show.
+- Write all CLI-generated output in English, including help, errors, warnings, lint findings and agent instructions, regardless of locale or UI settings. Preserve source content, user feedback and paths verbatim. The Live UI supports English and Japanese. Write documentation in English except for `README.ja.md`. Keep code comments and test names in Japanese. Comments state only the why the code cannot show.
 - A shortcut with a known limit gets `// shortcut: <limit>. <when to fix>`.
 
 ## Git

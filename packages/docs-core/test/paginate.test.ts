@@ -82,7 +82,7 @@ test("画像のヘッダを読み、ローカル画像は doc.json 基準で解�
 });
 
 test("GIF は本文と表紙、ローカルと URL のどちらでも画像として残る", async () => {
-  expect(() => imageSize(new TextEncoder().encode('<svg viewBox="0 0 640 480"></svg>'))).toThrow("PNG・JPEG・WebP・GIF");
+  expect(() => imageSize(new TextEncoder().encode('<svg viewBox="0 0 640 480"></svg>'))).toThrow("PNG, JPEG, WebP or GIF");
   const gif = new Uint8Array(Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
   expect(imageSize(gif)).toEqual({ w: 1, h: 1 });
   const old = gif.slice(); old[4] = 55;

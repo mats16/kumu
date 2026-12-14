@@ -91,12 +91,12 @@ test("文書の live は欠落画像の追加・削除・再配置から復帰�
     const events = await liveEvents(url);
     const waitFor = (status: number, content: string) => events.next("session", (s) => (status === 200 ? !s.error && JSON.stringify(s.input).includes(content) : s.error.includes(content)));
     expect((await firstSession(url)).kind).toBe("docs");
-    await waitFor(500, "assets にない");
+    await waitFor(500, "Asset not found");
     const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
     writeFileSync(image, gif);
     await waitFor(200, "data:image/gif;base64,");
     rmSync(image);
-    await waitFor(500, "assets にない");
+    await waitFor(500, "Asset not found");
     writeFileSync(image, gif);
     await waitFor(200, "更新前の本文。");
     writeFileSync(body, "更新後の本文。\n");

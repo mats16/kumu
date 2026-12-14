@@ -17,24 +17,24 @@ import { parseArgs, one, type Args } from "./args.ts";
 export type SlideArgs = Args & { composer?: string | Composer };
 
 function checkSlideFlags(a: Args, cmd: string) {
-  if (cmd === "compare" && a.flags.has("--google") && a.flags.has("--size")) throw new KumuError("--google と --size は一緒に書けない。保存画像の幅・高さで比べるので、必要な大きさの画像があるフォルダを --google に渡す（--size は --presentation と使う）");
+  if (cmd === "compare" && a.flags.has("--google") && a.flags.has("--size")) throw new KumuError("Cannot combine --google and --size. Pass a directory of images at the desired dimensions to --google. Use --size with --presentation.");
   if (cmd === "variants") {
     const hasOut = a.flags.has("--out"), hasApply = a.flags.has("--apply"), hasVar = a.flags.has("--variant");
-    if (hasOut && one(a, "--out") === "") throw new KumuError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
-    if (hasOut && hasApply) throw new KumuError("variants には --out（比較 HTML の生成）と --apply（選択案の反映）のどちらか 1 つを渡す");
-    if (!hasOut && !hasApply) throw new KumuError("variants は比較 HTML を書き出す --out <フォルダ> か、案を反映する --apply <manifest.json> --variant <ID> のどちらか 1 つを渡す");
-    if (hasApply && !hasVar) throw new KumuError("--apply には反映する案を --variant <ID> で渡す（元に戻すなら --variant original）");
-    if (hasApply && (a.flags.has("--target") || a.flags.has("--candidates"))) throw new KumuError("--apply と --target・--candidates は一緒に書けない（生成済みの manifest.json と --variant <ID> だけを渡す）");
-    if (hasOut && hasVar) throw new KumuError("--variant は --apply と一緒に使う（比較 HTML の生成では書かない）");
+    if (hasOut && one(a, "--out") === "") throw new KumuError("--out cannot be empty. Specify --out <dir>");
+    if (hasOut && hasApply) throw new KumuError("Choose either --out to generate comparison HTML or --apply to apply a variant");
+    if (!hasOut && !hasApply) throw new KumuError("For variants, use --out <dir> to generate comparison HTML or --apply <manifest.json> --variant <ID> to apply a variant");
+    if (hasApply && !hasVar) throw new KumuError("Specify --variant <ID> with --apply. Use --variant original to restore the original.");
+    if (hasApply && (a.flags.has("--target") || a.flags.has("--candidates"))) throw new KumuError("Omit --target and --candidates with --apply. Pass the generated manifest.json and --variant <ID>.");
+    if (hasOut && hasVar) throw new KumuError("Use --variant only with --apply. Omit it when generating comparison HTML.");
   }
 }
 
 const OUT_EXAMPLE: Record<string, string> = {
-  render: "例: --out render。前に描いたときから変わったページだけを描くなら --out render --changed。画像を MCP・SDK のツールで返すなら --out を外して --base64",
-  thumbnails: "例: --out google。画像を MCP・SDK のツールで返すなら --out を外して --base64",
-  html: "例: --out view。そのフォルダに index.html を 1 つ書く",
-  compare: "例: --out compare。Google の画像と、並べた画像を書く",
-  inspect: "例: --out src。ページの文や画像も書くので、共有しないフォルダにする",
+  render: "e.g. --out render or --out render --changed for changed pages only. For MCP or SDK image responses use --base64 instead of --out",
+  thumbnails: "e.g. --out google. For MCP or SDK image responses use --base64 instead of --out",
+  html: "e.g. --out view to write view/index.html",
+  compare: "e.g. --out compare to save Google images and side-by-side comparisons",
+  inspect: "e.g. --out src. Use a private directory because it includes page text and images",
 };
 
 /** 書き出すコマンドの出力先。既定の名前で cwd に書くと、別のデッキの画像や利用者の index.html を上書きするので、必ず渡させる。
@@ -43,10 +43,10 @@ function checkOut(a: Args, cmd: string): void {
   const example = OUT_EXAMPLE[cmd];
   if (!example) return;
   const dir = a.flags.has("--out"), b64 = a.bools.has("--base64");
-  if (dir && one(a, "--out") === "") throw new KumuError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
-  if (dir && b64) throw new KumuError(`${cmd} には --out と --base64 のどちらか 1 つを渡す（--out は画像をフォルダに書いてパスを返す。--base64 はファイルを書かず、画像を base64 の JSON で返す）`);
-  if (!dir && !b64) throw new KumuError(`${cmd} は書き出すフォルダを --out <フォルダ> で渡す（${example}）`);
-  if (b64 && a.bools.has("--changed")) throw new KumuError("--changed は --base64 と一緒に書けない（前に描いた画像と印を残すフォルダがない）。--changed --out <フォルダ> にするか、--changed を外す");
+  if (dir && one(a, "--out") === "") throw new KumuError("--out cannot be empty. Specify --out <dir>");
+  if (dir && b64) throw new KumuError(`For ${cmd} choose either --out to save images and return paths or --base64 to return JSON with encoded images without writing files`);
+  if (!dir && !b64) throw new KumuError(`Specify the output directory for ${cmd} with --out <dir> (${example})`);
+  if (b64 && a.bools.has("--changed")) throw new KumuError("--changed requires a directory for previous images and tracking data. Replace --base64 with --out <dir> or omit --changed.");
 }
 export const outDir = (a: Args) => resolve(one(a, "--out")!); // エージェントがそのまま Read に渡せるように、返すパスを絶対にする
 
@@ -54,12 +54,12 @@ export const pages = (a: Args): number[] | undefined => {
   const v = one(a, "--pages");
   if (v === undefined) return undefined;
   const ns = v.split(",").map((s) => Number(s.trim()));
-  if (ns.some((n) => !Number.isInteger(n) || n < 1)) throw new KumuError(`--pages は 1 から始まる番号をカンマで並べる（3,5）: ${v}`);
+  if (ns.some((n) => !Number.isInteger(n) || n < 1)) throw new KumuError(`--pages requires comma-separated page numbers starting at 1 (e.g. 3,5). Received: ${v}`);
   return ns;
 };
 export const size = (a: Args): Size => {
   const s = one(a, "--size") ?? "medium";
-  if (!(s in SIZES)) throw new KumuError(`--size は large・medium・small のどれか: ${s}`);
+  if (!(s in SIZES)) throw new KumuError(`Choose --size large, medium or small. Received: ${s}`);
   return s as Size;
 };
 
@@ -92,7 +92,7 @@ export async function slideArgs(argv: string[]): Promise<SlideArgs> {
   const a: SlideArgs = parseArgs(argv);
   const cmd = a.pos[0]!;
   // shortcut: 文書の CLI が --theme-file のままのため専用案内を出している. kumu-docs を --theme-dir にそろえたときに外す
-  if (a.flags.has("--theme-file") && Object.hasOwn(COMMANDS, cmd) && COMMANDS[cmd]!.includes("--theme-dir")) throw new KumuError("スライドは --theme-dir にフォルダを渡す。1 ファイルだけなら deck.json の theme_file にパスを書く（--theme-file は文書 kumu-docs のオプション）");
+  if (a.flags.has("--theme-file") && Object.hasOwn(COMMANDS, cmd) && COMMANDS[cmd]!.includes("--theme-dir")) throw new KumuError("Pass a directory to --theme-dir for slides. For one theme file set theme_file in deck.json. --theme-file is a kumu-docs option.");
   checkCommand(a);
   checkSlideFlags(a, cmd);
   checkOut(a, cmd);
@@ -100,8 +100,8 @@ export async function slideArgs(argv: string[]): Promise<SlideArgs> {
   for (const dir of a.flags.get("--theme-dir") ?? []) {
     let directory: boolean;
     try { directory = statSync(resolve(dir)).isDirectory(); }
-    catch { throw new KumuError(`--theme-dir ${dir}: フォルダがないか読めない。存在する探索フォルダを渡す`); }
-    if (!directory) throw new KumuError(`--theme-dir ${dir}: フォルダでなくファイル。探索フォルダを渡すか、deck.json の theme_file にファイルのパスを書く`);
+    catch { throw new KumuError(`--theme-dir ${dir}: Missing or unreadable directory. Pass an existing search directory.`); }
+    if (!directory) throw new KumuError(`--theme-dir ${dir}: Expected a directory, received a file. Pass a search directory or set theme_file in deck.json.`);
   }
   applySettings(a, resolveSettings(a, COMMANDS[cmd]!));
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。doctor は診断項目として報告する。

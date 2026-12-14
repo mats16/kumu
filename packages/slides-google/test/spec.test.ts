@@ -178,7 +178,7 @@ describe("インライン強調", () => {
       expect(() => specMd(text, undefined, "page.body[0].text")).toThrow(KumuError);
       expect(() => specMd(text, undefined, "page.body[0].text")).toThrow("page.body[0].text");
     }
-    expect(() => specMd("<mark><b>x</b></mark>")).toThrow("<b> は使えない");
+    expect(() => specMd("<mark><b>x</b></mark>")).toThrow("Unsupported markup <b>");
   });
 
   test("記法を読まない欄は強調を拒み、コードとノートはそのまま保つ", () => {
@@ -315,9 +315,9 @@ test("JSON は 2.0 も整数として読み、読めないときは行と字の�
   const o = parseJson('{"a": [1, 2.0, 1e2, -0], "b": {"c": 3.0}}') as any;
   expect([o.a, o.b.c, Object.is(o.a[3], 0)]).toEqual([[1, 2, 100, 0], 3, true]);
   const err = (t: string) => { try { parseJson(t); } catch (e) { if (e instanceof JsonError) return e.message; throw e; } return null; };
-  expect(err('{\n "a": 1\n "b": 2\n}')).toBe("3 行 2 字目: 要素の間に , がない");
-  expect(err('[1, 2,]')).toBe("1 行 7 字目: 最後の要素の後ろに , がある");
-  expect(err('{"a": 1,}')).toBe("1 行 9 字目: 最後の要素の後ろに , がある");
-  expect(err('{"a": NaN}')).toBe("1 行 7 字目: 値がない");
-  expect(err("\ufeff{}")).toBe("1 行 1 字目: 先頭に BOM がある（BOM なしの UTF-8 で保存する）");
+  expect(err('{\n "a": 1\n "b": 2\n}')).toBe("Line 3, column 2: Missing comma between items");
+  expect(err('[1, 2,]')).toBe("Line 1, column 7: Trailing comma after the last item");
+  expect(err('{"a": 1,}')).toBe("Line 1, column 9: Trailing comma after the last item");
+  expect(err('{"a": NaN}')).toBe("Line 1, column 7: Missing value");
+  expect(err("\ufeff{}")).toBe("Line 1, column 1: Unexpected BOM. Save as UTF-8 without a BOM.");
 });

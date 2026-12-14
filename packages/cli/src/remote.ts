@@ -11,8 +11,8 @@ const manual = (id: string) => `"remote": {"google": {"fileId": "${id}"}}`;
 
 /** 読んだ JSON の remote。形が合わなければ、組む前に直し方を付けて止める（ほかのキーは読み込みのときに確かめる）。 */
 export function remoteOf(file: string, data: unknown): Remote | undefined {
-  if (!isDict(data)) throw new KumuError(`${file}: JSON のオブジェクトで書く`, { file, pointer: "" });
-  if (Object.hasOwn(data, "publish")) throw new KumuError(`${file}: 知らないキー publish。書き出し先は remote.google.fileId に書く`, { file, pointer: "/publish" });
+  if (!isDict(data)) throw new KumuError(`${file}: Expected a JSON object`, { file, pointer: "" });
+  if (Object.hasOwn(data, "publish")) throw new KumuError(`${file}: Unknown key publish. Set the destination in remote.google.fileId`, { file, pointer: "/publish" });
   const v = data.remote;
   if (v === undefined) return undefined;
   if (!remoteType.check(v)) throw new KumuError(`${file}.remote: ${remoteType.explain!(v)}`, { file, pointer: "/remote" });
@@ -22,19 +22,19 @@ export function remoteOf(file: string, data: unknown): Remote | undefined {
 /** plan・apply が参照する Google のファイルの ID。kind は「デッキ」か「文書」。 */
 export function requireRemoteFileId(file: string, data: unknown, kind: string, create: string): string {
   const id = remoteOf(file, data)?.google?.fileId;
-  if (id === undefined) throw new KumuError(`${file} に remote.google.fileId がない。${kind}を ${create} で作る（作った${kind}の ID を書き込む）か、組む${kind}の ID を ${manual("<ID>")} と書く`);
+  if (id === undefined) throw new KumuError(`${file} is missing remote.google.fileId. Create a ${kind} with ${create} to save its ID automatically, or set the existing ${kind} ID using ${manual("<ID>")}`);
   return id;
 }
 
 /** 旧形（ID・URL を位置引数で渡す）で呼んだときの止め方。 */
 export function oldTarget(arg: string, file: string, cmd: string): KumuError {
-  return new KumuError(`${cmd} は Google の ID・URL を引数で受けない。${file} に ${manual(fileId(arg))} と書いて、ID・URL の位置引数だけを外す。オプションはそのままにして、原稿のパスを指定する`);
+  return new KumuError(`${cmd} does not accept a Google ID or URL as an argument. Set ${manual(fileId(arg))} in ${file}, remove the ID or URL argument and keep the source path and options.`);
 }
 
 /** new の前に、すでに書き出し先があれば止める（2 つ目のファイルを作って、ID を差し替えないように）。 */
 export function refuseNew(file: string, data: unknown, applyCommand: string): void {
   const id = remoteOf(file, data)?.google?.fileId;
-  if (id !== undefined) throw new KumuError(`${file} にはもう remote.google.fileId（${id}）がある。そのファイルを組み直すなら ${applyCommand}。別に作るなら remote.google を消してから new する`);
+  if (id !== undefined) throw new KumuError(`${file} already has remote.google.fileId (${id}). Run ${applyCommand} to rebuild that file. Remove remote.google before running new to create another file.`);
 }
 
 /** new が作ったファイルの ID を remote.google.fileId に書き戻す。作っているあいだの編集を消さないよう、書く直前に読み直す。
@@ -43,24 +43,24 @@ export function writeRemoteFileId(file: string, id: string, preview?: { fs: Virt
   try {
     preview?.checkSource();
     const target = realpathSync.native(file);
-    if (preview && target !== preview.fs.realpath(file)) throw new KumuError("公開した原稿のリンク先が変わった");
+    if (preview && target !== preview.fs.realpath(file)) throw new KumuError("The published source symlink target changed");
     const source = preview?.fs.readBytes(file);
     const raw = source ? Buffer.from(source).toString("utf8") : readFileSync(target, "utf8");
     const doc = JSON.parse(raw);
     const remote = remoteOf(file, doc), saved = remote?.google?.fileId;
     if (saved !== undefined) {
-      process.stderr.write(`警告: ${file} に追加された remote.google.fileId（${saved}）を保った。作ったファイル（${id}）を管理するには、別の原稿の remote.google.fileId に ${id} を設定する\n`);
+      process.stderr.write(`Warning: Preserved remote.google.fileId (${saved}) added to ${file}. To manage the new file (${id}), set remote.google.fileId to ${id} in another source.\n`);
       return false;
     }
     const updated = formatJsonLike({ ...doc, remote: { ...remote, google: { fileId: id } } }, raw);
     // 全ページの検査や一時ファイルの作成中にも、原稿やリンク先が変わりうる。
     writeFileAtomic(target, updated, () => {
       if (source && (realpathSync.native(file) !== target || !readFileSync(target).equals(source)))
-        throw new KumuError("公開した原稿が差し替えられた");
+        throw new KumuError("The published source was replaced");
     });
     return true;
   } catch (e) {
-    process.stderr.write(`警告: ${file} に remote を書き込めなかった（${e instanceof Error ? e.message : String(e)}）。作ったファイルはそのまま。書き出し先が未設定なら remote.google.fileId に ${id} を設定する\n`);
+    process.stderr.write(`Warning: Could not write remote to ${file} (${e instanceof Error ? e.message : String(e)}). The new file still exists. If no destination is set, set remote.google.fileId to ${id}\n`);
     return false;
   }
 }

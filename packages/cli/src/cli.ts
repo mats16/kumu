@@ -38,7 +38,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     for (const key of keys) {
       if (allowed.includes(key)) continue;
       const near = nearKey(key, allowed);
-      throw new KumuError(`live に ${key} は使えない。${near ? `${near} のことなら、そう書く` : "使えるものは kumu live --help"}`);
+      throw new KumuError(`live does not accept ${key}. ${near ? `Did you mean ${near}?` : "See kumu live --help"}`);
     }
     const dir = resolveRootDir(live), catalog = createCatalog();
     const flags = [...live.bools, ...[...live.flags].flatMap(([key, values]) =>
@@ -57,7 +57,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
       else await main(["live", file, ...flags], client, preview);
     });
   }
-  if (live?.flags.has("--root-dir")) throw new KumuError("--root-dir はファイルを指定しない kumu live のオプション。原稿を直接開く場合は外す");
+  if (live?.flags.has("--root-dir")) throw new KumuError("--root-dir is for kumu live without a file. Omit it when opening a file directly.");
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);
   if (!a) {
     const input = argv.find((x) => /\.json$/i.test(x) && existsSync(resolve(x)));
@@ -79,9 +79,9 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した JSON の種類で振り分けて止め方を出す
   else if (cmd === "check") input = a.pos[2];
   if (input && ["new", "plan", "apply"].includes(cmd ?? "")) input = resolve(input);
-  if (input?.endsWith(".md")) throw new KumuError(`${input}: 旧 doc.md は使えない。apiVersion: docs/v1 の doc.json と body の Markdown に分ける`);
+  if (input?.endsWith(".md")) throw new KumuError(`${input}: Legacy doc.md is unsupported. Split it into a docs/v1 doc.json manifest and Markdown files listed in body.`);
   if (["themes", "export", "check"].includes(cmd ?? "") || (input && existsSync(input) && isDoc(input))) {
-    if (cmd === "variants") throw new KumuError(`variants はスライド（slides/v1）のコマンド。文書（docs/v1）のプレビューは kumu live ${input} を使う`);
+    if (cmd === "variants") throw new KumuError(`variants requires slides/v1. Preview this docs/v1 document with kumu live ${input}`);
     process.exitCode = await docsMain(argv, client, start); return;
   }
   await slidesMain(argv, client, start);

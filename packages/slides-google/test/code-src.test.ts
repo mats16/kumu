@@ -71,12 +71,12 @@ test("中身は code・src・json のどれか 1 つ。lines は src と書き�
   const f = join(dir, "a.txt");
   writeFileSync(f, "1\n2\n");
   const err = (el: Record<string, unknown>) => loadDeck([page(el)], O).then(() => "", (e: Error) => e.message);
-  expect(await err({ type: "code", code: "a", src: f })).toContain("code・src は 1 つだけ書く");
-  expect(await err({ type: "code", json: {}, code: "a" })).toContain("1 つだけ書く");
-  expect(await err({ type: "code" })).toContain("code（コード）・src（コードのファイルのパス）・json（JSON の値）のどれかを書く");
-  expect(await err({ type: "code", code: "a", lines: [1, 1] })).toContain("lines: src のファイルから見せる行");
-  expect(await err({ type: "code", src: f, lines: [2, 3] })).toContain("lines: [2, 3] はファイルの外（");
-  expect(await err({ type: "code", src: f, lines: [2, 1] })).toContain("lines: [2,1] は書けない");
+  expect(await err({ type: "code", code: "a", src: f })).toContain("conflicting fields code, src. Choose exactly one");
+  expect(await err({ type: "code", json: {}, code: "a" })).toContain("Choose exactly one");
+  expect(await err({ type: "code" })).toContain("provide code (source text), src (source file path) or json (JSON value)");
+  expect(await err({ type: "code", code: "a", lines: [1, 1] })).toContain("lines: specify src to select lines from a file");
+  expect(await err({ type: "code", src: f, lines: [2, 3] })).toContain("lines: [2, 3] is outside the file (");
+  expect(await err({ type: "code", src: f, lines: [2, 1] })).toContain("lines: Invalid value [2,1]");
 }));
 
 test("読めない src は、ファイルの場所と理由を付けて止める", () => withDir(async (dir) => {
@@ -84,8 +84,8 @@ test("読めない src は、ファイルの場所と理由を付けて止める
   const fail = (src: string) => loadDeck([page({ type: "code", src })], O).then(() => null, (e: unknown) => e);
   const missing = await fail(join(dir, "none.ts")) as FileInputError;
   expect(missing).toBeInstanceOf(FileInputError);
-  expect(missing.message).toContain(`読めない（ファイルがない: ${join(dir, "none.ts")}）`);
-  expect(((await fail(join(dir, "bad.txt"))) as Error).message).toContain("UTF-8 で読めない");
+  expect(missing.message).toContain(`cannot read file (file not found: ${join(dir, "none.ts")})`);
+  expect(((await fail(join(dir, "bad.txt"))) as Error).message).toContain("invalid UTF-8");
 }));
 
 test("ブラウザーでは files に渡したファイルを読む", async () => {
@@ -93,7 +93,7 @@ test("ブラウザーでは files に渡したファイルを読む", async () =
   expect(c.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   expect(JSON.stringify(c.scene)).toContain("const a = 1;");
   const missing = await compileDeck("/deck/p.json", { copyright: "© Example", files: { "/deck/p.json": JSON.stringify(page({ type: "code", src: "code/b.ts" })) } });
-  expect(missing.diagnostics[0]!.message).toContain("読めない（ファイルがない");
+  expect(missing.diagnostics[0]!.message).toContain("cannot read file (file not found");
 });
 
 test("src のファイルを直すと、そのページのハッシュが変わる", () => withDir(async (dir) => {
@@ -204,7 +204,7 @@ test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink
       writeFileSync(target, "new-target-edit\n");
       await wait(200, "new-target-edit");
       unlinkSync(target);
-      await wait(500, "読めない");
+      await wait(500, "cannot read file");
       writeFileSync(target, "repaired-target\n");
       await wait(200, "repaired-target");
     }

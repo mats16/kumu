@@ -225,7 +225,7 @@ test("別の入れ子のデッキに同名の部品があっても、各ペー�
     for (const n of nodes(page)) if (ptr(n) !== undefined) expect(at(input, ptr(n)!)).toBeDefined();
   }
   expect(find(c.scene!.pages[0]!, "/items/0")).toBeDefined();
-  expect(c.diagnostics.filter((d) => d.message.startsWith("表のセル"))).toMatchObject([
+  expect(c.diagnostics.filter((d) => d.message.startsWith("Table cell text"))).toMatchObject([
     { file: resolve("a/element.json"), path: "/items/0" },
     { file: resolve("b/element.json"), path: "" },
   ]);
@@ -296,8 +296,8 @@ test("場所を文中に書かない警告と同じ文の警告も、ブラウ�
   // CLI の index.html の指摘（htmlLoaded と同じ）
   const { diagnostics: cli } = await sceneDiagnostics(await loadDeck(input, B), [], B.copyright);
   const build = browser.diagnostics.filter((d) => d.rule === "build/warning");
-  expect(build.find((d) => d.message.startsWith("見出しを"))?.path).toBe("/title");
-  expect(build.filter((d) => d.message.startsWith("表のセル")).map((d) => d.path)).toEqual(["/body/0", "/body/1"]);
+  expect(build.find((d) => d.message.startsWith("Reduced heading"))?.path).toBe("/title");
+  expect(build.filter((d) => d.message.startsWith("Table cell text")).map((d) => d.path)).toEqual(["/body/0", "/body/1"]);
   expect(cli.filter((d) => d.rule === "build/warning").map((d) => [d.where, d.path, d.file])).toEqual(build.map((d) => [d.where, d.path, d.file]));
 });
 
@@ -388,7 +388,7 @@ test("1 ページを直しても、ほかのページの ID と SVG は変わら
 
   const bad = await compileDeck([before[0], { title: "二", body: [{ type: "text", txt: "x" }] }], B);
   expect(bad.scene).toBeNull();
-  expect(bad.diagnostics).toMatchObject([{ rule: "build/spec-error", severity: "error", where: "spec[1].body[0]（text）", path: "/1/body/0/txt" }]);
+  expect(bad.diagnostics).toMatchObject([{ rule: "build/spec-error", severity: "error", where: "spec[1].body[0] (text)", path: "/1/body/0/txt" }]);
 }, 60_000);
 
 type Od = { compileDeck: typeof import("@kumu/slides-core/compile-deck").compileDeck; createRenderer: typeof createRenderer; mountViewer: typeof mountViewer };

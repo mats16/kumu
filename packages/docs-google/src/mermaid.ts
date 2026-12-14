@@ -40,13 +40,13 @@ export function mermaidPng(code: string, t: Theme, base: string): string {
     const [src, conf, png] = ["in.mmd", "config.json", "out.png"].map((x) => join(tmp, x)) as [string, string, string];
     writeFileSync(src, code);
     writeFileSync(conf, JSON.stringify(cfg));
-    process.stderr.write(`mermaid の図を描く: ${out}\n`);
+    process.stderr.write(`Rendering Mermaid diagram: ${out}\n`);
     // 初めては mermaid-cli と Chrome を取ってくるので長い（約 100 秒）。止まったままにしない
     const r = spawnSync("npx", ["-y", MERMAID_CLI, "-i", src, "-o", png, "-s", String(MERMAID_SCALE), "-b", "white", "-c", conf, "-q"], { encoding: "utf8", timeout: 900_000 });
     if (r.error && (r.error as NodeJS.ErrnoException).code === "ENOENT")
-      throw new KumuError("mermaid の図を描くには Node.js が要る（npx で mermaid-cli を取ってくる。初めては数分かかる）。Node.js を入れるか、図を画像にして ![題](画像) で置く");
-    if (r.error) throw new KumuError(`mermaid の図を 15 分で描けなかった（npx が mermaid-cli か Chrome を取ってこられない）。回線を確かめて組み直す:\n${code}`);
-    if (r.status || !existsSync(png)) throw new KumuError(`mermaid の図を描けなかった（書き方の誤りか、mermaid-cli が動かない）:\n${code}\n${(r.stderr || r.stdout).trim().slice(-800)}`);
+      throw new KumuError("Rendering Mermaid diagrams requires Node.js. Install Node.js so npx can fetch mermaid-cli (the first run may take several minutes), or use ![caption](image).");
+    if (r.error) throw new KumuError(`Mermaid rendering timed out after 15 minutes. Check connectivity so npx can download mermaid-cli or Chrome, then rebuild:\n${code}`);
+    if (r.status || !existsSync(png)) throw new KumuError(`Mermaid rendering failed. Check the diagram syntax and mermaid-cli installation:\n${code}\n${(r.stderr || r.stdout).trim().slice(-800)}`);
     mkdirSync(join(base, MERMAID_DIR), { recursive: true });
     copyFileSync(png, abs + ".tmp"); // 同じフォルダで置き換える（途中で止まっても、壊れた PNG を描いたものとして残さない）
     renameSync(abs + ".tmp", abs);

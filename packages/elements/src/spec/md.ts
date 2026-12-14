@@ -18,7 +18,7 @@ const PAGE_LINK = /^#[\p{L}\p{N}_.-]+$/u;
 /** 記法を読まない欄に、強調のタグをそのまま表示させない。 */
 export function checkNoEmphasis(s: string, loc: string, origin?: SourceOrigin): void {
   if (/<\/?mark(?=[>\s/])[^>]*>/iu.test(s))
-    throw new KumuError(`${loc}: この欄では強調の記法（<mark>）は使えない。記法を外し、強調する本文は text に書く`, origin);
+    throw new KumuError(`${loc}: this field does not support <mark>. Remove the markup or move the highlighted content to text.`, origin);
 }
 
 /** 記法つきの文字を Deck の parts にする（**太字**、<mark>強調</mark>、{32:文字}、[名前](URL)、[名前](#p12)、<br>、\n）。 */
@@ -43,14 +43,14 @@ function styledParts(tokens: InlineToken[], emph: string, loc: string): Parts {
   };
   for (const t of tokens) {
     if (t.kind === "tag") throw new KumuError(`${loc}: ` + (/^<\/?mark\b/i.test(t.text)
-      ? `<mark>…</mark> は空にせず、属性・入れ子・段落をまたぐ改行なしで閉じる: ${t.text}`
-      : `${t.text} は使えない。**太字**・<mark>強調</mark>・[名前](URL)・<br> で書く`));
+      ? `Use a nonempty, closed <mark>…</mark> without attributes, nesting or paragraph breaks: ${t.text}`
+      : `Unsupported markup ${t.text}. Use **bold**, <mark>highlight</mark>, [label](URL) or <br>.`));
     if (t.kind === "text" || t.kind === "escape" || t.kind === "code") add(t.text);
     else if (t.kind === "mark") inner(t.children, { bold: true, color: emph });
     else if (t.kind === "bold") inner(t.children, { bold: true });
     else if (t.kind === "size") inner(t.children, { size: Number(asciiDigits(t.size)) });
     else if (t.kind === "link") {
-      if (t.url.startsWith("#") && !PAGE_LINK.test(t.url)) throw new KumuError(`${loc}: ページへのリンクは [名前](#<ページのファイル名>) の形（p12.json なら #p12）: ${t.url}`);
+      if (t.url.startsWith("#") && !PAGE_LINK.test(t.url)) throw new KumuError(`${loc}: invalid page link ${t.url}. Use [label](#<page-file-stem>), e.g. #p12 for p12.json.`);
       inner(t.children, { link: t.url.startsWith("#") ? { page: t.url.slice(1) } : t.url });
     } else add("\v");
   }
@@ -78,7 +78,7 @@ export function specBullets(s: string, loc = ""): [string, boolean] {
   const ps = s.split("\n").filter((p) => strip(p));
   const marked = ps.map((p) => p.startsWith("- "));
   if (marked.some(Boolean) && !marked.every(Boolean))
-    throw new KumuError(`${loc}: 「- 」で始まる段落（箇条書き）とほかの段落が交ざっている。箇条書きと地の文は、別の text に分ける`);
+    throw new KumuError(`${loc}: bullet paragraphs starting with "- " and plain paragraphs require separate text elements`);
   if (ps.length && marked.every(Boolean)) return [ps.map((p) => p.slice(2)).join("\n"), true]; // 箇条の間の空の段落は落とす
   return [s, false];
 }

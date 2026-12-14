@@ -77,7 +77,7 @@ kumu apply doc.json --copyright "© 2026 Example, Inc."               # 既存�
 kumu schema --brief                                                   # JSON（slides/v1）の早見表
 ```
 
-全部のコマンドと組むときの値（環境変数も）は `kumu --help` で、1 つのコマンドは `kumu <コマンド> --help` で出る。ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`・`inspect`）には `--out <フォルダ>` を渡す。終了コードは 0 が成功、1 が lint で要修正、2 がコマンドを動かせなかった。Google のトークンは `GOOGLE_OAUTH_ACCESS_TOKEN`、なければ `GOOGLE_APPLICATION_CREDENTIALS` か gcloud の ADC から取る。
+`kumu --help` で目的別のコマンド一覧と実行例を、`kumu <コマンド> --help` で引数・オプション・環境変数を確認できる。CLI のメッセージは常に英語で表示される。ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`・`inspect`）には `--out <フォルダ>` を渡す。終了コードは 0 が成功、1 が lint で要修正、2 がコマンドを動かせなかった。Google のトークンは `GOOGLE_OAUTH_ACCESS_TOKEN`、なければ `GOOGLE_APPLICATION_CREDENTIALS` か gcloud の ADC から取る。
 
 ## 開発
 

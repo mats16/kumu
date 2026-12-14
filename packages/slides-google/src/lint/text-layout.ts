@@ -69,15 +69,15 @@ export class TextLayout {
       }
       for (const q of groups) {
         if (!q.text.trim()) continue;
-        if (q.family !== fam) return `「${cut(q.text, 10)}」を ${fam} にない字としてほかの書体（${q.family}）で描く`;
+        if (q.family !== fam) return `"${cut(q.text, 10)}" is missing from ${fam} and will use ${q.family}`;
         const missing = codePoints(q.text).find((c) => /\S/u.test(c) && !this.faces.has(c, q.family, q.weight));
-        if (missing) return `字「${missing}」を ${q.family} の書体のファイルで測れず、字幅を見積もっている`;
-        if (!VERIFIED.has(q.family)) return `書体 ${q.family} の行を Google で確かめていない`;
+        if (missing) return `Estimated width for "${missing}" because the ${q.family} font file lacks a measurement`;
+        if (!VERIFIED.has(q.family)) return `Line breaks for font ${q.family} have not been verified on Google`;
       }
     }
     const { lines } = layoutParagraphs(this.faces, readParagraphs, avail, cell);
     const wide = lines.find((l) => l.w > avail + 0.01);
-    return wide ? `切れる所のない「${cut(wide.pieces.map((q) => q.text).join(""), 10)}」が枠より広い` : null;
+    return wide ? `Unbreakable text "${cut(wide.pieces.map((q) => q.text).join(""), 10)}" is wider than its frame` : null;
   }
   /** 文字の下端の見込み（EMU）。上下の中央・下のそろえも見る */
   bottom(sh: Dict, b: Box): number | null {

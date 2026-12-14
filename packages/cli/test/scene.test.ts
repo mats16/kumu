@@ -129,7 +129,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
     const svg = renderScenePageToSvg(fromGooglePresentation(p), 0, { metrics: fontMetrics(fonts), warnings, fonts: used });
     expect(svg).toContain(`font-family="'Noto Sans JP'" font-size="14" font-weight="400"`);
     expect([...used].sort()).toEqual(["Cascadia Mono:400", "Noto Sans JP:400"]);
-    expect(warnings).toEqual(["字「😀」（U+1F600）を描ける書体がない（Cascadia Mono）"]);
+    expect(warnings).toEqual(['No font can render "😀" (U+1F600) in Cascadia Mono']);
   });
 
   test("違う太さの書体に代えるときも、計測・本文は選んだ太さで描き、箇条書きの印は書体を使わない", async () => {
@@ -163,12 +163,12 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       expect(readFileSync(join(dir, "render/p-03.webp")).length).toBeGreaterThan(0);
       await main(["compare", file, "--pages", "3", "--google", join(ROOT, "fixtures/compare/parity/medium"), "--out", join(dir, "compare"), ...flags]);
       expect(JSON.parse(logs.at(-1)!).map((r: { page: number }) => r.page)).toEqual([3]);
-      await expect(main(["render", file, "--pages", "999,1000", "--out", join(dir, "render"), ...flags])).rejects.toThrow("ページ 999, 1000 はない（21 ページ）");
+      await expect(main(["render", file, "--pages", "999,1000", "--out", join(dir, "render"), ...flags])).rejects.toThrow("Page number out of range: 999, 1000 (page count: 21)");
       const refs = join(dir, "refs");
       mkdirSync(refs);
       const png = readFileSync(join(ROOT, "fixtures/compare/parity/medium/p-03.png"));
       for (const page of [999, 1000]) writeFileSync(join(refs, `p-${page}.png`), png);
-      await expect(main(["compare", file, "--google", refs, "--out", join(dir, "compare"), ...flags])).rejects.toThrow("ページ 999, 1000 は手元のデッキにない（21 ページ）");
+      await expect(main(["compare", file, "--google", refs, "--out", join(dir, "compare"), ...flags])).rejects.toThrow("Page missing from the local deck: 999, 1000 (page count: 21)");
       const scene = (await loadDeck(file, B)).deck.scene!; // 表紙だけが読めない書体を使う
       const brand = { kind: "text", id: "brand", rect: { x: 0, y: 0, w: 200, h: 100 }, valign: "TOP", lines: undefined,
         paragraphs: [{ align: "START", lineSpacing: 100, runs: [{ text: "Brand", fontFamily: "Unavailable Cover Face", fontSize: 14, color: { hex: "000000" } }] }] } as const;
@@ -236,7 +236,7 @@ document.body.append(out);
         const { stdout } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${join(dir, "profile")}`,
           "--virtual-time-budget=20000", "--dump-dom", pathToFileURL(html).href], { timeout: 120_000, maxBuffer: 64 << 20 });
         const got = JSON.parse(/<pre id="lines">([^]*?)<\/pre>/.exec(stdout)![1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
-        expect({ name, reasons: got.reasons, warnings: got.warnings.filter((w: string) => w.includes("書体")) }).toEqual({ name, reasons: {}, warnings: [] });
+        expect({ name, reasons: got.reasons, warnings: got.warnings.filter((w: string) => /font|書体/i.test(w)) }).toEqual({ name, reasons: {}, warnings: [] });
         const diff = p.pages.flatMap((_, i) => {
           const cli = svgLines(renderScenePageToSvg(p, i, { metrics: fontMetrics(fonts) })), web = svgLines(got.svgs[i]);
           return JSON.stringify(cli) === JSON.stringify(web) ? [] : [{ page: i + 1, cli: cli.filter((l) => !web.includes(l)), web: web.filter((l) => !cli.includes(l)) }];

@@ -37,7 +37,7 @@ const stem = (p: string): string => {
 
 /** 読めないファイルの理由。 */
 function osError(e: NodeJS.ErrnoException, path: string): string {
-  const why: Record<string, string> = { ENOENT: "ファイルがない", EACCES: "読む権限がない", EISDIR: "フォルダでファイルではない" };
+  const why: Record<string, string> = { ENOENT: "file not found", EACCES: "permission denied", EISDIR: "expected a file, found a directory" };
   return e.code && why[e.code] ? `${why[e.code]}: ${path}` : e.message;
 }
 
@@ -65,13 +65,13 @@ export function readPageSources(src: unknown, fs: VirtualFS, checkTheme: CheckDe
       try {
         text = input.read();
       } catch (e) {
-        throw new FileInputError(`${where}: 読めない（${osError(e as NodeJS.ErrnoException, path)}）`, sourceFile ?? input.file, where);
+        throw new FileInputError(`${where}: cannot read file (${osError(e as NodeJS.ErrnoException, path)})`, sourceFile ?? input.file, where);
       }
       let o: unknown;
       try {
         o = parseJson(text);
       } catch (e) {
-        if (e instanceof JsonError) throw new FileInputError(`${where}: 読めない（${e.message}）`, sourceFile ?? input.file, where);
+        if (e instanceof JsonError) throw new FileInputError(`${where}: cannot read file (${e.message})`, sourceFile ?? input.file, where);
         throw e;
       }
       attachOrigins(o, input.file);
@@ -87,7 +87,7 @@ export function readPageSources(src: unknown, fs: VirtualFS, checkTheme: CheckDe
       return;
     }
     if (!isDict(src)) {
-      const message = `${where}: ファイルの先頭は {"apiVersion": "${API_VERSION}", "kind": "deck"・"page"・"element", …}`;
+      const message = `${where}: expected {"apiVersion": "${API_VERSION}", "kind": "deck" | "page" | "element", …}`;
       throw file ? new FileInputError(message, sourceFile ?? where, where) : new KumuError(message);
     }
     if (!getOrigin(src)) attachOrigins(src, sourceFile);
@@ -96,24 +96,24 @@ export function readPageSources(src: unknown, fs: VirtualFS, checkTheme: CheckDe
     if (file || has(src, "apiVersion") || has(src, "kind")) {
       const v = src.apiVersion ?? null;
       if (v !== API_VERSION)
-        throw new KumuError(`${where}: ` + (v === null ? `apiVersion がない（頭に "apiVersion": "${API_VERSION}" を書く）`
-          : `apiVersion ${showValue(v)} は読めない（kumu が読むのは ${API_VERSION}）`), srcOrigin);
+        throw new KumuError(`${where}: ` + (v === null ? `Missing apiVersion. Add "apiVersion": "${API_VERSION}" at the top level.`
+          : `Unsupported apiVersion ${showValue(v)}. Expected ${API_VERSION}.`), srcOrigin);
       kind = src.kind ?? null;
-      if (!(KINDS as readonly unknown[]).includes(kind)) throw new KumuError(`${where}: kind ${showValue(kind)} はない（${KINDS.join("・")}）`, srcOrigin);
+      if (!(KINDS as readonly unknown[]).includes(kind)) throw new KumuError(`${where}: unknown kind ${showValue(kind)}. Choose one of ${KINDS.join(", ")}.`, srcOrigin);
     } else kind = has(src, "pages") ? "deck" : has(SPEC_EL, src.type) ? "element" : "page";
     const body: Obj = Object.fromEntries(Object.entries(src).filter(([k]) => k !== "apiVersion" && k !== "kind" && k !== "$schema"));
     if (srcOrigin) setOrigin(body, srcOrigin);
     if (kind === "page" && body.type === "spotlight") { // 元のページを展開前のまま保持し、章を確定してから展開する
-      const at = `${where}（spotlight）`;
+      const at = `${where} (spotlight)`;
       checkSlideSpec(body, SPEC_PAGE.spotlight!, at, null, srcOrigin);
       const self = sourceFile ?? where; // 読んだファイルの絶対パス（dict で渡したページは場所）
-      if (opening.has(self)) throw new KumuError(`${at}.base: ${body.base} をたどると、このページに戻る（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
+      if (opening.has(self)) throw new KumuError(`${at}.base: ${body.base} leads back to this page. Specify the original page before the overlay.`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
       opening.add(self);
       let got: PageSource[];
       try { got = [...visit(body.base, { base, references, suppressScopes, wholeDeck: false })]; }
       finally { opening.delete(self); }
-      if (got.length === 1 && got[0]!.spot) throw new KumuError(`${at}.base: ${body.base} も spotlight のページ（覆う前の元のページを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
-      if (got.length !== 1 || got[0]!.loc !== body.base) throw new KumuError(`${at}.base: ${body.base} はデッキのファイル（1 ページのファイルを書く）`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
+      if (got.length === 1 && got[0]!.spot) throw new KumuError(`${at}.base: ${body.base} is another spotlight page. Specify the original page before the overlay.`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
+      if (got.length !== 1 || got[0]!.loc !== body.base) throw new KumuError(`${at}.base: ${body.base} is a deck. Specify a single page file.`, srcOrigin ? childOrigin(srcOrigin, "base") : undefined);
       const original = got[0]!, { page: p, loc: w } = original;
       const { speakerNotes: _, authorNotes: __, suppress: baseRawSuppress, ...page } = p; // ノートは元のページのものを引き継がない。suppress は元ページの参照として引き継ぐ
       const pOrigin = getOrigin(p);
@@ -132,15 +132,15 @@ export function readPageSources(src: unknown, fs: VirtualFS, checkTheme: CheckDe
       return;
     }
     if (kind === "deck") {
-      checkThemeSelection(body, `${where}（deck）`, srcOrigin);
+      checkThemeSelection(body, `${where} (deck)`, srcOrigin);
       // コンパイル時のテーマは呼び出し元が解く。内側の読めないテーマは警告だけにする。
       const checked = checkTheme !== "validate" ? Object.fromEntries(Object.entries(body).filter(([k]) => !(DECK_THEME_KEYS as readonly string[]).includes(k))) : body;
-      checkSlideSpec(checked, SPEC_DECK, `${where}（deck）`, null, srcOrigin);
+      checkSlideSpec(checked, SPEC_DECK, `${where} (deck)`, null, srcOrigin);
       if (typeof checkTheme === "function") checkTheme(body, base, srcOrigin);
       const scope = loadReferences(body, base, fs, readFiles, references);
       referenceScopes.push(scope);
       const deckSupScope: DeckSuppressScope | null = has(body, "suppress")
-        ? { outer: wholeDeck, loc: where, origin: srcOrigin, items: validateSuppressions(body.suppress, SLIDES_RULES, `${where}（deck）.suppress`, srcOrigin ? childOrigin(srcOrigin, "suppress") : undefined) }
+        ? { outer: wholeDeck, loc: where, origin: srcOrigin, items: validateSuppressions(body.suppress, SLIDES_RULES, `${where} (deck).suppress`, srcOrigin ? childOrigin(srcOrigin, "suppress") : undefined) }
         : null;
       if (deckSupScope) allSuppressScopes.push(deckSupScope);
       const nextSupScopes = deckSupScope ? [...suppressScopes, deckSupScope] : suppressScopes;
@@ -148,7 +148,7 @@ export function readPageSources(src: unknown, fs: VirtualFS, checkTheme: CheckDe
         yield* visit(p, { base, where: p, references: scope, suppressScopes: nextSupScopes, wholeDeck: false });
       }
     } else if (kind === "theme")
-      throw new KumuError(`${where}: テーマのファイルはページに並べない（deck.json の theme_file にパスを書くか、--theme-dir のフォルダから名前で選ぶ）`, srcOrigin);
+      throw new KumuError(`${where}: remove the theme file from the page list. Set theme_file in deck.json or choose a theme by name from --theme-dir.`, srcOrigin);
     else if (kind === "element") {
       const wrapped = { type: "blank", body: [body] };
       if (srcOrigin) setOrigin(wrapped, srcOrigin);

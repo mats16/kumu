@@ -239,7 +239,7 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
   const cores = frames.map((f) => clip([Math.min(...f.lines.map((l) => l.x0)) * kx, f.lines[0]!.top * ky, Math.max(...f.lines.map((l) => l.x1)) * kx, f.lines.at(-1)!.bottom * ky]));
   const lineH = frames.map((f) => Math.max(...f.lines.map((l) => l.bottom - l.top)) * ky);
   const bad = new Map<number, string>();
-  cores.forEach((c, i) => cores.forEach((d, j) => { if (i !== j && overlaps(c, d)) bad.set(i, "枠が重なる"); }));
+  cores.forEach((c, i) => cores.forEach((d, j) => { if (i !== j && overlaps(c, d)) bad.set(i, "Overlapping frames"); }));
   // 探す領域: 左右は許容値の距離、上下は字が増えると伸びる向きに max(行の数, 3) 行、反対の向きに半行。ほかの枠の芯とページの端で止める
   const regions = frames.map((f, i): Rect => {
     const [x0, y0, x1, y1] = cores[i]!, grow = Math.max(f.lines.length, 3) * lineH[i]!, half = lineH[i]! / 2;
@@ -264,12 +264,12 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
       for (let y = core[1]; y < core[3]; y++) text.fill(1, y * W + core[0], y * W + core[2]);
     };
     const find = (kind: TextFinding["kind"], cause: TextFinding["cause"], what: string) => { report.findings.push({ cause, kind, frame: i + 1, text: f.text, what }); marked.push(core); };
-    if (core[0] >= core[2] || core[1] >= core[3]) return give("文字がページ外にある");
+    if (core[0] >= core[2] || core[1] >= core[3]) return give("Text outside the page");
     if (bad.has(i)) return give(bad.get(i)!);
     // 規則で字を取りこぼさないかを、手元の本当の字（下地と同じ座標で違う画素）で確かめる。下地は Google でも同じはず
     let truth = 0, inked = 0;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const j = y * W + x; if (!sameColor(L, j * 4, B, j * 4)) { truth++; if (lInk[j]) inked++; } }
-    if (!truth || inked < 0.9 * truth) return give("下地と字を分けられない");
+    if (!truth || inked < 0.9 * truth) return give("Cannot separate text from its background");
     const colors = f.colors.map(rgb);
     const lu = unlined((j) => lInk[j]! > 0, W, region, font, lineH[i]!), gu = unlined((j) => gInk[j]! > 0, W, region, font, lineH[i]!);
     const lc = candidates(local, bare, lu.keep, region, colors, lineH[i]!, font), gc = candidates(g, bare, gu.keep, region, colors, lineH[i]!, font);
@@ -278,7 +278,7 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
     let deco = 0;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (real(y * W + x) && !kept(y * W + x)) deco++;
     deco += blobs(kept, W, region).filter((px) => straight(extent(px, W), font)).reduce((s, px) => s + px.length, 0);
-    if (lc.reduce((s, px) => s + px.length, 0) < 0.9 * (truth - deco)) return give("字と図形を分けられない");
+    if (lc.reduce((s, px) => s + px.length, 0) < 0.9 * (truth - deco)) return give("Cannot separate text from shapes");
     for (const px of [...lc, ...gc]) for (const j of px) text[j] = 1;
     // 帯の高さ y にいちばん近い手元の行（字の大きさ・そろえ方）
     const line = (y: number) => f.lines.reduce((a, l) => (Math.abs((l.top + l.bottom) / 2 * ky - y) < Math.abs((a.top + a.bottom) / 2 * ky - y) ? l : a));
@@ -305,10 +305,10 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
     if (lb.length !== f.lines.length || lb.some((b, j) => {
       const l = f.lines[j]!;
       return b.cy < l.top * ky - 2 || b.cy > l.bottom * ky + 2;
-    })) return give("手元の行と墨の分割が合わない");
-    if ([...gb, ...lb].some((b) => b.y1 - b.y0 > 1.5 * font)) return give("行の帯を分けられない（行の重なりか、字でない墨がある）");
+    })) return give("Detected ink bands do not match local lines");
+    if ([...gb, ...lb].some((b) => b.y1 - b.y0 > 1.5 * font)) return give("Cannot separate line bands due to overlap or non-text ink");
     if ([...gb, ...lb].some((b) => b.x0 <= x0 || b.x1 >= x1 || b.y0 <= y0 || b.y1 >= y1))
-      return find("range", "engine", `探す領域（x ${Math.round(x0 / kx)}〜${Math.round(x1 / kx)} pt・y ${Math.round(y0 / ky)}〜${Math.round(y1 / ky)} pt）の端に行がかかる`);
+      return find("range", "engine", `Line touches the search boundary (x ${Math.round(x0 / kx)}–${Math.round(x1 / kx)} pt, y ${Math.round(y0 / ky)}–${Math.round(y1 / ky)} pt)`);
     // 字の比 s（字の大きさが同じ枠だけ）と墨の量の比 m
     const uniform = f.uniformSize;
     const s = uniform && gb.length ? median(gb.map((b) => b.sd)) / median(lb.map((b) => b.sd)) : NaN;
@@ -321,11 +321,11 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
       // ほかの枠で止めた端の近くに Google の行があれば、字がその枠まで伸びて領域の外に出た
       const near = (edge: number) => gb.some((b) => Math.min(Math.abs(b.y0 - edge), Math.abs(b.y1 - edge)) < lineH[i]! / 2);
       if ((y1 < wanted[i]![3]! && near(y1)) || (y0 > wanted[i]![1]! && near(y0)))
-        return find("range", "engine", `探す領域（${Math.round(y0 / ky)}〜${Math.round(y1 / ky)} pt）の外まで Google の行が伸びた疑い（墨の量 ${m.toFixed(2)} 倍）`);
-      return give(`墨の量が ${m.toFixed(2)} 倍（字の色が違うか、字でないものを拾った）`);
+        return find("range", "engine", `Google line may extend beyond the search area (${Math.round(y0 / ky)}–${Math.round(y1 / ky)} pt, ink ratio ${m.toFixed(2)}×)`);
+      return give(`Ink ratio ${m.toFixed(2)}× suggests different text colors or non-text pixels`);
     }
-    const sNote = !uniform ? "。字の比は不明" : one ? "" : `。字は ${s.toFixed(2)} 倍の疑い`, mNote = `墨の量 ${m.toFixed(2)} 倍`;
-    if (gb.length !== lb.length) return find("wrap", "engine", `Google ${gb.length} 行、手元 ${lb.length} 行${sNote}（${mNote}）`);
+    const sNote = !uniform ? ". Unknown glyph scale" : one ? "" : `. Estimated glyph scale ${s.toFixed(2)}×`, mNote = `ink ratio ${m.toFixed(2)}×`;
+    if (gb.length !== lb.length) return find("wrap", "engine", `Line count: Google ${gb.length}, local ${lb.length}${sNote} (${mNote})`);
     const k = one ? 1 : s;
     const dw = gb.map((b, j) => (b.x1 - b.x0 - k * (lb[j]!.x1 - lb[j]!.x0)) / kx), lim = lb.map((b) => 0.5 * line(b.cy).size * k);
     const off = dw.flatMap((v, j) => (Math.abs(v) > lim[j]! ? [j] : []));
@@ -340,13 +340,13 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
       // 幅が逆向きに変わり、行の幅の和が変わらない（字が別の行に移った）なら改行の差の疑い
       const moved = off.some((j) => dw[j]! > 0) && off.some((j) => dw[j]! < 0) && Math.abs(dw.reduce((a, v) => a + v, 0)) <= Math.max(...lim);
       return moved
-        ? find("wrap?", "engine", off.map((j) => `${j + 1} 行目 ${signedPt(dw[j]!)} pt`).join("、"))
-        : find("width", "engine", `${off[0]! + 1} 行目の幅 ${signedPt(dw[off[0]!]!)} pt${sNote}`);
+        ? find("wrap?", "engine", off.map((j) => `line ${j + 1}: ${signedPt(dw[j]!)} pt`).join(", "))
+        : find("width", "engine", `line ${off[0]! + 1} width: ${signedPt(dw[off[0]!]!)} pt${sNote}`);
     }
     // 1 行の高さだけでは字の形の差と見分けにくいので、1 行の枠は幅の比も合うときだけ（幅の 1.5 画素の分解能まで）
     if (!one && (gb.length > 1 || Math.abs(wr - s) <= Math.max(0.03, 1.5 / (lb[0]!.x1 - lb[0]!.x0)))) {
       const pitch = gb.length > 1 ? median(gb.slice(1).map((b, j) => (b.cy - gb[j]!.cy) / (lb[j + 1]!.cy - lb[j]!.cy))) : NaN;
-      find("shrink?", "google", `字 ${s.toFixed(2)} 倍${Number.isNaN(pitch) ? "" : `、行の間隔 ${pitch.toFixed(2)} 倍`}、${mNote}`);
+      find("shrink?", "google", `glyph scale ${s.toFixed(2)}×${Number.isNaN(pitch) ? "" : `, line spacing ${pitch.toFixed(2)}×`}, ${mNote}`);
     }
     // 位置は字の比が 1 の枠だけで見る（縮めた字は行の間隔も変わり、2 行目からの位置は比べられない）
     if (!one) return;
@@ -355,7 +355,7 @@ export function textLines(g: Pixels, local: Pixels, bare: Pixels, frames: TextFr
       const a = lb[j]!, al = line(a.cy).align, dx = (b.cx - a.cx) / kx, dy = (b.cy - a.cy) / ky;
       (dxs[al] ??= []).push(dx);
       (dys[al] ??= []).push(dy);
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > worst.d) worst = { d: Math.max(Math.abs(dx), Math.abs(dy)), at: `${j + 1} 行目 dx ${f2(dx)} pt・dy ${f2(dy)} pt` };
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > worst.d) worst = { d: Math.max(Math.abs(dx), Math.abs(dy)), at: `line ${j + 1}: dx ${f2(dx)} pt, dy ${f2(dy)} pt` };
     });
     if (worst.d > MOVED) find("moved", "svg", worst.at);
   });

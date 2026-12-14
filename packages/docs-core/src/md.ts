@@ -17,7 +17,7 @@ const HEADING = /^(#{1,3}) +(.+)$/u;
 // 書き損じ（fact:・Facts・置き場所の違い）を普通のコメントとして読み飛ばすと、紐付けたつもりの節が点検から抜けるので、fact で始まるコメントはすべて見る
 const FACTS_OPEN = /^<!--\s*facts?\b/iu;
 const FACTS_FORM = /^<!-- ?facts: +([A-Za-z0-9][A-Za-z0-9_-]*(?: +[A-Za-z0-9][A-Za-z0-9_-]*)*) ?-->$/u;
-const FACTS_HOW = "<!-- facts: F1 F2 --> を 1 行で、見出しのすぐ下（間は空行だけ）か、ファイルの先頭（最初の見出しより前の本文の節）に、1 つの節に 1 つ書く";
+const FACTS_HOW = "Use one <!-- facts: F1 F2 --> line per section, directly below the heading with only blank lines in between, or at the start of the file for text before the first heading.";
 
 /** コメントを除いた行のブロック種別。インライン単位と実際のブロック解析で同じ境界を使う。 */
 function blockKind(line: string, next: () => string): string {
@@ -115,7 +115,7 @@ function markdownComments(body: string, file: string): { text: string; comments:
       const end = body.indexOf("-->", at + 4);
       if (end < 0) {
         const line = body.slice(0, at).split("\n").length;
-        throw new KumuError(`コメントが閉じていない（${line} 行目）。${FACTS_OPEN.test(body.slice(at)) ? FACTS_HOW : "<!-- の注記は --> で閉じる"}`, { file, pointer: "", line });
+        throw new KumuError(`Unclosed comment on line ${line}. ${FACTS_OPEN.test(body.slice(at)) ? FACTS_HOW : "Close the <!-- comment with -->."}`, { file, pointer: "", line });
       }
       const next = end + 3, comment = body.slice(at, next);
       comments.push({ text: comment, index: at });
@@ -142,13 +142,13 @@ function factComments(body: string, file: string, text: string, comments: Markdo
     const lineStart = before.lastIndexOf("\n") + 1, rest = body.slice(index + comment.length), lineEnd = rest.indexOf("\n");
     const form = FACTS_FORM.exec(comment);
     if (!form || before.slice(lineStart).trim() || (lineEnd < 0 ? rest : rest.slice(0, lineEnd)).trim())
-      throw new KumuError(`事実の紐付けの書き方が違う: ${comment.slice(0, 60)}。${FACTS_HOW}`, origin);
+      throw new KumuError(`Invalid fact binding: ${comment.slice(0, 60)}. ${FACTS_HOW}`, origin);
     let prev = line - 2;
     while (prev >= 0 && !lines[prev]!.trim()) prev--;
-    if (out.has(prev + 1) || prev >= 0 && !HEADING.test(lines[prev]!.trim())) throw new KumuError(`事実の紐付けの置き場所が違う（${line} 行目）。${FACTS_HOW}`, origin);
+    if (out.has(prev + 1) || prev >= 0 && !HEADING.test(lines[prev]!.trim())) throw new KumuError(`Misplaced fact binding on line ${line}. ${FACTS_HOW}`, origin);
     const ids = form[1]!.split(/ +/u);
     const dup = ids.find((x, i) => ids.indexOf(x) !== i);
-    if (dup) throw new KumuError(`<!-- facts: … --> の ${dup} が重複している。1 件にまとめる`, origin);
+    if (dup) throw new KumuError(`Duplicate ID ${dup} in <!-- facts: … -->. Keep one occurrence.`, origin);
     out.set(prev + 1, { ids, line });
   }
   return out;
@@ -159,12 +159,12 @@ function dimensions(text: string, multiple = false): [string, number[] | null] {
   const at = text.search(/\{widths?(?=$|[\s:=}+\-.\d])/u);
   if (at < 0) return [text.trim(), null];
   const attr = /^\{(widths?)\s*[:=]?\s*([^{}]*)\}\s*$/u.exec(text.slice(at));
-  if (!attr || (!multiple && attr[1] !== "width")) throw new KumuError("図表の幅の属性は {width: 数値} か {widths: 数値の並び} にする");
+  if (!attr || (!multiple && attr[1] !== "width")) throw new KumuError("Specify dimensions as {width: number} or {widths: list of numbers}");
   const raw = attr[2]!.trim();
   const tokens = multiple ? raw.split(",").flatMap((x) => x.trim().split(/\s+/u)) : [raw];
   const values = tokens.map(Number);
   if (tokens.some((x) => !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(x)) || values.some((x) => !Number.isFinite(x) || x <= 0))
-    throw new KumuError("図表の幅は、0 より大きい有限の数にする");
+    throw new KumuError("Figure and table widths must be finite positive numbers");
   return [text.slice(0, at).trim(), values];
 }
 
@@ -209,14 +209,14 @@ export function parseMarkdown(d: Doc, body: string, file: string, source?: Sourc
   const apply = d.o.applyTheme ?? true;
   const setLine = (line: number) => { d.origin = { file, pointer: "", line }; };
   const { text, comments } = markdownComments(body, file);
-  if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(text)) throw new KumuError("本文の front matter は doc.json に移す。body の .md には本文だけを書く", { file, pointer: "", line: 1 });
+  if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(text)) throw new KumuError("Move front matter to doc.json. Keep only body text in the Markdown file.", { file, pointer: "", line: 1 });
   const facts = factComments(body, file, text, comments), lead = facts.get(0);
   let headings = 0, omittedBody = false;
   const bind = (key: number) => { const f = facts.get(key); facts.delete(key); if (f) d.factBindings.push({ block: d.blocks.length - 1, ids: f.ids, origin: { file, pointer: "", line: f.line } }); };
   const leadEnds = () => { // ファイルの先頭の紐付けは、最初の見出しより前の本文に付く。本文がなければどの節にも付かない
     if (!lead) return;
     const emitted = d.blocks.length > d.fileStart;
-    if (!emitted && !omittedBody) throw new KumuError(`ファイルの先頭の <!-- facts: … --> は、最初の見出しより前の本文の節に付くが、その本文がない。見出しのすぐ下に移す`, { file, pointer: "", line: lead.line });
+    if (!emitted && !omittedBody) throw new KumuError("No body text precedes the first heading for the initial <!-- facts: … --> comment. Move the comment directly below the heading.", { file, pointer: "", line: lead.line });
     // 図を省いた節の ID も検証するが、次の見出しやファイルのブロックには紐付けない。
     d.factBindings.push({ block: emitted ? d.fileStart : null, ids: lead.ids, origin: { file, pointer: "", line: lead.line } });
     facts.delete(0);
@@ -247,7 +247,7 @@ export function parseMarkdown(d: Doc, body: string, file: string, source?: Sourc
     const ln = L[i]!, s = ln.trim(), kind = blockKind(ln, () => next[i + 1] ?? "");
     let g: RegExpExecArray | null;
     if (cap && s && !s.startsWith("|")) {
-      d.warn(`「表: ${cap[0]}」の次の行が表でない（${i + 1} 行目）`);
+      d.warn(`Expected a table after the caption "${cap[0]}" on line ${i + 1}`);
       cap = null;
     }
     if (kind === "empty") {
@@ -310,7 +310,7 @@ export function parseMarkdown(d: Doc, body: string, file: string, source?: Sourc
     } else if (kind === "image" && (g = MD_IMAGE.exec(s))) {
       flush();
       const [rest, widths] = dimensions(g[3]!);
-      if (rest) throw new KumuError("画像の後ろには {width=数値} だけを書ける");
+      if (rest) throw new KumuError("Only {width=number} may follow an image");
       if (g[1]) source?.(d.blocks.length, i + 1, g[1], true);
       d.image(g[2]!, g[1] || null, widths?.[0] ?? 120);
       i++;
@@ -334,6 +334,6 @@ export function parseMarkdown(d: Doc, body: string, file: string, source?: Sourc
   }
   flush();
   if (!headings) leadEnds();
-  for (const f of facts.values()) throw new KumuError(`事実の紐付けが見出しに付かなかった（${f.line} 行目。直前の行がコードの中の # など）。${FACTS_HOW}`, { file, pointer: "", line: f.line });
-  if (cap) d.warn(`「表: ${cap[0]}」の次の行が表でない（ファイル末尾）`);
+  for (const f of facts.values()) throw new KumuError(`Fact binding on line ${f.line} has no heading. A # inside a code block does not count. ${FACTS_HOW}`, { file, pointer: "", line: f.line });
+  if (cap) d.warn(`Expected a table after the caption "${cap[0]}" at the end of the file`);
 }

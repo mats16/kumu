@@ -26,7 +26,7 @@ export async function warm(requests: readonly Req[], get: ((u: string) => Promis
 export class MissingIconError extends KumuError {
   readonly icon: string;
   constructor(icon: string) {
-    super(`アイコンがない: ${icon}。名前は https://icon-sets.iconify.design/ で探す`);
+    super(`Icon not found: ${icon}. Look up its name at https://icon-sets.iconify.design/`);
     this.icon = icon;
   }
 }
@@ -55,7 +55,7 @@ export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<s
         mkdirSync(dirname(iconsCacheFile), { recursive: true });
         appendFileSync(iconsCacheFile, name + "\n");
       } catch { /* 書けなければ、次の回も問い合わせるだけ */ }
-    } else client.err(`警告: アイコンの名前を確かめられなかった: ${name}（${status}）。組むときに Slides API が取れなければ止まる`);
+    } else client.err(`Warning: could not verify icon name ${name} (${status}). The build will stop if the Slides API cannot fetch it`);
   };
   for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(one)); // 8 本ずつ
   return unique;

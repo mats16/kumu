@@ -19,7 +19,7 @@ export function noteReqs(slides: any[], script: Record<string, string | null>, f
   const reqs: any[] = [], before = notesOf(slides);
   slides.forEach((s, k) => {
     const i = String(k + 1), t = script[i];
-    if (t === undefined) throw new Error(`ノートの台本に ${i} 枚目がない`);
+    if (t === undefined) throw new Error(`Speaker notes script is missing page ${i}`);
     if (t === null || t === before[i]) return;
     const nid = s.slideProperties.notesPage.notesProperties.speakerNotesObjectId; // 枠がまだなくても、insertText が作る
     if (before[i]) reqs.push({ deleteText: { objectId: nid, textRange: { type: "ALL" } } });

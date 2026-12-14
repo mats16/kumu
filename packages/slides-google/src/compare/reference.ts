@@ -23,9 +23,9 @@ export function readReference(dir: string, pages?: number[]): Reference {
     }
   }
   const missing = pages?.filter((page) => !files.has(page)) ?? [];
-  if (missing.length) throw new KumuError(`${dir} にページ ${missing.join(", ")} の Google の画像がない`);
+  if (missing.length) throw new KumuError(`Missing Google image for page ${missing.join(", ")} in ${dir}`);
   const images = [...files].sort(([a], [b]) => a - b).map(([page, f]) => ({ page, data: new Uint8Array(readFileSync(join(dir, f))) }));
-  if (!images.length) throw new KumuError(`${dir} に Google の画像（p-NN.png か p-NN.webp）がない`);
+  if (!images.length) throw new KumuError(`No Google images (p-NN.png or p-NN.webp) found in ${dir}`);
   const f = join(dir, "presentation.json");
   return { images, presentation: existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : undefined };
 }

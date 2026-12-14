@@ -23,7 +23,7 @@ export function readLedger(file: string): { file: string; scope: ReferenceScope 
   // リンクの後の .. を字面で縮めず、読み込む実体を location の基準と一緒に保持する。
   const canonical = inputFile(file, () => realpathSync.native(file));
   const data = readJson(canonical, nodeFs());
-  if (!isRefsFile(data)) throw new KumuError(`${file} は台帳（apiVersion: refs/v1）ではない。資料が refs で指している台帳のファイルを渡す`);
+  if (!isRefsFile(data)) throw new KumuError(`${file} is not a refs/v1 ledger. Pass the ledger file referenced by refs in the source.`);
   attachOrigins(data, canonical);
   return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
 }
@@ -32,7 +32,7 @@ export function dumpReferences(a: Args): void {
   need(a, 2);
   const sel = pages(a), input = readJson(a.pos[1]!, nodeFs());
   if (isRefsFile(input)) {
-    if (sel) throw new KumuError("--pages は deck.json のページを選ぶオプション。台帳だけのダンプでは使えない");
+    if (sel) throw new KumuError("--pages selects pages from deck.json. Omit it when dumping a ledger alone.");
     return out(refsDump(null, { file: a.pos[1]!, today: today(), ledgers: [readLedger(a.pos[1]!)] }));
   }
   const { rows, referenceScopes: ledgers } = readDeckPages(a.pos[1]!), root = realpathSync.native(dirname(resolve(a.pos[1]!)));
@@ -42,8 +42,8 @@ export function dumpReferences(a: Args): void {
     const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
     // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
     const own = r.spot?.source;
-    const base = { label: own?.file ? `覆う前の元のページ（${r.baseFile}。factIds と citation はこちら）:` : undefined, lang: "json", text: written(readJson(resolve(root, r.baseFile), nodeFs())) };
-    return { name: `p${r.json.page}`, title: own?.file ? `${r.json.file}・spotlight` : r.json.file, factIds: meta?.factIds ?? [],
+    const base = { label: own?.file ? `Original page before overlay (${r.baseFile}, including factIds and citation):` : undefined, lang: "json", text: written(readJson(resolve(root, r.baseFile), nodeFs())) };
+    return { name: `p${r.json.page}`, title: own?.file ? `${r.json.file}, spotlight` : r.json.file, factIds: meta?.factIds ?? [],
       parts: own?.file ? [{ lang: "json", text: written(own.json as Dict) }, base] : [{ ...base, label: undefined }] };
   });
   return out(refsDump(units, { file: a.pos[1]!, today: today(), filtered: !!sel, ledgers: ledgers.flatMap((l) => l.scope ? [{ scope: l.scope, origin: l.origin }] : []) }));
@@ -52,13 +52,13 @@ export function dumpReferences(a: Args): void {
 export function mergeReferences(a: Args): void {
   need(a, 2);
   const target = one(a, "--out");
-  if (!target) throw new KumuError("refs-merge は書き出す台帳を --out <refs.json> で渡す（入力のどれかと同じでよい）");
+  if (!target) throw new KumuError("Specify the output ledger with refs-merge --out <refs.json>. It can be one of the inputs.");
   // 出力先のフォルダーも、location と同じく実体（リンクを解いた場所）で比べて相対にする
   const files = a.pos.slice(1), outDir = inputFile(target, () => canonicalFile(dirname(target))), destination = join(outDir, basename(target));
   // 読めない入力が 1 つでもあれば、書き出す前に止める
   const inputs = files.map(readLedger);
   const dup = inputs.find((f, i) => inputs.findIndex((g) => g.file === f.file) !== i);
-  if (dup) throw new KumuError(`${dup.file} を 2 回渡している。1 回だけ渡す`);
+  if (dup) throw new KumuError(`Duplicate input: ${dup.file}. Pass it only once.`);
   const { refs, warnings } = refsMerge(inputs, (location, ledger) => {
     const url = /^[a-z][a-z\d+.-]*:\/\//i.test(location) && URL.canParse(location) ? new URL(location) : undefined;
     if (url && url.protocol !== "file:") return { location, key: `url:${referenceLinkKey(location)}` };
@@ -68,6 +68,6 @@ export function mergeReferences(a: Args): void {
     return { location, key: `text:${location}`, unresolved: /[\\/]|\.[A-Za-z0-9]{1,5}$/.test(location) && dirname(ledger) !== outDir };
   });
   writeFileAtomic(destination, JSON.stringify(refs, null, 2) + "\n");
-  for (const w of warnings) console.error(`警告: ${w}`);
+  for (const w of warnings) console.error(`Warning: ${w}`);
   return out({ file: target, inputs: files, sources: Object.keys(refs.sources).length, facts: Object.keys(refs.facts ?? {}).length, warnings });
 }

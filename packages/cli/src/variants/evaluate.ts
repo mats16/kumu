@@ -88,23 +88,23 @@ export type EvalOptions = {
 export function parseCandidates(rawText: string, sourceLabel: string): VariantCandidate[] {
   let parsed: unknown;
   try { parsed = parseJson(rawText); }
-  catch (e) { throw new KumuError(`${sourceLabel}: JSON が読めない（${(e as Error).message}）`); }
+  catch (e) { throw new KumuError(`${sourceLabel}: Invalid JSON (${(e as Error).message})`); }
   if (!Array.isArray(parsed) || parsed.length === 0)
-    throw new KumuError(`${sourceLabel}: 候補は 1〜${MAX_CANDIDATES} 件の JSON 配列で書く（例: [{"label": "表", "value": {...}}]）`);
+    throw new KumuError(`${sourceLabel}: Expected a JSON array of 1 to ${MAX_CANDIDATES} candidates, e.g. [{"label": "Table", "value": {...}}]`);
   if (parsed.length > MAX_CANDIDATES)
-    throw new KumuError(`${sourceLabel}: 候補が多すぎる（${parsed.length} 件。最大 ${MAX_CANDIDATES} 件まで）`);
+    throw new KumuError(`${sourceLabel}: Too many candidates (${parsed.length}, maximum ${MAX_CANDIDATES})`);
   const seen = new Set<string>();
   return parsed.map((item, i) => {
     const at = `${sourceLabel}[${i}]`;
-    if (!item || typeof item !== "object" || Array.isArray(item)) throw new KumuError(`${at}: オブジェクトで書く（{"label": "...", "value": ...}）`);
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new KumuError(`${at}: Expected an object ({"label": "...", "value": ...})`);
     const d = item as Record<string, unknown>;
-    if (typeof d.label !== "string" || !d.label.trim()) throw new KumuError(`${at}.label: 空でない文字列で書く`);
-    if (!Object.hasOwn(d, "value")) throw new KumuError(`${at}.value: 置換後の JSON 値を書く`);
-    if (d.description !== undefined && typeof d.description !== "string") throw new KumuError(`${at}.description: 文字列で書く`);
+    if (typeof d.label !== "string" || !d.label.trim()) throw new KumuError(`${at}.label: Expected a nonempty string`);
+    if (!Object.hasOwn(d, "value")) throw new KumuError(`${at}.value: Provide the replacement JSON value`);
+    if (d.description !== undefined && typeof d.description !== "string") throw new KumuError(`${at}.description: Expected a string`);
     const id = d.id === undefined ? `v${i + 1}` : typeof d.id === "string" ? d.id.trim() : "";
-    if (!id) throw new KumuError(`${at}.id: 空でない文字列で書く`);
-    if (id === "original") throw new KumuError(`${at}.id: "original" は元案の予約 ID のため使えない`);
-    if (seen.has(id)) throw new KumuError(`${at}.id: "${id}" が重複している`);
+    if (!id) throw new KumuError(`${at}.id: Expected a nonempty string`);
+    if (id === "original") throw new KumuError(`${at}.id: "original" is reserved for the original version`);
+    if (seen.has(id)) throw new KumuError(`${at}.id: Duplicate ID "${id}"`);
     seen.add(id);
     return { id, label: d.label.trim(), ...(typeof d.description === "string" ? { description: d.description } : {}), value: d.value };
   });
@@ -164,7 +164,7 @@ export async function evaluateVariants(
   explicitCandidates: VariantCandidate[] | undefined,
   opts: EvalOptions,
 ): Promise<EvaluatedSet> {
-  if (!target.editable) throw new ForbiddenError(target.reason ?? "このファイルは編集できない");
+  if (!target.editable) throw new ForbiddenError(target.reason ?? "This file cannot be edited");
   const absDeck = resolve(deckFile);
   const rawText = readFileSync(target.file, "utf8");
   const source = { file: target.file, pointer: target.pointer, raw: rawText, document: parseJson(rawText) };
@@ -216,7 +216,7 @@ export async function evaluateVariants(
 
   if (!variants.length && !isAuto) {
     const detail = rejected.map((r) => `${r.id} (${r.label}): ${r.error}`).join("\n");
-    throw new KumuError(`有効なバリアント案が 0 件（全 ${rejected.length} 案がコンパイルに失敗）:\n${detail}`);
+    throw new KumuError(`No valid variants. All ${rejected.length} candidates failed to compile:\n${detail}`);
   }
 
   opts.retainFonts?.([...fontsCache.values()]);
@@ -230,7 +230,7 @@ export async function evaluateVariants(
     original: {
       id: "original",
       label: "Original",
-      description: "現在のソース JSON",
+      description: "Current source JSON",
       value: target.element,
       svg: origEval.svg,
       errors: origEval.errors,

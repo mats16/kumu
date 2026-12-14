@@ -10,7 +10,7 @@ export type ReferenceWarning = { message: string; origin?: SourceOrigin };
 export function loadReferences(deck: Record<string, unknown>, base: string, fs: VirtualFS, read: string[] | null, parent?: ReferenceContext): ReferenceContext {
   const origin = getOrigin(deck);
   if (!Object.hasOwn(deck, "refs")) return { parent, origin };
-  if (typeof deck.refs !== "string" || !deck.refs.trim()) throw new KumuError("refs は台帳ファイル（refs/v1）1 つへのパスで書く（deck.json からの相対）", at(origin, "refs"));
+  if (typeof deck.refs !== "string" || !deck.refs.trim()) throw new KumuError("Set refs to the path of one refs/v1 ledger relative to deck.json.", at(origin, "refs"));
   const file = fs.resolve(base, deck.refs);
   const data = readJson(file, fs);
   read?.push(file);
@@ -19,22 +19,23 @@ export function loadReferences(deck: Record<string, unknown>, base: string, fs: 
 export function resolveReferences(page: Record<string, any>, ctx?: ReferenceContext): { meta?: PageReferenceMeta; warnings: ReferenceWarning[] } {
   const origin = getOrigin(page), warnings: ReferenceWarning[] = [];
   const fail = (message: string): never => { throw new KumuError(message, at(origin, "factIds")); };
-  if (page.factIds !== undefined && !ctx) fail("単体ページにはデッキの台帳がない。refs を書いた deck.json を渡して組む");
-  if (page.factIds !== undefined && !referenceIds.check(page.factIds)) fail("factIds は 1 件以上の事実 ID の配列で書く");
+  if (page.factIds !== undefined && !ctx) fail("Standalone pages have no deck ledger. Build from a deck.json with refs.");
+  if (page.factIds !== undefined && !referenceIds.check(page.factIds)) fail("Use a nonempty array of fact IDs for factIds.");
+  const nestedHint = " Nested decks do not inherit refs. Set refs in the nested deck.json to point to the same ledger.";
   if (!ctx?.scope) {
     if (page.factIds === undefined) return { warnings };
     let outer = ctx?.parent;
     while (outer && !outer.scope) outer = outer.parent;
-    fail(`このページを並べた deck.json に refs（台帳ファイルのパス）がない。factIds を書くなら refs を書く${outer ? "。内側のデッキは外側の refs を引き継がないので、同じ台帳を内側の deck.json にも refs で指す" : ""}`);
+    fail(`The deck.json listing this page has no refs. Set refs to the ledger path to use factIds.${outer ? nestedHint : ""}`);
   }
   const scope = ctx!.scope!;
   const hint = (id: string) => {
-    for (let parent = ctx!.parent; parent; parent = parent.parent) if (Object.hasOwn(parent.scope?.facts ?? {}, id)) return "。内側のデッキは外側の refs を引き継がない。同じ台帳を内側の deck.json にも refs で指す";
+    for (let parent = ctx!.parent; parent; parent = parent.parent) if (Object.hasOwn(parent.scope?.facts ?? {}, id)) return nestedHint;
     return "";
   };
   page.factIds?.forEach((id: string, i: number) => {
     requireId(id, scope.facts ?? {}, "facts", at(origin, "factIds", i), hint(id));
-    if (page.factIds.indexOf(id) !== i) warnings.push({ message: `factIds の ${id} が重複している。1 件にまとめる`, origin: at(origin, "factIds", i) });
+    if (page.factIds.indexOf(id) !== i) warnings.push({ message: `Duplicate fact ID ${id} in factIds. Keep only one occurrence.`, origin: at(origin, "factIds", i) });
   });
   return { meta: { scope, ...(page.factIds ? { factIds: [...new Set<string>(page.factIds)] } : {}), origin }, warnings };
 }

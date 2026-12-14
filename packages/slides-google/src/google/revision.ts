@@ -6,7 +6,7 @@ export const STAMP = "kumu_slide_revision"; // 組んだときのリビジョン
 /** 途中で読み直したデータを使う前に、その応答の版を確かめる。 */
 export async function readAtRevision(pid: string, client: GoogleClient, expected: string | undefined, fields = "") {
   const p = await client.request("GET", `${SLIDES}/${pid}?fields=revisionId${fields && "," + fields}`);
-  if (expected && p.revisionId !== expected) throw new DriveConflictError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
+  if (expected && p.revisionId !== expected) throw new DriveConflictError("Concurrent edits detected during the build. Stopped without recording the revision");
   return p;
 }
 
@@ -37,9 +37,9 @@ export const lastComposer = async (fid: string, client: GoogleClient): Promise<s
  * ページを選ぶと、選ばなかったページが前の composer のまま残り、デッキに 2 つの composer が混ざるため */
 export function composerChange(last: string, want: string, o: { force: boolean; only: boolean }): boolean {
   if (last === want) return false;
-  const was = last.startsWith("!") ? `composer「${last.slice(1)}」への組み替えが途中で止まったデッキ` : `composer「${last}」で組んだデッキ`;
-  if (!o.force) throw new KumuError(`${was}を、composer「${want}」で組もうとした。composer を変えると全ページを組み直し、コメントは付け先を失う。`
-    + "その composer で組むなら、--composer にモジュールのパスか組み込みの名前を渡し、--force を付けて全ページを組む");
-  if (o.only) throw new KumuError(`${was}を、composer「${want}」でページを選んで組もうとした。選ばなかったページが前の composer のまま残るので、ページのファイルを渡さずに全ページを組む`);
+  const was = last.startsWith("!") ? `The switch to composer "${last.slice(1)}" was interrupted` : `This deck was built with composer "${last}"`;
+  if (!o.force) throw new KumuError(`${was}. Switching to composer "${want}" rebuilds every page and detaches comments. `
+    + "To switch, pass the module path or built-in name to --composer and rebuild the entire deck with --force");
+  if (o.only) throw new KumuError(`${was}. Switching to composer "${want}" for selected pages would leave the original composer on other pages. Rebuild the entire deck without selecting pages`);
   return true;
 }

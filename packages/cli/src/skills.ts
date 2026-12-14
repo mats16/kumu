@@ -150,7 +150,7 @@ function listDirFiles(dir: string, base: string = dir, out: Map<string, Uint8Arr
     else if (e.isFile()) {
       const rel = relative(base, p).replace(/\\/g, "/");
       if (rel !== SKILL_STAMP) out.set(rel, new Uint8Array(readFileSync(p)));
-    } else throw new KumuError(`${p}: 通常のファイルではないためスキルの自動更新を止めた`);
+    } else throw new KumuError(`${p}: Stopped automatic skill update because this is not a regular file`);
   }
   return out;
 }
@@ -191,12 +191,12 @@ function assertSkillParent(dir: string): void {
         cur = dirname(cur);
         continue;
       }
-      throw new KumuError(`${dir}: 配置先の親フォルダを読めない。存在するフォルダを --out で指定する`);
+      throw new KumuError(`${dir}: Cannot read the parent directory. Pass an existing directory to --out`);
     }
     try {
       if (statSync(cur).isDirectory()) return;
     } catch { /* 切れたリンクも配置先にしない */ }
-    throw new KumuError(`${dir}: 配置先の親がフォルダではないかリンクが切れている（${cur}）。別の配置先を指定する`);
+    throw new KumuError(`${dir}: The parent is not a directory or is a broken link (${cur}). Choose another destination.`);
   }
 }
 
@@ -208,10 +208,10 @@ function assertWritableSkillDir(dest: string): "new" | "existing" {
   } catch {
     return "new";
   }
-  if (st.isSymbolicLink()) throw new KumuError(`${dest}: シンボリックリンクのため上書きを止めた。リンクを外すか、別の配置先を指定する`);
-  if (!st.isDirectory()) throw new KumuError(`${dest}: ディレクトリではないため配置できない`);
+  if (st.isSymbolicLink()) throw new KumuError(`${dest}: Refusing to overwrite a symlink. Remove the link or choose another destination.`);
+  if (!st.isDirectory()) throw new KumuError(`${dest}: Cannot install skills here. Choose a directory.`);
   if (!unmodifiedSkill(dest)) {
-    throw new KumuError(`${dest}: 未管理またはローカルで変更されたスキルのため上書きを止めた。フォルダを別の場所へ移して保管するか、--out で別の配置先を指定する`);
+    throw new KumuError(`${dest}: Refusing to overwrite unmanaged or locally modified skills. Move the directory to a backup location or choose another destination with --out.`);
   }
   return "existing";
 }
@@ -232,7 +232,7 @@ function writeSkillAtomic(parentDir: string, entry: SkillEntry, ver: string, exi
     const stamp: SkillStamp = { version: ver, skill: entry.name, sha256: entry.sha256 };
     writeFileSync(join(staged, SKILL_STAMP), JSON.stringify(stamp, null, 2) + "\n");
     if ((assertWritableSkillDir(dest) === "existing") !== existed) {
-      throw new KumuError(`${dest}: 配置先が検査後に変わったため止めた。中身を確かめてからやり直す`);
+      throw new KumuError(`${dest}: Destination changed after inspection. Check its contents and retry.`);
     }
     if (existed) {
       renameSync(dest, backup);
@@ -280,7 +280,7 @@ export type InstallSkillsOptions = {
 /** --agent の値（カンマ区切り・繰り返し可、all も可）を検証して展開する。 */
 export function parseAgents(values: string[]): AgentName[] {
   const names = values.flatMap((v) => v.split(",")).map((s) => s.trim()).filter(Boolean);
-  if (!names.length) throw new KumuError(`--agent の値が空。使える名前: ${AGENT_NAMES.join("・")}・all`);
+  if (!names.length) throw new KumuError(`Empty --agent. Choose from ${AGENT_NAMES.join(", ")}, all`);
   const out: AgentName[] = [];
   for (const name of names) {
     if (name === "all") {
@@ -289,7 +289,7 @@ export function parseAgents(values: string[]): AgentName[] {
     }
     if (!AGENT_NAMES.includes(name as AgentName)) {
       const near = nearKey(name, [...AGENT_NAMES, "all"]);
-      throw new KumuError(`知らないエージェント: ${name}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${AGENT_NAMES.join("・")}・all`);
+      throw new KumuError(`Unknown agent: ${name}${near ? ` (did you mean ${near}?)` : ""}. Choose from ${AGENT_NAMES.join(", ")}, all`);
     }
     if (!out.includes(name as AgentName)) out.push(name as AgentName);
   }
@@ -305,8 +305,8 @@ export function installSkills(opts: InstallSkillsOptions = {}): SkillInstallResu
   const hasAgents = opts.agents !== undefined && opts.agents.length > 0;
   const hasScope = opts.scope !== undefined;
   if (opts.out !== undefined) {
-    if (opts.out === "") throw new KumuError("--out は空にできない。書き出すフォルダを --out <フォルダ> で渡す");
-    if (hasAgents || hasScope) throw new KumuError("--out は --agent・--scope と一緒に書けない（--out に渡したフォルダ直下にスキルを書く）");
+    if (opts.out === "") throw new KumuError("--out cannot be empty. Specify --out <dir>");
+    if (hasAgents || hasScope) throw new KumuError("Use --out without --agent or --scope to install skills directly under the given directory");
   }
   let scope: Scope | "custom" = "user";
   let targets: Array<{ agents: AgentName[]; dir: string }>;
@@ -315,12 +315,12 @@ export function installSkills(opts: InstallSkillsOptions = {}): SkillInstallResu
     targets = [{ agents: [], dir: resolve(opts.out) }];
   } else {
     if (opts.scope !== undefined && opts.scope !== "user" && opts.scope !== "project") {
-      throw new KumuError(`--scope は user か project（${opts.scope} は使えない）`);
+      throw new KumuError(`Choose --scope user or project (received ${opts.scope})`);
     }
     scope = (opts.scope as Scope | undefined) ?? "user";
     const selected = hasAgents ? parseAgents(opts.agents!) : detectAgents(scope, { home: opts.home, cwd: opts.cwd, which: opts.which });
     if (!selected.length) {
-      throw new KumuError(`${scope} の範囲にエージェントの設定フォルダが見つからない。--agent claude のように対象を指定するか、任意のフォルダなら --out <フォルダ> を渡す（対応: ${AGENT_NAMES.join("・")}・all）`);
+      throw new KumuError(`No agent configuration directories found in ${scope} scope. Specify an agent with --agent claude or a destination with --out <dir>. Supported agents: ${AGENT_NAMES.join(", ")}, all`);
     }
     targets = dedupeTargets(selected, scope, { home: opts.home, cwd: opts.cwd });
   }

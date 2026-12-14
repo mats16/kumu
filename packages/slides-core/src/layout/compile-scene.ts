@@ -40,7 +40,7 @@ export function compileToSceneDetailed(
   const name: string = outerDeck && typeof data.name === "string" ? data.name : "dry";
   attachOrigins(data, file ?? undefined);
   const optionKeys = (["theme", "themeName", "themeFile"] as const).filter((k) => o[k] !== undefined);
-  if (optionKeys.length > 1) throw new KumuError("LoadOptions.theme・themeName・themeFile は同時に渡せない。直書き・名前・ファイルのどれか 1 つを選ぶ");
+  if (optionKeys.length > 1) throw new KumuError("Choose only one of LoadOptions.theme, themeName and themeFile (inline object, name or path).");
   const inputTheme = optionKeys.length ? {
     ...(o.theme !== undefined ? { theme: o.theme } : {}),
     ...(o.themeName !== undefined ? { theme_name: o.themeName } : {}),
@@ -68,7 +68,7 @@ export function compileToSceneDetailed(
         paths.push(f);
         if (fs.exists(f)) return f;
       }
-      throw new KumuError(`assets にない: ${p}（${(o.assetsDirs ?? []).join("、") || "assetsDirs を渡していない"} を見た）`);
+      throw new KumuError(`Asset not found: ${p} (searched: ${(o.assetsDirs ?? []).join(", ") || "no assetsDirs supplied"})`);
     },
   });
   const themeWarnings: { message: string; origin?: SourceOrigin }[] = [];
@@ -93,9 +93,9 @@ export function compileToSceneDetailed(
           ? identity(inner.file) === identity(resolved.file)
           : inner.name === resolved.name && identity(inner.file) === identity(resolved.file);
       if (same) return;
-      message = `内側のデッキの ${key} は適用中のテーマ ${resolved.name} と異なるため無視する（テーマは外側の deck.json に書く）`;
+      message = `Ignoring nested deck setting ${key} because it differs from the active theme ${resolved.name}. Set the theme in the outer deck.json.`;
     } catch (e) {
-      message = `内側のデッキの ${key} が読めないため無視する（${e instanceof Error ? e.message : String(e)}）`;
+      message = `Ignoring unreadable nested deck setting ${key} (${e instanceof Error ? e.message : String(e)})`;
     }
     themeWarnings.push({ message, origin: at });
   });

@@ -21,18 +21,18 @@ const check = async (p = page(), d = deck(), options = {}, extra = {}) => {
 test("citation は記法の文字列だけを受け付け、出典 ID の配列は止める。古い名前は新しい名前を示す", () => {
   expect(() => compile(page({ citation: ["S1"] }))).toThrow("citation");
   expect(compile(page({ citation: "[公式](https://example.com)" })).scene.pages).toHaveLength(1);
-  expect(() => compile(page({ source: "公式" }))).toThrow("近いもの: citation");
-  expect(() => compile(page(), deck({ refs: undefined, references_file: "refs.json" }))).toThrow("近いもの: refs");
-  expect(() => compile(page(), deck({ refs: undefined, references: refs }))).toThrow("近いもの: refs");
+  expect(() => compile(page({ source: "公式" }))).toThrow("Did you mean citation");
+  expect(() => compile(page(), deck({ refs: undefined, references_file: "refs.json" }))).toThrow("Did you mean refs");
+  expect(() => compile(page(), deck({ refs: undefined, references: refs }))).toThrow("Did you mean refs");
 });
 test("factIds の重複を警告し、単体ページ・未知 ID・空配列・排他指定は JSON の場所を付けて止める", () => {
   const c = compile(page({ factIds: ["F2", "F2"] }));
   expect(Object.values(c.meta.referenceMeta!)[0]!.factIds).toEqual(["F2"]);
-  expect(c.meta.warnings.join("\n")).toContain("重複");
-  expect(() => compileToSceneDetailed(page({ factIds: ["F1"] }), { copyright: "" })).toThrow("単体ページ");
+  expect(c.meta.warnings.join("\n")).toContain("Duplicate fact ID");
+  expect(() => compileToSceneDetailed(page({ factIds: ["F1"] }), { copyright: "" })).toThrow("Standalone pages");
   expect(() => compile(page({ factIds: [] }))).toThrow("factIds");
   try { compile(page({ factIds: ["F9"] })); throw new Error("検証されなかった"); } catch (e: any) { expect(e.origin.pointer).toBe("/factIds/0"); }
-  expect(() => compile(page({ factIds: ["F1"] }), deck({ refs: undefined }))).toThrow("refs（台帳ファイルのパス）がない");
+  expect(() => compile(page({ factIds: ["F1"] }), deck({ refs: undefined }))).toThrow("has no refs");
   expect(() => compile(page(), deck({ refs: "" }))).toThrow("refs");
   // 台帳の誤りは、台帳のファイルの場所で止める
   try { compile(page(), deck(), { "refs.json": JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S1: {} } }) }); throw new Error("検証されなかった"); }
@@ -44,13 +44,13 @@ test("ネストしたデッキは独立スコープで、親にしかない ID �
     "child.json": JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "子", pages: ["p.json"] }),
     "p.json": JSON.stringify(page({ factIds: ["F1"] })),
   });
-  expect(() => compileToSceneDetailed("root.json", { copyright: "", fs })).toThrow("内側のデッキは外側の refs を引き継がない");
+  expect(() => compileToSceneDetailed("root.json", { copyright: "", fs })).toThrow("Nested decks do not inherit refs");
 });
 test("台帳を VirtualFS だけで読み、依存ファイルに記録する。どの事実も使わない出典は警告しない", () => {
   const fs = memoryFs({ "refs.json": ledger(), "p.json": JSON.stringify(page({ factIds: ["F1"] })) });
   const c = compileToSceneDetailed(deck(), { copyright: "", fs, logWarnings: false });
   expect(c.meta.readFiles.some((s) => s.endsWith("refs.json"))).toBe(true);
-  expect(compile(page(), deck(), { "refs.json": ledger(refs, {}) }).meta.warnings.some((s) => s.includes("使われていない"))).toBe(false);
+  expect(compile(page(), deck(), { "refs.json": ledger(refs, {}) }).meta.warnings.some((s) => s.includes("unused"))).toBe(false);
 });
 test("社外向けでは、社外可でない出典の location へのリンクを出典行でも本文でも止める", async () => {
   const internal = { ...refs, S2: { title: "社内の議事録", location: "https://docs.google.com/document/d/AAAAAAAAAAAAAAAAAAAAAAAA/edit", public: false } };
@@ -86,11 +86,11 @@ test("Google の図形・画像・線・チャート全体のリンクも、グ�
 });
 test("事実照合は指定した事実に絞り、factIds がなければ ref/no-facts で候補を出す。HTML も同じ診断を返す", async () => {
   const { l, ds } = await check(page({ factIds: ["F1"], citation: "公式", body: [{ type: "text", text: "6倍" }] }));
-  expect(ds.find((d) => d.rule === "ref/unbacked-number")?.message).toContain("「6倍」の候補: F2「6倍」（公式）");
+  expect(ds.find((d) => d.rule === "ref/unbacked-number")?.message).toContain("Candidates for \"6倍\": F2 \"6倍\" (公式)");
   expect((await sceneDiagnostics(l, [], "")).diagnostics.some((d) => d.rule === "ref/unbacked-number")).toBe(true);
   const missing = await check(page({ citation: "公式", body: [{ type: "text", text: "6倍" }] }));
   expect(missing.ds.some((d) => d.rule === "ref/unbacked-number")).toBe(false);
-  expect(missing.ds.find((d) => d.rule === "ref/no-facts")?.message).toContain("「6倍」の候補: F2");
+  expect(missing.ds.find((d) => d.rule === "ref/no-facts")?.message).toContain("Candidates for \"6倍\": F2");
   expect((await lint(presentationOf(l))).some((d) => d.rule === "ref/unbacked-number")).toBe(false);
   // 台帳のないデッキは、紐付けの点検をしない
   const none = await check(page({ citation: "公式", body: [{ type: "text", text: "6倍" }] }), deck({ refs: undefined }));

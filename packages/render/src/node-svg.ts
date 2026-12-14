@@ -146,7 +146,7 @@ function drawShapeNode(node: ShapeNode, opts: NodeSvgOptions): string {
       break;
     }
     default:
-      opts.warnings?.push(`知らない図形 ${node.shapeType}（${node.id}）を四角で描いた`);
+      opts.warnings?.push(`Drew unknown shape ${node.shapeType} (${node.id}) as a rectangle`);
       body = `<path d="${polyPath([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])}"${fill}${stroke}/>`;
   }
   const wrapped = transform ? `<g${transform}>${body}</g>` : body;
@@ -250,7 +250,7 @@ function drawImageNode(node: ImageNode, opts: NodeSvgOptions): string {
   const { x, y, w, h } = node.rect;
   const href = opts.resolveImage?.(node.ref);
   if (!href) {
-    opts.warnings?.push(`画像を描けない: ${node.ref}`);
+    opts.warnings?.push(`Could not draw image: ${node.ref}`);
     return `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="#eeeeee" stroke="#cccccc" stroke-width="0.75"/>`;
   }
   const preserve = node.fit === "cover" ? ' preserveAspectRatio="xMidYMid slice"' : ' preserveAspectRatio="xMidYMid meet"';
@@ -268,7 +268,7 @@ function drawIconNode(node: IconNode, opts: NodeSvgOptions): string {
   const fallbackUrl = `https://wsrv.nl/?url=${encodeURIComponent(`https://api.iconify.design/${node.name.replace(":", "/")}.svg?color=%23${hex}`)}&output=png&w=512`;
   const href = opts.resolveIcon?.(node.name, hex) || opts.resolveImage?.(fallbackUrl);
   if (!href) {
-    opts.warnings?.push(`アイコンを描けない: ${node.name}`);
+    opts.warnings?.push(`Could not draw icon: ${node.name}`);
     return `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="none" stroke="#cccccc" stroke-width="0.5"/>`;
   }
   return `<image x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" href="${esc(href)}" preserveAspectRatio="xMidYMid meet"/>`;

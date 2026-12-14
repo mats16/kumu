@@ -130,8 +130,8 @@ function columnMisalign(cards: Box[], filled: Box[]): string[] {
   for (let j = 1; j < span.length; j++) {
     const [l1, r1, t1, b1] = span[j - 1]!, [l2, , t2, b2] = span[j]!;
     if (r1 > l2 || Math.min(b1, b2) <= Math.max(t1, t2)) continue;
-    for (const [what, d] of [["上端", t2 - t1], ["下端", b2 - b1]] as const)
-      if (COL_TOL < Math.abs(d) && Math.abs(d) < COL_MAX) out.push(`${what}が ${f2(Math.abs(d) / EMU)} in ずれている（x=${f2(l1 / EMU)} in と ${f2(l2 / EMU)} in の列）`);
+    for (const [what, d] of [["top edges", t2 - t1], ["bottom edges", b2 - b1]] as const)
+      if (COL_TOL < Math.abs(d) && Math.abs(d) < COL_MAX) out.push(`${what} differ by ${f2(Math.abs(d) / EMU)} in (columns at x=${f2(l1 / EMU)} and ${f2(l2 / EMU)} in)`);
   }
   return out;
 }
@@ -174,7 +174,7 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
       takeawayPages.push(i);
       const leadText = [...leadShapes].map(shapeText).join(" ");
       if (Math.max(headText ? textSimilarity(headText, takeawayText) : 0, leadText ? textSimilarity(leadText, takeawayText) : 0) >= 0.5)
-        hit("structure/takeaway-repeat", i, `結論バンドが見出しかリードの言い直しになっている「${cut(takeawayText, 30)}」。別の気づきを書くか、takeaway を外す`, takeawayId);
+        hit("structure/takeaway-repeat", i, `Takeaway repeats the title or lead: "${cut(takeawayText, 30)}". Add a distinct insight or remove takeaway`, takeawayId);
     }
   }
   // 本文の文字数・中ほどの空き・強調色の使いすぎ
@@ -232,19 +232,19 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
     }
   }
   if (!reuse && bodyChars > BODY_CHARS_MAX)
-    hit("layout/body-chars", i, `本文の文字が ${bodyChars} 字ある（話す資料は ${BODY_CHARS_MAX} 字まで）。言い方を削るか、ページを分ける`);
+    hit("layout/body-chars", i, `Body text has ${bodyChars} characters (presentation limit: ${BODY_CHARS_MAX}). Shorten the text or split the page`);
   const words = (t: string) => t.toLowerCase().match(/[\p{Script=Latin}\p{N}]+|\p{L}/gu) ?? [];
   for (const [e] of els) // キッカー（元の JSON の場所が分かるものだけ。章の名前かはデッキ全体で見る）
     if (e.shape && /\.kicker(?:\.text)?$/.test(o.specLocs?.[sourceElementIds.get(e) ?? ""] ?? "") && shapeText(e)) {
       kickers.push([i, shapeText(e)]);
       const k = words(shapeText(e).replace(/^[^\p{L}]+/u, "")), head = words(headText);
       if (codePoints(k.join("")).length >= 2 && head.some((_, j) => k.every((w, offset) => head[j + offset] === w)))
-        hit("structure/kicker-repeat", i, `キッカー「${cut(shapeText(e), 20)}」が見出しの語をくり返している。kicker を外すか、章の名前にする`, e.objectId);
+        hit("structure/kicker-repeat", i, `Kicker "${cut(shapeText(e), 20)}" repeats the title. Remove kicker or use the chapter name`, e.objectId);
     }
   if (!reuse && selected.extends === "page") {
     const gap = maxMidGap(bodyIntervals), midHit = !!gap && gap[0] > MID_GAP_MAX;
     if (midHit)
-      hit("layout/mid-gap", i, `本文の中ほどに ${f2(gap[0] / EMU)} in の空きがある（y=${f2(gap[1] / EMU)}〜${f2(gap[2] / EMU)} in）。中身を足すか、最後の row に valign: "middle" を付けるか、takeaway を外す`);
+      hit("layout/mid-gap", i, `Gap of ${f2(gap[0] / EMU)} in within the body (y=${f2(gap[1] / EMU)}–${f2(gap[2] / EMU)} in). Add content, set valign: "middle" on the last row or remove takeaway`);
     const inBand = (b: Box) => !!takeawayBox && centerIn(b, takeawayBox);
     const floor = takeawayBox ? takeawayBox[1]! : BODY_BOTTOM;
     const fillOf = (e: Dict): string | null => e.shape ? solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme) ?? null : null;
@@ -265,7 +265,7 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
       const first = Math.min(...body.map(([, b]) => b[1]!).filter((y) => y >= BODY_TOP - 0.1 * EMU), Infinity);
       const below = floor - Math.max(...body.map(([, , k]) => k)) - Math.max(0, (Number.isFinite(first) ? first : BODY_TOP) - BODY_TOP);
       if (below >= GAP_BELOW && !(midHit && takeawayBox && gap[2] >= takeawayBox[1]! - 0.05 * EMU))
-        hit("layout/bottom-gap", i, `本文の下が ${f2(below / EMU)} in 空いている（${takeawayBox ? "結論バンド" : "本文の領域の下端"}まで）。中身を足すか、隣のページとまとめるか、要素の少ないページなら文字の段を上げる。箱だけを広げて埋めない`);
+        hit("layout/bottom-gap", i, `Gap of ${f2(below / EMU)} in below the body before ${takeawayBox ? "the takeaway band" : "the bottom of the body area"}. Add content, merge adjacent pages or enlarge the text on sparse pages. Avoid stretching boxes to fill space`);
     }
     // 塗りの箱の中の下の空き。文字のない図形（角丸の部品・枠線）は中身に数えない。棒グラフの棒は数字の下が空く決まった形
     const isBar = (e: Dict) => e.title === BAR_MARK;
@@ -284,13 +284,13 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
       && !(slack.some(([c, g2]) => g2 < GAP_BOX && beside(b, c) && Math.abs(c[1]! - b[1]!) < COL_TOL)
         && slack.some(([c]) => beside(b, c) && Math.abs(c[1]! + c[3]! - b[1]! - b[3]!) < SPAN_TOL))).map(([, g]) => g);
     if (loose.length)
-      hit("layout/box-bottom-gap", i, `塗りの箱の中の下が空いている: ${loose.length} 個、最大 ${f2(Math.max(...loose) / EMU)} in。箱を中身に合わせて縮める（h・rowHeight を外すか小さくする。縮めて本文の下が空くのはよい）`);
+      hit("layout/box-bottom-gap", i, `Excess bottom space in ${loose.length} filled boxes (up to ${f2(Math.max(...loose) / EMU)} in). Fit boxes to content by reducing or removing h or rowHeight, even if this leaves space below the body`);
     // flow のノードは ELK が置くので、列の端のそろいは見ない（角丸の部品は場所をグループに持つ）
     const inFlow = (e: Dict) => [sourceElementIds.get(e) ?? e.objectId, ...(ups.get(e.objectId) ?? [])].some((id) => /\.nodes\[\d+\]$/.test(o.specLocs?.[id] ?? ""));
     const cards = body.filter(([e, b]) => fillOf(e) && b[1]! >= BODY_TOP && b[2]! >= 1.5 * EMU && b[3]! >= 0.5 * EMU && !isBar(e) && !inFlow(e)).map(([, b]) => b);
     const filled = els.filter(([e]) => fillOf(e)).map(([, b]) => b);
     for (const m of columnMisalign(cards, filled))
-      hit("layout/column-misalign", i, `隣り合う列の箱の${m}。小見出しは両方の列に置くか、どちらにも置かない。段ごとに高さをそろえる列は、row の中の stack でなく grid に段の順で並べる`);
+      hit("layout/column-misalign", i, `Boxes in adjacent columns: ${m}. Use subheadings in both columns or neither. To align row heights, place items in a grid in row order instead of nesting stacks in a row`);
     const panel = els.some(([e, b]) => {
       const f = fillOf(e);
       return f && f !== scheme.DARK1 && lum(f) > 0.6 && !inBand(b) && b[2]! >= 0.8 * BODY_W && b[3]! <= 1.0 * EMU
@@ -319,7 +319,7 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
           if (codePoints(t).length >= 4 && /\p{L}/u.test(t)) repeats.set(t, (repeats.get(t) ?? 0) + 1);
         }
       }
-      const layouts = e.table ? tableCells(e).cells.map((x) => ({ laid: L.laidText(x.cell.text, x.w, true), prefix: `表の ${x.r + 1} 行 ${x.c + 1} 列目: ` }))
+      const layouts = e.table ? tableCells(e).cells.map((x) => ({ laid: L.laidText(x.cell.text, x.w, true), prefix: `Table row ${x.r + 1}, column ${x.c + 1}: ` }))
         : e.shape && hasText(e) ? [{ laid: L.laid(e.shape, b[2]!), prefix: "" }] : [];
       for (const { laid, prefix } of layouts) {
         if (!laid) continue;
@@ -330,12 +330,12 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
           const large = ls.map((l) => Math.max(0, ...l.pieces.filter((q) => strip(q.text)).map((q) => q.fontSize))).filter((sz) => sz >= LARGE_PT);
           if (large.length >= 2) {
             const big = Math.max(...large);
-            hit("layout/large-text-wrap", i, `${prefix}${big}pt の文字が ${large.length} 行になる見込み「${cut(t, 24)}」。大きな文字は数語か短い 1 行にし、説明は本文の大きさで下に書く`, e.objectId);
+            hit("layout/large-text-wrap", i, `${prefix}Text at ${big} pt may wrap to ${large.length} lines: "${cut(t, 24)}". Limit large text to a few words or one short line. Put details below in body text`, e.objectId);
             break;
           }
           const wide = ls.length >= 2 ? Math.max(...ls.map((l) => l.w / l.big)) : 0;
           if (wide > LINE_EM_MAX) {
-            hit("layout/line-length", i, `${prefix}1 行が全角 ${Math.round(wide)} 字ぶんある見込み（${LINE_EM_MAX} 字まで）「${cut(t, 24)}」。row で列に分けるか、w を狭めるか、言葉を削る`, e.objectId);
+            hit("layout/line-length", i, `${prefix}Estimated line length is ${Math.round(wide)} full-width characters (limit: ${LINE_EM_MAX}): "${cut(t, 24)}". Use row to split the content into columns, reduce w or shorten the text`, e.objectId);
             break;
           }
         }
@@ -345,15 +345,15 @@ export function lintBody(deck: DeckContext, page: PageContext, elements: Element
       const steps = [...g.keys()].sort((a, c) => a - c);
       for (let j = 1; j < steps.length; j++)
         if (steps[j - 1]! > STEP_FROM && steps[j]! / steps[j - 1]! < STEP_MIN)
-          hit("layout/size-step", i, `太さと色の同じ文字が近い大きさで並ぶ: ${steps[j - 1]}pt「${cut(g.get(steps[j - 1]!)!, 12)}」と ${steps[j]}pt「${cut(g.get(steps[j]!)!, 12)}」。同じ大きさにするか、1.25 倍以上離すか、太さか色も変える`);
+          hit("layout/size-step", i, `Similar sizes with the same weight and color: ${steps[j - 1]} pt "${cut(g.get(steps[j - 1]!)!, 12)}" and ${steps[j]} pt "${cut(g.get(steps[j]!)!, 12)}". Use one size, a size ratio of at least 1.25, or different weights or colors`);
       const d = deckSizes.get(style) ?? deckSizes.set(style, new Map()).get(style)!;
       for (const sz of steps) d.set(sz, (d.get(sz) ?? new Set()).add(i));
     }
     for (const [t, n] of repeats) if (n >= REPEAT_MIN)
-      hit("text/repeated-label", i, `同じ文「${cut(t, 20)}」がページに ${n} か所ある。1 か所で言うか、表なら列や行の見出しに移す`);
+      hit("text/repeated-label", i, `"${cut(t, 20)}" appears ${n} times on this page. Say it once or move it to a row or column header in a table`);
   }
   const accentCount = accentGroups.size + accentMarks;
   if (!reuse && accentCount > ACCENT_MAX)
-    hit("layout/accent-overuse", i, `強調色（ACCENT・<mark>）が ${accentCount} か所ある（1〜2 か所に絞る）。本当に目立たせたい場所だけ残し、ほかは既定の色に戻す`);
+    hit("layout/accent-overuse", i, `Accent color (ACCENT or <mark>) appears in ${accentCount} places. Keep one or two highlights and restore the default color elsewhere`);
   return pageSignature(els, parts, scheme, [BODY_X, BODY_TOP, BODY_X + BODY_W, BODY_BOTTOM], takeawayBox, s.pageElements ?? []);
 }

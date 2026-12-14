@@ -34,7 +34,7 @@ test("validateObject は未知キー・不足キー・型不一致に正確な S
     err = e;
   }
   expect(err).toBeInstanceOf(KumuError);
-  expect((err as KumuError).message).toContain("近いもの: fontSize");
+  expect((err as KumuError).message).toContain("Did you mean fontSize?");
   expect((err as KumuError).origin).toEqual({ file: "/p.json", pointer: "/fontSzie" });
 
   const badType = { title: "題", fontSize: -1 };

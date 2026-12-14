@@ -45,7 +45,7 @@ function canonicalPath(p: string): string {
 export function patchedSourceOptions(base: VirtualFS, opts: LoadOptions, edits: ReadonlyMap<string, string | null>): LoadOptions {
   const replacement = (p: string) => {
     const text = edits.get(canonicalPath(p));
-    if (text === null) throw new ConflictError(`${p}: 削除するファイルが参照されています`);
+    if (text === null) throw new ConflictError(`${p}: Cannot delete a referenced file`);
     return text;
   };
   const fs: VirtualFS = {
@@ -157,19 +157,19 @@ export function resolveTargetSpec(
     }
     const sample = [...editable.values()][0];
     const ex = sample ? displayTarget(deckFile, sample, "/body/0") : "p01.json#/body/0";
-    throw new KumuError(`対象を --target <ファイル>[#<JSON Pointer>] で指定する（例: --target ${ex}）`);
+    throw new KumuError(`Specify --target <file>[#<JSON Pointer>], e.g. --target ${ex}`);
   }
   const hash = targetArg.indexOf("#");
   const filePart = hash >= 0 ? targetArg.slice(0, hash) : targetArg;
   const pointer = hash >= 0 ? targetArg.slice(hash + 1) : "";
   parsePointer(pointer);
-  if (!filePart) throw new KumuError(`--target "${targetArg}": ファイルパスがない（例: p01.json#/body/0）`);
+  if (!filePart) throw new KumuError(`--target "${targetArg}": Missing file path. Example: p01.json#/body/0`);
   const byDeck = absoluteReference(filePart, dirname(absoluteReference(deckFile)));
   const byCwd = absoluteReference(filePart);
   const file = existsSync(byDeck) ? byDeck : existsSync(byCwd) ? byCwd : "";
   if (!file) {
-    const known = [...editable.values()].map((f) => displayTarget(deckFile, f, "")).slice(0, 6).join("・");
-    throw new KumuError(`--target "${targetArg}": ファイルが見つからない（デッキ内のページ: ${known || "なし"}）`);
+    const known = [...editable.values()].map((f) => displayTarget(deckFile, f, "")).slice(0, 6).join(", ");
+    throw new KumuError(`--target "${targetArg}": File not found. Pages in this deck: ${known || "missing"}`);
   }
   return { file, pointer, page: pageIndexForFile(prepared, file) + 1 };
 }
@@ -190,14 +190,14 @@ export function inspectTarget(
   if (!editable.has(real)) {
     return {
       file: abs, target, pointer, page, editable: false,
-      reason: "このファイルはテーマ・参照台帳またはデッキ外のため書き換えられない",
+      reason: "Cannot edit a theme, a reference ledger or a file outside the deck",
       baseHash: "", element: null, ancestors: [], elements: [],
     };
   }
   const raw = readFileSync(abs, "utf8");
   const doc = parseJson(raw);
   const got = getAtPointer(doc, pointer);
-  if (!got.found) throw new KumuError(`${target}: JSON Pointer "${pointer}" の要素が見つからない`);
+  if (!got.found) throw new KumuError(`${target}: No element at JSON Pointer "${pointer}"`);
 
   // 意味のあるオブジェクト階層だけをパンくずに並べる（/body・/items・/areas など配列・辞書コンテナ中間層は省く）
   const ancestors: { pointer: string; label: string }[] = [];
@@ -234,12 +234,12 @@ export function applyVariantPatch(
   const options = { ...loadOpts, logWarnings: false };
   const prepared = prepareDeck(absDeck, options);
   const editable = editableFilesOf(prepared);
-  if (!editable.has(absFile)) throw new ForbiddenError(`${absFile}: デッキのページ・要素ファイルではないため書き換えられない`);
+  if (!editable.has(absFile)) throw new ForbiddenError(`${absFile}: Only deck pages and element files can be edited`);
 
   const rawText = readFileSync(absFile, "utf8");
   const curHash = sha256(rawText);
   if (curHash !== patch.baseHash) {
-    throw new ConflictError(`${absFile}: 読み込み後に外部で変更された（期待 ${patch.baseHash.slice(0, 19)} / 現在 ${curHash.slice(0, 19)}）。最新の状態でやり直す`);
+    throw new ConflictError(`${absFile}: File changed after reading (expected ${patch.baseHash.slice(0, 19)}, current ${curHash.slice(0, 19)}). Retry with the latest version.`);
   }
   const source = { file: absFile, pointer: patch.pointer, raw: rawText, document: parseJson(rawText) };
   const { text: patchedText } = preparePatch(absDeck, prepared, options, source, patch.value);

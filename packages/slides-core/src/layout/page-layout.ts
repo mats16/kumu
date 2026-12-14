@@ -36,8 +36,8 @@ export function badgeBoxes(slot: Spot, texts: string[], where: string, placement
   const limit = placement === "corner" ? PAGE_W : slot.w;
   if (need > limit + 1e-9) {
     throw new KumuError(placement === "corner"
-      ? `${where}: 札がページの幅（${PAGE_W} in）に入らない（要る幅 ${need.toFixed(2)} in）。札の文字を短くするか、数を減らす`
-      : `${where}: 札が置き場所の幅（テーマの badgeSlot.w ${slot.w} in）に入らない（要る幅 ${need.toFixed(2)} in）。札の文字を短くするか、数を減らすか、テーマの badgeSlot.w を広げる`);
+      ? `${where}: badges exceed the page width (${PAGE_W} in, need ${need.toFixed(2)} in). Shorten the labels or use fewer badges.`
+      : `${where}: badges exceed the theme badgeSlot.w (${slot.w} in, need ${need.toFixed(2)} in). Shorten the labels, use fewer badges or increase badgeSlot.w.`);
   }
   let x = (placement === "corner" ? PAGE_W : slot.x + slot.w) - need;
   const y = placement === "corner" ? 0 : slot.y, h = placement === "corner" ? CORNER_TAB_H : BADGE_H;
@@ -50,7 +50,7 @@ export function badgeBoxes(slot: Spot, texts: string[], where: string, placement
 /** ページが選んだ版面（page 系だけ）。 */
 export function pageLayoutOf(defs: LayoutDefs, name: string | null | undefined, where: string): PageLayout {
   const n = name ?? "page", l = defs.pageLayouts[n];
-  if (!l || l.extends !== "page") throw new KumuError(`${where}.pageLayout: ${l ? `版面「${n}」は ${publicName(l.extends)} 系で、本文のページには使えない` : `版面「${n}」がない`}（本文のページの版面: ${names(defs, "page").join("・")}）`);
+  if (!l || l.extends !== "page") throw new KumuError(`${where}.pageLayout: ${l ? `Layout "${n}" belongs to ${publicName(l.extends)} and cannot be used for a body page` : `Unknown layout "${n}"`}. Available body page layouts: ${names(defs, "page").join(", ")}`);
   return l;
 }
 
@@ -60,7 +60,7 @@ const hits = (a: [number, number, number, number], b: [number, number, number, n
 export function layoutWarnings(defs: LayoutDefs): string[] {
   const out: string[] = [];
   const { copyright: cb, pageNumber: nb } = footerFrames(defs.footer);
-  if (hits(cb, nb)) out.push("テーマの footer の copyright と pageNumber が重なる");
+  if (hits(cb, nb)) out.push("The theme footer copyright and pageNumber overlap");
   const top = Math.min(cb[1], nb[1]);
   const badge: [number, number, number, number] = [defs.badgeSlot.x, defs.badgeSlot.y, defs.badgeSlot.w, BADGE_H];
   for (const [name, l] of Object.entries(defs.pageLayouts)) {
@@ -68,11 +68,11 @@ export function layoutWarnings(defs: LayoutDefs): string[] {
     if (l.body) rs.push(["body", [l.body.x, l.body.y, l.body.w, l.body.bottom - l.body.y]]);
     if (l.citation) rs.push(["citation", [l.citation.x, l.citation.y, l.citation.w ?? 0, 0.3]]);
     for (const [k, a] of Object.entries(l.areas)) rs.push([`areas.${k}`, [a.x, a.y, a.w, a.h]]);
-    for (const [k, r] of rs) if (r[1] + r[3] > top + 0.001 && (hits(r, cb) || hits(r, nb))) out.push(`テーマの版面 ${publicName(name)} の ${k} が、フッターの行（${top} in から ${cb[3]} in）に重なる`);
+    for (const [k, r] of rs) if (r[1] + r[3] > top + 0.001 && (hits(r, cb) || hits(r, nb))) out.push(`Theme layout ${publicName(name)} block ${k} overlaps the footer (top ${top} in, height ${cb[3]} in)`);
     // 札の行は本文のページのキッカーの行に置く（キッカーは札の手前で縮める）。タイトルの文字に 0.05 in より深くかかれば知らせる
     const gap = l.extends === "page" ? TITLE_GAP : l.extends === "cover" ? COVER_TITLE_GAP : SECTION_TITLE_GAP;
     const title: [number, number, number, number] = [l.title.x, snap(l.title.y + gap) + 0.05, l.title.w ?? PAGE_W - l.title.x, 0.45];
-    if (hits(badge, title)) out.push(`テーマの badgeSlot が、版面 ${publicName(name)} のタイトルに重なる。badgeSlot の y を上げるか、版面の title を下げる`);
+    if (hits(badge, title)) out.push(`The theme badgeSlot overlaps the title in layout ${publicName(name)}. Move badgeSlot up or the title down.`);
   }
   return out;
 }

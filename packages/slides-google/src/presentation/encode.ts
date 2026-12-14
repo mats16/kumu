@@ -157,13 +157,13 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
   // 読める Google の状態でも、そのまま API で書けるとは限らない。
   const validateNode = (node: SceneNode<"resolved">): TableNode<"resolved"> | undefined => {
     if (node.kind === "image" && node.crop)
-      throw new KumuError(`画像「${node.id}」の crop（切り抜き・引き伸ばし）は Google Slides API で設定できない。元画像に反映したファイルに置き換え、crop を外す`, node.origin);
+      throw new KumuError(`The Google Slides API cannot crop or stretch image "${node.id}". Apply the crop to the source file and remove crop`, node.origin);
     let table = node.kind === "table" ? node : undefined;
     if (node.kind === "group") {
       for (const child of node.children) {
         const target = validateNode(child);
         if (!target) continue;
-        if (node.children.length > 1) throw new KumuError(`表「${target.id}」は Google Slides API でグループにまとめられない。表をグループの外に出す`, target.origin);
+        if (node.children.length > 1) throw new KumuError(`The Google Slides API cannot group table "${target.id}". Move the table outside the group`, target.origin);
         // 子が 1 つのグループは展開され、その変形も子の API オブジェクトへ送る。
         table = target;
       }
@@ -171,7 +171,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     if (table) {
       const [a, b, c, d] = node.transform ?? [1, 0, 0, 1];
       if (a !== 1 || b !== 0 || c !== 0 || d !== 1)
-        throw new KumuError(`表「${table.id}」の回転・反転・拡大縮小・せん断は Google Slides API で設定できない。transform は平行移動だけにするか、表を画像に置き換える`, node.origin ?? table.origin);
+        throw new KumuError(`The Google Slides API cannot rotate, flip, scale or shear table "${table.id}". Use only translation in transform or replace the table with an image`, node.origin ?? table.origin);
     }
     return table;
   };
@@ -503,7 +503,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         idMap.set(node.id, gid);
         return gid;
       }
-      throw new KumuError(`Encoder 未対応のノード種別: ${(node as { kind: string }).kind}`);
+      throw new KumuError(`Unsupported encoder node type: ${(node as { kind: string }).kind}`);
     };
 
     const encodeNode = (node: SceneNode<"resolved">): string => {

@@ -24,7 +24,7 @@ export async function inspect(pid: string, dir: string, client: GoogleClient): P
     if (!files.has(url)) {
       const r = await client.fetch(url, { timeout: TIMEOUT });
       const ext = EXT[r.headers.get("content-type")?.split(";")[0]?.trim() ?? ""];
-      if (!r.ok || !ext) throw new KumuError(`デッキの画像を取れなかった（HTTP ${r.status}、${r.headers.get("content-type") ?? "形式が分からない"}）`);
+      if (!r.ok || !ext) throw new KumuError(`Could not download a deck image (HTTP ${r.status}, ${r.headers.get("content-type") ?? "unknown format"})`);
       const name = `img-${files.size + 1}.${ext}`;
       files.set(url, name);
       images.push([name, new Uint8Array(await r.arrayBuffer())]);

@@ -47,13 +47,13 @@ export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
   if (askedHelp(argv) !== null) { console.log(HELP); return; }
   const args = parseArgs(argv), cmd = args.pos[0] ?? "", allowed = COMMANDS[cmd];
-  if (!allowed) throw new KumuError(`Canvas に ${cmd} は使えない。表示は kumu html・live、画像は kumu render、点検は kumu lint を使う`);
-  for (const key of [...args.flags.keys(), ...args.bools]) if (!allowed.includes(key)) { const near = nearKey(key, allowed); throw new KumuError(`Canvas の ${cmd} に ${key} は使えない${near ? `。${near} のことなら、そう書く` : "。使えるものは kumu " + cmd + " canvas.json --help"}`); }
-  if (cmd === "schema") { if (args.pos.length !== 2 || args.pos[1] !== "canvas") throw new KumuError("kumu schema canvas と書く"); console.log(JSON.stringify(canvasSchema(), null, 2)); return; }
-  if (args.pos.length !== 2) throw new KumuError(`kumu ${cmd} canvas.json と書く（入力は 1 ファイル）`);
-  if (["html", "render"].includes(cmd) && !one(args, "--out")) throw new KumuError(`${cmd} の出力先を --out <フォルダ> で渡す`);
+  if (!allowed) throw new KumuError(`Canvas does not support ${cmd}. Use kumu html or live to preview, render for images, or lint to check the board.`);
+  for (const key of [...args.flags.keys(), ...args.bools]) if (!allowed.includes(key)) { const near = nearKey(key, allowed); throw new KumuError(`Canvas ${cmd} does not accept ${key}.${near ? ` Did you mean ${near}?` : " See kumu " + cmd + " canvas.json --help"}`); }
+  if (cmd === "schema") { if (args.pos.length !== 2 || args.pos[1] !== "canvas") throw new KumuError("Use kumu schema canvas"); console.log(JSON.stringify(canvasSchema(), null, 2)); return; }
+  if (args.pos.length !== 2) throw new KumuError(`Pass one input file: kumu ${cmd} canvas.json`);
+  if (["html", "render"].includes(cmd) && !one(args, "--out")) throw new KumuError(`Specify the output directory for ${cmd} with --out <dir>`);
   const format = one(args, "--format") ?? "webp";
-  if (cmd === "render" && !["webp", "png", "svg"].includes(format)) throw new KumuError("--format は webp・png・svg のどれかにする");
+  if (cmd === "render" && !["webp", "png", "svg"].includes(format)) throw new KumuError("Choose --format webp, png or svg");
   applySettings(args, resolveSettings(args, ["--theme-dir", "--composer", "--assets"]));
   const file = resolve(args.pos[1]!), themeDirs = args.flags.get("--theme-dir");
   const composer = one(args, "--composer") === undefined ? undefined : await loadComposer(one(args, "--composer")!);
@@ -114,7 +114,9 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
           throw liveError("The canvas changed. Try again after it refreshes.", "Canvas が変更されました。更新後にもう一度お試しください", ConflictError);
         if (!canvas) {
           const message = diagnostics.map((d) => d.message).join("\n");
-          throw liveError(message.includes("mindmap") ? "Mind maps need one root and exactly one parent per other box. All boxes must be reachable from the root." : message, message);
+          if (message.includes("mindmap")) throw liveError("Mind maps need one root and exactly one parent per other box. All boxes must be reachable from the root.",
+            "マインドマップの根は 1 つにし、ほかの箱には親を 1 つずつ設定してください。根からすべての箱にたどれる必要があります。");
+          throw new KumuError(message);
         }
         snapshot.views.set(revision, { options: view, canvas });
         return { canvas, revision };

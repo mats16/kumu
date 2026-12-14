@@ -1,6 +1,6 @@
 import { tr } from "@kumu/ui";
 // 紙の大きさによらず、同じ画面のまま Canvas を更新する。
-import type { CanvasScene } from "@kumu/core/canvas";
+import type { CanvasLayout, CanvasLayoutControls, CanvasScene } from "@kumu/core/canvas";
 import { createCanvasLayers } from "./canvas-layers.ts";
 import type { RendererOptions } from "@kumu/render/svg";
 import { canvasFontNeeds } from "@kumu/render/canvas-graphics";
@@ -8,8 +8,9 @@ import { loadWebFonts } from "@kumu/render/webfonts";
 import { canvasPng } from "./canvas-export.ts";
 import { createRef } from "preact";
 import { drawCanvas, type CanvasRefs } from "./CanvasControls.tsx";
-import type { CanvasInput } from "@kumu/render/viewer-input";
+import type { CanvasInput as Snapshot } from "@kumu/render/viewer-input";
 
+export type CanvasInput = Snapshot & { layoutControls?: CanvasLayoutControls };
 export type CanvasViewer = {
   update(input: CanvasInput): string[];
   fit(): void;
@@ -25,9 +26,30 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
   const options: RendererOptions = { ...rendererOptions, resolveImage: (u) => images[u] ?? rendererOptions.resolveImage?.(u) ?? null };
   const refs: CanvasRefs = { root: createRef(), svg: createRef(), world: createRef(), menu: createRef(), summary: createRef() };
   let canvas = initial, x = 0, y = 0, scale = 1, touched = false, destroyed = false, exporting = false, status = "";
+  let controls: CanvasLayout | undefined = input.layoutControls, changing = false, layoutError = "", generation = 0;
+  async function change(layout: CanvasLayout["layout"], direction = controls!.direction) {
+    if (!controls || changing || (layout === controls.layout && direction === controls.direction)) return;
+    const current = generation;
+    changing = true;
+    layoutError = "";
+    draw();
+    try {
+      const next = await input.layoutControls!.resolve({ layout, direction });
+      if (destroyed || current !== generation) return;
+      controls = { layout, direction };
+      changing = false;
+      update(next);
+    } catch (error) {
+      if (destroyed || current !== generation) return;
+      changing = false;
+      layoutError = error instanceof Error ? error.message : String(error);
+      draw();
+    }
+  }
   const canCopy = !!navigator.clipboard?.write && typeof ClipboardItem !== "undefined";
   // 見た目は viewer.css の class で付ける。倍率の欄は apply のたびに描き直す
   const draw = (): void => drawCanvas(el, {
+    controls, changing, change, layoutError, dismissError: () => { layoutError = ""; draw(); },
     refs, title: canvas.title, onTitleClick: rendererOptions.onTitleClick, scale, exporting, canCopy, status,
     zoom: (factor) => { const r = svg.getBoundingClientRect(); zoom(factor, r.width / 2, r.height / 2); },
     fit: () => { touched = false; fit(); }, exportImage: (copy) => void exportImage(copy),
@@ -126,6 +148,11 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
   return {
     update(next) {
       if (destroyed) return [];
+      generation++;
+      input = next;
+      controls = next.layoutControls;
+      changing = false;
+      layoutError = "";
       images = next.images ?? {};
       return update(next.canvas);
     },

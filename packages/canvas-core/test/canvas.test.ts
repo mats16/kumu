@@ -8,6 +8,22 @@ import { matchFx } from "../../../tools/fixtures.ts";
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "../../../fixtures/canvas", name + ".json"), "utf8"));
 const basic = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "配置", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
+test("配置の切り替えは元の図を変えず、指定した配置での再コンパイルと一致する", async () => {
+  const input = fixture("mindmap");
+  const { canvas, layoutControls } = await compileCanvas(input, { layoutControls: true });
+  const view = { layout: "flow", direction: "down" } as const;
+  expect(await layoutControls!.resolve(view)).toEqual((await compileCanvas({ ...input, ...view })).canvas!);
+  expect(canvas).toEqual((await compileCanvas(input)).canvas);
+});
+
+test("マインドマップに切り替えられない場合も原稿の位置を返す", async () => {
+  const input = { ...basic(), edges: [] };
+  const { layoutControls } = await compileCanvas(input, { layoutControls: true });
+  const view = { layout: "mindmap", direction: "right" } as const;
+  const direct = await compileCanvas({ ...input, ...view });
+  await expect(layoutControls!.resolve(view)).rejects.toMatchObject({ origin: direct.diagnostics[0]!.origin });
+});
+
 test.each(["flow", "mindmap"])("%s の寸法・道筋・schema は同じ入力から再現できる", async (name) => {
   const input = fixture(name), r = await compileCanvas(input);
   expect(r.canvas).not.toBeNull();

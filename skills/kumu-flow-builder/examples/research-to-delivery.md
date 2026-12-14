@@ -7,7 +7,7 @@ description: >-
 
 # Research to delivery
 
-Use this workflow for a source-backed slide deck or document. It adapts the outline, source and whole-deck reviews in [Desk Tools](https://github.com/mats16/ai-desktools/tree/main/skills/deck-workflow). Use the kumu CLI with `kumu-refs` and either `kumu-slides` or `kumu-docs`.
+Use this workflow for a source-backed slide deck or document. It adapts the outline, source and whole-deck reviews in [Desk Tools](https://github.com/mats16/ai-desktools/tree/main/skills/deck-workflow). Use the kumu CLI with `kumu-core` and either `kumu-slides` or `kumu-docs`.
 
 **Where to start**
 
@@ -24,7 +24,7 @@ Read the request and available materials. In `outline.md` in the material's fold
 
 ## 2. Build the evidence and outline
 
-Open the allowed sources. With `kumu-refs`, record claims and their conditions in `refs.json`. Resolve disagreements against the originals. Keep proposals and unknowns distinct from findings. Before marking a fact verified, locate each quote as a continuous passage in the original and reproduce any calculation from its inputs. Run `kumu lint refs.json` and resolve errors.
+Open the allowed sources. With `kumu-core`, record claims and their conditions in `refs.json`. Resolve disagreements against the originals. Keep proposals and unknowns distinct from findings. Before marking a fact verified, locate each quote as a continuous passage in the original and reproduce any calculation from its inputs. Run `kumu lint refs.json` and resolve errors.
 
 For slides, read the two design references required by `kumu-slides` before planning the pages. Write one row per page or section in the outline.
 
@@ -36,13 +36,13 @@ For slides, read the two design references required by `kumu-slides` before plan
 
 ## 3. Draft from the reviewed outline
 
-For slides with repeated layouts, render representative body pages first, including a demanding example. Fix problems that would spread and record shared conventions in the outline. For a short deck of distinct pages, draft them together. Use `kumu-slides` to write `deck.json` and page files. For a document use `kumu-docs` to write `doc.json` and its Markdown body. Link the ledger and attach each claim's fact IDs to the page or section that states it.
+For slides with repeated layouts, render representative body pages first, including a demanding example. Fix problems that would spread and record shared conventions in the outline. For a short deck of distinct pages, draft them together. Use `kumu-slides` to write `deck.json` and page files. For a document use `kumu-docs` to write `doc.json` and its Markdown body. Link the ledger and bind each claim to the relevant page or section using the supported placements in `kumu-core`.
 
 ## 4. Check what the reader gets
 
 Use the current `deck.json` or `doc.json` in place of `<manifest>`. Keep the same build settings through delivery. For review only, use the available brief and supporting files, report proposed fixes without editing, and stop after this step.
 
-- **Evidence.** With a linked ledger, compare `kumu refs-dump <manifest>` with the originals. For existing work without a ledger, compare the Markdown or page JSON directly with available sources and flag unverifiable claims. Check the wording, units and qualifiers, including claims without numbers. Reverify changed facts with `kumu-refs`. Remove or qualify unsupported claims. Check that readers can distinguish an inference from a fact on the page itself, without seeing private notes.
+- **Evidence.** With a linked ledger, compare `kumu refs-dump <manifest>` with the originals. For existing work without a ledger, compare the Markdown or page JSON directly with available sources and flag unverifiable claims. Check the wording, units and qualifiers, including claims without numbers. Reverify changed facts with `kumu-core`. Remove or qualify unsupported claims. Check that readers can distinguish an inference from a fact on the page itself, without seeing private notes.
 - **Argument.** Read `kumu pages deck.json --brief` for slides, or the headings and opening sentences for a document. Compare with the reviewed outline if available. Does each conclusion follow? Can the reader answer the question and take the next step?
 - **Presentation.** Run `kumu lint <manifest>` (add `--external` for an external audience). Resolve errors and examine warnings. Render with `kumu render <manifest> --out render` in a directory unique to this material. Open every page image. Check what stands out, where readers could draw the wrong inference and whether terminology and visual conventions hold across pages.
 

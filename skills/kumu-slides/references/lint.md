@@ -109,7 +109,7 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 ### Reference and fact checks
 
 These checks use the ledger named by the deck's `refs` and the pages' `factIds`
-(the ledger format and `verifiedAt` are in the kumu-refs skill). They do not
+(the ledger format and `verifiedAt` are in [kumu-core](../../kumu-core/references/ledger.md)). They do not
 fetch source contents. A deck without `refs` gets none of them. Google-only lint
 without the local deck has no ledger metadata and skips these rules.
 

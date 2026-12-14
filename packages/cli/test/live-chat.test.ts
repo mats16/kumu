@@ -139,12 +139,13 @@ async function start(dir: string, args: string[], missingCmd = false) {
         options.tools.preset !== "claude_code" || options.systemPrompt.preset !== "claude_code" || options.hooks.PreToolUse ||
         options.allowedTools || options.disallowedTools?.join() !== "AskUserQuestion" || options.skills !== "all") throw Error("Claude Code のツール・権限・出力設定が不正");
       if (prompt.includes("@")) throw Error("原稿や指示の @ が添付に展開される");
-      const {file, selection, prompt: text, source, history, buildError} = JSON.parse(prompt);
+      const {file, selection, prompt: text, source, history, buildError, replyLanguage} = JSON.parse(prompt);
+      if (replyLanguage !== undefined || options.systemPrompt.append.includes("replyLanguage")) throw Error("プロンプトで応答言語を指定している");
       if (history || source) throw Error("履歴や原稿全体を再送している");
       const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection?.ids);
       const docs = buildError ? file.endsWith("docs.json") : Array.isArray(selection?.sources);
-      if (!options.systemPrompt.append.includes(docs ? "kumu:kumu-docs" : canvas ? "kumu:kumu-canvas" : "kumu:kumu-slides")) throw Error("スキルの指定が違う");
-      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-refs","kumu-flow-builder"]) {
+      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-core","kumu-flow-builder"]) {
+        if (options.systemPrompt.append.includes(name)) throw Error("使用するスキルを指定している");
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");
       }
       if (options.resume && !sessions.has(options.resume)) throw Error("未発行の会話");
@@ -215,6 +216,10 @@ async function start(dir: string, args: string[], missingCmd = false) {
         if (!buildError || selection !== undefined) throw Error("組み直しに失敗した画面の選択を使っている");
         writeFileSync(file, readFileSync(file + ".bak"));
         yield result("修復完了");
+        return;
+      }
+      if (text === "応答言語") {
+        yield result(options.settings?.language ?? "未指定");
         return;
       }
       if (text === "表示配置") {
@@ -344,7 +349,7 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
     expect((await save({ copyright: "© Example" })).status).toBe(200);
     expect(await (await fetch(first.url + "api/settings")).json()).toEqual({ language: "ja", author: { name: "", role: "", company: "private-company" }, copyright: "© Example" });
     expect((await save({ copyright: " " })).status).toBe(200);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ author: { company: "private-company" }, ui: { language: "ja" } });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ author: { company: "private-company" }, display_language: "ja" });
     await save({ author: { name: "Aki", role: "Engineer" } });
     await save({ author: { role: "" } });
     expect(JSON.parse(readFileSync(path, "utf8")).author).toEqual({ name: "Aki", company: "private-company" });
@@ -576,11 +581,21 @@ test("Canvas は選択を Claude に渡し、質問では書き込まず、失�
     const ask = (model: string, effort?: string) => post(srv.url, { prompt: "質問", model, effort, revision: input.revision });
     for (const body of [{ model: "unknown" }, { model: "test/light", effort: "high" }, { model: "default", composer: "sharp" }])
       expect((await post(srv.url, body, "preferences")).status).toBe(400);
-    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ ui: { language: "ja" } });
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ display_language: "ja" });
     const unavailable = await fetch(srv.origin + "/api/canvas/preferences", {
       method: "POST", headers: { "content-type": "application/json", "X-Kumu-Language": "en" }, body: JSON.stringify({ model: "unknown" }),
     });
     expect((await unavailable.json()).error).toContain("Model unavailable");
+    for (const [language, reply_language, expected] of [
+      ["ja", undefined, "未指定"], ["en", undefined, "未指定"], ["ja", "en", "English"], ["en", "ja", "Japanese"],
+    ] as const) {
+      writeFileSync(join(dir, ".kumu/config.json"), JSON.stringify({ display_language: language, agent: { reply_language } }));
+      const response = await fetch(srv.origin + "/api/canvas/chat", {
+        method: "POST", headers: { "content-type": "application/json", "X-Kumu-Language": language },
+        body: JSON.stringify({ prompt: "応答言語", revision: input.revision }),
+      });
+      expect((await response.json()).reply).toBe(expected);
+    }
     expect((await ask("unknown")).status).toBe(400);
     expect((await ask("test/light", "low")).status).toBe(400);
     expect((await ask("test/sonnet", "high")).status).toBe(400);
@@ -807,7 +822,7 @@ test.skipIf(!existsSync(CHROME))("保存した思考量が使えなくてもモ�
   const chrome = await openChrome(join(dir, "profile"));
   try {
     const config = join(dir, ".kumu/config.json");
-    writeFileSync(config, JSON.stringify({ ui: { language: "en", model: "test/sonnet", reasoning_effort: "max" } }));
+    writeFileSync(config, JSON.stringify({ display_language: "en", agent: { model: "test/sonnet", reasoning_effort: "max" } }));
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-canvas")', "作成ボタンが出ない");
     await chrome.click(".pick-canvas");
@@ -817,7 +832,7 @@ test.skipIf(!existsSync(CHROME))("保存した思考量が使えなくてもモ�
     await chrome.until('document.querySelector(".live-effort input")?.getAttribute("aria-valuetext") === "Auto"', "自動に戻せない");
     await chrome.click(".live-home");
     await chrome.until('location.pathname === "/"', "設定の保存後に戻れない");
-    expect(JSON.parse(readFileSync(config, "utf8")).ui).toEqual({ language: "en", model: "test/sonnet" });
+    expect(JSON.parse(readFileSync(config, "utf8"))).toEqual({ display_language: "en", agent: { model: "test/sonnet" } });
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
@@ -856,7 +871,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     expect(await chrome.evaluate(position)).toEqual(before);
     expect(await chrome.evaluate('document.querySelector("nav button:last-child").textContent')).toBe("Page 2");
     expect(await chrome.evaluate('document.querySelector("main").textContent')).toContain("続き。");
-    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.language).toBe("en");
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).display_language).toBe("en");
     await openSettings(chrome);
     await chrome.click('textarea[name="name"]');
     await chrome.send("Input.insertText", { text: "Aki" });
@@ -869,7 +884,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     expect(await chrome.evaluate('document.querySelector("#copyright").value')).toBe("");
     await chrome.click("dialog button[type=submit]");
     await chrome.until(`document.querySelector("main").textContent.includes("${notice}")`, "会社名から著作権表示を生成できない");
-    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ author: { name: "Aki", role: "Engineer", company: "Acme" }, ui: { language: "en" } });
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ author: { name: "Aki", role: "Engineer", company: "Acme" }, display_language: "en" });
     await openSettings(chrome);
     expect(await chrome.evaluate('document.querySelector("#copyright").placeholder')).toBe(notice);
     await chrome.click("#copyright");
@@ -877,7 +892,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     await chrome.click("dialog button[type=submit]");
     await chrome.until('document.querySelector("main").textContent.includes("© Example")', "コピーライトが反映されない");
     const path = join(dir, ".kumu/config.json"), copyright = "© Acme\nConfidential";
-    writeFileSync(path, JSON.stringify({ copyright, author: { company: "Acme\nJapan" }, ui: { language: "en" } }));
+    writeFileSync(path, JSON.stringify({ copyright, author: { company: "Acme\nJapan" }, display_language: "en" }));
     await changeLanguage(chrome, "ja");
     await chrome.until('document.documentElement.lang === "ja"', "言語を変更できない");
     expect(JSON.parse(readFileSync(path, "utf8")).copyright).toBe(copyright);
@@ -1015,7 +1030,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     for (const type of ["mousePressed", "mouseReleased"])
       await chrome.send("Input.dispatchMouseEvent", { type, x: 5, y: 5, button: "left", clickCount: 1 });
     await chrome.until('!document.querySelector("dialog")', "設定を閉じられない");
-    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ ui: { language: "ja", model: "test/sonnet", reasoning_effort: "medium" } });
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ display_language: "ja", agent: { model: "test/sonnet", reasoning_effort: "medium" } });
     await chrome.click("textarea");
     await chrome.key("Enter");
     await chrome.until('document.querySelector("[role=log]").textContent.includes(\'回答 ["root"] 1\')', "会話を続けられない");
@@ -1043,7 +1058,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.evaluate("window.releaseSave()");
     await chrome.until('location.pathname === "/" && !location.search', "設定の保存後に以前のフォルダに戻ってしまった");
     await chrome.until('!!document.querySelector(".pick-list .pick-canvas")', "選択画面に戻れない");
-    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.reasoning_effort).toBeUndefined();
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).agent.reasoning_effort).toBeUndefined();
     expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-list .pick-file")].map(f => f.textContent)')).toEqual(["canvas-2.json", "canvas.json"]);
     await chrome.evaluate('document.querySelector(".pick-names summary").focus()');
     await chrome.key("Enter");

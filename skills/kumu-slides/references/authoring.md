@@ -156,7 +156,7 @@ Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, `speaker`, number labels
 
 - `src` of `image`:
   - A path relative to the page JSON (`assets/arch.png`)
-  - `asset:gcp/bigquery.png`: looked up in the folders passed with `--assets <folder>` (repeatable). For images reused across decks, such as logos
+  - A [shared image](../../kumu-core/references/shared-images.md) such as `asset:acme/logo-color.png`. The CLI searches `--assets`, then `KUMU_ASSETS`, then `$KUMU_HOME/assets` (default `~/.kumu/assets`)
   - `https://…`: used as is (SVG is converted to PNG). The aspect ratio is unknown, so write `w` and `h`
 - Put what the image shows in `alt`.
 - `borderColor` adds an outline and supplies the default color of an attached `badge`. A badge without a parent border still renders with a lint warning.
@@ -188,7 +188,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 | Missing `apiVersion` | Start every file with `"apiVersion": "slides/v1"` and `kind` |
 | Unknown key with a suggested spelling | Use the suggested key or one from the list. Each component allows different keys (`row` does not take `h`, etc.) |
 | Invalid color role such as `"NAVY"` | A name that is not a role, or a 6-digit value, was written. Use one of the listed role names |
-| Image file not found | `src` is relative to the page JSON's folder. For `asset:`, pass `--assets` |
+| Image file not found | `src` is relative to the page JSON's folder. For `asset:`, check the path inside the [shared image folders](../../kumu-core/references/shared-images.md#reference-the-same-file) |
 | Unknown image aspect ratio | Write `w` and `h` for URL images |
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
@@ -196,7 +196,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 
 ## Sources and facts (`refs`, `factIds`, `citation`)
 
-The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "refs/v1"`), written and checked with the **kumu-refs** skill, often before any page exists. A deck reads it with one key; nothing is copied into the deck:
+The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "refs/v1"`), written and checked with [kumu-core](../../kumu-core/references/ledger.md), often before any page exists. A deck reads it with one key; nothing is copied into the deck:
 
 ```json
 { "apiVersion": "slides/v1", "kind": "deck", "name": "提案", "refs": "../research/refs.json", "pages": ["01-cover.json", "02-results.json"] }
@@ -216,7 +216,8 @@ The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "ref
 ```
 
 - `refs` is one ledger file, relative to deck.json. Nested decks do not inherit it; name the same ledger in the inner deck.json. `live` watches the ledger.
-- `factIds` ties the page to the claims it makes, and through them to their sources; it draws nothing. Lint then checks those facts (verified, sources strong and fresh) and compares the page's numbers with their claims. A page with numbers and no `factIds` gets `ref/no-facts`, listing the facts whose claim has each number; bind one only when its claim's subject and conditions match the page.
+- Only `page` (the default) and `blank` accept `factIds` and `citation`. A `spotlight` reads both from its `base` page. Omit both keys on `cover`, `divider` and the spotlight itself.
+- `factIds` links claims to their sources without drawing anything. Lint checks those facts (verification, source strength and freshness) and compares the page's numbers with their claims. For `ref/no-facts`, bind a suggested fact only if its subject and conditions match the page.
 - `citation` is the source line under the body, a markup string like any other text. What it says is the page's choice: it can name the section used, or leave out a source the ledger keeps only for checking. It is never drawn from the ledger.
 - `kumu lint deck.json --external` checks the deck as external-facing: a link to a source that is not `public` in the ledger is an error.
-- To check the claims of a deck against their sources, `kumu refs-dump deck.json [--pages 3,5]` prints the ledger next to each page's JSON. Rules and output: [lint.md](lint.md#reference-and-fact-checks) and the kumu-refs skill.
+- To check the claims of a deck against their sources, `kumu refs-dump deck.json [--pages 3,5]` prints the ledger next to each page's JSON. Rules and output: [lint.md](lint.md#reference-and-fact-checks) and [kumu-core](../../kumu-core/references/ledger.md).

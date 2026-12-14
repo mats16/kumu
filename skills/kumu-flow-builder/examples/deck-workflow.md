@@ -7,7 +7,7 @@ description: >-
 
 # Desk Tools deck-workflow for kumu
 
-Follow this file for one deck or document. It adapts the [Desk Tools production steps](https://github.com/mats16/ai-desktools/tree/8e992597016922517535c2452d57b70ff595c789/skills/deck-workflow) to local kumu files. It needs `kumu-refs` and `kumu-slides` or `kumu-docs`. No Desk Tools scripts, workspace services or automatic Drive writes are assumed.
+Follow this file for one deck or document. It adapts the [Desk Tools production steps](https://github.com/mats16/ai-desktools/tree/8e992597016922517535c2452d57b70ff595c789/skills/deck-workflow) to local kumu files. It needs `kumu-core` and `kumu-slides` or `kumu-docs`. No Desk Tools scripts, workspace services or automatic Drive writes are assumed.
 
 The lead owns the outline, ledger, manifest and final integration. Record decisions, current version, open findings and the next step in the material's `outline.md`. On resuming, check this record against the current files. The user's choices override this example.
 
@@ -30,7 +30,7 @@ Use a full outline at any size if the purpose is unclear. Give independent revie
 1. Open or create one folder for this material. Read the request, existing work, local instructions and delivery constraints. Protect previous edits.
 2. Read related materials and audience history available to this project. Record decisions and rejected directions that a new reader needs.
 3. Find reusable internal work within the allowed inputs. Note the source and page of each reuse and check its current applicability.
-4. Open the original records for this audience. With `kumu-refs`, log sources and candidate claims in `refs.json`. Separate measurements, proposals, assumptions and unknowns. Reconcile conflicting versions. Before verification, locate each quote as a continuous passage and reproduce calculations from inputs with matching periods and units. Run `kumu lint refs.json` and resolve errors.
+4. Open the original records for this audience. With `kumu-core`, log sources and candidate claims in `refs.json`. Separate measurements, proposals, assumptions and unknowns. Reconcile conflicting versions. Before verification, locate each quote as a continuous passage and reproduce calculations from inputs with matching periods and units. Run `kumu lint refs.json` and resolve errors.
 
 ## 5. Agree on the brief and review the plan
 
@@ -53,7 +53,7 @@ Separate findings into deck-wide conventions, rules for a particular form, and o
 
 ## 7. Write and integrate
 
-Use the format skill. Link each page or section to its facts. For documents one writer owns `doc.json` and the Markdown body. For slides write one JSON file per page.
+Use the format skill. Link facts to the slide pages or document sections that support fact IDs, following `kumu-core`. For documents one writer owns `doc.json` and the Markdown body. For slides write one JSON file per page.
 
 When splitting is both useful and permitted, group the remaining pages by chapter or related diagrams. Keep one diagram family with one writer. Give each writer the request, outline version, shared conventions, fixed terms and values, relevant evidence, corrected examples and **exclusive filenames**. A writer's brief can read as follows.
 

@@ -24,10 +24,10 @@ test("同梱した skills.bundle はリポジトリの skills/ と完全に一�
   }
 });
 
-test.each(["claude", "codex"])("%s プラグインには CLI と同じスキルが揃う", (agent) => {
-  const manifest = join(import.meta.dir, "../../../skills", `.${agent}-plugin/plugin.json`);
-  const { skills } = JSON.parse(readFileSync(manifest, "utf8"));
-  expect(skills.sort()).toEqual([...readSkillBundle().keys()].map(name => `./${name}`).sort());
+test.each(["claude", "codex"])("%s プラグインでも同梱スキルがすべて見つかる", (agent) => {
+  const file = join(import.meta.dir, "../../../skills", `.${agent}-plugin`, "plugin.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  expect(manifest.skills.sort()).toEqual([...readSkillBundle().keys()].map((name) => `./${name}`).sort());
 });
 
 test("ワークフローの作成は Claude Code・pi・Codex で明示的に呼び出したときに限る", () => {

@@ -70,8 +70,9 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
     "company": "Example, Inc."
   },
   "composer": "sharp",
-  "ui": {
-    "language": "en",
+  "display_language": "en",
+  "agent": {
+    "reply_language": "ja",
     "model": "sonnet",
     "reasoning_effort": "medium"
   },
@@ -92,15 +93,16 @@ Slide covers use `author.name`, `author.role` and `author.company` by default. A
 | `author.role` | `--author-role` | `KUMU_AUTHOR_ROLE` | Slide covers |
 | `author.company` | `--company` | `KUMU_COMPANY` | Slide covers and the default notice for Slides and Docs |
 
-The settings gear in every Live screen edits `ui.language`, `author` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to author or copyright refresh previews on the same server. Explicit copyright text takes precedence.
+The settings gear in every Live screen edits `display_language`, `author` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to author or copyright refresh previews on the same server. Explicit copyright text takes precedence.
 
-The `ui` section controls live previews. Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
+Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
 
-- `ui.language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. This setting affects the Live interface only. CLI messages and lint diagnostics are always in English. Source text, user feedback and `docs.lang` are preserved.
-- `ui.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
-- `ui.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
+- `display_language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. This setting affects the Live interface only. CLI messages and lint diagnostics are always in English. Source text, user feedback and `docs.lang` are preserved.
+- `agent.reply_language` accepts English (`"en"`) or Japanese (`"ja"`). Live reads it on each chat request and sends no language preference when omitted. Claude Code uses the first language set in this order: managed policy, `agent.reply_language`, local settings, user settings. If none sets a language, Claude chooses. The interface language is independent. The source language stays unchanged unless you ask for a translation.
+- `agent.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
+- `agent.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
 
-All keys are optional. The `author`, `ui` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
+All keys are optional. The `author`, `agent` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
 `author.company` and `copyright` are shared. `composer` applies to slides and `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
 
@@ -117,6 +119,8 @@ Unknown keys and malformed JSON stop commands that read settings. Each command v
 
 - The `skills` diagnostic reports protected skill names in each target. Its remedy lists the affected absolute paths to move aside and preserve (move a symlink itself, not its target) before running the scope-specific install command. Unmodified managed copies only need the install command.
 
-The default slide theme search directory is `$KUMU_HOME/theme`, and the default shared asset search directory for Slides and Docs is `$KUMU_HOME/assets` (default root `~/.kumu`). They may be absent until you add files. Search order is all flag directories in supplied order, all environment directories in supplied order, then the fixed directory. The first matching file wins; flags add directories without hiding environment or fixed directories. `--theme-dir` / `KUMU_THEME_DIR` add theme directories; `--assets` / `KUMU_ASSETS` add asset directories. Separate environment directories with `:` on macOS/Linux or `;` on Windows. `theme_dir` and `assets` are not accepted in config.json. Theme files are `<name>.json`; the built-in themes remain available. Assets are reusable input files such as logos and diagrams. Slides resolve `asset:logo.png` from the asset search list; Docs first try the path beside the Markdown or manifest, then the asset search list. Local input folders in examples are named `assets`; rendered gallery pictures are `previews`, while downloaded Google page images remain output images. These user files live outside `cache/` and are not removed when clearing caches. Library callers pass explicit search directories and do not read these CLI defaults.
+The CLI searches `$KUMU_HOME/theme` for named slide and canvas themes and `$KUMU_HOME/assets` for [shared images](../../kumu-core/references/shared-images.md) in Slides, Canvas and Docs. Both directories can be absent until you add files. They live outside `cache/` and survive cache cleanup.
+
+Search order is all flag directories in supplied order, all environment directories in supplied order, then the fixed directory. The first matching file wins. `--theme-dir` / `KUMU_THEME_DIR` add theme directories. `--assets` / `KUMU_ASSETS` add asset directories. Separate environment directories with `:` on macOS/Linux or `;` on Windows. `theme_dir` and `assets` are not accepted in config.json. Theme files are `<name>.json` and the built-in themes remain available. Library callers pass explicit search directories and do not read these CLI defaults.
 
 `browser` is not accepted in config.json and has no environment setting. `compare --browser <Chrome executable>` adds Chrome-versus-resvg pixel differences (`pixels.browser`) and Chrome-versus-engine text-width drift (`drift`, pt); the main Google-versus-resvg metric (`pixels.gslides`) still runs. Pixel disagreement alone does not identify which renderer needs correction. Omitting the flag skips those browser diagnostics. `doctor` only auto-detects Chrome/Chromium availability and does not accept this option.

@@ -13,7 +13,7 @@ export function japaneseHome(dir: string) {
   mkdirSync(shared, { recursive: true });
   mkdirSync(dirname(fonts), { recursive: true });
   if (!existsSync(fonts)) symlinkSync(shared, fonts, process.platform === "win32" ? "junction" : "dir");
-  if (!existsSync(config)) writeFileSync(config, JSON.stringify({ ui: { language: "ja" } }));
+  if (!existsSync(config)) writeFileSync(config, JSON.stringify({ display_language: "ja" }));
   return home;
 }
 

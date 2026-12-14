@@ -35,7 +35,7 @@ function writeDeck(dir: string) {
 test.each(["ja", "en"])("Live の言語が %s でも CLI の案内と受信エラーは英語で原稿の名前はそのまま", async (language) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-language-"));
   try {
-    writeFileSync(join(dir, "config.json"), JSON.stringify({ ui: { language } }));
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ display_language: language }));
     const file = join(dir, "原稿.json");
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "確認" }));
     const server = await startLive(["live", file, "--no-open", "--feedback"], { home: dir });

@@ -78,7 +78,7 @@ async function start(dir: string, args: string[]) {
   writeFileSync(executable, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   return startLive([`
     import { mock } from "bun:test";
-    import { readFileSync, writeFileSync } from "node:fs";
+    import { readFileSync, realpathSync, writeFileSync } from "node:fs";
     import { dirname, join } from "node:path";
     const sdk = "@anthropic-ai/claude-agent-sdk";
     const sessions = new Map();
@@ -210,6 +210,16 @@ async function start(dir: string, args: string[]) {
           return output.hookSpecificOutput?.additionalContext;
         };
         if (docs) {
+          if (text === "リンク先確認。") {
+            const reports = [];
+            for (const name of [...value.body, file]) {
+              const path = realpathSync.native(name);
+              writeFileSync(path, readFileSync(path));
+              reports.push(await hook("Edit", path));
+            }
+            yield result(JSON.stringify(reports));
+            return;
+          }
           const body = join(dirname(file), value.body.at(-1));
           writeFileSync(body, "# " + text + "\\n\\n更新しました。\\n");
           const report = await hook("Edit", body);
@@ -481,6 +491,24 @@ test("文書は表示ページの原稿位置を渡し、本文の保存後に�
     writeFileSync(join(sub, "a.md"), "別の場所で保存。\n");
     expect((await post(srv.url, { prompt: "質問", revision: updated.revision, page: 2 })).status).toBe(409);
   } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.skipIf(process.platform === "win32")("文書と本文のリンク先を直接編集しても拡張子によらず元の文書を点検する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-lint-"));
+  writeFileSync(join(dir, "manifest"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "文書", body: ["a.md", "b.md"] }));
+  writeFileSync(join(dir, "source.markdown"), "# 見出し。\n");
+  writeFileSync(join(dir, "source.json"), "本文。\n");
+  symlinkSync("manifest", join(dir, "doc.json"));
+  symlinkSync("source.markdown", join(dir, "a.md"));
+  symlinkSync("source.json", join(dir, "b.md"));
+  const srv = await start(dir, ["doc.json"]);
+  try {
+    const { revision } = await firstSession(srv.url);
+    const response = await post(srv.url, { prompt: "リンク先確認。", page: 1, revision });
+    const result = await response.json();
+    expect(response.status, result.error).toBe(200);
+    expect(JSON.parse(result.reply)).toEqual(Array(3).fill(expect.stringMatching(/doc\.json[\s\S]*structure\/head-period/)));
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
 test("Canvas は選択を Claude に渡し、質問では書き込まず、失敗後も送れる", async () => {

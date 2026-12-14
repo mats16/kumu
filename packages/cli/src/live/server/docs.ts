@@ -14,14 +14,14 @@ export function docsLive(file: string, lintFlags: string[]) {
   let current: { revision: string; inputs: SourceInputs; pages: string[][] } | undefined;
 
   function lintArgs(edited: string) {
-    const manifest = realpathSync.native(file);
-    if (edited.endsWith(".md")) {
+    try {
+      const manifest = realpathSync.native(file), path = canonicalFile(edited);
+      if (path === manifest) return [file, ...lintFlags];
       // 同じターンで body を追加できるので、プレビューの再描画を待たずに読み直す。
       const { body } = validateDocument(JSON.parse(readFileSync(file, "utf8")), file);
-      const path = canonicalFile(edited);
-      if (!body.some(name => canonicalFile(resolve(dirname(manifest), name)) === path)) return;
-    } else if (canonicalFile(edited) !== manifest) return [edited];
-    return [file, ...lintFlags];
+      if (body.some(name => canonicalFile(resolve(dirname(manifest), name)) === path)) return [file, ...lintFlags];
+    } catch { /* 文書をたどれないときも、編集した JSON 自体は点検する。 */ }
+    return /\.json$/i.test(edited) ? [edited] : undefined;
   }
 
   return {

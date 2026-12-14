@@ -79,9 +79,8 @@ type LintArgs = (file: string) => string[] | undefined;
 const lint = (skill: Skill, args: LintArgs): HookCallback => async (input, _, { signal }) => {
   if (input.hook_event_name !== "PostToolUse" || !isDict(input.tool_input)) return {};
   const file = input.tool_input.file_path;
-  if (typeof file !== "string") return {};
-  const markdown = skill === "kumu-docs" && file.endsWith(".md");
-  if (!markdown && !/\.json$/i.test(file)) return {};
+  // 文書のリンク先はマニフェストや本文と拡張子が異なることがある。
+  if (typeof file !== "string" || (skill !== "kumu-docs" && !/\.json$/i.test(file))) return {};
   // PATH にある別の版を拾わず、live を起動した CLI で検査する。
   const cli = import.meta.url.includes("/$bunfs/") ? [] :
     [fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../cli.ts" : "./cli.js", import.meta.url))];

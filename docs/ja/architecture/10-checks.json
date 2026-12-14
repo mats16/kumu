@@ -1,0 +1,92 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "症状から確認方法を選ぶ",
+ "lead": "lint を通っても、ページ全体の読みやすさは画像で確認する必要がある。",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "未知の項目",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "スキーマを検証",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "原稿のパスとキーを確認",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "窮屈な配置",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "手元で画像を出力",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "ページ全体を確認",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Google だけで起こる改行",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "保存後の表示と比較",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "最初に異なる行を探す",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

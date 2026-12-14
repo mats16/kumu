@@ -1,0 +1,48 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "row で順序と接続を表す",
+ "lead": "コンポーザーがカードを展開し、レイアウト処理が幅を割り当ててカードの端をつなぐ。",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    0.8,
+    1.6
+   ],
+   "valign": "middle",
+   "items": [
+    {
+     "type": "code",
+     "title": "body[0]",
+     "fontSize": 10,
+     "code": "{\"type\": \"row\", \"arrows\": true,\n \"items\": [\n  {\"type\": \"card\", \"num\": 1,\n   \"title\": \"取り込み\",\n   \"text\": \"元データを保存\"},\n  {\"type\": \"card\", \"num\": 2,\n   \"title\": \"整形\",\n   \"text\": \"- 型を変換\\n- 重複を除去\"},\n  {\"type\": \"card\", \"num\": 3,\n   \"title\": \"集計\",\n   \"text\": \"毎朝更新\"}]}"
+    },
+    {
+     "type": "row",
+     "arrows": true,
+     "items": [
+      {
+       "type": "card",
+       "num": 1,
+       "title": "取り込み",
+       "text": "元データを保存"
+      },
+      {
+       "type": "card",
+       "num": 2,
+       "title": "整形",
+       "text": "- 型を変換\n- 重複を除去"
+      },
+      {
+       "type": "card",
+       "num": 3,
+       "title": "集計",
+       "text": "毎朝更新"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

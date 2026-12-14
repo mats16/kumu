@@ -36,3 +36,9 @@ iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 0; border-r
   header strong { display: block; }
   iframe { min-height: 16rem; }
 }
+:lang(ja) main { line-height: 1.85; }
+@media (max-width: 540px) {
+  header { flex-wrap: wrap; gap: .5rem 1rem; }
+  header a:first-child { flex-basis: 100%; }
+  header strong { display: inline; }
+}

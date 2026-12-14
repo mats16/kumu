@@ -1,0 +1,75 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "幅は親から子へ、高さは子から親へ伝わる",
+ "lead": "親が割り当てた幅で文章を折り返すと、子に必要な高さが分かる。",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "使える幅",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "間隔を引く",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "比率に応じて配分",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "各カードを計測",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "items": [
+        {
+         "type": "card",
+         "title": "抽出",
+         "text": "原稿を読み込む。"
+        },
+        {
+         "type": "card",
+         "title": "検証",
+         "text": "必須項目を確認する。\n未知のキーを検出する。\n原稿の位置を示す。"
+        },
+        {
+         "type": "card",
+         "title": "出力",
+         "text": "結果を書き出す。"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "最も高いカードに合わせて行の高さが決まり、その下から次の行が始まる。",
+       "align": "center"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

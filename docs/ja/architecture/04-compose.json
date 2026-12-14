@@ -1,0 +1,67 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "既存の描画処理で独自の部品を表示する",
+ "lead": "プロジェクト専用の警告を、背景色を付けた標準のテキストに展開する。",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "code",
+         "title": "独自の部品",
+         "code": "{\n  \"type\": \"warning\",\n  \"text\": \"入力エラー\"\n}"
+        },
+        {
+         "type": "code",
+         "title": "展開後",
+         "code": "{\n  \"type\": \"text\",\n  \"backgroundColor\": \"ACCENT_SOFT\",\n  \"text\": \"入力エラー\"\n}"
+        },
+        {
+         "type": "text",
+         "text": "入力エラー",
+         "backgroundColor": "ACCENT_SOFT",
+         "align": "center",
+         "valign": "middle"
+        }
+       ]
+      },
+      {
+       "type": "grid",
+       "columns": 3,
+       "items": [
+        {
+         "type": "card",
+         "title": "スキーマ",
+         "text": "警告が受け付ける項目を定義する。",
+         "backgroundColor": "PANEL"
+        },
+        {
+         "type": "card",
+         "title": "展開",
+         "text": "組み込み要素に変換し、リンクや矢印が参照する ID を残す。",
+         "backgroundColor": "PANEL"
+        },
+        {
+         "type": "card",
+         "title": "テーマ",
+         "text": "色の役割を、この資料で使う色に変換する。",
+         "backgroundColor": "PANEL"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

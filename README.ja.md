@@ -18,7 +18,7 @@
 
 手元の描画は、行を決めてから描く。CLI は書体のファイルの字幅で、ブラウザー（`@mats16/kumu/viewer`・`index.html`）は読み込んだ Web フォントを測って決める。アプリはライブラリとスタイルシート、JSON で描ける。組んだデッキを見せるだけなら、ページは `@mats16/kumu/viewer`（`mountViewer`・`createRenderer`）と `@mats16/kumu/viewer.css` を読む（[組み込みの手順](skills/kumu-slides/references/frontend.md)）。`@mats16/kumu/compile`（`compileDeck`）はブラウザーの中でページの JSON を組むときだけ読む（[docs/rendering.md](docs/rendering.md)）。ページにその書体の `@font-face` がなければ、ブラウザーのライブラリが Google Fonts から取る（`createRenderer({ webFonts: false })` で止める）。Google に組むとき（`new`・`plan`・`apply`）は、CLI が書体のファイルで決めた行の切れ目に改行（`\v`）を入れて渡すので、Google の行も手元の行になる。そのため、書体を取れなければ止まる。仕組みと測った値は [docs/rendering.md](docs/rendering.md)。
 
-[開発者ガイド](https://mats16.github.io/kumu/) · [アーキテクチャとスライド](https://mats16.github.io/kumu/architecture.html) · [AI エージェント向け Markdown 索引](https://mats16.github.io/kumu/llms.txt)
+[開発者ガイド](https://mats16.github.io/kumu/ja/) · [アーキテクチャとスライド](https://mats16.github.io/kumu/ja/architecture.html) · [AI エージェント向け Markdown 索引](https://mats16.github.io/kumu/ja/llms.txt)
 
 ## 今の段階
 

@@ -1,0 +1,74 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "Canvas routes connections after placing nodes",
+ "lead": "A board can grow in either direction. Node measurements give the graph layout its constraints.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Measure labels",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "Size nodes",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Place groups with ELK",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Route edges",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "grid",
+       "columns": 3,
+       "items": [
+        {
+         "type": "card",
+         "title": "Shared notation",
+         "text": "Slides and Canvas use the same element schemas and composer expansion.",
+         "backgroundColor": "PANEL"
+        },
+        {
+         "type": "card",
+         "title": "Board geometry",
+         "text": "CanvasScene holds positioned nodes and routed connections in board coordinates.",
+         "backgroundColor": "PANEL"
+        },
+        {
+         "type": "card",
+         "title": "Viewport",
+         "text": "The viewer pans and zooms over the board without repaginating it.",
+         "backgroundColor": "PANEL"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

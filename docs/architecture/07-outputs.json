@@ -1,0 +1,73 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "The preview and Google Slides share resolved text",
+ "lead": "Font metrics turn estimated positions into explicit lines and baselines before the output paths split.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "compileDeck",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "Estimated SceneDeck",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "resolveTextLayout",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Resolved SceneDeck",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "grid",
+       "columns": 2,
+       "items": [
+        {
+         "type": "card",
+         "title": "Local rendering",
+         "text": "The viewer displays SVG. The rasterizer turns it into WebP or PNG.",
+         "backgroundColor": "PANEL"
+        },
+        {
+         "type": "card",
+         "title": "Google Slides",
+         "text": "Requests encode shapes and text runs. Google can still rewrap text.",
+         "backgroundColor": "PANEL"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "Compare saved Google thumbnails with local images to check the difference.",
+       "align": "center"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

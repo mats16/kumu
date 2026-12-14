@@ -2,8 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "type": "cover",
- "kicker": "kumu | A practical guide",
- "title": "Write slides in JSON and review them as images",
- "subtitle": "One declarative source drives local previews and Google Slides",
- "speakerNotes": "This presentation was built from JSON using kumu and published as HTML on GitHub Pages. We start with authoring, then look inside the compiler and add components."
+ "kicker": "Developer guide",
+ "title": "Inside kumu",
+ "subtitle": "How kumu lays out slides, documents and canvases"
 }

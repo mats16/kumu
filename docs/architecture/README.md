@@ -1,26 +1,27 @@
-# How kumu works
+# Architecture
 
-[deck.json](deck.json) explains how to write slide JSON, check lint findings and images, and build Google Slides. The second half follows the SceneDeck from composition and layout through local rendering and Google encoding, including the measurements behind SVG parity. It covers adding components with a composer and the roles of the theme, composer, layout, renderer and encoder.
+A source file describes content and relationships. The compiler for each format decides what to measure and where to place it. The [illustrated tour](https://mats16.github.io/kumu/deck/) follows those decisions through the three compilers.
 
-On pages 6, 8 and 9, the element on the right illustrates the JSON on the left. Keep the two in sync.
+## Slides share geometry across outputs
 
-## Check locally
+[compileDeck](../../packages/slides-core/src/compile-deck.ts) reads the manifest and pages through a virtual file system. The [composer](../../packages/elements/src/composer.ts) expands components before layout. For example, a warning can expand to a text box with a theme color. A row allocates widths to its children, then uses their measured heights to position the next row.
 
-Run from the repository root using the Bun version in `.bun-version`. The first run downloads fonts and icons.
+The result is an estimated `SceneDeck`. [Text resolution](../../packages/core/src/scene.ts) uses font metrics to settle line breaks and baselines. In Japanese, a phrase that crosses the right edge may move to the next line together with its punctuation. The [rendering notes](../rendering.md) explain these decisions and their limits.
 
-```sh
-bun install --frozen-lockfile
-bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
-bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
-perl -pi -e 's/^<html lang="ja">/<html lang="en">/' _site/index.html
-```
+The [SVG renderer](../../packages/render/src/page-svg.ts) and [Slides encoder](../../packages/slides-google/src/presentation/encode.ts) consume resolved geometry. If both outputs are wrong, inspect the scene first. If only Google differs, compare the encoded requests, saved shapes and [thumbnail measurements](../compare.md). Google can wrap text again.
 
-The last command sets the language of this deck and its viewer controls to English, as the Pages workflow does. Open `_site/index.html` in a browser. The embedded fonts and images work offline.
+## Documents branch before pagination
 
-## Publish to GitHub Pages
+[Docs core](../../packages/docs-core/README.md) turns the manifest and Markdown blocks into `DocumentIR`. For a local preview, image dimensions and paragraph metrics determine page breaks in a resolved scene. The [Google adapter](../../packages/docs-google/README.md) writes paragraphs and styles from the document IR. Google paginates the result independently.
 
-1. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** once. The workflow cannot enable Pages.
-2. Merge into `main`. The [Pages workflow](../../.github/workflows/pages.yml) checks the deck, builds the HTML and publishes it on changes to the deck, `packages/`, the workflow, the root `package.json`, `bun.lock` or `.bun-version`. For a manual build, select **Actions → Pages → Run workflow**.
-3. When the `deploy` job succeeds, open the URL in the `github-pages` environment and check slide navigation.
+## Canvas places nodes before routing edges
 
-The public URL is <https://mats16.github.io/kumu/>. Lint errors block publication. Warnings, including `layout/arrow-mid` on page 23 where the boxes have different heights, remain visible in the build log.
+[Canvas](../../packages/canvas-core/src/compile-canvas.ts) shares element notation with Slides. It measures labels and boxes, places nodes and groups with [ELK](../../packages/canvas-core/src/layout-graph.ts), then [routes connections](../../packages/canvas-core/src/route.ts). The resulting `CanvasScene` uses board coordinates. The [viewer](../../packages/viewer/src/canvas/canvas-viewer.ts) changes the viewport as the reader pans and zooms.
+
+## Check a change
+
+Schema validation catches unknown fields. Lint can flag geometry problems, while rendered images show whether the result reads clearly. The [package boundary tests](../../packages/cli/test/boundaries.test.ts) check dependency directions. Keep browser compilers independent of Node APIs and Google account access.
+
+## Build this site
+
+Run `bun run docs:build` after installing dependencies. Open `dist/pages/index.html`. The build checks [the deck](deck.json), embeds the standalone viewer and converts the developer Markdown to HTML and agent-readable text. The first build needs fonts and icons. Register new pages in [the site builder](../../tools/pages.ts). The [Pages workflow](../../.github/workflows/pages.yml) publishes from main.

@@ -1,8 +1,0 @@
-{
- "apiVersion": "slides/v1",
- "kind": "page",
- "type": "divider",
- "num": "01",
- "title": "Creating slides",
- "subtitle": "Write JSON and check the results in images"
-}

@@ -1,0 +1,104 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "Pagination belongs to the local preview",
+ "lead": "The document branches before page boundaries are fixed.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "doc.json + Markdown",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "Parse blocks and runs",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "DocumentIR",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Local preview",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "Measure images",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Paginate",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "SceneDeck",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Google Docs",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "Encode paragraphs",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Send requests",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Google paginates",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

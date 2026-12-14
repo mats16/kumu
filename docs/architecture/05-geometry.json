@@ -1,0 +1,75 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "Layout works in two directions",
+ "lead": "A parent gives each child a width. Wrapped text tells the parent how much height it needs.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Available width",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "Subtract gaps",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Divide by row ratios",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Measure each card",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "items": [
+        {
+         "type": "card",
+         "title": "Extract",
+         "text": "Read the source."
+        },
+        {
+         "type": "card",
+         "title": "Validate",
+         "text": "Check required fields.\nReject unknown keys.\nReport the source location."
+        },
+        {
+         "type": "card",
+         "title": "Publish",
+         "text": "Write the result."
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "The tallest card sets the row height. The next row starts below it.",
+       "align": "center"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,8 +1,0 @@
-{
- "apiVersion": "slides/v1",
- "kind": "page",
- "type": "divider",
- "num": "02",
- "title": "Inside kumu",
- "subtitle": "From parsing and layout to rendering and publishing"
-}

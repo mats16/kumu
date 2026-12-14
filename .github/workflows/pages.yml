@@ -1,10 +1,12 @@
-# 使い方と仕組みを説明するデッキ（docs/architecture）を、main の kumu 自身で index.html に組み、GitHub Pages に載せる。描画を直したときも組み直すため、packages の変更でも動かす。
 name: Pages
 on:
   push:
     branches: [main]
     paths:
-      - "docs/architecture/**"
+      - "docs/**"
+      - "tools/pages.*"
+      - "skills/**"
+      - "patches/**"
       - "packages/**"
       - ".github/workflows/pages.yml"
       - ".bun-version"
@@ -30,16 +32,10 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Check the deck for blocking lint errors
-        run: bun packages/cli/src/slides.ts lint docs/architecture/deck.json --copyright "© 2026 mats16"
-      - run: bun packages/cli/src/slides.ts html docs/architecture/deck.json --copyright "© 2026 mats16" --out _site
-      - name: Set the document and viewer language to English
-        run: |
-          perl -pi -e 's/^<html lang="ja">/<html lang="en">/' _site/index.html
-          grep -q '^<html lang="en">' _site/index.html
+      - run: bun run docs:build
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: dist/pages
 
   deploy:
     needs: build

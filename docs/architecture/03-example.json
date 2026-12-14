@@ -1,9 +1,8 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "Page JSON",
- "title": "A page describes components and their arrangement",
- "lead": "The JSON on the left produces the diagram on the right.",
+ "title": "A row describes order and connections",
+ "lead": "The composer expands each card. Layout gives the cards space and connects their edges.",
  "body": [
   {
    "type": "row",
@@ -15,7 +14,7 @@
    "items": [
     {
      "type": "code",
-     "title": "02-flow.json · body[0]",
+     "title": "body[0]",
      "fontSize": 10,
      "code": "{\"type\": \"row\", \"arrows\": true,\n \"items\": [\n  {\"type\": \"card\", \"num\": 1,\n   \"title\": \"Ingest\",\n   \"text\": \"Keep raw data\"},\n  {\"type\": \"card\", \"num\": 2,\n   \"title\": \"Clean\",\n   \"text\": \"- Cast types\\n- Deduplicate\"},\n  {\"type\": \"card\", \"num\": 3,\n   \"title\": \"Aggregate\",\n   \"text\": \"Refresh at 6 AM\"}]}"
     },
@@ -45,7 +44,5 @@
     }
    ]
   }
- ],
- "takeaway": "The layout adapts to text edits without explicit coordinates or widths.",
- "speakerNotes": "A row divides its width equally among items. The arrows flag inserts connectors between them. Cards stretch to match the tallest one."
+ ]
 }

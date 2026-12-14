@@ -1,9 +1,8 @@
 {
  "apiVersion": "slides/v1",
  "kind": "page",
- "kicker": "Line breaks",
- "title": "Japanese line breaks respect phrases and punctuation",
- "lead": "BudouX identifies phrases. Move a whole phrase to the next line if it does not fit.",
+ "title": "Japanese text can wrap at a phrase boundary",
+ "lead": "The dashed line marks the available width. Keeping a phrase together leaves room at the end of the line.",
  "body": [
   {
    "type": "row",
@@ -126,17 +125,17 @@
        "text": "Opening brackets and currency signs"
       },
       {
-       "title": "kern",
-       "text": "Apply the font’s GPOS adjustments."
+       "title": "Phrase boundaries",
+       "text": "BudouX finds phrases."
       },
       {
-       "title": "Heading",
-       "text": "Shrink from 24 to 18 pt if needed and warn."
+       "title": "Available width",
+       "text": "Font metrics determine what fits."
       }
      ]
     }
-   ]
+   ],
+   "valign": "middle"
   }
- ],
- "citation": "Source: [Line breaking and kerning](https://github.com/mats16/kumu/blob/main/docs/rendering.md)"
+ ]
 }

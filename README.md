@@ -14,11 +14,11 @@ Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and
 | `@mats16/kumu/viewer` | Display slides, paginated documents and Canvas in a browser or WebView |
 | `kumu` / `kumu-docs` | CLI for Slides and Docs / document-only entry |
 
-The nine internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).
+The internal packages and their dependency boundaries are described in [AGENTS.md](https://github.com/mats16/kumu/blob/main/AGENTS.md); the document compiler is described in [packages/docs-core](packages/docs-core/README.md).
 
 Local rendering decides the lines before drawing. The CLI reads the glyph widths from the font files; the browser (`@mats16/kumu/viewer`, `index.html`) measures the web fonts it has loaded, so an app needs the library, its stylesheet and the JSON. To show a deck that is already compiled, a page loads `@mats16/kumu/viewer` (`mountViewer`, `createRenderer`) and `@mats16/kumu/viewer.css` ([frontend setup](skills/kumu-slides/references/frontend.md)); `@mats16/kumu/compile` (`compileDeck`) compiles page JSON in the browser and is needed only then ([docs/rendering.md](docs/rendering.md)). When the page has no `@font-face` for a font, the browser library loads it from Google Fonts (turn this off with `createRenderer({ webFonts: false })`). When preparing Google Slides requests (`new`, `plan`, `apply`), the CLI puts a line break (`\v`) at each place where it wrapped a line with the font files, so Google shows the same lines; it stops if it cannot get the fonts. How it works and the measured values are in [docs/rendering.md](docs/rendering.md).
 
-A slide deck that explains how to use kumu (write JSON, check it as images) and how it works (layout, line breaking, how SVG and Google Slides stay the same, and customizing composition with composers) is at <https://mats16.github.io/kumu/>. It is built with this repository from [docs/architecture](docs/architecture/deck.json); see the [build and Pages setup instructions](docs/architecture/README.md).
+[Developer guide](https://mats16.github.io/kumu/) · [Architecture and interactive slides](https://mats16.github.io/kumu/architecture.html) · [Markdown index for agents](https://mats16.github.io/kumu/llms.txt)
 
 ## Status
 

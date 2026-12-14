@@ -79,13 +79,13 @@ function readConfigFile(path: string): Config {
       result.errors.push(configError(path, pointer, `Unknown setting: ${key}. ${near ? `Use ${near}` : `Allowed keys: ${allowed.join(", ")}`}. Remove unused keys.`));
     }
   };
-  checkKeys(raw, [...new Set(keys.map((k) => k.split(".")[0]!)), "ui"]);
+  checkKeys(raw, [...new Set(keys.map((k) => k.split(".")[0]!)), "display_language", "agent"]);
   if (dict(raw.author)) checkKeys(raw.author, AUTHOR_FIELDS, "author");
   else if (Object.hasOwn(raw, "author")) result.errors.push(configError(path, "/author", 'Use an object, e.g. "author": {"name": "Aki"}.'));
   if (dict(raw.docs)) checkKeys(raw.docs, keys.filter((k) => k.startsWith("docs.")).map((k) => k.slice(5)), "docs");
   else if (Object.hasOwn(raw, "docs")) result.errors.push(configError(path, "/docs", 'Expected an object, e.g. "docs": {"lang": "ja"}. Remove the key if unused.'));
-  if (dict(raw.ui)) checkKeys(raw.ui, ["language", "model", "reasoning_effort"], "ui");
-  else if (Object.hasOwn(raw, "ui")) result.errors.push(configError(path, "/ui", 'Expected an object, e.g. "ui": {"language": "en"}'));
+  if (dict(raw.agent)) checkKeys(raw.agent, ["reply_language", "model", "reasoning_effort"], "agent");
+  else if (Object.hasOwn(raw, "agent")) result.errors.push(configError(path, "/agent", 'Expected an object, e.g. "agent": {"reply_language": "ja"}'));
   return result;
 }
 
@@ -140,26 +140,29 @@ export function applySettings(args: SettingsArgs, settings: Settings): void {
 
 export const BRAND_FLAGS = ["--copyright", "--author-name", "--author-role", "--company"];
 
-export type UiSettings = { language?: "ja" | "en"; model?: string; reasoning_effort?: EffortLevel };
+export type UiSettings = { language?: "ja" | "en"; reply_language?: "ja" | "en"; model?: string; reasoning_effort?: EffortLevel };
 
 export function uiErrors(config: Config): KumuError[] {
-  const ui = config.raw?.ui;
-  if (!dict(ui)) return [];
+  const { display_language, agent } = config.raw ?? {};
   const errors = [];
-  if (ui.language !== undefined && ui.language !== "ja" && ui.language !== "en")
-    errors.push(configError(config.path, "/ui/language", 'Set language to "ja" or "en"'));
-  if (ui.model !== undefined && (typeof ui.model !== "string" || !ui.model.trim()))
-    errors.push(configError(config.path, "/ui/model", "Specify a nonempty model ID"));
+  if (display_language !== undefined && display_language !== "ja" && display_language !== "en")
+    errors.push(configError(config.path, "/display_language", 'Set display_language to "ja" or "en"'));
+  if (!dict(agent)) return errors;
+  if (agent.reply_language !== undefined && agent.reply_language !== "ja" && agent.reply_language !== "en")
+    errors.push(configError(config.path, "/agent/reply_language", 'Set reply_language to "ja" or "en"'));
+  if (agent.model !== undefined && (typeof agent.model !== "string" || !agent.model.trim()))
+    errors.push(configError(config.path, "/agent/model", "Specify a nonempty model ID"));
   const efforts: EffortLevel[] = ["low", "medium", "high", "xhigh", "max"];
-  if (ui.reasoning_effort !== undefined && !efforts.some((level) => level === ui.reasoning_effort))
-    errors.push(configError(config.path, "/ui/reasoning_effort", `Choose a reasoning effort from ${efforts.join(", ")}. Remove the key for automatic selection.`));
+  if (agent.reasoning_effort !== undefined && !efforts.some((level) => level === agent.reasoning_effort))
+    errors.push(configError(config.path, "/agent/reasoning_effort", `Choose a reasoning effort from ${efforts.join(", ")}. Remove the key for automatic selection.`));
   return errors;
 }
 
 export function uiSettings(config = readConfig()): UiSettings {
   const error = config.errors[0] ?? uiErrors(config)[0];
   if (error) throw error;
-  return (config.raw?.ui ?? {}) as UiSettings;
+  const { display_language, agent } = config.raw ?? {};
+  return { language: display_language, ...dict(agent) ? agent : {} } as UiSettings;
 }
 
 /** configure と Live で編集するのはファイルの値だけ。環境変数や引数の値は保存しない。 */
@@ -189,13 +192,14 @@ export async function saveSettings(change: UiSettings & { author?: Author; copyr
   }
   try {
     const config = readConfigFile(path);
-    const { author, copyright, ...preferences } = change;
+    const { author, copyright, language, ...preferences } = change;
     const raw = { ...config.raw };
-    const ui = uiSettings(config);
+    uiSettings(config);
+    if (Object.hasOwn(change, "language")) raw.display_language = language;
     if (Object.keys(preferences).length) {
-      const next = { ...ui, ...preferences };
-      if (Object.values(next).some(v => v !== undefined)) raw.ui = next;
-      else delete raw.ui;
+      const next = { ...dict(raw.agent) ? raw.agent : {}, ...preferences };
+      if (Object.values(next).some(v => v !== undefined)) raw.agent = next;
+      else delete raw.agent;
     }
     if (author) {
       const next = { ...dict(raw.author) ? raw.author : {} };

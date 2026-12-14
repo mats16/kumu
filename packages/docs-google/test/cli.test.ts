@@ -53,7 +53,7 @@ test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数
     expect((await quiet(() => main(["lint", "--help"])))[1]).toContain("sources in the refs ledger unless marked public: true");
     const [, liveHelp] = await quiet(() => main(["live", "--help"]));
     expect(liveHelp).toContain("scrolling preview with editable file details at /docs");
-    expect(liveHelp).toContain("ui.language");
+    expect(liveHelp).toContain("display_language");
     expect(USAGE).not.toMatch(/^ +(?:init|copy-template|configure)\b/m);
   } finally { if (old === undefined) delete process.env.KUMU_COMPOSER; else process.env.KUMU_COMPOSER = old; }
 });

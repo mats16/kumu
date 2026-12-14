@@ -238,7 +238,7 @@ test("lint は台帳のファイルだけでも検証し、どのページも使
   const dir = mkdtempSync(join(tmpdir(), "kumu-ledger-lint-"));
   const file = join(dir, "refs.json");
   const run = async (...args: string[]) => {
-    const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+    const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, env: process.env, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
     return { stdout, stderr, code };
   };

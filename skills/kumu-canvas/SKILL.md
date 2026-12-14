@@ -31,7 +31,7 @@ Outputs report absolute paths. `html` writes `index.html`; `render` writes `canv
 
 Click the name in the Live header to edit `name` and the optional `description` string in the current JSON file. The description is metadata and does not appear on the board.
 
-The settings gear in the file picker and each preview changes the interface language (English or Japanese) and the shared `company` and `copyright` for slides and documents. Live saves language, Claude model and reasoning effort under `ui` in [user settings](../kumu-slides/references/install.md#user-settings), shared across browsers and ports.
+The settings gear in the file picker and each preview changes the interface language (English or Japanese) and the shared `author` and `copyright` settings for slides and documents. Live saves language, Claude model and reasoning effort under `ui` in [user settings](../kumu-slides/references/install.md#user-settings), shared across browsers and ports.
 
 `kumu search "<words>" --kind canvas` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
 

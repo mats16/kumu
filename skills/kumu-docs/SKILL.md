@@ -21,9 +21,9 @@ If the command is not found, install it by following [references/install.md](ref
 - mermaid diagrams need Node.js: the CLI draws them with a pinned `@mermaid-js/mermaid-cli` through `npx` (the first run takes a few minutes).
 - `check` also writes page images when `pdftoppm` (poppler) is installed. Without it, open the PDF it writes.
 
-Both `new` and `apply` take the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."`, the `KUMU_COPYRIGHT` environment variable, or `copyright` in config.json). Without a notice, `--company`, `KUMU_COMPANY` or `company` in config.json supplies the company name for `© 2026 {company} All rights reserved.`. Unlike slide themes, document theme files cannot set it.
+Both `new` and `apply` take the copyright notice shown in the footer (`--copyright "© 2026 Example, Inc. All rights reserved."`, the `KUMU_COPYRIGHT` environment variable, or `copyright` in config.json). Without a notice, `--company`, `KUMU_COMPANY` or `author.company` in config.json supplies the company name for `© 2026 {company} All rights reserved.`. Unlike slide themes, document theme files cannot set it.
 
-Persistent CLI settings live in `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). Flags override environment variables, then file values, then defaults. Document-specific values are under `docs`; paths in the file resolve from its directory. The file persists across shells. See [user settings](references/install.md#user-settings) for the complete format and validation rules.
+`kumu configure` interactively sets the author, copyright notice and Live language. Only the company and copyright affect documents. Persistent CLI settings live in `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). Flags override environment variables, then file values, then defaults. Document-specific values are under `docs`; paths in the file resolve from its directory. The file persists across shells. See [user settings](references/install.md#user-settings) for the complete format and validation rules.
 
 **kumu routes JSON with `apiVersion: "docs/v1"` to document commands.** Old single-file Markdown inputs are no longer accepted.
 
@@ -81,7 +81,7 @@ Sources and claims live in a separate ledger file (`refs.json`), usually written
 If the user gives a company document template as a doc.json, start from it instead of a blank file:
 
 ```sh
-kumu init <template folder>/doc.json --out draft  # copies the manifest, body files and local images
+kumu copy-template <template folder>/doc.json --out draft  # copies the manifest, body files and local images
 ```
 
 Replace the `[ ]` tags and the `> <担当: …>` notes with content; `check --template` reports them as 要修正 while they remain. The template's doc.json must itself have `apiVersion: docs/v1`.
@@ -106,7 +106,7 @@ In `kumu live`, choose **Create new** → **Document** to create a local `doc.js
 
 Claude can edit the manifest and Markdown files directly, run commands and use configured tools. Live requests automatic tool approval. Some calls still ask for **Allow once** or **Deny**. After Write, Edit or MultiEdit saves the manifest or a Markdown body file, Live runs `kumu lint` on the document and returns findings to Claude. Saves remain on disk even if a request fails. If a save breaks the preview, chat sends the error and omits the old page context so you can request a repair.
 
-The settings gear saves the interface language (English or Japanese) in `ui.language` and the shared `company` and `copyright` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
+The settings gear saves the interface language (English or Japanese) in `ui.language` and the shared `author` and `copyright` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
 
 `kumu search "<words>" --kind docs` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
 
@@ -133,7 +133,7 @@ kumu apply doc.json --copyright "…"                                           
 - `new` and `apply` take a doc.json whose filename ends in `.json` (case-insensitive). `apply` normally replaces the whole body without a confirmation prompt. Sharing settings stay the same. `plan` is available only for slides.
 - Both apply the optional [`description`](references/doc-json.md) to the Drive file. On success, kumu writes three Drive `properties` visible to other apps with access to the file. These are `kumu_api_version: "docs/v1"`, `kumu_revision` (a hash of the saved document body) and `kumu_source_hash` (a hash of the compiled inputs). The edit check still uses private `appProperties`.
 - With `description` supplied, `apply` preserves the body and comment anchors when both the compiled inputs and saved body match the previous publication. It compares local image bytes and remote image URLs. Missing hashes or `--force` trigger a full body update.
-- `new` writes the created document's ID into doc.json as `"remote": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline), and `apply` reads it from there. If `remote` gains a destination or becomes invalid during creation, `new` leaves the edit intact. If writing fails, the document is kept and a warning shows the value to add by hand. `new` stops before creating anything if `remote.google` is already set. `kumu init` does not copy `remote`; a folder copied by hand keeps it, so remove `remote.google` from the copy before `new`, or `apply` will rewrite the original document.
+- `new` writes the created document's ID into doc.json as `"remote": {"google": {"fileId": "<ID>"}}` (keeping the other keys, the indentation and the final newline), and `apply` reads it from there. If `remote` gains a destination or becomes invalid during creation, `new` leaves the edit intact. If writing fails, the document is kept and a warning shows the value to add by hand. `new` stops before creating anything if `remote.google` is already set. `kumu copy-template` does not copy `remote`; a folder copied by hand keeps it, so remove `remote.google` from the copy before `new`, or `apply` will rewrite the original document.
 - If `new` fails, the document it created is moved to the trash before it stops.
 - Images: a path from the folder of the Markdown file, a folder passed with `--assets <folder>` (repeatable), or a URL. Local images are uploaded through temporary files in Drive, which are deleted after the command finishes.
 - Pass the same options to every `new`, `apply` and `check`: `--company`, `--copyright`, `--theme-file`, `--default-theme`, `--assets`, `--logo` (the logo on the cover), `--lang` (language of figure and table titles, default `ja`).

@@ -283,7 +283,7 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
   const dir = mkdtempSync(join(tmpdir(), "kumu-language-")), path = join(dir, ".kumu/config.json");
   const first = await start(dir, []);
   try {
-    writeFileSync(path, JSON.stringify({ company: "private-company" }));
+    writeFileSync(path, JSON.stringify({ author: { company: "private-company" } }));
     const shell = async (lang: string) => (await fetch(first.url, { headers: { "Accept-Language": lang } })).text();
     expect(await shell("ja-JP, en;q=0.8")).toContain('<html lang="ja">');
     expect(await shell("fr")).toContain('<html lang="en">');
@@ -294,14 +294,18 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
     expect((await save({ language: "ja" }, "https://example.org")).status).toBe(403);
     expect((await save({ language: "fr" })).status).toBe(400);
     expect((await save({ language: "en", composer: "sharp" })).status).toBe(400);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ company: "private-company" });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ author: { company: "private-company" } });
     expect((await save({ language: "ja" })).status).toBe(200);
-    expect((await save({ company: 12 })).status).toBe(400);
+    expect((await save({ author: { company: 12 } })).status).toBe(400);
+    for (const author of [[], null, "Alice", { name: "Alice", email: "unknown" }]) expect((await save({ author })).status).toBe(400);
     expect((await save({ copyright: 12 })).status).toBe(400);
     expect((await save({ copyright: "© Example" })).status).toBe(200);
-    expect(await (await fetch(first.url + "api/settings")).json()).toEqual({ language: "ja", company: "private-company", copyright: "© Example" });
+    expect(await (await fetch(first.url + "api/settings")).json()).toEqual({ language: "ja", author: { name: "", role: "", company: "private-company" }, copyright: "© Example" });
     expect((await save({ copyright: " " })).status).toBe(200);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ company: "private-company", ui: { language: "ja" } });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ author: { company: "private-company" }, ui: { language: "ja" } });
+    await save({ author: { name: "Aki", role: "Engineer" } });
+    await save({ author: { role: "" } });
+    expect(JSON.parse(readFileSync(path, "utf8")).author).toEqual({ name: "Aki", company: "private-company" });
     const second = await start(dir, []);
     try {
       expect(await (await fetch(second.url, { headers: { "Accept-Language": "en" } })).text()).toContain('<html lang="ja">');
@@ -311,7 +315,7 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
 
 test.each(["", "固定"])("スライドは保存したコピーライトを再描画し、明示した値を優先する %p", async (override) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-copyright-")), file = join(dir, "page.json");
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
+  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", title: "題" }));
   const srv = await start(dir, [file, ...override ? ["--copyright", override] : []]), events = await liveEvents(srv.url);
   try {
     await events.next("session");
@@ -321,9 +325,16 @@ test.each(["", "固定"])("スライドは保存したコピーライトを再�
     expect(response.ok).toBe(true);
     expect((await events.next("session")).input.deck.copyright).toBe(override || "© Example");
     await fetch(srv.origin + "/api/settings", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: "Acme", copyright: "" }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ author: { name: "Aki", role: "Engineer", company: "Acme" }, copyright: "" }),
     });
-    expect((await events.next("session")).input.deck.copyright).toBe(override || "© 2026 Acme All rights reserved.");
+    const { deck } = (await events.next("session")).input;
+    expect(deck.copyright).toBe(override || "© 2026 Acme All rights reserved.");
+    expect(JSON.stringify(deck.pages)).toContain("Aki");
+    expect(JSON.stringify(deck.pages)).toContain("Engineer");
+    await fetch(srv.origin + "/api/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ author: { role: "" } }),
+    });
+    expect(JSON.stringify((await events.next("session")).input.deck.pages)).not.toContain("Engineer");
   } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
@@ -804,6 +815,10 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     expect(await chrome.evaluate('document.querySelector("main").textContent')).toContain("続き。");
     expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8")).ui.language).toBe("en");
     await openSettings(chrome);
+    await chrome.click('textarea[name="name"]');
+    await chrome.send("Input.insertText", { text: "Aki" });
+    await chrome.click('textarea[name="role"]');
+    await chrome.send("Input.insertText", { text: "Engineer" });
     await chrome.click('textarea[name="company"]');
     await chrome.send("Input.insertText", { text: "Acme" });
     const notice = "© 2026 Acme All rights reserved.";
@@ -811,7 +826,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     expect(await chrome.evaluate('document.querySelector("#copyright").value')).toBe("");
     await chrome.click("dialog button[type=submit]");
     await chrome.until(`document.querySelector("main").textContent.includes("${notice}")`, "会社名から著作権表示を生成できない");
-    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ company: "Acme", ui: { language: "en" } });
+    expect(JSON.parse(readFileSync(join(dir, ".kumu/config.json"), "utf8"))).toEqual({ author: { name: "Aki", role: "Engineer", company: "Acme" }, ui: { language: "en" } });
     await openSettings(chrome);
     expect(await chrome.evaluate('document.querySelector("#copyright").placeholder')).toBe(notice);
     await chrome.click("#copyright");
@@ -819,7 +834,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     await chrome.click("dialog button[type=submit]");
     await chrome.until('document.querySelector("main").textContent.includes("© Example")', "コピーライトが反映されない");
     const path = join(dir, ".kumu/config.json"), copyright = "© Acme\nConfidential";
-    writeFileSync(path, JSON.stringify({ copyright, company: "Acme\nJapan", ui: { language: "en" } }));
+    writeFileSync(path, JSON.stringify({ copyright, author: { company: "Acme\nJapan" }, ui: { language: "en" } }));
     await changeLanguage(chrome, "ja");
     await chrome.until('document.documentElement.lang === "ja"', "言語を変更できない");
     expect(JSON.parse(readFileSync(path, "utf8")).copyright).toBe(copyright);
@@ -830,7 +845,7 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     }
     await chrome.click("dialog button[type=submit]");
     await chrome.until('!document.querySelector(".live-settings")', "改行を含む設定を保存できない");
-    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ copyright: copyright + "!", company: "Acme\nJapan!" });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ copyright: copyright + "!", author: { company: "Acme\nJapan!" } });
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

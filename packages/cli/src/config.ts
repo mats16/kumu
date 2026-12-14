@@ -2,6 +2,7 @@
 import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { AUTHOR_FIELDS, type Author } from "@kumu/core/author";
 import { KumuError } from "@kumu/core/errors";
 import { kumuHome, writeFileAtomic } from "@kumu/core/home";
 import { childOrigin, formatOrigin } from "@kumu/core/origin";
@@ -13,6 +14,7 @@ import { parseJson } from "@kumu/core/json";
 
 const ENV: Readonly<Record<string, string>> = {
   "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR",
+  "--author-name": "KUMU_AUTHOR_NAME", "--author-role": "KUMU_AUTHOR_ROLE",
   "--assets": "KUMU_ASSETS",
   "--composer": "KUMU_COMPOSER", "--theme-file": "KUMU_DOCS_THEME_FILE",
   "--default-theme": "KUMU_DOCS_DEFAULT_THEME", "--logo": "KUMU_DOCS_LOGO", "--lang": "KUMU_DOCS_LANG",
@@ -20,7 +22,8 @@ const ENV: Readonly<Record<string, string>> = {
 const ADDITIVE = new Set(["--theme-dir", "--assets"]);
 const MANY = new Set(["--theme-file"]);
 const PATHS = new Set(["--theme-file", "--logo"]);
-const keyOf = (name: string) => name.replace(/^KUMU_/, "").toLowerCase().replace(/^docs_/, "docs.");
+const keyOf = (name: string) => name === "KUMU_COMPANY" ? "author.company"
+  : name.replace(/^KUMU_/, "").toLowerCase().replace(/^(docs|author)_/, "$1.");
 const dict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 type SettingSource = "flag" | "env" | "config" | "default";
 export type Setting = { value: string[] | null; source: SettingSource | SettingSource[] };
@@ -65,14 +68,20 @@ function readConfigFile(path: string): Config {
   if (!dict(raw)) { result.errors.push(configError(path, "", 'オブジェクトで書く（例: {"copyright": "© Example"}）')); return result; }
   result.raw = raw;
   const keys = Object.entries(ENV).filter(([flag]) => !ADDITIVE.has(flag)).map(([, name]) => keyOf(name));
-  const checkKeys = (obj: Record<string, unknown>, allowed: string[], section = "") => {
+  const checkKeys = (obj: Record<string, unknown>, allowed: readonly string[], section = "") => {
     for (const key of Object.keys(obj)) if (!allowed.includes(key)) {
+      if (!section && key === "company") {
+        result.errors.push(configError(path, "/company", '会社名は author.company に移す（例: "author": {"company": "Example"}）。トップレベルの company は消す'));
+        continue;
+      }
       const near = nearKey(key, allowed) ?? allowed.find((k) => key === `KUMU_${section ? section.toUpperCase() + "_" : ""}${k.toUpperCase()}`);
       const pointer = childOrigin({ file: path, pointer: section ? "/" + section : "" }, key).pointer;
       result.errors.push(configError(path, pointer, `知らない設定: ${key}。${near ? `${near} に書き直す` : `使えるキー: ${allowed.join("・")}`}。使わないキーは消す`));
     }
   };
   checkKeys(raw, [...new Set(keys.map((k) => k.split(".")[0]!)), "ui"]);
+  if (dict(raw.author)) checkKeys(raw.author, AUTHOR_FIELDS, "author");
+  else if (Object.hasOwn(raw, "author")) result.errors.push(configError(path, "/author", 'オブジェクトで書く（例: "author": {"name": "山田 太郎"}）'));
   if (dict(raw.docs)) checkKeys(raw.docs, keys.filter((k) => k.startsWith("docs.")).map((k) => k.slice(5)), "docs");
   else if (Object.hasOwn(raw, "docs")) result.errors.push(configError(path, "/docs", 'オブジェクトで書く（例: "docs": {"lang": "ja"}）。使わないならキーを消す'));
   if (dict(raw.ui)) checkKeys(raw.ui, ["language", "model", "reasoning_effort"], "ui");
@@ -95,8 +104,8 @@ export function resolveSettings(args: SettingsArgs, keys: readonly string[] = Ob
       };
       continue;
     }
-    const key = keyOf(name), parts = key.split("."), raw = config.raw;
-    const v = parts.length === 2 ? (dict(raw?.docs) ? raw.docs[parts[1]!] : undefined) : raw?.[key];
+    const parts = keyOf(name).split("."), section = config.raw?.[parts[0]!];
+    const v = parts.length === 1 ? section : dict(section) ? section[parts[1]!] : undefined;
     let fromConfig: string[] | undefined;
     if (v !== undefined) {
       const valid = MANY.has(flag)
@@ -129,14 +138,7 @@ export function applySettings(args: SettingsArgs, settings: Settings): void {
   }
 }
 
-export function liveBrand(explicit: SettingsArgs) {
-  const settings = resolveSettings(explicit, ["--company", "--copyright"]);
-  if (settings.errors.length) throw settings.errors[0];
-  return {
-    company: settings.values["--company"]!.value?.at(-1) ?? "",
-    copyright: settings.values["--copyright"]!.value?.at(-1) ?? "",
-  };
-}
+export const BRAND_FLAGS = ["--copyright", "--author-name", "--author-role", "--company"];
 
 export type UiSettings = { language?: "ja" | "en"; model?: string; reasoning_effort?: EffortLevel };
 
@@ -160,8 +162,20 @@ export function uiSettings(config = readConfig()): UiSettings {
   return (config.raw?.ui ?? {}) as UiSettings;
 }
 
-/** 別ポートの live と同じファイルを更新するので、読み直しから置き換えまでを排他する。 */
-export async function saveLiveSettings(change: UiSettings & { company?: string; copyright?: string }, env = process.env): Promise<void> {
+/** configure と Live で編集するのはファイルの値だけ。環境変数や引数の値は保存しない。 */
+export function editableSettings(config: Config) {
+  const { language } = uiSettings(config);
+  const { values, errors } = resolveSettings({ flags: new Map() }, BRAND_FLAGS, {}, config);
+  if (errors.length) throw errors[0];
+  const value = (flag: string) => values[flag]!.value?.[0] ?? "";
+  return {
+    language, copyright: value("--copyright"),
+    author: { name: value("--author-name"), role: value("--author-role"), company: value("--company") },
+  };
+}
+
+/** configure と複数の Live が同じファイルを更新するので、読み直しから置き換えまでを排他する。 */
+export async function saveSettings(change: UiSettings & { author?: Author; copyright?: string }, env = process.env): Promise<void> {
   const path = configTarget(configPath(env));
   const lock = `${path}.lock`;
   mkdirSync(dirname(path), { recursive: true });
@@ -175,14 +189,26 @@ export async function saveLiveSettings(change: UiSettings & { company?: string; 
   }
   try {
     const config = readConfigFile(path);
-    const { company, copyright, ...preferences } = change;
+    const { author, copyright, ...preferences } = change;
     const raw = { ...config.raw };
     const ui = uiSettings(config);
-    if (Object.keys(preferences).length) raw.ui = { ...ui, ...preferences };
-    for (const [key, value] of Object.entries({ company, copyright })) {
-      if (value === undefined) continue;
-      if (value.trim()) raw[key] = value;
-      else delete raw[key];
+    if (Object.keys(preferences).length) {
+      const next = { ...ui, ...preferences };
+      if (Object.values(next).some(v => v !== undefined)) raw.ui = next;
+      else delete raw.ui;
+    }
+    if (author) {
+      const next = { ...dict(raw.author) ? raw.author : {} };
+      for (const [key, value] of Object.entries(author)) {
+        if (value.trim()) next[key] = value;
+        else delete next[key];
+      }
+      if (Object.keys(next).length) raw.author = next;
+      else delete raw.author;
+    }
+    if (copyright !== undefined) {
+      if (copyright.trim()) raw.copyright = copyright;
+      else delete raw.copyright;
     }
     writeFileAtomic(path, formatJsonLike(raw, config.text ?? ""));
   } finally { rmdirSync(lock); }

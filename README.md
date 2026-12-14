@@ -68,6 +68,7 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write doc.json and Markdown, preview locally with lint, render, html and live, then write to Google Docs and verify with `check` |
 
 ```sh
+kumu configure                                                        # set up author, copyright and Live language interactively
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # check the JSON and the layout
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp … (800×450)
 kumu plan deck.json --copyright "© 2026 Example, Inc."               # preview changes to the Google Slides deck without writing

@@ -57,12 +57,18 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 
 ## User settings
 
+`kumu configure` prompts for the author's name, role and company, the copyright notice and the Live interface language. Press Enter to keep the saved value or leave an unset field empty. Type `-` to clear a field. Ctrl+C or incomplete input cancels the setup without saving. The command prints the configuration path after saving. It preserves unrelated settings and does not copy environment overrides into the file.
+
 The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missing file has no effect. Flags override nonempty environment variables, which override this file, which overrides defaults. `docs.theme_file` is replaced as a whole. Resource search directories follow the additive order below. Files persist across shells; environment variables affect their process and child processes; flags affect one invocation. The library does not read this file. No project configuration is searched.
 
 ```json
 {
   "copyright": "© 2026 Example, Inc. All rights reserved.",
-  "company": "Example, Inc.",
+  "author": {
+    "name": "Aki Tanaka",
+    "role": "Solutions Architect",
+    "company": "Example, Inc."
+  },
   "composer": "sharp",
   "ui": {
     "language": "en",
@@ -78,7 +84,15 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 }
 ```
 
-The settings gear in every Live screen edits `ui.language`, `company` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to either field refresh previews on the same server. Explicit copyright text takes precedence.
+Slide covers use `author.name`, `author.role` and `author.company` by default. A cover's `speaker` object replaces all three fields for that slide. For example, `"speaker": {"name": "Aki"}` shows only Aki, and `"speaker": {}` hides the whole byline. The copyright notice stays unchanged. The former top-level `company` key in config.json must move to `author.company`.
+
+| Setting | Flag | Environment variable | Scope |
+| --- | --- | --- | --- |
+| `author.name` | `--author-name` | `KUMU_AUTHOR_NAME` | Slide covers |
+| `author.role` | `--author-role` | `KUMU_AUTHOR_ROLE` | Slide covers |
+| `author.company` | `--company` | `KUMU_COMPANY` | Slide covers and the default notice for Slides and Docs |
+
+The settings gear in every Live screen edits `ui.language`, `author` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to author or copyright refresh previews on the same server. Explicit copyright text takes precedence.
 
 The `ui` section controls live previews. Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
 
@@ -86,9 +100,9 @@ The `ui` section controls live previews. Changes to language and model preferenc
 - `ui.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
 - `ui.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
 
-All keys are optional. `docs.theme_file` is a nonempty array of nonempty strings; other values are nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
+All keys are optional. The `author`, `ui` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
-`company` and `copyright` are shared. `composer` applies to slides and `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
+`author.company` and `copyright` are shared. `composer` applies to slides and `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
 
 Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
 

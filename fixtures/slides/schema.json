@@ -4496,8 +4496,21 @@
      "description": "One line below the heading"
     },
     "speaker": {
-     "type": "string",
-     "description": "Presenter at the cover layout's speaker position"
+     "type": "object",
+     "required": [],
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "role": {
+       "type": "string"
+      },
+      "company": {
+       "type": "string"
+      }
+     },
+     "description": "Omit to use the author. An object replaces all three fields on this cover. {} hides them all. The copyright stays unchanged"
     },
     "variant": {
      "type": "integer",

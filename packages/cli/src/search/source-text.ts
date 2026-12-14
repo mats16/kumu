@@ -55,7 +55,7 @@ const formats = {
   canvas: { name: "plain", description: "plain", groups: { title: "slides" }, edges: { label: "slides" }, nodes: "element" },
   deck: { name: "plain", description: "plain" },
   page: {
-    title: "plain", subtitle: "plain", lead: "plain", speaker: "plain", num: "plain",
+    title: "plain", subtitle: "plain", lead: "plain", speaker: { name: "plain", role: "plain", company: "plain" }, num: "plain",
     kicker: { text: "plain", num: "plain" }, takeaway: { text: "plain", subtitle: "plain" }, badges: badge,
     citation: "slides", text: "slides", body: "element", areas: "areas",
   },

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { memoryFs } from "@kumu/core/fs";
 import { compileDocument } from "@kumu/docs-core/compile-document";
 import { lintDocument } from "@kumu/docs-core/lint";
+import { main as kumu } from "@kumu/cli";
 import { main } from "@kumu/cli/docs";
 import { diagramPath } from "../src/mermaid.ts";
 import { defaultTheme } from "@kumu/docs-core/theme";
@@ -77,7 +78,7 @@ test("lint は doc.json の refs で節の事実を点検し、--external で公
     expect((await run("refs-dump", file)).out).toContain("flowchart LR; C --> D");
     writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "<!-- facts: F1 -->\n\n```mermaid\nflowchart LR; A --> B\n```\n");
     const copied = join(dir, "copy");
-    expect((await run("init", file, "--out", copied)).code).toBe(0);
+    await kumu(["copy-template", file, "--out", copied]);
     expect((await run("refs-dump", join(copied, "doc.json"))).out).toContain("flowchart LR; A --> B");
   } finally { process.stdout.write = write; rmSync(dir, { recursive: true, force: true }); }
 });

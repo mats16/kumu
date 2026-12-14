@@ -2,7 +2,8 @@ import { defaultCopyright } from "@kumu/core/copyright";
 import { createContext } from "preact";
 import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, IconButton, tr } from "@kumu/ui";
-import type { UiSettings } from "../../config.ts";
+import type { Author } from "@kumu/core/author";
+import type { editableSettings, UiSettings } from "../../config.ts";
 import { call } from "./api.ts";
 
 export const Settings = createContext<{
@@ -19,27 +20,30 @@ export function SettingsButton({ disabled }: { disabled?: boolean }) {
     d="M10 2h4l.5 2.4 2 .9 2-1.3 2 2-1.3 2 .9 2 2.4.5v3l-2.4.5-.9 2 1.3 2-2 2-2-1.3-2 .9L14 22h-4l-.5-2.4-2-.9-2 1.3-2-2 1.3-2-.9-2-2.4-.5v-3l2.4-.5.9-2-1.3-2 2-2 2 1.3 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0" />;
 }
 
-type Defaults = { language?: "en" | "ja"; company: string; copyright: string };
+type Defaults = ReturnType<typeof editableSettings>;
 
 export function SettingsDialog({ close, error }: { close(): void; error: string }) {
   const { ui, saving, save } = useContext(Settings);
   const dialog = useRef<HTMLDialogElement>(null);
   const [initial, setInitial] = useState<Defaults>();
-  const [company, setCompany] = useState("");
+  const [author, setAuthor] = useState<Author>({});
   const [copyright, setCopyright] = useState<string>();
   const [help, setHelp] = useState(false);
   const [failure, setFailure] = useState("");
+  const fields = [["name", tr("Author name", "氏名")], ["role", tr("Role", "役職")], ["company", tr("Company", "会社名")]] as const;
   useLayoutEffect(() => {
     dialog.current!.showModal();
-    call<Defaults>(fetch("/api/settings")).then(data => { setInitial(data); setCompany(data.company); }, e => setFailure(e.message));
+    call<Defaults>(fetch("/api/settings")).then(setInitial, e => setFailure(e.message));
   }, []);
   async function submit(form: HTMLFormElement) {
     if (!initial || saving) return;
     const data = new FormData(form);
     const language = data.get("language") === "ja" ? "ja" : "en";
+    const changed: Author = {};
+    for (const [key] of fields) if (author[key] !== undefined && author[key] !== initial.author[key]) changed[key] = author[key];
     const change = {
       ...(language !== (initial.language ?? ui.language) && { language }),
-      ...(company !== initial.company && { company }),
+      ...(Object.keys(changed).length && { author: changed }),
       ...(copyright !== undefined && copyright !== initial.copyright && { copyright }),
     };
     if (!Object.keys(change).length) return dialog.current?.close();
@@ -65,9 +69,13 @@ export function SettingsDialog({ close, error }: { close(): void; error: string 
             <option value="ja" lang="ja" selected={(initial.language ?? ui.language) === "ja"}>日本語</option>
           </select>
         </label>
-        <label>{tr("Company", "会社名")}
-          <textarea rows={1} name="company" value={company} placeholder="Example, Inc." disabled={saving} onInput={e => setCompany(e.currentTarget.value)} />
-        </label>
+        <div class="live-author">
+          {fields.map(([key, label]) => <label key={key}>{label}
+            <textarea rows={1} name={key} value={author[key] ?? initial.author[key]} disabled={saving}
+              placeholder={key === "company" ? "Example, Inc." : undefined}
+              onInput={e => setAuthor({ ...author, [key]: e.currentTarget.value })} />
+          </label>)}
+        </div>
         <div class="live-copyright">
           <div>
             <label for="copyright">{tr("Copyright", "コピーライト")}</label>
@@ -77,7 +85,7 @@ export function SettingsDialog({ close, error }: { close(): void; error: string 
           </div>
           <small id="copyright-help" hidden={!help}>{tr("Leave blank to generate a notice from the company name for slides and documents. --copyright and KUMU_COPYRIGHT take precedence.",
             "空欄にすると会社名からスライドと文書の著作権表示を自動生成します。--copyright と KUMU_COPYRIGHT が優先されます。")}</small>
-          <textarea rows={2} id="copyright" name="copyright" defaultValue={initial.copyright} onInput={e => setCopyright(e.currentTarget.value)} placeholder={defaultCopyright(company.trim() || "Example, Inc.")} disabled={saving} />
+          <textarea rows={2} id="copyright" name="copyright" defaultValue={initial.copyright} onInput={e => setCopyright(e.currentTarget.value)} placeholder={defaultCopyright((author.company ?? initial.author.company).trim() || "Example, Inc.")} disabled={saving} />
         </div>
       </>}
       {(failure || error) && <div role="alert">{failure || error}</div>}

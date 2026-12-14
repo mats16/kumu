@@ -218,6 +218,14 @@ test("code の JSON はそのまま検索し、設定の JSON は除外する", 
   expect(run("search", "Hidden").matches).toEqual([]);
 });
 
+test("表紙に書いた登壇者の氏名・役職・会社名をそれぞれの位置で検索できる", () => {
+  const { write, run } = folder();
+  const speaker = { name: "Yamada", role: "Architect", company: "Acme" };
+  write("work/cover.json", { ...page("題"), speaker });
+  for (const [key, text] of Object.entries(speaker))
+    expect(run("search", text).matches).toMatchObject([{ pointer: `/speaker/${key}` }]);
+});
+
 test("書式を持たないテキストのタグでページ全体を落とさない", () => {
   const { write, run } = folder();
   write("work/p.json", { ...page("手順"), kicker: { text: "<b> タグ" }, takeaway: { text: "<code> の例" } });

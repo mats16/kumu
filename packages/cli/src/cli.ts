@@ -51,12 +51,12 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
       const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
-    const server = await listen(one(live, "--port"));
+    const server = await listen(one(live, "--port"), start.web);
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl) => {
       const preview = { rejectInitialBuildError: true, server, pickerUrl };
       if (kind === "docs") await docsMain(["live", file, ...docFlags], client, { ...preview, previewOnly: live.bools.has("--feedback") });
       else await main(["live", file, ...flags], client, preview);
-    }, start.web);
+    });
   }
   if (live?.flags.has("--root-dir")) throw new KumuError("--root-dir はファイルを指定しない kumu live のオプション。原稿を直接開く場合は外す");
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);

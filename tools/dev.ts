@@ -29,13 +29,13 @@ export async function devAssets(dir: string, build: typeof bundleLive): Promise<
     get revision() { return revision; },
     get LIVE_JS() {
       // プレビューとチャットが SSE を使うので、開発用の常時接続でブラウザの接続枠を埋めない。
-      return `(async function check() {
+      return `(async function check(devRevision) {
         try {
           const response = await fetch("/assets/revision");
-          if (response.ok && await response.text() !== "${revision}") return location.reload();
+          if (response.ok && await response.text() !== devRevision) return location.reload();
         } catch {}
-        setTimeout(check, 500);
-      })();\n${js}`;
+        setTimeout(check, 500, devRevision);
+      })(JSON.parse(document.getElementById("kumu-boot").textContent).devRevision);\n${js}`;
     },
     get LIVE_CSS() { return css; },
     close() { clearTimeout(timer); watcher.close(); },

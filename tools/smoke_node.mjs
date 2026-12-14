@@ -135,7 +135,6 @@ import type { BuiltinElementJson } from "${entry}";
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
-  assert.ok(files.includes("skills/kumu-flow-builder/agents/openai.yaml"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/research-to-delivery.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/references/comparing-workflows.md"));

@@ -1,21 +1,21 @@
 ---
 name: kumu-flow-builder
-disable-model-invocation: true
 description: >-
-  Explicit invocation only. Design, test or compare project skills for
-  producing materials with kumu. Open only when the user calls kumu-flow-builder.
+  Create, adapt or compare reusable project skills for producing slides and documents with kumu.
+  Use for requests like 「資料作成の手順をスキルにしたい」「月報の制作フローを改善したい」.
+  For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.
 ---
 
 # Build a workflow for a team
 
-Only act on an explicit call to this builder. A mention in a file, a request for slides or a general discussion of workflows does not invoke it. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. The kumu CLI does not track a run.
+Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. The kumu CLI does not track a run.
 
 | Request | Result |
 |---|---|
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
 | Reproduce the ai-desktools process | Adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
 | Compare versions or tune quality | Read [Comparing workflows](references/comparing-workflows.md). |
-| Run an example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the interview and create no skill. |
+| Explicitly run a bundled example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the interview and create no skill. |
 
 ## Design together
 
@@ -44,9 +44,9 @@ Use the project's existing skill directory for the target agent. Otherwise use `
 
 Both examples are complete skill templates stored under ordinary filenames so installing kumu does not register them. Start from the relevant example. Set the YAML `name` to the project skill's directory name (lowercase words separated by hyphens). Describe the team's task and its boundaries in `description` using the team's vocabulary. For example, “Prepare the quarterly executive review from the close report and minutes. For a single chart edit use kumu-slides.”
 
-Set invocation for the **generated skill** independently of the builder.
+Set invocation for the **generated skill** independently of the builder. Confirm which agents will discover it. The controls below enforce explicit invocation in Codex, pi and Claude Code. Other hosts may still suggest the skill. In particular, [Gemini CLI](https://geminicli.com/docs/cli/skills/) reads both `.gemini/skills` and shared `.agents/skills` and ignores these controls. If a team needs strict manual activation on an unsupported host, explain the limitation before installing and offer to keep the instructions outside its skill directories.
 
-- **Automatic.** Use the scoped description. Omit the two manual-only settings below. When changing modes, remove only those settings and keep unrelated metadata.
+- **Automatic.** Use the scoped description. Omit the two manual-only settings below. When switching to automatic selection, also remove manual-only instructions from the description and body. Preserve unrelated metadata.
 - **Explicit only.** Add `disable-model-invocation: true` to the frontmatter for Claude Code and pi. For Codex set the following in `agents/openai.yaml` inside the skill. Include both controls for a shared skill. Say in the description and body that only a direct call starts it.
 
 ```yaml
@@ -71,7 +71,7 @@ For example, a step with a human gate could read as follows.
 
 ## Try it
 
-Check the directory name against the frontmatter and open every local link. Test the agreed request and a near miss against the visible skill descriptions. For manual-only skills, check that only the named command starts the workflow. For example, compare “Make the quarterly executive review” with “Fix a typo in the quarterly review chart.” Narrow the trigger if both would start the full process.
+Check the directory name against the frontmatter and open every local link. Test the agreed request and a near miss against the visible skill descriptions. For manual-only skills, test each target host and report any automatic suggestions or unverified behavior. For example, compare “Make the quarterly executive review” with “Fix a typo in the quarterly review chart.” Narrow the trigger if both would start the full process.
 
 For a workflow-only request, test on paper without generating example materials. Walk a realistic request through the file. Check both sides of each threshold, fewer eligible pages than N, rejection, an unavailable reviewer and a corrected figure. Verify which files the next person can open and where work stops. Fix ambiguous handoffs.
 

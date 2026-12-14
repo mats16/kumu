@@ -30,12 +30,11 @@ test.each(["claude", "codex"])("%s プラグインでも同梱スキルがすべ
   expect(manifest.skills.sort()).toEqual([...readSkillBundle().keys()].map((name) => `./${name}`).sort());
 });
 
-test("ワークフローの作成は Claude Code・pi・Codex で明示的に呼び出したときに限る", () => {
+test("ビルダーは自動選択の対象になり、見本は独立したスキルとして探索されない", () => {
   const files = readSkillBundle().get("kumu-flow-builder")!.files;
   const skill = Buffer.from(files.get("SKILL.md")!).toString();
-  const policy = Buffer.from(files.get("agents/openai.yaml")!).toString();
-  expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toMatchObject({ name: "kumu-flow-builder", "disable-model-invocation": true });
-  expect(Bun.YAML.parse(policy)).toMatchObject({ policy: { allow_implicit_invocation: false } });
+  expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toEqual({ name: "kumu-flow-builder", description: expect.any(String) });
+  expect(files.has("agents/openai.yaml")).toBe(false);
   expect([...files.keys()].filter(path => path.endsWith("/SKILL.md"))).toEqual([]);
 });
 

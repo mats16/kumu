@@ -3,7 +3,7 @@ import { lstatSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 
 import { basename, join, relative } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { createCatalog, type Material } from "../../search/catalog.ts";
-import { createLocalApp, errorStatus, sendShell } from "./app.ts";
+import { createLocalApp, errorStatus, sendShell, type LiveWeb } from "./app.ts";
 import { openInOs, type LocalServer } from "./listen.ts";
 
 type NewInput = { file: string; title: string } & (
@@ -74,8 +74,8 @@ function createInput(dir: string, candidate: NewInput, en: boolean): void {
   }
 }
 
-export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
-  const app = createLocalApp(() => server.port, server.refreshBrand);
+export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>, web?: LiveWeb): void {
+  const app = createLocalApp(() => server.port, server.refreshBrand, web);
   const active = new Map<string, { file: string; pickerUrl: string }>();
   let opening = false;
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })

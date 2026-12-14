@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { DOCS_COMMANDS } from "../src/doc-options.ts";
+import { COMMANDS as CANVAS_COMMANDS } from "../src/canvas.ts";
 import { COMMANDS, OPTIONS, USAGE, helpOf, usageOf } from "../src/commands.ts";
 import { main } from "@kumu/cli";
 import { GoogleClient } from "@kumu/google";
@@ -201,6 +202,15 @@ test.each([[["--help"]], [["-h"]], [["help"]]] as [string[]][])("%j: USAGE の�
   await main(argv);
   expect(got).toEqual([USAGE]);
   expect(USAGE).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
+});
+
+test.each(Object.keys(CANVAS_COMMANDS))("Canvas の %s は受け付けるオプションだけを案内する", async (cmd) => {
+  const got: string[] = [];
+  console.log = (s: string) => got.push(s);
+  await main([cmd, cmd === "schema" ? "canvas" : "fixtures/canvas/flow.json", "--help"]);
+  expect(got[0]).toStartWith(`usage: kumu ${cmd} canvas`);
+  expect([...new Set(got[0]!.match(/--[a-z-]+/g))].sort()).toEqual([...CANVAS_COMMANDS[cmd]!].sort());
+  if (cmd !== "schema") expect(got[0]).toContain("KUMU_COMPOSER");
 });
 
 test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]],

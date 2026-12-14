@@ -2,7 +2,7 @@
 
 ## Next release notes
 
-- **Breaking (CLI output).** Both CLIs now emit English diagnostics, warnings, report labels and agent instructions regardless of locale or Live language. Update scripts that parse Japanese messages and `suppress.match` entries that quote them. Prefer rule IDs and quoted source text. For Docs `skeletonOk`, the generated labels for the cover and missing sections are now `(cover)` and `(missing)`. Authored headings are unchanged. Top-level help groups commands by task. Command-specific help lists flags and environment variables.
+- **Breaking (CLI output).** Both CLIs now emit English diagnostics, warnings, report labels and agent instructions regardless of locale or Live language. Update the standalone lint plugin and the CLI on `PATH` together. Mismatched versions can report a clean check as feedback. Update scripts that parse Japanese messages and `suppress.match` entries that quote them. Prefer rule IDs and quoted source text. For Docs `skeletonOk`, the generated labels for the cover and missing sections are now `(cover)` and `(missing)`. Authored headings are unchanged. Top-level help groups commands by task. Command-specific help lists flags and environment variables.
 
 - The [browser viewer](../skills/kumu-slides/references/frontend.md#embed-a-read-only-view) now includes `mountDocumentViewer` for paginated documents with an outline and zoom controls. For embedded slides, `mountViewer` accepts `syncHash: false` and `autoFocus: false` so the host keeps its URL and keyboard focus. Both slide defaults are unchanged. Apps can ship the two files `viewer.js` and `viewer.css` with prepared scenes. The viewer entry point excludes the Live server, editing tools and chat.
 

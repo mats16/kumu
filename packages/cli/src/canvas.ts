@@ -25,27 +25,30 @@ export function isCanvas(file: string): boolean {
 function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
   return diagnostics.map((d) => `${d.severity} ${d.rule} ${d.path ?? ""} ${d.message}`).join("\n");
 }
-const HELP = `usage: kumu <command> canvas.json
-  html canvas.json --out <dir>             Write a standalone index.html.
-  live canvas.json [--port <number>] [--no-open] [--claude | --feedback]
-    The server picks a free port by default. Use --port to specify one.
-    Reload on save while preserving pan and zoom. Omit the file to browse folders (see kumu live --help).
+const HELP: Record<string, string> = {
+  html: "canvas.json --out <dir>\n  Write a standalone index.html.",
+  live: `canvas.json [--port <number>] [--no-open] [--claude | --feedback]
+    Reload on save while preserving pan and zoom. The server picks a free port by default.
     By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
     For an external agent, start with --feedback in the background and follow next in the JSON output.
-    Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.
-  live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
-    Wait up to 50 seconds for instructions, save images and JSON and follow next in the result.
-  render canvas.json --out <dir> [--format webp|png|svg] [--crop <id>]  Render the board or crop to a box.
-  lint canvas.json [--brief] [--hook]      Check structure and text. Exit 1 on errors.
-      ${LINT_HOOK_HELP}
-  schema canvas                            Print the JSON Schema.
-  Build settings: --theme-dir <dir>, --composer <name|module>, --assets <dir>
+    Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.`,
+  render: "canvas.json --out <dir> [--format webp|png|svg] [--crop <id>]\n  Render the board or crop to a box.",
+  lint: `canvas.json [--brief] [--hook]
+    Check structure and text. Exit 1 on errors.
+    ${LINT_HOOK_HELP}`,
+  schema: "canvas\n  Print the JSON Schema.",
+};
+const BUILD_SETTINGS = `  Build settings: --theme-dir <dir>, --composer <name|module>, --assets <dir>
   Repeat --theme-dir or --assets for multiple directories. Search flag directories before environment directories.
   In KUMU_THEME_DIR and KUMU_ASSETS, separate paths with ":" on macOS/Linux or ";" on Windows.
   The --composer flag overrides KUMU_COMPOSER.`;
 export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--hook", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
-  if (askedHelp(argv) !== null) { console.log(HELP); return; }
+  const help = askedHelp(argv);
+  if (help && Object.hasOwn(HELP, help)) {
+    console.log(`usage: kumu ${help} ${HELP[help]}${COMMANDS[help]!.includes("--theme-dir") ? "\n" + BUILD_SETTINGS : ""}`);
+    return;
+  }
   const args = parseArgs(argv), cmd = args.pos[0] ?? "", allowed = COMMANDS[cmd];
   if (!allowed) throw new KumuError(`Canvas does not support ${cmd}. Use kumu html or live to preview, render for images, or lint to check the board.`);
   for (const key of [...args.flags.keys(), ...args.bools]) if (!allowed.includes(key)) { const near = nearKey(key, allowed); throw new KumuError(`Canvas ${cmd} does not accept ${key}.${near ? ` Did you mean ${near}?` : " See kumu " + cmd + " canvas.json --help"}`); }

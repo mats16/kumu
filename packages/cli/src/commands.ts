@@ -55,7 +55,7 @@ Examples
   kumu live canvas.json --no-open --feedback
   kumu html doc.json --out preview
 
-Read results and lint findings on stdout. Check stderr for execution errors.
+Read results and lint findings on stdout. Check stderr for warnings, errors and lint summaries even on exit 0.
 Exit codes: 0 success, 1 check failed, 2 command could not run.`;
 
 const DETAILS = `    skills [--agent <name>] [--scope user|project] [--out <dir>] [--dry-run]

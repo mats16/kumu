@@ -24,6 +24,12 @@ test("同梱した skills.bundle はリポジトリの skills/ と完全に一�
   }
 });
 
+test.each(["claude", "codex"])("%s プラグインでも同梱スキルがすべて見つかる", (agent) => {
+  const file = join(import.meta.dir, "../../../skills", `.${agent}-plugin`, "plugin.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  expect(manifest.skills.sort()).toEqual([...readSkillBundle().keys()].map((name) => `./${name}`).sort());
+});
+
 test("parseAgents はカンマ区切り・all・重複除去と未知名の近い候補を扱う", () => {
   expect(parseAgents(["claude,codex", "claude"])).toEqual(["claude", "codex"]);
   expect(parseAgents(["all"])).toEqual([...AGENT_NAMES]);
@@ -152,8 +158,8 @@ test("スキルのリンク先も版と内容を確かめ、切れたリンク�
     const target = join(home, ".claude", "skills");
     mkdirSync(target, { recursive: true });
     mkdirSync(cwd);
-    installSkills({ out: source, version: "0.4.2" });
-    for (const name of ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]) {
+    const { skills } = installSkills({ out: source, version: "0.4.2" });
+    for (const name of skills) {
       symlinkSync(join(source, name), join(target, name));
     }
     const inspect = () => inspectInstalledSkills({ home, cwd, which: () => null, version: "0.4.2" })[0]!;

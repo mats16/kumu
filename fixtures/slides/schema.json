@@ -5177,7 +5177,7 @@
     "refs": {
      "type": "string",
      "minLength": 1,
-     "description": "Path to one refs/v1 ledger relative to deck.json. See the kumu-refs skill for the format"
+     "description": "Path to one refs/v1 ledger relative to deck.json. See the kumu-core skill for the ledger format"
     },
     "remote": {
      "type": "object",

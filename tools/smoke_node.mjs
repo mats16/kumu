@@ -17,7 +17,7 @@ try {
   mkdirSync(dest, { recursive: true });
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
-  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "viewer.css", "types/elements/src/options.d.ts", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/viewer/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md", "skills/kumu-refs/SKILL.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
+  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "viewer.css", "types/elements/src/options.d.ts", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/viewer/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md", "skills/kumu-core/SKILL.md", "skills/kumu-core/references/shared-images.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
   assert.ok(!files.some((f) => /ipadic/i.test(f)), "辞書を tarball に含めない");
   for (const ext of [/^lindera_wasm_bg-.*\.wasm$/, /^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
@@ -133,7 +133,7 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
   assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
-  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-docs", "kumu-refs", "kumu-slides", "kumu-slides-composers"]);
+  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
   // プラグインの定義通りに、同梱スクリプトからインストールした CLI を実行する。
   const plugin = join(d, "node_modules/@mats16/kumu/skills");

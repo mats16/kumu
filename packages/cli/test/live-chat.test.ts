@@ -144,7 +144,7 @@ async function start(dir: string, args: string[], missingCmd = false) {
       if (history || source) throw Error("履歴や原稿全体を再送している");
       const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection?.ids);
       const docs = buildError ? file.endsWith("docs.json") : Array.isArray(selection?.sources);
-      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-refs"]) {
+      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-core"]) {
         if (options.systemPrompt.append.includes(name)) throw Error("使用するスキルを指定している");
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");
       }

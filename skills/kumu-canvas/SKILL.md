@@ -1,16 +1,24 @@
 ---
 name: kumu-canvas
 description: >-
-  Create and revise unbounded whiteboards, flowcharts, architecture diagrams and mind maps as canvas/v1 JSON with kumu. Check the rendered diagram, preview interactive HTML locally, take instructions from the board with `kumu live`, or embed it in an app. Page-based presentations belong to kumu-slides. Documents belong to kumu-docs.
+  Create and revise unbounded whiteboards, flowcharts, architecture diagrams and mind maps as canvas/v1 JSON with kumu. Check the rendered diagram, preview interactive HTML locally, take instructions from the board with `kumu live`, or embed it in an app. Page-based presentations belong to kumu-slides. Documents belong to kumu-docs. Research alongside the board and reuse of images across formats belong to kumu-core.
 ---
 
 # Canvas with kumu
+
+**Before reusing or fetching an external image, read [Shared images](../kumu-core/references/shared-images.md).** Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new image there and reference it as `"src": "asset:acme/logo-color.png"`.
 
 **Before choosing a layout, connections, groups or node styles for a new or revised board, read [Canvas design](references/board-design.md), [design principles](../kumu-slides/references/design-principles.md) and [visual design](../kumu-slides/references/visual-design.md).** The shared references cover hierarchy, labels and alignment. Canvas controls placement and routing. Slide sizes, page boundaries, slide-only components and slide lint rules do not apply.
 
 What should someone be able to tell from the drawing alone? A `mindmap` shows what belongs under one topic. A `flow` can show a sequence, a dependency, a merge or a return. A `flow` with groups and no edges can collect notes without implying an order. The board and each group can answer different questions. When handing off a board, pass the reader's question, relationships to preserve, viewing conditions and any requested layout or direction for the relevant scope. Infer these from the request and existing board where possible.
 
 Canvas grows in both dimensions. HTML is the main output: drag or scroll with two fingers to pan, pinch or Ctrl/⌘+scroll to zoom, and the fit button to show the whole board. Text selection is disabled so dragging from text also pans the board. A quiet dot grid surrounds the drawing. The horizontal board bar sits at the top left and zoom controls at the bottom right. The top-right options menu downloads the whole board as PNG or copies it as an image. These exports omit viewer controls and the dot grid; they cap the long edge at 8192 px and the area at 16 million pixels. Copy requires a browser with image clipboard support and clipboard permission. Remote assets must allow fetching from the host. The HTML embeds images and icons, but not fonts: like an ordinary website, the page loads its fonts from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`). Without network access the browser draws the text with a fallback font, so line widths may look different; the layout itself does not change. Image export embeds the fonts the page has loaded. The keyboard supports arrows, +/−, and 0 to fit. Images let an agent inspect the result; they are not a pixel-parity contract with HTML.
+
+## Research alongside a board
+
+Use [kumu-core](../kumu-core/SKILL.md) to record sources and claims in a separate `refs.json` as you investigate. A board can mix findings, questions and hypotheses. Canvas has no `refs` or `factIds` fields, and `kumu lint canvas.json` does not check the ledger. Run `kumu lint refs.json` separately.
+
+When turning the board into slides or a document, pass along the ledger path and the fact IDs behind the selected findings. The new manifest can reference that ledger directly. Check the [image formats and paths](../kumu-core/references/shared-images.md#reference-the-same-file) for the destination.
 
 ## Write and inspect
 
@@ -33,7 +41,7 @@ Click the name in the Live header to edit `name` and the optional `description` 
 
 The settings gear in the file picker and each preview changes the interface language (English or Japanese) and the shared `author` and `copyright` settings for slides and documents. Live saves `display_language`, `agent.model` and `agent.reasoning_effort` in [user settings](../kumu-slides/references/install.md#user-settings), shared across browsers and ports.
 
-`kumu search "<words>" --kind canvas` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
+`kumu search "<words>" --kind canvas` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See [local search](../kumu-core/references/search.md) for storage and index commands.
 
 `kumu live canvas.json` watches the board at `/canvas`. Without a file, `kumu live` browses the working directory and its subfolders at `/`. `--root-dir ~/Documents` changes the top folder. New files go in the displayed folder. Open a file from the list or create a board, deck or document under **Create new**. The folder icon next to the kumu wordmark returns to the picker, even while chat is collapsed. Opening a deck at `/slides` or a document preview at `/docs` keeps the board available at `/canvas`. The picker blocks switching files of the same format during edits and until outstanding feedback is acknowledged. If a new file fails to open, it stays on disk and appears in the refreshed list.
 
@@ -107,7 +115,7 @@ Edge styling reuses `color`, `arrowhead` (boolean), `dash` (boolean), `lineWidth
 
 ## Themes and colors
 
-`theme_name`, `theme_file`, and inline `theme` follow [slide themes](../kumu-slides/references/themes.md); choose one form. `--theme-dir` / `KUMU_THEME_DIR` search named themes; `--composer` / `KUMU_COMPOSER` share the usual composition settings. `--assets` / `KUMU_ASSETS` supply directories for `asset:<path>` images. Canvas defaults to the navy theme with a light cream board and white cards. An explicit theme keeps its background, fonts, and color roles, without page headers or footers. Rounded components use a 0.15 in corner radius by default; the theme's `cornerRadius` overrides it (for example, `0.1` or `0.2`). For semantic color hints, read [color meaning](../kumu-slides/references/themes.md#color-meaning). Canvas adds no positive/caution/critical color keys.
+`theme_name`, `theme_file`, and inline `theme` follow [slide themes](../kumu-slides/references/themes.md); choose one form. `--theme-dir` / `KUMU_THEME_DIR` search named themes; `--composer` / `KUMU_COMPOSER` share the usual composition settings. `--assets` / `KUMU_ASSETS` add directories ahead of the shared folder for `asset:<path>` images. Canvas defaults to the navy theme with a light cream board and white cards. An explicit theme keeps its background, fonts, and color roles, without page headers or footers. Rounded components use a 0.15 in corner radius by default; the theme's `cornerRadius` overrides it (for example, `0.1` or `0.2`). For semantic color hints, read [color meaning](../kumu-slides/references/themes.md#color-meaning). Canvas adds no positive/caution/critical color keys.
 
 ## Embed in an app
 

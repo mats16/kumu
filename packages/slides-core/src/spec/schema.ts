@@ -35,7 +35,7 @@ const SLIDE_TYPES: Readonly<Record<string, SpecType>> = {
 
 const SLIDE_UNITS: Record<string, string> = {
   "deck.theme": "Inline theme. Mutually exclusive with theme_name and theme_file",
-  "deck.refs": "Path to one refs/v1 ledger relative to deck.json. See the kumu-refs skill for the format",
+  "deck.refs": "Path to one refs/v1 ledger relative to deck.json. See the kumu-core skill for the ledger format",
   "deck.description": "Google Drive description for the outermost deck only. Omit to preserve it or set an empty string to clear it",
   "deck.remote": "Destination in the outermost deck. kumu new writes the ID and plan and apply read it. Changing it alone does not rebuild pages",
   "cover.speaker": "Omit to use the author. An object replaces all three fields on this cover. {} hides them all. The copyright stays unchanged",

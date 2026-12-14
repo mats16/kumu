@@ -45,7 +45,12 @@ const BUILD_SETTINGS = `  Build settings: --theme-dir <dir>, --composer <name|mo
 export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--hook", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
   const help = askedHelp(argv);
-  if (help && Object.hasOwn(HELP, help)) {
+  if (help !== null) {
+    if (!help || !Object.hasOwn(HELP, help)) {
+      if (help) console.log(`Canvas does not support ${help}.`);
+      console.log(Object.entries(HELP).map(([cmd, usage]) => `kumu ${cmd} ${usage.split("\n")[0]}`).join("\n"));
+      return;
+    }
     console.log(`usage: kumu ${help} ${HELP[help]}${COMMANDS[help]!.includes("--theme-dir") ? "\n" + BUILD_SETTINGS : ""}`);
     return;
   }

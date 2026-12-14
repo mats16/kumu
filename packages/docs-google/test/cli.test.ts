@@ -54,7 +54,7 @@ test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数
     const [, liveHelp] = await quiet(() => main(["live", "--help"]));
     expect(liveHelp).toContain("scrolling preview with editable file details at /docs");
     expect(liveHelp).toContain("ui.language");
-    expect((await quiet(() => kumu(["help", "init"])))[1]).toContain("init <template-doc.json>");
+    expect(USAGE).not.toMatch(/^ +(?:init|copy-template|configure)\b/m);
   } finally { if (old === undefined) delete process.env.KUMU_COMPOSER; else process.env.KUMU_COMPOSER = old; }
 });
 
@@ -86,12 +86,12 @@ test("不正な図表の幅では既存の本文を書き換える前に止ま�
   }
 });
 
-test("init は明示した出力先に原稿一式を写し、上書きせず止まる", async () => {
+test("copy-template は明示した出力先に原稿一式を写し、上書きせず止まる", async () => {
   const dir = work(), file = join(dir, "tpl.json"), out = join(dir, "out");
   writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: [{ section: "要旨", reason: "理由" }], remote: { google: { fileId: "template-doc" } } }, "<!-- 保つ注記 -->\n# 要旨\n本文\n");
   const source = readFileSync(file, "utf8");
-  await expect(main(["init", file])).rejects.toThrow("--out");
-  await quiet(() => main(["init", file, "--out", out]));
+  await expect(kumu(["copy-template", file])).rejects.toThrow("--out");
+  await quiet(() => kumu(["copy-template", file, "--out", out]));
   const result = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
   expect(result.name).toBe("<資料名>");
   expect(result.original).toBeUndefined();
@@ -99,14 +99,14 @@ test("init は明示した出力先に原稿一式を写し、上書きせず止
   expect(result.remote).toBeUndefined(); // 写すと、新しい文書の apply がテンプレートの文書を書き換える
   expect(readFileSync(file, "utf8")).toBe(source);
   expect(readFileSync(join(out, result.body[0]), "utf8")).toContain("<!-- 保つ注記 -->");
-  await expect(main(["init", file, "--out", out])).rejects.toThrow("already exists");
+  await expect(kumu(["copy-template", file, "--out", out])).rejects.toThrow("already exists");
 });
 
-test("init は外部の standard テーマが設定されていても原稿だけで複製先を検証する", async () => {
+test("copy-template は外部の standard テーマが設定されていても原稿だけで複製先を検証する", async () => {
   const dir = work(), base = join(dir, "tpl"), file = join(base, "doc.json"), theme = join(dir, "standard.json"), out = join(dir, "out");
   mkdirSync(base); writeDocument(file, { name: "題" }, "本文\n");
   writeFileSync(theme, JSON.stringify({ apiVersion: "docs/v1", kind: "theme", font: "BIZ UDPGothic" }));
-  await quiet(() => main(["init", file, "--out", out, "--theme-file", theme]));
+  await quiet(() => kumu(["copy-template", file, "--out", out, "--theme-file", theme]));
   expect(compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false }).blocks).toMatchObject([{ kind: "paragraph", runs: [["本文", {}]] }]);
 });
 
@@ -299,50 +299,50 @@ test("書き戻す実体が消えたら ID を警告し、リンクを保った�
   expect(JSON.parse(readFileSync(file, "utf8")).remote).toEqual({ google: { fileId: "made" } });
 });
 
-test("init は入れ子の原稿・画像を写し、同じ接頭辞を持つ隣のフォルダを拒否する", async () => {
+test("copy-template は入れ子の原稿・画像を写し、同じ接頭辞を持つ隣のフォルダを拒否する", async () => {
   const dir = work(), base = join(dir, "tpl"), out = join(dir, "out"), file = join(base, "doc.json");
   mkdirSync(join(base, "sub"), { recursive: true }); mkdirSync(join(dir, "tpl-other"));
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["sub/body.md"] }));
   writeFileSync(join(base, "sub/body.md"), "![図](a.png)"); writeFileSync(join(base, "sub/a.png"), "image");
-  await quiet(() => main(["init", file, "--out", out]));
+  await quiet(() => kumu(["copy-template", file, "--out", out]));
   expect(readFileSync(join(out, "sub/a.png"), "utf8")).toBe("image");
   expect(readFileSync(join(out, "sub/body.md"), "utf8")).toContain("![図]");
   writeFileSync(join(dir, "tpl-other/body.md"), "本文");
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["../tpl-other/body.md"] }));
   const rejected = join(dir, "rejected");
-  await expect(main(["init", file, "--out", rejected])).rejects.toThrow("outside the template");
+  await expect(kumu(["copy-template", file, "--out", rejected])).rejects.toThrow("outside the template");
   expect(existsSync(rejected)).toBe(false);
 });
 
-test("init はテンプレート外の本文画像・表紙ロゴ・assets を書き込み前に拒否する", async () => {
+test("copy-template はテンプレート外の本文画像・表紙ロゴ・assets を書き込み前に拒否する", async () => {
   for (const kind of ["relative", "absolute", "cover", "assets"]) {
     const dir = work(), base = join(dir, "tpl"), file = join(base, "doc.json"), out = join(dir, "out"), shared = join(dir, "shared");
     mkdirSync(base); mkdirSync(shared); writeFileSync(join(shared, "logo.gif"), "image");
     const source = kind === "absolute" ? join(shared, "logo.gif") : kind === "assets" ? "logo.gif" : "../shared/logo.gif";
     writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"], ...(kind === "cover" ? { cover: { lines: ["題"], logo: source } } : {}) }));
     writeFileSync(join(base, "body.md"), kind === "cover" ? "本文" : `![図](${source})`);
-    await expect(main(["init", file, "--out", out, ...(kind === "assets" ? ["--assets", shared] : [])])).rejects.toThrow("cannot resolve all sources and images in the copy");
+    await expect(kumu(["copy-template", file, "--out", out, ...(kind === "assets" ? ["--assets", shared] : [])])).rejects.toThrow("cannot resolve all sources and images in the copy");
     expect(existsSync(out)).toBe(false);
   }
 });
 
-test("init は元のテンプレート内でも絶対パスや assets に依存した画像を拒否する", async () => {
+test("copy-template は元のテンプレート内でも絶対パスや assets に依存した画像を拒否する", async () => {
   for (const assets of [false, true]) {
     const dir = work(), base = join(dir, "tpl"), file = join(base, "doc.json"), images = join(base, "assets"), out = join(dir, "out");
     mkdirSync(images, { recursive: true }); writeFileSync(join(images, "logo.gif"), "image");
     writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
     writeFileSync(join(base, "body.md"), `![図](${assets ? "logo.gif" : join(images, "logo.gif")})`);
-    await expect(main(["init", file, "--out", out, ...(assets ? ["--assets", images] : [])])).rejects.toThrow("cannot resolve all sources and images in the copy");
+    await expect(kumu(["copy-template", file, "--out", out, ...(assets ? ["--assets", images] : [])])).rejects.toThrow("cannot resolve all sources and images in the copy");
     expect(existsSync(out)).toBe(false);
   }
 });
 
-test("init は本文から親フォルダへ戻るテンプレート内の画像と URL 画像を保つ", async () => {
+test("copy-template は本文から親フォルダへ戻るテンプレート内の画像と URL 画像を保つ", async () => {
   const dir = work(), base = join(dir, "tpl"), file = join(base, "doc.json"), out = join(dir, "out");
   mkdirSync(join(base, "sub"), { recursive: true }); writeFileSync(join(base, "logo.gif"), "image");
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["sub/body.md"], cover: { lines: ["題"], logo: "https://example.com/logo.gif" } }));
   writeFileSync(join(base, "sub/body.md"), "![図](../logo.gif)\n\n![外部](https://example.com/figure.gif)");
-  await quiet(() => main(["init", file, "--out", out]));
+  await quiet(() => kumu(["copy-template", file, "--out", out]));
   expect(readFileSync(join(out, "logo.gif"), "utf8")).toBe("image");
   rmSync(base, { recursive: true });
   const copied = compileDocument(join(out, "doc.json"), { fs: nodeFs() });
@@ -453,7 +453,11 @@ test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
   expect(run("--help").status).toBe(0);
   expect(run("--version").status).toBe(0);
   expect(run("lint", "missing.json").status).toBe(2);
-  expect(run("init", "missing.json").status).toBe(2);
+  for (const cmd of ["init", "copy-template", "configure"]) {
+    const result = run(cmd, "missing.json");
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("Unknown command");
+  }
 });
 
 test("check はテンプレートと元文書の警告を集めてから一度だけ suppress を適用する", async () => {
@@ -525,7 +529,7 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
 });
 
 
-test("init はテンプレート外の共有台帳を複製せず、異なる深さから同じ台帳を参照する", async () => {
+test("copy-template はテンプレート外の共有台帳を複製せず、異なる深さから同じ台帳を参照する", async () => {
   for (const internal of [false, true]) {
     const dir = work(), base = join(dir, "tpl"), research = internal ? join(base, "research") : join(dir, "research"), out = join(dir, "drafts/deep/out");
     mkdirSync(research, { recursive: true }); mkdirSync(base, { recursive: true });
@@ -533,7 +537,7 @@ test("init はテンプレート外の共有台帳を複製せず、異なる深
     writeFileSync(refs, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S: { title: "資料", location: "report.pdf" } }, facts: { F: { claim: "提供中", category: "availability", basis: { refs: ["S"] } } } }));
     writeFileSync(join(research, "report.pdf"), "PDF");
     writeDocument(join(base, "doc.json"), { name: "題", refs: internal ? "research/refs.json" : "../research/refs.json" }, "# 提供状況\n<!-- facts: F -->\n提供中。\n");
-    await quiet(() => main(["init", join(base, "doc.json"), "--out", out]));
+    await quiet(() => kumu(["copy-template", join(base, "doc.json"), "--out", out]));
     const meta = JSON.parse(readFileSync(join(out, "doc.json"), "utf8"));
     expect(resolve(out, meta.refs)).toBe(internal ? join(out, "research/refs.json") : refs);
     const d = compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false });
@@ -543,21 +547,21 @@ test("init はテンプレート外の共有台帳を複製せず、異なる深
     // 台帳と同じ外部フォルダの画像でも、原稿・画像の複製境界は広げない。
     if (!internal) {
       writeFileSync(join(base, "doc-body.md"), "![図](../research/report.pdf)");
-      await expect(main(["init", join(base, "doc.json"), "--out", join(dir, "rejected")])).rejects.toThrow("cannot resolve all sources and images in the copy");
+      await expect(kumu(["copy-template", join(base, "doc.json"), "--out", join(dir, "rejected")])).rejects.toThrow("cannot resolve all sources and images in the copy");
       expect(existsSync(join(dir, "rejected"))).toBe(false);
     }
   }
 });
 
 
-test("init の共有台帳は出力先とテンプレートのリンク経由・実体のどちらからも参照できる", async () => {
+test("copy-template の共有台帳は出力先とテンプレートのリンク経由・実体のどちらからも参照できる", async () => {
   const dir = work(), base = join(dir, "tpl"), research = join(dir, "research"), storage = join(dir, "storage/team/deep"), alias = join(dir, "drafts/alias");
   mkdirSync(base); mkdirSync(research); mkdirSync(storage, { recursive: true }); mkdirSync(join(dir, "drafts"));
   symlinkSync(storage, alias); symlinkSync(base, join(dir, "tpl-alias"));
   const refs = join(research, "refs.json");
   writeFileSync(refs, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S: { title: "資料", location: "report.pdf" } }, facts: { F: { claim: "提供中", category: "availability", basis: { refs: ["S"] } } } }));
   writeDocument(join(base, "doc.json"), { name: "題", refs: "../research/refs.json" }, "# 提供状況\n<!-- facts: F -->\n提供中。\n");
-  await quiet(() => main(["init", join(dir, "tpl-alias/doc.json"), "--out", join(alias, "new/out")]));
+  await quiet(() => kumu(["copy-template", join(dir, "tpl-alias/doc.json"), "--out", join(alias, "new/out")]));
   for (const out of [join(alias, "new/out"), join(storage, "new/out")]) {
     const d = compileDocument(join(out, "doc.json"), { fs: nodeFs(), applyTheme: false });
     expect(d.factBindings.map((b) => b.ids)).toEqual([["F"]]);
@@ -577,7 +581,7 @@ test("refs-dump は manifest 自体のリンクからも実体側の本文を出
 });
 
 
-test("init はリンク元と実体の manifest を監視し、元の manifest を余分に複製しない", async () => {
+test("copy-template はリンク元と実体の manifest を監視し、元の manifest を余分に複製しない", async () => {
   const dir = work(), base = join(dir, "tpl"), out = join(dir, "out");
   mkdirSync(base);
   const source = join(base, "template.json"), alias = join(base, "doc.json");
@@ -588,7 +592,7 @@ test("init はリンク元と実体の manifest を監視し、元の manifest �
   const d = compileDocument(alias, { fs: nodeFs(), applyTheme: false });
   expect(d.readFiles).toContain(resolve(alias));
   expect(d.readFiles).toContain(realpathSync.native(source));
-  await quiet(() => main(["init", alias, "--out", out]));
+  await quiet(() => kumu(["copy-template", alias, "--out", out]));
   expect(existsSync(join(out, "template.json"))).toBe(false);
   expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8"))).toMatchObject({ name: "<資料名>", refs: "research/template.json" });
   expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8")).original).toBeUndefined();

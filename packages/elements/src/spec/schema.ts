@@ -74,7 +74,6 @@ export const SPEC_UNIT: Record<string, string> = {
   separate: "Use separate openings to dim the gaps. Openings less than 0.3 in apart merge. Defaults to one opening around all elements",
   variant: "One-based index into the theme's cover or divider variants. Only 1 is available if none are defined",
   pageLayout: "Built-in page (default), image-left or image-right, or a name from the theme's pageLayouts",
-  speaker: "Presenter at the cover layout's speaker position",
   fit: "contain (default) shows the entire image. cover fills the frame and crops around the center",
   background: "Full-page image behind the text", gap: "Space between elements in inches", id: "Name referenced by arrow.from and arrow.to",
   borderColor: "Border color", borderWidth: "Border width in points", "arrow.lineWidth": "Line width in points", arrowhead: "Show an arrowhead. Defaults to true",
@@ -181,7 +180,7 @@ const described = (v: FieldType, u: string | undefined, types = TYPE_BY_NAME): O
   const field = js(v, types);
   return u && !("description" in field) ? { ...field, description: u } : field;
 };
-const jsSub = (schema: Schema, kind: string): Obj => ({ type: "object", required: Object.keys(schema[0]), additionalProperties: false,
+export const jsSub = (schema: Schema, kind: string): Obj => ({ type: "object", required: Object.keys(schema[0]), additionalProperties: false,
   properties: Object.fromEntries(Object.entries({ ...schema[0], ...schema[1] }).map(([k, v]) => [k, described(v, specUnit(kind, k))])) });
 const jsCell = (): Obj => ({ type: "object", required: Object.keys(TABLE_CELL[0]), additionalProperties: false,
   properties: Object.fromEntries(Object.entries({ ...TABLE_CELL[0], ...TABLE_CELL[1] }).map(([k, v]) => { const u = specUnit("cell", k); return [k, { ...js(v), ...(u ? { description: u } : {}) }]; })) });

@@ -1,4 +1,5 @@
 // 部品にページの版面・背景・フッター・覆いを加え、デッキ全体のリンクを確かめる。
+import type { Author } from "@kumu/core/author";
 import type { DeckReferenceMeta } from "@kumu/core/references";
 import { TEXT, WHITE } from "@kumu/core/brand";
 import { contrast } from "@kumu/core/color";
@@ -219,7 +220,8 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     return [sid, tw, TONES[tone]!, l];
   }
 
-  private fieldText(sid: string, field: string, kw: TextOptions): string | null {
+  private fieldText(sid: string, field: string | undefined, kw: TextOptions): string | null {
+    if (!field) return this.text(sid, kw);
     const at = this.at, prevOrigin = this.currentOrigin;
     const base = this.draft(sid).origin;
     this.at = at ? `${at}.${field}` : null;
@@ -278,7 +280,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
   }
 
   // kicker を省いた表紙は "" と同じ（空の文字は枠を組まない）
-  cover({ title, kicker = "", sub = null, speaker = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; kicker?: string; sub?: string | null; speaker?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
+  cover({ title, kicker = "", sub = null, speaker, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; kicker?: string; sub?: string | null; speaker?: Author; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const [s, tw, [head, accent, , foot], l] = this.variant("cover", variant, background);
     this.addBadges(s, badges, badgePlacement);
     const t = l.title, ty = snap(t.y + COVER_TITLE_GAP);
@@ -287,8 +289,13 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     this.fieldText(s, "title", { x: t.x - INSET, y: ty, w: tw, h: 0.62 * lines, parts: title, size: 34, color: head, bold: true, spacing: 110 });
     if (sub) this.fieldText(s, "sub", { x: t.x - INSET, y: ty + 0.62 * lines + 0.23, w: tw, h: 0.4, parts: sub, size: 13, color: accent, bold: true });
     const at = (b: Block, field: "company" | "speaker") => ({ x: b.x - INSET, y: b.y, w: blockWidth(b, tw, `cover ${field}`, field) });
-    if (speaker) this.fieldText(s, "speaker", { ...at(l.speaker!, "speaker"), h: 0.3, parts: speaker, size: 12, color: head });
-    if (this.theme.company) this.text(s, { ...at(l.company!, "company"), h: 0.3, parts: this.theme.company, size: 11, color: foot });
+    const { name, role, company } = speaker ?? this.theme.author;
+    if (name || role) {
+      const parts: Parts = name && role ? [[name, { bold: true }], [`   ${role}`, { size: 11, color: foot }]] : name || role!;
+      const field = name && role ? "speaker" : name ? "speaker.name" : "speaker.role";
+      this.fieldText(s, speaker && field, { ...at(l.speaker!, "speaker"), h: 0.3, parts, size: 12, color: head });
+    }
+    if (company) this.fieldText(s, speaker && "speaker.company", { ...at(l.company!, "company"), h: 0.3, parts: company, size: 11, color: foot });
     return s;
   }
 

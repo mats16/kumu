@@ -1,4 +1,4 @@
 {"apiVersion": "slides/v1", "kind": "page", "type": "cover",
- "kicker": "社内｜版面の見本", "title": "名前つきの版面と\n装飾の画像", "subtitle": "pageLayouts・footer・areas・background", "speaker": "話す人の名前",
+ "kicker": "社内｜版面の見本", "title": "名前つきの版面と\n装飾の画像", "subtitle": "pageLayouts・footer・areas・background", "speaker": {"name": "話す人の名前", "company": "Example"},
  "areas": {"image": [{"type": "image", "src": "img/tall.png", "fit": "cover"}]},
  "speakerNotes": "テーマで上書きした cover の版面。タイトルは左の 5.6 in、右の領域に縦長の画像を cover で置く（上下が切れる）。話す人は speaker の位置"}

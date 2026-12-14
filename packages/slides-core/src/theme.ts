@@ -1,4 +1,5 @@
 // プレゼンテーションのマスター・レイアウトとテーマの相互変換。
+import type { Author } from "@kumu/core/author";
 import { defaultCopyright } from "@kumu/core/copyright";
 import { type VirtualFS } from "@kumu/core/fs";
 import { FONT, FONT_EM, JP_FONTS, themeFont } from "@kumu/core/brand";
@@ -17,7 +18,7 @@ export type ThemeContext = ElementTheme & {
   readonly brandCopyright: string;
   readonly brandCompany: string;
   readonly copyright: string;
-  readonly company: string;
+  readonly author: Readonly<Author>;
   /** 出典の行頭（ja でなければ "Source: "） */
   readonly sourceHead: string;
   /** {"cover"・"section": パターンの並び（1 番から）}。テーマが書かなければ空（1 番だけの既定のパターン） */
@@ -31,9 +32,10 @@ export type ThemeContext = ElementTheme & {
 export function createThemeContext(t: Theme = {}, o: ElementThemeOptions & {
   copyright?: string;
   company?: string;
+  author?: Author;
   themeSource?: Pick<ResolvedTheme, "baseDir" | "label">;
 } = {}): ThemeContext {
-  const brandCopyright = o.copyright ?? "", brandCompany = o.company ?? "";
+  const brandCopyright = o.copyright ?? "", brandCompany = o.company ?? o.author?.company ?? "";
   const company = t.company ?? brandCompany;
   const copyright = t.copyright ?? (brandCopyright || defaultCopyright(company));
   const layouts = { ...layoutDefs(t), ...(o.themeSource ? { themeBaseDir: o.themeSource.baseDir, themeLabel: o.themeSource.label } : {}) };
@@ -42,7 +44,7 @@ export function createThemeContext(t: Theme = {}, o: ElementThemeOptions & {
   for (const k of ["cover", "section"])
     if (Array.isArray(t[k]) && t[k].length) variants[k] = (t[k] as Pattern[]).map((l) => ({ tone: l.tone ?? "dark", pageLayout: l.pageLayout ?? null, bg: l.backgroundColor ?? INVERSE }));
   return {
-    ...createElementTheme(t, o), brandCopyright, brandCompany, copyright, company,
+    ...createElementTheme(t, o), brandCopyright, brandCompany, copyright, author: { ...o.author, company },
     sourceHead: "出典: ", variants, layouts, layoutWarns,
   };
 }
@@ -153,6 +155,7 @@ export type ContextOptions = {
   themeFromDeck?: Pick<Pages, "masters" | "layouts">;
   copyright?: string;
   company?: string;
+  author?: Author;
   fs?: VirtualFS;
   segmentJa?: (text: string) => ReadonlySet<number> | null;
 };
@@ -170,6 +173,6 @@ export function deckContext(input: ThemeSelection = {}, o: ContextOptions = {}):
   const resolved = resolveDeckTheme(input, { ...o, origin: o.deckOrigin });
   const { name, table: t } = resolved;
   const p: Pages = { title: o.title ?? "", ...(o.themeFromDeck ?? themePages(name, t)) };
-  const ctx = createThemeContext(t, { copyright: o.copyright, company: o.company, palette: scheme(p), font: deckFont(p), segmentJa: o.segmentJa, themeSource: resolved });
+  const ctx = createThemeContext(t, { copyright: o.copyright, company: o.company, author: o.author, palette: scheme(p), font: deckFont(p), segmentJa: o.segmentJa, themeSource: resolved });
   return [name, t, p, ctx, resolved];
 }

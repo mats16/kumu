@@ -175,7 +175,7 @@ test("--composer に JSON を渡すと、PHP の composer.json ではない旨�
 
 test("概要には全形式のコマンドが一度ずつ載り、各オプションは個別ヘルプで調べられる", () => {
   const names = Array.from(USAGE.matchAll(/^  ([a-z][a-z-]+)  /gm), (m) => m[1]);
-  expect(names.sort()).toEqual(Object.keys({ ...COMMANDS, ...DOCS_COMMANDS }).sort());
+  expect(names.sort()).toEqual(Object.keys({ ...COMMANDS, ...DOCS_COMMANDS, "copy-template": [] }).sort());
   expect(USAGE).toContain("kumu <command> --help");
   expect(USAGE).not.toContain("--copyright");
 });
@@ -188,7 +188,7 @@ test("composer を読むコマンドは、テストの並びと同じ", () => {
   expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "variants", "live", "new", "plan", "apply", "compare"]);
 });
 
-const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
+const COMPILE = ["--copyright", "--author-name", "--author-role", "--company", "--theme-dir", "--assets", "--composer"];
 test.each(Object.keys(COMMANDS))("%s: 受け取るオプションは、ヘルプのコマンドの行（と組むときの値）と同じ", (cmd) => {
   const line = usageOf(cmd);
   expect(line.startsWith(`    ${cmd} `)).toBe(true);
@@ -202,6 +202,14 @@ test.each([[["--help"]], [["-h"]], [["help"]]] as [string[]][])("%j: USAGE の�
   await main(argv);
   expect(got).toEqual([USAGE]);
   expect(USAGE).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
+});
+
+test("Canvas 非対応のコマンドでもヘルプなら使えるコマンドを示す", async () => {
+  const got: string[] = [];
+  console.log = (s: string) => got.push(s);
+  await main(["plan", "fixtures/canvas/flow.json", "--help"]);
+  expect(got[0]).toContain("Canvas does not support plan");
+  expect(got[1]).toContain("kumu render canvas.json");
 });
 
 test.each(Object.keys(CANVAS_COMMANDS))("Canvas の %s は受け付けるオプションだけを案内する", async (cmd) => {
@@ -393,6 +401,19 @@ test("lint --hook は各形式で指摘を残して 0 で終える", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
+test("統合 CLI の候補と一覧に copy-template を含める", async () => {
+  await expect(main(["copy-templat"])).rejects.toThrow(/did you mean copy-template.*Available commands: .*copy-template/);
+});
+
+test("copy-template のヘルプは統合 CLI の呼び出し方と文書用の設定を案内する", async () => {
+  const got: string[] = [];
+  console.log = (s: string) => got.push(s);
+  await main(["help", "copy-template"]);
+  expect(got[0]).toStartWith("usage: kumu copy-template <template-doc.json> --out <dir>");
+  expect(got[0]).toContain("--lang <language>");
+  expect(got[0]).not.toContain("--composer");
+});
+
 test("文書のコマンドに渡す文書のオプション（--lang）は、kumu の側で止めない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-")), cwd = process.cwd();
   try {
@@ -401,7 +422,11 @@ test("文書のコマンドに渡す文書のオプション（--lang）は、ku
     writeFileSync(tpl, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"テンプレート",body:["body.md"]}));
     process.chdir(dir);
     console.log = () => {};
-    await main(["init", tpl, "--out", join(dir, "out"), "--lang", "en"]); // docs に渡り、Google を呼ばずに doc.json と本文を書く
+    await expect(main(["init", tpl, "--out", join(dir, "out")])).rejects.toThrow("kumu copy-template");
+    expect(existsSync(join(dir, "out"))).toBe(false);
+    await expect(main(["copy-template", tpl, "--out", join(dir, "out"), "--force"])).rejects.toThrow("copy-template does not accept");
+    expect(existsSync(join(dir, "out"))).toBe(false);
+    await main(["copy-template", tpl, "--out", join(dir, "out"), "--lang", "en"]); // docs に渡り、Google を呼ばずに doc.json と本文を書く
     expect(existsSync(join(dir, "out/doc.json"))).toBe(true);
   } finally {
     process.chdir(cwd);

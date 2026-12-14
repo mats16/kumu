@@ -1,7 +1,9 @@
 #app > .live-settings-button { float: right; margin: 8px; color: #263842; }
 .live-settings { width: min(380px, calc(100% - 80px)); padding: 24px; border: 0; border-radius: 16px; color: var(--kumu-ink); background: var(--kumu-panel); box-shadow: var(--kumu-shadow); }
 .live-settings::backdrop { background: #14223566; }
-.live-settings form { display: grid; gap: 20px; }
+.live-settings form { display: grid; gap: 14px; }
+.live-author { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); }
+.live-author label:last-child { grid-column: 1 / -1; }
 .live-settings h2 { font-size: 19px; margin: 0; }
 .live-settings label, .live-copyright { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
 .live-copyright > div { display: flex; align-items: center; gap: 2px; }

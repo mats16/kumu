@@ -17,6 +17,22 @@ test("Load/Parse・スキーマ検証エラーが file と JSON Pointer の Sour
   expect(badPage.diagnostics[0]?.file).toBe("/deck/p1.json");
 });
 
+test("表紙の speaker は文字列や未知の項目を拒み、書き直す位置を示す", async () => {
+  for (const [speaker, path, hint] of [
+    ["山田", "/speaker", '{"name":'],
+    ["", "/speaker", "{}"],
+    [null, "/speaker", "{}"],
+    [{ nme: "山田" }, "/speaker/nme", "Did you mean name?"],
+    [{ type: "guest" }, "/speaker/type", "Unknown key"],
+    [{ role: 42 }, "/speaker/role", "string"],
+  ] as const) {
+    const result = await compileDeck({ type: "cover", title: "題", speaker }, {});
+    expect(result.scene).toBeNull();
+    expect(result.diagnostics[0]?.path).toBe(path);
+    expect(result.diagnostics[0]?.message).toContain(hint);
+  }
+});
+
 test("Composer 展開のエラーと警告が expandedBy チェーンを含む SourceOrigin を持つ", async () => {
   const composer = defineComposer({
     name: "acme",

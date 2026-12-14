@@ -68,6 +68,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json と Markdown を書き、lint・render・html・live で手元を確かめ、Google Docs に組んで check で照合する |
 
 ```sh
+kumu configure                                                        # 著者情報・著作権表示・Live の表示言語を対話形式で設定
 kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と配置の点検
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
 kumu plan deck.json --copyright "© 2026 Example, Inc."               # Google Slides に書き込まず、更新先と差分を確認

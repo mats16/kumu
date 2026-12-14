@@ -2,6 +2,8 @@ import { LINT_HOOK_HELP } from "./runtime.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
 import { BOOLS, type Args } from "./args.ts";
+import { COPY_TEMPLATE_FLAGS } from "./doc-options.ts";
+import { BRAND_FLAGS } from "./config.ts";
 
 export const USAGE = `usage: kumu <command> [arguments] [options]
 
@@ -12,7 +14,7 @@ Include an existing manifest for its format, e.g. kumu render doc.json --help.
 
 Author and preview
   schema       Print the JSON schema for slides (default), docs, canvas or refs.
-  init         Copy a document template into a new directory.
+  copy-template  Copy a document template into a new directory.
   themes       List document themes.
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
@@ -43,6 +45,7 @@ Write to Google
   apply        Update the Google file linked by remote.google.fileId.
 
 Setup
+  configure    Edit author, copyright and Live language settings interactively.
   skills       Install authoring skills for AI agents.
   doctor       Check the local setup. Add --online for network checks.
   update       Update kumu using its original installation method.
@@ -58,7 +61,10 @@ Examples
 Read results and lint findings on stdout. Check stderr for warnings, errors and lint summaries even on exit 0.
 Exit codes: 0 success, 1 check failed, 2 command could not run.`;
 
-const DETAILS = `    skills [--agent <name>] [--scope user|project] [--out <dir>] [--dry-run]
+const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME/config.json (default ~/.kumu/config.json).
+      The author, copyright and Live language apply across projects. Print the settings path after saving.
+      Enter keeps the current value. Type - to clear a field. Ctrl+C cancels without saving.
+    skills [--agent <name>] [--scope user|project] [--out <dir>] [--dry-run]
       Install skills for claude, codex, cursor, copilot, gemini, agents or all. By default, detect installed agents.
       Scope defaults to user. Project scope installs under the current directory.
       Use --out instead of --agent and --scope for a custom directory. Preview changes with --dry-run.
@@ -70,6 +76,8 @@ const DETAILS = `    skills [--agent <name>] [--scope user|project] [--out <dir>
       Releases and SHA256SUMS. npm, Bun, uv, pipx and virtualenv pip run their own updater. Temporary runners
       and project dependencies get instructions instead.
 
+    copy-template <template-doc.json> --out <dir>
+      Copy a document template, Markdown and local images without the Google destination. Never overwrite files.
     schema [slides|docs|canvas|refs] [--brief] [--composer <name|path>]
       Print JSON Schema for the selected format. Slides (default) and docs support --brief.
       For slides, --composer includes the selected composer’s components and extra fields.
@@ -122,7 +130,7 @@ const DETAILS = `    skills [--agent <name>] [--scope user|project] [--out <dir>
       Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
-      comments and drawings via live-poll. The UI saves company, copyright, ui.language (en or ja), ui.model and ui.reasoning_effort
+      comments and drawings via live-poll. The UI saves author, copyright, ui.language (en or ja), ui.model and ui.reasoning_effort
       in $KUMU_HOME/config.json. The browser language sets the initial language.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
@@ -151,7 +159,9 @@ const BUILD_SETTINGS = `  Build settings
     Only flags and environment variables add search directories. Repeat a directory flag for each path.
     In environment variables, separate search directories with ":" on macOS/Linux or ";" on Windows.
     --copyright <text>      Copyright notice at bottom left on all pages (KUMU_COPYRIGHT).
-    --company <name>        Company for the slide cover and default copyright (KUMU_COMPANY).
+    --author-name <name>    Cover name from author.name (KUMU_AUTHOR_NAME). A cover's speaker object replaces the entire author.
+    --author-role <role>    Cover role from author.role (KUMU_AUTHOR_ROLE).
+    --company <name>        Company from author.company for the default cover and copyright (KUMU_COMPANY).
     --theme-dir <dir>       Repeatable, relative to cwd. Search flags, KUMU_THEME_DIR, $KUMU_HOME/theme, then built-ins.
     --assets <dir>          Repeatable, relative to deck.json. Search flags, KUMU_ASSETS, then $KUMU_HOME/assets.
     --composer <name|path>  Built-in default or sharp, or a .ts, .mjs or .js module exporting a composer as default
@@ -159,10 +169,11 @@ const BUILD_SETTINGS = `  Build settings
 
 const VALUES = new Set(["--kind", "--root-dir", "--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
-  "--copyright", "--company", "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
-const COMPILE = ["--copyright", "--company", "--theme-dir", "--assets", "--composer"];
+  ...BRAND_FLAGS, "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
+const COMPILE = [...BRAND_FLAGS, "--theme-dir", "--assets", "--composer"];
 /** コマンドごとに受け取るオプション（DETAILS のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
+  configure: [],
   skills: ["--agent", "--scope", "--out", "--dry-run"],
   doctor: ["--brief", "--online", "--execute-composer", "--composer", "--theme-dir"],
   schema: ["--brief", "--composer"],
@@ -187,6 +198,8 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   inspect: ["--out"],
   update: [],
 };
+const UNIFIED_COMMANDS: Readonly<Record<string, readonly string[]>> = { ...COMMANDS, "copy-template": COPY_TEMPLATE_FLAGS };
+
 /** DETAILS からコマンドの行（と続く説明の行）だけを抜く。 */
 export function usageOf(cmd: string): string {
   const lines = DETAILS.split("\n"), i = lines.findIndex((l) => l.startsWith(`    ${cmd} `));
@@ -207,9 +220,11 @@ export function helpOf(cmd: string): string {
 function unknownCommand(cmd: string): KumuError {
   if (cmd === "refs-search") return new KumuError("Use kumu search --kind refs <query> [dir|ledger]... instead of refs-search");
   if (cmd === "build") return new KumuError("Replace kumu build with kumu apply and keep the same arguments.");
-  if (cmd === "check" || cmd === "init") return new KumuError(`${cmd} requires a doc.json with apiVersion: docs/v1. Run kumu ${cmd === "check" ? "check <document> doc.json" : "init <template-doc.json> --out <dir>"}`);
-  const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(COMMANDS));
-  return new KumuError(`Unknown command: ${cmd}${near ? ` (did you mean ${near}?)` : ""}. Available commands: ${Object.keys(COMMANDS).join(", ")} (kumu --help)`);
+  if (cmd === "init") return new KumuError("Use kumu configure for user settings or kumu copy-template <doc.json> --out <dir> to copy a document template.");
+  if (cmd === "check") return new KumuError("check requires a doc.json with apiVersion: docs/v1. Run kumu check <document> doc.json");
+  const names = Object.keys(UNIFIED_COMMANDS);
+  const near = cmd === "serve" ? "live" : nearKey(cmd, names);
+  return new KumuError(`Unknown command: ${cmd}${near ? ` (did you mean ${near}?)` : ""}. Available commands: ${names.join(", ")} (kumu --help)`);
 }
 
 /** コマンドが受け取らないオプションで止める（書き損じや、別のコマンドのオプションを渡したつもりのまま組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。 */
@@ -217,8 +232,8 @@ export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function checkCommand(a: Args): void {
   const cmd = a.pos[0];
   if (cmd === undefined) throw new KumuError(USAGE);
-  if (!Object.hasOwn(COMMANDS, cmd)) throw unknownCommand(cmd);
-  const mine = COMMANDS[cmd]!;
+  const mine = Object.hasOwn(UNIFIED_COMMANDS, cmd) ? UNIFIED_COMMANDS[cmd] : undefined;
+  if (!mine) throw unknownCommand(cmd);
   for (const k of [...a.flags.keys(), ...a.bools]) {
     if (mine.includes(k)) continue;
     const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));

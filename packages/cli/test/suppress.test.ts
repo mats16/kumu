@@ -12,6 +12,7 @@ import { indexPageRequests } from "@kumu/slides-google/presentation/page-identit
 import { htmlLoaded } from "@kumu/slides-google/html-deck";
 import { sceneDiagnostics } from "@kumu/slides-google/lint-deck";
 import { lint, locate, suppressDiagnostics } from "@kumu/slides-google/lint";
+import { main as kumu } from "../src/cli.ts";
 import { main as slidesMain } from "../src/slides.ts";
 import { main as docsMain } from "../src/docs.ts";
 
@@ -239,7 +240,7 @@ describe("Slides の理由付き suppress", () => {
 });
 
 describe("Docs の理由付き suppress", () => {
-  test("doc.json の suppress・match・--brief・--no-suppress・unused-suppress・init 除外が動く", async () => {
+  test("doc.json の suppress・match・--brief・--no-suppress・unused-suppress・copy-template での除外が動く", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-suppress-docs-"));
     try {
       writeFileSync(join(dir, "body.md"), "# 背景\n\nこの文書は AIエージェントについて説明する。\n");
@@ -281,10 +282,9 @@ describe("Docs の理由付き suppress", () => {
       expect(strictParsed.diagnostics.some((d: any) => d.rule === "structure/no-summary")).toBe(true);
       expect(strictParsed.diagnostics.some((d: any) => d.rule === "build/unused-suppress")).toBe(false);
 
-      // init でテンプレート複製すると suppress は持ち越されない
+      // テンプレートの suppress は複製先に持ち越さない
       const outDir = join(dir, "copied");
-      const initRes = await captureDocs(["init", docFile, "--out", outDir]);
-      expect(initRes.code).toBe(0);
+      await kumu(["copy-template", docFile, "--out", outDir]);
       expect(JSON.parse(readFileSync(join(outDir, "doc.json"), "utf8")).suppress).toBeUndefined();
 
       // error 規則の抑制はスキーマ検証で止める

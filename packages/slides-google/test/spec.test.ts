@@ -192,7 +192,7 @@ describe("インライン強調", () => {
       const pages = [
         ...["title", "lead", "kicker", "takeaway"].map((k) => ({ title: "題", [k]: text })),
         { type: "cover", title: "題", kicker: "章", subtitle: text },
-        { type: "cover", title: "題", kicker: "章", speaker: text },
+        ...["name", "role", "company"].map(k => ({ type: "cover", title: "題", speaker: { [k]: text } })),
         { type: "divider", num: "1", title: "題", subtitle: text },
         { type: "divider", num: text, title: "題" },
         { title: "題", kicker: { text, placement: "corner" } },

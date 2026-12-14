@@ -236,7 +236,7 @@ describe("版面とフッター", () => {
   test("会社名と話す人の継承幅は、それぞれの x からページの右端までに収める", async () => {
     const pattern = { cover: [{ tone: "dark" }] };
     for (const blocks of [{}, { company: { x: 7 }, speaker: { x: 12 } }]) {
-      const l = await load([{ ...COVER, speaker: "山田" }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, ...blocks } } });
+      const l = await load([{ ...COVER, speaker: { name: "山田", company: "Example" } }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, ...blocks } } });
       close(at(l.requests, "表紙"), [0, 2.7, 12.83]);
       for (const text of ["Example", "山田"]) {
         const [x, , w] = at(l.requests, text);
@@ -244,12 +244,56 @@ describe("版面とフッター", () => {
       }
     }
     for (const field of ["company", "speaker"]) {
-      expect(load([{ ...COVER, speaker: "山田" }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, [field]: { x: 12, w: 1.333 } } } })).rejects.toThrow("the text box exceeds the right edge of the page");
+      expect(load([{ ...COVER, speaker: { name: "山田", company: "Example" } }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, [field]: { x: 12, w: 1.333 } } } })).rejects.toThrow("the text box exceeds the right edge of the page");
+    }
+  });
+
+  test("表紙の speaker は著者の全項目をそのページだけで置き換え、著作権表示には使わない", async () => {
+    const author = { name: "青木", role: "技術部長", company: "青空社" };
+    const guest = { name: "田中", role: "代表", company: "ゲスト社" };
+    const theme = { pageLayouts: { cover: { speaker: { x: 2, y: 5.8, w: 6 } } } };
+    const l = await loadDeck([COVER, { ...COVER, speaker: { name: "佐藤" } }, { ...COVER, speaker: {} },
+      { ...COVER, speaker: guest }, PAGE, COVER], { author, theme });
+    close(at(l.requests, "青木"), [1.9, 5.8, 6.2]);
+    close(at(l.requests, "佐藤"), [1.9, 5.8, 6.2]);
+    const text = kinds(l.requests, "insertText").map(t => t.text);
+    expect(text.filter(t => t === "青空社")).toHaveLength(2);
+    expect(text).toContain("ゲスト社");
+    expect(text).toContainEqual(expect.stringMatching(/田中\s+代表/));
+    expect(l.deck.scene.copyright).toBe("© 2026 青空社 All rights reserved.");
+    expect(JSON.stringify(l.pages)).not.toContain("青木");
+    const shown = l.deck.scene.pages.map(p => JSON.stringify(p.nodes));
+    for (const page of [shown[0], shown[5]]) {
+      for (const value of Object.values(author)) expect(page).toContain(value);
+    }
+    for (const page of shown.slice(1, 5)) expect(page).not.toMatch(/青木|技術部長|青空社/);
+    expect(shown[1]).toContain("佐藤");
+    expect(shown[2]).not.toMatch(/佐藤|田中|代表|ゲスト社/);
+    for (const value of Object.values(guest)) expect(shown[3]).toContain(value);
+  });
+
+  test("登壇者の所属はテーマの会社名も置き換える。所属の省略時は会社名を残さない", async () => {
+    const l = await loadDeck([{ ...COVER, speaker: { company: "ゲスト社" } }, { ...COVER, speaker: { role: "司会" } }],
+      { theme: { company: "主催社" } });
+    const text = kinds(l.requests, "insertText").map(t => t.text);
+    expect(text).toContain("司会");
+    expect(text.filter(t => t === "ゲスト社")).toHaveLength(1);
+    expect(text).not.toContain("主催社");
+    expect(l.deck.scene.copyright).toBe("© 2026 主催社 All rights reserved.");
+  });
+
+  test("氏名か役職だけでも表示し、会社名はテーマの指定を優先する", async () => {
+    for (const author of [{ name: "青木" }, { role: "技術部長" }]) {
+      const l = await loadDeck([COVER], { author: { ...author, company: "所属" }, theme: { company: "固定社名" } });
+      const text = kinds(l.requests, "insertText").map(t => t.text);
+      expect(text).toContain(author.name ?? author.role);
+      expect(text).toContain("固定社名");
+      expect(l.deck.scene.copyright).toBe("© 2026 固定社名 All rights reserved.");
     }
   });
 
   test("表紙と扉のパターンが選んだ版面で組み、話す人（speaker）を置く", async () => {
-    const l = await load([{ ...COVER, speaker: "山田" }, { type: "divider", num: "01", title: "扉", variant: 1 }], {
+    const l = await load([{ ...COVER, speaker: { name: "山田", company: "Example" } }, { type: "divider", num: "01", title: "扉", variant: 1 }], {
       cover: [{ tone: "dark", pageLayout: "cover-right" }], divider: [{ tone: "dark", pageLayout: "section-low" }],
       pageLayouts: { "cover-right": { extends: "cover", title: { x: 7, y: 2, w: 5.5 }, speaker: { y: 5.8 } }, "section-low": { extends: "divider", title: { y: 2.5 } } } });
     close(at(l.requests, "社内"), [6.9, 2, 5.7]);

@@ -50,7 +50,7 @@ Write the theme file next to where the decks will live, for example `themes/acme
 
 - Colors: `masters[0].pageProperties.colorScheme.colors` lists the deck's theme colors (`DARK1`, `LIGHT1`, `ACCENT1`…; each `color` is red, green, blue from 0 to 1, so multiply by 255 and write 6 hex digits). Assign them by what they do in the deck, not by slot name: the cover and section background → `INVERSE`, the body page background → `BACKGROUND`, the brand accent → `ACCENT`, secondary text → `MUTED`, and so on (`kumu schema --brief` lists every role). Roles you do not write keep the navy values.
 - Font: take the font of the body text on the master (`textRun.style.fontFamily`). The theme accepts only fonts kumu has measured; if the deck's font is not one of them, kumu stops and lists the accepted ones, so pick the closest and tell the user.
-- Write `copyright` and `company` only if every deck with this theme must show fixed values ([SKILL.md](../SKILL.md)).
+- The theme's `copyright` and `company` set the notice and the default affiliation for all decks using it ([SKILL.md](../SKILL.md)).
 
 ## 3. Write the cover and section decorations and patterns
 

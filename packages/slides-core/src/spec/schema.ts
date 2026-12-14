@@ -1,4 +1,5 @@
 // デッキ・ページの定義とスライド向けの出力。
+import { AUTHOR_FIELDS } from "@kumu/core/author";
 import { referenceIds, refsPath } from "@kumu/core/references";
 import { remoteType } from "@kumu/core/remote";
 import { suppressType, validateSuppressions } from "@kumu/core/suppress";
@@ -7,13 +8,14 @@ import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { API_VERSION } from "@kumu/elements/spec/vocabulary";
 import { ROLE_COLOR_NAMES, ROLE_COLORS } from "@kumu/elements/palette";
 
-import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, DECK_THEME_KEYS, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, JSON_SCHEMA, LIST_ITEM, MARKUP_HELP, SPEC_EL, SPEC_TYPE, TABLE_CELL, checkInlineTheme, checkThemeSelection, elementDefinitions, has, isDict, objectSchema, specCheck, specUnit, type FieldMap, type Obj, type Schema, type SpecType } from "@kumu/elements/spec/schema";
+import { BARS_ITEM, BARS_LINE, BARS_THRESHOLD, CARD_ITEM, DECK_THEME_KEYS, FLOW_EDGE, FLOW_NODE, GANTT_BAR, GANTT_MARK, GANTT_ROW, JSON_SCHEMA, LIST_ITEM, MARKUP_HELP, SPEC_EL, SPEC_TYPE, TABLE_CELL, checkInlineTheme, checkThemeSelection, elementDefinitions, has, isDict, jsSub, objectSchema, specCheck, specUnit, type FieldMap, type Obj, type Schema, type SpecType } from "@kumu/elements/spec/schema";
 
 export const SPEC_DECK: Schema = [{ name: "string", pages: "pageFiles" }, { description: "string", theme: "inlineTheme", theme_name: "string", theme_file: "string", authorNotes: "strings", suppress: "suppress", refs: "refsPath", remote: "remote" }];
+const SPEAKER: Schema = [{}, Object.fromEntries(AUTHOR_FIELDS.map(key => [key, "string"]))];
 const BADGE_PLACEMENTS = ["slot", "corner"] as const;
 export const SPEC_PAGE: Record<string, Schema> = {
   page: [{ title: "string" }, { lead: "string", kicker: "kicker", badges: "badges", badgePlacement: BADGE_PLACEMENTS, body: "elements", takeaway: "takeaway", citation: "markup", factIds: "referenceIds", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", pageLayout: "string", areas: "areas", background: "background" }],
-  cover: [{ title: "string" }, { kicker: "string", badges: "badges", badgePlacement: BADGE_PLACEMENTS, subtitle: "string", speaker: "string", variant: "positiveInteger", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", areas: "areas", background: "background" }],
+  cover: [{ title: "string" }, { kicker: "string", badges: "badges", badgePlacement: BADGE_PLACEMENTS, subtitle: "string", speaker: "speaker", variant: "positiveInteger", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", areas: "areas", background: "background" }],
   divider: [{ num: "string", title: "string" }, { badges: "badges", badgePlacement: BADGE_PLACEMENTS, subtitle: "string", variant: "positiveInteger", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", areas: "areas", background: "background" }],
   spotlight: [{ base: "pageFile", focus: "elementIds" }, { separate: "boolean", margin: "nonNegativeNumber", text: "markup", fontSize: "positiveNumber", speakerNotes: "string", authorNotes: "strings", suppress: "suppress" }],
   blank: [{}, { backgroundColor: "color", badges: "badges", badgePlacement: BADGE_PLACEMENTS, footer: "boolean", body: "elements", citation: "markup", factIds: "referenceIds", speakerNotes: "string", authorNotes: "strings", suppress: "suppress", pageLayout: "string", areas: "areas", background: "background" }],
@@ -21,6 +23,10 @@ export const SPEC_PAGE: Record<string, Schema> = {
 
 const SLIDE_TYPES: Readonly<Record<string, SpecType>> = {
   ...SPEC_TYPE,
+  speaker: {
+    name: "speaker", label: 'Use a speaker object such as {"name": "Aki", "role": "Director", "company": "Example"}. All fields are optional. Use {} to hide the speaker.',
+    check: isDict, jsonSchema: () => jsSub(SPEAKER, "speaker"), brief: "{name?, role?, company?}",
+  },
   referenceIds: { ...referenceIds, brief: "fact ID array" },
   refsPath: { ...refsPath, brief: "ledger path" },
   remote: { ...remoteType, brief: '{"google": {"fileId": ID}}' },
@@ -32,6 +38,7 @@ const SLIDE_UNITS: Record<string, string> = {
   "deck.refs": "Path to one refs/v1 ledger relative to deck.json. See the kumu-refs skill for the format",
   "deck.description": "Google Drive description for the outermost deck only. Omit to preserve it or set an empty string to clear it",
   "deck.remote": "Destination in the outermost deck. kumu new writes the ID and plan and apply read it. Changing it alone does not rebuild pages",
+  "cover.speaker": "Omit to use the author. An object replaces all three fields on this cover. {} hides them all. The copyright stays unchanged",
   factIds: "Fact IDs from the refs ledger used by this page. Only listed facts are checked. Citations are not added automatically",
   citation: "Source line at the bottom of the page. Use markup. The ledger does not generate this line",
   "deck.theme_name": "Theme name. Mutually exclusive with theme and theme_file. Defaults to navy if all three are omitted",
@@ -42,6 +49,8 @@ const slideUnit = (kind: string, key: string) => SLIDE_UNITS[kind + "." + key] ?
 export function checkSlideSpec(o: unknown, schema: Schema, loc: string, extra: FieldMap | null = null, origin: SourceOrigin | undefined = getOrigin(o)): asserts o is Obj {
   if (schema === SPEC_DECK && isDict(o)) checkThemeSelection(o, loc, origin);
   specCheck(o, schema, loc, extra, origin, SLIDE_TYPES, schema !== SPEC_DECK);
+  if (schema === SPEC_PAGE.cover && has(o, "speaker"))
+    specCheck(o.speaker, SPEAKER, `${loc}.speaker`, null, origin && childOrigin(origin, "speaker"), SLIDE_TYPES, false);
   if (schema === SPEC_DECK && isDict(o) && isDict(o.theme)) checkInlineTheme(o.theme, `${loc}.theme`, origin ? childOrigin(origin, "theme") : undefined);
   if (isDict(o) && has(o, "suppress")) validateSuppressions(o.suppress, SLIDES_RULES, `${loc}.suppress`, origin ? childOrigin(origin, "suppress") : undefined);
 }

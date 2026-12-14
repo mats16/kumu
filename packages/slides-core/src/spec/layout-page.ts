@@ -1,3 +1,4 @@
+import { AUTHOR_FIELDS, type Author } from "@kumu/core/author";
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, cloneWithOrigins, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { roundHalfEven } from "@kumu/core/py";
@@ -64,7 +65,7 @@ export interface SpecDeck extends DrawTarget {
   pageLayouts: Record<string, string>;
   warn(msg: string, where?: string | null, page?: number, origin?: SourceOrigin): void;
   page(kw: { title: string; lead?: string; kicker?: string | KickerSpec; pageLayout?: string; badgePlacement?: BadgePlacement }): string;
-  cover(kw: { title: string; kicker?: string; sub?: string; speaker?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
+  cover(kw: { title: string; kicker?: string; sub?: string; speaker?: Author; variant?: number; badgePlacement?: BadgePlacement }): string;
   divider(kw: { num: string; title: string; sub?: string; variant?: number; badgePlacement?: BadgePlacement }): string;
   slide(kw: { bg?: string; foot?: boolean; pageLayout?: string; badgePlacement?: BadgePlacement }): string;
   band(sid: string, head: string, sub?: string | null, h?: number | null, shape?: "rectangle" | "round-rectangle"): unknown;
@@ -143,7 +144,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
     const v = p[k], at = `${loc} (${kind}).${k}`;
     if (typeof v === "string") checkNoEmphasis(v, at, pageAt(k));
     else if (isDict(v)) {
-      for (const key of ["text", "subtitle", "num"] as const)
+      for (const key of k === "speaker" ? AUTHOR_FIELDS : ["text", "subtitle", "num"])
         if (typeof v[key] === "string") checkNoEmphasis(v[key], `${at}.${key}`, pageAt(k, key));
     }
   }

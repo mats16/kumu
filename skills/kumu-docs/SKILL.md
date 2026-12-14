@@ -106,7 +106,7 @@ In `kumu live`, choose **Create new** → **Document** to create a local `doc.js
 
 Claude can edit the manifest and Markdown files directly, run commands and use configured tools. Live requests automatic tool approval. Some calls still ask for **Allow once** or **Deny**. After Write, Edit or MultiEdit saves the manifest or a Markdown body file, Live runs `kumu lint` on the document and returns findings to Claude. Saves remain on disk even if a request fails. If a save breaks the preview, chat sends the error and omits the old page context so you can request a repair.
 
-The settings gear saves the interface language (English or Japanese) in `ui.language` and the shared `author` and `copyright` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
+The settings gear saves the interface language (English or Japanese) in `display_language` and the shared `author` and `copyright` in [user settings](references/install.md#user-settings). It leaves the document language (`docs.lang`) unchanged.
 
 `kumu search "<words>" --kind docs` finds local source text and prints JSON with file paths and snippets. Search, `kumu index` and the file picker in `kumu live` use `--root-dir <folder>`, then `KUMU_ROOT_DIR`, then the working directory. The picker creates a missing folder specified with `--root-dir`, including its parents. The picker searches the displayed folder and its subfolders. New files go in the displayed folder. An explicit Live file resolves from the working directory. The shared index stores source text in `$KUMU_HOME/search-index.sqlite`. `kumu dict download` adds Japanese base-form matching. See **kumu-refs** for storage and index commands.
 

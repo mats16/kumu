@@ -70,8 +70,9 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
     "company": "Example, Inc."
   },
   "composer": "sharp",
-  "ui": {
-    "language": "en",
+  "display_language": "en",
+  "agent": {
+    "reply_language": "ja",
     "model": "sonnet",
     "reasoning_effort": "medium"
   },
@@ -92,15 +93,16 @@ Slide covers use `author.name`, `author.role` and `author.company` by default. A
 | `author.role` | `--author-role` | `KUMU_AUTHOR_ROLE` | Slide covers |
 | `author.company` | `--company` | `KUMU_COMPANY` | Slide covers and the default notice for Slides and Docs |
 
-The settings gear in every Live screen edits `ui.language`, `author` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to author or copyright refresh previews on the same server. Explicit copyright text takes precedence.
+The settings gear in every Live screen edits `display_language`, `author` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to author or copyright refresh previews on the same server. Explicit copyright text takes precedence.
 
-The `ui` section controls live previews. Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
+Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
 
-- `ui.language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. This setting affects the Live interface only. CLI messages and lint diagnostics are always in English. Source text, user feedback and `docs.lang` are preserved.
-- `ui.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
-- `ui.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
+- `display_language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. This setting affects the Live interface only. CLI messages and lint diagnostics are always in English. Source text, user feedback and `docs.lang` are preserved.
+- `agent.reply_language` sets Claude’s reply language in Live to English (`"en"`) or Japanese (`"ja"`). Omit it to let Claude choose independently of the interface language. Live reads it on each chat request. The source language stays unchanged unless you ask for a translation.
+- `agent.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
+- `agent.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
 
-All keys are optional. The `author`, `ui` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
+All keys are optional. The `author`, `agent` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
 `author.company` and `copyright` are shared. `composer` applies to slides and `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
 

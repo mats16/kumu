@@ -42,7 +42,7 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
     live <doc.json> [--port <number>] [--no-open] [--claude]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
       The server picks a free port by default. Use --port to specify one.
       Browse the outline and see changes on save. Chat (default --claude) uses Claude Code to edit the manifest and Markdown files directly.
-      Settings saves ui.language, author and copyright in $KUMU_HOME/config.json.
+      Settings saves display_language, author and copyright in $KUMU_HOME/config.json.
   Google commands
     new <Drive-folder> <YYYYMMDD_name> [doc.json]
       Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.

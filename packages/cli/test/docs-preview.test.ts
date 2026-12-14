@@ -110,7 +110,7 @@ test("live の言語設定を分けても書体はテスト共通のキャッシ
   try {
     const home = japaneseHome(dir);
     expect(realpathSync(fontsCacheDir(home))).toBe(realpathSync(fontsCacheDir()));
-    expect(JSON.parse(readFileSync(join(home, "config.json"), "utf8")).ui.language).toBe("ja");
+    expect(JSON.parse(readFileSync(join(home, "config.json"), "utf8")).display_language).toBe("ja");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

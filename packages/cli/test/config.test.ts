@@ -37,14 +37,14 @@ test("configure は対話で著者と表示言語を保存し、再実行で空�
   expect(first.stdout.trim()).toBe(path);
   expect(first.stderr).toContain("ja or en");
   const saved = JSON.parse(readFileSync(path, "utf8"));
-  expect(saved).toEqual({ author: { name: "山田 太郎", role: "技術部長", company: "Example" }, copyright: "© 部門", ui: { language: "ja" } });
-  const other = { composer: "sharp", docs: { lang: "en" }, ui: { ...saved.ui, model: "sonnet" } };
+  expect(saved).toEqual({ author: { name: "山田 太郎", role: "技術部長", company: "Example" }, copyright: "© 部門", display_language: "ja" });
+  const other = { composer: "sharp", docs: { lang: "en" }, agent: { model: "sonnet" } };
   writeFileSync(path, JSON.stringify({ ...saved, ...other }, null, 4));
   const again = cli(["configure"], { ...env, KUMU_AUTHOR_NAME: "環境", KUMU_COMPANY: "別会社" }, "\n-\n\n-\n-\n");
   expect(again.status, again.stderr).toBe(0);
   expect(again.stderr).toContain("[山田 太郎]");
   const text = readFileSync(path, "utf8");
-  expect(JSON.parse(text)).toEqual({ author: { name: "山田 太郎", company: "Example" }, ...other, ui: { model: "sonnet" } });
+  expect(JSON.parse(text)).toEqual({ author: { name: "山田 太郎", company: "Example" }, ...other });
   expect(text).toBe(JSON.stringify(JSON.parse(text), null, 4));
 });
 
@@ -367,12 +367,12 @@ test("compare のブラウザー比較は CLI オプションだけで追加す�
 
 test("live の設定は変更した項目だけを書き戻し、文書の言語と分ける", async () => {
   const { env, path } = setup();
-  await saveSettings({ language: "en" }, env);
-  expect(uiSettings(readConfig(env))).toEqual({ language: "en" });
+  await saveSettings({ language: "en", reply_language: "ja" }, env);
+  expect(readConfig(env).raw).toEqual({ display_language: "en", agent: { reply_language: "ja" } });
   const raw = { ...JSON.parse(readFileSync(path, "utf8")), docs: { lang: "ja" }, author: { company: "Example" } };
   writeFileSync(path, JSON.stringify(raw, null, 4));
   await saveSettings({ model: "test/sonnet", reasoning_effort: "high" }, env);
-  expect(uiSettings(readConfig(env))).toEqual({ language: "en", model: "test/sonnet", reasoning_effort: "high" });
+  expect(uiSettings(readConfig(env))).toEqual({ language: "en", reply_language: "ja", model: "test/sonnet", reasoning_effort: "high" });
   await saveSettings({ model: undefined, reasoning_effort: undefined }, env);
   expect(readFileSync(path, "utf8")).toBe(JSON.stringify(raw, null, 4));
   writeFileSync(path, "{");
@@ -398,21 +398,36 @@ test("別の live が設定を保存し終えてからリンク先を読み直�
   symlinkSync(target, path);
   mkdirSync(target + ".lock");
   const saving = saveSettings({ language: "ja" }, env);
-  writeFileSync(target, JSON.stringify({ ui: { model: "test/sonnet" } }));
+  writeFileSync(target, JSON.stringify({ agent: { model: "test/sonnet" } }));
   rmdirSync(target + ".lock");
   await saving;
   expect(lstatSync(path).isSymbolicLink()).toBe(true);
   expect(uiSettings(readConfig(env))).toEqual({ language: "ja", model: "test/sonnet" });
 });
 
-test.each(["language", "model", "reasoning_effort"])("ui.%s の不正な値は live と doctor でだけ検査する", (key) => {
-  const { env } = setup({ ui: { [key]: "" } });
-  expect(() => uiSettings(readConfig(env))).toThrow(`/ui/${key}`);
+test.each([
+  ["display_language", { display_language: "" }],
+  ["agent/reply_language", { agent: { reply_language: "fr" } }],
+  ["agent/model", { agent: { model: "" } }],
+  ["agent/reasoning_effort", { agent: { reasoning_effort: "" } }],
+] as const)("%s の不正な値は live と doctor でだけ検査する", (key, settings) => {
+  const { env } = setup(settings);
+  expect(() => uiSettings(readConfig(env))).toThrow(`/${key}`);
   expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
-  expect(cli(["doctor", "--brief"], env).stdout).toContain(`/ui/${key}`);
+  expect(cli(["doctor", "--brief"], env).stdout).toContain(`/${key}`);
 });
 
-test("ui の未知キーは近い設定名を示す", () => {
-  const { env } = setup({ ui: { reasoning_effor: "low" } });
+test.each([
+  [{ ui: { language: "en" } }, "/ui"],
+  [{ agent: "sonnet" }, "/agent"],
+  [{ reply_language: "ja" }, "/reply_language"],
+  [{ agent: { display_language: "en" } }, "/agent/display_language"],
+] as const)("Live の設定の構造が違うときは該当箇所を示す %j", (settings, pointer) => {
+  const { env } = setup(settings);
+  expect(readConfig(env).errors[0]?.origin?.pointer).toBe(pointer);
+});
+
+test("agent の未知キーは近い設定名を示す", () => {
+  const { env } = setup({ agent: { reasoning_effor: "low" } });
   expect(readConfig(env).errors[0]!.message).toContain("Use reasoning_effort");
 });

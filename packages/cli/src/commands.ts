@@ -130,8 +130,8 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
-      comments and drawings via live-poll. The UI saves author, copyright, ui.language (en or ja), ui.model and ui.reasoning_effort
-      in $KUMU_HOME/config.json. The browser language sets the initial language.
+      comments and drawings via live-poll. The UI saves author, copyright, display_language (en or ja), agent.model and agent.reasoning_effort
+      in $KUMU_HOME/config.json. The display defaults to the browser language. Set agent.reply_language (en or ja) to override Claude’s choice.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { isAbsolute } from "node:path";
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
+import { getPath } from "hono/utils/url";
 import { KumuError } from "@kumu/core/errors";
 import { uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
@@ -32,13 +33,13 @@ export function listen(requestedPort = "0"): Promise<LocalServer> {
       throw new ConflictError("処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。");
   };
   const route = async (req: Request, env: unknown) => {
-    const path = new URL(req.url).pathname;
+    const path = getPath(req);
     const kind = /^\/(?:api\/)?([^/]+)/.exec(path)?.[1];
     const preview = kind ? previews.get(kind) : undefined;
     if (!preview) return root?.fetch(req, env) ?? new Response(null, { status: 503 });
     // モデル一覧は SDK を起動するので POST に限定するが、原稿の切り替えを妨げない。
     if (req.method === "GET" || req.method === "HEAD" || path === `/api/${kind}/models`) return preview.app.fetch(req, env);
-    const editing = path === `/api/${kind}/metadata`;
+    const editing = path === `/api/${kind}/metadata` || path === "/api/slides/publish";
     if (preview.editing || (editing && (preview.writes || preview.pending())))
       return Response.json({ error: req.headers.get("X-Kumu-Language") === "en" ? "Wait for pending work to finish." : "処理中の操作や指示の完了を待ってください" }, { status: 409 });
     // 本文の受信や注釈画像の生成中には、まだキューに指示がない。

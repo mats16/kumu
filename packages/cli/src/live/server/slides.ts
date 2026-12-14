@@ -7,15 +7,17 @@ import { Hono } from "hono";
 import { deepEqual } from "@kumu/core/fs";
 import { isDict } from "@kumu/elements/spec/schema";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
+import type { GoogleClient } from "@kumu/google";
 import { chatApi } from "./chat.ts";
+import { publishApi } from "./publish.ts";
 import { nodeFs } from "@kumu/core/fs-node";
 import { writeFileAtomic } from "@kumu/core/home";
 import { prepareDeck, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
-import { sceneImageRefs } from "@kumu/render/html";
+import { localImages, slideRevision } from "./slide-source.ts";
 import { svgToPng, type FontFile } from "@kumu/render/raster";
 import { annotateSvg, parseAnnotations, type Feedback } from "../../live-feedback.ts";
 import { applyVariantPatch, inspectTarget, patchedSourceOptions, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
-import { ConflictError, sha256, SourceInputs } from "../../source-file.ts";
+import { ConflictError, sha256, snapshotFs, SourceInputs } from "../../source-file.ts";
 import { readDeckPages, relativePageFile } from "../../slide-pages.ts";
 import { evaluateVariants, parseCandidates, type EvaluatedSet, type VariantCandidate } from "../../variants/evaluate.ts";
 import { jsonBody, liveError } from "./app.ts";
@@ -23,26 +25,6 @@ import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";
 
 const MAX_UNDO = 20;
-
-function localImages(scene: PreparedDeck["scene"]) {
-  return [...sceneImageRefs(scene)].filter((ref) => !/^https?:\/\//.test(ref));
-}
-
-export function slideRevision(p: PreparedDeck) {
-  const files = new Set(p.meta.readFiles);
-  if (p.meta.layoutDefs.themeFile) files.add(p.meta.layoutDefs.themeFile);
-  const hashes = new Map([...files].map((file) => [file, sha256(readFileSync(file))]));
-  const sources = [...hashes].map(([file, hash]) => [file, realpathSync.native(file), hash]);
-  // 描画時に省いた画像も、読めるようになれば画面の版が変わる。
-  const images = new SourceInputs();
-  for (const file of localImages(p.scene)) images.record(file);
-  const revision = sha256(JSON.stringify([sources, [...images]]));
-  const pageSources = p.scene.pages.map(({ id }) => {
-    const files = [p.meta.pageFiles[id], p.meta.pageBases[id]];
-    return Object.fromEntries(files.filter((file): file is string => !!file).map((file) => [file, hashes.get(file)]));
-  });
-  return { revision, pageSources };
-}
 
 type PageSnapshot = {
   page: number;
@@ -89,7 +71,7 @@ type UndoEntry = ReturnType<typeof applyVariantPatch> & { id: string };
 
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean }) {
+export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean; client?: GoogleClient }) {
   const deckFile = resolve(options.deckFile);
   let selection: Selection | null = null, active: ProposalRecord | null = null, buildError = "";
   // 選択・案の作成・選択の解除の順番。遅く終わった古い案が、新しい選択を上書きしない
@@ -101,7 +83,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; l
   const watchInputs = () => ctx?.watchFiles?.(new Set([...editor?.inputs.keys() ?? [], ...building?.inputs.keys() ?? []]));
   const changed = (): void => { watchInputs(); ctx?.sendState(); };
   const feedback = createFeedbackQueue<Feedback, SlidesState["feedback"][number]>((item) => ({ id: item.id, status: item.status, target: item.target }), changed);
-  const prepared = () => prepareDeck(deckFile, { ...options.loadOpts, logWarnings: false });
+  const prepared = () => prepareDeck(deckFile, { ...options.loadOpts, fs: snapshotFs(options.loadOpts.fs), logWarnings: false });
   // 比較案はページ全体の SVG。元の要素だけでなく spotlight の注釈や章の変更でも古くなる。
   const pageRevision = (p: PreparedDeck, page: number) => {
     const order = p.scene.pages.map(({ id }) => [p.meta.pageFiles[id], p.meta.pageBases[id]]);
@@ -326,6 +308,10 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; l
     app.route("/api/slides", api);
   };
   const api = new Hono()
+    .route("/publish", publishApi(deckFile, options, () => {
+      const p = prepared();
+      return { revision: slideRevision(p).revision, input: p, error: ctx?.buildError };
+    }, () => ctx!.rebuild()))
     .get("/inspect", (c) => {
       const q = c.req.query(), p = prepared();
       const page = q.page ? Number(q.page) : undefined;

@@ -19,7 +19,7 @@ export function slidesPlacedPath(pid: string, home = kumuHome()): string {
 }
 
 /** 同じフォルダで置き換え、並列取得の途中のファイルを読ませない。 */
-export function writeFileAtomic(file: string, data: string | Uint8Array): void {
+export function writeFileAtomic(file: string, data: string | Uint8Array, beforeRename?: () => void): void {
   mkdirSync(dirname(file), { recursive: true });
   let mode: number | undefined;
   try { mode = statSync(file).mode & 0o7777; }
@@ -28,6 +28,7 @@ export function writeFileAtomic(file: string, data: string | Uint8Array): void {
   try {
     writeFileSync(tmp, data, { flag: "wx", ...(mode === undefined ? {} : { mode }) });
     if (mode !== undefined) chmodSync(tmp, mode);
+    beforeRename?.();
     renameSync(tmp, file);
   } finally {
     rmSync(tmp, { force: true });

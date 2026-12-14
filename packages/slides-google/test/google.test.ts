@@ -12,7 +12,7 @@ import { composerChange } from "@kumu/slides-google/google/revision";
 import { type BuildInput, type Req } from "../src/presentation/deck.ts";
 import { PAGE_HASH, indexPageRequests, PAGE_KEY, pageKey } from "../src/presentation/page-identity.ts";
 import { build } from "../src/google/build.ts";
-import { previewBuild } from "../src/google/plan.ts";
+import { NOTES_FIELDS, previewBuild } from "../src/google/plan.ts";
 import { pickPages } from "../src/presentation/page-selection.ts";
 import { readPlaced, writePlaced } from "../src/google/image-cache.ts";
 import { checkIcons, warm } from "../src/google/icons.ts";
@@ -331,6 +331,7 @@ const resolvedReqs = (d: BuildInput): Req[] => resolveRequests(d, P);
 /** Slides と Drive の代わり。デッキのページの並びとノートだけを手元で動かす（Python の fake_batch と同じ）。 */
 class FakeGoogle {
   rev = 1;
+  get driveRevision() { return `rev${this.rev}`; }
   controls: (string | undefined)[] = [];
   live: string[] = [];
   notes: Record<string, string> = {};
@@ -346,7 +347,7 @@ class FakeGoogle {
   fetch = async (url: string, init: FetchInit): Promise<Response> => {
     const m = init.method;
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
-    if (url.startsWith(`${DRIVE}/files/`) && url.includes("/revisions?")) return json({ revisions: [{ id: "rev" }] });
+    if (url.startsWith(`${DRIVE}/files/`) && url.includes("/revisions?")) return json({ revisions: [{ id: this.driveRevision }] });
     if (url.startsWith(`${DRIVE}/files/`) && url.includes("/comments?")) return json({ comments: [] });
     if (m === "GET" && url.includes("fields=appProperties")) return json({ appProperties: this.props });
     if (m === "PATCH" && url.startsWith(`${DRIVE}/files/`)) {
@@ -713,7 +714,7 @@ describe("build", () => {
     let dk = spec();
     g.props[STAMP] = "画面で直した"; // guard が「画面で直されている」と見る
     let got = await previewBuild(PID, dk, null, pick([2], dk), undefined, { client: g.client });
-    g.props[STAMP] = "rev";
+    g.props[STAMP] = g.driveRevision;
     expect(got).toMatchObject({ rebuild: [2], frozen: [3], kept: 1, screen: ["前に組んだあとに画面で直されている"], notes: [] });
     files.p1!.note = "選んでいない。";
     dk = spec();
@@ -787,7 +788,7 @@ describe("build", () => {
     g.failBatch = (reqs) => !reqs.some((r) => r.updatePageProperties?.objectId === "M");
     expect(await fails(() => run(g, spec(), { theme: ["navy", { INVERSE: "000000", font: "M PLUS 2" }] }))).toBeInstanceOf(ApiError);
     g.failBatch = null;
-    expect(g.stamps).toEqual([{ appProperties: { [STAMP]: "rev" } }]);
+    expect(g.stamps).toEqual([{ appProperties: { [STAMP]: g.driveRevision } }]);
     const e = await fails(async () => pickPages([1], deckOf((x) => { x.page("pages.py の"); })));
     expect(e).toBeInstanceOf(KumuError);
     expect(e.message).toContain("p1 にはページの名前（ページのファイル）がないので --pages で選べない");
@@ -891,6 +892,23 @@ test("通常 build は遅延中の共同編集を上書きせず、stale snapsho
   expect(h.live).toEqual(["keep-edit"]);
   expect(h.stamps.length).toBe(0);
 });
+
+for (const [step, endpoint] of [["取得", NOTES_FIELDS], ["書き込み", ":batchUpdate"]] as const) {
+  test(`ページ更新後にノートの${step}に失敗しても、次の公開でノートだけを反映できる`, async () => {
+    const g = new FakeGoogle();
+    await run(g, deckOf(d => d.page("変更前")));
+    g.clear();
+    const deck = deckOf(d => d.note(d.page("変更後"), "ノート"));
+    g.client.fetch = async (url, init) => g.sent.length && url.endsWith(endpoint) ? json("失敗", 403) : g.fetch(url, init);
+    await expect(run(g, deck)).rejects.toBeInstanceOf(ApiError);
+    g.client.fetch = g.fetch;
+    expect(g.stamps.at(-1)).toEqual({ appProperties: { [STAMP]: g.driveRevision } });
+    const plan = await previewBuild(PID, deck, null, null, undefined, { client: g.client });
+    expect(plan).toMatchObject({ screen: [], rebuild: [], notes: [1] });
+    expect(await run(g, deck)).toMatchObject({ rebuilt: [], notes_rewritten: [1] });
+    expect(g.notes[g.live[0] + "_sp"]).toBe("ノート");
+  });
+}
 
 test("theme・ページ・ノートの書き込みはリビジョンを引き継ぎ、共同編集をstampしない", async () => {
   const g = new FakeGoogle();

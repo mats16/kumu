@@ -1,11 +1,40 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
+import type { VirtualFS } from "@kumu/core/fs";
+import { nodeFs } from "@kumu/core/fs-node";
 import { KumuError } from "@kumu/core/errors";
 
 export class ConflictError extends KumuError {}
 export class ForbiddenError extends KumuError {}
 
 export const sha256 = (text: string | Uint8Array): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+// 同じ組版の中で原稿を読み直すときは、保存をまたいでも最初の内容と実体パスでそろえる。
+export function snapshotFs(base = nodeFs()): VirtualFS {
+  const files = new Map<string, { target: string; bytes: Uint8Array } | { error: unknown }>();
+  const readBytes = (file: string) => {
+    // link/.. はリンク先の親を指すので、字面で正規化しない。
+    let entry = files.get(file);
+    if (!entry) {
+      try {
+        const target = base.realpath(file);
+        entry = { target, bytes: base.readBytes(target) };
+      } catch (error) { entry = { error }; }
+      files.set(file, entry);
+    }
+    if ("error" in entry) throw entry.error;
+    return entry.bytes;
+  };
+  const readText = (file: string) => Buffer.from(readBytes(file)).toString("utf8");
+  return {
+    ...base, readBytes, readText,
+    textSource: file => ({ file, read: () => readText(file) }),
+    realpath(file) {
+      const entry = files.get(file);
+      return entry && "target" in entry ? entry.target : base.realpath(file);
+    },
+  };
+}
 
 /** 同じパスの差し替えと、探索先に後からファイルができた場合の両方を検出する。 */
 export class SourceInputs extends Map<string, string | null> {

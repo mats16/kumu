@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { version } from "../package.json";
 import { loadComposer } from "./composer-input.ts";
 import { doctorLines, runDoctor } from "./doctor.ts";
-import { slidesLive, slideRevision } from "./live/server/slides.ts";
+import { slidesLive } from "./live/server/slides.ts";
+import { slideRevision } from "./live/server/slide-source.ts";
 import { pollLiveFeedback } from "./live-feedback.ts";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { installSkills } from "./skills.ts";
@@ -45,13 +46,15 @@ import { publishSlides } from "./slide-publish.ts";
 
 const sceneFonts = (scene: SceneDeck, selection?: number[]) => fontsFor(fontsCacheDir(), scene, selection);
 
-export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), o: PreviewStartOptions & { iconsCacheFile?: string } = {}): Promise<void> {
+export async function main(argv = process.argv.slice(2), providedClient?: GoogleClient, o: PreviewStartOptions & { iconsCacheFile?: string } = {}): Promise<void> {
   if (argv[0] === "--version") return out(version);
   // --help は値を取るオプションとして読まないよう、引数を分ける前に見る
   const asked = askedHelp(argv);
   if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
   const a = await slideArgs(argv);
   const cmd = a.pos[0]!;
+  if (cmd === "live") return live(a, o, argv, providedClient);
+  const client = providedClient ?? new GoogleClient();
   switch (cmd) {
     case "skills":
       if (a.pos.length > 1) throw new KumuError(`skills は位置引数を取らない（${a.pos.slice(1).join(" ")}）。エージェントは --agent、任意のフォルダは --out で渡す`);
@@ -103,8 +106,6 @@ export async function main(argv = process.argv.slice(2), client: GoogleClient = 
     }
     case "variants":
       return cmdVariants(a);
-    case "live":
-      return live(a, o, argv);
     case "live-poll":
       need(a, 2);
       return out(await pollLiveFeedback(a.pos[1]!, one(a, "--out"), one(a, "--ack")));
@@ -177,7 +178,7 @@ async function cmdVariants(a: SlideArgs): Promise<void> {
 }
 
 /** スライドの編集画面（ページの一覧・要素の選択・案の比較・ソース反映・スライドショー）を開く。deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直す。 */
-async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[]): Promise<void> {
+async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], client?: GoogleClient): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = slideLoadOptions(a);
@@ -186,7 +187,7 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[]): P
   const explicit = parseArgs(argv);
   const lintFlags = [...explicit.flags].flatMap(([key, values]) =>
     COMMANDS.lint!.includes(key) ? values.flatMap(value => [key, value]) : []);
-  const live = slidesLive({ deckFile: file, loadOpts: opts, lintFlags, fontsDir: fontsCacheDir(), today: today(), feedback });
+  const live = slidesLive({ deckFile: file, loadOpts: opts, lintFlags, fontsDir: fontsCacheDir(), today: today(), feedback, client });
   await servePreview({
     ...start,
     kind: "slides",
@@ -198,12 +199,12 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[]): P
     state: live.state,
     onBuild: live.onBuild,
     // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
-    build: async (read) => {
+    build: async (read, fs) => {
       Object.assign(opts, liveBrand(explicit));
-      const deck = prepareDeck(file, opts, read);
-      const source = feedback ? undefined : slideRevision(deck);
+      const deck = prepareDeck(file, { ...opts, fs }, read);
+      const source = slideRevision(deck);
       const { input, title } = await loadedViewerInput(deck, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
-      return { title, revision: source?.revision, input: { ...input, pageSources: source?.pageSources } };
+      return { title, revision: source.revision, input: { ...input, pageSources: feedback ? undefined : source.pageSources } };
     },
   });
 }

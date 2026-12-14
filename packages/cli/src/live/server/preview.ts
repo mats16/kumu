@@ -2,8 +2,9 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { Hono } from "hono";
+import type { VirtualFS } from "@kumu/core/fs";
 import type { CanvasInput, ViewerInput } from "@kumu/render/viewer-input";
-import { ConflictError } from "../../source-file.ts";
+import { ConflictError, snapshotFs } from "../../source-file.ts";
 import { liveInbox, liveNext } from "../../live-feedback.ts";
 import { metadata, saveMetadata } from "./metadata.ts";
 import { createLocalApp, jsonBody, liveError, sendShell } from "./app.ts";
@@ -39,7 +40,8 @@ export type PreviewContext = {
   sendState(): void;
 };
 
-type Kind = { kind: "slides" | "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string; revision?: string }> }
+type Kind = { kind: "slides"; build: (read: Set<string>, fs: VirtualFS) => Promise<{ input: LiveSlidesInput; title: string; revision?: string }> }
+  | { kind: "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string; revision?: string }> }
   | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: LiveCanvasInput; title: string }> };
 
 export async function servePreview(o: PreviewStartOptions & Kind & {
@@ -63,6 +65,10 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   const watcher = await watchBuild<{ metadata: ReturnType<typeof metadata>; input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: async (read) => {
       read.add(file);
+      if (o.kind === "slides") {
+        const fs = snapshotFs(), info = metadata(file, fs);
+        return { ...await o.build(read, fs), metadata: info };
+      }
       const info = metadata(file);
       return { ...await o.build(read), metadata: info };
     }, rejectInitialBuildError: o.rejectInitialBuildError,

@@ -2,19 +2,20 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
-import { ApiError, del, guard, needBrand, SLIDES, stamp } from "@kumu/google";
+import { ApiError, guard, needBrand, SLIDES, stamp } from "@kumu/google";
 import { API_VERSION } from "@kumu/elements/spec/vocabulary";
-import { uploadForImageUrls } from "@kumu/google/image-urls";
-import { COMPOSER_KEY, composerChange, lastComposer, STAMP, revision } from "./revision.ts";
+import { discardImageCarrier, uploadForImageUrls } from "@kumu/google/image-urls";
+import { COMPOSER_KEY, composerChange, lastComposer, readAtRevision, STAMP, revision } from "./revision.ts";
 import { noteReqs, noteText } from "../presentation/notes.ts";
 import { deckParts, themeReqs } from "../presentation/theme.ts";
 import { svgToPng } from "@kumu/render/raster";
 import type { BuildInput, Req } from "../presentation/deck.ts";
 import { warm } from "./icons.ts";
-import { buildPlan, PLAN_FIELDS, GUARD_SRC, type Plan, type PlanOptions } from "./plan.ts";
+import { buildPlan, NOTES_FIELDS, PLAN_FIELDS, GUARD_SRC, type Plan, type PlanOptions } from "./plan.ts";
 import { deckImages, readPlaced, updatePlaced } from "./image-cache.ts";
 
 export interface BuildOptions extends PlanOptions {
+  checkRevision?: (revision: string) => void; // 事前に利用者が確認した版との照合
   guarded?: Promise<unknown> | null; // 呼ぶ側が先に始めた guard
   make?: (paths: string[]) => Uint8Array | Promise<Uint8Array>; // 手元の画像の pptx を作る（uploadForImageUrls。テストが差し替える）
   warmGet?: (u: string) => Promise<unknown>;
@@ -57,7 +58,11 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
       await stamp(pid, COMPOSER_KEY, `!${composer}`, client);
       changing = false;
     }
-    const r = await client.batch(pid, reqs, force ? undefined : expected);
+    const r = await client.batch(pid, reqs, force ? undefined : expected).catch(async e => {
+      // リビジョン不一致も通常の 400 になる。応答の文言に頼らず確認する。
+      if (o.checkRevision && expected && e instanceof ApiError && /^(400|409|412) /.test(e.message)) await readAtRevision(pid, client, expected);
+      throw e;
+    });
     if (!force) {
       const next = r.writeControl?.requiredRevisionId;
       if (!next) throw new KumuError("書き込んだリビジョンを取得できないため、ここで止める");
@@ -66,10 +71,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
   };
   const record = async (done = false): Promise<void> => {
     const driveRevision = await revision(pid, client);
-    if (!force) {
-      const current = await client.request("GET", `${SLIDES}/${pid}?fields=revisionId`);
-      if (current.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
-    }
+    if (!force) await readAtRevision(pid, client, expected);
     // Drive を先に読む。照合後に編集されても古い値だけを残し、次の guard が検出する。
     await stamp(pid, STAMP, driveRevision, client, done ? {
       apiVersion: API_VERSION, description: deck.description, extra: { [COMPOSER_KEY]: composer },
@@ -84,6 +86,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
     if (!force) {
       expected = p.revisionId;
       if (!expected) throw new KumuError("Slides のリビジョンを取得できないため、書き込まずに止める");
+      o.checkRevision?.(expected);
       await guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { ignoredCommentIds: o.ignoredCommentIds, client });
     }
     x = await buildPlan(pid, deck, { ...o, force, theme, only, p, client });
@@ -154,11 +157,11 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
         if (!carriers.includes(c)) carriers.push(c);
       } catch { /* 運べなかった */ }
     }
-    for (const c of carriers) await del(c, client);
+    for (const c of carriers) await discardImageCarrier(c, client);
     throw e;
   }
   // 貼った画像はデッキの中に写し取られているので、仮のファイルは消してよい（ノートとリビジョンの記録と並べる）
-  const cleanup = carriers.length ? Promise.all(carriers.map((c) => del(c, client))).then(() => null, (e: unknown) => e) : null;
+  const cleanup = Promise.all(carriers.map(c => discardImageCarrier(c, client)));
   // ノートは 2 回目に書く（作ったページのノートの枠は、作ったあとでないと ID が分からない）。残したページも、ノートが変わっていれば書き換える（ノートはハッシュに入れない）
   const names: Record<string, string> = {};
   for (const [n, sid] of Object.entries(deck.pageNames)) names[sid] = n;
@@ -173,20 +176,20 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
   const renoted = deck.slides.flatMap((s, k) => (s in keep && want[k + 1] !== null && want[k + 1] !== before[k + 1] ? [k + 1] : [])); // 残したページで、ノートを書き換えたもの
   let nreqs: Req[] = [];
   if (Object.entries(want).some(([i, t]) => t !== null && t !== before[i])) { // 書くノートがなければ、ノートの枠を読み直さない
-    const q = await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
+    if (!force && send.length) await record(); // ノートで止まっても、次の公開でページの更新を手編集と取り違えない
+    const q = await readAtRevision(pid, client, expected, NOTES_FIELDS);
     nreqs = noteReqs(q.slides, want, x.font);
     if (nreqs.length) await write(nreqs);
     client.clock.lap("ノート（GET と batchUpdate）");
   }
   await record(true);
   client.clock.lap("リビジョンの記録");
-  const cleaned = cleanup ? await cleanup : null;
+  await cleanup;
   updatePlaced(pid, x.p.slides ?? [], old, send, used.length > 0);
   const url = `https://docs.google.com/presentation/d/${pid}/edit`;
   const out: BuildResult = { presentationId: pid, url, slides: deck.slides.length, rebuilt: x.rebuilt,
     frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])), removed: old.length, requests: send.length + nreqs.length,
     notes_rewritten: renoted, warnings: deck.warnings.length };
   client.clock.show("Google Slides への書き込み");
-  if (cleaned) client.err(`警告: 画像を運んだ仮のファイル（My Drive の直下の tmp_images）を消せなかった。手で消す: ${cleaned}`); // 消せなくても組めている
   return out;
 }

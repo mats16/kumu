@@ -8,7 +8,7 @@ import { nearKey } from "@kumu/core/schema";
 import { COMMANDS as CANVAS_COMMANDS, isCanvas, main as canvasMain } from "./canvas.ts";
 import { DOCS_COMMANDS } from "./doc-options.ts";
 import { isDoc, main as docsMain } from "./docs.ts";
-import { GoogleClient } from "@kumu/google";
+import type { GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage } from "./live/server/pick.ts";
 import { COMMANDS, checkCommand, helpOf } from "./commands.ts";
@@ -21,7 +21,7 @@ import { createCatalog } from "./search/catalog.ts";
 import { askedHelp, one, parseArgs } from "./args.ts";
 import { main as slidesMain } from "./slides.ts";
 
-export async function main(argv = process.argv.slice(2), client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<void> {
+export async function main(argv = process.argv.slice(2), client?: GoogleClient, start: PreviewStartOptions = {}): Promise<void> {
   if (argv[0] === "--version") return slidesMain(argv, client);
   const help = askedHelp(argv), a = help === null ? parseArgs(argv) : undefined;
   const cmd = a?.pos[0] ?? help;

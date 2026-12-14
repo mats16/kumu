@@ -5,12 +5,63 @@ import { BOOLS, type Args } from "./args.ts";
 import { COPY_TEMPLATE_FLAGS } from "./doc-options.ts";
 import { BRAND_FLAGS } from "./config.ts";
 
-export const USAGE = `usage: kumu <command> [arguments]
-  kumu --version                        Print the release version.
-  kumu --help or kumu <command> --help  Show all commands or one command and its build settings.
+export const USAGE = `usage: kumu <command> [arguments] [options]
 
-  Setup and maintenance
-    configure    Edit user settings interactively in $KUMU_HOME/config.json (default ~/.kumu/config.json).
+Create slides, documents and canvas boards from local files.
+The manifest's apiVersion selects the format: slides/v1, docs/v1, canvas/v1 or refs/v1.
+Run kumu <command> --help for options. Shared commands default to slide help.
+Include an existing manifest for its format, e.g. kumu render doc.json --help.
+
+Author and preview
+  schema       Print the JSON schema for slides (default), docs, canvas or refs.
+  copy-template  Copy a document template into a new directory.
+  themes       List document themes.
+  pages        List slide numbers, titles and source files.
+  lint         Check source and layout. Add Google checks with a remote ID.
+  live         Preview a file or browse a folder. Use --feedback for an external agent.
+  live-poll    Receive or acknowledge instructions from live --feedback.
+  variants     Compare slide alternatives in HTML or apply one to the source.
+  render       Save local preview images or return image data.
+  html         Export a self-contained HTML viewer.
+
+Find sources and review evidence
+  search       Find local files by text. Use --kind refs to search ledgers.
+  index        Sync, inspect, rebuild or remove the local search index.
+  dict         Run kumu dict download for Japanese base-form search.
+  refs-dump    Print claims, evidence and linked content as Markdown.
+  refs-merge   Combine reference ledgers and check for conflicting IDs.
+
+Inspect Google files and preview changes
+  requests     Print Slides API requests locally.
+  plan         Preview changes to a linked presentation without writing.
+  thumbnails   Download slide images.
+  compare      Compare local slides with Google output or saved images.
+  inspect      Download presentation JSON, images and thumbnails.
+  check        Check a Google Doc and save the document and page images.
+  export       Download a Google Doc as DOCX or PDF.
+
+Write to Google
+  new          Create a presentation or document and save its ID in the manifest.
+  apply        Update the Google file linked by remote.google.fileId.
+
+Setup
+  configure    Edit author, copyright and Live language settings interactively.
+  skills       Install authoring skills for AI agents.
+  doctor       Check the local setup. Add --online for network checks.
+  update       Update kumu using its original installation method.
+  --version    Print the installed version.
+
+Examples
+  kumu schema slides --brief
+  kumu lint deck.json --brief
+  kumu render deck.json --pages 1,3 --out preview
+  kumu live canvas.json --no-open --feedback
+  kumu html doc.json --out preview
+
+Read results and lint findings on stdout. Check stderr for warnings, errors and lint summaries even on exit 0.
+Exit codes: 0 success, 1 check failed, 2 command could not run.`;
+
+const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME/config.json (default ~/.kumu/config.json).
       The author, copyright and Live language apply across projects. Print the settings path after saving.
       Enter keeps the current value. Type - to clear a field. Ctrl+C cancels without saving.
     skills [--agent <name>] [--scope user|project] [--out <dir>] [--dry-run]
@@ -25,11 +76,11 @@ export const USAGE = `usage: kumu <command> [arguments]
       Releases and SHA256SUMS. npm, Bun, uv, pipx and virtualenv pip run their own updater. Temporary runners
       and project dependencies get instructions instead.
 
-  Local commands
     copy-template <template-doc.json> --out <dir>
       Copy a document template, Markdown and local images without the Google destination. Never overwrite files.
-    schema [--brief] [--composer <name|path>]
-      Print the slide JSON Schema or a compact reference, including the composer's components and extra fields.
+    schema [slides|docs|canvas|refs] [--brief] [--composer <name|path>]
+      Print JSON Schema for the selected format. Slides (default) and docs support --brief.
+      For slides, --composer includes the selected composer’s components and extra fields.
     pages <deck.json> [--brief]
       Expand nested decks and list page number, type, file, kicker, num, title, lead and takeaway. Paths are relative
       to the real deck directory when possible. Use --brief for a table with one row per page.
@@ -85,7 +136,6 @@ export const USAGE = `usage: kumu <command> [arguments]
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.
 
-  Google commands (GOOGLE_OAUTH_ACCESS_TOKEN or ADC via GOOGLE_APPLICATION_CREDENTIALS or gcloud)
     new <Drive-folder> <YYYYMMDD_name> <deck.json>
       Create a presentation from the deck and its theme. Save its ID in remote.google.fileId. Stop if remote.google exists.
     plan <deck.json> [--pages 3,5]
@@ -102,9 +152,9 @@ export const USAGE = `usage: kumu <command> [arguments]
       breaks, positions, glyph proportions and non-text pixels. pixels.gslides compares Google with resvg.
       --browser adds Chrome vs resvg (pixels.browser) and Chrome vs engine width drift in points.
     inspect <presentation> --out <dir>
-      Download presentation.json, images and thumbnails for theme development. Keep the folder private.
+      Download presentation.json, images and thumbnails for theme development. Keep the folder private.`;
 
-  Build settings
+const BUILD_SETTINGS = `  Build settings
     Flags override environment variables, then $KUMU_HOME/config.json (default ~/.kumu/config.json), then defaults.
     Only flags and environment variables add search directories. Repeat a directory flag for each path.
     In environment variables, separate search directories with ":" on macOS/Linux or ";" on Windows.
@@ -115,17 +165,13 @@ export const USAGE = `usage: kumu <command> [arguments]
     --theme-dir <dir>       Repeatable, relative to cwd. Search flags, KUMU_THEME_DIR, $KUMU_HOME/theme, then built-ins.
     --assets <dir>          Repeatable, relative to deck.json. Search flags, KUMU_ASSETS, then $KUMU_HOME/assets.
     --composer <name|path>  Built-in default or sharp, or a .ts, .mjs or .js module exporting a composer as default
-                            (KUMU_COMPOSER). Changing a saved presentation's composer requires a forced full build.
-  Docs: pass a docs/v1 manifest. See kumu schema docs and kumu-docs --help.
-  Ledgers: use kumu schema refs for refs/v1. Supported by lint, refs-dump, refs-merge and search --kind refs.
-  Canvas: pass a canvas/v1 manifest. See kumu live canvas.json --help.
-  Exit codes: 0 success, 1 check failed (lint, doctor, check or index), 2 argument, file, font, environment or Google error.`;
+                            (KUMU_COMPOSER). Changing a saved presentation's composer requires a forced full build.`;
 
 const VALUES = new Set(["--kind", "--root-dir", "--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
   ...BRAND_FLAGS, "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
 const COMPILE = [...BRAND_FLAGS, "--theme-dir", "--assets", "--composer"];
-/** コマンドごとに受け取るオプション（USAGE のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
+/** コマンドごとに受け取るオプション（DETAILS のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   configure: [],
   skills: ["--agent", "--scope", "--out", "--dry-run"],
@@ -154,9 +200,9 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
 };
 const UNIFIED_COMMANDS: Readonly<Record<string, readonly string[]>> = { ...COMMANDS, "copy-template": COPY_TEMPLATE_FLAGS };
 
-/** USAGE からコマンドの行（と続く説明の行）だけを抜く。 */
+/** DETAILS からコマンドの行（と続く説明の行）だけを抜く。 */
 export function usageOf(cmd: string): string {
-  const lines = USAGE.split("\n"), i = lines.findIndex((l) => l.startsWith(`    ${cmd} `));
+  const lines = DETAILS.split("\n"), i = lines.findIndex((l) => l.startsWith(`    ${cmd} `));
   let j = i + 1;
   while (j < lines.length && /^ {5,}/.test(lines[j]!)) j++;
   return lines.slice(i, j).join("\n");
@@ -164,19 +210,21 @@ export function usageOf(cmd: string): string {
 
 /** kumu <コマンド> --help。組むときの値を受けるコマンドには、その節も付ける。 */
 export function helpOf(cmd: string): string {
-  const compile = USAGE.slice(USAGE.indexOf("  Build settings"), USAGE.indexOf("  Docs:"))
+  const compile = BUILD_SETTINGS
     .split(/\n(?=    --)/).filter((block, i) => i === 0 || COMMANDS[cmd]!.includes(block.match(/^    (--[a-z-]+)/)![1]!)).join("\n");
-  return `usage: kumu ${usageOf(cmd).trimStart()}${COMMANDS[cmd]!.some((k) => COMPILE.includes(k)) ? `\n${compile.trimEnd()}` : ""}`;
+  const auth = ["new", "plan", "apply", "thumbnails", "compare", "inspect", "lint"].includes(cmd)
+    ? "\nGoogle access requires GOOGLE_OAUTH_ACCESS_TOKEN or Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS or gcloud)." : "";
+  return `usage: kumu ${usageOf(cmd).trimStart()}${COMMANDS[cmd]!.some((k) => COMPILE.includes(k)) ? `\n${compile.trimEnd()}` : ""}${auth}`;
 }
 
 function unknownCommand(cmd: string): KumuError {
-  if (cmd === "init") return new KumuError("ユーザー共通の設定は kumu configure、文書テンプレートの複製は kumu copy-template <doc.json> --out <フォルダ> を使う");
-  if (cmd === "refs-search") return new KumuError("refs-search は kumu search --kind refs <query> [dir|ledger]… に変わった");
-  if (cmd === "build") return new KumuError("kumu build は kumu apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
-  if (cmd === "check") return new KumuError("check は文書のコマンド。頭に apiVersion: docs/v1 と書いた doc.json を渡す（kumu check <文書> doc.json）");
+  if (cmd === "refs-search") return new KumuError("Use kumu search --kind refs <query> [dir|ledger]... instead of refs-search");
+  if (cmd === "build") return new KumuError("Replace kumu build with kumu apply and keep the same arguments.");
+  if (cmd === "init") return new KumuError("Use kumu configure for user settings or kumu copy-template <doc.json> --out <dir> to copy a document template.");
+  if (cmd === "check") return new KumuError("check requires a doc.json with apiVersion: docs/v1. Run kumu check <document> doc.json");
   const names = Object.keys(UNIFIED_COMMANDS);
   const near = cmd === "serve" ? "live" : nearKey(cmd, names);
-  return new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}。使えるもの: ${names.join("・")}（kumu --help）`);
+  return new KumuError(`Unknown command: ${cmd}${near ? ` (did you mean ${near}?)` : ""}. Available commands: ${names.join(", ")} (kumu --help)`);
 }
 
 /** コマンドが受け取らないオプションで止める（書き損じや、別のコマンドのオプションを渡したつもりのまま組まないように）。docs に渡した後は呼ばない（文書のオプションは docs が確かめる）。 */
@@ -189,12 +237,12 @@ export function checkCommand(a: Args): void {
   for (const k of [...a.flags.keys(), ...a.bools]) {
     if (mine.includes(k)) continue;
     const owners = Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes(k));
-    if (owners.length) throw new KumuError(`${k} は ${owners.join("・")} のオプション（${cmd} では使えない）。${cmd} で使えるものは kumu ${cmd} --help で出る`);
+    if (owners.length) throw new KumuError(`${k} applies to ${owners.join(", ")}. ${cmd} does not accept it. See kumu ${cmd} --help`);
     const near = nearKey(k, [...mine]) ?? nearKey(k, [...OPTIONS]);
-    throw new KumuError(`知らないオプション: ${k}${near ? `（${near} のことなら、そう書く）` : ""}。${cmd} で使えるものは kumu ${cmd} --help で出る`);
+    throw new KumuError(`Unknown option: ${k}${near ? ` (did you mean ${near}?)` : ""}. See kumu ${cmd} --help`);
   }
 }
 
 export const need = (a: Args, n: number): void => {
-  if (a.pos.length < n) throw new KumuError(`${a.pos[0]} の引数が足りない:\n${usageOf(a.pos[0]!)}`);
+  if (a.pos.length < n) throw new KumuError(`Missing arguments for ${a.pos[0]}:\n${usageOf(a.pos[0]!)}`);
 };

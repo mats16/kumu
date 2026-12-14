@@ -19,7 +19,7 @@ export function indexPageRequests(deck: BuildInput, reqs: Req[]) {
   const own: Record<string, string> = {}, owner: string[] = [], per: Record<string, Req[]> = {}, links: Record<string, Set<string>> = {};
   for (const r of reqs) {
     const ks = Object.keys(r);
-    if (ks.length !== 1) throw new Error(`要求のキーが 1 つでない: ${ks.join(",")}`);
+    if (ks.length !== 1) throw new Error(`Expected exactly one request key: ${ks.join(",")}`);
     const k = ks[0]!, v = r[k];
     const o: string = v.objectId ?? v.groupObjectId ?? v.imageObjectId ?? v.pageElementObjectIds?.[0];
     let pg: string;
@@ -28,13 +28,13 @@ export function indexPageRequests(deck: BuildInput, reqs: Req[]) {
     else if (k === "groupObjects") pg = own[o] = own[v.childrenObjectIds[0]]!;
     else pg = own[o]!;
     if (k === "updatePageElementsZOrder" && v.pageElementObjectIds.some((x: string) => own[x] !== pg)) // Deck は 1 ページの中でしか送らない
-      throw new Error(`重なりの順を変える要素が 2 つのページにまたがる: ${v.pageElementObjectIds.join(",")}`);
-    if (pg === undefined) throw new Error(`要求の持ち主のページがない: ${o}`);
+      throw new Error(`Cannot change the stacking order of elements across two pages: ${v.pageElementObjectIds.join(",")}`);
+    if (pg === undefined) throw new Error(`No page owns this request: ${o}`);
     owner.push(pg);
     (per[pg] ??= []).push(r);
     const t = v.style?.link?.pageObjectId;
     if (t) {
-      if (!deck.slides.includes(t)) throw new Error(`デッキにないページへのリンク: ${t}`);
+      if (!deck.slides.includes(t)) throw new Error(`Link to a page outside the deck: ${t}`);
       (links[pg] ??= new Set()).add(t);
     }
   }

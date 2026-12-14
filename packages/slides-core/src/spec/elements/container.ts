@@ -22,12 +22,12 @@ export function widths(sp: ElementLayout, e: RowLike, w: number, loc: string): [
   const free = w - gap * (items.length - 1);
   const r = e.itemRatios;
   if (r && truth(r)) {
-    if (r.length !== items.length) throw new KumuError(`${loc}: itemRatios の数（${r.length}）が items の数（${items.length}）と違う`);
+    if (r.length !== items.length) throw new KumuError(`${loc}: got ${r.length} itemRatios for ${items.length} items`);
     return [r.map((x) => (free * x) / sum(r)), gap];
   }
   const fx = items.map((c) => sp.fixedW(c));
   const flex = fx.filter((f) => f === null).length, used = sum(fx.filter((f): f is number => !!f)), rest = free - used;
-  if (rest < 0 || (flex && rest <= 0.3)) throw new KumuError(`${loc}: 幅が足りない（${fixed(w)} in に、決まった幅の部品が ${fixed(used)} in と間が ${fixed(gap * (items.length - 1))} in）`);
+  if (rest < 0 || (flex && rest <= 0.3)) throw new KumuError(`${loc}: insufficient width (${fixed(w)} in available for ${fixed(used)} in of fixed-width elements and ${fixed(gap * (items.length - 1))} in of gaps)`);
   return [fx.map((f) => (f !== null ? f : rest / flex)), gap];
 }
 
@@ -59,10 +59,10 @@ export function placeItems(sp: ElementLayout, items: unknown[], x: number, y: nu
     const ew = frame ? sp.fixedW(e)! : sp.slotW(e, w);
     let eh = sp.measure(e, ew, l);
     if (fitLast && items.slice(i + 1).every((c) => isDict(c) && c.type === "arrow")) [y, eh] = fitLast(e, y, eh);
-    else if (e.type === "row" && e.valign === "middle") throw new KumuError(`${l}（row）: ${VALIGN_LAST}`);
+    else if (e.type === "row" && e.valign === "middle") throw new KumuError(`${l} (row): ${VALIGN_LAST}`);
     if (frame && (v.x! + ew > w + 0.01 || v.y! + eh > frame + 0.01))
-      throw new KumuError(`${l}（${e.type}）: frame の外に出る（ページの左上から、部品は右端 ${fixed(x + v.x! + ew)} in・下端 ${fixed(y + v.y! + eh)} in、`
-        + `frame は右端 ${fixed(x + w)} in・下端 ${fixed(y + frame)} in）`);
+      throw new KumuError(`${l} (${e.type}): element exceeds the frame. From the top left of the page, the element ends at right ${fixed(x + v.x! + ew)} in, bottom ${fixed(y + v.y! + eh)} in. `
+        + `Frame ends at right ${fixed(x + w)} in, bottom ${fixed(y + frame)} in.`);
     sp.place(e, frame ? x + v.x! : x, frame ? y + v.y! : y, ew, eh, l);
     if (frame) spans.push([v.y!, v.y! + eh]);
     else {
@@ -72,8 +72,8 @@ export function placeItems(sp: ElementLayout, items: unknown[], x: number, y: nu
   }));
   if (frame && arrows && spans.length >= 3 && Math.max(...spans.map((s) => s[0])) < Math.min(...spans.map((s) => s[1]))
     && !(items as SpecElement[]).some((c) => c.type === "arrow" && uEnds(sp, c)))
-    sp.warn(`${loc}: 横 1 列に並べて矢印でつないだ図は、row の "arrows": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、`
-      + "高さと矢印の位置がそろう）");
+    sp.warn(`${loc}: use a row with "arrows": true and cards with markers or tags for a horizontal flow. `
+      + "This fills the body width and aligns heights and arrows.");
   if (frame) {
     const mine = new Set(items.map((_, i) => `${loc}[${i}]`));
     besideMark(sp, sp.placed.slice(first).filter((p) => mine.has(p[1])));
@@ -98,9 +98,9 @@ export function besideMark(sp: ElementLayout, placed: Placed[]): void {
     const line = (firstPt(specMd(s, undefined, l), size, w - (bul ? (size * 1.3) / 72 : 0), sp.metrics) * 1.2) / 72;
     const d = my + mh / 2 - (y + line / 2);
     if (my >= y + line || roundHalfEven(Math.abs(d), 2) <= 0.02) continue;
-    const fix = ([["text の", e.y! + d], ["印の", me.y! - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `${k} y を ${fixed(v)}`).join(" にするか、");
-    sp.warn(`${l}（text）: 左の ${ml}（${me.type}）と中心が ${fixed(Math.abs(d))} in ずれる（印が${d > 0 ? "下" : "上"}）。`
-      + `${fix} にする（印と文字を list の項目にすれば、印の中心が 1 行目にそろう）`, getOrigin(e));
+    const fix = ([["text", e.y! + d], ["marker", me.y! - d]] as [string, number][]).filter(([, v]) => v >= 0).map(([k, v]) => `set ${k} y to ${fixed(v)}`).join(" or ");
+    sp.warn(`${l} (text): center differs from ${ml} (${me.type}) on the left by ${fixed(Math.abs(d))} in (marker is ${d > 0 ? "lower" : "higher"}). `
+      + `To align them, ${fix}. A list item centers the marker on the first line.`, getOrigin(e));
   }
 }
 
@@ -108,7 +108,7 @@ export function besideMark(sp: ElementLayout, placed: Placed[]): void {
 export function placeRow(sp: ElementLayout, e: RowLike, x: number, y: number, w: number, loc: string): void {
   const kind: string = e.type;
   if (rowsOf(e).some((r) => r.some((c) => c.type === "num" || c.type === "icon") && r.some((c) => c.type === "text" && !(truth(c.backgroundColor) || truth(c.borderColor)))))
-    sp.warn(`${loc}（${kind}）: 番号かアイコンと文字を同じ行に並べた（${kind} は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする`);
+    sp.warn(`${loc} (${kind}): placing a number or icon next to text in a ${kind} aligns their tops, leaving the text above the marker center. Use a list instead.`);
   const [ws, gap] = widths(sp, e, w, loc);
   if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("unaligned-row")) { // 同じ形の列（unaligned-row）
     const cols = e.items!.filter((c) => c.type === "stack").map((c) => c.items.filter((t) => t.type !== "arrow"));
@@ -116,8 +116,8 @@ export function placeRow(sp: ElementLayout, e: RowLike, x: number, y: number, w:
     if (cols.length === ws.length && ws.length > 1 && shapes[0]!.length > 1 && shapes.every((s) => s.join("\0") === shapes[0]!.join("\0"))) {
       const hs = cols.map((c, ci) => c.map((t) => sp.measure(t, sp.slotW(t, ws[ci]!), loc)));
       if (Array.from({ length: shapes[0]!.length - 1 }, (_, i) => i).some((i) => Math.max(...hs.map((hh) => hh[i]!)) - Math.min(...hs.map((hh) => hh[i]!)) > 0.03))
-        sp.warn(`${loc}（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: ${cols.length}）に並べる`
-          + "（grid は行ごとに高さをそろえる。unaligned-row）");
+        sp.warn(`${loc} (row): adjacent stacks have the same structure but different row heights, misaligning later rows. Arrange items in row order in a grid (columns: ${cols.length})`
+          + " to align heights within each row (unaligned-row).");
     }
   }
   let wi = 0, cy = y, k = 0;

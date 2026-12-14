@@ -16,13 +16,15 @@ AI agents (Claude Code and the like) use kumu's CLI, library and skills more tha
 - **An environment variable never stops a command that does not use it.** Example: a broken `KUMU_COMPOSER` does not stop docs commands, because it is read only after the command is known to be a slides command.
 - **Unknown input stops; it is never dropped silently.** An unknown command, option or JSON key stops with the nearest name (`nearKey`). An option the command does not accept also stops, naming the commands that accept it (`--lossless applies to thumbnails only, not render`). Dropped silently, it leaves the agent building a different deck while believing it passed the value.
 - **Export destinations are explicit.** File-export commands have no default folder (`--out` is required). A fixed name in cwd can overwrite another deck's images or the user's files. Output-option errors stop before reading files or calling Google.
-- **`--help`, `-h` and `help` print usage and exit 0.** Agents often start with `--help`. `kumu <command> --help` prints that command and only the build settings it accepts.
+- **`--help`, `-h` and `help` print usage and exit 0.** The top-level help groups commands by task, identifies writes to Google and gives runnable examples. `kumu <command> --help` prints that command and only the build settings it accepts.
 - **Two easily confused inputs are told apart where they come in.** Example: JSON passed to `--composer` stops immediately with a message explaining it is neither PHP's `composer.json` nor slide JSON, plus an example command that passes the JSON to draw and the composer separately.
-- **The option list lives in one place, and a test compares it with USAGE** (`cli-args.test.ts`), so the two cannot drift.
+- **The option list lives in one place, and a test compares it with command help** (`cli-args.test.ts`), so the two cannot drift.
 
 ## Errors and output
 
-- **An error says how to fix it.** It names what went wrong, where (the place in the source JSON), and the fix (the key to write, the command to run), as an `KumuError` in Japanese. A message that only stops is not enough.
+- **CLI messages stay in English.** The same command produces English instructions, labels and diagnostics for every locale and Live language. Preserve user text, paths, quoted evidence and feedback. Use rule IDs and structured fields for program logic.
+
+- **An error says how to fix it.** It names what went wrong, where (the place in the source JSON), and the fix (the key to write, the command to run), as a `KumuError` in English. A message that only stops is not enough.
 - **Output is something the agent can check.** Results are JSON (`lint`, `plan`, `render`), and pages can be rendered locally to look at. Material written for a model to read and judge, rather than checked by a program, may be Markdown (`kumu refs-dump`). Mistakes detectable locally stop before Google is called.
 - **Images are files, and returned paths are absolute.** Agents cannot view base64 printed to stdout as images (Read and view_image open files). Large output may be redirected to a file and truncated. Base64 fits paths that return image content blocks, such as MCP or SDK tools (`render --base64`, or `renderImages` without `out`).
 - **Exit codes separate diagnostics from execution failures.** 0 means success (including `--help`), 1 means validation found errors, and 2 means the command could not run (arguments, input files or environment). New checking commands follow these codes.

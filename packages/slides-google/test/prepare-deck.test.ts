@@ -21,7 +21,7 @@ test("警告を stderr に出さなくても記録と組む要求を保ち、別
     expect(silent!.deck.warnings).toEqual(normal!.deck.warnings);
     expect(silent!.deck.warningSources).toEqual(normal!.deck.warningSources);
     expect(silent!.requests).toEqual(normal!.requests);
-    expect(logs).toEqual(normal!.deck.warnings.map((w) => `警告: ${w}`));
+    expect(logs).toEqual(normal!.deck.warnings.map((w) => `Warning: ${w}`));
   } finally {
     console.error = print;
   }
@@ -103,12 +103,12 @@ describe("矢印の自動の配置", () => {
     const got = await marks("fixtures/parity/ng/arrows.json", []);
     const at = "fixtures/parity/ng/arrows.json.body[0].items";
     expect(got.warnings).toEqual([
-      `[p1] ${at}[9]: U 字の矢印の底と札が frame の外に 0.09 in 出る。frame を広げて図を内に寄せるか、札を U 字の内に置く（labelSide）`,
-      `[p1] ${at}[3]（arrow）.num: 番号の丸と札を置ける空いた点がない（ほかの線・番号・札から 0.03 in 離し、部品と一部だけ重ならず、札がその矢印の折れた先の区間にもかからない点。線の真ん中に置いた）。箱を離して区間を長くするか、札を短くする`,
-      `[p1] ${at}[6]（arrow）.num: 番号の丸を置ける長さの区間がない（矢じり（0.11 in）を除いた長さが、いちばん長いもので 0.09 in）。丸が線の端か矢じりに近づく見込み。区間のどれかの矢じり（0.11 in）を除いた長さが 0.52 in 以上になるよう、箱をその区間の向きに離す`,
-      `[p1] ${at}[2]（tag）と ${at}[3].label（text）が一部だけ重なる。離すか、一方をもう一方の中に収める`,
-      `[p1] ${at}[4]（tag）と ${at}[6].num（num）が一部だけ重なる。離すか、一方をもう一方の中に収める`,
-      `[p1] ${at}[15]: 矢印の線が ${at}[13]（tag）の上を通る。部品か矢印の端を動かす`,
+      `[p1] ${at}[9]: the U-turn base and label extend 0.09 in beyond frame. Enlarge the frame and move the diagram inward or place the label inside the U-turn with labelSide`,
+      `[p1] ${at}[3] (arrow).num: no space for the number circle and label with 0.03 in clearance from other lines, numbers and labels while avoiding partial overlaps with elements and keeping the label clear of adjacent segments. Placed at the midpoint. Move the boxes apart to lengthen the segment or shorten the label`,
+      `[p1] ${at}[6] (arrow).num: no segment fits the number circle. The longest usable span excluding the arrowhead (0.11 in) is 0.09 in. The circle may be too close to an endpoint or arrowhead. Move the boxes apart along a segment to leave at least 0.52 in excluding the arrowhead (0.11 in)`,
+      `[p1] ${at}[2] (tag) and ${at}[3].label (text) partially overlap. Separate them or place one entirely inside the other.`,
+      `[p1] ${at}[4] (tag) and ${at}[6].num (num) partially overlap. Separate them or place one entirely inside the other.`,
+      `[p1] ${at}[15]: arrow crosses ${at}[13] (tag). Move the element or arrow endpoint.`,
     ]);
   });
 });

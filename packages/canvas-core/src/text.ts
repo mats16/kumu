@@ -39,16 +39,16 @@ export function canvasText(theme: ElementTheme, diagnostics: SceneDiagnostic[]) 
     };
     for (const part of typeof parts === "string" ? [parts] : parts) {
       const [value, style]: [string, Style] = typeof part === "string" ? [part, {}] : part;
-      if (style.link && typeof style.link !== "string") throw new KumuError("Canvas のリンクは http・https の URL にする（ページへのリンクは使えない）", origin);
+      if (style.link && typeof style.link !== "string") throw new KumuError("Use HTTP or HTTPS URLs for Canvas links. Page links are unsupported", origin);
       const fontSize = style.size ?? size, bold = style.bold ?? opts.bold;
-      if (!Number.isFinite(fontSize)) throw new KumuError("文字サイズが大きすぎる。有限の数値にする", origin);
+      if (!Number.isFinite(fontSize)) throw new KumuError("Font size too large. Use a finite value", origin);
       const ink = color(style.color ?? opts.color ?? inkRole);
       const href = typeof style.link === "string" && /^https?:\/\//i.test(style.link) ? style.link : undefined;
       const append = (word: string, advance: number) => {
         if (w && w + advance > width + 1e-6) finish();
         if (!mono && !w && word === " ") return;
         if (opts.expandForGlyph) width = Math.max(width, advance);
-        if (advance > width + 1e-6) throw new KumuError("文字が幅に収まらない。w を広げるか文字を小さくする", origin);
+        if (advance > width + 1e-6) throw new KumuError("Text does not fit. Increase w or reduce the font size", origin);
         const last = pieces.at(-1);
         if (last && last.fontSize === fontSize && last.bold === bold && last.color === ink && last.href === href) last.text += word;
         else pieces.push({ text: word, fontSize, color: ink, bold, href });

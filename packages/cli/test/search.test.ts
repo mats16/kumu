@@ -156,12 +156,12 @@ test("親の文書が参照する Markdown を子の検索で消さず、変更�
 }, 15000);
 
 test("検索と索引の曖昧な指定、辞書の未知の操作は止める", async () => {
-  await expect(main(["search", " "])).rejects.toThrow("検索語");
+  await expect(main(["search", " "])).rejects.toThrow("query");
   await expect(main(["search", "A", "--kind", "doc"])).rejects.toThrow("docs");
   await expect(main(["search", "A", "--kind", "refs", ".", "--root-dir", "."])).rejects.toThrow("--root-dir");
-  await expect(main(["index", "--remove", "--rebuild"])).rejects.toThrow("併用");
+  await expect(main(["index", "--remove", "--rebuild"])).rejects.toThrow("Choose at most one");
   await expect(main(["dict", "update"])).rejects.toThrow("kumu dict download");
-  await expect(main(["live", "deck.json", "--root-dir", "."])).rejects.toThrow("ファイルを指定しない");
+  await expect(main(["live", "deck.json", "--root-dir", "."])).rejects.toThrow("without a file");
 });
 
 test("辞書を追加・削除した次の検索で未変更のファイルも再解析する", () => {
@@ -205,7 +205,7 @@ test("辞書の検証に失敗したらファイルを置き換えない", async
   try {
     const path = "dictionaries/lindera-ipadic-7.4.0.zip";
     write(path, "previous");
-    await expect(main(["dictionary", "download"])).rejects.toThrow("知らないコマンド");
+    await expect(main(["dictionary", "download"])).rejects.toThrow("Unknown command");
     await expect(main(["dict", "download"])).rejects.toThrow("SHA-256");
     expect(readFileSync(join(root, path), "utf8")).toBe("previous");
   } finally { request.mockRestore(); process.env.KUMU_HOME = home; }
@@ -279,7 +279,7 @@ test("初めての索引更新が失敗しても状態を読み取れ、次回�
   process.env.KUMU_HOME = join(root, ".kumu");
   try {
     write("work/p.json", page("巻末"));
-    await expect(main(["search", "巻末", "--kind", "refs", join(root, "work/p.json")])).rejects.toThrow("台帳ではない");
+    await expect(main(["search", "巻末", "--kind", "refs", join(root, "work/p.json")])).rejects.toThrow("not a ledger");
     expect(run("index", "--status").files).toBe(0);
     expect(run("index").added).toBe(1);
     expect(run("index", "--status").files).toBe(1);

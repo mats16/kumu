@@ -48,12 +48,12 @@ function writeSampleDeck(dir: string) {
 }
 
 test.each([
-  [["variants", "deck.json"], "どちらか 1 つを渡す"],
-  [["variants", "deck.json", "--out", ""], "--out は空にできない"],
-  [["variants", "deck.json", "--out", "o", "--apply", "m.json", "--variant", "v1"], "どちらか 1 つを渡す"],
-  [["variants", "deck.json", "--apply", "m.json"], "--variant <ID> で渡す"],
-  [["variants", "deck.json", "--apply", "m.json", "--variant", "v1", "--target", "p01.json"], "一緒に書けない"],
-  [["variants", "deck.json", "--out", "o", "--variant", "v1"], "--apply と一緒に使う"],
+  [["variants", "deck.json"], "use --out <dir> to generate comparison HTML or --apply"],
+  [["variants", "deck.json", "--out", ""], "--out cannot be empty"],
+  [["variants", "deck.json", "--out", "o", "--apply", "m.json", "--variant", "v1"], "Choose either --out to generate comparison HTML or --apply"],
+  [["variants", "deck.json", "--apply", "m.json"], "Specify --variant <ID> with --apply"],
+  [["variants", "deck.json", "--apply", "m.json", "--variant", "v1", "--target", "p01.json"], "Omit --target and --candidates with --apply"],
+  [["variants", "deck.json", "--out", "o", "--variant", "v1"], "Use --variant only with --apply"],
 ] as [string[], string][])("variants 引数エラー %j → %s", async (argv, expected) => {
   const err = await main(argv).catch((e: unknown) => e);
   expect(err).toBeInstanceOf(KumuError);
@@ -106,7 +106,7 @@ test("variants で決定論的比較 HTML と manifest を生成し、--apply �
   // 外部で手動変更された後は楽観ロック（baseHash 不一致）で上書きを拒否する
   writeFileSync(p1, before.replace("導入効果の比較", "手動編集済み"));
   await expect(main(["variants", deck, "--apply", summary.manifest, "--variant", chosenId, "--copyright", "© Example"]))
-    .rejects.toThrow("外部で変更された");
+    .rejects.toThrow("File changed after reading");
 }), 120_000);
 
 test("比較の lint 件数はデッキの理由付き suppress を適用する", () => withTmp(async (dir) => {
@@ -141,7 +141,7 @@ test("--candidates の一部失敗は rejected に記録し、テーマファイ
   expect(res.rejected.map((r) => r.id)).toEqual(["broken"]);
 
   await expect(main(["variants", deck, "--target", `${theme}#/colors`, "--out", join(dir, "bad"), "--copyright", "© Example"]))
-    .rejects.toThrow("書き換えられない");
+    .rejects.toThrow("Cannot edit");
 }));
 
 test("kind: element 単体ファイルのルート置換では apiVersion・kind を自動保持する", () => withTmp(async (dir) => {

@@ -33,16 +33,16 @@ export type SceneTransform = readonly [number, number, number, number, number, n
 export function pageLinkIndex(link: Exclude<TextLink, { url: string }>, pages: readonly ScenePage[]): number {
   if ("pageId" in link) {
     const i = pages.findIndex((p) => p.id === link.pageId);
-    if (i < 0) throw new KumuError(`リンク先のページ ID「${link.pageId}」がない`);
+    if (i < 0) throw new KumuError(`No page with link target ID "${link.pageId}"`);
     return i;
   }
   if ("pageName" in link) {
     const i = pages.findIndex((p) => p.pageName === link.pageName);
-    if (i < 0) throw new KumuError(`リンク先のページ「${link.pageName}」がない（このデッキの JSON のページ: ${pages.flatMap((p) => p.pageName ? [p.pageName] : []).join("・") || "なし"}）`);
+    if (i < 0) throw new KumuError(`Link target "${link.pageName}" not found. JSON pages in this deck: ${pages.flatMap((p) => p.pageName ? [p.pageName] : []).join(", ") || "none"}`);
     return i;
   }
   if (!Number.isInteger(link.pageIndex) || link.pageIndex < 0 || link.pageIndex >= pages.length)
-    throw new KumuError(`リンク先の p.${link.pageIndex + 1} がない（${pages.length} 枚）`);
+    throw new KumuError(`Link target p.${link.pageIndex + 1} out of range (deck size: ${pages.length} pages)`);
   return link.pageIndex;
 }
 
@@ -325,7 +325,7 @@ export type SceneDeck<L extends TextLayoutState = TextLayoutState> = {
 export function assertSceneFormat(value: unknown): asserts value is SceneDeck {
   if (!value || typeof value !== "object" || (value as { format?: unknown }).format !== SCENE_FORMAT) {
     const got = value && typeof value === "object" ? JSON.stringify((value as { format?: unknown }).format) : typeof value;
-    throw new KumuError(`SceneDeck の形式（format）が ${SCENE_FORMAT} ではない（受け取った値: ${got}）。compileDeck と viewer の版を揃えて組み直す`);
+    throw new KumuError(`Expected SceneDeck format ${SCENE_FORMAT}, got ${got}. Match the compileDeck and viewer versions and rebuild.`);
   }
 }
 
@@ -382,7 +382,7 @@ export class Faces implements Glyphs {
     if (alt) return [alt.family, alt.widths[c]! / alt.upem, alt.weight];
     if (!this.missing.has(c) && /\S/u.test(c)) {
       this.missing.add(c);
-      this.warn(`字「${c}」（U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}）を描ける書体がない（${fam}）`);
+      this.warn(`No font can render "${c}" (U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}) in ${fam}`);
     }
     return [fam, emWidth(c, fam in MONO_EM, w >= 700, fam, this.textMetrics), w];
   }

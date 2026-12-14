@@ -113,7 +113,7 @@ export type ResolvedComposer = {
 };
 
 const fail = (d: string, msg: string): never => {
-  throw new KumuError(`composer「${d}」: ${msg}`);
+  throw new KumuError(`composer "${d}": ${msg}`);
 };
 
 /** composer を確かめて返す（型のある書き方の入口。渡さなくても loadDeck・compileDeck が確かめる） */
@@ -123,47 +123,47 @@ export function defineComposer<T extends Composer>(d: T): T {
 }
 
 function check(d: unknown, seen: Set<unknown>): asserts d is Composer {
-  if (!isDict(d)) throw new KumuError(`composer は {"name": …, "components": {…}} のオブジェクトで渡す（${typeof d}）`);
+  if (!isDict(d)) throw new KumuError(`Expected a composer object {"name": …, "components": {…}}, got ${typeof d}`);
   const name = typeof d.name === "string" ? d.name : "";
-  if (!NAME.test(name)) fail(name || "?", `name は英数字で始まる 64 字までの英数字と . _ -（Google のデッキに残す）: ${JSON.stringify(d.name)}`);
-  if (has(BUILTIN_MAP, name) && BUILTIN_MAP[name] !== d) fail(name, `name は組み込みの composer の名前と同じにできない（${Object.keys(BUILTIN_MAP).join("・")}）。組み込みを変えるなら extends: "${name}" で継いで別の名前を付ける`);
-  if (seen.has(d)) fail(name, "extends が自分に戻る");
+  if (!NAME.test(name)) fail(name || "?", `Invalid name ${JSON.stringify(d.name)}. Use up to 64 letters, digits, dots, underscores or hyphens, starting with a letter or digit. Google Slides stores this name.`);
+  if (has(BUILTIN_MAP, name) && BUILTIN_MAP[name] !== d) fail(name, `Built-in composer names are reserved (${Object.keys(BUILTIN_MAP).join(", ")}). Set extends: "${name}" and choose a different name.`);
+  if (seen.has(d)) fail(name, "extends cannot refer to the composer itself");
   seen.add(d);
   const bad = Object.keys(d).filter((k) => !["name", "extends", "quiet", "components", "page"].includes(k));
-  if (bad.length) fail(name, `知らないキー ${bad.join(", ")}（書けるもの: name・extends・quiet・components・page）`);
+  if (bad.length) fail(name, `Unknown key ${bad.join(", ")}. Allowed keys: name, extends, quiet, components, page`);
   if (d.extends !== undefined && typeof d.extends !== "string") check(d.extends, seen);
-  if (typeof d.extends === "string" && !has(BUILTIN_MAP, d.extends)) fail(name, `extends の composer「${d.extends}」はない（組み込み: ${Object.keys(BUILTIN_MAP).join("・")}）`);
+  if (typeof d.extends === "string" && !has(BUILTIN_MAP, d.extends)) fail(name, `extends: unknown composer "${d.extends}". Built-ins: ${Object.keys(BUILTIN_MAP).join(", ")}`);
   const inherited = new Set<string>(); // 継いだ composer が schema を書いた新しい部品（包むだけなら schema は要らない）
   for (let x = d.extends; x !== undefined; x = typeof x === "string" ? BUILTIN_MAP[x]?.extends : x.extends)
     for (const [t, el] of Object.entries((typeof x === "string" ? BUILTIN_MAP[x]?.components : (x as Composer).components) ?? {})) if (isDict(el) && el.schema) inherited.add(t);
   for (const q of (d.quiet ?? []) as unknown[])
-    if (!(QUIET_RULES as readonly unknown[]).includes(q)) fail(name, `quiet に書けるのは ${QUIET_RULES.join("・")}: ${JSON.stringify(q)}`);
+    if (!(QUIET_RULES as readonly unknown[]).includes(q)) fail(name, `quiet: expected one of ${QUIET_RULES.join(", ")}, got ${JSON.stringify(q)}`);
   if (d.page !== undefined) {
-    if (!isDict(d.page) || typeof d.page.expand !== "function") fail(name, "page: expand(p, ctx) を書く（ページの装飾を書き換える関数）");
+    if (!isDict(d.page) || typeof d.page.expand !== "function") fail(name, "page: define expand(p, ctx) to transform page decorations");
     const extra = Object.keys(d.page).filter((k) => k !== "expand");
-    if (extra.length) fail(name, `page: 知らないキー ${extra.join(", ")}（書けるもの: expand）`);
+    if (extra.length) fail(name, `page: unknown key ${extra.join(", ")}. Allowed key: expand`);
   }
-  if (d.components !== undefined && !isDict(d.components)) fail(name, "components は 部品の種類 → {expand, schema} のオブジェクト");
+  if (d.components !== undefined && !isDict(d.components)) fail(name, "components must map component types to {expand, schema}");
   for (const [t, el] of Object.entries((d.components ?? {}) as Obj)) {
     const at = `components.${t}`;
-    if (!/^[a-z][a-zA-Z0-9-]*$/.test(t)) fail(name, `${at}: 部品の種類は英小文字で始まる英数字と -`);
-    if (!isDict(el) || typeof el.expand !== "function") fail(name, `${at}: expand(e, ctx) を書く（部品を今の部品に書き換える関数）`);
+    if (!/^[a-z][a-zA-Z0-9-]*$/.test(t)) fail(name, `${at}: component types must start with a lowercase letter and contain only letters, digits and hyphens`);
+    if (!isDict(el) || typeof el.expand !== "function") fail(name, `${at}: define expand(e, ctx) to return a built-in element`);
     const extra = Object.keys(el).filter((k) => k !== "expand" && k !== "schema");
-    if (extra.length) fail(name, `${at}: 知らないキー ${extra.join(", ")}（書けるもの: expand・schema）`);
+    if (extra.length) fail(name, `${at}: unknown key ${extra.join(", ")}. Allowed keys: expand, schema`);
     if (el.schema === undefined) {
-      if (!has(SPEC_EL, t) && !inherited.has(t)) fail(name, `${at}: 新しい部品には schema を書く（{required: {…}, optional: {…}}）`);
+      if (!has(SPEC_EL, t) && !inherited.has(t)) fail(name, `${at}: new components require a schema with {required: {…}, optional: {…}}`);
       continue;
     }
-    if (!isDict(el.schema) || Object.keys(el.schema).some((k) => k !== "required" && k !== "optional")) fail(name, `${at}.schema は {required: {キー: 型}, optional: {キー: 型}}`);
+    if (!isDict(el.schema) || Object.keys(el.schema).some((k) => k !== "required" && k !== "optional")) fail(name, `${at}.schema: expected {required: {key: type}, optional: {key: type}}`);
     for (const [k, ty] of Object.entries({ ...(el.schema.required ?? {}), ...(el.schema.optional ?? {}) } as Obj)) {
       if (!(typeof ty === "string" ? has(SCHEMA_TYPES, ty) : Array.isArray(ty) && ty.length > 0)) {
         const near = typeof ty === "string" ? (ty === "md" ? "markup" : nearKey(ty, Object.keys(SCHEMA_TYPES))) : undefined;
-        fail(name, `${at}.schema の ${k}: ${JSON.stringify(ty)} は型の名前ではない（${near ? `近いもの: ${near}。` : ""}型は ${Object.keys(SCHEMA_TYPES).join("・")} か、選ぶ値の並び（["info", "warn"]））`);
+        fail(name, `${at}.schema.${k}: unknown type ${JSON.stringify(ty)}. ${near ? `Did you mean ${near}? ` : ""}Use one of ${Object.keys(SCHEMA_TYPES).join(", ")} or an array of choices such as ["info", "warn"].`);
       }
-      if (k === "type" || has(_GEO, k)) fail(name, `${at}.schema の ${k}: type・id・x・y・w・h は共通の側が決めるので書かない`);
-      if (has(SPEC_EL, t) && (has(SPEC_EL[t]![0], k) || has(SPEC_EL[t]![1], k))) fail(name, `${at}.schema の ${k}: ${t} にもとからあるキーは書かない`);
+      if (k === "type" || has(_GEO, k)) fail(name, `${at}.schema.${k}: omit the shared fields type, id, x, y, w and h`);
+      if (has(SPEC_EL, t) && (has(SPEC_EL[t]![0], k) || has(SPEC_EL[t]![1], k))) fail(name, `${at}.schema.${k}: do not redefine a built-in field of ${t}`);
     }
-    if (has(SPEC_EL, t) && el.schema.required && Object.keys(el.schema.required).length) fail(name, `${at}.schema: 今の部品に足すキーは optional に書く（今の JSON が書けなくなるため）`);
+    if (has(SPEC_EL, t) && el.schema.required && Object.keys(el.schema.required).length) fail(name, `${at}.schema: add fields to existing elements under optional so existing JSON stays valid`);
   }
 }
 
@@ -175,7 +175,7 @@ export const BUILTIN_COMPOSERS: Readonly<Record<string, Composer>> = Object.free
 export function resolveComposer(d: string | Composer | undefined): ResolvedComposer {
   if (d === undefined) d = DEFAULT;
   if (typeof d === "string") {
-    if (!has(BUILTIN_COMPOSERS, d)) throw new KumuError(`composer「${d}」はない（組み込み: ${Object.keys(BUILTIN_COMPOSERS).join("・")}）。自分の composer は、API なら defineComposer で作ったオブジェクトを、CLI なら --composer にモジュールのパスを渡す`);
+    if (!has(BUILTIN_COMPOSERS, d)) throw new KumuError(`Unknown composer "${d}". Built-ins: ${Object.keys(BUILTIN_COMPOSERS).join(", ")}. For a custom composer, pass a defineComposer object to the API or a module path to --composer.`);
     d = BUILTIN_COMPOSERS[d]!;
   }
   check(d, new Set());
@@ -251,7 +251,7 @@ export function expandPage(body: Obj, where: string, pageType: PageType, d: Reso
     theme,
     chapter,
     pageType,
-    warn: (m: string) => void warns.push({ message: `${where}（${pageType}）: ${m}`, origin: pageOrigin }),
+    warn: (m: string) => void warns.push({ message: `${where} (${pageType}): ${m}`, origin: pageOrigin }),
   });
   let chrome: PageChrome = {};
   for (const k of PAGE_CHROME_KEYS) if (has(body, k) && body[k] !== undefined) chrome[k] = structuredClone(body[k]);
@@ -260,14 +260,14 @@ export function expandPage(body: Obj, where: string, pageType: PageType, d: Reso
     try {
       out = layer.expand(chrome, ctx);
     } catch (x) {
-      if (x instanceof KumuError) throw new KumuError(`${where}（${pageType}）: ${x.message}`, x.origin ?? pageOrigin);
-      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand が止まった（${x instanceof Error ? x.message : String(x)}）`, pageOrigin);
+      if (x instanceof KumuError) throw new KumuError(`${where} (${pageType}): ${x.message}`, x.origin ?? pageOrigin);
+      throw new KumuError(`${where} (${pageType}): composer "${layer.name}" failed in page.expand (${x instanceof Error ? x.message : String(x)})`, pageOrigin);
     }
     if (!isDict(out))
-      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand はオブジェクトを返す（返した値: ${JSON.stringify(out) ?? String(out)}）`, pageOrigin);
+      throw new KumuError(`${where} (${pageType}): composer "${layer.name}" must return an object from page.expand, got ${JSON.stringify(out) ?? String(out)}`, pageOrigin);
     const bad = Object.keys(out).filter((k) => !PAGE_CHROME_SET.has(k));
     if (bad.length)
-      throw new KumuError(`${where}（${pageType}）: composer「${layer.name}」の page.expand は ${PAGE_CHROME_KEYS.join("・")} だけ返せる（返したキー: ${bad.join(", ")}）`, pageOrigin);
+      throw new KumuError(`${where} (${pageType}): composer "${layer.name}" can return only ${PAGE_CHROME_KEYS.join(", ")} from page.expand. Unexpected keys: ${bad.join(", ")}`, pageOrigin);
     chrome = out as PageChrome;
   }
   const next: Obj = { ...body };
@@ -290,7 +290,7 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
 
   type Gen = { loc: string; from: string; at: string };
   /** 書き換えが生んだ部品の場所: 生んだ部品の元の場所と、その中の位置 */
-  const generated = (g: Gen, at: string): string => `${g.loc}（${g.from} を書き換えた部品${at.length > g.at.length ? `の ${at.slice(g.at.length).replace(/^\./, "")}` : ""}）`;
+  const generated = (g: Gen, at: string): string => `${g.loc} (expanded from ${g.from}${at.length > g.at.length ? ` at ${at.slice(g.at.length).replace(/^\./, "")}` : ""})`;
   const node = (e: unknown, at: string, used: Set<string>, gen: Gen | null, ancestors: ReadonlySet<object> = new Set()): unknown => {
     if (!isDict(e)) return e;
     const mine = orig.get(e);
@@ -319,11 +319,11 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
             if (!has(cur, k)) continue;
             added.add(k);
             if (!specOk(cur[k], ty))
-              throw new KumuError(`${shown()}（${t}）.${k}: ${JSON.stringify(cur[k])} は書けない（${specLabel(ty)}。composer「${d.name}」が足したキー）`, curOrigin ? childOrigin(curOrigin, k) : undefined);
+              throw new KumuError(`${shown()} (${t}).${k}: invalid value ${JSON.stringify(cur[k])} (expected ${specLabel(ty)} for this field added by composer "${d.name}")`, curOrigin ? childOrigin(curOrigin, k) : undefined);
           }
         } else {
           specCheck(cur, [need, opt],
-            `${shown()}（${t}）`, _GEO, curOrigin);
+            `${shown()} (${t})`, _GEO, curOrigin);
         }
       }
       const i = d.layers.findIndex((l, j) => has(l, t) && !used.has(`${j}\0${t}`));
@@ -332,19 +332,19 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
       const here = shown();
       let out: unknown;
       try {
-        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, chapter, warn: (m: string) => void origins.warns.push({ message: `${here}（${t}）: ${m}`, origin: curOrigin }) });
+        out = d.layers[i]![t]!.expand(cur as ElementJson, { loc: here, theme, chapter, warn: (m: string) => void origins.warns.push({ message: `${here} (${t}): ${m}`, origin: curOrigin }) });
       } catch (x) {
-        if (x instanceof KumuError) throw new KumuError(`${here}（${t}）: ${x.message}`, x.origin ?? curOrigin);
-        throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand が止まった（${x instanceof Error ? x.message : String(x)}）`, curOrigin);
+        if (x instanceof KumuError) throw new KumuError(`${here} (${t}): ${x.message}`, x.origin ?? curOrigin);
+        throw new KumuError(`${here} (${t}): composer "${d.name}" failed in expand (${x instanceof Error ? x.message : String(x)})`, curOrigin);
       }
       if (!isDict(out) || typeof out.type !== "string")
-        throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand は部品（{"type": …}）を返す（返した値: ${JSON.stringify(out) ?? String(out)}）`, curOrigin);
+        throw new KumuError(`${here} (${t}): composer "${d.name}" must return an element ({"type": …}) from expand, got ${JSON.stringify(out) ?? String(out)}`, curOrigin);
       if (out === cur) continue;
       const carried: Obj = cloneWithOrigins({ ...out }, originals);
       for (const k of GEO) if (has(cur, k) && !has(out, k)) carried[k] = cur[k];
       if (has(cur, "id")) {
         const n = countId(out, cur.id);
-        if (n > 1) throw new KumuError(`${here}（${t}）: composer「${d.name}」の expand が、id「${cur.id}」を ${n} つの部品に書いた（つなぎ先にする部品 1 つにだけ書く）`, curOrigin);
+        if (n > 1) throw new KumuError(`${here} (${t}): composer "${d.name}" assigned id "${cur.id}" to ${n} elements. Keep it on one connection target.`, curOrigin);
         if (n === 0) carried.id = cur.id;
       }
       if (curOrigin) markExpandedOrigins(carried, { composer: d.name, component: t, origin: curOrigin });
@@ -355,10 +355,10 @@ export function expandBody(body: Obj, where: string, element: boolean, d: Resolv
     const t = cur.type;
     const finalOrigin = getOrigin(cur) ?? getOrigin(e);
     if (typeof t === "string" && !has(SPEC_EL, t))
-      throw new KumuError(`${shown()}（${t}）: ` + (d.layers.some((l) => has(l, t)) ? `composer「${d.name}」の書き換えが、また ${t} を返した（expand は今の部品 ${Object.keys(SPEC_EL).join("・")} を返す）`
-        : `type「${t}」の部品はない（今の部品は ${Object.keys(SPEC_EL).join("・")}。composer「${d.name}」の部品は ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join("・") || "なし"}）`), finalOrigin);
+      throw new KumuError(`${shown()} (${t}): ` + (d.layers.some((l) => has(l, t)) ? `Composer "${d.name}" returned ${t} again. Return a built-in element from expand: ${Object.keys(SPEC_EL).join(", ")}`
+        : `Unknown element type "${t}". Built-ins: ${Object.keys(SPEC_EL).join(", ")}. Components from composer "${d.name}": ${Object.keys(d.schemas).filter((k) => !has(SPEC_EL, k)).join(", ") || "none"}`), finalOrigin);
     const left = [...added].filter((k) => has(cur, k));
-    if (left.length) throw new KumuError(`${shown()}（${t}）: composer「${d.name}」が足したキー ${left.join(", ")} が、書き換えた後に残った（expand の中で使い切る）`, finalOrigin);
+    if (left.length) throw new KumuError(`${shown()} (${t}): composer "${d.name}" left custom fields ${left.join(", ")} in the output. Consume them in expand.`, finalOrigin);
     if (typeof t === "string" && CONTAINER.has(t) && Array.isArray(cur.items)) {
       const items = cur.items.map((c: unknown, k: number) => node(c, `${at}.items[${k}]`, new Set(used), gen, ancestors));
       if (items.some((c: unknown, k: number) => c !== cur.items[k])) {
@@ -390,7 +390,7 @@ export function composerCardShape(d: ResolvedComposer, theme: ElementTheme): "ro
       if (!isDict(card) || card.type !== "card") return "round-rectangle";
     }
   } catch (x) {
-    throw new KumuError(`composer「${d.name}」の card.expand が既定輪郭の取得で止まった（${x instanceof Error ? x.message : String(x)}）。空の {type: "card"} でも展開できるよう Composer を直す`);
+    throw new KumuError(`Composer "${d.name}" failed to resolve the default card outline in card.expand (${x instanceof Error ? x.message : String(x)}). Support expanding an empty {type: "card"}.`);
   }
   return card.shape === "rectangle" || card.shape === "pill" ? card.shape : "round-rectangle";
 }

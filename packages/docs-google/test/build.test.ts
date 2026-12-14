@@ -123,7 +123,7 @@ describe("Doc", () => {
   test("空の表は追加しない", () => {
     for (const rows of [[], [[]], [[], []]]) {
       const d = new Doc("t", { fs: nodeFs(), theme: defaultTheme() });
-      expect(() => d.table(rows)).toThrow("1 行以上・1 列以上");
+      expect(() => d.table(rows)).toThrow("at least one row and one column");
       expect(d.blocks).toEqual([]);
     }
   });
@@ -201,7 +201,7 @@ describe("Doc", () => {
     const d = new Doc("t", { fs: nodeFs(), theme: defaultTheme(), base: tmp(), assetsDirs: [a] });
     d.image("x.png");
     expect(d.blocks[0]).toHaveProperty("src", join(a, "x.png"));
-    expect(() => d.image("nope.png")).toThrow("assets にない");
+    expect(() => d.image("nope.png")).toThrow("Asset not found");
   });
 });
 
@@ -271,7 +271,7 @@ describe("doc.json の読み取り", () => {
     const d = new Doc("w", { fs: nodeFs(), theme: defaultTheme(), base: dir, renderDiagram: fakeMermaid(dir, Math.round((200 / 25.4) * 96 * 3)) });
     d.mermaid("x");
     expect(d.blocks[0]).toHaveProperty("widthMm", 150);
-    expect(d.warnings[0]!.message).toContain("9pt 未満");
+    expect(d.warnings[0]).toMatchObject({ rule: "layout/min-size", message: expect.stringContaining("below 9pt") });
   });
 
   test("name がなければ止める・テーマがなければ止める", () => {
@@ -280,12 +280,12 @@ describe("doc.json の読み取り", () => {
     const missing = JSON.parse(readFileSync(join(dir, "a.json"), "utf8"));
     delete missing.name;
     writeFileSync(join(dir, "a.json"), JSON.stringify(missing));
-    expect(() => compileDocument(join(dir, "a.json"), { fs: nodeFs() })).toThrow("name がない");
+    expect(() => compileDocument(join(dir, "a.json"), { fs: nodeFs() })).toThrow("Missing required key name");
     writeDocument(join(dir, "b.json"), {"name":"b","theme":"nope","apiVersion":"docs/v1","kind":"document"}, "");
-    expect(() => compileDocument(join(dir, "b.json"), { fs: nodeFs() })).toThrow("テーマ nope がない");
+    expect(() => compileDocument(join(dir, "b.json"), { fs: nodeFs() })).toThrow("Theme nope not found");
     writeDocument(join(dir, "c.json"), {"name":"c","theme":"standard","apiVersion":"docs/v1","kind":"document"}, "本文\n");
     expect(compileDocument(join(dir, "c.json"), { fs: nodeFs() }).theme).toEqual(defaultTheme());
-    expect(() => themeNamed("../x", {})).toThrow("英数字");
+    expect(() => themeNamed("../x", {})).toThrow("letters, digits");
   });
 
   test("CRLF の doc.json も同じに読む", () => {
@@ -328,12 +328,12 @@ describe("テーマ", () => {
     };
     expect(readDocTheme(put({ description: "d", styles: { H1: { size: 14, above: 0 } } }), nodeFs()).styles!.H1!.above).toBe(0);
     const cases: [object, string, string][] = [
-      [{ leading: 1.3 }, "知らないキー leading", "/leading"],
-      [{ colors: { NAVY: "000000" } }, "知らないキー NAVY", "/colors/NAVY"],
-      [{ colors: { TEXT: "#303F47" } }, "6 桁", "/colors/TEXT"],
-      [{ styles: { H4: {} } }, "知らないキー H4", "/styles/H4"],
+      [{ leading: 1.3 }, "Unknown key leading", "/leading"],
+      [{ colors: { NAVY: "000000" } }, "Unknown key NAVY", "/colors/NAVY"],
+      [{ colors: { TEXT: "#303F47" } }, "six-digit", "/colors/TEXT"],
+      [{ styles: { H4: {} } }, "Unknown key H4", "/styles/H4"],
       [{ styles: { H1: { size: 0 } } }, "styles.H1.size", "/styles/H1/size"],
-      [{ styles: { H1: { bold: true } } }, "知らないキー bold", "/styles/H1/bold"],
+      [{ styles: { H1: { bold: true } } }, "Unknown key bold", "/styles/H1/bold"],
       [{ page: [210] }, "page", "/page"],
       [{ font: "Inter" }, "Inter", ""],
     ];
@@ -344,7 +344,7 @@ describe("テーマ", () => {
       expect((err as KumuError).message).toContain(want);
       if (ptr) expect((err as KumuError).origin?.pointer).toBe(ptr);
     }
-    expect(() => readDocTheme(put({}, "a b"), nodeFs())).toThrow("英数字");
+    expect(() => readDocTheme(put({}, "a b"), nodeFs())).toThrow("letters, digits");
     expect(existsSync(join(dir, "a b.json"))).toBe(true);
   });
 });
@@ -403,10 +403,10 @@ describe("組む途中の共同編集", () => {
   test("事前の指紋が違う場合と、リビジョンがない場合は書き込まない", async () => {
     const d = new Doc("t", { fs: nodeFs(), theme: defaultTheme() });
     const api = fakeApi({ get: (u) => u.includes("appProperties") ? { appProperties: { [STAMP]: bodyHash({ different: true }) } } : u.includes("/comments?") ? { comments: [] } : undefined });
-    await expect(build("doc1", d, { copyright: "© X", client: api.client })).rejects.toThrow("画面で直されている");
+    await expect(build("doc1", d, { copyright: "© X", client: api.client })).rejects.toThrow("manual edits since the last build");
     expect(api.batches).toEqual([]);
     const missing = fakeApi({ get: (u) => u.endsWith("?fields=body,revisionId") ? { body: { content: [] } } : undefined });
-    await expect(build("doc1", d, { copyright: "© X", force: true, client: missing.client })).rejects.toThrow("リビジョンを取得できない");
+    await expect(build("doc1", d, { copyright: "© X", force: true, client: missing.client })).rejects.toThrow("Could not retrieve the Google Docs revision");
     expect(missing.batches).toEqual([]);
   });
 
@@ -414,7 +414,7 @@ describe("組む途中の共同編集", () => {
     const d = new Doc("t", { fs: nodeFs(), theme: defaultTheme() });
     d.p("本文");
     const api = fakeApi({ before: (c) => c.url.includes("/documents/") && c.url.endsWith(":batchUpdate") ? {} : undefined });
-    await expect(build("doc1", d, { copyright: "© X", force: true, client: api.client })).rejects.toThrow("書き込んだリビジョン");
+    await expect(build("doc1", d, { copyright: "© X", force: true, client: api.client })).rejects.toThrow("revision after writing");
     expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(1);
     expect(api.calls.some((c) => c.body?.appProperties?.[STAMP])).toBe(false);
   });

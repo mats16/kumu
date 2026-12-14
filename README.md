@@ -78,7 +78,7 @@ kumu apply doc.json --copyright "© 2026 Example, Inc."               # replace 
 kumu schema --brief                                                   # quick reference for the JSON (slides/v1)
 ```
 
-Run `kumu --help` for every command and build option (with their environment variables), and `kumu <command> --help` for one command. Commands that write files (`render`, `thumbnails`, `html`, `compare`, `inspect`) need `--out <folder>`. Exit codes: 0 success, 1 lint found errors, 2 the command could not run. The Google token comes from `GOOGLE_OAUTH_ACCESS_TOKEN`, or else from `GOOGLE_APPLICATION_CREDENTIALS` or gcloud ADC.
+Run `kumu --help` to choose a command by task. Run `kumu <command> --help` for arguments, build options and environment variables. CLI messages are always in English. Commands that write files (`render`, `thumbnails`, `html`, `compare`, `inspect`) need `--out <folder>`. Exit codes: 0 success, 1 lint found errors, 2 the command could not run. The Google token comes from `GOOGLE_OAUTH_ACCESS_TOKEN`, or else from `GOOGLE_APPLICATION_CREDENTIALS` or gcloud ADC.
 
 ## Development
 

@@ -30,12 +30,12 @@ test("CLI の --composer は、組み込みの名前かモジュールのパス�
     writeFileSync(typed, 'import type { Composer, ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default { name: "ts-square", components: { box: { expand: square } } } satisfies Composer;\n');
     expect(await shapes("--composer", typed)).toEqual(await shapes("--composer", mod));
     writeFileSync(join(dir, "lost.mjs"), 'import { defineComposer } from "@mats16/kumu/compile";\nexport default defineComposer({ name: "lost" });\n');
-    await expect(shapes("--composer", join(dir, "lost.mjs"))).rejects.toThrow("@mats16/kumu が見えない");
+    await expect(shapes("--composer", join(dir, "lost.mjs"))).rejects.toThrow("Cannot resolve @mats16/kumu");
     expect(await shapes("--composer", "default")).toEqual(await shapes());
-    await expect(shapes("--composer", "nope")).rejects.toThrow("--composer nope: 組み込みの composer にない");
-    await expect(shapes("--composer", join(dir, "none.mjs"))).rejects.toThrow("ファイルがない");
+    await expect(shapes("--composer", "nope")).rejects.toThrow("--composer nope: Unknown built-in composer");
+    await expect(shapes("--composer", join(dir, "none.mjs"))).rejects.toThrow("File not found");
     writeFileSync(join(dir, "empty.mjs"), "export const x = 1;\n");
-    await expect(shapes("--composer", join(dir, "empty.mjs"))).rejects.toThrow("composer を export していない");
+    await expect(shapes("--composer", join(dir, "empty.mjs"))).rejects.toThrow("Missing composer export");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

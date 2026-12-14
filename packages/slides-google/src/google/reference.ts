@@ -23,7 +23,7 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
   let p = await client.request("GET", url);
   const version = async (): Promise<string> => {
     const v = (await client.request("GET", `${DRIVE}/files/${pid}?fields=version&supportsAllDrives=true`)).version;
-    if (!v) throw new KumuError("Google のデッキの版を確認できないため、画像を保存せずに止めた");
+    if (!v) throw new KumuError("Could not verify the Google presentation revision. No images saved");
     return v;
   };
   // 閲覧者には Slides の revisionId が返らないので、Drive の版で形と画像を挟む
@@ -40,7 +40,7 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
   const n = p.slides?.length ?? 0, file = (page: number) => join(o.out!, `p-${padPage(page, n)}.png`);
   const pages = o.pages ?? Array.from({ length: n }, (_, i) => i + 1);
   const bad = pages.filter((page) => !Number.isInteger(page) || page < 1 || page > n);
-  if (bad.length) throw new KumuError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
+  if (bad.length) throw new KumuError(`Page number out of range: ${bad.join(", ")} (page count: ${n})`);
   let same = false;
   if (o.out !== undefined && existsSync(join(o.out, "presentation.json"))) {
     const old = JSON.parse(readFileSync(join(o.out, "presentation.json"), "utf8"));
@@ -53,7 +53,7 @@ export async function googleReference(pid: string, o: { size?: Size; pages?: num
   const downloaded = new Map(got.map((t) => [t.page, new Uint8Array(Buffer.from(t.data, "base64"))]));
   const images = pages.map((page) => ({ page, data: downloaded.get(page) ?? new Uint8Array(readFileSync(file(page))) }));
   const after = driveVersion ? await version() : (await client.request("GET", `${SLIDES}/${pid}?fields=revisionId`)).revisionId;
-  if ((driveVersion ?? p.revisionId) !== after) throw new KumuError("画像を取る間に Google のデッキが変わったため、保存せずに止めた。もう一度比べる");
+  if ((driveVersion ?? p.revisionId) !== after) throw new KumuError("The Google presentation changed during image download. No images saved. Run the comparison again");
   if (o.out !== undefined) {
     mkdirSync(o.out, { recursive: true });
     // 書きかけを有効なキャッシュにせず、別のリビジョンの未取得ページを残さない

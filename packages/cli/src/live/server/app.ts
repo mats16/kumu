@@ -75,7 +75,7 @@ export function createLocalApp(port: () => number, refreshBrand: () => void, web
   if (web.revision !== undefined) app.get("/assets/revision", (c) => c.text(web.revision!, 200, { "cache-control": "no-store" }));
   app.get("/assets/live.js", (c) => c.body(web.LIVE_JS, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" }));
   app.get("/assets/live.css", (c) => c.body(web.LIVE_CSS, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" }));
-  app.notFound((c) => c.json({ error: `未知の API: ${c.req.method} ${c.req.path}` }, 404));
+  app.notFound((c) => c.json({ error: c.req.header("X-Kumu-Language") === "en" ? `Unknown API: ${c.req.method} ${c.req.path}` : `未知の API: ${c.req.method} ${c.req.path}` }, 404));
   return app;
 }
 

@@ -19,18 +19,18 @@ import { imageSrc } from "./image.ts";
 
 export function checkList(e: ElementOf<"list">, loc: string): void {
   (e.items as unknown[]).forEach((it0, i) => {
-    const l = `${loc}（list）.items[${i}]`;
+    const l = `${loc} (list).items[${i}]`;
     if (isDict(it0)) {
       specCheck(it0, LIST_ITEM, l);
       const ms = MARK_KEYS.filter((k) => has(it0, k));
-      if (ms.length > 1) throw new KumuError(`${l}: 項目の印は icon・num・image のどれか 1 つ: ${ms.join("・")}`);
+      if (ms.length > 1) throw new KumuError(`${l}: choose only one item marker from icon, num and image: ${ms.join(", ")}`);
     }
     const it: Obj = typeof it0 === "string" ? { text: it0 } : (it0 as Obj);
     const origin = getOrigin(it0);
     checkNoEmphasis(it.title ?? "", `${l}.title`, origin && childOrigin(origin, "title"));
     if (typeof it.num === "string") checkNoEmphasis(it.num, `${l}.num`, origin && childOrigin(origin, "num"));
-    if (!(strip(specPlain(specMd(it.text ?? "", undefined, l))) || strip(it.title ?? ""))) throw new KumuError(`${l}: text か title を書く（空の項目は印だけになる）`);
-    if (specBullets(it.text ?? "", l)[1]) throw new KumuError(`${l}: 項目の本文に箇条書き（- ）は書けない。項目を分けるか、card にする`);
+    if (!(strip(specPlain(specMd(it.text ?? "", undefined, l))) || strip(it.title ?? ""))) throw new KumuError(`${l}: supply text or title to avoid an item with only a marker`);
+    if (specBullets(it.text ?? "", l)[1]) throw new KumuError(`${l}: list items cannot contain bullets ("- "). Split the item or use a card.`);
   });
 }
 
@@ -40,7 +40,7 @@ export function listRows(sp: ElementLayout, e: ElementOf<"list">, w: number, loc
   const marks = listMarks(e);
   const mw = listMarkW(e, marks, sp.metrics);
   const tw = w - mw - MARK_GAP;
-  if (tw <= 0.3) throw new KumuError(`${loc}（list）: 幅が足りない（${fixed(w)} in に、印 ${fixed(mw)} in と間 ${MARK_GAP} in）`);
+  if (tw <= 0.3) throw new KumuError(`${loc} (list): insufficient width (${fixed(w)} in available for a ${fixed(mw)} in marker and ${MARK_GAP} in gap)`);
   return e.items.map((it0, i) => {
     const mark = marks[i]!;
     const it: ListItem = typeof it0 === "string" ? { text: it0 } : it0, l = `${loc}.items[${i}]`;

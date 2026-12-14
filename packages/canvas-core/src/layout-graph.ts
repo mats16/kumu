@@ -128,14 +128,14 @@ export async function layoutGraph(
     if (isMap) {
       const incoming = (key: string) => localEdges.filter((p) => p.to === key);
       const roots = members.filter((key) => incoming(key).length === 0);
-      if (roots.length !== 1 || members.some((key) => key !== roots[0] && incoming(key).length !== 1)) throw new KumuError(`${scope.id || "canvas"}: mindmap は根が 1 つ、ほかの箱に入る辺は 1 本にする`, getOrigin(scope));
+      if (roots.length !== 1 || members.some((key) => key !== roots[0] && incoming(key).length !== 1)) throw new KumuError(`${scope.id || "canvas"}: mindmap requires one root and exactly one incoming edge per other box`, getOrigin(scope));
       const origin = roots[0]!, visited = new Set<string>();
       const descendants = (key: string): string[] => {
-        if (visited.has(key)) throw new KumuError(`${scope.id || "canvas"}: mindmap の辺が輪になっている。edges を木に直す`, getOrigin(scope));
+        if (visited.has(key)) throw new KumuError(`${scope.id || "canvas"}: cycle in mindmap. Edit edges to form a tree`, getOrigin(scope));
         visited.add(key); return [key, ...localEdges.filter((p) => p.from === key).flatMap((p) => descendants(p.to))];
       };
       descendants(origin);
-      if (visited.size !== members.length) throw new KumuError(`${scope.id || "canvas"}: mindmap に根から届かない箱がある。edges を木に直す`, getOrigin(scope));
+      if (visited.size !== members.length) throw new KumuError(`${scope.id || "canvas"}: some mindmap boxes are unreachable from the root. Edit edges to form a tree`, getOrigin(scope));
       const branches = localEdges.filter((p) => p.from === origin), sides: string[][] = [[], []];
       for (let i = 0; i < branches.length; i++) { visited.clear(); sides[i % 2]!.push(...descendants(branches[i]!.to)); }
       const graphs = await Promise.all(sides.map((keys) => run([origin, ...keys], localEdges.filter((p) => keys.includes(p.to)), "RIGHT", "mrtree")));

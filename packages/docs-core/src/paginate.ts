@@ -22,7 +22,7 @@ const move = (n: Node, x: number, y: number): Node => n.kind === "line" ? { ...n
 
 export function paginateDocument(doc: DocumentIR, glyphs: Glyphs = documentGlyphs(), imageSizes: ImageSizes = new Map(), options: { copyright?: string } = {}): SceneDeck<"resolved"> {
   const t = doc.theme, w = mm(t.page[0]), h = mm(t.page[1]), x = mm(t.marginLr), top = mm(t.marginTb), width = w - x * 2, bottom = h - top, available = bottom - top;
-  if (width <= 10 || available <= 10) throw new KumuError("用紙より余白が大きい。テーマの page と margins を直す");
+  if (width <= 10 || available <= 10) throw new KumuError("Margins exceed page size. Check page and margins in the theme.");
   let serial = 0;
   const id = (kind: string) => `${kind}_${++serial}`;
   const styled = (rs: readonly Run[], style: Style): TextRun[] => rs.flatMap(([text, st]) => (st.code ? text.match(/[ -~]+|[^ -~]+/gu) ?? [] : [text]).map((s) => ({ text: s, fontFamily: st.code && /^[ -~]+$/.test(s) ? t.mono : t.font, fontSize: st.code && /^[ -~]+$/.test(s) ? Math.min(style[0], CODE_PT) : style[0], bold: st.bold || style[1], color: color(st.red ? t.red : style[2]), ...(st.link ? { link: st.link } : {}) })));
@@ -36,7 +36,7 @@ export function paginateDocument(doc: DocumentIR, glyphs: Glyphs = documentGlyph
   const captionStyle: Style = [SMALL_PT, false, t.sub, 6, 6, TIGHT];
   const picture = (b: DocBlock, src: string, imageWidth: number): Node => {
     const size = imageSizes.get(src), height = imageWidth * (size ? size.h / size.w : 9 / 16), rect = { x: (width - imageWidth) / 2, y: 0, w: imageWidth, h: height };
-    return size ? { kind: "image", id: id("image"), rect, ref: /^https?:\/\//.test(src) || /^(?:[\\/]|[A-Za-z]:[\\/])/.test(src) ? src : `${doc.base.replace(/[\\/]$/, "")}/${src}`, aspectRatio: size.w / size.h, fit: "contain", origin: b.origin } : { kind: "shape", id: id("missing_image"), rect, shapeType: "RECTANGLE", fill: color(t.panel), stroke: { width: 0.75, color: color(t.rule) }, alt: `画像を取得できない: ${src}`, origin: b.origin };
+    return size ? { kind: "image", id: id("image"), rect, ref: /^https?:\/\//.test(src) || /^(?:[\\/]|[A-Za-z]:[\\/])/.test(src) ? src : `${doc.base.replace(/[\\/]$/, "")}/${src}`, aspectRatio: size.w / size.h, fit: "contain", origin: b.origin } : { kind: "shape", id: id("missing_image"), rect, shapeType: "RECTANGLE", fill: color(t.panel), stroke: { width: 0.75, color: color(t.rule) }, alt: `Could not fetch image: ${src}`, origin: b.origin };
   };
   const units: Unit[] = [];
   let previousList: boolean | undefined, major = 0, minor = 0;

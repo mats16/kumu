@@ -123,9 +123,9 @@ test("guard は 101 件目以降の未解決コメントも止め、ignoredComme
       return new Response(JSON.stringify({ comments: Array.from({ length: 100 }, (_, i) => ({ id: String(i), resolved: true })), nextPageToken: "next+page" }));
     },
   });
-  await expect(guard("deck", "r1", "revision", "原稿", { client })).rejects.toThrow("未解決のコメントが 1 件ある");
+  await expect(guard("deck", "r1", "revision", "原稿", { client })).rejects.toThrow("unresolved comments: 1");
   expect(calls).toBe(2);
-  expect(await guard("deck", "r1", "revision", "原稿", { stop: false, client })).toEqual(["未解決のコメントが 1 件ある"]);
+  expect(await guard("deck", "r1", "revision", "原稿", { stop: false, client })).toEqual(["unresolved comments: 1"]);
   expect(await guard("deck", "r1", "revision", "原稿", { ignoredCommentIds: new Set(["open"]), client })).toBeNull();
   failSecond = true;
   // request が取り直しても、取れないページを読み飛ばさない。

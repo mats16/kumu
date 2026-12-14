@@ -22,7 +22,7 @@ type Lane = [number, number, GanttBar | GanttMark];
 export function ganttLayout(sp: ElementLayout, e: ElementOf<"gantt">, w: number, loc: string): [number[], number, string[][], number, number[], [number, Lane[]][]] {
   const n = e.periods.length, note = e.rows.some((r) => has(r, "note"));
   const cw = note ? Math.min(G_COL, (w - G_HEAD - G_NOTE) / n) : (w - G_HEAD) / n;
-  if (cw < G_COL_MIN) throw new KumuError(`${loc}（gantt）: 列が多くて 1 列が ${fixed(cw)} in になる（${G_COL_MIN} in 以上。期間を分けるか、週を月にまとめる）`);
+  if (cw < G_COL_MIN) throw new KumuError(`${loc} (gantt): too many columns leave only ${fixed(cw)} in per column (minimum ${G_COL_MIN} in). Split the period or group weeks into months.`);
   const widths = [G_HEAD, ...Array(n).fill(cw), ...(note ? [w - G_HEAD - n * cw] : [])];
   const rows: string[][] = [["", ...e.periods, ...(note ? [""] : [])], ...e.rows.map((r) => [r.name, ...Array(n).fill(""), ...(note ? [r.note ?? ""] : [])])];
   const hs: number[] = [], lanes: [number, Lane[]][] = [];
@@ -74,7 +74,7 @@ export function placeGantt(sp: ElementLayout, e: ElementOf<"gantt">, x: number, 
       if ("at" in b) { // 節目
         const l = `${loc}.rows[${i}].marks[${j}]`, [a, , tw, left] = ganttMark(b, cw, n, sp.metrics);
         const mx = x0 + (b.at - 1) * cw;
-        if (left && a < 1 - 1e-9) sp.warn(`${l}.text: 節目の言葉「${b.text}」が表の月の列に収まらない見込み。短くする`);
+        if (left && a < 1 - 1e-9) sp.warn(`${l}.text: milestone label "${b.text}" may exceed the month column. Shorten it.`);
         sp.emit("box", l, b, { x: mx - G_MARK / 2, y: ly + (G_BAR - G_MARK) / 2, w: G_MARK, h: G_MARK, fill: specColor("ACCENT"), kind: "DIAMOND" });
         sp.emit("text", `${l}.text`, null, { x: left ? mx - G_MARK / 2 - G_MARK_GAP - tw : mx + G_MARK / 2 + G_MARK_GAP, y: ly, w: tw, h: G_BAR,
           parts: b.text, size: 11, color: specColor("TEXT"), align: left ? "END" : "START", valign: "MIDDLE", spacing: 100, edge: true }, getOrigin(b) && childOrigin(getOrigin(b)!, "text"));
@@ -86,7 +86,7 @@ export function placeGantt(sp: ElementLayout, e: ElementOf<"gantt">, x: number, 
       const parts = specMd(b.text ?? "", specColor(emph), l);
       const bw = (b.to - b.from + 1) * cw - 2 * G_INSET;
       if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true, sp.metrics))) > 2)
-        sp.warn(`${l}.text: バーの文字が 3 行以上に折り返す見込み「${specPlain(parts)}」。短くするか、\\n で 2 行に分ける（1 行 5 字ほど）`);
+        sp.warn(`${l}.text: bar label "${specPlain(parts)}" may wrap to three or more lines. Shorten it or use \\n to split it into two lines of about five characters each.`);
       sp.emit("text", l, b, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
         parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[e.shape!] } : {}) });
     }

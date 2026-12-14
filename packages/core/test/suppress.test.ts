@@ -26,16 +26,16 @@ describe("validateSuppressions", () => {
 
   test("理由の欠落・空白のみ・空 match は KumuError で止める", () => {
     expect(() => validateSuppressions([{ rule: "structure/no-divider" }], RULES, "p.json.suppress")).toThrow(KumuError);
-    expect(() => validateSuppressions([{ rule: "structure/no-divider", reason: "   " }], RULES, "p.json.suppress")).toThrow("抑制する理由");
-    expect(() => validateSuppressions([{ rule: "structure/no-divider", reason: "理由", match: "  " }], RULES, "p.json.suppress")).toThrow("対象の絞り込み文字列");
+    expect(() => validateSuppressions([{ rule: "structure/no-divider", reason: "   " }], RULES, "p.json.suppress")).toThrow("reason for suppression");
+    expect(() => validateSuppressions([{ rule: "structure/no-divider", reason: "理由", match: "  " }], RULES, "p.json.suppress")).toThrow("substring to match");
   });
 
   test("未知の規則・カテゴリ誤り/省略・error 規則・unused-suppress は止める", () => {
-    expect(() => validateSuppressions([{ rule: "structure/no-dividers", reason: "理由" }], RULES, "deck.suppress")).toThrow("structure/no-divider のことなら");
-    expect(() => validateSuppressions([{ rule: "no-divider", reason: "理由" }], RULES, "deck.suppress")).toThrow("structure/no-divider のことなら");
-    expect(() => validateSuppressions([{ rule: "json/no-divider", reason: "理由" }], RULES, "deck.suppress")).toThrow("structure/no-divider のことなら");
-    expect(() => validateSuppressions([{ rule: "text/emoji", reason: "絵文字を使いたい" }], RULES, "deck.suppress")).toThrow("error の規則なので抑制できない");
-    expect(() => validateSuppressions([{ rule: "build/unused-suppress", reason: "黙らせたい" }], RULES, "deck.suppress")).toThrow("抑制できない");
+    expect(() => validateSuppressions([{ rule: "structure/no-dividers", reason: "理由" }], RULES, "deck.suppress")).toThrow("did you mean structure/no-divider?");
+    expect(() => validateSuppressions([{ rule: "no-divider", reason: "理由" }], RULES, "deck.suppress")).toThrow("did you mean structure/no-divider?");
+    expect(() => validateSuppressions([{ rule: "json/no-divider", reason: "理由" }], RULES, "deck.suppress")).toThrow("did you mean structure/no-divider?");
+    expect(() => validateSuppressions([{ rule: "text/emoji", reason: "絵文字を使いたい" }], RULES, "deck.suppress")).toThrow("Cannot suppress error rule");
+    expect(() => validateSuppressions([{ rule: "build/unused-suppress", reason: "黙らせたい" }], RULES, "deck.suppress")).toThrow("Cannot suppress");
   });
 });
 

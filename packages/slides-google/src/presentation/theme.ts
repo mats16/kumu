@@ -56,7 +56,7 @@ export function refont(o: any, font: string): any {
 export function resolveRequests(deck: { reqs: Dict[] }, p: Dict): Dict[] {
   const ls = p.layouts.filter(isBlank);
   const layout = ls.find((l: Dict) => l.layoutProperties.displayName === BLANK)?.objectId ?? (p.layouts.length === 1 && ls.length ? ls[0].objectId : null);
-  if (!layout) throw new KumuError(`レイアウト「${BLANK}」がない。kumu new で作ったデッキではない（kumu new で作り直す）`);
+  if (!layout) throw new KumuError(`Layout "${BLANK}" is missing. Recreate this deck with kumu new`);
   return JSON.parse(JSON.stringify(refont(deck.reqs, deckFont(p))).replaceAll('"@LAYOUT"', JSON.stringify(layout)));
 }
 

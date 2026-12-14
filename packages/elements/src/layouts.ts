@@ -58,19 +58,19 @@ const sourceAt = (origin: SourceOrigin | undefined, ...keys: (string | number)[]
 
 /** テーマの JSON の 1 つのかたまり（{x, y, w[, h]}）を確かめる。 */
 function rect(v: unknown, where: string, keys: string[], need: string[], origin?: SourceOrigin): Record<string, number> {
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw new KumuError(`${where}: {${keys.join(", ")}} で書く（in）`, origin);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new KumuError(`${where}: expected {${keys.join(", ")}} in inches`, origin);
   const o = v as Record<string, unknown>;
   const bad = Object.keys(o).filter((k) => !keys.includes(k));
-  if (bad.length) throw new KumuError(`${where}: 知らないキー ${bad.join(", ")}（書けるもの: ${keys.join("・")}）`, sourceAt(origin, bad[0]!));
+  if (bad.length) throw new KumuError(`${where}: unknown key ${bad.join(", ")}. Allowed keys: ${keys.join(", ")}`, sourceAt(origin, bad[0]!));
   const lack = need.filter((k) => !(k in o));
-  if (lack.length) throw new KumuError(`${where}: ${lack.join(", ")} がない`, origin);
+  if (lack.length) throw new KumuError(`${where}: missing ${lack.join(", ")}`, origin);
   for (const [k, x] of Object.entries(o)) {
-    if (!num(x) || x < 0 || ((k === "w" || k === "h") && x <= 0)) throw new KumuError(`${where}.${k}: ${JSON.stringify(x)} は書けない（${k === "w" || k === "h" ? "0 より大きい数" : "0 以上の数"}。in）`, sourceAt(origin, k));
+    if (!num(x) || x < 0 || ((k === "w" || k === "h") && x <= 0)) throw new KumuError(`${where}.${k}: invalid value ${JSON.stringify(x)}. Expected ${k === "w" || k === "h" ? "a positive number" : "a nonnegative number"} in inches.`, sourceAt(origin, k));
   }
   const r = o as Record<string, number>;
   const x0 = r.x ?? 0, y0 = r.y ?? 0;
   if (x0 + (r.w ?? 0) > PAGE_W + 0.01 || y0 + (r.h ?? 0) > PAGE_H + 0.01 || x0 > PAGE_W || y0 > PAGE_H)
-    throw new KumuError(`${where}: ページ（${PAGE_W} × ${PAGE_H} in）の外にはみ出す`, origin);
+    throw new KumuError(`${where}: extends beyond the page (${PAGE_W} × ${PAGE_H} in)`, origin);
   return r;
 }
 
@@ -81,8 +81,8 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string, orig
   for (const k of Object.keys(raw)) {
     if (k === "extends") continue;
     if (k === "areas") continue;
-    if (!ALL_BLOCKS.includes(k)) throw new KumuError(`${where}: 知らないキー ${k}（書けるもの: extends・${BLOCKS[fam].join("・")}・areas）`, sourceAt(origin, k));
-    if (!BLOCKS[fam].includes(k)) throw new KumuError(`${where}.${k}: ${publicName(fam)} の版面には書けない（${publicName(fam)} 系の版面のかたまりは ${BLOCKS[fam].join("・")}）`, sourceAt(origin, k));
+    if (!ALL_BLOCKS.includes(k)) throw new KumuError(`${where}: unknown key ${k}. Allowed keys: extends, ${BLOCKS[fam].join(", ")}, areas`, sourceAt(origin, k));
+    if (!BLOCKS[fam].includes(k)) throw new KumuError(`${where}.${k}: invalid block for a ${publicName(fam)} layout. Supported ${publicName(fam)} blocks: ${BLOCKS[fam].join(", ")}`, sourceAt(origin, k));
   }
   if (raw.title !== undefined) out.title = { ...base.title, ...rect(raw.title, `${where}.title`, ["x", "y", "w"], [], sourceAt(origin, "title")) };
   for (const k of ["citation", "company", "speaker"] as const)
@@ -92,18 +92,18 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string, orig
     const b = base.body!;
     const y = r.y ?? b.y;
     out.body = { x: r.x ?? b.x, y, w: r.w ?? b.w, bottom: r.h !== undefined ? snap(y + r.h) : b.bottom };
-    if (out.body.bottom <= y) throw new KumuError(`${where}.body: 下端（${b.bottom} in）が上端 ${y} in より上にある。h を書く`, sourceAt(origin, "body"));
+    if (out.body.bottom <= y) throw new KumuError(`${where}.body: bottom (${b.bottom} in) must be below top (${y} in). Set h.`, sourceAt(origin, "body"));
   }
   if (raw.areas !== undefined) {
-    if (!raw.areas || typeof raw.areas !== "object" || Array.isArray(raw.areas)) throw new KumuError(`${where}.areas: {"名前": {x, y, w, h}, …} で書く`, sourceAt(origin, "areas"));
+    if (!raw.areas || typeof raw.areas !== "object" || Array.isArray(raw.areas)) throw new KumuError(`${where}.areas: expected {"name": {x, y, w, h}, …}`, sourceAt(origin, "areas"));
     for (const [n, a] of Object.entries(raw.areas)) {
-      if (!NAME.test(n)) throw new KumuError(`${where}.areas: 領域の名前「${n}」は英小文字・数字・- だけにする`, sourceAt(origin, "areas", n));
-      if (ALL_BLOCKS.includes(n)) throw new KumuError(`${where}.areas.${n}: かたまりの名前（${ALL_BLOCKS.join("・")}）と同じ名前は付けられない`, sourceAt(origin, "areas", n));
+      if (!NAME.test(n)) throw new KumuError(`${where}.areas: invalid area name "${n}". Use lowercase letters, digits and hyphens.`, sourceAt(origin, "areas", n));
+      if (ALL_BLOCKS.includes(n)) throw new KumuError(`${where}.areas.${n}: area names cannot match block names (${ALL_BLOCKS.join(", ")})`, sourceAt(origin, "areas", n));
       const plain = !!a && typeof a === "object" && !Array.isArray(a);
       const { content, ...box } = plain ? (a as Record<string, unknown>) : {};
       out.areas[n] = rect(plain ? box : a, `${where}.areas.${n}`, ["x", "y", "w", "h"], ["x", "y", "w", "h"], sourceAt(origin, "areas", n)) as unknown as Area;
       if (content === undefined) continue;
-      if (!Array.isArray(content)) throw new KumuError(`${where}.areas.${n}.content: 部品の並び（[{"type": "image", …}]）で書く`, sourceAt(origin, "areas", n, "content"));
+      if (!Array.isArray(content)) throw new KumuError(`${where}.areas.${n}.content: expected an array of elements such as [{"type": "image", …}]`, sourceAt(origin, "areas", n, "content"));
       out.areas[n].content = content; // 部品は、組むときにページの部品と同じく確かめる
     }
   }
@@ -115,28 +115,28 @@ function overlay(base: PageLayout, raw: Record<string, any>, where: string, orig
 }
 
 /** テーマの pageLayouts と footer を、組み込みと合わせた値にする。読めなければ止める（where はエラーの場所）。 */
-export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown; badgeSlot?: unknown }, where = "テーマ", origin?: SourceOrigin): LayoutDefs {
+export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown; badgeSlot?: unknown }, where = "theme", origin?: SourceOrigin): LayoutDefs {
   const raw = t.pageLayouts ?? {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new KumuError(`${where}.pageLayouts: {"名前": {…}, …} で書く`, sourceAt(origin, "pageLayouts"));
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new KumuError(`${where}.pageLayouts: expected {"name": {…}, …}`, sourceAt(origin, "pageLayouts"));
   const ls: Record<string, PageLayout> = { ...BUILTIN };
   const entries = Object.entries(raw as Record<string, any>);
   for (const [n, v] of entries) {
     const at = `${where}.pageLayouts.${publicName(n)}`;
     const source = sourceAt(origin, "pageLayouts", publicName(n));
-    if (!NAME.test(n)) throw new KumuError(`${where}.pageLayouts: 版面の名前「${n}」は英小文字・数字・- だけにする`, source);
-    if (!v || typeof v !== "object" || Array.isArray(v)) throw new KumuError(`${at}: {…} で書く`, source);
+    if (!NAME.test(n)) throw new KumuError(`${where}.pageLayouts: invalid layout name "${n}". Use lowercase letters, digits and hyphens.`, source);
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw new KumuError(`${at}: expected an object`, source);
     if (n in BUILTIN) {
-      if ("extends" in v && v.extends !== BUILTIN[n]!.extends) throw new KumuError(`${at}.extends: 組み込みの版面 ${publicName(n)} は ${publicName(BUILTIN[n]!.extends)} 系。extends は書かない`, sourceAt(source, "extends"));
-    } else if (!("extends" in v)) throw new KumuError(`${at}: extends がない（元にする版面 ${FAMILIES.map(publicName).join("・")} を書く）`, source);
-    else if (!(FAMILIES as readonly unknown[]).includes(v.extends)) throw new KumuError(`${at}.extends: ${JSON.stringify(v.extends)} は元にできない（${FAMILIES.map(publicName).join("・")} のどれか）`, sourceAt(source, "extends"));
+      if ("extends" in v && v.extends !== BUILTIN[n]!.extends) throw new KumuError(`${at}.extends: built-in layout ${publicName(n)} already belongs to ${publicName(BUILTIN[n]!.extends)}. Omit extends.`, sourceAt(source, "extends"));
+    } else if (!("extends" in v)) throw new KumuError(`${at}: missing extends. Choose a base layout from ${FAMILIES.map(publicName).join(", ")}.`, source);
+    else if (!(FAMILIES as readonly unknown[]).includes(v.extends)) throw new KumuError(`${at}.extends: invalid base ${JSON.stringify(v.extends)}. Choose one of ${FAMILIES.map(publicName).join(", ")}.`, sourceAt(source, "extends"));
   }
   // 組み込みの名前の上書きを先に（extends の元は、テーマで上書きした page・cover・section）
   for (const [n, v] of entries) if (n in BUILTIN) ls[n] = overlay(BUILTIN[n]!, v, `${where}.pageLayouts.${publicName(n)}`, sourceAt(origin, "pageLayouts", publicName(n)));
   for (const [n, v] of entries) if (!(n in BUILTIN)) ls[n] = overlay(ls[v.extends]!, v, `${where}.pageLayouts.${publicName(n)}`, sourceAt(origin, "pageLayouts", publicName(n)));
   const f = t.footer ?? {};
-  if (!f || typeof f !== "object" || Array.isArray(f)) throw new KumuError(`${where}.footer: {"copyright": {x, y, w}, "pageNumber": {x, y, w}} で書く`, sourceAt(origin, "footer"));
+  if (!f || typeof f !== "object" || Array.isArray(f)) throw new KumuError(`${where}.footer: expected {"copyright": {x, y, w}, "pageNumber": {x, y, w}}`, sourceAt(origin, "footer"));
   const bad = Object.keys(f).filter((k) => k !== "copyright" && k !== "pageNumber");
-  if (bad.length) throw new KumuError(`${where}.footer: 知らないキー ${bad.join(", ")}（書けるもの: copyright・pageNumber）`, sourceAt(origin, "footer", bad[0]!));
+  if (bad.length) throw new KumuError(`${where}.footer: unknown key ${bad.join(", ")}. Allowed keys: copyright, pageNumber`, sourceAt(origin, "footer", bad[0]!));
   const fo = f as Record<string, unknown>;
   const footer: Footer = {
     copyright: { ...FOOTER.copyright, ...(fo.copyright !== undefined ? rect(fo.copyright, `${where}.footer.copyright`, ["x", "y", "w"], [], sourceAt(origin, "footer", "copyright")) : {}) },
@@ -153,8 +153,8 @@ export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown; badgeSl
 /** 表紙・扉のパターンが選んだ版面の名前を確かめる。 */
 export function checkPattern(defs: LayoutDefs, kind: "cover" | "section", name: string, where: string, origin?: SourceOrigin): void {
   const l = defs.pageLayouts[name];
-  if (!l) throw new KumuError(`${where}.pageLayout: 版面「${publicName(name)}」がない（${publicName(kind)} 系の版面: ${names(defs, kind).map(publicName).join("・")}）`, origin);
-  if (l.extends !== kind) throw new KumuError(`${where}.pageLayout: 版面「${publicName(name)}」は ${publicName(l.extends)} 系。${kind === "cover" ? "表紙" : "扉"}のパターンには ${publicName(kind)} 系（${names(defs, kind).map(publicName).join("・")}）を選ぶ`, origin);
+  if (!l) throw new KumuError(`${where}.pageLayout: unknown layout "${publicName(name)}". Available ${publicName(kind)} layouts: ${names(defs, kind).map(publicName).join(", ")}`, origin);
+  if (l.extends !== kind) throw new KumuError(`${where}.pageLayout: layout "${publicName(name)}" belongs to ${publicName(l.extends)}. Choose a ${publicName(kind)} layout (${names(defs, kind).map(publicName).join(", ")}).`, origin);
 }
 
 export const names = (defs: LayoutDefs, fam: Family): string[] => Object.keys(defs.pageLayouts).filter((n) => defs.pageLayouts[n]!.extends === fam);

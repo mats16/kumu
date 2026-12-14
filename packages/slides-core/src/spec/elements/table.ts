@@ -23,7 +23,7 @@ export function tableCells(sp: ElementLayout, e: ElementOf<"table">, w: number, 
     out.push([]);
     row.forEach((_src, j) => {
       const [r, c, cell0] = grid.next().value!, d = cell0 as TableCell;
-      const l = `${loc}（table）.rows[${i}][${j}]`;
+      const l = `${loc} (table).rows[${i}][${j}]`;
       const fill = d.backgroundColor || ([...(e.backgroundColors ?? [])].reverse().find(([fr, fc]) => (fr === "all" || fr === r + 1) && (fc === "all" || fc === c + 1))?.[2] ?? null);
       let on: string | null, emph: string;
       if (fill && onGround(fill)[0] !== "TEXT") [on, emph] = onGround(fill);

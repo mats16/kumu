@@ -59,25 +59,25 @@ const VALUES = new Set(["--copyright", "--company", "--theme-file", "--default-t
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function parseDocArgs(argv: string[]): Args {
   const a = parseArgs(argv, BOOLS, (x) => {
-    if (argv[0] === "live" && x === "--feedback") throw new KumuError("--feedback はスライドと Canvas 用。文書は kumu live <doc.json> で開き、チャットで編集する");
+    if (argv[0] === "live" && x === "--feedback") throw new KumuError("--feedback supports slides and canvas. Use kumu live <doc.json> to edit a document in chat.");
     // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
-    if (["--composer", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} はスライド用のオプション（文書では使えない）`);
+    if (["--composer", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} applies only to slides. Remove it for documents.`);
     if (!VALUES.has(x)) {
       const near = nearKey(x, [...VALUES, ...BOOLS]);
-      throw new KumuError(`知らないオプション: ${x}${near ? `（${near} のことなら、そう書く）` : ""}（文書で使えるもの: ${[...VALUES, ...BOOLS].join("・")}）`);
+      throw new KumuError(`Unknown option: ${x}${near ? ` (did you mean ${near}?)` : ""}. Document options: ${[...VALUES, ...BOOLS].join(", ")}`);
     }
   });
   const cmd = a.pos[0] ?? "";
   if (cmd && !Object.hasOwn(DOCS_COMMANDS, cmd)) {
-    if (cmd === "build") throw new KumuError("kumu-docs build は kumu-docs apply に変わった。引数はそのままで、コマンド名だけを apply に変える");
+    if (cmd === "build") throw new KumuError("Replace kumu-docs build with kumu-docs apply and keep the same arguments.");
     const near = cmd === "serve" ? "live" : nearKey(cmd, Object.keys(DOCS_COMMANDS));
-    throw new KumuError(`知らないコマンド: ${cmd}${near ? `（${near} のことなら、そう書く）` : ""}`);
+    throw new KumuError(`Unknown command: ${cmd}${near ? ` (did you mean ${near}?)` : ""}`);
   }
   for (const key of [...a.flags.keys(), ...a.bools]) {
     if (key === "--version") continue;
     if (!DOCS_COMMANDS[cmd]?.includes(key)) {
       const owners = Object.keys(DOCS_COMMANDS).filter((c) => DOCS_COMMANDS[c]!.includes(key));
-      throw new KumuError(`${key} は ${owners.join("・")} のオプション（${cmd} では使えない）`);
+      throw new KumuError(`${key} applies to ${owners.join(", ")}. ${cmd} does not accept it.`);
     }
   }
   applySettings(a, resolveSettings(a, DOCS_COMMANDS[cmd] ?? []));

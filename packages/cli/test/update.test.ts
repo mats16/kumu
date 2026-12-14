@@ -72,8 +72,8 @@ test("venv の外の pip は、標準・カスタムの配置で RECORD の所�
       expect(install).not.toHaveProperty("command");
       const hint = (install as { hint: string }).hint;
       expect(hint).toContain("RECORD");
-      expect(hint).toContain("pip の更新・削除の対象がこの配布物だけ");
-      expect(hint).toContain("更新コマンドは示せない");
+      expect(hint).toContain("pip will modify this distribution alone");
+      expect(hint).toContain("Verify which Python owns this RECORD");
       expect(hint).not.toContain("pip install");
       expect(readFileSync(exe, "utf8")).toBe("old");
     }
@@ -142,7 +142,7 @@ print(json.dumps(locations))
       expect(install).not.toHaveProperty("command");
       const hint = (install as { hint: string }).hint;
       expect(hint).toContain(record);
-      expect(hint).toContain("--prefix の指定だけでは別の場所にある kumu が削除される");
+      expect(hint).toContain("Even with --prefix, pip may uninstall another copy");
       expect(hint).not.toContain("pip install");
       expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
       expect(readdirSync(site).filter((name) => /^kumu-.*\.dist-info$/.test(name))).toEqual([info]);
@@ -176,7 +176,7 @@ test("実バイナリは uv・pipx のホームが違うと更新せず、一致
       });
       const refused = run(other);
       expect(refused.exitCode).toBe(2);
-      expect(refused.stderr.toString()).toContain("一致しない");
+      expect(refused.stderr.toString()).toContain("differs from");
       expect(existsSync(log)).toBe(false);
       expect(run(home).exitCode).toBe(0);
       expect(readFileSync(log, "utf8")).toBe(via === "uv" ? "tool upgrade kumu\n" : "upgrade kumu\n");
@@ -207,16 +207,16 @@ test("単体バイナリは、新しい版を SHA256SUMS で確かめて置き�
   const exe = join(dir, "kumu"), next = "#!/bin/sh\necho 0.5.0\n";
   try {
     writeFileSync(exe, "old", { mode: 0o755 });
-    await expect(updateBinary(exe, "0.4.2", "linux-x64", release("v0.5.0", next, "0".repeat(64)))).rejects.toThrow("SHA-256 が SHA256SUMS と合わない");
+    await expect(updateBinary(exe, "0.4.2", "linux-x64", release("v0.5.0", next, "0".repeat(64)))).rejects.toThrow("SHA-256 mismatch");
     expect(readFileSync(exe, "utf8")).toBe("old");
     for (const broken of ["#!/bin/sh\nexit 1\n", "#!/bin/sh\necho 0.5.0\nexit 1\n", "#!/bin/sh\necho 0.4.2\n"]) {
-      await expect(updateBinary(exe, "0.4.2", "linux-x64", release("v0.5.0", broken))).rejects.toThrow("起動しない");
+      await expect(updateBinary(exe, "0.4.2", "linux-x64", release("v0.5.0", broken))).rejects.toThrow("failed to start");
       expect(readFileSync(exe, "utf8")).toBe("old");
     }
     expect(await updateBinary(exe, "0.5.0", "linux-x64", release("v0.5.0", next))).toMatchObject({ updated: false });
     expect(await updateBinary(exe, "0.4.2", "linux-x64", release("v0.5.0", next))).toEqual({ via: "binary", path: exe, from: "0.4.2", to: "0.5.0", updated: true });
     expect(readFileSync(exe, "utf8")).toBe(next);
     expect(statSync(exe).mode & 0o111).toBeTruthy();
-    await expect(updateBinary(exe, "0.4.2", "darwin-x64", release("v0.5.0", next))).rejects.toThrow("darwin-x64 向けのバイナリはない");
+    await expect(updateBinary(exe, "0.4.2", "darwin-x64", release("v0.5.0", next))).rejects.toThrow("No binary for darwin-x64");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

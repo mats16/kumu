@@ -81,7 +81,7 @@ test("枠線のないカードと画像の札だけを警告し、描画を続�
     for (const badge of [undefined, "札", { text: "札", backgroundColor: "ACCENT" }]) {
       const result = await compileDeck({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ ...element, ...(badge ? { badge } : {}) }] }, opts);
       expect(result.scene).not.toBeNull();
-      const diagnostics = result.diagnostics.filter((d) => d.message.includes("枠線のない部品"));
+      const diagnostics = result.diagnostics.filter((d) => d.message.includes("this element has none"));
       expect(diagnostics).toHaveLength(warns && badge ? 1 : 0);
       if (diagnostics.length) expect(diagnostics[0]).toMatchObject({ severity: "warn", path: "/body/0/badge" });
     }
@@ -131,7 +131,7 @@ test("既定輪郭の探りはコンパイルごとに一度、章なし・警�
     expect(badges(p).every((b) => b.kind === undefined && b.radius === undefined)).toBe(true);
   }
   const bad = defineComposer({ name: "broken", components: { card: { expand: () => { throw new Error("boom"); } } } });
-  expect(() => composerCardShape(resolveComposer(bad), DEFAULT_THEME_CONTEXT)).toThrow("composer「broken」");
+  expect(() => composerCardShape(resolveComposer(bad), DEFAULT_THEME_CONTEXT)).toThrow('Composer "broken"');
 });
 
 test("Composer は札の地色を補完・上書きできる", () => {
@@ -145,10 +145,10 @@ test("空白・改行・記法・未知キー・対象外を元の JSON の場�
     expect(p.scene).toBeNull();
     expect(p.diagnostics[0]!.path).toStartWith("/body/0/badge");
   }
-  expect(() => page([{ type: "text", text: "a", badge: "a" }])).toThrow("知らないキー badge");
-  expect(() => page([{ type: "card", badges: [{ text: "a" }] }])).toThrow("部品の札は badge");
-  expect(() => page([], { badge: "a" })).toThrow("ページの札は badges");
-  expect(() => page([{ type: "card", w: 0.4, badge: "長い札の文字" }])).toThrow("札の文字を短くするか、部品の幅を広げる");
+  expect(() => page([{ type: "text", text: "a", badge: "a" }])).toThrow("Unknown key badge");
+  expect(() => page([{ type: "card", badges: [{ text: "a" }] }])).toThrow("use badge for a single element badge");
+  expect(() => page([], { badge: "a" })).toThrow("use badges on the page");
+  expect(() => page([{ type: "card", w: 0.4, badge: "長い札の文字" }])).toThrow("Shorten the badge or widen the element");
 });
 
 test("札の中心は枠線上にあり、上辺が塞がると下辺へ回り、両辺が塞がると警告する", () => {

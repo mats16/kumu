@@ -21,23 +21,23 @@ import { arrowLabel, connectArrows, uEnds } from "./arrow.ts";
 export function checkFlow(e: ElementOf<"flow">, loc: string): void {
   const ids = new Map<string, number>();
   (e.nodes as Obj[]).forEach((n, i) => {
-    const l = `${loc}（flow）.nodes[${i}]`;
+    const l = `${loc} (flow).nodes[${i}]`;
     specCheck(n, FLOW_NODE, l);
-    if (ids.has(n.id)) throw new KumuError(`${l}.id: 「${n.id}」は nodes[${ids.get(n.id)}] と同じ（ノードの id は 1 つずつ違う名前にする）`, getOrigin(n));
+    if (ids.has(n.id)) throw new KumuError(`${l}.id: "${n.id}" duplicates nodes[${ids.get(n.id)}]. Give each node a unique id.`, getOrigin(n));
     ids.set(n.id, i);
   });
-  const names = [...ids.keys()].join("・");
+  const names = [...ids.keys()].join(", ");
   (e.edges as Obj[]).forEach((g, i) => {
-    const l = `${loc}（flow）.edges[${i}]`;
+    const l = `${loc} (flow).edges[${i}]`;
     specCheck(g, FLOW_EDGE, l);
     const [a, b] = (["from", "to"] as const).map((k) => {
       const v: string = g[k], at = v.lastIndexOf(".");
       const [id, side] = ids.has(v) || at < 0 ? [v, null] : [v.slice(0, at), v.slice(at + 1)];
-      if (!ids.has(id)) throw new KumuError(`${l}.${k}: 「${v}」は nodes の id にない（nodes の id: ${names}。flow の外の部品とつなぐなら、flow の外に arrow を書く）`, getOrigin(g));
-      if (side !== null && !has(SITE, side)) throw new KumuError(`${l}.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`, getOrigin(g));
+      if (!ids.has(id)) throw new KumuError(`${l}.${k}: unknown node id "${v}". Available IDs: ${names}. To connect external elements, place an arrow outside the flow.`, getOrigin(g));
+      if (side !== null && !has(SITE, side)) throw new KumuError(`${l}.${k}: invalid side "${side}" on "${v}". Choose top, bottom, left or right.`, getOrigin(g));
       return id;
     });
-    if (a === b) throw new KumuError(`${l}: from と to が同じノード「${a}」（自分へ戻る矢印は引けない）`, getOrigin(g));
+    if (a === b) throw new KumuError(`${l}: from and to both point to "${a}". Self-loops are unsupported.`, getOrigin(g));
   });
 }
 
@@ -93,8 +93,8 @@ export function flowLayout(sp: ElementLayout, e: ElementOf<"flow">, w: number, l
     if (!center && shape !== "ellipse") t.padding = pad;
     const need = specTextW(parts, size, t.mono ?? false, t.bold ?? true, sp.metrics) + 2 * pad;
     if (need > cw + 0.01)
-      throw new KumuError(`${loc}（flow）.nodes[${i}]: 「${specPlain(parts)}」の 1 行が、1 段の幅 ${fixed(cw)} in に収まらない（段が ${nr} つあり、この行には ${fixed(need)} in 要る）。`
-        + "文を短くするか、<br> で行を分けるか、flow を 2 つに分ける");
+      throw new KumuError(`${loc} (flow).nodes[${i}]: a line in "${specPlain(parts)}" exceeds the stage width of ${fixed(cw)} in (${nr} stages, line needs ${fixed(need)} in). `
+        + "Shorten the text, insert <br> or split the flow in two.");
   }));
   const rh = cols.map((c) => Math.max(...c.map((i) => sp.measure(tags[i]!, cw, `${loc}.nodes[${i}]`))));
   const ch = cols.map((c, r) => c.length * rh[r]! + GAP * (c.length - 1));
@@ -183,7 +183,7 @@ export function flowLayout(sp: ElementLayout, e: ElementOf<"flow">, w: number, l
   const right = Math.max(...rects.map(([rx, , rw]) => rx + rw), ...points.map(([px]) => px));
   const top = Math.min(0, ...rects.map(([, ry]) => ry), ...points.map(([, py]) => py));
   const bottom = Math.max(...rects.map(([, ry, , rh]) => ry + rh), ...points.map(([, py]) => py));
-  if (right - left > w + 0.01) throw new KumuError(`${loc}（flow）: 矢印と札を含む幅 ${fixed(right - left)} in が ${fixed(w)} in に収まらない。札を短くするか、辺を変えるか、flow を 2 つに分ける`);
+  if (right - left > w + 0.01) throw new KumuError(`${loc} (flow): arrows and labels raise the width to ${fixed(right - left)} in, exceeding ${fixed(w)} in. Shorten labels, change sides or split the flow in two.`);
   out.forEach((n) => { n[1] -= left; n[2] -= top; });
   arrows.forEach((a) => { if (a._path) a._path = a._path.map(([px, py]): Pt => [px - left, py - top]); });
   return { h: bottom - top, nodes: out, edges: arrows };

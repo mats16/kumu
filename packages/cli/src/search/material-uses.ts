@@ -40,7 +40,7 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
       // 一覧は入れ子の枚数を再利用できる。利用箇所は同じページでも出現ごとに番号が違う。
       const cached = pageCounts.get(path);
       if (!record && cached !== undefined) { page += cached; return; }
-      if (++visited > 100000) throw new KumuError(`${file} の参照が多すぎる。デッキの入れ子を確認してください`);
+      if (++visited > 100000) throw new KumuError(`Too many references in ${file}. Check nested decks.`);
       const source = files.get(path);
       if (!source && !external.has(path)) external.set(path, referencedSlideLinks(path));
       const links = source?.kind === "slides" ? source : external.get(path);

@@ -17,7 +17,7 @@ export function syncFiles(index: Index, target: Target, dictionary: string | nul
     let meta: Metadata;
     if (old && !rebuild && old.stamp === stamp) {
       meta = JSON.parse(old.meta);
-      if (target.type === "ledger" && meta.type !== "ledger") throw new KumuError(`${path} は台帳ではない。refs/v1 のファイルを渡す`);
+      if (target.type === "ledger" && meta.type !== "ledger") throw new KumuError(`${path} is not a ledger. Pass a refs/v1 file`);
       counts.unchanged++;
     } else {
       const source = readSource(path, target.type, errors);
@@ -37,7 +37,7 @@ export function syncFiles(index: Index, target: Target, dictionary: string | nul
     files.set(path, meta);
     if (meta.type === "document") for (const name of meta.body) {
       if (!markdown.has(referencePath(path, name)))
-        errors.push({ file: path, kind: "docs", message: `body の ${name} が探索範囲にないか読めない。原稿と本文を含む --root-dir を指定する` });
+        errors.push({ file: path, kind: "docs", message: `Body file ${name} is unreadable or outside the search root. Set --root-dir to include both the manifest and body.` });
     }
   }
   function remove(path: string) {

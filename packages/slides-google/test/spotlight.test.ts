@@ -71,13 +71,13 @@ test("mergeHoles: 間が 0.3 in より狭い穴は、囲む 1 つの穴にする
 });
 
 test("ない id・デッキの base・spotlight の base は、直し方を付けて止める", async () => {
-  await expect(deck({ base: "base.json", focus: ["c"] })).rejects.toThrow("spot.json（spotlight）.focus[0]: id「c」の部品が base.json にない（あるもの: a・b）");
+  await expect(deck({ base: "base.json", focus: ["c"] })).rejects.toThrow("spot.json (spotlight).focus[0]: no element with id \"c\" in base.json. Available IDs: a, b");
   w("two.json", { kind: "deck", name: "2", pages: ["base.json"] });
-  await expect(deck({ base: "two.json", focus: ["a"] })).rejects.toThrow("two.json はデッキのファイル（1 ページのファイルを書く）");
-  await expect(deck({ base: "deck.json", focus: ["a"] })).rejects.toThrow("deck.json をたどると、このページに戻る");
-  await expect(deck({ base: "spot.json", focus: ["a"] })).rejects.toThrow("spot.json をたどると、このページに戻る");
+  await expect(deck({ base: "two.json", focus: ["a"] })).rejects.toThrow("two.json is a deck. Specify a single page file.");
+  await expect(deck({ base: "deck.json", focus: ["a"] })).rejects.toThrow("deck.json leads back to this page");
+  await expect(deck({ base: "spot.json", focus: ["a"] })).rejects.toThrow("spot.json leads back to this page");
   w("spot2.json", { kind: "page", type: "spotlight", base: "base.json", focus: ["a"] });
-  await expect(deck({ base: "spot2.json", focus: ["a"] })).rejects.toThrow("spot2.json も spotlight のページ");
+  await expect(deck({ base: "spot2.json", focus: ["a"] })).rejects.toThrow("spot2.json is another spotlight page");
   await expect(deck({ base: "base.json", focus: [] })).rejects.toThrow("focus");
 });
 
@@ -149,7 +149,7 @@ test("下へずらすと穴から 2 in を越えるかページに入らなけ�
   expect(above.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
   const none = await textAt([tag, ...many], {});
   expect(none.y + INSET).toBeCloseTo(none.b.y + none.b.h + 0.3 + 0.5, 1);
-  expect(none.warnings.some((m) => m.includes("spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 2 in の内にない（spot.json（spotlight）.text）"))).toBe(true);
+  expect(none.warnings.some((m) => m.includes("No space within 2 in above or below the spotlight opening avoids the underlying text (spot.json (spotlight).text)"))).toBe(true);
 });
 
 test("説明の枠は、左右が半分の版面でも本文の幅に収める", async () => {
@@ -236,7 +236,7 @@ test("説明とその警告は、元のページではなく spotlight の text 
   expect(captionFile).toEndWith("virtual/spot.json");
   expect(rootOrigin(s.origin!).file).toEndWith("virtual/base.json");
   expect(renderScenePageToSvg(resolveTextLayout(c.scene!, new Faces([])), 0)).toContain(`data-kumu-path="/text" data-kumu-file="${captionFile}"`);
-  const warnings = c.diagnostics.filter((d) => d.message.includes("手で改行した行"));
+  const warnings = c.diagnostics.filter((d) => d.message.includes("Manually broken line may overflow"));
   expect(warnings.length).toBeGreaterThan(0);
   for (const d of warnings) {
     expect(d.page).toBe(1);
@@ -245,7 +245,7 @@ test("説明とその警告は、元のページではなく spotlight の text 
   }
   files["virtual/spot.json"] = json({ kind: "page", type: "spotlight", base: "base.json", focus: ["b"], text: "あ".repeat(13) });
   const wrapped = await compileDeck("virtual/deck.json", { copyright: "", files });
-  const short = wrapped.diagnostics.find((d) => d.message.includes("最終行が 2 字以下"));
+  const short = wrapped.diagnostics.find((d) => d.message.includes("Last wrapped line may contain only one or two characters"));
   expect(short).toBeDefined();
   expect([short!.page, short!.path]).toEqual([1, "/text"]);
   expect(short!.file).toEndWith("virtual/spot.json");
@@ -259,7 +259,7 @@ test("説明とその警告は、元のページではなく spotlight の text 
   expect(renderScenePageToSvg(resolveTextLayout(inline.scene!, new Faces([])), 0)).toContain('data-kumu-path="/text" data-kumu-file=""');
   const empty = await compileDeck({ type: "spotlight", base: "virtual/base.json", focus: ["b"], text: "- " }, { copyright: "", files });
   expect(empty.scene).toBeNull();
-  expect(empty.diagnostics[0]!.message).toContain("表示する文字がない");
+  expect(empty.diagnostics[0]!.message).toContain("no visible text");
   expect(empty.diagnostics[0]!.path).toBe("/text");
 });
 

@@ -438,9 +438,9 @@ test("Claude の保存後の lint はデッキの台帳とテーマを使い、�
     expect(response.status, result.error).toBe(200);
     const { page, standalone, invalid } = JSON.parse(result.reply);
     expect(page).toContain("ref/sourceless-fact");
-    expect(page).not.toContain("単体ページ");
-    expect(standalone).toContain("単体ページにはデッキの台帳がない");
-    expect(invalid).toContain("facts に ID「MISSING」がない");
+    expect(page).not.toContain("Standalone pages");
+    expect(standalone).toContain("Standalone pages have no deck ledger");
+    expect(invalid).toContain("Unknown ID \"MISSING\" in facts");
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

@@ -20,7 +20,7 @@ export function outline(e: { shape?: string }, w: number, h: number): Pick<BoxOp
 
 export function measureText(sp: ElementLayout, e: TextLike, w: number, loc: string, least: boolean): number {
   const kind: string = e.type, size = e.fontSize ?? 11;
-  const [s, bul] = kind === "text" ? specBullets(e.text!, `${loc}（text）`) : [e.text!, false];
+  const [s, bul] = kind === "text" ? specBullets(e.text!, `${loc} (text)`) : [e.text!, false];
   const boxed = kind === "tag" || truth(e.backgroundColor) || truth(e.borderColor);
   const center = (e.align ?? (kind === "tag" ? "center" : "left")) === "center";
   const inner = boxed && !center && e.shape !== "ellipse" ? Math.max((e.padding === undefined || e.padding === null ? size / 72 : e.padding) - INSET, 0) : 0;
@@ -35,7 +35,7 @@ export function placeText(sp: ElementLayout, e: TextLike, x: number, y: number, 
   const kind: string = e.type, fill = e.backgroundColor ?? null;
   const ground = fill || (kind === "text" ? sp.bg : null); // 文字の下の地
   const [on, emph] = onGround(ground).map((c) => specColor(c)) as [string, string];
-  const [s, bul] = kind === "text" ? specBullets(e.text!, `${loc}（text）`) : [e.text!, false];
+  const [s, bul] = kind === "text" ? specBullets(e.text!, `${loc} (text)`) : [e.text!, false];
   const parts = specMd(s, emph, loc);
   const round = e.shape === "pill" || e.shape === "round-rectangle" || (e.shape === undefined && (kind === "tag" || truth(fill)));
   if (round && specPlain(parts).trim() && (kind === "tag" || truth(fill) || truth(e.borderColor))) {
@@ -44,8 +44,8 @@ export function placeText(sp: ElementLayout, e: TextLike, x: number, y: number, 
     const inset = center ? INSET : boxTextPad(parts, e.fontSize ?? 11, e.padding ?? null);
     // 文字の長さによらず、通常の余白の内側の四隅が丸みに入る配置を知らせる。
     if (Math.hypot(Math.max(radius - inset, 0), Math.max(radius - INSET, 0)) > radius)
-      sp.warn(e.shape === "pill" ? `${loc}（${kind}）: ピルの丸みが文字領域にかかる見込み。h を減らすか shape を round-rectangle にして、文字が輪郭の内側に収まるか確認する`
-        : `${loc}（${kind}）: 角丸の丸み（テーマの cornerRadius ${fixed(radius)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
+      sp.warn(e.shape === "pill" ? `${loc} (${kind}): rounded pill ends may overlap the text. Reduce h or set shape to round-rectangle and check that the text fits inside the outline.`
+        : `${loc} (${kind}): rounded corners (theme cornerRadius ${fixed(radius)} in) may overlap text. Reduce cornerRadius and check that the text fits inside the outline.`);
   }
   const kw = { size: e.fontSize ?? 11, color: specColor(e.color ?? (kind === "tag" && !fill ? "HEADING" : on)), align: ALIGN[e.align ?? (kind === "tag" ? "center" : "left")],
     mono: e.mono ?? false, fill: specColor(fill || (kind === "tag" ? "PANEL" : null)),
@@ -58,7 +58,7 @@ export function placeText(sp: ElementLayout, e: TextLike, x: number, y: number, 
 
 export function placeBox(sp: ElementLayout, e: ElementOf<"box">, x: number, y: number, w: number, h: number, loc: string): void {
   const fill = e.backgroundColor ?? null;
-  if (h <= 0) throw new KumuError(`${loc}（box）: h がない（row・grid の中なら行の高さになる）`);
+  if (h <= 0) throw new KumuError(`${loc} (box): missing h. Inside a row or grid, the box uses the row height.`);
   return sp.emit("box", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? null), dash: e.dash ?? false, weight: e.borderWidth ?? null,
     ...outline(e, w, h) });
 }

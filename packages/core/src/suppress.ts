@@ -31,8 +31,8 @@ export type RuleInfo = {
   readonly suppressible?: boolean;
 };
 
-const ENTRY_NEED = { rule: s.nonEmptyString("規則の ID"), reason: s.nonEmptyString("抑制する理由") };
-const ENTRY_OPT = { match: s.nonEmptyString("対象の絞り込み文字列") };
+const ENTRY_NEED = { rule: s.nonEmptyString("rule ID"), reason: s.nonEmptyString("reason for suppression") };
+const ENTRY_OPT = { match: s.nonEmptyString("substring to match") };
 
 /** 抑制できる（warn かつ suppressible !== false）規則 ID の一覧。 */
 export function suppressableRules(rules: Readonly<Record<string, RuleInfo>>): string[] {
@@ -43,7 +43,7 @@ export function suppressableRules(rules: Readonly<Record<string, RuleInfo>>): st
 export function suppressType(rules: Readonly<Record<string, RuleInfo>>): SchemaType<Suppression[]> {
   return s.custom<Suppression[]>(
     "suppress",
-    '[{"rule": "規則 ID", "reason": "理由", "match"?: "絞り込み"}]',
+    '[{"rule": "rule ID", "reason": "reason", "match"?: "substring"}]',
     (v): v is Suppression[] => Array.isArray(v),
     () => ({
       type: "array",
@@ -65,7 +65,7 @@ export function suppressType(rules: Readonly<Record<string, RuleInfo>>): SchemaT
 /** suppress 配列を検証する。未知の規則・error の規則・空の理由は SourceOrigin 付きの KumuError で止める。 */
 export function validateSuppressions(value: unknown, rules: Readonly<Record<string, RuleInfo>>, loc: string, origin?: SourceOrigin): Suppression[] {
   const rootOrigin = origin ?? getOrigin(value);
-  if (!Array.isArray(value)) throw new KumuError(`${loc}: [{"rule": "規則 ID", "reason": "理由"}] の配列で書く`, rootOrigin);
+  if (!Array.isArray(value)) throw new KumuError(`${loc}: Expected an array like [{"rule": "rule ID", "reason": "reason"}]`, rootOrigin);
   const allowed = suppressableRules(rules);
   const out: Suppression[] = [];
   for (let i = 0; i < value.length; i++) {
@@ -79,14 +79,14 @@ export function validateSuppressions(value: unknown, rules: Readonly<Record<stri
       const leaf = rule.includes("/") ? rule.slice(rule.lastIndexOf("/") + 1) : rule;
       const byLeaf = Object.keys(rules).find((id) => id === leaf || id.endsWith(`/${leaf}`));
       const near = byLeaf ?? nearKey(rule, allowed) ?? nearKey(rule, Object.keys(rules));
-      throw new KumuError(`${at}.rule: 知らない規則「${rule}」${near ? `（${near} のことなら、そう書く）` : ""}。抑制できる warn 規則の ID を書く`, ruleOrigin);
+      throw new KumuError(`${at}.rule: Unknown rule "${rule}"${near ? ` (did you mean ${near}?)` : ""}. Use a suppressible warning rule ID.`, ruleOrigin);
     }
     const info = rules[rule]!;
     if (info.severity === "error") {
-      throw new KumuError(`${at}.rule: 「${rule}」は error の規則なので抑制できない（抑制できるのは warn の規則だけ）。問題を修正する`, ruleOrigin);
+      throw new KumuError(`${at}.rule: Cannot suppress error rule "${rule}". Only warnings can be suppressed. Fix the error.`, ruleOrigin);
     }
     if (info.suppressible === false) {
-      throw new KumuError(`${at}.rule: 「${rule}」は抑制できない。この suppress の項目を消し、指摘の内容を確認する`, ruleOrigin);
+      throw new KumuError(`${at}.rule: Cannot suppress "${rule}". Remove this entry from suppress and review the finding.`, ruleOrigin);
     }
     out.push({ rule, reason: v.reason.trim(), ...(v.match !== undefined ? { match: v.match.trim() } : {}) });
   }
@@ -158,6 +158,6 @@ export function applySuppressions<D extends MatchableDiagnostic>(
 
 /** unused-suppress の共通メッセージ。 */
 export function unusedSuppressMessage(entry: SuppressionEntry): string {
-  const filter = entry.match ? `（match: 「${entry.match}」）` : "";
-  return `suppress の「${entry.rule}」${filter}に当たる指摘がない（理由: ${entry.reason}）。不要なら suppress から消す`;
+  const filter = entry.match ? ` (match: "${entry.match}")` : "";
+  return `No finding matches suppress rule "${entry.rule}"${filter} (reason: ${entry.reason}). Remove the entry if no longer needed.`;
 }

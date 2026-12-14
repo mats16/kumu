@@ -35,15 +35,15 @@ test("CLI の社外指定だけが lint の対象を変え、HTML の新規診�
     // refs-dump は読む材料なので、lint が 1 で終わる台帳でも 0 で終わり、書いたページの JSON（apiVersion・kind は除く）を入れる
     const facts = await run(["refs-dump", file]);
     expect(facts.code, facts.stderr).toBe(0);
-    expect(facts.stdout).toContain("- F1 \"3倍\" — category: number・verifiedAt: なし・basis: S1・ページ: p1・lint: ref/weak-source・ref/unverified-fact\n  - S1 の原文: \"three times\"");
-    expect(facts.stdout).toContain("- S1 内部 <https://intra.example.com/r> — category: article・facts: F1・ページ: p1");
+    expect(facts.stdout).toContain("- F1 \"3倍\" — category: number, verifiedAt: none, basis: S1, pages: p1, lint: ref/weak-source, ref/unverified-fact\n  - Quote from S1: \"three times\"");
+    expect(facts.stdout).toContain("- S1 内部 <https://intra.example.com/r> — category: article, facts: F1, pages: p1");
     // 台帳だけを渡すと、ページの欄なしで並べる
     const ledgerOnly = await run(["refs-dump", join(dir, "refs.json")]);
     expect(ledgerOnly.code, ledgerOnly.stderr).toBe(0);
-    expect(ledgerOnly.stdout).toContain("- F1 \"3倍\" — category: number・verifiedAt: なし・basis: S1・lint:");
+    expect(ledgerOnly.stdout).toContain("- F1 \"3倍\" — category: number, verifiedAt: none, basis: S1, lint:");
     expect(ledgerOnly.stdout).not.toContain("### p1");
-    expect((await run(["refs-dump", join(dir, "refs.json"), "--pages", "1"])).stderr).toContain("--pages は deck.json のページを選ぶ");
-    expect(facts.stdout).toContain(`### p1（p.json）\n\n\`\`\`json\n${JSON.stringify({ title: "約3倍", citation: "[内部](https://intra.example.com/r)", factIds: ["F1"], body: [] }, null, 2)}`);
+    expect((await run(["refs-dump", join(dir, "refs.json"), "--pages", "1"])).stderr).toContain("--pages selects pages from deck.json");
+    expect(facts.stdout).toContain(`### p1 (p.json)\n\n\`\`\`json\n${JSON.stringify({ title: "約3倍", citation: "[内部](https://intra.example.com/r)", factIds: ["F1"], body: [] }, null, 2)}`);
     const out = join(dir, "html"), html = await run(["html", file, "--out", out]);
     expect(html.code, html.stderr).toBe(0);
     expect(readFileSync(join(out, "index.html"), "utf8")).toContain("ref/weak-source");
@@ -73,17 +73,17 @@ test("refs-dump は親デッキの台帳と spotlight 自身の JSON も出し�
     expect(all.code, all.stderr).toBe(0);
     expect(all.stdout).toContain("- FROOT ");
     expect(all.stdout).toContain("- ROOT 親の資料");
-    expect(all.stdout).toContain(`### p3（element.json）\n\n\`\`\`json\n${JSON.stringify(element, null, 2)}\n\`\`\``);
+    expect(all.stdout).toContain(`### p3 (element.json)\n\n\`\`\`json\n${JSON.stringify(element, null, 2)}\n\`\`\``);
     const spot = await run("refs-dump", join(dir, "parent.json"), "--pages", "2");
-    expect(spot.stdout).toContain("### p2（spot.json・spotlight）");
+    expect(spot.stdout).toContain("### p2 (spot.json, spotlight)");
     expect(spot.stdout).toContain('"text": "20倍高速"');
     expect(spot.stdout).toContain("この主張は仮置き");
-    expect(spot.stdout).toContain("覆う前の元のページ（base.json。factIds と citation はこちら）");
-    expect(spot.stdout).toContain("- F1 \"10倍\" — category: number・verifiedAt: なし・basis: S1・ページ: p2");
+    expect(spot.stdout).toContain("Original page before overlay \\(base.json, including factIds and citation\\)");
+    expect(spot.stdout).toContain("- F1 \"10倍\" — category: number, verifiedAt: none, basis: S1, pages: p2");
     write("base.json", { ...page, title: "10倍", factIds: "F1", body: [] });
     const bad = await run("refs-dump", join(dir, "child.json"), "--pages", "1");
     expect(bad.code).toBe(2);
-    expect(bad.stderr).toContain("factIds は 1 件以上の事実 ID の配列で書く");
+    expect(bad.stderr).toContain("Use a nonempty array of fact IDs for factIds.");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -106,12 +106,12 @@ test("search --kind refs はフォルダの下の台帳から語で探し、同�
     write("Customers/acme/.git/references.json", ledger({ Z: { title: "Unity hidden" } }));
     const r = await run("search", "--kind", "refs", "unity", "Customers", "Research");
     expect(r.code, r.stderr).toBe(0);
-    expect(r.stdout).toContain("（台帳 3 件・出典 2 件・事実 1 件）");
-    expect(r.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）・note: \"新しいメモ\"");
+    expect(r.stdout).toContain("(ledgers: 3, sources: 2, facts: 1)");
+    expect(r.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01, in: Research/uc/references.json#R9 \\(2026-12-01\\), Customers/acme/references.json#S1 \\(2026-10-01\\), note: \"新しいメモ\"");
     expect(r.stdout).toContain("- Unity の価格表 <https://example.com/price> — in: Customers/deck/refs.json#D1");
     // 全角・大文字の claim も小文字の語で当たる
-    expect(r.stdout).toContain("- \"ＵＮＩＴＹ catalog は 3 リージョンで使える\" — category: availability・verifiedAt: 2026-10-02・basis: S1 Unity Catalog の概要・in: Customers/acme/references.json#F1");
-    expect(r.stdout).toContain("- Customers/old/references.json: Customers/old/references.json.sources.X: title がない");
+    expect(r.stdout).toContain("- \"ＵＮＩＴＹ catalog は 3 リージョンで使える\" — category: availability, verifiedAt: 2026-10-02, basis: S1 Unity Catalog の概要, in: Customers/acme/references.json#F1");
+    expect(r.stdout).toContain("- Customers/old/references.json: Customers/old/references.json.sources.X: Missing required key title");
     expect(r.stdout).not.toContain("hidden");
     symlinkSync("acme/references.json", join(dir, "Customers/alias.json"));
     const overlap = await run("search", "--kind", "refs", "unity", "Customers", "Customers/acme", "./Customers/acme/references.json", join(dir, "Customers/acme/references.json"), "Customers/alias.json", "Research", "Research/uc/references.json");
@@ -122,13 +122,13 @@ test("search --kind refs はフォルダの下の台帳から語で探し、同�
     expect(aliasFirst.stdout).toBe(r.stdout.replaceAll("Customers/acme/references.json", "Customers/alias.json"));
     // 古い記録の題だけに当たっても、同じ文書の新しい記録を先に出す
     const old = await run("search", "--kind", "refs", "概要", "Customers", "Research");
-    expect(old.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01・in: Research/uc/references.json#R9（2026-12-01）・Customers/acme/references.json#S1（2026-10-01）");
+    expect(old.stdout).toContain("- Unity Catalog overview <https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/view> — checkedAt: 2026-12-01, in: Research/uc/references.json#R9 \\(2026-12-01\\), Customers/acme/references.json#S1 \\(2026-10-01\\)");
     // 空白で区切った語はすべてを含むものだけ
     const both = await run("search", "--kind", "refs", "unity 価格", "Customers");
-    expect(both.stdout).toContain("（台帳 2 件・出典 1 件・事実 0 件）");
+    expect(both.stdout).toContain("(ledgers: 2, sources: 1, facts: 0)");
     const none = await run("search", "--kind", "refs", "存在しない語", "Customers/acme/references.json");
     expect(none.code).toBe(0);
-    expect(none.stdout).toContain("## 出典（sources）\n\nなし");
+    expect(none.stdout).toContain("## Sources\n\nnone");
     // 同じ手元のファイルは、絶対パス・file://・台帳から辿れる相対パスのどれで書いても 1 行にまとめる。辿れない相対パスは台帳ごと
     write("data/survey.csv", "a,b\n");
     const csv = join(dir, "data/survey.csv");
@@ -137,15 +137,15 @@ test("search --kind refs はフォルダの下の台帳から語で探し、同�
     write("Internal/c/references.json", ledger({ C: { title: "Unity 調査", location: pathToFileURL(csv).href } }));
     const local = await run("search", "--kind", "refs", "unity", "Internal");
     expect(local.code, local.stderr).toBe(0);
-    expect(local.stdout).toContain("（台帳 3 件・出典 3 件・事実 0 件）");
-    expect(local.stdout).toContain("in: Internal/b/references.json#B（2026-12-01）・Internal/a/references.json#A（2026-11-01）・Internal/c/references.json#C");
+    expect(local.stdout).toContain("(ledgers: 3, sources: 3, facts: 0)");
+    expect(local.stdout).toContain("in: Internal/b/references.json#B \\(2026-12-01\\), Internal/a/references.json#A \\(2026-11-01\\), Internal/c/references.json#C");
     write("page.json", { apiVersion: "slides/v1", kind: "page", title: "Unity refs/v1" });
     const notLedger = await run("search", "--kind", "refs", "unity", "page.json");
     expect(notLedger.code).toBe(2);
-    expect(notLedger.stderr).toContain("page.json は台帳ではない");
+    expect(notLedger.stderr).toContain("page.json is not a ledger");
     const discoveredNotLedger = await run("search", "--kind", "refs", "unity", ".", "page.json");
     expect(discoveredNotLedger.code).toBe(2);
-    expect(discoveredNotLedger.stderr).toContain("page.json は台帳ではない");
+    expect(discoveredNotLedger.stderr).toContain("page.json is not a ledger");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -180,10 +180,10 @@ test("search --kind refs は台帳の別名や消えたファイルの親の別�
     }));
     const actual = await run("actual/references.json", "other.json");
     const alias = await run("alias.json", "actual/references.json", "other.json");
-    expect(actual).toContain("台帳 2 件・出典 3 件");
+    expect(actual).toContain("ledgers: 2, sources: 3");
     expect(alias).toBe(actual.replaceAll("actual/references.json", "alias.json"));
-    expect(alias).toContain("other.json#C・other.json#D・other.json#E・other.json#F");
-    expect(alias).toContain("alias.json#A・alias.json#A2・other.json#B・other.json#G");
+    expect(alias).toContain("other.json#C, other.json#D, other.json#E, other.json#F");
+    expect(alias).toContain("alias.json#A, alias.json#A2, other.json#B, other.json#G");
     const viaParent = () => run("child-link/..", "actual", "other.json");
     const expected = actual.replaceAll("actual/references.json", "child-link/../references.json");
     expect(await viaParent()).toBe(expected);
@@ -213,16 +213,16 @@ test("search --kind refs は読めないファイル・フォルダと壊れた�
       const p = Bun.spawn([process.execPath, CLI, "search", "--kind", "refs", "unity", ...paths], { stdout: "pipe", stderr: "pipe", env: { ...process.env, KUMU_HOME: join(dir, ".kumu") } });
       const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
       expect(code, stderr).toBe(0);
-      expect(stdout).toContain("台帳 1 件・出典 1 件");
-      expect(stdout).toContain(`${deniedFile}: ファイルを読めない`);
+      expect(stdout).toContain("ledgers: 1, sources: 1");
+      expect(stdout).toContain(`${deniedFile}: Cannot read file`);
       if (paths.length === 1) {
-        expect(stdout).toContain(`${deniedDir}: フォルダを読めない`);
+        expect(stdout).toContain(`${deniedDir}: Cannot read directory`);
         expect(stdout).not.toContain(`${join(dir, "deck.json")}:`); // 資料は台帳でないので、壊れていても探さない
-        expect(stdout).toContain(`${join(dir, "broken.json")}: JSON として読めない`);
-        expect(stdout).toContain(`${join(dir, "truncated.json")}: JSON として読めない`);
+        expect(stdout).toContain(`${join(dir, "broken.json")}: Invalid JSON`);
+        expect(stdout).toContain(`${join(dir, "truncated.json")}: Invalid JSON`);
         expect(stdout).toContain(`${join(dir, "missing.json")}:`);
-        expect(stdout).toContain("sources がない");
-        expect(stdout).toContain(`${join(dir, "kind-only.json")}: JSON として読めない`);
+        expect(stdout).toContain("Missing required key sources");
+        expect(stdout).toContain(`${join(dir, "kind-only.json")}: Invalid JSON`);
         expect(stdout).toContain(`${join(dir, "old.json")}:`);
         expect(stdout).toContain("refs/v1");
       }
@@ -252,19 +252,19 @@ test("lint は台帳のファイルだけでも検証し、どのページも使
     const ds = JSON.parse(ok.stdout).diagnostics as { rule: string; page: number; where: string; message: string }[];
     expect(ds.map((d) => [d.rule, d.where])).toEqual([["ref/weak-source", `${file}.facts.F1`], ["ref/unverified-fact", `${file}.facts.F1`], ["ref/stale-source", `${file}.facts.F1`]]);
     expect(ds.every((d) => d.page === 0)).toBe(true);
-    expect(ds[2]!.message).toBe("F1「3倍」の出典 S1。出典の最新版を確認し、claim と checkedAt を更新してから照合し直す");
+    expect(ds[2]!.message).toBe('F1 "3倍" uses stale sources S1. Check the latest source, update claim and checkedAt, then verify again.');
     expect((await run("lint", file, "--brief")).stdout).toContain("ledger  warn  ref/unverified-fact  ");
-    expect((await run("lint", file, "--pages", "1")).stderr).toContain("--pages はデッキの lint のオプション");
+    expect((await run("lint", file, "--pages", "1")).stderr).toContain("Deck-only lint options: --pages");
     writeFileSync(file, JSON.stringify({ ...ledger, sources: { ...ledger.sources, S3: { title: "定例 12/10", location: "https//example.com/m" } } }));
     expect((await run("lint", file)).code).toBe(0); // スキームのない文字列は場所のメモとして読む
     writeFileSync(file, JSON.stringify({ ...ledger, sources: { ...ledger.sources, S3: { title: "定例 12/10", location: "https:example.com" } } }));
-    expect((await run("lint", file)).stderr).toContain("http(s) なら正しい URL");
+    expect((await run("lint", file)).stderr).toContain("valid HTTP(S) URL");
     writeFileSync(file, JSON.stringify({ ...ledger, sources: { ...ledger.sources, S3: { title: "定例 12/10", url: "https://example.com/m" } } }));
-    expect((await run("lint", file)).stderr).toContain("知らないキー url");
+    expect((await run("lint", file)).stderr).toContain("Unknown key url");
     writeFileSync(file, JSON.stringify({ ...ledger, facts: { F1: { ...ledger.facts.F1, basis: { refs: ["S9"] } } } }));
     const bad = await run("lint", file);
     expect(bad.code).toBe(2);
-    expect(bad.stderr).toContain("sources に ID「S9」がない");
+    expect(bad.stderr).toContain('Unknown ID "S9" in sources');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -289,7 +289,7 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     expect(merged.sources["B-S2"].location).toBe("b/report.pdf");
     expect(merged.sources["B-M"].location).toBe("Interview: weekly sync");
     expect(Object.keys(merged.facts)).toEqual(["A-F1", "B-F1"]);
-    expect(ok.stderr).toContain("同じ文書の出典が別々の ID");
+    expect(ok.stderr).toContain("Multiple source IDs for the same document");
     expect((await run("refs.json", "--out", "refs.json")).code).toBe(0); // 正本だけを渡しても同じ
     // 照合した正本に、調べ足した部分ファイルを足す。正本の verifiedAt は残る
     merged.facts["A-F1"].verifiedAt = "2026-12-12";
@@ -302,14 +302,14 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     const before = readFileSync(join(dir, "refs.json"), "utf8");
     const stale = await run("refs.json", "a/part.json", "--out", "refs.json");
     expect(stale.code).toBe(2);
-    expect(stale.stderr).toContain("違うキー: verifiedAt");
-    expect(stale.stderr).toContain("古い部分ファイルは入力から外す");
+    expect(stale.stderr).toContain("different keys: verifiedAt");
+    expect(stale.stderr).toContain("Remove older partial files from the inputs");
     expect(readFileSync(join(dir, "refs.json"), "utf8")).toBe(before);
     // 同じ ID・同じ文字の report.pdf でも、別のフォルダーなら別の文書
     write("x/part.json", ledger({ S: { title: "PDF", location: "../a/report.pdf" } }));
     write("y/part.json", ledger({ S: { title: "PDF", location: "../b/report.pdf" } }));
     write("z/part.json", ledger({ S: { title: "PDF", location: "../a/report.pdf" } }));
-    expect((await run("x/part.json", "y/part.json", "--out", "xy.json")).stderr).toContain("location（解いた後の場所）");
+    expect((await run("x/part.json", "y/part.json", "--out", "xy.json")).stderr).toContain("location (resolved)");
     expect((await run("x/part.json", "a/../z/part.json", "--out", "xz.json")).code).toBe(0);
     // 別名（シンボリックリンク）で渡した台帳の相対パスも、実体のフォルダーから解いて書き直す
     symlinkSync("a/part.json", join(dir, "alias.json"));
@@ -325,8 +325,8 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     symlinkSync("nested/child", join(dir, "jump"));
     expect((await run("jump/../part.json", "--out", "jump-out.json")).code).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, "jump-out.json"), "utf8")).sources.S).toEqual({ title: "内側", location: "nested/report.pdf" });
-    expect((await run("jump/../part.json", "nested/part.json", "--out", "duplicate.json")).stderr).toContain("2 回渡している");
-    expect((await run("jump/../part.json", "part.json", "--out", "different.json")).stderr).toContain("別の定義");
+    expect((await run("jump/../part.json", "nested/part.json", "--out", "duplicate.json")).stderr).toContain("Duplicate input");
+    expect((await run("jump/../part.json", "part.json", "--out", "different.json")).stderr).toContain("Conflicting definitions");
     write("part.json", { kind: "other" });
     const dump = Bun.spawn([process.execPath, CLI, "refs-dump", "jump/../part.json"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
     expect(await new Response(dump.stdout).text()).toContain("内側");

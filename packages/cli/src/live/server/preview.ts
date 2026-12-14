@@ -100,7 +100,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     await next();
   });
   // live-poll や古い画面が来ても、何が足りないかを言って断る
-  if (!o.feedback && o.kind !== "docs") app.all(`/api/${o.kind}/feedback/*`, (c) => c.json({ error: "外部 Agent の指示の受け取りは kumu live を --feedback で起動したときだけ（AI の Agent が live-poll で受け取る）。--feedback を付けて起動し直す" }, 404));
+  if (!o.feedback && o.kind !== "docs") app.all(`/api/${o.kind}/feedback/*`, (c) => c.json({ error: c.req.header("X-Kumu-Language") === "en" ? "Restart kumu live with --feedback to receive instructions via live-poll." : "外部 Agent の指示の受け取りは kumu live を --feedback で起動したときだけ（AI の Agent が live-poll で受け取る）。--feedback を付けて起動し直す" }, 404));
   app.post(`/api/${o.kind}/metadata`, jsonBody, async (c) => {
     const body = c.req.valid("json");
     if (session.error || !session.metadata || body.hash !== session.metadata.hash)
@@ -114,7 +114,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));
   app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live", { devRevision: server.web?.revision }));
   server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
-  console.error(`${url} （${file} ${o.routes ? "を Live Mode で見張る" : "を見張る"}）`);
+  console.error(`${url} (watching ${file})`);
   // kumu live の Agent が読む 1 行。--feedback のときだけ、次に打つ live-poll を添える
   console.log(JSON.stringify({ url, ...(o.feedback ? { next: liveNext.start(url, liveInbox(url)) } : {}) }));
   if (o.open !== false && !o.server) openInOs(url);

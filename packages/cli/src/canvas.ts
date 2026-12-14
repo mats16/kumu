@@ -25,35 +25,43 @@ export function isCanvas(file: string): boolean {
 function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
   return diagnostics.map((d) => `${d.severity} ${d.rule} ${d.path ?? ""} ${d.message}`).join("\n");
 }
-const HELP = `usage: kumu <command> canvas.json
-  html canvas.json --out <dir>             Write a standalone index.html.
-  live canvas.json [--port <number>] [--no-open] [--claude | --feedback]
-    The server picks a free port by default. Use --port to specify one.
-    Reload on save while preserving pan and zoom. Omit the file to browse folders (see kumu live --help).
+const HELP: Record<string, string> = {
+  html: "canvas.json --out <dir>\n  Write a standalone index.html.",
+  live: `canvas.json [--port <number>] [--no-open] [--claude | --feedback]
+    Reload on save while preserving pan and zoom. The server picks a free port by default.
     By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
     For an external agent, start with --feedback in the background and follow next in the JSON output.
-    Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.
-  live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
-    Wait up to 50 seconds for instructions, save images and JSON and follow next in the result.
-  render canvas.json --out <dir> [--format webp|png|svg] [--crop <id>]  Render the board or crop to a box.
-  lint canvas.json [--brief] [--hook]      Check structure and text. Exit 1 on errors.
-      ${LINT_HOOK_HELP}
-  schema canvas                            Print the JSON Schema.
-  Build settings: --theme-dir <dir>, --composer <name|module>, --assets <dir>
+    Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.`,
+  render: "canvas.json --out <dir> [--format webp|png|svg] [--crop <id>]\n  Render the board or crop to a box.",
+  lint: `canvas.json [--brief] [--hook]
+    Check structure and text. Exit 1 on errors.
+    ${LINT_HOOK_HELP}`,
+  schema: "canvas\n  Print the JSON Schema.",
+};
+const BUILD_SETTINGS = `  Build settings: --theme-dir <dir>, --composer <name|module>, --assets <dir>
   Repeat --theme-dir or --assets for multiple directories. Search flag directories before environment directories.
   In KUMU_THEME_DIR and KUMU_ASSETS, separate paths with ":" on macOS/Linux or ";" on Windows.
   The --composer flag overrides KUMU_COMPOSER.`;
 export const COMMANDS: Record<string, string[]> = { html: ["--out", "--theme-dir", "--composer", "--assets"], live: ["--port", "--no-open", "--feedback", "--claude", "--theme-dir", "--composer", "--assets"], render: ["--out", "--format", "--crop", "--theme-dir", "--composer", "--assets"], lint: ["--brief", "--hook", "--theme-dir", "--composer", "--assets"], schema: [] };
 export async function main(argv: string[], start: PreviewStartOptions = {}): Promise<void> {
-  if (askedHelp(argv) !== null) { console.log(HELP); return; }
+  const help = askedHelp(argv);
+  if (help !== null) {
+    if (!help || !Object.hasOwn(HELP, help)) {
+      if (help) console.log(`Canvas does not support ${help}.`);
+      console.log(Object.entries(HELP).map(([cmd, usage]) => `kumu ${cmd} ${usage.split("\n")[0]}`).join("\n"));
+      return;
+    }
+    console.log(`usage: kumu ${help} ${HELP[help]}${COMMANDS[help]!.includes("--theme-dir") ? "\n" + BUILD_SETTINGS : ""}`);
+    return;
+  }
   const args = parseArgs(argv), cmd = args.pos[0] ?? "", allowed = COMMANDS[cmd];
-  if (!allowed) throw new KumuError(`Canvas に ${cmd} は使えない。表示は kumu html・live、画像は kumu render、点検は kumu lint を使う`);
-  for (const key of [...args.flags.keys(), ...args.bools]) if (!allowed.includes(key)) { const near = nearKey(key, allowed); throw new KumuError(`Canvas の ${cmd} に ${key} は使えない${near ? `。${near} のことなら、そう書く` : "。使えるものは kumu " + cmd + " canvas.json --help"}`); }
-  if (cmd === "schema") { if (args.pos.length !== 2 || args.pos[1] !== "canvas") throw new KumuError("kumu schema canvas と書く"); console.log(JSON.stringify(canvasSchema(), null, 2)); return; }
-  if (args.pos.length !== 2) throw new KumuError(`kumu ${cmd} canvas.json と書く（入力は 1 ファイル）`);
-  if (["html", "render"].includes(cmd) && !one(args, "--out")) throw new KumuError(`${cmd} の出力先を --out <フォルダ> で渡す`);
+  if (!allowed) throw new KumuError(`Canvas does not support ${cmd}. Use kumu html or live to preview, render for images, or lint to check the board.`);
+  for (const key of [...args.flags.keys(), ...args.bools]) if (!allowed.includes(key)) { const near = nearKey(key, allowed); throw new KumuError(`Canvas ${cmd} does not accept ${key}.${near ? ` Did you mean ${near}?` : " See kumu " + cmd + " canvas.json --help"}`); }
+  if (cmd === "schema") { if (args.pos.length !== 2 || args.pos[1] !== "canvas") throw new KumuError("Use kumu schema canvas"); console.log(JSON.stringify(canvasSchema(), null, 2)); return; }
+  if (args.pos.length !== 2) throw new KumuError(`Pass one input file: kumu ${cmd} canvas.json`);
+  if (["html", "render"].includes(cmd) && !one(args, "--out")) throw new KumuError(`Specify the output directory for ${cmd} with --out <dir>`);
   const format = one(args, "--format") ?? "webp";
-  if (cmd === "render" && !["webp", "png", "svg"].includes(format)) throw new KumuError("--format は webp・png・svg のどれかにする");
+  if (cmd === "render" && !["webp", "png", "svg"].includes(format)) throw new KumuError("Choose --format webp, png or svg");
   applySettings(args, resolveSettings(args, ["--theme-dir", "--composer", "--assets"]));
   const file = resolve(args.pos[1]!), themeDirs = args.flags.get("--theme-dir");
   const composer = one(args, "--composer") === undefined ? undefined : await loadComposer(one(args, "--composer")!);
@@ -114,7 +122,9 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
           throw liveError("The canvas changed. Try again after it refreshes.", "Canvas が変更されました。更新後にもう一度お試しください", ConflictError);
         if (!canvas) {
           const message = diagnostics.map((d) => d.message).join("\n");
-          throw liveError(message.includes("mindmap") ? "Mind maps need one root and exactly one parent per other box. All boxes must be reachable from the root." : message, message);
+          if (message.includes("mindmap")) throw liveError("Mind maps need one root and exactly one parent per other box. All boxes must be reachable from the root.",
+            "マインドマップの根は 1 つにし、ほかの箱には親を 1 つずつ設定してください。根からすべての箱にたどれる必要があります。");
+          throw new KumuError(message);
         }
         snapshot.views.set(revision, { options: view, canvas });
         return { canvas, revision };

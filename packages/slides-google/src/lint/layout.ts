@@ -10,7 +10,7 @@ import type { DeckContext, PageContext } from "./page.ts";
 import type { ElementFindings } from "./elements.ts";
 
 const CLAIM_END = /[るうくすつむぶぐただい]$/u;
-const ORPHAN_BUILD_WARN = /^折り返した最終行が 2 字以下の見込み「([^」]+)」/u;
+const ORPHAN_BUILD_WARN = /^Last wrapped line may contain only one or two characters: "(.*)" \(/u;
 const AXIS_GAP = 0.2 * EMU, GRID_MIN = 3;
 
 /** 2 つの箱をつなぐ横の線の高さが、どちらかの箱の上下の中央からずれている */
@@ -26,7 +26,7 @@ function offCenterArrows(lines: Box[], boxes: Box[]): string[] {
       pairs.set(k, [...(pairs.get(k) ?? []), [Math.max(...[left[0]!, right[0]!].map((b) => Math.abs(y - (b[1]! + b[3]! / 2)))), y]]);
     }
   }
-  return [...pairs.values()].filter((ys) => ys.length === 1).flat().filter(([d]) => d > tol).map(([d, y]) => `${f2(d / EMU)} in ずれている（y=${f2(y / EMU)} in）`);
+  return [...pairs.values()].filter((ys) => ys.length === 1).flat().filter(([d]) => d > tol).map(([d, y]) => `offset by ${f2(d / EMU)} in at y=${f2(y / EMU)} in`);
 }
 
 /** 箱の列の間を通る長い横の矢印が、上か下の箱に近い */
@@ -40,7 +40,7 @@ function axisNear(arrows: Box[], boxes: Box[]): string[] {
     if (!above.length || !below.length) continue;
     const g = Math.min(Math.min(...above), Math.min(...below));
     if (0.01 * EMU < g && g < AXIS_GAP)
-      out.push(`y=${f2(y / EMU)} in で、上の箱から ${f2(Math.min(...above) / EMU)} in・下の箱から ${f2(Math.min(...below) / EMU)} in。上下の箱の真ん中に引く`);
+      out.push(`At y=${f2(y / EMU)} in the gaps are ${f2(Math.min(...above) / EMU)} in above and ${f2(Math.min(...below) / EMU)} in below. Center the arrow between the boxes`);
   }
   return out;
 }
@@ -56,31 +56,31 @@ export function lintLayout(deck: DeckContext, page: PageContext, elements: Eleme
     const ps = cells(e).flatMap(([text]) => readParagraphs(text)).filter((x) => strip(paragraphText(x)));
     const ts = ps.map(paragraphText), head = ts.join("").replace(/\s+$/u, ""), shown = cut(ts.join(" / "), 30);
     headText = head;
-    if (head.includes("。")) hit("structure/head-period", i, `見出しに句点がある「${shown}」。句点を消す`, e.objectId);
-    if (POLITE_END.test(head)) hit("structure/head-polite", i, `見出しが ください・します で終わる「${shown}」。頼みごとは lead か本文で言う`, e.objectId);
+    if (head.includes("。")) hit("structure/head-period", i, `Title contains a period: "${shown}". Remove the period`, e.objectId);
+    if (POLITE_END.test(head)) hit("structure/head-polite", i, `Title ends with a polite request or verb: "${shown}". Move requests to the lead or body`, e.objectId);
     if (!dark && head.includes("、") && CLAIM_END.test(head) && !/\p{Nd}+ つ$/u.test(head)) claims.push(i);
     // 見出しの行は scene で数える
     const n = e.shape ? L.of(e.shape, b[2]!)?.n ?? 1 : 1;
-    if (top[1] && selected.extends === "page" && n > 1) hit("layout/two-lines", i, `見出しが 2 行になる見込み「${shown}」。言い方を縮め、細かいことは lead か本文に移す`, e.objectId);
+    if (top[1] && selected.extends === "page" && n > 1) hit("layout/two-lines", i, `Title may wrap to two lines: "${shown}". Shorten it and move details to the lead or body`, e.objectId);
   }
   const leadShapes = new Set<Dict>();
   for (const [e, b] of els) // リード（組み込みの版面は上端 1.20 in）
     if (e.shape && e !== best[1] && Math.abs(b[1]! / EMU - LEAD_Y) < 0.12) {
       leadShapes.add(e);
       const lead = shapeText(e);
-      if ((L.of(e.shape, b[2]!)?.n ?? 0) > 1) hit("layout/two-lines", i, `リードが 2 行になる見込み「${cut(lead, 30)}」。言い方を縮める`, e.objectId);
+      if ((L.of(e.shape, b[2]!)?.n ?? 0) > 1) hit("layout/two-lines", i, `Lead may wrap to two lines: "${cut(lead, 30)}". Shorten the text`, e.objectId);
     }
   if (!dark && !reuse) {
     const cardsOn = els.filter(([e, b]) => e.shape && b[2]! >= 1.0 * EMU && b[3]! >= 0.4 * EMU && solid(e.shape.shapeProperties?.shapeBackgroundFill, scheme)).map(([, b]) => b);
-    for (const m of axisNear(arrows, cardsOn)) hit("layout/axis-near", i, `箱の列の間の矢印が、上か下の箱に近い: ${m}`);
+    for (const m of axisNear(arrows, cardsOn)) hit("layout/axis-near", i, `Arrow between rows is too close to the box above or below. ${m}`);
   }
   if (!reuse) {
     const seen = new Map<string, number>();
     for (const b of rules) if (b[2] === 0 && b[3]! > 0) { const k = `${Math.round(b[1]!)},${Math.round(b[3]!)}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
     for (const n of seen.values()) if (n >= GRID_MIN)
-      hit("layout/line-grid", i, `同じ長さの縦線が ${n} 本ある（格子を線で組んでいる）。格子は table にし、期間をまたぐバーなどは gantt にする`);
+      hit("layout/line-grid", i, `${n} vertical lines of equal length form a grid. Use table for a grid or gantt for bars spanning time periods`);
   }
-  for (const m of offCenterArrows(lines, boxes)) hit("layout/arrow-mid", i, `横向きの矢印が、両側の箱の上下の中央から ${m}。arrow の from・to を箱の id でつなぐか、row の arrows: true で並べる`);
+  for (const m of offCenterArrows(lines, boxes)) hit("layout/arrow-mid", i, `Horizontal arrow is ${m} from the vertical center of the adjacent boxes. Connect box ids with arrow.from and arrow.to or set arrows: true on the row`);
   // 文字が枠の下からはみ出して下の文字に届く。下にそろえた文字は上に伸びるので見ない
   const ts = els.filter(([e]) => hasText(e));
   for (const [e, b] of ts) {
@@ -88,8 +88,8 @@ export function lintLayout(deck: DeckContext, page: PageContext, elements: Eleme
     if (e.shape.shapeProperties?.contentAlignment === "BOTTOM" || bot === null || bot <= b[1]! + b[3]! - (INSET - 0.02) * EMU) continue;
     const below = ts.find(([e2, b2]) => e2 !== e && b2[1]! > b[1]! + b[3]! / 2 && b2[0]! < b[0]! + b[2]! && b[0]! < b2[0]! + b2[2]! && b2[1]! + (INSET + 0.02) * EMU < bot);
     if (below)
-      hit("layout/text-overlap", i, `文字が枠の下からはみ出し、下の文字に重なる見込み: 「${cut(paragraphText(readParagraphs(e.shape.text)[0]!), 20)}」が「${cut(paragraphText(readParagraphs(below[0].shape.text)[0]!), 20)}」に ${f2((bot - below[1][1]!) / EMU - INSET)} in 重なる。`
-        + "言葉を削るか、row の itemRatios で文字の多い部品を広げる（見込みなので画像で確かめる）", e.objectId);
+      hit("layout/text-overlap", i, `Text may overflow its frame: "${cut(paragraphText(readParagraphs(e.shape.text)[0]!), 20)}" overlaps "${cut(paragraphText(readParagraphs(below[0].shape.text)[0]!), 20)}" by an estimated ${f2((bot - below[1][1]!) / EMU - INSET)} in. `
+        + "Shorten the text or adjust itemRatios on the row to widen the text-heavy element. Check the rendered image", e.objectId);
   }
   for (const [e, b] of els) { // 本文の領域の文字の枠の行数（見出し・出典・フッター・表・コードは数えない）
     const sh = e.shape;
@@ -97,7 +97,7 @@ export function lintLayout(deck: DeckContext, page: PageContext, elements: Eleme
     const text = strip(readParagraphs(sh.text).map(paragraphText).join("\n"));
     if (!text || SOURCE_HEAD.test(text)) continue;
     const n = L.of(sh, b[2]!)?.n;
-    if (n !== undefined && n > 8) hit("layout/body-lines", i, `本文が ${n} 行になる見込み（8 行まで）「${cut(readParagraphs(sh.text).map(paragraphText).join(" / "), 30)}」。言葉を削るか、ページを分ける`, e.objectId);
+    if (n !== undefined && n > 8) hit("layout/body-lines", i, `Body text may wrap to ${n} lines (limit: 8): "${cut(readParagraphs(sh.text).map(paragraphText).join(" / "), 30)}". Shorten the text or split the page`, e.objectId);
   }
   // 塗りの箱（自分か、下の塗り）から文字がはみ出す。両方の描画が同じに崩れても、ここで見つける。
   // 行の箱は字の見た目より上下に広い（札や番号の丸は行の箱が 0.04 in ほど出る）ので、枠の内側の余白（0.1 in）を超えたものだけ
@@ -107,20 +107,20 @@ export function lintLayout(deck: DeckContext, page: PageContext, elements: Eleme
     const bot = L.bottom(e.shape, b);
     if (!box || bot === null || e.shape.shapeProperties?.contentAlignment === "BOTTOM") continue;
     const over = bot - (box[1]! + box[3]!);
-    if (over > INSET * EMU) hit("layout/text-overflow", i, `文字が塗りの箱の下から ${f2(over / EMU)} in はみ出す見込み「${cut(shapeText(e), 20)}」。言葉を削るか、row の itemRatios で箱を広げる`, e.objectId);
+    if (over > INSET * EMU) hit("layout/text-overflow", i, `Text may extend ${f2(over / EMU)} in below the filled box: "${cut(shapeText(e), 20)}". Shorten it or adjust itemRatios on the row to widen the box`, e.objectId);
   }
   for (const [e, b] of els) {
     const unverified = (why: string | null, where: string, text: string) => {
-      if (why) hit("layout/wrap-unverified", i, `Google に渡した改行で、行がそろうと確かめていない: ${where}${why}「${cut(text, 20)}」。Google の画像で行を見る`, e.objectId);
+      if (why) hit("layout/wrap-unverified", i, `Unverified line breaks in Google Slides: ${where}${why}. Check "${cut(text, 20)}" in the Google image`, e.objectId);
     };
     if (e.shape) unverified(L.unverified(e.shape.text, shapeTextFrame(e.shape.shapeType, { x: 0, y: 0, w: b[2]! / 12700, h: 0 }).w), "", shapeText(e));
     if (e.table) for (const x of tableCells(e).cells)
-      unverified(L.unverified(x.cell.text, x.w, true), `表の ${x.r + 1} 行 ${x.c + 1} 列目の`, strip(readParagraphs(x.cell.text).map(paragraphText).join("")));
+      unverified(L.unverified(x.cell.text, x.w, true), `Table row ${x.r + 1}, column ${x.c + 1}: `, strip(readParagraphs(x.cell.text).map(paragraphText).join("")));
   }
   for (const [e, b] of els) {
     const tol = 0.01 * EMU;
     if (b[0]! < -tol || b[1]! < -tol || b[0]! + b[2]! > pageW + tol || b[1]! + b[3]! > pageH + tol)
-      hit("layout/off-page", i, `${e.table ? "表" : e.line ? "線" : e.image ? "画像" : "図形"}がページからはみ出す（${f2(b[0]! / EMU)}, ${f2(b[1]! / EMU)} in から ${f2(b[2]! / EMU)} × ${f2(b[3]! / EMU)} in）。frame の x・y・w・h を見直す`, e.objectId);
+      hit("layout/off-page", i, `${e.table ? "Table" : e.line ? "Line" : e.image ? "Image" : "Shape"} extends off the page (x=${f2(b[0]! / EMU)} in, y=${f2(b[1]! / EMU)} in, size ${f2(b[2]! / EMU)} × ${f2(b[3]! / EMU)} in). Check x, y, w and h in frame`, e.objectId);
   }
   // 最終行が 1〜2 字の孤立行（見出し・リード・フッター・札・コード・spotlight を除く）
   if (!isSpot) {
@@ -143,7 +143,7 @@ export function lintLayout(deck: DeckContext, page: PageContext, elements: Eleme
           ? o.textSource?.paragraphs.get(sourceId ?? "")?.text : undefined;
         for (const f of L.orphans(e.shape.text, avail, false, source)) {
           recordOrphan(e, f.para);
-          hit("layout/orphan-line", i, `最終行が ${f.len} 字だけになっている「${cut(f.para, 24)}」（最終行「${f.last}」）。言い換えか <br> で行の区切りを整える`, e.objectId);
+          hit("layout/orphan-line", i, `Only ${f.len} character(s) on the last line of "${cut(f.para, 24)}" (last line: "${f.last}"). Rephrase or use <br> to adjust line breaks`, e.objectId);
         }
       }
       if (e.table) {
@@ -156,7 +156,7 @@ export function lintLayout(deck: DeckContext, page: PageContext, elements: Eleme
             ? authoredCells.get(`${x.r},${x.c}`) : undefined;
           for (const f of L.orphans(x.cell.text, x.w, true, source)) {
             recordOrphan(e, f.para);
-            hit("layout/orphan-line", i, `表の ${x.r + 1} 行 ${x.c + 1} 列目の最終行が ${f.len} 字だけになっている「${cut(f.para, 20)}」（最終行「${f.last}」）。言葉を縮めるか columnRatios で列幅を広げる`, e.objectId);
+            hit("layout/orphan-line", i, `Table row ${x.r + 1}, column ${x.c + 1}: only ${f.len} character(s) on the last line of "${cut(f.para, 20)}" (last line: "${f.last}"). Shorten the text or widen the column with columnRatios`, e.objectId);
           }
         }
       }

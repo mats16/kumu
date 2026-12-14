@@ -40,7 +40,7 @@ import { DOCS_COMMANDS, USAGE, parseDocArgs } from "./doc-options.ts";
 const mdOpts = (a: Args): CompileDocumentOptions => ({ fs: nodeFs(), themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
 const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(nodeFs().realpath(file))) });
 const copyright = (a: Args) => one(a, "--copyright") || defaultCopyright(one(a, "--company"));
-const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`警告: ${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}\n`));
+const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`Warning: ${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}\n`));
 
 /** テーマの名前と説明を 1 行ずつ出す。書けない値のあるファイルは、その行に誤りを出して続ける（ほかのテーマを選べるように）。 */
 function themes(a: Args): void {
@@ -50,9 +50,9 @@ function themes(a: Args): void {
     try {
       note = files[name] ? readDocTheme(files[name], nodeFs()).description : undefined;
     } catch (e) {
-      note = `（使えない: ${(e as Error).message}）`;
+      note = ` (unavailable: ${(e as Error).message})`;
     }
-    say(`${name}${name === dflt ? "（既定）" : ""}\t${note || (name === STANDARD ? DEFAULT_NOTE : `（説明がない。${name}.json の description に書く）`)}`);
+    say(`${name}${name === dflt ? " (default)" : ""}\t${note || (name === STANDARD ? DEFAULT_NOTE : ` (missing description in ${name}.json)`)}`);
   }
 }
 
@@ -60,7 +60,7 @@ function themes(a: Args): void {
 function needTheme(a: Args, d: Doc): void {
   if (d.meta.theme || one(a, "--default-theme") || !Object.keys(themeIndex(a.flags.get("--theme-file") ?? [])).some((n) => n !== STANDARD)) return;
   themes(a);
-  throw new KumuError(`テーマを選んでから組む。上の description と、資料の種類・聞き手を突き合わせて、doc.json に "theme": "<名前>" を書く（既定のままなら "theme": "${STANDARD}"）`);
+  throw new KumuError(`Choose a theme for the document and audience using the descriptions above. Set "theme": "<name>" in doc.json, or "theme": "${STANDARD}" for the default.`);
 }
 
 /** 全ファイルの競合を先に確認してから、依存する原稿と画像を写す。 */
@@ -72,9 +72,9 @@ export function copyTemplate(path: string, out: string, a: Args): void {
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const manifests = new Set([resolve(path), d.fs.realpath(path)]);
   const copies = d.readFiles.filter((file) => inside(file) && !manifests.has(file)).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
-  for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`テンプレートの外の原稿を写せない: ${name}。doc.json のフォルダ内に移す`);
+  for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`copy-template cannot copy a source outside the template: ${name}. Move it under the doc.json directory.`);
   const manifest = join(out, "doc.json");
-  for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} がもうある。空の --out フォルダを指定する`);
+  for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} already exists. Choose an empty --out directory.`);
   // remote を写すと、新しい文書の apply がテンプレートの文書を書き換える
   const { original, skeletonOk, suppress, remote, ...meta } = root;
   meta.name = "<資料名>";
@@ -84,12 +84,12 @@ export function copyTemplate(path: string, out: string, a: Args): void {
   if (ledger) meta.refs = shared ? relative(resolve(out), ledger) : relative(base, ledger);
   const files: Record<string, string | Uint8Array> = Object.fromEntries(copies.map((c) => [resolve(c.to), readFileSync(c.from)]));
   files[resolve(manifest)] = JSON.stringify(meta, null, 2) + "\n";
-  const absent = (file: string): never => { throw new KumuError(`複製予定のファイルにない: ${file}`); };
+  const absent = (file: string): never => { throw new KumuError(`Missing from the files to copy: ${file}`); };
   // 共有台帳はテキスト読み込みだけを許す。画像の存在確認には公開しない。
   const sharedText = shared ? readFileSync(shared, "utf8") : undefined;
   const fs = overlayFs({ ...nodeFs(), exists: () => false, readText: absent, readBytes: absent, textSource: (file) => ({ file, read: () => file === shared ? sharedText! : absent(file) }) }, files);
   try { compileDocument(resolve(manifest), { ...options, fs }); } catch (error) {
-    throw new KumuError(`複製先だけで解決できない原稿・画像を写せない。ローカル画像をテンプレート内に置き、原稿からの相対パスで参照する（${(error as Error).message}）`, error instanceof KumuError ? error.origin : undefined);
+    throw new KumuError(`copy-template cannot resolve all sources and images in the copy. Keep local images inside the template and reference them relative to the source (${(error as Error).message}).`, error instanceof KumuError ? error.origin : undefined);
   }
   mkdirSync(out, { recursive: true });
   for (const c of copies) { mkdirSync(dirname(c.to), { recursive: true }); writeFileSync(c.to, files[resolve(c.to)]!); }
@@ -100,19 +100,19 @@ export function copyTemplate(path: string, out: string, a: Args): void {
 /** 指摘を、決まりごとに 6 件まで出す。抑制した指摘も理由つきで出す。戻り: 要修正の数。 */
 function show(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] = []): number {
   let hard = 0;
-  for (const [sev, title] of [["error", "要修正"], ["warn", "要確認"]] as const) {
+  for (const [sev, title] of [["error", "Errors"], ["warn", "Review"]] as const) {
     const xs = ds.filter((d) => d.severity === sev);
     if (sev === "error") hard = xs.length;
     say(`\n== ${title}: ${xs.length} ==`);
     for (const rule of Object.keys(RULES)) {
       const hits = xs.filter((d) => d.rule === rule);
       for (const d of hits.slice(0, 6)) say(`[${d.label}] ${d.message}`);
-      if (hits.length > 6) say(`[${RULES[rule]!.label}] ほか ${hits.length - 6} 件`);
+      if (hits.length > 6) say(`[${RULES[rule]!.label}] and ${hits.length - 6} more`);
     }
   }
   if (suppressed.length) {
-    say(`\n== 抑制: ${suppressed.length} ==`);
-    for (const d of suppressed) say(`[${d.rule}] ${d.message}（理由: ${d.reason}）`);
+    say(`\n== Suppressed: ${suppressed.length} ==`);
+    for (const d of suppressed) say(`[${d.rule}] ${d.message} (reason: ${d.reason})`);
   }
   return hard;
 }
@@ -131,11 +131,11 @@ function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAUL
   const r = lintDoc(doc, { template: !!(md && (md.meta.template || md.meta.original)), font, mono, themePages: themePages(a) });
   // Google の文書には <!-- facts: … --> が残らず節と事実の対応を戻せないので、事実の検査は照合に使った原稿から行う
   const refs = md ? lintDocReferences(md, { today: today() }) : [];
-  if (!md) say("\n== 要確認（事実）: 原稿の doc.json と照合しなかったので、事実の検査をしなかった。kumu lint doc.json で行う ==");
+  if (!md) say("\n== Facts unchecked. No comparison with the source doc.json. Run kumu lint doc.json to check facts. ==");
   const { diagnostics, suppressed } = suppressDocDiagnostics([...r.diagnostics, ...comparisons.diagnostics, ...refs], md?.suppress, { file: md?.manifestFile, hasLayout: false, hasSource: false, hasTemplate: comparisons.hasTemplate, hasDocument: comparisons.hasDocument });
-  say("== 見出しと段落の 1 文目。見出しだけで話が通るか、1 文目を順に読んで要約になるか ==");
-  say(r.outline.join("\n") || "（見出しも本文もない）");
-  say(`\n== 本文の字数: ${r.bodyChars} 字（見出し・表・図表の題・出典・引用を除く）、1 行 約 ${roundHalfEven(r.perLine)} 字 ==`);
+  say("== Headings and first sentences. Do the headings tell the story? Do the first sentences summarize it? ==");
+  say(r.outline.join("\n") || "(No headings or body text)");
+  say(`\n== Body: ${r.bodyChars} characters excluding headings, tables, captions, sources and quotations. About ${roundHalfEven(r.perLine)} characters per line. ==`);
   return show(diagnostics, suppressed);
 }
 
@@ -152,18 +152,18 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
   const result = { manifest: null as Doc | null, diagnostics: [] as Diagnostic[], hasTemplate: false, hasDocument: false };
   const add = (rule: string, severity: "error" | "warn", message: string) => result.diagnostics.push({ rule, severity, label: RULES[rule]!.label, message });
   if (!d) {
-    say("\n== 要確認（照合）: doc.json が見つからないので、doc.json とテンプレートとの照合をしなかった。資料の doc.json を渡すか、そのフォルダで動かす ==");
+    say("\n== Comparison skipped. No doc.json found. Pass the source doc.json or run from its directory. ==");
     return result;
   }
   if (!doc.title.includes(d.name.split("｜")[0])) {
-    say(`\n（doc.json の name「${d.name}」が文書の名前「${doc.title}」にないので、照合をしなかった。資料の doc.json を渡しているか）`);
+    say(`\nComparison skipped. The document title "${doc.title}" does not contain the name "${d.name}" from doc.json. Check the source file.`);
     return result;
   }
   result.manifest = d;
   for (const message of fidelity(d, doc)) add("google/fidelity", "error", message);
   if (d.meta.template) {
     const tpl = one(a, "--template");
-    if (!tpl) say(`\n== 要確認（テンプレートとの照合）: テンプレート ${d.meta.template} の doc.json を --template で渡していないので、照合をしなかった ==`);
+    if (!tpl) say(`\n== Template comparison skipped. Pass the doc.json for template ${d.meta.template} with --template. ==`);
     else {
       const [hard, soft] = conform(d, compileDocument(tpl, { ...mdOpts(a), applyTheme: false }));
       result.hasTemplate = true;
@@ -198,10 +198,10 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
     spawnSync("pdftoppm", ["-png", "-r", "110", join(out, "doc.pdf"), join(out, "p")], { stdio: "inherit" });
     pages = readdirSync(out).filter((f) => /^p-\d+\.png$/.test(f)).length;
     const fonts = spawnSync("pdffonts", [join(out, "doc.pdf")], { encoding: "utf8" }).stdout?.split("\n").slice(2).filter(Boolean) ?? [];
-    say(`\nPDF の書体: ${[...new Set(fonts.map((x) => x.split(/\s+/)[0]!.replace(/^[A-Z]{6}\+/, "").split("-")[0]))].sort().join(", ")}（箇条書きの記号と番号は Arial になる。API で変えられない）`);
-  } else say("\n（pdftoppm がないので、ページの画像を作らなかった。poppler を入れるか、doc.pdf を開いて見る）");
-  say(`\nテキスト: ${join(out, "text.md")}\n画像: ${join(out, "p-N.png")}（${pages} ページ）\nPDF: ${join(out, "doc.pdf")}\nJSON: ${join(out, "document.json")}`);
-  if (hard) process.stderr.write("要修正が残っている（上の出力を直す）\n");
+    say(`\nPDF fonts: ${[...new Set(fonts.map((x) => x.split(/\s+/)[0]!.replace(/^[A-Z]{6}\+/, "").split("-")[0]))].sort().join(", ")} (the API fixes bullets and list numbers in Arial)`);
+  } else say("\nPage images skipped because pdftoppm is missing. Install Poppler or open doc.pdf.");
+  say(`\nText: ${join(out, "text.md")}\nImages: ${join(out, "p-N.png")} (${pages} pages)\nPDF: ${join(out, "doc.pdf")}\nJSON: ${join(out, "document.json")}`);
+  if (hard) process.stderr.write("Fix the errors above.\n");
   return hard ? 1 : 0;
 }
 
@@ -222,7 +222,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   if (a.bools.has("--version")) return say(version), 0;
   const mdPath = (i: number) => resolve(pos[i] ?? "doc.json");
   const loadForPublish = (p: string) => {
-    if (!existsSync(p)) throw new KumuError(`${p} がない。資料の doc.json を渡すか、そのフォルダで動かす（テンプレートから書き始めるなら kumu copy-template <doc.json> --out <フォルダ>）`);
+    if (!existsSync(p)) throw new KumuError(`${p} not found. Pass doc.json or run from its directory. To copy a template, run kumu copy-template <template-doc.json> --out <dir>`);
     const loaded = compileDocumentWithManifest(p, renderedOpts(a, p));
     warn(loaded.document);
     return loaded;
@@ -233,7 +233,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     const document = one(a, "--document");
     const d = compileDocument(pos[0]!, document ? renderedOpts(a, pos[0]!) : { ...mdOpts(a), renderDiagram: diagramPath });
     const r = lintDocument(d, { external: a.bools.has("--external"), today: today() });
-    const imageSizes = await resolveImageSizes(d, nodeFs(), (warning) => r.diagnostics.push({ rule: warning.rule!, severity: "warn", label: RULES[warning.rule!]!.label, message: warning.message, origin: warning.origin }), async () => { throw new Error("オフライン点検では外部画像を取得しない"); });
+    const imageSizes = await resolveImageSizes(d, nodeFs(), (warning) => r.diagnostics.push({ rule: warning.rule!, severity: "warn", label: RULES[warning.rule!]!.label, message: warning.message, origin: warning.origin }), async () => { throw new Error("Offline checks do not fetch remote images"); });
     r.diagnostics.push(...lintDocumentLayout(paginateDocument(d, undefined, imageSizes), { tb: d.theme.marginTb * 72 / 25.4, lr: d.theme.marginLr * 72 / 25.4 }));
     const tpl = one(a, "--template");
     if (tpl) {
@@ -257,8 +257,8 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     if (a.bools.has("--brief")) {
       for (const x of applied.diagnostics) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\t${x.severity}\t${x.rule}\t${x.message}`);
       if (applied.suppressed.length) {
-        say(`\n-- 抑制 ${applied.suppressed.length} 件 --`);
-        for (const x of applied.suppressed) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\tsuppressed\t${x.rule}\t理由: ${x.reason}（${x.message}）`);
+        say(`\n-- Suppressed: ${applied.suppressed.length} --`);
+        for (const x of applied.suppressed) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\tsuppressed\t${x.rule}\tReason: ${x.reason} (${x.message})`);
       }
     } else say(JSON.stringify({ ...r, diagnostics: applied.diagnostics, suppressed: applied.suppressed }, null, 2));
     return applied.diagnostics.some((x) => x.severity === "error") ? 1 : 0;
@@ -266,33 +266,33 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   if (cmd === "refs-dump" && pos.length === 1) {
     // 照合に読むだけなので、テーマは解かず図も描かない（独自テーマの文書でもテーマのファイルなしで出せる）
     const d = compileDocument(pos[0]!, { ...mdOpts(a), resolveTheme: false });
-    if (!d.refs) throw new KumuError(`${pos[0]} に refs（台帳ファイルのパス）がない。台帳だけを見るなら kumu refs-dump <台帳> を使う`);
+    if (!d.refs) throw new KumuError(`${pos[0]} has no refs ledger path. To inspect a ledger directly, run kumu refs-dump <ledger>`);
     // 節の本文は、書いた Markdown の行をそのまま出す（照合する人が原稿と同じ形で読めるように）
     const sections = docSections(d), base = d.base, lines = new Map<string, string[]>();
     const text = (file: string) => lines.get(file) ?? lines.set(file, readFileSync(resolve(base, file), "utf8").replace(/\r\n?/g, "\n").split("\n")).get(file)!;
     const units = sections.map((sec, i) => {
       const file = sec.origin?.file, next = sections[i + 1], from = d.blocks[sec.start]!.kind === "heading" ? sec.origin?.line ?? 1 : 1;
       const to = next?.origin?.file === file && d.blocks[next!.start]!.kind === "heading" ? (next!.origin?.line ?? 1) - 1 : undefined;
-      return { name: `§${i + 1}`, title: `${sec.title}${sec.origin ? `・${formatOrigin(sec.origin)}` : ""}`, factIds: sec.factIds ?? [],
+      return { name: `§${i + 1}`, title: `${sec.title}${sec.origin ? `, ${formatOrigin(sec.origin)}` : ""}`, factIds: sec.factIds ?? [],
         parts: [{ lang: "markdown", text: file ? text(file).slice(from - 1, to).join("\n").trim() : "" }] };
     });
-    return say(refsDump(units, { file: pos[0]!, today: today(), unit: "節", ledgers: [{ scope: d.refs }] })), 0;
+    return say(refsDump(units, { file: pos[0]!, today: today(), unit: "sections", ledgers: [{ scope: d.refs }] })), 0;
   }
   if (["render", "html", "live"].includes(cmd ?? "") && pos.length === 1) {
     const file = mdPath(0), out = one(a, "--out"), base64 = a.bools.has("--base64"), changed = a.bools.has("--changed");
-    if (cmd === "html" && !out) throw new KumuError("html は --out <フォルダ> で書き出し先を渡す");
-    if (cmd === "render" && (base64 ? !!out || changed : !out)) throw new KumuError("render は --out <フォルダ> または --base64 のどちらかを渡す（--changed は --out と使う）");
+    if (cmd === "html" && !out) throw new KumuError("Specify the output directory for html with --out <dir>");
+    if (cmd === "render" && (base64 ? !!out || changed : !out)) throw new KumuError("For render, choose either --out <dir> or --base64. Use --changed only with --out.");
     const size = one(a, "--size") ?? "medium";
-    if (!["large", "medium", "small"].includes(size)) throw new KumuError("--size は large・medium・small から選ぶ");
+    if (!["large", "medium", "small"].includes(size)) throw new KumuError("Choose --size large, medium or small");
     const rawPages = one(a, "--pages");
-    if (rawPages && !/^\d+(?:,\d+)*$/.test(rawPages)) throw new KumuError("--pages は 1,3 のようにページ番号をカンマで区切る");
+    if (rawPages && !/^\d+(?:,\d+)*$/.test(rawPages)) throw new KumuError("Provide comma-separated page numbers, e.g. --pages 1,3");
     const pages = rawPages?.split(",").map(Number);
     const preview = async (reads?: Set<string>) => {
       const fs = reads ? trackingFs(nodeFs(), reads) : nodeFs();
       const d = compileDocument(file, { ...renderedOpts(a, file), fs });
       for (const f of d.readFiles) reads?.add(f);
       warn(d);
-      return documentPreview(d, { copyright: copyright(reads ? parseDocArgs(argv) : a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
+      return documentPreview(d, { copyright: copyright(reads ? parseDocArgs(argv) : a), warn: (w) => process.stderr.write(`Warning: ${w.message}\n`) });
     };
     if (cmd === "live") {
       const live = start.previewOnly ? undefined : docsLive(file, liveLintFlags(parseArgs(argv), DOCS_COMMANDS.lint!));
@@ -317,7 +317,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   }
   if (cmd === "export" && pos.length === 2) {
     const kind = pos[1]!.endsWith(".docx") ? "docx" : pos[1]!.endsWith(".pdf") ? "pdf" : null;
-    if (!kind) throw new KumuError(`書き出す先は .docx か .pdf: ${pos[1]}`);
+    if (!kind) throw new KumuError(`Choose a .docx or .pdf output file: ${pos[1]}`);
     writeFileSync(pos[1]!, await exportDoc(fileId(pos[0]!), kind, client));
     return say(pos[1]!), 0;
   }
@@ -325,14 +325,14 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   if (cmd === "apply") {
     const old = pos.find((x) => !/\.json$/i.test(x));
     if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.json$/i.test(x)) ?? "doc.json", "kumu-docs apply");
-    if (pos.length > 1) throw new KumuError(`apply が受ける位置引数は doc.json だけ（${pos.join(" ")}）`);
+    if (pos.length > 1) throw new KumuError(`apply accepts only doc.json as a positional argument (received ${pos.join(" ")})`);
     const file = mdPath(0), { document: d, manifest } = loadForPublish(file);
-    const did = requireRemoteFileId(file, manifest, "文書", `kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+    const did = requireRemoteFileId(file, manifest, "document", `kumu-docs new <Drive-folder> <YYYYMMDD_name> ${file}`);
     return say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: a.bools.has("--force"), client }))), 0;
   }
   if (cmd === "new" && (pos.length === 2 || pos.length === 3)) {
     const file = mdPath(2);
-    if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
+    if (!/\.json$/i.test(file)) throw new KumuError(`new requires a .json input file: ${file}`);
     const { document: d, manifest } = loadForPublish(file);
     refuseNew(file, manifest, `kumu-docs apply ${file}`);
     needBrand(copyright(a)); // 作る前に止める（build でも止まる）
@@ -342,7 +342,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: true, client }))); // 作ったばかりなので、画面での修正もコメントもない
     } catch (e) {
       await trash(did, client); // 組めなかった文書を残さない。直してから new をやり直す
-      process.stderr.write(`組めなかったので、作った文書 ${did} をゴミ箱に移した\n`);
+      process.stderr.write(`Build failed. Moved the new document ${did} to the trash.\n`);
       throw e;
     }
     writeRemoteFileId(file, did);

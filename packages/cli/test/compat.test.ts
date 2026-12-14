@@ -65,7 +65,7 @@ test.each(["plan", "apply"])("%s は Google の応答待ちに書き出し先が
     writeFileSync(file, JSON.stringify({ ...deck, remote: { google: { fileId: "other" } } }));
     return [];
   } });
-  await expect(main([command, file, "--copyright", "© Example"], api.client)).rejects.toThrow("remote.google.fileId が Google の応答待ちに変わった");
+  await expect(main([command, file, "--copyright", "© Example"], api.client)).rejects.toThrow("changed while waiting for Google");
 });
 
 test("plan は Google の応答待ちにページが入れ替わっても組んだページのファイルと題を出す", async () => {
@@ -112,9 +112,9 @@ test("plan・apply はページ指定を Google に通信する前に検証し�
     for (const selection of ["0", "1.5", "1,", "nope"]) {
       await expect(main([command, file, "--pages", selection], client)).rejects.toThrow("--pages");
     }
-    await expect(main([command, file, "--pages", "2"], client)).rejects.toThrow("デッキは 1 ページ");
+    await expect(main([command, file, "--pages", "2"], client)).rejects.toThrow("the deck has 1 page");
   }
-  await expect(main(["new", "folder", "20261212_題", join(folder, "deck")], client)).rejects.toThrow(".json のファイル");
+  await expect(main(["new", "folder", "20261212_題", join(folder, "deck")], client)).rejects.toThrow("requires a .json input file");
   expect(calls).toEqual([]);
 });
 
@@ -132,12 +132,12 @@ test("plan・apply は一番外の deck.json の remote だけを読み、ない
   await expect(run("apply", file)).rejects.toThrow(/publish.*remote/);
   for (const cmd of ["plan", "apply"]) {
     write(file, { kind: "deck", name: "外側", pages: ["sub.json"] });
-    await expect(run(cmd, file)).rejects.toThrow(`${file} に remote.google.fileId がない。デッキを kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file} で作る`);
+    await expect(run(cmd, file)).rejects.toThrow(`${file} is missing remote.google.fileId. Create a deck with kumu new <Drive-folder> <YYYYMMDD_name> ${file}`);
     write(file, { kind: "deck", name: "外側", pages: ["sub.json"], remote: { google: { fileId: "https://docs.google.com/presentation/d/1AbC-_x/edit#slide=id.p" } } });
-    await expect(run(cmd, file)).rejects.toThrow('remote: google.fileId には URL ではなく ID を書く: "fileId": "1AbC-_x"');
+    await expect(run(cmd, file)).rejects.toThrow('remote: Use the ID from the URL for google.fileId: "fileId": "1AbC-_x"');
     write(file, { kind: "deck", name: "外側", pages: ["sub.json"], remote: { gogle: { fileId: "1AbC" } } });
-    await expect(run(cmd, file)).rejects.toThrow("知らない書き出し先 gogle（近いもの: google。書けるもの: google）");
-    await expect(run(cmd, page)).rejects.toThrow(`${cmd} は deck.json（kind: deck）を受ける`);
+    await expect(run(cmd, file)).rejects.toThrow("Unknown destination gogle (Did you mean google? Allowed destinations: google)");
+    await expect(run(cmd, page)).rejects.toThrow(`${cmd} requires deck.json (kind: deck)`);
   }
   expect(calls).toEqual([]);
   write(file, { kind: "deck", name: "外側", pages: ["sub.json"], remote: { google: { fileId: "pid" } } });
@@ -172,7 +172,7 @@ test("元のページを番号で選ぶ plan は、それを base にした spot
   expect(await plan("2")).toMatchObject({ rebuild: [2], frozen: [1, 3], selected: [{ page: 2, file: "spot.json" }] });
   expect((await plan("2")).selected[0].spotlightOf).toBeUndefined();
   expect(pickPages([2, 1, 1], old.deck).selected).toEqual([{ page: 1 }, { page: 2 }]);
-  await expect(plan("4")).rejects.toThrow("--pages 4: デッキは 3 ページ（1〜3 の番号で書く）");
+  await expect(plan("4")).rejects.toThrow("--pages 4: the deck has 3 pages. Use page numbers from 1 to 3");
   writeDeck([spot, other]);
   expect(await plan("1")).toMatchObject({ rebuild: [1], frozen: [2] }); // 元のページを並べないなら、spotlight のページを番号で選ぶ
 });
@@ -221,7 +221,7 @@ test.each(["page", "element"])("%s の symlink/.. のベースは、OS が読ん
   expect(await plan("1")).toMatchObject({ rebuild: [1], frozen: [2] }); // 字面で .. を縮めると、root と同じパスに見える
   expect(await plan("2")).toMatchObject({ rebuild: [2], frozen: [1] });
   rmSync(base);
-  expect(() => pickPages([1], old.deck)).toThrow("ファイルの実体を確認できない");
+  expect(() => pickPages([1], old.deck)).toThrow("cannot resolve the file");
 });
 
 test("テーマのファイルがないデッキ: デッキが持つ値で組み、ファイルで組んだときと同じ要求（ページのハッシュ）になる", async () => {
@@ -314,19 +314,19 @@ test("plan・apply は残すページのアイコンを確かめず、new は作
   expect(heads).toEqual(["https://api.iconify.design/tabler/database.svg"]);
   expect(writes.length).toBeGreaterThan(0);
   writes.length = 0;
-  await expect(command("plan", file, "--pages", "2")).rejects.toThrow("アイコンがない: nope:missing");
-  await expect(command("apply", file, "--pages", "2")).rejects.toThrow("アイコンがない: nope:missing");
+  await expect(command("plan", file, "--pages", "2")).rejects.toThrow("Icon not found: nope:missing");
+  await expect(command("apply", file, "--pages", "2")).rejects.toThrow("Icon not found: nope:missing");
   expect(writes).toEqual([]);
   const absent = snapshot.slides.pop()!;
-  await expect(command("plan", file, "--pages", "1")).rejects.toThrow("アイコンがない: nope:missing"); // 未作成のページは選んでいなくても作る
+  await expect(command("plan", file, "--pages", "1")).rejects.toThrow("Icon not found: nope:missing"); // 未作成のページは選んでいなくても作る
   snapshot.slides.push(absent);
   absent.pageElements = [{ shape: { text: { textElements: [{ textRun: { style: { link: { pageObjectId: snapshot.slides[0]!.objectId } } } }] } } }];
-  await expect(command("apply", file, "--pages", "1")).rejects.toThrow("アイコンがない: nope:missing"); // 作り直す先へのリンクを持つページも確かめる
+  await expect(command("apply", file, "--pages", "1")).rejects.toThrow("Icon not found: nope:missing"); // 作り直す先へのリンクを持つページも確かめる
   absent.pageElements = [];
   expect(writes).toEqual([]);
   const fresh = join(dir, "partial-new.json");
   writeFileSync(fresh, JSON.stringify(partial)); // remote があると、new はアイコンを確かめる前に止まる
-  await expect(command("new", "folder", "20261203_test", fresh)).rejects.toThrow("アイコンがない: nope:missing");
+  await expect(command("new", "folder", "20261203_test", fresh)).rejects.toThrow("Icon not found: nope:missing");
   expect(writes).toEqual([]); // 上げる呼び出しは上の fetch が断るので、404 より先ならテストが失敗する
 });
 
@@ -341,11 +341,11 @@ test("checkIcons: ない名前は止め、確かめられない名前は警告�
       return new Response("", { status: 503 });
     },
   });
-  await expect(checkIcons(["nope:x"], undefined, client, iconsCacheFile)).rejects.toThrow("アイコンがない: nope:x。名前は https://icon-sets.iconify.design/ で探す");
+  await expect(checkIcons(["nope:x"], undefined, client, iconsCacheFile)).rejects.toThrow("Icon not found: nope:x. Look up its name at https://icon-sets.iconify.design/");
   await checkIcons(["flaky:x", "busy:x"], undefined, client, iconsCacheFile);
   expect(errs).toEqual([
-    "警告: アイコンの名前を確かめられなかった: busy:x（503）。組むときに Slides API が取れなければ止まる",
-    "警告: アイコンの名前を確かめられなかった: flaky:x（fetch failed）。組むときに Slides API が取れなければ止まる",
+    "Warning: could not verify icon name busy:x (503). The build will stop if the Slides API cannot fetch it",
+    "Warning: could not verify icon name flaky:x (fetch failed). The build will stop if the Slides API cannot fetch it",
   ]);
   expect(() => readFileSync(iconsCacheFile)).toThrow(); // 確かめられなかった名前は覚えない
 });
@@ -390,24 +390,24 @@ test("new: 作る前に確認できなかったアイコンは同じ実行では
   await command();
   expect({ heads, uploads, trashed }).toEqual({ heads: 1, uploads: 1, trashed: 0 });
   expect(batches).toBeGreaterThan(0);
-  expect(warnings.filter((s) => s.includes("アイコンの名前を確かめられなかった")).length).toBe(1);
+  expect(warnings.filter((s) => s.includes("could not verify icon name")).length).toBe(1);
   expect(() => readFileSync(iconsCacheFile)).toThrow(); // 回線の失敗を成功のキャッシュに残さない
   const written = { ...source, remote: { google: { fileId: "created" } } };
   expect(readFileSync(file, "utf8")).toBe(JSON.stringify(written, null, "\t") + "\n"); // ほかのキー・字下げ・末尾の改行を保つ
   expect(readFileSync(join(elsewhere, "new-once.JSON"), "utf8")).toBe(decoy);
-  await expect(command()).rejects.toThrow(`${file} にはもう remote.google.fileId（created）がある。そのファイルを組み直すなら kumu apply ${file}`);
+  await expect(command()).rejects.toThrow(`${file} already has remote.google.fileId (created). Run kumu apply ${file} to rebuild that file`);
   expect({ heads, uploads }).toEqual({ heads: 1, uploads: 1 }); // 作る前に止まる
   writeFileSync(file, JSON.stringify({ ...source, remote: undefined }));
-  await expect(command()).rejects.toThrow("アイコンがない: tabler:database");
+  await expect(command()).rejects.toThrow("Icon not found: tabler:database");
   expect({ heads, uploads, trashed }).toEqual({ heads: 2, uploads: 1, trashed: 0 });
-  await expect(main(["new", "folder", "20261203_test", pageFile, "--copyright", "© Example"], client)).rejects.toThrow("new は deck.json（kind: deck）を受ける");
+  await expect(main(["new", "folder", "20261203_test", pageFile, "--copyright", "© Example"], client)).rejects.toThrow("new requires deck.json (kind: deck)");
 });
 
 test("react-icons の名前: 理由と Iconify の名前の候補を返して止める", () => {
-  expect(() => rejectReactIcon("TbDatabase")).toThrow('react-icons のアイコン（TbDatabase）は組めない。Iconify の名前（"tabler:database"）に書き換え、https://icon-sets.iconify.design/ で同じ図柄か確かめる');
+  expect(() => rejectReactIcon("TbDatabase")).toThrow('Unsupported react-icons icon (TbDatabase). Use an Iconify name ("tabler:database") and verify the icon at https://icon-sets.iconify.design/');
   expect(() => rejectReactIcon("TbSquareNumber1")).toThrow('"tabler:square-number-1"');
   expect(() => rejectReactIcon("SiGooglecloud")).toThrow('"simple-icons:googlecloud"');
-  expect(() => rejectReactIcon("FaBeer")).toThrow('Iconify の名前（"tabler:database" など）');
+  expect(() => rejectReactIcon("FaBeer")).toThrow('Iconify name (e.g. "tabler:database")');
 });
 
 test("テーマのファイル: spec と同じ形の確かめ（v2 の色の名前を読んだあと）で止める", () => {
@@ -416,10 +416,10 @@ test("テーマのファイル: spec と同じ形の確かめ（v2 の色の名�
     writeFileSync(f, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...o }));
     return () => readTheme(f, nodeFs());
   };
-  expect(bad({ fonts: "x" })).toThrow("（theme）: 知らないキー fonts（近いもの: font。書けるもの: description・font・mono・copyright・company・cornerRadius・colors・footer・badgeSlot・pageLayouts・cover・divider。");
-  expect(bad({ cover: [{ tone: "dim" }] })).toThrow("（theme）.cover: ");
-  expect(bad({ cover: [{ layout: "Title" }] })).toThrow("（theme）.cover: "); // 会社のテンプレートのレイアウトの名前は書けない
-  expect(bad({ colors: { INVERSE: "12345" } })).toThrow("（theme）.colors: ");
+  expect(bad({ fonts: "x" })).toThrow(" (theme): Unknown key fonts (Did you mean font? Allowed keys: description, font, mono, copyright, company, cornerRadius, colors, footer, badgeSlot, pageLayouts, cover, divider");
+  expect(bad({ cover: [{ tone: "dim" }] })).toThrow(" (theme).cover: ");
+  expect(bad({ cover: [{ layout: "Title" }] })).toThrow(" (theme).cover: "); // 会社のテンプレートのレイアウトの名前は書けない
+  expect(bad({ colors: { INVERSE: "12345" } })).toThrow(" (theme).colors: ");
 });
 
 process.on("exit", () => rmSync(dir, { recursive: true, force: true }));

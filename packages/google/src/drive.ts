@@ -70,12 +70,12 @@ export async function guard(
   const last = props.appProperties?.[key];
   const comments = listed.filter((c) => !c.resolved && !c.deleted && !ignored?.has(c.id));
   const cut = (s: string, n: number) => Array.from(s).slice(0, n).join("");
-  for (const c of comments.slice(0, 5)) client.err(`コメント: 「${cut(c.quotedFileContent?.value ?? "", 30)}」に「${cut(c.content ?? "", 60)}」`); // どの文に付いた、どんなコメントか
-  const why = [...(last && last !== r ? ["前に組んだあとに画面で直されている"] : []), ...(comments.length ? [`未解決のコメントが ${comments.length} 件ある`] : [])];
+  for (const c of comments.slice(0, 5)) client.err(`Comment on "${cut(c.quotedFileContent?.value ?? "", 30)}": "${cut(c.content ?? "", 60)}"`); // どの文に付いた、どんなコメントか
+  const why = [...(last && last !== r ? ["manual edits since the last build"] : []), ...(comments.length ? [`unresolved comments: ${comments.length}`] : [])];
   if (why.length && !stop) return why;
   if (why.length) {
-    throw new DriveConflictError("組み直すと、画面での修正が消え、コメントは付け先を失う: " + why.join("、")
-      + `。直しとコメントへの対応を ${src} に入れてから、--force を付けて組み直す`);
+    throw new DriveConflictError("Rebuilding would overwrite manual edits and detach comments: " + why.join(", ")
+      + `. Incorporate the edits and address the comments in ${src} before rebuilding with --force`);
   }
   return null;
 }
@@ -94,6 +94,6 @@ export async function stamp(
       description: built.description,
     });
   } catch (e) {
-    throw new KumuError(`編集検知用の記録は保存したが、Drive の公開メタデータの更新に失敗した: ${(e as Error).message}`);
+    throw new KumuError(`Saved the edit tracking record, but could not update public Drive metadata: ${(e as Error).message}`);
   }
 }

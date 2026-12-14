@@ -98,7 +98,7 @@ test("別の行やキッカーの左にある札は、キッカーの幅を縮�
       { title: "本文", kicker: "通常の長さのキッカー", badges: [{ text: "B" }] },
     ], {}, theme);
     expect(textOf(d, "通常の長さのキッカー").box).toEqual(textOf(d, "札なしのキッカー").box);
-    expect(d.warnings.some((w: string) => w.includes("キッカーが右上の札の手前で折り返す"))).toBe(false);
+    expect(d.warnings.some((w: string) => w.includes("may wrap before the top-right badges"))).toBe(false);
   }
 });
 
@@ -122,19 +122,19 @@ test("ファイルと値の札の社外秘はデッキで 1 つにまとめ、�
   ]) {
     const ds = (await lint(presentationOf(c))).filter((d) => d.rule === "text/confidential");
     expect(ds).toHaveLength(2);
-    expect(ds.find((d) => d.page === 0)?.message).toBe("右上の札に社外秘の表示: 2 ページ（p1〜p2）。社内向けなら意図どおり。顧客向けなら、その札を外す");
+    expect(ds.find((d) => d.page === 0)?.message).toBe("Confidentiality badge in the top right on 2 pages (p1–p2). Keep it for internal use only. Remove it from customer presentations");
     expect(ds.find((d) => d.page === 3)?.message).toContain("Confidential");
   }
 });
 
 test("札の幅が置き場所に入らない、記法や改行がある、知らないキーを書いた札は止める", async () => {
   const many = Array.from({ length: 6 }, (_, i) => ({ text: `Private Preview ${i}` }));
-  await expect(build([{ title: "t", badges: many }])).rejects.toThrow("札が置き場所の幅（テーマの badgeSlot.w 3 in）に入らない");
-  for (const text of ["**Beta**", "a<br>b", "a\nb", " "]) await expect(build([{ title: "t", badges: [{ text }] }])).rejects.toThrow("札の文字は記法なしの 1 行で書く");
-  await expect(build([{ title: "t", badges: [{ text: "Beta", color: "ACCENT" }] }])).rejects.toThrow(".badges[0]: 知らないキー color");
+  await expect(build([{ title: "t", badges: many }])).rejects.toThrow("badges exceed the theme badgeSlot.w (3 in");
+  for (const text of ["**Beta**", "a<br>b", "a\nb", " "]) await expect(build([{ title: "t", badges: [{ text }] }])).rejects.toThrow("use one line of plain text for the badge");
+  await expect(build([{ title: "t", badges: [{ text: "Beta", color: "ACCENT" }] }])).rejects.toThrow(".badges[0]: Unknown key color");
   await expect(build([{ title: "t", badges: [] }])).rejects.toThrow(".badges");
-  await expect(build([{ title: "t", badges: [{ text: "Beta", backgroundColor: "NAVY" }] }])).rejects.toThrow(".badges[0].backgroundColor: \"NAVY\" は書けない（色の名前（"); // 札の中の色も役割の名前で読む
-  await expect(build([{ type: "spotlight", base: "p0.json", focus: ["a"], badges: [{ text: "Beta" }] }])).rejects.toThrow("知らないキー badges");
+  await expect(build([{ title: "t", badges: [{ text: "Beta", backgroundColor: "NAVY" }] }])).rejects.toThrow(".badges[0].backgroundColor: Invalid value \"NAVY\" (expected color role ("); // 札の中の色も役割の名前で読む
+  await expect(build([{ type: "spotlight", base: "p0.json", focus: ["a"], badges: [{ text: "Beta" }] }])).rejects.toThrow("Unknown key badges");
 });
 
 test("テーマの badgeSlot で置き場所を替え、幅を広げれば多くの札が入る。知らないキーは止める", async () => {
@@ -142,9 +142,9 @@ test("テーマの badgeSlot で置き場所を替え、幅を広げれば多く
   const d = await build([{ title: "t", badges: many }], {}, { badgeSlot: { x: 6.73, w: 6 } });
   const last = badge(d, `${d.slides[0]}_b4`);
   expect(last.box[0]! + last.box[2]!).toBeCloseTo(12.73, 2);
-  await expect(build([{ title: "t" }], {}, { badgeSlot: { x: 1, z: 2 } })).rejects.toThrow("badgeSlot: 知らないキー z");
+  await expect(build([{ title: "t" }], {}, { badgeSlot: { x: 1, z: 2 } })).rejects.toThrow("badgeSlot: unknown key z");
   const low = await build([{ title: "t" }], {}, { badgeSlot: { y: 0.7 } });
-  expect(low.warnings.some((w: string) => w.includes("テーマの badgeSlot が、版面 page のタイトルに重なる"))).toBe(true);
+  expect(low.warnings.some((w: string) => w.includes("The theme badgeSlot overlaps the title in layout page"))).toBe(true);
 });
 
 test("キッカーが札の手前で折り返す見込み、同じ札の色の揺れ、札に重なる部品を警告する", async () => {
@@ -155,9 +155,9 @@ test("キッカーが札の手前で折り返す見込み、同じ札の色の�
     { title: "t", kicker: "キッカーの言葉".repeat(11) }, // 札がなければ 1 行に入る長さ
   ]);
   const ws: string[] = d.warnings;
-  expect(ws.filter((w) => w.includes("キッカーが右上の札の手前で折り返す見込み")).map((w) => w.slice(0, 4))).toEqual(["[p1]"]);
-  expect(ws).toContainEqual(expect.stringContaining("札「Beta」の地の色がページによって違う（p1: STAGE_PREVIEW、p2: 枠線だけ）。同じ札は同じ backgroundColor にそろえる"));
-  expect(ws.some((w) => /\[p3\] 右上の札（.*\.badges\[0\]）が .*areas\.image\[0\] に重なる/.test(w))).toBe(true);
+  expect(ws.filter((w) => w.includes("may wrap before the top-right badges")).map((w) => w.slice(0, 4))).toEqual(["[p1]"]);
+  expect(ws).toContainEqual(expect.stringContaining("Badge \"Beta\" uses different backgrounds across pages (p1: STAGE_PREVIEW, p2: outline only). Use the same backgroundColor for the same badge."));
+  expect(ws.some((w) => /\[p3\] Top-right badge \(.*\.badges\[0\]\) overlaps .*areas\.image\[0\]/.test(w))).toBe(true);
 });
 
 test("spotlight は元のページの札を引き継ぎ、覆いの下に描く。デッキの名前の末尾はフッターに付けない", async () => {
@@ -178,5 +178,5 @@ test("札の見本（fixtures/parity/deck_badges.json）は lint の error な�
   const l = await loadDeck(join(import.meta.dir, "../../../fixtures/parity/deck_badges.json"), opts);
   const ds = await lint(presentationOf(l), { warnings: l.deck.warningSources });
   expect(ds.filter((x) => x.severity === "error")).toEqual([]);
-  expect(ds.filter((x) => x.rule === "text/confidential").map((x) => x.message)).toEqual(["右上の札に社外秘の表示: 1 ページ（p2）。社内向けなら意図どおり。顧客向けなら、その札を外す"]);
+  expect(ds.filter((x) => x.rule === "text/confidential").map((x) => x.message)).toEqual(["Confidentiality badge in the top right on 1 page (p2). Keep it for internal use only. Remove it from customer presentations"]);
 });

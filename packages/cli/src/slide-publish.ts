@@ -25,8 +25,8 @@ function readDeckManifest(file: string, cmd: string, snapshot?: VirtualFS) {
   const disk = nodeFs();
   const fs = snapshot ?? overlayFs(disk, { [file]: inputFile(file, () => disk.readText(file)) });
   const data = readJson(file, fs);
-  if (data?.kind !== "deck") throw new KumuError(`${cmd} は deck.json（kind: deck）を受ける（組むデッキの ID を remote に持つため）。ページのファイルなら、deck.json の pages に並べてそれを渡す: ${file}`);
-  if (data.description !== undefined && typeof data.description !== "string") throw new KumuError(`${file}.description: 文字列で書く`, { file, pointer: "/description" });
+  if (data?.kind !== "deck") throw new KumuError(`${cmd} requires deck.json (kind: deck) to store the destination ID in remote. List page files under pages in deck.json and pass that manifest. Received: ${file}`);
+  if (data.description !== undefined && typeof data.description !== "string") throw new KumuError(`${file}.description: Expected a string`, { file, pointer: "/description" });
   return { fs, data };
 }
 
@@ -41,7 +41,7 @@ type PublishOptions = {
 export class PublishImageError extends KumuError {
   readonly file: string;
   constructor(file: string) {
-    super(`手元の画像「${file}」を公開用に準備できません。画像の読み取り権限と一時フォルダの空き容量・書き込み権限を確認してください。`);
+    super(`Cannot prepare local image "${file}" for publishing. Check read access to the image and free space and write access in the temporary directory.`);
     this.file = file;
   }
 }
@@ -66,15 +66,15 @@ async function withDeck<T>(deck: BuiltDeck, o: PublishOptions, run: (deck: Built
     // 片付けの失敗で、作成済みの ID や更新時のエラーを失わない。
     if (dir) {
       try { fs.rmSync(dir, { recursive: true, force: true }); }
-      catch { o.client.err(`警告: 公開用の一時画像を削除できなかった。手で削除する: ${dir}`); }
+      catch { o.client.err(`Warning: Could not delete temporary images after publishing. Remove manually: ${dir}`); }
     }
   }
 }
 
 export async function createSlides(file: string, folder: string, name: string, o: PublishOptions) {
   const { client, iconsCacheFile } = o;
-  if (!/\.json$/i.test(file)) throw new KumuError(`new の入力は .json のファイルにする: ${file}`);
-  if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
+  if (!/\.json$/i.test(file)) throw new KumuError(`new requires a .json input file: ${file}`);
+  if (!/^\d{8}_/.test(name)) throw new KumuError("Start the Drive file name with YYYYMMDD_: " + name);
   const { fs, data } = readDeckManifest(file, "new", o.preview?.input.meta.fs);
   refuseNew(file, data, `kumu apply ${file}`);
   const { loaded } = o.preview ? await encodeWithFonts(o.preview.input, fontsCacheDir())
@@ -103,7 +103,7 @@ export async function publishSlides(cmd: "new" | "plan" | "apply", a: SlideArgs,
   need(a, 2);
   const arg = a.pos[1]!, file = resolve(arg);
   if (!/\.json$/i.test(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
-  if (a.pos.length > 2) throw new KumuError(`${cmd} が受ける位置引数は deck.json だけ（${a.pos.slice(2).join(" ")}）。組むページは --pages <番号>,… で選ぶ（番号は kumu pages ${arg}）`);
+  if (a.pos.length > 2) throw new KumuError(`${cmd} accepts only deck.json as a positional argument (extra arguments: ${a.pos.slice(2).join(" ")}). Select pages with --pages 3,5 using numbers from kumu pages ${arg}`);
   const update = { ...options, requested: pages(a) };
   return cmd === "plan" ? (await planSlides(file, update)).plan : applySlides(file, { ...update, force: a.bools.has("--force") });
 }
@@ -125,17 +125,17 @@ async function updateDeck(file: string, o: UpdateOptions, current: ReturnType<ty
 async function prepareUpdate(cmd: "plan" | "apply", file: string, o: UpdateOptions) {
   const { client, requested } = o;
   const initial = readDeckManifest(file, cmd, o.preview?.input.meta.fs);
-  const pid = requireRemoteFileId(file, initial.data, "デッキ", `kumu new <Drive のフォルダ> <YYYYMMDD_名前> ${file}`);
+  const pid = requireRemoteFileId(file, initial.data, "deck", `kumu new <Drive-folder> <YYYYMMDD_name> ${file}`);
   if (requested) assertPageRange(requested, readPageSources(file, initial.fs, "skip").pages.length);
 
   const fields = cmd === "apply" ? PLAN_FIELDS : `revisionId,slides(objectId),${DECK_FIELDS}`;
   const remote = await client.request("GET", `${SLIDES}/${pid}?fields=title,${fields}`);
   const current = o.preview ? initial : readDeckManifest(file, cmd);
   if (remoteOf(file, current.data)?.google?.fileId !== pid) {
-    throw new KumuError(`${file} の remote.google.fileId が Google の応答待ちに変わった。書き出し先を確認して kumu ${cmd} ${file} をやり直す`, { file, pointer: "/remote/google/fileId" });
+    throw new KumuError(`remote.google.fileId in ${file} changed while waiting for Google. Verify the destination and retry kumu ${cmd} ${file}`, { file, pointer: "/remote/google/fileId" });
   }
   const { deck, localTheme } = await updateDeck(file, o, current, remote);
-  client.clock.lap("要求を作る");
+  client.clock.lap("Prepare requests");
   const pick = requested ? pickPages(requested, deck) : null;
   const extra = pick ? { selected: selectedPages(file, deck, pick) } : {};
   const only = pick?.only ?? null;

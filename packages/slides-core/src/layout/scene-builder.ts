@@ -37,8 +37,8 @@ function fitTextFrames(nodes: SceneNode<"estimated">[]): SceneNode<"estimated">[
 
 function blockWidth(b: Block, fallback: number, where: string, field: string): number {
   const w = b.w !== undefined ? b.w + 2 * INSET : Math.min(fallback, PAGE_W - (b.x - INSET));
-  if (w <= 2 * INSET) throw new KumuError(`${where}: ${field}.x から右端まで文字の幅がない。${field}.x を左に戻すか ${field}.w を書く`);
-  if (b.x - INSET + w > PAGE_W + 0.01) throw new KumuError(`${where}: 文字の枠がページの右端を越える。${field}.x か ${field}.w を小さくする`);
+  if (w <= 2 * INSET) throw new KumuError(`${where}: no room for text between ${field}.x and the right edge. Decrease ${field}.x or set ${field}.w.`);
+  if (b.x - INSET + w > PAGE_W + 0.01) throw new KumuError(`${where}: the text box exceeds the right edge of the page. Reduce ${field}.x or ${field}.w.`);
   return w;
 }
 
@@ -201,10 +201,10 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
   private variant(kind: "cover" | "section", n: number, background: Background | null = null): [string, number, [string, string, string, string], PageLayout] {
     const vs = this.theme.variants[kind] ?? [];
     const v = vs.length ? vs[n - 1] : n === 1 ? { tone: "dark", pageLayout: null, bg: INVERSE } : undefined;
-    const what = kind === "cover" ? "表紙" : "扉";
+    const what = kind === "cover" ? "cover" : "divider";
     if (!v) {
-      const have = vs.map((x, i) => `${i + 1}（地: ${x.tone}）`).join(", ") || "1";
-      throw new KumuError(`${what}のパターン ${n} がない（テーマの ${kind === "cover" ? "cover" : "divider"} にあるのは ${have}）`);
+      const have = vs.map((x, i) => `${i + 1} (background: ${x.tone})`).join(", ") || "1";
+      throw new KumuError(`Unknown ${what} variant ${n}. Available variants in theme field ${what}: ${have}`);
     }
     const name = v.pageLayout ?? kind;
     const l = this.layoutDefs.pageLayouts[name] ?? BUILTIN[kind]!;
@@ -216,7 +216,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
       d.footColor = this.resolveColor(TONES[tone]![3]);
       d.dark = tone === "dark";
     }
-    const tw = blockWidth(l.title, Math.min(W + 2 * INSET, PAGE_W - (X - INSET)) - (l.title.x - X), `${what}のタイトル（版面 ${name} の title）`, "title");
+    const tw = blockWidth(l.title, Math.min(W + 2 * INSET, PAGE_W - (X - INSET)) - (l.title.x - X), `${what} title (title in layout ${name})`, "title");
     return [sid, tw, TONES[tone]!, l];
   }
 
@@ -239,7 +239,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     const titleBox: Rect = [t.x - INSET, snap(t.y + TITLE_GAP), tw + 2 * INSET, 0.5];
     if (badgePlacement === "corner") {
       const hit = badgeRects.findIndex((r) => rectCross(r, titleBox));
-      if (hit >= 0) this.warn(`右上角の札（${this.at ? `${this.at}.badges[${hit}]` : `badges[${hit}]`}）がタイトルに重なる。版面の title.y を下げるか、札を外す`, this.at ? `${this.at}.badges[${hit}]` : null, undefined, this.pageAt("badges", hit));
+      if (hit >= 0) this.warn(`Top-right badges (${this.at ? `${this.at}.badges[${hit}]` : `badges[${hit}]`}) overlap the title. Increase title.y in the layout or remove the badges.`, this.at ? `${this.at}.badges[${hit}]` : null, undefined, this.pageAt("badges", hit));
     }
     if (kicker && typeof kicker === "object" && kicker.placement === "corner") {
       const boxes = kickerCornerBoxes(kicker, metrics);
@@ -256,8 +256,8 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
         (this.textBounds[sid] ??= []).push(boxes.text);
       }
       const badgeHit = badgeRects.findIndex((r) => rectCross(boxes.all, r));
-      if (badgeHit >= 0) this.warn(`左上のキッカーのタブが右上の札（${this.at ? `${this.at}.badges[${badgeHit}]` : `badges[${badgeHit}]`}）に重なる。キッカーか札を短くする`, this.at ? `${this.at}.kicker` : null, undefined, this.pageAt("kicker"));
-      if (rectCross(boxes.all, titleBox)) this.warn("左上のキッカーのタブがタイトルに重なる。版面の title.y を下げるか、kicker.placement を title にする", this.at ? `${this.at}.kicker` : null, undefined, this.pageAt("kicker"));
+      if (badgeHit >= 0) this.warn(`The top-left kicker tab overlaps the top-right badges (${this.at ? `${this.at}.badges[${badgeHit}]` : `badges[${badgeHit}]`}). Shorten the kicker or badges.`, this.at ? `${this.at}.kicker` : null, undefined, this.pageAt("kicker"));
+      if (rectCross(boxes.all, titleBox)) this.warn("The top-left kicker tab overlaps the title. Increase title.y in the layout or set kicker.placement to title.", this.at ? `${this.at}.kicker` : null, undefined, this.pageAt("kicker"));
     } else if (kicker) {
       const obj = typeof kicker === "object";
       const text = obj ? (kicker.num ? `${kicker.num} ${kicker.text!}` : kicker.text!) : kicker;
@@ -265,15 +265,15 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
       const left = badgeRects.find((r) => rectCross(r, [t.x - INSET, t.y, tw + 2 * INSET, 0.26]))?.[0] ?? null;
       const kw = left === null ? tw + 2 * INSET : Math.min(tw + 2 * INSET, left - BADGE_CLEAR - (t.x - INSET));
       if (left !== null && (kw <= 2 * INSET || estLines(text, kw - 2 * INSET, 11, false, true, metrics) > 1))
-        this.warn(`キッカーが右上の札の手前で折り返す見込み「${text}」（使える幅 ${Math.max(kw - 2 * INSET, 0).toFixed(2)} in）。キッカーを短くするか、札を減らす`, this.at ? `${this.at}.${field}` : null, undefined, obj ? this.pageAt("kicker", "text") : this.pageAt("kicker"));
+        this.warn(`Kicker "${text}" may wrap before the top-right badges (${Math.max(kw - 2 * INSET, 0).toFixed(2)} in available). Shorten it or use fewer badges.`, this.at ? `${this.at}.${field}` : null, undefined, obj ? this.pageAt("kicker", "text") : this.pageAt("kicker"));
       this.fieldText(sid, field, { x: t.x - INSET, y: t.y, w: Math.max(kw, 2 * INSET + 0.1), h: 0.26, parts: text, size: 11, color: accent, bold: true });
     }
     let sz = 24;
     while ((emWidth(title, false, true, undefined, metrics) * sz) / 72 > tw && sz > 18) sz -= 0.5;
-    if (sz < 24) this.warn(`見出しを ${sz}pt に縮めた「${title}」`, this.at ? `${this.at}.title` : null, undefined, this.pageAt("title"));
+    if (sz < 24) this.warn(`Reduced heading to ${sz} pt: "${title}"`, this.at ? `${this.at}.title` : null, undefined, this.pageAt("title"));
     this.fieldText(sid, "title", { x: t.x - INSET, y: snap(t.y + TITLE_GAP), w: tw + 2 * INSET, h: 0.5, parts: title, size: sz, color: head, bold: true });
     if (lead) {
-      if (estLines(lead, tw, 12, false, false, metrics) > 1) this.warn(`リードが 2 行の見込み「${lead}」`, this.at ? `${this.at}.lead` : null, undefined, this.pageAt("lead"));
+      if (estLines(lead, tw, 12, false, false, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${lead}"`, this.at ? `${this.at}.lead` : null, undefined, this.pageAt("lead"));
       this.fieldText(sid, "lead", { x: t.x - INSET, y: snap(t.y + LEAD_AT), w: tw + 2 * INSET, h: 0.34, parts: lead, size: 12, ...(dark ? { color: ink } : {}) });
     }
     return sid;
@@ -288,7 +288,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     const lines = title.split("\n").length;
     this.fieldText(s, "title", { x: t.x - INSET, y: ty, w: tw, h: 0.62 * lines, parts: title, size: 34, color: head, bold: true, spacing: 110 });
     if (sub) this.fieldText(s, "sub", { x: t.x - INSET, y: ty + 0.62 * lines + 0.23, w: tw, h: 0.4, parts: sub, size: 13, color: accent, bold: true });
-    const at = (b: Block, field: "company" | "speaker") => ({ x: b.x - INSET, y: b.y, w: blockWidth(b, tw, `表紙の${field === "company" ? "会社名" : "話す人"}`, field) });
+    const at = (b: Block, field: "company" | "speaker") => ({ x: b.x - INSET, y: b.y, w: blockWidth(b, tw, `cover ${field}`, field) });
     const { name, role, company } = speaker ?? this.theme.author;
     if (name || role) {
       const parts: Parts = name && role ? [[name, { bold: true }], [`   ${role}`, { size: 11, color: foot }]] : name || role!;

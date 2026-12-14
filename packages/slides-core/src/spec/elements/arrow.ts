@@ -38,18 +38,18 @@ export function link(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, orig
     const at = v.lastIndexOf(".");
     const i = v.slice(0, at), side = v.slice(at + 1);
     if (!has(SITE, side))
-      throw new KumuError(sp.ids.has(i) ? `${loc}（arrow）.${k}: 「${v}」の辺「${side}」はない（top・bottom・left・right）`
-        : `${loc}（arrow）.${k}: id「${v}」の部品がない（このページにあるもの: ${[...sp.ids.keys()].join("・") || "なし"}）`);
+      throw new KumuError(sp.ids.has(i) ? `${loc} (arrow).${k}: invalid side "${side}" on "${v}". Choose top, bottom, left or right.`
+        : `${loc} (arrow).${k}: no element with id "${v}". Available IDs on this page: ${[...sp.ids.keys()].join(", ") || "none"}`);
     return [i, side];
   };
   const end = (v: unknown, k: string): R => {
     if (Array.isArray(v)) {
       if (bounds && !(0 <= v[0] && v[0] <= bounds[0] + 0.01 && 0 <= v[1] && v[1] <= bounds[1] + 0.01))
-        throw new KumuError(`${loc}（arrow）.${k}: ${show(v)} は frame の外（ページの左上から、点は ${fixed(origin[0] + v[0])}, ${fixed(origin[1] + v[1])} in、`
-          + `frame は左端 ${fixed(origin[0])} in・上端 ${fixed(origin[1])} in・右端 ${fixed(origin[0] + bounds[0])} in・下端 ${fixed(origin[1] + bounds[1])} in）`);
+        throw new KumuError(`${loc} (arrow).${k}: ${show(v)} is outside the frame. From the top left of the page, the point is at (${fixed(origin[0] + v[0])}, ${fixed(origin[1] + v[1])}) in. `
+          + `Frame bounds in inches: left ${fixed(origin[0])}, top ${fixed(origin[1])}, right ${fixed(origin[0] + bounds[0])}, bottom ${fixed(origin[1] + bounds[1])}.`);
       return [origin[0] + v[0], origin[1] + v[1], 0, 0];
     }
-    if (!sp.ids.has(v as string)) throw new KumuError(`${loc}（arrow）.${k}: id「${showText(v)}」の部品がない（このページにあるもの: ${[...sp.ids.keys()].join("・") || "なし"}）`);
+    if (!sp.ids.has(v as string)) throw new KumuError(`${loc} (arrow).${k}: no element with id "${showText(v)}". Available IDs on this page: ${[...sp.ids.keys()].join(", ") || "none"}`);
     return sp.ids.get(v as string)!;
   };
   const [fa, sa] = split(e.from, "from"), [fb, sb] = split(e.to, "to");
@@ -62,16 +62,16 @@ export function link(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, orig
   const route = e.route ?? "straight", off = e.offset ?? 0, sided = Boolean(sa || sb);
   let bent = route === "bent", elbow = false;
   const strs = typeof fa === "string" && typeof fb === "string";
-  if (sided && !strs) throw new KumuError(`${loc}（arrow）: 辺を書いた矢印は、両端を id にする（[x, y] の点には辺がない。点まで引くなら、辺を書かない）`);
-  if (sided && !(sa && sb)) throw new KumuError(`${loc}（arrow）: 辺は両端に書く（from は「${showText(e.from)}」、to は「${showText(e.to)}」。片方だけでは、もう片方の辺が決まらない）`);
-  if (sided && has(e, "route")) throw new KumuError(`${loc}（arrow）.route: 両端に辺を書いたら route は書かない（線の形は辺から決まる。直交する辺は 1 回、向き合う辺は 2 回折れる）`);
-  if (off && (route !== "straight" || sided || !strs)) throw new KumuError(`${loc}（arrow）.offset: 線をずらすのは、両端を id で指したまっすぐの矢印だけ（折れ線、辺を書いた端、[x, y] の端には書けない）`);
-  if (has(e, "depth") && !(sided && sa === sb)) throw new KumuError(`${loc}（arrow）.depth: 深さは U 字の矢印（両端に同じ向きの辺を書いたもの。"a.bottom" から "b.bottom" など）だけに書ける`);
+  if (sided && !strs) throw new KumuError(`${loc} (arrow): specifying sides requires IDs at both ends. Omit sides to use [x, y] points.`);
+  if (sided && !(sa && sb)) throw new KumuError(`${loc} (arrow): specify a side at both ends (from "${showText(e.from)}", to "${showText(e.to)}"). A single side leaves the other end ambiguous.`);
+  if (sided && has(e, "route")) throw new KumuError(`${loc} (arrow).route: omit route when both sides are specified. Perpendicular sides produce one bend and facing sides produce two.`);
+  if (off && (route !== "straight" || sided || !strs)) throw new KumuError(`${loc} (arrow).offset: use offset only on straight arrows between IDs without explicit sides or [x, y] points`);
+  if (has(e, "depth") && !(sided && sa === sb)) throw new KumuError(`${loc} (arrow).depth: only U-shaped arrows support depth. Specify the same side at both ends, e.g. "a.bottom" to "b.bottom".`);
   const boxed = Boolean(a && b);
   if (off) a = b = null; // ずらした線は図形につながない
   if ((bent || sided) && !(a && b))
-    throw new KumuError(`${loc}（arrow）${sided ? "" : ".route"}: ${sided ? "辺を書いた矢印" : "折れ線（bent）"}は、`
-      + "両端を id でつなげる部品（card・code・box・tag・stat と、塗りか枠線のある text。shape は四角か角丸）に引く");
+    throw new KumuError(`${loc} (arrow)${sided ? "" : ".route"}: ${sided ? "Arrows with explicit sides" : "Bent arrows"} require `
+      + "IDs at both ends that refer to a card, code, box, tag, stat or filled or bordered text. Use rectangular or rounded rectangular shapes.");
   const pa = (aw || ah) && !boxed ? ARROW_PAD : 0, pb = (bw || bh) && !boxed ? ARROW_PAD : 0;
   let sites: [string, string] | null = null;
   let x1: number, y1: number, x2: number, y2: number;
@@ -80,33 +80,33 @@ export function link(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, orig
     const mid = (x: number, y: number, w: number, h: number, side: string): Pt =>
       (({ top: [x + w / 2, y], bottom: [x + w / 2, y + h], left: [x, y + h / 2], right: [x + w, y + h / 2] }) as Record<string, Pt>)[side]!;
     const around = (px: number, py: number, x: number, y: number, w: number, h: number): string =>
-      ([["左", px < x], ["右", px > x + w], ["上", py < y], ["下", py > y + h]] as [string, boolean][]).filter(([, c]) => c).map(([n]) => n).join("") || "中";
+      ([["left", px < x], ["right", px > x + w], ["above", py < y], ["below", py > y + h]] as [string, boolean][]).filter(([, c]) => c).map(([n]) => n).join(" and ") || "inside";
     [[x1, y1], [x2, y2]] = [mid(ax, ay, aw, ah, sa!), mid(bx, by, bw, bh, sb!)];
     sites = [sa!, sb!];
     const toward: Record<string, Pt> = { right: [1, 0], left: [-1, 0], bottom: [0, 1], top: [0, -1] };
     if (toward[sa!]![0] * (x2 - x1) + toward[sa!]![1] * (y2 - y1) < 0.01)
-      throw new KumuError(`${loc}（arrow）.from: 出る辺 ${sa} が相手を向いていない（相手の入る点は、始めの箱の${around(x2, y2, ax, ay, aw, ah)}にある。`
-        + "その向きの辺にするか、0.01 in より離す）");
+      throw new KumuError(`${loc} (arrow).from: side ${sa} faces away from the target. Target point relative to the source box: ${around(x2, y2, ax, ay, aw, ah)}. `
+        + "Choose a side facing that point or separate the boxes by more than 0.01 in.");
     if (toward[sb!]![0] * (x1 - x2) + toward[sb!]![1] * (y1 - y2) < 0.01)
-      throw new KumuError(`${loc}（arrow）.to: 入る辺 ${sb} が始めの箱を向いていない（始めの出る点は、相手の箱の${around(x1, y1, bx, by, bw, bh)}にある。`
-        + "その向きの辺にするか、0.01 in より離す）");
+      throw new KumuError(`${loc} (arrow).to: side ${sb} faces away from the source. Source point relative to the target box: ${around(x1, y1, bx, by, bw, bh)}. `
+        + "Choose a side facing that point or separate the boxes by more than 0.01 in.");
     elbow = LR.includes(sa!) !== LR.includes(sb!);
     bent = !elbow;
   } else if (!(aw || ah || bw || bh)) [x1, y1, x2, y2] = [ax, ay, bx, by];
   else if (bx >= ax + aw || ax >= bx + bw) { // 左右に離れている
     [y1, y2] = [ay + ah / 2 + off, by + bh / 2 + off];
     [x1, x2] = bx >= ax + aw ? [ax + aw + pa, bx - pb] : [ax - pa, bx + bw + pb];
-    if (off && !(ay < y1 && y1 < ay + ah && by < y2 && y2 < by + bh)) throw new KumuError(`${loc}（arrow）.offset: ${show(e.offset)} in ずらすと、線の端が箱の上下の外に出る（箱の高さの半分より小さくする）`);
+    if (off && !(ay < y1 && y1 < ay + ah && by < y2 && y2 < by + bh)) throw new KumuError(`${loc} (arrow).offset: ${show(e.offset)} in puts an endpoint outside its box vertically. Use less than half the box height.`);
     sites = bx >= ax + aw ? ["right", "left"] : ["left", "right"];
   } else if (by >= ay + ah || ay >= by + bh) {
     [x1, x2] = [ax + aw / 2 + off, bx + bw / 2 + off];
     [y1, y2] = by >= ay + ah ? [ay + ah + pa, by - pb] : [ay - pa, by + bh + pb];
-    if (off && !(ax < x1 && x1 < ax + aw && bx < x2 && x2 < bx + bw)) throw new KumuError(`${loc}（arrow）.offset: ${show(e.offset)} in ずらすと、線の端が箱の左右の外に出る（箱の幅の半分より小さくする）`);
+    if (off && !(ax < x1 && x1 < ax + aw && bx < x2 && x2 < bx + bw)) throw new KumuError(`${loc} (arrow).offset: ${show(e.offset)} in puts an endpoint outside its box horizontally. Use less than half the box width.`);
     sites = by >= ay + ah ? ["bottom", "top"] : ["top", "bottom"];
-  } else throw new KumuError(`${loc}（arrow）: 両端の部品が重なっているので引けない`);
+  } else throw new KumuError(`${loc} (arrow): cannot connect overlapping elements`);
   if (bent) { // Google は幅か高さが 0 の折れ線を作れない
     const [along, across] = LR.includes(sites![0]) ? [Math.abs(x1 - x2), Math.abs(y1 - y2)] : [Math.abs(y1 - y2), Math.abs(x1 - x2)];
-    if (along < 0.01) throw new KumuError(`${loc}（arrow）.route: 折れ線（bent）の線に 0.01 in より短い区間ができる（箱の間が狭い）。箱を離すか、まっすぐの矢印にする`);
+    if (along < 0.01) throw new KumuError(`${loc} (arrow).route: a bent segment would be shorter than 0.01 in. Move the boxes apart or use a straight arrow.`);
     if (across < 0.01) bent = false; // 中央がそろった箱の折れ線は、まっすぐ引く
   }
   if (bent && route === "bent") {
@@ -117,10 +117,10 @@ export function link(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, orig
       if (typeof a2.to === "string" && eid(a2.to) === fb) nTo++;
     }
     if (nFrom === 1 && nTo === 1 && !sp.flowEdges.has(loc))
-      sp.warn(`${loc}: 枝分かれでも合流でもない 1 本の流れを折れ線（bent）にした。つなぐ 2 つの箱を同じ行か同じ列に置き直し、まっすぐ引く（slides-visual-043、deck-design）`);
+      sp.warn(`${loc}: a bent arrow connects two boxes without branching or merging. Place the boxes in the same row or column and use a straight arrow (slides-visual-043, deck-design).`);
   }
   if (boxed && route === "straight" && !sided && Math.abs(x1 - x2) > 0.01 && Math.abs(y1 - y2) > 0.01)
-    sp.warn(`${loc}: 矢印が斜めになる。枝分かれなら、どの枝も "route": "bent" にする（中央が同じ高さの枝はまっすぐ引かれる）か、両端の箱の高さをそろえる`);
+    sp.warn(`${loc}: arrow will be diagonal. For branches, use "route": "bent" on all branches (aligned branches stay straight) or align both boxes at the same height.`);
   const color = e.color ?? "MUTED";
   sp.emit("arrow", loc, e, { x1, y1, x2, y2, color: specColor(color), head: e.arrowhead ?? true, dash: e.dash ?? false, weight: e.lineWidth ?? 1.25,
     ...(a && b ? { link: [a, sites![0], b, sites![1]], bent: bent || elbow } : {}) });
@@ -142,12 +142,12 @@ export function arrowPath(sp: ElementLayout, e: ElementOf<"arrow">, loc: string,
 
 /** 引いた矢印の折れ点 pts を tangles に渡し、札を置く。 */
 export function lineMarks(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, pts: Pt[], fa: unknown, fb: unknown, color: RoleColor): void {
-  if (has(e, "labelSide") && !has(e, "label")) throw new KumuError(`${loc}（arrow）.labelSide: label がない`);
+  if (has(e, "labelSide") && !has(e, "label")) throw new KumuError(`${loc} (arrow).labelSide: missing label`);
   const lab = has(e, "label") ? `${loc}.label` : null, nm = has(e, "num") ? `${loc}.num` : null;
   sp.lines.push([loc, pts, e.arrowhead ?? true, new Set([fa, fb].filter((v): v is string => typeof v === "string").map((v) => sp.idLoc.get(v)!)), lab, nm, getOrigin(e) ?? sp.activeOrigin]);
   const half = Math.floor(pts.length / 2);
   if (has(e, "num")) { // 番号の丸と札は、ほかの矢印をすべて引いてから置く
-    if (e.num! > 99) throw new KumuError(`${loc}（arrow）.num: ${show(e.num)} は丸に収まらない（2 桁まで）`);
+    if (e.num! > 99) throw new KumuError(`${loc} (arrow).num: ${show(e.num)} does not fit in the circle. Use at most two digits.`);
     sp.numbered.push([e, loc, pts, color]);
     const [[px, py], [qx, qy]] = [pts.at(half - 1)!, pts[half]!];
     const mx = (px + qx) / 2, my = (py + qy) / 2, rad = NUM.xsmall![0] / 2, flat = Math.abs(qx - px) >= Math.abs(qy - py);
@@ -238,7 +238,7 @@ export function uTurn(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, fa:
     return a1 > span[0] + 0.01 && a0 < span[1] - 0.01;
   };
   if (Math.abs(flat ? p1[0] - p2[0] : p1[1] - p2[1]) < 0.01)
-    throw new KumuError(`${loc}（arrow）: 両端の点が辺に沿って同じ位置なので、U 字にならない（両端の箱を辺に沿ってずらすか、向き合う辺にする）`);
+    throw new KumuError(`${loc} (arrow): aligned endpoints cannot form a U-turn. Shift the boxes along the edge or use facing sides.`);
   if (has(e, "label")) e = Object.assign(cloneWithOrigins(e), { labelSide: e.labelSide ?? (side as Side) }); // 札は既定で U 字の外
   const ends = new Set([sp.idLoc.get(fa), sp.idLoc.get(fb)]);
   const grow = (r: Rect, m: number): Rect => [r[0] - m, r[1] - m, r[2] + 2 * m, r[3] + 2 * m];
@@ -271,19 +271,19 @@ export function uTurn(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, fa:
   const [q1, q2, lab] = shape(depth);
   for (const [[p, q], z] of [[[p1, q1], fb], [[p2, q2], fa]] as [[Pt, Pt], string][])
     if (segHits(p, q, sp.ids.get(z)!))
-      throw new KumuError(`${loc}（arrow）: U 字の${flat ? "縦" : "横"}の区間が「${z}」の上を通る（両端の箱が ${side} の向きに重なっている）。出る辺か入る辺を変える`);
+      throw new KumuError(`${loc} (arrow): the ${flat ? "vertical" : "horizontal"} segment of the U-turn crosses "${z}" because the boxes overlap in the ${side} direction. Change the source or target side.`);
   const reach = Math.max(depth, lab ? far(lab) : depth);
   for (const [l, r] of [...holders, ...(bounds ? [["frame", [origin[0], origin[1], bounds[0], bounds[1]]] as [string, Rect]] : [])]) {
     const over = reach - far(r);
     if (over > 0.01)
-      sp.warn(`${loc}: U 字の矢印の${lab ? "底と札" : "底"}が${l === "frame" ? " frame " : `囲みの ${l} `}の外に ${fixed(over)} in 出る。`
-        + `${l === "frame" ? "frame を広げて図を内に寄せる" : "囲みを広げるか、中の部品を辺から離す"}か、`
-        + (has(e, "depth") ? "depth を小さくする" : lab ? "札を U 字の内に置く（labelSide）" : "両端の箱を縁から離す"));
+      sp.warn(`${loc}: the U-turn ${lab ? "base and label extend" : "base extends"} ${fixed(over)} in beyond ${l === "frame" ? "frame" : `container ${l}`}. `
+        + `${l === "frame" ? "Enlarge the frame and move the diagram inward" : "Enlarge the container, move the elements inward"} or `
+        + (has(e, "depth") ? "reduce depth" : lab ? "place the label inside the U-turn with labelSide" : "move both boxes away from the edge"));
   }
   const pts: Pt[] = [p1, q1, q2, p2];
   for (const [l, ps] of sp.lines)
     if (pairs(pts).some(([p, q]) => pairs(ps).some(([a, b]) => segCross(p, q, a, b))))
-      sp.warn(`${loc}: U 字の矢印の線が ${l} の線と交わるか重なる。U 字の両端の辺か箱の位置を変える（U 字どうしなら、一方の両端の間にもう一方を収める）`);
+      sp.warn(`${loc}: U-turn crosses or overlaps the line of ${l}. Change the endpoint sides or box positions. For two U-turns, nest the endpoints of one inside the other.`);
   arrowPath(sp, e, loc, pts, fa, fb);
 }
 
@@ -291,8 +291,8 @@ export function uTurn(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, fa:
 export function arrowLabel(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, mx: number, my: number, flat: boolean, r = 0, put = true): R {
   const side: string = e.labelSide ?? (flat ? "top" : "right");
   if (TB.includes(side) !== flat)
-    throw new KumuError(`${loc}（arrow）.labelSide: ${side} は${flat ? "縦" : "横"}の線の置き場所。札を置く区間は${flat ? "横" : "縦"}の線なので、`
-      + `${flat ? "top か bottom" : "left か right"}にする`);
+    throw new KumuError(`${loc} (arrow).labelSide: ${side} requires a ${flat ? "vertical" : "horizontal"} segment. The label segment is ${flat ? "horizontal" : "vertical"}. `
+      + `Use ${flat ? "top or bottom" : "left or right"}.`);
   const t: ElementOf<"text"> = { type: "text", text: e.label!, color: "MUTED", align: ({ top: "center", bottom: "center", left: "right", right: "left" } as const)[side as Side] };
   if (getOrigin(e)) setOrigin(t, childOrigin(getOrigin(e)!, "label"));
   const lw = specTextW(specMd(e.label!, ACCENT_TEXT, loc), 11, false, false, sp.metrics) + 0.06;
@@ -325,10 +325,10 @@ export function arrowMarks(sp: ElementLayout): void {
     if (has(e, "labelSide")) {
       const want = TB.includes(e.labelSide);
       if (order.length && !(order = order.filter((i) => flat[i] === want)).length)
-        throw new KumuError(`${loc}（arrow）.labelSide: ${e.labelSide} は${want ? "横" : "縦"}の線の置き場所だが、この矢印に${want ? "横" : "縦"}の区間がない。`
-          + `${want ? "left か right" : "top か bottom"}にする`);
+        throw new KumuError(`${loc} (arrow).labelSide: ${e.labelSide} requires a ${want ? "horizontal" : "vertical"} segment. This arrow has no ${want ? "horizontal" : "vertical"} segment. `
+          + `Use ${want ? "left or right" : "top or bottom"}.`);
     }
-    if (!order.length) throw new KumuError(`${loc}（arrow）.num: 線の長さが 0 なので番号を置けない（両端を離す）`);
+    if (!order.length) throw new KumuError(`${loc} (arrow).num: a zero-length line has no room for a number. Separate the endpoints.`);
     const lines = sp.lines.filter(([l]) => l !== loc).flatMap(([, ps]) => pairs(ps));
     const rings = sp.placed.filter(([kind, , , , , el]) => kind === "num" && (el.shape ?? "ellipse") === "ellipse").map(([, , rc]) => [[rc[0] + rc[2] / 2, rc[1] + rc[3] / 2], rc[3] / 2] as [Pt, number]);
     const names = new Set(sp.lines.map((ln) => ln[4]).filter((lab): lab is string => !!lab)); // 矢印の札の場所
@@ -365,10 +365,10 @@ export function arrowMarks(sp: ElementLayout): void {
     let i = (roomy.length ? roomy : order)[0]!;
     let c = center(i);
     if (!roomy.length) {
-      const side = has(e, "labelSide") && segs.some((_, j) => room(j) >= 2 * end) ? `labelSide（${e.labelSide}）の向きの` : "";
-      const cut = tip ? `矢じり（${fixed(tip)} in）を除いた` : "";
-      sp.warn(`${loc}（arrow）.num: 番号の丸を置ける長さの${side}区間がない（${cut}長さが、いちばん長いもので ${fixed(Math.max(...order.map(room)))} in）。丸が線の端か矢じりに近づく見込み。`
-        + `${side}区間のどれかの${cut}長さが ${fixed(2 * end)} in 以上になるよう、箱をその区間の向きに離す` + (side ? "か、labelSide を変える" : ""));
+      const side = has(e, "labelSide") && segs.some((_, j) => room(j) >= 2 * end) ? ` compatible with labelSide ${e.labelSide}` : "";
+      const cut = tip ? ` excluding the arrowhead (${fixed(tip)} in)` : "";
+      sp.warn(`${loc} (arrow).num: no segment${side} fits the number circle. The longest usable span${cut} is ${fixed(Math.max(...order.map(room)))} in. The circle may be too close to an endpoint or arrowhead. `
+        + `Move the boxes apart along a segment${side} to leave at least ${fixed(2 * end)} in${cut}` + (side ? " or change labelSide" : ""));
     } else if (!clear(c, i)) {
       let found = false;
       for (const j of roomy) {
@@ -381,9 +381,9 @@ export function arrowMarks(sp: ElementLayout): void {
         }
       }
       if (!found)
-        sp.warn(`${loc}（arrow）.num: 番号の丸${has(e, "label") ? "と札" : ""}を置ける空いた点がない（ほかの線・番号・札から ${g} in 離し、部品と一部だけ重ならず、`
-          + `${has(e, "label") ? "札がその矢印の折れた先の区間にもかからない点。" : "点。"}線の真ん中に置いた）。箱を離して区間を長くする`
-          + (has(e, "label") ? "か、札を短くする" : "") + (has(e, "labelSide") ? "か、labelSide を外す" : ""));
+        sp.warn(`${loc} (arrow).num: no space for the number circle${has(e, "label") ? " and label" : ""} with ${g} in clearance from other lines, numbers and labels while avoiding partial overlaps with elements`
+          + `${has(e, "label") ? " and keeping the label clear of adjacent segments." : "."} Placed at the midpoint. Move the boxes apart to lengthen the segment`
+          + (has(e, "label") ? " or shorten the label" : "") + (has(e, "labelSide") ? " or remove labelSide" : ""));
     }
     const mark: ElementOf<"num"> = { type: "num", num: e.num!, size: "xsmall", backgroundColor: color };
     if (getOrigin(e)) setOrigin(mark, childOrigin(getOrigin(e)!, "num"));

@@ -138,10 +138,10 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   const pageOrigin = getOrigin(p);
   const pageAt = (...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((o, k) => o && childOrigin(o, k), pageOrigin);
   const kind = isDict(p) ? (has(p, "type") ? p.type : "page") : null;
-  if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: type「${showText(kind)}」はない（ページは ${Object.keys(SPEC_PAGE).join("・")}、部品は ${Object.keys(SPEC_EL).join("・")}）`, pageOrigin ? childOrigin(pageOrigin, "type") : undefined);
-  checkSlideSpec(p, SPEC_PAGE[kind]!, `${loc}（${kind}）`, null, pageOrigin);
+  if (!has(SPEC_PAGE, kind)) throw new KumuError(`${loc}: unknown type "${showText(kind)}". Page types: ${Object.keys(SPEC_PAGE).join(", ")}. Element types: ${Object.keys(SPEC_EL).join(", ")}.`, pageOrigin ? childOrigin(pageOrigin, "type") : undefined);
+  checkSlideSpec(p, SPEC_PAGE[kind]!, `${loc} (${kind})`, null, pageOrigin);
   for (const k of ["title", "kicker", "lead", "subtitle", "takeaway", "speaker", "num"] as const) {
-    const v = p[k], at = `${loc}（${kind}）.${k}`;
+    const v = p[k], at = `${loc} (${kind}).${k}`;
     if (typeof v === "string") checkNoEmphasis(v, at, pageAt(k));
     else if (isDict(v)) {
       for (const key of k === "speaker" ? AUTHOR_FIELDS : ["text", "subtitle", "num"])
@@ -152,11 +152,11 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
     .map(([k, v]) => [PAGE_ARGS[k] ?? k, k === "backgroundColor" ? specColor(v) : v]));
   const badges = (p.badges ?? []) as Obj[];
   badges.forEach((b, i) => {
-    const at = `${loc}（${kind}）.badges[${i}]`;
+    const at = `${loc} (${kind}).badges[${i}]`;
     const bOrigin = getOrigin(b) ?? (pageOrigin ? childOrigin(childOrigin(pageOrigin, "badges"), i) : undefined);
     checkSlideSpec(b, BADGE, at, null, bOrigin);
     if (!b.text.trim() || /[\n\v]/.test(b.text) || specPlain(specMd(b.text, MUTED, at)) !== b.text)
-      throw new KumuError(`${at}.text: 札の文字は記法なしの 1 行で書く（改行・<br>・**・リンク・\\ は書けない）: ${showValue(b.text)}`, bOrigin ? childOrigin(bOrigin, "text") : undefined);
+      throw new KumuError(`${at}.text: use one line of plain text for the badge. Remove line breaks, <br>, **, links and backslashes: ${showValue(b.text)}`, bOrigin ? childOrigin(bOrigin, "text") : undefined);
   });
   // 文字の色は地の色から決める（地がなければ、Deck がページの地の明るさで枠線の札にする）
   if (badges.length) kw.badges = badges.map((b) => ({ text: b.text, ...(b.backgroundColor ? { fill: specColor(b.backgroundColor), color: specColor(onGround(b.backgroundColor)[0]) } : {}) }));
@@ -178,7 +178,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   sp.bg = ground == null ? null : Object.keys(ROLE).find((k) => ROLE[k] === ground) ?? ground;
   const lay: PageLayout = d.layoutDefs.pageLayouts[d.pageLayouts[sid] ?? "page"] ?? BUILTIN.page!;
   if (name) {
-    if (has(d.pageNames, name)) throw new KumuError(`${loc}: ページの名前「${name}」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）`, pageOrigin);
+    if (has(d.pageNames, name)) throw new KumuError(`${loc}: duplicate page name "${name}". Page names come from filenames. List each file only once.`, pageOrigin);
     d.pageNames[name] = sid;
   }
   const band = p.takeaway ?? null;
@@ -189,7 +189,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   const bandLimit = band ? body.bottom - bandH(b!.text, b!.subtitle ?? null, body.w, env.theme.metrics) - 0.2 : Infinity;
   const limit = Math.min(body.bottom, srcLimit, bandLimit);
   // 組み込みの本文の下端と出典の行は同じ高さなので、既存の警告の文を残す
-  const edge = limit === bandLimit ? "結論バンド" : limit === srcLimit || Math.abs(limit - (srcY - 0.08)) <= 0.005 ? "出典の行" : "版面の本文の下端";
+  const edge = limit === bandLimit ? "the takeaway band" : limit === srcLimit || Math.abs(limit - (srcY - 0.08)) <= 0.005 ? "the citation line" : "the bottom of the layout body";
   const areaBottoms = placeAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc, prepareContent, origins, chapter, env);
   const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`, {
     fitLast(element, y, height) {
@@ -226,19 +226,19 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
     const rs = badgeBoxes(d.layoutDefs.badgeSlot, badges.map((b) => b.text), `${loc}.badges`, badgePlacement, env.theme.metrics);
     for (const [, l, r] of sp.placed) {
       const i = rs.findIndex((b) => rectCross(b, r));
-      if (i >= 0) d.warn(`右上の札（${loc}.badges[${i}]）が ${l} に重なる。部品を下げるか、札を外す`, `${loc}.badges[${i}]`, undefined, pageAt("badges", i));
+      if (i >= 0) d.warn(`Top-right badge (${loc}.badges[${i}]) overlaps ${l}. Move the element down or remove the badge.`, `${loc}.badges[${i}]`, undefined, pageAt("badges", i));
     }
   }
   if (kind === "page" && isDict(p.kicker) && p.kicker.placement === "corner") {
     const tab = kickerCornerBoxes(p.kicker, env.theme.metrics).all;
     for (const [, l, r] of sp.placed) {
-      if (rectCross(tab, r)) d.warn(`左上のキッカーのタブ（${loc}.kicker）が ${l} に重なる。部品を下げるか、kicker.placement を title にする`, `${loc}.kicker`, undefined, pageAt("kicker"));
+      if (rectCross(tab, r)) d.warn(`Top-left kicker tab (${loc}.kicker) overlaps ${l}. Move the element down or set kicker.placement to title.`, `${loc}.kicker`, undefined, pageAt("kicker"));
     }
   }
   if (p.body?.length && bottom > limit + 0.01)
-    d.warn(`本文が${edge}に重なる見込み（${loc}.body の下端 ${fixed(bottom)} in > ${fixed(limit)} in）。中身を減らすか、ページを分ける`, `${loc}.body`, undefined, pageAt("body"));
+    d.warn(`Body may overlap ${edge} (${loc}.body bottom ${fixed(bottom)} in > ${fixed(limit)} in). Reduce content or split the page.`, `${loc}.body`, undefined, pageAt("body"));
   for (const [n, [bot, a]] of Object.entries(areaBottoms))
-    if (bot > a.y + a.h + 0.01) d.warn(`領域 ${n} の中身が、領域の下端を越える見込み（${loc}.areas.${n} の下端 ${fixed(bot)} in > ${fixed(a.y + a.h)} in）。中身を減らすか、版面の領域を広げる`, `${loc}.areas.${n}`, undefined, pageAt("areas", n));
+    if (bot > a.y + a.h + 0.01) d.warn(`Content may exceed area ${n} (${loc}.areas.${n} bottom ${fixed(bot)} in > ${fixed(a.y + a.h)} in). Reduce content or enlarge the layout area.`, `${loc}.areas.${n}`, undefined, pageAt("areas", n));
   const src = p.citation;
   if (hasSource) {
     d.at = `${loc}.citation`;
@@ -249,7 +249,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   if (spot) { // タイトル・結論の帯・出典も覆うので、ページの最後に描く
     const rects = spot.focus.map((id, i) => {
       const r = sp.ids.get(id);
-      if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: id「${showText(id)}」の部品が ${loc} にない（あるもの: ${[...sp.ids.keys()].join("・") || "なし。強調する部品に id を書く"}）`, spot.origin ? childOrigin(childOrigin(spot.origin, "focus"), i) : undefined);
+      if (!r) throw new KumuError(`${spot.loc}.focus[${i}]: no element with id "${showText(id)}" in ${loc}. Available IDs: ${[...sp.ids.keys()].join(", ") || "none. Assign an id to the element to highlight."}`, spot.origin ? childOrigin(childOrigin(spot.origin, "focus"), i) : undefined);
       const focusedLoc = sp.idLoc.get(id)!;
       const attached = sp.badges.filter((b) => b.loc === focusedLoc || b.loc.startsWith(`${focusedLoc}.`))
         .map((b) => sp.badgeRects.find(([l]) => l === `${b.loc}.badge`)![2]);
@@ -296,7 +296,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
     if (textOrigin) setOrigin(item, textOrigin);
     placeItems(q, [item], x, y, w, GAP_BODY, loc);
     const ink = q.solids()[0]?.[2];
-    if (!ink) throw new KumuError(`${loc}: 表示する文字がない（箇条書きの印や記法だけでなく、説明の文字を書く）`, textOrigin);
+    if (!ink) throw new KumuError(`${loc}: no visible text. Add content beyond bullet markers or markup.`, textOrigin);
     const end = Math.min(SPOT_TEXT_END, ink[2] / 4);
     const graze = (r: Rect) => Math.min(ink[1] + ink[3], r[1] + r[3]) - Math.max(ink[1], r[1]) <= ink[3] * SPOT_TEXT_GRAZE;
     return { q, ink, hits: inks.filter((r) => rectCross([ink[0] + end, ink[1], ink[2] - 2 * end, ink[3]], r) && !graze(r)) };
@@ -314,7 +314,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
   let best = search(true) ?? search(false);
   if (!best) {
     best = put(y1! + SPOT_TEXT_GAP - shift);
-    d.warn(`spotlight の文字を、覆いの下の文字にかぶらずに置ける所が、穴の上下 ${SPOT_TEXT_FAR} in の内にない（${loc}）。穴のすぐ下に置いた。文字を短くするか、fontSize を下げるか、focus の部品を変える`, loc, undefined, textOrigin);
+    d.warn(`No space within ${SPOT_TEXT_FAR} in above or below the spotlight opening avoids the underlying text (${loc}). Placed the text immediately below the opening. Shorten it, reduce fontSize or change the focus elements.`, loc, undefined, textOrigin);
   }
   for (const m of best.q.warns) d.warn(m.message.replaceAll(`${loc}[0]`, loc), loc, undefined, textOrigin);
   return best.q.out.map((e) => {
@@ -329,7 +329,7 @@ function spotText(spot: Spot, holes: [number, number, number, number][], base: s
 function placeAreas(sp: ElementLayout, p: Obj, lay: PageLayout, layName: string, defs: LayoutDefs, kind: string, loc: string, prepareContent: PrepareContent, origins: Origins[], chapter: Chapter | null, env: SpecEnv): Record<string, [number, Area]> {
   const out: Record<string, [number, Area]> = {};
   const have = Object.keys(lay.areas);
-  const name = (p.pageLayout as string | undefined) ?? (kind === "page" || kind === "blank" ? "page" : kind === "cover" ? "表紙のパターンの版面" : "扉のパターンの版面");
+  const name = (p.pageLayout as string | undefined) ?? (kind === "page" || kind === "blank" ? "page" : kind === "cover" ? "cover variant layout" : "divider variant layout");
   const fill = (items: Obj[], a: Area) => items.map((e) => {
     if (!(isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h"))) return e;
     const sized = { ...e, h: a.h }, o = getOrigin(e);
@@ -338,7 +338,7 @@ function placeAreas(sp: ElementLayout, p: Obj, lay: PageLayout, layName: string,
   });
   for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
-    if (!a) throw new KumuError(`${loc}.areas.${n}: 版面（${name}）に領域 ${n} がない（${have.length ? `ある領域: ${have.join("・")}` : "この版面に領域はない。テーマの pageLayouts で areas を書くか、image-left などの版面を選ぶ"}）`, getOrigin(p.areas) && childOrigin(getOrigin(p.areas)!, n));
+    if (!a) throw new KumuError(`${loc}.areas.${n}: layout ${name} has no area named ${n} (${have.length ? `available areas: ${have.join(", ")}` : "this layout has no areas. Define areas in the theme pageLayouts or choose a layout such as image-left."})`, getOrigin(p.areas) && childOrigin(getOrigin(p.areas)!, n));
     out[n] = [placeItems(sp, fill(items, a), a.x, a.y, a.w, GAP_BODY, `${loc}.areas.${n}`), a];
   }
   const file = defs.themeFile, base = sp.base;
@@ -346,7 +346,7 @@ function placeAreas(sp: ElementLayout, p: Obj, lay: PageLayout, layName: string,
     if (!a.content || has(p.areas ?? {}, n)) continue;
     // 継承した領域は元の Area を共有する。展開と参照位置も、選んだ版面でなく定義した版面に結ぶ。
     const owner = defs.pageLayouts[lay.extends]?.areas[n] === a ? lay.extends : layName;
-    const area = `${defs.themeLabel ?? `${file ?? "デッキのテーマ"}（theme）`}.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${n}`;
+    const area = `${defs.themeLabel ?? `${file ?? "deck theme"} (theme)`}.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${n}`;
     const where = `${area}.content`;
     const prepared = prepareContent(a.content, area, chapter);
     origins.push(prepared.origins);

@@ -27,9 +27,9 @@ function restyle(source: Dict, patch: DisplayPatch): Dict {
 
 function surfacePatches(source: Dict): { id: string; label: string; description: string; patch: DisplayPatch }[] {
   const out = [];
-  if (source.backgroundColor !== "PANEL") out.push({ id: "panel", label: "淡い面 (PANEL) にする", description: "枠線を外した淡い面でまとめる", patch: { backgroundColor: "PANEL", borderColor: undefined, color: undefined, accentBar: undefined } });
-  if (source.type === "card" && !source.accentBar) out.push({ id: "accent-bar", label: "左アクセント帯を付ける", description: "四角カードの左に ACCENT 帯を付ける", patch: { shape: "rectangle", accentBar: { side: "left", color: "ACCENT" } } });
-  if (source.backgroundColor !== "INVERSE" && source.itemPitch === undefined) out.push({ id: "inverse", label: "濃い地 (INVERSE) で強調", description: "反転色の面で主役を示す", patch: { backgroundColor: "INVERSE", borderColor: undefined, color: undefined, accentBar: undefined } });
+  if (source.backgroundColor !== "PANEL") out.push({ id: "panel", label: "Use a light background (PANEL)", description: "Group content on a light background without borders", patch: { backgroundColor: "PANEL", borderColor: undefined, color: undefined, accentBar: undefined } });
+  if (source.type === "card" && !source.accentBar) out.push({ id: "accent-bar", label: "Add a left accent bar", description: "Add an ACCENT bar to the left edge of a rectangular card", patch: { shape: "rectangle", accentBar: { side: "left", color: "ACCENT" } } });
+  if (source.backgroundColor !== "INVERSE" && source.itemPitch === undefined) out.push({ id: "inverse", label: "Use a dark background (INVERSE)", description: "Highlight the main point with reversed colors", patch: { backgroundColor: "INVERSE", borderColor: undefined, color: undefined, accentBar: undefined } });
   return out;
 }
 
@@ -44,19 +44,19 @@ export function generateVariants(element: unknown, maxCount = 6): ElementVariant
     case "card":
     case "stat":
       for (const { id, label, description, patch } of surfacePatches(element)) add(id, label, description, patch);
-      if (element.type === "stat") add("align", "数値の揃えを変える", "数値と説明を中央または左端に揃える", { align: element.align === "center" ? "left" : "center" });
+      if (element.type === "stat") add("align", "Change number alignment", "Center or left-align the number and description", { align: element.align === "center" ? "left" : "center" });
       break;
     case "text":
-      add("panel", "淡い面 (PANEL) で囲む", "文章のまとまりを淡い背景で示す", { backgroundColor: "PANEL" });
-      add("align", "文章の揃えを変える", "本文を中央または左端に揃える", { align: element.align === "center" ? "left" : "center" });
+      add("panel", "Use a light panel (PANEL)", "Group text on a light background", { backgroundColor: "PANEL" });
+      add("align", "Change text alignment", "Center or left-align the body text", { align: element.align === "center" ? "left" : "center" });
       break;
     case "table":
-      add("borders", "罫線を切り替える", "格子と横罫線を切り替える", { borders: element.borders === "grid" ? "rows" : "grid" });
-      add("zebra", "行の縞模様を切り替える", "行の背景の交互の塗りを切り替える", { zebra: !(element.zebra ?? true) });
+      add("borders", "Toggle table borders", "Switch between a full grid and horizontal lines", { borders: element.borders === "grid" ? "rows" : "grid" });
+      add("zebra", "Toggle row striping", "Turn alternating row backgrounds on or off", { zebra: !(element.zebra ?? true) });
       break;
     case "list":
-      add("mark-shape", "番号の輪郭を変える", "番号の丸型と角丸四角を切り替える", { shape: element.shape === "round-rectangle" ? "ellipse" : "round-rectangle" });
-      add("gap", "項目の間隔を変える", "項目をゆったり並べるか、間隔を詰める", { gap: Number(element.gap ?? 0.16) < 0.24 ? 0.28 : 0.16 });
+      add("mark-shape", "Change number shape", "Switch between circles and rounded rectangles", { shape: element.shape === "round-rectangle" ? "ellipse" : "round-rectangle" });
+      add("gap", "Change item spacing", "Increase or decrease the space between items", { gap: Number(element.gap ?? 0.16) < 0.24 ? 0.28 : 0.16 });
       break;
     case "row":
     case "grid":
@@ -72,22 +72,22 @@ export function generateVariants(element: unknown, maxCount = 6): ElementVariant
         }
       }
       if (element.type === "row" && items.length === 2) {
-        add("ratio-2-1", "左を広く (2:1)", "左カラムを主役にした比率にする", { itemRatios: [2, 1] });
-        add("ratio-1-2", "右を広く (1:2)", "右カラムを主役にした比率にする", { itemRatios: [1, 2] });
+        add("ratio-2-1", "Widen the left column (2:1)", "Give the left column twice as much width", { itemRatios: [2, 1] });
+        add("ratio-1-2", "Widen the right column (1:2)", "Give the right column twice as much width", { itemRatios: [1, 2] });
       }
       if (element.type === "grid" && items.length >= 2) {
         const columns = Number(element.columns) === 2 && items.length >= 3 ? 3 : 2;
-        add("columns", "列数を変える", `${columns} 列で同じ要素を並べる`, { columns });
+        add("columns", "Change column count", `Arrange the same elements in ${columns} columns`, { columns });
       }
-      add("gap", "要素の間隔を変える", "余白を広げるか、間隔を詰める", { gap: Number(element.gap ?? 0.2) < 0.3 ? 0.36 : 0.2 });
+      add("gap", "Change element spacing", "Increase or decrease gaps between elements", { gap: Number(element.gap ?? 0.2) < 0.3 ? 0.36 : 0.2 });
       break;
     }
     case "bars":
-      if (!element.series && !element.lineChart) add("orientation", "棒グラフの向きを変える", "横棒と縦棒を切り替える", { horizontal: !element.horizontal });
-      add("ticks", "目盛りを切り替える", "棒の値に加えて軸の目盛りを出すかを選ぶ", { ticks: !element.ticks });
+      if (!element.series && !element.lineChart) add("orientation", "Change bar orientation", "Switch between horizontal and vertical bars", { horizontal: !element.horizontal });
+      add("ticks", "Toggle axis ticks", "Show or hide axis ticks alongside bar values", { ticks: !element.ticks });
       break;
     case "image":
-      add("border", "画像の枠線を切り替える", "画像の周りの淡い枠線を切り替える", { borderColor: element.borderColor ? undefined : "RULE" });
+      add("border", "Toggle image border", "Show or hide a light border around the image", { borderColor: element.borderColor ? undefined : "RULE" });
       break;
   }
   const out: ElementVariant[] = [];

@@ -32,21 +32,21 @@ async function stage<T>(name: string, info: string, fn: () => T | Promise<T>): P
   try {
     return await fn();
   } catch (e) {
-    const env = `${process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}`}、${process.platform}-${process.arch}`;
-    throw new Error(`wasm の ${name} で失敗した（${info ? `${info}、` : ""}${env}）: ${(e as Error)?.message ?? e}`, { cause: e });
+    const env = `${process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}`}, ${process.platform}-${process.arch}`;
+    throw new Error(`Wasm failed during ${name} (${info ? `${info}, ` : ""}${env}): ${(e as Error)?.message ?? e}`, { cause: e });
   }
 }
 
 /** SVG を resvg で描き、画素（RGBA）を use に渡す */
 async function draw<T>(svg: string, opts: ConstructorParameters<typeof Resvg>[1], use: (px: Uint8Array, width: number, height: number, info: string) => Promise<T>): Promise<T> {
   await codecs();
-  const r = await stage("resvg の読み込み", "", () => new Resvg(svg, opts));
+  const r = await stage("resvg loading", "", () => new Resvg(svg, opts));
   try {
-    const img = await stage("resvg の描画", "", () => r.render());
+    const img = await stage("resvg rendering", "", () => r.render());
     try {
       const { width, height } = img, px = img.pixels;
-      const info = `${width}×${height}、RGBA ${px.length} バイト`;
-      if (px.length !== width * height * 4) throw new Error(`resvg の画素の長さが合わない（${info}）`);
+      const info = `${width}×${height}, RGBA ${px.length} bytes`;
+      if (px.length !== width * height * 4) throw new Error(`Unexpected resvg pixel buffer length (${info})`);
       return await use(px, width, height, info);
     } finally {
       img.free();
@@ -59,7 +59,7 @@ async function draw<T>(svg: string, opts: ConstructorParameters<typeof Resvg>[1]
 /** SVG を resvg で描き、WebP にする */
 async function svgToWebp(svg: string, opts: ConstructorParameters<typeof Resvg>[1]): Promise<{ data: Uint8Array; width: number; height: number }> {
   const encode = await codecs();
-  return draw(svg, opts, async (px, width, height, info) => ({ data: await stage("WebP の符号化", info, () => encode(px, width, height)), width, height }));
+  return draw(svg, opts, async (px, width, height, info) => ({ data: await stage("WebP encoding", info, () => encode(px, width, height)), width, height }));
 }
 
 let ready: Promise<(rgba: Uint8Array, w: number, h: number) => Promise<Uint8Array>> | null = null;
@@ -67,10 +67,10 @@ let ready: Promise<(rgba: Uint8Array, w: number, h: number) => Promise<Uint8Arra
 /** wasm を 1 度だけ読む */
 function codecs(): Promise<(rgba: Uint8Array, w: number, h: number) => Promise<Uint8Array>> {
   ready ??= (async () => {
-    await stage("resvg の初期化", "", () => initWasm(readFileSync(RESVG_WASM)));
+    await stage("resvg initialization", "", () => initWasm(readFileSync(RESVG_WASM)));
     const webp = await import("@jsquash/webp/encode.js");
     // node では fetch で wasm を読めないので、コンパイルしたモジュールを渡す（jsquash は SIMD のある環境で simd 版を選ぶ。node 16.4 以降と Bun は SIMD がある）
-    await stage("WebP の初期化", "", () => (webp.init as unknown as (m: WebAssembly.Module) => Promise<unknown>)(new WebAssembly.Module(readFileSync(WEBP_WASM))));
+    await stage("WebP initialization", "", () => (webp.init as unknown as (m: WebAssembly.Module) => Promise<unknown>)(new WebAssembly.Module(readFileSync(WEBP_WASM))));
     return async (rgba, w, h) => new Uint8Array(await webp.default({ data: new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), width: w, height: h, colorSpace: "srgb" } as ImageData, { quality: QUALITY }));
   })();
   return ready;
@@ -80,7 +80,7 @@ function codecs(): Promise<(rgba: Uint8Array, w: number, h: number) => Promise<U
 export function checkFonts(need: Iterable<string>, fonts: FontFile[]): void {
   const have = new Set(fonts.map((f) => `${f.family}:${f.weight}`));
   const missing = [...need].filter((k) => !have.has(k));
-  if (missing.length) throw new KumuError(`書体のファイルがない: ${missing.join("、")}（fetchFonts で取ってくるか、fonts に渡す。代わりの書体では描かない）`);
+  if (missing.length) throw new KumuError(`Missing font files: ${missing.join(", ")}. Use fetchFonts or provide them in fonts. Font substitution is disabled`);
 }
 
 const read = new WeakMap<Uint8Array, Metrics>();
@@ -123,7 +123,7 @@ export async function pixelsToWebp(p: Pixels): Promise<Uint8Array> {
 export async function imagePixels(data: Uint8Array): Promise<Pixels> {
   const head = new TextDecoder("latin1").decode(data.slice(0, 16));
   if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return webpPixels(data);
-  if (data.length < 24 || head.slice(1, 4) !== "PNG") throw new KumuError("PNG でも WebP でもない画像を受け取った");
+  if (data.length < 24 || head.slice(1, 4) !== "PNG") throw new KumuError("Expected a PNG or WebP image");
   const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const w = v.getUint32(16), h = v.getUint32(20);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image width="${w}" height="${h}" href="data:image/png;base64,${Buffer.from(data).toString("base64")}"/></svg>`;
@@ -136,20 +136,20 @@ let webpDecode: Promise<(data: Uint8Array) => Promise<ImageData>> | null = null;
 async function webpPixels(data: Uint8Array): Promise<Pixels> {
   webpDecode ??= (async () => {
     const m = await import("@jsquash/webp/decode.js");
-    await stage("WebP の復号の初期化", "", () => (m.init as unknown as (w: WebAssembly.Module) => Promise<unknown>)(new WebAssembly.Module(readFileSync(WEBP_DEC_WASM))));
+    await stage("WebP decoder initialization", "", () => (m.init as unknown as (w: WebAssembly.Module) => Promise<unknown>)(new WebAssembly.Module(readFileSync(WEBP_DEC_WASM))));
     return (d: Uint8Array) => m.default(d.slice().buffer);
   })();
   const decode = await webpDecode;
-  const img = await stage("WebP の復号", `${data.length} バイト`, () => decode(data));
+  const img = await stage("WebP decoding", `${data.length} bytes`, () => decode(data));
   return { width: img.width, height: img.height, rgba: new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.byteLength) };
 }
 
 /** Google に運ぶ SVG を PNG にする。画像用の既存 wasm を使い、外部プログラムを呼ばない。 */
 export async function svgToPng(svg: string, fonts: FontFile[] = [], width = 1600): Promise<Uint8Array> {
   await codecs();
-  const r = await stage("resvg の読み込み", "", () => new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { loadSystemFonts: false, fontBuffers: fonts.map((f) => f.data) } as never }));
+  const r = await stage("resvg loading", "", () => new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { loadSystemFonts: false, fontBuffers: fonts.map((f) => f.data) } as never }));
   try {
-    const img = await stage("resvg の描画", "", () => r.render());
+    const img = await stage("resvg rendering", "", () => r.render());
     try { return img.asPng(); } finally { img.free(); }
   } finally { r.free(); }
 }
@@ -159,7 +159,7 @@ function pageSvgs(deck: SceneDeck, opts: { pages?: number[]; fonts: FontFile[]; 
   const n = deck.pages.length;
   const pages = opts.pages ?? Array.from({ length: n }, (_, i) => i + 1);
   const bad = pages.filter((p) => !Number.isInteger(p) || p < 1 || p > n);
-  if (bad.length) throw new KumuError(`ページ ${bad.join(", ")} はない（${n} ページ）`);
+  if (bad.length) throw new KumuError(`Page number out of range: ${bad.join(", ")} (page count: ${n})`);
   const used = pages.map(() => new Set<string>());
   const metrics = fontMetrics(opts.fonts);
   const svgs = pages.map((p, i) => {
@@ -267,7 +267,7 @@ export async function fetchFonts(cacheDir: string, families: string[] = [FONT, M
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       css = await r.text();
     } catch (e) {
-      throw new KumuError(`書体を取れなかった（${fams.join("、")}。${(e as Error).message}）。${cacheDir} に ${missing.map(([f, w]) => file(f, w).split(/[\\/]/).pop()).join("、")} を置けば、ネットなしで描ける`);
+      throw new KumuError(`Could not fetch fonts (${fams.join(", ")}. ${(e as Error).message}). For offline rendering, place ${missing.map(([f, w]) => file(f, w).split(/[\\/]/).pop()).join(", ")} in ${cacheDir}`);
     }
     for (const block of css.match(/@font-face\s*{[^}]*}/g) ?? []) {
       const fam = /font-family:\s*'([^']+)'/.exec(block)?.[1], w = Number(/font-weight:\s*(\d+)/.exec(block)?.[1]), src = /src:\s*url\(([^)]+)\)/.exec(block)?.[1];
@@ -275,19 +275,19 @@ export async function fetchFonts(cacheDir: string, families: string[] = [FONT, M
       const r = await fetch(src);
       const buf = new Uint8Array(await r.arrayBuffer());
       const magic = new TextDecoder("latin1").decode(buf.slice(0, 4));
-      if (!r.ok || !(magic === "\u0000\u0001\u0000\u0000" || magic === "OTTO" || magic === "true")) throw new KumuError(`書体のファイルが壊れている（${fam} ${w}: ${src}）`);
+      if (!r.ok || !(magic === "\u0000\u0001\u0000\u0000" || magic === "OTTO" || magic === "true")) throw new KumuError(`Invalid font file (${fam} ${w}: ${src})`);
       writeFileAtomic(file(fam, w), buf);
     }
   }
   return want.map(([f, w]) => {
-    if (!existsSync(file(f, w))) throw new KumuError(`書体 ${f}（太さ ${w}）を Google Fonts で見つけられなかった`);
+    if (!existsSync(file(f, w))) throw new KumuError(`Google Fonts has no font ${f} at weight ${w}`);
     return { family: f, weight: w, data: new Uint8Array(readFileSync(file(f, w))) };
   });
 }
 
 /** PNG（Google の画像）を WebP の品質 80 にする。PNG は resvg でほどく（同じ大きさで描くので、画素は変わらない）。 */
 export async function pngToWebp(png: Uint8Array): Promise<{ data: Uint8Array; width: number; height: number }> {
-  if (png.length < 24 || new TextDecoder("latin1").decode(png.slice(1, 4)) !== "PNG") throw new KumuError("PNG でない画像を受け取った");
+  if (png.length < 24 || new TextDecoder("latin1").decode(png.slice(1, 4)) !== "PNG") throw new KumuError("Expected a PNG image");
   const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
   const w = v.getUint32(16), h = v.getUint32(20);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image width="${w}" height="${h}" href="data:image/png;base64,${Buffer.from(png).toString("base64")}"/></svg>`;

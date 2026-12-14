@@ -133,15 +133,13 @@ kumu compare deck.json --presentation <deck> --copyright "…" --out cmp   # sho
 
 ## When it stops
 
-The messages are what the CLI prints (in Japanese).
-
-| Message | Cause and fix |
+| Symptom | Cause and fix |
 |---|---|
-| `組み直すと、画面での修正が消え、コメントは付け先を失う: 前に組んだあとに画面で直されている` | Someone edited the deck in Google's editor. See what changed in `google/edited-text`, `google/added-element`, `google/added-page` from `lint deck.json --presentation <deck>`, and copy the edits worth keeping into the JSON. Then follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent |
-| `… 未解決のコメントが N 件ある` | Read every unresolved thread in full in Google Slides, or fetch the complete threads through the Drive API, then reflect the feedback in the JSON. stderr shows only excerpts from up to five comments. Follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent. Leave resolving comments to the user |
-| `composer「…」で組んだデッキを、composer「…」で組もうとした` / `組み替えが途中で止まったデッキ` | Verify `--composer` / `KUMU_COMPOSER` against the reviewed source. If the switch is intended, follow [Forced rebuilds](#forced-rebuilds), then run a full `apply --force` without `--pages` |
-| `組んでいる間に共同編集されたため…止める` | Someone edited the deck during the update. Wait a little and start again from `plan` |
-| `著作権表示（copyright）を渡してから組む` | Pass `--copyright` or `KUMU_COPYRIGHT` |
-| `アイコンがない: <name>` | Find the right name on [Iconify](https://icon-sets.iconify.design/) and fix it |
-| `Drive 上の名前は YYYYMMDD_ で始める` | Start the name with a date and `_` |
+| Manual edits detected | Someone edited the deck in Google's editor. See what changed in `google/edited-text`, `google/added-element`, `google/added-page` from `lint deck.json --presentation <deck>`, and copy the edits worth keeping into the JSON. Then follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent |
+| Unresolved comments | Read every unresolved thread in full in Google Slides, or fetch the complete threads through the Drive API, then reflect the feedback in the JSON. stderr shows only excerpts from up to five comments. Follow [Forced rebuilds](#forced-rebuilds) for scope disclosure and consent. Leave resolving comments to the user |
+| Composer changed or a previous switch was interrupted | Verify `--composer` / `KUMU_COMPOSER` against the reviewed source. If the switch is intended, follow [Forced rebuilds](#forced-rebuilds), then run a full `apply --force` without `--pages` |
+| Concurrent edit during publication | Someone edited the deck during the update. Wait a little and start again from `plan` |
+| Missing copyright notice | Pass `--copyright` or `KUMU_COPYRIGHT` |
+| Icon not found | Find the right name on [Iconify](https://icon-sets.iconify.design/) and fix it |
+| Invalid Drive file name | Start the name with a date and `_` |
 | HTTP 401, 403 | Credentials expired, or no write access to the folder or deck. Recheck "Authentication", and confirm access with the user |

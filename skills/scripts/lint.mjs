@@ -27,7 +27,7 @@ if (typeof file === "string" && /\.json$/i.test(file)) {
   });
   // CLI が未導入か --hook に未対応なら、無関係な JSON の編集にもエラーが出るのを防ぐ。
   if (status === 0) {
-    const report = [stdout, stderr].map(s => s.trim()).filter(s => s && s !== "指摘なし").join("\n");
+    const report = [stdout, stderr].map(s => s.trim()).filter(s => s && s !== "No findings").join("\n");
     if (report) console.log(JSON.stringify({
       hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `kumu lint (${file})\n${report}` },
     }));

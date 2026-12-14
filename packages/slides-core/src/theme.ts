@@ -163,7 +163,7 @@ export type ContextOptions = {
 export function resolveDeckTheme(input: ThemeSelection = {}, o: Pick<ContextOptions, "deckFile" | "themeDirs" | "themeFromDeck" | "fs"> & { origin?: SourceOrigin } = {}): ResolvedTheme {
   const preset = o.themeFromDeck && {
     name: typeof input.theme_name === "string" ? input.theme_name : deckTheme(o.themeFromDeck) ?? "navy",
-    table: themeFrom(o.themeFromDeck), baseDir: null, label: "デッキのテーマ（theme）",
+    table: themeFrom(o.themeFromDeck), baseDir: null, label: "deck theme (theme)",
   };
   return resolveTheme(input, { sourceFile: o.deckFile, themeDirs: o.themeDirs, fs: o.fs, origin: o.origin, preset });
 }

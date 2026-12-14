@@ -198,7 +198,7 @@ test.each(["top", "bottom"].flatMap((labelSide) => [1, 3].map((stages) => ({ lab
       for (const other of labels.slice(i + 1)) expect(rectCross(label, other)).toBe(false);
       for (const j of nodes.keys()) expect(rectCross(label, box(at(`${prefix}.nodes[${j}]`)[0]!) as [number, number, number, number])).toBe(false);
     }
-    expect(warnings.some((w) => w.includes("本文が出典の行に重なる"))).toBe(false);
+    expect(warnings.some((w) => w.includes("Body may overlap the citation line"))).toBe(false);
     const content = els.filter((o) => o.loc.startsWith(`${prefix}.`));
     expect(Math.max(...content.map((o) => bounds(o)[3]!)) - Math.min(...content.map((o) => bounds(o)[1]!))).toBeLessThan(stages === 1 ? 2.001 : 4);
   });
@@ -240,7 +240,7 @@ test.each([
   { text: "{48:A}", align: "right" },
 ])("ノードの run の文字サイズと左右の余白も、列の幅に入らなければ止める: %#", async (node) => {
   await expect(build([{ type: "flow", w: 4, nodes: [{ id: "a", ...node }, { id: "b", text: "B" }], edges: [{ from: "a", to: "b" }] }]))
-    .rejects.toThrow("の 1 行が、1 段の幅");
+    .rejects.toThrow("exceeds the stage width");
 });
 
 test.each([false, true])("自動の戻る辺と同名のノードがあっても、元のノードにつなぐ: %s", async (both) => {
@@ -285,13 +285,13 @@ test.each(["top", "bottom"])("明示した辺は、flow の前後の部品の id
 });
 
 test.each([
-  [{ nodes: [{ id: "a", text: "A" }, { id: "a", text: "B" }], edges: [{ from: "a", to: "a" }] }, "nodes[1].id: 「a」は nodes[0] と同じ"],
-  [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "x" }] }, "edges[0].to: 「x」は nodes の id にない（nodes の id: a。"],
-  [{ nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }], edges: [{ from: "a.middle", to: "b.left" }] }, "の辺「middle」はない"],
-  [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "a" }] }, "from と to が同じノード「a」"],
-  [{ nodes: [{ id: "a", text: "A", x: 1 }], edges: [{ from: "a", to: "a" }] }, "知らないキー x"],
+  [{ nodes: [{ id: "a", text: "A" }, { id: "a", text: "B" }], edges: [{ from: "a", to: "a" }] }, "nodes[1].id: \"a\" duplicates nodes[0]"],
+  [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "x" }] }, "edges[0].to: unknown node id \"x\". Available IDs: a."],
+  [{ nodes: [{ id: "a", text: "A" }, { id: "b", text: "B" }], edges: [{ from: "a.middle", to: "b.left" }] }, "invalid side \"middle\""],
+  [{ nodes: [{ id: "a", text: "A" }], edges: [{ from: "a", to: "a" }] }, "from and to both point to \"a\""],
+  [{ nodes: [{ id: "a", text: "A", x: 1 }], edges: [{ from: "a", to: "a" }] }, "Unknown key x"],
   [{ nodes: Array.from({ length: 7 }, (_, i) => ({ id: `n${i}`, text: "とても長いノードの名前を書く" })), edges: Array.from({ length: 6 }, (_, i) => ({ from: `n${i}`, to: `n${i + 1}` })) },
-    "の 1 行が、1 段の幅"],
+    "exceeds the stage width"],
 ])("止める: %#", async (flow, msg) => {
   await expect(build([{ type: "flow", ...flow }])).rejects.toThrow(msg);
 });

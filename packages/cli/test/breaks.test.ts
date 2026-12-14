@@ -127,7 +127,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     expect(await rules("Noto Sans JP")).toEqual([]);
     const other = await rules("Other Face");
     expect(other.length).toBe(1);
-    expect(other[0]).toContain("書体 Other Face の行を Google で確かめていない");
+    expect(other[0]).toContain("Line breaks for font Other Face have not been verified on Google");
     expect(await rules("Other Face", true, true)).toEqual(other);
     expect(await rules("Other Face", false)).toEqual([]);
   });
@@ -138,18 +138,18 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
     p.slides![0]!.pageElements!.push({ objectId: "wide", size: { width: { magnitude: 20, unit: "PT" }, height: { magnitude: 100, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },
       shape: { shapeType: "TEXT_BOX", text: { textElements: [{ paragraphMarker: { style: {} } }, { textRun: { content: "字", style: { fontFamily: "Noto Sans JP", fontSize: { magnitude: 48, unit: "PT" } } } }] } } });
     const ds = await lint(p, { copyright: B.copyright, metrics: fontMetrics(fonts) });
-    expect(ds.filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message)).toEqual([expect.stringContaining("枠より広い")]);
+    expect(ds.filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message)).toEqual([expect.stringContaining("wider than its frame")]);
   });
 
   test("表のセルも、確かめていない書体・どの書体にもない字・代わりの書体で描く字を、改行を入れる前も後も wrap-unverified で知らせる", async () => {
-    for (const [font, text, reason] of [["Other Face", "Tableau, AWS, and Azure keep data in the lakehouse while governance stays with the team", "書体 Other Face の行"], ["Noto Sans JP", "😀".repeat(40), "字幅を見積もっている"], ["Cascadia Mono", "和文の見本".repeat(12), "ほかの書体"]]) {
+    for (const [font, text, reason] of [["Other Face", "Tableau, AWS, and Azure keep data in the lakehouse while governance stays with the team", "Line breaks for font Other Face"], ["Noto Sans JP", "😀".repeat(40), "Estimated width"], ["Cascadia Mono", "和文の見本".repeat(12), "is missing from"]]) {
       const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "表", body: [{ type: "table", rows: [["項目", "値"], ["a", text]] }] }, B);
       const metrics = fontMetrics(fonts.map((f) => ({ ...f, family: f.family === "Noto Sans JP" && font === "Other Face" ? font : f.family })));
       // Other Face は同じ書体のファイルの名前だけを替える。ほかは本文の書体を font にする
       const as = () => JSON.parse(JSON.stringify(presentationOf(l)).replaceAll('"Noto Sans JP"', JSON.stringify(font)));
-      const warnings = async () => (await lint(as(), { copyright: B.copyright, metrics })).filter((d) => d.rule === "layout/wrap-unverified" && d.message.includes("表の")).map((d) => d.message);
+      const warnings = async () => (await lint(as(), { copyright: B.copyright, metrics })).filter((d) => d.rule === "layout/wrap-unverified" && d.message.includes("Table row")).map((d) => d.message);
       const before = await warnings();
-      expect(before.find((m) => m.includes("表の 2 行 2 列目の"))).toContain(reason!);
+      expect(before.find((m) => m.includes("Table row 2, column 2:"))).toContain(reason!);
       breakLines(l, fontMetrics(fonts));
       expect(await warnings()).toEqual(before);
     }
@@ -167,8 +167,8 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
       return (await lint(p, { copyright: B.copyright, metrics: fontMetrics(fonts) })).filter((d) => d.rule === "layout/wrap-unverified").map((d) => d.message);
     };
     // 1 列 20 pt では 48 pt の字が入らない。結合すれば 40 pt − 余白でもまだ入らない。1 列 40 pt を結合すれば入る
-    expect(await warnings(table(20, false))).toEqual([expect.stringMatching(/表の 1 行 1 列目の切れる所のない「字」が枠より広い/)]);
-    expect(await warnings(table(20, true))).toEqual([expect.stringContaining("表の 1 行 1 列目の")]);
+    expect(await warnings(table(20, false))).toEqual([expect.stringMatching(/Table row 1, column 1: Unbreakable text "字" is wider than its frame/)]);
+    expect(await warnings(table(20, true))).toEqual([expect.stringContaining("Table row 1, column 1:")]);
     expect(await warnings(table(40, true))).toEqual([]);
     // 列幅がなければ要素の幅、要素の幅もなければ SVG と同じ 300 pt で見る
     for (const merged of [false, true]) {
@@ -182,12 +182,12 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
       e.size = { width: { magnitude: 0, unit: "PT" } };
       expect(await warnings(e)).toEqual([]);
       e.size.width.magnitude = 50;
-      expect(await warnings(e)).toEqual([expect.stringContaining("表の 1 行 1 列目の切れる所のない「字」が枠より広い")]);
+      expect(await warnings(e)).toEqual([expect.stringContaining('Table row 1, column 1: Unbreakable text "字" is wider than its frame')]);
     }
   });
 
   test("すべての書体にない字と、代わりの書体で描く字は、改行を入れた後も未検証と知らせる", async () => {
-    for (const [font, text, reason] of [["Noto Sans JP", "😀".repeat(40), "字幅を見積もっている"], ["Cascadia Mono", "和文の見本".repeat(12), "ほかの書体"]]) {
+    for (const [font, text, reason] of [["Noto Sans JP", "😀".repeat(40), "Estimated width"], ["Cascadia Mono", "和文の見本".repeat(12), "is missing from"]]) {
       const l = await loadDeck({ apiVersion: "slides/v1", kind: "page", title: "字", body: [{ type: "text", text, w: 2 }] }, B);
       // 要求の書体を書き換えて、書体にない字・代わりの書体で描く字にする（breakLines は組み直すので、そのあとにも書き換える）
       const swap = () => { for (const reqs of [l.requests, l.deck.reqs]) for (const r of reqs) if (r.updateTextStyle?.style.fontFamily) r.updateTextStyle.style.fontFamily = font; };
@@ -207,7 +207,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
       process.env.KUMU_HOME = dir;
       globalThis.fetch = Object.assign(async () => { throw new Error("ネットなし"); }, { preconnect: realFetch.preconnect });
       console.log = () => {};
-      await expect(main(["requests", join(ROOT, "fixtures/parity/deck.json"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!])).rejects.toThrow("書体を取れなかった");
+      await expect(main(["requests", join(ROOT, "fixtures/parity/deck.json"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!])).rejects.toThrow("Could not fetch fonts");
     } finally {
       if (originalHome === undefined) delete process.env.KUMU_HOME;
       else process.env.KUMU_HOME = originalHome;

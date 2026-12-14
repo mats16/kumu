@@ -39,7 +39,7 @@ export function searchLedgers(paths: string[], search: (target: Target) => Searc
     const type = inputFile(path, () => statSync(path)).isDirectory() ? "directory" : "ledger";
     let root: string;
     try { root = realpathSync.native(path); }
-    catch (e) { unreadable.push({ file: path, message: `${type === "ledger" ? "ファイル" : "フォルダ"}を読めない（${(e as Error).message}）` }); continue; }
+    catch (e) { unreadable.push({ file: path, message: `Cannot read ${type === "ledger" ? "file" : "directory"} (${(e as Error).message})` }); continue; }
     // join はリンクの後の .. を消してしまう。入力時の別名に、実体からの相対部分だけを足す。
     const prefix = path === "." ? "" : path.endsWith(sep) ? path : path + sep;
     const display = (file: string) => file === root ? path : prefix + relative(root, file);

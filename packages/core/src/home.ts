@@ -14,7 +14,7 @@ export const iconsVerifiedPath = (home = kumuHome()): string => join(iconsCacheD
 export const fitCacheDir = (home = kumuHome()): string => join(home, "cache", "fit");
 export const thumbnailsPacePath = (home = kumuHome()): string => join(home, "state", "thumbnails-pace");
 export function slidesPlacedPath(pid: string, home = kumuHome()): string {
-  if (!/^[A-Za-z0-9_-]+$/.test(pid)) throw new KumuError(`プレゼンテーション ID が不正: ${pid}。英数字・ハイフン・アンダースコアの ID を指定する`);
+  if (!/^[A-Za-z0-9_-]+$/.test(pid)) throw new KumuError(`Invalid presentation ID ${pid}. Use only letters, digits, hyphens and underscores.`);
   return join(home, "cache", "slides", pid, "images.json");
 }
 

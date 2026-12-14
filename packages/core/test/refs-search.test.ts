@@ -28,8 +28,8 @@ test("同じ台帳の場所のメモはまとめ、場所のない別 ID はま�
     S3: { title: "資料 3" }, S4: { title: "資料 4" },
   };
   const result = refsSearchMarkdown("資料", matchingReferences([{ file: "refs.json", matches: new Set(["sources/S1", "sources/S2", "sources/S3", "sources/S4"]), scope: { sources } }]));
-  expect(result).toContain("出典 3 件");
-  expect(result).toContain("refs.json#S1・refs.json#S2");
+  expect(result).toContain("sources: 3");
+  expect(result).toContain("refs.json#S1, refs.json#S2");
 });
 
 test("ファイル以外の URL はローカルファイルの候補にせず、同じ URL としてまとめる", () => {
@@ -38,8 +38,8 @@ test("ファイル以外の URL はローカルファイルの候補にせず、
       { file: "alpha/refs.json", matches: new Set(["sources/A"]), scope: { sources: { A: { title: "資料", location } } } },
       { file: "beta/refs.json", matches: new Set(["sources/B"]), scope: { sources: { B: { title: "資料", location: `${location}#summary` } } } },
     ], () => { throw new Error("URL をファイルとして調べた"); }));
-    expect(result).toContain("出典 1 件");
-    expect(result).toContain("alpha/refs.json#A・beta/refs.json#B");
+    expect(result).toContain("sources: 1");
+    expect(result).toContain("alpha/refs.json#A, beta/refs.json#B");
   }
 });
 
@@ -49,6 +49,6 @@ test("localFile が同じファイルを返す出典は、台帳をまたいで 
     { file: "alpha/refs.json", matches: new Set(["sources/S1", "sources/S2"]), scope: { sources: { S1: { title: "調査の CSV", location: "/ws/data.csv", checkedAt: "2026-11-01" }, S2: { title: "調査のメモ", location: "memo.txt" } } } },
     { file: "beta/refs.json", matches: new Set(["sources/S3", "sources/S4"]), scope: { sources: { S3: { title: "調査の CSV", location: "data.csv", checkedAt: "2026-12-01" }, S4: { title: "調査のメモ", location: "memo.txt" } } } },
   ], localFile));
-  expect(result).toContain("出典 3 件");
-  expect(result).toContain("in: beta/refs.json#S3（2026-12-01）・alpha/refs.json#S1（2026-11-01）");
+  expect(result).toContain("sources: 3");
+  expect(result).toContain("in: beta/refs.json#S3 \\(2026-12-01\\), alpha/refs.json#S1 \\(2026-11-01\\)");
 });

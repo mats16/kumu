@@ -26,7 +26,7 @@ export function selectMasterAndLayout(p: Dict): [Dict, Dict] {
   const master = p.masters.reduce((a: Dict, m: Dict) => (used.get(m.objectId) > used.get(a.objectId) ? m : a));
   const key = (l: Dict) => Number(l.layoutProperties.displayName !== BLANK) * 2 + Number(l.layoutProperties.name !== "BLANK");
   const cands = p.layouts.filter((l: Dict) => l.layoutProperties.masterObjectId === master.objectId && isBlank(l)).sort((a: Dict, b: Dict) => key(a) - key(b));
-  if (!cands.length) throw new KumuError(`マスター「${master.masterProperties.displayName}」に、プレースホルダーがページ番号の枠だけのレイアウトがない（白紙の pptx が壊れている）`);
+  if (!cands.length) throw new KumuError(`Master "${master.masterProperties.displayName}" lacks a layout with only a page number placeholder. Check the blank PPTX file`);
   return [master, cands[0]!];
 }
 
@@ -41,7 +41,7 @@ async function removeUnusedLayouts(pid: string, p: Dict, master: Dict, blank: Di
   const slide = now.slides.find((s: Dict) => s.objectId === "keep_slide");
   if (!(slide.pageElements ?? []).some((e: Dict) => e.shape?.placeholder?.type === "SLIDE_NUMBER"))
     // ファイルの「スライド番号」の設定がオフだと、API で足したページにページ番号の枠ができない。API では変えられない
-    throw new KumuError("白紙のデッキに足したページにページ番号の枠ができない（白紙の pptx の「スライド番号」の設定がオフ）");
+    throw new KumuError("The new slide in the blank deck has no page number placeholder. Enable slide numbers in the blank PPTX file");
   const dels: string[] = [...now.layouts.filter((l: Dict) => l.objectId !== blank.objectId).map((l: Dict) => l.objectId),
     ...now.masters.filter((m: Dict) => m.objectId !== master.objectId).map((m: Dict) => m.objectId)];
   for (const pg of [master, blank]) for (const e of pg.pageElements ?? []) if (!Object.hasOwn(e.shape ?? {}, "placeholder")) dels.push(e.objectId); // フッターは build が書く
@@ -84,9 +84,9 @@ export async function createDeck(folder: string, title: string, loaded: LoadedDe
   } catch (e) {
     try {
       await trash(pid, client);
-      client.err(`組めなかったので、作ったデッキ ${pid} をゴミ箱に移した`);
+      client.err(`Build failed. Moved the new deck ${pid} to trash`);
     } catch (cleanup) {
-      client.err(`組めなかったデッキ ${pid} をゴミ箱に移せなかった。Drive で確認して片付ける（${cleanup instanceof Error ? cleanup.message : String(cleanup)}）`);
+      client.err(`Could not move failed deck ${pid} to trash. Remove it manually in Drive (${cleanup instanceof Error ? cleanup.message : String(cleanup)})`);
     }
     throw e;
   }

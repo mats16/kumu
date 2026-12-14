@@ -1,4 +1,4 @@
-// deck.json とテーマのファイルを読む。JSON.parse は誤りの文と位置が実行環境（V8・JavaScriptCore）で違うので、行と列を日本語で出すために自分で読む。
+// deck.json とテーマのファイルを読む。JSON.parse は誤りの文と位置が実行環境（V8・JavaScriptCore）で違うので、行と列を一貫して出すために自分で読む。
 import { codePoints } from "@kumu/core/py";
 
 export class JsonError extends Error {}
@@ -19,7 +19,7 @@ export function parseJson(text: string): unknown {
   const fail = (msg: string, pos: number): never => {
     let line = 1, last = -1;
     for (let i = 0; i < pos; i++) if (s[i] === "\n") (line++, (last = i));
-    throw new JsonError(`${line} 行 ${pos - last} 字目: ${msg}`);
+    throw new JsonError(`Line ${line}, column ${pos - last}: ${msg}`);
   };
   const ws = (i: number): number => {
     while (i < n && WS.has(s[i]!)) i++;
@@ -29,26 +29,26 @@ export function parseJson(text: string): unknown {
     const begin = i - 1;
     let out = "";
     for (;;) {
-      if (i >= n) fail("文字列が閉じていない（\" で始めた文字列）", begin);
+      if (i >= n) fail("Unterminated string. Close it with a double quote.", begin);
       const c = s[i]!;
       if (c === '"') return [out, i + 1];
-      if (c.codePointAt(0)! < 0x20) fail("文字列に制御文字がある（改行は \\n と書く）", i);
+      if (c.codePointAt(0)! < 0x20) fail("Control character in string. Use \\n for a line break.", i);
       if (c !== "\\") {
         out += c;
         i++;
         continue;
       }
       const e = s[i + 1];
-      if (e === undefined) fail("文字列が閉じていない（\" で始めた文字列）", begin);
+      if (e === undefined) fail("Unterminated string. Close it with a double quote.", begin);
       if (e !== "u") {
-        if (!(e! in ESC)) fail("使えない \\ の書き方", i);
+        if (!(e! in ESC)) fail("Invalid escape sequence after backslash", i);
         out += ESC[e!];
         i += 2;
         continue;
       }
       const hex = (at: number): number => {
         const h = s.slice(at, at + 4).join("");
-        if (!/^[0-9a-fA-F]{4}$/.test(h)) fail("\\u のあとが 16 進の 4 桁でない", at - 1);
+        if (!/^[0-9a-fA-F]{4}$/.test(h)) fail("Expected four hexadecimal digits after \\u", at - 1);
         return parseInt(h, 16);
       };
       let u = hex(i + 2);
@@ -76,15 +76,15 @@ export function parseJson(text: string): unknown {
       i = ws(i + 1);
       if (s[i] === "}") return [o, i + 1];
       for (;;) {
-        if (s[i] !== '"') fail(s[i] === "}" ? "最後の要素の後ろに , がある" : "キーを \" で囲んでいない", i);
+        if (s[i] !== '"') fail(s[i] === "}" ? "Trailing comma after the last item" : "Enclose the key in double quotes", i);
         const [k, j] = str(i + 1);
         i = ws(j);
-        if (s[i] !== ":") fail("キーのあとに : がない", i);
+        if (s[i] !== ":") fail("Missing colon after key", i);
         const [v, j2] = value(ws(i + 1));
         put(o, k, v);
         i = ws(j2);
         if (s[i] === "}") return [o, i + 1];
-        if (s[i] !== ",") fail("要素の間に , がない", i);
+        if (s[i] !== ",") fail("Missing comma between items", i);
         i = ws(i + 1);
       }
     }
@@ -97,7 +97,7 @@ export function parseJson(text: string): unknown {
         a.push(v);
         i = ws(j);
         if (s[i] === "]") return [a, i + 1];
-        if (s[i] !== ",") fail("要素の間に , がない", i);
+        if (s[i] !== ",") fail("Missing comma between items", i);
         i = ws(i + 1);
       }
     }
@@ -109,16 +109,16 @@ export function parseJson(text: string): unknown {
     if (!m) throw new Stop(i);
     return [Number(m[0]) || 0, i + m[0].length]; // -0 は 0
   };
-  if (s[0] === "﻿") fail("先頭に BOM がある（BOM なしの UTF-8 で保存する）", 0);
+  if (s[0] === "﻿") fail("Unexpected BOM. Save as UTF-8 without a BOM.", 0);
   let v: unknown, end: number;
   try {
     [v, end] = value(ws(0));
   } catch (x) {
-    if (x instanceof Stop) fail(s[x.at] === "]" ? "最後の要素の後ろに , がある" : "値がない", x.at);
+    if (x instanceof Stop) fail(s[x.at] === "]" ? "Trailing comma after the last item" : "Missing value", x.at);
     throw x;
   }
   end = ws(end!);
-  if (end !== n) fail("値のあとに余計なものがある", end);
+  if (end !== n) fail("Unexpected content after value", end);
   return v;
 }
 

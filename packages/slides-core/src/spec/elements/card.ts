@@ -16,12 +16,12 @@ import { fixed, nonEmpty, truth } from "@kumu/elements/spec/util";
 import { imageSrc } from "./image.ts";
 
 export function checkCard(sp: ElementLayout, e: ElementOf<"card">, loc: string): void {
-  checkNoEmphasis(e.title ?? "", `${loc}（card）.title`, sp.originAt("title"));
-  if (has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc}（card）.numShape: 番号（num）の形なので、num を書いたカードで使う`);
+  checkNoEmphasis(e.title ?? "", `${loc} (card).title`, sp.originAt("title"));
+  if (has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc} (card).numShape: specify num to use a number shape`);
   if (cardBorder(e) && e.shape !== undefined && e.shape !== "rectangle")
-    sp.warn(`${loc}（card）: 帯（${cardBorder(e)}）は四角のカードにだけ描くので、shape: ${e.shape} のカードには描かない。帯を描くなら shape を外す`);
+    sp.warn(`${loc} (card): accent bar (${cardBorder(e)}) requires a rectangular card and cannot be drawn with shape: ${e.shape}. Omit shape to draw the bar.`);
   if (has(e, "num") && e.shape === "round-rectangle" && !has(e, "numShape"))
-    sp.warn(`${loc}（card）.shape: カードの輪郭の形になった（round-rectangle は既定の角丸）。番号の形なら numShape に書く`);
+    sp.warn(`${loc} (card).shape: shape sets the card outline (round-rectangle for default rounded corners). Use numShape for the number.`);
 }
 
 export function cardBorder(e: ElementOf<"card">): string | undefined {
@@ -38,12 +38,12 @@ export function cardEdge(e: ElementOf<"card">): Pick<CardOptions, "corner" | "ed
 /** 印のあるカード。h が null なら置かずに高さ（と最小の高さ least）を返す。 */
 export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number | null, loc: string): { h: number; least: number } | undefined {
   const m = cardMark(e), fill: string = e.backgroundColor ?? "CARD";
-  if (m === null && has(e, "itemPitch")) throw new KumuError(`${loc}（card）: 濃い地（${e.backgroundColor}）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す`);
+  if (m === null && has(e, "itemPitch")) throw new KumuError(`${loc} (card): itemPitch cannot adapt text color to the dark background (${e.backgroundColor}). Use CARD or PANEL, or omit itemPitch.`);
   const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
   const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
   const mw = m === "num" ? numW(e.num!, "medium", e.numShape ?? "ellipse", sp.metrics) : size;
   const center = e.align === "center", valign = e.valign ?? null;
-  if (center && valign === "middle") throw new KumuError(`${loc}（card）: 印を上に置く align center と、valign middle は一緒に使えない`);
+  if (center && valign === "middle") throw new KumuError(`${loc} (card): align center places the marker above the text and cannot be combined with valign middle`);
   const [body, bul] = cardBody(e, loc, emph);
   const bs = e.fontSize ?? 11;
   const hs = e.titleFontSize || bs;
@@ -64,8 +64,8 @@ export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: nu
   const top = valign === "top" || (valign === null && h !== null && h > need - 0.01);
   if (h === null) return { h: need, least: valign === "top" ? start + hi : hi - lo };
   if (!center && valign === null && has(e, "h") && h - need >= 0.1 && hi - lo <= h / 2)
-    sp.warn(`${loc}（card）: 中身の高さ ${fixed(hi - lo)} in がカードの高さ ${fixed(h)} in の半分までで、上寄せのため下が上より ${fixed(h - need)} in 広く空く。`
-      + '"valign": "middle" にするか、h を外して中身に合わせる（隣のカードと見出しの高さをそろえるなら "valign": "top" を書く）');
+    sp.warn(`${loc} (card): content (${fixed(hi - lo)} in) fills at most half the card height (${fixed(h)} in). Top alignment leaves ${fixed(h - need)} in more space below than above. `
+      + 'Set "valign": "middle" or omit h to fit the content. Set "valign": "top" explicitly to align headings across cards.');
   sp.emit("card", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), ...cardEdge(e) });
   const mx = center ? x + (w - mw) / 2 : x + MARK_IN;
   let uy: number;
@@ -90,8 +90,8 @@ export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: nu
 }
 
 export function cardBody(e: ElementOf<"card">, loc: string, emph: string = ACCENT_TEXT): [Parts | null, boolean] {
-  if (e.text && truth(e.items)) throw new KumuError(`${loc}（card）: text と items はどちらか 1 つ`);
-  if ((e.items ?? []).some(([, b]: string[]) => !strip(b!))) throw new KumuError(`${loc}（card）: items に説明のない項目がある。見出しと説明の組でないなら、text の箇条書き（- ）にする`);
+  if (e.text && truth(e.items)) throw new KumuError(`${loc} (card): choose either text or items`);
+  if ((e.items ?? []).some(([, b]: string[]) => !strip(b!))) throw new KumuError(`${loc} (card): an item lacks a description. For entries without heading-description pairs, use bullets ("- ") in text.`);
   if (truth(e.items)) {
     const parts: Part[] = [];
     (e.items as string[][]).forEach(([h2, b0], i) => {
@@ -100,7 +100,7 @@ export function cardBody(e: ElementOf<"card">, loc: string, emph: string = ACCEN
     });
     return [parts, false];
   }
-  const [s, bul] = specBullets(e.text ?? "", `${loc}（card）`);
+  const [s, bul] = specBullets(e.text ?? "", `${loc} (card)`);
   return [s ? specMd(s, emph, loc) : null, bul];
 }
 
@@ -119,20 +119,20 @@ export function placeCard(sp: ElementLayout, e: ElementOf<"card">, x: number, y:
     const pill = PILL_MAX * (1 + cardGrow(e.title ? Math.max(e.titleFontSize || bs, bs) : bs) / 0.18);
     const diameter = e.shape === "pill" ? Math.min(w, h) : Math.min(sp.env.theme.radius * 2, w, h);
     if (diameter > pill)
-      sp.warn(e.shape === "pill" ? `${loc}（card）: ピルの短い辺が ${fixed(Math.min(w, h))} in で ${fixed(pill)} in より大きく、半円が文字にかかる見込み。`
-        + "背の高いカードと同じ行に置かない、文字を減らす、shape を外すのどれかにする"
-        : `${loc}（card）: 角丸の丸み（テーマの cornerRadius ${fixed(diameter / 2)} in）が文字領域にかかる見込み。cornerRadius を小さくして、文字が輪郭の内側に収まるか確認する`);
+      sp.warn(e.shape === "pill" ? `${loc} (card): the shorter side of the pill (${fixed(Math.min(w, h))} in) exceeds ${fixed(pill)} in. Its rounded ends may overlap the text. `
+        + "Move it out of the row with tall cards, shorten the text or omit shape."
+        : `${loc} (card): rounded corners (theme cornerRadius ${fixed(diameter / 2)} in) may overlap text. Reduce cornerRadius and check that the text fits inside the outline.`);
   }
   const mode = cardBodyMode(e);
   if (mode === "marked") {
     marked(sp, e, x, y, w, h, loc);
     return;
   }
-  if (e.align || e.valign) throw new KumuError(`${loc}（card）: align・valign は、印（icon・num・image）のあるカードで使う`);
+  if (e.align || e.valign) throw new KumuError(`${loc} (card): align and valign require a marker (icon, num or image)`);
   const colors = { fill: specColor(e.backgroundColor ?? "CARD"), line: specColor(e.borderColor ?? ((e.backgroundColor ?? "CARD") === "CARD" ? "RULE" : null)), ...cardEdge(e) };
   const sizes = Object.fromEntries(([["fontSize", "size"], ["titleFontSize", "head_size"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])); // 書いたときだけ渡す
   if (mode === "plainItems") {
-    if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new KumuError(`${loc}（card）: itemPitch は items と使い、items に記法を書かない`);
+    if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new KumuError(`${loc} (card): itemPitch requires items without markup`);
     return sp.emit("card", loc, e, { x, y, w, h, head: e.title ?? null, items: (e.items as [string, string][]).map((t) => [...t]), step: e.itemPitch, ...colors, ...sizes });
   }
   const [body, bul] = cardBody(e, loc);

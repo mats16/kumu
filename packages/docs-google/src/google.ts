@@ -63,7 +63,7 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
   const t = doc.theme;
   const initial = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
   let expected: string = initial.revisionId;
-  if (!expected) throw new KumuError("Docs のリビジョンを取得できないため、書き込まずに止める");
+  if (!expected) throw new KumuError("Could not retrieve the Google Docs revision. No changes were written.");
   const imgs = [...doc.blocks.flatMap((b) => (b.kind === "image" ? [b.src] : [])), ...doc.blocks.flatMap((b) => (b.kind === "cover" && b.logo ? [b.logo] : []))];
   const local = [...new Set(imgs.filter((x) => !URLISH.test(x)))].sort();
   const sourceHash = bodyHash({
@@ -90,7 +90,7 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
     if (!reqs.length) return {};
     const r = await batchDoc(did, reqs, expected, client);
     const next = r.writeControl?.requiredRevisionId;
-    if (!next) throw new KumuError("書き込んだリビジョンを取得できないため、ここで止める");
+    if (!next) throw new KumuError("Could not retrieve the revision after writing. Stopped.");
     expected = next;
     return r;
   };
@@ -124,7 +124,7 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
   }
   await footer(did, send, doc.name, o.copyright, t, client);
   const final = await client.request("GET", `${DOCS}/${did}?fields=body,revisionId`);
-  if (final.revisionId !== expected) throw new KumuError("組んでいる間に共同編集されたため、本文の指紋を記録せずに止める");
+  if (final.revisionId !== expected) throw new KumuError("Concurrent edits detected during the build. Stopped without recording the body hash.");
   await stamp(did, STAMP, bodyHash(final.body), client, {
     apiVersion: API_VERSION, sourceHash, description: doc.meta.description, extra: { [FONTS]: `${t.font}\t${t.mono}` },
   });
@@ -133,7 +133,7 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
 
 /** 空の Google Doc を作る。名前は YYYYMMDD_ で始める。 */
 export async function newDoc(folder: string, name: string, client: GoogleClient): Promise<string> {
-  if (!/^\d{8}_/.test(name)) throw new KumuError("Drive 上の名前は YYYYMMDD_ で始める: " + name);
+  if (!/^\d{8}_/.test(name)) throw new KumuError("Start the Drive filename with YYYYMMDD_: " + name);
   return (await client.request("POST", `${DRIVE}/files?supportsAllDrives=true&fields=id`, { name, mimeType: GDOCS, parents: [folderId(folder)] })).id;
 }
 

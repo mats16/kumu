@@ -50,7 +50,7 @@ test("帯は四角のカードにだけ描き、角丸・ピルのカードで�
   for (const shape of ["round-rectangle", "pill"]) {
     const d = await load({ shape, accentBar: { side: "left", color: "ACCENT" } });
     expect(d.requests).toEqual((await load({ shape })).requests);
-    expect(d.deck.warnings.join()).toContain(`shape: ${shape} のカードには描かない`);
+    expect(d.deck.warnings.join()).toContain(`cannot be drawn with shape: ${shape}`);
   }
 });
 
@@ -76,9 +76,9 @@ test("番号の形は numShape。num のあるカードの shape: round-rectangl
   const dot = async (card: Record<string, unknown>) => (await shapes(card)).filter((s) => s.kind === "ELLIPSE" && s.box[2] === s.box[3] && s.box[2] > 0.3).length;
   expect(await dot({ num: 1 })).toBe(1); // 番号の正円
   expect(await dot({ num: 1, numShape: "round-rectangle" })).toBe(0);
-  expect((await load({ num: 1, shape: "round-rectangle" })).deck.warnings.join()).toContain("番号の形なら numShape に書く");
-  await expect(load({ numShape: "ellipse" })).rejects.toThrow("numShape: 番号（num）の形なので、num を書いたカードで使う");
-  await expect(load({ num: 1, shape: "ellipse" })).rejects.toThrow("番号の形は numShape: ellipse に書く");
+  expect((await load({ num: 1, shape: "round-rectangle" })).deck.warnings.join()).toContain("Use numShape for the number");
+  await expect(load({ numShape: "ellipse" })).rejects.toThrow("numShape: specify num to use a number shape");
+  await expect(load({ num: 1, shape: "ellipse" })).rejects.toThrow("use numShape: ellipse for the number");
 });
 
 test("背の高い text・tag のピルは丸みと文字領域の重なりを警告する", async () => {
@@ -89,20 +89,20 @@ test("背の高い text・tag のピルは丸みと文字領域の重なりを�
     { type: "tag", align: "left" },
   ]) {
     const d = await page({ ...el, text: "Status", w: 3, h: 2, shape: "pill" });
-    expect(d.deck.warnings.join()).toContain("ピルの丸みが文字領域にかかる見込み");
+    expect(d.deck.warnings.join()).toContain("rounded pill ends may overlap the text");
   }
   for (const el of [
     { type: "tag", text: "札", w: 2, h: 0.4 },
     { type: "text", text: "文", backgroundColor: "PANEL", w: 3, h: 2, padding: 1 },
     { type: "text", text: "", backgroundColor: "PANEL", w: 3, h: 2 },
   ]) {
-    expect((await page({ ...el, shape: "pill" })).deck.warnings.join()).not.toContain("ピルの丸みが文字領域にかかる見込み");
+    expect((await page({ ...el, shape: "pill" })).deck.warnings.join()).not.toContain("rounded pill ends may overlap the text");
   }
   const row = await page({ type: "row", items: [
     { type: "tag", text: "札", shape: "pill" },
     { type: "text", text: "文", h: 2 },
   ] });
-  expect(row.deck.warnings.join()).toContain("ピルの丸みが文字領域にかかる見込み");
+  expect(row.deck.warnings.join()).toContain("rounded pill ends may overlap the text");
 });
 
 test("ピルの診断は描画と同じ文字サイズの既定余白を使う", async () => {
@@ -111,11 +111,11 @@ test("ピルの診断は描画と同じ文字サイズの既定余白を使う",
     const implicit = await page(el), explicit = await page({ ...el, padding: 0.25 });
     expect(implicit.requests).toEqual(explicit.requests);
     expect(implicit.deck.warnings).toEqual(explicit.deck.warnings);
-    expect(implicit.deck.warnings.join()).not.toContain("ピルの丸みが文字領域にかかる見込み");
+    expect(implicit.deck.warnings.join()).not.toContain("rounded pill ends may overlap the text");
     const small = { ...el, text: "{9:Status}" };
     const a = await page(small), b = await page({ ...small, padding: 9 / 72 });
     expect(a.requests).toEqual(b.requests);
     expect(a.deck.warnings).toEqual(b.deck.warnings);
-    expect(a.deck.warnings.join()).toContain("ピルの丸みが文字領域にかかる見込み");
+    expect(a.deck.warnings.join()).toContain("rounded pill ends may overlap the text");
   }
 });

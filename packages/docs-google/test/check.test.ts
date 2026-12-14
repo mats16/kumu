@@ -65,8 +65,8 @@ describe("doc.json と組んだ文書の照合", () => {
     };
     expect(canonJson(doc, T).slice(NSTYLES + 1)).toEqual(["H1 1. 要旨", "P 二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。", "OL1 番号", "QUOTE 引用⏎二行目",
       "CAPTION 表 1　比べる", "TABLE 1x2 106/106", "ROW 項目 | ", "SRC 出典: [docs](https://d)", "IMG 283pt", "CODE a = 1", "BREAK"]);
-    expect(canonJson(doc, T)[0]).toBe("PAGE 210x297 余白 25/30");
-    expect(canonDoc(d)[0]).toBe("PAGE 210x297 余白 25/30");
+    expect(canonJson(doc, T)[0]).toBe("PAGE 210x297 margins 25/30");
+    expect(canonDoc(d)[0]).toBe("PAGE 210x297 margins 25/30");
     expect(fidelity(d, doc).length).toBeGreaterThan(0);
     expect(textOf(doc)).toContain("## 1. 要旨");
     expect(textOf(doc)).toContain("出典: [docs](https://d)");
@@ -110,12 +110,12 @@ describe("doc.json と組んだ文書の照合", () => {
     const [hard, soft] = conform(d2, t);
     expect(hard.length).toBe(3);
     expect(hard[0]).toContain("2. 範囲");
-    expect(hard[1]).toContain("注記");
+    expect(hard[1]).toContain("Author note");
     expect(hard[2]).toContain("[氏名]");
     expect(soft).toEqual([]);
     d2.meta.omit = ["2. 範囲"];
     d2.blocks = d2.blocks.slice(0, 2);
-    expect(conform(d2, t)).toEqual([[], ["テンプレートの節「2. 範囲」がない（doc.json の omit に書いてある）"]]);
+    expect(conform(d2, t)).toEqual([[], ['Missing template section "2. 範囲" (listed in omit in doc.json)']]);
   });
 
   test("文字の強調タグと強調の書式を照合で区別する", () => {
@@ -143,20 +143,20 @@ describe("doc.json と組んだ文書の照合", () => {
     for (const [text, style] of [["**x**", { bold: true }], ["`x`", { code: true }], ["[x](https://a)", { link: { url: "https://a" } }]] as const)
       expect(render([[text, {}]])).not.toBe(render([["x", style]]));
     const d = { body: { content: [para([run("\\<mark> syntax\n")], { namedStyleType: "HEADING_1" })] } };
-    expect(skeleton(d, T)).toEqual([["（表紙）", "なし"], ["\\<mark> syntax", "なし"]]);
+    expect(skeleton(d, T)).toEqual([["(cover)", "none"], ["\\<mark> syntax", "none"]]);
   });
 
   test("骨組みの比較", () => {
     const doc = { body: { content: [para([run("Intro\n")], { namedStyleType: "HEADING_2" }), { paragraph: { elements: [run("a\n")], paragraphStyle: {}, bullet: { listId: "x" } } },
       { table: { rows: 2, columns: 3 } }, para([run("Next\n")], { namedStyleType: "HEADING_2" })] } };
     const s = skeleton(doc, T);
-    expect(s).toEqual([["（表紙）", "なし"], ["Intro", "箇条書き 1 段目 1、表 2×3 1"], ["Next", "なし"]]);
-    expect(compareSkeleton(s, s.slice(0, 2))).toEqual([{ section: "（なし）", accepted: false, message: "節 2: 元「Next」なし ／ 組んだ文書「（なし）」" }]);
+    expect(s).toEqual([["(cover)", "none"], ["Intro", "List level 1: 1, Table 2×3: 1"], ["Next", "none"]]);
+    expect(compareSkeleton(s, s.slice(0, 2))).toEqual([{ section: "(missing)", accepted: false, message: 'Section 2: original "Next" none / built (missing)' }]);
   });
 
   test("骨組みの承認先は理由の文字列によって変わらない", () => {
     const short = "Intro: Background", long = "Intro: Background: History";
-    const original: [string, string][] = [[short, "なし"], [long, "なし"]], built: [string, string][] = [[short, "表 1×1 1"], [long, "表 1×1 1"]];
+    const original: [string, string][] = [[short, "none"], [long, "none"]], built: [string, string][] = [[short, "表 1×1 1"], [long, "表 1×1 1"]];
     expect(compareSkeleton(original, built, [{ section: short, reason: "History: approved" }]).map(({ accepted }) => accepted)).toEqual([true, false]);
     expect(compareSkeleton(original, built, [{ section: long, reason: "approved" }]).map(({ accepted }) => accepted)).toEqual([false, true]);
     expect(compareSkeleton(original, built, [{ section: "Unknown", reason: `${long}: approved` }]).map(({ accepted }) => accepted)).toEqual([false, false]);

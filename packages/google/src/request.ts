@@ -73,10 +73,10 @@ export class Clock {
   }
   line(what: string): string {
     const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
-    const waits = (this.waited.length ? `・取り直しの待ち ${this.waited.length} 回・計 ${fmt(sum(this.waited), 0)} 秒` : "")
-      + (this.paced.length ? `・上限を見越した待ち ${this.paced.length} 回・計 ${fmt(sum(this.paced), 0)} 秒` : "");
-    return `${what}の時間（秒）: ` + this.parts.map(([n, s]) => `${n} ${fmt(s, 1)}`).join("・") + `・計 ${fmt(sum(this.parts.map(([, s]) => s)), 1)}${waits}`
-      + (waits ? "（待ちは並べた取り手ごとの合計）" : "");
+    const waits = (this.waited.length ? `, retry waits: ${this.waited.length} (${fmt(sum(this.waited), 0)} s total)` : "")
+      + (this.paced.length ? `, rate limit waits: ${this.paced.length} (${fmt(sum(this.paced), 0)} s total)` : "");
+    return `${what} timing (seconds): ` + this.parts.map(([n, s]) => `${n} ${fmt(s, 1)}`).join(", ") + `, total ${fmt(sum(this.parts.map(([, s]) => s)), 1)}${waits}`
+      + (waits ? " (wait times summed across workers)" : "");
   }
   show(what: string): void {
     this.err(this.line(what));

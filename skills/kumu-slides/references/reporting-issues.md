@@ -18,7 +18,7 @@ It is probably a library problem when:
 - Google's image and the local WebP differ for the same JSON (`compare` shows an extra line, clipped text, or a shifted shape), and no JSON key explains the difference.
 - lint reports something that is not there (a false positive), or misses something the image clearly shows.
 - A color, size or position that the docs say is decided automatically comes out wrong (for example, text that is unreadable on its ground).
-- The CLI stops with a stack trace or an English runtime error instead of a Japanese message.
+- The CLI stops with a stack trace or an unhandled runtime error.
 - An error message or this skill points at a file, key or command that does not exist, or this skill describes behavior that differs from the CLI.
 
 When unsure, check the key in `kumu schema --brief` and the sample pages in [components.md](components.md) first. If the JSON matches them and the result is still wrong, treat it as a library problem.

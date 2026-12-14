@@ -23,56 +23,56 @@ export type DocRule = { readonly severity: "error" | "warn"; readonly label: str
 /** 決まりの台帳。ID は意味カテゴリ（text・structure・ref・layout・build・google）/<名前>。label は指摘の頭の [名前] に出す短い名前。 */
 export const RULES: Record<string, DocRule> = {
   ...Object.fromEntries(TEXT_RULES.map((r) => [`text/${r.id}`, { severity: r.hard ? "error" : "warn", label: r.label }])),
-  "text/mixed-style": { severity: "warn", label: "文体の混在" },
-  "text/long-sentence": { severity: "warn", label: "一文が長い" },
-  "text/many-sentences": { severity: "warn", label: "段落の文が多い" },
-  "text/bold-many": { severity: "warn", label: "太字が多い" },
-  "text/bold-colon": { severity: "warn", label: "太字とコロンで始まる箇条書き" },
-  "text/colon-end": { severity: "warn", label: "コロンで終わる文" },
-  "structure/head-period": { severity: "error", label: "見出しの句点" },
-  "structure/head-polite": { severity: "error", label: "見出しが「ください・します」で終わる" },
-  "structure/head-skip": { severity: "warn", label: "見出しの段の飛び" },
-  "structure/head-deep": { severity: "warn", label: "見出しの段が深い" },
-  "structure/only-child": { severity: "warn", label: "子が 1 つだけの見出し" },
-  "structure/head-dup": { severity: "warn", label: "見出しの重複" },
-  "structure/head-bold": { severity: "warn", label: "見出しの中の太字" },
-  "structure/empty-head": { severity: "warn", label: "中身のない見出し" },
-  "structure/bold-head": { severity: "warn", label: "太字の段落を見出しにしている" },
-  "structure/title-about": { severity: "warn", label: "題が「について」で終わる" },
-  "structure/no-summary": { severity: "warn", label: "冒頭に要旨がない" },
-  "structure/summary-end": { severity: "warn", label: "末尾の「まとめ」" },
-  "structure/empty-paras": { severity: "warn", label: "空の段落の連続" },
-  "structure/no-table-title": { severity: "warn", label: "表の題がない" },
-  "structure/no-figure-title": { severity: "warn", label: "図の題がない" },
-  "structure/one-item": { severity: "warn", label: "1 項目だけの箇条書き" },
-  "structure/bullet-period": { severity: "warn", label: "箇条書きの句点の混在" },
-  "ref/no-citation": { severity: "warn", label: "数字に出典のリンクがない" },
-  "ref/citation-link": { severity: "warn", label: "出典の行にリンクがない" },
-  "ref/nonpublic-source": { severity: "error", label: "社外向け資料に公開でない出典へのリンク", cite: "deck-content-033" },
-  "ref/unbacked-number": { severity: "warn", label: "紐付けた事実にない数字", cite: "deck-lint-026" },
-  "ref/no-facts": { severity: "warn", label: "数字のある節に事実の紐付けがない" },
-  "ref/weak-source": { severity: "warn", label: "製品事実の出典が弱い", cite: "deck-content-064" },
-  "ref/unverified-fact": { severity: "warn", label: "未確認の事実", cite: "deck-content-064" },
-  "ref/sourceless-fact": { severity: "warn", label: "出典のない事実", cite: "deck-content-064" },
-  "ref/stale-source": { severity: "warn", label: "古い出典", cite: "deck-content-064" },
-  "ref/feed-link": { severity: "warn", label: "人の読むページでないリンク", cite: "deck-lint-029" },
-  "ref/utm-link": { severity: "error", label: "追跡の印の付いたリンク" },
-  "layout/font": { severity: "error", label: `書体が ${FONT} でない` },
-  "layout/mono-ja": { severity: "error", label: `等幅の ${MONO_DEFAULT} に和文` },
-  "layout/not-a4": { severity: "error", label: "用紙が A4 でない" },
-  "layout/min-size": { severity: "warn", label: "9pt 未満の文字" },
-  "layout/line-chars": { severity: "warn", label: "1 行の字数が多い", cite: "docs-lint-019" },
-  "layout/wide-figure": { severity: "warn", label: "本文の幅を超える図" },
-  "layout/page-heading": { severity: "warn", label: "ページ末尾の見出し" },
-  "layout/page-overflow": { severity: "warn", label: "本文領域からのはみ出し" },
-  "layout/page-gap": { severity: "warn", label: "ページ下の大きな空き" },
-  "layout/image-unavailable": { severity: "warn", label: "画像の寸法未確認" },
-  "build/warning": { severity: "warn", label: "原稿の警告" },
-  "build/diagram-unrendered": { severity: "warn", label: "mermaid の寸法未確認" },
-  "build/template": { severity: "warn", label: "テンプレートとの違い" },
-  "build/unused-suppress": { severity: "warn", label: "使われていない suppress", suppressible: false },
-  "google/fidelity": { severity: "error", label: "組んだ文書との違い" },
-  "google/skeleton": { severity: "warn", label: "元の文書との骨組みの違い" },
+  "text/mixed-style": { severity: "warn", label: "Mixed writing styles" },
+  "text/long-sentence": { severity: "warn", label: "Long sentence" },
+  "text/many-sentences": { severity: "warn", label: "Too many sentences in a paragraph" },
+  "text/bold-many": { severity: "warn", label: "Excessive bold text" },
+  "text/bold-colon": { severity: "warn", label: "List item starts with a bold label and colon" },
+  "text/colon-end": { severity: "warn", label: "Sentence ends with a colon" },
+  "structure/head-period": { severity: "error", label: "Period in heading" },
+  "structure/head-polite": { severity: "error", label: "Heading ends with a polite verb form" },
+  "structure/head-skip": { severity: "warn", label: "Skipped heading level" },
+  "structure/head-deep": { severity: "warn", label: "Heading level too deep" },
+  "structure/only-child": { severity: "warn", label: "Heading has only one subheading" },
+  "structure/head-dup": { severity: "warn", label: "Duplicate heading" },
+  "structure/head-bold": { severity: "warn", label: "Bold text in heading" },
+  "structure/empty-head": { severity: "warn", label: "Empty section" },
+  "structure/bold-head": { severity: "warn", label: "Bold paragraph used as heading" },
+  "structure/title-about": { severity: "warn", label: "Title ends with a Japanese phrase meaning \"about\"" },
+  "structure/no-summary": { severity: "warn", label: "Missing opening summary" },
+  "structure/summary-end": { severity: "warn", label: "Redundant closing summary" },
+  "structure/empty-paras": { severity: "warn", label: "Consecutive empty paragraphs" },
+  "structure/no-table-title": { severity: "warn", label: "Missing table caption" },
+  "structure/no-figure-title": { severity: "warn", label: "Missing figure caption" },
+  "structure/one-item": { severity: "warn", label: "Single-item list" },
+  "structure/bullet-period": { severity: "warn", label: "Inconsistent periods in list" },
+  "ref/no-citation": { severity: "warn", label: "Number without a source link" },
+  "ref/citation-link": { severity: "warn", label: "Citation without a link" },
+  "ref/nonpublic-source": { severity: "error", label: "Nonpublic source link in an external document", cite: "deck-content-033" },
+  "ref/unbacked-number": { severity: "warn", label: "Number missing from linked facts", cite: "deck-lint-026" },
+  "ref/no-facts": { severity: "warn", label: "Section contains numbers without linked facts" },
+  "ref/weak-source": { severity: "warn", label: "Weak evidence for a product claim", cite: "deck-content-064" },
+  "ref/unverified-fact": { severity: "warn", label: "Unverified fact", cite: "deck-content-064" },
+  "ref/sourceless-fact": { severity: "warn", label: "Fact without a source", cite: "deck-content-064" },
+  "ref/stale-source": { severity: "warn", label: "Stale source", cite: "deck-content-064" },
+  "ref/feed-link": { severity: "warn", label: "Link to a feed or data file", cite: "deck-lint-029" },
+  "ref/utm-link": { severity: "error", label: "Link with tracking parameters" },
+  "layout/font": { severity: "error", label: `Font differs from ${FONT}` },
+  "layout/mono-ja": { severity: "error", label: `Japanese text in monospace font ${MONO_DEFAULT}` },
+  "layout/not-a4": { severity: "error", label: "Page size differs from A4" },
+  "layout/min-size": { severity: "warn", label: "Text smaller than 9pt" },
+  "layout/line-chars": { severity: "warn", label: "Too many characters per line", cite: "docs-lint-019" },
+  "layout/wide-figure": { severity: "warn", label: "Figure exceeds text width" },
+  "layout/page-heading": { severity: "warn", label: "Heading at bottom of page" },
+  "layout/page-overflow": { severity: "warn", label: "Content overflows text area" },
+  "layout/page-gap": { severity: "warn", label: "Large gap at bottom of page" },
+  "layout/image-unavailable": { severity: "warn", label: "Unknown image dimensions" },
+  "build/warning": { severity: "warn", label: "Source document warning" },
+  "build/diagram-unrendered": { severity: "warn", label: "Unknown Mermaid diagram dimensions" },
+  "build/template": { severity: "warn", label: "Template mismatch" },
+  "build/unused-suppress": { severity: "warn", label: "Unused suppression", suppressible: false },
+  "google/fidelity": { severity: "error", label: "Built document differs from source" },
+  "google/skeleton": { severity: "warn", label: "Document structure differs from original" },
 };
 
 export type Diagnostic = { rule: string; severity: "error" | "warn"; label: string; message: string; origin?: SourceOrigin; page?: number };
@@ -112,57 +112,57 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
   let currentOrigin: SourceOrigin | undefined;
   const hit = (rule: string, message: string) => out.push({ rule, severity: RULES[rule]!.severity, label: RULES[rule]!.label, message, ...(currentOrigin ? { origin: currentOrigin } : {}) });
   const perLine = width / size;
-  if (perLine > LINE_MAX + 1 && !themed) hit("layout/line-chars", `本文の 1 行が約 ${f0(perLine)} 字（${LINE_MAX} 字まで）。余白か本文の大きさを既定の値に戻す`);
+  if (perLine > LINE_MAX + 1 && !themed) hit("layout/line-chars", `About ${f0(perLine)} characters per line (maximum ${LINE_MAX}). Restore the default margins or body font size.`);
   const heads: [number, string, string | null][] = [], firsts: string[] = [], lists = new Map<string, [string, string, LintRun[]][]>();
   const desu: string[] = [], dearu: string[] = [];
-  let body = 0, boldSpans = 0, empty = 0, sec = "（冒頭）", secNum: string[] = [], secLink = false;
+  let body = 0, boldSpans = 0, empty = 0, sec = "(opening)", secNum: string[] = [], secLink = false;
   const close = () => {
-    if (secNum.length && !secLink) hit("ref/no-citation", `${sec}: 「${secNum[0]}」ほか。数字の出典を、その節の本文か表の下の出典の行にリンクで書く（deck-content-033、deck-writing）`);
+    if (secNum.length && !secLink) hit("ref/no-citation", `${sec}: Link the source of numbers such as "${secNum[0]}" in the section text or a citation below the table (deck-content-033, deck-writing).`);
   };
   paras.forEach((p, k) => {
     currentOrigin = p.origin;
     const n = k + 1, tab = p.table, beforeTable = p.beforeTable;
     const text = textOf(p).replace(/\n+$/, ""), style = p.style;
-    const where = p.origin ? formatOrigin(p.origin) : `段落 ${n}` + (tab ? `（表 ${tab}）` : "");
+    const where = p.origin ? formatOrigin(p.origin) : `Paragraph ${n}` + (tab ? ` (table ${tab})` : "");
     const rs = p.runs.filter((r) => r.text.trim());
     for (const x of rs) {
       if (x.bold && style === "NORMAL_TEXT" && !tab) boldSpans++;
-      if (x.bold && style.startsWith("HEADING_")) hit("structure/head-bold", `${where}: 「${cut(x.text.trim(), 20)}」。見出しは名前付きスタイルの太さだけにする`);
+      if (x.bold && style.startsWith("HEADING_")) hit("structure/head-bold", `${where}: "${cut(x.text.trim(), 20)}". Use only the heading style's font weight.`);
     }
     for (const u of linksOf(p)) {
-      if (u.includes("utm_source=")) hit("ref/utm-link", `${where}: ${cut(u, 80)}。検索の道具が足した印なので消す`);
-      if (FEED.test(u)) hit("ref/feed-link", `${where}: ${cut(u, 80)}。フィードやデータでなく、人の読むページにつなぐ`);
+      if (u.includes("utm_source=")) hit("ref/utm-link", `${where}: ${cut(u, 80)}. Remove the tracking parameter added by the search tool.`);
+      if (FEED.test(u)) hit("ref/feed-link", `${where}: ${cut(u, 80)}. Link to the page intended for readers instead of the feed or data file.`);
     }
     if (p.image) {
       const { width: w, caption: nxt, cover } = p.image;
-      if (w > width + 1) hit("layout/wide-figure", `${where}: 幅 ${f0(w)}pt（本文 ${f0(width)}pt）`);
-      if (!new RegExp(`^(?:${FIG_HEAD})`, "u").test(nxt) && !cover) hit("structure/no-figure-title", `${where}: 次の段落「${cut(nxt, 20)}」。図の下に「図 N　…」を置く（![題](画像) の題）`);
+      if (w > width + 1) hit("layout/wide-figure", `${where}: Figure width ${f0(w)}pt exceeds text width ${f0(width)}pt`);
+      if (!new RegExp(`^(?:${FIG_HEAD})`, "u").test(nxt) && !cover) hit("structure/no-figure-title", `${where}: The next paragraph is "${cut(nxt, 20)}". Add a caption below the figure using ![caption](image).`);
     }
-    if (beforeTable && !new RegExp(`^(?:${TAB_HEAD})`, "u").test(text)) hit("structure/no-table-title", `${where}: 表の上に「表 N　…」を置く（表の前の「表: 題」）`);
+    if (beforeTable && !new RegExp(`^(?:${TAB_HEAD})`, "u").test(text)) hit("structure/no-table-title", `${where}: Add a caption above the table using "Table: caption".`);
     if (!text.trim()) {
       empty = !beforeTable && !p.image && !tab ? empty + 1 : 0;
-      if (empty === 2) hit("structure/empty-paras", `${where}: 空きは段落の書式で取る（空の段落を重ねない）`);
+      if (empty === 2) hit("structure/empty-paras", `${where}: Use paragraph spacing instead of repeated blank paragraphs.`);
       return;
     }
     empty = 0;
     for (const [rule, m] of scan(text, TEXT_RULES.map((r): [string, RegExp] => [`text/${r.id}`, r.rx]))) hit(rule, `${where}: ${m}`);
-    if (SOURCE.test(text) && !linksOf(p).length) hit("ref/citation-link", `${where}: 「${cut(text, 24)}」`);
+    if (SOURCE.test(text) && !linksOf(p).length) hit("ref/citation-link", `${where}: "${cut(text, 24)}"`);
     secLink ||= linksOf(p).length > 0;
-    if (style === "TITLE" && text.replace(/。+$/, "").endsWith("について")) hit("structure/title-about", `${where}: 「${cut(text, 30)}」。主題と文書の性格（提案・報告・計画）を入れる（docs-visual-010、deck-design）`);
-    if ((style === "TITLE" || style.startsWith("HEADING_")) && POLITE_END.test(text)) hit("structure/head-polite", `${where}: 「${cut(text, 24)}」。頼みごとは段落で言う`);
+    if (style === "TITLE" && text.replace(/。+$/, "").endsWith("について")) hit("structure/title-about", `${where}: "${cut(text, 30)}". Name the subject and document type, such as proposal, report or plan (docs-visual-010, deck-design).`);
+    if ((style === "TITLE" || style.startsWith("HEADING_")) && POLITE_END.test(text)) hit("structure/head-polite", `${where}: "${cut(text, 24)}". Put requests in the body text.`);
     if (style.startsWith("HEADING_")) {
       const lv = Number(style.at(-1));
       const last = heads.at(-1);
-      if (lv > 3) hit("structure/head-deep", `${where}: H${lv}「${cut(text, 24)}」。3 段までにし、4 段目は箇条書きか表にする`);
-      if (last && lv > last[0] + 1) hit("structure/head-skip", `${where}: 「${cut(text, 24)}」（H${last[0]} の次が H${lv}）`);
-      else if (!last && lv > 1) hit("structure/head-skip", `${where}: 最初の見出しが H${lv}「${cut(text, 24)}」`);
-      if (last && last[2] && last[0] >= lv) hit("structure/empty-head", `${last[2]}: 「${cut(last[1], 24)}」のあとに本文がない`);
-      if (text.includes("。")) hit("structure/head-period", `${where}: 「${cut(text, 24)}」`);
+      if (lv > 3) hit("structure/head-deep", `${where}: H${lv} "${cut(text, 24)}". Use up to three heading levels. Use a list or table for the fourth.`);
+      if (last && lv > last[0] + 1) hit("structure/head-skip", `${where}: "${cut(text, 24)}" skips from H${last[0]} to H${lv}`);
+      else if (!last && lv > 1) hit("structure/head-skip", `${where}: First heading is H${lv} "${cut(text, 24)}". Start at H1.`);
+      if (last && last[2] && last[0] >= lv) hit("structure/empty-head", `${last[2]}: No body text follows "${cut(last[1], 24)}"`);
+      if (text.includes("。")) hit("structure/head-period", `${where}: "${cut(text, 24)}"`);
       heads.push([lv, text, where]);
       firsts.push("  ".repeat(lv - 1) + `H${lv} ${text}`);
       if (lv <= 2) {
         close();
-        sec = `「${cut(text, 20)}」`;
+        sec = `"${cut(text, 20)}"`;
         secNum = [];
         secLink = false;
       }
@@ -179,59 +179,59 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
     if (style !== "NORMAL_TEXT" || tab || quoteOrCode || CAPTION_LIKE.test(text)) return;
     const nxt = paras[k + 1];
     if (!p.list && rs.length && rs.every((x) => x.bold) && len(text) < 40 && nxt && textOf(nxt).trim() && nxt.style === "NORMAL_TEXT")
-      hit("structure/bold-head", `${where}: 「${cut(text, 24)}」。見出しのスタイル（## ・###）にする（アウトラインに出ない）`);
-    if (/[:：]$/u.test(text) && !p.list) hit("text/colon-end", `${where}: 「…${codePoints(text).slice(-16).join("")}」。文で言い切ってから箇条書きや表に続ける`);
+      hit("structure/bold-head", `${where}: "${cut(text, 24)}". Use a heading style (## or ###) so the heading appears in the outline.`);
+    if (/[:：]$/u.test(text) && !p.list) hit("text/colon-end", `${where}: "…${codePoints(text).slice(-16).join("")}". Finish the sentence before the list or table.`);
     body += len(text);
     const sents = [...text.matchAll(/[^。！？\n]+[。！？]?/gu)].map((x) => x[0].trim()).filter(Boolean);
     if (!p.list) {
-      firsts.push("  ".repeat(heads.at(-1)?.[0] ?? 0) + "・" + cut(sents[0] ?? text, 60));
-      if (sents.length > PARA_SENT_MAX) hit("text/many-sentences", `${where}: ${sents.length} 文「${cut(text, 16)}…」。話題が 2 つ混ざっていないか`);
+      firsts.push("  ".repeat(heads.at(-1)?.[0] ?? 0) + "- " + cut(sents[0] ?? text, 60));
+      if (sents.length > PARA_SENT_MAX) hit("text/many-sentences", `${where}: ${sents.length} sentences in "${cut(text, 16)}…". Check for multiple topics.`);
     }
     for (const sent of sents) {
       const core = sent.replace(/[。！？」』）\s]+$/u, "");
-      if (len(sent) > SENTENCE_MAX) hit("text/long-sentence", `${where}: ${len(sent)} 字「${cut(sent, 16)}…」`);
-      if (!p.list && sent.endsWith("。")) (DESU.test(core) ? desu : DEARU.test(core) ? dearu : []).push(`${where}: 「…${codePoints(core).slice(-14).join("")}。」`);
+      if (len(sent) > SENTENCE_MAX) hit("text/long-sentence", `${where}: ${len(sent)} characters in "${cut(sent, 16)}…"`);
+      if (!p.list && sent.endsWith("。")) (DESU.test(core) ? desu : DEARU.test(core) ? dearu : []).push(`${where}: "…${codePoints(core).slice(-14).join("")}。"`);
     }
   });
   close();
-  if (heads.at(-1)?.[2]) hit("structure/empty-head", `${heads.at(-1)![2]}: 「${cut(heads.at(-1)![1], 24)}」のあとに本文がない`);
+  if (heads.at(-1)?.[2]) hit("structure/empty-head", `${heads.at(-1)![2]}: No body text follows "${cut(heads.at(-1)![1], 24)}"`);
   const bare = (t: string) => t.replace(/^(第?\d+(\.\d+)*[.章節]?|[0-9０-９]+[.．])\s*/u, "");
   const h1 = heads.filter(([lv]) => lv === 1).map(([, t]) => bare(t));
   if (h1.length && !o.template && !/^(要旨|概要|結論|サマリー|エグゼクティブサマリー)/u.test(h1[0]!))
-    hit("structure/no-summary", `最初の章「${cut(h1[0]!, 20)}」。結論と読み手に求めることを最初の章で言う（docs-visual-011、deck-design）`);
-  if (heads.length && /^(まとめ|おわりに)$/u.test(bare(heads.at(-1)![1]))) hit("structure/summary-end", `${heads.at(-1)![2] || "最後の見出し"}: 「${heads.at(-1)![1]}」。結論は冒頭の要旨で言い、繰り返しの章を作らない`);
+    hit("structure/no-summary", `First section "${cut(h1[0]!, 20)}". Open with the conclusion and the action you want the reader to take (docs-visual-011, deck-design).`);
+  if (heads.length && /^(まとめ|おわりに)$/u.test(bare(heads.at(-1)![1]))) hit("structure/summary-end", `${heads.at(-1)![2] || "Last heading"}: "${heads.at(-1)![1]}". State the conclusion in the opening summary and remove the repeated section.`);
   const seen = new Map<string, number>();
   for (const [, t] of heads) seen.set(bare(t), (seen.get(bare(t)) ?? 0) + 1);
-  for (const [t, c] of seen) if (c > 1) hit("structure/head-dup", `「${cut(t, 24)}」が ${c} 回`);
+  for (const [t, c] of seen) if (c > 1) hit("structure/head-dup", `"${cut(t, 24)}" appears ${c} times`);
   heads.forEach(([lv, t], i) => { // 子が 1 つだけの見出し（2.1 だけで 2.2 がない）
     const below = heads.slice(i + 1);
     const stop = below.findIndex((x) => x[0] <= lv);
     const kids = (stop < 0 ? below : below.slice(0, stop)).filter((x) => x[0] === lv + 1);
-    if (kids.length === 1) hit("structure/only-child", `「${cut(t, 20)}」の下に「${cut(kids[0]![1], 20)}」だけ。子をなくすか 2 つ以上にする`);
+    if (kids.length === 1) hit("structure/only-child", `"${cut(t, 20)}" has only one subheading, "${cut(kids[0]![1], 20)}". Use either none or at least two.`);
   });
   for (const items of lists.values()) {
-    if (items.length === 1) hit("structure/one-item", `${items[0]![0]}: 「${cut(items[0]![1], 24)}」。文にする`);
-    if (new Set(items.map((x) => x[1].endsWith("。"))).size > 1) hit("structure/bullet-period", `${items[0]![0]} から ${items.length} 項目。文なら全部に「。」、語なら全部なし`);
+    if (items.length === 1) hit("structure/one-item", `${items[0]![0]}: "${cut(items[0]![1], 24)}". Rewrite as a sentence.`);
+    if (new Set(items.map((x) => x[1].endsWith("。"))).size > 1) hit("structure/bullet-period", `${items[0]![0]}: ${items.length} list items. Use a period after every sentence or omit periods from all phrases.`);
     for (const [where, text, rs] of items) {
       const lead = rs[0], bold = lead?.bold;
       if (bold && (/^\s*[:：]/u.test(text.slice(lead.text.length)) || /[:：]$/u.test(lead.text.trimEnd())))
-        hit("text/bold-colon", `${where}: 「${cut(text, 20)}」。項目の先頭のラベルをやめ、文で書くか表にする`);
+        hit("text/bold-colon", `${where}: "${cut(text, 20)}". Remove the opening label and use a sentence or table.`);
     }
   }
   if (desu.length && dearu.length) {
     const [few, many] = desu.length <= dearu.length ? [desu, dearu] : [dearu, desu];
-    const kind = few === desu ? "です・ます" : "だ・である";
-    for (const x of few) hit("text/mixed-style", `${x}（${kind}。本文は ${many.length} 文が逆の文体）`);
+    const kind = few === desu ? "polite style" : "plain style";
+    for (const x of few) hit("text/mixed-style", `${x} (${kind}, while ${many.length} body sentences use the other style)`);
   }
   if (body && (boldSpans * 1000) / body > BOLD_PER_1000)
-    hit("text/bold-many", `本文 ${body} 字に ${boldSpans} か所（1,000 字に ${((boldSpans * 1000) / body).toFixed(1)}。${BOLD_PER_1000} まで）。結論の語句だけにする`);
+    hit("text/bold-many", `${boldSpans} bold spans in ${body} body characters (${((boldSpans * 1000) / body).toFixed(1)} per 1,000, maximum ${BOLD_PER_1000}). Limit bold to key phrases in the conclusion.`);
   return { diagnostics: out, outline: firsts, bodyChars: body, perLine };
 }
 
 /** 台帳（doc.json の refs）と節の紐付けで決まる ref/* の規則。Slides のページと同じ判定（@kumu/core/reference-lint）を節ごとに使う */
 export function lintDocReferences(doc: DocumentIR, o: { external?: boolean; today?: string } = {}): Diagnostic[] {
   if (!doc.refs) return [];
-  return docSections(doc).flatMap((sec) => lintReferences({ scope: doc.refs!, ...(sec.factIds ? { factIds: sec.factIds } : {}) }, sec.text, { ...o, links: sec.links, bind: "節の <!-- facts: … -->" })
+  return docSections(doc).flatMap((sec) => lintReferences({ scope: doc.refs!, ...(sec.factIds ? { factIds: sec.factIds } : {}) }, sec.text, { ...o, links: sec.links, bind: "the section's <!-- facts: … -->" })
     .map((f) => ({ rule: `ref/${f.rule}`, severity: RULES[`ref/${f.rule}`]!.severity, label: RULES[`ref/${f.rule}`]!.label, message: `${sec.title}: ${f.message}`, ...(sec.origin ? { origin: sec.origin } : {}) })));
 }
 
@@ -254,7 +254,7 @@ export function lintDocument(doc: DocumentIR, o: { external?: boolean; today?: s
   }
   const r = lintParagraphs(paras, doc.theme.textMm * 72 / 25.4, doc.theme.styles.NORMAL_TEXT[0], { template: !!(doc.meta.template || doc.meta.original) }, doc.themeName !== "standard");
   for (const warning of doc.warnings) {
-    const rule = warning.rule ?? (/図の幅/.test(warning.message) ? "layout/wide-figure" : /9pt 未満/.test(warning.message) ? "layout/min-size" : "build/warning");
+    const rule = warning.rule ?? "build/warning";
     r.diagnostics.push({ rule, severity: "warn", label: RULES[rule]!.label, message: warning.message, origin: warning.origin });
   }
   r.diagnostics.push(...lintDocReferences(doc, o));

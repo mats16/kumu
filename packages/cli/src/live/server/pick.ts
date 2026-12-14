@@ -111,6 +111,6 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
   });
   app.get("/:kind{slides|canvas|docs}", (c) => c.redirect("/"));
   server.use(app);
-  console.error(`${server.url} （ファイルを開く・新規作成）`);
+  console.error(`${server.url} (open or create a file)`);
   if (open) openInOs(server.url);
 }

@@ -41,11 +41,11 @@ export function createFeedbackQueue<T extends { id: string; status: FeedbackStat
       })
       .get("/:id{[a-f0-9]{12}}", (c) => {
         const entry = items.get(c.req.param("id"));
-        return entry ? c.json(summary(entry) as object) : c.json({ error: "指示が見つからない。受信した id を確かめる" }, 404);
+        return entry ? c.json(summary(entry) as object) : c.json({ error: c.req.header("X-Kumu-Language") === "en" ? "Instruction not found. Check the received id." : "指示が見つからない。受信した id を確かめる" }, 404);
       })
       .patch("/:id{[a-f0-9]{12}}", jsonBody, (c) => {
         const entry = items.get(c.req.param("id")), body = c.req.valid("json");
-        if (!entry) return c.json({ error: "指示が見つからない。受信した id を確かめる" }, 404);
+        if (!entry) return c.json({ error: c.req.header("X-Kumu-Language") === "en" ? "Instruction not found. Check the received id." : "指示が見つからない。受信した id を確かめる" }, 404);
         if (body.status !== "received" && body.status !== "completed") throw new KumuError("status は received か completed にする");
         if (entry.status !== "completed") entry.status = body.status;
         changed();

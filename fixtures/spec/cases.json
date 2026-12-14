@@ -6,7 +6,7 @@
    "foo": 1
   },
   "ok": false,
-  "error": "spec（page）: 知らないキー foo（書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・citation・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec (page): Unknown key foo (Allowed keys: type, title, lead, kicker, badges, badgePlacement, body, takeaway, citation, factIds, speakerNotes, authorNotes, suppress, pageLayout, areas, background. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -16,7 +16,7 @@
    "kicker": "k"
   },
   "ok": false,
-  "error": "spec（cover）: title がない",
+  "error": "spec (cover): Missing required key title",
   "warnings": []
  },
  {
@@ -25,7 +25,7 @@
    "title": 3
   },
   "ok": false,
-  "error": "spec（page）.title: 3 は書けない（文字列）",
+  "error": "spec (page).title: Invalid value 3 (expected string)",
   "warnings": []
  },
  {
@@ -35,7 +35,7 @@
    "title": "t"
   },
   "ok": false,
-  "error": "spec: type「poster」はない（ページは page・cover・divider・spotlight・blank、部品は text・tag・card・stat・code・table・image・icon・num・list・box・arrow・gantt・bars・row・stack・grid・frame・flow）",
+  "error": "spec: unknown type \"poster\". Page types: page, cover, divider, spotlight, blank. Element types: text, tag, card, stat, code, table, image, icon, num, list, box, arrow, gantt, bars, row, stack, grid, frame, flow.",
   "warnings": []
  },
  {
@@ -44,7 +44,7 @@
    3
   ],
   "ok": false,
-  "error": "spec[0]: ファイルの先頭は {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\"・\"page\"・\"element\", …}",
+  "error": "spec[0]: expected {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\" | \"page\" | \"element\", …}",
   "warnings": []
  },
  {
@@ -56,7 +56,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]: 部品は {\"type\": …} で書き、type は text・tag・card・stat・code・table・image・icon・num・list・box・arrow・gantt・bars・row・stack・grid・frame・flow",
+  "error": "spec.body[0]: expected an element {\"type\": …}. Allowed types: text, tag, card, stat, code, table, image, icon, num, list, box, arrow, gantt, bars, row, stack, grid, frame, flow",
   "warnings": []
  },
  {
@@ -70,7 +70,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]: 部品は {\"type\": …} で書き、type は text・tag・card・stat・code・table・image・icon・num・list・box・arrow・gantt・bars・row・stack・grid・frame・flow",
+  "error": "spec.body[0]: expected an element {\"type\": …}. Allowed types: text, tag, card, stat, code, table, image, icon, num, list, box, arrow, gantt, bars, row, stack, grid, frame, flow",
   "warnings": []
  },
  {
@@ -86,7 +86,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー foo（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (text): Unknown key foo (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -100,7 +100,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: text がない",
+  "error": "spec.body[0] (text): Missing required key text",
   "warnings": []
  },
  {
@@ -116,7 +116,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.color: \"#FF0000\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
+  "error": "spec.body[0] (text).color: Invalid value \"#FF0000\" (expected color role (TEXT, BACKGROUND, INVERSE, PANEL, ACCENT, ACCENT_TEXT, INVERSE_BLOCK, MUTED, STAGE_GA, STAGE_PREVIEW, STAGE_OSS, STAGE_PUBLIC_PREVIEW, ON_STAGE, INVERSE_ACCENT, ACCENT_SOFT, ON_ACCENT, HEADING, CARD, RULE, ON_INVERSE_MUTED, ON_INVERSE, DECORATION). Define six-digit values in the theme file.)",
   "warnings": []
  },
  {
@@ -132,7 +132,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.backgroundColor: \"navy\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
+  "error": "spec.body[0] (text).backgroundColor: Invalid value \"navy\" (expected color role (TEXT, BACKGROUND, INVERSE, PANEL, ACCENT, ACCENT_TEXT, INVERSE_BLOCK, MUTED, STAGE_GA, STAGE_PREVIEW, STAGE_OSS, STAGE_PUBLIC_PREVIEW, ON_STAGE, INVERSE_ACCENT, ACCENT_SOFT, ON_ACCENT, HEADING, CARD, RULE, ON_INVERSE_MUTED, ON_INVERSE, DECORATION). Define six-digit values in the theme file.)",
   "warnings": []
  },
  {
@@ -148,7 +148,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.align: \"justify\" は書けない（left・center・right）",
+  "error": "spec.body[0] (text).align: Invalid value \"justify\" (expected left, center, right)",
   "warnings": []
  },
  {
@@ -164,7 +164,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.fontSize: true は書けない（0 より大きい数）",
+  "error": "spec.body[0] (text).fontSize: Invalid value true (expected positive number)",
   "warnings": []
  },
  {
@@ -180,7 +180,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.fontSize: -1 は書けない（0 より大きい数）",
+  "error": "spec.body[0] (text).fontSize: Invalid value -1 (expected positive number)",
   "warnings": []
  },
  {
@@ -198,7 +198,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（list）.start: 1.5 は書けない（1 以上の整数）",
+  "error": "spec.body[0] (list).start: Invalid value 1.5 (expected positive integer)",
   "warnings": []
  },
  {
@@ -214,7 +214,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー x（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (text): Unknown key x (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -235,7 +235,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（row）: 知らないキー h（書けるもの: type・items・gap・itemRatios・arrows・valign・id・w。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (row): Unknown key h (Allowed keys: type, items, gap, itemRatios, arrows, valign, id, w. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -251,7 +251,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（icon）: 知らないキー w（書けるもの: type・icon・size・color・id。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (icon): Unknown key w (Allowed keys: type, icon, size, color, id. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -274,7 +274,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（row）: 知らないキー raw（書けるもの: type・items・gap・itemRatios・arrows・valign・id・w。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (row): Unknown key raw (Allowed keys: type, items, gap, itemRatios, arrows, valign, id, w. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -289,7 +289,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（stack）.items: [] は書けない（1 つ以上の部品の並び）",
+  "error": "spec.body[0] (stack).items: Invalid value [] (expected nonempty array of elements)",
   "warnings": []
  },
  {
@@ -302,7 +302,7 @@
    }
   },
   "ok": false,
-  "error": "spec（page）.takeaway: {\"text\":\"a\",\"foo\":\"b\"} は書けない（\"文字\" か {\"text\": …, \"subtitle\": …, \"shape\": \"rectangle\"・\"round-rectangle\"}）",
+  "error": "spec (page).takeaway: Invalid value {\"text\":\"a\",\"foo\":\"b\"} (expected \"text\" or {\"text\": …, \"subtitle\": …, \"shape\": \"rectangle\" | \"round-rectangle\"})",
   "warnings": []
  },
  {
@@ -316,7 +316,7 @@
    ]
   },
   "ok": false,
-  "error": "spec（deck）.pages: [\"a.txt\"] は書けない（ページかデッキのファイルのパス（.json）の並び）",
+  "error": "spec (deck).pages: Invalid value [\"a.txt\"] (expected array of page or deck file paths (.json))",
   "warnings": []
  },
  {
@@ -332,7 +332,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.align: \"it's\" は書けない（left・center・right）",
+  "error": "spec.body[0] (text).align: Invalid value \"it's\" (expected left, center, right)",
   "warnings": []
  },
  {
@@ -354,7 +354,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows: [[\"a\",[\"b\"]]] は書けない（[[\"見出しの行\", …], [\"セル\", {\"text\": \"セル\", \"colspan\": 2}, …], …]（セルは記法つきの文字か {\"text\": …, …}））",
+  "error": "spec.body[0] (table).rows: Invalid value [[\"a\",[\"b\"]]] (expected [[\"heading\", …], [\"cell\", {\"text\": \"cell\", \"colspan\": 2}, …], …] (each cell is a string with markup or a {\"text\": …, …} object))",
   "warnings": []
  },
  {
@@ -370,7 +370,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.color: \"a\\tb\\u000b\" は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
+  "error": "spec.body[0] (text).color: Invalid value \"a\\tb\\u000b\" (expected color role (TEXT, BACKGROUND, INVERSE, PANEL, ACCENT, ACCENT_TEXT, INVERSE_BLOCK, MUTED, STAGE_GA, STAGE_PREVIEW, STAGE_OSS, STAGE_PUBLIC_PREVIEW, ON_STAGE, INVERSE_ACCENT, ACCENT_SOFT, ON_ACCENT, HEADING, CARD, RULE, ON_INVERSE_MUTED, ON_INVERSE, DECORATION). Define six-digit values in the theme file.)",
   "warnings": []
  },
  {
@@ -385,7 +385,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 「- 」で始まる段落（箇条書き）とほかの段落が交ざっている。箇条書きと地の文は、別の text に分ける",
+  "error": "spec.body[0] (text): bullet paragraphs starting with \"- \" and plain paragraphs require separate text elements",
   "warnings": []
  },
  {
@@ -400,7 +400,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]: ページへのリンクは [名前](#<ページのファイル名>) の形（p12.json なら #p12）: #a/b",
+  "error": "spec.body[0]: invalid page link #a/b. Use [label](#<page-file-stem>), e.g. #p12 for p12.json.",
   "warnings": []
  },
  {
@@ -608,7 +608,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（stat）.value: 記法（{48:…}・**・<mark>・リンク・<br>・`）は書けない。数字の大きさは fontSize で決める",
+  "error": "spec.body[0] (stat).value: remove markup such as {48:…}, **, <mark>, links, <br> and backticks. Use fontSize for the number size.",
   "warnings": []
  },
  {
@@ -625,7 +625,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）.numShape: 番号（num）の形なので、num を書いたカードで使う",
+  "error": "spec.body[0] (card).numShape: specify num to use a number shape",
   "warnings": []
  },
  {
@@ -646,7 +646,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（list）.items[0]: 項目の印は icon・num・image のどれか 1 つ: icon・num",
+  "error": "spec.body[0] (list).items[0]: choose only one item marker from icon, num and image: icon, num",
   "warnings": []
  },
  {
@@ -663,7 +663,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（list）.items[0]: text か title を書く（空の項目は印だけになる）",
+  "error": "spec.body[0] (list).items[0]: supply text or title to avoid an item with only a marker",
   "warnings": []
  },
  {
@@ -680,7 +680,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（list）.items[0]: 項目の本文に箇条書き（- ）は書けない。項目を分けるか、card にする",
+  "error": "spec.body[0] (list).items[0]: list items cannot contain bullets (\"- \"). Split the item or use a card.",
   "warnings": []
  },
  {
@@ -696,7 +696,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.w: \"fit\"（中身の幅）は tag だけ",
+  "error": "spec.body[0] (text).w: only tag supports \"fit\" to match the content width",
   "warnings": []
  },
  {
@@ -719,7 +719,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（text）: frame の中の部品には x・y・w を書く（frame の左上からの in）",
+  "error": "spec.body[0].items[0] (text): elements inside a frame require x, y, w in inches from the top-left corner of the frame",
   "warnings": []
  },
  {
@@ -744,7 +744,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（text）: frame の外に出る（ページの左上から、部品は右端 2.60 in・下端 2.92 in、frame は右端 12.73 in・下端 2.62 in）",
+  "error": "spec.body[0].items[0] (text): element exceeds the frame. From the top left of the page, the element ends at right 2.60 in, bottom 2.92 in. Frame ends at right 12.73 in, bottom 2.62 in.",
   "warnings": []
  },
  {
@@ -769,7 +769,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]: row・grid の中の矢印は、row の \"arrows\": true で引く",
+  "error": "spec.body[0].items[1]: use \"arrows\": true on a row to draw arrows between items instead of adding arrows inside a row or grid",
   "warnings": []
  },
  {
@@ -795,7 +795,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（row）: \"valign\": \"middle\" は、ページの本文の最後の row だけに書ける（余った高さの真ん中に置く）",
+  "error": "spec.body[0] (row): Only the last row in the page body supports \"valign\": \"middle\" to center it in the remaining space",
   "warnings": []
  },
  {
@@ -823,7 +823,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（row）: \"valign\": \"middle\" は、ページの本文の最後の row だけに書ける（余った高さの真ん中に置く）",
+  "error": "spec.body[0].items[0] (row): Only the last row in the page body supports \"valign\": \"middle\" to center it in the remaining space",
   "warnings": []
  },
  {
@@ -845,7 +845,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: text と items はどちらか 1 つ",
+  "error": "spec.body[0] (card): choose either text or items",
   "warnings": []
  },
  {
@@ -865,7 +865,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: items に説明のない項目がある。見出しと説明の組でないなら、text の箇条書き（- ）にする",
+  "error": "spec.body[0] (card): an item lacks a description. For entries without heading-description pairs, use bullets (\"- \") in text.",
   "warnings": []
  },
  {
@@ -886,7 +886,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: itemPitch は items と使い、items に記法を書かない",
+  "error": "spec.body[0] (card): itemPitch requires items without markup",
   "warnings": []
  },
  {
@@ -908,7 +908,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: 濃い地（INVERSE）のカードに itemPitch は使えない（文字の色を地に合わせられない）。地を CARD・PANEL にするか、itemPitch を外す",
+  "error": "spec.body[0] (card): itemPitch cannot adapt text color to the dark background (INVERSE). Use CARD or PANEL, or omit itemPitch.",
   "warnings": []
  },
  {
@@ -925,7 +925,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: align・valign は、印（icon・num・image）のあるカードで使う",
+  "error": "spec.body[0] (card): align and valign require a marker (icon, num or image)",
   "warnings": []
  },
  {
@@ -944,7 +944,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（card）: 印を上に置く align center と、valign middle は一緒に使えない",
+  "error": "spec.body[0] (card): align center places the marker above the text and cannot be combined with valign middle",
   "warnings": []
  },
  {
@@ -962,7 +962,7 @@
    ]
   },
   "ok": false,
-  "error": "カードの印は icon・num・image のどれか 1 つ: icon・num",
+  "error": "Choose only one card marker from icon, num and image: icon, num",
   "warnings": []
  },
  {
@@ -982,7 +982,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（box）: h がない（row・grid の中なら行の高さになる）",
+  "error": "spec.body[0].items[0] (box): missing h. Inside a row or grid, the box uses the row height.",
   "warnings": []
  },
  {
@@ -1014,7 +1014,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（text）: spec.body[0].items[0] の塗りの箱の中に、文字だけを重ねた。塗りの箱と文字は、1 つの tag か、backgroundColor のある text にする（アイコンも置くなら印のあるカード）",
+  "error": "spec.body[0].items[1] (text): text overlays the filled box spec.body[0].items[0]. Combine them into a tag or text with backgroundColor. Use a card with a marker to include an icon.",
   "warnings": []
  },
  {
@@ -1029,7 +1029,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（image）: 画像の縦横の比が分からないので h を書く（URL の画像と、読めない形式の手元の画像）",
+  "error": "spec.body[0] (image): specify h because the aspect ratio is unknown for a URL or an unreadable local image format",
   "warnings": []
  },
  {
@@ -1045,7 +1045,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（image）: 画像がない: <cwd>/nothere.png",
+  "error": "spec.body[0] (image): image not found: <cwd>/nothere.png",
   "warnings": []
  },
  {
@@ -1066,7 +1066,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[1]: id「a」が 2 つある",
+  "error": "spec.body[1]: duplicate id \"a\"",
   "warnings": []
  },
  {
@@ -1090,7 +1090,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]: itemRatios の数（2）が items の数（1）と違う",
+  "error": "spec.body[0]: got 2 itemRatios for 1 items",
   "warnings": []
  },
  {
@@ -1120,7 +1120,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]: 幅が足りない（12.13 in に、決まった幅の部品が 12.00 in と間が 0.48 in）",
+  "error": "spec.body[0]: insufficient width (12.13 in available for 12.00 in of fixed-width elements and 0.48 in of gaps)",
   "warnings": []
  },
  {
@@ -1147,7 +1147,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（list）: 幅が足りない（0.39 in に、印 0.36 in と間 0.14 in）",
+  "error": "spec.body[0] (list): insufficient width (0.39 in available for a 0.36 in marker and 0.14 in gap)",
   "warnings": []
  },
  {
@@ -1165,7 +1165,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー raw（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (text): Unknown key raw (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -1193,7 +1193,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）: 知らないキー raw（書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (text): Unknown key raw (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -1219,7 +1219,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows: 2 行目のセルが列の数（2）を越える（上の行の rowspan と colspan が覆う位置には、セルを書かない）",
+  "error": "spec.body[0] (table).rows: Row 2 exceeds the 2 columns. Omit cells covered by rowspan or colspan from earlier rows.",
   "warnings": []
  },
  {
@@ -1246,7 +1246,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows: 2 行目 1 列目の rowspan 2 が表の下を越える（2 行）",
+  "error": "spec.body[0] (table).rows: Row 2, column 1: rowspan 2 extends past the last row (2)",
   "warnings": []
  },
  {
@@ -1282,7 +1282,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows: 3 行目のセルが列の数（3）を越える（上の行の rowspan と colspan が覆う位置には、セルを書かない）",
+  "error": "spec.body[0] (table).rows: Row 3 exceeds the 3 columns. Omit cells covered by rowspan or colspan from earlier rows.",
   "warnings": []
  },
  {
@@ -1305,7 +1305,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows: 2 行目のセルが 1 列分しかない（列は 2。colspan は覆う列の数だけ数える）",
+  "error": "spec.body[0] (table).rows: Row 2 covers only 1 of 2 columns. Count each colspan by the number of columns it spans.",
   "warnings": []
  },
  {
@@ -1330,7 +1330,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）: columnRatios の数（3）が列の数（2。1 行目のセルの colspan の合計）と違う",
+  "error": "spec.body[0] (table): got 3 columnRatios for 2 columns (the sum of colspan values in the first row)",
   "warnings": []
  },
  {
@@ -1363,7 +1363,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.backgroundColors: [[2,2,\"PANEL\"]] は結合したセルが覆う位置（塗っても出ない）。結合したセルは、そのセルの backgroundColor に書く",
+  "error": "spec.body[0] (table).backgroundColors: [[2,2,\"PANEL\"]] is covered by a merged cell. Set backgroundColor on the merged cell itself.",
   "warnings": []
  },
  {
@@ -1383,7 +1383,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.headerRows: 見出しの行の数（2）が行の数（1）より多い",
+  "error": "spec.body[0] (table).headerRows: header row count 2 exceeds the number of rows (1)",
   "warnings": []
  },
  {
@@ -1406,7 +1406,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）: columnAlign の数が列の数（2）と違う",
+  "error": "spec.body[0] (table): supply one columnAlign entry per column (2 columns)",
   "warnings": []
  },
  {
@@ -1431,7 +1431,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rowHeight: 行ごとに書くなら、行の数（2）だけ並べる",
+  "error": "spec.body[0] (table).rowHeight: supply one height per row (2 rows)",
   "warnings": []
  },
  {
@@ -1460,7 +1460,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.backgroundColors: 表にない行か列 [[3,\"all\",\"ACCENT_SOFT\"]]（2 行 1 列。1 から数え、\"all\" はその列か行の全部）",
+  "error": "spec.body[0] (table).backgroundColors: invalid row or column [[3,\"all\",\"ACCENT_SOFT\"]] for a table of 2 rows and 1 columns. Indices start at 1. Use \"all\" for an entire row or column.",
   "warnings": []
  },
  {
@@ -1482,7 +1482,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（table）.rows[0][0]: 知らないキー bold（書けるもの: type・text・colspan・rowspan・backgroundColor・color・align・valign。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (table).rows[0][0]: Unknown key bold (Allowed keys: type, text, colspan, rowspan, backgroundColor, color, align, valign. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -1692,7 +1692,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.periods: ガントの列の名前には記法を書けない: \"**1 月**\"",
+  "error": "spec.body[0] (gantt).periods: remove markup from column labels: \"**1 月**\"",
   "warnings": []
  },
  {
@@ -1714,7 +1714,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.rows[0]: ガントの項目と補足には記法を書けない（改行は \\n）: \"a<br>b\"",
+  "error": "spec.body[0] (gantt).rows[0]: remove markup from Gantt item names and notes. Use \\n for line breaks: \"a<br>b\"",
   "warnings": []
  },
  {
@@ -1743,7 +1743,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.rows[0].bars[0]: from・to は 1〜2（periods の何列目か。両端を含む）で、from ≤ to",
+  "error": "spec.body[0] (gantt).rows[0].bars[0]: use 1 to 2 for from and to (inclusive indices into periods), with from ≤ to",
   "warnings": []
  },
  {
@@ -1773,7 +1773,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.rows[0].bars[0].text: バーの文字は 2 行まで（1 行 5 字ほど。改行の位置は \\n で決める。slides-pages-010）",
+  "error": "spec.body[0] (gantt).rows[0].bars[0].text: limit bar labels to two lines of about five characters each. Use \\n for the break (slides-pages-010).",
   "warnings": []
  },
  {
@@ -1802,7 +1802,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.rows[0].marks[0].at: 1〜3（today と同じ。1 が 1 列目の左端、1.5 が 1 列目の中ほど）",
+  "error": "spec.body[0] (gantt).rows[0].marks[0].at: use 1 to 3, as for today (1 is the left edge of the first column, 1.5 is its center)",
   "warnings": []
  },
  {
@@ -1831,7 +1831,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.rows[0].marks[0].text: 節目の言葉は 1 行（短い名前にし、詳しいことは補足の列に書く）",
+  "error": "spec.body[0] (gantt).rows[0].marks[0].text: keep the milestone on one line. Use a short name and put details in the note column.",
   "warnings": []
  },
  {
@@ -1855,7 +1855,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）.today: 1〜3（1 が 1 列目の左端、1.5 が 1 列目の中ほど）",
+  "error": "spec.body[0] (gantt).today: use 1 to 3 (1 is the left edge of the first column, 1.5 is its center)",
   "warnings": []
  },
  {
@@ -1916,7 +1916,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（gantt）: 列が多くて 1 列が 0.25 in になる（0.4 in 以上。期間を分けるか、週を月にまとめる）",
+  "error": "spec.body[0] (gantt): too many columns leave only 0.25 in per column (minimum 0.4 in). Split the period or group weeks into months.",
   "warnings": []
  },
  {
@@ -2196,7 +2196,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.items[0].highlight: series と一緒には書けない（色が系列を表す）",
+  "error": "spec.body[0] (bars).items[0].highlight: omit highlight when using series because colors identify series",
   "warnings": []
  },
  {
@@ -2223,7 +2223,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.series: 系列の名前は空にせず、重ねない（凡例で色を見分ける）: [\"x\",\" x\"]",
+  "error": "spec.body[0] (bars).series: use distinct, nonempty series names in the legend: [\"x\",\" x\"]",
   "warnings": []
  },
  {
@@ -2251,7 +2251,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.series: 系列の名前と unit は凡例の 1 行に書く（改行しない）: \"a b\"",
+  "error": "spec.body[0] (bars).series: keep series names and unit on one line in the legend: \"a b\"",
   "warnings": []
  },
  {
@@ -2278,7 +2278,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.items: series の数は 1e+15 まで（2000000000000000）。unit を大きくして桁を減らす",
+  "error": "spec.body[0] (bars).items: series values cannot exceed 1e+15 (got 2000000000000000). Use a larger unit to reduce the values.",
   "warnings": []
  },
  {
@@ -2299,7 +2299,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.stacked: 積み上げるのは 2 系列以上。series に系列の名前を書く",
+  "error": "spec.body[0] (bars).stacked: stacking requires at least two series. List their names in series.",
   "warnings": []
  },
  {
@@ -2325,7 +2325,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.items[0]: series が 2 個なので、values に数を系列の順に 2 つ並べる",
+  "error": "spec.body[0] (bars).items[0]: Found 2 series. Supply 2 numbers in values, in series order.",
   "warnings": []
  },
  {
@@ -2348,7 +2348,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.items[0].value: [1,2] は書けない（0 以上の数）",
+  "error": "spec.body[0] (bars).items[0].value: Invalid value [1,2] (expected nonnegative number)",
   "warnings": []
  },
  {
@@ -2371,7 +2371,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.items[0].tentative: 系列の番号は series を書いたときだけ（1 系列なら true）",
+  "error": "spec.body[0] (bars).items[0].tentative: Series indices require series. For a single series, use true.",
   "warnings": []
  },
  {
@@ -2399,7 +2399,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.items[0]: highlight と tentative は一緒に書けない（確定していない数を強調しない。強調は確定した数だけ）",
+  "error": "spec.body[0] (bars).items[0]: highlight and tentative are mutually exclusive. Highlight only confirmed values.",
   "warnings": []
  },
  {
@@ -2425,7 +2425,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.lineChart: 折れ線は縦の棒（時の流れ）だけに重ねる。横の棒には書けない",
+  "error": "spec.body[0] (bars).lineChart: line overlays require vertical bars in chronological order. Omit horizontal.",
   "warnings": []
  },
  {
@@ -2451,7 +2451,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.lineChart.values: 数の数（2）が棒の数（1）と違う（items の順に 1 つずつ）",
+  "error": "spec.body[0] (bars).lineChart.values: got 2 values for 1 bars. Supply one value per item in items order.",
   "warnings": []
  },
  {
@@ -2477,7 +2477,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.lineChart: 知らないキー color（書けるもの: type・values・unit・caption。新しい版のキーなら kumu を更新する）",
+  "error": "spec.body[0] (bars).lineChart: Unknown key color (Allowed keys: type, values, unit, caption. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -2498,7 +2498,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.max: 目盛りの上限 100 より大きい数 120 がある（max は割合の 100 や満点など、数が越えない上限）",
+  "error": "spec.body[0] (bars).max: axis limit 100 is below value 120. Set max to an upper bound, such as 100 for percentages.",
   "warnings": []
  },
  {
@@ -2527,7 +2527,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.max: 目盛りの上限 100 より大きい数 110.5 がある（max は割合の 100 や満点など、数が越えない上限）",
+  "error": "spec.body[0] (bars).max: axis limit 100 is below value 110.5. Set max to an upper bound, such as 100 for percentages.",
   "warnings": []
  },
  {
@@ -2551,7 +2551,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.max: 目盛りの上限 100 より大きい数 150 がある（max は割合の 100 や満点など、数が越えない上限）",
+  "error": "spec.body[0] (bars).max: axis limit 100 is below value 150. Set max to an upper bound, such as 100 for percentages.",
   "warnings": []
  },
  {
@@ -2572,7 +2572,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.caption: 何の数かは 1 行に書く（改行しない）: \"a\\nb\"",
+  "error": "spec.body[0] (bars).caption: keep the caption on one line: \"a\\nb\"",
   "warnings": []
  },
  {
@@ -2598,7 +2598,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）: h が小さくて 1 本の行が 0.30 in になる（0.42 in 以上。h を省くと 1 本 0.42 in）",
+  "error": "spec.body[0] (bars): h allows 0.30 in per bar row. Use at least 0.42 in per row or omit h for 0.42 in per row.",
   "warnings": []
  },
  {
@@ -2629,7 +2629,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（bars）: 棒を引く幅が 0.56 in しかない（名前か数字が長い。短くするか、幅を広げる）",
+  "error": "spec.body[0].items[0] (bars): only 0.56 in remains for bars. Shorten the labels or numbers, or widen the chart.",
   "warnings": []
  },
  {
@@ -2656,7 +2656,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）: h が小さくて棒を引く高さが -0.70 in しかない（折れ線の段に 1.10 in を使う。h を省くと棒の段は 2 in）",
+  "error": "spec.body[0] (bars): h leaves only -0.70 in for bars (the line chart uses 1.10 in, and omitting h gives the bars 2 in)",
   "warnings": []
  },
  {
@@ -2796,7 +2796,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（bars）: 棒が 0.00 in と細すぎる（名前 12 個に 4 系列。幅を広げるか、名前か系列を減らす）",
+  "error": "spec.body[0].items[0] (bars): bars would be too thin (0.00 in for 12 categories and 4 series). Widen the chart or reduce the number of categories or series.",
   "warnings": []
  },
  {
@@ -2831,7 +2831,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[0]（bars）: 棒を引く幅が 0.86 in しかない（名前か数字が長い。短くするか、幅を広げる）",
+  "error": "spec.body[0].items[0] (bars): only 0.86 in remains for bars. Shorten the labels or numbers, or widen the chart.",
   "warnings": []
  },
  {
@@ -3892,9 +3892,9 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[0][0]: 「国内」の段が低いか細くて、数字「0.1000」を中に書けない（書かずに組んだ。要るなら本文に書く）",
-   "[p1] spec.body[0].items[0]: 直線（threshold）が合計「0.3000」に重なる見込み",
-   "[p1] spec.body[0].items[2][1]: 「海外」の段が低いか細くて、数字「0.0001」を中に書けない（書かずに組んだ。要るなら本文に書く）"
+   "[p1] spec.body[0].items[0][0]: segment \"国内\" is too short or narrow to fit \"0.1000\". The number was omitted. Include it in the body if needed.",
+   "[p1] spec.body[0].items[0]: threshold line may overlap total \"0.3000\"",
+   "[p1] spec.body[0].items[2][1]: segment \"海外\" is too short or narrow to fit \"0.0001\". The number was omitted. Include it in the body if needed."
   ],
   "resolved": [
    {
@@ -6643,7 +6643,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[0]: 目盛りの数字が重なる見込み（間が 0.57 in）。グラフを広げるか、ticks を外す"
+   "[p1] spec.body[0].items[0]: tick labels may overlap (0.57 in apart). Widen the chart or omit ticks."
   ],
   "resolved": [
    {
@@ -6906,8 +6906,8 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[0]: 何の数か（caption）「何の数かをとても長く書いて折り返す」が折り返す見込み（幅 2.39 in）。短くする",
-   "[p1] spec.body[0].items[0].items[0]: 棒の名前か数字「名前がとても長い棒」が折り返す見込み（1 本の幅 1.20 in）。短くするか、横の棒（horizontal）にする"
+   "[p1] spec.body[0].items[0]: caption \"何の数かをとても長く書いて折り返す\" may wrap at 2.39 in. Shorten the caption.",
+   "[p1] spec.body[0].items[0].items[0]: bar label or value \"名前がとても長い棒\" may wrap at a bar width of 1.20 in. Shorten it or use horizontal bars."
   ],
   "resolved": [
    {
@@ -7108,7 +7108,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[0]: 凡例の行が幅 3.89 in に収まらない見込み。系列の名前か単位を短くするか、幅を広げる"
+   "[p1] spec.body[0].items[0]: legend may exceed the available width of 3.89 in. Shorten the series names or unit, or widen the chart."
   ],
   "resolved": [
    {
@@ -7334,7 +7334,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（arrow）.to: id「b」の部品がない（このページにあるもの: a）",
+  "error": "spec.body[0].items[1] (arrow).to: no element with id \"b\". Available IDs on this page: a",
   "warnings": []
  },
  {
@@ -7374,7 +7374,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.from: 「a.up」の辺「up」はない（top・bottom・left・right）",
+  "error": "spec.body[0].items[2] (arrow).from: invalid side \"up\" on \"a.up\". Choose top, bottom, left or right.",
   "warnings": []
  },
  {
@@ -7405,7 +7405,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（arrow）.from: id「c.up」の部品がない（このページにあるもの: a）",
+  "error": "spec.body[0].items[1] (arrow).from: no element with id \"c.up\". Available IDs on this page: a",
   "warnings": []
  },
  {
@@ -7439,7 +7439,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（arrow）: 辺を書いた矢印は、両端を id にする（[x, y] の点には辺がない。点まで引くなら、辺を書かない）",
+  "error": "spec.body[0].items[1] (arrow): specifying sides requires IDs at both ends. Omit sides to use [x, y] points.",
   "warnings": []
  },
  {
@@ -7479,7 +7479,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）: 辺は両端に書く（from は「a.right」、to は「b」。片方だけでは、もう片方の辺が決まらない）",
+  "error": "spec.body[0].items[2] (arrow): specify a side at both ends (from \"a.right\", to \"b\"). A single side leaves the other end ambiguous.",
   "warnings": []
  },
  {
@@ -7520,7 +7520,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.route: 両端に辺を書いたら route は書かない（線の形は辺から決まる。直交する辺は 1 回、向き合う辺は 2 回折れる）",
+  "error": "spec.body[0].items[2] (arrow).route: omit route when both sides are specified. Perpendicular sides produce one bend and facing sides produce two.",
   "warnings": []
  },
  {
@@ -7562,7 +7562,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.offset: 線をずらすのは、両端を id で指したまっすぐの矢印だけ（折れ線、辺を書いた端、[x, y] の端には書けない）",
+  "error": "spec.body[0].items[2] (arrow).offset: use offset only on straight arrows between IDs without explicit sides or [x, y] points",
   "warnings": []
  },
  {
@@ -7603,7 +7603,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.depth: 深さは U 字の矢印（両端に同じ向きの辺を書いたもの。\"a.bottom\" から \"b.bottom\" など）だけに書ける",
+  "error": "spec.body[0].items[2] (arrow).depth: only U-shaped arrows support depth. Specify the same side at both ends, e.g. \"a.bottom\" to \"b.bottom\".",
   "warnings": []
  },
  {
@@ -7644,7 +7644,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.route: 折れ線（bent）は、両端を id でつなげる部品（card・code・box・tag・stat と、塗りか枠線のある text。shape は四角か角丸）に引く",
+  "error": "spec.body[0].items[2] (arrow).route: Bent arrows require IDs at both ends that refer to a card, code, box, tag, stat or filled or bordered text. Use rectangular or rounded rectangular shapes.",
   "warnings": []
  },
  {
@@ -7684,7 +7684,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）: 両端の部品が重なっているので引けない",
+  "error": "spec.body[0].items[2] (arrow): cannot connect overlapping elements",
   "warnings": []
  },
  {
@@ -7725,7 +7725,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.offset: 0.5 in ずらすと、線の端が箱の上下の外に出る（箱の高さの半分より小さくする）",
+  "error": "spec.body[0].items[2] (arrow).offset: 0.5 in puts an endpoint outside its box vertically. Use less than half the box height.",
   "warnings": []
  },
  {
@@ -7766,7 +7766,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.labelSide: label がない",
+  "error": "spec.body[0].items[2] (arrow).labelSide: missing label",
   "warnings": []
  },
  {
@@ -7807,7 +7807,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.num: 100 は丸に収まらない（2 桁まで）",
+  "error": "spec.body[0].items[2] (arrow).num: 100 does not fit in the circle. Use at most two digits.",
   "warnings": []
  },
  {
@@ -7849,7 +7849,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.labelSide: left は縦の線の置き場所。札を置く区間は横の線なので、top か bottomにする",
+  "error": "spec.body[0].items[2] (arrow).labelSide: left requires a vertical segment. The label segment is horizontal. Use top or bottom.",
   "warnings": []
  },
  {
@@ -7889,7 +7889,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.from: 出る辺 left が相手を向いていない（相手の入る点は、始めの箱の右にある。その向きの辺にするか、0.01 in より離す）",
+  "error": "spec.body[0].items[2] (arrow).from: side left faces away from the target. Target point relative to the source box: right. Choose a side facing that point or separate the boxes by more than 0.01 in.",
   "warnings": []
  },
  {
@@ -8151,7 +8151,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（arrow）.to: [20,1] は frame の外（ページの左上から、点は 20.60, 2.62 in、frame は左端 0.60 in・上端 1.62 in・右端 12.73 in・下端 3.62 in）",
+  "error": "spec.body[0].items[1] (arrow).to: [20,1] is outside the frame. From the top left of the page, the point is at (20.60, 2.62) in. Frame bounds in inches: left 0.60, top 1.62, right 12.73, bottom 3.62.",
   "warnings": []
  },
  {
@@ -8192,7 +8192,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.route: 折れ線（bent）の線に 0.01 in より短い区間ができる（箱の間が狭い）。箱を離すか、まっすぐの矢印にする",
+  "error": "spec.body[0].items[2] (arrow).route: a bent segment would be shorter than 0.01 in. Move the boxes apart or use a straight arrow.",
   "warnings": []
  },
  {
@@ -8724,7 +8724,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[10]: U 字の矢印の底と札が frame の外に 0.30 in 出る。frame を広げて図を内に寄せるか、depth を小さくする"
+   "[p1] spec.body[0].items[10]: the U-turn base and label extend 0.30 in beyond frame. Enlarge the frame and move the diagram inward or reduce depth"
   ],
   "resolved": [
    {
@@ -9129,7 +9129,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[2]: U 字の矢印の底と札が frame の外に 0.29 in 出る。frame を広げて図を内に寄せるか、札を U 字の内に置く（labelSide）"
+   "[p1] spec.body[0].items[2]: the U-turn base and label extend 0.29 in beyond frame. Enlarge the frame and move the diagram inward or place the label inside the U-turn with labelSide"
   ],
   "resolved": [
    {
@@ -9303,13 +9303,13 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[4]（arrow）.num: 番号の丸を置ける長さの区間がない（矢じり（0.11 in）を除いた長さが、いちばん長いもので 0.19 in）。丸が線の端か矢じりに近づく見込み。区間のどれかの矢じり（0.11 in）を除いた長さが 0.52 in 以上になるよう、箱をその区間の向きに離す",
-   "[p1] spec.body[0].items[5]（arrow）.num: 番号の丸を置ける長さの区間がない（矢じり（0.11 in）を除いた長さが、いちばん長いもので 0.19 in）。丸が線の端か矢じりに近づく見込み。区間のどれかの矢じり（0.11 in）を除いた長さが 0.52 in 以上になるよう、箱をその区間の向きに離す",
-   "[p1] spec.body[0].items[0]（tag）と spec.body[0].items[4].label（text）が一部だけ重なる。離すか、一方をもう一方の中に収める",
-   "[p1] spec.body[0].items[1]（tag）と spec.body[0].items[4].label（text）が一部だけ重なる。離すか、一方をもう一方の中に収める",
-   "[p1] spec.body[0].items[6]: 矢印の線が spec.body[0].items[4].num（num）の上を通る。部品か矢印の端を動かす",
-   "[p1] spec.body[0].items[6]: 矢印の線が spec.body[0].items[4].label（text）の上を通る。部品か矢印の端を動かす",
-   "[p1] spec.body[0].items[6]: 矢印の線が spec.body[0].items[5].num（num）の上を通る。部品か矢印の端を動かす"
+   "[p1] spec.body[0].items[4] (arrow).num: no segment fits the number circle. The longest usable span excluding the arrowhead (0.11 in) is 0.19 in. The circle may be too close to an endpoint or arrowhead. Move the boxes apart along a segment to leave at least 0.52 in excluding the arrowhead (0.11 in)",
+   "[p1] spec.body[0].items[5] (arrow).num: no segment fits the number circle. The longest usable span excluding the arrowhead (0.11 in) is 0.19 in. The circle may be too close to an endpoint or arrowhead. Move the boxes apart along a segment to leave at least 0.52 in excluding the arrowhead (0.11 in)",
+   "[p1] spec.body[0].items[0] (tag) and spec.body[0].items[4].label (text) partially overlap. Separate them or place one entirely inside the other.",
+   "[p1] spec.body[0].items[1] (tag) and spec.body[0].items[4].label (text) partially overlap. Separate them or place one entirely inside the other.",
+   "[p1] spec.body[0].items[6]: arrow crosses spec.body[0].items[4].num (num). Move the element or arrow endpoint.",
+   "[p1] spec.body[0].items[6]: arrow crosses spec.body[0].items[4].label (text). Move the element or arrow endpoint.",
+   "[p1] spec.body[0].items[6]: arrow crosses spec.body[0].items[5].num (num). Move the element or arrow endpoint."
   ],
   "resolved": [
    {
@@ -9528,7 +9528,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[3] と spec.body[0].items[4]: 矢じりの先が 1 点に集まる（3.52, 2.62 in）。入る辺か位置をずらす"
+   "[p1] spec.body[0].items[3] and spec.body[0].items[4]: arrowheads converge at (3.52, 2.62 in). Change the target side or position."
   ],
   "resolved": [
    {
@@ -9646,7 +9646,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[2]: 矢印が斜めになる。枝分かれなら、どの枝も \"route\": \"bent\" にする（中央が同じ高さの枝はまっすぐ引かれる）か、両端の箱の高さをそろえる"
+   "[p1] spec.body[0].items[2]: arrow will be diagonal. For branches, use \"route\": \"bent\" on all branches (aligned branches stay straight) or align both boxes at the same height."
   ],
   "resolved": [
    {
@@ -9746,7 +9746,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[2]: 枝分かれでも合流でもない 1 本の流れを折れ線（bent）にした。つなぐ 2 つの箱を同じ行か同じ列に置き直し、まっすぐ引く（slides-visual-043、deck-design）"
+   "[p1] spec.body[0].items[2]: a bent arrow connects two boxes without branching or merging. Place the boxes in the same row or column and use a straight arrow (slides-visual-043, deck-design)."
   ],
   "resolved": [
    {
@@ -9854,8 +9854,8 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items: 横 1 列に並べて矢印でつないだ図は、row の \"arrows\": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、高さと矢印の位置がそろう）",
-   "[p1] spec.body[0].items[3]: 矢印の線が spec.body[0].items[1]（tag）の上を通る。部品か矢印の端を動かす"
+   "[p1] spec.body[0].items: use a row with \"arrows\": true and cards with markers or tags for a horizontal flow. This fills the body width and aligns heights and arrows.",
+   "[p1] spec.body[0].items[3]: arrow crosses spec.body[0].items[1] (tag). Move the element or arrow endpoint."
   ],
   "resolved": [
    {
@@ -9975,7 +9975,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[2]: 斜めの線の札（label）が線に重なる。両端の高さをそろえるか、折れ線にする"
+   "[p1] spec.body[0].items[2]: label overlaps the diagonal line. Align the endpoints vertically or use a bent arrow."
   ],
   "resolved": [
    {
@@ -10101,7 +10101,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items: 横 1 列に並べて矢印でつないだ図は、row の \"arrows\": true に印のあるカードか tag を並べて書ける（幅を本文いっぱいに使い、高さと矢印の位置がそろう）"
+   "[p1] spec.body[0].items: use a row with \"arrows\": true and cards with markers or tags for a horizontal flow. This fills the body width and aligns heights and arrows."
   ],
   "resolved": [
    {
@@ -10441,7 +10441,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] 本文が結論バンドに重なる見込み（spec.body の下端 7.36 in > 5.75 in）。中身を減らすか、ページを分ける"
+   "[p1] Body may overlap the takeaway band (spec.body bottom 7.36 in > 5.75 in). Reduce content or split the page."
   ],
   "resolved": [
    {
@@ -10709,7 +10709,7 @@
    "source": "[資料 1](https://example.com)"
   },
   "ok": false,
-  "error": "spec（page）: 知らないキー source（近いもの: citation。書けるもの: type・title・lead・kicker・badges・badgePlacement・body・takeaway・citation・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec (page): Unknown key source (Did you mean citation? Allowed keys: type, title, lead, kicker, badges, badgePlacement, body, takeaway, citation, factIds, speakerNotes, authorNotes, suppress, pageLayout, areas, background. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -10735,7 +10735,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]（row）: 番号かアイコンと文字を同じ行に並べた（row は上端をそろえるので、文字が印の中心より上に出る）。印と文字の並びは list にする"
+   "[p1] spec.body[0] (row): placing a number or icon next to text in a row aligns their tops, leaving the text above the marker center. Use a list instead."
   ],
   "resolved": [
    {
@@ -10820,7 +10820,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]（row）: 同じ形の stack を並べたが、段の高さがそろわず、下の段の上端がずれる。段の順に grid（columns: 2）に並べる（grid は行ごとに高さをそろえる。unaligned-row）"
+   "[p1] spec.body[0] (row): adjacent stacks have the same structure but different row heights, misaligning later rows. Arrange items in row order in a grid (columns: 2) to align heights within each row (unaligned-row)."
   ],
   "resolved": [
    {
@@ -10928,9 +10928,9 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]（card）: h 0.3 in では中身が収まらない見込み（中身に要る高さ 1.10 in。h を省くと 1.13 in）。h を外すか、文字を短くする",
-   "[p1] spec.body[1]（stat）: h 0.3 in では中身が収まらない見込み（中身に要る高さ 1.21 in。h を省くと 1.51 in）。h を外すか、文字を短くする",
-   "[p1] spec.body[2]（tag）: h 0.2 in では中身が収まらない見込み（中身に要る高さ 0.38 in。h を省くと 0.49 in）。h を外すか、文字を短くする"
+   "[p1] spec.body[0] (card): h of 0.3 in may be too small for content requiring 1.10 in. Omit h to use 1.13 in or shorten the text.",
+   "[p1] spec.body[1] (stat): h of 0.3 in may be too small for content requiring 1.21 in. Omit h to use 1.51 in or shorten the text.",
+   "[p1] spec.body[2] (tag): h of 0.2 in may be too small for content requiring 0.38 in. Omit h to use 0.49 in or shorten the text."
   ],
   "resolved": [
    {
@@ -11045,7 +11045,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[0]（card）: ピルの短い辺が 1.82 in で 1.20 in より大きく、半円が文字にかかる見込み。背の高いカードと同じ行に置かない、文字を減らす、shape を外すのどれかにする"
+   "[p1] spec.body[0].items[0] (card): the shorter side of the pill (1.82 in) exceeds 1.20 in. Its rounded ends may overlap the text. Move it out of the row with tall cards, shorten the text or omit shape."
   ],
   "resolved": [
    {
@@ -11107,7 +11107,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]: 塗りの箱を四角（shape: rectangle）にした。塗りの箱は、書かなければ角丸（square-box）。四角にする理由がなければ shape を外す"
+   "[p1] spec.body[0]: shape: rectangle gives the filled box square corners. Omit shape for the default rounded corners unless square corners are intentional (square-box)."
   ],
   "resolved": [
    {
@@ -11196,7 +11196,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[0]（tag）と spec.body[0].items[1]（tag）が一部だけ重なる。離すか、一方をもう一方の中に収める"
+   "[p1] spec.body[0].items[0] (tag) and spec.body[0].items[1] (tag) partially overlap. Separate them or place one entirely inside the other."
   ],
   "resolved": [
    {
@@ -11276,7 +11276,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0].items[1]（card）が囲みの spec.body[0].items[0] の辺から 0.02 in。中の部品を細くするか間を詰めて、4 辺から 0.08 in 以上内側に置く（slides-visual-044、deck-design）"
+   "[p1] spec.body[0].items[1] (card) is 0.02 in from the edge of spec.body[0].items[0]. Narrow the contents or reduce the gaps to leave at least 0.08 in on all sides (slides-visual-044, deck-design)."
   ],
   "resolved": [
    {
@@ -11463,8 +11463,8 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]（card）: 中身の高さ 0.56 in がカードの高さ 2.50 in の半分までで、上寄せのため下が上より 1.52 in 広く空く。\"valign\": \"middle\" にするか、h を外して中身に合わせる（隣のカードと見出しの高さをそろえるなら \"valign\": \"top\" を書く）",
-   "[p1] 本文が出典の行に重なる見込み（spec.body の下端 9.22 in > 6.60 in）。中身を減らすか、ページを分ける"
+   "[p1] spec.body[0] (card): content (0.56 in) fills at most half the card height (2.50 in). Top alignment leaves 1.52 in more space below than above. Set \"valign\": \"middle\" or omit h to fit the content. Set \"valign\": \"top\" explicitly to align headings across cards.",
+   "[p1] Body may overlap the citation line (spec.body bottom 9.22 in > 6.60 in). Reduce content or split the page."
   ],
   "resolved": [
    {
@@ -12932,7 +12932,7 @@
    "speakerNotes": "メモ"
   },
   "ok": false,
-  "error": "spec（blank）: 知らないキー source（近いもの: citation。書けるもの: type・backgroundColor・badges・badgePlacement・footer・body・citation・factIds・speakerNotes・authorNotes・suppress・pageLayout・areas・background。新しい版のキーなら kumu を更新する）",
+  "error": "spec (blank): Unknown key source (Did you mean citation? Allowed keys: type, backgroundColor, badges, badgePlacement, footer, body, citation, factIds, speakerNotes, authorNotes, suppress, pageLayout, areas, background. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -12978,7 +12978,7 @@
    "title": "t"
   },
   "ok": false,
-  "error": "spec: apiVersion がない（頭に \"apiVersion\": \"slides/v1\" を書く）",
+  "error": "spec: Missing apiVersion. Add \"apiVersion\": \"slides/v1\" at the top level.",
   "warnings": []
  },
  {
@@ -12989,7 +12989,7 @@
    "title": "t"
   },
   "ok": false,
-  "error": "spec: apiVersion \"slides/v9\" は読めない（kumu が読むのは slides/v1）",
+  "error": "spec: Unsupported apiVersion \"slides/v9\". Expected slides/v1.",
   "warnings": []
  },
  {
@@ -13000,7 +13000,7 @@
    "title": "t"
   },
   "ok": false,
-  "error": "spec: kind \"slide\" はない（deck・page・element・theme）",
+  "error": "spec: unknown kind \"slide\". Choose one of deck, page, element, theme.",
   "warnings": []
  },
  {
@@ -13010,21 +13010,21 @@
    "kind": "theme"
   },
   "ok": false,
-  "error": "spec: テーマのファイルはページに並べない（deck.json の theme_file にパスを書くか、--theme-dir のフォルダから名前で選ぶ）",
+  "error": "spec: remove the theme file from the page list. Set theme_file in deck.json or choose a theme by name from --theme-dir.",
   "warnings": []
  },
  {
   "name": "file missing",
   "src": "nothere.json",
   "ok": false,
-  "error": "nothere.json: 読めない（ファイルがない: <cwd>/nothere.json）",
+  "error": "nothere.json: cannot read file (file not found: <cwd>/nothere.json)",
   "warnings": []
  },
  {
   "name": "file top list",
   "src": "list.json",
   "ok": false,
-  "error": "list.json: ファイルの先頭は {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\"・\"page\"・\"element\", …}",
+  "error": "list.json: expected {\"apiVersion\": \"slides/v1\", \"kind\": \"deck\" | \"page\" | \"element\", …}",
   "warnings": []
  },
  {
@@ -13087,105 +13087,105 @@
   "name": "file deck dup",
   "src": "dup.json",
   "ok": false,
-  "error": "p1.json: ページの名前「p1」が 2 つある（ファイル名をページの名前にする。同じファイルを 2 回並べない）",
+  "error": "p1.json: duplicate page name \"p1\". Page names come from filenames. List each file only once.",
   "warnings": []
  },
  {
   "name": "file bad json bad_colon.json",
   "src": "bad_colon.json",
   "ok": false,
-  "error": "bad_colon.json: 読めない（1 行 28 字目: 要素の間に , がない）",
+  "error": "bad_colon.json: cannot read file (Line 1, column 28: Missing comma between items)",
   "warnings": []
  },
  {
   "name": "file bad json bad_value.json",
   "src": "bad_value.json",
   "ok": false,
-  "error": "bad_value.json: 読めない（1 行 37 字目: 値がない）",
+  "error": "bad_value.json: cannot read file (Line 1, column 37: Missing value)",
   "warnings": []
  },
  {
   "name": "file bad json bad_comma.json",
   "src": "bad_comma.json",
   "ok": false,
-  "error": "bad_comma.json: 読めない（3 行 2 字目: 要素の間に , がない）",
+  "error": "bad_comma.json: cannot read file (Line 3, column 2: Missing comma between items)",
   "warnings": []
  },
  {
   "name": "file bad json bad_trailing.json",
   "src": "bad_trailing.json",
   "ok": false,
-  "error": "bad_trailing.json: 読めない（1 行 58 字目: 最後の要素の後ろに , がある）",
+  "error": "bad_trailing.json: cannot read file (Line 1, column 58: Trailing comma after the last item)",
   "warnings": []
  },
  {
   "name": "file bad json bad_ctrl.json",
   "src": "bad_ctrl.json",
   "ok": false,
-  "error": "bad_ctrl.json: 読めない（1 行 13 字目: 文字列に制御文字がある（改行は \\n と書く））",
+  "error": "bad_ctrl.json: cannot read file (Line 1, column 13: Control character in string. Use \\n for a line break.)",
   "warnings": []
  },
  {
   "name": "file bad json bad_unterminated.json",
   "src": "bad_unterminated.json",
   "ok": false,
-  "error": "bad_unterminated.json: 読めない（1 行 11 字目: 文字列が閉じていない（\" で始めた文字列））",
+  "error": "bad_unterminated.json: cannot read file (Line 1, column 11: Unterminated string. Close it with a double quote.)",
   "warnings": []
  },
  {
   "name": "file bad json bad_escape.json",
   "src": "bad_escape.json",
   "ok": false,
-  "error": "bad_escape.json: 読めない（1 行 12 字目: 使えない \\ の書き方）",
+  "error": "bad_escape.json: cannot read file (Line 1, column 12: Invalid escape sequence after backslash)",
   "warnings": []
  },
  {
   "name": "file bad json bad_u.json",
   "src": "bad_u.json",
   "ok": false,
-  "error": "bad_u.json: 読めない（1 行 13 字目: \\u のあとが 16 進の 4 桁でない）",
+  "error": "bad_u.json: cannot read file (Line 1, column 13: Expected four hexadecimal digits after \\u)",
   "warnings": []
  },
  {
   "name": "file bad json bad_extra.json",
   "src": "bad_extra.json",
   "ok": false,
-  "error": "bad_extra.json: 読めない（1 行 58 字目: 値のあとに余計なものがある）",
+  "error": "bad_extra.json: cannot read file (Line 1, column 58: Unexpected content after value)",
   "warnings": []
  },
  {
   "name": "file bad json bad_bom.json",
   "src": "bad_bom.json",
   "ok": false,
-  "error": "bad_bom.json: 読めない（1 行 1 字目: 先頭に BOM がある（BOM なしの UTF-8 で保存する））",
+  "error": "bad_bom.json: cannot read file (Line 1, column 1: Unexpected BOM. Save as UTF-8 without a BOM.)",
   "warnings": []
  },
  {
   "name": "file bad json bad_lines.json",
   "src": "bad_lines.json",
   "ok": false,
-  "error": "bad_lines.json: 読めない（6 行 3 字目: 最後の要素の後ろに , がある）",
+  "error": "bad_lines.json: cannot read file (Line 6, column 3: Trailing comma after the last item)",
   "warnings": []
  },
  {
   "name": "file bad json bad_empty.json",
   "src": "bad_empty.json",
   "ok": false,
-  "error": "bad_empty.json: 読めない（1 行 1 字目: 値がない）",
+  "error": "bad_empty.json: cannot read file (Line 1, column 1: Missing value)",
   "warnings": []
  },
  {
   "name": "file bad json bad_key.json",
   "src": "bad_key.json",
   "ok": false,
-  "error": "bad_key.json: 読めない（1 行 2 字目: キーを \" で囲んでいない）",
+  "error": "bad_key.json: cannot read file (Line 1, column 2: Enclose the key in double quotes)",
   "warnings": []
  },
  {
   "name": "file bad json ok_escapes.json",
   "src": "ok_escapes.json",
   "ok": false,
-  "error": "ok_escapes.json.body[0]（text）: 知らないキー size, __proto__（近いもの: fontSize。書けるもの: type・text・fontSize・color・bold・align・mono・padding・lineSpacing・paragraphSpacing・backgroundColor・borderColor・dash・borderWidth・shape・valign・id・w・h。新しい版のキーなら kumu を更新する）",
+  "error": "ok_escapes.json.body[0] (text): Unknown key size, __proto__ (Did you mean fontSize? Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -13298,7 +13298,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0]（card）: h 0.5 in では中身が収まらない見込み（中身に要る高さ 1.33 in。h を省くと 1.36 in）。h を外すか、文字を短くする"
+   "[p1] spec.body[0] (card): h of 0.5 in may be too small for content requiring 1.33 in. Omit h to use 1.36 in or shorten the text."
   ],
   "resolved": [
    {
@@ -13343,7 +13343,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.color: [1,2,1e-7,10000000000000000,3.5] は書けない（色の名前（TEXT・BACKGROUND・INVERSE・PANEL・ACCENT・ACCENT_TEXT・INVERSE_BLOCK・MUTED・STAGE_GA・STAGE_PREVIEW・STAGE_OSS・STAGE_PUBLIC_PREVIEW・ON_STAGE・INVERSE_ACCENT・ACCENT_SOFT・ON_ACCENT・HEADING・CARD・RULE・ON_INVERSE_MUTED・ON_INVERSE・DECORATION。6 桁は書けない。値はテーマのファイルで決める））",
+  "error": "spec.body[0] (text).color: Invalid value [1,2,1e-7,10000000000000000,3.5] (expected color role (TEXT, BACKGROUND, INVERSE, PANEL, ACCENT, ACCENT_TEXT, INVERSE_BLOCK, MUTED, STAGE_GA, STAGE_PREVIEW, STAGE_OSS, STAGE_PUBLIC_PREVIEW, ON_STAGE, INVERSE_ACCENT, ACCENT_SOFT, ON_ACCENT, HEADING, CARD, RULE, ON_INVERSE_MUTED, ON_INVERSE, DECORATION). Define six-digit values in the theme file.)",
   "warnings": []
  },
  {
@@ -13364,7 +13364,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（bars）.max: 目盛りの上限 100 より大きい数 120 がある（max は割合の 100 や満点など、数が越えない上限）",
+  "error": "spec.body[0] (bars).max: axis limit 100 is below value 120. Set max to an upper bound, such as 100 for percentages.",
   "warnings": []
  },
  {
@@ -13405,7 +13405,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[2]（arrow）.offset: 1 in ずらすと、線の端が箱の上下の外に出る（箱の高さの半分より小さくする）",
+  "error": "spec.body[0].items[2] (arrow).offset: 1 in puts an endpoint outside its box vertically. Use less than half the box height.",
   "warnings": []
  },
  {
@@ -13439,7 +13439,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0].items[1]（arrow）.to: [20,1] は frame の外（ページの左上から、点は 20.60, 2.62 in、frame は左端 0.60 in・上端 1.62 in・右端 12.73 in・下端 3.62 in）",
+  "error": "spec.body[0].items[1] (arrow).to: [20,1] is outside the frame. From the top left of the page, the point is at (20.60, 2.62) in. Frame bounds in inches: left 0.60, top 1.62, right 12.73, bottom 3.62.",
   "warnings": []
  },
  {
@@ -13455,7 +13455,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.fontSize: NaN は書けない（0 より大きい数）",
+  "error": "spec.body[0] (text).fontSize: Invalid value NaN (expected positive number)",
   "warnings": []
  },
  {
@@ -13471,7 +13471,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0]（text）.fontSize: Infinity は書けない（0 より大きい数）",
+  "error": "spec.body[0] (text).fontSize: Invalid value Infinity (expected positive number)",
   "warnings": []
  }
 ]

@@ -542,7 +542,7 @@
  ],
  "warnings": [
   {
-   "message": "表の列の幅 [1, 2, 3] が、列の数 2 に合わない。均等にした",
+   "message": "Column widths [1, 2, 3] do not match the column count (2). Using equal widths.",
    "origin": {
     "file": "basic-body.md",
     "pointer": "",
@@ -550,7 +550,8 @@
    }
   },
   {
-   "message": "図の幅 200 mm が本文の幅 150 mm を超える。150 mm にした",
+   "message": "Figure width 200 mm exceeds the text width of 150 mm. Reduced to 150 mm.",
+   "rule": "layout/wide-figure",
    "origin": {
     "file": "basic-body.md",
     "pointer": "",

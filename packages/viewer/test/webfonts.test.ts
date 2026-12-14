@@ -62,7 +62,7 @@ async function run(A: Lib, B: Lib, base: string): Promise<string> {
   // ready を待たずに描くと見積もりの行で描いて指摘し、待てば書体の行で描き直す
   const bold = box("太字の見本 Tableau", { fontFamily: "Noto Sans JP", bold: true }), r = A.createRenderer({ webFonts: base });
   const draft = r.renderPage(bold, 0);
-  check(draft.warnings.some((w) => w.includes("そろえる前に描いた")), "ready の前は指摘する");
+  check(draft.warnings.some((w) => w.includes("Rendered before font")), "ready の前は指摘する");
   // 取れなかったら 1 度だけ足し直し、それでも取れなければ理由を返す。次の ready でまた足し直す
   await control("fail=Noto Sans JP:700");
   const failed = await r.ready(bold);

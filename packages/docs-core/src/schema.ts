@@ -17,15 +17,15 @@ const objectSchema = (required: Record<string, { jsonSchema?: () => object }>, o
 });
 const REQUIRED = {
   apiVersion: s.enum([API_VERSION]), kind: s.enum(["document"]), name: s.nonEmptyString(),
-  body: s.array(s.nonEmptyString("相対 .md パス"), { min: 1 }),
+  body: s.array(s.nonEmptyString("relative .md path"), { min: 1 }),
 };
 const OPTIONAL = {
-  description: s.string("Google Drive のファイルの説明（文字列。省略で既存の説明を保ち、空文字で消す）"),
+  description: s.string("Google Drive file description (string). Omit to preserve the current description or use an empty string to clear it."),
   theme: s.nonEmptyString(), lang: s.nonEmptyString(),
-  cover: s.custom<Record<string, unknown>>("cover", '{"lines": ["題"], "left": "宛先", "logo": "logo.png"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(COVER_REQUIRED, COVER_OPTIONAL)),
+  cover: s.custom<Record<string, unknown>>("cover", '{"lines": ["Title"], "left": "Recipient", "logo": "logo.png"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(COVER_REQUIRED, COVER_OPTIONAL)),
   title: s.nonEmptyString(), subtitle: s.nonEmptyString(), template: s.nonEmptyString(), original: s.nonEmptyString(), refs: refsPath, remote: remoteType,
   omit: s.array(s.nonEmptyString()),
-  skeletonOk: s.array(s.custom<Record<string, unknown>>("skeletonApproval", '{"section": "節名", "reason": "理由"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(APPROVAL_REQUIRED, {}))),
+  skeletonOk: s.array(s.custom<Record<string, unknown>>("skeletonApproval", '{"section": "Section name", "reason": "Reason"}', (v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v), () => objectSchema(APPROVAL_REQUIRED, {}))),
   suppress: suppressType(RULES),
 };
 export const documentSchema = () => ({
@@ -49,13 +49,13 @@ export function documentBrief(): string {
 export function validateDocument(value: unknown, file: string) {
   const raw = value as Record<string, any> | null;
   if (raw?.apiVersion !== API_VERSION && (raw?.documentId || raw?.body?.content))
-    throw new KumuError("Google Docs API の JSON（documents.get）です。入力の doc.json を渡し、Google 側の点検には --document <ファイルまたはURL> を指定してください", { file, pointer: "" });
+    throw new KumuError("This is a Google Docs API response (documents.get). Pass the source doc.json and use --document <file-or-URL> to check the Google document.", { file, pointer: "" });
   attachOrigins(value, file);
   const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file, synonyms: { publish: ["remote"], source: ["original"], references: ["refs"], references_file: ["refs"] } });
   if (v.cover !== undefined) validateObject(v.cover, COVER_REQUIRED, COVER_OPTIONAL, { loc: `${file}.cover`, origin: getOrigin(v.cover) });
   for (const [i, entry] of (v.skeletonOk ?? []).entries()) validateObject(entry, APPROVAL_REQUIRED, {}, { loc: `${file}.skeletonOk[${i}]`, origin: getOrigin(entry) });
   const suppress = v.suppress !== undefined ? validateSuppressions(v.suppress, RULES, `${file}.suppress`, childOrigin(getOrigin(v)!, "suppress")) : undefined;
-  if (v.cover && (v.title !== undefined || v.subtitle !== undefined)) throw new KumuError("cover と title / subtitle は一緒に書けない。表紙か先頭の題のどちらかを選ぶ", childOrigin(getOrigin(v)!, "cover"));
-  if (v.subtitle && !v.title) throw new KumuError("subtitle には title も書く", childOrigin(getOrigin(v)!, "subtitle"));
+  if (v.cover && (v.title !== undefined || v.subtitle !== undefined)) throw new KumuError("Cannot combine cover with title or subtitle. Choose a cover or an opening title.", childOrigin(getOrigin(v)!, "cover"));
+  if (v.subtitle && !v.title) throw new KumuError("subtitle requires title", childOrigin(getOrigin(v)!, "subtitle"));
   return { ...v, ...(suppress !== undefined ? { suppress } : {}) } as typeof v & { cover?: { lines: string[]; left?: string; logo?: string }; suppress?: Suppression[] };
 }

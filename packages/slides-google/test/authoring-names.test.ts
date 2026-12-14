@@ -14,19 +14,19 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test("未知キーは入れ子でも拒否し、表の見出し行は整数だけ受け入れる", async () => {
   const cases: [object, string][] = [
-    [{ type: "card", head: "a" }, "近いもの: title"],
-    [{ type: "card", headFontSize: 14 }, "知らないキー headFontSize"],
-    [{ type: "card", itemGap: 1 }, "知らないキー itemGap"],
-    [{ type: "text", text: "a", paragraphGap: 4 }, "知らないキー paragraphGap"],
-    [{ type: "row", items: [{ type: "text", text: "a" }], widths: [1] }, "近いもの: itemRatios"],
-    [{ type: "table", rows: [["a"]], widths: [1] }, "近いもの: columnRatios"],
-    [{ type: "table", rows: [["a"]], align: ["left"] }, "近いもの: columnAlign"],
-    [{ type: "code", code: "a", highlight: [1] }, "知らないキー highlight"],
-    [{ type: "card", borderLeftColor: "ACCENT" }, "知らないキー borderLeftColor"],
-    [{ type: "card", borderTopColor: "INVERSE" }, "知らないキー borderTopColor"],
-    [{ type: "card", items: [{ head: "a", text: "b" }] }, "近いもの: title"],
-    [{ type: "list", items: [{ head: "a" }] }, "近いもの: title"],
-    [{ type: "gantt", periods: ["1月"], rows: [{ head: "a" }] }, "近いもの: name"],
+    [{ type: "card", head: "a" }, "Did you mean title"],
+    [{ type: "card", headFontSize: 14 }, "Unknown key headFontSize"],
+    [{ type: "card", itemGap: 1 }, "Unknown key itemGap"],
+    [{ type: "text", text: "a", paragraphGap: 4 }, "Unknown key paragraphGap"],
+    [{ type: "row", items: [{ type: "text", text: "a" }], widths: [1] }, "Did you mean itemRatios"],
+    [{ type: "table", rows: [["a"]], widths: [1] }, "Did you mean columnRatios"],
+    [{ type: "table", rows: [["a"]], align: ["left"] }, "Did you mean columnAlign"],
+    [{ type: "code", code: "a", highlight: [1] }, "Unknown key highlight"],
+    [{ type: "card", borderLeftColor: "ACCENT" }, "Unknown key borderLeftColor"],
+    [{ type: "card", borderTopColor: "INVERSE" }, "Unknown key borderTopColor"],
+    [{ type: "card", items: [{ head: "a", text: "b" }] }, "Did you mean title"],
+    [{ type: "list", items: [{ head: "a" }] }, "Did you mean title"],
+    [{ type: "gantt", periods: ["1月"], rows: [{ head: "a" }] }, "Did you mean name"],
   ];
   for (const [el, error] of cases) for (const body of [[el], [{ type: "stack", items: [el] }]])
     await expect(page(body)).rejects.toThrow(error);
@@ -56,10 +56,10 @@ test("扉の公開名だけを変え、保存する目印・復元・組む要�
     expect(() => readTheme(file, nodeFs())).toThrow();
   }
   for (const [bad, error] of [
-    [{ pageLayouts: { divider: null } }, "（theme）.pageLayouts:"],
-    [{ pageLayouts: { divider: [] } }, "（theme）.pageLayouts:"],
-    [{ pageLayouts: { divider: { body: {} } } }, "pageLayouts.divider.body: divider の版面には書けない"],
-    [{ divider: [{ pageLayout: "nothing" }] }, "divider[0].pageLayout: 版面「nothing」がない（divider 系の版面: divider）"],
+    [{ pageLayouts: { divider: null } }, " (theme).pageLayouts:"],
+    [{ pageLayouts: { divider: [] } }, " (theme).pageLayouts:"],
+    [{ pageLayouts: { divider: { body: {} } } }, "pageLayouts.divider.body: invalid block for a divider layout"],
+    [{ divider: [{ pageLayout: "nothing" }] }, "divider[0].pageLayout: unknown layout \"nothing\". Available divider layouts: divider"],
   ] as const) {
     writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...bad }));
     expect(() => readTheme(file, nodeFs())).toThrow(error);

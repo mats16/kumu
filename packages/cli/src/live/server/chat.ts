@@ -88,7 +88,7 @@ const lint = (skill: Skill, args: LintArgs): HookCallback => async (input, _, { 
     const target = args(resolve(input.cwd, file));
     if (!target) return {};
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [...cli, "lint", ...target, "--hook", "--brief"], { timeout: 30_000, signal });
-    const report = [stdout, stderr].map(s => s.trim()).filter(s => s && s !== "指摘なし").join("\n");
+    const report = [stdout, stderr].map(s => s.trim()).filter(s => s && s !== "No findings").join("\n");
     if (report) return { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `kumu lint (${target[0]})\n${report}` } };
   } catch { /* 検査の失敗で編集を止めない。 */ }
   return {};

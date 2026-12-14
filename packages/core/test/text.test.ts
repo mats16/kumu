@@ -40,9 +40,9 @@ test("字幅と改行は期待値（fixtures/text.json）と同じ", () => {
 
 test("テーマの書体は字幅を測った書体だけを受け付け、字幅はその書体のものを使う", () => {
   expect(themeFont({ font: "Klee One" })).toBe("Klee One");
-  expect(() => themeFont({ font: "Arial" })).toThrow("使える書体にない");
+  expect(() => themeFont({ font: "Arial" })).toThrow("Unsupported theme font");
   expect(themeMono({ mono: " Roboto Mono " })).toBe("Roboto Mono");
-  expect(() => themeMono({ mono: "Fira Code" })).toThrow("使える等幅の書体にない");
+  expect(() => themeMono({ mono: "Fira Code" })).toThrow("Unsupported theme mono font");
   expect(emWidth("abc", true, false, undefined, createTextMetrics(FONT, "Roboto Mono"))).toBeCloseTo(1.8);
   expect(emWidth("abc", true, false, undefined, createTextMetrics(FONT, MONO_DEFAULT))).toBeCloseTo(1.758);
   const klee = emWidth("Hello", false, false, undefined, createTextMetrics("Klee One"));
@@ -51,8 +51,8 @@ test("テーマの書体は字幅を測った書体だけを受け付け、字�
 
 test("継承された名前は書体として受け付けず、直接の字幅設定でも数値に戻す", () => {
   for (const name of ["constructor", "toString", "__proto__"]) {
-    expect(() => themeFont({ font: name })).toThrow("使える書体にない");
-    expect(() => themeMono({ mono: name })).toThrow("使える等幅の書体にない");
+    expect(() => themeFont({ font: name })).toThrow("Unsupported theme font");
+    expect(() => themeMono({ mono: name })).toThrow("Unsupported theme mono font");
     const m = createTextMetrics(name, name);
     expect(emWidth("echo", true, false, undefined, m)).toBeCloseTo(4 * 0.586);
     expect(emWidth("A", false, false, name, m)).toBe(0.61);

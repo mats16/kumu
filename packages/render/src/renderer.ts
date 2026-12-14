@@ -61,7 +61,7 @@ export function createRenderer(o: RendererOptions = {}): Renderer {
       const warnings: string[] = [], fonts = new Set<string>();
       glyphs?.unready.clear();
       const svg = pageObj ? renderScenePageToSvg(deck, i, { resolveImage: o.resolveImage, resolveIcon: o.resolveIcon, warnings, fonts, glyphs }) : "";
-      for (const f of glyphs?.unready ?? []) warnings.push(`書体 ${f} をそろえる前に描いた（字幅の見積もりで行を決めた。renderer.ready を待ってから描き直す）`);
+      for (const f of glyphs?.unready ?? []) warnings.push(`Rendered before font ${f} was ready. Line breaks use estimated widths. Await renderer.ready and render again`);
       const page: RenderedPage = { svg, notes: pageObj?.notes ?? "", warnings, fonts: [...fonts] };
       cache.set(key, page);
       if (cache.size > CACHE) cache.delete(cache.keys().next().value!);

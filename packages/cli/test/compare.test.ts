@@ -44,8 +44,8 @@ describe("形の差", () => {
       { objectId: "r2_0001kab12h0f3_n", shape: { placeholder: { type: "SLIDE_NUMBER" } } },
     ] };
     expect(structureDiff(google, local, [960, 540])).toEqual([
-      { cause: "google", kind: "moved", id: "#2", what: "RECTANGLE の y +5.0pt" },
-      { cause: "google", kind: "google-only", id: "#slide_n", what: "Google だけにある placeholder SLIDE_NUMBER" },
+      { cause: "google", kind: "moved", id: "#2", what: "RECTANGLE: y +5.0pt" },
+      { cause: "google", kind: "google-only", id: "#slide_n", what: "placeholder SLIDE_NUMBER only on Google" },
     ]);
   });
 
@@ -55,15 +55,15 @@ describe("形の差", () => {
     const local = { objectId: "r_0001", pageElements: [table(30), box("r_0003", 900, 10)] };
     const google = { objectId: "r_0001", pageElements: [table(45), box("r_0003", 900, 10)] };
     expect(structureDiff(google, local, [960, 540]).map((f) => `${f.cause} ${f.kind} ${f.what}`)).toEqual([
-      "engine moved table の h +15.0pt",
-      "engine off-page RECTANGLE がページからはみ出す（Google・手元）",
+      "engine moved table: h +15.0pt",
+      "engine off-page RECTANGLE extends off the page (Google, local)",
     ]);
   });
 
   test("Google か手元だけにある要素も、それぞれはみ出しを見る", () => {
     const google = { pageElements: [box("g", -100, 0)] }, local = { pageElements: [box("l", 1000, 0)] };
     expect(structureDiff(google, local, [960, 540]).filter((f) => f.kind === "off-page").map((f) => f.what)).toEqual([
-      "RECTANGLE がページからはみ出す（Google）", "RECTANGLE がページからはみ出す（手元）",
+      "RECTANGLE extends off the page (Google)", "RECTANGLE extends off the page (local)",
     ]);
   });
 
@@ -87,7 +87,7 @@ describe("形の差", () => {
       box("_0001", 1000, 100), box(`${run}_${n + 10}`, 10, 200),
     ] });
     expect(structureDiff(slide("old", 10), slide("new", 20), [960, 540])).toEqual([
-      { cause: "engine", kind: "off-page", id: "_0001", what: "RECTANGLE がページからはみ出す（Google・手元）" },
+      { cause: "engine", kind: "off-page", id: "_0001", what: "RECTANGLE extends off the page (Google, local)" },
     ]);
   });
 
@@ -99,18 +99,18 @@ describe("形の差", () => {
       const local = slide("new", 20), google = slide("old", 10);
       google.pageElements.splice(missing, 1);
       expect(structureDiff(google, local, [960, 540])).toEqual([
-        { cause: "google", kind: "local-only", id: `#${missing + 1}`, what: "手元だけにある RECTANGLE" },
+        { cause: "google", kind: "local-only", id: `#${missing + 1}`, what: "RECTANGLE only in local deck" },
       ]);
       expect(structureDiff(local, google, [960, 540])).toEqual([
-        { cause: "google", kind: "google-only", id: `#${missing + 1}`, what: "Google だけにある RECTANGLE" },
+        { cause: "google", kind: "google-only", id: `#${missing + 1}`, what: "RECTANGLE only on Google" },
       ]);
     }
     const local = slide("new", 20), google = slide("old", 10);
     google.pageElements.splice(1, 1);
     google.pageElements[1]!.transform.translateY += 10 * 12700;
     expect(structureDiff(google, local, [960, 540])).toEqual([
-      { cause: "google", kind: "moved", id: "#3", what: "RECTANGLE の y +10.0pt" },
-      { cause: "google", kind: "local-only", id: "#2", what: "手元だけにある RECTANGLE" },
+      { cause: "google", kind: "moved", id: "#3", what: "RECTANGLE: y +10.0pt" },
+      { cause: "google", kind: "local-only", id: "#2", what: "RECTANGLE only in local deck" },
     ]);
   });
 
@@ -144,7 +144,7 @@ describe("保存した比較画像", () => {
     try {
       writeFileSync(join(dir, "p-01.png"), "PNG");
       writeFileSync(join(dir, "p-01.webp"), "WebP");
-      expect(() => readReference(dir, [1, 2])).toThrow("ページ 2 の Google の画像がない");
+      expect(() => readReference(dir, [1, 2])).toThrow("Missing Google image for page 2");
       expect(readReference(dir).images.map((r) => [r.page, Buffer.from(r.data).toString()])).toEqual([[1, "PNG"]]);
       rmSync(join(dir, "p-01.png"));
       expect(Buffer.from(readReference(dir, [1]).images[0]!.data).toString()).toBe("WebP");
@@ -185,7 +185,7 @@ describe("保存した比較画像", () => {
       await googleReference("two", { out: dir, pages: [1], size: "small", client });
       expect(fetched).toHaveLength(before + 2);
       changed = true;
-      await expect(googleReference("two", { out: dir, pages: [2], size: "small", client })).rejects.toThrow("画像を取る間に Google のデッキが変わった");
+      await expect(googleReference("two", { out: dir, pages: [2], size: "small", client })).rejects.toThrow("The Google presentation changed during image download");
       expect(existsSync(join(dir, "p-02.png"))).toBe(false);
       changed = false;
       expect(text(await googleReference("two", { out: dir, pages: [2], size: "small", client }))).toEqual(["B-p2"]);
@@ -207,11 +207,11 @@ describe("保存した比較画像", () => {
           return baseFetch(url);
         },
       });
-      await expect(googleReference("viewer", { out: dir, pages: [1], client: racingClient })).rejects.toThrow("画像を取る間に Google のデッキが変わった");
+      await expect(googleReference("viewer", { out: dir, pages: [1], client: racingClient })).rejects.toThrow("The Google presentation changed during image download");
       expect(existsSync(join(dir, "p-01.png"))).toBe(false);
       changed = false;
       viewerVersion = undefined;
-      await expect(googleReference("viewer", { out: dir, pages: [1], client })).rejects.toThrow("Google のデッキの版を確認できない");
+      await expect(googleReference("viewer", { out: dir, pages: [1], client })).rejects.toThrow("Could not verify the Google presentation revision");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -236,7 +236,7 @@ describe("画素の差", () => {
     expect(mismatch(a, b, 1, 1).reduce((s, v) => s + v, 0) / (800 * 450)).toBeLessThan(0.005); // 品質 80 の揺れ
   });
   test("保存した画像がないフォルダは止める", () => {
-    expect(() => readReference(mkdtempSync(join(tmpdir(), "kumu-ref-")))).toThrow("Google の画像（p-NN.png か p-NN.webp）がない");
+    expect(() => readReference(mkdtempSync(join(tmpdir(), "kumu-ref-")))).toThrow("No Google images (p-NN.png or p-NN.webp) found");
   });
 });
 
@@ -452,7 +452,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
   test("重なって分離できない行は、下地の差と決めず測れないとする", async () => {
     const at = (w: number) => frame("t", 100, 100, w, 100, [["Typography adjust glyphs jumping through typographic shapes", 14]], { family: "Noto Sans JP", spacing: 30 });
     const r = await measure([at(275)], [at(200)]);
-    expect(r.unmeasured.map((u) => u.reason)).toEqual(["字と図形を分けられない"]);
+    expect(r.unmeasured.map((u) => u.reason)).toEqual(["Cannot separate text from shapes"]);
     expect(r.lines).toEqual([]);
   });
 
@@ -507,7 +507,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     const el = frame("t", 100, 100, 300, 100, [["m         ²", 14]], { family: "Noto Sans JP" });
     expect(lines(el)).toHaveLength(1);
     const r = await measure([el]);
-    expect(r.unmeasured.map((u) => u.reason)).toEqual(["手元の行と墨の分割が合わない"]);
+    expect(r.unmeasured.map((u) => u.reason)).toEqual(["Detected ink bands do not match local lines"]);
     expect([r.findings, r.lines]).toEqual([[], []]);
   });
 
@@ -623,7 +623,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
       const r = await measure([at(400)], [at(250)]);
       expect(r.unmeasured).toEqual([]);
       expect(r.kinds).toEqual(["wrap"]);
-      expect(r.findings[0]!.what).toContain("字の比は不明");
+      expect(r.findings[0]!.what).toContain("Unknown glyph scale");
     }
   });
 
@@ -633,7 +633,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     let w = 300;
     while (lines(at(w)).length < 3) w -= 5;
     const r = await measure([at(300)], [at(w)]);
-    expect(r.findings).toEqual([{ cause: "engine", kind: "wrap", frame: 1, text: r.findings[0]!.text, what: expect.stringMatching(/^Google 3 行、手元 2 行（墨の量 (0\.9\d|1\.0\d) 倍）$/) }]);
+    expect(r.findings).toEqual([{ cause: "engine", kind: "wrap", frame: 1, text: r.findings[0]!.text, what: expect.stringMatching(/^Line count: Google 3, local 2 \(ink ratio (0\.9\d|1\.0\d)×\)$/) }]);
   });
 
   test("行の数は同じで 1 語が次の行に移った写しは wrap?", async () => {
@@ -655,7 +655,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
       const r = await measure([at(12)], [at(10.8)]);
       expect(r.kinds).toEqual(["shrink?"]);
       expect(r.lines).toHaveLength(paras.length);
-      expect(Math.abs(Number(/字 ([\d.]+) 倍/.exec(r.findings[0]!.what)![1]) - 0.9)).toBeLessThanOrEqual(0.03);
+      expect(Math.abs(Number(/glyph scale ([\d.]+)×/.exec(r.findings[0]!.what)![1]) - 0.9)).toBeLessThanOrEqual(0.03);
     }
   });
 
@@ -665,7 +665,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     while (!(lines(at(w, 12)).length === 3 && lines(at(w, 10.8)).length === 2)) w -= 2;
     const r = await measure([at(w, 12)], [at(w, 10.8)]);
     expect(r.kinds).toEqual(["wrap"]);
-    expect(r.findings[0]!.what).toMatch(/^Google 2 行、手元 3 行。字は 0\.\d\d 倍の疑い/);
+    expect(r.findings[0]!.what).toMatch(/^Line count: Google 2, local 3\. Estimated glyph scale 0\.\d\d×/);
   });
 
   test("大きさの違う見出しだけが折り返した写しは wrap（字の比は不明）で、shrink? を出さない", async () => {
@@ -673,7 +673,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     let w = 300;
     while (lines(at(w)).length < 3) w -= 5;
     const r = await measure([at(300)], [at(w)]);
-    expect(r.findings.map((f) => `${f.kind} ${f.what}`)).toEqual([expect.stringMatching(/^wrap Google 3 行、手元 2 行。字の比は不明/)]);
+    expect(r.findings.map((f) => `${f.kind} ${f.what}`)).toEqual([expect.stringMatching(/^wrap Line count: Google 3, local 2\. Unknown glyph scale/)]);
   });
 
   test("12 pt の iii を 0.9 倍にした写しは shrink? で、測れないにしない。0.97 倍は分解能より小さく出さない", async () => {
@@ -734,7 +734,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
   test("Google の写しだけ字の色が違えば測れないにし、wrap を出さない", async () => {
     const r = await measure([frame("t", 100, 100, 300, 40, [[TEXT, 14]])], [frame("t", 100, 100, 300, 40, [[TEXT, 14]], { color: { red: 0.9, green: 0.2, blue: 0.1 } })]);
     expect(r.findings).toEqual([]);
-    expect(r.unmeasured.map((u) => u.reason)).toEqual([expect.stringMatching(/^墨の量が 0\.\d\d 倍/)]);
+    expect(r.unmeasured.map((u) => u.reason)).toEqual([expect.stringMatching(/^Ink ratio 0\.\d\d×/)]);
   });
 
   test("下線のある英字と日本語は、同じ画像どうしで測れて差を出さない", async () => {
@@ -747,7 +747,7 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     const stripes = Array.from({ length: 300 }, (_, i) => fill(`s${i}`, 100 + i * 1.2, 90, 0.6, 50));
     const r = await measure([...stripes, frame("t", 100, 100, 300, 40, [[TEXT, 14]])]);
     expect(r.findings).toEqual([]);
-    expect(r.unmeasured.map((u) => u.reason)).toEqual(["下地と字を分けられない"]);
+    expect(r.unmeasured.map((u) => u.reason)).toEqual(["Cannot separate text from its background"]);
   });
 
   test("文字のない枠線と文字のあるカードの枠線のずれは、許容値を超えれば文字の外の画素に出す", async () => {
@@ -772,6 +772,6 @@ describe.skipIf(!fonts.length)("行の比較（--text）", () => {
     expect(r!.text!.unmeasured).toEqual([]);
     expect(r!.text!.findings.filter((f) => f.kind !== "moved")).toEqual([]);
     expect(r!.pixels.outsideText!).toBeLessThan(r!.pixels.gslides);
-    await expect(compare({ scene: p.scene, presentation: p }, readReference(join(dir, "medium"), [19]), { fonts, resolveImage, text: true })).rejects.toThrow("large（幅 1600 px）の画像で測る");
+    await expect(compare({ scene: p.scene, presentation: p }, readReference(join(dir, "medium"), [19]), { fonts, resolveImage, text: true })).rejects.toThrow("requires large images (1600 px wide)");
   }, 60_000);
 });

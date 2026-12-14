@@ -56,10 +56,10 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
   const client = providedClient ?? new GoogleClient();
   switch (cmd) {
     case "skills":
-      if (a.pos.length > 1) throw new KumuError(`skills は位置引数を取らない（${a.pos.slice(1).join(" ")}）。エージェントは --agent、任意のフォルダは --out で渡す`);
+      if (a.pos.length > 1) throw new KumuError(`skills takes no positional arguments (received ${a.pos.slice(1).join(" ")}). Use --agent for an agent or --out for a custom directory.`);
       return out(installSkills({ agents: a.flags.get("--agent"), scope: one(a, "--scope"), out: one(a, "--out"), dryRun: a.bools.has("--dry-run") }));
     case "doctor": {
-      if (a.pos.length > 1) throw new KumuError(`doctor は位置引数を取らない（${a.pos.slice(1).join(" ")}）`);
+      if (a.pos.length > 1) throw new KumuError(`doctor takes no positional arguments (received ${a.pos.slice(1).join(" ")})`);
       const report = await runDoctor({
         online: a.bools.has("--online"),
         executeComposer: a.bools.has("--execute-composer"),
@@ -119,17 +119,17 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
     case "compare": {
       need(a, 2);
       const dir = outDir(a), saved = one(a, "--google"), pid = one(a, "--presentation");
-      if (!saved === !pid) throw new KumuError("compare には --presentation か --google のどちらか 1 つを渡す");
+      if (!saved === !pid) throw new KumuError("For compare, specify exactly one of --presentation and --google");
       const opts = saved ? slideLoadOptions(a) : targetThemeOptions(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).options;
       const l = await loadDeck(a.pos[1]!, opts);
       const p = presentationOf(l) as Presentation, scene = l.deck.scene!;
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
-      if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance はページの幅・高さに対する割合（0 以上 1 未満）: ${tol}`);
+      if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance must be a fraction of page width or height in [0, 1). Received: ${tol}`);
       return out(await compare({ scene, presentation: p }, ref, { fonts: await sceneFonts(scene, ref.images.map((r) => r.page)), resolveImage: await imageResolver(scene), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "update":
-      if (a.pos.length > 1) throw new KumuError(`update は引数を取らない（${a.pos.slice(1).join(" ")}）。版を選んで入れるときは install.sh に KUMU_VERSION を渡す`);
+      if (a.pos.length > 1) throw new KumuError(`update takes no arguments (received ${a.pos.slice(1).join(" ")}). To install a specific version, pass KUMU_VERSION to install.sh`);
       return out(await update());
     case "inspect": {
       need(a, 2);
@@ -157,7 +157,7 @@ async function cmdVariants(a: SlideArgs): Promise<void> {
     candidates = parseCandidates(raw, candArg === "-" ? "stdin" : candArg);
   }
   const evaluated = await evaluateVariants(file, target, candidates, { loadOpts: opts, fontsDir: fontsCacheDir(), today: today() });
-  if (!evaluated.variants.length) throw new KumuError(`${target.target}: 組み込みの変換で生成できるバリアント案がない。--candidates <JSON> で案を渡す`);
+  if (!evaluated.variants.length) throw new KumuError(`${target.target}: No built-in variants available. Provide alternatives with --candidates <JSON>`);
   const { html, manifest, manifestData } = writeVariantOutput(file, outDir(a), evaluated);
   return out({
     html,

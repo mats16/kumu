@@ -62,7 +62,7 @@ for (const marker of ["navy", "inline", null]) test(`保存済みテーマ ${mar
     ["compare", file, "--presentation", "pid", "--out", join(folder, "compare")]]) {
     calls.length = 0;
     await expect(cli(args, client)).rejects.toMatchObject({ name: "KumuError",
-      message: expect.stringContaining("テーマ missing-brand のファイルがない"), origin: { file, pointer: "/theme_name" } });
+      message: expect.stringContaining("theme missing-brand not found"), origin: { file, pointer: "/theme_name" } });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toStartWith(`GET ${SLIDES}/pid`);
   }
@@ -92,7 +92,7 @@ test("保存済みと同名または指定省略なら再利用でき、別名�
     expect(await cli(["plan", file], client)).toMatchObject({ theme: [], rebuild: [], kept: 1 });
   }
   write(file, deck({ theme_name: "missing-brand" }));
-  await expect(cli(["plan", file], client)).rejects.toThrow("テーマ missing-brand のファイルがない");
+  await expect(cli(["plan", file], client)).rejects.toThrow("theme missing-brand not found");
   write(join(folder, "missing-brand.json"), { apiVersion: "slides/v1", kind: "theme", ...raw });
   expect((await cli(["plan", file, "--theme-dir", folder], client)).theme).toContain("theme");
   write(file, deck({ theme_name: "navy" }));
@@ -100,11 +100,11 @@ test("保存済みと同名または指定省略なら再利用でき、別名�
 });
 
 test("--theme-dir の入口検査は CLI の値だけに行い、廃止した --theme-file は直し方を案内する", async () => {
-  await expect(main(["requests", "missing.json", "--theme-file", "acme.json"], noGoogle())).rejects.toThrow("--theme-file は文書 kumu-docs のオプション");
-  await expect(main(["requests", "missing.json", "--theme-dir", join(dir, "missing")], noGoogle())).rejects.toThrow("フォルダがない");
+  await expect(main(["requests", "missing.json", "--theme-file", "acme.json"], noGoogle())).rejects.toThrow("--theme-file is a kumu-docs option");
+  await expect(main(["requests", "missing.json", "--theme-dir", join(dir, "missing")], noGoogle())).rejects.toThrow("Missing or unreadable directory");
   const file = join(dir, "theme.json");
   write(file, {});
-  await expect(main(["requests", "missing.json", "--theme-dir", file], noGoogle())).rejects.toThrow("フォルダでなくファイル");
+  await expect(main(["requests", "missing.json", "--theme-dir", file], noGoogle())).rejects.toThrow("Expected a directory, received a file");
 });
 
 test("KUMU_THEME_DIR は区切り文字で並べ、CLI 引数と先頭のフォルダが勝つ。相対パスは cwd 基準", async () => {
@@ -122,10 +122,10 @@ test("KUMU_THEME_DIR は区切り文字で並べ、CLI 引数と先頭のフォ�
   process.env.KUMU_THEME_DIR = join(dir, "missing");
   expect(Array.isArray(await cli(["requests", file]))).toBe(true);
   write(file, deck({ theme_name: "unknown" }));
-  await expect(cli(["requests", file])).rejects.toThrow(`${join(dir, "missing", "unknown.json")}（なし）`);
+  await expect(cli(["requests", file])).rejects.toThrow(`${join(dir, "missing", "unknown.json")} (missing)`);
   process.env.KUMU_THEME_DIR = join(dir, "missing.json");
   write(file, deck());
-  await expect(cli(["requests", file])).rejects.toThrow("--theme-dir にはフォルダ");
+  await expect(cli(["requests", file])).rejects.toThrow("Pass a directory to --theme-dir");
   for (const selection of [{ theme: raw }, { theme_file: "./first/navy.json" }]) {
     write(file, deck(selection));
     expect(Array.isArray(await cli(["requests", file]))).toBe(true);

@@ -65,7 +65,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
     });
     if (!force) {
       const next = r.writeControl?.requiredRevisionId;
-      if (!next) throw new KumuError("書き込んだリビジョンを取得できないため、ここで止める");
+      if (!next) throw new KumuError("Stopped because the written revision could not be retrieved");
       expected = next;
     }
   };
@@ -85,7 +85,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
     const p = force ? o.p : await client.request("GET", `${SLIDES}/${pid}?fields=${PLAN_FIELDS}`);
     if (!force) {
       expected = p.revisionId;
-      if (!expected) throw new KumuError("Slides のリビジョンを取得できないため、書き込まずに止める");
+      if (!expected) throw new KumuError("Could not retrieve the Slides revision. No changes written");
       o.checkRevision?.(expected);
       await guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { ignoredCommentIds: o.ignoredCommentIds, client });
     }
@@ -93,7 +93,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
     ({ keep, old } = x);
     let body = x.body;
     const { moves } = x;
-    if (guarded) client.clock.lap("画面での修正の確認");
+    if (guarded) client.clock.lap("check for manual edits");
     const urls: Record<number, string> = {}; // 手元の画像の番号 → Slides API が読める URL
     used = [...new Set([...body.matchAll(/"@IMG(\d+)"/g)].map((m) => Number(m[1])))].sort((a, b) => a - b); // 作り直すページの手元の画像だけを運ぶ
     if (used.length) {
@@ -124,13 +124,13 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
     if (x.themed.length || x.numbered.length) {
       await write([...(x.themed.length ? themeReqs(theme![0], theme![1], ...deckParts(x.p)) : []), ...x.numbered]);
       if (!force) await record(); // 自分の書き込みのリビジョンを残す（このあとページを組めずに止まっても、次の build が取り違えない）
-      client.err(`テーマ ${theme![0]} のファイルの値（${[...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])].join("・")}）を、デッキのマスターに書いた`);
+      client.err(`Updated the presentation master from theme ${theme![0]} (${[...x.themed, ...(x.numbered.length ? ["page number position"] : [])].join(", ")})`);
     }
     if (carried) {
       const [got, carrier] = await carried;
       carriers.push(carrier);
       fresh.forEach((i, k) => { urls[i] = got[k]!; });
-      client.clock.lap("手元の画像を運ぶ");
+      client.clock.lap("upload local images");
     }
     const fill = () => tmpl.replace(/"@IMG(\d+)"/g, (_, i) => JSON.stringify(urls[Number(i)]!));
     send = [...JSON.parse(fill()), ...old, ...moves];
@@ -141,7 +141,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
       const bad = e instanceof ApiError ? /requests\[(\d+)\]\.(createImage|replaceImage)/.exec(e.message) : null;
       const reusedUrls = new Set(reused.map((i) => urls[i]));
       if (!(bad && Number(bad[1]) < send.length && reusedUrls.has(send[Number(bad[1])]![bad[2]!]?.url))) throw e;
-      client.err("前に組んだ画像の URL で組めなかったので、画像を運び直して送り直す");
+      client.err("Could not reuse previous image URLs. Uploading images again and retrying");
       const [got, carrier] = await uploadForImageUrls(reused.map((i) => deck.images[i]!), { make: o.make, rasterizeSvg: svgToPng, client });
       carriers.push(carrier);
       reused.forEach((i, k) => { urls[i] = got[k]!; });
@@ -149,7 +149,7 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
       reused = [];
       await write(send);
     }
-    client.clock.lap(`batchUpdate（${send.length} 件${reused.length ? `。前に組んだ画像 ${reused.length} 枚は運ばない` : ""}）`);
+    client.clock.lap(`batchUpdate (${send.length} requests${reused.length ? `, reused ${reused.length} images without uploading` : ""})`);
   } catch (e) {
     if (carried) { // 運んだ画像の仮のファイルを残さない（guard で止まったときも）
       try {
@@ -180,16 +180,16 @@ export async function build(pid: string, deck: BuildInput, o: BuildOptions): Pro
     const q = await readAtRevision(pid, client, expected, NOTES_FIELDS);
     nreqs = noteReqs(q.slides, want, x.font);
     if (nreqs.length) await write(nreqs);
-    client.clock.lap("ノート（GET と batchUpdate）");
+    client.clock.lap("speaker notes (GET and batchUpdate)");
   }
   await record(true);
-  client.clock.lap("リビジョンの記録");
+  client.clock.lap("record revision");
   await cleanup;
   updatePlaced(pid, x.p.slides ?? [], old, send, used.length > 0);
   const url = `https://docs.google.com/presentation/d/${pid}/edit`;
   const out: BuildResult = { presentationId: pid, url, slides: deck.slides.length, rebuilt: x.rebuilt,
     frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])), removed: old.length, requests: send.length + nreqs.length,
     notes_rewritten: renoted, warnings: deck.warnings.length };
-  client.clock.show("Google Slides への書き込み");
+  client.clock.show("Google Slides write");
   return out;
 }

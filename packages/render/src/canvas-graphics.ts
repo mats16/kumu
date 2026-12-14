@@ -32,7 +32,7 @@ export function drawGraphic(n: CanvasGraphic, opts: CanvasSvgOptions): string {
     ? opts.resolveIcon?.(n.name, n.color.hex) || opts.resolveImage?.(iconify(n.name, n.color.hex))
     : opts.resolveImage?.(n.ref);
   if (!url) {
-    opts.warnings?.push(n.kind === "icon" ? `アイコンを描けない: ${n.name}` : `画像を描けない: ${n.ref}`);
+    opts.warnings?.push(n.kind === "icon" ? `Could not draw icon: ${n.name}` : `Could not draw image: ${n.ref}`);
     return `<rect ${rect} fill="#eeeeee" stroke="#cccccc"/>`;
   }
   const fit = n.kind === "image" && n.fit === "cover" ? "slice" : "meet";

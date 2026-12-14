@@ -12,16 +12,16 @@ export function imageSrc(sp: ElementLayout, e: { src: string }, loc: string): st
   sp.env.onReference?.("image", sp.base, s);
   if (s.startsWith("asset:")) return sp.env.asset(s.slice(6), sp.assetPaths);
   if (/^https?:\/\//.test(s)) return /\.svg($|[?#])/i.test(s) ? sp.env.png(s) : s;
-  if (sp.base === null) throw new KumuError(`${loc}（image）: 手元の画像 ${s} を読むテーマのファイルがない（デッキの目印からテーマを読んだ）。テーマのファイル（deck.json の theme_file にパスを書くか --theme-dir のフォルダから選ぶ）と画像を置いて組み直す`);
+  if (sp.base === null) throw new KumuError(`${loc} (image): cannot resolve local image ${s} relative to a theme loaded from deck metadata. Supply the theme file via theme_file in deck.json or --theme-dir and rebuild with the image present.`);
   const path = sp.env.fs.resolve(sp.base, s); // 手元の画像は、JSON のファイルのあるフォルダから
-  if (!sp.env.fs.exists(path)) throw new KumuError(`${loc}（image）: 画像がない: ${path}`, getOrigin(e) ?? sp.activeOrigin);
+  if (!sp.env.fs.exists(path)) throw new KumuError(`${loc} (image): image not found: ${path}`, getOrigin(e) ?? sp.activeOrigin);
   return path;
 }
 
 export function measureImage(sp: ElementLayout, e: ElementOf<"image">, w: number, loc: string): number {
   const src = imageSrc(sp, e, loc);
   const r = src.startsWith("http") ? null : imageRatio(src, sp.env.fs);
-  if (!r) throw new KumuError(`${loc}（image）: 画像の縦横の比が分からないので h を書く（URL の画像と、読めない形式の手元の画像）`);
+  if (!r) throw new KumuError(`${loc} (image): specify h because the aspect ratio is unknown for a URL or an unreadable local image format`);
   return w / r;
 }
 

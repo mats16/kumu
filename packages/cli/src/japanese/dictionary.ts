@@ -18,16 +18,16 @@ export async function downloadDictionary() {
     const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = new Uint8Array(await response.arrayBuffer());
-    if (!valid(data)) throw new Error("SHA-256 が一致しない");
+    if (!valid(data)) throw new Error("SHA-256 mismatch");
     writeFileAtomic(file, data);
     return { file, sha256, downloaded: true };
   } catch (e) {
-    throw new KumuError(`辞書を取得できない（${(e as Error).message}）。${url} への接続と ${file} の書き込み権限を確認してください`);
+    throw new KumuError(`Cannot download dictionary (${(e as Error).message}). Check connectivity to ${url} and write permissions for ${file}`);
   }
 }
 
 export function readDictionary(file: string) {
   const bytes = readFileSync(file);
-  if (!valid(bytes)) throw new KumuError(`${file} の SHA-256 が一致しない。kumu dict download で辞書を取り直してください`);
+  if (!valid(bytes)) throw new KumuError(`SHA-256 mismatch for ${file}. Download the dictionary again with kumu dict download`);
   return unzipSync(bytes);
 }

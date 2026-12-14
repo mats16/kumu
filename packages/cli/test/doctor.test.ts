@@ -196,7 +196,7 @@ test.each(["user", "project"] as const)("%s の保護対象を保管してから
         expect(states.find((s) => s.scope === scope)!.protected).toEqual([]);
       } else {
         expect(check.fix).toContain(skill);
-        expect(check.fix).toContain("別の場所へ移して保管");
+        expect(check.fix).toContain("to a backup location");
         expect(states.find((s) => s.scope === scope)!.protected).toContain("kumu-slides");
         expect(() => installSkills({ home, cwd, agents: ["claude"], scope, version: "0.4.2" })).toThrow();
         const saved = join(dir, "saved");
@@ -234,7 +234,7 @@ test("古いスキル・未配置スキル・壊れた書体・壊れた ADC・�
     expect(byId.fonts!.message).toContain("Broken-400.ttf");
     expect(byId.fonts!.message).toContain("NotoSansJP-400.ttf");
     expect(byId.google!.status).toBe("error");
-    expect(byId.google!.message).toContain("JSON が壊れている");
+    expect(byId.google!.message).toContain("Invalid Google credentials JSON");
     expect(byId.mermaid!.status).toBe("warn");
     expect(byId.poppler!.status).toBe("warn");
     expect(byId.browser!.status).toBe("warn");
@@ -368,7 +368,7 @@ test("--online は GitHub Releases の最新版と Google ADC トークン更新
     expect(r1.checks.find((c) => c.id === "runtime")!.status).toBe("warn");
     expect(r1.checks.find((c) => c.id === "runtime")!.message).toContain("0.5.0");
     expect(r1.checks.find((c) => c.id === "google")!.status).toBe("ok");
-    expect(r1.checks.find((c) => c.id === "google")!.message).toContain("トークン更新確認済み");
+    expect(r1.checks.find((c) => c.id === "google")!.message).toContain("token refresh verified");
 
     // トークン更新が 400 で失敗 → google が error
     const failFetch = (async (url: string) => {
@@ -488,11 +488,11 @@ test.each(["絶対パス", "シンボリックリンク"])("doctor は同じテ�
     const themes = report.checks.find((c) => c.id === "themes")!;
     expect(themes.status).toBe("ok");
     expect(themes.detail!.slideCount).toBe(1);
-    expect(themes.message).toContain("探索フォルダ 1 件・1 テーマ");
+    expect(themes.message).toContain("slide directories: 1, slide themes: 1");
     expect(report.checks.find((c) => c.id === "config")!.detail!.settings).toMatchObject({
       "--theme-dir": { value: [flagDir, envDir, themeDir], source: ["flag", "env", "default"] },
     });
-    expect(doctorLines(report)).toContain("探索フォルダ 1 件・1 テーマ");
+    expect(doctorLines(report)).toContain("slide directories: 1, slide themes: 1");
     writeFileSync(theme, "{");
     const broken = await runDoctor(options);
     expect(broken.checks.find((c) => c.id === "themes")!.detail!.errors).toHaveLength(1);

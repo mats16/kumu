@@ -151,7 +151,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     try {
       const a = await snap(pid);
       edit("cards.json", (p) => { p.lead = "コメントがあるので、組まれない"; });
-      await expect(apply()).rejects.toThrow("未解決のコメントが 1 件ある");
+      await expect(apply()).rejects.toThrow("unresolved comments: 1");
       expect(await snap(pid)).toEqual(a);
     } finally {
       await liveClient.request("DELETE", `${DRIVE}/files/${pid}/comments/${c}`);
@@ -161,8 +161,8 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   test("組んだあとに画面で直されていたら止まり、--force で組み直す", async () => {
     const first = (await snap(pid)).slides[0].id;
     await liveClient.request("POST", `${SLIDES}/${pid}:batchUpdate`, shapeReq(first));
-    await expect(apply()).rejects.toThrow("前に組んだあとに画面で直されている");
-    expect((await cli("plan", deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
+    await expect(apply()).rejects.toThrow("manual edits since the last build");
+    expect((await cli("plan", deck, "--theme-dir", dirname(theme))).screen).toEqual(["manual edits since the last build"]);
     expect((await apply("--force")).rebuilt).toHaveLength(21);
     const b = await snap(pid);
     expect(b.slides.flatMap((s: any) => s.els).some((e: string) => e.startsWith("live_"))).toBe(false);
@@ -194,7 +194,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const b = await snap(pid);
     expect(b.slides[4].notes).toBe(a.slides[4].notes);
     expect(b.slides.map((s: any) => s.id)).toEqual(a.slides.map((s: any) => s.id));
-    expect((await cli("plan", deck, "--theme-dir", dirname(theme))).screen).toEqual(["前に組んだあとに画面で直されている"]);
+    expect((await cli("plan", deck, "--theme-dir", dirname(theme))).screen).toEqual(["manual edits since the last build"]);
     expect((await apply("--force")).rebuilt).toHaveLength(21);
   }, LONG);
 

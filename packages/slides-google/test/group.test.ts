@@ -115,7 +115,7 @@ describe("Deck", () => {
 
   test("inner のある箱の alt は従来どおり拒否し、図形を残さない", () => {
     const d = new SceneBuilder("t"), sid = d.slide(), n = d.mark(sid);
-    expect(() => d.box(sid, { x: 1, y: 1, w: 3, h: 1, kind: "RECTANGLE", inner: 0.2, alt: "箱" })).toThrow("alt・title");
+    expect(() => d.box(sid, { x: 1, y: 1, w: 3, h: 1, kind: "RECTANGLE", inner: 0.2, alt: "箱" })).toThrow("alt and title");
     expect(d.mark(sid)).toBe(n);
   });
 
@@ -127,7 +127,7 @@ describe("Deck", () => {
       const tableMark = d.mark(sid);
       d.table(sid, { x: 1, y: 2, widths: [3], rows: [["表"]] });
       table = d.groupSince(sid, tableMark)!;
-      expect(() => d.groupSince(sid, m)).toThrow("表はグループにまとめられない");
+      expect(() => d.groupSince(sid, m)).toThrow("Tables cannot be grouped");
       const retry = d.mark(sid);
       d.box(sid, { x: 1, y: 3, w: 3, h: 1, fill: "F0F0F0" });
       expect(d.groupSince(sid, retry)).toBeTruthy();

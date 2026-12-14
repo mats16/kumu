@@ -128,7 +128,7 @@ describe("selftest", () => {
     expect(selectMasterAndLayout(p).map((x) => (x as Dict).objectId)).toEqual(["b", "b2"]);
     const e = await thrown(() => selectMasterAndLayout({ ...p, masters: [{ objectId: "b", masterProperties: { displayName: "B" } }], layouts: [lay("b3", "b", { shape: { placeholder: { type: "TITLE" } } })] }));
     expect(e).toBeInstanceOf(KumuError);
-    expect(e.message).toContain("ページ番号の枠だけのレイアウトがない");
+    expect(e.message).toContain("lacks a layout with only a page number placeholder");
   });
 
   test("ページ番号の文字の大きさ", () => {
@@ -150,7 +150,7 @@ describe("selftest", () => {
   });
 
   test("知らないテーマは止める", async () => {
-    expect((await thrown(() => theme("nope"))).message).toContain("テーマ nope のファイルがない（組み込み: blue, navy, white。");
+    expect((await thrown(() => theme("nope"))).message).toContain("theme nope not found. Built-ins: blue, navy, white.");
   });
 });
 
@@ -347,10 +347,10 @@ describe("createDeck", () => {
     const fetch = g.fetch, errors: string[] = [];
     g.fetch = async (url, init) => init.method === "PATCH" ? new Response('{"error":{"message":"trash denied"}}', { status: 403 }) : fetch(url, init);
     const e = await thrown(() => run(g, (line) => { errors.push(line); }));
-    expect(e.message).toContain("ページ番号の枠ができない");
+    expect(e.message).toContain("has no page number placeholder");
     expect(errors.join()).toContain("newpid");
     expect(errors.join()).toContain("trash denied");
-    expect(errors.join()).toContain("Drive で確認して片付ける");
+    expect(errors.join()).toContain("Remove it manually in Drive");
   });
 
   test("ページ番号の枠は footer.pageNumber に置く", async () => {
@@ -369,7 +369,7 @@ describe("createDeck", () => {
     const g = new FakeGoogle();
     g.slideNumbers = false;
     const e = await thrown(() => run(g));
-    expect(e.message).toContain("ページ番号の枠ができない");
+    expect(e.message).toContain("has no page number placeholder");
     expect(g.calls.filter(([m]) => m === "PATCH").map((c) => [c[1], c[2]])).toEqual([[`${DRIVE}/files/newpid?supportsAllDrives=true`, { trashed: true }]]);
   });
 });

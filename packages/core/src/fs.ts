@@ -193,7 +193,7 @@ export function inputFile<T>(file: string, read: () => T): T {
     return read();
   } catch (e) {
     if (e instanceof FileInputError) throw e;
-    throw new FileInputError(e instanceof KumuError ? e.message : `${file}: 読めない（${e instanceof Error ? e.message : String(e)}）`, file);
+    throw new FileInputError(e instanceof KumuError ? e.message : `${file}: Could not read file (${e instanceof Error ? e.message : String(e)})`, file);
   }
 }
 

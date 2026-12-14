@@ -71,27 +71,27 @@ describe("版面とフッター", () => {
 
   test("止める: 版面の名前・extends・かたまり・領域・パターンの pageLayout", () => {
     const bad = (o: Dict) => () => readTheme(themeFile(o), nodeFs());
-    expect(bad({ pageLayouts: { Photo: { extends: "page" } } })).toThrow("版面の名前「Photo」は英小文字・数字・- だけにする");
-    expect(bad({ pageLayouts: { photo: {} } })).toThrow("photo: extends がない");
-    expect(bad({ pageLayouts: { photo: { extends: "image-left" } } })).toThrow("photo.extends: \"image-left\" は元にできない（page・cover・divider のどれか）");
-    expect(bad({ pageLayouts: { page: { extends: "cover" } } })).toThrow("組み込みの版面 page は page 系。extends は書かない");
-    expect(bad({ pageLayouts: { page: { title: { x: 12, w: 5 } } } })).toThrow("page.title: ページ（13.333 × 7.5 in）の外にはみ出す");
-    expect(bad({ pageLayouts: { page: { body: { h: 0 } } } })).toThrow("page.body.h: 0 は書けない（0 より大きい数");
-    expect(bad({ pageLayouts: { page: { title: { z: 1 } } } })).toThrow("page.title: 知らないキー z");
-    expect(bad({ pageLayouts: { photo: { extends: "page", areas: { title: { x: 0, y: 0, w: 1, h: 1 } } } } })).toThrow("かたまりの名前（title・body・citation・company・speaker）と同じ名前は付けられない");
-    expect(bad({ pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 1 } } } } })).toThrow("photo.areas.a: h がない");
-    expect(bad({ pageLayouts: { page: { company: { x: 1, y: 1 } } } })).toThrow("page.company: page の版面には書けない");
-    expect(bad({ pageLayouts: { cover: { body: { y: 1 } } } })).toThrow("cover.body: cover の版面には書けない");
-    expect(bad({ cover: [{ pageLayout: "nothing" }] })).toThrow("cover[0].pageLayout: 版面「nothing」がない（cover 系の版面: cover）");
-    expect(bad({ cover: [{ pageLayout: "image-left" }] })).toThrow("cover[0].pageLayout: 版面「image-left」は page 系");
-    expect(bad({ footer: { number: {} } })).toThrow("footer: 知らないキー number");
+    expect(bad({ pageLayouts: { Photo: { extends: "page" } } })).toThrow("invalid layout name \"Photo\". Use lowercase letters, digits and hyphens.");
+    expect(bad({ pageLayouts: { photo: {} } })).toThrow("photo: missing extends");
+    expect(bad({ pageLayouts: { photo: { extends: "image-left" } } })).toThrow("photo.extends: invalid base \"image-left\". Choose one of page, cover, divider.");
+    expect(bad({ pageLayouts: { page: { extends: "cover" } } })).toThrow("built-in layout page already belongs to page. Omit extends.");
+    expect(bad({ pageLayouts: { page: { title: { x: 12, w: 5 } } } })).toThrow("page.title: extends beyond the page (13.333 × 7.5 in)");
+    expect(bad({ pageLayouts: { page: { body: { h: 0 } } } })).toThrow("page.body.h: invalid value 0. Expected a positive number");
+    expect(bad({ pageLayouts: { page: { title: { z: 1 } } } })).toThrow("page.title: unknown key z");
+    expect(bad({ pageLayouts: { photo: { extends: "page", areas: { title: { x: 0, y: 0, w: 1, h: 1 } } } } })).toThrow("area names cannot match block names (title, body, citation, company, speaker)");
+    expect(bad({ pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 1 } } } } })).toThrow("photo.areas.a: missing h");
+    expect(bad({ pageLayouts: { page: { company: { x: 1, y: 1 } } } })).toThrow("page.company: invalid block for a page layout");
+    expect(bad({ pageLayouts: { cover: { body: { y: 1 } } } })).toThrow("cover.body: invalid block for a cover layout");
+    expect(bad({ cover: [{ pageLayout: "nothing" }] })).toThrow("cover[0].pageLayout: unknown layout \"nothing\". Available cover layouts: cover");
+    expect(bad({ cover: [{ pageLayout: "image-left" }] })).toThrow("cover[0].pageLayout: layout \"image-left\" belongs to page");
+    expect(bad({ footer: { number: {} } })).toThrow("footer: unknown key number");
   });
 
   test("止める: ページの pageLayout と areas。選べる名前を並べる", async () => {
-    expect(load([{ ...PAGE, pageLayout: "nothing" }])).rejects.toThrow("spec[0].pageLayout: 版面「nothing」がない（本文のページの版面: page・image-left・image-right）");
-    expect(load([{ ...PAGE, pageLayout: "cover" }])).rejects.toThrow("版面「cover」は cover 系で、本文のページには使えない");
-    expect(load([{ ...PAGE, areas: { image: [] } }])).rejects.toThrow("spec[0].areas.image: 版面（page）に領域 image がない（この版面に領域はない。");
-    expect(load([{ ...PAGE, pageLayout: "image-left", areas: { photo: [] } }])).rejects.toThrow("版面（image-left）に領域 photo がない（ある領域: image）");
+    expect(load([{ ...PAGE, pageLayout: "nothing" }])).rejects.toThrow("spec[0].pageLayout: Unknown layout \"nothing\". Available body page layouts: page, image-left, image-right");
+    expect(load([{ ...PAGE, pageLayout: "cover" }])).rejects.toThrow("Layout \"cover\" belongs to cover and cannot be used for a body page");
+    expect(load([{ ...PAGE, areas: { image: [] } }])).rejects.toThrow("spec[0].areas.image: layout page has no area named image (this layout has no areas.");
+    expect(load([{ ...PAGE, pageLayout: "image-left", areas: { photo: [] } }])).rejects.toThrow("layout image-left has no area named photo (available areas: image)");
   });
 
   test("部分上書きは継承後の座標と幅・高さでページの境界を確かめる", () => {
@@ -103,7 +103,7 @@ describe("版面とフッター", () => {
       [{ pageLayouts: { cover: { company: { w: 13 } } } }, "cover.company"],
       [{ footer: { copyright: { w: 13 } } }, "footer.copyright"],
       [{ footer: { pageNumber: { x: 12.5 } } }, "footer.pageNumber"],
-    ] as [Dict, string][]) expect(() => readTheme(themeFile(o), nodeFs())).toThrow(`${at}: ページ（13.333 × 7.5 in）の外にはみ出す`);
+    ] as [Dict, string][]) expect(() => readTheme(themeFile(o), nodeFs())).toThrow(`${at}: extends beyond the page (13.333 × 7.5 in)`);
     expect(() => readTheme(themeFile({ pageLayouts: { page: { title: { x: 1.5, w: 11.833 }, body: { y: 1.5, h: 6 } } },
       footer: { copyright: { x: 0.233, w: 13, y: 7.22 }, pageNumber: { y: 7.12 } } }), nodeFs())).not.toThrow();
   });
@@ -155,8 +155,8 @@ describe("版面とフッター", () => {
 
   test("警告: フッターの copyright と pageNumber の重なり、版面の本文・領域がフッターの行に重なる", async () => {
     const l = await load([PAGE], { footer: { copyright: { w: 11.5 } }, pageLayouts: { tall: { extends: "page", body: { h: 5.6 }, areas: { a: { x: 0, y: 6, w: 2, h: 1.4 } } } } });
-    expect(l.deck.warnings).toEqual(["[p0] テーマの footer の copyright と pageNumber が重なる", "[p0] テーマの版面 tall の body が、フッターの行（7.08 in から 0.28 in）に重なる",
-      "[p0] テーマの版面 tall の areas.a が、フッターの行（7.08 in から 0.28 in）に重なる"]);
+    expect(l.deck.warnings).toEqual(["[p0] The theme footer copyright and pageNumber overlap", "[p0] Theme layout tall block body overlaps the footer (top 7.08 in, height 0.28 in)",
+      "[p0] Theme layout tall block areas.a overlaps the footer (top 7.08 in, height 0.28 in)"]);
   });
 
   test("目印に書いて読み戻すと、書いたとおりの値（組み込みと同じ値を明示したものも残る）。読み戻したテーマで組んでも同じ要求", async () => {
@@ -213,8 +213,8 @@ describe("版面とフッター", () => {
     const light = await load([{ ...COVER, variant: 2 }], theme);
     const ds = await lint(presentationOf(light), { pageLayouts: light.deck.pageLayouts, layoutDefs: light.deck.layoutDefs });
     expect(ds.filter((d) => d.rule === "structure/no-cover")).toEqual([]); // 明るい地の表紙も表紙と見る
-    await expect(load([{ ...COVER, variant: 3 }], theme)).rejects.toThrow("表紙のパターン 3 がない（テーマの cover にあるのは 1（地: dark）, 2（地: light））");
-    await expect(load([{ ...COVER, variant: 2 }])).rejects.toThrow("表紙のパターン 2 がない（テーマの cover にあるのは 1）");
+    await expect(load([{ ...COVER, variant: 3 }], theme)).rejects.toThrow("Unknown cover variant 3. Available variants in theme field cover: 1 (background: dark), 2 (background: light)");
+    await expect(load([{ ...COVER, variant: 2 }])).rejects.toThrow("Unknown cover variant 2. Available variants in theme field cover: 1");
   });
 
   test("表紙と扉の x だけを動かすと、元の右端までの幅を使う。文字の幅が残らなければ止める", async () => {
@@ -227,8 +227,8 @@ describe("版面とフッター", () => {
         const l = await load([page], theme), [x, , w] = at(l.requests, page.title);
         close([x, w, x + w], [6.9, 5.93, 12.83]);
         const bad = { ...pat, pageLayouts: { [layout]: { ...(pattern ? { extends: family } : {}), title: { x: 12.8 } } } };
-        expect(load([page], bad)).rejects.toThrow("title.x から右端まで文字の幅がない");
-        expect(load([page], { pageLayouts: { [family]: { title: { x: 12, w: 1.333 } } } })).rejects.toThrow("文字の枠がページの右端を越える");
+        expect(load([page], bad)).rejects.toThrow("no room for text between title.x and the right edge");
+        expect(load([page], { pageLayouts: { [family]: { title: { x: 12, w: 1.333 } } } })).rejects.toThrow("the text box exceeds the right edge of the page");
       }
     }
   });
@@ -244,7 +244,7 @@ describe("版面とフッター", () => {
       }
     }
     for (const field of ["company", "speaker"]) {
-      expect(load([{ ...COVER, speaker: { name: "山田", company: "Example" } }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, [field]: { x: 12, w: 1.333 } } } })).rejects.toThrow("文字の枠がページの右端を越える");
+      expect(load([{ ...COVER, speaker: { name: "山田", company: "Example" } }], { ...pattern, pageLayouts: { cover: { title: { x: 0.1 }, [field]: { x: 12, w: 1.333 } } } })).rejects.toThrow("the text box exceeds the right edge of the page");
     }
   });
 
@@ -357,18 +357,18 @@ describe("本文のページの名前つきの版面と areas", () => {
     const box = { type: "box", h: 5.1, backgroundColor: "PANEL" }, page = { type: "page", title: "本文の下端", body: [box] };
     expect((await load([page], theme)).deck.warnings).toEqual([]);
     const sourced = await load([{ ...page, citation: "出典: 例" }], theme);
-    expect(sourced.deck.warnings.some((w) => w.includes("本文が出典の行に重なる見込み"))).toBe(true);
+    expect(sourced.deck.warnings.some((w) => w.includes("Body may overlap the citation line"))).toBe(true);
     const short = await load([page], { pageLayouts: { page: { body: { h: 4 } } } });
-    expect(short.deck.warnings.some((w) => w.includes("本文が版面の本文の下端に重なる見込み"))).toBe(true);
+    expect(short.deck.warnings.some((w) => w.includes("Body may overlap the bottom of the layout body"))).toBe(true);
     for (const citation of [undefined, "出典: 例"]) {
       const l = await load([{ ...page, ...(citation ? { citation } : {}), body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }] }], theme);
       close([l.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [citation ? 3.61 : 3.81]);
     }
     const band = await load([{ ...page, takeaway: "結論" }], theme);
-    expect(band.deck.warnings.some((w) => w.includes("本文が結論バンドに重なる見込み"))).toBe(true);
+    expect(band.deck.warnings.some((w) => w.includes("Body may overlap the takeaway band"))).toBe(true);
     const earlySource = { pageLayouts: { page: { citation: { y: 5.5 } } } };
     const both = await load([{ ...page, body: [{ ...box, h: 4 }], citation: "出典: 例", takeaway: "結論" }], earlySource);
-    expect(both.deck.warnings.some((w) => w.includes("本文が出典の行に重なる見込み"))).toBe(true);
+    expect(both.deck.warnings.some((w) => w.includes("Body may overlap the citation line"))).toBe(true);
     const centered = await load([{ ...page, body: [{ type: "row", valign: "middle", items: [{ ...box, h: 1 }] }], citation: "出典: 例", takeaway: "結論" }], earlySource);
     close([centered.deck.resolved[0]!.els.find((e) => e.call === "box")!.y], [3.02]);
   });
@@ -377,7 +377,7 @@ describe("本文のページの名前つきの版面と areas", () => {
     const l = await load([{ type: "blank", pageLayout: "two", areas: { a: [{ type: "text", text: "左" }], b: [{ type: "card", title: "右", text: "長い\n本文\nの\nカード", h: 3 }] } }],
       { pageLayouts: { two: { extends: "page", areas: { a: { x: 0.6, y: 1, w: 5, h: 2 }, b: { x: 7, y: 1, w: 5, h: 2 } } } } });
     close(at(l.requests, "左"), [0.5, 0.9, 5.2]);
-    expect(l.deck.warnings).toEqual(["[p1] 領域 b の中身が、領域の下端を越える見込み（spec[0].areas.b の下端 4.00 in > 3.00 in）。中身を減らすか、版面の領域を広げる"]);
+    expect(l.deck.warnings).toEqual(["[p1] Content may exceed area b (spec[0].areas.b bottom 4.00 in > 3.00 in). Reduce content or enlarge the layout area."]);
   });
 
   test("lint: 移動した見出しを大きな本文と区別し、Google のページにも対応する版面を使う", async () => {
@@ -389,7 +389,7 @@ describe("本文のページの名前つきの版面と areas", () => {
       const google = structuredClone(p), hash = "0123456789abcdef";
       google.slides[0].objectId = `remoteh${hash}`;
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
-        expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("見出し"))).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("Title"))).toHaveLength(1);
         expect(ds.filter((d) => d.rule === "structure/head-period")).toEqual([]);
       }
     }
@@ -399,14 +399,14 @@ describe("本文のページの名前つきの版面と areas", () => {
     for (const pageLayout of ["image-left", "image-right", "narrow"]) {
       const l = await load([{ type: "page", pageLayout, title: "これは狭い本文のページに載せる少し長めのタイトル", body: [{ type: "text", text: "本文です。", fontSize: 34 }] }],
         { pageLayouts: { narrow: { extends: "page", title: { y: 1.2, w: 5.7 } } } });
-      expect(l.deck.warnings.some((w) => w.includes("見出しを 18pt に縮めた"))).toBe(true);
+      expect(l.deck.warnings.some((w) => w.includes("Reduced heading to 18 pt"))).toBe(true);
       const p = presentationOf(l), sid = p.slides[0].objectId, hash = "0123456789abcdef";
       const google = structuredClone(p);
       google.slides[0].objectId = `remoteh${hash}`;
       const opts = { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs };
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
         expect(ds.filter((d) => d.rule === "structure/head-period")).toEqual([]);
-        expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("見出し"))).toHaveLength(1);
+        expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("Title"))).toHaveLength(1);
       }
     }
   });
@@ -421,7 +421,7 @@ describe("本文のページの名前つきの版面と areas", () => {
       const opts = { pageLayouts: l.deck.pageLayouts, layoutDefs: l.deck.layoutDefs };
       for (const ds of [await lint(p, opts), await lint(google, { ...opts, local: { deck: p, hashes: { [sid]: hash } } })]) {
         expect(ds.filter((d) => d.rule === "structure/head-period")).toHaveLength(1);
-        expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("見出し"))).toEqual([]);
+        expect(ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("Title"))).toEqual([]);
       }
     }
   });
@@ -431,7 +431,7 @@ describe("本文のページの名前つきの版面と areas", () => {
     const page = { type: "page", title: "見出し", lead, body: [{ type: "text", text: "本文" }] };
     const now = themeFile({ pageLayouts: { page: { title: { y: 1.0 } } } }, "tpl");
     const m = await loadDeck([page], { copyright: "©", themeName: "tpl", themeDirs: [dirname(now)], run: "r0" });
-    const two = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("リード")).length;
+    const two = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "layout/two-lines" && d.message.startsWith("Lead")).length;
     expect(two(await lint(presentationOf(m), { pageLayouts: m.deck.pageLayouts, layoutDefs: m.deck.layoutDefs }))).toBe(1);
     expect(two(await lint(presentationOf(m), {}))).toBe(1); // 目印に版面があれば、目印の値
   });
@@ -548,7 +548,7 @@ describe("画像の fit とページの背景", () => {
     expect(await run(1, white(11))).toEqual([]); // 不透明度 1 は単色の地と同じ
     expect(await run(0.55, white(34, true))).toEqual([]); // 828E92 に対して 3.37（3 以上でよい）
     const thin = await run(0.55, white(11));
-    expect(thin.map((d) => [d.rule, /\w{6} \/ \w{6} {2}[\d.]+（基準 [\d.]+）/u.exec(d.message)?.[0]])).toEqual([["layout/contrast", "FFFFFF / 828E92  3.37（基準 4.5）"]]);
+    expect(thin.map((d) => [d.rule, /\w{6} \/ \w{6}, ratio [\d.]+ \(minimum [\d.]+\)/u.exec(d.message)?.[0]])).toEqual([["layout/contrast", "FFFFFF / 828E92, ratio 3.37 (minimum 4.5)"]]);
   });
 });
 
@@ -595,14 +595,14 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     const t = readTheme(themeFile(theme, "acme"), nodeFs());
     const pages = themePages("acme", t);
     expect(themeFrom(pages).pageLayouts.cover.areas.logo.content).toEqual([{ type: "image", src: "logo.png" }]);
-    await expect(loadDeck([COVER], { copyright: "©", run: "r0", themeName: "acme", themeFromDeck: pages })).rejects.toThrow("テーマのファイル（deck.json の theme_file にパスを書くか --theme-dir のフォルダから選ぶ）と画像を置いて組み直す");
+    await expect(loadDeck([COVER], { copyright: "©", run: "r0", themeName: "acme", themeFromDeck: pages })).rejects.toThrow("Supply the theme file via theme_file in deck.json or --theme-dir and rebuild with the image present.");
     const url = themePages("acme", readTheme(themeFile(logoTheme([{ type: "image", src: "https://example.com/logo.png" }]), "acme"), nodeFs()));
     const l = await loadDeck([COVER], { copyright: "©", run: "r0", themeName: "acme", themeFromDeck: url });
     expect(kinds(l.requests, "createImage").map((v) => v.url)).toEqual(["https://example.com/logo.png"]);
   });
 
   test("止める: content が並びでない・知らない部品", async () => {
-    expect(() => layoutDefs({ pageLayouts: { cover: { areas: { logo: { x: 0, y: 0, w: 1, h: 1, content: {} } } } } })).toThrow("areas.logo.content: 部品の並び");
+    expect(() => layoutDefs({ pageLayouts: { cover: { areas: { logo: { x: 0, y: 0, w: 1, h: 1, content: {} } } } } })).toThrow("areas.logo.content: expected an array of elements");
     await expect(load([COVER], logoTheme([{ type: "nope" }]))).rejects.toThrow("pageLayouts.cover.areas.logo.content[0]");
   });
 
@@ -616,7 +616,7 @@ describe("テーマの領域の既定の中身（areas の content）", () => {
     const bad = await compileDeck([COVER], { ...o, files: { "/w/acme.json": theme } });
     expect(bad.scene).toBeNull();
     expect(bad.diagnostics[0]).toMatchObject({ rule: "build/spec-error", file: "/w/acme.json" });
-    expect(bad.diagnostics[0]!.message).toContain("画像がない: /w/logo.png");
+    expect(bad.diagnostics[0]!.message).toContain("image not found: /w/logo.png");
   });
 });
 

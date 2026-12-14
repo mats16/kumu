@@ -11,13 +11,13 @@ export function sfnt(data: Uint8Array | ArrayBuffer): Sfnt {
   const view = new DataView(u.buffer, u.byteOffset, u.byteLength);
   const tag = (o: number) => String.fromCharCode(u[o]!, u[o + 1]!, u[o + 2]!, u[o + 3]!);
   const magic = view.byteLength >= 12 ? view.getUint32(0) : 0;
-  if (magic !== 0x00010000 && tag(0) !== "OTTO" && tag(0) !== "true") throw new KumuError("TrueType・OpenType の書体のファイルでない（WOFF・WOFF2 はほどいてから渡す）");
+  if (magic !== 0x00010000 && tag(0) !== "OTTO" && tag(0) !== "true") throw new KumuError("Expected a TrueType or OpenType font file. Decompress WOFF or WOFF2 first.");
   const tables = new Map<string, { offset: number; length: number }>();
   for (let i = 0, n = view.getUint16(4); i < n; i++) {
     const o = 12 + i * 16;
     tables.set(tag(o), { offset: view.getUint32(o + 8), length: view.getUint32(o + 12) });
   }
-  for (const t of ["head", "hhea", "hmtx", "cmap", "maxp"]) if (!tables.has(t)) throw new KumuError(`書体のファイルに ${t} の表がない`);
+  for (const t of ["head", "hhea", "hmtx", "cmap", "maxp"]) if (!tables.has(t)) throw new KumuError(`Missing ${t} table in font file`);
   return { view, tables };
 }
 
@@ -31,7 +31,7 @@ export function cmap({ view: v, tables }: Sfnt): Map<number, number> {
   }
   const uni = (s: (typeof subs)[number]) => s.pid === 0 || (s.pid === 3 && (s.eid === 1 || s.eid === 10));
   const sub = subs.find((s) => uni(s) && s.fmt === 12) ?? subs.find((s) => uni(s) && s.fmt === 4);
-  if (!sub) throw new KumuError("書体のファイルに Unicode の cmap（format 4・12）がない");
+  if (!sub) throw new KumuError("Font file has no Unicode cmap in format 4 or 12");
   const o = sub.off;
   if (sub.fmt === 12) {
     for (let i = 0, n = v.getUint32(o + 12); i < n; i++) {

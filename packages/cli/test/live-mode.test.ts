@@ -32,6 +32,22 @@ function writeDeck(dir: string) {
   return { deck, p1, theme };
 }
 
+test.each(["ja", "en"])("Live の言語が %s でも CLI の案内と受信エラーは英語で原稿の名前はそのまま", async (language) => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-language-"));
+  try {
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ ui: { language } }));
+    const file = join(dir, "原稿.json");
+    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "確認" }));
+    const server = await startLive(["live", file, "--no-open", "--feedback"], { home: dir });
+    try {
+      const [started] = await server.waitLines(1);
+      expect(server.stderr).toContain(`${started.url} (watching ${file})`);
+      expect(started.next).toStartWith("Keep kumu live running.");
+      await expect(pollLiveFeedback(started.url, dir, "abcdef123456")).rejects.toThrow("Instruction not found");
+    } finally { await server.stop(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo とセキュリティガードが動作する", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-live-api-"));
   try {
@@ -47,7 +63,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       const [started] = await srv.waitLines(1);
       expect(started.url).toBe(srv.origin + "/slides");
       expect(started.next).toContain(`kumu live-poll ${srv.url} --out ${liveInbox(srv.url)}`);
-      expect(started.next).toContain("バックグラウンド");
+      expect(started.next).toContain("background");
 
       // 1. 画面の殻と、組んだデッキ（session）。書体は埋め込まず Google Fonts から読む（保存のたびに書体を圧縮しない）
       const shell = await fetch(srv.url);
@@ -126,7 +142,7 @@ test("kumu live: inspect・variants・selection・proposal(+wait)・apply・undo
       // 次に打つ ack と、続けて待つコマンドを、実際の URL・id・フォルダで示す。指示は利用者が画面で書いたもの
       expect(received.next).toContain(`kumu live-poll ${srv.url} --ack ${queued.id}`);
       expect(received.next).toContain(`kumu live-poll ${srv.url} --out ${outDir}`);
-      expect(received.next).toContain("利用者が kumu live の画面で書いた指示");
+      expect(received.next).toContain("user's prompt");
       expect(received.prompt).toBe(request.prompt);
       expect(received.comments).toEqual(request.comments);
       expect(received.strokes).toEqual(request.strokes);
@@ -350,7 +366,7 @@ test("live-poll の待ち切れは、同じコマンドをもう一度打つよ�
     const r = await pollLiveFeedback(url, dir) as { type: string; next: string };
     expect(r.type).toBe("timeout");
     expect(r.next).toContain(`kumu live-poll ${url} --out ${dir}`);
-    expect(r.next).toContain("もう一度実行");
+    expect(r.next).toContain("Repeat this command");
   } finally { server.stop(true); }
 });
 
@@ -379,7 +395,7 @@ test("next のコマンドは空白・引用符・シェルの記号を含む保
   const url = "http://127.0.0.1:8080/slides", dir = "/tmp/deck feedback's $name `literal`", id = "123456abcdef";
   const messages = [liveNext.start(url, dir), liveNext.feedback(url, dir, id, "image.png"), liveNext.timeout(url, dir), liveNext.ack(url, dir)];
   for (const message of messages) {
-    const commands = message.match(/kumu live-poll .*?(?= を| で)/g)!;
+    const commands = message.match(/^kumu live-poll .+$/gm)!;
     expect(commands.length).toBeGreaterThan(0);
     for (const command of commands) {
       const child = Bun.spawnSync(["sh", "-c", `kumu() { printf '%s\\n' "$@"; }; ${command}`], { stdout: "pipe", stderr: "pipe" });

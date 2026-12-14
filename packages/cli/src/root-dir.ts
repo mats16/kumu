@@ -8,7 +8,7 @@ import { one, type Args } from "./args.ts";
 export function resolveRootDir(a: Args) {
   const root = one(a, "--root-dir") ?? process.env.KUMU_ROOT_DIR ?? process.cwd();
   const path = root === "~" || root.startsWith("~/") ? homedir() + root.slice(1) : root;
-  if (!path.trim() || (a.flags.get("--root-dir")?.length ?? 0) > 1) throw new KumuError("--root-dir にフォルダを 1 つ指定する");
+  if (!path.trim() || (a.flags.get("--root-dir")?.length ?? 0) > 1) throw new KumuError("Pass one directory to --root-dir");
   return inputFile(path, () => {
     const st = statSync(path, { throwIfNoEntry: false });
     if (!st && a.pos[0] === "live" && a.flags.has("--root-dir")) {
@@ -16,7 +16,7 @@ export function resolveRootDir(a: Args) {
       return realpathSync.native(path);
     }
     if (!st && (a.bools.has("--status") || a.bools.has("--remove"))) return canonicalFile(path);
-    if (!st?.isDirectory()) throw new KumuError(`${path} はフォルダではない。--root-dir に存在するフォルダを指定する`);
+    if (!st?.isDirectory()) throw new KumuError(`${path} is not a directory. Pass an existing directory to --root-dir`);
     return realpathSync.native(path);
   });
 }

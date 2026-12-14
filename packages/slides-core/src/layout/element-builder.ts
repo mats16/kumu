@@ -83,7 +83,7 @@ export class ElementBuilder {
 
   protected draft(sid: string): PageDraft {
     const d = this.layers.get(sid);
-    if (!d) throw new KumuError(`不明な描画先 ID: ${sid}`);
+    if (!d) throw new KumuError(`Unknown drawing target ID: ${sid}`);
     return d;
   }
 
@@ -91,7 +91,7 @@ export class ElementBuilder {
     this.warningSources.push({ page, message: msg, where, ...(origin ? { origin } : {}) });
     const full = `[p${page}] ${msg}`;
     this.warnings.push(full);
-    if (this.logWarnings) console.error("警告:", full);
+    if (this.logWarnings) console.error("Warning:", full);
   }
 
   mark(sid: string): number {
@@ -109,7 +109,7 @@ export class ElementBuilder {
     const d = this.draft(sid);
     const kids = d.nodes.slice(m);
     if (kids.length < 2) return kids[0]?.id ?? null;
-    if (kids.some((k) => this.tableIds.has(k.id))) throw new KumuError("表はグループにまとめられない");
+    if (kids.some((k) => this.tableIds.has(k.id))) throw new KumuError("Tables cannot be grouped");
     d.nodes.splice(m);
     const gid = this.nextId(sid);
     const origin = this.currentOrigin ?? kids.find((k) => k.origin)?.origin;
@@ -194,9 +194,9 @@ export class ElementBuilder {
     const fillCol = fill ? this.resolveColor(fill) : undefined;
     const stroke = line ? { color: this.resolveColor(line), width: weight, ...(dash ? { dash: "DASH" as const } : {}) } : undefined;
     const custom = kind === "ROUND_RECTANGLE" && radius !== null; // 半径を決めた角丸（Google 規定の角丸でない）
-    if (custom && (!Number.isFinite(radius) || radius < 0 || w <= 0 || h <= 0)) throw new KumuError("角丸の半径は有限の非負値、幅と高さは正の値にする");
+    if (custom && (!Number.isFinite(radius) || radius < 0 || w <= 0 || h <= 0)) throw new KumuError("Use a finite nonnegative corner radius and positive width and height.");
     const synthRound = custom && Math.min(radius, w / 2, h / 2) > 0 && !!(fill || line);
-    if (synthRound && (alt || title)) throw new KumuError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
+    if (synthRound && (alt || title)) throw new KumuError("alt and title require a single shape (a rectangle or the default Google rounded rectangle)");
     const id = this.nextId(sid);
     const node: ShapeNode = {
       kind: "shape",
@@ -217,7 +217,7 @@ export class ElementBuilder {
     // 内側の枠は、正の inner で、1 つの図形で描く箱（四角か Google 規定の角丸）のときだけ
     const kind = o.kind || (o.fill ? "ROUND_RECTANGLE" : "RECTANGLE");
     const inset = inner > 0 && (kind !== "ROUND_RECTANGLE" || o.radius === null);
-    if (inset && (o.alt || o.title)) throw new KumuError("alt・title は 1 つの図形で描く箱（四角か Google 規定の角丸）だけに付けられる");
+    if (inset && (o.alt || o.title)) throw new KumuError("alt and title require a single shape (a rectangle or the default Google rounded rectangle)");
     const d = this.draft(sid);
     const m = this.mark(sid);
     const { node, singleId } = this.makeBgShape(sid, o);
@@ -256,12 +256,12 @@ export class ElementBuilder {
         for (const ln of /[\n\v]/.test(t) ? t.split(/[\n\v]/) : [])
           if (ln && estLines(ln, avail, sz, mono, b, metrics) > 1) {
             over.add(ln);
-            this.warn(`手で改行した行が枠に収まらない見込み「${ln}」（${((emWidth(ln, mono, b, undefined, metrics) * sz) / 72).toFixed(2)} in > ${avail.toFixed(2)} in）`, this.at, [...this.layers.keys()].indexOf(sid) + 1);
+            this.warn(`Manually broken line may overflow: "${ln}" (${((emWidth(ln, mono, b, undefined, metrics) * sz) / 72).toFixed(2)} in > ${avail.toFixed(2)} in)`, this.at, [...this.layers.keys()].indexOf(sid) + 1);
           }
       }
       for (const ln of full.split(/[\n\v]/)) {
         const [n, last] = wrapLines(ln, avail, size, mono, allBold(parts, bold), true, metrics);
-        if (n > 1 && last <= 2 && !over.has(ln)) this.warn(`折り返した最終行が 2 字以下の見込み「${ln}」（${n} 行。言い換えか <br> で行を決める）`, this.at, [...this.layers.keys()].indexOf(sid) + 1);
+        if (n > 1 && last <= 2 && !over.has(ln)) this.warn(`Last wrapped line may contain only one or two characters: "${ln}" (${n} lines. Rephrase or use <br> to set line breaks.)`, this.at, [...this.layers.keys()].indexOf(sid) + 1);
       }
     }
     if (spacing === null) spacing = estLines(full.replace(/^\n+|\n+$/g, ""), avail, size, mono, allBold(parts, bold), metrics) > 1 ? 125 : 100;
@@ -309,8 +309,8 @@ export class ElementBuilder {
   }
 
   num(sid: string, { n, cx, cy, size = "medium", fill = ACCENT, shape = "ellipse" }: NumOptions): string | null {
-    if (!(size in NUM)) throw new KumuError(`番号の大きさ '${size}' は書けない（${Object.keys(NUM).join("・")}）`);
-    if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new KumuError(`番号の形 '${shape}' は書けない（${NUM_SHAPES.join("・")}）`);
+    if (!(size in NUM)) throw new KumuError(`Invalid number size '${size}'. Choose from ${Object.keys(NUM).join(", ")}.`);
+    if (!(NUM_SHAPES as readonly string[]).includes(shape)) throw new KumuError(`Invalid number shape '${shape}'. Choose from ${NUM_SHAPES.join(", ")}.`);
     const [dia, p] = NUM[size]!;
     const w = numW(n, size, shape, this.theme.metrics);
     const on = markInk(fill, p, this.theme);
@@ -347,11 +347,11 @@ export class ElementBuilder {
     const { x, y, w, head = null, body = null, items = null, fill = CARD, line = RULE, step = null, bullets = false, edge = null, edge_color = ACCENT, size = 11, head_size = null } = o;
     const corner = o.corner ?? (edge ? "square" : "round");
     let h = o.h ?? null;
-    if (!(CORNERS as readonly string[]).includes(corner)) throw new KumuError(`カードの角 '${corner}' は書けない（${CORNERS.join("・")}）`);
-    if (edge !== null && !(CARD_EDGES as readonly string[]).includes(edge)) throw new KumuError(`カードの帯 '${edge}' は書けない（${CARD_EDGES.join("・")}）`);
-    if (edge !== null && corner !== "square") throw new KumuError(`帯（edge）のあるカードの角は四角だけ（corner '${corner}'）`);
+    if (!(CORNERS as readonly string[]).includes(corner)) throw new KumuError(`Invalid card corner '${corner}'. Choose from ${CORNERS.join(", ")}.`);
+    if (edge !== null && !(CARD_EDGES as readonly string[]).includes(edge)) throw new KumuError(`Invalid card edge '${edge}'. Choose from ${CARD_EDGES.join(", ")}.`);
+    if (edge !== null && corner !== "square") throw new KumuError(`Cards with an edge require square corners, got corner '${corner}'`);
     if (h === null) {
-      if (!(truthy(head) || truthy(body) || truthy(items))) throw new KumuError("中身を自分で組むカードは h を渡す");
+      if (!(truthy(head) || truthy(body) || truthy(items))) throw new KumuError("Specify h for cards with custom content.");
       h = cardH(w, { head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics);
     }
     const m = this.mark(sid);
@@ -369,8 +369,8 @@ export class ElementBuilder {
     const nr = rows.length, nc = widths.length, nh = Number(header);
     const grid = tableGrid(rows, nc, true);
     const hs: number[] = Array.isArray(row_h) ? [...row_h] : rows.map(() => row_h);
-    if (hs.length !== nr) throw new KumuError(`row_h の数（${hs.length}）が行の数（${nr}）と違う`);
-    if (!["rows", "grid", "none"].includes(borders)) throw new KumuError(`表の罫線 '${borders}' は書けない（rows・grid・none）`);
+    if (hs.length !== nr) throw new KumuError(`Got ${hs.length} row_h values for ${nr} rows`);
+    if (!["rows", "grid", "none"].includes(borders)) throw new KumuError(`Invalid table border '${borders}'. Choose rows, grid or none.`);
     const metrics = this.theme.metrics;
     const tid = this.nextId(sid);
     this.tableIds.add(tid);
@@ -393,7 +393,7 @@ export class ElementBuilder {
       const s = specPlain(parts);
       const avail = sum(widths.slice(c, c + (d.colspan ?? 1))) - 2 * INSET - (bul ? (size * 1.3) / 72 : 0);
       for (const ln of s.split(/[\n\v]/))
-        if (ln && estLines(ln, avail, size, mono, head || first, metrics) > 1) this.warn(`表のセルが折り返す見込み「${ln}」（列の幅 ${(avail + 2 * INSET).toFixed(2)} in）`);
+        if (ln && estLines(ln, avail, size, mono, head || first, metrics) > 1) this.warn(`Table cell text may wrap: "${ln}" (column width ${(avail + 2 * INSET).toFixed(2)} in)`);
       const color = this.resolveColor(d.color || (head ? WHITE : first ? HEADING : TEXT));
       const spacing = s && estLines(s, avail, size, mono, head || first, metrics) > 1 ? 120 : 100;
       const authoredParts = parts;
@@ -456,7 +456,7 @@ export class ElementBuilder {
 
   arrow(sid: string, o: ArrowOptions): string {
     const { x1, y1, x2, y2, color = MUTED, head = true, dash = false, weight = 1.25, link = null, bent = false } = o;
-    if (bent && !link) throw new KumuError("折れ線（bent）は、両端を図形につないだときだけ引ける");
+    if (bent && !link) throw new KumuError("Bent arrows require both ends to connect to shapes");
     const lid = this.nextId(sid);
     const node: LineNode = {
       kind: "line",
@@ -479,7 +479,7 @@ export class ElementBuilder {
   image(sid: string, o: ImageOptions): string {
     const { x, y, w, h, alt = null, fit = null } = o;
     const src: string = o.src;
-    if (src.startsWith("http") && /\.svg($|[?#])/i.test(src)) throw new KumuError(`Slides API は SVG の URL を読めない: ${src}`);
+    if (src.startsWith("http") && /\.svg($|[?#])/i.test(src)) throw new KumuError(`The Slides API cannot read SVG URLs: ${src}`);
     const ref = src.startsWith("http") ? src : this.fs.resolve(src);
     const iid = this.nextId(sid);
     const node: ImageNode = {
@@ -498,7 +498,7 @@ export class ElementBuilder {
   icon(sid: string, o: IconOptions): string {
     const { name, x, y, size } = o;
     const colorHex = hexOf(o.color ?? TEXT, this.theme).toUpperCase();
-    if (!/^[0-9A-Fa-f]{6}$/.test(colorHex)) throw new KumuError(`アイコンの色は役割の名前か 6 桁で渡す: ${name} に '${colorHex}'`);
+    if (!/^[0-9A-Fa-f]{6}$/.test(colorHex)) throw new KumuError(`Use a color role or a six-digit hex color for icons. Got '${colorHex}' for ${name}.`);
     if (!name.includes(":")) rejectReactIcon(name);
     const iid = this.nextId(sid);
     const node: IconNode = {

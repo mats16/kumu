@@ -32,9 +32,9 @@ test("Docs のオプション表は USAGE と一致し、コマンドごとの�
   const listed = [...new Set(USAGE.match(/--[a-z][a-z0-9-]*/g))].filter((k) => k !== "--help");
   expect(listed.sort()).toEqual([...OPTIONS].sort());
   expect(new Set(Object.values(DOCS_COMMANDS).flat())).toEqual(new Set(OPTIONS.filter((k) => k !== "--version")));
-  await expect(main(["themes", "--composer", "sharp"])).rejects.toThrow("スライド用のオプション");
-  await expect(main(["themes", "--force"])).rejects.toThrow("themes では使えない");
-  await expect(main(["apply", "doc.json", "--copyright", "--force"])).rejects.toThrow("--copyright の値がない");
+  await expect(main(["themes", "--composer", "sharp"])).rejects.toThrow("applies only to slides");
+  await expect(main(["themes", "--force"])).rejects.toThrow("themes does not accept it");
+  await expect(main(["apply", "doc.json", "--copyright", "--force"])).rejects.toThrow("Missing value for --copyright");
 });
 
 test("スキーマ・テーマ・ヘルプは Google と無関係の環境変数を読まない", async () => {
@@ -70,9 +70,9 @@ test("JSON を文書へ振り分け、旧 Markdown と Google API JSON を案内
   const dir = work(), file = join(dir, "doc.json"), api = fakeApi();
   writeDocument(file, { name: "題" }, "本文\n");
   await expect(kumu(["new", "folder", "x", file, "--copyright", "© X"], api.client)).rejects.toThrow("YYYYMMDD_");
-  await expect(kumu(["apply", join(dir, "doc.md")], api.client)).rejects.toThrow("旧 doc.md");
+  await expect(kumu(["apply", join(dir, "doc.md")], api.client)).rejects.toThrow("Legacy doc.md");
   writeFileSync(file, JSON.stringify({ documentId: "id", body: { content: [] } }));
-  await expect(kumu(["lint", file], api.client)).rejects.toThrow("--document <ファイルまたはURL>");
+  await expect(kumu(["lint", file], api.client)).rejects.toThrow("--document <file-or-URL>");
   expect(api.calls).toEqual([]);
 });
 
@@ -99,7 +99,7 @@ test("copy-template は明示した出力先に原稿一式を写し、上書き
   expect(result.remote).toBeUndefined(); // 写すと、新しい文書の apply がテンプレートの文書を書き換える
   expect(readFileSync(file, "utf8")).toBe(source);
   expect(readFileSync(join(out, result.body[0]), "utf8")).toContain("<!-- 保つ注記 -->");
-  await expect(kumu(["copy-template", file, "--out", out])).rejects.toThrow("もうある");
+  await expect(kumu(["copy-template", file, "--out", out])).rejects.toThrow("already exists");
 });
 
 test("copy-template は外部の standard テーマが設定されていても原稿だけで複製先を検証する", async () => {
@@ -121,20 +121,20 @@ test("new が失敗したら作った文書をゴミ箱に移す", async () => {
 test("apply は doc.json の remote.google.fileId の文書を組み、ない・旧形の引数・URL では Google を呼ぶ前に止める", async () => {
   const dir = work(), file = join(dir, "doc.json"), api = fakeApi();
   writeDocument(file, { name: "題" }, "本文\n");
-  await expect(main(["apply", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} に remote.google.fileId がない。文書を kumu-docs new <Drive のフォルダ> <YYYYMMDD_名前> ${file} で作る`);
-  await expect(main(["apply", "https://docs.google.com/document/d/1AbC/edit", file], api.client)).rejects.toThrow(`${file} に "remote": {"google": {"fileId": "1AbC"}} と書いて、ID・URL の位置引数だけを外す。オプションはそのままにして、原稿のパスを指定する`);
+  await expect(main(["apply", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} is missing remote.google.fileId. Create a document with kumu-docs new <Drive-folder> <YYYYMMDD_name> ${file}`);
+  await expect(main(["apply", "https://docs.google.com/document/d/1AbC/edit", file], api.client)).rejects.toThrow(`Set "remote": {"google": {"fileId": "1AbC"}} in ${file}, remove the ID or URL argument and keep the source path and options.`);
   await expect(kumu(["apply", "1AbC", file], api.client)).rejects.toThrow('"fileId": "1AbC"'); // kumu からも文書へ振り分けて止める
   writeDocument(file, { name: "題", remote: { google: { fileId: "https://docs.google.com/document/d/1AbC/edit" } } }, "本文\n");
-  await expect(main(["apply", file], api.client)).rejects.toThrow('google.fileId には URL ではなく ID を書く: "fileId": "1AbC"');
+  await expect(main(["apply", file], api.client)).rejects.toThrow('Use the ID from the URL for google.fileId: "fileId": "1AbC"');
   writeDocument(file, { name: "題", publish: { google: { fileId: "1AbC" } } }, "本文\n");
   await expect(kumu(["new", "folder", "20261208_題", file], api.client)).rejects.toThrow(/publish.*remote/);
   await expect(kumu(["apply", file], api.client)).rejects.toThrow(/publish.*remote/);
   writeDocument(file, { name: "題", remote: { gogle: { fileId: "1AbC" } } }, "本文\n");
-  await expect(main(["apply", file], api.client)).rejects.toThrow("知らない書き出し先 gogle（近いもの: google。");
+  await expect(main(["apply", file], api.client)).rejects.toThrow("Unknown destination gogle (Did you mean google?");
   expect(api.calls).toEqual([]);
   writeDocument(file, { name: "題", remote: { google: { fileId: "1AbC" } } }, "本文\n");
-  await expect(main(["build", file, "--force"], api.client)).rejects.toThrow("kumu-docs build は kumu-docs apply に変わった");
-  await expect(kumu(["build", file, "--force"], api.client)).rejects.toThrow("kumu build は kumu apply に変わった");
+  await expect(main(["build", file, "--force"], api.client)).rejects.toThrow("Replace kumu-docs build with kumu-docs apply");
+  await expect(kumu(["build", file, "--force"], api.client)).rejects.toThrow("Replace kumu build with kumu apply");
   expect(api.calls).toEqual([]);
   expect((await quiet(() => kumu(["apply", file, "--help"])))[1]).toContain("apply [doc.json] [--force]");
   const [, out] = await quiet(() => main(["apply", file, "--copyright", "© X", "--force"], api.client));
@@ -165,10 +165,10 @@ test("説明だけの変更はコメントを保ち、原稿や Google の本文
     ]);
   }
   write("概要", "変更");
-  await expect(run()).rejects.toThrow("未解決");
+  await expect(run()).rejects.toThrow("unresolved comments");
   write("概要");
   edited = true;
-  await expect(run()).rejects.toThrow("画面で直されている");
+  await expect(run()).rejects.toThrow("manual edits since the last build");
   expect(api.calls.every(c => c.method === "GET")).toBe(true);
 });
 
@@ -183,9 +183,9 @@ test("公開プロパティの上限で失敗しても本文の指紋を残し�
     if (url.includes("/comments?")) return { comments: [] };
   } });
   const run = () => quiet(() => main(["apply", file, "--copyright", "© X"], api.client));
-  await expect(run()).rejects.toThrow(/公開メタデータ.*property limit/s);
+  await expect(run()).rejects.toThrow(/public Drive metadata.*property limit/s);
   expect(saved.kumu_doc_body).toBe(bodyHash({ content: [] }));
-  await expect(run()).rejects.toThrow("公開メタデータ");
+  await expect(run()).rejects.toThrow("public Drive metadata");
 });
 
 test("new・apply は本文の確認後に文書の説明と管理情報を Drive に書く", async () => {
@@ -224,7 +224,7 @@ test.each(["doc.json", "doc.JSON"])("new は %s に ID を書き戻して再構�
   expect(raw).toStartWith('{\n    "apiVersion"');
   expect(raw.endsWith("\n")).toBe(false);
   const calls = api.calls.length;
-  await expect(main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} にはもう remote.google.fileId（made）がある。そのファイルを組み直すなら kumu-docs apply ${file}`);
+  await expect(main(["new", "folder", "20261208_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(`${file} already has remote.google.fileId (made). Run kumu-docs apply ${file}`);
   expect(api.calls.length).toBe(calls);
   for (const entry of [main, kumu]) {
     const [, out] = await quiet(async () => { await entry(["apply", file, "--copyright", "© X", "--force"], api.client); });
@@ -236,14 +236,14 @@ test("new は拡張子のない文書を Google に通信する前に拒む", as
   const file = join(work(), "doc"), api = fakeApi();
   writeDocument(file, { name: "題" }, "本文\n");
   for (const entry of [main, kumu]) {
-    await expect(entry(["new", "folder", "20261212_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(".json のファイル");
+    await expect(entry(["new", "folder", "20261212_題", file, "--copyright", "© X"], api.client)).rejects.toThrow(".json input file");
   }
   expect(api.calls).toEqual([]);
 });
 
 test.each([
-  { remote: { google: { fileId: "first" } }, reason: "first", advice: "別の原稿の" },
-  { remote: "編集中", reason: ".remote:", advice: "書き出し先が未設定なら" },
+  { remote: { google: { fileId: "first" } }, reason: "first", advice: "set remote.google.fileId to second in another source" },
+  { remote: "編集中", reason: ".remote:", advice: "If no destination is set, set remote.google.fileId to second" },
 ])("new の実行中に追加された remote を保ち、作った ID を警告する（%j）", async ({ remote, reason, advice }) => {
   const dir = work(), file = join(dir, "doc.json");
   writeDocument(file, { name: "題" }, "本文\n");
@@ -264,7 +264,7 @@ test.each([
   expect(saved).not.toBe("");
   expect(readFileSync(file, "utf8")).toBe(saved);
   expect(warning).toContain(reason);
-  expect(warning).toContain(`${advice} remote.google.fileId に second を設定する`);
+  expect(warning).toContain(advice);
   expect(warning).not.toContain('"remote":');
   expect(api.calls.some((call) => call.method === "DELETE")).toBe(false);
 });
@@ -290,7 +290,7 @@ test("書き戻す実体が消えたら ID を警告し、リンクを保った�
   let warning = "";
   process.stderr.write = ((text: string) => { warning += text; return true; }) as typeof write;
   try { writeRemoteFileId(link, "made"); } finally { process.stderr.write = write; }
-  expect(warning).toContain("書き出し先が未設定なら remote.google.fileId に made を設定する");
+  expect(warning).toContain("If no destination is set, set remote.google.fileId to made");
   expect(lstatSync(link).isSymbolicLink()).toBe(true);
   expect(existsSync(file)).toBe(false);
   writeDocument(file, { name: "題" }, "本文\n");
@@ -310,7 +310,7 @@ test("copy-template は入れ子の原稿・画像を写し、同じ接頭辞を
   writeFileSync(join(dir, "tpl-other/body.md"), "本文");
   writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["../tpl-other/body.md"] }));
   const rejected = join(dir, "rejected");
-  await expect(kumu(["copy-template", file, "--out", rejected])).rejects.toThrow("テンプレートの外");
+  await expect(kumu(["copy-template", file, "--out", rejected])).rejects.toThrow("outside the template");
   expect(existsSync(rejected)).toBe(false);
 });
 
@@ -321,7 +321,7 @@ test("copy-template はテンプレート外の本文画像・表紙ロゴ・ass
     const source = kind === "absolute" ? join(shared, "logo.gif") : kind === "assets" ? "logo.gif" : "../shared/logo.gif";
     writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"], ...(kind === "cover" ? { cover: { lines: ["題"], logo: source } } : {}) }));
     writeFileSync(join(base, "body.md"), kind === "cover" ? "本文" : `![図](${source})`);
-    await expect(kumu(["copy-template", file, "--out", out, ...(kind === "assets" ? ["--assets", shared] : [])])).rejects.toThrow("複製先だけで解決できない");
+    await expect(kumu(["copy-template", file, "--out", out, ...(kind === "assets" ? ["--assets", shared] : [])])).rejects.toThrow("cannot resolve all sources and images in the copy");
     expect(existsSync(out)).toBe(false);
   }
 });
@@ -332,7 +332,7 @@ test("copy-template は元のテンプレート内でも絶対パスや assets �
     mkdirSync(images, { recursive: true }); writeFileSync(join(images, "logo.gif"), "image");
     writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
     writeFileSync(join(base, "body.md"), `![図](${assets ? "logo.gif" : join(images, "logo.gif")})`);
-    await expect(kumu(["copy-template", file, "--out", out, ...(assets ? ["--assets", images] : [])])).rejects.toThrow("複製先だけで解決できない");
+    await expect(kumu(["copy-template", file, "--out", out, ...(assets ? ["--assets", images] : [])])).rejects.toThrow("cannot resolve all sources and images in the copy");
     expect(existsSync(out)).toBe(false);
   }
 });
@@ -372,14 +372,14 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
       const [status, offline] = await quiet(() => main(["lint", file, "--brief"], api.client));
       expect(status).toBe(0); expect(offline).toContain("build/diagram-unrendered");
       expect(existsSync(image)).toBe(false);
-      await expect(quiet(() => main(args, api.client))).rejects.toThrow("Node.js が要る");
+      await expect(quiet(() => main(args, api.client))).rejects.toThrow("requires Node.js");
       expect(existsSync(image)).toBe(false);
       writeFileSync(join(dir, "npx"), `#!${process.execPath}\nconst fs = require("node:fs"); fs.appendFileSync(${JSON.stringify(log)}, "rendered\\n"); fs.writeFileSync(process.argv[process.argv.indexOf("-o") + 1], Buffer.from(${JSON.stringify(png.toString("base64"))}, "base64"));\n`);
       chmodSync(join(dir, "npx"), 0o755);
     }
     const [result, output] = await quiet(() => main(args, api.client));
     expect(result).toBe(0);
-    if (mode === "check") expect(output).not.toContain("[組んだ文書との違い]");
+    if (mode === "check") expect(output).not.toContain("[Built document differs from source]");
     else expect(JSON.parse(output).diagnostics.filter((d: any) => ["google/fidelity", "build/diagram-unrendered"].includes(d.rule))).toEqual([]);
     expect(readFileSync(image)).toEqual(png);
     expect(cached ? existsSync(log) : readFileSync(log, "utf8")).toBe(cached ? false : "rendered\n");
@@ -413,7 +413,7 @@ test.each(["check", "lint"].flatMap((mode) => ["要旨\n背景", "要旨」背�
       writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: accepted ? [{ section: heading, reason: "確認: 済み" }] : [] }, `# ${heading.replaceAll("\n", "\v")}\n\n- 項目\n`);
       const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
       expect(result).toBe(0);
-      if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(accepted ? 0 : 1);
+      if (mode === "check") expect(output.split("[Document structure differs from original]").length - 1).toBe(accepted ? 0 : 1);
       else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "google/skeleton").length).toBe(accepted ? 0 : 1);
     }
   } finally { process.env.PATH = old; }
@@ -439,9 +439,9 @@ test.each(["check", "lint"])("骨組みの承認は接頭辞が同じ別の節�
         writeDocument(file, { name: "題", original: "https://docs.google.com/document/d/source", skeletonOk: names.map((section) => ({ section, reason: "History: approved" })) }, `# ${short}\n\n- 項目\n\n# ${long}\n\n- 項目\n`);
         const [result, output] = await quiet(() => main(mode === "check" ? ["check", "id", file, "--out", join(dir, "out")] : ["lint", file, "--document", saved], api.client));
         expect(result).toBe(0);
-        if (mode === "check") expect(output.split("[元の文書との骨組みの違い]").length - 1).toBe(pending);
+        if (mode === "check") expect(output.split("[Document structure differs from original]").length - 1).toBe(pending);
         else expect(JSON.parse(output).diagnostics.filter((d: any) => d.rule === "google/skeleton").length).toBe(pending);
-        if (names.length === 1 && names[0] === long) expect(output).toContain("組んだ文書「Intro: Background」");
+        if (names.length === 1 && names[0] === long) expect(mode === "check" ? output : JSON.parse(output).diagnostics.find((d: any) => d.rule === "google/skeleton").message).toContain('built "Intro: Background"');
       }
     }
   } finally { process.env.PATH = old; }
@@ -456,7 +456,7 @@ test("直接起動の終了コードは成功 0・入力の誤り 2", () => {
   for (const cmd of ["init", "copy-template", "configure"]) {
     const result = run(cmd, "missing.json");
     expect(result.status).toBe(2);
-    expect(result.stderr).toContain("知らないコマンド");
+    expect(result.stderr).toContain("Unknown command");
   }
 });
 
@@ -486,9 +486,9 @@ test("check はテンプレートと元文書の警告を集めてから一度�
     expect(output).toContain("追加の節を承認した");
     expect(output).toContain("[google/skeleton]");
     expect(output).toContain("元文書からの追加を承認した");
-    expect(output).not.toContain("使われていない suppress");
-    expect(output).not.toContain("[テンプレートとの違い]");
-    expect(output).not.toContain("[元の文書との骨組みの違い]");
+    expect(output).not.toContain("Unused suppression");
+    expect(output).not.toContain("[Template mismatch]");
+    expect(output).not.toContain("[Document structure differs from original]");
   } finally { process.env.PATH = old; }
 });
 
@@ -509,22 +509,22 @@ test("check は名前が一致しない暗黙の doc.json の例外とテンプ�
   process.env.PATH = ""; process.chdir(dir);
   try {
     const [, output] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
-    expect(output).toContain("照合をしなかった");
-    expect(output).toContain("事実の検査をしなかった。kumu lint doc.json で行う");
+    expect(output).toContain("Comparison skipped");
+    expect(output).toContain("Facts unchecked. No comparison with the source doc.json. Run kumu lint doc.json to check facts.");
     expect(output).toContain("AIエージェント");
-    expect(output).not.toContain("== 抑制:");
+    expect(output).not.toContain("== Suppressed:");
     expect(output).not.toContain("この資料だけの表記");
     doc.title = "ローカル資料";
     writeDocument(join(dir, "doc.json"), { name: "ローカル資料", suppress: [{ rule: "text/ja-latin-space", reason: "この資料だけの表記" }] }, "# 背景\n\nAIエージェント\n");
     const [, matched] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
-    expect(matched).toContain("== 抑制: 1 ==");
+    expect(matched).toContain("== Suppressed: 1 ==");
     expect(matched).toContain("この資料だけの表記");
-    expect(matched).not.toContain("事実の検査をしなかった");
+    expect(matched).not.toContain("Facts unchecked");
     // Google の文書に <!-- facts --> は残らないので、事実の検査は照合した原稿から出す
     writeFileSync(join(dir, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {}, facts: {} }));
     writeDocument(join(dir, "doc.json"), { name: "ローカル資料", refs: "refs.json" }, "# 背景\n\n費用は 30% 減る。\n");
     const [, facts] = await quiet(() => main(["check", "id", "--out", join(dir, "out")], api.client));
-    expect(facts).toContain("[数字のある節に事実の紐付けがない] 背景: 数字があるのに");
+    expect(facts).toContain("[Section contains numbers without linked facts] 背景: Numbers found without");
   } finally { process.chdir(oldCwd); process.env.PATH = oldPath; }
 });
 
@@ -547,7 +547,7 @@ test("copy-template はテンプレート外の共有台帳を複製せず、異
     // 台帳と同じ外部フォルダの画像でも、原稿・画像の複製境界は広げない。
     if (!internal) {
       writeFileSync(join(base, "doc-body.md"), "![図](../research/report.pdf)");
-      await expect(kumu(["copy-template", join(base, "doc.json"), "--out", join(dir, "rejected")])).rejects.toThrow("複製先だけで解決できない");
+      await expect(kumu(["copy-template", join(base, "doc.json"), "--out", join(dir, "rejected")])).rejects.toThrow("cannot resolve all sources and images in the copy");
       expect(existsSync(join(dir, "rejected"))).toBe(false);
     }
   }

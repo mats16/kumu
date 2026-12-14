@@ -28,14 +28,14 @@ function position(block: Block, x: number, y: number): CanvasGraphic {
 
 function rowWidths(row: ElementOf<"row">, free: number, loc: string): number[] {
   if (row.itemRatios) {
-    if (row.itemRatios.length !== row.items.length) throw new KumuError(`${loc}: itemRatios の数を items の数に揃える`);
+    if (row.itemRatios.length !== row.items.length) throw new KumuError(`${loc}: provide one itemRatios value per item in items`);
     const sum = row.itemRatios.reduce((a, b) => a + b, 0);
     return row.itemRatios.map((ratio) => free * ratio / sum);
   }
   const widths = row.items.map((item) => isDict(item) && "w" in item && typeof item.w === "number" ? item.w * PT : 0);
   const flexible = widths.filter((w) => !w).length;
   const rest = free - widths.reduce((a, b) => a + b, 0);
-  if (rest < -1e-6 || (flexible && rest <= 0)) throw new KumuError(`${loc}: 部品の幅が行に収まらない。行の w を広げるか gap を小さくする`);
+  if (rest < -1e-6 || (flexible && rest <= 0)) throw new KumuError(`${loc}: elements do not fit in the row. Increase the row's w or reduce gap`);
   return widths.map((w) => w || rest / flexible);
 }
 
@@ -51,19 +51,19 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     if (/^https?:\/\//.test(src)) return src;
     const paths = src.startsWith("asset:") ? (options.assetsDirs ?? []).map((dir) => fs.resolve(base, dir, src.slice(6))) : [fs.resolve(base, src)];
     const file = paths.find((p) => fs.exists(p));
-    if (!file) throw new KumuError(`画像がない: ${src}（src のパスまたは assetsDirs を確かめる）`);
+    if (!file) throw new KumuError(`Image not found: ${src}. Check the src path or assetsDirs`);
     return file;
   }
 
   function card(e: ElementOf<"card">, width: number, loc: string): Block {
     checkNoEmphasis(e.title ?? "", loc);
-    if (e.numShape && e.num === undefined) throw new KumuError(`${loc}: numShape は num を書いたカードで使う`);
+    if (e.numShape && e.num === undefined) throw new KumuError(`${loc}: numShape requires a card with num`);
     const mark = cardMark(e), pad = 12, side = mark ? 26 : 0;
     const fill = e.backgroundColor ?? "CARD";
-    if (mark && width < 2 * pad + side) throw new KumuError(`${loc}: 印が幅に収まらない。w を広げる`);
+    if (mark && width < 2 * pad + side) throw new KumuError(`${loc}: marker does not fit. Increase w`);
     const number = e.num === undefined ? undefined : text(e, String(e.num), width - 2 * pad - 4,
       { size: 12, plain: true, bold: true, color: "ON_INVERSE", align: "center" });
-    if (number && number.lines.length > 1) throw new KumuError(`${loc}: num が印に収まらない。番号を短くするか w を広げる`);
+    if (number && number.lines.length > 1) throw new KumuError(`${loc}: num does not fit in the marker. Shorten the number or increase w`);
     const markWidth = number ? Math.max(side, textWidth(number) + 4) : side;
     const stacked = !!mark && e.align === "center";
     const offset = mark && !stacked ? markWidth + 9 : 0;
@@ -74,7 +74,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     if (e.title) line(e.title, true, true);
     if (e.text) line(e.text);
     for (const [title, body] of e.items ?? []) { line(title, true, true); line(body); }
-    if (!rows.length && !mark && !e.h) throw new KumuError(`${loc}: card に title・text・items・印のいずれか、または h を書く`);
+    if (!rows.length && !mark && !e.h) throw new KumuError(`${loc}: set title, text, items, a marker or h on the card`);
     const w = e.w || e.image || e.badge ? width : Math.min(width, 2 * pad + Math.max(markWidth, offset + Math.max(0, ...rows.map(textWidth)) + 1));
     const gap = 4, itemStart = Number(!!e.title) + Number(!!e.text);
     let bottom = stacked && rows.length ? side + 9 : 0;
@@ -93,7 +93,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     const nodes: CanvasGraphic[] = [{ kind: "shape", rect: { x: 0, y: 0, w, h }, fill: color(fill), stroke: stroke && color(stroke),
       cornerRadius: boxRadius(e.shape ?? (e.accentBar ? "rectangle" : undefined), w, h) }, ...rows];
     if (e.accentBar && e.shape && e.shape !== "rectangle") {
-      diagnostics.push({ rule: "build/warning", layer: "json", severity: "warn", page: 0, origin: getOrigin(e), message: `${loc}: accentBar は四角のカードにだけ描く。shape を rectangle にする` });
+      diagnostics.push({ rule: "build/warning", layer: "json", severity: "warn", page: 0, origin: getOrigin(e), message: `${loc}: accentBar requires a rectangular card. Set shape to rectangle` });
     } else if (e.accentBar) {
       const left = e.accentBar.side === "left";
       nodes.push({ kind: "shape", rect: { x: 0, y: 0, w: left ? 4 : w, h: left ? h : 4 }, fill: color(e.accentBar.color) });
@@ -116,14 +116,14 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     const badge = typeof e.badge === "string" ? { text: e.badge } : e.badge;
     const fill = badge.backgroundColor ?? "INVERSE";
     const t = text(e, badge.text, block.w - 12, { plain: true, size: 11, bold: true, color: onGround(fill)[0], align: "center" });
-    if (t.lines.length > 1 || textWidth(t) + 12 > block.w) throw new KumuError(`${loc}: badge が幅に収まらない。文字を短くするか w を広げる`);
+    if (t.lines.length > 1 || textWidth(t) + 12 > block.w) throw new KumuError(`${loc}: badge does not fit. Shorten its text or increase w`);
     const w = textWidth(t) + 12, h = t.rect.h + 6, x = Math.max(0, block.w - w - 8);
     t.rect = { x, y: 3, w, h: t.rect.h };
     return { w: block.w, h: block.h + h / 2, nodes: [position(block, 0, h / 2), { kind: "shape", rect: { x, y: 0, w, h }, fill: color(fill), cornerRadius: 4 }, t] };
   }
 
   function draw(value: unknown, available: number, loc: string): Block {
-    if (!isDict(value) || !has(SPEC_EL, value.type)) throw new KumuError(`${loc}: 未知の部品。${CANVAS_ELEMENTS.join("・")} または composer の部品を書く`);
+    if (!isDict(value) || !has(SPEC_EL, value.type)) throw new KumuError(`${loc}: unknown element. Use one of ${CANVAS_ELEMENTS.join(", ")} or a composer component`);
     const geo: FieldMap = { id: "string" };
     if (!NO_SIZE.some((k) => k === value.type)) geo.w = "positiveNumber";
     if (value.type === "tag") geo.w = "width";
@@ -141,7 +141,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
       case "image": {
         const ref = source(e.src);
         const size = !e.h && !/^https?:/.test(ref) ? imageSize(fs.readBytes(ref), { allow: ["png", "jpeg", "gif", "svg", "webp"] }) : null;
-        if (!e.h && !size) throw new KumuError(`${loc}: 画像の縦横比が分からないため h を書く`);
+        if (!e.h && !size) throw new KumuError(`${loc}: cannot determine the image aspect ratio. Specify h`);
         const h = e.h ? e.h * PT : w * size!.h / size!.w;
         const rect = { x: 0, y: 0, w, h };
         const nodes: CanvasGraphic[] = [{ kind: "image", rect, ref, alt: e.alt, fit: e.fit }];
@@ -180,9 +180,9 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
       case "tag": case "text": {
         const tag = e.type === "tag", pad = (e.padding ?? (tag ? .1 : 0)) * PT;
         const fill = e.backgroundColor ?? (tag ? "PANEL" : undefined);
-        if (e.backgroundColor && e.color) throw new KumuError(`${loc}: 文字の色は backgroundColor で決まる。color を外し、強調は <mark>…</mark> で書く`);
+        if (e.backgroundColor && e.color) throw new KumuError(`${loc}: backgroundColor determines the text color. Remove color and use <mark>…</mark> for emphasis`);
         const style = e.type === "text" ? e : undefined;
-        if (e.shape && !BOX_SHAPES.some((k) => k === e.shape)) throw new KumuError(`${loc}: Canvas の shape は ${BOX_SHAPES.join("・")} から選ぶ`);
+        if (e.shape && !BOX_SHAPES.some((k) => k === e.shape)) throw new KumuError(`${loc}: choose a Canvas shape from ${BOX_SHAPES.join(", ")}`);
         const t = text(e, e.text, w - 2 * pad, { size: e.fontSize, color: e.color, ground: fill, bold: e.bold ?? tag,
           align: e.align, mono: e.mono, lineSpacing: style?.lineSpacing, paragraphSpacing: style?.paragraphSpacing });
         const width = e.w === "fit" ? textWidth(t) + 2 * pad : w;
@@ -196,20 +196,20 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
         return { w: width, h, nodes };
       }
       case "row": case "stack": case "grid": {
-        if (e.type === "row" && e.valign === "middle") throw new KumuError("Canvas にページの残り領域はないため row.valign を外す");
+        if (e.type === "row" && e.valign === "middle") throw new KumuError("Remove row.valign. Canvas has no page boundary to align to");
         const cols = e.type === "grid" ? e.columns : e.type === "row" ? e.items.length : 1;
         const arrows = e.type === "row" && e.arrows;
         const gap = (e.gap ?? (arrows ? .3 : .18)) * PT;
         const free = w - (cols - 1) * gap;
         const widths = e.type === "row" ? rowWidths(e, free, loc) : Array<number>(e.items.length).fill(free / cols);
-        if (free <= 0 || (arrows && cols > 1 && gap < 8)) throw new KumuError(`${loc}: 箱の幅か矢印の間隔が足りない。w を広げるか gap を調整する`);
+        if (free <= 0 || (arrows && cols > 1 && gap < 8)) throw new KumuError(`${loc}: insufficient box width or arrow spacing. Increase w or adjust gap`);
         const nodes: CanvasGraphic[] = [];
         let bottom = 0, x = 0, y = 0, lastHeight = 0;
         for (const [i, child] of e.items.entries()) {
           if (i && !(i % cols)) { y = bottom + gap; x = 0; }
           const column = widths[i]!, path = `${loc}.items[${i}]`;
           const block = draw(child, column, path);
-          if (block.w > column + 1e-6) throw new KumuError(`${path}: 列の幅を超えている。部品の w を小さくする`);
+          if (block.w > column + 1e-6) throw new KumuError(`${path}: element exceeds the column width. Reduce its w`);
           if (arrows && i) {
             const mid = Math.min(lastHeight, block.h) / 2, end = x - 2, ink = color("MUTED");
             for (const [x1, y1] of [[x - gap + 2, mid], [end - 4, mid - 3], [end - 4, mid + 3]] as const)
@@ -222,13 +222,13 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
         }
         return { w, h: bottom, nodes };
       }
-      default: throw new KumuError(`${loc}: composer が返した ${e.type} は Canvas で描けない。${CANVAS_ELEMENTS.join("・")} か text・tag・row・stack・grid に展開する`);
+      default: throw new KumuError(`${loc}: Canvas cannot draw ${e.type} returned by the composer. Expand it into one of ${CANVAS_ELEMENTS.join(", ")}, text, tag, row, stack or grid`);
     }
   }
 
   function item(n: Obj & { id: string }): CanvasItem {
     if ((has(SPEC_EL, n.type) || ["kicker", "takeaway", "spotlight"].includes(n.type)) && !CANVAS_ELEMENTS.some((k) => k === n.type))
-      throw new KumuError(`${n.id}: ${n.type} は Canvas の node に使えない。${CANVAS_ELEMENTS.join("・")} のどれかで書く（短い言葉やアイコンも card で書く）`, getOrigin(n));
+      throw new KumuError(`${n.id}: ${n.type} is not a Canvas node type. Choose one of ${CANVAS_ELEMENTS.join(", ")}. Use card for short labels and icons`, getOrigin(n));
     const { group, ...element } = n;
     const origin = getOrigin(n);
     if (origin) setOrigin(element, origin);
@@ -236,7 +236,7 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
       const { body, origins } = expandBody({ body: [element] }, "canvas", false, composer, null, theme);
       for (const warning of origins.warns) diagnostics.push({ rule: "build/warning", layer: "json", severity: "warn", page: 0, ...warning });
       const width = (n.w ?? (["table", "gantt", "code"].includes(n.type) ? 6 : 3)) * PT;
-      const block = draw(body.body[0], width, `canvas.nodes（${n.id}）`);
+      const block = draw(body.body[0], width, `canvas.nodes (${n.id})`);
       return { id: n.id, ...(group ? { group } : {}), rect: { x: 0, y: 0, w: block.w, h: block.h }, nodes: block.nodes };
     } catch (error) {
       if (error instanceof KumuError && !error.origin && origin) throw new KumuError(error.message, origin);

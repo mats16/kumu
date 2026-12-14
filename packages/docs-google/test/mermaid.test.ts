@@ -45,7 +45,7 @@ test("mermaidPng: 版を固定した mermaid-cli で描き、mermaid/<指紋>.pn
 test("mermaidPng: mermaid-cli が失敗すれば、図と mermaid-cli の出力を添えて KumuError で止め、何も置かない", () => {
   fakeNpx(`echo "Parse error on line 1" >&2; exit 1`);
   const base = tmp();
-  expect(() => mermaidPng("flowchart ??", defaultTheme(), base)).toThrow(/描けなかった[\s\S]*flowchart \?\?[\s\S]*Parse error on line 1/);
+  expect(() => mermaidPng("flowchart ??", defaultTheme(), base)).toThrow(/Mermaid rendering failed[\s\S]*flowchart \?\?[\s\S]*Parse error on line 1/);
   expect(existsSync(join(base, MERMAID_DIR))).toBe(false);
 });
 
@@ -57,5 +57,5 @@ test("mermaidPng: 終わりの状態が 0 でも PNG を書かなければ失敗
 test("mermaidPng: npx がなければ Node.js を入れるよう知らせる", () => {
   fakeNpx("");
   process.env.PATH = tmp(); // npx のない PATH
-  expect(() => mermaidPng("flowchart LR; A", defaultTheme(), tmp())).toThrow(/Node\.js が要る/);
+  expect(() => mermaidPng("flowchart LR; A", defaultTheme(), tmp())).toThrow(/requires Node\.js/);
 });

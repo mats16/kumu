@@ -27,8 +27,8 @@ test("同梱した skills.bundle はリポジトリの skills/ と完全に一�
 test("parseAgents はカンマ区切り・all・重複除去と未知名の近い候補を扱う", () => {
   expect(parseAgents(["claude,codex", "claude"])).toEqual(["claude", "codex"]);
   expect(parseAgents(["all"])).toEqual([...AGENT_NAMES]);
-  expect(() => parseAgents(["claud"])).toThrow("知らないエージェント: claud（claude のことなら、そう書く）");
-  expect(() => parseAgents(["  "])).toThrow("--agent の値が空");
+  expect(() => parseAgents(["claud"])).toThrow("Unknown agent: claud (did you mean claude?)");
+  expect(() => parseAgents(["  "])).toThrow("Empty --agent");
 });
 
 test("user / project スコープのエージェント自動検出とシンボリックリンク統合が動く", () => {
@@ -121,7 +121,7 @@ test("シンボリックリンクや無関係な既存フォルダは上書き�
     const out2 = join(dir, "out-unrelated");
     mkdirSync(join(out2, "kumu-slides"), { recursive: true });
     writeFileSync(join(out2, "kumu-slides", "notes.txt"), "keep me");
-    expect(() => installSkills({ out: out2, version: "0.4.2" })).toThrow("未管理またはローカルで変更");
+    expect(() => installSkills({ out: out2, version: "0.4.2" })).toThrow("unmanaged or locally modified");
     expect(readFileSync(join(out2, "kumu-slides", "notes.txt"), "utf8")).toBe("keep me");
     expect(existsSync(join(out2, "kumu-docs"))).toBe(false);
   } finally {
@@ -138,8 +138,8 @@ test("--out で任意のフォルダに配置でき、--agent・--scope との�
     expect(existsSync(join(dest, "kumu-slides", "SKILL.md"))).toBe(true);
     expect(existsSync(join(dest, "kumu-docs", "SKILL.md"))).toBe(true);
     expect(existsSync(join(dest, "kumu-slides-composers", "SKILL.md"))).toBe(true);
-    expect(() => installSkills({ out: dest, agents: ["claude"] })).toThrow("--out は --agent・--scope と一緒に書けない");
-    expect(() => installSkills({ out: dest, scope: "project" })).toThrow("--out は --agent・--scope と一緒に書けない");
+    expect(() => installSkills({ out: dest, agents: ["claude"] })).toThrow("Use --out without --agent or --scope");
+    expect(() => installSkills({ out: dest, scope: "project" })).toThrow("Use --out without --agent or --scope");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -169,7 +169,7 @@ test("スキルのリンク先も版と内容を確かめ、切れたリンク�
     rmSync(join(source, "kumu-slides-composers"), { recursive: true });
     writeFileSync(join(source, "kumu-slides-composers"), "file");
     expect(inspect().missing).toEqual(["kumu-docs", "kumu-slides-composers"]);
-    expect(() => installSkills({ home, cwd, which: () => null })).toThrow("シンボリックリンク");
+    expect(() => installSkills({ home, cwd, which: () => null })).toThrow("symlink");
     expect(readFileSync(join(source, "kumu-slides", "SKILL.md"), "utf8")).toBe("changed");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -193,7 +193,7 @@ test.each(["unmanaged", "edited", "added", "symlink", "stamp"])("%s の既存ス
     }
     const before = readFileSync(join(skill, "SKILL.md"), "utf8");
     for (const dryRun of [true, false]) {
-      expect(() => installSkills({ out, version: "0.4.2", dryRun })).toThrow("未管理またはローカルで変更");
+      expect(() => installSkills({ out, version: "0.4.2", dryRun })).toThrow("unmanaged or locally modified");
       expect(readFileSync(join(skill, "SKILL.md"), "utf8")).toBe(before);
       if (kind === "unmanaged") expect(existsSync(join(out, "kumu-docs"))).toBe(false);
       else expect(JSON.parse(readFileSync(join(out, "kumu-docs", SKILL_STAMP), "utf8")).version).toBe("0.4.1");
@@ -214,9 +214,9 @@ test("配置先の親がファイルや切れたリンクなら dry-run と実�
     const broken = join(dir, "broken");
     symlinkSync(join(dir, "missing"), broken);
     for (const dryRun of [true, false]) {
-      expect(() => installSkills({ home, cwd, agents: ["claude", "cursor"], dryRun })).toThrow("親");
+      expect(() => installSkills({ home, cwd, agents: ["claude", "cursor"], dryRun })).toThrow("parent");
       expect(existsSync(join(home, ".claude", "skills"))).toBe(false);
-      expect(() => installSkills({ out: broken, dryRun })).toThrow("リンク");
+      expect(() => installSkills({ out: broken, dryRun })).toThrow("link");
     }
     expect(readFileSync(join(home, ".cursor"), "utf8")).toBe("keep");
   } finally {

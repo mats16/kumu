@@ -14,11 +14,11 @@ export function tableGrid(rows: unknown[][], n: number, pad = false): [number, n
       while (taken.has(key(r, c))) c++;
       const d: Cell = cell !== null && typeof cell === "object" && !Array.isArray(cell) ? { ...(cell as Cell) } : { text: cell as Parts };
       const rs = d.rowspan ?? 1, cs = d.colspan ?? 1;
-      if (c + cs > n) throw new KumuError(`${r + 1} 行目のセルが列の数（${n}）を越える（上の行の rowspan と colspan が覆う位置には、セルを書かない）`);
-      if (r + rs > rows.length) throw new KumuError(`${r + 1} 行目 ${c + 1} 列目の rowspan ${rs} が表の下を越える（${rows.length} 行）`);
+      if (c + cs > n) throw new KumuError(`Row ${r + 1} exceeds the ${n} columns. Omit cells covered by rowspan or colspan from earlier rows.`);
+      if (r + rs > rows.length) throw new KumuError(`Row ${r + 1}, column ${c + 1}: rowspan ${rs} extends past the last row (${rows.length})`);
       const cover: string[] = [];
       for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) cover.push(key(r + i, c + j));
-      if (cover.some((k) => taken.has(k))) throw new KumuError(`${r + 1} 行目 ${c + 1} 列目のセルが、上の行の rowspan のセルと重なる`);
+      if (cover.some((k) => taken.has(k))) throw new KumuError(`Row ${r + 1}, column ${c + 1}: cell overlaps a rowspan from an earlier row`);
       cover.forEach((k) => taken.add(k));
       out.push([r, c, d]);
       c += cs;
@@ -31,7 +31,7 @@ export function tableGrid(rows: unknown[][], n: number, pad = false): [number, n
         }
     let have = 0;
     for (let j = 0; j < n; j++) if (taken.has(key(r, j))) have++;
-    if (have < n) throw new KumuError(`${r + 1} 行目のセルが ${have} 列分しかない（列は ${n}。colspan は覆う列の数だけ数える）`);
+    if (have < n) throw new KumuError(`Row ${r + 1} covers only ${have} of ${n} columns. Count each colspan by the number of columns it spans.`);
   });
   return out;
 }

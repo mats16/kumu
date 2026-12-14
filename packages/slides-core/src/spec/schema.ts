@@ -24,7 +24,7 @@ export const SPEC_PAGE: Record<string, Schema> = {
 const SLIDE_TYPES: Readonly<Record<string, SpecType>> = {
   ...SPEC_TYPE,
   speaker: {
-    name: "speaker", label: '登壇者は {"name": "山田 太郎", "role": "部長", "company": "Example"} の形で書く。各項目は省略可。非表示は {}',
+    name: "speaker", label: 'Use a speaker object such as {"name": "Aki", "role": "Director", "company": "Example"}. All fields are optional. Use {} to hide the speaker.',
     check: isDict, jsonSchema: () => jsSub(SPEAKER, "speaker"), brief: "{name?, role?, company?}",
   },
   referenceIds: { ...referenceIds, brief: "fact ID array" },

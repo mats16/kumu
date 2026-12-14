@@ -35,7 +35,7 @@ test("configure は対話で著者と表示言語を保存し、再実行で空�
   const first = cli(["configure"], env, "山田 太郎\n技術部長\nExample\n© 部門\nfr\nja\n");
   expect(first.status, first.stderr).toBe(0);
   expect(first.stdout.trim()).toBe(path);
-  expect(first.stderr).toContain("ja または en");
+  expect(first.stderr).toContain("ja or en");
   const saved = JSON.parse(readFileSync(path, "utf8"));
   expect(saved).toEqual({ author: { name: "山田 太郎", role: "技術部長", company: "Example" }, copyright: "© 部門", ui: { language: "ja" } });
   const other = { composer: "sharp", docs: { lang: "en" }, ui: { ...saved.ui, model: "sonnet" } };
@@ -54,7 +54,7 @@ test("旧 init と引数付きの configure は対話せず設定も作らない
     const result = cli(argv, env, "名前\n\n\n\n\n");
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("configure");
-    expect(result.stderr).not.toContain("設定先");
+    expect(result.stderr).not.toContain("Settings file:");
     expect(existsSync(path)).toBe(false);
   }
   expect(cli(["--help"], env).stdout).not.toMatch(/^ +init\b/m);
@@ -81,7 +81,7 @@ test("author の設定値は項目ごとに引数と環境変数を優先し、�
     "--company": { value: ["会社"], source: "config" },
   });
   writeFileSync(path, '{"author":{"nme":"typo"}}');
-  expect(readConfig(env).errors[0]!.message).toMatch(/\/author\/nme.*name に書き直す/);
+  expect(readConfig(env).errors[0]!.message).toMatch(/\/author\/nme.*Use name/);
   writeFileSync(path, '{"author":{"role":12}}');
   expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
   expect(cli(["requests", "fixtures/samples/cover.json"], env).stderr).toContain("/author/role");
@@ -128,7 +128,7 @@ test.each([null, "", [], 1, [""]].map((value) => [value]))("不正な型や空�
   const settings = resolveSettings(args([["--lang", ["ja"]]]), ["--lang"], env);
   expect(settings.errors[0]).toBeInstanceOf(KumuError);
   expect(settings.errors[0]!.origin).toEqual({ file: path, pointer: "/docs/lang" });
-  expect(settings.errors[0]!.message).toContain("使わないならキーを消す");
+  expect(settings.errors[0]!.message).toContain("Remove the key if unused");
   expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
 });
 
@@ -141,9 +141,9 @@ test("配列に文字列は渡せず、近いキーと構文位置を示す", ()
   const { env, path } = setup({ docs: { theme_file: "themes" } });
   expect(resolveSettings(args(), ["--theme-file"], env).errors[0]!.message).toContain('"theme_file": ["./themes"]');
   writeFileSync(path, '{"docs": {"theme-file": []}}');
-  expect(readConfig(env).errors[0]!.message).toContain("theme_file に書き直す");
+  expect(readConfig(env).errors[0]!.message).toContain("Use theme_file");
   writeFileSync(path, '{\n "company": }');
-  expect(readConfig(env).errors[0]!.message).toMatch(/2 行 \d+ 字目/);
+  expect(readConfig(env).errors[0]!.message).toMatch(/Line 2, column \d+/);
 });
 
 test("設定を使わないコマンドと help は壊れたファイルを読まない", () => {
@@ -213,11 +213,11 @@ test("Docs のテーマ一覧も設定ファイルと環境変数・引数の優
   writeFileSync(join(home, "brand.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "theme", description: "設定のテーマ" }));
   const configured = cli(["themes"], env);
   expect(configured.status).toBe(0);
-  expect(configured.stdout).toContain("brand（既定）");
+  expect(configured.stdout).toContain("brand (default)");
   const overridden = cli(["themes", "--default-theme", "brand"], { ...env, KUMU_DOCS_DEFAULT_THEME: "standard" });
-  expect(overridden.stdout).toContain("brand（既定）");
+  expect(overridden.stdout).toContain("brand (default)");
   const fromEnv = cli(["themes"], { ...env, KUMU_DOCS_DEFAULT_THEME: "standard" });
-  expect(fromEnv.stdout).toContain("standard（既定）");
+  expect(fromEnv.stdout).toContain("standard (default)");
 });
 
 
@@ -245,7 +245,7 @@ test.each(["config", "env", "flag"])("copy-template は %s の既定ロゴをテ
   const blocked = join(dir, "blocked");
   const explicit = cli(["copy-template", manifest, "--out", blocked, ...extra], env);
   expect(explicit.status).toBe(2);
-  expect(explicit.stderr).toContain("複製先だけで解決できない");
+  expect(explicit.stderr).toContain("cannot resolve all sources and images in the copy");
   expect(existsSync(blocked)).toBe(false);
 });
 
@@ -316,7 +316,7 @@ test("CLI は既定のテーマと素材を探索し、Docs も同じ素材フ�
   writeFileSync(join(dir, "body.md"), "# 素材\n\n![ロゴ](logo.png)\n");
   const docs = cli(["lint", doc, "--assets", "missing"], { ...env, KUMU_ASSETS: "also-missing" });
   expect(docs.status).not.toBe(2);
-  expect(docs.stderr).not.toContain("assets にない");
+  expect(docs.stderr).not.toContain("Asset not found");
 });
 
 test.each(["theme_dir", "assets", "external", "browser"])("%s は設定ファイルから指定できない", (key) => {
@@ -384,7 +384,7 @@ test("live の設定は変更した項目だけを書き戻し、文書の言語
 test("設定ファイルのリンク先がないときは読み書きとも直し方を示し、リンクを置き換えない", async () => {
   const { env, path, home } = setup();
   symlinkSync("shared.json", path);
-  const error = /config\.json.*リンク先がない.*作成.*リンクを修正/;
+  const error = /config\.json.*symlink target is missing.*Create.*repair the link/;
   expect(() => uiSettings(readConfig(env))).toThrow(error);
   await expect(saveSettings({ language: "ja" }, env)).rejects.toThrow(error);
   expect(lstatSync(path).isSymbolicLink()).toBe(true);
@@ -414,5 +414,5 @@ test.each(["language", "model", "reasoning_effort"])("ui.%s の不正な値は l
 
 test("ui の未知キーは近い設定名を示す", () => {
   const { env } = setup({ ui: { reasoning_effor: "low" } });
-  expect(readConfig(env).errors[0]!.message).toContain("reasoning_effort に書き直す");
+  expect(readConfig(env).errors[0]!.message).toContain("Use reasoning_effort");
 });

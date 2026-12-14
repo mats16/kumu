@@ -98,7 +98,7 @@ The settings gear in every Live screen edits `display_language`, `author` and `c
 Changes to language and model preferences are saved to this file and shared by browsers and ports using the same `KUMU_HOME`. Changes take effect in the current tab and on the next page load elsewhere.
 
 - `display_language` accepts `"en"` or `"ja"`. Without it, the browser's preferred language selects Japanese for `ja` and English otherwise. This setting affects the Live interface only. CLI messages and lint diagnostics are always in English. Source text, user feedback and `docs.lang` are preserved.
-- `agent.reply_language` sets Claude’s reply language in Live to English (`"en"`) or Japanese (`"ja"`). Omit it to let Claude choose independently of the interface language. Live reads it on each chat request. The source language stays unchanged unless you ask for a translation.
+- `agent.reply_language` sets Claude’s reply language in Live to English (`"en"`) or Japanese (`"ja"`). Live reads this key on each chat request. If omitted, Live leaves the reply language unset. Claude Code honors its user and local `language` settings. If neither sets a language, Claude chooses. Live never uses the interface language to set the reply language. The source language stays unchanged unless you ask for a translation.
 - `agent.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
 - `agent.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
 

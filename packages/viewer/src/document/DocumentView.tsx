@@ -16,7 +16,7 @@ type Props<T extends ViewerInput> = DocumentViewerOptions & {
   closeSidebar?(): void;
 };
 
-export function DocumentView<T extends ViewerInput>({ input: source, title, home, actions, sidebar, closeSidebar, renderer, syncHash = false }: Props<T>) {
+export function DocumentView<T extends ViewerInput>({ input: source, title, hideLogo, home, actions, sidebar, closeSidebar, renderer, syncHash = false }: Props<T>) {
   // 別の Preact ルートにも同じ画面を埋め込めるように、目次とポップオーバーの ID を分ける。
   const [id] = useState(() => "kumu-docs-" + crypto.getRandomValues(new Uint32Array(2)).join("-"));
   const { input, ready, rendered, fontErrors } = useRenderedPages(source, renderer);
@@ -59,7 +59,7 @@ export function DocumentView<T extends ViewerInput>({ input: source, title, home
     <div ref={root} class="kumu-docs kumu-light" onKeyDown={(e) => { if (e.key === "Escape") closeOverlay(); }}>
       <header class="kumu-docs-top">
         <div class="kumu-docs-name">
-          {home}<span class="kumu-docs-brand">kumu</span>
+          {home}{!hideLogo && <span class="kumu-docs-brand">kumu</span>}
           {!home && <Icon class="kumu-docs-mark" size={23} d={SERVICE_ICON.docs} />}
           {title ?? <strong class="kumu-docs-title" title={deck.title}>{deck.title}</strong>}
         </div>

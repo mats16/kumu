@@ -138,7 +138,7 @@ if (result.canvas) {
 
 `layoutControls: true` keeps the measured graph in memory. Pass the returned `layoutControls` to show Mind map, Flow and the flow direction button next to the title. Switching recomputes the root layout locally and leaves the source and nested layout settings intact. A graph that cannot form a tree stays in Flow and shows an error. The controls contain a function and cannot travel in JSON. Omit them for a fixed layout.
 
-The optional `onTitleClick` callback makes the board name a button. The host handles the click.
+Set `hideLogo: true` to hide the kumu wordmark and show the board icon and name in the upper-left panel. The optional `onTitleClick` callback makes the board name a button. The host handles the click.
 
 The input is the JSON `kumu html canvas.json` embeds: `{ canvas, images? }`, where `images` maps references to `data:` or `https:` URLs; a `resolveImage` option answers only the references `images` lacks. The browser compiler reads only injected `files` / `fs`, never host files or the network. The Node entry (`@mats16/kumu`) also exports `compileCanvas` with host file access, `htmlCanvas` for an HTML string with embedded images that loads its fonts from Google Fonts, and `renderCanvasImage` for bytes. `CanvasScene` holds the board for the current view. Node and group rectangles use board coordinates. Text and graphics inside each box use local coordinates. `renderCanvasToSvg` is exported from `@mats16/kumu/viewer` for a synchronous SVG or `crop` by id; unresolved assets yield placeholders and warnings through `options.warnings`; the mounted viewer also exposes its latest `warnings`.
 

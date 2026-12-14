@@ -6,7 +6,7 @@ type Ref<T> = RefObject<T | null>;
 export type CanvasRefs = { root: Ref<HTMLDivElement>; svg: Ref<SVGSVGElement>; world: Ref<SVGGElement>; menu: Ref<HTMLDetailsElement>; summary: Ref<HTMLElement> };
 
 export type CanvasView = {
-  refs: CanvasRefs; title: string; onTitleClick?: () => void; scale: number; exporting: boolean; canCopy: boolean; status: string;
+  refs: CanvasRefs; title: string; hideLogo?: boolean; onTitleClick?: () => void; scale: number; exporting: boolean; canCopy: boolean; status: string;
   controls?: CanvasLayout; changing: boolean; layoutError: string; dismissError(): void;
   change(layout: CanvasLayout["layout"], direction?: CanvasLayout["direction"]): void;
   zoom(factor: number): void; fit(): void; exportImage(copy: boolean): void;
@@ -30,7 +30,9 @@ function Canvas(v: CanvasView) {
     <div ref={r.root} class="kumu-canvas kumu-light" tabIndex={0} aria-label={v.title}>
       {/* 箱は canvas-viewer.ts が id ごとに入れ替える */}
       <svg ref={r.svg} class="kumu-canvas-board" width="100%" height="100%"><g ref={r.world} /></svg>
-      <div class="kumu-canvas-panel kumu-canvas-heading" aria-label={tr("Board information", "ボード情報")}><span class="kumu-canvas-brand">kumu</span><Icon class="kumu-canvas-mark" size={23} d={SERVICE_ICON.canvas} />
+      <div class="kumu-canvas-panel kumu-canvas-heading" aria-label={tr("Board information", "ボード情報")}>
+        {!v.hideLogo && <span class="kumu-canvas-brand">kumu</span>}
+        <Icon class="kumu-canvas-mark" size={23} d={SERVICE_ICON.canvas} />
         {v.onTitleClick ? <button type="button" class="kumu-canvas-title" aria-haspopup="dialog" title={tr("Edit file details", "ファイル情報を編集")} onClick={v.onTitleClick}>{v.title || tr("Untitled", "無題")}</button>
           : <div class="kumu-canvas-title">{v.title}</div>}
         {v.controls && <CanvasLayoutButtons layout={v.controls.layout} direction={v.controls.direction} changing={v.changing} change={v.change} />}

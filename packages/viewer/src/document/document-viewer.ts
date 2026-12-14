@@ -6,6 +6,7 @@ import { DocumentView } from "./DocumentView.tsx";
 
 export type DocumentViewerOptions = {
   renderer?: Renderer;
+  hideLogo?: boolean;
   /** true ならページと URL の #p1 などを同期する。 */
   syncHash?: boolean;
 };
@@ -17,7 +18,7 @@ export function mountDocumentViewer(root: HTMLElement, input: ViewerInput, optio
   function update(next: ViewerInput) {
     if (destroyed) return;
     assertSceneFormat(next.deck);
-    render(h(DocumentView, { input: next, renderer: options.renderer, syncHash: options.syncHash }), root);
+    render(h(DocumentView, { input: next, renderer: options.renderer, syncHash: options.syncHash, hideLogo: options.hideLogo }), root);
   }
   update(input);
   return {

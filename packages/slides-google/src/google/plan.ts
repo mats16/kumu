@@ -1,6 +1,6 @@
 import { KumuError } from "@kumu/core/errors";
 import { guard, SLIDES, type GoogleClient } from "@kumu/google";
-import { composerChange, lastComposer, STAMP, revision } from "./revision.ts";
+import { composerChange, lastComposer, readAtRevision, STAMP, revision } from "./revision.ts";
 import { PAGE_KEY, pageKey, indexPageRequests, PAGE_HASH } from "../presentation/page-identity.ts";
 import { notesOf } from "../presentation/notes.ts";
 import { deckFont } from "@kumu/slides-core/theme";
@@ -32,6 +32,7 @@ export interface Plan {
 export interface PlanOptions {
   force?: boolean;
   theme?: Theme | null;
+  syncDefaultPageNumber?: boolean;
   only?: Set<string> | null;
   p?: any;
   checkedIcons?: ReadonlySet<string>; // 同じ実行の複製前に確かめた名前（回線の失敗も含む）
@@ -53,7 +54,7 @@ export async function buildPlan(pid: string, deck: BuildInput, o: PlanOptions): 
     client.clock.lap("GET");
   }
   const { themed, q, reqs } = resolveBuild(deck, p, theme);
-  const numbered = theme ? numberReqs(theme[1], p) : [];
+  const numbered = theme ? numberReqs(theme[1], p, o.syncDefaultPageNumber) : [];
   const { owners: owner, hashes: digest, links } = indexPageRequests(deck, reqs);
   const olds: string[] = (p.slides ?? []).map((s: any) => s.objectId);
   const have: Record<string, string[]> = {}, keep: Record<string, string> = {};
@@ -135,9 +136,11 @@ export async function buildPlan(pid: string, deck: BuildInput, o: PlanOptions): 
 
 export const GUARD_SRC = "ページのファイル（deck.json）";
 
+export const NOTES_FIELDS = "slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))";
+
 /** ページの数が同じなら、全部を組んだときに build がノートを書き換えるページの番号（ノートのないページは空のノート）。ページの数が違えば null。 */
-export async function notesChanged(pid: string, deck: BuildInput, client: GoogleClient): Promise<number[] | null> {
-  const p = await client.request("GET", `${SLIDES}/${pid}?fields=slides(objectId,slideProperties(notesPage(notesProperties,pageElements(objectId,shape(text)))))`);
+export async function notesChanged(pid: string, deck: BuildInput, client: GoogleClient, expected?: string): Promise<number[] | null> {
+  const p = await readAtRevision(pid, client, expected, NOTES_FIELDS);
   if ((p.slides ?? []).length !== deck.slides.length) return null;
   const before = notesOf(p.slides);
   return deck.slides.flatMap((s, k) => ((deck.notes[s] || "").replace(/\n+$/, "") !== before[String(k + 1)] ? [k + 1] : []));
@@ -151,7 +154,7 @@ export async function previewBuild(
   theme: Theme | null,
   only: Set<string> | null,
   p: any,
-  o: { ignoredCommentIds?: ReadonlySet<string>; iconsCacheFile?: string; client: GoogleClient },
+  o: Pick<PlanOptions, "client" | "iconsCacheFile" | "syncDefaultPageNumber"> & { ignoredCommentIds?: ReadonlySet<string> },
 ) {
   const client = o.client;
   const [screen, last] = await Promise.all([guard(pid, () => revision(pid, client), STAMP, GUARD_SRC, { stop: false, ignoredCommentIds: o.ignoredCommentIds, client }).then((s) => s ?? []), lastComposer(pid, client)]);
@@ -161,8 +164,8 @@ export async function previewBuild(
     try { composerChange(last, want, { force: true, only: true }); }
     catch (e) { if (e instanceof KumuError) screen.push(e.message); else throw e; }
   }
-  const x = await buildPlan(pid, deck, { force, theme, only: force ? null : only, p, client, iconsCacheFile: o.iconsCacheFile });
+  const x = await buildPlan(pid, deck, { force, theme, only: force ? null : only, p, client, iconsCacheFile: o.iconsCacheFile, syncDefaultPageNumber: o.syncDefaultPageNumber });
   return { presentationId: pid, ...(deck.description === undefined ? {} : { description: deck.description }),
     ...(last === want ? {} : { composer: { from: last, to: want } }), theme: [...x.themed, ...(x.numbered.length ? ["ページ番号の位置"] : [])], rebuild: x.rebuilt, frozen: deck.slides.flatMap((s, k) => (x.frozen.has(s) ? [k + 1] : [])),
-    kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck, client), screen };
+    kept: Object.keys(x.keep).length - x.frozen.size, remove: x.old.length, moves: x.moves.length, notes: await notesChanged(pid, deck, client, x.p.revisionId), screen };
 }

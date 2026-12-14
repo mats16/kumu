@@ -6,6 +6,7 @@ import type { LiveSlidesInput } from "../../server/preview.ts";
 import type { SlidesState } from "../../server/slides.ts";
 import { pageFromHash, replacePageHash } from "@kumu/viewer/page-links";
 import { useRenderedPages } from "@kumu/viewer/use-rendered-pages";
+import { PublishButton } from "./Publish.tsx";
 import { SettingsButton } from "../settings.tsx";
 import { Chat, CHAT_ICON } from "../chat/Chat.tsx";
 import { Annotate } from "./Annotate.tsx";
@@ -18,7 +19,7 @@ import { PageChecks, VariantPanel, PAGE_ICON, ELEMENT_ICON, CLOSE_ICON } from ".
 const GRID_ICON = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
 const STRIP_ICON = "M3 4h18v16H3zM9 4v16M3 9h6M3 15h6", LEFT = "M15 6l-6 6 6 6", RIGHT = "M9 6l6 6-6 6";
 
-export function SlidesApp({ input: source, title, feedback, error, revision, state: live, home }: { home: ComponentChildren; error: string; input: LiveSlidesInput; title: ComponentChildren; feedback: boolean; revision?: string; state: SlidesState | null }) {
+export function SlidesApp({ input: source, title, canPublish, feedback, error, revision, state: live, home }: { home: ComponentChildren; canPublish: boolean; error: string; input: LiveSlidesInput; title: ComponentChildren; feedback: boolean; revision?: string; state: SlidesState | null }) {
   const next = useMemo(() => ({ ...source, revision }), [source, revision]);
   const { input, ready, rendered } = useRenderedPages(next);
   const deck = input.deck, count = deck.pages.length, diagnostics = input.diagnostics ?? [];
@@ -104,7 +105,7 @@ export function SlidesApp({ input: source, title, feedback, error, revision, sta
   const chatVariant = context && context === shownProposal ? item : undefined;
   const contextName = context ? chatPick?.label ?? (chatVariant && active ? chatVariant.label : chosen?.ancestors.at(-1)?.label ?? name) : undefined;
   return (
-    <div class={`live-app kumu-light${panel || target ? " live-with-side" : ""}${grid ? " live-grid" : collapsed ? " live-collapsed" : ""}`} onClickCapture={(e) => { if (e.target instanceof Element && e.target.closest("a") && !e.target.closest(".live-slideshow, .live-home")) e.preventDefault(); }}>
+    <div class={`live-app kumu-light${panel || target ? " live-with-side" : ""}${grid ? " live-grid" : collapsed ? " live-collapsed" : ""}`} onClickCapture={(e) => { if (e.target instanceof Element && e.target.closest("a") && !e.target.closest(".live-slideshow, .live-home, .live-publish")) e.preventDefault(); }}>
       <header class="live-top">
         {home}
         <span class="live-brand">kumu</span>
@@ -114,6 +115,7 @@ export function SlidesApp({ input: source, title, feedback, error, revision, sta
         {undoId && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(undoId)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
         <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         {slideshow.controls}
+        <PublishButton revision={canPublish ? input.revision : undefined} disabled={!!error || input.revision !== revision} />
         {!feedback && <IconButton class="live-chat-toggle" d={CHAT_ICON} label={tr("Chat", "チャット")} aria-pressed={panel === "chat"} onClick={() => setPanel(panel === "chat" ? null : "chat")} />}
       </header>
       <nav class="live-rail" ref={rail} aria-label={tr("Pages", "ページの一覧")} hidden={collapsed && !grid}>

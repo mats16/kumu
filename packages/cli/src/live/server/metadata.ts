@@ -1,12 +1,12 @@
 import { lstatSync, readFileSync } from "node:fs";
-import { inputFile } from "@kumu/core/fs";
+import { inputFile, type VirtualFS } from "@kumu/core/fs";
 import { parseJson } from "@kumu/core/json";
 import { writeFileAtomic } from "@kumu/core/home";
 import { ConflictError, formatJsonLike, sha256 } from "../../source-file.ts";
 import { liveError } from "./app.ts";
 
-export function metadata(file: string) {
-  const raw = inputFile(file, () => readFileSync(file, "utf8"));
+export function metadata(file: string, fs?: VirtualFS) {
+  const raw = inputFile(file, () => fs ? fs.readText(file) : readFileSync(file, "utf8"));
   const data = inputFile(file, () => parseJson(raw)) as Record<string, unknown>;
   // 単独で開いたスライドのページや要素に name や description は書けない。
   if (data?.kind !== "deck" && data?.kind !== "canvas" && data?.kind !== "document") return;

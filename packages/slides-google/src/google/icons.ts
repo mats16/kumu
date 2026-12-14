@@ -23,6 +23,14 @@ export async function warm(requests: readonly Req[], get: ((u: string) => Promis
   return urls;
 }
 
+export class MissingIconError extends KumuError {
+  readonly icon: string;
+  constructor(icon: string) {
+    super(`アイコンがない: ${icon}。名前は https://icon-sets.iconify.design/ で探す`);
+    this.icon = icon;
+  }
+}
+
 /** [slides-component-004] Iconify のアイコンの名前があるかを、名前ごとに 1 回だけ HEADING で確かめる（間違いは、組むときに Slides API の「画像を取れない」としか出ない）。
  * 404 なら止める。ほかの失敗（回線・5xx）は警告だけにして組む（Slides API が取れなければ、そこで止まる）。 */
 export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<string> | undefined, client: GoogleClient, iconsCacheFile = iconsVerifiedPath()): Promise<Set<string>> {
@@ -41,7 +49,7 @@ export async function checkIcons(names: Iterable<string>, checked: ReadonlySet<s
     } catch (e) {
       status = (e as Error).message;
     }
-    if (status === 404) throw new KumuError(`アイコンがない: ${name}。名前は https://icon-sets.iconify.design/ で探す`);
+    if (status === 404) throw new MissingIconError(name);
     if (typeof status === "number" && status < 400) {
       try {
         mkdirSync(dirname(iconsCacheFile), { recursive: true });

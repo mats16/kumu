@@ -1,7 +1,14 @@
 import { KumuError } from "@kumu/core/errors";
-import { DRIVE, type GoogleClient } from "@kumu/google";
+import { DRIVE, DriveConflictError, SLIDES, type GoogleClient } from "@kumu/google";
 
 export const STAMP = "kumu_slide_revision"; // 組んだときのリビジョン（revision）を、Drive のファイルの appProperties に残す（guard が比べる）
+
+/** 途中で読み直したデータを使う前に、その応答の版を確かめる。 */
+export async function readAtRevision(pid: string, client: GoogleClient, expected: string | undefined, fields = "") {
+  const p = await client.request("GET", `${SLIDES}/${pid}?fields=revisionId${fields && "," + fields}`);
+  if (expected && p.revisionId !== expected) throw new DriveConflictError("組んでいる間に共同編集されたため、リビジョンを記録せずに止める");
+  return p;
+}
 
 /** URL のクエリの値にする（"/" は残す）。 */
 export const encodeQueryValue = (s: string): string =>

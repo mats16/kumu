@@ -2,6 +2,7 @@
 // kumu 統合 CLI。JSON の apiVersion とコマンドで各形式の処理へ振り分ける。
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import type { LiveWeb } from "./live/server/app.ts";
 import type { PreviewStartOptions } from "./live/server/preview.ts";
 import { KumuError } from "@kumu/core/errors";
 import { nearKey } from "@kumu/core/schema";
@@ -21,7 +22,7 @@ import { createCatalog } from "./search/catalog.ts";
 import { askedHelp, one, parseArgs } from "./args.ts";
 import { main as slidesMain } from "./slides.ts";
 
-export async function main(argv = process.argv.slice(2), client?: GoogleClient, start: PreviewStartOptions = {}): Promise<void> {
+export async function main(argv = process.argv.slice(2), client?: GoogleClient, start: PreviewStartOptions & { web?: LiveWeb } = {}): Promise<void> {
   if (argv[0] === "--version") return slidesMain(argv, client);
   const help = askedHelp(argv), a = help === null ? parseArgs(argv) : undefined;
   const cmd = a?.pos[0] ?? help;
@@ -50,7 +51,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
       const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
-    const server = await listen(one(live, "--port"));
+    const server = await listen(one(live, "--port"), start.web);
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl) => {
       const preview = { rejectInitialBuildError: true, server, pickerUrl };
       if (kind === "docs") await docsMain(["live", file, ...docFlags], client, { ...preview, previewOnly: live.bools.has("--feedback") });

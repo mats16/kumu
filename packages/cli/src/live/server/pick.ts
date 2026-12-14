@@ -75,7 +75,7 @@ function createInput(dir: string, candidate: NewInput, en: boolean): void {
 }
 
 export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
-  const app = createLocalApp(() => server.port, server.refreshBrand);
+  const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
   const active = new Map<string, { file: string; pickerUrl: string }>();
   let opening = false;
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })
@@ -137,7 +137,7 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
       if (path && (e instanceof KumuError || ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? ""))) return c.redirect("/");
       throw e;
     }
-    return sendShell(c, "kumu live", { pick });
+    return sendShell(c, "kumu live", { pick, devRevision: server.web?.revision });
   });
   app.get("/:kind{slides|canvas|docs}", (c) => c.redirect("/"));
   server.use(app);

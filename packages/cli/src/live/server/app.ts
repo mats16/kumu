@@ -7,7 +7,9 @@ import { KumuError } from "@kumu/core/errors";
 import { readConfig, uiSettings, saveLiveSettings, type UiSettings } from "../../config.ts";
 import { ConflictError, ForbiddenError } from "../../source-file.ts";
 import { IMAGE_MB, MAX_IMAGES } from "../chat-images.ts";
-import { LIVE_CSS, LIVE_JS } from "../web.gen.ts";
+import * as bundled from "../web.gen.ts";
+
+export type LiveWeb = { readonly LIVE_JS: string; readonly LIVE_CSS: string; readonly revision?: string };
 
 /** live の画面の CSP。画面は /assets から読み、書体は Google Fonts から読む（Canvas の画像の書き出しは書体を fetch する）。 */
 export const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.gstatic.com";
@@ -43,7 +45,7 @@ export function localGuard(port: () => number): MiddlewareHandler {
 const limit = (mb: number) => bodyLimit({ maxSize: mb * 1024 * 1024, onError: (c) => c.json({ error: `リクエスト本文が大きすぎる（上限 ${mb}MB）` }, 413) });
 
 /** 通信の確認・本文の上限・エラーの変換を済ませた Hono。port は待ち受けたあとに決まるので、呼ぶたびに読む。 */
-export function createLocalApp(port: () => number, refreshBrand: () => void): Hono {
+export function createLocalApp(port: () => number, refreshBrand: () => void, web: LiveWeb = bundled): Hono {
   const app = new Hono();
   app.use(localGuard(port));
   const normal = limit(2), chat = limit(2 + Math.ceil(MAX_IMAGES * IMAGE_MB * 4 / 3));
@@ -72,8 +74,9 @@ export function createLocalApp(port: () => number, refreshBrand: () => void): Ho
     if (company !== undefined || copyright !== undefined) refreshBrand();
     return c.json({ ok: true });
   });
-  app.get("/assets/live.js", (c) => c.body(LIVE_JS, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" }));
-  app.get("/assets/live.css", (c) => c.body(LIVE_CSS, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" }));
+  if (web.revision !== undefined) app.get("/assets/revision", (c) => c.text(web.revision!, 200, { "cache-control": "no-store" }));
+  app.get("/assets/live.js", (c) => c.body(web.LIVE_JS, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" }));
+  app.get("/assets/live.css", (c) => c.body(web.LIVE_CSS, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" }));
   app.notFound((c) => c.json({ error: c.req.header("X-Kumu-Language") === "en" ? `Unknown API: ${c.req.method} ${c.req.path}` : `未知の API: ${c.req.method} ${c.req.path}` }, 404));
   return app;
 }

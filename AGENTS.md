@@ -51,6 +51,7 @@ Use Bun 1.4.5 (`.bun-version`). Other versions change the generated viewer.
 
 ```sh
 bun install
+bun run dev                   # Live in ./playground. Browser code reloads on save. Restart for server changes.
 bun test                      # every *.test.ts
 bunx tsc --noEmit -p .        # must pass
 bun run test:node             # build dist/npm, pack it, install the tarball in an empty folder, run Node, types, npx, bunx

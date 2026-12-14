@@ -112,7 +112,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   o.routes?.(app, ctx);
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.server) app.get("/", (c) => c.redirect("/" + o.kind));
-  app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live"));
+  app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live", { devRevision: server.web?.revision }));
   server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
   console.error(`${url} (watching ${file})`);
   // kumu live の Agent が読む 1 行。--feedback のときだけ、次に打つ live-poll を添える

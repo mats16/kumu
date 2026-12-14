@@ -19,12 +19,17 @@ async function bundle(entry: string): Promise<string> {
 const head = "// 生成したファイル。直さずに bun tools/gen_web.ts を回す\n";
 const line = (name: string, value: string) => `export const ${name} = ${JSON.stringify(value)};\n`;
 
+export function bundleLive() {
+  const live = "packages/cli/src/live/web";
+  return Promise.all([bundle(`${live}/main.tsx`), bundle(`${live}/live.css`)]);
+}
+
 export async function bundleWeb(): Promise<{ viewer: string; live: string; variants: string }> {
   if (Bun.version !== "1.4.5") throw new Error("画面の生成とテストには Bun 1.4.5 を使う（.bun-version）。");
-  const live = "packages/cli/src/live/web", variants = "packages/cli/src/variants/web";
-  const [viewer, viewerCss, liveJs, liveCss, variantsJs, variantsCss] = await Promise.all([
+  const variants = "packages/cli/src/variants/web";
+  const [viewer, viewerCss, [liveJs, liveCss], variantsJs, variantsCss] = await Promise.all([
     bundle("packages/viewer/src/html-entry.ts"), bundle("packages/viewer/src/html-entry.css"),
-    bundle(`${live}/main.tsx`), bundle(`${live}/live.css`), bundle(`${variants}/main.tsx`), bundle(`${variants}/variants.css`),
+    bundleLive(), bundle(`${variants}/main.tsx`), bundle(`${variants}/variants.css`),
   ]);
   return {
     viewer: head + line("VIEWER_JS", viewer) + line("VIEWER_CSS", viewerCss),

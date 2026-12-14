@@ -1,8 +1,9 @@
 ---
 name: kumu-flow-builder
 description: >-
-  Create, adapt or compare reusable project skills for producing slides and documents with kumu.
-  Use for requests like 「資料作成の手順をスキルにしたい」「月報の制作フローを改善したい」.
+  Create, adapt or compare project workflows for kumu slides and documents, including
+  audience recipes and reviews of recurring corrections. Use for requests like
+  「資料作成の手順をスキルにしたい」「月報のレシピを作りたい」「制作フローを改善したい」.
   For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.
 ---
 
@@ -14,12 +15,16 @@ Design the reusable process with the user. By default, deliver a **project skill
 |---|---|
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
 | Reproduce the ai-desktools process | Adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
+| Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
+| Learn from corrections across materials | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. A review produces proposals only. |
 | Compare versions or tune quality | Read [Comparing workflows](references/comparing-workflows.md). |
 | Explicitly run a bundled example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the interview and create no skill. |
 
 ## Design together
 
 Read the existing process and a representative request if available. Start with the outcome, the error the team wants to catch and a proposed sequence. Ask about the **next undecided step** in the user's language, offer a concrete choice and its cost, then wait. Use the answer to update the sequence and shape the next question. Don't send the entire table as a questionnaire or write the finished workflow while decisions are pending.
+
+If the project already uses recipes or the team wants different treatments for different readers, read [project recipes](references/recipes.md). Keep the project's menu and connect selection to the brief and the final check. A team that also wants a retrospective can use the same private record.
 
 For each step, ask what it produces and what must be true before the next step starts. Distinguish a check that blocks work, a review that can overlap it, and a notice that needs no reply. Show how a rejection changes the route. If a required input or reviewer is missing, the workflow must stop and request a decision unless the team already agreed on a fallback. Never skip a required trial because the planned pages lack the selected form.
 
@@ -42,7 +47,7 @@ Name new skills `kumu-flow-<task>` by default, for example `kumu-flow-quarterly-
 
 Use the project's existing skill directory for the target agent. Otherwise use `.agents/skills/<name>/SKILL.md` for Codex and pi, or `.claude/skills/<name>/SKILL.md` for Claude Code. Keep one copy, including when directories are symlinked. Update the intended project skill in place. Avoid name collisions with installed skills and leave kumu-managed copies untouched. Write a standalone Markdown guide only if explicitly requested.
 
-Both examples are complete skill templates stored under ordinary filenames so installing kumu does not register them. Start from the relevant example. Set the YAML `name` to the project skill's directory name (lowercase words separated by hyphens). Describe the team's task and its boundaries in `description` using the team's vocabulary. For example, “Prepare the quarterly executive review from the close report and minutes. For a single chart edit use kumu-slides.”
+The examples are complete skill templates stored under ordinary filenames so installing kumu does not register them. Start from the relevant example. Set the YAML `name` to the project skill's directory name (lowercase words separated by hyphens). Describe the team's task and its boundaries in `description` using the team's vocabulary. For example, “Prepare the quarterly executive review from the close report and minutes. For a single chart edit use kumu-slides.”
 
 Set invocation for the **generated skill** independently of the builder. Confirm which agents will discover it. The controls below enforce explicit invocation in Codex, pi and Claude Code. Other hosts may still suggest the skill. In particular, [Gemini CLI](https://geminicli.com/docs/cli/skills/) reads both `.gemini/skills` and shared `.agents/skills` and ignores these controls. If a team needs strict manual activation on an unsupported host, explain the limitation before installing and offer to keep the instructions outside its skill directories.
 
@@ -75,4 +80,4 @@ Check the directory name against the frontmatter and open every local link. Test
 
 For a workflow-only request, test on paper without generating example materials. Walk a realistic request through the file. Check both sides of each threshold, fewer eligible pages than N, rejection, an unavailable reviewer and a corrected figure. Verify which files the next person can open and where work stops. Fix ambiguous handoffs.
 
-For a requested trial run, use fresh sessions in a separate working folder. Check which skills and references were actually opened and inspect the resulting files. A test never grants permission to publish. Report the path, activation mode, a matching request and a near miss. Give the target agent's command (`$<name>` in Codex, `/skill:<name>` in pi, `/<name>` in Claude Code). Distinguish a walkthrough from a live selection test.
+For a requested trial run, use fresh sessions in a separate working folder. Check which skills and references were actually opened and inspect the resulting files. For combined recipes, check each one on its intended page or section. A selection exercise alone can miss omissions during production. A test never grants permission to publish. Report the path, activation mode, a matching request and a near miss. Give the target agent's command (`$<name>` in Codex, `/skill:<name>` in pi, `/<name>` in Claude Code). Distinguish a walkthrough from a live selection test.

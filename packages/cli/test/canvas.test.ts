@@ -197,6 +197,63 @@ test.skipIf(!existsSync(CHROME))("Canvas のブラウザーコンパイル・曲
         check(root.querySelector(".kumu-canvas-heading").textContent === compiled.canvas.title && !root.querySelector(".kumu-canvas-brand") && root.querySelector(".kumu-canvas-mark").getBoundingClientRect().width > 0, "ロゴを隠し、アイコンと名前を残す");
         viewer.destroy(); viewer.fit(); viewer.update({ canvas: compiled.canvas });
         check(root.querySelector('[data-canvas-item="a"]'), "破棄したビューアーは次の表示を変えない");
+        check(!root.querySelector(".kumu-canvas-layout"), "配置済みの図には切り替えを出さない");
+        const interactive = await compileCanvas(input, { layoutControls: true });
+        class Layout {
+          #source = interactive.layoutControls;
+          get layout() { return this.#source.layout; }
+          get direction() { return this.#source.direction; }
+          resolve(view) { return this.#source.resolve(view); }
+        }
+        remounted.update({canvas: interactive.canvas, layoutControls: new Layout()});
+        const [map, flow, direction] = root.querySelectorAll(".kumu-canvas-layout button");
+        root.style.width = "360px";
+        const failCopy = async message => {
+          navigator.clipboard.write = async () => { throw new Error(message); };
+          root.querySelector("summary").click();
+          root.querySelector(".kumu-canvas-actions button:last-child").click();
+          await new Promise(requestAnimationFrame);
+          const status = root.querySelector('[role="status"]');
+          check(status.offsetHeight && status.textContent.includes(message), "書き出しエラー");
+        };
+        await failCopy("clipboard unavailable ".repeat(5));
+        const switchTo = async button => {
+          const rect = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          check(button.contains(hit), "狭幅で配置ボタンが隠れている");
+          button.click();
+          for (let i = 0; i < 120 && flow.disabled; i++) await new Promise(requestAnimationFrame);
+          check(!flow.disabled, "配置の計算が終わらない");
+        };
+        check(direction.disabled && map.ariaPressed === "true", "最初はマインドマップ");
+        await switchTo(flow);
+        check(!direction.disabled && flow.ariaPressed === "true", "フローに切り替え");
+        const branch = root.querySelector('[data-canvas-item="b"]');
+        const right = branch.getAttribute("transform");
+        const board = root.querySelector(".kumu-canvas-board");
+        board.dispatchEvent(new WheelEvent("wheel", {ctrlKey:true, deltaY:-400, cancelable:true}));
+        board.dispatchEvent(new WheelEvent("wheel", {deltaX:900, cancelable:true}));
+        check(remounted.viewport.x < 0, "拡大して右へ移動");
+        await switchTo(direction);
+        check(remounted.viewport.x > 0 && remounted.viewport.y > 0, "方向変更後に全体を表示");
+        check(direction.dataset.direction === "down" && branch.getAttribute("transform") !== right, "縦に再配置");
+        board.dispatchEvent(new WheelEvent("wheel", {deltaY:900, cancelable:true}));
+        await switchTo(map);
+        check(remounted.viewport.y > 0, "マインドマップへの切り替え後に全体を表示");
+        check(direction.disabled && map.ariaPressed === "true", "マインドマップに戻る");
+        remounted.update(await compileCanvas({...input, layout:"flow", edges:[]}, { layoutControls:true }));
+        board.dispatchEvent(new WheelEvent("wheel", {deltaX:32, cancelable:true}));
+        const beforeFailure = remounted.viewport;
+        await switchTo(map);
+        check(remounted.viewport.x === beforeFailure.x, "切り替え失敗時は表示位置を維持");
+        check(root.querySelector('[role="alert"]') && flow.ariaPressed === "true", "木にできない図を維持");
+        await failCopy("clipboard denied");
+        check(root.querySelector('[role="alert"]').offsetHeight, "配置エラーも表示");
+        await switchTo(flow);
+        direction.click();
+        remounted.update(compiled);
+        await new Promise(requestAnimationFrame);
+        check(!root.querySelector(".kumu-canvas-layout, [role=alert]"), "更新前の配置を破棄");
         remounted.destroy();
         return "pass";
       };
@@ -224,7 +281,7 @@ test("単一 HTML は Canvas と画像を埋め込み、書体は Google Fonts �
   const html = toCanvasHtml(canvas);
   expect(html).toContain('"canvas":'); expect(html).toContain('\\u003c/script>');
   expect(html).not.toContain('<script>alert(1)</script>'); expect(html).toContain("Content-Security-Policy");
-  expect(/<style>([^<]*)<\/style>/.exec(html)![1]).not.toContain("@font-face");
+  expect(/<style>(.*?)<\/style>/s.exec(html)![1]).not.toContain("@font-face");
   expect(html).toContain("https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://fonts.gstatic.com;");
 });
 
@@ -245,25 +302,25 @@ test.skipIf(!existsSync(CHROME))("Canvas の表示だけを切り替え、木に
   const chrome = await openChrome(join(dir, "profile"));
   try {
     await chrome.open(srv.url);
-    await chrome.until(`document.querySelector('.live-layout > button')?.disabled`, "マインドマップで方向が有効");
+    await chrome.until(`document.querySelector('.kumu-canvas-layout > button')?.disabled`, "マインドマップで方向が有効");
     expect(await chrome.evaluate<boolean>(`(() => {
-      const toggle = document.querySelector('.live-layout-toggle');
+      const toggle = document.querySelector('.kumu-canvas-layout-toggle');
       return parseFloat(getComputedStyle(toggle).borderRadius) >= toggle.offsetHeight / 2 &&
-        [...document.querySelectorAll('.live-layout button')].every(b => b.offsetWidth === b.offsetHeight && getComputedStyle(b).borderRadius === '50%');
+        [...document.querySelectorAll('.kumu-canvas-layout button')].every(b => b.offsetWidth === b.offsetHeight && getComputedStyle(b).borderRadius === '50%');
     })()`)).toBe(true);
-    const directionColor = "getComputedStyle(document.querySelector('.live-layout > button')).backgroundColor";
+    const directionColor = "getComputedStyle(document.querySelector('.kumu-canvas-layout > button')).backgroundColor";
     const disabledColor = await chrome.evaluate<string>(directionColor);
-    await chrome.click('.live-layout-toggle button:last-child');
-    await chrome.until(`document.querySelector('.live-layout > button:enabled') !== null`, "フローに切り替わらない");
+    await chrome.click('.kumu-canvas-layout-toggle button:last-child');
+    await chrome.until(`document.querySelector('.kumu-canvas-layout > button:enabled') !== null`, "フローに切り替わらない");
     expect(await chrome.evaluate<boolean>(`(() => {
-      const [map, flow, arrow] = [...document.querySelectorAll('.live-layout button')].map(b => getComputedStyle(b));
+      const [map, flow, arrow] = [...document.querySelectorAll('.kumu-canvas-layout button')].map(b => getComputedStyle(b));
       return map.color !== flow.color && arrow.color === 'rgb(255, 255, 255)' && arrow.backgroundColor !== flow.color;
     })()`)).toBe(true);
     const rightColor = await chrome.evaluate<string>(directionColor);
     expect(rightColor).not.toBe(disabledColor);
     const axis = (id: string, axis: string) => `document.querySelector('[data-canvas-item="${id}"]').transform.baseVal.getItem(0).matrix.${axis}`;
     expect(await chrome.evaluate<boolean>(`${axis("b", "e")} > ${axis("a", "e")}`)).toBe(true);
-    await chrome.click('.live-layout > button');
+    await chrome.click('.kumu-canvas-layout > button');
     await chrome.until(`${axis("b", "f")} > ${axis("a", "f")} && ${axis("b", "e")} !== ${axis("c", "e")}`, "縦にならない");
     const downColor = await chrome.evaluate<string>(directionColor);
     expect([disabledColor, rightColor]).not.toContain(downColor);
@@ -277,27 +334,27 @@ test.skipIf(!existsSync(CHROME))("Canvas の表示だけを切り替え、木に
     expect(JSON.parse(readFileSync(file, "utf8")).layout).toBe("mindmap");
     writeFileSync(file, "{");
     await chrome.until(`!!document.querySelector('.live-canvas-error')`, "保存エラーが出ない");
-    await chrome.click('.live-layout > button');
+    await chrome.click('.kumu-canvas-layout > button');
     await chrome.until(`document.querySelector('.live-layout-error')?.textContent.includes('修正して保存')`, "保存エラーの解消方法が出ない");
     expect(await chrome.evaluate<string>(directionColor)).toBe(downColor);
     writeFileSync(file, original);
-    await chrome.until(`!document.querySelector('.live-canvas-error') && document.querySelector('.live-layout > button').disabled`, "再ビルドで原稿の配置に戻らない");
-    await chrome.click('.live-layout-toggle button:last-child');
-    await chrome.until(`!!document.querySelector('.live-layout > button:enabled')`, "復旧後にフローに切り替わらない");
-    await chrome.click('.live-layout-toggle button:first-child');
-    await chrome.until(`document.querySelector('.live-layout-toggle button:first-child[aria-pressed=true]:enabled') !== null`, "マインドマップに戻らない");
+    await chrome.until(`!document.querySelector('.live-canvas-error') && document.querySelector('.kumu-canvas-layout > button').disabled`, "再ビルドで原稿の配置に戻らない");
+    await chrome.click('.kumu-canvas-layout-toggle button:last-child');
+    await chrome.until(`!!document.querySelector('.kumu-canvas-layout > button:enabled')`, "復旧後にフローに切り替わらない");
+    await chrome.click('.kumu-canvas-layout-toggle button:first-child');
+    await chrome.until(`document.querySelector('.kumu-canvas-layout-toggle button:first-child[aria-pressed=true]:enabled') !== null`, "マインドマップに戻らない");
     expect(readFileSync(file, "utf8")).toBe(original);
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
     expect(await chrome.evaluate<boolean>(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      const title = rect('.kumu-canvas-title'), controls = rect('.live-layout');
+      const title = rect('.kumu-canvas-title'), controls = rect('.kumu-canvas-layout');
       return title.width > 0 && title.right <= controls.left && controls.right <= rect('.live-settings-button').left && rect('.live-settings-button').right < rect('.kumu-canvas-menu').left;
     })()`)).toBe(true);
     writeFileSync(file, JSON.stringify({ ...input(), layout: "flow", edges: [] }));
     await chrome.until(`!document.querySelector('[data-canvas-item="c"]')`, "保存が画面に届かない");
-    await chrome.click('.live-layout-toggle button:first-child');
+    await chrome.click('.kumu-canvas-layout-toggle button:first-child');
     await chrome.until(`document.querySelector('.live-layout-error')?.textContent.includes('根')`, "木にできない理由が出ない");
-    expect(await chrome.evaluate<boolean>(`!!document.querySelector('.live-layout-toggle button:last-child[aria-pressed=true]') && !!document.querySelector('[data-canvas-item="b"]')`)).toBe(true);
+    expect(await chrome.evaluate<boolean>(`!!document.querySelector('.kumu-canvas-layout-toggle button:last-child[aria-pressed=true]') && !!document.querySelector('[data-canvas-item="b"]')`)).toBe(true);
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 60_000);
 

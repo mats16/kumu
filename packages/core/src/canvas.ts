@@ -21,6 +21,8 @@ export type CanvasEdge = {
   id: string; from: string; to: string; points: { x: number; y: number }[]; curved: boolean;
   color: ResolvedColor; width: number; dash: boolean; arrowhead: boolean; label: CanvasGraphic[];
 };
+export type CanvasLayout = { layout: "flow" | "mindmap"; direction: "right" | "down" };
+export type CanvasLayoutControls = CanvasLayout & { resolve(view: CanvasLayout): Promise<CanvasScene> };
 export type CanvasScene = {
   title: string;
   width: number; height: number; background: ResolvedColor; font: string; mono: string;

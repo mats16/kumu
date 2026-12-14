@@ -1,6 +1,8 @@
+import type { CanvasLayout } from "@kumu/core/canvas";
+import { tr } from "./i18n.ts";
 import type { ButtonHTMLAttributes, ComponentChildren } from "preact";
 
-export { tr } from "./i18n.ts";
+export { tr };
 export { DiagnosticList, diagnosticLine, LintBadge, lintText } from "./diagnostics.tsx";
 export { SvgView, parseSvg, nodesAt, PenLayer, type PenPoint, type PenStroke } from "./svg.tsx";
 
@@ -31,4 +33,22 @@ export function IconButton({ d, label, class: cls = "", size = 20, fill = false,
 
 export function Spinner({ children }: { children?: ComponentChildren }) {
   return <div class="kumu-spinner" role="status"><span class="kumu-ring" />{children}</div>;
+}
+
+export function CanvasLayoutButtons({ layout, direction, changing, change }: CanvasLayout & {
+  changing: boolean;
+  change(layout: CanvasLayout["layout"], direction?: CanvasLayout["direction"]): void;
+}) {
+  const map = layout === "mindmap", down = direction === "down";
+  return (
+    <div class="kumu-canvas-layout" role="group" aria-label={tr("Canvas layout", "Canvas のレイアウト")}>
+      <div class="kumu-canvas-layout-toggle">
+        <IconButton d="M9 9h6v6H9zM9 12H7Q5 12 5 9V5H2m7 7H7q-2 0-2 3v4H2m13-7h2q2 0 2-3V5h3m-7 7h2q2 0 2 3v4h3" label={tr("Mind map", "マインドマップ")} aria-pressed={map} disabled={changing} onClick={() => change("mindmap")} />
+        <IconButton d="M2 9h6v6H2zM16 9h6v6h-6zM8 12h7m-3-3 3 3-3 3" label={tr("Flow", "フロー")} aria-pressed={!map} disabled={changing} onClick={() => change("flow")} />
+      </div>
+      <IconButton data-direction={direction} d={down ? "M12 3v18m-7-7 7 7 7-7" : "M3 12h18m-7-7 7 7-7 7"} disabled={map || changing}
+        label={map ? tr("Direction applies to flow only", "方向はフローでのみ変更できます") : down ? tr("Flow down · switch to right", "縦方向から横方向に切り替え") : tr("Flow right · switch to down", "横方向から縦方向に切り替え")}
+        onClick={() => change("flow", down ? "right" : "down")} />
+    </div>
+  );
 }

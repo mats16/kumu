@@ -124,17 +124,19 @@ import { compileCanvas } from "@mats16/kumu/canvas";
 import { mountCanvasViewer } from "@mats16/kumu/viewer";
 import "@mats16/kumu/viewer.css"; // the board bar, zoom controls and options menu; without a CSS-aware bundler, load it with <link rel="stylesheet">
 
-const result = await compileCanvas(input, { files });
+const result = await compileCanvas(input, { files, layoutControls: true });
 if (result.canvas) {
-  const viewer = mountCanvasViewer(element, { canvas: result.canvas, images: imageUrls }, {
+  const viewer = mountCanvasViewer(element, { canvas: result.canvas, layoutControls: result.layoutControls, images: imageUrls }, {
     resolveIcon: (name, color) => iconUrl(name, color),
     webFonts: false
   });
   await viewer.ready;
-  // On a later snapshot: viewer.update({ canvas: nextCanvas, images: imageUrls }).
+  // After compiling another board: viewer.update({ canvas: next.canvas, layoutControls: next.layoutControls, images: imageUrls }).
   // On teardown: viewer.destroy().
 }
 ```
+
+`layoutControls: true` keeps the measured graph in memory. Pass the returned `layoutControls` to show Mind map, Flow and the flow direction button next to the title. Switching recomputes the root layout locally and leaves the source and nested layout settings intact. A graph that cannot form a tree stays in Flow and shows an error. The controls contain a function and cannot travel in JSON. Omit them for a fixed layout.
 
 Set `hideLogo: true` to hide the kumu wordmark and show the board icon and name in the upper-left panel. The optional `onTitleClick` callback makes the board name a button. The host handles the click.
 
@@ -142,6 +144,6 @@ The input is the JSON `kumu html canvas.json` embeds: `{ canvas, images? }`, whe
 
 Embedding in JavaScriptCore requires host-provided `setTimeout`, `clearTimeout`, and `structuredClone`, as well as the browser bundle.
 
-Identical input and settings reproduce the same layout. Updates can rearrange existing boxes; previous positions are not compiler inputs. The viewer preserves the viewport after manual interaction and animates by id, rather than guaranteeing fixed positions.
+Identical input and settings reproduce the same layout. Updates can rearrange existing boxes; previous positions are not compiler inputs. After manual interaction, `viewer.update()` preserves the viewport and animates by id. A successful layout or direction switch fits the new diagram to the viewport. A failed switch keeps the previous pan and zoom.
 
 When acknowledging with a custom inbox, keep `--out <same-folder>` alongside `--ack <id>`; the generated `next` commands carry it through so the following receive uses the same folder. Without `--out`, a manual acknowledgement suggests the default temporary inbox.

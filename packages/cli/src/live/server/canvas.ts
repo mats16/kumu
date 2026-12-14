@@ -1,7 +1,7 @@
 // Canvas の live の API：チャット欄の指示を Claude に送るか、選んだ箱の画像を添えて外部 Agent へ渡す。表示と保存での更新は preview.ts の session が受け持つ。
 import { readFileSync, realpathSync } from "node:fs";
 import { Hono } from "hono";
-import type { CanvasScene } from "@kumu/core/canvas";
+import type { CanvasLayout, CanvasScene } from "@kumu/core/canvas";
 import { chatApi } from "./chat.ts";
 import { ConflictError, sha256, type SourceInputs } from "../../source-file.ts";
 import { jsonBody, liveError } from "./app.ts";
@@ -20,7 +20,7 @@ export type CanvasFeedback = {
   createdAt: string;
   image: string;
 };
-export type CanvasLayout = { layout: "flow" | "mindmap"; direction: "right" | "down" };
+export type { CanvasLayout };
 export type CanvasView = CanvasLayout & { preview: boolean };
 export type CanvasState = { feedback: { id: string; status: CanvasFeedback["status"]; ids: string[] }[] };
 

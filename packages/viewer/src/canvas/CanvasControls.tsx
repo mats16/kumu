@@ -1,11 +1,14 @@
 import { render, type RefObject } from "preact";
-import { Icon, IconButton, SERVICE_ICON, tr } from "@kumu/ui";
+import type { CanvasLayout } from "@kumu/core/canvas";
+import { CanvasLayoutButtons, Icon, IconButton, SERVICE_ICON, tr } from "@kumu/ui";
 
 type Ref<T> = RefObject<T | null>;
 export type CanvasRefs = { root: Ref<HTMLDivElement>; svg: Ref<SVGSVGElement>; world: Ref<SVGGElement>; menu: Ref<HTMLDetailsElement>; summary: Ref<HTMLElement> };
 
 export type CanvasView = {
   refs: CanvasRefs; title: string; hideLogo?: boolean; onTitleClick?: () => void; scale: number; exporting: boolean; canCopy: boolean; status: string;
+  controls?: CanvasLayout; changing: boolean; layoutError: string; dismissError(): void;
+  change(layout: CanvasLayout["layout"], direction?: CanvasLayout["direction"]): void;
   zoom(factor: number): void; fit(): void; exportImage(copy: boolean): void;
 };
 
@@ -24,7 +27,7 @@ function ZoomControls({ scale, zoom, fit }: Pick<CanvasView, "scale" | "zoom" | 
 function Canvas(v: CanvasView) {
   const r = v.refs;
   return (
-    <div ref={r.root} class="kumu-canvas" tabIndex={0} aria-label={v.title}>
+    <div ref={r.root} class="kumu-canvas kumu-light" tabIndex={0} aria-label={v.title}>
       {/* 箱は canvas-viewer.ts が id ごとに入れ替える */}
       <svg ref={r.svg} class="kumu-canvas-board" width="100%" height="100%"><g ref={r.world} /></svg>
       <div class="kumu-canvas-panel kumu-canvas-heading" aria-label={tr("Board information", "ボード情報")}>
@@ -32,6 +35,7 @@ function Canvas(v: CanvasView) {
         <Icon class="kumu-canvas-mark" size={23} d={SERVICE_ICON.canvas} />
         {v.onTitleClick ? <button type="button" class="kumu-canvas-title" aria-haspopup="dialog" title={tr("Edit file details", "ファイル情報を編集")} onClick={v.onTitleClick}>{v.title || tr("Untitled", "無題")}</button>
           : <div class="kumu-canvas-title">{v.title}</div>}
+        {v.controls && <CanvasLayoutButtons layout={v.controls.layout} direction={v.controls.direction} changing={v.changing} change={v.change} />}
       </div>
       <ZoomControls scale={v.scale} zoom={v.zoom} fit={v.fit} />
       <details ref={r.menu} class="kumu-canvas-menu" onKeyDown={(e) => { if (e.key === "Escape") { r.menu.current!.open = false; r.summary.current!.focus(); e.preventDefault(); } e.stopPropagation(); }}>
@@ -41,7 +45,10 @@ function Canvas(v: CanvasView) {
           <button type="button" disabled={v.exporting || !v.canCopy} title={v.canCopy ? undefined : tr("Open in a browser that supports copying images.", "画像のコピーに対応したブラウザーで開く")} onClick={() => v.exportImage(true)}>{tr("Copy image", "画像をコピー")}</button>
         </div>
       </details>
-      <div class="kumu-canvas-panel kumu-canvas-status" role="status" style={{ display: v.status ? "block" : "none" }}>{v.status}</div>
+      <div class="kumu-canvas-panel kumu-canvas-status" hidden={!v.status && !v.layoutError}>
+        {v.layoutError && <div role="alert">{v.layoutError}<IconButton d="M6 6l12 12M6 18 18 6" label={tr("Close", "閉じる")} onClick={v.dismissError} /></div>}
+        <div role="status">{v.status}</div>
+      </div>
     </div>
   );
 }

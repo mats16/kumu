@@ -2,21 +2,22 @@
 import { KumuError } from "@kumu/core/errors";
 import { cloneWithOrigins, attachOrigins, getOrigin, setOrigin, rootOrigin } from "@kumu/core/origin";
 import { memoryFs, overlayFs, readJson } from "@kumu/core/fs";
-import type { CanvasScene, CanvasItem, CanvasEdge } from "@kumu/core/canvas";
+import type { CanvasLayoutControls, CanvasScene, CanvasItem, CanvasEdge } from "@kumu/core/canvas";
 import type { SceneDiagnostic } from "@kumu/core/scene";
 import { COLOR_VALUE } from "@kumu/elements/palette";
 import type { ElementOptions } from "@kumu/elements/options";
 import { resolveTheme, createElementTheme, themeSlots, themeSelection, hexOf } from "@kumu/elements/theme";
 import { isDict, specCheck } from "@kumu/elements/spec/schema";
 import { CANVAS_CORNER_RADIUS, CANVAS_SCHEMA, GROUP_SCHEMA, EDGE_SCHEMA } from "./schema.ts";
+import { canvasText } from "./text.ts";
 import { createNodeCompiler } from "./compile-node.ts";
 import { layoutGraph, type Edge, type Scope } from "./layout-graph.ts";
 
 export { canvasSchema } from "./schema.ts";
 export { memoryFs, overlayFs };
 export type { CanvasScene, CanvasItem, CanvasEdge };
-export type CanvasCompileOptions = ElementOptions;
-export type CanvasCompileResult = { canvas: CanvasScene | null; diagnostics: SceneDiagnostic[] };
+export type CanvasCompileOptions = ElementOptions & { layoutControls?: boolean };
+export type CanvasCompileResult = { canvas: CanvasScene | null; layoutControls?: CanvasLayoutControls; diagnostics: SceneDiagnostic[] };
 
 export async function compileCanvas(input: string | Record<string, unknown>, options: CanvasCompileOptions = {}): Promise<CanvasCompileResult> {
   try { return await compile(input, options); }
@@ -41,7 +42,8 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
     all.set(key, value); return key;
   };
   const scopes = new Map<string, Scope>();
-  const root: Scope = { id: "", layout: data.layout ?? "flow", direction: data.direction ?? "right" };
+  const view = { layout: data.layout ?? "flow", direction: data.direction ?? "right" };
+  const root: Scope = { id: "", ...view };
   setOrigin(root, getOrigin(data)!);
   scopes.set("", root);
   const parents = new Map<string, string>(), items = new Map<string, CanvasItem>();
@@ -78,5 +80,18 @@ async function compile(input: string | Record<string, unknown>, o: CanvasCompile
     title: data.name, background: color("BACKGROUND"),
     font: theme.font, mono: theme.mono, nodes, ...layout, diagnostics: enriched,
   };
-  return { canvas, diagnostics: enriched };
+  const result: CanvasCompileResult = { canvas, diagnostics: enriched };
+  if (o.layoutControls) result.layoutControls = {
+    ...view,
+    async resolve({ layout, direction }) {
+      // layoutGraph は箱の rect を置き換える。表示中の図と計算中の図で箱を分ける。
+      const next = new Map(nodes.map((node) => [node.id, { ...node }]));
+      const nextRoot = { ...root, layout, direction };
+      setOrigin(nextRoot, getOrigin(root)!);
+      const nextScopes = new Map(scopes).set("", nextRoot);
+      const placed = await layoutGraph({ scopes: nextScopes, parents, edges }, next, canvasText(theme, []).text, color);
+      return { ...canvas, nodes: nodes.map((node) => next.get(node.id)!), ...placed };
+    },
+  };
+  return result;
 }

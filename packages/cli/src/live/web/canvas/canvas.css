@@ -3,17 +3,6 @@
 .kumu-canvas-root { height: 100%; }
 .live-canvas .kumu-canvas-heading { width: var(--chat-width); max-width: none; padding-right: 156px; }
 .live-canvas .kumu-icon-btn:hover { background: var(--kumu-panel-2); }
-.live-layout { margin-left: auto; display: flex; align-items: center; gap: 6px; }
-.live-layout-toggle { display: flex; padding: 2px; background: var(--kumu-panel-2); border-radius: 999px; }
-.live-layout .kumu-icon-btn { width: 30px; height: 30px; border-radius: 50%; }
-.live-layout-toggle .kumu-icon-btn:first-child { color: #7542b8; }
-.live-layout-toggle .kumu-icon-btn:last-child { color: #0d766e; }
-.live-layout-toggle .kumu-icon-btn[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #20304026, inset 0 0 0 1px currentColor; }
-.live-layout > .kumu-icon-btn:enabled { background: #559b95; color: white; }
-.live-layout > .kumu-icon-btn[data-direction=down]:enabled { background: #6a94c4; }
-.live-layout > .kumu-icon-btn:enabled:hover { filter: brightness(.94); }
-.live-layout > .kumu-icon-btn:disabled { background: #b6c2cc; color: white; }
-.live-layout .kumu-icon-btn:disabled { cursor: default; }
 .live-layout-error { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 1350px) {
   .live-canvas .kumu-canvas-heading { gap: 8px; }
@@ -53,6 +42,6 @@
 @media (max-width: 375px) {
   .live-canvas .kumu-canvas-heading { padding-right: 36px; }
   .live-canvas-tools .live-settings-button { margin-left: auto; }
-  .live-layout { position: absolute; top: 50px; left: 0; padding: 4px; border-radius: 10px; background: var(--kumu-panel); box-shadow: var(--kumu-shadow); }
+  .live-canvas-tools .kumu-canvas-layout { position: absolute; top: 50px; left: 0; padding: 4px; border-radius: 10px; background: var(--kumu-panel); box-shadow: var(--kumu-shadow); }
   .live-canvas .live-chat { top: 122px; }
 }

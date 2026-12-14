@@ -151,12 +151,6 @@ export class Doc implements DocumentIR {
 
   add(block: DocBlock): void { this.blocks.push(this.origin ? { ...block, origin: this.origin } : block); }
 
-  /** 表紙の代わりの題と副題（日付・宛先など）。 */
-  title(text: string, sub?: string | null): void {
-    this.para(text, "TITLE");
-    if (sub) this.para(sub, "SUBTITLE");
-  }
-
   /** 表紙のページ。題の行を中央に大きく置き、その下に左の語（社名など）と自社のロゴ（なければ置かない）を並べ、改ページする。 */
   cover(lines: string[], left: string | null = null, logo: string | null = null): void {
     if (logo && !URLISH.test(logo)) logo = this.asset(logo);

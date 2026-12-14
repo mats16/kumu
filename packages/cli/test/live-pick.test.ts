@@ -47,19 +47,19 @@ test("選択画面は同じデッキの全出現を数え、本文検索では�
   expect(liveInputs(dir, "売上")).toMatchObject([{ pageCount: 5, page: 2 }, { pageCount: 2, page: 1 }]);
 });
 
-test("live に文書を直接渡すと /docs を開き、編集用のオプションや API は受け付けない", async () => {
+test("live に文書を直接渡すと /docs のチャットを使え、外部 Agent の指示と案の適用は受け付けない", async () => {
   const dir = folder({ "doc.json": doc, "b.md": "# はじめに\n\n本文。" });
   const file = join(dir, "doc.json");
-  for (const flag of ["--claude", "--feedback"]) await expect(main(["live", file, flag])).rejects.toThrow("閲覧のみ");
-  const { url, waitLines, stop } = await startLive(dir, file);
+  await expect(main(["live", file, "--feedback"])).rejects.toThrow("--feedback はスライドと Canvas 用");
+  const { url, waitLines, stop } = await startLive(dir, file, "--claude");
   try {
     expect(url).toEndWith("/docs");
     expect(await waitLines(1)).toEqual([{ url }]);
     const session = await firstSession(url);
     expect(session).toMatchObject({ kind: "docs", error: "", title: doc.name });
     expect(session.pickerUrl).toBeUndefined();
-    expect(session.mode).toBeUndefined();
-    for (const path of ["chat", "feedback", "apply"]) {
+    expect(session.mode).toBe("claude");
+    for (const path of ["feedback", "apply"]) {
       expect((await fetch(new URL("/api/docs/" + path, url), { method: "POST" })).status).toBe(404);
     }
   } finally { await stop(); }
@@ -137,7 +137,7 @@ test("選んだスライドと Canvas の起動に失敗しても、同じ URL �
       const response = await pick(url, candidate.id);
       expect(response.ok).toBe(false);
       expect((await response.json()).error).toContain("missing.ts");
-      expect((await pickPage(url)).candidates.length).toBe(4);
+      expect((await pickPage(url)).candidates.length).toBe(5);
     }
   } finally { await stop(); }
 }, 10_000);
@@ -171,10 +171,11 @@ test("Windows でシェルを介さず、macOS でアプリを起動せずフォ
 
 const validCanvas = { apiVersion: "canvas/v1", kind: "canvas", name: "正常な図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "表示できた" }], edges: [] };
 
-test("ファイルシステムが同名と判定する表紙・原稿の名前を使わない", () => {
-  const dir = folder({ "Canvas.json": canvas, "Deck.json": deck, "01-COVER.json": "既存" });
-  const [slides, board] = newInputs(dir);
-  for (const name of [slides!.file, slides!.create!.cover!, board!.file]) expect(existsSync(join(dir, name))).toBe(false);
+test("ファイルシステムが同名と判定する表紙・原稿・本文の名前を使わない", () => {
+  const dir = folder({ "Canvas.json": canvas, "Deck.json": deck, "01-COVER.json": "既存", "Doc.json": doc, "BODY.md": "本文" });
+  for (const item of newInputs(dir)) {
+    for (const name of [item.file, ...Object.values(item.create)]) expect(existsSync(join(dir, name))).toBe(false);
+  }
 });
 
 test("新規原稿の起動に失敗した場合も、作成済みのファイルをそのまま開き直せる", async () => {
@@ -214,6 +215,37 @@ test("新規作成の直前に同名ファイルができても、既存ファ�
     expect(moved.pick.candidates[0].file).toBe("moved.json");
   } finally { await server.close(); }
 });
+
+test("文書の作成時に同名のマニフェストができたら、新規の本文だけを取り消す", async () => {
+  const dir = folder({ "body.md": "既存" }), server = await listen();
+  try {
+    pickInPage({ ...server, checkSwitch() { writeFileSync(join(dir, "doc.json"), "別の原稿"); } },
+      newInputs, dir, false, async () => {});
+    const candidate = (await pickPage(server.url)).candidates.find(c => c.kind === "docs")!;
+    expect(candidate.create).toEqual({ body: "body-2.md" });
+    expect((await pick(server.url, candidate.id)).status).toBe(400);
+    expect(readFileSync(join(dir, "doc.json"), "utf8")).toBe("別の原稿");
+    expect(readFileSync(join(dir, "body.md"), "utf8")).toBe("既存");
+    expect(existsSync(join(dir, "body-2.md"))).toBe(false);
+  } finally { await server.close(); }
+});
+
+test("--feedback の一覧では新しい文書を表示でき、Claude を起動する経路はない", async () => {
+  const dir = folder({ "doc.json": "既存", "body.md": "既存" });
+  const { url, stop } = await startLive(dir, "--feedback");
+  try {
+    const { id } = (await pickPage(url)).candidates.find(c => c.kind === "docs")!;
+    const body = new URLSearchParams({ id, language: "en" });
+    expect(await (await fetch(url + "pick", { method: "POST", body })).json()).toEqual({ path: "/docs" });
+    const session = await firstSession(url + "docs");
+    expect(session.title).toBe("New document");
+    expect(session.mode).toBeUndefined();
+    expect(session.file).toEndWith("doc-2.json");
+    expect(readFileSync(join(dir, "body-2.md"), "utf8")).toBe("New document\n");
+    expect(session.input.diagnostics ?? []).toEqual([]);
+    for (const path of ["chat", "models"]) expect((await fetch(url + "api/docs/" + path, { method: "POST" })).status).toBe(404);
+  } finally { await stop(); }
+}, 30_000);
 
 test.each(["slides", "docs"] as const)("%s の初回描画中に別タブで会社名を変えると登録前に再描画する", async (kind) => {
   const server = await listen(), file = join(folder({ "input.json": {} }), "input.json");
@@ -304,13 +336,13 @@ test("明示したファイルは最初の描画に失敗しても監視を続�
 
 test("形式に使えないオプションを渡したカードは押せず、直接の POST でも選べない", async () => {
   const dir = folder({ "a-deck.json": deck, "b-canvas.json": validCanvas });
-  // --copyright はスライドの live だけのオプション
+  // --copyright は Canvas では使えない。
   const { urls, stop } = await startLive(dir, "--copyright", "© Example");
   try {
     const url = urls()[0]!;
     const page = await pickPage(url);
     expect(page.candidates[1]!.incompatible).toEqual(["--copyright"]);
-    expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, false, true, false]);
+    expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, false, true, false, true]);
     expect((await pick(url, page.candidates[1]!.id)).status).toBe(400);
   } finally { await stop(); }
 }, 30_000);
@@ -320,7 +352,7 @@ test("候補が 1 つでも選択画面から新規作成でき、-- で始ま�
   const { url, stop } = await startLive(dir);
   try {
     const { candidates } = await pickPage(url);
-    expect(candidates.map((c) => c.file)).toEqual(["--draft.json", "deck.json", "canvas.json"]);
+    expect(candidates.map((c) => c.file)).toEqual(["--draft.json", "deck.json", "canvas.json", "doc.json"]);
     expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas" });
     expect(JSON.stringify(await firstSession(url + "canvas"))).toContain("表示できた");
   } finally { await stop(); }
@@ -373,30 +405,30 @@ test("別のデッキに切り替えると旧デッキの提案を破棄し、�
   } finally { await stop(); }
 }, 30_000);
 
-test("同じポートで Canvas とスライドを作成し、文書を開いても両方の URL と監視を保つ", async () => {
+test("同じポートで Canvas・スライド・文書を作成し、それぞれの URL と監視を保つ", async () => {
   const dir = folder({});
   const { url, stop } = await startLive(dir, "--claude");
   try {
     const page = await pickPage(url);
     expect(readdirSync(dir)).toEqual([]);
-    expect(page.candidates.map((c) => c.file)).toEqual(["deck.json", "canvas.json"]);
-    for (const index of [1, 0]) {
+    expect(page.candidates.map((c) => c.file)).toEqual(["deck.json", "canvas.json", "doc.json"]);
+    for (const index of [1, 0, 2]) {
       const c = page.candidates[index]!;
       expect(await (await pick(url, c.id)).json()).toEqual({ path: "/" + c.kind });
       expect((await pick(url, c.id)).status).toBe(400);
     }
-    expect(liveInputs(dir).map((c) => c.kind)).toEqual(["canvas", "slides"]);
-    writeFileSync(join(dir, "doc.json"), JSON.stringify(doc));
-    writeFileSync(join(dir, "b.md"), "文書の本文。");
+    expect(liveInputs(dir).map((c) => c.kind)).toEqual(["canvas", "slides", "docs"]);
+    expect(JSON.parse(readFileSync(join(dir, "doc.json"), "utf8"))).toEqual({ apiVersion: "docs/v1", kind: "document", name: "新しい文書", body: ["body.md"] });
     const { candidates } = await pickPage(url);
     const document = candidates.find((c) => c.kind === "docs")!;
     expect(await (await pick(url, document.id)).json()).toEqual({ path: "/docs" });
+    expect((await firstSession(url + "docs")).input.diagnostics ?? []).toEqual([]);
     for (const kind of ["slides", "canvas", "docs"]) {
       expect((await fetch(url + kind)).url).toBe(url + kind);
       const session = await firstSession(url + kind);
       expect(session).toMatchObject({ kind, error: "" });
       expect(session.input).toBeTruthy();
-      if (kind !== "docs") expect(session.mode).toBe("claude");
+      expect(session.mode).toBe("claude");
     }
     const original = await firstSession(url + "canvas");
     const stream = await liveEvents(url + "canvas");
@@ -420,8 +452,8 @@ test("文書だけのフォルダで既存名を避け、選択中に同名フ�
   const { url, stop } = await startLive(dir, "--copyright", "例");
   try {
     const page = await pickPage(url);
-    expect(page.candidates.map((c) => c.file)).toEqual(["doc.json", "deck-2.json", "canvas.json"]);
-    expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, true, false]);
+    expect(page.candidates.map((c) => c.file)).toEqual(["doc.json", "deck-2.json", "canvas.json", "doc-2.json"]);
+    expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, true, false, true]);
     writeFileSync(join(dir, "deck-2.json"), "先に作った原稿");
     const post = (i: number) => pick(url, page.candidates[i]!.id);
     expect((await post(2)).status).toBe(400);
@@ -450,7 +482,7 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
     expect((await search("", "別の図")).map((c) => c.file)).toEqual([join(sub, "canvas.json")]);
     expect((await search(sub, "CANVAS.JSON")).map((c) => c.file)).toEqual(["canvas.json"]);
     expect((await fetch(url + "search?dir=outside&q=x")).status).toBe(400);
-    expect(page.candidates.map((c) => c.file)).toEqual(["canvas.json", "deck.json", "canvas-2.json"]);
+    expect(page.candidates.map((c) => c.file)).toEqual(["canvas.json", "deck.json", "canvas-2.json", "doc.json"]);
     const open = (id: string) => fetch(url + "pick" + query, { method: "POST", body: new URLSearchParams({ id }) });
     expect((await pick(url, top.candidates[0]!.id)).ok).toBe(true);
     expect((await open(top.candidates[0]!.id)).status).toBe(400);
@@ -532,7 +564,7 @@ test("選択画面は --root-dir 以下の本文から該当ページを探し�
   const { url, stop } = await start(["live", "--no-open", "--port", "0", "--root-dir", sub], { cwd: dir, home });
   try {
     const find = async () => (await (await fetch(url + "search?" + new URLSearchParams({ q: "顧客" }))).json()).candidates.filter((c: LiveCandidate) => !c.create);
-    expect((await pickPage(url)).candidates).toHaveLength(3);
+    expect((await pickPage(url)).candidates).toHaveLength(4);
     expect(existsSync(index)).toBe(false);
     expect(await find()).toMatchObject([{ file: "deck.json", page: 2, snippet: "顧客の検索" }]);
     expect(existsSync(index)).toBe(true);

@@ -68,8 +68,8 @@ export const USAGE = `usage: kumu <command> [arguments]
       The server picks a free port by default. Use --port to specify one.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
-      doc.json opens a scrolling preview with editable file details at /docs with an outline. Use --no-open to print the URL
-      without launching a browser. Only /slides and /canvas support --claude and --feedback.
+      Choose Document to create doc.json and a Markdown body file. Open doc.json at /docs with an outline and chat.
+      Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
       comments and drawings via live-poll. The UI saves company, copyright, ui.language (en or ja), ui.model and ui.reasoning_effort

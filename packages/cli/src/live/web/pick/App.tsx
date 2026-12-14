@@ -56,7 +56,7 @@ export function PickApp({ pick: initial }: PickData) {
       location.assign(data.path);
     } catch (e) { setError((e as Error).message); setOpening(undefined); }
   }
-  const filenames = (c: typeof pick.candidates[number]) => [c.file, c.create?.cover].filter(Boolean).join("\n");
+  const filenames = (c: typeof pick.candidates[number]) => [c.file, ...Object.values(c.create ?? {})].join("\n");
   function card(c: typeof pick.candidates[number]) {
     const title = c.create ? LABEL[c.kind] : c.title || c.file;
     const detail = c.create ? undefined : c.kind === "docs" ? c.subtitle : c.kind === "canvas"

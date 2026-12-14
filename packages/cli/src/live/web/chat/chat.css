@@ -15,6 +15,14 @@
 .kumu-prompt-send:disabled { opacity: .35; cursor: default; }
 .kumu-prompt-send:focus-visible { outline: 2px solid var(--kumu-focus); outline-offset: 2px; }
 
+:is(.live-top, .kumu-docs-status) .live-chat-toggle { color: #144d91; background: #dbeafe; }
+:is(.live-top, .kumu-docs-status) .live-chat-toggle:not(:disabled):hover { background: #cddffc; }
+:is(.live-top, .kumu-docs-status) .live-chat-toggle:not(:disabled)[aria-pressed=true] { color: #fff; background: var(--kumu-accent); }
+.live-docs-side { flex: none; width: clamp(316px, 26vw, 392px); }
+.live-docs-side .live-chat { height: 100%; }
+@container (max-width: 900px) {
+  .live-docs-side { position: absolute; inset: 0 0 0 auto; width: min(340px, 100%); z-index: 2; box-shadow: var(--kumu-shadow); }
+}
 .live-chat { position: relative; }
 .live-chat:not([hidden]) {
   display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--kumu-panel); color: var(--kumu-ink);

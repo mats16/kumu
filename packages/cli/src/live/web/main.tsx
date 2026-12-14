@@ -7,7 +7,7 @@ import type { PickData } from "../server/pick.ts";
 import { CanvasApp } from "./canvas/App.tsx";
 import { repairLabel } from "./chat/Chat.tsx";
 import { Metadata } from "./Metadata.tsx";
-import { DocumentView } from "@kumu/viewer/document";
+import { DocsApp } from "./docs/App.tsx";
 import { useLive } from "./events.ts";
 import { PickApp } from "./pick/App.tsx";
 import { SlidesApp } from "./slides/App.tsx";
@@ -30,7 +30,7 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
     <LiveApi.Provider key={session.previewId} value={api}>
       {session.kind === "canvas" ? <CanvasApp onEdit={edit} home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={session.state} />
         : session.kind === "slides" ? <SlidesApp home={home} canPublish={!!session.metadata} error={session.error} revision={session.revision} input={session.input} title={title} feedback={session.mode === "feedback"} state={session.state} />
-          : <DocumentView syncHash actions={<SettingsButton />} home={home} input={session.input} title={title} />}
+          : <DocsApp home={home} input={session.input} title={title} revision={session.revision} error={session.error} />}
       {editing === session.previewId && session.metadata && <Metadata session={session} close={() => setEditing("")} />}
       {/* チャットを開くと詳細の表示先が変わるので、読み上げ先は固定する。 */}
       {session.mode === "claude" && <div class="live-preview-alert" role="alert">

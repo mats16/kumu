@@ -210,7 +210,7 @@ test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目�
   await withLiveDoc(text, async (browser, body, setMargin) => {
     const { evaluate, until, click } = browser;
     expect(await evaluate(`document.querySelectorAll('main svg[data-kumu-id]').length`)).toBe(2);
-    expect(await evaluate(`document.querySelector('textarea, [contenteditable], .live-chat, .kumu-viewer')`)).toBeNull();
+    expect(await evaluate(`document.querySelector('main textarea, [contenteditable], .live-chat:not([hidden]), .kumu-docs-readonly, .kumu-viewer')`)).toBeNull();
     expect(await evaluate(`[...document.querySelectorAll('nav button span')].map(b => b.textContent)`)).toEqual(["要旨", "次の節", "詳細"]);
     const first = `document.querySelector('main section:first-child').getBoundingClientRect()`;
     const last = `document.querySelector('main section:last-child').getBoundingClientRect()`;

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, ROOT, startLive } from "./live-server.ts";
@@ -78,8 +78,8 @@ async function start(dir: string, args: string[]) {
   writeFileSync(executable, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   return startLive([`
     import { mock } from "bun:test";
-    import { readFileSync, writeFileSync } from "node:fs";
-    import { join } from "node:path";
+    import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+    import { dirname, join } from "node:path";
     const sdk = "@anthropic-ai/claude-agent-sdk";
     const sessions = new Map();
     function query({prompt, options}) {
@@ -119,7 +119,8 @@ async function start(dir: string, args: string[]) {
       const {file, selection, prompt: text, source, history, buildError} = JSON.parse(prompt);
       if (history || source) throw Error("履歴や原稿全体を再送している");
       const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection?.ids);
-      if (!options.systemPrompt.append.includes(canvas ? "kumu:kumu-canvas" : "kumu:kumu-slides")) throw Error("スキルの指定が違う");
+      const docs = buildError ? file.endsWith("docs.json") : Array.isArray(selection?.sources);
+      if (!options.systemPrompt.append.includes(docs ? "kumu:kumu-docs" : canvas ? "kumu:kumu-canvas" : "kumu:kumu-slides")) throw Error("スキルの指定が違う");
       for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-refs"]) {
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");
       }
@@ -198,7 +199,7 @@ async function start(dir: string, args: string[]) {
         return;
       }
       if (text && text !== "質問") {
-        const target = canvas ? file : text === "別ページ" ? JSON.parse(readFileSync(file, "utf8")).pages[1] :
+        const target = canvas || docs ? file : text === "別ページ" ? JSON.parse(readFileSync(file, "utf8")).pages[1] :
           text === "注釈" ? selection.pageFile : selection.file;
         const value = JSON.parse(readFileSync(target, "utf8"));
         const hook = async (tool_name, file_path) => {
@@ -208,6 +209,27 @@ async function start(dir: string, args: string[]) {
           if (output.decision || output.continue === false) throw Error("編集がブロックされた");
           return output.hookSpecificOutput?.additionalContext;
         };
+        if (docs) {
+          if (text === "リンク先確認。") {
+            const reports = [];
+            for (const name of [...value.body, file]) {
+              const path = realpathSync.native(name);
+              writeFileSync(path, readFileSync(path));
+              reports.push(await hook("Edit", path));
+            }
+            yield result(JSON.stringify(reports));
+            return;
+          }
+          const body = join(dirname(file), value.body.at(-1));
+          writeFileSync(body, "# " + text + "\\n\\n更新しました。\\n");
+          const report = await hook("Edit", body);
+          if (text === "本文確認。") {
+            if (await hook("Write", "notes.md")) throw Error("別の Markdown を検査した");
+            if (!(await hook("Edit", file))?.includes("structure/head-period")) throw Error("文書の診断がない");
+          }
+          yield result(JSON.stringify({selection, report, count}));
+          return;
+        }
         if (text === "台帳確認") {
           value.title = "更新した見出し";
           writeFileSync(target, JSON.stringify(value));
@@ -305,10 +327,12 @@ test.each(["", "固定"])("スライドは保存したコピーライトを再�
   } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
-test.each(["slides", "canvas"])("%s は組み直しに失敗しても古い選択を渡さず、チャットから原稿を修復できる", async (kind) => {
+test.each(["slides", "canvas", "docs"])("%s は組み直しに失敗しても古い選択を渡さず、チャットから原稿を修復できる", async (kind) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-chat-repair-")), file = join(dir, kind + ".json");
   const source = kind === "slides" ? { apiVersion: "slides/v1", kind: "page", title: "元" }
+    : kind === "docs" ? { apiVersion: "docs/v1", kind: "document", name: "文書", body: ["body.md"] }
     : { apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [{ id: "a", type: "card", title: "元" }] };
+  if (kind === "docs") writeFileSync(join(dir, "body.md"), "本文。");
   writeFileSync(file, JSON.stringify(source));
   writeFileSync(file + ".bak", JSON.stringify(source));
   const srv = await start(dir, [file]), events = await liveEvents(srv.url);
@@ -436,6 +460,54 @@ test("Claude は実ファイルを直接編集し、保存ごとの lint を同�
     expect((await post(srv.url, {}, "undo")).status).toBe(400);
     expect((await chat("古い画面")).status).toBe(409);
     expect(readFileSync(join(dir, "b.json"), "utf8")).toBe(page);
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test("文書は表示ページの原稿位置を渡し、本文の保存後に指定テーマで文書を点検する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-chat-")), sub = join(dir, "reports"), file = join(sub, "report.json");
+  mkdirSync(sub);
+  writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "文書", title: "題", subtitle: "副題", body: ["a.md", "b.md"], theme: "custom" }));
+  writeFileSync(join(dir, "custom.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "theme", margins: [25, 30] }));
+  writeFileSync(join(sub, "a.md"), "# 冒頭\n\n冒頭の本文。\n\n\\newpage\n");
+  writeFileSync(join(sub, "b.md"), "# 次の節\n\n更新前。\n");
+  const srv = await start(dir, [file, "--theme-file", "custom.json"]), events = await liveEvents(srv.url);
+  try {
+    const { revision, mode } = await events.next("session");
+    expect(mode).toBe("claude");
+    const first = await post(srv.url, { prompt: "表示配置", revision, page: 1 });
+    expect(JSON.parse((await first.json()).reply).sources).toEqual(expect.arrayContaining([file + "#/title", file + "#/subtitle"]));
+    const chat = (page: number) => post(srv.url, { prompt: "本文確認。", revision, page, sources: ["a.md:1"] });
+    expect((await chat(3)).status).toBe(400);
+    const response = await chat(2), result = await response.json();
+    expect(response.status, result.error).toBe(200);
+    const { selection, report } = JSON.parse(result.reply);
+    const body = join(realpathSync.native(sub), "b.md");
+    expect(selection).toEqual({ page: 2, sources: [body + ":1", body + ":3"] });
+    expect(report).toContain("structure/head-period");
+    expect(report).toContain("report.json");
+    const updated = await events.next("session", s => s.revision !== revision && !s.error);
+    expect(JSON.stringify(updated.input)).toContain("更新しました。");
+    expect((await chat(2)).status).toBe(409);
+    writeFileSync(join(sub, "a.md"), "別の場所で保存。\n");
+    expect((await post(srv.url, { prompt: "質問", revision: updated.revision, page: 2 })).status).toBe(409);
+  } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.skipIf(process.platform === "win32")("文書と本文のリンク先を直接編集しても拡張子によらず元の文書を点検する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-lint-"));
+  writeFileSync(join(dir, "manifest"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "文書", body: ["a.md", "b.md"] }));
+  writeFileSync(join(dir, "source.markdown"), "# 見出し。\n");
+  writeFileSync(join(dir, "source.json"), "本文。\n");
+  symlinkSync("manifest", join(dir, "doc.json"));
+  symlinkSync("source.markdown", join(dir, "a.md"));
+  symlinkSync("source.json", join(dir, "b.md"));
+  const srv = await start(dir, ["doc.json"]);
+  try {
+    const { revision } = await firstSession(srv.url);
+    const response = await post(srv.url, { prompt: "リンク先確認。", page: 1, revision });
+    const result = await response.json();
+    expect(response.status, result.error).toBe(200);
+    expect(JSON.parse(result.reply)).toEqual(Array(3).fill(expect.stringMatching(/doc\.json[\s\S]*structure\/head-period/)));
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
@@ -715,9 +787,9 @@ test.skipIf(!existsSync(CHROME))("文書の言語切り替えはページ・倍�
     writeFileSync(join(dir, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
     writeFileSync(join(dir, "body.md"), "本文。\n\n\\newpage\n\n続き。");
     await chrome.open(srv.url);
-    await chrome.until('!!document.querySelector(".pick-docs")', "文書が出ない");
-    const docsIcon = await chrome.evaluate<string>('document.querySelector(".pick-docs .pick-icon path").getAttribute("d")');
-    await chrome.click(".pick-docs");
+    await chrome.until('!!document.querySelector(".pick-list .pick-docs")', "文書が出ない");
+    const docsIcon = await chrome.evaluate<string>('document.querySelector(".pick-list .pick-docs .pick-icon path").getAttribute("d")');
+    await chrome.click(".pick-list .pick-docs");
     await chrome.until('!!document.querySelector(".kumu-docs main svg")', "プレビューが出ない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-home .docs-mark path").getAttribute("d")')).toBe(docsIcon);
     await chrome.click('button[aria-label="拡大"]');
@@ -769,7 +841,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".pick-actions .pick-canvas")', "作成ボタンが出ない");
     expect(await chrome.evaluate<boolean>('!document.querySelector(".pick-list") && document.querySelector(".pick-empty").textContent.includes("原稿")')).toBe(true);
-    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-actions button")].map(b => b.textContent)')).toEqual(["スライド", "Canvas"]);
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-actions button")].map(b => b.textContent)')).toEqual(["スライド", "Canvas", "文書"]);
     expect(await chrome.evaluate<boolean>('new Set([...document.querySelectorAll(".pick-actions button")].map(b => [b.offsetWidth, b.offsetHeight].join())).size === 1')).toBe(true);
     mkdirSync(join(dir, "profile"));
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -917,7 +989,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-list .pick-file")].map(f => f.textContent)')).toEqual(["canvas-2.json", "canvas.json"]);
     await chrome.evaluate('document.querySelector(".pick-names summary").focus()');
     await chrome.key("Enter");
-    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck.json\n01-cover.json", "canvas-3.json"]);
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck.json\n01-cover.json", "canvas-3.json", "doc.json\nbody.md"]);
     await changeLanguage(chrome, "en");
     await chrome.until('document.documentElement.lang === "en" && !document.querySelector(".pick-slides").disabled', "英語に切り替わらない");
     const slidesIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-slides .pick-icon path").getAttribute("d")');
@@ -931,6 +1003,47 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     expect((await firstSession(srv.url + "canvas")).kind).toBe("canvas");
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);
+
+test.skipIf(!existsSync(CHROME))("新規文書のチャットで本文を編集し、保存や開閉をまたいで会話を続ける", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-chat-ui-")), srv = await start(dir, []);
+  const chrome = await openChrome(join(dir, ".profile"));
+  try {
+    const resize = (width: number) => chrome.send("Emulation.setDeviceMetricsOverride", { width, height: 680, deviceScaleFactor: 1, mobile: false });
+    await resize(1280);
+    await chrome.open(srv.url);
+    await chrome.click('.pick-actions button[aria-label="文書を作成"]');
+    await chrome.until('document.querySelector("main")?.textContent.includes("新しい文書")', "新規文書を開けない");
+    const toggle = '.kumu-docs-status button[aria-label="チャット"]';
+    await chrome.click(toggle);
+    await chrome.until('document.activeElement.matches(".live-chat textarea")', "指示欄に移動できない");
+    await chrome.send("Input.insertText", { text: "編集した見出し" });
+    await chrome.key("Enter");
+    await chrome.until('document.querySelector("main").textContent.includes("編集した見出し")', "本文が更新されない");
+    const log = 'document.querySelector(".live-conversation").textContent';
+    await chrome.until(log + '.includes("body.md:1")', "回答が出ない");
+    expect(readFileSync(join(dir, "body.md"), "utf8")).toContain("編集した見出し");
+    expect(await chrome.evaluate('!document.querySelector("nav").hidden')).toBe(true);
+    await resize(320);
+    await chrome.until('document.querySelector("nav").hidden && document.activeElement.matches(".live-chat textarea")', "画面を狭めてもチャットの裏に目次が残る");
+    await chrome.key("Escape");
+    expect(await chrome.evaluate('document.querySelector(".live-chat").hidden && document.activeElement.matches(".live-chat-toggle")')).toBe(true);
+    await chrome.click(toggle);
+    expect(await chrome.evaluate('document.querySelector(".kumu-prompt-send").getBoundingClientRect().right <= innerWidth')).toBe(true);
+    expect(await chrome.evaluate('document.querySelector("nav").hidden')).toBe(true);
+    await chrome.click('button[aria-controls$="-outline"]');
+    expect(await chrome.evaluate('document.querySelector(".live-chat").hidden && !document.querySelector("nav").hidden')).toBe(true);
+    await chrome.click(toggle);
+    await chrome.send("Input.insertText", { text: "質問" });
+    await chrome.key("Enter");
+    await chrome.until(log + '.includes("回答") && ' + log + '.endsWith(" 1")', "会話を再開できない");
+    expect(await chrome.evaluate(log)).toContain("編集した見出し");
+    await resize(1280);
+    await chrome.click('button[aria-controls$="-outline"]');
+    await chrome.evaluate('document.querySelector("nav button").focus()');
+    await resize(320);
+    await chrome.until('document.querySelector(".live-chat").hidden && document.activeElement.matches("nav button")', "目次のフォーカスがチャットの裏に隠れる");
+  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
 
 test.skipIf(!existsSync(CHROME))("新規スライドでは要素を選ばずチャットでき、更新後も会話が残る", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-slides-chat-ui-")), srv = await start(dir, ["--claude"]);
@@ -1251,7 +1364,7 @@ test.skipIf(!existsSync(CHROME))("狭い画面で作成予定名を開け、非�
     await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await chrome.until('document.querySelector(".pick-names").open', "タップでファイル名が開かない");
-    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck-2.json\n01-cover-2.json", "canvas-2.json"]);
+    expect(await chrome.evaluate<string[]>('[...document.querySelectorAll(".pick-names .pick-file")].filter(f => f.checkVisibility()).map(f => f.textContent)')).toEqual(["deck-2.json\n01-cover-2.json", "canvas-2.json", "doc.json\nbody.md"]);
     expect(existsSync(join(dir, "deck-2.json"))).toBe(false);
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);

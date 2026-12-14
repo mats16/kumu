@@ -7,7 +7,9 @@ import { resolveImageSizes } from "@kumu/docs-core/images";
 import { lintDocumentLayout } from "@kumu/docs-core/layout-lint";
 import { overlayFs, trackingFs } from "@kumu/core/fs";
 import { documentPreview } from "./document-preview.ts";
+import { docsLive } from "./live/server/docs.ts";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
+import { SourceInputs } from "./source-file.ts";
 import { renderChanged, renderImages, type Size } from "@kumu/render/raster";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
@@ -31,7 +33,7 @@ import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
 import { formatOrigin } from "@kumu/core/origin";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "@kumu/docs-core/theme";
 import { defaultCopyright } from "@kumu/core/copyright";
-import { askedHelp, one, type Args } from "./args.ts";
+import { askedHelp, liveLintFlags, one, parseArgs, type Args } from "./args.ts";
 import { today, say } from "./runtime.ts";
 import { DOCS_COMMANDS, USAGE, parseDocArgs } from "./doc-options.ts";
 
@@ -203,7 +205,7 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   return hard ? 1 : 0;
 }
 
-export async function main(argv: string[], client: GoogleClient = new GoogleClient(), start: PreviewStartOptions = {}): Promise<number> {
+export async function main(argv: string[], client: GoogleClient = new GoogleClient(), start: PreviewStartOptions & { previewOnly?: boolean } = {}): Promise<number> {
   if (["--help", "-h"].includes(argv[0]!)) return say(USAGE), 0;
   if (askedHelp(argv) !== null) {
     const cmd = argv.find((x) => Object.hasOwn(DOCS_COMMANDS, x));
@@ -298,9 +300,15 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       return documentPreview(d, { copyright: copyright(reads ? parseDocArgs(argv) : a), warn: (w) => process.stderr.write(`警告: ${w.message}\n`) });
     };
     if (cmd === "live") {
+      const live = start.previewOnly ? undefined : docsLive(file, liveLintFlags(parseArgs(argv), DOCS_COMMANDS.lint!));
       await servePreview({
         ...start, kind: "docs", file, port: one(a, "--port"), open: !a.bools.has("--no-open"),
-        build: async (read) => { const p = await preview(read); return { input: p.input(), title: p.scene.title || basename(file) }; },
+        routes: live?.routes,
+        build: async (read) => {
+          const inputs = new SourceInputs();
+          const p = await preview(live ? inputs.tracking(read) : read);
+          return { input: p.input(), title: p.scene.title || basename(file), revision: live?.built(p.scene, inputs) };
+        },
       });
       return 0;
     }

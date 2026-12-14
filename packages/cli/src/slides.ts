@@ -35,7 +35,7 @@ import { refsSchema } from "@kumu/core/references";
 import { specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/presentation/decode";
 import { liveBrand } from "./config.ts";
-import { one, askedHelp, parseArgs } from "./args.ts";
+import { one, askedHelp, liveLintFlags, parseArgs } from "./args.ts";
 import { today, out, runCli } from "./runtime.ts";
 import { USAGE, COMMANDS, helpOf, need } from "./commands.ts";
 import { slideArgs, pages, size, outDir, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
@@ -183,10 +183,8 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], cl
   const file = resolve(a.pos[1]!);
   const opts = slideLoadOptions(a);
   const feedback = a.bools.has("--feedback");
-  // 環境変数や既定の探索先は子プロセスで加わるので、明示された共通オプションだけを渡す。
   const explicit = parseArgs(argv);
-  const lintFlags = [...explicit.flags].flatMap(([key, values]) =>
-    COMMANDS.lint!.includes(key) ? values.flatMap(value => [key, value]) : []);
+  const lintFlags = liveLintFlags(explicit, COMMANDS.lint!);
   const live = slidesLive({ deckFile: file, loadOpts: opts, lintFlags, fontsDir: fontsCacheDir(), today: today(), feedback, client });
   await servePreview({
     ...start,

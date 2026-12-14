@@ -60,7 +60,8 @@ test.skipIf(!existsSync(CHROME))("複数の埋め込みは URL・フォーカス
     check(!a.querySelector("[data-page]"), "空の入力に古いページを残さない");
     first.destroy(); second.destroy();
     check(a.tabIndex === -1 && a.className === "host" && !b.hasAttribute("tabindex"), "ホストの属性を戻す");
-    const left = mountDocument(a, input, { renderer }), right = mountDocument(b, input, { renderer });
+    const left = mountDocument(a, input, { renderer, hideLogo: true }), right = mountDocument(b, input, { renderer });
+    check(a.querySelector(".kumu-docs-name")?.textContent === "文書" && !a.querySelector(".kumu-docs-brand") && a.querySelector(".kumu-docs-mark")!.getBoundingClientRect().width > 0 && !!b.querySelector(".kumu-docs-brand"), "指定した文書だけロゴを隠し、アイコンと名前を残す");
     first.destroy(); first.next();
     await tick();
     const nav = a.querySelector("nav")!, other = b.querySelector("nav")!;

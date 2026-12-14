@@ -38,6 +38,7 @@ export function mountCanvasViewer(el: HTMLElement, input: CanvasInput, rendererO
       if (destroyed || current !== generation) return;
       controls = { layout, direction };
       changing = false;
+      touched = false;
       update(next);
     } catch (error) {
       if (destroyed || current !== generation) return;

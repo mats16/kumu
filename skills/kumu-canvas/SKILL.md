@@ -144,6 +144,6 @@ The input is the JSON `kumu html canvas.json` embeds: `{ canvas, images? }`, whe
 
 Embedding in JavaScriptCore requires host-provided `setTimeout`, `clearTimeout`, and `structuredClone`, as well as the browser bundle.
 
-Identical input and settings reproduce the same layout. Updates can rearrange existing boxes; previous positions are not compiler inputs. The viewer preserves the viewport after manual interaction and animates by id, rather than guaranteeing fixed positions.
+Identical input and settings reproduce the same layout. Updates can rearrange existing boxes; previous positions are not compiler inputs. After manual interaction, `viewer.update()` preserves the viewport and animates by id. A successful layout or direction switch fits the new diagram to the viewport. A failed switch keeps the previous pan and zoom.
 
 When acknowledging with a custom inbox, keep `--out <same-folder>` alongside `--ack <id>`; the generated `next` commands carry it through so the following receive uses the same folder. Without `--out`, a manual acknowledgement suggests the default temporary inbox.

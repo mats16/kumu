@@ -41,6 +41,7 @@ test("ビルダーは自動選択の対象になり、見本は独立したス�
 test.each([
   ["deck-workflow", "kumu-flow-deck"],
   ["research-to-delivery", "kumu-flow-research-to-delivery"],
+  ["review-feedback", "kumu-flow-review-feedback"],
 ])("見本 %s はスキルの定義を持つが配布時に独立して登録されない", (example, name) => {
   const skills = readSkillBundle();
   const files = skills.get("kumu-flow-builder")!.files;
@@ -169,6 +170,8 @@ test("--out で任意のフォルダに配置でき、--agent・--scope との�
     const builder = join(dest, "kumu-flow-builder");
     expect(existsSync(join(builder, "examples", "deck-workflow.md"))).toBe(true);
     expect(existsSync(join(builder, "examples", "research-to-delivery.md"))).toBe(true);
+    expect(existsSync(join(builder, "examples", "review-feedback.md"))).toBe(true);
+    expect(existsSync(join(builder, "references", "recipes.md"))).toBe(true);
     expect(existsSync(join(builder, "references", "comparing-workflows.md"))).toBe(true);
     expect(() => installSkills({ out: dest, agents: ["claude"] })).toThrow("Use --out without --agent or --scope");
     expect(() => installSkills({ out: dest, scope: "project" })).toThrow("Use --out without --agent or --scope");

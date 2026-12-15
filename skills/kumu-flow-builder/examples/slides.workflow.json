@@ -1,0 +1,37 @@
+{
+  "name": "Slide review",
+  "initial": "outline",
+  "steps": {
+    "outline": {
+      "prompt": "Record the audience, question and slide sequence in outline.md. Address any earlier review findings.",
+      "files": ["outline.md"],
+      "next": "draft"
+    },
+    "draft": {
+      "prompt": "Use kumu-slides to create or update deck.json from outline.md.",
+      "files": ["deck.json"],
+      "next": "check"
+    },
+    "check": {
+      "prompt": "Submit lint to check the current deck.",
+      "lint": "deck.json",
+      "on": { "success": "render", "failure": "fix" },
+      "maxVisits": 8
+    },
+    "render": {
+      "prompt": "Run kumu render deck.json --out render. Retry a temporary failure or report a source defect in note.",
+      "on": { "ready": "review", "retry": "render", "defect": "fix" },
+      "maxVisits": 5
+    },
+    "review": {
+      "prompt": "Inspect the rendered pages against outline.md. Include page numbers and reasons in note when returning work.",
+      "on": { "approved": "finished", "layout": "fix", "storyline": "outline" },
+      "maxVisits": 3
+    },
+    "fix": {
+      "prompt": "Resolve the reported findings in the source files. Preserve unrelated edits.",
+      "next": "check"
+    },
+    "finished": { "final": true }
+  }
+}

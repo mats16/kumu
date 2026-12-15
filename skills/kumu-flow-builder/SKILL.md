@@ -1,7 +1,7 @@
 ---
 name: kumu-flow-builder
 description: >-
-  Create, adapt or compare project workflows and audience recipes for kumu slides
+  Define and track local runs with kumu workflow and MCP. Create, adapt or compare project workflows and audience recipes for kumu slides
   and documents, or review correction records across materials. Use for requests like
   「資料作成の手順をスキルにしたい」「月報のレシピを作りたい」「制作フローを改善したい」.
   For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.
@@ -13,6 +13,7 @@ Choose by the requested result. If it is unclear whether the user wants a review
 
 | Request | Result |
 |---|---|
+| Define, run or inspect a graph with retries and returns | [Saved local workflows](references/runs.md) and the [runnable slide example](examples/slides.workflow.json). |
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
 | Reproduce the ai-desktools process | Adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
 | Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
@@ -23,7 +24,7 @@ Choose by the requested result. If it is unclear whether the user wants a review
 
 ## Design together
 
-Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. The kumu CLI does not track a run.
+Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. A project can opt into saved runs through the CLI or MCP.
 
 Read the existing process and a representative request if available. Start with the outcome, the error the team wants to catch and a proposed sequence. Ask about the **next undecided step** in the user's language, offer a concrete choice and its cost, then wait. Use the answer to update the sequence and shape the next question. Don't send the entire table as a questionnaire or write the finished workflow while decisions are pending.
 
@@ -64,7 +65,7 @@ policy:
 
 ## Write the workflow in SKILL.md
 
-Keep the routing, order, thresholds and gates in `SKILL.md`. Put long, stage-specific instructions in the skill's own `references/` only if needed. Link them at the step that uses them. The result must work without the builder or its example paths.
+For a saved run, keep transitions in the graph and link to it from the skill. For a prose workflow, keep routing, order, thresholds and gates in `SKILL.md`. Put long, stage-specific instructions in the skill's own `references/` only if needed. Link them at the step that uses them. The result must work without the builder or its example paths.
 
 Separate standing requirements from instructions for today's test. “Deliver local HTML” sets the destination. It says nothing about offline fonts, team size or who may review a future run. Keep test paths, model choices and temporary restrictions out of the reusable file unless the team adopts them. Keep estimates such as “usually 12–40 slides” advisory. Only agreed limits can block progress. When adapting a preset, replace superseded gates everywhere and preserve unrelated choices.
 

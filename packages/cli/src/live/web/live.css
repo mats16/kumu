@@ -34,3 +34,14 @@ button.live-title:hover, button.kumu-canvas-title:hover { background: #2030400d;
 .live-dialog :focus-visible { outline: 2px solid var(--kumu-focus); }
 .live-dialog [role=alert] { color: var(--kumu-error); white-space: pre-wrap; }
 .live-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+.workflows .pick-content { overflow-wrap: anywhere; }
+.workflows .pick-card[aria-pressed=true] { background: var(--kumu-panel); border-radius: 10px; color: var(--slides); }
+.workflows .pick-badge { --c: var(--slides); }
+.workflows .completed { --c: var(--canvas); }
+.workflows .paused { --c: var(--docs); }
+.workflows section:first-of-type { background: var(--kumu-panel-2); border-radius: 12px; padding: 20px; }
+.workflows section p { white-space: pre-wrap; margin: 8px 0 0; }
+.workflows ol { padding-left: 28px; }
+.workflows li { border-top: 1px solid var(--kumu-line); padding: 12px 0; }
+.workflows time { margin-bottom: 4px; }

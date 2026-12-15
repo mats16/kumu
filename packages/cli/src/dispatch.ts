@@ -27,6 +27,11 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   if (argv[0] === "--version") return slidesMain(argv, client);
   const help = askedHelp(argv), a = help === null ? parseArgs(argv) : undefined;
   const cmd = a?.pos[0] ?? help;
+  if (cmd === "workflow") {
+    if (!a) return out(helpOf(cmd));
+    checkCommand(a);
+    return out(await (await import("./workflow-command.ts")).workflowCommand(a.pos.slice(1)));
+  }
   if (cmd === "mcp") {
     if (!a) return out(helpOf(cmd));
     checkCommand(a);

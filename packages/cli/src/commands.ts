@@ -19,6 +19,7 @@ Author and preview
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
   live         Preview a file or browse a folder. Use --feedback for an external agent.
+  workflow     Start, inspect or advance a local workflow.
   mcp          Connect an MCP client to shared Live over stdio.
   live-poll    Receive or acknowledge instructions from live --feedback.
   variants     Compare slide alternatives in HTML or apply one to the source.
@@ -135,6 +136,12 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       in $KUMU_HOME/config.json. The display defaults to the browser language.
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
+    workflow start <workflow.json|trusted.ts|trusted.mjs> [directory]
+      Start a saved run. TypeScript and JavaScript modules execute local code. Only open trusted modules.
+      workflow list [directory] lists runs in that folder and below.
+      workflow status <runId> shows the current step, revision, outcomes and history.
+      workflow complete <runId> <revision> <result> [note] records an outcome and advances.
+      workflow resume <runId> <revision> grants one extra visit after a pause.
     mcp          Start or reuse Live under KUMU_HOME and relay MCP over stdio.
       Open, list and close previews, receive feedback and propose slide variants.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
@@ -194,6 +201,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
   live: ["--root-dir", "--port", "--no-open", "--feedback", "--claude", ...COMPILE],
+  workflow: [],
   mcp: [],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,

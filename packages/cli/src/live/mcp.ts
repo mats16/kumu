@@ -1,4 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { resolve } from "node:path";
+import { completeWorkflow, startFile, workflowStatus } from "../workflow/run.ts";
+import { listRuns } from "../workflow/store.ts";
 import { z } from "zod";
 import { KumuError } from "@kumu/core/errors";
 import { version } from "../../package.json";
@@ -66,5 +69,22 @@ export function liveMcp(live: Sessions, client: LiveClient) {
     if (!response.ok) throw new KumuError(data.error ?? "Cannot propose alternatives.");
     return result(data);
   });
+  const runId = z.string().uuid(), directory = z.string().min(1).optional();
+  server.registerTool("workflow_start", {
+    description: "Start a workflow JSON file. Work in directory (default: definition folder). Follow the current prompt using the CLI.",
+    inputSchema: z.strictObject({ file: z.string().min(1), directory }),
+  }, async ({ file, directory }) => result(startFile(resolve(client.cwd, file), directory && resolve(client.cwd, directory))));
+  server.registerTool("workflow_list", {
+    description: "Find saved workflow runs in a directory and its subfolders. Defaults to the client working directory.",
+    inputSchema: z.strictObject({ directory }),
+  }, async ({ directory }) => result(listRuns(resolve(client.cwd, directory ?? "."))));
+  server.registerTool("workflow_status", {
+    description: "Read the current prompt, allowed outcomes, revision and history of a saved run.",
+    inputSchema: z.strictObject({ runId }),
+  }, async args => result(workflowStatus(args.runId)));
+  server.registerTool("workflow_complete", {
+    description: "Report one allowed result for the current revision. Include findings in note. Follow the returned prompt until completed or paused.",
+    inputSchema: z.strictObject({ runId, revision: z.int().nonnegative(), result: z.string().min(1), note: z.string().optional() }),
+  }, async args => result(await completeWorkflow(args.runId, args.revision, args.result, args.note, client.env)));
   return server;
 }

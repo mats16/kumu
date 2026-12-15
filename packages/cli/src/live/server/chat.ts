@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -11,6 +10,7 @@ import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } f
 import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
+import { cliArgs } from "../../cli-args.ts";
 import { ENV, saveSettings, uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, whichInPath } from "../../skills.ts";
@@ -72,12 +72,6 @@ function chatImages(input: unknown) {
       throw liveError("Invalid attachment. Paste the image again.", "添付画像の形式が正しくありません。貼り付け直してください");
     return { type: "image", source: { type: "base64", media_type, data } } as const;
   });
-}
-
-// dev の argv[1] は tools/dev.ts なので、lint とシェルの両方でこのモジュールから CLI を引く。
-function cliArgs() {
-  return import.meta.url.includes("/$bunfs/") ? [] :
-    [fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../cli.ts" : "./cli.js", import.meta.url))];
 }
 
 function chatEnv(dir: string, settings?: NodeJS.ProcessEnv) {

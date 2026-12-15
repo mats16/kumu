@@ -1,12 +1,13 @@
 // 原稿を見張って組み直し、画面へ session（今の表示のデータ）を送る。
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { Hono } from "hono";
 import type { VirtualFS } from "@kumu/core/fs";
 import type { CanvasInput, ViewerInput } from "@kumu/render/viewer-input";
 import { ConflictError, snapshotFs } from "../../source-file.ts";
 import { liveInbox, liveNext } from "../../live-feedback.ts";
 import { metadata, saveMetadata } from "./metadata.ts";
+import { mountWorkflows } from "./workflows.ts";
 import { createLocalApp, jsonBody, liveError, sendShell } from "./app.ts";
 import { createEvents } from "./events.ts";
 import { listen, openInOs, type LocalServer } from "./listen.ts";
@@ -116,6 +117,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     return c.json({ ok: true });
   });
   o.routes?.(app, ctx);
+  mountWorkflows(app, dirname(file), "/" + o.kind);
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.pickerUrl) app.get("/", (c) => c.redirect(new URL(url).pathname));
   app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live", { devRevision: server.web?.revision }));

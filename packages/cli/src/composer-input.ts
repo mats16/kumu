@@ -1,7 +1,9 @@
 import { pathToFileURL } from "node:url";
-import { existsSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
+import { sha256 } from "./source-file.ts";
 import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/elements/composer";
 
 /** 診断と実行で同じ入力を受け付けるため、モジュールを評価せずに検証する。組み込みなら null。 */
@@ -21,7 +23,13 @@ export async function loadComposer(v: string): Promise<string | Composer> {
   if (f === null) return v;
   let m: Record<string, unknown>;
   try {
-    m = await import(pathToFileURL(f).href);
+    // 共有ホストではプレビューを開き直しても ESM のキャッシュが残る。
+    const url = pathToFileURL(f);
+    url.searchParams.set("revision", sha256(readFileSync(f)));
+    // Node の CommonJS キャッシュはクエリを含まない実パスがキー。
+    if (!process.versions.bun) delete createRequire(import.meta.url).cache[realpathSync(f)];
+    // Bun は file: URL のクエリをモジュールの識別に使わない。
+    m = await import(process.versions.bun ? f + url.search : url.href);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     const hint = (e as { code?: unknown }).code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX" ? ". Node strips TypeScript types only. Replace enums, namespaces and parameter properties with erasable syntax such as unions or as const."

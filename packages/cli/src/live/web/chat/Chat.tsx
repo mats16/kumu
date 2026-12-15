@@ -5,6 +5,7 @@ import { Button, Icon, tr } from "@kumu/ui";
 import type { ChatStatus } from "../../server/chat.ts";
 import { IMAGE_MB, MAX_IMAGES, isImageType } from "../../chat-images.ts";
 import { ChatProgress, Working } from "./ChatProgress.tsx";
+import { visibleEvents } from "../events.ts";
 import { call, useApi } from "../api.ts";
 import { Settings } from "../settings.tsx";
 import { ModelPicker, type ModelChoice } from "./ModelPicker.tsx";
@@ -89,15 +90,14 @@ export function Chat(props: {
   async function send() {
     const prompt = draft;
     const requestId = crypto.randomUUID(), start = performance.now();
-    const events = new EventSource(`/api${location.pathname}/chat/${requestId}/events`);
     let latest: ChatStatus = { steps: [] };
-    events.onmessage = (event) => {
+    const stopEvents = visibleEvents(`/api${location.pathname}/chat/${requestId}/events`, es => es.addEventListener("message", event => {
       // 履歴を読み返している間は追従しない。行が増える前の末尾との距離で判定する。
       const el = log.current;
       follow.current = !el || el.scrollHeight - el.clientHeight - el.scrollTop < 24;
       latest = JSON.parse(event.data);
       setStatus(latest);
-    };
+    }));
     follow.current = true;
     setPending({ prompt, context, images, start });
     setDraft("");
@@ -112,7 +112,7 @@ export function Chat(props: {
       const message = (e as Error).message;
       setError(latest.steps.length ? { message, steps: latest.steps, elapsed: performance.now() - start } : message);
     } finally {
-      events.close();
+      stopEvents();
       setStatus({ steps: [] });
       setPending(null);
     }

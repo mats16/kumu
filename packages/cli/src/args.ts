@@ -13,13 +13,17 @@ function optionEnd(argv: string[]): number {
 // 後続のオプションに値の欠落があっても、最初の位置引数で終了コードを決める。
 export function isLintHook(argv: string[]): boolean {
   const end = optionEnd(argv), hook = argv.indexOf("--hook");
-  if (hook < 0 || hook >= end) return false;
+  return hook >= 0 && hook < end && firstCommand(argv) === "lint";
+}
+
+export function firstCommand(argv: string[]): string | undefined {
+  const end = optionEnd(argv);
   for (let i = 0; i < end; i++) {
     const arg = argv[i]!;
-    if (!arg.startsWith("--")) return arg === "lint";
+    if (!arg.startsWith("--")) return arg;
     if (!BOOLS.has(arg)) i++;
   }
-  return argv[end + 1] === "lint";
+  return argv[end + 1];
 }
 
 /** argv だけを読む。環境変数は、コマンドのオプションを確かめた後に設定を埋める（使わないコマンドを止めないように）。 */

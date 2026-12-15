@@ -350,6 +350,7 @@ test("lint --hook は対象外の JSON を無出力で通し、入力や引数�
       expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
     }
     expect(run("--brief", "lint", file, "--hook", "--pages").status).toBe(0);
+    expect(run("lint", file, "--hook", "--assets", "live", "--composer").status).toBe(0);
     for (const source of [
       "{}", '{"apiVersion":"apps/v1"}', '{"nested":{"apiVersion":"docs/v1"}}', '{"documentId":"x"}', "[]", "null",
       '{"apiVersion":3,"name":"demo/example"}', '{"apiVersion":null}', '{"apiVersion":["slides/v1"]}',

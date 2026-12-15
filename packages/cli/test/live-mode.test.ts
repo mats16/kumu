@@ -9,7 +9,7 @@ import { svgToPng, type FontFile } from "@kumu/render/raster";
 import { evaluateVariants } from "../src/variants/evaluate.ts";
 import { inspectTarget } from "../src/variants/target.ts";
 import { liveInbox, liveNext, pollLiveFeedback } from "../src/live-feedback.ts";
-import { firstSession, liveEvents, startLive } from "./live-server.ts";
+import { firstSession, japaneseHome, liveEvents, startLive } from "./live-server.ts";
 
 const startServer = (script: string) => startLive([script], { script: true });
 
@@ -262,7 +262,7 @@ test("比較案でだけ使う画像・コードの変更は、監視前の採�
   const png = (name: string) => readFileSync(join(import.meta.dir, "../../../fixtures/parity/img", name + ".png"));
   writeFileSync(image, png("wide"));
   writeFileSync(code, "old");
-  const srv = await startLive(["live", deck, "--feedback", "--port", "0", "--no-open"]);
+  const srv = await startLive(["live", deck, "--feedback", "--port", "0", "--no-open"], { home: japaneseHome(dir) });
   try {
     const api = srv.origin + "/api/slides/";
     const post = (path: string, body: object) => fetch(api + path, {
@@ -308,7 +308,7 @@ test("原案に章番号の指定があっても、章を継承する別案に�
   chapter("01");
   writeFileSync(p2, original);
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "章", pages: ["p01.json", "p02.json"] }));
-  const srv = await startLive(["live", deck, "--composer", "sharp", "--port", "0", "--no-open"]);
+  const srv = await startLive(["live", deck, "--composer", "sharp", "--port", "0", "--no-open"], { home: japaneseHome(dir) });
   try {
     const post = (path: string, body: object) => fetch(srv.origin + "/api/slides/" + path, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -443,7 +443,7 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
           writeFileSync(deck, JSON.stringify({ ...JSON.parse(deckText), pages: ["spot.json"] }));
         }
         const live = slidesLive({ deckFile: ${JSON.stringify(deck)}, loadOpts: { copyright: "© Example" }, feedback: false });
-        const app = new Hono(); live.routes(app, { signal: new AbortController().signal, port: 1, rebuild: async () => {}, sendState() {} });
+        const app = new Hono(); live.routes(app, { signal: new AbortController().signal, url: "http://127.0.0.1:1/slides", rebuild: async () => {}, sendState() {} });
         const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
         if (selected) await send("selection", "PUT");
         const started = new Promise(resolve => entered = resolve);
@@ -475,7 +475,7 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
         writeFileSync(other, original);
         const live = slidesLive({ deckFile: deck, loadOpts: { copyright: "© Example" }, feedback: false });
         const app = new Hono();
-        live.routes(app, { signal: new AbortController().signal, port: 1, rebuild: async () => {}, sendState() {} });
+        live.routes(app, { signal: new AbortController().signal, url: "http://127.0.0.1:1/slides", rebuild: async () => {}, sendState() {} });
         const compare = n => app.request("http://localhost/api/slides/proposals", {
           method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target:"p0" + n + ".json#/body/0" }),
         }).then(r => r.json());
@@ -502,7 +502,7 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
       writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, JSON.stringify({ ...JSON.parse(original), body: [alt] }));
       replaceImage("wide");
       const live = slidesLive({ deckFile: deck, loadOpts: { copyright: "© Example" }, feedback: false });
-      const app = new Hono(); live.routes(app, { signal: new AbortController().signal, port: 1, rebuild: async () => {}, sendState() {} });
+      const app = new Hono(); live.routes(app, { signal: new AbortController().signal, url: "http://127.0.0.1:1/slides", rebuild: async () => {}, sendState() {} });
       const started = new Promise(resolve => entered = resolve);
       gate = new Promise(resolve => release = resolve);
       const response = app.request("http://localhost/api/slides/proposals", {
@@ -518,7 +518,7 @@ test("生成中の提案は公開直前に原稿を確かめ、選択がなく�
         writeFileSync(file, original); writeFileSync(deck, deckText);
         writeFileSync(${JSON.stringify(join(dir, "p02.json"))}, original);
         const live = slidesLive({ deckFile: deck, loadOpts: { copyright: "© Example" }, feedback: false });
-        const app = new Hono(); live.routes(app, { signal: new AbortController().signal, port: 1, rebuild: async () => {}, sendState() {} });
+        const app = new Hono(); live.routes(app, { signal: new AbortController().signal, url: "http://127.0.0.1:1/slides", rebuild: async () => {}, sendState() {} });
         const send = (route, method) => app.request("http://localhost/api/slides/" + route, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ target: "p01.json#/body/0" }) });
         await send("selection", "PUT");
         entered = () => {}; gate = Promise.resolve();

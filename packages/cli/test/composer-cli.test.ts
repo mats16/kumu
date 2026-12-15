@@ -29,6 +29,13 @@ test("CLI の --composer は、組み込みの名前かモジュールのパス�
     const typed = join(dir, "square.ts"); // 型付きのモジュールもそのまま渡せる。型だけの import は消えるので、kumu を入れていないフォルダでも動く
     writeFileSync(typed, 'import type { Composer, ElementJson } from "@mats16/kumu/compile";\nconst square = (e: ElementJson): ElementJson => ({ shape: "rectangle", ...e });\nexport default { name: "ts-square", components: { box: { expand: square } } } satisfies Composer;\n');
     expect(await shapes("--composer", typed)).toEqual(await shapes("--composer", mod));
+    writeFileSync(mod, 'export default { name: "updated", components: {} };');
+    expect(await shapes("--composer", mod)).toContain("ELLIPSE");
+    const common = join(dir, "square.cjs");
+    writeFileSync(common, 'module.exports = { name: "cjs", extends: "sharp", components: {} };');
+    expect(await shapes("--composer", common)).not.toContain("ELLIPSE");
+    writeFileSync(common, 'module.exports = { name: "updated", components: {} };');
+    expect(await shapes("--composer", common)).toContain("ELLIPSE");
     writeFileSync(join(dir, "lost.mjs"), 'import { defineComposer } from "@mats16/kumu/compile";\nexport default defineComposer({ name: "lost" });\n');
     await expect(shapes("--composer", join(dir, "lost.mjs"))).rejects.toThrow("Cannot resolve @mats16/kumu");
     expect(await shapes("--composer", "default")).toEqual(await shapes());

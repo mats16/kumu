@@ -40,7 +40,8 @@ import { DOCS_COMMANDS, USAGE, parseDocArgs } from "./doc-options.ts";
 const mdOpts = (a: Args): CompileDocumentOptions => ({ fs: nodeFs(), themeFiles: a.flags.get("--theme-file") ?? [], defaultTheme: one(a, "--default-theme"), assetsDirs: a.flags.get("--assets") ?? [], logo: one(a, "--logo"), lang: one(a, "--lang") });
 const renderedOpts = (a: Args, file: string): CompileDocumentOptions => ({ ...mdOpts(a), renderDiagram: (code, theme) => mermaidPng(code, theme, dirname(nodeFs().realpath(file))) });
 const copyright = (a: Args) => one(a, "--copyright") || defaultCopyright(one(a, "--company"));
-const warn = (d: Doc) => d.warnings.forEach((w) => process.stderr.write(`Warning: ${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}\n`));
+const printWarning = (message: string) => process.stderr.write(`Warning: ${message}\n`);
+const warn = (d: Doc, emit: (message: string) => void = printWarning) => d.warnings.forEach(w => emit(`${w.origin ? formatOrigin(w.origin) + ": " : ""}${w.message}`));
 
 /** テーマの名前と説明を 1 行ずつ出す。書けない値のあるファイルは、その行に誤りを出して続ける（ほかのテーマを選べるように）。 */
 function themes(a: Args): void {
@@ -217,7 +218,9 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     say(`usage: kumu-docs ${[...lines.slice(start, end), ...settings].join("\n").trimStart()}`);
     return 0;
   }
-  const a = parseDocArgs(argv);
+  const a = parseDocArgs(argv, start.env);
+  const assets = a.flags.get("--assets");
+  if (assets && start.cwd) a.flags.set("--assets", assets.map(dir => resolve(start.cwd!, dir)));
   const [cmd, ...pos] = a.pos;
   if (a.bools.has("--version")) return say(version), 0;
   const mdPath = (i: number) => resolve(pos[i] ?? "doc.json");
@@ -287,12 +290,12 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     const rawPages = one(a, "--pages");
     if (rawPages && !/^\d+(?:,\d+)*$/.test(rawPages)) throw new KumuError("Provide comma-separated page numbers, e.g. --pages 1,3");
     const pages = rawPages?.split(",").map(Number);
-    const preview = async (reads?: Set<string>) => {
+    const preview = async (reads?: Set<string>, emit: (message: string) => void = printWarning) => {
       const fs = reads ? trackingFs(nodeFs(), reads) : nodeFs();
       const d = compileDocument(file, { ...renderedOpts(a, file), fs });
       for (const f of d.readFiles) reads?.add(f);
-      warn(d);
-      return documentPreview(d, { copyright: copyright(reads ? parseDocArgs(argv) : a), warn: (w) => process.stderr.write(`Warning: ${w.message}\n`) });
+      warn(d, emit);
+      return documentPreview(d, { copyright: copyright(reads ? parseDocArgs(argv, start.env) : a), warn: w => emit(w.message) });
     };
     if (cmd === "live") {
       const live = start.previewOnly ? undefined : docsLive(file, liveLintFlags(parseArgs(argv), DOCS_COMMANDS.lint!));
@@ -301,8 +304,11 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
         routes: live?.routes,
         build: async (read) => {
           const inputs = new SourceInputs();
-          const p = await preview(live ? inputs.tracking(read) : read);
-          return { input: p.input(), title: p.scene.title || basename(file), revision: live?.built(p.scene, inputs) };
+          const messages: string[] = [];
+          try {
+            const p = await preview(live ? inputs.tracking(read) : read, start.warnings ? message => messages.push(message) : printWarning);
+            return { input: p.input(), title: p.scene.title || basename(file), revision: live?.built(p.scene, inputs) };
+          } finally { start.warnings?.(messages); }
         },
       });
       return 0;

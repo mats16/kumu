@@ -19,7 +19,7 @@
     },
     "packages/cli": {
       "name": "@kumu/cli",
-      "version": "0.7.6",
+      "version": "0.8.1",
       "bin": {
         "kumu": "./src/cli.ts",
         "kumu-docs": "./src/docs-bin.ts",
@@ -38,10 +38,12 @@
         "@kumu/slides-google": "workspace:*",
         "@kumu/ui": "workspace:*",
         "@kumu/viewer": "workspace:*",
+        "@modelcontextprotocol/sdk": "1.32.2",
         "fflate": "0.8.2",
         "hono": "4.13.23",
         "lindera-wasm": "7.4.0",
         "preact": "11.3.0",
+        "zod": "4.6.7",
       },
     },
     "packages/core": {

@@ -20,7 +20,7 @@ export function PickApp({ pick: initial }: PickData) {
   const files = pick.candidates.filter((c) => !c.create);
   const actions = pick.candidates.filter((c) => c.create);
   const parts = pick.dir ? pick.dir.split("/") : [];
-  const href = (path: string) => path ? "/?dir=" + encodeURIComponent(path) : "/";
+  const href = (path: string) => path ? "./?dir=" + encodeURIComponent(path) : "./";
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -35,7 +35,7 @@ export function PickApp({ pick: initial }: PickData) {
     const request = pending.current = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const r = await fetch("/search?" + new URLSearchParams({ dir: initial.dir, q: query }), { signal: request.signal });
+        const r = await fetch(location.pathname + "search?" + new URLSearchParams({ dir: initial.dir, q: query }), { signal: request.signal });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error);
         if (!request.signal.aborted) setPick(data);
@@ -49,7 +49,7 @@ export function PickApp({ pick: initial }: PickData) {
     setDraft(pick.query);
     setOpening(id);
     try {
-      const r = await fetch("/pick" + location.search, { method: "POST", body: new URLSearchParams({ id, q: pick.query, language: document.documentElement.lang }) });
+      const r = await fetch(location.pathname + "pick" + location.search, { method: "POST", body: new URLSearchParams({ id, q: pick.query, language: document.documentElement.lang }) });
       const data = await r.json();
       if (data.pick) setPick(data.pick);
       if (!r.ok) throw new Error(data.error);
@@ -82,7 +82,7 @@ export function PickApp({ pick: initial }: PickData) {
   }
   async function revealFolder() {
     try {
-      const response = await fetch("/reveal" + location.search, { method: "POST" });
+      const response = await fetch(location.pathname + "reveal" + location.search, { method: "POST" });
       if (!response.ok) throw new Error((await response.json()).error);
     } catch (e) { setError((e as Error).message); }
   }

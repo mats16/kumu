@@ -393,7 +393,7 @@ test("Canvas の指示は画像の描画中に原稿が変わっても、その�
   const pending = new Promise<void>((resolve) => { release = resolve; });
   const live = canvasLive({ file: "/canvas.json", current: () => current, preview: async () => current, image: async () => { started(); await pending; return new Uint8Array([1]); } });
   const server = await listen(), app = createLocalApp(() => server.port, server.refreshBrand);
-  live.routes(app, { signal: new AbortController().signal, port: server.port, rebuild: async () => {}, sendState() {} });
+  live.routes(app, { signal: new AbortController().signal, url: server.url + "canvas", rebuild: async () => {}, sendState() {} });
   server.mount("canvas", app, () => false, () => {});
   const url = `${server.url}api/canvas/feedback`, next = `${server.url}api/canvas/feedback/next`;
   try {
@@ -549,9 +549,13 @@ test.skipIf(!existsSync(CHROME))("Canvas の live は箱のクリックで対象
   const chrome = await openChrome(join(dir, "profile"));
   const { evaluate, until, send } = chrome;
   try {
-    await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.liveStatuses=[];const OriginalEvents=window.EventSource;window.EventSource=class extends OriginalEvents{constructor(...args){super(...args);this.addEventListener('state',event=>window.liveStatuses.push(...JSON.parse(event.data).feedback))}}` });
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.liveStatuses=[];const OriginalEvents=window.EventSource;window.EventSource=class extends OriginalEvents{constructor(...args){super(...args);window.stream=this;this.addEventListener('state',event=>window.liveStatuses.push(...JSON.parse(event.data).feedback))}}` });
     await chrome.open(srv.url);
     await until(`!!document.querySelector('[data-canvas-item="a"]')`, "図が出ない");
+    await evaluate(`Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))`);
+    expect(await evaluate<number>("window.stream.readyState")).toBe(2);
+    await evaluate(`delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))`);
+    await until("window.stream.readyState===1", "表示復帰時に再接続しない");
     const form = `document.querySelector('form[aria-label="Agent への指示"]')`, status = `document.querySelector('.live-chat [role=status]')?.textContent`;
     const point = await evaluate<{ hit: string | undefined }>(`(()=>{const r=document.querySelector('[data-canvas-item="a"]').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {hit:document.elementFromPoint(x,y)?.closest('[data-canvas-item]')?.dataset.canvasItem}})()`);
     expect(point.hit).toBe("a");

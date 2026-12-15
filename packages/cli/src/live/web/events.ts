@@ -10,10 +10,29 @@ type LiveSession = Session & (
   | { kind: "docs"; state: null }
 );
 
+// 同一ポートの接続枠を非表示のタブが占有しない。復帰時は最新の状態を受け取る。
+export function visibleEvents(path: string, subscribe: (events: EventSource) => void) {
+  let events: EventSource | undefined;
+  const update = () => {
+    if (document.hidden) {
+      events?.close();
+      events = undefined;
+    } else if (!events) {
+      events = new EventSource(path);
+      subscribe(events);
+    }
+  };
+  document.addEventListener("visibilitychange", update);
+  update();
+  return () => {
+    document.removeEventListener("visibilitychange", update);
+    events?.close();
+  };
+}
+
 export function useLive(): LiveSession | null {
   const [view, setView] = useState<LiveSession | null>(null);
-  useEffect(() => {
-    const es = new EventSource(`/api${location.pathname}/events`);
+  useEffect(() => visibleEvents(`/api${location.pathname}/events`, es => {
     es.addEventListener("session", (e) => {
       const session: Session = JSON.parse(e.data);
       setView((old) => {
@@ -26,7 +45,6 @@ export function useLive(): LiveSession | null {
       const state = JSON.parse(e.data);
       setView((old) => old && old.kind !== "docs" ? { ...old, state } : old);
     });
-    return () => es.close();
-  }, []);
+  }), []);
   return view;
 }

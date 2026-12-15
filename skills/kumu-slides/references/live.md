@@ -1,5 +1,7 @@
 # Live Mode feedback
 
+[Shared Live and MCP](../../kumu-core/references/live.md) describes the equivalent tools. In the HTTP examples below, replace `/api/slides` with `/api` followed by the full preview pathname, including any session prefix.
+
 This page covers an external agent receiving instructions through `--feedback`. The default `--claude` chat sends requests directly through the Claude Agent SDK.
 
 ## Choosing a review interaction

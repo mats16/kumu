@@ -10,8 +10,8 @@ export function clients(previewId: string) {
   const options = { headers: () => ({ "X-Kumu-Preview": previewId, "X-Kumu-Language": document.documentElement.lang }) };
   return {
     chatApi: hc<ChatApi>("/api" + location.pathname, options),
-    slidesApi: hc<SlidesApi>("/api/slides", options),
-    canvasApi: hc<CanvasApi>("/api/canvas", options),
+    slidesApi: hc<SlidesApi>("/api" + location.pathname, options),
+    canvasApi: hc<CanvasApi>("/api" + location.pathname, options),
   };
 }
 export const LiveApi = createContext(clients(""));

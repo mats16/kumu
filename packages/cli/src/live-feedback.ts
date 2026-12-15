@@ -58,7 +58,8 @@ export function annotateSvg(svg: string, annotations: Annotations): string {
 
 /** kumu live が起動時に勧める保存先 */
 export function liveInbox(url: string): string {
-  return join(tmpdir(), `kumu-live-${new URL(url).port || "80"}`);
+  const { port, pathname } = new URL(url);
+  return join(tmpdir(), `kumu-live-${port || "80"}${pathname.startsWith("/s/") ? "-" + pathname.split("/")[2] : ""}`);
 }
 
 const shellArg = (value: string): string => /^[a-zA-Z0-9_./:-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
@@ -73,24 +74,27 @@ export const liveNext = {
 };
 
 /** 一度受け取っても ack までは再取得できる。画像の保存に失敗した場合は受信済みにしない。 */
-export async function pollLiveFeedback(address: string, outDir?: string, ack?: string): Promise<unknown> {
+export async function pollLiveFeedback(address: string, outDir?: string, ack?: string, signal?: AbortSignal): Promise<unknown> {
   let base: URL;
   try { base = new URL(address); } catch { throw new KumuError("Pass live-poll the /slides or /canvas URL printed by kumu live"); }
-  if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || !["/slides", "/canvas"].includes(base.pathname))
+  if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || !/^\/(?:s\/[a-f0-9-]{36}\/)?(slides|canvas)$/.test(base.pathname))
     throw new KumuError("Pass live-poll the URL printed by kumu live (http://127.0.0.1:<port>/slides or /canvas)");
   if (ack && !/^[a-f0-9]{12}$/.test(ack)) throw new KumuError("Pass the received instruction id to --ack");
   if (!ack && !outDir) throw new KumuError("Specify where to save annotated images with live-poll --out <dir>");
   const request = async <T>(path: string, status?: string): Promise<T> => {
+    const timeout = AbortSignal.timeout(55_000);
     let res: Response;
     try {
-      res = await fetch(new URL(`/api${base.pathname}/feedback/${path}`, base), { redirect: "error", signal: AbortSignal.timeout(55_000), headers: { "X-Kumu-Language": "en", ...(status && { "content-type": "application/json" }) }, ...(status ? { method: "PATCH", body: JSON.stringify({ status }) } : {}) });
-    } catch (e) { throw new KumuError(`Cannot connect to Live. Start kumu live and check the URL: ${(e as Error).message}`); }
+      res = await fetch(new URL(`/api${base.pathname}/feedback/${path}`, base), { redirect: "error", signal: signal ? AbortSignal.any([signal, timeout]) : timeout, headers: { "X-Kumu-Language": "en", ...(status && { "content-type": "application/json" }) }, ...(status ? { method: "PATCH", body: JSON.stringify({ status }) } : {}) });
+    } catch (e) { signal?.throwIfAborted(); throw new KumuError(`Cannot connect to Live. Start kumu live and check the URL: ${(e as Error).message}`); }
     const data = await res.json() as { error?: string };
+    signal?.throwIfAborted();
     if (!res.ok) throw new KumuError(data.error ?? `Live API: HTTP ${res.status}`);
     return data as T;
   };
   if (ack) return { ...await request<object>(ack, "completed"), next: liveNext.ack(base.href, outDir ? resolve(outDir) : liveInbox(base.href)) };
   const { feedback } = await request<{ feedback: { id: string; image: string } | null }>("next?wait=1");
+  signal?.throwIfAborted();
   if (!feedback) return { type: "timeout", next: liveNext.timeout(base.href, resolve(outDir!)) };
   if (!/^[a-f0-9]{12}$/.test(feedback.id) || typeof feedback.image !== "string") throw new KumuError("Invalid Live feedback format. Use the same version for kumu live and live-poll.");
   const dir = resolve(outDir!);

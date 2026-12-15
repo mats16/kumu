@@ -19,6 +19,7 @@ Author and preview
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
   live         Preview a file or browse a folder. Use --feedback for an external agent.
+  mcp          Connect an MCP client to shared Live over stdio.
   live-poll    Receive or acknowledge instructions from live --feedback.
   variants     Compare slide alternatives in HTML or apply one to the source.
   render       Save local preview images or return image data.
@@ -123,7 +124,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     live [deck.json|canvas.json|doc.json | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
       Open the slide editor with live reload, page navigation, variant comparison, undo and windowed or full-screen
       slideshows. Pass canvas.json for a board. Omit the file to browse folders, search or create files at /.
-      The server picks a free port by default. Use --port to specify one.
+      Reuse the Live server under KUMU_HOME. Use --port on first launch or match its port.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
       Choose Document to create doc.json and a Markdown body file. Open doc.json at /docs with an outline and chat.
@@ -134,6 +135,8 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       in $KUMU_HOME/config.json. The display defaults to the browser language.
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
+    mcp          Start or reuse Live under KUMU_HOME and relay MCP over stdio.
+      Open, list and close previews, receive feedback and propose slide variants.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.
@@ -191,6 +194,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
   live: ["--root-dir", "--port", "--no-open", "--feedback", "--claude", ...COMPILE],
+  mcp: [],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: ["--pages", ...COMPILE],

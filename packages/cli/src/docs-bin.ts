@@ -1,4 +1,4 @@
 #!/usr/bin/env node
-import { main } from "./docs.ts";
-import { runCli } from "./runtime.ts";
-runCli(main);
+import { runEntry } from "./entry.ts";
+
+runEntry("kumu-docs");

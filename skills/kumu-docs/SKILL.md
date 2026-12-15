@@ -103,7 +103,9 @@ Click the name in the Live header to edit `name` and the optional `description` 
 
 In `kumu live`, choose **Create new** → **Document** to create a local `doc.json` and `body.md` in the displayed folder. **Planned filenames** shows both names, including numeric suffixes that avoid overwriting files. The folder browser starts in the working directory by default. `kumu live --root-dir ~/Documents` starts in Documents.
 
-`kumu live doc.json` opens the document at `/docs` and prints its URL as JSON. The server picks a free port by default. `--port 8080` fixes the port at 8080. `--no-open` leaves the browser closed. Pages scroll vertically and update on save. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. The [frontend library](../kumu-slides/references/frontend.md#embed-a-read-only-view) exposes a read-only view as `mountDocumentViewer`.
+[Shared Live and MCP](../kumu-core/references/live.md) covers `kumu mcp` and server reuse. Use the complete returned URL, including any `/s/<id>` prefix.
+
+`kumu live doc.json` opens the document at `/docs` and prints its URL as JSON. Later launches share the port chosen at startup. On first launch `--port 8080` requests port 8080. `--no-open` leaves the browser closed. Pages scroll vertically and update on save. The outline jumps to headings and lists pages when there are no headings. The toolbar controls page navigation, zoom and diagnostics. The [frontend library](../kumu-slides/references/frontend.md#embed-a-read-only-view) exposes a read-only view as `mountDocumentViewer`.
 
 **Chat** (default or `--claude`) opens on the right. Sending shares your prompt, pasted images, the manifest path, the displayed page number and its source locations with Claude. The selector beside Send controls the model and reasoning effort. Closing the panel preserves the draft and conversation in that tab. Chat requires Claude Code on `PATH` and Claude Agent SDK authentication. Opening a document alone makes no model request. The `--feedback` picker opens documents without chat. Only Slides and Canvas support the external agent queue.
 

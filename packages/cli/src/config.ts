@@ -12,7 +12,7 @@ import { formatJsonLike } from "./source-file.ts";
 import type { EffortLevel } from "@anthropic-ai/claude-agent-sdk";
 import { parseJson } from "@kumu/core/json";
 
-const ENV: Readonly<Record<string, string>> = {
+export const ENV: Readonly<Record<string, string>> = {
   "--copyright": "KUMU_COPYRIGHT", "--company": "KUMU_COMPANY", "--theme-dir": "KUMU_THEME_DIR",
   "--author-name": "KUMU_AUTHOR_NAME", "--author-role": "KUMU_AUTHOR_ROLE",
   "--assets": "KUMU_ASSETS",

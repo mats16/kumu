@@ -87,10 +87,14 @@ It does not load fonts, render diagrams or call Google. For doc.json it also che
 
 ## refs-merge
 
-`kumu refs-merge <ledger>… --out <file>`:
+`kumu refs-merge <ledger>… --out <file> [--facts F1,F2] [--rename-conflicts]`:
 
+- `--facts` accepts one comma-separated list of fact IDs. Pass one input to extract from it, or two to keep the first in full and select from the second. All inputs are validated before filtering. Unknown IDs stop the merge. Only sources in the selected facts’ `basis.refs` are imported from the filtered ledger.
 - Inputs are read in order; the first occurrence of each ID keeps its place.
-- Same ID, same content (after resolving `location`): one entry. Different: stop, naming the ID, both files, the differing keys and the facts in the later file that use a source ID. Nothing is written.
+- Same ID, same content (after resolving `location`): one entry. Different: by default stop, naming the ID, both files, the differing keys and the facts in the later file that use a source ID. Nothing is written.
+- `--rename-conflicts` reuses a matching suffixed entry unless another incoming entry matches that ID and keeps it. New assignments use suffixes `-2`, `-3`, … and skip original input IDs. The merge rewrites `basis.refs` and `basis.quotes` keys before comparing facts.
+- **Expanding a selection can change a fact's ID even when its claim is unchanged.** Suppose the first import maps source `S` to `S-2`. If the expanded selection also includes a source named `S-2` with the same metadata, it keeps `S-2` so the two sources can carry distinct quotes. In this example, `S` now maps to `S-3`. A fact citing `S` can appear twice, once for each citation.
+- Check `renamed` in the JSON result before linking facts. Each entry gives `{file, kind, from, to}` with `kind` equal to `sources` or `facts`. Free text and material files are unchanged.
 - `location`: URLs and absolute, `~/` and `file://` paths are kept; a relative path that exists from the input ledger's folder is rewritten relative to the output's folder; anything else is kept as text, with a warning when it looks like a path and the folders differ.
 - Warnings (stderr, and `warnings` in the JSON on stdout): the same document (the same URL or Google file ID, or the same local file) under different IDs, and relative paths kept as text.
-- `--out` may be one of the inputs. The file is written once, atomically, after every check passes.
+- `--out` may be one of the inputs. With either option, use a new path or the real path of the first unfiltered input. A symbolic link as the output would replace the link itself and is rejected. The file is written once, atomically, after every check passes.

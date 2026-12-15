@@ -205,3 +205,44 @@ test("台帳をまとめる: 同じ文書の別 ID と、辿れない相対パ�
   expect(warnings.some((w) => w.includes("Multiple source IDs for the same document") && w.includes("S1 (a/refs.json), P1 (b/refs.json)"))).toBe(true);
   expect(warnings.some((w) => w.includes('location "notes/x.txt"') && w.includes("unchanged"))).toBe(true);
 });
+
+test("台帳の改名は後続入力の ID を残し、欠番があっても既存の出典と事実を再利用する", () => {
+  const ledger = (file: string, suffix = "") => ({ file, scope: {
+    sources: { ["S" + suffix]: { title: file } },
+    facts: { ["F" + suffix]: { claim: file, category: "name" as const, basis: { refs: ["S" + suffix] } } },
+  } });
+  const a = ledger("a"), b = ledger("b"), c = ledger("c", "-2");
+  const { refs } = refsMerge([a, b, c], locate, true);
+  expect(refs.sources["S-2"]).toEqual({ title: "c" });
+  expect(refs.facts!["F-3"]).toMatchObject({ claim: "b", basis: { refs: ["S-3"] } });
+  delete refs.sources["S-2"];
+  delete refs.facts!["F-2"];
+  const retry = refsMerge([{ file: "merged", scope: refs }, b], locate, true);
+  expect(retry.refs).toEqual(refs);
+  expect(retry.renamed.map(r => r.to)).toEqual(["S-3", "F-3"]);
+});
+
+test("取り込み範囲を広げても既存の改名先を再利用し、新しい出典と事実だけ改名する", () => {
+  const item = (id: string, title: string) => ({
+    sources: { ["S" + id]: { title } },
+    facts: { ["F" + id]: { claim: title, category: "name" as const, basis: { refs: ["S" + id], quotes: { ["S" + id]: title } } } },
+  });
+  const first = item("1", "既存"), next = item("1-2", "追加");
+  const base = { file: "base", scope: refsMerge([{ file: "base", scope: item("1", "元") }, { file: "part", scope: first }], locate, true).refs };
+  for (const [a, b] of [[first, next], [next, first]] as const) {
+    const expanded = { file: "part", scope: { sources: { ...a.sources, ...b.sources }, facts: { ...a.facts, ...b.facts } } };
+    const { refs } = refsMerge([base, expanded], locate, true);
+    const added = item("1-2-2", "追加");
+    expect(refs.sources).toEqual({ ...base.scope.sources, ...added.sources });
+    expect(refs.facts).toEqual({ ...base.scope.facts, ...added.facts });
+    expect(refsMerge([{ ...base, scope: refs }, expanded], locate, true).refs).toEqual(refs);
+  }
+});
+
+test("同一の出典を指す別 ID の引用は改名後も混ぜない", () => {
+  const source = { title: "出典" };
+  const base = { file: "base", scope: { sources: { S: { title: "元" }, "S-2": source } } };
+  const incoming = { file: "part", scope: { sources: { S: source, "S-2": source },
+    facts: { F: { claim: "数値", category: "number" as const, basis: { refs: ["S", "S-2"], quotes: { S: "別の箇所", "S-2": "元の箇所" } } } } } };
+  expect(refsMerge([base, incoming], locate, true).refs.facts!.F!.basis?.quotes).toEqual({ "S-3": "別の箇所", "S-2": "元の箇所" });
+});

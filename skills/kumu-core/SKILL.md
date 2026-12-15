@@ -1,7 +1,7 @@
 ---
 name: kumu-core
 description: >-
-  Research and reuse material across kumu Canvas, Slides and Docs, even before choosing a format. Use for recording or verifying sources and claims in refs.json (refs/v1), merging parallel research, finding earlier work with kumu search, saving and reusing external images, or carrying research from a board into slides or a document. Handles 「出典を控えて」「数字を出典と照らして」「前の資料を探して」「ロゴを使い回して」「調べながら図に整理して」. Board, page and document authoring belong to kumu-canvas, kumu-slides and kumu-docs.
+  Research a question on its own, update earlier findings, or reuse evidence across kumu Canvas, Slides and Docs. Use for choosing information sources, recording or verifying sources and claims in refs.json (refs/v1), merging parallel research, finding earlier work with kumu search, saving and reusing external images, or carrying research from a board into slides or a document. Handles 「資料は作らずに調べて」「前の調査を更新して」「出典を控えて」「数字を出典と照らして」「前の資料を探して」「ロゴを使い回して」「調べながら図に整理して」. Board, page and document authoring belong to kumu-canvas, kumu-slides and kumu-docs.
 ---
 
 # Research and shared images for kumu
@@ -10,6 +10,8 @@ Research can start before a file exists and continue while you sketch a board. I
 
 | Task | What to read |
 |---|---|
+| Start or update research, with or without a deliverable | [Research methods](references/research-methods.md) covers finding earlier evidence, opening or creating a working folder, checking originals and saving reusable findings. |
+| Choose where to look and what to cite | [Information sources](references/information-sources.md) explains how to assess evidence across tools, trace claims to originals and record sources. |
 | Connect an agent to Live | [Shared Live and MCP](references/live.md) covers Claude Code Channels, stdio, Streamable HTTP, preview reuse and feedback tools. |
 | Find or save a logo, photo or diagram | [Shared images](references/shared-images.md) before reuse or download. Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new one there. |
 | Record sources and claims, verify evidence or merge parallel research | [Source and fact ledgers](references/ledger.md). The [ledger format](references/ledger-format.md) gives every key and check. |

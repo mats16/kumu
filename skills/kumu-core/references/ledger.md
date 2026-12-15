@@ -2,7 +2,7 @@
 
 A **ledger** (`refs.json`) is one JSON file holding the **sources** (what to open to check something) and the **facts** (the claims a material makes, each pointing at its sources). It needs no slides or document, so write it while the sources are open; a deck or a document reads it later through one key, `"refs": "<path>"`, and its lint then checks each page or section against the facts it names.
 
-The user or workflow chooses where to keep ledgers and how to divide them by topic, customer or researcher. [Search existing ledgers](search.md#ledger-results) to find sources used before.
+A ledger can live in any folder. See [Research methods](research-methods.md) for starting or continuing an investigation and keeping notes alongside the ledger. [Search existing ledgers](search.md#ledger-results) to find sources used before.
 
 ## The ledger
 
@@ -42,6 +42,24 @@ For [file hooks](../../kumu-slides/references/lint.md#lint-in-a-file-hook), `kum
 - **Computed facts** (`category: computed`, such as a ratio of two values) have no original for the result. Verify the inputs instead: each input value matches its source (quote each input in `basis.quotes`), the formula in `basis.note` reproduces the claim and its rounding, and the inputs share conditions (same year, currency, unit) or the claim says they do not.
 - **When `verifiedAt` stops holding**: after changing a fact's `claim`, `category` or `basis`, delete its `verifiedAt` (nobody has checked the new content). After rereading a source and moving its `checkedAt` forward, the facts relying on it need checking again: lint reports `ref/unverified-fact` while `verifiedAt` is older than a basis source's `checkedAt`. kumu cannot see edits to a claim, so deleting `verifiedAt` after an edit is up to you.
 - `kumu refs-dump refs.json` prints the ledger as one Markdown list for checking: each fact with its quotes under it, each source with the facts that rely on it, and the rules each fact breaks. One opening of a source covers every fact on its line. It judges nothing and exits 0. Given a deck.json or doc.json it also prints each page or section's text and the facts bound to it ([ledger-format.md](ledger-format.md#refs-dump)).
+
+## Import selected facts
+
+Use the IDs from one [search result](search.md#ledger-results) in the ledger that defines them. To create a new ledger from a selection:
+
+```sh
+kumu refs-merge ../pricing/refs.json --facts F1,F3 --out refs.json
+```
+
+To add findings from a different investigation, pass the complete destination first and the source of the selected facts last:
+
+```sh
+kumu refs-merge refs.json ../regions/refs.json --facts F1,F2 --rename-conflicts --out refs.json
+```
+
+Only the selected facts and their supporting sources travel from the last input. A source includes all its metadata. Check for private details before sharing. The copy retains verification dates but receives no later corrections from the original.
+
+Independent investigations may both use `F1`. With `--rename-conflicts`, the first definition keeps its ID. Read `renamed` in stdout before binding facts: an entry with `kind: "facts"`, `from: "F1"`, `to: "F1-2"` means the incoming claim is now `F1-2`. Existing slides and documents are untouched. Renaming different versions of the same claim keeps both versions, even if one is obsolete. The default conflict error helps catch stale drafts. See [merge details](ledger-format.md#refs-merge).
 
 ## Research in parallel: one file per writer, then merge
 
